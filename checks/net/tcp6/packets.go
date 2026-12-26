@@ -48,7 +48,7 @@ func bloodBuild(head, opts, a, b []byte) []byte {
 }
 
 func bloodParse(p, me []byte) []byte {
-	out := make([]byte, 48)
+	out := make([]byte, 76)
 	p1, n1 := ptr(p)
 	p2, n2 := ptr(me)
 	p3, n3 := ptr(out)
@@ -106,6 +106,7 @@ func gvParse(p, me []byte) []byte {
 	out = append(out, seg[13])
 	out = append(out, seg[14:16]...)
 	mss, ws := uint16(0xffff), byte(0xff)
+	sack := make([]byte, 34)
 	if t.Flags().Contains(header.TCPFlagSyn) {
 		o := header.ParseSynOptions(seg[20:off], t.Flags().Contains(header.TCPFlagAck))
 		if o.MSS != header.TCPDefaultMSS {
@@ -114,10 +115,20 @@ func gvParse(p, me []byte) []byte {
 		if o.WS >= 0 {
 			ws = byte(o.WS)
 		}
+		if o.SACKPermitted {
+			sack[0] = 1
+		}
+	} else {
+		o := header.ParseTCPOptions(seg[20:off]).SACKBlocks
+		sack[1] = byte(len(o))
+		for i, b := range o {
+			be.PutUint32(sack[2+8*i:], uint32(b.Start))
+			be.PutUint32(sack[6+8*i:], uint32(b.End))
+		}
 	}
 	out = append(be.AppendUint16(out, mss), ws)
 	out = be.AppendUint32(out, uint32(40+off))
-	return append(be.AppendUint32(out, uint32(40+len(seg))), 0)
+	return append(be.AppendUint32(out, uint32(40+len(seg))), sack...)
 }
 
 func packets(seed uint64, rounds int) bool {
@@ -134,13 +145,15 @@ func packets(seed uint64, rounds int) bool {
 		}
 		return b
 	}
-	built, read, refused, bad := 0, 0, 0, 0
+	built, read, refused, bad, skipped, sacks := 0, 0, 0, 0, 0, 0
 	for range rounds {
 		head := some(47)
 		head[0], head[16] = 0xfd, 0xfd
 		opts := some(4 * r.IntN(11))
 		if r.IntN(2) == 0 {
-			opts = [][]byte{{}, {2, 4, 4, 0xc4}, {2, 4, 4, 0xc4, 1, 3, 3, 8}, {2, 4, 4, 0xc4, 4, 2, 8, 10, 1, 2, 3, 4, 0, 0, 0, 0, 1, 3, 3, 8}, {1, 3, 3, 15}, {1, 1, 1, 0}, {0, 2, 4, 9}, {3, 3, 2, 2, 4, 9, 9, 0}}[r.IntN(8)]
+			opts = [][]byte{{}, {2, 4, 4, 0xc4}, {2, 4, 4, 0xc4, 1, 3, 3, 8}, {2, 4, 4, 0xc4, 4, 2, 8, 10, 1, 2, 3, 4, 0, 0, 0, 0, 1, 3, 3, 8}, {1, 3, 3, 15}, {1, 1, 1, 0}, {0, 2, 4, 9}, {3, 3, 2, 2, 4, 9, 9, 0}, {4, 2, 1, 1},
+				append([]byte{1, 1, 5, 10}, some(8)...), append([]byte{1, 1, 5, 34}, some(32)...), append([]byte{5, 18}, some(18)...), append([]byte{1, 1, 5, 12}, some(8)...),
+				append([]byte{1, 1, 5, 26}, some(20)...)}[r.IntN(14)]
 		}
 		data := some([]int{0, 1, r.IntN(1221), 1220, r.IntN(20000)}[r.IntN(5)])
 		cut := 0
@@ -187,8 +200,13 @@ func packets(seed uint64, rounds int) bool {
 				refused++
 				continue
 			}
-			if a != nil && b != nil {
+			if b != nil && b[42]+b[43] > 0 {
+				sacks++
+			}
+			// A timestamp of the wrong length ends gVisor's reading of the options, and the Blood does not look at those.
+			if a != nil && b != nil && bytes.IndexByte(p[60:binary.BigEndian.Uint32(a[34:])], 8) >= 0 {
 				a, b = a[:42], b[:42]
+				skipped++
 			}
 			read++
 			if !bytes.Equal(a, b) {
@@ -199,6 +217,6 @@ func packets(seed uint64, rounds int) bool {
 			}
 		}
 	}
-	fmt.Printf("packets seed %d: %d built the same, %d read the same, %d refused by both, %d MISMATCHES\n", seed, built, read, refused, bad)
+	fmt.Printf("packets seed %d: %d built the same, %d read the same, %d refused by both, %d MISMATCHES; %d with SACK, %d compared without\n", seed, built, read, refused, bad, sacks, skipped)
 	return bad == 0
 }

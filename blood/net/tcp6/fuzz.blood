@@ -26,7 +26,7 @@ priv fn world(mut r: std.rand.Rng, mut f: Fuzzed) needs { std.sys.Random } fails
     }
     let bound = o.connections + 2
     let s = Stack.new(HERE, o)?
-    let each = s.l.receive + s.send_buffer + MAX_PIECES * 8
+    let each = s.l.receive + s.send_buffer + (MAX_PIECES + MAX_SACKED + 2 * CLOCKS) * 16
     s.listen(80)
     let now = r.below(1u64 << 40)
     let ids: Vec<Id> = []
@@ -90,8 +90,16 @@ priv fn sense(s: Stack, c: Conn) -> u64 {
         at = p.to
     }
     if c.pieces.len() > MAX_PIECES { return 19 }
+    // What the peer has: in order, with gaps, after `una` and not after what was sent.
+    at = c.una
+    for p in c.sacked {
+        if !before(at, p.from) || !before(p.from, p.to) || before(c.max, p.to) { return 20 }
+        at = p.to
+    }
+    if c.sacked.len() > MAX_SACKED || (!c.sacks && c.sacked.len() > 0) { return 21 }
+    if c.start.clocks.len() > 2 * CLOCKS || c.ssthresh < 2 * c.mss { return 22 }
     if c.phase is .Synced && (c.cwnd < c.mss || c.mss < LEAST_MSS || c.mss > MSS) { return 16 }
-    if c.phase is .Synced && c.nxt != c.una && c.resend_at == NEVER { return 17 }
+    if c.phase is .Synced && c.nxt != c.una && c.resend_at == NEVER && !c.again { return 17 }
     // Something to send, and nothing that would ever send it.
     if c.phase is .Synced && c.out.len > 0 && due(c) == NEVER { return 18 }
     0
@@ -157,6 +165,17 @@ priv fn hostile(mut r: std.rand.Rng, s: Stack, mut f: Fuzzed) -> Vec<u8> {
         for _k in 0..4 * r.below(11) { options.push_byte(if r.below(2) == 0 { r.below(6).to_u8() } else { r.next().to_u8() }) }
     } else if h.flags & SYN != 0 {
         options = [2, 4, (r.below(6)).to_u8(), r.next().to_u8(), 1, 3, 3, r.below(16).to_u8()]
+        if r.below(4) > 0 { options.push_bytes([1, 1, 4, 2]) }
+    } else if known && r.below(2) == 0 {
+        // What the peer may say it has: most of it could be true.
+        let k = 1 + r.below(4)
+        let c = s.conns[which]
+        options = [1, 1, 5, (2 + 8 * k).to_u8()]
+        for _k in 0..k {
+            let from = near(mut r, plus(c.una, r.below(past(c.max, c.una) + 2)), 100)
+            options.push_u32_be(from)
+            options.push_u32_be(near(mut r, plus(from, r.below(3000)), 100))
+        }
     }
     let n = match r.below(6) { 0 => r.below(3), 1 => 1220, 2 => r.below(1221), 3 => r.below(9000), _ => 0 }
     let p = build(h, options, [7u8; 9000][..n], [])

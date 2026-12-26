@@ -68,14 +68,16 @@ fn first(mut t: T) -> tcp6.Segment fails { std.Malformed } {
 }
 
 /// A dial by this side, answered: MSS 1000, no scale, and a window of 60000.
-fn dialled(move o: tcp6.Options) -> T fails { std.os.Errno, std.Malformed } {
+fn dialled(move o: tcp6.Options) -> T fails { std.os.Errno, std.Malformed } { dialled_with(o, [2, 4, 0x03, 0xe8])? }
+
+fn dialled_with(move o: tcp6.Options, options: [u8]) -> T fails { std.os.Errno, std.Malformed } {
     let t = stack(o)?
     t.id = .Some(t.s.connect(PEER, 80, t.now))
     let g = first(mut t)?
-    assert g.flags == SYN && g.mss == .Some(1220) && g.scale.is_some()
+    assert g.flags == SYN && g.mss == .Some(1220) && g.scale.is_some() && g.sack
     t.ours = g.seq
     t.own = g.src_port
-    let p = packet(t, 0, 1, SYN | ACK, 60000, [2, 4, 0x03, 0xe8], [])
+    let p = packet(t, 0, 1, SYN | ACK, 60000, options, [])
     t.s.receive(p, t.now)
     assert state(t) == .Open
     assert said(mut t) == ". 1 1 0"
@@ -603,8 +605,8 @@ test "three duplicate ACKs: sent again at once, and NewReno's partial ACKs" {
     assert said(mut t) == ". 12001 1 1000"
     give(mut t, 1, 1001, ACK, 60000, [])
     assert said(mut t) == ". 1001 1 1000"
-    // ssthresh 5000, cwnd 8000, then one more for each ACK; 12000 are out.
-    for _k in 0..4 {
+    // ssthresh 7000 (CUBIC's 0.7), cwnd 10000, then one more for each ACK; 12000 are out.
+    for _k in 0..2 {
         give(mut t, 1, 1001, ACK, 60000, [])
         assert said(mut t) == ""
     }
@@ -615,7 +617,7 @@ test "three duplicate ACKs: sent again at once, and NewReno's partial ACKs" {
     assert said(mut t) == ". 4001 1 1000, . 14001 1 1000"
     // All of it: back to ssthresh.
     give(mut t, 1, 14001, ACK, 60000, [])
-    assert said(mut t).split(",").len() <= 5
+    assert said(mut t).split(",").len() <= 7
     assert state(t) == .Open
 }
 
@@ -650,21 +652,29 @@ test "a small write goes at once, whatever is under way" {
     assert said(mut t) == ". 11 1 11"
 }
 
-test "the first window is 10 segments, and grows by what is acknowledged, by 8 segments at most" {
+test "the first window is 10 segments, and grows by all that is acknowledged" {
     let t = dialled(tcp6.Options {})?
     let _ = write(mut t, 50000)
     assert said(mut t).split(",").len() == 10
     give(mut t, 1, 2001, ACK, 60000, [])
     assert said(mut t).split(",").len() == 4
     give(mut t, 1, 14001, ACK, 60000, [])
-    assert said(mut t).split(",").len() == 20
-    give(mut t, 1, 34001, ACK, 60000, [])
+    assert said(mut t).split(",").len() == 24
+    give(mut t, 1, 38001, ACK, 60000, [])
     let _ = said(mut t)
     // After a silence it starts over.
     give(mut t, 1, 50001, ACK, 60000, [])
     t.now = t.now + 10_000
     let _ = write(mut t, 50000)
     assert said(mut t).split(",").len() == 10
+}
+
+test "ACKs that come together count as much as one by one" {
+    let t = dialled(tcp6.Options {})?
+    let _ = write(mut t, 50000)
+    assert said(mut t).split(",").len() == 10
+    for k in 1..6 { give(mut t, 1, 2000 * k + 1, ACK, 60000, []) }
+    assert said(mut t).split(",").len() == 20
 }
 
 test "abort and release" {
@@ -890,8 +900,8 @@ test "pieces out of order are bounded" {
     let d = bytes(700)
     for k in 1..301 { give(mut t, 1 + 2 * k, 1, ACK, 60000, d[2 * k..2 * k + 1]) }
     assert t.s.poll(t.now).len() == 300
-    // 256 of them, at 8 bytes, and the 2 KiB they lie in.
-    assert t.s.memory() == 2048 + 256 * 8
+    // 256 of them, at 16 bytes, and the 2 KiB they lie in.
+    assert t.s.memory() == 2048 + 256 * 16
     // Those not kept come again.
     give(mut t, 1, 1, ACK, 60000, d)
     assert text(mut t, 9999) == d
@@ -952,4 +962,176 @@ test "a small piece that filled the window is sent again after the timeout, not 
     assert said(mut t) == ". 501 1 300"
     assert wait(mut t) == 400
     assert said(mut t) == ". 501 1 300"
+}
+
+// ---- selective ACKs
+
+/// An ACK that says what else came, from and to, counted as `said` does.
+fn has(mut t: T, ack: u64, ranges: [u64]) {
+    let o: Vec<u8> = [1, 1, 5, (2 + 4 * ranges.len()).to_u8()]
+    for x in ranges { o.push_u32_be(t.ours.wrapping_add(x.to_u32())) }
+    let p = packet(t, 1, ack, ACK, 60000, o, [])
+    t.s.receive(p, t.now)
+}
+
+/// The ranges in the last packet sent now.
+fn ranges(mut t: T) -> str {
+    let out = ""
+    for p in move t.s.poll(t.now) {
+        out = ""
+        if tcp6.parse(p, PEER) is .Some(g) { for i in 0..g.count { out.push("${g.blocks[2 * i].wrapping_sub(t.theirs)}-${g.blocks[2 * i + 1].wrapping_sub(t.theirs)} ") } }
+    }
+    out
+}
+
+/// A dial to a peer that takes selective ACKs, with one segment there and back; then `n` bytes written and what goes out of them sent.
+fn selective(n: u64) -> T fails { std.os.Errno, std.Malformed } {
+    let t = dialled_with(tcp6.Options {}, [2, 4, 0x03, 0xe8, 1, 1, 4, 2])?
+    let _ = write(mut t, 1000)
+    let _ = said(mut t)
+    has(mut t, 1001, [])
+    assert write(mut t, n) == n
+    assert said(mut t).split(",").len() == std.num.min(n / 1000, 10)
+    t
+}
+
+test "what came out of order is told, the latest first" {
+    for with in [true, false] {
+        let t = if with { answered([1, 1, 4, 2])? } else { answered([])? }
+        let told: Vec<str> = []
+        for at in [1001u64, 3001, 5001, 7001, 9001, 3001, 2001] {
+            give(mut t, at, 1, ACK, 60000, bytes(1000))
+            told.push(ranges(mut t))
+        }
+        if !with {
+            for x in told { assert x == "" }
+            continue
+        }
+        assert told[0] == "1001-2001 " && told[1] == "3001-4001 1001-2001 "
+        // Four at most; and a copy counts as the latest.
+        assert told[4] == "9001-10001 7001-8001 5001-6001 3001-4001 "
+        assert told[5] == "3001-4001 9001-10001 7001-8001 5001-6001 "
+        assert told[6] == "1001-4001 9001-10001 7001-8001 5001-6001 "
+        give(mut t, 1, 1, ACK, 60000, bytes(1000))
+        assert ranges(mut t) == "9001-10001 7001-8001 5001-6001 "
+    }
+}
+
+test "the option is offered, and answered only if it was" {
+    for with in [true, false] {
+        let t = stack(tcp6.Options {})?
+        t.s.listen(80)
+        t.own = 80
+        t.port = 5555
+        let p = if with { packet(t, 0, 0, SYN, 60000, [4, 2, 1, 1], []) } else { packet(t, 0, 0, SYN, 60000, [], []) }
+        t.s.receive(p, t.now)
+        assert first(mut t)?.sack == with
+    }
+    // A peer that takes none: its blocks are not looked at.
+    let t = dialled(tcp6.Options {})?
+    let _ = write(mut t, 8000)
+    let _ = said(mut t)
+    has(mut t, 1, [2001, 6001])
+    assert said(mut t) == ""
+}
+
+test "all that is lost goes again in one round trip" {
+    let t = selective(20000)?
+    // Three stretches came, three segments did not: those, and what the window of 7 (0.7 of 10) still takes.
+    has(mut t, 1001, [6001, 9001, 4001, 5001, 2001, 3001])
+    assert said(mut t) == ". 1001 1 1000, . 3001 1 1000, . 5001 1 1000, . 11001 1 1000, . 12001 1 1000"
+    // The same again is no news.
+    has(mut t, 1001, [6001, 9001, 4001, 5001, 2001, 3001])
+    assert said(mut t) == ""
+    // The holes are full: 4 under way, 3 more.
+    has(mut t, 9001, [])
+    assert said(mut t) == ". 13001 1 1000, . 14001 1 1000, . 15001 1 1000"
+    // All that was out when it began. The window is 7 from here.
+    has(mut t, 11001, [])
+    assert said(mut t) == ". 16001 1 1000, . 17001 1 1000"
+}
+
+test "one segment lost: what is said one by one" {
+    let t = selective(20000)?
+    // What came is not under way any more.
+    has(mut t, 1001, [2001, 3001])
+    assert said(mut t) == ". 11001 1 1000"
+    has(mut t, 1001, [2001, 4001])
+    assert said(mut t) == ". 12001 1 1000"
+    // More than two segments after it.
+    has(mut t, 1001, [2001, 5001])
+    assert said(mut t) == ". 1001 1 1000"
+    // 9 under way, 7 may be.
+    has(mut t, 1001, [2001, 6001])
+    assert said(mut t) == ""
+    has(mut t, 1001, [2001, 7001])
+    assert said(mut t) == ""
+    has(mut t, 1001, [2001, 8001])
+    assert said(mut t) == ". 13001 1 1000"
+}
+
+test "the very first segment lost" {
+    let t = dialled_with(tcp6.Options {}, [2, 4, 0x03, 0xe8, 1, 1, 4, 2])?
+    let _ = write(mut t, 5000)
+    let _ = said(mut t)
+    has(mut t, 1, [1001, 5001])
+    assert said(mut t) == ". 1 1 1000"
+}
+
+test "nothing new to send: what may be late, and once the last" {
+    let t = selective(8000)?
+    has(mut t, 1001, [6001, 7001, 2001, 5001])
+    assert said(mut t) == ". 1001 1 1000, . 5001 1 1000"
+    let u = selective(5000)?
+    has(mut u, 1001, [2001, 5001])
+    assert said(mut u) == ". 1001 1 1000"
+    // All but the last segment, of which nothing can tell.
+    has(mut u, 5001, [])
+    assert said(mut u) == ". 5001 1 1000"
+    has(mut u, 5001, [])
+    assert said(mut u) == ""
+}
+
+test "ranges that cannot be" {
+    let t = selective(20000)?
+    for r in [[1u64, 1001], [1001, 9001], [5001, 2001], [3001, 3001], [9001, 30001], [30001, 40001], [0x8000_03e8, 999], [500, 3001]] {
+        has(mut t, 1001, r)
+        assert said(mut t) == ""
+    }
+    // A length that is none, and one that is cut off.
+    for o in [[1u8, 1, 5, 9, 0, 0, 0, 0], [1, 1, 5, 10, 0, 0, 0, 0]] {
+        let p = packet(t, 1, 1001, ACK, 60000, o, [])
+        t.s.receive(p, t.now)
+    }
+    assert said(mut t) == ""
+}
+
+test "taken back by the peer" {
+    let t = selective(20000)?
+    has(mut t, 1001, [2001, 4001])
+    assert said(mut t) == ". 11001 1 1000, . 12001 1 1000"
+    // It had 2001 to 4001, and now asks for it: nothing of that counts any more, so 11 are under way, as many as may be.
+    has(mut t, 2001, [])
+    assert said(mut t) == ""
+}
+
+test "after a timeout only the new ranges count" {
+    for fresh in [false, true] {
+        let t = selective(10000)?
+        has(mut t, 1001, [3001, 5001])
+        let _ = said(mut t)
+        let _ = wait(mut t)
+        assert said(mut t) == ". 1001 1 1000"
+        if fresh { has(mut t, 2001, [3001, 5001]) } else { has(mut t, 2001, []) }
+        assert said(mut t) == if fresh { ". 2001 1 1000, . 5001 1 1000" } else { ". 2001 1 1000, . 3001 1 1000" }
+    }
+}
+
+test "the clock begins again with what is sent again" {
+    let t = selective(5000)?
+    // A round trip of 0: the timeout is 200 ms. The news comes late.
+    t.now = t.now + 150
+    has(mut t, 1001, [2001, 5001])
+    assert said(mut t) == ". 1001 1 1000"
+    assert wait(mut t) == 200
 }

@@ -1,0 +1,163 @@
+// How fast (RFC 9438), and when to stop doubling (HyStart), as gVisor's cubic.go, which follows Linux. The window is in
+// bytes here; the curve is in segments, as there.
+namespace tcp6
+
+priv const BETA: f64 = 0.7
+priv const C: f64 = 0.4
+/// HyStart: what a round trip must have grown by, samples before that is believed, and the longest silence within one train of ACKs.
+priv const LEAST_GROWN: u64 = 4
+priv const MOST_GROWN: u64 = 16
+priv const SAMPLES: u64 = 8
+priv const TRAIN: u64 = 2
+/// Send times kept at once to measure round trips by.
+priv const CLOCKS: u64 = 32
+
+@derive(Copy)
+priv struct Cubic {
+    /// The window at the last loss, and at the one before.
+    top: f64,
+    last_top: f64,
+    /// Seconds from the epoch's start to where the curve is flat.
+    k: f64,
+    /// The epoch: when it began, with what window.
+    since: u64,
+    first: f64,
+    /// What Reno would have.
+    reno: f64,
+    losses: u64,
+}
+
+priv struct Start {
+    /// The round ends when this is acknowledged.
+    end: u32,
+    began: u64,
+    heard: u64,
+    /// The shortest round trip of the last round and of this, ms.
+    last: u64,
+    least: u64,
+    samples: u64,
+    clocks: Vec<Timed>,
+}
+
+priv fn cubic(now: u64) -> Cubic { Cubic { top: 0.0, last_top: 0.0, k: 0.0, since: now, first: 0.0, reno: 0.0, losses: 0 } }
+priv fn start(end: u32, now: u64) -> Start { Start { end, began: now, heard: now, last: NEVER, least: NEVER, samples: 0, clocks: [] } }
+
+priv fn segments(c: Conn) -> f64 { c.cwnd.to_f64() / c.mss.to_f64() }
+
+/// Congestion avoidance begins, from the window there is.
+priv fn epoch(mut c: Conn, now: u64) {
+    let w = segments(c)
+    c.cubic.first = w
+    c.cubic.k = std.f64.cbrt(std.num.max(c.cubic.top - w, 0.0) / C)
+    c.cubic.since = now
+    c.cubic.reno = w
+    c.grown = 0
+}
+
+/// Something was lost: `ssthresh` for it. The caller sets the window.
+priv fn loss(mut c: Conn, now: u64) {
+    let w = segments(c)
+    c.cubic.losses = c.cubic.losses + 1
+    c.cubic.since = now
+    c.cubic.last_top = c.cubic.top
+    c.cubic.top = w
+    if w < c.cubic.last_top {
+        // Others want room.
+        c.cubic.top = w * (1.0 + BETA) / 2.0
+    }
+    c.cubic.last_top = w
+    c.ssthresh = std.num.max(c.cwnd * 7 / 10, 2 * c.mss)
+    c.grown = 0
+    c.start.clocks = []
+}
+
+/// `n` bytes newly acknowledged outside of recovery, `most` of them to count in slow start. `used`: the window was.
+priv fn grow(mut c: Conn, n: u64, most: u64, used: bool, now: u64) {
+    let left = n
+    if c.cwnd < c.ssthresh {
+        if c.ssthresh == NEVER { rising(mut c, now) }
+        // Only a window that was used says that a wider one may do.
+        if !used { return }
+        let to = c.cwnd + std.num.min(n, most)
+        if to < c.ssthresh {
+            c.cwnd = to
+            return
+        }
+        left = n - std.num.min(n, c.ssthresh - std.num.min(c.ssthresh, c.cwnd))
+        c.cwnd = std.num.max(c.cwnd, c.ssthresh)
+        if c.cubic.losses == 0 {
+            c.cubic.top = segments(c)
+            if c.cubic.last_top == 0.0 { c.cubic.last_top = c.cubic.top }
+        }
+        epoch(mut c, now)
+    }
+    if used && left > 0 { avoid(mut c, left, now) }
+}
+
+priv fn curve(c: Conn, t: f64) -> f64 { C * (t * t * t) + std.num.max(c.cubic.top, c.cubic.first) }
+
+priv fn avoid(mut c: Conn, n: u64, now: u64) {
+    let w = segments(c)
+    let since = now.saturating_sub(c.cubic.since)
+    let t = since.to_f64() / 1000.0
+    let alpha = if c.cubic.reno >= c.cubic.last_top { 1.0 } else { 3.0 * (1.0 - BETA) / (1.0 + BETA) }
+    c.cubic.reno = c.cubic.reno + alpha * (n.to_f64() / c.mss.to_f64()) / w
+    if curve(c, t - c.cubic.k) < c.cubic.reno {
+        c.grown = 0
+        c.cwnd = std.num.max(c.cwnd, (std.num.min(c.cubic.reno, WIDEST) * c.mss.to_f64()).to_u64())
+        return
+    }
+    // Where the curve is a round trip from now, as bytes to be acknowledged for one segment more; at least two segments.
+    let more = curve(c, (since * 1000 + c.srtt).to_f64() / 1_000_000.0 - c.cubic.k) - w
+    if more <= 0.0 {
+        c.grown = c.grown + n
+        return
+    }
+    let each = std.num.max(std.num.min(w / more, WIDEST).to_u64(), 2) * c.mss
+    if c.grown >= each {
+        // Earned while the curve was flat: no burst for it.
+        c.grown = 0
+        c.cwnd = c.cwnd + c.mss
+    }
+    c.grown = c.grown + n
+    c.cwnd = std.num.min(c.cwnd + c.grown / each * c.mss, WIDEST.to_u64() * c.mss)
+    c.grown = c.grown % each
+}
+
+/// Segments: more than any window holds, and small enough for every sum here.
+priv const WIDEST: f64 = 1_000_000.0
+
+/// HyStart: the first doubling ends when ACKs come for half a round trip on end, or when round trips grow longer.
+priv fn rising(mut c: Conn, now: u64) {
+    let rtt: u64 = NEVER
+    let left: Vec<Timed> = []
+    for t in c.start.clocks {
+        if before(c.una, t.end) { left.push(t) } else { rtt = std.num.min(rtt, now.saturating_sub(t.at)) }
+    }
+    c.start.clocks = left
+    if rtt == NEVER { return }
+    if before(c.start.end, c.una) {
+        c.start.end = c.nxt
+        c.start.began = now
+        c.start.heard = now
+        c.start.last = c.start.least
+        c.start.least = NEVER
+        c.start.samples = 0
+    }
+    let last = c.start.last
+    if last != NEVER && now.saturating_sub(c.start.heard) < TRAIN {
+        c.start.heard = now
+        if now.saturating_sub(c.start.began) * 2 > last { c.ssthresh = c.cwnd }
+    }
+    c.start.least = std.num.min(c.start.least, rtt)
+    c.start.samples = c.start.samples + 1
+    if last != NEVER && c.start.samples >= SAMPLES && (c.start.least - std.num.min(c.start.least, last)) * 8 >= std.num.clamp(last, 8 * LEAST_GROWN, 8 * MOST_GROWN) { c.ssthresh = c.cwnd }
+}
+
+/// A new segment goes out: its time, for one in so many that `CLOCKS` do for a window.
+priv fn clocked(mut c: Conn, end: u32, now: u64) {
+    if c.ssthresh != NEVER { return }
+    let n = c.start.clocks.len()
+    if n > 0 && past(end, c.start.clocks[n - 1].end) * CLOCKS < c.cwnd { return }
+    if n < 2 * CLOCKS { c.start.clocks.push(Timed { end, at: now }) }
+}

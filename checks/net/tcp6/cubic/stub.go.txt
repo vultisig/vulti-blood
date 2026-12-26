@@ -1,0 +1,100 @@
+// What gVisor's cubic.go needs of the rest of its package, no more, and a program that plays windows through it.
+package main
+
+import (
+	"fmt"
+	"math"
+	"math/rand/v2"
+	"os"
+	"strconv"
+	"sync"
+	"time"
+
+	"gvisor.dev/gvisor/pkg/tcpip"
+	"gvisor.dev/gvisor/pkg/tcpip/seqnum"
+)
+
+const InitialSsthresh = math.MaxInt
+
+type clock struct{ now time.Duration }
+
+func (c *clock) NowMonotonic() tcpip.MonotonicTime { return tcpip.MonotonicTime{}.Add(c.now) }
+
+type stk struct{ c *clock }
+
+func (s stk) Clock() *clock { return s.c }
+
+type endpoint struct {
+	mu    sync.Mutex
+	stack stk
+}
+type rttState struct{ SRTT time.Duration }
+type rtt struct {
+	sync.Mutex
+	TCPRTTState rttState
+}
+type sender struct {
+	ep                              *endpoint
+	SndCwnd, Ssthresh, SndCAAckCount int
+	SndUna, SndNxt                  seqnum.Value
+	rtt                             rtt
+}
+
+// Rows: what (0 ACK, 1 loss, 2 end of recovery, 3 timeout, 4 silence), segments, ms since the row before, round trip in ms,
+// UNA and NXT in segments; then the window and ssthresh (0: none yet) that gVisor has after it.
+func main() {
+	seed, _ := strconv.ParseUint(os.Args[1], 10, 64)
+	rows, _ := strconv.Atoi(os.Args[2])
+	r := rand.New(rand.NewPCG(seed, 1))
+	c := &clock{now: time.Second}
+	s := &sender{ep: &endpoint{stack: stk{c}}, SndCwnd: 10, Ssthresh: InitialSsthresh, SndUna: 1, SndNxt: 1}
+	base := 5 + r.IntN(200)
+	s.rtt.TCPRTTState.SRTT = time.Duration(base) * time.Millisecond
+	cc := newCubicCC(s)
+	recovering := false
+	for range rows {
+		what, n, dt, rt := 0, 1+r.IntN(4), r.IntN(2+base/4), base+r.IntN(1+base/4)
+		if s.Ssthresh == InitialSsthresh {
+			dt = r.IntN(3)
+			if s.SndCwnd > 60 {
+				rt += base / 2
+			}
+		}
+		if recovering {
+			what = 2
+		} else if k := r.IntN(60); s.Ssthresh != InitialSsthresh || s.SndCwnd > 300 {
+			if k == 0 {
+				what = 1
+			} else if k == 1 && r.IntN(3) == 0 {
+				what = 3
+			} else if k == 2 {
+				what, dt = 4, 3000
+			}
+		}
+		c.now += time.Duration(dt) * time.Millisecond
+		switch what {
+		case 0:
+			s.SndUna += seqnum.Value(n)
+			s.SndNxt = s.SndUna + seqnum.Value(s.SndCwnd)
+			cc.Update(n, time.Duration(rt)*time.Millisecond, c.NowMonotonic())
+		case 1:
+			cc.HandleLossDetected()
+			s.SndCwnd, recovering = s.Ssthresh, true
+		case 2:
+			cc.PostRecovery()
+			recovering = false
+		case 3:
+			cc.HandleRTOExpired()
+		case 4:
+			if s.SndCwnd > 10 {
+				s.SndCwnd = 10
+				cc.HandleWindowRestart()
+			}
+		}
+		t := s.Ssthresh
+		if t == InitialSsthresh {
+			t = 0
+		}
+		fmt.Println(what, n, dt, rt, uint32(s.SndUna), uint32(s.SndNxt), s.SndCwnd, t, base)
+	}
+}

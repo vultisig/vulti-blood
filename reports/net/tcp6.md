@@ -9,7 +9,7 @@ cryptography in it but a keyed hash for sequence numbers.) RAN = seen in a run h
   SHA-256, over clean networks, 1, 5 and 20 % loss, reordering, copies, a relay that keeps 32 packets, delays of 1, 50 and 200 ms, half-close, slow and
   silent readers, and peers that echo with both windows shut. RAN: 56 of 56 networks in each direction, on each back end.
 - **Faster than gVisor on one harness**: 1.6 to 2.0 GB/s against 0.2 (below).
-- **Weaker than gVisor with gVisor where SACK helps**: with reordering, and at 1 % loss over a long way, up to five times slower. There is no SACK here, as asked.
+- **SACK and CUBIC are in** (second stage, below): on relays that drop and on long ways it now takes as long as gVisor with gVisor, within a fifth or better. **Where packets change order it is still up to four times slower.**
 - The tests with many seeds found two faults that all the others had passed, and long transfers against the real tailcat a third; all are fixed, and kept as broken copies (below).
 
 ## What it is
@@ -32,8 +32,8 @@ Upstream used: `std.crypto.SipKey` (SipHash-2-4), `std.SecureMap`, `std.sys.Rand
 | Nagle | none: a small write goes at once | none (`TCPDelayEnabled` false) |
 | Delayed ACK | every second segment, or 40 ms; out of order at once | none, `SetQuickAck(true)` |
 | First window | 10 segments (RFC 6928; RFC 5681 has 3) | 10 |
-| Slow start | what an ACK acknowledges, at most 8 segments (RFC 9406); 1 after a timeout | all it acknowledges |
-| Congestion | NewReno (RFC 6582, "Impatient"), limited transmit (RFC 3042) | CUBIC, SACK if offered |
+| Slow start | what an ACK acknowledges; 1 segment after a timeout. Ended by HyStart | all it acknowledges, HyStart |
+| Congestion | CUBIC, SACK if both sides have it (RFC 6675), else NewReno (RFC 6582, "Impatient") with limited transmit (RFC 3042) | CUBIC, SACK if offered, RACK off |
 | Timeout | RFC 6298 with G = 200 ms, first 1 s, longest 60 s | at least 200 ms, longest 120 s |
 | Given up | 5 minutes without progress (RFC 9293 3.9.1), a dial 3 minutes, an answered SYN 1 | 15 times |
 | A shut window | probed with 1 byte for as long as the peer answers | the byte before, again |
@@ -58,6 +58,8 @@ Upstream used: `std.crypto.SipKey` (SipHash-2-4), `std.SecureMap`, `std.sys.Rand
    still there until both give up.
 
 ## Run
+
+The numbers in this part are of the first stage; those of now are under "SACK and CUBIC".
 
 `checks/net/tcp6/run.sh SCRATCH /opt/net/tailcat` and `broken.py SCRATCH`; what each part is: `checks/net/tcp6/README.md`. Each back end has a cache and
 database of its own, the script stops if both give the same code, and each library is linked from a folder named after its hash. No socket is opened anywhere.
@@ -113,9 +115,44 @@ Virtual seconds for some networks (seed 1; the pair's first dials):
 | 20 % lost, 50 ms | 115.9 | 310.7 | 96.1 | 7651.7 |
 | 20 % late, 10 % twice, 200 ms | 59.8 | 60.3 | 66.5 | 12.1 |
 
+## SACK and CUBIC
+
+Why: Tailscale's relay keeps 32 packets for a client and then drops the oldest, so every burst loses some, and NewReno mends one a round trip (`libtailcat.md`).
+
+| File | |
+|---|---|
+| `sack.blood` | what came out of order is told, the latest first (RFC 2018); what is lost, what is under way, what goes next (RFC 6675) |
+| `cubic.blood` | the window's curve and HyStart, after gVisor's `cubic.go` |
+
+- **The window is gVisor's**: its own `cubic.go`, taken as it is, plays windows made at random (`checks/net/tcp6/cubic/vectors.sh`), and the Blood gives the same window and threshold after
+  each of 12,000 events (6 seeds; 900 are kept as a test). RAN.
+- Differences from gVisor, chosen: any ACK with news of a range counts, as RFC 6675 has it (gVisor: only one without data and with the same window); the very first segment is mended too (gVisor waits for the timeout); a peer that
+  asks for what it said it had is believed in nothing more (Linux does so); ranges go in ACKs without data only, and there is one for each segment out of order.
+- **Two faults of the first stage came out by comparing**: ACKs that came together did not all count, so the window grew by 1.4 a round trip and not 2; and at most 8 segments counted for one
+  ACK, so towards gVisor, which answers a burst with one, it grew by 8 a round trip. 1 MiB each way at 200 ms: 6.0 s before, 3.6 now, gVisor 3.8.
+- **A fault of my own that the hostile segments found**: a range that goes round the sequence numbers ended the program (integer overflow). Mended, with a test and a broken copy.
+
+Virtual seconds (RAN, seed 1; the pair's first dials), 1 MiB each way unless said. "Before" is the first stage, where it was written down:
+
+| | Blood, gVisor (before) | gVisor, Blood (before) | Blood, Blood (before) | gVisor, gVisor |
+|---|---|---|---|---|
+| nothing lost, 50 ms, 16 MiB | 6.9 (7.8) | 7.0 (7.8) | 2.4 (3.0) | 7.0 |
+| nothing lost, 200 ms | 3.6 (6.0) | 3.8 (6.2) | 3.4 (5.4) | 3.8 |
+| relay of 32, 50 ms, 16 MiB | 12.1 (19.4) | 11.6 (24.0) | 11.3 (16.8) | 10.6 |
+| relay of 32, 200 ms | 12.5 (27.4) | 12.7 (40.2) | 5.6 (13.5) | 14.2 |
+| 1 % lost, 5 % late, 200 ms | 38.6 (39.8) | 25.4 (45.5) | 35.3 (47.9) | **16.8** |
+| the same, 16 MiB | 658.7 | 645.6 | 604.2 | 632.1 |
+| 5 % lost, 1 ms, 16 MiB | 41.4 (77.1) | 35.2 (73.4) | 21.3 (38.8) | 114.4 |
+| 20 % lost, 50 ms | 133.7 (115.9) | 129.6 (310.7) | 82.9 (96.1) | 7651.7 |
+| 20 % late, 10 % twice, 200 ms | 43.3 (59.8) | 48.9 (60.3) | 46.4 (66.5) | **12.1** |
+
+Late packets look lost, and each such mistake costs 0.3 of the window. gVisor makes fewer of them, for with data going both ways most of its ACKs do not count for it (READ, `isDupAck`; that this is the reason was not tested). A relay does not change the order; a direct path seldom does.
+
+Broken copies of the new parts and the sweep of seeds: **not finished yet**.
+
 ## For the owner
 
-1. **SACK is the thing to add** if long or reordering paths matter: gVisor offers it, and NewReno mends one hole a round trip.
+1. Bursts: a whole window can leave at once, and Tailscale's relay keeps 32 packets for a client. Spreading them out ("pacing") would lose fewer; Go does not do it either. Not begun.
 2. At 20 % loss and 400 ms a round trip, 2 of 1000 transfers were given up after 5 minutes: the last segment was lost some 11 times running (traced, seed 170). That is the
    60 s longest timeout of RFC 6298 and the 5 minutes, not a fault.
 3. With TIME-WAIT at 5 s, as tailcat, and much loss, the side that closes last can get a reset after everything has arrived. The Blood tells that as `Closed`; gVisor tells it as a reset.
@@ -125,7 +162,7 @@ Virtual seconds for some networks (seed 1; the pair's first dials):
 
 ## Not covered
 
-- SACK, timestamps, CUBIC, ECN, urgent data (read as data), IPv4, UDP, ICMP, extension headers, fragments, path MTU: the packets are dropped, the options passed over.
+- Timestamps, RACK (off in tailcat too), telling of copies (RFC 2883), ECN, urgent data (read as data), IPv4, UDP, ICMP, extension headers, fragments, path MTU: the packets are dropped, the options passed over.
 - Both dialling at once against gVisor: only against segments made by hand.
 - The real tailcat, WireGuard and relay beneath; macOS, iOS, Android; more than one connection sharing a congested path.
 - Pacing: a window may leave in one burst, and a relay with 32 places then drops some.

@@ -56,7 +56,7 @@ The program from before fails the first at the first cut.
 | Direct paths | disco, STUN, UDP | none: such packets are dropped, and the other side stays on the relay |
 | Clients of a server | kept for ever | at most 64. One who only said hello gives way after 5 s, one who was in after 5 minutes of silence |
 | Its own network addresses | told to anyone who says hello | never told |
-| TCP | gVisor: CUBIC, SACK | NewReno, no SACK (`tcp6.md`) |
+| TCP | gVisor: CUBIC, SACK | CUBIC, SACK (`tcp6.md`) |
 
 A client that gave up its place and comes back gets a new tunnel, which no longer knows its old time stamps: a relay could then replay its recorded first message once and
 be answered, which opens no session (`wireguard.md`, "For the owner" 2). tailcat has the same after each restart.

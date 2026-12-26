@@ -458,7 +458,7 @@ pub fn Stack.count(s: Stack, sending: bool) -> u64 {
 /// Bytes the buffers hold, used or not: for tests of the bounds.
 pub fn Stack.memory(s: Stack) -> u64 {
     let n: u64 = 0
-    for c in s.conns { n = n + c.inn.buf.len() + c.out.buf.len() + c.pieces.len() * 8 }
+    for c in s.conns { n = n + c.inn.buf.len() + c.out.buf.len() + (c.pieces.len() + c.sacked.len() + c.start.clocks.len()) * 16 }
     for p in s.ready { n = n + p.len() }
     n
 }

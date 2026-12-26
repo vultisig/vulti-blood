@@ -1,8 +1,9 @@
 // The C functions of the harness (../../../checks/net/tcp6): the packets alone. Stacks are run through tool.blood.
 namespace tcp6.seam
 
-/// Reads a packet for the address in `me` into 48 bytes: source, both ports, both numbers, flags, window, MSS and scale
-/// (0xffff and 0xff if not there), where the data is. 1, or 0 for a packet that is dropped.
+/// Reads a packet for the address in `me` into 76 bytes: source, both ports, both numbers, flags, window, MSS and scale
+/// (0xffff and 0xff if not there), where the data is, whether SACK is
+/// allowed, how many ranges, and the ranges. 1, or 0 for a packet that is dropped.
 @export("vt_parse")
 pub fn vt_parse(p: [u8], me: [u8], mut out: [u8]) -> i64 {
     let a: [u8; 16] = [0; 16]
@@ -20,6 +21,9 @@ pub fn vt_parse(p: [u8], me: [u8], mut out: [u8]) -> i64 {
     b.push_byte(g.scale ?? 0xff)
     b.push_u32_be(g.from.to_u32())
     b.push_u32_be(g.to.to_u32())
+    b.push_byte(if g.sack { 1 } else { 0 })
+    b.push_byte(g.count.to_u8())
+    for x in g.blocks { b.push_u32_be(x) }
     let _ = std.slice.copy_bytes(mut out, b)
     1
 }

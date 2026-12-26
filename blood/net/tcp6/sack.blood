@@ -1,0 +1,200 @@
+// Selective acknowledgments: what the peer is told of (RFC 2018), and what is sent again and when (RFC 6675). As gVisor
+// with RACK off, which is how tailcat has it; in bytes, where gVisor counts segments.
+namespace tcp6
+
+/// Ranges remembered of what the peer has. gVisor's `maxSACKBlocks`.
+priv const MAX_SACKED: u64 = 100
+/// Blocks in one segment: what 40 bytes of options hold.
+priv const BLOCKS: u64 = 4
+
+/// Adds `p` to a sorted list with a gap between any two. False, and nothing added, if there would be more than `most`.
+priv fn join(mut list: Vec<Piece>, p: Piece, most: u64) -> bool {
+    let new = p
+    let out: Vec<Piece> = Vec.with_capacity<Piece>(list.len() + 1)
+    let placed = false
+    for p in list {
+        if before(p.to, new.from) {
+            out.push(p)
+        } else if before(new.to, p.from) {
+            if !placed { out.push(new) }
+            placed = true
+            out.push(p)
+        } else {
+            if before(p.from, new.from) { new.from = p.from }
+            if before(new.to, p.to) { new.to = p.to }
+        }
+    }
+    if !placed { out.push(new) }
+    if out.len() > most { return false }
+    list = out
+    true
+}
+
+/// The option for an ACK: the piece that grew last first, then the others by how lately they did (RFC 2018 section 4).
+priv fn blocks(c: Conn) -> Vec<u8> {
+    let o: Vec<u8> = []
+    if !c.sacks || c.pieces.len() == 0 { return o }
+    let n = std.num.min(c.pieces.len(), BLOCKS)
+    o.push_bytes([1, 1, 5, (2 + 8 * n).to_u8()])
+    let newer = std.u64.MAX
+    for _ in 0..n {
+        let best = Piece { from: 0, to: 0, when: 0 }
+        for p in c.pieces { if p.when < newer && p.when > best.when { best = p } }
+        o.push_u32_be(best.from)
+        o.push_u32_be(best.to)
+        newer = best.when
+    }
+    o
+}
+
+/// Takes in what the peer says it has. True if some of it is news.
+priv fn marked(mut c: Conn, s: Segment) -> bool {
+    let news = false
+    for i in 0..s.count {
+        let p = Piece { from: s.blocks[2 * i], to: s.blocks[2 * i + 1], when: 0 }
+        // Not what is acknowledged already (RFC 2883 tells copies so), nor what was never sent. Distances, for `before` can go round.
+        if past(p.from, c.una) == 0 || past(p.from, c.una) >= past(p.to, c.una) || past(p.to, c.una) > past(c.max, c.una) { continue }
+        if held(c, p.from, p.to) == past(p.to, p.from) { continue }
+        if join(mut c.sacked, p, MAX_SACKED) { news = true }
+    }
+    news
+}
+
+/// After `una` moved on. What begins just there was taken back by the peer, or never true: then nothing it said counts.
+priv fn trimmed(mut c: Conn) {
+    if c.sacked.len() == 0 { return }
+    let out: Vec<Piece> = []
+    for p in c.sacked {
+        if !before(c.una, p.to) { continue }
+        if !before(c.una, p.from) {
+            c.sacked = []
+            return
+        }
+        out.push(p)
+    }
+    c.sacked = out
+}
+
+/// Bytes from `from` to `to` that the peer has.
+priv fn held(c: Conn, from: u32, to: u32) -> u64 {
+    let n: u64 = 0
+    for p in c.sacked {
+        let a = if before(p.from, from) { from } else { p.from }
+        let b = if before(to, p.to) { to } else { p.to }
+        if before(a, b) { n = n + past(b, a) }
+    }
+    n
+}
+
+/// And those it has not.
+priv fn missing(c: Conn, from: u32, to: u32) -> u64 { if before(from, to) { past(to, from) - held(c, from, to) } else { 0 } }
+
+/// `IsLost`: what is missing before this is lost, for three ranges or more than two segments came from after it.
+priv fn lost_to(c: Conn) -> u32 {
+    let bytes: u64 = 0
+    let n = c.sacked.len()
+    let i = n
+    while i > 0 {
+        i = i - 1
+        bytes = bytes + past(c.sacked[i].to, c.sacked[i].from)
+        if n - i >= 3 || bytes > 2 * c.mss { return c.sacked[i].from }
+    }
+    c.una
+}
+
+/// `SetPipe`: what is thought to be under way.
+priv fn pipe(c: Conn) -> u64 {
+    let lost = lost_to(c)
+    missing(c, if before(lost, c.una) { c.una } else { lost }, c.nxt) + missing(c, c.una, c.high)
+}
+
+/// The first stretch at or after `from` that the peer has not, to where its next range begins or `max`.
+priv fn gap(c: Conn, from: u32) -> (u32, u32) {
+    let at = from
+    for p in c.sacked {
+        if before(at, p.from) { return (at, p.from) }
+        if before(at, p.to) { at = p.to }
+    }
+    (at, c.max)
+}
+
+/// News from the peer, or `una` moved on: is something lost? Step 1 to 4 of RFC 6675 section 5.
+priv fn selected(mut c: Conn, news: bool, now: u64) {
+    if news {
+        c.dups = c.dups + 1
+        c.work = true
+    }
+    // Not for what a timeout sent again.
+    if c.recovering || c.sacked.len() == 0 || before(c.una, c.recover) { return }
+    if c.dups < 3 && !before(c.una, lost_to(c)) { return }
+    loss(mut c, now)
+    c.cwnd = c.ssthresh
+    c.recover = c.max
+    c.recovering = true
+    c.high = c.una
+    c.again = true
+    // The clock runs from the segment sent again; it may have been running for a round trip.
+    c.resend_at = NEVER
+}
+
+/// Step C: as long as the pipe has room, what `NextSeg` says.
+priv fn mend(mut c: Conn, l: Limits, now: u64, total: u64, mut to: Vec<Vec<u8>>) {
+    let flying = pipe(c)
+    while flying + c.mss <= c.cwnd {
+        let (from, end) = gap(c, if before(c.high, c.una) { c.una } else { c.high })
+        let lost = before(from, lost_to(c))
+        // Rule 2: something new, if nothing more is known to be lost.
+        let at = past(c.nxt, c.una)
+        if !lost && at < total && at < c.window {
+            let n = fitting(c, at, c.window - at)
+            if n.is_some() {
+                let sent = send(mut c, l, now, at, n ?? 0, mut to)
+                c.nxt = plus(c.nxt, sent)
+                flying = flying + sent
+                arm(mut c, l, now)
+                continue
+            }
+        }
+        // Rule 3: what may only be late.
+        let known = c.sacked.len() > 0 && before(from, c.sacked[c.sacked.len() - 1].from)
+        if !known {
+            // Rule 4: once, the last segment that is missing, for nothing after it can tell of its loss.
+            if !before(c.rescue, c.una) { break }
+            let (a, b) = last_gap(c)
+            if !before(a, b) { break }
+            from = plus(a, past(b, a) - std.num.min(past(b, a), c.mss))
+            end = b
+            c.rescue = c.recover
+        }
+        let sent = again(mut c, l, now, from, end, mut to)
+        if sent == 0 { break }
+        if known { c.high = plus(from, sent) }
+        flying = flying + sent
+    }
+    // What is acknowledged now may have waited for a hole.
+    c.timed = .None
+}
+
+/// The last stretch the peer has not.
+priv fn last_gap(c: Conn) -> (u32, u32) {
+    let end = c.max
+    let i = c.sacked.len()
+    while i > 0 {
+        i = i - 1
+        if before(c.sacked[i].to, end) { return (c.sacked[i].to, end) }
+        end = c.sacked[i].from
+    }
+    (c.una, end)
+}
+
+/// One segment, at most, of what lies between `from` and `end`, sent again. 0 if the window is shut there.
+priv fn again(mut c: Conn, l: Limits, now: u64, from: u32, end: u32, mut to: Vec<Vec<u8>>) -> u64 {
+    let at = past(from, c.una)
+    if at >= c.window { return 0 }
+    let n = std.num.min(std.num.min(c.mss, past(end, from)), c.window - at)
+    let sent = send(mut c, l, now, at, std.num.min(n, c.out.len - std.num.min(at, c.out.len)), mut to)
+    let after = plus(from, sent)
+    if before(c.nxt, after) { c.nxt = after }
+    arm(mut c, l, now)
+    sent
+}

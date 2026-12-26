@@ -24,9 +24,13 @@ pub struct Segment {
     flags: u8,
     /// As it is in the header, not scaled.
     window: u16,
-    /// Options, looked at in a SYN only.
+    /// Options of a SYN, not looked at elsewhere.
     mss: Option<u16>,
     scale: Option<u8>,
+    sack: bool,
+    /// Of any other: `count` ranges the peer has, begin and end by turns.
+    blocks: [u32; 8],
+    count: u64,
     from: u64,
     to: u64,
 }
@@ -104,14 +108,15 @@ pub fn parse(packet: [u8], me: [u8; 16]) -> Option<Segment> {
     let s = Segment {
         src, src_port: std.bytes.load_u16_be(t, 0), dst_port: std.bytes.load_u16_be(t, 2),
         seq: std.bytes.load_u32_be(t, 4), ack: std.bytes.load_u32_be(t, 8),
-        flags: t[13], window: std.bytes.load_u16_be(t, 14), mss: .None, scale: .None, from: IP + head, to: IP + len,
+        flags: t[13], window: std.bytes.load_u16_be(t, 14), mss: .None, scale: .None, sack: false, blocks: [0; 8], count: 0, from: IP + head, to: IP + len,
     }
-    if s.flags & SYN != 0 { options(t[20..head], mut s) }
+    if head > 20 { options(t[20..head], mut s) }
     .Some(s)
 }
 
-/// The two options used here; what makes no sense ends the reading.
+/// The options used here; what makes no sense ends the reading.
 priv fn options(o: [u8], mut s: Segment) {
+    let syn = s.flags & SYN != 0
     let i: u64 = 0
     while i < o.len() {
         if o[i] == 0 { return }
@@ -122,9 +127,16 @@ priv fn options(o: [u8], mut s: Segment) {
         if i + 1 >= o.len() { return }
         let n = o[i + 1].to_u64()
         if n < 2 || n > o.len() - i { return }
-        if o[i] == 2 && n == 4 { s.mss = .Some(std.bytes.load_u16_be(o, i + 2)) }
+        if syn && o[i] == 2 && n == 4 { s.mss = .Some(std.bytes.load_u16_be(o, i + 2)) }
         // RFC 7323 section 2.3: more than 14 is taken as 14.
-        if o[i] == 3 && n == 3 { s.scale = .Some(std.num.min(o[i + 2], 14u8)) }
+        if syn && o[i] == 3 && n == 3 { s.scale = .Some(std.num.min(o[i + 2], 14u8)) }
+        if syn && o[i] == 4 && n == 2 { s.sack = true }
+        if !syn && o[i] == 5 {
+            // Ranges, four at most in 40 bytes.
+            if n % 8 != 2 { return }
+            s.count = n / 8
+            for k in 0..n / 4 { s.blocks[k] = std.bytes.load_u32_be(o, i + 2 + 4 * k) }
+        }
         i = i + n
     }
 }

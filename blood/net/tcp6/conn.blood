@@ -12,8 +12,6 @@ priv const GRAIN: u64 = 200
 priv const ACK_DELAY: u64 = 40
 /// The first congestion window, in segments (RFC 6928, as gVisor; RFC 5681 has 3).
 priv const FIRST_WINDOW: u64 = 10
-/// How many segments one ACK can add to it in slow start.
-priv const SLOW_START: u64 = 8
 /// The least MSS believed of a peer, so that it cannot ask for a header a byte. gVisor's `TCPMinimumMSS`.
 priv const LEAST_MSS: u64 = 88
 /// What an MSS option that is not there means for IPv6 (RFC 9293 section 3.7.1).
@@ -33,9 +31,9 @@ priv enum Phase { Dialling, Answering, Synced, TimeWait, Dead }
 @derive(Copy, Eq)
 priv enum Owner { App, Queue, Nobody }
 
-/// Sequence numbers, `to` not included.
+/// Sequence numbers, `to` not included. `when`: of two pieces that came, the one that grew later has the higher.
 @derive(Copy)
-priv struct Piece { from: u32, to: u32 }
+priv struct Piece { from: u32, to: u32, when: u64 }
 
 @derive(Copy)
 priv struct Limits { me: [u8; 16], receive: u64, scale: u8, time_wait: u64, give_up: u64 }
@@ -65,18 +63,27 @@ priv struct Conn {
     shift: u8,
     mss: u64,
 
-    // Congestion (RFC 5681, 6582), in bytes.
+    // Congestion (RFC 5681, 6582, 9438), in bytes.
     cwnd: u64,
     ssthresh: u64,
     grown: u64,
+    cubic: Cubic,
+    start: Start,
+    /// In flight after the last look at what may go out, and the window then: ACKs that come together all count by it.
+    flown: u64,
+    wide: u64,
     dups: u64,
-    /// In flight when the first duplicate ACK came.
-    dup_flight: u64,
     recovering: bool,
     partial: bool,
     recover: u32,
     /// The first segment not acknowledged is to be sent again now.
     again: bool,
+    /// Selective ACKs (RFC 2018, 6675): both sides take them; what the peer has beyond `una`; after the last sent again
+    /// (`HighRxt`); and `RescueRxt`.
+    sacks: bool,
+    sacked: Vec<Piece>,
+    high: u32,
+    rescue: u32,
     sent_at: u64,
 
     // Time (RFC 6298), in 1/1000 ms, `rto` in ms.
@@ -95,6 +102,8 @@ priv struct Conn {
     edge: u32,
     inn: Ring,
     pieces: Vec<Piece>,
+    /// Pieces that came, ever.
+    came: u64,
     fin_at: Option<u32>,
     peer_fin: bool,
     /// Our FIN went out before the peer's came: TIME-WAIT is ours.
@@ -132,11 +141,11 @@ priv fn conn(owner: Owner, phase: Phase, peer: [u8; 16], peer_port: u16, port: u
         owner, phase, end: .Closed, peer, peer_port, port,
         una: iss, nxt: iss, max: iss, out: ring(), fin_wanted: false, fin_acked: false,
         window: 0, window_max: 0, window_seq: 0, window_ack: 0, shift: 0, mss: MSS,
-        cwnd: FIRST_WINDOW * MSS, ssthresh: NEVER, grown: 0, dups: 0, dup_flight: 0, recovering: false, partial: false,
+        cwnd: FIRST_WINDOW * MSS, ssthresh: NEVER, grown: 0, cubic: cubic(now), start: start(iss.wrapping_add(1), now), flown: 0, wide: 0, dups: 0, recovering: false, partial: false,
         // RFC 6582 section 3.2: the first sequence number; here always the one after.
-        recover: iss.wrapping_add(1), again: false, sent_at: now,
+        recover: iss.wrapping_add(1), again: false, sacks: true, sacked: [], high: iss, rescue: iss, sent_at: now,
         srtt: 0, rttvar: 0, rto: FIRST_RTO, timed: .None, tries: 0, since: now,
-        rnxt: 0, edge: 0, inn: ring(), pieces: [], fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, unacked: 0, longest: 0, heard: now,
+        rnxt: 0, edge: 0, inn: ring(), pieces: [], came: 0, fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, unacked: 0, longest: 0, heard: now,
         ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, ack_at: NEVER, end_at: NEVER,
         told_at: 0, told: 0,
     }
@@ -155,6 +164,8 @@ priv fn die(mut c: Conn, why: State) {
 /// Nothing more to send or wait for.
 priv fn quiet(mut c: Conn) {
     c.out = ring()
+    c.sacked = []
+    c.start.clocks = []
     c.work = false
     c.ack_now = false
     c.again = false
@@ -173,7 +184,7 @@ priv fn due(c: Conn) -> u64 {
 // ---- segments
 
 /// The window for the header, its end moved on when that is worth telling (RFC 9293 section 3.8.6.2.2). While pieces
-/// wait it stays, so that duplicate ACKs look like it.
+/// wait it stays, so that duplicate ACKs look like it (gVisor wants that with selective ones too).
 priv fn window(mut c: Conn, l: Limits) -> u16 {
     if c.pieces.len() == 0 {
         let to = plus(c.rnxt, room(c, l))
@@ -209,6 +220,7 @@ priv fn send(mut c: Conn, l: Limits, now: u64, at: u64, n: u64, mut to: Vec<Vec<
     if before(c.max, end) {
         if c.timed is .None && seq == c.max { c.timed = .Some(Timed { end, at: now }) }
         c.max = end
+        clocked(mut c, end, now)
     }
     let flags = ACK | (if last && n > 0 { PSH } else { 0 }) | (if fin { FIN } else { 0 })
     let (p, first) = ring_at(c.out, at, n)
@@ -240,7 +252,8 @@ priv fn place(c: Conn) -> u32 {
 priv fn send_ack(mut c: Conn, l: Limits, mut to: Vec<Vec<u8>>) {
     let at = place(c)
     let h = header(mut c, l, at, ACK)
-    to.push(build(h, [], [], []))
+    // Only here: whatever comes out of order is answered by one of these at once.
+    to.push(build(h, blocks(c), [], []))
 }
 
 /// An ACK to what may be a mistake, a probe or an attack.
@@ -271,6 +284,7 @@ priv fn send_syn(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
     let options: Vec<u8> = [2, 4]
     options.push_u16_be(MSS.to_u16())
     if c.scales { options.push_bytes([1, 3, 3, l.scale]) }
+    if c.sacks { options.push_bytes([1, 1, 4, 2]) }
     to.push(build(h, options, [], []))
     if c.max == c.una { c.timed = .Some(Timed { end: c.una.wrapping_add(1), at: now }) } else { c.timed = .None }
     c.nxt = c.una.wrapping_add(1)
@@ -299,9 +313,11 @@ priv fn timeout(mut c: Conn, l: Limits, now: u64) {
         die(mut c, .TimedOut)
         return
     }
-    let flight = past(c.max, c.una)
     // RFC 5681 section 3.1: once for the same data. RFC 6582 section 3.2 step 4.
-    if c.tries == 0 { c.ssthresh = std.num.max(flight / 2, 2 * c.mss) }
+    if c.tries == 0 {
+        loss(mut c, now)
+        c.cubic.losses = 0
+    }
     c.tries = c.tries + 1
     c.rto = std.num.min(c.rto * 2, MAX_RTO)
     c.cwnd = c.mss
@@ -311,7 +327,9 @@ priv fn timeout(mut c: Conn, l: Limits, now: u64) {
     c.again = false
     c.recover = c.max
     c.timed = .None
-    // All of it again, from the front; ACKs jump over what the peer kept.
+    // All of it again, from the front, for the peer may have thrown away what it said it had (RFC 2018 section 8); ACKs
+    // and new blocks jump over what it kept.
+    c.sacked = []
     c.nxt = c.una
     c.resend_at = NEVER
     c.work = true
@@ -377,6 +395,16 @@ priv fn repaired(mut c: Conn, now: u64) {
 
 // ---- what may go out now
 
+/// How much goes from `at` in one segment where `left` may. Not a small piece because the window ends there, unless it is
+/// half of the widest ever (RFC 9293 section 3.8.6.2.1). What was sent before goes again whatever its size. A small write
+/// goes at once: no Nagle.
+priv fn fitting(c: Conn, at: u64, left: u64) -> Option<u64> {
+    let data = c.out.len - std.num.min(at, c.out.len)
+    let n = std.num.min(std.num.min(c.mss, data), left)
+    if n < c.mss && n < data && n * 2 < c.window_max && !before(plus(c.una, at), c.max) { return .None }
+    .Some(n)
+}
+
 priv fn transmit(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
     c.work = false
     match c.phase {
@@ -398,28 +426,48 @@ priv fn transmit(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
     if c.again {
         c.again = false
         if total > 0 && c.max != c.una {
-            let n = std.num.min(std.num.min(c.mss, c.out.len), std.num.max(c.window, 1))
+            let (_, end) = gap(c, c.una)
+            let n = std.num.min(std.num.min(std.num.min(c.mss, c.out.len), past(end, c.una)), std.num.max(c.window, 1))
             let sent = send(mut c, l, now, 0, n, mut to)
             if past(c.nxt, c.una) < sent { c.nxt = plus(c.una, sent) }
+            c.high = plus(c.una, sent)
+            c.rescue = c.high
             c.timed = .None
             arm(mut c, l, now)
         }
     }
     let at = past(c.nxt, c.una)
     // After a silence the old window says nothing (RFC 5681 section 4.1).
-    if at < total && c.max == c.una && now.saturating_sub(c.sent_at) > c.rto { c.cwnd = std.num.min(c.cwnd, FIRST_WINDOW * c.mss) }
+    if at < total && c.max == c.una && now.saturating_sub(c.sent_at) > c.rto {
+        if c.cwnd > FIRST_WINDOW * c.mss {
+            c.cwnd = FIRST_WINDOW * c.mss
+            if c.cwnd >= c.ssthresh { epoch(mut c, now) }
+        }
+    }
+    let mending = c.recovering && c.sacks
+    if mending {
+        mend(mut c, l, now, total, mut to)
+        at = past(c.nxt, c.una)
+    }
     // One new segment for each of the first two duplicate ACKs (RFC 3042). New: not what a timeout sends again.
-    let extra = if c.recovering || c.nxt != c.max { 0 } else { std.num.min(c.dups, 2) * c.mss }
-    let may = std.num.min(c.window, c.cwnd + extra)
-    while at < total {
-        let left = if at < may { may - at } else { 0 }
-        let data = c.out.len - std.num.min(at, c.out.len)
-        let n = std.num.min(std.num.min(c.mss, data), left)
+    // With selective ACKs what the peer has does not count as under way, which does the same.
+    let extra = if c.recovering || c.nxt != c.max || c.sacks { 0 } else { std.num.min(c.dups, 2) * c.mss }
+    while at < total && !mending {
+        let here = plus(c.una, at)
+        let end = c.max
+        if c.sacked.len() > 0 && before(here, c.max) {
+            // After a timeout: not what the peer has.
+            let (a, b) = gap(c, here)
+            at = past(a, c.una)
+            c.nxt = a
+            end = b
+            if at >= total { break }
+        }
+        let may = std.num.min(c.window, c.cwnd + extra + held(c, c.una, c.nxt))
         // The FIN too needs its place in the window.
-        if left == 0 { break }
-        // Not a small piece because the window ends there, unless it is half of the widest ever (RFC 9293 section
-        // 3.8.6.2.1). What was sent before goes again whatever its size. A small write goes at once: no Nagle.
-        if n < c.mss && n < data && n * 2 < c.window_max && !before(plus(c.una, at), c.max) { break }
+        if at >= may { break }
+        let .Some(n) = fitting(c, at, may - at) else { break }
+        if c.sacked.len() > 0 && before(c.nxt, end) { n = std.num.min(n, past(end, c.nxt)) }
         let sent = send(mut c, l, now, at, n, mut to)
         at = at + sent
         c.nxt = plus(c.una, at)
@@ -427,6 +475,8 @@ priv fn transmit(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
         c.probes = 0
         arm(mut c, l, now)
     }
+    c.flown = at
+    c.wide = c.cwnd
     if at == 0 && total > 0 {
         if c.probe_at == NEVER {
             c.probe_at = now + c.rto

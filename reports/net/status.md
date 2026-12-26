@@ -8,14 +8,14 @@
 | 2 tailcat addresses | **done** | `addresses.md` |
 | 4 NaCl box, DERP | **done**, works with the real DERP server; HSalsa20 alone and boxes of no bytes slower than the Go, so not accepted yet | `derp.md` |
 | 5 WireGuard | **done**, works with the real wireguard-go both ways; sealing 1280 bytes up to 5% slower, so not accepted yet | `wireguard.md` |
-| 6 TCP over IPv6 | **done**, works with gVisor set up as tailcat has it, both ways; no SACK, so up to 5 times slower than gVisor where packets change order | `tcp6.md` |
+| 6 TCP over IPv6 | **done**, works with gVisor set up as tailcat has it, both ways; with SACK and CUBIC as fast as gVisor on relays that drop and long ways, up to 4 times slower where packets change order | `tcp6.md` |
 | 4 to 6 joined | **works with the real tailcat, both ways**; a stall in long transfers was found by the speed test and mended | `tailcat.md` |
 | TLS to the relay | parity stage 1, first part: **done on loopback**, with the real tailcat both ways | `tls.md` |
 | Joining the relay again | **done**: transfers with the real tailcat live through it | `tailcat.md` |
 | Relay choice | **done on loopback**, as the apps choose | `relaymap.md` |
-| **Drop-in library**: libtailcat's C interface over it (first Mac build, decision 27) | **works on Linux** with the Go library both ways, through a relay; never run on a Mac | `libtailcat.md` |
+| **Drop-in library**: libtailcat's C interface over it (first Mac build, decision 27) | **works on Linux** with the Go library both ways, and **on a Mac** at 2c7fcf52 (relay only) | `libtailcat.md` |
 | The relay's certificate on iOS (decision 29): judged by Apple through the app | the gate **works on Linux** with a stand-in judge; the Swift is not compiled, nothing has run on iOS | `ios-roots.md` |
-| SACK and CUBIC (from gVisor) | **next**, not started | `plan.md`, `tcp6.md` |
+| SACK and CUBIC (from gVisor) | **work**, both back ends beside gVisor; broken copies being run | `tcp6.md` |
 | Direct paths, moving between networks | **work on Linux** with the real tailcat, also between two homes behind routers made here; IPv4 alone; never between real networks, nor on a Mac | `direct.md` |
 | iroh relay, then iroh QUIC | **parked** (owner, 2026-12-26): focus is tailcat relay and direct parity | `plan.md`, `iroh-wire.md` |
 
@@ -27,7 +27,7 @@ What the first Mac build needs from here: one static library in the place of Go'
 
 ```sh
 H=$A/bindings/ios/CTailcat.xcframework/macos-arm64_x86_64
-$V/checks/net/libtailcat/build.sh $H/Headers /tmp/tc-blood                                    # "build: 24 functions, ... bytes"
+$V/checks/net/libtailcat/build.sh $H/Headers /tmp/tc-blood                                    # "build: 25 functions, ... bytes"
 $V/checks/net/libtailcat/mac.sh $H/Headers $A/target/tailcat/lib/libtailcat.dylib /tmp/tc-mac  # wants "494 of 494", then "all as expected"
 $V/checks/net/libtailcat/size.sh $H/Headers $H/libtailcat_macos.a /tmp/tc-blood/libtailcat.a /tmp/tc-size   # the size table, arm64
 cp $H/libtailcat_macos.a /tmp/libtailcat_macos.go.a && cp /tmp/tc-blood/libtailcat.a $H/libtailcat_macos.a  # then build the app, ARCHS=arm64
