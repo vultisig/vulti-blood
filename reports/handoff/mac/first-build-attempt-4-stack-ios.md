@@ -170,3 +170,39 @@ BLOOD_OFFLINE=1 checks/net/libtailcat/build.sh $H OUT && checks/net/libtailcat/j
 ```
 
 Scripts and logs: `/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a4b/` (`step4.sh`, `step4.log`, `out/`, `judge.log`).
+
+## Draft 11 again, with upstream's compilers (2026-12-26, 21:01 +04)
+
+**The error is upstream's, not the fork's.** Upstream's v0.0.23 and today's `dev` both say, in the simulator, character for character what the fork says. This settles item 4 of "Decide or mend"
+and "Not tried: upstream's own binary, `dev`" in section 5, with one limit: **both compilers are upstream's sources built on this Mac, not upstream's released binary**, which was not downloaded.
+
+| Compiler | How obtained | `blood --version` | Simulator, twice each | This Mac (`host`), once |
+|---|---|---|---|---|
+| upstream v0.0.23, `f3fc22cb0beab5bef698feaf274a7d472deb61af` | tag built here, seed: upstream's installed 0.0.22 | `blood 0.0.23 (#219fa5d2, store vintage #ce5d0f30)` | `Error.Io { fault: macos keychain: Function not implemented }` | `156 roots` |
+| upstream `dev`, `47d6856c32a088c94782e2d887c578ad8e3791b3` (2026-12-26 16:06 UTC) | branch tip built here, seed: the v0.0.23 above | `blood 0.0.23 (store vintage #ce5d0f30)` | `Error.Io { fault: macos keychain: Function not implemented }` | `156 roots` |
+| the fork, for comparison: attempt 4's probe, not rebuilt | above | `blood 0.0.23 (#a6b7e1c4, store vintage #ce5d0f30)` | the same text, once | not run again (`156 roots` above) |
+
+- Simulator: iPhone 17, iOS 27.2 (24B8117), `ios-sim-arm64`, minimum 17.4. I booted it and shut it down; the two already on were left alone. As before, `run.sh`'s own commands by hand, with a device id in place of `booted`. The Mac control is `run.sh` as it is.
+- `dev` still calls itself 0.0.23 and prints no `#` hash, so the commit is what names it.
+- `std/sys/darwin_tls_roots.blood` is the same in `dev` as in v0.0.23, by `git diff`. `std/sys/tls_roots.blood` differs only for POSIX bundle files (an empty one is now skipped) and in comments.
+- With `dev`, the compiler and `std` are `dev`'s, but the `tls` package is the one `package.lock` pins, v0.0.23's. In `dev` that package differs only in `test_caps` and tests.
+- The packages came from attempt 4's cache; no `blood pkg fetch`. A first try stopped at `run blood pkg fetch`, because my copy of that cache lacked its dot-files.
+- Release builds, back end Apple's clang (`BLOOD_RELEASE_CC=clang`). sha256 of the compilers: v0.0.23 `44e727f0ca0e577af845b03cf3e4588a09996bd953fff8ca28cf323d2d3ed7e4`, `dev` `8799851126bb19647fd17b21ada5045f986f9e21c6d79019154d7ea0ffe41aea`.
+- Not run: upstream's released binary, a phone, the compilers' own tests.
+
+```sh
+git -C blood-fork fetch upstream --tags && git -C blood-fork fetch upstream dev
+git -C blood-fork worktree add --detach ../blood-fork-wt/upstream-0.0.23 v0.0.23          # and upstream-dev at upstream/dev
+# in each worktree; BLOOD_STD_STORE and BLOOD_DB unset, BLOOD_OFFLINE=1, BLOOD_TOOLCHAIN_AUTO=0, BLOOD_RELEASE_CC=clang, a cache for each compiler
+BLOOD_CACHE_DIR=<seed cache> <seed>/blood build --release blood.drive.main -o <blood-out/NAME>/blood
+BLOOD_CACHE_DIR=<cache> <blood-out/NAME>/blood build --std-store <blood-out/NAME>/std-store
+# the probe, with that blood first in the PATH, its BLOOD_STD_STORE and its cache
+checks/net/tls/roots-probe/run.sh SCRATCH host
+blood build rootsprobe --release --emit staticlib --target ios-sim-arm64 -o probe.a       # in a copy of roots-probe
+xcrun --sdk iphonesimulator clang -target arm64-apple-ios17.4-simulator probe.c probe.a -o probe && codesign -s - -f probe
+xcrun simctl boot 1DD99B5D-71C6-44BC-997F-CEED0B49A9C5 && xcrun simctl bootstatus 1DD99B5D-71C6-44BC-997F-CEED0B49A9C5
+xcrun simctl spawn 1DD99B5D-71C6-44BC-997F-CEED0B49A9C5 probe                             # twice for each compiler
+xcrun simctl shutdown 1DD99B5D-71C6-44BC-997F-CEED0B49A9C5
+```
+
+Compilers: `/Users/dev/Dev/Vulti/blood-out/upstream-0.0.23/` and `upstream-dev/`. Scripts and logs: `/private/tmp/claude-501/s/599319929471/scratchpad/mac3/d11/` (`build.sh`, `build-*.log`, `probe.sh`, `probe-*.log`, `sim.log`).
