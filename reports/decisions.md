@@ -293,3 +293,10 @@ strength of this message.
     carries iroh's transport over a C interface; session cryptography
     stays in the Blood core; no crate beyond vulti's lock file. The Blood
     port of iroh stays parked (decision 26).
+
+33. **2026-12-26, the owner**, given in the networking session and
+    confirmed to the coordinating session ("yes I told it to add them"):
+    the Blood tailcat has Let's Encrypt's roots built in as a fallback
+    where the system's roots do not do, as Go's library has. Not on iOS,
+    where decision 29 stands: Apple judges the chain, no pins, no bundled
+    list.
