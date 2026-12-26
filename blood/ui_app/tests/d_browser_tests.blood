@@ -4,59 +4,67 @@ namespace app.browser_tests
 
 const T0: u64 = 1766700000
 
-/// What the app was asked, in order: a request that must not reach it leaves nothing here.
-struct Asked { said: Vec<str> }
-
-layer Told(box: u64): app.browser.Actions {
-    fn locked() -> Option<bool> { .Some(true) }
-    fn query(host: str) -> Result<Vec<app.browser.Login>, str> {
-        note(box, "query $host")
-        if host == "none.org" { return .Err("Cancelled") }
-        if host != "bank.com" { return .Ok([]) }
-        let code = vault.entry.Totp { secret: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false }
-        let half = code.clone()
-        half.piece = 1
-        .Ok([
-            app.browser.Login { username: "alice", password: "p\"w\\\n\u{1}é", recent: true, home: "other.example" }
-            app.browser.Login { username: "bob", password: "x", totp: .Some(code) }
-            app.browser.Login { username: "carol", password: "y", totp: .Some(half) }
-            app.browser.Login { username: "dave", password: "z", owner_code: true }
-        ])
+/// An app of the test's own: what it was asked is `said`.
+fn act(w: app.browser.Want, mut said: str) -> app.browser.Answer {
+    match w {
+        .Status => .Status { locked: .Some(true) }
+        .Query { host } => {
+            said = "query $host"
+            if host == "none.org" { return .Failed { why: "Cancelled" } }
+            if host != "bank.com" { return .Logins { all: [], now: T0 } }
+            let half = code()
+            half.piece = 1
+            .Logins { now: T0, all: [
+                app.browser.Login { username: "alice", password: "p\"w\\\n\u{1}é", recent: true, home: "other.example" }
+                app.browser.Login { username: "bob", password: "x", totp: .Some(code()) }
+                app.browser.Login { username: "carol", password: "y", totp: .Some(half) }
+                app.browser.Login { username: "dave", password: "z", owner_code: true }
+            ] }
+        }
+        .Find { query } => { said = "find $query"; .Found { all: [app.browser.Found { site: "a.example", username: "u", password: "p", shared: true }] } }
+        .Save { host, username, password, url } => { said = "save $host $username $password $url"; if username == "cancel" { .Failed { why: "Not saved" } } else { .Saved { locked: true, site: "" } } }
+        .Used { host, username, on } => { said = "used $host $username $on"; if on.is_empty() { .Used { code: "", added: false } } else { .Used { code: "c1", added: true } } }
+        .Generate { style } => {
+            said = "generate ${style.words ?? 99} ${yes(style.digits)} ${yes(style.special)} ${style.most ?? 99}"
+            .Made { made: app.browser.Made { password: "made", words: 3, digits: true, special: false } }
+        }
+        .Edit { host, before, username, password, site } => { said = "edit $host $before>$username $password $site"; .Saved { locked: false, site: site.clone() } }
+        .AddCode { code, host, username } => {
+            said = "add_code ${code.secret} ${code.issuer} $host $username"
+            if username.is_empty() { .Pick { usernames: ["a", "b"] } } else { .CodeAdded { username: username.clone(), locked: username == "locked", code: if username == "locked" { .None } else { .Some(code.clone()) }, now: T0 } }
+        }
+        .Cards { host } => { said = "cards $host"; if host == "bank.com" { .Cards { all: [app.browser.Card { title: "Visa", number: "4111", cvv: "123" }] } } else { .Failed { why: "locked" } } }
+        .AgentFill { host } => { said = "agent_fill $host"; .Fill { fill: .Some(app.browser.Fill { rotation: "r", form: "change", username: "alice", current: "old", new: .Some("new") }) } }
+        .AgentFilled { rotation, report: r } => {
+            let after = if r.after is .Some(a) { "${a.left_form} ${a.error_shown} ${a.asks_code}" } else { "-" }
+            said = "agent_filled $rotation ${r.username} ${r.current} ${r.new} ${r.code} ${r.reason ?? "-"} $after"
+            .Done
+        }
+        .CodeAsk { host, username } => { said = "code_ask $host $username"; if username == "dave" { .Asked { id: "i1" } } else { .Failed { why: "not a login whose code the owner keeps" } } }
+        .CodeState { id } => match id {
+            "1" => .State { state: .Asking }, "2" => .State { state: .Given { code: "123456", left: 9, next: "654321", period: 30 } }, "3" => .State { state: .Declined }, "4" => .State { state: .Ended }
+            "5" => .State { state: .Given { code: "77", left: 1, next: "", period: 0 } }, _ => .Failed { why: "unknown ask" }
+        }
     }
-    fn find(query: str) -> Result<Vec<app.browser.Found>, str> { note(box, "find $query"); .Ok([app.browser.Found { site: "a.example", username: "u", password: "p", shared: true }]) }
-    fn save(host: str, username: str, password: str, url: str) -> Result<bool, str> { note(box, "save $host $username $password $url"); if username == "cancel" { .Err("Not saved") } else { .Ok(true) } }
-    fn used(host: str, username: str, on: str) -> app.browser.Used { note(box, "used $host $username $on"); if on.is_empty() { app.browser.Used {} } else { app.browser.Used { code: "c1", added: true } } }
-    fn generate(style: app.browser.Style) -> Option<app.browser.Made> {
-        note(box, "generate ${style.words ?? 99} ${said(style.digits)} ${said(style.special)} ${style.most ?? 99}")
-        .Some(app.browser.Made { password: "made", words: 3, digits: true, special: false })
-    }
-    fn edit(host: str, before: str, username: str, password: str, site: str) -> Result<bool, str> { note(box, "edit $host $before>$username $password $site"); .Ok(false) }
-    fn add_code(code: vault.entry.Totp, host: str, username: str) -> Result<app.browser.Added, str> {
-        note(box, "add_code ${code.secret} ${code.issuer} $host $username")
-        if username.is_empty() { .Ok(.Pick { usernames: ["a", "b"] }) } else { .Ok(.Saved { username: username.clone(), locked: username == "locked" }) }
-    }
-    fn cards(host: str) -> Result<Vec<app.browser.Card>, str> { note(box, "cards $host"); if host == "bank.com" { .Ok([app.browser.Card { title: "Visa", number: "4111", cvv: "123" }]) } else { .Err("locked") } }
-    fn agent_fill(host: str) -> Option<app.browser.Fill> { note(box, "agent_fill $host"); .Some(app.browser.Fill { rotation: "r", form: "change", username: "alice", current: "old", new: .Some("new") }) }
-    fn agent_filled(rotation: str, r: app.browser.Report) {
-        let after = if r.after is .Some(a) { "${a.left_form} ${a.error_shown} ${a.asks_code}" } else { "-" }
-        note(box, "agent_filled $rotation ${r.username} ${r.current} ${r.new} ${r.code} ${r.reason ?? "-"} $after")
-    }
-    fn code_ask(host: str, username: str) -> Result<str, str> { note(box, "code_ask $host $username"); if username == "dave" { .Ok("i1") } else { .Err("not a login whose code the owner keeps") } }
-    fn code_state(id: str) -> Option<app.browser.Asked> {
-        match id { "1" => .Some(.Asking), "2" => .Some(.Given { code: "123456", left: 9, next: "654321", period: 30 }), "3" => .Some(.Declined), "4" => .Some(.Ended), "5" => .Some(.Given { code: "77", left: 1, next: "", period: 0 }), _ => .None }
-    }
-    fn codes_in(image: [u8]) -> Vec<str> { if std.bytes.eq(image, b"qr") { ["https://vulti.org/c#x", "OTPAUTH://totp/a?secret=GEZDGNBVGY3TQOJQ"] } else { [] } }
-    fn now() -> u64 { T0 }
 }
 
-fn said(b: Option<bool>) -> str { if b is .Some(x) { "$x" } else { "-" } }
-fn note(box: u64, s: str) { std.hot.with_box_mut<Asked, ()>(box) { mut a => a.said.push(s.clone()) } }
+fn code() -> vault.entry.Totp { vault.entry.Totp { secret: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false } }
+
+/// Pictures by their names.
+layer Codes: app.device.Pictures {
+    fn code_in(image: [u8]) -> Option<str> { if std.bytes.eq(image, b"qr") { .Some("OTPAUTH://totp/a?secret=GEZDGNBVGY3TQOJQ") } else if std.bytes.eq(image, b"x") { .Some("https://vulti.org/c#x") } else { .None } }
+    fn pixels(image: [u8]) -> Option<app.keys.Pixels> { .None }
+}
+
+fn yes(b: Option<bool>) -> str { if b is .Some(x) { "$x" } else { "-" } }
 
 /// The reply to `message`, and what the app was asked for it.
 fn ask(message: str, from_browser: bool) -> (str, str) {
-    let box = std.hot.box_new<Asked>(Asked { said: [] })
-    let r = provide { Told(box) } { app.browser.answer(std.bytes.of_str(message), from_browser) }
-    let said = std.hot.with_box<Asked, str>(box) { a => std.text.join(a.said, "; ") }
+    let said = ""
+    let r = match move provide { Codes } { app.browser.read(std.bytes.of_str(message), from_browser) } {
+        .Err(b) => b
+        .Ok(w) => { let x = w; let a = act(x, mut said); x.wipe(); app.browser.reply(move a) }
+    }
     let t = std.text.from_utf8_lossy(r)
     r.zeroize()
     // What is said is JSON, whatever was asked.
@@ -75,7 +83,7 @@ test "each request: what is answered, and what the app is asked for it" {
         (r#"{"type":"save","host":"bank.com","username":"bob","password":"x","url":"https://bank.com/in"}"#, r#"{"ok":true,"locked":true}"#, "save bank.com bob x https://bank.com/in")
         (r#"{"type":"save","host":"bank.com","username":"cancel","password":"x"}"#, r#"{"ok":false,"error":"Not saved"}"#, "save bank.com cancel x ")
         (r#"{"type":"edit","host":"bank.com","username":"a","password":"x"}"#, r#"{"ok":true,"locked":false}"#, "edit bank.com a>a x ")
-        (r#"{"type":"edit","host":"bank.com","username":"a","new_username":"b","password":"x","new_host":" https://New.example/p "}"#, r#"{"ok":true,"locked":false,"site":"new.example"}"#, "edit bank.com a>b x https://New.example/p")
+        (r#"{"type":"edit","host":"bank.com","username":"a","new_username":"b","password":"x","new_host":" https://New.example/p "}"#, r#"{"ok":true,"locked":false,"site":"https://New.example/p"}"#, "edit bank.com a>b x https://New.example/p")
         (r#"{"type":"cards","host":"bank.com"}"#, r#"{"ok":true,"cards":[{"title":"Visa","holder":"","number":"4111","expiry":"","cvv":"123"}]}"#, "cards bank.com")
         (r#"{"type":"cards","host":"b.com"}"#, r#"{"ok":false,"error":"locked"}"#, "cards b.com")
         (r#"{"type":"generate"}"#, r#"{"ok":true,"password":"made","style":{"words":3,"digits":true,"special":false}}"#, "generate 99 - - 99")

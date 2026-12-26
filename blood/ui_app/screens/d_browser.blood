@@ -1,6 +1,7 @@
 // What the browser extension may ask of the app, and what it is told: `BrowserRequests.handle`
 // (apple/Shared/Core/BrowserBridge.swift 246 to 430). The message comes from a helper that `ui_shell.door` let in;
-// here it is only a text, and nothing in it is trusted. What a request does is `Actions`, the app's.
+// here it is only a text, and nothing in it is trusted. `read` says what it asks for, the app does that, and `reply`
+// writes what came of it.
 //
 // A reply can hold passwords: it is made at its full size, and it is the caller's to wipe.
 namespace app.browser
@@ -19,10 +20,6 @@ pub struct Card { title: str = "", holder: str = "", number: str = "", expiry: s
 
 pub struct Made { password: str, words: u64, digits: bool, special: bool }
 
-pub struct Used { code: str = "", added: bool = false }
-
-pub enum Added { Saved { username: str, locked: bool }, Pick { usernames: Vec<str> } }
-
 /// What an agent's rotation puts in a form (`AgentFill`). SECRET.
 pub struct Fill { rotation: str, form: str, username: str, current: str, new: Option<str> = .None, code: Option<str> = .None }
 
@@ -36,28 +33,54 @@ pub const REASONS: [str; 5] = ["no_fields", "sign_up_form", "page_moved", "other
 /// How an ask for a code stands.
 pub enum Asked { Asking, Given { code: str, left: u32, next: str, period: u32 }, Declined, Ended }
 
-/// What the app does for a request. An error is a text for the popup, in English as the Swift's is: the extension
-/// has the words of its own language for it.
-pub service Actions {
-    /// None: not told.
-    fn locked() -> Option<bool>;
-    fn query(host: str) -> Result<Vec<Login>, str>;
-    fn find(query: str) -> Result<Vec<Found>, str>;
-    /// `.Ok(true)`: saved while locked.
-    fn save(host: str, username: str, password: str, url: str) -> Result<bool, str>;
+/// What a message asks of the app. SECRET, some of it: `wipe`.
+pub enum Want {
+    Status
+    Query { host: str }
+    Find { query: str }
+    Save { host: str, username: str, password: str, url: str }
+    /// `site`: the login's new site as it was typed, or "".
+    Edit { host: str, before: str, username: str, password: str, site: str }
+    AddCode { code: vault.entry.Totp, host: str, username: str }
+    Cards { host: str }
+    Generate { style: Style }
     /// `on`: the page's host when the login is another site's, or "".
-    fn used(host: str, username: str, on: str) -> Used;
-    fn generate(style: Style) -> Option<Made>;
-    fn edit(host: str, before: str, username: str, password: str, site: str) -> Result<bool, str>;
-    fn add_code(code: vault.entry.Totp, host: str, username: str) -> Result<Added, str>;
-    fn cards(host: str) -> Result<Vec<Card>, str>;
-    fn agent_fill(host: str) -> Option<Fill>;
-    fn agent_filled(rotation: str, report: Report);
-    fn code_ask(host: str, username: str) -> Result<str, str>;
-    fn code_state(id: str) -> Option<Asked>;
-    /// The texts of the QR codes in a picture.
-    fn codes_in(image: [u8]) -> Vec<str>;
-    fn now() -> u64;
+    Used { host: str, username: str, on: str }
+    CodeAsk { host: str, username: str }
+    CodeState { id: str }
+    AgentFill { host: str }
+    AgentFilled { rotation: str, report: Report }
+}
+
+/// What the app did. An error is a text for the popup, in English as the Swift's is: the extension has the words of its
+/// own language for it. `now` is for the codes.
+pub enum Answer {
+    Failed { why: str }
+    /// None: not told.
+    Status { locked: Option<bool> }
+    Logins { all: Vec<Login>, now: u64 }
+    Found { all: Vec<Found> }
+    /// `site`: a login's new one.
+    Saved { locked: bool, site: str }
+    /// Saved: `code` is what the page's setup asks for next, when the vault is open.
+    CodeAdded { username: str, locked: bool, code: Option<vault.entry.Totp>, now: u64 }
+    Pick { usernames: Vec<str> }
+    Cards { all: Vec<Card> }
+    Made { made: Made }
+    Used { code: str, added: bool }
+    Asked { id: str }
+    State { state: Asked }
+    Fill { fill: Option<Fill> }
+    Done
+}
+
+pub fn Want.wipe(mut w: Want) {
+    match move std.mem.replace(mut w, .Status) {
+        .Save { password, .. } => { let p = password; std.text.zeroize(mut p) }
+        .Edit { password, .. } => { let p = password; std.text.zeroize(mut p) }
+        .AddCode { code, .. } => { let c = code; std.text.zeroize(mut c.secret) }
+        _ => ()
+    }
 }
 
 const MOST_HOSTS: u64 = 64
@@ -186,7 +209,7 @@ fn site_of_page(host: str) -> Option<str> {
 }
 
 /// `text`, an otpauth address or a setup key; else the first such address in the pictures (`SetupCode.find`).
-fn setup_code(m: key_shares.sjson.Val, host: str) -> Option<vault.entry.Totp> needs { Actions } {
+fn setup_code(m: key_shares.sjson.Val, host: str) -> Option<vault.entry.Totp> needs { app.device.Pictures } {
     let typed = text(m, "text")
     defer std.text.zeroize(mut typed)
     let t = typed.trim()
@@ -201,10 +224,8 @@ fn setup_code(m: key_shares.sjson.Val, host: str) -> Option<vault.entry.Totp> ne
         let b = x.own() ?? continue
         let image = try { std.enc.base64_decode_vec(b, .Standard)? } catch { std.Malformed { .. } => continue }
         if image.len() > MOST_IMAGE { continue }
-        for s in Actions.codes_in(image) {
-            if !begins_otpauth(s) { continue }
-            if parsed(s) is .Some(c) { return .Some(c) }
-        }
+        let s = app.device.Pictures.code_in(image) ?? continue
+        if begins_otpauth(s) { if parsed(s) is .Some(c) { return .Some(c) } }
     }
     .None
 }
@@ -237,184 +258,176 @@ fn code_of(t: str, host: str) -> Option<vault.entry.Totp> {
     it.totp()
 }
 
-/// One message and its reply. `from_browser`: a browser started the helper that carries it (`ui_shell.door.Caller`).
-/// An agent's fill is given only then: it is the one request that answers with a password and no user check, and any
-/// program can start the helper and speak through it.
-pub fn answer(message: [u8], from_browser: bool) -> std.bytes.Bytes needs { Actions } {
-    let doc = key_shares.sjson.Doc.parse_text(message, key_shares.sjson.Limits {}) ?? { return failed("unrecognised request") }
+/// What a message asks for, or the reply that needs no app. `from_browser`: a browser started the helper that carries it
+/// (`ui_shell.door.Caller`). An agent's fill is asked of the app only then: it is the one request that answers with a
+/// password and no user check, and any program can start the helper and speak through it.
+pub fn read(message: [u8], from_browser: bool) -> Result<Want, std.bytes.Bytes> needs { app.device.Pictures } {
+    let doc = key_shares.sjson.Doc.parse_text(message, key_shares.sjson.Limits {}) ?? { return .Err(failed("unrecognised request")) }
     let m = doc.root()
-    if !m.is_object() { return failed("unrecognised request") }
+    if !m.is_object() { return .Err(failed("unrecognised request")) }
     let kind = text(m, "type")
     let host = text(m, "host")
     match kind {
-        "query" | "save" | "edit" | "add-code" | "cards" | "used" | "code-ask" | "agent-fill" => if host.is_empty() { return failed("missing host") },
+        "query" | "save" | "edit" | "add-code" | "cards" | "used" | "code-ask" | "agent-fill" => if host.is_empty() { return .Err(failed("missing host")) },
         _ => ()
     }
     match kind {
-        "status" => {
-            let o = Out.ok(true)
-            // The popup, open while the vault unlocks, sees it and goes on.
-            if Actions.locked() is .Some(l) { o.flag("locked", l) }
-            o.end()
-        }
-        "query" => match move Actions.query(host) {
-            .Err(e) => failed(e)
-            .Ok(all) => {
-                let logins = all
-                let now = Actions.now()
-                let o = Out.ok(true)
-                o.name("credentials")
-                o.raw("[")
-                for l in logins { put_login(mut o, l, now) }
-                o.raw("]")
-                for l in mut logins { l.wipe() }
-                o.end()
-            }
-        }
+        "status" => .Ok(.Status)
+        "query" => .Ok(.Query { host })
         "find" => {
-            let q = text(m, "query").trim().clone()
-            if q.is_empty() { return failed("missing query") }
-            match move Actions.find(q) {
-                .Err(e) => failed(e)
-                .Ok(all) => {
-                    let found = all
-                    let o = Out.ok(true)
-                    o.name("logins")
-                    o.raw("[")
-                    for f in found {
-                        o.name("")
-                        o.raw("{")
-                        o.text("site", f.site)
-                        o.text("username", f.username)
-                        o.text("password", f.password)
-                        if f.shared { o.flag("shared", true) }
-                        o.raw("}")
-                    }
-                    o.raw("]")
-                    for f in mut found { std.text.zeroize(mut f.password) }
-                    o.end()
-                }
-            }
+            let query = text(m, "query").trim().clone()
+            if query.is_empty() { .Err(failed("missing query")) } else { .Ok(.Find { query }) }
         }
         "save" => {
             let password = text(m, "password")
-            defer std.text.zeroize(mut password)
-            if password.is_empty() { return failed("empty password") }
-            saved(Actions.save(host, text(m, "username"), password, text(m, "url")), "")
+            if password.is_empty() { .Err(failed("empty password")) } else { .Ok(.Save { host, username: text(m, "username"), password, url: text(m, "url") }) }
         }
         "edit" => {
             let password = text(m, "password")
-            defer std.text.zeroize(mut password)
-            if password.is_empty() { return failed("empty password") }
+            if password.is_empty() { return .Err(failed("empty password")) }
             let before = text(m, "username")
-            let after = if m.get("new_username") is .Some(x) { x.own() ?? before.clone() } else { before.clone() }
-            let site = text(m, "new_host").trim().clone()
-            let r = Actions.edit(host, before, after, password, site)
-            saved(r, if site.is_empty() { "" } else { sites.clean(site) })
+            let username = if m.get("new_username") is .Some(x) { x.own() ?? before.clone() } else { before.clone() }
+            .Ok(.Edit { host, before, username, password, site: text(m, "new_host").trim().clone() })
         }
-        "add-code" => {
-            let code = setup_code(m, host) ?? { return failed("no-code") }
-            defer std.text.zeroize(mut code.secret)
-            match move Actions.add_code(code, host, text(m, "username")) {
-                .Err(e) => failed(e)
-                .Ok(.Saved { username, locked }) => {
-                    let o = Out.ok(true)
-                    o.flag("locked", locked)
-                    o.text("username", username)
-                    // The page's setup asks for a code now; the extension sent the setup itself.
-                    if !locked { put_code(mut o, code, Actions.now()) }
-                    o.end()
-                }
-                .Ok(.Pick { usernames }) => {
-                    let o = Out.ok(false)
-                    o.text("error", "pick")
-                    o.name("usernames")
-                    o.raw("[")
-                    for u in usernames { o.name(""); o.quoted(u) }
-                    o.raw("]")
-                    o.end()
-                }
-            }
-        }
-        "cards" => match move Actions.cards(host) {
-            .Err(e) => failed(e)
-            .Ok(all) => {
-                let cards = all
-                let o = Out.ok(true)
-                o.name("cards")
-                o.raw("[")
-                for k in cards {
-                    o.name("")
-                    o.raw("{")
-                    o.text("title", k.title)
-                    o.text("holder", k.holder)
-                    o.text("number", k.number)
-                    o.text("expiry", k.expiry)
-                    o.text("cvv", k.cvv)
-                    o.raw("}")
-                }
-                o.raw("]")
-                for k in mut cards { std.text.zeroize(mut k.number); std.text.zeroize(mut k.cvv) }
-                o.end()
-            }
-        }
+        "add-code" => if setup_code(m, host) is .Some(code) { .Ok(.AddCode { code, host, username: text(m, "username") }) } else { .Err(failed("no-code")) }
+        "cards" => .Ok(.Cards { host })
         "generate" => {
             let style = Style {}
             if m.get("style") is .Some(s) {
                 if s.is_object() { style = Style { words: whole(s, "words", 0), digits: yes(s, "digits"), special: yes(s, "special"), most: whole(s, "max", 0) } }
             }
-            let made = Actions.generate(style) ?? { return failed("unrecognised request") }
-            defer std.text.zeroize(mut made.password)
-            let o = Out.ok(true)
-            o.text("password", made.password)
-            o.name("style")
-            o.raw("{")
-            o.number("words", made.words)
-            o.flag("digits", made.digits)
-            o.flag("special", made.special)
-            o.raw("}")
-            o.end()
+            .Ok(.Generate { style })
         }
-        "used" => {
-            let u = Actions.used(host, text(m, "username"), text(m, "on"))
-            let o = Out.ok(true)
-            if !u.code.is_empty() { o.text("codeId", u.code) }
-            if u.added { o.flag("added", true) }
-            o.end()
-        }
+        "used" => .Ok(.Used { host, username: text(m, "username"), on: text(m, "on") })
         "code-ask" => {
-            let name = m.get("username") ?? { return failed("missing username") }
-            let username = name.own() ?? { return failed("missing username") }
-            match move Actions.code_ask(host, username) {
-                .Err(e) => failed(e)
-                .Ok(id) => { let o = Out.ok(true); o.text("id", id); o.end() }
-            }
+            let name = m.get("username") ?? { return .Err(failed("missing username")) }
+            let username = name.own() ?? { return .Err(failed("missing username")) }
+            .Ok(.CodeAsk { host, username })
         }
         "code-ask-status" => {
             let id = text(m, "id")
-            if id.is_empty() { return failed("missing id") }
-            let st = Actions.code_state(id) ?? { return failed("unknown ask") }
-            let o = Out.ok(true)
-            match move st {
-                .Asking => o.text("state", "asking")
-                .Declined => o.text("state", "declined")
-                .Ended => o.text("state", "ended")
-                .Given { code, left, next, period } => {
-                    o.text("state", "given")
-                    o.text("code", code)
-                    o.number("remaining", left.to_u64())
-                    if !next.is_empty() { o.text("next", next); o.number("period", period.to_u64()) }
-                    let (a, b) = (code, next)
-                    std.text.zeroize(mut a)
-                    std.text.zeroize(mut b)
-                }
-            }
-            o.end()
+            if id.is_empty() { .Err(failed("missing id")) } else { .Ok(.CodeState { id }) }
         }
-        "agent-fill" => {
-            let o = Out.ok(true)
-            // Asking the rotation at all would disarm it.
-            let fill = if from_browser { Actions.agent_fill(host) } else { Option<Fill>.None }
+        // Asking the rotation at all would disarm it.
+        "agent-fill" => if from_browser { .Ok(.AgentFill { host }) } else { .Err(reply(.Fill { fill: .None })) }
+        "agent-sites" => .Err(sites_of(m))
+        "agent-filled" => {
+            let r = m.get("rotation") ?? { return .Err(failed("missing rotation")) }
+            let rotation = r.own() ?? { return .Err(failed("missing rotation")) }
+            .Ok(.AgentFilled { rotation, report: report(m) })
+        }
+        _ => .Err(failed("unrecognised request"))
+    }
+}
+
+/// The site of each host, or null: which frames of a page are the page's own site. Nothing of the vault.
+fn sites_of(m: key_shares.sjson.Val) -> std.bytes.Bytes {
+    let hosts = m.get("hosts") ?? { return failed("missing hosts") }
+    if !hosts.is_array() || hosts.len() > MOST_HOSTS { return failed("missing hosts") }
+    let o = Out.ok(true)
+    o.name("sites")
+    o.raw("[")
+    let it = hosts.elems()
+    while it.next(hosts) is .Some(h) {
+        o.name("")
+        let site = if h.own() is .Some(t) { site_of_page(t) } else { Option<str>.None }
+        if site is .Some(s) { o.quoted(s) } else { o.raw("null") }
+    }
+    o.raw("]")
+    o.end()
+}
+
+/// The answer as the extension reads it. What is secret in `a` is wiped; the reply is the caller's to wipe.
+pub fn reply(move a: Answer) -> std.bytes.Bytes {
+    let o = Out.ok(true)
+    match move a {
+        .Failed { why } => return failed(why)
+        // The popup, open while the vault unlocks, sees it and goes on.
+        .Status { locked } => if locked is .Some(l) { o.flag("locked", l) }
+        .Logins { all, now } => {
+            let logins = all
+            o.name("credentials")
+            o.raw("[")
+            for l in logins { put_login(mut o, l, now) }
+            o.raw("]")
+            for l in mut logins { l.wipe() }
+        }
+        .Found { all } => {
+            let found = all
+            o.name("logins")
+            o.raw("[")
+            for f in found {
+                o.name("")
+                o.raw("{")
+                o.text("site", f.site)
+                o.text("username", f.username)
+                o.text("password", f.password)
+                if f.shared { o.flag("shared", true) }
+                o.raw("}")
+            }
+            o.raw("]")
+            for f in mut found { std.text.zeroize(mut f.password) }
+        }
+        .Saved { locked, site } => { o.flag("locked", locked); if !site.is_empty() { o.text("site", site) } }
+        .CodeAdded { username, locked, code, now } => {
+            o.flag("locked", locked)
+            o.text("username", username)
+            if code is .Some(k) { let c = k; put_code(mut o, c, now); std.text.zeroize(mut c.secret) }
+        }
+        .Pick { usernames } => {
+            let p = Out.ok(false)
+            p.text("error", "pick")
+            p.name("usernames")
+            p.raw("[")
+            for u in usernames { p.name(""); p.quoted(u) }
+            p.raw("]")
+            return p.end()
+        }
+        .Cards { all } => {
+            let cards = all
+            o.name("cards")
+            o.raw("[")
+            for k in cards {
+                o.name("")
+                o.raw("{")
+                o.text("title", k.title)
+                o.text("holder", k.holder)
+                o.text("number", k.number)
+                o.text("expiry", k.expiry)
+                o.text("cvv", k.cvv)
+                o.raw("}")
+            }
+            o.raw("]")
+            for k in mut cards { std.text.zeroize(mut k.number); std.text.zeroize(mut k.cvv) }
+        }
+        .Made { made } => {
+            let g = made
+            o.text("password", g.password)
+            o.name("style")
+            o.raw("{")
+            o.number("words", g.words)
+            o.flag("digits", g.digits)
+            o.flag("special", g.special)
+            o.raw("}")
+            std.text.zeroize(mut g.password)
+        }
+        .Used { code, added } => { if !code.is_empty() { o.text("codeId", code) }; if added { o.flag("added", true) } }
+        .Asked { id } => o.text("id", id)
+        .State { state } => match move state {
+            .Asking => o.text("state", "asking")
+            .Declined => o.text("state", "declined")
+            .Ended => o.text("state", "ended")
+            .Given { code, left, next, period } => {
+                let (a, b) = (code, next)
+                o.text("state", "given")
+                o.text("code", a)
+                o.number("remaining", left.to_u64())
+                if !b.is_empty() { o.text("next", b); o.number("period", period.to_u64()) }
+                std.text.zeroize(mut a)
+                std.text.zeroize(mut b)
+            }
+        }
+        .Fill { fill } => {
             o.name("fill")
             if fill is .Some(x) {
                 let f = x
@@ -428,43 +441,10 @@ pub fn answer(message: [u8], from_browser: bool) -> std.bytes.Bytes needs { Acti
                 o.raw("}")
                 f.wipe()
             } else { o.raw("null") }
-            o.end()
         }
-        "agent-sites" => {
-            let hosts = m.get("hosts") ?? { return failed("missing hosts") }
-            if !hosts.is_array() || hosts.len() > MOST_HOSTS { return failed("missing hosts") }
-            let o = Out.ok(true)
-            o.name("sites")
-            o.raw("[")
-            let it = hosts.elems()
-            while it.next(hosts) is .Some(h) {
-                o.name("")
-                let site = if h.own() is .Some(t) { site_of_page(t) } else { Option<str>.None }
-                if site is .Some(s) { o.quoted(s) } else { o.raw("null") }
-            }
-            o.raw("]")
-            o.end()
-        }
-        "agent-filled" => {
-            let r = m.get("rotation") ?? { return failed("missing rotation") }
-            let rotation = r.own() ?? { return failed("missing rotation") }
-            Actions.agent_filled(rotation, report(m))
-            Out.ok(true).end()
-        }
-        _ => failed("unrecognised request")
+        .Done => ()
     }
-}
-
-fn saved(r: Result<bool, str>, site: str) -> std.bytes.Bytes {
-    match r {
-        .Err(e) => failed(e)
-        .Ok(locked) => {
-            let o = Out.ok(true)
-            o.flag("locked", locked)
-            if !site.is_empty() { o.text("site", site) }
-            o.end()
-        }
-    }
+    o.end()
 }
 
 fn report(m: key_shares.sjson.Val) -> Report {
