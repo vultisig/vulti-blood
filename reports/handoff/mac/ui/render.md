@@ -67,7 +67,8 @@ opened and closed five times. For a Blood screen, start it with `BLOOD_UI_FRAMES
 ./ui-frames --seconds 30 ring & sleep 5; top -l 5 -s 2 -pid $! -stats pid,cpu,idlew,power; wait     # the same with swift-frames
 ```
 
-At rest: open `ui-smoke` or any `ui.app` program with two windows, touch nothing for a minute: CPU 0.0 and next to no idle wake-ups.
+At rest: the system probe built from this branch (`sysprobe` with no argument; it uses `ui.app`), untouched for a minute: CPU 0.0 and next to no idle wake-ups.
+Not `ui-smoke`: programs on `ui.run` still wake every 16 ms.
 
 ## 5. To look at (a script for the window, a person's eye for the rest)
 

@@ -52,7 +52,7 @@ Before and after, as far as Linux can tell:
 | Thread blocked waiting for a drawable, 2 s | over 100 ms | 0 | a model of a 120 Hz display with three drawables, input every 7 ms; a test, not a measurement |
 | Largest uneven step in the same model | over 1 ms | 0 | the same |
 | Longest sleep with two windows at rest | 16 ms | 60 s | from the runner's own wait |
-| Texels blurred for a 180 x 36 capsule, 860 x 660 window | 851,400 | under 85,140 | computed; the test's limit |
+| Texels blurred for a 180 x 36 capsule, 860 x 660 window | 851,400 | 48,694 | computed by the function the renderer calls |
 
 **On the Mac the same program gives before and after:** `ui-frames --at-once` against `ui-frames`.
 
