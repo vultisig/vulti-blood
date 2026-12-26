@@ -2962,7 +2962,10 @@ passwords each allowed login's history has, and an agent's change may push out
 only one of those. Over accesses it counts the passwords agents gave the login:
 an access without one of the user's own since the last keeps what the first
 remembered, and after ten only the user can change it. That the user did is
-seen by the login having another password than the last an agent gave it. What
+seen by the login having another password than the last an agent gave it, or,
+once that is wiped, by its history having new entries above the same ones: the
+dates tell only whether it is the same list. One in another order, as after a
+merge, is not taken for the user's. What
 is remembered is in memory only, not stored or logged, and wiped at a lock and
 at the end of the access, as a rotation's passwords are; the number stays. After
 a lock or a restart, until another access, a change that would push anything out

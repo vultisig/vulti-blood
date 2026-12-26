@@ -197,6 +197,8 @@ class AgentRotationsBefore(
             (listOf(e.password) + e.passwordHistory.map { it.password }).filter { it.isNotEmpty() && it != new }.distinct().getOrNull(HISTORY)
 
         /** The new entry is there and the login is as it was: called again as if nothing had been done, the tool would make a second one. */
+        private fun datesOf(e: Entry): List<ULong> = e.passwordHistory.map { it.replacedAt }
+
         private fun halfDone(made: String) = AgentFailure("Half done: the new entry was saved (entry_id $made), but then the login could not be changed (it was changed meanwhile, or Vulti locked) and still holds the same. Retire the new entry with vulti_retire (entry_id), then call this again.")
 
         private fun askedEnough(a: AgentAllowed, site: String) = "The user was asked $MOST_ASKED times whether this login may be filled on a new site, and has not allowed it: ${a.why(site)}. They are not asked about it again in this access, for $site or another. Tell them, and leave it."
@@ -228,7 +230,22 @@ class AgentRotationsBefore(
      * another one there, the user has set theirs. That one is gone after a lock or the end of the access, as a rotation's
      * passwords are; then it is the one the login has at the next look.
      */
-    private val changedBy = mutableMapOf<String, Pair<Int, String?>>()
+    private val changedBy = mutableMapOf<String, ByAgents>()
+
+    /** [dates]: those of its history when [last] was last seen there. */
+    private class ByAgents(val count: Int, val last: String?, val dates: List<ULong>?) {
+        /**
+         * Whether [e] was given another password since, and nothing else happened to it: those dates are there under new ones.
+         * Not when they are in another way, as after a merge, which can come of an agent's password too. They tell only
+         * whether it is the same list as before.
+         */
+        fun setSince(e: Entry): Boolean {
+            val was = dates ?: return false
+            val now = datesOf(e)
+            // With two of one second there is no telling which are new.
+            return now.toSet().size == now.size && (1 until now.size).any { new -> now.size == minOf(HISTORY, was.size + new) && was.take(now.size - new) == now.drop(new) }
+        }
+    }
     private var grants = 0
     /** The user is being asked: one question on the screen at a time. */
     private var asking = false
@@ -236,10 +253,15 @@ class AgentRotationsBefore(
     private var moving = false
 
     /** The logins as they are now, but while a tool moves one. Under [lock]. */
+    /** Login [e] is on the site the user had it on: no agent has moved it any more. Under [lock]. */
+    private fun atHome(e: Entry) { if (moved[e.id]?.site == e.host) moved.remove(e.id) }
+
     private fun look(s: VaultSession) {
         if (moving) return
         val now = s.contents.entries.filterNot { it.deleted }.associateBy { it.id }
         grant?.logins?.forEach { (id, a) -> now[id]?.let { e -> a.look(sitesOf(e)).takeIf { it !== a }?.let { b -> update(id) { b } } } }
+        // Back where the user had it: what they do from there is theirs.
+        grant?.logins?.keys?.forEach { id -> now[id]?.let { atHome(it) } }
     }
 
     /** [ask], unless another question is on the screen. */
@@ -268,30 +290,33 @@ class AgentRotationsBefore(
     }
 
     /** An agent has given login [id] the password [new]. */
-    private fun changed(id: String, new: String, seen: Int) = synchronized(lock) {
-        changedBy[id] = (changedBy[id]?.first ?: 0) + 1 to new.takeIf { grant != null && locks == seen }
+    private fun changed(s: VaultSession, id: String, new: String, seen: Int) = synchronized(lock) {
+        // How its history looks with that one in it.
+        val e = s.contents.entries.firstOrNull { it.id == id && it.password == new }
+        val kept = grant != null && locks == seen
+        changedBy[id] = ByAgents((changedBy[id]?.count ?: 0) + 1, new.takeIf { kept }, e?.takeIf { kept }?.let(::datesOf))
         update(id) { it.copy(changed = it.changed + 1) }
     }
 
     /** How many passwords agents have given [e], as it is now, since the user last did. */
     private fun byAgents(e: Entry): Int = synchronized(lock) {
-        val (n, last) = changedBy[e.id] ?: return 0
-        if (last != null && last != e.password) { changedBy.remove(e.id); return 0 }
-        changedBy[e.id] = n to e.password
-        return n
+        val c = changedBy[e.id] ?: return 0
+        if (if (c.last != null) c.last != e.password else c.setSince(e)) { changedBy.remove(e.id); return 0 }
+        changedBy[e.id] = ByAgents(c.count, e.password, datesOf(e))
+        return c.count
     }
 
     /** A new access to these logins, as the user saw them and as they are [now]. Under [lock]. */
     private fun keepPast(seen: List<Entry>, now: Map<String, Entry>) {
         val first = past
         past = seen.associate { e -> e.id to (first[e.id]?.takeIf { byAgents(now[e.id] ?: e) > 0 } ?: e.passwordHistory.map { it.password }.toSet().also { byAgents(now[e.id] ?: e) }) }
-        changedBy.replaceAll { id, c -> if (id in past) c else c.first to null }
+        changedBy.replaceAll { id, c -> if (id in past) c else ByAgents(c.count, null, c.dates) }
     }
 
     /** No password is kept that no page is to get. Under [lock]. */
     private fun forgetPasswords() {
         past = emptyMap()
-        changedBy.replaceAll { _, c -> c.first to null }
+        changedBy.replaceAll { _, c -> ByAgents(c.count, null, c.dates) }
     }
 
     /** The logins as the user had them, before an agent changed any. */
@@ -488,6 +513,7 @@ class AgentRotationsBefore(
             try {
                 val moved = s.edit(e, host, e.username, e.password, e.notes, e.quick, e.totp, loginUrl = page, altHosts = e.altHosts - host, asRead = true)
                 update(loginId) { it.copy(at = sitesOf(moved)) }
+                synchronized(lock) { atHome(moved) }
             } finally { synchronized(lock) { moving = false } }
             // Where the user allowed it to be: theirs, at the next access too.
             synchronized(lock) { if (grant?.logins?.get(loginId)?.confirmed?.contains(to ?: host) == true) moved.remove(loginId) }
@@ -961,7 +987,7 @@ class AgentRotationsBefore(
         // An edit may name another site.
         if (keep && p.editOf != null) remember(login)
         s.resolve(p, if (keep) SaveResolution.Update(login) else SaveResolution.Reject)
-        if (changes) changed(login, p.password, seen)
+        if (changes) changed(s, login, p.password, seen)
         settled(pendingId)
         return mapOf("pending_id" to pendingId, "login_id" to login, "settled" to (if (keep) "kept" else "discarded"))
     }
@@ -1113,7 +1139,7 @@ class AgentRotationsBefore(
                 if (!commit) synchronized(lock) { rotations[id]?.let { rotations[id] = it.copy(state = State.STARTED) } }
                 throw e
             }
-            if (commit) changed(r.entryId, r.new, seen)
+            if (commit) changed(s, r.entryId, r.new, seen)
             settled(r.record)
         } else {
             val now = s.contents.entries.firstOrNull { it.id == r.entryId }?.password

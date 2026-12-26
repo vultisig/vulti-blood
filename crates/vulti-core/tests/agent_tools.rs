@@ -3017,3 +3017,69 @@ fn an_agent_does_not_try_names_one_after_the_other() {
         json!({"login_id": "shop", "username": "me"}),
     );
 }
+
+/// "Only they can change it now": they do, and the vault locks before a tool
+/// has looked. Which password it was is not known any more, but that it is
+/// another one is. An agent's own is not taken for theirs, nor one of a merge.
+#[test]
+fn the_users_password_is_seen_after_a_lock() {
+    for by in ["the user", "nobody", "a merge", "the user, long ago"] {
+        let mut w = World::allowed(vec![shop()], &["shop"]);
+        for n in 0..10 {
+            if n % 3 == 0 {
+                w.access(&["shop"]);
+            }
+            let r = w.change("shop", "shop.example");
+            w.of("vulti_commit_rotation", &r);
+            w.now += 1_000;
+        }
+        match by {
+            "the user" => w.typed("shop", "the-users-new-one"),
+            "a merge" => {
+                // Another device's password, below the agent's.
+                let e = w.entries.iter_mut().find(|e| e.id == "shop").unwrap();
+                let past = PastPassword {
+                    password: "elsewhere".into(),
+                    replaced_at: 1,
+                };
+                e.password_history.insert(4, past);
+                e.password_history.truncate(10);
+            }
+            // More than its history holds: not told apart from a merge.
+            "the user, long ago" => {
+                for n in 0..11 {
+                    w.typed("shop", &format!("typed-{n}"));
+                }
+            }
+            _ => {}
+        }
+        w.tools.locked();
+        w.session = Some(2);
+        w.access(&["shop"]);
+        let r = w.result("vulti_start_rotation", json!({"login_id": "shop"}));
+        assert_eq!(r["isError"], by != "the user", "{by}: {r}");
+    }
+}
+
+/// An agent moved the login away and back, and then the user takes it off
+/// that site: the next access does not have it there.
+#[test]
+fn a_site_the_user_left_in_an_earlier_access_is_asked_about() {
+    for back in ["a tool", "the user"] {
+        let mut w = World::allowed(vec![shop()], &["shop"]);
+        w.yes = Some(true);
+        w.move_to("shop", "new.example");
+        if back == "a tool" {
+            w.move_to("shop", "shop.example");
+        } else {
+            w.moved("shop", "shop.example");
+            w.tool("vulti_list_logins", json!({}));
+        }
+        w.moved("shop", "third.example");
+        w.access(&["shop"]);
+        w.yes = None;
+        let asked = w.new_sites.len();
+        assert_eq!(w.move_to("shop", "shop.example")["isError"], true, "{back}");
+        assert_eq!(w.new_sites.len(), asked + 1, "{back}");
+    }
+}

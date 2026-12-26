@@ -163,7 +163,30 @@ actor AgentRotationsBefore {
     /// user has set theirs. That one is gone after a lock or the end of the
     /// access, as a rotation's passwords are; then it is the one the login has
     /// at the next look.
-    private var changedBy: [String: (count: Int, last: String?)] = [:]
+    private var changedBy: [String: ByAgents] = [:]
+
+    /// `dates`: those of its history when `last` was last seen there.
+    private struct ByAgents {
+        var count: Int
+        var last: String?
+        var dates: [UInt64]?
+
+        /// Whether `e` was given another password since, and nothing else
+        /// happened to it: those dates are there under new ones. Not when they
+        /// are in another way, as after a merge, which can come of an agent's
+        /// password too. They tell only whether it is the same list as before.
+        func setSince(_ e: Entry) -> Bool {
+            guard let was = dates else { return false }
+            let now = AgentRotationsBefore.dates(of: e)
+            // With two of one second there is no telling which are new.
+            guard now.count > 1, Set(now).count == now.count else { return false }
+            return (1..<now.count).contains { new in
+                now.count == min(AgentRotationsBefore.history, was.count + new) && was.starts(with: now[new...])
+            }
+        }
+    }
+
+    private static func dates(of e: Entry) -> [UInt64] { e.passwordHistory.map(\.replacedAt) }
     /// The user is being asked: one question on the screen at a time.
     private var asking = false
     /// How often the vault locked. A lock wipes the passwords here, and none a
@@ -276,12 +299,20 @@ actor AgentRotationsBefore {
         grant?.logins[login] = a
     }
 
+    /// Login `e` is on the site the user had it on: no agent has moved it any
+    /// more.
+    private func atHome(_ e: Entry) {
+        if moved[e.id]?.site == e.host { moved[e.id] = nil }
+    }
+
     /// The logins as they are now, but while a tool moves one.
     private func look(_ entries: [Entry]) {
         guard !moving, let logins = grant?.logins else { return }
         for e in entries where !e.deleted {
             let now = Self.sites(of: e)
             if let a = logins[e.id], a.at != now { update(e.id) { $0.look(now) } }
+            // Back where the user had it: what they do from there is theirs.
+            if logins[e.id] != nil { atHome(e) }
         }
     }
 
@@ -347,7 +378,7 @@ actor AgentRotationsBefore {
     /// so that no other call takes the same place. What there was, for `undo`.
     private func passwordChanges(_ id: String, _ new: String) -> String? {
         let was = changedBy[id]
-        changedBy[id] = ((was?.count ?? 0) + 1, new)
+        changedBy[id] = ByAgents(count: (was?.count ?? 0) + 1, last: new, dates: nil)
         update(id) { $0.changed += 1 }
         return was?.last
     }
@@ -357,15 +388,22 @@ actor AgentRotationsBefore {
         update(id) { $0.changed -= 1 }
         guard let c = changedBy[id] else { return }
         // Not back after a lock.
-        changedBy[id] = c.count > 1 ? (c.count - 1, c.last == nil ? nil : was) : nil
+        changedBy[id] = c.count > 1 ? ByAgents(count: c.count - 1, last: c.last == nil ? nil : was, dates: nil) : nil
+    }
+
+    /// How login `id`'s history looks with the agent's password in it. Not
+    /// after a lock.
+    private func seenChanged(_ id: String, _ entries: [Entry]) {
+        guard let last = changedBy[id]?.last, let e = entries.first(where: { $0.id == id && $0.password == last }) else { return }
+        changedBy[id]?.dates = Self.dates(of: e)
     }
 
     /// How many passwords agents have given `e`, as it is now, since the user
     /// last did.
     private func byAgents(_ e: Entry) -> Int {
         guard let c = changedBy[e.id] else { return 0 }
-        if let last = c.last, last != e.password { changedBy[e.id] = nil; return 0 }
-        changedBy[e.id] = (c.count, e.password)
+        if c.last.map({ $0 != e.password }) ?? c.setSince(e) { changedBy[e.id] = nil; return 0 }
+        changedBy[e.id] = ByAgents(count: c.count, last: e.password, dates: Self.dates(of: e))
         return c.count
     }
 
@@ -927,6 +965,7 @@ actor AgentRotationsBefore {
             try await save(e, over: e0, in: s)
             let at = Self.sites(of: e)
             update(loginId) { $0.at = at }
+            atHome(e)
             // Where the user allowed it to be: theirs, at the next access too.
             if grant?.logins[loginId]?.confirmed.contains(to ?? host) == true { moved[loginId] = nil }
         }
@@ -1166,7 +1205,8 @@ actor AgentRotationsBefore {
         if keep, p.editOf != nil { remember(login) }
         let was = changes ? passwordChanges(login, p.password) : nil
         do {
-            try await s.resolve(p, keep ? .update(entryId: login) : .reject)
+            let after = try await s.resolve(p, keep ? .update(entryId: login) : .reject)
+            if changes { seenChanged(login, after.entries) }
         } catch {
             if changes { undo(login, was) }
             throw error
@@ -1365,7 +1405,8 @@ actor AgentRotationsBefore {
         if let p = await s.contents.pending.first(where: { $0.record == r.record }) {
             let was = commit ? passwordChanges(r.entryId, r.new) : nil
             do {
-                try await s.resolve(p, how)
+                let after = try await s.resolve(p, how)
+                if commit { seenChanged(r.entryId, after.entries) }
             } catch {
                 if commit { undo(r.entryId, was) } else { rotations[id]?.state = .started }
                 throw error

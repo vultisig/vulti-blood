@@ -1053,6 +1053,38 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals(0, v.contents.pending.size)
     }
 
+    /** Ten changes, then the user's own, and the vault locks before a tool has looked: it is seen to be theirs. Then a site they left in an earlier access. */
+    @Test fun whatTheUserDidIsSeenAfterALockAndAtTheNextAccess() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        fun shop() = d.model.unlockedVault!!.contents.entries.single()
+        val id = mapOf("login_id" to shop().id)
+        fun access() = requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        repeat(10) { n ->
+            if (n % 3 == 0) access()
+            val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"])
+            tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+            filled(d, page(d, "shop.example")!!, current = true, new = 2)
+            tool(d, "vulti_commit_rotation", rot)
+            Thread.sleep(1_100) // Each in a second of its own.
+        }
+        d.lock(); unlockHosted(d, a)
+        access()
+        assertTrue("only they can change it now" in toolError(d, "vulti_start_rotation", id), "an agent's is not taken for theirs")
+        d.model.unlockedVault!!.edit(shop(), "shop.example", "me", "the user's", "", true)
+        d.lock(); unlockHosted(d, a)
+        access()
+        tool(d, "vulti_abort_rotation", mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"]))
+
+        asksAboutASite(d, "vulti_set_site", id + ("url" to "new.example"), true)
+        tool(d, "vulti_set_site", id + ("url" to "shop.example"))
+        moved(d, id["login_id"], "third.example")
+        access()
+        val none = asksAboutASite(d, "vulti_set_site", id + ("url" to "shop.example"), null).second
+        assertEquals(true, none["isError"])
+        assertEquals("third.example", shop().host)
+    }
+
     /** A page gets the passwords while the same rotation is armed again, or its status asked for: Vulti still knows that one did. */
     @Test fun aFillWhileArmedAgainIsNotForgotten() {
         for (tool in listOf("vulti_arm_fill", "vulti_rotation_status")) {

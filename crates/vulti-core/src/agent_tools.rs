@@ -653,6 +653,26 @@ fn past(e: &Entry) -> Vec<Secret> {
     past.map(|p| Zeroizing::new(p.password.clone())).collect()
 }
 
+/// When each password of `e`'s history was replaced: what tells after a lock,
+/// with no password kept, whether it is the same list as before.
+fn dates(e: &Entry) -> Vec<u64> {
+    e.password_history.iter().map(|p| p.replaced_at).collect()
+}
+
+/// Whether `e` was given another password since its history had the dates
+/// `was`, and nothing else happened to it: those are there under new ones. Not
+/// when they are in another way, as after a merge, which can come of an
+/// agent's password too.
+fn set_since(was: &[u64], e: &Entry) -> bool {
+    let now = dates(e);
+    // With two of one second there is no telling which are new.
+    let distinct = now.iter().collect::<BTreeSet<_>>().len() == now.len();
+    distinct
+        && (1..now.len()).any(|new| {
+            now.len() == PASSWORD_HISTORY.min(was.len() + new) && was.starts_with(&now[new..])
+        })
+}
+
 /// The password that leaves `e`'s history when it is given `new` (`None`: one
 /// it never had). Said by the passwords themselves: a merge dates and sorts
 /// the history anew.
@@ -688,6 +708,8 @@ struct Changed {
     /// after a lock or the end of the access, as a rotation's passwords are;
     /// then it is the one the login has at the next look.
     last: Option<Secret>,
+    /// The dates of its history when `last` was last seen there.
+    dates: Option<Vec<u64>>,
 }
 
 #[derive(Default)]
@@ -788,6 +810,10 @@ impl Held {
         for (id, a) in self.grant.iter_mut().flat_map(|g| &mut g.logins) {
             if let Some(e) = v.entry(id) {
                 a.look(e);
+                // Back where the user had it: what they do from there is theirs.
+                if self.moved.get(id).is_some_and(|m| m.site == e.host) {
+                    self.moved.remove(id);
+                }
             }
         }
     }
@@ -798,14 +824,19 @@ impl Held {
         let Some(c) = self.changed_by.get_mut(&e.id) else {
             return 0;
         };
-        match &c.last {
-            Some(last) if now && **last != e.password => {
-                self.changed_by.remove(&e.id);
-                return 0;
-            }
-            None if now => c.last = Some(Zeroizing::new(e.password.clone())),
-            _ => {}
+        if !now {
+            return c.count;
         }
+        let users = match &c.last {
+            Some(last) => **last != e.password,
+            None => c.dates.as_deref().is_some_and(|was| set_since(was, e)),
+        };
+        if users {
+            self.changed_by.remove(&e.id);
+            return 0;
+        }
+        c.last = Some(Zeroizing::new(e.password.clone()));
+        c.dates = Some(dates(e));
         c.count
     }
 
@@ -1201,6 +1232,7 @@ impl Run {
                 }
                 let c = held.changed_by.entry(id.to_owned()).or_default();
                 c.count += 1;
+                c.dates = None;
                 c.last.replace(new.clone())
             });
             // Its own change is no reason to refuse its next.
@@ -1221,6 +1253,16 @@ impl Run {
             held.changed_by.retain(|_, c| c.count > 0);
         }
         drop(changing);
+        if let (Ok(()), Some((id, _))) = (&done, password_of) {
+            // How its history looks with that one in it.
+            if let Some(v) = self.read().await {
+                let mut held = self.held();
+                let now = held.changing == 0 && held.changes == self.read_at.load(Relaxed);
+                if self.still_unlocked(&held).is_ok() {
+                    v.entry(id).map(|e| held.by_agents(e, now));
+                }
+            }
+        }
         done
     }
 
@@ -1740,9 +1782,10 @@ impl Run {
             if let Some(a) = held.allowed_mut(id) {
                 a.at = sites_of(&e).collect();
             }
-            if held
-                .allowed(id)
-                .is_some_and(|a| a.confirmed.contains(&site))
+            let yes = |a: &Allowed| a.confirmed.contains(&site);
+            // Nor, back where they had it, has an agent moved it.
+            if held.allowed(id).is_some_and(yes)
+                || held.moved.get(id).is_some_and(|m| m.site == e.host)
             {
                 held.moved.remove(id);
             }
@@ -2910,6 +2953,7 @@ mod tests {
             let changed = |last: &str| Changed {
                 count: 2,
                 last: Some(Zeroizing::new(last.into())),
+                dates: None,
             };
             tools
                 .held()
@@ -2984,6 +3028,7 @@ mod tests {
             let one = Changed {
                 count: 1,
                 last: None,
+                dates: None,
             };
             tools.held().changed_by.insert("shop".into(), one);
             let mut call = asked(&tools, name);
