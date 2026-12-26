@@ -1,0 +1,250 @@
+// What is read out of a chosen picture into a form: a site's setup code, Google
+// Authenticator's transfer codes, a Wi-Fi code, a card, an ID (TotpScanSheet,
+// CodeScanSheet, WifiScanSheet, and `ItemForm.scan` in ItemViews.swift 476-552).
+// STAND-IN: the Swift's sheets show the camera above "Choose image". The camera's view
+// is the shell's and not joined, so the button asks for the picture at once.
+namespace app
+
+@derive(Copy, Eq) pub enum Scan { Setup, Transfer, Wifi, Card, Id }
+
+/// What the form that is open can be filled from.
+fn App.scans(s: App, what: Scan) -> bool {
+    if s.sheet is .Items { sheet } { return what == .Transfer && sheet == .ImportCodes }
+    if s.sheet is .Login { .. } { return what == .Setup }
+    if s.sheet is .Item { kind, .. } { return (what == .Wifi && kind == item.WIFI) || (what == .Card && kind == item.CARD) || (what == .Id && kind == item.IDENTITY) }
+    false
+}
+
+/// The panel, with the Swift's own words.
+fn scan(mut s: App, what: Scan) {
+    if !s.scans(what) || s.items.scanning { return }
+    s.items.scanning = true
+    s.items.scan_note = ""
+    s.error = ""
+    let ask = ui_shell.panel.Ask { kind: .Image }
+    match what {
+        .Card => { ask.message = s.t("Choose a photo of the front of the card"); ask.button = s.t("Scan") }
+        .Id => { ask.message = s.t("Choose a photo of the ID: the back of a licence, or a passport's photo page"); ask.button = s.t("Scan") }
+        _ => ()
+    }
+    s.ask(.Vault, .Open { ask, most: PICTURE_MOST }, .Items { wanted: .Picture { what, turn: s.items.scan_turn } })
+}
+
+/// A photo longer than this is not read. The Swift has no limit.
+const PICTURE_MOST: u64 = 67108864
+
+/// Whether the form that asked is still open.
+fn App.scan_wanted(s: App, what: Scan, turn: u64) -> bool { turn == s.items.scan_turn && s.scans(what) }
+
+/// The picture: what is in it is asked of the system.
+fn picture_chosen(mut s: App, what: Scan, turn: u64, move a: ui_shell.jobs.Answer) {
+    if !s.scan_wanted(what, turn) { if turn == s.items.scan_turn { s.items.scanning = false }; app.host.wipe(move a); return }
+    match move a {
+        .File { bytes, .. } => {
+            let job = if what == .Card || what == .Id { ui_shell.jobs.Job.Read { image: move bytes, barcodes: what == .Id } } else { ui_shell.jobs.Job.Code { image: move bytes } }
+            s.ask(.Vault, move job, .Items { wanted: .Scanned { what, turn } })
+        }
+        .Cancelled => s.items.scanning = false,
+        x => { app.host.wipe(move x); s.items.scanning = false; s.unread(what) }
+    }
+}
+
+/// Nothing could be read in it.
+fn App.unread(mut s: App, what: Scan) {
+    s.items.scan_note = match what {
+        .Card => s.t("Couldn't read the card. Type it in instead.")
+        .Id => s.t("Couldn't read the ID. Type it in instead.")
+        .Transfer => s.t("No code in that picture.")
+        _ => s.t("No code in that image")
+    }
+}
+
+fn scanned(mut s: App, what: Scan, turn: u64, move a: ui_shell.jobs.Answer) {
+    if !s.scan_wanted(what, turn) { if turn == s.items.scan_turn { s.items.scanning = false }; app.host.wipe(move a); return }
+    s.items.scanning = false
+    match move a {
+        .Bytes { bytes } => {
+            let b = move bytes
+            defer b.zeroize()
+            let t = std.text.from_utf8_slice(b) ?? ""
+            defer std.text.zeroize(mut t)
+            match what { .Setup => setup_scanned(mut s, t), .Transfer => transfer_scanned(mut s, t), .Wifi => wifi_scanned(mut s, t), _ => () }
+        }
+        .Read { read } => {
+            let r = move read
+            defer r.wipe()
+            match what { .Card => card_scanned(mut s, r.lines), .Id => id_scanned(mut s, r), _ => () }
+        }
+        x => { app.host.wipe(move x); s.unread(what) }
+    }
+}
+
+/// Puts `value` in the field `key` of the item's form.
+fn App.fill_field(mut s: App, key: str, value: str) -> Option<u64> {
+    let .Item { kind, .. } = s.sheet else { return .None }
+    let kinds = item.KINDS
+    let k = item.kind(kinds, kind)?
+    for f in 0..k.fields.len() {
+        if k.fields[f].key != key || ITEM + f >= TYPED { continue }
+        let _ = s.typed[ITEM + f].set(value)
+        s.items.covered.retain { x => x != ITEM + f }
+        return .Some(ITEM + f)
+    }
+    .None
+}
+
+/// The number, the name and the expiry. The CVV is never read: it is on the back.
+fn card_scanned(mut s: App, lines: [str]) {
+    let c = app.b.read_card(lines)
+    defer c.wipe()
+    if c.is_empty() { s.unread(.Card); return }
+    if !c.cardholder.is_empty() { let _ = s.fill_field("cardholder", c.cardholder) }
+    if !c.expiry.is_empty() { let _ = s.fill_field("expiry", c.expiry) }
+    if !c.number.is_empty() { if s.fill_field("number", c.number) is .Some(at) { s.typed[at].shown = true } }
+    s.items.scan_note = s.t("Check the details, then add the CVV")
+}
+
+/// The item the core reads out of a text; none when it finds none.
+fn item_in(f: |mut [u8]| -> i32) -> Option<vault.entry.Item> {
+    let b = try { app.call.answer(4096, f)? } catch { _ => return .None }
+    defer b.zeroize()
+    let i = mac.wire.In.new(b)
+    i.item()
+}
+
+fn wipe_item(move it: vault.entry.Item) { let e = vault.entry.Entry { item: .Some(move it) }; e.wipe() }
+
+/// `IdScan.read`: the barcode of a licence, else the machine-readable lines, else what is
+/// printed; the first in which there is a field.
+fn id_in(r: ui_shell.picture.Read, now: u64) -> Option<vault.entry.Item> {
+    if r.barcode is .Some(t) {
+        if with_fields(item_in(|mut out| mac.items.vb_mac_id_from_barcode(t, mut out))) is .Some(it) { return .Some(it) }
+    }
+    if r.lines.is_empty() { return .None }
+    let room: u64 = 4
+    for l in r.lines { room += 4 + l.len() }
+    let b = std.bytes.Bytes.with_capacity(room)
+    defer b.zeroize()
+    mac.wire.put_texts(mut b, r.lines)
+    if with_fields(item_in(|mut out| mac.items.vb_mac_id_from_text(b, now, mut out))) is .Some(it) { return .Some(it) }
+    let none = std.bytes.Bytes.new()
+    none.push_u32_le(0)
+    with_fields(item_in(|mut out| mac.items.vb_mac_id_from_printed_text(b, none, mut out)))
+}
+
+fn with_fields(move got: Option<vault.entry.Item>) -> Option<vault.entry.Item> {
+    let .Some(it) = move got else { return .None }
+    let some = false
+    it.fields.for_each { key: str, value: str => if key != item.PHOTOS && !value.is_empty() { some = true } }
+    if it.kind == item.IDENTITY && some { return .Some(it) }
+    wipe_item(move it)
+    .None
+}
+
+/// What was read takes the place of those fields; the rest stays.
+fn id_scanned(mut s: App, r: ui_shell.picture.Read) {
+    let .Some(it) = id_in(r, s.now) else { s.unread(.Id); return }
+    let keys: Vec<str> = []
+    it.fields.for_each { key: str, _value: str => if key != item.PHOTOS { keys.push(key.clone()) } }
+    for k in keys {
+        let v = it.fields.get_cloned(k) ?? ""
+        defer std.text.zeroize(mut v)
+        if !v.is_empty() { let _ = s.fill_field(k, v) }
+    }
+    wipe_item(move it)
+    s.items.scan_note = s.t("Check the details")
+}
+
+/// `WifiScan.fill`: both fields, an open network's empty password too; the name only if there is none.
+fn wifi_scanned(mut s: App, text: str) {
+    let .Some(it) = item_in(|mut out| mac.items.vb_mac_wifi_from_qr(text, mut out)) else { s.items.scan_note = s.t("That isn't a Wi-Fi code."); return }
+    if it.kind == item.WIFI {
+        for k in ["ssid", "password"] {
+            let v = it.fields.get_cloned(k) ?? ""
+            defer std.text.zeroize(mut v)
+            let _ = s.fill_field(k, v)
+        }
+        if s.fields[SITE].value.trim().is_empty() { s.fields[SITE].set(it.title) }
+        s.items.scan_note = s.t("Check the details, then save.")
+    } else { s.items.scan_note = s.t("That isn't a Wi-Fi code.") }
+    wipe_item(move it)
+}
+
+/// A setup key, or an otpauth link (`TotpInput.parse`). SECRET.
+fn setup_code(s: App, text: str) -> Option<vault.entry.Totp> {
+    let t = text.trim()
+    let link = t.len() >= 10 && t[0..10].lower() == "otpauth://"
+    let r = try {
+        if link { app.call.checked(512, |mut out| mac.vb_mac_parse_otpauth(t, mut out))? }
+        else { app.call.checked(512, |mut out| mac.vb_mac_totp_from_secret(t, s.fields[SITE].value.trim(), s.fields[USER].value.trim(), mut out))? }
+    } catch { _ => return .None }
+    defer r.zeroize()
+    let i = mac.wire.In.new(r.view_of()[1..])
+    i.totp()
+}
+
+/// `setCode`: the code into the login's form, and an empty site or username from it.
+fn set_code(mut s: App, move code: vault.entry.Totp) {
+    if s.fields[SITE].value.trim().is_empty() && !code.issuer.is_empty() { s.fields[SITE].set(code.issuer) }
+    if s.fields[USER].value.trim().is_empty() && !code.account.is_empty() { s.fields[USER].set(code.account) }
+    if std.mem.replace(mut s.totp, .Some(move code)) is .Some(old) { let x = old; std.text.zeroize(mut x.secret) }
+    s.code_error = ""
+}
+
+fn setup_scanned(mut s: App, text: str) {
+    if move setup_code(s, text) is .Some(code) { set_code(mut s, move code); s.items.scan_note = "" }
+    else { s.items.scan_note = s.t("That QR isn't a one-time-code setup code.") }
+}
+
+/// `addImportCode`: one of the pictures of a transfer, or a single link. What is there already is not taken twice.
+fn transfer_scanned(mut s: App, text: str) {
+    let t = text.trim()
+    let is = (try { app.call.flag(|mut out| mac.codes.vb_mac_is_code_transfer(t, mut out))? } catch { _ => 0 }) == 1
+    let fresh: Vec<vault.entry.Totp> = []
+    if is {
+        let none: Vec<Skipped> = []
+        let got = try { codes_in(4096 + 2 * t.len(), |mut out| mac.codes.vb_mac_parse_code_transfer(t, mut out), mut fresh, mut none)? } catch { _ => { wipe_codes(mut fresh); s.items.scan_note = s.t("That transfer code can't be read."); return } }
+        if got.1 > 1 {
+            let known = false
+            for b in mut s.items.codes.batches { if b.0 == got.2 { known = true; b.1 = got.1; if !b.2.contains(got.0) { b.2.push(got.0) } } }
+            if !known { s.items.codes.batches.push((got.2, got.1, [got.0])) }
+        }
+        for x in none { s.items.codes.skipped.push(Skipped { issuer: x.issuer.clone(), account: x.account.clone(), reason: x.reason }) }
+    } else if t.len() >= 10 && t[0..10].lower() == "otpauth://" {
+        if move setup_code(s, t) is .Some(code) { fresh.push(move code) } else { s.items.scan_note = s.t("That one-time-code link can't be read."); return }
+    } else { s.items.scan_note = s.t("That QR isn't a one-time code."); return }
+    s.items.codes.done = .None
+    for f in fresh {
+        let there = false
+        for c in s.items.codes.codes { if same_code(c, f) { there = true } }
+        if !there { s.items.codes.codes.push(f.clone()) }
+    }
+    wipe_codes(mut fresh)
+    let n = "${s.items.codes.codes.len()}"
+    s.items.scan_note = s.words.with(if s.items.codes.waits() { "{0} so far — scan the next code" } else { "{0} read" }, [n])
+    find_places(mut s, false)
+}
+
+fn same_code(a: vault.entry.Totp, b: vault.entry.Totp) -> bool {
+    a.issuer.lower() == b.issuer.lower() && a.account.lower() == b.account.lower() && std.bytes.eq(a.secret, b.secret)
+}
+
+/// Some pictures of a transfer have not been scanned yet.
+fn CodesIn.waits(c: CodesIn) -> bool { for b in c.batches { if b.2.len() < b.1.to_u64() { return true } }; false }
+
+/// The button of a form that is filled from a picture, and what is said under it.
+fn scan_row(s: App, mut v: ui.View<Msg>, what: Scan, under: str, c: app.look.Ink) {
+    let (sign, name) = match what {
+        .Setup => ("qrcode.viewfinder", s.t("Scan QR code"))
+        .Transfer => ("qrcode.viewfinder", s.t("Scan codes"))
+        .Wifi => ("qrcode.viewfinder", s.t("Scan"))
+        .Card => ("camera", s.t("Scan card"))
+        .Id => ("camera", s.t("Scan ID"))
+    }
+    v.col("scan", ui.Box { gap: 2.0 }) { mut v =>
+        if s.items.scanning { v.row("busy", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }) { mut v => app.look.button(mut v, "b", name, .Link, false, c, .Items { msg: .Scan { what } }) } }
+        else { do_row(s, mut v, "b", sign, name, app.look.BODY, c, .Items { msg: .Scan { what } }) }
+        let note = if s.items.scan_note.is_empty() { under } else { s.items.scan_note.clone() }
+        if !note.is_empty() { app.look.wrap(mut v, "note", note, app.look.SMALL, c.soft) }
+    }
+}

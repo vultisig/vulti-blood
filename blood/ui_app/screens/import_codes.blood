@@ -21,6 +21,8 @@ pub struct CodesIn {
     choice: Vec<(u64, str)> = []
     /// The code whose logins are shown to choose from.
     open: Option<u64> = .None
+    /// Google's transfers begun: the id, how many pictures, and which were read.
+    batches: Vec<(u32, u32, Vec<u32>)> = []
     done: Option<u64> = .None
 }
 
@@ -32,21 +34,26 @@ fn CodesIn.wipe(mut c: CodesIn) { let n = c.turn + 1; wipe_codes(mut c.codes); c
 
 /// `parseCodeExport`: the codes of an export file, and those that are none for us.
 fn read_codes(data: [u8]) -> (Vec<vault.entry.Totp>, Vec<Skipped>) fails { app.call.Fault } {
-    let b = app.call.checked(4096 + 2 * data.len(), |mut out| mac.codes.vb_mac_parse_code_export(data, mut out))?
-    defer b.zeroize()
     let codes: Vec<vault.entry.Totp> = []
     let skipped: Vec<Skipped> = []
-    if codes_of(b.view_of()[1..], mut codes, mut skipped).is_none() { wipe_codes(mut codes); fail app.call.Fault { tag: app.call.BROKEN, why: "codes" } }
+    let _ = try { codes_in(4096 + 2 * data.len(), |mut out| mac.codes.vb_mac_parse_code_export(data, mut out), mut codes, mut skipped)? } catch { e => { wipe_codes(mut codes); fail e } }
     (codes, skipped)
 }
 
-fn codes_of(b: [u8], mut codes: Vec<vault.entry.Totp>, mut skipped: Vec<Skipped>) -> Option<()> {
+/// `ImportedCodes` as the core answers them. Gives the place in a transfer, its size and its id.
+fn codes_in(room: u64, f: |mut [u8]| -> i32, mut codes: Vec<vault.entry.Totp>, mut skipped: Vec<Skipped>) -> (u32, u32, u32) fails { app.call.Fault } {
+    let b = app.call.checked(room, f)?
+    defer b.zeroize()
+    codes_of(b.view_of()[1..], mut codes, mut skipped) ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "codes" } }
+}
+
+fn codes_of(b: [u8], mut codes: Vec<vault.entry.Totp>, mut skipped: Vec<Skipped>) -> Option<(u32, u32, u32)> {
     let i = mac.wire.In.new(b)
     let n = i.count(21)?
     codes.reserve(n)
     for _ in 0..n { codes.push(i.totp()?) }
     for _ in 0..i.count(9)? { skipped.push(Skipped { issuer: i.text()?, account: i.text()?, reason: i.byte()? }) }
-    .Some(())
+    .Some((i.u32()?, i.u32()?, i.u32()?))
 }
 
 /// `planCodeImport`: where each code goes among the logins of `there`, which has every password.
@@ -115,18 +122,22 @@ fn codes_read(mut s: App, turn: u64, move codes: Vec<vault.entry.Totp>, move ski
 }
 
 /// Import: placed anew first, since the vault may have changed since the file was read.
-fn place_codes(mut s: App) {
+fn place_codes(mut s: App) { find_places(mut s, true) }
+
+/// Where the codes go, among the logins as they are now; `save`: and then they are saved.
+fn find_places(mut s: App, save: bool) {
     s.items.codes.busy = true
     s.error = ""
-    let _ = s.start(.Vault, .Items { job: .PlaceCodes { turn: s.items.codes.turn, codes: s.items.codes.codes.clone(), there: app.backup.framed(s.open.contents.entries) } })
+    let _ = s.start(.Vault, .Items { job: .PlaceCodes { turn: s.items.codes.turn, save, codes: s.items.codes.codes.clone(), there: app.backup.framed(s.open.contents.entries) } })
 }
 
 /// `applyCodeImport`: each code on its login, or on a new one; all of them in one save.
-fn save_codes(mut s: App, turn: u64, move plan: Vec<Place>, fault: Option<app.call.Fault>) needs { app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn save_codes(mut s: App, turn: u64, save: bool, move plan: Vec<Place>, fault: Option<app.call.Fault>) needs { app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     if turn != s.items.codes.turn || s.sheet != (Sheet.Items { sheet: .ImportCodes }) { return }
     s.items.codes.busy = false
     if fault is .Some(f) { fail f.clone() }
     s.items.codes.plan = move plan
+    if !save { return }
     let all: Vec<vault.entry.Entry> = []
     defer mac.wire.wipe_all(mut all)
     for i in 0..std.num.min(s.items.codes.codes.len(), s.items.codes.plan.len()) {
@@ -228,11 +239,13 @@ fn draw_import_codes(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             return
         }
         if d.codes.is_empty() && d.skipped.is_empty() && d.plan.is_empty() && !d.busy {
-            // STAND-IN: the camera is the shell's, not joined yet: no scan.
+            scan_row(s, mut v, .Transfer, "", c)
             app.look.section(mut v, "from", "", c) { mut v => do_row(s, mut v, "file", "doc", s.t("Choose an export file"), app.look.BODY, c, .Items { msg: .PickCodes }) }
             app.look.wrap(mut v, "hint", s.t("Scan Google Authenticator's export codes (its Transfer accounts screen), one after another. Or choose an Aegis or 2FAS export, or a text file of otpauth:// links. An encrypted backup can't be read — export again without a password."), app.look.SMALL, c.soft)
         } else {
-            v.scroll("codes", ui.Box { h: .Fixed { pt: std.num.max(std.num.min(s.h - 220.0, 380.0), 120.0) }, gap: 12.0 }) { mut v =>
+            // The next picture of a transfer (`CodeScanSheet` stays open for it).
+            if d.waits() || s.items.scanning { scan_row(s, mut v, .Transfer, "", c) }
+            v.scroll("codes", ui.Box { h: .Fixed { pt: std.num.max(std.num.min(s.h - 280.0, 380.0), 120.0) }, gap: 12.0 }) { mut v =>
                 if d.codes.is_empty() && !d.busy { app.look.section(mut v, "none", "", c) { mut v => app.look.wrap(mut v, "t", s.t("No time-based codes were found."), app.look.BODY, c.text) } }
                 for i in 0..std.num.min(d.codes.len(), CODES_MOST) { code_place(s, mut v, i, wide - 40.0, c) }
                 if !d.skipped.is_empty() {

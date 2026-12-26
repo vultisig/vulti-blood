@@ -63,6 +63,7 @@ pub enum Msg {
     OpenFile
     Export
     // Codes from a file.
+    Scan { what: app.Scan }
     PickCodes
     OpenPlace { at: u64 }
     PlaceCode { at: u64, id: str }
@@ -78,7 +79,7 @@ pub enum Job {
     ExportFile { file: vault.entry.FileRef }
     /// `there`: the vault's entries, framed.
     ReadCodes { turn: u64, data: Vec<u8>, there: std.bytes.Bytes }
-    PlaceCodes { turn: u64, codes: Vec<vault.entry.Totp>, there: std.bytes.Bytes }
+    PlaceCodes { turn: u64, save: bool, codes: Vec<vault.entry.Totp>, there: std.bytes.Bytes }
 }
 /// SECRET, but for the report.
 pub enum Answer {
@@ -91,7 +92,7 @@ pub enum Answer {
     FileOut { name: str, data: Vec<u8> }
     NotOut { fault: app.call.Fault }
     CodesRead { turn: u64, codes: Vec<vault.entry.Totp>, skipped: Vec<app.Skipped>, plan: Vec<app.Place>, fault: Option<app.call.Fault> }
-    CodesPlaced { turn: u64, plan: Vec<app.Place>, fault: Option<app.call.Fault> }
+    CodesPlaced { turn: u64, save: bool, plan: Vec<app.Place>, fault: Option<app.call.Fault> }
 }
 
 /// A screen in place of the home or the list: the group has none.
@@ -145,6 +146,10 @@ pub struct State {
     /// The toolkit's blocks of the fields that do without: of several lines.
     lent: Vec<(u64, ui.SecretText)> = []
     codes: app.CodesIn = app.CodesIn {}
+    /// A picture is chosen and read for the form; what is said of it; and which form it is.
+    scanning: bool = false
+    scan_note: str = ""
+    scan_turn: u64 = 0
     /// The date field that is open.
     date: Option<u64> = .None
     /// The file that was picked, until it is saved. SECRET.
@@ -200,6 +205,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         // STAND-IN: Quick Look is the shell's (show.blood), which is not joined yet; until then this says what is so.
         .OpenFile => if s.file_page().is_some() { s.items.no_preview = true },
         .Export => app.export_file(mut s),
+        .Scan { what } => app.scan(mut s, what),
         .PickCodes => app.pick_codes(mut s),
         .OpenPlace { at } => s.items.codes.open = if s.items.codes.open == .Some(at) { .None } else { .Some(at) },
         .PlaceCode { at, id } => app.choose_place(mut s, at, id),
@@ -271,12 +277,12 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
             let plan = try { app.plan_codes(t, codes)? } catch { e => { app.wipe_codes(mut codes); return .CodesRead { turn, codes: [], skipped: [], plan: [], fault: .Some(e) } } }
             .CodesRead { turn, codes: move codes, skipped: move skipped, plan: move plan, fault: .None }
         }
-        .PlaceCodes { turn, codes, there } => {
+        .PlaceCodes { turn, save, codes, there } => {
             let (c, t) = (move codes, move there)
             defer app.wipe_codes(mut c)
             defer t.zeroize()
-            let plan = try { app.plan_codes(t, c)? } catch { e => return .CodesPlaced { turn, plan: [], fault: .Some(e) } }
-            .CodesPlaced { turn, plan: move plan, fault: .None }
+            let plan = try { app.plan_codes(t, c)? } catch { e => return .CodesPlaced { turn, save, plan: [], fault: .Some(e) } }
+            .CodesPlaced { turn, save, plan: move plan, fault: .None }
         }
     }
 }
@@ -300,7 +306,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
         }
         .NotOut { fault } => { s.items.busy = false; fail fault }
         .CodesRead { turn, codes, skipped, plan, fault } => app.codes_read(mut s, turn, move codes, move skipped, move plan, fault)?,
-        .CodesPlaced { turn, plan, fault } => app.save_codes(mut s, turn, move plan, fault)?,
+        .CodesPlaced { turn, save, plan, fault } => app.save_codes(mut s, turn, save, move plan, fault)?,
     }
     app.ask_report(mut s)
 }
@@ -329,6 +335,9 @@ pub fn close_form(mut s: app.App) {
     s.items.name = ui.TextField {}
     s.items.taken = false
     s.items.kind_type = ""
+    s.items.scanning = false
+    s.items.scan_note = ""
+    s.items.scan_turn += 1
     s.items.covered = []
     s.items.codes.wipe()
     app.return_blocks(mut s)
@@ -345,7 +354,9 @@ pub fn close(mut s: app.App) {
     s.items.draft.zeroize()
     s.items.codes.wipe()
     app.leave_file(mut s)
-    s.items = State {}
+    // Whatever is still asked is of a vault that is gone.
+    let turn = s.items.scan_turn + 1
+    s.items = State { scan_turn: turn }
 }
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) {
@@ -381,9 +392,12 @@ pub enum Wanted {
     Saved
     /// An export of codes.
     Codes
+    /// A picture to read, and what the system read in it.
+    Picture { what: app.Scan, turn: u64 }
+    Scanned { what: app.Scan, turn: u64 }
 }
 
 /// The answer to it. Its bytes are this function's to wipe.
 pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    match w { .Nothing => app.host.wipe(move a), .File => app.file_picked(mut s, move a)?, .Saved => app.file_out(mut s, move a)?, .Codes => app.codes_picked(mut s, move a)? }
+    match w { .Nothing => app.host.wipe(move a), .File => app.file_picked(mut s, move a)?, .Saved => app.file_out(mut s, move a)?, .Codes => app.codes_picked(mut s, move a)?, .Picture { what, turn } => app.picture_chosen(mut s, what, turn, move a), .Scanned { what, turn } => app.scanned(mut s, what, turn, move a) }
 }

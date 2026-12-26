@@ -472,6 +472,8 @@ test "a key of several lines, or longer than a secret block, is whole after an e
         w.settle()
         assert std.sync.Shared.with_mutex<app.device.Paper, bool>(b.paper, |mut p: app.device.Paper| -> bool { p.text == long && p.secret })
         assert w.press("Edit") == "" && w.s.typed[app.ITEM + 1].text() == long
+        // Its buffer is its own, so it can be edited, not only cleared.
+        assert !w.s.typed[app.ITEM + 1].is_held() && w.s.typed[app.ITEM + 2].is_held()
         app.screens_tests.write(mut w, "Title", "Renamed")
         assert w.press("Save") == ""
         w.settle()

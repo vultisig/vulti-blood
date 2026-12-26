@@ -8,25 +8,25 @@
 | Section | Rows | Built | In part | Not begun |
 |---|---|---|---|---|
 | Passwords and generator | 72-74 | 2 | 1 | 0 |
-| One-time codes | 75-85 | 4 | 1 | 6 |
+| One-time codes | 75-85 | 4 | 3 | 4 |
 | Passkeys | 86-88 | 1 | 0 | 2, another program (the AutoFill extension) |
-| Cards, IDs, Wi-Fi, secrets | 89-98 | 4 | 3 | 3 |
+| Cards, IDs, Wi-Fi, secrets | 89-98 | 6 | 3 | 1 |
 | Files, pictures, notes | 99-111 | 3 | 2 | 8 |
 | Folders | 112-114 | 2 | 1 | 0 |
 | Health report | 208-211 | 3 | 0 | 1 |
 | Activity | 212 | 0 | 1 | 0 |
-| **All** | **48** | **19** | **9** | **20** |
+| **All** | **48** | **21** | **11** | **16** |
 
 "Built": it works in the tests below. It does not say that it looks as the Swift does; see "Looks".
-8 of the 19 were built by the first screens session (72, 73, 75, 77, 78, 89, 97 and 208). Rows 89, 97 and 208 are made anew here. So are 95 and 96, which are in part: Copy of a key, below.
+8 of the 21 were built by the first screens session (72, 73, 75, 77, 78, 89, 97 and 208). Rows 89, 97 and 208 are made anew here. So are 95 and 96, which are in part: Copy of a key, below.
 
 ## What was run
 
 | | |
 |---|---|
-| Our tests | 41 of 41: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 14, `tests/files_tests.blood` 11, `tests/import_codes_tests.blood` 5 |
-| All fast tests of the app | 132 of 132, on the toolkit at `8a542c6b` (the pin of `workspace.sh`) |
-| Broken copies, `tests/items_broken.sh` | 47 of 47 caught before the codes and the newest change of main; a rerun of all is under way |
+| Our tests | 47 of 47: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 14, `tests/files_tests.blood` 11, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 6 |
+| All fast tests of the app | 138 of 138, on the toolkit at `8a542c6b` (the pin of `workspace.sh`) |
+| Broken copies, `tests/items_broken.sh` | 64 of 64 caught: 53 just before the pictures were added, and then the 9 of the pictures and 2 old ones that had stopped doing their work after a change of the forms |
 | `words.py` | none of ours is in no table |
 
 Three broken copies of the items were missed at first; the tests now look for what they break.
@@ -38,9 +38,9 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 | Row | Swift | Here |
 |---|---|---|
 | 89 | `ItemForm` 93-615 | built; the network is told by the number unless chosen, "—" is none |
-| 90, 92 | `scan`, `read` and what they fill in 478-541, CardScan.swift, ItemScan.swift | not yet. What a card's text says is read and tested; the photo's text is the shell's (`ui_shell.picture`), not joined |
+| 90, 92 | `scan`, `read` and what they fill in 476-539, CardScan.swift, ItemScan.swift 54-109 | built, on a stand-in for the panel and for what the Mac reads in a photo: the number, name and expiry of a card; an ID by its barcode, its lines for machines or its print. The photo is not kept with the item yet (98) |
 | 91 | `dateRow` 404-441 | built with a STAND-IN for the Mac's date field: typed, or turned by day, month and year; it begins at today |
-| 93 | `WifiScanSheet` 620-669 | by hand; from its code not yet |
+| 93 | `WifiScanSheet` 620-669, `scannedWifi` 541-552 | **in part:** from a chosen picture of the code; not with the camera |
 | 94 | `WifiQRSheet` 956-981 | built. A reader is told the network's name, never the code |
 | 95 | tabs 289-308, "Reveal to edit" 376 | **in part** (Copy); SSH key as a third tab. Making an SSH key in the Mac or for two devices is group D's |
 | 96 | `ItemDetail` 687-833, `ItemValueRow` 897-952, card numbers 889-895 | **in part** (Copy of a key): numbers in groups, dates as they are read, unknown fields masked |
@@ -55,11 +55,17 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 - One small difference from the Swift: it hides a new key as soon as the first letter is typed. Here only a key that was there when the form opened is hidden.
 - "Show in decoy", "Shared" and the last use are not on the page yet: groups C and D have those models.
 
+## Codes from a picture (76, 84), VaultViews.swift 1385-1420 and ImportViews.swift 256-340
+
+- **Both in part:** a site's setup code, and Google Authenticator's transfer codes one picture after another, are read from a chosen picture. The camera's view is not joined, so the button opens the panel at once instead of the Swift's sheet.
+- A setup code fills an empty site and username, as in the Swift; the typed setup key now does that too.
+- A picture that comes after its form was closed, or for another form, fills nothing.
+
 ## Codes from a file (85), ImportViews.swift 111-256
 
 - Built, on a stand-in for the panel: an Aegis or 2FAS export or a text file of otpauth:// links is read and placed beside the window; a code that fits several logins is asked; all are saved at once.
 - At Import the codes are placed anew, as the vault may have changed. Two codes put on one login by hand: the second makes a new login (the Swift saves the second over the first).
-- STAND-INS: the logins to choose from open under the row (a pop-up menu in the Swift), and "Scan codes" is not there until the camera is (84). The sheet draws 300 codes at most and imports all.
+- STAND-IN: the logins to choose from open under the row (a pop-up menu in the Swift). The sheet draws 300 codes at most and imports all.
 
 ## Files (99-103), FileViews.swift and BlobStore.swift
 
@@ -130,7 +136,7 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 | Open a link in the notes | 109, 69 | `system` |
 | Right-click menu; a drag inside the window; a drop on it | 104, 111, 114 | `system` |
 | An otpauth link opened on the Mac | 83 | `system` |
-| Camera view, a code found in a photo, text and barcodes read from a photo | 76, 84, 90, 92, 93 | `shell` |
+| Camera view | 76, 84, 93 | `shell` |
 | Quick Look as a job, an image from the state into the window (`Window.upload_image`) | 98, 101, 106 | the first screens session |
 | Image decoding, Photos, Continuity Camera | 98, 101, 105, 106, 110 | `shell` |
 | The text view for notes, in a slot | 107-110 | `system` |

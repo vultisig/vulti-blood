@@ -118,6 +118,10 @@ fn App.item_tabs(s: App) -> Vec<str> {
 fn item_rows(s: App, mut v: ui.View<Msg>, kind: str, c: app.look.Ink) {
     let kinds = item.KINDS
     let .Some(k) = item.kind(kinds, kind) else { return }
+    // ItemViews.swift:149-172
+    if kind == item.CARD { scan_row(s, mut v, .Card, "", c) }
+    if kind == item.IDENTITY { scan_row(s, mut v, .Id, "", c) }
+    if kind == item.WIFI { scan_row(s, mut v, .Wifi, s.t("The code another phone shows to share its Wi-Fi, or the one on a router."), c) }
     let tabs = s.item_tabs()
     if !tabs.is_empty() {
         let back = v.style(ui.Style { bg: .Some(c.card), radius: 7.0, pad: ui.Insets.all(2.0) })

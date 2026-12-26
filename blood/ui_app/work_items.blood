@@ -151,19 +151,12 @@ fn wifi_text(it: vault.entry.Item) -> Option<str> {
     try { .Some(std.text.from_utf8_slice(v)?) } catch { std.Malformed { .. } => .None }
 }
 
-/// The setup key's sheet, Add: a key or an otpauth link (`TotpInput.parse`).
+/// The setup key's sheet, Add: a key or an otpauth link.
 fn add_key(mut s: App) {
     let t = s.typed[KEY].text()
     defer std.text.zeroize(mut t)
-    let r = try {
-        if t.trim().starts_with("otpauth") { app.call.checked(512, |mut out| mac.vb_mac_parse_otpauth(t.trim(), mut out))? }
-        else { app.call.checked(512, |mut out| mac.vb_mac_totp_from_secret(t, s.fields[SITE].value, s.fields[USER].value, mut out))? }
-    } catch { _ => { s.code_error = s.t("That isn't a setup key."); return } }
-    defer r.zeroize()
-    let i = mac.wire.In.new(r.view_of()[1..])
-    let .Some(x) = i.totp() else { return }
-    s.totp = .Some(x)
-    s.code_error = ""
+    let .Some(x) = move setup_code(s, t) else { s.code_error = s.t("That isn't a setup key."); return }
+    set_code(mut s, move x)
     s.typed[KEY].wipe()
     s.sheet = std.mem.replace(mut s.under, .None)
 }

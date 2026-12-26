@@ -1,0 +1,203 @@
+/// What is read out of a chosen picture into a form: a setup code, transfer codes, a Wi-Fi
+/// code, a card, an ID. What the picture holds is laid beside it; all of it is made up.
+namespace app.scan_tests
+
+const T0: u64 = 1766700000
+const ONE: str = "JBSWY3DPEHPK3PXP"
+
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+
+/// The person chooses a picture with this in it: `kind` is code, barcode or lines.
+fn show(kind: str, what: str) needs { app.device.Disk } {
+    for k in ["code", "barcode", "lines"] { app.device.Disk.remove("picture/$k") }
+    assert app.device.Disk.write("panel/image", std.bytes.of_str("shot.png")) && app.device.Disk.write("files/shot.png", [1, 2, 3])
+    if !kind.is_empty() { assert app.device.Disk.write("picture/$kind", std.bytes.of_str(what)) }
+}
+
+/// The field of this key in the item form that is open.
+fn field(s: app.App, key: str) -> str {
+    let .Item { kind, .. } = s.sheet else { return "" }
+    let kinds = item.KINDS
+    if item.kind(kinds, kind) is .Some(k) { for f in 0..k.fields.len() { if k.fields[f].key == key { return s.typed[app.ITEM + f].text() } } }
+    ""
+}
+
+test "a setup code from a picture: into the login's form, with its site and name when they are empty; another code is refused" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.send(.Add)
+        assert has(seen(mut w), "AXButton Scan QR code") && has(seen(mut w), "AXButton Enter setup key")
+        show("", "")
+        assert w.press("Scan QR code") == ""
+        w.settle()
+        assert seen(mut w).contains("No code in that image") && w.s.totp.is_none() && !w.s.items.scanning
+        show("code", "https://vulti.example/no-code!")
+        assert w.press("Scan QR code") == ""
+        w.settle()
+        assert seen(mut w).contains("That QR isn't a one-time-code setup code.") && w.s.totp.is_none()
+        show("code", "OTPAUTH://totp/Lamp:ada?secret=$ONE&issuer=Lamp")
+        assert w.press("Scan QR code") == ""
+        assert w.s.items.scanning && has(seen(mut w), "AXStaticText Scan QR code (disabled)")
+        w.settle()
+        let .Some(t) = w.s.totp else { assert false; return }
+        assert t.secret == ONE && w.s.fields[app.SITE].value == "Lamp" && w.s.fields[app.USER].value == "ada" && !seen(mut w).contains(ONE)
+        // What is typed already stays.
+        w.send(.Cancel)
+        w.send(.Add)
+        w.s.fields[app.SITE].set("mine.example")
+        w.send(.Items { msg: .Scan { what: .Setup } })
+        w.settle()
+        assert w.s.fields[app.SITE].value == "mine.example" && w.s.fields[app.USER].value == "ada"
+        w.s.close()
+    }
+}
+
+test "a picture for a form that is gone, or for another one: nothing is filled, and the next is asked for again" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        show("code", "otpauth://totp/Lamp:ada?secret=$ONE&issuer=Lamp")
+        w.send(.Add)
+        w.send(.Items { msg: .Scan { what: .Setup } })
+        w.send(.Cancel)
+        w.send(.Add)
+        w.settle()
+        assert w.s.totp.is_none() && w.s.fields[app.SITE].value.is_empty() && !w.s.items.scanning
+        // Another sheet over the form meanwhile.
+        w.send(.Items { msg: .Scan { what: .Setup } })
+        w.send(.ToSetupKey)
+        w.settle()
+        assert w.s.totp.is_none() && !w.s.items.scanning
+        w.send(.Cancel)
+        // Not what this form is filled from.
+        for what in [app.Scan.Card, .Id, .Wifi, .Transfer] { w.send(.Items { msg: .Scan { what } }); assert !w.s.items.scanning && w.s.asks.is_empty() }
+        w.send(.Items { msg: .Scan { what: .Setup } })
+        w.send(.Lock)
+        w.settle()
+        assert !w.s.open.there() && w.s.totp.is_none() && !w.s.items.scanning
+        w.s.close()
+    }
+}
+
+test "a card's photo: its number, name and expiry, shown to be checked; one that cannot be read says so and changes nothing" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.send(.AddItem { kind: item.CARD })
+        show("lines", "nothing here")
+        assert w.press("Scan card") == ""
+        w.settle()
+        assert seen(mut w).contains("Couldn't read the card. Type it in instead.") && field(w.s, "number").is_empty()
+        show("lines", "SOME BANK\n4111 1111 1111 1111\nVALID THRU 08/31\nADA M LAMP")
+        assert w.press("Scan card") == ""
+        w.settle()
+        assert field(w.s, "number").replace(" ", "") == "4111111111111111" && field(w.s, "cardholder") == "ADA M LAMP" && field(w.s, "expiry") == "08/31"
+        let kinds = item.KINDS
+        if item.kind(kinds, item.CARD) is .Some(k) { for f in 0..k.fields.len() { if k.fields[f].key == "number" { assert w.s.typed[app.ITEM + f].shown } } }
+        assert seen(mut w).contains("Check the details, then add the CVV") && field(w.s, "cvv").is_empty()
+        w.send(.Cancel)
+        assert w.s.items.scan_note.is_empty()
+        w.s.close()
+    }
+}
+
+test "an ID's photo: its lines for machines give the fields; what was typed elsewhere stays" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.send(.AddItem { kind: item.IDENTITY })
+        app.screens_tests.write(mut w, "Notes", "mine")
+        show("lines", "nothing here")
+        assert w.press("Scan ID") == ""
+        w.settle()
+        assert seen(mut w).contains("Couldn't read the ID. Type it in instead.")
+        show("lines", "PASSPORT\nP<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\nL898902C36UTO7408122F1204159ZE184226B<<<<<10")
+        assert w.press("Scan ID") == ""
+        w.settle()
+        let some: u64 = 0
+        let kinds = item.KINDS
+        let .Some(k) = item.kind(kinds, item.IDENTITY) else { assert false; return }
+        let all = ""
+        for f in 0..k.fields.len() { let x = w.s.typed[app.ITEM + f].text(); if !x.is_empty() { some += 1; all.push(x); all.push("|") } }
+        assert some >= 3 && all.contains("L898902C3") && all.contains("1974-08-12") && seen(mut w).contains("Check the details")
+        let n = w.s.typed[app.NOTES].text()
+        assert n == "mine"
+        w.s.close()
+    }
+}
+
+test "a Wi-Fi code: the name, the password and an empty title; an open network clears an old password; another code changes nothing" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.send(.AddItem { kind: item.WIFI })
+        assert seen(mut w).contains("The code another phone shows to share its Wi-Fi, or the one on a router.")
+        show("code", "WIFI:T:WPA;S:Lamp net;P:made up words;;")
+        assert w.press("Scan") == ""
+        w.settle()
+        assert field(w.s, "ssid") == "Lamp net" && field(w.s, "password") == "made up words" && seen(mut w).contains("Check the details, then save.") && !seen(mut w).contains("made up words")
+        show("code", "https://vulti.example")
+        assert w.press("Scan") == ""
+        w.settle()
+        assert field(w.s, "ssid") == "Lamp net" && seen(mut w).contains("That isn't a Wi-Fi code.")
+        show("code", "WIFI:T:nopass;S:Open net;;")
+        assert w.press("Scan") == ""
+        w.settle()
+        assert field(w.s, "ssid") == "Open net" && field(w.s, "password").is_empty()
+        w.s.close()
+    }
+}
+
+test "codes from pictures: a link, the same again, then another; and one that is none" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.send(.Items { msg: .Ask { sheet: .ImportCodes } })
+        show("code", "just words")
+        assert w.press("Scan codes") == ""
+        w.settle()
+        assert seen(mut w).contains("That QR isn't a one-time code.") && w.s.items.codes.codes.is_empty()
+        show("code", "otpauth-migration://offline?data=!!")
+        assert w.press("Scan codes") == ""
+        w.settle()
+        assert seen(mut w).contains("That transfer code can't be read.")
+        // Two pictures of a transfer of two, made by hand: see `part`.
+        show("code", part(0))
+        assert w.press("Scan codes") == ""
+        w.settle()
+        assert w.s.items.codes.codes.len() == 1 && w.s.items.codes.plan.len() == 1 && seen(mut w).contains("1 so far — scan the next code")
+        // The same picture again gives nothing new, and the second is still wanted.
+        assert w.press("Scan codes") == ""
+        w.settle()
+        assert w.s.items.codes.codes.len() == 1 && w.s.items.codes.waits()
+        show("code", part(1))
+        assert w.press("Scan codes") == ""
+        w.settle()
+        assert w.s.items.codes.codes.len() == 2 && !w.s.items.codes.waits() && w.s.items.scan_note == "2 read"
+        let n = w.s.open.contents.entries.len()
+        assert w.press("Import") == ""
+        w.settle()
+        assert w.s.items.codes.done == .Some(2) && w.s.open.contents.entries.len() == n + 2
+        w.s.close()
+    }
+}
+
+/// Picture `i` of two of a Google Authenticator transfer: one account, in protobuf, by hand.
+fn part(i: u8) -> str {
+    // OtpParameters: 1 secret, 2 name, 3 issuer, 4 algorithm SHA1, 5 six digits, 6 TOTP.
+    let p: Vec<u8> = [10, 10, 1, 2, 3, 4, 5, 6, 7, 8, 9, i + 1, 18, 3, 'a', 'd', 'a', 26, 5, 's', 'i', 't', 'e', '0' + i, 32, 1, 40, 1, 48, 2]
+    // MigrationPayload: 1 the account, 2 version, 3 batch size, 4 batch index, 5 batch id.
+    let m: Vec<u8> = [10, p.len().to_u8()]
+    for b in p { m.push(b) }
+    for b in [16u8, 1, 24, 2, 32, i, 40, 7] { m.push(b) }
+    let t = std.enc.base64_str(m, .Standard)
+    "otpauth-migration://offline?data=${t.replace("+", "%2B").replace("/", "%2F").replace("=", "%3D")}"
+}
