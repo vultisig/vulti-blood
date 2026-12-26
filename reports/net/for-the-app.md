@@ -7,7 +7,7 @@
 - **Leave out the C, not the engine.** `libtailcat.Net` (`blood/net/libtailcat/direct.blood`) has the calls as Blood functions. A program that uses it links nothing of `tc.c`: threads are std's, and what C kept lies in the `Net`.
 - With it the app has, without doing anything: the relay's certificate checked by the system's roots, the relay choice, joining the relay again, direct paths, moving to another network, and room for 256 callers.
 - **What is left for the app** is below: keeping three values, threads that wait, frames, Bonjour's sockets, and which way goes first.
-- **A worked example that ran:** `checks/net/direct/way.blood` (frames, two queues, a main loop that never waits) and `main.blood` (a server and a client). Take `way.blood` as it is, or as a pattern.
+- **A worked example that ran:** `blood/net/road/way.blood` (frames, two queues, a main loop that never waits) and `checks/net/direct/main.blood` (a server and a client). Take `way.blood` as it is, or as a pattern.
 
 Do not build on `tailcat.Node`, `secure` and `derp` directly. That is possible (`tailcat/tool.blood` does), but then all of the second table is yours.
 
@@ -26,6 +26,8 @@ For a download or a breach check by upstream's `http`. Tried:
 - **One for both, ours, works.** Workspace members: `blood/net/tls` and upstream's `pkg/http`, `pkg/tls/io`, `pkg/html`, `pkg/schedule` (and `pkg/verify` for their tests), at v0.0.23, **without upstream's `pkg/tls`**. Ours is upstream's with additions that are off unless asked for.
 - RAN: one program with `libtailcat.Net` and `http.Client.execute`: a GET over HTTPS to a local server, status 200 with its root, refused (`UnknownIssuer`) with another. Upstream's own tests over our `tls`: `http` 1,210 of 1,210, `tls.io` 40 of 40.
 - `http` refuses private addresses unless `allow_private_ips`, and does not look at `SSL_CERT_FILE`: for a test provide a `TlsRoots` layer.
+
+**For the app there is now `blood/net/road`** (`road.md`): the calls of `app.link.Link` over both ways, with threads, racing and time limits in it. What follows is what lies under it.
 
 ## What does not fit yet in `blood/ui_app` (read at f73c8c6e)
 

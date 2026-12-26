@@ -162,7 +162,13 @@ def refused():
     h, g = Road("t"), Road("t", "Phone")
     h.address()
     g(f"dial cc03 {h.address_file}"), g(f"send cc03 g 0 ={hello('cc03')}")
-    ok("a device with no code on screen lets nobody in", g("next cc03 g 0 2000") == "nothing")
+    time.sleep(1)
+    c = U64(need(go.handle("client_new", J({"address": open(h.address_file).read()}))))
+    d = need(go.handle("client_dial", c, go.token(10), 47823, 1))
+    go.write_all(d, NONE, frame(hello("cc03")))
+    st, *b = go.read(d, go.token(3), 10)
+    go.close(d), go.close(c)
+    ok("a device with no code on screen lets nobody in, and says nothing", g("next cc03 g 0 2000") == "nothing" and st not in (OK, TIMEOUT), f"{st} {b}")
     g("keep")
     ok("  the guest gives up at once when told", g.end()[1].startswith("closed") and h.end()[0] == 0)
 
@@ -227,7 +233,8 @@ def frame(t):
 
 def strangers():
     h = Road("l")
-    h("keep ff01:1")
+    # The last one waits all along, so that its port stays open.
+    h("keep ff01:1 ff04:1")
     time.sleep(0.5)
     ok("a stranger's id", b"unknown session" in reply(tcp(47823, frame(hello("ff99")))))
     ok("  no JSON, no hello, no id: closed without a word", [reply(tcp(47823, frame(x))) for x in ("{", '{"t":"finish","sid":"ff01"}', "", "[1]", b"\xff\xfe")] == ["closed"] * 5)
@@ -249,7 +256,30 @@ def strangers():
     # Two frames in one packet, and an end right after them.
     s.sendall(frame("one") + frame("two"))
     s.shutdown(socket.SHUT_WR)
-    ok("  frames in one packet with the end behind them", (h("next ff01 h 1 3000"), h("next ff01 h 2 3000"), h("over ff01 3000")) == ("frame 3 one", "frame 3 two", "over"))
+    ok("  frames in one packet with the end behind them", (time.sleep(0.5), h("over ff01 0"), h("next ff01 h 1 3000"), h("next ff01 h 2 3000"), h("over ff01 3000"))[1:] == ("not over", "frame 3 one", "frame 3 two", "over"))
+    # One that does not read for a while: what the socket does not take waits.
+    s = tcp(47823, frame(hello("ff04")), wait=8)
+    h("next ff04 h 0 3000")
+    h(f"send ff04 h 0 ={FINISH}")
+    sent = [h(f"send ff04 h {i} {1 << 20}") for i in range(1, 13)]
+    time.sleep(0.5)
+    want, got = 4 + len(FINISH) + 12 * (4 + (1 << 20)), 0
+    heads = []
+    b = bytearray()
+    try:
+        while got < want:
+            c = s.recv(1 << 16)
+            if not c:
+                break
+            got += len(c)
+            b += c
+            while len(b) >= 4 and len(b) >= 4 + int.from_bytes(b[:4], "big"):
+                n = int.from_bytes(b[:4], "big")
+                heads.append(n)
+                del b[:4 + n]
+    except (socket.timeout, ConnectionError):
+        pass
+    ok("  12 MiB to one that reads late: all of it, in order", sent == ["sent"] * 12 and got == want and heads == [len(FINISH)] + [1 << 20] * 12, f"{got} of {want} bytes")
     h("keep")
     time.sleep(5.6)
     try:

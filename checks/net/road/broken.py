@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Deliberately broken copies of blood/net/road, each of which a part of road.py must catch by a line FAILED: broken.py GO.so PEER SCRATCH [NUMBER ...].
+99 is an unbroken copy, which none may."""
+import os, pathlib, shutil, subprocess, sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+TOP = HERE.parents[2]
+R, P = "blood/net/road/road.blood", "blood/net/road/pipe.blood"
+COPIES = [
+    (R, "        s.wanted.push((sid.clone(), false))\n", "", "a dial lost to the keep before it", "hasty"),
+    (R, "s.sessions[i].waits = false\n", "", "a code good twice", "two_hosts"),
+    (R, "s.sessions[i].waits && s.sessions[i].sid == sid && !sid.is_empty()", "s.sessions[i].waits", "any hello for the code on screen", "refused"),
+    (R, 'c.str_or("sid", "")?.lower()', 'c.str_or("sid", "")?', "an id in capitals not known", "strangers"),
+    (R, "now >= s.sessions[k].began + HELLO_HOLD)", "true)", "tailcat's hello not held back", "ways"),
+    (R, "else if d.pipe.over || now >= d.since + ANSWER {", "else if d.pipe.over {", "silent strangers stay for ever", "strangers"),
+    (R, "if hosts && s.doors.len() < MOST_DOORS {", "if s.doors.len() < MOST_DOORS {", "let in by tailcat with no code on screen", "refused"),
+    (R, "leave(mut s, move pipe, now, false) } }\n}", "leave(mut s, move pipe, now, true) } }\n}", "hung up before the last frames are out", "ways"),
+    (R, "    if token != 0 { net.cancel(token) }\n    // A second", "    if token != 0 { net.cancel(token) }\n    if listener != 0 { net.end(listener) }\n    // A second", "tailcat's server ended before the last frames are out", "quits"),
+    (R, "        s.sessions[k].over = true\n", "", "a search that ends without a word", "nobody"),
+    (R, "if s.sessions[k].refusal.len() > 0 {", "if false {", "a refusal kept from the caller", "refused"),
+    (R, "if h.pipe.over { x.over = true }", "", "a lost connection not told", "dies"),
+    (R, "for p in [port, 0u16] {", "for p in [port] {", "no other port when it is taken", "strangers"),
+    (R, "if s.failed || now >= s.asked + HOST_WAIT {", "if false {", "a code that waits for an address for ever", "keeps"),
+    (R, "            s.fresh = true\n", "", "a new identity not told", "keeps"),
+    (R, "    if hosts { host(mut s, now) } else { stop_hosting(mut s) }", "    if hosts || s.tcp.len() > 0 { host(mut s, now) }", "listens on with no code on screen", "strangers"),
+    (R, "s.sessions[k].got.push_back(f.clone())\n                    s.sessions[k].joined = true", "s.sessions[k].joined = true", "the finish not handed on", "ways"),
+    (R, "return x.over && x.got.len() == 0", "return x.over", "over while frames still wait", "strangers"),
+    (P, "if n > MAX_FRAME { return false }", "", "a frame of any length", "strangers"),
+    (P, "if p.over || frame.len() > MAX_FRAME { return false }", "if p.over { return false }", "sends a frame too long", "ways"),
+    (P, "        t.into.consume(4 + n)\n", "        t.into.clear()\n", "what follows a frame in one packet lost", "strangers"),
+    (P, "if t.into.len() < 4 + n { return true }", "if t.into.len() < 4 + n { return false }", "a frame in pieces refused", "strangers"),
+    (P, "        t.out.consume(n)\n", "        t.out.clear()\n", "what the socket did not take lost", "strangers"),
+    (P, "if n == 0 { over = true }", "if n == 0 { break }", "the other side's end not seen", "dies"),
+]
+go, peer, scratch = [pathlib.Path(x).resolve() for x in sys.argv[1:4]]
+only = [int(x) for x in sys.argv[4:]] or range(len(COPIES))
+cache = scratch / f"cache-{os.getpid()}"
+cache.mkdir(parents=True, exist_ok=True)
+os.environ.update(BLOOD_CACHE_DIR=str(cache), BLOOD_OFFLINE="1")
+FOLDERS = ("blood/net", "blood/xchacha", "blood/mlkem", "checks/net/tailcat", "checks/net/libtailcat", "checks/net/tailcat-peer", "checks/net/road")
+tree = scratch / f"tree-{os.getpid()}"
+for p in FOLDERS:  # as it is now, whatever is edited meanwhile
+    shutil.copytree(TOP / p, tree / p, ignore=shutil.ignore_patterns(".blood", "target", "__pycache__"))
+
+good = 0
+for i in only:
+    file, old, new, why, part = COPIES[i] if i < 99 else (R, "", "", "not broken", "")
+    d = scratch / f"b{i}"
+    shutil.rmtree(d, ignore_errors=True)
+    shutil.copytree(tree, d)
+    if old:
+        s = (d / file).read_text()
+        assert s.count(old) == 1, (i, why, s.count(old))
+        (d / file).write_text(s.replace(old, new))
+    r = subprocess.run([d / "checks/net/road/build.sh", d / "out"], capture_output=True, text=True)
+    assert r.returncode == 0, (i, why, (r.stdout + r.stderr)[-600:])
+    try:
+        r = subprocess.run([str(x) for x in (d / "checks/net/libtailcat/live.sh", go, go, peer, d / "run", "road", d / "out/road")],
+                           env=dict(os.environ, ROAD_ONLY=part, ROAD_LIMIT="300"), capture_output=True, text=True, timeout=320)
+        bad = [l for l in (r.stdout + r.stderr).splitlines() if l.startswith("FAILED ")]
+        note = bad[0][:130] if bad else "" if r.returncode == 0 else f"NO FINDING, exit {r.returncode}: {(r.stdout + r.stderr)[-150:]!r}"
+    except subprocess.TimeoutExpired:
+        bad, note = [], "NO FINDING, 320 s"
+    fine = bool(bad) if old else r.returncode == 0
+    good += fine
+    print(f"{('NOT CAUGHT', 'caught')[fine] if old else ('CAUGHT', 'as it should')[fine]}  {i:2} {why}: {note}", flush=True)
+    shutil.rmtree(d, ignore_errors=True)
+shutil.rmtree(cache, ignore_errors=True)
+shutil.rmtree(tree, ignore_errors=True)
+print(f"{good} of {len(only)} as they should")
+sys.exit(good != len(only))

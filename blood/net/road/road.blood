@@ -240,10 +240,10 @@ pub fn Road.dial(r: Road, sid: str, address: str) needs { std.sys.Clock } {
     })
 }
 
-/// No frame of the other side comes any more, but for those `next` still gives. False for a session this has not heard of.
+/// No frame of the other side comes any more, and none waits in `next`. False for a session this has not heard of.
 pub fn Road.over(r: Road, sid: str) -> bool {
     r.all.with_mutex({ mut s =>
-        for x in s.sessions { if x.sid == sid { return x.over } }
+        for x in s.sessions { if x.sid == sid { return x.over && x.got.len() == 0 } }
         false
     })
 }
