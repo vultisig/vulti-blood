@@ -39,6 +39,8 @@ test "the decoy sees the lookups of logins it shows, and no other; the open vaul
         assert app.lockbox.take(mut o, T0 + 100) && kinds(o) == "get:copper.example,get:amber.example"
         // Its password changes: the decoy goes on seeing it. No longer shown there: it does not see the next one.
         let k = o.at(e.id) ?? { assert false; return }
+        // The events have been taken in by then: it is the change of the login alone that tells the box.
+        o.keep_decoy(T0 + 199)?
         let next = o.contents.entries[k].clone()
         next.password = "New-7!pass"
         o.save(next, T0 + 200)?
