@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import com.vulti.desktop.core.AgentAsk
@@ -37,6 +38,17 @@ class AgentNewSiteUiTest {
             mainClock.advanceTimeBy(1_000)
             onNodeWithTag("agentSiteAllow").assertIsEnabled().performClick()
             assertEquals(1, allowed())
+        }
+    }
+
+    /** The access sheet lists the other sites a login signs in on, and finds it by them. */
+    @Test
+    fun theAccessSheetListsAlternateSites() {
+        val l = AgentLogin("id", "shop.example", "me", 1, true, false, false, null)
+        val ask = AgentAsk("x", listOf(l.copy(alternateSites = listOf("evil.example", "shop-id.example")), l.copy(id = "two", site = "one-site-only.example")), emptySet())
+        uiTest(Fixtures.unlocked(screen = Screen.VaultList).copy(agentAsk = ask)) { _ ->
+            onNodeWithText("Alternate sites: evil.example, shop-id.example").assertExists()
+            onNodeWithText("one-site-only.example").assertExists()
         }
     }
 

@@ -611,11 +611,12 @@ internal fun SharedSwitch(id: String, shared: Boolean, byKind: Boolean, a: Actio
  * retired login while "Use retired logins as decoy" is on (the switch is on and disabled).
  * [shared]: the "Shared" switch; null for a login that can never be shared (only a passkey
  * or a one-time code, or retired). [shareAll]: Logins is switched on, so it is on and disabled.
+ * [goesWith]: what the question before Delete says of the saves that wait for it.
  */
 @Composable
 internal fun EntryDetail(e: Entry?, inDecoy: Boolean?, confirmOpen: Boolean, a: Actions,
                         shared: Boolean? = null, shareAll: Boolean = false, decoyFixed: Boolean = false, health: LoginHealth? = null, usedBefore: Long = 0L,
-                        stored: List<Entry> = emptyList()) {
+                        stored: List<Entry> = emptyList(), goesWith: String? = null) {
     var confirm by remember { mutableStateOf(confirmOpen) }
     // "Remove passkey" asks about this passkey entry, one shown with this login ([stored]).
     var removing by remember { mutableStateOf<Entry?>(null) }
@@ -766,7 +767,8 @@ internal fun EntryDetail(e: Entry?, inDecoy: Boolean?, confirmOpen: Boolean, a: 
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text(tr("Delete {0}?", shownSite(e.host))) },
-            text = if (stored.isEmpty()) null else ({ Text(tr("Its passkey stays in the vault as its own entry.")) }),
+            text = listOfNotNull(goesWith, if (stored.isEmpty()) null else tr("Its passkey stays in the vault as its own entry."))
+                .joinToString("\n\n").ifEmpty { null }?.let { also -> { Text(also) } },
             confirmButton = {
                 TextButton(onClick = { confirm = false; a.delete(e.id) },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(tr("Delete")) }

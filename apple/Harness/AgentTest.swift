@@ -247,6 +247,14 @@ enum AgentTest {
         w.yes = true
         _ = await tool(agent, "vulti_check_signin", id)
         check(await agent.fill(host: "shop-id.example")?.current == "Summer2024!", "allowed, it gets the fill")
+        // One it had before the access, the same: any program could add one once. The sheet lists it.
+        w.yes = nil
+        _ = await tool(agent, "vulti_request_access", ["reason": "x"])
+        let check2 = await tool(agent, "vulti_check_signin", id).out?["rotation_id"] as? String ?? ""
+        let before2 = await agent.fill(host: "shop-id.example")
+        let needs2 = await tool(agent, "vulti_rotation_status", ["rotation_id": check2]).out?["needs_confirmation"] as? [String]
+        check(before2 == nil && needs2 == ["shop-id.example"] && w.asks.last?.logins.first?.alternateSites == ["shop-id.example"],
+              "an alternate site from before the access waits for the user too, and the sheet lists it")
 
         // It ends with the app: one an earlier version kept is not taken on, and goes.
         let store = MemorySecrets()
@@ -382,7 +390,7 @@ enum AgentTest {
 
     /// The bank's new password waits in Review, its rotation forgotten.
     /// Another login, on a site of the page's that talks to the agent, is
-    /// made to look like the bank's, and the bank's like none: the password
+    /// made to look like the bank's: the password
     /// stays the bank's. As the core's tests and the desktop's.
     static func madeForOneLogin() async throws {
         print("-- agent: a new password is kept only for the login it was made for")
@@ -402,7 +410,6 @@ enum AgentTest {
                 await d.access()
             }
             await d.move(evil, "bank.example")
-            await d.typeName(bank, "x")
             let list = await d.call("vulti_list_pending").out?["pending"] as? [JSON] ?? []
             check(!new.isEmpty && list.map { $0["login_id"] as? String } == [bank.id], "\(leave): the new password is the bank's still")
             _ = await d.call("vulti_settle_pending", ["pending_id": list.first?["pending_id"] ?? "", "action": "keep", "site_took_it": true])
@@ -424,8 +431,9 @@ enum AgentTest {
             _ = try await d.w.session?.propose(other)
             let known = await d.call("vulti_list_pending").out?["count"] as? Int
             await d.move(evil, "bank.example")
+            // The other looks like the bank's, and the bank's is gone.
             await d.typeName(evil, "z")
-            await d.typeName(bank, "y")
+            if let gone = await d.now(bank) { _ = try await d.w.session?.delete(gone) }
             let unknown = await d.call("vulti_list_pending").out?["count"] as? Int
             let there = await d.waiting().count
             check(known == 1 && unknown == 0 && there == 1, "\(leave): an agent's save is not taken for another login")
@@ -641,6 +649,17 @@ enum AgentTest {
         try d.relock()
         _ = try await old.logins()
         check(await d.waiting().isEmpty, "and the next unlock drops the unfilled one")
+        // Whatever address the next session gets.
+        var left = 0
+        for _ in 0..<20 {
+            _ = try await old.start(loginId: shop.id, style: AgentPasswordStyle())
+            w.session = nil
+            await old.locked()
+            try d.relock()
+            _ = try await old.logins()
+            left += await d.waiting().count
+        }
+        check(left == 0, "each time of 20 (\(left) left)")
     }
 
     /// `"1"` is not 1, and is not nothing either: refused, not run with
@@ -747,6 +766,33 @@ enum AgentTest {
         }
     }
 
+    /// Closed three times in a row, the access sheet does not come up again
+    /// until the user opens the window, or for ten minutes.
+    static func sheetNotWithoutEnd() async throws {
+        print("-- agent: the access sheet does not come up without end")
+        let shop = EntryList.new(site: "shop.example", username: "me", password: "password1")
+        let d = try await Desk([shop])
+        d.w.answer = nil
+        func asks(_ n: Int) async -> (sheets: Int, said: String) {
+            let was = d.w.asks.count
+            var said = ""
+            for _ in 0..<n { said = await d.call("vulti_request_access", ["reason": "x"]).refused }
+            return (d.w.asks.count - was, said)
+        }
+        let first = await asks(20)
+        check(first.sheets == 3 && first.said.contains("open Vulti's own window"), "three, each closed (\(first.sheets))")
+        d.w.now += 599
+        let soon = await asks(1).sheets
+        d.w.now += 1
+        let later = await asks(20).sheets
+        check(soon == 0 && later == 3, "again after ten minutes, not before")
+        d.agent.opened()
+        try await Task.sleep(nanoseconds: 50_000_000)
+        let opened = await asks(20).sheets
+        check(opened == 3, "again once the user has opened the window")
+        await d.agent.end()
+    }
+
     /// A page may have had the password: only the user may throw it away.
     static func onlyTheUserDiscards() async throws {
         print("-- agent: only the user discards what a page may have had")
@@ -765,6 +811,10 @@ enum AgentTest {
         let there = await d.waiting().count
         check(known.contains("only the user may discard") && unknown.contains("only the user may discard") && there == 1,
               "refused, before a lock and after")
+        // Deleting the login takes it along, and the question says so.
+        let waits = await d.waiting()
+        check(EntryList.goesWith(shop.id, waits)?.contains("new password") == true && EntryList.goesWith("another", waits) == nil,
+              "the delete question names what waits for that login")
         // An Edit saved while locked: the extension puts its new password into
         // the page's form as it saves it. One that keeps the password was in
         // none, but may hold the only copy of a 2FA setup key.
@@ -864,27 +914,28 @@ enum AgentTest {
         }
         let full = await d.call("vulti_start_rotation", ["login_id": shop.id]).refused
         let still = await lost([then])
-        check(full.contains("so many passwords") && still == 0, "the one it had at the access stays")
-        // Several accesses do not add up either: the user sets one, and four times three are ten.
-        guard let e = await d.now(shop) else { return }
-        var mine = e
-        mine.password = "the user's"
-        mine.updatedAt = e.updatedAt + 1
-        _ = try await d.w.session?.save(withPasswordHistory(previous: e, edited: mine, now: UInt64(d.w.now.timeIntervalSince1970) + 60))
+        check(full.contains("history is full") && still == 0, "a full history: refused, and nothing leaves it")
+        await d.access()
+        let again = await d.call("vulti_settle_pending", keep).refused
+        check(again.contains("history is full"), "nor in another access, by keeping what waits")
+        // Several accesses do not add up either.
+        let bank = EntryList.new(site: "bank.example", username: "me", password: "password1")
+        let b = try await Desk([bank])
         var made = 0
         for _ in 0..<5 {
-            await d.access()
+            await b.access()
             for _ in 0..<3 {
-                guard let id = await d.call("vulti_start_rotation", ["login_id": shop.id]).out?["rotation_id"] as? String else { continue }
-                await d.arm(["rotation_id": id], "change")
-                _ = await d.agent.fill(host: "shop.example")
-                await d.agent.filled(id, AgentFillReport(current: true, new: 2))
-                _ = await d.call("vulti_commit_rotation", ["rotation_id": id])
+                guard let id = await b.call("vulti_start_rotation", ["login_id": bank.id]).out?["rotation_id"] as? String else { continue }
+                await b.arm(["rotation_id": id], "change")
+                _ = await b.agent.fill(host: "bank.example")
+                await b.agent.filled(id, AgentFillReport(current: true, new: 2))
+                _ = await b.call("vulti_commit_rotation", ["rotation_id": id])
                 made += 1
             }
         }
-        let users = await lost(["the user's"])
-        check(made == 10 && users == 0, "over five accesses the user's own stays (\(made) changes)")
+        let e = await b.now(bank)
+        check(made == 10 && e?.passwordHistory.contains { $0.password == "password1" } == true, "over five accesses the user's own stays (\(made) changes)")
+        await b.agent.end()
         await d.agent.end()
     }
 
@@ -915,15 +966,7 @@ enum AgentTest {
         }
         check(lost == 0, "eight notes and a label at once: all are kept (\(lost) of 20 rounds not)")
         var undone = 0
-        for n in 1...15 {
-            // Three changes an access, and ten since the user's own.
-            if n % 5 == 0 {
-                let e = await now()
-                var mine = e
-                mine.password = "mine-\(n)"
-                mine.updatedAt = e.updatedAt + 1
-                _ = try await session.save(withPasswordHistory(previous: e, edited: mine, now: UInt64(Date().timeIntervalSince1970)))
-            }
+        for n in 1...9 {
             let before = await now().password
             _ = await tool(agent, "vulti_request_access", ["reason": "x"])
             let rot = await tool(agent, "vulti_start_rotation", ["login_id": id]).out?["rotation_id"] as? String ?? ""
@@ -950,7 +993,7 @@ enum AgentTest {
         other.yield()
         let refused = await ask.refused
         check(listed.refused.hasPrefix("No access yet") && refused == "The user did not allow it.", "a question on the screen holds up nobody else")
-        check(undone == 0, "notes at a commit: the password the site took stays (\(undone) of 15 not)")
+        check(undone == 0, "notes at a commit: the password the site took stays (\(undone) of 9 not)")
     }
 
     static func run() async throws {
@@ -965,6 +1008,7 @@ enum AgentTest {
         try await checksOver()
         try await begunStays()
         try await notAskedWithoutEnd()
+        try await sheetNotWithoutEnd()
         try await onlyTheUserDiscards()
         try await noPasswordPushedOut()
         try await notBackUnasked()

@@ -55,7 +55,7 @@ fun AgentAccessSheet(ask: AgentAsk, a: DesktopActions, lastMinutes: Int = 60) = 
     var time by remember(ask) { mutableStateOf(AGENT_MINUTES.indexOf(lastMinutes).coerceAtLeast(0)) }
     var filter by remember(ask) { mutableStateOf("") }
     val f = filter.trim().lowercase()
-    val shown = if (f.isEmpty()) ask.logins else ask.logins.filter { f in it.site.lowercase() || f in it.username.lowercase() }
+    val shown = if (f.isEmpty()) ask.logins else ask.logins.filter { f in it.site.lowercase() || f in it.username.lowercase() || it.alternateSites.any { s -> f in s } }
     Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp).testTag("agentAccess"),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(tr("Let an agent work on your logins?"), style = MaterialTheme.typography.titleLarge)
@@ -82,6 +82,8 @@ fun AgentAccessSheet(ask: AgentAsk, a: DesktopActions, lastMinutes: Int = 60) = 
                     val line = listOfNotNull(l.username.takeIf { it.isNotEmpty() }) + agentFlags(l)
                     if (line.isNotEmpty()) Text(line.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (l.alternateSites.isNotEmpty()) Text(tr("Alternate sites") + ": " + l.alternateSites.joinToString(", "),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

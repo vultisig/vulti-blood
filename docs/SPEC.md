@@ -695,7 +695,15 @@ coded:
      the other proposals of the group set that the newest did not (a
      password it did not change, notes, a 2FA code, a second factor, a
      label) goes in too, the last to set each, and their other passwords go
-     into the history, so none is lost. Over a deleted entry with that id, `updated_at` is `max(now,
+     into the history, so none is lost. A 2FA code has no history: every other
+     whole code of the group waits as a locked Edit of the new login that sets
+     only the code. So does one that two devices each gave the login apart, when
+     their versions meet (told by `created_at`, which versions of one entry
+     share otherwise). An agent's save (`agent_change`, 6.22) is never a login:
+     it is returned as a pending save with no matching entries, unless its login
+     was deleted, no earlier than the save's date, which drops it as it does an
+     Edit. (Versions from before this rule drop it, and all codes but the
+     newest.) Over a deleted entry with that id, `updated_at` is `max(now,
      deleted + 1)`. Should a live entry for another login already have that
      id (one renamed since), and for anything that is not a login (a passkey,
      item, file or note Edit), the id is derived from the proposal's record
@@ -713,7 +721,8 @@ coded:
    - A login taken in this way while the login it was for had not reached
      the device yet (its id is the accepted-login id above), once another
      live entry for that site and username is here that was created no later
-     than it: it is deleted, and what it holds that the other does not
+     than it, and had that site and username by then (as its change times say,
+     6.34; one renamed like it since is another login, and both stay): it is deleted, and what it holds that the other does not
      (password, notes, code, second factor, label) is written back as a
      locked Edit of that login (6.34). One created later is a login of its
      own (Keep both), and both stay.
@@ -2642,7 +2651,11 @@ reused and old ones (6.14) picked to start with, and the agent's one-line
 reason. The user picks logins and a time (1 hour, 1 day or 1 week; the
 sheet starts on the time picked last). The agent chooses when the sheet comes
 up, so Allow can be pressed only once it has been on the screen for a second,
-and Return does not press it. The
+and Return does not press it. Once the user has closed three in a row with no
+yes, the sheet does not come up again until they open the app's own window (one
+that the app itself brought forward does not count) or for ten minutes, and the
+tool says so. They are counted for all programs together, as one can start
+another to ask for it, and in memory only. The
 grant ends at that time, when the user presses End on the list's banner, or
 at `vulti_end_session`. A lock pauses it: while locked every tool answers
 that Vulti is locked, and the next unlock of the same vault carries the
@@ -2673,13 +2686,15 @@ that process holds: never in the environment or a file. The call cut off by the 
 
 **A new site asks the user.** `vulti_set_site` (below) moves a login to
 another address and keeps its password, and an agent reads web pages, which
-can tell it to do so. So a login belongs on the sites it had when the user
-gave the access: its own and its alternate sites (6.32), by the shared site
-rule (6.7), so two customers of one host are two sites. Before
+can tell it to do so. So a login belongs on the site it had when the user
+gave the access, by the shared site rule (6.7), so two customers of one host
+are two sites. Its alternate sites (6.32) are asked about like new ones: up to
+26.8 any program on the computer could add one, and the vault does not say who
+did. The access sheet lists them. Before
 `vulti_set_site` moves it to any other, it asks the user in the app and waits
 for the answer: the user's own Get and AutoFill go where the login goes. One
-yes is for the move and for the fills there. A site the login has got since in
-another way (the user or a sync moved it, or added an alternate) is asked about
+yes is for the move and for the fills there. An alternate site, and one the
+login has got since in another way (the user or a sync moved it), is asked about
 before the first fill there, by `vulti_arm_fill` or `vulti_check_signin`.
 The question names the login as the user knew it (the site and username it
 had then, whatever a tool has changed since) and the new site. No tool can
@@ -2699,13 +2714,13 @@ the tool says so. The agent chooses when a question comes up, so Allow can
 be pressed only once it has been on the screen for a second, and an answer
 counts for the question it was given to, not for one that took its place.
 
-A site the login had needs no question, so a move back is free: but for one
-the user has taken it off since they gave the access (its own or an
-alternate), which is asked about like a new one, until they put it back
-there. The question then names the site it is on now. An alternate
-site the user adds during the access is a new site too: a page there gets
+The site the login had needs no question, so a move back is free: but not when
+the user has taken it off since they gave the access, which is asked about like
+a new one, until they put it back
+there. The question then names the site it is on now. On an alternate site
+a page gets
 nothing, the status lists the site as `needs_confirmation`, and the next arm
-or check asks; the login's other sites are filled meanwhile. After the
+or check asks; the login's own site is filled meanwhile. After the
 answer the access, the rotation and the login's sites are looked at again.
 An access asked for again after a tool moved a login still knows the sites
 the user had, for as long as the app runs: also when the login was moved
@@ -2761,11 +2776,18 @@ fixes a cut-short, mistyped or placeholder username (one line, at most
 once; both are refused while a rotation of the login is open, which would
 save the old site and username back, and while a new password an agent made
 for the login waits in Review: the engine finds its login by site and
-username, and drops an agent's save that no login has them of. Nor does either
-give a login the site and username of another one, allowed or not: the engine
-can take one for an early copy of the other (6.6 step 3), and delete it. So are the other
+username, and an agent's save that no login has them of waits on with none to go
+to, or is dropped by a device with an older version. So are the other
 ways a tool has to change them: `vulti_move_secret` out of the username
-without `retire`, and keeping an Edit that names another. Only passwords keep a history
+without `retire`, and keeping an Edit that names another. Nor does any of these
+give a login the site and username of another one, allowed or not: the engine
+can take one for an early copy of the other (6.6 step 3), and delete it. The
+agent is told of the other login only when it is in the access too. Otherwise it
+is told that the change is not made, not why; for a move only after the user's
+yes, and that yes then counts as a question without one; and an agent gives a
+login another username at most 3 times in an access, after which every name is
+refused in the same words. So it does not learn by trying which other logins
+there are, but for those tries. Only passwords keep a history
 (6.15): the answer's old value is what the agent reports.
 
 **Secrets out of logins.** Logins often hold what is not a password: a
@@ -2833,9 +2855,8 @@ kept in a history, 6.15), and a retired login can be restored (6.28).
    (6.32) count as its site: a sign-in or change form a vendor keeps on
    another domain is filled when that domain is on the login's list. The
    list is the user's (Edit, or a Get used on that site); no agent tool
-   reads or changes it, and the app reads it at the fill. A site the login
-   did not have when the user gave the access is asked about first
-   (above). A sign-in fill
+   reads or changes it, and the app reads it at the fill. One of them is asked
+   about before its first fill in an access (above). A sign-in fill
    goes into a sign-in form only: a form that makes an account (two
    password boxes, a form or button named for signing up, boxes for a
    name) gets nothing and the arm stands. What is reported filled is what
@@ -2914,7 +2935,10 @@ Three more agent tools, all within the grant:
   (the extension puts it into the page's form as it saves it, 8.4), one a
   rotation filled, or an agent's whose rotation the app no longer knows. Nor
   any other Edit: a 2FA setup key saved while Vulti was locked waits as one,
-  and the site has it. It stays in Review.
+  and the site has it. It stays in Review. Nor does an agent keep an Edit
+  that sets a 2FA code when the login has one, or another such Edit waits: a
+  code has no history, so the one written over would be gone, and only the user
+  can say which of them the site has.
   Reconcile matches a save to every login with its site and username, and
   an agent can change both on an allowed login. So the save of a rotation is
   the login's that it was made for, which the app knows for as long as it
@@ -2928,13 +2952,31 @@ Three more agent tools, all within the grant:
   (`vulti_move_secret`, `vulti_convert`), as a mistake undone. No other
   entry.
 
+An Edit with a 2FA setup key that waits holds its login's site and username in
+the same way: with no login, such Edits become a new login, the older keys
+waiting for it, or gone on a device with an older version. The user's own forms are held to both: while such a save waits
+for a login, changing either (Edit,
+the popup's Edit, another Edit kept in Review) is refused, with words that say to
+settle that save first. Nothing else is: the notes, the password or the label
+change as before. Of two logins alike the save is offered for
+both, so neither changes. Another device that has not got the save yet can still
+rename the login. The save is kept all the same (6.6 step 3): an agent's
+password waits in Review with no login, and "The site took it" makes it a login of
+its own. A device with a version from before that rule still drops it, on every
+device. And the login can be deleted, which always goes through and takes the
+save along: the question before it names a password or a 2FA key that waits for
+that login alone.
+
 The rotation's save carries `agent_change` (an Entry field, sealed with
 it, so every device sees it). No saved login carries the flag, and a
-flagged save for a login that is not there is dropped, never added as a
-new login. On every device, Review (6.6) shows a flagged save with "An agent's new password that the site has not been seen to take.
+flagged save for a login that is not there is never added as a new login by
+itself. On every device, Review (6.6) shows a flagged save with "An agent's new password that the site has not been seen to take.
 Keep it only if you saw the site accept it; otherwise the site still has
-the old one." and offers Discard and "The site took it" (Update), never
-Update or Keep both. A rotation whose new
+the old one." and offers Discard and "The site took it" (Update, or `AddAsNew`
+when no login matches), never
+Update or Keep both. Of two logins with one site and username, "The site took it" is
+for the one it was made for, on the device whose agent made it and for as long
+as the app runs there; else for the first. A rotation whose new
 password never went into a change form (a `change` fill that filled a new
 field) is discarded (`Reject`) when the grant ends (End,
 `vulti_end_session`, its time, another vault), when the vault locks, and
@@ -2948,25 +2990,19 @@ agent, so a commit proves nothing: the login's history (6.15, the last 10) is
 all there is of the password the site has. So an agent changes one login's
 password at most 3 times in one access (a commit, or a save it keeps with
 another password than the login's; what the user does in Review does not
-count). And it makes no change that would push out of the history a password
-the login has had since the user gave the access, the one it had then
-included, whoever made the others. After either, `vulti_start_rotation`, a
-commit and a keep are refused; a new password that waits stays in Review, for
-the user. Another access gives three more changes. It is refused rather than
-cleared of the agent's own entries, as one of those may be what the site took.
+count). And it makes no change that would push any password out of the history:
+one with ten earlier passwords is not changed by an agent. After either,
+`vulti_start_rotation`, a commit and a keep are refused; a new password that
+waits stays in Review, for the user, who can keep it there or change the
+password themselves: what that pushes out is their choice. Another access gives
+three more changes, but no more room.
 
-The history does not say who set an entry, and its dates do not say what came
-after what: a merge writes them anew. So at the access Vulti remembers which
-passwords each allowed login's history has, and an agent's change may push out
-only one of those. Over accesses it counts the passwords agents gave the login:
-an access without one of the user's own since the last keeps what the first
-remembered, and after ten only the user can change it. That the user did is
-seen by the login having another password than the last an agent gave it. What
-is remembered is in memory only, not stored or logged, and wiped at a lock and
-at the end of the access, as a rotation's passwords are; the number stays. After
-a lock or a restart, until another access, a change that would push anything out
-is refused. After a restart the number is lost, and it does not count changes
-made on another device.
+The history does not say who set an entry, so none is cleared to make room, an
+agent's own neither: it may be what the site took. It is looked at as it is at
+each change, with what a merge has put in, and a change is made only to the
+login as it was looked at. Nothing is remembered of it, so a lock, a restart or
+another device makes no difference. (A merge of two devices' changes keeps the
+ten newest, whoever made them, as ever: 6.34.)
 
 **The extension's side.** The content script tells the background worker
 when the number of password fields in the top frame changes; the worker

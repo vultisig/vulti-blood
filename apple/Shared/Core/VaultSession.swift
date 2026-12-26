@@ -32,6 +32,12 @@ private enum Unlocks {
 /// a sync: nothing was saved.
 struct ChangedMeanwhile: Error {}
 
+/// An agent's new password for the login waits in Review, or an Edit with a
+/// 2FA setup key, and the site may have it (SPEC.md 6.22). It is found by the
+/// login's site and username, and dropped when no login has them (of two such
+/// keys, one): nothing was saved, until the user has settled it.
+struct SaveWaits: Error {}
+
 actor VaultSession {
     /// Set at lock: the follow-up work still queued (activity, decoy,
     /// shares) must not write the slot any more, or it could put back what
@@ -578,25 +584,47 @@ actor VaultSession {
     /// as it was read, and would undo what the user or a sync has changed
     /// since. Nothing else runs in here between the two.
     @discardableResult func save(_ entry: Entry, over read: Entry? = nil) throws -> VaultContents {
-        if let read {
-            // What a link took and has not settled, from a copy of the log as in `open`.
-            let now = takenFrom == nil ? contents
-                : try unlocked.reconcile(vault: stored.vault, log: try VaultLog.fromBytes(bytes: try stored.log.toBytes()), now: VaultOps.now())
-            guard now.entries.first(where: { $0.id == read.id }) == read else { throw ChangedMeanwhile() }
-        }
+        if let read { try stillAs(read) }
+        try keepsWaiting(entry)
         return try mutate { try VaultOps.save(entry, $0, $1, store: $2) }
     }
 
+    /// `e`, a login's next version, leaves no agent's password or 2FA key that
+    /// waits for it with no login. `but`: the Edit being kept.
+    private func keepsWaiting(_ e: Entry, but: String? = nil) throws {
+        guard let old = contents.entries.first(where: { $0.id == e.id }),
+              Sites.ofLogin(old.host) != Sites.ofLogin(e.host) || old.username != e.username else { return }
+        if contents.pending.contains(where: {
+            ($0.agentChange || $0.changes.contains("totp") && $0.editOf != nil) && $0.record != but && $0.matches.contains(e.id)
+        }) { throw SaveWaits() }
+    }
+
     @discardableResult func saveAll(_ entries: [Entry]) throws -> VaultContents {
-        try mutate { try VaultOps.saveAll(entries, $0, $1, store: $2) }
+        for e in entries { try keepsWaiting(e) }
+        return try mutate { try VaultOps.saveAll(entries, $0, $1, store: $2) }
     }
 
     @discardableResult func delete(_ entry: Entry) throws -> VaultContents {
         try mutate { try VaultOps.delete(entry, $0, $1, store: $2) }
     }
 
-    @discardableResult func resolve(_ p: PendingSave, _ r: SaveResolution) throws -> VaultContents {
-        try mutate { try VaultOps.resolve(p, r, $0, $1, store: $2) }
+    /// Whether the vault still has `read` as it was read.
+    private func stillAs(_ read: Entry) throws {
+        // What a link took and has not settled, from a copy of the log as in `open`.
+        let now = takenFrom == nil ? contents
+            : try unlocked.reconcile(vault: stored.vault, log: try VaultLog.fromBytes(bytes: try stored.log.toBytes()), now: VaultOps.now())
+        guard now.entries.first(where: { $0.id == read.id }) == read else { throw ChangedMeanwhile() }
+    }
+
+    /// `over`: only if that login is still what the vault has.
+    @discardableResult func resolve(_ p: PendingSave, _ r: SaveResolution, over read: Entry? = nil) throws -> VaultContents {
+        if let read { try stillAs(read) }
+        // A kept Edit can change the username.
+        if case .update(let id) = r, p.editOf != nil, p.item == nil, !p.retire, var e = contents.entries.first(where: { $0.id == id }) {
+            (e.host, e.username) = (p.host, p.username)
+            try keepsWaiting(e, but: p.record)
+        }
+        return try mutate { try VaultOps.resolve(p, r, $0, $1, store: $2) }
     }
 
     /// A proposal, sealed as a locked device seals one (`Vault.sealEntry`),

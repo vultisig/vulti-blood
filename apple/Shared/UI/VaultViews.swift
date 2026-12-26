@@ -1081,7 +1081,9 @@ struct EntryDetail: View {
                 if !path.isEmpty { path.removeLast() }
             }
         } message: {
-            if model.folded.of[entry.id] != nil { Text(tr("Its passkey stays in the vault as its own entry.")) }
+            let also = [EntryList.goesWith(entry.id, model.contents.pending),
+                        model.folded.of[entry.id] != nil ? tr("Its passkey stays in the vault as its own entry.") : nil].compactMap { $0 }
+            if !also.isEmpty { Text(also.joined(separator: "\n\n")) }
         }
         .confirmationDialog(tr("Remove the passkey?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                             titleVisibility: .visible) {
@@ -1527,8 +1529,10 @@ struct PendingList: View {
                         // Colour by meaning: the one filled button applies it (gold Update, amber
                         // Retire), Keep both is neutral, Discard red, Keep it green.
                         HStack(spacing: 8) {
-                            if let match = p.matches.first, p.agentChange {
-                                Button(tr("The site took it")) { model.resolve(p, .update(entryId: match)) }
+                            if p.agentChange {
+                                // A login of its own when none has its site and username any more
+                                // (renamed on another device before the save had reached it).
+                                Button(tr("The site took it")) { model.resolve(p, model.target(p).map { .update(entryId: $0) } ?? .addAsNew) }
                                     .buttonStyle(.bordered)
                                     .tint(Palette.onSurfaceVariant)
                             }
@@ -1575,7 +1579,7 @@ struct PendingList: View {
     }
 
     private func changes(_ p: PendingSave) -> [String] {
-        let current = model.contents.entries.first { $0.id == p.matches.first }
+        let current = model.contents.entries.first { $0.id == model.target(p) }
         // A member's Edit of a shared secure note (SPEC.md 6.11): its new title and text.
         if let item = p.item {
             let sets = Set(p.changes)

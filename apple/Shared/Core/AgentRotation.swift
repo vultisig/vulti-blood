@@ -27,6 +27,8 @@ struct AgentLogin: Sendable, Equatable {
     var label: String = ""
     /// Its notes, for the agent to read before it adds to them (`addNote`).
     var notes: String = ""
+    /// The other sites it signs in on (SPEC.md 6.32), for the user to see.
+    var alternateSites: [String] = []
 }
 
 /// What the app shows the user when the agent asks for access.
@@ -56,13 +58,16 @@ struct AgentNewSite: Sendable, Equatable, Identifiable {
 }
 
 /// A login as it was when the user allowed the agent to use it, and what
-/// they said of its sites since. Its password is filled on the sites it had
+/// they said of its sites since. Its password is filled on the site it had
 /// then, and on a new one once the user has said yes to it: the agent, or a
 /// page it read, can move a login to any address (vulti_set_site).
 struct AgentAllowed: Sendable, Equatable {
     var site: String
     var username: String
+    /// Where it is filled with no question.
     var sites: Set<String>
+    /// Those and its alternate sites: a save made on one is its own.
+    var known: Set<String> = []
     var confirmed: Set<String> = []
     var refused: Set<String> = []
     /// Questions about its sites that the user closed or said no to.
@@ -74,6 +79,8 @@ struct AgentAllowed: Sendable, Equatable {
     var left: Set<String> = []
     /// Changes of its password by an agent.
     var changed = 0
+    /// Usernames an agent tried to give it.
+    var names = 0
 
     func mayFill(on site: String) -> Bool { !left.contains(site) && (sites.contains(site) || confirmed.contains(site)) }
 
@@ -95,6 +102,7 @@ struct AgentAllowed: Sendable, Equatable {
     /// Why `on` is asked about.
     func why(_ on: String) -> String {
         left.contains(on) ? "the user has taken this login off \(on) since they gave you access"
+            : at?.contains(on) == true ? "\(on) is only an alternate site of this login, and the user has not allowed it in this access"
             : "this login was on \(site) when the user gave you access"
     }
 }
@@ -244,6 +252,47 @@ private actor Turns {
     }
 }
 
+/// How often the user closed the access sheet with no yes, one after the
+/// other: an agent, or a program that plays one, chooses when it comes up, and
+/// takes the window forward with it. After `most` it is not shown until they
+/// open the window themselves, or `quiet` seconds have passed. Counted for all
+/// programs together: one can start another to ask for it. In memory only.
+private actor AgentAsks {
+    static let most = 3
+    static let quiet: TimeInterval = 10 * 60
+
+    private let clock: @Sendable () -> Date
+    private var closed = 0
+    private var at = Date.distantPast
+    /// Questions on the screen: a window that comes forward meanwhile does so
+    /// for them.
+    private var up = 0
+
+    init(clock: @escaping @Sendable () -> Date) { self.clock = clock }
+
+    func shows() -> Bool {
+        let since = clock().timeIntervalSince(at)
+        if closed >= Self.most, since < 0 || since >= Self.quiet { closed = 0 }
+        return closed < Self.most
+    }
+
+    func answered(_ yes: Bool) {
+        closed = yes ? 0 : closed + 1
+        at = clock()
+    }
+
+    func opened() { if up == 0 { closed = 0 } }
+
+    private func count(_ by: Int) { up += by }
+
+    nonisolated func question<T: Sendable>(_ ask: @Sendable () async -> T) async -> T {
+        await count(1)
+        let answer = await ask()
+        await count(-1)
+        return answer
+    }
+}
+
 actor AgentRotations {
     struct Grant: Sendable, Equatable {
         let ids: Set<String>
@@ -256,14 +305,18 @@ actor AgentRotations {
     static let keptAccount = "agent-grant"
 
     private let session: @Sendable () async -> VaultSession?
-    private let approve: @Sendable (AgentAsk) async -> AgentChoice?
+    /// Throws when the sheet is not shown (`AgentAsks`).
+    private let approve: @Sendable (AgentAsk) async throws -> AgentChoice?
     /// Asks whether a login may be filled on a new site (nil: no answer).
     private let confirm: @Sendable (AgentNewSite) async -> Bool?
     private let clock: @Sendable () -> Date
     /// Told when the grant starts or ends (the app's banner).
     private let changed: @Sendable (Grant?) -> Void
     private let tools: AgentTools
+    /// See `madeFor()`, as the core's replies say. No password.
+    private var made: [String: String] = [:]
     private let turns: Turns
+    private let asks: AgentAsks
     private let before: AgentRotationsBefore?
 
     init(session: @escaping @Sendable () async -> VaultSession?,
@@ -274,18 +327,42 @@ actor AgentRotations {
          changed: @escaping @Sendable (Grant?) -> Void = { _ in }) {
         self.session = session
         let turns = Turns()
-        let approve: @Sendable (AgentAsk) async -> AgentChoice? = { ask in await turns.aside { await approve(ask) } }
-        let confirm: @Sendable (AgentNewSite) async -> Bool? = { site in await turns.aside { await confirm(site) } }
+        let asks = AgentAsks(clock: clock)
+        let sheet: @Sendable (AgentAsk) async throws -> AgentChoice? = { ask in
+            guard await asks.shows() else { throw AgentFailure(AgentRotationsBefore.sheetClosed) }
+            let choice = await turns.aside { await asks.question { await approve(ask) } }
+            await asks.answered(choice?.ids.isEmpty == false)
+            return choice
+        }
+        let question: @Sendable (AgentNewSite) async -> Bool? = { site in await turns.aside { await asks.question { await confirm(site) } } }
         self.turns = turns
-        self.approve = approve
-        self.confirm = confirm
+        self.asks = asks
+        self.approve = sheet
+        self.confirm = question
         self.clock = clock
         self.changed = changed
         tools = AgentTools(version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")
         before = RustCore.agent ? nil
-            : AgentRotationsBefore(session: session, approve: approve, confirm: confirm, clock: clock,
+            : AgentRotationsBefore(session: session, approve: sheet, confirm: question, clock: clock,
                                    changed: { g in changed(g.map { Grant(ids: $0.ids, until: $0.until) }) })
         keep?.delete(Self.keptAccount)
+    }
+
+    /// The user opened the app's own window.
+    nonisolated func opened() { Task { await asks.opened() } }
+
+    /// The login each new password that waits was made for, by record: of two
+    /// alike, Review gives the password to that one. For as long as the app
+    /// runs.
+    func madeFor() async -> [String: String] {
+        guard let before else { return made }
+        return await before.madeFor
+    }
+
+    /// The login a tool's reply is about; nil when it refused.
+    private static func login(ofReply frame: Data) -> String? {
+        guard let r = (try? Wire.parse(frame))?["result"] as? JSON, r["isError"] as? Bool == false else { return nil }
+        return (r["structuredContent"] as? JSON)?["login_id"] as? String
     }
 
     var grant: Grant? {
@@ -340,6 +417,8 @@ actor AgentRotations {
     /// Takes the core's steps until the call's end, which it returns.
     private func run(_ call: AgentCall) async -> AgentStep {
         var vault: VaultSession?
+        // The record of a new password this call has the vault hold.
+        var waits: String?
         var answer = AgentAnswer.done
         // The logins as the core was given them: an edit is saved only over
         // what it was made from.
@@ -347,6 +426,7 @@ actor AgentRotations {
         while true {
             if case .vault(_, _, let entries, _) = answer { read = entries }
             let step = call.next(answer: answer, now: Self.millis(clock()))
+            if let waits, case .reply(let frame) = step, let login = Self.login(ofReply: frame) { made[waits] = login }
             tell()
             switch step {
             case .read:
@@ -354,8 +434,17 @@ actor AgentRotations {
                 answer = .locked
                 if let vault { answer = Self.read(vault, await vault.contents) }
             case .ask(let reason, let logins, let suggested):
-                let choice = await approve(AgentAsk(reason: reason, logins: logins.map(Self.login), suggested: Set(suggested)))
-                answer = .choice(ids: Array(choice?.ids ?? []), minutes: UInt32(clamping: choice?.minutes ?? 0))
+                let shown = logins.map { l in
+                    var one = Self.login(l)
+                    one.alternateSites = read.first { $0.id == l.id }?.altHosts ?? []
+                    return one
+                }
+                do {
+                    let choice = try await approve(AgentAsk(reason: reason, logins: shown, suggested: Set(suggested)))
+                    answer = .choice(ids: Array(choice?.ids ?? []), minutes: UInt32(clamping: choice?.minutes ?? 0))
+                } catch {
+                    answer = .failed
+                }
             case .confirm(let username, let oldSite, let newSite):
                 answer = .confirmed(yes: await confirm(AgentNewSite(username: username, oldSite: oldSite, newSite: newSite)))
             case .newPassword(let characters, let length, let symbols):
@@ -363,13 +452,17 @@ actor AgentRotations {
                 answer = (try? style.generate()).map { .password(password: $0) } ?? .failed
             case .propose(let entry):
                 answer = await Self.changing(vault) { Self.read($0, try await $0.propose(entry)) }
+                if case .vault(_, _, _, let pending) = answer {
+                    waits = pending.first { $0.agentChange && $0.password == entry.password }?.record
+                }
             case .save(let entry):
                 let was = read.first { $0.id == entry.id }
                 answer = await Self.changing(vault) { try await $0.save(entry, over: was); return .done }
             case .resolve(let record, let keepFor):
+                let was = read.first { $0.id == keepFor }
                 answer = await Self.changing(vault) { v in
                     if let p = await v.contents.pending.first(where: { $0.record == record }) {
-                        try await v.resolve(p, keepFor.map { .update(entryId: $0) } ?? .reject)
+                        try await v.resolve(p, keepFor.map { .update(entryId: $0) } ?? .reject, over: was)
                     }
                     return .done
                 }

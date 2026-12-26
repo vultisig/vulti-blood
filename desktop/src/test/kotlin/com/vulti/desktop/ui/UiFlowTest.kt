@@ -157,6 +157,30 @@ class UiFlowTest {
         assertTrue("delete:a2" in fake.calls, fake.calls.toString())
     }
 
+    /** What waits in Review for the login goes with it, and the question says so: not what another login alike can have, nor a browser's save. */
+    @Test
+    fun deleteNamesWhatWaitsForTheLogin() {
+        fun save(agent: Boolean, edit: Boolean, vararg changes: String, matches: List<String> = listOf("a2")) =
+            uniffi.vulti_ffi.PendingSave(record = "r${changes.toList()}$agent", host = "mail.example", username = "me", password = "x", notes = "", editOf = if (edit) "me" else null,
+                secondFactor = null, keepsPassword = "password" !in changes, changes = changes.toList(), noteLine = "", savedAt = 1uL, matches = matches, retire = false, item = null, agentChange = agent)
+        val password = save(true, false, "password")
+        val key = save(false, true, "totp")
+        for ((waits, says) in listOf(
+            listOf(password) to "A new password for it waits in Review and is deleted with it. The site may already have that one.",
+            listOf(key) to "A new 2FA key for it waits in Review and is deleted with it. The site may already have that one.",
+            listOf(password, key) to "A new password and a new 2FA key for it wait in Review and are deleted with it. The site may already have them.",
+            listOf(save(false, false, "password"), save(false, true, "notes"), save(true, false, "password", matches = listOf("a2", "a3")), save(true, false, "password", matches = emptyList())) to null,
+        )) uiTest(Fixtures.unlocked(screen = Screen.Detail("a2")).copy(pending = waits)) { fake ->
+            onNodeWithText("Delete").performClick()
+            mainClock.advanceTimeBy(300)
+            onNodeWithText("Delete mail.example?").assertExists()
+            onAllNodesWithText("is deleted with it", substring = true).assertCountEquals(if (says == null || " and a " in says) 0 else 1)
+            says?.let { onNodeWithText(it).assertExists() }
+            onAllNodesWithText("Delete")[1].performClick()
+            assertTrue("delete:a2" in fake.calls)
+        }
+    }
+
     @Test
     fun detailLabelIsPickedAndSavedAtOnce() = uiTest(Fixtures.unlocked(screen = Screen.Detail("a2"))) { fake ->
         onNodeWithText("No label").assertExists()

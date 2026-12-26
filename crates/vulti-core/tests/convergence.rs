@@ -836,3 +836,125 @@ fn a_locked_label_edit_never_undoes_a_notes_edit_it_has_not_seen() {
     assert_eq!(got.label, "finance");
     assert_eq!(got.notes, "keep me");
 }
+
+/// Logins renamed on one device while an agent's new password or a 2FA key
+/// waits for them on another, few names between them: whatever the order, every
+/// device ends with the same, and every one of those passwords and keys is in a
+/// login or waits for the user.
+///
+/// Not so at every seed: in one of about 700 two devices each take a save in
+/// as a login of its own, one folds its copy into the login that came, and the
+/// deletion of the copy takes the other device's older one along.
+#[test]
+fn what_waits_for_a_login_outlives_its_renames() {
+    let run = |seed: u64| {
+        let mut rng = Rng(seed);
+        let (vault, s) = seeded_vault(seed);
+        let mut devs = devices(&vault, &s, 3);
+        let mut archive = Archive::default();
+        let (mut clock, mut saved) = (1_000, Vec::new());
+        for op in 0..40 {
+            clock += rng.next() % 12;
+            let di = rng.below(3);
+            let name = format!("user{}", rng.below(4));
+            let old = rng.pick(&devs[di].view).cloned();
+            let now = clock;
+            match (rng.below(10), old) {
+                (0, _) | (_, None) => {
+                    let e = login(
+                        &format!("e{op}"),
+                        "bank.com",
+                        &name,
+                        &format!("pw{op}"),
+                        now,
+                    );
+                    write(&vault, &mut devs[di], &e, now, &mut archive);
+                }
+                (1..=3, Some(old)) => {
+                    let e = Entry {
+                        username: name,
+                        updated_at: now.max(old.updated_at + 1),
+                        ..old
+                    };
+                    write(&vault, &mut devs[di], &e, now, &mut archive);
+                }
+                (4..=5, Some(old)) => {
+                    let e = Entry {
+                        agent_change: true,
+                        ..login("r", &old.host, &old.username, &format!("agent{op}"), now)
+                    };
+                    saved.push(e.password.clone());
+                    locked_save(&vault, &mut devs[di].log, &e);
+                }
+                (6..=7, Some(old)) => {
+                    let key = base32::encode(
+                        base32::Alphabet::Rfc4648 { padding: false },
+                        format!("{seed:05}{op:05}").as_bytes(),
+                    );
+                    let code = vulti_core::totp::Totp::from_secret(&key, "bank.com", "x").unwrap();
+                    let e = Entry {
+                        edit_of: Some(old.username.clone()),
+                        keeps_password: true,
+                        changes: vec!["totp".into()],
+                        totp: Some(code),
+                        // Its copy of the password is an old one: two logins with
+                        // the same are joined, which is not looked at here.
+                        ..login("e", &old.host, &old.username, &format!("old{op}"), now)
+                    };
+                    saved.push(key);
+                    locked_save(&vault, &mut devs[di].log, &e);
+                }
+                _ => {
+                    let (x, y) = two(&mut devs, di, (di + 1 + rng.below(2)) % 3);
+                    let to_x = delta(&y.log, &x.log);
+                    x.log.apply(&vault, &to_x).unwrap();
+                    reconcile(&vault, x, now, &mut archive);
+                }
+            }
+            // An edit made before the vault is read again after a merge says
+            // that it changed every field (`UnlockedVault::stamped`): the other
+            // device's key is then taken for an older one. Not looked at here.
+            reconcile(&vault, &mut devs[di], now, &mut archive);
+        }
+        settle(&vault, &mut devs, &mut clock, &mut archive);
+        for d in &devs[1..] {
+            assert!(same(&d.log, &devs[0].log), "seed {seed}: one log");
+            assert_eq!(d.view, devs[0].view, "seed {seed}");
+            assert_eq!(d.pending, devs[0].pending, "seed {seed}");
+        }
+        let d = &mut devs[0];
+        for p in &saved {
+            let code =
+                |t: &Option<vulti_core::totp::Totp>| t.as_ref().is_some_and(|t| t.secret == *p);
+            let in_login = |e: &Entry| {
+                e.password == *p
+                    || code(&e.totp)
+                    || e.password_history.iter().any(|q| q.password == *p)
+            };
+            // A key that waits is not in the save as it is shown: kept, it is.
+            let waits: Vec<PendingSave> = d
+                .pending
+                .iter()
+                .filter(|q| q.changes.totp)
+                .cloned()
+                .collect();
+            let kept = waits.iter().any(|q| {
+                let mut log = d.log.clone();
+                let to = Resolution::Update {
+                    entry_id: q.matches[0].clone(),
+                };
+                d.u.resolve(&vault, &mut log, &q.record, to, clock, &mut Det)
+                    .unwrap();
+                let got = d.u.reconcile(&vault, &mut log, clock, &mut Det).unwrap();
+                got.entries.iter().any(|e| code(&e.totp))
+            });
+            assert!(
+                kept || d.view.iter().any(in_login) || d.pending.iter().any(|q| q.password == *p),
+                "seed {seed}: {p} is nowhere"
+            );
+        }
+    };
+    for seed in 0..60 {
+        run(seed);
+    }
+}

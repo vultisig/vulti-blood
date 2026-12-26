@@ -446,6 +446,7 @@ enum FailureText {
         case VultiError.NotEnoughDevices: return tr("Needs another of your devices")
         // Never the binding's own description ("Vulti.VultiError.StaleShare").
         case is VultiError: return tr("Failed")
+        case is SaveWaits: return tr("A new password or 2FA key for this login still waits for your review, and the site may already have it. Keep or discard it first, then change the site or username.")
         case let e as LocalizedError: return e.errorDescription ?? tr("Failed")
         default:
             let ns = error as NSError

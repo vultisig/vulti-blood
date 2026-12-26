@@ -922,7 +922,7 @@ fn an_agents_new_password_is_flagged_everywhere_and_never_a_login_of_its_own() {
     let bank = got.entries.iter().find(|e| e.id == "a").unwrap();
     assert_eq!(bank.password, "new-pw");
     assert!(!bank.agent_change, "a saved login never carries it");
-    // For a login that is not there, it is dropped, never added as a login.
+    // For a login that is not there, it waits, never added as a login.
     let mut empty = VaultLog::default();
     locked_save(
         &vault,
@@ -935,7 +935,7 @@ fn an_agents_new_password_is_flagged_everywhere_and_never_a_login_of_its_own() {
     );
     let got = u.reconcile(&vault, &mut empty, 31, &mut OsRng).unwrap();
     assert!(
-        got.entries.is_empty() && got.pending.is_empty(),
+        got.entries.is_empty() && got.pending.len() == 1,
         "no login made from it"
     );
     // A plain locked save for a new site still is.

@@ -299,7 +299,7 @@ class DesktopModel(
     /** Shows the access sheet (bringing the window forward) and waits for the answer, up to five minutes. */
     private fun askAgent(ask: AgentAsk): AgentChoice? {
         val f = CompletableFuture<AgentChoice?>()
-        onMain { agentAnswer?.complete(null); agentAsk = ask; agentAnswer = f; raise++; publish() }
+        onMain { agentAnswer?.complete(null); agentAsk = ask; agentAnswer = f; comeForward(); publish() }
         return try { f.get(5, TimeUnit.MINUTES) } catch (e: Exception) { null } finally {
             onMain { if (agentAnswer === f) { agentAsk = null; agentAnswer = null; publish() } }
         }
@@ -321,7 +321,7 @@ class DesktopModel(
     /** Asks whether the agent may fill a login on a site it did not have; no answer after five minutes. */
     private fun askAgentSite(site: AgentNewSite): Boolean? {
         val f = CompletableFuture<Boolean?>()
-        onMain { agentSiteAnswer?.complete(null); agentNewSite = site; agentSiteAnswer = f; raise++; publish() }
+        onMain { agentSiteAnswer?.complete(null); agentNewSite = site; agentSiteAnswer = f; comeForward(); publish() }
         return try { f.get(5, TimeUnit.MINUTES) } catch (e: Exception) { null } finally {
             onMain { if (agentSiteAnswer === f) { agentNewSite = null; agentSiteAnswer = null; publish() } }
         }
@@ -586,7 +586,7 @@ class DesktopModel(
             unlocked = v != null,
             entries = entries,
             list = list,
-            pending = contents.pending,
+            pending = contents.pending.map(::forItsLogin),
             ready = v?.ready ?: true,
             linkedTo = links.firstOrNull { it.linked }?.let { linkName(v, it) },
             linkedBy = links.firstOrNull { it.linked }?.route,
@@ -845,6 +845,16 @@ class DesktopModel(
 
     /** Starts a new flow; returns its id. */
     private fun begin(): Int { stopFlow(); return flow }
+
+    /** Review's button is for the first login a save matches: of two alike, an agent's new password is for the one it was made for. */
+    private fun forItsLogin(p: PendingSave): PendingSave {
+        if (!p.agentChange || p.matches.size < 2) return p
+        val login = agent.madeFor(p.record)?.takeIf { it in p.matches } ?: return p
+        return p.copy(matches = listOf(login) + (p.matches - login))
+    }
+
+    /** Why a login's site or username is not changed yet. */
+    private fun saveWaits() = tr("A new password or 2FA key for this login still waits for your review, and the site may already have it. Keep or discard it first, then change the site or username.")
 
     private fun formError(line: String) = onMain { formError = line; publish() }
 
@@ -2771,6 +2781,8 @@ class DesktopModel(
                     if (fromBrowser) answerBrowser(true)
                     stack.clear(); stack.addLast(Screen.VaultList); show(Screen.Detail(saved.id))
                 }
+            } catch (e: com.vulti.engine.SaveWaitsException) {
+                formError(saveWaits())
             } catch (e: Exception) {
                 warn("save", e)
                 formError(tr("Not saved"))
@@ -3255,7 +3267,7 @@ class DesktopModel(
     override fun resolve(p: PendingSave, r: SaveResolution) {
         val v = vault ?: return
         io.execute {
-            try { v.resolve(p, r) } catch (e: Exception) { warn("resolve", e) }
+            try { v.resolve(p, r) } catch (e: com.vulti.engine.SaveWaitsException) { formError(saveWaits()) } catch (e: Exception) { warn("resolve", e) }
             onMain { if (vault === v) { if (v.contents.pending.isEmpty()) home() else publish() } }
         }
     }
@@ -3321,6 +3333,8 @@ class DesktopModel(
         csvSaved = null
         if (revoke) try { platform.deviceKey.revoke() } catch (_: Exception) {}
         vault = null
+        // Once more, now that no call of the agent's can read it.
+        agent.locked()
         link = null
         folderOwner = null
         shareAccounts = emptyList()
@@ -3735,7 +3749,14 @@ class DesktopModel(
         runEngine(id, null) { e -> e.joinShare(qr, tailcat) }
     }
 
+    /** When the app last brought its window forward by itself. */
+    @Volatile private var cameForward: Long? = null
+
+    private fun comeForward() { raise++; cameForward = System.nanoTime() }
+
     override fun cameToFront() {
+        // The user opened the window, if the app did not just bring it forward itself.
+        if (cameForward?.let { System.nanoTime() - it < 3_000_000_000 } != true) agent.opened()
         val v = vault
         val owner = folderOwner
         if (v != null) io.execute { if (vault === v) { owner?.cameToFront(v); refreshAccounts(v) } }
@@ -4552,6 +4573,8 @@ class DesktopModel(
                     }
                 } catch (e: NotApprovedException) {
                     Result.failure(BrowserFailure(tr("Not approved")))
+                } catch (e: com.vulti.engine.SaveWaitsException) {
+                    Result.failure(BrowserFailure(saveWaits()))
                 } catch (e: Exception) {
                     warn("browser edit", e)
                     Result.failure(BrowserFailure(tr("Not saved")))
@@ -4741,7 +4764,7 @@ class DesktopModel(
                                 sendCodePieces(v.codePieces(listOf(saved)).map { FoundLogin(site, it.username, "", it.totp) })
                                 onMain {
                                     stack.clear(); stack.addLast(Screen.VaultList); show(Screen.Detail(saved.id))
-                                    raise++
+                                    comeForward()
                                     publish()
                                 }
                                 Result.success(AddedCode.Saved(old.username, false))
@@ -5019,7 +5042,7 @@ class DesktopModel(
         if (loginAsk == null && vault != null) {
             val open = try { autoSync.loginAsks() } catch (e: Exception) { emptyList() }
             loginSetAside.retainAll(open.map { it.id }.toSet())
-            open.firstOrNull { it.id !in loginSetAside }?.let { loginAsk = LoginAskState(it); raise++ }
+            open.firstOrNull { it.id !in loginSetAside }?.let { loginAsk = LoginAskState(it); comeForward() }
         }
         publish()
     }

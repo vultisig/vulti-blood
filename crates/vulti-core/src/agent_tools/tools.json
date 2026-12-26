@@ -92,7 +92,7 @@
     },
     {
       "name": "vulti_arm_fill",
-      "description": "The next sign-in (\"login\": username, current password, one-time code) or change-password (\"change\": current password and the new one, in each new-password field) form that loads on the login's site in the next two minutes is filled by the Vulti extension, once. Load or reload the page after this call. On a site the login did not have when the user gave you access (added or moved since), Vulti first asks the user in its app, and this call waits for the answer; without their yes nothing is filled there.",
+      "description": "The next sign-in (\"login\": username, current password, one-time code) or change-password (\"change\": current password and the new one, in each new-password field) form that loads on the login's site in the next two minutes is filled by the Vulti extension, once. Load or reload the page after this call. On another site than the one the login had when the user gave you access (an alternate site of it, or moved since), Vulti first asks the user in its app, and this call waits for the answer; without their yes nothing is filled there.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -116,7 +116,7 @@
     },
     {
       "name": "vulti_rotation_status",
-      "description": "The rotation's state (started, armed, filled, committed, aborted) and what the extension filled. When nothing was filled, filled.reason says why: no_fields, sign_up_form, page_moved, other_site_frame, box_refused. other_sites_asked lists sites whose pages asked while armed but are not on the login's list (the sign-in is kept there: the user adds it as an alternate site). needs_confirmation lists those that were added to the login since the user gave you access: the next vulti_arm_fill asks the user about them. After you send a filled form, filled.after_submit says what the page did: left_form, error_shown, asks_code (the page's structure only: a site can refuse a change and still close the form, so left_form alone does not mean it was accepted; read the page before commit or abort).",
+      "description": "The rotation's state (started, armed, filled, committed, aborted) and what the extension filled. When nothing was filled, filled.reason says why: no_fields, sign_up_form, page_moved, other_site_frame, box_refused. other_sites_asked lists sites whose pages asked while armed but are not on the login's list (the sign-in is kept there: the user adds it as an alternate site). needs_confirmation lists the alternate sites of the login the user has not allowed yet in this access: the next vulti_arm_fill asks the user about them. After you send a filled form, filled.after_submit says what the page did: left_form, error_shown, asks_code (the page's structure only: a site can refuse a change and still close the form, so left_form alone does not mean it was accepted; read the page before commit or abort).",
       "inputSchema": {
         "type": "object",
         "properties": {

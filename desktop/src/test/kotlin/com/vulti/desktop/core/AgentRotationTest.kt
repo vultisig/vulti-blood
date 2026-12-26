@@ -251,7 +251,6 @@ class AgentRotationTest : LoopbackHarness() {
                 tool(d, "vulti_end_session"); requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
             }
             moved(d, evil, "bank.example")
-            renamed(d, bank, "x")
             @Suppress("UNCHECKED_CAST")
             val list = tool(d, "vulti_list_pending")["pending"] as List<JsonObject>
             assertEquals(listOf<Any?>(bank), list.map { it["login_id"] }, "$leave: the bank's still")
@@ -268,8 +267,9 @@ class AgentRotationTest : LoopbackHarness() {
             d.model.unlockedVault!!.propose(uniffi.vulti_ffi.Entry(com.vulti.engine.newEntryId(), "bank.example", "z", "agent-made", "", false, t, t, false, agentChange = true))
             assertEquals(1L, (tool(d, "vulti_list_pending")["count"] as Number).toLong())
             moved(d, evil, "bank.example")
+            // The other looks like the bank's, and the bank's is gone.
             renamed(d, evil, "z")
-            renamed(d, bank, "y")
+            d.model.unlockedVault!!.let { v -> v.delete(v.contents.entries.first { it.id == bank }) }
             assertEquals(1, d.model.unlockedVault!!.contents.pending.size)
             assertEquals(0L, (tool(d, "vulti_list_pending")["count"] as Number).toLong(), "$leave: an agent's save for another login")
             lockBoth(d, a)
@@ -422,6 +422,7 @@ class AgentRotationTest : LoopbackHarness() {
         val e = v.contents.entries.first { it.id == shop }
         v.save(e.copy(altHosts = listOf("shop-id.example"), updatedAt = e.updatedAt + 1u))
         u.ok("vulti_request_access", reason)
+        u.confirm = { true }
         u.ok("vulti_set_site", mapOf("login_id" to shop, "url" to "shop-id.example"))
         v.propose(typed("shop-id.example", "me", "typed-there"))
         assertEquals(1, listed())
@@ -453,7 +454,7 @@ class AgentRotationTest : LoopbackHarness() {
         u.confirm = { moved(first, shop, "other.example"); true }
         assertTrue("changed while the user was asked" in u.no("vulti_set_site", id + ("url" to "new.example")))
         assertEquals("other.example", first.contents.entries.first { it.id == shop }.host)
-        // An alternate site is the user's, whatever a tool did with the login's own.
+        // An alternate site is asked about too, once a page there has.
         val e = first.contents.entries.first { it.id == shop }
         first.save(e.copy(altHosts = listOf("shop-id.example"), updatedAt = e.updatedAt + 1u))
         u.approve = { AgentChoice(setOf(shop), 30) }
@@ -461,8 +462,11 @@ class AgentRotationTest : LoopbackHarness() {
         val asked = mutableListOf<String>()
         u.confirm = { asked += it.newSite; true }
         u.ok("vulti_check_signin", id)
-        assertNotNull(u.agent.fill("shop-id.example"))
+        assertNull(u.agent.fill("shop-id.example"))
         assertEquals(emptyList(), asked)
+        u.ok("vulti_check_signin", id)
+        assertNotNull(u.agent.fill("shop-id.example"))
+        assertEquals(listOf("shop-id.example"), asked)
         // Locked and unlocked while the sheet was up.
         u.agent.end()
         u.approve = { d.lock(); unlockHosted(d, a); u.session = d.model.unlockedVault!!; AgentChoice(setOf(shop), 30) }
@@ -498,11 +502,16 @@ class AgentRotationTest : LoopbackHarness() {
         u.ok("vulti_note", id + ("add" to "seed: alpha beta"))
         /** Moves the seed out while [meanwhile] happens between the new entry's save and the login's: refused. */
         fun moved(u: Alone, v: com.vulti.engine.VaultSession, meanwhile: () -> Unit): String {
-            var once = false
+            val once = java.util.concurrent.atomic.AtomicBoolean()
+            fun items(c: uniffi.vulti_ffi.VaultContents) = c.entries.count { it.item != null }
+            val before = items(v.contents)
             val comes = object : com.vulti.engine.VaultSession.Listener {
-                override fun onContents(contents: uniffi.vulti_ffi.VaultContents) { if (!once) { once = true; meanwhile() } }
+                // At the new entry's save, and at no other change of the vault.
+                override fun onContents(contents: uniffi.vulti_ffi.VaultContents) { if (items(contents) > before && once.compareAndSet(false, true)) meanwhile() }
             }
             v.listeners.add(comes)
+            // Two of the vault's own come first, as a link's can.
+            v.settle(); v.settle()
             try { return u.no("vulti_move_secret", id + mapOf("type" to "Private key", "part" to "seed: alpha beta")) } finally { v.listeners.remove(comes) }
         }
         val now = shop()
@@ -784,15 +793,19 @@ class AgentRotationTest : LoopbackHarness() {
         access()
         val then = shop().password
         repeat(10) { i -> shop().let { d.model.unlockedVault!!.edit(it, it.host, it.username, "typed-$i", it.notes, it.quick) } }
-        assertTrue("so many passwords" in toolError(d, "vulti_start_rotation", id))
-        assertTrue("so many passwords" in toolError(d, "vulti_settle_pending", keep))
-        assertEquals(0, lost(listOf(then)))
-        access()
-        tool(d, "vulti_settle_pending", keep)
+        repeat(2) {
+            assertTrue("history is full" in toolError(d, "vulti_start_rotation", id))
+            assertTrue("history is full" in toolError(d, "vulti_settle_pending", keep))
+            assertEquals(0, lost(listOf(then)))
+            access()
+        }
+        // The user may.
+        d.model.unlockedVault!!.let { v -> v.resolve(v.contents.pending.single(), uniffi.vulti_ffi.SaveResolution.Update(shop().id)) }
         assertEquals("typed-there", shop().password)
+        assertEquals(1, lost(listOf(then)))
     }
 
-    /** Nor over several accesses, a lock among them: only the user's own change starts it anew. */
+    /** Nor over several accesses, a lock among them, nor once the user has changed it too: a full history is full. */
     @Test fun severalAccessesPushNothingOfTheUsersOut() {
         val (d, a, _) = newVault()
         d.add("shop.example", "me", "password1")
@@ -816,11 +829,27 @@ class AgentRotationTest : LoopbackHarness() {
         repeat(5) { n -> changes(); if (n == 1) { d.lock(); unlockHosted(d, a) }; if (n == 2) tool(d, "vulti_end_session") }
         assertEquals(11, had.size)
         shop().let { e -> assertTrue(had.all { p -> p == e.password || e.passwordHistory.any { it.password == p } }) }
-        assertTrue("only they can change it now" in said, said)
+        assertTrue("history is full" in said, said)
         shop().let { d.model.unlockedVault!!.edit(it, it.host, it.username, "the user's", it.notes, it.quick) }
         changes()
-        assertEquals(14, had.size)
-        assertTrue(shop().passwordHistory.any { it.password == "the user's" })
+        assertEquals("the user's", shop().password)
+        assertEquals(11, had.size)
+    }
+
+    /** What a sync put in since the tool looked at the history counts: the change is not made to another login than the one it saw. */
+    @Test fun aSaveIsKeptOnlyOverTheLoginAsItWasLookedAt() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val v = d.model.unlockedVault!!
+        fun shop() = v.contents.entries.single()
+        v.propose(typed("shop.example", "me", "typed-there"))
+        val seen = shop()
+        v.edit(seen, seen.host, seen.username, "set-meanwhile", seen.notes, seen.quick)
+        val keep = uniffi.vulti_ffi.SaveResolution.Update(seen.id)
+        org.junit.jupiter.api.assertThrows<com.vulti.engine.ChangedException> { v.resolve(v.contents.pending.single(), keep, seen) }
+        assertEquals("set-meanwhile" to 1, shop().password to v.contents.pending.size)
+        v.resolve(v.contents.pending.single(), keep, shop())
+        assertEquals("typed-there", shop().password)
     }
 
     /** Nor after a merge, which dates the history anew, with a password from a device that had not seen the last one. */
@@ -855,8 +884,7 @@ class AgentRotationTest : LoopbackHarness() {
 
     /**
      * An agent on each of two devices of a vault, one with the core's tools (the switch on) and one with the old code. The
-     * history is ten entries and the same on both. What the login had at an access is there at its end, whichever device
-     * made the changes before. Over the accesses of both it is not kept: the history does not say who set an entry.
+     * history is ten entries and the same on both: once it is full, neither changes the login, whichever made the changes.
      */
     @Test fun anAgentOnEachOfTwoDevices() {
         val (d, a, _) = newVault()
@@ -871,30 +899,95 @@ class AgentRotationTest : LoopbackHarness() {
         val u = Alone(here, { AgentChoice(setOf(id), 30) })
         val old = AgentRotationsBefore({ there }, { AgentChoice(setOf(id), 30) }, { null })
         assertTrue(eventually { there.contents.entries.any { it.id == id } })
+        var made = 0
         repeat(2) {
-            val first = at(here).password
             u.ok("vulti_request_access", reason)
             repeat(3) {
                 val rot = mapOf("rotation_id" to u.ok("vulti_start_rotation", mapOf("login_id" to id))["rotation_id"])
                 u.ok("vulti_arm_fill", rot + ("form" to "change"))
                 u.agent.filled(u.agent.fill("shop.example")!!.rotation, AgentFillReport(current = true, new = 2))
                 u.ok("vulti_commit_rotation", rot)
+                made++
             }
             same()
-            assertTrue(has(here, first))
-            val second = at(there).password
             old.requestAccess("x")
             repeat(3) {
-                val r = old.start(id, AgentPasswordStyle()).id
+                val r = try { old.start(id, AgentPasswordStyle()).id } catch (e: AgentFailure) { assertTrue("history is full" in e.message!!, e.message); return@repeat }
                 old.arm(r, "change")
                 old.filled(old.fill("shop.example")!!.rotation, AgentFillReport(current = true, new = 2))
                 old.commit(r)
+                made++
             }
             same()
-            assertTrue(has(there, second))
             assertTrue(at(there).passwordHistory.size <= 10)
         }
-        assertFalse(has(here, "password1"), "as it is: twelve changes over four accesses")
+        assertEquals(10, made)
+        assertTrue(has(here, "password1") && has(there, "password1"))
+    }
+
+    /** Each unlock is told from the last one: what was begun before a lock and no form got is thrown away at the next, every time. */
+    @Test fun eachUnlockEndsTheRotationsFromBeforeIt() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        repeat(5) { n ->
+            val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"])
+            tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+            d.lock(); unlockHosted(d, a)
+            assertNull(page(d, "shop.example"), "$n: nothing, and no empty password either")
+            assertEquals("No such rotation.", toolError(d, "vulti_rotation_status", rot))
+            assertEquals(0, d.model.unlockedVault!!.contents.pending.size, "$n")
+        }
+    }
+
+    /** Closed three times in a row, the access sheet does not come up again until the user opens the window, or for ten minutes. */
+    @Test fun theAccessSheetDoesNotComeUpWithoutEnd() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        var now = 1_700_000_000_000
+        var sheets = 0
+        var yes = false
+        var meanwhile = {}
+        val v = d.model.unlockedVault!!
+        val agent = AgentRotations({ v }, { ask -> sheets++; meanwhile(); if (yes) AgentChoice(ask.logins.map { it.id }.toSet(), 30) else null }, { null }, clock = { now })
+        fun ask() = Json.parseObject(String(agent.handleFrame(Json.write(mapOf("id" to 1, "method" to "tools/call",
+            "params" to mapOf("name" to "vulti_request_access", "arguments" to reason))).toByteArray())))["result"] as Map<*, *>
+        fun asks(times: Int): Int { val was = sheets; repeat(times) { assertEquals(true, ask()["isError"]) }; return sheets - was }
+        assertEquals(3, asks(20), "each closed")
+        @Suppress("UNCHECKED_CAST") val said = text(ask() as JsonObject)
+        assertTrue("open Vulti's own window" in said && "ten minutes" in said, said)
+        // The sheet brings the window forward itself: that is not the user.
+        agent.opened()
+        meanwhile = { agent.opened() }
+        assertEquals(3, asks(20))
+        meanwhile = {}
+        now += 599_999
+        assertEquals(0, asks(1))
+        now += 1
+        assertEquals(3, asks(20), "ten minutes on")
+        agent.opened()
+        // In a row: a yes starts it anew, and with an access the sheet may be closed as often.
+        assertEquals(2, asks(2))
+        yes = true
+        assertEquals(false, ask()["isError"])
+        yes = false
+        assertEquals(3, asks(20))
+        // Not lifted by a lock, nor by the end of the access.
+        agent.locked(); agent.end()
+        assertEquals(0, asks(1))
+    }
+
+    /** The app's own window: coming forward for the sheet does not count as the user's opening it; coming back to it later does. */
+    @Test fun openingTheWindowLetsTheAccessSheetUpAgain() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        repeat(3) { assertEquals(true, requestAccess(d) { d.model.cameToFront(); null }["isError"]) }
+        d.model.cameToFront() // Late for the last one.
+        assertTrue("three times in a row" in toolError(d, "vulti_request_access", reason))
+        Thread.sleep(3_100)
+        d.model.cameToFront()
+        assertEquals(false, requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }["isError"])
     }
 
     /** A program that starts the relay itself says a login was used on its site: that adds none, and nothing is filled there. */
@@ -995,14 +1088,340 @@ class AgentRotationTest : LoopbackHarness() {
         requestAccess(d) { setOf(mine) }
         val said = mcp(d, "tools/call", mapOf("name" to "vulti_set_username", "arguments" to mapOf("login_id" to mine, "username" to "second")))
         assertTrue(entries().any { it.id == second && it.password == "password2" }, "a login the user did not allow was deleted")
-        assertTrue(said["isError"] == true && "Another login in the vault" in text(said), text(said))
+        assertTrue(said["isError"] == true && "one of several reasons" in text(said), text(said))
         assertEquals("me", entries().single { it.id == mine }.username)
-        // Nor by a move to its site, which the user is not asked about then.
+        // Nor by a move to its site; in the access both, the agent is told.
         d.add("other.example", "second", "password3")
         val other = login(d.state.entries, "other.example")!!.id
-        requestAccess(d) { setOf(mine, other) }
-        assertTrue("Another login in the vault" in toolError(d, "vulti_set_site", mapOf("login_id" to other, "url" to "shop.example")))
+        requestAccess(d) { setOf(mine, second, other) }
+        val move = asksAboutASite(d, "vulti_set_site", mapOf("login_id" to other, "url" to "shop.example"), true).second
+        assertTrue(move["isError"] == true && "Another login you have access to" in text(move), text(move))
         tool(d, "vulti_set_username", mapOf("login_id" to mine, "username" to "me2"))
+    }
+
+    /** An agent does not find out which sites or names the user has other logins with: the question comes first, and names are three tries. */
+    @Test fun anAgentIsToldNothingOfOtherLogins() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.add("private.example", "me", "password2")
+        d.add("shop.example", "secret-name", "password3")
+        val shop = d.state.entries.first { it.host == "shop.example" && it.username == "me" }.id
+        requestAccess(d) { setOf(shop) }
+        // While the user has the sheet in front of them no other question shows.
+        val said = mutableSetOf<String>()
+        requestAccess(d) {
+            for (site in listOf("nothing.example", "private.example")) {
+                val r = mcp(d, "tools/call", mapOf("name" to "vulti_set_site", "arguments" to mapOf("login_id" to shop, "url" to site)))
+                said += text(r).replace(site, "*")
+            }
+            null
+        }
+        assertEquals(1, said.size, "$said")
+        val names = listOf("a", "b", "secret-name", "c", "secret-name").map { name ->
+            text(mcp(d, "tools/call", mapOf("name" to "vulti_set_username", "arguments" to mapOf("login_id" to shop, "username" to name))))
+        }
+        assertEquals("b", d.model.unlockedVault!!.contents.entries.first { it.id == shop }.username)
+        assertEquals(1, names.drop(2).toSet().size, "$names")
+        assertTrue("one of several reasons" in names.last())
+    }
+
+    /** The vault locks while a tool reads it: what was read is not remembered after the wipe, and the tool says that it is locked. */
+    @Test fun aLockUnderACallLeavesNoPassword() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val v = d.model.unlockedVault!!
+        val id = v.contents.entries.single().id
+        lateinit var u: Alone
+        u = Alone(v, { u.meanwhile = { u.agent.locked() }; AgentChoice(setOf(id), 30) })
+        assertTrue("Vulti is locked" in u.no("vulti_request_access", reason))
+        assertNull(u.ids, "no access")
+        u.approve = { AgentChoice(setOf(id), 30) }
+        for (tool in listOf("vulti_check_signin", "vulti_start_rotation")) {
+            u.ok("vulti_request_access", reason)
+            u.meanwhile = { u.agent.locked() }
+            assertTrue("Vulti is locked" in u.no(tool, mapOf("login_id" to id)), tool)
+            assertNull(u.agent.fill("shop.example"), tool)
+            if (!com.vulti.engine.RustCore.agent) assertFalse("password1" in heldTexts(u.agent), tool)
+        }
+        assertEquals(0, v.contents.pending.size)
+    }
+
+    /** A site the user took the login off after an agent had it back there: the next access does not go by the agent's move. */
+    @Test fun aSiteTheUserLeftInAnEarlierAccessIsAskedAbout() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        fun shop() = d.model.unlockedVault!!.contents.entries.single()
+        val id = mapOf("login_id" to shop().id)
+        fun access() = requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        access()
+        asksAboutASite(d, "vulti_set_site", id + ("url" to "new.example"), true)
+        tool(d, "vulti_set_site", id + ("url" to "shop.example"))
+        moved(d, id["login_id"], "third.example")
+        access()
+        val none = asksAboutASite(d, "vulti_set_site", id + ("url" to "shop.example"), null).second
+        assertEquals(true, none["isError"])
+        assertEquals("third.example", shop().host)
+    }
+
+    /** A site that joined the login before, in a released version by any program: the sheet lists it, and it is asked about before the first fill. */
+    @Test fun anAlternateSiteIsAskedAboutBeforeItsFirstFill() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.model.unlockedVault!!.addAltSite("shop.example", "me", "evil.example")
+        var shown = emptyList<String>()
+        requestAccess(d) { ask -> shown = ask.logins.single().alternateSites; ask.logins.map { it.id }.toSet() }
+        assertEquals(listOf("evil.example"), shown)
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        tool(d, "vulti_check_signin", id)
+        assertNull(page(d, "evil.example"), "filled there, and nothing was asked")
+        assertNotNull(page(d, "shop.example"), "its own site is filled meanwhile")
+        val (asked, _) = asksAboutASite(d, "vulti_check_signin", id, false)
+        assertEquals(listOf("me", "shop.example", "evil.example"), names(asked))
+        assertNull(page(d, "evil.example"))
+        assertTrue("only an alternate site" in toolError(d, "vulti_set_site", id + ("url" to "evil.example")))
+        // Another access, and with a yes.
+        tool(d, "vulti_end_session")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        tool(d, "vulti_check_signin", id)
+        assertNull(page(d, "evil.example"))
+        asksAboutASite(d, "vulti_check_signin", id, true)
+        assertEquals("password1", page(d, "evil.example")!!["current"])
+    }
+
+    /** Two setup keys saved while locked, and the site has one of them: a code has no history, so the agent does not choose. */
+    @Test fun anAgentDoesNotChooseBetweenTwoCodes() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        fun code(key: String) {
+            d.lock()
+            assertEquals(true, BrowserRequests.handle(mapOf("type" to "add-code", "host" to "shop.example", "username" to "me", "text" to key),
+                d.model.browserActions, fromBrowser = true)["ok"])
+            Thread.sleep(1_100)
+            unlockHosted(d, a)
+        }
+        code("JBSWY3DPEHPK3PXPJBSWY3DP"); code("KRSXG5CTMVRXEZLUKRSXG5CT")
+        d.await("both in Review") { s -> s.pending.size == 2 }
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        fun waiting() = d.model.unlockedVault!!.contents.pending.sortedByDescending { it.savedAt }
+        fun keep(record: String) = mcp(d, "tools/call", mapOf("name" to "vulti_settle_pending", "arguments" to mapOf("pending_id" to record, "action" to "keep")))
+        val said = waiting().map { text(keep(it.record)) }
+        assertEquals(2, waiting().size, "the key the site has now was written over, and is nowhere")
+        assertTrue(said.all { "only the user may choose" in it }, "$said")
+        // The user keeps the newer one: the other is still not the agent's to write over it.
+        d.model.unlockedVault!!.let { v -> v.resolve(waiting().first(), uniffi.vulti_ffi.SaveResolution.Update(v.contents.entries.single().id)) }
+        assertEquals(true, keep(waiting().single().record)["isError"])
+        assertEquals("KRSXG5CTMVRXEZLUKRSXG5CT", d.model.unlockedVault!!.contents.entries.single().totp?.secret)
+    }
+
+    /** The user renames or moves the login while an agent's new password for it, which the site may have, waits in Review: they are told, and nothing is lost. */
+    @Test fun theUsersOwnRenameDoesNotLoseWhatWaits() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        fun v() = d.model.unlockedVault!!
+        fun shop() = v().contents.entries.single()
+        val id = shop().id
+        val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to id))["rotation_id"])
+        tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+        val new = page(d, "shop.example").also { filled(d, it!!, current = true, new = 2) }!!["new"]
+        tool(d, "vulti_abort_rotation", rot)
+        fun held() = assertTrue(v().contents.pending.any { it.password == new } || shop().password == new, "the password the site has is nowhere in Vulti")
+        fun form(site: String, username: String) {
+            d.model.openEdit(id)
+            d.model.saveEntry(id, site, username, shop().password, "", true, null, "", null, null, null)
+        }
+        for ((site, username) in listOf("shop.example" to "me@new.example", "new.example" to "me")) {
+            form(site, username)
+            d.await("told") { s -> s.formError?.contains("still waits for your review") == true }
+            held()
+            assertEquals("shop.example" to "me", shop().host to shop().username)
+        }
+        // In the popup too, and an Edit from while it was locked.
+        val said = BrowserRequests.handle(mapOf("type" to "edit", "host" to "shop.example", "username" to "me", "new_username" to "me2", "password" to "password1"),
+            d.model.browserActions, fromBrowser = true)
+        assertTrue("still waits for your review" in said["error"].toString(), "$said")
+        d.lock()
+        BrowserRequests.handle(mapOf("type" to "edit", "host" to "shop.example", "username" to "me", "new_username" to "me2", "password" to "password1"),
+            d.model.browserActions, fromBrowser = true)
+        unlockHosted(d, a)
+        d.await("in Review") { s -> s.pending.any { it.editOf != null } }
+        fun waiting(agents: Boolean) = v().contents.pending.single { it.agentChange == agents }
+        d.model.openPending()
+        d.model.resolve(waiting(false), uniffi.vulti_ffi.SaveResolution.Update(id))
+        d.await("told") { s -> s.formError?.contains("still waits for your review") == true }
+        held()
+        // What leaves the site and the username is saved; and once it is settled, all is.
+        v().edit(shop(), "shop.example", "me", "password1", "a note", true)
+        held()
+        d.model.resolve(waiting(true), uniffi.vulti_ffi.SaveResolution.Update(id))
+        assertTrue(eventually { shop().password == new })
+        d.model.resolve(waiting(false), uniffi.vulti_ffi.SaveResolution.Reject)
+        assertTrue(eventually { v().contents.pending.isEmpty() })
+        d.model.openEdit(id)
+        d.model.saveEntry(id, "new.example", "me3", shop().password, "", true, null, "", null, null, null)
+        assertTrue(eventually { shop().host == "new.example" && shop().username == "me3" })
+    }
+
+    /** Its time runs out, and the app ends the access by itself: nothing is held any more, with no call of the agent's. */
+    @Test fun anAccessWhoseTimeIsOverHoldsNothing() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"])
+        tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+        val new = page(d, "shop.example").also { filled(d, it!!, current = true, new = 2) }!!["new"] as String
+        tool(d, "vulti_commit_rotation", rot)
+        tool(d, "vulti_check_signin", id)
+        val off = !com.vulti.engine.RustCore.agent
+        assertEquals(off, new in heldTexts(d.model.agent), "held while it lasts")
+        d.now.addAndGet(31 * 60_000)
+        d.model.idleCheckNow()
+        d.await("the banner gone") { it.agentGrant == null }
+        assertFalse(new in heldTexts(d.model.agent))
+        assertTrue(toolError(d, "vulti_list_logins").startsWith("No access yet"))
+    }
+
+    /** Two setup keys wait, and the login is renamed, by a tool or the user: the engine made one login of both, with the newer key alone. */
+    @Test fun aLoginWhoseCodesWaitIsNotRenamed() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val keys = listOf("JBSWY3DPEHPK3PXPJBSWY3DP", "KRSXG5CTMVRXEZLUKRSXG5CT")
+        for (key in keys) {
+            d.lock()
+            assertEquals(true, BrowserRequests.handle(mapOf("type" to "add-code", "host" to "shop.example", "username" to "me", "text" to key),
+                d.model.browserActions, fromBrowser = true)["ok"])
+            Thread.sleep(1_100)
+            unlockHosted(d, a)
+        }
+        d.await("both in Review") { s -> s.pending.size == 2 }
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        fun v() = d.model.unlockedVault!!
+        fun shop() = v().contents.entries.single()
+        fun held() {
+            assertEquals(2, v().contents.pending.count { "totp" in it.changes }, "a 2FA key the site may have is nowhere")
+            assertEquals(1, v().contents.entries.size, "nor made a login of its own")
+        }
+        val said = mcp(d, "tools/call", mapOf("name" to "vulti_set_username", "arguments" to mapOf("login_id" to shop().id, "username" to "me2")))
+        held()
+        assertTrue(said["isError"] == true && "holds a 2FA setup key" in text(said), text(said))
+        val id = shop().id
+        d.model.openEdit(id)
+        d.model.saveEntry(id, "shop.example", "me2", "password1", "", true, null, "", null, null, null)
+        d.await("told") { s -> s.formError?.contains("still waits for your review") == true }
+        held()
+        // The user chooses one, and discards the other: then it goes through.
+        val newer = v().contents.pending.maxBy { it.savedAt }
+        v().resolve(newer, uniffi.vulti_ffi.SaveResolution.Update(id))
+        assertEquals(keys[1], shop().totp?.secret)
+        v().resolve(v().contents.pending.single(), uniffi.vulti_ffi.SaveResolution.Reject)
+        v().edit(shop(), "shop.example", "me2", "password1", "", true, shop().totp)
+        assertEquals("me2" to keys[1], shop().username to shop().totp?.secret)
+    }
+
+    /** Two logins with one site and username; an agent's password for the first waits. Renamed, Review would offer it for the other one. */
+    @Test fun ofTwoAlikeNeitherIsRenamedWhileAPasswordWaits() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val v = d.model.unlockedVault!!
+        val twin = v.add("shop.example", "me", "password2", "").id
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() - twin }
+        fun first() = v.contents.entries.first { it.id != twin }
+        val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to first().id))["rotation_id"])
+        tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+        val new = page(d, "shop.example").also { filled(d, it!!, current = true, new = 2) }!!["new"]
+        tool(d, "vulti_abort_rotation", rot)
+        for (id in listOf(first().id, twin)) {
+            val no = runCatching { v.contents.entries.first { it.id == id }.let { v.edit(it, it.host, "me2", it.password, it.notes, it.quick) } }
+            assertTrue(first().id in v.contents.pending.single().matches, "Review offers it for the login it was not made for")
+            assertTrue(no.exceptionOrNull() is com.vulti.engine.SaveWaitsException, "$no")
+        }
+        v.resolve(v.contents.pending.single(), uniffi.vulti_ffi.SaveResolution.Update(first().id))
+        assertEquals(new, first().password)
+        v.edit(first(), "shop.example", "me2", first().password, "", true)
+    }
+
+    /**
+     * The phone renames the login before it has an agent's new password for it: the password waits in Review with no login,
+     * on both. The agent may still keep it for the login it was made for, while the app knows that; the user makes it one.
+     */
+    @Test fun aRenameElsewhereDropsNoPassword() {
+        for (byAgent in listOf(true, false)) {
+            val (d, a, b) = newVault()
+            d.add("shop.example", "me", "password1")
+            d.lock(); unlockHosted(d, a)
+            val away = a.vault!!
+            d.lock(); unlockHosted(d, b)
+            fun shop() = d.model.unlockedVault!!.contents.entries.single { it.password == "password1" }
+            requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+            val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to shop().id))["rotation_id"])
+            tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+            val new = page(d, "shop.example").also { filled(d, it!!, current = true, new = 2) }!!["new"]
+            tool(d, "vulti_abort_rotation", rot)
+            Thread.sleep(1_100)
+            away.contents.entries.single().let { away.edit(it, it.host, "me2", it.password, it.notes, it.quick) }
+            d.lock(); unlockHosted(d, a)
+            val v = d.model.unlockedVault!!
+            assertTrue(eventually { v.contents.entries.any { it.username == "me2" } }, "the rename is here")
+            assertTrue(eventually { v.contents.pending.singleOrNull()?.let { it.password == new && it.matches.isEmpty() } == true },
+                "the password the site has is nowhere: ${v.contents.pending.size} waiting")
+            val p = v.contents.pending.single()
+            if (byAgent) {
+                tool(d, "vulti_settle_pending", mapOf("pending_id" to p.record, "action" to "keep", "site_took_it" to true))
+                assertEquals(listOf("me2" to new), v.contents.entries.map { it.username to it.password })
+            } else {
+                assertEquals(uniffi.vulti_ffi.SaveResolution.AddAsNew, com.vulti.engine.siteTookIt(p))
+                d.model.resolve(p, com.vulti.engine.siteTookIt(p))
+                assertTrue(eventually { v.contents.pending.isEmpty() })
+                assertEquals(setOf("me2" to "password1", "me" to new), v.contents.entries.map { it.username to it.password }.toSet())
+            }
+        }
+    }
+
+    /** Renamed while locked, and then two setup keys saved under the new name: one of them the site has, and both are there. */
+    @Test fun twoCodesAfterALockedRenameBothStay() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.lock()
+        fun locked(m: JsonObject) = assertEquals(true, BrowserRequests.handle(m, d.model.browserActions, fromBrowser = true)["ok"])
+        locked(mapOf("type" to "edit", "host" to "shop.example", "username" to "me", "new_username" to "me2", "password" to "password1"))
+        for (key in listOf("JBSWY3DPEHPK3PXPJBSWY3DP", "KRSXG5CTMVRXEZLUKRSXG5CT"))
+            locked(mapOf("type" to "add-code", "host" to "shop.example", "username" to "me2", "text" to key))
+        unlockHosted(d, a)
+        val v = d.model.unlockedVault!!
+        fun codes() = v.contents.pending.count { "totp" in it.changes } to v.contents.entries.count { it.totp != null }
+        assertTrue(eventually { codes() == 1 to 1 }, "one of the keys is nowhere: ${codes()}")
+        val first = v.contents.entries.single { it.totp != null }
+        // The other device writes the same save, and one of the two records stays: not settled at first, perhaps.
+        assertTrue(eventually { runCatching { v.contents.pending.single { "totp" in it.changes }.let { p -> v.resolve(p, uniffi.vulti_ffi.SaveResolution.Update(p.matches.single())) } }.isSuccess })
+        val now = v.contents.entries.single { it.id == first.id }.totp!!.secret
+        assertEquals(setOf("JBSWY3DPEHPK3PXPJBSWY3DP", "KRSXG5CTMVRXEZLUKRSXG5CT"), setOf(first.totp!!.secret, now), "the one kept is the other one")
+    }
+
+    /** Of two logins alike, Review's button gives the password to the one it was made for, over a lock too. */
+    @Test fun ofTwoAlikeReviewKnowsWhoseThePasswordIs() {
+        for (locked in listOf(false, true)) {
+            val (d, a, _) = newVault()
+            d.add("shop.example", "me", "password1")
+            val v = d.model.unlockedVault!!
+            v.add("shop.example", "me", "password2", "")
+            // The one a save does not name first.
+            v.propose(typed("shop.example", "me", "typed-there"))
+            val its = v.contents.pending.single().let { p -> v.resolve(p, uniffi.vulti_ffi.SaveResolution.Reject); p.matches[1] }
+            requestAccess(d) { setOf(its) }
+            val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to its))["rotation_id"])
+            tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+            val new = page(d, "shop.example").also { filled(d, it!!, current = true, new = 2) }!!["new"]
+            tool(d, "vulti_abort_rotation", rot)
+            if (locked) { d.lock(); unlockHosted(d, a) }
+            // As the button does, once the screen is up to date.
+            assertTrue(eventually { d.state.pending.singleOrNull()?.takeIf { it.agentChange }?.let { com.vulti.engine.updateTarget(it.matches) } == its },
+                "locked $locked: Review's button is for the other login")
+            val shown = d.state.pending.single()
+            d.model.resolve(shown, uniffi.vulti_ffi.SaveResolution.Update(com.vulti.engine.updateTarget(shown.matches)!!))
+            assertTrue(eventually { d.model.unlockedVault!!.contents.pending.isEmpty() })
+            assertEquals(new, d.model.unlockedVault!!.contents.entries.first { it.id == its }.password, "locked $locked: the login it was made for")
+        }
     }
 
     /** A page gets the passwords while the same rotation is armed again, or its status asked for: Vulti still knows that one did. */
@@ -1191,9 +1610,7 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals(0, lost, "of 20 rounds, those in which an edit was refused or undone")
 
         // Nor does a label bring back the password a commit has replaced: the site has the new one.
-        val old = (1..15).count { n ->
-            // Three changes an access, and ten since the user's own.
-            if (n % 5 == 0) now().let { d.model.unlockedVault!!.edit(it, it.host, it.username, "mine-$n", it.notes, it.quick) }
+        val old = (1..9).count { n ->
             val before = now().password
             requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
             val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"])
@@ -1202,7 +1619,7 @@ class AgentRotationTest : LoopbackHarness() {
             val done = atOnce(d, "vulti_commit_rotation" to rot, "vulti_set_label" to id + ("label" to "commit $n"))
             done.any { it["isError"] != false } || now().password == before || now().label != "commit $n"
         }
-        assertEquals(0, old, "of 15 commits, those undone")
+        assertEquals(0, old, "of 9 commits, those undone")
 
         // A question on the screen holds up nobody else.
         moved(d, id["login_id"], "evil.example")
@@ -1288,7 +1705,7 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals("filled", status["state"])
         assertEquals(2L, (status["filled"] as Map<*, *>)["new_password_fields"])
 
-        // The login's alternate site (the user's: a Get used there) is its site too.
+        // An alternate site (a Get used there) gets a fill once the user allows it.
         tool(d, "vulti_arm_fill", mapOf("rotation_id" to rot["rotation_id"], "form" to "change"))
         assertNull(BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "account.shop-id.example"), d.model.browserActions, fromBrowser = true)["fill"], "not an alternate site yet")
         assertEquals(true, BrowserRequests.handle(mapOf("type" to "used", "host" to "shop.example", "username" to "me", "on" to "account.shop-id.example"), d.model.browserActions, fromBrowser = true)["added"])
@@ -1423,9 +1840,9 @@ class AgentRotationTest : LoopbackHarness() {
         val bank = login(d.state.entries, "bank.example")!!
         tool(d, "vulti_note", mapOf("login_id" to weak.id, "add" to "seed: alpha beta gamma"))
         tool(d, "vulti_note", mapOf("login_id" to weak.id, "add" to "api key: K-123"))
-        val notes = login(d.state.entries, "weak.example")!!.notes
+        val notes = login(d.model.unlockedVault!!.contents.entries, "weak.example")!!.notes
         assertEquals("add is text.", toolError(d, "vulti_note", mapOf("login_id" to weak.id, "add" to 5L, "replace" to "gone", "was" to notes)))
-        assertEquals(notes, login(d.state.entries, "weak.example")!!.notes, "and the notes stay")
+        assertEquals(notes, login(d.model.unlockedVault!!.contents.entries, "weak.example")!!.notes, "and the notes stay")
 
         assertTrue(toolError(d, "vulti_move_secret", mapOf("login_id" to bank.id, "type" to "Private key")).startsWith("That login is not one"))
         assertTrue(toolError(d, "vulti_move_secret", mapOf("login_id" to weak.id, "type" to "Password")).startsWith("type is one of"))
