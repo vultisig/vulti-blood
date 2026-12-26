@@ -1,3 +1,102 @@
+**Verdict on `238cb8f`, `vulti-wip/align-agent-round3` (2026-12-26): fit to merge privately. Not fit to ship yet: one cure has a way round it (G, medium), and none of the Swift has been compiled. No HIGH.**
+
+# Part three, 2026-12-26: round three, `6d59c64..238cb8f`
+
+Reviewed commit: `238cb8f`, still the tip when I finished. Linux, **all Swift read, not run**. Parts one and two are below, unchanged.
+
+## Findings A to F, attacked again (desktop on and off, the same on both)
+
+| | At `238cb8f` |
+|---|---|
+| A, other logins told of | **Closed for sites:** 200 tried under the access sheet, 0 told, 0 questions. A yes to a taken site is refused with no reason and counted, at most 3 times. **What is left:** three tries at a username on the login's own site, for each login and access, as SPEC says |
+| B, alternate sites | **Closed:** every one is asked about in each access, and the sheet lists them. 4,000 random sessions with sites added and moved by a sync, armed rotations, locks and new accesses: no fill on another site without a yes |
+| C, the user's rename or move | **Closed on a device that has the save.** Open on one that has not synced yet: H |
+| D, two 2FA keys | Closed for keeping them. **A rename gets round it: G** |
+| E, a lock under a call | Closed (the branch's tests; noticed when taken out). The app locks the tools once more after the vault is gone |
+| F, the user's own password after a lock; a site left earlier | Closed |
+
+## New findings
+
+### G. MEDIUM. With two 2FA keys waiting, a tool's rename drops one of them
+**Where:** core `none_waits`, Kotlin off `noneWaits`, Swift off the same (read): they look only for an agent's *password*. The engine's part is `accepted_together` in `sync.rs`.
+
+1. Two setup keys saved while locked wait as two Edits. Keeping one is refused now: "only the user may choose".
+2. The agent calls `vulti_set_username`. It goes through, with no question.
+3. The Edits then have no login. The engine makes one new login of both, **with the newer key only. The older one is nowhere.** Review is empty, and the user was asked nothing.
+
+- If the site has the older one (the second setup was not finished), the user is locked out.
+- With one key waiting nothing is lost, but the same thing happens without Review: a second login appears, with the key and the old password.
+- The user's own rename does the same. **In `release-26.8` too** (run, both).
+
+**Reproduce:** `rev3eAToolsRenameWithTwoCodes`, `rev3eTheUsersRenameWithTwoCodes`.
+**Direction:** let an Edit that waits hold the site and username as an agent's password does, for the tools and in `keepsAgentSaves`.
+
+### H. LOW-MEDIUM. The block on a rename does not reach a device that has not synced
+The phone has not seen the save yet; the user renames there; after the next sync the save is dropped on every device. SPEC names only older versions. This happens with two devices that both have the new version.
+**Reproduce:** `r3e_a_rename_on_a_device_that_has_not_synced` (engine). **Direction:** only the engine can close it: keep an agent's save that has no login in Review. Until all devices have that, an older one still drops it. At the least, SPEC should say it.
+
+### I. LOW, together
+- **Deleting a login drops the agent's password that waits for it, without a word.** Delete itself goes through, as it should. A line in the question would do.
+- **Two logins alike:** a password made for the first waits; the user renames the first, which is let through; Review then offers it for the second (`rev3eTwoAlike`). The old one stays in the history.
+
+## Can an agent wedge the user with the new block?
+
+**It can be a nuisance, not a wedge.** Run, on and off:
+
+- A rotation that no page has seen blocks the rename too. An agent that begins a new one each time the user discards the last held it off 10 times of 10.
+- **What ends it:** Discard in Review with the agent quiet; or End, after which the rename goes through at once. If a page had the password, End leaves it in Review and the block stays until the user settles it there. Both buttons are offered.
+- Notes, password, label and delete are never blocked.
+- The text says "the site may already have it" also when no page did. Harmless.
+
+## The other questions
+
+- **The login's own site:** filled with no question, as before. The sheet shows it.
+- **Timing (A):** the look at other logins comes after the user's yes, so there is nothing to time before it. Not measured.
+- **Other tools (A):** `reused` still says that an allowed login shares its password with some other login. That is by design and was so before.
+- **History:** as in part two. 25 of 106,538 steps lost the user's last password, each after a sync conflict and several accesses; one earlier than the last goes after ten changes. The owner has not decided on that.
+- **Finding 7,** the sheet without end: still open.
+
+## `release-26.8`: what it has, and what a fix there would be
+
+By my runs on it: findings 1, 2, 3 and 5, C, D and G. By reading: `vulti_set_site` moves a login to any address there with no question at all, and it is then filled there. That is the first thing this branch was made for.
+
+None of the cures applies to it as it is: I tried six of the commits, and each has conflicts in the code. There is no Rust there, so only Kotlin and Swift. In this order:
+
+| | Change | Size |
+|---|---|---|
+| 1 | `on` only from a relay a browser started (`954da99`) | one line in each `BrowserBridge`; the check is there for `agent-fill` already |
+| 2 | Before `vulti_set_site` moves a login: ask, or refuse until there is a question to ask | refusing is a few lines; asking needs the sheet and its words |
+| 3 | `keepsAgentSaves` in `VaultSession` (`23a4310`), with G's cure in it | one function, called at edit, save and resolve. The Kotlin tools save through `edit`, so it closes 2 and C at once |
+| 4 | An agent discards nothing in Review, and keeps no Edit with a 2FA key | a few lines in `settlePending` |
+| 5 | No tool gives a login another one's site and username | one check |
+| 6 | At most three changes in an access; `agent-filled` only from a browser's relay | a few lines each |
+
+**If only one thing can go out, it is 1 and 2 together:** they are the ones where a password leaves for another site. The rest are losses. Turning the agent tools off in a point release closes all but 1 and the user's own renames.
+
+## What was run
+
+| | Result |
+|---|---|
+| core `agent_tools` with mine | 103 passed, 4 failed: the username tries (A), the history (2), finding 7 |
+| engine, `agent_review_3.rs` | 3 failed: C (2, the engine as before) and H |
+| desktop, three agent classes, off and on | 100 tests each: the branch's 75 pass; of my 25, **3 failed: G (2), I** |
+| `release-26.8`, G | 2 of 2 failed |
+| this round's checks taken out, core | 9 of 10 noticed. Not: "two of one second, no telling" in `set_since` |
+
+One of my checks was wrong in the first run: it "renamed" a login to the name it had. The wedge numbers are from after I mended it.
+
+**Not run:** any Swift; a real browser; Windows; Android's screens, which changed; the full suites; clippy; the harness.
+
+## Before it ships
+
+1. G, with its test.
+2. The Swift of all three rounds: compile, `--agent` on and off, and by hand the two sheets, the blocked rename and the list of alternate sites.
+3. The owner's word on the history, finding 7 and H.
+
+Patches: `core-238cb8f.patch`, `desktop-238cb8f.patch`, `desktop-release-26.8.patch`.
+
+---
+
 **Verdict on `6d59c64` (2026-12-26): fit to merge privately for integration; not fit to ship yet. Both HIGH findings are closed. Open: the cure for finding 5 lets an agent find out which sites the user has logins on (A), and four older or left-over holes (B to E).**
 
 # Part two, 2026-12-26: the delta `3f9efa1..6d59c64`

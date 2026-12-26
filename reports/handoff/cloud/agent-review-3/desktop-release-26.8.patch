@@ -1,8 +1,8 @@
 diff --git a/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt b/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
-index 0268dbb..ff3c7d3 100644
+index 0268dbb..12f5500 100644
 --- a/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
 +++ b/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
-@@ -461,4 +461,224 @@ class AgentRotationTest : LoopbackHarness() {
+@@ -461,4 +461,250 @@ class AgentRotationTest : LoopbackHarness() {
          assertNull(d.await("the banner is gone") { it.agentGrant == null }.agentGrant)
          lockBoth(d, a)
      }
@@ -225,5 +225,31 @@ index 0268dbb..ff3c7d3 100644
 +        }
 +        val now = held()
 +        assertTrue(now.first > 0 || now.second == "KRSXG5CTMVRXEZLUKRSXG5CT", "the key the site has now was written over, and is nowhere")
++    }
++
++    private fun code(d: Desk, a: Phone, key: String) {
++        d.lock()
++        assertEquals(true, BrowserRequests.handle(mapOf("type" to "add-code", "host" to "shop.example", "username" to "me", "text" to key), d.model.browserActions, fromBrowser = true)["ok"])
++        Thread.sleep(1_100)
++        unlockHosted(d, a)
++    }
++
++    /** Two setup keys wait, and "only the user chooses". A tool renames the login: neither has a login any more, and the engine makes one of both, with one key. */
++    private fun twoCodes(name: String, change: (Desk, String) -> Unit) {
++        val (d, a, _) = newVault()
++        d.add("shop.example", "me", "password1")
++        code(d, a, "JBSWY3DPEHPK3PXPJBSWY3DP"); code(d, a, "KRSXG5CTMVRXEZLUKRSXG5CT")
++        d.await("both in Review") { s -> s.pending.size == 2 }
++        requestAccess(d, ::ids)
++        change(d, login(d.state.entries, "shop.example")!!.id)
++        val c = d.model.unlockedVault!!.contents
++        val held = c.entries.count { !it.deleted && it.totp != null } + c.pending.size
++        println("REV3E $name with two keys waiting: waiting ${c.pending.size}, logins ${c.entries.count { !it.deleted }}, with a key ${c.entries.count { !it.deleted && it.totp != null }}")
++        assertEquals(2, held, "$name: a key only the user may choose between is nowhere")
++    }
++    @Test fun rev3eAToolsRenameWithTwoCodes() = twoCodes("vulti_set_username") { d, id -> println("REV3E refused: " + mcp(d, "tools/call", mapOf("name" to "vulti_set_username", "arguments" to mapOf("login_id" to id, "username" to "me2")))["isError"]) }
++    @Test fun rev3eTheUsersRenameWithTwoCodes() = twoCodes("the user's rename") { d, id ->
++        val v = d.model.unlockedVault!!
++        println("REV3E refused: " + runCatching { v.contents.entries.first { it.id == id }.let { v.edit(it, it.host, "me2", it.password, it.notes, it.quick) } }.isFailure)
 +    }
  }
