@@ -20,11 +20,11 @@ rules, and neither does any later entry.
 
 ## Entries
 
-**Warning, 2026-12-26 18:56 UTC: do not edit items with the Blood screens
-app (`blood/ui_app`) yet, not even in a test vault you want to keep.** Since
-`49025237` a form can store a secret of several lines without its line
-breaks, or drop one longer than 1,024 bytes. Being mended; this note goes
-when it is. The Swift-screens experiment app is not affected.
+**Note (19:40 UTC): the Blood screens app (`blood/ui_app`) must be built
+from main at `cedcc5d5` or later.** Between `49025237` and that commit a
+form could shorten a stored secret of several lines or over 1,024 bytes.
+From `cedcc5d5` on such a value is read-only in its form and is saved
+whole; throw away any test vault edited with a build in between.
 
 1. **Shell probes again**, main at `ce68b7a3` or later (your three faults
    are mended). Rebuild; `mac/ui-shell/commands.sh` and `build.sh`'s seven
