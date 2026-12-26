@@ -591,3 +591,42 @@ key handling, waits for the owner.
 (harness, typechecks); the five importer commits' Swift, the fifth's test
 is Apple-only; agent tools round two's Swift, and by hand: press on a grey
 Allow, release when live; press Return when the access sheet appears.
+
+## Cloud state, 2026-12-26 05:10 UTC (coordinating session)
+
+Decisions 17 to 20 are in `reports/decisions.md`. Nothing below was run on
+a Mac.
+
+**Vulti**
+- `align-core` 3f6bfc16, unmoved. Public: `align-rules` 1cc7274 (a CSV
+  export commit is being made, decision 17), six `harden-*` as before.
+- Private `vulti-wip/align-agent` 6d59c64: third review's delta says fit to
+  merge privately, NOT fit to ship (`cloud/agent-review-3.md`, top part).
+  Stays at 6d59c64.
+- `vulti-wip/align-agent-delete-r4` dd5e5c6: suites running.
+- `vulti-wip/align-agent-round3` (to come): review findings A, E, F and,
+  by decision 18, B, C, D. Then a review of it.
+- Step 4: `vulti-wip/merge-1` being made and tested
+  (`cloud/merge.md` to come). Bindings need macOS.
+- Rust nonce on the stack: `reports/crypto/rust-nonce-residue/vulti-stack.patch`,
+  for the owner and a cryptographer, applied nowhere.
+
+**Blood**
+- `reports/crypto/CLOSING.md` corrected: the OLDER ports were compared with
+  older Rust commits. They are being brought to 3f6bfc16 (decision 19);
+  `totp` and the new `blood/psl` are done.
+- Mac interface, by reading: `reports/mac/` (294 calls; first slice runs on
+  Linux; all Swift uncompiled). `std.hot` handles work on 0.0.22
+  (`mac/probes/handles`), so state can stay inside Blood.
+- Upstream: `reports/mac/ecosystem.md`; the 0.0.22 loop miscompile touches
+  no port (`reports/crypto/miscompile-4872.md`). The fork is being moved to
+  upstream 0.0.23 (decision 20; `reports/fork/upstream-0.0.23.md` to come).
+
+**Needs a Mac, added today**
+- Finding 4's cure (6d59c64): the Swift that ends access at launch and
+  deletes what an earlier version kept; never compiled.
+- Round 3's B, C, D in the old Swift path.
+- `scripts/build-bindings.sh` on `vulti-wip/merge-1`.
+- `reports/mac/first-pass.md`, "Needs a Mac": the macOS archive, the C test,
+  the Swift package's first compile.
+- The nonce patch on arm64 macOS; where released apps sign passkeys.
