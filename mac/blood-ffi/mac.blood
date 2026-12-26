@@ -14,8 +14,8 @@ const MALFORMED: u8 = 1
 const NEEDS_SECOND_DEVICE: u8 = 2
 const OTHER: u8 = 3
 
-/// With mac.toml's functions, types and meanings: goes up when one changes.
-const INTERFACE: u32 = 1
+/// With the schema's functions, types and meanings: goes up when one changes.
+const INTERFACE: u32 = 2
 
 @export("vb_mac_interface_version")
 pub fn vb_mac_interface_version(mut out: [u8]) -> i32 {

@@ -4,7 +4,7 @@ import XCTest
 
 final class KnownAnswers: XCTestCase {
     func testInterface() throws {
-        XCTAssertEqual(try VBMac.interfaceVersion(), 1)
+        XCTAssertEqual(try VBMac.interfaceVersion(), 2)
     }
 
     /// RFC 6238's secret, at 59 seconds: 94287082.
@@ -39,5 +39,18 @@ final class KnownAnswers: XCTestCase {
         // The start of SHA-1("password").
         XCTAssertEqual(try VBMac.breachPrefixes(entries: [login("a", "password")]), ["5BAA6"])
         XCTAssertNil(try VBMac.changePasswordUrl(host: ""))
+    }
+
+    func testFiles() throws {
+        XCTAssertEqual(try VBMac.folderPath(folder: "  Taxes / /2025/"), "Taxes/2025")
+        XCTAssertEqual(try VBMac.fileBlobId(blob: Data()), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+        let file = Data("made up".utf8), sealed = try VBMac.sealFile(plaintext: file)
+        XCTAssertEqual(sealed.blob.count, file.count + 40)
+        var ref = VBMac.FileRef(label: "", name: "", mime: "", size: UInt64(file.count), blob: sealed.blobId, key: sealed.key, folder: "")
+        XCTAssertEqual(try VBMac.openFile(file: ref, blob: sealed.blob), file)
+        ref.size += 1
+        XCTAssertThrowsError(try VBMac.openFile(file: ref, blob: sealed.blob)) {
+            XCTAssertEqual($0 as? VBMac.MacError, .other(reason: "decryption failed"))
+        }
     }
 }

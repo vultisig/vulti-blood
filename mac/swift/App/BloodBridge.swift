@@ -1,0 +1,319 @@
+// Written by mac/swift/App/bridge.py. Do not edit. NEVER COMPILED (../README.md).
+//
+// 37 of vulti-ffi's functions under their own names, answered by Blood; BloodCore.swift says
+// what happens when a call fails, and has the functions that are not one to one.
+// The conversions copy every field; a String or Data they make cannot be wiped.
+#if VULTI_BLOOD
+import Foundation
+
+public func defaultPasswordStyle() -> PasswordStyle {
+    BloodCore.answer("defaultPasswordStyle", { try toApp(VBMac.defaultPasswordStyle()) }, orElse: { rustDefaultPasswordStyle() })
+}
+
+public func generatePassword(style: PasswordStyle) throws -> String {
+    try BloodCore.answer("generatePassword", { try VBMac.generatePassword(style: toBlood(style)) }, else: { try rustGeneratePassword(style: style) })
+}
+
+public func passwordStrength(style: PasswordStyle) -> String {
+    BloodCore.answer("passwordStrength", { try VBMac.passwordStrength(style: toBlood(style)) }, orElse: { rustPasswordStrength(style: style) })
+}
+
+public func parseOtpauth(uri: String) throws -> Totp {
+    try BloodCore.answer("parseOtpauth", { try toApp(VBMac.parseOtpauth(uri: uri)) }, else: { try rustParseOtpauth(uri: uri) })
+}
+
+public func totpFromSecret(secret: String, issuer: String, account: String) throws -> Totp {
+    try BloodCore.answer("totpFromSecret", { try toApp(VBMac.totpFromSecret(secret: secret, issuer: issuer, account: account)) }, else: { try rustTotpFromSecret(secret: secret, issuer: issuer, account: account) })
+}
+
+public func totpFixedValue(value: String) -> Totp? {
+    BloodCore.answer("totpFixedValue", { try VBMac.totpFixedValue(value: value).map { toApp($0) } }, orElse: { rustTotpFixedValue(value: value) })
+}
+
+public func totpJoin(mine: Totp, theirs: Totp) throws -> Totp {
+    try BloodCore.answer("totpJoin", { try toApp(VBMac.totpJoin(mine: toBlood(mine), theirs: toBlood(theirs))) }, else: { try rustTotpJoin(mine: mine, theirs: theirs) })
+}
+
+public func totpCode(totp: Totp, unixSeconds: UInt64) throws -> TotpCode {
+    try BloodCore.answer("totpCode", { try toApp(VBMac.totpCode(totp: toBlood(totp), unixSeconds: unixSeconds)) }, else: { try rustTotpCode(totp: totp, unixSeconds: unixSeconds) })
+}
+
+public func changePasswordUrl(host: String) -> String? {
+    BloodCore.answer("changePasswordUrl", { try VBMac.changePasswordUrl(host: host) }, orElse: { rustChangePasswordUrl(host: host) })
+}
+
+public func loginLabels() -> [String] {
+    BloodCore.answer("loginLabels", { try VBMac.loginLabels() }, orElse: { rustLoginLabels() })
+}
+
+public func loginLabelName(label: String) -> String {
+    BloodCore.answer("loginLabelName", { try VBMac.loginLabelName(label: label) }, orElse: { rustLoginLabelName(label: label) })
+}
+
+public func cleanLabel(text: String) -> String? {
+    BloodCore.answer("cleanLabel", { try VBMac.cleanLabel(text: text) }, orElse: { rustCleanLabel(text: text) })
+}
+
+public func labelMenu(inUse: [String]) -> [String] {
+    BloodCore.answer("labelMenu", { try VBMac.labelMenu(inUse: inUse) }, orElse: { rustLabelMenu(inUse: inUse) })
+}
+
+public func secondFactorMethods() -> [String] {
+    BloodCore.answer("secondFactorMethods", { try VBMac.secondFactorMethods() }, orElse: { rustSecondFactorMethods() })
+}
+
+public func secondFactorLabel(method: String) -> String {
+    BloodCore.answer("secondFactorLabel", { try VBMac.secondFactorLabel(method: method) }, orElse: { rustSecondFactorLabel(method: method) })
+}
+
+public func cleanAltHosts(host: String, alt: [String]) -> [String] {
+    BloodCore.answer("cleanAltHosts", { try VBMac.cleanAltHosts(host: host, alt: alt) }, orElse: { rustCleanAltHosts(host: host, alt: alt) })
+}
+
+public func withNoteLine(notes: String, line: String) -> String {
+    BloodCore.answer("withNoteLine", { try VBMac.withNoteLine(notes: notes, line: line) }, orElse: { rustWithNoteLine(notes: notes, line: line) })
+}
+
+public func withPasswordHistory(previous: Entry, edited: Entry, now: UInt64) -> Entry {
+    BloodCore.answer("withPasswordHistory", { try toApp(VBMac.withPasswordHistory(previous: toBlood(previous), edited: toBlood(edited), now: now)) }, orElse: { rustWithPasswordHistory(previous: previous, edited: edited, now: now) })
+}
+
+public func usesEntry(device: UInt8, usage: [UsageRecord], own: [RecentUse], at: UInt64) -> Entry? {
+    BloodCore.answer("usesEntry", { try VBMac.usesEntry(device: device, usage: usage.map { toBlood($0) }, own: own.map { toBlood($0) }, at: at).map { toApp($0) } }, orElse: { rustUsesEntry(device: device, usage: usage, own: own, at: at) })
+}
+
+public func entryUsage(usage: [UsageRecord], id: String, now: UInt64) -> EntryUsage {
+    BloodCore.answer("entryUsage", { try toApp(VBMac.entryUsage(usage: usage.map { toBlood($0) }, id: id, now: now)) }, orElse: { rustEntryUsage(usage: usage, id: id, now: now) })
+}
+
+public func recentEntry(device: UInt8, uses: [RecentUse], at: UInt64) throws -> Entry {
+    try BloodCore.answer("recentEntry", { try toApp(VBMac.recentEntry(device: device, uses: uses.map { toBlood($0) }, at: at)) }, else: { try rustRecentEntry(device: device, uses: uses, at: at) })
+}
+
+public func sealFile(plaintext: Data) throws -> SealedFile {
+    try BloodCore.answer("sealFile", { try toApp(VBMac.sealFile(plaintext: plaintext)) }, else: { try rustSealFile(plaintext: plaintext) })
+}
+
+public func openFile(file: FileRef, blob: Data) throws -> Data {
+    try BloodCore.answer("openFile", { try VBMac.openFile(file: toBlood(file), blob: blob) }, else: { try rustOpenFile(file: file, blob: blob) })
+}
+
+public func folderPath(folder: String) -> String {
+    BloodCore.answer("folderPath", { try VBMac.folderPath(folder: folder) }, orElse: { rustFolderPath(folder: folder) })
+}
+
+public func fileBlobId(blob: Data) -> String {
+    BloodCore.answer("fileBlobId", { try VBMac.fileBlobId(blob: blob) }, orElse: { rustFileBlobId(blob: blob) })
+}
+
+public func isFileBlobId(id: String) -> Bool {
+    BloodCore.answer("isFileBlobId", { try VBMac.isFileBlobId(id: id) }, orElse: { rustIsFileBlobId(id: id) })
+}
+
+public func maxFileSize() -> UInt64 {
+    BloodCore.answer("maxFileSize", { try VBMac.maxFileSize() }, orElse: { rustMaxFileSize() })
+}
+
+public func maxBlobSize() -> UInt64 {
+    BloodCore.answer("maxBlobSize", { try VBMac.maxBlobSize() }, orElse: { rustMaxBlobSize() })
+}
+
+public func normalizeHost(host: String) throws -> String {
+    try BloodCore.answer("normalizeHost", { try VBMac.normalizeHost(host: host) }, else: { try rustNormalizeHost(host: host) })
+}
+
+public func siteClean(address: String) -> String {
+    BloodCore.answer("siteClean", { try VBMac.siteClean(address: address) }, orElse: { rustSiteClean(address: address) })
+}
+
+public func siteToStore(address: String) -> String {
+    BloodCore.answer("siteToStore", { try VBMac.siteToStore(address: address) }, orElse: { rustSiteToStore(address: address) })
+}
+
+public func siteWithoutWww(host: String) -> String {
+    BloodCore.answer("siteWithoutWww", { try VBMac.siteWithoutWww(host: host) }, orElse: { rustSiteWithoutWww(host: host) })
+}
+
+public func siteLookup(address: String) -> String? {
+    BloodCore.answer("siteLookup", { try VBMac.siteLookup(address: address) }, orElse: { rustSiteLookup(address: address) })
+}
+
+public func siteOfLogin(host: String) -> String? {
+    BloodCore.answer("siteOfLogin", { try VBMac.siteOfLogin(host: host) }, orElse: { rustSiteOfLogin(host: host) })
+}
+
+public func siteLabels(host: String) -> SiteLabels {
+    BloodCore.answer("siteLabels", { try toApp(VBMac.siteLabels(host: host)) }, orElse: { rustSiteLabels(host: host) })
+}
+
+public func backupPreambleLength() -> UInt64 {
+    BloodCore.answer("backupPreambleLength", { try VBMac.backupPreambleLength() }, orElse: { rustBackupPreambleLength() })
+}
+
+public func backupHeaderLength(preamble: Data) throws -> UInt64 {
+    try BloodCore.answer("backupHeaderLength", { try VBMac.backupHeaderLength(preamble: preamble) }, else: { try rustBackupHeaderLength(preamble: preamble) })
+}
+
+// MARK: conversions
+
+func toBlood(_ v: DeviceUses) -> VBMac.DeviceUses {
+    VBMac.DeviceUses(
+        device: v.device, count: v.count)
+}
+
+func toBlood(_ v: Entry) -> VBMac.Entry {
+    VBMac.Entry(
+        id: v.id, host: v.host, username: v.username, password: v.password, notes: v.notes, quick: v.quick,
+        createdAt: v.createdAt, updatedAt: v.updatedAt, deleted: v.deleted, file: v.file.map { toBlood($0) },
+        totp: v.totp.map { toBlood($0) }, passkey: v.passkey.map { toBlood($0) }, editOf: v.editOf,
+        passwordHistory: v.passwordHistory.map { toBlood($0) }, item: v.item.map { toBlood($0) }, loginUrl: v.loginUrl,
+        ownerCode: v.ownerCode, retiredAt: v.retiredAt, secondFactor: v.secondFactor.map { toBlood($0) },
+        keepsPassword: v.keepsPassword, changes: v.changes, noteLine: v.noteLine, label: v.label, altHosts: v.altHosts,
+        agentChange: v.agentChange)
+}
+
+func toBlood(_ v: FileRef) -> VBMac.FileRef {
+    VBMac.FileRef(
+        label: v.label, name: v.name, mime: v.mime, size: v.size, blob: v.blob, key: v.key, folder: v.folder)
+}
+
+func toBlood(_ v: Item) -> VBMac.Item {
+    VBMac.Item(
+        kind: v.kind, title: v.title, fields: bloodFields(v.fields), folder: v.folder)
+}
+
+func toBlood(_ v: Passkey) -> VBMac.Passkey {
+    VBMac.Passkey(
+        rpId: v.rpId, credentialId: v.credentialId, userHandle: v.userHandle, userName: v.userName,
+        userDisplayName: v.userDisplayName, privateKey: v.privateKey, createdAt: v.createdAt)
+}
+
+func toBlood(_ v: PasswordStyle) -> VBMac.PasswordStyle {
+    VBMac.PasswordStyle(
+        words: v.words, digits: v.digits, special: v.special)
+}
+
+func toBlood(_ v: PastPassword) -> VBMac.PastPassword {
+    VBMac.PastPassword(
+        password: v.password, replacedAt: v.replacedAt)
+}
+
+func toBlood(_ v: RecentUse) -> VBMac.RecentUse {
+    VBMac.RecentUse(
+        id: v.id, usedAt: v.usedAt)
+}
+
+func toBlood(_ v: SecondFactor) -> VBMac.SecondFactor {
+    VBMac.SecondFactor(
+        method: v.method, detail: v.detail)
+}
+
+func toBlood(_ v: Totp) -> VBMac.Totp {
+    VBMac.Totp(
+        secret: v.secret, issuer: v.issuer, account: v.account, digits: v.digits, period: v.period,
+        algorithm: toBlood(v.algorithm), piece: v.piece, alone: v.alone, fixed: v.fixed)
+}
+
+func toBlood(_ v: TotpAlgorithm) -> VBMac.TotpAlgorithm {
+    switch v {
+    case .sha1: .sha1
+    case .sha256: .sha256
+    case .sha512: .sha512
+    }
+}
+
+func toBlood(_ v: UsageRecord) -> VBMac.UsageRecord {
+    VBMac.UsageRecord(
+        device: v.device, notes: v.notes)
+}
+
+func toApp(_ v: VBMac.DeviceUses) -> DeviceUses {
+    DeviceUses(
+        device: v.device, count: v.count)
+}
+
+func toApp(_ v: VBMac.Entry) -> Entry {
+    Entry(
+        id: v.id, host: v.host, username: v.username, password: v.password, notes: v.notes, quick: v.quick,
+        createdAt: v.createdAt, updatedAt: v.updatedAt, deleted: v.deleted, file: v.file.map { toApp($0) },
+        totp: v.totp.map { toApp($0) }, passkey: v.passkey.map { toApp($0) }, editOf: v.editOf,
+        passwordHistory: v.passwordHistory.map { toApp($0) }, item: v.item.map { toApp($0) }, loginUrl: v.loginUrl,
+        ownerCode: v.ownerCode, retiredAt: v.retiredAt, secondFactor: v.secondFactor.map { toApp($0) },
+        keepsPassword: v.keepsPassword, changes: v.changes, noteLine: v.noteLine, label: v.label, altHosts: v.altHosts,
+        agentChange: v.agentChange)
+}
+
+func toApp(_ v: VBMac.EntryUsage) -> EntryUsage {
+    EntryUsage(
+        total: v.total, recent: v.recent, lastUsed: v.lastUsed, months: v.months, devices: v.devices.map { toApp($0) })
+}
+
+func toApp(_ v: VBMac.FileRef) -> FileRef {
+    FileRef(
+        label: v.label, name: v.name, mime: v.mime, size: v.size, blob: v.blob, key: v.key, folder: v.folder)
+}
+
+func toApp(_ v: VBMac.Item) -> Item {
+    Item(
+        kind: v.kind, title: v.title, fields: appFields(v.fields), folder: v.folder)
+}
+
+func toApp(_ v: VBMac.Passkey) -> Passkey {
+    Passkey(
+        rpId: v.rpId, credentialId: v.credentialId, userHandle: v.userHandle, userName: v.userName,
+        userDisplayName: v.userDisplayName, privateKey: v.privateKey, createdAt: v.createdAt)
+}
+
+func toApp(_ v: VBMac.PasswordStyle) -> PasswordStyle {
+    PasswordStyle(
+        words: v.words, digits: v.digits, special: v.special)
+}
+
+func toApp(_ v: VBMac.PastPassword) -> PastPassword {
+    PastPassword(
+        password: v.password, replacedAt: v.replacedAt)
+}
+
+func toApp(_ v: VBMac.PendingPassword) -> PendingPassword {
+    switch v {
+    case .same: .same
+    case .earlier(let until): .earlier(until: until)
+    case .older(let changed): .older(changed: changed)
+    case .new: .new
+    }
+}
+
+func toApp(_ v: VBMac.SealedFile) -> SealedFile {
+    SealedFile(
+        blob: v.blob, blobId: v.blobId, key: v.key)
+}
+
+func toApp(_ v: VBMac.SecondFactor) -> SecondFactor {
+    SecondFactor(
+        method: v.method, detail: v.detail)
+}
+
+func toApp(_ v: VBMac.SiteLabels) -> SiteLabels {
+    SiteLabels(
+        shown: v.shown, name: v.name, key: v.key)
+}
+
+func toApp(_ v: VBMac.Totp) -> Totp {
+    Totp(
+        secret: v.secret, issuer: v.issuer, account: v.account, digits: v.digits, period: v.period,
+        algorithm: toApp(v.algorithm), piece: v.piece, alone: v.alone, fixed: v.fixed)
+}
+
+func toApp(_ v: VBMac.TotpAlgorithm) -> TotpAlgorithm {
+    switch v {
+    case .sha1: .sha1
+    case .sha256: .sha256
+    case .sha512: .sha512
+    }
+}
+
+func toApp(_ v: VBMac.TotpCode) -> TotpCode {
+    TotpCode(
+        code: v.code, period: v.period, secondsRemaining: v.secondsRemaining)
+}
+#endif

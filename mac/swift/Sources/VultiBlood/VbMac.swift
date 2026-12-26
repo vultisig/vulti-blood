@@ -164,6 +164,239 @@ public enum VBMac {
         }
     }
 
+    /// Holds the file's key.
+    public struct FileRef: Equatable, Hashable, Sendable {
+        public var label: String
+        public var name: String
+        public var mime: String
+        public var size: UInt64
+        public var blob: String
+        public var key: String
+        public var folder: String
+
+        public init(label: String, name: String, mime: String, size: UInt64, blob: String, key: String, folder: String) {
+            self.label = label
+            self.name = name
+            self.mime = mime
+            self.size = size
+            self.blob = blob
+            self.key = key
+            self.folder = folder
+        }
+    }
+
+    /// Holds a private key.
+    public struct Passkey: Equatable, Hashable, Sendable {
+        public var rpId: String
+        public var credentialId: Data
+        public var userHandle: Data
+        public var userName: String
+        public var userDisplayName: String
+        public var privateKey: Data
+        public var createdAt: UInt64
+
+        public init(rpId: String, credentialId: Data, userHandle: Data, userName: String, userDisplayName: String, privateKey: Data, createdAt: UInt64) {
+            self.rpId = rpId
+            self.credentialId = credentialId
+            self.userHandle = userHandle
+            self.userName = userName
+            self.userDisplayName = userDisplayName
+            self.privateKey = privateKey
+            self.createdAt = createdAt
+        }
+    }
+
+    public struct PastPassword: Equatable, Hashable, Sendable {
+        public var password: String
+        public var replacedAt: UInt64
+
+        public init(password: String, replacedAt: UInt64) {
+            self.password = password
+            self.replacedAt = replacedAt
+        }
+    }
+
+    /// One of `Item.fields`: an app has them as a dictionary.
+    public struct ItemField: Equatable, Hashable, Sendable {
+        public var key: String
+        public var value: String
+
+        public init(key: String, value: String) {
+            self.key = key
+            self.value = value
+        }
+    }
+
+    /// Holds what the user put in it.
+    public struct Item: Equatable, Hashable, Sendable {
+        public var kind: String
+        public var title: String
+        public var fields: [ItemField]
+        public var folder: String
+
+        public init(kind: String, title: String, fields: [ItemField], folder: String) {
+            self.kind = kind
+            self.title = title
+            self.fields = fields
+            self.folder = folder
+        }
+    }
+
+    public struct SecondFactor: Equatable, Hashable, Sendable {
+        public var method: String
+        public var detail: String
+
+        public init(method: String, detail: String) {
+            self.method = method
+            self.detail = detail
+        }
+    }
+
+    /// A vault entry, whole. Holds secrets.
+    public struct Entry: Equatable, Hashable, Sendable {
+        public var id: String
+        public var host: String
+        public var username: String
+        public var password: String
+        public var notes: String
+        public var quick: Bool
+        public var createdAt: UInt64
+        public var updatedAt: UInt64
+        public var deleted: Bool
+        public var file: FileRef?
+        public var totp: Totp?
+        public var passkey: Passkey?
+        public var editOf: String?
+        public var passwordHistory: [PastPassword]
+        public var item: Item?
+        public var loginUrl: String?
+        public var ownerCode: Bool
+        public var retiredAt: UInt64
+        public var secondFactor: SecondFactor?
+        public var keepsPassword: Bool
+        public var changes: [String]
+        public var noteLine: String
+        public var label: String
+        public var altHosts: [String]
+        public var agentChange: Bool
+
+        public init(id: String, host: String, username: String, password: String, notes: String, quick: Bool, createdAt: UInt64, updatedAt: UInt64, deleted: Bool, file: FileRef?, totp: Totp?, passkey: Passkey?, editOf: String?, passwordHistory: [PastPassword], item: Item?, loginUrl: String?, ownerCode: Bool, retiredAt: UInt64, secondFactor: SecondFactor?, keepsPassword: Bool, changes: [String], noteLine: String, label: String, altHosts: [String], agentChange: Bool) {
+            self.id = id
+            self.host = host
+            self.username = username
+            self.password = password
+            self.notes = notes
+            self.quick = quick
+            self.createdAt = createdAt
+            self.updatedAt = updatedAt
+            self.deleted = deleted
+            self.file = file
+            self.totp = totp
+            self.passkey = passkey
+            self.editOf = editOf
+            self.passwordHistory = passwordHistory
+            self.item = item
+            self.loginUrl = loginUrl
+            self.ownerCode = ownerCode
+            self.retiredAt = retiredAt
+            self.secondFactor = secondFactor
+            self.keepsPassword = keepsPassword
+            self.changes = changes
+            self.noteLine = noteLine
+            self.label = label
+            self.altHosts = altHosts
+            self.agentChange = agentChange
+        }
+    }
+
+    public struct UsageRecord: Equatable, Hashable, Sendable {
+        public var device: UInt8
+        public var notes: String
+
+        public init(device: UInt8, notes: String) {
+            self.device = device
+            self.notes = notes
+        }
+    }
+
+    public struct RecentUse: Equatable, Hashable, Sendable {
+        public var id: String
+        public var usedAt: UInt64
+
+        public init(id: String, usedAt: UInt64) {
+            self.id = id
+            self.usedAt = usedAt
+        }
+    }
+
+    public struct DeviceUses: Equatable, Hashable, Sendable {
+        public var device: UInt8
+        public var count: UInt32
+
+        public init(device: UInt8, count: UInt32) {
+            self.device = device
+            self.count = count
+        }
+    }
+
+    public struct DeviceName: Equatable, Hashable, Sendable {
+        public var id: UInt8
+        public var name: String
+
+        public init(id: UInt8, name: String) {
+            self.id = id
+            self.name = name
+        }
+    }
+
+    public struct EntryUsage: Equatable, Hashable, Sendable {
+        public var total: UInt32
+        public var recent: UInt32
+        public var lastUsed: UInt64
+        public var months: [UInt32]
+        public var devices: [DeviceUses]
+
+        public init(total: UInt32, recent: UInt32, lastUsed: UInt64, months: [UInt32], devices: [DeviceUses]) {
+            self.total = total
+            self.recent = recent
+            self.lastUsed = lastUsed
+            self.months = months
+            self.devices = devices
+        }
+    }
+
+    public enum PendingPassword: Equatable, Hashable, Sendable {
+        case same
+        case earlier(until: UInt64)
+        case older(changed: UInt64)
+        case new
+    }
+
+    /// Holds the file's key.
+    public struct SealedFile: Equatable, Hashable, Sendable {
+        public var blob: Data
+        public var blobId: String
+        public var key: String
+
+        public init(blob: Data, blobId: String, key: String) {
+            self.blob = blob
+            self.blobId = blobId
+            self.key = key
+        }
+    }
+
+    public struct SiteLabels: Equatable, Hashable, Sendable {
+        public var shown: String
+        public var name: String
+        public var key: String
+
+        public init(shown: String, name: String, key: String) {
+            self.shown = shown
+            self.name = name
+            self.key = key
+        }
+    }
+
     /// This file's number. It goes up with every change of a function, a type or a meaning; the
     /// app refuses another.
     public static func interfaceVersion() throws -> UInt32 {
@@ -333,6 +566,367 @@ public enum VBMac {
             }
         }
     }
+
+    public static func loginLabels() throws -> [String] {
+        return try library.require("vb_mac_login_labels") {
+            vb_mac_login_labels($0, $1)
+        } read: { r in
+            try r.list { try $0.string() }
+        }
+    }
+
+    public static func loginLabelName(label: String) throws -> String {
+        return try vbSlice(label) { vbP0, vbN0 in
+            try library.require("vb_mac_login_label_name") {
+                vb_mac_login_label_name(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func cleanLabel(text: String) throws -> String? {
+        return try vbSlice(text) { vbP0, vbN0 in
+            try library.call("vb_mac_clean_label") {
+                vb_mac_clean_label(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func labelMenu(inUse: [String]) throws -> [String] {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(inUse) { vbX0 in try vbIn0.string(vbX0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_label_menu") {
+                vb_mac_label_menu(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.list { try $0.string() }
+            }
+        }
+    }
+
+    public static func secondFactorMethods() throws -> [String] {
+        return try library.require("vb_mac_second_factor_methods") {
+            vb_mac_second_factor_methods($0, $1)
+        } read: { r in
+            try r.list { try $0.string() }
+        }
+    }
+
+    public static func secondFactorLabel(method: String) throws -> String {
+        return try vbSlice(method) { vbP0, vbN0 in
+            try library.require("vb_mac_second_factor_label") {
+                vb_mac_second_factor_label(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func cleanAltHosts(host: String, alt: [String]) throws -> [String] {
+        let vbIn1 = VBFrame()
+        try vbIn1.list(alt) { vbX0 in try vbIn1.string(vbX0) }
+        return try vbSlice(host) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_clean_alt_hosts") {
+                    vb_mac_clean_alt_hosts(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    try r.list { try $0.string() }
+                }
+            }
+        }
+    }
+
+    public static func withNoteLine(notes: String, line: String) throws -> String {
+        return try vbSlice(notes) { vbP0, vbN0 in
+            try vbSlice(line) { vbP1, vbN1 in
+                try library.require("vb_mac_with_note_line") {
+                    vb_mac_with_note_line(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    try r.string()
+                }
+            }
+        }
+    }
+
+    public static func withPasswordHistory(previous: Entry, edited: Entry, now: UInt64) throws -> Entry {
+        let vbIn0 = VBFrame()
+        try previous.write(to: vbIn0)
+        let vbIn1 = VBFrame()
+        try edited.write(to: vbIn1)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_with_password_history") {
+                    vb_mac_with_password_history(vbP0, vbN0, vbP1, vbN1, now, $0, $1)
+                } read: { r in
+                    try Entry(from: &r)
+                }
+            }
+        }
+    }
+
+    /// Of a waiting save: its password, `keepsPassword`, `savedAt`. Of the login: its password
+    /// and history.
+    public static func pendingPassword(saved: String, keepsPassword: Bool, savedAt: UInt64, current: String, history: [PastPassword]) throws -> PendingPassword {
+        let vbIn2 = VBFrame()
+        try vbIn2.list(history) { vbX0 in try vbX0.write(to: vbIn2) }
+        return try vbSlice(saved) { vbP0, vbN0 in
+            try vbSlice(current) { vbP1, vbN1 in
+                try vbSlice(vbIn2) { vbP2, vbN2 in
+                    try library.require("vb_mac_pending_password") {
+                        vb_mac_pending_password(vbP0, vbN0, keepsPassword ? 1 : 0, savedAt, vbP1, vbN1, vbP2, vbN2, $0, $1)
+                    } read: { r in
+                        try PendingPassword(from: &r)
+                    }
+                }
+            }
+        }
+    }
+
+    public static func usesEntry(device: UInt8, usage: [UsageRecord], own: [RecentUse], at: UInt64) throws -> Entry? {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(usage) { vbX0 in try vbX0.write(to: vbIn0) }
+        let vbIn1 = VBFrame()
+        try vbIn1.list(own) { vbX0 in try vbX0.write(to: vbIn1) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.call("vb_mac_uses_entry") {
+                    vb_mac_uses_entry(UInt64(device), vbP0, vbN0, vbP1, vbN1, at, $0, $1)
+                } read: { r in
+                    try Entry(from: &r)
+                }
+            }
+        }
+    }
+
+    public static func entryUsage(usage: [UsageRecord], id: String, now: UInt64) throws -> EntryUsage {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(usage) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(id) { vbP1, vbN1 in
+                try library.require("vb_mac_entry_usage") {
+                    vb_mac_entry_usage(vbP0, vbN0, vbP1, vbN1, now, $0, $1)
+                } read: { r in
+                    try EntryUsage(from: &r)
+                }
+            }
+        }
+    }
+
+    public static func usageLine(total: UInt32, byDevice: [DeviceUses], names: [DeviceName]) throws -> String? {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(byDevice) { vbX0 in try vbX0.write(to: vbIn0) }
+        let vbIn1 = VBFrame()
+        try vbIn1.list(names) { vbX0 in try vbX0.write(to: vbIn1) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.call("vb_mac_usage_line") {
+                    vb_mac_usage_line(UInt64(total), vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    try r.string()
+                }
+            }
+        }
+    }
+
+    public static func recentEntry(device: UInt8, uses: [RecentUse], at: UInt64) throws -> Entry {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(uses) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_recent_entry") {
+                vb_mac_recent_entry(UInt64(device), vbP0, vbN0, at, $0, $1)
+            } read: { r in
+                try Entry(from: &r)
+            }
+        }
+    }
+
+    /// A file under a new key from the system's random source. The result holds the key.
+    public static func sealFile(plaintext: Data) throws -> SealedFile {
+        return try vbSlice(plaintext) { vbP0, vbN0 in
+            try library.require("vb_mac_seal_file", room: vbN0) {
+                vb_mac_seal_file(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try SealedFile(from: &r)
+            }
+        }
+    }
+
+    /// The file of an entry from its blob.
+    public static func openFile(file: FileRef, blob: Data) throws -> Data {
+        let vbIn0 = VBFrame()
+        try file.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(blob) { vbP1, vbN1 in
+                try library.require("vb_mac_open_file", room: vbN1) {
+                    vb_mac_open_file(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.bytes()
+                }
+            }
+        }
+    }
+
+    public static func folderPath(folder: String) throws -> String {
+        return try vbSlice(folder) { vbP0, vbN0 in
+            try library.require("vb_mac_folder_path") {
+                vb_mac_folder_path(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func fileBlobId(blob: Data) throws -> String {
+        return try vbSlice(blob) { vbP0, vbN0 in
+            try library.require("vb_mac_file_blob_id") {
+                vb_mac_file_blob_id(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func isFileBlobId(id: String) throws -> Bool {
+        return try vbSlice(id) { vbP0, vbN0 in
+            try library.require("vb_mac_is_file_blob_id") {
+                vb_mac_is_file_blob_id(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.bool()
+            }
+        }
+    }
+
+    public static func maxFileSize() throws -> UInt64 {
+        return try library.require("vb_mac_max_file_size") {
+            vb_mac_max_file_size($0, $1)
+        } read: { r in
+            try r.u64()
+        }
+    }
+
+    public static func maxBlobSize() throws -> UInt64 {
+        return try library.require("vb_mac_max_blob_size") {
+            vb_mac_max_blob_size($0, $1)
+        } read: { r in
+            try r.u64()
+        }
+    }
+
+    public static func normalizeHost(host: String) throws -> String {
+        return try vbSlice(host) { vbP0, vbN0 in
+            try library.require("vb_mac_normalize_host") {
+                vb_mac_normalize_host(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.string()
+            }
+        }
+    }
+
+    public static func siteClean(address: String) throws -> String {
+        return try vbSlice(address) { vbP0, vbN0 in
+            try library.require("vb_mac_site_clean") {
+                vb_mac_site_clean(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func siteToStore(address: String) throws -> String {
+        return try vbSlice(address) { vbP0, vbN0 in
+            try library.require("vb_mac_site_to_store") {
+                vb_mac_site_to_store(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func siteWithoutWww(host: String) throws -> String {
+        return try vbSlice(host) { vbP0, vbN0 in
+            try library.require("vb_mac_site_without_www") {
+                vb_mac_site_without_www(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func siteLookup(address: String) throws -> String? {
+        return try vbSlice(address) { vbP0, vbN0 in
+            try library.call("vb_mac_site_lookup") {
+                vb_mac_site_lookup(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func siteOfLogin(host: String) throws -> String? {
+        return try vbSlice(host) { vbP0, vbN0 in
+            try library.call("vb_mac_site_of_login") {
+                vb_mac_site_of_login(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func siteLabels(host: String) throws -> SiteLabels {
+        return try vbSlice(host) { vbP0, vbN0 in
+            try library.require("vb_mac_site_labels") {
+                vb_mac_site_labels(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try SiteLabels(from: &r)
+            }
+        }
+    }
+
+    public static func backupPreambleLength() throws -> UInt64 {
+        return try library.require("vb_mac_backup_preamble_length") {
+            vb_mac_backup_preamble_length($0, $1)
+        } read: { r in
+            try r.u64()
+        }
+    }
+
+    /// Of the file's first `backup_preamble_length` bytes.
+    public static func backupHeaderLength(preamble: Data) throws -> UInt64 {
+        return try vbSlice(preamble) { vbP0, vbN0 in
+            try library.require("vb_mac_backup_header_length") {
+                vb_mac_backup_header_length(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
 }
 
 extension VBMac.MacError {
@@ -456,6 +1050,253 @@ extension VBMac.PasswordHealth {
             unused: try r.u32(),
             checked: try r.u32(),
             atRisk: try r.u32()
+        )
+    }
+}
+
+extension VBMac.FileRef {
+    init(from r: inout VBReader) throws {
+        self.init(
+            label: try r.string(),
+            name: try r.string(),
+            mime: try r.string(),
+            size: try r.u64(),
+            blob: try r.string(),
+            key: try r.string(),
+            folder: try r.string()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(label)
+        try vbW.string(name)
+        try vbW.string(mime)
+        vbW.u64(size)
+        try vbW.string(blob)
+        try vbW.string(key)
+        try vbW.string(folder)
+    }
+}
+
+extension VBMac.Passkey {
+    init(from r: inout VBReader) throws {
+        self.init(
+            rpId: try r.string(),
+            credentialId: try r.bytes(),
+            userHandle: try r.bytes(),
+            userName: try r.string(),
+            userDisplayName: try r.string(),
+            privateKey: try r.bytes(),
+            createdAt: try r.u64()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(rpId)
+        try vbW.bytes(credentialId)
+        try vbW.bytes(userHandle)
+        try vbW.string(userName)
+        try vbW.string(userDisplayName)
+        try vbW.bytes(privateKey)
+        vbW.u64(createdAt)
+    }
+}
+
+extension VBMac.PastPassword {
+    init(from r: inout VBReader) throws {
+        self.init(
+            password: try r.string(),
+            replacedAt: try r.u64()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(password)
+        vbW.u64(replacedAt)
+    }
+}
+
+extension VBMac.ItemField {
+    init(from r: inout VBReader) throws {
+        self.init(
+            key: try r.string(),
+            value: try r.string()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(key)
+        try vbW.string(value)
+    }
+}
+
+extension VBMac.Item {
+    init(from r: inout VBReader) throws {
+        self.init(
+            kind: try r.string(),
+            title: try r.string(),
+            fields: try r.list { try VBMac.ItemField(from: &$0) },
+            folder: try r.string()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(kind)
+        try vbW.string(title)
+        try vbW.list(fields) { vbX0 in try vbX0.write(to: vbW) }
+        try vbW.string(folder)
+    }
+}
+
+extension VBMac.SecondFactor {
+    init(from r: inout VBReader) throws {
+        self.init(
+            method: try r.string(),
+            detail: try r.string()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(method)
+        try vbW.string(detail)
+    }
+}
+
+extension VBMac.Entry {
+    init(from r: inout VBReader) throws {
+        self.init(
+            id: try r.string(),
+            host: try r.string(),
+            username: try r.string(),
+            password: try r.string(),
+            notes: try r.string(),
+            quick: try r.bool(),
+            createdAt: try r.u64(),
+            updatedAt: try r.u64(),
+            deleted: try r.bool(),
+            file: try r.optional { try VBMac.FileRef(from: &$0) },
+            totp: try r.optional { try VBMac.Totp(from: &$0) },
+            passkey: try r.optional { try VBMac.Passkey(from: &$0) },
+            editOf: try r.optional { try $0.string() },
+            passwordHistory: try r.list { try VBMac.PastPassword(from: &$0) },
+            item: try r.optional { try VBMac.Item(from: &$0) },
+            loginUrl: try r.optional { try $0.string() },
+            ownerCode: try r.bool(),
+            retiredAt: try r.u64(),
+            secondFactor: try r.optional { try VBMac.SecondFactor(from: &$0) },
+            keepsPassword: try r.bool(),
+            changes: try r.list { try $0.string() },
+            noteLine: try r.string(),
+            label: try r.string(),
+            altHosts: try r.list { try $0.string() },
+            agentChange: try r.bool()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(id)
+        try vbW.string(host)
+        try vbW.string(username)
+        try vbW.string(password)
+        try vbW.string(notes)
+        vbW.bool(quick)
+        vbW.u64(createdAt)
+        vbW.u64(updatedAt)
+        vbW.bool(deleted)
+        try vbW.optional(file) { vbX0 in try vbX0.write(to: vbW) }
+        try vbW.optional(totp) { vbX0 in try vbX0.write(to: vbW) }
+        try vbW.optional(passkey) { vbX0 in try vbX0.write(to: vbW) }
+        try vbW.optional(editOf) { vbX0 in try vbW.string(vbX0) }
+        try vbW.list(passwordHistory) { vbX0 in try vbX0.write(to: vbW) }
+        try vbW.optional(item) { vbX0 in try vbX0.write(to: vbW) }
+        try vbW.optional(loginUrl) { vbX0 in try vbW.string(vbX0) }
+        vbW.bool(ownerCode)
+        vbW.u64(retiredAt)
+        try vbW.optional(secondFactor) { vbX0 in try vbX0.write(to: vbW) }
+        vbW.bool(keepsPassword)
+        try vbW.list(changes) { vbX0 in try vbW.string(vbX0) }
+        try vbW.string(noteLine)
+        try vbW.string(label)
+        try vbW.list(altHosts) { vbX0 in try vbW.string(vbX0) }
+        vbW.bool(agentChange)
+    }
+}
+
+extension VBMac.UsageRecord {
+    func write(to vbW: VBFrame) throws {
+        vbW.u8(device)
+        try vbW.string(notes)
+    }
+}
+
+extension VBMac.RecentUse {
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(id)
+        vbW.u64(usedAt)
+    }
+}
+
+extension VBMac.DeviceUses {
+    init(from r: inout VBReader) throws {
+        self.init(
+            device: try r.u8(),
+            count: try r.u32()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        vbW.u8(device)
+        vbW.u32(count)
+    }
+}
+
+extension VBMac.DeviceName {
+    func write(to vbW: VBFrame) throws {
+        vbW.u8(id)
+        try vbW.string(name)
+    }
+}
+
+extension VBMac.EntryUsage {
+    init(from r: inout VBReader) throws {
+        self.init(
+            total: try r.u32(),
+            recent: try r.u32(),
+            lastUsed: try r.u64(),
+            months: try r.list { try $0.u32() },
+            devices: try r.list { try VBMac.DeviceUses(from: &$0) }
+        )
+    }
+}
+
+extension VBMac.PendingPassword {
+    init(from r: inout VBReader) throws {
+        switch try r.u8() {
+        case 0: self = .same
+        case 1: self = .earlier(until: try r.u64())
+        case 2: self = .older(changed: try r.u64())
+        case 3: self = .new
+        default: throw VBMalformed()
+        }
+    }
+}
+
+extension VBMac.SealedFile {
+    init(from r: inout VBReader) throws {
+        self.init(
+            blob: try r.bytes(),
+            blobId: try r.string(),
+            key: try r.string()
+        )
+    }
+}
+
+extension VBMac.SiteLabels {
+    init(from r: inout VBReader) throws {
+        self.init(
+            shown: try r.string(),
+            name: try r.string(),
+            key: try r.string()
         )
     }
 }

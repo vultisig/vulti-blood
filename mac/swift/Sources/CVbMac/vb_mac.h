@@ -55,6 +55,105 @@ int32_t vb_mac_breach_prefixes(const uint8_t *entries, size_t entries_len,
 int32_t vb_mac_change_password_url(const uint8_t *host, size_t host_len,
                                    uint8_t *out, size_t out_cap);
 
+int32_t vb_mac_login_labels(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_login_label_name(const uint8_t *label, size_t label_len,
+                                uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_clean_label(const uint8_t *typed, size_t typed_len, uint8_t *out,
+                           size_t out_cap);
+
+int32_t vb_mac_label_menu(const uint8_t *in_use, size_t in_use_len,
+                          uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_second_factor_methods(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_second_factor_label(const uint8_t *method, size_t method_len,
+                                   uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_clean_alt_hosts(const uint8_t *host, size_t host_len,
+                               const uint8_t *alt, size_t alt_len, uint8_t *out,
+                               size_t out_cap);
+
+int32_t vb_mac_with_note_line(const uint8_t *notes, size_t notes_len,
+                              const uint8_t *line, size_t line_len,
+                              uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_with_password_history(const uint8_t *previous,
+                                     size_t previous_len, const uint8_t *edited,
+                                     size_t edited_len, uint64_t now,
+                                     uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_pending_password(const uint8_t *saved, size_t saved_len,
+                                uint64_t keeps_password, uint64_t saved_at,
+                                const uint8_t *current, size_t current_len,
+                                const uint8_t *history, size_t history_len,
+                                uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_uses_entry(uint64_t device, const uint8_t *history,
+                          size_t history_len, const uint8_t *own,
+                          size_t own_len, uint64_t at, uint8_t *out,
+                          size_t out_cap);
+
+int32_t vb_mac_entry_usage(const uint8_t *history, size_t history_len,
+                           const uint8_t *id, size_t id_len, uint64_t now,
+                           uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_usage_line(uint64_t total, const uint8_t *by_device,
+                          size_t by_device_len, const uint8_t *names,
+                          size_t names_len, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_recent_entry(uint64_t device, const uint8_t *uses,
+                            size_t uses_len, uint64_t at, uint8_t *out,
+                            size_t out_cap);
+
+int32_t vb_mac_seal_file(const uint8_t *plaintext, size_t plaintext_len,
+                         uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_open_file(const uint8_t *file, size_t file_len,
+                         const uint8_t *sealed, size_t sealed_len, uint8_t *out,
+                         size_t out_cap);
+
+int32_t vb_mac_folder_path(const uint8_t *folder, size_t folder_len,
+                           uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_file_blob_id(const uint8_t *sealed, size_t sealed_len,
+                            uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_is_file_blob_id(const uint8_t *id, size_t id_len, uint8_t *out,
+                               size_t out_cap);
+
+int32_t vb_mac_max_file_size(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_max_blob_size(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_normalize_host(const uint8_t *host, size_t host_len,
+                              uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_site_clean(const uint8_t *address, size_t address_len,
+                          uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_site_to_store(const uint8_t *address, size_t address_len,
+                             uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_site_without_www(const uint8_t *host, size_t host_len,
+                                uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_site_lookup(const uint8_t *address, size_t address_len,
+                           uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_site_of_login(const uint8_t *host, size_t host_len, uint8_t *out,
+                             size_t out_cap);
+
+int32_t vb_mac_site_labels(const uint8_t *host, size_t host_len, uint8_t *out,
+                           size_t out_cap);
+
+int32_t vb_mac_backup_preamble_length(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_backup_header_length(const uint8_t *preamble,
+                                    size_t preamble_len, uint8_t *out,
+                                    size_t out_cap);
+
 /* blood build --rt-prefix vulti_blood */
 int32_t vulti_blood_thread_enter(void);
 void vulti_blood_thread_leave(void);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes room for BloodCore.swift in a vulti_ffi.swift: each function it answers
+"""Makes room for BloodCore.swift and BloodBridge.swift in a vulti_ffi.swift: each function it answers
 is renamed (totpCode -> rustTotpCode), and without VULTI_BLOOD the old name calls it.
 
   make-room.py vulti_ffi.swift > new.swift
@@ -7,14 +7,14 @@ is renamed (totpCode -> rustTotpCode), and without VULTI_BLOOD the old name call
 A last step for scripts/build-bindings.sh, as guard-kotlin-handles.sh is for Kotlin.
 Twice over the same file is refused. It stops when a function is not there once.
 """
-import re, sys
+import re, subprocess, sys
 from pathlib import Path
 
-NAMES = ("defaultPasswordStyle generatePassword passwordStrength totpFromSecret totpFixedValue totpJoin totpCode "
-         "passwordHealth breachPrefixes changePasswordUrl").split()
+NAMES = subprocess.run([sys.executable, Path(__file__).with_name("bridge.py"), sys.argv[1], "--names"],
+                       check=True, capture_output=True, text=True).stdout.split()
 s = Path(sys.argv[1]).read_text()
 if "rustTotpCode" in s: sys.exit("make-room: there is room already")
-out = ["\n// Added by mac/swift/App/make-room.py: with VULTI_BLOOD, BloodCore.swift has these names.\n#if !VULTI_BLOOD"]
+out = ["\n// Added by mac/swift/App/make-room.py: with VULTI_BLOOD, BloodCore.swift and BloodBridge.swift have these names.\n#if !VULTI_BLOOD"]
 for n in NAMES:
     found = re.findall(rf"^public func {n}\((.*)\)(throws)?\s*->\s*(.*?)\s*\{{$", s, re.M)
     if len(found) != 1: sys.exit(f"make-room: {n} is there {len(found)} times")
