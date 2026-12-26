@@ -576,7 +576,10 @@ impl Report {
 struct Allowed {
     site: String,
     username: String,
+    /// Where it is filled with no question.
     sites: BTreeSet<String>,
+    /// Those and its alternate sites: a save made on one is its own.
+    known: BTreeSet<String>,
     confirmed: BTreeSet<String>,
     refused: BTreeSet<String>,
     /// The sites it is on as the tools know it, and those the user has taken it
@@ -596,7 +599,10 @@ impl Allowed {
         Self {
             site: e.host.clone(),
             username: e.username.clone(),
-            sites: sites_of(e).collect(),
+            // Not its alternate sites: any program could add one in a released
+            // version, and the vault does not say who did.
+            sites: site_of_login(&e.host).into_iter().collect(),
+            known: sites_of(e).collect(),
             at: sites_of(e).collect(),
             ..Self::default()
         }
@@ -628,6 +634,9 @@ impl Allowed {
     fn why(&self, site: &str) -> String {
         if self.left.contains(site) {
             return format!("the user has taken this login off {site} since they gave you access");
+        }
+        if self.at.contains(site) {
+            return format!("{site} is only an alternate site of this login, and the user has not allowed it in this access");
         }
         format!(
             "this login was on {} when the user gave you access",
@@ -881,12 +890,15 @@ impl Held {
             self.moved.remove(&e.id);
             return now;
         };
-        // Its alternate sites are the user's: no tool adds one.
-        let alternate = e.alt_hosts.iter().filter_map(|a| normalize_host(a).ok());
         Allowed {
             site: before.site.clone(),
             username: before.username.clone(),
-            sites: before.sites.iter().cloned().chain(alternate).collect(),
+            sites: before.sites.clone(),
+            known: before
+                .known
+                .union(&now.known.difference(&now.sites).cloned().collect())
+                .cloned()
+                .collect(),
             at: now.at,
             ..Allowed::default()
         }
@@ -2535,7 +2547,7 @@ impl Run {
         let as_it_was =
             e.username == a.username && site_of_login(&e.host) == site_of_login(&a.site);
         let site = site_of_login(&p.host);
-        let as_known = p.username == a.username && site.is_some_and(|site| a.sites.contains(&site));
+        let as_known = p.username == a.username && site.is_some_and(|site| a.known.contains(&site));
         (as_it_was || as_known).then(|| login.clone())
     }
 

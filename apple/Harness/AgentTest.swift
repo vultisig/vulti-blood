@@ -247,6 +247,14 @@ enum AgentTest {
         w.yes = true
         _ = await tool(agent, "vulti_check_signin", id)
         check(await agent.fill(host: "shop-id.example")?.current == "Summer2024!", "allowed, it gets the fill")
+        // One it had before the access, the same: any program could add one once. The sheet lists it.
+        w.yes = nil
+        _ = await tool(agent, "vulti_request_access", ["reason": "x"])
+        let check2 = await tool(agent, "vulti_check_signin", id).out?["rotation_id"] as? String ?? ""
+        let before2 = await agent.fill(host: "shop-id.example")
+        let needs2 = await tool(agent, "vulti_rotation_status", ["rotation_id": check2]).out?["needs_confirmation"] as? [String]
+        check(before2 == nil && needs2 == ["shop-id.example"] && w.asks.last?.logins.first?.alternateSites == ["shop-id.example"],
+              "an alternate site from before the access waits for the user too, and the sheet lists it")
 
         // It ends with the app: one an earlier version kept is not taken on, and goes.
         let store = MemorySecrets()

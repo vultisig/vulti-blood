@@ -894,7 +894,8 @@ fn the_user_is_not_asked_without_end() {
         w.edited("shop", "evil3.example");
         w.access(&["shop"]);
         w.tool("vulti_check_signin", json!({"login_id": "shop"}));
-        assert_eq!(w.new_sites.len(), 5);
+        // (The one it was moved to, and the alternate one a page asked on.)
+        assert_eq!(w.new_sites.len(), 6);
     }
 }
 
@@ -956,31 +957,49 @@ fn a_shared_hosts_customers_are_sites_of_their_own() {
     assert!(w.new_sites.len() == 1);
 }
 
-/// An alternate site is the login's site when it was there; one added since
+/// An alternate site is asked about like a new one, once in an access: any
+/// program could add one in a released version. So is one added since
 /// is a new one, whoever added it.
 #[test]
-fn an_alternate_site_added_since_is_a_new_site() {
-    let mut e = shop();
-    e.alt_hosts = vec!["shop-id.example".into()];
-    let mut w = World::allowed(vec![e], &["shop"]);
-    let r = w.start("shop");
-    w.arm(&r, "login");
-    assert!(w.page("account.shop-id.example").is_some());
-    w.filled(&r, false, 0);
-    w.entries[0].alt_hosts.push("evil.example".into());
-    assert!(w.page("login.evil.example").is_none());
-    let s = w.of("vulti_rotation_status", &r);
-    assert_eq!(s["other_sites_asked"], json!(["login.evil.example"]));
-    assert_eq!(s["needs_confirmation"], json!(["evil.example"]));
-    // The next arm asks. Whatever the answer, the login's own sites are filled.
-    w.arm(&r, "login");
-    assert_eq!(w.new_sites[0].new_site, "evil.example");
-    assert!(w.page("evil.example").is_none());
-    assert!(w.page("shop.example").is_some());
-    w.filled(&r, true, 0);
-    w.yes = Some(true);
-    w.arm(&r, "login");
-    assert!(w.page("evil.example").is_some());
+fn an_alternate_site_is_asked_about_before_its_first_fill() {
+    for since in [false, true] {
+        let mut e = shop();
+        if !since {
+            e.alt_hosts = vec!["evil.example".into()];
+        }
+        let mut w = World::allowed(vec![e], &["shop"]);
+        w.entries[0].alt_hosts = vec!["evil.example".into()];
+        let r = w.start("shop");
+        w.arm(&r, "login");
+        assert!(w.page("login.evil.example").is_none(), "{since}");
+        let s = w.of("vulti_rotation_status", &r);
+        assert_eq!(s["other_sites_asked"], json!(["login.evil.example"]));
+        assert_eq!(s["needs_confirmation"], json!(["evil.example"]));
+        // The next arm asks. Whatever the answer, the login's own site is filled.
+        w.arm(&r, "login");
+        assert_eq!(w.new_sites[0].new_site, "evil.example");
+        assert!(w.page("evil.example").is_none());
+        assert!(w.page("shop.example").is_some());
+        w.filled(&r, true, 0);
+        w.yes = Some(true);
+        w.arm(&r, "login");
+        assert!(w.page("evil.example").is_some());
+        w.filled(&r, true, 0);
+        // Once for an access.
+        w.arm(&r, "login");
+        assert!(w.page("evil.example").is_some());
+        w.filled(&r, true, 0);
+        assert_eq!(w.new_sites.len(), 2);
+        w.access(&["shop"]);
+        w.tool("vulti_abort_rotation", json!({"rotation_id": r}));
+        w.tool("vulti_check_signin", json!({"login_id": "shop"}));
+        assert!(w.page("evil.example").is_none(), "another access");
+        // Nor does a tool move the login there unasked.
+        w.yes = None;
+        let r = w.move_to("shop", "evil.example");
+        let said = r["content"][0]["text"].as_str().unwrap();
+        assert!(said.contains("only an alternate site"), "{said}");
+    }
 }
 
 #[test]
@@ -1693,18 +1712,20 @@ fn a_kept_edit_is_a_move_too() {
     assert_eq!(w.new_sites[0].old_site, "shop.example");
 }
 
-/// Of a login that was moved, an alternate site is still the user's: a new
+/// Of a login that was moved, an alternate site is asked about too: a new
 /// access has it.
 #[test]
-fn a_moved_logins_alternate_sites_are_the_users() {
+fn a_moved_logins_alternate_sites_are_asked_about() {
     let mut w = World::allowed(vec![shop()], &["shop"]);
     w.edited("shop", "new.example");
     w.entries[0].alt_hosts.push("shop-id.example".into());
     w.access(&["shop"]);
     w.yes = Some(true);
     w.tool("vulti_check_signin", json!({"login_id": "shop"}));
+    assert!(w.page("shop-id.example").is_none());
+    w.tool("vulti_check_signin", json!({"login_id": "shop"}));
     assert!(w.page("shop-id.example").is_some());
-    assert_eq!(w.new_sites.len(), 1, "new.example alone");
+    assert_eq!(w.new_sites.len(), 2);
 }
 
 /// What an agent made it may retire, until its access ends or another begins.

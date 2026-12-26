@@ -23,11 +23,11 @@ val SECRET_TYPES: List<String> by lazy {
 
 /**
  * A login as it was when the user allowed the agent to use it, and what they said of its sites since. Its password is
- * filled on the sites it had then ([sites]), and on a new one once the user has said yes to it ([confirmed]): the
+ * filled on the site it had then ([sites]), and on a new one once the user has said yes to it ([confirmed]): the
  * agent, or a page it read, can move a login to any address (vulti_set_site).
  */
 data class AgentAllowed(
-    val site: String, val username: String, val sites: Set<String>,
+    val site: String, val username: String, /** Where it is filled with no question. */ val sites: Set<String>,
     val confirmed: Set<String> = emptySet(), val refused: Set<String> = emptySet(),
     /** The sites it is on as the tools know it, and those the user has taken it off since: a tool asks before it goes back there. */
     val at: Set<String> = sites, val left: Set<String> = emptySet(),
@@ -37,6 +37,8 @@ data class AgentAllowed(
     val changed: Int = 0,
     /** Usernames an agent tried to give it. */
     val names: Int = 0,
+    /** [sites] and its alternate sites: a save made on one is its own. */
+    val known: Set<String> = at,
 ) {
     fun mayFillOn(site: String) = site !in left && (site in sites || site in confirmed)
     /** It is on [now]: what no tool changed in that, the user did. A yes is for as long as the login is there. */
@@ -44,7 +46,8 @@ data class AgentAllowed(
     /** The user said yes to [site]. */
     fun confirm(site: String) = copy(confirmed = confirmed + site, left = left - site)
     /** Why [on] is asked about. */
-    fun why(on: String) = if (on in left) "the user has taken this login off $on since they gave you access" else "this login was on $site when the user gave you access"
+    fun why(on: String) = if (on in left) "the user has taken this login off $on since they gave you access"
+        else if (on in at) "$on is only an alternate site of this login, and the user has not allowed it in this access" else "this login was on $site when the user gave you access"
     /** Whether [e] is where the user had it. */
     fun had(e: Entry) = e.host == site || com.vulti.engine.loginSite(e.host) in sites
 }
@@ -176,7 +179,7 @@ class AgentRotationsBefore(
                 AgentLogin(e.id, e.host, e.username, ((if (t > e.updatedAt) t - e.updatedAt else 0uL) / 86_400uL).toInt(),
                     weak = h?.weak != null, reused = (h?.reused ?: 0u) > 1u, old = h?.old ?: false,
                     changeUrl = com.vulti.engine.agentPage(e), secondFactor = e.secondFactor,
-                    label = e.label, notes = e.notes)
+                    label = e.label, notes = e.notes, alternateSites = e.altHosts)
             }.sortedWith(compareBy<AgentLogin> { it.site }.thenBy { it.username }.thenBy { it.id })
         }
 
@@ -348,9 +351,11 @@ class AgentRotationsBefore(
         val users = usersName(e)
         if (users == null) named.remove(e.id)
         val before = moved[e.id]?.takeIf { m -> !m.had(e) || (after != null && !m.had(after)) }
-        if (before == null) { moved.remove(e.id); return AgentAllowed(e.host, users ?: e.username, sitesOf(e)) }
-        // Its alternate sites are the user's: no tool adds one.
-        return AgentAllowed(before.site, before.username, before.sites + alternateSites(e), at = sitesOf(e))
+        if (before == null) { moved.remove(e.id); 
+            // Not its alternate sites: any program could add one in a released version, and the vault does not say who did.
+            return AgentAllowed(e.host, users ?: e.username, setOfNotNull(com.vulti.engine.loginSite(e.host)), at = sitesOf(e))
+        }
+        return AgentAllowed(before.site, before.username, before.sites, at = sitesOf(e), known = before.known + alternateSites(e))
     }
 
     // ------------------------------------------------------------------ grant
@@ -936,7 +941,7 @@ class AgentRotationsBefore(
         // Nor is one made for the name or the site the login has only since the user gave the access: a browser's, or an
         // agent's that the app no longer knows the login of (it was started again since, or another device's agent made it).
         val asItWas = e.username == a.username && com.vulti.engine.loginSite(e.host) == com.vulti.engine.loginSite(a.site)
-        val asKnown = p.username == a.username && com.vulti.engine.loginSite(p.host) in a.sites
+        val asKnown = p.username == a.username && com.vulti.engine.loginSite(p.host) in a.known
         return login.takeIf { asItWas || asKnown }
     }
 

@@ -357,12 +357,14 @@ actor AgentRotationsBefore {
         let users = usersName(e)
         if users == nil { named[e.id] = nil }
         if let before = moved[e.id], !Self.had(before, e) || after.map({ Self.had(before, $0) }) == false {
-            // Its alternate sites are the user's: no tool adds one.
-            return AgentAllowed(site: before.site, username: before.username, sites: before.sites.union(Self.alternateSites(e)),
-                                at: Self.sites(of: e))
+            return AgentAllowed(site: before.site, username: before.username, sites: before.sites,
+                                known: before.known.union(Self.alternateSites(e)), at: Self.sites(of: e))
         }
         moved[e.id] = nil
-        return AgentAllowed(site: e.host, username: users ?? e.username, sites: Self.sites(of: e), at: Self.sites(of: e))
+        // Not its alternate sites: any program could add one in a released
+        // version, and the vault does not say who did.
+        return AgentAllowed(site: e.host, username: users ?? e.username, sites: Set([Sites.ofLogin(e.host)].compactMap { $0 }),
+                            known: Self.sites(of: e), at: Self.sites(of: e))
     }
 
     /// The password that leaves `e`'s history when it is given `new` (nil: one
@@ -683,7 +685,7 @@ actor AgentRotationsBefore {
                               ageDays: Int((t > e.updatedAt ? t - e.updatedAt : 0) / 86_400),
                               weak: h?.weak != nil, reused: (h?.reused ?? 0) > 1, old: h?.old ?? false,
                               changeUrl: EntryList.agentPage(e), secondFactor: e.secondFactor, label: e.label,
-                              notes: e.notes)
+                              notes: e.notes, alternateSites: e.altHosts)
         }.sorted { ($0.site, $0.username, $0.id) < ($1.site, $1.username, $1.id) }
     }
 
@@ -1141,7 +1143,7 @@ actor AgentRotationsBefore {
         // no longer knows the login of (it was started again since, or
         // another device's agent made it).
         let asItWas = e.username == a.username && Sites.ofLogin(e.host) == Sites.ofLogin(a.site)
-        let asKnown = p.username == a.username && Sites.ofLogin(p.host).map(a.sites.contains) == true
+        let asKnown = p.username == a.username && Sites.ofLogin(p.host).map(a.known.contains) == true
         return asItWas || asKnown ? login : nil
     }
 

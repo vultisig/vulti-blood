@@ -44,6 +44,8 @@ data class AgentLogin(
     val label: String = "",
     /** Its notes, for the agent to read before it adds to them. */
     val notes: String = "",
+    /** The other sites it signs in on (SPEC.md 6.32), for the user to see. */
+    val alternateSites: List<String> = emptyList(),
 )
 
 /** What the app shows the user when the agent asks for access. Two that ask the same are two. */
@@ -213,7 +215,7 @@ class AgentRotations(
             (answer as? AgentAnswer.Vault)?.let { read = it.entries }
             answer = when (step) {
                 is AgentStep.Read -> { s = session(); s?.let(::read) ?: AgentAnswer.Locked }
-                is AgentStep.Ask -> aside { approve(AgentAsk(step.reason, step.logins.map(::login), step.suggested.toSet())) }
+                is AgentStep.Ask -> aside { approve(AgentAsk(step.reason, step.logins.map { l -> login(l).copy(alternateSites = read.firstOrNull { it.id == l.id }?.altHosts.orEmpty()) }, step.suggested.toSet())) }
                     .let { AgentAnswer.Choice(it?.ids.orEmpty().toList(), (it?.minutes ?: 0).coerceAtLeast(0).toUInt()) }
                 is AgentStep.Confirm -> AgentAnswer.Confirmed(aside { confirm(AgentNewSite(step.username, step.oldSite, step.newSite)) })
                 is AgentStep.NewPassword -> AgentAnswer.Password(AgentPasswordStyle(

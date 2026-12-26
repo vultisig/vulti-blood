@@ -27,6 +27,8 @@ struct AgentLogin: Sendable, Equatable {
     var label: String = ""
     /// Its notes, for the agent to read before it adds to them (`addNote`).
     var notes: String = ""
+    /// The other sites it signs in on (SPEC.md 6.32), for the user to see.
+    var alternateSites: [String] = []
 }
 
 /// What the app shows the user when the agent asks for access.
@@ -56,13 +58,16 @@ struct AgentNewSite: Sendable, Equatable, Identifiable {
 }
 
 /// A login as it was when the user allowed the agent to use it, and what
-/// they said of its sites since. Its password is filled on the sites it had
+/// they said of its sites since. Its password is filled on the site it had
 /// then, and on a new one once the user has said yes to it: the agent, or a
 /// page it read, can move a login to any address (vulti_set_site).
 struct AgentAllowed: Sendable, Equatable {
     var site: String
     var username: String
+    /// Where it is filled with no question.
     var sites: Set<String>
+    /// Those and its alternate sites: a save made on one is its own.
+    var known: Set<String> = []
     var confirmed: Set<String> = []
     var refused: Set<String> = []
     /// Questions about its sites that the user closed or said no to.
@@ -97,6 +102,7 @@ struct AgentAllowed: Sendable, Equatable {
     /// Why `on` is asked about.
     func why(_ on: String) -> String {
         left.contains(on) ? "the user has taken this login off \(on) since they gave you access"
+            : at?.contains(on) == true ? "\(on) is only an alternate site of this login, and the user has not allowed it in this access"
             : "this login was on \(site) when the user gave you access"
     }
 }
@@ -356,7 +362,12 @@ actor AgentRotations {
                 answer = .locked
                 if let vault { answer = Self.read(vault, await vault.contents) }
             case .ask(let reason, let logins, let suggested):
-                let choice = await approve(AgentAsk(reason: reason, logins: logins.map(Self.login), suggested: Set(suggested)))
+                let shown = logins.map { l in
+                    var one = Self.login(l)
+                    one.alternateSites = read.first { $0.id == l.id }?.altHosts ?? []
+                    return one
+                }
+                let choice = await approve(AgentAsk(reason: reason, logins: shown, suggested: Set(suggested)))
                 answer = .choice(ids: Array(choice?.ids ?? []), minutes: UInt32(clamping: choice?.minutes ?? 0))
             case .confirm(let username, let oldSite, let newSite):
                 answer = .confirmed(yes: await confirm(AgentNewSite(username: username, oldSite: oldSite, newSite: newSite)))

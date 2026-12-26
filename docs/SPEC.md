@@ -2668,13 +2668,15 @@ that process holds: never in the environment or a file. The call cut off by the 
 
 **A new site asks the user.** `vulti_set_site` (below) moves a login to
 another address and keeps its password, and an agent reads web pages, which
-can tell it to do so. So a login belongs on the sites it had when the user
-gave the access: its own and its alternate sites (6.32), by the shared site
-rule (6.7), so two customers of one host are two sites. Before
+can tell it to do so. So a login belongs on the site it had when the user
+gave the access, by the shared site rule (6.7), so two customers of one host
+are two sites. Its alternate sites (6.32) are asked about like new ones: up to
+26.8 any program on the computer could add one, and the vault does not say who
+did. The access sheet lists them. Before
 `vulti_set_site` moves it to any other, it asks the user in the app and waits
 for the answer: the user's own Get and AutoFill go where the login goes. One
-yes is for the move and for the fills there. A site the login has got since in
-another way (the user or a sync moved it, or added an alternate) is asked about
+yes is for the move and for the fills there. An alternate site, and one the
+login has got since in another way (the user or a sync moved it), is asked about
 before the first fill there, by `vulti_arm_fill` or `vulti_check_signin`.
 The question names the login as the user knew it (the site and username it
 had then, whatever a tool has changed since) and the new site. No tool can
@@ -2694,13 +2696,13 @@ the tool says so. The agent chooses when a question comes up, so Allow can
 be pressed only once it has been on the screen for a second, and an answer
 counts for the question it was given to, not for one that took its place.
 
-A site the login had needs no question, so a move back is free: but for one
-the user has taken it off since they gave the access (its own or an
-alternate), which is asked about like a new one, until they put it back
-there. The question then names the site it is on now. An alternate
-site the user adds during the access is a new site too: a page there gets
+The site the login had needs no question, so a move back is free: but not when
+the user has taken it off since they gave the access, which is asked about like
+a new one, until they put it back
+there. The question then names the site it is on now. On an alternate site
+a page gets
 nothing, the status lists the site as `needs_confirmation`, and the next arm
-or check asks; the login's other sites are filled meanwhile. After the
+or check asks; the login's own site is filled meanwhile. After the
 answer the access, the rotation and the login's sites are looked at again.
 An access asked for again after a tool moved a login still knows the sites
 the user had, for as long as the app runs: also when the login was moved
@@ -2834,9 +2836,8 @@ kept in a history, 6.15), and a retired login can be restored (6.28).
    (6.32) count as its site: a sign-in or change form a vendor keeps on
    another domain is filled when that domain is on the login's list. The
    list is the user's (Edit, or a Get used on that site); no agent tool
-   reads or changes it, and the app reads it at the fill. A site the login
-   did not have when the user gave the access is asked about first
-   (above). A sign-in fill
+   reads or changes it, and the app reads it at the fill. One of them is asked
+   about before its first fill in an access (above). A sign-in fill
    goes into a sign-in form only: a form that makes an account (two
    password boxes, a form or button named for signing up, boxes for a
    name) gets nothing and the arm stands. What is reported filled is what

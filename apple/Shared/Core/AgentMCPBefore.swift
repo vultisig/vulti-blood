@@ -23,10 +23,9 @@ enum AgentMCPBefore {
     A rotation whose new password never went into a change form is discarded when your access ends, \
     the vault locks, or 15 minutes pass: the site still has the old password then.
 
-    A login's password is filled only on the sites the login had when the user gave you access. Before \
-    vulti_set_site moves a login to a new one, Vulti asks the user in its app; so do vulti_arm_fill and \
-    vulti_check_signin on a site the login has got since in another way. Without their yes nothing is moved \
-    or filled, and no tool can give it: tell the user, and wait for them.
+    A login's password is filled only on the site the login had when the user gave you access. On another one, \
+    also an alternate site of the login, Vulti asks the user in its app first: before vulti_set_site moves a \
+    login there, and at vulti_arm_fill and vulti_check_signin. Without their yes nothing is moved or filled, and no tool can give it: tell the user, and wait for them.
 
     To sort the user's logins, label each with vulti_set_label (vulti_list_logins with label "none" gives the ones \
     not labelled yet).
@@ -65,12 +64,12 @@ enum AgentMCPBefore {
               "password_index": ["type": "integer", "description": "Which password the site still has: 0 (default) is the login's password, 1 the one before it, up to 4. Use 1 when a new password was kept in Vulti but never reached the site; the sign-in and the change form get that one."]],
              required: ["login_id"]),
         tool("vulti_arm_fill",
-             "The next sign-in (\"login\": username, current password, one-time code) or change-password (\"change\": current password and the new one, in each new-password field) form that loads on the login's site in the next two minutes is filled by the Vulti extension, once. Load or reload the page after this call. On a site the login did not have when the user gave you access (added or moved since), Vulti first asks the user in its app, and this call waits for the answer; without their yes nothing is filled there.",
+             "The next sign-in (\"login\": username, current password, one-time code) or change-password (\"change\": current password and the new one, in each new-password field) form that loads on the login's site in the next two minutes is filled by the Vulti extension, once. Load or reload the page after this call. On another site than the one the login had when the user gave you access (an alternate site of it, or moved since), Vulti first asks the user in its app, and this call waits for the answer; without their yes nothing is filled there.",
              ["rotation_id": ["type": "string"],
               "form": ["type": "string", "enum": ["login", "change"]]],
              required: ["rotation_id", "form"]),
         tool("vulti_rotation_status",
-             "The rotation's state (started, armed, filled, committed, aborted) and what the extension filled. When nothing was filled, filled.reason says why: no_fields, sign_up_form, page_moved, other_site_frame, box_refused. other_sites_asked lists sites whose pages asked while armed but are not on the login's list (the sign-in is kept there: the user adds it as an alternate site). needs_confirmation lists those that were added to the login since the user gave you access: the next vulti_arm_fill asks the user about them. After you send a filled form, filled.after_submit says what the page did: left_form, error_shown, asks_code (the page's structure only: a site can refuse a change and still close the form, so left_form alone does not mean it was accepted; read the page before commit or abort).",
+             "The rotation's state (started, armed, filled, committed, aborted) and what the extension filled. When nothing was filled, filled.reason says why: no_fields, sign_up_form, page_moved, other_site_frame, box_refused. other_sites_asked lists sites whose pages asked while armed but are not on the login's list (the sign-in is kept there: the user adds it as an alternate site). needs_confirmation lists the alternate sites of the login the user has not allowed yet in this access: the next vulti_arm_fill asks the user about them. After you send a filled form, filled.after_submit says what the page did: left_form, error_shown, asks_code (the page's structure only: a site can refuse a change and still close the form, so left_form alone does not mean it was accepted; read the page before commit or abort).",
              ["rotation_id": ["type": "string"]], required: ["rotation_id"]),
         tool("vulti_commit_rotation",
              "The site has accepted the new password: Vulti saves it as the login's password, keeping the old one in its history. Refused until a \"change\" fill has put the new password into the site's change form.",

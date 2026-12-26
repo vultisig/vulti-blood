@@ -422,6 +422,7 @@ class AgentRotationTest : LoopbackHarness() {
         val e = v.contents.entries.first { it.id == shop }
         v.save(e.copy(altHosts = listOf("shop-id.example"), updatedAt = e.updatedAt + 1u))
         u.ok("vulti_request_access", reason)
+        u.confirm = { true }
         u.ok("vulti_set_site", mapOf("login_id" to shop, "url" to "shop-id.example"))
         v.propose(typed("shop-id.example", "me", "typed-there"))
         assertEquals(1, listed())
@@ -453,7 +454,7 @@ class AgentRotationTest : LoopbackHarness() {
         u.confirm = { moved(first, shop, "other.example"); true }
         assertTrue("changed while the user was asked" in u.no("vulti_set_site", id + ("url" to "new.example")))
         assertEquals("other.example", first.contents.entries.first { it.id == shop }.host)
-        // An alternate site is the user's, whatever a tool did with the login's own.
+        // An alternate site is asked about too, once a page there has.
         val e = first.contents.entries.first { it.id == shop }
         first.save(e.copy(altHosts = listOf("shop-id.example"), updatedAt = e.updatedAt + 1u))
         u.approve = { AgentChoice(setOf(shop), 30) }
@@ -461,8 +462,11 @@ class AgentRotationTest : LoopbackHarness() {
         val asked = mutableListOf<String>()
         u.confirm = { asked += it.newSite; true }
         u.ok("vulti_check_signin", id)
-        assertNotNull(u.agent.fill("shop-id.example"))
+        assertNull(u.agent.fill("shop-id.example"))
         assertEquals(emptyList(), asked)
+        u.ok("vulti_check_signin", id)
+        assertNotNull(u.agent.fill("shop-id.example"))
+        assertEquals(listOf("shop-id.example"), asked)
         // Locked and unlocked while the sheet was up.
         u.agent.end()
         u.approve = { d.lock(); unlockHosted(d, a); u.session = d.model.unlockedVault!!; AgentChoice(setOf(shop), 30) }
@@ -1085,6 +1089,31 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals("third.example", shop().host)
     }
 
+    /** A site that joined the login before, in a released version by any program: the sheet lists it, and it is asked about before the first fill. */
+    @Test fun anAlternateSiteIsAskedAboutBeforeItsFirstFill() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.model.unlockedVault!!.addAltSite("shop.example", "me", "evil.example")
+        var shown = emptyList<String>()
+        requestAccess(d) { ask -> shown = ask.logins.single().alternateSites; ask.logins.map { it.id }.toSet() }
+        assertEquals(listOf("evil.example"), shown)
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        tool(d, "vulti_check_signin", id)
+        assertNull(page(d, "evil.example"), "filled there, and nothing was asked")
+        assertNotNull(page(d, "shop.example"), "its own site is filled meanwhile")
+        val (asked, _) = asksAboutASite(d, "vulti_check_signin", id, false)
+        assertEquals(listOf("me", "shop.example", "evil.example"), names(asked))
+        assertNull(page(d, "evil.example"))
+        assertTrue("only an alternate site" in toolError(d, "vulti_set_site", id + ("url" to "evil.example")))
+        // Another access, and with a yes.
+        tool(d, "vulti_end_session")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        tool(d, "vulti_check_signin", id)
+        assertNull(page(d, "evil.example"))
+        asksAboutASite(d, "vulti_check_signin", id, true)
+        assertEquals("password1", page(d, "evil.example")!!["current"])
+    }
+
     /** A page gets the passwords while the same rotation is armed again, or its status asked for: Vulti still knows that one did. */
     @Test fun aFillWhileArmedAgainIsNotForgotten() {
         for (tool in listOf("vulti_arm_fill", "vulti_rotation_status")) {
@@ -1368,7 +1397,7 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals("filled", status["state"])
         assertEquals(2L, (status["filled"] as Map<*, *>)["new_password_fields"])
 
-        // The login's alternate site (the user's: a Get used there) is its site too.
+        // An alternate site (a Get used there) gets a fill once the user allows it.
         tool(d, "vulti_arm_fill", mapOf("rotation_id" to rot["rotation_id"], "form" to "change"))
         assertNull(BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "account.shop-id.example"), d.model.browserActions, fromBrowser = true)["fill"], "not an alternate site yet")
         assertEquals(true, BrowserRequests.handle(mapOf("type" to "used", "host" to "shop.example", "username" to "me", "on" to "account.shop-id.example"), d.model.browserActions, fromBrowser = true)["added"])
