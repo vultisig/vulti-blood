@@ -225,7 +225,7 @@ pub fn Walk.line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
             (false, "")
         }
         "waitpicture" => (w.s.picture.is_some(), w.s.picture_error.clone())
-        "sleep" => { if w.s.waits() { w.until(part(a, 1), |_s| false) }; (true, "") }
+        "sleep" => { if w.s.waits() || w.s.sharing.auto.on { w.until(part(a, 1), |_s| false) }; (true, "") }
         // The program stands still so that its memory can be searched from outside (leftovers.py).
         "hold" => { let _ = app.device.Disk.write("held", []); std.sys.Clock.sleep(std.time.Duration { ns: (std.num.parse_u64(part(a, 1)) ?? 1).to_i64() * 1000000000 }); (true, "") }
         "axout" | "ax" | "waitquick" | "shot" => (true, "")
@@ -310,7 +310,7 @@ fn has_login(s: app.App, host: str, password: str) -> bool {
 fn Walk.until(mut w: Walk, seconds: str, done: |app.App| -> bool) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Clock } {
     let most = (std.num.parse_f64(seconds) ?? 1.0) * 1000000000.0
     let from = std.sys.Clock.wall()
-    while !done(w.s) && w.s.waits() && (std.sys.Clock.wall().ns - from.ns).to_f64() < most {
+    while !done(w.s) && (w.s.waits() || w.s.sharing.auto.on) && (std.sys.Clock.wall().ns - from.ns).to_f64() < most {
         std.sys.Clock.sleep(std.time.Duration { ns: 5000000 })
         app.work(mut w.s)
         w.settle()

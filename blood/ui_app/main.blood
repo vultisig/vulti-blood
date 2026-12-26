@@ -235,6 +235,8 @@ pub fn main() -> u8 {
                 defer held.wipe()
                 let way = provide { std.Unsafe } { open_road(road.Options {
                     name: called, bell: if bell is .Some(b) { b.raw() } else { -1 }, local: ways.contains("l"), tailcat: ways.contains("t"), relay_only: ways.contains("r"),
+                    // The experiment's Swift app has others: the two can be tested beside each other.
+                    kind: std.sys.Env.var("VULTI_KIND") ?? "_vulti._tcp", port: std.num.parse_u16(std.sys.Env.var("VULTI_PORT") ?? "") ?? 47823,
                     identity: held.text.clone(),
                     area: if std.sys.Env.var("VULTI_AREA") is .Some(f) { std.sys.Fs.read_text(f) catch { _ => "" } } else { "" }, roots: std.sys.Env.var("VULTI_ROOTS") ?? "",
                 }) catch { _ => { say("no network"); return 5 } } }
