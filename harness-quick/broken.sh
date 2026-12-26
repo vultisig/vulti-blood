@@ -44,7 +44,11 @@ for name in "$@"; do
         site_space) edit sites.blood 'b > 0x20 && b < 0x7F' 'b > 0x20' ;;
         site_empty) edit sites.blood 'if i == from { empty = true }' '' ;;
         # A copy whose short texts lie in it, so that a move leaves them behind.
-        short_cloned) edit build.blood 'g.by_host[at].creds.push(c.twin())' 'g.by_host[at].creds.push(c.clone())' ;;
+        short_cloned) edit entry.blood '    let out = std.text.with_capacity(s.len() + 1)
+    out.push(s)
+    out
+' '    s.clone()
+' ;;
         none) ;;
         *) echo "no such copy: $name" >&2; exit 2 ;;
     esac

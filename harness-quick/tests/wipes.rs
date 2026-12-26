@@ -136,7 +136,7 @@ fn after(what: &str, needles: &[Needle], call: impl Fn()) {
 }
 
 const CALLS: &[&str] = &["blood generate", "blood ecdh", "blood get", "blood find_with_files", "blood passkeys", "blood upsert",
-    "blood rebuild", "rust ecdh", "rust get", "rust find_with_files", "rust upsert", "rust rebuild"];
+    "blood rebuild", "blood rebuild of many", "blood get of many", "blood upsert of many", "rust ecdh", "rust get", "rust find_with_files", "rust upsert", "rust rebuild"];
 
 /// a * 2^256 mod p: a field element in Montgomery form, little-endian bytes.
 fn mont(a: &[u8; 32]) -> Vec<u8> {
@@ -166,6 +166,7 @@ struct Set {
     key: Vec<u8>,
     needles: Vec<Needle>,
     entries: Vec<u8>,
+    many: Vec<u8>,
     cred: Vec<u8>,
     random: Vec<u8>,
 }
@@ -203,12 +204,14 @@ fn set() -> Set {
     // in the value itself (up to 23 bytes): a list of them that grows or is
     // sorted moves them, and a move leaves the bytes behind.
     let short: String = (0..16).map(|_| (b'a' + g.below(26) as u8) as char).collect();
-    let mut all = vec![login, with_key, file];
-    all.extend((0..40).map(|i| vulti_core::vault::Entry {
+    // A store of their own: the three above are few enough to leave a key that
+    // is not wiped where it can be found.
+    let many: Vec<_> = (0..40).map(|i| vulti_core::vault::Entry {
         id: format!("s{i}"), host: "github.com".into(), username: format!("u{}", i * 7 % 40), password: short.clone(),
         updated_at: i % 5, quick: true, ..Default::default()
-    }));
-    let entries = make::packed(&all);
+    }).collect();
+    let many = make::packed(&many);
+    let entries = make::packed(&[login, with_key, file]);
     let cred = serde_json::to_vec(&vulti_core::vault::Credential {
         username: "jo".into(), password: password.clone(), notes: notes.clone(), ..Default::default()
     }).unwrap();
@@ -224,6 +227,7 @@ fn set() -> Set {
         ],
         key: mask(&key),
         entries: mask(&entries),
+        many: mask(&many),
         cred: mask(&cred),
         random: g.bytes(8000),
     }
@@ -264,7 +268,7 @@ fn what_is_left() {
 fn make_set() {
     if std::env::var_os("VQ_WIPES_CHILD").is_none() { return; }
     let s = set();
-    let mut parts = vec![hex::encode(&s.key), hex::encode(&s.entries), hex::encode(&s.cred), hex::encode(&s.random)];
+    let mut parts = vec![hex::encode(&s.key), hex::encode(&s.entries), hex::encode(&s.many), hex::encode(&s.cred), hex::encode(&s.random)];
     for n in &s.needles { parts.push(format!("{}:{}", n.name, hex::encode(&n.masked))); }
     println!("\nSET {}", parts.join(","));
 }
@@ -280,7 +284,7 @@ fn measure() {
 fn measure_here(line: &'static str) {
     let mut w = line.split(',');
     let mut next = || hex::decode(w.next().unwrap()).unwrap();
-    let (key, entries, cred, random) = (next(), next(), next(), next());
+    let (key, entries, many, cred, random) = (next(), next(), next(), next(), next());
     let needles: Vec<Needle> = w.map(|p| { let (n, h) = p.split_once(':').unwrap(); Needle { name: n, masked: hex::decode(h).unwrap() } }).collect();
     let mut k = [0u8; 32];
     let mut room = vec![0u8; 1 << 16];
@@ -339,6 +343,12 @@ fn measure_here(line: &'static str) {
     after("blood passkeys", &needles, || { call(PASSKEYS, &store, host, b"", b"", false); });
     after("blood upsert", &needles, || { call(UPSERT, &store, host, b"", &cred, false); });
     after("blood rebuild", &needles, || { call(REBUILD, b"", b"", b"", &entries, true); });
+    if std::env::var("VQ_WIPES_WHAT").is_ok_and(|w| w.ends_with("of many")) {
+        after("blood rebuild of many", &needles, || { call(REBUILD, b"", b"", b"", &many, true); });
+        let store = call(REBUILD, b"", b"", b"", &many, true);
+        after("blood get of many", &needles, || { call(GET, &store, host, b"", b"", false); });
+        after("blood upsert of many", &needles, || { call(UPSERT, &store, host, b"", &cred, false); });
+    }
 
     // Rust, the module's own calls, for the key material (what it returns is
     // the caller's, so logins are not looked for).

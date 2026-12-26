@@ -102,6 +102,9 @@ fn short_texts() {
     std::fs::remove_file(&file).unwrap();
     let said = String::from_utf8_lossy(&ran.stdout);
     println!("{said}");
+    // The line that broken.py reads: a place where one is left is a mismatch.
+    let left: Vec<bool> = said.lines().filter_map(|l| l.strip_suffix(" left")).map(|l| !l.ends_with(": 0")).collect();
+    println!("short_texts: cases=2 compared={} mismatches={}", left.len(), left.iter().filter(|x| **x).count());
     assert!(ran.status.success() && said.contains("copies: code: 0 left"), "{said}{}", String::from_utf8_lossy(&ran.stderr));
 }
 
