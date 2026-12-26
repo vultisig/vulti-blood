@@ -1,0 +1,187 @@
+core	1	3.85	1000	core: save all logins at once	1187.42
+core	1	3.85	1000	core: unlock, both devices, code to both lists held	1051.98
+core	1	3.85	1000	core: read the whole vault (reconcile)	40.84
+core	1	3.85	1000	list: built and first shown, core	0.82
+core	1	3.85	1000	list: built and first shown, Swift	2.27
+core	1	3.85	1000	search "a", core	0.04
+core	1	3.85	1000	search "a", Swift	2.01
+core	1	3.85	1000	search "amber", core	0.02
+core	1	3.85	1000	search "amber", Swift	1.70
+core	1	3.85	1000	search "mail", core	0.04
+core	1	3.85	1000	search "mail", Swift	1.96
+core	2	3.94	1000	core: save all logins at once	1160.75
+core	2	3.94	1000	core: unlock, both devices, code to both lists held	1051.61
+core	2	3.94	1000	core: read the whole vault (reconcile)	31.27
+core	2	3.94	1000	list: built and first shown, core	0.88
+core	2	3.94	1000	list: built and first shown, Swift	2.23
+core	2	3.94	1000	search "a", core	0.04
+core	2	3.94	1000	search "a", Swift	1.61
+core	2	3.94	1000	search "amber", core	0.02
+core	2	3.94	1000	search "amber", Swift	1.63
+core	2	3.94	1000	search "mail", core	0.05
+core	2	3.94	1000	search "mail", Swift	2.08
+core	3	3.94	1000	core: save all logins at once	1160.15
+core	3	3.94	1000	core: unlock, both devices, code to both lists held	1048.07
+core	3	3.94	1000	core: read the whole vault (reconcile)	40.97
+core	3	3.94	1000	list: built and first shown, core	0.80
+core	3	3.94	1000	list: built and first shown, Swift	2.18
+core	3	3.94	1000	search "a", core	0.04
+core	3	3.94	1000	search "a", Swift	2.02
+core	3	3.94	1000	search "amber", core	0.02
+core	3	3.94	1000	search "amber", Swift	1.66
+core	3	3.94	1000	search "mail", core	0.04
+core	3	3.94	1000	search "mail", Swift	1.98
+core	4	3.78	1000	core: save all logins at once	1154.39
+core	4	3.78	1000	core: unlock, both devices, code to both lists held	1046.33
+core	4	3.78	1000	core: read the whole vault (reconcile)	30.47
+core	4	3.78	1000	list: built and first shown, core	0.86
+core	4	3.78	1000	list: built and first shown, Swift	2.24
+core	4	3.78	1000	search "a", core	0.04
+core	4	3.78	1000	search "a", Swift	1.64
+core	4	3.78	1000	search "amber", core	0.02
+core	4	3.78	1000	search "amber", Swift	1.79
+core	4	3.78	1000	search "mail", core	0.04
+core	4	3.78	1000	search "mail", Swift	2.07
+core	5	3.72	1000	core: save all logins at once	1156.06
+core	5	3.72	1000	core: unlock, both devices, code to both lists held	1047.08
+core	5	3.72	1000	core: read the whole vault (reconcile)	40.54
+core	5	3.72	1000	list: built and first shown, core	0.82
+core	5	3.72	1000	list: built and first shown, Swift	2.25
+core	5	3.72	1000	search "a", core	0.05
+core	5	3.72	1000	search "a", Swift	2.04
+core	5	3.72	1000	search "amber", core	0.02
+core	5	3.72	1000	search "amber", Swift	1.66
+core	5	3.72	1000	search "mail", core	0.04
+core	5	3.72	1000	search "mail", Swift	1.92
+core	1	3.72	10000	core: save all logins at once	10079.90
+core	1	3.72	10000	core: unlock, both devices, code to both lists held	10354.46
+core	1	3.72	10000	core: read the whole vault (reconcile)	318.78
+core	1	3.72	10000	list: built and first shown, core	9.86
+core	1	3.72	10000	list: built and first shown, Swift	25.30
+core	1	3.72	10000	search "a", core	0.48
+core	1	3.72	10000	search "a", Swift	21.57
+core	1	3.72	10000	search "amber", core	0.14
+core	1	3.72	10000	search "amber", Swift	18.03
+core	1	3.72	10000	search "mail", core	0.43
+core	1	3.72	10000	search "mail", Swift	21.51
+core	2	3.79	10000	core: save all logins at once	10160.20
+core	2	3.79	10000	core: unlock, both devices, code to both lists held	10344.92
+core	2	3.79	10000	core: read the whole vault (reconcile)	312.12
+core	2	3.79	10000	list: built and first shown, core	9.78
+core	2	3.79	10000	list: built and first shown, Swift	24.72
+core	2	3.79	10000	search "a", core	0.45
+core	2	3.79	10000	search "a", Swift	21.94
+core	2	3.79	10000	search "amber", core	0.14
+core	2	3.79	10000	search "amber", Swift	16.38
+core	2	3.79	10000	search "mail", core	0.35
+core	2	3.79	10000	search "mail", Swift	21.50
+core	3	3.94	10000	core: save all logins at once	10084.97
+core	3	3.94	10000	core: unlock, both devices, code to both lists held	10569.24
+core	3	3.94	10000	core: read the whole vault (reconcile)	316.97
+core	3	3.94	10000	list: built and first shown, core	9.96
+core	3	3.94	10000	list: built and first shown, Swift	25.44
+core	3	3.94	10000	search "a", core	0.48
+core	3	3.94	10000	search "a", Swift	22.26
+core	3	3.94	10000	search "amber", core	0.14
+core	3	3.94	10000	search "amber", Swift	17.75
+core	3	3.94	10000	search "mail", core	0.43
+core	3	3.94	10000	search "mail", Swift	21.90
+core	4	3.79	10000	core: save all logins at once	10084.33
+core	4	3.79	10000	core: unlock, both devices, code to both lists held	11145.65
+core	4	3.79	10000	core: read the whole vault (reconcile)	332.94
+core	4	3.79	10000	list: built and first shown, core	11.67
+core	4	3.79	10000	list: built and first shown, Swift	33.45
+core	4	3.79	10000	search "a", core	0.61
+core	4	3.79	10000	search "a", Swift	24.60
+core	4	3.79	10000	search "amber", core	0.25
+core	4	3.79	10000	search "amber", Swift	16.48
+core	4	3.79	10000	search "mail", core	0.36
+core	4	3.79	10000	search "mail", Swift	21.47
+core	5	4.11	10000	core: save all logins at once	10008.80
+core	5	4.11	10000	core: unlock, both devices, code to both lists held	10369.09
+core	5	4.11	10000	core: read the whole vault (reconcile)	309.27
+core	5	4.11	10000	list: built and first shown, core	9.85
+core	5	4.11	10000	list: built and first shown, Swift	25.84
+core	5	4.11	10000	search "a", core	0.36
+core	5	4.11	10000	search "a", Swift	23.69
+core	5	4.11	10000	search "amber", core	0.14
+core	5	4.11	10000	search "amber", Swift	14.94
+core	5	4.11	10000	search "mail", core	0.36
+core	5	4.11	10000	search "mail", Swift	20.32
+bonjour	1	3.29	1000	Bonjour: host starts to linked	999.60
+bonjour	1	3.29	1000	Bonjour: host starts to all logins on the other device	3083.72
+bonjour	1	3.29	1000	Bonjour: one save to the other device, link open	300.50
+bonjour	2	3.01	1000	Bonjour: host starts to linked	1037.12
+bonjour	2	3.01	1000	Bonjour: host starts to all logins on the other device	1635.48
+bonjour	2	3.01	1000	Bonjour: one save to the other device, link open	296.17
+bonjour	3	2.92	1000	Bonjour: host starts to linked	991.90
+bonjour	3	2.92	1000	Bonjour: host starts to all logins on the other device	1585.37
+bonjour	3	2.92	1000	Bonjour: one save to the other device, link open	302.99
+bonjour	4	2.86	1000	Bonjour: host starts to linked	1067.62
+bonjour	4	2.86	1000	Bonjour: host starts to all logins on the other device	1851.63
+bonjour	4	2.86	1000	Bonjour: one save to the other device, link open	295.16
+bonjour	5	2.71	1000	Bonjour: host starts to linked	1053.75
+bonjour	5	2.71	1000	Bonjour: host starts to all logins on the other device	1658.32
+bonjour	5	2.71	1000	Bonjour: one save to the other device, link open	293.96
+bonjour	1	2.83	10000	Bonjour: host starts to linked	1073.31
+bonjour	1	2.83	10000	Bonjour: host starts to all logins on the other device	12189.62
+bonjour	1	2.83	10000	Bonjour: one save to the other device, link open	1676.87
+bonjour	2	3.85	10000	Bonjour: host starts to linked	1084.41
+bonjour	2	3.85	10000	Bonjour: host starts to all logins on the other device	12277.37
+bonjour	2	3.85	10000	Bonjour: one save to the other device, link open	1701.35
+bonjour	3	3.04	10000	Bonjour: host starts to linked	1059.95
+bonjour	3	3.04	10000	Bonjour: host starts to all logins on the other device	13389.16
+bonjour	3	3.04	10000	Bonjour: one save to the other device, link open	1747.87
+bonjour	4	6.49	10000	Bonjour: host starts to linked	1049.36
+bonjour	4	6.49	10000	Bonjour: host starts to all logins on the other device	12884.64
+bonjour	4	6.49	10000	Bonjour: one save to the other device, link open	1742.68
+bonjour	5	3.85	10000	Bonjour: host starts to linked	1024.08
+bonjour	5	3.85	10000	Bonjour: host starts to all logins on the other device	13285.76
+bonjour	5	3.85	10000	Bonjour: one save to the other device, link open	1761.57
+tailcat	1	3.88	1000	tailcat: a device's node started, first time	19.60
+tailcat	1	3.88	1000	tailcat: the other device's	3.80
+tailcat	2	3.94	1000	tailcat: a device's node started, first time	12.42
+tailcat	2	3.94	1000	tailcat: the other device's	3.13
+tailcat	2	3.94	1000	tailcat: host starts to linked	73.49
+tailcat	2	3.94	1000	tailcat: host starts to all logins on the other device	669.44
+tailcat	2	3.94	1000	tailcat: one save to the other device, link open	308.83
+tailcat	3	3.94	1000	tailcat: a device's node started, first time	14.43
+tailcat	3	3.94	1000	tailcat: the other device's	4.80
+tailcat	3	3.94	1000	tailcat: host starts to linked	87.54
+tailcat	3	3.94	1000	tailcat: host starts to all logins on the other device	2101.83
+tailcat	3	3.94	1000	tailcat: one save to the other device, link open	307.46
+tailcat	4	3.96	1000	tailcat: a device's node started, first time	19.59
+tailcat	4	3.96	1000	tailcat: the other device's	5.42
+tailcat	4	3.96	1000	tailcat: host starts to linked	111.22
+tailcat	4	3.96	1000	tailcat: host starts to all logins on the other device	2131.67
+tailcat	4	3.96	1000	tailcat: one save to the other device, link open	318.45
+tailcat	5	3.86	1000	tailcat: a device's node started, first time	13.01
+tailcat	5	3.86	1000	tailcat: the other device's	3.49
+tailcat	5	3.86	1000	tailcat: host starts to linked	80.52
+tailcat	5	3.86	1000	tailcat: host starts to all logins on the other device	2110.41
+tailcat	5	3.86	1000	tailcat: one save to the other device, link open	305.01
+tailcat	1	3.97	10000	tailcat: a device's node started, first time	12.39
+tailcat	1	3.97	10000	tailcat: the other device's	3.48
+tailcat	1	3.97	10000	tailcat: host starts to linked	512.87
+tailcat	1	3.97	10000	tailcat: host starts to all logins on the other device	12167.51
+tailcat	1	3.97	10000	tailcat: one save to the other device, link open	1751.54
+tailcat	2	5.47	10000	tailcat: a device's node started, first time	22.84
+tailcat	2	5.47	10000	tailcat: the other device's	4.64
+tailcat	2	5.47	10000	tailcat: host starts to linked	571.41
+tailcat	2	5.47	10000	tailcat: host starts to all logins on the other device	15227.90
+tailcat	2	5.47	10000	tailcat: one save to the other device, link open	1939.92
+tailcat	3	26.01	10000	tailcat: a device's node started, first time	14.03
+tailcat	3	26.01	10000	tailcat: the other device's	4.12
+tailcat	3	26.01	10000	tailcat: host starts to linked	490.67
+tailcat	3	26.01	10000	tailcat: host starts to all logins on the other device	12754.79
+tailcat	3	26.01	10000	tailcat: one save to the other device, link open	2107.95
+tailcat	4	33.81	10000	tailcat: a device's node started, first time	15.87
+tailcat	4	33.81	10000	tailcat: the other device's	3.90
+tailcat	4	33.81	10000	tailcat: host starts to linked	538.35
+tailcat	4	33.81	10000	tailcat: host starts to all logins on the other device	15881.14
+tailcat	4	33.81	10000	tailcat: one save to the other device, link open	2669.93
+tailcat	5	35.93	10000	tailcat: a device's node started, first time	17.24
+tailcat	5	35.93	10000	tailcat: the other device's	4.33
+tailcat	5	35.93	10000	tailcat: host starts to linked	632.88
+tailcat	5	35.93	10000	tailcat: host starts to all logins on the other device	22383.52
+tailcat	5	35.93	10000	tailcat: one save to the other device, link open	3031.78

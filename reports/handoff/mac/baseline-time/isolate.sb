@@ -1,0 +1,22 @@
+; Every timed process runs under this (sandbox-exec -f). The sources already
+; cannot reach any of it (patch_app.py, patch_harness.py); this has the
+; system refuse it as well. HOME is given with -D.
+(version 1)
+(allow default)
+; the owner's Vulti: its folders, settings and app groups
+(deny file-read* file-write*
+  (regex (string-append "^" (param "HOME") "/Library/Application Support/Vulti"))
+  (regex (string-append "^" (param "HOME") "/Library/Group Containers/[^/]*[Vv]ulti"))
+  (regex (string-append "^" (param "HOME") "/Library/Containers/[^/]*[Vv]ulti"))
+  (regex (string-append "^" (param "HOME") "/Library/Preferences/org\\.vulti\\.(app|mac)"))
+  (regex "^/Users/Shared/[Vv]ulti")
+  (subpath "/Applications/Vulti.app")
+  ; the browsers' native-messaging folders
+  (regex (string-append "^" (param "HOME") "/Library/Application Support/.*NativeMessagingHosts"))
+  ; the keychains and ssh
+  (subpath (string-append (param "HOME") "/Library/Keychains"))
+  (subpath (string-append (param "HOME") "/.ssh")))
+(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") (global-name "com.apple.secd"))
+; nothing leaves this Mac
+(deny network-outbound (remote ip "*:*"))
+(allow network-outbound (remote ip "localhost:*"))
