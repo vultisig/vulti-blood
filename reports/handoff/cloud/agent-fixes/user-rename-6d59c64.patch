@@ -1,0 +1,25 @@
+diff --git a/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt b/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
+index 4a1e486..517118c 100644
+--- a/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
++++ b/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
+@@ -1660,4 +1660,20 @@ class AgentRotationTest : LoopbackHarness() {
+         assertEquals("That rotation is aborted.", u.no("vulti_arm_fill", rot + ("form" to "change")))
+         assertNull(u.agent.fill("new.example"))
+     }
++
++    /** OPEN: the user renames the login in the Edit form while an agent's new password for it, which the site may have, waits in Review. */
++    @Test fun openTheUsersRenameLosesWhatWaits() {
++        val (d, a, _) = newVault()
++        d.add("shop.example", "me", "password1")
++        val t = 1_700_000_000uL
++        val v = d.model.unlockedVault!!
++        v.propose(uniffi.vulti_ffi.Entry(com.vulti.engine.newEntryId(), "shop.example", "me", "the-site-has-it", "", false, t, t, false, agentChange = true))
++        assertEquals(1, v.contents.pending.size)
++        val e = v.contents.entries.first { it.host == "shop.example" }
++        v.edit(e, e.host, "me2", e.password, e.notes, e.quick)
++        d.lock(); unlockHosted(d, a)
++        val c = d.model.unlockedVault!!.contents
++        assertTrue(c.pending.any { it.password == "the-site-has-it" } || c.entries.any { x -> x.password == "the-site-has-it" || x.passwordHistory.any { it.password == "the-site-has-it" } },
++            "the password the site may have is nowhere in Vulti")
++    }
+ }

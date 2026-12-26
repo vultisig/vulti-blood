@@ -221,9 +221,9 @@ Bindings: the FFI surface did not change, so they were not made again. `scripts/
 
 ---
 
-# Second round, 2026-12-25: what the second review found (interim)
+# Second round, 2026-12-25: what the second review found 
 
-**Not the last word.** The third review shows that the history rule counts by dates, which a merge changes (`r3_a_merge_does_not_make_the_count_wrong`). The rule is being built again without dates; read the history parts below with that in mind.
+**Not the last word:** the third round below replaces the history rule (no dates), the rule for an Edit that keeps the password, and the access the Mac kept.
 
 From `044750d`, same branch, fast-forward; `3f8c620` and after came with decision 14. Findings are numbered as in `agent-review-2.md`. Each was checked in the code and with the reviewer's test first: all are right.
 **Nothing in Swift was compiled or run.** No stored or synced format, no FFI surface and no cryptography changed. All fixes hold in the core, the old Kotlin and (as read) the old Swift.
@@ -360,3 +360,136 @@ After a restart of the app the link from a new password to its login is gone (th
 8. The switch-off data loss (a fill while armed again) is fixed. A limit on access sheets is the owner's, with a proposal.
 9. Checks taken out: 102 of 107 noticed in the core, 65 of 70 in the old Kotlin; the rest cannot be reached, or change nothing. Differential: no rule broken, one known difference in 40,000 sessions.
 10. **Nothing in Swift was compiled or run.** The access sheet by hand comes first on a Mac.
+
+---
+
+# Third round, 2026-12-26: what the third review found
+
+From `7dd0fcf`, same branch, fast-forward. Findings are numbered as in `agent-review-3.md`; each was checked in the code, and the reviewer's test came first.
+**Nothing in Swift was compiled or run.** No stored or synced format, no FFI surface and no cryptography changed. No rule of decisions 12 or 14 changed, and no new question to the user was needed.
+**Where this section and the second round differ, this one holds:** the history parts, the discard of an Edit, and everything about an access kept on the Mac.
+
+| Finding | Commit | Test (core; desktop) | Before: core, on, off | After: core, on, off |
+|---|---|---|---|---|
+| 8, and `agent-history-tie`: the history by dates | `b650f1a` | `two_changes_in_one_second…`, `a_merge_does_not_make_the_count_wrong`, `the_users_own_changes…`; `aMergeDoesNotHelpPushAPasswordOut` | core 3 failed, on and off failed | 84, 40, 40 passed |
+| 1 HIGH, `used` with `on` | `954da99` | `aProgramAddsNoSiteToALogin` (locked too), `theRelayOfNoBrowserAddsNoSite` (the real relay), `usedOnAnotherSite` | on and off: 3 failed | 62, 62 passed, with `BrowserBridgeTest` |
+| 2 HIGH, a rename loses the password | `76ee0cf` | `a_login_whose_new_password_waits_is_not_renamed`, `…comes_to_wait_is_not_moved`; `aLoginWhoseNewPasswordWaitsIsNotRenamed` | core 2 failed, on and off failed | 86, 43, 43 passed |
+| 3, a 2FA key discarded | `7326ded` | `only_the_user_discards…`; `aCodeSavedWhileLockedIsNotTheAgentsToDiscard`, `onlyTheUserDiscards…` | core 1 failed, on and off 2 failed | 86, 44, 44 passed |
+| 5, a rename deletes another login | `b37f933` | `a_login_is_not_made_like_another`; `aLoginIsNotMadeLikeAnother` | core, on and off failed | 87, 45, 45 passed |
+| 4, a relaunch (decision 17) | `6d59c64` | `an_access_ends_with_the_app` (FFI crate) | failed: 10 changes on one yes | 3 changes; core 84, 45, 45 passed |
+
+## What was done
+
+- **8.** No date is used. At an access the app remembers which passwords each allowed login's history has, and a change by an agent may push out only one of those. They are kept in memory only, never stored or logged, with no hash, and
+  wiped at a lock and at the end of the access as a rotation's passwords are (`a_lock_and_the_end_wipe_the_passwords_of_the_history`). After a lock they are gone, so a change that would push *anything* out is refused until another
+  access. Over accesses a number is kept, no secret: ten passwords by agents since the user last set one, then only the user can change it.
+- **1.** `on` is taken only from a relay a browser started, as an agent's fill is. `used` without it still works. `BrowserBridgeTest.usedOnAnotherSite` and one agent test now say that a browser is asking.
+- **2.** `vulti_set_username`, `vulti_set_site`, `vulti_move_secret` out of the username, and keeping an Edit that names another site or username are refused while a new password an agent made for that login waits. For a move, both
+  before the user is asked and after. The agent can settle it by keeping it (`site_took_it`), or tell the user.
+- **3.** No Edit is the agent's to discard. A Retire that waits still is: it holds nothing.
+- **5.** The same four are refused when another login, retired ones included, has that site and username. **What it costs:** an agent learns from the refusal that such a login exists, also one the user did not allow. It has to guess the username, and learns nothing else.
+- **4.** The access ends with the app. The old Swift and the wrapper no longer keep anything, and delete what an earlier version kept (`agent-grant`) at launch. The core's part is gone; the FFI's `kept` and `restore`
+  stay as they are named, do nothing, and can go when the bindings are next made. **All of the Mac's part is Swift, so uncompiled**; what was run is the core and the FFI crate.
+  With the remembered names and sites gone too, a login an agent renamed or (with a yes) moved is shown to the user as it now is at the next access, as on Windows and Linux.
+
+## Found on the way
+
+- **The user's own rename or move loses it too** (the delta review's C). See "For the owner", 5; it is fixed on the new branch, in the next section.
+- My first form of 5 in the core skipped retired logins; its test caught that before it was pushed.
+- Two desktop tests failed once each and are not from these commits: `anAgentMovesSecretsOutOfALoginWithoutTheirValues` reads the screen's state before it has caught up (it also failed once on a parent), and `anAgentsEditDoesNotUndoTheUsersOwn` can be set off early by a sync (0 of 5 alone, before and after). I did not change them.
+
+## Checks taken out
+
+Being run: 43 of the core's 118 so far, 36 noticed. Of the seven not noticed, three were gaps in the tests and have one now, on the new branch (a change that was not made, over accesses; a password that is in the history already; a save made for a login the user has renamed). The other four change nothing when taken out: another
+check says the same, or the history never has a password twice.
+
+## Differential
+
+`harness-agent-tools` at `6d59c64` (`aea15660`), 20,000 sessions each, new seeds. Its vault in memory now does what the engine does: it drops an agent's save that no login has the site and username of, counts retired logins as logins, and an
+Edit that is kept changes the site and username it names. Its monitor has new rules: no tool makes a login like another one, none discards an Edit, and the history rule as it holds after a lock. **It sees the old holes:** against the core at `7dd0fcf`
+it reports 431 and 691 in 20,000 sessions, and 5 of its attacks work; with the history guard taken out of `6d59c64`, 6 and 7; with the count of ten taken out, a scripted attack works.
+
+| Runner | Seed | Ops | Not decided | Fills | Rule broken | 29 attacks |
+|---|---|---|---|---|---|---|
+| the old Kotlin, switch off | 102 | 984,014 | 0 | 14,949 | 0 | 0 worked |
+| the wrapper, switch on | 103 | 989,021 | 0 | 15,718 | 0 | 0 worked |
+
+- Six more seeds on the core alone, 120,000 sessions: no rule broken.
+- The monitor first reported 16 and 6 cases at `6d59c64`. I read them through. The 16 came of the harness not letting a save match a retired login, which the engine does. The 6 were passwords the user had replaced several times since, pushed out in an access given after a lock: that is
+  the rule as decided, since what was remembered is wiped at a lock. The harness and the monitor were mended, not the tools; the second is a limit, named below.
+- Fuzz, seed 104: "2000040 messages: 132029 done, 988885 refused, 413923 no JSON, 167980 with no reply; no panic, no password in a reply". Model, with and without the agent discarding: 20,000 states each, Vulti has the site's password in all.
+- The Swift side was edited and not compiled.
+
+## Suites at the final tip, `6d59c64`
+
+One at a time.
+
+| Suite | Result |
+|---|---|
+| `cargo fmt --all --check` | exit 0 |
+| clippy, workspace, all targets, `-D warnings` | exit 0 |
+| workspace tests, dev | 834 passed, 2 failed, 15 ignored. The 2 are the known two of `protocol_wipes.rs`, not touched |
+| desktop, switch off | 464 passed, 0 failed, 0 skipped |
+| desktop, switch on | 464 passed, 0 failed, 0 skipped. A first run, while I was building the harness on the same machine, had one failure: `phone 1 set up`, where a test pairs its devices before any agent code. This is the run by itself |
+
+**Not run again** since `7dd0fcf`: `--release`, convergence, native, Android and the engine checks. The delta is the agent tools (core and FFI crate), the desktop and the Mac's Swift; none of those five builds or calls them, but for `--release`, which runs the same tests optimised.
+
+## For the owner
+
+**1. Findings 1, 2, 3 and 5 are in the released apps.** What a fix on a release branch would be, read at `release-26.8` (`1eb3931`); nothing was written there:
+
+| | Kotlin (Windows, Linux) | Swift (Mac) | Size |
+|---|---|---|---|
+| 1 | `BrowserBridge.kt:344`: `on` only if `fromBrowser`, which `handle` already has | `BrowserBridge.swift:461`: the same | one condition each. **First: it needs no agent, only a program with a shell** |
+| 2 | `AgentRotations.kt`: a check called in `setSite` (337), `setUsername` (351), `moveSecret` (441), `settlePending` (623) | `AgentRotation.swift`: 654, 674, 529, 819 | about ten lines each. That branch has no `madeFor`, so by `matches` alone |
+| 3 | `settlePending`: a discard of a save with `editOf` that is no Retire is refused | the same | one condition each. That branch lets an agent discard *any* save; the rule of decision 12 (i) is not there either |
+| 5 | in the same check as 2 | the same | about six lines each |
+
+- The core is not used for agents there, so nothing in Rust changes, and no format.
+- **Sites that were added already stay.** A fix stops new ones; it cannot tell a site a program added from one the user did. The login's Edit form lists its alternate sites. Showing them on the access sheet too would let the user see them where it matters. It is a
+  change to what people see, so I did not make it.
+- Finding 4 there: the kept access is taken on at `AgentRotation.swift:301`, and there is no limit of three at all.
+
+**2. What stays open after a restart, or with another device.** The history does not say who set an entry, so what the app knows of it ends with the app and with the device:
+
+- **Four accesses with one restart between them:** 3 + 3 + 3 changes, restart, 2. The 11th change pushes out the password the login had at first.
+- **Four accesses on two computers**, with no restart: three on one, one on the other. `anAgentOnEachOfTwoDevices` shows it.
+- On the Mac, one access and three relaunches did the same; that is closed (finding 4).
+- **What is lost:** that login's earlier passwords, with the one the site still has among them if it took none of the new ones. Nothing leaks. Each access needs the user's yes with that login ticked, and after an agent's change it is not ticked beforehand.
+- **What a mark would cost:** one optional field on each history entry ("an agent set this"), in the synced vault. Every device has to write it, and has to keep it in a merge. An older version drops what it does not know when it edits the login, so the mark holds only once all of
+  a vault's devices have the release that writes it. It needs the review any change of the synced format needs. It touches no key or cipher. I made none.
+
+**3. A full history is refused, nothing is dropped.** Decision 14 says that an agent's entries leave first. The coordinator had no objection to refusing instead: dropping them loses the password a site took from an earlier change. The test that shows it is under the second round's "For the owner", 1.
+
+**4. After a lock**, the next access starts from the history as it then is: what is remembered is wiped at a lock. So passwords the user replaced themselves some time ago can be pushed out then. The last one the user set is kept, by the count of ten. A merge that puts other
+passwords below the agent's can still cost it (the delta review: 25 in 106,538 steps of an agent with 26,641 merges), as the count does not see what a merge puts in. To close either, the mark of point 2 is needed.
+
+**5. The user's own rename or move of a login drops an agent's password that waits for it, without a word.** If the site took it, it is nowhere. **In `release-26.8` too: run, not read**; and at `6d59c64`, on and off. The test is `agent-fixes/user-rename-6d59c64.patch` and `…-release-26.8.patch`. The two cures:
+
+| | What it costs |
+|---|---|
+| Stop the change with a message until the user has settled that password | A step more for the user, one text in ten languages. Nothing can be lost on a device that has it. A device with an older version can still rename, and then it is dropped everywhere |
+| Let the save follow the login: written again with the new site and username, in one change | Nothing for the user. But a device that gets the new save before the renamed login (a sync cut short) finds no login for it and drops it on every device, old versions always and new ones unless the engine's rule changes too |
+
+The owner has since decided to have it fixed; I took the first, as it loses nothing. It is on the new branch.
+
+**6. Also open:** `generate` still takes its options from any program (finding 7), and changes the user's kept options for new passwords. No secret goes out. The access sheet still comes up as often as the agent asks; the proposal is in the second round, 2.
+
+## Needs a Mac
+
+1. The commands of the first round, at this tip, on and off. New or changed checks in `AgentTest.swift`: `onlyTheUserDiscards` (an edit that keeps the password), `madeForOneLogin` (the user renames), and in `run` "an access an earlier version kept is not taken on, and deleted",
+   "a relaunch ends the access, and nothing of it is kept", "a relaunch ends the grant". **2 and 5 have no Swift test**; the core's carry over line by line.
+2. By hand: give an access, quit, open, unlock: the banner is gone and the agent is told "No access yet". Then with an access kept by 26.8, update to this build: the same, and the keychain item `agent-grant` is gone.
+3. By hand: `used` with `on` from the bundled helper started in a shell adds no site; "Fill on this site" in a real browser still does.
+4. By hand, from the second round: Return on the access sheet gives nothing, and a press begun on the grey Allow and let go after a second gives nothing.
+
+### Summary of the third round
+
+1. Final tip: `vulti-wip/align-agent` at `6d59c64`, fast-forward from `7dd0fcf`. Findings 1, 2, 3, 4, 5 and 8 are done, one commit each, in the core, the old Kotlin and the old Swift.
+2. A program that is no browser can no longer add its site to a login. That was open without any agent.
+3. No tool can make Vulti drop a new password a site may have, discard an Edit, or delete another login by a rename.
+4. The history guard uses no dates and stores nothing; it holds over merges.
+5. The Mac's access ends with the app, by decision 17. That part is Swift and uncompiled.
+6. Four of these are in released apps; the fixes for a release branch are small, and 1 comes first.
+7. Still open here: a restart or a second device over four accesses, which needs a mark in the synced format; and what the delta review found, which is on the new branch.
+8. **Nothing in Swift was compiled or run.**
