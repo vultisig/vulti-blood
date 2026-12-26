@@ -1,0 +1,156 @@
+// Work beside the window. Nothing slow runs on the thread that draws: a `Do` that
+// would take more than a few milliseconds starts a `Job` instead (`App.start`). It
+// runs on another thread with what it was given, and its `Answer` lands in a later
+// turn (`land`). What the screen shows meanwhile is the caller's: `App.is_running`.
+//
+// - A job has copies, or numbers of the core's objects; never the state.
+// - `.Run`: it belongs to the screens of a run, and Cancel forgets it. `.Vault`: it
+//   belongs to the open vault, and Lock forgets it. A forgotten job goes on to its
+//   end; its answer is dropped, wiped.
+// - Jobs start in their order. Two run at once, so one that needs another's result
+//   is started when that has landed.
+namespace app
+
+pub enum Job {
+    /// The key of `key` (a picture key) hidden in a gallery's picture.
+    Hide { key: u64, gallery: u64 }
+    Quick { work: app.quick.Work }
+    Items { job: app.items.Job }
+    Sharing { job: app.sharing.Job }
+    System { job: app.system.Job }
+}
+
+pub enum Answer {
+    Hidden { picture: app.keys.Pixels }
+    Done
+    Refused { fault: app.call.Fault }
+    Items { answer: app.items.Answer }
+    Sharing { answer: app.sharing.Answer }
+    System { answer: app.system.Answer }
+}
+
+@derive(Copy, Eq) pub enum Span { Run, Vault }
+pub struct Running { id: u64, span: Span, what: str }
+
+/// The thread, or threads, that run jobs.
+pub service Worker {
+    fn start(id: u64, move job: Job);
+    /// An answer that is there, never waited for.
+    fn take() -> Option<(u64, Answer)>;
+}
+
+/// The name `is_running` asks by.
+pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } => "quick", .Items { .. } => "items", .Sharing { .. } => "sharing", .System { .. } => "system" } }
+
+/// Starts `job` after this turn. Its number.
+pub fn App.start(mut s: App, span: Span, move job: Job) -> u64 {
+    s.last_job += 1
+    s.running.push(Running { id: s.last_job, span, what: job.what() })
+    s.jobs.push((s.last_job, move job))
+    s.last_job
+}
+
+pub fn App.is_running(s: App, what: str) -> bool { for r in s.running { if r.what == what { return true } }; false }
+
+/// Nobody waits for these any more.
+fn App.forget(mut s: App, span: Span) { s.running.retain { r => r.span != span } }
+
+fn App.hand_out(mut s: App) needs { Worker } {
+    for j in move std.mem.replace(mut s.jobs, []) {
+        let (id, job) = move j
+        Worker.start(id, move job)
+    }
+}
+
+/// The answers that have come.
+fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    loop {
+        let .Some(got) = move Worker.take() else { return }
+        let (id, answer) = move got
+        let wanted = false
+        for r in s.running { if r.id == id { wanted = true } }
+        s.running.retain { r => r.id != id }
+        if !wanted { drop_answer(move answer); continue }
+        let went: Result<(), app.call.Fault> = try s.land(move answer)
+        if went is .Err(e) { s.error = s.said(e) }
+        s.version += 1
+    }
+}
+
+fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    match move a {
+        .Hidden { picture } => { s.hiding = false; s.drop_picture(); s.picture = .Some(move picture) }
+        .Done => (),
+        .Refused { fault } => if s.hiding { s.hiding = false; s.picture_error = s.said(fault) } else { fail fault },
+        .Items { answer } => app.items.land(mut s, move answer)?,
+        .Sharing { answer } => app.sharing.land(mut s, move answer)?,
+        .System { answer } => app.system.land(mut s, move answer)?,
+    }
+}
+
+fn drop_answer(move a: Answer) {
+    match move a {
+        .Hidden { picture } => { let p = move picture; p.rgba.zeroize() }
+        .Done => (),
+        .Refused { .. } => (),
+        .Items { answer } => app.items.drop_answer(move answer),
+        .Sharing { answer } => app.sharing.drop_answer(move answer),
+        .System { answer } => app.system.drop_answer(move answer),
+    }
+}
+
+/// One job to its end, on whatever thread this is.
+pub fn run(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let r: Result<Answer, app.call.Fault> = try run_(move job)
+    match move r { .Ok(a) => a, .Err(e) => .Refused { fault: e } }
+}
+
+fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    match move job {
+        .Hide { key, gallery } => {
+            let p = app.keys.gallery(gallery, GALLERY_SIDE)?
+            .Hidden { picture: app.keys.hide(key, p)? }
+        }
+        .Quick { work } => {
+            let w = move work
+            defer w.wipe()
+            app.quick.rebuild(w)?
+            .Done
+        }
+        .Items { job } => .Items { answer: app.items.run(move job)? },
+        .Sharing { job } => .Sharing { answer: app.sharing.run(move job)? },
+        .System { job } => .System { answer: app.system.run(move job)? },
+    }
+}
+
+// ------------------------------------------------------------- the threads
+
+/// Jobs as they come, each run when its answer is asked for: for the walks and the
+/// tests, where nothing may depend on time.
+pub layer Inline(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, Job)>>>): Worker needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    fn start(id: u64, move job: Job) { std.sync.Shared.with_mutex<Vec<(u64, Job)>, ()>(waiting, |mut w: Vec<(u64, Job)>| w.push((id, move job))) }
+    fn take() -> Option<(u64, Answer)> {
+        let next = std.sync.Shared.with_mutex<Vec<(u64, Job)>, Option<(u64, Job)>>(waiting, |mut w: Vec<(u64, Job)>| -> Option<(u64, Job)> { if w.is_empty() { return .None }; try { .Some(w.remove(0)?) } catch { _ => .None } })
+        let .Some(n) = move next else { return .None }
+        let (id, job) = move n
+        .Some((id, run(move job)))
+    }
+}
+
+/// The app's: `serve` runs on a thread for each of `THREADS`, until `jobs` is closed.
+pub layer Threads(jobs: view std.sync.Channel<(u64, Job)>, answers: view std.sync.Channel<(u64, Answer)>): Worker {
+    fn start(id: u64, move job: Job) {
+        // Without an end to its room it is full only when it is closed: at the app's end.
+        match move jobs.try_send(move (id, move job)) { .Ok(_) => (), .Err(_) => () }
+    }
+    fn take() -> Option<(u64, Answer)> { match move answers.try_recv() { .Ok(a) => .Some(move a), .Err(_) => .None } }
+}
+
+pub const THREADS: u64 = 2
+
+pub fn serve(jobs: std.sync.Channel<(u64, Job)>, answers: std.sync.Channel<(u64, Answer)>) needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    loop {
+        let (id, job) = try { jobs.recv()? } catch { _ => return }
+        match move answers.try_send(move (id, run(move job))) { .Ok(_) => (), .Err(_) => () }
+    }
+}

@@ -7,7 +7,7 @@
 // Test data only. Field contents and the names of keys' files are never said.
 namespace app.walk
 
-struct Node { id: u64, role: u8, flags: u8, text: str }
+pub struct Node { id: u64, role: u8, flags: u8, text: str, x: f32 = 0.0, y: f32 = 0.0, w: f32 = 0.0, h: f32 = 0.0 }
 
 /// What a role is called on the Mac, so that two runs can be read side by side.
 fn role_name(r: u8) -> str {
@@ -25,6 +25,8 @@ pub struct Walk {
     /// Says how long each line took, from this many milliseconds on.
     times: bool = false
     least: i64 = 50
+    width: f32 = 1000.0
+    height: f32 = 700.0
 }
 
 pub fn Walk.new(move s: app.App, dir: str) -> Walk {
@@ -46,7 +48,36 @@ pub fn Walk.tree(w: Walk) -> Vec<Node> {
         let a = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
         let b = std.text.from_utf8_slice(bytes[n.value_at.to_u64()..(n.value_at + n.value_len).to_u64()]) ?? ""
         let text = if a.is_empty() || a == b { b } else if b.is_empty() { a } else { "$a / $b" }
-        out.push(Node { id: n.id, role: n.role, flags: n.flags, text })
+        out.push(Node { id: n.id, role: n.role, flags: n.flags, text, x: n.x, y: n.y, w: n.w, h: n.h })
+    }
+    out
+}
+
+/// The sizes every screen is tested at (decision 41): the window's smallest, its
+/// first, a tall one and a wide one; and the first at text zoom 1.6 and 0.75, which
+/// leaves a screen that many points fewer or more.
+pub const SIZES: [(f32, f32); 6] = [(460.0, 600.0), (640.0, 760.0), (640.0, 1100.0), (1100.0, 760.0), (400.0, 475.0), (853.0, 1013.0)]
+
+/// The window at another size, in points.
+pub fn Walk.resize(mut w: Walk, width: f32, height: f32) {
+    w.scene = ui.Scene.open<app.Msg>(4096, width, height)
+    w.send(.Size { info: ui.WindowInfo { w: width, h: height } })
+    w.width = width
+    w.height = height
+    w.draw()
+}
+
+/// Where the element of this very text lies, in points from the window's top left.
+pub fn Walk.frame(w: Walk, text: str) -> Option<Node> {
+    for n in w.tree() { if n.text == text { return .Some(n.clone()) } }
+    .None
+}
+
+/// Buttons and fields that lie partly outside the window's width, each by its text.
+pub fn Walk.outside(w: Walk) -> Vec<str> {
+    let out: Vec<str> = []
+    for n in w.tree() {
+        if (n.role == 7 || n.role == 8 || n.role == 9) && n.w > 0.0 && (n.x < -0.5 || n.x + n.w > w.width + 0.5) { out.push("${n.text}") }
     }
     out
 }
@@ -58,10 +89,10 @@ pub fn Walk.draw(mut w: Walk) {
 }
 
 /// Draws, and does what the last turn asked for, until nothing is left to do.
-pub fn Walk.settle(mut w: Walk) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+pub fn Walk.settle(mut w: Walk) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     for _ in 0..16 {
         w.draw()
-        if w.s.todo.is_empty() { return }
+        if w.s.todo.is_empty() && w.s.running.is_empty() { return }
         app.work(mut w.s)
     }
 }
@@ -166,7 +197,7 @@ fn Walk.nav(mut w: Walk, to: str) -> str {
 /// One line of a script: whether it went well, and what is said of it.
 fn part(a: [str], i: u64) -> str { if i < a.len() { a[i].clone() } else { "" } }
 
-pub fn Walk.line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.sys.Clock } {
+pub fn Walk.line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.sys.Clock } {
     let a = raw.split("\t")
     w.settle()
     match a[0] {
@@ -258,7 +289,7 @@ fn has_login(s: app.App, host: str, password: str) -> bool {
 }
 
 /// Looks at the link until `done`, for so many seconds; not at all when nothing can come.
-fn Walk.until(mut w: Walk, seconds: str, done: |app.App| -> bool) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Clock } {
+fn Walk.until(mut w: Walk, seconds: str, done: |app.App| -> bool) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Clock } {
     let most = (std.num.parse_f64(seconds) ?? 1.0) * 1000000000.0
     let from = std.sys.Clock.wall()
     while !done(w.s) && w.s.waits() && (std.sys.Clock.wall().ns - from.ns).to_f64() < most {
@@ -269,7 +300,7 @@ fn Walk.until(mut w: Walk, seconds: str, done: |app.App| -> bool) needs { app.de
 }
 
 /// The whole script; each line said as the Mac's probe says it, but for its times.
-pub fn Walk.run(mut w: Walk, script: str) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.sys.Clock } {
+pub fn Walk.run(mut w: Walk, script: str) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.sys.Clock } {
     let out = ""
     for raw in script.lines() {
         if raw.is_empty() || raw.starts_with("#") || w.done { continue }

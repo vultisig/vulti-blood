@@ -1,0 +1,39 @@
+// Cards, IDs, Wi-Fi, secrets and notes (group B).
+namespace app
+
+fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.Item, c: app.look.Ink) {
+    let (title, name) = app.listing.item_title(it, s.words)
+    over(s, mut v, title, c, { mut v => say_button(s, mut v, "edit", "Edit", .Link, it.kind != item.NOTE, c, .EditEntry) }) { mut v =>
+        app.look.section(mut v, "kind", name, c) { mut v =>
+            let kinds = item.KINDS
+            if item.kind(kinds, it.kind) is .Some(k) {
+                for f in k.fields {
+                    let x = it.fields.get_cloned(f.key) ?? ""
+                    if !x.is_empty() { copy_row(s, mut v, e.id, f.key, s.t(f.label), x, f.secret, c) }
+                    std.text.zeroize(mut x)
+                }
+            }
+        }
+        if !e.notes.is_empty() { app.look.section(mut v, "notes", s.t("Notes"), c) { mut v => app.look.wrap(mut v, "n", e.notes, app.look.BODY, c.text) } }
+        say_button(s, mut v, "delete", "Delete", .Danger, true, c, .AskDelete)
+    }
+}
+
+fn item_rows(s: App, mut v: ui.View<Msg>, kind: str, c: app.look.Ink) {
+    let kinds = item.KINDS
+    let .Some(k) = item.kind(kinds, kind) else { return }
+    if k.titled { plain(s, mut v, SITE, s.t("Title"), c) }
+    for f in 0..k.fields.len() {
+        if ITEM + f >= TYPED { continue }
+        if k.fields[f].choices.is_empty() { secret(s, mut v, ITEM + f, s.t(k.fields[f].label), "", 34.0, k.fields[f].multiline, k.fields[f].secret, c); continue }
+        // One of a few: a menu.
+        v.row("choice$f", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }) { mut v =>
+            app.look.say(mut v, "t", s.t(k.fields[f].label), app.look.BODY, ui.FACE_REGULAR, c.text)
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            let x = s.typed[ITEM + f].text()
+            app.look.button(mut v, "pick", if x.is_empty() { s.t("None") } else { x }, .Link, true, c, .Choose { at: ITEM + f })
+        }
+    }
+    secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c)
+}
+

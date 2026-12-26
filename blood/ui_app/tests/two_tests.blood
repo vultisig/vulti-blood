@@ -6,13 +6,16 @@ const T0: u64 = 1766700000
 const NAME: str = "blood test one"
 const PHRASE: str = "test phrase nine lamps"
 
+fn key_of(n: u8) -> std.sync.Shared<std.sync.Mutex<app.device.Soft>> fails { app.call.Fault } { std.sync.Shared.new_mutex<app.device.Soft>(app.core_tests.soft_of(n)?) }
 fn files() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new()) }
 
 /// Does what is left to do on one device.
-fn turn(mut s: app.App, disk: std.sync.Shared<std.sync.Mutex<app.device.Files>>, keys: app.device.Soft, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, called: str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+fn turn(mut s: app.App, disk: std.sync.Shared<std.sync.Mutex<app.device.Files>>, keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, called: str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
     defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
-    provide { app.device.Memory(disk), app.device.Software(keys), app.device.Scrap(paper), app.link.Wire(wire, called.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 50) } { app.work(mut s) }
+    let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+    defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    provide { app.Inline(waiting), app.device.Memory(disk), app.device.Guarded(keys), app.device.Scrap(paper), app.link.Wire(wire, called.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 50) } { app.work(mut s) }
 }
 
 fn do(mut s: app.App, move m: app.Msg) {
@@ -21,7 +24,7 @@ fn do(mut s: app.App, move m: app.Msg) {
 }
 
 /// The two devices, and what is between them.
-struct Two { a: app.App, b: app.App, da: std.sync.Shared<std.sync.Mutex<app.device.Files>>, db: std.sync.Shared<std.sync.Mutex<app.device.Files>>, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, ka: app.device.Soft, kb: app.device.Soft }
+struct Two { a: app.App, b: app.App, da: std.sync.Shared<std.sync.Mutex<app.device.Files>>, db: std.sync.Shared<std.sync.Mutex<app.device.Files>>, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, ka: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, kb: std.sync.Shared<std.sync.Mutex<app.device.Soft>> }
 
 fn Two.both(mut t: Two, times: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     for _ in 0..times {
@@ -32,9 +35,9 @@ fn Two.both(mut t: Two, times: u64) needs { key_shares.Vc, std.sys.Random, std.t
 
 /// Device A has a vault on one device with a login; B has nothing.
 fn two() -> Two needs { key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
-    let t = Two { a: app.App.new(app.words.Words.english()), b: app.App.new(app.words.Words.english()), da: files(), db: files(), wire: files(), ka: app.core_tests.soft_of(1)?, kb: app.core_tests.soft_of(2)? }
+    let t = Two { a: app.App.new(app.words.Words.english()), b: app.App.new(app.words.Words.english()), da: files(), db: files(), wire: files(), ka: key_of(1)?, kb: key_of(2)? }
     errdefer Two.end(move t)
-    provide { app.device.Memory(t.da), app.device.Software(t.ka) } {
+    provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } {
         t.a.now = T0
         let f = app.stored.find(NAME)?
         t.a.alone = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
@@ -51,7 +54,9 @@ fn Two.end(move t: Two) {
     let x = move t
     x.a.close()
     x.b.close()
-    let Two { da, db, wire, .. } = move x
+    let Two { da, db, wire, ka, kb, .. } = move x
+    std.sync.Shared.release_mutex<app.device.Soft>(move ka)
+    std.sync.Shared.release_mutex<app.device.Soft>(move kb)
     std.sync.Shared.release_mutex<app.device.Files>(move da)
     std.sync.Shared.release_mutex<app.device.Files>(move db)
     std.sync.Shared.release_mutex<app.device.Files>(move wire)
@@ -79,8 +84,8 @@ fn Two.add(mut t: Two) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, p
     assert looked
 }
 
-fn kept(disk: std.sync.Shared<std.sync.Mutex<app.device.Files>>, keys: app.device.Soft) -> bool {
-    provide { app.device.Memory(disk), app.device.Software(keys) } {
+fn kept(disk: std.sync.Shared<std.sync.Mutex<app.device.Files>>, keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>) -> bool {
+    provide { app.device.Memory(disk), app.device.Guarded(keys) } {
         let f = try { app.stored.find(NAME)? } catch { _ => return false }
         if move f.vault is .Some(v) { let x = v; let real = !x.decoy && x.device == 2; x.end(); real } else { false }
     }
@@ -191,17 +196,19 @@ test "a run that is left, broken or answered by a stranger leaves the vault as i
         t.show()
         let c = app.App.new(app.words.Words.english())
         c.screen = .Locked
-        let (dc, kc) = (files(), app.core_tests.soft_of(3)?)
+        let dc = files()
+        let kc = key_of(3)?
         scan(mut c, t.a.flow.qr)
         turn(mut c, dc, kc, t.wire, "Stranger")
         assert c.screen == (app.Screen.Failed { why: "No vault on this device" }) && t.a.flow.on()
         // One that answers the session anyway, with no vault: the pins keep it out.
         let bare = app.call.text(2048, |mut out| mac.pairing.vb_mac_split_qr(t.a.flow.qr, mut out))?
-        provide { app.device.Software(kc), app.link.Wire(t.wire, "Stranger") } { c.dial(bare, app.offer_of(bare)?, true)? }
+        provide { app.device.Guarded(kc), app.link.Wire(t.wire, "Stranger") } { c.dial(bare, app.offer_of(bare)?, true)? }
         t.both(3)
         assert t.a.screen is .Failed { .. } && !t.a.open.there() && !t.a.flow.on()
         c.close()
         std.sync.Shared.release_mutex<app.device.Files>(move dc)
+        std.sync.Shared.release_mutex<app.device.Soft>(move kc)
         t.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.why}"); assert false } } }
 }

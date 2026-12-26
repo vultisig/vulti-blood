@@ -1,0 +1,27 @@
+// Password health (group B).
+namespace app
+
+fn draw_health(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    over(s, mut v, s.t("Password health"), c, { _v => () }) { mut v =>
+        let .Some(r) = s.health else { return }
+        app.look.section(mut v, "sum", "", c) { mut v =>
+            plain_row(mut v, "reused", s.t("Reused"), "${r.reused}", c)
+            app.look.rule(mut v, "r1", c)
+            plain_row(mut v, "weak", s.t("Weak"), "${r.weak}", c)
+        }
+        app.look.section(mut v, "logins", "", c) { mut v =>
+            for h in r.logins {
+                let .Some(i) = s.entry(h.id) else { continue }
+                let e = s.open.contents.entries[i]
+                let why: Vec<str> = []
+                if h.reused > 0 { why.push(s.words.count(h.reused.to_u64() - 1, "Also used on {0} other logins", [])) }
+                if h.weak is .Some(w) { why.push(s.t("Weak")); let _ = w }
+                if h.old { why.push(s.t("Unchanged for over a year")) }
+                if why.is_empty() { continue }
+                let (one, two) = (app.listing.site_name(e.host), "${e.username} · ${std.text.join(why, " · ")}")
+                pressed_row(mut v, i, "$one, $two", ROW, c, .Open { id: e.id.clone() }) { mut v => two_lines(mut v, one, two, 560.0, c) }
+            }
+        }
+    }
+}
+

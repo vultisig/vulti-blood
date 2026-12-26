@@ -37,7 +37,7 @@ fn words() -> app.words.Words needs { std.sys.Fs, std.sys.Env } {
     app.words.Words.read(language, json) ?? app.words.Words.english()
 }
 
-fn walk(folder: str, scripts: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Clock } {
+fn walk(folder: str, scripts: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Clock } {
     let bad = false
     for path in scripts {
         // Each script is a launch of its own.
@@ -80,9 +80,27 @@ fn App.ticks(s: App) -> bool {
     if s.page_entry() is .Some(i) { s.open.contents.entries[i].totp.is_some() } else { false }
 }
 
+/// The window on this thread, and the jobs on others until it closes.
+fn beside() -> u8 needs { ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let jobs = std.sync.Channel.new<(u64, Job)>(0)
+    let answers = std.sync.Channel.new<(u64, Answer)>(0)
+    let code: u8 = 0
+    scope {
+        let one = fork { serve(jobs, answers) }
+        let two = fork { serve(jobs, answers) }
+        code = provide { app.Threads(jobs, answers) } { window() }
+        std.sync.Channel.close(jobs)
+        std.tasks.Task.join_ok(move one)
+        std.tasks.Task.join_ok(move two)
+    }
+    std.sync.Channel.release(move jobs)
+    std.sync.Channel.release(move answers)
+    code
+}
+
 /// STAND-IN for the bundle's window, menus and drop target: one window, the
 /// images from `Panels`. Dark or light by VULTI_DARK until `system` tells it.
-fn window() -> u8 needs { ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn window() -> u8 needs { ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let r = ui.app.Runner.open<Win, Msg>()
     defer r.close()
     let s = App.new(words())
@@ -97,7 +115,7 @@ fn window() -> u8 needs { ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs,
         // Codes tick, and a dropped image is looked for, once a second.
         sh.every("second", std.time.Duration { ns: 1000000000 }, .Tick)
         // STAND-IN: the link is looked at, not waited on.
-        if s.waits() { sh.every("link", std.time.Duration { ns: 100000000 }, .Tick) }
+        if s.waits() { sh.every("link", std.time.Duration { ns: if s.running.is_empty() { 100000000 } else { 15000000 } }, .Tick) }
     }, { _id, s, mut v => draw(s, mut v) }, on) {
         // A host that opens no window would be asked again for ever.
         if r.has_open_error(.Main) { s.close(); say("no window could be opened"); return 3 }
@@ -122,14 +140,20 @@ pub fn main() -> u8 {
         if a.len() == 2 && a[0] == "qr" { return codes(a[1]) }
         if a.len() < 2 { say("vulti-ui walk FOLDER SCRIPT... | window FOLDER | plain FILE"); return 2 }
         let k = try { soft(a[1])? } catch { e => { say(e.why); return 5 } }
-        defer k.key.wipe()
+        let keys = std.sync.Shared.new_mutex<app.device.Soft>(move k)
+        defer std.sync.Shared.release_mutex<app.device.Soft>(move keys)
+        defer std.sync.Shared.with_mutex<app.device.Soft, ()>(keys, |mut s: app.device.Soft| s.key.wipe())
         let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
         defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
         let folder = a[1].clone()
         let scripts = a[2..].to_vec()
         let walks = a[0] == "walk"
-        provide { app.device.Folder(folder.clone()), app.device.Software(k), app.device.Scrap(paper), app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, app.link.Shelf(std.sys.Env.var("VULTI_LINK") ?? "$folder/link", std.sys.Env.var("VULTI_NAME") ?? "This device") } {
-            if walks { walk(folder, scripts) } else if a.len() == 2 { window() } else { 2 }
+        provide { app.device.Folder(folder.clone()), app.device.Guarded(keys), app.device.Scrap(paper), app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, app.link.Shelf(std.sys.Env.var("VULTI_LINK") ?? "$folder/link", std.sys.Env.var("VULTI_NAME") ?? "This device") } {
+            if walks {
+                let waiting = std.sync.Shared.new_mutex<Vec<(u64, Job)>>([])
+                defer std.sync.Shared.release_mutex<Vec<(u64, Job)>>(move waiting)
+                provide { app.Inline(waiting) } { walk(folder, scripts) }
+            } else if a.len() == 2 { beside() } else { 2 }
         }
     }
 }

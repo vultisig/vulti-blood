@@ -1,0 +1,71 @@
+// Saving an item (group B): what was in work.blood of it.
+namespace app
+
+fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let .Item { id, kind } = s.sheet else { return }
+    let e = vault.entry.Entry {}
+    defer e.wipe()
+    if s.entry(id) is .Some(i) { e = s.open.contents.entries[i].clone() }
+    else {
+        if !id.is_empty() { fail app.call.Fault { tag: app.call.OTHER, why: s.t("Deleted") } }
+        e.id = new_id()?
+        e.created_at = s.now
+    }
+    let it = if e.item is .Some(had) { had.clone() } else { vault.entry.Item { kind: kind.clone(), title: "", fields: std.BTreeMap.new(), folder: "" } }
+    it.title = s.fields[SITE].value.trim().clone()
+    let kinds = item.KINDS
+    if item.kind(kinds, kind) is .Some(k) {
+        for f in 0..k.fields.len() {
+            if ITEM + f >= TYPED { break }
+            let v = s.typed[ITEM + f].text()
+            if v.is_empty() { let _ = it.fields.remove(k.fields[f].key) } else { it.fields.insert(k.fields[f].key.clone(), v) }
+        }
+    }
+    // The network of a card is told by its number, unless it was chosen.
+    if kind == item.CARD && it.fields.get_cloned("network").is_none() {
+        if item.card_network(it.fields.get_cloned("number") ?? "") is .Some(n) { it.fields.insert("network", n) }
+    }
+    e.item = .Some(it)
+    std.text.zeroize(mut e.notes)
+    e.notes = s.typed[NOTES].text()
+    s.open.save(e, s.now)?
+    s.open.note_used(e.id, s.now)
+    let at = e.id.clone()
+    s.close_form()
+    s.fill()
+    // After Save the list shows the item and opens its detail.
+    if s.path.is_empty() { s.path = [.Entry { id: at }] }
+}
+
+/// The setup key's sheet, Add: a key or an otpauth link (`TotpInput.parse`).
+fn add_key(mut s: App) {
+    let t = s.typed[KEY].text()
+    defer std.text.zeroize(mut t)
+    let r = try {
+        if t.trim().starts_with("otpauth") { app.call.checked(512, |mut out| mac.vb_mac_parse_otpauth(t.trim(), mut out))? }
+        else { app.call.checked(512, |mut out| mac.vb_mac_totp_from_secret(t, s.fields[SITE].value, s.fields[USER].value, mut out))? }
+    } catch { _ => { s.code_error = s.t("That isn't a setup key."); return } }
+    defer r.zeroize()
+    let i = mac.wire.In.new(r.view_of()[1..])
+    let .Some(x) = i.totp() else { return }
+    s.totp = .Some(x)
+    s.code_error = ""
+    s.typed[KEY].wipe()
+    s.sheet = std.mem.replace(mut s.under, .None)
+}
+
+/// `passwordHealth` of the vault, with no breach lists: they come over the network.
+fn health_of(s: App) -> health.Report {
+    let list: Vec<health.vault.Entry> = Vec.with_capacity(s.open.contents.entries.len())
+    for e in s.open.contents.entries {
+        list.push(health.vault.Entry {
+            id: e.id.clone(), host: e.host.clone(), username: e.username.clone(), password: e.password.clone()
+            created_at: e.created_at, updated_at: e.updated_at, deleted: e.deleted, retired_at: e.retired_at, file: e.file.is_some()
+            totp: e.totp.is_some(), second_factor: e.second_factor.is_some()
+            replaced_at: if e.password_history.is_empty() { .None } else { .Some(e.password_history[0].replaced_at) }
+        })
+    }
+    let r = health.analyze(list, s.now, std.BTreeMap.new())
+    for e in mut list { std.text.zeroize(mut e.password); std.text.zeroize(mut e.username) }
+    r
+}

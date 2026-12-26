@@ -44,21 +44,6 @@ fn plain_row(mut v: ui.View<Msg>, key: str, label: str, value: str, c: app.look.
     }
 }
 
-/// "123 456"; another length as it is.
-fn grouped(code: str) -> str { if code.len() != 6 && code.len() != 8 { code.clone() } else { "${code[0..code.len() / 2]} ${code[code.len() / 2..]}" } }
-
-fn code_row(s: App, mut v: ui.View<Msg>, id: str, t: vault.entry.Totp, c: app.look.Ink) {
-    v.row("code", ui.Box { h: .Fixed { pt: 44.0 }, gap: 12.0, align: .Center }) { mut v =>
-        app.look.say(mut v, "label", s.t("One-time code"), app.look.BODY, ui.FACE_REGULAR, c.text)
-        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-        if code_now(t, s.now) is .Some(k) {
-            app.look.say(mut v, "value", grouped(k.text), 15.0, ui.FACE_TABULAR_MONO, c.text)
-            app.look.ring(mut v, k.left, k.period, s.words.count(k.left.to_u64(), "{0} seconds left", []), c)
-            if !id.is_empty() { app.look.icon(mut v, "copy", s.t("Copy code"), "doc.on.doc", c.primary, .Copy { id: id.clone(), key: "code" }) }
-        } else { app.look.say(mut v, "value", s.t("Invalid code"), app.look.BODY, ui.FACE_REGULAR, c.error) }
-    }
-}
-
 fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     let e = s.open.contents.entries[i]
     if e.item is .Some(it) { draw_item(s, mut v, e, it, c); return }
@@ -105,24 +90,6 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     }
 }
 
-fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.Item, c: app.look.Ink) {
-    let (title, name) = app.listing.item_title(it, s.words)
-    over(s, mut v, title, c, { mut v => say_button(s, mut v, "edit", "Edit", .Link, it.kind != item.NOTE, c, .EditEntry) }) { mut v =>
-        app.look.section(mut v, "kind", name, c) { mut v =>
-            let kinds = item.KINDS
-            if item.kind(kinds, it.kind) is .Some(k) {
-                for f in k.fields {
-                    let x = it.fields.get_cloned(f.key) ?? ""
-                    if !x.is_empty() { copy_row(s, mut v, e.id, f.key, s.t(f.label), x, f.secret, c) }
-                    std.text.zeroize(mut x)
-                }
-            }
-        }
-        if !e.notes.is_empty() { app.look.section(mut v, "notes", s.t("Notes"), c) { mut v => app.look.wrap(mut v, "n", e.notes, app.look.BODY, c.text) } }
-        say_button(s, mut v, "delete", "Delete", .Danger, true, c, .AskDelete)
-    }
-}
-
 fn draw_site(s: App, mut v: ui.View<Msg>, name: str, c: app.look.Ink) {
     over(s, mut v, name, c, { _v => () }) { mut v =>
         app.look.section(mut v, "logins", "", c) { mut v =>
@@ -131,39 +98,6 @@ fn draw_site(s: App, mut v: ui.View<Msg>, name: str, c: app.look.Ink) {
                 if g.1 != name { continue }
                 for r in g.2 { draw_entry_row(s, mut v, r.to_u64(), r.to_u64(), false, c) }
             }
-        }
-    }
-}
-
-fn draw_health(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    over(s, mut v, s.t("Password health"), c, { _v => () }) { mut v =>
-        let .Some(r) = s.health else { return }
-        app.look.section(mut v, "sum", "", c) { mut v =>
-            plain_row(mut v, "reused", s.t("Reused"), "${r.reused}", c)
-            app.look.rule(mut v, "r1", c)
-            plain_row(mut v, "weak", s.t("Weak"), "${r.weak}", c)
-        }
-        app.look.section(mut v, "logins", "", c) { mut v =>
-            for h in r.logins {
-                let .Some(i) = s.entry(h.id) else { continue }
-                let e = s.open.contents.entries[i]
-                let why: Vec<str> = []
-                if h.reused > 0 { why.push(s.words.count(h.reused.to_u64() - 1, "Also used on {0} other logins", [])) }
-                if h.weak is .Some(w) { why.push(s.t("Weak")); let _ = w }
-                if h.old { why.push(s.t("Unchanged for over a year")) }
-                if why.is_empty() { continue }
-                let (one, two) = (app.listing.site_name(e.host), "${e.username} · ${std.text.join(why, " · ")}")
-                pressed_row(mut v, i, "$one, $two", ROW, c, .Open { id: e.id.clone() }) { mut v => two_lines(mut v, one, two, 560.0, c) }
-            }
-        }
-    }
-}
-
-fn draw_settings(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    over(s, mut v, s.t("Settings"), c, { _v => () }) { mut v =>
-        app.look.section(mut v, "vault", s.t("Vault"), c) { mut v =>
-            plain_row(mut v, "name", s.t("Vault name"), s.open.stored.name, c)
-            say_button(s, mut v, "delete", "Delete vault", .Danger, true, c, .AskVault)
         }
     }
 }
@@ -194,6 +128,9 @@ fn sheet_buttons(s: App, mut v: ui.View<Msg>, go: str, face: app.look.Face, on: 
 fn draw_sheet(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     match s.sheet {
         .None => (),
+        .Items { sheet } => app.items.draw_sheet(s, mut v, sheet, c),
+        .Sharing { sheet } => app.sharing.draw_sheet(s, mut v, sheet, c),
+        .System { sheet } => app.system.draw_sheet(s, mut v, sheet, c),
         .Login { id } => sheet(mut v, 460.0, c) { mut v =>
             v.col("rows", ui.Box { gap: 8.0 }) { mut v => login_rows(s, mut v, !id.is_empty(), c) }
             sheet_buttons(s, mut v, "Save", .Link, s.can_save(), c, .Save)
@@ -255,29 +192,17 @@ fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
     } else { say_button(s, mut v, "setup", "Enter setup key", .Link, true, c, .ToSetupKey) }
 }
 
-fn item_rows(s: App, mut v: ui.View<Msg>, kind: str, c: app.look.Ink) {
-    let kinds = item.KINDS
-    let .Some(k) = item.kind(kinds, kind) else { return }
-    if k.titled { plain(s, mut v, SITE, s.t("Title"), c) }
-    for f in 0..k.fields.len() {
-        if ITEM + f >= TYPED { continue }
-        if k.fields[f].choices.is_empty() { secret(s, mut v, ITEM + f, s.t(k.fields[f].label), "", 34.0, k.fields[f].multiline, k.fields[f].secret, c); continue }
-        // One of a few: a menu.
-        v.row("choice$f", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }) { mut v =>
-            app.look.say(mut v, "t", s.t(k.fields[f].label), app.look.BODY, ui.FACE_REGULAR, c.text)
-            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            let x = s.typed[ITEM + f].text()
-            app.look.button(mut v, "pick", if x.is_empty() { s.t("None") } else { x }, .Link, true, c, .Choose { at: ITEM + f })
-        }
-    }
-    secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c)
-}
-
 // ------------------------------------------------------------------ all
 
 pub fn draw(s: App, mut v: ui.View<Msg>) {
     let c = app.look.ink(s.dark)
     v.stack("root", ui.Box { style: v.style(ui.Style { bg: .Some(c.surface), color: .Some(c.text) }), w: .Fill, h: .Fill }) { mut v =>
+        match s.screen {
+            .Items { screen } => { app.items.draw_screen(s, mut v, screen, c); return }
+            .Sharing { screen } => { app.sharing.draw_screen(s, mut v, screen, c); return }
+            .System { screen } => { app.system.draw_screen(s, mut v, screen, c); return }
+            _ => ()
+        }
         if s.screen != .Unlocked {
             if s.screen != .Locked { v.key(.Escape, ui.Mods {}, .Done) }
             draw_way_in(s, mut v, c)
@@ -294,6 +219,9 @@ pub fn draw(s: App, mut v: ui.View<Msg>) {
                 .Site { name } => draw_site(s, mut v, name, c),
                 .Settings => draw_settings(s, mut v, c),
                 .Health => draw_health(s, mut v, c),
+                .Items { page } => app.items.draw_page(s, mut v, page, c),
+                .Sharing { page } => app.sharing.draw_page(s, mut v, page, c),
+                .System { page } => app.system.draw_page(s, mut v, page, c),
             }
         }
         draw_sheet(s, mut v, c)

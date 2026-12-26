@@ -32,6 +32,10 @@ namespace app
     /// This device's code: for a new device, and for an unlock.
     ShowQR
     Hosting
+    // The other groups' own (groups/).
+    Items { screen: app.items.Screen }
+    Sharing { screen: app.sharing.Screen }
+    System { screen: app.system.Screen }
 }
 
 /// The name the Swift app gives the same screen (`AppModel.Screen.kind`).
@@ -42,6 +46,7 @@ pub fn Screen.kind(s: Screen) -> str {
         .EmergencyForm => "emergencyformtrue", .EmergencyKey => "emergencykey", .EmergencyPicture => "emergencypicture"
         .CheckKey { .. } => "checkkey", .KeepBackup => "keepbackup", .SecondDevice => "seconddevice", .RestoreOffer => "restoreoffer"
         .Unlocked => "unlocked", .Failed { .. } => "failed", .Finished { .. } => "finished", .ShowQR => "showqr", .Hosting => "hosting"
+        .Items { screen } => screen.kind(), .Sharing { screen } => screen.kind(), .System { screen } => screen.kind()
     }
 }
 
@@ -53,7 +58,12 @@ pub fn Screen.kind(s: Screen) -> str {
 }
 
 /// A page over the list.
-@derive(Eq) pub enum Page { Entry { id: str }, Site { name: str }, Settings, Health }
+@derive(Eq) pub enum Page {
+    Entry { id: str }, Site { name: str }, Settings, Health
+    Items { page: app.items.Page }
+    Sharing { page: app.sharing.Page }
+    System { page: app.system.Page }
+}
 
 @derive(Eq) pub enum Sheet {
     None
@@ -64,6 +74,9 @@ pub fn Screen.kind(s: Screen) -> str {
     SetupKey
     AskDelete { id: str }
     AskVault
+    Items { sheet: app.items.Sheet }
+    Sharing { sheet: app.sharing.Sheet }
+    System { sheet: app.system.Sheet }
 }
 
 // The secret fields, and the notes, whose lines `ui`'s own field would lose.
@@ -172,6 +185,9 @@ pub enum Msg {
     Tick
     Look { dark: bool }
     Size { info: ui.WindowInfo }
+    Items { msg: app.items.Msg }
+    Sharing { msg: app.sharing.Msg }
+    System { msg: app.system.Msg }
 }
 
 /// What needs the device, the core's slow calls or the clock: done after the turn.
@@ -205,6 +221,9 @@ pub enum Do {
     ShowCode
     SavedElsewhere
     CopyFound { key: str }
+    Items { work: app.items.Do }
+    Sharing { work: app.sharing.Do }
+    System { work: app.system.Do }
 }
 
 pub const MENU_ADD: u8 = 1
@@ -297,6 +316,14 @@ pub struct App {
     health: Option<health.Report> = .None
 
     todo: Vec<Do> = []
+    /// Work beside the window (jobs.blood): what to start, and what is under way.
+    jobs: Vec<(u64, Job)> = []
+    running: Vec<Running> = []
+    last_job: u64 = 0
+
+    items: app.items.State = app.items.State {}
+    sharing: app.sharing.State = app.sharing.State {}
+    system: app.system.State = app.system.State {}
 }
 
 fn no_list() -> ui.VList { ui.VList.from(1, 0, [], [], 100.0, 0.0) }
@@ -330,6 +357,7 @@ pub fn App.stop(mut s: App) {
     s.drop_found()
     // A link of an open vault stays; a run that is left is told so (`work`).
     if s.flow.on() && s.flow.turn != .Linked { s.leave() }
+    s.forget(.Run)
     s.clear_fields()
 }
 
@@ -380,6 +408,10 @@ pub fn App.close(mut s: App) {
     s.copied = ""
     s.health = .None
     s.error = ""
+    s.forget(.Vault)
+    app.items.close(mut s)
+    app.sharing.close(mut s)
+    app.system.close(mut s)
     s.version += 1
 }
 
@@ -439,6 +471,9 @@ pub fn App.fill(mut s: App) {
     s.shown = try { app.listing.ask(s.open.index, query, s.sort, s.kind, s.used())? } catch { _ => app.listing.Shown {} }
     s.lay_out()
     std.text.zeroize(mut query)
+    app.items.filled(mut s)
+    app.sharing.filled(mut s)
+    app.system.filled(mut s)
 }
 
 /// When entries were opened: here, and on the vault's other devices.
@@ -682,6 +717,9 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.h = info.h
             if s.open.there() { s.lay_out() }
         }
+        .Items { msg } => app.items.on(mut s, move msg, mut c),
+        .Sharing { msg } => app.sharing.on(mut s, move msg, mut c),
+        .System { msg } => app.system.on(mut s, move msg, mut c),
     }
 }
 

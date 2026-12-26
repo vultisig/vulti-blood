@@ -273,7 +273,7 @@ test "Get while locked: one login's card, masked; several as rows; none, and wha
     provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         let s = full(0)?
         s.memo = app.quick.memo(s.open.unlocked)?
-        app.quick.rebuild(s.open, s.memo)?
+        app.quick.rebuild(app.quick.work_of(s.open, s.memo))?
         // The store on the disk has nothing of a login in the clear.
         let store = app.device.Disk.read("quick.bin") ?? []
         assert store.len() > 100
@@ -385,4 +385,18 @@ test "no message, in any screen, with any number, is a trap" {
         }
         assert sent > 6000
     }
+}
+
+test "nothing to press or type into is cut off at the sides, at any size" {
+    let wrong: Vec<str> = []
+    for size in app.walk.SIZES {
+        for screen in [app.Screen.Locked, .VaultName { create: true }, .VaultName { create: false }, .KeyOpen, .EmergencyForm, .EmergencyPicture, .CheckKey { code: true }, .EmergencyOpen { code: true }, .KeepBackup, .SecondDevice] {
+            let w = at(screen.clone())
+            w.s.has_main = true
+            w.resize(size.0, size.1)
+            let out = w.outside()
+            if !out.is_empty() { wrong.push("${size.0} by ${size.1}, ${w.s.screen.kind()}: ${std.text.join(out, ", ")}") }
+        }
+    }
+    assert std.text.join(wrong, "\n") == ""
 }

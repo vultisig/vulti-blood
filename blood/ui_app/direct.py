@@ -55,4 +55,10 @@ for f in sorted(Path(sys.argv[1]).glob("*.blood")):
         out += direct(p[:end]) + p[end:]
     if "@export" in out: sys.exit(f"direct: an export is left in {f}")
     f.write_text(out)
+# The system's randomness may be asked from any thread (getentropy is safe there, and the
+# Swift app calls the core from several): the app's own threads need it said.
+rng = Path(sys.argv[1]).parent / "shares" / "rng.blood"
+was = rng.read_text()
+if was.count("pub extern service Os") != 1: sys.exit("direct: shares/rng.blood is another")
+rng.write_text(was.replace("pub extern service Os", "pub shareable extern service Os"))
 print(f"{changed} functions of the core, called as Blood")

@@ -1,0 +1,90 @@
+# Adding to blood/ui_app
+
+For the screen sessions. The app as it is: `reports/ui/screens-plan.md`. The rules of decisions 36 to 41: the end of `reports/handoff/ui/BRIEF.md`; this file says how they are met here.
+
+## Whose file is whose
+
+| Files | Owner |
+|---|---|
+| `state`, `work`, `jobs`, `main`, `walk` `.blood`; `core/` (but for the rows below); `screens/look`, `fields`, `way_in`, `list`, `entry` `.blood`; `workspace.sh`, `direct.py`, `test.sh`, `broken.sh` | A |
+| `groups/items.blood`, `screens/items.blood`, `screens/codes.blood`, `screens/health.blood`, `work_items.blood` | B |
+| `groups/sharing.blood`, `flow.blood`, `core/link.blood`, `tests/two_tests.blood`, `pair.sh` | C |
+| `groups/system.blood`, `screens/settings.blood` | D |
+| any new file | who makes it: `screens/<topic>.blood`, `core/<topic>.blood`, `tests/<topic>_tests.blood` |
+
+A shared file that lacks something: tell session A (or the coordinator) what you need, or add a line yourself in a commit of its own, rebased, with nothing renamed, reordered or reformatted.
+Most of the time you need not: **your `groups/` file is wired in already.** The emergency key's screens (`way_in`) stay with A.
+
+## The shape
+
+- `on(state, message)` changes state, and nothing else. It opens no file, uses no key, calls nothing slow.
+- `draw(state)` makes the tree, and changes nothing.
+- A `Do` is what needs the device or the core. It runs right after the turn, on the thread that draws: **a few milliseconds at most**.
+- A `Job` is everything longer. It runs on another thread; its `Answer` lands in a later turn.
+
+## How to add
+
+Your group's file has one enum for each: `State`, `Msg`, `Page`, `Sheet`, `Screen`, `Do`, `Job`, `Answer`. In group B (`app.items`), for example:
+
+| | |
+|---|---|
+| **State** | a field in your `State`, with a value it begins with. Wipe it in `close` if it is the vault's |
+| **Message** | a case in your `Msg`, done in `on`. Sent from a screen as `.Items { msg: .Yours }` |
+| **Page** over the list | a case in `Page`, drawn in `draw_page` with `app.over(...)`. Go there: `s.path.push(.Items { page: .Yours })`; `.Up` goes back |
+| **Sheet** | a case in `Sheet`, drawn in `draw_sheet` with `app.sheet(...)`. Open: `s.sheet = .Items { sheet: .Yours }`; `.Cancel` closes and wipes the fields |
+| **Screen** in place of the list | a case in `Screen`, drawn in `draw_screen`; `kind` gives the name the Swift app has for it (`AppModel.Screen.kind`), which scripts wait for |
+| **Device or core** | a case in `Do`, done in `work`. Ask: `s.todo.push(.Items { work: .Yours })` |
+| **Slow work** | a case in `Job` and one in `Answer`: `run`, `land`, `drop_answer`. Start: `s.start(.Vault, .Items { job: .Yours })` |
+| **Text** | `s.t("...")`, `s.words.with("... {0}", [..])`, `s.words.count(n, "{0} ...", [])`, with the English the Swift gives `tr`. `words.py <vulti clone>` finds one that no table has |
+| **Secret field** | `secret(s, mut v, at, ...)`; its text is `s.typed[at]`. The numbers from `ITEM` on are a sheet's own |
+| **Entry changed** | `s.open.save(entry, s.now)?`, then `s.fill()`; `filled` is called in each group |
+
+**A job**
+
+- It gets copies, or numbers of the core's objects. It never sees the state.
+- `.Run` belongs to the screens of a run: Cancel forgets it. `.Vault` belongs to the open vault: Lock forgets it. A forgotten job still ends; `drop_answer` wipes what it brings and ends its objects. Write that case first.
+- While it runs the screen shows what the Swift shows: ask `s.is_running("items")`, or keep a field of your own.
+- Two run at once, in no order you can count on. If one needs another's result, start it in `land`.
+- An object it uses may be ended meanwhile (Lock). The core then refuses: that is an answer, not a fault.
+- What it calls of the system must be safe on any thread: a service with state holds it in a `Shared`. The compiler refuses the rest.
+
+## What must hold
+
+- **Nothing traps.** A trap ends the app and no clean-up runs. Never index with a number from a message, a file or another device before you compared it; find an entry by its id each time. Add your messages to the test "no message, in any screen, with any number, is a trap".
+- **Secrets** are not in a log, an error, a description (`describe`), an identifier or a script's output. Wipe a copy where you made it (`defer`). A short secret text (up to 23 bytes) lies inside the value that has it: make it with `vault.text.own`, as `mac.wire.In.secret` does.
+- **A refusal is shown.** A delete or a replacement in the keychain can be refused (`Store.delete` says gone, missing or refused; `Store.set` says when the old value stayed). The screen says so, in the shell's words, and never "done". One test for each such screen, with a stand-in that refuses.
+- **Keys:** the three device keys only by `ui_keys.identity`, `ui_keys.quick`, `ui_keys.ssh`. Helper sockets only by the shell's `door.blood`. Touch ID and the camera wait: from a job, never from the thread that draws. The real clipboard only by `secure`'s, which has the guard process.
+- **The core is called through `app.call`**, which reads the answer's frame. Look in the function's file whether its answer begins with u8 0 (`checked`, `bytes`, `made`) or not (`plain`, `answer`): the wrong one gives a fault with a strange number, or an empty text.
+- **No cryptography, no new dependency.**
+
+## Looks: as the Swift app (39, 41)
+
+- Sizes, paddings, radii, colours, fonts and durations come from the Swift, by file and line, not by eye. Write `// RootView.swift:612` beside the number.
+- They live in `screens/look.blood`: colours in `Ink`, the text styles as constants. What is missing there, ask for or add. No colour, and no glass, anywhere else.
+- **One layout for every size.** Take room from the parent (`.Fill`, `max_w`) or from `s.w` and `s.h`; never a number for one device. Portrait only.
+- Tests: `for size in app.walk.SIZES { w.resize(size.0, size.1); ... }`: the smallest, the default, tall, wide, and text at 1.6 and 0.75. `w.outside()` is what is cut off at the sides; `w.frame("text")` gives x, y, w, h to compare with the Swift's numbers.
+- A script that brings the screen to its state goes into `scripts/look/<state>.txt`, by the names of `reports/handoff/mac/ui/reference/`.
+- A difference is a fault. If it is not worth its cost, propose a row for `reports/ui/visual-differences.md` to the coordinator. A gap of the toolkit goes to the coordinator at once; go on behind a stand-in.
+- **Known:** what is drawn today was written before decision 39 and does not meet it. A goes through `look` and its own screens; do the same for the parts you take over.
+
+## Screen readers
+
+- Everything that can be pressed has a name; what only decorates is `v.decorative()`. A row says its content in one text, never a secret.
+- On `vulti/ui-all` a list answers `InputKind.RevealRow { row }` with `list.reveal(row)`, and there are roles for links, check boxes, tabs, menus and secure fields. This app still builds on upstream 0.0.23, without them; the move is A's, and will be announced.
+
+## Tests, before each push
+
+```sh
+. <env of Blood 0.0.23>; export BLOOD_SRC=<upstream at v0.0.23>
+blood/ui_app/workspace.sh $W                      # once, and after a change of the core
+(cd $W && blood check app && blood build app.main --release -o $OUT)
+blood/ui_app/test.sh $W                           # every test
+blood/ui_app/walk.sh $OUT <new folder>            # the Mac agent's scripts: 486 good, 4 known (reports/ui/screens-plan.md)
+blood/ui_app/pair.sh $OUT <that folder> <new>     # two devices: 185 good
+```
+
+- Each screen: a windowless test (state in, tree out), a script that reaches it by pressing and typing, its sizes. Each rule of yours: a line in `broken.sh` that breaks it, and the test that notices.
+- A script that only shows is no test. Say what must be there (`expect`, `expectnot`).
+- In walks and tests jobs run one after another (`app.Inline`), so nothing depends on time. In a window they have threads (`app.Threads`).
+- "Compiled for macos-arm64" is the most that can be said here. Your Mac steps go to the coordinator.
+- Push: your files by name, never `git add -A`; `git fetch`, rebase, check again, push. Never by force.

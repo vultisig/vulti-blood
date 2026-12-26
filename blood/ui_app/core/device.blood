@@ -100,18 +100,42 @@ fn point_of(ec: [u8]) -> Vec<u8> fails { app.call.Fault } {
     b[0..n.to_u64()].to_vec()
 }
 
+fn Soft.shared_with(s: Soft, peer: [u8]) -> Vec<u8> {
+    let b = std.Vec.zeroed_u8(32)
+    try { s.key.ecdh(peer, mut b)?; b } catch { _ => [] }
+}
+
+fn Soft.signed(s: Soft, message: [u8]) -> Vec<u8> {
+    let b: [u8; 96] = [0; 96]
+    let n = provide { pairing.Software(s.ec, []) } { pairing.Identity.sign(message, mut b) }
+    if n <= 0 { [] } else { b[0..n.to_u64()].to_vec() }
+}
+
 pub layer Software(soft: view Soft): Keys {
     fn person(_reason: str) -> bool { soft.yes }
     fn ecdh(peer: [u8], mut out: [u8]) -> bool { try { soft.key.ecdh(peer, mut out)?; true } catch { _ => false } }
     fn identity() -> Vec<u8> { soft.identity.clone() }
     fn public() -> Vec<u8> { soft.public.clone() }
     fn identity_key() -> Vec<u8> { try { point_of(soft.ec)? } catch { _ => [] } }
-    fn sign(message: [u8]) -> Vec<u8> {
-        let b: [u8; 96] = [0; 96]
-        let n = provide { pairing.Software(soft.ec, []) } { pairing.Identity.sign(message, mut b) }
-        if n <= 0 { [] } else { b[0..n.to_u64()].to_vec() }
-    }
+    fn sign(message: [u8]) -> Vec<u8> { soft.signed(message) }
     fn seed() -> Vec<u8> { soft.seed.clone() }
+}
+
+/// The same behind a lock: the app's threads ask it at once.
+pub layer Guarded(soft: std.sync.Shared<std.sync.Mutex<Soft>>): Keys {
+    fn person(_reason: str) -> bool { std.sync.Shared.with_mutex<Soft, bool>(soft, |mut s: Soft| -> bool { s.yes }) }
+    fn ecdh(peer: [u8], mut out: [u8]) -> bool {
+        // The answer comes out as a value: 32 bytes, wiped here.
+        let x = std.sync.Shared.with_mutex<Soft, Vec<u8>>(soft, |mut s: Soft| -> Vec<u8> { s.shared_with(peer) })
+        defer x.zeroize()
+        if x.len() != 32 || out.len() < 32 { return false }
+        std.slice.copy_bytes(mut out, x) == 32
+    }
+    fn identity() -> Vec<u8> { std.sync.Shared.with_mutex<Soft, Vec<u8>>(soft, |mut s: Soft| -> Vec<u8> { s.identity.clone() }) }
+    fn public() -> Vec<u8> { std.sync.Shared.with_mutex<Soft, Vec<u8>>(soft, |mut s: Soft| -> Vec<u8> { s.public.clone() }) }
+    fn identity_key() -> Vec<u8> { std.sync.Shared.with_mutex<Soft, Vec<u8>>(soft, |mut s: Soft| -> Vec<u8> { try { point_of(s.ec)? } catch { _ => [] } }) }
+    fn sign(message: [u8]) -> Vec<u8> { std.sync.Shared.with_mutex<Soft, Vec<u8>>(soft, |mut s: Soft| -> Vec<u8> { s.signed(message) }) }
+    fn seed() -> Vec<u8> { std.sync.Shared.with_mutex<Soft, Vec<u8>>(soft, |mut s: Soft| -> Vec<u8> { s.seed.clone() }) }
 }
 
 /// A clipboard nobody else sees: what was copied last.

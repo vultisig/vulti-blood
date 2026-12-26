@@ -1,0 +1,45 @@
+/// Work beside the window: what lands, what is dropped, and the threads themselves.
+namespace app.jobs_tests
+
+test "a job is under way until its answer lands; Cancel forgets a run's, Lock the vault's" {
+    let s = app.App.new(app.words.Words.english())
+    let a = s.start(.Run, .Hide { key: 0, gallery: 0 })
+    let b = s.start(.Vault, .Hide { key: 0, gallery: 1 })
+    assert a != b && s.is_running("hide") && !s.is_running("quick") && s.running.len() == 2
+    s.stop()
+    assert s.running.len() == 1 && s.running[0].id == b
+    s.close()
+    assert s.running.is_empty()
+}
+
+test "two threads take every job, answer each once and end when there are no more" {
+    provide { std.sys.Host, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+        let keys = std.sync.Shared.new_mutex<app.device.Soft>(app.core_tests.soft()?)
+        defer std.sync.Shared.release_mutex<app.device.Soft>(move keys)
+        let jobs = std.sync.Channel.new<(u64, app.Job)>(0)
+        let answers = std.sync.Channel.new<(u64, app.Answer)>(0)
+        provide { app.device.Memory(files), app.device.Guarded(keys), app.Threads(jobs, answers) } {
+            scope {
+                let one = fork { app.serve(jobs, answers) }
+                let two = fork { app.serve(jobs, answers) }
+                // A store of no vault: refused by the core, at once.
+                for id in 1..41 { app.Worker.start(id, .Quick { work: app.quick.Work { entries: std.bytes.Bytes.new(), recent: std.bytes.Bytes.new(), memo: 0, unlocked: 0 } }) }
+                std.sync.Channel.close(jobs)
+                std.tasks.Task.join_ok(move one)
+                std.tasks.Task.join_ok(move two)
+            }
+            let seen: Vec<u64> = []
+            loop {
+                let .Some(got) = move app.Worker.take() else { break }
+                let (id, answer) = move got
+                assert answer is .Refused { .. } && !seen.contains(id)
+                seen.push(id)
+            }
+            assert seen.len() == 40
+        }
+        std.sync.Channel.release(move jobs)
+        std.sync.Channel.release(move answers)
+    }
+}
