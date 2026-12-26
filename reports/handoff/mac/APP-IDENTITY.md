@@ -43,3 +43,20 @@ reads or writes these, all of which are the owner's real data on this Mac:
 A launchable build has each of these pointed at its own place (or the
 feature switched off) and that shown from the sources before the first
 launch.
+
+## Bonjour: kept apart (owner, 2026-12-26)
+
+Owner: "for now, keep separate, we will deploy vulti blood as a second app
+to all devices while we test".
+
+- Vulti Blood advertises and browses `_vultiblood._tcp`; the released apps
+  keep `_vulti._tcp`. The two never find or pair with each other.
+- Done on `vulti-wip/first-mac-build` at `8e47a4c4`, in the functional
+  constants of all three code bases (Apple `Wire.swift`, both Info.plists
+  and `project.yml`; Android's three Nsd files; desktop `Mdns.kt`), since
+  Vulti Blood is to go to every device as a second app. Comments and the
+  protocol document still say `_vulti._tcp`.
+- So every platform's Vulti Blood needs its own identity the same way
+  (Android application id, desktop app name and data folder, the phone and
+  watch bundle ids): only the Mac's is done so far.
+- "For now": merging the two back is the owner's later decision.
