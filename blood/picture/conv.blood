@@ -33,13 +33,16 @@ fn coded_bits() -> [u64; 128] {
 }
 
 /// The most likely message for soft values (positive: a coded 1), with
-/// the tail dropped. The message is a key: the table it can be read from is
-/// wiped, and the caller wipes the result.
+/// the tail dropped. The message is a key: the table it can be read from and
+/// the sums are wiped, and the caller wipes the result.
 pub fn decode(soft: [f32]) -> Vec<u8> {
     let steps = soft.len() / 3
     let coded = coded_bits()
     let metric: [f32; 64] = [std.f32.NEG_INFINITY; 64]
+    defer std.mem.volatile_zero_slice(mut metric)
     metric[0] = 0.0
+    let next: [f32; 64] = [std.f32.NEG_INFINITY; 64]
+    defer std.mem.volatile_zero_slice(mut next)
     let back: Vec<u8> = std.Vec.filled(steps * STATES, 0)
     // conv.rs goes from each state to the two after it; this comes to each
     // state from the two before it, in the same order, adding the same
@@ -47,7 +50,6 @@ pub fn decode(soft: [f32]) -> Vec<u8> {
     // half the time: two sums a state, and no state to skip (one not
     // reached is -infinity, which is never the greater).
     for t in 0..steps {
-        let next: [f32; 64] = [std.f32.NEG_INFINITY; 64]
         // Each value as it counts for a coded 0 and a coded 1.
         let s0: [f32; 2] = [-soft[3 * t], soft[3 * t]]
         let s1: [f32; 2] = [-soft[3 * t + 1], soft[3 * t + 1]]
