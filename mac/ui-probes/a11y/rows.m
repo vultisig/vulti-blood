@@ -1,0 +1,200 @@
+// What a11y_mac.m answers for a list of 5,000 rows of which five are built, for a secure field, for
+// layout boxes and for actions. The calls are the ones macOS makes.
+#import <Cocoa/Cocoa.h>
+#include <math.h>
+#include <string.h>
+#include "ui_abi.h"
+
+@interface NSAccessibilityElement (Asked)
+- (NSString *)accessibilityRole;
+- (NSString *)accessibilitySubrole;
+- (NSString *)accessibilityTitle;
+- (NSString *)accessibilityLabel;
+- (NSString *)accessibilityHelp;
+- (id)accessibilityValue;
+- (id)accessibilityMaxValue;
+- (NSInteger)accessibilityIndex;
+- (NSInteger)accessibilityRowCount;
+- (NSInteger)accessibilityNumberOfCharacters;
+- (NSRange)accessibilitySelectedTextRange;
+- (NSString *)accessibilitySelectedText;
+- (NSArray *)accessibilityRows;
+- (NSArray *)accessibilityVisibleRows;
+- (NSArray *)accessibilitySelectedRows;
+- (NSArray *)accessibilityTabs;
+- (NSRect)accessibilityFrame;
+- (id)accessibilityParent;
+- (id)accessibilityHitTest:(NSPoint)p;
+- (BOOL)accessibilityPerformPress;
+- (BOOL)isAccessibilitySelected;
+- (BOOL)isAccessibilityFocused;
+- (BOOL)accessibilityPerformIncrement;
+- (BOOL)accessibilityPerformDecrement;
+- (BOOL)accessibilityPerformShowMenu;
+- (void)setAccessibilityFocused:(BOOL)f;
+@end
+
+static int bad, checks;
+#define CHECK(x) do { checks++; if (!(x)) { printf("rows.m:%d: %s\n", __LINE__, #x); bad++; } } while (0)
+static uint32_t last_action; static uint64_t last_id; static int asked;
+static void act(void *c, uint32_t a, uint64_t id) { (void)c; last_action = a; last_id = id; asked++; }
+static BOOL eq(NSString *a, const char *b) { return a && strcmp([a UTF8String], b) == 0; }
+
+static const char txt[] = "BankPasswordhunter2Opens itLoginTab";
+#define BANK .label_at = 0, .label_len = 4
+#define PASSWORD .label_at = 4, .label_len = 8
+#define HUNTER .value_at = 12, .value_len = 7
+#define HELP .help_at = 19, .help_len = 8
+#define LOGIN .label_at = 27, .label_len = 5
+#define TAB .label_at = 32, .label_len = 3
+static bool put(UiMacA11y *ax, const UiA11yNode *n, uint64_t c, const uint64_t *gone, uint64_t g) {
+    return ui_mac_a11y_update(ax, n, c, gone, g, (const uint8_t *)txt, sizeof txt - 1, 0, false);
+}
+static UiA11yNode row(uint32_t pos, float y) {
+    return (UiA11yNode){.id = 1000 + pos, .parent = 2, .role = UI_A11Y_ROLE_LIST_ITEM, .y = y, .w = 300, .h = 20,
+        .pos_in_set = pos, .set_size = 5000, BANK, .actions = UI_A11Y_CAN_SHOW_MENU};
+}
+
+static void rows(void) {
+    NSView *view = [NSView alloc];
+    view.window = [NSWindow alloc];
+    UiMacA11y *ax = ui_mac_a11y_create(view, act, NULL);
+    UiA11yNode t[8] = {{.id = 1, .role = UI_A11Y_ROLE_GROUP, .w = 300, .h = 100}, {.id = 2, .parent = 1, .role = UI_A11Y_ROLE_LIST, .w = 300, .h = 100}};
+    for (uint32_t i = 0; i < 5; i++) t[2 + i] = row(1 + i, 20.0f * (float)i);
+    CHECK(put(ax, t, 7, NULL, 0));
+    NSArray *roots = ui_mac_a11y_shown_roots(ax);
+    CHECK(roots.count == 1);                                // the box around the list is not there
+    NSAccessibilityElement *list = roots[0];
+    CHECK(eq([list accessibilityRole], "AXList") && [list accessibilityRowCount] == 5000);
+    CHECK([list accessibilityParent] == view);
+    CHECK([list accessibilityVisibleRows].count == 5);
+    NSArray *all = [list accessibilityRows];
+    CHECK(all.count == 5000 && [list accessibilityChildren].count == 5000);
+    CHECK([[list accessibilityRows] lastObject] == [all lastObject]);  // the same objects every time
+    BOOL in_order = YES;
+    for (NSUInteger i = 0; i < all.count; i++) if ([(NSAccessibilityElement *)all[i] accessibilityIndex] != (NSInteger)i) in_order = NO;
+    CHECK(in_order);
+    NSAccessibilityElement *far = all[4000], *near = all[2];
+    CHECK(eq([near accessibilityLabel], "Bank") && ![far accessibilityLabel]);
+    CHECK(eq([far accessibilityRole], "AXRow") && [far accessibilityParent] == list);
+    CHECK([far accessibilityFrame].origin.y == 80000 && [far accessibilityFrame].size.height == 20);
+    // Nothing but scrolling can be asked of a row that is not there.
+    asked = 0;
+    CHECK(![far accessibilityPerformPress] && ![far accessibilityPerformShowMenu] && asked == 0);
+    CHECK([[far accessibilityActionNames] containsObject:@"AXScrollToVisible"]);
+    [far accessibilityPerformAction:@"AXScrollToVisible"];
+    CHECK(asked == 1 && last_id == 2 && last_action == (UI_A11Y_ACT_REVEAL_ROW | (4000u << 8)));
+    [far setAccessibilityFocused:YES];
+    CHECK(asked == 2 && last_id == 2);
+    [near accessibilityPerformAction:@"AXScrollToVisible"];
+    CHECK(asked == 3 && last_id == 1003 && last_action == UI_A11Y_ACT_REVEAL);
+    CHECK([near accessibilityPerformShowMenu] && last_action == UI_A11Y_ACT_SHOW_MENU);
+
+    // The app scrolls: the first five go, 3,999 to 4,003 come. The reader's object is that row now.
+    uint64_t gone[5]; UiA11yNode came[5];
+    for (uint32_t i = 0; i < 5; i++) { gone[i] = 1001 + i; came[i] = row(3999 + i, 20.0f * (float)i); }
+    CHECK(put(ax, came, 5, gone, 5));
+    NSArray *now = [list accessibilityRows];
+    CHECK(now.count == 5000 && now[4000] == far && now[2] == near);
+    CHECK(eq([far accessibilityLabel], "Bank") && [far accessibilityFrame].origin.y == 40);
+    CHECK([far accessibilityPerformPress] && last_id == 5001 - 1 + 1 && last_action == UI_A11Y_ACT_PRESS);
+    CHECK(![near accessibilityLabel] && ![near accessibilityPerformPress]);  // no stale name, no press
+    CHECK([near accessibilityFrame].origin.y == -(3999 - 3) * 20.0);
+    in_order = YES;
+    for (NSUInteger i = 0; i < now.count; i++) if ([(NSAccessibilityElement *)now[i] accessibilityIndex] != (NSInteger)i) in_order = NO;
+    CHECK(in_order);
+    CHECK(ui_mac_a11y_node_count(ax) == 7);                 // stand-ins are not nodes
+
+    // A filter leaves three rows: no stand-in outlives the count.
+    for (uint32_t i = 0; i < 5; i++) gone[i] = 1000 + 3999 + i;
+    UiA11yNode few[3];
+    for (uint32_t i = 0; i < 3; i++) { few[i] = row(1 + i, 20.0f * (float)i); few[i].set_size = 3; }
+    CHECK(put(ax, few, 3, gone, 5));
+    CHECK([list accessibilityRows].count == 3 && [[list accessibilityRows] objectAtIndexedSubscript:2] == near);
+    CHECK(eq([near accessibilityLabel], "Bank"));
+
+    // The list goes, with its rows in the same update.
+    uint64_t end[] = {2, 1001, 1002, 1003};
+    CHECK(put(ax, NULL, 0, end, 4));
+    asked = 0;
+    [far accessibilityPerformAction:@"AXScrollToVisible"];
+    [near accessibilityPerformAction:@"AXScrollToVisible"];
+    CHECK(asked == 0 && ![far accessibilityParent] && [list accessibilityRows].count == 0);
+    ui_mac_a11y_destroy(ax);
+}
+
+static void fields(void) {
+    UiMacA11y *ax = ui_mac_a11y_create(NULL, act, NULL);
+    UiA11yNode t[] = {
+        {.id = 1, .role = UI_A11Y_ROLE_GROUP, .w = 100, .h = 100},
+        {.id = 2, .parent = 1, .role = UI_A11Y_ROLE_GROUP, .w = 100, .h = 100},
+        // A broken sender: a value for a secure field.
+        {.id = 3, .parent = 2, .role = UI_A11Y_ROLE_SECURE_FIELD, .w = 100, .h = 20, PASSWORD, HUNTER},
+        {.id = 4, .parent = 2, .role = UI_A11Y_ROLE_LINK, .y = 20, .w = 100, .h = 20, BANK, HELP},
+        {.id = 5, .parent = 2, .role = UI_A11Y_ROLE_SLIDER, .y = 40, .w = 100, .h = 20, BANK, .range_now = 20, .range_min = 8, .range_max = 64,
+            .actions = UI_A11Y_CAN_INCREMENT | UI_A11Y_CAN_DECREMENT},
+        {.id = 6, .parent = 1, .role = UI_A11Y_ROLE_HEADING, .level = 2, LOGIN},
+        {.id = 7, .parent = 1, .role = UI_A11Y_ROLE_TAB_LIST},
+        {.id = 8, .parent = 7, .role = UI_A11Y_ROLE_GROUP},
+        {.id = 9, .parent = 8, .role = UI_A11Y_ROLE_TAB, .flags = UI_A11Y_FLAG_SELECTED, TAB},
+        {.id = 10, .parent = 7, .role = UI_A11Y_ROLE_TAB, .flags = UI_A11Y_FLAG_DISABLED, TAB},
+    };
+    CHECK(put(ax, t, 10, NULL, 0));
+    NSArray *r = ui_mac_a11y_shown_roots(ax);
+    CHECK(r.count == 5);
+    NSAccessibilityElement *pass = r[0], *link = r[1], *slider = r[2], *head = r[3], *tabs = r[4];
+    CHECK(eq([pass accessibilitySubrole], "AXSecureTextField") && eq([pass accessibilityLabel], "Password"));
+    CHECK(![pass accessibilityValue] && [pass accessibilityNumberOfCharacters] == 0 && ![pass accessibilitySelectedText]);
+    CHECK(eq([link accessibilityTitle], "Bank") && eq([link accessibilityHelp], "Opens it") && [link accessibilityPerformPress]);
+    // At 1.6 times the size the frames follow, and so does the point.
+    ui_mac_a11y_set_ui_scale(ax, 1.6f);
+    CHECK(fabs([link accessibilityFrame].origin.y - 32) < 0.001 && fabs([link accessibilityFrame].size.height - 32) < 0.001);
+    CHECK([(NSAccessibilityElement *)(id)ui_mac_a11y_hit_test(ax, 50, 40) accessibilityTitle] == [link accessibilityTitle]);
+    ui_mac_a11y_set_ui_scale(ax, 1.0f);
+    CHECK([[slider accessibilityValue] doubleValue] == 20 && [[slider accessibilityMaxValue] doubleValue] == 64);
+    asked = 0;
+    CHECK([slider accessibilityPerformIncrement] && last_action == UI_A11Y_ACT_INCREMENT);
+    CHECK([slider accessibilityPerformDecrement] && last_action == UI_A11Y_ACT_DECREMENT && asked == 2);
+    CHECK(![slider accessibilityPerformPress] && ![slider accessibilityPerformShowMenu] && ![link accessibilityPerformIncrement] && asked == 2);
+    CHECK(![slider isAccessibilitySelectorAllowed:@selector(accessibilityPerformPress)] && [slider isAccessibilitySelectorAllowed:@selector(accessibilityPerformIncrement)]);
+    CHECK(eq([head accessibilityRole], "AXHeading") && eq([head accessibilityTitle], "Login") && [[head accessibilityValue] doubleValue] == 2);
+    CHECK([tabs accessibilityTabs].count == 2);
+    NSAccessibilityElement *t1 = [tabs accessibilityTabs][0], *t2 = [tabs accessibilityTabs][1];
+    CHECK([[t1 accessibilityValue] doubleValue] == 1 && [[t2 accessibilityValue] doubleValue] == 0 && [t1 accessibilityParent] == tabs);
+    CHECK([t1 accessibilityPerformPress] && ![t2 accessibilityPerformPress]);
+    // The point under the link is the link, not the box around it.
+    CHECK([(NSAccessibilityElement *)(id)ui_mac_a11y_hit_test(ax, 50, 30) accessibilityTitle] == [link accessibilityTitle]);
+    ui_mac_a11y_destroy(ax);
+}
+
+// Upstream's own checks of this file, taken from smoke_mac.m of the same checkout.
+#include "upstream.inc"
+
+static void named(void) {
+    UiMacA11y *ax = ui_mac_a11y_create(NULL, act, NULL);
+    UiA11yNode t[] = {
+        {.id = 1, .role = UI_A11Y_ROLE_BUTTON, .w = 100, .h = 40, LOGIN},
+        {.id = 2, .parent = 1, .role = UI_A11Y_ROLE_GROUP, .w = 100, .h = 40},
+        {.id = 3, .parent = 2, .role = UI_A11Y_ROLE_LABEL, .w = 100, .h = 20, LOGIN},
+        {.id = 4, .parent = 2, .role = UI_A11Y_ROLE_BUTTON, .y = 20, .w = 100, .h = 20, BANK},
+        {.id = 5, .role = UI_A11Y_ROLE_DIALOG, .y = 40, .w = 100, .h = 20, BANK},
+        {.id = 6, .parent = 5, .role = UI_A11Y_ROLE_LABEL, .w = 100, .h = 20, LOGIN},
+    };
+    CHECK(put(ax, t, 6, NULL, 0));
+    NSArray *r = ui_mac_a11y_shown_roots(ax);
+    NSAccessibilityElement *button = r[0], *dialog = r[1];
+    CHECK([button accessibilityChildren].count == 1 && eq([[button accessibilityChildren][0] accessibilityTitle], "Bank"));
+    CHECK([dialog accessibilityChildren].count == 1);
+    // Where the button's own text is, the button is found.
+    CHECK((id)ui_mac_a11y_hit_test(ax, 50, 10) == button);
+    ui_mac_a11y_destroy(ax);
+}
+
+int main(void) {
+    named();
+    CHECK(verify_a11y_headless());
+    rows();
+    fields();
+    printf("%d checks, %d wrong\n", checks, bad);
+    return bad != 0;
+}

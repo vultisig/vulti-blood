@@ -1,0 +1,71 @@
+#!/bin/bash
+# Deliberately broken copies of the accessibility and input method work: each must be caught.
+#   broken.sh <checkout of vultisig/blood at vulti/ui-a11y> <scratch folder> [objc|blood]
+# `blood` must be in the PATH for the second kind. The checkout is copied, not changed.
+set -u
+src=$(cd "$1" && pwd); mkdir -p "$2"; tmp=$(cd "$2" && pwd); kind=${3:-all}; here=$(cd "$(dirname "$0")" && pwd)
+caught=0; missed=0
+fresh() { rm -rf "${tmp:?}/copy"; git -C "$src" worktree prune; git -C "$src" worktree add -q --detach "$tmp/copy" HEAD || exit 1; }
+# try <what is broken> <file> <python: old text> <new text> <command that must fail>
+try() {
+    git -C "$tmp/copy" checkout -q -- . || exit 1
+    OLD=$3 NEW=$4 python3 - "$tmp/copy/$2" <<'P' || { echo "NOT APPLIED: $1"; missed=$((missed + 1)); return; }
+import os, sys
+p = sys.argv[1]; s = open(p).read(); a = os.environ['OLD']
+if s.count(a) != 1: sys.exit(1)
+open(p, 'w').write(s.replace(a, os.environ['NEW']))
+P
+    if out=$(cd "$tmp/copy" && eval "$5" 2>&1); then echo "MISSED: $1"; missed=$((missed + 1))
+    elif echo "$out" | grep -qE "$6"; then echo "caught: $1"; caught=$((caught + 1))
+    else echo "BROKE THE BUILD, says nothing: $1"; echo "$out" | tail -5; missed=$((missed + 1)); fi
+}
+fresh
+if [ "$kind" != blood ]; then
+    m=pkg/ui/mac/a11y_mac.m h=pkg/ui/mac/a11y_map.h run="$here/build.sh . $tmp/objc" hit='[1-9][0-9]* wrong|^rows.m|^index out of range'
+    try "a row that goes keeps its old name" $m '    el.labelText = @"";
+    el.valueText = @"";' '' "$run" "$hit"
+    try "a built row gets a new object" $m '[st takeStandInFor:n] ?: ' '' "$run" "$hit"
+    try "a secure field keeps a value sent by mistake" $m 'n->role == UI_A11Y_ROLE_SECURE_FIELD ? @""
+                : ' '' "sed -i 's/if (role == UI_A11Y_ROLE_SECURE_FIELD) return UI_AX_VALUE_NONE;//' $h; $run" "$hit"
+    try "a secure field tells its length" $m '    if (self.roleRaw == UI_A11Y_ROLE_SECURE_FIELD) return 0;
+' '' "sed -i 's/n->role == UI_A11Y_ROLE_SECURE_FIELD ? @\"\"/0 ? @\"\"/' $m; $run" "$hit"
+    try "every action is offered everywhere" $m 'if (selector == @selector(accessibilityPerformPress)) return ui_ax_can_press(self.roleRaw);' '' "$run" "$hit"
+    try "a press is sent for a slider" $m 'if:ui_ax_can_press(self.roleRaw)]' 'if:YES]' "$run" "$hit"
+    try "layout boxes count as parents" $m 'if ([p isAccessibilityElement]) return p;' 'return p;' "$run" "$hit"
+    try "layout boxes stay in the tree" $h 'return ui_ax_role(n->role)[2] == '"'G'" 'return false && ui_ax_role(n->role)[2] == '"'G'" "$run" "$hit"
+    try "stand-ins outlive their list" $m '    for (UiA11yElement *el in self.standIns.allValues) [el invalidateElement];
+' '' "$run" "$hit"
+    try "an unbuilt row is asked for by the wrong number" $h '((pos - 1u) << UI_A11Y_ACT_ROW_SHIFT)' '(pos << UI_A11Y_ACT_ROW_SHIFT)' "$run" "$hit"
+    try "an unbuilt row lies one row off" $h '((float)pos - (float)built)' '((float)pos - (float)built + 1.0f)' "$run" "$hit"
+    try "a control's own text is read twice" $h 'return owner_named && ui_ax_can_press(owner)' 'return false && owner_named && ui_ax_can_press(owner)' "$run" "$hit"
+    try "a selected tab reads as off" $h 'n->role == UI_A11Y_ROLE_TAB ? UI_A11Y_FLAG_SELECTED : ' '' "$run" "$hit"
+fi
+if [ "$kind" != objc ]; then
+    export BLOOD_JOBS=${BLOOD_JOBS:-3}; hit='failed=[1-9]'
+    a=pkg/ui/a11y.blood r=pkg/ui/routing/reveal.blood
+    reach="blood test pkg/ui/a11y_reach_tests.blood" ime="blood test pkg/ui/ime_compose_tests.blood" mac="blood test pkg/ui/mac_a11y_tests.blood"
+    try "the tree carries a secure field's value" $a 'if is_secure { vat = 0u32; vlen = 0u32;' 'if is_secure {' "$reach" "$hit"
+    try "a secure field can be called a plain one" $a 'if is_secure { .SecureField } else if field_label' 'if field_label' "$reach" "$hit"
+    try "a combined box leaves its texts in the tree" $a 'if in_combined && !is_interactive' 'if false && in_combined && !is_interactive' "$reach" "$hit"
+    try "a range is not clamped" $a 'if now < lo { lo } else if now > hi { hi } else { now }' 'now' "$reach" "$hit"
+    try "an action answers for another" $r 'k.binding.owner != owner || k.binding.act != act' 'k.binding.owner != owner' "$reach" "$hit"
+    try "a disabled control still acts" $r 'let .Some(target) = k.target else { continue }' 'let target = k.target ?? w.bindings[b].keys[0].target ?? return .None' "$reach" "$hit"
+    try "Tab passes over what a scroll hides" $r '        return .Some(r.target)
+    }
+    .None' '        return .None
+    }
+    .None' "$reach" "$hit"
+    try "Tab stops at a disabled control" $r 'if !r.enabled || r.target.window' 'if r.target.window' "$reach" "$hit"
+    try "a pressable row has no name" $a 'role is .Button | .ListItem | .Link' 'role is .Button | .Link' "$reach" "$hit"
+    try "a list scrolls one row short" $r 'l.scroll_to(end.saturating_sub(l.view))' 'l.scroll_to(top.saturating_sub(l.view))' "$reach" "$hit"
+    try "no room for the focus ring" $r 'REVEAL_MARGIN: f32 = 4.0' 'REVEAL_MARGIN: f32 = 0.0' "$reach" "$hit"
+    try "the kit's slider ignores a screen reader" pkg/ui/step.blood 'if slot is .None && act == ui.ACT_INCREMENT { slot = ui.owned_slot(w, id, 0u16, .Some(.Up)) }' '' "$reach" "$hit"
+    try "an emoji counts as one unit" pkg/ui/text/edit_core.blood 'seen += if cp >= 0x10000u32 { 2u64 } else { 1u64 }' 'seen += 1u64' "$ime" "$hit"
+    try "the range to replace is dropped" pkg/ui/window/core.blood 'if ev.a < 0 || ev.b < 0 { return .None }' 'if ev.a < 1000000 { return .None }' "$ime" "$hit"
+    try "a composition replaces the text before it" pkg/ui/ui_ime.h '|| preedit_len > 0u' '' "$ime" "$hit"
+    try "the kit's disabled button is plain text" pkg/ui/kit/button.blood '            v.describe_role(.Button)
+' '' "$mac" "$hit"
+fi
+git -C "$src" worktree remove --force "$tmp/copy"
+echo "$caught caught, $missed not"
+[ $missed = 0 ]

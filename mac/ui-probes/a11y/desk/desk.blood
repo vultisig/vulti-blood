@@ -1,0 +1,94 @@
+/// The test screen for accessibility and input methods. Every action writes what it did into the
+/// line named "said", which the checker reads the way a screen reader would. Made-up data only.
+namespace a11y_desk
+
+pub const ROWS: u64 = 5000
+const ROW: f32 = 24.0
+
+pub enum Msg {
+    Said { what: str }
+    Name { change: ui.FieldChange }
+    Pass { change: ui.FieldChange }
+    Level { to: i64 }
+    Row { row: u64 }
+    Wheel { dy: f32 }
+}
+
+pub struct Desk {
+    said: str = "nothing yet"
+    name: ui.TextField = ui.TextField {}
+    pass: ui.TextField = ui.TextField {}
+    level: i64 = 5
+    list: ui.VList
+}
+
+pub fn start() -> Desk {
+    let heights: Vec<i64> = [ui.engine.units(ROW) for _r in 0..ROWS]
+    let heads: Vec<bool> = [false for _r in 0..ROWS]
+    let s = Desk { list: ui.VList.from(ROWS, 0, heights, heads, 96.0, ROW) }
+    s.name.set("cafe")
+    s.pass.set("never-to-be-read-7431")
+    s
+}
+
+pub fn draw(s: Desk, mut v: ui.View<Msg>) {
+    let wide = v.style(ui.Style { pad: ui.Insets.all(12.0) })
+    v.col("desk", ui.Box { gap: 6.0, style: wide }) { mut v =>
+        v.text("title", "Everything", ui.StyleId.none())
+        v.describe_heading_level(1)
+        v.text("said", s.said, ui.StyleId.none())
+        v.col("fact", ui.Box {}) { mut v =>
+            v.describe_combined()
+            v.text("k", "Used", ui.StyleId.none())
+            v.text("v", "12 times", ui.StyleId.none())
+        }
+        ui.kit.field(mut v, "name", "Name", s.name, .Dark) { move c => Msg.Name { change: move c } }
+        ui.kit.field(mut v, "pass", "Shown", s.pass, .Dark) { move c => Msg.Pass { change: move c } }
+        v.describe_secure_field("Password")
+        v.button("link", "vulti.dev", Msg.Said { what: "link" })
+        v.describe_role(.Link)
+        v.describe_help("Opens the site")
+        ui.kit.checkbox(mut v, "box", "Remember", .Checked, Msg.Said { what: "box" }, .Dark)
+        ui.kit.switch_compact(mut v, "switch", "Bonjour", false, Msg.Said { what: "switch" }, .Dark)
+        ui.kit.tabs(mut v, "tabs", ["Passwords", "Files"], 0u64, .Pill, .Dark) { i => Msg.Said { what: "tab ${i}" } }
+        v.button("level", "Level", Msg.Said { what: "pressed" })
+        v.describe_range(s.level.to_f32(), 0.0, 10.0, true, true)
+        v.on_action(ui.ACT_INCREMENT, Msg.Level { to: s.level + 1 })
+        v.on_action(ui.ACT_DECREMENT, Msg.Level { to: s.level - 1 })
+        v.scroll("form", ui.Box { h: .Fixed(60.0) }) { mut v =>
+            for i in 0..5u64 {
+                v.button_box("b${i}", "Choice ${i}", .Fill, .Fixed(28.0), ui.StyleId.none(), Msg.Said { what: "choice ${i}" })
+            }
+        }
+        let at = s.list.shown()
+        v.list("rows", ui.Box { h: .Fixed(96.0) }, at) { mut v =>
+            for r in at.first..at.end {
+                v.row_ix(r, ui.Box { h: .Fixed(ROW) }) { mut v => v.text("t", "Login ${r}", ui.StyleId.none()) }
+                v.on_click(Msg.Said { what: "row ${r}" })
+                v.on_action(ui.ACT_SHOW_MENU, Msg.Said { what: "menu ${r}" })
+            }
+        }
+        v.on_input { move e =>
+            match e.kind {
+                .RevealRow { row } => ui.Reply.Send(Msg.Row { row })
+                .Wheel { dy, .. } => ui.Reply.Send(Msg.Wheel { dy })
+                _ => ui.Reply.Pass
+            }
+        }
+    }
+}
+
+pub fn on(mut s: Desk, move msg: Msg, mut _c: ui.Cmds<Msg>) {
+    match move msg {
+        .Said { what } => { s.said = move what }
+        .Name { change } => { let _ = s.name.apply_change(change) }
+        .Pass { change } => { let _ = s.pass.apply_change(change) }
+        .Level { to } => { s.level = to; s.said = "level ${to}" }
+        .Row { row } => { let _ = s.list.reveal(row) }
+        .Wheel { dy } => { let _ = s.list.scroll_by(dy) }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost } { ui.app.run("a11y desk", 480.0, 640.0, start(), draw, on) }
+}

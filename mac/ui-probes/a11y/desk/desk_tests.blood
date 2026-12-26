@@ -1,0 +1,64 @@
+/// The same screen with no window: that `expected.txt`, which the Mac's own answers are compared
+/// with, is what this tree gives, and that the checker's walk works here.
+namespace a11y_desk.desk_tests
+
+priv fn on_owned(mut s: a11y_desk.Desk, move msg: a11y_desk.Msg, move cmds: ui.Cmds<a11y_desk.Msg>) -> ui.Cmds<a11y_desk.Msg> {
+    a11y_desk.on(mut s, move msg, mut cmds)
+    cmds
+}
+
+priv struct Seen { w: ui.Scene<a11y_desk.Msg>, s: a11y_desk.Desk, sh: ui.FakeShell }
+
+priv fn open() -> Seen {
+    let x = Seen { w: ui.Scene.open<a11y_desk.Msg>(256, 480.0, 640.0), s: a11y_desk.start(), sh: ui.FakeShell {} }
+    x.frame()
+    x
+}
+priv fn Seen.frame(mut x: Seen) { let _ = x.w.step_with(x.s, mut x.sh, ui.OutlineText {}, a11y_desk.draw) }
+priv fn Seen.ask(mut x: Seen, i: ui.Input) { x.w.input_with(mut x.s, i, a11y_desk.draw, on_owned); x.frame() }
+priv fn row(r: u64) -> ui.Id { ui.key("desk").child("rows").index(r) }
+
+/// A walk of what `ax.swift check` does.
+test "the walk of the checker: level, menu, a far row, and no secret anywhere" {
+    let x = open()
+    x.ask(.Act { id: ui.key("desk").child("level"), act: ui.ACT_INCREMENT })
+    assert x.s.said == "level 6"
+    x.ask(.Act { id: row(0), act: ui.ACT_SHOW_MENU })
+    assert x.s.said == "menu 0"
+    x.ask(.RevealRow { id: ui.key("desk").child("rows"), row: 4000 })
+    assert x.w.a11y.speak(row(4000)).starts_with("Login 4000, ")
+    x.ask(.Activate { id: row(4000) })
+    assert x.s.said == "row 4000"
+    assert !std.text.from_utf8_lossy(x.w.a11y.curr.name_bytes()).contains("never-to-be-read")
+}
+
+/// The tree as the C map prints it. `expected.txt` was made by this test: when it differs, the
+/// test says how.
+test "expected.txt is what the screen tells" {
+    let x = open()
+    let nodes: Vec<ui.engine.A11yNode> = []
+    let removed: Vec<u64> = []
+    let bytes: Vec<u8> = []
+    let _ = x.w.a11y.pack_full(mut nodes, mut removed, mut bytes)
+    // The parent decides what is read twice.
+    let c = "#include \"pkg/ui/mac/a11y_map.h\"\nstatic const uint8_t text[] = {"
+    for b in bytes { c.push("${b.to_u64()},") }
+    c.push("0};\nstatic const UiA11yNode nodes[] = {\n")
+    for n in nodes {
+        c.push("{.id=${n.id}uLL,.parent=${n.parent}uLL,.label_at=${n.label_at}u,.label_len=${n.label_len}u,.value_at=${n.value_at}u,.value_len=${n.value_len}u,.pos_in_set=${n.pos_in_set}u,.set_size=${n.set_size}u,")
+        c.push(".role=${n.role.to_u64()}u,.flags=${n.flags.to_u64()}u,.actions=${n.actions.to_u64()}u,.level=${n.level}u,.help_at=${n.help_at}u,.help_len=${n.help_len}u,.range_now=${n.range_now}f,.range_min=${n.range_min}f,.range_max=${n.range_max}f},\n")
+    }
+    c.push("};\nint main(void) {\n  for (uint64_t i = 0; i < sizeof(nodes) / sizeof(nodes[0]); i++)\n    if (ui_ax_is_shown(nodes, sizeof(nodes) / sizeof(nodes[0]), i) && nodes[i].pos_in_set <= 3u) ui_ax_print(stdout, &nodes[i], text, sizeof(text) - 1u);\n  return 0;\n}\n")
+    provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.SystemProcess } {
+        let td = std.r#test.TempDir.with_prefix("a11y_desk")?
+        defer std.r#test.TempDir.close_quiet(move td)
+        let src = td.join("tree.c")?
+        let bin = td.join("tree")?
+        std.sys.write_text(src, c)?
+        let cc = std.sys.command("clang")
+        for a in ["-std=c23", "-I.", src, "-o", bin.clone(), "-lm"] { std.sys.arg(mut cc, a) }
+        assert std.sys.Process.run_status(cc)?.status is std.sys.Exit.Code { code: 0 }
+        let out = std.sys.Process.run_status(std.sys.command(bin))?.stdout
+        assert out == std.sys.Fs.read_text("a11y_desk/expected.txt")?
+    }
+}
