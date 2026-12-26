@@ -430,6 +430,7 @@ fn App.close_form(mut s: App) {
     s.label = ""
     s.code_error = ""
     s.generated = false
+    app.items.close_form(mut s)
     s.clear_fields()
 }
 

@@ -29,10 +29,12 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             let st = v.style(ui.Style { pad: ui.Insets.xy(12.0, 7.0), radius: 8.0, focus_for: search_id(), bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line.with_alpha(0.5)) })
             v.text_field("q", s.t("Search"), s.fields[SEARCH], ui.FieldSpec { style: st }) { move change => .Edit { at: SEARCH, change: move change } }
             say_button(s, mut v, "health", "Password health", .Link, true, c, .Health)
+            mode_switch(s, mut v, c)
         }
         if !s.error.is_empty() { app.look.say(mut v, "error", s.error, app.look.CALLOUT, ui.FACE_MEDIUM, c.error) }
         if s.open.stored.key_unchecked is .Some(_) && !s.by_key { app.look.warning(mut v, "unsaved", s.t("Your emergency key is not saved. With two devices it is the only way back if one is lost."), c) }
-        if s.lines.is_empty() {
+        if s.items.files { explorer(s, mut v, c) }
+        else if s.lines.is_empty() {
             v.col("none", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
                 app.look.say(mut v, "t", s.t(if s.open.contents.entries.is_empty() { "Nothing here yet" } else { "None found" }), app.look.BODY, ui.FACE_REGULAR, c.soft)
             }
@@ -164,7 +166,7 @@ fn draw_entry_row(s: App, mut v: ui.View<Msg>, i: u64, row: u64, recent: bool, c
         if e.item is .Some(it) { app.look.symbol(mut v, "sign", item_symbol(it.kind), 14.0, c.soft) } else if e.file.is_some() { app.look.symbol(mut v, "sign", "doc", 14.0, c.soft) }
         two_lines(mut v, one, two, s.w - 240.0, c)
         if recent { app.look.symbol(mut v, "recent", "clock.arrow.circlepath", 11.0, c.primary) }
-        if e.passkey.is_some() { app.look.symbol(mut v, "passkey", "person.badge.key.fill", 12.0, c.soft) }
+        if s.has_passkey(row) { app.look.symbol(mut v, "passkey", "person.badge.key.fill", 12.0, c.soft) }
         if s.is_decoy(e.id) { app.look.say(mut v, "decoy", s.t("decoy"), app.look.SMALL, ui.FACE_REGULAR, c.review); v.decorative() }
     }
 }
@@ -181,7 +183,8 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             let st = v.style(ui.Style { overlay: true, bg: .Some(c.card), radius: 10.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(6.0) })
             v.col("items", ui.Box { style: st, w: .Fixed { pt: 240.0 } }) { mut v =>
                 v.key(.Escape, ui.Mods {}, .MenuClosed)
-                if s.menu == MENU_ADD {
+                if s.menu == MENU_ADD && s.items.files { files_menu(s, mut v, c) }
+                else if s.menu == MENU_ADD {
                     menu_item(mut v, "login", s.t("Login"), false, c, .Add)
                     for k in item.KINDS {
                         // Notes are on the Files side, which has its own editor.

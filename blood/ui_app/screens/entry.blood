@@ -56,7 +56,8 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
                 say_button(s, mut v, "restore", "Restore", .Link, true, c, .Retire { on: false })
             }
         }
-        if !(e.username.is_empty() && e.password.is_empty()) {
+        passkey_sections(s, mut v, i, c)
+        if !(e.username.is_empty() && e.password.is_empty()) && !(e.passkey.is_some() && e.password.is_empty()) {
             app.look.section(mut v, "login", "", c) { mut v =>
                 copy_row(s, mut v, e.id, "username", s.t("Username"), e.username, false, c)
                 app.look.rule(mut v, "r", c)
@@ -66,6 +67,7 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
         if e.totp is .Some(t) { app.look.section(mut v, "totp", "", c) { mut v => code_row(s, mut v, e.id, t, c) } }
         if e.second_factor is .Some(f) { app.look.section(mut v, "factor", "", c) { mut v => plain_row(mut v, "f", s.t("Other two-factor"), f.detail, c) } }
         app.look.section(mut v, "label", "", c) { mut v => plain_row(mut v, "l", s.t("Label"), app.listing.label_name(e.label, list_model.LABEL, s.words), c) }
+        health_section(s, mut v, e, c)
         app.look.section(mut v, "use", "", c) { mut v => plain_row(mut v, "added", s.words.with("Added {0}", [s.words.day(e.created_at)]), "", c) }
         let page = if e.login_url is .Some(u) { login_page.normalize_login_url(u, e.host) } else { Option<str>.None }
         if page.is_some() || !e.alt_hosts.is_empty() {
@@ -175,7 +177,7 @@ fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
         }
         toggle(s, mut v, "digits", s.t("Numbers"), s.style.digits, .Style { style: genpass.PasswordStyle { digits: !s.style.digits, ..s.style } })
         toggle(s, mut v, "special", s.t("Special character"), s.style.special, .Style { style: genpass.PasswordStyle { special: !s.style.special, ..s.style } })
-        app.look.wrap(mut v, "strength", "${genpass.strength_line(s.style)} ${s.t("Turn off what a site does not allow; add a word to make up for it.")}", app.look.SMALL, c.soft)
+        app.look.wrap(mut v, "strength", "${app.b.ready(s.words, genpass.strength_line(s.style))} ${s.t("Turn off what a site does not allow; add a word to make up for it.")}", app.look.SMALL, c.soft)
     }
     secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c)
     if editing { plain(s, mut v, ALTERNATE, s.t("Alternate sites"), c) }

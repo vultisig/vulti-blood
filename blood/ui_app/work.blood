@@ -161,7 +161,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             app.device.Board.clear()
             s.rest()
         }
-        .Health => s.health = .Some(health_of(s)),
+        .Health => ask_report(mut s),
         .Get => s.look_up()?,
         .CopyFound { key } => {
             let .Some(n) = s.found() else { return }
