@@ -267,7 +267,22 @@ Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
   run: Blood's three programs, a browser, another desktop app, `adb` (macOS's responder is not shown without root). macOS
   asked nothing about the local network.
 
-Next: 19, 14, 13, 15, 11 with 16, 17, 12. Was running: 20.
+- **19. System part again**: `ui/system-mac-2.md` and `ui/system-mac-2/`, in this push. Toolkit `a867a941` unmended,
+  upstream Blood 0.0.23 built here, main `68c6269a`. clang on `shell_mac.m`: no output. Tests 36 of 37 (the new
+  "macOS app-quit UI_QUIT_APP, Dock reopen ..." fails: its C program returns 68, the process is still running a second
+  after the quit Apple event) and 91 of 91. `mac/ui-probes/system/probe.m` on main does not compile: 4 errors (`memset_s`
+  undeclared, a stray `});` at line 476), mended by two lines in scratch (`probe_m.diff`). `sysprobe check`, twice:
+  "41 ok, 1 failed", the failing line "picture dragged to a program: it can take the bytes"; all lines of the new Mac
+  code are `ok`. "pieces of the pictures' mark left in memory: 18" both times. AppKit writes 30,720 colour-space lines to
+  stderr in the picture steps of each run. Probe 1,744,517 B stripped.
+- **14. Toolkit memory**: same report, section 3. `bare.m` and `swiftui.swift` compiled first time. Two rounds, agreeing to
+  0.5 MB. Footprint MB, drawing / still: bare-appkit 15.7 / 15.3; bare-swiftui 19.2 / 18.9; bare-metal 203.5 / 33.1;
+  bare-metal-draw 202.8 / 32.5; blood 355.1 / 48.8; blood-never-ticks 41.6 / 37.5 (peak 348.0); blood-large 384.1 / 77.8;
+  blood-2-drawables 355.3 / 48.9; blood-opaque-layer 354.9 / 48.6; blood-no-backdrop 355.2 / 48.8. "owned unmapped
+  (graphics)" drawing: blood 311.1, bare Metal 170.1; still: 7.1 and 2.1. The three layer cases equal `blood` in every
+  column, IOSurface too: whether those options took effect was not checked.
+
+Next: 13, 15, 11 with 16, 17, 12. Was running: 19 and 14.
 
 ## Needs the owner
 

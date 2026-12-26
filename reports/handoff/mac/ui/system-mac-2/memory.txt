@@ -1,0 +1,44 @@
+case                           moment   footprint     peak   graphics  IOSurface    IOAccel
+round 1
+bare-appkit                    drawing      15.5     15.6        0.0        0.1        0.1
+bare-appkit                    still        15.3     15.6        0.0        0.1        0.1
+bare-swiftui                   drawing      18.7     18.8        0.0        0.1        0.1
+bare-swiftui                   still        18.5     18.8        0.0        0.1        0.1
+bare-metal                     drawing     203.4    203.4      170.1       12.4        3.1
+bare-metal                     still        33.0    203.4        2.1       12.4        0.9
+bare-metal-draw                drawing     202.9    202.9      169.4       12.4        3.2
+bare-metal-draw                still        32.6    202.9        1.4       12.4        1.0
+blood                          drawing     355.2    355.2      311.1       12.3        4.7
+blood                          still        48.8    355.2        7.1       12.3        2.3
+blood-never-ticks              drawing      41.5    347.9        7.1        6.1        1.6
+blood-never-ticks              still        37.4    347.9        7.1        6.1        1.6
+blood-large                    drawing     384.3    390.1      312.3       39.1        4.7
+blood-large                    still        77.9    390.1        8.3       39.1        2.3
+blood-2-drawables              drawing     355.2    355.2      311.1       12.3        4.7
+blood-2-drawables              still        48.8    355.2        7.1       12.3        2.3
+blood-opaque-layer             drawing     355.2    355.2      311.1       12.3        4.7
+blood-opaque-layer             still        48.8    355.2        7.1       12.3        2.3
+blood-no-backdrop              drawing     355.4    355.4      311.1       12.3        4.7
+blood-no-backdrop              still        49.0    355.4        7.1       12.3        2.3
+round 2
+bare-appkit                    drawing      15.7     15.7        0.0        0.1        0.1
+bare-appkit                    still        15.3     15.7        0.0        0.1        0.1
+bare-swiftui                   drawing      19.2     19.2        0.0        0.1        0.1
+bare-swiftui                   still        18.9     19.2        0.0        0.1        0.1
+bare-metal                     drawing     203.5    203.5      170.1       12.4        3.1
+bare-metal                     still        33.1    203.5        2.1       12.4        0.9
+bare-metal-draw                drawing     202.8    202.8      169.4       12.4        3.2
+bare-metal-draw                still        32.5    202.8        1.4       12.4        1.0
+blood                          drawing     355.1    355.1      311.1       12.3        4.7
+blood                          still        48.8    355.2        7.1       12.3        2.3
+blood-never-ticks              drawing      41.6    348.0        7.1        6.1        1.6
+blood-never-ticks              still        37.5    348.0        7.1        6.1        1.6
+blood-large                    drawing     384.1    389.9      312.3       39.1        4.7
+blood-large                    still        77.8    389.9        8.3       39.1        2.3
+blood-2-drawables              drawing     355.3    355.3      311.1       12.3        4.7
+blood-2-drawables              still        48.9    355.3        7.1       12.3        2.3
+blood-opaque-layer             drawing     354.9    354.9      311.1       12.3        4.7
+blood-opaque-layer             still        48.6    355.0        7.1       12.3        2.3
+blood-no-backdrop              drawing     355.2    355.2      311.1       12.3        4.7
+blood-no-backdrop              still        48.8    355.2        7.1       12.3        2.3
+whole summaries while drawing: SCRATCH/sys2/out/vmmap-<case>.txt

@@ -1,0 +1,20 @@
+ok: check
+error: native link failed for sysprobe.main -> SCRATCH/sys2/out/sysprobe
+SCRATCH/sys2/out/work/sysprobe/probe.m: clang exited 1
+SCRATCH/sys2/out/work/sysprobe/probe.m:81:5: error: use of undeclared identifier 'memset_s'; did you mean 'memset'?
+   81 |     memset_s(buf, sizeof(buf), 0, sizeof(buf));
+      |     ^~~~~~~~
+      |     memset
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/_string.h:84:3: note: 'memset' declared here
+   84 |                 memset(void *_LIBC_SIZE(__len) __b, int __c, size_t __len);
+      |                 ^
+SCRATCH/sys2/out/work/sysprobe/probe.m:81:35: error: too many arguments to function call, expected 3, have 4
+   81 |     memset_s(buf, sizeof(buf), 0, sizeof(buf));
+      |     ~~~~~~~~                      ^~~~~~~~~~~
+SCRATCH/sys2/out/work/sysprobe/probe.m:476:2: error: expected identifier or '('
+  476 | });
+      |  ^
+SCRATCH/sys2/out/work/sysprobe/probe.m:477:1: error: extraneous closing brace ('}')
+  477 | }
+      | ^
+4 errors generated.

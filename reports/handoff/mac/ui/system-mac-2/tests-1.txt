@@ -1,0 +1,7 @@
+query-v2 test scope=reaching
+ui.mac_shell_tests.macOS app-quit UI_QUIT_APP, Dock reopen, window tabbing opt-out, and OpenType font features (depth 0, Direct) native
+  fail cases=1: blood failure: assert failed in ui:ui.mac_shell_tests.macOS app-quit UI_QUIT_APP, Dock reopen, window tabbing opt-out, and OpenType font features#194d4e9da2cf (pkg/ui/mac_shell_tests.blood:2303)
+68 != 0
+
+  rerun: blood test 'ui.mac_shell_tests.macOS app-quit UI_QUIT_APP, Dock reopen, window tabbing opt-out, and OpenType font features' --engine native
+listed=0 picked=37 executed=37 passed=36 failed=1 skipped=0 refused=0

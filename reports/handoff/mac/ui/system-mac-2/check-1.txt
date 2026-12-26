@@ -1,0 +1,79 @@
+    note: start look dark=true
+ok    native view: attached
+ok    menu bar: the app's five menus, no others
+    note: lock
+ok    menu bar: Cmd+L reaches the app
+    note: german true
+ok    menu bar: Cmd+G, an item of the app's in the Edit menu, while Blood has the keyboard
+ok    menu bar: titles follow the app's language
+ok    menu bar: the tick is on
+    note: german false
+ok    menu bar: an item chosen with the mouse path
+    note: status
+ok    status item: there, and an item of it reaches the app
+    note: picture over
+ok    a picture that is no file, over a view that takes it: the pointer may say so
+ok    dropped picture: taken
+    note: picture png 70000 151805
+ok    dropped picture: the app reads every byte
+ok    import menu: the system's item is there
+    searched 499 MB
+    pieces of the pictures' mark left in memory: 18
+ok    picture dragged to a folder: one file, named, every byte, nothing beside it
+FAIL  picture dragged to a program: it can take the bytes
+    note: menu row=2
+ok    pop-up menu: a disabled item is disabled
+    note: copy row=2
+    note: menu closed
+ok    right-click: names the row under it
+ok    pop-up menu: the choice reaches the app, then the closing
+    note: look dark=false motion=false contrast=false
+ok    look: a change is reported
+ok    look: the window follows
+    note: look dark=true motion=false contrast=false
+    note: link sysprobe://pair?x=1
+    note: file /etc/hosts
+ok    opened link reaches the app whole
+ok    opened file reaches the app
+    note: over
+ok    files dragged over a view that takes them: the pointer may say so
+    note: away
+ok    files dragged elsewhere: refused, and the view is told
+    note: over
+    note: dropped 2 /etc/hosts
+ok    dropped files: both paths, in order
+ok    native view: shown in its slot, 90 points high
+    native view moved 30.0 points for a wheel step of 30
+ok    native view: scrolls with the page
+ok    native view: hidden when scrolled away
+ok    native view: back, and as wide as the resized page
+ok    native view: takes the keyboard
+ok    native view: Tab gives it back to Blood
+    note: native 7 true
+    note: native 7 false
+ok    native view: Blood hears that it took the keyboard, and gave it back
+    note: chip over
+    note: chip put
+    note: chip ended
+    note: idle known=true
+ok    carried inside the window: over the box, dropped there, then ended
+ok    idle time: known
+ok    menu bar: the system knows the Help menu
+    note: help
+ok    second window: Cmd+? opens it, 640 by 760
+ok    second window: its smallest size is 480 by 520
+ok    second window: the first is still there
+    note: help closed
+ok    second window: closes alone, and the app hears it
+    note: help
+ok    second window: comes back where it was left
+    note: main closed
+    note: help closed
+ok    no window: the app stays
+    note: reopen visible=false
+ok    no window: a click on the Dock icon opens it again
+    note: main closed
+    note: quit
+ok    quit with no window open: the app hears of it first
+41 ok, 1 failed
+exit 1

@@ -1,0 +1,18 @@
+--- mac/ui-probes/system/probe.m
++++ mac/ui-probes/system/probe.m (mended in scratch)
+@@ -1,6 +1,7 @@
+ // Works and judges the system probe from inside the process, on the main run loop, which Blood's
+ // event wait runs. `sysprobe check` prints one line for each step and ends with the count;
+ // `sysprobe window` only shows the page, with changes to its layers for memory.sh.
++#define __STDC_WANT_LIB_EXT1__ 1 // memset_s
+ #import <Cocoa/Cocoa.h>
+ #import <Metal/Metal.h>
+ #import <QuartzCore/QuartzCore.h>
+@@ -473,7 +474,6 @@
+         [NSApp terminate:nil];
+         later(3.0, ^{ finish(false); });
+     });
+-});
+ }
+ 
+ // ---- window, for memory.sh ----
