@@ -1,0 +1,95 @@
+    note: start look dark=true
+still, 700x560             footprint  232.2 MB   Metal   24.3 MB   one drawable   6.0 MB
+1 tick a second            footprint  366.7 MB   Metal   30.4 MB   one drawable   6.0 MB
+8 ticks a second           footprint  239.5 MB   Metal   30.9 MB   one drawable   6.0 MB
+still again                footprint  239.5 MB   Metal   30.9 MB   one drawable   6.0 MB
+still, 1400x900            footprint  255.5 MB   Metal   44.8 MB   one drawable  19.2 MB
+Process:         sysprobe [13409]
+Path:            /private/tmp/*/sysprobe
+Load Address:    0x1044b0000
+Identifier:      sysprobe
+Version:         0
+Code Type:       ARM64
+Platform:        macOS
+Parent Process:  zsh [13405]
+Target Type:     corpse
+
+Date/Time:       2026-12-26 21:30:09.891 +0400
+Launch Time:     2026-12-26 21:29:11.692 +0400
+OS Version:      macOS 26.6 (25G72)
+Report Version:  7
+Analysis Tool:   /usr/bin/vmmap
+
+Physical footprint:         255.6M
+Physical footprint (peak):  367.5M
+Idle exit:                  untracked
+----
+
+ReadOnly portion of Libraries: Total=1.8G resident=1.0G(58%) swapped_out_or_unallocated=755.0M(42%)
+Writable regions: Total=483.8M written=189.9M(39%) resident=208.2M(43%) swapped_out=0K(0%) unallocated=275.7M(57%)
+
+                                VIRTUAL RESIDENT    DIRTY  SWAPPED VOLATILE   NONVOL    EMPTY   REGION 
+REGION TYPE                        SIZE     SIZE     SIZE     SIZE     SIZE     SIZE     SIZE    COUNT (non-coalesced) 
+===========                     ======= ========    =====  ======= ========   ======    =====  ======= 
+Accelerate framework               128K     128K     128K       0K       0K     128K       0K        1 
+Activity Tracing                   256K      32K      32K       0K       0K      32K       0K        1 
+CG image                            32K      32K      32K       0K       0K       0K       0K        2 
+ColorSync                           16K      16K      16K       0K       0K       0K       0K        1 
+CoreAnimation                      496K     416K     416K       0K       0K     336K       0K       31 
+CoreGraphics                        48K      48K      48K       0K       0K       0K       0K        3 
+CoreUI image data                  400K     400K     400K       0K       0K       0K       0K        3 
+Dispatch continuations           144.0M     416K     416K       0K       0K       0K       0K        2 
+Foundation                          16K      16K      16K       0K       0K       0K       0K        1 
+IOAccelerator                       64K      64K      64K       0K       0K       0K       0K        2 
+IOAccelerator (graphics)          4016K    3856K    3856K       0K       0K    3856K       0K       37 
+IOKit                               80K      64K      64K       0K       0K      16K       0K        5 
+IOSurface                         39.2M    39.1M    39.1M       0K       0K    39.1M       0K        7 
+Kernel Alloc Once                   32K      16K      16K       0K       0K       0K       0K        1 
+MALLOC                            1024K      32K      32K       0K       0K       0K       0K        1 
+MALLOC guard page                   32K       0K       0K       0K       0K       0K       0K        2 
+MALLOC metadata                   1600K    1296K    1296K       0K       0K       0K       0K        7 
+MALLOC_SMALL                      43.9M    14.7M    14.7M       0K       0K       0K       0K       53         see MALLOC ZONE table below
+MALLOC_SMALL (empty)              16.1M     400K     400K       0K       0K       0K       0K        8         see MALLOC ZONE table below
+MALLOC_TINY                       4096K     352K     352K       0K       0K       0K       0K        1         see MALLOC ZONE table below
+Memory Tag 22                     64.0M      16K      16K       0K       0K       0K       0K        1 
+STACK GUARD                       56.1M       0K       0K       0K       0K       0K       0K        5 
+Stack                             10.1M     400K     400K       0K       0K       0K       0K        5 
+Stack (reserved)                  1088K       0K       0K       0K       0K       0K       0K        2         reserved VM address space (unallocated)
+Stack Guard                         32K       0K       0K       0K       0K       0K       0K        2 
+VM_ALLOCATE                       5744K     112K     112K       0K       0K       0K       0K        7 
+__AUTH                            5964K    5964K     278K       0K       0K       0K       0K      628 
+__AUTH_CONST                      88.7M    59.8M     112K       0K       0K       0K       0K     1011 
+__CTF                               824      824       0K       0K       0K       0K       0K        1 
+__DATA                            34.0M    34.0M     893K       0K       0K       0K       0K      958 
+__DATA_CONST                      34.4M    23.4M      80K       0K       0K       0K       0K     1018 
+__DATA_DIRTY                      8303K    8303K    1788K       0K       0K       0K       0K      868 
+__FONT_DATA                        2352     2352       0K       0K       0K       0K       0K        1 
+__LINKEDIT                       575.0M   381.7M       0K       0K       0K       0K       0K        4 
+__OBJC_RO                         79.2M    67.1M       0K       0K       0K       0K       0K        1 
+__OBJC_RW                         2599K    2599K      55K       0K       0K       0K       0K        1 
+__TEXT                             1.2G   665.4M       0K       0K       0K       0K       0K     1040 
+__TPRO_CONST                       128K     128K     112K       0K       0K       0K       0K        2 
+mapped file                      276.0M    21.4M       0K       0K       0K       0K       0K       29 
+owned unmapped                    5120K    5120K    5120K       0K       0K       0K       0K       10 
+owned unmapped (graphics)        186.3M   184.3M   184.3M       0K       0K       0K       0K       34 
+page table in kernel               641K     641K     641K       0K       0K       0K       0K        1 
+shared memory                      960K     352K     352K       0K       0K       0K       0K       19 
+unused but dirty shlib __DATA      314K     314K     314K       0K       0K       0K       0K      250 
+===========                     ======= ========    =====  ======= ========   ======    =====  ======= 
+TOTAL                              2.8G     1.5G   255.6M       0K       0K    43.4M       0K     6067 
+TOTAL, minus reserved VM space     2.8G     1.5G   255.6M       0K       0K    43.4M       0K     6067 
+
+                                          VIRTUAL   RESIDENT      DIRTY    SWAPPED ALLOCATION      BYTES DIRTY+SWAP          REGION
+MALLOC ZONE                                  SIZE       SIZE       SIZE       SIZE      COUNT  ALLOCATED  FRAG SIZE  % FRAG   COUNT
+===========                               =======  =========  =========  =========  =========  =========  =========  ======  ======
+DefaultMallocZone_0x10492c000               64.1M      15.4M      15.4M         0K      44662      13.0M      2479K     16%      41
+AttributeGraph_0x7a12f82a0                  1024K        32K        32K         0K        720        25K         7K     22%       1
+QuartzCore_0x1090b4000                       688K       576K       576K         0K       1459       109K       467K     82%      21
+AttributeGraph graph data_0x10945c000         32K        32K        32K         0K          9       2496        30K     93%       2
+DefaultPurgeableMallocZone_0x1253b0000         0K         0K         0K         0K          0         0K         0K      0%       0
+===========                               =======  =========  =========  =========  =========  =========  =========  ======  ======
+TOTAL                                       65.8M      16.0M      16.0M         0K      46850      13.1M      2982K     19%      65
+
+1 tick a second, 1400x900  footprint  255.6 MB   Metal   44.8 MB   one drawable  19.2 MB
+still again, 1400x900      footprint  255.6 MB   Metal   44.8 MB   one drawable  19.2 MB
+Blood still, bare window 1/s footprint  305.2 MB   Metal   83.9 MB   one drawable  19.2 MB

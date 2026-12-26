@@ -1,0 +1,273 @@
+In file included from pkg/ui/mac/shell_mac.m:5225:
+pkg/ui/mac/system_mac.inc:155:16: error: 'validateMenuItem:' is deprecated: first deprecated in macOS 11.0 - This is now a method of the NSMenuItemValidation protocol. [-Werror,-Wdeprecated-declarations]
+  155 |         if ([t validateMenuItem:item]) [t choose:item];
+      |                ^
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/AppKit.framework/Headers/NSMenu.h:265:1: note: 'validateMenuItem:' has been explicitly marked deprecated here
+  265 | - (BOOL)validateMenuItem:(NSMenuItem *)menuItem API_DEPRECATED("This is now a method of the NSMenuItemValidation protocol.", macos(10.0, 11.0));
+      | ^
+In file included from pkg/ui/mac/shell_mac.m:5225:
+pkg/ui/mac/system_mac.inc:11:48: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+   11 | @property(nonatomic, strong) NSMutableIndexSet *disabled;
+      |                                                ^
+pkg/ui/mac/system_mac.inc:11:48: note: insert '_Nullable' if the pointer may be null
+   11 | @property(nonatomic, strong) NSMutableIndexSet *disabled;
+      |                                                ^
+      |                                                  _Nullable 
+pkg/ui/mac/system_mac.inc:11:48: note: insert '_Nonnull' if the pointer should never be null
+   11 | @property(nonatomic, strong) NSMutableIndexSet *disabled;
+      |                                                ^
+      |                                                  _Nonnull 
+pkg/ui/mac/system_mac.inc:427:54: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  427 | static NSMutableDictionary<NSNumber *, UiSysWritten> *g_sys_writes = nil; // guarded by its class
+      |                                                      ^
+pkg/ui/mac/system_mac.inc:427:54: note: insert '_Nullable' if the pointer may be null
+  427 | static NSMutableDictionary<NSNumber *, UiSysWritten> *g_sys_writes = nil; // guarded by its class
+      |                                                      ^
+      |                                                        _Nullable 
+pkg/ui/mac/system_mac.inc:427:54: note: insert '_Nonnull' if the pointer should never be null
+  427 | static NSMutableDictionary<NSNumber *, UiSysWritten> *g_sys_writes = nil; // guarded by its class
+      |                                                      ^
+      |                                                        _Nonnull 
+pkg/ui/mac/system_mac.inc:430:16: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  430 | static NSError *sys_write_error(void) {
+      |                ^
+pkg/ui/mac/system_mac.inc:430:16: note: insert '_Nullable' if the pointer may be null
+  430 | static NSError *sys_write_error(void) {
+      |                ^
+      |                  _Nullable 
+pkg/ui/mac/system_mac.inc:430:16: note: insert '_Nonnull' if the pointer should never be null
+  430 | static NSError *sys_write_error(void) {
+      |                ^
+      |                  _Nonnull 
+pkg/ui/mac/system_mac.inc:446:13: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  446 | - (NSString *)filePromiseProvider:(NSFilePromiseProvider *)provider fileNameForType:(NSString *)type {
+      |             ^
+pkg/ui/mac/system_mac.inc:446:13: note: insert '_Nullable' if the pointer may be null
+  446 | - (NSString *)filePromiseProvider:(NSFilePromiseProvider *)provider fileNameForType:(NSString *)type {
+      |             ^
+      |              _Nullable
+pkg/ui/mac/system_mac.inc:446:13: note: insert '_Nonnull' if the pointer should never be null
+  446 | - (NSString *)filePromiseProvider:(NSFilePromiseProvider *)provider fileNameForType:(NSString *)type {
+      |             ^
+      |              _Nonnull
+pkg/ui/mac/system_mac.inc:446:58: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  446 | - (NSString *)filePromiseProvider:(NSFilePromiseProvider *)provider fileNameForType:(NSString *)type {
+      |                                                          ^
+pkg/ui/mac/system_mac.inc:446:58: note: insert '_Nullable' if the pointer may be null
+  446 | - (NSString *)filePromiseProvider:(NSFilePromiseProvider *)provider fileNameForType:(NSString *)type {
+      |                                                          ^
+      |                                                           _Nullable
+pkg/ui/mac/system_mac.inc:446:58: note: insert '_Nonnull' if the pointer should never be null
+  446 | - (NSString *)filePromiseProvider:(NSFilePromiseProvider *)provider fileNameForType:(NSString *)type {
+      |                                                          ^
+      |                                                           _Nonnull
+pkg/ui/mac/system_mac.inc:446:95: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  446 | - (NSString *)filePromiseProvider:(NSFilePromiseProvider *)provider fileNameForType:(NSString *)type {
+      |                                                                                               ^
+pkg/ui/mac/system_mac.inc:446:95: note: insert '_Nullable' if the pointer may be null
+  446 | - (NSString *)filePromiseProvider:(NSFilePromiseProvider *)provider fileNameForType:(NSString *)type {
+      |                                                                                               ^
+      |                                                                                                _Nullable
+pkg/ui/mac/system_mac.inc:446:95: note: insert '_Nonnull' if the pointer should never be null
+  446 | - (NSString *)filePromiseProvider:(NSFilePromiseProvider *)provider fileNameForType:(NSString *)type {
+      |                                                                                               ^
+      |                                                                                                _Nonnull
+pkg/ui/mac/system_mac.inc:450:21: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  450 | - (NSOperationQueue *)operationQueueForFilePromiseProvider:(NSFilePromiseProvider *)provider {
+      |                     ^
+pkg/ui/mac/system_mac.inc:450:21: note: insert '_Nullable' if the pointer may be null
+  450 | - (NSOperationQueue *)operationQueueForFilePromiseProvider:(NSFilePromiseProvider *)provider {
+      |                     ^
+      |                      _Nullable
+pkg/ui/mac/system_mac.inc:450:21: note: insert '_Nonnull' if the pointer should never be null
+  450 | - (NSOperationQueue *)operationQueueForFilePromiseProvider:(NSFilePromiseProvider *)provider {
+      |                     ^
+      |                      _Nonnull
+pkg/ui/mac/system_mac.inc:450:83: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  450 | - (NSOperationQueue *)operationQueueForFilePromiseProvider:(NSFilePromiseProvider *)provider {
+      |                                                                                   ^
+pkg/ui/mac/system_mac.inc:450:83: note: insert '_Nullable' if the pointer may be null
+  450 | - (NSOperationQueue *)operationQueueForFilePromiseProvider:(NSFilePromiseProvider *)provider {
+      |                                                                                   ^
+      |                                                                                    _Nullable
+pkg/ui/mac/system_mac.inc:450:83: note: insert '_Nonnull' if the pointer should never be null
+  450 | - (NSOperationQueue *)operationQueueForFilePromiseProvider:(NSFilePromiseProvider *)provider {
+      |                                                                                   ^
+      |                                                                                    _Nonnull
+pkg/ui/mac/system_mac.inc:458:52: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  458 | - (void)filePromiseProvider:(NSFilePromiseProvider *)provider
+      |                                                    ^
+pkg/ui/mac/system_mac.inc:458:52: note: insert '_Nullable' if the pointer may be null
+  458 | - (void)filePromiseProvider:(NSFilePromiseProvider *)provider
+      |                                                    ^
+      |                                                     _Nullable
+pkg/ui/mac/system_mac.inc:458:52: note: insert '_Nonnull' if the pointer should never be null
+  458 | - (void)filePromiseProvider:(NSFilePromiseProvider *)provider
+      |                                                    ^
+      |                                                     _Nonnull
+pkg/ui/mac/system_mac.inc:459:36: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  459 |           writePromiseToURL:(NSURL *)url
+      |                                    ^
+pkg/ui/mac/system_mac.inc:459:36: note: insert '_Nullable' if the pointer may be null
+  459 |           writePromiseToURL:(NSURL *)url
+      |                                    ^
+      |                                     _Nullable
+pkg/ui/mac/system_mac.inc:459:36: note: insert '_Nonnull' if the pointer should never be null
+  459 |           writePromiseToURL:(NSURL *)url
+      |                                    ^
+      |                                     _Nonnull
+pkg/ui/mac/system_mac.inc:460:36: error: block pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  460 |           completionHandler:(void (^)(NSError *_Nullable))written {
+      |                                    ^
+pkg/ui/mac/system_mac.inc:460:36: note: insert '_Nullable' if the block pointer may be null
+  460 |           completionHandler:(void (^)(NSError *_Nullable))written {
+      |                                    ^
+      |                                     _Nullable
+pkg/ui/mac/system_mac.inc:460:36: note: insert '_Nonnull' if the block pointer should never be null
+  460 |           completionHandler:(void (^)(NSError *_Nullable))written {
+      |                                    ^
+      |                                     _Nonnull
+pkg/ui/mac/system_mac.inc:475:60: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  475 | static uint64_t sys_drag_file(uint64_t host, const uint8_t *data, uint64_t len) {
+      |                                                            ^
+pkg/ui/mac/system_mac.inc:475:60: note: insert '_Nullable' if the pointer may be null
+  475 | static uint64_t sys_drag_file(uint64_t host, const uint8_t *data, uint64_t len) {
+      |                                                            ^
+      |                                                              _Nullable 
+pkg/ui/mac/system_mac.inc:475:60: note: insert '_Nonnull' if the pointer should never be null
+  475 | static uint64_t sys_drag_file(uint64_t host, const uint8_t *data, uint64_t len) {
+      |                                                            ^
+      |                                                              _Nonnull 
+pkg/ui/mac/system_mac.inc:508:37: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  508 | @property(nonatomic, strong) NSView *content;
+      |                                     ^
+pkg/ui/mac/system_mac.inc:508:37: note: insert '_Nullable' if the pointer may be null
+  508 | @property(nonatomic, strong) NSView *content;
+      |                                     ^
+      |                                       _Nullable 
+pkg/ui/mac/system_mac.inc:508:37: note: insert '_Nonnull' if the pointer should never be null
+  508 | @property(nonatomic, strong) NSView *content;
+      |                                     ^
+      |                                       _Nonnull 
+pkg/ui/mac/system_mac.inc:515:40: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  515 | static void sys_drop_keyboard(MacShell *s, NSView *leaving) {
+      |                                        ^
+pkg/ui/mac/system_mac.inc:515:40: note: insert '_Nullable' if the pointer may be null
+  515 | static void sys_drop_keyboard(MacShell *s, NSView *leaving) {
+      |                                        ^
+      |                                          _Nullable 
+pkg/ui/mac/system_mac.inc:515:40: note: insert '_Nonnull' if the pointer should never be null
+  515 | static void sys_drop_keyboard(MacShell *s, NSView *leaving) {
+      |                                        ^
+      |                                          _Nonnull 
+pkg/ui/mac/system_mac.inc:515:51: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  515 | static void sys_drop_keyboard(MacShell *s, NSView *leaving) {
+      |                                                   ^
+pkg/ui/mac/system_mac.inc:515:51: note: insert '_Nullable' if the pointer may be null
+  515 | static void sys_drop_keyboard(MacShell *s, NSView *leaving) {
+      |                                                   ^
+      |                                                     _Nullable 
+pkg/ui/mac/system_mac.inc:515:51: note: insert '_Nonnull' if the pointer should never be null
+  515 | static void sys_drop_keyboard(MacShell *s, NSView *leaving) {
+      |                                                   ^
+      |                                                     _Nonnull 
+pkg/ui/mac/system_mac.inc:522:32: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  522 | static void sys_place(MacShell *s, UiSurfaceBox *box, const UiSysSurface *sf) {
+      |                                ^
+pkg/ui/mac/system_mac.inc:522:32: note: insert '_Nullable' if the pointer may be null
+  522 | static void sys_place(MacShell *s, UiSurfaceBox *box, const UiSysSurface *sf) {
+      |                                ^
+      |                                  _Nullable 
+pkg/ui/mac/system_mac.inc:522:32: note: insert '_Nonnull' if the pointer should never be null
+  522 | static void sys_place(MacShell *s, UiSurfaceBox *box, const UiSysSurface *sf) {
+      |                                ^
+      |                                  _Nonnull 
+pkg/ui/mac/system_mac.inc:522:49: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  522 | static void sys_place(MacShell *s, UiSurfaceBox *box, const UiSysSurface *sf) {
+      |                                                 ^
+pkg/ui/mac/system_mac.inc:522:49: note: insert '_Nullable' if the pointer may be null
+  522 | static void sys_place(MacShell *s, UiSurfaceBox *box, const UiSysSurface *sf) {
+      |                                                 ^
+      |                                                   _Nullable 
+pkg/ui/mac/system_mac.inc:522:49: note: insert '_Nonnull' if the pointer should never be null
+  522 | static void sys_place(MacShell *s, UiSurfaceBox *box, const UiSysSurface *sf) {
+      |                                                 ^
+      |                                                   _Nonnull 
+pkg/ui/mac/system_mac.inc:522:74: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  522 | static void sys_place(MacShell *s, UiSurfaceBox *box, const UiSysSurface *sf) {
+      |                                                                          ^
+pkg/ui/mac/system_mac.inc:522:74: note: insert '_Nullable' if the pointer may be null
+  522 | static void sys_place(MacShell *s, UiSurfaceBox *box, const UiSysSurface *sf) {
+      |                                                                          ^
+      |                                                                            _Nullable 
+pkg/ui/mac/system_mac.inc:522:74: note: insert '_Nonnull' if the pointer should never be null
+  522 | static void sys_place(MacShell *s, UiSurfaceBox *box, const UiSysSurface *sf) {
+      |                                                                          ^
+      |                                                                            _Nonnull 
+pkg/ui/mac/system_mac.inc:550:63: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  550 | static uint64_t sys_set_surfaces(uint64_t host, const uint8_t *data, uint64_t len) {
+      |                                                               ^
+pkg/ui/mac/system_mac.inc:550:63: note: insert '_Nullable' if the pointer may be null
+  550 | static uint64_t sys_set_surfaces(uint64_t host, const uint8_t *data, uint64_t len) {
+      |                                                               ^
+      |                                                                 _Nullable 
+pkg/ui/mac/system_mac.inc:550:63: note: insert '_Nonnull' if the pointer should never be null
+  550 | static uint64_t sys_set_surfaces(uint64_t host, const uint8_t *data, uint64_t len) {
+      |                                                               ^
+      |                                                                 _Nonnull 
+pkg/ui/mac/system_mac.inc:584:70: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  584 | uint64_t blood_mac_surface_attach(uint64_t host, uint32_t slot, void *view) {
+      |                                                                      ^
+pkg/ui/mac/system_mac.inc:584:70: note: insert '_Nullable' if the pointer may be null
+  584 | uint64_t blood_mac_surface_attach(uint64_t host, uint32_t slot, void *view) {
+      |                                                                      ^
+      |                                                                        _Nullable 
+pkg/ui/mac/system_mac.inc:584:70: note: insert '_Nonnull' if the pointer should never be null
+  584 | uint64_t blood_mac_surface_attach(uint64_t host, uint32_t slot, void *view) {
+      |                                                                      ^
+      |                                                                        _Nonnull 
+pkg/ui/mac/system_mac.inc:620:39: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  620 | static NSView *sys_first_taker(NSView *view) {
+      |                                       ^
+pkg/ui/mac/system_mac.inc:620:39: note: insert '_Nullable' if the pointer may be null
+  620 | static NSView *sys_first_taker(NSView *view) {
+      |                                       ^
+      |                                         _Nullable 
+pkg/ui/mac/system_mac.inc:620:39: note: insert '_Nonnull' if the pointer should never be null
+  620 | static NSView *sys_first_taker(NSView *view) {
+      |                                       ^
+      |                                         _Nonnull 
+pkg/ui/mac/system_mac.inc:620:15: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  620 | static NSView *sys_first_taker(NSView *view) {
+      |               ^
+pkg/ui/mac/system_mac.inc:620:15: note: insert '_Nullable' if the pointer may be null
+  620 | static NSView *sys_first_taker(NSView *view) {
+      |               ^
+      |                 _Nullable 
+pkg/ui/mac/system_mac.inc:620:15: note: insert '_Nonnull' if the pointer should never be null
+  620 | static NSView *sys_first_taker(NSView *view) {
+      |               ^
+      |                 _Nonnull 
+pkg/ui/mac/system_mac.inc:630:64: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  630 | static uint64_t sys_focus_surface(uint64_t host, const uint8_t *data, uint64_t len) {
+      |                                                                ^
+pkg/ui/mac/system_mac.inc:630:64: note: insert '_Nullable' if the pointer may be null
+  630 | static uint64_t sys_focus_surface(uint64_t host, const uint8_t *data, uint64_t len) {
+      |                                                                ^
+      |                                                                  _Nullable 
+pkg/ui/mac/system_mac.inc:630:64: note: insert '_Nonnull' if the pointer should never be null
+  630 | static uint64_t sys_focus_surface(uint64_t host, const uint8_t *data, uint64_t len) {
+      |                                                                ^
+      |                                                                  _Nonnull 
+pkg/ui/mac/system_mac.inc:669:83: error: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Werror,-Wnullability-completeness]
+  669 | static uint64_t ui_system_platform_set(uint64_t host, uint32_t key, const uint8_t *data, uint64_t len) {
+      |                                                                                   ^
+pkg/ui/mac/system_mac.inc:669:83: note: insert '_Nullable' if the pointer may be null
+  669 | static uint64_t ui_system_platform_set(uint64_t host, uint32_t key, const uint8_t *data, uint64_t len) {
+      |                                                                                   ^
+      |                                                                                     _Nullable 
+pkg/ui/mac/system_mac.inc:669:83: note: insert '_Nonnull' if the pointer should never be null
+  669 | static uint64_t ui_system_platform_set(uint64_t host, uint32_t key, const uint8_t *data, uint64_t len) {
+      |                                                                                   ^
+      |                                                                                     _Nonnull 
+25 errors generated.

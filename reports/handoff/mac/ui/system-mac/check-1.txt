@@ -1,0 +1,42 @@
+    note: start look dark=true
+ok    native view: attached
+ok    menu bar: the app's four menus, no others
+    note: lock
+ok    menu bar: Cmd+L reaches the app
+    note: german true
+ok    menu bar: Cmd+G, an item of the app's in the Edit menu, while Blood has the keyboard
+ok    menu bar: titles follow the app's language
+ok    menu bar: the tick is on
+    note: german false
+ok    menu bar: an item chosen with the mouse path
+    note: status
+ok    status item: there, and an item of it reaches the app
+    note: menu row=2
+ok    pop-up menu: a disabled item is disabled
+    note: copy row=2
+    note: menu closed
+ok    right-click: names the row under it
+ok    pop-up menu: the choice reaches the app, then the closing
+    note: look dark=false motion=false contrast=false
+ok    look: a change is reported
+ok    look: the window follows
+    note: look dark=true motion=false contrast=false
+    note: link sysprobe://pair?x=1
+    note: file /etc/hosts
+ok    opened link reaches the app whole
+ok    opened file reaches the app
+    note: over
+ok    files dragged over a view that takes them: the pointer may say so
+    note: away
+ok    files dragged elsewhere: refused, and the view is told
+    note: over
+    note: dropped 2 /etc/hosts
+ok    dropped files: both paths, in order
+ok    native view: shown in its slot, 90 points high
+    native view moved 30.0 points for a wheel step of 30
+ok    native view: scrolls with the page
+ok    native view: hidden when scrolled away
+ok    native view: back, and as wide as the resized page
+ok    native view: takes the keyboard
+ok    native view: Tab gives it back to Blood
+24 ok, 0 failed
