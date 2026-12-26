@@ -64,7 +64,9 @@ for i in only:
         note = last[0] if last else (r.stdout + r.stderr)[-300:]
     except subprocess.TimeoutExpired:
         caught, note = True, "never ends (120 s; the right one takes 10)"
+    shutil.rmtree(d, ignore_errors=True)
     ok += caught
     print(f"{'caught' if caught else 'NOT CAUGHT'}  {i:2} {why}: {note}", flush=True)
+shutil.rmtree(scratch / "cache", ignore_errors=True)
 print(f"{ok} of {len(only)} caught")
 sys.exit(ok != len(only))

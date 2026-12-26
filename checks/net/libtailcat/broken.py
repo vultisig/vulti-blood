@@ -52,6 +52,10 @@ COPIES = [
 ]
 h, real, peer, scratch = [pathlib.Path(x).resolve() for x in sys.argv[1:5]]
 only = [int(x) for x in sys.argv[5:]] or range(len(COPIES))
+# Not in the user's: Blood keeps some 90 MB there for each folder it has built in, for good.
+cache = scratch / f"cache-{os.getpid()}"
+cache.mkdir(parents=True, exist_ok=True)
+os.environ["BLOOD_CACHE_DIR"] = str(cache)
 
 
 def run(cmd, log):
@@ -107,6 +111,9 @@ for i in only:
     fine = ok != bool(by) and (hangs or "NO FINDING" not in note)
     good += fine
     print(f"{('NOT CAUGHT', 'caught')[fine] if by else ('CAUGHT', 'as it should')[ok]}  {i:2} {why}: {note[:150]}", flush=True)
-    shutil.rmtree(d / "out", ignore_errors=True), shutil.rmtree(d / "ios", ignore_errors=True)
+    # What the check said is kept.
+    for x in ("out", "ios", "blood", "checks"):
+        shutil.rmtree(d / x, ignore_errors=True)
+shutil.rmtree(cache, ignore_errors=True)
 print(f"{good} of {len(only)} as they should")
 sys.exit(good != len(only))

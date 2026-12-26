@@ -6,5 +6,5 @@ here=$(cd "$(dirname "$0")" && pwd); mkdir -p "$1"; out=$(cd "$1" && pwd)
 rm -rf "$out/ws/checks"; mkdir -p "$out/ws/checks/net/direct"; cp "$here"/*.blood "$out/ws/checks/net/direct/"
 echo 'Workspace { members: ["blood/xchacha", "blood/mlkem", "blood/net/*", "checks/net/direct"] }' >"$out/ws/workspace.blood"
 [ "${BLOOD_OFFLINE:-0}" = 1 ] || (cd "$out/ws" && blood pkg fetch)
-cd "$out/ws" && BLOOD_RELEASE_CC=${2:-libllvm} blood --db "$out/db" build way.main.main --release -o "$out/way"
+cd "$out/ws" && BLOOD_CACHE_DIR=${BLOOD_CACHE_DIR:-$out/cache} BLOOD_RELEASE_CC=${2:-libllvm} blood --db "$out/db" build way.main.main --release -o "$out/way"
 # That it links shows that it needs nothing of libtailcat's C side: tc.o is not there.

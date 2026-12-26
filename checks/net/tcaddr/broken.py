@@ -35,6 +35,8 @@ for i in only:
     counts = [l.split("MISMATCHES ")[1] for l in r.stdout.splitlines() if "MISMATCHES " in l]
     caught = r.returncode != 0 and len(counts) == 3
     ok += caught
-    print(f"{'caught' if caught else 'NOT CAUGHT'}  {i:2} {why}: mismatches {', '.join(counts)} (tailcat, seeds 1 and 2; Kotlin) {'' if len(counts) == 3 else r.stdout[-300:] + r.stderr[-300:]}", flush=True)
+    note = '' if len(counts) == 3 else r.stdout[-300:] + r.stderr[-300:]
+    shutil.rmtree(d, ignore_errors=True)
+    print(f"{'caught' if caught else 'NOT CAUGHT'}  {i:2} {why}: mismatches {', '.join(counts)} (tailcat, seeds 1 and 2; Kotlin) {note}", flush=True)
 print(f"{ok} of {len(only)} caught")
 sys.exit(ok != len(only))

@@ -45,7 +45,7 @@ def run(i):
     s = f.read_text()
     assert s.count(old) >= 1, f"copy {i} ({why}): the text to break is not there"
     f.write_text(s.replace(old, new))
-    env = dict(os.environ, BLOOD_JOBS="1")
+    env = dict(os.environ, BLOOD_JOBS="1", BLOOD_CACHE_DIR=str(d / "cache"))
     if kind == M:
         r = subprocess.run(["blood", "--db", str(d / "db"), "test", "."], cwd=d / "bonjour", env=env, capture_output=True, text=True, timeout=300)
         out = r.stdout + r.stderr
@@ -75,6 +75,7 @@ ok = 0
 with cf.ThreadPoolExecutor(3) as pool:
     for i, why, caught, note in pool.map(run, which):
         ok += caught
+        shutil.rmtree(SCRATCH / f"b{i}", ignore_errors=True)
         print(f"{'caught' if caught else 'NOT CAUGHT'}  {i:2} {why}: {note}", flush=True)
 print(f"{ok} of {len(which)} caught")
 sys.exit(ok != len(which))

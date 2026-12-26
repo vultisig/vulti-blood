@@ -111,6 +111,7 @@ ok = 0
 with cf.ThreadPoolExecutor(2) as pool:
     for i, kind, why, caught, note in pool.map(run, which):
         ok += caught
+        shutil.rmtree(SCRATCH / f"b{i}", ignore_errors=True)
         print(f"{'caught' if caught else 'NOT CAUGHT'} {i:2} {kind} {why}. By {note}", flush=True)
 print(f"{ok} of {len(which)} caught by the check meant for them")
 sys.exit(ok != len(which))

@@ -67,5 +67,6 @@ for i in only:
     ok += caught
     print(f"{'caught' if caught else 'NOT CAUGHT'}  {i:2} {why}: {note}", flush=True)
     shutil.rmtree(d, ignore_errors=True)
+shutil.rmtree(scratch / "cache", ignore_errors=True)
 print(f"{ok} of {len(only)} caught")
 sys.exit(ok != len(only))
