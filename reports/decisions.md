@@ -349,3 +349,12 @@ strength of this message.
     Swift file for existing Secure Enclave keys, the extensions' principal
     classes, what the shell session lists). Still an experiment under its
     own name and ids; nothing ships; the Swift app stays as the reference.
+
+38. **2026-12-26, the owner**: "right goal: mac app build fully blood ui
+    hybrid + shims (only necessary swift). if any gaps, add to our blood
+    fork and use." So a gap in the toolkit is closed in vultisig/blood
+    (`vulti/ui-*`, merged in `vulti/ui-all`) and used by the app; a screen
+    is not left in Swift because the toolkit lacks something. Swift stays
+    only where nothing else can do it (decision 36, and what the shell
+    session shows must be native). Decision 20 still holds: upstream's
+    own when it has it, and a drafted request upstream for each gap.
