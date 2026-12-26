@@ -1,0 +1,139 @@
+// The published vectors, damage, and the lengths at the edges of a block.
+// Vectors are copied from the tests of golang.org/x/crypto v0.59.0: nacl/box
+// TestBox and nacl/secretbox TestSecretBox (made with NaCl's C code, they
+// say), salsa20 TestSalsa20 (set 6 of ECRYPT's) and TestXSalsa20.
+namespace nacl.tests
+
+fn unhex(s: str) -> Vec<u8> { std.enc.hex_decode_vec(s) ?? [] }
+
+fn arr32(b: [u8]) -> [u8; 32] {
+    let a: [u8; 32] = [0; 32]
+    assert std.slice.copy_bytes(mut a, b) == 32
+    a
+}
+
+fn arr24(b: [u8]) -> [u8; 24] {
+    let a: [u8; 24] = [0; 24]
+    assert std.slice.copy_bytes(mut a, b) == 24
+    a
+}
+
+fn arr8(b: [u8]) -> [u8; 8] {
+    let a: [u8; 8] = [0; 8]
+    assert std.slice.copy_bytes(mut a, b) == 8
+    a
+}
+
+/// Bytes with no pattern a block length could hide.
+fn pattern(n: u64, salt: u64) -> Vec<u8> { [((i * 131 + (i >> 8) * 17 + salt) & 255).to_u8() for i in 0..n] }
+
+test "NaCl's box, TestBox of nacl/box" {
+    let one: [u8; 32] = [1; 32]
+    let two: [u8; 32] = [2; 32]
+    let nonce: [u8; 24] = [4; 24]
+    let plain: [u8; 64] = [3; 64]
+    let .Some(k) = nacl.shared(two, std.crypto.x25519_public(one)) else { assert false; return }
+    let sealed = nacl.seal(k, nonce, plain)
+    assert sealed == unhex("78ea30b19d2341ebbdba54180f821eec265cf86312549bea8a37652a8bb94f07b78a73ed1708085e6ddd0e943bbdeb8755079a37eb31d86163ce241164a47629c0539f330b4914cd135b3855bc2a2dfc")
+    let .Some(k2) = nacl.shared(one, std.crypto.x25519_public(two)) else { assert false; return }
+    assert k == k2
+    let .Some(back) = nacl.open(k2, nonce, sealed) else { assert false; return }
+    assert std.bytes.eq(back, plain)
+}
+
+test "NaCl's secretbox, TestSecretBox of nacl/secretbox" {
+    let key: [u8; 32] = [1; 32]
+    let nonce: [u8; 24] = [2; 24]
+    let plain: [u8; 64] = [3; 64]
+    assert nacl.seal(key, nonce, plain) == unhex("8442bc313f4626f1359e3b50122b6ce6fe66ddfe7d39d14e637eb4fd5b45beadab55198df6ab5368439792a23c87db70acb6156dc5ef957ac04f6276cf6093b84be77ff0849cc33e34b7254d5a8f65ad")
+}
+
+/// The 131072 bytes of stream, folded to 64 as ECRYPT's vectors are.
+fn folded(key: str, nonce: str) -> str {
+    let zero: Vec<u8> = Vec.filled<u8>(131072, 0)
+    let out: Vec<u8> = Vec.filled<u8>(131072, 0)
+    nacl.salsa20_xor(arr32(unhex(key)), arr8(unhex(nonce)), zero, mut out)
+    let acc: Vec<u8> = Vec.filled<u8>(64, 0)
+    for i in 0..131072 { acc[i & 63] = acc[i & 63] ^ out[i] }
+    std.enc.hex_str(acc)
+}
+
+test "Salsa20, ECRYPT set 6 as salsa20's tests have it" {
+    assert folded("0053a6f94c9ff24598eb3e91e4378add3083d6297ccf2275c81b6ec11467ba0d", "0d74db42a91077de")
+        == "c349b6a51a3ec9b712eaed3f90d8bcee69b7628645f251a996f55260c62ef31fd6c6b0aea94e136c9d984ad2df3578f78e457527b03a0450580dd874f63b1ab9"
+    assert folded("0558abfe51a4f74a9df04396e93c8fe23588db2e81d4277acd2073c6196cbf12", "167de44bb21980e7")
+        == "c3eaaf32836bace32d04e1124231ef47e101367d6305413a0eeb07c60698a2876e4d031870a739d6ffddd208597aff0a47ac17edb0167dd67eba84f1883d4dfd"
+    assert folded("0a5db00356a9fc4fa2f5489bee4194e73a8de03386d92c7fd22578cb1e71c417", "1f86ed54bb2289f0")
+        == "3cd23c3dc90201acc0cf49b440b6c417f0dc8d8410a716d5314c059e14b1a8d9a9fb8ea3d9c8dae12b21402f674aa95c67b1fc514e994c9d3f3a6e41dff5bba6"
+    assert folded("0f62b5085bae0154a7fa4da0f34699ec3f92e5388bde3184d72a7dd02376c91c", "288ff65dc42b92f9")
+        == "e00ebccd70d69152725f9987982178a2e2e139c7bcbe04ca8a0e99e318d9ab76f988c8549f75add790ba4f81c176da653c1a043f11a958e169b6d2319f4eec1a"
+}
+
+test "XSalsa20, TestXSalsa20 of salsa20" {
+    let sub: [u8; 32] = [0; 32]
+    let nonce: Vec<u8> = std.bytes.of_str("24-byte nonce for xsalsa")
+    nacl.hsalsa20(arr32(std.bytes.of_str("this is 32-byte key for xsalsa20")), nonce[0..16], mut sub)
+    let hello: Vec<u8> = Vec.filled<u8>(12, 0)
+    nacl.salsa20_xor(sub, arr8(nonce[16..24]), std.bytes.of_str("Hello world!"), mut hello)
+    assert std.enc.hex_str(hello) == "002d4513843fc240c401e541"
+    let zero: Vec<u8> = Vec.filled<u8>(64, 0)
+    let out: Vec<u8> = Vec.filled<u8>(64, 0)
+    nacl.salsa20_xor(sub, arr8(nonce[16..24]), zero, mut out)
+    assert std.enc.hex_str(out) == "4848297feb1fb52fb66d81609bd547fabcbe7026edc8b5e5e449d088bfa69c088f5d8da1d791267c2c195a7f8cae9c4b4050d08ce6d3a151ec265f3a58e47648"
+}
+
+test "every length to 1100 goes there and back, and any prefix of the stream is the same" {
+    let key = arr32(pattern(32, 7))
+    let nonce = arr24(pattern(24, 9))
+    let long = nacl.seal(key, nonce, pattern(1100, 3))
+    for n in 0..1101 {
+        let plain = pattern(n, 3)
+        let sealed = nacl.seal(key, nonce, plain)
+        assert sealed.len() == n + 16
+        assert std.bytes.eq(sealed[16..n + 16], long[16..n + 16])
+        let .Some(back) = nacl.open(key, nonce, sealed) else { assert false; return }
+        assert back == plain
+    }
+}
+
+test "damage anywhere is refused, and nothing is written" {
+    let key = arr32(pattern(32, 7))
+    let nonce = arr24(pattern(24, 9))
+    let sealed = nacl.seal(key, nonce, pattern(70, 3))
+    let out: Vec<u8> = Vec.filled<u8>(70, 0x5a)
+    for i in 0..sealed.len() {
+        for bit in 0..8 {
+            sealed[i] = sealed[i] ^ (1u8 << bit.to_u8())
+            assert !nacl.open_into(key, nonce, sealed, mut out)
+            sealed[i] = sealed[i] ^ (1u8 << bit.to_u8())
+        }
+    }
+    for x in out { assert x == 0x5a }
+    for i in 0..24 {
+        let bad = nonce
+        bad[i] = bad[i] ^ 1
+        assert nacl.open(key, bad, sealed).is_none()
+    }
+    for i in 0..32 {
+        let bad = key
+        bad[i] = bad[i] ^ 0x80
+        assert nacl.open(bad, nonce, sealed).is_none()
+    }
+    for n in 0..sealed.len() { assert nacl.open(key, nonce, sealed[0..n]).is_none() }
+    assert nacl.open(key, nonce, sealed).is_some()
+}
+
+test "a zero key is refused, one of low order is not" {
+    let zero: [u8; 32] = [0; 32]
+    let one: [u8; 32] = [0; 32]
+    one[0] = 1
+    let k = arr32(pattern(32, 7))
+    assert nacl.shared(zero, std.crypto.x25519_public(k)).is_none()
+    assert nacl.shared(k, zero).is_none()
+    // As Go: HSalsa20 of 32 zero bytes, whoever's private key it is.
+    let want: [u8; 32] = [0; 32]
+    let input: [u8; 16] = [0; 16]
+    nacl.hsalsa20(zero, input, mut want)
+    let .Some(got) = nacl.shared(k, one) else { assert false; return }
+    assert got == want
+}

@@ -1,0 +1,478 @@
+// EXPERIMENT, not shipped (reports/net/derp.md).
+//
+// The client's side of DERP, Tailscale's relay protocol, as derp.go,
+// derp_client.go and derphttp_client.go of tailscale.com have it. No socket
+// and no clock: the caller has the connection (TLS, or plain TCP in tests),
+// brings what arrived and sends what is put in `tx`.
+//
+//   new      -> start -> tx: the HTTP request
+//   receive  <- 101, then the relay's key -> tx: client info
+//            <- server info -> Event.Ready; from now on `send`
+//   receive  <- packets, pings (answered in tx), who is gone, ..
+//
+// For the caller to do, since it has the clock: give up when `Ready` has not
+// come after some 10 s, and when nothing at all came for 120 s (the relay
+// says something about every 60 s; Tailscale's client does the same).
+//
+// Everything received is hostile. What is kept of it is bounded: a line of
+// the HTTP answer (8 KiB for all of it) or one frame (64 KiB and a key), and
+// memory grows with what arrived, not with what a length claims. After a
+// failure the connection is dead: the key is wiped and every call fails.
+//
+// Left out on purpose: Derp-Fast-Start, WebSocket, the mesh's frames.
+namespace derp
+
+/// The most a packet may have.
+pub const MAX_PACKET: u64 = 65536
+/// The most the HTTP answer may have, all its lines together.
+pub const MAX_ANSWER: u64 = 8192
+/// The most kept of one frame: a packet and the key before it.
+const MAX_KEPT: u64 = 65568
+/// Beyond this Tailscale's client gives up as well, for any type of frame.
+const MAX_FRAME: u64 = 1048576
+const MAX_GREETING: u64 = 1024
+const MAX_HOST: u64 = 261
+
+const SERVER_KEY: u8 = 0x01
+const CLIENT_INFO: u8 = 0x02
+const SERVER_INFO: u8 = 0x03
+const SEND_PACKET: u8 = 0x04
+const RECV_PACKET: u8 = 0x05
+const PEER_GONE: u8 = 0x08
+const PING: u8 = 0x12
+const PONG: u8 = 0x13
+const HEALTH: u8 = 0x14
+const RESTARTING: u8 = 0x15
+/// A frame of no interest, whatever type it had.
+const IGNORED: u8 = 0
+
+/// "DERP🔑"
+const MAGIC: [u8; 8] = [0x44, 0x45, 0x52, 0x50, 0xf0, 0x9f, 0x94, 0x91]
+
+@derive(Copy, Eq, Show) pub enum Error {
+    /// The host is no text for an HTTP Host line.
+    BadHost,
+    /// The app name is over 32 bytes or not printable ASCII.
+    BadName,
+    /// A key of 32 zero bytes: ours, or the relay's.
+    BadKey,
+    /// The answer to the upgrade was an HTTP answer, but not 101.
+    Refused { status: u16 },
+    /// The answer was not HTTP, or too long.
+    BadAnswer,
+    /// The first frame was not the relay's key.
+    BadGreeting,
+    /// The server info was not from the holder of that key, or not JSON.
+    BadInfo,
+    /// A frame or a packet over the limit.
+    TooLong,
+    /// Not yet: `Ready` has not come. The connection lives on.
+    NotReady,
+    /// An earlier call failed.
+    Dead,
+}
+
+@derive(Eq, Show) pub enum Event {
+    /// The relay has shown that it holds its key: `send` may be used. How
+    /// fast it lets us send, in bytes a second with the framing, and how
+    /// many at once; 0 is not said. Should it say so again, this comes again.
+    Ready { bytes_per_second: i64, burst: i64 },
+    Packet { from: [u8; 32], data: Vec<u8> },
+    /// The relay does not reach this peer. 0: it left; 1: it was never here.
+    Gone { key: [u8; 32], reason: u8 },
+    /// The answer to `ping`.
+    Pong { data: [u8; 8] },
+    /// The relay finds the connection at fault, or (no text) no longer. The
+    /// text is the relay's own, any bytes: not to be trusted, or shown as is.
+    Health { problem: Vec<u8> },
+    /// The relay restarts: connect again after so many milliseconds, and
+    /// keep trying for so many.
+    Restarting { reconnect_in: u32, try_for: u32 },
+}
+
+@derive(Copy, Eq) enum Phase { New, Answer, Greeting, Info, Up, Dead }
+
+/// One connection to one relay. Linear: end it with `close`, which wipes.
+pub linear struct Client {
+    /// The node's private key; once the relay's key is known, the key of
+    /// the box between the two instead.
+    priv key: std.crypto.Secret<[u8; 32]>
+    priv public: [u8; 32]
+    priv host: str
+    priv app: str
+    priv nonce: [u8; 24]
+    priv phase: Phase
+    priv server: [u8; 32]
+    /// The HTTP line, frame header or frame body that has begun to arrive.
+    priv part: std.bytes.Bytes
+    /// How much of the HTTP answer has come, and of which line.
+    priv answered: u64
+    priv first_line: bool
+    /// The frame whose header has come: its type, how many bytes of it are
+    /// kept and how many after them, not kept, are still to come.
+    priv open: bool
+    priv kind: u8
+    priv keep: u64
+    priv rest: u64
+}
+
+fn token_byte(b: u8) -> bool {
+    (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
+        || b == '!' || (b >= '#' && b <= '\'') || b == '*' || b == '+' || b == '-' || b == '.' || (b >= '^' && b <= '`') || b == '|' || b == '~'
+}
+
+fn host_byte(b: u8) -> bool {
+    (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
+        || b == '.' || b == '-' || b == '_' || b == ':' || b == '[' || b == ']'
+}
+
+/// A client for one connection.
+///
+/// `host` is what the Host line says: the relay's name, with `:port` when
+/// that is not the scheme's own. `private` is the node's private key, read
+/// and not kept beyond the relay's greeting. `app` is `tailcat-client` or
+/// `tailcat-server`, or nothing. `nonce` is 24 fresh random bytes, for this
+/// connection alone: all the randomness a connection needs, which is why it
+/// is an argument and there is no `needs { std.sys.Random }`; and the same
+/// arguments give the same bytes, which the tests use.
+pub fn Client.new(host: str, private: [u8; 32], app: str, nonce: [u8; 24]) -> Client fails { Error } {
+    if host.len() == 0 || host.len() > MAX_HOST { fail .BadHost }
+    for i in 0..host.len() { if !host_byte(host.byte(i)) { fail .BadHost } }
+    if app.len() > 32 { fail .BadName }
+    for i in 0..app.len() { if app.byte(i) < 0x20 || app.byte(i) > 0x7e { fail .BadName } }
+    let none: [u8; 32] = [0; 32]
+    if std.crypto.ct_eq_fixed(private, none) { fail .BadKey }
+    Client {
+        key: std.crypto.Secret.init_with<[u8; 32]>([0u8; 32], |mut k: [u8; 32]| {
+            let _ = std.slice.copy_bytes(mut k, private)
+        }),
+        public: std.crypto.x25519_public(private),
+        host: host.clone(), app: app.clone(), nonce, phase: .New, server: [0; 32],
+        part: std.bytes.Bytes.new(), answered: 0, first_line: true, open: false, kind: IGNORED, keep: 0, rest: 0,
+    }
+}
+
+/// Ends it: the key is wiped. The socket is the caller's to close.
+pub fn Client.close(move c: Client) {
+    let Client { key, .. } = c
+    key.wipe()
+}
+
+/// Our own public key, by which the relay and the peers know us.
+pub fn Client.public_key(c: Client) -> [u8; 32] { c.public }
+
+/// The relay's public key, once it said it.
+pub fn Client.server_key(c: Client) -> Option<[u8; 32]> {
+    if c.phase is .Info | .Up { .Some(c.server) } else { .None }
+}
+
+/// Puts the HTTP request into `tx`, once: the bytes Tailscale's client sends
+/// (its User-Agent is Go's), but for `Ideal-Node` and `Derp-Fast-Start`.
+pub fn Client.start(mut c: Client, mut tx: std.bytes.Bytes) {
+    if !(c.phase is .New) { return }
+    c.phase = .Answer
+    tx.push_str("GET /derp HTTP/1.1\r\nHost: ")
+    tx.push_str(c.host)
+    tx.push_str("\r\nUser-Agent: Go-http-client/1.1\r\nConnection: Upgrade\r\nUpgrade: DERP\r\n\r\n")
+}
+
+/// Takes what came from the relay, cut anywhere. What it means is added to
+/// `events`, and what must be sent back at once to `tx`: at most one byte
+/// for each that came, but for the client info. After a failure the
+/// connection is of no more use.
+pub fn Client.receive(mut c: Client, data: [u8], mut tx: std.bytes.Bytes, mut events: Vec<Event>) fails { Error } {
+    if c.phase is .Dead { fail .Dead }
+    if c.phase is .New { fail .NotReady }
+    try { take(mut c, data, mut tx, mut events)? } catch {
+        e => {
+            c.phase = .Dead
+            c.key.zeroize()
+            c.part = std.bytes.Bytes.new()
+            fail e
+        },
+    }
+}
+
+/// Puts a packet for the peer `to` into `tx`. The relay does not say whether
+/// it arrived, and drops what is too much for the other end.
+pub fn Client.send(c: Client, to: [u8; 32], packet: [u8], mut tx: std.bytes.Bytes) fails { Error } {
+    ready(c)?
+    if packet.len() > MAX_PACKET { fail .TooLong }
+    header(mut tx, SEND_PACKET, 32 + packet.len())
+    tx.push_bytes(to)
+    tx.push_bytes(packet)
+}
+
+/// Puts a ping into `tx`: the relay answers with `Pong` and the same bytes.
+pub fn Client.ping(c: Client, data: [u8; 8], mut tx: std.bytes.Bytes) fails { Error } {
+    ready(c)?
+    header(mut tx, PING, 8)
+    tx.push_bytes(data)
+}
+
+fn ready(c: Client) fails { Error } {
+    if c.phase is .Dead { fail .Dead }
+    if !(c.phase is .Up) { fail .NotReady }
+}
+
+fn header(mut tx: std.bytes.Bytes, kind: u8, n: u64) {
+    tx.push_byte(kind)
+    tx.push_u32_be(n.to_u32())
+}
+
+// ---------------------------------------------------------------- receiving
+
+fn take(mut c: Client, data: [u8], mut tx: std.bytes.Bytes, mut events: Vec<Event>) fails { Error } {
+    let at: u64 = 0
+    while c.phase is .Answer {
+        if at == data.len() { return }
+        answer_byte(mut c, data[at])?
+        at = at + 1
+    }
+    while true {
+        if !c.open {
+            if !fill(mut c, data, mut at, 5) { return }
+            let kind = c.part.view_of()[0]
+            let n = std.bytes.load_u32_be(c.part, 1).to_u64()
+            c.part.clear()
+            begin(mut c, kind, n)?
+        }
+        if c.part.len() == 0 && data.len() - at >= c.keep + c.rest {
+            // All of it is here: read where it lies.
+            let from = at
+            at = at + c.keep + c.rest
+            c.open = false
+            frame(mut c, data[from..from + c.keep], mut tx, mut events)?
+        } else {
+            let keep = c.keep
+            if !fill(mut c, data, mut at, keep) { return }
+            let n = std.num.min(c.rest, data.len() - at)
+            c.rest = c.rest - n
+            at = at + n
+            if c.rest > 0 { return }
+            c.open = false
+            let body = std.mem.replace(mut c.part, std.bytes.Bytes.new())
+            frame(mut c, body, mut tx, mut events)?
+            body.clear()
+            c.part = move body
+        }
+    }
+}
+
+/// Adds to `part` until it has `n` bytes. False: `data` was not enough.
+fn fill(mut c: Client, data: [u8], mut at: u64, n: u64) -> bool {
+    let m = std.num.min(n - c.part.len(), data.len() - at)
+    c.part.push_bytes(data[at..at + m])
+    at = at + m
+    c.part.len() == n
+}
+
+/// The HTTP answer, a line at a time. Go's client takes looser ones: lines
+/// that end without CR, or go on in the next line.
+fn answer_byte(mut c: Client, b: u8) fails { Error } {
+    c.answered = c.answered + 1
+    if c.answered > MAX_ANSWER { fail .BadAnswer }
+    if b != '\n' {
+        c.part.push_byte(b)
+        return
+    }
+    let n = c.part.len()
+    if n == 0 || c.part.view_of()[n - 1] != '\r' { fail .BadAnswer }
+    let line = std.mem.replace(mut c.part, std.bytes.Bytes.new())
+    if c.first_line {
+        status_line(line.view_of()[0..n - 1])?
+        c.first_line = false
+    } else if n == 1 {
+        c.phase = .Greeting
+    } else {
+        header_line(line.view_of()[0..n - 1])?
+    }
+    line.clear()
+    c.part = move line
+}
+
+fn printable(s: [u8]) -> bool {
+    for b in s { if (b < 0x20 && b != 0x09) || b == 0x7f { return false } }
+    true
+}
+
+/// `HTTP/1.1 101 Switching Protocols`
+fn status_line(s: [u8]) fails { Error } {
+    if s.len() < 12 || !std.bytes.eq(s[0..7], b"HTTP/1.") || !(s[7] is '0' | '1') || s[8] != ' ' { fail .BadAnswer }
+    let status: u16 = 0
+    for b in s[9..12] {
+        if b < '0' || b > '9' { fail .BadAnswer }
+        status = status * 10 + (b - '0').to_u16()
+    }
+    if s.len() > 12 && s[12] != ' ' { fail .BadAnswer }
+    if !printable(s) { fail .BadAnswer }
+    if status != 101 { fail .Refused { status } }
+}
+
+/// `Name: value`. What it says does not matter, as with Go's client: the
+/// relay's key comes in its first frame.
+fn header_line(s: [u8]) fails { Error } {
+    let colon = std.bytes.find_byte(s, 0, s.len(), ':')
+    if colon == 0 || colon == s.len() || !printable(s) { fail .BadAnswer }
+    for b in s[0..colon] { if !token_byte(b) { fail .BadAnswer } }
+}
+
+/// A frame of `n` bytes begins: what of it to keep.
+fn begin(mut c: Client, kind: u8, n: u64) fails { Error } {
+    if c.phase is .Greeting {
+        if kind != SERVER_KEY || n < 40 || n > MAX_GREETING { fail .BadGreeting }
+        // More after the key is for the future.
+        want(mut c, kind, 40, n)
+        return
+    }
+    if n > MAX_FRAME { fail .TooLong }
+    match kind {
+        SERVER_INFO => {
+            if n < 40 { fail .BadInfo }
+            if n > MAX_KEPT { fail .TooLong }
+            want(mut c, kind, n, n)
+        },
+        RECV_PACKET | HEALTH => {
+            if n > MAX_KEPT { fail .TooLong }
+            // Too short for the key: dropped, here and below, as Go's does.
+            if kind == RECV_PACKET && n < 32 { want(mut c, IGNORED, 0, n) } else { want(mut c, kind, n, n) }
+        },
+        PEER_GONE => if n < 32 { want(mut c, IGNORED, 0, n) } else { want(mut c, kind, std.num.min(n, 33), n) },
+        PING | PONG | RESTARTING => if n < 8 { want(mut c, IGNORED, 0, n) } else { want(mut c, kind, 8, n) },
+        // Keep-alives and all that is not known.
+        _ => want(mut c, IGNORED, 0, n),
+    }
+}
+
+fn want(mut c: Client, kind: u8, keep: u64, n: u64) {
+    c.open = true
+    c.kind = kind
+    c.keep = keep
+    c.rest = n - keep
+}
+
+fn arr32(b: [u8]) -> [u8; 32] requires b.len >= 32 {
+    let a: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut a, b[0..32])
+    a
+}
+
+fn arr8(b: [u8]) -> [u8; 8] requires b.len >= 8 {
+    let a: [u8; 8] = [0; 8]
+    let _ = std.slice.copy_bytes(mut a, b[0..8])
+    a
+}
+
+/// A frame's kept bytes are all here: `begin` saw to their number.
+fn frame(mut c: Client, body: [u8], mut tx: std.bytes.Bytes, mut events: Vec<Event>) fails { Error } {
+    match c.kind {
+        SERVER_KEY => greeting(mut c, body, mut tx)?,
+        SERVER_INFO => events.push(server_info(mut c, body)?),
+        RECV_PACKET => events.push(.Packet { from: arr32(body), data: body[32..body.len()].to_vec() }),
+        PEER_GONE => events.push(.Gone { key: arr32(body), reason: if body.len() > 32 { body[32] } else { 0 } }),
+        PING => {
+            header(mut tx, PONG, 8)
+            tx.push_bytes(body)
+        },
+        PONG => events.push(.Pong { data: arr8(body) }),
+        HEALTH => events.push(.Health { problem: body.to_vec() }),
+        RESTARTING => events.push(.Restarting {
+            reconnect_in: std.bytes.load_u32_be(body, 0), try_for: std.bytes.load_u32_be(body, 4),
+        }),
+        _ => {},
+    }
+}
+
+// ----------------------------------------------------------------- the keys
+
+/// The relay's key: from now on `key` is that of the box, and the private
+/// key is gone. Then who we are, for the relay alone to read.
+fn greeting(mut c: Client, body: [u8], mut tx: std.bytes.Bytes) fails { Error } {
+    if !std.bytes.eq(body[0..8], MAGIC) { fail .BadGreeting }
+    c.server = arr32(body[8..40])
+    let k: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut k)
+    let shared: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut shared)
+    let _ = std.slice.copy_bytes(mut k, c.key.expose_bytes())
+    if !nacl.shared_into(k, c.server, mut shared) { fail .BadKey }
+    let old = std.mem.replace(mut c.key, std.crypto.Secret.from_mut<[u8; 32]>(mut shared))
+    old.wipe()
+    let _ = std.slice.copy_bytes(mut k, c.key.expose_bytes())
+    let sealed = nacl.seal(k, c.nonce, client_info(c.app))
+    header(mut tx, CLIENT_INFO, 32 + 24 + sealed.len())
+    tx.push_bytes(c.public)
+    tx.push_bytes(c.nonce)
+    tx.push_bytes(sealed)
+    c.phase = .Info
+}
+
+/// The JSON, as Go's encoder writes derp.ClientInfo.
+fn client_info(app: str) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    b.push_str("{\"version\":2,\"CanAckPings\":true")
+    if app.len() > 0 {
+        b.push_str(",\"AppName\":\"")
+        for i in 0..app.len() {
+            match app.byte(i) {
+                '"' => b.push_str("\\\""),
+                '\\' => b.push_str("\\\\"),
+                // Go's encoder keeps these three out of HTML's way.
+                '<' => b.push_str("\\u003c"),
+                '>' => b.push_str("\\u003e"),
+                '&' => b.push_str("\\u0026"),
+                x => b.push_byte(x),
+            }
+        }
+        b.push_str("\"")
+    }
+    b.push_str("}")
+    b
+}
+
+fn server_info(mut c: Client, body: [u8]) -> Event fails { Error } {
+    let k: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut k)
+    let _ = std.slice.copy_bytes(mut k, c.key.expose_bytes())
+    let nonce: [u8; 24] = [0; 24]
+    let _ = std.slice.copy_bytes(mut nonce, body[0..24])
+    let .Some(plain) = nacl.open(k, nonce, body[24..body.len()]) else { fail .BadInfo }
+    let e = try { limits(plain)? } catch { std.json.Bad { .. } => fail Error.BadInfo }
+    c.phase = .Up
+    e
+}
+
+/// Reads derp.ServerInfo the way Go's decoder does: names without regard to
+/// case, unknown ones skipped, `null` for nothing, the last of two wins.
+fn limits(json: [u8]) -> Event fails { std.json.Bad } {
+    let all = std.json.Cursor.new(json)
+    let end = all
+    end.skip_value()?
+    if !end.at_end() { fail std.json.Bad { at: end.offset(), field: .None, expected: "the end", found: .Other } }
+    let rate: i64 = 0
+    let burst: i64 = 0
+    if !(all.kind()? is .Null) {
+        while all.next_field()? is .Some(f) {
+            let name = f.key_str()?
+            if f.value.kind()? is .Null { continue }
+            if same(name, "version") {
+                let _ = f.value.as_i64()?
+            } else if same(name, "tokenbucketbytespersecond") {
+                rate = f.value.as_i64()?
+            } else if same(name, "tokenbucketbytesburst") {
+                burst = f.value.as_i64()?
+            }
+        }
+    }
+    .Ready { bytes_per_second: rate, burst }
+}
+
+/// `lower` is in small letters.
+fn same(name: str, lower: str) -> bool {
+    if name.len() != lower.len() { return false }
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        if (if b >= 'A' && b <= 'Z' { b + 32 } else { b }) != lower.byte(i) { return false }
+    }
+    true
+}

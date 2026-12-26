@@ -1,0 +1,10 @@
+/// EXPERIMENT (reports/net/derp.md): a client of Tailscale's DERP relays. Not shipped.
+Package {
+    name: "derp"
+    version: "0.1.0"
+    deps: [Dep { name: "nacl", source: .Path { path: "../nacl" }, caps: [] }]
+    // All of them: tool.blood alone.
+    caps: [.Net, .Env, .Stdio, .Random]
+    // vd_*, vn_*: the calls of ../../../checks/net/derp.
+    ffi: Ffi { symbols: ["vd_*", "vn_*"] }
+}

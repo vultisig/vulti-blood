@@ -1,0 +1,404 @@
+// EXPERIMENT, not shipped (reports/net/derp.md).
+//
+// NaCl's secretbox (XSalsa20-Poly1305) and box (X25519, then HSalsa20 with a
+// zero nonce), byte for byte as golang.org/x/crypto/nacl makes them:
+//
+//   sealed = tag (16) ‖ ciphertext          the nonce travels beside it
+//   subkey = HSalsa20(key, nonce[0..16])
+//   stream = Salsa20(subkey, nonce[16..24], block 0, 1, 2 ..)
+//   the stream's first 32 bytes are Poly1305's key, the rest is the cipher's
+//
+// Written here: Salsa20 and HSalsa20, which std keeps private in scrypt (and
+// there with 8 rounds). X25519, Poly1305 and the comparison are std.crypto's.
+//
+// Nothing here branches on, or indexes by, a byte of a key, nonce, plaintext
+// or tag: branches are on lengths and on whether a tag was right. Keys and key
+// stream in memory are wiped before a function returns, on every path.
+namespace nacl
+
+pub const KEY_LEN: u64 = 32
+pub const NONCE_LEN: u64 = 24
+pub const TAG_LEN: u64 = 16
+
+/// Key stream made at a time: eight blocks.
+const STREAM: u64 = 512
+/// Of block 0, what Poly1305 takes.
+const MAC_KEY: u64 = 32
+
+// ---------------------------------------------------------------- Salsa20
+
+/// One quarter round, on the words numbered a, b, c and d.
+@inline(always)
+@overflow(wrap)
+fn quarter(mut x: [u32; 16], a: u64, b: u64, c: u64, d: u64) {
+    x[b] = x[b] ^ (x[a] + x[d]).rotate_left(7)
+    x[c] = x[c] ^ (x[b] + x[a]).rotate_left(9)
+    x[d] = x[d] ^ (x[c] + x[b]).rotate_left(13)
+    x[a] = x[a] ^ (x[d] + x[c]).rotate_left(18)
+}
+
+/// The 20 rounds, columns and rows in turn. One block at a time this is
+/// faster in plain registers than in vectors, which have no rotation.
+@inline(always)
+fn rounds(mut x: [u32; 16]) {
+    for _ in 0..10 {
+        quarter(mut x, 0, 4, 8, 12)
+        quarter(mut x, 5, 9, 13, 1)
+        quarter(mut x, 10, 14, 2, 6)
+        quarter(mut x, 15, 3, 7, 11)
+        quarter(mut x, 0, 1, 2, 3)
+        quarter(mut x, 5, 6, 7, 4)
+        quarter(mut x, 10, 11, 8, 9)
+        quarter(mut x, 15, 12, 13, 14)
+    }
+}
+
+// "expand 32-byte k"
+const S0: u32 = 0x61707865
+const S1: u32 = 0x3320646e
+const S2: u32 = 0x79622d32
+const S3: u32 = 0x6b206574
+
+@inline(always)
+@overflow(wrap)
+fn word(b: [u8], i: u64) -> u32 { std.bytes.load_u32_le(b, i * 4) }
+
+/// The state before the rounds: the constants, the key, and 16 bytes that are
+/// HSalsa20's input, or the nonce and the block's number.
+@inline(always)
+fn state(key: [u8; 32], i0: u32, i1: u32, i2: u32, i3: u32) -> [u32; 16] {
+    [S0, word(key, 0), word(key, 1), word(key, 2), word(key, 3), S1, i0, i1,
+        i2, i3, S2, word(key, 4), word(key, 5), word(key, 6), word(key, 7), S3]
+}
+
+/// HSalsa20 (Bernstein, "Extending the Salsa20 nonce"): a key from a key and
+/// 16 bytes. `out` is a key: the caller wipes it.
+pub fn hsalsa20(key: [u8; 32], input: [u8], mut out: [u8]) requires input.len == 16 && out.len == 32 {
+    let x = state(key, word(input, 0), word(input, 1), word(input, 2), word(input, 3))
+    defer std.mem.volatile_zero_slice(mut x)
+    rounds(mut x)
+    std.bytes.store_u32_le_slice(mut out, 0, x[0])
+    std.bytes.store_u32_le_slice(mut out, 4, x[5])
+    std.bytes.store_u32_le_slice(mut out, 8, x[10])
+    std.bytes.store_u32_le_slice(mut out, 12, x[15])
+    std.bytes.store_u32_le_slice(mut out, 16, x[6])
+    std.bytes.store_u32_le_slice(mut out, 20, x[7])
+    std.bytes.store_u32_le_slice(mut out, 24, x[8])
+    std.bytes.store_u32_le_slice(mut out, 28, x[9])
+}
+
+/// One block of Salsa20's key stream, number `n`, into out[at..at + 64].
+@overflow(wrap)
+fn block(key: [u8; 32], nonce: [u8], n: u64, mut out: [u8], at: u64) requires nonce.len == 8 && out.len >= 64 && at <= out.len - 64 {
+    let j = state(key, word(nonce, 0), word(nonce, 1), n.to_u32(), (n >> 32).to_u32())
+    defer std.mem.volatile_zero_slice(mut j)
+    let x = j
+    defer std.mem.volatile_zero_slice(mut x)
+    rounds(mut x)
+    for i in 0..16 { std.bytes.store_u32_le_slice(mut out, at + i * 4, x[i] + j[i]) }
+}
+
+/// The quarter round of eight blocks at once, one block a lane.
+@inline(always)
+@overflow(wrap)
+fn wide(a0: simd<u32, 8>, b0: simd<u32, 8>, c0: simd<u32, 8>, d0: simd<u32, 8>) -> (simd<u32, 8>, simd<u32, 8>, simd<u32, 8>, simd<u32, 8>) {
+    let b = b0 ^ std.simd.u32x8.rotate_left(a0 + d0, 7)
+    let c = c0 ^ std.simd.u32x8.rotate_left(b + a0, 9)
+    let d = d0 ^ std.simd.u32x8.rotate_left(c + b, 13)
+    let a = a0 ^ std.simd.u32x8.rotate_left(d + c, 18)
+    (a, b, c, d)
+}
+
+/// Lanes i, i + 1 of a and b, in turn, in each half.
+@inline(always)
+fn zip32(a: simd<u32, 8>, b: simd<u32, 8>, i: u64) -> simd<u32, 8> {
+    std.simd.u32x8.from_array([
+        std.simd.u32x8.lane(a, i), std.simd.u32x8.lane(b, i), std.simd.u32x8.lane(a, i + 1), std.simd.u32x8.lane(b, i + 1),
+        std.simd.u32x8.lane(a, i + 4), std.simd.u32x8.lane(b, i + 4), std.simd.u32x8.lane(a, i + 5), std.simd.u32x8.lane(b, i + 5),
+    ])
+}
+
+/// The pair of lanes at i of a, then of b, in each half.
+@inline(always)
+fn zip64(a: simd<u32, 8>, b: simd<u32, 8>, i: u64) -> simd<u32, 8> {
+    std.simd.u32x8.from_array([
+        std.simd.u32x8.lane(a, i), std.simd.u32x8.lane(a, i + 1), std.simd.u32x8.lane(b, i), std.simd.u32x8.lane(b, i + 1),
+        std.simd.u32x8.lane(a, i + 4), std.simd.u32x8.lane(a, i + 5), std.simd.u32x8.lane(b, i + 4), std.simd.u32x8.lane(b, i + 5),
+    ])
+}
+
+/// The half of a that begins at lane i, then the same half of b.
+@inline(always)
+fn halves(a: simd<u32, 8>, b: simd<u32, 8>, i: u64) -> simd<u32, 8> {
+    std.simd.u32x8.from_array([
+        std.simd.u32x8.lane(a, i), std.simd.u32x8.lane(a, i + 1), std.simd.u32x8.lane(a, i + 2), std.simd.u32x8.lane(a, i + 3),
+        std.simd.u32x8.lane(b, i), std.simd.u32x8.lane(b, i + 1), std.simd.u32x8.lane(b, i + 2), std.simd.u32x8.lane(b, i + 3),
+    ])
+}
+
+/// Eight words of eight blocks, lane by lane, written where they belong: word
+/// w of block n at out[64 * n + at + 4 * w].
+@inline(always)
+fn spread(
+    x0: simd<u32, 8>, x1: simd<u32, 8>, x2: simd<u32, 8>, x3: simd<u32, 8>,
+    x4: simd<u32, 8>, x5: simd<u32, 8>, x6: simd<u32, 8>, x7: simd<u32, 8>, mut out: [u8], at: u64,
+) {
+    let a0 = zip32(x0, x1, 0)
+    let a1 = zip32(x0, x1, 2)
+    let a2 = zip32(x2, x3, 0)
+    let a3 = zip32(x2, x3, 2)
+    let a4 = zip32(x4, x5, 0)
+    let a5 = zip32(x4, x5, 2)
+    let a6 = zip32(x6, x7, 0)
+    let a7 = zip32(x6, x7, 2)
+    let b0 = zip64(a0, a2, 0)
+    let b1 = zip64(a0, a2, 2)
+    let b2 = zip64(a1, a3, 0)
+    let b3 = zip64(a1, a3, 2)
+    let b4 = zip64(a4, a6, 0)
+    let b5 = zip64(a4, a6, 2)
+    let b6 = zip64(a5, a7, 0)
+    let b7 = zip64(a5, a7, 2)
+    std.simd.u32x8.store(halves(b0, b4, 0), mut out, at)
+    std.simd.u32x8.store(halves(b1, b5, 0), mut out, at + 64)
+    std.simd.u32x8.store(halves(b2, b6, 0), mut out, at + 128)
+    std.simd.u32x8.store(halves(b3, b7, 0), mut out, at + 192)
+    std.simd.u32x8.store(halves(b0, b4, 4), mut out, at + 256)
+    std.simd.u32x8.store(halves(b1, b5, 4), mut out, at + 320)
+    std.simd.u32x8.store(halves(b2, b6, 4), mut out, at + 384)
+    std.simd.u32x8.store(halves(b3, b7, 4), mut out, at + 448)
+}
+
+/// Eight blocks of the key stream, from number `n` on.
+@overflow(wrap)
+fn blocks8(key: [u8; 32], nonce: [u8], n: u64, mut out: [u8; 512]) requires nonce.len == 8 {
+    let j0 = std.simd.u32x8.splat(S0)
+    let j1 = std.simd.u32x8.splat(word(key, 0))
+    let j2 = std.simd.u32x8.splat(word(key, 1))
+    let j3 = std.simd.u32x8.splat(word(key, 2))
+    let j4 = std.simd.u32x8.splat(word(key, 3))
+    let j5 = std.simd.u32x8.splat(S1)
+    let j6 = std.simd.u32x8.splat(word(nonce, 0))
+    let j7 = std.simd.u32x8.splat(word(nonce, 1))
+    let j8 = std.simd.u32x8.from_array([
+        n.to_u32(), (n + 1).to_u32(), (n + 2).to_u32(), (n + 3).to_u32(),
+        (n + 4).to_u32(), (n + 5).to_u32(), (n + 6).to_u32(), (n + 7).to_u32(),
+    ])
+    let j9 = std.simd.u32x8.from_array([
+        (n >> 32).to_u32(), ((n + 1) >> 32).to_u32(), ((n + 2) >> 32).to_u32(), ((n + 3) >> 32).to_u32(),
+        ((n + 4) >> 32).to_u32(), ((n + 5) >> 32).to_u32(), ((n + 6) >> 32).to_u32(), ((n + 7) >> 32).to_u32(),
+    ])
+    let j10 = std.simd.u32x8.splat(S2)
+    let j11 = std.simd.u32x8.splat(word(key, 4))
+    let j12 = std.simd.u32x8.splat(word(key, 5))
+    let j13 = std.simd.u32x8.splat(word(key, 6))
+    let j14 = std.simd.u32x8.splat(word(key, 7))
+    let j15 = std.simd.u32x8.splat(S3)
+    let x0 = j0
+    let x1 = j1
+    let x2 = j2
+    let x3 = j3
+    let x4 = j4
+    let x5 = j5
+    let x6 = j6
+    let x7 = j7
+    let x8 = j8
+    let x9 = j9
+    let x10 = j10
+    let x11 = j11
+    let x12 = j12
+    let x13 = j13
+    let x14 = j14
+    let x15 = j15
+    for _ in 0..10 {
+        let (c0, c4, c8, c12) = wide(x0, x4, x8, x12)
+        let (c5, c9, c13, c1) = wide(x5, x9, x13, x1)
+        let (c10, c14, c2, c6) = wide(x10, x14, x2, x6)
+        let (c15, c3, c7, c11) = wide(x15, x3, x7, x11)
+        let (r0, r1, r2, r3) = wide(c0, c1, c2, c3)
+        let (r5, r6, r7, r4) = wide(c5, c6, c7, c4)
+        let (r10, r11, r8, r9) = wide(c10, c11, c8, c9)
+        let (r15, r12, r13, r14) = wide(c15, c12, c13, c14)
+        x0 = r0
+        x1 = r1
+        x2 = r2
+        x3 = r3
+        x4 = r4
+        x5 = r5
+        x6 = r6
+        x7 = r7
+        x8 = r8
+        x9 = r9
+        x10 = r10
+        x11 = r11
+        x12 = r12
+        x13 = r13
+        x14 = r14
+        x15 = r15
+    }
+    spread(x0 + j0, x1 + j1, x2 + j2, x3 + j3, x4 + j4, x5 + j5, x6 + j6, x7 + j7, mut out, 0)
+    spread(x8 + j8, x9 + j9, x10 + j10, x11 + j11, x12 + j12, x13 + j13, x14 + j14, x15 + j15, mut out, 32)
+}
+
+/// The first `want` bytes of the key stream from block `n` on, or more.
+fn stream(key: [u8; 32], nonce: [u8], n: u64, want: u64, mut out: [u8; 512]) requires nonce.len == 8 {
+    if want > 128 {
+        blocks8(key, nonce, n, mut out)
+    } else {
+        block(key, nonce, n, mut out, 0)
+        if want > 64 { block(key, nonce, n + 1, mut out, 64) }
+    }
+}
+
+/// How many bytes `stream` writes for `want`: all there is to wipe.
+fn made(want: u64) -> u64 { if want > 128 { STREAM } else { 128 } }
+
+/// out = input ^ key, as long as `input` is.
+fn xor(input: [u8], key: [u8], mut out: [u8]) requires key.len >= input.len && out.len >= input.len {
+    let n = input.len()
+    let i: u64 = 0
+    while n - i >= 32 {
+        std.simd.u32x8.store(std.simd.u32x8.load(input, i) ^ std.simd.u32x8.load(key, i), mut out, i)
+        i = i + 32
+    }
+    while i < n {
+        out[i] = input[i] ^ key[i]
+        i = i + 1
+    }
+}
+
+/// out = input ^ stream, from byte `skip` of the stream on, whose first
+/// eight blocks (or as many as are needed) are in `ks` already.
+fn crypt(key: [u8; 32], nonce: [u8], skip: u64, mut ks: [u8; 512], input: [u8], mut out: [u8])
+    requires nonce.len == 8 && skip < 512 && out.len == input.len {
+    let n = input.len()
+    let first = std.num.min(n, STREAM - skip)
+    xor(input[0..first], ks[skip..skip + first], mut out[0..first])
+    let at = first
+    let no: u64 = 8
+    while at < n {
+        let m = std.num.min(n - at, STREAM)
+        stream(key, nonce, no, m, mut ks)
+        xor(input[at..at + m], ks[0..m], mut out[at..at + m])
+        at = at + m
+        no = no + 8
+    }
+}
+
+/// Salsa20 itself, with its 8-byte nonce, from block 0: what the published
+/// vectors of the cipher are for. Nothing outside the tests needs it.
+pub fn salsa20_xor(key: [u8; 32], nonce: [u8; 8], input: [u8], mut out: [u8]) requires out.len == input.len {
+    let ks: [u8; 512] = [0; 512]
+    defer std.mem.volatile_zero(mut ks)
+    stream(key, nonce, 0, input.len(), mut ks)
+    crypt(key, nonce, 0, mut ks, input, mut out)
+}
+
+// -------------------------------------------------------------- secretbox
+
+/// Seals `plain` into `out`: the tag, then the ciphertext, `plain.len + 16`
+/// bytes. The nonce is the caller's, never twice under one key.
+pub fn seal_into(shared: [u8; 32], nonce: [u8; 24], plain: [u8], mut out: [u8]) requires out.len >= 16 && out.len - 16 == plain.len {
+    let subkey: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut subkey)
+    hsalsa20(shared, nonce[0..16], mut subkey)
+    let ks: [u8; 512] = [0; 512]
+    let n = plain.len()
+    let want = std.num.min(n, STREAM) + MAC_KEY
+    defer std.mem.volatile_zero(mut ks[0..made(want)])
+    stream(subkey, nonce[16..24], 0, want, mut ks)
+    let mac: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut mac)
+    let _ = std.slice.copy_bytes(mut mac, ks[0..32])
+    crypt(subkey, nonce[16..24], MAC_KEY, mut ks, plain, mut out[16..16 + n])
+    let tag: [u8; 16] = [0; 16]
+    std.crypto.poly1305_mac(mac, out[16..16 + n], mut tag)
+    let _ = std.slice.copy_bytes(mut out[0..16], tag)
+}
+
+/// Opens what `seal_into` made, into `out`, `sealed.len - 16` bytes, which
+/// the caller wipes. False, and nothing written, when the tag is wrong or
+/// there is none: nothing is decrypted that the tag did not vouch for.
+pub fn open_into(shared: [u8; 32], nonce: [u8; 24], sealed: [u8], mut out: [u8]) -> bool requires sealed.len < 16 || out.len == sealed.len - 16 {
+    if sealed.len() < TAG_LEN { return false }
+    let subkey: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut subkey)
+    hsalsa20(shared, nonce[0..16], mut subkey)
+    let ks: [u8; 512] = [0; 512]
+    let n = sealed.len() - TAG_LEN
+    let want = std.num.min(n, STREAM) + MAC_KEY
+    defer std.mem.volatile_zero(mut ks[0..made(want)])
+    stream(subkey, nonce[16..24], 0, want, mut ks)
+    let mac: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut mac)
+    let _ = std.slice.copy_bytes(mut mac, ks[0..32])
+    let tag: [u8; 16] = [0; 16]
+    defer std.mem.volatile_zero(mut tag)
+    std.crypto.poly1305_mac(mac, sealed[16..sealed.len()], mut tag)
+    if !std.crypto.ct_eq_fixed(tag, sealed[0..16]) { return false }
+    crypt(subkey, nonce[16..24], MAC_KEY, mut ks, sealed[16..sealed.len()], mut out)
+    true
+}
+
+/// `seal_into`, into bytes of its own.
+pub fn seal(shared: [u8; 32], nonce: [u8; 24], plain: [u8]) -> Vec<u8> {
+    let out: Vec<u8> = Vec.filled<u8>(plain.len() + TAG_LEN, 0)
+    seal_into(shared, nonce, plain, mut out)
+    out
+}
+
+/// `open_into`, into bytes of its own, which the caller wipes if they are
+/// secret. `None` for a box that is not this key's and nonce's.
+pub fn open(shared: [u8; 32], nonce: [u8; 24], sealed: [u8]) -> Option<Vec<u8>> {
+    if sealed.len() < TAG_LEN { return .None }
+    let out: Vec<u8> = Vec.filled<u8>(sealed.len() - TAG_LEN, 0)
+    if !open_into(shared, nonce, sealed, mut out) { return .None }
+    .Some(move out)
+}
+
+// -------------------------------------------------------------------- box
+
+/// The key a box between two parties has (NaCl's `beforenm`, Go's
+/// `box.Precompute`): HSalsa20 of the X25519 secret, with zeros for a nonce.
+/// `out` is a key: the caller wipes it.
+///
+/// False, and `out` all zero, when either key is 32 zero bytes: Tailscale's
+/// `key.NodePrivate.SealTo` and `OpenFrom` panic there. Any other public key
+/// of low order gives an all-zero X25519 secret, which neither NaCl, nor Go's
+/// `nacl/box`, nor Tailscale refuses: they go on with the key anybody can
+/// work out, and so does this, to be the same on the wire. Whoever must know
+/// that the peer holds a private key has to ask elsewhere.
+pub fn shared_into(private: [u8; 32], public: [u8; 32], mut out: [u8; 32]) -> bool {
+    std.mem.volatile_zero(mut out)
+    let none: [u8; 32] = [0; 32]
+    if std.crypto.ct_eq_fixed(private, none) || std.crypto.ct_eq_fixed(public, none) { return false }
+    agree(private, public, mut out)
+    scrub(1) == 0
+}
+
+@inline(never)
+fn agree(private: [u8; 32], public: [u8; 32], mut out: [u8; 32]) {
+    let raw: [u8; 32] = std.crypto.x25519(private, public)
+    defer std.mem.volatile_zero(mut raw)
+    let zero: [u8; 16] = [0; 16]
+    hsalsa20(raw, zero, mut out)
+}
+
+/// Writes zeros over the stack where `agree` and what it called were: std's
+/// x25519 leaves two copies of its result there (checks/net/derp/secrets.sh
+/// finds them without this). Gives 0: a function with no result, called for
+/// nothing, is left out by the compiler.
+@inline(never)
+fn scrub(fill: u8) -> u8 {
+    let a: [u8; 4096] = [fill.black_box(); 4096]
+    std.mem.volatile_zero(mut a)
+    a[2048].black_box()
+}
+
+/// `shared_into` as a value: a copy the caller wipes. `None` as above.
+pub fn shared(private: [u8; 32], public: [u8; 32]) -> Option<[u8; 32]> {
+    let out: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut out)
+    if !shared_into(private, public, mut out) { return .None }
+    .Some(out)
+}

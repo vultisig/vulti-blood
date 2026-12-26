@@ -1,0 +1,319 @@
+// The client against a relay made up here, step by step. The same against the
+// real one, and against Go's client on damaged streams: checks/net/derp.
+namespace derp.tests
+
+const RELAY: [u8; 32] = [0x42; 32]
+const NODE: [u8; 32] = [0x24; 32]
+const NONCE: [u8; 24] = [0x99; 24]
+
+fn answer() -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    b.push_str("HTTP/1.1 101 Switching Protocols\r\nUpgrade: DERP\r\nConnection: Upgrade\r\nDerp-Version: 2\r\n\r\n")
+    b
+}
+
+fn frame(mut b: std.bytes.Bytes, kind: u8, body: [u8]) {
+    b.push_byte(kind)
+    b.push_u32_be(body.len().to_u32())
+    b.push_bytes(body)
+}
+
+fn greeting(mut b: std.bytes.Bytes, key: [u8]) {
+    let g = std.bytes.Bytes.new()
+    g.push_str("DERP🔑")
+    g.push_bytes(key)
+    frame(mut b, 1, g)
+}
+
+/// Server info as the holder of `key` says it to NODE.
+fn info(mut b: std.bytes.Bytes, key: [u8; 32], json: str) {
+    let .Some(k) = nacl.shared(key, std.crypto.x25519_public(NODE)) else { assert false; return }
+    let nonce: [u8; 24] = [7; 24]
+    let g = std.bytes.Bytes.new()
+    g.push_bytes(nonce)
+    g.push_bytes(nacl.seal(k, nonce, std.bytes.of_str(json)))
+    frame(mut b, 3, g)
+}
+
+/// All a relay says until the client is ready.
+fn hello() -> std.bytes.Bytes {
+    let b = answer()
+    greeting(mut b, std.crypto.x25519_public(RELAY))
+    info(mut b, RELAY, "{\"version\":2}")
+    b
+}
+
+/// What a client that hears `said`, `step` bytes at a time, makes of it.
+fn hear(said: [u8], step: u64, mut tx: std.bytes.Bytes, mut events: Vec<derp.Event>) -> Option<derp.Error> {
+    try {
+        let c = derp.Client.new("relay.example", NODE, "tailcat-client", NONCE)?
+        c.start(mut tx)
+        let failed: Option<derp.Error> = .None
+        let at: u64 = 0
+        while at < said.len() && failed.is_none() {
+            let end = std.num.min(at + step, said.len())
+            try { c.receive(said[at..end], mut tx, mut events)? } catch { e => { failed = .Some(e) } }
+            at = end
+        }
+        if failed.is_some() {
+            // Dead for good, whatever comes.
+            assert (try c.receive(said, mut tx, mut events)) == Result.Err(derp.Error.Dead)
+            assert (try c.send(NODE, said, mut tx)) == Result.Err(derp.Error.Dead)
+        }
+        c.close()
+        failed
+    } catch { e => .Some(e) }
+}
+
+fn outcome(said: [u8]) -> Option<derp.Error> {
+    let tx = std.bytes.Bytes.new()
+    let events: Vec<derp.Event> = []
+    hear(said, 1000000, mut tx, mut events)
+}
+
+test "from the request to a packet, in chunks of any size" {
+    let said = hello()
+    let me = std.crypto.x25519_public(RELAY)
+    let body = std.bytes.Bytes.new()
+    body.push_bytes(me)
+    body.push_str("hello")
+    frame(mut said, 5, body)
+    frame(mut said, 6, b"")
+    frame(mut said, 0x12, b"12345678")
+    frame(mut said, 0x77, b"what is this")
+    body.clear()
+    body.push_bytes(me)
+    frame(mut said, 8, body)
+    body.push_byte(1)
+    frame(mut said, 8, body)
+    frame(mut said, 0x13, b"abcdefgh and more")
+    frame(mut said, 0x14, b"twice")
+    frame(mut said, 0x14, b"")
+    frame(mut said, 0x15, b"\x00\x00\x00\x0a\x00\x00\x03\xe8")
+    let want: Vec<derp.Event> = [
+        .Ready { bytes_per_second: 0, burst: 0 },
+        .Packet { from: me, data: std.bytes.of_str("hello") },
+        .Gone { key: me, reason: 0 },
+        .Gone { key: me, reason: 1 },
+        .Pong { data: b"abcdefgh" },
+        .Health { problem: std.bytes.of_str("twice") },
+        .Health { problem: [] },
+        .Restarting { reconnect_in: 10, try_for: 1000 },
+    ]
+    let first = std.bytes.Bytes.new()
+    for step in 1..said.len() + 1 {
+        let tx = std.bytes.Bytes.new()
+        let events: Vec<derp.Event> = []
+        assert hear(said, step, mut tx, mut events).is_none()
+        assert events == want
+        if step == 1 { first.push_bytes(tx) }
+        assert std.bytes.eq(tx, first)
+    }
+    let request = "GET /derp HTTP/1.1\r\nHost: relay.example\r\nUser-Agent: Go-http-client/1.1\r\nConnection: Upgrade\r\nUpgrade: DERP\r\n\r\n"
+    let n = request.len()
+    let sent = first.view_of()
+    assert std.bytes.eq(sent[0..n], std.bytes.of_str(request))
+    // Client info: as long as tailcat's own (reports/net/tailcat-wire.md).
+    assert sent[n] == 2
+    assert std.bytes.load_u32_be(sent, n + 1) == 131
+    assert std.bytes.eq(sent[n + 5..n + 37], std.crypto.x25519_public(NODE))
+    let .Some(k) = nacl.shared(RELAY, std.crypto.x25519_public(NODE)) else { assert false; return }
+    let .Some(json) = nacl.open(k, NONCE, sent[n + 61..n + 136]) else { assert false; return }
+    assert std.bytes.eq(json, std.bytes.of_str("{\"version\":2,\"CanAckPings\":true,\"AppName\":\"tailcat-client\"}"))
+    // The pong, and nothing after it.
+    assert std.bytes.eq(sent[n + 136..sent.len()], b"\x13\x00\x00\x00\x0812345678")
+}
+
+test "sending, and when it is allowed" {
+    let c = derp.Client.new("h", NODE, "", NONCE)?
+    let tx = std.bytes.Bytes.new()
+    let events: Vec<derp.Event> = []
+    assert (try c.receive(b"x", mut tx, mut events)) == Result.Err(derp.Error.NotReady)
+    c.start(mut tx)
+    let n = tx.len()
+    c.start(mut tx)
+    assert tx.len() == n
+    assert c.server_key().is_none()
+    assert (try c.send(NODE, b"early", mut tx)) == Result.Err(derp.Error.NotReady)
+    assert (try c.ping(b"12345678", mut tx)) == Result.Err(derp.Error.NotReady)
+    assert tx.len() == n
+    assert (try c.receive(hello(), mut tx, mut events)).is_ok()
+    assert c.server_key() == Option.Some(std.crypto.x25519_public(RELAY))
+    assert c.public_key() == std.crypto.x25519_public(NODE)
+    tx.clear()
+    assert (try c.send(NODE, b"hi", mut tx)).is_ok()
+    assert (try c.send(NODE, b"", mut tx)).is_ok()
+    assert (try c.ping(b"12345678", mut tx)).is_ok()
+    let want = std.bytes.Bytes.new()
+    let p = std.bytes.Bytes.new()
+    p.push_bytes(NODE)
+    let empty = p.clone()
+    p.push_str("hi")
+    frame(mut want, 4, p)
+    frame(mut want, 4, empty)
+    frame(mut want, 0x12, b"12345678")
+    assert std.bytes.eq(tx, want)
+    tx.clear()
+    let big: Vec<u8> = Vec.filled<u8>(65537, 1)
+    assert (try c.send(NODE, big, mut tx)) == Result.Err(derp.Error.TooLong)
+    assert tx.len() == 0
+    assert (try c.send(NODE, big.view_of()[0..65536], mut tx)).is_ok()
+    assert tx.len() == 65536 + 37
+    c.close()
+}
+
+test "a relay that does not hold the key it says is refused" {
+    let b = answer()
+    greeting(mut b, std.crypto.x25519_public(RELAY))
+    info(mut b, [0x43; 32], "{\"version\":2}")
+    let tx = std.bytes.Bytes.new()
+    let events: Vec<derp.Event> = []
+    assert hear(b, 7, mut tx, mut events) == Option.Some(derp.Error.BadInfo)
+    assert events.len() == 0
+}
+
+test "a box damaged in any byte is refused" {
+    let good = hello()
+    let from = good.len() - 24 - 16 - 13
+    for i in from..good.len() {
+        let b = good.clone()
+        let s = b.slice_mut(i, i + 1)
+        s[0] = s[0] ^ 1
+        assert outcome(b) == Option.Some(derp.Error.BadInfo)
+    }
+    assert outcome(good).is_none()
+}
+
+test "greetings" {
+    let zero: [u8; 32] = [0; 32]
+    let b = answer()
+    greeting(mut b, zero)
+    assert outcome(b) == Option.Some(derp.Error.BadKey)
+    // Longer than today's, up to 1024.
+    let g = std.bytes.Bytes.new()
+    g.push_str("DERP🔑")
+    g.push_bytes(std.crypto.x25519_public(RELAY))
+    for n in [40u64, 41, 1024, 1025] {
+        while g.len() < n { g.push_byte(9) }
+        b = answer()
+        frame(mut b, 1, g)
+        info(mut b, RELAY, "{}")
+        assert outcome(b) == (if n > 1024 { Option.Some(derp.Error.BadGreeting) } else { Option.None })
+    }
+    b = answer()
+    frame(mut b, 1, g.view_range(0, 39))
+    assert outcome(b) == Option.Some(derp.Error.BadGreeting)
+    b = answer()
+    frame(mut b, 6, g.view_range(0, 40))
+    assert outcome(b) == Option.Some(derp.Error.BadGreeting)
+    b = answer()
+    let hat = g.slice_mut(4, 5)
+    hat[0] = 0
+    frame(mut b, 1, g.view_range(0, 40))
+    assert outcome(b) == Option.Some(derp.Error.BadGreeting)
+}
+
+test "HTTP answers" {
+    assert outcome(b"HTTP/1.1 403 Forbidden\r\n") == Option.Some(derp.Error.Refused { status: 403 })
+    assert outcome(b"HTTP/1.0 200\r\n") == Option.Some(derp.Error.Refused { status: 200 })
+    for bad in ["HTTP/1.1 101 Switching\n", "HTTP/2 101 x\r\n", "HTTP/1.1  101\r\n", "HTTP/1.1 1010\r\n", "HTTP/1.1 10\r\n", "\r\n",
+        "SSH-2.0-OpenSSH\r\n", "HTTP/1.1 101 \x01\r\n", "HTTP/1.1 101 x\r\nno colon\r\n", "HTTP/1.1 101 x\r\n: v\r\n", "HTTP/1.1 101 x\r\na : v\r\n",
+        "HTTP/1.1 101 x\r\na: v\r\n b\r\n", "HTTP/1.1 101 x\r\na: v\x00\r\n", "\n"] {
+        assert outcome(std.bytes.of_str(bad)) == Option.Some(derp.Error.BadAnswer)
+    }
+    // 8192 bytes and no more, in one line or in many.
+    let b = std.bytes.Bytes.new()
+    b.push_str("HTTP/1.1 101 x\r\na: ")
+    while b.len() < 8192 - 4 { b.push_byte('v') }
+    b.push_str("\r\n\r\n")
+    greeting(mut b, std.crypto.x25519_public(RELAY))
+    assert outcome(b).is_none()
+    b.clear()
+    b.push_str("HTTP/1.1 101 x\r\na: ")
+    while b.len() < 8192 - 3 { b.push_byte('v') }
+    b.push_str("\r\n\r\n")
+    assert outcome(b) == Option.Some(derp.Error.BadAnswer)
+}
+
+test "frames at their limits" {
+    let kept = std.bytes.Bytes.zeroed(65569)
+    for kind in [5u8, 0x14, 3] {
+        let b = hello()
+        frame(mut b, kind, kept)
+        assert outcome(b) == Option.Some(derp.Error.TooLong)
+    }
+    let b = hello()
+    frame(mut b, 5, kept.view_range(0, 65568))
+    let tx = std.bytes.Bytes.new()
+    let events: Vec<derp.Event> = []
+    assert hear(b, 4096, mut tx, mut events).is_none()
+    assert events.len() == 2
+    // A type nobody knows: passed over, up to Go's limit.
+    let huge = std.bytes.Bytes.zeroed(1048577)
+    b = hello()
+    frame(mut b, 0x40, huge.view_range(0, 1048576))
+    frame(mut b, 0x14, b"still here")
+    events.clear()
+    assert hear(b, 5000, mut tx, mut events).is_none()
+    assert events.len() == 2
+    // Refused at its header, before any of it is here.
+    b = hello()
+    b.push_bytes(b"\x40\x00\x10\x00\x01")
+    assert outcome(b) == Option.Some(derp.Error.TooLong)
+    // Too short to be what they say: dropped.
+    b = hello()
+    frame(mut b, 5, kept.view_range(0, 31))
+    frame(mut b, 8, kept.view_range(0, 31))
+    frame(mut b, 0x12, b"1234567")
+    frame(mut b, 0x13, b"1234567")
+    frame(mut b, 0x15, b"1234567")
+    events.clear()
+    tx.clear()
+    assert hear(b, 3, mut tx, mut events).is_none()
+    assert events.len() == 1
+    b = hello()
+    frame(mut b, 3, kept.view_range(0, 39))
+    assert outcome(b) == Option.Some(derp.Error.BadInfo)
+}
+
+fn told(json: str) -> Option<derp.Event> {
+    let b = answer()
+    greeting(mut b, std.crypto.x25519_public(RELAY))
+    info(mut b, RELAY, json)
+    let tx = std.bytes.Bytes.new()
+    let events: Vec<derp.Event> = []
+    if hear(b, 100, mut tx, mut events) is .Some(e) {
+        assert e == derp.Error.BadInfo
+        return .None
+    }
+    .Some(events.pop() ?? derp.Event.Health { problem: [] })
+}
+
+test "server info" {
+    let plain = Option.Some(derp.Event.Ready { bytes_per_second: 0, burst: 0 })
+    for s in ["{}", "null", " {\"version\":3, \"x\":[{\"a\":null}]} ", "{\"version\":null}"] { assert told(s) == plain }
+    let both = Option.Some(derp.Event.Ready { bytes_per_second: 1000, burst: -5 })
+    assert told("{\"version\":2,\"TokenBucketBytesPerSecond\":1000,\"TokenBucketBytesBurst\":-5}") == both
+    assert told("{\"tokenbucketbytespersecond\":7,\"TOKENBUCKETBYTESBURST\":-5,\"TokenBucketBytesPerSecond\":1000}") == both
+    for s in ["", "[]", "2", "\"a\"", "{", "{}}", "{\"version\":\"2\"}", "{\"version\":2.5}", "{\"TokenBucketBytesBurst\":1e3}", "{\"version\":2,}",
+        "{\"TokenBucketBytesPerSecond\":9223372036854775808}"] {
+        assert told(s).is_none()
+    }
+}
+
+test "what new refuses" {
+    let zero: [u8; 32] = [0; 32]
+    for h in ["", "a b", "a\r\nX: y", "a/b", "é", "a@b"] { assert refused(h, NODE, "") == Option.Some(derp.Error.BadHost) }
+    for h in ["relay.example", "127.0.0.1:3340", "[::1]:80", "a_b"] { assert refused(h, NODE, "").is_none() }
+    for a in ["\n", "é", "a name of thirty-three characters"] { assert refused("h", NODE, a) == Option.Some(derp.Error.BadName) }
+    assert refused("h", NODE, "a name of thirty-two characters!").is_none()
+    assert refused("h", zero, "") == Option.Some(derp.Error.BadKey)
+}
+
+fn refused(host: str, key: [u8; 32], app: str) -> Option<derp.Error> {
+    try {
+        let c = derp.Client.new(host, key, app, NONCE)?
+        c.close()
+        .None
+    } catch { e => .Some(e) }
+}

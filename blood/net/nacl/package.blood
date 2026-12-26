@@ -1,0 +1,6 @@
+/// EXPERIMENT (reports/net/derp.md): NaCl's secretbox and box, which DERP and disco use. Not shipped.
+Package {
+    name: "nacl"
+    version: "0.1.0"
+    caps: []
+}

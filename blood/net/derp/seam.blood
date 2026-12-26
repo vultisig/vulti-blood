@@ -1,0 +1,168 @@
+// The C functions of the harness (../../../checks/net/derp) and nothing else:
+// the client, and nacl's calls, since a library has the exports of one package.
+// A trap gives 0, and blood_last_trap_code() says which.
+namespace derp.seam
+
+fn code(e: derp.Error) -> u32 {
+    match e {
+        .BadHost => 1,
+        .BadName => 2,
+        .BadKey => 3,
+        .BadAnswer => 4,
+        .BadGreeting => 5,
+        .BadInfo => 6,
+        .TooLong => 7,
+        .NotReady => 8,
+        .Dead => 9,
+        .Refused { status } => 1000 + status.to_u32(),
+    }
+}
+
+fn text(mut b: std.bytes.Bytes, s: [u8]) {
+    b.push_u32_be(s.len().to_u32())
+    b.push_bytes(s)
+}
+
+/// One connection from beginning to end. `script` is what happens: records
+/// of a letter, a length (4, big-endian) and as many bytes: `r` received,
+/// `s` a packet to send after its 32-byte key, `p` a ping of 8. Into `out`:
+/// how the last call ended (4: 0, or a code above; it ends the script, but
+/// for a `s` or `p` that fails), how many of those failed (4), what was sent
+/// (length and bytes), and the events. Its length, or -2 for too little room;
+/// with no room at all, 1 or -1 for how it ended.
+@export("vd_run")
+pub fn vd_run(host: [u8], private: [u8], app: [u8], nonce: [u8], script: [u8], mut out: [u8]) -> i64 {
+    if private.len() != 32 || nonce.len() != 24 { return -2 }
+    let k: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut k)
+    let _ = std.slice.copy_bytes(mut k, private)
+    let n: [u8; 24] = [0; 24]
+    let _ = std.slice.copy_bytes(mut n, nonce)
+    let host = try { std.bytes.to_str(host)? } catch { std.Malformed { .. } => return -2 }
+    let app = try { std.bytes.to_str(app)? } catch { std.Malformed { .. } => return -2 }
+    let tx = std.bytes.Bytes.new()
+    let events: Vec<derp.Event> = []
+    let ended: u32 = 0
+    let failed: u32 = 0
+    try {
+        let c = derp.Client.new(host, k, app, n)?
+        c.start(mut tx)
+        let r = std.bytes.Reader.new(script)
+        while ended == 0 && r.remaining() >= 5 {
+            let kind = r.u8() ?? 0
+            let .Some(b) = r.take((r.u32_be() ?? 0).to_u64()) else { break }
+            try {
+                match kind {
+                    'r' => c.receive(b, mut tx, mut events)?,
+                    's' => c.send(arr32(b), b[32..b.len()], mut tx)?,
+                    'p' => c.ping(arr8(b), mut tx)?,
+                    _ => {},
+                }
+            } catch { e => if kind == 'r' { ended = code(e) } else { failed = failed + 1 } }
+        }
+        c.close()
+    } catch { e => { ended = code(e) } }
+    // For the search of the memory: no more is done that could write over it.
+    if out.len() == 0 { return if ended == 0 { 1 } else { -1 } }
+    let b = std.bytes.Bytes.new()
+    b.push_u32_be(ended)
+    b.push_u32_be(failed)
+    text(mut b, tx)
+    for e in events {
+        match e {
+            .Ready { bytes_per_second, burst } => {
+                b.push_byte('R')
+                b.push_u64_be(bytes_per_second.cast_unsigned())
+                b.push_u64_be(burst.cast_unsigned())
+            },
+            .Packet { from, data } => { b.push_byte('P'); b.push_bytes(from); text(mut b, data) },
+            .Gone { key, reason } => { b.push_byte('G'); b.push_bytes(key); b.push_byte(reason) },
+            .Pong { data } => { b.push_byte('O'); b.push_bytes(data) },
+            .Health { problem } => { b.push_byte('H'); text(mut b, problem) },
+            .Restarting { reconnect_in, try_for } => { b.push_byte('S'); b.push_u32_be(reconnect_in); b.push_u32_be(try_for) },
+        }
+    }
+    if b.len() > out.len() { return -2 }
+    std.slice.copy_bytes(mut out, b).to_i64()
+}
+
+fn arr32(b: [u8]) -> [u8; 32] {
+    let a: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut a, b[0..32])
+    a
+}
+
+fn arr8(b: [u8]) -> [u8; 8] {
+    let a: [u8; 8] = [0; 8]
+    let _ = std.slice.copy_bytes(mut a, b[0..8])
+    a
+}
+
+fn key(b: [u8], mut a: [u8; 32]) { let _ = std.slice.copy_bytes(mut a, b) }
+
+fn iv(b: [u8]) -> [u8; 24] {
+    let a: [u8; 24] = [0; 24]
+    let _ = std.slice.copy_bytes(mut a, b)
+    a
+}
+
+@export("vn_hsalsa20")
+pub fn vn_hsalsa20(k0: [u8], input: [u8], mut out: [u8]) -> i64 {
+    if k0.len() != 32 || input.len() != 16 || out.len() != 32 { return -2 }
+    let k: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut k)
+    key(k0, mut k)
+    nacl.hsalsa20(k, input, mut out)
+    1
+}
+
+/// 1, or -1 for a key that is refused.
+@export("vn_box_shared")
+pub fn vn_box_shared(private: [u8], public: [u8], mut out: [u8]) -> i64 {
+    if private.len() != 32 || public.len() != 32 || out.len() != 32 { return -2 }
+    let k: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut k)
+    key(private, mut k)
+    let p: [u8; 32] = [0; 32]
+    key(public, mut p)
+    let s: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut s)
+    if !nacl.shared_into(k, p, mut s) { return -1 }
+    let _ = std.slice.copy_bytes(mut out, s)
+    1
+}
+
+/// `out`: 16 bytes more than `plain`.
+@export("vn_box_seal")
+pub fn vn_box_seal(shared: [u8], nonce: [u8], plain: [u8], mut out: [u8]) -> i64 {
+    if shared.len() != 32 || nonce.len() != 24 || out.len() != plain.len() + 16 { return -2 }
+    let k: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut k)
+    key(shared, mut k)
+    nacl.seal_into(k, iv(nonce), plain, mut out)
+    1
+}
+
+/// 1, or -1 for a box refused. `out`: 16 bytes less than `sealed`, or any.
+@export("vn_box_open")
+pub fn vn_box_open(shared: [u8], nonce: [u8], sealed: [u8], mut out: [u8]) -> i64 {
+    if shared.len() != 32 || nonce.len() != 24 { return -2 }
+    if sealed.len() >= 16 && out.len() != sealed.len() - 16 { return -2 }
+    let k: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut k)
+    key(shared, mut k)
+    if nacl.open_into(k, iv(nonce), sealed, mut out) { 1 } else { -1 }
+}
+
+/// Key stream of Salsa20 from block `n` on, up to 512 bytes: for the block
+/// numbers no message is long enough to reach.
+@export("vn_salsa20")
+pub fn vn_salsa20(k0: [u8], nonce: [u8], n: u64, mut out: [u8]) -> i64 {
+    if k0.len() != 32 || nonce.len() != 8 || out.len() > 512 { return -2 }
+    let k: [u8; 32] = [0; 32]
+    key(k0, mut k)
+    let ks: [u8; 512] = [0; 512]
+    nacl.stream(k, nonce, n, out.len(), mut ks)
+    let _ = std.slice.copy_bytes(mut out, ks[0..out.len()])
+    1
+}

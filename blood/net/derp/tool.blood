@@ -1,0 +1,105 @@
+// A program for trying it, on 127.0.0.1 alone: what checks/net/derp runs.
+//   derp echo PORT            sends back all it gets, until its first peer is gone
+//   derp ping PORT KEY SEED   packets of 0 to 65536 bytes to KEY, one at a time, each to come back
+// Keys are new each time. Printed: public keys and counts.
+namespace derp.tool
+
+fn say(s: str) needs { std.sys.Stdio } { let _ = try std.sys.Stdio.write_out("$s\n") }
+
+fn hex(b: [u8]) -> str { std.enc.hex_str(b) }
+
+fn why(e: derp.Error) -> str { "$e" }
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let a = std.os.args()
+        if a.len() < 2 || !(a.len() == 2 && a[0] == "echo" || a.len() == 4 && a[0] == "ping") {
+            std.sys.Stdio.eprintln("derp echo PORT | ping PORT KEY SEED")
+            return 2
+        }
+        try {
+            let port = std.num.parse_u64(a[1])?.to_u16()
+            if a[0] == "echo" { talk(port, "tailcat-server", .None, 0)? } else {
+                let peer: [u8; 32] = [0; 32]
+                let b = std.enc.hex_decode_vec(a[2])?
+                if b.len() != 32 { fail std.Malformed { at: 0 } }
+                let _ = std.slice.copy_bytes(mut peer, b)
+                talk(port, "tailcat-client", .Some(peer), std.num.parse_u64(a[3])?)?
+            }
+        } catch {
+            std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("derp: $path: $kind"); 1 },
+            std.os.Errno { .. } => { std.sys.Stdio.eprintln("derp: no random bytes"); 1 },
+            std.Malformed { .. } | std.Overflow { .. } => { std.sys.Stdio.eprintln("derp: not a number or key"); 2 },
+        }
+    }
+}
+
+/// The packet of round `i`: every edge, then lengths of no pattern.
+fn packet(seed: u64, i: u64) -> Vec<u8> {
+    let edges: [u64; 20] = [0, 1, 2, 31, 32, 33, 1023, 1024, 1280, 1312, 4091, 4096, 16384, 32768, 65495, 65499, 65500, 65531, 65535, 65536]
+    let r = std.rand.seeded(seed * 1000003 + i)
+    let n = if i < 20 { edges[i] } else { r.below(65537) }
+    std.rand.stream_bytes(r.next(), n)
+}
+
+const ROUNDS: u64 = 400
+
+fn talk(port: u16, app: str, peer: Option<[u8; 32]>, seed: u64) -> u8
+    needs { std.sys.Net, std.sys.Random, std.sys.Stdio } fails { std.sys.IoError, std.os.Errno } {
+    let private: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut private)
+    let _ = std.slice.copy_bytes(mut private, std.sys.Random.bytes(32)?)
+    let nonce: [u8; 24] = [0; 24]
+    let _ = std.slice.copy_bytes(mut nonce, std.sys.Random.bytes(24)?)
+    let fd = std.sys.Net.connect(std.sys.SocketAddr.v4(std.sys.Ipv4Addr.LOCALHOST, port), .None)?
+    defer std.sys.Net.close_quiet(move fd)
+    let c = try { derp.Client.new("127.0.0.1:$port", private, app, nonce)? } catch { e => { say("failed ${why(e)}"); return 1 } }
+    defer c.close()
+    let tx = std.bytes.Bytes.new()
+    let rx = std.bytes.Bytes.new()
+    let packets: u64 = 0
+    let bytes: u64 = 0
+    let first: Option<[u8; 32]> = .None
+    c.start(mut tx)
+    while true {
+        if tx.len() > 0 {
+            std.sys.Net.send(fd, tx)?
+            tx.clear()
+        }
+        rx.clear()
+        if std.sys.Net.recv_upto(fd, mut rx, 70000)? == 0 { say("closed"); return 1 }
+        let events: Vec<derp.Event> = []
+        try {
+            c.receive(rx, mut tx, mut events)?
+            for e in events {
+                match e {
+                    .Ready { .. } => {
+                        say("ready ${hex(c.public_key())}")
+                        if peer is .Some(to) { c.send(to, packet(seed, 0), mut tx)? }
+                    },
+                    .Packet { from, data } => {
+                        if peer is .Some(to) {
+                            if from != to || !std.bytes.eq(data, packet(seed, packets)) { say("another packet than expected"); return 1 }
+                            packets = packets + 1
+                            bytes = bytes + data.len()
+                            if packets == ROUNDS { say("done $packets $bytes"); return 0 }
+                            c.send(to, packet(seed, packets), mut tx)?
+                        } else {
+                            if first.is_none() { first = .Some(from) }
+                            packets = packets + 1
+                            bytes = bytes + data.len()
+                            c.send(from, data, mut tx)?
+                        }
+                    },
+                    .Gone { key, reason } => {
+                        if first == Option.Some(key) && reason == 0 { say("done $packets $bytes"); return 0 }
+                        say("gone $reason")
+                        if peer.is_some() { return 1 }
+                    },
+                    _ => say("other"),
+                }
+            }
+        } catch { e => { say("failed ${why(e)}"); return 1 } }
+    }
+    0
+}
