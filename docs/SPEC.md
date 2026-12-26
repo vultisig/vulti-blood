@@ -2933,6 +2933,13 @@ Three more agent tools, all within the grant:
   (`vulti_move_secret`, `vulti_convert`), as a mistake undone. No other
   entry.
 
+The user's own forms are held to the same: while an agent's new password waits
+for a login, and no other login has its site and username, changing either (Edit,
+the popup's Edit, an Edit kept in Review) is refused, with words that say to
+settle that password first. Nothing else is: the notes, the password or the label
+change as before. A device with a version from before this rule can still
+rename the login, and then drops the save on every device.
+
 The rotation's save carries `agent_change` (an Entry field, sealed with
 it, so every device sees it). No saved login carries the flag, and a
 flagged save for a login that is not there is dropped, never added as a

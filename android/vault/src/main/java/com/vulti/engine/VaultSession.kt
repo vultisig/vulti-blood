@@ -27,6 +27,12 @@ class LockedException : ProtocolException("locked")
 /** What was to be saved over has changed since it was read, by the user or by a sync: nothing was saved. */
 class ChangedException : ProtocolException("changed meanwhile")
 
+/**
+ * An agent's new password for the login waits in Review, and the site may have it (SPEC.md 6.22). It is found by the
+ * login's site and username, and dropped when no login has them: nothing was saved, until the user has settled it.
+ */
+class AgentSaveWaitsException : ProtocolException("an agent's new password waits")
+
 class VaultSession(
     private val vault: Vault,
     private val log: VaultLog,
@@ -474,8 +480,15 @@ class VaultSession(
         val e = withPasswordHistory(old, old.copy(host = host, username = username, password = password, notes = notes, quick = quick,
             totp = totp, loginUrl = loginUrl, secondFactor = secondFactor, label = label, altHosts = alt,
             updatedAt = maxOf(t, old.updatedAt + 1u), deleted = false), t)
-        mutate { if (asRead) stillAs(old); log.add(unlocked.sealEntry(vault, e)) }
+        mutate { if (asRead) stillAs(old); keepsAgentSaves(e); log.add(unlocked.sealEntry(vault, e)) }
         return e
+    }
+
+    /** Under the lock: [e], a login's next version, leaves no agent's save that waits for it with no login. */
+    private fun keepsAgentSaves(e: Entry) {
+        val old = contents.entries.firstOrNull { it.id == e.id } ?: return
+        if (loginSite(old.host) == loginSite(e.host) && old.username == e.username) return
+        if (contents.pending.any { it.agentChange && it.matches.singleOrNull() == e.id }) throw AgentSaveWaitsException()
     }
 
     /**
@@ -483,7 +496,7 @@ class VaultSession(
      * that is still what the vault has ([ChangedException]).
      */
     fun save(e: Entry, read: Entry? = null) {
-        mutate { read?.let(::stillAs); log.add(unlocked.sealEntry(vault, e)) }
+        mutate { read?.let(::stillAs); keepsAgentSaves(e); log.add(unlocked.sealEntry(vault, e)) }
     }
 
     /** Retire [old] now, or restore it ([retired] false) (SPEC.md 6.28). Nothing else changes. [asRead]: as in [edit]. */
@@ -670,7 +683,12 @@ class VaultSession(
     }
 
     fun resolve(pending: PendingSave, resolution: SaveResolution) {
-        mutate { unlocked.resolve(vault, log, pending.record, resolution, now()) }
+        mutate {
+            // A kept Edit can change the username.
+            if (resolution is SaveResolution.Update && pending.editOf != null && pending.item == null && !pending.retire)
+                contents.entries.firstOrNull { it.id == resolution.entryId }?.let { keepsAgentSaves(it.copy(host = pending.host, username = pending.username)) }
+            unlocked.resolve(vault, log, pending.record, resolution, now())
+        }
     }
 
     fun entry(id: String): Entry? = contents.entries.firstOrNull { it.id == id }

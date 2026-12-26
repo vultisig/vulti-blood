@@ -1139,6 +1139,55 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals("KRSXG5CTMVRXEZLUKRSXG5CT", d.model.unlockedVault!!.contents.entries.single().totp?.secret)
     }
 
+    /** The user renames or moves the login while an agent's new password for it, which the site may have, waits in Review: they are told, and nothing is lost. */
+    @Test fun theUsersOwnRenameDoesNotLoseWhatWaits() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        fun v() = d.model.unlockedVault!!
+        fun shop() = v().contents.entries.single()
+        val id = shop().id
+        val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to id))["rotation_id"])
+        tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+        val new = page(d, "shop.example").also { filled(d, it!!, current = true, new = 2) }!!["new"]
+        tool(d, "vulti_abort_rotation", rot)
+        fun held() = assertTrue(v().contents.pending.any { it.password == new } || shop().password == new, "the password the site has is nowhere in Vulti")
+        fun form(site: String, username: String) {
+            d.model.openEdit(id)
+            d.model.saveEntry(id, site, username, shop().password, "", true, null, "", null, null, null)
+        }
+        for ((site, username) in listOf("shop.example" to "me@new.example", "new.example" to "me")) {
+            form(site, username)
+            d.await("told") { s -> s.formError?.contains("still waits for your review") == true }
+            held()
+            assertEquals("shop.example" to "me", shop().host to shop().username)
+        }
+        // In the popup too, and an Edit from while it was locked.
+        val said = BrowserRequests.handle(mapOf("type" to "edit", "host" to "shop.example", "username" to "me", "new_username" to "me2", "password" to "password1"),
+            d.model.browserActions, fromBrowser = true)
+        assertTrue("still waits for your review" in said["error"].toString(), "$said")
+        d.lock()
+        BrowserRequests.handle(mapOf("type" to "edit", "host" to "shop.example", "username" to "me", "new_username" to "me2", "password" to "password1"),
+            d.model.browserActions, fromBrowser = true)
+        unlockHosted(d, a)
+        d.await("in Review") { s -> s.pending.any { it.editOf != null } }
+        fun waiting(agents: Boolean) = v().contents.pending.single { it.agentChange == agents }
+        d.model.openPending()
+        d.model.resolve(waiting(false), uniffi.vulti_ffi.SaveResolution.Update(id))
+        d.await("told") { s -> s.formError?.contains("still waits for your review") == true }
+        held()
+        // What leaves the site and the username is saved; and once it is settled, all is.
+        v().edit(shop(), "shop.example", "me", "password1", "a note", true)
+        held()
+        d.model.resolve(waiting(true), uniffi.vulti_ffi.SaveResolution.Update(id))
+        assertTrue(eventually { shop().password == new })
+        d.model.resolve(waiting(false), uniffi.vulti_ffi.SaveResolution.Reject)
+        assertTrue(eventually { v().contents.pending.isEmpty() })
+        d.model.openEdit(id)
+        d.model.saveEntry(id, "new.example", "me3", shop().password, "", true, null, "", null, null, null)
+        assertTrue(eventually { shop().host == "new.example" && shop().username == "me3" })
+    }
+
     /** A page gets the passwords while the same rotation is armed again, or its status asked for: Vulti still knows that one did. */
     @Test fun aFillWhileArmedAgainIsNotForgotten() {
         for (tool in listOf("vulti_arm_fill", "vulti_rotation_status")) {
