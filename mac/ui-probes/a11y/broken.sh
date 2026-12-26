@@ -5,6 +5,8 @@
 set -u
 src=$(cd "$1" && pwd); mkdir -p "$2"; tmp=$(cd "$2" && pwd); kind=${3:-all}; here=$(cd "$(dirname "$0")" && pwd)
 caught=0; missed=0
+# Blood keeps some 90 MB for every folder it has built in, and never drops it: keep that in here.
+export BLOOD_CACHE_DIR=$tmp/cache; trap 'rm -rf "$tmp/cache"' EXIT
 fresh() { rm -rf "${tmp:?}/copy"; git -C "$src" worktree prune; git -C "$src" worktree add -q --detach "$tmp/copy" HEAD || exit 1; }
 # try <what is broken> <file> <python: old text> <new text> <command that must fail>
 try() {
