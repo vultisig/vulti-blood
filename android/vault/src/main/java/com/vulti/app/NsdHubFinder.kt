@@ -17,7 +17,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 private const val TAG = "Vulti"
-private const val SERVICE_TYPE = "_vulti._tcp"
+private const val SERVICE_TYPE = "_vultiblood._tcp"
 /** The instance name an automatic-sync host advertises under (AutoSync: 8 random bytes in hex). */
 private val AUTO_NAME = Regex("[0-9a-f]{16}")
 

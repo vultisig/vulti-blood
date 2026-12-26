@@ -21,7 +21,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 private const val TAG = "Vulti"
-private const val SERVICE_TYPE = "_vulti._tcp"
+private const val SERVICE_TYPE = "_vultiblood._tcp"
 
 /** TXT auto=1 on a resolved service. */
 internal fun isAuto(info: NsdServiceInfo): Boolean =

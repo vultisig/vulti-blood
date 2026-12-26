@@ -88,7 +88,7 @@ targets:
         # from the system photo picker or Continuity Camera (the iPhone's
         # camera), which need no permission of the Mac's.
         NSCameraUsageDescription: Vulti scans the code on your other device.
-        NSBonjourServices: [_vulti._tcp]
+        NSBonjourServices: [_vultiblood._tcp]
         NSHumanReadableCopyright: "© 2026 The Vulti contributors"
         # Passwords > Export to app launches the app with this activity.
         NSUserActivityTypes: [ASCredentialExchangeActivity]
@@ -200,7 +200,7 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSLocalNetworkUsageDescription: Vulti talks to your other devices on this network.
-        NSBonjourServices: [_vulti._tcp]
+        NSBonjourServices: [_vultiblood._tcp]
         # Scan: another device's code; + Take Photo: a photo into the vault;
         # Scan card / Scan ID: a photo of a card or an ID, read on the phone and kept with it.
         # Picking photos needs no key (the system photo picker). Saving does:

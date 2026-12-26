@@ -7,7 +7,7 @@ import Foundation
 typealias JSON = [String: Any]
 
 enum Wire {
-    static let serviceType = "_vulti._tcp"
+    static let serviceType = "_vultiblood._tcp"
     static let maxFrame = 1 << 20
 
     /// Length prefix + JSON body.

@@ -25,7 +25,7 @@ import javax.jmdns.ServiceInfo
 import javax.jmdns.ServiceListener
 
 object Mdns {
-    const val TYPE = "_vulti._tcp.local."
+    const val TYPE = "_vultiblood._tcp.local."
 
     @Volatile private var jmdns: JmDNS? = null
     /** The address [jmdns] was made on: it answers and asks there only. */

@@ -72,7 +72,7 @@
 	<string>Vulti checks that your watch is near when it helps you unlock.</string>
 	<key>NSBonjourServices</key>
 	<array>
-		<string>_vulti._tcp</string>
+		<string>_vultiblood._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Vulti scans the code on your other device, reads a card or an ID you add from a photo, and takes photos you add to the vault.</string>

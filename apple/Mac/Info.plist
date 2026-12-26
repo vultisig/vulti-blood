@@ -80,7 +80,7 @@
 	<string>public.app-category.utilities</string>
 	<key>NSBonjourServices</key>
 	<array>
-		<string>_vulti._tcp</string>
+		<string>_vultiblood._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Vulti scans the code on your other device.</string>

@@ -23,7 +23,7 @@ class NsdAdvertiser(context: Context) : Advertiser {
         stop()
         val info = NsdServiceInfo().apply {
             serviceName = name
-            serviceType = "_vulti._tcp"
+            serviceType = "_vultiblood._tcp"
             this.port = port
         }
         val listener = object : NsdManager.RegistrationListener {
