@@ -155,6 +155,7 @@ class AgentRotationsBefore(
         const val CHANGED_ENOUGH = "This login's password was changed $MOST_CHANGES times in this access already, the most there can be: each change moves the earlier ones on in its history, which is not endless. A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again."
         const val HISTORY_FULL = "This login has had so many passwords since the user gave you access that one more would push one of them out of its history, and it may be the one the site has. (After a lock Vulti cannot tell them from earlier ones, and refuses too.) A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again."
         const val NAME_TAKEN = "Another login you have access to has this username on this site already. With both the same, Vulti can take one for a copy of the other and delete it, so nothing is changed. Tell the user which two."
+        const val CODE_WAITS = "An edit that waits in Review holds a 2FA setup key for this login, and the site may have it. With another site or username Vulti would not know which login it is for, and of two such keys it would drop one. Keep it with vulti_settle_pending if it is the only one and the login has no code; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that."
         const val NOT_DONE = "Vulti does not make this change to the login, and nothing is changed. It does not say more: it can be one of several reasons, such as how often you have tried. Tell the user what you wanted to change, and go on without it."
         const val NEW_WAITS = "An agent's new password for this login waits in Review, and the site may have taken it. With another site or username Vulti would not know which login it is for, and would drop it. If the site showed that it took it, keep it with vulti_settle_pending; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that."
         const val HISTORY_YOURS = "You have changed this login's password so often since the user last did that one more would push theirs out of its history, and it may be the one the site has. A new password that waits stays in Review, where the user can settle it. Tell them which login: only they can change it now. Once they have, ask for access again."
@@ -590,12 +591,14 @@ class AgentRotationsBefore(
 
     /**
      * Whether [e] may get this site and username: its new password that an agent made is found by those it has, and dropped
-     * when no login has them.
+     * when no login has them. So is an edit with a 2FA setup key: of two with no login one key is left. [but]: not the edit
+     * that is being kept.
      */
-    private fun noneWaits(s: VaultSession, e: Entry, host: String, username: String) {
+    private fun noneWaits(s: VaultSession, e: Entry, host: String, username: String, but: String? = null) {
         if (host == e.host && username == e.username) return
         val mine = synchronized(lock) { madeFor.filterValues { it == e.id }.keys.toSet() }
         if (s.contents.pending.any { it.agentChange && (e.id in it.matches || it.record in mine) }) throw AgentFailure(NEW_WAITS)
+        if (s.contents.pending.any { "totp" in it.changes && it.record != but && e.id in it.matches }) throw AgentFailure(CODE_WAITS)
     }
 
     /**
@@ -990,7 +993,7 @@ class AgentRotationsBefore(
         if (keep && !p.retire && e != null && "totp" in p.changes &&
             (e.totp != null || s.contents.pending.any { it.record != p.record && login in it.matches && "totp" in it.changes }))
             throw AgentFailure("This edit holds a 2FA setup key, and the login has one already or another waits. Only one of them works on the site, and Vulti does not know which: only the user may choose, in Vulti's Review, where it stays. Tell the user which login.")
-        if (keep && p.editOf != null && !p.retire && e != null) { noneWaits(s, e, p.host, p.username); notTaken(s, e, p.host, p.username) }
+        if (keep && p.editOf != null && !p.retire && e != null) { noneWaits(s, e, p.host, p.username, but = p.record); notTaken(s, e, p.host, p.username) }
         val changes = keep && !p.retire && !p.keepsPassword && e != null && e.password != p.password
         if (changes) mayChange(e!!, p.password, seen)
         // An edit may name another site.

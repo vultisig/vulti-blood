@@ -129,6 +129,7 @@ actor AgentRotationsBefore {
     private static let changedEnough = "This login's password was changed \(mostChanges) times in this access already, the most there can be: each change moves the earlier ones on in its history, which is not endless. A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again."
     private static let historyFull = "This login has had so many passwords since the user gave you access that one more would push one of them out of its history, and it may be the one the site has. (After a lock Vulti cannot tell them from earlier ones, and refuses too.) A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again."
     private static let nameTaken = "Another login you have access to has this username on this site already. With both the same, Vulti can take one for a copy of the other and delete it, so nothing is changed. Tell the user which two."
+    private static let codeWaits = "An edit that waits in Review holds a 2FA setup key for this login, and the site may have it. With another site or username Vulti would not know which login it is for, and of two such keys it would drop one. Keep it with vulti_settle_pending if it is the only one and the login has no code; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that."
     private static let notDone = "Vulti does not make this change to the login, and nothing is changed. It does not say more: it can be one of several reasons, such as how often you have tried. Tell the user what you wanted to change, and go on without it."
     private static let newWaits = "An agent's new password for this login waits in Review, and the site may have taken it. With another site or username Vulti would not know which login it is for, and would drop it. If the site showed that it took it, keep it with vulti_settle_pending; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that."
     private static let historyYours = "You have changed this login's password so often since the user last did that one more would push theirs out of its history, and it may be the one the site has. A new password that waits stays in Review, where the user can settle it. Tell them which login: only they can change it now. Once they have, ask for access again."
@@ -493,11 +494,16 @@ actor AgentRotationsBefore {
 
     /// Whether `e` may get this site and username: its new password that an
     /// agent made is found by those it has, and dropped when no login has them.
-    private func noneWaits(_ s: VaultSession, _ e: Entry, host: String, username: String) async throws {
+    /// So is an edit with a 2FA setup key: of two with no login one key is
+    /// left. `but`: not the edit that is being kept.
+    private func noneWaits(_ s: VaultSession, _ e: Entry, host: String, username: String, but: String? = nil) async throws {
         guard host != e.host || username != e.username else { return }
         let waiting = await s.contents.pending
         if waiting.contains(where: { $0.agentChange && ($0.matches.contains(e.id) || madeFor[$0.record] == e.id) }) {
             throw AgentFailure(Self.newWaits)
+        }
+        if waiting.contains(where: { $0.changes.contains("totp") && $0.record != but && $0.matches.contains(e.id) }) {
+            throw AgentFailure(Self.codeWaits)
         }
     }
 
@@ -1203,7 +1209,7 @@ actor AgentRotationsBefore {
             throw AgentFailure("This edit holds a 2FA setup key, and the login has one already or another waits. Only one of them works on the site, and Vulti does not know which: only the user may choose, in Vulti's Review, where it stays. Tell the user which login.")
         }
         if keep, p.editOf != nil, !p.retire, let e {
-            try await noneWaits(s, e, host: p.host, username: p.username)
+            try await noneWaits(s, e, host: p.host, username: p.username, but: p.record)
             try await notTaken(s, e, host: p.host, username: p.username)
         }
         let changes = keep && !p.retire && !p.keepsPassword && e != nil && e?.password != p.password

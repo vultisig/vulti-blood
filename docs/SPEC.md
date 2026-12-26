@@ -2933,10 +2933,12 @@ Three more agent tools, all within the grant:
   (`vulti_move_secret`, `vulti_convert`), as a mistake undone. No other
   entry.
 
-The user's own forms are held to the same: while an agent's new password waits
+An Edit with a 2FA setup key that waits holds its login's site and username in
+the same way: with no login, two such Edits become one new login, with the newer
+key alone. The user's own forms are held to both: while such a save waits
 for a login, and no other login has its site and username, changing either (Edit,
-the popup's Edit, an Edit kept in Review) is refused, with words that say to
-settle that password first. Nothing else is: the notes, the password or the label
+the popup's Edit, another Edit kept in Review) is refused, with words that say to
+settle that save first. Nothing else is: the notes, the password or the label
 change as before. A device with a version from before this rule can still
 rename the login, and then drops the save on every device.
 

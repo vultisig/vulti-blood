@@ -3234,3 +3234,46 @@ fn an_agents_last_password_is_not_taken_for_the_users_after_a_lock() {
         assert!(said.contains("only they can change it"), "{unseen}: {said}");
     }
 }
+
+/// Two setup keys saved while locked wait as two edits. With no login of
+/// theirs the engine makes one of both, with the newer key alone: so the login
+/// is not renamed or moved, not by keeping another edit either.
+#[test]
+fn a_login_whose_code_waits_is_not_renamed() {
+    let waits = |w: &mut World, username: &str, key: Option<&str>| {
+        let record = w.propose(login("", "shop.example", username, "Summer2024!"));
+        let save = w.waiting.last_mut().unwrap();
+        (save.edit_of, save.keeps_password) = (Some("shop".into()), true);
+        save.totp = key.map(|k| vulti_core::totp::Totp::from_secret(k, "i", "a").unwrap());
+        json!({"pending_id": record, "action": "keep"})
+    };
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    w.yes = Some(true);
+    waits(&mut w, "me", Some("JBSWY3DPEHPK3PXP"));
+    let name = waits(&mut w, "typed-name", None);
+    let rename = json!({"login_id": "shop", "username": "me2"});
+    for (tool, args) in [
+        ("vulti_set_username", rename.clone()),
+        (
+            "vulti_set_site",
+            json!({"login_id": "shop", "url": "new.example"}),
+        ),
+        (
+            "vulti_move_secret",
+            json!({"login_id": "shop", "type": "Secure note", "from": "username"}),
+        ),
+        ("vulti_settle_pending", name),
+    ] {
+        let said = w.refused(tool, args);
+        assert!(said.contains("holds a 2FA setup key"), "{tool}: {said}");
+        let e = w.entry("shop");
+        assert_eq!((&*e.host, &*e.username), ("shop.example", "me"));
+    }
+    assert!(w.new_sites.is_empty() && w.entries.len() == 1);
+    // One that names another username itself is kept, and then nothing waits.
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let both = waits(&mut w, "typed-name", Some("JBSWY3DPEHPK3PXP"));
+    w.tool("vulti_settle_pending", both);
+    assert_eq!(w.entry("shop").username, "typed-name");
+    w.tool("vulti_set_username", rename);
+}

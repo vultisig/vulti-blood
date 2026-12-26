@@ -1208,6 +1208,43 @@ class AgentRotationTest : LoopbackHarness() {
         assertTrue(toolError(d, "vulti_list_logins").startsWith("No access yet"))
     }
 
+    /** Two setup keys wait, and the login is renamed, by a tool or the user: the engine made one login of both, with the newer key alone. */
+    @Test fun aLoginWhoseCodesWaitIsNotRenamed() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val keys = listOf("JBSWY3DPEHPK3PXPJBSWY3DP", "KRSXG5CTMVRXEZLUKRSXG5CT")
+        for (key in keys) {
+            d.lock()
+            assertEquals(true, BrowserRequests.handle(mapOf("type" to "add-code", "host" to "shop.example", "username" to "me", "text" to key),
+                d.model.browserActions, fromBrowser = true)["ok"])
+            Thread.sleep(1_100)
+            unlockHosted(d, a)
+        }
+        d.await("both in Review") { s -> s.pending.size == 2 }
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        fun v() = d.model.unlockedVault!!
+        fun shop() = v().contents.entries.single()
+        fun held() {
+            assertEquals(2, v().contents.pending.count { "totp" in it.changes }, "a 2FA key the site may have is nowhere")
+            assertEquals(1, v().contents.entries.size, "nor made a login of its own")
+        }
+        val said = mcp(d, "tools/call", mapOf("name" to "vulti_set_username", "arguments" to mapOf("login_id" to shop().id, "username" to "me2")))
+        held()
+        assertTrue(said["isError"] == true && "holds a 2FA setup key" in text(said), text(said))
+        val id = shop().id
+        d.model.openEdit(id)
+        d.model.saveEntry(id, "shop.example", "me2", "password1", "", true, null, "", null, null, null)
+        d.await("told") { s -> s.formError?.contains("still waits for your review") == true }
+        held()
+        // The user chooses one, and discards the other: then it goes through.
+        val newer = v().contents.pending.maxBy { it.savedAt }
+        v().resolve(newer, uniffi.vulti_ffi.SaveResolution.Update(id))
+        assertEquals(keys[1], shop().totp?.secret)
+        v().resolve(v().contents.pending.single(), uniffi.vulti_ffi.SaveResolution.Reject)
+        v().edit(shop(), "shop.example", "me2", "password1", "", true, shop().totp)
+        assertEquals("me2" to keys[1], shop().username to shop().totp?.secret)
+    }
+
     /** A page gets the passwords while the same rotation is armed again, or its status asked for: Vulti still knows that one did. */
     @Test fun aFillWhileArmedAgainIsNotForgotten() {
         for (tool in listOf("vulti_arm_fill", "vulti_rotation_status")) {

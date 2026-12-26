@@ -3232,8 +3232,8 @@ class Controller private constructor(context: Context) {
                     altSites?.let { com.vulti.engine.altSitesTyped(it, host) } ?: old.altHosts)
                 else v.add(host, username, password, notes, quickAccess, totp, page, secondFactor, label ?: "")
                 onMain { ui?.feel(Feel.CONFIRM); stack.clear(); stack.addLast(Screen.VaultList); show(Screen.Detail(saved.id)) }
-            } catch (e: com.vulti.engine.AgentSaveWaitsException) {
-                onMain { error(agentSaveWaits()) }
+            } catch (e: com.vulti.engine.SaveWaitsException) {
+                onMain { error(saveWaits()) }
             } catch (e: Exception) {
                 onMain { error(e.message?.let(::say) ?: tr("Not saved")) }
             }
@@ -3241,7 +3241,7 @@ class Controller private constructor(context: Context) {
     }
 
     /** Why a login's site or username is not changed yet. */
-    private fun agentSaveWaits() = tr("An agent's new password for this login still waits for your review, and the site may already have it. Keep or discard it first, then change the site or username.")
+    private fun saveWaits() = tr("A new password or 2FA key for this login still waits for your review, and the site may already have it. Keep or discard it first, then change the site or username.")
 
     /**
      * Save from an item's form: id == null adds a new item of [kind]; otherwise Edit. Unlocked only.
@@ -4602,8 +4602,8 @@ class Controller private constructor(context: Context) {
     fun resolve(p: PendingSave, r: SaveResolution) {
         val v = vault ?: return
         io.execute {
-            try { v.resolve(p, r) } catch (e: com.vulti.engine.AgentSaveWaitsException) {
-                onMain { android.widget.Toast.makeText(app, agentSaveWaits(), android.widget.Toast.LENGTH_LONG).show() }
+            try { v.resolve(p, r) } catch (e: com.vulti.engine.SaveWaitsException) {
+                onMain { android.widget.Toast.makeText(app, saveWaits(), android.widget.Toast.LENGTH_LONG).show() }
             } catch (e: Exception) { Log.w(TAG, "resolve: ${e::class.java.simpleName}") }
             onMain { if ((vault?.contents?.pending ?: emptyList()).isEmpty()) home() else data() }
         }

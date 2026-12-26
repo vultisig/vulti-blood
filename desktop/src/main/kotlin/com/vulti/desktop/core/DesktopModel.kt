@@ -847,7 +847,7 @@ class DesktopModel(
     private fun begin(): Int { stopFlow(); return flow }
 
     /** Why a login's site or username is not changed yet. */
-    private fun agentSaveWaits() = tr("An agent's new password for this login still waits for your review, and the site may already have it. Keep or discard it first, then change the site or username.")
+    private fun saveWaits() = tr("A new password or 2FA key for this login still waits for your review, and the site may already have it. Keep or discard it first, then change the site or username.")
 
     private fun formError(line: String) = onMain { formError = line; publish() }
 
@@ -2774,8 +2774,8 @@ class DesktopModel(
                     if (fromBrowser) answerBrowser(true)
                     stack.clear(); stack.addLast(Screen.VaultList); show(Screen.Detail(saved.id))
                 }
-            } catch (e: com.vulti.engine.AgentSaveWaitsException) {
-                formError(agentSaveWaits())
+            } catch (e: com.vulti.engine.SaveWaitsException) {
+                formError(saveWaits())
             } catch (e: Exception) {
                 warn("save", e)
                 formError(tr("Not saved"))
@@ -3260,7 +3260,7 @@ class DesktopModel(
     override fun resolve(p: PendingSave, r: SaveResolution) {
         val v = vault ?: return
         io.execute {
-            try { v.resolve(p, r) } catch (e: com.vulti.engine.AgentSaveWaitsException) { formError(agentSaveWaits()) } catch (e: Exception) { warn("resolve", e) }
+            try { v.resolve(p, r) } catch (e: com.vulti.engine.SaveWaitsException) { formError(saveWaits()) } catch (e: Exception) { warn("resolve", e) }
             onMain { if (vault === v) { if (v.contents.pending.isEmpty()) home() else publish() } }
         }
     }
@@ -4559,8 +4559,8 @@ class DesktopModel(
                     }
                 } catch (e: NotApprovedException) {
                     Result.failure(BrowserFailure(tr("Not approved")))
-                } catch (e: com.vulti.engine.AgentSaveWaitsException) {
-                    Result.failure(BrowserFailure(agentSaveWaits()))
+                } catch (e: com.vulti.engine.SaveWaitsException) {
+                    Result.failure(BrowserFailure(saveWaits()))
                 } catch (e: Exception) {
                     warn("browser edit", e)
                     Result.failure(BrowserFailure(tr("Not saved")))

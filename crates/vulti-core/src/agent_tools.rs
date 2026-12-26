@@ -75,6 +75,7 @@ const LOCKED: &str = "Vulti is locked. The user needs to unlock it (with a secon
 const MEANWHILE: &str =
     "The vault was changed meanwhile, so this change was not made. Call this again.";
 const NAME_TAKEN: &str = "Another login you have access to has this username on this site already. With both the same, Vulti can take one for a copy of the other and delete it, so nothing is changed. Tell the user which two.";
+const CODE_WAITS: &str = "An edit that waits in Review holds a 2FA setup key for this login, and the site may have it. With another site or username Vulti would not know which login it is for, and of two such keys it would drop one. Keep it with vulti_settle_pending if it is the only one and the login has no code; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that.";
 const NOT_DONE: &str = "Vulti does not make this change to the login, and nothing is changed. It does not say more: it can be one of several reasons, such as how often you have tried. Tell the user what you wanted to change, and go on without it.";
 const NEW_WAITS: &str = "An agent's new password for this login waits in Review, and the site may have taken it. With another site or username Vulti would not know which login it is for, and would drop it. If the site showed that it took it, keep it with vulti_settle_pending; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that.";
 const HISTORY_FULL: &str = "This login has had so many passwords since the user gave you access that one more would push one of them out of its history, and it may be the one the site has. (After a lock Vulti cannot tell them from earlier ones, and refuses too.) A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again.";
@@ -1673,7 +1674,7 @@ impl Run {
     /// Whether an agent may choose this username for `e`. Which others its site
     /// has is not for it to find out by trying one after the other.
     fn may_name(&self, v: &Vault, e: &Entry, username: &str) -> Done<()> {
-        self.none_waits(v, e, &e.host, username)?;
+        self.none_waits(v, e, &e.host, username, None)?;
         if username == e.username {
             return Ok(());
         }
@@ -1688,7 +1689,16 @@ impl Run {
 
     /// Whether `e` may get this site and username: its new password that an
     /// agent made is found by those it has, and dropped when no login has them.
-    fn none_waits(&self, v: &Vault, e: &Entry, host: &str, username: &str) -> Done<()> {
+    /// So is an edit with a 2FA setup key: of two with no login one key is
+    /// left. `but`: not the edit that is being kept.
+    fn none_waits(
+        &self,
+        v: &Vault,
+        e: &Entry,
+        host: &str,
+        username: &str,
+        but: Option<&str>,
+    ) -> Done<()> {
         if host == e.host && username == e.username {
             return Ok(());
         }
@@ -1699,6 +1709,10 @@ impl Run {
         };
         if v.pending.iter().any(|p| its(&p)) {
             return refuse(NEW_WAITS);
+        }
+        let code = |p: &Pending| p.totp && Some(&*p.record) != but && p.matches.contains(&e.id);
+        if v.pending.iter().any(code) {
+            return refuse(CODE_WAITS);
         }
         Ok(())
     }
@@ -1758,10 +1772,10 @@ impl Run {
         let to = site_of_login(&host);
         let site = to.clone().unwrap_or_else(|| host.clone());
         if host != e.host && (to.is_none() || site_of_login(&e.host) != to) {
-            self.none_waits(&v, &e, &host, &e.username)?;
+            self.none_waits(&v, &e, &host, &e.username, None)?;
             (v, e) = self.confirm_move(v, e, &site).await?;
         }
-        self.none_waits(&v, &e, &host, &e.username)?;
+        self.none_waits(&v, &e, &host, &e.username, None)?;
         if let Err(why) = self.not_taken(&v, &e, &host, &e.username) {
             // Asked about again, and counted as a question with no yes: this
             // tells that the user has a login there.
@@ -2635,7 +2649,7 @@ impl Run {
             return refuse("This edit holds a 2FA setup key, and the login has one already or another waits. Only one of them works on the site, and Vulti does not know which: only the user may choose, in Vulti's Review, where it stays. Tell the user which login.");
         }
         if let Some(e) = e.filter(|_| p.edit) {
-            self.none_waits(&v, e, &p.host, &p.username)?;
+            self.none_waits(&v, e, &p.host, &p.username, Some(record))?;
             self.not_taken(&v, e, &p.host, &p.username)?;
         }
         let changes = e.filter(|e| !p.keeps_password && e.password != *p.password);

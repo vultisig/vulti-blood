@@ -1391,7 +1391,7 @@
  "Unchanged for over a year": "Sin cambios desde hace más de un año",
  "Unexpected: {0}": "Inesperado: {0}",
  "Unlock": "Desbloquear",
- "An agent's new password for this login still waits for your review, and the site may already have it. Keep or discard it first, then change the site or username.": "Una contraseña nueva de un agente para este acceso aún espera tu revisión, y puede que el sitio ya la tenga. Consérvala o descártala primero y luego cambia el sitio o el nombre de usuario.",
+ "A new password or 2FA key for this login still waits for your review, and the site may already have it. Keep or discard it first, then change the site or username.": "Una contraseña nueva o una clave de 2FA para este acceso aún espera tu revisión, y puede que el sitio ya la tenga. Consérvala o descártala primero y luego cambia el sitio o el nombre de usuario.",
  "Unlock Vulti to change a login's site.": "Desbloquea Vulti para cambiar el sitio de un acceso.",
  "Unlock Vulti to fill a card.": "Desbloquea Vulti para rellenar una tarjeta.",
  "Unlock to add the file": "Desbloquea para añadir el archivo",
