@@ -53,6 +53,21 @@ pub layer Shelf(move root: str, move called: str): Link needs { std.sys.Fs, std.
     fn keep(all: [(str, bool)]) { let _ = all.len() }
 }
 
+/// The local network and tailcat (blood/net/road): by a session's id, whatever carries it.
+pub layer Real(way: road.Road): Link needs { std.sys.Net, std.sys.Clock } {
+    fn name() -> str { way.name() }
+    fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool { way.send(sid, host, n, frame) }
+    fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> { way.next(sid, host, n) }
+    fn address() -> Option<str> { way.address() }
+    fn dial(sid: str, address: str) { way.dial(sid, address) }
+    fn over(sid: str) -> bool { sid.is_empty() || way.over(sid) }
+    fn way(sid: str) -> str { way.way(sid) }
+    // The road has no port for it yet (47824).
+    fn auto(on: bool, dial: [(u8, str)]) { let _ = on && dial.is_empty() }
+    fn met() -> Option<(str, bool, u8)> { .None }
+    fn keep(all: [(str, bool)]) { way.keep(all) }
+}
+
 /// STAND-IN for the tests: the same in memory, two devices in one program.
 pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move called: str): Link {
     fn name() -> str { called.clone() }

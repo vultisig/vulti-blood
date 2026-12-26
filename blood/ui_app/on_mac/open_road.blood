@@ -1,0 +1,6 @@
+// The way to other devices with macOS's own Bonjour, in the place of core/open_road.blood.
+namespace app
+
+pub fn open_road(move o: road.Options) -> road.Road needs { std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } fails { libtailcat.Bad } {
+    provide { nearby_apple.Calls, nearby_apple.Sd.Live, nearby_apple.System } { road.Road.open(move o)? }
+}

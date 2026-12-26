@@ -45,7 +45,7 @@ for f in Path(sys.argv[1]).glob("*.blood"):
 P
 # The network (reports/net/for-the-app.md): packages of their own. `xchacha` is one of them, and the core uses that one: two of a
 # name in one workspace are refused.
-net="tls secure relaymap tcaddr nacl disco derp wireguard tcp6 tailcat libtailcat bonjour nearby"
+net="tls secure relaymap tcaddr nacl disco derp wireguard tcp6 tailcat libtailcat bonjour nearby nearby_apple here road"
 rm -rf "$to/blood"
 git -C "$root" archive "$rev" blood/xchacha blood/mlkem $(for n in $net; do echo "blood/net/$n"; done) | tar -xf - -C "$to"
 # Their calls for C and for the harnesses are not wanted here: with the toolkit in the program each would be a root of it, and ask for C.

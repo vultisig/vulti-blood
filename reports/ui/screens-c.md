@@ -15,7 +15,7 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 | 170 The daily reminder | built: the switch in Settings, the one question, the times. The notification itself is `ui_shell.reminder`'s |
 | 34, 39, 171 Saves while locked | `core/inbox.blood`: `add`, `take` at each unlock. The row that waits is built. The line "Saved. Joins the vault at next unlock." comes with the locked forms (34, 39): whoever saves there calls `app.inbox.add`, then puts `.Sharing { work: .Unsynced }` on `todo` |
 | 143-153 Sharing, 172-174 Co-signers | not begun. 174 needs Bluetooth and a watch |
-| The way there (Bonjour, tailcat) | rows 2, 3, 4, 5, 7 and 10 of `reports/net/for-the-app.md` are in, over the stand-in: whom to seek, this device's address in the code, the sessions in use, a connection that is over, `ping` and silence, messages of a newer app. The layer over Bonjour and tailcat itself: not begun |
+| The way there (Bonjour, tailcat) | joined: `app.link.Real` over `blood/net/road`, asked for with `VULTI_NET` (`l` the local network, `t` tailcat, `lt` both). `pair.sh` 185 of 185 and `trio.sh` 169 of 169 over the local network, in a namespace with loopback alone, RAN here; by tailcat the networking session ran them. Without `VULTI_NET` the program has the folder. Automatic sync's own port is not in the road yet |
 
 ## How it is made
 
@@ -57,7 +57,7 @@ A session leaves out what is not built: a Swift device reads each of these as "n
 - Dates are in UTC, and "2 hours ago" is said in English alone, the day itself in other languages. `app.host` has the system's; not joined yet.
 - The CSV import's save and the merge of a restored backup run on the drawing thread. Not measured with a large vault.
 - File panels and the Trash still go by `app.device.Panels`, not `app.host`.
-- **The identity on the relay** (`core/net_identity.blood`): the Swift app's account and form (Tailcat.swift:338, 487), tested with a keychain in memory. Nothing calls it yet: `main` has to open the road with it. One difference: when the keychain does not answer at the start, the identity made for that run is not kept, so that it cannot take the place of one that is there. The Swift app would try to write its new one.
+- **The identity on the relay** (`core/net_identity.blood`): the Swift app's account and form (Tailcat.swift:338, 487), tested with a keychain in memory. The program for test vaults still keeps it as it keeps its other keys, in its test folder, and only at its end. **Before a real vault: `net_identity.read` before `Road.open`, `keep` in each round when `identity()` gives a text.** One difference: when the keychain does not answer at the start, the identity made for that run is not kept, so that it cannot take the place of one that is there. The Swift app would try to write its new one.
 
 ## For the owner
 
