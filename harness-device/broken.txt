@@ -1,0 +1,59 @@
+card-without-number-kept
+device.blood
+if k == "number" && !trim(v).is_empty() { has = true }
+if k == "number" { has = true }
+
+file-key-kept
+device.blood
+            key: "",
+            key: f.key.clone(),
+
+empty-fields-kept
+device.blood
+if names.contains(k) && !t.is_empty() {
+if names.contains(k) {
+
+fields-not-trimmed
+device.blood
+fields.insert(k.clone(), own(t))
+fields.insert(k.clone(), own(value))
+
+note-text-left-out
+device.blood
+if i.kind == NOTE { v.notes = own(e.notes) }
+if i.kind == "NOTE" { v.notes = own(e.notes) }
+
+card-whole-code
+device.blood
+if t.fixed && t.piece != 0 { v.totp
+if t.fixed { v.totp
+
+login-any-code
+device.blood
+if has_quick_code(e) { v.totp
+if true { v.totp
+
+no-other-sites
+device.blood
+v.alt_hosts = move alt
+let _ = move alt
+
+trim-only-the-front
+device.blood
+s[from..to]
+s[from..]
+
+same-second-is-news
+device.blood
+e.updated_at > seen
+e.updated_at >= seen
+
+own-saves-counted
+device.blood
+ && known.get_cloned(e.id).is_none()
+\u0020
+
+another-label
+device.blood
+vulti/device-package/v1
+vulti/device-package/v2

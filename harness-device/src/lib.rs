@@ -137,7 +137,8 @@ const FIELDS: [&str; 16] = [
 ];
 
 fn an_item(r: &mut Rng) -> Item {
-    let mut it = Item { kind: r.pick(&["card", "card", "identity", "wifi", "note", "ssh", "secret", "later", ""]).to_string(), ..Item::default() };
+    let mut it = Item::default();
+    it.kind = r.pick(&["card", "card", "identity", "wifi", "note", "ssh", "secret", "later", ""]).to_string();
     it.title = r.pick(&["", "Travel", " x "]).to_string();
     it.folder = r.pick(&["", "Taxes"]).to_string();
     for f in FIELDS {

@@ -9,8 +9,8 @@ publish = false
 crate-type = ["lib", "cdylib"]
 
 [dependencies]
-# The pin: Vulti's branch harden-small3 (blood/device/HARDENING.md).
-vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti", rev = "11be36880d641294fcc551c5f0a9710c4d901ddf" }
+# The pin: the commit the other harnesses compare with (decision 19).
+vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
 vb-kit = { path = "../harness-kit" }
 vc-kit = { path = "../crypto-seam/kit" }
 vc-crypto = { path = "../crypto-seam", features = ["test-mode"] }

@@ -2078,7 +2078,7 @@ dependencies = [
  "vb-merge",
  "vc-crypto",
  "vc-kit",
- "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=11be36880d641294fcc551c5f0a9710c4d901ddf)",
+ "vulti-core 0.1.0 (git+file:///Users/dev/Dev/Vulti/vulti?rev=3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8)",
 ]
 
 [[package]]
