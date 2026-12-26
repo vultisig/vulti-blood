@@ -2599,13 +2599,15 @@ picks. The local rotation tools list the chosen logins and their notes
 without password fields. Vulti sends passwords to the extension to fill
 on the site. An agent able to inspect the page may read those values.
 [Server bots](REMOTE-AGENT.md) receive the passwords and notes of the
-shared logins the owner allows (Ask first, 6.33). The local flow is implemented in
-`apple/Shared/Core/AgentRotation.swift` (the rotations),
-`apple/Shared/Core/AgentMCP.swift` (the MCP server),
-`apple/Mac/AgentService.swift`, `apple/MCP/main.swift` (the helper),
-`extension/background.js`; on Windows and Linux
-`desktop/.../core/AgentRotations.kt`, `AgentMcpLocal.kt` and
-`crates/vulti-relay` (`mcp`).
+shared logins the owner allows (Ask first, 6.33). The local flow (the MCP
+messages, the access, the rotations and their passwords) is the core's
+(`crates/vulti-core/src/agent_tools.rs`), which asks the app a step at a time to
+read or change the vault, ask the user or make a password:
+`apple/Shared/Core/AgentRotation.swift`, `apple/Mac/AgentService.swift` and,
+on Windows and Linux, `desktop/.../core/AgentRotations.kt`. A build without
+`VULTI_RUST` (`-Pvulti.rust=on`) runs the same in Swift and Kotlin (the files
+named `Before`). The helpers are `apple/MCP/main.swift` and
+`crates/vulti-relay` (`mcp`), the browser's side `extension/background.js`.
 
 **Transport.** The agent's MCP client starts `vulti-mcp`, a helper in
 `Vulti.app/Contents/MacOS`, over stdio. Like `vulti-native-host` (8.4) it
@@ -2637,24 +2639,26 @@ brings the app forward with a sheet that lists every login with a site and
 a password (not files, items, passkeys or codes alone), with the weak,
 reused and old ones (6.14) picked to start with, and the agent's one-line
 reason. The user picks logins and a time (1 hour, 1 day or 1 week; the
-sheet starts on the time picked last). The
+sheet starts on the time picked last). The agent chooses when the sheet comes
+up, so Allow can be pressed only once it has been on the screen for a second,
+and Return does not press it. The
 grant ends at that time, when the user presses End on the list's banner, or
 at `vulti_end_session`. A lock pauses it: while locked every tool answers
 that Vulti is locked, and the next unlock of the same vault carries the
 grant on until its time (another vault unlocked ends it). Rotations open at
-the lock are not carried on (below). While a grant
+the lock are not carried on (below). A new access is for the logins picked
+in it: open rotations of the others, and any from before a lock, end as at
+the end of a grant. While a grant
 holds, idle time does not lock the app, so an agent can work unattended for
 the time the user gave; every other lock (by hand, and on the Mac the
 computer sleeping, the screen locking or the window closing) still locks.
 
-**A relaunch (Mac).** The grant (its logins, its end and its vault) is
-kept in the app's own keychain item (`agent-grant`, data-protection
-keychain, this device only), which no other program can read or write,
-and taken back at launch as a paused grant: the next unlock of the same
-vault carries it on, as after a lock, so an update does not cost the user
-a fresh grant. End, `vulti_end_session`, its time and another vault
-delete it. Windows and Linux keep no grant across a relaunch: their
-secret store is a per-user file other programs could write.
+**A relaunch.** The grant ends with the app, on every platform: the agent is
+told that it has no access yet, and asks again. What the tools remember of a
+grant (how often a login's password was changed, the passwords its history had,
+what the user was asked) is in memory only, and a grant that outlived it began
+each of these anew. Earlier versions of the Mac app kept one in its keychain
+(`agent-grant`): it is deleted at launch, and nothing is taken from it.
 
 **New tools reach a running agent.** `initialize` says
 `tools.listChanged: true`. The helper (vulti-mcp, vulti-relay mcp) counts
@@ -2666,6 +2670,60 @@ every line it has read and not answered, in order, through a socket only
 that process holds: never in the environment or a file. The call cut off by the relaunch fails with
 "The Vulti app closed"; the agent calls it again.
 
+**A new site asks the user.** `vulti_set_site` (below) moves a login to
+another address and keeps its password, and an agent reads web pages, which
+can tell it to do so. So a login belongs on the sites it had when the user
+gave the access: its own and its alternate sites (6.32), by the shared site
+rule (6.7), so two customers of one host are two sites. Before
+`vulti_set_site` moves it to any other, it asks the user in the app and waits
+for the answer: the user's own Get and AutoFill go where the login goes. One
+yes is for the move and for the fills there. A site the login has got since in
+another way (the user or a sync moved it, or added an alternate) is asked about
+before the first fill there, by `vulti_arm_fill` or `vulti_check_signin`.
+The question names the login as the user knew it (the site and username it
+had then, whatever a tool has changed since) and the new site. No tool can
+answer it.
+
+- Yes: that login is moved to, and filled on, that site until the access ends or a tool
+  moves the login off it; moved back there, the user is asked again.
+- No: the tool is refused, nothing is moved or filled, and the site is not asked about again in this
+  access.
+- No answer (closed, a lock, five minutes on Windows and Linux, another
+  question on the screen): refused, with words that tell the agent to ask
+  the user and call again.
+
+After three questions about one login that the user saw and closed or said
+no to, whatever the sites, it is not asked about again in that access, and
+the tool says so. The agent chooses when a question comes up, so Allow can
+be pressed only once it has been on the screen for a second, and an answer
+counts for the question it was given to, not for one that took its place.
+
+A site the login had needs no question, so a move back is free: but for one
+the user has taken it off since they gave the access (its own or an
+alternate), which is asked about like a new one, until they put it back
+there. The question then names the site it is on now. An alternate
+site the user adds during the access is a new site too: a page there gets
+nothing, the status lists the site as `needs_confirmation`, and the next arm
+or check asks; the login's other sites are filled meanwhile. After the
+answer the access, the rotation and the login's sites are looked at again.
+An access asked for again after a tool moved a login still knows the sites
+the user had, for as long as the app runs: also when the login was moved
+while the access sheet was up, or from an address that is no site of its own
+(one with a port). A site they said yes to, with the login still on it, is one
+of them. After a relaunch the user is shown the login as it is, and what they
+allow is that.
+
+**One call at a time.** Each agent has a connection of its own, and all of
+them share the one access. A tool that edits saves the whole login as it
+read it, so the app takes one call at a time, except while a question waits
+for the user: what was read before it is read again after it. The core also
+refuses an edit when a login has changed since the call read the vault. The
+user's own edits and a sync do not wait for that, so the vault compares, in
+the same step as the save, the login as it is with what the edit was made
+from; when they differ nothing is saved and the agent is told to call again.
+An argument that is there and is not of its type is refused, never taken as
+absent.
+
 **Listing.** A vault can hold hundreds of logins, too many for an agent's
 context at once. `vulti_request_access` answers with counts of the allowed
 logins (allowed, weak, reused, old, fine) and the 50 worst, worst first:
@@ -2674,7 +2732,13 @@ password. `vulti_list_logins` gives the same counts and a page of the
 allowed logins in that order, filtered by `site` (contains, any case) and
 `problem` (`any`, `weak`, `reused`, `old`), `limit` 1 to 200 (default 50)
 from `offset`; `next_offset` is there while more match. Neither ever
-includes a password. Each login comes with its notes.
+includes a password. Each login comes with its notes. `weak` counts words of
+the login's own site and username (6.14), which an agent can change, so for
+an agent it is worked out with the site and username the user had when they
+gave the access. A name a tool gave a login is not the user's at a later
+access either, for as long as the login has it and the app runs: there, in
+the question about a new site and in whose a pending save is, the user's own
+stands.
 
 **Notes.** `vulti_note` {login_id, add | replace + was} writes an
 allowed login's notes, saved at once (the vault is open). `add` is one
@@ -2694,7 +2758,13 @@ full addresses: the login page, else `https://<site>/`. `vulti_set_username` {lo
 fixes a cut-short, mistyped or placeholder username (one line, at most
 500 characters). Both answer {old, new}, keep the password and save at
 once; both are refused while a rotation of the login is open, which would
-save the old site and username back. Only passwords keep a history
+save the old site and username back, and while a new password an agent made
+for the login waits in Review: the engine finds its login by site and
+username, and drops an agent's save that no login has them of. Nor does either
+give a login the site and username of another one, allowed or not: the engine
+can take one for an early copy of the other (6.6 step 3), and delete it. So are the other
+ways a tool has to change them: `vulti_move_secret` out of the username
+without `retire`, and keeping an Edit that names another. Only passwords keep a history
 (6.15): the answer's old value is what the agent reports.
 
 **Secrets out of logins.** Logins often hold what is not a password: a
@@ -2719,7 +2789,9 @@ how many characters moved and whether notes are left: never the text, so
 the agent passes no secret it did not already read. `vulti_add_secret`
 {type, title, text} adds a new one from the agent's own text (at most
 20,000 characters). Neither new entry is part of the grant: the agent
-cannot read or change it afterwards. Both save at once.
+cannot read or change it afterwards. Both save at once. Should the login not
+be changed once the new entry is saved, the answer says that the entry is
+there, its id, and to retire it before calling again.
 `vulti_convert` {login_id, type, title} turns a login that is not a web
 account (a wallet's or a network's password) into a secret key or secure
 note: its password is the secret (a secure note's first line, "Password:
@@ -2738,7 +2810,8 @@ kept in a history, 6.15), and a retired login can be restored (6.28).
    makes it a local pending save for that login at once. The app can
    proceed to fill before another device confirms receipt. Starting
    again for the same login rejects the earlier pending save, unless a form was filled with it (then the agent must
-   commit or abort first).
+   commit or abort first). If the access ended or changed while the
+   proposal was being saved, it is rejected and nothing begins.
 2. `vulti_arm_fill` with `form` `login` or `change` arms the rotation for
    two minutes. When a tab whose host normalises (`normalize_host`) to the
    login's site shows a password field that can be typed in (not hidden,
@@ -2759,14 +2832,17 @@ kept in a history, 6.15), and a retired login can be restored (6.28).
    (6.32) count as its site: a sign-in or change form a vendor keeps on
    another domain is filled when that domain is on the login's list. The
    list is the user's (Edit, or a Get used on that site); no agent tool
-   reads or changes it, and the app reads it at the fill. A sign-in fill
+   reads or changes it, and the app reads it at the fill. A site the login
+   did not have when the user gave the access is asked about first
+   (above). A sign-in fill
    goes into a sign-in form only: a form that makes an account (two
    password boxes, a form or button named for signing up, boxes for a
    name) gets nothing and the arm stands. What is reported filled is what
    holds the value afterwards, in boxes on show. A fill is
    once per arm when a password goes in; a step where none did (only a
    username, or no usable field after all) leaves the rotation armed for
-   the rest of its two minutes. A `login` fill is the extension's normal fill; a `change` fill puts
+   the rest of its two minutes. Of two rotations armed for one site, the one
+   begun first is filled first. A `login` fill is the extension's normal fill; a `change` fill puts
    the current password into the current-password field and the new one
    into the new and confirm fields (by `autocomplete`, then labels, then
    order). The extension reports which fields it filled, never their
@@ -2815,7 +2891,10 @@ kept in a history, 6.15), and a retired login can be restored (6.28).
 
 A rotation counts as filled once a new password went into any box (a
 change form, or a reset page's new-password boxes under a `login` arm),
-whenever the extension's report arrives. An aborted rotation's result
+whenever the extension's report arrives. It counts too while the
+extension has not said what became of a fill it was given: the page may have
+the new password. Then commit is refused, with words on what to do, abort
+keeps the save in Review, and starting again is refused. An aborted rotation's result
 says what became of its new password (`new_password`: dropped, or kept in
 Review for the user).
 
@@ -2824,11 +2903,26 @@ Three more agent tools, all within the grant:
   fill in the next two minutes with a password Vulti holds (an earlier one
   by index, or the login's newest pending save's), to learn which one the
   site takes. No new password and nothing to commit; refused while a
-  rotation of the login is open.
+  rotation of the login is open. A new site asks the user first (above).
 - `vulti_list_pending` and `vulti_settle_pending(pending_id, keep|discard,
   site_took_it)`: the Review list for allowed logins (no passwords, with
   each one's source) and its buttons. An agent's new password is kept only
   with `site_took_it`; an open rotation's is settled by commit or abort.
+  Only the user may discard a save that a page may have had, as it could be
+  the only copy of what the site took: a browser's, an Edit with a new password
+  (the extension puts it into the page's form as it saves it, 8.4), one a
+  rotation filled, or an agent's whose rotation the app no longer knows. Nor
+  any other Edit: a 2FA setup key saved while Vulti was locked waits as one,
+  and the site has it. It stays in Review.
+  Reconcile matches a save to every login with its site and username, and
+  an agent can change both on an allowed login. So the save of a rotation is
+  the login's that it was made for, which the app knows for as long as it
+  runs, over a lock and a new access too. Any other save, a browser's or that
+  of a rotation the app does not know (from before a relaunch, or another
+  device's), is an allowed login's only if no other login has the same site
+  and username, unless that one is allowed too, and only if the login still
+  has the site and username it had when the user gave the access, or had the
+  save's then. The same holds for `pending` in `vulti_check_signin`.
 - `vulti_retire` with `entry_id`: retires an entry this grant's agent made
   (`vulti_move_secret`, `vulti_convert`), as a mistake undone. No other
   entry.
@@ -2844,8 +2938,34 @@ password never went into a change form (a `change` fill that filled a new
 field) is discarded (`Reject`) when the grant ends (End,
 `vulti_end_session`, its time, another vault), when the vault locks, and
 when it has been open 15 minutes: its agent stopped, and the site still has
-the old password. One that filled a change form stays a pending save for
+the old password. A rotation is ended before its save is thrown away, by an
+abort too, so that no page is filled with a password that is being dropped. One that filled a change form stays a pending save for
 the user to settle, since the site may have the new password.
+
+**How often.** Vulti cannot see what the site took, and a page can steer an
+agent, so a commit proves nothing: the login's history (6.15, the last 10) is
+all there is of the password the site has. So an agent changes one login's
+password at most 3 times in one access (a commit, or a save it keeps with
+another password than the login's; what the user does in Review does not
+count). And it makes no change that would push out of the history a password
+the login has had since the user gave the access, the one it had then
+included, whoever made the others. After either, `vulti_start_rotation`, a
+commit and a keep are refused; a new password that waits stays in Review, for
+the user. Another access gives three more changes. It is refused rather than
+cleared of the agent's own entries, as one of those may be what the site took.
+
+The history does not say who set an entry, and its dates do not say what came
+after what: a merge writes them anew. So at the access Vulti remembers which
+passwords each allowed login's history has, and an agent's change may push out
+only one of those. Over accesses it counts the passwords agents gave the login:
+an access without one of the user's own since the last keeps what the first
+remembered, and after ten only the user can change it. That the user did is
+seen by the login having another password than the last an agent gave it. What
+is remembered is in memory only, not stored or logged, and wiped at a lock and
+at the end of the access, as a rotation's passwords are; the number stays. After
+a lock or a restart, until another access, a change that would push anything out
+is refused. After a restart the number is lost, and it does not count changes
+made on another device.
 
 **The extension's side.** The content script tells the background worker
 when the number of password fields in the top frame changes; the worker
@@ -2856,7 +2976,8 @@ asking again, so pages with password fields neither start Vulti nor start a
 stream of helpers.
 
 **What this guarantees.** No password crosses the MCP socket or reaches the
-agent through Vulti. A fill reaches only the login's own site, only while
+agent through Vulti. A fill reaches only a site the login had when the user
+gave the access, or one they allowed since, only while
 armed, once per arm (6.22 step 2), only within the grant. The app answers `agent-fill`
 only for a helper whose parent process is a browser it registers with
 (Mac: signed by Google, Brave or Mozilla, `PeerCheck.startedByBrowser`;
@@ -2866,13 +2987,20 @@ under Program Files, `WindowsBrowser`, as a parent process can be chosen
 there), since
 any program can start the helper and that request has no user check; from
 any other helper the answer is "no fill" and the rotation stays armed.
+What was filled (`agent-filled`) is taken from the same helpers only, and
+only for a rotation that gave a fill not yet reported (or once more, with
+`after_submit`): by it a new password is kept or thrown away, so an agent
+that starts a helper can neither claim a fill nor deny one.
 Not run with a real browser. **[unverified]** What it does not guarantee: the
 page holds the filled passwords, so an agent that can run script in the
 page or read field values can read them (the tool instructions tell it not
 to; nothing enforces that). An agent can commit a password the site did
-not take; the old one is then in the login's history. A page's text can try
-to steer the agent (prompt injection), but it cannot widen the grant or
-send a fill to another site. Like any unlocked use, it relies on the
+not take; the old one is then in the login's history, and no agent's change in
+that access pushes it out. A page's text can try
+to steer the agent (prompt injection), but it cannot widen the grant,
+move a login or send a fill to another site without the user's yes, and the
+question shows both sites. The user's own Get and AutoFill follow a login
+they let move. Like any unlocked use, it relies on the
 unlocked Mac not being compromised (10.2).
 
 ### 6.23 One-time codes while locked and unlocked
@@ -4200,13 +4328,13 @@ Sources: `apple/Shared/Core/BrowserBridge.swift`, `apple/Mac/BrowserService.swif
 | `{"type":"edit","host":H,"username":U,"new_username":N,"password":P}` | The login on H named U gets username N and password P, its notes and code kept, after one user check ("Save H"); no form. Unlocked: the vault's login changes. Locked: a locked Edit (the quick store has it at once; the vault at the next unlock). `{"ok":true,"locked":Bool}`, or an error ("Cancelled", or the login is gone). Optional `"new_host":S` (the popup's Site field was changed): unlocked, the login moves to site S and the answer carries `"site":S`; locked, "Unlock Vulti to change a login's site." and nothing changes; S not a site, "Not a site". An older app ignores it and answers without `site`, which the extension reports. Not on the dev host |
 | `{"type":"add-code","host":H,"username":U,"images":[PNG...],"text":T}` | Save 2FA code (Mac app and desktop app). Saved in the open vault, the answer carries the new code as a Get's `totp` does (`{"code","remaining","next"?,"period"?}`), which the popup shows and the extension puts in the page's code box when its setup asks for one (never sent); a locked save carries none. `text`, when set, is what the user typed: an `otpauth://` link or a setup key (spaces and dashes dropped, base32, named after H's site). Otherwise `images` are base64 PNGs the extension cut from the visible tab, likeliest QR first (at most 8, read in order); the first QR holding an `otpauth://` link is used. The code goes on H's login named U (empty: H's only login) after one user check ("Save H"), like `edit`; the login's "Code on one device" stays as it was. Unlocked: the vault's login changes, the app comes forward on its page, and it sends its piece of the new code as `code_piece` (6.23), so the vault's other devices show "site · username · 2FA". Locked: a locked Edit, and no code here until the next unlock (its pieces need the vault). `{"ok":true,"locked":Bool,"username":U}`; several logins and no U: `{"ok":false,"error":"pick","usernames":[...]}`; no QR or key: `{"ok":false,"error":"no-code"}`. The secret never comes back to the browser. Not on the dev host |
 | `{"type":"generate","style":{"words":N,"digits":B,"special":B,"max":N}}` (`style` and each member optional) | `{"ok":true,"password":P,"style":{"words":N,"digits":B,"special":B}}`: a new password from the forms' Generate, with its kept options. `words`, `digits` and `special`, when given, become the kept options; `max` (8 to 64) is the longest this one password may be: the same style when every password of it fits, else exactly that many random characters, all equally likely. An app from before the options ignores `style` and sends none back, and the popup then shows no options. No user check: nothing of the vault goes out. Not on the dev host |
-| `{"type":"used","host":H,"username":U}`, optionally `"on":P` | `{"ok":true,"codeId"?:I,"added"?:true}`. A login the extension got and filled, noted for Recent as a Copy from a locked Get is (APP-UI.md "Locked home"). `on` is the page's host when the login is saved for another site: P joins its alternate sites (6.32), and `added` says so (locked: at the next unlock). A login whose code needs two devices has its held code piece (`query`) sent to the vault's other devices, asking for the code back; `codeId` is that ask, for `code-ask-status`. Not on the dev host |
+| `{"type":"used","host":H,"username":U}`, optionally `"on":P` | `{"ok":true,"codeId"?:I,"added"?:true}`. A login the extension got and filled, noted for Recent as a Copy from a locked Get is (APP-UI.md "Locked home"). `on` is the page's host when the login is saved for another site: P joins its alternate sites (6.32), and `added` says so (locked: at the next unlock); taken only from a relay a browser started (6.22 step 2), as nothing asks the user. A login whose code needs two devices has its held code piece (`query`) sent to the vault's other devices, asking for the code back; `codeId` is that ask, for `code-ask-status`. Not on the dev host |
 | `{"type":"cards","host":H}` | Fill card (6.24; Mac app and desktop app): unlocked only, after one user check ("Fill a card on H"), `{"ok":true,"cards":[{title,holder,number,expiry,cvv}...]}`, the open vault's live card items with a number (digits only), never the PIN; none: `[]`. Locked: `{"ok":false,"error":"locked"}`: no device holds a whole card then. The extension offers **Fill card** when the page has a card number field (autocomplete `cc-number`, or an unmistakable name), fills number, expiry (whole, or month and year), CVV and cardholder, each only in a box on show (not faded out, off the page or a few pixels wide), in the frames of the tab's own site (its own host and frames on other hosts the app says are the same site, such as a payments host) and in the card frames of a short list of known payment providers that the site's own pages show, with nothing but the site and its provider in the frames above (Stripe, Braintree, Adyen, Checkout.com, Square, PayPal: the list is in the extension, by the host each serves its card boxes from; a frame must be on show and large enough to hold a box, and the button reads "Fill card (Stripe)" when the number box is the provider's); never any other frame from another site, and keeps the cards in the open popup only. Not on the dev host |
 | `{"type":"code-ask","host":H,"username":U}` | A member's shared login whose code the owner keeps (`"ownerCode":true` in `query`'s credential, 6.30): the app asks the owner's devices, `{"ok":true,"id":I}`; `{"ok":false,"error"}` when it is not such a login |
 | `{"type":"code-ask-status","id":I}` | `{"ok":true,"state":"asking"\|"given"\|"declined"\|"ended","code"?,"remaining"?,"next"?,"period"?}`: `code` and its whole seconds left once given, while it lasts, and until the first code runs out the one after it with the seconds that one lasts (an older app sends `next` with no `period`: 30); `ended` when no answer came in 2 minutes or the code ran out. Never starts the app |
 | `{"type":"agent-fill","host":H}` | Mac and desktop apps: `{"ok":true,"fill":{rotation,form,username,current,new,code?}}` while an agent's rotation is armed for H's site, else `"fill":null` (6.22). The helpers do not start the app for it. Others: an error |
 | `{"type":"agent-sites","hosts":[H,...]}` | `{"ok":true,"sites":[S or null,...]}`: the site of each host (`normalize_host`, 6.7), in the order asked, `null` for what is no host name; at most 64 (the dev host sets no limit). The extension asks before it treats a frame on another host as the page's own site (8.3). Nothing of the vault goes out, so no user check. The `agent-` name keeps the helpers, released ones too, from starting the app for it. An older app answers `unrecognised request`, and frames on other hosts then get nothing |
-| `{"type":"agent-filled","rotation":R,"filled":{username,current_password,new_password_fields,code,reason?,after_submit?}}` | Mac and desktop apps: `{"ok":true}`; which fields the extension filled, no values; `reason`, why nothing was, in words of the extension's own; `after_submit`, `{left_form,error_shown,asks_code}`, what the page did once the form was sent (6.22) |
+| `{"type":"agent-filled","rotation":R,"filled":{username,current_password,new_password_fields,code,reason?,after_submit?}}` | Mac and desktop apps: `{"ok":true}`; which fields the extension filled, no values; `reason`, why nothing was, in words of the extension's own; `after_submit`, `{left_form,error_shown,asks_code}`, what the page did once the form was sent (6.22). From a helper no browser started, or with no fill to report, it changes nothing |
 | any error | `{"ok":false,"error":"..."}` |
 
 **The Mac app** is the product host. On every launch it writes Chrome's

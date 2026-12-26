@@ -285,6 +285,8 @@ class DesktopModel(
     private var agentRelay: String? = null
     private var agentAsk: AgentAsk? = null
     private var agentAnswer: CompletableFuture<AgentChoice?>? = null
+    private var agentNewSite: AgentNewSite? = null
+    private var agentSiteAnswer: CompletableFuture<Boolean?>? = null
     private var agentGrant: AgentRotations.Grant? = null
 
     /**
@@ -292,7 +294,7 @@ class DesktopModel(
      * `vulti-relay mcp` asks; the user answers on the access sheet; the
      * extension fills through the browser bridge.
      */
-    internal val agent = AgentRotations(session = { vault }, approve = ::askAgent, clock = config.clock, changed = { g -> onMain { agentGrant = g; publish() } })
+    internal val agent = AgentRotations(session = { vault }, approve = ::askAgent, confirm = ::askAgentSite, clock = config.clock, changed = { g -> onMain { agentGrant = g; publish() } })
 
     /** Shows the access sheet (bringing the window forward) and waits for the answer, up to five minutes. */
     private fun askAgent(ask: AgentAsk): AgentChoice? {
@@ -314,6 +316,22 @@ class DesktopModel(
         val f = agentAnswer ?: return@onMain
         agentAsk = null; agentAnswer = null; publish()
         f.complete(null)
+    }
+
+    /** Asks whether the agent may fill a login on a site it did not have; no answer after five minutes. */
+    private fun askAgentSite(site: AgentNewSite): Boolean? {
+        val f = CompletableFuture<Boolean?>()
+        onMain { agentSiteAnswer?.complete(null); agentNewSite = site; agentSiteAnswer = f; raise++; publish() }
+        return try { f.get(5, TimeUnit.MINUTES) } catch (e: Exception) { null } finally {
+            onMain { if (agentSiteAnswer === f) { agentNewSite = null; agentSiteAnswer = null; publish() } }
+        }
+    }
+
+    override fun answerAgentSite(site: AgentNewSite, allow: Boolean?) = onMain {
+        // Only the question on the screen: not a click meant for the one before, though it asked the same.
+        val f = agentSiteAnswer?.takeIf { agentNewSite === site } ?: return@onMain
+        agentNewSite = null; agentSiteAnswer = null; publish()
+        f.complete(allow)
     }
 
     override fun endAgent() { io.execute { agent.end() } }
@@ -625,6 +643,7 @@ class DesktopModel(
             browsers = browsers,
             canJoinWifi = wifi != null,
             agentAsk = agentAsk,
+            agentNewSite = agentNewSite,
             agentGrant = agentGrant?.let { AgentGrantLine(it.ids.size, it.until) },
             agentRelay = agentRelay,
             joinLine = joinLine,
@@ -3276,6 +3295,8 @@ class DesktopModel(
         // An ask waiting on the sheet is refused; the agent's grant pauses,
         // and the next unlock of this vault carries it on (SPEC.md 6.22).
         agentAnswer?.complete(null); agentAnswer = null; agentAsk = null
+        agentSiteAnswer?.complete(null); agentSiteAnswer = null; agentNewSite = null
+        agent.locked()
         // A locked computer shows no ask for logins in this version.
         loginAsk = null; loginSetAside.clear()
         // Automatic sessions end with `bye`; hosting stops; this computer browses as a locked device.

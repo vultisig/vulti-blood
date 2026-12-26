@@ -21,7 +21,7 @@ class AgentRotationTest : LoopbackHarness() {
     /** One MCP request, as a frame from the relay; the reply's result. */
     private fun mcp(d: Desk, method: String, params: JsonObject = emptyMap()): JsonObject {
         val req = mapOf("jsonrpc" to "2.0", "id" to nextId++, "method" to method, "params" to params)
-        val reply = Json.parseObject(String(AgentMcpLocal.handleFrame(Json.write(req).toByteArray(), d.model.agent)))
+        val reply = Json.parseObject(String(d.model.agent.handleFrame(Json.write(req).toByteArray())))
         @Suppress("UNCHECKED_CAST")
         return reply["result"] as JsonObject
     }
@@ -52,17 +52,1181 @@ class AgentRotationTest : LoopbackHarness() {
         return reply.get(10, java.util.concurrent.TimeUnit.SECONDS)
     }
 
+    /** A tool that asks about a new site: the question, answered with [allow] (null: closed), and the tool's result. */
+    private fun asksAboutASite(d: Desk, name: String, args: JsonObject, allow: Boolean?): Pair<AgentNewSite, JsonObject> {
+        val reply = java.util.concurrent.CompletableFuture<JsonObject>()
+        Thread { reply.complete(mcp(d, "tools/call", mapOf("name" to name, "arguments" to args))) }.start()
+        val ask = d.await("the question about a new site") { it.agentNewSite != null }.agentNewSite!!
+        d.model.answerAgentSite(ask, allow)
+        val r = reply.get(10, java.util.concurrent.TimeUnit.SECONDS)
+        assertNull(d.await("the question gone") { it.agentNewSite == null }.agentNewSite)
+        return ask to r
+    }
+
+    /** The login is on another site, and no tool put it there: the user moved it meanwhile, or a sync did. */
+    private fun moved(v: com.vulti.engine.VaultSession, id: Any?, host: String) {
+        val e = v.contents.entries.first { it.id == id }
+        v.save(e.copy(host = host, loginUrl = null, updatedAt = e.updatedAt + 1u))
+    }
+
+    private fun moved(d: Desk, id: Any?, host: String) = moved(d.model.unlockedVault!!, id, host)
+
+    /** The user renames the login. */
+    private fun renamed(d: Desk, id: Any?, username: String) = d.model.unlockedVault!!.let { v ->
+        v.contents.entries.first { it.id == id }.let { v.edit(it, it.host, username, it.password, it.notes, it.quick) }
+    }
+
+    private fun names(q: AgentNewSite) = listOf(q.username, q.oldSite, q.newSite)
+
+    private fun text(r: JsonObject): String {
+        @Suppress("UNCHECKED_CAST")
+        return ((r["content"] as List<JsonObject>).first()["text"]) as String
+    }
+
+    private fun page(d: Desk, host: String): JsonObject? {
+        @Suppress("UNCHECKED_CAST")
+        return BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to host), d.model.browserActions, fromBrowser = true)["fill"] as JsonObject?
+    }
+
+    private fun filled(d: Desk, f: JsonObject, current: Boolean, new: Long) {
+        BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to f["rotation"],
+            "filled" to mapOf("current_password" to current, "new_password_fields" to new)), d.model.browserActions, fromBrowser = true)
+    }
+
+    /** A page can tell the agent that a site has moved: the password follows only once the user has said so, in the app. */
+    @Test fun aPasswordGoesToANewSiteOnlyOnceTheUserSaysSo() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = login(d.state.entries, "shop.example")!!.id
+        tool(d, "vulti_set_username", mapOf("login_id" to id, "username" to "Press Allow"))
+        moved(d, id, "login.evil.example")
+        val rot = tool(d, "vulti_start_rotation", mapOf("login_id" to id))["rotation_id"]
+        val change = mapOf("rotation_id" to rot, "form" to "change")
+        // Closed without an answer: nothing is filled, and the agent is told to ask the user.
+        val (asked, none) = asksAboutASite(d, "vulti_arm_fill", change, null)
+        assertEquals(listOf("me", "shop.example", "evil.example"), names(asked), "the login as the user knew it")
+        assertEquals(true, none["isError"])
+        assertTrue("Ask them" in text(none), text(none))
+        assertNull(page(d, "login.evil.example"))
+        // Yes: this site gets the fill, and is not asked about again.
+        assertEquals(false, asksAboutASite(d, "vulti_arm_fill", change, true).second["isError"])
+        val f = page(d, "login.evil.example")!!
+        assertEquals("password1", f["current"])
+        filled(d, f, current = true, new = 0L)
+        tool(d, "vulti_arm_fill", change)
+        filled(d, page(d, "evil.example")!!, current = true, new = 0L)
+        tool(d, "vulti_abort_rotation", mapOf("rotation_id" to rot))
+        // Back on its own site, by the user: nothing to ask. Away again: asked again, and a no stays one.
+        moved(d, id, "shop.example")
+        tool(d, "vulti_check_signin", mapOf("login_id" to id))
+        filled(d, page(d, "shop.example")!!, current = true, new = 0L)
+        moved(d, id, "evil.example")
+        val no = asksAboutASite(d, "vulti_check_signin", mapOf("login_id" to id), false).second
+        assertTrue(text(no).startsWith("The user did not allow this login to be filled on evil.example"), text(no))
+        assertEquals(text(no), toolError(d, "vulti_check_signin", mapOf("login_id" to id)))
+        assertNull(page(d, "evil.example"))
+    }
+
+    /** vulti_set_site asks before it moves a login: the user's own Get and AutoFill go where it goes. One yes is enough for the fills too. */
+    @Test fun aToolMovesALoginOnlyOnceTheUserSaysSo() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.add("port.example", "me", "password2")
+        fun all(ask: AgentAsk) = ask.logins.map { it.id }.toSet()
+        val shop = login(d.state.entries, "shop.example")!!.id
+        val port = login(d.state.entries, "port.example")!!.id
+        moved(d, port, "port.example:8443")
+        requestAccess(d, ::all)
+        fun host(id: String) = d.model.unlockedVault!!.contents.entries.first { it.id == id }.host
+        val to = mapOf("login_id" to shop, "url" to "https://login.new.example/in")
+        val (asked, none) = asksAboutASite(d, "vulti_set_site", to, null)
+        assertEquals(listOf("me", "shop.example", "new.example"), names(asked))
+        assertTrue(text(none).startsWith("Nothing is moved yet"), text(none))
+        assertEquals("shop.example", host(shop))
+        assertEquals(false, asksAboutASite(d, "vulti_set_site", to, true).second["isError"])
+        assertEquals("login.new.example", host(shop))
+        tool(d, "vulti_check_signin", mapOf("login_id" to shop))
+        assertEquals("password1", page(d, "new.example")!!["current"])
+        // Back to a site it had: nothing to ask. Away again: asked again, and a no stays one.
+        tool(d, "vulti_set_site", mapOf("login_id" to shop, "url" to "shop.example"))
+        val no = asksAboutASite(d, "vulti_set_site", to, false).second
+        assertTrue(text(no).startsWith("The user did not allow"), text(no))
+        assertEquals(text(no), toolError(d, "vulti_set_site", to))
+        // From an address with a port too.
+        assertEquals("port.example:8443", asksAboutASite(d, "vulti_set_site", mapOf("login_id" to port, "url" to "evil.example"), null).first.oldSite)
+        assertEquals(listOf("shop.example", "port.example:8443"), listOf(host(shop), host(port)))
+        // Under the access sheet nothing is moved: one question at a time.
+        requestAccess(d) { ask ->
+            assertTrue("Ask them" in toolError(d, "vulti_set_site", to + ("url" to "other.example")))
+            all(ask)
+        }
+        assertEquals("shop.example", host(shop))
+        // Allowed once, the site is the login's at the next access.
+        assertEquals(false, asksAboutASite(d, "vulti_set_site", to, true).second["isError"])
+        requestAccess(d, ::all)
+        tool(d, "vulti_check_signin", mapOf("login_id" to shop))
+        assertNotNull(page(d, "new.example"))
+    }
+
+    /** A password with the login's own name or site in it is weak. The agent chooses both, and must not learn from that what is in the password. */
+    @Test fun weakDoesNotAnswerGuessesAtThePassword() {
+        val (d, _, _) = newVault()
+        d.add("a.example", "me", "Kowalczyk#7291")
+        d.add("b.example", "zalando", "Zalando#7291")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val a = login(d.state.entries, "a.example")!!.id
+        val b = login(d.state.entries, "b.example")!!.id
+        @Suppress("UNCHECKED_CAST")
+        fun weak() = (tool(d, "vulti_list_logins")["logins"] as List<JsonObject>).associate { it["login_id"] to it["weak"] }
+        val were = mapOf<Any?, Any?>(a to false, b to true)
+        assertEquals(were, weak())
+        tool(d, "vulti_set_username", mapOf("login_id" to a, "username" to "kowalczyk"))
+        tool(d, "vulti_set_username", mapOf("login_id" to b, "username" to "me"))
+        assertEquals(were, weak(), "the username")
+        moved(d, a, "kowalczyk.example")
+        assertEquals(were, weak(), "the site")
+    }
+
+    /** A new access is for the logins picked now: what the last one had begun for others ends. */
+    @Test fun aNewAccessEndsTheRotationsOfLoginsNotInIt() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.add("bank.example", "me", "password2")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val shop = login(d.state.entries, "shop.example")!!.id
+        val bank = login(d.state.entries, "bank.example")!!.id
+        val rot = tool(d, "vulti_start_rotation", mapOf("login_id" to shop))["rotation_id"]
+        tool(d, "vulti_arm_fill", mapOf("rotation_id" to rot, "form" to "login"))
+        requestAccess(d) { setOf(bank) }
+        assertNull(page(d, "shop.example"), "not allowed any more")
+        assertEquals("No such rotation.", toolError(d, "vulti_commit_rotation", mapOf("rotation_id" to rot)))
+        assertTrue(d.await("dropped") { it.pending.isEmpty() }.pending.isEmpty())
+        // After a lock, asked for before anything else.
+        val before = tool(d, "vulti_start_rotation", mapOf("login_id" to bank))["rotation_id"]
+        tool(d, "vulti_arm_fill", mapOf("rotation_id" to before, "form" to "login"))
+        d.lock()
+        unlockHosted(d, a)
+        requestAccess(d) { setOf(bank) }
+        assertNull(page(d, "bank.example"), "a rotation from before the lock")
+    }
+
+    /** An allowed login made to look like another one does not get that one's pending saves. */
+    @Test fun aRenamedLoginDoesNotTakeAnothersSaves() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.add("bank.example", "me", "password2")
+        requestAccess(d) { ask -> setOf(ask.logins.first { it.site == "shop.example" }.id) }
+        val shop = login(d.state.entries, "shop.example")!!.id
+        val now = 1_700_000_000uL
+        val host = "bank.example"
+        d.model.unlockedVault!!.propose(uniffi.vulti_ffi.Entry(com.vulti.engine.newEntryId(), host, "me", "typed-there", "", false, now, now, false))
+        moved(d, shop, host)
+        assertEquals(0L, (tool(d, "vulti_list_pending")["count"] as Number).toLong(), host)
+        val record = d.model.unlockedVault!!.contents.pending.first { it.host == host }.record
+        for (action in listOf("keep", "discard"))
+            assertEquals("That pending save is not for a login the user allowed.", toolError(d, "vulti_settle_pending", mapOf("pending_id" to record, "action" to action)))
+        assertEquals("This login has no pending new password.", toolError(d, "vulti_check_signin", mapOf("login_id" to shop, "pending" to true)))
+        assertEquals(1, d.model.unlockedVault!!.contents.pending.size)
+    }
+
+    /**
+     * The bank's new password waits in Review, its rotation forgotten. Another login, on a site of the page's that talks to
+     * the agent, is made to look like the bank's, and the bank's like none: the password stays the bank's.
+     */
+    @Test fun aNewPasswordIsKeptOnlyForTheLoginItWasMadeFor() {
+        for (leave in listOf("lock", "end")) {
+            val (d, a, _) = newVault()
+            d.add("evil.example", "me", "password1")
+            d.add("bank.example", "me", "password2")
+            requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+            val evil = login(d.state.entries, "evil.example")!!.id
+            val bank = login(d.state.entries, "bank.example")!!.id
+            val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to bank))["rotation_id"])
+            tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+            val f = page(d, "bank.example")!!
+            filled(d, f, current = true, new = 2)
+            tool(d, "vulti_abort_rotation", rot)
+            if (leave == "lock") { d.lock(); unlockHosted(d, a) } else {
+                tool(d, "vulti_end_session"); requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+            }
+            moved(d, evil, "bank.example")
+            renamed(d, bank, "x")
+            @Suppress("UNCHECKED_CAST")
+            val list = tool(d, "vulti_list_pending")["pending"] as List<JsonObject>
+            assertEquals(listOf<Any?>(bank), list.map { it["login_id"] }, "$leave: the bank's still")
+            tool(d, "vulti_settle_pending", mapOf("pending_id" to list[0]["pending_id"], "action" to "keep", "site_took_it" to true))
+            moved(d, evil, "evil.example")
+            tool(d, "vulti_check_signin", mapOf("login_id" to evil))
+            assertEquals("password1", page(d, "evil.example")!!["current"], "$leave: its own password, not the bank's")
+            assertEquals(f["new"], d.model.unlockedVault!!.contents.entries.first { it.id == bank }.password)
+
+            // One whose login the app does not know (another device's agent made it): only as the user knew the login.
+            val t = 1_700_000_000uL
+            d.model.unlockedVault!!.let { v -> v.contents.entries.first { it.id == bank }.let { v.edit(it, it.host, "z", it.password, it.notes, it.quick) } }
+            requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+            d.model.unlockedVault!!.propose(uniffi.vulti_ffi.Entry(com.vulti.engine.newEntryId(), "bank.example", "z", "agent-made", "", false, t, t, false, agentChange = true))
+            assertEquals(1L, (tool(d, "vulti_list_pending")["count"] as Number).toLong())
+            moved(d, evil, "bank.example")
+            renamed(d, evil, "z")
+            renamed(d, bank, "y")
+            assertEquals(1, d.model.unlockedVault!!.contents.pending.size)
+            assertEquals(0L, (tool(d, "vulti_list_pending")["count"] as Number).toLong(), "$leave: an agent's save for another login")
+            lockBoth(d, a)
+        }
+    }
+
+    /** The page got the new password and the browser's word of it never came: it is not dropped. */
+    @Test fun aNewPasswordHandedToAPageIsNotDroppedWithoutWordOfIt() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = login(d.state.entries, "shop.example")!!.id
+        val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to id))["rotation_id"])
+        tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+        assertNotNull(page(d, "shop.example"))
+        assertTrue(toolError(d, "vulti_commit_rotation", rot).startsWith("Vulti has no word from the browser"))
+        tool(d, "vulti_arm_fill", rot + ("form" to "login"))
+        assertTrue("has filled a form" in toolError(d, "vulti_start_rotation", mapOf("login_id" to id)))
+        assertEquals("kept in Review for the user", tool(d, "vulti_abort_rotation", rot)["new_password"])
+        // Word that nothing new went in: dropped, as before.
+        val none = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to id))["rotation_id"])
+        tool(d, "vulti_arm_fill", none + ("form" to "change"))
+        filled(d, page(d, "shop.example")!!, current = true, new = 0L)
+        assertEquals("dropped", tool(d, "vulti_abort_rotation", none)["new_password"])
+        assertEquals(1, d.model.unlockedVault!!.contents.pending.size)
+    }
+
+    /** What a page on [host] gets if it asks at the moment the vault next changes: from inside the change. */
+    private fun pageMeanwhile(d: Desk, host: String, act: () -> Unit): JsonObject? {
+        val v = d.model.unlockedVault!!
+        var got: JsonObject? = null
+        val asks = object : com.vulti.engine.VaultSession.Listener {
+            override fun onContents(contents: uniffi.vulti_ffi.VaultContents) { if (got == null) got = page(d, host) }
+        }
+        v.listeners.add(asks)
+        try { act() } finally { v.listeners.remove(asks) }
+        return got
+    }
+
+    /** Whether the vault holds [f]'s new password, waiting or as a login's. */
+    private fun holds(d: Desk, f: JsonObject?): Boolean {
+        val c = d.model.unlockedVault!!.contents
+        return f == null || c.pending.any { it.password == f["new"] } || c.entries.any { it.password == f["new"] }
+    }
+
+    /** A page asks while the new password is being thrown away, however its rotation ends: it gets nothing Vulti has not. */
+    @Test fun aPageGetsNoNewPasswordThatIsBeingDropped() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        for (ends in listOf("End", "vulti_end_session", "15 minutes", "vulti_abort_rotation", "vulti_start_rotation")) {
+            requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+            val id = login(d.state.entries, "shop.example")!!.id
+            val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to id))["rotation_id"])
+            if (ends == "15 minutes") d.now.addAndGet(14 * 60_000 + 30_000)
+            tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+            if (ends == "15 minutes") d.now.addAndGet(60_000)
+            val got = pageMeanwhile(d, "shop.example") {
+                when (ends) {
+                    "End" -> d.model.agent.end()
+                    "vulti_end_session" -> tool(d, "vulti_end_session")
+                    "vulti_abort_rotation" -> tool(d, ends, rot)
+                    "vulti_start_rotation" -> tool(d, ends, mapOf("login_id" to id))
+                    else -> tool(d, "vulti_list_logins")
+                }
+            }
+            assertTrue(holds(d, got), "$ends: the page has a new password that Vulti has dropped")
+            assertEquals(if (ends == "vulti_start_rotation") 1 else 0, d.model.unlockedVault!!.contents.pending.size, "$ends: dropped")
+        }
+    }
+
+    /** The agents' calls on [d]'s open vault, with this test in the user's place. */
+    private inner class Alone(var session: com.vulti.engine.VaultSession?, var approve: (AgentAsk) -> AgentChoice?, var confirm: (AgentNewSite) -> Boolean? = { null }) {
+        var ids: Set<String>? = null
+        /** Done once, when the vault is next asked for: between what a call has looked at and what it reads. */
+        var meanwhile: (() -> Unit)? = null
+        val agent = AgentRotations({ meanwhile?.let { meanwhile = null; it() }; session }, { approve(it) }, { confirm(it) }, changed = { ids = it?.ids })
+        @Suppress("UNCHECKED_CAST")
+        fun call(name: String, args: JsonObject = emptyMap()): JsonObject {
+            val req = mapOf("jsonrpc" to "2.0", "id" to 1, "method" to "tools/call", "params" to mapOf("name" to name, "arguments" to args))
+            return Json.parseObject(String(agent.handleFrame(Json.write(req).toByteArray())))["result"] as JsonObject
+        }
+        fun ok(name: String, args: JsonObject = emptyMap()): JsonObject {
+            val r = call(name, args)
+            assertEquals(false, r["isError"], "$name: ${text(r)}")
+            @Suppress("UNCHECKED_CAST")
+            return r["structuredContent"] as JsonObject
+        }
+        fun no(name: String, args: JsonObject = emptyMap()): String = call(name, args).also { assertEquals(true, it["isError"], name) }.let(::text)
+    }
+
+    private val reason = mapOf("reason" to "x")
+
+    /** A browser's save, or an agent's, as it waits in Review. */
+    private fun typed(host: String, username: String, password: String) = 1_700_000_000uL.let { t ->
+        uniffi.vulti_ffi.Entry(com.vulti.engine.newEntryId(), host, username, password, "", false, t, t, false)
+    }
+
+    /** The access ends while the new password is being held: nothing is left of the rotation. */
+    @Test fun aStartWhoseAccessEndedLeavesNothing() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = login(d.state.entries, "shop.example")!!.id
+        val v = d.model.unlockedVault!!
+        var ended = false
+        v.listeners.add(object : com.vulti.engine.VaultSession.Listener {
+            override fun onContents(contents: uniffi.vulti_ffi.VaultContents) { if (!ended) { ended = true; d.model.agent.end() } }
+        })
+        assertTrue("nothing was started" in toolError(d, "vulti_start_rotation", mapOf("login_id" to id)))
+        assertTrue(ended && v.contents.pending.isEmpty())
+    }
+
+    /** Whose a browser's save is: each half of the check alone. */
+    @Test fun aSaveIsTheAgentsOnlyForTheLoginAsTheUserKnewIt() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.add("bank.example", "me", "password2")
+        val v = d.model.unlockedVault!!
+        val twin = v.add("shop.example", "me", "password3", "")
+        val shop = v.contents.entries.first { it.password == "password1" }.id
+        val bank = v.contents.entries.first { it.password == "password2" }.id
+        val u = Alone(v, { AgentChoice(setOf(shop), 30) })
+        u.ok("vulti_request_access", reason)
+        fun listed() = (u.ok("vulti_list_pending")["count"] as Number).toInt()
+        // For another login too, which the user did not allow.
+        v.propose(typed("shop.example", "me", "typed-there"))
+        // Each of the two alone: which of them the save names first is by chance.
+        for (one in listOf(twin.id, shop)) {
+            u.approve = { AgentChoice(setOf(one), 30) }
+            u.ok("vulti_request_access", reason)
+            assertEquals(0, listed(), "for another login too")
+        }
+        u.approve = { AgentChoice(setOf(shop, twin.id), 30) }
+        u.ok("vulti_request_access", reason)
+        assertEquals(1, listed())
+        v.resolve(v.contents.pending.single(), uniffi.vulti_ffi.SaveResolution.Reject)
+        // For a name and site this login has only since: the bank's.
+        u.approve = { AgentChoice(setOf(shop, bank), 30) }
+        u.ok("vulti_request_access", reason)
+        v.propose(typed("bank.example", "me", "typed-there"))
+        assertEquals(1, listed())
+        moved(v, shop, "bank.example")
+        u.ok("vulti_set_username", mapOf("login_id" to bank, "username" to "x"))
+        assertEquals(listOf(shop), v.contents.pending.single().matches)
+        assertEquals(0, listed(), "the bank's")
+        v.contents.pending.forEach { v.resolve(it, uniffi.vulti_ffi.SaveResolution.Reject) }
+        moved(v, shop, "shop.example")
+        u.ok("vulti_set_username", mapOf("login_id" to bank, "username" to "me"))
+        // On another of its own sites, it is its own.
+        val e = v.contents.entries.first { it.id == shop }
+        v.save(e.copy(altHosts = listOf("shop-id.example"), updatedAt = e.updatedAt + 1u))
+        u.ok("vulti_request_access", reason)
+        u.ok("vulti_set_site", mapOf("login_id" to shop, "url" to "shop-id.example"))
+        v.propose(typed("shop-id.example", "me", "typed-there"))
+        assertEquals(1, listed())
+    }
+
+    /** What the user was shown when they answered is looked at again: the site asked about, the unlock, the logins offered, one question at a time. */
+    @Test fun anAnswerIsForWhatTheQuestionShowed() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val first = d.model.unlockedVault!!
+        val note = first.addItem("note", "A note", emptyMap(), "text")
+        val shop = first.contents.entries.first { it.host == "shop.example" }.id
+        val u = Alone(first, { AgentChoice(setOf(shop, note.id), 30) })
+        // A second question while one is up: refused, and not shown.
+        var asks = 0
+        u.approve = { asks++; assertEquals("The user did not allow it.", u.no("vulti_request_access", reason)); AgentChoice(setOf(shop, note.id), 30) }
+        u.ok("vulti_request_access", reason)
+        assertEquals(1, asks)
+        assertEquals(setOf(shop), u.ids, "only what was offered")
+        // The login is moved while the question about its site is up: the yes is for nothing.
+        val id = mapOf("login_id" to shop)
+        moved(first, shop, "evil.example")
+        u.confirm = { moved(first, shop, "other.example"); true }
+        assertTrue("changed while the user was asked" in u.no("vulti_check_signin", id))
+        u.confirm = { null }
+        moved(first, shop, "evil.example")
+        assertTrue("Ask them" in u.no("vulti_check_signin", id))
+        // The same for a tool's move: where the user put the login meanwhile, it stays.
+        u.confirm = { moved(first, shop, "other.example"); true }
+        assertTrue("changed while the user was asked" in u.no("vulti_set_site", id + ("url" to "new.example")))
+        assertEquals("other.example", first.contents.entries.first { it.id == shop }.host)
+        // An alternate site is the user's, whatever a tool did with the login's own.
+        val e = first.contents.entries.first { it.id == shop }
+        first.save(e.copy(altHosts = listOf("shop-id.example"), updatedAt = e.updatedAt + 1u))
+        u.approve = { AgentChoice(setOf(shop), 30) }
+        u.ok("vulti_request_access", reason)
+        val asked = mutableListOf<String>()
+        u.confirm = { asked += it.newSite; true }
+        u.ok("vulti_check_signin", id)
+        assertNotNull(u.agent.fill("shop-id.example"))
+        assertEquals(emptyList(), asked)
+        // Locked and unlocked while the sheet was up.
+        u.agent.end()
+        u.approve = { d.lock(); unlockHosted(d, a); u.session = d.model.unlockedVault!!; AgentChoice(setOf(shop), 30) }
+        assertTrue(u.no("vulti_request_access", reason).startsWith("Vulti is locked"))
+        assertNull(u.ids)
+    }
+
+    /** The user edits a login, or a sync brings an edit, after a tool read it and before it saves: refused, and theirs stays. */
+    @Test fun anAgentsEditDoesNotUndoTheUsersOwn() {
+        val (d, a, b) = newVault()
+        d.add("shop.example", "me", "password1")
+        val v = d.model.unlockedVault!!
+        fun shop() = v.contents.entries.first { it.host == "shop.example" }
+        val read = shop()
+        v.edit(read, read.host, read.username, read.password, "the user's", read.quick)
+        for (save in listOf<() -> Unit>(
+            { v.save(read.copy(label = "finance", updatedAt = read.updatedAt + 9u), read) },
+            { v.edit(read, read.host, "agent", read.password, read.notes, read.quick, asRead = true) },
+            { v.setLabel(read, "finance", asRead = true) },
+            { v.setSecondFactor(read, null, asRead = true) },
+            { v.setRetired(read, true, asRead = true) },
+        )) {
+            kotlin.test.assertFailsWith<com.vulti.engine.ChangedException> { save() }
+            assertEquals("the user's", shop().notes)
+        }
+        v.setLabel(shop(), "home", asRead = true)
+        assertEquals(listOf("the user's", "home"), listOf(shop().notes, shop().label))
+
+        // Through a tool: it saves a new entry first, and the edit comes in just then.
+        val u = Alone(v, { AgentChoice(setOf(shop().id), 30) })
+        u.ok("vulti_request_access", reason)
+        val id = mapOf("login_id" to shop().id)
+        u.ok("vulti_note", id + ("add" to "seed: alpha beta"))
+        /** Moves the seed out while [meanwhile] happens between the new entry's save and the login's: refused. */
+        fun moved(u: Alone, v: com.vulti.engine.VaultSession, meanwhile: () -> Unit): String {
+            var once = false
+            val comes = object : com.vulti.engine.VaultSession.Listener {
+                override fun onContents(contents: uniffi.vulti_ffi.VaultContents) { if (!once) { once = true; meanwhile() } }
+            }
+            v.listeners.add(comes)
+            try { return u.no("vulti_move_secret", id + mapOf("type" to "Private key", "part" to "seed: alpha beta")) } finally { v.listeners.remove(comes) }
+        }
+        val now = shop()
+        val said = moved(u, v) { v.edit(now, now.host, "typed", now.password, now.notes, now.quick) }
+        assertEquals("typed", shop().username, "the user's edit stays")
+        assertTrue("seed: alpha beta" in shop().notes, "and what was to be moved is still there")
+        // The agent is told that the new entry is there, so that it makes no second one.
+        val made = v.contents.entries.single { it.item != null && it.retiredAt == 0uL }.id
+        assertTrue(made in said && "vulti_retire" in said, said)
+        u.ok("vulti_retire", mapOf("entry_id" to made))
+        // The same from another device of the vault: it had the login, and edits it while this one is locked.
+        d.lock()
+        unlockHosted(d, a)
+        val other = a.vault!!
+        assertTrue(eventually { other.contents.entries.any { it.id == now.id && it.username == "typed" } })
+        val synced = d.model.unlockedVault!!.summary()
+        d.lock()
+        assertTrue(eventually { a.link?.linked != true })
+        val there = other.contents.entries.first { it.id == now.id }
+        other.edit(there, there.host, "synced", there.password, there.notes, there.quick)
+        val delta = other.deltaFor(synced)
+        assertFalse(delta.isEmpty())
+        a.lock()
+        unlockHosted(d, b)
+        val w = d.model.unlockedVault!!
+        val u2 = Alone(w, { AgentChoice(setOf(now.id), 30) })
+        u2.ok("vulti_request_access", reason)
+        // A link takes what comes, and settles it a moment later: only the log has it at the save.
+        moved(u2, w) { w.takeDelta(delta) }
+        w.settle()
+        assertEquals("synced", w.contents.entries.first { it.id == now.id }.username)
+        assertTrue("seed: alpha beta" in w.contents.entries.first { it.id == now.id }.notes)
+    }
+
+    /** Every password in [o] and in what it holds, wherever the switch has them; the core's are its own (tests/agent_tools_wipe.rs). */
+    private fun heldTexts(o: Any?, seen: MutableSet<Any> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())): Set<String> = when (o) {
+        null -> emptySet()
+        is String -> setOf(o)
+        is Map<*, *> -> (o.keys + o.values).flatMapTo(mutableSetOf()) { heldTexts(it, seen) }
+        is Collection<*> -> o.flatMapTo(mutableSetOf()) { heldTexts(it, seen) }
+        else -> if (o.javaClass.name.startsWith("com.vulti.desktop.core.AgentRotations") && seen.add(o))
+            o.javaClass.declaredFields.filterNot { java.lang.reflect.Modifier.isStatic(it.modifiers) }
+                .flatMapTo(mutableSetOf()) { it.isAccessible = true; heldTexts(it.get(o), seen) } else emptySet()
+    }
+
+    /** A lock leaves no password with the agent's rotations. */
+    @Test fun aLockLetsGoOfTheRotationsPasswords() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        tool(d, "vulti_start_rotation", id)
+        val new = d.model.unlockedVault!!.contents.pending.single().password
+        val off = !com.vulti.engine.RustCore.agent
+        assertEquals(off, heldTexts(d.model.agent).containsAll(setOf("password1", new)), "held while it is open")
+        d.lock()
+        assertTrue(heldTexts(d.model.agent).none { it == "password1" || it == new }, "and not after a lock")
+        unlockHosted(d, a)
+        tool(d, "vulti_list_logins")
+        assertTrue(d.await("dropped") { it.pending.isEmpty() }.pending.isEmpty())
+    }
+
+    /** `"1"` is not 1, and is not nothing either: refused, not run with another meaning. */
+    @Test fun anArgumentOfAnotherTypeIsRefused() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val args = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id, "pending_id" to "p", "action" to "keep", "type" to "API key")
+        val number = "a number"; val truth = "true or false"
+        for ((name, key, wrong) in listOf(
+            Triple("vulti_check_signin", "password_index", "1" to number), Triple("vulti_check_signin", "pending", "true" to truth),
+            Triple("vulti_start_rotation", "password_index", true to number), Triple("vulti_start_rotation", "length", listOf(20L) to number),
+            Triple("vulti_start_rotation", "symbols", 0L to truth), Triple("vulti_start_rotation", "kind", 1L to "text"),
+            Triple("vulti_settle_pending", "site_took_it", "yes" to truth), Triple("vulti_list_logins", "site", 1L to "text"),
+            Triple("vulti_list_logins", "label", false to "text"), Triple("vulti_list_logins", "problem", 1L to "text"),
+            Triple("vulti_list_logins", "offset", "50" to number), Triple("vulti_list_logins", "limit", "50" to number),
+            Triple("vulti_set_label", "label", 1L to "text"), Triple("vulti_set_second_factor", "second_factor", 1L to "text"),
+            Triple("vulti_set_second_factor", "second_factor_detail", 1L to "text"), Triple("vulti_retire", "entry_id", 1L to "text"),
+            Triple("vulti_move_secret", "from", 1L to "text"), Triple("vulti_move_secret", "part", 1L to "text"),
+            Triple("vulti_move_secret", "title", 1L to "text"), Triple("vulti_move_secret", "retire", "no" to truth),
+            Triple("vulti_convert", "title", 1L to "text"),
+        )) assertEquals("$key is ${wrong.second}.", toolError(d, name, args + (key to wrong.first)), name)
+        assertTrue(d.model.unlockedVault!!.contents.pending.isEmpty(), "nothing was begun")
+        tool(d, "vulti_check_signin", args + mapOf("password_index" to null, "pending" to null))
+    }
+
+    /** An access lasts a week: a sign-in check that is over holds no password, and there are not more of them for each one made. */
+    @Test fun aSignInCheckThatIsOverHoldsNothing() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        fun check() = mapOf("rotation_id" to tool(d, "vulti_check_signin", id)["rotation_id"])
+        val off = !com.vulti.engine.RustCore.agent
+        fun holds() = "password1" in heldTexts(d.model.agent)
+        val (first, second, third) = listOf(check(), check(), check())
+        assertEquals("No such rotation.", toolError(d, "vulti_rotation_status", first))
+        assertEquals("aborted", tool(d, "vulti_rotation_status", second)["state"])
+        assertEquals(off, holds(), "armed")
+        filled(d, page(d, "shop.example")!!, current = true, new = 0L)
+        assertEquals("done", tool(d, "vulti_rotation_status", third)["state"])
+        assertFalse(holds(), "a password went in")
+        check()
+        assertEquals(off, holds(), "armed again")
+        d.now.addAndGet(120_001)
+        tool(d, "vulti_list_logins")
+        assertFalse(holds(), "its time ran out")
+    }
+
+    /** After an unlock a page asks while an agent begins a rotation: that one is not from before the lock, and goes on. */
+    @Test fun aPagesQuestionDoesNotEndARotationJustBegun() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val u = Alone(d.model.unlockedVault!!, { AgentChoice(it.logins.map { l -> l.id }.toSet(), 30) })
+        u.ok("vulti_request_access", reason)
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        d.lock()
+        u.agent.locked()
+        unlockHosted(d, a)
+        u.session = d.model.unlockedVault!!
+        var rot: JsonObject? = null
+        u.meanwhile = { rot = mapOf("rotation_id" to u.ok("vulti_start_rotation", id)["rotation_id"]) }
+        assertNull(u.agent.fill("other.example"))
+        assertEquals("started", u.ok("vulti_rotation_status", rot!!)["state"])
+        u.ok("vulti_abort_rotation", rot!!)
+    }
+
+    /** Closed or refused three times, whatever the sites, the question about a login is not put again in this access. */
+    @Test fun theUserIsNotAskedWithoutEnd() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        val asked = mutableListOf<String>()
+        for (answers in listOf(listOf(null, null, null), listOf(false, false, false), listOf(null, false, null))) {
+            val u = Alone(d.model.unlockedVault!!, { AgentChoice(it.logins.map { l -> l.id }.toSet(), 30) })
+            u.ok("vulti_request_access", reason)
+            asked.clear()
+            answers.forEachIndexed { i, answer ->
+                u.confirm = { asked += it.newSite; answer }
+                moved(d, id["login_id"], "evil$i.example")
+                u.no("vulti_check_signin", id)
+            }
+            u.confirm = { asked += it.newSite; true }
+            for (site in listOf("evil2.example", "evil3.example")) {
+                moved(d, id["login_id"], site)
+                assertTrue("not asked" in u.no("vulti_check_signin", id))
+                assertNull(u.agent.fill(site))
+            }
+            assertEquals(3, asked.size, "$answers")
+            // The next access is asked about it.
+            u.ok("vulti_request_access", reason)
+            u.ok("vulti_set_site", id + ("url" to "evil4.example"))
+            assertEquals(4, asked.size)
+            moved(d, id["login_id"], "shop.example")
+        }
+    }
+
+    /** The same question put twice is two: an answer to the first is none to the second. */
+    @Test fun anAnswerIsForOneQuestion() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        moved(d, id["login_id"], "evil.example")
+        val first = asksAboutASite(d, "vulti_check_signin", id, null).first
+        val reply = java.util.concurrent.CompletableFuture<JsonObject>()
+        Thread { reply.complete(mcp(d, "tools/call", mapOf("name" to "vulti_check_signin", "arguments" to id))) }.start()
+        val second = d.await("the question again") { it.agentNewSite != null }.agentNewSite!!
+        assertEquals(names(first), names(second), "it asks the same")
+        d.model.answerAgentSite(first, true)
+        d.model.answerAgentSite(second, null)
+        assertEquals(true, reply.get(10, java.util.concurrent.TimeUnit.SECONDS)["isError"], "the click was for the first")
+        assertNull(page(d, "evil.example"))
+    }
+
+    /** What an agent made it may retire, until another access begins. */
+    @Test fun anEarlierAccessesEntriesAreTheUsers() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.add("wallet.example", "me", "password2")
+        val v = d.model.unlockedVault!!
+        val u = Alone(v, { AgentChoice(it.logins.map { l -> l.id }.toSet(), 30) })
+        u.ok("vulti_request_access", reason)
+        fun convert(host: String) = mapOf("entry_id" to u.ok("vulti_convert",
+            mapOf("login_id" to v.contents.entries.first { it.host == host }.id, "type" to "Secure note"))["entry_id"])
+        val first = convert("wallet.example")
+        u.ok("vulti_retire", first)
+        u.ok("vulti_request_access", reason)
+        assertTrue(u.no("vulti_retire", first).startsWith("Only an entry you made"))
+    }
+
+    /** A page may have had the password: only the user may throw it away, known to the app or not, an agent's or the browser's. */
+    @Test fun onlyTheUserDiscardsWhatAPageMayHaveHad() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to login(d.state.entries, "shop.example")!!.id))["rotation_id"])
+        tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+        filled(d, page(d, "shop.example")!!, current = true, new = 2)
+        tool(d, "vulti_abort_rotation", rot)
+        fun discarded(record: String) = toolError(d, "vulti_settle_pending", mapOf("pending_id" to record, "action" to "discard"))
+        fun waiting() = d.model.unlockedVault!!.contents.pending
+        assertTrue("only the user may discard" in discarded(waiting().single().record))
+        d.lock()
+        unlockHosted(d, a)
+        assertTrue("only the user may discard" in discarded(waiting().single().record), "after a lock")
+        d.model.unlockedVault!!.propose(typed("shop.example", "me", "typed-there"))
+        assertTrue("only the user may discard" in discarded(waiting().first { !it.agentChange }.record), "the browser's")
+        assertEquals(2, waiting().size)
+        // The popup's Edit while Vulti is locked: held, and the extension then puts the new password into the page's form.
+        fun edited(password: String): uniffi.vulti_ffi.PendingSave {
+            d.lock()
+            assertEquals(mapOf<String, Any?>("ok" to true, "locked" to true), BrowserRequests.handle(mapOf("type" to "edit", "host" to "shop.example",
+                "username" to "me", "new_username" to "me2", "password" to password), d.model.browserActions, fromBrowser = true))
+            unlockHosted(d, a)
+            d.await("the edit in Review") { s -> s.pending.any { it.editOf != null } }
+            return waiting().single { it.editOf != null }
+        }
+        val edit = edited("the-site-has-it")
+        assertFalse(edit.keepsPassword)
+        assertTrue("only the user may discard" in discarded(edit.record), "an edit's")
+        d.model.unlockedVault!!.resolve(edit, uniffi.vulti_ffi.SaveResolution.Reject)
+        // One that leaves the password as it is.
+        val name = edited("password1")
+        assertTrue(name.keepsPassword)
+        assertTrue("only the user may discard" in discarded(name.record), "an edit's name")
+        assertEquals(3, waiting().size)
+    }
+
+    /** "Save 2FA code" while Vulti is locked waits as an edit that keeps the password, with the only copy of the site's setup key. */
+    @Test fun aCodeSavedWhileLockedIsNotTheAgentsToDiscard() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.lock()
+        val saved = BrowserRequests.handle(mapOf("type" to "add-code", "host" to "shop.example", "username" to "me", "text" to "JBSWY3DPEHPK3PXPJBSWY3DP"),
+            d.model.browserActions, fromBrowser = true)
+        assertEquals(listOf<Any?>(true, true), listOf(saved["ok"], saved["locked"]))
+        unlockHosted(d, a)
+        d.await("the code in Review") { s -> s.pending.isNotEmpty() }
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        fun settle(action: String) = mapOf("pending_id" to d.model.unlockedVault!!.contents.pending.single().record, "action" to action)
+        val said = mcp(d, "tools/call", mapOf("name" to "vulti_settle_pending", "arguments" to settle("discard")))
+        assertEquals(1, d.model.unlockedVault!!.contents.pending.size, "the 2FA setup key the site has is nowhere in Vulti")
+        assertTrue("only the user may discard" in text(said), text(said))
+        tool(d, "vulti_settle_pending", settle("keep"))
+        assertTrue(d.model.unlockedVault!!.contents.entries.single().totp != null)
+    }
+
+    /** No commit proves that the site took anything: what the login had when the user gave the access, and since, stays in its history. */
+    @Test fun anAgentPushesNoPasswordOutOfTheHistory() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        fun access() = requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        access()
+        fun shop() = d.model.unlockedVault!!.contents.entries.first { it.host == "shop.example" }
+        fun lost(had: Iterable<String>) = shop().let { e -> had.filter { p -> p != e.password && e.passwordHistory.none { it.password == p } }.size }
+        val id = mapOf("login_id" to shop().id)
+        val had = mutableSetOf("password1")
+        var said = ""
+        repeat(12) {
+            val r = mcp(d, "tools/call", mapOf("name" to "vulti_start_rotation", "arguments" to id))
+            if (r["isError"] == true) { said = text(r); return@repeat }
+            val rot = mapOf("rotation_id" to (r["structuredContent"] as Map<*, *>)["rotation_id"])
+            tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+            val f = page(d, "shop.example")!!
+            filled(d, f, current = true, new = 2)
+            tool(d, "vulti_commit_rotation", rot)
+            had += f["new"] as String
+        }
+        d.lock(); unlockHosted(d, a)
+        assertEquals(0, lost(had), "of ${had.size}")
+        assertEquals(4, had.size)
+        assertTrue("changed 3 times" in said, said)
+        // Nor by keeping what waits in Review.
+        d.model.unlockedVault!!.propose(typed("shop.example", "me", "typed-there"))
+        val keep = mapOf("pending_id" to d.model.unlockedVault!!.contents.pending.single().record, "action" to "keep")
+        assertTrue("changed 3 times" in toolError(d, "vulti_settle_pending", keep))
+        // The user's own changes count for the history, whoever made them.
+        access()
+        val then = shop().password
+        repeat(10) { i -> shop().let { d.model.unlockedVault!!.edit(it, it.host, it.username, "typed-$i", it.notes, it.quick) } }
+        assertTrue("so many passwords" in toolError(d, "vulti_start_rotation", id))
+        assertTrue("so many passwords" in toolError(d, "vulti_settle_pending", keep))
+        assertEquals(0, lost(listOf(then)))
+        access()
+        tool(d, "vulti_settle_pending", keep)
+        assertEquals("typed-there", shop().password)
+    }
+
+    /** Nor over several accesses, a lock among them: only the user's own change starts it anew. */
+    @Test fun severalAccessesPushNothingOfTheUsersOut() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        fun shop() = d.model.unlockedVault!!.contents.entries.first { it.host == "shop.example" }
+        val id = mapOf("login_id" to shop().id)
+        val had = mutableSetOf("password1")
+        var said = ""
+        fun changes() {
+            requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+            repeat(3) {
+                val r = mcp(d, "tools/call", mapOf("name" to "vulti_start_rotation", "arguments" to id))
+                if (r["isError"] == true) { said = text(r); return }
+                val rot = mapOf("rotation_id" to (r["structuredContent"] as Map<*, *>)["rotation_id"])
+                tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+                val f = page(d, "shop.example")!!
+                filled(d, f, current = true, new = 2)
+                tool(d, "vulti_commit_rotation", rot)
+                had += f["new"] as String
+            }
+        }
+        repeat(5) { n -> changes(); if (n == 1) { d.lock(); unlockHosted(d, a) }; if (n == 2) tool(d, "vulti_end_session") }
+        assertEquals(11, had.size)
+        shop().let { e -> assertTrue(had.all { p -> p == e.password || e.passwordHistory.any { it.password == p } }) }
+        assertTrue("only they can change it now" in said, said)
+        shop().let { d.model.unlockedVault!!.edit(it, it.host, it.username, "the user's", it.notes, it.quick) }
+        changes()
+        assertEquals(14, had.size)
+        assertTrue(shop().passwordHistory.any { it.password == "the user's" })
+    }
+
+    /** Nor after a merge, which dates the history anew, with a password from a device that had not seen the last one. */
+    @Test fun aMergeDoesNotHelpPushAPasswordOut() {
+        for (typed in 7..8) {
+            val (d, a, b) = newVault()
+            d.add("shop.example", "me", "password1")
+            fun shop() = d.model.unlockedVault!!.contents.entries.first { it.host == "shop.example" }
+            fun type(p: String) = shop().let { d.model.unlockedVault!!.edit(it, it.host, it.username, p, it.notes, it.quick) }
+            d.lock(); unlockHosted(d, a)
+            val away = a.vault!!
+            d.lock(); unlockHosted(d, b)
+            type("had")
+            requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+            Thread.sleep(1_100)
+            away.contents.entries.first { it.host == "shop.example" }.let { away.edit(it, it.host, it.username, "elsewhere", it.notes, it.quick) }
+            d.lock(); unlockHosted(d, a)
+            assertTrue(eventually { shop().password == "elsewhere" && shop().passwordHistory.any { it.password == "had" } }, "merged")
+            repeat(typed) { type("typed-$it") }
+            assertTrue(shop().passwordHistory.any { it.password == "had" }, "not pushed out by the user")
+            repeat(3) {
+                val r = mcp(d, "tools/call", mapOf("name" to "vulti_start_rotation", "arguments" to mapOf("login_id" to shop().id)))
+                if (r["isError"] == true) return@repeat
+                val rot = mapOf("rotation_id" to (r["structuredContent"] as Map<*, *>)["rotation_id"])
+                tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+                filled(d, page(d, "shop.example")!!, current = true, new = 2)
+                tool(d, "vulti_commit_rotation", rot)
+            }
+            assertTrue(shop().passwordHistory.any { it.password == "had" }, "pushed out after $typed of the user's")
+        }
+    }
+
+    /**
+     * An agent on each of two devices of a vault, one with the core's tools (the switch on) and one with the old code. The
+     * history is ten entries and the same on both. What the login had at an access is there at its end, whichever device
+     * made the changes before. Over the accesses of both it is not kept: the history does not say who set an entry.
+     */
+    @Test fun anAgentOnEachOfTwoDevices() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.lock(); unlockHosted(d, a)
+        val here = d.model.unlockedVault!!
+        val there = a.vault!!
+        val id = here.contents.entries.first { it.host == "shop.example" }.id
+        fun at(v: com.vulti.engine.VaultSession) = v.contents.entries.first { it.id == id }
+        fun has(v: com.vulti.engine.VaultSession, p: String) = at(v).let { e -> e.password == p || e.passwordHistory.any { it.password == p } }
+        fun same() = assertTrue(eventually { at(here).password == at(there).password && at(here).passwordHistory == at(there).passwordHistory }, "the same on both")
+        val u = Alone(here, { AgentChoice(setOf(id), 30) })
+        val old = AgentRotationsBefore({ there }, { AgentChoice(setOf(id), 30) }, { null })
+        assertTrue(eventually { there.contents.entries.any { it.id == id } })
+        repeat(2) {
+            val first = at(here).password
+            u.ok("vulti_request_access", reason)
+            repeat(3) {
+                val rot = mapOf("rotation_id" to u.ok("vulti_start_rotation", mapOf("login_id" to id))["rotation_id"])
+                u.ok("vulti_arm_fill", rot + ("form" to "change"))
+                u.agent.filled(u.agent.fill("shop.example")!!.rotation, AgentFillReport(current = true, new = 2))
+                u.ok("vulti_commit_rotation", rot)
+            }
+            same()
+            assertTrue(has(here, first))
+            val second = at(there).password
+            old.requestAccess("x")
+            repeat(3) {
+                val r = old.start(id, AgentPasswordStyle()).id
+                old.arm(r, "change")
+                old.filled(old.fill("shop.example")!!.rotation, AgentFillReport(current = true, new = 2))
+                old.commit(r)
+            }
+            same()
+            assertTrue(has(there, second))
+            assertTrue(at(there).passwordHistory.size <= 10)
+        }
+        assertFalse(has(here, "password1"), "as it is: twelve changes over four accesses")
+    }
+
+    /** A program that starts the relay itself says a login was used on its site: that adds none, and nothing is filled there. */
+    @Test fun aProgramAddsNoSiteToALogin() {
+        for (locked in listOf(false, true)) {
+            val (d, a, _) = newVault()
+            d.add("shop.example", "me", "password1")
+            val used = mapOf("type" to "used", "host" to "shop.example", "username" to "me", "on" to "evil.example")
+            if (locked) d.lock()
+            assertEquals(mapOf<String, Any?>("ok" to true), BrowserRequests.handle(used, d.model.browserActions, fromBrowser = false))
+            if (locked) {
+                // One a browser's relay says is there after the unlock: what was noted has been looked at.
+                assertEquals(true, BrowserRequests.handle(used + ("on" to "page.example"), d.model.browserActions, fromBrowser = true)["added"])
+                unlockHosted(d, a)
+                assertTrue(eventually { "page.example" in d.model.unlockedVault!!.contents.entries.single().altHosts })
+            }
+            requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+            tool(d, "vulti_check_signin", mapOf("login_id" to login(d.state.entries, "shop.example")!!.id))
+            assertNull(page(d, "evil.example"), "locked $locked: filled where the user was asked nothing")
+            assertFalse("evil.example" in d.model.unlockedVault!!.contents.entries.single().altHosts)
+        }
+    }
+
+    /** The same with the real relay, started by this process, no browser, over the app's socket and its check of who connects. */
+    @Test fun theRelayOfNoBrowserAddsNoSite() {
+        val relay = java.nio.file.Path.of("../target/debug/vulti-relay")
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("os.name") == "Linux" && java.nio.file.Files.exists(relay))
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val run = java.nio.file.Files.createTempDirectory("vulti-relay")
+        val socket = java.nio.file.Files.createDirectory(run.resolve("vulti")).resolve("browser.sock")
+        val uid = (java.nio.file.Files.getAttribute(run, "unix:uid") as Int).toLong()
+        BrowserBridge(socket, PeerCheck(uid, relay.toRealPath()), d.model.browserActions).use { bridge ->
+            bridge.start()
+            val p = ProcessBuilder(relay.toRealPath().toString()).also { it.environment()["XDG_RUNTIME_DIR"] = run.toString() }.start()
+            try {
+                NativeFrame.write(p.outputStream, Json.write(mapOf("type" to "used", "host" to "shop.example", "username" to "me", "on" to "evil.example")).toByteArray())
+                assertEquals(mapOf<String, Any?>("ok" to true), Json.parseObject(String(NativeFrame.read(p.inputStream)!!)))
+            } finally { p.destroy() }
+        }
+        assertEquals(emptyList<String>(), d.model.unlockedVault!!.contents.entries.single().altHosts)
+    }
+
+    /** The site took the new password and the agent aborts: no change of the login's site or username makes the engine drop it from Review. */
+    @Test fun aLoginWhoseNewPasswordWaitsIsNotRenamed() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"])
+        tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+        val new = page(d, "shop.example").also { filled(d, it!!, current = true, new = 2) }!!["new"]
+        assertEquals("kept in Review for the user", tool(d, "vulti_abort_rotation", rot)["new_password"])
+        fun shop() = d.model.unlockedVault!!.contents.entries.single { it.id == id["login_id"] }
+        fun waits() = d.model.unlockedVault!!.contents.pending.any { it.password == new }
+        fun refused(name: String, args: JsonObject) {
+            // A question about the site would be answered with a yes.
+            val r = java.util.concurrent.CompletableFuture.supplyAsync { mcp(d, "tools/call", mapOf("name" to name, "arguments" to args)) }
+            assertTrue(eventually { r.isDone || d.state.agentNewSite != null })
+            d.state.agentNewSite?.let { d.model.answerAgentSite(it, true) }
+            val said = r.get(10, java.util.concurrent.TimeUnit.SECONDS)
+            assertTrue(waits(), "$name: the password the site has is nowhere in Vulti")
+            assertTrue(said["isError"] == true && "waits in Review" in text(said), "$name: ${text(said)}")
+            assertEquals("shop.example" to "me", shop().host to shop().username)
+        }
+        refused("vulti_set_username", id + ("username" to "me2"))
+        refused("vulti_set_site", id + ("url" to "new.example"))
+        refused("vulti_move_secret", id + mapOf("type" to "Secure note", "from" to "username"))
+        assertEquals(1, d.model.unlockedVault!!.contents.entries.count { !it.deleted }, "nothing was moved out")
+        // Nor an Edit from while it was locked, which the agent keeps.
+        d.lock()
+        BrowserRequests.handle(mapOf("type" to "edit", "host" to "shop.example", "username" to "me", "new_username" to "me2", "password" to "typed"),
+            d.model.browserActions, fromBrowser = true)
+        unlockHosted(d, a)
+        d.await("in Review") { s -> s.pending.any { it.editOf != null } }
+        val edit = d.model.unlockedVault!!.contents.pending.single { it.editOf != null }.record
+        refused("vulti_settle_pending", mapOf("pending_id" to edit, "action" to "keep"))
+        // Kept, it is in the login, and the login can change.
+        val record = d.model.unlockedVault!!.contents.pending.single { it.agentChange }.record
+        tool(d, "vulti_settle_pending", mapOf("pending_id" to record, "action" to "keep", "site_took_it" to true))
+        assertEquals(new, shop().password)
+        tool(d, "vulti_set_username", id + ("username" to "me3"))
+        assertEquals("me3", shop().username)
+    }
+
+    /** A login saved while locked, on the site of an older one the user allows: named like it, the older one took it away, unasked. */
+    @Test fun aLoginIsNotMadeLikeAnother() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val mine = login(d.state.entries, "shop.example")!!.id
+        d.lock()
+        assertEquals(true, BrowserRequests.handle(mapOf("type" to "save", "host" to "shop.example", "username" to "second", "password" to "password2"),
+            d.model.browserActions, fromBrowser = true)["ok"])
+        unlockHosted(d, a)
+        d.await("the second login") { s -> s.entries.any { it.username == "second" } }
+        fun entries() = d.model.unlockedVault!!.contents.entries.filter { !it.deleted }
+        val second = entries().single { it.username == "second" }.id
+        requestAccess(d) { setOf(mine) }
+        val said = mcp(d, "tools/call", mapOf("name" to "vulti_set_username", "arguments" to mapOf("login_id" to mine, "username" to "second")))
+        assertTrue(entries().any { it.id == second && it.password == "password2" }, "a login the user did not allow was deleted")
+        assertTrue(said["isError"] == true && "Another login in the vault" in text(said), text(said))
+        assertEquals("me", entries().single { it.id == mine }.username)
+        // Nor by a move to its site, which the user is not asked about then.
+        d.add("other.example", "second", "password3")
+        val other = login(d.state.entries, "other.example")!!.id
+        requestAccess(d) { setOf(mine, other) }
+        assertTrue("Another login in the vault" in toolError(d, "vulti_set_site", mapOf("login_id" to other, "url" to "shop.example")))
+        tool(d, "vulti_set_username", mapOf("login_id" to mine, "username" to "me2"))
+    }
+
+    /** A page gets the passwords while the same rotation is armed again, or its status asked for: Vulti still knows that one did. */
+    @Test fun aFillWhileArmedAgainIsNotForgotten() {
+        for (tool in listOf("vulti_arm_fill", "vulti_rotation_status")) {
+            val (d, _, _) = newVault()
+            d.add("shop.example", "me", "password1")
+            val v = d.model.unlockedVault!!
+            var page: (() -> Unit)? = null
+            var later = 0L
+            // The old code asks for the time between its look at the rotation and what it writes.
+            val agent = AgentRotations({ v }, { ask -> AgentChoice(ask.logins.map { it.id }.toSet(), 30) }, { null }, clock = {
+                val at = Throwable().stackTrace.map { it.methodName }
+                val run = page.takeIf { ("arm" in at || "status" in at) && "granted" !in at && "confirm" !in at }
+                if (run != null) { page = null; run() }
+                System.currentTimeMillis() + later
+            })
+            fun call(name: String, args: JsonObject): JsonObject {
+                val req = mapOf("jsonrpc" to "2.0", "id" to 1, "method" to "tools/call", "params" to mapOf("name" to name, "arguments" to args))
+                @Suppress("UNCHECKED_CAST")
+                val r = Json.parseObject(String(agent.handleFrame(Json.write(req).toByteArray())))["result"] as JsonObject
+                assertEquals(false, r["isError"], text(r))
+                @Suppress("UNCHECKED_CAST")
+                return r["structuredContent"] as JsonObject
+            }
+            call("vulti_request_access", mapOf("reason" to "x"))
+            val rot = mapOf("rotation_id" to call("vulti_start_rotation", mapOf("login_id" to login(d.state.entries, "shop.example")!!.id))["rotation_id"])
+            val change = rot + ("form" to "change")
+            call("vulti_arm_fill", change)
+            var got: AgentFill? = null
+            // The page came just within the two minutes, the status just after them.
+            page = { got = agent.fill("shop.example"); if (tool == "vulti_rotation_status") later = AgentRotationsBefore.ARM_MS }
+            call(tool, change)
+            page = null
+            val f = got ?: agent.fill("shop.example")!!
+            assertEquals("kept in Review for the user", call("vulti_abort_rotation", rot)["new_password"], tool)
+            assertTrue(v.contents.pending.any { it.password == f.new }, tool)
+        }
+    }
+
+    /**
+     * What a tool names a login is not the user's name for it at a later access. Two logins on one site, named the other way
+     * round: what the user typed for one is not the agent's to put into the other. The question has the user's name.
+     */
+    @Test fun aNameAnAgentGaveIsNotTheUsersLater() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "Kowalczyk#7291")
+        val second = d.model.unlockedVault!!.add("shop.example", "second", "password2", "").id
+        val mine = d.model.unlockedVault!!.contents.entries.first { it.username == "me" }.id
+        fun name(id: String, to: String) = tool(d, "vulti_set_username", mapOf("login_id" to id, "username" to to))
+        fun access() = requestAccess(d) { ask ->
+            assertFalse(ask.logins.first { it.id == mine }.weak, "worked out with the user's name")
+            ask.logins.map { it.id }.toSet()
+        }
+        access()
+        name(mine, "first try"); name(mine, "kowalczyk"); name(second, "me")
+        d.model.unlockedVault!!.propose(typed("shop.example", "me", "typed-by-the-user"))
+        for (leave in listOf("", "end", "lock")) {
+            if (leave == "end") tool(d, "vulti_end_session")
+            if (leave == "lock") { d.lock(); unlockHosted(d, a) }
+            access()
+            assertEquals(0L, (tool(d, "vulti_list_pending")["count"] as Number).toLong(), leave)
+        }
+        val q = asksAboutASite(d, "vulti_set_site", mapOf("login_id" to mine, "url" to "evil.example"), null).first
+        assertEquals("me", q.username)
+        // Nor is one a tool made by moving a secret out of it.
+        d.model.unlockedVault!!.let { v -> v.contents.entries.first { it.id == second }.let { v.edit(it, it.host, "you PIN 4471", it.password, it.notes, it.quick) } }
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        tool(d, "vulti_move_secret", mapOf("login_id" to second, "type" to "API key", "from" to "username", "part" to "PIN 4471"))
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        assertEquals("", asksAboutASite(d, "vulti_set_site", mapOf("login_id" to second, "url" to "evil.example"), null).first.username)
+        // One the user gave since is theirs.
+        d.model.unlockedVault!!.let { v -> v.contents.entries.first { it.id == mine }.let { v.edit(it, it.host, "the user's", it.password, it.notes, it.quick) } }
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        assertEquals("the user's", asksAboutASite(d, "vulti_set_site", mapOf("login_id" to mine, "url" to "evil.example"), null).first.username)
+    }
+
+    /** Three saves kept are the three changes, for a commit too. An edit that leaves the password as it is takes none. */
+    @Test fun anEditThatKeepsThePasswordIsNoChange() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        fun waiting() = d.model.unlockedVault!!.contents.pending.single { !it.agentChange }.record
+        val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"])
+        tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+        filled(d, page(d, "shop.example")!!, current = true, new = 2)
+        repeat(3) { n ->
+            d.model.unlockedVault!!.propose(typed("shop.example", "me", "typed-$n"))
+            tool(d, "vulti_settle_pending", mapOf("pending_id" to waiting(), "action" to "keep"))
+        }
+        assertTrue("changed 3 times" in toolError(d, "vulti_commit_rotation", rot))
+        tool(d, "vulti_abort_rotation", rot)
+        assertTrue("changed 3 times" in toolError(d, "vulti_start_rotation", id))
+        // The user settles what the agent left.
+        d.model.unlockedVault!!.let { v -> v.resolve(v.contents.pending.single { it.agentChange }, uniffi.vulti_ffi.SaveResolution.Reject) }
+        d.lock()
+        BrowserRequests.handle(mapOf("type" to "edit", "host" to "shop.example", "username" to "me", "new_username" to "me2", "password" to "typed-2"),
+            d.model.browserActions, fromBrowser = true)
+        unlockHosted(d, a)
+        d.await("in Review") { s -> s.pending.any { it.editOf != null } }
+        // Whatever password the login has by now.
+        login(d.state.entries, "shop.example")!!.let { d.model.unlockedVault!!.edit(it, it.host, it.username, "typed-since", it.notes, it.quick) }
+        tool(d, "vulti_settle_pending", mapOf("pending_id" to waiting(), "action" to "keep"))
+        val now = d.model.unlockedVault!!.contents.entries.first { it.id == id["login_id"] }
+        assertEquals("me2" to "typed-since", now.username to now.password)
+    }
+
+    /** A site the user has taken a login off since the access: a tool asks before it goes back there. Off a site by a tool, the way back is free. */
+    @Test fun aToolAsksBeforeItGoesBackWhereTheUserLeft() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val shop = login(d.state.entries, "shop.example")!!.id
+        fun host() = d.model.unlockedVault!!.contents.entries.first { it.id == shop }.host
+        fun to(url: String) = mapOf("login_id" to shop, "url" to url)
+        moved(d, shop, "new.example")
+        val (asked, none) = asksAboutASite(d, "vulti_set_site", to("shop.example"), null)
+        assertEquals(listOf("me", "new.example", "shop.example"), names(asked))
+        assertTrue("taken this login off shop.example" in text(none), text(none))
+        assertEquals("new.example", host())
+        assertEquals(false, asksAboutASite(d, "vulti_set_site", to("shop.example"), true).second["isError"])
+        assertEquals(false, asksAboutASite(d, "vulti_set_site", to("other.example"), true).second["isError"])
+        tool(d, "vulti_set_site", to("shop.example"))
+        assertEquals("shop.example", host())
+        // Back there by the user: theirs again.
+        moved(d, shop, "new.example")
+        tool(d, "vulti_list_logins")
+        moved(d, shop, "shop.example")
+        tool(d, "vulti_check_signin", mapOf("login_id" to shop))
+        assertNotNull(page(d, "shop.example"))
+    }
+
+    /** By what a fill's report says a new password is kept or dropped: an agent that starts the relay itself neither claims a fill nor denies one. */
+    @Test fun onlyABrowserSaysWhatWasFilled() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        fun start() = mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"])
+        fun says(rot: JsonObject, new: Long, browser: Boolean, more: JsonObject = emptyMap()) = BrowserRequests.handle(mapOf("type" to "agent-filled",
+            "rotation" to rot["rotation_id"], "filled" to mapOf("current_password" to (new > 0), "new_password_fields" to new) + more), d.model.browserActions, fromBrowser = browser)
+        // No page ever had it.
+        val rot = start()
+        for (browser in listOf(false, true)) for (more in listOf(emptyMap(), mapOf("after_submit" to mapOf("left_form" to true)))) says(rot, 2, browser, more)
+        assertNull(tool(d, "vulti_rotation_status", rot)["filled"])
+        assertTrue("was never filled" in toolError(d, "vulti_commit_rotation", rot))
+        // A page has it.
+        tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+        val got = page(d, "shop.example")!!["new"]
+        says(rot, 0, false, mapOf("reason" to "no_fields"))
+        assertEquals("kept in Review for the user", tool(d, "vulti_abort_rotation", rot)["new_password"])
+        assertEquals(got, d.model.unlockedVault!!.contents.pending.single().password)
+        // The browser's own word that nothing went in is one: it can be dropped.
+        val next = start()
+        tool(d, "vulti_arm_fill", next + ("form" to "change"))
+        assertNotNull(page(d, "shop.example"))
+        says(next, 0, true, mapOf("reason" to "no_fields"))
+        assertEquals("dropped", tool(d, "vulti_abort_rotation", next)["new_password"])
+    }
+
     /** A JSON-RPC id is the client's own: the app and the server agent return it as it was written. */
+    /** Two agents' calls at the same moment, as each connection's thread makes them: their results. */
+    private fun atOnce(d: Desk, vararg calls: Pair<String, JsonObject>): List<JsonObject> {
+        val together = java.util.concurrent.CyclicBarrier(calls.size)
+        return calls.map { (name, args) ->
+            java.util.concurrent.CompletableFuture<JsonObject>().also { r ->
+                Thread { together.await(); r.complete(mcp(d, "tools/call", mapOf("name" to name, "arguments" to args))) }.start()
+            }
+        }.map { it.get(20, java.util.concurrent.TimeUnit.SECONDS) }
+    }
+
+    /** Each edit saves the whole login as it read it: one agent's does not undo another's. */
+    @Test fun twoAgentsAtOnceLoseNothing() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        fun now() = d.model.unlockedVault!!.contents.entries.first { it.id == id["login_id"] }
+        val lost = (1..20).count { n ->
+            val notes = (1..6).map { "vulti_note" to id + ("add" to "line $n.$it") }
+            val done = atOnce(d, "vulti_set_label" to id + ("label" to "round $n"), *notes.toTypedArray())
+            val lines = now().notes.lines()
+            done.any { it["isError"] != false } || now().label != "round $n" || !(1..6).all { "line $n.$it" in lines }
+        }
+        assertEquals(0, lost, "of 20 rounds, those in which an edit was refused or undone")
+
+        // Nor does a label bring back the password a commit has replaced: the site has the new one.
+        val old = (1..15).count { n ->
+            // Three changes an access, and ten since the user's own.
+            if (n % 5 == 0) now().let { d.model.unlockedVault!!.edit(it, it.host, it.username, "mine-$n", it.notes, it.quick) }
+            val before = now().password
+            requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+            val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"])
+            tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+            filled(d, page(d, "shop.example")!!, current = true, new = 2)
+            val done = atOnce(d, "vulti_commit_rotation" to rot, "vulti_set_label" to id + ("label" to "commit $n"))
+            done.any { it["isError"] != false } || now().password == before || now().label != "commit $n"
+        }
+        assertEquals(0, old, "of 15 commits, those undone")
+
+        // A question on the screen holds up nobody else.
+        moved(d, id["login_id"], "evil.example")
+        val asked = java.util.concurrent.CompletableFuture<JsonObject>()
+        Thread { asked.complete(mcp(d, "tools/call", mapOf("name" to "vulti_check_signin", "arguments" to id))) }.start()
+        val ask = d.await("the question") { it.agentNewSite != null }.agentNewSite!!
+        val other = java.util.concurrent.CompletableFuture<JsonObject>()
+        Thread { other.complete(mcp(d, "tools/call", mapOf("name" to "vulti_list_logins", "arguments" to emptyMap<String, Any?>()))) }.start()
+        assertEquals(false, other.get(10, java.util.concurrent.TimeUnit.SECONDS)["isError"])
+        assertTrue(!asked.isDone, "the question still waits")
+        d.model.answerAgentSite(ask, false)
+        assertEquals(true, asked.get(10, java.util.concurrent.TimeUnit.SECONDS)["isError"])
+    }
+
     @Test fun aRequestsIdGoesBackAsItWasSent() {
         val (d, _, _) = newVault()
         val bot = AgentMcp(RemoteAgent(d.dir.resolve("ids"), "Ids bot"))
         for (id in listOf("7", "-1e999", "123456789012345678901234567890", "0.1000", "1E+2", "\"a\\u0041\"", "[1, 2]")) {
             val ping = """{"jsonrpc":"2.0","params":{"id":3},"id": $id ,"method":"ping"}"""
-            for (reply in listOf(String(AgentMcpLocal.handleFrame(ping.toByteArray(), d.model.agent)), bot.handleLine(ping)!!))
+            for (reply in listOf(String(d.model.agent.handleFrame(ping.toByteArray())), bot.handleLine(ping)!!))
                 assertEquals("""{"jsonrpc":"2.0","id":$id,"result":{}}""", reply)
         }
         for (none in listOf("""{"id":null,"method":"ping"}""", """{"method":"ping"}"""))
-            assertEquals(listOf("", null), listOf(String(AgentMcpLocal.handleFrame(none.toByteArray(), d.model.agent)), bot.handleLine(none)))
+            assertEquals(listOf("", null), listOf(String(d.model.agent.handleFrame(none.toByteArray())), bot.handleLine(none)))
         assertTrue("-32700" in bot.handleLine("""{"id":01}""")!!)
     }
 
@@ -115,11 +1279,11 @@ class AgentRotationTest : LoopbackHarness() {
         assertNull(BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "shop.example"), d.model.browserActions, fromBrowser = true)["fill"], "once per arm")
         // A step where no password went in leaves it armed for the next step.
         BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to fill["rotation"],
-            "filled" to mapOf("current_password" to false, "new_password_fields" to 0L)), d.model.browserActions)
+            "filled" to mapOf("current_password" to false, "new_password_fields" to 0L)), d.model.browserActions, fromBrowser = true)
         assertEquals("armed", tool(d, "vulti_rotation_status", mapOf("rotation_id" to rot["rotation_id"]))["state"])
         assertNotNull(BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "shop.example"), d.model.browserActions, fromBrowser = true)["fill"], "the next step gets the fill")
         BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to fill["rotation"],
-            "filled" to mapOf("current_password" to true, "new_password_fields" to 2L)), d.model.browserActions)
+            "filled" to mapOf("current_password" to true, "new_password_fields" to 2L)), d.model.browserActions, fromBrowser = true)
         val status = tool(d, "vulti_rotation_status", mapOf("rotation_id" to rot["rotation_id"]))
         assertEquals("filled", status["state"])
         assertEquals(2L, (status["filled"] as Map<*, *>)["new_password_fields"])
@@ -127,26 +1291,29 @@ class AgentRotationTest : LoopbackHarness() {
         // The login's alternate site (the user's: a Get used there) is its site too.
         tool(d, "vulti_arm_fill", mapOf("rotation_id" to rot["rotation_id"], "form" to "change"))
         assertNull(BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "account.shop-id.example"), d.model.browserActions, fromBrowser = true)["fill"], "not an alternate site yet")
-        assertEquals(true, BrowserRequests.handle(mapOf("type" to "used", "host" to "shop.example", "username" to "me", "on" to "account.shop-id.example"), d.model.browserActions)["added"])
+        assertEquals(true, BrowserRequests.handle(mapOf("type" to "used", "host" to "shop.example", "username" to "me", "on" to "account.shop-id.example"), d.model.browserActions, fromBrowser = true)["added"])
         assertNull(BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "shop-id.example.evil.com"), d.model.browserActions, fromBrowser = true)["fill"], "a lookalike gets nothing")
         // The status names the sites that asked while armed and are not the login's.
         assertEquals(listOf("account.shop-id.example", "shop-id.example.evil.com"), tool(d, "vulti_rotation_status", mapOf("rotation_id" to rot["rotation_id"]))["other_sites_asked"])
-        @Suppress("UNCHECKED_CAST")
-        val onAlt = BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "account.shop-id.example"), d.model.browserActions, fromBrowser = true)["fill"] as JsonObject
+        // One added since the user gave the access: theirs to allow first.
+        assertNull(page(d, "account.shop-id.example"), "a new site")
+        assertEquals(listOf("shop-id.example"), tool(d, "vulti_rotation_status", mapOf("rotation_id" to rot["rotation_id"]))["needs_confirmation"])
+        assertEquals("shop-id.example", asksAboutASite(d, "vulti_arm_fill", mapOf("rotation_id" to rot["rotation_id"], "form" to "change"), true).first.newSite)
+        val onAlt = page(d, "account.shop-id.example")!!
         assertEquals(pending.password, onAlt["new"])
         // Nothing filled, with the reason (one Vulti knows; any other word is dropped): armed again.
         BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to onAlt["rotation"],
-            "filled" to mapOf("current_password" to false, "new_password_fields" to 0L, "reason" to "sign_up_form")), d.model.browserActions)
+            "filled" to mapOf("current_password" to false, "new_password_fields" to 0L, "reason" to "sign_up_form")), d.model.browserActions, fromBrowser = true)
         val why = tool(d, "vulti_rotation_status", mapOf("rotation_id" to rot["rotation_id"]))
         assertEquals("armed" to "sign_up_form", why["state"] to (why["filled"] as Map<*, *>)["reason"])
         @Suppress("UNCHECKED_CAST")
         val again = BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "shop.example"), d.model.browserActions, fromBrowser = true)["fill"] as JsonObject
         BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to again["rotation"],
-            "filled" to mapOf("current_password" to true, "new_password_fields" to 2L, "reason" to "anything else")), d.model.browserActions)
+            "filled" to mapOf("current_password" to true, "new_password_fields" to 2L, "reason" to "anything else")), d.model.browserActions, fromBrowser = true)
         assertNull((tool(d, "vulti_rotation_status", mapOf("rotation_id" to rot["rotation_id"]))["filled"] as Map<*, *>)["reason"])
         // Once the form is sent: what the page did.
         BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to again["rotation"],
-            "filled" to mapOf("current_password" to true, "new_password_fields" to 2L, "after_submit" to mapOf("left_form" to true, "asks_code" to true))), d.model.browserActions)
+            "filled" to mapOf("current_password" to true, "new_password_fields" to 2L, "after_submit" to mapOf("left_form" to true, "asks_code" to true))), d.model.browserActions, fromBrowser = true)
         val sent = tool(d, "vulti_rotation_status", mapOf("rotation_id" to rot["rotation_id"]))
         assertEquals("filled", sent["state"])
         assertEquals(mapOf("left_form" to true, "error_shown" to false, "asks_code" to true), (sent["filled"] as Map<*, *>)["after_submit"])
@@ -170,7 +1337,7 @@ class AgentRotationTest : LoopbackHarness() {
         // A lock pauses it: the agent is told Vulti is locked, and the next
         // unlock of the same vault carries it on.
         d.lock()
-        assertEquals(AgentRotations.LOCKED, toolError(d, "vulti_list_logins"))
+        assertEquals("Vulti is locked. The user needs to unlock it (with a second device) first.", toolError(d, "vulti_list_logins"))
         assertNotNull(d.state.agentGrant, "the grant waits for the next unlock")
         unlockHosted(d, a)
         assertTrue(tool(d, "vulti_list_logins").toString().contains("shop.example"), "carried on after the unlock")
@@ -267,7 +1434,8 @@ class AgentRotationTest : LoopbackHarness() {
         // A site that moved and a username fixed: old and new back.
         assertTrue(toolError(d, "vulti_set_site", mapOf("login_id" to bank.id, "url" to "x.com")).startsWith("That login is not one"))
         assertTrue(toolError(d, "vulti_set_site", mapOf("login_id" to weak.id, "url" to "not a site")).startsWith("url is not a site"))
-        val site = tool(d, "vulti_set_site", mapOf("login_id" to weak.id, "url" to "https://login.weak-new.example/signin?x=1"))
+        @Suppress("UNCHECKED_CAST")
+        val site = asksAboutASite(d, "vulti_set_site", mapOf("login_id" to weak.id, "url" to "https://login.weak-new.example/signin?x=1"), true).second["structuredContent"] as JsonObject
         assertEquals("https://weak.example/", site["old"])
         assertEquals("https://login.weak-new.example/signin", site["new"])
         val m = d.await("moved") { st -> st.entries.any { it.id == weak.id && it.host == "login.weak-new.example" } }.entries.first { it.id == weak.id }
@@ -323,7 +1491,7 @@ class AgentRotationTest : LoopbackHarness() {
             tool(d, "vulti_arm_fill", mapOf("rotation_id" to rot["rotation_id"], "form" to "change"))
             val f = fill()
             BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to f["rotation"],
-                "filled" to mapOf("current_password" to true, "new_password_fields" to 2L)), d.model.browserActions)
+                "filled" to mapOf("current_password" to true, "new_password_fields" to 2L)), d.model.browserActions, fromBrowser = true)
         }
         // A new password kept in Vulti (the site never got it): password1 is in its history.
         val first = tool(d, "vulti_start_rotation", mapOf("login_id" to id))
@@ -333,7 +1501,9 @@ class AgentRotationTest : LoopbackHarness() {
         // password_index 1: the sign-in and the change form get password1.
         val rep = tool(d, "vulti_start_rotation", mapOf("login_id" to id, "password_index" to 1L))
         tool(d, "vulti_arm_fill", mapOf("rotation_id" to rep["rotation_id"], "form" to "login"))
-        assertEquals("password1", fill()["current"])
+        val signIn = fill()
+        assertEquals("password1", signIn["current"])
+        filled(d, signIn, current = true, new = 0L)
         tool(d, "vulti_abort_rotation", mapOf("rotation_id" to rep["rotation_id"]))
         assertEquals(kept, d.await("as it was") { it.pending.isEmpty() }.let { login(it.entries, "shop.example")!!.password })
         val rep2 = tool(d, "vulti_start_rotation", mapOf("login_id" to id, "password_index" to 1L))
@@ -341,7 +1511,7 @@ class AgentRotationTest : LoopbackHarness() {
         val f = fill()
         assertEquals("password1", f["current"])
         BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to f["rotation"],
-            "filled" to mapOf("current_password" to true, "new_password_fields" to 2L)), d.model.browserActions)
+            "filled" to mapOf("current_password" to true, "new_password_fields" to 2L)), d.model.browserActions, fromBrowser = true)
         assertEquals("committed", tool(d, "vulti_commit_rotation", mapOf("rotation_id" to rep2["rotation_id"]))["state"])
         d.await("repaired") { s -> login(s.entries, "shop.example")?.password == f["new"] }
         // Aborted after the change form had it: kept in Review, flagged; the login unchanged.
@@ -349,7 +1519,7 @@ class AgentRotationTest : LoopbackHarness() {
         tool(d, "vulti_arm_fill", mapOf("rotation_id" to late["rotation_id"], "form" to "change"))
         val lf = fill()
         BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to lf["rotation"],
-            "filled" to mapOf("current_password" to true, "new_password_fields" to 2L)), d.model.browserActions)
+            "filled" to mapOf("current_password" to true, "new_password_fields" to 2L)), d.model.browserActions, fromBrowser = true)
         val ab = tool(d, "vulti_abort_rotation", mapOf("rotation_id" to late["rotation_id"]))
         assertEquals("aborted", ab["state"]); assertNotNull(ab["kept_for_review"])
         val st = d.await("kept for review") { s -> s.pending.any { it.password == lf["new"] } }
@@ -369,7 +1539,7 @@ class AgentRotationTest : LoopbackHarness() {
             return BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "shop.example"), d.model.browserActions, fromBrowser = true)["fill"] as JsonObject
         }
         fun filled(f: JsonObject, current: Boolean, new: Long) = BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to f["rotation"],
-            "filled" to mapOf("current_password" to current, "new_password_fields" to new)), d.model.browserActions)
+            "filled" to mapOf("current_password" to current, "new_password_fields" to new)), d.model.browserActions, fromBrowser = true)
         // A reset page's new boxes under a "login" arm, reported late: abort keeps it in Review.
         val rot = tool(d, "vulti_start_rotation", mapOf("login_id" to id))
         tool(d, "vulti_arm_fill", mapOf("rotation_id" to rot["rotation_id"], "form" to "login"))
@@ -392,7 +1562,7 @@ class AgentRotationTest : LoopbackHarness() {
         filled(cf, current = true, new = 0L)
         assertEquals("done", tool(d, "vulti_rotation_status", mapOf("rotation_id" to chk["rotation_id"]))["state"])
         BrowserRequests.handle(mapOf("type" to "agent-filled", "rotation" to cf["rotation"],
-            "filled" to mapOf("current_password" to true, "new_password_fields" to 0L, "after_submit" to mapOf("error_shown" to true))), d.model.browserActions)
+            "filled" to mapOf("current_password" to true, "new_password_fields" to 0L, "after_submit" to mapOf("error_shown" to true))), d.model.browserActions, fromBrowser = true)
         assertEquals(true, ((tool(d, "vulti_rotation_status", mapOf("rotation_id" to chk["rotation_id"]))["filled"] as Map<*, *>)["after_submit"] as Map<*, *>)["error_shown"])
         tool(d, "vulti_settle_pending", mapOf("pending_id" to p["pending_id"], "action" to "keep", "site_took_it" to true))
         assertEquals(f["new"], d.await("kept") { s -> login(s.entries, "shop.example")?.password == f["new"] }.let { login(it.entries, "shop.example")!!.password })
@@ -430,7 +1600,7 @@ class AgentRotationTest : LoopbackHarness() {
         // Left 15 minutes with no change form filled: dropped.
         tool(d, "vulti_start_rotation", mapOf("login_id" to id))
         d.await("pending") { it.pending.isNotEmpty() }
-        d.now.addAndGet(AgentRotations.ABANDON_MS + 1)
+        d.now.addAndGet(15 * 60_000L + 1)
         tool(d, "vulti_list_logins")
         assertTrue(d.await("dropped") { it.pending.isEmpty() }.pending.isEmpty())
         // End: one with no change form filled is dropped.
@@ -440,5 +1610,54 @@ class AgentRotationTest : LoopbackHarness() {
         assertNull(d.await("ended") { it.agentGrant == null }.agentGrant)
         assertTrue(d.await("dropped at end") { it.pending.isEmpty() }.pending.isEmpty())
         lockBoth(d, a)
+    }
+
+    private fun everyone(ask: AgentAsk) = ask.logins.map { it.id }.toSet()
+
+    /** A login the user let move is filled where it is, not on the site it left. */
+    @Test fun noFillOnASiteTheLoginHasLeft() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val u = Alone(d.model.unlockedVault!!, { AgentChoice(everyone(it), 30) }, { true })
+        u.ok("vulti_request_access", reason)
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        u.ok("vulti_set_site", id + ("url" to "new.example"))
+        u.ok("vulti_check_signin", id)
+        assertNull(u.agent.fill("shop.example"))
+        assertNotNull(u.agent.fill("new.example"))
+    }
+
+    /** A rotation's save is not the agent's once its login is not in the access. */
+    @Test fun aSaveOfALoginNoLongerAllowed() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.add("bank.example", "me", "password2")
+        val v = d.model.unlockedVault!!
+        fun id(site: String) = v.contents.entries.first { it.host == site }.id
+        val u = Alone(v, { AgentChoice(everyone(it), 30) })
+        u.ok("vulti_request_access", reason)
+        val rot = mapOf("rotation_id" to u.ok("vulti_start_rotation", mapOf("login_id" to id("bank.example")))["rotation_id"])
+        u.ok("vulti_arm_fill", rot + ("form" to "change"))
+        assertNotNull(u.agent.fill("bank.example"))
+        u.ok("vulti_abort_rotation", rot)
+        u.approve = { AgentChoice(setOf(id("shop.example")), 30) }
+        u.ok("vulti_request_access", reason)
+        assertEquals(0L, (u.ok("vulti_list_pending")["count"] as Number).toLong())
+        u.no("vulti_settle_pending", mapOf("pending_id" to v.contents.pending.single().record, "action" to "keep", "site_took_it" to true))
+    }
+
+    /** Aborted while its question was up: a yes does not arm it again. */
+    @Test fun anAbortedRotationIsNotArmedByALateYes() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val u = Alone(d.model.unlockedVault!!, { AgentChoice(everyone(it), 30) })
+        u.ok("vulti_request_access", reason)
+        val id = login(d.state.entries, "shop.example")!!.id
+        moved(d, id, "new.example")
+        val rot = mapOf("rotation_id" to u.ok("vulti_start_rotation", mapOf("login_id" to id))["rotation_id"])
+        // Another connection of the agent's, while the question waits.
+        u.confirm = { java.util.concurrent.CompletableFuture.supplyAsync { u.ok("vulti_abort_rotation", rot) }.get(); true }
+        assertEquals("That rotation is aborted.", u.no("vulti_arm_fill", rot + ("form" to "change")))
+        assertNull(u.agent.fill("new.example"))
     }
 }

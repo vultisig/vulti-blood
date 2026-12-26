@@ -204,7 +204,9 @@ object BrowserRequests {
      * [fromBrowser]: the relay that sent this was started by a browser
      * ([PeerCheck.fromBrowser]). Only then is an agent's fill answered: it
      * returns passwords with no user check, so a program that merely runs
-     * the relay gets "no fill" and the change stays armed.
+     * the relay gets "no fill" and the change stays armed. Nor does such a
+     * program say what was filled: Vulti keeps or drops a new password by it.
+     * Nor on which other site a login was used: that site joins the login's.
      */
     fun handle(req: JsonObject, actions: BrowserActions, fromBrowser: Boolean = false): JsonObject {
         fun fail(s: String): JsonObject = mapOf("ok" to false, "error" to s)
@@ -295,7 +297,7 @@ object BrowserRequests {
                 val after = (f["after_submit"] as? Map<*, *>)?.let {
                     AgentAfterSubmit(it["left_form"] as? Boolean ?: false, it["error_shown"] as? Boolean ?: false, it["asks_code"] as? Boolean ?: false)
                 }
-                actions.agentFilled(rotation, AgentFillReport(f["username"] as? Boolean ?: false, f["current_password"] as? Boolean ?: false,
+                if (fromBrowser) actions.agentFilled(rotation, AgentFillReport(f["username"] as? Boolean ?: false, f["current_password"] as? Boolean ?: false,
                     (f["new_password_fields"] as? Number)?.toInt() ?: 0, f["code"] as? Boolean ?: false,
                     (f["reason"] as? String)?.takeIf { it in AgentFillReport.REASONS }, after))
                 mapOf("ok" to true)
@@ -309,7 +311,7 @@ object BrowserRequests {
             }
             "used" -> {
                 val host = (req["host"] as? String)?.takeIf { it.isNotEmpty() } ?: return fail("missing host")
-                val on = (req["on"] as? String)?.takeIf { it.isNotEmpty() }
+                val on = (req["on"] as? String)?.takeIf { it.isNotEmpty() && fromBrowser }
                 // "added": the page's site is now one of the login's alternate sites (at the next unlock, when locked).
                 val username = req["username"] as? String ?: ""
                 val added = actions.used(host, username, on)

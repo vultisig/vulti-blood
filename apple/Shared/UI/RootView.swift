@@ -75,10 +75,8 @@ struct RootView: View {
             FileForm(model: model, draft: d, editing: nil, locked: true).vultiTheme()
         }
         #if os(macOS)
-        // An agent asks which logins it may change (AgentRotation.swift).
-        .sheet(item: Binding(get: { model.agentAsk }, set: { if $0 == nil && model.agentAsk != nil { model.answerAgent(nil) } })) {
-            AgentAccessSheet(model: model, ask: $0).vultiTheme()
-        }
+        // An agent asks which logins it may change, and before a new site (AgentRotation.swift).
+        .modifier(AgentSheets(model: model))
         #endif
         // Another device asks this one to sign with an SSH key (SPEC.md 6.31): locked or not.
         .sheet(item: Binding(get: { model.sshAsk }, set: { if $0 == nil, model.sshAsk != nil { model.answerSsh(.decline) } })) { ask in

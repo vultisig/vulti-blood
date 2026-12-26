@@ -25,4 +25,6 @@ object RustCore {
     val cards: Boolean = on
     /** Placing imported one-time codes (`code_import.rs`). */
     val codes: Boolean = on
+    /** The local agent's tools (`agent_tools.rs`). */
+    val agent: Boolean = on
 }

@@ -342,10 +342,10 @@ class PasswordImportTest {
         fun login(page: String?) = uniffi.vulti_ffi.Entry("p", "bank.example", "me", "pw", "", true, 1u, 1u, false, loginUrl = page)
         val token = login("https://login.bank.example/signin?session=S3CR3T&action=login#S3CR3T")
         assertEquals("https://login.bank.example/signin?action=login", com.vulti.engine.shownPage(token))
-        assertEquals("https://login.bank.example/signin?action=login", AgentRotations.logins(listOf(token), 1_000).single().changeUrl)
+        assertEquals("https://login.bank.example/signin?action=login", com.vulti.engine.agentPage(token))
         // Another site's page, or one that is no address: the login's own site.
         for (page in listOf("https://evil.example/S3CR3T", "javascript:S3CR3T", null))
-            assertEquals("https://bank.example/", AgentRotations.logins(listOf(login(page)), 1_000).single().changeUrl, "$page")
+            assertEquals("https://bank.example/", com.vulti.engine.agentPage(login(page)), "$page")
     }
 
     /** No password in any row, for want of the column or of values: the plan says so. */

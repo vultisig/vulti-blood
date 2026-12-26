@@ -215,11 +215,14 @@ class BrowserBridgeTest : LoopbackHarness() {
     @Test fun usedOnAnotherSite() {
         val f = Fake()
         assertEquals(mapOf("ok" to true, "added" to true),
-            BrowserRequests.handle(mapOf("type" to "used", "host" to "bank.com", "username" to "me", "on" to "other.example"), f))
+            BrowserRequests.handle(mapOf("type" to "used", "host" to "bank.com", "username" to "me", "on" to "other.example"), f, fromBrowser = true))
         assertEquals(mapOf("ok" to true),
-            BrowserRequests.handle(mapOf("type" to "used", "host" to "bank.com", "username" to "me", "on" to "refused.example"), f))
-        assertEquals(mapOf("ok" to true), BrowserRequests.handle(mapOf("type" to "used", "host" to "bank.com", "username" to "me", "on" to ""), f))
+            BrowserRequests.handle(mapOf("type" to "used", "host" to "bank.com", "username" to "me", "on" to "refused.example"), f, fromBrowser = true))
+        assertEquals(mapOf("ok" to true), BrowserRequests.handle(mapOf("type" to "used", "host" to "bank.com", "username" to "me", "on" to ""), f, fromBrowser = true))
         assertEquals(listOf("other.example", "refused.example"), f.usedOn)
+        // A program that started the relay itself adds none.
+        assertEquals(mapOf("ok" to true), BrowserRequests.handle(mapOf("type" to "used", "host" to "bank.com", "username" to "me", "on" to "evil.example"), f))
+        assertEquals(2, f.usedOn.size)
         // A login got on one of its alternate sites carries the site it is saved for.
         assertEquals("live.com", BrowserRequests.credential(Credential("aj", "pw", home = "live.com"))["site"])
         assertEquals(null, BrowserRequests.credential(Credential("aj", "pw"))["site"])

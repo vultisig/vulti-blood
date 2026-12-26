@@ -29,6 +29,7 @@
 //! * [`join_steps`] — the steps of a joining run, and the names sent in it.
 //! * [`card_scan`] — what a payment card's front says.
 //! * [`roster`] — when a device's pinned identity may change.
+//! * [`agent_tools`] — what an AI agent on this computer may do with the vault.
 //! * [`frost`] — the signing root: SSH keys that two devices sign with
 //!   together; [`ssh`] — the SSH formats, and what may be signed.
 //! * [`seal`] — the public-key sealing primitive the tiers build on.
@@ -36,6 +37,7 @@
 //! This code has NOT been independently audited.
 
 pub mod activity;
+pub mod agent_tools;
 pub mod backup;
 pub mod blob;
 pub mod card_scan;

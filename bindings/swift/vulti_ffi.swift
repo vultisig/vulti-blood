@@ -833,6 +833,409 @@ public func FfiConverterTypeActivityBox_lift(_ handle: UInt64) throws -> Activit
 
 
 /**
+ * One call under way. Dropped before its end, it stops where it is.
+ */
+public protocol AgentCallProtocol: AnyObject, Sendable {
+    
+    /**
+     * The first step is asked for with `Done`. `now`: Unix milliseconds.
+     */
+    func next(answer: AgentAnswer, now: UInt64)  -> AgentStep
+    
+}
+/**
+ * One call under way. Dropped before its end, it stops where it is.
+ */
+open class AgentCall: AgentCallProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_vulti_ffi_fn_clone_agentcall(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_vulti_ffi_fn_free_agentcall(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * The first step is asked for with `Done`. `now`: Unix milliseconds.
+     */
+open func next(answer: AgentAnswer, now: UInt64) -> AgentStep  {
+    return try!  FfiConverterTypeAgentStep_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vulti_ffi_fn_method_agentcall_next(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeAgentAnswer_lower(answer),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAgentCall: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = AgentCall
+
+    public static func lift(_ handle: UInt64) throws -> AgentCall {
+        return AgentCall(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: AgentCall) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AgentCall {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: AgentCall, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAgentCall_lift(_ handle: UInt64) throws -> AgentCall {
+    return try FfiConverterTypeAgentCall.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeAgentCall_lower(_ value: AgentCall) -> UInt64 {
+    return FfiConverterTypeAgentCall.lower(value)
+}
+
+
+
+
+
+
+/**
+ * The tools, and all they remember.
+ */
+public protocol AgentToolsProtocol: AnyObject, Sendable {
+    
+    func access()  -> AgentToolAccess?
+    
+    /**
+     * The user ends the access.
+     */
+    func end()  -> AgentCall
+    
+    /**
+     * A page on `host` has a password form.
+     */
+    func fill(host: String)  -> AgentCall
+    
+    /**
+     * The extension says what it filled. `now`: Unix milliseconds.
+     */
+    func filled(rotation: String, report: AgentToolReport, now: UInt64) 
+    
+    /**
+     * One frame from the agent.
+     */
+    func frame(body: Data)  -> AgentCall
+    
+    func kept()  -> AgentToolKept?
+    
+    /**
+     * The vault locked: the rotations' passwords are wiped.
+     */
+    func locked() 
+    
+    /**
+     * Takes on an access kept before a restart; `false` when it is over, or
+     * from a version that did not keep the logins' sites.
+     */
+    func restore(kept: AgentToolKept, now: UInt64)  -> Bool
+    
+    /**
+     * Whether the access or a rotation changed since this was last asked.
+     */
+    func takeChanged()  -> Bool
+    
+}
+/**
+ * The tools, and all they remember.
+ */
+open class AgentTools: AgentToolsProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_vulti_ffi_fn_clone_agenttools(self.handle, $0) }
+    }
+    /**
+     * `version`: the app's, for `initialize`.
+     */
+public convenience init(version: String) {
+    let handle =
+        try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vulti_ffi_fn_constructor_agenttools_new(
+        FfiConverterString.lower(version),uniffiCallStatus
+    )
+}
+    self.init(unsafeFromHandle: handle)
+}
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_vulti_ffi_fn_free_agenttools(handle, $0) }
+    }
+
+    
+
+    
+open func access() -> AgentToolAccess?  {
+    return try!  FfiConverterOptionTypeAgentToolAccess.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vulti_ffi_fn_method_agenttools_access(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The user ends the access.
+     */
+open func end() -> AgentCall  {
+    return try!  FfiConverterTypeAgentCall_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vulti_ffi_fn_method_agenttools_end(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * A page on `host` has a password form.
+     */
+open func fill(host: String) -> AgentCall  {
+    return try!  FfiConverterTypeAgentCall_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vulti_ffi_fn_method_agenttools_fill(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(host),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The extension says what it filled. `now`: Unix milliseconds.
+     */
+open func filled(rotation: String, report: AgentToolReport, now: UInt64)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vulti_ffi_fn_method_agenttools_filled(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(rotation),
+        FfiConverterTypeAgentToolReport_lower(report),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+}
+}
+    
+    /**
+     * One frame from the agent.
+     */
+open func frame(body: Data) -> AgentCall  {
+    return try!  FfiConverterTypeAgentCall_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vulti_ffi_fn_method_agenttools_frame(
+            self.uniffiCloneHandle(),
+        FfiConverterData.lower(body),uniffiCallStatus
+    )
+})
+}
+    
+open func kept() -> AgentToolKept?  {
+    return try!  FfiConverterOptionTypeAgentToolKept.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vulti_ffi_fn_method_agenttools_kept(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The vault locked: the rotations' passwords are wiped.
+     */
+open func locked()  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vulti_ffi_fn_method_agenttools_locked(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+}
+}
+    
+    /**
+     * Takes on an access kept before a restart; `false` when it is over, or
+     * from a version that did not keep the logins' sites.
+     */
+open func restore(kept: AgentToolKept, now: UInt64) -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vulti_ffi_fn_method_agenttools_restore(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeAgentToolKept_lower(kept),
+        FfiConverterUInt64.lower(now),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Whether the access or a rotation changed since this was last asked.
+     */
+open func takeChanged() -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_vulti_ffi_fn_method_agenttools_take_changed(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAgentTools: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = AgentTools
+
+    public static func lift(_ handle: UInt64) throws -> AgentTools {
+        return AgentTools(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: AgentTools) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AgentTools {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: AgentTools, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAgentTools_lift(_ handle: UInt64) throws -> AgentTools {
+    return try FfiConverterTypeAgentTools.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeAgentTools_lower(_ value: AgentTools) -> UInt64 {
+    return FfiConverterTypeAgentTools.lower(value)
+}
+
+
+
+
+
+
+/**
  * Implemented by the app on top of the Secure Enclave (Apple) or the
  * hardware Keystore (Android).
  *
@@ -6277,6 +6680,457 @@ public func FfiConverterTypeActivityEvent_lift(_ buf: RustBuffer) throws -> Acti
 #endif
 @Sendable public func FfiConverterTypeActivityEvent_lower(_ value: ActivityEvent) -> RustBuffer {
     return FfiConverterTypeActivityEvent.lower(value)
+}
+
+
+/**
+ * The access there is.
+ */
+public struct AgentToolAccess: Equatable, Hashable {
+    /**
+     * Unix milliseconds.
+     */
+    public var until: UInt64
+    public var ids: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * Unix milliseconds.
+         */until: UInt64, ids: [String]) {
+        self.until = until
+        self.ids = ids
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension AgentToolAccess: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAgentToolAccess: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AgentToolAccess {
+        return
+            try AgentToolAccess(
+                until: FfiConverterUInt64.read(from: &buf), 
+                ids: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AgentToolAccess, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.until, into: &buf)
+        FfiConverterSequenceString.write(value.ids, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAgentToolAccess_lift(_ buf: RustBuffer) throws -> AgentToolAccess {
+    return try FfiConverterTypeAgentToolAccess.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeAgentToolAccess_lower(_ value: AgentToolAccess) -> RustBuffer {
+    return FfiConverterTypeAgentToolAccess.lower(value)
+}
+
+
+public struct AgentToolAfter: Equatable, Hashable {
+    public var leftForm: Bool
+    public var errorShown: Bool
+    public var asksCode: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(leftForm: Bool, errorShown: Bool, asksCode: Bool) {
+        self.leftForm = leftForm
+        self.errorShown = errorShown
+        self.asksCode = asksCode
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension AgentToolAfter: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAgentToolAfter: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AgentToolAfter {
+        return
+            try AgentToolAfter(
+                leftForm: FfiConverterBool.read(from: &buf), 
+                errorShown: FfiConverterBool.read(from: &buf), 
+                asksCode: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AgentToolAfter, into buf: inout [UInt8]) {
+        FfiConverterBool.write(value.leftForm, into: &buf)
+        FfiConverterBool.write(value.errorShown, into: &buf)
+        FfiConverterBool.write(value.asksCode, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAgentToolAfter_lift(_ buf: RustBuffer) throws -> AgentToolAfter {
+    return try FfiConverterTypeAgentToolAfter.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeAgentToolAfter_lower(_ value: AgentToolAfter) -> RustBuffer {
+    return FfiConverterTypeAgentToolAfter.lower(value)
+}
+
+
+/**
+ * The access, to keep over a restart where only the app can read. No password.
+ */
+public struct AgentToolKept: Equatable, Hashable {
+    public var until: UInt64
+    public var vault: Data
+    public var made: [String]
+    public var logins: [AgentToolKeptLogin]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(until: UInt64, vault: Data, made: [String], logins: [AgentToolKeptLogin]) {
+        self.until = until
+        self.vault = vault
+        self.made = made
+        self.logins = logins
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension AgentToolKept: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAgentToolKept: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AgentToolKept {
+        return
+            try AgentToolKept(
+                until: FfiConverterUInt64.read(from: &buf), 
+                vault: FfiConverterData.read(from: &buf), 
+                made: FfiConverterSequenceString.read(from: &buf), 
+                logins: FfiConverterSequenceTypeAgentToolKeptLogin.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AgentToolKept, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.until, into: &buf)
+        FfiConverterData.write(value.vault, into: &buf)
+        FfiConverterSequenceString.write(value.made, into: &buf)
+        FfiConverterSequenceTypeAgentToolKeptLogin.write(value.logins, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAgentToolKept_lift(_ buf: RustBuffer) throws -> AgentToolKept {
+    return try FfiConverterTypeAgentToolKept.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeAgentToolKept_lower(_ value: AgentToolKept) -> RustBuffer {
+    return FfiConverterTypeAgentToolKept.lower(value)
+}
+
+
+/**
+ * A login of it, as it was when the user allowed it.
+ */
+public struct AgentToolKeptLogin: Equatable, Hashable {
+    public var id: String
+    public var site: String
+    public var username: String
+    public var sites: [String]
+    public var confirmed: [String]
+    public var refused: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: String, site: String, username: String, sites: [String], confirmed: [String], refused: [String]) {
+        self.id = id
+        self.site = site
+        self.username = username
+        self.sites = sites
+        self.confirmed = confirmed
+        self.refused = refused
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension AgentToolKeptLogin: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAgentToolKeptLogin: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AgentToolKeptLogin {
+        return
+            try AgentToolKeptLogin(
+                id: FfiConverterString.read(from: &buf), 
+                site: FfiConverterString.read(from: &buf), 
+                username: FfiConverterString.read(from: &buf), 
+                sites: FfiConverterSequenceString.read(from: &buf), 
+                confirmed: FfiConverterSequenceString.read(from: &buf), 
+                refused: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AgentToolKeptLogin, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.id, into: &buf)
+        FfiConverterString.write(value.site, into: &buf)
+        FfiConverterString.write(value.username, into: &buf)
+        FfiConverterSequenceString.write(value.sites, into: &buf)
+        FfiConverterSequenceString.write(value.confirmed, into: &buf)
+        FfiConverterSequenceString.write(value.refused, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAgentToolKeptLogin_lift(_ buf: RustBuffer) throws -> AgentToolKeptLogin {
+    return try FfiConverterTypeAgentToolKeptLogin.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeAgentToolKeptLogin_lower(_ value: AgentToolKeptLogin) -> RustBuffer {
+    return FfiConverterTypeAgentToolKeptLogin.lower(value)
+}
+
+
+/**
+ * A login as the agent sees it: no password.
+ */
+public struct AgentToolLogin: Equatable, Hashable {
+    public var id: String
+    public var site: String
+    public var username: String
+    /**
+     * Days since the login last changed.
+     */
+    public var ageDays: UInt32
+    public var weak: Bool
+    public var reused: Bool
+    public var old: Bool
+    public var startUrl: String?
+    public var secondFactor: SecondFactor?
+    public var label: String
+    public var notes: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: String, site: String, username: String, 
+        /**
+         * Days since the login last changed.
+         */ageDays: UInt32, weak: Bool, reused: Bool, old: Bool, startUrl: String?, secondFactor: SecondFactor?, label: String, notes: String) {
+        self.id = id
+        self.site = site
+        self.username = username
+        self.ageDays = ageDays
+        self.weak = weak
+        self.reused = reused
+        self.old = old
+        self.startUrl = startUrl
+        self.secondFactor = secondFactor
+        self.label = label
+        self.notes = notes
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension AgentToolLogin: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAgentToolLogin: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AgentToolLogin {
+        return
+            try AgentToolLogin(
+                id: FfiConverterString.read(from: &buf), 
+                site: FfiConverterString.read(from: &buf), 
+                username: FfiConverterString.read(from: &buf), 
+                ageDays: FfiConverterUInt32.read(from: &buf), 
+                weak: FfiConverterBool.read(from: &buf), 
+                reused: FfiConverterBool.read(from: &buf), 
+                old: FfiConverterBool.read(from: &buf), 
+                startUrl: FfiConverterOptionString.read(from: &buf), 
+                secondFactor: FfiConverterOptionTypeSecondFactor.read(from: &buf), 
+                label: FfiConverterString.read(from: &buf), 
+                notes: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AgentToolLogin, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.id, into: &buf)
+        FfiConverterString.write(value.site, into: &buf)
+        FfiConverterString.write(value.username, into: &buf)
+        FfiConverterUInt32.write(value.ageDays, into: &buf)
+        FfiConverterBool.write(value.weak, into: &buf)
+        FfiConverterBool.write(value.reused, into: &buf)
+        FfiConverterBool.write(value.old, into: &buf)
+        FfiConverterOptionString.write(value.startUrl, into: &buf)
+        FfiConverterOptionTypeSecondFactor.write(value.secondFactor, into: &buf)
+        FfiConverterString.write(value.label, into: &buf)
+        FfiConverterString.write(value.notes, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAgentToolLogin_lift(_ buf: RustBuffer) throws -> AgentToolLogin {
+    return try FfiConverterTypeAgentToolLogin.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeAgentToolLogin_lower(_ value: AgentToolLogin) -> RustBuffer {
+    return FfiConverterTypeAgentToolLogin.lower(value)
+}
+
+
+/**
+ * What the extension says it filled: which fields, nothing typed.
+ */
+public struct AgentToolReport: Equatable, Hashable {
+    public var username: Bool
+    public var current: Bool
+    /**
+     * New-password fields filled.
+     */
+    public var new: UInt32
+    public var code: Bool
+    /**
+     * Why nothing was filled; a word Vulti does not know is dropped.
+     */
+    public var reason: String?
+    /**
+     * What the page did once the form was sent: it left, it showed an error,
+     * it asks for a code.
+     */
+    public var after: AgentToolAfter?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(username: Bool, current: Bool, 
+        /**
+         * New-password fields filled.
+         */new: UInt32, code: Bool, 
+        /**
+         * Why nothing was filled; a word Vulti does not know is dropped.
+         */reason: String?, 
+        /**
+         * What the page did once the form was sent: it left, it showed an error,
+         * it asks for a code.
+         */after: AgentToolAfter?) {
+        self.username = username
+        self.current = current
+        self.new = new
+        self.code = code
+        self.reason = reason
+        self.after = after
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension AgentToolReport: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAgentToolReport: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AgentToolReport {
+        return
+            try AgentToolReport(
+                username: FfiConverterBool.read(from: &buf), 
+                current: FfiConverterBool.read(from: &buf), 
+                new: FfiConverterUInt32.read(from: &buf), 
+                code: FfiConverterBool.read(from: &buf), 
+                reason: FfiConverterOptionString.read(from: &buf), 
+                after: FfiConverterOptionTypeAgentToolAfter.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AgentToolReport, into buf: inout [UInt8]) {
+        FfiConverterBool.write(value.username, into: &buf)
+        FfiConverterBool.write(value.current, into: &buf)
+        FfiConverterUInt32.write(value.new, into: &buf)
+        FfiConverterBool.write(value.code, into: &buf)
+        FfiConverterOptionString.write(value.reason, into: &buf)
+        FfiConverterOptionTypeAgentToolAfter.write(value.after, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAgentToolReport_lift(_ buf: RustBuffer) throws -> AgentToolReport {
+    return try FfiConverterTypeAgentToolReport.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeAgentToolReport_lower(_ value: AgentToolReport) -> RustBuffer {
+    return FfiConverterTypeAgentToolReport.lower(value)
 }
 
 
@@ -13900,6 +14754,348 @@ public func FfiConverterTypeVaultContents_lift(_ buf: RustBuffer) throws -> Vaul
 
 
 /**
+ * What came of a step.
+ */
+
+public enum AgentAnswer: Equatable, Hashable {
+    
+    /**
+     * `session` is another number for each unlock; `vault` what the app tells
+     * one vault from another by.
+     */
+    case vault(session: UInt64, vault: Data, entries: [Entry], pending: [PendingSave]
+    )
+    case locked
+    /**
+     * These logins, for this long; none picked is a no.
+     */
+    case choice(ids: [String], minutes: UInt32
+    )
+    /**
+     * Yes, no, or (none) no answer.
+     */
+    case confirmed(yes: Bool?
+    )
+    case password(password: String
+    )
+    case done
+    /**
+     * It could not be done.
+     */
+    case failed
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension AgentAnswer: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAgentAnswer: FfiConverterRustBuffer {
+    typealias SwiftType = AgentAnswer
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AgentAnswer {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .vault(session: try FfiConverterUInt64.read(from: &buf), vault: try FfiConverterData.read(from: &buf), entries: try FfiConverterSequenceTypeEntry.read(from: &buf), pending: try FfiConverterSequenceTypePendingSave.read(from: &buf)
+        )
+        
+        case 2: return .locked
+        
+        case 3: return .choice(ids: try FfiConverterSequenceString.read(from: &buf), minutes: try FfiConverterUInt32.read(from: &buf)
+        )
+        
+        case 4: return .confirmed(yes: try FfiConverterOptionBool.read(from: &buf)
+        )
+        
+        case 5: return .password(password: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 6: return .done
+        
+        case 7: return .failed
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: AgentAnswer, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .vault(session,vault,entries,pending):
+            writeInt(&buf, Int32(1))
+            FfiConverterUInt64.write(session, into: &buf)
+            FfiConverterData.write(vault, into: &buf)
+            FfiConverterSequenceTypeEntry.write(entries, into: &buf)
+            FfiConverterSequenceTypePendingSave.write(pending, into: &buf)
+            
+        
+        case .locked:
+            writeInt(&buf, Int32(2))
+        
+        
+        case let .choice(ids,minutes):
+            writeInt(&buf, Int32(3))
+            FfiConverterSequenceString.write(ids, into: &buf)
+            FfiConverterUInt32.write(minutes, into: &buf)
+            
+        
+        case let .confirmed(yes):
+            writeInt(&buf, Int32(4))
+            FfiConverterOptionBool.write(yes, into: &buf)
+            
+        
+        case let .password(password):
+            writeInt(&buf, Int32(5))
+            FfiConverterString.write(password, into: &buf)
+            
+        
+        case .done:
+            writeInt(&buf, Int32(6))
+        
+        
+        case .failed:
+            writeInt(&buf, Int32(7))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAgentAnswer_lift(_ buf: RustBuffer) throws -> AgentAnswer {
+    return try FfiConverterTypeAgentAnswer.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeAgentAnswer_lower(_ value: AgentAnswer) -> RustBuffer {
+    return FfiConverterTypeAgentAnswer.lower(value)
+}
+
+
+
+/**
+ * What the app does next.
+ */
+
+public enum AgentStep: Equatable, Hashable {
+    
+    /**
+     * Read the vault: `Vault`, or `Locked`.
+     */
+    case read
+    /**
+     * Ask the user which logins the agent may change, these to start with:
+     * `Choice`.
+     */
+    case ask(reason: String, logins: [AgentToolLogin], suggested: [String]
+    )
+    /**
+     * Ask the user, in the app's own window, whether a login may be filled
+     * on a site it did not have when they gave the access: `Confirmed`. The
+     * names are those the user knew then.
+     */
+    case confirm(username: String, oldSite: String, newSite: String
+    )
+    /**
+     * Make a password: random characters, or words in the app's own style.
+     * The app has its own least, most and usual length: `Password`.
+     */
+    case newPassword(characters: Bool, length: UInt32?, symbols: Bool
+    )
+    /**
+     * Seal this as a proposal: `Vault`, as it is after.
+     */
+    case propose(entry: Entry
+    )
+    /**
+     * Save this entry: `Done`.
+     */
+    case save(entry: Entry
+    )
+    /**
+     * Settle a pending save, as this login's password or (none) thrown away:
+     * `Done`.
+     */
+    case resolve(record: String, keepFor: String?
+    )
+    /**
+     * The end of a frame: the reply, empty for none.
+     */
+    case reply(frame: Data
+    )
+    /**
+     * The end of a page's question: nothing goes into its form.
+     */
+    case noFill
+    /**
+     * The end of a page's question: what goes into its form.
+     */
+    case fill(rotation: String, 
+        /**
+         * A change-password form, or else a sign-in.
+         */change: Bool, username: String, current: String, new: String, code: String?
+    )
+    /**
+     * The end of anything else.
+     */
+    case done
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension AgentStep: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAgentStep: FfiConverterRustBuffer {
+    typealias SwiftType = AgentStep
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AgentStep {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .read
+        
+        case 2: return .ask(reason: try FfiConverterString.read(from: &buf), logins: try FfiConverterSequenceTypeAgentToolLogin.read(from: &buf), suggested: try FfiConverterSequenceString.read(from: &buf)
+        )
+        
+        case 3: return .confirm(username: try FfiConverterString.read(from: &buf), oldSite: try FfiConverterString.read(from: &buf), newSite: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 4: return .newPassword(characters: try FfiConverterBool.read(from: &buf), length: try FfiConverterOptionUInt32.read(from: &buf), symbols: try FfiConverterBool.read(from: &buf)
+        )
+        
+        case 5: return .propose(entry: try FfiConverterTypeEntry.read(from: &buf)
+        )
+        
+        case 6: return .save(entry: try FfiConverterTypeEntry.read(from: &buf)
+        )
+        
+        case 7: return .resolve(record: try FfiConverterString.read(from: &buf), keepFor: try FfiConverterOptionString.read(from: &buf)
+        )
+        
+        case 8: return .reply(frame: try FfiConverterData.read(from: &buf)
+        )
+        
+        case 9: return .noFill
+        
+        case 10: return .fill(rotation: try FfiConverterString.read(from: &buf), change: try FfiConverterBool.read(from: &buf), username: try FfiConverterString.read(from: &buf), current: try FfiConverterString.read(from: &buf), new: try FfiConverterString.read(from: &buf), code: try FfiConverterOptionString.read(from: &buf)
+        )
+        
+        case 11: return .done
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: AgentStep, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .read:
+            writeInt(&buf, Int32(1))
+        
+        
+        case let .ask(reason,logins,suggested):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(reason, into: &buf)
+            FfiConverterSequenceTypeAgentToolLogin.write(logins, into: &buf)
+            FfiConverterSequenceString.write(suggested, into: &buf)
+            
+        
+        case let .confirm(username,oldSite,newSite):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(username, into: &buf)
+            FfiConverterString.write(oldSite, into: &buf)
+            FfiConverterString.write(newSite, into: &buf)
+            
+        
+        case let .newPassword(characters,length,symbols):
+            writeInt(&buf, Int32(4))
+            FfiConverterBool.write(characters, into: &buf)
+            FfiConverterOptionUInt32.write(length, into: &buf)
+            FfiConverterBool.write(symbols, into: &buf)
+            
+        
+        case let .propose(entry):
+            writeInt(&buf, Int32(5))
+            FfiConverterTypeEntry.write(entry, into: &buf)
+            
+        
+        case let .save(entry):
+            writeInt(&buf, Int32(6))
+            FfiConverterTypeEntry.write(entry, into: &buf)
+            
+        
+        case let .resolve(record,keepFor):
+            writeInt(&buf, Int32(7))
+            FfiConverterString.write(record, into: &buf)
+            FfiConverterOptionString.write(keepFor, into: &buf)
+            
+        
+        case let .reply(frame):
+            writeInt(&buf, Int32(8))
+            FfiConverterData.write(frame, into: &buf)
+            
+        
+        case .noFill:
+            writeInt(&buf, Int32(9))
+        
+        
+        case let .fill(rotation,change,username,current,new,code):
+            writeInt(&buf, Int32(10))
+            FfiConverterString.write(rotation, into: &buf)
+            FfiConverterBool.write(change, into: &buf)
+            FfiConverterString.write(username, into: &buf)
+            FfiConverterString.write(current, into: &buf)
+            FfiConverterString.write(new, into: &buf)
+            FfiConverterOptionString.write(code, into: &buf)
+            
+        
+        case .done:
+            writeInt(&buf, Int32(11))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAgentStep_lift(_ buf: RustBuffer) throws -> AgentStep {
+    return try FfiConverterTypeAgentStep.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeAgentStep_lower(_ value: AgentStep) -> RustBuffer {
+    return FfiConverterTypeAgentStep.lower(value)
+}
+
+
+
+/**
  * What an import does with one code.
  */
 
@@ -16035,6 +17231,30 @@ fileprivate struct FfiConverterOptionDouble: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionBool: FfiConverterRustBuffer {
+    typealias SwiftType = Bool?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterBool.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterBool.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
     typealias SwiftType = String?
 
@@ -16123,6 +17343,78 @@ fileprivate struct FfiConverterOptionTypeIndexPick: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeIndexPick.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeAgentToolAccess: FfiConverterRustBuffer {
+    typealias SwiftType = AgentToolAccess?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeAgentToolAccess.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeAgentToolAccess.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeAgentToolAfter: FfiConverterRustBuffer {
+    typealias SwiftType = AgentToolAfter?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeAgentToolAfter.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeAgentToolAfter.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeAgentToolKept: FfiConverterRustBuffer {
+    typealias SwiftType = AgentToolKept?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeAgentToolKept.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeAgentToolKept.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -16680,6 +17972,56 @@ fileprivate struct FfiConverterSequenceTypeActivityEvent: FfiConverterRustBuffer
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeActivityEvent.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeAgentToolKeptLogin: FfiConverterRustBuffer {
+    typealias SwiftType = [AgentToolKeptLogin]
+
+    public static func write(_ value: [AgentToolKeptLogin], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeAgentToolKeptLogin.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [AgentToolKeptLogin] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [AgentToolKeptLogin]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeAgentToolKeptLogin.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeAgentToolLogin: FfiConverterRustBuffer {
+    typealias SwiftType = [AgentToolLogin]
+
+    public static func write(_ value: [AgentToolLogin], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeAgentToolLogin.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [AgentToolLogin] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [AgentToolLogin]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeAgentToolLogin.read(from: &buf))
         }
         return seq
     }
@@ -21482,6 +22824,36 @@ private let initializationResult: InitializationResult = {
     if (uniffi_vulti_ffi_checksum_method_vaultslot_tag() != 42094) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_vulti_ffi_checksum_method_agentcall_next() != 53261) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_vulti_ffi_checksum_method_agenttools_access() != 33570) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_vulti_ffi_checksum_method_agenttools_end() != 11494) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_vulti_ffi_checksum_method_agenttools_fill() != 20633) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_vulti_ffi_checksum_method_agenttools_filled() != 51816) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_vulti_ffi_checksum_method_agenttools_frame() != 43643) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_vulti_ffi_checksum_method_agenttools_kept() != 1449) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_vulti_ffi_checksum_method_agenttools_locked() != 29199) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_vulti_ffi_checksum_method_agenttools_restore() != 32401) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_vulti_ffi_checksum_method_agenttools_take_changed() != 33500) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_vulti_ffi_checksum_method_entryindex_count() != 49587) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -21606,6 +22978,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_vulti_ffi_checksum_constructor_vaultslot_derive() != 56136) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_vulti_ffi_checksum_constructor_agenttools_new() != 44263) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_vulti_ffi_checksum_constructor_entryindex_new() != 20925) {

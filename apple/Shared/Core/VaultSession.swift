@@ -21,11 +21,24 @@ final class ClosedFlag: @unchecked Sendable {
     func set() { lock.withLock { closed = true } }
 }
 
+/// How many vaults were unlocked since the app started.
+private enum Unlocks {
+    private static let lock = NSLock()
+    private static var count: UInt64 = 0
+    static func next() -> UInt64 { lock.withLock { count += 1; return count } }
+}
+
+/// What was to be saved over has changed since it was read, by the user or by
+/// a sync: nothing was saved.
+struct ChangedMeanwhile: Error {}
+
 actor VaultSession {
     /// Set at lock: the follow-up work still queued (activity, decoy,
     /// shares) must not write the slot any more, or it could put back what
     /// a later Add device or rename wrote.
     nonisolated let closed = ClosedFlag()
+    /// Another number for each unlock.
+    nonisolated let unlock = Unlocks.next()
     nonisolated let stored: StoredVault
     nonisolated let unlocked: UnlockedVault
     private let store: VaultStore?
@@ -560,8 +573,18 @@ actor VaultSession {
         return files.count
     }
 
-    @discardableResult func save(_ entry: Entry) throws -> VaultContents {
-        try mutate { try VaultOps.save(entry, $0, $1, store: $2) }
+    /// `read`: only if that is still what the vault has, else
+    /// `ChangedMeanwhile` and nothing is saved. An edit saves the whole login
+    /// as it was read, and would undo what the user or a sync has changed
+    /// since. Nothing else runs in here between the two.
+    @discardableResult func save(_ entry: Entry, over read: Entry? = nil) throws -> VaultContents {
+        if let read {
+            // What a link took and has not settled, from a copy of the log as in `open`.
+            let now = takenFrom == nil ? contents
+                : try unlocked.reconcile(vault: stored.vault, log: try VaultLog.fromBytes(bytes: try stored.log.toBytes()), now: VaultOps.now())
+            guard now.entries.first(where: { $0.id == read.id }) == read else { throw ChangedMeanwhile() }
+        }
+        return try mutate { try VaultOps.save(entry, $0, $1, store: $2) }
     }
 
     @discardableResult func saveAll(_ entries: [Entry]) throws -> VaultContents {

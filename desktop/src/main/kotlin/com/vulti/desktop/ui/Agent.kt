@@ -21,7 +21,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -33,11 +35,13 @@ import androidx.compose.ui.unit.dp
 import com.vulti.desktop.core.AgentAsk
 import com.vulti.desktop.core.AgentGrantLine
 import com.vulti.desktop.core.AgentLogin
+import com.vulti.desktop.core.AgentNewSite
 import com.vulti.desktop.core.DesktopActions
 import java.text.DateFormat
 import java.util.Date
 import com.vulti.engine.tr
 import com.vulti.engine.trn
+import kotlinx.coroutines.delay
 
 /** The times the sheet offers, in minutes. */
 private val AGENT_MINUTES = listOf(60, 1440, 10080)
@@ -89,8 +93,38 @@ fun AgentAccessSheet(ask: AgentAsk, a: DesktopActions, lastMinutes: Int = 60) = 
             Spacer(Modifier.width(12.dp))
             Text(tr("{0} of {1}", chosen.size, ask.logins.size), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Primary(tr("Allow"), { a.answerAgent(chosen, AGENT_MINUTES[time]) }, Modifier.testTag("agentAllow"), enabled = chosen.isNotEmpty())
+        Allow(ask, "agentAllow", enabled = chosen.isNotEmpty()) { a.answerAgent(chosen, AGENT_MINUTES[time]) }
         Secondary(tr("Cancel"), { a.declineAgent() })
+    }
+}
+
+/** How long an agent's question is on the screen before Allow can be pressed. */
+const val ALLOW_AFTER_MS = 1_000L
+
+/**
+ * Allow, once [ask] has been on the screen for a moment. The agent chooses when a question comes up: a click already on
+ * its way to something else, or the second half of a double click on the question before, is not a yes. Nor is a press
+ * begun before that and let go of after it: what can be pressed is another button than the grey one.
+ */
+@Composable
+private fun Allow(ask: Any, tag: String, enabled: Boolean = true, allow: () -> Unit) {
+    var seen by remember(ask) { mutableStateOf(false) }
+    LaunchedEffect(ask) { delay(ALLOW_AFTER_MS); seen = true }
+    key(ask, seen) { Primary(tr("Allow"), allow, Modifier.testTag(tag), enabled = seen && enabled) }
+}
+
+/** Before the first fill on a site the login did not have when the user gave the access: which login, and where its password would go. */
+@Composable
+fun AgentNewSiteSheet(ask: AgentNewSite, a: DesktopActions) = Overlay({ a.answerAgentSite(ask, null) }, width = 440.dp) {
+    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp).testTag("agentNewSite"),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(tr("Let the agent use this login on a new site?"), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(ask.newSite, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
+        val login = listOf(ask.oldSite, ask.username).filter { it.isNotEmpty() }.joinToString(" · ")
+        Text(tr("The agent wants to use {0} on {1}. Its password would go there, and if the login moves there, your own Get and AutoFill go there too. Allow it only if you know that the new site belongs to the same service.", login, ask.newSite),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Allow(ask, "agentSiteAllow") { a.answerAgentSite(ask, true) }
+        Secondary(tr("Decline"), { a.answerAgentSite(ask, false) }, Modifier.testTag("agentSiteDecline"))
     }
 }
 

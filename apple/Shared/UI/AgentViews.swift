@@ -10,6 +10,9 @@ struct AgentAccessSheet: View {
     /// The time picked last time (a week, usually, for a long cleanup).
     @AppStorage("agentGrantMinutes") private var minutes = 60
     @State private var filter = ""
+    /// The question that has been on the screen for a moment: see
+    /// `AgentNewSiteSheet`.
+    @State private var seen: UUID?
 
     init(model: AppModel, ask: AgentAsk) {
         self.model = model
@@ -87,9 +90,10 @@ struct AgentAccessSheet: View {
                 Text(tr("{0} of {1}", chosen.count, ask.logins.count)).foregroundStyle(Palette.onSurfaceVariant)
             }
             VStack(spacing: 4) {
+                // Not what Return does: the app comes to the front when the
+                // agent asks, over whatever the user is typing.
                 Primary(tr("Allow")) { model.answerAgent(AgentChoice(ids: chosen, minutes: minutes)) }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(chosen.isEmpty)
+                    .disabled(chosen.isEmpty || seen != ask.id)
                 Quiet(tr("Cancel")) { model.answerAgent(nil) }
                     .keyboardShortcut(.cancelAction)
             }
@@ -98,10 +102,74 @@ struct AgentAccessSheet: View {
         .padding(.horizontal, Self.margin)
         .background(Palette.surface)
         .frame(width: 480, height: 640)
+        .task(id: ask.id) {
+            guard (try? await Task.sleep(nanoseconds: 1_000_000_000)) != nil else { return }
+            seen = ask.id
+        }
     }
 
     static func flags(_ l: AgentLogin) -> [String] {
         (l.weak ? [tr("weak")] : []) + (l.reused ? [tr("reused")] : []) + (l.old ? [trn(l.ageDays, "{0} days old")] : [])
+    }
+}
+
+/// What an agent asks the user.
+struct AgentSheets: ViewModifier {
+    @ObservedObject var model: AppModel
+
+    func body(content: Content) -> some View {
+        // Closing the sheet answers the question it shows, not one after it.
+        let shown = model.agentNewSite
+        return content
+            .sheet(item: Binding(get: { model.agentAsk }, set: { if $0 == nil && model.agentAsk != nil { model.answerAgent(nil) } })) {
+                AgentAccessSheet(model: model, ask: $0).vultiTheme()
+            }
+            .sheet(item: Binding(get: { model.agentNewSite }, set: { if $0 == nil, let shown { model.answerAgentSite(shown, nil) } })) {
+                AgentNewSiteSheet(model: model, ask: $0).vultiTheme()
+            }
+    }
+}
+
+/// Before the first fill on a site the login did not have when the user gave
+/// the access: which login, and where its password would go.
+struct AgentNewSiteSheet: View {
+    @ObservedObject var model: AppModel
+    let ask: AgentNewSite
+    /// The question that has been on the screen for a moment. The agent
+    /// chooses when one comes up: a click already on its way to something
+    /// else, or the second half of a double click on the question before, is
+    /// not a yes.
+    @State private var seen: UUID?
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text(tr("Let the agent use this login on a new site?"))
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(Palette.onSurface)
+            Text(ask.newSite)
+                .font(.headline)
+                .foregroundStyle(Palette.primary)
+            Text(tr("The agent wants to use {0} on {1}. Its password would go there, and if the login moves there, your own Get and AutoFill go there too. Allow it only if you know that the new site belongs to the same service.",
+                    [ask.oldSite, ask.username].filter { !$0.isEmpty }.joined(separator: " · "), ask.newSite))
+                .font(.callout)
+                .foregroundStyle(Palette.onSurfaceVariant)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 4) {
+                // Not what Return does: a password goes out with it.
+                Primary(tr("Allow")) { model.answerAgentSite(ask, true) }
+                    .disabled(seen != ask.id)
+                Quiet(tr("Decline")) { model.answerAgentSite(ask, false) }
+                    .keyboardShortcut(.cancelAction)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .padding(24)
+        .background(Palette.surface)
+        .frame(width: 440)
+        .task(id: ask.id) {
+            guard (try? await Task.sleep(nanoseconds: 1_000_000_000)) != nil else { return }
+            seen = ask.id
+        }
     }
 }
 

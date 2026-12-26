@@ -23,4 +23,6 @@ object RustCore {
     const val cards = true
     /** Placing imported one-time codes (`code_import.rs`). */
     const val codes = true
+    /** The local agent's tools (`agent_tools.rs`). */
+    const val agent = true
 }

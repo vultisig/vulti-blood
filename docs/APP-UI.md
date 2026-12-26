@@ -2580,7 +2580,7 @@ Vulti on every device, then make a new emergency key." **Continue** goes on;
 
 An AI agent with a browser changes passwords for logins the user picks
 (docs/SPEC.md 6.22). The agent connects through the `vulti-mcp` helper
-(Mac) or `vulti-relay mcp` (Windows, Linux); the user sees two things in
+(Mac) or `vulti-relay mcp` (Windows, Linux); the user sees three things in
 the app, the same on each.
 
 - **The access sheet**, when the agent asks and the vault is unlocked. Vulti
@@ -2591,8 +2591,19 @@ the app, the same on each.
   ("weak", "reused", "400 days old"). Weak, reused and old logins start
   ticked. **For**: 1 hour, 1 day, 1 week, starting on the one picked last
   time (1 hour the first time); "3 of 120"
-  picked. **Allow** (off with nothing picked) and **Cancel**.
+  picked. **Allow** (off with nothing picked, and for the first second) and
+  **Cancel**. Return does not press Allow.
   Locked: the agent is told to ask the user to unlock; no sheet.
+- **The question about a new site**, when the agent wants to move a login to
+  a site it did not have when the user gave the access, or to fill it on one
+  it has got since. Vulti comes to the front. Title: "Let the agent use this
+  login on a new site?"; the new site on a line of its own; "The agent wants
+  to use shop.example · me on new.example. Its password would go there, and if
+  the login moves there, your own Get and AutoFill go there too. Allow it only
+  if you know that the new site belongs to the same service." **Allow**, which
+  can be pressed after a second, and **Decline**. Return does not press Allow.
+  Decline holds until the access ends; closing it is no answer, and the agent
+  may ask again, three times in all for one login.
 - **The banner** over the list while access lasts: "An agent may change
   4 passwords until 14:30." with **End**. Lock ends it too.
 
@@ -2601,7 +2612,7 @@ agent starts on that login, and leaves them when the agent confirms or
 drops it. One the agent left open is settled there like any pending save
 (Update keeps it, Reject drops it). The extension fills the site's sign-in
 and change-password forms with no popup and no approval: the user approved
-in the sheet.
+in the sheet, for the sites the logins had then.
 
 ## Share sheet (iPhone and Android)
 

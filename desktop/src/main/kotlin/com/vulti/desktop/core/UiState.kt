@@ -735,6 +735,8 @@ data class UiState(
     val browsers: List<BrowserRow> = emptyList(),
     /** An agent asks which logins it may change (SPEC.md 6.22): the access sheet, over any screen. */
     val agentAsk: AgentAsk? = null,
+    /** The agent wants to fill a login on a site it did not have when the user gave the access: asked first. */
+    val agentNewSite: AgentNewSite? = null,
     /** The time the access sheet starts on: the one picked last time, in minutes. */
     val agentMinutes: Int = 60,
     /** The agent's access while it lasts: the list's banner, with End. */
@@ -1172,6 +1174,8 @@ interface DesktopActions {
     fun answerAgent(ids: Set<String>, minutes: Int) {}
     /** The access sheet's Don't Allow (or closing it). */
     fun declineAgent() {}
+    /** Whether the agent may fill the login on the new site; null: closed without an answer. */
+    fun answerAgentSite(site: AgentNewSite, allow: Boolean?) {}
     /** The banner's End: the agent's access ends now; open rotations stay pending saves. */
     fun endAgent() {}
     /** Join on a Wi-Fi item: adds the network to this computer and connects. */
