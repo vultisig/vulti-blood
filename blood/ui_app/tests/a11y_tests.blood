@@ -33,7 +33,7 @@ fn item_of(id: str, kind: str, title: str, fields: Vec<(str, str)>) -> vault.ent
 }
 
 /// An open vault with one of each.
-fn full(more: u64) -> app.App needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+pub fn full(more: u64) -> app.App needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let s = app.App.new(app.words.Words.english())
     s.now = T0 + 100
     let f = app.stored.find(NAME)?
@@ -66,7 +66,7 @@ fn page(mut w: app.walk.Walk, move p: app.Page) { w.s.path = [move p] }
 fn closed(mut w: app.walk.Walk) { w.s.close(); w.s.screen = .Locked; w.s.has_main = true; w.s.main_one = true }
 
 /// Brings a window to the screen of that name, the way a person comes there where that is short. "" or what did not go.
-fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+pub fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let login = id_of(w.s, "amber.example", "ada@mail.example")
     let found = app.quick.Found { site: "amber.example", username: "ada@mail.example", password: PASS }
     match name {

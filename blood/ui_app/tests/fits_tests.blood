@@ -1,0 +1,43 @@
+/// Every screen of the list (a11y_tests.blood) in the smallest window, 460 by 600, at every step of the zoom: nothing
+/// that can be pressed or read lies over another, over the edge, or where nobody can scroll to (decision 41).
+namespace app.fits_tests
+
+const STEPS: [f32; 7] = [0.75, 0.9, 1.0, 1.1, 1.25, 1.4, 1.6]
+
+/// "" or what is wrong, at which zoom: the first of it.
+fn look(name: str) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+        let w = app.walk.Walk.new(app.a11y_tests.full(if name.starts_with("a long list") { 200 } else { 0 })?, "")
+        w.settle()
+        let why = app.a11y_tests.bring(mut w, name)
+        w.send(.Now { at: w.s.now })
+        let bad = if why.is_empty() { "" } else { "not shown: $why" }
+        for z in STEPS {
+            if !bad.is_empty() { break }
+            app.layout.size(mut w, 460.0 / z, 600.0 / z)
+            let t = app.layout.wrong(w)
+            if !t.is_empty() { bad = "at $z: $t" }
+        }
+        w.s.close()
+        bad
+    }
+}
+
+const PART: u64 = (app.a11y_tests.SCREENS.len() + 4) / 5
+fn part(n: u64) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let out = ""
+    let all = app.a11y_tests.SCREENS
+    for i in n * PART..std.num.min((n + 1) * PART, all.len()) {
+        let t = look(all[i].0)?
+        if !t.is_empty() { out.push("${all[i].0}: $t\n") }
+    }
+    out
+}
+
+test "every screen fits the smallest window at every zoom, part 1 of 5" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { let out = part(0)?; std.sys.Stdio.eprintln(out); assert out.is_empty() } }
+test "every screen fits the smallest window at every zoom, part 2 of 5" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { let out = part(1)?; std.sys.Stdio.eprintln(out); assert out.is_empty() } }
+test "every screen fits the smallest window at every zoom, part 3 of 5" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { let out = part(2)?; std.sys.Stdio.eprintln(out); assert out.is_empty() } }
+test "every screen fits the smallest window at every zoom, part 4 of 5" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { let out = part(3)?; std.sys.Stdio.eprintln(out); assert out.is_empty() } }
+test "every screen fits the smallest window at every zoom, part 5 of 5" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { let out = part(4)?; std.sys.Stdio.eprintln(out); assert out.is_empty() } }

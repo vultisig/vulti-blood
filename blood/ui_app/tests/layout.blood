@@ -39,7 +39,7 @@ pub fn wrong(w: app.walk.Walk) -> str {
     let all: Vec<Lies> = []
     for n in nodes {
         // Groups, lists and scroll areas hold others.
-        if n.role < 5 || n.role > 9 { continue }
+        if !((n.role >= 5 && n.role <= 9) || n.role == 12 || (n.role >= 64 && n.role <= 66) || n.role == 69 || n.role == 72 || n.role == 73) { continue }
         let label = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
         let text = if label.is_empty() { std.text.from_utf8_slice(bytes[n.value_at.to_u64()..(n.value_at + n.value_len).to_u64()]) ?? "" } else { label }
         if text.is_empty() { continue }

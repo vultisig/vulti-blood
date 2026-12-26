@@ -388,7 +388,8 @@ fn draw_access(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
 }
 
 /// The sheet's height, and what is left of it for the list: the rest is what stands over and under it.
-fn sheet_height(s: app.App) -> f32 { std.num.min(640.0, s.h - 24.0) }
+/// Never so low that its buttons have no room: a lower window scrolls it.
+fn sheet_height(s: app.App) -> f32 { std.num.max(std.num.min(640.0, s.h - 24.0), if s.w < 340.0 { 540.0 } else { 460.0 }) }
 /// A little less than it has, never more: its texts wrap where the window is narrow. Rows past it are drawn all the same.
 fn list_room(s: app.App) -> f32 { std.num.max(sheet_height(s) - (if s.w < 504.0 { 400.0 } else { 350.0 }), ROW) }
 
@@ -439,14 +440,14 @@ fn short(text: str, most: u64) -> str { if text.len() <= most { text.clone() } e
 @inline
 fn agent_panel(mut v: ui.View<app.Msg>, w: f32, h: ui.Sizing, c: app.look.Ink, body: |mut ui.View<app.Msg>| -> ()) {
     let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
-    v.col("sheet", ui.Box { style: dim, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+    v.stack("sheet", ui.Box { style: dim, w: .Fill, h: .Fill }) { mut v => app.scroll_middle(mut v, "in", 0.0, 12.0) { mut v =>
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.xy(24.0, if h is .Hug { 24.0 } else { 0.0 }) })
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: w }, h, gap: 14.0 }) { mut v =>
             v.describe_dialog()
             v.key(.Escape, ui.Mods {}, .Cancel)
             body(mut v)
         }
-    }
+    } }
 }
 
 /// Over the list while an agent has access (AgentViews.swift:104-124).

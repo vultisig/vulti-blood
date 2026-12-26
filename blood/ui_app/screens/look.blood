@@ -98,19 +98,22 @@ pub fn warning<Msg>(mut v: ui.View<Msg>, key: str, text: str, c: Ink) {
 }
 
 /// How a button looks.
-@derive(Copy, Eq) pub enum Face { Primary, Secondary, Quiet, Word, Link, Danger }
+@derive(Copy, Eq) pub enum Face { Primary, Get, Secondary, Quiet, Word, Link, Danger }
 
 pub const WIDE: f32 = 240.0
 
 /// A button by its words. One that may not be pressed says so and has no message.
 pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, face: Face, on: bool, c: Ink, move msg: Msg) {
-    let (w, h, pt): (f32, f32, f32) = match face { .Primary => (WIDE, 56.0, 15.0), .Secondary => (WIDE, 56.0, 15.0), .Quiet => (WIDE, 44.0, BODY), .Word => (130.0, 44.0, 15.0), _ => (0.0, 26.0, BODY) }
-    let (bg, fg) = match face { .Primary => (c.primary, c.on_primary), .Danger => (ui.Color.clear(), c.error), _ => (ui.Color.clear(), c.primary) }
+    let (w, h, pt): (f32, f32, f32) = match face { .Primary => (WIDE, 56.0, 15.0), .Get => (96.0, 60.0, 15.0), .Secondary => (WIDE, 56.0, 15.0), .Quiet => (WIDE, 44.0, BODY), .Word => (130.0, 44.0, 15.0), _ => (0.0, 26.0, BODY) }
+    let (bg, fg) = match face { .Primary | .Get => (c.primary, c.on_primary), .Danger => (ui.Color.clear(), c.error), _ => (ui.Color.clear(), c.primary) }
+    let filled = face == .Primary || face == .Get
+    // `GetStyle` (Common.swift:448): 96 wide at least, and 26 round a longer word.
+    if face == .Get { w = std.num.max(w, v.measure_text(label, ui.Font.sized(pt, ui.FACE_SEMIBOLD)) + 52.0) }
     let st = v.style(ui.Style {
-        corners: .Capsule, font: ui.Font.aligned(pt, if face == .Primary { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM }, .Center)
+        corners: .Capsule, font: ui.Font.aligned(pt, if filled { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM }, .Center)
         color: .Some(fg), bg: .Some(bg), opacity: if on { 1.0 } else { 0.4 }
-        hover_bg: .Some(if face == .Primary { ui.Color.over_srgb(bg, fg, 0.08) } else { c.primary.with_alpha(0.1) })
-        pressed_bg: .Some(if face == .Primary { ui.Color.over_srgb(bg, fg, 0.16) } else { c.primary.with_alpha(0.2) })
+        hover_bg: .Some(if filled { ui.Color.over_srgb(bg, fg, 0.08) } else { c.primary.with_alpha(0.1) })
+        pressed_bg: .Some(if filled { ui.Color.over_srgb(bg, fg, 0.16) } else { c.primary.with_alpha(0.2) })
         // A button's label is drawn from the top of its padding, not in its middle.
         pad: ui.Insets.xy(8.0, (h - pt * 1.2) / 2.0)
     })

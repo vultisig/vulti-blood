@@ -25,7 +25,9 @@ fn say_button(s: App, mut v: ui.View<Msg>, key: str, en: str, face: app.look.Fac
 fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     lattice(s, mut v, c)
     if s.has_main && !s.fields[GET].value.is_empty() { draw_get(s, mut v, true, c); return }
-    v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 20.0, align: .Center, pad: ui.Insets { left: 16.0, top: 44.0, right: 16.0, bottom: 24.0 } }) { mut v =>
+    // As high as the window, and where that is too little it scrolls.
+    let high = v.vp().h
+    v.scroll("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("mid", ui.Box { min_h: high, gap: 20.0, align: .Center, pad: ui.Insets { left: 16.0, top: 44.0, right: 16.0, bottom: 24.0 } }) { mut v =>
         v.col("brand", ui.Box { gap: 10.0, align: .Center }) { mut v =>
             app.look.symbol(mut v, "mark", "lock.shield.fill", 52.0, c.primary)
             app.look.say(mut v, "name", "VULTI", 26.0, ui.FACE_BOLD, c.text)
@@ -47,7 +49,7 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
         app.look.say(mut v, "version", s.system.about.version, app.look.SMALL - 1.0, ui.FACE_REGULAR, c.soft.with_alpha(0.7))
         v.describe_name(s.words.with("Version {0}", [s.system.about.version.clone()]))
-    }
+    } }
     if s.has_main { inbox_corner(s, mut v, c) }
 }
 
@@ -56,14 +58,16 @@ fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         let st = v.style(ui.Style { pad: ui.Insets.xy(18.0, 18.0), radius: 30.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(15.0, ui.FACE_REGULAR) })
         v.text_field("site", s.t("Site, App or File"), s.fields[GET], ui.FieldSpec { style: st }) { move change => .Edit { at: GET, change: move change } }
         v.on_key(.Enter, ui.Mods {}, .Get) // RootView.swift:786
-        v.row("do", ui.Box { w: .Hug }) { mut v => say_button(s, mut v, "b", "Get", .Primary, s.got.is_none() && !s.fields[GET].value.trim().is_empty(), c, .Get) }
+        v.row("do", ui.Box { w: .Hug }) { mut v => say_button(s, mut v, "b", "Get", .Get, s.got.is_none() && !s.fields[GET].value.trim().is_empty(), c, .Get) }
         if s.fields[GET].value.is_empty() { app.system.help_button(s, mut v, .WhileLocked, c) }
     }
 }
 
 /// Get in use: all but the field steps aside (`usingGet`).
 fn draw_get(s: App, mut v: ui.View<Msg>, _on: bool, c: app.look.Ink) {
-    v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 16.0, align: .Center, pad: ui.Insets { left: 16.0, top: 72.0, right: 16.0, bottom: 24.0 } }) { mut v =>
+    // In the same boxes as on the home screen: the field is the same one, and keeps the cursor when it moves up.
+    let high = v.vp().h
+    v.scroll("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("mid", ui.Box { h: .Fixed { pt: high }, gap: 16.0, align: .Center, pad: ui.Insets { left: 16.0, top: 72.0, right: 16.0, bottom: 24.0 } }) { mut v =>
         get_field(s, mut v, c)
         if s.got is .Some(all) {
             v.scroll("found", ui.Box { h: .Fill }) { mut v => v.col("mid", ui.Box { gap: 12.0, align: .Center }) { mut v =>
@@ -79,7 +83,7 @@ fn draw_get(s: App, mut v: ui.View<Msg>, _on: bool, c: app.look.Ink) {
                 }
             } }
         }
-    }
+    } }
 }
 
 fn found_row(s: App, mut v: ui.View<Msg>, i: u64, f: app.quick.Found, c: app.look.Ink) {
