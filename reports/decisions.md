@@ -101,3 +101,12 @@ strength of this message.
       `UnlockedVault::sign_retirement` and `SoftwareIdentity::sign`) is
       written as a PATCH for the owner and a cryptographer to review, with
       measurements. It is applied to no branch.
+
+18. **Owner, 2026-12-26 ("Just fix."), the third review's delta findings B,
+    C and D** (alternate sites filled unasked; the user's rename or move
+    dropping an agent's waiting password; an agent keeping an old 2FA key
+    over a newer one): fixed on the private branch
+    `vulti-wip/align-agent-round3`, with A, E and F, each one commit with a
+    failing test first, in the core and the old Swift and Kotlin, taking the
+    cure that loses nothing and asks the user. `vulti-wip/align-agent` stays
+    at 6d59c64 for the delete rebase and the step-4 merge.
