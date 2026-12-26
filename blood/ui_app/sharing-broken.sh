@@ -6,7 +6,8 @@
 set -u
 from=$(cd "$1" && pwd); mkdir -p "$2"; to=$(cd "$2" && pwd)
 case $(blood --version) in *0.0.23*) ;; *) echo "sharing-broken: Blood 0.0.23 is needed" >&2; exit 2;; esac
-export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+# The compiler's cache for the copies goes with them.
+export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_CACHE_DIR=$to/cache; trap 'rm -rf "$to/cache" "$to"/ws?' EXIT
 cat > "$to/list" <<'L'
 backup: a blob is not looked at~app/core/backup.blood~s/if (std.text.from_utf8_slice(id) ?? "") != x.0 || !is_blob(x.0) {/if false {/~a backup: made
 backup: a cut file is said to be whole~app/core/backup.blood~s/if x.1 > file.len() - at { return (n, true) }/if x.1 > file.len() - at { return (n, false) }/~a backup: made

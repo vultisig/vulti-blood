@@ -198,3 +198,36 @@ test "the CSV: written, read back into another vault, and nothing twice" {
         }
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
+
+fn long(n: u64) -> str { let s = "x"; while s.len() < n { s.push("made-up Test-1!é\u{301} ") }; s }
+
+test "long values and lines of a CSV arrive whole" {
+    let k = app.core_tests.soft()?
+    let (files, others) = (shelf(), shelf())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    defer std.sync.Shared.release_mutex<app.device.Files>(move others)
+    // Line ends at a password's own ends go, as in the Swift app (PasswordImport.swift `password`): none is tried here.
+    let odd: [str; 7] = ["one\ntwo", "one\r\ntwo", "tab\tand \"quotes\", a comma", "\u{1}\u{7f} control", long(1025), long(1700), long(100000)]
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Software(k) } { try {
+        let text = provide { app.device.Memory(files) } {
+            let o = open("blood test one")?
+            for i in 0..odd.len() { o.save(app.core_tests.login("odd$i.example", "ada", odd[i], odd[i], T0 + 5)?, T0 + 5)? }
+            for i in 0..odd.len() { assert o.contents.entries[host_at(o, "odd$i.example")].password == odd[i] }
+            let c = app.backup.csv(app.backup.framed(o.contents.entries))?
+            o.end()
+            c
+        }
+        provide { app.device.Memory(others) } {
+            let o = open("second vault")?
+            let p = app.bring.plan("x.csv", "files/x.csv", text, app.backup.framed(o.contents.entries), T0 + 9)?
+            assert p.save(mut o, T0 + 11)? == odd.len()
+            p.end()
+            for i in 0..odd.len() {
+                let e = o.contents.entries[host_at(o, "odd$i.example")].clone()
+                if e.password != odd[i] || e.notes != odd[i] { std.sys.Stdio.eprintln("value $i: ${e.password.len()} and ${e.notes.len()} bytes of ${odd[i].len()}") }
+                assert e.password == odd[i] && e.notes == odd[i]
+            }
+            o.end()
+        }
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
