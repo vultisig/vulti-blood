@@ -1,0 +1,34 @@
+# As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
+entry_index_new|mac/list.blood|s/    if out.len() < mac.held.MADE { return TOO_SMALL }/    if out.len() < 0 { return TOO_SMALL }/
+entry_index_count|mac/list.blood|s/b.push_u32_le(ix.len().to_u32()), mut out/b.push_u32_le(ix.by_id.len().to_u32() + 1), mut out/
+entry_index_pick|mac/list.blood|s/if out.len() < mac.held.MADE { return TOO_SMALL }$/if false { return TOO_SMALL }/
+entry_index_passkeys|mac/list.blood|s/== .Greater { to = mid } else { from = mid + 1 }/!= .Less { to = mid } else { from = mid + 1 }/
+entry_index_passkeys|mac/list.blood|s/    while to > 0 \&\& host.byte(to - 1) == '.' { to -= 1 }/    if false { to -= 1 }/
+entry_index_passkeys|passkey/passkey.blood|s/if ea != eb { return ea }/if ea != eb { return eb }/
+entry_index_view|mac/list.blood|s/while to < ix.by_id.len() \&\& ix.rows.id(ix.by_id\[to\]) == id { to += 1 }/if to < ix.by_id.len() \&\& ix.rows.id(ix.by_id[to]) == id { to += 1 }/
+# The search: its narrowing, its numbers, its dot, a NUL.
+entry_index_view|mac/list.blood|s/if further \&\& ix.last.q.len() == q.len() { return }/if further { return }/
+entry_index_view|mac/list.blood|s/ >= 4 \&\& is_number(q)/ >= 4/
+entry_index_view|mac/list.blood|s/char_count(digits) >= 4/char_count(digits) >= 3/
+entry_index_view|mac/list.blood|s/if q.contains(".") { for h/if false { for h/
+entry_index_view|mac/list.blood|s/let nul = q.contains("\\u{0}")/let nul = false/
+entry_index_view|mac/list.blood|s/^        hits\[i\] = true/        if i > 0 { hits[i] = true }/
+# Order, headings, letters.
+entry_index_view|mac/list.blood|s/fn by_unit(a: view str, b: view str) -> std.Ordering { list_model.text.cmp(a, b) }/fn by_unit(a: view str, b: view str) -> std.Ordering { std.bytes.cmp(a, b) }/
+entry_index_view|mac/list.blood|s/if label == LABELS\[k\] { at = k }/if list_model.text.label_key(label) == LABELS[k] { at = k }/
+entry_index_view|mac/list.blood|s/if words\[k\].english == shown/if false \&\& words[k].english == shown/
+entry_index_view|mac/list.blood|s/r.word = item.text.trim(from.title).is_empty()/r.word = from.title.is_empty()/
+entry_index_view|mac/list.blood|s/if r.with != NO { return false }/if false { return false }/
+entry_index_view|mac/list.blood|s/if ask.sort != RETIRED || ask.pill == NO_PILL { v.recent/if true { v.recent/
+entry_index_view|list_model/text.blood|s/} else if d.c == 0x3C2 {/} else if false {/
+entry_index_factors|mac/list.blood|s/if live \&\& !numbers\[n\].live/if live/
+entry_index_factors|mac/list.blood|s/on_side(r, 1, false)/on_side(r, 2, false)/
+entry_index_site|mac/list.blood|s/if a.opened != b.opened { return/if false { return/
+entry_index_site|mac/list.blood|s/if ix.site_of\[i\] != site || r.retired != 0 ||/if ix.site_of[i] != site ||/
+entry_index_folders|mac/list.blood|s/p = list_model.file_tree.above(p).to_owned()/p = ""/
+entry_index_files_in|mac/list.blood|s/if o == .Equal { id_place\[a.row.to_u64()\].cmp(id_place\[b.row.to_u64()\]) } else { o }/o/
+entry_index_count_in|list_model/file_tree.blood|s/ \&\& path.byte(folder.len()) == '\/')/)/
+entry_index_files_found|mac/list.blood|s/ || ix.rows.has(r.inside(), q) { out.push(i) }/ { out.push(i) }/
+entry_index_moved|mac/list.blood|s/if new != old { moved.push/if true { moved.push/
+object_end|mac/objects.blood|s/|| mac.list.end_index(h)/|| false/
+object_end|mac/objects.blood|s/|| mac.held.end<mac.list.Pick>.*/|| false/

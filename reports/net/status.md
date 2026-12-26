@@ -14,13 +14,14 @@
 | Joining the relay again | **done**: transfers with the real tailcat live through it | `tailcat.md` |
 | Relay choice | **done on loopback**, as the apps choose | `relaymap.md` |
 | **Drop-in library**: libtailcat's C interface over it (first Mac build, decision 27) | **works on Linux** with the Go library both ways, through a relay; never run on a Mac | `libtailcat.md` |
+| The relay's certificate on iOS (decision 29): judged by Apple through the app | the gate **works on Linux** with a stand-in judge; the Swift is not compiled, nothing has run on iOS | `ios-roots.md` |
 | SACK and CUBIC (from gVisor) | **next**, not started | `plan.md`, `tcp6.md` |
 | Direct paths, moving between networks | **work on Linux** with the real tailcat, also between two homes behind routers made here; IPv4 alone; never between real networks, nor on a Mac | `direct.md` |
 | iroh relay, then iroh QUIC | **parked** (owner, 2026-12-26): focus is tailcat relay and direct parity | `plan.md`, `iroh-wire.md` |
 
 ## For the Mac session
 
-What the first Mac build needs from here: one static library in the place of Go's. No Swift changes. Wants `blood` 0.0.23 on PATH (upstream's or the fork), Xcode's tools, Python 3, the network once for upstream's two packages (by hash). V is this repository, A the worktree of vulti with `scripts/build-tailcat.sh apple` and `host` run for the baseline.
+What the first Mac build needs from here: one static library in the place of Go's. No Swift changes. Wants `blood` 0.0.23 on PATH (upstream's or the fork), Xcode's tools, Python 3, the network once for upstream's `cbor` (by hash). V is this repository, A the worktree of vulti with `scripts/build-tailcat.sh apple` and `host` run for the baseline.
 
 ```sh
 H=$A/bindings/ios/CTailcat.xcframework/macos-arm64_x86_64
@@ -32,7 +33,7 @@ cp $H/libtailcat_macos.a /tmp/libtailcat_macos.go.a && cp /tmp/tc-blood/libtailc
 
 - `size.sh` with Go's archive wants `LDLIBS="-framework CoreFoundation -framework Security -framework IOKit -lresolv"` or what the app's `project.yml` gives it; ours should need none of them.
 - `mac.sh` sends 100 kB twice for each of four pairs through one public relay, with keys of its own: once or twice, not in a loop.
-- iOS is not for this build: upstream has no system roots there.
+- `judge-mac.sh`, after `mac.sh`: Apple's judge beside the roots Blood reads. That, the iOS build and what upstream's roots say in a simulator: `ios-roots.md`, "For the Mac agent".
 
 **Not checked, as there is no Mac here.** All of it goes through upstream's `std`, no line of ours asks for Linux but one, which reads `SSL_CERT_FILE` there as Go does. The Blood part compiles for `macos-arm64` here, up to `ld -r`, which only Apple's linker does. To look at first if it fails:
 

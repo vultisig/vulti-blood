@@ -10,6 +10,8 @@ Report, and how to run each: `reports/net/libtailcat.md`. On a Mac: `reports/net
 | `live.sh`, `live.py`, `again.py` | servers and clients by either library, through a relay here (root, Linux) |
 | `homes.sh`, `homes.py`, `netlab.py` | two devices in two homes behind routers, all in namespaces of this machine (root, Linux): `homes.sh REAL.so BLOOD.so PEER SCRATCH nat\|hard\|noudp\|open SERVER CLIENT`, about 1 minute |
 | `broken.py` | broken copies, which those must catch; three at a time take about 5 minutes |
+| `judge.py` | the app's judge of certificates, a stand-in: `live.sh ... judge LIKE_IOS.so`, that one built with `CFLAGS=-DTC_NO_SYSTEM_ROOTS` |
+| `judge-mac.sh`, `judge-mac.swift` | Apple's own, on a Mac; never compiled |
 | `size.sh`, `size.c` | what each library adds to a program |
 | `tc.py` | the header by ctypes |
 

@@ -1,0 +1,8 @@
+# What a session keeps of its lists: its cases call for-tests/list_hold.
+test_list_hold|mac/list.blood|s/had.rows.same(rows)) ?? false/had.rows.same(rows) \&\& false) ?? false/
+test_list_hold|mac/list.blood|s/if a.rows\[i\] != b.rows\[i\] { return false }/if a.rows[i].created == 77 { return false }/
+entry_index|mac/list.blood|s/if n == 2 { let_go/if n == 3 { let_go/
+entry_index|mac/list.blood|s/        !l.kept \&\& l.indexes == 0/        !l.kept/
+entry_index|mac/list.blood|s/        l.indexes += 1/        l.indexes += 2/
+entry_index_count|mac/list.blood|s/    for h in all { empty(h) }//
+entry_index_view|mac/list.blood|s/        x.index = Index.none()/        x.index = Index.of(move Rows.of([vault.entry.Entry {}]), [])/

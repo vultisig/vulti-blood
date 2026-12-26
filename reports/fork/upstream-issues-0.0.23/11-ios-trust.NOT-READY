@@ -2,7 +2,8 @@
 1. Run on an iOS simulator (and a device if at hand): a few-line program that
    calls the system trust store, built for ios-sim-arm64 with upstream's
    0.0.23 and dev. Quote the real error in the Problem section and delete
-   the "NOT YET RUN" sentence. The program comes from the networking
+   the "NOT YET RUN" sentence. The program: `checks/net/tls/roots-probe/run.sh SCRATCH` (simulator;
+   `host` as a second argument is the control). It comes from the networking
    session (reports/net/ios-roots.md).
 2. Confirm in Apple's SDK headers that SecTrustSettings* is not available
    on iOS and SecTrustEvaluateWithError is (iOS 12+).

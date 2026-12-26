@@ -18,12 +18,23 @@ static CLOCK: AtomicI64 = AtomicI64::new(i64::MIN);
 /// reads. (The other clocks are the kernel's.)
 #[no_mangle]
 pub unsafe extern "C" fn clock_gettime(id: i32, to: *mut [i64; 2]) -> i32 {
-    extern "C" { fn syscall(n: i64, ...) -> i64; }
     if id == 0 && CLOCK.load(Relaxed) != i64::MIN {
         *to = [CLOCK.load(Relaxed), 0];
         return 0;
     }
+    real_time(id, to)
+}
+#[cfg(not(target_os = "macos"))]
+unsafe fn real_time(id: i32, to: *mut [i64; 2]) -> i32 {
+    extern "C" { fn syscall(n: i64, ...) -> i64; }
     syscall(if cfg!(target_arch = "x86_64") { 228 } else { 113 }, id, to) as i32
+}
+#[cfg(target_os = "macos")]
+unsafe fn real_time(id: i32, to: *mut [i64; 2]) -> i32 {
+    extern "C" { fn clock_gettime_nsec_np(id: i32) -> u64; }
+    let n = clock_gettime_nsec_np(id) as i64;
+    *to = [n / 1_000_000_000, n % 1_000_000_000];
+    0
 }
 
 /// The Rust with the clock at `at`, which Blood is given: 0 before 1970.

@@ -27,7 +27,7 @@ pub fn ended(h: u64) -> bool {
         || mac.held.end<vault.VaultPublic>(h, |move v| { let _ = move v })
         || mac.held.end<mac.session.Unlocked>(h, |move u| u.release())
         || mac.held.end<sync.VaultLog>(h, |move l| { let _ = move l })
-        || mac.held.end<mac.list.EntryIndex>(h, |move x| x.release())
+        || mac.list.end_index(h)
         || mac.held.end<mac.list.Pick>(h, |move p| { let _ = move p })
         || mac.held.end<actlog.activity.ActivityBox>(h, |move b| { let _ = move b })
         || mac.held.end<mac.pairing.Initiator>(h, |move i| i.release())

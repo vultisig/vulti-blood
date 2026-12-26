@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deliberately broken copies of blood/net/libtailcat, each of which same.py, live.py or again.py must catch:
 broken.py FOLDER_OF_TAILCAT_H REAL.so PEER SCRATCH [NUMBER ...]. About 40 s each; 99 is an unbroken copy, which none may."""
-import pathlib, re, shutil, subprocess, sys
+import os, pathlib, re, shutil, subprocess, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 TOP = HERE.parents[2]
@@ -23,6 +23,11 @@ COPIES = [
     ("engine.blood", "s.node[0].unlisten(port)", "let _ = port", "a closed listener goes on listening", "blood-blood"),
     ("engine.blood", "if s.items[i].conn is .Some(id) { s.node[0].release(id) }", "if s.items[i].conn is .Some(id) { let _ = id }", "a closed connection is not closed", "blood-blood"),
     ("engine.blood", ".PeerFinished | .Closed => no(Bad", ".PeerFinished => .None, .Closed => no(Bad", "the peer's end not told", "blood-blood"),
+    ("tc.c", "yes == 1 ? 1 : 2", "yes ? 1 : 2", "anything but 0 taken for a yes", "judge"),
+    ("tc.c", "1 : NO_ROOTS ? 2 : 0", "1 : 0", "no judge on iOS not refused outright", "judge"),
+    ("engine.blood", "let yes = a == 1 && now < l.until", "let yes = a != 2", "a judge that does not answer taken for a yes", "judge"),
+    ("engine.blood", "if a == 0 && now < l.until", "if a == 0", "a judge waited for without end", "judge"),
+    ("engine.blood", "Judge.begin(b, std.bytes.of_str(l.host))", "Judge.begin(b, \"localhost\")", "the judge asked for another host", "judge"),
 ]
 h, real, peer, scratch = [pathlib.Path(x).resolve() for x in sys.argv[1:5]]
 only = [int(x) for x in sys.argv[5:]] or range(len(COPIES))
@@ -55,16 +60,23 @@ for i in only:
     assert ok, (i, why, (d / "build.txt").read_text()[-800:])
     so = d / "out/libtailcat.so"
     subprocess.run(["cc", "-shared", "-o", so, "-Wl,--whole-archive", d / "out/libtailcat.a", "-Wl,--no-whole-archive", "-pthread", "-lm"], check=True)
-    for b in [by] if by else ["same", "blood-blood", "again"]:
+    ios = d / "ios/libtailcat.so"
+    if by in ("", "judge"):
+        os.environ["CFLAGS"] = "-DTC_NO_SYSTEM_ROOTS"
+        ok, note = run([c / "build.sh", h, d / "ios"], d / "build.txt")
+        del os.environ["CFLAGS"]
+        assert ok, (i, why)
+        subprocess.run(["cc", "-shared", "-o", ios, "-Wl,--whole-archive", d / "ios/libtailcat.a", "-Wl,--no-whole-archive", "-pthread", "-lm"], check=True)
+    for b in [by] if by else ["same", "blood-blood", "again", "judge"]:
         if b == "same":
             ok, note = run([c / "../tailcat-peer/loopback.sh", "python3", c / "same.py", real, so], d / "run.txt")
         else:
-            ok, note = run([c / "live.sh", real, so, peer, d / "run", b], d / "run.txt")
+            ok, note = run([c / "live.sh", real, so, peer, d / "run", b, *([ios] if b == "judge" else [])], d / "run.txt")
         if not ok:
             break
     fine = ok != bool(by)
     good += fine
     print(f"{('NOT CAUGHT', 'caught')[not ok] if by else ('CAUGHT', 'as it should')[ok]}  {i:2} {why}: {note[:150]}", flush=True)
-    shutil.rmtree(d / "out", ignore_errors=True)
+    shutil.rmtree(d / "out", ignore_errors=True), shutil.rmtree(d / "ios", ignore_errors=True)
 print(f"{good} of {len(only)} as they should")
 sys.exit(good != len(only))

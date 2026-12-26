@@ -168,3 +168,127 @@ test "noise in place of a server" {
         assert bad && !r && p.len() == 0
     }
 }
+
+// ---- the chain judged by someone else (iOS): nothing is said or read before a yes
+
+fn left(c: secure.Channel) -> str { if c.ready() { "ready" } else if c.question() is .Some(_) { "asks" } else { "waits" } }
+
+linear struct Meeting { c: secure.Channel, s: tls.TlsServer, peer: Server, up: std.bytes.Bytes, plain: std.bytes.Bytes, why: str }
+
+/// The handshake up to the question, `cut` bytes at a time.
+fn meeting(host: str, now: i64, cut: u64) -> Meeting fails { secure.Error, tls.ServerConfigError } {
+    let c = secure.Channel.judged(host, "", false, [7; 32], at(now))?
+    let up = std.bytes.Bytes.new()
+    let down = std.bytes.Bytes.new()
+    let plain = std.bytes.Bytes.new()
+    let why = ""
+    let s = try { server()? } catch { e => {
+        c.close(mut up)
+        fail e
+    } }
+    try { c.start(mut up)? } catch { e => { why = "$e" } }
+    let peer: Server = .Shaking { hs: s.handshake([9; 32]) }
+    step(mut peer, mut up, mut down)
+    while down.len() > 0 {
+        let n = std.num.min(cut, down.len())
+        let part = down.view_of()[..n].to_vec()
+        down.consume(n)
+        try { c.receive(part, mut plain, mut up)? } catch { e => {
+            why = "$e"
+            down.clear()
+        } }
+    }
+    Meeting { c, s, peer, up, plain, why }
+}
+
+fn step(mut peer: Server, mut up: std.bytes.Bytes, mut down: std.bytes.Bytes) {
+    match std.mem.replace(mut peer, Server.Gone) {
+        .Shaking { hs } => {
+            try {
+                match hs.step(mut up, mut down)? {
+                    .NeedMore { hs: next } => set(mut peer, .Shaking { hs: next }),
+                    .Established { session, .. } => set(mut peer, .Open { session }),
+                }
+            } catch { e => { let _: tls.Error = e } }
+        },
+        other => set(mut peer, move other),
+    }
+}
+
+fn part(move m: Meeting) {
+    let Meeting { c, s, peer, up, .. } = move m
+    c.close(mut up)
+    match move peer { .Shaking { hs } => { let _ = hs.abort() }, .Open { session } => session.abort(), .Gone => {} }
+    s.close()
+}
+
+test "asked with the server's very chain, and silent until the answer; then all is as with roots" {
+    for cut in [1u64, 100, 1_000_000] {
+        let m = meeting("example.test", NOW, cut)?
+        assert m.why == "" && left(m.c) == "asks"
+        assert m.c.question() == .Some([hex(LEAF)])
+        // Not even the last word of the handshake, by which a server would begin.
+        assert m.up.len() == 0 && m.peer is .Shaking { .. }
+        assert (try { m.c.send("secret", mut m.up)?; "sent" } catch { e => "$e" }) == "Error.NotReady"
+        assert m.up.len() == 0 && left(m.c) == "asks"
+        assert (try { m.c.verdict(true, mut m.plain, mut m.up)?; "taken" } catch { e => "$e" }) == "taken"
+        assert left(m.c) == "ready" && m.up.len() > 0 && m.plain.len() == 0
+        // One answer.
+        assert (try { m.c.verdict(true, mut m.plain, mut m.up)?; "taken" } catch { e => "$e" }) == "Error.NotReady"
+        let down = std.bytes.Bytes.new()
+        step(mut m.peer, mut m.up, mut down)
+        assert m.peer is .Open { .. }
+        match std.mem.replace(mut m.peer, Server.Gone) {
+            .Open { session } => { assert talk(mut m.c, move session, 1000) == "talked" },
+            other => set(mut m.peer, move other),
+        }
+        part(move m)
+    }
+}
+
+test "no is no: nothing was sent, nothing is" {
+    let m = meeting("example.test", NOW, 1000)?
+    assert (try { m.c.verdict(false, mut m.plain, mut m.up)?; "taken" } catch { e => "$e" }) == "Error.BadCertificate"
+    assert left(m.c) == "waits" && m.up.len() == 0
+    // And stays so.
+    assert (try { m.c.verdict(true, mut m.plain, mut m.up)?; "taken" } catch { e => "$e" }) == "Error.NotReady"
+    assert (try { m.c.send("secret", mut m.up)?; "sent" } catch { e => "$e" }) == "Error.Dead"
+    assert (try { m.c.receive([1u8], mut m.plain, mut m.up)?; "read" } catch { e => "$e" }) == "Error.Dead"
+    assert m.up.len() == 0
+    part(move m)
+}
+
+test "another host's certificate, or one out of its time, is not even asked about" {
+    for (host, now) in [("other.test", NOW), ("example.test", NOW + 20 * 365 * 86400), ("example.test", 0i64), ("127.0.0.1", NOW)] {
+        let m = meeting(host, now, 1000)?
+        assert m.why == "Error.BadCertificate" && left(m.c) == "waits"
+        assert (try { m.c.verdict(true, mut m.plain, mut m.up)?; "taken" } catch { e => "$e" }) == "Error.NotReady"
+        part(move m)
+    }
+}
+
+test "what comes before the answer is kept unread, and not without end" {
+    let m = meeting("example.test", NOW, 1000)?
+    // A record that is none of the server's.
+    let odd: Vec<u8> = [23, 3, 3, 0, 32]
+    for _ in 0..32u64 { odd.push(5) }
+    assert (try { m.c.receive(odd, mut m.plain, mut m.up)?; "kept" } catch { e => "$e" }) == "kept"
+    assert left(m.c) == "asks" && m.plain.len() == 0
+    assert (try { m.c.verdict(true, mut m.plain, mut m.up)?; "taken" } catch { e => "$e" }) == "Error.Broken"
+    assert m.plain.len() == 0
+    part(move m)
+    let m = meeting("example.test", NOW, 1000)?
+    let much: Vec<u8> = Vec.filled<u8>(70_000, 23)
+    assert (try { m.c.receive(much, mut m.plain, mut m.up)?; "kept" } catch { e => "$e" }) == "Error.Broken"
+    assert left(m.c) == "waits" && m.up.len() == 0
+    part(move m)
+}
+
+test "with roots of our own nobody is asked" {
+    let c = secure.Channel.new("example.test", "", false, roots()?, [7; 32], at(NOW))?
+    let (a, b) = (std.bytes.Bytes.new(), std.bytes.Bytes.new())
+    defer { let z = std.bytes.Bytes.new(); c.close(mut z) }
+    c.start(mut b)?
+    assert c.question() is .None
+    assert (try { c.verdict(true, mut a, mut b)?; "taken" } catch { e => "$e" }) == "Error.NotReady"
+}

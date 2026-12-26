@@ -264,3 +264,13 @@ strength of this message.
       Everything else in the TLS handshake stays in Blood. No bundled
       root list. The shim trusts exactly what the system trusts for that
       host; it adds no exception and no pin.
+
+30. **2026-12-26, the owner, typed in the networking session** (read in
+    its record by the coordinating session), asked whether the app's iOS
+    floor goes up or stays, since Blood's runtime waits with a call that
+    needs iOS 17.4: "Raise iOS floor to 17.4". So:
+    - `deploymentTarget: iOS` in the app's `apple/project.yml` goes from
+      "17.0" to "17.4", on the private experiment branch only, by the Mac
+      session;
+    - the macOS floor (14.0 in the app, 14.4 in the experiment) was not
+      part of the question and stays open.

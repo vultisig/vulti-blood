@@ -18,7 +18,7 @@ normalize_host|sites/rules.blood|s/"okta.com", /"okta.con", /
 site_clean|sites/sites.blood|s/from = from + i + 1 }/from = from + i }/
 site_to_store|sites/sites.blood|/^pub fn to_store/,/^}/s/without_www(host).to_owned()/host.clone()/
 site_without_www|sites/sites.blood|s/b.len() > 4 \&\& (b\[0\] | 32) == 'w'/b.len() > 4 \&\& b[0] == 'w'/
-site_lookup|psl/psl.blood|s/ || (has("\*.", b\[next + 1..\]) \&\& !has("~", b\[at..\]))//
+site_lookup|psl/psl.blood|s/ || (above \& STAR != 0 \&\& marks \& NO_STAR == 0)//
 site_of_login|mac/files.blood|s/sites.rules.site_of_login(h)/sites.lookup(h)/
 site_labels|sites/sites.blood|s/if c == 0x3C2 { 0x3C3 } else { c }/c/
 backup_preamble_length|actlog/backup.blood|s/PREAMBLE_LEN: u64 = 16/PREAMBLE_LEN: u64 = 15/

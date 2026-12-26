@@ -540,7 +540,14 @@ No stored or synced format, no FFI surface and no cryptography changed.
 
 **Core: 27 of this round's 28 noticed**, eight of them only since the three commits of tests. The one that is not (`set_since` also compares how long the list is) only refuses more often when it is there.
 At `6d59c64`, the third round: 106 of 118; of the twelve, three have a test since `21277da`. The others cannot be reached any more (another access while a question is up, a move off or to no site), or another check or the wording doubles them.
-**Old Kotlin:** not run for this round yet. At `6d59c64`, the third round: 18 of 28 noticed, by the tests of the agent tools alone. Not noticed: the new password being in the history already; the end of an access and a lock forgetting the remembered passwords, and the first one remembered staying; five parts of the rename rule (by its name, by its rotation, like it already, a move after its question, a passkey); and that only the user discards an Edit. The core has tests for most of these rules; the switch-off copy is not held to them by a test.
+**Old Kotlin and the engine's Kotlin, at `23bf363`, switch off, all of `AgentRotationTest`: 22 of this round's 27 noticed.** The five that no test there holds:
+- a yes to a move that cannot be made counts as a question;
+- two dates of one second in the history are not taken for the user's change;
+- a login back where the user had it, seen at a look at the vault (the same after a tool is noticed);
+- the Edit being kept is not held up by itself, in the tools and in the engine (two checks). **The one to write first:** without it a user could not keep an Edit that has a 2FA key and renames.
+
+**From the third round:** 18 of 28 at `6d59c64`. Eight of the ten that were missed still exist here, and were missed again with the whole class run: the new password being in the history already; a lock, and the end of the access, forgetting the remembered history; the first one remembered staying; three parts of the rename rule (by its name, by its rotation, a passkey); that only the user discards an Edit. The other two were rewritten in A, and are counted there.
+These are gaps in the tests of the switch-off copy. None is known to be a fault in the code. Tests for them can come after the merge.
 
 ## Suites at the tip, `23bf363`
 

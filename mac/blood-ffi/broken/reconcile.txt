@@ -15,7 +15,7 @@ unlocked_vault_reconcile|mac/reconcile.blood|s/^    r.deleted.for_each .*//
 unlocked_vault_reconcile|mac/reconcile.blood|s/ || p.len() != 2 / /
 unlocked_vault_reconcile|mac/reconcile.blood|s/.Uses { id } => {$/.Uses { id } => { if id == 1 { continue }/
 unlocked_vault_reconcile|mac/reconcile.blood|s/put_flag(mut b, p.retire)/put_flag(mut b, p.keeps_password)/
-unlocked_vault_reconcile|mac/reconcile.blood|s/|mut u| u.lists.hold(key, mut rows))/|mut u| { let x = u.lists.hold([0], mut rows); u.lists.hold([1], mut mac.list.Rows.none()); x })/
+unlocked_vault_reconcile|mac/reconcile.blood|s/|mut u| u.lists.hold(key, mut rows))/|mut u| { let _ = u.lists.hold(key, mut mac.list.Rows.none()); u.lists.hold(key, mut rows) })/
 unlocked_vault_reconcile|mac/reconcile.blood|s/kinds\[i\] == .Shared { shared = mac.sharing.state_of(r.entries\[i\], statuses)/kinds[i] == .Shared { shared = mac.sharing.state_of(r.entries[i], [])/
 unlocked_vault_reconcile|mac/reconcile.blood|s/actlog.activity.events_of(r.entries)/actlog.activity.events_of([])/
 unlocked_vault_reconcile|mac/reconcile.blood|s/        if to != i {/        if false {/
@@ -28,5 +28,5 @@ unlocked_vault_mirror|mac/reconcile.blood|s/ \&\& o.password_history.is_empty()/
 unlocked_vault_mirror|mac/reconcile.blood|s/let _ = i.fields.remove("photos")//
 unlocked_vault_mirror|mac/reconcile.blood|s/ || mac.sharing.status_device(id).is_some()//
 unlocked_vault_mirror|mac/reconcile.blood|s/ || device_of(w.id).is_some() { continue }/ { continue }/
-unlocked_vault_mirror|mac/reconcile.blood|s/if !mac.wire.is_owner_marker(t) {/if true {/
+vault_log_to_bytes|mac/reconcile.blood|s/if !mac.wire.is_owner_marker(t) {/if true {/
 vault_log_to_bytes|mac/reconcile.blood|s/deleted: true, file: e.file.clone() })/deleted: true })/

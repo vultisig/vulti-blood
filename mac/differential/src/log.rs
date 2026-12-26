@@ -157,7 +157,7 @@ pub fn add(at: u8, l: &VaultLog, sealed: &[u8]) {
 }
 
 /// A log of the Rust's own making: some rounds of a few records and a reconcile. `u`: whose session.
-fn grown(r: &mut Rng, v: &V, stranger: &V, from: Option<&VaultLog>, rounds: u64) -> Arc<VaultLog> {
+pub fn grown(r: &mut Rng, v: &V, stranger: &V, from: Option<&VaultLog>, rounds: u64) -> Arc<VaultLog> {
     let l = match from { Some(l) => VaultLog::from_bytes(json(l)).unwrap(), None => VaultLog::new() };
     for i in 0..rounds {
         for _ in 0..1 + r.below(4) {

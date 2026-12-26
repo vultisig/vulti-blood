@@ -4,3 +4,18 @@ name = "test_list_hold"
 params = [{ name = "unlocked", type = "u64" }, { name = "vault", type = "bytes", c_name = "blob" }, { name = "entries", type = "list<Entry>" }, { name = "last", type = "u64" }, { name = "sum", type = "u64" }]
 result = "u64"
 ok_tag = 0
+
+[types.TestLists]
+kind = "record"
+fields = [{ name = "list", type = "u64" }, { name = "lists", type = "u64" }]
+
+[[functions]]
+name = "test_list_alone"
+params = [{ name = "entries", type = "list<Entry>" }]
+result = "TestLists"
+ok_tag = 0
+
+[[functions]]
+name = "test_lists_end"
+params = [{ name = "lists", type = "u64" }]
+result = "bool"

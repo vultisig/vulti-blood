@@ -40,6 +40,11 @@ pub unsafe extern "C" fn getrandom(buf: *mut u8, len: usize, _flags: u32) -> isi
     len as isize
 }
 
+/// macOS's `OsRng` reads this one.
+#[cfg(all(target_os = "macos", not(speed)))]
+#[no_mangle]
+pub unsafe extern "C" fn getentropy(buf: *mut u8, len: usize) -> i32 { getrandom(buf, len, 0); 0 }
+
 pub fn mix(x: u64) -> u64 {
     let mut z = x.wrapping_add(0x9E37_79B9_7F4A_7C15).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);

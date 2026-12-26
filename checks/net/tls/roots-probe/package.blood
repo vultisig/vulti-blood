@@ -1,0 +1,7 @@
+Package {
+    name: "rootsprobe"
+    entry: "rootsprobe.main"
+    caps: [.Fs, .Stdio]
+    ffi: Ffi { symbols: ["roots_probe"] }
+    deps: [Dep { name: "tls", source: .Blood, caps: [.Fs] }]
+}

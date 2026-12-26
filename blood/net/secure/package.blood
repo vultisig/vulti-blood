@@ -5,5 +5,5 @@ Package {
     version: "0.1.0"
     // Asked for by `tls`, for the system's roots. Nothing here opens a file.
     caps: [.Fs]
-    deps: [Dep { name: "tls", source: .Blood, caps: [.Fs] }]
+    deps: [Dep { name: "tls", source: .Path { path: "../tls" }, caps: [.Fs] }]
 }

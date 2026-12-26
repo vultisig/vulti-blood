@@ -102,6 +102,14 @@ int main(int argc, char **argv) {
     at_ = 4; entry(LOGIN, "w1", "al", "newer", 1000, 0); u32(frame, 1);
     n = vb_mac_unlocked_vault_mirror(u, v, d, frame, at_, 3001, out, ROOM); wipe(frame, at_); if (n != 2 || out[0] || !out[1]) return 1;
     look("mirror of one, changed");
+    /* MANY=1: many entries, whose passwords lie in the entries themselves. Lists of them grow, and the ports leave
+     * some behind (reports/mac/step6/log.md): not part of what must say "nothing". */
+    at_ = 0;
+    for (int i = 0; getenv("MANY") && i < 150; i++) {
+        char id[16], user[16]; sprintf(id, "m%d", i * 7919 % 1000); sprintf(user, "u%d", i);
+        entry(LOGIN, id, user, "short", 1000 + i, 0); keep(7, vb_mac_unlocked_vault_seal_entry(u, v, frame, at_, out, ROOM)); put(7);
+    }
+    if (getenv("MANY")) for (int i = 0; i < 2; i++) { n = reconcile(4000); wipe(frame, BIG); look("reconcile of 150 more"); }
     end(u); look("the session ended, the vault and the logs alive");
     end(d); end(l); end(v);
     return look("all ended") != 0;

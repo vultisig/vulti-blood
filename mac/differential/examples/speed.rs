@@ -20,6 +20,15 @@ mod entries;
 #[path = "../src/slice.rs"]
 #[allow(dead_code)]
 mod slice;
+#[path = "../src/key.rs"]
+#[allow(dead_code)]
+mod key;
+#[path = "../src/sessions.rs"]
+#[allow(dead_code)]
+mod sessions;
+#[path = "../src/list.rs"]
+#[allow(dead_code)]
+mod list_cases;
 use common::{Rng, F};
 
 extern "C" {
@@ -71,6 +80,34 @@ fn vault(kind: usize) -> Vec<Arc<KeyShare>> {
     let all: Vec<_> = ids.iter().map(|i| [SetupSession::new, SetupSession::two_devices, SetupSession::one_device][kind](*i, b"speed".to_vec()).unwrap()).collect();
     let d: Vec<_> = all.iter().map(|s| s.dealing().unwrap()).collect();
     all.iter().zip(ids).map(|(s, me)| s.finalize(d.clone(), all.iter().zip(ids).map(|(o, from)| (from, o.share_for(me).unwrap())).collect()).unwrap()).collect()
+}
+
+/// A device's key, asked before the clock runs: what a real one takes is not the core's.
+#[derive(Default)]
+struct Known(HashMap<Vec<u8>, Vec<u8>>);
+impl DeviceKeyProvider for Known {
+    fn ecdh(&self, peer: Vec<u8>) -> Result<Vec<u8>, VultiError> { Ok(self.0[&peer].clone()) }
+}
+/// `KeyAnswers` to the points in the answer of a `_begin`.
+fn answers(k: &vulti_core::quick::SoftwareDeviceKey, points: &[u8], all: &mut Known) -> Vec<u8> {
+    let n = u32::from_le_bytes(points[..4].try_into().unwrap());
+    let (mut at, mut f) = (4, F::default().u32(n));
+    for _ in 0..n {
+        let l = u32::from_le_bytes(points[at..at + 4].try_into().unwrap()) as usize;
+        let p = &points[at + 4..at + 4 + l];
+        at += 4 + l;
+        let z = vulti_core::quick::DeviceKey::ecdh(k, &vulti_core::PublicKey::from_sec1_bytes(p).unwrap()).unwrap().to_vec();
+        f = f.b(&z);
+        all.0.insert(p.to_vec(), z);
+    }
+    f.u8(0).0
+}
+struct Me(vulti_core::pairing::SoftwareIdentity);
+impl Me { fn seed(&self) -> Vec<u8> { use vulti_core::pairing::IdentityKey; self.0.pq().unwrap().seed().to_vec() } }
+impl IdentityKeyProvider for Me {
+    fn public_key(&self) -> Result<Vec<u8>, VultiError> { use p384::elliptic_curve::sec1::ToSec1Point; use vulti_core::pairing::IdentityKey; Ok(self.0.public_key().unwrap().to_sec1_point(false).as_bytes().to_vec()) }
+    fn pq_seed(&self) -> Result<Vec<u8>, VultiError> { Ok(self.seed()) }
+    fn sign(&self, m: Vec<u8>) -> Result<Vec<u8>, VultiError> { use vulti_core::pairing::IdentityKey; Ok(self.0.sign(&m).unwrap()) }
 }
 
 fn main() {
@@ -142,6 +179,92 @@ fn main() {
     let one = { let mut e = entries::entry(&mut r); e.notes = "a note of some length ".repeat(8); e };
     let of = F::default().entry(&one).0;
     t.row("Vault.sealEntry", &mut || { black_box(made.vault.seal_entry(one.clone()).unwrap()); }, &mut || { b("vault_seal_entry").raw(&[&of], &[v]); });
+
+    // The vault's log, the list and the locked store.
+    const NOW: u64 = 1_800_000_000;
+    for n in [1_000u64, 10_000] {
+        if t.only.as_ref().is_some_and(|o| !format!("logins, {n} ").contains(o.as_str()) && !o.starts_with("log")) && !["VaultLog", "Index", "Quick", "reconcile"].iter().any(|w| t.only.as_ref().unwrap().contains(w)) { continue; }
+        let all = list_cases::large(n);
+        let rl = VaultLog::new();
+        for e in &all { rl.add(made.vault.seal_entry(e.clone()).unwrap()); }
+        let lb = rl.to_bytes().unwrap();
+        let bl = b("vault_log_from_bytes").number(&[&lb], &[]);
+        t.row(&format!("Vault.unlock and the first reconcile, {n} logins"), &mut || { let u = made.vault.unlock(public.clone(), parts.clone()).unwrap(); black_box(u.reconcile(&made.vault, &rl, NOW).unwrap()); },
+            &mut || { let u = b("vault_unlock").number(&[&public, &pf], &[v]); b("unlocked_vault_reconcile").raw(&[], &[u, v, bl, NOW]); end(u); });
+        let (ru, bu) = (made.vault.unlock(public.clone(), parts.clone()).unwrap(), b("vault_unlock").number(&[&public, &pf], &[v]));
+        t.row(&format!("reconcile again, nothing new, {n} logins"), &mut || { black_box(ru.reconcile(&made.vault, &rl, NOW).unwrap()); }, &mut || { b("unlocked_vault_reconcile").raw(&[], &[bu, v, bl, NOW]); });
+        t.row(&format!("VaultLog.fromBytes, {n} logins"), &mut || { black_box(VaultLog::from_bytes(lb.clone()).unwrap()); }, &mut || end(b("vault_log_from_bytes").number(&[&lb], &[])));
+        t.row(&format!("VaultLog.toBytes, {n} logins"), &mut || { black_box(rl.to_bytes().unwrap()); }, &mut || { b("vault_log_to_bytes").raw(&[], &[bl]); });
+        t.row(&format!("VaultLog.summary, {n} logins"), &mut || { black_box(rl.summary().unwrap()); }, &mut || { b("vault_log_summary").raw(&[], &[bl]); });
+        t.row(&format!("VaultLog.sketch, {n} logins"), &mut || { black_box(rl.sketch()); }, &mut || { b("vault_log_sketch").raw(&[], &[bl]); });
+        t.row(&format!("VaultLog.fingerprint, {n} logins"), &mut || { black_box(rl.fingerprint()); }, &mut || { b("vault_log_fingerprint").raw(&[], &[bl]); });
+        let none = VaultLog::new().summary().unwrap();
+        t.row(&format!("VaultLog.deltaPartsFor a new device, {n} logins"), &mut || { black_box(rl.delta_parts_for(none.clone(), 900_000).unwrap()); }, &mut || { b("vault_log_delta_parts_for").raw(&[&none], &[bl, 900_000]); });
+        let delta = rl.delta_for(none.clone()).unwrap();
+        t.row(&format!("VaultLog.apply to an empty log, {n} logins"), &mut || { let l = VaultLog::new(); black_box(l.apply(&made.vault, delta.clone()).unwrap()); },
+            &mut || { let l = b("vault_log_new").number(&[], &[]); b("vault_log_apply").raw(&[&delta], &[l, v]); end(l); });
+        end(bu); end(bl);
+
+        let frame = F::default().entries(&all).0;
+        t.row(&format!("EntryIndex.init, {n} logins"), &mut || { black_box(EntryIndex::new(Wiped(all.clone()), HashMap::new())); }, &mut || end(b("entry_index_new").number(&[&frame, &[0; 4]], &[])));
+        let (ri, bi) = (EntryIndex::new(Wiped(all.clone()), HashMap::new()), b("entry_index_new").number(&[&frame, &[0; 4]], &[]));
+        for (what, query, sort) in [("by name", "", IndexSort::Name), ("by date", "", IndexSort::Newest), ("a search", "bank1", IndexSort::Name)] {
+            let ask = || IndexAsk { query: query.into(), sort, kind: IndexKind::All, factor: None, pill: None, used: HashMap::new() };
+            let af = list_cases::ask_frame(&ask());
+            t.row(&format!("EntryIndex.view, {what}, {n} logins"), &mut || { black_box(ri.view(ask(), None)); }, &mut || { b("entry_index_view").raw(&[&af], &[bi, 0]); });
+        }
+        end(bi);
+
+        let key = vulti_core::quick::SoftwareDeviceKey::from_bytes([7; 32]).unwrap();
+        let mut known = Known::default();
+        let begin = |m: u64| b("quick_store_rebuild_with_begin").number(&[&frame], &[m, 20]);
+        let w = b("quick_store_rebuild_begin").number(&[&frame], &[20]);
+        let sites = answers(&key, &b("quick_rebuild_points").ok(&[], &[w]), &mut known);
+        end(w);
+        let host = all[3].host.clone();
+        let one = answers(&key, &b("quick_store_get_begin").ok(&[host.as_bytes()], &[]), &mut known);
+        let word = answers(&key, &b("quick_store_find_begin").ok(&[b"bank"], &[]), &mut known);
+        let known = Arc::new(known);
+        t.row(&format!("QuickStore.rebuildWith, no memo yet, {n} logins"), &mut || { black_box(QuickStore::rebuild_with(known.clone(), QuickKeyMemo::new(), all.clone(), 20).unwrap()); },
+            &mut || { let m = b("quick_key_memo_new").number(&[], &[]); let w = begin(m); b("quick_rebuild_points").raw(&[], &[w]); end(b("quick_rebuild_finish").number(&[&sites], &[w])); end(w); end(m); });
+        let (rm, bm) = (QuickKeyMemo::new(), b("quick_key_memo_new").number(&[], &[]));
+        let rq = QuickStore::rebuild_with(known.clone(), rm.clone(), all.clone(), 20).unwrap();
+        let w = begin(bm); let bq = b("quick_rebuild_finish").number(&[&sites], &[w]); end(w);
+        t.row(&format!("QuickStore.rebuildWith, a memo of all, {n} logins"), &mut || { black_box(QuickStore::rebuild_with(known.clone(), rm.clone(), all.clone(), 20).unwrap()); },
+            &mut || { let w = begin(bm); b("quick_rebuild_points").raw(&[], &[w]); end(b("quick_rebuild_finish").number(&[&[0; 5]], &[w])); end(w); });
+        t.row(&format!("QuickStore.get, {n} logins"), &mut || { black_box(rq.get(known.clone(), host.clone()).unwrap()); }, &mut || { b("quick_store_get_begin").raw(&[host.as_bytes()], &[]); b("quick_store_get_finish").raw(&[host.as_bytes(), &one], &[bq]); });
+        t.row(&format!("QuickStore.find, {n} logins"), &mut || { black_box(rq.find(known.clone(), "bank".into()).unwrap()); }, &mut || { b("quick_store_find_begin").raw(&[b"bank"], &[]); b("quick_store_find_finish").raw(&[b"bank", &word], &[bq]); });
+        t.row(&format!("QuickStore.toBytes, {n} logins"), &mut || { black_box(rq.to_bytes().unwrap()); }, &mut || { b("quick_store_to_bytes").raw(&[], &[bq]); });
+        end(bq); end(bm);
+    }
+
+    // Two devices.
+    let (me, you) = (Arc::new(Me(vulti_core::pairing::SoftwareIdentity::generate(&mut vulti_core::rng::OsRng))), Arc::new(Me(vulti_core::pairing::SoftwareIdentity::generate(&mut vulti_core::rng::OsRng))));
+    let handshake = || {
+        let i = SessionInitiator::new(SessionPurpose::Unlock, me.clone()).unwrap();
+        let w = SessionResponder::new(i.qr(), you.clone(), None).unwrap();
+        let f = i.finish(w.response(), None).unwrap();
+        (f.session, w.complete(f.finish_message).unwrap())
+    };
+    let blood = || {
+        let string = |n: usize| { #[allow(static_mut_refs)] unsafe { OUT[4..n].to_vec() } };
+        let i = b("session_initiator_new").number(&[&[2], &me.public_key().unwrap()], &[]);
+        let qr = string(b("session_initiator_qr").raw(&[], &[i]));
+        let s = b("session_responder_new_begin").number(&[&qr, &[0]], &[]);
+        let m = b("session_responder_new_sign").bytes(&[&you.public_key().unwrap(), &you.seed()], &[s]);
+        let w = b("session_responder_new_end").number(&[&you.sign(m).unwrap()], &[s]);
+        let response = string(b("session_responder_response").raw(&[], &[w]));
+        let g = b("session_initiator_finish_begin").number(&[&response, &[0]], &[i]);
+        let m = b("session_initiator_finish_sign").bytes(&[&me.seed()], &[g]);
+        let f = b("session_initiator_finish_end").ok(&[&me.sign(m).unwrap()], &[g]);
+        let z = b("session_responder_complete").number(&[&f[12..]], &[w]);
+        for h in [i, s, w, g] { end(h); }
+        (u64::from_le_bytes(f[..8].try_into().unwrap()), z)
+    };
+    t.row("a session of two devices, both sides", &mut || { black_box(handshake()); }, &mut || { let (a, z) = blood(); end(a); end(z); });
+    let ((ra, rz), (ba, bz)) = (handshake(), blood());
+    let part = &megabyte[..900_000];
+    t.row("SecureSession.seal and open, 900 KB", &mut || { black_box(rz.open(ra.seal(part.to_vec()).unwrap()).unwrap()); }, &mut || { let s = b("secure_session_seal").bytes(&[part], &[ba]); b("secure_session_open").raw(&[&s], &[bz]); });
 
     // SSH by two devices, and emergency keys.
     let key = rk[0].ssh_new_key().unwrap();

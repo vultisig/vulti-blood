@@ -84,3 +84,39 @@ Test vaults only. The private branch never goes to `vultisig/vulti`.
   client's ping to a Blood server gets no answer (the link itself works).
 - Size on Linux x86-64, added to a stripped program: Go 19.4 MB, Blood
   2.0 MB. Measure the same on arm64 with the link map script.
+
+## Update, 11:00 UTC
+
+- **The Blood core is complete: all 294 calls** (main, "mac: the vault's
+  log and reconcile"). Run `drop-in.sh` again and rebuild (attempt 2):
+  walk launch, name, create, save, lock, unlock, add a login, the list,
+  then pairing a second test device. Reconcile's proof on the merged
+  library is still running; its broken copies are owed.
+- **Direct paths are in the Blood tailcat drop-in** (`reports/net/direct.md`).
+  Never run on a Mac. macOS 15 may ask for local network access.
+  `TS_DEBUG_NEVER_DIRECT_UDP=1` turns direct paths off.
+- **Row 4 of `blood-core-mac.md`** (8 bytes of the passkey signing key on
+  the stack on arm64 after `Passkey::assert`, in the Rust) is a finding of
+  its own, medium, not part of the nonce item. A cloud session is
+  locating it under aarch64 emulation. Wanted from the Mac: the same
+  residue scan on the **Blood** passkey port on arm64 (both back ends),
+  with the same test: offsets, lengths, yes or no; never the bytes.
+
+## Update, 11:15 UTC: iOS (decision 29); after attempt 2, not before
+
+`reports/net/ios-roots.md` has the commands. Nothing of it has run on a
+Mac, a simulator or a phone.
+
+1. **For the upstream issue (draft 11):** `checks/net/tls/roots-probe/run.sh
+   SCRATCH` in an iOS simulator, with upstream's 0.0.23, and with `host`
+   as the second argument as the control. Record the exact error text
+   (expected: ENOSYS "macos keychain") in
+   `reports/handoff/mac/ios-roots-probe.md`. Also look in the iOS SDK
+   headers: `SecTrustSettingsCopyCertificates` absent,
+   `SecTrustEvaluateWithError` present; quote the availability lines.
+2. **The shim on macOS:** `judge-mac.sh` puts Apple's verdict beside
+   Blood's roots on the same relay. Compile
+   `blood/net/libtailcat/apple/ChainJudge.swift` (never compiled).
+3. **Decision 30: the app's iOS floor becomes 17.4** (the wait primitive
+   needs it). `deploymentTarget: iOS: "17.4"` in `apple/project.yml`, on
+   the private experiment branch only; make the project again.
