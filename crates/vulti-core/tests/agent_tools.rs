@@ -923,7 +923,7 @@ fn only_questions_the_user_saw_are_counted() {
 #[test]
 fn a_yes_is_for_one_login_on_one_site() {
     let mut other = bank();
-    other.host = "shop.example".into();
+    (other.host, other.username) = ("shop.example".into(), "you".into());
     let mut w = World::allowed(vec![shop(), other], &["shop", "bank"]);
     w.yes = Some(true);
     let sign_in = |w: &mut World, login: &str| {
@@ -2946,4 +2946,64 @@ fn a_login_whose_new_password_comes_to_wait_is_not_moved() {
     };
     assert!(said.contains("waits in Review"), "{said}");
     assert_eq!(w.waiting.len(), 1);
+}
+
+/// Another login has the username on the site already: the engine can take
+/// one of the two for a copy of the other, and delete it. One the user did not
+/// allow, too.
+#[test]
+fn a_login_is_not_made_like_another() {
+    let mut site = login(
+        "second",
+        "shop.example",
+        "second",
+        "Correct-Horse-Battery-6",
+    );
+    site.retired_at = 1;
+    let mut key = login("key", "shop.example", "by-passkey", "");
+    key.passkey = Some(
+        serde_json::from_value(json!({"rp_id": "shop.example", "credential_id": "00",
+            "user_handle": "00", "user_name": "by-passkey", "private_key": "00"}))
+        .unwrap(),
+    );
+    let other = login("other", "other.example", "me", "Correct-Horse-Battery-7");
+    let entries = vec![shop(), site, key, other];
+    let mut w = World::allowed(entries, &["shop"]);
+    w.yes = Some(true);
+    let args = |more: Value| {
+        let mut args = json!({"login_id": "shop"});
+        let more = more.as_object().unwrap().clone();
+        args.as_object_mut().unwrap().extend(more);
+        args
+    };
+    let record = w.propose(login("", "shop.example", "second", "Summer2024!"));
+    let save = w.waiting.last_mut().unwrap();
+    (save.edit_of, save.keeps_password) = (Some("shop".into()), true);
+    for (tool, args) in [
+        ("vulti_set_username", args(json!({"username": "second"}))),
+        ("vulti_set_site", args(json!({"url": "other.example"}))),
+        (
+            "vulti_settle_pending",
+            json!({"pending_id": record, "action": "keep"}),
+        ),
+    ] {
+        let said = w.refused(tool, args);
+        assert!(
+            said.contains("Another login in the vault"),
+            "{tool}: {said}"
+        );
+        let e = w.entry("shop");
+        assert_eq!((&*e.host, &*e.username), ("shop.example", "me"));
+    }
+    assert!(w.new_sites.is_empty(), "the user is not asked for nothing");
+    // A passkey's own entry is no such login, nor one that is like it already.
+    w.tool(
+        "vulti_set_username",
+        args(json!({"username": "by-passkey"})),
+    );
+    w.renamed("shop", "second");
+    w.tool(
+        "vulti_set_site",
+        args(json!({"url": "https://login.shop.example/in"})),
+    );
 }

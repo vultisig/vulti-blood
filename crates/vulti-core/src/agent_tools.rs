@@ -72,6 +72,7 @@ const SECURE_NOTE: &str = "Secure note";
 const LOCKED: &str = "Vulti is locked. The user needs to unlock it (with a second device) first.";
 const MEANWHILE: &str =
     "The vault was changed meanwhile, so this change was not made. Call this again.";
+const NAME_TAKEN: &str = "Another login in the vault has this username on this site already. With both the same, Vulti can take one for a copy of the other and delete it: nothing is changed. Tell the user which login; they can do it themselves in Vulti.";
 const NEW_WAITS: &str = "An agent's new password for this login waits in Review, and the site may have taken it. With another site or username Vulti would not know which login it is for, and would drop it. If the site showed that it took it, keep it with vulti_settle_pending; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that.";
 const HISTORY_FULL: &str = "This login has had so many passwords since the user gave you access that one more would push one of them out of its history, and it may be the one the site has. (After a lock Vulti cannot tell them from earlier ones, and refuses too.) A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again.";
 const HISTORY_YOURS: &str = "You have changed this login's password so often since the user last did that one more would push theirs out of its history, and it may be the one the site has. A new password that waits stays in Review, where the user can settle it. Tell them which login: only they can change it now. Once they have, ask for access again.";
@@ -1689,6 +1690,8 @@ impl Run {
 
     /// Whether `e` may get this site and username. Its new password that an
     /// agent made is found by those it has, and dropped when no login has them.
+    /// And of two logins with the same ones the engine can take one for a copy
+    /// of the other, and delete it.
     fn may_rename(&self, v: &Vault, e: &Entry, host: &str, username: &str) -> Done<()> {
         if host == e.host && username == e.username {
             return Ok(());
@@ -1700,6 +1703,21 @@ impl Run {
         };
         if v.pending.iter().any(|p| its(&p)) {
             return refuse(NEW_WAITS);
+        }
+        let Some(site) = site_of_login(host) else {
+            return Ok(());
+        };
+        let has =
+            |x: &Entry| x.username == username && site_of_login(&x.host).as_ref() == Some(&site);
+        let mut others = v.entries.iter().filter(|x| {
+            x.id != e.id
+                && !x.deleted
+                && x.item.is_none()
+                && x.file.is_none()
+                && x.passkey.is_none()
+        });
+        if !has(e) && others.any(has) {
+            return refuse(NAME_TAKEN);
         }
         Ok(())
     }

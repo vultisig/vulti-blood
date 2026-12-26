@@ -147,6 +147,7 @@ class AgentRotationsBefore(
         const val HISTORY = 10
         const val CHANGED_ENOUGH = "This login's password was changed $MOST_CHANGES times in this access already, the most there can be: each change moves the earlier ones on in its history, which is not endless. A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again."
         const val HISTORY_FULL = "This login has had so many passwords since the user gave you access that one more would push one of them out of its history, and it may be the one the site has. (After a lock Vulti cannot tell them from earlier ones, and refuses too.) A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again."
+        const val NAME_TAKEN = "Another login in the vault has this username on this site already. With both the same, Vulti can take one for a copy of the other and delete it: nothing is changed. Tell the user which login; they can do it themselves in Vulti."
         const val NEW_WAITS = "An agent's new password for this login waits in Review, and the site may have taken it. With another site or username Vulti would not know which login it is for, and would drop it. If the site showed that it took it, keep it with vulti_settle_pending; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that."
         const val HISTORY_YOURS = "You have changed this login's password so often since the user last did that one more would push theirs out of its history, and it may be the one the site has. A new password that waits stays in Review, where the user can settle it. Tell them which login: only they can change it now. Once they have, ask for access again."
         const val MEANWHILE = "The vault was changed meanwhile, so this change was not made. Call this again."
@@ -525,12 +526,17 @@ class AgentRotationsBefore(
 
     /**
      * Whether [e] may get this site and username. Its new password that an agent made is found by those it has, and dropped
-     * when no login has them.
+     * when no login has them. And of two logins with the same ones the engine can take one for a copy of the other, and
+     * delete it.
      */
     private fun mayRename(s: VaultSession, e: Entry, host: String, username: String) {
         if (host == e.host && username == e.username) return
         val mine = synchronized(lock) { madeFor.filterValues { it == e.id }.keys.toSet() }
         if (s.contents.pending.any { it.agentChange && (e.id in it.matches || it.record in mine) }) throw AgentFailure(NEW_WAITS)
+        val site = com.vulti.engine.loginSite(host) ?: return
+        fun has(x: Entry) = x.username == username && com.vulti.engine.loginSite(x.host) == site
+        if (!has(e) && s.contents.entries.any { it.id != e.id && !it.deleted && it.item == null && it.file == null && it.passkey == null && has(it) })
+            throw AgentFailure(NAME_TAKEN)
     }
 
     /**

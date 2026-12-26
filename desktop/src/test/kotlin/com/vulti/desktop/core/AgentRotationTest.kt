@@ -415,9 +415,9 @@ class AgentRotationTest : LoopbackHarness() {
         u.ok("vulti_set_username", mapOf("login_id" to bank, "username" to "x"))
         assertEquals(listOf(shop), v.contents.pending.single().matches)
         assertEquals(0, listed(), "the bank's")
-        u.ok("vulti_set_username", mapOf("login_id" to bank, "username" to "me"))
-        moved(v, shop, "shop.example")
         v.contents.pending.forEach { v.resolve(it, uniffi.vulti_ffi.SaveResolution.Reject) }
+        moved(v, shop, "shop.example")
+        u.ok("vulti_set_username", mapOf("login_id" to bank, "username" to "me"))
         // On another of its own sites, it is its own.
         val e = v.contents.entries.first { it.id == shop }
         v.save(e.copy(altHosts = listOf("shop-id.example"), updatedAt = e.updatedAt + 1u))
@@ -978,6 +978,31 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals(new, shop().password)
         tool(d, "vulti_set_username", id + ("username" to "me3"))
         assertEquals("me3", shop().username)
+    }
+
+    /** A login saved while locked, on the site of an older one the user allows: named like it, the older one took it away, unasked. */
+    @Test fun aLoginIsNotMadeLikeAnother() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val mine = login(d.state.entries, "shop.example")!!.id
+        d.lock()
+        assertEquals(true, BrowserRequests.handle(mapOf("type" to "save", "host" to "shop.example", "username" to "second", "password" to "password2"),
+            d.model.browserActions, fromBrowser = true)["ok"])
+        unlockHosted(d, a)
+        d.await("the second login") { s -> s.entries.any { it.username == "second" } }
+        fun entries() = d.model.unlockedVault!!.contents.entries.filter { !it.deleted }
+        val second = entries().single { it.username == "second" }.id
+        requestAccess(d) { setOf(mine) }
+        val said = mcp(d, "tools/call", mapOf("name" to "vulti_set_username", "arguments" to mapOf("login_id" to mine, "username" to "second")))
+        assertTrue(entries().any { it.id == second && it.password == "password2" }, "a login the user did not allow was deleted")
+        assertTrue(said["isError"] == true && "Another login in the vault" in text(said), text(said))
+        assertEquals("me", entries().single { it.id == mine }.username)
+        // Nor by a move to its site, which the user is not asked about then.
+        d.add("other.example", "second", "password3")
+        val other = login(d.state.entries, "other.example")!!.id
+        requestAccess(d) { setOf(mine, other) }
+        assertTrue("Another login in the vault" in toolError(d, "vulti_set_site", mapOf("login_id" to other, "url" to "shop.example")))
+        tool(d, "vulti_set_username", mapOf("login_id" to mine, "username" to "me2"))
     }
 
     /** A page gets the passwords while the same rotation is armed again, or its status asked for: Vulti still knows that one did. */
