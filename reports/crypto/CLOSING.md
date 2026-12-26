@@ -120,9 +120,18 @@ checks by another session: `passkey-scrub.md`.
   P-256, P-384 and FROST (`sign-patch-or-scrub.md`).
 - **Not covered:** a trap; the heap; `--opt 0/s/z` for marked code; arm64
   not run.
-- **Open at the time of writing:** the compiler's own suite on b15c6dbe
-  compared with dev was still running. The "gets no secret" mark is listed,
-  not built (decision 16).
+- **The compiler's own tests on b15c6dbe** (1,132 files, built with stock
+  0.0.22): 17,454 picked, 16,815 passed, 638 failed, 1 refused. On dev
+  589866c, 620 of the failures and the refusal are the same, with the same
+  message. 18 fail only on the fork: 12 timeouts that pass alone, and 6
+  checks whose expected value the fork changed and did not update (two size
+  limits, a declaration count, linker arguments, the format version, a
+  digest); no wrong behaviour was found behind them. NOT fixed: a fix makes
+  a tip nobody has checked. **Limit:** 390 of the shared failures stop
+  because clang 23 is not on the machine and 127 more name clang 23; those
+  judge the emitted LLVM code, so the run says nothing about the fork
+  there.
+- The "gets no secret" mark is listed, not built (decision 16).
 - The marks are applied by scripts (for seal, `harness-passkey/scrub/
   mark_seal.py`); the ports' sources stay buildable with stock 0.0.22.
 
