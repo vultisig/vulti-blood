@@ -1,0 +1,801 @@
+// Add device (AddDevice.swift, and `AddDeviceHost.runWithEmergencyKey` of
+// EmergencyKey.swift; docs/APP-PROTOCOL.md "Adding a device"): a new device takes a
+// lost one's place, or the third's. The device that hosts it and another member, the
+// other device or the emergency key, reshare their key shares to all, so the lost
+// device's stops working. The vault's key and every record stay as they are.
+//
+// Four parts, and every message is one step (`take`), so nothing here waits. The
+// messages are the Swift app's.
+//   Host   shows a code to the other device, then one to the new one.
+//   Keyed  a vault opened with a key: the key is the other member, one code. A vault
+//          on one device has two devices and a new emergency key after it.
+//   Other  the other device: it scanned an unlock's code, and the host says what for.
+//   New    the new device; or one that a key change left behind, which has the vault
+//          already and takes a new share (`exists`).
+//
+// Until `committed` a run that fails or is left leaves every device as it was. From
+// then on it goes on to its end, whoever leaves the screen.
+namespace app.adding
+
+@derive(Copy, Eq) pub enum Role { Host, Keyed, Other, New }
+
+@derive(Copy, Eq) pub enum Step {
+    /// No run, or one that ended: never the same as `Done`.
+    Off
+    // A host: the code for the other device, its answer, the code for the new one, its name.
+    First, Ready, Second, Confirmed
+    /// The pieces go round.
+    Making
+    /// "SSH keys for two devices will stop working": the person is asked, here or on the other device.
+    Ask
+    /// The new device saves first; then, after this one, the other.
+    NewSaves, OtherSaves
+    // The other device and the new one.
+    Finish, Assigned, Roster, Peer, Dealings, Pieces, Commit, Records, Last
+    Done
+}
+
+/// SECRET. `end` it.
+pub struct Adding {
+    role: Role = .Host
+    step: Step = .Off
+    /// The vault as this device has it; a new device: its name and slots until it comes.
+    stored: app.stored.Stored
+    /// The new device has this vault, or another of the name.
+    exists: bool = false
+    /// Why this is no rejoin is told at the last moment only, the same for the vault and its decoy.
+    refused: bool = false
+    /// What this device calls itself, and what the host does.
+    called: str = ""
+    host_called: str = ""
+    me: u8 = 0
+    host: u8 = 0
+    /// The host's one other member: the other device, or the key's id.
+    other: u8 = 0
+    new: u8 = 0
+    keyed: bool = false
+    one: bool = false
+    /// The vault was on two devices: the new one is its third, not a lost one's place.
+    third: bool = false
+    /// A host: the other device's side, if there is one, then the new device's. A guest: the host's.
+    sides: Vec<app.pair.Side> = []
+    peer: app.pair.Peer = app.pair.Peer {}
+    joined: Vec<(u8, str)> = []
+    /// Parts of the vault's records that came, of how many.
+    received: Option<(u64, u64)> = .None
+    complete: bool = false
+    roster: Vec<(u8, Vec<u8>)> = []
+    old_public: Vec<u8> = []
+    dealings: Vec<(u8, Vec<u8>)> = []
+    /// SECRET: this device's.
+    pieces: Vec<(u8, Vec<u8>)> = []
+    ready: u64 = 0
+    /// The core's reshare session of this device, and the emergency key's share on a keyed host.
+    mine: u64 = 0
+    key: u64 = 0
+    share: u64 = 0
+    /// The new emergency key of a vault that was on one device.
+    made: u64 = 0
+    parts: Vec<Vec<u8>> = []
+    /// The decoy vault, for the new device.
+    decoy: Vec<u8> = []
+    /// SECRET: the others' parts of an unlock.
+    theirs: Vec<Vec<u8>> = []
+    /// This device has saved its new share.
+    committed: bool = false
+    until: Option<u64> = .None
+    /// The other device did not say it saved: who.
+    unconfirmed: Option<str> = .None
+    /// At `Done`: the vault, open; 0 when it is left locked.
+    unlocked: u64 = 0
+}
+
+pub fn none() -> Adding { Adding { stored: app.stored.Stored.empty() } }
+pub fn Adding.on(a: Adding) -> bool { a.step != .Off }
+
+fn wipe(mut all: Vec<(u8, Vec<u8>)>) { for p in mut all { p.1.zeroize() }; all = [] }
+
+pub fn Adding.end(mut a: Adding) {
+    for x in mut a.sides { x.end() }
+    a.peer.end()
+    a.stored.end()
+    for h in [a.mine, a.key, a.share, a.made, a.unlocked] { app.call.end(h) }
+    wipe(mut a.pieces)
+    app.keys.wipe_all(mut a.theirs)
+    a = none()
+}
+
+/// Ends it and tells the others why.
+pub fn Adding.fail_with(mut a: Adding, why: str) needs { app.link.Link } {
+    for x in mut a.sides { x.fail_with(why) }
+    a.end()
+}
+
+fn no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: "Mismatch: $why" } }
+fn bad(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.MALFORMED, why: "Malformed message: $why" } }
+fn say(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: why.clone() } }
+fn want(m: app.link.In, t: str) fails { app.call.Fault } { if m.t() != t { fail app.pair.unexpected(m) } }
+
+/// `AddDeviceError.failed`, `.notNew` and `VaultNameError.alreadySetUp`, in the tables' English.
+pub const FAILED: str = "Could not add the device"
+pub const NOT_NEW: str = "Scan with the new device"
+pub const ALREADY: str = "Already set up"
+pub const NO_ANSWER: str = "No answer"
+
+/// `KeyChangeWait`: seconds for the other device to say it saved, and for a guest to hear the end.
+pub const SAVED_WITHIN: u64 = 15
+pub const DONE_WITHIN: u64 = 30
+
+const WHOLE: u64 = 65 + 1952
+
+fn valid(roster: [(u8, Vec<u8>)]) -> bool {
+    for i in 0..roster.len() {
+        if roster[i].1.len() != WHOLE { return false }
+        for j in 0..i { if app.pair.same(roster[i].1, roster[j].1) { return false } }
+    }
+    true
+}
+
+fn pin_in(all: [(u8, Vec<u8>)], id: u8) -> Vec<u8> { for r in all { if r.0 == id { return r.1.clone() } }; [] }
+/// 0 for none.
+fn id_of(all: [(u8, Vec<u8>)], pin: [u8]) -> u8 { for r in all { if app.pair.same(r.1, pin) { return r.0 } }; 0 }
+fn third(a: u8, b: u8) -> u8 { (6 - a.to_u64() - b.to_u64()).to_u8() }
+fn pair(a: u8, b: u8) -> [u8; 2] { [std.num.min(a, b), std.num.max(a, b)] }
+
+/// The vault's other devices alone.
+fn peers(s: app.stored.Stored) -> std.bytes.Bytes {
+    let all: Vec<Vec<u8>> = []
+    for r in s.roster { if r.0 != s.device { all.push(r.1.clone()) } }
+    app.pair.allowed(.Some(all))
+}
+
+fn Adding.with(mut a: Adding, id: u8, name: str) {
+    let n = app.link.clean(name)
+    for j in mut a.joined { if j.0 == id { if !n.is_empty() { j.1 = n }; return } }
+    a.joined.push((id, if n.is_empty() { app.setup.FALLBACK } else { n }))
+    std.slice.sort_by(mut a.joined, |x, y| x.0.cmp(y.0))
+}
+
+/// The name a device gave itself, "" for none.
+fn Adding.heard(a: Adding, id: u8) -> str { for j in a.joined { if j.0 == id && j.1 != app.setup.FALLBACK { return j.1.clone() } }; "" }
+
+/// The run as its steps.
+pub fn Adding.join(a: Adding) -> app.joining.Join {
+    let order: Vec<u8> = if a.keyed && a.host != 0 && a.new != 0 { let p = pair(a.host, a.new); [p[0], p[1]] } else { [1, 2, 3] }
+    app.joining.Join { joined: a.joined.clone(), newcomer: a.new, complete: a.complete, order, received: if a.complete { .None } else { a.received } }
+}
+
+/// The code on screen, "" when there is none. SECRET until it was answered.
+pub fn Adding.code(a: Adding) -> str {
+    if a.sides.is_empty() || !(a.step == .First || a.step == .Second) { return "" }
+    a.sides[a.sides.len() - 1].qr.clone()
+}
+
+// ----------------------------------------------------------------- the pieces
+
+fn session(share: u64, both: [u8]) -> u64 needs { key_shares.Vc } fails { app.call.Fault } { app.call.made(|mut out| mac.sessions.vb_mac_reshare_session_new(share, both, mut out))? }
+fn dealing(h: u64) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(8192, |mut out| mac.sessions.vb_mac_reshare_session_dealing(h, mut out))? }
+/// SECRET.
+fn piece(h: u64, to: u8) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(1024, |mut out| mac.sessions.vb_mac_reshare_session_share_for(h, to.to_u64(), mut out))? }
+fn public_shares(share: u64) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(8192, |mut out| mac.key.vb_mac_key_share_public_shares(share, mut out))? }
+
+/// `reshareFinalize`, or on a vault that was on one device `addDeviceFinalize`: the share of `me`.
+fn finalize(me: u8, one: bool, old: [u8], both: [u8], dealings: [(u8, Vec<u8>)], pieces: [(u8, Vec<u8>)]) -> u64 fails { app.call.Fault } {
+    let d: Vec<Vec<u8>> = []
+    for x in dealings { d.push(x.1.clone()) }
+    let all = app.call.list(d)
+    let b = std.bytes.Bytes.with_capacity(4096)
+    defer b.zeroize()
+    b.push_u32_le(pieces.len().to_u32())
+    for id in both { for p in pieces { if p.0 == id { b.push_byte(p.0); mac.wire.put_bytes(mut b, p.1) } } }
+    if one { app.call.made(|mut out| mac.sessions.vb_mac_add_device_finalize(me.to_u64(), old, both, all, b, mut out))? }
+    else { app.call.made(|mut out| mac.sessions.vb_mac_reshare_finalize(me.to_u64(), old, both, all, b, mut out))? }
+}
+
+/// `SigningRoot.check`: whether the new share would lose the root the old one has.
+fn loses_root(old: u64, new: u64) -> bool fails { app.call.Fault } {
+    app.call.flag(|mut out| mac.key.vb_mac_key_share_has_signing_root(old, mut out))? == 1
+        && app.call.flag(|mut out| mac.key.vb_mac_key_share_has_signing_root(new, mut out))? == 0
+}
+
+fn send_piece(mut ch: app.link.Channel, h: u64, from: u8, to: u8) needs { app.link.Link } fails { app.call.Fault } {
+    let p = piece(h, to)?
+    defer p.zeroize()
+    let o = app.link.message("share")
+    o.num("from", from.to_u64())
+    o.bytes("share", p)
+    ch.send(move o)?
+}
+
+/// This device's part of an unlock, in `o`; without it the other is left locked.
+fn put_part(mut o: app.link.Out, s: app.stored.Stored) needs { key_shares.Vc } {
+    let p = try { app.setup.own_part(s.vault, s.share)? } catch { _ => return }
+    defer p.zeroize()
+    o.bytes("partial", p)
+}
+
+/// The part another device sent; an older one sends none.
+fn Adding.keep_part(mut a: Adding, m: app.link.In) { if m.has("partial") { try { a.theirs.push(m.bytes("partial")?) } catch { _ => () } } }
+
+/// The vault opens here by the first of the others' parts that fits, or is left locked.
+fn Adding.open(mut a: Adding) needs { key_shares.Vc } {
+    for t in a.theirs {
+        a.unlocked = try { app.setup.open(a.stored.vault, a.stored.share, t)? } catch { _ => 0 }
+        if a.unlocked != 0 { break }
+    }
+    app.keys.wipe_all(mut a.theirs)
+    a.theirs = []
+    a.complete = true
+    a.step = .Done
+}
+
+// ------------------------------------------------------------------- the host
+
+/// The other device that has the vault scans first. `stored` is the run's from here on.
+pub fn host(move stored: app.stored.Stored, decoy: [u8], called: str) -> Adding needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let a = Adding { role: .Host, step: .First, stored: move stored, decoy: decoy.to_vec(), called: called.clone(), host_called: called.clone() }
+    errdefer a.end()
+    a.me = a.stored.device
+    a.host = a.me
+    a.third = a.stored.roster.len() == 2
+    a.with(a.me, called)
+    a.sides.push(app.pair.offer(app.pair.UNLOCK, a.stored.name)?)
+    a
+}
+
+/// A vault opened with an emergency key, `key`: only the new device scans. Both are the run's from here on.
+pub fn host_with_key(move stored: app.stored.Stored, key: u64, decoy: [u8], called: str) -> Adding needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let a = Adding { role: .Keyed, step: .Second, stored: move stored, key, keyed: true, decoy: decoy.to_vec(), called: called.clone(), host_called: called.clone() }
+    errdefer a.end()
+    a.me = a.stored.device
+    a.host = a.me
+    a.one = a.stored.one_device()
+    a.other = app.call.flag(|mut out| mac.key.vb_mac_key_share_device_id(key, mut out))?
+    a.new = if a.me == 1 { 2 } else { 1 }
+    a.with(a.me, called)
+    a.sides.push(app.pair.offer(app.pair.ADD, a.stored.name)?)
+    a
+}
+
+/// The other device is here: it is told what for.
+fn Adding.first(mut a: Adding, m: app.link.In) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    a.sides[0].hello(m, peers(a.stored))?
+    a.other = id_of(a.stored.roster, a.sides[0].pin)
+    if a.other == 0 || a.other == a.me || a.other > 3 || a.me == 0 || a.me > 3 { fail say("unknown device") }
+    a.new = third(a.me, a.other)
+    let known = ""
+    for n in a.stored.names { if n.0 == a.other { known = n.1.clone() } }
+    a.with(a.other, known)
+    let o = app.link.message("add_request")
+    o.bytes("challenge", app.call.bytes(256, |mut out| mac.opening.vb_mac_vault_unlock_challenge(a.stored.vault, mut out))?)
+    o.text("host", a.called)
+    a.sides[0].ch.send(move o)?
+    a.step = .Ready
+}
+
+/// The new device has named itself: its id, the roster to all, and the dealings begin.
+fn Adding.confirmed(mut a: Adding, m: app.link.In) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    want(m, "confirmed")?
+    let last = a.sides.len() - 1
+    let pin = a.sides[last].pin.clone()
+    if app.pair.same(pin, app.device.Keys.identity()) { fail say(NOT_NEW) }
+    // With the key a device that is in the vault is refused, whichever it is; else one may come back as itself.
+    if a.keyed { if id_of(a.stored.roster, pin) != 0 { fail say(NOT_NEW) } }
+    else if app.pair.same(pin, pin_in(a.stored.roster, a.other)) { fail say(NOT_NEW) }
+    let s = app.link.message("assigned")
+    s.num("device_id", a.new.to_u64())
+    a.sides[last].ch.send(move s)?
+    a.with(a.new, m.maybe("name") ?? "")
+
+    let new = a.new
+    a.roster = a.stored.roster.clone()
+    a.roster.retain { r => r.0 != new }
+    a.roster.push((new, pin))
+    std.slice.sort_by(mut a.roster, |x, y| x.0.cmp(y.0))
+    a.old_public = public_shares(a.stored.share)?
+    for x in mut a.sides {
+        let r = app.link.message("roster")
+        r.map("devices", a.roster)
+        r.bytes("public_shares", a.old_public)
+        if a.keyed {
+            r.yes("emergency")
+            if a.other != emergency.EMERGENCY_ID { r.num("key_id", a.other.to_u64()) }
+            if a.one { r.yes("one_device") }
+        } else { r.names("names", a.joined) }
+        x.ch.send(move r)?
+    }
+    let both = pair(a.me, a.other)
+    a.mine = session(a.stored.share, both)?
+    a.dealings = [(a.me, dealing(a.mine)?)]
+    a.step = .Making
+    if a.keyed { a.by_key(both)? }
+}
+
+/// The key stands in for the other device: both deal here, and both pieces for the new one go out.
+fn Adding.by_key(mut a: Adding, both: [u8]) needs { app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let key = session(a.key, both)?
+    defer app.call.end(key)
+    a.dealings.push((a.other, dealing(key)?))
+    a.deal()?
+    send_piece(mut a.sides[0].ch, key, a.other, a.new)?
+    let ids: Vec<u8> = if a.one { [a.me, emergency.EMERGENCY_ID] } else { [a.me] }
+    for id in ids {
+        let own: Vec<(u8, Vec<u8>)> = [(a.me, piece(a.mine, id)?), (a.other, piece(key, id)?)]
+        defer wipe(mut own)
+        let h = finalize(id, a.one, a.old_public, both, a.dealings, own)?
+        if id == a.me { a.share = h } else { a.made = h }
+        if app.keys.public_key(h)? != app.keys.public_key(a.stored.share)? { fail no("vault key") }
+    }
+}
+
+/// Both dealings are here: they go to all, and each gets this device's piece.
+fn Adding.deal(mut a: Adding) needs { app.link.Link } fails { app.call.Fault } {
+    std.slice.sort_by(mut a.dealings, |x, y| x.0.cmp(y.0))
+    for x in mut a.sides {
+        let d = app.link.message("dealings")
+        d.map("dealings", a.dealings)
+        x.ch.send(move d)?
+    }
+    let last = a.sides.len() - 1
+    if last > 0 { send_piece(mut a.sides[0].ch, a.mine, a.me, a.other)? }
+    send_piece(mut a.sides[last].ch, a.mine, a.me, a.new)?
+}
+
+/// A message while the pieces go round. `other`: from the other device, else from the new one.
+fn Adding.made_of(mut a: Adding, other: bool, m: app.link.In) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    match m.t() {
+        "relay" => {
+            if a.keyed { fail app.pair.unexpected(m) }
+            if other { app.pair.pass_on(m, a.other, a.new, mut a.sides[1].ch)? } else { app.pair.pass_on(m, a.new, a.other, mut a.sides[0].ch)? }
+        }
+        "dealing" => {
+            if !other || a.dealings.len() != 1 { fail app.pair.unexpected(m) }
+            a.dealings.push((a.other, m.bytes("dealing")?))
+            a.deal()?
+        }
+        "share" => {
+            if !other || a.dealings.len() != 2 || a.share != 0 { fail app.pair.unexpected(m) }
+            if m.num("from")? != a.other.to_u64() { fail no("share sender") }
+            a.pieces = [(a.me, piece(a.mine, a.me)?), (a.other, m.bytes("share")?)]
+            a.share = finalize(a.me, false, a.old_public, pair(a.me, a.other), a.dealings, a.pieces)?
+            wipe(mut a.pieces)
+            if app.keys.public_key(a.share)? != app.keys.public_key(a.stored.share)? { fail no("vault key") }
+        }
+        "ready" => {
+            let bit: u64 = if other { 1 } else { 2 }
+            if a.ready & bit != 0 || (other && a.share == 0) { fail app.pair.unexpected(m) }
+            if m.bytes("vault_key")? != app.keys.public_key(a.stored.share)? { fail no("vault key") }
+            a.ready |= bit
+        }
+        _ => fail app.pair.unexpected(m),
+    }
+    if a.share == 0 || a.ready != (if a.keyed { 2u64 } else { 3 }) { return }
+    // The Swift app asks in the run of two devices alone.
+    if !a.keyed && loses_root(a.stored.share, a.share)? { a.step = .Ask; return }
+    a.hand_over()?
+}
+
+/// Nothing was saved anywhere yet. The new device gets the records and the vault, and saves first:
+/// until this one saves, nothing that works changed.
+fn Adding.hand_over(mut a: Adding) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    // The decoy vault ends here.
+    if a.stored.decoy { fail say(FAILED) }
+    a.reload()?
+    let empty = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
+    defer app.call.end(empty)
+    let none = app.call.bytes(1024, |mut out| mac.log.vb_mac_vault_log_summary(empty, mut out))?
+    let parts = app.parts_for(a.stored.log, none)?
+    let last = a.sides.len() - 1
+    for p in parts {
+        let l = app.link.message("log")
+        l.bytes("delta", p)
+        l.num("of", parts.len())
+        a.sides[last].ch.send(move l)?
+    }
+    let v = app.link.message("vault")
+    v.bytes("vault", app.stored.blob_of_vault(a.stored.vault)?)
+    if !a.decoy.is_empty() { v.bytes("decoy", a.decoy) }
+    a.sides[last].ch.send(move v)?
+    a.step = .NewSaves
+}
+
+/// A keyed host's vault is open while it runs: what changed meanwhile is in its slot.
+fn Adding.reload(mut a: Adding) needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    if !a.keyed { return }
+    let f = app.stored.find(a.stored.name)?
+    let .Some(v) = move f.vault else { app.call.end(f.slot); app.call.end(f.decoy_slot); fail say("no vault") }
+    let fresh = v
+    if fresh.decoy || app.stored.blob_of_vault(fresh.vault)? != app.stored.blob_of_vault(a.stored.vault)? || fresh.epoch()? != a.stored.epoch()? { fresh.end(); fail no("the vault changed") }
+    a.stored.end()
+    a.stored = move fresh
+}
+
+/// The new device has saved. From here this one and it open the vault together, whatever comes.
+fn Adding.new_saved(mut a: Adding, m: app.link.In, now: u64) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    want(m, "saved")?
+    a.keep_part(m)
+    a.reload()?
+    // The share from before stays until the other device says it saved: if it never does, this one opens the vault with it still.
+    let waiting: Vec<u8> = if a.keyed { [] } else { [a.other] }
+    a.stored.new_keys(std.mem.replace(mut a.share, 0), a.roster, waiting, a.one)?
+    a.committed = true
+    a.stored.call_it(a.new, a.heard(a.new))
+    a.stored.save()?
+    a.stored.set_main()?
+    a.complete = true
+    if a.keyed { a.tell_done(0)?; a.open(); return }
+    a.step = .OtherSaves
+    a.until = .Some(now + SAVED_WITHIN)
+    let sent: Result<(), app.call.Fault> = try a.sides[0].ch.send(app.link.message("add_commit"))
+    if sent is .Err(_) { a.not_confirmed() }
+}
+
+/// `done`, with this device's part, and the new emergency key of a vault that was on one device.
+fn Adding.tell_done(mut a: Adding, at: u64) needs { app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let d = app.link.message("done")
+    put_part(mut d, a.stored)
+    if a.made != 0 {
+        let b = app.call.bytes(4096, |mut out| mac.key.vb_mac_key_share_to_bytes(a.made, mut out))?
+        defer b.zeroize()
+        d.bytes("key", b)
+    }
+    a.sides[at].ch.send(move d)?
+}
+
+fn Adding.other_saved(mut a: Adding, m: app.link.In) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let theirs = std.mem.replace(mut a.theirs, [])
+    a.keep_part(m)
+    for t in move theirs { a.theirs.push(move t) }
+    a.stored.confirmed(.Some([a.other]))?
+    // A guest that stopped waiting has saved all the same.
+    for at in 0..a.sides.len() { try { a.tell_done(at)? } catch { app.call.Fault { .. } => () } }
+    a.open()
+}
+
+/// The other device did not say it saved: the new one gets its end, and this one stays locked, with
+/// the share from before beside its new one, and says whom to bring back.
+fn Adding.not_confirmed(mut a: Adding) needs { app.link.Link, key_shares.Vc } {
+    try { a.tell_done(1)? } catch { app.call.Fault { .. } => () }
+    a.sides[0].fail_with("not confirmed")
+    let name = app.setup.FALLBACK
+    for n in a.stored.names { if n.0 == a.other { name = n.1.clone() } }
+    a.unconfirmed = .Some(name)
+    app.keys.wipe_all(mut a.theirs)
+    a.theirs = []
+    a.step = .Done
+}
+
+// ----------------------------------------------------------- the other device
+
+/// `add_request` came where an unlock was expected, by `side`, from the vault's device `from`.
+/// The vault and the side are the run's from here on.
+pub fn other(move stored: app.stored.Stored, move side: app.pair.Side, from: u8, m: app.link.In, called: str) -> Adding needs { app.link.Link } fails { app.call.Fault } {
+    let a = Adding { role: .Other, step: .Roster, stored: move stored, called: called.clone(), host: from }
+    a.sides.push(move side)
+    errdefer a.end()
+    a.me = a.stored.device
+    if a.host == a.me || a.host == 0 || a.host > 3 || a.me == 0 || a.me > 3 { fail app.pair.unexpected(m) }
+    if m.bytes("challenge")? != app.call.bytes(256, |mut out| mac.opening.vb_mac_vault_unlock_challenge(a.stored.vault, mut out))? { fail say("Not your vault") }
+    a.new = third(a.host, a.me)
+    a.other = a.host
+    a.host_called = app.link.clean(m.maybe("host") ?? "")
+    if a.host_called.is_empty() { for n in a.stored.names { if n.0 == a.host { a.host_called = n.1.clone() } } }
+    a.with(a.host, a.host_called)
+    a.with(a.me, called)
+    a.sides[0].ch.send(app.link.message("add_ready"))?
+    a
+}
+
+/// Only the lost device's key may change; in a vault on two devices the third is added.
+fn Adding.other_roster(mut a: Adding, m: app.link.In) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    want(m, "roster")?
+    let r = m.map("devices")?
+    if r.len() != 3 || r[0].0 != 1 || r[1].0 != 2 || r[2].0 != 3 { fail no("roster") }
+    for id in [a.host, a.me] { if !app.pair.same(pin_in(r, id), pin_in(a.stored.roster, id)) { fail no("roster") } }
+    if !valid(r) { fail no("roster") }
+    a.roster = r
+    for n in m.names("names") { if n.0 == a.new { a.with(n.0, n.1) } }
+    a.peer = app.pair.peer(a.me, a.new, pin_in(a.roster, a.new), mut a.sides[0].ch)?
+    a.step = .Peer
+}
+
+fn Adding.other_deals(mut a: Adding) needs { app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    a.mine = session(a.stored.share, pair(a.host, a.me))?
+    let d = app.link.message("dealing")
+    d.bytes("dealing", dealing(a.mine)?)
+    a.sides[0].ch.send(move d)?
+    a.step = .Dealings
+}
+
+fn Adding.other_dealt(mut a: Adding, m: app.link.In) needs { app.link.Link } fails { app.call.Fault } {
+    a.take_dealings(m, a.host, a.me)?
+    if pin_in(a.dealings, a.me) != dealing(a.mine)? { fail no("dealings") }
+    send_piece(mut a.sides[0].ch, a.mine, a.me, a.host)?
+    let p = piece(a.mine, a.new)?
+    defer p.zeroize()
+    let o = app.link.message("share")
+    o.num("from", a.me.to_u64())
+    o.bytes("share", p)
+    a.peer.send(mut a.sides[0].ch, move o)?
+    a.pieces.push((a.me, piece(a.mine, a.me)?))
+    a.step = .Pieces
+}
+
+fn Adding.take_dealings(mut a: Adding, m: app.link.In, x: u8, y: u8) fails { app.call.Fault } {
+    want(m, "dealings")?
+    a.dealings = m.map("dealings")?
+    let both = pair(x, y)
+    if a.dealings.len() != 2 || a.dealings[0].0 != both[0] || a.dealings[1].0 != both[1] { fail no("dealings") }
+}
+
+fn Adding.other_pieced(mut a: Adding, m: app.link.In) needs { app.link.Link } fails { app.call.Fault } {
+    want(m, "share")?
+    if m.num("from")? != a.host.to_u64() { fail no("host share sender") }
+    a.pieces.push((a.host, m.bytes("share")?))
+    a.share = finalize(a.me, false, public_shares(a.stored.share)?, pair(a.host, a.me), a.dealings, a.pieces)?
+    wipe(mut a.pieces)
+    // Asked before `ready`: without it the host lets nobody save.
+    if loses_root(a.stored.share, a.share)? { a.step = .Ask; return }
+    a.say_ready()?
+}
+
+fn Adding.say_ready(mut a: Adding) needs { app.link.Link } fails { app.call.Fault } {
+    let r = app.link.message("ready")
+    r.bytes("vault_key", app.keys.public_key(a.share)?)
+    a.sides[0].ch.send(move r)?
+    a.step = if a.role == .Other { .Commit } else { .Records }
+}
+
+/// The host has saved: this device does.
+fn Adding.other_commits(mut a: Adding, m: app.link.In, now: u64) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    want(m, "add_commit")?
+    if !a.stored.decoy {
+        a.stored.new_keys(std.mem.replace(mut a.share, 0), a.roster, [], false)?
+        a.committed = true
+        a.stored.call_it(a.new, a.heard(a.new))
+        a.stored.save()?
+        a.stored.set_main()?
+    }
+    a.say_saved(now)?
+}
+
+fn Adding.say_saved(mut a: Adding, now: u64) needs { app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    a.complete = true
+    let s = app.link.message("saved")
+    put_part(mut s, a.stored)
+    a.sides[0].ch.send(move s)?
+    a.until = .Some(now + DONE_WITHIN)
+    a.step = .Last
+}
+
+// -------------------------------------------------------------- the new device
+
+/// Answers a scanned Add device code (`qr` bare). `stored`: the name and the two slots, or, with `exists`,
+/// what this device has under the name. It is the run's from here on.
+pub fn new(qr: str, pin: [u8], move stored: app.stored.Stored, exists: bool, called: str) -> Adding needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let a = Adding { role: .New, step: .Finish, stored: move stored, exists, called: called.clone() }
+    errdefer a.end()
+    let who = app.pair.allowed(.None)
+    if exists {
+        // Only a device it knows may bring it back; anyone else is refused before any connection.
+        let from = id_of(a.stored.roster, pin)
+        if from == 0 || from == a.stored.device { fail say(ALREADY) }
+        who = peers(a.stored)
+        a.refused = a.stored.decoy
+    }
+    a.sides.push(app.pair.dial(qr, who)?)
+    a
+}
+
+fn Adding.finished(mut a: Adding, m: app.link.In) needs { app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    a.sides[0].finish(m)?
+    let c = app.link.message("confirmed")
+    if !a.called.is_empty() { c.text("name", a.called) }
+    a.sides[0].ch.send(move c)?
+    a.step = .Assigned
+}
+
+fn Adding.assigned(mut a: Adding, m: app.link.In) fails { app.call.Fault } {
+    want(m, "assigned")?
+    let id = m.num("device_id")?
+    if id == 0 || id > 3 { fail bad("device id") }
+    a.me = id.to_u8()
+    a.new = a.me
+    // A device that has the vault comes back as itself or not at all.
+    if a.exists && a.stored.device != a.me { a.refused = true }
+    a.with(a.me, a.called)
+    a.step = .Roster
+}
+
+fn Adding.new_roster(mut a: Adding, m: app.link.In) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    want(m, "roster")?
+    let r = m.map("devices")?
+    let own = app.device.Keys.identity()
+    if r.len() < 2 || r.len() > 3 { fail no("roster") }
+    for x in r { if x.0 > 3 { fail no("roster") } }
+    if !valid(r) || !app.pair.same(pin_in(r, a.me), own) { fail no("roster") }
+    a.host = id_of(r, a.sides[0].pin)
+    if a.host == 0 || a.host == a.me { fail no("roster") }
+    a.old_public = m.bytes("public_shares")?
+    a.keyed = m.yes("emergency")
+    let key = if m.has("key_id") { m.num("key_id")? } else { emergency.EMERGENCY_ID.to_u64() }
+    if key != emergency.EMERGENCY_ID.to_u64() && key != emergency.SPARE_ID.to_u64() { fail no("key id") }
+    a.one = m.yes("one_device")
+    if a.one && !(a.keyed && a.host == 1 && a.me == 2 && r.len() == 2) { fail no("roster") }
+    if a.exists && (a.one || a.keyed || !app.pair.same(pin_in(r, a.stored.device), own) || id_of(a.stored.roster, a.sides[0].pin) != a.host) { a.refused = true }
+    a.other = if a.keyed { key.to_u8() } else { third(a.host, a.me) }
+    a.roster = r
+    for n in m.names("names") { if n.0 != a.me { a.with(n.0, n.1) } }
+    a.with(a.host, "")
+    a.host_called = a.heard(a.host)
+    if a.keyed { a.step = .Dealings; return }
+    if pin_in(a.roster, a.other).is_empty() { fail no("roster") }
+    a.with(a.other, "")
+    a.peer = app.pair.peer(a.me, a.other, pin_in(a.roster, a.other), mut a.sides[0].ch)?
+    a.step = .Peer
+}
+
+/// One piece from each of the two, in either order.
+fn Adding.new_pieced(mut a: Adding, m: app.link.In) needs { app.link.Link } fails { app.call.Fault } {
+    if m.t() == "relay" {
+        if a.keyed { fail app.pair.unexpected(m) }
+        let i = a.peer.read(m)?
+        defer i.wipe()
+        a.take_piece(i, a.other)?
+    } else { a.take_piece(m, if a.keyed && !a.pieces.is_empty() { a.other } else { a.host })? }
+    if a.pieces.len() < 2 { return }
+    a.share = finalize(a.me, a.one, a.old_public, pair(a.host, a.other), a.dealings, a.pieces)?
+    wipe(mut a.pieces)
+    if a.exists {
+        // Only the vault this device has, and only a later key change than its own. Said here, before anyone saves.
+        if app.keys.public_key(a.share)? != app.keys.public_key(a.stored.share)? || app.stored.share_epoch(a.share)? <= a.stored.epoch()? { a.refused = true }
+        if a.refused { fail say(ALREADY) }
+    }
+    a.say_ready()?
+}
+
+fn Adding.take_piece(mut a: Adding, m: app.link.In, from: u8) fails { app.call.Fault } {
+    want(m, "share")?
+    if m.num("from")? != from.to_u64() { fail no("share sender") }
+    for p in a.pieces { if p.0 == from { fail no("share twice") } }
+    a.pieces.push((from, m.bytes("share")?))
+}
+
+fn Adding.new_records(mut a: Adding, m: app.link.In, now: u64) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if m.t() == "log" {
+        a.parts.push(m.bytes("delta")?)
+        let of = if m.has("of") { m.num("of")? } else { 0 }
+        if of > 1 && a.parts.len() <= of { a.received = .Some((a.parts.len(), of)) }
+        return
+    }
+    want(m, "vault")?
+    let v = app.stored.vault_from(m.bytes("vault")?)?
+    let decoy: u64 = 0
+    defer app.call.end(decoy)
+    if m.has("decoy") { decoy = try { app.stored.vault_from(m.bytes("decoy")?)? } catch { e => { app.call.end(v); fail e } } }
+    if a.exists { a.again(v, decoy)? } else { a.keep_new(v, decoy)? }
+    a.say_saved(now)?
+}
+
+/// Rejoin: this device's vault and all in its slot stay; the share and the roster are replaced.
+/// The host's records are not needed: the next link brings what is missing.
+fn Adding.again(mut a: Adding, v: u64, decoy: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    defer app.call.end(v)
+    if app.call.bytes(256, |mut out| mac.opening.vb_mac_vault_unlock_challenge(v, mut out))? != app.call.bytes(256, |mut out| mac.opening.vb_mac_vault_unlock_challenge(a.stored.vault, mut out))? { fail say(ALREADY) }
+    a.stored.new_keys(std.mem.replace(mut a.share, 0), a.roster, [], false)?
+    a.committed = true
+    // One that lost its decoy vault's slot gets it again.
+    if decoy != 0 { a.save_decoy(decoy)? }
+    for j in a.joined { if j.0 != a.me && j.1 != app.setup.FALLBACK { a.stored.call_it(j.0, j.1) } }
+    a.stored.save()?
+}
+
+fn Adding.save_decoy(a: Adding, h: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let d = app.stored.decoy_of(a.stored, h)?
+    defer d.end_keeping_vault()
+    // One that is there stays as it is.
+    if !a.exists || !app.stored.in_slot(d)? { d.save()? }
+}
+
+fn Adding.keep_new(mut a: Adding, v: u64, decoy: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    a.stored.vault = v
+    a.stored.device = a.me
+    a.stored.roster = a.roster.clone()
+    a.stored.share = std.mem.replace(mut a.share, 0)
+    a.stored.log = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
+    for p in a.parts {
+        // A part that does not go in is left out: the next link brings what is missing.
+        try { let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(a.stored.log, a.stored.vault, p, mut out))? } catch { app.call.Fault { .. } => () }
+    }
+    a.parts = []
+    for j in a.joined { if j.0 != a.me && j.1 != app.setup.FALLBACK { a.stored.call_it(j.0, j.1) } }
+    if a.one { a.stored.key_unchecked = .Some(a.stored.epoch()?) }
+    a.stored.save()?
+    a.committed = true
+    if decoy != 0 { a.save_decoy(decoy)? }
+    a.stored.set_main()?
+}
+
+/// The host's `done`. Everything is saved here: a key that is not the vault's own is not shown.
+fn Adding.last(mut a: Adding, m: app.link.In) needs { key_shares.Vc } fails { app.call.Fault } {
+    want(m, "done")?
+    a.keep_part(m)
+    if a.role == .New && a.one && m.has("key") {
+        try {
+            let b = m.bytes("key")?
+            defer b.zeroize()
+            let k = app.call.made(|mut out| mac.key.vb_mac_key_share_from_bytes(b, mut out))?
+            let right = try { app.call.flag(|mut out| mac.key.vb_mac_key_share_device_id(k, mut out))? == emergency.EMERGENCY_ID
+                && app.keys.public_key(k)? == app.keys.public_key(a.stored.share)? && app.stored.share_epoch(k)? == a.stored.epoch()? } catch { app.call.Fault { .. } => false }
+            if right { a.made = k } else { app.call.end(k) }
+        } catch { app.call.Fault { .. } => () }
+    }
+    a.open()
+}
+
+// ------------------------------------------------------------------------ all
+
+/// The answer to `Ask`: go on, though SSH keys of two devices stop working.
+pub fn Adding.go_on(mut a: Adding) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if a.step != .Ask { return }
+    if a.role == .Host { a.hand_over()? } else { a.say_ready()? }
+}
+
+/// Takes what has come, one message. False: none has.
+pub fn Adding.take(mut a: Adding, now: u64) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if a.step == .Done || a.step == .Off { return false }
+    if a.step == .OtherSaves { return a.wait_for_other(now)? }
+    for i in 0..a.sides.len() {
+        let came = a.sides[i].ch.next()?
+        let .Some(got) = move came else { continue }
+        let m = move got
+        defer m.wipe()
+        let last = i + 1 == a.sides.len()
+        // The other device says nothing out of its turn.
+        if !last && !(a.step == .Making || a.step == .Ready) { fail app.pair.unexpected(m) }
+        match a.step {
+            .First => a.first(m)?,
+            .Ready => {
+                want(m, "add_ready")?
+                a.sides.push(app.pair.offer(app.pair.ADD, a.stored.name)?)
+                a.step = .Second
+            }
+            .Second => { a.sides[i].hello(m, app.pair.allowed(.None))?; a.step = .Confirmed }
+            .Confirmed => a.confirmed(m)?,
+            .Making => a.made_of(!last, m)?,
+            .NewSaves => a.new_saved(m, now)?,
+            .Finish => a.finished(m)?,
+            .Assigned => a.assigned(m)?,
+            .Roster => if a.role == .Other { a.other_roster(m)? } else { a.new_roster(m)? },
+            .Peer => {
+                a.peer.take(mut a.sides[0].ch, m)?
+                if a.peer.open() { if a.role == .Other { a.other_deals()? } else { a.step = .Dealings } }
+            }
+            .Dealings => if a.role == .Other { a.other_dealt(m)? } else { a.take_dealings(m, a.host, a.other)?; a.step = .Pieces },
+            .Pieces => if a.role == .Other { a.other_pieced(m)? } else { a.new_pieced(m)? },
+            .Commit => a.other_commits(m, now)?,
+            .Records => a.new_records(m, now)?,
+            .Last => a.last(m)?,
+            // `Ask`: nobody has anything to say before the answer.
+            _ => fail app.pair.unexpected(m),
+        }
+        return true
+    }
+    if a.until is .Some(t) { if now >= t { fail say(NO_ANSWER) } }
+    false
+}
+
+/// This device has saved: whatever happens to the other's side, the new device gets its end.
+fn Adding.wait_for_other(mut a: Adding, now: u64) -> bool needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let came: Result<Option<app.link.In>, app.call.Fault> = try a.sides[0].ch.next()
+    match move came {
+        .Err(_) => a.not_confirmed(),
+        .Ok(.None) => { if now < (a.until ?? 0) { return false }; a.not_confirmed() }
+        .Ok(.Some(got)) => {
+            let m = got
+            defer m.wipe()
+            if m.t() == "saved" { a.other_saved(m)? } else { a.not_confirmed() }
+        }
+    }
+    true
+}

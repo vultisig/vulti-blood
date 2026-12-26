@@ -74,13 +74,13 @@ fn scan(mut s: app.App, code: str) { do(mut s, .Image { bytes: app.device.code_p
 fn Two.add(mut t: Two) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     do(mut t.a, .AddDevice)
     turn(mut t.a, t.da, t.ka, t.wire, "Mac A")
-    assert t.a.screen == .ShowQR && !t.a.flow.qr.is_empty()
-    scan(mut t.b, t.a.flow.qr)
+    assert t.a.screen.kind() == "showqr" && !t.a.shown_code().is_empty()
+    scan(mut t.b, t.a.shown_code())
     let looked = false
     for _ in 0..6 {
         t.both(1)
         // What B says it has saved is on its disk when it says so.
-        if t.b.flow.turn == .Done { looked = kept(t.db, t.kb) }
+        if t.b.sharing.adding.step == .Last { looked = kept(t.db, t.kb) }
     }
     assert looked
 }
@@ -168,13 +168,13 @@ test "a run that is left, broken or answered by a stranger leaves the vault as i
         turn(mut t.a, t.da, t.ka, t.wire, "Mac A")
         do(mut t.a, .Done)
         turn(mut t.a, t.da, t.ka, t.wire, "Mac A")
-        assert t.a.screen == .Unlocked && !t.a.flow.on() && t.a.key_share != 0 && t.a.open.stored.roster.len() == 1
+        assert t.a.screen == .Unlocked && !t.a.sharing.adding.on() && t.a.sharing.finishing.is_empty() && t.a.key_share != 0 && t.a.open.stored.roster.len() == 1
 
         // A frame changed on the way: both stop before either has saved.
         do(mut t.a, .AddDevice)
         turn(mut t.a, t.da, t.ka, t.wire, "Mac A")
-        let sid = t.a.flow.ch.sid.clone()
-        scan(mut t.b, t.a.flow.qr)
+        let sid = t.a.sharing.adding.sides[0].ch.sid.clone()
+        scan(mut t.b, t.a.shown_code())
         turn(mut t.b, t.db, t.kb, t.wire, "Mac B")
         turn(mut t.a, t.da, t.ka, t.wire, "Mac A")
         turn(mut t.b, t.db, t.kb, t.wire, "Mac B")
@@ -185,7 +185,7 @@ test "a run that is left, broken or answered by a stranger leaves the vault as i
             f.set("$sid.guest.1", b)
         })
         t.both(4)
-        assert !t.a.flow.on() && t.a.open.there() && t.a.open.stored.roster.len() == 1 && !t.a.error.is_empty()
+        assert !t.a.sharing.adding.on() && t.a.open.there() && t.a.open.stored.roster.len() == 1 && !t.a.error.is_empty()
         assert t.b.screen is .Failed { .. } && !t.b.has_main && !t.b.open.there()
 
         // Added after all. Then a device that is none of the vault's scans an unlock code.
@@ -204,7 +204,7 @@ test "a run that is left, broken or answered by a stranger leaves the vault as i
         assert c.screen == (app.Screen.Failed { why: "No vault on this device" }) && t.a.flow.on()
         // One that answers the session anyway, with no vault: the pins keep it out.
         let bare = app.call.text(2048, |mut out| mac.pairing.vb_mac_split_qr(t.a.flow.qr, mut out))?
-        provide { app.device.Guarded(kc), app.link.Wire(t.wire, "Stranger") } { c.dial(bare, app.offer_of(bare)?, true)? }
+        provide { app.device.Guarded(kc), app.link.Wire(t.wire, "Stranger") } { let side = app.pair.dial(bare, app.pair.allowed(.None))?; side.end() }
         t.both(3)
         assert t.a.screen is .Failed { .. } && !t.a.open.there() && !t.a.flow.on()
         c.close()

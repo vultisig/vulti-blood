@@ -1,0 +1,472 @@
+/// Add device by its screens: up to four apps, each with files and keys of its own, over one wire.
+namespace app.adding_tests
+
+const T0: u64 = 1766700000
+const NAME: str = "blood test three"
+
+fn files() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new()) }
+fn has(t: str, line: str) -> bool { for l in t.split("\n") { if l == line { return true } }; false }
+
+/// A vault on `n` devices, made by its setup; all are open, on their lists.
+fn vault_of(mut a: app.setup_screens_tests.One, mut b: app.setup_screens_tests.One, mut c: app.setup_screens_tests.One, n: u64, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    a.create(if n == 3 { "This computer and two phones" } else { "This computer, a phone" }, wire)
+    b.scan(a.w.s.shown_code(), wire)
+    for _ in 0..3 { a.turn(wire); b.turn(wire) }
+    if n == 3 { c.scan(a.w.s.shown_code(), wire) }
+    for _ in 0..12 { a.turn(wire); b.turn(wire); if n == 3 { c.turn(wire) } }
+    if n == 2 { for _ in 0..1 { assert a.w.press("Saved on my other device") == "" && b.w.press("Saved on my other device") == "" }; a.turn(wire); b.turn(wire) }
+    assert a.kind() == "unlocked" && b.kind() == "unlocked" && a.w.s.open.stored.roster.len() == n
+}
+
+fn save(mut o: app.setup_screens_tests.One, site: str, at: u64) needs { key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    provide { app.device.Memory(o.f) } { o.w.s.open.save(app.core_tests.login(site, "x", "Test-1!amber", "", at)?, at)? }
+    o.w.s.fill()
+}
+
+fn lock(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    o.w.send(.Done)
+    o.w.s.screen = if o.w.s.open.there() { .Unlocked } else { .Locked }
+    if o.w.s.open.there() { o.w.send(.Lock) }
+    o.turn(wire)
+    assert o.kind() == "locked" && !o.w.s.open.there()
+}
+
+/// What a device has on its disk.
+struct Slot { epoch: u32, roster: Vec<(u8, Vec<u8>)>, names: Vec<(u8, str)>, prev: bool, decoy: (u32, u64, bool), device: u8 }
+fn slot(o: app.setup_screens_tests.One) -> Slot fails { app.call.Fault } {
+    provide { app.device.Memory(o.f), app.device.Guarded(o.k) } {
+        let f = app.stored.find(NAME)?
+        let .Some(v) = move f.vault else { fail app.call.Fault { tag: 1, why: "no vault" } }
+        let x = v
+        defer x.end()
+        let p = x.prev_share()
+        app.call.end(p)
+        let d = app.stored.load(x.decoy_slot, NAME)?
+        let decoy: (u32, u64, bool) = (0, 0, false)
+        if move d is .Some(y) { let z = y; let q = z.prev_share(); app.call.end(q); decoy = (z.epoch()?, z.roster.len(), q != 0); z.end_keeping_slot() }
+        Slot { epoch: x.epoch()?, roster: x.roster.clone(), names: x.names.clone(), prev: p != 0, decoy, device: x.device }
+    }
+}
+
+/// `x` shows its code, `y` scans it: how each ends.
+fn unlock(mut x: app.setup_screens_tests.One, mut y: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    x.w.send(.AskUnlock)
+    assert x.w.type_into("Vault name", NAME) == ""
+    x.w.send(.Submit)
+    x.turn(wire)
+    assert x.kind() == "hosting"
+    y.scan(x.w.s.shown_code(), wire)
+    for _ in 0..6 { x.turn(wire); y.turn(wire) }
+    "${x.kind()} ${y.kind()}"
+}
+
+test "a vault on two devices gets its third: who scans when, every size, and all three end open with its records" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        vault_of(mut a, mut b, mut c, 2, wire)
+        save(mut a, "amber.example", T0 + 5)?
+        lock(mut b, wire)
+        let before = slot(a)?
+        a.w.send(.Settings)
+        assert a.seen().contains("Adds a third device.") && a.w.press("Add device") == ""
+        a.turn(wire)
+        // It locked first: its open copy has the share from before.
+        assert a.kind() == "showqr" && !a.w.s.open.there()
+        let x = a.seen()
+        assert has(x, "AXHeading Scan with your other device") && x.contains("Step 1 of 3, Mac A, Joined") && x.contains("Step 2 of 3, Second device, Waiting to join") && !x.contains("VULTI1")
+        assert app.setup_screens_tests.say(app.layout.everywhere(mut a.w))
+        b.scan(a.w.s.shown_code(), wire)
+        for _ in 0..3 { a.turn(wire); b.turn(wire) }
+        let y = b.seen()
+        assert b.kind() == "working" && has(y, "AXHeading Adding a device") && has(y, "AXStaticText Now scan Mac A with the new device") && y.contains("Step 2 of 3, Phone B, Joined") && y.contains("Step 3 of 3, New device, Waiting to join")
+        assert app.setup_screens_tests.say(app.layout.everywhere(mut b.w))
+        let z = a.seen()
+        assert has(z, "AXHeading Now scan with the new device") && z.contains("Step 2 of 3, Phone B, Joined")
+        c.scan(a.w.s.shown_code(), wire)
+        assert has(c.seen(), "AXHeading Finding your device")
+        for _ in 0..14 { a.turn(wire); b.turn(wire); c.turn(wire) }
+        for k in [a.kind(), b.kind(), c.kind()] { assert k == "unlocked" }
+        for n in [a.w.s.open.contents.entries.len(), c.w.s.open.contents.entries.len()] { assert n == 1 }
+        let (p, q, r) = (slot(a)?, slot(b)?, slot(c)?)
+        assert p.epoch == before.epoch + 1 && q.epoch == p.epoch && r.epoch == p.epoch && p.roster.len() == 3 && p.roster == q.roster && q.roster == r.roster && r.device == 3
+        for s in [p.clone(), q.clone(), r.clone()] { assert !s.prev && s.decoy == (s.epoch, 3, false) }
+        assert p.names == [(2, "Phone B"), (3, "Phone C")] && q.names == [(1, "Mac A"), (3, "Phone C")] && r.names == [(1, "Mac A"), (2, "Phone B")]
+        // Any two open it.
+        lock(mut a, wire)
+        lock(mut b, wire)
+        lock(mut c, wire)
+        assert unlock(mut b, mut c, wire) == "unlocked unlocked" && b.w.s.open.contents.entries.len() == 1
+        lock(mut b, wire)
+        lock(mut c, wire)
+        assert unlock(mut c, mut a, wire) == "unlocked unlocked"
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "a lost device's place: it opens nothing any more; one left behind comes back as itself, with what it had" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c, d) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?, app.setup_screens_tests.one(4, "Phone D")?)
+        vault_of(mut a, mut b, mut c, 3, wire)
+        save(mut c, "copper.example", T0 + 5)?
+        for _ in 0..1 { lock(mut a, wire); lock(mut b, wire); lock(mut c, wire) }
+        assert unlock(mut a, mut b, wire) == "unlocked unlocked"
+        lock(mut b, wire)
+        // C comes back by itself: the second code, as a new device would; it keeps its own login.
+        a.w.send(.AddDevice)
+        a.turn(wire)
+        b.scan(a.w.s.shown_code(), wire)
+        for _ in 0..3 { a.turn(wire); b.turn(wire) }
+        c.scan(a.w.s.shown_code(), wire)
+        for _ in 0..14 { a.turn(wire); b.turn(wire); c.turn(wire) }
+        for k in [a.kind(), b.kind(), c.kind()] { assert k == "unlocked" }
+        assert c.w.s.open.contents.entries.len() == 1 && slot(c)?.epoch == slot(a)?.epoch && slot(c)?.device == 3 && !slot(c)?.prev
+        for _ in 0..1 { lock(mut a, wire); lock(mut b, wire); lock(mut c, wire) }
+        // Now D takes C's place, hosted by B.
+        assert unlock(mut b, mut a, wire) == "unlocked unlocked"
+        lock(mut a, wire)
+        b.w.send(.AddDevice)
+        b.turn(wire)
+        a.scan(b.w.s.shown_code(), wire)
+        for _ in 0..3 { b.turn(wire); a.turn(wire) }
+        d.scan(b.w.s.shown_code(), wire)
+        for _ in 0..14 { a.turn(wire); b.turn(wire); d.turn(wire) }
+        for k in [a.kind(), b.kind(), d.kind()] { assert k == "unlocked" }
+        assert slot(a)?.names == [(2, "Phone B"), (3, "Phone D")] && slot(d)?.device == 3
+        for _ in 0..1 { lock(mut a, wire); lock(mut b, wire); lock(mut d, wire) }
+        // The pins keep C out, and it finds nobody of its own.
+        assert unlock(mut a, mut c, wire) == "failed failed" && a.seen().contains("AXHeading Not one of your devices")
+        a.w.send(.Done)
+        c.w.send(.Done)
+        assert unlock(mut d, mut a, wire) == "unlocked unlocked"
+        a.end()
+        b.end()
+        c.end()
+        d.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "the other device does not say it saved: the new one is in, the host says whom to bring back, and the share from before still opens" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        vault_of(mut a, mut b, mut c, 2, wire)
+        lock(mut b, wire)
+        let before = slot(b)?.epoch
+        a.w.send(.AddDevice)
+        a.turn(wire)
+        b.scan(a.w.s.shown_code(), wire)
+        for _ in 0..3 { a.turn(wire); b.turn(wire) }
+        c.scan(a.w.s.shown_code(), wire)
+        // Till the host waits for B to save, which is gone.
+        for _ in 0..30 { a.turn(wire); if a.w.s.sharing.adding.step == .OtherSaves { break }; b.turn(wire); c.turn(wire) }
+        assert a.w.s.sharing.adding.step == .OtherSaves && slot(b)?.epoch == before && slot(a)?.epoch == before + 1
+        assert slot(a)?.prev && slot(a)?.decoy == (before + 1, 3, true)
+        a.now = T0 + app.adding.SAVED_WITHIN - 1
+        a.turn(wire)
+        assert a.kind() == "working"
+        a.now = T0 + app.adding.SAVED_WITHIN
+        a.turn(wire)
+        c.turn(wire)
+        assert a.kind() == "failed" && a.seen().contains("Phone B did not confirm the key change. Bring it back with Add device") && c.kind() == "unlocked" && slot(a)?.prev
+        a.w.send(.Done)
+        b.w.send(.Done)
+        b.turn(wire)
+        lock(mut c, wire)
+        // On the old share B still opens it with A, whoever shows the code; with C it is out of step.
+        assert b.kind() == "locked" && unlock(mut a, mut b, wire) == "unlocked unlocked" && slot(a)?.prev
+        for _ in 0..1 { lock(mut a, wire); lock(mut b, wire) }
+        assert unlock(mut b, mut a, wire) == "unlocked unlocked" && slot(a)?.prev
+        for _ in 0..1 { lock(mut a, wire); lock(mut b, wire) }
+        // C it does not know; A and C are at one key change.
+        assert unlock(mut a, mut c, wire) == "unlocked unlocked" && slot(a)?.prev
+        lock(mut c, wire)
+        // B comes back, and nothing of the old share stays anywhere.
+        lock(mut a, wire)
+        assert unlock(mut a, mut c, wire) == "unlocked unlocked"
+        lock(mut c, wire)
+        a.w.send(.AddDevice)
+        a.turn(wire)
+        c.scan(a.w.s.shown_code(), wire)
+        for _ in 0..3 { a.turn(wire); c.turn(wire) }
+        b.scan(a.w.s.shown_code(), wire)
+        for _ in 0..14 { a.turn(wire); c.turn(wire); b.turn(wire) }
+        for k in [a.kind(), b.kind(), c.kind()] { assert k == "unlocked" }
+        for s in [slot(a)?, slot(b)?, slot(c)?] { assert !s.prev && !s.decoy.2 && s.epoch == before + 2 && s.roster.len() == 3 }
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "a run that is left before anyone saved changes nothing; one left after the host saved goes on to its end" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        vault_of(mut a, mut b, mut c, 2, wire)
+        lock(mut b, wire)
+        let before = slot(a)?.epoch
+        a.w.send(.AddDevice)
+        a.turn(wire)
+        b.scan(a.w.s.shown_code(), wire)
+        for _ in 0..3 { a.turn(wire); b.turn(wire) }
+        // The second code scanned by the device that is in already.
+        let second = a.w.s.shown_code()
+        assert b.w.press("Cancel") == ""
+        for _ in 0..2 { b.turn(wire); a.turn(wire) }
+        assert a.kind() == "failed" && b.kind() == "locked" && slot(a)?.epoch == before && slot(b)?.epoch == before && !slot(a)?.prev
+        a.w.send(.Done)
+        b.scan(second, wire)
+        for _ in 0..3 { a.turn(wire); b.turn(wire) }
+        b.w.send(.Done)
+        assert unlock(mut a, mut b, wire) == "unlocked unlocked"
+        lock(mut b, wire)
+        a.w.send(.AddDevice)
+        a.turn(wire)
+        b.scan(a.w.s.shown_code(), wire)
+        for _ in 0..3 { a.turn(wire); b.turn(wire) }
+        c.scan(a.w.s.shown_code(), wire)
+        for _ in 0..30 { a.turn(wire); if a.w.s.sharing.adding.step == .OtherSaves { break }; b.turn(wire); c.turn(wire) }
+        // Cancel comes too late: all three still end at one key change.
+        assert a.w.press("Cancel") == "" && a.kind() == "locked"
+        for _ in 0..6 { a.turn(wire); b.turn(wire); c.turn(wire) }
+        assert !a.w.s.waits() && b.kind() == "unlocked" && c.kind() == "unlocked" && a.kind() == "locked"
+        for s in [slot(a)?, slot(b)?, slot(c)?] { assert s.epoch == before + 1 && !s.prev }
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "a vault on two devices opened with its key: the new device alone scans, and takes the lost one's place" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, d) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(4, "Phone D")?)
+        a.create("This computer, a phone", wire)
+        b.scan(a.w.s.shown_code(), wire)
+        for _ in 0..8 { a.turn(wire); b.turn(wire) }
+        let key = app.stored.copy_share(a.w.s.setup_key)?
+        assert a.w.press("Saved on my other device") == ""
+        a.turn(wire)
+        save(mut a, "amber.example", T0 + 5)?
+        lock(mut b, wire)
+        let before = slot(a)?.epoch
+        a.w.s.key_share = key
+        a.w.s.by_key = true
+        // B is in the vault: it is not the new device, and the vault stays open here.
+        a.w.send(.AddDevice)
+        a.turn(wire)
+        assert has(a.seen(), "AXHeading Scan with the new device") && a.w.s.open.there()
+        b.scan(a.w.s.shown_code(), wire)
+        for _ in 0..4 { a.turn(wire); b.turn(wire) }
+        assert a.kind() == "unlocked" && a.w.s.error == "Scan with the new device" && b.kind() == "failed" && slot(a)?.epoch == before
+        // What is saved here while the code is on screen comes along.
+        a.w.send(.AddDevice)
+        a.turn(wire)
+        save(mut a, "delta.example", T0 + 6)?
+        d.scan(a.w.s.shown_code(), wire)
+        for _ in 0..10 { a.turn(wire); d.turn(wire) }
+        assert a.kind() == "unlocked" && d.kind() == "unlocked" && a.w.s.key_share == 0 && a.w.s.open.contents.entries.len() == 2 && d.w.s.open.contents.entries.len() == 2
+        let (p, q) = (slot(a)?, slot(d)?)
+        assert p.epoch == before + 1 && q.epoch == p.epoch && p.roster == q.roster && p.roster.len() == 2 && q.device == 2 && p.names == [(2, "Phone D")] && !p.prev
+        lock(mut a, wire)
+        lock(mut d, wire)
+        assert unlock(mut d, mut a, wire) == "unlocked unlocked"
+        a.end()
+        b.end()
+        d.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+/// `o`, the other device, with an app from before the signing root (0.1.6 to 0.1.12): its dealing has none.
+fn old_turn(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    provide { app.device.Memory(o.f), app.device.Guarded(o.k), app.link.Wire(wire, o.name.clone()) } {
+        while o.w.s.sharing.adding.step == .Peer || o.w.s.sharing.adding.step == .Dealings {
+            let came = o.w.s.sharing.adding.sides[0].ch.next()?
+            let .Some(m) = move came else { return }
+            if o.w.s.sharing.adding.step == .Peer {
+                o.w.s.sharing.adding.peer.take(mut o.w.s.sharing.adding.sides[0].ch, m)?
+                if !o.w.s.sharing.adding.peer.open() { continue }
+                o.w.s.sharing.adding.mine = app.adding.session(o.w.s.sharing.adding.stored.share, app.adding.pair(o.w.s.sharing.adding.host, o.w.s.sharing.adding.me))?
+                // `sign` is the last of its fields.
+                let whole = std.text.from_utf8_slice(app.adding.dealing(o.w.s.sharing.adding.mine)?) ?? ""
+                let cut = whole.split(",\"sign\":")
+                assert cut.len() == 2
+                let d = app.link.message("dealing")
+                d.bytes("dealing", std.bytes.of_str("${cut[0]}}"))
+                o.w.s.sharing.adding.sides[0].ch.send(move d)?
+                o.w.s.sharing.adding.step = .Dealings
+            } else {
+                let (host, me, new) = (o.w.s.sharing.adding.host, o.w.s.sharing.adding.me, o.w.s.sharing.adding.new)
+                o.w.s.sharing.adding.take_dealings(m, host, me)?
+                let mine = o.w.s.sharing.adding.mine
+                app.adding.send_piece(mut o.w.s.sharing.adding.sides[0].ch, mine, me, host)?
+                let p = app.link.message("share")
+                p.num("from", me.to_u64())
+                p.bytes("share", app.adding.piece(mine, new)?)
+                o.w.s.sharing.adding.peer.send(mut o.w.s.sharing.adding.sides[0].ch, move p)?
+                o.w.s.sharing.adding.pieces.push((me, app.adding.piece(mine, me)?))
+                o.w.s.sharing.adding.step = .Pieces
+            }
+        }
+    }
+    o.turn(wire)
+}
+
+fn rooted(o: app.setup_screens_tests.One) -> bool { (try { app.call.flag(|mut to| mac.key.vb_mac_key_share_has_signing_root(o.w.s.open.stored.share, mut to))? } catch { _ => 0 }) == 1 }
+
+/// Both codes scanned, and all that follows.
+fn add(mut h: app.setup_screens_tests.One, mut o: app.setup_screens_tests.One, mut n: app.setup_screens_tests.One, old: bool, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    h.w.send(.AddDevice)
+    h.turn(wire)
+    o.scan(h.w.s.shown_code(), wire)
+    for _ in 0..3 { h.turn(wire); o.turn(wire) }
+    n.scan(h.w.s.shown_code(), wire)
+    for _ in 0..14 { h.turn(wire); if old { old_turn(mut o, wire)? } else { o.turn(wire) }; n.turn(wire) }
+}
+
+test "SSH keys that two devices sign with would stop: asked on each device before anyone saves; Cancel changes nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        vault_of(mut a, mut b, mut c, 2, wire)
+        assert rooted(a)
+        lock(mut b, wire)
+        let before = slot(a)?.epoch
+        add(mut a, mut b, mut c, true, wire)?
+        assert b.kind() == "rootlossask" && a.kind() == "working" && c.kind() == "working"
+        let x = b.seen()
+        assert has(x, "AXHeading SSH keys for two devices will stop working") && has(x, "AXButton Continue") && has(x, "AXButton Cancel")
+        assert app.setup_screens_tests.say(app.layout.everywhere(mut b.w))
+        assert b.w.press("Continue") == ""
+        for _ in 0..4 { b.turn(wire); a.turn(wire); c.turn(wire) }
+        assert a.kind() == "rootlossask" && b.kind() == "working" && slot(a)?.epoch == before && !c.w.s.has_main
+        assert a.w.press("Cancel") == ""
+        for _ in 0..3 { a.turn(wire); b.turn(wire); c.turn(wire) }
+        assert a.kind() == "locked" && b.kind() == "failed" && c.kind() == "failed" && slot(a)?.epoch == before && slot(b)?.epoch == before && !c.w.s.has_main
+        for _ in 0..1 { b.w.send(.Done); c.w.send(.Done) }
+        // And with Continue on both.
+        assert unlock(mut a, mut b, wire) == "unlocked unlocked"
+        lock(mut b, wire)
+        add(mut a, mut b, mut c, true, wire)?
+        assert b.w.press("Continue") == ""
+        for _ in 0..4 { b.turn(wire); a.turn(wire); c.turn(wire) }
+        assert a.w.press("Continue") == ""
+        for _ in 0..14 { b.turn(wire); a.turn(wire); c.turn(wire) }
+        for k in [a.kind(), b.kind(), c.kind()] { assert k == "unlocked" }
+        assert !rooted(a) && !rooted(b) && !rooted(c) && slot(a)?.epoch == before + 1
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "Replace device with the emergency key: read on the check, another vault's refused, Cancel goes back" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, d) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(4, "Phone D")?)
+        a.create("This computer, a phone", wire)
+        b.scan(a.w.s.shown_code(), wire)
+        for _ in 0..8 { a.turn(wire); b.turn(wire) }
+        let phrase = "test phrase nine lamps"
+        let code = app.call.text(1024, |mut out| mac.emergency.vb_mac_seal_emergency_key(a.w.s.setup_key, phrase, NAME, mut out))?
+        for _ in 0..1 { assert a.w.press("Saved on my other device") == "" && b.w.press("Saved on my other device") == "" }
+        a.turn(wire)
+        a.w.send(.Sharing { msg: .Replace { id: 2 } })
+        let x = a.seen()
+        assert a.w.s.open.there() && has(x, "AXHeading Replace Phone B with your emergency key") && has(x, "AXStaticText Scan its QR, or choose or drop its picture")
+        assert app.setup_screens_tests.say(app.layout.everywhere(mut a.w))
+        assert a.w.press("Cancel") == "" && a.kind() == "unlocked" && a.w.s.sharing.replacing.is_none()
+        // Itself, and nobody.
+        for id in [1u8, 3, 200] { a.w.send(.Sharing { msg: .Replace { id } }); assert a.kind() == "unlocked" }
+        a.w.send(.Sharing { msg: .Replace { id: 2 } })
+        // Another vault's key.
+        let other = app.call.made(|mut out| mac.emergency.vb_mac_hidden_picture_new(mut out))?
+        app.call.end(other)
+        a.w.send(.Image { bytes: app.device.code_png(code) ?? [] })
+        a.turn(wire)
+        assert has(a.seen(), "AXStaticText Enter its passphrase")
+        a.w.s.typed[app.PHRASE].set("another phrase here")
+        a.w.send(.Submit)
+        a.turn(wire)
+        assert a.w.s.check_error == "Wrong passphrase" && a.w.s.sharing.replacing.is_some()
+        a.w.send(.Image { bytes: app.device.code_png(code) ?? [] })
+        a.turn(wire)
+        a.w.s.typed[app.PHRASE].set(phrase)
+        a.w.send(.Submit)
+        a.turn(wire)
+        assert a.kind() == "showqr" && has(a.seen(), "AXHeading Scan with the new device") && a.w.s.key_share == 0
+        d.scan(a.w.s.shown_code(), wire)
+        for _ in 0..10 { a.turn(wire); d.turn(wire) }
+        assert a.kind() == "unlocked" && d.kind() == "unlocked" && slot(a)?.names == [(2, "Phone D")] && slot(d)?.epoch == slot(a)?.epoch
+        // The old key is of the key change before: it says so.
+        a.w.send(.Sharing { msg: .Replace { id: 2 } })
+        a.w.send(.Image { bytes: app.device.code_png(code) ?? [] })
+        a.turn(wire)
+        a.w.s.typed[app.PHRASE].set(phrase)
+        a.w.send(.Submit)
+        a.turn(wire)
+        assert a.w.s.check_error == "This key no longer opens the vault" && a.w.s.open.there()
+        a.end()
+        b.end()
+        d.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "a frame changed on the way, at any point before the host saves, leaves every device as it was" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        vault_of(mut a, mut b, mut c, 2, wire)
+        lock(mut b, wire)
+        let before = slot(a)?.epoch
+        // From the other device: its dealing (3), its piece (4), its `ready` (6). From the new one: its name (1), its `ready` (3).
+        for at in [(0u64, 3u64), (0, 4), (0, 5), (1, 1), (1, 3)] {
+            if !a.w.s.open.there() { assert unlock(mut a, mut b, wire) == "unlocked unlocked"; lock(mut b, wire) }
+            a.w.send(.AddDevice)
+            a.turn(wire)
+            b.scan(a.w.s.shown_code(), wire)
+            for _ in 0..3 { a.turn(wire); b.turn(wire) }
+            c.scan(a.w.s.shown_code(), wire)
+            let name = "${a.w.s.sharing.adding.sides[at.0].ch.sid}.guest.${at.1}"
+            let done = false
+            for _ in 0..20 {
+                for who in 0..3 {
+                    if who == 0 { a.turn(wire) } else if who == 1 { b.turn(wire) } else { c.turn(wire) }
+                    if !done { done = std.sync.Shared.with_mutex<app.device.Files, bool>(wire, |mut f: app.device.Files| -> bool {
+                        let .Some(x) = f.get(name) else { return false }
+                        let n = x.len() / 2
+                        x[n] = if x[n] == 'A' { 'B' } else { 'A' }
+                        f.set(name, x)
+                        true
+                    }) }
+                }
+            }
+            assert done && a.kind() == "failed" && b.kind() == "failed" && c.kind() == "failed"
+            assert slot(a)?.epoch == before && slot(b)?.epoch == before && !slot(a)?.prev && !c.w.s.has_main
+            for _ in 0..1 { a.w.send(.Done); b.w.send(.Done); c.w.send(.Done) }
+        }
+        add_after(mut a, mut b, mut c, wire)?
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+fn add_after(mut a: app.setup_screens_tests.One, mut b: app.setup_screens_tests.One, mut c: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    assert unlock(mut a, mut b, wire) == "unlocked unlocked"
+    lock(mut b, wire)
+    add(mut a, mut b, mut c, false, wire)?
+    for k in [a.kind(), b.kind(), c.kind()] { assert k == "unlocked" }
+}

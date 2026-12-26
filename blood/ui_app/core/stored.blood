@@ -34,6 +34,8 @@ pub fn Stored.empty() -> Stored { Stored { recent: std.Map.new() } }
 pub fn Stored.end(mut s: Stored) {
     for h in [s.slot, s.decoy_slot, s.vault, s.share, s.log] { app.call.end(h) }
     std.text.zeroize(mut s.name)
+    // `prev` has a key share in it (core/keychange.blood).
+    for o in mut s.others { std.text.zeroize(mut o.1) }
     s = Stored.empty()
 }
 
@@ -326,38 +328,6 @@ fn Stored.write_at(keys: Stored, s: Stored, slot: u64) needs { app.device.Disk, 
     b.push_byte('}')
     let sealed = app.call.bytes(b.len() + 8192, |mut out| mac.slots.vb_mac_vault_slot_seal(slot, b, mut out))?
     if !app.device.Disk.write(file_of(slot)?, sealed) { fail unwritten() }
-}
-
-/// A key change that made a vault on one device one on two (`VaultStore.reshared`):
-/// the new share, which is `s`'s from here on, and the new device, in the vault's slot
-/// and in its decoy's. What belonged to the devices before goes.
-pub fn Stored.reshared(mut s: Stored, share: u64, id: u8, pin: [u8], name: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let held = load(s.decoy_slot, s.name)?
-    s.take(share, id, pin, name)
-    s.key_unchecked = .Some(s.epoch()?)
-    s.save()?
-    if move held is .Some(h) {
-        let d = move h
-        defer d.end_keeping_slot()
-        d.decoy = true
-        let b = app.call.bytes(4096, |mut out| mac.key.vb_mac_key_share_to_bytes(share, mut out))?
-        defer b.zeroize()
-        let copy = app.call.made(|mut out| mac.key.vb_mac_key_share_from_bytes(b, mut out))?
-        d.take(copy, id, pin, name)
-        d.save()?
-    }
-}
-
-fn Stored.take(mut s: Stored, share: u64, id: u8, pin: [u8], name: str) {
-    app.call.end(s.share)
-    s.share = share
-    s.roster.retain { r => r.0 != id }
-    s.roster.push((id, pin.to_vec()))
-    s.names.retain { n => n.0 != id }
-    if !name.is_empty() { s.names.push((id, name.clone())) }
-    s.others.retain { o => o.0 != "prev" }
-    s.key_unchecked = .None
-    s.spare_unchecked = .None
 }
 
 fn Stored.end_keeping_slot(mut s: Stored) { s.slot = 0; s.end() }

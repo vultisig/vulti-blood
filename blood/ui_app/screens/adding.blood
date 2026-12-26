@@ -1,0 +1,246 @@
+// Add device by its screens: the codes, who has joined, and what each part is told
+// (AppModel.swift 3314-3400 `addDevice`, 1623 `joinAsNewPhone`, 1815 `survive`;
+// EmergencyModel.swift 374 `addDeviceWithEmergencyKey`, 832-873 Replace device;
+// RootView.swift 281 "SSH keys for two devices will stop working").
+namespace app
+
+pub fn draw_add_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let a = s.sharing.adding
+    v.scroll("in", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("page", ui.Box { min_h: s.h, gap: 24.0, align: .Center, justify: .Center, pad: ui.Insets.all(24.0) }) { mut v =>
+        draw_steps(s, mut v, a.join(), c)
+        app.look.guide(mut v, s.t(if a.keyed { "Scan with the new device" } else if a.sides.len() < 2 { "Scan with your other device" } else { "Now scan with the new device" }), "", c)
+        let qr = a.code()
+        defer std.text.zeroize(mut qr)
+        if !qr.is_empty() { app.look.code(mut v, qr, s.t("Vulti code"), s.code_side(), c) }
+        say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
+    } }
+}
+
+pub fn draw_adding(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let a = s.sharing.adding
+    let host = if a.host_called.is_empty() || a.host_called == app.setup.FALLBACK { s.t("Other device") } else { a.host_called.clone() }
+    let (title, hint) = match a.role {
+        .Host | .Keyed => (s.t("Adding the new device"), "")
+        .Other => (s.t("Adding a device"), s.words.with("Now scan {0} with the new device", [host]))
+        .New => (s.t(if a.me == 0 { "Finding your device" } else { "Adding this device" }), "")
+    }
+    page(mut v, 24.0) { mut v =>
+        if a.joined.is_empty() { ui.kit.spinner(mut v, "busy", 32.0, c.primary) } else { draw_steps(s, mut v, a.join(), c) }
+        app.look.guide(mut v, title, hint, c)
+        say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
+    }
+}
+
+pub fn draw_root_ask(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    page(mut v, 24.0) { mut v =>
+        app.look.badge(mut v, "exclamationmark.triangle.fill", c)
+        app.look.guide(mut v, s.t("SSH keys for two devices will stop working"), s.t("One of your devices has an old version of Vulti. If you continue, SSH keys that two devices sign with stop working for good. Everything else keeps working. To make new ones later, update Vulti on every device, then make a new emergency key."), c)
+        say_button(s, mut v, "go", "Continue", .Primary, true, c, .Sharing { msg: .GoOn })
+        say_button(s, mut v, "cancel", "Cancel", .Secondary, true, c, .Done)
+    }
+}
+
+/// `CheckKeyView`, while it reads the emergency key that stands in for the lost device `name`.
+fn draw_replace_key(s: App, mut v: ui.View<Msg>, name: str, code: bool, c: app.look.Ink) {
+    page(mut v, 24.0) { mut v =>
+        app.look.badge(mut v, "key.fill", c)
+        app.look.guide(mut v, s.words.with("Replace {0} with your emergency key", [name.clone()]), s.t(if code { "Enter its passphrase" } else { "Scan its QR, or choose or drop its picture" }), c)
+        if s.is_running("key") { ui.kit.spinner(mut v, "busy", 24.0, c.primary) }
+        why_not(s, mut v, c)
+        if code {
+            v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v => secret(s, mut v, PHRASE, s.t("Passphrase"), "lock", 60.0, false, true, c) }
+            say_button(s, mut v, "go", "Check", .Primary, s.ready(), c, .Submit)
+        } else {
+            // The camera and the panel for pictures wait, as on the other checks: an image is dropped.
+            say_button(s, mut v, "choose", "Choose image", .Primary, false, c, .Done)
+        }
+        say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Sharing { msg: .ReplaceCancel })
+    }
+}
+
+// ------------------------------------------------------------------- work
+
+/// Settings, the list and a lost device's card. With an emergency key the vault stays open
+/// until the new device has saved; else it closes first, since its open copy has the share
+/// and roster from before.
+fn App.add_device(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if !s.can_add_device() { return }
+    if s.key_share != 0 { s.add_with_key(app.stored.copy_share(s.key_share)?)?; return }
+    let name = vault.text.own(s.open.stored.name)
+    defer std.text.zeroize(mut name)
+    let decoy: Vec<u8> = if s.open.contents.decoy is .Some(d) { d.vault.clone() } else { [] }
+    s.open.stored.save()?
+    s.stop()
+    s.close()
+    s.rest()
+    if !app.device.Keys.person(s.t("Add a device")) { return }
+    let a = app.adding.host(s.held(name)?, decoy, app.link.Link.name())?
+    s.sharing.adding = move a
+    s.add_screen()
+}
+
+/// `key`: the emergency key's share, this function's from here on.
+fn App.add_with_key(mut s: App, key: u64) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let k = key
+    defer app.call.end(k)
+    if !app.device.Keys.person(s.t("Add a device")) { s.stop(); s.rest(); return }
+    s.open.stored.save()?
+    let decoy: Vec<u8> = if s.open.contents.decoy is .Some(d) { d.vault.clone() } else { [] }
+    let stored = s.held(s.open.stored.name)?
+    let given = k
+    k = 0
+    let a = app.adding.host_with_key(move stored, given, decoy, app.link.Link.name())?
+    s.stop()
+    s.sharing.adding = move a
+    s.add_screen()
+}
+
+/// The vault of a name as its slot has it, in objects of its own.
+fn App.held(s: App, name: str) -> app.stored.Stored needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    let f = app.stored.find(name)?
+    let .Some(v) = move f.vault else {
+        app.call.end(f.slot)
+        app.call.end(f.decoy_slot)
+        fail app.call.Fault { tag: app.call.OTHER, why: s.t("No vault on this device") }
+    }
+    v
+}
+
+/// Replace device: a vault on two devices has one left, and the emergency key stands in for the lost one.
+fn App.replace(mut s: App, id: u8) {
+    let name = ""
+    for d in s.device_rows() { if d.id == id && !d.this { name = d.name.clone() } }
+    if name.is_empty() || !s.can_add_device() { return }
+    s.path = []
+    if s.open.stored.roster.len() != 2 || s.key_share != 0 { s.todo.push(.AddDevice); return }
+    s.stop()
+    s.sharing.replacing = .Some(name)
+    s.screen = .CheckKey { code: false }
+}
+
+/// The key is read, and is the caller's still. One of another vault, or one that a later key replaced, is said on the check.
+fn App.replace_with(mut s: App, key: u64) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    defer app.call.end(key)
+    let went: Result<u64, app.call.Fault> = try { app.call.made(|mut out| mac.emergency.vb_mac_emergency_key_share_for(key, s.open.stored.share, mut out))? }
+    match move went {
+        .Ok(share) => s.add_with_key(share)?,
+        .Err(e) => fail if e.tag == 10 { app.call.Fault { tag: app.call.OTHER, why: s.t("This key no longer opens the vault") } } else { e.clone() }
+    }
+}
+
+/// An Add device code was scanned, and the person said yes. `f` is what this device has under the name.
+fn App.join_vault(mut s: App, qr: str, pin: [u8], name: str, move f: app.stored.Found) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let there = f.vault.is_some()
+    let stored = if move f.vault is .Some(v) { v } else {
+        let e = app.stored.Stored.empty()
+        e.name = name.clone()
+        e.slot = f.slot
+        e.decoy_slot = f.decoy_slot
+        e
+    }
+    let a = app.adding.new(qr, pin, move stored, there, app.link.Link.name())?
+    s.sharing.adding = move a
+    s.add_screen()
+}
+
+/// The device whose unlock code was scanned wants to add one: this device takes part (`survive`).
+fn App.asked(mut s: App, m: app.link.In) needs { app.link.Link } fails { app.call.Fault } {
+    let from = s.flow.peer
+    if who(s.flow.stored, s.flow.pin) != from { fail app.call.Fault { tag: app.call.OTHER, why: "unknown device" } }
+    let stored = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty())
+    let side = app.pair.Side { ch: std.mem.replace(mut s.flow.ch, app.link.Channel {}), pin: s.flow.pin.clone() }
+    s.flow.end()
+    let a = app.adding.other(move stored, move side, from, m, app.link.Link.name())?
+    s.sharing.adding = move a
+    s.add_screen()
+}
+
+fn App.add_screen(mut s: App) {
+    let to: app.sharing.Screen = match s.sharing.adding.step {
+        .First | .Ready | .Second | .Confirmed => .AddCode
+        .Ask => .RootAsk
+        _ => .Adding
+    }
+    s.screen = .Sharing { screen: to }
+}
+
+/// Continue, on the question about SSH keys.
+fn App.root_go_on(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+    let went: Result<(), app.call.Fault> = try s.sharing.adding.go_on()
+    match went { .Ok(_) => s.add_screen(), .Err(e) => s.add_failed(e) }
+}
+
+pub fn App.poll_adding(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+    s.finish_left()
+    while s.sharing.adding.on() {
+        let went: Result<bool, app.call.Fault> = try s.add_step()
+        match went {
+            .Ok(true) => s.version += 1,
+            .Ok(false) => return,
+            .Err(e) => { s.add_failed(e); return }
+        }
+    }
+}
+
+/// Runs whose screen was left: one that has saved goes on to its end, the others are told.
+fn App.finish_left(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+    let still: Vec<app.adding.Adding> = []
+    for x in move std.mem.replace(mut s.sharing.finishing, []) {
+        let a = move x
+        if !a.committed { a.fail_with("cancelled"); continue }
+        loop {
+            let went: Result<bool, app.call.Fault> = try a.take(s.now)
+            match went { .Ok(true) => (), .Ok(false) => break, .Err(_) => { a.fail_with("could not go on"); break } }
+        }
+        if a.step == .Done { a.end() }
+        if a.on() { still.push(move a) }
+    }
+    s.sharing.finishing = move still
+}
+
+fn App.add_failed(mut s: App, e: app.call.Fault) needs { app.link.Link } {
+    let why = s.t(s.said(e))
+    // An open vault goes on, unless this device has its new share: what is open is from before it.
+    let open = s.open.there() && !s.sharing.adding.committed
+    s.sharing.adding.fail_with("could not go on")
+    if open { s.stop(); s.error = why; s.rest(); return }
+    if s.open.there() { s.close() }
+    s.fail(why)
+}
+
+fn App.add_step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if s.sharing.adding.step != .Done {
+        if !s.sharing.adding.take(s.now)? { return false }
+        if s.sharing.adding.step != .Done { s.add_screen() }
+        return true
+    }
+    let a = std.mem.replace(mut s.sharing.adding, app.adding.none())
+    defer a.end()
+    s.stop()
+    if s.open.there() { s.close() }
+    s.has_main = true
+    s.main_one = false
+    if a.unconfirmed is .Some(name) {
+        let who = if name == app.setup.FALLBACK { s.t("Other device") } else { name.clone() }
+        s.fail(s.words.with("{0} did not confirm the key change. Bring it back with Add device", [who]))
+        return true
+    }
+    let key = std.mem.replace(mut a.made, 0)
+    if a.unlocked == 0 {
+        // Left locked. A new key that has nowhere to be shown with the vault: the vault says it is not saved.
+        app.call.end(key)
+        s.screen = .Finished { title: s.t("Device added"), hint: s.t(match a.role {
+            .Host => if a.stored.roster.len() == 3 && a.third { "The vault has three devices now. Any two open it; an emergency key is optional" } else { "Your lost device can no longer unlock the vault" }
+            .Keyed => if a.one { "Your vault is on two devices now, and your old code and key no longer open it" } else if a.stored.roster.len() == 2 { "Your vault has two devices again. Export a new emergency key with both of them" } else { "Add your third device the same way, then export a new emergency key" }
+            .Other => "Your lost device can no longer unlock the vault"
+            .New => "Unlock with one of your devices to bring your passwords over"
+        }) }
+        return true
+    }
+    let u = std.mem.replace(mut a.unlocked, 0)
+    let stored = std.mem.replace(mut a.stored, app.stored.Stored.empty())
+    s.open = app.keys.enter(move stored, u, s.now)?
+    s.by_key = false
+    if key != 0 { s.new_key(key) } else { s.fill(); s.screen = .Unlocked }
+    true
+}

@@ -57,8 +57,8 @@ pub fn settings_devices(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         else { "Replaces a lost device. Needs your other device and the new one. The lost device can no longer unlock the vault." }), c)
 }
 
-/// What `App.add_device` can do as it is now.
-fn App.can_add_device(s: App) -> bool { s.open.there() && s.key_share != 0 && !s.flow.on() }
+/// A vault on one device needs to be opened with its key for it. An unlock's link ends with the vault.
+fn App.can_add_device(s: App) -> bool { s.open.there() && (s.key_share != 0 || !s.open.stored.one_device()) && !s.sharing.adding.on() }
 
 // ----------------------------------------------------------------- rename
 

@@ -316,15 +316,12 @@ test "Get while locked: one login's card, masked; several as rows; none, and wha
     }
 }
 
-test "a code for another device: who has joined, and the code itself is not told" {
-    let w = at(.ShowQR)
-    w.s.flow.adding = true
+test "a code for another device: the code itself is not told" {
+    let w = at(.Hosting)
     w.s.flow.turn = .Hello
-    w.s.flow.joined = [(1, "Mac A")]
     w.s.flow.qr = "https://vulti.org/c#VULTI1:secret"
     let t = seen(mut w)
-    assert has(t, "AXHeading Scan with the new device") && t.contains("Vulti code") && !t.contains("secret")
-    assert t.contains("Step 1 of 2, Mac A, Joined") && t.contains("Step 2 of 2, New device, Waiting to join")
+    assert has(t, "AXHeading Scan with your other device") && t.contains("Vulti code") && !t.contains("secret")
     let u = seen(mut at(.Hosting))
     assert has(u, "AXHeading Scan with your other device") && has(u, "AXButton Cancel")
     // The new emergency key's form: no way past it but making it, or saying where it is.
@@ -358,7 +355,7 @@ test "no message, in any screen, with any number, is a trap" {
         let screens: Vec<app.Screen> = [
             .Loading, .Locked, .VaultName { create: true }, .VaultName { create: false }, .NoSuchVault, .Working { title: "" }, .Scanning, .KeyOpen
             .EmergencyOpen { code: true }, .EmergencyForm, .EmergencyKey, .EmergencyPicture, .CheckKey { code: true }, .KeepBackup, .SecondDevice
-            .RestoreOffer, .Failed { why: "" }, .Finished { title: "", hint: "" }, .ShowQR, .Hosting
+            .RestoreOffer, .Failed { why: "" }, .Finished { title: "", hint: "" }, .Hosting
         ]
         let sent: u64 = 0
         for screen in screens {

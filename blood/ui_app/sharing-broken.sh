@@ -33,6 +33,21 @@ setup: the third device is not waited for~app/core/setup.blood~s/if !s.two \&\& 
 setup: the host's part is not used~app/core/setup.blood~s/^        theirs = m.bytes("partial")?$//~three devices: each opens
 setup: who leaves says nothing~app/groups/sharing.blood~s/s.sharing.left.push(std.mem.replace(mut s.sharing.setup, app.setup.Setup {}))/s.sharing.setup.end()/~a setup that is left
 setup: a second Lock saves nothing~app/work.blood~/Asked for twice in one turn/,+1d~a setup that is left
+adding: the share from before is not kept~app/core/adding.blood~s/let waiting: Vec<u8> = if a.keyed { \[\] } else { \[a.other\] }/let waiting: Vec<u8> = []/~does not say it saved
+adding: it is kept for good~app/core/adding.blood~s/^    a.stored.confirmed(.Some(\[a.other\]))?$//~gets its third
+adding: the host waits for ever~app/core/adding.blood~s/if now < (a.until ?? 0) { return false }; a.not_confirmed()/return false/~does not say it saved
+adding: the decoy's slot keeps the old share~app/core/keychange.blood~s/^        d.change(copy_share(share)?, roster, before, waiting)$//~gets its third
+adding: the names of a lost device stay~app/core/keychange.blood~s/^    s.names.retain { n => !gone.contains(n.0) }$//; s/^    s.names.retain { n => n.0 != id }$//~a lost device
+adding: who left after the host saved is dropped~app/screens/adding.blood~s/if !a.committed { a.fail_with("cancelled"); continue }/a.fail_with("cancelled"); continue/~left before anyone saved
+adding: a device of the vault counts as new~app/core/adding.blood~s/if a.keyed { if id_of(a.stored.roster, pin) != 0 { fail say(NOT_NEW) } }/if a.keyed { }/~opened with its key
+adding: nobody is asked about the SSH keys~app/core/adding.blood~s/if !a.keyed \&\& loses_root(a.stored.share, a.share)? { a.step = .Ask; return }//~SSH keys that two
+adding: the other device is not asked~app/core/adding.blood~s/if loses_root(a.stored.share, a.share)? { a.step = .Ask; return }$//~SSH keys that two
+adding: what was saved meanwhile is lost~app/core/adding.blood~s/^    if !a.keyed { return }$/    return/~opened with its key
+adding: the old share does not answer~app/flow.blood~s/if old != 0 \&\& app.stored.share_epoch(old)?.to_u64() == theirs { s.flow.old = old } else { app.call.end(old) }/app.call.end(old)/~does not say it saved
+adding: nor when it shows the code~app/flow.blood~s/let old = if e.tag == STALE { s.flow.stored.prev_share() } else { 0 }/let old = 0u64/~does not say it saved
+adding: a stranger is not told~app/core/pair.blood~s/^            try { ch.send_open(move m)? } catch { app.call.Fault { .. } => () }$//~a lost device
+adding: one left behind is refused~app/core/adding.blood~s/if app.keys.public_key(a.share)? != app.keys.public_key(a.stored.share)? || app.stored.share_epoch(a.share)? <= a.stored.epoch()? { a.refused = true }/a.refused = true/~a lost device
+replace: a used-up key is said to be another's~app/screens/adding.blood~s/if e.tag == 10 {/if e.tag == 99 {/~Replace device with
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

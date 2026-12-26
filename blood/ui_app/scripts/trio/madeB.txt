@@ -1,0 +1,17 @@
+wait	locked	8
+waitfile	/x/two.png	30
+drop	/x/two.png
+wait	unlocked	40
+press	Lock
+wait	locked	5
+press	Unlock
+wait	namefalse	3
+type	Vault name	blood test three
+press	Unlock
+wait	hosting	10
+savekey	/x/open.png
+wait	unlocked	30
+expect	Linked to Phone C	5
+sleep	1
+press	Lock
+wait	locked	5

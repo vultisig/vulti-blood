@@ -70,6 +70,20 @@ pub fn answered(half: u64, response: [u8], who: [u8]) -> (u64, Vec<u8>) needs { 
     (session, finish)
 }
 
+/// `answered`, for the side whose code it was: who is refused is told so, unsealed, and the code is used up.
+pub fn let_answer(mut ch: app.link.Channel, half: u64, response: [u8], who: [u8]) -> (u64, Vec<u8>) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let went: Result<(u64, Vec<u8>), app.call.Fault> = try { answered(half, response, who)? }
+    match move went {
+        .Ok(x) => x
+        .Err(e) => {
+            let m = app.link.message("error")
+            m.text("reason", if e.tag == 8 { "unknown device" } else { "handshake failed" })
+            try { ch.send_open(move m)? } catch { app.call.Fault { .. } => () }
+            fail e
+        }
+    }
+}
+
 /// A responder to a bare code, and its answer.
 pub fn responder(qr: str, who: [u8]) -> (u64, Vec<u8>) needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let h = app.call.made(|mut out| mac.pairing.vb_mac_session_responder_new_begin(qr, who, mut out))?
@@ -100,7 +114,7 @@ pub fn offer(purpose: u8, name: str) -> Side needs { app.device.Keys, key_shares
 /// The other device's `hello`: the session is open.
 pub fn Side.hello(mut s: Side, m: app.link.In, who: [u8]) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if m.t() != "hello" || (m.maybe("sid") ?? "") != s.ch.sid { fail no("session") }
-    let (session, finish) = answered(s.half, m.bytes("response")?, who)?
+    let (session, finish) = let_answer(mut s.ch, s.half, m.bytes("response")?, who)?
     let o = app.link.message("finish")
     o.bytes("finish", finish)
     // The session is this side's before anything can fail.
@@ -145,4 +159,109 @@ pub fn Side.fail_with(mut s: Side, why: str) needs { app.link.Link } {
         try { s.ch.send(move m)? } catch { app.call.Fault { .. } => () }
     }
     s.end()
+}
+
+// ------------------------------------------------------- two guests of one host
+
+/// The session of two guests, through their host, which reads none of it
+/// (`SetupGuest.peerLink`). The lower id makes the offer. SECRET: `end` it.
+pub struct Peer { me: u8 = 0, to: u8 = 0, pin: Vec<u8> = [], session: u64 = 0, half: u64 = 0 }
+
+pub fn Peer.end(mut p: Peer) { app.call.end(p.half); app.call.end(p.session); p = Peer {} }
+pub fn Peer.open(p: Peer) -> bool { p.session != 0 }
+
+pub fn unexpected(m: app.link.In) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: "Unexpected: ${m.t()}" } }
+fn bad(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.MALFORMED, why: "Malformed message: $why" } }
+
+/// `pin`: the other guest's, from the host's roster. `ch`: to the host.
+pub fn peer(me: u8, to: u8, pin: [u8], mut ch: app.link.Channel) -> Peer needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let p = Peer { me, to, pin: pin.to_vec() }
+    if me > to { return p }
+    errdefer p.end()
+    let (half, qr) = initiator(PAIR)?
+    defer std.text.zeroize(mut qr)
+    p.half = half
+    let o = app.link.message("peer_offer")
+    o.text("qr", qr)
+    p.relay(mut ch, move o)?
+    p
+}
+
+/// To the other guest, by the host.
+fn Peer.relay(p: Peer, mut ch: app.link.Channel, move o: app.link.Out) needs { app.link.Link } fails { app.call.Fault } {
+    let m = move o
+    m.b.push_byte('}')
+    defer m.b.zeroize()
+    let r = app.link.message("relay")
+    r.num("to", p.to.to_u64())
+    r.raw("m", m.b)
+    ch.send(move r)?
+}
+
+/// The message inside one that came from the other guest. The caller wipes it.
+fn Peer.relayed(p: Peer, m: app.link.In) -> app.link.In fails { app.call.Fault } {
+    if m.t() != "relay" || m.num("from")? != p.to.to_u64() { fail unexpected(m) }
+    let .Some(b) = m.raw("m") else { fail bad("m") }
+    defer b.zeroize()
+    app.link.read(b)?
+}
+
+/// One step of the opening, until `open`.
+pub fn Peer.take(mut p: Peer, mut ch: app.link.Channel, m: app.link.In) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let i = p.relayed(m)?
+    defer i.wipe()
+    let who = allowed(.Some([p.pin.clone()]))
+    if p.me < p.to {
+        if i.t() != "peer_response" { fail unexpected(i) }
+        let (session, finish) = answered(p.half, i.bytes("response")?, who)?
+        p.session = session
+        let o = app.link.message("peer_finish")
+        o.bytes("finish", finish)
+        p.relay(mut ch, move o)?
+    } else if p.half == 0 {
+        if i.t() != "peer_offer" { fail unexpected(i) }
+        let qr = i.maybe("qr") ?? { fail bad("qr") }
+        defer std.text.zeroize(mut qr)
+        if offer_of(qr)?.purpose != PAIR { fail no("peer offer purpose") }
+        let (half, response) = responder(qr, who)?
+        p.half = half
+        let o = app.link.message("peer_response")
+        o.bytes("response", response)
+        p.relay(mut ch, move o)?
+    } else {
+        if i.t() != "peer_finish" { fail unexpected(i) }
+        p.session = complete(p.half, i.bytes("finish")?)?
+    }
+}
+
+/// `o`, sealed for the other guest alone.
+pub fn Peer.send(p: Peer, mut ch: app.link.Channel, move o: app.link.Out) needs { app.link.Link } fails { app.call.Fault } {
+    let i = move o
+    i.b.push_byte('}')
+    defer i.b.zeroize()
+    let sealed = app.call.bytes(64 + i.b.len(), |mut out| mac.pairing.vb_mac_secure_session_seal(p.session, i.b, mut out))?
+    let c = app.link.message("peer")
+    c.bytes("c", sealed)
+    p.relay(mut ch, move c)?
+}
+
+/// What the other guest sealed. The caller wipes it.
+pub fn Peer.read(p: Peer, m: app.link.In) -> app.link.In fails { app.call.Fault } {
+    let i = p.relayed(m)?
+    defer i.wipe()
+    if i.t() != "peer" { fail unexpected(i) }
+    let c = i.bytes("c")?
+    let plain = app.call.bytes(64 + c.len(), |mut out| mac.pairing.vb_mac_secure_session_open(p.session, c, mut out))?
+    defer plain.zeroize()
+    app.link.read(plain)?
+}
+
+/// The host: a message between its two guests, passed on as it is.
+pub fn pass_on(m: app.link.In, from: u8, to: u8, mut ch: app.link.Channel) needs { app.link.Link } fails { app.call.Fault } {
+    if m.num("to")? != to.to_u64() { fail bad("relay to") }
+    let .Some(inner) = m.raw("m") else { fail bad("m") }
+    let o = app.link.message("relay")
+    o.num("from", from.to_u64())
+    o.raw("m", inner)
+    ch.send(move o)?
 }

@@ -1,0 +1,22 @@
+wait	locked	8
+press	Add vault
+press	This computer, a phone
+type	Vault name	blood test three
+type	Vault name again	blood test three
+press	Create vault
+wait	showqr	10
+savekey	/x/two.png
+wait	emergencyformtrue	30
+press	Saved on my other device
+wait	unlocked	5
+nav	settings
+press	Add device
+wait	showqr	5
+expect	Scan with your other device	5
+savekey	/x/other.png
+expect	Now scan with the new device	30
+savekey	/x/new.png
+wait	unlocked	40
+sleep	1
+press	Lock
+wait	locked	5

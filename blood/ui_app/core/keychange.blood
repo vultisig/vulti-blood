@@ -1,0 +1,166 @@
+// A key change as a device keeps it (Storage.swift `reshared`, `confirmed`,
+// `PrevShare`): the new share and roster in the vault's slot and its decoy's, and
+// the share from before beside them until every device is known to have its new one,
+// so that this device still opens the vault with one that was left on the old share.
+namespace app.stored
+
+/// The slot's `prev`: SECRET, `bytes` is a key share.
+struct Prev { bytes: Vec<u8>, pending: Vec<u8> }
+
+fn other_field(all: [(str, str)], key: str) -> Option<str> { for o in all { if o.0 == key { return .Some(o.1.clone()) } }; .None }
+
+fn Stored.put_other(mut s: Stored, key: str, move v: Option<str>) {
+    for o in mut s.others { if o.0 == key { std.text.zeroize(mut o.1) } }
+    s.others.retain { o => o.0 != key }
+    if move v is .Some(x) { s.others.push((key.clone(), move x)) }
+}
+
+/// One that does not read is no previous share.
+fn Stored.prev(s: Stored) -> Option<Prev> {
+    let raw = other_field(s.others, "prev")?
+    defer std.text.zeroize(mut raw)
+    let d = key_shares.sjson.Doc.parse_text(std.bytes.of_str(raw), key_shares.sjson.Limits {})?
+    let t = text_at(d, "share")?
+    defer std.text.zeroize(mut t)
+    let p = Prev { bytes: un64(t)?, pending: [] }
+    let list = d.root().get("pending")?
+    if !list.is_array() { p.bytes.zeroize(); return .None }
+    let it = list.elems()
+    while it.next(list) is .Some(x) { let n = x.as_u64() ?? 0; if n > 0 && n < 256 { p.pending.push(n.to_u8()) } }
+    if p.pending.is_empty() { p.bytes.zeroize(); return .None }
+    .Some(p)
+}
+
+/// None pending: no previous share.
+fn Stored.put_prev(mut s: Stored, bytes: [u8], pending: [u8]) {
+    if pending.is_empty() { s.put_other("prev", .None); return }
+    let t = b64(bytes)
+    defer std.text.zeroize(mut t)
+    let ids = ""
+    for i in 0..pending.len() { if i > 0 { ids.push(",") }; ids.push("${pending[i]}") }
+    s.put_other("prev", .Some(vault.text.own("{\"share\":\"$t\",\"pending\":[$ids]}")))
+}
+
+/// The share this device kept from before its last key change, 0 for none. SECRET: the caller ends it.
+pub fn Stored.prev_share(s: Stored) -> u64 {
+    let .Some(p) = s.prev() else { return 0 }
+    defer p.bytes.zeroize()
+    try { app.call.made(|mut out| mac.key.vb_mac_key_share_from_bytes(p.bytes, mut out))? } catch { _ => 0 }
+}
+
+fn share_bytes(h: u64) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(4096, |mut out| mac.key.vb_mac_key_share_to_bytes(h, mut out))? }
+
+/// A second object of the same share. SECRET: the caller ends it.
+pub fn copy_share(h: u64) -> u64 fails { app.call.Fault } {
+    let b = share_bytes(h)?
+    defer b.zeroize()
+    app.call.made(|mut out| mac.key.vb_mac_key_share_from_bytes(b, mut out))?
+}
+
+fn share_epoch(h: u64) -> u32 fails { app.call.Fault } { app.call.u32(|mut out| mac.key.vb_mac_key_share_epoch(h, mut out))? }
+
+fn pin_of(all: [(u8, Vec<u8>)], id: u8) -> Vec<u8> { for r in all { if r.0 == id { return r.1.clone() } }; [] }
+
+/// An object of device ids, without those in `gone`.
+fn without(raw: str, gone: [u8]) -> str {
+    let .Some(d) = key_shares.sjson.Doc.parse_text(std.bytes.of_str(raw), key_shares.sjson.Limits {}) else { return "{}" }
+    let r = d.root()
+    if !r.is_object() { return "{}" }
+    let b = std.bytes.Bytes.new()
+    b.push_byte('{')
+    let it = r.members()
+    while it.next(r) is .Some(m) {
+        let id = m.name.own() ?? ""
+        let out = false
+        for g in gone { if id == "$g" { out = true } }
+        if out { continue }
+        if b.len() > 1 { b.push_byte(',') }
+        std.json.push_str(mut b, id)
+        b.push_byte(':')
+        b.push_bytes(m.value.raw())
+    }
+    b.push_byte('}')
+    std.text.from_utf8_slice(b.view_of()) ?? "{}"
+}
+
+/// `VaultStore.reshared`: the new share, `s`'s once this succeeds, and
+/// the roster, in the vault's slot and its decoy's. `pending`: the devices not yet known
+/// to have saved theirs; with any, the share from before stays beside the new one.
+/// `unchecked`: there is a new emergency key that nobody has read back. What is known of
+/// a device whose key changed goes. Nothing for a decoy vault.
+pub fn Stored.new_keys(mut s: Stored, share: u64, roster: [(u8, Vec<u8>)], pending: [u8], unchecked: bool) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    if s.decoy { app.call.end(share); return }
+    let waiting: Vec<u8> = []
+    for id in pending { if id != s.device { waiting.push(id) } }
+    let before = share_bytes(s.share)?
+    defer before.zeroize()
+    if share_epoch(share)? <= s.epoch()? { waiting = [] }
+    let held = if s.decoy_slot != 0 { load(s.decoy_slot, s.name)? } else { Option<Stored>.None }
+    s.change(share, roster, before, waiting)
+    s.key_unchecked = if unchecked { .Some(s.epoch()?) } else { .None }
+    let saved: Result<(), app.call.Fault> = try s.save()
+    match move saved {
+        .Ok(_) => (),
+        .Err(e) => { if move held is .Some(h) { let d = move h; d.end_keeping_slot() }; fail e }
+    }
+    if move held is .Some(h) {
+        let d = move h
+        defer d.end_keeping_slot()
+        d.decoy = true
+        d.change(copy_share(share)?, roster, before, waiting)
+        d.save()?
+    }
+}
+
+fn Stored.change(mut s: Stored, share: u64, roster: [(u8, Vec<u8>)], before: [u8], waiting: [u8]) {
+    let gone: Vec<u8> = []
+    for id in 1u8..=255u8 { if !app.pair.same(pin_of(roster, id), pin_of(s.roster, id)) { gone.push(id) } }
+    app.call.end(s.share)
+    s.share = share
+    s.roster = roster.to_vec()
+    s.names.retain { n => !gone.contains(n.0) }
+    for k in ["addrs", "tcs", "tcs_at"] { if other_field(s.others, k) is .Some(x) { s.put_other(k, .Some(without(x, gone))) } }
+    s.put_prev(before, waiting)
+    s.key_unchecked = .None
+    s.spare_unchecked = .None
+}
+
+/// `VaultStore.confirmed`: `ids` hold the share of this key change (none: every device
+/// does). With none left to wait for the share from before goes, here and in the decoy's slot.
+pub fn Stored.confirmed(mut s: Stored, ids: Option<Vec<u8>>) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    if s.confirm(ids) { s.save()? }
+    if s.decoy || s.decoy_slot == 0 { return }
+    let held = load(s.decoy_slot, s.name)?
+    if move held is .Some(h) {
+        let d = move h
+        defer d.end_keeping_slot()
+        d.decoy = true
+        if d.epoch()? == s.epoch()? && d.confirm(ids) { d.save()? }
+    }
+}
+
+fn Stored.confirm(mut s: Stored, ids: Option<Vec<u8>>) -> bool {
+    let .Some(p) = s.prev() else { return false }
+    defer p.bytes.zeroize()
+    let n = p.pending.len()
+    if ids is .Some(all) { p.pending.retain { x => !all.contains(x) } } else { p.pending = [] }
+    if p.pending.len() == n { return false }
+    s.put_prev(p.bytes, p.pending)
+    true
+}
+
+/// A name a device gave itself, kept with the vault.
+pub fn Stored.call_it(mut s: Stored, id: u8, name: str) {
+    if name.is_empty() { return }
+    s.names.retain { n => n.0 != id }
+    s.names.push((id, name.clone()))
+}
+
+/// Whether the slot of `s` holds a vault already.
+pub fn in_slot(s: Stored) -> bool needs { app.device.Disk } fails { app.call.Fault } {
+    let held = opened(s.slot)?
+    if held is .Some(b) { let x = b; x.zeroize(); return true }
+    false
+}
+
+pub fn vault_from(b: [u8]) -> u64 fails { app.call.Fault } { app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(b, mut out))? }

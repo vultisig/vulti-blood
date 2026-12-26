@@ -21,7 +21,7 @@ namespace app.setup
     /// Dealings, shares and `ready` come from every guest.
     Making
     // A guest.
-    Finish, Assigned, Roster, PeerResponse, PeerOffer, PeerFinish, Dealings, Shares, Vault, Last
+    Finish, Assigned, Roster, Peer, Dealings, Shares, Vault, Last
     Done
 }
 
@@ -42,9 +42,8 @@ pub struct Setup {
     key: u64 = 0
     /// The host: a side for each guest, by id. A guest: the host's.
     sides: Vec<(u8, app.pair.Side)> = []
-    /// 2 and 3: their own session, and its half until it is open.
-    peer: u64 = 0
-    peer_half: u64 = 0
+    /// 2 and 3: their own session.
+    peer: app.pair.Peer = app.pair.Peer {}
     joined: Vec<(u8, str)> = []
     roster: Vec<(u8, Vec<u8>)> = []
     dealings: Vec<(u8, Vec<u8>)> = []
@@ -68,7 +67,8 @@ fn wipe(mut all: Vec<(u8, Vec<u8>)>) { for p in mut all { p.1.zeroize() }; all =
 
 pub fn Setup.end(mut s: Setup) {
     for x in mut s.sides { x.1.end() }
-    for h in [s.slot, s.decoy_slot, s.mine, s.key, s.peer, s.peer_half, s.share, s.emergency, s.picture, s.vault, s.unlocked, s.decoy, s.log] { app.call.end(h) }
+    for h in [s.slot, s.decoy_slot, s.mine, s.key, s.share, s.emergency, s.picture, s.vault, s.unlocked, s.decoy, s.log] { app.call.end(h) }
+    s.peer.end()
     wipe(mut s.for_me)
     wipe(mut s.for_key)
     std.text.zeroize(mut s.name)
@@ -181,16 +181,10 @@ fn unexpected(m: app.link.In) -> app.call.Fault { app.call.Fault { tag: app.call
 fn Setup.made_of(mut s: Setup, n: u8, i: u64, m: app.link.In, now: u64) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     match m.t() {
         "relay" => {
-            // Between the two guests: passed on as it is.
             if s.two { fail unexpected(m) }
             let to: u8 = if n == 2 { 3 } else { 2 }
-            if m.num("to")? != to.to_u64() { fail bad("relay to") }
-            let .Some(inner) = m.raw("m") else { fail bad("m") }
-            let o = app.link.message("relay")
-            o.num("from", n.to_u64())
-            o.raw("m", inner)
             let .Some(k) = s.at(to) else { fail bad("relay to") }
-            s.sides[k].1.ch.send(move o)?
+            app.pair.pass_on(m, n, to, mut s.sides[k].1.ch)?
         }
         "dealing" => {
             if held(s.dealings, n) { fail unexpected(m) }
@@ -379,67 +373,8 @@ fn Setup.rostered(mut s: Setup, m: app.link.In) needs { app.device.Keys, app.lin
     }
     s.mine = session(s.me, s.id, s.two)?
     if s.two { s.send_dealing()?; return }
-    if s.me == 3 { s.step = .PeerOffer; return }
-    // The lower id makes the offer.
-    let (half, qr) = app.pair.initiator(app.pair.PAIR)?
-    defer std.text.zeroize(mut qr)
-    s.peer_half = half
-    let o = app.link.message("peer_offer")
-    o.text("qr", qr)
-    s.relay(move o)?
-    s.step = .PeerResponse
-}
-
-/// To the other guest, by the host.
-fn Setup.relay(mut s: Setup, move o: app.link.Out) needs { app.link.Link } fails { app.call.Fault } {
-    let m = move o
-    m.b.push_byte('}')
-    defer m.b.zeroize()
-    let r = app.link.message("relay")
-    r.num("to", s.other().to_u64())
-    r.raw("m", m.b)
-    s.sides[0].1.ch.send(move r)?
-}
-
-/// The message inside one that came from the other guest. The caller wipes it.
-fn Setup.relayed(s: Setup, m: app.link.In) -> app.link.In fails { app.call.Fault } {
-    if m.t() != "relay" || m.num("from")? != s.other().to_u64() { fail unexpected(m) }
-    let .Some(b) = m.raw("m") else { fail bad("m") }
-    app.link.read(b)?
-}
-
-fn Setup.peered(mut s: Setup, m: app.link.In) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
-    let i = s.relayed(m)?
-    defer i.wipe()
-    let who = app.pair.allowed(.Some([pin_in(s.roster, s.other())]))
-    match s.step {
-        .PeerResponse => {
-            if i.t() != "peer_response" { fail unexpected(i) }
-            let (session, finish) = app.pair.answered(s.peer_half, i.bytes("response")?, who)?
-            s.peer = session
-            let o = app.link.message("peer_finish")
-            o.bytes("finish", finish)
-            s.relay(move o)?
-            s.send_dealing()?
-        }
-        .PeerOffer => {
-            if i.t() != "peer_offer" { fail unexpected(i) }
-            let qr = i.maybe("qr") ?? { fail bad("qr") }
-            defer std.text.zeroize(mut qr)
-            if app.pair.offer_of(qr)?.purpose != app.pair.PAIR { fail no("peer offer purpose") }
-            let (half, response) = app.pair.responder(qr, who)?
-            s.peer_half = half
-            let o = app.link.message("peer_response")
-            o.bytes("response", response)
-            s.relay(move o)?
-            s.step = .PeerFinish
-        }
-        _ => {
-            if i.t() != "peer_finish" { fail unexpected(i) }
-            s.peer = app.pair.complete(s.peer_half, i.bytes("finish")?)?
-            s.send_dealing()?
-        }
-    }
+    s.peer = app.pair.peer(s.me, other, pin_in(s.roster, other), mut s.sides[0].1.ch)?
+    s.step = .Peer
 }
 
 fn Setup.send_dealing(mut s: Setup) needs { app.link.Link } fails { app.call.Fault } {
@@ -465,12 +400,7 @@ fn Setup.dealt(mut s: Setup, m: app.link.In) needs { app.link.Link } fails { app
         let i = app.link.message("share")
         i.num("from", s.me.to_u64())
         i.bytes("share", p)
-        i.b.push_byte('}')
-        defer i.b.zeroize()
-        let sealed = app.call.bytes(64 + i.b.len(), |mut out| mac.pairing.vb_mac_secure_session_seal(s.peer, i.b, mut out))?
-        let o = app.link.message("peer")
-        o.bytes("c", sealed)
-        s.relay(move o)?
+        s.peer.send(mut s.sides[0].1.ch, move i)?
     }
     s.for_me.push((s.me, piece(s.mine, s.me)?))
     s.step = .Shares
@@ -486,13 +416,7 @@ fn Setup.pieced(mut s: Setup, m: app.link.In) needs { app.link.Link } fails { ap
         s.for_me.push((from, m.bytes("share")?))
     } else {
         if s.two { fail unexpected(m) }
-        let i = s.relayed(m)?
-        defer i.wipe()
-        if i.t() != "peer" { fail unexpected(i) }
-        let c = i.bytes("c")?
-        let plain = app.call.bytes(64 + c.len(), |mut out| mac.pairing.vb_mac_secure_session_open(s.peer, c, mut out))?
-        defer plain.zeroize()
-        let p = app.link.read(plain)?
+        let p = s.peer.read(m)?
         defer p.wipe()
         if p.t() != "share" || p.num("from")? != s.other().to_u64() || held(s.for_me, s.other()) { fail no("peer share") }
         s.for_me.push((s.other(), p.bytes("share")?))
@@ -583,7 +507,7 @@ pub fn Setup.take(mut s: Setup, now: u64) -> bool needs { app.device.Keys, app.l
                 .Finish => s.finished(m)?,
                 .Assigned => s.assigned(m)?,
                 .Roster => s.rostered(m)?,
-                .PeerResponse | .PeerOffer | .PeerFinish => s.peered(m)?,
+                .Peer => { s.peer.take(mut s.sides[0].1.ch, m)?; if s.peer.open() { s.send_dealing()? } }
                 .Dealings => s.dealt(m)?,
                 .Shares => s.pieced(m)?,
                 .Vault => s.given(m)?,

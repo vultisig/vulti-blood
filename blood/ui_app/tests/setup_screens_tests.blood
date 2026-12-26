@@ -4,7 +4,7 @@ namespace app.setup_screens_tests
 const T0: u64 = 1766700000
 const NAME: str = "blood test three"
 
-struct One { w: app.walk.Walk, f: std.sync.Shared<std.sync.Mutex<app.device.Files>>, k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, name: str }
+struct One { w: app.walk.Walk, f: std.sync.Shared<std.sync.Mutex<app.device.Files>>, k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, name: str, now: u64 = T0 }
 
 fn files() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new()) }
 
@@ -29,7 +29,7 @@ fn One.turn(mut o: One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>)
     defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
     let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
     defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
-    provide { app.host.Quiet, app.Inline(waiting), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.filer.Drawer(o.f), app.device.Fixed(T0) } {
+    provide { app.host.Quiet, app.Inline(waiting), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.filer.Drawer(o.f), app.device.Fixed(o.now) } {
         for _ in 0..4 { app.work(mut o.w.s); if o.w.s.todo.is_empty() && o.w.s.running.is_empty() && o.w.s.jobs.is_empty() { return } }
     }
 }

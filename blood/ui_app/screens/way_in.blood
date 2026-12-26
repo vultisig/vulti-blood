@@ -96,42 +96,12 @@ fn field_name(kind: str, key: str) -> str {
     if key == "holder" { "Cardholder" } else if key == "number" { "Number" } else { "Expiry" }
 }
 
-/// A code for another device, with who has joined.
+/// A code for another device.
 fn draw_code_for(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink) {
     page(mut v, 24.0) { mut v =>
-        join_steps(s, mut v, c)
         app.look.guide(mut v, s.t(title), "", c)
         app.look.code(mut v, s.flow.qr, s.t("Vulti code"), 280.0, c)
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
-    }
-}
-
-fn App.joiner(s: App, id: u8) -> str {
-    for j in s.flow.joined { if j.0 == id { return if j.1 == "Other device" { s.t("Other device") } else { j.1.clone() } } }
-    ""
-}
-
-/// `JoinSteps`, for the two steps of Add device: this device or its host, then the new one.
-fn join_steps(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    if !s.flow.adding || s.flow.joined.is_empty() { return }
-    let (first, second) = (s.joiner(1), s.joiner(2))
-    let two = if first.is_empty() { 1u64 } else { 2 }
-    v.col("steps", ui.Box { max_w: 300.0, gap: 8.0 }) { mut v =>
-        app.look.say(mut v, "n", s.words.with("Step {0} of {1}", ["$two", "2"]), app.look.CALLOUT, ui.FACE_SEMIBOLD, c.soft)
-        for (n, title, detail) in [
-            (1u64, if first.is_empty() { s.t("First device") } else { first }, s.t(if two == 2 { "Joined" } else { "Waiting to join" })),
-            (2, if second.is_empty() { s.t("New device") } else { second.clone() }, if two == 1 { "" } else { s.t(if second.is_empty() { "Waiting to join" } else { "Receiving its key pieces" }) }),
-        ] {
-            v.row("s$n", ui.Box { gap: 12.0, align: .Center }) { mut v =>
-                app.look.say(mut v, "n", "$n", app.look.CALLOUT, ui.FACE_SEMIBOLD, c.primary)
-                v.decorative()
-                app.look.say(mut v, "t", title, app.look.BODY, ui.FACE_MEDIUM, c.text)
-                v.decorative()
-                app.look.say(mut v, "d", detail, app.look.SMALL, ui.FACE_REGULAR, c.soft)
-                v.decorative()
-            }
-            v.describe(0, "${s.words.with("Step {0} of {1}", ["$n", "2"])}, $title${if detail.is_empty() { "" } else { ", $detail" }}")
-        }
     }
 }
 
@@ -348,7 +318,7 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         .VaultName { create } => draw_name(s, mut v, create, c),
         .NoSuchVault => notice(s, mut v, "lock.fill", s.t("No vault on this device"), "", "", false, .Done, "Cancel", .Done, c),
         .Working { title } => page(mut v, 24.0) { mut v =>
-            if s.flow.adding && !s.flow.joined.is_empty() { join_steps(s, mut v, c) } else { ui.kit.spinner(mut v, "busy", 32.0, c.primary) }
+            ui.kit.spinner(mut v, "busy", 32.0, c.primary)
             app.look.guide(mut v, title, "", c)
             say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
         },
@@ -365,13 +335,12 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         .EmergencyForm => draw_code_form(s, mut v, c),
         .EmergencyKey => draw_code(s, mut v, c),
         .EmergencyPicture => draw_picture(s, mut v, c),
-        .CheckKey { code } => if s.sharing.restoring is .Some(r) { draw_other_key(s, mut v, r, code, c) } else { draw_check(s, mut v, code, c) },
+        .CheckKey { code } => if s.sharing.restoring is .Some(r) { draw_other_key(s, mut v, r, code, c) } else if s.sharing.replacing is .Some(name) { draw_replace_key(s, mut v, name, code, c) } else { draw_check(s, mut v, code, c) },
         // Its two backups need the file panels (`shell`): the buttons are there and cannot be pressed.
         .KeepBackup => notice(s, mut v, "externaldrive.badge.checkmark", s.t("Back up your vault"), s.t("Your keys open the vault but hold none of it. If this device is lost, only a backup brings your passwords back. Vulti can save one to a folder of yours after every change."), "Back up automatically…", false, .Backed, "Not now", .NotNow, c),
         .SecondDevice => notice(s, mut v, "laptopcomputer.and.iphone", s.t("Add a second device"), s.t("With a second device, losing one isn't the end, and you won't need a key to open the vault."), "Add device", s.key_share != 0, .AddDevice, "Not now", .NotNow, c),
         .RestoreOffer => draw_restore(s, mut v, c),
         .Failed { why } => notice(s, mut v, "xmark.circle.fill", why, "", "Done", true, .Done, "", .Done, c),
-        .ShowQR => draw_code_for(s, mut v, "Scan with the new device", c),
         .Hosting => draw_code_for(s, mut v, "Scan with your other device", c),
         .Finished { title, hint } => notice(s, mut v, "checkmark.circle.fill", title, hint, "Done", true, .Done, "", .Done, c),
     }

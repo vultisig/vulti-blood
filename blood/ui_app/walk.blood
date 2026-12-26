@@ -224,7 +224,7 @@ pub fn Walk.line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
             (why.is_empty(), why)
         }
         "savekey" => {
-            let png = if w.s.screen == .EmergencyKey { app.device.code_png(w.s.code) } else if !w.s.flow.qr.is_empty() { app.device.code_png(w.s.flow.qr) } else if w.s.picture is .Some(p) { app.device.png_of(p) } else { Option<Vec<u8>>.None }
+            let png = if w.s.screen == .EmergencyKey { app.device.code_png(w.s.code) } else if !w.s.shown_code().is_empty() { app.device.code_png(w.s.shown_code()) } else if w.s.picture is .Some(p) { app.device.png_of(p) } else { Option<Vec<u8>>.None }
             let .Some(b) = png else { return (false, "nothing to save") }
             let n = b.len()
             let ok = try { std.sys.Fs.write("${w.dir}/${last(part(a, 1))}", b)?; true } catch { _ => false }
@@ -271,7 +271,13 @@ pub fn Walk.line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
             (false, "no such entry among ${w.s.open.contents.entries.len()}")
         }
         "state" => (true, "screen ${w.s.screen.kind()}, hasMain ${w.s.has_main}, entries ${w.s.open.contents.entries.len()}, error ${if w.s.error.is_empty() { "-" } else { w.s.error.clone() }}, checkError ${if w.s.check_error.is_empty() { "-" } else { w.s.check_error.clone() }}")
-        "expect" => (w.find(part(a, 1)).is_some(), "")
+        "expect" => {
+            // With a time it waits for it, while anything may still come.
+            let from = std.sys.Clock.wall()
+            let most = (std.num.parse_f64(part(a, 2)) ?? 0.0) * 1000000000.0
+            while w.find(part(a, 1)).is_none() && w.s.waits() && (std.sys.Clock.wall().ns - from.ns).to_f64() < most { w.until("0.05", |_s| false) }
+            (w.find(part(a, 1)).is_some(), "")
+        }
         "expectnot" => (w.find(part(a, 1)).is_none(), "")
         "tree" => {
             let out = ""

@@ -240,7 +240,7 @@ fn image(mut s: App, bytes: [u8]) needs { app.device.Disk, app.device.Keys, app.
 }
 
 /// A key was read, from a code or out of a picture.
-fn key_read(mut s: App, key: u64, picture: bool) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+fn key_read(mut s: App, key: u64, picture: bool) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if s.screen is .CheckKey { .. } { s.typed[PHRASE].wipe(); checked(mut s, key, picture)?; return }
     s.let_go(s.key)
     s.key = key
@@ -256,9 +256,10 @@ fn App.key_is_kept(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { 
 }
 
 /// The key read back must be the one asked for: the code, then the picture (`passOneDeviceCheck`).
-fn checked(mut s: App, key: u64, picture: bool) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+fn checked(mut s: App, key: u64, picture: bool) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     // The restore takes the key: its job reads it.
     if s.sharing.restoring.is_some() { s.restore_with(key, picture)?; return }
+    if s.sharing.replacing.is_some() { s.replace_with(key)?; return }
     defer app.call.end(key)
     if s.step == .Setup {
         if picture || !app.keys.fits(key, s.open.stored.share) { fail app.call.Fault { tag: app.call.OTHER, why: s.t("That isn't this vault's key") } }

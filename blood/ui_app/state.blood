@@ -31,7 +31,6 @@ namespace app
     Failed { why: str }
     Finished { title: str, hint: str }
     /// This device's code: for a new device, and for an unlock.
-    ShowQR
     Hosting
     // The other groups' own (groups/).
     Items { screen: app.items.Screen }
@@ -46,7 +45,7 @@ pub fn Screen.kind(s: Screen) -> str {
         .Working { .. } => "working", .Scanning => "scanning", .KeyOpen => "keyopen", .EmergencyOpen { .. } => "emergencyopen"
         .EmergencyForm => "emergencyformtrue", .EmergencyKey => "emergencykey", .EmergencyPicture => "emergencypicture"
         .CheckKey { .. } => "checkkey", .KeepBackup => "keepbackup", .SecondDevice => "seconddevice", .RestoreOffer => "restoreoffer"
-        .Unlocked => "unlocked", .Failed { .. } => "failed", .Finished { .. } => "finished", .ShowQR => "showqr", .Hosting => "hosting"
+        .Unlocked => "unlocked", .Failed { .. } => "failed", .Finished { .. } => "finished", .Hosting => "hosting"
         .Items { screen } => screen.kind(), .Sharing { screen } => screen.kind(), .System { screen } => screen.kind()
     }
 }
@@ -653,7 +652,7 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Get => { if s.screen == .Locked && s.has_main && s.got.is_none() && !s.fields[GET].value.trim().is_empty() { s.todo.push(.Get) } }
         .Pick { n } => { s.hide(); s.picked = .Some(n) }
         .NotPicked => { s.hide(); s.picked = .None }
-        .AddDevice => if s.open.there() && s.key_share != 0 && !s.flow.on() { s.path = []; s.todo.push(.AddDevice) },
+        .AddDevice => if s.can_add_device() { s.path = []; s.todo.push(.AddDevice) },
         .SavedElsewhere => if s.step == .Setup { s.todo.push(.SavedElsewhere) },
         .Back => { s.devices = 0; s.typed[AGAIN].wipe() }
 
