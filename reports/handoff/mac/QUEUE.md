@@ -197,6 +197,17 @@ anywhere.
     point 2 is withdrawn): report the state the firewall is in. If macOS
     asks whether the terminal may use the local network, that is the
     owner's to answer: "Needs the owner".
+21. **Bonjour again, and the second device** (short). (a) Main at
+    `0016f56c` or later: `checks/net/bonjour/mac.sh` into a NEW scratch
+    folder, twice, about 30 s each; ten `ok` are expected (your failed
+    line, mended by a fourth probe 1.1 s after the first, and the reverse
+    case). Text: `reports/net/bonjour.md`, "For the Mac's queue". No
+    setting is changed. (b) The second device for the signed app:
+    `partner.sh` as written stops at once (its folder is refused by the
+    probe build, and `join.txt` holds a literal `$M`); the corrected step
+    is `reports/net/partner-mac.md`, read and not run by its writer:
+    report each place it is wrong. It needs the owner once for Touch ID:
+    do all that needs no person, then "Needs the owner".
 
 ## Done
 
