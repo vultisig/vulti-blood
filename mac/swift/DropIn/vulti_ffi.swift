@@ -214,7 +214,7 @@ private extension VBMac.HealthEntry {
 
 public func passwordHealth(entries: [Entry], now: UInt64, ranges: [String: String], usage: [UsageRecord] = []) -> PasswordHealth {
     Blood.must("passwordHealth") {
-        try VBMac.passwordHealth(entries: entries.map { .init(of: $0) }, now: now, ranges: ranges.map { .init(prefix: $0.key, reply: $0.value) },
+        try VBMac.passwordHealth(entries: entries.map { .init(of: $0) }, now: now, ranges: ranges,
                                  usage: usage.map(\.notes))
     }
 }

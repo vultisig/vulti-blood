@@ -1,0 +1,21 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.5
+type	#0	amber.example
+press	Get
+sleep	1
+tree
+shot	50-get
+type	#0	nothere.example
+press	Get
+sleep	1
+tree
+type	#0	Test Bank
+press	Get
+sleep	1
+tree
+type	#0	reuse
+press	Get
+sleep	1
+tree
+end

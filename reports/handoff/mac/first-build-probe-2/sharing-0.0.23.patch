@@ -1,0 +1,35 @@
+--- a/b/mac/sharing.blood	2026-12-26 14:53:18
++++ b/b/mac/sharing.blood	2026-12-26 14:53:56
+@@ -473,12 +473,7 @@
+     let device = status_device(e.id)?
+     let doc = key_shares.sjson.Doc.parse(e.notes, key_shares.sjson.Limits {})?
+     let m = doc.root().fields(["members"])?
+-    let members: Vec<Seen> = []
+-    if m[0] is .Some(list) {
+-        if !list.is_array() { return .None }
+-        let it = list.elems()
+-        while it.next(list) is .Some(v) { members.push(seen_of(v)?) }
+-    }
++    let members = seen_list(m[0])?
+     .Some(Status { device, members, created_at: e.created_at, updated_at: e.updated_at })
+ }
+ 
+@@ -647,6 +642,18 @@
+ 
+ const SEEN: [str; 6] = ["member", "last_seen", "synced", "sent", "sent_seq", "synced_version"]
+ 
++/// The members in a status record; none in it is no members. A function of its own: 0.0.23 refuses
++/// the match on `m[0]` in `status_of` (view_escapes, upstream-issues-0.0.23/01).
++fn seen_list(from_doc: Option<key_shares.sjson.Val>) -> Option<Vec<Seen>> {
++    let all: Vec<Seen> = []
++    if from_doc is .Some(list) {
++        if !list.is_array() { return .None }
++        let it = list.elems()
++        while it.next(list) is .Some(v) { all.push(seen_of(v)?) }
++    }
++    .Some(all)
++}
++
+ fn seen_of(v: key_shares.sjson.Val) -> Option<Seen> {
+     let m = v.fields(SEEN)?
+     .Some(Seen { member: m[0]?.own()?, last_seen: or_u64(m[1])?, synced: or_text(m[2])?, sent: or_text(m[3])?, sent_seq: or_u64(m[4])?, synced_version: or_u64(m[5])? })

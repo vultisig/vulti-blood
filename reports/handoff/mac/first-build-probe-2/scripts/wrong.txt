@@ -1,0 +1,10 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a2/shots/items/42-totp.png
+sleep	3
+state
+tree
+end

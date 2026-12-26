@@ -1,0 +1,51 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a2/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+sleep	0.6
+nav	sort:recent
+tree
+nav	query:bridge
+sleep	0.3
+rows
+nav	query:zzz
+sleep	0.3
+tree
+nav	query:
+nav	item:card
+sleep	0.6
+tree
+press	Cancel
+sleep	0.4
+nav	item:identity
+sleep	0.6
+tree
+press	Cancel
+sleep	0.4
+nav	item:wifi
+sleep	0.6
+tree
+press	Cancel
+sleep	0.4
+nav	item:secret
+sleep	0.6
+tree
+press	Cancel
+sleep	0.4
+press	Password health
+sleep	1.5
+tree
+nav	back
+sleep	0.4
+nav	settings
+sleep	0.8
+tree
+shot	40-settings
+end

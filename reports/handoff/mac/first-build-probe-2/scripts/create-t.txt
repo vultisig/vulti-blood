@@ -1,0 +1,46 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Add vault
+wait	nametrue	3
+sleep	0.4
+press	This computer, a picture key
+sleep	0.4
+type	Vault name	blood test one
+type	Vault name again	blood test one
+press	Create vault
+wait	emergencyformtrue	20
+sleep	0.4
+type	Passphrase	test phrase nine lamps
+type	Repeat passphrase	test phrase nine lamps
+press	Make code
+wait	emergencykey	20
+sleep	0.4
+savekey	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a2/xfer/t/code.png
+press	Next
+wait	emergencypicture	10
+sleep	1.5
+tree
+press	picture 3
+waitpicture	30
+sleep	0.4
+savekey	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a2/xfer/t/picture.png
+press	Check both
+wait	checkkey	5
+sleep	0.4
+tree
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a2/xfer/t/code.png
+sleep	0.6
+type	Passphrase	test phrase nine lamps
+press	Check
+sleep	1
+state
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a2/xfer/t/picture.png
+wait	keepbackup	20
+press	Not now
+wait	seconddevice	3
+press	Not now
+wait	unlocked	3
+sleep	0.8
+state
+tree
+end
