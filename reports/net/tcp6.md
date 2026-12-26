@@ -127,9 +127,12 @@ Why: Tailscale's relay keeps 32 packets for a client and then drops the oldest, 
 - **The window is gVisor's**: its own `cubic.go`, taken as it is, plays windows made at random (`checks/net/tcp6/cubic/vectors.sh`), and the Blood gives the same window and threshold after
   each of 12,000 events (6 seeds; 900 are kept as a test). RAN.
 - Differences from gVisor, chosen: any ACK with news of a range counts, as RFC 6675 has it (gVisor: only one without data and with the same window); the very first segment is mended too (gVisor waits for the timeout); a peer that
-  asks for what it said it had is believed in nothing more (Linux does so); ranges go in ACKs without data only, and there is one for each segment out of order.
+  asks for what it said it had is believed in nothing more (Linux does so); segments are shorter only while there are ranges to tell (gVisor always keeps the room free); **a repair that is lost is seen**, when more than two segments from after it have come and it has not. gVisor has RACK for that, which tailcat turns off, and waits for the timeout.
 - **Two faults of the first stage came out by comparing**: ACKs that came together did not all count, so the window grew by 1.4 a round trip and not 2; and at most 8 segments counted for one
   ACK, so towards gVisor, which answers a burst with one, it grew by 8 a round trip. 1 MiB each way at 200 ms: 6.0 s before, 3.6 now, gVisor 3.8.
+- **A fault of my own that only the transfer through the real relay showed.** At first ranges went in ACKs without data only. In a transfer both ways the peer's next burst of data pushed all those ACKs out of the relay's queue, and the data told of
+  no ranges: with nothing lost for good, up to 8 timeouts of 200 ms in 64 MiB each way, which took 2.0 to 3.7 s, against 1.1 to 1.8 before SACK. Now ranges go with data too, as in gVisor: no timeouts. All tests and all 56 networks had passed; there is a test for it now.
+- Tried and left out: sending repairs in step with what arrives (RFC 6937, as Linux does). No clear gain on any network here.
 - **A fault of my own that the hostile segments found**: a range that goes round the sequence numbers ended the program (integer overflow). Mended, with a test and a broken copy.
 
 Virtual seconds (RAN, seed 1; the pair's first dials), 1 MiB each way unless said. "Before" is the first stage, where it was written down:
@@ -138,13 +141,15 @@ Virtual seconds (RAN, seed 1; the pair's first dials), 1 MiB each way unless sai
 |---|---|---|---|---|
 | nothing lost, 50 ms, 16 MiB | 6.9 (7.8) | 7.0 (7.8) | 2.4 (3.0) | 7.0 |
 | nothing lost, 200 ms | 3.6 (6.0) | 3.8 (6.2) | 3.4 (5.4) | 3.8 |
-| relay of 32, 50 ms, 16 MiB | 12.1 (19.4) | 11.6 (24.0) | 11.3 (16.8) | 10.6 |
-| relay of 32, 200 ms | 12.5 (27.4) | 12.7 (40.2) | 5.6 (13.5) | 14.2 |
-| 1 % lost, 5 % late, 200 ms | 38.6 (39.8) | 25.4 (45.5) | 35.3 (47.9) | **16.8** |
-| the same, 16 MiB | 658.7 | 645.6 | 604.2 | 632.1 |
-| 5 % lost, 1 ms, 16 MiB | 41.4 (77.1) | 35.2 (73.4) | 21.3 (38.8) | 114.4 |
-| 20 % lost, 50 ms | 133.7 (115.9) | 129.6 (310.7) | 82.9 (96.1) | 7651.7 |
-| 20 % late, 10 % twice, 200 ms | 43.3 (59.8) | 48.9 (60.3) | 46.4 (66.5) | **12.1** |
+| relay of 32, 50 ms, 16 MiB | 12.1 (19.4) | 12.1 (24.0) | 11.4 (16.8) | 10.6 |
+| relay of 32, 200 ms | 11.7 (27.4) | 11.9 (40.2) | 8.7 (13.5) | 14.2 |
+| 1 % lost, 5 % late, 200 ms | 27.2 (39.8) | 23.4 (45.5) | 31.1 (47.9) | **16.8** |
+| the same, 16 MiB | 650.2 | 631.5 | 587.6 | 632.1 |
+| 5 % lost, 1 ms, 16 MiB | 28.2 (77.1) | 45.0 (73.4) | 13.5 (38.8) | 114.4 |
+| 20 % lost, 50 ms | **449.0** (115.9) | 151.9 (310.7) | 78.2 (96.1) | 7651.7 |
+| 20 % late, 10 % twice, 200 ms | 53.8 (59.8) | 43.9 (60.3) | 44.3 (66.5) | **12.1** |
+
+At 20 % loss a few doubled timeouts decide, and the same network gives very different times: the 449.0 was 133.7 with an earlier build of the same day.
 
 Late packets look lost, and each such mistake costs 0.3 of the window. gVisor makes fewer of them, for with data going both ways most of its ACKs do not count for it (READ, `isDupAck`; that this is the reason was not tested). A relay does not change the order; a direct path seldom does.
 
