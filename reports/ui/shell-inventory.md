@@ -46,7 +46,9 @@ The answers used below:
 | Reading, shrinking, writing PNG and JPEG (ImageIO) | `PictureCodec.swift:12-95`, `Photos.swift:24-123`, `ItemScan.swift:24-273`, `FileViews.swift:308`, `ItemViews.swift:862` | C, **built, new** (`picture.blood`): pixels, a photo without its metadata, the key's picture as PNG and JPEG. `ItemScan.cropped` is the iPhone's. Upstream's `pkg/image` reads no HEIC |
 | Drawing a QR code (Core Image) | `Common.swift:123-140`, `EmergencyViews.swift:684-702` | the screens draw their own (`blood/ui_app/core/qr.blood`) |
 | Photo picker, `ShareLink`, Quick Look | `PhotoViews.swift:18`, `EmergencyViews.swift:283, 316, 436, 564`, `RootView.swift:257, 1181, 1212`, `FileViews.swift:154` | objc, **built, new** (`show.blood`) |
-| A photo from an iPhone (Continuity Camera) | `PhotoViews.swift:53` | not built: macOS offers it through the menu and the window's responder chain, which are the toolkit's |
+| A photo from an iPhone (Continuity Camera) | `PhotoViews.swift:51-65`, `VultiMacApp.swift:56` | objc, **built, new** (`iphone.blood`): a responder made here behind the window, and macOS's own menu item. The least certain part |
+| A PDF's first page | `FileViews.swift:286-300` | objc (PDFKit), **built, new** (`picture.blood`) |
+| Help, Privacy, Terms | `HelpViews.swift:797-1140` | **no web view:** the Swift draws `https://vulti.org/help.json` itself and keeps the last copy in the caches folder. std (`pkg/http`, `pkg/tls`) and the screens |
 
 ## The app as a program
 
@@ -127,7 +129,7 @@ t.leave()    // nobody wants it any more: what comes is wiped
 | `Save {name, bytes}` | `Saved {path}`, `Cancelled` |
 | `Folder {ask}`, `Where {bookmark}` | `Folder {path, bookmark}`, `Cancelled`; `Text`, `No` |
 | `Write {bookmark, name, bytes}`, `Trash {path}` | `Yes`, `No` |
-| `Code {image}`, `Pixels {image, side}`, `Photo {image, most}`, `Read {image, barcodes}` | `Bytes`, `Pixels`, `Bytes` or `TooLarge`, `Read`; `No`: none there, or no image |
+| `Code {image}`, `Pixels {image, side}`, `Page {pdf, side}`, `Photo {image, most}`, `Read {image, barcodes}` | `Bytes`, `Pixels`, `Pixels`, `Bytes` or `TooLarge`, `Read`; `No`: none there, or no image |
 | `Photos {most}` | `Photos` (none if closed) |
 | `Touch {reason}` | `Allowed {grant}`, `No`. `grant.claim()` is the check for the key; **end it after the use** |
 | `AskToNotify`, `AutofillSettings`, `SafariOn {extension}` | `Yes`, `No`; `Unknown` for the last |
@@ -139,9 +141,27 @@ The bytes in an answer may be secret: `Answer.wipe`, or wipe them yourself. Scre
 **What does not wait** is called directly on the drawing thread: `words` (dates, sizes, names), `open` (sites, settings, browsers, Finder), `show.share` and
 `show.look`, `reminder.reschedule`, `asker.program`, `notice`.
 
+**An SSH key on this Mac** (`blood/ui_keys`, over the one Swift file):
+
+```blood
+// A new one: its public half makes the blob (sshroot), under which it is kept.
+let k = ui_keys.ssh_new();  k.public(mut point);  ui_keys.ssh_keep(store, k, blob)      // show `error()` of the answer; wipe k
+// To sign: the key first, then the person, one touch for each signature.
+let k = ui_keys.ssh(store, blob)                                                       // none: this Mac no longer has it
+//  … Job.Touch { reason } … on Allowed { grant }:
+let g = grant.claim();  let ok = k.sign(.Some(g.context()), data, mut der);  g.end();  k.wipe()
+```
+
+**The kept agent access** is an item like the others: `ui_shell.keychain.Store { service, group }` with the account `agent-grant`, which the Swift keeps in the app's
+own service (`AgentService.swift:29`, `AgentRotation.swift:270-330`). Look at the answer of `delete`: if it is refused, the old access is still there at the next start.
+
+**A site in a named browser:** `open.Elsewhere.open(url, .Some(bundle id))`; whether a program is there: `open.Elsewhere.has(bundle id)`.
+
+**A photo from an iPhone:** `iphone.open()` once for the window, `menu` from the click, `photo` in each turn, `close` at the end.
+
 ## Not built
 
 - **Import from Passwords:** Swift only.
-- **Continuity Camera,** drag out, dropped files, links and files the app is opened with: the toolkit's or the `system` session's.
+- **Drag out,** dropped files, links and files the app is opened with: the toolkit's or the `system` session's.
 - **Drawing a QR code:** the screens draw their own.
 - **An Apple Watch near by:** Bluetooth is in the phone's and the watch's code only, not in the Mac app.

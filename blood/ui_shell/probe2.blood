@@ -132,6 +132,18 @@ fn picture(path: str, word: str) needs { std.sys.Stdio, std.sys.Fs, std.tasks.Ta
     say("text is an image (must be no)", in_a_task(.Pixels { image: b"no image", side: 512 }) is .Pixels { .. })
 }
 
+fn page(path: str) needs { std.sys.Stdio, std.sys.Fs, std.tasks.Tasks, ui_shell.jobs.Entry, ui_shell.wait.Dispatch } fails { std.sys.IoError } {
+    match move in_a_task(.Page { pdf: std.sys.Fs.read(path)?, side: 560 }) {
+        .Pixels { pixels } => {
+            std.sys.Stdio.eprintln("the first page: ${pixels.width} x ${pixels.height}")
+            let dark: u64 = 0
+            for i in 0..pixels.width * pixels.height { if pixels.rgba[i * 4] < 128 { dark += 1 } }
+            say("something is written on it", dark > 0)
+        }
+        _ => say("the first page is drawn", false)
+    }
+}
+
 /// The same lines as mac/ui-shell/words-swift.swift prints. Names are personal: only that there are any.
 fn words() needs { std.sys.Stdio, std.sys.Clock, ui_shell.words.Words } {
     let now: i64 = 1798286700
@@ -217,7 +229,7 @@ fn turn(a: ui_shell.cf.Ref) needs { Look, ui_shell.cf.Sys, objc.AutoreleasePool 
 }
 
 /// A window, and in it what `which` names. The main thread goes on turning and asks for the answer, as the screens will.
-fn windows(which: str, path: str) needs { std.sys.Stdio, Look, ui_shell.show.Kit, ui_shell.auth.La, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.jobs.Entry, objc.Runtime, objc.ClassRuntime, objc.AutoreleasePool, std.Unsafe } {
+fn windows(which: str, path: str) needs { std.sys.Stdio, Look, ui_shell.iphone.Kit, ui_shell.show.Kit, ui_shell.auth.La, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.jobs.Entry, objc.Runtime, objc.ClassRuntime, objc.AutoreleasePool, std.Unsafe } {
     let .Some(a) = Look.app(Look.app_class()) else { say("there is an application", false); return }
     let _ = Look.policy(a, 0)
     Look.launched(a)
@@ -253,6 +265,17 @@ fn windows(which: str, path: str) needs { std.sys.Stdio, Look, ui_shell.show.Kit
                 say("the share menu is shown", ui_shell.show.share(.Text { text: "vulti test code" }, ui_shell.show.Spot { x: 20.0, y: 20.0, w: 100.0, h: 30.0 }))
                 for _ in 0..200 { turn(a) }
             }
+            "iphone" => match move ui_shell.iphone.open() {
+                .Some(i) => {
+                    say("something was chosen in the menu", i.menu("Import from iPhone or iPad", ui_shell.show.Spot { x: 20.0, y: 20.0, w: 100.0, h: 30.0 }))
+                    let came: u64 = 0
+                    for _ in 0..1200 { turn(a); if i.photo() is .Some(p) { came = p.len(); p.zeroize(); break } }
+                    std.sys.Stdio.eprintln("the photo: $came bytes")
+                    say("a photo came", came > 0)
+                    i.close()
+                }
+                .None => say("the window takes photos", false)
+            }
             "look" => match move ui_shell.show.look(path) {
                 .Some(l) => {
                     for _ in 0..40 { turn(a) }
@@ -263,7 +286,7 @@ fn windows(which: str, path: str) needs { std.sys.Stdio, Look, ui_shell.show.Kit
                 }
                 .None => say("Quick Look is open", false)
             }
-            _ => std.sys.Stdio.eprintln("windows: one of open, image, folder, save, photos, touch, share, look FILE")
+            _ => std.sys.Stdio.eprintln("windows: one of open, image, folder, save, photos, touch, share, iphone, look FILE")
         }
     }
 }

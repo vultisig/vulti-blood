@@ -147,6 +147,9 @@ pub fn claim(parked: Ref) -> Own { Own { raw: parked.raw } }
 /// An object that macOS gave a function of ours as a plain argument.
 pub fn at_address(raw: u64) -> Option<Ref> { if raw == 0 { .None } else { .Some(Ref { raw }) } }
 
+/// The same the other way, to answer macOS with; it owns nothing.
+pub fn address_of(o: Ref) -> u64 { o.raw }
+
 /// One more owner of `o`.
 pub fn kept(o: Ref) -> Own needs { Sys } {
     let _ = Sys.retain(o)

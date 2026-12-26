@@ -86,8 +86,8 @@ fn window() -> Option<ui_shell.cf.Ref> needs { Kit } {
 }
 
 /// An object of a class made here, with one word of its own (`_what`). The class is registered once for the process.
-fn helper(class: str, again: std.ffi.CStr, methods: [(std.ffi.CStr, objc.Imp, str)], what: u64) -> Option<ui_shell.cf.Own> needs { Kit, objc.Runtime, objc.ClassRuntime, std.Unsafe } {
-    let cls = match objc.allocate_class(Kit.object_class(), class) {
+fn helper(over: objc.ObjcClass, class: str, again: std.ffi.CStr, methods: [(std.ffi.CStr, objc.Imp, str)], what: u64) -> Option<ui_shell.cf.Own> needs { Kit, objc.Runtime, objc.ClassRuntime, std.Unsafe } {
+    let cls = match objc.allocate_class(over, class) {
         .Err(_) => match objc.Runtime.get_class(again) { .Some(c) => c, .None => return .None }
         .Ok(b) => {
             let ok = objc.add_ivar(mut b, "_what", 8, 8, objc.ENC_U64) is .Ok(_)
@@ -185,7 +185,7 @@ fn looked(path: str) -> Option<Look> needs { Kit, ui_shell.cf.Sys, objc.Runtime,
     let .Some(the) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, i64) -> u64>(Kit.the_fn()) else { return .None }
     let .Some(p) = Kit.panel(Kit.panel_class()) else { return .None }
     let file = ui_shell.cf.kept(u)
-    let made = helper("VultiBloodLook", c"VultiBloodLook", [(c"numberOfPreviewItemsInPreviewPanel:", one, "q@:@"), (c"previewPanel:previewItemAtIndex:", the, "@@:@q")], file.address())
+    let made = helper(Kit.object_class(), "VultiBloodLook", c"VultiBloodLook", [(c"numberOfPreviewItemsInPreviewPanel:", one, "q@:@"), (c"previewPanel:previewItemAtIndex:", the, "@@:@q")], file.address())
     match move made {
         .Some(source) => {
             Kit.source(p, .Some(source.lend()))
@@ -243,7 +243,7 @@ pub fn photos(most: u64) -> Option<Photos> needs { Kit, ui_shell.cf.Sys, ui_shel
     let .Some(method) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64) -> ()>(Kit.picked_fn()) else { return .None }
     let box = std.hot.box_new_shared<Pick>(Pick { chosen: .None, done, picker: .None, sheet: .None, over: .None, delegate: .None, up: false })
     // Made here, where what makes a class may be used; it is only handed over on the main thread.
-    if move helper("VultiBloodPhotos", c"VultiBloodPhotos", [(c"picker:didFinishPicking:", method, "v@:@@")], box) is .Some(d) {
+    if move helper(Kit.object_class(), "VultiBloodPhotos", c"VultiBloodPhotos", [(c"picker:didFinishPicking:", method, "v@:@@")], box) is .Some(d) {
         std.hot.with_box_mut<Pick, ()>(box) { mut p => p.delegate = .Some(d.park()) }
         ui_shell.wait.run_on_main(move ui_shell.wait.Main.work() { let _ = try begin(box, most) })
     }

@@ -23,6 +23,8 @@ pub enum Job {
     Code { image: Vec<u8> }
     /// An image's pixels, at most `side` long: Pixels or No.
     Pixels { image: Vec<u8>, side: u64 }
+    /// A PDF's first page, at `side`: Pixels (up to twice that on some screens) or No (a password, or no PDF).
+    Page { pdf: Vec<u8>, side: u64 }
     /// A photo to keep, made plain: Bytes, TooLarge or No (no image).
     Photo { image: Vec<u8>, most: u64 }
     /// The text of a card or an ID: Read or No (no image).
@@ -101,6 +103,10 @@ fn done(move job: Job) -> Answer needs { Person, ui_shell.panel.Panels, ui_shell
         .Pixels { image, side } => {
             defer image.zeroize()
             match move ui_shell.picture.Images.pixels(image, side) { .Some(pixels) => .Pixels { pixels: move pixels }, .None => .No }
+        }
+        .Page { pdf, side } => {
+            defer pdf.zeroize()
+            match move ui_shell.picture.Images.page(pdf, side) { .Some(pixels) => .Pixels { pixels: move pixels }, .None => .No }
         }
         .Photo { image, most } => {
             defer image.zeroize()
@@ -200,7 +206,7 @@ pub fn run(word: u64) {
     provide { std.Unsafe } { provide {
         objc.Runtime, objc.ClassRuntime, objc.BlockSys, objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool, std.sys.SystemFs, std.os.Libc,
         ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.wait.Main, ui_shell.app.Mac, ui_shell.auth.La, ui_shell.show.Kit, ui_shell.panel.Kit, ui_shell.kept.Kit,
-        ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.listed.Kit, ui_shell.open.Kit, ui_shell.reminder.Kit,
+        ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.listed.Kit, ui_shell.open.Kit, ui_shell.reminder.Kit,
         Person.Live, ui_shell.panel.Panels.Live, ui_shell.kept.Files.Live, ui_shell.picture.Images.Live, ui_shell.listed.List.Live, ui_shell.open.Elsewhere.Live, ui_shell.reminder.Notices.Live,
     } {
         let .Some(p) = std.hot.try_box_into_inner<Post>(word) else { return }

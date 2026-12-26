@@ -10,7 +10,7 @@ something says so below. A crash is a result: say which probe, and the last line
 
 **Run twice already:** `shell-mac.md` and `shell-mac-2.md`. Sections 1 to 8 are done, but for the steps that need a touch and the two
 extensions in use. Your three mends are in, as you gave them. **New: section 9,** which asks for the whole of section 1 again, since the
-program now links six more frameworks.
+program now links seven more frameworks.
 
 ## 1. Build
 
@@ -265,7 +265,7 @@ for w in apple jobs files notice others words; do echo "== $w"; $B $w; echo "exi
 
 | Probe | Must print | It means |
 |---|---|---|
-| `apple` | "all 47 methods are on this Mac: yes" | **Run it first.** A "missing:" line is a name I remembered wrongly: the app would end there. Skip the probe that uses it |
+| `apple` | "all 52 methods are on this Mac: yes" | **Run it first.** A "missing:" line is a name I remembered wrongly: the app would end there. Skip the probe that uses it |
 | `jobs` | four times yes | jobs beside the window: each answer comes once. On Linux it ran 40 times with threads of its own |
 | `files` | yes, but no on the three "(must be no)" lines | bookmark, coordinated write, Trash. **One small file named `a` stays in your Trash.** If macOS asks whether the program may use a folder, say which |
 | `notice` | yes, but no on the two "(must be no)" lines | the notice that the AutoFill extension sends |
@@ -292,6 +292,8 @@ $B picture PHOTO WORD
 
 Yes on every line but the last, "(must be no)". The two sides of "at most 512" must be those of the photo **as you see it**, not lying down.
 
+**A PDF:** `$B page FILE.pdf` says the first page's size, its longer side 560 or 1120, and that something is written on it. One with a password: "drawn: no".
+
 **The reminder** (a person; from the bundle: a bare program has none). It asks once whether it may notify; either answer is right:
 
 ```sh
@@ -304,6 +306,7 @@ Cancel ("the answer: cancelled"; for photos "0 photos"; for touch "no"). "The wi
 ```sh
 for w in open image folder save photos touch share; do echo "== $w"; "$A" windows $w; done
 "$A" windows look /etc/hosts            # Quick Look: it closes when you close it, or after about ten seconds
+"$A" windows iphone                     # needs an iPhone of the same Apple account near by
 "$A" others site; "$A" others reveal    # example.com in your browser; /etc/hosts in Finder
 "$A" others camera; "$A" others autofill    # two pages of System Settings
 "$A" others page                        # each browser's extensions page, in that browser
@@ -312,6 +315,7 @@ for w in open image folder save photos touch share; do echo "== $w"; "$A" window
 - `open`: only CSV and text files can be chosen. `image`: only pictures, with the line "Choose any photo" and the button "Scan".
 - `save` writes "a test file" where you say; delete it. Say whether the panel is a sheet on the window.
 - `photos`: choose two. It must ask for **no** permission.
+- `iphone`: a menu with one item, "Import from iPhone or iPad", and under it "Take Photo" for each phone. Take a photo of nothing private: "a photo came: yes". **The least certain of all:** if the item stays empty or grey, say so; nothing else depends on it.
 - `share`: the menu must be at the **top left** of the window, not the bottom.
 
 **The list for AutoFill** (needs section 5's AutoFill extension in the bundle, switched on): `"$A" listing`, yes on every line. It writes and empties

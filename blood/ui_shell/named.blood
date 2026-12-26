@@ -3,7 +3,7 @@ namespace ui_shell.named
 
 /// Class, method, and whether it is the class's own: the names of Apple's that were written from memory for section 9. One
 /// that is missing would end the app where it is called.
-pub const ASKED: [(std.ffi.CStr, std.ffi.CStr, bool); 47] = [
+pub const ASKED: [(std.ffi.CStr, std.ffi.CStr, bool); 52] = [
     (c"NSOpenPanel", c"beginSheetModalForWindow:completionHandler:", false), (c"NSOpenPanel", c"beginWithCompletionHandler:", false),
     (c"NSOpenPanel", c"setAllowedContentTypes:", false), (c"NSSavePanel", c"setNameFieldStringValue:", false), (c"UTType", c"typeWithIdentifier:", true),
     (c"NSURL", c"bookmarkDataWithOptions:includingResourceValuesForKeys:relativeToURL:error:", false),
@@ -26,4 +26,6 @@ pub const ASKED: [(std.ffi.CStr, std.ffi.CStr, bool); 47] = [
     (c"NSHost", c"localizedName", false), (c"NSSharingServicePicker", c"showRelativeToRect:ofView:preferredEdge:", false), (c"NSItemProvider", c"initWithItem:typeIdentifier:", false),
     (c"QLPreviewPanel", c"sharedPreviewPanel", true), (c"PHPickerConfiguration", c"setPreferredAssetRepresentationMode:", false), (c"PHPickerFilter", c"imagesFilter", true),
     (c"PHPickerViewController", c"initWithConfiguration:", false), (c"NSWindow", c"windowWithContentViewController:", true), (c"NSItemProvider", c"loadDataRepresentationForTypeIdentifier:completionHandler:", false),
+    (c"PDFDocument", c"initWithData:", false), (c"PDFPage", c"thumbnailOfSize:forBox:", false), (c"NSImage", c"CGImageForProposedRect:context:hints:", false),
+    (c"NSMenu", c"popUpMenuPositioningItem:atLocation:inView:", false), (c"NSResponder", c"validRequestorForSendType:returnType:", false),
 ]

@@ -11,6 +11,7 @@ layer Images.Small(longest: Option<u64>, box: u64): Images {
     fn png(p: Pixels) -> Option<Vec<u8>> { .Some(a_png()) }
     fn code(image: [u8]) -> Option<Vec<u8>> { .None }
     fn read(image: [u8], barcodes: bool) -> Option<Read> { .None }
+    fn page(pdf: [u8], side: u64) -> Option<Pixels> { .None }
 }
 
 fn segment(marker: u8, body: [u8]) -> Vec<u8> {
@@ -87,4 +88,10 @@ test "a photo larger than any that is kept, one that does not say its size, and 
 test "what is no image" {
     assert sides(.None, 100000, b"text").0 is .NotAnImage
     assert sides(.Some(500), 100000, b"").0 is .NotAnImage
+}
+
+test "a page in the room there is" {
+    assert fitted(600.0, 800.0, 560) == .Some((420.0, 560.0))
+    assert fitted(100.0, 50.0, 560) == .Some((560.0, 280.0))
+    for (w, h) in [(0.0f64, 5.0f64), (5.0, 0.0), (-1.0, 5.0)] { assert fitted(w, h, 560) is .None }
 }

@@ -34,6 +34,8 @@ pub service Images {
     /// The first QR code's text, for the caller to wipe.
     fn code(image: [u8]) -> Option<Vec<u8>>
     fn read(image: [u8], barcodes: bool) -> Option<Read>
+    /// The first page of a PDF, its longest side `side`, on white; none for one with a password.
+    fn page(pdf: [u8], side: u64) -> Option<Pixels>
 }
 
 /// `Photos.clean`: a photo to keep, as a JPEG that says nothing but its pixels, at most `most` bytes long. Smaller by a
@@ -162,17 +164,36 @@ extern service Vn {
     @objc("payloadStringValue") priv fn payload(o: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
 }
 
+/// The page as `FilePeek.make` has it (apple/Shared/UI/FileViews.swift:286-300), by PDFKit.
+extern service Pdf {
+    @objc_class("PDFDocument") priv fn document_class() -> objc.ObjcClass
+    @objc("alloc") priv fn alloc(c: objc.ObjcClass) -> ui_shell.cf.Ref
+    @objc("initWithData:") priv fn document(o: ui_shell.cf.Ref, d: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own>
+    @objc("isLocked") priv fn locked(d: ui_shell.cf.Ref) -> bool
+    @objc("pageAtIndex:") priv fn page(d: ui_shell.cf.Ref, i: u64) -> Option<ui_shell.cf.Ref>
+    @objc("boundsForBox:") priv fn bounds(p: ui_shell.cf.Ref, which: i64) -> objc.CgRect
+    @objc("thumbnailOfSize:forBox:") priv fn thumbnail(p: ui_shell.cf.Ref, move s: objc.CgSize, which: i64) -> Option<ui_shell.cf.Ref>
+    @objc("CGImageForProposedRect:context:hints:") priv fn image(i: ui_shell.cf.Ref, within: Option<ui_shell.cf.Ref>, context: Option<ui_shell.cf.Ref>, hints: Option<ui_shell.cf.Ref>) -> Option<ui_shell.cf.Ref>
+}
+/// `kPDFDisplayBoxCropBox`
+const CROP_BOX: i64 = 1
+
 /// `kCGImageAlphaPremultipliedLast` and `kCGImageAlphaNoneSkipLast`.
 const PREMULTIPLIED: u32 = 1
 const NO_ALPHA: u32 = 5
 
-pub layer Images.Live: Images needs { Cg, Vn, ui_shell.cf.Sys, objc.AutoreleasePool } {
+pub layer Images.Live: Images needs { Cg, Vn, Pdf, ui_shell.cf.Sys, objc.AutoreleasePool } {
     fn pixels(image: [u8], side: u64) -> Option<Pixels> {
         let out: Option<Pixels> = .None
         objc.with_autorelease_pool() { out = shrunk(image, side) ?? .None }
         out
     }
     fn longest(image: [u8]) -> Option<u64> { size(image) ?? .None }
+    fn page(pdf: [u8], side: u64) -> Option<Pixels> {
+        let out: Option<Pixels> = .None
+        objc.with_autorelease_pool() { out = first_page(pdf, side) ?? .None }
+        out
+    }
     fn jpeg(p: Pixels, quality: f64) -> Option<Vec<u8>> { file(p, "public.jpeg", .Some(quality)) ?? .None }
     fn png(p: Pixels) -> Option<Vec<u8>> { file(p, "public.png", .None) ?? .None }
     fn code(image: [u8]) -> Option<Vec<u8>> {
@@ -233,9 +254,38 @@ fn shrunk(b: [u8], side: u64) -> Option<Pixels> needs { Cg, ui_shell.cf.Sys } fa
     let most = if longest > 0 { std.num.min(longest, side) } else { side }
     let .Some(i) = decoded(b, most)? else { return .None }
     defer i.drop()
-    let w = Cg.width(i.lend())
-    let h = Cg.height(i.lend())
-    if w == 0 || h == 0 || w > side || h > side { return .None }
+    flat(i.lend(), side)?
+}
+
+/// `size` fitted into a square of `side`; none for a page without a size.
+pub fn fitted(w: f64, h: f64, side: u64) -> Option<(f64, f64)> {
+    if !(w > 0.0 && h > 0.0) { return .None }
+    let by = side.to_f64() / (if w > h { w } else { h })
+    .Some((w * by, h * by))
+}
+
+fn first_page(b: [u8], side: u64) -> Option<Pixels> needs { Cg, Pdf, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    if b.is_empty() { return .None }
+    // A copy: the document may read from it later than this.
+    let d = ui_shell.cf.data(b)?
+    defer d.drop()
+    let .Some(doc) = Pdf.document(Pdf.alloc(Pdf.document_class()), d.lend()) else { return .None }
+    defer doc.drop()
+    if Pdf.locked(doc.lend()) { return .None }
+    let .Some(p) = Pdf.page(doc.lend(), 0) else { return .None }
+    let box = Pdf.bounds(p, CROP_BOX)
+    let .Some((w, h)) = fitted(box.size.width, box.size.height, side) else { return .None }
+    let .Some(small) = Pdf.thumbnail(p, move objc.CgSize.new(w, h), CROP_BOX) else { return .None }
+    let .Some(i) = Pdf.image(small, .None, .None, .None) else { return .None }
+    // macOS may make it for a screen with twice the pixels.
+    flat(i, side * 2)?
+}
+
+/// An image's pixels on white; none if one side is over `most`.
+fn flat(i: ui_shell.cf.Ref, most: u64) -> Option<Pixels> needs { Cg, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let w = Cg.width(i)
+    let h = Cg.height(i)
+    if w == 0 || h == 0 || w > most || h > most { return .None }
     let .Some(space) = Cg.colours(ui_shell.cf.constant(c"kCGColorSpaceSRGB")?) else { return .None }
     defer space.drop()
     let .Some(c) = Cg.canvas(.None, w, h, 8, w * 4, space.lend(), PREMULTIPLIED) else { return .None }
@@ -244,7 +294,7 @@ fn shrunk(b: [u8], side: u64) -> Option<Pixels> needs { Cg, ui_shell.cf.Sys } fa
     Cg.paint(c.lend(), 1.0, 1.0, 1.0, 1.0)
     Cg.fill(c.lend(), move whole)
     Cg.smooth(c.lend(), 1)
-    Cg.draw(c.lend(), move whole, i.lend())
+    Cg.draw(c.lend(), move whole, i)
     let .Some(at) = Cg.memory(c.lend()) else { return .None }
     let n = w * h * 4
     if Cg.row(c.lend()) != w * 4 { return .None }

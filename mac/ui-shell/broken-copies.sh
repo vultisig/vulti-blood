@@ -27,7 +27,9 @@ try() {
     if [ -n "$lib" ]; then mkdir -p "$1/ui_keys/vendor/lib"; cp "$lib" "$1/ui_keys/vendor/lib/"; fi
     sed "$4" "$all/$2" > "$1/$2"
     if cmp -s "$1/$2" "$all/$2"; then echo "$3: nothing was changed"; return; fi
-    r=$(cd "$1" && blood test "${2%%/*}" 2>&1 | tail -1)
+    # Blood keeps 90 MB for each folder it has seen; here that goes with the copy.
+    r=$(cd "$1" && BLOOD_CACHE_DIR="$1.cache" blood test "${2%%/*}" 2>&1 | tail -1)
+    rm -rf "$1" "$1.cache"
     case "$r" in *" refused=0"*) ;; *) echo "$3: does not compile"; return ;; esac
     case "$r" in *" failed=0 "*) echo "$3: NOT CAUGHT" ;; *) echo "$3: caught" ;; esac
 }
@@ -92,6 +94,8 @@ one "text in a PNG kept" 's/for kind in \["IHDR",/for kind in ["tEXt", "IHDR",/'
 one "what follows a PNG kept" 's/if last { break }//'
 one "a photo over the limit" 's/if clean.len() <= most {/if true {/'
 one "a photo larger than any" 's/std.num.min(longest, MOST_PIXELS)/longest/'
+one "a page by its short side" 's/if w > h { w } else { h }/if w > h { h } else { w }/'
+one "a page without a size" 's/if !(w > 0.0 \&\& h > 0.0) { return .None }//'
 file=ui_shell/open.blood
 one "a file opened as a site" 's/if is_web(url) {/if true {/'
 one "two addresses in one" 's/if c <= 32 || /if /'

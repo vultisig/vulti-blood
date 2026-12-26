@@ -1,0 +1,137 @@
+/// A photo taken now with the person's iPhone (Continuity Camera): `importsItemProviders` and `ImportFromDevicesCommands` of the Swift
+/// (apple/Shared/UI/PhotoViews.swift:51-65, apple/Mac/VultiMacApp.swift:56). macOS fills a menu item that has its own identifier with
+/// "Take Photo" and "Scan Documents" for each iPhone near by, and hands what comes to a responder of the window that says it
+/// takes pictures. That responder is made here and stands behind the window. All of it on the main thread; nothing waits.
+namespace ui_shell.iphone
+
+extern service Kit {
+    @objc_class("NSResponder") priv fn responder_class() -> objc.ObjcClass
+    @objc_class("NSApplication") priv fn app_class() -> objc.ObjcClass
+    @objc_class("NSImage") priv fn image_class() -> objc.ObjcClass
+    @objc_class("NSMenu") priv fn menu_class() -> objc.ObjcClass
+    @objc_class("NSMenuItem") priv fn item_class() -> objc.ObjcClass
+    @objc("new") priv fn make(c: objc.ObjcClass) -> Option<ui_shell.cf.Own>
+    @objc("sharedApplication") priv fn app(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("keyWindow") priv fn key_window(a: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("mainWindow") priv fn main_window(a: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("contentView") priv fn view(w: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("isFlipped") priv fn from_top(v: ui_shell.cf.Ref) -> bool
+    @objc("bounds") priv fn bounds(v: ui_shell.cf.Ref) -> objc.CgRect
+    @objc("nextResponder") priv fn next(r: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("setNextResponder:") priv fn set_next(r: ui_shell.cf.Ref, n: Option<ui_shell.cf.Ref>)
+    @objc("validRequestorForSendType:returnType:") priv fn takes(r: ui_shell.cf.Ref, sent: Option<ui_shell.cf.Ref>, wanted: Option<ui_shell.cf.Ref>) -> Option<ui_shell.cf.Ref>
+    @objc("imageTypes") priv fn image_types(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("containsObject:") priv fn has(a: ui_shell.cf.Ref, o: ui_shell.cf.Ref) -> bool
+    @objc("dataForType:") priv fn data(p: ui_shell.cf.Ref, kind: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("setIdentifier:") priv fn name_item(i: ui_shell.cf.Ref, id: ui_shell.cf.Ref)
+    @objc("setTitle:") priv fn title(i: ui_shell.cf.Ref, t: ui_shell.cf.Ref)
+    @objc("addItem:") priv fn add(m: ui_shell.cf.Ref, i: ui_shell.cf.Ref)
+    @objc("popUpMenuPositioningItem:atLocation:inView:") priv fn pop(m: ui_shell.cf.Ref, i: Option<ui_shell.cf.Ref>, move at: objc.CgPoint, v: ui_shell.cf.Ref) -> bool
+    @c_symbol("ui_shell_iphone_takes") priv fn takes_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64) -> u64>
+    @c_symbol("ui_shell_iphone_gives") priv fn gives_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> i8>
+}
+
+/// Photos that came and were not asked for yet.
+struct Tray { photos: Vec<Vec<u8>> }
+
+/// The responder, behind the window it was made for. One for the window's life; `close` when the window or the app goes.
+pub linear struct Import { priv responder: ui_shell.cf.Own, priv window: ui_shell.cf.Own, priv tray: u64 }
+
+/// The kinds asked for, the first one there: as the iPhone made it, before one that macOS made of it.
+const KINDS: [str; 4] = ["public.heic", "public.jpeg", "public.png", "public.tiff"]
+
+/// Whether a picture may be put here: this object, if so; else whoever comes next is asked.
+@target(os: "macos")
+@c_fn("ui_shell_iphone_takes")
+pub fn hear_takes(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, sent: u64, wanted: u64) -> u64 {
+    provide { std.Unsafe } { provide { Kit } {
+        let me = this.raw()
+        if sent == 0 {
+            if ui_shell.cf.at_address(wanted) is .Some(w) { if Kit.image_types(Kit.image_class()) is .Some(all) { if Kit.has(all, w) { return me } } }
+        }
+        let .Some(r) = ui_shell.cf.at_address(me) else { return 0 }
+        match Kit.next(r) {
+            .Some(n) => match Kit.takes(n, ui_shell.cf.at_address(sent), ui_shell.cf.at_address(wanted)) { .Some(o) => ui_shell.cf.address_of(o), .None => 0 }
+            .None => 0
+        }
+    } }
+}
+
+/// The picture, on a pasteboard of macOS's own for this one hand-over.
+@target(os: "macos")
+@c_fn("ui_shell_iphone_gives")
+pub fn hear_gives(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, board: u64) -> i8 {
+    provide { std.Unsafe } { provide { Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys } {
+        let tray = ui_shell.show.word_of(this)
+        let .Some(p) = ui_shell.cf.at_address(board) else { return 0 }
+        for kind in KINDS {
+            let .Ok(k) = try ui_shell.cf.text(kind) else { continue }
+            let found = Kit.data(p, k.lend())
+            k.drop()
+            if found is .Some(d) {
+                let b = std.bytes.Bytes.new()
+                if ui_shell.cf.read_data(d, mut b) && !b.is_empty() {
+                    std.hot.with_box_mut<Tray, ()>(tray) { mut t => t.photos.push(b.into_vec()) }
+                    return 1
+                }
+            }
+        }
+        0
+    } }
+}
+
+/// Puts the responder behind the app's window. None: no window, or macOS would not have it.
+pub fn open() -> Option<Import> needs { Kit, ui_shell.show.Kit, ui_shell.cf.Sys, objc.Runtime, objc.ClassRuntime, std.Unsafe } {
+    let .Some(app) = Kit.app(Kit.app_class()) else { return .None }
+    let .Some(w) = (match Kit.key_window(app) { .Some(k) => Option.Some(k), .None => Kit.main_window(app) }) else { return .None }
+    let .Some(takes) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64) -> u64>(Kit.takes_fn()) else { return .None }
+    let .Some(gives) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> i8>(Kit.gives_fn()) else { return .None }
+    let tray = std.hot.box_new<Tray>(Tray { photos: [] })
+    let made = ui_shell.show.helper(Kit.responder_class(), "VultiBloodImport", c"VultiBloodImport", [(c"validRequestorForSendType:returnType:", takes, "@@:@@"), (c"readSelectionFromPasteboard:", gives, "B@:@")], tray)
+    match move made {
+        .Some(r) => {
+            Kit.set_next(r.lend(), Kit.next(w))
+            Kit.set_next(w, .Some(r.lend()))
+            .Some(Import { responder: move r, window: ui_shell.cf.kept(w), tray })
+        }
+        .None => { let _ = std.hot.try_box_into_inner<Tray>(tray); .None }
+    }
+}
+
+/// The menu with the iPhones near by, at `at`; `title` is the app's "Import from iPhone or iPad". Returns when the menu closes; the
+/// photo comes later. False: nothing was chosen, or there is no such menu.
+pub fn Import.menu(i: Import, title: str, at: ui_shell.show.Spot) -> bool needs { Kit, ui_shell.cf.Sys, objc.AutoreleasePool } {
+    let ok = false
+    objc.with_autorelease_pool() { ok = shown(i, title, at) ?? false }
+    ok
+}
+
+fn shown(i: Import, title: str, at: ui_shell.show.Spot) -> bool needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let .Some(v) = Kit.view(i.window.lend()) else { return false }
+    let .Some(m) = Kit.make(Kit.menu_class()) else { return false }
+    defer m.drop()
+    let .Some(item) = Kit.make(Kit.item_class()) else { return false }
+    defer item.drop()
+    let t = ui_shell.cf.text(title)?
+    defer t.drop()
+    Kit.title(item.lend(), t.lend())
+    Kit.name_item(item.lend(), ui_shell.cf.constant(c"NSMenuItemImportFromDeviceIdentifier")?)
+    Kit.add(m.lend(), item.lend())
+    let s = at.on(Kit.bounds(v).size.height, Kit.from_top(v))
+    Kit.pop(m.lend(), .None, move objc.CgPoint.new(s.x, s.y), v)
+}
+
+/// A photo that came, once each, for the caller to wipe. Ask in each turn.
+pub fn Import.photo(i: Import) -> Option<Vec<u8>> {
+    std.hot.with_box_mut<Tray, Option<Vec<u8>>>(i.tray) { mut t => match move (try t.photos.remove(0)) { .Ok(p) => .Some(p), .Err(_) => .None } }
+}
+
+pub fn Import.close(move i: Import) needs { Kit, ui_shell.cf.Sys } {
+    let Import { responder, window, tray } = i
+    // Only if it still stands there: another may have come between.
+    if Kit.next(window.lend()) is .Some(n) { if ui_shell.cf.address_of(n) == responder.address() { Kit.set_next(window.lend(), Kit.next(responder.lend())) } }
+    Kit.set_next(responder.lend(), .None)
+    responder.drop()
+    window.drop()
+    if std.hot.try_box_into_inner<Tray>(tray) is .Some(t) { for p in mut t.photos { p.zeroize() } }
+}
