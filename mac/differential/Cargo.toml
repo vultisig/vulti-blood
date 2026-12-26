@@ -1,0 +1,18 @@
+# EXPERIMENT (reports/mac/first-pass.md): the cases of the first slice, answered
+# by vulti-ffi itself (branch align-core, read only). A workspace of its own;
+# Cargo.lock is Vulti's, so every crate is the version Vulti locks.
+[package]
+name = "vb-mac-cases"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+vulti-ffi = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
+vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
+sha1 = "=0.11.0"          # what a breach reply holds; as vulti-core
+
+[profile.release]
+lto = true                # as Vulti's release profile

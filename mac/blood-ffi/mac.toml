@@ -1,0 +1,163 @@
+# What the Mac app calls for generated passwords, one-time codes and password
+# health, as vulti-ffi has it. bindgen/SCHEMA.md says how to read this;
+# bindgen/vbgen writes the C header and the Swift from it.
+module = "mac"
+doc = "Vulti's Mac app over Blood: an experiment. Nothing ships."
+
+[types.MacError]
+kind = "error"
+doc = "VultiError's cases that these calls give."
+cases = [
+  { name = "malformed", tag = 1, fields = [{ name = "reason", type = "string" }] },
+  { name = "needs_second_device", tag = 2 },
+  { name = "other", tag = 3, fields = [{ name = "reason", type = "string" }] },
+]
+
+[types.PasswordStyle]
+kind = "record"
+fields = [{ name = "words", type = "u8" }, { name = "digits", type = "bool" }, { name = "special", type = "bool" }]
+
+[types.TotpAlgorithm]
+kind = "enum"
+values = [{ name = "sha1", code = 0 }, { name = "sha256", code = 1 }, { name = "sha512", code = 2 }]
+
+[types.Totp]
+kind = "record"
+doc = "A code's secret and its settings. Holds a secret."
+fields = [
+  { name = "secret", type = "string" },
+  { name = "issuer", type = "string" },
+  { name = "account", type = "string" },
+  { name = "digits", type = "u8" },
+  { name = "period", type = "u32" },
+  { name = "algorithm", type = "TotpAlgorithm" },
+  { name = "piece", type = "u8" },
+  { name = "alone", type = "bool" },
+  { name = "fixed", type = "bool" },
+]
+
+[types.TotpCode]
+kind = "record"
+fields = [{ name = "code", type = "string" }, { name = "period", type = "u32" }, { name = "seconds_remaining", type = "u32" }]
+
+[types.HealthEntry]
+kind = "record"
+doc = "What health reads of an entry, and no more. Holds a password."
+fields = [
+  { name = "id", type = "string" },
+  { name = "host", type = "string" },
+  { name = "username", type = "string" },
+  { name = "password", type = "string" },
+  { name = "created_at", type = "u64" },
+  { name = "updated_at", type = "u64" },
+  { name = "deleted", type = "bool" },
+  { name = "retired_at", type = "u64" },
+  { name = "file", type = "bool", doc = "Whether it has one." },
+  { name = "totp", type = "bool", doc = "Whether it has one, or `ownerCode` is set." },
+  { name = "second_factor", type = "bool", doc = "Whether it has one." },
+  { name = "replaced_at", type = "optional<u64>", doc = "`passwordHistory.first?.replacedAt`." },
+]
+
+[types.BreachRange]
+kind = "record"
+fields = [{ name = "prefix", type = "string" }, { name = "reply", type = "string" }]
+
+[types.LoginHealth]
+kind = "record"
+fields = [
+  { name = "id", type = "string" },
+  { name = "reused", type = "u32" },
+  { name = "weak", type = "optional<string>" },
+  { name = "no_totp", type = "bool" },
+  { name = "old", type = "bool" },
+  { name = "breaches", type = "u64" },
+  { name = "uses", type = "u32" },
+  { name = "unused_since", type = "u64" },
+]
+
+[types.PasswordHealth]
+kind = "record"
+fields = [
+  { name = "logins", type = "list<LoginHealth>" },
+  { name = "reused", type = "u32" },
+  { name = "weak", type = "u32" },
+  { name = "no_totp", type = "u32" },
+  { name = "old", type = "u32" },
+  { name = "breached", type = "u32" },
+  { name = "unused", type = "u32" },
+  { name = "checked", type = "u32" },
+  { name = "at_risk", type = "u32" },
+]
+
+[[functions]]
+name = "interface_version"
+doc = "This file's number. It goes up with every change of a function, a type or a meaning; the app refuses another."
+result = "u32"
+
+[[functions]]
+name = "default_password_style"
+result = "PasswordStyle"
+
+[[functions]]
+name = "generate_password"
+doc = "A new password from the system's random source. The result is a secret."
+params = [{ name = "style", type = "PasswordStyle", pass = "scalars" }]
+result = "string"
+throws = "MacError"
+
+[[functions]]
+name = "password_strength"
+params = [{ name = "style", type = "PasswordStyle", pass = "scalars" }]
+result = "string"
+
+[[functions]]
+name = "parse_otpauth"
+params = [{ name = "uri", type = "string" }]
+result = "Totp"
+throws = "MacError"
+
+[[functions]]
+name = "totp_from_secret"
+params = [{ name = "secret", type = "string" }, { name = "issuer", type = "string" }, { name = "account", type = "string" }]
+result = "Totp"
+throws = "MacError"
+
+[[functions]]
+name = "totp_fixed_value"
+params = [{ name = "value", type = "string" }]
+result = "Totp"
+none = "nil"
+
+[[functions]]
+name = "totp_join"
+params = [{ name = "mine", type = "Totp" }, { name = "theirs", type = "Totp" }]
+result = "Totp"
+throws = "MacError"
+
+[[functions]]
+name = "totp_code"
+params = [{ name = "totp", type = "Totp" }, { name = "unix_seconds", type = "u64" }]
+result = "TotpCode"
+throws = "MacError"
+
+[[functions]]
+name = "password_health"
+params = [
+  { name = "entries", type = "list<HealthEntry>" },
+  { name = "now", type = "u64" },
+  { name = "ranges", type = "list<BreachRange>" },
+  { name = "usage", type = "list<string>", doc = "Each `UsageRecord.notes`." },
+]
+result = "PasswordHealth"
+room = "entries"
+
+[[functions]]
+name = "breach_prefixes"
+params = [{ name = "entries", type = "list<HealthEntry>" }]
+result = "list<string>"
+
+[[functions]]
+name = "change_password_url"
+params = [{ name = "host", type = "string" }]
+result = "string"
+none = "nil"

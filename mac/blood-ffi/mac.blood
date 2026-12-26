@@ -1,0 +1,355 @@
+// vulti-ffi's functions for generated passwords, one-time codes and password
+// health (lib.rs, health.rs) as C functions over the ports, which are used as
+// they are. Glue only: frames in, a port's function, frames out, and the
+// errors as `VultiError` has them. mac.toml describes the frames.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+/// The first byte of a result that can also be an error, and the errors.
+const OK: u8 = 0
+const MALFORMED: u8 = 1
+const NEEDS_SECOND_DEVICE: u8 = 2
+const OTHER: u8 = 3
+
+/// With mac.toml's functions, types and meanings: goes up when one changes.
+const INTERFACE: u32 = 1
+
+@export("vb_mac_interface_version")
+pub fn vb_mac_interface_version(mut out: [u8]) -> i32 {
+    let b: Vec<u8> = []
+    b.push_u32_le(INTERFACE)
+    put(b, mut out)
+}
+
+// ------------------------------------------------------------ passwords
+
+@export("vb_mac_default_password_style")
+pub fn vb_mac_default_password_style(mut out: [u8]) -> i32 {
+    let s = genpass.PasswordStyle {}
+    let b: Vec<u8> = [s.words, bit(s.digits), bit(s.special)]
+    put(b, mut out)
+}
+
+/// The room is asked for before a password is made: asking again until one
+/// fits would favour short words. No random bytes from the system: `VB_NONE`
+/// (the Rust panics there).
+@export("vb_mac_generate_password")
+pub fn vb_mac_generate_password(words: u64, digits: u64, special: u64, mut out: [u8]) -> i32 {
+    let .Some(st) = style(words, digits, special) else { return NONE }
+    if words < genpass.MIN_WORDS.to_u64() || words > genpass.MAX_WORDS.to_u64() {
+        return refused(MALFORMED, "sealed data is malformed", mut out)
+    }
+    if out.len() < 5 + genpass.LONGEST { return TOO_SMALL }
+    let made = provide { std.sys.Random.Live } {
+        try { Option.Some(genpass.generate_password_system(st)?) } catch {
+            genpass.Malformed { .. } | std.os.Errno { .. } => .None
+        }
+    }
+    let .Some(p) = move made else { return NONE }
+    let b = p.bytes()
+    let n = b.len()
+    out[0] = OK
+    for i in 0..4 { out[1 + i] = (n >> (8 * i)).to_u8() }
+    let _ = std.slice.copy_bytes(mut out[5..], b)
+    p.wipe()
+    (5 + n).to_i32()
+}
+
+@export("vb_mac_password_strength")
+pub fn vb_mac_password_strength(words: u64, digits: u64, special: u64, mut out: [u8]) -> i32 {
+    let .Some(st) = style(words, digits, special) else { return NONE }
+    let b: Vec<u8> = []
+    push(mut b, genpass.strength_line(st))
+    put(b, mut out)
+}
+
+fn style(words: u64, digits: u64, special: u64) -> Option<genpass.PasswordStyle> {
+    if words > 255 || digits > 1 || special > 1 { return .None }
+    .Some(genpass.PasswordStyle { words: words.to_u8(), digits: digits == 1, special: special == 1 })
+}
+
+// -------------------------------------------------------- one-time codes
+
+@export("vb_mac_parse_otpauth")
+pub fn vb_mac_parse_otpauth(uri: [u8], mut out: [u8]) -> i32 {
+    let .Some(u) = text(uri) else { return NONE }
+    defer std.text.zeroize(mut u)
+    put_totp(try totp.parse_otpauth(u), mut out)
+}
+
+@export("vb_mac_totp_from_secret")
+pub fn vb_mac_totp_from_secret(secret: [u8], issuer: [u8], account: [u8], mut out: [u8]) -> i32 {
+    let .Some(s) = text(secret) else { return NONE }
+    defer std.text.zeroize(mut s)
+    let .Some(i) = text(issuer) else { return NONE }
+    let .Some(a) = text(account) else { return NONE }
+    put_totp(try totp.Totp.from_secret(s, i, a), mut out)
+}
+
+@export("vb_mac_totp_fixed_value")
+pub fn vb_mac_totp_fixed_value(value: [u8], mut out: [u8]) -> i32 {
+    let .Some(v) = text(value) else { return NONE }
+    defer std.text.zeroize(mut v)
+    let .Some(t) = totp.Totp.fixed_value(v) else { return NONE }
+    defer t.zeroize()
+    let b = std.bytes.Bytes.with_capacity(room_of(t))
+    defer b.zeroize()
+    write_totp(t, mut b)
+    put(b, mut out)
+}
+
+@export("vb_mac_totp_join")
+pub fn vb_mac_totp_join(mine: [u8], theirs: [u8], mut out: [u8]) -> i32 {
+    let .Some(a) = totp_of(mine) else { return NONE }
+    defer a.zeroize()
+    let .Some(b) = totp_of(theirs) else { return NONE }
+    defer b.zeroize()
+    put_totp(try totp.Totp.join(a, b), mut out)
+}
+
+@export("vb_mac_totp_code")
+pub fn vb_mac_totp_code(code: [u8], unix_seconds: u64, mut out: [u8]) -> i32 {
+    let .Some(t) = totp_of(code) else { return NONE }
+    defer t.zeroize()
+    match move try t.code_at(unix_seconds) {
+        .Err(e) => totp_refused(e, mut out),
+        .Ok(c) => {
+            defer std.text.zeroize(mut c.code)
+            let b = std.bytes.Bytes.with_capacity(16 + c.code.len())
+            defer b.zeroize()
+            b.push_byte(OK)
+            b.push_u32_le(c.code.len().to_u32())
+            b.push_str(c.code)
+            b.push_u32_le(if t.period == 0 { 30 } else { t.period })
+            b.push_u32_le(c.remaining)
+            put(b, mut out)
+        },
+    }
+}
+
+/// A `Totp` frame, to its end.
+fn totp_of(b: [u8]) -> Option<totp.Totp> {
+    let r = std.bytes.Reader.new(b)
+    let secret = text(field(mut r)?)?
+    let t = totp.Totp { secret }
+    if rest_of(mut t, mut r).is_some() && r.is_empty() { return .Some(t) }
+    t.zeroize()
+    .None
+}
+
+fn rest_of(mut t: totp.Totp, mut r: std.bytes.Reader) -> Option<()> {
+    t.issuer = text(field(mut r)?)?
+    t.account = text(field(mut r)?)?
+    t.digits = r.u8()?
+    t.period = r.u32_le()?
+    t.algorithm = match r.u8()? { 0 => .Sha1, 1 => .Sha256, 2 => .Sha512, _ => return .None }
+    t.piece = r.u8()?
+    t.alone = flag(mut r)?
+    t.fixed = flag(mut r)?
+    .Some(())
+}
+
+fn room_of(t: totp.Totp) -> u64 { 32 + t.secret.len() + t.issuer.len() + t.account.len() }
+
+fn write_totp(t: totp.Totp, mut b: std.bytes.Bytes) {
+    b.push_u32_le(t.secret.len().to_u32())
+    b.push_str(t.secret)
+    b.push_u32_le(t.issuer.len().to_u32())
+    b.push_str(t.issuer)
+    b.push_u32_le(t.account.len().to_u32())
+    b.push_str(t.account)
+    b.push_byte(t.digits)
+    b.push_u32_le(t.period)
+    b.push_byte(match t.algorithm { .Sha1 => 0, .Sha256 => 1, .Sha512 => 2 })
+    b.push_byte(t.piece)
+    b.push_byte(bit(t.alone))
+    b.push_byte(bit(t.fixed))
+}
+
+fn put_totp(move r: Result<totp.Totp, totp.Error>, mut out: [u8]) -> i32 {
+    match move r {
+        .Err(e) => totp_refused(e, mut out),
+        .Ok(t) => {
+            defer t.zeroize()
+            let b = std.bytes.Bytes.with_capacity(1 + room_of(t))
+            defer b.zeroize()
+            b.push_byte(OK)
+            write_totp(t, mut b)
+            put(b, mut out)
+        },
+    }
+}
+
+/// `impl From<vulti_core::Error> for VultiError`, with error.rs's words.
+fn totp_refused(e: totp.Error, mut out: [u8]) -> i32 {
+    match e {
+        .BadOtpauth => refused(MALFORMED, "invalid one-time-code secret or otpauth URI", mut out),
+        .CodeNeedsTwoDevices => {
+            let b: Vec<u8> = [NEEDS_SECOND_DEVICE]
+            put(b, mut out)
+        },
+        .CodeWithOwner => refused(OTHER, "the one-time code for this login is with the login's owner", mut out),
+        .CodeNotSupported => refused(OTHER, "Vulti makes codes of 6 to 8 digits with SHA-1, SHA-256 or SHA-512, and this link asks for another kind", mut out),
+    }
+}
+
+// ------------------------------------------------------- password health
+
+@export("vb_mac_password_health")
+pub fn vb_mac_password_health(entries_frame: [u8], now: u64, ranges_frame: [u8], usage_frame: [u8], mut out: [u8]) -> i32 {
+    let .Some(entries) = entries_of(entries_frame) else { return NONE }
+    defer wipe(mut entries)
+    let .Some(ranges) = ranges_of(ranges_frame) else { return NONE }
+    let .Some(records) = records_of(usage_frame) else { return NONE }
+    // By blood/usage, which reads a record as the Rust does now; health's own
+    // copy of the reader is an older one, that drops a record with any damage.
+    let used = usage.summary(records, now)
+    let uses = health.usage.Summary.new()
+    uses.since = used.since
+    for e in used.entries {
+        uses.recent.insert(e.id.clone(), e.recent)
+        uses.last_used.insert(e.id.clone(), e.last_used)
+    }
+    let r = health.analyze_with_usage(entries, now, ranges, uses)
+    let b: Vec<u8> = []
+    b.push_u32_le(r.logins.len().to_u32())
+    for h in r.logins {
+        push(mut b, h.id)
+        b.push_u32_le(h.reused)
+        b.push_byte(bit(h.weak.is_some()))
+        if h.weak is .Some(line) { push(mut b, line) }
+        b.push_byte(bit(h.no_totp))
+        b.push_byte(bit(h.old))
+        b.push_u64_le(h.breaches)
+        b.push_u32_le(h.uses)
+        b.push_u64_le(h.unused_since)
+    }
+    for n in [r.reused, r.weak, r.no_totp, r.old, r.breached, r.unused, r.checked, r.at_risk] { b.push_u32_le(n) }
+    put(b, mut out)
+}
+
+@export("vb_mac_breach_prefixes")
+pub fn vb_mac_breach_prefixes(entries_frame: [u8], mut out: [u8]) -> i32 {
+    let .Some(entries) = entries_of(entries_frame) else { return NONE }
+    defer wipe(mut entries)
+    let prefixes = health.breach_prefixes(entries)
+    let b: Vec<u8> = []
+    b.push_u32_le(prefixes.len().to_u32())
+    for p in prefixes { push(mut b, p) }
+    put(b, mut out)
+}
+
+@export("vb_mac_change_password_url")
+pub fn vb_mac_change_password_url(host: [u8], mut out: [u8]) -> i32 {
+    let .Some(h) = text(host) else { return NONE }
+    let .Some(url) = health.change_password_url(h) else { return NONE }
+    let b: Vec<u8> = []
+    push(mut b, url)
+    put(b, mut out)
+}
+
+/// The passwords read from a frame. The caller wipes the frame.
+fn wipe(mut entries: Vec<health.vault.Entry>) {
+    for e in mut entries { std.text.zeroize(mut e.password) }
+}
+
+fn entries_of(b: [u8]) -> Option<Vec<health.vault.Entry>> {
+    let r = std.bytes.Reader.new(b)
+    let n = r.u32_le()?
+    // Room for them all, so that the list never grows and leaves a password
+    // behind. An entry takes 45 bytes at least, which bounds a count that lies.
+    let all: Vec<health.vault.Entry> = Vec.with_capacity(std.num.min(n.to_u64(), b.len() / 45 + 1))
+    for _ in 0..n {
+        let .Some(e) = entry_of(mut r) else { wipe(mut all); return .None }
+        all.push(move e)
+    }
+    if r.is_empty() { return .Some(all) }
+    wipe(mut all)
+    .None
+}
+
+fn entry_of(mut r: std.bytes.Reader) -> Option<health.vault.Entry> {
+    let id = text(field(mut r)?)?
+    let host = text(field(mut r)?)?
+    let username = text(field(mut r)?)?
+    let password = text(field(mut r)?)?
+    let e = health.vault.Entry {
+        id, host, username, password, created_at: 0, updated_at: 0, deleted: false, retired_at: 0,
+        file: false, totp: false, second_factor: false, replaced_at: .None,
+    }
+    if facts_of(mut e, mut r).is_some() { return .Some(e) }
+    std.text.zeroize(mut e.password)
+    .None
+}
+
+fn facts_of(mut e: health.vault.Entry, mut r: std.bytes.Reader) -> Option<()> {
+    e.created_at = r.u64_le()?
+    e.updated_at = r.u64_le()?
+    e.deleted = flag(mut r)?
+    e.retired_at = r.u64_le()?
+    e.file = flag(mut r)?
+    e.totp = flag(mut r)?
+    e.second_factor = flag(mut r)?
+    if flag(mut r)? { e.replaced_at = .Some(r.u64_le()?) }
+    .Some(())
+}
+
+fn ranges_of(b: [u8]) -> Option<std.BTreeMap<str, str>> {
+    let r = std.bytes.Reader.new(b)
+    let all: std.BTreeMap<str, str> = std.BTreeMap.new()
+    for _ in 0..r.u32_le()? {
+        let prefix = text(field(mut r)?)?
+        all.insert(prefix, text(field(mut r)?)?)
+    }
+    if r.is_empty() { .Some(all) } else { .None }
+}
+
+/// A record that does not parse is skipped, as `usage_records` does.
+fn records_of(b: [u8]) -> Option<Vec<usage.Device>> {
+    let r = std.bytes.Reader.new(b)
+    let all: Vec<usage.Device> = []
+    for _ in 0..r.u32_le()? {
+        // Which device does not matter to health.
+        if usage.Record.parse(field(mut r)?) is .Some(record) { all.push(usage.Device { id: 0, record }) }
+    }
+    if r.is_empty() { .Some(all) } else { .None }
+}
+
+// ---------------------------------------------------------------- frames
+
+fn bit(on: bool) -> u8 { if on { 1 } else { 0 } }
+
+fn flag(mut r: std.bytes.Reader) -> Option<bool> {
+    match r.u8()? { 0 => .Some(false), 1 => .Some(true), _ => .None }
+}
+
+/// The next byte string of a frame.
+fn field(mut r: std.bytes.Reader) -> Option<[u8]> {
+    let n = r.u32_le()?
+    r.take(n.to_u64())
+}
+
+fn text(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+fn push(mut b: Vec<u8>, s: str) {
+    b.push_u32_le(s.len().to_u32())
+    b.push_str(s)
+}
+
+fn refused(tag: u8, why: str, mut out: [u8]) -> i32 {
+    let b: Vec<u8> = [tag]
+    push(mut b, why)
+    put(b, mut out)
+}
+
+/// A result into the caller's buffer: its length, or too small, and then
+/// nothing is written.
+fn put(b: [u8], mut out: [u8]) -> i32 {
+    if b.len() > out.len() || b.len() > 2147483647 { return TOO_SMALL }
+    std.slice.copy_bytes(mut out, b).to_i32()
+}

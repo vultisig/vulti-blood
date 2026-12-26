@@ -17,15 +17,15 @@ UnlockedVault.cosignProof	cosign	in	reads	covered-harness	vault: vv_call op 40 (
 UnlockedVault.cosignProofOk	cosign	in	reads	covered-harness	vault: vv_call op 41 (vault/seam.blood:364); vault: UnlockedVault.cosign_proof_ok (vault/session.blood:488)	UnlockedVault::cosign_proof_ok	session given as its secret at each call
 sealEnrollPart	cosign	in	none	covered-harness	cosign: vco_seal_part (cosign/seam.blood:178)	cosign::seal_part	rng
 openEnrollPart	cosign	out	none	covered-harness	cosign: vco_open_part (cosign/seam.blood:205)	cosign::open_part	callback: device key ECDH
-passwordHealth	health	in	none	covered	health: vb_health_analyze_with_usage (health/seam.blood:53)	usage::summary, health::analyze_with_usage	usage records cross in their stored JSON
+passwordHealth	health	in	none	covered	health: vb_health_analyze_with_usage (health/seam.blood:53)	usage::summary, health::analyze_with_usage	RUN: says "60 seconds" where the Rust says "1 minute"; its own reader of use records is an older one (first-pass.md)
 breachPrefixes	health	in	none	covered	health: vb_health_breach_prefixes (health/seam.blood:31)	health::breach_prefixes	gives the first five hex of each password's SHA-1, meant to be sent out
-changePasswordUrl	health	none	none	covered	health: vb_health_change_password_url (health/seam.blood:65)	health::change_password_url	-
+changePasswordUrl	health	none	none	covered	health: vb_health_change_password_url (health/seam.blood:65)	health::change_password_url	RUN: gives a link for a host ending in a number past 32 bits, where the Rust gives none (first-pass.md)
 passkeyFolds	passkeys	in	none	covered-harness	passkey: vpk_folds (passkey/seam.blood:266)	passkey::folds	Public Suffix List answers are an input; the list is not in Blood
 passkeyCreate	passkeys	out	none	covered-harness	passkey: vpk_create (passkey/seam.blood:66)	Passkey::create	rng
 passkeyRegister	passkeys	in	none	covered-harness	passkey: vpk_register (passkey/seam.blood:126)	Passkey::register	-
 passkeyAssert	passkeys	in	none	covered-harness	passkey: vpk_assert (passkey/seam.blood:146)	Passkey::assert	-
 passkeyIdentities	passkeys	in	none	covered-harness	passkey: vpk_identities (passkey/seam.blood:233)	passkey::identities	answer holds no secret; the entries given do
-parseOtpauth	totp	inout	none	covered	totp: vb_totp_parse_otpauth (totp/seam.blood:31)	totp::parse_otpauth	-
+parseOtpauth	totp	inout	none	covered	totp: vb_totp_parse_otpauth (totp/seam.blood:31)	totp::parse_otpauth	RUN: takes a Steam link (encoder=steam) that the Rust refuses (first-pass.md)
 totpFromSecret	totp	inout	none	covered	totp: vb_totp_from_secret (totp/seam.blood:38)	Totp::from_secret	-
 totpFixedValue	totp	inout	none	covered	totp: vb_totp_fixed_value (totp/seam.blood:47)	Totp::fixed_value	-
 totpJoin	totp	inout	none	covered	totp: vb_totp_join (totp/seam.blood:79)	Totp::join	-

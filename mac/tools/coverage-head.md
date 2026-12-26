@@ -8,9 +8,12 @@ each module's report. That a call is "covered" says an export does the work, not
 - **No call in the table keeps an object.** Every export takes its state as bytes and gives it back. That is a design question of its own
   (`interface-design.md`), so it is not counted against a call here.
 - **The Public Suffix List is in no Blood file.** The ports ask the host for it. Without the Rust, something else has to hold it.
-- **Two ports are behind the Rust at this commit.** `password_import` has the site rule from before `sites.rs`: from
-  `bank.com/?next=https://evil.com` it takes `evil.com`, the Rust `bank.com`. `list_model` files a title that starts with a line break
-  under `#`, the Rust under its letter, and says `FILE` for a file with no type where the Rust gives no text. Found by reading; not run.
+- **Six ports are behind the Rust at this commit.** Their harnesses compare them with commits from before `align-core`.
+  - *Shown by running* (`first-pass.md`): `totp` takes a Steam link the Rust refuses; `health` words a time, reads use records and judges a
+    host by older rules.
+  - *By reading*: `password_import` has the old site rule: from `bank.com/?next=https://evil.com` it takes `evil.com`, the Rust
+    `bank.com`. `list_model` files a title that starts with a line break under `#`, the Rust under its letter, and says `FILE` for a file
+    with no type where the Rust gives no text. `login_page` and `code_import` find a login's site by the older rule.
 - **Agent tools** (`agent_tools.rs`) are not in `align-core`. Only the ask-first grants are.
 - **iroh** (`vulti-net`) and tailcat are not in vulti-ffi. The app links them beside it, and Blood has nothing for them.
 

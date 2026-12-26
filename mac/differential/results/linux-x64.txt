@@ -1,0 +1,121 @@
+asis: built 12 functions, 2682630 bytes, sha256 35888f82ff7da7ce
+offers: built 12 functions, 2680086 bytes, sha256 ab9c359c4078cc2d
+clang: built 12 functions, 2691982 bytes, sha256 2bca943e1dd5d2a6
+
+== asis, seed 1
+function                     cases    errors      none too small     WRONG
+default_password_style           1         0         0         0         0
+generate_password            29788       988         0         0         0
+password_strength             1024         0         0       515         0
+parse_otpauth               160000    138475         0     80084      4929
+totp_from_secret            160000     18522         0     79988         0
+totp_fixed_value            160000         0      2818     78585         0
+totp_join                   160000    107899         0     80008         0
+totp_code                   160000     55262         0     80156         0
+password_health              24012         0         0     11972        26
+breach_prefixes              24012         0         0     11957         0
+change_password_url         160000         0    119331     20261      2913
+damaged frames: 92310, answered without a trap 92310; traps 0
+1038837 cases, 7868 wrong
+deepest stack: 18 of 512 KiB
+
+== asis, seed 2
+function                     cases    errors      none too small     WRONG
+default_password_style           1         0         0         0         0
+generate_password            29788       988         0         0         0
+password_strength             1024         0         0       515         0
+parse_otpauth               160000    138703         0     80084      5010
+totp_from_secret            160000     18607         0     79988         0
+totp_fixed_value            160000         0      2894     78511         0
+totp_join                   160000    108057         0     80008         0
+totp_code                   160000     55241         0     80156         0
+password_health              24012         0         0     11972        21
+breach_prefixes              24012         0         0     11957         0
+change_password_url         160000         0    119436     20214      2919
+damaged frames: 92310, answered without a trap 92310; traps 0
+1038837 cases, 7950 wrong
+deepest stack: 18 of 512 KiB
+
+== offers, seed 1
+function                     cases    errors      none too small     WRONG
+default_password_style           1         0         0         0         0
+generate_password            29788       988         0         0         0
+password_strength             1024         0         0       515         0
+parse_otpauth               160000    138475         0     80084         0
+totp_from_secret            160000     18522         0     79988         0
+totp_fixed_value            160000         0      2818     78585         0
+totp_join                   160000    107899         0     80008         0
+totp_code                   160000     55262         0     80156         0
+password_health              24012         0         0     11972         0
+breach_prefixes              24012         0         0     11957         0
+change_password_url         160000         0    119331     20261         0
+damaged frames: 92310, answered without a trap 92310; traps 0
+1038837 cases, 0 wrong
+deepest stack: 18 of 512 KiB
+
+== offers, seed 2
+function                     cases    errors      none too small     WRONG
+default_password_style           1         0         0         0         0
+generate_password            29788       988         0         0         0
+password_strength             1024         0         0       515         0
+parse_otpauth               160000    138703         0     80084         0
+totp_from_secret            160000     18607         0     79988         0
+totp_fixed_value            160000         0      2894     78511         0
+totp_join                   160000    108057         0     80008         0
+totp_code                   160000     55241         0     80156         0
+password_health              24012         0         0     11972         0
+breach_prefixes              24012         0         0     11957         0
+change_password_url         160000         0    119436     20214         0
+damaged frames: 92310, answered without a trap 92310; traps 0
+1038837 cases, 0 wrong
+deepest stack: 18 of 512 KiB
+
+== clang, seed 1
+function                     cases    errors      none too small     WRONG
+default_password_style           1         0         0         0         0
+generate_password            29788       988         0         0         0
+password_strength             1024         0         0       515         0
+parse_otpauth               160000    138475         0     80084         0
+totp_from_secret            160000     18522         0     79988         0
+totp_fixed_value            160000         0      2818     78585         0
+totp_join                   160000    107899         0     80008         0
+totp_code                   160000     55262         0     80156         0
+password_health              24012         0         0     11972         0
+breach_prefixes              24012         0         0     11957         0
+change_password_url         160000         0    119331     20261         0
+damaged frames: 92310, answered without a trap 92310; traps 0
+1038837 cases, 0 wrong
+deepest stack: 18 of 512 KiB
+
+== clang, seed 2
+function                     cases    errors      none too small     WRONG
+default_password_style           1         0         0         0         0
+generate_password            29788       988         0         0         0
+password_strength             1024         0         0       515         0
+parse_otpauth               160000    138703         0     80084         0
+totp_from_secret            160000     18607         0     79988         0
+totp_fixed_value            160000         0      2894     78511         0
+totp_join                   160000    108057         0     80008         0
+totp_code                   160000     55241         0     80156         0
+password_health              24012         0         0     11972         0
+breach_prefixes              24012         0         0     11957         0
+change_password_url         160000         0    119436     20214         0
+damaged frames: 92310, answered without a trap 92310; traps 0
+1038837 cases, 0 wrong
+deepest stack: 18 of 512 KiB
+
+== broken copies
+caught  totp_code: 3379 wrong (others: none)  mac/mac.blood
+caught  totp_code: 12943 wrong (others: none)  totp/totp.blood
+caught  totp_join: 13018 wrong (others: none)  mac/mac.blood
+caught  totp_from_secret: 32300 wrong (others: none)  mac/mac.blood
+caught  totp_fixed_value: 381 wrong (others: none)  totp/totp.blood
+caught  parse_otpauth: 9963 wrong (others: none)  mac/mac.blood
+caught  generate_password: 791 wrong (others: none)  genpass/genpass.blood
+caught  password_strength: 24 wrong (others: none)  genpass/genpass.blood
+caught  password_health: 4878 wrong (others: none)  mac/mac.blood
+caught  password_health: 2290 wrong (others: none)  mac/mac.blood
+caught  breach_prefixes: 515 wrong (others: none)  health/health.blood
+caught  change_password_url: 149 wrong (others: none)  health/health.blood
+caught  default_password_style: 1 wrong (others: none)  genpass/genpass.blood
+as expected

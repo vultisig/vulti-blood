@@ -1,0 +1,4 @@
+module CVbMac {
+    header "vb_mac.h"
+    export *
+}

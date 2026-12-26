@@ -1,0 +1,14 @@
+# One wrong copy a line: the function whose cases must go wrong, the file, the edit (sed).
+totp_code|mac/mac.blood|s/if t.period == 0 { 30 }/if t.period == 0 { 31 }/
+totp_code|totp/totp.blood|s/mac\[offset\] & 0x7f/mac[offset] \& 0x3f/
+totp_join|mac/mac.blood|s/totp.Totp.join(a, b)/totp.Totp.join(a, a)/
+totp_from_secret|mac/mac.blood|s/totp.Totp.from_secret(s, i, a)/totp.Totp.from_secret(s, a, i)/
+totp_fixed_value|totp/totp.blood|s/secret: encode_secret(v), fixed: true/secret: encode_secret(value), fixed: true/
+parse_otpauth|mac/mac.blood|s/.CodeNotSupported => refused(OTHER/.CodeNotSupported => refused(MALFORMED/
+generate_password|genpass/genpass.blood|s/if x < zone(n) { break x % n }/break x % n/
+password_strength|genpass/genpass.blood|s/PROPER_GUESSES_PER_SEC: f64 = 1e5/PROPER_GUESSES_PER_SEC: f64 = 1e6/
+password_health|mac/mac.blood|s/e.totp = flag(mut r)?/&\n    e.totp = false/
+password_health|mac/mac.blood|s/uses.last_used.insert(e.id.clone(), e.last_used)/uses.last_used.insert(e.id.clone(), 0)/
+breach_prefixes|health/health.blood|s/all.dedup()/if all.len() > 9 { all.dedup() }/
+change_password_url|health/health.blood|s/pub fn change_password_url(host: str) -> Option<str> {/&\n    if host.len() == 7 { return .None }/
+default_password_style|genpass/genpass.blood|s/DEFAULT_WORDS: u8 = 3/DEFAULT_WORDS: u8 = 4/
