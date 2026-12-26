@@ -7,7 +7,7 @@ here=$(cd "$(dirname "$0")" && pwd); from=$(cd "$1" && pwd); mkdir -p "$2"; to=$
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 grep -v '^#' "$here/items_broken.txt" | { [ $# -gt 2 ] && grep -- "$3" || cat; } > "$to/list"
 one() {
-    k=$1; ws=$to/ws$k; rm -rf "$ws"; mkdir -p "$ws"; cp -R "$from/pkg" "$from/app" "$from/workspace.blood" "$ws/"
+    k=$1; ws=$to/ws$k; rm -rf "$ws"; mkdir -p "$ws"; (cd "$from" && tar -cf - --exclude ports --exclude .blood .) | tar -xf - -C "$ws"
     awk "NR % 3 == $k" "$to/list" | while IFS='~' read -r what file how test; do
         cp "$ws/$file" "$to/keep$k"; sed "$how" "$to/keep$k" > "$ws/$file"
         if cmp -s "$to/keep$k" "$ws/$file"; then echo "NOT BROKEN  $what"; continue; fi

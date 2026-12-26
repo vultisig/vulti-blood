@@ -24,6 +24,8 @@ namespace app.items
     AskPasskey { id: str }
     /// Move to: the folders a file or note may go in (`MoveToMenu`).
     Move { id: str }
+    /// A network's join code (`WifiQRSheet`).
+    WifiCode { id: str }
 }
 
 pub enum Msg {
@@ -39,6 +41,15 @@ pub enum Msg {
     Page { page: Page }
     Retire { id: str }
     ChangeOn { id: str }
+    // An item's form.
+    /// A secret key's kind: one of its types, or SSH key.
+    Tab { name: str }
+    /// A date field opened, or closed; one part of it turned; emptied.
+    Date { at: u64 }
+    Turn { at: u64, part: u8, up: bool }
+    NoDate { at: u64 }
+    /// "Reveal to edit", of a key that was there when the form opened.
+    ToEdit { at: u64 }
 }
 
 /// Work beside the window, with copies alone. SECRET.
@@ -89,6 +100,12 @@ pub struct State {
     /// The logins with a passkey kept as its own entry: the login's row, the passkey's.
     folds: Vec<(u64, u64)> = []
     folds_of: u64 = 0
+    /// The form's secret key: "Private key" or "API key", its `type` field.
+    kind_type: str = ""
+    /// Fields of several lines whose secret was there when the form opened: hidden until asked for.
+    covered: Vec<u64> = []
+    /// The date field that is open.
+    date: Option<u64> = .None
 }
 
 /// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.
@@ -112,6 +129,11 @@ pub fn on(mut s: app.App, move msg: Msg, mut _c: ui.Cmds<app.Msg>) {
         }
         .Retire { id } => s.todo.push(.Items { work: .Retire { id } }),
         .ChangeOn { id } => s.todo.push(.Items { work: .OpenSite { id } }),
+        .Tab { name } => app.pick_tab(mut s, name),
+        .Date { at } => app.open_date(mut s, at),
+        .Turn { at, part, up } => app.turn_date(mut s, at, part, up),
+        .NoDate { at } => if app.date_field(s, at) { s.typed[at].wipe(); s.items.date = .None },
+        .ToEdit { at } => s.items.covered.retain { x => x != at },
     }
 }
 
@@ -165,6 +187,9 @@ pub fn filled(mut s: app.App) {
 pub fn close_form(mut s: app.App) {
     s.items.name = ui.TextField {}
     s.items.taken = false
+    s.items.kind_type = ""
+    s.items.covered = []
+    s.items.date = .None
 }
 
 /// Lock, Delete vault, the end of the app.
@@ -189,6 +214,7 @@ pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink
         .AskFolder { path } => app.draw_ask_folder(s, mut v, path, c)
         .AskPasskey { id } => app.draw_ask_passkey(s, mut v, id, c)
         .Move { id } => app.draw_move_to(s, mut v, id, c)
+        .WifiCode { id } => app.draw_wifi_code(s, mut v, id, c)
     }
 }
 

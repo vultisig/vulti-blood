@@ -247,7 +247,8 @@ fn every(n: u64) -> Vec<app.Msg> {
         .Name { change: ui.FieldChange { operation: .Commit, selection: ui.FieldSelection { anchor: n, caret: n }, text: "é" } }, .Go
         .Ask { sheet: .Rename { path: odd.clone() } }, .Go, .Ask { sheet: .AskFolder { path: odd.clone() } }, .Go, .Ask { sheet: .AskPasskey { id: "none" } }, .Go
         .Ask { sheet: .Move { id: "none" } }, .Go, .MoveTo { id: "none", folder: odd.clone() }, .Page { page: .Same }, .Page { page: .Weak }, .Page { page: .With { id: "none" } }, .Page { page: .Activity }
-        .Retire { id: "none" }, .ChangeOn { id: "none" }, .Files { on: false }, .Folder { path: "" }
+        .Retire { id: "none" }, .ChangeOn { id: "none" }, .Tab { name: "none" }, .Tab { name: "SSH key" }, .Date { at: n }, .Turn { at: n, part: (n % 256).to_u8(), up: true }, .NoDate { at: n }, .ToEdit { at: n }, .Ask { sheet: .WifiCode { id: "none" } }, .Go
+        .Files { on: false }, .Folder { path: "" }
     ]
     let out: Vec<app.Msg> = []
     for m in all { out.push(.Items { msg: m.clone() }) }
@@ -310,5 +311,145 @@ test "at every size of the window: nothing over the edge, the column at most 640
             assert !(w.outside().len() > 0) && panel.w == std.num.min(360.0, ww - 32.0) && std.f32.abs(panel.x - (ww - panel.w) / 2.0) < 0.6 && panel.y >= 0.0 && panel.y + panel.h <= hh
             w.s.close()
         }
+    }
+}
+
+/// An item as another version may have made it.
+fn made(id: str, kind: str, title: str, fields: [(str, str)]) -> vault.entry.Entry {
+    let all: std.BTreeMap<str, str> = std.BTreeMap.new()
+    for i in 0..fields.len() { all.insert(fields[i].0.clone(), fields[i].1.clone()) }
+    vault.entry.Entry { id: id.clone(), created_at: T0, updated_at: T0, item: .Some(vault.entry.Item { kind: kind.clone(), title: title.clone(), fields: all, folder: "" }) }
+}
+
+fn field_of(s: app.App, id: str, key: str) -> str {
+    if s.entry(id) is .Some(i) { if s.open.contents.entries[i].item is .Some(it) { return it.fields.get_cloned(key) ?? "" } }
+    ""
+}
+
+test "an item's page: a card's number in groups once revealed, a date as it is read, fields we do not know masked" {
+    let b = bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = opened()?
+        w.s.open.save_all([made("0c01", "card", "old name", [("number", "4111111111111111"), ("expiry", "04/27"), ("loyalty", "made-up-77"), ("photos", "0b0b0b02")]), made("0c02", "identity", "", [("name", "Ada Test"), ("birth", "1990-02-28"), ("expires", "no date")]), made("0c03", "secret", "Server", [("type", "API key"), ("secret", "made up line 1\nline 2")]), made("0c04", "hovercraft", "Eels", [("full", "yes")])], T0 + 6)?
+        w.s.fill()
+        w.send(.Open { id: "0c01" })
+        let t = seen(mut w)
+        assert !t.contains("4111") && !t.contains("made-up-77") && has(t, "AXHeading Other fields") && has(t, "AXStaticText loyalty") && has(t, "AXStaticText 04/27") && !t.contains("0b0b0b02") && !has(t, "AXStaticText photos")
+        w.send(.Reveal { key: "number" })
+        assert has(seen(mut w), "AXStaticText 4111 1111 1111 1111")
+        // What is copied is the number itself.
+        w.send(.Copy { id: "0c01", key: "number" })
+        w.settle()
+        assert std.sync.Shared.with_mutex<app.device.Paper, bool>(b.paper, |mut p: app.device.Paper| -> bool { p.text == "4111111111111111" && p.secret })
+        w.send(.Open { id: "0c02" })
+        let u = seen(mut w)
+        assert has(u, "AXStaticText 28 Feb 1990") && has(u, "AXStaticText no date") && has(u, "AXButton Edit") && !u.contains("Other fields")
+        w.send(.Open { id: "0c03" })
+        let x = seen(mut w)
+        assert !x.contains("made up") && !x.contains("API key") && w.press("Reveal") == "" && seen(mut w).contains("made up line 1\nline 2")
+        // Delete says what goes.
+        assert w.press("Delete") == "" && seen(mut w).contains("Deletes it from all your devices") && w.press("Cancel") == ""
+        w.send(.Open { id: id_of(w.s, "same0.example") })
+        assert w.press("Delete") == "" && seen(mut w).contains("Its passkey stays in the vault as its own entry.") && w.press("Cancel") == ""
+        // A kind of a later version: its fields are masked, and it is not ours to edit.
+        w.send(.Open { id: "0c04" })
+        let y = seen(mut w)
+        assert has(y, "AXHeading Eels") && has(y, "AXHeading Other fields") && !y.contains("yes") && !has(y, "AXButton Edit") && has(y, "AXButton Delete")
+        w.s.close()
+    }
+}
+
+test "an ID's dates: from today, turned, typed; one that is none is not saved, but one that was stored so stays" {
+    let b = bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = opened()?
+        w.send(.AddItem { kind: "identity" })
+        let t = seen(mut w)
+        assert has(t, "AXButton Add date of birth") && has(t, "AXButton Add expires") && has(t, "AXStaticText Save (disabled)")
+        assert w.press("Add date of birth") == ""
+        let u = seen(mut w)
+        assert has(u, "AXButton Date of birth, 25 Dec 2025") && has(u, "AXButton 25 −") && has(u, "AXButton 2025 +") && has(u, "AXButton Clear date of birth")
+        assert w.press("Dec +") == "" && has(seen(mut w), "AXButton Date of birth, 25 Jan 2025")
+        app.screens_tests.write(mut w, "Date of birth", "1990-02-30")
+        assert has(seen(mut w), "AXStaticText Save (disabled)")
+        app.screens_tests.write(mut w, "Date of birth", "1990-02-28")
+        assert has(seen(mut w), "AXButton Save") && w.press("Save") == ""
+        w.settle()
+        assert w.s.sheet == .None && w.s.path.len() == 1 && has(seen(mut w), "AXStaticText 28 Feb 1990")
+        // Emptied, and nothing is left to save.
+        assert w.press("Edit") == "" && seen(mut w).contains("Clear date of birth") && w.press("Clear date of birth") == "" && has(seen(mut w), "AXStaticText Save (disabled)")
+        w.send(.Cancel)
+        w.s.path = []
+        w.s.open.save_all([made("0c02", "identity", "", [("name", "Ada Test"), ("expires", "31/08/2019")])], T0 + 6)?
+        w.s.fill()
+        w.send(.Open { id: "0c02" })
+        assert w.press("Edit") == "" && has(seen(mut w), "AXButton Expires, 31/08/2019") && w.press("Save") == ""
+        w.settle()
+        assert field_of(w.s, "0c02", "expires") == "31/08/2019" && w.s.sheet == .None
+        w.s.close()
+    }
+}
+
+test "a secret key: its tabs, its type kept, and one that is stored hidden until Reveal to edit" {
+    let b = bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = opened()?
+        w.send(.AddItem { kind: "secret" })
+        let t = seen(mut w)
+        assert has(t, "AXButton Private key") && has(t, "AXButton API key") && has(t, "AXButton SSH key") && w.s.items.kind_type == "Private key"
+        app.screens_tests.write(mut w, "Title", "Server")
+        // Another kind's form keeps the title; the fields are its own.
+        assert w.press("SSH key") == "" && w.s.sheet == (app.Sheet.Item { id: "", kind: "ssh" })
+        app.screens_tests.write(mut w, "Private key", "made up")
+        assert w.press("API key") == "" && w.s.sheet == (app.Sheet.Item { id: "", kind: "secret" }) && w.s.fields[app.SITE].value == "Server" && !seen(mut w).contains("made up")
+        app.screens_tests.write(mut w, "Private key or mnemonic", "not a real key 1")
+        assert w.press("Save") == ""
+        w.settle()
+        let id = if w.s.path[0] is .Entry { id } { id.clone() } else { "" }
+        assert field_of(w.s, id, "type") == "API key" && field_of(w.s, id, "secret") == "not a real key 1" && !seen(mut w).contains("not a real")
+        assert w.press("Edit") == ""
+        let u = seen(mut w)
+        assert has(u, "AXButton Reveal to edit") && !u.contains("not a real") && !has(u, "AXButton SSH key") && w.s.items.kind_type == "API key"
+        // Saved without a look at it: it is as it was.
+        app.screens_tests.write(mut w, "Title", "Server 2")
+        assert w.press("Save") == ""
+        w.settle()
+        assert field_of(w.s, id, "secret") == "not a real key 1" && has(seen(mut w), "AXHeading Server 2")
+        assert w.press("Edit") == "" && w.press("Reveal to edit") == "" && !has(seen(mut w), "AXButton Reveal to edit")
+        w.s.close()
+    }
+}
+
+test "an edit keeps what we do not know and drops an old name; a network shows its code and never tells its password" {
+    let b = bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = opened()?
+        w.s.open.save_all([made("0c01", "card", "old name", [("number", "4111111111111111"), ("loyalty", "made-up-77")]), made("0c05", "wifi", "", [("ssid", "Test net"), ("password", "made up; words")])], T0 + 6)?
+        w.s.fill()
+        w.send(.Open { id: "0c01" })
+        assert w.press("Edit") == "" 
+        app.screens_tests.write(mut w, "Expiry", "09/29")
+        assert w.press("Save") == ""
+        w.settle()
+        let i = w.s.entry("0c01") ?? { assert false; return }
+        let title = if w.s.open.contents.entries[i].item is .Some(it) { it.title.clone() } else { "?" }
+        assert title == "" && field_of(w.s, "0c01", "loyalty") == "made-up-77" && field_of(w.s, "0c01", "network") == "Visa" && field_of(w.s, "0c01", "expiry") == "09/29"
+        w.s.path = []
+        w.send(.Open { id: "0c05" })
+        assert !seen(mut w).contains("made up") && w.press("Show QR") == ""
+        for size in app.walk.SIZES {
+            w.resize(size.0, size.1)
+            let t = seen(mut w)
+            assert has(t, "AXHeading Test net") && has(t, "AXButton Done") && !t.contains("made up") && !t.contains("WIFI:") && w.outside().is_empty()
+            let panel = frame(w, ["sheet", "panel"])
+            assert panel.x >= 0.0 && panel.x + panel.w <= size.0 && panel.y >= 0.0 && panel.y + panel.h <= size.1
+        }
+        let j = w.s.entry("0c05") ?? { assert false; return }
+        if w.s.open.contents.entries[j].item is .Some(it) { assert (app.wifi_text(it) ?? "") == "WIFI:T:WPA;S:Test net;P:made up\\; words;;" }
+        w.s.close()
     }
 }

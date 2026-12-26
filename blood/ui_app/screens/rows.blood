@@ -58,5 +58,15 @@ fn do_row(s: App, mut v: ui.View<Msg>, key: str, sign: str, label: str, size: f3
     }
 }
 
+/// What the Delete question says goes and what stays (ItemViews.swift 827-830, FileViews.swift
+/// 168, VaultViews.swift 1084).
+fn App.delete_hint(s: App, id: str) -> str {
+    let .Some(i) = s.entry(id) else { return "" }
+    let e = s.open.contents.entries[i]
+    if e.item is .Some(it) { return s.t(if it.fields.get_cloned("photos").is_some() { "Deletes it and its photos from all your devices" } else { "Deletes it from all your devices" }) }
+    if e.file.is_some() { return s.t("Deletes it from all your devices") }
+    if e.passkey.is_none() && s.has_passkey(i) { s.t("Its passkey stays in the vault as its own entry.") } else { "" }
+}
+
 /// A sheet's width: as the Swift asks for, or what the window has.
 fn App.wide(s: App, w: f32) -> f32 { std.num.min(w, std.num.max(s.w - 32.0, 200.0)) }

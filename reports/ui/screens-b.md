@@ -10,57 +10,74 @@
 | Passwords and generator | 72-74 | 2 | 1 | 0 |
 | One-time codes | 75-85 | 3 | 1 | 7 |
 | Passkeys | 86-88 | 1 | 0 | 2, another program (the AutoFill extension) |
-| Cards, IDs, Wi-Fi, secrets | 89-98 | 4 | 2 | 4 |
+| Cards, IDs, Wi-Fi, secrets | 89-98 | 6 | 1 | 3 |
 | Files, pictures, notes | 99-111 | 0 | 0 | 13 |
 | Folders | 112-114 | 2 | 1 | 0 |
 | Health report | 208-211 | 2 | 1 | 1 |
 | Activity | 212 | 0 | 1 | 0 |
-| **All** | **48** | **14** | **7** | **27** |
+| **All** | **48** | **16** | **6** | **26** |
 
 "Built": it works in the tests below. It does not say that it looks as the Swift does; see "Looks".
-10 of the 14 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208, which is made anew here).
+10 of the 16 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
 
 ## What was run
 
 | | |
 |---|---|
-| Our tests | 19 of 19: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 8 |
-| All fast tests of the app | 51 of 51 |
-| Broken copies, `tests/items_broken.sh` | 17 of 17 caught |
-| `walk.sh` | 486 good, 4 not: the four that were known |
-| `pair.sh` | 185 good, 0 not |
+| Our tests | 23 of 23: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 12 |
+| All fast tests of the app | 56 of 56 |
+| Broken copies, `tests/items_broken.sh` | 27, all caught: 17 of the first section, run before the items section was written; 10 of the items |
 | `words.py` | 0 texts in no table |
 
-Not run after the last small changes: `walk.sh` and `pair.sh` (the Files side's + menu, the strength line's language). The tag `slow` test was run only before our work.
+One broken copy of the items was missed at first: no test said that the photos' ids are not listed. It does now.
+**Not run since the items section:** `walk.sh` and `pair.sh` (486 good with 4 known, and 185 good, before it). The tag `slow` test was run only before our work.
+
+## Cards, IDs, Wi-Fi and secrets (89-98), ItemViews.swift
+
+| Row | Swift | Here |
+|---|---|---|
+| 89 | `ItemForm` 93-615 | built; the network is told by the number unless chosen, "—" is none |
+| 90, 92 | `scan`, `read` and what they fill in 478-541, CardScan.swift, ItemScan.swift | not yet. What a card's text says is read and tested; the photo's text is the shell's (`ui_shell.picture`), not joined |
+| 91 | `dateRow` 404-441 | built with a STAND-IN for the Mac's date field: typed, or turned by day, month and year; it begins at today |
+| 93 | `WifiScanSheet` 620-669 | by hand; from its code not yet |
+| 94 | `WifiQRSheet` 956-981 | built. A reader is told the network's name, never the code |
+| 95 | tabs 289-308, "Reveal to edit" 376 | built, SSH key as a third tab. Making an SSH key in the Mac or for two devices is group D's |
+| 96 | `ItemDetail` 687-833, `ItemValueRow` 897-952, card numbers 889-895 | built: numbers in groups, dates as they are read, unknown fields masked |
+| 97 | 821-831 | built; the question says what goes |
+| 98 | `photosRow` from 444, `ScanPhotos` in ItemScan.swift | not yet: needs the blob store and images in a window |
+
+- **Three things differ from the version before:** a stored private key is hidden in the form until asked for (it was shown at once); a date that is no day cannot be saved, unless it was stored so; a name that an older version gave a card goes at the next save, as in the Swift.
+- One small difference from the Swift: it hides a new key as soon as the first letter is typed. Here only a key that was there when the form opened is hidden.
+- "Show in decoy", "Shared" and the last use are not on the page yet: groups C and D have those models.
 
 ## Folders (112-114), VaultViews.swift
 
 | Row | Swift | Here |
 |---|---|---|
-| 112 | New Folder 146, sheet 885-932 (360 by 180 at least), Rename and Delete in the row's menu 810-819, question 97-108 and 591-601 | all three; a name that is taken is refused with the Swift's words; a deleted folder's files move up one level |
-| 113 | `FileExplorer` 768-795, the way up 178-200, a search looks in every folder | built |
-| 114 | `MoveToMenu` 824-836; dragging 840-882 | Move to is built, as a sheet. **Dragging is not**, nor moving a folder: the Swift has no menu for that either |
+| 112 | New Folder 146, sheet 885-933 (360 by 180 at least, 921), Rename and Delete in the row's menu 816-819, question 98-109 and 636-645 | all three; a name that is taken is refused with the Swift's words; a deleted folder's files move up one level |
+| 113 | `FileExplorer` 768-821, the way up 181-206, a search looks in every folder | built |
+| 114 | `MoveToMenu` 824-836; dragging 840-883 | Move to is built, as a sheet. **Dragging is not**, nor moving a folder: the Swift has no menu for that either |
 
-- Empty folders are kept in memory alone until something goes in, and are gone at lock, as in the Swift (AppModel.swift 2423-2429).
+- Empty folders are kept in memory alone until something goes in, and are gone at lock, as in the Swift (AppModel.swift 2422-2429).
 - STAND-INS: Rename, Delete and Move to are icons on the row and a sheet; in the Swift they are in the row's right-click menu, and a swipe (`system`).
 
 ## Health (208-211), HealthViews.swift
 
 | Row | Swift | Here |
 |---|---|---|
-| 208 | the Mac's page 204-246, Reused and Weak opened 442-470, a login's lines 352-389, the logins with its password 394-413 | built |
-| 209 | 228-251 | built, with Retire beside each |
-| 210 | `ChangePasswordButton` 99-121 | the button is there. **It opens nothing yet**: opening a link is the `system` session's |
-| 211 | BreachCheck.swift, Settings 473-485 | not begun: a request to Have I Been Pwned |
+| 208 | the Mac's page 168-250, Reused and Weak opened 452-472, a login's lines 357-389, the logins with its password 393-411 | built |
+| 209 | 195-216 | built, with Retire beside each |
+| 210 | `ChangePasswordButton` 97-114 | the button is there. **It opens nothing yet**: opening a link is the `system` session's |
+| 211 | BreachCheck.swift, Settings 475-487 | not begun: a request to Have I Been Pwned |
 
 - The report is made beside the window after each change of the entries, one at a time. An older report is never shown for a newer vault: a login's page says nothing until the new one is there.
-- The time to change them is 4 minutes a login by hand and 2 with an agent (HealthModel.swift 122-123).
-- Left out: "Let an agent change them" (249-288). It is the agents' (rows 198 on), group D.
+- The time to change them is 4 minutes a login by hand and 2 with an agent (HealthModel.swift 145-146).
+- Left out: "Let an agent change them" (222-245). It is the agents' (rows 198 on), group D.
 - A page draws at most 200 logins; the Swift draws them all.
 
 ## Passkeys (86-88)
 
-- 88: VaultViews.swift 987-1016 and 1084-1094. Built: "Passkey stored" on the login it belongs to, the question, the removal, the mark in the list.
+- 88: VaultViews.swift 984-1006 and 1086-1094. Built: "Passkey stored" on the login it belongs to, the question, the removal, the mark in the list.
 - 86 and 87 are the AutoFill extension's, another program: no screen of this app.
 
 ## Activity (212), VaultViews.swift 2033-2053
@@ -72,7 +89,7 @@ Not run after the last small changes: `walk.sh` and `pair.sh` (the Files side's 
 ## Passwords (72-74), VaultViews.swift 1240-1500
 
 - 74 in part: the strength of what the generator makes is told, now in the person's language too. The Swift tells no strength of a typed password outside Health.
-- The generator's choice is kept until the app ends; the Swift keeps it across launches (1268-1272).
+- The generator's choice is kept until the app ends; the Swift keeps it across launches (1269-1273).
 
 ## Looks
 

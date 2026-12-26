@@ -1,8 +1,85 @@
 // What group B asks of the core: items, folders, retiring, the health report.
 namespace app
 
+/// The item form opens, empty or with the entry's fields (`ItemForm.onAppear`).
+fn App.item_begins(mut s: App) {
+    let .Item { id, kind } = s.sheet else { return }
+    let kinds = item.KINDS
+    let .Some(k) = item.kind(kinds, kind) else { return }
+    if !k.types.is_empty() { s.items.kind_type = k.types[0].clone() }
+    if s.entry(id) is .Some(i) { if s.open.contents.entries[i].item is .Some(it) { if it.fields.get_cloned("type") is .Some(t) { s.items.kind_type = t } } }
+    for f in 0..k.fields.len() {
+        if ITEM + f < TYPED && k.fields[f].secret && k.fields[f].multiline && !s.typed[ITEM + f].is_empty() { s.items.covered.push(ITEM + f) }
+    }
+}
+
+/// A secret key's tab: its type, or the SSH key's own form. The title and the notes stay.
+fn pick_tab(mut s: App, name: str) {
+    let .Item { id, kind } = s.sheet else { return }
+    if !s.item_tabs().contains(name) { return }
+    let next = if name == "SSH key" { item.SSH } else { item.SECRET }
+    if next != kind {
+        for i in ITEM..TYPED { s.typed[i].wipe() }
+        s.items.covered = []
+        let same = id.clone()
+        s.sheet = .Item { id: same, kind: next.clone() }
+    }
+    if next == item.SECRET { s.items.kind_type = name.clone() }
+}
+
+/// Whether `at` is a date of the form that is open.
+fn date_field(s: App, at: u64) -> bool {
+    if at < ITEM || at >= TYPED { return false }
+    let .Item { kind, .. } = s.sheet else { return false }
+    let kinds = item.KINDS
+    let .Some(k) = item.kind(kinds, kind) else { return false }
+    at - ITEM < k.fields.len() && k.fields[at - ITEM].date
+}
+
+fn open_date(mut s: App, at: u64) {
+    if !date_field(s, at) { return }
+    if s.items.date == .Some(at) { s.items.date = .None; return }
+    s.items.date = .Some(at)
+    if s.typed[at].is_empty() { s.typed[at].set(app.b.day_text(app.b.civil(s.now / 86400))) }
+}
+
+fn turn_date(mut s: App, at: u64, part: u8, up: bool) {
+    if !date_field(s, at) { return }
+    if app.b.day_of(s.typed[at].text()) is .Some(d) { s.typed[at].set(app.b.day_text(app.b.turned(d, part, if up { 1 } else { -1 }))) }
+}
+
+/// `Items.canSave`, and no date that is none: one that was stored so may stay.
+fn App.item_can_save(s: App) -> bool {
+    let .Item { id, kind } = s.sheet else { return false }
+    let kinds = item.KINDS
+    let .Some(k) = item.kind(kinds, kind) else { return false }
+    let any = (k.titled && !s.fields[SITE].value.trim().is_empty()) || !blank(s, NOTES)
+    for f in 0..k.fields.len() {
+        let at = ITEM + f
+        if at >= TYPED { break }
+        if !blank(s, at) { any = true }
+        if !k.fields[f].date || s.typed[at].is_empty() { continue }
+        let x = s.typed[at].text()
+        if app.b.day_of(x).is_some() { continue }
+        let was = ""
+        if s.entry(id) is .Some(i) { if s.open.contents.entries[i].item is .Some(it) { was = it.fields.get_cloned(k.fields[f].key) ?? "" } }
+        if x != was { return false }
+    }
+    any
+}
+
+fn blank(s: App, at: u64) -> bool {
+    let t = s.typed[at].text()
+    defer std.text.zeroize(mut t)
+    t.trim().is_empty()
+}
+
+/// `Items.new` and `Items.edited`: an edit keeps the id, the dates, the kind and the
+/// fields this version does not know.
 fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let .Item { id, kind } = s.sheet else { return }
+    let kinds = item.KINDS
+    let .Some(k) = item.kind(kinds, kind) else { return }
     let e = vault.entry.Entry {}
     defer e.wipe()
     if s.entry(id) is .Some(i) { e = s.open.contents.entries[i].clone() }
@@ -12,15 +89,14 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
         e.created_at = s.now
     }
     let it = if e.item is .Some(had) { had.clone() } else { vault.entry.Item { kind: kind.clone(), title: "", fields: std.BTreeMap.new(), folder: "" } }
-    it.title = s.fields[SITE].value.trim().clone()
-    let kinds = item.KINDS
-    if item.kind(kinds, kind) is .Some(k) {
-        for f in 0..k.fields.len() {
-            if ITEM + f >= TYPED { break }
-            let v = s.typed[ITEM + f].text()
-            if v.is_empty() { let _ = it.fields.remove(k.fields[f].key) } else { it.fields.insert(k.fields[f].key.clone(), v) }
-        }
+    // Other kinds are named from their fields: a name an older version gave goes.
+    it.title = if k.titled { s.fields[SITE].value.trim().clone() } else { "" }
+    for f in 0..k.fields.len() {
+        if ITEM + f >= TYPED { break }
+        let v = s.typed[ITEM + f].text()
+        if v.is_empty() { let _ = it.fields.remove(k.fields[f].key) } else { it.fields.insert(k.fields[f].key.clone(), v) }
     }
+    if !k.types.is_empty() { it.fields.insert("type", s.items.kind_type.clone()) }
     // The network of a card is told by its number, unless it was chosen.
     if kind == item.CARD && it.fields.get_cloned("network").is_none() {
         if item.card_network(it.fields.get_cloned("number") ?? "") is .Some(n) { it.fields.insert("network", n) }
@@ -35,6 +111,16 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
     s.fill()
     // After Save the list shows the item and opens its detail.
     if s.path.is_empty() { s.path = [.Entry { id: at }] }
+}
+
+/// The text of a network's join code (`wifiQr`); none for an item that has no name. SECRET: the password is in it.
+fn wifi_text(it: vault.entry.Item) -> Option<str> {
+    let b = std.bytes.Bytes.with_capacity(mac.wire.room_of_item(it))
+    defer b.zeroize()
+    mac.wire.put_item(mut b, it)
+    let v = try { app.call.plain(1024, |mut out| mac.items.vb_mac_wifi_qr(b, mut out))? } catch { _ => return .None }
+    defer v.zeroize()
+    try { .Some(std.text.from_utf8_slice(v)?) } catch { std.Malformed { .. } => .None }
 }
 
 /// The setup key's sheet, Add: a key or an otpauth link (`TotpInput.parse`).
@@ -232,7 +318,7 @@ fn folds(index: u64) -> Vec<(u64, u64)> fails { app.call.Fault } {
 
 /// Whether the sheet's button may be pressed.
 fn App.items_ready(s: App) -> bool {
-    if s.sheet is .Items { sheet } { return match sheet { .NewFolder { .. } => !s.items.name.value.trim().is_empty(), .Rename { .. } => !s.items.name.value.trim().is_empty(), .Move { .. } => false, _ => true } }
+    if s.sheet is .Items { sheet } { return match sheet { .NewFolder { .. } => !s.items.name.value.trim().is_empty(), .Rename { .. } => !s.items.name.value.trim().is_empty(), .Move { .. } => false, .WifiCode { .. } => false, _ => true } }
     false
 }
 
@@ -254,6 +340,7 @@ fn items_go(mut s: App) {
         .AskFolder { path } => { let up = app.b.parent(path); s.todo.push(.Items { work: .Move { from: path, to: up } }) }
         .AskPasskey { id } => s.todo.push(.Items { work: .Delete { id } }),
         .Move { .. } => return,
+        .WifiCode { .. } => return,
     }
     s.close_form()
     s.fill()

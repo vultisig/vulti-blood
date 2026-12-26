@@ -1,39 +1,209 @@
-// Cards, IDs, Wi-Fi, secrets and notes (group B).
+// Cards, IDs, Wi-Fi and secrets (group B): an item's page and its form (ItemViews.swift).
 namespace app
+
+/// The fields no page lists as unknown: the photos', and those of a key that Vulti signs with.
+const OWN_FIELDS: [str; 4] = ["photos", "type", "signer", "key_id"]
+
+/// What a field's value looks like on the page; copies are always the value itself.
+fn App.item_shown(s: App, kind: str, f: item.Field, x: str) -> str {
+    if f.date { return app.b.readable(x, s.words.language) }
+    if f.choices.contains(x) { return s.t(x) }
+    if kind == item.CARD && f.key == "number" { return app.b.spaced(x) }
+    x.clone()
+}
 
 fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.Item, c: app.look.Ink) {
     let (title, name) = app.listing.item_title(it, s.words)
-    over(s, mut v, title, c, { mut v => say_button(s, mut v, "edit", "Edit", .Link, it.kind != item.NOTE, c, .EditEntry) }) { mut v =>
-        app.look.section(mut v, "kind", name, c) { mut v =>
-            let kinds = item.KINDS
-            if item.kind(kinds, it.kind) is .Some(k) {
-                for f in k.fields {
-                    let x = it.fields.get_cloned(f.key) ?? ""
-                    if !x.is_empty() { copy_row(s, mut v, e.id, f.key, s.t(f.label), x, f.secret, c) }
+    let kinds = item.KINDS
+    let known = item.kind(kinds, it.kind)
+    over(s, mut v, title, c, { mut v => if known.is_some() && it.kind != item.NOTE { say_button(s, mut v, "edit", "Edit", .Link, true, c, .EditEntry) } }) { mut v =>
+        app.look.section(mut v, "head", "", c) { mut v =>
+            v.row("t", ui.Box { min_h: ROW, gap: 10.0, align: .Center }) { mut v =>
+                app.look.symbol(mut v, "sign", item_symbol(it.kind), 15.0, c.primary)
+                v.col("text", ui.Box { gap: 2.0 }) { mut v =>
+                    app.look.wrap(mut v, "one", title, app.look.BODY, c.text)
+                    app.look.say(mut v, "two", name, app.look.SMALL, ui.FACE_REGULAR, c.soft)
+                }
+            }
+        }
+        if known is .Some(k) {
+            let some = false
+            for f in k.fields { if it.fields.get_cloned(f.key).is_some() { some = true } }
+            if some {
+                app.look.section(mut v, "kind", "", c) { mut v =>
+                    for f in k.fields {
+                        let x = it.fields.get_cloned(f.key) ?? ""
+                        defer std.text.zeroize(mut x)
+                        if x.is_empty() { continue }
+                        let shown = s.item_shown(it.kind, f, x)
+                        defer std.text.zeroize(mut shown)
+                        if f.multiline { lines_row(s, mut v, e.id, f.key, s.t(f.label), shown, f.secret, c) } else { copy_row(s, mut v, e.id, f.key, s.t(f.label), shown, f.secret, c) }
+                    }
+                }
+            }
+        }
+        // Fields this version does not know: masked, since it cannot tell whether they are secret.
+        let other: Vec<str> = []
+        it.fields.for_each { key: str, x: str =>
+            let ours = false
+            for own in OWN_FIELDS { if own == key { ours = true } }
+            if known is .Some(k) { for f in k.fields { if f.key == key { ours = true } } }
+            if !ours && !x.is_empty() { other.push(key.clone()) }
+        }
+        if !other.is_empty() {
+            app.look.section(mut v, "other", s.t("Other fields"), c) { mut v =>
+                for key in other {
+                    let x = it.fields.get_cloned(key) ?? ""
+                    copy_row(s, mut v, e.id, key, key, x, true, c)
                     std.text.zeroize(mut x)
                 }
             }
         }
-        if !e.notes.is_empty() { app.look.section(mut v, "notes", s.t("Notes"), c) { mut v => app.look.wrap(mut v, "n", e.notes, app.look.BODY, c.text) } }
+        if it.kind == item.WIFI && !(it.fields.get_cloned("ssid") ?? "").is_empty() {
+            titled(mut v, "wifi", "", s.t("Another device joins the network by scanning it with its camera."), c) { mut v =>
+                do_row(s, mut v, "show", "qrcode", s.t("Show QR"), app.look.BODY, c, .Items { msg: .Ask { sheet: .WifiCode { id: e.id.clone() } } })
+            }
+        }
+        if !e.notes.is_empty() { app.look.section(mut v, "notes", s.t(if it.kind == item.NOTE { "Text" } else { "Notes" }), c) { mut v => app.look.wrap(mut v, "n", e.notes, app.look.BODY, c.text) } }
+        if e.created_at > 0 { app.look.section(mut v, "use", "", c) { mut v => plain_row(mut v, "added", s.words.with("Added {0}", [s.words.day(e.created_at)]), "", c) } }
         say_button(s, mut v, "delete", "Delete", .Danger, true, c, .AskDelete)
     }
+}
+
+/// `ItemValueRow` of several lines: a key in full under its label once revealed, three
+/// lines of one that is no secret.
+fn lines_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: str, hidden: bool, c: app.look.Ink) {
+    let open = s.reveal == key
+    v.col(key, ui.Box { gap: 6.0, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
+        v.row("head", ui.Box { h: .Fixed { pt: 28.0 }, gap: 10.0, align: .Center }) { mut v =>
+            app.look.say(mut v, "label", label, app.look.BODY, ui.FACE_REGULAR, c.text)
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            if hidden { app.look.icon(mut v, "eye", s.t(if open { "Hide" } else { "Reveal" }), if open { "eye.slash" } else { "eye" }, c.primary, .Reveal { key: key.clone() }) }
+            app.look.icon(mut v, "copy", s.words.with("Copy {0}", [app.b.inline(s.words, label)]), if s.copied == "$id/$key" { "checkmark" } else { "doc.on.doc" }, c.primary, .Copy { id: id.clone(), key: key.clone() })
+        }
+        if hidden && !open { app.look.say(mut v, "value", "••••••••••", app.look.BODY, ui.FACE_MONO, c.soft); return }
+        let text = if open { value.clone() } else { first_lines(value, 3) }
+        v.text_box("value", text, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.SMALL, ui.FACE_MONO), color: .Some(c.soft) }))
+        std.text.zeroize(mut text)
+    }
+}
+
+fn first_lines(t: str, most: u64) -> str {
+    let (n, at): (u64, u64) = (0, 0)
+    for i in 0..t.len() { if t.byte(i) == '\n' { n += 1; if n == most { at = i; break } } }
+    if at == 0 { t.clone() } else { "${t[0..at]}…" }
+}
+
+// ------------------------------------------------------------------- form
+
+/// The form's tabs: a secret key's types, and SSH key while it is a new one (`ItemForm.secretTabs`).
+fn App.item_tabs(s: App) -> Vec<str> {
+    let .Item { id, kind } = s.sheet else { return [] }
+    if kind != item.SECRET && !(kind == item.SSH && id.is_empty()) { return [] }
+    let out = item.SECRET_TYPES.clone()
+    if id.is_empty() { out.push("SSH key") }
+    out
 }
 
 fn item_rows(s: App, mut v: ui.View<Msg>, kind: str, c: app.look.Ink) {
     let kinds = item.KINDS
     let .Some(k) = item.kind(kinds, kind) else { return }
+    let tabs = s.item_tabs()
+    if !tabs.is_empty() {
+        let back = v.style(ui.Style { bg: .Some(c.card), radius: 7.0, pad: ui.Insets.all(2.0) })
+        v.row("tabs", ui.Box { style: back, h: .Fixed { pt: 28.0 }, gap: 2.0 }) { mut v =>
+            for name in tabs {
+                let on = if kind == item.SSH { name == "SSH key" } else { name == s.items.kind_type }
+                let st = v.style(ui.Style { radius: 5.0, font: ui.Font.aligned(app.look.CALLOUT, ui.FACE_MEDIUM, .Center), bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(if on { c.on_primary } else { c.text }), pad: ui.Insets.xy(6.0, 4.0) })
+                v.button_box(name, s.t(name), .Fill, .Fill, st, .Items { msg: .Tab { name: name.clone() } })
+                v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+            }
+        }
+    }
     if k.titled { plain(s, mut v, SITE, s.t("Title"), c) }
     for f in 0..k.fields.len() {
-        if ITEM + f >= TYPED { continue }
-        if k.fields[f].choices.is_empty() { secret(s, mut v, ITEM + f, s.t(k.fields[f].label), "", 34.0, k.fields[f].multiline, k.fields[f].secret, c); continue }
+        let at = ITEM + f
+        if at >= TYPED { continue }
+        let label = s.t(k.fields[f].label)
+        if k.fields[f].date { date_row(s, mut v, at, label, c); continue }
+        if s.items.covered.contains(at) {
+            v.row("covered$f", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }) { mut v =>
+                app.look.say(mut v, "t", label, app.look.BODY, ui.FACE_REGULAR, c.text)
+                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+                app.look.button(mut v, "show", s.t("Reveal to edit"), .Link, true, c, .Items { msg: .ToEdit { at } })
+            }
+            continue
+        }
+        if k.fields[f].choices.is_empty() { secret(s, mut v, at, label, "", 34.0, k.fields[f].multiline, k.fields[f].secret, c); continue }
         // One of a few: a menu.
         v.row("choice$f", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }) { mut v =>
-            app.look.say(mut v, "t", s.t(k.fields[f].label), app.look.BODY, ui.FACE_REGULAR, c.text)
+            app.look.say(mut v, "t", label, app.look.BODY, ui.FACE_REGULAR, c.text)
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            let x = s.typed[ITEM + f].text()
-            app.look.button(mut v, "pick", if x.is_empty() { s.t("None") } else { x }, .Link, true, c, .Choose { at: ITEM + f })
+            let x = s.typed[at].text()
+            app.look.button(mut v, "pick", if x.is_empty() { "—" } else { s.t(x) }, .Link, true, c, .Choose { at })
         }
     }
     secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c)
 }
 
+/// A date: the day as it is read. Pressed, it can be typed or turned part by part, from
+/// today when it was empty (`ItemForm.dateRow`). STAND-IN for the Mac's own date field,
+/// which the toolkit does not have.
+fn date_row(s: App, mut v: ui.View<Msg>, at: u64, label: str, c: app.look.Ink) {
+    let x = s.typed[at].text()
+    let open = s.items.date == .Some(at)
+    let word = app.b.inline(s.words, label)
+    v.row("date$at", ui.Box { h: .Fixed { pt: 34.0 }, gap: 6.0, align: .Center }) { mut v =>
+        app.look.say(mut v, "t", label, app.look.BODY, ui.FACE_REGULAR, c.text)
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        let shown = if x.is_empty() { s.t("Add date") } else { app.b.readable(x, s.words.language) }
+        let st = v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_REGULAR), color: .Some(ui.Color.clear()), radius: 6.0, bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.1)), pressed_bg: .Some(c.primary.with_alpha(0.2)) })
+        let wide = v.measure_text(shown, app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 16.0
+        v.stack("open", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: 26.0 } }) { mut v =>
+            v.button_box("do", if x.is_empty() { s.words.with("Add {0}", [word.clone()]) } else { "$label, $shown" }, .Fill, .Fill, st, .Items { msg: .Date { at } })
+            v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                app.look.say(mut v, "x", shown, app.look.BODY, ui.FACE_REGULAR, if x.is_empty() { c.soft } else if open { c.primary } else { c.text })
+                v.decorative()
+            }
+        }
+        if !x.is_empty() { app.look.icon(mut v, "clear", s.words.with("Clear {0}", [word]), "xmark.circle.fill", c.soft, .Items { msg: .NoDate { at } }) }
+    }
+    if !open { return }
+    secret(s, mut v, at, label, "", 34.0, false, false, c)
+    let .Some(d) = app.b.day_of(x) else { return }
+    let parts: [str; 3] = ["${d.d}", if s.words.language == "en" { app.b.SHORT[d.m - 1].clone() } else { "${d.m}" }, "${d.y}"]
+    v.row("turn$at", ui.Box { h: .Fixed { pt: 30.0 }, gap: 12.0, align: .Center, justify: .End }) { mut v =>
+        for p in 0..3 {
+            v.row_ix(p, ui.Box { w: .Fixed { pt: 100.0 }, h: .Fill, gap: 2.0, align: .Center, justify: .Center }) { mut v =>
+                app.look.icon(mut v, "less", "${parts[p]} −", "minus", c.primary, .Items { msg: .Turn { at, part: p.to_u8(), up: false } })
+                app.look.say(mut v, "x", parts[p], app.look.BODY, ui.FACE_TABULAR_MONO, c.text)
+                v.decorative()
+                app.look.icon(mut v, "more", "${parts[p]} +", "plus", c.primary, .Items { msg: .Turn { at, part: p.to_u8(), up: true } })
+            }
+        }
+    }
+}
+
+/// `WifiQRSheet`: the standard join code, which carries the password in the clear to
+/// whoever sees the screen. A reader is told the network's name alone.
+fn draw_wifi_code(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
+    let .Some(i) = s.entry(id) else { return }
+    let .Some(it) = s.open.contents.entries[i].item else { return }
+    let text = wifi_text(it) ?? ""
+    defer std.text.zeroize(mut text)
+    let wide = s.wide(380.0)
+    sheet(mut v, wide, c) { mut v =>
+        v.col("rows", ui.Box { gap: 16.0, align: .Center, pad: ui.Insets.all(4.0) }) { mut v =>
+            if !text.is_empty() { app.look.code(mut v, text, s.t("Vulti code"), std.num.max(std.num.min(wide - 84.0, s.h - 260.0), 120.0), c) }
+            let name = it.fields.get_cloned("ssid") ?? ""
+            let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), wide - 48.0)
+            app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_SEMIBOLD, c.text)
+            v.describe_heading()
+            app.look.hint(mut v, "how", s.t("Scan with the camera to join"), c)
+        }
+        v.row("buttons", ui.Box { }) { mut v =>
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            say_button(s, mut v, "go", "Done", .Link, true, c, .Cancel)
+        }
+    }
+}
