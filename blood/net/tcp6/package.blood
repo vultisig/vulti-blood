@@ -1,0 +1,10 @@
+/// EXPERIMENT (reports/net/plan.md): the TCP over IPv6 inside tailcat's tunnel, for a host with one address and no
+/// sockets. Not shipped.
+Package {
+    name: "tcp6"
+    version: "0.1.0"
+    // .Random: a stack's keys. .Env, .Stdio: tool.blood alone.
+    caps: [.Random, .Env, .Stdio]
+    // The calls of ../../../checks/net/tcp6.
+    ffi: Ffi { symbols: ["vt_*"] }
+}

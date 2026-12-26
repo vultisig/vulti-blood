@@ -1,0 +1,207 @@
+// The stack as a program, for checks/net/tcp6.
+//   tcp6 serve       a stack on standard input and output, see `serve`
+//   tcp6 fuzz SEED WORLDS
+//   tcp6 transfer SEED BYTES LOSS TWICE LATE DELAY QUEUE BUFFER    two of them over the network of sim.blood
+//   tcp6 bench BYTES                                        two of them back to back
+// The keys of `fuzz` and `transfer` are fixed ones, so that a seed gives the same run again.
+namespace tcp6.tool
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        try {
+            let a = std.os.args()
+            if a.len() == 1 && a[0] == "serve" {
+                serve()?
+                return 0
+            }
+            let n: Vec<u64> = []
+            for i in 1..a.len() { n.push(std.num.parse_u64(a[i])?) }
+            if a.len() == 3 && a[0] == "fuzz" { return provide { std.sys.Random.Fixed } { fuzz(n[0], n[1])? } }
+            if a.len() == 9 && a[0] == "transfer" {
+                let f = tcp6.sim.Faults { loss: n[2], twice: n[3], late: n[4], delay_ms: n[5], queue: n[6] }
+                let o = tcp6.Options { receive_buffer: n[7], send_buffer: n[7] }
+                let done = provide { std.sys.Random.Fixed } { tcp6.sim.transfer(f, n[0], n[1], o, o)? }
+                std.sys.Stdio.write_out("$done\n")?
+                return if done.ok { 0 } else { 1 }
+            }
+            if a.len() == 2 && a[0] == "bench" {
+                bench(n[0])?
+                return 0
+            }
+            std.sys.Stdio.eprintln("usage: serve | fuzz SEED WORLDS | transfer SEED BYTES LOSS TWICE LATE DELAY QUEUE BUFFER | bench BYTES")
+            2
+        } catch {
+            std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("tcp6: $path: $kind"); 1 },
+            std.os.Errno { .. } => { std.sys.Stdio.eprintln("tcp6: no random numbers"); 1 },
+            std.Malformed { .. } | std.Overflow { .. } => { std.sys.Stdio.eprintln("tcp6: not a number"); 2 },
+        }
+    }
+}
+
+fn fuzz(seed: u64, worlds: u64) -> u8 needs { std.sys.Random, std.sys.Stdio } fails { std.os.Errno, std.sys.IoError } {
+    let f = tcp6.fuzz(seed, worlds)?
+    let met = ""
+    for m in f.met { met.push(" $m") }
+    std.sys.Stdio.write_out("fuzz seed $seed: ${f.given} segments in, ${f.out} out, met in each state$met, most memory ${f.most}, wrong ${f.wrong}\n")?
+    if f.wrong == 0 { 0 } else { 1 }
+}
+
+/// One way, 64 KiB at a time, every packet handed on at once.
+fn bench(size: u64) needs { std.sys.Random, std.sys.Stdio } fails { std.os.Errno, std.sys.IoError } {
+    let a = tcp6.Stack.new(tcp6.sim.A, tcp6.Options {})?
+    let b = tcp6.Stack.new(tcp6.sim.B, tcp6.Options {})?
+    let chunk = std.rand.stream_bytes(1, 65536)
+    b.listen(80)
+    let start = std.perf.now_ns()
+    let x = a.connect(tcp6.sim.B, 80, 1)
+    let y: Option<tcp6.Id> = .None
+    let sent: u64 = 0
+    let got: u64 = 0
+    let into = std.bytes.Bytes.new()
+    let packets: u64 = 0
+    while got < size {
+        while sent < size {
+            let n = a.write(x, chunk[..std.num.min(65536, size - sent)])
+            sent = sent + n
+            if n == 0 { break }
+        }
+        let now = std.perf.now_ns() / 1_000_000
+        for p in a.poll(now) {
+            packets = packets + 1
+            b.receive(p, now)
+        }
+        if y is .None { y = b.accept(80) }
+        if y is .Some(id) {
+            into.clear()
+            got = got + b.read(id, mut into, 65536)
+            while b.readable(id) > 0 {
+                into.clear()
+                got = got + b.read(id, mut into, 65536)
+            }
+        }
+        for p in b.poll(now) {
+            packets = packets + 1
+            a.receive(p, now)
+        }
+    }
+    let ns = std.perf.now_ns() - start
+    std.sys.Stdio.write_out("blood-blood $size bytes $packets packets $ns ns ${size * 1000 / (ns / 1000 + 1)} KB/s\n")?
+}
+
+// ---- a stack at the end of a pipe
+
+/// Requests and answers are a length (u32, big-endian like every number here) and that many bytes. The first request
+/// is the address, u64 receive and send buffer, backlog and connections. Every other is the time, then any of:
+///   1 u32 packet          receive
+///   2 address port        connect    -> id
+///   3 port                listen
+///   4 port                accept     -> u8, and if 1: id address port
+///   5 id u32 data         write      -> u32
+///   6 id u32              read       -> u32 data
+///   7 id  8 id  9 id      close_write, abort, release
+///   10 id                 state      -> u8 u32 readable u32 writable u32 unsent
+///   11                    poll       -> u32 and so many u32 packet; u64 next, all ones for never
+///   12                    memory     -> u64
+/// An id is two u32.
+fn serve() needs { std.sys.Random, std.sys.Stdio } fails { std.os.Errno, std.sys.IoError, std.Malformed } {
+    let inn = std.bytes.Bytes.new()
+    if !fetch(mut inn)? { return }
+    let r = std.bytes.Reader.new(inn)
+    let me = address(mut r)?
+    let s = tcp6.Stack.new(me, tcp6.Options { receive_buffer: long(mut r)?, send_buffer: long(mut r)?, backlog: long(mut r)?, connections: long(mut r)? })?
+    let out = std.bytes.Bytes.new()
+    let got = std.bytes.Bytes.new()
+    while fetch(mut inn)? {
+        out.clear()
+        out.push_u32_be(0)
+        let q = std.bytes.Reader.new(inn)
+        let now = long(mut q)?
+        while q.remaining() > 0 { act(mut s, mut q, mut out, mut got, now)? }
+        out.put_u32_be(0, (out.len() - 4).to_u32())
+        std.sys.Stdio.write_out(out)?
+    }
+}
+
+fn act(mut s: tcp6.Stack, mut q: std.bytes.Reader, mut out: std.bytes.Bytes, mut got: std.bytes.Bytes, now: u64) fails { std.Malformed } {
+    match some(q.u8())? {
+        1 => {
+            let n = word(mut q)?
+            s.receive(some(q.take(n))?, now)
+        },
+        2 => {
+            let to = address(mut q)?
+            let id = s.connect(to, some(q.u16_be())?, now)
+            out.push_u32_be(id.slot)
+            out.push_u32_be(id.no)
+        },
+        3 => s.listen(some(q.u16_be())?),
+        4 => {
+            if s.accept(some(q.u16_be())?) is .Some(id) {
+                out.push_byte(1)
+                out.push_u32_be(id.slot)
+                out.push_u32_be(id.no)
+                let (a, p) = some(s.peer(id))?
+                out.push_bytes(a)
+                out.push_u16_be(p)
+            } else {
+                out.push_byte(0)
+            }
+        },
+        5 => {
+            let i = id(mut q)?
+            let n = word(mut q)?
+            out.push_u32_be(s.write(i, some(q.take(n))?).to_u32())
+        },
+        6 => {
+            let i = id(mut q)?
+            got.clear()
+            let n = s.read(i, mut got, word(mut q)?)
+            out.push_u32_be(n.to_u32())
+            out.push_bytes(got)
+        },
+        7 => s.close_write(id(mut q)?),
+        8 => s.abort(id(mut q)?),
+        9 => s.release(id(mut q)?),
+        10 => {
+            let i = id(mut q)?
+            out.push_byte(match s.state(i) {
+                .Connecting => 0, .Open => 1, .PeerFinished => 2, .Closed => 3, .Reset => 4, .Refused => 5, .TimedOut => 6, .NoPort => 7, .Gone => 8,
+            })
+            out.push_u32_be(s.readable(i).to_u32())
+            out.push_u32_be(s.writable(i).to_u32())
+            out.push_u32_be(s.unsent(i).to_u32())
+        },
+        11 => {
+            let packets = s.poll(now)
+            out.push_u32_be(packets.len().to_u32())
+            for p in packets {
+                out.push_u32_be(p.len().to_u32())
+                out.push_bytes(p)
+            }
+            out.push_u64_be(s.next() ?? std.u64.MAX)
+        },
+        12 => out.push_u64_be(s.memory()),
+        _ => fail std.Malformed { at: q.pos() },
+    }
+}
+
+fn some<T>(move o: Option<T>) -> T fails { std.Malformed } { if move o is .Some(x) { x } else { fail std.Malformed { at: 0 } } }
+fn word(mut q: std.bytes.Reader) -> u64 fails { std.Malformed } { some(q.u32_be())?.to_u64() }
+fn long(mut q: std.bytes.Reader) -> u64 fails { std.Malformed } { some(q.u64_be())? }
+fn id(mut q: std.bytes.Reader) -> tcp6.Id fails { std.Malformed } { tcp6.Id { slot: some(q.u32_be())?, no: some(q.u32_be())? } }
+
+fn address(mut q: std.bytes.Reader) -> [u8; 16] fails { std.Malformed } {
+    let a: [u8; 16] = [0; 16]
+    let _ = std.slice.copy_bytes(mut a, some(q.take(16))?)
+    a
+}
+
+/// The next request into `inn`; false at the end of input.
+fn fetch(mut inn: std.bytes.Bytes) -> bool needs { std.sys.Stdio } fails { std.sys.IoError } {
+    inn.clear()
+    while inn.len() < 4 { if std.sys.Stdio.read_in_max(mut inn, 4 - inn.len())? == 0 { return false } }
+    let n = std.bytes.load_u32_be(inn, 0).to_u64()
+    inn.clear()
+    while inn.len() < n { if std.sys.Stdio.read_in_max(mut inn, n - inn.len())? == 0 { return false } }
+    true
+}

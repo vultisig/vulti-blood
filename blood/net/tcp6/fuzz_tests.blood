@@ -1,0 +1,10 @@
+namespace tcp6.fuzz_tests
+
+test "hostile segments into every state" {
+    provide { std.sys.Random.Live } {
+        let f = tcp6.fuzz(11, 3000)?
+        assert f.wrong == 0
+        // Every state was met.
+        for m in f.met { assert m > 100 }
+    }
+}

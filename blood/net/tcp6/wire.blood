@@ -1,0 +1,169 @@
+// The bytes: one fixed IPv6 header, one TCP header, both checked by the
+// checksum over the pseudo-header (RFC 8200 section 8.1, RFC 9293 section 3.1).
+namespace tcp6
+
+pub const FIN: u8 = 1
+pub const SYN: u8 = 2
+pub const RST: u8 = 4
+pub const PSH: u8 = 8
+pub const ACK: u8 = 16
+
+/// What a packet of the tunnel's 1280 bytes holds besides 40 of IPv6 and 20 of TCP.
+pub const MSS: u64 = 1220
+priv const IP: u64 = 40
+priv const HEAD: u64 = 60
+
+/// A segment that came in. Its data is `packet[from..to]`.
+@derive(Copy, Eq, Show)
+pub struct Segment {
+    src: [u8; 16],
+    src_port: u16,
+    dst_port: u16,
+    seq: u32,
+    ack: u32,
+    flags: u8,
+    /// As it is in the header, not scaled.
+    window: u16,
+    /// Options, looked at in a SYN only.
+    mss: Option<u16>,
+    scale: Option<u8>,
+    from: u64,
+    to: u64,
+}
+
+/// A segment to be written.
+@derive(Copy)
+pub struct Header {
+    src: [u8; 16],
+    dst: [u8; 16],
+    src_port: u16,
+    dst_port: u16,
+    seq: u32,
+    ack: u32,
+    flags: u8,
+    window: u16,
+}
+
+/// The sum of `d`'s 16-bit words as they lie in memory (little-endian), not yet folded.
+/// Only the last piece of a message may have an odd length.
+@overflow(wrap)
+priv fn sum(d: [u8]) -> u64 {
+    let n = d.len()
+    let s: u64 = 0
+    let i: u64 = 0
+    while i + 32 <= n {
+        let a = std.bytes.load_u64_le(d, i)
+        let b = std.bytes.load_u64_le(d, i + 8)
+        let c = std.bytes.load_u64_le(d, i + 16)
+        let e = std.bytes.load_u64_le(d, i + 24)
+        s = s + (a & 0xffff_ffff) + (a >> 32) + (b & 0xffff_ffff) + (b >> 32) + (c & 0xffff_ffff) + (c >> 32) + (e & 0xffff_ffff) + (e >> 32)
+        i = i + 32
+    }
+    while i + 2 <= n {
+        s = s + d[i].to_u64() + (d[i + 1].to_u64() << 8)
+        i = i + 2
+    }
+    if i < n { s = s + d[i].to_u64() }
+    s
+}
+
+/// The pseudo-header's part: both addresses, the length, protocol 6.
+@overflow(wrap)
+priv fn pseudo(addresses: [u8], len: u64) -> u64 {
+    // Big-endian words, seen as little-endian ones.
+    sum(addresses) + swap(len & 0xffff) + swap(len >> 16) + swap(6)
+}
+
+@overflow(wrap)
+priv fn swap(x: u64) -> u64 { ((x & 0xff) << 8) | ((x >> 8) & 0xff) }
+
+/// Folded and complemented, ready to be stored big-endian.
+@overflow(wrap)
+priv fn finish(s: u64) -> u16 {
+    let x = (s & 0xffff_ffff) + (s >> 32)
+    x = (x & 0xffff) + (x >> 16)
+    x = (x & 0xffff) + (x >> 16)
+    x = (x & 0xffff) + (x >> 16)
+    (swap(x) ^ 0xffff).to_u16()
+}
+
+/// Reads a packet for `me`. `None` for all that is not TCP straight in IPv6 to that address, or is damaged.
+pub fn parse(packet: [u8], me: [u8; 16]) -> Option<Segment> {
+    if packet.len() < HEAD || packet[0] >> 4 != 6 || packet[6] != 6 { return .None }
+    let len = std.bytes.load_u16_be(packet, 4).to_u64()
+    if len < 20 || packet.len() - IP < len { return .None }
+    if !std.bytes.eq(packet[24..40], me) { return .None }
+    // From nobody, from many, or from this host itself: not answered.
+    if packet[8] == 0xff || std.bytes.eq(packet[8..24], me) || std.bytes.eq(packet[8..24], [0u8; 16]) { return .None }
+    let t = packet[IP..IP + len]
+    let head = (t[12] >> 4).to_u64() * 4
+    if head < 20 || head > len { return .None }
+    if finish(pseudo(packet[8..40], len) + sum(t)) != 0 { return .None }
+    let src: [u8; 16] = [0; 16]
+    let _ = std.slice.copy_bytes(mut src, packet[8..24])
+    let s = Segment {
+        src, src_port: std.bytes.load_u16_be(t, 0), dst_port: std.bytes.load_u16_be(t, 2),
+        seq: std.bytes.load_u32_be(t, 4), ack: std.bytes.load_u32_be(t, 8),
+        flags: t[13], window: std.bytes.load_u16_be(t, 14), mss: .None, scale: .None, from: IP + head, to: IP + len,
+    }
+    if s.flags & SYN != 0 { options(t[20..head], mut s) }
+    .Some(s)
+}
+
+/// The two options used here; what makes no sense ends the reading.
+priv fn options(o: [u8], mut s: Segment) {
+    let i: u64 = 0
+    while i < o.len() {
+        if o[i] == 0 { return }
+        if o[i] == 1 {
+            i = i + 1
+            continue
+        }
+        if i + 1 >= o.len() { return }
+        let n = o[i + 1].to_u64()
+        if n < 2 || n > o.len() - i { return }
+        if o[i] == 2 && n == 4 { s.mss = .Some(std.bytes.load_u16_be(o, i + 2)) }
+        // RFC 7323 section 2.3: more than 14 is taken as 14.
+        if o[i] == 3 && n == 3 { s.scale = .Some(std.num.min(o[i + 2], 14u8)) }
+        i = i + n
+    }
+}
+
+/// One packet. `options` is whole words; the data is `a`, then `b`. Hop limit 64, no traffic class, no flow label.
+pub fn build(h: Header, options: [u8], a: [u8], b: [u8]) -> Vec<u8> {
+    let head = 20 + options.len()
+    let len = head + a.len() + b.len()
+    let p: Vec<u8> = Vec.with_capacity<u8>(IP + len)
+    p.push_u32_be(0x6000_0000)
+    p.push_u16_be(len.to_u16())
+    p.push_u16_be(0x0640)
+    p.push_bytes(h.src)
+    p.push_bytes(h.dst)
+    p.push_u16_be(h.src_port)
+    p.push_u16_be(h.dst_port)
+    p.push_u32_be(h.seq)
+    p.push_u32_be(h.ack)
+    p.push_byte((head << 2).to_u8())
+    p.push_byte(h.flags)
+    p.push_u16_be(h.window)
+    p.push_u32_be(0)
+    p.push_bytes(options)
+    p.push_bytes(a)
+    p.push_bytes(b)
+    let c = finish(pseudo(p[8..40], len) + sum(p[IP..]))
+    p.put_u16_be(IP + 16, c)
+    p
+}
+
+// ---- sequence numbers, modulo 2^32 (RFC 9293 section 3.4)
+
+/// `a` comes before `b`.
+@inline
+priv fn before(a: u32, b: u32) -> bool { a.wrapping_sub(b) >= 0x8000_0000 }
+
+/// How far `a` is after `b`.
+@inline
+priv fn past(a: u32, b: u32) -> u64 { a.wrapping_sub(b).to_u64() }
+
+@inline
+priv fn plus(a: u32, n: u64) -> u32 { a.wrapping_add(n.to_u32()) }

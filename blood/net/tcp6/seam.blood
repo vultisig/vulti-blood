@@ -1,0 +1,37 @@
+// The C functions of the harness (../../../checks/net/tcp6): the packets alone. Stacks are run through tool.blood.
+namespace tcp6.seam
+
+/// Reads a packet for the address in `me` into 48 bytes: source, both ports, both numbers, flags, window, MSS and scale
+/// (0xffff and 0xff if not there), where the data is. 1, or 0 for a packet that is dropped.
+@export("vt_parse")
+pub fn vt_parse(p: [u8], me: [u8], mut out: [u8]) -> i64 {
+    let a: [u8; 16] = [0; 16]
+    let _ = std.slice.copy_bytes(mut a, me)
+    let .Some(g) = tcp6.parse(p, a) else { return 0 }
+    let b: Vec<u8> = []
+    b.push_bytes(g.src)
+    b.push_u16_be(g.src_port)
+    b.push_u16_be(g.dst_port)
+    b.push_u32_be(g.seq)
+    b.push_u32_be(g.ack)
+    b.push_byte(g.flags)
+    b.push_u16_be(g.window)
+    b.push_u16_be(g.mss ?? 0xffff)
+    b.push_byte(g.scale ?? 0xff)
+    b.push_u32_be(g.from.to_u32())
+    b.push_u32_be(g.to.to_u32())
+    let _ = std.slice.copy_bytes(mut out, b)
+    1
+}
+
+/// Writes a packet: `head` is both addresses, both ports, both numbers, flags, window. Its length.
+@export("vt_build")
+pub fn vt_build(head: [u8], options: [u8], a: [u8], b: [u8], mut out: [u8]) -> i64 {
+    let h = tcp6.Header {
+        src: [0; 16], dst: [0; 16], src_port: std.bytes.load_u16_be(head, 32), dst_port: std.bytes.load_u16_be(head, 34),
+        seq: std.bytes.load_u32_be(head, 36), ack: std.bytes.load_u32_be(head, 40), flags: head[44], window: std.bytes.load_u16_be(head, 45),
+    }
+    let _ = std.slice.copy_bytes(mut h.src, head[..16])
+    let _ = std.slice.copy_bytes(mut h.dst, head[16..32])
+    std.slice.copy_bytes(mut out, tcp6.build(h, options, a, b)).to_i64()
+}

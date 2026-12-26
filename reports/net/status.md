@@ -8,13 +8,13 @@
 | 2 tailcat addresses | **done** | `addresses.md` |
 | 4 NaCl box, DERP | works in the joined program; its own checks are being finished | `derp.md` to come |
 | 5 WireGuard | **done**, works with the real wireguard-go both ways; sealing 1280 bytes up to 5% slower, so not accepted yet | `wireguard.md` |
-| 6 TCP over IPv6 | as stage 4 | `tcp6.md` to come |
+| 6 TCP over IPv6 | **done**, works with gVisor set up as tailcat has it, both ways; no SACK, so up to 5 times slower than gVisor where packets change order | `tcp6.md` |
 | 4 to 6 joined | **works with the real tailcat, both ways** | `tailcat.md` |
 | 3 iroh relay, 8 iroh QUIC, 9 and 10 direct paths | not started; iroh is last (decision 22) | `iroh-wire.md` |
 
 ## Next
 
-1. The two reports above, then a commit for each.
+1. The report on DERP, then the joined program.
 2. The residue scan and the reading of the machine code for the new cryptographic code, where those reports say it was not done.
 3. TLS to the relay (upstream's `pkg/tls`), choosing a relay, joining again: without these no real relay can be used.
 4. The agent (`blood/helpers/agent_net`, frozen): mDNS and tailcat in place of its stand-ins.

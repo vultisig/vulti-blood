@@ -1,0 +1,906 @@
+// One stack, and a peer made by hand: what each rule of the RFCs asks for, segment by segment.
+namespace tcp6.rules_tests
+
+const ME: [u8; 16] = [0xfd, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+const PEER: [u8; 16] = [0xfd, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]
+const FIN: u8 = 1
+const SYN: u8 = 2
+const RST: u8 = 4
+const PSH: u8 = 8
+const ACK: u8 = 16
+
+/// The stack, its one connection, and the numbers both sides started from. `seq` and `ack` below count from these.
+struct T { s: tcp6.Stack, id: Option<tcp6.Id>, now: u64, ours: u32, theirs: u32, port: u16, own: u16 }
+
+fn stack(move o: tcp6.Options) -> T fails { std.os.Errno } {
+    provide { std.sys.Random.Fixed } {
+        T { s: tcp6.Stack.new(ME, o)?, id: .None, now: 1000, ours: 0, theirs: 5000, port: 80, own: 0 }
+    }
+}
+
+fn packet(t: T, seq: u64, ack: u64, flags: u8, window: u16, options: [u8], data: [u8]) -> Vec<u8> {
+    let h = tcp6.Header {
+        src: PEER, dst: ME, src_port: t.port, dst_port: t.own, seq: t.theirs.wrapping_add(seq.to_u32()), ack: t.ours.wrapping_add(ack.to_u32()), flags, window,
+    }
+    tcp6.build(h, options, data, [])
+}
+
+fn give(mut t: T, seq: u64, ack: u64, flags: u8, window: u16, data: [u8]) {
+    let p = packet(t, seq, ack, flags, window, [], data)
+    t.s.receive(p, t.now)
+}
+
+/// What the stack sends now: flags, sequence and ACK numbers from the start, length. "" for nothing.
+fn said(mut t: T) -> str {
+    let out = ""
+    for p in move t.s.poll(t.now) {
+        if tcp6.parse(p, PEER) is .Some(g) {
+            if out.len() > 0 { out.push(", ") }
+            if g.flags & SYN != 0 { out.push("S") }
+            if g.flags & FIN != 0 { out.push("F") }
+            if g.flags & RST != 0 { out.push("R") }
+            if g.flags & ACK != 0 { out.push(".") }
+            let seq = g.seq.wrapping_sub(t.ours)
+            let ack = if g.flags & ACK != 0 { g.ack.wrapping_sub(t.theirs) } else { 0 }
+            out.push(" $seq $ack ${g.to - g.from}")
+        } else {
+            out.push("?")
+        }
+    }
+    out
+}
+
+/// The window in the last packet sent now, as it is in the header.
+fn told(mut t: T) -> u64 {
+    let w: u64 = 99999
+    for p in move t.s.poll(t.now) { if tcp6.parse(p, PEER) is .Some(g) { w = g.window.to_u64() } }
+    w
+}
+
+fn id(t: T) -> tcp6.Id { t.id ?? tcp6.Id { slot: 9999, no: 0 } }
+fn state(t: T) -> tcp6.State { t.s.state(id(t)) }
+
+fn first(mut t: T) -> tcp6.Segment fails { std.Malformed } {
+    let out = t.s.poll(t.now)
+    assert out.len() == 1
+    let .Some(g) = tcp6.parse(out[0], PEER) else { fail std.Malformed { at: 0 } }
+    g
+}
+
+/// A dial by this side, answered: MSS 1000, no scale, and a window of 60000.
+fn dialled(move o: tcp6.Options) -> T fails { std.os.Errno, std.Malformed } {
+    let t = stack(o)?
+    t.id = .Some(t.s.connect(PEER, 80, t.now))
+    let g = first(mut t)?
+    assert g.flags == SYN && g.mss == .Some(1220) && g.scale.is_some()
+    t.ours = g.seq
+    t.own = g.src_port
+    let p = packet(t, 0, 1, SYN | ACK, 60000, [2, 4, 0x03, 0xe8], [])
+    t.s.receive(p, t.now)
+    assert state(t) == .Open
+    assert said(mut t) == ". 1 1 0"
+    t
+}
+
+/// A dial by the peer to port 80 here, answered and accepted.
+fn answered(options: [u8]) -> T fails { std.os.Errno, std.Malformed } {
+    let t = stack(tcp6.Options {})?
+    t.s.listen(80)
+    t.own = 80
+    t.port = 5555
+    let p = packet(t, 0, 0, SYN, 60000, options, [])
+    t.s.receive(p, t.now)
+    let g = first(mut t)?
+    assert g.flags == SYN | ACK && g.ack == t.theirs + 1
+    t.ours = g.seq
+    assert t.s.accept(80) == .None
+    give(mut t, 1, 1, ACK, 60000, [])
+    t.id = t.s.accept(80)
+    assert t.id.is_some() && t.s.peer(id(t)) == .Some((PEER, 5555)) && t.s.local_port(id(t)) == .Some(80)
+    t
+}
+
+fn bytes(n: u64) -> Vec<u8> { std.rand.stream_bytes(n, n) }
+
+fn text(mut t: T, max: u64) -> Vec<u8> {
+    let b = std.bytes.Bytes.new()
+    let i = id(t)
+    let n = t.s.read(i, mut b, max)
+    assert n == b.len()
+    b.into_vec()
+}
+
+fn write(mut t: T, n: u64) -> u64 {
+    let i = id(t)
+    t.s.write(i, bytes(n))
+}
+
+/// Lets the clock go to where the stack wants it, and says how far that was.
+fn wait(mut t: T) -> u64 {
+    let .Some(at) = t.s.next() else { return 0 }
+    let d = at.saturating_sub(t.now)
+    t.now = std.num.max(t.now, at)
+    d
+}
+
+test "the peer's MSS and window are kept to" {
+    let t = dialled(tcp6.Options {})?
+    assert write(mut t, 2500) == 2500
+    assert said(mut t) == ". 1 1 1000, . 1001 1 1000, . 2001 1 500"
+    give(mut t, 1, 2501, ACK, 1500, [])
+    assert write(mut t, 5000) == 5000
+    // The window ends inside the second.
+    assert said(mut t) == ". 2501 1 1000"
+    assert t.s.unsent(id(t)) == 5000
+}
+
+test "options in a SYN" {
+    // Scale alone; MSS absent means 1220.
+    let t = answered([3, 3, 7, 1])?
+    assert write(mut t, 1300) == 1300
+    assert said(mut t) == ". 1 1 1220, . 1221 1 80"
+    // Without scale none is answered, and no window is scaled.
+    let u = stack(tcp6.Options {})?
+    u.s.listen(80)
+    u.own = 80
+    let p = packet(u, 0, 0, SYN, 1000, [2, 4, 0, 1], [])
+    u.s.receive(p, u.now)
+    let g = first(mut u)?
+    assert g.scale == .None && g.mss == .Some(1220) && g.window == 65535
+    u.ours = g.seq
+    give(mut u, 1, 1, ACK, 1000, [])
+    u.id = u.s.accept(80)
+    // An MSS of 1 is taken as 88.
+    assert write(mut u, 100) == 100
+    assert said(mut u) == ". 1 1 88, . 89 1 12"
+    // Nonsense in options is not read past.
+    let odd: Vec<Vec<u8>> = [[2, 0, 0, 0], [2, 9, 1, 1], [3, 3, 200, 3], [1, 1, 1, 2]]
+    for o in odd {
+        u.port = u.port + 1
+        let q = packet(u, 0, 0, SYN, 1000, o, [])
+        u.s.receive(q, u.now)
+        assert u.s.poll(u.now).len() == 1
+    }
+}
+
+test "scaled windows both ways" {
+    // The window in a SYN is as it is, whatever the scale beside it.
+    let w = stack(tcp6.Options {})?
+    w.id = .Some(w.s.connect(PEER, 80, w.now))
+    let g = first(mut w)?
+    w.ours = g.seq
+    w.own = g.src_port
+    let p = packet(w, 0, 1, SYN | ACK, 1000, [3, 3, 7, 1], [])
+    w.s.receive(p, w.now)
+    let _ = write(mut w, 3000)
+    assert said(mut w) == ". 1 1 1000"
+    let d = stack(tcp6.Options {})?
+    let _ = d.s.connect(PEER, 80, 0)
+    // 1 MiB takes a scale of 5.
+    assert first(mut d)?.scale == .Some(5)
+    let t = answered([2, 4, 4, 0xc4, 1, 3, 3, 7])?
+    give(mut t, 1, 1, ACK, 1, [])
+    assert write(mut t, 1000) == 1000
+    // 1 << 7. Half of the widest window it had is more, so it waits for the probe.
+    assert said(mut t) == ""
+    give(mut t, 1, 1, ACK, 8, [])
+    assert said(mut t) == ". 1 1 1000"
+    give(mut t, 1, 1001, ACK, 8, bytes(10))
+    t.now = t.now + 40
+    // 1 MiB less 10, in units of 32.
+    assert told(mut t) == (1048576 - 10) / 32
+}
+
+test "data in order: an ACK for every second segment, or after 40 ms" {
+    let t = dialled(tcp6.Options {})?
+    give(mut t, 1, 1, ACK, 60000, bytes(1000))
+    assert said(mut t) == ""
+    give(mut t, 1001, 1, ACK, 60000, bytes(1000))
+    assert said(mut t) == ". 1 2001 0"
+    give(mut t, 2001, 1, ACK, 60000, bytes(1000))
+    assert wait(mut t) == 40
+    assert said(mut t) == ". 1 3001 0"
+    // With an answer to send there is no ACK of its own.
+    give(mut t, 3001, 1, ACK, 60000, bytes(5))
+    assert write(mut t, 7) == 7
+    assert said(mut t) == ". 1 3006 7"
+    let all = text(mut t, 9999)
+    assert all.len() == 3005 && std.bytes.eq(all[0..1000], bytes(1000)) && std.bytes.eq(all[3000..], bytes(5))
+}
+
+test "data out of order is kept, asked for at once, and put together" {
+    let t = dialled(tcp6.Options {})?
+    let d = bytes(5000)
+    give(mut t, 1001, 1, ACK, 60000, d[1000..2000])
+    give(mut t, 3001, 1, ACK, 60000, d[3000..4000])
+    give(mut t, 3501, 1, ACK, 60000, d[3500..4500])
+    give(mut t, 1501, 1, ACK, 60000, d[1500..2500])
+    // One each.
+    assert said(mut t) == ". 1 1 0, . 1 1 0, . 1 1 0, . 1 1 0"
+    assert t.s.readable(id(t)) == 0
+    give(mut t, 1, 1, ACK, 60000, d[0..1200])
+    assert said(mut t) == ". 1 2501 0"
+    give(mut t, 2001, 1, ACK, 60000, d[2000..3200])
+    assert said(mut t) == ". 1 4501 0"
+    give(mut t, 4501, 1, ACK, 60000, d[4500..])
+    assert text(mut t, 9999) == d
+    // The same again is acknowledged again, and nothing else.
+    give(mut t, 1, 1, ACK, 60000, d[0..1000])
+    assert said(mut t) == ". 1 5001 0"
+    assert t.s.readable(id(t)) == 0
+}
+
+test "a FIN before its data waits for it" {
+    let t = dialled(tcp6.Options {})?
+    give(mut t, 1001, 1, ACK | FIN, 60000, bytes(10))
+    assert state(t) == .Open
+    assert said(mut t) == ". 1 1 0"
+    give(mut t, 1, 1, ACK, 60000, bytes(1000))
+    assert state(t) == .PeerFinished
+    assert said(mut t) == ". 1 1012 0"
+    assert text(mut t, 9999).len() == 1010
+    // Data after a FIN is nothing.
+    give(mut t, 1012, 1, ACK, 60000, bytes(10))
+    assert t.s.readable(id(t)) == 0
+}
+
+test "closing: this side first, then TIME-WAIT for 5 s" {
+    let t = dialled(tcp6.Options {})?
+    let i = id(t)
+    let _ = write(mut t, 5)
+    t.s.close_write(i)
+    assert t.s.write(i, [1]) == 0
+    assert said(mut t) == "F. 1 1 5"
+    give(mut t, 1, 7, ACK, 60000, [])
+    assert state(t) == .Open
+    // Half closed: the peer goes on.
+    give(mut t, 1, 7, ACK, 60000, bytes(2000))
+    assert text(mut t, 9999).len() == 2000
+    give(mut t, 2001, 7, ACK | FIN, 60000, [])
+    assert state(t) == .Closed
+    assert said(mut t) == ". 7 2002 0"
+    // A FIN again means our ACK was lost, and the wait starts anew.
+    t.now = t.now + 3000
+    give(mut t, 2001, 7, ACK | FIN, 60000, [])
+    assert said(mut t) == ". 7 2002 0"
+    // A reset does not end it (RFC 1337).
+    give(mut t, 2002, 0, RST, 0, [])
+    t.now = t.now + 4999
+    assert said(mut t) == ""
+    give(mut t, 2001, 7, ACK | FIN, 60000, [])
+    assert said(mut t) == ". 7 2002 0"
+    assert wait(mut t) == 5000
+    assert said(mut t) == ""
+    // Now it is nobody's.
+    give(mut t, 2001, 7, ACK | FIN, 60000, [])
+    assert said(mut t) == "R 7 0 0"
+}
+
+test "closing: the peer first, and no TIME-WAIT" {
+    let t = dialled(tcp6.Options {})?
+    let i = id(t)
+    give(mut t, 1, 1, ACK | FIN, 60000, [])
+    assert state(t) == .PeerFinished
+    assert said(mut t) == ". 1 2 0"
+    assert write(mut t, 3) == 3
+    assert said(mut t) == ". 1 2 3"
+    t.s.close_write(i)
+    assert said(mut t) == "F. 4 2 0"
+    // A reset now, or the ACK: all was said either way.
+    let u = dialled(tcp6.Options {})?
+    let j = id(u)
+    give(mut u, 1, 1, ACK | FIN, 60000, [])
+    u.s.close_write(j)
+    let _ = said(mut u)
+    give(mut u, 2, 0, RST, 0, [])
+    assert state(u) == .Closed
+    give(mut t, 2, 5, ACK, 60000, [])
+    assert state(t) == .Closed
+    assert t.s.next() == .None
+}
+
+test "closing: both at once" {
+    let t = dialled(tcp6.Options {})?
+    let i = id(t)
+    t.s.close_write(i)
+    assert said(mut t) == "F. 1 1 0"
+    give(mut t, 1, 1, ACK | FIN, 60000, [])
+    assert said(mut t) == ". 2 2 0"
+    assert state(t) == .PeerFinished
+    give(mut t, 2, 2, ACK, 60000, [])
+    assert state(t) == .Closed
+    assert wait(mut t) == 5000
+}
+
+test "both dial at once" {
+    let t = stack(tcp6.Options {})?
+    t.id = .Some(t.s.connect(PEER, 80, t.now))
+    let g = first(mut t)?
+    t.ours = g.seq
+    t.own = g.src_port
+    let p = packet(t, 0, 0, SYN, 60000, [2, 4, 4, 0xc4, 1, 3, 3, 7], [])
+    t.s.receive(p, t.now)
+    assert state(t) == .Connecting
+    assert said(mut t) == "S. 0 1 0"
+    let q = packet(t, 0, 1, SYN | ACK, 60000, [2, 4, 4, 0xc4, 1, 3, 3, 7], [])
+    t.s.receive(q, t.now)
+    assert state(t) == .Open
+    assert write(mut t, 5) == 5
+    assert said(mut t) == ". 1 1 5"
+}
+
+test "a SYN is sent again after 1, 2, 4 s and so on, and given up after 3 minutes" {
+    let t = stack(tcp6.Options {})?
+    t.id = .Some(t.s.connect(PEER, 80, t.now))
+    t.ours = first(mut t)?.seq
+    for d in [1000u64, 2000, 4000, 8000, 16000, 32000, 60000, 57000] {
+        assert state(t) == .Connecting
+        assert wait(mut t) == d
+        let s = said(mut t)
+        assert s == if d == 57000 { "" } else { "S 0 0 0" }
+    }
+    assert state(t) == .TimedOut
+    assert t.s.next() == .None
+}
+
+test "a dial refused, and answers that are none" {
+    let t = stack(tcp6.Options {})?
+    t.id = .Some(t.s.connect(PEER, 80, t.now))
+    let g = first(mut t)?
+    t.ours = g.seq
+    t.own = g.src_port
+    // The wrong number: a reset for it, and none for a reset.
+    give(mut t, 0, 9, SYN | ACK, 60000, [])
+    assert said(mut t) == "R 9 0 0"
+    give(mut t, 0, 9, RST | ACK, 60000, [])
+    give(mut t, 0, 0, RST, 60000, [])
+    assert said(mut t) == "" && state(t) == .Connecting
+    give(mut t, 0, 1, RST | ACK, 0, [])
+    assert state(t) == .Refused
+    // To itself, to many, to nobody.
+    for a in [ME, [0xff; 16], [0; 16]] {
+        let i = t.s.connect(a, 80, t.now)
+        assert t.s.state(i) == .Refused
+    }
+    assert said(mut t) == ""
+}
+
+test "nobody listens: a reset that fits the segment" {
+    let t = stack(tcp6.Options {})?
+    t.own = 81
+    give(mut t, 10, 0, SYN, 100, bytes(4))
+    assert said(mut t) == "R. ${0u32.wrapping_sub(t.ours)} 15 0"
+    give(mut t, 10, 33, ACK, 100, bytes(4))
+    assert said(mut t) == "R 33 0 0"
+    give(mut t, 10, 33, RST | ACK, 100, [])
+    assert said(mut t) == ""
+    // Listening, but not for this.
+    t.s.listen(81)
+    give(mut t, 10, 33, SYN | ACK, 100, [])
+    assert said(mut t) == "R 33 0 0"
+    give(mut t, 10, 33, FIN, 100, [])
+    assert said(mut t) == ""
+}
+
+test "a reset counts only at the exact place (RFC 5961)" {
+    let t = dialled(tcp6.Options {})?
+    give(mut t, 0, 1, RST, 0, [])
+    give(mut t, 2_000_000, 1, RST, 0, [])
+    assert said(mut t) == "" && state(t) == .Open
+    give(mut t, 2, 1, RST, 0, [])
+    assert said(mut t) == ". 1 1 0" && state(t) == .Open
+    give(mut t, 1, 1, RST, 0, [])
+    assert state(t) == .Reset
+    assert t.s.write(id(t), [1]) == 0
+    assert t.s.next() == .None
+}
+
+test "a SYN, a wild ACK and an old empty segment are asked about, 10 times a second" {
+    let t = dialled(tcp6.Options {})?
+    give(mut t, 1, 1, SYN, 60000, [])
+    assert said(mut t) == ". 1 1 0"
+    // Never sent.
+    give(mut t, 1, 2, ACK, 60000, bytes(5))
+    assert said(mut t) == ". 1 1 0"
+    // Long gone.
+    give(mut t, 1, 0x1_0000_0000 - 70000, ACK, 60000, bytes(5))
+    assert said(mut t) == ". 1 1 0"
+    assert t.s.readable(id(t)) == 0 && state(t) == .Open
+    // A keepalive probe.
+    give(mut t, 0, 1, ACK, 60000, [])
+    assert said(mut t) == ". 1 1 0"
+    for _k in 0..20 { give(mut t, 0, 1, ACK, 60000, []) }
+    assert t.s.poll(t.now).len() == 6
+    t.now = t.now + 1000
+    give(mut t, 0, 1, ACK, 60000, [])
+    assert said(mut t) == ". 1 1 0"
+}
+
+test "a probe of one old byte is always answered" {
+    // gVisor's, to a window that is shut.
+    let t = dialled(tcp6.Options {})?
+    for _k in 0..50 { give(mut t, 0, 1, ACK, 60000, [0]) }
+    assert t.s.poll(t.now).len() == 50
+    // This peer does not scale, so the window is as it is.
+    give(mut t, 0, 1, ACK, 60000, [0])
+    assert told(mut t) == 65535
+}
+
+test "the window shuts, and opens when enough was read" {
+    let t = dialled(tcp6.Options { receive_buffer: 4096 })?
+    let d = bytes(4096)
+    for k in 0..4 { give(mut t, 1 + k * 1000, 1, ACK, 60000, d[k * 1000..k * 1000 + 1000]) }
+    give(mut t, 4001, 1, ACK, 60000, d[4000..])
+    t.now = t.now + 40
+    assert told(mut t) == 0
+    // No room: not taken, but answered.
+    give(mut t, 4097, 1, ACK, 60000, [1])
+    assert told(mut t) == 0
+    assert t.s.readable(id(t)) == 4096
+    // But its ACK counts.
+    assert write(mut t, 10) == 10
+    let _ = said(mut t)
+    give(mut t, 4097, 11, ACK, 60000, [1])
+    assert t.s.unsent(id(t)) == 0
+    let _ = said(mut t)
+    // A little free is not worth telling.
+    assert text(mut t, 1000).len() == 1000
+    assert said(mut t) == ""
+    assert text(mut t, 300).len() == 300
+    assert told(mut t) == 1300
+    // Only what the window has room for.
+    give(mut t, 4097, 11, ACK, 60000, bytes(2000))
+    assert t.s.readable(id(t)) == 2796 + 1300
+    // Nor a FIN that is beyond it.
+    let u = dialled(tcp6.Options { receive_buffer: 4096 })?
+    give(mut u, 1, 1, ACK | FIN, 60000, bytes(5000))
+    assert u.s.readable(id(u)) == 4096 && state(u) == .Open
+}
+
+test "a shut window is probed for as long as the peer answers" {
+    let t = dialled(tcp6.Options {})?
+    give(mut t, 1, 1, ACK, 0, [])
+    assert write(mut t, 100) == 100
+    assert said(mut t) == ""
+    let waits: Vec<u64> = []
+    for k in 0..20 {
+        waits.push(wait(mut t))
+        // One byte, the same each time.
+        assert said(mut t) == ". 1 1 1"
+        give(mut t, 1, 1, ACK, 0, [])
+        assert state(t) == .Open
+        let _ = k
+    }
+    assert waits[0..4] == [200u64, 400, 800, 1600] && waits[11] == 60000
+    // The window opens: at once.
+    give(mut t, 1, 1, ACK, 500, [])
+    assert said(mut t) == ". 1 1 100"
+    // A probe that was taken counts.
+    give(mut t, 1, 101, ACK, 0, [])
+    assert write(mut t, 100) == 100
+    assert said(mut t) == ""
+    let _ = wait(mut t)
+    assert said(mut t) == ". 101 1 1"
+    give(mut t, 1, 102, ACK, 500, [])
+    assert said(mut t) == ". 102 1 99"
+}
+
+test "a shut window and a silent peer: given up after 5 minutes" {
+    let t = dialled(tcp6.Options {})?
+    give(mut t, 1, 1, ACK, 0, [])
+    let _ = write(mut t, 100)
+    let start = t.now
+    while state(t) == .Open {
+        let _ = said(mut t)
+        let _ = wait(mut t)
+        if t.now > start + 1_000_000 { break }
+    }
+    assert state(t) == .TimedOut
+    assert t.now - start >= 300_000 && t.now - start < 420_000
+}
+
+test "a FIN with the window shut is a probe" {
+    let t = dialled(tcp6.Options {})?
+    let i = id(t)
+    give(mut t, 1, 1, ACK, 0, [])
+    t.s.close_write(i)
+    assert said(mut t) == ""
+    let _ = wait(mut t)
+    assert said(mut t) == "F. 1 1 0"
+    give(mut t, 1, 2, ACK, 0, [])
+    assert said(mut t) == "" && t.s.next() == .None
+}
+
+test "no answer: sent again after the timeout, doubled, from the front, one segment, and given up after 5 minutes" {
+    let t = dialled(tcp6.Options {})?
+    assert write(mut t, 3000) == 3000
+    assert said(mut t) == ". 1 1 1000, . 1001 1 1000, . 2001 1 1000"
+    let start = t.now
+    let waits: Vec<u64> = []
+    while waits.len() < 50 {
+        waits.push(wait(mut t))
+        let s = said(mut t)
+        if state(t) == .TimedOut { break }
+        assert s == ". 1 1 1000"
+    }
+    assert waits[0..5] == [200u64, 400, 800, 1600, 3200]
+    assert t.now - start == 300_000
+}
+
+test "after a timeout an ACK that jumps over what the peer kept" {
+    let t = dialled(tcp6.Options {})?
+    let _ = write(mut t, 4000)
+    let _ = said(mut t)
+    let _ = wait(mut t)
+    assert said(mut t) == ". 1 1 1000"
+    give(mut t, 1, 3001, ACK, 60000, [])
+    assert said(mut t) == ". 3001 1 1000"
+    give(mut t, 1, 4001, ACK, 60000, [])
+    assert said(mut t) == "" && t.s.next() == .None && t.s.unsent(id(t)) == 0
+}
+
+test "the timeout follows the round trip" {
+    let t = dialled(tcp6.Options {})?
+    // The dial took no time, so the first measurement here is weighed with 0: 300 ms.
+    let _ = write(mut t, 10)
+    let _ = said(mut t)
+    t.now = t.now + 150
+    give(mut t, 1, 11, ACK, 60000, [])
+    let _ = write(mut t, 10)
+    let _ = said(mut t)
+    // RFC 6298: SRTT 150, RTTVAR 75.
+    assert wait(mut t) == 150 + 300
+    // The same again: the variance shrinks by a quarter, the round trip stays.
+    let u = dialled(tcp6.Options {})?
+    for _k in 0..2 {
+        let _ = write(mut u, 1)
+        let _ = said(mut u)
+        u.now = u.now + 150
+        let ack = if u.now == 1150 { 2 } else { 3 }
+        give(mut u, 1, ack, ACK, 60000, [])
+    }
+    let _ = write(mut u, 1)
+    let _ = said(mut u)
+    assert wait(mut u) == 150 + 225
+}
+
+test "three duplicate ACKs: sent again at once, and NewReno's partial ACKs" {
+    let t = dialled(tcp6.Options {})?
+    let _ = write(mut t, 1000)
+    let _ = said(mut t)
+    give(mut t, 1, 1001, ACK, 60000, [])
+    assert write(mut t, 20000) == 20000
+    // cwnd: 10 segments. It did not grow, for the first write did not use it.
+    let s = said(mut t)
+    assert s.split(",").len() == 10
+    give(mut t, 1, 1001, ACK, 60000, [])
+    // RFC 3042: a new one for each of the first two.
+    assert said(mut t) == ". 11001 1 1000"
+    give(mut t, 1, 1001, ACK, 60000, [])
+    assert said(mut t) == ". 12001 1 1000"
+    give(mut t, 1, 1001, ACK, 60000, [])
+    assert said(mut t) == ". 1001 1 1000"
+    // ssthresh 5000, cwnd 8000, then one more for each ACK; 12000 are out.
+    for _k in 0..4 {
+        give(mut t, 1, 1001, ACK, 60000, [])
+        assert said(mut t) == ""
+    }
+    give(mut t, 1, 1001, ACK, 60000, [])
+    assert said(mut t) == ". 13001 1 1000"
+    // 3000 more arrived, then a hole: that at once.
+    give(mut t, 1, 4001, ACK, 60000, [])
+    assert said(mut t) == ". 4001 1 1000, . 14001 1 1000"
+    // All of it: back to ssthresh.
+    give(mut t, 1, 14001, ACK, 60000, [])
+    assert said(mut t).split(",").len() <= 5
+    assert state(t) == .Open
+}
+
+test "duplicate ACKs that are none" {
+    let t = dialled(tcp6.Options {})?
+    let _ = write(mut t, 1000)
+    let _ = said(mut t)
+    give(mut t, 1, 1001, ACK, 60000, [])
+    let _ = write(mut t, 5000)
+    let _ = said(mut t)
+    // A window that changes; data.
+    for k in 0..5u16 { give(mut t, 1, 1001, ACK, 50000 + k, []) }
+    assert said(mut t) == ""
+    for k in 0..5 { give(mut t, 1 + k, 1001, ACK, 50004, [1]) }
+    assert !said(mut t).contains(" 1001 ")
+    assert t.s.unsent(id(t)) == 5000
+    // After a timeout, those that answer what was sent twice.
+    let u = dialled(tcp6.Options {})?
+    let _ = write(mut u, 4000)
+    let _ = said(mut u)
+    let _ = wait(mut u)
+    assert said(mut u) == ". 1 1 1000"
+    for _k in 0..4 { give(mut u, 1, 1, ACK, 60000, []) }
+    assert said(mut u) == ""
+}
+
+test "a small write goes at once, whatever is under way" {
+    let t = dialled(tcp6.Options {})?
+    let _ = write(mut t, 10)
+    assert said(mut t) == ". 1 1 10"
+    let _ = write(mut t, 11)
+    assert said(mut t) == ". 11 1 11"
+}
+
+test "the first window is 10 segments, and grows by what is acknowledged, by 8 segments at most" {
+    let t = dialled(tcp6.Options {})?
+    let _ = write(mut t, 50000)
+    assert said(mut t).split(",").len() == 10
+    give(mut t, 1, 2001, ACK, 60000, [])
+    assert said(mut t).split(",").len() == 4
+    give(mut t, 1, 14001, ACK, 60000, [])
+    assert said(mut t).split(",").len() == 20
+    give(mut t, 1, 34001, ACK, 60000, [])
+    let _ = said(mut t)
+    // After a silence it starts over.
+    give(mut t, 1, 50001, ACK, 60000, [])
+    t.now = t.now + 10_000
+    let _ = write(mut t, 50000)
+    assert said(mut t).split(",").len() == 10
+}
+
+test "abort and release" {
+    let t = dialled(tcp6.Options {})?
+    let i = id(t)
+    t.s.abort(i)
+    assert said(mut t) == "R. 1 1 0" && state(t) == .Closed
+    t.s.release(i)
+    assert state(t) == .Gone && t.s.memory() == 0
+    // Released with something unread: a reset.
+    let u = dialled(tcp6.Options {})?
+    let j = id(u)
+    give(mut u, 1, 1, ACK, 60000, bytes(5))
+    u.s.release(j)
+    assert said(mut u) == "R. 1 6 0" && u.s.next() == .None
+    // Released in order: what was written goes out, then the FIN. More from the peer: a reset.
+    let v = dialled(tcp6.Options {})?
+    let k = id(v)
+    let _ = write(mut v, 9)
+    v.s.release(k)
+    assert said(mut v) == "F. 1 1 9"
+    give(mut v, 1, 11, ACK, 60000, [])
+    assert said(mut v) == ""
+    give(mut v, 1, 11, ACK, 60000, bytes(5))
+    assert said(mut v) == "R. 11 1 0" && v.s.next() == .None && v.s.memory() == 0
+    // The peer never finishes: a minute.
+    let w = dialled(tcp6.Options {})?
+    let m = id(w)
+    w.s.release(m)
+    let _ = said(mut w)
+    give(mut w, 1, 2, ACK, 60000, [])
+    assert said(mut w) == ""
+    assert wait(mut w) == 60_000
+    let _ = said(mut w)
+    assert w.s.next() == .None
+}
+
+test "an old handle does not reach a new connection" {
+    let t = dialled(tcp6.Options {})?
+    let i = id(t)
+    t.s.abort(i)
+    t.s.release(i)
+    let j = t.s.connect(PEER, 80, t.now)
+    assert i.slot == j.slot && i != j
+    assert t.s.state(i) == .Gone && t.s.state(j) == .Connecting
+    assert t.s.write(i, [1]) == 0 && t.s.write(j, [1]) == 1
+    // Not after another use of the slot either, nor on a slot that never was.
+    assert t.s.state(tcp6.Id { slot: 77, no: 0 }) == .Gone
+}
+
+test "the backlog and the most connections" {
+    let t = stack(tcp6.Options { backlog: 3, connections: 5 })?
+    t.s.listen(80)
+    t.s.listen(81)
+    t.own = 80
+    for _k in 0..5 {
+        t.port = t.port + 1
+        give(mut t, 0, 0, SYN, 1000, [])
+    }
+    assert t.s.poll(t.now).len() == 3
+    // Half open ones go after a minute, and make room.
+    let start = t.now
+    for _k in 0..100 {
+        if t.s.next() is .None { break }
+        let _ = wait(mut t)
+        let _ = said(mut t)
+    }
+    assert t.now - start == 60_000
+    t.own = 81
+    for _k in 0..3 {
+        t.port = t.port + 1
+        give(mut t, 0, 0, SYN, 1000, [])
+    }
+    t.own = 80
+    for _k in 0..3 {
+        t.port = t.port + 1
+        give(mut t, 0, 0, SYN, 1000, [])
+    }
+    assert t.s.poll(t.now).len() == 5
+    // Not listening any more: they are reset.
+    t.s.unlisten(80)
+    assert t.s.poll(t.now).len() == 2
+}
+
+test "an ACK before our SYN went out opens nothing" {
+    // Two of the same: the first tells the number the second would send.
+    let ours: u32 = 0
+    for k in 0..2 {
+        let t = stack(tcp6.Options {})?
+        t.s.listen(80)
+        t.own = 80
+        t.ours = ours
+        give(mut t, 0, 0, SYN, 60000, [])
+        if k == 0 {
+            ours = first(mut t)?.seq
+        } else {
+            give(mut t, 1, 0, ACK, 60000, [])
+            assert t.s.accept(80) == .None
+            assert said(mut t) == "R 0 0 0, S. 0 1 0"
+        }
+    }
+}
+
+test "a new dial on a pair in TIME-WAIT" {
+    let t = answered([])?
+    let i = id(t)
+    t.s.close_write(i)
+    assert said(mut t) == "F. 1 1 0"
+    give(mut t, 1, 2, ACK | FIN, 60000, [])
+    assert said(mut t) == ". 2 2 0" && state(t) == .Closed
+    // An old one is answered as anything old is; a new one opens.
+    give(mut t, 0, 0, SYN, 60000, [])
+    assert said(mut t) == ". 2 2 0"
+    give(mut t, 9000, 0, SYN, 60000, [])
+    let g = first(mut t)?
+    assert g.flags == SYN | ACK
+    assert state(t) == .Closed
+}
+
+test "numbers that pass 2^32" {
+    for start in [0xffff_ffffu32, 0xffff_fc00, 0xffff_0000, 0x7fff_ff00] {
+        let t = stack(tcp6.Options {})?
+        t.s.listen(80)
+        t.own = 80
+        t.theirs = start
+        give(mut t, 0, 0, SYN, 60000, [])
+        t.ours = first(mut t)?.seq
+        give(mut t, 1, 1, ACK, 60000, [])
+        t.id = t.s.accept(80)
+        let d = bytes(3000)
+        give(mut t, 1001, 1, ACK, 60000, d[1000..2000])
+        give(mut t, 1, 1, ACK, 60000, d[..1000])
+        give(mut t, 2001, 1, ACK | FIN, 60000, d[2000..])
+        assert text(mut t, 9999) == d && state(t) == .PeerFinished
+    }
+}
+
+test "sequence numbers follow the clock and the pair, ports the peer" {
+    let t = stack(tcp6.Options {})?
+    let a = t.s.connect(PEER, 80, 1000)
+    let x = first(mut t)?
+    t.s.abort(a)
+    t.s.release(a)
+    let b = t.s.connect(PEER, 80, 1000)
+    let y = first(mut t)?
+    assert x.src_port != y.src_port && x.src_port >= 49152 && y.src_port >= 49152
+    assert x.seq != y.seq
+    let _ = b
+    // Ports run out for one peer's port, not for another's.
+    for _k in 0..16383 { let _ = t.s.connect(PEER, 80, 1000) }
+    let last = t.s.connect(PEER, 80, 1000)
+    assert t.s.state(last) == .NoPort
+    let other = t.s.connect(PEER, 81, 1000)
+    assert t.s.state(other) == .Connecting
+}
+
+test "damaged and foreign packets are dropped" {
+    let t = stack(tcp6.Options {})?
+    t.own = 80
+    let good = packet(t, 0, 0, SYN, 100, [], bytes(7))
+    t.s.receive(good, t.now)
+    assert t.s.poll(t.now).len() == 1
+    // Any one bit, except in the traffic class, the flow label and the hop limit, which the checksum does not cover.
+    for k in 0..good.len() * 8 {
+        let at = k / 8
+        if at == 7 || (at < 4 && !(k >= 4 && k < 8)) { continue }
+        let p = good.clone()
+        p[at] = p[at] ^ (1u8 << (k % 8).to_u8())
+        t.s.receive(p, t.now)
+        assert t.s.poll(t.now).len() == 0
+    }
+    // Any length of it.
+    for n in 0..good.len() { t.s.receive(good[..n], t.now) }
+    assert t.s.poll(t.now).len() == 0
+    // Bytes after it are not its.
+    good.push_byte(1)
+    t.s.receive(good, t.now)
+    assert said(mut t) == "R. ${0u32.wrapping_sub(t.ours)} 8 0"
+}
+
+test "a packet whose checksum was worked out elsewhere, and one for another host" {
+    let h = tcp6.Header { src: ME, dst: PEER, src_port: 49152, dst_port: 80, seq: 1, ack: 2, flags: PSH | ACK, window: 1000 }
+    let p = tcp6.build(h, [], b"a", b"bc")
+    // RFC 1071 by a few lines of Python over the pseudo-header, the header and "abc".
+    assert std.bytes.load_u16_be(p, 56) == 0x2d27
+    assert tcp6.parse(p, PEER).is_some()
+    assert tcp6.parse(p, [9; 16]) == .None
+    // From itself, from many, from nobody.
+    for a in [PEER, [0xff; 16], [0; 16]] { assert tcp6.parse(tcp6.build(tcp6.Header { src: a, ..h }, [], [], []), PEER) == .None }
+}
+
+test "the window while the caller reads" {
+    let t = dialled(tcp6.Options { receive_buffer: 16384 })?
+    give(mut t, 1, 1, ACK, 60000, bytes(1000))
+    t.now = t.now + 40
+    assert told(mut t) == 15384
+    // 500 free again are not told, though an ACK is due: silly windows begin so.
+    assert text(mut t, 500).len() == 500
+    give(mut t, 1001, 1, ACK, 60000, bytes(1000))
+    t.now = t.now + 40
+    assert told(mut t) == 14384
+    give(mut t, 2001, 1, ACK, 60000, bytes(1000))
+    give(mut t, 3001, 1, ACK, 60000, bytes(1000))
+    assert told(mut t) == 12384
+    // Something is missing: every ACK says the same, whatever is read, or it would not count as a duplicate.
+    give(mut t, 5001, 1, ACK, 60000, bytes(1000))
+    let before = told(mut t)
+    assert text(mut t, 3000).len() == 3000
+    give(mut t, 6001, 1, ACK, 60000, bytes(1000))
+    assert told(mut t) == before
+    // A quarter of the buffer free: told at once.
+    let u = dialled(tcp6.Options { receive_buffer: 16384 })?
+    for k in 0..8 { give(mut u, 1 + k * 1000, 1, ACK, 60000, bytes(1000)) }
+    let _ = told(mut u)
+    assert text(mut u, 4000).len() == 4000
+    assert said(mut u) == ""
+    assert text(mut u, 96).len() == 96
+    assert told(mut u) == 16384 - 8000 + 4096
+}
+
+test "pieces out of order are bounded" {
+    let t = dialled(tcp6.Options {})?
+    let d = bytes(700)
+    for k in 1..301 { give(mut t, 1 + 2 * k, 1, ACK, 60000, d[2 * k..2 * k + 1]) }
+    assert t.s.poll(t.now).len() == 300
+    // 256 of them, at 8 bytes, and the 2 KiB they lie in.
+    assert t.s.memory() == 2048 + 256 * 8
+    // Those not kept come again.
+    give(mut t, 1, 1, ACK, 60000, d)
+    assert text(mut t, 9999) == d
+}
+
+test "both windows full, and something lost: the ACKs from the end of the window count" {
+    let t = dialled(tcp6.Options { receive_buffer: 4096 })?
+    give(mut t, 1, 1, ACK, 3000, [])
+    assert write(mut t, 3000) == 3000
+    let _ = said(mut t)
+    // The first of the peer's 4096 bytes is lost; its ACK comes from after the last.
+    give(mut t, 1001, 1, ACK, 3000, bytes(3096))
+    give(mut t, 4097, 3001, ACK, 3000, [])
+    assert t.s.unsent(id(t)) == 0
+    // One further is not in the window any more.
+    let _ = write(mut t, 5)
+    let _ = said(mut t)
+    give(mut t, 4098, 3006, ACK, 3000, [])
+    assert t.s.unsent(id(t)) == 5
+}
+
+test "a small piece that filled the window is sent again after the timeout, not later" {
+    let t = dialled(tcp6.Options {})?
+    let _ = write(mut t, 500)
+    let _ = said(mut t)
+    give(mut t, 1, 501, ACK, 300, [])
+    assert write(mut t, 300) == 300
+    assert said(mut t) == ". 501 1 300"
+    assert write(mut t, 5000) == 5000
+    assert said(mut t) == ""
+    assert wait(mut t) == 200
+    assert said(mut t) == ". 501 1 300"
+    assert wait(mut t) == 400
+    assert said(mut t) == ". 501 1 300"
+}

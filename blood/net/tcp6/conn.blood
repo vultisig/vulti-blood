@@ -1,0 +1,429 @@
+// One connection (RFC 9293): what is sent and when. What comes in is in input.blood. Times are the caller's
+// milliseconds.
+namespace tcp6
+
+priv const NEVER: u64 = 0xffff_ffff_ffff_ffff
+/// RFC 6298: the first timeout, and the longest. The shortest is the round trip and `GRAIN` (its G): 200 ms and not the
+/// second it recommends, as gVisor and Linux do.
+priv const FIRST_RTO: u64 = 1000
+priv const MAX_RTO: u64 = 60_000
+priv const GRAIN: u64 = 200
+/// How long an ACK may wait for data to go with (RFC 9293 section 3.8.6.3 allows 500).
+priv const ACK_DELAY: u64 = 40
+/// The first congestion window, in segments (RFC 6928, as gVisor; RFC 5681 has 3).
+priv const FIRST_WINDOW: u64 = 10
+/// How many segments one ACK can add to it in slow start.
+priv const SLOW_START: u64 = 8
+/// The least MSS believed of a peer, so that it cannot ask for a header a byte. gVisor's `TCPMinimumMSS`.
+priv const LEAST_MSS: u64 = 88
+/// What an MSS option that is not there means for IPv6 (RFC 9293 section 3.7.1).
+priv const NO_MSS: u64 = 1220
+/// Pieces kept that came before their turn.
+priv const MAX_PIECES: u64 = 256
+/// How long a dial and an answered SYN are tried for.
+priv const DIAL_MS: u64 = 180_000
+priv const ANSWER_MS: u64 = 60_000
+/// How long a released connection waits for the peer's FIN.
+priv const ORPHAN_MS: u64 = 60_000
+
+@derive(Copy, Eq)
+priv enum Phase { Dialling, Answering, Synced, TimeWait, Dead }
+
+/// Who has the connection: the caller, a listener's queue, or nobody any more.
+@derive(Copy, Eq)
+priv enum Owner { App, Queue, Nobody }
+
+/// Sequence numbers, `to` not included.
+@derive(Copy)
+priv struct Piece { from: u32, to: u32 }
+
+@derive(Copy)
+priv struct Limits { me: [u8; 16], receive: u64, scale: u8, time_wait: u64, give_up: u64 }
+
+priv struct Conn {
+    owner: Owner,
+    phase: Phase,
+    /// Why it is dead.
+    end: State,
+    peer: [u8; 16],
+    peer_port: u16,
+    port: u16,
+
+    // Sending. `out` starts at `una`; the FIN counts one after its last byte.
+    una: u32,
+    nxt: u32,
+    /// After the last ever sent: a timeout takes `nxt` back.
+    max: u32,
+    out: Ring,
+    fin_wanted: bool,
+    fin_acked: bool,
+    window: u64,
+    window_max: u64,
+    window_seq: u32,
+    window_ack: u32,
+    /// The peer's window scale.
+    shift: u8,
+    mss: u64,
+
+    // Congestion (RFC 5681, 6582), in bytes.
+    cwnd: u64,
+    ssthresh: u64,
+    grown: u64,
+    dups: u64,
+    /// In flight when the first duplicate ACK came.
+    dup_flight: u64,
+    recovering: bool,
+    partial: bool,
+    recover: u32,
+    /// The first segment not acknowledged is to be sent again now.
+    again: bool,
+    sent_at: u64,
+
+    // Time (RFC 6298), in 1/1000 ms, `rto` in ms.
+    srtt: u64,
+    rttvar: u64,
+    rto: u64,
+    timed: Option<Timed>,
+    /// Timeouts since the peer last acknowledged something new.
+    tries: u64,
+    /// When that was, or when the flight began.
+    since: u64,
+
+    // Receiving. `inn` holds what is in order, and beyond it, in place, `pieces`.
+    rnxt: u32,
+    /// The end of the window the peer was told.
+    edge: u32,
+    inn: Ring,
+    pieces: Vec<Piece>,
+    fin_at: Option<u32>,
+    peer_fin: bool,
+    /// Our FIN went out before the peer's came: TIME-WAIT is ours.
+    first: bool,
+    /// The scale option goes in our SYN: always in the first, and in an answer to one that had it.
+    scales: bool,
+    /// Our window scale: 0 unless the peer scales too.
+    own_shift: u8,
+    unacked: u64,
+    /// The longest segment that came.
+    longest: u64,
+    heard: u64,
+
+    // What is due, `NEVER` if not.
+    ack_now: bool,
+    /// `transmit` has something to look at.
+    work: bool,
+    resend_at: u64,
+    probe_at: u64,
+    probes: u64,
+    probed: u64,
+    ack_at: u64,
+    end_at: u64,
+
+    // ACKs to segments that prove nothing: 10 a second (RFC 5961 section 7).
+    told_at: u64,
+    told: u64,
+}
+
+@derive(Copy)
+priv struct Timed { end: u32, at: u64 }
+
+priv fn conn(owner: Owner, phase: Phase, peer: [u8; 16], peer_port: u16, port: u16, iss: u32, now: u64) -> Conn {
+    Conn {
+        owner, phase, end: .Closed, peer, peer_port, port,
+        una: iss, nxt: iss, max: iss, out: ring(), fin_wanted: false, fin_acked: false,
+        window: 0, window_max: 0, window_seq: 0, window_ack: 0, shift: 0, mss: MSS,
+        cwnd: FIRST_WINDOW * MSS, ssthresh: NEVER, grown: 0, dups: 0, dup_flight: 0, recovering: false, partial: false,
+        // RFC 6582 section 3.2: the first sequence number; here always the one after.
+        recover: iss.wrapping_add(1), again: false, sent_at: now,
+        srtt: 0, rttvar: 0, rto: FIRST_RTO, timed: .None, tries: 0, since: now,
+        rnxt: 0, edge: 0, inn: ring(), pieces: [], fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, unacked: 0, longest: 0, heard: now,
+        ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, ack_at: NEVER, end_at: NEVER,
+        told_at: 0, told: 0,
+    }
+}
+
+/// Over. What came in order can still be read, unless nobody will.
+priv fn die(mut c: Conn, why: State) {
+    if c.phase is .Dead { return }
+    c.phase = .Dead
+    c.end = why
+    quiet(mut c)
+    c.pieces = []
+    if c.owner is .Nobody || c.inn.len == 0 { c.inn = ring() }
+}
+
+/// Nothing more to send or wait for.
+priv fn quiet(mut c: Conn) {
+    c.out = ring()
+    c.work = false
+    c.ack_now = false
+    c.again = false
+    c.resend_at = NEVER
+    c.probe_at = NEVER
+    c.ack_at = NEVER
+    c.end_at = NEVER
+}
+
+/// When it wants to be looked at.
+priv fn due(c: Conn) -> u64 {
+    if c.work { return 0 }
+    std.num.min(std.num.min(c.resend_at, c.probe_at), std.num.min(c.ack_at, c.end_at))
+}
+
+// ---- segments
+
+/// The window for the header, its end moved on when that is worth telling (RFC 9293 section 3.8.6.2.2). While pieces
+/// wait it stays, so that duplicate ACKs look like it.
+priv fn window(mut c: Conn, l: Limits) -> u16 {
+    if c.pieces.len() == 0 {
+        let to = plus(c.rnxt, room(c, l))
+        if gain(c, to) >= std.num.min(l.receive / 2, MSS) { c.edge = to }
+    }
+    std.num.min(past(c.edge, c.rnxt) >> c.own_shift.to_u64(), 65535).to_u16()
+}
+
+/// What could come now.
+priv fn room(c: Conn, l: Limits) -> u64 {
+    std.num.min(l.receive - std.num.min(c.inn.len, l.receive), 65535u64 << c.own_shift.to_u64())
+}
+
+priv fn gain(c: Conn, to: u32) -> u64 { if before(to, c.edge) { 0 } else { past(to, c.edge) } }
+
+/// After a read: tell the peer, if much came free or it may be waiting.
+priv fn opened(mut c: Conn, l: Limits) {
+    if !(c.phase is .Synced) || c.peer_fin { return }
+    let more = gain(c, plus(c.rnxt, room(c, l)))
+    if more >= l.receive / 4 || (past(c.edge, c.rnxt) < 2 * MSS && more >= std.num.min(l.receive / 2, MSS)) {
+        c.ack_now = true
+        c.work = true
+    }
+}
+
+/// Sends `n` bytes from `at` after `una`, and the FIN if they are the last. Moves nothing but `max`.
+priv fn send(mut c: Conn, l: Limits, now: u64, at: u64, n: u64, mut to: Vec<Vec<u8>>) -> u64 {
+    let last = at + n == c.out.len
+    // A FIN with data only where the window has a place for it.
+    let fin = last && c.fin_wanted && (n == 0 || at + n < c.window)
+    let seq = plus(c.una, at)
+    let end = plus(seq, n + if fin { 1 } else { 0 })
+    if before(c.max, end) {
+        if c.timed is .None && seq == c.max { c.timed = .Some(Timed { end, at: now }) }
+        c.max = end
+    }
+    let flags = ACK | (if last && n > 0 { PSH } else { 0 }) | (if fin { FIN } else { 0 })
+    let (p, first) = ring_at(c.out, at, n)
+    let h = header(mut c, l, seq, flags)
+    to.push(build(h, [], c.out.buf[p..p + first], c.out.buf[0..n - first]))
+    c.sent_at = now
+    past(end, seq)
+}
+
+/// Every segment with an ACK goes through here, and is the ACK that was owed.
+priv fn header(mut c: Conn, l: Limits, seq: u32, flags: u8) -> Header {
+    let w = window(mut c, l)
+    c.ack_now = false
+    c.ack_at = NEVER
+    c.unacked = 0
+    Header { src: l.me, dst: c.peer, src_port: c.port, dst_port: c.peer_port, seq, ack: c.rnxt, flags, window: w }
+}
+
+priv fn send_ack(mut c: Conn, l: Limits, mut to: Vec<Vec<u8>>) {
+    let h = header(mut c, l, c.max, ACK)
+    to.push(build(h, [], [], []))
+}
+
+/// An ACK to what may be a mistake, a probe or an attack.
+priv fn tell(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
+    if now.saturating_sub(c.told_at) >= 1000 {
+        c.told_at = now
+        c.told = 0
+    }
+    if c.told >= 10 { return }
+    c.told = c.told + 1
+    send_ack(mut c, l, mut to)
+}
+
+priv fn send_reset(c: Conn, l: Limits, mut to: Vec<Vec<u8>>) {
+    to.push(build(Header {
+        src: l.me, dst: c.peer, src_port: c.port, dst_port: c.peer_port, seq: c.max, ack: c.rnxt, flags: RST | ACK, window: 0,
+    }, [], [], []))
+}
+
+/// The SYN, or the SYN and ACK. The peer's options are answered only if it sent them.
+priv fn send_syn(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
+    let answer = c.phase is .Answering
+    let window = std.num.min(l.receive, 65535)
+    let h = Header {
+        src: l.me, dst: c.peer, src_port: c.port, dst_port: c.peer_port, seq: c.una, ack: if answer { c.rnxt } else { 0 },
+        flags: if answer { SYN | ACK } else { SYN }, window: window.to_u16(),
+    }
+    let options: Vec<u8> = [2, 4]
+    options.push_u16_be(MSS.to_u16())
+    if c.scales { options.push_bytes([1, 3, 3, l.scale]) }
+    to.push(build(h, options, [], []))
+    if c.max == c.una { c.timed = .Some(Timed { end: c.una.wrapping_add(1), at: now }) } else { c.timed = .None }
+    c.nxt = c.una.wrapping_add(1)
+    c.max = c.nxt
+    c.sent_at = now
+}
+
+// ---- time
+
+/// What is due by the clock.
+priv fn clock(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
+    if c.end_at <= now {
+        die(mut c, .Closed)
+        return
+    }
+    if c.ack_at <= now {
+        c.ack_now = true
+        c.work = true
+    }
+    if c.resend_at <= now { timeout(mut c, l, now) }
+    if c.probe_at <= now { probe(mut c, l, now, mut to) }
+}
+
+priv fn timeout(mut c: Conn, l: Limits, now: u64) {
+    if now.saturating_sub(c.since) >= patience(c, l) {
+        die(mut c, .TimedOut)
+        return
+    }
+    let flight = past(c.max, c.una)
+    // RFC 5681 section 3.1: once for the same data. RFC 6582 section 3.2 step 4.
+    if c.tries == 0 { c.ssthresh = std.num.max(flight / 2, 2 * c.mss) }
+    c.tries = c.tries + 1
+    c.rto = std.num.min(c.rto * 2, MAX_RTO)
+    c.cwnd = c.mss
+    c.grown = 0
+    c.dups = 0
+    c.recovering = false
+    c.again = false
+    c.recover = c.max
+    c.timed = .None
+    // All of it again, from the front; ACKs jump over what the peer kept.
+    c.nxt = c.una
+    c.resend_at = NEVER
+    c.work = true
+}
+
+/// The window is shut, or too small to be worth filling: one segment to hear of it again (RFC 9293 section 3.8.6.1).
+/// It goes on for as long as the peer answers.
+priv fn probe(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
+    if now.saturating_sub(std.num.max(c.heard, c.probed)) >= l.give_up {
+        die(mut c, .TimedOut)
+        return
+    }
+    c.probe_at = NEVER
+    let n = std.num.min(std.num.min(c.mss, c.out.len), std.num.max(c.window, 1))
+    let sent = send(mut c, l, now, 0, n, mut to)
+    if c.window > 0 {
+        // The peer takes it: an ordinary segment from here on.
+        c.nxt = plus(c.una, sent)
+        arm(mut c, l, now)
+        c.work = true
+        return
+    }
+    c.timed = .None
+    c.probes = c.probes + 1
+    c.probe_at = now + std.num.min(c.rto << std.num.min(c.probes, 10), MAX_RTO)
+}
+
+priv fn arm(mut c: Conn, l: Limits, now: u64) {
+    if c.resend_at != NEVER { return }
+    if c.tries == 0 { c.since = now }
+    c.resend_at = std.num.min(now + c.rto, c.since + patience(c, l))
+}
+
+/// How long the peer may acknowledge nothing new.
+priv fn patience(c: Conn, l: Limits) -> u64 {
+    match c.phase { .Dialling => DIAL_MS, .Answering => ANSWER_MS, _ => l.give_up }
+}
+
+/// A round trip measured, `ms` long (RFC 6298 section 2).
+priv fn measured(mut c: Conn, ms: u64) {
+    let r = ms * 1000
+    if c.srtt == 0 && c.rttvar == 0 {
+        c.srtt = r
+        c.rttvar = r / 2
+    } else {
+        let off = if c.srtt > r { c.srtt - r } else { r - c.srtt }
+        c.rttvar = (3 * c.rttvar + off) / 4
+        c.srtt = (7 * c.srtt + r) / 8
+    }
+    c.rto = estimate(c.srtt, c.rttvar)
+}
+
+priv fn estimate(srtt: u64, rttvar: u64) -> u64 { std.num.min((srtt + 999) / 1000 + std.num.max(GRAIN, 4 * rttvar / 1000), MAX_RTO) }
+
+/// After a timeout the peer acknowledged something new, by a segment sent twice. RFC 6298 keeps the doubled timeout until
+/// a segment sent once is measured; without timestamps and with much loss that takes so long that the timeout grows to a
+/// minute. Not so here: the true round trip is at least the time since the last copy, so the timeout becomes what that
+/// time gives as a first measurement, if the estimate from before is not longer.
+priv fn repaired(mut c: Conn, now: u64) {
+    let least = now.saturating_sub(c.sent_at) * 1000
+    c.rto = std.num.min(c.rto, std.num.max(estimate(c.srtt, c.rttvar), estimate(least, least / 2)))
+}
+
+// ---- what may go out now
+
+priv fn transmit(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
+    c.work = false
+    match c.phase {
+        .Dialling | .Answering => {
+            if c.nxt == c.una {
+                send_syn(mut c, l, now, mut to)
+                arm(mut c, l, now)
+            }
+            return
+        },
+        .Dead => return,
+        .TimeWait => {
+            if c.ack_now { send_ack(mut c, l, mut to) }
+            return
+        },
+        .Synced => {},
+    }
+    let total = c.out.len + if c.fin_wanted && !c.fin_acked { 1 } else { 0 }
+    if c.again {
+        c.again = false
+        if total > 0 && c.max != c.una {
+            let n = std.num.min(std.num.min(c.mss, c.out.len), std.num.max(c.window, 1))
+            let sent = send(mut c, l, now, 0, n, mut to)
+            if past(c.nxt, c.una) < sent { c.nxt = plus(c.una, sent) }
+            c.timed = .None
+            arm(mut c, l, now)
+        }
+    }
+    let at = past(c.nxt, c.una)
+    // After a silence the old window says nothing (RFC 5681 section 4.1).
+    if at < total && c.max == c.una && now.saturating_sub(c.sent_at) > c.rto { c.cwnd = std.num.min(c.cwnd, FIRST_WINDOW * c.mss) }
+    // One new segment for each of the first two duplicate ACKs (RFC 3042). New: not what a timeout sends again.
+    let extra = if c.recovering || c.nxt != c.max { 0 } else { std.num.min(c.dups, 2) * c.mss }
+    let may = std.num.min(c.window, c.cwnd + extra)
+    while at < total {
+        let left = if at < may { may - at } else { 0 }
+        let data = c.out.len - std.num.min(at, c.out.len)
+        let n = std.num.min(std.num.min(c.mss, data), left)
+        // The FIN too needs its place in the window.
+        if left == 0 { break }
+        // Not a small piece because the window ends there, unless it is half of the widest ever (RFC 9293 section
+        // 3.8.6.2.1). What was sent before goes again whatever its size. A small write goes at once: no Nagle.
+        if n < c.mss && n < data && n * 2 < c.window_max && !before(plus(c.una, at), c.max) { break }
+        let sent = send(mut c, l, now, at, n, mut to)
+        at = at + sent
+        c.nxt = plus(c.una, at)
+        c.probe_at = NEVER
+        c.probes = 0
+        arm(mut c, l, now)
+    }
+    if at == 0 && total > 0 {
+        if c.probe_at == NEVER {
+            c.probe_at = now + c.rto
+            c.probes = 0
+            c.probed = now
+        }
+    } else {
+        c.probe_at = NEVER
+    }
+    if c.ack_now { send_ack(mut c, l, mut to) }
+}

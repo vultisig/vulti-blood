@@ -1,0 +1,172 @@
+// Hostile input: segments of any kind, most of them close to what a connection expects, into connections in every
+// state, with the caller doing things and the clock running. After each step the connection must still make sense, and
+// nothing may be kept beyond the bounds. A trap ends the program.
+namespace tcp6
+
+priv const HERE: [u8; 16] = [0xfd, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+priv const THERE: [u8; 16] = [0xfd, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]
+
+/// How it went: segments given, packets that came out, times a segment met a connection in each state, and in
+/// `wrong` the first thing that did not hold (0: all did).
+pub struct Fuzzed { given: u64, out: u64, met: [u64; 10], wrong: u64, most: u64 }
+
+pub fn fuzz(seed: u64, worlds: u64) -> Fuzzed needs { std.sys.Random } fails { std.os.Errno } {
+    let r = std.rand.seeded(seed)
+    let f = Fuzzed { given: 0, out: 0, met: [0; 10], wrong: 0, most: 0 }
+    for _k in 0..worlds {
+        if f.wrong != 0 { return f }
+        world(mut r, mut f)?
+    }
+    f
+}
+
+priv fn world(mut r: std.rand.Rng, mut f: Fuzzed) needs { std.sys.Random } fails { std.os.Errno } {
+    let o = Options {
+        receive_buffer: 4096u64 << r.below(5), send_buffer: 4096u64 << r.below(5), backlog: 1 + r.below(4), connections: 1 + r.below(6),
+    }
+    let bound = o.connections + 2
+    let s = Stack.new(HERE, o)?
+    let each = s.l.receive + s.send_buffer + MAX_PIECES * 8
+    s.listen(80)
+    let now = r.below(1u64 << 40)
+    let ids: Vec<Id> = []
+    // The peer's side of it: where the port below started.
+    for _k in 0..2 { if r.below(2) == 0 { ids.push(s.connect(THERE, 80, now)) } }
+    let buf = std.bytes.Bytes.new()
+    for _step in 0..20 + r.below(200) {
+        match r.below(20) {
+            0 => now = now + r.below(100),
+            1 => if s.next() is .Some(t) { now = std.num.max(now, t) },
+            2 => if s.accept(80) is .Some(id) { ids.push(id) },
+            3 | 4 => if ids.len() > 0 {
+                let id = ids[r.below(ids.len())]
+                let _ = s.write(id, [0u8; 5000][..r.below(5000)])
+            },
+            5 => if ids.len() > 0 {
+                buf.clear()
+                let id = ids[r.below(ids.len())]
+                let _ = s.read(id, mut buf, r.below(8000))
+            },
+            6 => if ids.len() > 0 {
+                let id = ids[r.below(ids.len())]
+                match r.below(4) { 0 => s.abort(id), 1 => s.release(id), _ => s.close_write(id) }
+            },
+            7 => if ids.len() < 2 { ids.push(s.connect(THERE, 80, now)) },
+            _ => {
+                let p = hostile(mut r, s, mut f)
+                f.given = f.given + 1
+                s.receive(p, now)
+            },
+        }
+        if r.below(3) > 0 {
+            for p in s.poll(now) {
+                f.out = f.out + 1
+                // To whom it says it is for: damage can add up to a right checksum and another sender.
+                let to: [u8; 16] = [0; 16]
+                let _ = std.slice.copy_bytes(mut to, p[24..40])
+                if p.len() > 1280 || parse(p, to).is_none() { f.wrong = 1 }
+            }
+        }
+        let size = s.memory()
+        f.most = std.num.max(f.most, size)
+        let waiting: u64 = 0
+        for p in s.ready { waiting = waiting + p.len() }
+        if size - waiting > bound * each || s.ready.len() > MAX_READY { f.wrong = 2 }
+        for i in 0..s.conns.len() { if s.live[i] && f.wrong == 0 { f.wrong = sense(s, s.conns[i]) } }
+    }
+    s.close()
+}
+
+/// What must hold of a connection at any time; 0 if it does.
+priv fn sense(s: Stack, c: Conn) -> u64 {
+    if before(c.nxt, c.una) || before(c.max, c.nxt) { return 10 }
+    if c.phase is .Synced && past(c.max, c.una) > c.out.len + 1 { return 11 }
+    if c.inn.len > s.l.receive || c.out.len > s.send_buffer { return 12 }
+    if c.phase is .Synced && before(c.edge, c.rnxt) { return 13 }
+    if c.phase is .Synced && c.inn.len + past(c.edge, c.rnxt) > s.l.receive + 1 { return 14 }
+    let at = c.rnxt
+    for p in c.pieces {
+        if !before(at, p.from) || !before(p.from, p.to) || before(c.edge, p.to) { return 15 }
+        at = p.to
+    }
+    if c.pieces.len() > MAX_PIECES { return 19 }
+    if c.phase is .Synced && (c.cwnd < c.mss || c.mss < LEAST_MSS || c.mss > MSS) { return 16 }
+    if c.phase is .Synced && c.nxt != c.una && c.resend_at == NEVER { return 17 }
+    // Something to send, and nothing that would ever send it.
+    if c.phase is .Synced && c.out.len > 0 && due(c) == NEVER { return 18 }
+    0
+}
+
+priv fn near(mut r: std.rand.Rng, x: u32, spread: u64) -> u32 {
+    match r.below(6) {
+        0 => r.next().to_u32(),
+        1 => x.wrapping_add(r.below(spread + 1).to_u32()),
+        2 => x.wrapping_sub(r.below(spread + 1).to_u32()),
+        _ => x,
+    }
+}
+
+/// A packet, most likely for a connection there is.
+priv fn hostile(mut r: std.rand.Rng, s: Stack, mut f: Fuzzed) -> Vec<u8> {
+    let h = Header { src: THERE, dst: HERE, src_port: (r.below(4) + 1).to_u16(), dst_port: 80, seq: r.next().to_u32(), ack: r.next().to_u32(), flags: 0, window: r.next().to_u16() }
+    let which = r.below(s.conns.len() + 1)
+    let known = false
+    let place: u64 = 0
+    if which < s.conns.len() && s.live[which] {
+        let c = s.conns[which]
+        known = true
+        h.src_port = c.peer_port
+        h.dst_port = c.port
+        h.seq = near(mut r, match r.below(4) { 0 => c.edge, 1 => plus(c.rnxt, r.below(5000)), _ => c.rnxt }, 1500)
+        h.ack = near(mut r, match r.below(3) { 0 => c.una, 1 => c.nxt, _ => c.max }, 3000)
+        // For a dial there is no number of the peer's yet, for an answer the one before counts.
+        place = match c.phase {
+            .Dialling => 0,
+            .Answering => 1,
+            .Synced => match (c.fin_wanted, c.peer_fin, c.fin_acked) {
+                (false, false, _) => 2,
+                (true, false, false) => 3,
+                (_, false, true) => 4,
+                (false, true, _) => 5,
+                (true, true, _) => 6,
+            },
+            .TimeWait => 7,
+            .Dead => 8,
+        }
+    } else {
+        place = 9
+    }
+    f.met[place] = f.met[place] + 1
+    h.flags = match r.below(12) {
+        0 => r.next().to_u8(),
+        1 => SYN,
+        2 => SYN | ACK,
+        3 => if r.below(4) == 0 { RST } else { ACK },
+        4 | 5 => FIN | ACK,
+        _ => ACK,
+    }
+    if known && place < 2 && r.below(2) == 0 {
+        h.flags = if place == 0 { SYN | ACK } else { ACK }
+        h.ack = s.conns[which].max
+        if place == 1 { h.seq = s.conns[which].rnxt }
+    }
+    if r.below(3) > 0 { h.window = 60000 }
+    if r.below(8) == 0 { h.window = 0 }
+    let options: Vec<u8> = []
+    if r.below(3) == 0 {
+        for _k in 0..4 * r.below(11) { options.push_byte(if r.below(2) == 0 { r.below(6).to_u8() } else { r.next().to_u8() }) }
+    } else if h.flags & SYN != 0 {
+        options = [2, 4, (r.below(6)).to_u8(), r.next().to_u8(), 1, 3, 3, r.below(16).to_u8()]
+    }
+    let n = match r.below(6) { 0 => r.below(3), 1 => 1220, 2 => r.below(1221), 3 => r.below(9000), _ => 0 }
+    let p = build(h, options, [7u8; 9000][..n], [])
+    // Damaged, or cut short.
+    if r.below(20) == 0 {
+        for _k in 0..1 + r.below(4) {
+            let at = r.below(std.num.min(p.len(), 80))
+            p[at] = r.next().to_u8()
+        }
+    }
+    if r.below(50) == 0 { p.truncate(r.below(p.len())) }
+    p
+}

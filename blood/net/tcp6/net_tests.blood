@@ -1,0 +1,49 @@
+// Whole connections over the network of sim.blood.
+namespace tcp6.net_tests
+
+fn go(f: tcp6.sim.Faults, seed: u64, size: u64) -> tcp6.sim.Outcome {
+    provide { std.sys.Random.Fixed } { try { tcp6.sim.transfer(f, seed, size, tcp6.Options {}, tcp6.Options {})? } catch { std.os.Errno { .. } => tcp6.sim.Outcome { ok: false, ms: 0, sent: 0, dropped: 0, got: (0, 0), a: .Gone, b: .Gone } } }
+}
+
+test "1 MiB each way at once, nothing lost" {
+    for d in [0u64, 1, 50, 200] {
+        let o = go(tcp6.sim.Faults { delay_ms: d }, 1, 1_048_576)
+        assert o.ok && o.dropped == 0
+    }
+}
+
+test "1 MiB each way with loss, order and copies" {
+    for loss in [10u64, 50, 200] {
+        for d in [1u64, 50, 200] {
+            let o = go(tcp6.sim.Faults { loss, twice: 20, late: 50, delay_ms: d }, loss + d, 1_048_576)
+                assert o.ok
+        }
+    }
+}
+
+test "a relay that keeps 32 packets" {
+    for d in [1u64, 50, 200] {
+        let o = go(tcp6.sim.Faults { delay_ms: d, queue: 32, per_ms: 10 }, d, 1_048_576)
+        assert o.ok
+    }
+}
+
+test "bits turned on the way" {
+    for d in [1u64, 50] { assert go(tcp6.sim.Faults { delay_ms: d, damaged: 50 }, d, 1_048_576).ok }
+}
+
+test "small buffers, and one side with nothing to say" {
+    let small = tcp6.Options { receive_buffer: 4096, send_buffer: 4096 }
+    provide { std.sys.Random.Fixed } {
+        assert tcp6.sim.transfer(tcp6.sim.Faults { delay_ms: 5, loss: 20 }, 3, 200_000, small, tcp6.Options {})?.ok
+        assert tcp6.sim.transfer(tcp6.sim.Faults { delay_ms: 5, loss: 20 }, 4, 200_000, tcp6.Options {}, small)?.ok
+        assert tcp6.sim.transfer(tcp6.sim.Faults { delay_ms: 5, loss: 20 }, 5, 0, small, small)?.ok
+    }
+}
+
+test "small buffers both sides, many seeds" {
+    provide { std.sys.Random.Fixed } {
+        let small = tcp6.Options { receive_buffer: 4096, send_buffer: 4096 }
+        for seed in 0..60 { assert tcp6.sim.transfer(tcp6.sim.Faults { delay_ms: 20, loss: 50, late: 50 }, seed, 60_000, small, small)?.ok }
+    }
+}

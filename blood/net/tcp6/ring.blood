@@ -1,0 +1,45 @@
+// Bytes in a circle, kept up to a limit of the caller's. It grows by doubling and holds nothing until used.
+namespace tcp6
+
+priv struct Ring { buf: Vec<u8>, head: u64, len: u64 }
+
+priv fn ring() -> Ring { Ring { buf: [], head: 0, len: 0 } }
+
+/// Room for `n` bytes from the front, those beyond `len` kept too.
+priv fn ring_room(mut r: Ring, n: u64) {
+    let cap = r.buf.len()
+    if n <= cap { return }
+    let to = std.num.max(cap, 2048)
+    while to < n { to = to * 2 }
+    let b: Vec<u8> = Vec.with_capacity<u8>(to)
+    b.push_bytes(r.buf[r.head..])
+    b.push_bytes(r.buf[..r.head])
+    b.resize_u8(to, 0)
+    r.buf = b
+    r.head = 0
+}
+
+/// Writes `d` at `at` bytes from the front; `len` stays.
+priv fn ring_put(mut r: Ring, at: u64, d: [u8]) {
+    if d.len() == 0 { return }
+    ring_room(mut r, at + d.len())
+    let cap = r.buf.len()
+    let p = (r.head + at) & (cap - 1)
+    let first = std.num.min(d.len(), cap - p)
+    r.buf.copy_from_slice(p, d, 0, first)
+    if first < d.len() { r.buf.copy_from_slice(0, d, first, d.len() - first) }
+}
+
+/// Where `n` bytes from `at` lie: the first piece's start and length. The rest is at 0.
+priv fn ring_at(r: Ring, at: u64, n: u64) -> (u64, u64) {
+    let cap = r.buf.len()
+    if n == 0 || cap == 0 { return (0, 0) }
+    let p = (r.head + at) & (cap - 1)
+    (p, std.num.min(n, cap - p))
+}
+
+priv fn ring_drop(mut r: Ring, n: u64) {
+    if n == 0 { return }
+    r.head = (r.head + n) & (r.buf.len() - 1)
+    r.len = r.len - n
+}

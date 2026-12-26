@@ -1,0 +1,193 @@
+// Two stacks and a bad network between them, with a clock and dice of its own: the same seed gives the same run. For
+// tests and for the harness (../../../checks/net/tcp6).
+namespace tcp6.sim
+
+@derive(Copy, Eq, Show)
+pub struct Faults {
+    /// Of 1000 packets, how many are lost, come twice, come later than they should.
+    loss: u64 = 0,
+    twice: u64 = 0,
+    late: u64 = 0,
+    /// Of 1000, how many have one bit turned: the checksum finds those.
+    damaged: u64 = 0,
+    delay_ms: u64 = 0,
+    /// Packets that wait in the relay before the next is dropped; it passes on `per_ms`. 0: no relay.
+    queue: u64 = 0,
+    per_ms: u64 = 10,
+}
+
+priv struct Flying { at: u64, bytes: Vec<u8> }
+
+/// One direction.
+priv struct Wire { flying: Vec<Flying>, free_us: u64, sent: u64, dropped: u64 }
+
+pub struct Net {
+    a: tcp6.Stack,
+    b: tcp6.Stack,
+    now: u64,
+    faults: Faults,
+    rng: std.rand.Rng,
+    priv ab: Wire,
+    priv ba: Wire,
+}
+
+pub const A: [u8; 16] = [0xfd, 0x7a, 0x11, 0x5c, 0xa1, 0xe0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+pub const B: [u8; 16] = [0xfd, 0x7a, 0x11, 0x5c, 0xa1, 0xe0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+
+pub fn Net.new(faults: Faults, seed: u64, a: tcp6.Options, b: tcp6.Options) -> Net needs { std.sys.Random } fails { std.os.Errno } {
+    Net {
+        a: tcp6.Stack.new(A, a)?, b: tcp6.Stack.new(B, b)?, now: 1_000_000, faults, rng: std.rand.seeded(seed),
+        ab: wire(), ba: wire(),
+    }
+}
+
+priv fn wire() -> Wire { Wire { flying: [], free_us: 0, sent: 0, dropped: 0 } }
+
+/// Packets sent and lost, both ways.
+pub fn Net.counts(n: Net) -> (u64, u64) { (n.ab.sent + n.ba.sent, n.ab.dropped + n.ba.dropped) }
+
+priv fn throw(mut w: Wire, f: Faults, mut r: std.rand.Rng, now: u64, move bytes: Vec<u8>) {
+    w.sent = w.sent + 1
+    let at = now + f.delay_ms
+    if f.queue > 0 {
+        let us = 1000 / f.per_ms
+        let free = std.num.max(w.free_us, now * 1000)
+        if (free - now * 1000) / us >= f.queue {
+            w.dropped = w.dropped + 1
+            return
+        }
+        w.free_us = free + us
+        at = w.free_us / 1000 + f.delay_ms
+    }
+    if r.below(1000) < f.loss {
+        w.dropped = w.dropped + 1
+        return
+    }
+    if r.below(1000) < f.damaged {
+        let k = r.below(bytes.len() * 8)
+        bytes[k / 8] = bytes[k / 8] ^ (1u8 << (k % 8).to_u8())
+    }
+    if r.below(1000) < f.late { at = at + 1 + r.below(f.delay_ms / 2 + 10) }
+    if r.below(1000) < f.twice { land(mut w, at + r.below(5), bytes.clone()) }
+    land(mut w, at, bytes)
+}
+
+priv fn land(mut w: Wire, at: u64, move bytes: Vec<u8>) {
+    let i = w.flying.len()
+    while i > 0 && w.flying[i - 1].at > at { i = i - 1 }
+    if i == w.flying.len() { w.flying.push(Flying { at, bytes }) } else { try { w.flying.insert(i, Flying { at, bytes })? } catch { std.NotFound { .. } => {} } }
+}
+
+priv fn deliver(mut w: Wire, now: u64, mut to: tcp6.Stack) {
+    let n: u64 = 0
+    while n < w.flying.len() && w.flying[n].at <= now {
+        to.receive(w.flying[n].bytes, now)
+        n = n + 1
+    }
+    if n == 0 { return }
+    let rest: Vec<Flying> = []
+    let i: u64 = 0
+    for f in move std.mem.replace(mut w.flying, []) {
+        if i >= n { rest.push(f) }
+        i = i + 1
+    }
+    w.flying = rest
+}
+
+/// Everything due now, sent and delivered. The callers act between two of these.
+pub fn Net.step(mut n: Net) {
+    deliver(mut n.ab, n.now, mut n.b)
+    deliver(mut n.ba, n.now, mut n.a)
+    for p in move n.a.poll(n.now) { throw(mut n.ab, n.faults, mut n.rng, n.now, p) }
+    for p in move n.b.poll(n.now) { throw(mut n.ba, n.faults, mut n.rng, n.now, p) }
+}
+
+/// On to when something happens; false if nothing ever will.
+pub fn Net.advance(mut n: Net) -> bool {
+    let at = std.u64.MAX
+    if n.a.next() is .Some(t) { at = std.num.min(at, t) }
+    if n.b.next() is .Some(t) { at = std.num.min(at, t) }
+    if n.ab.flying.len() > 0 { at = std.num.min(at, n.ab.flying[0].at) }
+    if n.ba.flying.len() > 0 { at = std.num.min(at, n.ba.flying[0].at) }
+    if at == std.u64.MAX { return false }
+    n.now = std.num.max(n.now, at)
+    true
+}
+
+/// Lets `ms` go by.
+pub fn Net.run(mut n: Net, ms: u64) {
+    let end = n.now + ms
+    while true {
+        n.step()
+        if !n.advance() || n.now > end { break }
+    }
+    n.now = end
+}
+
+// ---- streams
+
+priv const PERIOD: u64 = 65521
+
+/// The bytes a side sends: `seed`'s, over and over. The period has no factor in common with anything else here.
+pub fn pattern(seed: u64) -> Vec<u8> { std.rand.stream_bytes(seed, PERIOD) }
+
+/// One end of a transfer: writes `todo` bytes and its FIN, reads until the peer's.
+pub struct End { id: tcp6.Id, out: Vec<u8>, inn: Vec<u8>, sent: u64, todo: u64, got: u64, bad: bool, shut: bool, buf: std.bytes.Bytes }
+
+pub fn End.new(id: tcp6.Id, out: u64, inn: u64, todo: u64) -> End {
+    End { id, out: pattern(out), inn: pattern(inn), sent: 0, todo, got: 0, bad: false, shut: false, buf: std.bytes.Bytes.new() }
+}
+
+/// Writes what fits and reads what is there, at most `most` bytes.
+pub fn End.act(mut e: End, mut s: tcp6.Stack, most: u64) {
+    while e.sent < e.todo {
+        let at = e.sent % PERIOD
+        let n = std.num.min(PERIOD - at, e.todo - e.sent)
+        let took = s.write(e.id, e.out[at..at + n])
+        e.sent = e.sent + took
+        if took < n { break }
+    }
+    if e.sent == e.todo && !e.shut {
+        s.close_write(e.id)
+        e.shut = true
+    }
+    e.buf.clear()
+    let n = s.read(e.id, mut e.buf, most)
+    let done: u64 = 0
+    while done < n {
+        let at = (e.got + done) % PERIOD
+        let k = std.num.min(PERIOD - at, n - done)
+        if !std.bytes.eq(e.inn[at..at + k], e.buf.view_range(done, done + k)) { e.bad = true }
+        done = done + k
+    }
+    e.got = e.got + n
+}
+
+@derive(Copy, Eq, Show)
+pub struct Outcome { ok: bool, ms: u64, sent: u64, dropped: u64, got: (u64, u64), a: tcp6.State, b: tcp6.State }
+
+/// `size` bytes each way at once on one connection, checked, to the end of both sides.
+pub fn transfer(faults: Faults, seed: u64, size: u64, a: tcp6.Options, b: tcp6.Options) -> Outcome needs { std.sys.Random } fails { std.os.Errno } {
+    let n = Net.new(faults, seed, a, b)?
+    n.b.listen(47823)
+    let start = n.now
+    let x = End.new(n.a.connect(B, 47823, n.now), seed + 1, seed + 2, size)
+    let y: Vec<End> = []
+    while true {
+        n.step()
+        if n.b.accept(47823) is .Some(id) { y.push(End.new(id, seed + 2, seed + 1, size)) }
+        x.act(mut n.a, std.u64.MAX)
+        for e in mut y { e.act(mut n.b, std.u64.MAX) }
+        if n.now - start > 100_000_000 || !n.advance() { break }
+    }
+    let (sent, dropped) = n.counts()
+    let ok = false
+    let got: (u64, u64) = (0, x.got)
+    let other: tcp6.State = .Gone
+    for e in y {
+        got = (e.got, x.got)
+        other = n.b.state(e.id)
+        ok = y.len() == 1 && !x.bad && !e.bad && x.got == size && e.got == size && n.a.state(x.id) == .Closed && n.b.state(e.id) == .Closed
+    }
+    Outcome { ok, ms: n.now - start, sent, dropped, got, a: n.a.state(x.id), b: other }
+}
