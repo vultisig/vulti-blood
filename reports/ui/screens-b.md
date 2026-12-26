@@ -26,7 +26,7 @@
 |---|---|
 | Our tests | 61 of 61: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 16, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5, `tests/activity_tests.blood` 2 |
 | All fast tests of the app | all, by `push.sh`, on what was pushed |
-| Broken copies, `tests/items_broken.sh` | 87 of 87 caught: 72 on toolkit `99d90ee5`, 4 of the activity on `76892265`, the 11 of the generator, the photos and of a refused save on `feb62262`. One more was dropped: a sheet too wide for the window, which the shared sheet now prevents by itself |
+| Broken copies, `tests/items_broken.sh` | 88 of 88 caught: 72 on toolkit `99d90ee5`, 5 of the activity on `76892265`, the 11 of the generator, the photos and of a refused save on `feb62262`. One more was dropped: a sheet too wide for the window, which the shared sheet now prevents by itself |
 | `words.py` | none of ours is in no table |
 
 Three broken copies of the items were missed at first; the tests now look for what they break.
@@ -117,7 +117,7 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 
 - The page shows the last 100 events, the core's lines and a member's asks (LoginAsks.swift 644-656), each with its device and time.
 - **What is done while locked** is group D's (`core/lockbox.blood`): the box, always of one size and sealed to the vault, and what an unlock takes out of it. Added here: a copy of what Get found, which goes to Recent; an unlock with another
-  device, with its name; and the decoy's part. The decoy has as many records as the vault and sees only the lookups of logins it shows (VaultOps.swift 40-75). A save takes 1 ms longer for it (12 against 11, 300 logins).
+  device, with its name; and the decoy's part. The decoy has as many records as the vault and sees only the lookups of logins it shows (VaultOps.swift 40-75). It is kept only when the events or an entry it shows changed; then a save takes 1 ms longer (12 against 11, 300 logins).
 - **In part:** not written yet, for want of their screens or in other groups: a locked add or edit, a code given while locked, a device added, "Decoy now shows N logins"; `app.lockbox.record` and `app.shares.note` are there for them.
   The locked home does not yet put a login first that was copied since the lock. Times are in UTC until the system's time zone is joined.
 

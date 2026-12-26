@@ -86,3 +86,4 @@ activity: the box never learns the decoy~app/core/session.blood~/app.lockbox.sho
 activity: an unlock is noted at each change~app/groups/items.blood~s/{ s.items.noted = s.open.unlocked; /{ /~an unlock with another device
 activity: an unlock that led to no link is noted~app/screens/activity.blood~s/ || s.flow.turn != .Linked || s.flow.peer == 0//~an unlock with another device
 activity: a card counts as a login used~app/groups/items.blood~s/    if !all\[n\].kind.is_empty() .*//~an unlock with another device
+activity: the decoy is not told of a change~app/core/session.blood~s/ ${e.updated_at} ${e.deleted}//~the decoy sees

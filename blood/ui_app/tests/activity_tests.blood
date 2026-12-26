@@ -37,6 +37,14 @@ test "the decoy sees the lookups of logins it shows, and no other; the open vaul
         let t = std.text.from_utf8_lossy(seen)
         assert t.contains("amber.example") && !t.contains("copper.example")
         assert app.lockbox.take(mut o, T0 + 100) && kinds(o) == "get:copper.example,get:amber.example"
+        // Its password changes: the decoy goes on seeing it. No longer shown there: it does not see the next one.
+        let k = o.at(e.id) ?? { assert false; return }
+        let next = o.contents.entries[k].clone()
+        next.password = "New-7!pass"
+        o.save(next, T0 + 200)?
+        app.fill.note("get", "amber.example", [found("amber.example", "ada@mail.example", "New-7!pass")], T0 + 210)
+        let again = app.lockbox.read(session, 1) ?? { assert false; return }
+        assert std.bytes.load_u32_le(again, 0) == 2
         app.call.end(session)
         app.call.end(v)
         o.end()
