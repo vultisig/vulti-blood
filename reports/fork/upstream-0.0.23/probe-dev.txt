@@ -1,0 +1,35 @@
+== dev: blood 0.0.23 (#f82e3366, store vintage #ce5d0f30)
+attribute 'none': builds
+attribute '@constant_time': [load] rejected not_built_yet: construct: malformed (lib.blood) at lib.blood:2:1
+attribute '@scrub': [load] rejected not_built_yet: construct: malformed (lib.blood) at lib.blood:2:1
+--emit ir: error: package.blood has no `entry:` field; pass an entry (`blood build <entry>`) or add `entry: "attrs.main"` to package.blood 
+--emit ir --opt 3: build: --emit-ir exports plain bootstrap IR and cannot combine with --opt 
+--emit staticlib,ir: build wants exe, dylib, cdylib, staticlib or ir, not 'staticlib,ir' 
+--emit staticlib,ir --opt 3: build wants exe, dylib, cdylib, staticlib or ir, not 'staticlib,ir' 
+--emit cdylib,ir: build wants exe, dylib, cdylib, staticlib or ir, not 'cdylib,ir' 
+staticlib linux-arm64: built, 22 members
+staticlib windows-x64: no: error: --staticlib is supported for arm64 Apple and Linux ELF targets only; 'x86_64-pc-windows-msvc' is not supported
+staticlib windows-arm64: no: error: --staticlib is supported for arm64 Apple and Linux ELF targets only; 'aarch64-pc-windows-msvc' is not supported
+staticlib android-arm64: no: error: --staticlib is supported for arm64 Apple and Linux ELF targets only; 'aarch64-unknown-linux-android28' is not supported
+staticlib macos-x64: no: error: --staticlib supports Blood's arm64 Apple slices only (macos-arm64, ios-arm64, ios-sim-arm64, maccatalyst-arm64, tvos-arm64, tvos-sim-arm64, visionos-arm64, visionos-sim-arm64, watchos-arm64, wa
+staticlib arm64_32-apple-watchos: no: error: arm64_32 (ILP32 watchOS) is not supported: Apple app slices are arm64 LP64 only
+archiver a staticlib build starts: execve("/usr/bin/llvm-ar-18" (none if empty)
+wipe helper, libllvm: wc_plain calls it 0, wc_slice 0, wc_kept 5
+conditional jumps, libllvm: loop_mask 2 (opaque 1), carry_chain 4 (opaque 3)
+  m2b_pick 1 (opaque 1)
+wipe helper, clang: wc_plain calls it 0, wc_slice 0, wc_kept 5
+conditional jumps, clang: loop_mask 2 (opaque 1), carry_chain 4 (opaque 3)
+  m2b_pick 1 (opaque 1)
+cdylib by BLOOD_RELEASE_CC: same file, the variable is ignored
+Secret at a trap: no trap (code 0): 0 copies; trapped (code 4): 1 copies; control: 0
+small gaps:
+  wide: refused: [load] rejected unbound_name: u128 (lib.blood) at lib.blood:2:13
+  arrlen: refused: [load] rejected syntax_error: expected a written-out number as the array's length, as in `[u8; 4]` or `[0; 4]`; for any other length, use a `Vec` (`Vec.filled(n, x)`, whe
+  arrgen: refused: [load] rejected syntax_error: `const` is a keyword; use `r#const` to name it (lib.blood) at lib.blood:2:14
+  trycatch: refused: [check] rejected type_mismatch: `try` without `catch` makes a `std.Result`: write `try { ...? } catch { trycatch.E.Bad => ... }`, or change the expected type to `std.Resu
+  trycatch2: refused: [check] rejected unsupported_pattern: a `catch` arm must name its error type (e.g. `Error.Bad`), not a bare or leading-dot variant (trycatch2.f) at lib.blood:4:27 (expr 0
+  privsame: ACCEPTED
+  xchacha: refused: [load] rejected unbound_name: std.crypto.xchacha20_poly1305_seal is not bound; did you mean std.crypto.chacha20_poly1305_seal? (lib.blood) at lib.blood:2:30
+(run apart, after that line of the probe was corrected)
+small helpers in a chain, libllvm: 5 calls to row and add_row, 4 bodies
+small helpers in a chain, clang: 5 calls to row and add_row, 4 bodies

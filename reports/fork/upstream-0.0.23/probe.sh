@@ -19,6 +19,6 @@ for cc in libllvm clang; do export BLOOD_RELEASE_CC=$cc
  bld $W/mask-branches --emit cdylib -o $W/m-$cc.so; done
 echo "cdylib by BLOOD_RELEASE_CC: $(cmp -s $W/m-libllvm.so $W/m-clang.so && echo 'same file, the variable is ignored' || echo 'two files, the variable works')"; unset BLOOD_RELEASE_CC
 bld $W/probes/trap --emit staticlib -o $W/tr.a; clang -O1 $W/probes/trap/host.c $W/tr.a -lm -lpthread -ldl -o $W/tr 2>&1 | grep -m2 error; echo "Secret at a trap: $($W/tr 2>/dev/null)"
-# blood/shares as it was before e9f45fc wrote the helpers out by hand: are small helpers of a deep chain inlined?
-(cd ../../.. && git archive e9f45fc^ blood/shares 2>/dev/null) | tar x -C $W; if [ -d $W/blood/shares ]; then (cd $W/blood/shares && $B build . --release --symbols --emit staticlib -o $W/sh.a >/dev/null 2>&1); echo "blood/shares at e9f45fc^: calls to row and add_row $(objdump -dr --no-show-raw-insn $W/sh.a | grep -cE 'R_X86_64_PLT32.*\.(row|add_row)\$')"; fi
+# blood/actlog at 1501a750, before the P-384 product was written out by hand: are small helpers of a deep chain inlined? (Names must exist: a count beside no symbols says nothing.)
+(cd ../../.. && git archive 1501a750 blood/actlog) | tar x -C $W; (cd $W/blood/actlog; for cc in libllvm clang; do rm -f $W/al.a; BLOOD_RELEASE_CC=$cc $B build . --release --symbols --emit staticlib -o $W/al.a >/dev/null 2>&1; echo "small helpers in a chain, $cc: $([ -f $W/al.a ] && echo "$(objdump -dr --no-show-raw-insn $W/al.a | grep -cE 'R_X86_64_P[A-Z0-9]*.*[._](row|add_row)\$') calls to row and add_row, $(nm $W/al.a 2>/dev/null | grep -cE ' [tT] .*[._](row|add_row)\$') bodies" || echo 'does not build')"; done)
 echo "small gaps:"; . $W/probes/misc/run.sh

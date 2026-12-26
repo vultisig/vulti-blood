@@ -3,8 +3,9 @@
 Nothing here ships. The report will be `../upstream-0.0.23.md`; it is not written yet.
 
 - `use.sh`: picks one compiler, each with its own cache. `probe.sh <compiler>`: what it covers of what our fork carries.
-- `probe-22.txt`, `probe-23rel.txt`: its output on stock 0.0.22 and on upstream's own 0.0.23 binary. Made before the
-  probe of small inlined helpers was added, so neither has that line. dev HEAD has not been probed.
+- `probe-22.txt`, `probe-23rel.txt`, `probe-dev.txt`: its output on stock 0.0.22, on upstream's own 0.0.23 binary, and on
+  upstream's dev at 20de4302 (built here, `--dev`, sha256 aae778d9ec679c7b). The first two were made before the probe of small
+  inlined helpers; run apart, both give 4 calls and 3 bodies on each back end, against dev's 5 and 4: none of the three inlines them.
 - `count.py`: sums the comparisons and mismatches a harness's log prints.
 - `ports-23rel.txt`: every package under `blood/` as a plain static archive with upstream's 0.0.23 binary. 38 build
   unchanged. One is refused for its source: `code_import` (a new borrow check). The UI scouts want their lock file's
