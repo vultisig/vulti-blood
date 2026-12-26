@@ -1,0 +1,324 @@
+// The handshake, Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s, message by message
+// (whitepaper section 5.4; wireguard-go device/noise-protocol.go and
+// cookie.go). Private to the package: the ephemeral key and the index come in
+// here as arguments, and only tunnel.blood calls it, with random ones.
+//
+// X25519, ChaCha20-Poly1305 and BLAKE2s are std.crypto's; XChaCha20-Poly1305,
+// for a cookie, is ../../xchacha.
+namespace wireguard
+
+const CONSTRUCTION: str = "Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s"
+const IDENTIFIER: str = "WireGuard v1 zx2c4 Jason@zx2c4.com"
+
+const INITIATION: u32 = 1
+const RESPONSE: u32 = 2
+const COOKIE: u32 = 3
+const TRANSPORT: u32 = 4
+const INITIATION_LEN: u64 = 148
+const RESPONSE_LEN: u64 = 92
+const COOKIE_LEN: u64 = 64
+
+const NO_NONCE: [u8; 12] = [0; 12]
+
+/// What a handshake has so far: the hash of all said, and the chaining key.
+struct Chain { hash: [u8; 32], key: [u8; 32] }
+
+/// Everything secret except the session keys. It lives on the heap, in one
+/// place, so that moving a `Tunnel` copies none of it.
+struct Keys {
+    private: [u8; 32],
+    psk: [u8; 32],
+    /// X25519(private, peer), the same in every handshake.
+    both: [u8; 32],
+    /// The ephemeral private key of the handshake under way.
+    ephemeral: [u8; 32],
+    chain: Chain,
+    /// A message being checked works here: a bad one leaves `chain` alone.
+    trial: Chain,
+    cookie: [u8; 16],
+    // From here on nothing is secret.
+    own: [u8; 32],
+    peer: [u8; 32],
+    /// The other's ephemeral key.
+    theirs: [u8; 32],
+    /// Where a handshake starts: H(construction), and that hashed with the
+    /// identifier and the responder's key, for each side as responder.
+    first_key: [u8; 32],
+    to_peer: [u8; 32],
+    to_own: [u8; 32],
+    /// The keys of mac1 on what goes out and what comes in, and that of the
+    /// cookies the peer sends.
+    mac_out: [u8; 32],
+    mac_in: [u8; 32],
+    cookie_key: [u8; 32],
+    last_mac: [u8; 16],
+}
+
+fn Chain.zero() -> Chain { Chain { hash: [0; 32], key: [0; 32] } }
+
+fn Chain.wipe(mut c: Chain) {
+    std.mem.volatile_zero(mut c.hash)
+    std.mem.volatile_zero(mut c.key)
+}
+
+fn Chain.mix_hash(mut c: Chain, data: [u8]) {
+    let old = c.hash
+    defer std.mem.volatile_zero(mut old)
+    wireguard.hash.hash2(old, data, mut c.hash)
+}
+
+fn Chain.mix_key(mut c: Chain, input: [u8]) {
+    let old = c.key
+    defer std.mem.volatile_zero(mut old)
+    wireguard.hash.kdf1(old, input, mut c.key)
+}
+
+fn Chain.mix_key2(mut c: Chain, input: [u8], mut key: [u8; 32]) {
+    let old = c.key
+    defer std.mem.volatile_zero(mut old)
+    wireguard.hash.kdf2(old, input, mut c.key, mut key)
+}
+
+fn Chain.mix_psk(mut c: Chain, psk: [u8; 32], mut key: [u8; 32]) {
+    let old = c.key
+    defer std.mem.volatile_zero(mut old)
+    let tau: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut tau)
+    wireguard.hash.kdf3(old, psk, mut c.key, mut tau, mut key)
+    c.mix_hash(tau)
+}
+
+/// X25519; false, with `out` zero, for the all-zero result.
+fn shared(private: [u8; 32], public: [u8; 32], mut out: [u8; 32]) -> bool {
+    let good = try {
+        std.crypto.x25519_shared_into(private, public, mut out)?
+        true
+    } catch { std.crypto.X25519Error.LowOrderPoint => false }
+    good && scrub(1) == 0
+}
+
+/// Clears the stack below the caller. std's `x25519` wipes what it works
+/// with, but leaves its result there (checks/net/wireguard/ct finds it).
+/// Gives 0: a function without a result would be left out by the compiler.
+@inline(never)
+fn scrub(fill: u8) -> u8 {
+    let a: [u8; 2048] = [fill.black_box(); 2048]
+    std.mem.volatile_zero(mut a)
+    a[1024].black_box()
+}
+
+/// Seals into `out`, 16 bytes longer than `plain`, under a key used once.
+fn seal_once(key: [u8; 32], ad: [u8], plain: [u8], mut out: [u8]) {
+    // The longest is 32 bytes: nothing can fail.
+    try { std.crypto.chacha20_poly1305_seal_into(key, NO_NONCE, ad, plain, mut out)? } catch { std.crypto.AeadSealError.InputTooLong => {} }
+}
+
+fn open_once(key: [u8; 32], ad: [u8], sealed: [u8], mut out: [u8]) -> bool {
+    try {
+        std.crypto.chacha20_poly1305_open_into(key, NO_NONCE, ad, sealed, mut out)?
+        true
+    } catch { std.crypto.AeadOpenError.BadTag | std.crypto.AeadOpenError.InputTooLong => false }
+}
+
+fn key_at(d: [u8], at: u64) -> [u8; 32] {
+    let k: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut k, d[at..at + 32])
+    k
+}
+
+fn u32_at(d: [u8], at: u64) -> u32 { std.bytes.load_u32_le(d, at) }
+
+fn Keys.zero() -> Keys {
+    Keys {
+        private: [0; 32], psk: [0; 32], both: [0; 32], ephemeral: [0; 32], chain: Chain.zero(), trial: Chain.zero(),
+        cookie: [0; 16], own: [0; 32], peer: [0; 32], theirs: [0; 32], first_key: [0; 32], to_peer: [0; 32], to_own: [0; 32],
+        mac_out: [0; 32], mac_in: [0; 32], cookie_key: [0; 32], last_mac: [0; 16],
+    }
+}
+
+/// Fills in what does not change. False when the peer's key gives the
+/// all-zero secret.
+fn Keys.start(mut k: Keys, private: [u8; 32], peer: [u8; 32], psk: [u8; 32]) -> bool {
+    let _ = std.slice.copy_bytes(mut k.private, private)
+    let _ = std.slice.copy_bytes(mut k.psk, psk)
+    k.peer = peer
+    k.own = std.crypto.x25519_public(k.private)
+    if !shared(k.private, k.peer, mut k.both) { return false }
+    wireguard.hash.hash2(CONSTRUCTION, "", mut k.first_key)
+    let named: [u8; 32] = [0; 32]
+    wireguard.hash.hash2(k.first_key, IDENTIFIER, mut named)
+    wireguard.hash.hash2(named, k.peer, mut k.to_peer)
+    wireguard.hash.hash2(named, k.own, mut k.to_own)
+    wireguard.hash.hash2("mac1----", k.peer, mut k.mac_out)
+    wireguard.hash.hash2("mac1----", k.own, mut k.mac_in)
+    wireguard.hash.hash2("cookie--", k.peer, mut k.cookie_key)
+    true
+}
+
+/// The handshake under way, forgotten.
+fn Keys.forget(mut k: Keys) {
+    std.mem.volatile_zero(mut k.ephemeral)
+    k.chain.wipe()
+    k.trial.wipe()
+}
+
+fn Keys.wipe(mut k: Keys) {
+    k.forget()
+    std.mem.volatile_zero(mut k.private)
+    std.mem.volatile_zero(mut k.psk)
+    std.mem.volatile_zero(mut k.both)
+    std.mem.volatile_zero(mut k.cookie)
+}
+
+/// The first message, without its MACs, into 148 zero bytes. `k.ephemeral`
+/// has been set. Whitepaper 5.4.2.
+fn Keys.initiation(mut k: Keys, index: u32, stamp: [u8; 12], mut m: [u8]) -> bool requires m.len == 148 {
+    k.chain.key = k.first_key
+    k.chain.hash = k.to_peer
+    let public = std.crypto.x25519_public(k.ephemeral)
+    std.bytes.store_u32_le_slice(mut m, 0, INITIATION)
+    std.bytes.store_u32_le_slice(mut m, 4, index)
+    let _ = std.slice.copy_bytes(mut m[8..40], public)
+    k.chain.mix_key(public)
+    k.chain.mix_hash(public)
+    let secret: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut secret)
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    if !shared(k.ephemeral, k.peer, mut secret) { return false }
+    k.chain.mix_key2(secret, mut key)
+    seal_once(key, k.chain.hash, k.own, mut m[40..88])
+    k.chain.mix_hash(m[40..88])
+    k.chain.mix_key2(k.both, mut key)
+    seal_once(key, k.chain.hash, stamp, mut m[88..116])
+    k.chain.mix_hash(m[88..116])
+    true
+}
+
+/// Reads a first message into `k.trial`, and its time stamp into `stamp`.
+/// False unless it is authentic and the peer's.
+fn Keys.read_initiation(mut k: Keys, m: [u8], mut stamp: [u8; 12]) -> bool requires m.len == 148 {
+    k.trial.key = k.first_key
+    k.trial.hash = k.to_own
+    let public = key_at(m, 8)
+    k.trial.mix_key(public)
+    k.trial.mix_hash(public)
+    let secret: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut secret)
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    if !shared(k.private, public, mut secret) { return false }
+    k.trial.mix_key2(secret, mut key)
+    // Who it is: hidden from the network, so wiped too.
+    let who: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut who)
+    if !open_once(key, k.trial.hash, m[40..88], mut who) { return false }
+    if !std.crypto.ct_eq_fixed(who, k.peer) { return false }
+    k.trial.mix_hash(m[40..88])
+    k.trial.mix_key2(k.both, mut key)
+    if !open_once(key, k.trial.hash, m[88..116], mut stamp) { return false }
+    k.trial.mix_hash(m[88..116])
+    true
+}
+
+/// The checked message becomes the handshake under way.
+fn Keys.keep_trial(mut k: Keys) {
+    k.chain.hash = k.trial.hash
+    k.chain.key = k.trial.key
+    k.trial.wipe()
+}
+
+/// The answer, without its MACs, into 92 zero bytes. `k.ephemeral` and
+/// `k.theirs` have been set. Whitepaper 5.4.3.
+fn Keys.response(mut k: Keys, index: u32, to: u32, mut m: [u8]) -> bool requires m.len == 92 {
+    let public = std.crypto.x25519_public(k.ephemeral)
+    std.bytes.store_u32_le_slice(mut m, 0, RESPONSE)
+    std.bytes.store_u32_le_slice(mut m, 4, index)
+    std.bytes.store_u32_le_slice(mut m, 8, to)
+    let _ = std.slice.copy_bytes(mut m[12..44], public)
+    k.chain.mix_hash(public)
+    k.chain.mix_key(public)
+    let secret: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut secret)
+    if !shared(k.ephemeral, k.theirs, mut secret) { return false }
+    k.chain.mix_key(secret)
+    if !shared(k.ephemeral, k.peer, mut secret) { return false }
+    k.chain.mix_key(secret)
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    k.chain.mix_psk(k.psk, mut key)
+    seal_once(key, k.chain.hash, "", mut m[44..60])
+    k.chain.mix_hash(m[44..60])
+    true
+}
+
+/// Reads the answer to our first message into `k.trial`.
+fn Keys.read_response(mut k: Keys, m: [u8]) -> bool requires m.len == 92 {
+    k.trial.hash = k.chain.hash
+    k.trial.key = k.chain.key
+    let public = key_at(m, 12)
+    k.trial.mix_hash(public)
+    k.trial.mix_key(public)
+    let secret: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut secret)
+    if !shared(k.ephemeral, public, mut secret) { return false }
+    k.trial.mix_key(secret)
+    if !shared(k.private, public, mut secret) { return false }
+    k.trial.mix_key(secret)
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    k.trial.mix_psk(k.psk, mut key)
+    let nothing: [u8; 0] = []
+    if !open_once(key, k.trial.hash, m[44..60], mut nothing) { return false }
+    k.trial.mix_hash(m[44..60])
+    true
+}
+
+/// mac1, and mac2 when there is a cookie, over the end of a handshake message
+/// (whitepaper 5.4.4).
+fn Keys.add_macs(mut k: Keys, cookie: bool, mut m: [u8]) requires m.len >= 32 {
+    let at = m.len() - 32
+    let mac: [u8; 16] = [0; 16]
+    wireguard.hash.mac(k.mac_out, m[0..at], mut mac)
+    let _ = std.slice.copy_bytes(mut m[at..at + 16], mac)
+    k.last_mac = mac
+    if cookie {
+        wireguard.hash.mac(k.cookie, m[0..at + 16], mut mac)
+        let _ = std.slice.copy_bytes(mut m[at + 16..at + 32], mac)
+    }
+}
+
+fn Keys.mac1_right(k: Keys, m: [u8]) -> bool requires m.len >= 32 {
+    let at = m.len() - 32
+    let mac: [u8; 16] = [0; 16]
+    wireguard.hash.mac(k.mac_in, m[0..at], mut mac)
+    std.crypto.ct_eq_fixed(mac, m[at..at + 16])
+}
+
+/// Takes the cookie out of a cookie reply (whitepaper 5.4.7), bound to the
+/// last mac1 we sent.
+fn Keys.read_cookie(mut k: Keys, m: [u8]) -> bool requires m.len == 64 {
+    let cookie: [u8; 16] = [0; 16]
+    defer std.mem.volatile_zero(mut cookie)
+    let ok = try { xchacha.open(k.cookie_key, k.last_mac, m[8..64], mut cookie)? == 16 } catch {
+        xchacha.Error.Malformed | xchacha.Error.Decrypt | xchacha.Error.TooLong | xchacha.Error.Room => false,
+    }
+    if ok { k.cookie = cookie }
+    ok
+}
+
+/// TAI64N as wireguard-go writes it (tai64n/tai64n.go): the low 24 bits of
+/// the nanoseconds are cleared, so that it says no more than some 17 ms.
+@overflow(wrap)
+fn tai64n(wall: std.time.Timestamp) -> [u8; 12] {
+    let nanos = wall.ns % 1_000_000_000
+    let seconds = wall.ns / 1_000_000_000
+    if nanos < 0 {
+        nanos = nanos + 1_000_000_000
+        seconds = seconds - 1
+    }
+    let t: [u8; 12] = [0; 12]
+    std.bytes.store_u64_be_slice(mut t, 0, 0x4000_0000_0000_000au64 + seconds.to_u64())
+    std.bytes.store_u32_be_slice(mut t, 8, nanos.to_u32() & 0xff00_0000)
+    t
+}

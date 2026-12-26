@@ -1,0 +1,59 @@
+caught   0 a wrong outer pad: tests
+caught   1 a 64-byte HMAC key hashed first: Hashes
+caught   2 KDF3's third key from its first: tests
+caught   3 KDF2's inner key not wiped: residue
+caught   4 the counter limit itself taken: tests
+caught   5 a window one short: tests
+caught   6 a window one long: tests
+caught   7 old marks not cleared: ReplayWindow
+caught   8 replays taken: tests
+caught   9 any static key taken: tests
+caught  10 the answer without the pre-shared key: tests
+caught  11 the answer read without the pre-shared key: tests
+caught  12 an all-zero X25519 result taken: tests
+caught  13 X25519's result left on the stack: residue
+caught  14 the answer without the static key: tests
+caught  15 mac2 without mac1 under it: tests
+caught  16 cookies bound to no mac1: tests
+caught  17 time stamps not whitened: tests
+caught  18 ten seconds off TAI: tests
+caught  19 mac1 not checked: Messages
+caught  20 the ephemeral key kept: tests
+caught  21 old first messages answered: tests
+caught  22 two first messages in 20 ms: tests
+caught  23 one packet too many: tests
+caught  24 sending at 180 s: tests
+caught  25 old keys open for ever: tests
+caught  26 the same nonce again: tests
+caught  27 a full block of padding: tests
+caught  28 no padding: tests
+caught  29 no rekey after messages: tests
+caught  30 the responder rekeys too: tests
+caught  31 no rekey after time: tests
+caught  32 first messages every second: tests
+caught  33 given up one try early: tests
+caught  34 retries without jitter: tests
+caught  35 a new handshake after 10 s of silence: tests
+caught  36 keepalives answer keepalives: tests
+caught  37 keepalives put off by each packet: Timeline
+caught  38 asking again and again near the end: tests
+caught  39 the last keys dropped at a rekey: tests
+caught  40 the responder's last keys lost: tests
+caught  41 new keys never taken into use: tests
+caught  42 the responder sends before it is confirmed: tests
+caught  43 a queue without end: tests
+caught  44 waiting packets kept after giving up: tests
+caught  45 padding given to the caller: tests
+caught  46 packets cut short taken: tests
+caught  47 Tailscale's retry bit taken: tests
+caught  48 cookies for another index: tests
+caught  49 cookies used too long: tests
+caught  50 the handshake's keys kept in a session: tests
+caught  51 session keys not wiped: tests
+caught  52 the private key not wiped: residue
+caught  53 keys kept after 540 s: tests
+caught  54 an index in use given out again: tests
+caught  55 mac1 compared in a time that tells: valgrind
+caught  56 the static key compared in a time that tells: valgrind
+caught  57 a branch on a key: valgrind
+58 of 58 caught

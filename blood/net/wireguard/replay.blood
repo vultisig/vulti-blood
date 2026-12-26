@@ -1,0 +1,37 @@
+// The sliding window over counters (RFC 6479), as large as wireguard-go's
+// (replay/replay.go): 127 whole blocks of 64 behind the newest.
+namespace wireguard.replay
+
+const BLOCKS: u64 = 128
+/// A counter this far behind the newest is still taken, if it is new.
+pub const WINDOW: u64 = 8128
+
+pub struct Window { last: u64, ring: [u64; 128] }
+
+pub fn Window.new() -> Window { Window { last: 0, ring: [0; 128] } }
+
+/// Forgets everything, for a new key.
+pub fn Window.reset(mut w: Window) {
+    w.last = 0
+    for i in 0..BLOCKS { w.ring[i] = 0 }
+}
+
+/// Whether `counter` has not been seen, and notes it. Only for a counter
+/// whose packet was authentic. Nothing at `limit` or above is taken.
+pub fn Window.take(mut w: Window, counter: u64, limit: u64) -> bool {
+    if counter >= limit { return false }
+    let block = counter >> 6
+    if counter > w.last {
+        let current = w.last >> 6
+        let ahead = std.num.min(block - current, BLOCKS)
+        for i in 0..ahead { w.ring[(current + 1 + i) & (BLOCKS - 1)] = 0 }
+        w.last = counter
+    } else if w.last - counter > WINDOW {
+        return false
+    }
+    let at = block & (BLOCKS - 1)
+    let bit = 1u64 << (counter & 63)
+    let fresh = w.ring[at] & bit == 0
+    w.ring[at] = w.ring[at] | bit
+    fresh
+}

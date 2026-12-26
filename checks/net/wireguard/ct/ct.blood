@@ -1,0 +1,139 @@
+namespace wgct
+
+shareable extern service C {
+    /// From here on these bytes are no secret: they go over the network.
+    fn public(mut d: [u8]) = "vn_public";
+    /// The next random bytes: an ephemeral key, secret, then the index and jitter, not.
+    fn random(mut d: [u8]) = "vn_random";
+}
+
+priv layer FromC: std.sys.Random needs { C } {
+    fn bytes(n: u64) -> Vec<u8> fails { std.os.Errno } {
+        let v = Vec.zeroed_u8(n)
+        C.random(mut v)
+        v
+    }
+}
+
+/// Everything over the wire is public.
+fn shown(mut ds: Vec<Vec<u8>>) needs { C } { for d in mut ds { C.public(mut d) } }
+
+/// `steps` of a session between two tunnels: 1 a asks, 2 b answers, 3 a sends
+/// its first packet, 4 b opens it, 5 b sends one, 6 a opens it, 7 a long one,
+/// 8 b opens that. Then both are wiped, unless `keep`. Gives the inner packets that came.
+@export("vn_wg_session")
+pub fn vn_wg_session(ka: [u8], kb: [u8], pa: [u8], pb: [u8], psk: [u8], packet: [u8], steps: u32) -> i64 {
+    provide { C, FromC } { session(ka, kb, pa, pb, psk, packet, steps) }
+}
+
+fn array(d: [u8], mut k: [u8; 32]) { let _ = std.slice.copy_bytes(mut k, d) }
+
+fn session(ka: [u8], kb: [u8], pa: [u8], pb: [u8], psk: [u8], packet: [u8], steps: u32) -> i64 needs { C, std.sys.Random } {
+    let private: [u8; 32] = [0; 32]
+    let public: [u8; 32] = [0; 32]
+    let shared: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut private)
+    defer std.mem.volatile_zero(mut shared)
+    array(psk, mut shared)
+    try {
+        array(ka, mut private)
+        array(pb, mut public)
+        let a = wireguard.Tunnel.new(private, public, shared)?
+        defer wireguard.Tunnel.wipe(move a)
+        array(kb, mut private)
+        array(pa, mut public)
+        let b = wireguard.Tunnel.new(private, public, shared)?
+        defer wireguard.Tunnel.wipe(move b)
+        let wall = std.time.Timestamp { ns: 1_700_000_000_000_000_000 }
+        let x: Vec<Vec<u8>> = []
+        let y: Vec<Vec<u8>> = []
+        let got: Vec<Vec<u8>> = []
+        let small = packet[0..60].to_vec()
+        small.put_u16_be(2, 60)
+        for step in 1..steps + 1 {
+            if step % 2 == 1 { x.clear() } else { y.clear() }
+            match step {
+                1 => { let _ = a.send(small, 1_000, wall, mut x) },
+                2 => { for d in x { b.receive(d, 1_000, wall, mut y, mut got) } },
+                3 => { for d in y { a.receive(d, 1_000, wall, mut x, mut got) } },
+                4 => { for d in x { b.receive(d, 1_000, wall, mut y, mut got) } },
+                5 => { let _ = b.send(small, 1_000, wall, mut x) },
+                6 => { for d in x { a.receive(d, 1_000, wall, mut y, mut got) } },
+                7 => { let _ = a.send(packet, 1_000, wall, mut x) },
+                _ => { for d in x { b.receive(d, 1_000, wall, mut y, mut got) } },
+            }
+            shown(mut x)
+            shown(mut y)
+        }
+        let n = got.len().to_i64()
+        // What the caller of the tunnel holds is the caller's to wipe.
+        for p in mut got { std.mem.volatile_zero(mut p) }
+        n
+    } catch { wireguard.BadKey { .. } => 0 - 1 }
+}
+
+/// The secrets a session makes, for ct.c to look for, 32 bytes each: the four
+/// X25519 results; at each of the eight steps of the key schedule the
+/// chaining key, HKDF's inner key and the two other keys, zero where there is none.
+@export("vn_wg_needles")
+pub fn vn_wg_needles(ka: [u8], kb: [u8], ea: [u8], eb: [u8], psk: [u8], mut out: [u8]) {
+    let k: [[u8; 32]; 4] = [[0; 32]; 4]
+    let p: [[u8; 32]; 4] = [[0; 32]; 4]
+    array(ka, mut k[0])
+    array(kb, mut k[1])
+    array(ea, mut k[2])
+    array(eb, mut k[3])
+    for i in 0..4 { p[i] = std.crypto.x25519_public(k[i]) }
+    // es, ss, ee, se.
+    let dh = [std.crypto.x25519(k[2], p[1]), std.crypto.x25519(k[0], p[1]), std.crypto.x25519(k[2], p[3]), std.crypto.x25519(k[0], p[3])]
+    let at: u64 = 0
+    for d in dh {
+        let _ = std.slice.copy_bytes(mut out[at..at + 32], d)
+        at = at + 32
+    }
+    let c = std.crypto.blake2s_256("Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s")
+    for i in 0..8 {
+        let old = c
+        let t: [u8; 32] = [0; 32]
+        let u: [u8; 32] = [0; 32]
+        let prk: [u8; 32] = [0; 32]
+        let input: [u8] = match i { 0 => p[2], 1 => dh[0], 2 => dh[1], 3 => p[3], 4 => dh[2], 5 => dh[3], 6 => psk, _ => "" }
+        wireguard.hash.hmac(old, input, "", mut prk)
+        if i == 6 {
+            wireguard.hash.kdf3(old, input, mut c, mut t, mut u)
+        } else if i == 1 || i == 2 || i == 7 {
+            wireguard.hash.kdf2(old, input, mut c, mut t)
+        } else {
+            wireguard.hash.kdf1(old, input, mut c)
+        }
+        for v in [c, prk, t, u] {
+            let _ = std.slice.copy_bytes(mut out[at..at + 32], v)
+            at = at + 32
+        }
+    }
+}
+
+@export("vn_wg_public")
+pub fn vn_wg_public(k: [u8], mut out: [u8]) {
+    let a: [u8; 32] = [0; 32]
+    array(k, mut a)
+    let _ = std.slice.copy_bytes(mut out, std.crypto.x25519_public(a))
+    std.mem.volatile_zero(mut a)
+}
+
+/// KDF`n` alone.
+@export("vn_wg_kdf")
+pub fn vn_wg_kdf(n: u32, key: [u8], input: [u8], mut out: [u8]) {
+    let a: [u8; 32] = [0; 32]
+    let b: [u8; 32] = [0; 32]
+    let c: [u8; 32] = [0; 32]
+    match n {
+        1 => wireguard.hash.kdf1(key, input, mut a),
+        2 => wireguard.hash.kdf2(key, input, mut a, mut b),
+        _ => wireguard.hash.kdf3(key, input, mut a, mut b, mut c),
+    }
+    let _ = std.slice.copy_bytes(mut out[0..32], a)
+    std.mem.volatile_zero(mut a)
+    std.mem.volatile_zero(mut b)
+    std.mem.volatile_zero(mut c)
+}

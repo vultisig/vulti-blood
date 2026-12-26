@@ -1,0 +1,557 @@
+// WireGuard with one peer, both roles (whitepaper; wireguard-go's device:
+// noise-protocol.go, send.go, receive.go, timers.go, constants.go). No
+// sockets and no clock in here: the caller brings datagrams and the time, and
+// sends what comes out. `now` is milliseconds of a clock that never goes back,
+// `wall` the time of day, which only the first message of a handshake carries.
+//
+// Everything `receive` gets is hostile. A datagram that is not right in every
+// way is dropped without a word and changes nothing.
+//
+// Not here, on purpose: whose address an inner packet names (allowed IPs: the
+// caller checks), cookie replies to others and the "under load" state they
+// belong to, persistent keepalive, roaming, and Tailscale's ML-KEM messages,
+// which are ignored.
+namespace wireguard
+
+/// constants.go. Times in milliseconds.
+pub const REKEY_AFTER_TIME: u64 = 120_000
+pub const REJECT_AFTER_TIME: u64 = 180_000
+pub const REKEY_TIMEOUT: u64 = 5_000
+pub const KEEPALIVE_TIMEOUT: u64 = 10_000
+const REKEY_AFTER_MESSAGES: u64 = 1u64 << 60
+const REJECT_AFTER_MESSAGES: u64 = 0xffff_ffff_ffff_dfff
+const JITTER: u64 = 334
+/// Handshakes tried again before giving up: 90 s of them.
+const MAX_ATTEMPTS: u64 = 18
+const COOKIE_TIME: u64 = 120_000
+/// Two first messages from the peer closer than this: the second is dropped.
+const HANDSHAKE_GAP: u64 = 20
+/// Inner packets that wait for a session; then the oldest goes.
+pub const MAX_QUEUE: u64 = 128
+/// The largest inner packet: filled up and sealed it is still a datagram of 65,535 bytes.
+pub const MAX_INNER: u64 = 65_488
+const HEADER: u64 = 16
+const OVERHEAD: u64 = 32
+
+/// The peer's public key is one of the few that give everyone the same secret.
+@derive(Copy, Eq, Show)
+pub struct BadKey {}
+
+/// What became of an inner packet.
+@derive(Copy, Eq, Show)
+pub enum Sent {
+    /// It is in `out`.
+    Sealed,
+    /// It waits for a handshake.
+    Queued,
+    /// It is no IPv4 or IPv6 packet, or too long: the peer would drop it.
+    Refused,
+}
+
+/// The keys of one session.
+struct Pair {
+    send: [u8; 32],
+    receive: [u8; 32],
+    live: bool,
+    /// The counter of the next packet.
+    next: u64,
+    seen: wireguard.replay.Window,
+    initiator: bool,
+    created: u64,
+    local: u32,
+    remote: u32,
+}
+
+@derive(Copy, Eq)
+enum State {
+    Idle,
+    /// Our first message is out.
+    Asked,
+    /// Theirs is in.
+    Heard,
+}
+
+/// One peer. Linear, so that it cannot be dropped without `wipe`.
+pub linear struct Tunnel {
+    /// One element: on the heap, where it stays.
+    priv keys: Vec<Keys>,
+    /// Three places; the next three say which is which.
+    priv pairs: Vec<Pair>,
+    priv current: Option<u64>,
+    priv previous: Option<u64>,
+    /// We answered, and the peer has not used it yet.
+    priv coming: Option<u64>,
+    priv state: State,
+    /// The indices of the handshake under way.
+    priv local: u32,
+    priv remote: u32,
+    /// The newest time stamp taken from the peer, and when.
+    priv stamp: [u8; 12],
+    priv heard: Option<u64>,
+    /// When a handshake message last went out.
+    priv asked: Option<u64>,
+    priv cookie: Option<u64>,
+    priv has_mac: bool,
+    priv queue: Vec<Vec<u8>>,
+    // Timers: when each is due (timers.go).
+    priv retransmit: Option<u64>,
+    priv keepalive: Option<u64>,
+    priv handshake: Option<u64>,
+    priv zero: Option<u64>,
+    priv attempts: u64,
+    priv last_minute: bool,
+    /// For spreading timers out. No secret.
+    priv jitter: std.rand.Rng,
+}
+
+fn after(now: u64, wait: u64) -> u64 { now.saturating_add(wait) }
+
+fn since(now: u64, then: u64) -> u64 { if now > then { now - then } else { 0 } }
+
+fn is_due(t: Option<u64>, now: u64) -> bool { if t is .Some(at) { at <= now } else { false } }
+
+fn Pair.empty() -> Pair {
+    Pair {
+        send: [0; 32], receive: [0; 32], live: false, next: 0, seen: wireguard.replay.Window.new(),
+        initiator: false, created: 0, local: 0, remote: 0,
+    }
+}
+
+fn Pair.wipe(mut p: Pair) {
+    std.mem.volatile_zero(mut p.send)
+    std.mem.volatile_zero(mut p.receive)
+    p.live = false
+}
+
+/// A tunnel to the peer with `peer_public`. Nothing is sent before there is
+/// something to send. The caller wipes its own copies of the secrets.
+///
+/// Keep it as long as the peer may come back: a new one knows no old time
+/// stamps, and would answer a recorded first message once more.
+pub fn Tunnel.new(private: [u8; 32], peer_public: [u8; 32], psk: [u8; 32]) -> Tunnel fails { BadKey } {
+    let keys: Vec<Keys> = [Keys.zero()]
+    if !keys[0].start(private, peer_public, psk) {
+        keys[0].wipe()
+        fail BadKey {}
+    }
+    Tunnel {
+        keys, pairs: [Pair.empty(), Pair.empty(), Pair.empty()], current: .None, previous: .None, coming: .None,
+        state: State.Idle, local: 0, remote: 0, stamp: [0; 12], heard: .None, asked: .None, cookie: .None, has_mac: false,
+        queue: [], retransmit: .None, keepalive: .None, handshake: .None, zero: .None, attempts: 0,
+        last_minute: false, jitter: std.rand.seeded(0),
+    }
+}
+
+/// Wipes every key and waiting packet, and ends the tunnel.
+pub fn Tunnel.wipe(move t: Tunnel) {
+    t.forget_all()
+    t.keys[0].wipe()
+    let Tunnel { .. } = t
+}
+
+/// Whether packets can go out now without a handshake.
+pub fn Tunnel.is_up(t: Tunnel, now: u64) -> bool { usable(t, now) is .Some(_) }
+
+/// Seals `inner` into `out`, or keeps it and starts a handshake. More than one
+/// datagram may come out.
+pub fn Tunnel.send(mut t: Tunnel, inner: [u8], now: u64, wall: std.time.Timestamp, mut out: Vec<Vec<u8>>) -> Sent
+    needs { std.sys.Random } {
+    if inner.len() > MAX_INNER || !is_ip(inner) { return .Refused }
+    if t.queue.len() == 0 {
+        if usable(t, now) is .Some(i) {
+            out.push(seal(mut t.pairs[i], inner))
+            sent(mut t, true, now, wall, mut out)
+            return .Sealed
+        }
+    }
+    if t.queue.len() >= MAX_QUEUE { drop_first(mut t) }
+    t.queue.push(inner.to_vec())
+    flush(mut t, now, wall, mut out)
+    if t.queue.len() == 0 { .Sealed } else { .Queued }
+}
+
+/// Takes a datagram from the peer. Inner packets go to `inner`, cut to the
+/// length their header names; what is no IP packet is dropped, as in
+/// wireguard-go. Answers go to `out`.
+pub fn Tunnel.receive(
+    mut t: Tunnel, datagram: [u8], now: u64, wall: std.time.Timestamp, mut out: Vec<Vec<u8>>, mut inner: Vec<Vec<u8>>,
+) needs { std.sys.Random } {
+    let n = datagram.len()
+    if n < OVERHEAD || n > 65_535 { return }
+    // The type is a byte and three zeros. With the top bit set it is
+    // Tailscale's retry of an ML-KEM handshake, which is not for us.
+    let kind = u32_at(datagram, 0)
+    if kind == TRANSPORT {
+        receive_packet(mut t, datagram, now, wall, mut out, mut inner)
+    } else if kind == INITIATION && n == INITIATION_LEN {
+        if t.keys[0].mac1_right(datagram) { receive_initiation(mut t, datagram, now, mut out) }
+    } else if kind == RESPONSE && n == RESPONSE_LEN {
+        if t.keys[0].mac1_right(datagram) { receive_response(mut t, datagram, now, wall, mut out) }
+    } else if kind == COOKIE && n == COOKIE_LEN {
+        if t.has_mac && is_ours(t, u32_at(datagram, 4)) && t.keys[0].read_cookie(datagram) { t.cookie = .Some(now) }
+    }
+}
+
+/// Does what the clock asks for. Each timer that is due runs once, so `next`
+/// is later than `now` afterwards.
+pub fn Tunnel.poll(mut t: Tunnel, now: u64, wall: std.time.Timestamp, mut out: Vec<Vec<u8>>) needs { std.sys.Random } {
+    if is_due(t.zero, now) {
+        t.zero = .None
+        t.forget_all()
+    }
+    if is_due(t.retransmit, now) {
+        t.retransmit = .None
+        if t.attempts > MAX_ATTEMPTS {
+            // Given up. The next inner packet starts anew.
+            t.keepalive = .None
+            clear_queue(mut t)
+            if t.zero.is_none() { t.zero = .Some(after(now, REJECT_AFTER_TIME * 3)) }
+        } else {
+            t.attempts = t.attempts + 1
+            initiate(mut t, true, now, wall, mut out)
+        }
+    }
+    if is_due(t.keepalive, now) {
+        // wireguard-go then sets this timer once more if more than one packet
+        // had come, and its sender, as a rule, takes that back at once
+        // (timersAnyAuthenticatedPacketSent). Here one keepalive answers for all.
+        t.keepalive = .None
+        send_keepalive(mut t, now, wall, mut out)
+    }
+    if is_due(t.handshake, now) {
+        // Sent, and heard nothing back.
+        t.handshake = .None
+        initiate(mut t, false, now, wall, mut out)
+    }
+}
+
+/// When `poll` wants to be called, on `now`'s clock. It changes with every call.
+pub fn Tunnel.next(t: Tunnel) -> Option<u64> {
+    let first = std.u64.MAX
+    for x in [t.retransmit, t.keepalive, t.handshake, t.zero] {
+        if x is .Some(at) { first = std.num.min(first, at) }
+    }
+    if first == std.u64.MAX { .None } else { .Some(first) }
+}
+
+// ---- sending
+
+fn is_ip(p: [u8]) -> bool {
+    if p.len() == 0 { return false }
+    let version = p[0] >> 4
+    (version == 4 && p.len() >= 20) || (version == 6 && p.len() >= 40)
+}
+
+/// The session to send with.
+fn usable(t: Tunnel, now: u64) -> Option<u64> {
+    let .Some(i) = t.current else { return .None }
+    if t.pairs[i].next >= REJECT_AFTER_MESSAGES || since(now, t.pairs[i].created) >= REJECT_AFTER_TIME { return .None }
+    .Some(i)
+}
+
+/// The nonce: 32 zero bits, then the counter (whitepaper 5.4.6).
+fn nonce(counter: u64) -> [u8; 12] {
+    let n: [u8; 12] = [0; 12]
+    std.bytes.store_u64_le_slice(mut n, 4, counter)
+    n
+}
+
+const ZEROS: [u8; 16] = [0; 16]
+
+/// A transport message, the inner packet filled up with zeros to a multiple
+/// of 16. The counter goes up first: no nonce is ever used twice.
+fn seal(mut p: Pair, inner: [u8]) -> Vec<u8> {
+    let counter = p.next
+    p.next = counter + 1
+    let fill = (16 - inner.len() % 16) % 16
+    let m = std.bytes.Bytes.with_capacity(OVERHEAD + inner.len() + fill)
+    m.push_u32_le(TRANSPORT)
+    m.push_u32_le(p.remote)
+    m.push_u64_le(counter)
+    if fill == 0 {
+        seal_onto(p.send, counter, inner, mut m)
+    } else {
+        // std seals two pieces in one call too, but takes half as long again.
+        let full: Vec<u8> = Vec.with_capacity<u8>(inner.len() + fill)
+        full.push_bytes(inner)
+        full.push_bytes(ZEROS[0..fill])
+        seal_onto(p.send, counter, full, mut m)
+        std.mem.volatile_zero(mut full)
+    }
+    m.into_vec()
+}
+
+fn seal_onto(key: [u8; 32], counter: u64, plain: [u8], mut m: std.bytes.Bytes) {
+    // At most 65,488 bytes: nothing can fail.
+    try { std.crypto.chacha20_poly1305_seal(key, nonce(counter), "", plain, mut m)? } catch { std.crypto.AeadSealError.InputTooLong => {} }
+}
+
+/// After transport messages went out.
+fn sent(mut t: Tunnel, data: bool, now: u64, wall: std.time.Timestamp, mut out: Vec<Vec<u8>>) needs { std.sys.Random } {
+    t.keepalive = .None
+    if data && t.handshake.is_none() {
+        t.handshake = .Some(after(now, KEEPALIVE_TIMEOUT + REKEY_TIMEOUT + t.jitter.below(JITTER)))
+    }
+    if t.current is .Some(i) {
+        let old = t.pairs[i].next > REKEY_AFTER_MESSAGES
+            || (t.pairs[i].initiator && since(now, t.pairs[i].created) > REKEY_AFTER_TIME)
+        if old { initiate(mut t, false, now, wall, mut out) }
+    }
+}
+
+fn drop_first(mut t: Tunnel) {
+    let p = t.queue.remove(0) ?? []
+    std.mem.volatile_zero(mut p)
+}
+
+fn clear_queue(mut t: Tunnel) {
+    for p in mut t.queue { std.mem.volatile_zero(mut p) }
+    t.queue.clear()
+}
+
+/// Sends what waits, if there is a session, or asks for one.
+fn flush(mut t: Tunnel, now: u64, wall: std.time.Timestamp, mut out: Vec<Vec<u8>>) needs { std.sys.Random } {
+    if t.queue.len() == 0 { return }
+    let done: u64 = 0
+    let data = false
+    while done < t.queue.len() {
+        let .Some(i) = usable(t, now) else { break }
+        out.push(seal(mut t.pairs[i], t.queue[done]))
+        data = data || t.queue[done].len() > 0
+        done = done + 1
+    }
+    let rest: Vec<Vec<u8>> = []
+    let all = std.mem.take(mut t.queue)
+    let at: u64 = 0
+    for p in move all {
+        if at < done { std.mem.volatile_zero(mut p) } else { rest.push(p) }
+        at = at + 1
+    }
+    t.queue = rest
+    if done > 0 { sent(mut t, data, now, wall, mut out) }
+    if t.queue.len() > 0 { initiate(mut t, false, now, wall, mut out) }
+}
+
+/// An empty packet, unless others wait, which do as well.
+fn send_keepalive(mut t: Tunnel, now: u64, wall: std.time.Timestamp, mut out: Vec<Vec<u8>>) needs { std.sys.Random } {
+    if t.queue.len() == 0 { t.queue.push([]) }
+    flush(mut t, now, wall, mut out)
+}
+
+// ---- the handshake
+
+/// A new ephemeral key and index, and the seed of the timers' jitter. False
+/// when the system has no randomness: nothing is sent then.
+fn draw(mut t: Tunnel) -> bool needs { std.sys.Random } {
+    let r = try { std.sys.Random.bytes(40)? } catch { std.os.Errno { .. } => return false }
+    defer std.mem.volatile_zero(mut r)
+    if r.len() != 40 { return false }
+    let _ = std.slice.copy_bytes(mut t.keys[0].ephemeral, r[0..32])
+    let index = u32_at(r, 32)
+    // No two alike among the few in use.
+    while is_ours(t, index) { index = index.wrapping_add(1) }
+    t.local = index
+    t.jitter = std.rand.seeded(u32_at(r, 36).to_u64())
+    true
+}
+
+/// Whether the peer may know `index` as one of ours.
+fn is_ours(t: Tunnel, index: u32) -> bool {
+    (t.state is .Asked && t.local == index) || find_pair(t, index).is_some()
+}
+
+fn find_pair(t: Tunnel, index: u32) -> Option<u64> {
+    for i in 0..3 {
+        if t.pairs[i].live && t.pairs[i].local == index { return .Some(i) }
+    }
+    .None
+}
+
+fn has_cookie(t: Tunnel, now: u64) -> bool { if t.cookie is .Some(at) { since(now, at) <= COOKIE_TIME } else { false } }
+
+/// Sends the first message of a handshake, at most every 5 seconds.
+fn initiate(mut t: Tunnel, retry: bool, now: u64, wall: std.time.Timestamp, mut out: Vec<Vec<u8>>) needs { std.sys.Random } {
+    if !retry { t.attempts = 0 }
+    if t.asked is .Some(at) {
+        if since(now, at) < REKEY_TIMEOUT { return }
+    }
+    t.asked = .Some(now)
+    // Whether or not it works, it is tried again.
+    let m = Vec.zeroed_u8(INITIATION_LEN)
+    if draw(mut t) && t.keys[0].initiation(t.local, tai64n(wall), mut m) {
+        t.state = State.Asked
+        t.keys[0].add_macs(has_cookie(t, now), mut m)
+        t.has_mac = true
+        t.keepalive = .None
+        out.push(m)
+    } else {
+        t.state = State.Idle
+        t.keys[0].forget()
+    }
+    t.retransmit = .Some(after(now, REKEY_TIMEOUT + t.jitter.below(JITTER)))
+}
+
+fn receive_initiation(mut t: Tunnel, m: [u8], now: u64, mut out: Vec<Vec<u8>>) needs { std.sys.Random } {
+    let stamp: [u8; 12] = [0; 12]
+    let good = t.keys[0].read_initiation(m, mut stamp)
+        && std.bytes.cmp(stamp, t.stamp) is .Greater
+        && !(t.heard is .Some(at) && since(now, at) <= HANDSHAKE_GAP)
+    if !good {
+        t.keys[0].trial.wipe()
+        return
+    }
+    t.keys[0].keep_trial()
+    t.keys[0].theirs = key_at(m, 8)
+    t.remote = u32_at(m, 4)
+    t.stamp = stamp
+    t.heard = .Some(now)
+    // One handshake at a time: a first message of our own is given up.
+    t.state = State.Heard
+    t.handshake = .None
+
+    t.asked = .Some(now)
+    let r = Vec.zeroed_u8(RESPONSE_LEN)
+    if !draw(mut t) || !t.keys[0].response(t.local, t.remote, mut r) {
+        t.state = State.Idle
+        t.keys[0].forget()
+        return
+    }
+    t.keys[0].add_macs(has_cookie(t, now), mut r)
+    t.has_mac = true
+    begin(mut t, false, now)
+    t.keepalive = .None
+    out.push(r)
+}
+
+fn receive_response(mut t: Tunnel, m: [u8], now: u64, wall: std.time.Timestamp, mut out: Vec<Vec<u8>>) needs { std.sys.Random } {
+    if !(t.state is .Asked) || u32_at(m, 8) != t.local { return }
+    if !t.keys[0].read_response(m) {
+        t.keys[0].trial.wipe()
+        return
+    }
+    t.keys[0].keep_trial()
+    t.remote = u32_at(m, 4)
+    t.handshake = .None
+    begin(mut t, true, now)
+    complete(mut t)
+    // The peer may not send before it hears from us under the new keys.
+    send_keepalive(mut t, now, wall, mut out)
+}
+
+/// The session keys, and which session is which (BeginSymmetricSession).
+fn begin(mut t: Tunnel, initiator: bool, now: u64) {
+    let i = free_pair(t)
+    let empty: [u8; 0] = []
+    if initiator {
+        wireguard.hash.kdf2(t.keys[0].chain.key, empty, mut t.pairs[i].send, mut t.pairs[i].receive)
+    } else {
+        wireguard.hash.kdf2(t.keys[0].chain.key, empty, mut t.pairs[i].receive, mut t.pairs[i].send)
+    }
+    t.keys[0].forget()
+    t.state = State.Idle
+    t.pairs[i].live = true
+    t.pairs[i].next = 0
+    t.pairs[i].seen.reset()
+    t.pairs[i].initiator = initiator
+    t.pairs[i].created = now
+    t.pairs[i].local = t.local
+    t.pairs[i].remote = t.remote
+    if initiator {
+        wipe_pair(mut t, t.previous)
+        if t.coming.is_some() {
+            wipe_pair(mut t, t.current)
+            t.previous = t.coming
+            t.coming = .None
+        } else {
+            t.previous = t.current
+        }
+        t.current = .Some(i)
+    } else {
+        wipe_pair(mut t, t.coming)
+        wipe_pair(mut t, t.previous)
+        t.previous = .None
+        t.coming = .Some(i)
+    }
+    t.zero = .Some(after(now, REJECT_AFTER_TIME * 3))
+}
+
+/// There is always one: no more than two sessions are kept.
+fn free_pair(t: Tunnel) -> u64 {
+    for i in 0..2 { if !t.pairs[i].live { return i } }
+    2
+}
+
+fn wipe_pair(mut t: Tunnel, which: Option<u64>) { if which is .Some(i) { t.pairs[i].wipe() } }
+
+/// Both sides have the keys.
+fn complete(mut t: Tunnel) {
+    t.retransmit = .None
+    t.attempts = 0
+    t.last_minute = false
+}
+
+/// Sessions, handshake and queue, wiped; who the peer is stays.
+fn Tunnel.forget_all(mut t: Tunnel) {
+    for i in 0..3 { t.pairs[i].wipe() }
+    t.current = .None
+    t.previous = .None
+    t.coming = .None
+    t.keys[0].forget()
+    t.state = State.Idle
+    clear_queue(mut t)
+}
+
+// ---- receiving
+
+fn receive_packet(
+    mut t: Tunnel, d: [u8], now: u64, wall: std.time.Timestamp, mut out: Vec<Vec<u8>>, mut inner: Vec<Vec<u8>>,
+) needs { std.sys.Random } {
+    let .Some(i) = find_pair(t, u32_at(d, 4)) else { return }
+    if since(now, t.pairs[i].created) > REJECT_AFTER_TIME { return }
+    let counter = std.bytes.load_u64_le(d, 8)
+    let plain = std.bytes.Bytes.with_capacity(d.len() - OVERHEAD)
+    let ok = try {
+        std.crypto.chacha20_poly1305_open(t.pairs[i].receive, nonce(counter), "", d[HEADER..d.len()], mut plain)?
+        true
+    } catch { std.crypto.AeadOpenError.BadTag | std.crypto.AeadOpenError.InputTooLong => false }
+    if !ok { return }
+    if !t.pairs[i].seen.take(counter, REJECT_AFTER_MESSAGES) {
+        plain.zeroize()
+        return
+    }
+    let first = t.coming is .Some(c) && c == i
+    if first {
+        // The peer has the keys we made: they are the ones to use now.
+        wipe_pair(mut t, t.previous)
+        t.previous = t.current
+        t.current = .Some(i)
+        t.coming = .None
+        complete(mut t)
+    }
+    t.handshake = .None
+    if plain.len() > 0 && t.keepalive.is_none() { t.keepalive = .Some(after(now, KEEPALIVE_TIMEOUT)) }
+    if first { flush(mut t, now, wall, mut out) }
+    if t.current is .Some(c) {
+        let old = REJECT_AFTER_TIME - KEEPALIVE_TIMEOUT - REKEY_TIMEOUT
+        if !t.last_minute && t.pairs[c].initiator && since(now, t.pairs[c].created) > old {
+            t.last_minute = true
+            initiate(mut t, false, now, wall, mut out)
+        }
+    }
+    if plain.len() == 0 { return }
+    let n = ip_len(plain)
+    if n == 0 {
+        plain.zeroize()
+        return
+    }
+    plain.truncate(n)
+    inner.push(plain.into_vec())
+}
+
+/// The length an IP packet gives itself; 0 when it is none, or longer than
+/// what is there (receive.go).
+fn ip_len(p: [u8]) -> u64 {
+    if !is_ip(p) { return 0 }
+    let n = if p[0] >> 4 == 4 { std.bytes.load_u16_be(p, 2).to_u64() } else { std.bytes.load_u16_be(p, 4).to_u64() + 40 }
+    if n > p.len() || n < 20 { 0 } else { n }
+}

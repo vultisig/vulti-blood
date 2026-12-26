@@ -1,0 +1,734 @@
+// Vectors: the KDFs, the replay window and the time stamps from
+// wireguard-go's own tests (device/kdf_test.go, replay/replay_test.go,
+// tai64n/tai64n_test.go; MIT, (C) 2017-2023 WireGuard LLC).
+namespace wireguard
+
+fn hex(s: str) -> Vec<u8> { std.enc.hex_decode_vec(s) ?? [] }
+
+fn key(fill: u8) -> [u8; 32] { [fill; 32] }
+
+const T0: u64 = 1_000_000
+fn wall_at(now: u64) -> std.time.Timestamp { std.time.Timestamp { ns: 1_700_000_000_000_000_000 + now.to_i64() * 1_000_000 } }
+
+/// An IPv6 packet of `n` bytes, 40 or more, that says so.
+fn packet(n: u64, mark: u8) -> Vec<u8> {
+    let p = Vec.filled<u8>(n, mark)
+    p[0] = 0x60
+    p.put_u16_be(4, (n - 40).to_u16())
+    p
+}
+
+fn client() -> Tunnel fails { BadKey } { Tunnel.new(key(1), std.crypto.x25519_public(key(2)), key(9))? }
+fn server() -> Tunnel fails { BadKey } { Tunnel.new(key(2), std.crypto.x25519_public(key(1)), key(9))? }
+
+fn put(mut t: Tunnel, p: [u8], now: u64) -> Vec<Vec<u8>> needs { std.sys.Random } {
+    let out: Vec<Vec<u8>> = []
+    let _ = t.send(p, now, wall_at(now), mut out)
+    out
+}
+
+fn tick(mut t: Tunnel, now: u64) -> Vec<Vec<u8>> needs { std.sys.Random } {
+    let out: Vec<Vec<u8>> = []
+    t.poll(now, wall_at(now), mut out)
+    assert (t.next() ?? std.u64.MAX) > now
+    out
+}
+
+/// Gives `ds` to `t`; the inner packets go to `inner`.
+fn take(mut t: Tunnel, ds: Vec<Vec<u8>>, now: u64, mut inner: Vec<Vec<u8>>) -> Vec<Vec<u8>> needs { std.sys.Random } {
+    let out: Vec<Vec<u8>> = []
+    for d in ds { t.receive(d, now, wall_at(now), mut out, mut inner) }
+    out
+}
+
+/// Carries datagrams both ways until nobody has any.
+fn settle(mut a: Tunnel, mut b: Tunnel, move from_a: Vec<Vec<u8>>, now: u64, mut at_a: Vec<Vec<u8>>, mut at_b: Vec<Vec<u8>>) needs { std.sys.Random } {
+    let ds = from_a
+    for _ in 0..8 {
+        let back = take(mut b, ds, now, mut at_b)
+        ds = take(mut a, back, now, mut at_a)
+    }
+    assert ds.len() == 0
+}
+
+/// `a` asks, both have a session, and one packet has gone each way.
+fn joined(mut a: Tunnel, mut b: Tunnel, now: u64) needs { std.sys.Random } {
+    let x: Vec<Vec<u8>> = []
+    let y: Vec<Vec<u8>> = []
+    let first = put(mut a, packet(40, 1), now)
+    settle(mut a, mut b, first, now, mut x, mut y)
+    assert y.len() == 1
+    let back = put(mut b, packet(41, 2), now)
+    settle(mut b, mut a, back, now, mut y, mut x)
+    assert x.len() == 1 && std.bytes.eq(x[0], packet(41, 2))
+    assert a.is_up(now) && b.is_up(now)
+    // What made the session keys is gone while they are in use.
+    for t in [a.keys[0], b.keys[0]] {
+        for s in [t.ephemeral, t.chain.key, t.chain.hash, t.trial.key, t.trial.hash] { assert std.bytes.eq(s, key(0)) }
+    }
+}
+
+fn kind(d: [u8]) -> u32 { u32_at(d, 0) }
+
+test "the KDFs are wireguard-go's" {
+    let cases = [
+        ("746573742d6b6579", "746573742d696e707574", "6f0e5ad38daba1bea8a0d213688736f19763239305e0f58aba697f9ffc41c633",
+            "df1194df20802a4fe594cde27e92991c8cae66c366e8106aaa937a55fa371e8a", "fac6e2745a325f5dc5d11a5b165aad08b0ada28e7b4e666b7c077934a4d76c24"),
+        ("776972656775617264", "776972656775617264", "491d43bbfdaa8750aaf535e334ecbfe5129967cd64635101c566d4caefda96e8",
+            "1e71a379baefd8a79aa4662212fcafe19a23e2b609a3db7d6bcba8f560e3d25f", "31e1ae48bddfbe5de38f295e5452b1909a1b4e38e183926af3780b0c1e1f0160"),
+        ("", "", "8387b46bf43eccfcf349552a095d8315c4055beb90208fb1be23b894bc2ed5d0",
+            "58a0e5f6faefccf4807bff1f05fa8a9217945762040bcec2f4b4a62bdfe0e86e", "0ce6ea98ec548f8e281e93e32db65621c45eb18dc6f0a7ad94178610a2f7338e"),
+    ]
+    for c in cases {
+        let (k, input, w1, w2, w3) = c
+        let a: [u8; 32] = [0; 32]
+        let b: [u8; 32] = [0; 32]
+        let d: [u8; 32] = [0; 32]
+        wireguard.hash.kdf1(hex(k), hex(input), mut a)
+        assert std.bytes.eq(a, hex(w1))
+        wireguard.hash.kdf2(hex(k), hex(input), mut a, mut b)
+        assert std.bytes.eq(a, hex(w1)) && std.bytes.eq(b, hex(w2))
+        wireguard.hash.kdf3(hex(k), hex(input), mut a, mut b, mut d)
+        assert std.bytes.eq(a, hex(w1)) && std.bytes.eq(b, hex(w2)) && std.bytes.eq(d, hex(w3))
+    }
+}
+
+test "the replay window is wireguard-go's" {
+    let r = REJECT_AFTER_MESSAGES
+    let lim = wireguard.replay.WINDOW + 1
+    let w = wireguard.replay.Window.new()
+    let steps = [
+        (0u64, true), (1, true), (1, false), (9, true), (8, true), (7, true), (7, false), (lim, true), (lim - 1, true), (lim - 1, false),
+        (lim - 2, true), (2, true), (2, false), (lim + 16, true), (3, false), (lim + 16, false), (lim * 4, true),
+        (lim * 4 - (lim - 1), true), (10, false), (lim * 4 - lim, false), (lim * 4 - (lim + 1), false), (lim * 4 - (lim - 2), true),
+        (lim * 4 + 1 - lim, false), (0, false), (r, false), (r - 1, true), (r, false), (r - 1, false), (r - 2, true), (r + 1, false),
+        (r + 2, false), (r - 2, false), (r - 3, true), (0, false),
+    ]
+    for s in steps { assert w.take(s.0, r) == s.1 }
+    w.reset()
+    for i in 1..lim { assert w.take(i, r) }
+    assert w.take(0, r) && !w.take(0, r)
+    w.reset()
+    for i in 2..lim + 1 { assert w.take(i, r) }
+    assert w.take(1, r) && !w.take(0, r)
+    w.reset()
+    for i in 0..lim { assert w.take(lim - i, r) }
+    w.reset()
+    for i in 0..lim { assert w.take(lim + 1 - i, r) }
+    assert !w.take(0, r)
+    w.reset()
+    for i in 0..lim - 1 { assert w.take(lim - 1 - i, r) }
+    assert w.take(0, r) && w.take(lim, r) && !w.take(0, r)
+}
+
+fn stamp_at(ns: i64) -> [u8; 12] { tai64n(std.time.Timestamp { ns }) }
+
+test "time stamps are TAI64N, whitened" {
+    assert std.bytes.eq(stamp_at(0), hex("400000000000000a00000000"))
+    assert std.bytes.eq(stamp_at(1_700_000_000_999_999_999), hex("400000006553f10a3b000000"))
+    assert std.bytes.eq(stamp_at(0 - 1), hex("40000000000000093b000000"))
+    // wireguard-go's TestMonotonic.
+    let start = stamp_at(123_456_789)
+    for d in [10i64, 10_000, 1_000_000, 10_000_000] { assert std.bytes.eq(stamp_at(123_456_789 + d), start) }
+    assert std.bytes.cmp(stamp_at(143_456_789), start) is .Greater
+}
+
+test "a handshake, then packets of every size both ways" {
+    provide { std.sys.Random.Live } {
+        let a = client()?
+        defer Tunnel.wipe(move a)
+        let b = server()?
+        defer Tunnel.wipe(move b)
+        assert a.next().is_none() && !a.is_up(T0)
+        let first = put(mut a, packet(40, 7), T0)
+        assert first.len() == 1 && first[0].len() == 148 && kind(first[0]) == 1
+        let x: Vec<Vec<u8>> = []
+        let y: Vec<Vec<u8>> = []
+        let second = take(mut b, first, T0 + 30, mut y)
+        assert second.len() == 1 && second[0].len() == 92 && kind(second[0]) == 2
+        // The responder may not send before it has heard from the initiator.
+        assert !b.is_up(T0 + 30) && put(mut b, packet(44, 3), T0 + 30).len() == 0
+        let third = take(mut a, second, T0 + 60, mut x)
+        // The packet that waited does as the confirmation.
+        assert third.len() == 1 && kind(third[0]) == 4 && third[0].len() == 80
+        let fourth = take(mut b, third, T0 + 90, mut y)
+        assert y.len() == 1 && std.bytes.eq(y[0], packet(40, 7))
+        assert fourth.len() == 1
+        let none = take(mut a, fourth, T0 + 120, mut x)
+        assert none.len() == 0 && x.len() == 1 && std.bytes.eq(x[0], packet(44, 3))
+        for n in 40..1500 {
+            let p = packet(n, n.to_u8())
+            let d = put(mut a, p, T0 + 200)
+            assert d.len() == 1 && d[0].len() == 32 + (n + 15) / 16 * 16
+            y.clear()
+            assert take(mut b, d, T0 + 200, mut y).len() == 0
+            assert y.len() == 1 && std.bytes.eq(y[0], p)
+            let e = put(mut b, p, T0 + 200)
+            x.clear()
+            assert take(mut a, e, T0 + 200, mut x).len() == 0
+            assert x.len() == 1 && std.bytes.eq(x[0], p)
+        }
+    }
+}
+
+test "what is no IP packet does not go, nor come out" {
+    provide { std.sys.Random.Live } {
+        let a = client()?
+        defer Tunnel.wipe(move a)
+        let b = server()?
+        defer Tunnel.wipe(move b)
+        joined(mut a, mut b, T0)
+        let out: Vec<Vec<u8>> = []
+        let long = packet(65_488, 1)
+        let short = Vec.filled<u8>(39, 0x60)
+        assert a.send("", T0, wall_at(T0), mut out) is .Refused
+        assert a.send("Plain words, and enough of them to be a packet.", T0, wall_at(T0), mut out) is .Refused
+        assert a.send(short, T0, wall_at(T0), mut out) is .Refused
+        assert a.send(Vec.filled<u8>(65_489, 0x45), T0, wall_at(T0), mut out) is .Refused
+        assert out.len() == 0
+        assert a.send(long, T0, wall_at(T0), mut out) is .Sealed
+        let got: Vec<Vec<u8>> = []
+        let _ = take(mut b, out, T0, mut got)
+        assert got.len() == 1 && std.bytes.eq(got[0], long)
+        // From a peer that does send such things.
+        let i = a.current ?? 9
+        let bad4 = Vec.filled<u8>(30, 0)
+        bad4[0] = 0x45
+        bad4[3] = 19
+        let over = packet(48, 1)
+        over[5] = 9
+        for p in [short, bad4, over, b"x".to_vec()] {
+            let d: Vec<Vec<u8>> = [seal(mut a.pairs[i], p)]
+            let _ = take(mut b, d, T0, mut got)
+        }
+        assert got.len() == 1
+        // The header says 41 of these 48.
+        let cut = packet(48, 1)
+        cut[5] = 1
+        let d: Vec<Vec<u8>> = [seal(mut a.pairs[i], cut)]
+        let _ = take(mut b, d, T0, mut got)
+        assert got.len() == 2 && got[1].len() == 41
+    }
+}
+
+test "twice is once, order does not matter, one wrong bit is nothing" {
+    provide { std.sys.Random.Live } {
+        let a = client()?
+        defer Tunnel.wipe(move a)
+        let b = server()?
+        defer Tunnel.wipe(move b)
+        joined(mut a, mut b, T0)
+        let got: Vec<Vec<u8>> = []
+        let ds: Vec<Vec<u8>> = []
+        for n in 0..100 { ds.append_move(put(mut a, packet(40 + n, 5), T0)) }
+        for i in 0..100 {
+            let bad = ds[99 - i].clone()
+            let at = (i * 7) % bad.len()
+            bad[at] = bad[at] ^ 0x10
+            b.receive(bad, T0, wall_at(T0), mut ds, mut got)
+            assert got.len() == i
+            b.receive(ds[99 - i].clone(), T0, wall_at(T0), mut ds, mut got)
+            b.receive(ds[99 - i].clone(), T0, wall_at(T0), mut ds, mut got)
+            assert got.len() == i + 1 && got[i].len() == 139 - i
+        }
+        assert ds.len() == 100
+    }
+}
+
+test "the initiator makes new keys after 120 s, and the old ones still open" {
+    provide { std.sys.Random.Live } {
+        let a = client()?
+        defer Tunnel.wipe(move a)
+        let b = server()?
+        defer Tunnel.wipe(move b)
+        joined(mut a, mut b, T0)
+        let got: Vec<Vec<u8>> = []
+        // The responder never does it for the age of the keys.
+        assert put(mut b, packet(40, 1), T0 + 121_000).len() == 1
+        assert put(mut a, packet(40, 1), T0 + 120_000).len() == 1
+        let late = put(mut a, packet(50, 1), T0 + 120_001)
+        assert late.len() == 2 && kind(late[0]) == 4 && kind(late[1]) == 1
+        let ask: Vec<Vec<u8>> = [late[1].clone()]
+        let answer = take(mut b, ask, T0 + 120_010, mut got)
+        assert answer.len() == 1
+        // Until it is confirmed the responder keeps to the old keys.
+        let old = put(mut b, packet(60, 1), T0 + 120_020)
+        assert old.len() == 1
+        let confirm = take(mut a, answer, T0 + 120_030, mut got)
+        assert confirm.len() == 1 && confirm[0].len() == 32
+        let _ = take(mut a, old, T0 + 120_040, mut got)
+        assert got.len() == 1 && got[0].len() == 60
+        assert a.previous.is_some() && b.coming.is_some()
+        let _ = take(mut b, confirm, T0 + 120_050, mut got)
+        assert b.coming.is_none() && b.previous.is_some()
+        let first: Vec<Vec<u8>> = [late[0].clone()]
+        let _ = take(mut b, first, T0 + 120_060, mut got)
+        assert got.len() == 2 && got[1].len() == 50
+        // 180 s after they were made the old ones are dead.
+        let i = a.previous ?? 9
+        let last: Vec<Vec<u8>> = [seal(mut a.pairs[i], packet(70, 1))]
+        let _ = take(mut b, last, T0 + 180_001, mut got)
+        assert got.len() == 2
+    }
+}
+
+test "the limits on messages" {
+    provide { std.sys.Random.Live } {
+        let a = client()?
+        defer Tunnel.wipe(move a)
+        let b = server()?
+        defer Tunnel.wipe(move b)
+        joined(mut a, mut b, T0)
+        let now = T0 + 6_000
+        let i = b.current ?? 9
+        // After 2^60 either side asks for new keys.
+        b.pairs[i].next = REKEY_AFTER_MESSAGES - 1
+        assert put(mut b, packet(40, 1), now).len() == 1
+        let two = put(mut b, packet(40, 1), now)
+        assert two.len() == 2 && kind(two[1]) == 1 && two[1].len() == 148
+        // The last counter there is, and then no more.
+        let j = a.current ?? 9
+        a.pairs[j].next = REJECT_AFTER_MESSAGES - 1
+        let last = put(mut a, packet(40, 1), now)
+        assert last.len() == 2 && std.bytes.load_u64_le(last[0], 8) == REJECT_AFTER_MESSAGES - 1
+        let got: Vec<Vec<u8>> = []
+        let one: Vec<Vec<u8>> = [last[0].clone()]
+        let _ = take(mut b, one, now, mut got)
+        assert got.len() == 1
+        assert !a.is_up(now) && put(mut a, packet(40, 1), now).len() == 0 && a.queue.len() == 1
+        // A counter over the limit, under the right key.
+        a.pairs[j].next = REJECT_AFTER_MESSAGES
+        let over: Vec<Vec<u8>> = [seal(mut a.pairs[j], packet(40, 1))]
+        let _ = take(mut b, over, now, mut got)
+        assert got.len() == 1
+    }
+}
+
+test "keys end after 180 s, and are wiped after 540" {
+    provide { std.sys.Random.Live } {
+        let a = client()?
+        defer Tunnel.wipe(move a)
+        let b = server()?
+        defer Tunnel.wipe(move b)
+        joined(mut a, mut b, T0)
+        assert a.is_up(T0 + 179_999) && !a.is_up(T0 + 180_000)
+        assert put(mut b, packet(40, 1), T0 + 179_999).len() == 1
+        let ask = put(mut b, packet(40, 1), T0 + 180_000)
+        assert ask.len() == 1 && kind(ask[0]) == 1 && b.queue.len() == 1
+        b.queue.clear()
+        b.retransmit = .None
+        b.handshake = .None
+        let _ = tick(mut b, T0 + 539_999)
+        assert b.pairs[0].live || b.pairs[1].live
+        let _ = tick(mut b, T0 + 540_000)
+        assert b.current.is_none() && b.next().is_none()
+        for p in b.pairs { assert !p.live && std.bytes.eq(p.send, key(0)) && std.bytes.eq(p.receive, key(0)) }
+    }
+}
+
+test "keepalives" {
+    provide { std.sys.Random.Live } {
+        let a = client()?
+        defer Tunnel.wipe(move a)
+        let b = server()?
+        defer Tunnel.wipe(move b)
+        joined(mut a, mut b, T0)
+        // a has heard data and sent nothing since: one empty packet after 10 s.
+        assert a.next() is .Some(at) && at == T0 + 10_000
+        assert tick(mut a, T0 + 9_999).len() == 0
+        let k = tick(mut a, T0 + 10_000)
+        assert k.len() == 1 && k[0].len() == 32
+        let got: Vec<Vec<u8>> = []
+        assert b.handshake.is_some()
+        let _ = take(mut b, k, T0 + 10_000, mut got)
+        // It answers b's packet, asks for no answer, and is no inner packet.
+        assert got.len() == 0 && b.handshake.is_none() && b.keepalive.is_none()
+        // Two packets have one keepalive between them.
+        let two = put(mut b, packet(40, 1), T0 + 20_000)
+        two.append_move(put(mut b, packet(40, 1), T0 + 20_000))
+        let _ = take(mut a, two, T0 + 20_000, mut got)
+        assert tick(mut a, T0 + 30_000).len() == 1 && a.keepalive.is_none()
+        // What goes out in time does as well.
+        let _ = take(mut a, put(mut b, packet(40, 1), T0 + 40_000), T0 + 40_000, mut got)
+        assert a.keepalive.is_some() && put(mut a, packet(40, 1), T0 + 41_000).len() == 1 && a.keepalive.is_none()
+    }
+}
+
+test "sent, and nothing heard: a new handshake after 15 s" {
+    provide { std.sys.Random.Live } {
+        let a = client()?
+        defer Tunnel.wipe(move a)
+        let b = server()?
+        defer Tunnel.wipe(move b)
+        joined(mut a, mut b, T0)
+        let now = T0 + 50_000
+        assert put(mut a, packet(40, 1), now).len() == 1
+        let due = a.handshake ?? 0
+        assert due >= now + 15_000 && due < now + 15_334
+        // More of the same does not put it off.
+        assert put(mut a, packet(40, 1), now + 9_000).len() == 1 && a.handshake is .Some(at) && at == due
+        assert tick(mut a, due - 1).len() == 0
+        let m = tick(mut a, due)
+        assert m.len() == 1 && kind(m[0]) == 1
+    }
+}
+
+test "near the end of the keys, receiving is enough to renew them" {
+    provide { std.sys.Random.Live } {
+        let a = client()?
+        defer Tunnel.wipe(move a)
+        let b = server()?
+        defer Tunnel.wipe(move b)
+        joined(mut a, mut b, T0)
+        let got: Vec<Vec<u8>> = []
+        let d = put(mut b, packet(40, 1), T0 + 165_000)
+        assert take(mut a, d, T0 + 165_000, mut got).len() == 0
+        d = put(mut b, packet(40, 1), T0 + 165_001)
+        let m = take(mut a, d, T0 + 165_001, mut got)
+        assert m.len() == 1 && kind(m[0]) == 1
+        // Once only; and never by the responder.
+        d = put(mut b, packet(40, 1), T0 + 171_000)
+        assert take(mut a, d, T0 + 171_000, mut got).len() == 0
+        let i = a.current ?? 9
+        let e: Vec<Vec<u8>> = [seal(mut a.pairs[i], packet(40, 1))]
+        assert take(mut b, e, T0 + 171_000, mut got).len() == 0
+    }
+}
+
+test "a handshake is tried again every 5 s and given up" {
+    provide { std.sys.Random.Live } {
+        let a = client()?
+        defer Tunnel.wipe(move a)
+        assert put(mut a, packet(40, 1), T0).len() == 1
+        // Not sooner, however much there is to send.
+        assert put(mut a, packet(40, 1), T0 + 4_999).len() == 0
+        let now = T0
+        let tries: u64 = 1
+        let spread: u64 = 0
+        while a.retransmit is .Some(due) {
+            assert due >= now + 5_000 && due < now + 5_334
+            if due != now + 5_000 { spread = spread + 1 }
+            now = due
+            let m = tick(mut a, now)
+            if m.len() == 1 {
+                assert kind(m[0]) == 1 && m[0].len() == 148
+                tries = tries + 1
+            } else {
+                assert m.len() == 0
+            }
+        }
+        // wireguard-go: "giving up after MaxTimerHandshakes+2".
+        assert tries == 20 && spread > 5
+        assert a.queue.len() == 0 && a.state is .Asked
+        assert a.next() is .Some(at) && at == now + 540_000
+        let _ = tick(mut a, now + 540_000)
+        assert a.next().is_none() && a.state is .Idle
+        // And it can begin again.
+        assert put(mut a, packet(40, 1), now + 600_000).len() == 1 && a.attempts == 0
+    }
+}
+
+test "what waits is bounded, and the oldest goes" {
+    provide { std.sys.Random.Live } {
+        let a = client()?
+        defer Tunnel.wipe(move a)
+        let b = server()?
+        defer Tunnel.wipe(move b)
+        let out: Vec<Vec<u8>> = []
+        for n in 0..200 { assert a.send(packet(40 + n, 1), T0, wall_at(T0), mut out) is .Queued }
+        assert a.queue.len() == 128 && out.len() == 1
+        let x: Vec<Vec<u8>> = []
+        let y: Vec<Vec<u8>> = []
+        settle(mut a, mut b, out, T0, mut x, mut y)
+        assert y.len() == 128 && y[0].len() == 112 && y[127].len() == 239
+    }
+}
+
+test "both ask at once" {
+    provide { std.sys.Random.Live } {
+        let a = client()?
+        defer Tunnel.wipe(move a)
+        let b = server()?
+        defer Tunnel.wipe(move b)
+        let x: Vec<Vec<u8>> = []
+        let y: Vec<Vec<u8>> = []
+        let from_a = put(mut a, packet(40, 1), T0)
+        let from_b = put(mut b, packet(41, 1), T0)
+        let to_a = take(mut b, from_a, T0 + 1, mut y)
+        let to_b = take(mut a, from_b, T0 + 1, mut x)
+        assert to_a.len() == 1 && to_b.len() == 1
+        // Each has given up its own, so both answers come for nothing.
+        assert take(mut a, to_a, T0 + 2, mut x).len() == 0
+        assert take(mut b, to_b, T0 + 2, mut y).len() == 0
+        assert !a.is_up(T0 + 2) && !b.is_up(T0 + 2)
+        // The timers settle it.
+        let now = T0
+        for _ in 0..8 {
+            if a.is_up(now) && b.is_up(now) { break }
+            now = std.num.min(a.next() ?? std.u64.MAX, b.next() ?? std.u64.MAX)
+            let m = tick(mut a, now)
+            settle(mut a, mut b, m, now, mut x, mut y)
+            m = tick(mut b, now)
+            settle(mut b, mut a, m, now, mut y, mut x)
+        }
+        assert a.is_up(now) && b.is_up(now) && now < T0 + 11_000
+        assert x.len() == 1 && y.len() == 1
+    }
+}
+
+test "the wrong pre-shared key, the wrong peer" {
+    provide { std.sys.Random.Live } {
+        let a = client()?
+        defer Tunnel.wipe(move a)
+        let x: Vec<Vec<u8>> = []
+        let ask = put(mut a, packet(40, 1), T0)
+        let b = Tunnel.new(key(2), std.crypto.x25519_public(key(1)), key(8))?
+        defer Tunnel.wipe(move b)
+        // The pre-shared key counts in the answer alone.
+        let answer = take(mut b, ask, T0, mut x)
+        assert answer.len() == 1 && take(mut a, answer, T0, mut x).len() == 0 && !a.is_up(T0) && a.state is .Asked
+        // Someone else's key where ours should be, then a peer who is not ours.
+        let c = Tunnel.new(key(3), std.crypto.x25519_public(key(1)), key(9))?
+        defer Tunnel.wipe(move c)
+        assert take(mut c, ask, T0, mut x).len() == 0 && c.heard.is_none()
+        let d = Tunnel.new(key(2), std.crypto.x25519_public(key(3)), key(9))?
+        defer Tunnel.wipe(move d)
+        assert take(mut d, ask, T0, mut x).len() == 0 && d.heard.is_none()
+        // The peer itself, but giving another name than its own.
+        let f = client()?
+        defer Tunnel.wipe(move f)
+        f.keys[0].own = std.crypto.x25519_public(key(3))
+        let named = put(mut f, packet(40, 1), T0)
+        let g = server()?
+        defer Tunnel.wipe(move g)
+        assert named.len() == 1 && take(mut g, named, T0, mut x).len() == 0 && g.heard.is_none()
+        // The right one still gets through to a.
+        let e = server()?
+        defer Tunnel.wipe(move e)
+        let right = take(mut e, ask, T0, mut x)
+        assert take(mut a, right, T0, mut x).len() == 1 && a.is_up(T0)
+    }
+}
+
+test "an old first message is not answered, nor two in 20 ms" {
+    provide { std.sys.Random.Live } {
+        let a = client()?
+        defer Tunnel.wipe(move a)
+        let b = server()?
+        defer Tunnel.wipe(move b)
+        let x: Vec<Vec<u8>> = []
+        let one = put(mut a, packet(40, 1), T0)
+        let two = tick(mut a, a.retransmit ?? 0)
+        let three = tick(mut a, a.retransmit ?? 0)
+        assert two.len() == 1 && three.len() == 1
+        assert take(mut b, two, T0, mut x).len() == 1
+        assert take(mut b, two, T0 + 1_000, mut x).len() == 0
+        assert take(mut b, one, T0 + 1_000, mut x).len() == 0
+        assert take(mut b, three, T0 + 20, mut x).len() == 0
+        assert take(mut b, three, T0 + 21, mut x).len() == 1
+    }
+}
+
+test "a public key with the all-zero secret is an error" {
+    // The points of small order (RFC 7748 section 6.1 speaks of them): 0, 1 and p - 1.
+    let one: [u8; 32] = [0; 32]
+    one[0] = 1
+    let minus = [255u8; 32]
+    minus[0] = 0xec
+    minus[31] = 0x7f
+    for p in [key(0), one, minus] {
+        let refused = try {
+            let t = Tunnel.new(key(1), p, key(9))?
+            t.wipe()
+            false
+        } catch { BadKey { .. } => true }
+        assert refused
+    }
+    provide { std.sys.Random.Live } {
+        // The same as an ephemeral key, with a right mac1.
+        let a = client()?
+        defer Tunnel.wipe(move a)
+        let b = server()?
+        defer Tunnel.wipe(move b)
+        let x: Vec<Vec<u8>> = []
+        let m = put(mut a, packet(40, 1), T0)
+        for i in 8..40 { m[0][i] = 0 }
+        let mac: [u8; 16] = [0; 16]
+        wireguard.hash.mac(a.keys[0].mac_out, m[0][0..116], mut mac)
+        for i in 0..16 { m[0][116 + i] = mac[i] }
+        assert b.keys[0].mac1_right(m[0]) && take(mut b, m, T0, mut x).len() == 0 && b.heard.is_none()
+    }
+}
+
+/// A cookie reply as a loaded responder would send it.
+fn cookie_reply(b: Tunnel, to: [u8], cookie: [u8; 16]) -> Vec<u8> {
+    let m = Vec.zeroed_u8(8)
+    m.put_u32_le(0, 3)
+    m.put_u32_le(4, u32_at(to, 4))
+    let k: [u8; 32] = [0; 32]
+    wireguard.hash.hash2("cookie--", b.keys[0].own, mut k)
+    let sealed: [u8; 56] = [0; 56]
+    let _ = try xchacha.seal(k, [7; 24], to[to.len() - 32..to.len() - 16], cookie, mut sealed)
+    m.push_bytes(sealed)
+    m
+}
+
+test "a cookie goes into mac2, for 120 s" {
+    provide { std.sys.Random.Live } {
+        let a = client()?
+        defer Tunnel.wipe(move a)
+        let b = server()?
+        defer Tunnel.wipe(move b)
+        let x: Vec<Vec<u8>> = []
+        let cookie: [u8; 16] = [0x5a; 16]
+        let m = put(mut a, packet(40, 1), T0)
+        assert std.bytes.eq(m[0][132..148], Vec.zeroed_u8(16))
+        let reply = cookie_reply(b, m[0], cookie)
+        let bad = reply.clone()
+        bad[40] = bad[40] ^ 1
+        let other = reply.clone()
+        other[4] = other[4] ^ 1
+        let wrong: Vec<Vec<u8>> = [bad, other]
+        let _ = take(mut a, wrong, T0, mut x)
+        assert a.cookie.is_none()
+        let right: Vec<Vec<u8>> = [reply]
+        assert take(mut a, right, T0 + 10, mut x).len() == 0 && a.cookie.is_some()
+        let again = tick(mut a, a.retransmit ?? 0)
+        let mac: [u8; 16] = [0; 16]
+        wireguard.hash.mac(cookie, again[0][0..132], mut mac)
+        assert std.bytes.eq(again[0][132..148], mac)
+        assert has_cookie(a, T0 + 120_010) && !has_cookie(a, T0 + 120_011)
+        // A reply to a message before the last is bound to another mac1.
+        a.cookie = .None
+        let _ = take(mut a, right, T0 + 6_000, mut x)
+        assert a.cookie.is_none()
+    }
+}
+
+test "Tailscale's ML-KEM messages and other kinds are ignored" {
+    provide { std.sys.Random.Live } {
+        let a = client()?
+        defer Tunnel.wipe(move a)
+        let b = server()?
+        defer Tunnel.wipe(move b)
+        let x: Vec<Vec<u8>> = []
+        let m = put(mut a, packet(40, 1), T0)
+        // A right message but for the top bit of its type, with the MAC to match.
+        m[0][3] = 0x80
+        let mac: [u8; 16] = [0; 16]
+        wireguard.hash.mac(a.keys[0].mac_out, m[0][0..116], mut mac)
+        for i in 0..16 { m[0][116 + i] = mac[i] }
+        assert take(mut b, m, T0, mut x).len() == 0
+        for n in [0u64, 1, 4, 31, 32, 64, 92, 147, 148, 149, 1_196, 1_348, 65_535, 65_536, 70_000] {
+            for k in 0..6 {
+                let d = Vec.zeroed_u8(n)
+                if n > 0 { d[0] = k.to_u8() }
+                let ds: Vec<Vec<u8>> = [d]
+                assert take(mut b, ds, T0, mut x).len() == 0
+            }
+        }
+        assert x.len() == 0 && b.next().is_none()
+    }
+}
+
+priv layer NoRandom: std.sys.Random {
+    fn bytes(n: u64) -> Vec<u8> fails { std.os.Errno } { fail std.os.Errno { code: 5 } }
+}
+
+test "without randomness nothing goes out, and it is tried again" {
+    let a = client()?
+    defer Tunnel.wipe(move a)
+    provide { NoRandom } { assert put(mut a, packet(40, 1), T0).len() == 0 }
+    assert a.state is .Idle && a.queue.len() == 1
+    provide { std.sys.Random.Live } { assert tick(mut a, a.retransmit ?? 0).len() == 1 }
+}
+
+test "no two indices alike" {
+    // This randomness is the same every time.
+    provide { std.sys.Random.Fixed } {
+        let a = client()?
+        defer Tunnel.wipe(move a)
+        let b = server()?
+        defer Tunnel.wipe(move b)
+        joined(mut a, mut b, T0)
+        let old = put(mut b, packet(50, 1), T0 + 130_000)
+        let x: Vec<Vec<u8>> = []
+        let y: Vec<Vec<u8>> = []
+        let first = put(mut a, packet(40, 1), T0 + 130_000)
+        assert first.len() == 2
+        settle(mut a, mut b, first, T0 + 130_000, mut x, mut y)
+        let i = a.current ?? 9
+        let j = a.previous ?? 9
+        assert a.pairs[i].local != a.pairs[j].local
+        let _ = take(mut a, old, T0 + 130_000, mut x)
+        assert x.len() == 1
+    }
+}
+
+test "wiping leaves no key" {
+    provide { std.sys.Random.Live } {
+        let a = client()?
+        defer Tunnel.wipe(move a)
+        let b = server()?
+        defer Tunnel.wipe(move b)
+        joined(mut a, mut b, T0)
+        a.forget_all()
+        a.keys[0].wipe()
+        let k = a.keys[0]
+        for s in [k.private, k.psk, k.both, k.ephemeral, k.chain.key, k.chain.hash, k.trial.key, k.trial.hash] { assert std.bytes.eq(s, key(0)) }
+        for p in a.pairs { assert std.bytes.eq(p.send, key(0)) && std.bytes.eq(p.receive, key(0)) }
+    }
+}
+
+/// Two tunnels over a bad network for some hours, everything drawn from a
+/// seed: what arrives was sent, once; the timers never stand still.
+test "hours over a bad network" (seed: u64) {
+    provide { std.sys.Random.Live } {
+        let r = std.rand.seeded(seed + 100)
+        let a = client()?
+        defer Tunnel.wipe(move a)
+        let b = server()?
+        defer Tunnel.wipe(move b)
+        let now = T0
+        let wire: Vec<(bool, Vec<u8>)> = []
+        let sent_no: u32 = 0
+        let seen: Set<u32> = Set.new<u32>()
+        let handshakes: u64 = 0
+        for _ in 0..6_000 {
+            now = now + if r.below(50) == 0 { r.below(200_000) } else { r.below(300) }
+            let to_b = r.below(2) == 0
+            let out: Vec<Vec<u8>> = []
+            let got: Vec<Vec<u8>> = []
+            match r.below(6) {
+                0 | 1 => {
+                    let p = packet(44 + r.below(200), 0)
+                    p.put_u32_le(40, sent_no)
+                    sent_no = sent_no + 1
+                    let _ = if to_b { a.send(p, now, wall_at(now), mut out) } else { b.send(p, now, wall_at(now), mut out) }
+                },
+                2 | 3 | 4 => {
+                    if wire.len() > 0 {
+                        // Any of them, so out of order.
+                        let i = r.below(wire.len())
+                        let (dir, d) = wire[i].clone()
+                        if r.below(20) > 0 { wire[i] = wire[wire.len() - 1].clone(); wire.truncate(wire.len() - 1) }
+                        if r.below(8) == 0 { let at = r.below(d.len()); d[at] = d[at] ^ (1 + r.below(255)).to_u8() }
+                        if r.below(20) == 0 { d.truncate(r.below(d.len() + 1)) }
+                        if r.below(8) > 0 {
+                            if dir { b.receive(d, now, wall_at(now), mut out, mut got) } else { a.receive(d, now, wall_at(now), mut out, mut got) }
+                        }
+                        to_b = !dir
+                    }
+                },
+                _ => { if to_b { a.poll(now, wall_at(now), mut out) } else { b.poll(now, wall_at(now), mut out) } },
+            }
+            for g in got { assert seen.insert(u32_at(g, 40)) && u32_at(g, 40) < sent_no }
+            for d in move out {
+                if kind(d) == 2 { handshakes = handshakes + 1 }
+                wire.push((to_b, d))
+            }
+            if wire.len() > 60 { wire.clear() }
+        }
+        assert seen.len() > 100 && handshakes > 5
+    }
+}

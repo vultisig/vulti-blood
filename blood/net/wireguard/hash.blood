@@ -1,0 +1,77 @@
+// The hashes of WireGuard (whitepaper section 5.4): HMAC and HKDF over
+// BLAKE2s, and the keyed BLAKE2s of the MACs. BLAKE2s itself is std.crypto's.
+// HMAC here is RFC 2104's construction, not BLAKE2s's own keyed mode.
+//
+// Branches are on lengths alone. What is made on the way is wiped.
+namespace wireguard.hash
+
+/// HMAC-BLAKE2s of `a` then `b` under `key`. `out` is the caller's to wipe.
+pub fn hmac(key: [u8], a: [u8], b: [u8], mut out: [u8; 32]) {
+    let block: [u8; 64] = [0; 64]
+    defer std.mem.volatile_zero(mut block)
+    if key.len() > 64 {
+        let short: [u8; 32] = [0; 32]
+        defer std.mem.volatile_zero(mut short)
+        hash2(key, "", mut short)
+        let _ = std.slice.copy_bytes(mut block[0..32], short)
+    } else {
+        let _ = std.slice.copy_bytes(mut block[0..key.len()], key)
+    }
+    for i in 0..64 { block[i] = block[i] ^ 0x36 }
+    let inner: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut inner)
+    let h = std.crypto.Blake2s.new()
+    h.update(block)
+    h.update(a)
+    h.update(b)
+    h.finish_into_wipe(mut inner)
+    // 0x36 ^ 0x5c: from the inner pad to the outer one.
+    for i in 0..64 { block[i] = block[i] ^ 0x6a }
+    let o = std.crypto.Blake2s.new()
+    o.update(block)
+    o.update(inner)
+    o.finish_into_wipe(mut out)
+}
+
+/// KDF1: one key of 32 bytes.
+pub fn kdf1(key: [u8], input: [u8], mut t1: [u8; 32]) {
+    let prk: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut prk)
+    hmac(key, input, "", mut prk)
+    hmac(prk, [1u8], "", mut t1)
+}
+
+/// KDF2: two.
+pub fn kdf2(key: [u8], input: [u8], mut t1: [u8; 32], mut t2: [u8; 32]) {
+    let prk: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut prk)
+    hmac(key, input, "", mut prk)
+    hmac(prk, [1u8], "", mut t1)
+    hmac(prk, t1, [2u8], mut t2)
+}
+
+/// KDF3: three.
+pub fn kdf3(key: [u8], input: [u8], mut t1: [u8; 32], mut t2: [u8; 32], mut t3: [u8; 32]) {
+    let prk: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut prk)
+    hmac(key, input, "", mut prk)
+    hmac(prk, [1u8], "", mut t1)
+    hmac(prk, t1, [2u8], mut t2)
+    hmac(prk, t2, [3u8], mut t3)
+}
+
+/// BLAKE2s-256 of `a` then `b`.
+pub fn hash2(a: [u8], b: [u8], mut out: [u8; 32]) {
+    let h = std.crypto.Blake2s.new()
+    h.update(a)
+    h.update(b)
+    h.finish_into_wipe(mut out)
+}
+
+/// The 16-byte MAC: BLAKE2s keyed by its own mode, with `key` of 16 or 32 bytes.
+pub fn mac(key: [u8], data: [u8], mut out: [u8; 16]) requires key.len == 16 || key.len == 32 {
+    // Both lengths are valid ones: nothing can fail.
+    try { std.crypto.blake2s_keyed_into(key, data, mut out)? } catch {
+        std.crypto.Blake2sError.InvalidOutputLength | std.crypto.Blake2sError.InvalidKeyLength => {},
+    }
+}

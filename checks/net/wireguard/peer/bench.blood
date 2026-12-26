@@ -1,0 +1,84 @@
+// The times of the main operations, one line each: name, nanoseconds, best
+// of the rounds. ../harness times the same in Go.
+namespace wgpeer.bench
+
+const WALL: std.time.Timestamp = std.time.Timestamp { ns: 1_700_000_000_000_000_000 }
+
+/// The best time of one `f`, over 40 rounds of `n`.
+fn best(n: u64, f: () -> () from { f }) -> u64 needs { std.sys.Clock } {
+    let least = std.u64.MAX
+    for _ in 0..40 {
+        let from = std.sys.Clock.now()
+        for _ in 0..n { f() }
+        least = std.num.min(least, std.sys.Clock.now() - from)
+    }
+    least / n
+}
+
+fn say(name: str, ns: u64) needs { std.sys.Stdio } fails { std.sys.IoError } { std.sys.Stdio.write_out("$name $ns\n")? }
+
+fn packet(n: u64) -> Vec<u8> {
+    let p = Vec.filled<u8>(n, 7)
+    p[0] = 0x60
+    p.put_u16_be(4, (n - 40).to_u16())
+    p
+}
+
+pub fn run() needs { std.sys.Random, std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+    let one = [1u8; 32]
+    let two = [2u8; 32]
+    let psk = [9u8; 32]
+    try {
+        let a = wireguard.Tunnel.new(one, std.crypto.x25519_public(two), psk)?
+        defer wireguard.Tunnel.wipe(move a)
+        let b = wireguard.Tunnel.new(two, std.crypto.x25519_public(one), psk)?
+        defer wireguard.Tunnel.wipe(move b)
+        // A whole handshake: both sides, all three messages.
+        let now: u64 = 0
+        let x: Vec<Vec<u8>> = []
+        let y: Vec<Vec<u8>> = []
+        let z: Vec<Vec<u8>> = []
+        let got: Vec<Vec<u8>> = []
+        let small = packet(40)
+        say("handshake", best(25) { =>
+            now = now + 200_000
+            x.clear()
+            y.clear()
+            z.clear()
+            let wall = std.time.Timestamp { ns: WALL.ns + now.to_i64() * 1_000_000 }
+            let _ = a.send(small, now, wall, mut x)
+            for d in x { b.receive(d, now, wall, mut y, mut got) }
+            for d in y { a.receive(d, now, wall, mut z, mut got) }
+            for d in z { b.receive(d, now, wall, mut y, mut got) }
+        })?
+        if got.len() != 1_000 || !a.is_up(now) || !b.is_up(now) { say("the handshakes went wrong", got.len())? }
+        // The cipher of std alone, without the tunnel around it.
+        let into: [u8; 1296] = [0; 1296]
+        let clear: [u8; 1280] = [0; 1280]
+        say("std-seal1280", best(500) { =>
+            let _ = try std.crypto.chacha20_poly1305_seal_into(one, [0; 12], "", clear, mut into)
+        })?
+        let back: [u8; 1280] = [0; 1280]
+        say("std-open1280", best(500) { =>
+            let _ = try std.crypto.chacha20_poly1305_open_into(one, [0; 12], "", into, mut back)
+        })?
+        for n in [64u64, 1_280, 1_279] {
+            let p = packet(n)
+            say("seal$n", best(500) { =>
+                x.clear()
+                let _ = a.send(p, now, WALL, mut x)
+            })?
+            x.clear()
+            for _ in 0..20_000 { let _ = a.send(p, now, WALL, mut x) }
+            let i: u64 = 0
+            let good: u64 = 0
+            say("open$n", best(500) { =>
+                got.clear()
+                b.receive(x[i], now, WALL, mut y, mut got)
+                i = i + 1
+                good = good + got.len()
+            })?
+            if good != 20_000 { say("the packets went wrong", good)? }
+        }
+    } catch { wireguard.BadKey { .. } => {}, _ => ? }
+}

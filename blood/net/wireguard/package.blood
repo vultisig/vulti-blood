@@ -1,0 +1,11 @@
+/// EXPERIMENT (reports/net/wireguard.md): WireGuard's tunnel to one peer, both roles, without
+/// sockets and without a clock. Not shipped, and read by no cryptographer.
+Package {
+    name: "wireguard"
+    version: "0.1.0"
+    caps: [.Random]
+    deps: [
+        // XChaCha20-Poly1305, for cookies alone. Its exports are what needs the grant.
+        Dep { name: "xchacha", source: .Path { path: "../../xchacha" }, allow_ffi: true }
+    ]
+}

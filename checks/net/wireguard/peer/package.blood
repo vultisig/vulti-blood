@@ -1,0 +1,8 @@
+/// The program the Go harness talks to over a pipe (../README.md). Not shipped.
+Package {
+    name: "wgpeer"
+    version: "0.1.0"
+    deps: [
+        Dep { name: "wireguard", source: .Path { path: "../../../../blood/net/wireguard" }, allow_ffi: true, caps: [.Random] }
+    ]
+}

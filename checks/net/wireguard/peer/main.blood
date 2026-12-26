@@ -1,0 +1,160 @@
+// The Blood tunnel as a program, for ../harness: requests on standard input,
+// answers on standard output, both as a length (4 bytes, little endian) and
+// that many bytes. A request that is wrong ends it: that is the harness's bug.
+//
+//   wgpeer          serves requests
+//   wgpeer bench    times the main operations
+//
+// Where a request brings bytes for the randomness, the tunnel gets those
+// from its `std.sys.Random` instead of the system's: a service it cannot tell
+// apart, so the package itself needs no way in for tests.
+namespace wgpeer
+
+/// Always the same bytes; an error when more are asked for.
+priv layer Script(b: Vec<u8>): std.sys.Random {
+    fn bytes(n: u64) -> Vec<u8> fails { std.os.Errno } {
+        if n > b.len() { fail std.os.Errno { code: 5 } }
+        b[0..n].to_vec()
+    }
+}
+
+/// What a request holds, taken from the front.
+struct In { d: Vec<u8>, at: u64 }
+
+fn In.take(mut r: In, n: u64) -> Vec<u8> {
+    let v = r.d[r.at..r.at + n].to_vec()
+    r.at = r.at + n
+    v
+}
+
+fn In.u8(mut r: In) -> u8 { r.take(1)[0] }
+fn In.u32(mut r: In) -> u64 { std.bytes.load_u32_le(r.take(4), 0).to_u64() }
+fn In.u64(mut r: In) -> u64 { std.bytes.load_u64_le(r.take(8), 0) }
+fn In.blob(mut r: In) -> Vec<u8> {
+    let n = r.u32()
+    r.take(n)
+}
+
+fn In.key(mut r: In) -> [u8; 32] {
+    let k: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut k, r.take(32))
+    k
+}
+
+fn list(mut o: Vec<u8>, xs: Vec<Vec<u8>>) {
+    o.push_u32_le(xs.len().to_u32())
+    for x in xs {
+        o.push_u32_le(x.len().to_u32())
+        o.push_bytes(x)
+    }
+}
+
+/// send (1), receive (2) or poll (3) on one tunnel.
+fn drive(mut t: wireguard.Tunnel, op: u8, now: u64, ns: i64, d: [u8], mut o: Vec<u8>) needs { std.sys.Random } {
+    let wall = std.time.Timestamp { ns }
+    let out: Vec<Vec<u8>> = []
+    let inner: Vec<Vec<u8>> = []
+    let state: u8 = 0
+    if op == 1 {
+        state = match t.send(d, now, wall, mut out) { .Sealed => 1, .Queued => 2, .Refused => 3 }
+    } else if op == 2 {
+        t.receive(d, now, wall, mut out, mut inner)
+    } else {
+        t.poll(now, wall, mut out)
+    }
+    o.push_byte(state)
+    o.push_byte(if t.is_up(now) { 1 } else { 0 })
+    o.push_u64_le(t.next() ?? std.u64.MAX)
+    list(mut o, out)
+    list(mut o, inner)
+}
+
+fn answer(mut ts: Vec<wireguard.Tunnel>, move d: Vec<u8>) -> Vec<u8> needs { std.sys.Random } {
+    let r = In { d, at: 0 }
+    let o: Vec<u8> = []
+    let op = r.u8()
+    if op == 0 {
+        let private = r.key()
+        let public = r.key()
+        let psk = r.key()
+        let made = try {
+            ts.push_linear(wireguard.Tunnel.new(private, public, psk)?)
+            true
+        } catch { wireguard.BadKey { .. } => false }
+        o.push_u32_le(if made { ts.len_linear().to_u32() - 1 } else { 0xffff_ffff })
+    } else if op <= 3 {
+        let i = r.u32()
+        let now = r.u64()
+        let ns = r.u64().to_i64()
+        let live = r.u8() == 0
+        let script = r.blob()
+        let x = r.blob()
+        if live { drive(mut ts[i], op, now, ns, x, mut o) } else { provide { Script(script) } { drive(mut ts[i], op, now, ns, x, mut o) } }
+    } else if op == 4 {
+        while !ts.is_empty_linear() { drop_one(mut ts) }
+    } else if op == 5 {
+        let key = r.blob()
+        let input = r.blob()
+        let a: [u8; 32] = [0; 32]
+        let b: [u8; 32] = [0; 32]
+        let c: [u8; 32] = [0; 32]
+        wireguard.hash.kdf1(key, input, mut a)
+        o.push_bytes(a)
+        wireguard.hash.kdf2(key, input, mut a, mut b)
+        o.push_bytes(a)
+        o.push_bytes(b)
+        wireguard.hash.kdf3(key, input, mut a, mut b, mut c)
+        o.push_bytes(a)
+        o.push_bytes(b)
+        o.push_bytes(c)
+        wireguard.hash.hmac(key, input, key, mut a)
+        o.push_bytes(a)
+        wireguard.hash.hash2(key, input, mut a)
+        o.push_bytes(a)
+    } else if op == 6 {
+        let key = r.blob()
+        let m: [u8; 16] = [0; 16]
+        wireguard.hash.mac(key, r.blob(), mut m)
+        o.push_bytes(m)
+    } else if op == 7 {
+        let w = wireguard.replay.Window.new()
+        while r.at < r.d.len() { o.push_byte(if w.take(r.u64(), 0xffff_ffff_ffff_dfff) { 1 } else { 0 }) }
+    }
+    o
+}
+
+fn drop_one(mut ts: Vec<wireguard.Tunnel>) {
+    try { wireguard.Tunnel.wipe(ts.pop_linear()?) } catch { std.NotFound { .. } => {} }
+}
+
+fn serve() needs { std.sys.Random, std.sys.Stdio } fails { std.sys.IoError } {
+    let ts: Vec<wireguard.Tunnel> = Vec.new_linear<wireguard.Tunnel>()
+    defer Vec.drain_with(move ts) { move t => wireguard.Tunnel.wipe(t) }
+    let got = std.bytes.Bytes.new()
+    let done = false
+    while !done {
+        let at: u64 = 0
+        let o: Vec<u8> = []
+        while got.len() - at >= 4 {
+            let n = std.bytes.load_u32_le(got, at).to_u64()
+            if got.len() - at - 4 < n { break }
+            let a = answer(mut ts, got.view_range(at + 4, at + 4 + n).to_vec())
+            o.push_u32_le(a.len().to_u32())
+            o.push_bytes(a)
+            at = at + 4 + n
+        }
+        got.consume(at)
+        if o.len() > 0 { std.sys.Stdio.write_out(o)? }
+        done = std.sys.Stdio.read_in(mut got)? == 0
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let a = std.os.args()
+        try {
+            if a.len() > 0 && a[0] == "bench" { wgpeer.bench.run()? } else { serve()? }
+            0
+        } catch { _ => 1 }
+    }
+}
