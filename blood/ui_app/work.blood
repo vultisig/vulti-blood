@@ -162,6 +162,8 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
         .AddKey => add_key(mut s),
         .OpenSite { id: _ } => (),
         .Lock => {
+            // Asked for twice in one turn: it is locked.
+            if !s.open.there() { return }
             // Recent goes with the vault's last write.
             s.open.stored.save()?
             // A copied password stays its 60 seconds, as in the Swift app.
@@ -182,12 +184,11 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
 /// The long side a gallery's picture is made at (`KeyGallery.side`).
 pub const GALLERY_SIDE: u64 = 2048
 
-fn create(mut s: App) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+fn create(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let name = s.typed[NAME].text()
     defer std.text.zeroize(mut name)
     let n = app.keys.normal(name) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "invalid vault name" } }
     defer std.text.zeroize(mut n)
-    if s.devices != 1 { fail app.call.Fault { tag: app.call.OTHER, why: "A vault on several devices is not built yet" } }
     if !app.device.Keys.person(s.t("Add vault")) { s.stop(); s.rest(); return }
     let f = app.stored.find(n)?
     if move f.vault is .Some(v) {
@@ -195,6 +196,7 @@ fn create(mut s: App) needs { app.device.Disk, app.device.Keys, key_shares.Vc } 
         had.end()
         fail app.call.Fault { tag: app.call.OTHER, why: s.t("This device already has a vault") }
     }
+    if s.devices > 1 { s.begin_setup(n, f.slot, f.decoy_slot)?; return }
     s.alone = app.keys.alone(n, f.slot, f.decoy_slot, s.now)?
     s.clear_fields()
     s.step = .Code
