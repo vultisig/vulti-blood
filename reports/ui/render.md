@@ -2,8 +2,8 @@
 
 2026-12-26. Toolkit: vultisig/blood `vulti/ui-render` at `be42cf28`, from `vulti/ui-all` at `c41212e9`.
 Since then merged with `vulti/ui-all` at `dff512b0` (accessibility, secure fields): `cbc360bc`, `pkg/ui` 2,061 of 2,062, the same one failure.
-Now at `e6f49289`, with `vulti/ui-all` at `71c08a0f` (one key a turn): section 2a.
-`pkg/ui` 2,092 of 2,093 (the same one), 37 of 37 broken copies caught.
+Now at `23b2ee81`, with `vulti/ui-all` at `99d90ee5` (one key a turn, selecting with the mouse): section 2a.
+`pkg/ui` 2,095 of 2,096 (the same one), 37 of 37 broken copies caught.
 The numbers in sections 1 to 3 are from before the merges.
 **No Mac here: no Objective-C was compiled and nothing was seen on a display.** So it is not shown yet that
 Blood is smoother than Swift. The Mac steps that decide it are in `reports/handoff/mac/ui/render.md`.
@@ -91,6 +91,7 @@ field and 24 us in a secret one, release build, a form of one field. So 4 and 7 
 - Cmd+V is one event and is not concerned.
 - **A drag** whose moves wait behind the press until the next poll: 61 frames in half a second, none waited for, the pointer's place at most 2.5 ms old,
   the first frame 0.6 ms after the press. The same numbers without that wait: moves wait for the tick anyway.
+- **Selecting with the mouse** in a field of 60 letters, plain or secret, 4 points a report: 62 frames in half a second, none waited for, the same ages as the drag.
 - **A scroll while letters are typed:** a trackpad event every 2 ms and a letter every 30 ms for half a second: 61 frames, one a refresh, none waited for,
   all 250 scroll events and 17 letters taken in, each letter in its own turn.
 - **Found by these tests:** three frames handed over within one refresh, as when a scroll begins, stayed queued for the whole stream, and each frame after
@@ -104,6 +105,7 @@ same 300 letters on the same Mac: Blood must not take longer.
 **The secret editor at 100,000 bytes** (release build, no display; asked by the secure topic): 13.3 ms a key, 10.9 ms with the runs joined as on macOS. By instructions,
 some 45 % is `secret_grid`, run twice a key (`draw` that takes the change, `draw` that shows it), and 35 % `secret_redot`, most of it `field_single_line` checking dots the toolkit
 made itself. Keeping the grid by text revision and columns, and not checking the dots, would take away more than half. A private key of 3,000 bytes costs some 0.4 ms by the same rate.
+The secure topic has since mended both (`99d90ee5`): 0.5 ms a key by its own measurement.
 
 ## 3. The recorder
 
