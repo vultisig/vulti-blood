@@ -25,8 +25,8 @@
 | | |
 |---|---|
 | Our tests | 53 of 53: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 16, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 6 |
-| All fast tests of the app | 171 of 171, toolkit `12810856` |
-| Broken copies, `tests/items_broken.sh` | 74 of 74 caught: the 2 of the Return key and the 8 of Quick Look now; 53 just before the pictures were added, and then the 9 of the pictures and 2 old ones that had stopped doing their work after a change of the forms |
+| All fast tests of the app | 192 of 192 on the pushed 2c60f80c, toolkit `feb62262` |
+| Broken copies, `tests/items_broken.sh` | 74 of 74 caught, on toolkit `99d90ee5`. One more was dropped: a sheet too wide for the window, which the shared sheet now prevents by itself |
 | `words.py` | none of ours is in no table |
 
 Three broken copies of the items were missed at first; the tests now look for what they break.

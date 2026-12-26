@@ -25,7 +25,6 @@ items: the type is not kept~app/work_items.blood~s/    if !k.types.is_empty() { 
 items: a tab keeps the other kind's fields~app/work_items.blood~s/for i in ITEM..TYPED { s.typed\[i\].wipe() }//~a secret key
 items: an old name stays~app/work_items.blood~s/if !k.titled { it.title = "" } else if/if/~an edit keeps
 items: a reader is told the network's code~app/screens/items.blood~s/text, s.t("Vulti code")/text, text/~an edit keeps
-items: the code is wider than a small window~app/screens/items.blood~s/let wide = s.wide(380.0)/let wide: f32 = 480.0/~an edit keeps
 files: too long is taken~app/screens/files.blood~s/most: blob.MAX_FILE/most: blob.MAX_FILE + 1/~files: one byte over
 files: nothing is said of one too long~app/screens/files.blood~s/        .TooLarge { .. } => fail .*/        .TooLarge { .. } => (),/~files: one byte over
 files: Cancel keeps the picked file~app/groups/items.blood~s/^    s.items.draft = \[\]$//;s/^    s.items.draft.zeroize()$//~files: one byte over
