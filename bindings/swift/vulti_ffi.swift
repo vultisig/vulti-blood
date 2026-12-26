@@ -1,8 +1,8 @@
 // The Mac app's core, answered by the Blood library. In the place of UniFFI's file of
 // this name. Written by mac/swift/App/binding.py: do not edit. AN EXPERIMENT: no
-// cryptographer has read it, nothing ships. NEVER COMPILED as this is written.
+// cryptographer has read it, nothing ships. Compiled on a Mac at 184 exports (reports/handoff/mac/first-build-attempt-1.md); what is newer is not, till that file says so.
 //
-// 180 of its 333 calls are Blood's. Not yet: a call of one stops the app with its name: ActivityBox.init, ActivityBox.record, ActivityBox.toBytes, ActivityBox.fromBytes, EntryIndex.init, EntryIndex.count, EntryIndex.countIn, EntryIndex.factors, EntryIndex.filesFound, EntryIndex.filesIn, EntryIndex.folders, EntryIndex.moved, EntryIndex.passkeys, EntryIndex.pick, EntryIndex.site, EntryIndex.view, QuickKeyMemo.init, QuickKeyMemo.clear, QuickKeyMemo.copy, QuickKeyMemo.count, QuickKeyMemo.seal, QuickKeyMemo.open, QuickStore.init, QuickStore.addDecoys, QuickStore.count, QuickStore.find, QuickStore.findWithFiles, QuickStore.get, QuickStore.passkeys, QuickStore.put, QuickStore.toBytes, QuickStore.upsert, QuickStore.upsertEdit, QuickStore.fromBytes, QuickStore.rebuild, QuickStore.rebuildRanked, QuickStore.rebuildWith, SecureSession.confirmationCode, SecureSession.open, SecureSession.peerIdentity, SecureSession.purpose, SecureSession.seal, SessionInitiator.init, SessionInitiator.finish, SessionInitiator.qr, SessionResponder.init, SessionResponder.complete, SessionResponder.response, UnlockedVault.acceptedIdOf, UnlockedVault.addActivity, UnlockedVault.backupHeader, UnlockedVault.codePieces, UnlockedVault.createDecoy, UnlockedVault.keepDecoyActivity, UnlockedVault.memberSaveAllowed, UnlockedVault.mirror, UnlockedVault.openActivityBox, UnlockedVault.openBackup, UnlockedVault.openDecoy, UnlockedVault.openEntry, UnlockedVault.reconcile, UnlockedVault.resolve, UnlockedVault.sealEntry, UnlockedVault.setActivityDecoy, Vault.create, VaultLog.init, VaultLog.add, VaultLog.apply, VaultLog.count, VaultLog.deltaFor, VaultLog.deltaPartsFor, VaultLog.deltaPartsForSketch, VaultLog.fingerprint, VaultLog.sketch, VaultLog.summary, VaultLog.toBytes, VaultLog.version, VaultLog.fromBytes, VaultSlot.open, VaultSlot.seal, VaultSlot.tag, VaultSlot.decoy, VaultSlot.derive, acceptedEntryId, acceptedSaveId, activityBoxCells, activityBoxSize, activityEvent, activityLine, activityMaxShown, base64url, changedSince, codeFromLink, decoyEntry, decoyVaultSlot, defaultVaultName, deltaChanges, deviceEntry, editFields, memberShare, newPqIdentitySeed, normalizeVaultName, openDevicePackage, openSharePackage, openUnsyncedNote, ownIdentity, packDelta, packSummary, passkeyAaguid, passkeyAssert, passkeyClientDataJson, passkeyCreate, passkeyFolds, passkeyIdentities, passkeyRegister, passwordBits, qrLink, qrWithTailcat, qrWithVault, quickFindInEntries, quickFindInEntriesRanked, quickKeyOperations, readOffer, rosterFingerprint, sealDevicePackage, sealSharePackage, sealUnsyncedNote, setMemberShare, shareKinds, shareMemberSaves, shareOwnChoice, shareStatusEntry, shareableKinds, sharedBlobs, sharedDigest, sharedEntry, sharedLogins, sketchFingerprint, splitQr, unpackSync, grantItem, memberLogins, openLoginGrant, runningGrants, sealLoginGrant, sharedIds, unrecordedDevices, unseenDevices, healthOldAfterDays, entryIndex, siteFromText, siteQuery, siteTypedHost.
+// 308 of its 333 calls are Blood's. Not yet: a call of one stops the app with its name: QuickKeyMemo.copy, QuickStore.addDecoys, QuickStore.count, QuickStore.put, SecureSession.confirmationCode, SecureSession.purpose, UnlockedVault.openEntry, Vault.create, activityBoxCells, base64url, codeFromLink, defaultVaultName, editFields, passkeyAaguid, passkeyClientDataJson, passwordBits, quickFindInEntries, quickKeyOperations, rosterFingerprint, openLoginGrant, unrecordedDevices, healthOldAfterDays, siteFromText, siteQuery, siteTypedHost.
 // swiftlint:disable all
 import Foundation
 import os
@@ -14,7 +14,7 @@ import vulti_ffiFFI
 
 // What is by hand of the file that takes UniFFI's place (binding.py): errors, the
 // objects the library holds, and the calls whose parameters are not Blood's one to one.
-// WRITTEN AND READ ONLY, NEVER COMPILED (../README.md).
+// Written without a Swift compiler; what a Mac has compiled of it: reports/handoff/mac/.
 
 // MARK: errors
 
@@ -132,8 +132,36 @@ enum Blood {
     }
 }
 
+/// What the device's key says to the points a `…Begin` gives, one after the other, till it refuses.
+/// The `…Finish` is called also then: it does with the store or the memo what the core does.
+private struct Asked {
+    private(set) var answers = VBMac.KeyAnswers(answers: [], refused: nil)
+    private var reason: String?
+
+    init(_ key: DeviceKeyProvider, _ points: [Data]) {
+        for p in points {
+            do { answers.answers.append(try key.ecdh(peerPublicKey: p)) } catch {
+                let text = (error as? VultiError)?.coreText ?? "device key: \(error)"
+                reason = text
+                answers.refused = text.hasPrefix("device key: ") ? String(text.dropFirst(12)) : text
+                return
+            }
+        }
+    }
+
+    /// The key's own words, for an error that is about it.
+    func finish<T>(_ name: StaticString, _ body: (VBMac.KeyAnswers) throws -> T) throws -> T {
+        do { return try Blood.call(name) { try body(answers) } } catch VultiError.DeviceKey(let was) {
+            throw VultiError.DeviceKey(reason: reason ?? was)
+        }
+    }
+}
+
 /// A call that Blood does not have yet.
-func missing(_ name: StaticString) -> Never { fatalError("blood: not here yet: \(name)") }
+func missing(_ name: StaticString) -> Never {
+    Blood.log.fault("not here yet: \(String(describing: name), privacy: .public)")
+    fatalError("blood: not here yet: \(name)")
+}
 
 // MARK: objects
 
@@ -186,7 +214,7 @@ private extension VBMac.HealthEntry {
 
 public func passwordHealth(entries: [Entry], now: UInt64, ranges: [String: String], usage: [UsageRecord] = []) -> PasswordHealth {
     Blood.must("passwordHealth") {
-        try VBMac.passwordHealth(entries: entries.map { .init(of: $0) }, now: now, ranges: ranges.map { .init(prefix: $0.key, reply: $0.value) },
+        try VBMac.passwordHealth(entries: entries.map { .init(of: $0) }, now: now, ranges: ranges,
                                  usage: usage.map(\.notes))
     }
 }
@@ -198,6 +226,32 @@ public func breachPrefixes(entries: [Entry]) -> [String] {
 /// Blood has no clock here: the time goes over, whole seconds since 1970 as the core reads them.
 public func idFromText(lines: [String]) -> Item? {
     Blood.must("idFromText") { try VBMac.idFromText(lines: lines, now: UInt64(max(0, Date().timeIntervalSince1970))) }
+}
+
+extension ActivityBox {
+    /// Of what was found only what is looked at goes over.
+    public func record(vault: Vault, kind: String, site: String, name: String, found: [FoundLogin], now: UInt64) throws {
+        _ = try Blood.call("ActivityBox.record") {
+            try BloodObject.held([object, vault.object]) { n in
+                try VBMac.activityBoxRecord(box: n[0], vault: n[1], kind: kind, site: site, name: name,
+                                            found: found.map { .init(site: $0.site, username: $0.username, password: $0.password) }, now: now)
+            }
+        }
+    }
+}
+
+extension EntryIndex {
+    public func factors(only: IndexPick?) -> [IndexFactorChoice] {
+        Blood.must("EntryIndex.factors") {
+            try BloodObject.held([object] + (only.map { [$0.object] } ?? [])) { n in try VBMac.entryIndexFactors(index: n[0], only: n.count > 1 ? n[1] : 0) }
+        }
+    }
+
+    public func view(ask: IndexAsk, only: IndexPick?) -> IndexView {
+        Blood.must("EntryIndex.view") {
+            try BloodObject.held([object] + (only.map { [$0.object] } ?? [])) { n in try VBMac.entryIndexView(index: n[0], ask: ask, only: n.count > 1 ? n[1] : 0) }
+        }
+    }
 }
 
 /// Only what decides goes over: no notes, no name.
@@ -226,6 +280,145 @@ public func sshOpenShare(key: DeviceKeyProvider, ownKey: Data, sealed: Data) thr
     let point = try Blood.call("sshOpenShare") { try VBMac.sshOpenShareBegin(ownKey: ownKey, sealed: sealed) }
     let shared = try Blood.asked { try key.ecdh(peerPublicKey: point) }
     return try SshShare(number: Blood.call("sshOpenShare") { try VBMac.sshOpenShareFinish(ownKey: ownKey, sealed: sealed, shared: shared) })
+}
+
+public func openSharePackage(key: DeviceKeyProvider, ownKey: Data, sealed: Data) throws -> SharePackage {
+    let point = try Blood.call("openSharePackage") { try VBMac.openSharePackageBegin(ownKey: ownKey, sealed: sealed) }
+    let shared = try Blood.asked { try key.ecdh(peerPublicKey: point) }
+    return try Blood.call("openSharePackage") { try VBMac.openSharePackageFinish(ownKey: ownKey, sealed: sealed, sharedSecret: shared) }
+}
+
+public func openDevicePackage(key: DeviceKeyProvider, ownKey: Data, sealed: Data) throws -> DevicePackage {
+    let point = try Blood.call("openDevicePackage") { try VBMac.openDevicePackageBegin(ownKey: ownKey, sealed: sealed) }
+    let shared = try Blood.asked { try key.ecdh(peerPublicKey: point) }
+    return try Blood.call("openDevicePackage") { try VBMac.openDevicePackageFinish(ownKey: ownKey, sealed: sealed, sharedSecret: shared) }
+}
+
+public func openUnsyncedNote(key: DeviceKeyProvider, ownKey: Data, sealed: Data) throws -> UnsyncedNote {
+    let point = try Blood.call("openUnsyncedNote") { try VBMac.openUnsyncedNoteBegin(ownKey: ownKey, sealed: sealed) }
+    let shared = try Blood.asked { try key.ecdh(peerPublicKey: point) }
+    return try Blood.call("openUnsyncedNote") { try VBMac.openUnsyncedNoteFinish(ownKey: ownKey, sealed: sealed, sharedSecret: shared) }
+}
+
+extension VaultSlot {
+    public static func decoy(key: DeviceKeyProvider) throws -> VaultSlot {
+        let asked = Asked(key, try Blood.call("VaultSlot.decoy") { try VBMac.vaultSlotDecoyBegin() })
+        return try VaultSlot(number: asked.finish("VaultSlot.decoy") { try VBMac.vaultSlotDecoyFinish(key: $0) })
+    }
+
+    public static func derive(key: DeviceKeyProvider, name: String) throws -> VaultSlot {
+        let asked = Asked(key, try Blood.call("VaultSlot.derive") { try VBMac.vaultSlotDeriveBegin(name: name) })
+        return try VaultSlot(number: asked.finish("VaultSlot.derive") { try VBMac.vaultSlotDeriveFinish(name: name, key: $0) })
+    }
+}
+
+extension QuickStore {
+    public func get(key: DeviceKeyProvider, host: String) throws -> [Credential] {
+        let asked = Asked(key, try Blood.call("QuickStore.get") { try VBMac.quickStoreGetBegin(host: host) })
+        return try asked.finish("QuickStore.get") { a in try BloodObject.held([object]) { n in try VBMac.quickStoreGetFinish(store: n[0], host: host, key: a) } }
+    }
+
+    public func find(key: DeviceKeyProvider, query: String) throws -> [FoundLogin] {
+        let asked = Asked(key, try Blood.call("QuickStore.find") { try VBMac.quickStoreFindBegin(query: query) })
+        return try asked.finish("QuickStore.find") { a in try BloodObject.held([object]) { n in try VBMac.quickStoreFindFinish(store: n[0], query: query, key: a) } }
+    }
+
+    public func findWithFiles(key: DeviceKeyProvider, query: String) throws -> [FoundLogin] {
+        let asked = Asked(key, try Blood.call("QuickStore.findWithFiles") { try VBMac.quickStoreFindWithFilesBegin(query: query) })
+        return try asked.finish("QuickStore.findWithFiles") { a in
+            try BloodObject.held([object]) { n in try VBMac.quickStoreFindWithFilesFinish(store: n[0], query: query, key: a) }
+        }
+    }
+
+    public func passkeys(key: DeviceKeyProvider, rpId: String, allow: [Data]) throws -> [Passkey] {
+        let asked = Asked(key, try Blood.call("QuickStore.passkeys") { try VBMac.quickStorePasskeysBegin(rpId: rpId) })
+        return try asked.finish("QuickStore.passkeys") { a in
+            try BloodObject.held([object]) { n in try VBMac.quickStorePasskeysFinish(store: n[0], rpId: rpId, allow: allow, key: a) }
+        }
+    }
+
+    public func upsert(key: DeviceKeyProvider, host: String, credential: Credential) throws {
+        try save(key, "QuickStore.upsert") { try VBMac.quickStoreUpsertBegin(store: $0, host: host, credential: credential) }
+    }
+
+    public func upsertEdit(key: DeviceKeyProvider, host: String, wasUsername: String, credential: Credential) throws {
+        try save(key, "QuickStore.upsertEdit") { try VBMac.quickStoreUpsertEditBegin(store: $0, host: host, wasUsername: wasUsername, credential: credential) }
+    }
+
+    /// The key is asked while nothing is lent: a person may take their time.
+    private func save(_ key: DeviceKeyProvider, _ name: StaticString, _ begin: (UInt64) throws -> UInt64) throws {
+        let save = BloodObject(try Blood.call(name) { try BloodObject.held([object]) { n in try begin(n[0]) } }, kind: "save")
+        defer { save.close() }
+        let asked = Asked(key, try Blood.call(name) { try BloodObject.held([save]) { n in try VBMac.quickSavePoints(save: n[0]) } })
+        _ = try asked.finish(name) { a in try BloodObject.held([save, object]) { n in try VBMac.quickSaveFinish(save: n[0], key: a) } }
+    }
+
+    public static func rebuild(key: DeviceKeyProvider, entries: [Entry], decoys: UInt32) throws -> QuickStore {
+        try rebuilt(key, "QuickStore.rebuild", []) { _ in try VBMac.quickStoreRebuildBegin(entries: entries, decoys: decoys) }
+    }
+
+    public static func rebuildWith(key: DeviceKeyProvider, memo: QuickKeyMemo, entries: [Entry], decoys: UInt32) throws -> QuickStore {
+        try rebuilt(key, "QuickStore.rebuildWith", [memo.object]) { n in try VBMac.quickStoreRebuildWithBegin(memo: n[0], entries: entries, decoys: decoys) }
+    }
+
+    public static func rebuildRanked(key: DeviceKeyProvider, memo: QuickKeyMemo, entries: [Entry], recent: [String], decoys: UInt32) throws -> QuickStore {
+        try rebuilt(key, "QuickStore.rebuildRanked", [memo.object]) { n in
+            try VBMac.quickStoreRebuildRankedBegin(memo: n[0], entries: entries, recent: recent, decoys: decoys)
+        }
+    }
+
+    private static func rebuilt(_ key: DeviceKeyProvider, _ name: StaticString, _ memo: [BloodObject], _ begin: ([UInt64]) throws -> UInt64) throws -> QuickStore {
+        let rebuild = BloodObject(try Blood.call(name) { try BloodObject.held(memo, begin) }, kind: "rebuild")
+        defer { rebuild.close() }
+        let asked = Asked(key, try Blood.call(name) { try BloodObject.held([rebuild]) { n in try VBMac.quickRebuildPoints(rebuild: n[0]) } })
+        return try QuickStore(number: asked.finish(name) { a in try BloodObject.held([rebuild] + memo) { n in try VBMac.quickRebuildFinish(rebuild: n[0], key: a) } })
+    }
+}
+
+// MARK: pairing: the identity's keys between the steps
+
+public func ownIdentity(identity: IdentityKeyProvider) throws -> Data {
+    let point = try identity.publicKey(), seed = try identity.pqSeed()
+    return try Blood.call("ownIdentity") { try VBMac.ownIdentity(publicKey: point, pqSeed: seed) }
+}
+
+public final class SessionInitiator: @unchecked Sendable {
+    let object: BloodObject
+    private let identity: IdentityKeyProvider
+
+    public init(purpose: SessionPurpose, identity: IdentityKeyProvider) throws {
+        let point = try identity.publicKey()
+        object = BloodObject(try Blood.call("SessionInitiator.init") { try VBMac.sessionInitiatorNew(purpose: purpose, publicKey: point) }, kind: "SessionInitiator")
+        self.identity = identity
+    }
+
+    public func qr() -> String {
+        Blood.must("SessionInitiator.qr") { try BloodObject.held([object]) { n in try VBMac.sessionInitiatorQr(initiator: n[0]) } }
+    }
+
+    public func finish(response: Data, allowedPeers: [Data]?) throws -> InitiatorResult {
+        let step = BloodObject(try Blood.call("SessionInitiator.finish") {
+            try BloodObject.held([object]) { n in try VBMac.sessionInitiatorFinishBegin(initiator: n[0], response: response, allowedPeers: allowedPeers) }
+        }, kind: "finishing")
+        defer { step.close() }
+        let seed = try identity.pqSeed()
+        let message = try Blood.call("SessionInitiator.finish") { try BloodObject.held([step]) { n in try VBMac.sessionInitiatorFinishSign(finishing: n[0], pqSeed: seed) } }
+        let signature = try identity.sign(message: message)
+        return made(try Blood.call("SessionInitiator.finish") { try BloodObject.held([step]) { n in try VBMac.sessionInitiatorFinishEnd(finishing: n[0], signature: signature) } })
+    }
+}
+
+extension SessionResponder {
+    public convenience init(qr: String, identity: IdentityKeyProvider, allowedPeers: [Data]?) throws {
+        let step = BloodObject(try Blood.call("SessionResponder.init") { try VBMac.sessionResponderNewBegin(qr: qr, allowedPeers: allowedPeers) }, kind: "answering")
+        defer { step.close() }
+        let point = try identity.publicKey(), seed = try identity.pqSeed()
+        let message = try Blood.call("SessionResponder.init") {
+            try BloodObject.held([step]) { n in try VBMac.sessionResponderNewSign(answering: n[0], publicKey: point, pqSeed: seed) }
+        }
+        let signature = try identity.sign(message: message)
+        try self.init(number: Blood.call("SessionResponder.init") { try BloodObject.held([step]) { n in try VBMac.sessionResponderNewEnd(answering: n[0], signature: signature) } })
+    }
 }
 
 // ---- what the app calls
@@ -260,378 +453,87 @@ public protocol IdentityKeyProvider: AnyObject, Sendable {
     
 }
 
+public typealias ActivityEvent = VBMac.ActivityEvent
+public typealias AskFirstLogin = VBMac.AskFirstLogin
+public typealias AskHealth = VBMac.AskHealth
+public typealias BackupBlob = VBMac.BackupBlob
 public typealias CosignerPiece = VBMac.CosignerPiece
+public typealias Credential = VBMac.Credential
+public typealias DecoyActivity = VBMac.DecoyActivity
+public typealias DecoySlot = VBMac.DecoySlot
+public typealias DecoyState = VBMac.DecoyState
+public typealias DeviceBehind = VBMac.DeviceBehind
+public typealias DevicePackage = VBMac.DevicePackage
+public typealias DeviceSeen = VBMac.DeviceSeen
 public typealias DeviceUses = VBMac.DeviceUses
 public typealias Entry = VBMac.Entry
 public typealias EntryUsage = VBMac.EntryUsage
 public typealias FileRef = VBMac.FileRef
+public typealias FoundCard = VBMac.FoundCard
+public typealias FoundItem = VBMac.FoundItem
+public typealias FoundLogin = VBMac.FoundLogin
+public typealias GrantLogin = VBMac.GrantLogin
 public typealias ImportedCodes = VBMac.ImportedCodes
+public typealias IndexAsk = VBMac.IndexAsk
+public typealias IndexFactorChoice = VBMac.IndexFactorChoice
+public typealias IndexGroup = VBMac.IndexGroup
+public typealias IndexMove = VBMac.IndexMove
+public typealias IndexPasskey = VBMac.IndexPasskey
+public typealias IndexSite = VBMac.IndexSite
+public typealias IndexView = VBMac.IndexView
 public typealias Item = VBMac.Item
 public typealias ItemField = VBMac.ItemField
 public typealias ItemKind = VBMac.ItemKind
 public typealias ListedLogin = VBMac.ListedLogin
+public typealias LoginGrant = VBMac.LoginGrant
 public typealias LoginHealth = VBMac.LoginHealth
 public typealias LoginImportCounts = VBMac.LoginImportCounts
 public typealias LoginImportRow = VBMac.LoginImportRow
 public typealias MarkedPicture = VBMac.MarkedPicture
+public typealias MemberGrant = VBMac.MemberGrant
+public typealias MemberLogins = VBMac.MemberLogins
+public typealias MemberStatus = VBMac.MemberStatus
+public typealias OfferInfo = VBMac.OfferInfo
 public typealias Passkey = VBMac.Passkey
+public typealias PasskeyAssertion = VBMac.PasskeyAssertion
+public typealias PasskeyFold = VBMac.PasskeyFold
+public typealias PasskeyIdentity = VBMac.PasskeyIdentity
+public typealias PasskeyRegistration = VBMac.PasskeyRegistration
 public typealias PasswordHealth = VBMac.PasswordHealth
 public typealias PasswordStyle = VBMac.PasswordStyle
 public typealias PastPassword = VBMac.PastPassword
+public typealias PendingSave = VBMac.PendingSave
 public typealias RecentUse = VBMac.RecentUse
+public typealias ScannedQr = VBMac.ScannedQr
 public typealias SealedFile = VBMac.SealedFile
 public typealias SecondFactor = VBMac.SecondFactor
+public typealias ShareKind = VBMac.ShareKind
+public typealias SharePackage = VBMac.SharePackage
+public typealias ShareStatus = VBMac.ShareStatus
+public typealias SharedMember = VBMac.SharedMember
+public typealias SharedState = VBMac.SharedState
 public typealias SiteLabels = VBMac.SiteLabels
 public typealias SkippedCode = VBMac.SkippedCode
 public typealias SshIdentity = VBMac.SshIdentity
 public typealias SshKey = VBMac.SshKey
+public typealias SyncResult = VBMac.SyncResult
 public typealias Totp = VBMac.Totp
 public typealias TotpCode = VBMac.TotpCode
+public typealias UnsyncedNote = VBMac.UnsyncedNote
 public typealias UsageRecord = VBMac.UsageRecord
+public typealias VaultContents = VBMac.VaultContents
 public typealias CodePlacement = VBMac.CodePlacement
 public typealias CodeSkipReason = VBMac.CodeSkipReason
+public typealias IndexFactor = VBMac.IndexFactor
+public typealias IndexKind = VBMac.IndexKind
+public typealias IndexPill = VBMac.IndexPill
+public typealias IndexSort = VBMac.IndexSort
 public typealias PendingPassword = VBMac.PendingPassword
+public typealias SaveResolution = VBMac.SaveResolution
+public typealias SessionPurpose = VBMac.SessionPurpose
 public typealias SshAgentRequest = VBMac.SshAgentRequest
 public typealias SshRequest = VBMac.SshRequest
 public typealias TotpAlgorithm = VBMac.TotpAlgorithm
-
-public struct ActivityEvent: Equatable, Hashable {
-    public var id: String
-    public var at: UInt64
-    public var device: UInt8
-    public var kind: String
-    public var site: String
-    public var name: String
-    public var count: UInt32
-    public var inDecoy: Bool
-    public init(id: String, at: UInt64, device: UInt8, kind: String, site: String, name: String, count: UInt32, inDecoy: Bool) {
-        self.id = id
-        self.at = at
-        self.device = device
-        self.kind = kind
-        self.site = site
-        self.name = name
-        self.count = count
-        self.inDecoy = inDecoy
-    }
-}
-
-public struct AskFirstLogin: Equatable, Hashable {
-    public var id: String
-    public var host: String
-    public var username: String
-    public var ownerCode: Bool
-    public var health: AskHealth?
-    public var kind: String
-    public var title: String
-    public var keyType: String
-    public init(id: String, host: String, username: String, ownerCode: Bool, health: AskHealth?, kind: String = "", title: String = "", keyType: String = "") {
-        self.id = id
-        self.host = host
-        self.username = username
-        self.ownerCode = ownerCode
-        self.health = health
-        self.kind = kind
-        self.title = title
-        self.keyType = keyType
-    }
-}
-
-public struct AskHealth: Equatable, Hashable {
-    public var why: [String]
-    public var reused: UInt32
-    public var group: UInt32
-    public var weak: String
-    public var changed: UInt64
-    public init(why: [String], reused: UInt32, group: UInt32, weak: String, changed: UInt64) {
-        self.why = why
-        self.reused = reused
-        self.group = group
-        self.weak = weak
-        self.changed = changed
-    }
-}
-
-public struct BackupBlob: Equatable, Hashable {
-    public var id: String
-    public var size: UInt64
-    public init(id: String, size: UInt64) {
-        self.id = id
-        self.size = size
-    }
-}
-
-public struct Credential: Equatable, Hashable {
-    public var username: String
-    public var password: String
-    public var totp: Totp?
-    public var notes: String
-    public var passkey: Passkey?
-    public var recent: Bool
-    public var home: String
-    public init(username: String, password: String, totp: Totp? = nil, notes: String = "", passkey: Passkey? = nil, recent: Bool = false, home: String = "") {
-        self.username = username
-        self.password = password
-        self.totp = totp
-        self.notes = notes
-        self.passkey = passkey
-        self.recent = recent
-        self.home = home
-    }
-}
-
-public struct DecoyActivity: Equatable, Hashable {
-    public var decoyChanged: Bool
-    public var realChanged: Bool
-    public init(decoyChanged: Bool, realChanged: Bool) {
-        self.decoyChanged = decoyChanged
-        self.realChanged = realChanged
-    }
-}
-
-public struct DecoySlot: Equatable, Hashable {
-    public var tag: String
-    public var blob: Data
-    public init(tag: String, blob: Data) {
-        self.tag = tag
-        self.blob = blob
-    }
-}
-
-public struct DecoyState: Equatable, Hashable {
-    public var vault: Data
-    public var ids: [String]
-    public var createdAt: UInt64
-    public var updatedAt: UInt64
-    public var retired: Bool
-    public var shown: [String]
-    public init(vault: Data, ids: [String], createdAt: UInt64, updatedAt: UInt64, retired: Bool = true, shown: [String] = []) {
-        self.vault = vault
-        self.ids = ids
-        self.createdAt = createdAt
-        self.updatedAt = updatedAt
-        self.retired = retired
-        self.shown = shown
-    }
-}
-
-public struct DeviceBehind: Equatable, Hashable {
-    public var id: UInt8
-    public var name: String
-    public var lastSeen: UInt64
-    public var missing: UInt32
-    public var oldestMissing: UInt64
-    public var unknown: Bool
-    public init(id: UInt8, name: String, lastSeen: UInt64, missing: UInt32, oldestMissing: UInt64, unknown: Bool = false) {
-        self.id = id
-        self.name = name
-        self.lastSeen = lastSeen
-        self.missing = missing
-        self.oldestMissing = oldestMissing
-        self.unknown = unknown
-    }
-}
-
-public struct DevicePackage: Equatable, Hashable {
-    public var mark: String
-    public var seq: UInt64
-    public var entries: [Entry]
-    public var recent: [String]
-    public init(mark: String, seq: UInt64, entries: [Entry], recent: [String] = []) {
-        self.mark = mark
-        self.seq = seq
-        self.entries = entries
-        self.recent = recent
-    }
-}
-
-public struct DeviceSeen: Equatable, Hashable {
-    public var id: UInt8
-    public var name: String
-    public var syncedAt: UInt64
-    public var watermark: UInt64
-    public init(id: UInt8, name: String, syncedAt: UInt64, watermark: UInt64 = UInt64(0)) {
-        self.id = id
-        self.name = name
-        self.syncedAt = syncedAt
-        self.watermark = watermark
-    }
-}
-
-public struct FoundCard: Equatable, Hashable {
-    public var holder: String
-    public var number: String
-    public var expiry: String
-    public init(holder: String, number: String, expiry: String) {
-        self.holder = holder
-        self.number = number
-        self.expiry = expiry
-    }
-}
-
-public struct FoundItem: Equatable, Hashable {
-    public var kind: String
-    public var fields: [String: String]
-    public init(kind: String, fields: [String: String]) {
-        self.kind = kind
-        self.fields = fields
-    }
-}
-
-public struct FoundLogin: Equatable, Hashable {
-    public var site: String
-    public var username: String
-    public var password: String
-    public var totp: Totp?
-    public var file: String?
-    public var notes: String
-    public var shared: Bool
-    public var recent: Bool
-    public var ownerCode: Bool
-    public var card: FoundCard?
-    public var item: FoundItem?
-    public var id: String
-    public var fileRef: FileRef?
-    public init(site: String, username: String, password: String, totp: Totp? = nil, file: String? = nil, notes: String = "", shared: Bool = false, recent: Bool = false, ownerCode: Bool = false, card: FoundCard? = nil, item: FoundItem? = nil, id: String = "", fileRef: FileRef? = nil) {
-        self.site = site
-        self.username = username
-        self.password = password
-        self.totp = totp
-        self.file = file
-        self.notes = notes
-        self.shared = shared
-        self.recent = recent
-        self.ownerCode = ownerCode
-        self.card = card
-        self.item = item
-        self.id = id
-        self.fileRef = fileRef
-    }
-}
-
-public struct GrantLogin: Equatable, Hashable {
-    public var id: String
-    public var host: String
-    public var username: String
-    public var password: String
-    public var notes: String
-    public var kind: String
-    public var title: String
-    public var keyType: String
-    public var passphrase: String
-    public var `public`: String
-    public init(id: String, host: String, username: String, password: String, notes: String, kind: String = "", title: String = "", keyType: String = "", passphrase: String = "", `public`: String = "") {
-        self.id = id
-        self.host = host
-        self.username = username
-        self.password = password
-        self.notes = notes
-        self.kind = kind
-        self.title = title
-        self.keyType = keyType
-        self.passphrase = passphrase
-        self.public = `public`
-    }
-}
-
-public struct IndexAsk: Equatable, Hashable {
-    public var query: String
-    public var sort: IndexSort
-    public var kind: IndexKind
-    public var factor: IndexFactor?
-    public var pill: IndexPill?
-    public var used: [String: UInt64]
-    public init(query: String, sort: IndexSort, kind: IndexKind, factor: IndexFactor?, pill: IndexPill?, used: [String: UInt64]) {
-        self.query = query
-        self.sort = sort
-        self.kind = kind
-        self.factor = factor
-        self.pill = pill
-        self.used = used
-    }
-}
-
-public struct IndexFactorChoice: Equatable, Hashable {
-    public var factor: IndexFactor
-    public var shown: String
-    public var count: UInt32
-    public init(factor: IndexFactor, shown: String, count: UInt32) {
-        self.factor = factor
-        self.shown = shown
-        self.count = count
-    }
-}
-
-public struct IndexGroup: Equatable, Hashable {
-    public var key: String
-    public var name: String
-    public var count: UInt32
-    public init(key: String, name: String, count: UInt32) {
-        self.key = key
-        self.name = name
-        self.count = count
-    }
-}
-
-public struct IndexMove: Equatable, Hashable {
-    public var row: UInt32
-    public var folder: String
-    public init(row: UInt32, folder: String) {
-        self.row = row
-        self.folder = folder
-    }
-}
-
-public struct IndexPasskey: Equatable, Hashable {
-    public var passkey: UInt32
-    public var login: UInt32
-    public init(passkey: UInt32, login: UInt32) {
-        self.passkey = passkey
-        self.login = login
-    }
-}
-
-public struct IndexSite: Equatable, Hashable {
-    public var line: UInt32
-    public var shown: String
-    public var logins: Data
-    public init(line: UInt32, shown: String, logins: Data) {
-        self.line = line
-        self.shown = shown
-        self.logins = logins
-    }
-}
-
-public struct IndexView: Equatable, Hashable {
-    public var rows: Data
-    public var recent: Data
-    public var long: Bool
-    public var letters: String
-    public var letterLines: [UInt32]
-    public var lines: Data
-    public var sites: [IndexSite]
-    public var groups: [IndexGroup]
-    public var counts: [UInt32]
-    public var held: [Bool]
-    public var filter: Bool
-    public var kind: IndexKind
-    public var retired: Bool
-    public init(rows: Data, recent: Data, long: Bool, letters: String, letterLines: [UInt32], lines: Data, sites: [IndexSite], groups: [IndexGroup], counts: [UInt32], held: [Bool], filter: Bool, kind: IndexKind, retired: Bool) {
-        self.rows = rows
-        self.recent = recent
-        self.long = long
-        self.letters = letters
-        self.letterLines = letterLines
-        self.lines = lines
-        self.sites = sites
-        self.groups = groups
-        self.counts = counts
-        self.held = held
-        self.filter = filter
-        self.kind = kind
-        self.retired = retired
-    }
-}
 
 public struct InitiatorResult {
     public var finishMessage: Data
@@ -642,65 +544,7 @@ public struct InitiatorResult {
     }
 }
 
-public struct LoginGrant: Equatable, Hashable {
-    public var id: String
-    public var member: String
-    public var until: UInt64
-    public var purpose: String
-    public var logins: [GrantLogin]
-    public init(id: String, member: String, until: UInt64, purpose: String, logins: [GrantLogin]) {
-        self.id = id
-        self.member = member
-        self.until = until
-        self.purpose = purpose
-        self.logins = logins
-    }
-}
-
-public struct MemberGrant: Equatable, Hashable {
-    public var id: String
-    public var ids: [String]
-    public var keys: UInt32
-    public var purpose: String
-    public var at: UInt64
-    public var until: UInt64
-    public var ended: Bool
-    public init(id: String, ids: [String], keys: UInt32, purpose: String, at: UInt64, until: UInt64, ended: Bool = false) {
-        self.id = id
-        self.ids = ids
-        self.keys = keys
-        self.purpose = purpose
-        self.at = at
-        self.until = until
-        self.ended = ended
-    }
-}
-
-public struct MemberLogins: Equatable, Hashable {
-    public var logins: [Entry]
-    public var askFirst: [AskFirstLogin]
-    public init(logins: [Entry], askFirst: [AskFirstLogin]) {
-        self.logins = logins
-        self.askFirst = askFirst
-    }
-}
-
-public struct MemberStatus: Equatable, Hashable {
-    public var member: String
-    public var lastSeen: UInt64
-    public var synced: String
-    public var sent: String
-    public var sentSeq: UInt64
-    public var syncedVersion: UInt64
-    public init(member: String, lastSeen: UInt64, synced: String, sent: String, sentSeq: UInt64, syncedVersion: UInt64) {
-        self.member = member
-        self.lastSeen = lastSeen
-        self.synced = synced
-        self.sent = sent
-        self.sentSeq = sentSeq
-        self.syncedVersion = syncedVersion
-    }
-}
+private func made(_ v: VBMac.InitiatorResult) -> InitiatorResult { InitiatorResult(finishMessage: v.finishMessage, session: SecureSession(number: v.session)) }
 
 public struct NewVault {
     public var vault: Vault
@@ -712,17 +556,6 @@ public struct NewVault {
 }
 
 private func made(_ v: VBMac.NewVault) -> NewVault { NewVault(vault: Vault(number: v.vault), unlocked: UnlockedVault(number: v.unlocked)) }
-
-public struct OfferInfo: Equatable, Hashable {
-    public var purpose: SessionPurpose
-    public var identity: Data
-    public var sessionId: Data
-    public init(purpose: SessionPurpose, identity: Data, sessionId: Data) {
-        self.purpose = purpose
-        self.identity = identity
-        self.sessionId = sessionId
-    }
-}
 
 public struct OpenedBackup {
     public var createdAt: UInt64
@@ -737,90 +570,7 @@ public struct OpenedBackup {
     }
 }
 
-public struct PasskeyAssertion: Equatable, Hashable {
-    public var credentialId: Data
-    public var userHandle: Data
-    public var authenticatorData: Data
-    public var signature: Data
-    public init(credentialId: Data, userHandle: Data, authenticatorData: Data, signature: Data) {
-        self.credentialId = credentialId
-        self.userHandle = userHandle
-        self.authenticatorData = authenticatorData
-        self.signature = signature
-    }
-}
-
-public struct PasskeyFold: Equatable, Hashable {
-    public var passkey: String
-    public var login: String
-    public init(passkey: String, login: String) {
-        self.passkey = passkey
-        self.login = login
-    }
-}
-
-public struct PasskeyIdentity: Equatable, Hashable {
-    public var rpId: String
-    public var credentialId: Data
-    public var userHandle: Data
-    public var userName: String
-    public init(rpId: String, credentialId: Data, userHandle: Data, userName: String) {
-        self.rpId = rpId
-        self.credentialId = credentialId
-        self.userHandle = userHandle
-        self.userName = userName
-    }
-}
-
-public struct PasskeyRegistration: Equatable, Hashable {
-    public var credentialId: Data
-    public var attestationObject: Data
-    public var authenticatorData: Data
-    public var publicKeyCose: Data
-    public var publicKeySpki: Data
-    public init(credentialId: Data, attestationObject: Data, authenticatorData: Data, publicKeyCose: Data, publicKeySpki: Data) {
-        self.credentialId = credentialId
-        self.attestationObject = attestationObject
-        self.authenticatorData = authenticatorData
-        self.publicKeyCose = publicKeyCose
-        self.publicKeySpki = publicKeySpki
-    }
-}
-
-public struct PendingSave: Equatable, Hashable {
-    public var record: String
-    public var host: String
-    public var username: String
-    public var password: String
-    public var notes: String
-    public var editOf: String?
-    public var secondFactor: SecondFactor?
-    public var keepsPassword: Bool
-    public var savedAt: UInt64
-    public var matches: [String]
-    public var retire: Bool
-    public var changes: [String]
-    public var noteLine: String
-    public var item: Item?
-    public var agentChange: Bool
-    public init(record: String, host: String, username: String, password: String, notes: String, editOf: String?, secondFactor: SecondFactor?, keepsPassword: Bool, savedAt: UInt64, matches: [String], retire: Bool = false, changes: [String] = [], noteLine: String = "", item: Item? = nil, agentChange: Bool = false) {
-        self.record = record
-        self.host = host
-        self.username = username
-        self.password = password
-        self.notes = notes
-        self.editOf = editOf
-        self.secondFactor = secondFactor
-        self.keepsPassword = keepsPassword
-        self.savedAt = savedAt
-        self.matches = matches
-        self.retire = retire
-        self.changes = changes
-        self.noteLine = noteLine
-        self.item = item
-        self.agentChange = agentChange
-    }
-}
+private func made(_ v: VBMac.OpenedBackup) -> OpenedBackup { OpenedBackup(createdAt: v.createdAt, withFiles: v.withFiles, blobs: v.blobs, log: VaultLog(number: v.log)) }
 
 public struct RestoredPair {
     public var key: KeyShare
@@ -837,243 +587,6 @@ public struct RestoredPair {
 
 private func made(_ v: VBMac.RestoredPair) -> RestoredPair { RestoredPair(key: KeyShare(number: v.key), spare: KeyShare(number: v.spare), vault: Vault(number: v.vault), unlocked: UnlockedVault(number: v.unlocked)) }
 
-public struct ScannedQr: Equatable, Hashable {
-    public var qr: String
-    public var vaultName: String
-    public var tailcat: String
-    public init(qr: String, vaultName: String, tailcat: String = "") {
-        self.qr = qr
-        self.vaultName = vaultName
-        self.tailcat = tailcat
-    }
-}
-
-public struct ShareKind: Equatable, Hashable {
-    public var kind: String
-    public var name: String
-    public var plural: String
-    public init(kind: String, name: String, plural: String) {
-        self.kind = kind
-        self.name = name
-        self.plural = plural
-    }
-}
-
-public struct SharePackage: Equatable, Hashable {
-    public var vault: Data
-    public var roster: [UInt8: Data]
-    public var from: String
-    public var member: String
-    public var seq: UInt64
-    public var logins: [Entry]
-    public var version: UInt64
-    public var noteKeys: [Data]
-    public var askFirst: [AskFirstLogin]
-    public init(vault: Data, roster: [UInt8: Data], from: String, member: String, seq: UInt64, logins: [Entry], version: UInt64 = UInt64(0), noteKeys: [Data] = [], askFirst: [AskFirstLogin] = []) {
-        self.vault = vault
-        self.roster = roster
-        self.from = from
-        self.member = member
-        self.seq = seq
-        self.logins = logins
-        self.version = version
-        self.noteKeys = noteKeys
-        self.askFirst = askFirst
-    }
-}
-
-public struct ShareStatus: Equatable, Hashable {
-    public var device: UInt8
-    public var members: [MemberStatus]
-    public var createdAt: UInt64
-    public var updatedAt: UInt64
-    public init(device: UInt8, members: [MemberStatus], createdAt: UInt64, updatedAt: UInt64) {
-        self.device = device
-        self.members = members
-        self.createdAt = createdAt
-        self.updatedAt = updatedAt
-    }
-}
-
-public struct SharedMember: Equatable, Hashable {
-    public var id: String
-    public var name: String
-    public var kind: String
-    public var key: Data
-    public var identity: Data
-    public var uid: UInt32
-    public var addedAt: UInt64
-    public var lastSeen: UInt64
-    public var synced: String
-    public var sent: String
-    public var sentSeq: UInt64
-    public var syncedVersion: UInt64
-    public var own: Bool
-    public var ownAll: Bool
-    public var ownIds: [String]
-    public var ownKinds: [String]
-    public var agent: Bool
-    public var ask: Bool
-    public var openIds: [String]
-    public var grants: [MemberGrant]
-    public init(id: String, name: String, kind: String, key: Data, identity: Data, uid: UInt32, addedAt: UInt64, lastSeen: UInt64 = UInt64(0), synced: String = "", sent: String = "", sentSeq: UInt64 = UInt64(0), syncedVersion: UInt64 = UInt64(0), own: Bool = false, ownAll: Bool = false, ownIds: [String] = [], ownKinds: [String] = [], agent: Bool = false, ask: Bool = false, openIds: [String] = [], grants: [MemberGrant] = []) {
-        self.id = id
-        self.name = name
-        self.kind = kind
-        self.key = key
-        self.identity = identity
-        self.uid = uid
-        self.addedAt = addedAt
-        self.lastSeen = lastSeen
-        self.synced = synced
-        self.sent = sent
-        self.sentSeq = sentSeq
-        self.syncedVersion = syncedVersion
-        self.own = own
-        self.ownAll = ownAll
-        self.ownIds = ownIds
-        self.ownKinds = ownKinds
-        self.agent = agent
-        self.ask = ask
-        self.openIds = openIds
-        self.grants = grants
-    }
-}
-
-public struct SharedState: Equatable, Hashable {
-    public var all: Bool
-    public var ids: [String]
-    public var members: [SharedMember]
-    public var createdAt: UInt64
-    public var updatedAt: UInt64
-    public var base: String
-    public var codes: Bool
-    public var kinds: [String]
-    public init(all: Bool, ids: [String], members: [SharedMember], createdAt: UInt64, updatedAt: UInt64, base: String = "", codes: Bool = true, kinds: [String] = []) {
-        self.all = all
-        self.ids = ids
-        self.members = members
-        self.createdAt = createdAt
-        self.updatedAt = updatedAt
-        self.base = base
-        self.codes = codes
-        self.kinds = kinds
-    }
-}
-
-public struct SyncResult: Equatable, Hashable {
-    public var recordsAdded: UInt32
-    public var recordsRetired: UInt32
-    public init(recordsAdded: UInt32, recordsRetired: UInt32) {
-        self.recordsAdded = recordsAdded
-        self.recordsRetired = recordsRetired
-    }
-}
-
-public struct UnsyncedNote: Equatable, Hashable {
-    public var site: String
-    public var username: String
-    public var kind: String
-    public var at: UInt64
-    public var by: String
-    public init(site: String, username: String, kind: String, at: UInt64, by: String = "") {
-        self.site = site
-        self.username = username
-        self.kind = kind
-        self.at = at
-        self.by = by
-    }
-}
-
-public struct VaultContents: Equatable, Hashable {
-    public var entries: [Entry]
-    public var pending: [PendingSave]
-    public var accepted: UInt32
-    public var dropped: UInt32
-    public var decoy: DecoyState?
-    public var devices: [DeviceSeen]
-    public var watermark: UInt64
-    public var behind: [DeviceBehind]
-    public var recent: [RecentUse]
-    public var lastUsed: [RecentUse]
-    public var usage: [UsageRecord]
-    public var shared: SharedState?
-    public var shareStatus: [ShareStatus]
-    public var activity: [ActivityEvent]
-    public var blobs: [String]
-    public var goneBlobs: [String]
-    public var list: UInt64
-    public init(entries: [Entry], pending: [PendingSave], accepted: UInt32, dropped: UInt32, decoy: DecoyState? = nil, devices: [DeviceSeen] = [], watermark: UInt64 = UInt64(0), behind: [DeviceBehind] = [], recent: [RecentUse] = [], lastUsed: [RecentUse] = [], usage: [UsageRecord] = [], shared: SharedState? = nil, shareStatus: [ShareStatus] = [], activity: [ActivityEvent] = [], blobs: [String] = [], goneBlobs: [String] = [], list: UInt64 = UInt64(0)) {
-        self.entries = entries
-        self.pending = pending
-        self.accepted = accepted
-        self.dropped = dropped
-        self.decoy = decoy
-        self.devices = devices
-        self.watermark = watermark
-        self.behind = behind
-        self.recent = recent
-        self.lastUsed = lastUsed
-        self.usage = usage
-        self.shared = shared
-        self.shareStatus = shareStatus
-        self.activity = activity
-        self.blobs = blobs
-        self.goneBlobs = goneBlobs
-        self.list = list
-    }
-}
-
-public enum IndexFactor: Equatable, Hashable {
-    case vulti
-    case email(address: String)
-    case number(digits: String)
-    case other
-    case none
-}
-
-public enum IndexKind: Equatable, Hashable {
-    case passwords
-    case files
-    case codes
-    case cards
-    case ids
-    case wifi
-    case notes
-    case secrets
-    case all
-}
-
-public enum IndexPill: Equatable, Hashable {
-    case all
-    case shared
-    case decoy
-}
-
-public enum IndexSort: Equatable, Hashable {
-    case name
-    case newest
-    case changed
-    case label
-    case username
-    case retired
-}
-
-public enum SaveResolution: Equatable, Hashable {
-    case update(entryId: String)
-    case addAsNew
-    case reject
-}
-
-public enum SessionPurpose: Equatable, Hashable {
-    case pair
-    case unlock
-    case reshare
-    case share
-    case sync
-    case cosign
-}
-
 public final class ActivityBox: @unchecked Sendable {
     let object: BloodObject
 
@@ -1081,21 +594,15 @@ public final class ActivityBox: @unchecked Sendable {
     init(number: UInt64) { object = BloodObject(number, kind: "ActivityBox") }
 
     public convenience init() {
-        self.init(missing: "ActivityBox.init")
-    }
-
-    private init(missing name: StaticString) { missing(name) }
-
-    public func record(vault: Vault, kind: String, site: String, name: String, found: [FoundLogin], now: UInt64) throws {
-        missing("ActivityBox.record")
+        self.init(number: Blood.must("ActivityBox.init") { try VBMac.activityBoxNew() })
     }
 
     public func toBytes() -> Data {
-        missing("ActivityBox.toBytes")
+        Blood.must("ActivityBox.toBytes") { try BloodObject.held([object]) { n in try VBMac.activityBoxToBytes(box: n[0]) } }
     }
 
     public static func fromBytes(bytes: Data) throws -> ActivityBox {
-        missing("ActivityBox.fromBytes")
+        try ActivityBox(number: Blood.call("ActivityBox.fromBytes") { try VBMac.activityBoxFromBytes(bytes: bytes) })
     }
 }
 
@@ -1137,53 +644,43 @@ public final class EntryIndex: @unchecked Sendable {
     init(number: UInt64) { object = BloodObject(number, kind: "EntryIndex") }
 
     public convenience init(entries: [Entry], words: [String: String]) {
-        self.init(missing: "EntryIndex.init")
+        self.init(number: Blood.must("EntryIndex.init") { try VBMac.entryIndexNew(entries: entries, words: words) })
     }
 
-    private init(missing name: StaticString) { missing(name) }
-
     public func count() -> UInt32 {
-        missing("EntryIndex.count")
+        Blood.must("EntryIndex.count") { try BloodObject.held([object]) { n in try VBMac.entryIndexCount(index: n[0]) } }
     }
 
     public func countIn(folder: String) -> UInt32 {
-        missing("EntryIndex.countIn")
-    }
-
-    public func factors(only: IndexPick?) -> [IndexFactorChoice] {
-        missing("EntryIndex.factors")
+        Blood.must("EntryIndex.countIn") { try BloodObject.held([object]) { n in try VBMac.entryIndexCountIn(index: n[0], folder: folder) } }
     }
 
     public func filesFound(query: String) -> Data {
-        missing("EntryIndex.filesFound")
+        Blood.must("EntryIndex.filesFound") { try BloodObject.held([object]) { n in try VBMac.entryIndexFilesFound(index: n[0], query: query) } }
     }
 
     public func filesIn(folder: String) -> Data {
-        missing("EntryIndex.filesIn")
+        Blood.must("EntryIndex.filesIn") { try BloodObject.held([object]) { n in try VBMac.entryIndexFilesIn(index: n[0], folder: folder) } }
     }
 
     public func folders(extra: [String]) -> [String] {
-        missing("EntryIndex.folders")
+        Blood.must("EntryIndex.folders") { try BloodObject.held([object]) { n in try VBMac.entryIndexFolders(index: n[0], extra: extra) } }
     }
 
     public func moved(from: String, to: String) -> [IndexMove] {
-        missing("EntryIndex.moved")
+        Blood.must("EntryIndex.moved") { try BloodObject.held([object]) { n in try VBMac.entryIndexMoved(index: n[0], from: from, to: to) } }
     }
 
     public func passkeys() -> [IndexPasskey] {
-        missing("EntryIndex.passkeys")
+        Blood.must("EntryIndex.passkeys") { try BloodObject.held([object]) { n in try VBMac.entryIndexPasskeys(index: n[0]) } }
     }
 
     public func pick(ids: [String]) -> IndexPick {
-        missing("EntryIndex.pick")
+        IndexPick(number: Blood.must("EntryIndex.pick") { try BloodObject.held([object]) { n in try VBMac.entryIndexPick(index: n[0], ids: ids) } })
     }
 
     public func site(host: String, used: [String: UInt64]) -> Data {
-        missing("EntryIndex.site")
-    }
-
-    public func view(ask: IndexAsk, only: IndexPick?) -> IndexView {
-        missing("EntryIndex.view")
+        Blood.must("EntryIndex.site") { try BloodObject.held([object]) { n in try VBMac.entryIndexSite(index: n[0], host: host, used: used) } }
     }
 }
 
@@ -1338,13 +835,11 @@ public final class QuickKeyMemo: @unchecked Sendable {
     init(number: UInt64) { object = BloodObject(number, kind: "QuickKeyMemo") }
 
     public convenience init() {
-        self.init(missing: "QuickKeyMemo.init")
+        self.init(number: Blood.must("QuickKeyMemo.init") { try VBMac.quickKeyMemoNew() })
     }
 
-    private init(missing name: StaticString) { missing(name) }
-
     public func clear() {
-        missing("QuickKeyMemo.clear")
+        _ = Blood.must("QuickKeyMemo.clear") { try BloodObject.held([object]) { n in try VBMac.quickKeyMemoClear(memo: n[0]) } }
     }
 
     public func copy() -> QuickKeyMemo {
@@ -1352,15 +847,15 @@ public final class QuickKeyMemo: @unchecked Sendable {
     }
 
     public func count() -> UInt64 {
-        missing("QuickKeyMemo.count")
+        Blood.must("QuickKeyMemo.count") { try BloodObject.held([object]) { n in try VBMac.quickKeyMemoCount(memo: n[0]) } }
     }
 
     public func seal(unlocked: UnlockedVault, devicePublic: Data) -> Data {
-        missing("QuickKeyMemo.seal")
+        Blood.must("QuickKeyMemo.seal") { try BloodObject.held([object, unlocked.object]) { n in try VBMac.quickKeyMemoSeal(memo: n[0], unlocked: n[1], devicePublic: devicePublic) } }
     }
 
     public static func `open`(unlocked: UnlockedVault, devicePublic: Data, sealed: Data) -> QuickKeyMemo {
-        missing("QuickKeyMemo.open")
+        QuickKeyMemo(number: Blood.must("QuickKeyMemo.open") { try BloodObject.held([unlocked.object]) { n in try VBMac.quickKeyMemoOpen(unlocked: n[0], devicePublic: devicePublic, sealed: sealed) } })
     }
 }
 
@@ -1371,10 +866,8 @@ public final class QuickStore: @unchecked Sendable {
     init(number: UInt64) { object = BloodObject(number, kind: "QuickStore") }
 
     public convenience init() {
-        self.init(missing: "QuickStore.init")
+        self.init(number: Blood.must("QuickStore.init") { try VBMac.quickStoreNew() })
     }
-
-    private init(missing name: StaticString) { missing(name) }
 
     public func addDecoys(count: UInt32) {
         missing("QuickStore.addDecoys")
@@ -1384,52 +877,16 @@ public final class QuickStore: @unchecked Sendable {
         missing("QuickStore.count")
     }
 
-    public func find(key: DeviceKeyProvider, query: String) throws -> [FoundLogin] {
-        missing("QuickStore.find")
-    }
-
-    public func findWithFiles(key: DeviceKeyProvider, query: String) throws -> [FoundLogin] {
-        missing("QuickStore.findWithFiles")
-    }
-
-    public func get(key: DeviceKeyProvider, host: String) throws -> [Credential] {
-        missing("QuickStore.get")
-    }
-
-    public func passkeys(key: DeviceKeyProvider, rpId: String, allow: [Data]) throws -> [Passkey] {
-        missing("QuickStore.passkeys")
-    }
-
     public func put(key: DeviceKeyProvider, host: String, credentials: [Credential]) throws {
         missing("QuickStore.put")
     }
 
     public func toBytes() throws -> Data {
-        missing("QuickStore.toBytes")
-    }
-
-    public func upsert(key: DeviceKeyProvider, host: String, credential: Credential) throws {
-        missing("QuickStore.upsert")
-    }
-
-    public func upsertEdit(key: DeviceKeyProvider, host: String, wasUsername: String, credential: Credential) throws {
-        missing("QuickStore.upsertEdit")
+        try Blood.call("QuickStore.toBytes") { try BloodObject.held([object]) { n in try VBMac.quickStoreToBytes(store: n[0]) } }
     }
 
     public static func fromBytes(bytes: Data) throws -> QuickStore {
-        missing("QuickStore.fromBytes")
-    }
-
-    public static func rebuild(key: DeviceKeyProvider, entries: [Entry], decoys: UInt32) throws -> QuickStore {
-        missing("QuickStore.rebuild")
-    }
-
-    public static func rebuildRanked(key: DeviceKeyProvider, memo: QuickKeyMemo, entries: [Entry], recent: [String], decoys: UInt32) throws -> QuickStore {
-        missing("QuickStore.rebuildRanked")
-    }
-
-    public static func rebuildWith(key: DeviceKeyProvider, memo: QuickKeyMemo, entries: [Entry], decoys: UInt32) throws -> QuickStore {
-        missing("QuickStore.rebuildWith")
+        try QuickStore(number: Blood.call("QuickStore.fromBytes") { try VBMac.quickStoreFromBytes(bytes: bytes) })
     }
 }
 
@@ -1463,11 +920,11 @@ public final class SecureSession: @unchecked Sendable {
     }
 
     public func open(ciphertext: Data) throws -> Data {
-        missing("SecureSession.open")
+        try Blood.call("SecureSession.open") { try BloodObject.held([object]) { n in try VBMac.secureSessionOpen(session: n[0], ciphertext: ciphertext) } }
     }
 
     public func peerIdentity() -> Data {
-        missing("SecureSession.peerIdentity")
+        Blood.must("SecureSession.peerIdentity") { try BloodObject.held([object]) { n in try VBMac.secureSessionPeerIdentity(session: n[0]) } }
     }
 
     public func purpose() -> SessionPurpose {
@@ -1475,28 +932,7 @@ public final class SecureSession: @unchecked Sendable {
     }
 
     public func seal(plaintext: Data) throws -> Data {
-        missing("SecureSession.seal")
-    }
-}
-
-public final class SessionInitiator: @unchecked Sendable {
-    let object: BloodObject
-
-    /// Takes the object `number` over: it is ended when nothing refers to this any more.
-    init(number: UInt64) { object = BloodObject(number, kind: "SessionInitiator") }
-
-    public convenience init(purpose: SessionPurpose, identity: IdentityKeyProvider) throws {
-        self.init(missing: "SessionInitiator.init")
-    }
-
-    private init(missing name: StaticString) { missing(name) }
-
-    public func finish(response: Data, allowedPeers: [Data]?) throws -> InitiatorResult {
-        missing("SessionInitiator.finish")
-    }
-
-    public func qr() -> String {
-        missing("SessionInitiator.qr")
+        try Blood.call("SecureSession.seal") { try BloodObject.held([object]) { n in try VBMac.secureSessionSeal(session: n[0], plaintext: plaintext) } }
     }
 }
 
@@ -1506,18 +942,12 @@ public final class SessionResponder: @unchecked Sendable {
     /// Takes the object `number` over: it is ended when nothing refers to this any more.
     init(number: UInt64) { object = BloodObject(number, kind: "SessionResponder") }
 
-    public convenience init(qr: String, identity: IdentityKeyProvider, allowedPeers: [Data]?) throws {
-        self.init(missing: "SessionResponder.init")
-    }
-
-    private init(missing name: StaticString) { missing(name) }
-
     public func complete(finishMessage: Data) throws -> SecureSession {
-        missing("SessionResponder.complete")
+        try SecureSession(number: Blood.call("SessionResponder.complete") { try BloodObject.held([object]) { n in try VBMac.sessionResponderComplete(responder: n[0], finishMessage: finishMessage) } })
     }
 
     public func response() -> Data {
-        missing("SessionResponder.response")
+        Blood.must("SessionResponder.response") { try BloodObject.held([object]) { n in try VBMac.sessionResponderResponse(responder: n[0]) } }
     }
 }
 
@@ -1605,47 +1035,47 @@ public final class UnlockedVault: @unchecked Sendable {
     init(number: UInt64) { object = BloodObject(number, kind: "UnlockedVault") }
 
     public func acceptedIdOf(sealed: Data) -> String {
-        missing("UnlockedVault.acceptedIdOf")
+        Blood.must("UnlockedVault.acceptedIdOf") { try BloodObject.held([object]) { n in try VBMac.unlockedVaultAcceptedIdOf(unlocked: n[0], sealed: sealed) } }
     }
 
     public func addActivity(vault: Vault, log: VaultLog, device: UInt8, events: [ActivityEvent], now: UInt64) throws -> Bool {
-        missing("UnlockedVault.addActivity")
+        try Blood.call("UnlockedVault.addActivity") { try BloodObject.held([object, vault.object, log.object]) { n in try VBMac.unlockedVaultAddActivity(unlocked: n[0], vault: n[1], log: n[2], device: device, events: events, now: now) } }
     }
 
     public func backupHeader(vault: Vault, share: KeyShare, log: VaultLog, blobs: [BackupBlob], withFiles: Bool, now: UInt64) throws -> Data {
-        missing("UnlockedVault.backupHeader")
+        try Blood.call("UnlockedVault.backupHeader") { try BloodObject.held([object, vault.object, share.object, log.object]) { n in try VBMac.unlockedVaultBackupHeader(unlocked: n[0], vault: n[1], share: n[2], log: n[3], blobs: blobs, withFiles: withFiles, now: now) } }
     }
 
     public func codePieces(entries: [Entry], me: UInt8) throws -> [Entry] {
-        missing("UnlockedVault.codePieces")
+        try Blood.call("UnlockedVault.codePieces") { try BloodObject.held([object]) { n in try VBMac.unlockedVaultCodePieces(unlocked: n[0], entries: entries, me: me) } }
     }
 
     public func createDecoy(share: KeyShare) throws -> Vault {
-        missing("UnlockedVault.createDecoy")
+        try Vault(number: Blood.call("UnlockedVault.createDecoy") { try BloodObject.held([object, share.object]) { n in try VBMac.unlockedVaultCreateDecoy(unlocked: n[0], share: n[1]) } })
     }
 
     public func keepDecoyActivity(vault: Vault, log: VaultLog, decoy: Vault, decoyLog: VaultLog, device: UInt8, wanted: [Entry], now: UInt64) throws -> DecoyActivity {
-        missing("UnlockedVault.keepDecoyActivity")
+        try Blood.call("UnlockedVault.keepDecoyActivity") { try BloodObject.held([object, vault.object, log.object, decoy.object, decoyLog.object]) { n in try VBMac.unlockedVaultKeepDecoyActivity(unlocked: n[0], vault: n[1], log: n[2], decoy: n[3], decoyLog: n[4], device: device, wanted: wanted, now: now) } }
     }
 
     public func memberSaveAllowed(sealed: Data, entries: [Entry], shared: SharedState) -> Bool {
-        missing("UnlockedVault.memberSaveAllowed")
+        Blood.must("UnlockedVault.memberSaveAllowed") { try BloodObject.held([object]) { n in try VBMac.unlockedVaultMemberSaveAllowed(unlocked: n[0], sealed: sealed, entries: entries, shared: shared) } }
     }
 
     public func mirror(vault: Vault, log: VaultLog, wanted: [Entry], now: UInt64) throws -> Bool {
-        missing("UnlockedVault.mirror")
+        try Blood.call("UnlockedVault.mirror") { try BloodObject.held([object, vault.object, log.object]) { n in try VBMac.unlockedVaultMirror(unlocked: n[0], vault: n[1], log: n[2], wanted: wanted, now: now) } }
     }
 
     public func openActivityBox(activityBox: ActivityBox, device: UInt8) -> [ActivityEvent] {
-        missing("UnlockedVault.openActivityBox")
+        Blood.must("UnlockedVault.openActivityBox") { try BloodObject.held([object, activityBox.object]) { n in try VBMac.unlockedVaultOpenActivityBox(unlocked: n[0], activityBox: n[1], device: device) } }
     }
 
     public func openBackup(vault: Vault, head: Data) throws -> OpenedBackup {
-        missing("UnlockedVault.openBackup")
+        try made(Blood.call("UnlockedVault.openBackup") { try BloodObject.held([object, vault.object]) { n in try VBMac.unlockedVaultOpenBackup(unlocked: n[0], vault: n[1], head: head) } })
     }
 
     public func openDecoy(decoy: Vault) throws -> UnlockedVault {
-        missing("UnlockedVault.openDecoy")
+        try UnlockedVault(number: Blood.call("UnlockedVault.openDecoy") { try BloodObject.held([object, decoy.object]) { n in try VBMac.unlockedVaultOpenDecoy(unlocked: n[0], decoy: n[1]) } })
     }
 
     public func openEntry(sealed: Data) throws -> Entry {
@@ -1653,19 +1083,19 @@ public final class UnlockedVault: @unchecked Sendable {
     }
 
     public func reconcile(vault: Vault, log: VaultLog, now: UInt64) throws -> VaultContents {
-        missing("UnlockedVault.reconcile")
+        try Blood.call("UnlockedVault.reconcile") { try BloodObject.held([object, vault.object, log.object]) { n in try VBMac.unlockedVaultReconcile(unlocked: n[0], vault: n[1], log: n[2], now: now) } }
     }
 
     public func resolve(vault: Vault, log: VaultLog, record: String, resolution: SaveResolution, now: UInt64) throws {
-        missing("UnlockedVault.resolve")
+        _ = try Blood.call("UnlockedVault.resolve") { try BloodObject.held([object, vault.object, log.object]) { n in try VBMac.unlockedVaultResolve(unlocked: n[0], vault: n[1], log: n[2], record: record, resolution: resolution, now: now) } }
     }
 
     public func sealEntry(vault: Vault, entry: Entry) throws -> Data {
-        missing("UnlockedVault.sealEntry")
+        try Blood.call("UnlockedVault.sealEntry") { try BloodObject.held([object, vault.object]) { n in try VBMac.unlockedVaultSealEntry(unlocked: n[0], vault: n[1], entry: entry) } }
     }
 
     public func setActivityDecoy(activityBox: ActivityBox, decoy: Vault, wanted: [Entry]) throws -> Bool {
-        missing("UnlockedVault.setActivityDecoy")
+        try Blood.call("UnlockedVault.setActivityDecoy") { try BloodObject.held([object, activityBox.object, decoy.object]) { n in try VBMac.unlockedVaultSetActivityDecoy(unlocked: n[0], activityBox: n[1], decoy: n[2], wanted: wanted) } }
     }
 
     public func cosignProof(request: Data) -> Data {
@@ -1719,57 +1149,55 @@ public final class VaultLog: @unchecked Sendable {
     init(number: UInt64) { object = BloodObject(number, kind: "VaultLog") }
 
     public convenience init() {
-        self.init(missing: "VaultLog.init")
+        self.init(number: Blood.must("VaultLog.init") { try VBMac.vaultLogNew() })
     }
 
-    private init(missing name: StaticString) { missing(name) }
-
     public func add(sealed: Data) {
-        missing("VaultLog.add")
+        _ = Blood.must("VaultLog.add") { try BloodObject.held([object]) { n in try VBMac.vaultLogAdd(log: n[0], sealed: sealed) } }
     }
 
     public func apply(vault: Vault, delta: Data) throws -> SyncResult {
-        missing("VaultLog.apply")
+        try Blood.call("VaultLog.apply") { try BloodObject.held([object, vault.object]) { n in try VBMac.vaultLogApply(log: n[0], vault: n[1], delta: delta) } }
     }
 
     public func count() -> UInt64 {
-        missing("VaultLog.count")
+        Blood.must("VaultLog.count") { try BloodObject.held([object]) { n in try VBMac.vaultLogCount(log: n[0]) } }
     }
 
     public func deltaFor(theirSummary: Data) throws -> Data {
-        missing("VaultLog.deltaFor")
+        try Blood.call("VaultLog.deltaFor") { try BloodObject.held([object]) { n in try VBMac.vaultLogDeltaFor(log: n[0], theirSummary: theirSummary) } }
     }
 
     public func deltaPartsFor(theirSummary: Data, maxBytes: UInt64) throws -> [Data] {
-        missing("VaultLog.deltaPartsFor")
+        try Blood.call("VaultLog.deltaPartsFor") { try BloodObject.held([object]) { n in try VBMac.vaultLogDeltaPartsFor(log: n[0], theirSummary: theirSummary, maxBytes: maxBytes) } }
     }
 
     public func deltaPartsForSketch(sketch: Data, maxBytes: UInt64) throws -> [Data] {
-        missing("VaultLog.deltaPartsForSketch")
+        try Blood.call("VaultLog.deltaPartsForSketch") { try BloodObject.held([object]) { n in try VBMac.vaultLogDeltaPartsForSketch(log: n[0], sketch: sketch, maxBytes: maxBytes) } }
     }
 
     public func fingerprint() -> Data {
-        missing("VaultLog.fingerprint")
+        Blood.must("VaultLog.fingerprint") { try BloodObject.held([object]) { n in try VBMac.vaultLogFingerprint(log: n[0]) } }
     }
 
     public func sketch() -> Data {
-        missing("VaultLog.sketch")
+        Blood.must("VaultLog.sketch") { try BloodObject.held([object]) { n in try VBMac.vaultLogSketch(log: n[0]) } }
     }
 
     public func summary() throws -> Data {
-        missing("VaultLog.summary")
+        try Blood.call("VaultLog.summary") { try BloodObject.held([object]) { n in try VBMac.vaultLogSummary(log: n[0]) } }
     }
 
     public func toBytes() throws -> Data {
-        missing("VaultLog.toBytes")
+        try Blood.call("VaultLog.toBytes") { try BloodObject.held([object]) { n in try VBMac.vaultLogToBytes(log: n[0]) } }
     }
 
     public func version() -> UInt64 {
-        missing("VaultLog.version")
+        Blood.must("VaultLog.version") { try BloodObject.held([object]) { n in try VBMac.vaultLogVersion(log: n[0]) } }
     }
 
     public static func fromBytes(bytes: Data) throws -> VaultLog {
-        missing("VaultLog.fromBytes")
+        try VaultLog(number: Blood.call("VaultLog.fromBytes") { try VBMac.vaultLogFromBytes(bytes: bytes) })
     }
 }
 
@@ -1780,32 +1208,24 @@ public final class VaultSlot: @unchecked Sendable {
     init(number: UInt64) { object = BloodObject(number, kind: "VaultSlot") }
 
     public func open(blob: Data) throws -> Data {
-        missing("VaultSlot.open")
+        try Blood.call("VaultSlot.open") { try BloodObject.held([object]) { n in try VBMac.vaultSlotOpen(slot: n[0], blob: blob) } }
     }
 
     public func seal(plaintext: Data) throws -> Data {
-        missing("VaultSlot.seal")
+        try Blood.call("VaultSlot.seal") { try BloodObject.held([object]) { n in try VBMac.vaultSlotSeal(slot: n[0], plaintext: plaintext) } }
     }
 
     public func tag() -> String {
-        missing("VaultSlot.tag")
-    }
-
-    public static func decoy(key: DeviceKeyProvider) throws -> VaultSlot {
-        missing("VaultSlot.decoy")
-    }
-
-    public static func derive(key: DeviceKeyProvider, name: String) throws -> VaultSlot {
-        missing("VaultSlot.derive")
+        Blood.must("VaultSlot.tag") { try BloodObject.held([object]) { n in try VBMac.vaultSlotTag(slot: n[0]) } }
     }
 }
 
 public func acceptedEntryId(sealed: Data) -> String {
-    missing("acceptedEntryId")
+    Blood.must("acceptedEntryId") { try VBMac.acceptedEntryId(sealed: sealed) }
 }
 
 public func acceptedSaveId(entry: Entry, sealed: Data) -> String {
-    missing("acceptedSaveId")
+    Blood.must("acceptedSaveId") { try VBMac.acceptedSaveId(entry: entry, sealed: sealed) }
 }
 
 public func activityBoxCells() -> UInt32 {
@@ -1813,19 +1233,19 @@ public func activityBoxCells() -> UInt32 {
 }
 
 public func activityBoxSize() -> UInt64 {
-    missing("activityBoxSize")
+    Blood.must("activityBoxSize") { try VBMac.activityBoxSize() }
 }
 
 public func activityEvent(kind: String, site: String, name: String, count: UInt32, at: UInt64) -> ActivityEvent {
-    missing("activityEvent")
+    Blood.must("activityEvent") { try VBMac.activityEvent(kind: kind, site: site, name: name, count: count, at: at) }
 }
 
 public func activityLine(event: ActivityEvent) -> String {
-    missing("activityLine")
+    Blood.must("activityLine") { try VBMac.activityLine(event: event) }
 }
 
 public func activityMaxShown() -> UInt32 {
-    missing("activityMaxShown")
+    Blood.must("activityMaxShown") { try VBMac.activityMaxShown() }
 }
 
 public func addDeviceFinalize(deviceId: UInt8, oldPublicShares: Data, participants: Data, dealings: [Data], sharesForMe: [UInt8: Data]) throws -> KeyShare {
@@ -1845,7 +1265,7 @@ public func base64url(data: Data) -> String {
 }
 
 public func changedSince(entries: [Entry], seen: UInt64, mine: [String]) -> UInt32 {
-    missing("changedSince")
+    Blood.must("changedSince") { try VBMac.changedSince(entries: entries, seen: seen, mine: mine) }
 }
 
 public func cleanAltHosts(host: String, alt: [String]) -> [String] {
@@ -1873,11 +1293,11 @@ public func decoyEmergencyKey(epoch: UInt32, passphrase: String, vaultName: Stri
 }
 
 public func decoyEntry(state: DecoyState) throws -> Entry {
-    missing("decoyEntry")
+    try Blood.call("decoyEntry") { try VBMac.decoyEntry(state: state) }
 }
 
 public func decoyVaultSlot() -> DecoySlot {
-    missing("decoyVaultSlot")
+    Blood.must("decoyVaultSlot") { try VBMac.decoyVaultSlot() }
 }
 
 public func defaultPasswordStyle() -> PasswordStyle {
@@ -1889,11 +1309,11 @@ public func defaultVaultName() -> String {
 }
 
 public func deltaChanges(delta: Data) -> UInt32 {
-    missing("deltaChanges")
+    Blood.must("deltaChanges") { try VBMac.deltaChanges(delta: delta) }
 }
 
 public func deviceEntry(seen: DeviceSeen) -> Entry {
-    missing("deviceEntry")
+    Blood.must("deviceEntry") { try VBMac.deviceEntry(seen: seen) }
 }
 
 public func editFields() -> [String] {
@@ -2013,7 +1433,7 @@ public func maxFileSize() -> UInt64 {
 }
 
 public func memberShare(state: SharedState, memberId: String) -> SharedState {
-    missing("memberShare")
+    Blood.must("memberShare") { try VBMac.memberShare(state: state, memberId: memberId) }
 }
 
 public func minPassphraseLength() -> UInt32 {
@@ -2025,7 +1445,7 @@ public func newKeysFinalize(deviceId: UInt8, oldPublicShares: Data, participants
 }
 
 public func newPqIdentitySeed() -> Data {
-    missing("newPqIdentitySeed")
+    Blood.must("newPqIdentitySeed") { try VBMac.newPqIdentitySeed() }
 }
 
 public func normalizeHost(host: String) throws -> String {
@@ -2037,39 +1457,23 @@ public func normalizeLoginUrl(address: String, site: String) -> String? {
 }
 
 public func normalizeVaultName(name: String) throws -> String {
-    missing("normalizeVaultName")
-}
-
-public func openDevicePackage(key: DeviceKeyProvider, ownKey: Data, sealed: Data) throws -> DevicePackage {
-    missing("openDevicePackage")
+    try Blood.call("normalizeVaultName") { try VBMac.normalizeVaultName(name: name) }
 }
 
 public func openFile(file: FileRef, blob: Data) throws -> Data {
     try Blood.call("openFile") { try VBMac.openFile(file: file, blob: blob) }
 }
 
-public func openSharePackage(key: DeviceKeyProvider, ownKey: Data, sealed: Data) throws -> SharePackage {
-    missing("openSharePackage")
-}
-
 public func openSiteUrl(host: String, loginUrl: String?) -> String? {
     Blood.must("openSiteUrl") { try VBMac.openSiteUrl(host: host, loginUrl: loginUrl) }
 }
 
-public func openUnsyncedNote(key: DeviceKeyProvider, ownKey: Data, sealed: Data) throws -> UnsyncedNote {
-    missing("openUnsyncedNote")
-}
-
-public func ownIdentity(identity: IdentityKeyProvider) throws -> Data {
-    missing("ownIdentity")
-}
-
 public func packDelta(delta: Data) -> Data {
-    missing("packDelta")
+    Blood.must("packDelta") { try VBMac.packDelta(delta: delta) }
 }
 
 public func packSummary(summary: Data) -> Data {
-    missing("packSummary")
+    Blood.must("packSummary") { try VBMac.packSummary(summary: summary) }
 }
 
 public func parseCodeExport(data: Data) throws -> ImportedCodes {
@@ -2089,7 +1493,7 @@ public func passkeyAaguid() -> Data {
 }
 
 public func passkeyAssert(passkey: Passkey, clientDataHash: Data) throws -> PasskeyAssertion {
-    missing("passkeyAssert")
+    try Blood.call("passkeyAssert") { try VBMac.passkeyAssert(passkey: passkey, clientDataHash: clientDataHash) }
 }
 
 public func passkeyClientDataJson(kind: String, challenge: Data, origin: String) -> String {
@@ -2097,19 +1501,19 @@ public func passkeyClientDataJson(kind: String, challenge: Data, origin: String)
 }
 
 public func passkeyCreate(rpId: String, userHandle: Data, userName: String, userDisplayName: String, now: UInt64) throws -> Passkey {
-    missing("passkeyCreate")
+    try Blood.call("passkeyCreate") { try VBMac.passkeyCreate(rpId: rpId, userHandle: userHandle, userName: userName, userDisplayName: userDisplayName, now: now) }
 }
 
 public func passkeyFolds(entries: [Entry]) -> [PasskeyFold] {
-    missing("passkeyFolds")
+    Blood.must("passkeyFolds") { try VBMac.passkeyFolds(entries: entries) }
 }
 
 public func passkeyIdentities(entries: [Entry]) -> [PasskeyIdentity] {
-    missing("passkeyIdentities")
+    Blood.must("passkeyIdentities") { try VBMac.passkeyIdentities(entries: entries) }
 }
 
 public func passkeyRegister(passkey: Passkey, clientDataHash: Data) throws -> PasskeyRegistration {
-    missing("passkeyRegister")
+    try Blood.call("passkeyRegister") { try VBMac.passkeyRegister(passkey: passkey, clientDataHash: clientDataHash) }
 }
 
 public func passwordBits(style: PasswordStyle) -> UInt32 {
@@ -2125,15 +1529,15 @@ public func planCodeImport(entries: [Entry], codes: [Totp]) -> [CodePlacement] {
 }
 
 public func qrLink(text: String) -> String {
-    missing("qrLink")
+    Blood.must("qrLink") { try VBMac.qrLink(text: text) }
 }
 
 public func qrWithTailcat(qr: String, vaultName: String, tailcat: String) throws -> String {
-    missing("qrWithTailcat")
+    try Blood.call("qrWithTailcat") { try VBMac.qrWithTailcat(qr: qr, vaultName: vaultName, tailcat: tailcat) }
 }
 
 public func qrWithVault(qr: String, vaultName: String) throws -> String {
-    missing("qrWithVault")
+    try Blood.call("qrWithVault") { try VBMac.qrWithVault(qr: qr, vaultName: vaultName) }
 }
 
 public func quickFindInEntries(entries: [Entry], query: String) throws -> [FoundLogin] {
@@ -2141,7 +1545,7 @@ public func quickFindInEntries(entries: [Entry], query: String) throws -> [Found
 }
 
 public func quickFindInEntriesRanked(entries: [Entry], recent: [String], query: String) throws -> [FoundLogin] {
-    missing("quickFindInEntriesRanked")
+    try Blood.call("quickFindInEntriesRanked") { try VBMac.quickFindInEntriesRanked(entries: entries, recent: recent, query: query) }
 }
 
 public func quickKeyOperations(entries: [Entry]) -> UInt32 {
@@ -2149,7 +1553,7 @@ public func quickKeyOperations(entries: [Entry]) -> UInt32 {
 }
 
 public func readOffer(qr: String) throws -> OfferInfo {
-    missing("readOffer")
+    try Blood.call("readOffer") { try VBMac.readOffer(qr: qr) }
 }
 
 public func recentEntry(device: UInt8, uses: [RecentUse], at: UInt64) throws -> Entry {
@@ -2169,7 +1573,7 @@ public func rosterFingerprint(devices: [UInt8: Data], vaultPublicKey: Data) thro
 }
 
 public func sealDevicePackage(deviceKey: Data, package: DevicePackage) throws -> Data {
-    missing("sealDevicePackage")
+    try Blood.call("sealDevicePackage") { try VBMac.sealDevicePackage(deviceKey: deviceKey, package: package) }
 }
 
 public func sealEmergencyCode(share: KeyShare, spare: Data, passphrase: String, vaultName: String) throws -> String {
@@ -2185,11 +1589,11 @@ public func sealFile(plaintext: Data) throws -> SealedFile {
 }
 
 public func sealSharePackage(memberKey: Data, package: SharePackage) throws -> Data {
-    missing("sealSharePackage")
+    try Blood.call("sealSharePackage") { try VBMac.sealSharePackage(memberKey: memberKey, package: package) }
 }
 
 public func sealUnsyncedNote(deviceKey: Data, note: UnsyncedNote) throws -> Data {
-    missing("sealUnsyncedNote")
+    try Blood.call("sealUnsyncedNote") { try VBMac.sealUnsyncedNote(deviceKey: deviceKey, note: note) }
 }
 
 public func secondFactorLabel(method: String) -> String {
@@ -2201,47 +1605,47 @@ public func secondFactorMethods() -> [String] {
 }
 
 public func setMemberShare(state: SharedState, memberId: String, share: SharedState) -> SharedState {
-    missing("setMemberShare")
+    Blood.must("setMemberShare") { try VBMac.setMemberShare(state: state, memberId: memberId, share: share) }
 }
 
 public func shareKinds() -> [ShareKind] {
-    missing("shareKinds")
+    Blood.must("shareKinds") { try VBMac.shareKinds() }
 }
 
 public func shareMemberSaves(state: SharedState, memberId: String, accepted: [String]) -> SharedState {
-    missing("shareMemberSaves")
+    Blood.must("shareMemberSaves") { try VBMac.shareMemberSaves(state: state, memberId: memberId, accepted: accepted) }
 }
 
 public func shareOwnChoice(state: SharedState, memberId: String, on: Bool) -> SharedState {
-    missing("shareOwnChoice")
+    Blood.must("shareOwnChoice") { try VBMac.shareOwnChoice(state: state, memberId: memberId, on: on) }
 }
 
 public func shareStatusEntry(status: ShareStatus) throws -> Entry {
-    missing("shareStatusEntry")
+    try Blood.call("shareStatusEntry") { try VBMac.shareStatusEntry(status: status) }
 }
 
 public func shareableKinds(entries: [Entry]) -> [String: String] {
-    missing("shareableKinds")
+    Blood.must("shareableKinds") { try VBMac.shareableKinds(entries: entries) }
 }
 
 public func sharedBlobs(state: SharedState, entries: [Entry]) -> [String] {
-    missing("sharedBlobs")
+    Blood.must("sharedBlobs") { try VBMac.sharedBlobs(state: state, entries: entries) }
 }
 
 public func sharedDigest(state: SharedState, entries: [Entry]) -> String {
-    missing("sharedDigest")
+    Blood.must("sharedDigest") { try VBMac.sharedDigest(state: state, entries: entries) }
 }
 
 public func sharedEntry(state: SharedState) throws -> Entry {
-    missing("sharedEntry")
+    try Blood.call("sharedEntry") { try VBMac.sharedEntry(state: state) }
 }
 
 public func sharedLogins(state: SharedState, entries: [Entry]) -> [Entry] {
-    missing("sharedLogins")
+    Blood.must("sharedLogins") { try VBMac.sharedLogins(state: state, entries: entries) }
 }
 
 public func sketchFingerprint(sketch: Data) throws -> Data {
-    missing("sketchFingerprint")
+    try Blood.call("sketchFingerprint") { try VBMac.sketchFingerprint(sketch: sketch) }
 }
 
 public func spareKeyId() -> UInt8 {
@@ -2249,7 +1653,7 @@ public func spareKeyId() -> UInt8 {
 }
 
 public func splitQr(text: String) throws -> ScannedQr {
-    missing("splitQr")
+    try Blood.call("splitQr") { try VBMac.splitQr(text: text) }
 }
 
 public func sshAgentBodyLength(header: Data) -> UInt32? {
@@ -2325,7 +1729,7 @@ public func totpJoin(mine: Totp, theirs: Totp) throws -> Totp {
 }
 
 public func unpackSync(bytes: Data) throws -> Data {
-    missing("unpackSync")
+    try Blood.call("unpackSync") { try VBMac.unpackSync(bytes: bytes) }
 }
 
 public func usesEntry(device: UInt8, usage: [UsageRecord], own: [RecentUse], at: UInt64) -> Entry? {
@@ -2349,11 +1753,11 @@ public func withPasswordHistory(previous: Entry, edited: Entry, now: UInt64) -> 
 }
 
 public func grantItem(entry: Entry) -> GrantLogin? {
-    missing("grantItem")
+    Blood.must("grantItem") { try VBMac.grantItem(entry: entry) }
 }
 
 public func memberLogins(state: SharedState, entries: [Entry], memberId: String, now: UInt64, ranges: [String: String]) -> MemberLogins {
-    missing("memberLogins")
+    Blood.must("memberLogins") { try VBMac.memberLogins(state: state, entries: entries, memberId: memberId, now: now, ranges: ranges) }
 }
 
 public func openLoginGrant(key: DeviceKeyProvider, ownKey: Data, sealed: Data) throws -> LoginGrant {
@@ -2361,15 +1765,15 @@ public func openLoginGrant(key: DeviceKeyProvider, ownKey: Data, sealed: Data) t
 }
 
 public func runningGrants(state: SharedState, entries: [Entry], memberId: String, now: UInt64) -> [LoginGrant] {
-    missing("runningGrants")
+    Blood.must("runningGrants") { try VBMac.runningGrants(state: state, entries: entries, memberId: memberId, now: now) }
 }
 
 public func sealLoginGrant(memberKey: Data, grant: LoginGrant) throws -> Data {
-    missing("sealLoginGrant")
+    try Blood.call("sealLoginGrant") { try VBMac.sealLoginGrant(memberKey: memberKey, grant: grant) }
 }
 
 public func sharedIds(state: SharedState, entries: [Entry]) -> [String] {
-    missing("sharedIds")
+    Blood.must("sharedIds") { try VBMac.sharedIds(state: state, entries: entries) }
 }
 
 public func unrecordedDevices(devices: [DeviceSeen], roster: Data) -> Data {
@@ -2377,7 +1781,7 @@ public func unrecordedDevices(devices: [DeviceSeen], roster: Data) -> Data {
 }
 
 public func unseenDevices(behind: [DeviceBehind], me: UInt8, roster: Data, now: UInt64) -> [DeviceBehind] {
-    missing("unseenDevices")
+    Blood.must("unseenDevices") { try VBMac.unseenDevices(behind: behind, me: me, roster: roster, now: now) }
 }
 
 public func cosignUnlock(share: KeyShare, challenge: Data, allowed: [Data]) throws -> Data {
@@ -2445,7 +1849,7 @@ public func healthOldAfterDays() -> UInt32 {
 }
 
 public func entryIndex(list: UInt64, words: [String: String]) -> EntryIndex? {
-    missing("entryIndex")
+    Blood.must("entryIndex") { try VBMac.entryIndex(list: list, words: words) }.map { EntryIndex(number: $0) }
 }
 
 public func fileSize(bytes: UInt64, point: String) -> String {
@@ -2648,16 +2052,6 @@ public enum VBMac {
         }
     }
 
-    public struct BreachRange: Equatable, Hashable, Sendable {
-        public var prefix: String
-        public var reply: String
-
-        public init(prefix: String, reply: String) {
-            self.prefix = prefix
-            self.reply = reply
-        }
-    }
-
     public struct LoginHealth: Equatable, Hashable, Sendable {
         public var id: String
         public var reused: UInt32
@@ -2825,6 +2219,623 @@ public enum VBMac {
         }
     }
 
+    public struct DeviceSeen: Equatable, Hashable, Sendable {
+        public var id: UInt8
+        public var name: String
+        public var syncedAt: UInt64
+        public var watermark: UInt64
+
+        public init(id: UInt8, name: String, syncedAt: UInt64, watermark: UInt64 = UInt64(0)) {
+            self.id = id
+            self.name = name
+            self.syncedAt = syncedAt
+            self.watermark = watermark
+        }
+    }
+
+    public struct DeviceBehind: Equatable, Hashable, Sendable {
+        public var id: UInt8
+        public var name: String
+        public var lastSeen: UInt64
+        public var missing: UInt32
+        public var oldestMissing: UInt64
+        public var unknown: Bool
+
+        public init(id: UInt8, name: String, lastSeen: UInt64, missing: UInt32, oldestMissing: UInt64, unknown: Bool = false) {
+            self.id = id
+            self.name = name
+            self.lastSeen = lastSeen
+            self.missing = missing
+            self.oldestMissing = oldestMissing
+            self.unknown = unknown
+        }
+    }
+
+    public struct SyncResult: Equatable, Hashable, Sendable {
+        public var recordsAdded: UInt32
+        public var recordsRetired: UInt32
+
+        public init(recordsAdded: UInt32, recordsRetired: UInt32) {
+            self.recordsAdded = recordsAdded
+            self.recordsRetired = recordsRetired
+        }
+    }
+
+    /// A locked save that waits for the user. Holds a password.
+    public struct PendingSave: Equatable, Hashable, Sendable {
+        /// For `unlockedVaultResolve`.
+        public var record: String
+        public var host: String
+        public var username: String
+        public var password: String
+        public var notes: String
+        public var editOf: String?
+        public var secondFactor: SecondFactor?
+        public var keepsPassword: Bool
+        public var savedAt: UInt64
+        public var matches: [String]
+        public var retire: Bool
+        public var changes: [String]
+        public var noteLine: String
+        public var item: Item?
+        public var agentChange: Bool
+
+        public init(record: String, host: String, username: String, password: String, notes: String, editOf: String?, secondFactor: SecondFactor?, keepsPassword: Bool, savedAt: UInt64, matches: [String], retire: Bool = false, changes: [String] = [], noteLine: String = "", item: Item? = nil, agentChange: Bool = false) {
+            self.record = record
+            self.host = host
+            self.username = username
+            self.password = password
+            self.notes = notes
+            self.editOf = editOf
+            self.secondFactor = secondFactor
+            self.keepsPassword = keepsPassword
+            self.savedAt = savedAt
+            self.matches = matches
+            self.retire = retire
+            self.changes = changes
+            self.noteLine = noteLine
+            self.item = item
+            self.agentChange = agentChange
+        }
+    }
+
+    public enum SaveResolution: Equatable, Hashable, Sendable {
+        case update(entryId: String)
+        case addAsNew
+        case reject
+    }
+
+    /// Holds the vault's entries.
+    public struct VaultContents: Equatable, Hashable, Sendable {
+        public var entries: [Entry]
+        public var pending: [PendingSave]
+        public var accepted: UInt32
+        public var dropped: UInt32
+        public var decoy: DecoyState?
+        public var devices: [DeviceSeen]
+        public var watermark: UInt64
+        public var behind: [DeviceBehind]
+        public var recent: [RecentUse]
+        public var lastUsed: [RecentUse]
+        public var usage: [UsageRecord]
+        public var shared: SharedState?
+        public var shareStatus: [ShareStatus]
+        public var activity: [ActivityEvent]
+        public var blobs: [String]
+        public var goneBlobs: [String]
+        public var list: UInt64
+
+        public init(entries: [Entry], pending: [PendingSave], accepted: UInt32, dropped: UInt32, decoy: DecoyState? = nil, devices: [DeviceSeen] = [], watermark: UInt64 = UInt64(0), behind: [DeviceBehind] = [], recent: [RecentUse] = [], lastUsed: [RecentUse] = [], usage: [UsageRecord] = [], shared: SharedState? = nil, shareStatus: [ShareStatus] = [], activity: [ActivityEvent] = [], blobs: [String] = [], goneBlobs: [String] = [], list: UInt64 = UInt64(0)) {
+            self.entries = entries
+            self.pending = pending
+            self.accepted = accepted
+            self.dropped = dropped
+            self.decoy = decoy
+            self.devices = devices
+            self.watermark = watermark
+            self.behind = behind
+            self.recent = recent
+            self.lastUsed = lastUsed
+            self.usage = usage
+            self.shared = shared
+            self.shareStatus = shareStatus
+            self.activity = activity
+            self.blobs = blobs
+            self.goneBlobs = goneBlobs
+            self.list = list
+        }
+    }
+
+    public struct ActivityEvent: Equatable, Hashable, Sendable {
+        public var id: String
+        public var at: UInt64
+        public var device: UInt8
+        public var kind: String
+        public var site: String
+        public var name: String
+        public var count: UInt32
+        public var inDecoy: Bool
+
+        public init(id: String, at: UInt64, device: UInt8, kind: String, site: String, name: String, count: UInt32, inDecoy: Bool) {
+            self.id = id
+            self.at = at
+            self.device = device
+            self.kind = kind
+            self.site = site
+            self.name = name
+            self.count = count
+            self.inDecoy = inDecoy
+        }
+    }
+
+    /// Of a `FoundLogin` what `activityBoxRecord` looks at. Holds a password.
+    public struct ActivityLogin: Equatable, Hashable, Sendable {
+        public var site: String
+        public var username: String
+        public var password: String
+
+        public init(site: String, username: String, password: String) {
+            self.site = site
+            self.username = username
+            self.password = password
+        }
+    }
+
+    public struct DecoyState: Equatable, Hashable, Sendable {
+        public var vault: Data
+        public var ids: [String]
+        public var createdAt: UInt64
+        public var updatedAt: UInt64
+        public var retired: Bool
+        public var shown: [String]
+
+        public init(vault: Data, ids: [String], createdAt: UInt64, updatedAt: UInt64, retired: Bool = true, shown: [String] = []) {
+            self.vault = vault
+            self.ids = ids
+            self.createdAt = createdAt
+            self.updatedAt = updatedAt
+            self.retired = retired
+            self.shown = shown
+        }
+    }
+
+    public struct DecoyActivity: Equatable, Hashable, Sendable {
+        public var decoyChanged: Bool
+        public var realChanged: Bool
+
+        public init(decoyChanged: Bool, realChanged: Bool) {
+            self.decoyChanged = decoyChanged
+            self.realChanged = realChanged
+        }
+    }
+
+    public struct BackupBlob: Equatable, Hashable, Sendable {
+        public var id: String
+        public var size: UInt64
+
+        public init(id: String, size: UInt64) {
+            self.id = id
+            self.size = size
+        }
+    }
+
+    /// `log` is the number of a new `VaultLog`: end it with `objectEnd`.
+    public struct OpenedBackup: Equatable, Hashable, Sendable {
+        public var createdAt: UInt64
+        public var withFiles: Bool
+        public var blobs: [BackupBlob]
+        public var log: UInt64
+
+        public init(createdAt: UInt64, withFiles: Bool, blobs: [BackupBlob], log: UInt64) {
+            self.createdAt = createdAt
+            self.withFiles = withFiles
+            self.blobs = blobs
+            self.log = log
+        }
+    }
+
+    public enum SessionPurpose: UInt8, CaseIterable, Sendable {
+        case pair = 1
+        case unlock = 2
+        case reshare = 3
+        case share = 4
+        case sync = 5
+        case cosign = 6
+    }
+
+    public struct OfferInfo: Equatable, Hashable, Sendable {
+        public var purpose: SessionPurpose
+        public var identity: Data
+        public var sessionId: Data
+
+        public init(purpose: SessionPurpose, identity: Data, sessionId: Data) {
+            self.purpose = purpose
+            self.identity = identity
+            self.sessionId = sessionId
+        }
+    }
+
+    /// The QR's text has a secret in it.
+    public struct ScannedQr: Equatable, Hashable, Sendable {
+        public var qr: String
+        public var vaultName: String
+        public var tailcat: String
+
+        public init(qr: String, vaultName: String, tailcat: String = "") {
+            self.qr = qr
+            self.vaultName = vaultName
+            self.tailcat = tailcat
+        }
+    }
+
+    /// Holds secrets.
+    public struct DevicePackage: Equatable, Hashable, Sendable {
+        public var mark: String
+        public var seq: UInt64
+        public var entries: [Entry]
+        public var recent: [String]
+
+        public init(mark: String, seq: UInt64, entries: [Entry], recent: [String] = []) {
+            self.mark = mark
+            self.seq = seq
+            self.entries = entries
+            self.recent = recent
+        }
+    }
+
+    public struct UnsyncedNote: Equatable, Hashable, Sendable {
+        public var site: String
+        public var username: String
+        public var kind: String
+        public var at: UInt64
+        public var by: String
+
+        public init(site: String, username: String, kind: String, at: UInt64, by: String = "") {
+            self.site = site
+            self.username = username
+            self.kind = kind
+            self.at = at
+            self.by = by
+        }
+    }
+
+    /// `session` is the number of a new `SecureSession`: end it with `objectEnd`.
+    public struct InitiatorResult: Equatable, Hashable, Sendable {
+        public var session: UInt64
+        public var finishMessage: Data
+
+        public init(session: UInt64, finishMessage: Data) {
+            self.session = session
+            self.finishMessage = finishMessage
+        }
+    }
+
+    public struct MemberGrant: Equatable, Hashable, Sendable {
+        public var id: String
+        public var ids: [String]
+        public var keys: UInt32
+        public var purpose: String
+        public var at: UInt64
+        public var until: UInt64
+        public var ended: Bool
+
+        public init(id: String, ids: [String], keys: UInt32, purpose: String, at: UInt64, until: UInt64, ended: Bool = false) {
+            self.id = id
+            self.ids = ids
+            self.keys = keys
+            self.purpose = purpose
+            self.at = at
+            self.until = until
+            self.ended = ended
+        }
+    }
+
+    public struct SharedMember: Equatable, Hashable, Sendable {
+        public var id: String
+        public var name: String
+        public var kind: String
+        public var key: Data
+        public var identity: Data
+        public var uid: UInt32
+        public var addedAt: UInt64
+        public var lastSeen: UInt64
+        public var synced: String
+        public var sent: String
+        public var sentSeq: UInt64
+        public var syncedVersion: UInt64
+        public var own: Bool
+        public var ownAll: Bool
+        public var ownIds: [String]
+        public var ownKinds: [String]
+        public var agent: Bool
+        public var ask: Bool
+        public var openIds: [String]
+        public var grants: [MemberGrant]
+
+        public init(id: String, name: String, kind: String, key: Data, identity: Data, uid: UInt32, addedAt: UInt64, lastSeen: UInt64 = UInt64(0), synced: String = "", sent: String = "", sentSeq: UInt64 = UInt64(0), syncedVersion: UInt64 = UInt64(0), own: Bool = false, ownAll: Bool = false, ownIds: [String] = [], ownKinds: [String] = [], agent: Bool = false, ask: Bool = false, openIds: [String] = [], grants: [MemberGrant] = []) {
+            self.id = id
+            self.name = name
+            self.kind = kind
+            self.key = key
+            self.identity = identity
+            self.uid = uid
+            self.addedAt = addedAt
+            self.lastSeen = lastSeen
+            self.synced = synced
+            self.sent = sent
+            self.sentSeq = sentSeq
+            self.syncedVersion = syncedVersion
+            self.own = own
+            self.ownAll = ownAll
+            self.ownIds = ownIds
+            self.ownKinds = ownKinds
+            self.agent = agent
+            self.ask = ask
+            self.openIds = openIds
+            self.grants = grants
+        }
+    }
+
+    public struct SharedState: Equatable, Hashable, Sendable {
+        public var all: Bool
+        public var ids: [String]
+        public var members: [SharedMember]
+        public var createdAt: UInt64
+        public var updatedAt: UInt64
+        public var base: String
+        public var codes: Bool
+        public var kinds: [String]
+
+        public init(all: Bool, ids: [String], members: [SharedMember], createdAt: UInt64, updatedAt: UInt64, base: String = "", codes: Bool = true, kinds: [String] = []) {
+            self.all = all
+            self.ids = ids
+            self.members = members
+            self.createdAt = createdAt
+            self.updatedAt = updatedAt
+            self.base = base
+            self.codes = codes
+            self.kinds = kinds
+        }
+    }
+
+    public struct MemberStatus: Equatable, Hashable, Sendable {
+        public var member: String
+        public var lastSeen: UInt64
+        public var synced: String
+        public var sent: String
+        public var sentSeq: UInt64
+        public var syncedVersion: UInt64
+
+        public init(member: String, lastSeen: UInt64, synced: String, sent: String, sentSeq: UInt64, syncedVersion: UInt64) {
+            self.member = member
+            self.lastSeen = lastSeen
+            self.synced = synced
+            self.sent = sent
+            self.sentSeq = sentSeq
+            self.syncedVersion = syncedVersion
+        }
+    }
+
+    public struct ShareStatus: Equatable, Hashable, Sendable {
+        public var device: UInt8
+        public var members: [MemberStatus]
+        public var createdAt: UInt64
+        public var updatedAt: UInt64
+
+        public init(device: UInt8, members: [MemberStatus], createdAt: UInt64, updatedAt: UInt64) {
+            self.device = device
+            self.members = members
+            self.createdAt = createdAt
+            self.updatedAt = updatedAt
+        }
+    }
+
+    public struct ShareKind: Equatable, Hashable, Sendable {
+        public var kind: String
+        public var name: String
+        public var plural: String
+
+        public init(kind: String, name: String, plural: String) {
+            self.kind = kind
+            self.name = name
+            self.plural = plural
+        }
+    }
+
+    public struct AskHealth: Equatable, Hashable, Sendable {
+        public var why: [String]
+        public var reused: UInt32
+        public var group: UInt32
+        public var weak: String
+        public var changed: UInt64
+
+        public init(why: [String], reused: UInt32, group: UInt32, weak: String, changed: UInt64) {
+            self.why = why
+            self.reused = reused
+            self.group = group
+            self.weak = weak
+            self.changed = changed
+        }
+    }
+
+    public struct AskFirstLogin: Equatable, Hashable, Sendable {
+        public var id: String
+        public var host: String
+        public var username: String
+        public var ownerCode: Bool
+        public var health: AskHealth?
+        public var kind: String
+        public var title: String
+        public var keyType: String
+
+        public init(id: String, host: String, username: String, ownerCode: Bool, health: AskHealth?, kind: String = "", title: String = "", keyType: String = "") {
+            self.id = id
+            self.host = host
+            self.username = username
+            self.ownerCode = ownerCode
+            self.health = health
+            self.kind = kind
+            self.title = title
+            self.keyType = keyType
+        }
+    }
+
+    /// Holds secrets.
+    public struct MemberLogins: Equatable, Hashable, Sendable {
+        public var logins: [Entry]
+        public var askFirst: [AskFirstLogin]
+
+        public init(logins: [Entry], askFirst: [AskFirstLogin]) {
+            self.logins = logins
+            self.askFirst = askFirst
+        }
+    }
+
+    /// Holds secrets.
+    public struct GrantLogin: Equatable, Hashable, Sendable {
+        public var id: String
+        public var host: String
+        public var username: String
+        public var password: String
+        public var notes: String
+        public var kind: String
+        public var title: String
+        public var keyType: String
+        public var passphrase: String
+        public var `public`: String
+
+        public init(id: String, host: String, username: String, password: String, notes: String, kind: String = "", title: String = "", keyType: String = "", passphrase: String = "", `public`: String = "") {
+            self.id = id
+            self.host = host
+            self.username = username
+            self.password = password
+            self.notes = notes
+            self.kind = kind
+            self.title = title
+            self.keyType = keyType
+            self.passphrase = passphrase
+            self.public = `public`
+        }
+    }
+
+    /// Holds secrets.
+    public struct LoginGrant: Equatable, Hashable, Sendable {
+        public var id: String
+        public var member: String
+        public var until: UInt64
+        public var purpose: String
+        public var logins: [GrantLogin]
+
+        public init(id: String, member: String, until: UInt64, purpose: String, logins: [GrantLogin]) {
+            self.id = id
+            self.member = member
+            self.until = until
+            self.purpose = purpose
+            self.logins = logins
+        }
+    }
+
+    /// Holds secrets.
+    public struct SharePackage: Equatable, Hashable, Sendable {
+        public var vault: Data
+        public var roster: [UInt8: Data]
+        public var from: String
+        public var member: String
+        public var seq: UInt64
+        public var logins: [Entry]
+        public var version: UInt64
+        public var noteKeys: [Data]
+        public var askFirst: [AskFirstLogin]
+
+        public init(vault: Data, roster: [UInt8: Data], from: String, member: String, seq: UInt64, logins: [Entry], version: UInt64 = UInt64(0), noteKeys: [Data] = [], askFirst: [AskFirstLogin] = []) {
+            self.vault = vault
+            self.roster = roster
+            self.from = from
+            self.member = member
+            self.seq = seq
+            self.logins = logins
+            self.version = version
+            self.noteKeys = noteKeys
+            self.askFirst = askFirst
+        }
+    }
+
+    /// Holds a password, a code's secret and a passkey's private key.
+    public struct Credential: Equatable, Hashable, Sendable {
+        public var username: String
+        public var password: String
+        public var totp: Totp?
+        public var notes: String
+        public var passkey: Passkey?
+        public var recent: Bool
+        public var home: String
+
+        public init(username: String, password: String, totp: Totp? = nil, notes: String = "", passkey: Passkey? = nil, recent: Bool = false, home: String = "") {
+            self.username = username
+            self.password = password
+            self.totp = totp
+            self.notes = notes
+            self.passkey = passkey
+            self.recent = recent
+            self.home = home
+        }
+    }
+
+    public struct FoundCard: Equatable, Hashable, Sendable {
+        public var holder: String
+        public var number: String
+        public var expiry: String
+
+        public init(holder: String, number: String, expiry: String) {
+            self.holder = holder
+            self.number = number
+            self.expiry = expiry
+        }
+    }
+
+    public struct FoundItem: Equatable, Hashable, Sendable {
+        public var kind: String
+        public var fields: [String: String]
+
+        public init(kind: String, fields: [String: String]) {
+            self.kind = kind
+            self.fields = fields
+        }
+    }
+
+    /// Holds secrets. `shared` is always false: the app sets it.
+    public struct FoundLogin: Equatable, Hashable, Sendable {
+        public var site: String
+        public var username: String
+        public var password: String
+        public var totp: Totp?
+        public var file: String?
+        public var notes: String
+        public var shared: Bool
+        public var recent: Bool
+        public var ownerCode: Bool
+        public var card: FoundCard?
+        public var item: FoundItem?
+        public var id: String
+        public var fileRef: FileRef?
+
+        public init(site: String, username: String, password: String, totp: Totp? = nil, file: String? = nil, notes: String = "", shared: Bool = false, recent: Bool = false, ownerCode: Bool = false, card: FoundCard? = nil, item: FoundItem? = nil, id: String = "", fileRef: FileRef? = nil) {
+            self.site = site
+            self.username = username
+            self.password = password
+            self.totp = totp
+            self.file = file
+            self.notes = notes
+            self.shared = shared
+            self.recent = recent
+            self.ownerCode = ownerCode
+            self.card = card
+            self.item = item
+            self.id = id
+            self.fileRef = fileRef
+        }
+    }
+
     /// Holds the file's key.
     public struct FileRef: Equatable, Hashable, Sendable {
         public var label: String
@@ -2956,6 +2967,226 @@ public enum VBMac {
             self.label = label
             self.altHosts = altHosts
             self.agentChange = agentChange
+        }
+    }
+
+    public struct PasskeyRegistration: Equatable, Hashable, Sendable {
+        public var credentialId: Data
+        public var attestationObject: Data
+        public var authenticatorData: Data
+        public var publicKeyCose: Data
+        public var publicKeySpki: Data
+
+        public init(credentialId: Data, attestationObject: Data, authenticatorData: Data, publicKeyCose: Data, publicKeySpki: Data) {
+            self.credentialId = credentialId
+            self.attestationObject = attestationObject
+            self.authenticatorData = authenticatorData
+            self.publicKeyCose = publicKeyCose
+            self.publicKeySpki = publicKeySpki
+        }
+    }
+
+    public struct PasskeyAssertion: Equatable, Hashable, Sendable {
+        public var credentialId: Data
+        public var userHandle: Data
+        public var authenticatorData: Data
+        public var signature: Data
+
+        public init(credentialId: Data, userHandle: Data, authenticatorData: Data, signature: Data) {
+            self.credentialId = credentialId
+            self.userHandle = userHandle
+            self.authenticatorData = authenticatorData
+            self.signature = signature
+        }
+    }
+
+    public struct PasskeyFold: Equatable, Hashable, Sendable {
+        public var passkey: String
+        public var login: String
+
+        public init(passkey: String, login: String) {
+            self.passkey = passkey
+            self.login = login
+        }
+    }
+
+    public struct PasskeyIdentity: Equatable, Hashable, Sendable {
+        public var rpId: String
+        public var credentialId: Data
+        public var userHandle: Data
+        public var userName: String
+
+        public init(rpId: String, credentialId: Data, userHandle: Data, userName: String) {
+            self.rpId = rpId
+            self.credentialId = credentialId
+            self.userHandle = userHandle
+            self.userName = userName
+        }
+    }
+
+    /// SECRET. What the device's key said to the points of a `_begin`, in their order: ask it for
+    /// one after the other and stop at the first it refuses. Give this to the `_finish` also when
+    /// it refused, or none was asked for.
+    public struct KeyAnswers: Equatable, Hashable, Sendable {
+        public var answers: [Data]
+        /// The `reason` of the `VultiError.DeviceKey` that the key threw, if it did.
+        public var refused: String?
+
+        public init(answers: [Data], refused: String?) {
+            self.answers = answers
+            self.refused = refused
+        }
+    }
+
+    public struct DecoySlot: Equatable, Hashable, Sendable {
+        public var tag: String
+        public var blob: Data
+
+        public init(tag: String, blob: Data) {
+            self.tag = tag
+            self.blob = blob
+        }
+    }
+
+    public enum IndexSort: UInt8, CaseIterable, Sendable {
+        case name = 0
+        case newest = 1
+        case changed = 2
+        case label = 3
+        case username = 4
+        case retired = 5
+    }
+
+    /// The filter. `IndexView.counts` and `held` are in this order.
+    public enum IndexKind: UInt8, CaseIterable, Sendable {
+        case passwords = 0
+        case files = 1
+        case codes = 2
+        case cards = 3
+        case ids = 4
+        case wifi = 5
+        case notes = 6
+        case secrets = 7
+        case all = 8
+    }
+
+    public enum IndexPill: UInt8, CaseIterable, Sendable {
+        case all = 0
+        case shared = 1
+        case decoy = 2
+    }
+
+    public enum IndexFactor: Equatable, Hashable, Sendable {
+        case vulti
+        case email(address: String)
+        case number(digits: String)
+        case other
+        case none
+    }
+
+    public struct IndexFactorChoice: Equatable, Hashable, Sendable {
+        public var factor: IndexFactor
+        public var shown: String
+        public var count: UInt32
+
+        public init(factor: IndexFactor, shown: String, count: UInt32) {
+            self.factor = factor
+            self.shown = shown
+            self.count = count
+        }
+    }
+
+    public struct IndexAsk: Equatable, Hashable, Sendable {
+        public var query: String
+        public var sort: IndexSort
+        public var kind: IndexKind
+        public var factor: IndexFactor?
+        public var pill: IndexPill?
+        public var used: [String: UInt64]
+
+        public init(query: String, sort: IndexSort, kind: IndexKind, factor: IndexFactor?, pill: IndexPill?, used: [String: UInt64]) {
+            self.query = query
+            self.sort = sort
+            self.kind = kind
+            self.factor = factor
+            self.pill = pill
+            self.used = used
+        }
+    }
+
+    public struct IndexSite: Equatable, Hashable, Sendable {
+        public var line: UInt32
+        public var shown: String
+        public var logins: Data
+
+        public init(line: UInt32, shown: String, logins: Data) {
+            self.line = line
+            self.shown = shown
+            self.logins = logins
+        }
+    }
+
+    public struct IndexGroup: Equatable, Hashable, Sendable {
+        public var key: String
+        public var name: String
+        public var count: UInt32
+
+        public init(key: String, name: String, count: UInt32) {
+            self.key = key
+            self.name = name
+            self.count = count
+        }
+    }
+
+    public struct IndexView: Equatable, Hashable, Sendable {
+        public var rows: Data
+        public var recent: Data
+        public var long: Bool
+        public var letters: String
+        public var letterLines: [UInt32]
+        public var lines: Data
+        public var sites: [IndexSite]
+        public var groups: [IndexGroup]
+        public var counts: [UInt32]
+        public var held: [Bool]
+        public var filter: Bool
+        public var kind: IndexKind
+        public var retired: Bool
+
+        public init(rows: Data, recent: Data, long: Bool, letters: String, letterLines: [UInt32], lines: Data, sites: [IndexSite], groups: [IndexGroup], counts: [UInt32], held: [Bool], filter: Bool, kind: IndexKind, retired: Bool) {
+            self.rows = rows
+            self.recent = recent
+            self.long = long
+            self.letters = letters
+            self.letterLines = letterLines
+            self.lines = lines
+            self.sites = sites
+            self.groups = groups
+            self.counts = counts
+            self.held = held
+            self.filter = filter
+            self.kind = kind
+            self.retired = retired
+        }
+    }
+
+    public struct IndexPasskey: Equatable, Hashable, Sendable {
+        public var passkey: UInt32
+        public var login: UInt32
+
+        public init(passkey: UInt32, login: UInt32) {
+            self.passkey = passkey
+            self.login = login
+        }
+    }
+
+    public struct IndexMove: Equatable, Hashable, Sendable {
+        public var row: UInt32
+        public var folder: String
+
+        public init(row: UInt32, folder: String) {
+            self.row = row
+            self.folder = folder
         }
     }
 
@@ -3266,11 +3497,11 @@ public enum VBMac {
     }
 
     /// - Parameter usage: Each `UsageRecord.notes`.
-    public static func passwordHealth(entries: [HealthEntry], now: UInt64, ranges: [BreachRange], usage: [String]) throws -> PasswordHealth {
+    public static func passwordHealth(entries: [HealthEntry], now: UInt64, ranges: [String: String], usage: [String]) throws -> PasswordHealth {
         let vbIn0 = VBFrame()
         try vbIn0.list(entries) { vbX0 in try vbX0.write(to: vbIn0) }
         let vbIn1 = VBFrame()
-        try vbIn1.list(ranges) { vbX0 in try vbX0.write(to: vbIn1) }
+        try vbIn1.map(ranges) { vbK0, vbX0 in try vbIn1.string(vbK0); try vbIn1.string(vbX0) }
         let vbIn2 = VBFrame()
         try vbIn2.list(usage) { vbX0 in try vbIn2.string(vbX0) }
         return try vbSlice(vbIn0) { vbP0, vbN0 in
@@ -4437,6 +4668,2259 @@ public enum VBMac {
                     vb_mac_unlocked_vault_cosign_proof_ok(unlocked, vbP0, vbN0, vbP1, vbN1, $0, $1)
                 } read: { r in
                     try r.bool()
+                }
+            }
+        }
+    }
+
+    /// The number of a new `VaultLog`: end it with `objectEnd`.
+    public static func vaultLogNew() throws -> UInt64 {
+        return try library.require("vb_mac_vault_log_new") {
+            vb_mac_vault_log_new($0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.u64()
+        }
+    }
+
+    /// The number of a new `VaultLog`: end it with `objectEnd`.
+    public static func vaultLogFromBytes(bytes: Data) throws -> UInt64 {
+        return try vbSlice(bytes) { vbP0, vbN0 in
+            try library.require("vb_mac_vault_log_from_bytes") {
+                vb_mac_vault_log_from_bytes(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    public static func vaultLogToBytes(log: UInt64) throws -> Data {
+        return try library.require("vb_mac_vault_log_to_bytes") {
+            vb_mac_vault_log_to_bytes(log, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.bytes()
+        }
+    }
+
+    public static func vaultLogCount(log: UInt64) throws -> UInt64 {
+        return try library.require("vb_mac_vault_log_count") {
+            vb_mac_vault_log_count(log, $0, $1)
+        } read: { r in
+            try r.u64()
+        }
+    }
+
+    public static func vaultLogVersion(log: UInt64) throws -> UInt64 {
+        return try library.require("vb_mac_vault_log_version") {
+            vb_mac_vault_log_version(log, $0, $1)
+        } read: { r in
+            try r.u64()
+        }
+    }
+
+    /// Always true: nothing says whether the record was there or retired.
+    public static func vaultLogAdd(log: UInt64, sealed: Data) throws -> Bool {
+        return try vbSlice(sealed) { vbP0, vbN0 in
+            try library.require("vb_mac_vault_log_add") {
+                vb_mac_vault_log_add(log, vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.bool()
+            }
+        }
+    }
+
+    public static func vaultLogApply(log: UInt64, vault: UInt64, delta: Data) throws -> SyncResult {
+        return try vbSlice(delta) { vbP0, vbN0 in
+            try library.require("vb_mac_vault_log_apply") {
+                vb_mac_vault_log_apply(log, vault, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try SyncResult(from: &r)
+            }
+        }
+    }
+
+    public static func vaultLogSummary(log: UInt64) throws -> Data {
+        return try library.require("vb_mac_vault_log_summary") {
+            vb_mac_vault_log_summary(log, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.bytes()
+        }
+    }
+
+    public static func vaultLogDeltaFor(log: UInt64, theirSummary: Data) throws -> Data {
+        return try vbSlice(theirSummary) { vbP0, vbN0 in
+            try library.require("vb_mac_vault_log_delta_for") {
+                vb_mac_vault_log_delta_for(log, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    public static func vaultLogDeltaPartsFor(log: UInt64, theirSummary: Data, maxBytes: UInt64) throws -> [Data] {
+        return try vbSlice(theirSummary) { vbP0, vbN0 in
+            try library.require("vb_mac_vault_log_delta_parts_for") {
+                vb_mac_vault_log_delta_parts_for(log, vbP0, vbN0, maxBytes, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.list { try $0.bytes() }
+            }
+        }
+    }
+
+    public static func vaultLogDeltaPartsForSketch(log: UInt64, sketch: Data, maxBytes: UInt64) throws -> [Data] {
+        return try vbSlice(sketch) { vbP0, vbN0 in
+            try library.require("vb_mac_vault_log_delta_parts_for_sketch") {
+                vb_mac_vault_log_delta_parts_for_sketch(log, vbP0, vbN0, maxBytes, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.list { try $0.bytes() }
+            }
+        }
+    }
+
+    /// Another one each time: its salt is random.
+    public static func vaultLogSketch(log: UInt64) throws -> Data {
+        return try library.require("vb_mac_vault_log_sketch") {
+            vb_mac_vault_log_sketch(log, $0, $1)
+        } read: { r in
+            try r.bytes()
+        }
+    }
+
+    public static func vaultLogFingerprint(log: UInt64) throws -> Data {
+        return try library.require("vb_mac_vault_log_fingerprint") {
+            vb_mac_vault_log_fingerprint(log, $0, $1)
+        } read: { r in
+            try r.bytes()
+        }
+    }
+
+    public static func packSummary(summary: Data) throws -> Data {
+        return try vbSlice(summary) { vbP0, vbN0 in
+            try library.require("vb_mac_pack_summary", room: vbN0) {
+                vb_mac_pack_summary(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.bytes()
+            }
+        }
+    }
+
+    public static func packDelta(delta: Data) throws -> Data {
+        return try vbSlice(delta) { vbP0, vbN0 in
+            try library.require("vb_mac_pack_delta", room: vbN0) {
+                vb_mac_pack_delta(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.bytes()
+            }
+        }
+    }
+
+    public static func unpackSync(bytes: Data) throws -> Data {
+        return try vbSlice(bytes) { vbP0, vbN0 in
+            try library.require("vb_mac_unpack_sync") {
+                vb_mac_unpack_sync(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    public static func deltaChanges(delta: Data) throws -> UInt32 {
+        return try vbSlice(delta) { vbP0, vbN0 in
+            try library.require("vb_mac_delta_changes") {
+                vb_mac_delta_changes(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.u32()
+            }
+        }
+    }
+
+    public static func sketchFingerprint(sketch: Data) throws -> Data {
+        return try vbSlice(sketch) { vbP0, vbN0 in
+            try library.require("vb_mac_sketch_fingerprint") {
+                vb_mac_sketch_fingerprint(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    public static func unseenDevices(behind: [DeviceBehind], me: UInt8, roster: Data, now: UInt64) throws -> [DeviceBehind] {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(behind) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(roster) { vbP1, vbN1 in
+                try library.require("vb_mac_unseen_devices") {
+                    vb_mac_unseen_devices(vbP0, vbN0, UInt64(me), vbP1, vbN1, now, $0, $1)
+                } read: { r in
+                    try r.list { try DeviceBehind(from: &$0) }
+                }
+            }
+        }
+    }
+
+    public static func deviceEntry(seen: DeviceSeen) throws -> Entry {
+        let vbIn0 = VBFrame()
+        try seen.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_device_entry") {
+                vb_mac_device_entry(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try Entry(from: &r)
+            }
+        }
+    }
+
+    public static func unlockedVaultSealEntry(unlocked: UInt64, vault: UInt64, entry: Entry) throws -> Data {
+        let vbIn0 = VBFrame()
+        try entry.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_unlocked_vault_seal_entry") {
+                vb_mac_unlocked_vault_seal_entry(unlocked, vault, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    /// SECRET. The log is changed: persist it.
+    public static func unlockedVaultReconcile(unlocked: UInt64, vault: UInt64, log: UInt64, now: UInt64) throws -> VaultContents {
+        return try library.require("vb_mac_unlocked_vault_reconcile") {
+            vb_mac_unlocked_vault_reconcile(unlocked, vault, log, now, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try VaultContents(from: &r)
+        }
+    }
+
+    public static func unlockedVaultResolve(unlocked: UInt64, vault: UInt64, log: UInt64, record: String, resolution: SaveResolution, now: UInt64) throws -> Data {
+        let vbIn1 = VBFrame()
+        try resolution.write(to: vbIn1)
+        return try vbSlice(record) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_unlocked_vault_resolve") {
+                    vb_mac_unlocked_vault_resolve(unlocked, vault, log, vbP0, vbN0, vbP1, vbN1, now, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.restBytes()
+                }
+            }
+        }
+    }
+
+    /// On the decoy vault's session. True: the log changed, persist it.
+    public static func unlockedVaultMirror(unlocked: UInt64, vault: UInt64, log: UInt64, wanted: [Entry], now: UInt64) throws -> Bool {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(wanted) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_unlocked_vault_mirror") {
+                vb_mac_unlocked_vault_mirror(unlocked, vault, log, vbP0, vbN0, now, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bool()
+            }
+        }
+    }
+
+    public static func activityBoxSize() throws -> UInt64 {
+        return try library.require("vb_mac_activity_box_size") {
+            vb_mac_activity_box_size($0, $1)
+        } read: { r in
+            try r.u64()
+        }
+    }
+
+    public static func activityMaxShown() throws -> UInt32 {
+        return try library.require("vb_mac_activity_max_shown") {
+            vb_mac_activity_max_shown($0, $1)
+        } read: { r in
+            try r.u32()
+        }
+    }
+
+    public static func activityEvent(kind: String, site: String, name: String, count: UInt32, at: UInt64) throws -> ActivityEvent {
+        return try vbSlice(kind) { vbP0, vbN0 in
+            try vbSlice(site) { vbP1, vbN1 in
+                try vbSlice(name) { vbP2, vbN2 in
+                    try library.require("vb_mac_activity_event") {
+                        vb_mac_activity_event(vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, UInt64(count), at, $0, $1)
+                    } read: { r in
+                        try ActivityEvent(from: &r)
+                    }
+                }
+            }
+        }
+    }
+
+    public static func activityLine(event: ActivityEvent) throws -> String {
+        let vbIn0 = VBFrame()
+        try event.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_activity_line") {
+                vb_mac_activity_line(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func decoyEntry(state: DecoyState) throws -> Entry {
+        let vbIn0 = VBFrame()
+        try state.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_decoy_entry") {
+                vb_mac_decoy_entry(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try Entry(from: &r)
+            }
+        }
+    }
+
+    /// The number of a new `ActivityBox`: end it with `objectEnd`.
+    public static func activityBoxNew() throws -> UInt64 {
+        return try library.require("vb_mac_activity_box_new") {
+            vb_mac_activity_box_new($0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.u64()
+        }
+    }
+
+    /// The number of a new `ActivityBox`: end it with `objectEnd`.
+    public static func activityBoxFromBytes(bytes: Data) throws -> UInt64 {
+        return try vbSlice(bytes) { vbP0, vbN0 in
+            try library.require("vb_mac_activity_box_from_bytes") {
+                vb_mac_activity_box_from_bytes(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    public static func activityBoxToBytes(box: UInt64) throws -> Data {
+        return try library.require("vb_mac_activity_box_to_bytes") {
+            vb_mac_activity_box_to_bytes(box, $0, $1)
+        } read: { r in
+            try r.bytes()
+        }
+    }
+
+    public static func activityBoxRecord(box: UInt64, vault: UInt64, kind: String, site: String, name: String, found: [ActivityLogin], now: UInt64) throws -> Data {
+        let vbIn3 = VBFrame()
+        try vbIn3.list(found) { vbX0 in try vbX0.write(to: vbIn3) }
+        return try vbSlice(kind) { vbP0, vbN0 in
+            try vbSlice(site) { vbP1, vbN1 in
+                try vbSlice(name) { vbP2, vbN2 in
+                    try vbSlice(vbIn3) { vbP3, vbN3 in
+                        try library.require("vb_mac_activity_box_record") {
+                            vb_mac_activity_box_record(box, vault, vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, vbP3, vbN3, now, $0, $1)
+                        } read: { r in
+                            let tag = try r.u8()
+                            if tag != 0 {
+                                let error = try MacError(tag: tag, from: &r)
+                                try r.finish()
+                                throw error
+                            }
+                            return try r.restBytes()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    public static func unlockedVaultOpenActivityBox(unlocked: UInt64, activityBox: UInt64, device: UInt8) throws -> [ActivityEvent] {
+        return try library.require("vb_mac_unlocked_vault_open_activity_box") {
+            vb_mac_unlocked_vault_open_activity_box(unlocked, activityBox, UInt64(device), $0, $1)
+        } read: { r in
+            try r.list { try ActivityEvent(from: &$0) }
+        }
+    }
+
+    public static func unlockedVaultSetActivityDecoy(unlocked: UInt64, activityBox: UInt64, decoy: UInt64, wanted: [Entry]) throws -> Bool {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(wanted) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_unlocked_vault_set_activity_decoy") {
+                vb_mac_unlocked_vault_set_activity_decoy(unlocked, activityBox, decoy, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bool()
+            }
+        }
+    }
+
+    /// The number of a new `Vault`: end it with `objectEnd`.
+    public static func unlockedVaultCreateDecoy(unlocked: UInt64, share: UInt64) throws -> UInt64 {
+        return try library.require("vb_mac_unlocked_vault_create_decoy") {
+            vb_mac_unlocked_vault_create_decoy(unlocked, share, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.u64()
+        }
+    }
+
+    /// The number of a new `UnlockedVault`: end it with `objectEnd`.
+    public static func unlockedVaultOpenDecoy(unlocked: UInt64, decoy: UInt64) throws -> UInt64 {
+        return try library.require("vb_mac_unlocked_vault_open_decoy") {
+            vb_mac_unlocked_vault_open_decoy(unlocked, decoy, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.u64()
+        }
+    }
+
+    /// SECRET.
+    public static func unlockedVaultCodePieces(unlocked: UInt64, entries: [Entry], me: UInt8) throws -> [Entry] {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(entries) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_unlocked_vault_code_pieces") {
+                vb_mac_unlocked_vault_code_pieces(unlocked, vbP0, vbN0, UInt64(me), $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.list { try Entry(from: &$0) }
+            }
+        }
+    }
+
+    public static func unlockedVaultAddActivity(unlocked: UInt64, vault: UInt64, log: UInt64, device: UInt8, events: [ActivityEvent], now: UInt64) throws -> Bool {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(events) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_unlocked_vault_add_activity") {
+                vb_mac_unlocked_vault_add_activity(unlocked, vault, log, UInt64(device), vbP0, vbN0, now, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bool()
+            }
+        }
+    }
+
+    /// `log` and `decoy_log` are two objects.
+    public static func unlockedVaultKeepDecoyActivity(unlocked: UInt64, vault: UInt64, log: UInt64, decoy: UInt64, decoyLog: UInt64, device: UInt8, wanted: [Entry], now: UInt64) throws -> DecoyActivity {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(wanted) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_unlocked_vault_keep_decoy_activity") {
+                vb_mac_unlocked_vault_keep_decoy_activity(unlocked, vault, log, decoy, decoyLog, UInt64(device), vbP0, vbN0, now, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try DecoyActivity(from: &r)
+            }
+        }
+    }
+
+    public static func unlockedVaultBackupHeader(unlocked: UInt64, vault: UInt64, share: UInt64, log: UInt64, blobs: [BackupBlob], withFiles: Bool, now: UInt64) throws -> Data {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(blobs) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_unlocked_vault_backup_header") {
+                vb_mac_unlocked_vault_backup_header(unlocked, vault, share, log, vbP0, vbN0, withFiles ? 1 : 0, now, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    public static func unlockedVaultOpenBackup(unlocked: UInt64, vault: UInt64, head: Data) throws -> OpenedBackup {
+        return try vbSlice(head) { vbP0, vbN0 in
+            try library.require("vb_mac_unlocked_vault_open_backup") {
+                vb_mac_unlocked_vault_open_backup(unlocked, vault, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try OpenedBackup(from: &r)
+            }
+        }
+    }
+
+    public static func qrLink(text: String) throws -> String {
+        return try vbSlice(text) { vbP0, vbN0 in
+            try library.require("vb_mac_qr_link") {
+                vb_mac_qr_link(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func qrWithVault(qr: String, vaultName: String) throws -> String {
+        return try vbSlice(qr) { vbP0, vbN0 in
+            try vbSlice(vaultName) { vbP1, vbN1 in
+                try library.require("vb_mac_qr_with_vault") {
+                    vb_mac_qr_with_vault(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.string()
+                }
+            }
+        }
+    }
+
+    public static func qrWithTailcat(qr: String, vaultName: String, tailcat: String) throws -> String {
+        return try vbSlice(qr) { vbP0, vbN0 in
+            try vbSlice(vaultName) { vbP1, vbN1 in
+                try vbSlice(tailcat) { vbP2, vbN2 in
+                    try library.require("vb_mac_qr_with_tailcat") {
+                        vb_mac_qr_with_tailcat(vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, $0, $1)
+                    } read: { r in
+                        let tag = try r.u8()
+                        if tag != 0 {
+                            let error = try MacError(tag: tag, from: &r)
+                            try r.finish()
+                            throw error
+                        }
+                        return try r.string()
+                    }
+                }
+            }
+        }
+    }
+
+    public static func splitQr(text: String) throws -> ScannedQr {
+        return try vbSlice(text) { vbP0, vbN0 in
+            try library.require("vb_mac_split_qr") {
+                vb_mac_split_qr(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try ScannedQr(from: &r)
+            }
+        }
+    }
+
+    public static func readOffer(qr: String) throws -> OfferInfo {
+        return try vbSlice(qr) { vbP0, vbN0 in
+            try library.require("vb_mac_read_offer") {
+                vb_mac_read_offer(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try OfferInfo(from: &r)
+            }
+        }
+    }
+
+    public static func sealDevicePackage(deviceKey: Data, package: DevicePackage) throws -> Data {
+        let vbIn1 = VBFrame()
+        try package.write(to: vbIn1)
+        return try vbSlice(deviceKey) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_seal_device_package") {
+                    vb_mac_seal_device_package(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.bytes()
+                }
+            }
+        }
+    }
+
+    /// The point to give the device's key (`ecdh`).
+    public static func openDevicePackageBegin(ownKey: Data, sealed: Data) throws -> Data {
+        return try vbSlice(ownKey) { vbP0, vbN0 in
+            try vbSlice(sealed) { vbP1, vbN1 in
+                try library.require("vb_mac_open_device_package_begin") {
+                    vb_mac_open_device_package_begin(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.bytes()
+                }
+            }
+        }
+    }
+
+    /// SECRET. `sharedSecret` is what the device's key gave for `openDevicePackageBegin`'s point.
+    public static func openDevicePackageFinish(ownKey: Data, sealed: Data, sharedSecret: Data) throws -> DevicePackage {
+        return try vbSlice(ownKey) { vbP0, vbN0 in
+            try vbSlice(sealed) { vbP1, vbN1 in
+                try vbSlice(sharedSecret) { vbP2, vbN2 in
+                    try library.require("vb_mac_open_device_package_finish") {
+                        vb_mac_open_device_package_finish(vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, $0, $1)
+                    } read: { r in
+                        let tag = try r.u8()
+                        if tag != 0 {
+                            let error = try MacError(tag: tag, from: &r)
+                            try r.finish()
+                            throw error
+                        }
+                        return try DevicePackage(from: &r)
+                    }
+                }
+            }
+        }
+    }
+
+    public static func sealUnsyncedNote(deviceKey: Data, note: UnsyncedNote) throws -> Data {
+        let vbIn1 = VBFrame()
+        try note.write(to: vbIn1)
+        return try vbSlice(deviceKey) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_seal_unsynced_note") {
+                    vb_mac_seal_unsynced_note(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.bytes()
+                }
+            }
+        }
+    }
+
+    /// The point to give the device's key (`ecdh`).
+    public static func openUnsyncedNoteBegin(ownKey: Data, sealed: Data) throws -> Data {
+        return try vbSlice(ownKey) { vbP0, vbN0 in
+            try vbSlice(sealed) { vbP1, vbN1 in
+                try library.require("vb_mac_open_unsynced_note_begin") {
+                    vb_mac_open_unsynced_note_begin(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.bytes()
+                }
+            }
+        }
+    }
+
+    /// `sharedSecret` is what the device's key gave for `openUnsyncedNoteBegin`'s point.
+    public static func openUnsyncedNoteFinish(ownKey: Data, sealed: Data, sharedSecret: Data) throws -> UnsyncedNote {
+        return try vbSlice(ownKey) { vbP0, vbN0 in
+            try vbSlice(sealed) { vbP1, vbN1 in
+                try vbSlice(sharedSecret) { vbP2, vbN2 in
+                    try library.require("vb_mac_open_unsynced_note_finish") {
+                        vb_mac_open_unsynced_note_finish(vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, $0, $1)
+                    } read: { r in
+                        let tag = try r.u8()
+                        if tag != 0 {
+                            let error = try MacError(tag: tag, from: &r)
+                            try r.finish()
+                            throw error
+                        }
+                        return try UnsyncedNote(from: &r)
+                    }
+                }
+            }
+        }
+    }
+
+    /// SECRET.
+    public static func newPqIdentitySeed() throws -> Data {
+        return try library.require("vb_mac_new_pq_identity_seed") {
+            vb_mac_new_pq_identity_seed($0, $1)
+        } read: { r in
+            try r.bytes()
+        }
+    }
+
+    /// With the provider's `publicKey`, then its `pqSeed`.
+    public static func ownIdentity(publicKey: Data, pqSeed: Data) throws -> Data {
+        return try vbSlice(publicKey) { vbP0, vbN0 in
+            try vbSlice(pqSeed) { vbP1, vbN1 in
+                try library.require("vb_mac_own_identity") {
+                    vb_mac_own_identity(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.bytes()
+                }
+            }
+        }
+    }
+
+    /// With the provider's `publicKey`. The number of a new `SessionInitiator`: end it with
+    /// `objectEnd`.
+    public static func sessionInitiatorNew(purpose: SessionPurpose, publicKey: Data) throws -> UInt64 {
+        let vbIn0 = VBFrame()
+        try purpose.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(publicKey) { vbP1, vbN1 in
+                try library.require("vb_mac_session_initiator_new") {
+                    vb_mac_session_initiator_new(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.u64()
+                }
+            }
+        }
+    }
+
+    /// SECRET.
+    public static func sessionInitiatorQr(initiator: UInt64) throws -> String {
+        return try library.require("vb_mac_session_initiator_qr") {
+            vb_mac_session_initiator_qr(initiator, $0, $1)
+        } read: { r in
+            try r.string()
+        }
+    }
+
+    /// Checks the response. The number of a new `finishing`: end it with `objectEnd` after
+    /// `sessionInitiatorFinishEnd`, or when anything fails. Next the provider's `pqSeed`.
+    public static func sessionInitiatorFinishBegin(initiator: UInt64, response: Data, allowedPeers: [Data]?) throws -> UInt64 {
+        let vbIn1 = VBFrame()
+        try vbIn1.optional(allowedPeers) { vbX0 in try vbIn1.list(vbX0) { vbX1 in try vbIn1.bytes(vbX1) } }
+        return try vbSlice(response) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_session_initiator_finish_begin") {
+                    vb_mac_session_initiator_finish_begin(initiator, vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.u64()
+                }
+            }
+        }
+    }
+
+    /// With the provider's `pqSeed`: the message for its `sign`.
+    public static func sessionInitiatorFinishSign(finishing: UInt64, pqSeed: Data) throws -> Data {
+        return try vbSlice(pqSeed) { vbP0, vbN0 in
+            try library.require("vb_mac_session_initiator_finish_sign") {
+                vb_mac_session_initiator_finish_sign(finishing, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    /// With the provider's signature (DER).
+    public static func sessionInitiatorFinishEnd(finishing: UInt64, signature: Data) throws -> InitiatorResult {
+        return try vbSlice(signature) { vbP0, vbN0 in
+            try library.require("vb_mac_session_initiator_finish_end") {
+                vb_mac_session_initiator_finish_end(finishing, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try InitiatorResult(from: &r)
+            }
+        }
+    }
+
+    /// Checks the QR and the pins. The number of a new `answering`: end it with `objectEnd` after
+    /// `sessionResponderNewEnd`, or when anything fails. Next the provider's `publicKey`, then
+    /// its `pqSeed`.
+    public static func sessionResponderNewBegin(qr: String, allowedPeers: [Data]?) throws -> UInt64 {
+        let vbIn1 = VBFrame()
+        try vbIn1.optional(allowedPeers) { vbX0 in try vbIn1.list(vbX0) { vbX1 in try vbIn1.bytes(vbX1) } }
+        return try vbSlice(qr) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_session_responder_new_begin") {
+                    vb_mac_session_responder_new_begin(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.u64()
+                }
+            }
+        }
+    }
+
+    /// With the provider's `publicKey` and `pqSeed`: the message for its `sign`.
+    public static func sessionResponderNewSign(answering: UInt64, publicKey: Data, pqSeed: Data) throws -> Data {
+        return try vbSlice(publicKey) { vbP0, vbN0 in
+            try vbSlice(pqSeed) { vbP1, vbN1 in
+                try library.require("vb_mac_session_responder_new_sign") {
+                    vb_mac_session_responder_new_sign(answering, vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.bytes()
+                }
+            }
+        }
+    }
+
+    /// With the provider's signature (DER). The number of a new `SessionResponder`: end it with
+    /// `objectEnd`.
+    public static func sessionResponderNewEnd(answering: UInt64, signature: Data) throws -> UInt64 {
+        return try vbSlice(signature) { vbP0, vbN0 in
+            try library.require("vb_mac_session_responder_new_end") {
+                vb_mac_session_responder_new_end(answering, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    public static func sessionResponderResponse(responder: UInt64) throws -> Data {
+        return try library.require("vb_mac_session_responder_response") {
+            vb_mac_session_responder_response(responder, $0, $1)
+        } read: { r in
+            try r.bytes()
+        }
+    }
+
+    /// The number of a new `SecureSession`: end it with `objectEnd`.
+    public static func sessionResponderComplete(responder: UInt64, finishMessage: Data) throws -> UInt64 {
+        return try vbSlice(finishMessage) { vbP0, vbN0 in
+            try library.require("vb_mac_session_responder_complete") {
+                vb_mac_session_responder_complete(responder, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    public static func secureSessionPeerIdentity(session: UInt64) throws -> Data {
+        return try library.require("vb_mac_secure_session_peer_identity") {
+            vb_mac_secure_session_peer_identity(session, $0, $1)
+        } read: { r in
+            try r.bytes()
+        }
+    }
+
+    public static func secureSessionSeal(session: UInt64, plaintext: Data) throws -> Data {
+        return try vbSlice(plaintext) { vbP0, vbN0 in
+            try library.require("vb_mac_secure_session_seal") {
+                vb_mac_secure_session_seal(session, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    /// SECRET.
+    public static func secureSessionOpen(session: UInt64, ciphertext: Data) throws -> Data {
+        return try vbSlice(ciphertext) { vbP0, vbN0 in
+            try library.require("vb_mac_secure_session_open") {
+                vb_mac_secure_session_open(session, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    public static func sharedEntry(state: SharedState) throws -> Entry {
+        let vbIn0 = VBFrame()
+        try state.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_shared_entry") {
+                vb_mac_shared_entry(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try Entry(from: &r)
+            }
+        }
+    }
+
+    public static func shareStatusEntry(status: ShareStatus) throws -> Entry {
+        let vbIn0 = VBFrame()
+        try status.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_share_status_entry") {
+                vb_mac_share_status_entry(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try Entry(from: &r)
+            }
+        }
+    }
+
+    public static func memberShare(state: SharedState, memberId: String) throws -> SharedState {
+        let vbIn0 = VBFrame()
+        try state.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(memberId) { vbP1, vbN1 in
+                try library.require("vb_mac_member_share") {
+                    vb_mac_member_share(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    try SharedState(from: &r)
+                }
+            }
+        }
+    }
+
+    public static func shareOwnChoice(state: SharedState, memberId: String, on: Bool) throws -> SharedState {
+        let vbIn0 = VBFrame()
+        try state.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(memberId) { vbP1, vbN1 in
+                try library.require("vb_mac_share_own_choice") {
+                    vb_mac_share_own_choice(vbP0, vbN0, vbP1, vbN1, on ? 1 : 0, $0, $1)
+                } read: { r in
+                    try SharedState(from: &r)
+                }
+            }
+        }
+    }
+
+    public static func setMemberShare(state: SharedState, memberId: String, share: SharedState) throws -> SharedState {
+        let vbIn0 = VBFrame()
+        try state.write(to: vbIn0)
+        let vbIn2 = VBFrame()
+        try share.write(to: vbIn2)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(memberId) { vbP1, vbN1 in
+                try vbSlice(vbIn2) { vbP2, vbN2 in
+                    try library.require("vb_mac_set_member_share") {
+                        vb_mac_set_member_share(vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, $0, $1)
+                    } read: { r in
+                        try SharedState(from: &r)
+                    }
+                }
+            }
+        }
+    }
+
+    public static func shareMemberSaves(state: SharedState, memberId: String, accepted: [String]) throws -> SharedState {
+        let vbIn0 = VBFrame()
+        try state.write(to: vbIn0)
+        let vbIn2 = VBFrame()
+        try vbIn2.list(accepted) { vbX0 in try vbIn2.string(vbX0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(memberId) { vbP1, vbN1 in
+                try vbSlice(vbIn2) { vbP2, vbN2 in
+                    try library.require("vb_mac_share_member_saves") {
+                        vb_mac_share_member_saves(vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, $0, $1)
+                    } read: { r in
+                        try SharedState(from: &r)
+                    }
+                }
+            }
+        }
+    }
+
+    public static func shareKinds() throws -> [ShareKind] {
+        return try library.require("vb_mac_share_kinds") {
+            vb_mac_share_kinds($0, $1)
+        } read: { r in
+            try r.list { try ShareKind(from: &$0) }
+        }
+    }
+
+    public static func shareableKinds(entries: [Entry]) throws -> [String: String] {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(entries) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_shareable_kinds") {
+                vb_mac_shareable_kinds(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.map({ try $0.string() }, { try $0.string() })
+            }
+        }
+    }
+
+    /// SECRET.
+    public static func sharedLogins(state: SharedState, entries: [Entry]) throws -> [Entry] {
+        let vbIn0 = VBFrame()
+        try state.write(to: vbIn0)
+        let vbIn1 = VBFrame()
+        try vbIn1.list(entries) { vbX0 in try vbX0.write(to: vbIn1) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_shared_logins") {
+                    vb_mac_shared_logins(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    try r.list { try Entry(from: &$0) }
+                }
+            }
+        }
+    }
+
+    public static func sharedBlobs(state: SharedState, entries: [Entry]) throws -> [String] {
+        let vbIn0 = VBFrame()
+        try state.write(to: vbIn0)
+        let vbIn1 = VBFrame()
+        try vbIn1.list(entries) { vbX0 in try vbX0.write(to: vbIn1) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_shared_blobs") {
+                    vb_mac_shared_blobs(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    try r.list { try $0.string() }
+                }
+            }
+        }
+    }
+
+    public static func sharedIds(state: SharedState, entries: [Entry]) throws -> [String] {
+        let vbIn0 = VBFrame()
+        try state.write(to: vbIn0)
+        let vbIn1 = VBFrame()
+        try vbIn1.list(entries) { vbX0 in try vbX0.write(to: vbIn1) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_shared_ids") {
+                    vb_mac_shared_ids(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    try r.list { try $0.string() }
+                }
+            }
+        }
+    }
+
+    public static func sharedDigest(state: SharedState, entries: [Entry]) throws -> String {
+        let vbIn0 = VBFrame()
+        try state.write(to: vbIn0)
+        let vbIn1 = VBFrame()
+        try vbIn1.list(entries) { vbX0 in try vbX0.write(to: vbIn1) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_shared_digest") {
+                    vb_mac_shared_digest(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    try r.string()
+                }
+            }
+        }
+    }
+
+    /// SECRET.
+    public static func memberLogins(state: SharedState, entries: [Entry], memberId: String, now: UInt64, ranges: [String: String]) throws -> MemberLogins {
+        let vbIn0 = VBFrame()
+        try state.write(to: vbIn0)
+        let vbIn1 = VBFrame()
+        try vbIn1.list(entries) { vbX0 in try vbX0.write(to: vbIn1) }
+        let vbIn3 = VBFrame()
+        try vbIn3.map(ranges) { vbK0, vbX0 in try vbIn3.string(vbK0); try vbIn3.string(vbX0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try vbSlice(memberId) { vbP2, vbN2 in
+                    try vbSlice(vbIn3) { vbP3, vbN3 in
+                        try library.require("vb_mac_member_logins") {
+                            vb_mac_member_logins(vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, now, vbP3, vbN3, $0, $1)
+                        } read: { r in
+                            try MemberLogins(from: &r)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// SECRET. nil: it cannot be granted.
+    public static func grantItem(entry: Entry) throws -> GrantLogin? {
+        let vbIn0 = VBFrame()
+        try entry.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.call("vb_mac_grant_item") {
+                vb_mac_grant_item(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try GrantLogin(from: &r)
+            }
+        }
+    }
+
+    /// SECRET.
+    public static func runningGrants(state: SharedState, entries: [Entry], memberId: String, now: UInt64) throws -> [LoginGrant] {
+        let vbIn0 = VBFrame()
+        try state.write(to: vbIn0)
+        let vbIn1 = VBFrame()
+        try vbIn1.list(entries) { vbX0 in try vbX0.write(to: vbIn1) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try vbSlice(memberId) { vbP2, vbN2 in
+                    try library.require("vb_mac_running_grants") {
+                        vb_mac_running_grants(vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, now, $0, $1)
+                    } read: { r in
+                        try r.list { try LoginGrant(from: &$0) }
+                    }
+                }
+            }
+        }
+    }
+
+    public static func sealLoginGrant(memberKey: Data, grant: LoginGrant) throws -> Data {
+        let vbIn1 = VBFrame()
+        try grant.write(to: vbIn1)
+        return try vbSlice(memberKey) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_seal_login_grant") {
+                    vb_mac_seal_login_grant(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.bytes()
+                }
+            }
+        }
+    }
+
+    public static func sealSharePackage(memberKey: Data, package: SharePackage) throws -> Data {
+        let vbIn1 = VBFrame()
+        try package.write(to: vbIn1)
+        return try vbSlice(memberKey) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_seal_share_package") {
+                    vb_mac_seal_share_package(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.bytes()
+                }
+            }
+        }
+    }
+
+    /// The point to give the device's key (X9.63).
+    public static func openSharePackageBegin(ownKey: Data, sealed: Data) throws -> Data {
+        return try vbSlice(ownKey) { vbP0, vbN0 in
+            try vbSlice(sealed) { vbP1, vbN1 in
+                try library.require("vb_mac_open_share_package_begin") {
+                    vb_mac_open_share_package_begin(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.bytes()
+                }
+            }
+        }
+    }
+
+    /// SECRET. `sharedSecret` is what the device's key gave for `openSharePackageBegin`'s point.
+    public static func openSharePackageFinish(ownKey: Data, sealed: Data, sharedSecret: Data) throws -> SharePackage {
+        return try vbSlice(ownKey) { vbP0, vbN0 in
+            try vbSlice(sealed) { vbP1, vbN1 in
+                try vbSlice(sharedSecret) { vbP2, vbN2 in
+                    try library.require("vb_mac_open_share_package_finish") {
+                        vb_mac_open_share_package_finish(vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, $0, $1)
+                    } read: { r in
+                        let tag = try r.u8()
+                        if tag != 0 {
+                            let error = try MacError(tag: tag, from: &r)
+                            try r.finish()
+                            throw error
+                        }
+                        return try SharePackage(from: &r)
+                    }
+                }
+            }
+        }
+    }
+
+    public static func acceptedEntryId(sealed: Data) throws -> String {
+        return try vbSlice(sealed) { vbP0, vbN0 in
+            try library.require("vb_mac_accepted_entry_id") {
+                vb_mac_accepted_entry_id(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func acceptedSaveId(entry: Entry, sealed: Data) throws -> String {
+        let vbIn0 = VBFrame()
+        try entry.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(sealed) { vbP1, vbN1 in
+                try library.require("vb_mac_accepted_save_id") {
+                    vb_mac_accepted_save_id(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    try r.string()
+                }
+            }
+        }
+    }
+
+    public static func unlockedVaultAcceptedIdOf(unlocked: UInt64, sealed: Data) throws -> String {
+        return try vbSlice(sealed) { vbP0, vbN0 in
+            try library.require("vb_mac_unlocked_vault_accepted_id_of") {
+                vb_mac_unlocked_vault_accepted_id_of(unlocked, vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func unlockedVaultMemberSaveAllowed(unlocked: UInt64, sealed: Data, entries: [Entry], shared: SharedState) throws -> Bool {
+        let vbIn1 = VBFrame()
+        try vbIn1.list(entries) { vbX0 in try vbX0.write(to: vbIn1) }
+        let vbIn2 = VBFrame()
+        try shared.write(to: vbIn2)
+        return try vbSlice(sealed) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try vbSlice(vbIn2) { vbP2, vbN2 in
+                    try library.require("vb_mac_unlocked_vault_member_save_allowed") {
+                        vb_mac_unlocked_vault_member_save_allowed(unlocked, vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, $0, $1)
+                    } read: { r in
+                        try r.bool()
+                    }
+                }
+            }
+        }
+    }
+
+    /// SECRET.
+    public static func quickFindInEntriesRanked(entries: [Entry], recent: [String], query: String) throws -> [FoundLogin] {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(entries) { vbX0 in try vbX0.write(to: vbIn0) }
+        let vbIn1 = VBFrame()
+        try vbIn1.list(recent) { vbX0 in try vbIn1.string(vbX0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try vbSlice(query) { vbP2, vbN2 in
+                    try library.require("vb_mac_quick_find_in_entries_ranked") {
+                        vb_mac_quick_find_in_entries_ranked(vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, $0, $1)
+                    } read: { r in
+                        let tag = try r.u8()
+                        if tag != 0 {
+                            let error = try MacError(tag: tag, from: &r)
+                            try r.finish()
+                            throw error
+                        }
+                        return try r.list { try FoundLogin(from: &$0) }
+                    }
+                }
+            }
+        }
+    }
+
+    public static func changedSince(entries: [Entry], seen: UInt64, mine: [String]) throws -> UInt32 {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(entries) { vbX0 in try vbX0.write(to: vbIn0) }
+        let vbIn1 = VBFrame()
+        try vbIn1.list(mine) { vbX0 in try vbIn1.string(vbX0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_changed_since") {
+                    vb_mac_changed_since(vbP0, vbN0, seen, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    try r.u32()
+                }
+            }
+        }
+    }
+
+    /// The number of a new `QuickStore`: end it with `objectEnd`.
+    public static func quickStoreNew() throws -> UInt64 {
+        return try library.require("vb_mac_quick_store_new") {
+            vb_mac_quick_store_new($0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.u64()
+        }
+    }
+
+    /// The number of a new `QuickStore`: end it with `objectEnd`.
+    public static func quickStoreFromBytes(bytes: Data) throws -> UInt64 {
+        return try vbSlice(bytes) { vbP0, vbN0 in
+            try library.require("vb_mac_quick_store_from_bytes") {
+                vb_mac_quick_store_from_bytes(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    public static func quickStoreToBytes(store: UInt64) throws -> Data {
+        return try library.require("vb_mac_quick_store_to_bytes") {
+            vb_mac_quick_store_to_bytes(store, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.bytes()
+        }
+    }
+
+    /// The points (X9.63) to ask the device's key for: one.
+    public static func quickStoreGetBegin(host: String) throws -> [Data] {
+        return try vbSlice(host) { vbP0, vbN0 in
+            try library.require("vb_mac_quick_store_get_begin") {
+                vb_mac_quick_store_get_begin(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.list { try $0.bytes() }
+            }
+        }
+    }
+
+    /// SECRET.
+    public static func quickStoreGetFinish(store: UInt64, host: String, key: KeyAnswers) throws -> [Credential] {
+        let vbIn1 = VBFrame()
+        try key.write(to: vbIn1)
+        return try vbSlice(host) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_quick_store_get_finish") {
+                    vb_mac_quick_store_get_finish(store, vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.list { try Credential(from: &$0) }
+                }
+            }
+        }
+    }
+
+    /// The points (X9.63) to ask the device's key for: one.
+    public static func quickStoreFindBegin(query: String) throws -> [Data] {
+        return try vbSlice(query) { vbP0, vbN0 in
+            try library.require("vb_mac_quick_store_find_begin") {
+                vb_mac_quick_store_find_begin(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.list { try $0.bytes() }
+            }
+        }
+    }
+
+    /// SECRET.
+    public static func quickStoreFindFinish(store: UInt64, query: String, key: KeyAnswers) throws -> [FoundLogin] {
+        let vbIn1 = VBFrame()
+        try key.write(to: vbIn1)
+        return try vbSlice(query) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_quick_store_find_finish") {
+                    vb_mac_quick_store_find_finish(store, vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.list { try FoundLogin(from: &$0) }
+                }
+            }
+        }
+    }
+
+    /// The points (X9.63) to ask the device's key for: one, or none for an empty query.
+    public static func quickStoreFindWithFilesBegin(query: String) throws -> [Data] {
+        return try vbSlice(query) { vbP0, vbN0 in
+            try library.require("vb_mac_quick_store_find_with_files_begin") {
+                vb_mac_quick_store_find_with_files_begin(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.list { try $0.bytes() }
+            }
+        }
+    }
+
+    /// SECRET.
+    public static func quickStoreFindWithFilesFinish(store: UInt64, query: String, key: KeyAnswers) throws -> [FoundLogin] {
+        let vbIn1 = VBFrame()
+        try key.write(to: vbIn1)
+        return try vbSlice(query) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_quick_store_find_with_files_finish") {
+                    vb_mac_quick_store_find_with_files_finish(store, vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.list { try FoundLogin(from: &$0) }
+                }
+            }
+        }
+    }
+
+    /// The points (X9.63) to ask the device's key for: one.
+    public static func quickStorePasskeysBegin(rpId: String) throws -> [Data] {
+        return try vbSlice(rpId) { vbP0, vbN0 in
+            try library.require("vb_mac_quick_store_passkeys_begin") {
+                vb_mac_quick_store_passkeys_begin(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.list { try $0.bytes() }
+            }
+        }
+    }
+
+    /// SECRET.
+    public static func quickStorePasskeysFinish(store: UInt64, rpId: String, allow: [Data], key: KeyAnswers) throws -> [Passkey] {
+        let vbIn1 = VBFrame()
+        try vbIn1.list(allow) { vbX0 in try vbIn1.bytes(vbX0) }
+        let vbIn2 = VBFrame()
+        try key.write(to: vbIn2)
+        return try vbSlice(rpId) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try vbSlice(vbIn2) { vbP2, vbN2 in
+                    try library.require("vb_mac_quick_store_passkeys_finish") {
+                        vb_mac_quick_store_passkeys_finish(store, vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, $0, $1)
+                    } read: { r in
+                        let tag = try r.u8()
+                        if tag != 0 {
+                            let error = try MacError(tag: tag, from: &r)
+                            try r.finish()
+                            throw error
+                        }
+                        return try r.list { try Passkey(from: &$0) }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The number of a new save: end it with `objectEnd`. The store is not changed yet.
+    public static func quickStoreUpsertBegin(store: UInt64, host: String, credential: Credential) throws -> UInt64 {
+        let vbIn1 = VBFrame()
+        try credential.write(to: vbIn1)
+        return try vbSlice(host) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_quick_store_upsert_begin") {
+                    vb_mac_quick_store_upsert_begin(store, vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.u64()
+                }
+            }
+        }
+    }
+
+    /// The number of a new save: end it with `objectEnd`. The store is not changed yet.
+    public static func quickStoreUpsertEditBegin(store: UInt64, host: String, wasUsername: String, credential: Credential) throws -> UInt64 {
+        let vbIn2 = VBFrame()
+        try credential.write(to: vbIn2)
+        return try vbSlice(host) { vbP0, vbN0 in
+            try vbSlice(wasUsername) { vbP1, vbN1 in
+                try vbSlice(vbIn2) { vbP2, vbN2 in
+                    try library.require("vb_mac_quick_store_upsert_edit_begin") {
+                        vb_mac_quick_store_upsert_edit_begin(store, vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, $0, $1)
+                    } read: { r in
+                        let tag = try r.u8()
+                        if tag != 0 {
+                            let error = try MacError(tag: tag, from: &r)
+                            try r.finish()
+                            throw error
+                        }
+                        return try r.u64()
+                    }
+                }
+            }
+        }
+    }
+
+    /// The points (X9.63) to ask the device's key for: two that are the same, or one.
+    public static func quickSavePoints(save: UInt64) throws -> [Data] {
+        return try library.require("vb_mac_quick_save_points") {
+            vb_mac_quick_save_points(save, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.list { try $0.bytes() }
+        }
+    }
+
+    /// Changes the store. Once for each save. Throws also after it has changed the store, when
+    /// the key refused the second time.
+    public static func quickSaveFinish(save: UInt64, key: KeyAnswers) throws -> Bool {
+        let vbIn0 = VBFrame()
+        try key.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_quick_save_finish") {
+                vb_mac_quick_save_finish(save, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bool()
+            }
+        }
+    }
+
+    /// The number of a new rebuild: end it with `objectEnd`.
+    public static func quickStoreRebuildBegin(entries: [Entry], decoys: UInt32) throws -> UInt64 {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(entries) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_quick_store_rebuild_begin") {
+                vb_mac_quick_store_rebuild_begin(vbP0, vbN0, UInt64(decoys), $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    /// The number of a new rebuild: end it with `objectEnd`.
+    public static func quickStoreRebuildWithBegin(memo: UInt64, entries: [Entry], decoys: UInt32) throws -> UInt64 {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(entries) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_quick_store_rebuild_with_begin") {
+                vb_mac_quick_store_rebuild_with_begin(memo, vbP0, vbN0, UInt64(decoys), $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    /// The number of a new rebuild: end it with `objectEnd`.
+    public static func quickStoreRebuildRankedBegin(memo: UInt64, entries: [Entry], recent: [String], decoys: UInt32) throws -> UInt64 {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(entries) { vbX0 in try vbX0.write(to: vbIn0) }
+        let vbIn1 = VBFrame()
+        try vbIn1.list(recent) { vbX0 in try vbIn1.string(vbX0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_quick_store_rebuild_ranked_begin") {
+                    vb_mac_quick_store_rebuild_ranked_begin(memo, vbP0, vbN0, vbP1, vbN1, UInt64(decoys), $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.u64()
+                }
+            }
+        }
+    }
+
+    /// The points (X9.63) to ask the device's key for: one for each site the memo has no answer
+    /// for.
+    public static func quickRebuildPoints(rebuild: UInt64) throws -> [Data] {
+        return try library.require("vb_mac_quick_rebuild_points") {
+            vb_mac_quick_rebuild_points(rebuild, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.list { try $0.bytes() }
+        }
+    }
+
+    /// The number of a new `QuickStore`: end it with `objectEnd`. Once for each rebuild. The memo
+    /// has the key's answers after it, also when it throws.
+    public static func quickRebuildFinish(rebuild: UInt64, key: KeyAnswers) throws -> UInt64 {
+        let vbIn0 = VBFrame()
+        try key.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_quick_rebuild_finish") {
+                vb_mac_quick_rebuild_finish(rebuild, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    /// The number of a new `QuickKeyMemo`: end it with `objectEnd`.
+    public static func quickKeyMemoNew() throws -> UInt64 {
+        return try library.require("vb_mac_quick_key_memo_new") {
+            vb_mac_quick_key_memo_new($0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.u64()
+        }
+    }
+
+    /// The number of a new `QuickKeyMemo`: end it with `objectEnd`.
+    public static func quickKeyMemoOpen(unlocked: UInt64, devicePublic: Data, sealed: Data) throws -> UInt64 {
+        return try vbSlice(devicePublic) { vbP0, vbN0 in
+            try vbSlice(sealed) { vbP1, vbN1 in
+                try library.require("vb_mac_quick_key_memo_open") {
+                    vb_mac_quick_key_memo_open(unlocked, vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.u64()
+                }
+            }
+        }
+    }
+
+    public static func quickKeyMemoSeal(memo: UInt64, unlocked: UInt64, devicePublic: Data) throws -> Data {
+        return try vbSlice(devicePublic) { vbP0, vbN0 in
+            try library.require("vb_mac_quick_key_memo_seal") {
+                vb_mac_quick_key_memo_seal(memo, unlocked, vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.bytes()
+            }
+        }
+    }
+
+    public static func quickKeyMemoClear(memo: UInt64) throws -> Bool {
+        return try library.require("vb_mac_quick_key_memo_clear") {
+            vb_mac_quick_key_memo_clear(memo, $0, $1)
+        } read: { r in
+            try r.bool()
+        }
+    }
+
+    public static func quickKeyMemoCount(memo: UInt64) throws -> UInt64 {
+        return try library.require("vb_mac_quick_key_memo_count") {
+            vb_mac_quick_key_memo_count(memo, $0, $1)
+        } read: { r in
+            try r.u64()
+        }
+    }
+
+    /// SECRET.
+    public static func passkeyCreate(rpId: String, userHandle: Data, userName: String, userDisplayName: String, now: UInt64) throws -> Passkey {
+        return try vbSlice(rpId) { vbP0, vbN0 in
+            try vbSlice(userHandle) { vbP1, vbN1 in
+                try vbSlice(userName) { vbP2, vbN2 in
+                    try vbSlice(userDisplayName) { vbP3, vbN3 in
+                        try library.require("vb_mac_passkey_create") {
+                            vb_mac_passkey_create(vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, vbP3, vbN3, now, $0, $1)
+                        } read: { r in
+                            let tag = try r.u8()
+                            if tag != 0 {
+                                let error = try MacError(tag: tag, from: &r)
+                                try r.finish()
+                                throw error
+                            }
+                            return try Passkey(from: &r)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    public static func passkeyRegister(passkey: Passkey, clientDataHash: Data) throws -> PasskeyRegistration {
+        let vbIn0 = VBFrame()
+        try passkey.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(clientDataHash) { vbP1, vbN1 in
+                try library.require("vb_mac_passkey_register") {
+                    vb_mac_passkey_register(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try PasskeyRegistration(from: &r)
+                }
+            }
+        }
+    }
+
+    public static func passkeyAssert(passkey: Passkey, clientDataHash: Data) throws -> PasskeyAssertion {
+        let vbIn0 = VBFrame()
+        try passkey.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(clientDataHash) { vbP1, vbN1 in
+                try library.require("vb_mac_passkey_assert") {
+                    vb_mac_passkey_assert(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try PasskeyAssertion(from: &r)
+                }
+            }
+        }
+    }
+
+    public static func passkeyFolds(entries: [Entry]) throws -> [PasskeyFold] {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(entries) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_passkey_folds") {
+                vb_mac_passkey_folds(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.list { try PasskeyFold(from: &$0) }
+            }
+        }
+    }
+
+    public static func passkeyIdentities(entries: [Entry]) throws -> [PasskeyIdentity] {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(entries) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_passkey_identities") {
+                vb_mac_passkey_identities(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.list { try PasskeyIdentity(from: &$0) }
+            }
+        }
+    }
+
+    public static func normalizeVaultName(name: String) throws -> String {
+        return try vbSlice(name) { vbP0, vbN0 in
+            try library.require("vb_mac_normalize_vault_name") {
+                vb_mac_normalize_vault_name(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.string()
+            }
+        }
+    }
+
+    public static func decoyVaultSlot() throws -> DecoySlot {
+        return try library.require("vb_mac_decoy_vault_slot") {
+            vb_mac_decoy_vault_slot($0, $1)
+        } read: { r in
+            try DecoySlot(from: &r)
+        }
+    }
+
+    /// The points (X9.63) to ask the device's key for: one.
+    public static func vaultSlotDeriveBegin(name: String) throws -> [Data] {
+        return try vbSlice(name) { vbP0, vbN0 in
+            try library.require("vb_mac_vault_slot_derive_begin") {
+                vb_mac_vault_slot_derive_begin(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.list { try $0.bytes() }
+            }
+        }
+    }
+
+    /// The number of a new `VaultSlot`: end it with `objectEnd`.
+    public static func vaultSlotDeriveFinish(name: String, key: KeyAnswers) throws -> UInt64 {
+        let vbIn1 = VBFrame()
+        try key.write(to: vbIn1)
+        return try vbSlice(name) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_vault_slot_derive_finish") {
+                    vb_mac_vault_slot_derive_finish(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.u64()
+                }
+            }
+        }
+    }
+
+    /// The points (X9.63) to ask the device's key for: one.
+    public static func vaultSlotDecoyBegin() throws -> [Data] {
+        return try library.require("vb_mac_vault_slot_decoy_begin") {
+            vb_mac_vault_slot_decoy_begin($0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.list { try $0.bytes() }
+        }
+    }
+
+    /// The number of a new `VaultSlot`: end it with `objectEnd`.
+    public static func vaultSlotDecoyFinish(key: KeyAnswers) throws -> UInt64 {
+        let vbIn0 = VBFrame()
+        try key.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_vault_slot_decoy_finish") {
+                vb_mac_vault_slot_decoy_finish(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    public static func vaultSlotTag(slot: UInt64) throws -> String {
+        return try library.require("vb_mac_vault_slot_tag") {
+            vb_mac_vault_slot_tag(slot, $0, $1)
+        } read: { r in
+            try r.string()
+        }
+    }
+
+    public static func vaultSlotSeal(slot: UInt64, plaintext: Data) throws -> Data {
+        return try vbSlice(plaintext) { vbP0, vbN0 in
+            try library.require("vb_mac_vault_slot_seal", room: vbN0) {
+                vb_mac_vault_slot_seal(slot, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    /// SECRET.
+    public static func vaultSlotOpen(slot: UInt64, blob: Data) throws -> Data {
+        return try vbSlice(blob) { vbP0, vbN0 in
+            try library.require("vb_mac_vault_slot_open", room: vbN0) {
+                vb_mac_vault_slot_open(slot, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    /// The number of a new `EntryIndex` of the state `VaultContents.list` numbers; nil once that
+    /// vault is locked or has changed twice since.
+    public static func entryIndex(list: UInt64, words: [String: String]) throws -> UInt64? {
+        let vbIn0 = VBFrame()
+        try vbIn0.map(words) { vbK0, vbX0 in try vbIn0.string(vbK0); try vbIn0.string(vbX0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.call("vb_mac_entry_index") {
+                vb_mac_entry_index(list, vbP0, vbN0, $0, $1)
+            } read: { r in
+                guard try r.u8() == 0 else { throw VBMalformed() }
+                return try r.u64()
+            }
+        }
+    }
+
+    /// SECRET in `entries`. The number of a new `EntryIndex` of entries that are no open vault's.
+    public static func entryIndexNew(entries: [Entry], words: [String: String]) throws -> UInt64 {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(entries) { vbX0 in try vbX0.write(to: vbIn0) }
+        let vbIn1 = VBFrame()
+        try vbIn1.map(words) { vbK0, vbX0 in try vbIn1.string(vbK0); try vbIn1.string(vbX0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_entry_index_new") {
+                    vb_mac_entry_index_new(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    guard try r.u8() == 0 else { throw VBMalformed() }
+                    return try r.u64()
+                }
+            }
+        }
+    }
+
+    public static func entryIndexCount(index: UInt64) throws -> UInt32 {
+        return try library.require("vb_mac_entry_index_count") {
+            vb_mac_entry_index_count(index, $0, $1)
+        } read: { r in
+            try r.u32()
+        }
+    }
+
+    /// The number of a new `IndexPick`: the entries with these ids.
+    public static func entryIndexPick(index: UInt64, ids: [String]) throws -> UInt64 {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(ids) { vbX0 in try vbIn0.string(vbX0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_entry_index_pick") {
+                vb_mac_entry_index_pick(index, vbP0, vbN0, $0, $1)
+            } read: { r in
+                guard try r.u8() == 0 else { throw VBMalformed() }
+                return try r.u64()
+            }
+        }
+    }
+
+    public static func entryIndexPasskeys(index: UInt64) throws -> [IndexPasskey] {
+        return try library.require("vb_mac_entry_index_passkeys") {
+            vb_mac_entry_index_passkeys(index, $0, $1)
+        } read: { r in
+            try r.list { try IndexPasskey(from: &$0) }
+        }
+    }
+
+    public static func entryIndexView(index: UInt64, ask: IndexAsk, only: UInt64) throws -> IndexView {
+        let vbIn0 = VBFrame()
+        try ask.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_entry_index_view") {
+                vb_mac_entry_index_view(index, vbP0, vbN0, only, $0, $1)
+            } read: { r in
+                try IndexView(from: &r)
+            }
+        }
+    }
+
+    public static func entryIndexFactors(index: UInt64, only: UInt64) throws -> [IndexFactorChoice] {
+        return try library.require("vb_mac_entry_index_factors") {
+            vb_mac_entry_index_factors(index, only, $0, $1)
+        } read: { r in
+            try r.list { try IndexFactorChoice(from: &$0) }
+        }
+    }
+
+    public static func entryIndexSite(index: UInt64, host: String, used: [String: UInt64]) throws -> Data {
+        let vbIn1 = VBFrame()
+        try vbIn1.map(used) { vbK0, vbX0 in try vbIn1.string(vbK0); vbIn1.u64(vbX0) }
+        return try vbSlice(host) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_entry_index_site") {
+                    vb_mac_entry_index_site(index, vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    try r.bytes()
+                }
+            }
+        }
+    }
+
+    public static func entryIndexFolders(index: UInt64, extra: [String]) throws -> [String] {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(extra) { vbX0 in try vbIn0.string(vbX0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_entry_index_folders") {
+                vb_mac_entry_index_folders(index, vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.list { try $0.string() }
+            }
+        }
+    }
+
+    public static func entryIndexFilesIn(index: UInt64, folder: String) throws -> Data {
+        return try vbSlice(folder) { vbP0, vbN0 in
+            try library.require("vb_mac_entry_index_files_in") {
+                vb_mac_entry_index_files_in(index, vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.bytes()
+            }
+        }
+    }
+
+    public static func entryIndexCountIn(index: UInt64, folder: String) throws -> UInt32 {
+        return try vbSlice(folder) { vbP0, vbN0 in
+            try library.require("vb_mac_entry_index_count_in") {
+                vb_mac_entry_index_count_in(index, vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.u32()
+            }
+        }
+    }
+
+    public static func entryIndexFilesFound(index: UInt64, query: String) throws -> Data {
+        return try vbSlice(query) { vbP0, vbN0 in
+            try library.require("vb_mac_entry_index_files_found") {
+                vb_mac_entry_index_files_found(index, vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.bytes()
+            }
+        }
+    }
+
+    public static func entryIndexMoved(index: UInt64, from: String, to: String) throws -> [IndexMove] {
+        return try vbSlice(from) { vbP0, vbN0 in
+            try vbSlice(to) { vbP1, vbN1 in
+                try library.require("vb_mac_entry_index_moved") {
+                    vb_mac_entry_index_moved(index, vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    try r.list { try IndexMove(from: &$0) }
                 }
             }
         }
@@ -5733,13 +8217,6 @@ extension VBMac.HealthEntry {
     }
 }
 
-extension VBMac.BreachRange {
-    func write(to vbW: VBFrame) throws {
-        try vbW.string(prefix)
-        try vbW.string(reply)
-    }
-}
-
 extension VBMac.LoginHealth {
     init(from r: inout VBReader) throws {
         self.init(
@@ -5884,6 +8361,629 @@ extension VBMac.CosignerPiece {
         self.init(
             entryId: try r.string(),
             piece: try VBMac.Totp(from: &r)
+        )
+    }
+}
+
+extension VBMac.DeviceSeen {
+    init(from r: inout VBReader) throws {
+        self.init(
+            id: try r.u8(),
+            name: try r.string(),
+            syncedAt: try r.u64(),
+            watermark: try r.u64()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        vbW.u8(id)
+        try vbW.string(name)
+        vbW.u64(syncedAt)
+        vbW.u64(watermark)
+    }
+}
+
+extension VBMac.DeviceBehind {
+    init(from r: inout VBReader) throws {
+        self.init(
+            id: try r.u8(),
+            name: try r.string(),
+            lastSeen: try r.u64(),
+            missing: try r.u32(),
+            oldestMissing: try r.u64(),
+            unknown: try r.bool()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        vbW.u8(id)
+        try vbW.string(name)
+        vbW.u64(lastSeen)
+        vbW.u32(missing)
+        vbW.u64(oldestMissing)
+        vbW.bool(unknown)
+    }
+}
+
+extension VBMac.SyncResult {
+    init(from r: inout VBReader) throws {
+        self.init(
+            recordsAdded: try r.u32(),
+            recordsRetired: try r.u32()
+        )
+    }
+}
+
+extension VBMac.PendingSave {
+    init(from r: inout VBReader) throws {
+        self.init(
+            record: try r.string(),
+            host: try r.string(),
+            username: try r.string(),
+            password: try r.string(),
+            notes: try r.string(),
+            editOf: try r.optional { try $0.string() },
+            secondFactor: try r.optional { try VBMac.SecondFactor(from: &$0) },
+            keepsPassword: try r.bool(),
+            savedAt: try r.u64(),
+            matches: try r.list { try $0.string() },
+            retire: try r.bool(),
+            changes: try r.list { try $0.string() },
+            noteLine: try r.string(),
+            item: try r.optional { try VBMac.Item(from: &$0) },
+            agentChange: try r.bool()
+        )
+    }
+}
+
+extension VBMac.SaveResolution {
+    func write(to vbW: VBFrame) throws {
+        switch self {
+        case .update(let vbV0):
+            vbW.u8(0)
+            try vbW.string(vbV0)
+        case .addAsNew:
+            vbW.u8(1)
+        case .reject:
+            vbW.u8(2)
+        }
+    }
+}
+
+extension VBMac.VaultContents {
+    init(from r: inout VBReader) throws {
+        self.init(
+            entries: try r.list { try VBMac.Entry(from: &$0) },
+            pending: try r.list { try VBMac.PendingSave(from: &$0) },
+            accepted: try r.u32(),
+            dropped: try r.u32(),
+            decoy: try r.optional { try VBMac.DecoyState(from: &$0) },
+            devices: try r.list { try VBMac.DeviceSeen(from: &$0) },
+            watermark: try r.u64(),
+            behind: try r.list { try VBMac.DeviceBehind(from: &$0) },
+            recent: try r.list { try VBMac.RecentUse(from: &$0) },
+            lastUsed: try r.list { try VBMac.RecentUse(from: &$0) },
+            usage: try r.list { try VBMac.UsageRecord(from: &$0) },
+            shared: try r.optional { try VBMac.SharedState(from: &$0) },
+            shareStatus: try r.list { try VBMac.ShareStatus(from: &$0) },
+            activity: try r.list { try VBMac.ActivityEvent(from: &$0) },
+            blobs: try r.list { try $0.string() },
+            goneBlobs: try r.list { try $0.string() },
+            list: try r.u64()
+        )
+    }
+}
+
+extension VBMac.ActivityEvent {
+    init(from r: inout VBReader) throws {
+        self.init(
+            id: try r.string(),
+            at: try r.u64(),
+            device: try r.u8(),
+            kind: try r.string(),
+            site: try r.string(),
+            name: try r.string(),
+            count: try r.u32(),
+            inDecoy: try r.bool()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(id)
+        vbW.u64(at)
+        vbW.u8(device)
+        try vbW.string(kind)
+        try vbW.string(site)
+        try vbW.string(name)
+        vbW.u32(count)
+        vbW.bool(inDecoy)
+    }
+}
+
+extension VBMac.ActivityLogin {
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(site)
+        try vbW.string(username)
+        try vbW.string(password)
+    }
+}
+
+extension VBMac.DecoyState {
+    init(from r: inout VBReader) throws {
+        self.init(
+            vault: try r.bytes(),
+            ids: try r.list { try $0.string() },
+            createdAt: try r.u64(),
+            updatedAt: try r.u64(),
+            retired: try r.bool(),
+            shown: try r.list { try $0.string() }
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.bytes(vault)
+        try vbW.list(ids) { vbX0 in try vbW.string(vbX0) }
+        vbW.u64(createdAt)
+        vbW.u64(updatedAt)
+        vbW.bool(retired)
+        try vbW.list(shown) { vbX0 in try vbW.string(vbX0) }
+    }
+}
+
+extension VBMac.DecoyActivity {
+    init(from r: inout VBReader) throws {
+        self.init(
+            decoyChanged: try r.bool(),
+            realChanged: try r.bool()
+        )
+    }
+}
+
+extension VBMac.BackupBlob {
+    init(from r: inout VBReader) throws {
+        self.init(
+            id: try r.string(),
+            size: try r.u64()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(id)
+        vbW.u64(size)
+    }
+}
+
+extension VBMac.OpenedBackup {
+    init(from r: inout VBReader) throws {
+        self.init(
+            createdAt: try r.u64(),
+            withFiles: try r.bool(),
+            blobs: try r.list { try VBMac.BackupBlob(from: &$0) },
+            log: try r.u64()
+        )
+    }
+}
+
+extension VBMac.SessionPurpose {
+    init(from r: inout VBReader) throws {
+        guard let v = Self(rawValue: try r.u8()) else { throw VBMalformed() }
+        self = v
+    }
+
+    func write(to vbW: VBFrame) throws {
+        vbW.u8(rawValue)
+    }
+}
+
+extension VBMac.OfferInfo {
+    init(from r: inout VBReader) throws {
+        self.init(
+            purpose: try VBMac.SessionPurpose(from: &r),
+            identity: try r.bytes(),
+            sessionId: try r.bytes()
+        )
+    }
+}
+
+extension VBMac.ScannedQr {
+    init(from r: inout VBReader) throws {
+        self.init(
+            qr: try r.string(),
+            vaultName: try r.string(),
+            tailcat: try r.string()
+        )
+    }
+}
+
+extension VBMac.DevicePackage {
+    init(from r: inout VBReader) throws {
+        self.init(
+            mark: try r.string(),
+            seq: try r.u64(),
+            entries: try r.list { try VBMac.Entry(from: &$0) },
+            recent: try r.list { try $0.string() }
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(mark)
+        vbW.u64(seq)
+        try vbW.list(entries) { vbX0 in try vbX0.write(to: vbW) }
+        try vbW.list(recent) { vbX0 in try vbW.string(vbX0) }
+    }
+}
+
+extension VBMac.UnsyncedNote {
+    init(from r: inout VBReader) throws {
+        self.init(
+            site: try r.string(),
+            username: try r.string(),
+            kind: try r.string(),
+            at: try r.u64(),
+            by: try r.string()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(site)
+        try vbW.string(username)
+        try vbW.string(kind)
+        vbW.u64(at)
+        try vbW.string(by)
+    }
+}
+
+extension VBMac.InitiatorResult {
+    init(from r: inout VBReader) throws {
+        self.init(
+            session: try r.u64(),
+            finishMessage: try r.bytes()
+        )
+    }
+}
+
+extension VBMac.MemberGrant {
+    init(from r: inout VBReader) throws {
+        self.init(
+            id: try r.string(),
+            ids: try r.list { try $0.string() },
+            keys: try r.u32(),
+            purpose: try r.string(),
+            at: try r.u64(),
+            until: try r.u64(),
+            ended: try r.bool()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(id)
+        try vbW.list(ids) { vbX0 in try vbW.string(vbX0) }
+        vbW.u32(keys)
+        try vbW.string(purpose)
+        vbW.u64(at)
+        vbW.u64(until)
+        vbW.bool(ended)
+    }
+}
+
+extension VBMac.SharedMember {
+    init(from r: inout VBReader) throws {
+        self.init(
+            id: try r.string(),
+            name: try r.string(),
+            kind: try r.string(),
+            key: try r.bytes(),
+            identity: try r.bytes(),
+            uid: try r.u32(),
+            addedAt: try r.u64(),
+            lastSeen: try r.u64(),
+            synced: try r.string(),
+            sent: try r.string(),
+            sentSeq: try r.u64(),
+            syncedVersion: try r.u64(),
+            own: try r.bool(),
+            ownAll: try r.bool(),
+            ownIds: try r.list { try $0.string() },
+            ownKinds: try r.list { try $0.string() },
+            agent: try r.bool(),
+            ask: try r.bool(),
+            openIds: try r.list { try $0.string() },
+            grants: try r.list { try VBMac.MemberGrant(from: &$0) }
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(id)
+        try vbW.string(name)
+        try vbW.string(kind)
+        try vbW.bytes(key)
+        try vbW.bytes(identity)
+        vbW.u32(uid)
+        vbW.u64(addedAt)
+        vbW.u64(lastSeen)
+        try vbW.string(synced)
+        try vbW.string(sent)
+        vbW.u64(sentSeq)
+        vbW.u64(syncedVersion)
+        vbW.bool(own)
+        vbW.bool(ownAll)
+        try vbW.list(ownIds) { vbX0 in try vbW.string(vbX0) }
+        try vbW.list(ownKinds) { vbX0 in try vbW.string(vbX0) }
+        vbW.bool(agent)
+        vbW.bool(ask)
+        try vbW.list(openIds) { vbX0 in try vbW.string(vbX0) }
+        try vbW.list(grants) { vbX0 in try vbX0.write(to: vbW) }
+    }
+}
+
+extension VBMac.SharedState {
+    init(from r: inout VBReader) throws {
+        self.init(
+            all: try r.bool(),
+            ids: try r.list { try $0.string() },
+            members: try r.list { try VBMac.SharedMember(from: &$0) },
+            createdAt: try r.u64(),
+            updatedAt: try r.u64(),
+            base: try r.string(),
+            codes: try r.bool(),
+            kinds: try r.list { try $0.string() }
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        vbW.bool(all)
+        try vbW.list(ids) { vbX0 in try vbW.string(vbX0) }
+        try vbW.list(members) { vbX0 in try vbX0.write(to: vbW) }
+        vbW.u64(createdAt)
+        vbW.u64(updatedAt)
+        try vbW.string(base)
+        vbW.bool(codes)
+        try vbW.list(kinds) { vbX0 in try vbW.string(vbX0) }
+    }
+}
+
+extension VBMac.MemberStatus {
+    init(from r: inout VBReader) throws {
+        self.init(
+            member: try r.string(),
+            lastSeen: try r.u64(),
+            synced: try r.string(),
+            sent: try r.string(),
+            sentSeq: try r.u64(),
+            syncedVersion: try r.u64()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(member)
+        vbW.u64(lastSeen)
+        try vbW.string(synced)
+        try vbW.string(sent)
+        vbW.u64(sentSeq)
+        vbW.u64(syncedVersion)
+    }
+}
+
+extension VBMac.ShareStatus {
+    init(from r: inout VBReader) throws {
+        self.init(
+            device: try r.u8(),
+            members: try r.list { try VBMac.MemberStatus(from: &$0) },
+            createdAt: try r.u64(),
+            updatedAt: try r.u64()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        vbW.u8(device)
+        try vbW.list(members) { vbX0 in try vbX0.write(to: vbW) }
+        vbW.u64(createdAt)
+        vbW.u64(updatedAt)
+    }
+}
+
+extension VBMac.ShareKind {
+    init(from r: inout VBReader) throws {
+        self.init(
+            kind: try r.string(),
+            name: try r.string(),
+            plural: try r.string()
+        )
+    }
+}
+
+extension VBMac.AskHealth {
+    init(from r: inout VBReader) throws {
+        self.init(
+            why: try r.list { try $0.string() },
+            reused: try r.u32(),
+            group: try r.u32(),
+            weak: try r.string(),
+            changed: try r.u64()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.list(why) { vbX0 in try vbW.string(vbX0) }
+        vbW.u32(reused)
+        vbW.u32(group)
+        try vbW.string(weak)
+        vbW.u64(changed)
+    }
+}
+
+extension VBMac.AskFirstLogin {
+    init(from r: inout VBReader) throws {
+        self.init(
+            id: try r.string(),
+            host: try r.string(),
+            username: try r.string(),
+            ownerCode: try r.bool(),
+            health: try r.optional { try VBMac.AskHealth(from: &$0) },
+            kind: try r.string(),
+            title: try r.string(),
+            keyType: try r.string()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(id)
+        try vbW.string(host)
+        try vbW.string(username)
+        vbW.bool(ownerCode)
+        try vbW.optional(health) { vbX0 in try vbX0.write(to: vbW) }
+        try vbW.string(kind)
+        try vbW.string(title)
+        try vbW.string(keyType)
+    }
+}
+
+extension VBMac.MemberLogins {
+    init(from r: inout VBReader) throws {
+        self.init(
+            logins: try r.list { try VBMac.Entry(from: &$0) },
+            askFirst: try r.list { try VBMac.AskFirstLogin(from: &$0) }
+        )
+    }
+}
+
+extension VBMac.GrantLogin {
+    init(from r: inout VBReader) throws {
+        self.init(
+            id: try r.string(),
+            host: try r.string(),
+            username: try r.string(),
+            password: try r.string(),
+            notes: try r.string(),
+            kind: try r.string(),
+            title: try r.string(),
+            keyType: try r.string(),
+            passphrase: try r.string(),
+            public: try r.string()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(id)
+        try vbW.string(host)
+        try vbW.string(username)
+        try vbW.string(password)
+        try vbW.string(notes)
+        try vbW.string(kind)
+        try vbW.string(title)
+        try vbW.string(keyType)
+        try vbW.string(passphrase)
+        try vbW.string(`public`)
+    }
+}
+
+extension VBMac.LoginGrant {
+    init(from r: inout VBReader) throws {
+        self.init(
+            id: try r.string(),
+            member: try r.string(),
+            until: try r.u64(),
+            purpose: try r.string(),
+            logins: try r.list { try VBMac.GrantLogin(from: &$0) }
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(id)
+        try vbW.string(member)
+        vbW.u64(until)
+        try vbW.string(purpose)
+        try vbW.list(logins) { vbX0 in try vbX0.write(to: vbW) }
+    }
+}
+
+extension VBMac.SharePackage {
+    init(from r: inout VBReader) throws {
+        self.init(
+            vault: try r.bytes(),
+            roster: try r.map({ try $0.u8() }, { try $0.bytes() }),
+            from: try r.string(),
+            member: try r.string(),
+            seq: try r.u64(),
+            logins: try r.list { try VBMac.Entry(from: &$0) },
+            version: try r.u64(),
+            noteKeys: try r.list { try $0.bytes() },
+            askFirst: try r.list { try VBMac.AskFirstLogin(from: &$0) }
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.bytes(vault)
+        try vbW.map(roster) { vbK0, vbX0 in vbW.u8(vbK0); try vbW.bytes(vbX0) }
+        try vbW.string(from)
+        try vbW.string(member)
+        vbW.u64(seq)
+        try vbW.list(logins) { vbX0 in try vbX0.write(to: vbW) }
+        vbW.u64(version)
+        try vbW.list(noteKeys) { vbX0 in try vbW.bytes(vbX0) }
+        try vbW.list(askFirst) { vbX0 in try vbX0.write(to: vbW) }
+    }
+}
+
+extension VBMac.Credential {
+    init(from r: inout VBReader) throws {
+        self.init(
+            username: try r.string(),
+            password: try r.string(),
+            totp: try r.optional { try VBMac.Totp(from: &$0) },
+            notes: try r.string(),
+            passkey: try r.optional { try VBMac.Passkey(from: &$0) },
+            recent: try r.bool(),
+            home: try r.string()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(username)
+        try vbW.string(password)
+        try vbW.optional(totp) { vbX0 in try vbX0.write(to: vbW) }
+        try vbW.string(notes)
+        try vbW.optional(passkey) { vbX0 in try vbX0.write(to: vbW) }
+        vbW.bool(recent)
+        try vbW.string(home)
+    }
+}
+
+extension VBMac.FoundCard {
+    init(from r: inout VBReader) throws {
+        self.init(
+            holder: try r.string(),
+            number: try r.string(),
+            expiry: try r.string()
+        )
+    }
+}
+
+extension VBMac.FoundItem {
+    init(from r: inout VBReader) throws {
+        self.init(
+            kind: try r.string(),
+            fields: try r.map({ try $0.string() }, { try $0.string() })
+        )
+    }
+}
+
+extension VBMac.FoundLogin {
+    init(from r: inout VBReader) throws {
+        self.init(
+            site: try r.string(),
+            username: try r.string(),
+            password: try r.string(),
+            totp: try r.optional { try VBMac.Totp(from: &$0) },
+            file: try r.optional { try $0.string() },
+            notes: try r.string(),
+            shared: try r.bool(),
+            recent: try r.bool(),
+            ownerCode: try r.bool(),
+            card: try r.optional { try VBMac.FoundCard(from: &$0) },
+            item: try r.optional { try VBMac.FoundItem(from: &$0) },
+            id: try r.string(),
+            fileRef: try r.optional { try VBMac.FileRef(from: &$0) }
         )
     }
 }
@@ -6042,7 +9142,205 @@ extension VBMac.Entry {
     }
 }
 
+extension VBMac.PasskeyRegistration {
+    init(from r: inout VBReader) throws {
+        self.init(
+            credentialId: try r.bytes(),
+            attestationObject: try r.bytes(),
+            authenticatorData: try r.bytes(),
+            publicKeyCose: try r.bytes(),
+            publicKeySpki: try r.bytes()
+        )
+    }
+}
+
+extension VBMac.PasskeyAssertion {
+    init(from r: inout VBReader) throws {
+        self.init(
+            credentialId: try r.bytes(),
+            userHandle: try r.bytes(),
+            authenticatorData: try r.bytes(),
+            signature: try r.bytes()
+        )
+    }
+}
+
+extension VBMac.PasskeyFold {
+    init(from r: inout VBReader) throws {
+        self.init(
+            passkey: try r.string(),
+            login: try r.string()
+        )
+    }
+}
+
+extension VBMac.PasskeyIdentity {
+    init(from r: inout VBReader) throws {
+        self.init(
+            rpId: try r.string(),
+            credentialId: try r.bytes(),
+            userHandle: try r.bytes(),
+            userName: try r.string()
+        )
+    }
+}
+
+extension VBMac.KeyAnswers {
+    func write(to vbW: VBFrame) throws {
+        try vbW.list(answers) { vbX0 in try vbW.bytes(vbX0) }
+        try vbW.optional(refused) { vbX0 in try vbW.string(vbX0) }
+    }
+}
+
+extension VBMac.DecoySlot {
+    init(from r: inout VBReader) throws {
+        self.init(
+            tag: try r.string(),
+            blob: try r.bytes()
+        )
+    }
+}
+
+extension VBMac.IndexSort {
+    func write(to vbW: VBFrame) throws {
+        vbW.u8(rawValue)
+    }
+}
+
+extension VBMac.IndexKind {
+    init(from r: inout VBReader) throws {
+        guard let v = Self(rawValue: try r.u8()) else { throw VBMalformed() }
+        self = v
+    }
+
+    func write(to vbW: VBFrame) throws {
+        vbW.u8(rawValue)
+    }
+}
+
+extension VBMac.IndexPill {
+    func write(to vbW: VBFrame) throws {
+        vbW.u8(rawValue)
+    }
+}
+
+extension VBMac.IndexFactor {
+    init(from r: inout VBReader) throws {
+        switch try r.u8() {
+        case 0: self = .vulti
+        case 1: self = .email(address: try r.string())
+        case 2: self = .number(digits: try r.string())
+        case 3: self = .other
+        case 4: self = .none
+        default: throw VBMalformed()
+        }
+    }
+
+    func write(to vbW: VBFrame) throws {
+        switch self {
+        case .vulti:
+            vbW.u8(0)
+        case .email(let vbV0):
+            vbW.u8(1)
+            try vbW.string(vbV0)
+        case .number(let vbV0):
+            vbW.u8(2)
+            try vbW.string(vbV0)
+        case .other:
+            vbW.u8(3)
+        case .none:
+            vbW.u8(4)
+        }
+    }
+}
+
+extension VBMac.IndexFactorChoice {
+    init(from r: inout VBReader) throws {
+        self.init(
+            factor: try VBMac.IndexFactor(from: &r),
+            shown: try r.string(),
+            count: try r.u32()
+        )
+    }
+}
+
+extension VBMac.IndexAsk {
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(query)
+        try sort.write(to: vbW)
+        try kind.write(to: vbW)
+        try vbW.optional(factor) { vbX0 in try vbX0.write(to: vbW) }
+        try vbW.optional(pill) { vbX0 in try vbX0.write(to: vbW) }
+        try vbW.map(used) { vbK0, vbX0 in try vbW.string(vbK0); vbW.u64(vbX0) }
+    }
+}
+
+extension VBMac.IndexSite {
+    init(from r: inout VBReader) throws {
+        self.init(
+            line: try r.u32(),
+            shown: try r.string(),
+            logins: try r.bytes()
+        )
+    }
+}
+
+extension VBMac.IndexGroup {
+    init(from r: inout VBReader) throws {
+        self.init(
+            key: try r.string(),
+            name: try r.string(),
+            count: try r.u32()
+        )
+    }
+}
+
+extension VBMac.IndexView {
+    init(from r: inout VBReader) throws {
+        self.init(
+            rows: try r.bytes(),
+            recent: try r.bytes(),
+            long: try r.bool(),
+            letters: try r.string(),
+            letterLines: try r.list { try $0.u32() },
+            lines: try r.bytes(),
+            sites: try r.list { try VBMac.IndexSite(from: &$0) },
+            groups: try r.list { try VBMac.IndexGroup(from: &$0) },
+            counts: try r.list { try $0.u32() },
+            held: try r.list { try $0.bool() },
+            filter: try r.bool(),
+            kind: try VBMac.IndexKind(from: &r),
+            retired: try r.bool()
+        )
+    }
+}
+
+extension VBMac.IndexPasskey {
+    init(from r: inout VBReader) throws {
+        self.init(
+            passkey: try r.u32(),
+            login: try r.u32()
+        )
+    }
+}
+
+extension VBMac.IndexMove {
+    init(from r: inout VBReader) throws {
+        self.init(
+            row: try r.u32(),
+            folder: try r.string()
+        )
+    }
+}
+
 extension VBMac.UsageRecord {
+    init(from r: inout VBReader) throws {
+        self.init(
+            device: try r.u8(),
+            notes: try r.string()
+        )
+    }
+
     func write(to vbW: VBFrame) throws {
         vbW.u8(device)
         try vbW.string(notes)
@@ -6050,6 +9348,13 @@ extension VBMac.UsageRecord {
 }
 
 extension VBMac.RecentUse {
+    init(from r: inout VBReader) throws {
+        self.init(
+            id: try r.string(),
+            usedAt: try r.u64()
+        )
+    }
+
     func write(to vbW: VBFrame) throws {
         try vbW.string(id)
         vbW.u64(usedAt)
