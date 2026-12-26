@@ -29,8 +29,8 @@ import androidx.compose.ui.unit.sp
 import com.vulti.engine.shownDevice
 import com.vulti.engine.tr
 
-private val Gold = Color(0xFFFF6B70)
-private val OnGold = Color(0xFF3D0007)
+private val Gold = Color(0xFFFF4A55)
+private val OnGold = Color(0xFF26000A)
 private val Ink = Color(0xFFEFD5D7)
 private val Soft = Color(0xFFB39C9E)
 private val Raised = Color(0xFF2C1A1B)

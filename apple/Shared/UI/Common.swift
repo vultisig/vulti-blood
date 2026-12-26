@@ -284,8 +284,8 @@ extension View {
 /// (android/.../ui/Theme.kt): Vulti Blood's red in place of amber, light and dark.
 /// Errors are magenta and the decoy label slate blue, so neither reads as the brand's red.
 enum Palette {
-    static let primary = Color(light: 0xB3122A, dark: 0xFF6B70)
-    static let onPrimary = Color(light: 0xFFF7F7, dark: 0x3D0007)
+    static let primary = Color(light: 0xB3122A, dark: 0xFF4A55)
+    static let onPrimary = Color(light: 0xFFF7F7, dark: 0x26000A)
     static let primaryContainer = Color(light: 0xFFB3B3, dark: 0x7A1020)
     static let onPrimaryContainer = Color(light: 0x5F0A17, dark: 0xFFDAD9)
     static let surface = Color(light: 0xFEF5F6, dark: 0x120809)
