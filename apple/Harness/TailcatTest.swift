@@ -11,7 +11,88 @@ import Network
 enum TailcatTest {
     static let vault = "tailcat vault"
 
+    /// What of a received address reaches tailcat (`TailcatAddress`),
+    /// offline. The addresses are tailcat v0.8.0's own, from published test
+    /// keys (0x11 and 0x22 repeated), as in the desktop's TailcatAddressTest.
+    static func addresses() async {
+        print("-- tailcat: what may be dialed")
+        func ours(_ tc: String) -> Bool { TailcatAddress.hosts(tc)?.allSatisfy { $0.hasSuffix(".ipn.dev") } ?? false }
+        let taken = [
+            "plain": "tcpGFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFygaFhToGjYWhudGMzMDJhLmlwbi5kZXZhNGkxOTIuMC4yLjdhNmsyMDAxOmRiODo6Nw",
+            "two": "tcpGFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFygaFhToKjYWhudGMzMDJhLmlwbi5kZXZhNGkxOTIuMC4yLjdhNmsyMDAxOmRiODo6N6RhaG50YzMwMmIuaXBuLmRldmE2ZG5vbmVhcyBhZBkg-w",
+            "withVn": "tcpWFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFygaFhToGjYWhudGMzMDJhLmlwbi5kZXZhNGkxOTIuMC4yLjdhNmsyMDAxOmRiODo6N2J2bmd2bmFiY2Qs",
+        ]
+        for (what, tc) in taken { check(ours(tc), "an address a device's server makes may be dialed (\(what))") }
+        check(TailcatAddress.hosts(taken["two"]!) == ["tc302a.ipn.dev", "tc302b.ipn.dev"], "every relay in it is seen")
+        let joined = Iroh.join(tailcat: taken["plain"], iroh: "vn" + String(repeating: "ab", count: 32) + ",https://relay.example./")!
+        check(joined != taken["plain"] && ours(joined) && ours(Iroh.split(joined).tailcat ?? ""),
+              "and with an iroh address inside, and taken apart again")
+        let refused = [
+            "another relay": "tcpGFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFygaFhToGjYWhtcmVsYXkuZXhhbXBsZWE0aTE5Mi4wLjIuN2E2azIwMDE6ZGI4Ojo3",
+            "another relay second": "tcpGFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFygaFhToKjYWhudGMzMDJhLmlwbi5kZXZhNGkxOTIuMC4yLjdhNmsyMDAxOmRiODo6N6NhaG1yZWxheS5leGFtcGxlYTRpMTkyLjAuMi43YTZrMjAwMTpkYjg6Ojc",
+            "a name that only looks like one of ours": "tcpGFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFygaFhToGjYWh1aXBuLmRldi5yZWxheS5leGFtcGxlYTRpMTkyLjAuMi43YTZrMjAwMTpkYjg6Ojc",
+            "and another": "tcpGFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFygaFhToGjYWhudGMzMDJhLWlwbi5kZXZhNGkxOTIuMC4yLjdhNmsyMDAxOmRiODo6Nw",
+            "the certificate check turned off": "tcpGFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFygaFhToGkYWhudGMzMDJhLmlwbi5kZXZhNGkxOTIuMC4yLjdhNmsyMDAxOmRiODo6N2F49Q",
+            "the same, under a key tailcat takes for it": "tcpGFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFygaFhToGkYVj1YWhudGMzMDJhLmlwbi5kZXZhNGkxOTIuMC4yLjdhNmsyMDAxOmRiODo6Nw",
+            "another certificate accepted": "tcpGFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFygaFhToGkYWhudGMzMDJhLmlwbi5kZXZhdG1zaGEyNTYtcmF3OjAwYTRpMTkyLjAuMi43YTZrMjAwMTpkYjg6Ojc",
+            "the other handshake": "tcpWFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxUCIiIiIiIiIiIiIiIiIiIiJhefVhcoGhYU6Bo2FobnRjMzAyYS5pcG4uZGV2YTRpMTkyLjAuMi43YTZrMjAwMTpkYjg6Ojc",
+            "a region by number only": "tcpGFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFpGQEu",
+            "no disco key": "tco2FwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFygaFhToGjYWhudGMzMDJhLmlwbi5kZXZhNGkxOTIuMC4yLjdhNmsyMDAxOmRiODo6Nw",
+            "no pre-shared key": "tco2FwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FygaFhToGjYWhudGMzMDJhLmlwbi5kZXZhNGkxOTIuMC4yLjdhNmsyMDAxOmRiODo6Nw",
+            "a key of zeros": "tcpGFwWCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGFrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFygaFhToGjYWhudGMzMDJhLmlwbi5kZXZhNGkxOTIuMC4yLjdhNmsyMDAxOmRiODo6Nw",
+            "a byte after the end": "tcpGFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFygaFhToGjYWhudGMzMDJhLmlwbi5kZXZhNGkxOTIuMC4yLjdhNmsyMDAxOmRiODo6NwA",
+            "a second key in the other case": "tcpWFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFygaFhToGjYWhudGMzMDJhLmlwbi5kZXZhNGkxOTIuMC4yLjdhNmsyMDAxOmRiODo6N2FLWCAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMw",
+            "and one that folds to it": "tcpWFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFygaFhToGjYWhudGMzMDJhLmlwbi5kZXZhNGkxOTIuMC4yLjdhNmsyMDAxOmRiODo6N2PihKpYIDMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMz",
+            "a key twice": "tcpWFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFygaFhToGjYWhudGMzMDJhLmlwbi5kZXZhNGkxOTIuMC4yLjdhNmsyMDAxOmRiODo6N2FwWCAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMw",
+            "cut short": "tcpGFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFygaFhToGjYWhudGMzMDJhLmlwbi5kZXZhNGkxOTIuMC4yLjdhNmsyMDAxOmRiOA",
+        ]
+        for (what, tc) in refused { check(!ours(tc), "refused: \(what)") }
+        let good = taken["plain"]!
+        check(["", "t", "tc", "tcoQ", "tcoQA", "tcABC", "vnabc", good + "=", good.prefix(9) + "\n" + good.dropFirst(9),
+               "tc+" + good.dropFirst(3), "tc" + String(repeating: "A", count: 599)].allSatisfy { !ours($0) },
+              "refused: anything that is not one")
+        check((taken.values + refused.values).allSatisfy { Tailcat.address($0) == $0 },
+              "an address that is kept is not dropped for what a dial refuses")
+        let map: [JSON] = [["Nodes": [["HostName": "Relay.Example"], ["HostName": ""]]], ["Nodes": NSNull()]]
+        let known = await Tailcat.knownRelay("tc302a.ipn.dev")
+        check(Tailcat.relayHosts(map) == ["relay.example"] && known, "a map's relays, and one under tailcat's domain without the map")
+
+        // With the library: a relay the address names, here on loopback, is not contacted.
+        #if canImport(CTailcat)
+        let local = NWParameters.tcp
+        local.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        guard let relay = try? NWListener(using: local) else { check(false, "(a listener)"); return }
+        let reached = Counter(), up = OneShot<Void>()
+        relay.newConnectionHandler = { reached.add(); $0.cancel() }
+        relay.stateUpdateHandler = { if case .ready = $0 { up.resolve(()) } }
+        relay.start(queue: .global())
+        defer { relay.cancel() }
+        _ = try? await withTimeout(5) { try await up.wait() }
+        let port = relay.port?.rawValue ?? 0
+        func text(_ s: String) -> [UInt8] { [0x60 + UInt8(s.utf8.count)] + Array(s.utf8) }
+        var b64 = good.dropFirst(2).replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while b64.count % 4 != 0 { b64 += "=" }
+        let plain = [UInt8](Data(base64Encoded: b64)!)
+        let start = plain.indices.first { plain[$0...].starts(with: [0x61, 0x4e, 0x81]) }! + 3
+        let node: [UInt8] = [0xa5] + text("h") + text("127.0.0.1") + text("4") + text("127.0.0.1") + text("6") + text("none")
+            + text("d") + [0x19, UInt8(port >> 8), UInt8(port & 0xff)] + text("x") + [0xf5]
+        let tc = "tc" + Data(plain[..<start] + node).base64EncodedString().replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        let conn = try? await TailcatNode(secrets: MemorySecrets()).dialTailcat(tc, port: Tailcat.qrPort, timeout: 2)
+        conn?.close()
+        check(port != 0 && conn == nil && reached.count == 0, "a refused address's relay hears nothing")
+        #endif
+    }
+
+    private final class Counter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var n = 0
+        func add() { lock.withLock { n += 1 } }
+        var count: Int { lock.withLock { n } }
+    }
+
     static func run() async throws {
+        await addresses()
         print("-- tailcat: addresses and the QR")
         check(Tailcat.address("tc" + String(repeating: "a", count: 300)) != nil && Tailcat.address("tc") != nil,
               "a tc of up to 600 characters starting \"tc\" is an address")

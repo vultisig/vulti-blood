@@ -89,17 +89,61 @@ enum Tailcat {
     /// The map a kept relay must have come from to be used again.
     static var relayMapURL: String { derpMapURL.isEmpty ? defaultRelayMapURL : derpMapURL }
 
-    /// The relay region that answers soonest from here (`relayMs`), with
-    /// its time, or nil (no map, or none answered). Every region of the map
-    /// is tried at the same time.
-    static func nearestRelay() async -> (JSON, Int)? {
+    /// The domain of the relays in tailcat's default map: a relay under it
+    /// may be dialed without asking the map (`knownRelay`). Counts only
+    /// while `derpMapURL` is empty.
+    static let defaultRelayDomain = "ipn.dev"
+    /// A relay the map read last does not have: the map is read again if it is older than this.
+    private static let mapAgain: Double = 60
+
+    /// The host names (lower case) of the map read last, and when that was.
+    private final class MapHosts: @unchecked Sendable {
+        private let lock = NSLock()
+        private var hosts: Set<String> = []
+        private var at = Date.distantPast
+        func has(_ host: String) -> Bool { lock.withLock { hosts.contains(host) } }
+        func set(_ h: Set<String>) { lock.withLock { hosts = h; at = Date() } }
+        var fresh: Bool { lock.withLock { (0..<Tailcat.mapAgain).contains(Date().timeIntervalSince(at)) } }
+    }
+    private static let mapHosts = MapHosts()
+
+    /// The regions of the relay map, read now; nil when it cannot be read.
+    private static func relayMap() async -> [JSON]? {
         guard let url = URL(string: relayMapURL) else { return nil }
         var request = URLRequest(url: url)
         request.timeoutInterval = 5
         guard let (data, _) = try? await URLSession.shared.data(for: request),
               let map = try? Wire.parse(data), let regions = map["Regions"] as? [String: Any] else { return nil }
+        let all = regions.values.compactMap { $0 as? JSON }
+        let hosts = relayHosts(all)
+        if !hosts.isEmpty { mapHosts.set(hosts) }
+        return all
+    }
+
+    /// The host names (lower case) of the relays in a map's `regions`.
+    static func relayHosts(_ regions: [JSON]) -> Set<String> {
+        Set(regions.flatMap { ($0["Nodes"] as? [Any]) ?? [] }
+            .compactMap { ($0 as? JSON)?["HostName"] as? String }.filter { !$0.isEmpty }.map { $0.lowercased() })
+    }
+
+    /// Whether the app itself would use the relay at `host` (lower case):
+    /// one under `defaultRelayDomain`, or one the relay map has. The map is
+    /// read only for any other name, and not again within a minute.
+    static func knownRelay(_ host: String) async -> Bool {
+        if derpMapURL.isEmpty && host.hasSuffix("." + defaultRelayDomain) { return true }
+        if mapHosts.has(host) { return true }
+        if mapHosts.fresh { return false }
+        _ = await relayMap()
+        return mapHosts.has(host)
+    }
+
+    /// The relay region that answers soonest from here (`relayMs`), with
+    /// its time, or nil (no map, or none answered). Every region of the map
+    /// is tried at the same time.
+    static func nearestRelay() async -> (JSON, Int)? {
+        guard let regions = await relayMap() else { return nil }
         return await withTaskGroup(of: (JSON, Int)?.self) { group in
-            for case let region as JSON in regions.values where (region["Avoid"] as? Bool) != true {
+            for region in regions where (region["Avoid"] as? Bool) != true {
                 group.addTask { await relayMs(region).map { (region, $0) } }
             }
             var best: (JSON, Int)?
@@ -179,6 +223,207 @@ enum Tailcat {
     static func stamp(_ m: JSON) -> Int64 {
         guard let n = m["tc_at"] as? NSNumber, CFNumberIsFloatType(n) == false, n.int64Value > 0 else { return 0 }
         return n.int64Value
+    }
+}
+
+/// What a tailcat address must be before it is given to tailcat
+/// (docs/APP-PROTOCOL.md "Over tailcat", **What is dialed**). An address
+/// comes from a scanned code or another device and names, in full, the relay
+/// to connect to; tailcat takes it at its word. Here it is read as tailcat
+/// reads it (its wire.go, v0.8.0) and refused unless it is one a device's
+/// server could have made: nothing in it may loosen the check of the relay's
+/// certificate, and every relay must be one the app itself would use
+/// (`Tailcat.knownRelay`). As engine/TailcatAddress.kt.
+///
+/// Only a dial asks. An address is kept and passed on as it came
+/// (`Tailcat.address`), so nothing stored is ever dropped for this.
+enum TailcatAddress {
+    private struct Refused: Error {}
+    private static let maxDepth = 4
+
+    /// The host names (lower case) of the relays in `address`; nil when it
+    /// is not one a device's server makes.
+    static func hosts(_ address: String) -> [String]? {
+        guard (3...600).contains(address.utf8.count), address.hasPrefix("tc") else { return nil }
+        let text = String(address.dropFirst(2))
+        guard text.utf8.allSatisfy({ letter($0) || $0 == 0x2d || $0 == 0x5f }) else { return nil }
+        var b64 = text.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while b64.utf8.count % 4 != 0 { b64 += "=" }
+        guard let data = Data(base64Encoded: b64) else { return nil }
+        // One way to write the same bytes: no bits left over.
+        guard data.base64EncodedString() == b64 else { return nil }
+        var r = Reader(b: [UInt8](data))
+        guard let hosts = try? r.address(), r.at == r.b.count else { return nil }
+        return hosts
+    }
+
+    /// a-z, A-Z, 0-9.
+    private static func letter(_ c: UInt8) -> Bool {
+        (0x30...0x39).contains(c) || (0x41...0x5a).contains(c) || (0x61...0x7a).contains(c)
+    }
+
+    /// A name of two parts or more, each 1 to 63 letters, digits and hyphens.
+    private static func isHost(_ s: String) -> Bool {
+        let parts = s.utf8.split(separator: 0x2e, omittingEmptySubsequences: false)
+        return s.utf8.count <= 253 && parts.count >= 2
+            && parts.allSatisfy { (1...63).contains($0.count) && $0.allSatisfy { letter($0) || $0 == 0x2d } }
+    }
+
+    /// An address as text, or `none` (tailcat then leaves that kind out).
+    private static func isV4(_ s: String) -> Bool {
+        let parts = s.utf8.split(separator: 0x2e, omittingEmptySubsequences: false)
+        return s == "none" || parts.count == 4
+            && parts.allSatisfy { (1...3).contains($0.count) && $0.allSatisfy { (0x30...0x39).contains($0) } }
+    }
+    private static func isV6(_ s: String) -> Bool {
+        s == "none" || (2...45).contains(s.utf8.count) && s.utf8.allSatisfy {
+            (0x30...0x39).contains($0) || (0x41...0x46).contains($0) || (0x61...0x66).contains($0) || $0 == 0x3a || $0 == 0x2e
+        }
+    }
+
+    /// Reads the CBOR: definite lengths and no tags, as tailcat writes it.
+    private struct Reader {
+        let b: [UInt8]
+        var at = 0
+
+        private mutating func byte() throws -> UInt8 {
+            guard at < b.count else { throw Refused() }
+            defer { at += 1 }
+            return b[at]
+        }
+
+        /// An item's kind (the major type) and its number.
+        private mutating func head() throws -> (UInt8, Int) {
+            let first = try byte()
+            let low = first & 0x1f
+            if low < 24 { return (first >> 5, Int(low)) }
+            guard low <= 27 else { throw Refused() }
+            var n: UInt64 = 0
+            for _ in 0..<(1 << Int(low - 24)) { n = n << 8 | UInt64(try byte()) }
+            guard let v = Int(exactly: n) else { throw Refused() }
+            return (first >> 5, v)
+        }
+
+        private mutating func count(_ kind: UInt8) throws -> Int {
+            let (k, n) = try head()
+            // Every item takes a byte at least.
+            guard k == kind, n <= b.count - at else { throw Refused() }
+            return n
+        }
+
+        private mutating func text() throws -> String {
+            let n = try count(3)
+            guard let s = String(bytes: b[at..<(at + n)], encoding: .utf8) else { throw Refused() }
+            at += n
+            return s
+        }
+
+        /// A key: 32 bytes, not all zero.
+        private mutating func key() throws {
+            guard try count(2) == 32, b[at..<(at + 32)].contains(where: { $0 != 0 }) else { throw Refused() }
+            at += 32
+        }
+
+        private mutating func int(_ range: ClosedRange<Int>) throws {
+            let (k, n) = try head()
+            guard k <= 1, range.contains(k == 0 ? n : -1 - n) else { throw Refused() }
+        }
+
+        /// A map with text keys, none twice. `field` reads the value of a
+        /// key it knows, else gives false. tailcat passes over a key it does
+        /// not know (the iroh address is under one), but takes one that
+        /// differs from its own only in case; all of its own are one
+        /// character, so any other such key is refused.
+        private mutating func map(_ field: (inout Reader, String) throws -> Bool) throws -> Set<String> {
+            var seen = Set<String>()
+            for _ in 0..<(try count(5)) {
+                let key = try text()
+                guard seen.insert(key).inserted else { throw Refused() }
+                if try !field(&self, key) {
+                    guard key.utf8.count >= 2, key.utf8.allSatisfy({ (0x20...0x7e).contains($0) }) else { throw Refused() }
+                    try skip(0)
+                }
+            }
+            return seen
+        }
+
+        private mutating func skip(_ depth: Int) throws {
+            guard depth <= TailcatAddress.maxDepth else { throw Refused() }
+            let start = at
+            let (k, n) = try head()
+            switch k {
+            case 0, 1: break
+            case 2:
+                at = start
+                let size = try count(2)
+                at += size
+            case 3:
+                at = start
+                _ = try text()
+            case 4:
+                at = start
+                for _ in 0..<(try count(4)) { try skip(depth + 1) }
+            case 5:
+                at = start
+                for _ in 0..<(try count(5)) { _ = try text(); try skip(depth + 1) }
+            case 7:
+                guard (20...22).contains(n) else { throw Refused() } // false, true, null
+            default: throw Refused()
+            }
+        }
+
+        /// The server's two public keys, the pre-shared key and one relay
+        /// region. Not taken: the other handshake (`y`) and a region by its
+        /// number alone (`i`), which no app's server gives out.
+        mutating func address() throws -> [String] {
+            var hosts: [String] = []
+            let keys = try map { r, key in
+                switch key {
+                case "p", "k", "q": try r.key()
+                case "r":
+                    guard try r.count(4) == 1 else { throw Refused() }
+                    hosts = try r.region()
+                default: return false
+                }
+                return true
+            }
+            guard keys.isSuperset(of: ["p", "k", "q", "r"]) else { throw Refused() }
+            return hosts
+        }
+
+        private mutating func region() throws -> [String] {
+            var hosts: [String] = []
+            _ = try map { r, key in
+                guard key == "N" else { return false }
+                for _ in 0..<(try r.count(4)) { hosts.append(try r.node()) }
+                return true
+            }
+            guard !hosts.isEmpty else { throw Refused() }
+            return hosts
+        }
+
+        /// A relay; its host name. Not taken: `x`, which turns the check of
+        /// the relay's certificate off, and `t`, which has another
+        /// certificate than the host's accepted.
+        private mutating func node() throws -> String {
+            var host: String?
+            _ = try map { r, key in
+                switch key {
+                case "h":
+                    let h = try r.text()
+                    guard TailcatAddress.isHost(h) else { throw Refused() }
+                    host = h.lowercased()
+                case "4": guard TailcatAddress.isV4(try r.text()) else { throw Refused() }
+                case "6": guard TailcatAddress.isV6(try r.text()) else { throw Refused() }
+                case "s": try r.int(-1...65_535)
+                case "d": try r.int(0...65_535)
+                default: return false
+                }
+                return true
+            }
+            guard let host else { throw Refused() }
+            return host
+        }
     }
 }
 
@@ -844,7 +1089,18 @@ final class TailcatNode: @unchecked Sendable {
     /// it does not know), as an app from before iroh does.
     func dialTailcat(_ address: String, port: UInt16, timeout: Double = Tailcat.dialTimeout) async throws -> FramedConnection {
         #if canImport(CTailcat)
-        guard !disabled, address.hasPrefix("tc") else { throw ProtocolError.noHub }
+        guard !disabled else { throw ProtocolError.noHub }
+        // From a code or another device: only what a device's server could
+        // have made goes to tailcat.
+        guard let relays = TailcatAddress.hosts(address) else {
+            Log.net("tailcat: address refused")
+            throw ProtocolError.noHub
+        }
+        for host in relays where !(await Tailcat.knownRelay(host)) {
+            Log.net("tailcat: address refused (its relay is not one of the map's)")
+            throw ProtocolError.noHub
+        }
+        guard !Task.isCancelled else { throw ProtocolError.cancelled }
         var config: JSON = ["address": address]
         if !Tailcat.derpMapURL.isEmpty { config["derp_map_url"] = Tailcat.derpMapURL }
         let json = String(decoding: try Wire.json(config), as: UTF8.self)
