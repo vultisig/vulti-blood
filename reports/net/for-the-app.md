@@ -26,7 +26,28 @@ For a download or a breach check by upstream's `http`. Tried:
 - **One for both, ours, works.** Workspace members: `blood/net/tls` and upstream's `pkg/http`, `pkg/tls/io`, `pkg/html`, `pkg/schedule` (and `pkg/verify` for their tests), at v0.0.23, **without upstream's `pkg/tls`**. Ours is upstream's with additions that are off unless asked for.
 - RAN: one program with `libtailcat.Net` and `http.Client.execute`: a GET over HTTPS to a local server, status 200 with its root, refused (`UnknownIssuer`) with another. Upstream's own tests over our `tls`: `http` 1,210 of 1,210, `tls.io` 40 of 40.
 - `http` refuses private addresses unless `allow_private_ips`, and does not look at `SSL_CERT_FILE`: for a test provide a `TlsRoots` layer.
-- On iOS the roots `http` uses are not Apple's judge. Decision 29 is about the relay; whether these requests may go by it there is not decided.
+
+## What does not fit yet in `blood/ui_app` (read at f73c8c6e)
+
+`core/link.blood`, `core/pair.blood`, `core/setup.blood` and `flow.blood` over the stand-in, against the Swift and this page. READ, but for the first row.
+What fits as it is: frames as JSON up to 1 MiB, in order; the sealing; `sid`; the parts of a log (512 KiB, some 932,000 bytes on the wire); no `raw`, `pack` or `sketch`
+offered, so a Swift device sends the JSON form; `Link` is used on the main thread alone, so its layer may have a state.
+
+| | What is missing | Proposal |
+|---|---|---|
+| **1 Building** (RAN) | The core's own `xchacha` and the package `xchacha`, which `libtailcat` needs, are one namespace: 16 times `duplicate_definition`, nothing builds | In `workspace.sh` leave `xchacha/xchacha` out of `files`, take the package `blood/xchacha` as a member and a `Dep`: the file is the same byte for byte. **RAN**: the whole core, its 329 functions, `libtailcat` and `bonjour` in one program. Not tried: with `ui`, `ui_shell` and the fork's std, which are not here. The app's `caps` need `.Net` too |
+| **2 The way there** | `Link` never hears whom to dial: `answer_code` reads the code and its name from `split_qr` and leaves the third field, the address | `Link.dial(sid, address)` before the `hello`; empty: Bonjour alone |
+| **3 The host's address** | `App.offer` and `pair.offer` make the code with `vb_mac_qr_with_vault` | `Link.address()`, and `vb_mac_qr_with_tailcat` when there is one. The app waits up to 4 s for it, without holding the window: a step of its own before the code shows |
+| **4 Which sessions are there** | Nothing tells `Link` that a code is on screen, nor that a run ended (`Channel.end` has no `Link`). So it cannot know when to advertise, which `hello` to take, or when to hang up | One call at the end of `work`: `Link.keep(all)`, the `sid`s still in use and which of them wait for a `hello`. What is not in it is hung up, after what was sent has gone. No other signature changes |
+| **5 A lost connection** | `next` has "nothing yet" and nothing else. A dial that fails and a peer that goes away leave "Finding ..." for ever | `Link.over(sid)`, asked in `Channel.next` when nothing has come: then "Connection closed" |
+| **6 Several ways at once** | A host answers one `hello`; a guest sends one `hello` over each way, and an `error` from one way is no end while another is open | All of it in the layer: it reads the plain first frames itself (`hello`, `finish`, `error`), as `HostLocator.connect` and `HostServer.serve`: 15 s for each answer, "unknown session" for a `sid` that is not waiting, the `hello` over tailcat held for 1 s |
+| **7 Silence** | No `ping`, neither sent nor missed. **A Swift device ends the link after 50 s without a frame**, and here a peer that vanished stays "linked" | In `flow.blood`, while `Linked`: a `ping` after 20 s without sending, the end after 50 s without hearing |
+| **8 Quitting** | `end_app` puts the flow with those to be told, and no `work` comes after it: no "bye" | After the window: hang up all, wait at most a second for `Over`, then close the server and the `Net` |
+| **9 Speed** | The window looks every 100 ms while it waits. Each answer costs up to that, and a setup has a dozen | 15 ms while a run is on (not while only linked), or better a wake of the toolkit's from the reading thread |
+| **10 Unknown messages** | `want` and `Setup.take` end the run on a `t` they do not know, and `Channel.next` on a plain frame that is not `s`; the protocol passes over both | Pass over an unknown `t`; keep the end for a known one out of turn |
+| Later | `tc` and `tcs` are neither sent nor read; those a vault already has are kept (`stored.blood`). Without them scanning a code still works, since the code has the address; automatic sync does not | with automatic sync |
+
+Rows 1 to 6 are needed for the first connection, 7 for a link that lasts. The layer's `needs` are the long list under "Dependencies", and `main` provides it.
 
 ## The calls
 
@@ -105,6 +126,8 @@ layer Apple: libtailcat.Trust needs { ... } {
 - A yes is for this connection's chain and host alone; nothing is kept. Before it nothing but the first words of TLS goes out.
 - The layer must be **without state** (it runs on many threads); what it needs goes by services that are `shareable`.
 - **Say yes to nothing Apple has not judged**: no pins, no exceptions, and no when in doubt.
+- **Open, for the iOS step: this covers the relay only.** The app's other HTTPS requests (upstream's `http`: the Help download, the breach check) do not
+  pass Apple's judge; they go by the roots `TlsRoots` gives. Before an iOS app makes one, it has to be decided how they are judged; decision 29 speaks of the relay.
 - RAN on Linux with a stand-in judge, 9 of 9 on both back ends (`live.sh ... trust WAY`); not with Apple's.
 
 ## What is the app's in any case (docs/APP-PROTOCOL.md)

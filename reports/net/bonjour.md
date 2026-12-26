@@ -85,7 +85,7 @@ reach Apple's responder instead, or ours in its place. Neither can be helped by 
 > names for some seconds, and nothing listens behind them. If macOS asks whether the terminal may use the local network, that is a person's to answer:
 > put it under "Needs the owner". Please report:
 > 1. The output, and on a FAILED line the files it names.
-> 2. Run it twice: once as it is and once with the firewall in the state it was not in, **only if** that needs no password; else say which state it was.
+> 2. Which state the firewall is in, as you find it. Change no setting of the Mac for this.
 > 3. `lsof -nP -iUDP:5353` while it runs: who shares the port.
 > 4. If all of Blood's lines fail and Apple's own do not: whether `bonjour browse ADDRESS 5 _vbprobe._tcp` says anything on stderr, and stop there.
 >
