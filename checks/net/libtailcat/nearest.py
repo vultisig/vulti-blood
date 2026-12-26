@@ -248,6 +248,30 @@ def in_blood(way):
     ok("called from Blood: the nearest", r.returncode == 0 and '"why":"chosen"' in r.stdout and p["regions"][0]["Nodes"][0]["HostName"] == "127.0.0.3", r.stdout[:200])
 
 
+def in_road(road):
+    """blood/net/road by a map: the relay is kept with the keys, in the Swift app's form (../road)."""
+    open("map.txt", "w").write(URL)
+
+    def one(identity, to):
+        for f in ("address", to):
+            if os.path.exists(f):
+                os.unlink(f)
+        r = subprocess.run([road, "Mac", "_vbroad._tcp", "47823", identity, "map.txt", os.environ["SSL_CERT_FILE"], "t"], input=f"address 8000 address\nidentity {to}\nend\n",
+                           capture_output=True, text=True, timeout=30)
+        return open("address").read(), json.load(open(to)) if os.path.exists(to) else None
+
+    a, i = one("none", "i1")
+    ok("the road by a map: chosen, and kept as the Swift does", set(i) == {"private_key", "preshared_key", "region", "region_map"} and i["region_map"] == URL and i["region"]["Nodes"][0]["HostName"] == "127.0.0.3", str(i and set(i)))
+    b, j = one("i1", "i2")
+    ok("  the same relay and address at the next start, and nothing new", a == b and j is None)
+    json.dump({k: i[k] for k in ("private_key", "preshared_key")}, open("i3", "w"))
+    c, k = one("i3", "i4")
+    ok("  keys without a relay: the keys stay, a relay is chosen", c == a and k == i)
+    json.dump({**i, "region_map": "https://elsewhere/"}, open("i5", "w"))
+    c, k = one("i5", "i6")
+    ok("  a relay of another map: chosen anew", c == a and k == i)
+
+
 def leaks():
     # What the system keeps of a thread that ended and was never let go is 8 MiB of addresses.
     room = lambda: int(open("/proc/self/statm").read().split()[0]) >> 8
@@ -337,6 +361,8 @@ else:
     patience()
     if os.environ.get("VN_WAY"):
         in_blood(os.environ["VN_WAY"])
+    if os.environ.get("VN_ROAD"):
+        in_road(os.environ["VN_ROAD"])
     whole()
     leaks()
 print("all as expected" if live.bad == 0 else f"{live.bad} FAILED", flush=True)

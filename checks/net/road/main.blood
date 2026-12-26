@@ -1,5 +1,6 @@
 // The calls of `road.Road` as lines on standard input, one answer line for each: what road.py works it by.
 //   road NAME KIND PORT IDENTITY_FILE AREA_FILE ROOTS WAYS     WAYS: letters, l the local network, t tailcat, r by the relay alone
+// AREA_FILE has a region in JSON, or the address of a relay map to choose by.
 //   keep SID:1 SID:0 ...    dial SID [ADDRESS_FILE]    send SID h|g N SIZE | send SID h|g N =TEXT    next SID h|g N MS    over SID MS
 //   way SID local|direct|relay MS
 //   address MS FILE    identity FILE    name    end
@@ -16,7 +17,7 @@ pub fn main() -> u8 {
         let a = std.os.args()
         if a.len() != 7 { return 2 }
         let o = road.Options {
-            name: a[0].clone(), kind: a[1].clone(), port: (std.num.parse_u64(a[2]) catch { _ => 0 }).to_u16(), identity: text(a[3]), area: text(a[4]).trim().clone(),
+            name: a[0].clone(), kind: a[1].clone(), port: (std.num.parse_u64(a[2]) catch { _ => 0 }).to_u16(), identity: text(a[3]), area: if text(a[4]).starts_with("https://") { "" } else { text(a[4]).trim().clone() }, map: if text(a[4]).starts_with("https://") { text(a[4]).trim().clone() } else { "" },
             roots: a[5].clone(), local: a[6].contains("l"), tailcat: a[6].contains("t"), relay_only: a[6].contains("r"),
         }
         provide { here.Here } { work(move o) }

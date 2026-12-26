@@ -753,31 +753,55 @@ fn serve(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, 
     let_go_of(move all)
 }
 
-/// A server on the relay kept, or on a new one, and what is to be kept now, if that is something new.
+/// A server on the relay kept, or on a new one, and what is to be kept now, if that is something new. The form is the Swift app's
+/// (Tailcat.swift 487-508): `private_key`, `preshared_key`, and `region` with `region_map` where the relay was chosen by a map.
 fn started(net: libtailcat.Net, o: Options, kept: str, token: u64) -> (u64, str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } fails { libtailcat.Bad } {
-    let keys = ""
+    let (key, psk) = keys_in(kept)
     let relay = ""
-    try {
-        let c = std.json.Cursor.new(std.bytes.of_str(kept))
-        if c.opt_field("keys")? is .Some(k) { keys = std.bytes.to_str(k.raw()?) ?? "" }
-        if c.opt_field("relay")? is .Some(k) { relay = std.bytes.to_str(k.raw()?) ?? "" }
-    } catch { _ => {} }
-    let made = keys.is_empty()
-    if made { keys = net.keys()? }
-    let c = std.json.Cursor.new(std.bytes.of_str(keys))
-    let (key, psk) = try { (c.str_or("private_key", "")?, c.str_or("preshared_key", "")?) } catch { _ => ("", "") }
+    let made = key.is_empty() || psk.is_empty()
+    if made {
+        std.text.zeroize(mut key)
+        std.text.zeroize(mut psk)
+        let new = net.keys()?
+        let (a, b) = keys_in(new)
+        key = a
+        psk = b
+        std.text.zeroize(mut new)
+    } else {
+        let (area, map) = relay_in(kept)
+        if !area.is_empty() { relay = "{\"region\":$area,\"region_map\":$map}" }
+    }
+    let keys = "\"private_key\":\"$key\",\"preshared_key\":\"$psk\""
     let where_ = if !o.area.is_empty() { ",\"region\":${o.area}" } else if !o.map.is_empty() { ",\"derp_map_url\":\"${o.map}\"" } else { "" }
     let config = "{\"key\":\"$key\",\"preshared_key\":\"$psk\"$where_}"
     defer { std.text.zeroize(mut keys); std.text.zeroize(mut key); std.text.zeroize(mut psk); std.text.zeroize(mut config) }
     if !o.area.is_empty() {
         let server = net.server(config)?
         net.start(server) catch { e => { net.end(server); fail e } }
-        return (server, if made { "{\"keys\":$keys}" } else { "" })
+        return (server, if made { "{$keys}" } else { "" })
     }
     let (server, why) = net.nearest(config, relay, token)?
-    let c2 = std.json.Cursor.new(std.bytes.of_str(why))
-    let (word, area, map) = try { (c2.str_or("why", "")?, if c2.opt_field("region")? is .Some(r) { std.bytes.to_str(r.raw()?) ?? "" } else { "" }, if c2.opt_field("region_map")? is .Some(r) { std.bytes.to_str(r.raw()?) ?? "" } else { "" }) } catch { _ => ("", "", "") }
-    let same = word == "kept" || area.is_empty() || area == "null"
-    if same && !made { return (server, "") }
-    (server, if area.is_empty() || area == "null" { "{\"keys\":$keys}" } else { "{\"keys\":$keys,\"relay\":{\"region\":$area,\"region_map\":$map}}" })
+    let word = try { std.json.Cursor.new(std.bytes.of_str(why)).str_or("why", "")? } catch { _ => "" }
+    let (area, map) = relay_in(why)
+    if (word == "kept" || area.is_empty()) && !made { return (server, "") }
+    (server, if area.is_empty() { "{$keys}" } else { "{$keys,\"region\":$area,\"region_map\":$map}" })
+}
+
+/// SECRET: both. "" for what is not there.
+fn keys_in(json: str) -> (str, str) {
+    try {
+        let c = std.json.Cursor.new(std.bytes.of_str(json))
+        (c.str_or("private_key", "")?, c.str_or("preshared_key", "")?)
+    } catch { _ => ("", "") }
+}
+
+/// The relay and the map it is of, each as its JSON; "" without either.
+fn relay_in(json: str) -> (str, str) {
+    try {
+        let c = std.json.Cursor.new(std.bytes.of_str(json))
+        let (.Some(r), .Some(m)) = (c.opt_field("region")?, c.opt_field("region_map")?) else { return ("", "") }
+        let area = std.bytes.to_str(r.raw()?) ?? ""
+        if area == "null" { return ("", "") }
+        (area, std.bytes.to_str(m.raw()?) ?? "\"\"")
+    } catch { _ => ("", "") }
 }
