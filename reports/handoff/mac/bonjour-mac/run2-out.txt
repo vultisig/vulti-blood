@@ -1,0 +1,45 @@
+/Users/dev/Dev/Vulti/vulti-blood/checks/net/bonjour/mac.sh: line 30: 91589 Terminated: 15          "$@"
+/Users/dev/Dev/Vulti/vulti-blood/checks/net/bonjour/mac.sh: line 33: 91585 Terminated: 15          "$@"
+/Users/dev/Dev/Vulti/vulti-blood/checks/net/bonjour/mac.sh: line 33: 91599 Terminated: 15          "$@"
+/Users/dev/Dev/Vulti/vulti-blood/checks/net/bonjour/mac.sh: line 33: 91600 Terminated: 15          "$@"
+ok      Blood's name is up beside Apple's responder
+ok      Apple finds Blood's
+ok      Apple reads its host and port
+ok      Apple finds the host's address
+ok      Apple hears Blood's goodbye
+ok      Blood finds Apple's
+ok      Blood hears Apple's goodbye
+FAILED  a name Apple has is not taken: Blood calls itself another (no "^up Apple two (2)$" in b-three)
+what each said is in SCRATCH/bonjour/run:
+==> b-one <==
+up Blood. é one
+
+==> b-browse <==
+found code ADDRESS:47991 Blood. é one
+found other ADDRESS:47992 Apple two
+found code ADDRESS:47993 Apple two
+lost Apple two
+lost Blood. é one
+
+==> b-three <==
+up Apple two
+
+==> apple-browse <==
+23:47:49.928  Rmv        1  26 local.               _vbprobe._tcp.       Apple two
+23:47:49.928  Rmv        1   1 local.               _vbprobe._tcp.       Apple two
+23:47:49.928  Rmv        1  27 local.               _vbprobe._tcp.       Apple two
+23:47:49.928  Rmv        0  15 local.               _vbprobe._tcp.       Apple two
+23:47:52.504  Rmv        0  15 local.               _vbprobe._tcp.       Blood. é one
+
+==> apple-look <==
+Lookup Blood. é one._vbprobe._tcp.local.
+DATE: ---Sat 26 Dec 2026---
+23:47:46.417  ...STARTING...
+23:47:46.420  Blood\.\032é\032one._vbprobe._tcp.local. can be reached at bloodprobe.local.:47991 (interface 15)
+
+==> apple-host <==
+DATE: ---Sat 26 Dec 2026---
+23:47:46.420  ...STARTING...
+Timestamp     A/R  Flags         IF  Hostname                               Address                                      TTL
+23:47:46.420  Add  40000002      15  bloodprobe.local.                      ADDRESS                                120
+exit 1

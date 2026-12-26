@@ -1,0 +1,4 @@
+Registering Service Apple two._vbprobe._tcp.local. port 47992 TXT auto=1
+DATE: ---Sat 26 Dec 2026---
+23:46:19.752  ...STARTING...
+23:46:20.307  Got a reply for service Apple two._vbprobe._tcp.local.: Name now registered and active

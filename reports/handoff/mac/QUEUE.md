@@ -260,7 +260,14 @@ Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
   without them; load 2.4 to 4.1, higher in some Instruments rounds. Step 6: SwiftUI's default animation measures as
   `Spring { duration: 0.5, bounce: 0 }`; snappy's bounce is 0.15; several `NSGlassEffectView`s can share one container.
 
-Next: 20, 19, 14, 13, 15, 11 with 16, 17, 12. Was running: 18.
+- **20. Bonjour beside macOS's responder**: `bonjour-mac.md` and `bonjour-mac/`, in this push. Main `68c6269a`, upstream
+  Blood 0.0.23 built here, `mac.sh` as written, twice: 7 of 8 `ok` both times, not "all as expected". The failing line both
+  times: "a name Apple has is not taken": `b-three` says `up Apple two`, not `up Apple two (2)`; Blood's browser then
+  lists 47992 and 47993 under the one name. Firewall as found: disabled (State = 0), nothing changed. UDP 5353 during the
+  run: Blood's three programs, a browser, another desktop app, `adb` (macOS's responder is not shown without root). macOS
+  asked nothing about the local network.
+
+Next: 19, 14, 13, 15, 11 with 16, 17, 12. Was running: 20.
 
 ## Needs the owner
 

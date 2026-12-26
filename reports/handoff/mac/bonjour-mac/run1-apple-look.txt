@@ -1,0 +1,4 @@
+Lookup Blood. é one._vbprobe._tcp.local.
+DATE: ---Sat 26 Dec 2026---
+23:46:23.761  ...STARTING...
+23:46:23.762  Blood\.\032é\032one._vbprobe._tcp.local. can be reached at bloodprobe.local.:47991 (interface 15)
