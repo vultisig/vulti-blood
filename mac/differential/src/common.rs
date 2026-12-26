@@ -19,7 +19,8 @@ pub static GIVEN: Mutex<(u64, Vec<u8>)> = Mutex::new((0, Vec::new()));
 /// What the next draws give, where a part says so: a zero, a chosen scalar. `None`: as ever.
 pub static FORCED: Mutex<std::collections::VecDeque<Option<Vec<u8>>>> = Mutex::new(std::collections::VecDeque::new());
 
-/// In the place of the C library's, for this program: what `OsRng` reads.
+/// In the place of the C library's, for this program: what `OsRng` reads. Not when times are taken (examples/speed.rs).
+#[cfg(not(speed))]
 #[no_mangle]
 pub unsafe extern "C" fn getrandom(buf: *mut u8, len: usize, _flags: u32) -> isize {
     let mut g = GIVEN.lock().unwrap();

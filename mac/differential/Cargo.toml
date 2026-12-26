@@ -22,3 +22,6 @@ serde_json = "=1.0.157"
 
 [profile.release]
 lto = true                # as Vulti's release profile
+
+[lints.rust]
+unexpected_cfgs = { level = "allow", check-cfg = ["cfg(speed)"] }
