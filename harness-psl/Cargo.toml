@@ -1,0 +1,11 @@
+# blood/psl against the psl crate, of the version Vulti locks (2.1.265): what
+# vulti-core's sites.rs asks of it, `domain_str`. An experiment.
+[package]
+name = "vb-psl"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+psl = "=2.1.265"
+vb-kit = { path = "../harness-kit" }

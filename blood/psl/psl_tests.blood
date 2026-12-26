@@ -1,0 +1,31 @@
+namespace psl
+
+fn is(name: str, want: str) -> bool {
+    match domain_str(name) { .Some(d) => d == want, .None => want.is_empty() }
+}
+
+test "a name under a rule, a rule itself, and a name no rule is for" {
+    assert is("www.bank.com", "bank.com") && is("bank.com", "bank.com") && is("com", "")
+    assert is("a.b.bank.co.uk", "bank.co.uk") && is("co.uk", "")
+    assert is("a.b.nothing", "b.nothing") && is("nothing", "") && is("", "")
+    assert is("me.github.io", "me.github.io") && is("github.io", "")
+}
+
+test "a star takes one label, and an exception gives it back" {
+    assert is("a.b.ck", "a.b.ck") && is("b.ck", "") && is("ck", "")
+    assert is("www.ck", "www.ck") && is("a.www.ck", "www.ck")
+    assert is("city.kawasaki.jp", "city.kawasaki.jp") && is("x.other.kawasaki.jp", "x.other.kawasaki.jp") && is("other.kawasaki.jp", "")
+}
+
+test "the first and the last rule are found" {
+    let text: [u8] = RULES
+    let first = std.bytes.find_byte(text, 1, text.len(), '\n')
+    let last = text.len() - 1
+    while text[last - 1] != '\n' { last = last - 1 }
+    assert has("", text[1..first]) && has("", text[last..text.len() - 1])
+    assert !has("", "") && !has("!", "") && !has("*.", "")
+}
+
+test "a star is not asked where longer rules begin, as in the crate" {
+    assert is("x.cloud.int.apple", "") && is("r.cloud.int.apple", "cloud.int.apple")
+}

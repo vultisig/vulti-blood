@@ -1,0 +1,69 @@
+// The Public Suffix List as Vulti's Rust asks it: `psl::domain_str` of the
+// psl crate 2.1.265 (sites.rs calls nothing else of it). The rules are data,
+// in list.blood; the crate has them as a tree of functions.
+//
+// For the names sites.rs gives it: lowercase ASCII, labels of letters,
+// digits and hyphens, none empty. (The crate takes any bytes.)
+namespace psl
+
+/// The registrable domain of `name`: its public suffix and one label more;
+/// `.None` when it has no more labels than that.
+pub fn domain_str(name: str) -> Option<view str> from { name } {
+    let b: [u8] = name
+    let suffix = suffix_start(b)
+    if suffix < 2 { return .None }
+    // The label in front of the suffix.
+    let at = suffix - 1
+    while at > 0 && b[at - 1] != '.' { at = at - 1 }
+    .Some(name[at..])
+}
+
+/// Where the public suffix of `b` begins: the longest rule there is for it.
+/// A `!` rule beats the others and takes a label less; a name that no rule is
+/// for has its last label as its suffix.
+///
+/// One thing is the crate's and not the list's: where a `*.` rule has longer
+/// rules beside it, the first label of those is not matched by the star
+/// (`r.cloud.int.apple`, for the rules below it). Kept, as every device of
+/// Vulti's must find the same site.
+fn suffix_start(b: [u8]) -> u64 {
+    let at: u64 = 0
+    loop {
+        let next = at
+        while next < b.len() && b[next] != '.' { next = next + 1 }
+        let last = next >= b.len()
+        if !last && has("!", b[at..]) { return next + 1 }
+        if has("", b[at..]) || last || (has("*.", b[next + 1..]) && !has("~", b[at..])) { return at }
+        at = next + 1
+    }
+}
+
+/// Whether `mark` and `name` is a rule: a search by halves over the text, by
+/// the line that is at each middle.
+fn has(mark: [u8], name: [u8]) -> bool {
+    let text: [u8] = RULES
+    // The line feeds in front of the first line and of the one after the last.
+    let lo: u64 = 0
+    let hi = text.len() - 1
+    while lo < hi {
+        let from = lo + (hi - lo) / 2
+        while text[from] != '\n' { from = from - 1 }
+        let to = from + 1
+        while text[to] != '\n' { to = to + 1 }
+        match order(text[from + 1..to], mark, name) {
+            .Equal => { return true },
+            .Less => { lo = to },
+            .Greater => { hi = from },
+        }
+    }
+    false
+}
+
+/// `rule` against `mark` and then `name`.
+fn order(rule: [u8], mark: [u8], name: [u8]) -> std.Ordering {
+    let n = std.num.min(rule.len(), mark.len())
+    match std.bytes.cmp(rule[..n], mark[..n]) {
+        .Equal => if rule.len() < mark.len() { .Less } else { std.bytes.cmp(rule[n..], name) },
+        other => other,
+    }
+}

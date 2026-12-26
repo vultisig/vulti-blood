@@ -1,0 +1,10 @@
+// psl.domain_str as a C function (../../seam/psl.h).
+namespace psl.seam
+
+@export("vb_psl_domain")
+pub fn vb_psl_domain(name: [u8], mut out: [u8]) -> i32 {
+    let n = try { std.text.from_utf8_slice(name)? } catch { std.Malformed { .. } => { return -1 } }
+    let .Some(d) = psl.domain_str(n) else { return -1 }
+    if d.len() > out.len() || d.len() > 2147483647 { return -2 }
+    std.slice.copy_bytes(mut out, std.bytes.of_str(d)).to_i32()
+}

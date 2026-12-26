@@ -1,0 +1,6 @@
+Package {
+    name: "psl"
+    version: "0.1.0"
+    // The function of ../../seam/psl.h.
+    ffi: Ffi { symbols: ["vb_psl_domain"] }
+}

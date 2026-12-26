@@ -1,0 +1,34 @@
+no-star
+psl.blood
+ || (has("*.", b[next + 1..]) && !has("~", b[at..]))
+ || false
+
+no-exception
+psl.blood
+if !last && has("!", b[at..]) { return next + 1 }
+if false { return next + 1 }
+
+exception-keeps-its-label
+psl.blood
+{ return next + 1 }
+{ return at }
+
+no-default-rule
+psl.blood
+    if suffix < 2 { return .None }
+    if suffix < 2 || std.bytes.find_byte(b, suffix, b.len(), '.') == b.len() && !has("", b[suffix..]) { return .None }
+
+the-list-not-the-crate
+psl.blood
+ && !has("~", b[at..])
+ && true
+
+first-rule-missed
+psl.blood
+let lo: u64 = 0
+let lo: u64 = 40
+
+last-rule-missed
+psl.blood
+let hi = text.len() - 1
+let hi = text.len() - 40
