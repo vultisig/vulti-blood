@@ -19,12 +19,18 @@ pub service Link {
     fn over(sid: str) -> bool;
     /// How the session goes now, for the Inbox: "local", "direct" or "relay" (`ByteStream.routeName`).
     fn way(sid: str) -> str;
-    /// Automatic sync, each round. `on`: this device takes part: others of its vault find it and it looks for them, on
-    /// the port where the host speaks first. `dial`: the devices it has no session with, and their addresses on the relay.
-    fn auto(on: bool, dial: [(u8, str)]);
+    /// Automatic sync, each round. `host`: others of its vault may find this device, on the port where the host speaks
+    /// first. `guest`: it looks for them, and dials those it has no session with (`dial`: device and address on the
+    /// relay). `round`: another number after a lock or an unlock: it is found under a new name from then on. `hurry`: a
+    /// person waits: dial at once.
+    fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]);
     /// A connection of automatic sync that is there, once: the name to call it by (as a `sid`), whether this side is
     /// the host, and which device was dialled, 0 for one that was found.
     fn met() -> Option<(str, bool, u8)>;
+    /// This side is done with it. `again`: seconds until that device is tried anew; none: not before it appears anew.
+    fn done(sid: str, again: Option<u64>);
+    /// What became of the last try to reach that device: "trying", "no answer" or "".
+    fn tried(id: u8) -> str;
     /// The sessions still in use, after each round; true: its `hello` is waited for. Any other is hung up,
     /// once what was sent has gone.
     fn keep(all: [(str, bool)]);
@@ -48,13 +54,16 @@ pub layer Shelf(move root: str, move called: str): Link needs { std.sys.Fs, std.
     fn dial(sid: str, address: str) { let _ = sid.len() + address.len() }
     fn over(sid: str) -> bool { sid.is_empty() }
     fn way(_sid: str) -> str { "local" }
-    fn auto(on: bool, dial: [(u8, str)]) { let _ = on && dial.is_empty() }
+    fn auto(_host: bool, _guest: bool, _round: u64, _hurry: bool, _dial: [(u8, str)]) { }
     fn met() -> Option<(str, bool, u8)> { .None }
+    fn done(_sid: str, _again: Option<u64>) { }
+    fn tried(_id: u8) -> str { "" }
     fn keep(all: [(str, bool)]) { let _ = all.len() }
 }
 
 /// The local network and tailcat (blood/net/road): by a session's id, whatever carries it.
-pub layer Real(way: road.Road): Link needs { std.sys.Net, std.sys.Clock } {
+/// `held`: what the store had at the start; `store`: where the road's identity is kept, at once when it gives a new one.
+pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keychain.Store): Link needs { std.sys.Net, std.sys.Clock, ui_shell.keychain.Items } {
     fn name() -> str { way.name() }
     fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool { way.send(sid, host, n, frame) }
     fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> { way.next(sid, host, n) }
@@ -63,9 +72,15 @@ pub layer Real(way: road.Road): Link needs { std.sys.Net, std.sys.Clock } {
     fn over(sid: str) -> bool { sid.is_empty() || way.over(sid) }
     fn way(sid: str) -> str { way.way(sid) }
     // The road has no port for it yet (47824).
-    fn auto(on: bool, dial: [(u8, str)]) { let _ = on && dial.is_empty() }
+    fn auto(_host: bool, _guest: bool, _round: u64, _hurry: bool, _dial: [(u8, str)]) { }
     fn met() -> Option<(str, bool, u8)> { .None }
-    fn keep(all: [(str, bool)]) { way.keep(all) }
+    fn done(_sid: str, _again: Option<u64>) { }
+    fn tried(_id: u8) -> str { "" }
+    fn keep(all: [(str, bool)]) {
+        way.keep(all)
+        // It could not be kept: the address is another at the next start, and nothing is said of it, as in the Swift app.
+        if way.identity() is .Some(i) { let t = i; let _ = app.net_identity.keep(store, held, t); std.text.zeroize(mut t) }
+    }
 }
 
 /// STAND-IN for the tests: the same in memory, two devices in one program.
@@ -86,10 +101,10 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
     }
     fn dial(sid: str, address: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("dial.$sid", std.bytes.of_str(address))) }
     fn over(sid: str) -> bool { std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { f.get("over.$sid").is_some() }) }
-    fn way(_sid: str) -> str { "local" }
-    // A test reads "auto.<name>" ("on" and whom it dials), and puts "met.<name>": "<sid> host" or "<sid> guest", a line for each.
-    fn auto(on: bool, dial: [(u8, str)]) {
-        let t = if on { "on" } else { "off" }
+    fn way(_sid: str) -> str { std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str { std.text.from_utf8_slice(f.get("way") ?? std.bytes.of_str("local")) ?? "" }) }
+    // A test reads "auto.<name>" ("host", "guest" or both, the round, and whom it dials) and "done.<sid>" ("5"; "never"), and puts "met.<name>": "<sid> host" or "<sid> guest", a line for each.
+    fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) {
+        let t = "${if host { "host " } else { "" }}${if guest { "guest " } else { "" }}$round${if hurry { " now" } else { "" }}"
         for d in dial { t.push(" ${d.0}=${d.1}") }
         std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("auto.$called", std.bytes.of_str(t)))
     }
@@ -104,6 +119,8 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
             if p.len() < 2 { .None } else { .Some((p[0].clone(), p[1] == "host", 0)) }
         })
     }
+    fn done(sid: str, again: Option<u64>) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("done.$sid.$called", std.bytes.of_str(if again is .Some(n) { "$n" } else { "never" }))) }
+    fn tried(id: u8) -> str { std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str { std.text.from_utf8_slice(f.get("tried.$called.$id") ?? []) ?? "" }) }
     fn keep(all: [(str, bool)]) {
         let t = ""
         for x in all { t.push("${x.0} ${if x.1 { "waits" } else { "on" }}\n") }
@@ -359,6 +376,18 @@ pub fn Channel.send_whole(mut c: Channel, m: [u8]) needs { Link } fails { app.ca
     f.bytes("c", sealed)
     c.send_open(move f)?
 }
+
+/// `ping`, which says that this device is there. The one that dialled over the relay knows how the session goes, and the
+/// other cannot: it says so (Connection.swift:276). `told`: what it said last.
+pub fn Channel.ping(mut c: Channel, mut told: str) needs { Link } fails { app.call.Fault } {
+    let m = message("ping")
+    let way = if c.host { "" } else { Link.way(c.sid) }
+    if way == "direct" || way == "relay" { m.raw("direct", std.bytes.of_str(if way == "direct" { "true" } else { "false" })) }
+    told = way
+    c.send(move m)?
+}
+/// How it goes has changed since it was said: one goes at once.
+pub fn Channel.turned(c: Channel, told: str) -> bool needs { Link } { if c.host { return false }; let way = Link.way(c.sid); (way == "direct" || way == "relay") && way != told }
 
 /// The messages of the protocol that this app knows, or has to refuse. One of another name comes from
 /// a newer app and is passed over (docs/APP-PROTOCOL.md); so is `ping`, which says only that it came.

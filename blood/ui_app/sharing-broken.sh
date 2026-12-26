@@ -99,14 +99,14 @@ beside: records wait for ever~app/core/keys.blood~s/let came = app.beside.merge_
 beside: records that came meanwhile are dropped~app/core/beside.blood~s/if std.bytes.eq(b, merged) {/if b.len() > 0 {/~records that come while
 beside: the old vault's files stay~app/core/stored.blood~s/^        app.beside.clear()$//~another vault becomes
 beside: the decoy is written there~app/core/beside.blood~s/^    if s.decoy { return false }$/    if s.decoy { return true }/~another vault becomes
-auto: a stranger is spoken to~app/core/auto.blood~s/if x.purpose != SYNC || id_of(o, x.pin) == 0 { over(mut r); return }//; s/app.pair.responder(qr, others(o))/app.pair.responder(qr, app.pair.allowed(.None))/~nobody else
+auto: a stranger is spoken to~app/core/auto.blood~s/if x.purpose != SYNC || id_of(o, x.pin) == 0 { r.again = .None; over(mut r); return }//; s/app.pair.responder(qr, others(o))/app.pair.responder(qr, app.pair.allowed(.None))/~nobody else
 auto: another vault is served~app/core/auto.blood~s/^    if (m.maybe("mark") ?? "") != o.mark { none(mut r); return }$//~nobody else
 auto: silence never ends it~app/core/auto.blood~s/ \&\& s.now >= r.until \&\& r.step != .Yield { fail/ \&\& s.now >= r.until + 9999 { fail/~nobody else
 auto: it comes in beside a code~app/core/auto.blood~s/let there = !busy(s) \&\& /let there = /~nobody else
 auto: a second session with one device~app/core/auto.blood~s/^    if has_session(s, r.peer) { over(mut r); return }$//; s/if r.peer == 0 || has_session(s, r.peer) {/if r.peer == 0 {/; s/if s.linked_to(id) { over(mut r); return }//~two open devices are linked
 auto: the third device's link takes the first's place~app/flow.blood~s/if new.on() { s.sharing.links.push(move new) }/new.end()/~two open devices are linked
 auto: a link that ended stays~app/flow.blood~s/if now.on() { if s.flow.on() { s.sharing.links.push(move now) } else { s.flow = move now } }/if now.on() { s.sharing.links.push(move now) }/~two open devices are linked
-auto: a lock leaves the session~app/core/auto.blood~s/if r.open != now_open { bye(mut r) }/()/~an open device and a locked one
+auto: a lock leaves the session~app/core/auto.blood~s/if r.open != now_open { app.link.Link.done(r.ch.sid, r.again); bye(mut r) }/()/~an open device and a locked one
 auto: the saves go before they are taken~app/core/auto.blood~s/let late = m.has("took") \&\& app.beside.number(m, "took") < r.batches/let late = true/~an open device and a locked one
 auto: Get does not read the package~app/work.blood~s/^    let _ = app.brought.refresh()$//~an open device and a locked one
 auto: later saves wait for the next session~app/core/auto.blood~s/else if r.answered \&\& r.batch.is_none() { send_more(s, mut r)? }//~an open device and a locked one
@@ -122,6 +122,10 @@ auto: a gap in a file~app/core/auto.blood~s/, to, seq + 1) }/, to, seq + 2) }/~f
 auto: a member's save joins by itself~app/core/inbox.blood~s/if !member.is_empty() { meta.push/if false { meta.push/~a disk with no room
 auto: a copy that was not written counts as kept~app/core/inbox.blood~s/if !app.device.Disk.write("$at.bin", c.item) { return .Failed }/let _ = app.device.Disk.write("$at.bin", c.item)/~a disk with no room
 auto: what a device had is not asked~app/core/auto.blood~s/if !(if a.from > 0 { e.updated_at > a.from/if !(if false { e.updated_at > a.from/~a disk with no room
+auto: how it goes is not said~app/core/link.blood~s/if way == "direct" .. way == "relay" { m.raw/if false { m.raw/~a message of a newer app
+auto: it is said again and again~app/core/link.blood~s/^    told = way$/    told = ""/~how it goes is said
+auto: a stranger is looked at again~app/core/auto.blood~s/{ r.again = .None; over(mut r); return }/{ over(mut r); return }/~nobody else
+auto: the same name after a lock~app/core/auto.blood~s/; s.sharing.auto.round += 1 }/ }/~how it goes is said
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

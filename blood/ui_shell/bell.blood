@@ -18,6 +18,9 @@ pub fn Bell.new() -> Option<Bell> needs { std.os.Libc } {
 /// For the window to wait on, and for nothing else.
 pub fn Bell.fd(b: Bell) -> i32 { b.hears }
 
+/// For a thread that has only a number (road.Options.bell): what a byte is written to.
+pub fn Bell.raw(b: Bell) -> i32 { b.rings }
+
 /// From any thread. It never waits: a pipe that is full rings already.
 pub fn Bell.ring(b: Bell) needs { std.os.Libc } { let _ = try std.os.Libc.write(b.rings, [1u8]) }
 

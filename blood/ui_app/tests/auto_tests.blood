@@ -276,6 +276,7 @@ test "nobody else: a device of another vault is not spoken to, another vault's g
         for _ in 0..3 { t.a.turn(t.wire) }
         assert steps(t.a) == "" && frame(t, "conn${t.met}.guest.0") == ""
         t.pass(16)
+        assert frame(t, "done.conn${t.met}.Mac A") == "never"
         // The same devices, but another main vault here: told that there is nothing, and it keeps its saves.
         save(mut t.b, "fir.example", t.wire)
         let main = read(t.b, "main/vault.bin")
@@ -301,6 +302,37 @@ test "nobody else: a device of another vault is not spoken to, another vault's g
         t.meet("Mac A", "Phone B")
         t.pass(3)
         assert t.a.w.s.sharing.auto.runs.is_empty()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "how it goes is said by the one that dialled, when it changes; when a session is over, when to try again; a new round after a lock" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        assert frame(t, "auto.Mac A").starts_with("host guest ") 
+        let before = frame(t, "auto.Phone B")
+        app.adding_tests.lock(mut t.b, t.wire)
+        assert frame(t, "auto.Phone B") != before && frame(t, "auto.Phone B").starts_with("host guest ")
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert steps(t.b) == "kept " && t.b.w.s.sharing.auto.runs[0].told_way == ""
+        // The way of the network: only the guest says it, once for each change.
+        std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("way", std.bytes.of_str("relay")))
+        t.pass(2)
+        assert t.b.w.s.sharing.auto.runs[0].told_way == "relay" && t.a.w.s.sharing.auto.runs[0].told_way == ""
+        assert t.a.w.s.sharing.connected == [("Phone B", "relay")]
+        let sent = t.b.w.s.sharing.auto.runs[0].ch.sent
+        t.pass(3)
+        assert t.b.w.s.sharing.auto.runs[0].ch.sent == sent
+        t.a.w.send(.Lock)
+        t.rounds(3)
+        let id = "conn${t.met}"
+        assert steps(t.b) == "" && frame(t, "done.$id.Phone B") == "30" && frame(t, "done.$id.Mac A") == "never"
+        // Nothing came at all: a code may be on the screen there.
+        std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("met.Mac A", std.bytes.of_str("none guest\n")))
+        t.pass(12)
+        assert frame(t, "done.none.Mac A") == "5"
+        assert app.bracketed("Connected ()") == "Connected" && app.bracketed("Connected (local)") == "Connected (local)"
         t.end()
     } catch { e => why(e) } }
 }

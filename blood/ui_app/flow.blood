@@ -34,6 +34,8 @@ pub struct Flow {
     /// When a frame last came and went, and how many had: the link's `ping` and its end.
     heard: Mark = Mark {}
     spoke: Mark = Mark {}
+    /// How the link goes, as the other device was told last.
+    told_way: str = ""
     /// The core's initiator or responder.
     half: u64 = 0
     /// The vault an unlock is of, and the new device's while it is made.
@@ -279,8 +281,8 @@ fn App.keep_link(mut s: App) needs { app.link.Link } {
     if s.flow.heard.at == 0 || s.flow.heard.count != s.flow.ch.got { s.flow.heard = Mark { at: s.now, count: s.flow.ch.got } }
     if s.flow.spoke.at == 0 || s.flow.spoke.count != s.flow.ch.sent { s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } }
     if s.now >= s.flow.heard.at + LOST_AFTER { s.flow.end(); s.version_up(); return }
-    if s.now >= s.flow.spoke.at + PING_AFTER {
-        try { s.flow.ch.send(app.link.message("ping"))?; s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } } catch { _ => { s.flow.end(); s.version_up() } }
+    if s.now >= s.flow.spoke.at + PING_AFTER || s.flow.ch.turned(s.flow.told_way) {
+        try { s.flow.ch.ping(mut s.flow.told_way)?; s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } } catch { _ => { s.flow.end(); s.version_up() } }
     }
 }
 

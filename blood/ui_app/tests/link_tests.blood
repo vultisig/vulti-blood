@@ -147,6 +147,18 @@ test "a message of a newer app is passed over, inside and outside; one that is k
             let .Some(r) = move next else { assert false; return }
             assert r.t() == "roster" && guest.ch.got == 5
             assert guest.ch.next()?.is_none()
+            // Its ping says how the session goes, since the other side cannot know; what is on the wire, opened by the host.
+            let told = ""
+            for w in [("relay", "{\"t\":\"ping\",\"direct\":false}"), ("direct", "{\"t\":\"ping\",\"direct\":true}"), ("local", "{\"t\":\"ping\"}")] {
+                std.sync.Shared.with_mutex<app.device.Files, ()>(wire, |mut f: app.device.Files| f.set("way", std.bytes.of_str(w.0)))
+                assert guest.ch.turned(told) == (w.0 != "local")
+                let n = guest.ch.sent
+                guest.ch.ping(mut told)?
+                assert !guest.ch.turned(told)
+                let f = app.link.read(std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(wire, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get("${guest.ch.sid}.guest.$n") }) ?? [])?
+                let c = f.bytes("c")?
+                assert std.text.from_utf8_lossy(app.call.bytes(256, |mut out| mac.pairing.vb_mac_secure_session_open(host.ch.session, c, mut out))?) == w.1
+            }
         }
         host.end()
         guest.end()

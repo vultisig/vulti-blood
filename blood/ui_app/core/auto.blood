@@ -58,6 +58,10 @@ pub struct Run {
     heard: app.Mark = app.Mark {}
     spoke: app.Mark = app.Mark {}
     looked_at: u64 = 0
+    told_way: str = ""
+    linked: bool = false
+    /// Seconds until the other is tried anew, once this is over: none for one that is no device of this vault.
+    again: Option<u64> = .None
 
     // The log: what this side said it holds, whether the other reads `log_more`, and what that one holds.
     said: Option<Ids> = .None
@@ -110,6 +114,8 @@ pub struct Auto {
     /// What it holds of the log while it is locked, as last read; read again when that changed.
     held: Option<Vec<u8>> = .None
     held_open: bool = false
+    /// Another number after each lock and unlock.
+    round: u64 = 0
     last_seq: u64 = 0
     /// The last package for each device: its number and what was in it.
     packages: Vec<(u8, u64, Vec<u8>)> = []
@@ -180,18 +186,21 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
     let had = s.sharing.auto.synced_at
     let now_open = opened(s)
     // Locked or opened meanwhile: each side goes on in its new part, in new sessions.
-    for r in mut s.sharing.auto.runs { if r.open != now_open { bye(mut r) } }
-    if s.sharing.auto.held_open != now_open { s.sharing.auto.held_open = now_open; s.sharing.auto.held = .None }
+    for r in mut s.sharing.auto.runs { if r.open != now_open { app.link.Link.done(r.ch.sid, r.again); bye(mut r) } }
+    if s.sharing.auto.held_open != now_open { s.sharing.auto.held_open = now_open; s.sharing.auto.held = .None; s.sharing.auto.round += 1 }
     let there = !busy(s) && s.has_main && own(s).is_some()
     s.sharing.auto.on = there
-    app.link.Link.auto(there, [])
+    app.link.Link.auto(there, there, s.sharing.auto.round, false, [])
     while app.link.Link.met() is .Some(m) {
         // One that comes while a code is on the screen is let go: it is in no list of sessions.
         if there { s.sharing.auto.runs.push(begin(s, m.0, m.1, m.2)) }
     }
     for i in 0..s.sharing.auto.runs.len() {
         let r = std.mem.replace(mut s.sharing.auto.runs[i], new_run())
+        let sid = r.ch.sid.clone()
         r = one(mut s, move r)
+        // A session that is a link now goes on.
+        if r.step == .Over && !r.linked && !sid.is_empty() { app.link.Link.done(sid, r.again) }
         s.sharing.auto.runs[i] = move r
     }
     s.sharing.auto.runs.retain { r => r.step != .Over }
@@ -199,6 +208,9 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
     let to = connected(s)
     if to != s.sharing.connected { s.sharing.connected = to; s.version += 1 }
 }
+
+/// A session is being opened, or files go: the loop looks often then.
+pub fn moves(s: app.App) -> bool { for r in s.sharing.auto.runs { if r.step != .Kept || !r.going.is_empty() || r.coming.is_some() { return true } }; false }
 
 /// The app ends, or this device stops taking part.
 pub fn end_all(mut s: app.App) needs { app.link.Link } { for r in mut s.sharing.auto.runs { bye(mut r) }; s.sharing.auto.runs = [] }
@@ -216,6 +228,8 @@ fn begin(s: app.App, sid: str, host: bool, _dialled: u8) -> Run needs { app.devi
     r.open = opened(s)
     r.until = s.now + if host { STEP_IN } else { OFFER_IN }
     r.step = if host { .Hello } else { .Offer }
+    // Closed before its first word: a code is on the screen there (AutoSync.swift 2104).
+    r.again = if host { .None } else { .Some(5) }
     if host { try { offer(mut r)? } catch { app.call.Fault { .. } => over(mut r) } }
     r
 }
@@ -273,7 +287,9 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
             if m.t() != "offer" { fail app.pair.no("offer") }
             let x = app.pair.offer_of(qr)?
             // Always one of this vault's other devices, or nothing is said to it.
-            if x.purpose != SYNC || id_of(o, x.pin) == 0 { over(mut r); return }
+            if x.purpose != SYNC || id_of(o, x.pin) == 0 { r.again = .None; over(mut r); return }
+            // What ends it from here on, a refusal too, is looked at again in half a minute.
+            r.again = .Some(30)
             let (half, response) = app.pair.responder(qr, others(o))?
             r.half = half
             r.pin = x.pin.clone()
@@ -319,6 +335,7 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
 fn link(mut s: app.App, mut r: Run) needs { app.link.Link } {
     app.call.end(r.half)
     r.half = 0
+    r.linked = true
     s.attach(std.mem.replace(mut r.ch, app.link.Channel {}), r.peer, r.pin)
 }
 
@@ -414,7 +431,7 @@ fn kept(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, ap
     if r.heard.at == 0 || r.heard.count != r.ch.got { r.heard = app.Mark { at: s.now, count: r.ch.got } }
     if r.spoke.at == 0 || r.spoke.count != r.ch.sent { r.spoke = app.Mark { at: s.now, count: r.ch.sent } }
     if s.now >= r.heard.at + app.LOST_AFTER { over(mut r); return }
-    if s.now >= r.spoke.at + app.PING_AFTER { r.ch.send(app.link.message("ping"))? }
+    if s.now >= r.spoke.at + app.PING_AFTER || r.ch.turned(r.told_way) { r.ch.ping(mut r.told_way)? }
 }
 
 // ------------------------------------------------------ the log's records

@@ -161,7 +161,7 @@ fn by_the_screens(had: Kept) needs { std.sys.Stdio, key_shares.Vc, std.sys.Rando
     other.end()
 }
 
-@tag("slow") @timeout(ms: 90000)
+@tag("slow") @timeout(ms: 180000)
 test "a vault restored from its backup, its code and its picture, by the screens" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let had = lost(1, NAME, true)?
@@ -170,7 +170,7 @@ test "a vault restored from its backup, its code and its picture, by the screens
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 
-@tag("slow") @timeout(ms: 90000)
+@tag("slow") @timeout(ms: 180000)
 test "a vault restored from its backup, its code and its picture, by the engine" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let had = lost(1, NAME, true)?

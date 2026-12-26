@@ -127,13 +127,16 @@ fn inbox_corner(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.row("corner", ui.Box { h: .Fixed { pt: 50.0 }, align: .Start, justify: .End, pad: ui.Insets { left: 0.0, top: 6.0, right: 10.0, bottom: 0.0 } }) { mut v => inbox_button(s, mut v, 44.0, c.soft, c) }
 }
 
+/// While the way does not say how it goes nothing is said of it: no empty brackets.
+fn bracketed(t: str) -> str { t.replace(" ()", "").replace("()", "").replace("（）", "") }
+
 /// `UnsyncedLabel`: over the Get field, when the last automatic sync was, while nothing waits. Its place is always there.
 fn synced_line(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let a = s.sharing.auto
     let there = s.sharing.unsynced == 0 && !a.synced_said.is_empty()
     if !there && s.h < 500.0 { return }
     v.row("synced", ui.Box { h: .Fixed { pt: 24.0 }, align: .Center, justify: .Center }) { mut v =>
-        if there { app.look.hint(mut v, "t", "${s.words.with("Synced {0}", [a.synced_said.clone()])} (${s.t(a.synced_way)})", c) }
+        if there { app.look.hint(mut v, "t", bracketed("${s.words.with("Synced {0}", [a.synced_said.clone()])} (${if a.synced_way.is_empty() { "" } else { s.t(a.synced_way) }})"), c) }
     }
 }
 
@@ -161,7 +164,7 @@ fn draw_inbox(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 else {
                     inbox_card(mut v, c) { mut v => for k in 0..s.sharing.connected.len() {
                         let x = s.sharing.connected[k]
-                        let how = s.words.with("Connected ({0})", [s.t(x.1)])
+                        let how = bracketed(s.words.with("Connected ({0})", [if x.1.is_empty() { "" } else { s.t(x.1) }]))
                         if k > 0 { v.row("r$k", ui.Box { pad: ui.Insets.xy(16.0, 0.0) }) { mut v => app.look.rule(mut v, "in", c) } }
                         v.row_ix(k, ui.Box { min_h: 42.0, gap: 12.0, align: .Center, pad: ui.Insets.xy(16.0, 10.0) }) { mut v =>
                             app.look.symbol(mut v, "dot", "circle.fill", 8.0, c.primary)

@@ -45,3 +45,19 @@ pub fn keep(s: ui_shell.keychain.Store, h: Held, text: str) -> Option<str> needs
     if !h.may_keep || !is_whole(std.bytes.of_str(text)) { return .None }
     s.set(ACCOUNT, std.bytes.of_str(text)).error()
 }
+
+/// STAND-IN for the keychain, for a program of test vaults: a file in its folder, as its other keys are. Never a real vault's.
+pub layer Paper(move folder: str): ui_shell.keychain.Items needs { std.sys.Fs, std.os.Libc } {
+    fn copy(q: ui_shell.keychain.Query, mut into: std.bytes.Bytes) -> i32 {
+        let b = try { std.sys.Fs.read("$folder/${q.account}")? } catch { _ => return ui_shell.keychain.NOT_FOUND }
+        into.push_bytes(b)
+        b.zeroize()
+        ui_shell.keychain.OK
+    }
+    fn made_at(_q: ui_shell.keychain.Query) -> Option<f64> { .None }
+    fn add(q: ui_shell.keychain.Query, value: [u8], _access: ui_shell.keychain.Access) -> i32 { try { std.os.save_atomic("$folder/${q.account}", value)?; ui_shell.keychain.OK } catch { _ => ui_shell.keychain.LOCKED } }
+    fn update(_q: ui_shell.keychain.Query, _value: [u8]) -> i32 { ui_shell.keychain.NOT_FOUND }
+    fn remove(q: ui_shell.keychain.Query) -> i32 { try { std.os.unlink("$folder/${q.account}")?; ui_shell.keychain.OK } catch { _ => ui_shell.keychain.NOT_FOUND } }
+}
+/// The store of that program: not the Swift app's own name, so that a Mac's real item is never touched.
+pub fn test_store() -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: "org.vulti.blood.test" } }

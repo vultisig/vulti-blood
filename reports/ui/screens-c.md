@@ -26,7 +26,7 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 ## Automatic sync
 
 A session is a state machine of its own (`app.auto.Run`), one step for each message, looked at once in every round. Records from another device join the open vault, or lie beside it
-(`main/inbox.log`) until the next unlock. `Link` has two more calls, `auto` and `met`; nothing answers them but the tests' stand-in, so **no real connection exists yet**.
+(`main/inbox.log`) until the next unlock. `Link` has four calls for it, `auto`, `met`, `done` and `tried`, in the shape agreed with networking; nothing answers them but the tests' stand-in, so **no real connection exists yet**.
 
 Not there, in the order I would build it: the connections themselves (port 47824, `auto=1`, dialling); the addresses (`tc`, `tcs`); what one locked device passes on of a third (`asks`, `relay`, `uses`);
 the activity boxes; SSH asks over these sessions, and with them the two queues; members (with Sharing). A member's save that a locked Swift device brings is carried on, not taken in and not lost.
@@ -42,7 +42,7 @@ A session leaves out what is not built: a Swift device reads each of these as "n
 | Broken copies (`sharing-broken.sh`) | 61 of 61 caught, the whole list on `5a85b78a`. Two full runs that day found three lines that no test noticed: a banner too low, since the lines over the list scroll now (it has a test of its own); a limit of a sheet's width that `sheet` keeps itself (removed); and a second Lock in one turn, which cannot fail any more since Lock goes on when its last write is refused (281fc47f; removed) |
 | Layout | nothing clipped and nothing over anything at six window sizes, text 0.75 to 1.6. Frames were **not** compared with the Swift app's pictures |
 | Inbox and reminder | 4 tests, at the four window sizes and three zooms; 17 of 17 broken copies caught; two more screens in the screen reader's sweep, no fault |
-| Automatic sync | 10 tests (`auto_tests`, `beside_tests`): two and three devices in one program, each with its own disk and keys; strangers, another vault, silence, noise, a full disk, files whole and in pieces; 32 of 32 broken copies caught |
+| Automatic sync | 11 tests (`auto_tests`, `beside_tests`): two and three devices in one program, each with its own disk and keys; strangers, another vault, silence, noise, a full disk, files whole and in pieces; 36 of 36 broken copies caught |
 
 **The messages** are the Swift app's by reading: each `send` and `next` of Setup.swift, AddDevice.swift, EmergencyKey.swift and Unlock.swift, line by line. **No Swift device has answered one yet.** `reports/handoff/mac/ui/screens-c.md` asks the Mac for a record of what the Swift engines send, and `blood/ui_app/scripts/wire` lays this app's beside it.
 
@@ -53,11 +53,11 @@ A session leaves out what is not built: a Swift device reads each of these as "n
 - SSH asks between two devices go over a link alone. **A Swift device passes over them there:** it takes them over automatic sync's sessions (AutoSync.swift:3201); they are not sent over ours yet.
 - The activity record `device_added` is not written.
 - **The inbox:** the core's own test vectors aside, its files were not compared with some the Swift app wrote. `main/roster.json` and the files beside it have not been compared with some it wrote either. A member's name is not known before Sharing is here: the page says "their owner".
-- **How the link goes** ("Connected (local)"): `Link.way`, a new call of the seam. The stand-ins say "local"; `road.Road` has no such answer yet.
+- **How the link goes** ("Connected (local)"): the road says it, "" until it knows; then nothing is said of it. The side that dialled tells the other with its `ping`, as there.
 - Dates are in UTC, and "2 hours ago" is said in English alone, the day itself in other languages. `app.host` has the system's; not joined yet.
 - The CSV import's save and the merge of a restored backup run on the drawing thread. Not measured with a large vault.
 - File panels and the Trash still go by `app.device.Panels`, not `app.host`.
-- **The identity on the relay** (`core/net_identity.blood`): the Swift app's account and form (Tailcat.swift:338, 487), tested with a keychain in memory. The program for test vaults still keeps it as it keeps its other keys, in its test folder, and only at its end. **Before a real vault: `net_identity.read` before `Road.open`, `keep` in each round when `identity()` gives a text.** One difference: when the keychain does not answer at the start, the identity made for that run is not kept, so that it cannot take the place of one that is there. The Swift app would try to write its new one.
+- **The identity on the relay** (`core/net_identity.blood`): the Swift app's account and form (Tailcat.swift:338, 487). `main` reads it before the road opens, and the layer keeps a new one in the round it comes. **The program is for test vaults, so its store is a STAND-IN, a file in the test folder beside its other keys** (`net_identity.Paper`, under a service name of its own); with a real vault it is `ui_shell`'s keychain and the Swift app's service. One difference: when the keychain does not answer at the start, the identity made for that run is not kept, so that it cannot take the place of one that is there. The Swift app would try to write its new one.
 
 ## For the owner
 
