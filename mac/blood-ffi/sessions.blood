@@ -1,0 +1,667 @@
+// vulti-ffi's `SetupSession`, `ReshareSession`, the four last steps of a
+// reshare and `KeyShare.partial_unlock` (lib.rs), over blood/shares,
+// blood/seal's pq_share, blood/unlock and blood/sshroot's `root_context`. Glue:
+// which port's function is called, in which order, and vulti-ffi's own JSON
+// around their forms (`AnyDealing`, `Part3`, `Partial`, `Public`).
+//
+// The ORDER is the Rust's in two things. Random bytes: the dealing on P-384,
+// then `k`, then the dealing on Ed25519. Refusals: every share is read before
+// `k` is looked for, and `k` before a dealing is read.
+//
+// A call that has secrets does its work in a function that is never inlined,
+// and then overwrites the stack that used (blood/unlock's `cover_stack`, the
+// core's own way): shares are moved by value, and lay there after their end.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.sessions
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const OK: u8 = 0
+const MALFORMED: u8 = 1
+
+const THRESHOLD: u8 = 2
+const MEMBERS: [u8; 3] = [1, 2, 3]
+const TWO_DEVICE_MEMBERS: [u8; 3] = [1, 2, 4]
+
+/// What a call that draws random bytes asks for before it draws: the longest
+/// refusal is under 60.
+const ANY: u64 = 128
+
+/// `no_k`: "no share of k".
+@derive(Copy) struct NoK { device: u8 }
+
+/// Why a call is refused, out of a block that lends an object.
+@derive(Copy) enum Why { NoK { device: u8 }, Port { e: key_shares.Error } }
+
+fn refused(w: Why, mut out: [u8]) -> i32 {
+    match w {
+        .NoK { device } => mac.key.peer(device, "no share of k", mut out),
+        .Port { e } => mac.key.failed(e, mut out),
+    }
+}
+
+// ------------------------------------------------- a dealer's secret side
+
+/// `Dealer`. Its scalars are all in blocks of their own, wiped where they lie:
+/// moving or lending the object copies no secret.
+linear struct Dealer {
+    vault: key_shares.s384.Dealt
+    /// Its polynomial for `k`, or none.
+    k: Vec<seal.Poly>
+    sign: key_shares.sed.Dealt
+}
+
+fn Dealer.release(move d: Dealer) {
+    let Dealer { vault, k, sign } = move d
+    vault.release()
+    Vec.drain_with(move k) { move p => p.release() }
+    sign.release()
+}
+
+/// blood/seal asks for random bytes by a service of its own name.
+layer SealVc: seal.Vc needs { key_shares.Vc } {
+    fn entropy(mut buf: [u8]) -> i32 { key_shares.Vc.entropy(mut buf) }
+}
+
+fn of_seal(e: seal.Error) -> key_shares.Error {
+    match e {
+        .BadDeviceId => .BadDeviceId,
+        .BadThreshold => .BadThreshold,
+        .NoRandom => .NoRandom,
+        // No function that is called here says these.
+        .BadPoint | .Malformed | .Decrypt | .DeviceKey | .BadScalar | .Room => .BadScalar,
+    }
+}
+
+/// The same number, as the other port's type.
+fn from_seal(s: seal.Scalar) -> key_shares.p256.Scalar {
+    let x: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut x)
+    s.to_bytes(mut x)
+    // Cannot fail: it is below n.
+    try { key_shares.p256.Scalar.from_bytes(x)? } catch { _ => key_shares.p256.Scalar.zero() }
+}
+
+fn to_seal(s: key_shares.p256.Scalar) -> seal.Scalar {
+    let x: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut x)
+    s.to_bytes(mut x)
+    try { seal.Scalar.from_bytes(x)? } catch { _ => seal.Scalar.zero() }
+}
+
+/// A new `k` and its polynomial.
+fn new_k() -> seal.Poly needs { key_shares.Vc } fails { seal.Error } {
+    provide { SealVc } {
+        let k = seal.random_scalar()?
+        defer k.wipe()
+        seal.Poly.new(k, THRESHOLD)?
+    }
+}
+
+/// `SetupSession::make`, past its check of the id.
+fn setup_dealer(me: u8, context: [u8], deals_k: bool) -> Dealer needs { key_shares.Vc } fails { key_shares.Error } {
+    let vault = key_shares.s384.dkg_deal(me, THRESHOLD, context)?
+    errdefer vault.release()
+    let k = Vec.new_linear<seal.Poly>()
+    errdefer Vec.drain_with(move k) { move p => p.release() }
+    if deals_k { k.push_linear(try { new_k()? } catch { e => fail of_seal(e) }) }
+    let sign = key_shares.sed.dkg_deal(me, THRESHOLD, context)?
+    Dealer { vault: move vault, k: move k, sign: move sign }
+}
+
+/// `ReshareSession::new`.
+fn reshare_dealer(s: key_shares.s384.KeyShare, participants: [u8]) -> Dealer needs { key_shares.Vc } fails { key_shares.Error, NoK } {
+    let vault = key_shares.s384.reshare_deal(s, participants, THRESHOLD)?
+    errdefer vault.release()
+    let .Some(k_me) = s.pq_scalar() else { fail NoK { device: s.id } }
+    defer k_me.wipe()
+    let mine = to_seal(k_me)
+    defer mine.wipe()
+    let k = Vec.new_linear<seal.Poly>()
+    errdefer Vec.drain_with(move k) { move p => p.release() }
+    k.push_linear(try { provide { SealVc } { seal.Poly.reshare(s.id, mine, participants, THRESHOLD)? } } catch { e => fail of_seal(e) })
+    // A vault that has no signing root yet gets one here.
+    let sign = if s.has_root() { key_shares.sed.reshare_deal(s.root(), participants, THRESHOLD)? }
+        else { key_shares.sed.dkg_deal(s.id, THRESHOLD, root_context(s.public, participants))? }
+    Dealer { vault: move vault, k: move k, sign: move sign }
+}
+
+fn root_context(old: key_shares.s384.PublicShares, participants: [u8]) -> std.bytes.Bytes {
+    let short: [u8; 49] = [0; 49]
+    key_shares.c384.encode(old.group_public, mut short)
+    sshroot.root.root_context(short, old.epoch, participants)
+}
+
+/// `AnyDealing`, framed: not secret.
+fn Dealer.dealing_frame(d: Dealer) -> std.bytes.Bytes {
+    let v = d.vault.dealing.to_json()
+    let s = d.sign.dealing.to_json()
+    let b = std.bytes.Bytes.with_capacity(24 + v.len() + s.len())
+    b.push_byte(OK)
+    b.push_u32_le((15 + v.len() + s.len()).to_u32())
+    b.push_str("{\"v3\":")
+    b.push_bytes(v)
+    b.push_str(",\"sign\":")
+    b.push_bytes(s)
+    b.push_byte('}')
+    b
+}
+
+/// The most `Part3` and `Partial` take, with the frame around them.
+const PART: u64 = 40 + key_shares.c384.SCALAR_JSON + key_shares.c256.SCALAR_JSON + key_shares.ced.SCALAR_JSON
+const PARTIAL: u64 = 120 + 3 * key_shares.c384.POINT_JSON + key_shares.c384.SCALAR_JSON + key_shares.c256.SCALAR_JSON
+
+/// `Part3` for `to`. SECRET.
+fn Dealer.write_part(d: Dealer, to: u8, mut b: std.bytes.Bytes) fails { key_shares.Error } {
+    let x = d.vault.secret.share_for(to)?
+    defer x.wipe()
+    let s = d.sign.secret.share_for(to)?
+    defer s.wipe()
+    b.push_str("{\"x\":")
+    key_shares.c384.put_scalar_json(x, mut b)
+    for i in 0..d.k.len() {
+        let mine = try { d.k[i].share_for(to)? } catch { e => fail of_seal(e) }
+        defer mine.wipe()
+        let k = from_seal(mine)
+        defer k.wipe()
+        b.push_str(",\"k\":")
+        key_shares.c256.put_scalar_json(k, mut b)
+    }
+    b.push_str(",\"s\":")
+    key_shares.ced.put_scalar_json(s, mut b)
+    b.push_byte('}')
+}
+
+fn Dealer.part_for(d: Dealer, to: u8, mut b: std.bytes.Bytes) -> Result<(), key_shares.Error> { try d.write_part(to, mut b) }
+
+/// The answer of a `share_for`; `there`: what `part_for` gave, if there was a session.
+fn part_out(there: Option<Result<(), key_shares.Error>>, part: [u8], mut out: [u8]) -> i32 {
+    match there {
+        .Some(.Ok(_)) => framed(part, mut out),
+        .Some(.Err(e)) => mac.key.failed(e, mut out),
+        .None => mac.held.CLOSED,
+    }
+}
+
+/// u8 0 and the bytes, straight into `out`.
+fn framed(b: [u8], mut out: [u8]) -> i32 {
+    let n = b.len()
+    if out.len() < 5 + n { return TOO_SMALL }
+    out[0] = OK
+    std.bytes.store_u32_le_slice(mut out, 1, n.to_u32())
+    let _ = std.slice.copy_bytes(mut out[5..], b)
+    (5 + n).to_i32()
+}
+
+// ----------------------------------------------------- what others sent
+
+/// The next text of a frame, behind its length, lent; `at` goes past it.
+fn piece(frame: [u8], mut at: u64) -> Option<[u8]> from { frame } {
+    let from = at
+    let left = frame.len() - from
+    if left < 4 { return .None }
+    let n = std.bytes.load_u32_le(frame, from).to_u64()
+    if n > left - 4 { return .None }
+    at = from + 4 + n
+    .Some(frame[(from + 4)..(from + 4 + n)])
+}
+
+/// How many items a frame says it has, when each takes `least` bytes or more.
+fn count(frame: [u8], least: u64) -> Option<u64> {
+    if frame.len() < 4 { return .None }
+    let n = std.bytes.load_u32_le(frame, 0).to_u64()
+    if n > (frame.len() - 4) / least { .None } else { .Some(n) }
+}
+
+/// The texts of a `list<bytes>`, lent from the frame.
+fn texts_of(frame: [u8]) -> Option<Vec<[u8]>> from { frame } {
+    let n = count(frame, 4)?
+    let at: u64 = 4
+    let all: Vec<[u8]> = Vec.with_capacity(n)
+    for _ in 0..n { all.push(piece(frame, mut at)?) }
+    if at == frame.len() { .Some(all) } else { .None }
+}
+
+/// A `HashMap<u8, Vec<u8>>`: who sent it, and the text.
+struct Sent { from: Vec<u8>, texts: Vec<[u8]> }
+
+/// From a `list<PrivateShare>`. A device twice is no map: the frame is bad.
+fn sent_of(frame: [u8]) -> Option<Sent> from { frame } {
+    let n = count(frame, 5)?
+    let at: u64 = 4
+    let from: Vec<u8> = Vec.with_capacity(n)
+    let texts: Vec<[u8]> = Vec.with_capacity(n)
+    for _ in 0..n {
+        if at >= frame.len() { return .None }
+        let device = frame[at]
+        if key_shares.contains(from, device) { return .None }
+        at = at + 1
+        from.push(device)
+        texts.push(piece(frame, mut at)?)
+    }
+    if at == frame.len() { .Some(Sent { from, texts }) } else { .None }
+}
+
+/// What a `Part3` has beside `x`.
+@derive(Copy) struct Beside { device: u8, has_k: bool, k: key_shares.p256.Scalar, has_s: bool }
+
+/// The `Part3`s for this member, by who dealt them. Wiped by `release`.
+linear struct Parts { x: key_shares.s384.Shares, s: key_shares.sed.Shares, all: Vec<Beside> }
+
+fn Parts.release(move p: Parts) {
+    for i in 0..p.all.len() { p.all[i].k.wipe() }
+    let Parts { x, s, all: _ } = move p
+    x.release()
+    s.release()
+}
+
+const PART3: [str; 3] = ["x", "k", "s"]
+
+/// `parse_parts`.
+@inline(never)
+fn parts_of(sent: Sent) -> Parts fails { key_shares.Error } {
+    // At its full size, so that it leaves no copy by growing.
+    let p = Parts { x: key_shares.s384.Shares.new(), s: key_shares.sed.Shares.new(), all: Vec.with_capacity(sent.from.len()) }
+    errdefer p.release()
+    for i in 0..sent.from.len() { p.read(sent.from[i], sent.texts[i])? }
+    p
+}
+
+fn Parts.read(mut p: Parts, device: u8, text: [u8]) fails { key_shares.Error } {
+    let .Some(doc) = key_shares.sjson.Doc.parse(text, key_shares.sjson.Limits {}) else { fail .BadJson }
+    let m = key_shares.json.fields(doc.root(), PART3, 1)?
+    let x = key_shares.c384.scalar_of_json(key_shares.json.must(m[0])?, 2)?
+    defer x.wipe()
+    let b = Beside { device, has_k: false, k: key_shares.p256.Scalar.zero(), has_s: false }
+    defer b.k.wipe()
+    if m[1] is .Some(v) && !v.is_null() {
+        b.k = key_shares.c256.scalar_of_json(v, 2)?
+        b.has_k = true
+    }
+    if m[2] is .Some(v) && !v.is_null() {
+        let s = key_shares.ced.scalar_of_json(v, 2)?
+        defer s.wipe()
+        p.s.insert(device, s)
+        b.has_s = true
+    }
+    p.x.insert(device, x)
+    p.all.push(b)
+}
+
+/// The share of `k` that `device` dealt; the caller wipes it.
+fn Parts.k_from(p: Parts, device: u8) -> key_shares.p256.Scalar fails { NoK } {
+    for i in 0..p.all.len() { if p.all[i].device == device && p.all[i].has_k { return p.all[i].k } }
+    fail NoK { device }
+}
+
+/// `sign_parts`: whether every dealer sent a share of the signing root.
+fn Parts.all_signed(p: Parts, dealers: [u8]) -> bool {
+    for d in dealers {
+        let has = false
+        for i in 0..p.all.len() { if p.all[i].device == d { has = p.all[i].has_s } }
+        if !has { return false }
+    }
+    true
+}
+
+/// `dealings_of`: `signed` when every dealing has one for the signing root.
+struct Dealings { vault: Vec<key_shares.s384.Dealing>, sign: Vec<key_shares.sed.Dealing>, signed: bool }
+
+const WITH_SIGN: [str; 2] = ["v3", "sign"]
+
+fn dealings_of(texts: [[u8]]) -> Dealings fails { key_shares.Error } {
+    let d = Dealings { vault: Vec.with_capacity(texts.len()), sign: Vec.with_capacity(texts.len()), signed: true }
+    for i in 0..texts.len() {
+        let .Some(doc) = key_shares.sjson.Doc.parse(texts[i], key_shares.sjson.Limits {}) else { fail .BadJson }
+        let m = key_shares.json.fields(doc.root(), WITH_SIGN, 1)?
+        d.vault.push(key_shares.s384.Dealing.from_json(key_shares.json.must(m[0])?.raw())?)
+        if m[1] is .Some(v) && !v.is_null() { d.sign.push(key_shares.sed.Dealing.from_json(v.raw())?) } else { d.signed = false }
+    }
+    d
+}
+
+/// `Public`.
+struct Public { vault: key_shares.s384.PublicShares, root: Option<key_shares.sed.PublicShares> }
+
+fn public_of(text: [u8]) -> Public fails { key_shares.Error } {
+    let .Some(doc) = key_shares.sjson.Doc.parse(text, key_shares.sjson.Limits {}) else { fail .BadJson }
+    let m = key_shares.json.fields(doc.root(), WITH_SIGN, 1)?
+    let vault = key_shares.s384.PublicShares.from_json(key_shares.json.must(m[0])?.raw())?
+    let root: Option<key_shares.sed.PublicShares> = .None
+    if m[1] is .Some(v) && !v.is_null() { root = .Some(key_shares.sed.PublicShares.from_json(v.raw())?) }
+    Public { vault: move vault, root: move root }
+}
+
+// ----------------------------------------------------------- a new share
+
+// A new value takes what lies on the stack along with it, in its fields that
+// are not set, and a share's list for the root is freed with that in it. So each
+// step below is a function of its own, and the stack is overwritten between them.
+
+/// `pq_share::sum` of the part of every one of `dealers`.
+@inline(never)
+fn k_of(parts: Parts, dealers: [u8]) -> key_shares.p256.Scalar fails { NoK } {
+    let k = key_shares.p256.Scalar.zero()
+    errdefer k.wipe()
+    for d in dealers {
+        let part = parts.k_from(d)?
+        defer part.wipe()
+        k = k.add(part)
+    }
+    k
+}
+
+@inline(never)
+fn vault_set_up(me: u8, members: [u8], context: [u8], d: Dealings, parts: Parts) -> key_shares.s384.KeyShare fails { key_shares.Error } {
+    key_shares.s384.dkg_finalize(me, THRESHOLD, members, context, d.vault, parts.x)?
+}
+
+@inline(never)
+fn vault_reshared(me: u8, old: Public, participants: [u8], members: [u8], d: Dealings, parts: Parts) -> key_shares.s384.KeyShare fails { key_shares.Error } {
+    key_shares.s384.reshare_finalize(me, old.vault, participants, THRESHOLD, members, d.vault, parts.x)?
+}
+
+@inline(never)
+fn root_set_up(me: u8, dealers: [u8], members: [u8], context: [u8], d: Dealings, parts: Parts) -> key_shares.sed.KeyShare fails { key_shares.Error } {
+    key_shares.sed.dkg_finalize_from(me, THRESHOLD, dealers, members, context, d.sign, parts.s)?
+}
+
+@inline(never)
+fn root_reshared(me: u8, old: key_shares.sed.PublicShares, participants: [u8], members: [u8], d: Dealings, parts: Parts) -> key_shares.sed.KeyShare fails { key_shares.Error } {
+    key_shares.sed.reshare_finalize(me, old, participants, THRESHOLD, members, d.sign, parts.s)?
+}
+
+/// `SetupSession.finalize`, but for the dealt `k`.
+fn set_up(me: u8, members: [u8; 3], context: [u8], dealings: [[u8]], sent: Sent) -> key_shares.s384.KeyShare fails { key_shares.Error, NoK } {
+    let parts = parts_of(sent)?
+    defer parts.release()
+    let k = k_of(parts, [members[0]])?
+    defer k.wipe()
+    unlock.cover_stack()
+    let d = dealings_of(dealings)?
+    let share = vault_set_up(me, members, context, d, parts)?
+    if !(d.signed && parts.all_signed(members)) { return (move share).with_pq(k) }
+    // It has no root to blank yet.
+    errdefer share.release()
+    unlock.cover_stack()
+    let root = root_set_up(me, members, members, context, d, parts)?
+    unlock.cover_stack()
+    (move share).with_pq(k).with_sign(.Some(move root))
+}
+
+/// `finalize_reshare`.
+fn reshared(me: u8, old_public: [u8], participants: [u8], members: [u8], dealings: [[u8]], sent: Sent) -> key_shares.s384.KeyShare fails { key_shares.Error, NoK } {
+    let old = public_of(old_public)?
+    let parts = parts_of(sent)?
+    defer parts.release()
+    let k = k_of(parts, participants)?
+    defer k.wipe()
+    unlock.cover_stack()
+    let d = dealings_of(dealings)?
+    let share = vault_reshared(me, old, participants, members, d, parts)?
+    if !(d.signed && parts.all_signed(participants)) { return (move share).with_pq(k) }
+    errdefer share.release()
+    unlock.cover_stack()
+    let root = if old.root is .Some(r) { root_reshared(me, r, participants, members, d, parts)? }
+        else { root_set_up(me, participants, members, root_context(old.vault, participants), d, parts)? }
+    unlock.cover_stack()
+    (move share).with_pq(k).with_sign(.Some(move root))
+}
+
+// ---------------------------------------------------------------- setup
+
+/// `SetupSession`.
+pub linear struct Setup { priv me: u8, priv members: [u8; 3], priv context: Vec<u8>, priv dealer: Dealer }
+
+pub fn Setup.release(move s: Setup) {
+    let Setup { dealer, .. } = move s
+    dealer.release()
+}
+
+@inline(never)
+fn make(id: u64, context: [u8], members: [u8; 3], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    if id > 255 { return NONE }
+    if out.len() < ANY { return TOO_SMALL }
+    let me = id.to_u8()
+    if !key_shares.contains(members, me) { return mac.key.failed(.BadDeviceId, mut out) }
+    match try setup_dealer(me, context, me == members[0]) {
+        .Ok(dealer) => mac.held.hold<Setup>(Setup { me, members, context: context.to_vec(), dealer: move dealer }, |move s| s.release(), mut out),
+        .Err(e) => mac.key.failed(e, mut out),
+    }
+}
+
+@export("vb_mac_setup_session_new")
+pub fn vb_mac_setup_session_new(device_id: u64, context: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.Os, key_shares.System } { make(device_id, context, MEMBERS, mut out) }
+}
+
+@export("vb_mac_setup_session_two_devices")
+pub fn vb_mac_setup_session_two_devices(device_id: u64, context: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.Os, key_shares.System } { make(device_id, context, TWO_DEVICE_MEMBERS, mut out) }
+}
+
+@export("vb_mac_setup_session_one_device")
+pub fn vb_mac_setup_session_one_device(device_id: u64, context: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.Os, key_shares.System } { make(device_id, context, emergency.ONE_DEVICE_MEMBERS, mut out) }
+}
+
+@export("vb_mac_setup_session_members")
+pub fn vb_mac_setup_session_members(h: u64, mut out: [u8]) -> i32 {
+    let members: [u8; 3] = [0; 3]
+    if std.hot.try_with_box<Setup, bool>(h, |s| { members = s.members; true }).is_none() { return mac.held.CLOSED }
+    let b: Vec<u8> = [3, 0, 0, 0, members[0], members[1], members[2]]
+    mac.wire.put(b, mut out)
+}
+
+@export("vb_mac_setup_session_dealing")
+pub fn vb_mac_setup_session_dealing(h: u64, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    let there = std.hot.try_with_box<Setup, bool>(h, |s| { b = s.dealer.dealing_frame(); true })
+    if there.is_none() { mac.held.CLOSED } else { mac.wire.put(b, mut out) }
+}
+
+/// SECRET.
+@export("vb_mac_setup_session_share_for")
+pub fn vb_mac_setup_session_share_for(h: u64, recipient: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    setup_part(h, recipient, mut out)
+}
+
+@inline(never)
+fn setup_part(h: u64, recipient: u64, mut out: [u8]) -> i32 {
+    if recipient > 255 { return NONE }
+    let to = recipient.to_u8()
+    let b = std.bytes.Bytes.with_capacity(PART)
+    defer b.zeroize()
+    part_out(std.hot.try_with_box<Setup, Result<(), key_shares.Error>>(h, |s| s.dealer.part_for(to, mut b)), b, mut out)
+}
+
+/// The session stays as it is: the Rust's may be asked again too. What is
+/// needed of it is copied out first, so that nothing is worked out while it is lent.
+@export("vb_mac_setup_session_finalize")
+pub fn vb_mac_setup_session_finalize(h: u64, dealings: [u8], shares_for_me: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    setup_finish(h, dealings, shares_for_me, mut out)
+}
+
+@inline(never)
+fn setup_finish(h: u64, dealings: [u8], shares_for_me: [u8], mut out: [u8]) -> i32 {
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    let .Some(texts) = texts_of(dealings) else { return NONE }
+    let .Some(sent) = sent_of(shares_for_me) else { return NONE }
+    let me: u8 = 0
+    let members: [u8; 3] = [0; 3]
+    let context: Vec<u8> = []
+    let deals = false
+    let dealt = key_shares.p256.Scalar.zero()
+    defer dealt.wipe()
+    let there = std.hot.try_with_box<Setup, bool>(h, |s| {
+        me = s.me
+        members = s.members
+        context = s.context.clone()
+        for i in 0..s.dealer.k.len() {
+            let k = s.dealer.k[i].constant()
+            dealt = from_seal(k)
+            k.wipe()
+            deals = true
+        }
+        true
+    })
+    if there.is_none() { return mac.held.CLOSED }
+    try {
+        let share = set_up(me, members, context, texts, sent)?
+        let key = mac.key.Key.of(move share)
+        key.has_dealt = deals
+        key.dealt_k = dealt
+        mac.held.hold<mac.key.Key>(move key, |move k| k.release(), mut out)
+    } catch {
+        NoK { device } => refused(.NoK { device }, mut out),
+        e => mac.key.failed(e, mut out),
+    }
+}
+
+// -------------------------------------------------------------- reshare
+
+/// `ReshareSession`.
+pub linear struct Reshare { priv dealer: Dealer }
+
+pub fn Reshare.release(move r: Reshare) {
+    let Reshare { dealer } = move r
+    dealer.release()
+}
+
+/// The share is lent while the dealings are made.
+@export("vb_mac_reshare_session_new")
+pub fn vb_mac_reshare_session_new(h: u64, participants: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.Os, key_shares.System } { reshare_new(h, participants, mut out) }
+}
+
+@inline(never)
+fn reshare_new(h: u64, participants: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    if out.len() < ANY { return TOO_SMALL }
+    let made = lent(h, participants)
+    // The new object's slot takes what lies on the stack along with it: not the share that was lent.
+    unlock.cover_stack()
+    match move made {
+        .Some(.Ok(dealer)) => mac.held.hold<Reshare>(Reshare { dealer: move dealer }, |move r| r.release(), mut out),
+        .Some(.Err(w)) => refused(w, mut out),
+        .None => mac.held.CLOSED,
+    }
+}
+
+@inline(never)
+fn lent(h: u64, participants: [u8]) -> Option<Result<Dealer, Why>> needs { key_shares.Vc } {
+    std.hot.try_with_box<mac.key.Key, Result<Dealer, Why>>(h, |k| begun(k.share, participants))
+}
+
+fn begun(share: key_shares.s384.KeyShare, participants: [u8]) -> Result<Dealer, Why> needs { key_shares.Vc } {
+    try { .Ok(reshare_dealer(share, participants)?) } catch {
+        NoK { device } => .Err(.NoK { device }),
+        e => .Err(.Port { e }),
+    }
+}
+
+@export("vb_mac_reshare_session_dealing")
+pub fn vb_mac_reshare_session_dealing(h: u64, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    let there = std.hot.try_with_box<Reshare, bool>(h, |r| { b = r.dealer.dealing_frame(); true })
+    if there.is_none() { mac.held.CLOSED } else { mac.wire.put(b, mut out) }
+}
+
+/// SECRET.
+@export("vb_mac_reshare_session_share_for")
+pub fn vb_mac_reshare_session_share_for(h: u64, recipient: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    reshare_part(h, recipient, mut out)
+}
+
+@inline(never)
+fn reshare_part(h: u64, recipient: u64, mut out: [u8]) -> i32 {
+    if recipient > 255 { return NONE }
+    let to = recipient.to_u8()
+    let b = std.bytes.Bytes.with_capacity(PART)
+    defer b.zeroize()
+    part_out(std.hot.try_with_box<Reshare, Result<(), key_shares.Error>>(h, |r| r.dealer.part_for(to, mut b)), b, mut out)
+}
+
+@inline(never)
+fn finish(id: u64, old_public: [u8], participants: [u8], members: [u8], dealings: [u8], shares_for_me: [u8], mut out: [u8]) -> i32 {
+    if id > 255 { return NONE }
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    let .Some(texts) = texts_of(dealings) else { return NONE }
+    let .Some(sent) = sent_of(shares_for_me) else { return NONE }
+    try {
+        let share = reshared(id.to_u8(), old_public, participants, members, texts, sent)?
+        mac.held.hold<mac.key.Key>(mac.key.Key.of(move share), |move k| k.release(), mut out)
+    } catch {
+        NoK { device } => refused(.NoK { device }, mut out),
+        e => mac.key.failed(e, mut out),
+    }
+}
+
+@export("vb_mac_reshare_finalize")
+pub fn vb_mac_reshare_finalize(device_id: u64, old_public_shares: [u8], participants: [u8], dealings: [u8], shares_for_me: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    finish(device_id, old_public_shares, participants, MEMBERS, dealings, shares_for_me, mut out)
+}
+
+@export("vb_mac_new_keys_finalize")
+pub fn vb_mac_new_keys_finalize(device_id: u64, old_public_shares: [u8], participants: [u8], dealings: [u8], shares_for_me: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    finish(device_id, old_public_shares, participants, emergency.ONE_DEVICE_MEMBERS, dealings, shares_for_me, mut out)
+}
+
+@export("vb_mac_add_device_finalize")
+pub fn vb_mac_add_device_finalize(device_id: u64, old_public_shares: [u8], participants: [u8], dealings: [u8], shares_for_me: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    finish(device_id, old_public_shares, participants, TWO_DEVICE_MEMBERS, dealings, shares_for_me, mut out)
+}
+
+@export("vb_mac_emergency_finalize")
+pub fn vb_mac_emergency_finalize(device_id: u64, old_public_shares: [u8], participants: [u8], dealings: [u8], shares_for_me: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    finish(device_id, old_public_shares, participants, emergency.export_members(participants), dealings, shares_for_me, mut out)
+}
+
+// ----------------------------------------------------------- an unlock
+
+/// `KeyShare.partial_unlock`. SECRET: `Partial` has the member's share of `k`.
+@export("vb_mac_key_share_partial_unlock")
+pub fn vb_mac_key_share_partial_unlock(h: u64, challenge: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.Os, key_shares.System } { partial_of(h, challenge, mut out) }
+}
+
+@inline(never)
+fn partial_of(h: u64, challenge: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    if out.len() < PARTIAL { return TOO_SMALL }
+    let r = try { key_shares.c384.decode(challenge)? } catch { _ => return mac.key.refused(MALFORMED, "bad unlock challenge", mut out) }
+    let b = std.bytes.Bytes.with_capacity(PARTIAL)
+    defer b.zeroize()
+    let there = std.hot.try_with_box<mac.key.Key, Result<bool, key_shares.Error>>(h, |k| partial(k.share, r, mut b))
+    match there {
+        .Some(.Ok(true)) => framed(b, mut out),
+        .Some(.Ok(false)) => mac.key.refused(MALFORMED, "no share of k", mut out),
+        .Some(.Err(e)) => mac.key.failed(e, mut out),
+        .None => mac.held.CLOSED,
+    }
+}
+
+/// `Partial` into `b`; false when the share has none of `k`.
+fn partial(share: key_shares.s384.KeyShare, challenge: key_shares.c384.Public, mut b: std.bytes.Bytes) -> Result<bool, key_shares.Error> needs { key_shares.Vc } {
+    let v = match try unlock.u384.partial_unlock(share, challenge) { .Ok(p) => p, .Err(e) => return .Err(e) }
+    // Only now, as the Rust: the random bytes are drawn.
+    let .Some(k) = share.pq_scalar() else { return .Ok(false) }
+    defer k.wipe()
+    b.push_str("{\"v3\":")
+    v.put_json(mut b)
+    b.push_str(",\"k\":")
+    key_shares.c256.put_scalar_json(k, mut b)
+    b.push_byte('}')
+    .Ok(true)
+}

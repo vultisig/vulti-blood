@@ -14,7 +14,7 @@
 
 enum { ROOM = 1 << 20, LEN = 32 };
 /* The bytes of secret `s`, never stored whole but in a frame. */
-static uint8_t secret(int s, int i) { return "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"[(unsigned)((i + 1) * (i + 7) * (s * 2 + 5) + 11 * i * s) % 56]; }
+static uint8_t secret(int s, int i) { if (s >= 6) return "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[(unsigned)((i + 1) * (i + 7) * (s * 2 + 5) + 11 * i * s) % 32]; return "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"[(unsigned)((i + 1) * (i + 7) * (s * 2 + 5) + 11 * i * s) % 56]; }
 
 static void look(int s, const char *when) {
     static char line[512]; int heap = 0, stack = 0, freed_like = 0;
@@ -41,6 +41,8 @@ static void text(F *f, const char *s) { u32(f, strlen(s)); memcpy(f->p + f->n, s
 static void password(F *f, int s) { u32(f, LEN); for (int i = 0; i < LEN; i++) f->p[f->n++] = secret(s, i); }
 static void zeros(F *f, int n) { memset(f->p + f->n, 0, n); f->n += n; }
 static void wipe(void *p, size_t n) { volatile uint8_t *v = p; while (n--) *v++ = 0; }
+/* The secret as the key of a one-time code: base32's letters alone, as the library keeps them. */
+static void code_row(F *f, int s) { text(f, "t"); text(f, "https://bank.com/"); text(f, "me"); text(f, "pw"); text(f, ""); password(f, s); }
 static void row(F *f, int s) { text(f, "t"); text(f, "https://bank.com/"); text(f, "me"); password(f, s); text(f, ""); text(f, ""); }
 
 int main(void) {
@@ -84,6 +86,15 @@ int main(void) {
     n = vb_mac_plan_import_rows(a, cut.n, b, none.n, 1800000000, out, ROOM); wipe(a, cut.n);
     if (n != VB_NONE) return 1;
     look(4, "after the refusal");
+
+    puts("a plan from rows: the key of a one-time code");
+    F keys = {a, 0}; u32(&keys, 1); code_row(&keys, 6);
+    n = vb_mac_plan_import_rows(a, keys.n, b, none.n, 1800000000, out, ROOM); wipe(a, keys.n);
+    if (n != 9 || out[0]) { puts("no plan"); return 1; }
+    memcpy(&h, out + 1, 8);
+    look(6, "alive");
+    if (vb_mac_object_end(h, out, ROOM) != 1) return 1;
+    look(6, "ended");
 
     puts("a new login");
     F pw = {a, 0}; for (int i = 0; i < LEN; i++) a[pw.n++] = secret(5, i);

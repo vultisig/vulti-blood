@@ -13,7 +13,7 @@
 # --dirty takes the ports from the working tree: for work on them, never for a result.
 # On macOS: MACOSX_DEPLOYMENT_TARGET, 14.0 unless set. Never run there.
 set -eu
-here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
+here=$(cd "$(dirname "$0")" && pwd); root=${VB_ROOT:-$(cd "$here/../.." && pwd)}
 export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-14.0}
 modules="genpass totp usage health psl sites item idscan list_model password_import login_page
@@ -36,7 +36,7 @@ rm -rf "${out:?}/src/vulti_mac" "${out:?}/ports"
 mkdir "$out/ports"; : > "$out/libvulti_blood.a"
 from=$(for m in $modules; do echo "blood/$m"; done; for f in $files; do echo "blood/$f.blood"; done)
 if [ -n "$dirty" ]; then echo "build: from the working tree, NOT as committed"; (cd "$root" && tar -cf "$out/ports.tar" $from)
-else git -C "$root" archive -o "$out/ports.tar" HEAD $from; fi
+else git -C "$root" archive -o "$out/ports.tar" "${VB_REV:-HEAD}" $from; fi
 tar -xf "$out/ports.tar" -C "$out/ports"
 pkg=$out/src/vulti_mac
 mkdir -p "$pkg/mac"

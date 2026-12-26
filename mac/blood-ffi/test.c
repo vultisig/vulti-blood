@@ -19,10 +19,12 @@ int32_t vulti_blood_last_trap_code(void);
 
 /* In the place of the C library's: the random bytes of the case, and after
  * them bytes that no draw takes, so that asking for more is seen. */
-static const uint8_t *given; static size_t given_len; static unsigned asked;
+static const uint8_t *given; static size_t given_len; static unsigned asked, over;
 int getentropy(void *to, size_t n) {
     size_t k = n < given_len ? n : given_len;
-    memcpy(to, given, k); memset((uint8_t *)to + k, 0xff, n - k);
+    /* A damaged argument can make a call draw that drew nothing: refused bytes for ever would never end. */
+    if (k < n) over++;
+    memcpy(to, given, k); memset((uint8_t *)to + k, over > 1 ? 0x5a : 0xff, n - k);
     given += k; given_len -= k; asked++;
     return 0;
 }
@@ -69,13 +71,14 @@ static int run(void) {
         int32_t want = (int32_t)r32(&r);
         if (want >= 0) need(&r, want);
         cases[op]++;
-        given = random; given_len = rl; asked = 0;
+        given = random; given_len = rl; asked = over = 0;
         int32_t got = FN[op].call(a, n, x, out, ROOM);
         int makes = want == 9 && *r.p == 0 && PLACE(number(r.p + 1));
         int bad = got != want || (want > 0 && memcmp(out, r.p, makes ? 1 : want));
         if (makes && !bad) { objects[r.p[1]] = number(out + 1); bad = !number(out + 1); }
         /* The random bytes the Rust took, all of them and in their order. */
-        bad |= given_len != 0 || (asked > 0) != (rl > 0);
+        /* generate_password draws a block ahead and uses it in the Rust's order: it alone may ask for more. */
+        bad |= given_len != 0 || (over && strcmp(FN[op].name, "generate_password")) || (asked > 0) != (rl > 0);
         if (vulti_blood_last_trap_code()) { traps++; bad = 1; }
         if (want < 0) none[op]++;
 
@@ -96,7 +99,7 @@ static int run(void) {
             memcpy(copy, a[w], n[w]);
             size_t at = (turn >> 5) % n[w];
             if (turn >> 19 & 1) n[w] = at; else copy[at] ^= (uint8_t)(1 + (turn >> 9 & 254));
-            a[w] = copy; given = random; given_len = rl;
+            a[w] = copy; given = random; given_len = rl; over = 0;
             int32_t s = FN[op].call(a, n, x, out, ROOM);
             if (makes && s == 9 && !out[0]) { uint64_t h = number(out + 1); if (vb_mac_object_end(h, out, ROOM) != 1) bad = 1, wrong[op]++; }
             damaged[op]++; upset[op] += !(s > 0 || s == VB_NONE || (s == -3 && want == -3)) || vulti_blood_last_trap_code();

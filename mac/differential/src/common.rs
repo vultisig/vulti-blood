@@ -16,14 +16,21 @@ use vulti_ffi::*;
 
 pub static GIVEN: Mutex<(u64, Vec<u8>)> = Mutex::new((0, Vec::new()));
 
+/// What the next draws give, where a part says so: a zero, a chosen scalar. `None`: as ever.
+pub static FORCED: Mutex<std::collections::VecDeque<Option<Vec<u8>>>> = Mutex::new(std::collections::VecDeque::new());
+
 /// In the place of the C library's, for this program: what `OsRng` reads.
 #[no_mangle]
 pub unsafe extern "C" fn getrandom(buf: *mut u8, len: usize, _flags: u32) -> isize {
     let mut g = GIVEN.lock().unwrap();
+    let mut queue = FORCED.lock().unwrap();
+    // None is refused while some are chosen: each stays in its place.
+    let chosen = !queue.is_empty();
+    let forced = queue.pop_front().flatten();
     for i in 0..len {
         // One in 64 draws starts with bytes that no draw takes.
-        let refused = g.0 % 64 == 0;
-        let b = if refused { 0xff } else { mix(g.0 * 8 + i as u64) as u8 };
+        let refused = !chosen && g.0 % 64 == 0;
+        let b = if let Some(f) = &forced { f.get(i).copied().unwrap_or(0) } else if refused { 0xff } else { mix(g.0 * 8 + i as u64) as u8 };
         *buf.add(i) = b;
         g.1.push(b);
     }

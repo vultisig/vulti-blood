@@ -1,0 +1,133 @@
+# Setup, reshare and a device's part of an unlock (sessions.blood). `session`,
+# `current` and `share` are numbers of objects (held.blood); a result that is a
+# u64 is the number of a new one: end it with `objectEnd`.
+
+[types.PrivateShare]
+kind = "record"
+doc = "SECRET. One item of a `sharesForMe`: the device that dealt it, and what its `shareFor` gave. A device at most once."
+fields = [{ name = "device", type = "u8" }, { name = "share", type = "bytes" }]
+
+[[functions]]
+name = "setup_session_new"
+doc = "A new `SetupSession` of members 1, 2 and 3."
+params = [{ name = "device_id", type = "u8" }, { name = "context", type = "bytes" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "setup_session_two_devices"
+doc = "A new `SetupSession` of members 1, 2 and 4."
+params = [{ name = "device_id", type = "u8" }, { name = "context", type = "bytes" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "setup_session_one_device"
+doc = "A new `SetupSession` of members 1, 4 and 5."
+params = [{ name = "device_id", type = "u8" }, { name = "context", type = "bytes" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "setup_session_members"
+params = [{ name = "session", type = "u64" }]
+result = "bytes"
+
+[[functions]]
+name = "setup_session_dealing"
+params = [{ name = "session", type = "u64" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "setup_session_share_for"
+doc = "SECRET. Send only to `recipient`, encrypted."
+params = [{ name = "session", type = "u64" }, { name = "recipient", type = "u8" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "setup_session_finalize"
+doc = "A new `KeyShare`."
+params = [{ name = "session", type = "u64" }, { name = "dealings", type = "list<bytes>" }, { name = "shares_for_me", type = "list<PrivateShare>" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "reshare_session_new"
+doc = "A new `ReshareSession` of the `KeyShare` `current`."
+params = [{ name = "current", type = "u64" }, { name = "participants", type = "bytes" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "reshare_session_dealing"
+params = [{ name = "session", type = "u64" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "reshare_session_share_for"
+doc = "SECRET. Send only to `recipient`, encrypted."
+params = [{ name = "session", type = "u64" }, { name = "recipient", type = "u8" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "reshare_finalize"
+doc = "A new `KeyShare`, of members 1, 2 and 3."
+params = [
+  { name = "device_id", type = "u8" },
+  { name = "old_public_shares", type = "bytes" },
+  { name = "participants", type = "bytes" },
+  { name = "dealings", type = "list<bytes>" },
+  { name = "shares_for_me", type = "list<PrivateShare>" },
+]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "new_keys_finalize"
+doc = "A new `KeyShare`, of members 1, 4 and 5."
+params = [
+  { name = "device_id", type = "u8" },
+  { name = "old_public_shares", type = "bytes" },
+  { name = "participants", type = "bytes" },
+  { name = "dealings", type = "list<bytes>" },
+  { name = "shares_for_me", type = "list<PrivateShare>" },
+]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "add_device_finalize"
+doc = "A new `KeyShare`, of members 1, 2 and 4."
+params = [
+  { name = "device_id", type = "u8" },
+  { name = "old_public_shares", type = "bytes" },
+  { name = "participants", type = "bytes" },
+  { name = "dealings", type = "list<bytes>" },
+  { name = "shares_for_me", type = "list<PrivateShare>" },
+]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "emergency_finalize"
+doc = "A new `KeyShare`, of the participants and the emergency key."
+params = [
+  { name = "device_id", type = "u8" },
+  { name = "old_public_shares", type = "bytes" },
+  { name = "participants", type = "bytes" },
+  { name = "dealings", type = "list<bytes>" },
+  { name = "shares_for_me", type = "list<PrivateShare>" },
+]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "key_share_partial_unlock"
+doc = "SECRET: it has the member's share of k."
+params = [{ name = "share", type = "u64", c_name = "key" }, { name = "challenge", type = "bytes" }]
+result = "bytes"
+throws = "MacError"

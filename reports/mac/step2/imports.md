@@ -32,23 +32,18 @@ login that is kept and for no other row, as in the Rust.
 
 ## What is left in memory
 
-`mac/blood-ffi/residue.c` looks for 16 bytes in a row of made-up passwords in all writable memory, after wiping its own frames. Copies (the same on both back ends):
+`mac/blood-ffi/residue.c` looks for 16 bytes in a row of made-up passwords, and of the key of a one-time code, in all writable memory. With `blood/password_import` as it is since `af567f2f`, which
+wipes what the core wipes, both back ends:
 
 | | off the stack | on it |
 |---|---|---|
-| a plan from rows: alive | 2 | 0 |
-| after `toSave` | 3 | 0 |
-| **ended** | **1** | 0 |
-| a plan from a file: alive | 2 | 0 |
-| **wiped, then ended** | **0** | 0 |
-| **a file that is refused** | **2** | 0 |
-| rows whose frame is cut short | 0 | 0 |
-| a new login | 0 | 0 |
+| a plan, alive | 2 (one text, its two halves) | 0 |
+| **ended, or wiped** | **0** | 0 |
+| **a file that is refused; rows whose frame is cut short; a new login** | **0** | 0 |
 
-- **The object is wiped at its end.** What is left comes from inside `password_import`: the texts by which it tells duplicates apart and the cells of a file hold passwords and are freed as
-  they are. The Rust wipes both (`Key`, `Zeroizing`). The port is not changed for it (decision 11: wait for scrub).
-- Found by this and mended here: rows whose frame is cut short were dropped unwiped.
-- Not seen: copies in pieces, registers, the kernel. 16 bytes of a freed block that something else has written over do not count.
+- Before that a plan from rows left 1 copy after its end and a refused file 2: the port freed the keys it tells duplicates by, and a file's cells, as they were.
+- Two leaks were in `imports.blood` and are mended: rows whose frame is cut short, and the keys of one-time codes on the way to the plan. The second was found by reading; the search looks for it now.
+- Not seen: copies in pieces, registers, the kernel. After a trap nothing is wiped.
 
 ## For the owner
 

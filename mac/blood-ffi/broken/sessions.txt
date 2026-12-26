@@ -1,0 +1,28 @@
+# As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
+setup_session_new|mac/sessions.blood|s/make(device_id, context, MEMBERS,/make(device_id, context, TWO_DEVICE_MEMBERS,/
+# Device 2 deals k: other draws.
+setup_session_two_devices|mac/sessions.blood|s/me == members\[0\]/me == members[1]/
+setup_session_one_device|mac/sessions.blood|s/make(device_id, context, emergency.ONE_DEVICE_MEMBERS,/make(device_id, context, MEMBERS,/
+setup_session_members|mac/sessions.blood|s/0, members\[0\], members\[1\]/0, members[1], members[0]/
+setup_session_dealing|mac/sessions.blood|s/^    b.push_bytes(s)$/    b.push_bytes(v)/
+setup_session_share_for|mac/sessions.blood|s/d.sign.secret.share_for(to)?/d.sign.secret.share_for(d.sign.dealing.dealer)?/
+setup_session_finalize|mac/sessions.blood|s/k_of(parts, \[members\[0\]\])/k_of(parts, [members[1]])/
+# A member that sent no share of the root is not seen.
+setup_session_finalize|mac/sessions.blood|s/if !(d.signed \&\& parts.all_signed(members))/if !d.signed/
+# The dealings are read before the shares are asked for k.
+setup_session_finalize|mac/sessions.blood|s/^    let k = k_of(parts, \[members\[0\]\])?/    let _ = dealings_of(dealings)?\n&/
+reshare_session_new|mac/sessions.blood|s/let sign = if s.has_root() {/let sign = if s.has_root() \&\& s.id == 0 {/
+reshare_session_new|mac/sessions.blood|s/fail NoK { device: s.id }/fail NoK { device: 0 }/
+reshare_session_dealing|mac/sessions.blood|s/root_context(short, old.epoch, participants)/root_context(short, 0, participants)/
+reshare_session_share_for|mac/sessions.blood|s/let mine = to_seal(k_me)/let mine = seal.Scalar.zero()/
+reshare_finalize|mac/sessions.blood|s/old_public_shares, participants, MEMBERS,/old_public_shares, participants, TWO_DEVICE_MEMBERS,/
+new_keys_finalize|mac/sessions.blood|s/old_public_shares, participants, emergency.ONE_DEVICE_MEMBERS,/old_public_shares, participants, MEMBERS,/
+add_device_finalize|mac/sessions.blood|s/old_public_shares, participants, TWO_DEVICE_MEMBERS,/old_public_shares, participants, MEMBERS,/
+emergency_finalize|mac/sessions.blood|s/emergency.export_members(participants)/participants/
+emergency_finalize|mac/sessions.blood|s/if !(d.signed \&\& parts.all_signed(participants))/if !d.signed/
+# One part of k for the sum: the new share's own calls show it.
+key_share_to_bytes|mac/sessions.blood|s/k = k.add(part)/k = part/
+key_share_partial_unlock|mac/sessions.blood|s/^    v.put_json(mut b)/    v.id = 0\n&/
+key_share_partial_unlock|mac/sessions.blood|s/return .Ok(false)/return .Ok(true)/
+object_end|mac/objects.blood|s/|| mac.held.end<mac.sessions.Setup>.*/|| false/
+object_end|mac/objects.blood|s/|| mac.held.end<mac.sessions.Reshare>.*/|| false/

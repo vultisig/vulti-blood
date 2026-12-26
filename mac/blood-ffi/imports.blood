@@ -69,8 +69,10 @@ fn one_time_code(line: str, title: str, username: str) -> Option<totp.Totp> {
 fn login_of(e: vault.entry.Entry) -> password_import.Login {
     let secret = ""
     if e.totp is .Some(t) {
-        secret = t.secret.clone()
-        if from_secret(t.secret, "", "") is .Some(new) { secret = new.secret.clone() }
+        let kept = from_secret(t.secret, "", "")
+        secret = if kept is .Some(new) { new.secret.clone() } else { t.secret.clone() }
+        let one: Vec<Option<totp.Totp>> = [move kept]
+        wipe_totps(mut one)
     }
     password_import.Login {
         host: e.host.clone(), root: site_of(e.host), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone(), secret
@@ -90,20 +92,20 @@ fn logins_of(all: [vault.entry.Entry]) -> Vec<password_import.Login> {
     out
 }
 
-fn wipe_logins(mut all: Vec<password_import.Login>) {
-    for l in mut all {
-        std.text.zeroize(mut l.password)
-        std.text.zeroize(mut l.notes)
-        std.text.zeroize(mut l.secret)
-    }
-}
+fn wipe_logins(mut all: Vec<password_import.Login>) { password_import.wipe_logins(mut all) }
 
-fn wipe_rows(mut all: Vec<password_import.ImportRow>) {
-    for r in mut all {
-        std.text.zeroize(mut r.url)
-        std.text.zeroize(mut r.password)
-        std.text.zeroize(mut r.notes)
-        std.text.zeroize(mut r.otp)
+fn wipe_rows(mut all: Vec<password_import.ImportRow>) { password_import.wipe_rows(mut all) }
+
+fn wipe_answers(mut all: Vec<password_import.Answer>) { for a in mut all { a.wipe() } }
+
+fn wipe_totps(mut codes: Vec<Option<totp.Totp>>) {
+    for i in 0..codes.len() {
+        // An empty one in its place first, for a short text that lies in it.
+        let old = std.mem.replace(mut codes[i], .Some(totp.Totp { secret: "" }))
+        if move old is .Some(t) {
+            let t = move t
+            t.zeroize()
+        }
     }
 }
 
@@ -172,11 +174,16 @@ fn planned(rows: Vec<password_import.ImportRow>, existing: Vec<password_import.L
         }
         codes.push(move first)
         answers.push(password_import.Answer { root: site_of(asked.site), secrets })
+        // Its lines hold the codes' keys, and its page may hold a password.
+        asked.wipe()
     }
+    defer wipe_answers(mut answers)
     // The Rust draws an id for each login it keeps and for no other row: the
     // plan is made with blank ones, and they are drawn after it.
     let blank: Vec<u8> = Vec.filled(rows.len() * password_import.ID, 0)
     let p = password_import.plan(rows, answers, existing, now, blank)
+    defer p.wipe()
+    defer wipe_totps(mut codes)
     if file && p.entries.is_empty() && p.duplicates == 0 && p.repeated == 0 { return out_tag(EMPTY, mut out) }
     let all: Vec<vault.entry.Entry> = Vec.with_capacity(p.entries.len())
     for i in 0..p.entries.len() {
@@ -197,18 +204,6 @@ fn planned(rows: Vec<password_import.ImportRow>, existing: Vec<password_import.L
     let made = Import {
         new: all.len().to_u32(), duplicates: p.duplicates, repeated: p.repeated, unusable: p.unusable, no_passwords: file && p.no_passwords
         entries: .Some(all)
-    }
-    for e in mut p.entries {
-        std.text.zeroize(mut e.password)
-        std.text.zeroize(mut e.notes)
-        std.text.zeroize(mut e.page)
-    }
-    for i in 0..codes.len() {
-        let old = std.mem.replace(mut codes[i], .None)
-        if move old is .Some(t) {
-            let t = move t
-            t.zeroize()
-        }
     }
     mac.held.hold<Import>(move made, |move i| i.release(), mut out)
 }

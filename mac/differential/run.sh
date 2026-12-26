@@ -11,8 +11,11 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); ffi=$root/mac/blood-ffi
 scale=${1:-1}; [ $# -eq 0 ] || shift
 [ $# -gt 0 ] || set -- $(cd "$ffi/broken" && ls *.txt | sed 's/\.txt$//')
-t=$root/target/mac-diff gen=$root/target/mac-cases/release/vb-mac-cases jobs=${JOBS:-4}
-mkdir -p "$t"
+t=$root/target/mac-diff jobs=${JOBS:-4}
+# All of it on a copy: what is edited while this runs is not in it.
+rm -rf "${t:?}/copy"; mkdir -p "$t/copy"
+cp -r "$ffi" "$t/copy/blood-ffi"; cp "$root/target/mac-cases/release/vb-mac-cases" "$t/copy/"
+export VB_ROOT="$root" VB_REV=$(git -C "$root" rev-parse HEAD); ffi=$t/copy/blood-ffi gen=$t/copy/vb-mac-cases
 make() {   # make <folder> <build arguments ...>
     d=$1; shift; mkdir -p "$d"
     "$ffi/build.sh" "$@" -o "$d" > "$d/log" 2>&1 || { echo "BUILD FAILED $d"; tail -5 "$d/log"; return 1; }
