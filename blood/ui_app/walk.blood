@@ -137,6 +137,9 @@ pub fn Walk.press(mut w: Walk, text: str) -> str {
     w.draw()
     let .Some(n) = w.find(text) else { return "not there" }
     if n.flags & ui.DISABLED != 0 { return "disabled" }
+    // Into view first, as a person or a screen reader brings it: what a scroll area hides takes no press.
+    w.scene.input_with(mut w.s, .Reveal { id: ui.Id { bits: n.id } }, app.draw, on)
+    w.draw()
     w.scene.input_with(mut w.s, .Activate { id: ui.Id { bits: n.id } }, app.draw, on)
     ""
 }

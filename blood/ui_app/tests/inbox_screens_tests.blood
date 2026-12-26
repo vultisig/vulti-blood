@@ -1,0 +1,304 @@
+/// The Inbox by its screens: the tray, the page on the locked home and over the list, and the daily reminder.
+namespace app.inbox_screens_tests
+
+const T0: u64 = 1766700000
+const SECRET: str = "Test-1!amber lamp"
+const BOX: str = "main/inbox"
+
+fn login(site: str, user: str) -> vault.entry.Entry needs { std.sys.Random } fails { app.call.Fault } { app.core_tests.login(site, user, SECRET, "", T0)? }
+
+/// What the reminder was set to: "since when, when, the words"; and how often the person was asked.
+struct Bells { set: Vec<str> = [], asked: u64 = 0, came: u64 = 0, yes: bool = true }
+layer Bell(b: std.sync.Shared<std.sync.Mutex<Bells>>): app.host.Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 {
+        let j = move job
+        let notify = j is .AskToNotify
+        app.host.spent(move j)
+        std.sync.Shared.with_mutex<Bells, u64>(b, |mut x: Bells| -> u64 { if notify { x.asked += 1 }; x.came += 1; x.came })
+    }
+    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> {
+        if ticket == 0 { return .None }
+        std.sync.Shared.with_mutex<Bells, Option<ui_shell.jobs.Answer>>(b, |mut x: Bells| -> Option<ui_shell.jobs.Answer> { .Some(if x.yes { .Yes } else { .No }) })
+    }
+    fn leave(_ticket: u64) { }
+    fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
+    fn now(ask: app.host.Now) -> app.host.Said {
+        if ask is .Remind { oldest, now, body } {
+            let t = if oldest is .Some(o) { "$o $now $body" } else { "none" }
+            std.sync.Shared.with_mutex<Bells, ()>(b, |mut x: Bells| x.set.push(t.clone()))
+        }
+        .Yes
+    }
+}
+fn set(b: std.sync.Shared<std.sync.Mutex<Bells>>) -> Vec<str> { std.sync.Shared.with_mutex<Bells, Vec<str>>(b, |mut x: Bells| -> Vec<str> { std.mem.replace(mut x.set, []) }) }
+fn asked(b: std.sync.Shared<std.sync.Mutex<Bells>>) -> u64 { std.sync.Shared.with_mutex<Bells, u64>(b, |mut x: Bells| -> u64 { x.asked }) }
+
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn fits(mut w: app.walk.Walk) -> bool needs { std.sys.Stdio } { let t = app.layout.everywhere(mut w); if !t.is_empty() { std.sys.Stdio.eprintln(t) }; t.is_empty() }
+fn place(t: str, x: str) -> Option<u64> { try { .Some(t.find(x)?) } catch { _ => .None } }
+fn named(s: app.App, n: u64) -> str { for e in s.open.contents.entries { if e.host == "n$n.example" { return e.id.clone() } }; "" }
+/// The tray on the home, at every size: in the window, and over nothing that is told.
+fn corner_free(mut w: app.walk.Walk) -> bool needs { std.sys.Stdio } {
+    for (x, y) in app.layout.windows() {
+        for z in app.layout.zooms() {
+            app.layout.size(mut w, x / z, y / z)
+            let .Some(r) = app.layout.place(w, "Inbox, 4 pending") else { return false }
+            if r.x + r.w > x / z - 9.0 || r.w < 44.0 || r.h < 44.0 || r.y < 5.0 { return false }
+            for n in w.tree() {
+                if n.text.is_empty() || n.text == "Inbox, 4 pending" { continue }
+                if w.scene.rect_of(ui.Id { bits: n.id }) is .Some(o) { if o.x < r.x + r.w && r.x < o.x + o.w && o.y < r.y + r.h && r.y < o.y + o.h { std.sys.Stdio.eprintln("the tray lies on ${n.text} at $x by $y, $z"); return false } }
+            }
+        }
+    }
+    app.layout.size(mut w, 1000.0, 700.0)
+    true
+}
+/// The files of the saves, without their ending.
+fn saves() -> Vec<str> needs { app.device.Disk } { let out: Vec<str> = []; for n in app.device.Disk.names(BOX) { if n.ends_with(".bin") { out.push(n[0..n.len() - 4].clone()) } }; out }
+
+/// A home whose vault is locked.
+fn home() -> app.walk.Walk needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let o = app.keep_tests.open("blood test one")?
+    o.end()
+    let s = app.App.new(app.words.Words.english())
+    s.now = T0 + 100
+    s.load()
+    app.screens_tests.walk(move s)
+}
+
+/// Saves that wait, each written at its time: `(site, seconds after T0)`.
+fn put(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, site: str, after: u64) -> str needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let before = saves()
+    let _ = app.inbox.add(login(site, "ada")?, app.device.Keys.public(), T0 + after)?
+    for n in saves() { if !before.contains(n) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.written("$BOX/$n.bin", T0 + after)); return n.clone() } }
+    ""
+}
+
+test "the Inbox of a locked home: what waits, newest first, with no password; one check; every size; its own ways on" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let w = home()?
+            w.settle()
+            // Nothing waits: no check, and the page says so.
+            std.sync.Shared.with_mutex<app.device.Soft, ()>(b.keys, |mut k: app.device.Soft| { k.yes = false })
+            assert has(seen(mut w), "AXButton Inbox") && w.press("Inbox") == ""
+            w.settle()
+            let t = seen(mut w)
+            assert has(t, "AXHeading Inbox") && has(t, "AXHeading Recent Activity") && has(t, "AXHeading Pending Items") && has(t, "AXHeading Connection")
+            assert has(t, "AXStaticText Nothing pending.") && has(t, "AXStaticText No recent activity on your other devices.") && has(t, "AXStaticText Not connected.") && has(t, "AXStaticText Open Vulti on both devices.")
+            assert !t.contains("AXButton Unlock") && fits(mut w) && w.press("Done") == "" && w.s.sheet == .None && w.s.sharing.inbox.is_none()
+
+            let _ = put(b.files, "elm.example", 10)?
+            let edit = login("fir.example", "bob")?
+            edit.edit_of = .Some("bob")
+            let _ = app.inbox.add(edit, app.device.Keys.public(), T0 + 40)?
+            // One without its note, and one held for another device without a note that opens.
+            let bare = put(b.files, "gone.example", 30)?
+            app.device.Disk.remove("$BOX/$bare.note")
+            let held = put(b.files, "held.example", 20)?
+            let _ = app.device.Disk.write("$BOX/$held.note", [1, 2, 3])
+            let _ = app.device.Disk.write("$BOX/$held.meta", std.bytes.of_str("{\"carried\":true}"))
+            // Another vault's is none of them.
+            let _ = app.device.Disk.write("$BOX/OTHER.bin", std.bytes.of_str("12345678another vault's"))
+            w.s.todo.push(.Sharing { work: .Unsynced })
+            w.settle()
+            assert has(seen(mut w), "AXButton Inbox, 4 pending") && corner_free(mut w)
+            // The person says no: nothing opens, and it can be asked again.
+            assert w.press("Inbox, 4 pending") == ""
+            w.settle()
+            assert w.s.sheet == .None && w.s.sharing.inbox.is_none() && !w.s.sharing.inbox_opening
+            std.sync.Shared.with_mutex<app.device.Soft, ()>(b.keys, |mut k: app.device.Soft| { k.yes = true })
+            assert w.press("Inbox, 4 pending") == ""
+            w.settle()
+            let u = seen(mut w)
+            let lines = ["AXStaticText fir.example, bob, Edited, 1 minute ago", "AXStaticText Saved change, 1 minute ago", "AXStaticText Saved on another device, Not in the vault yet, Came 1 minute ago", "AXStaticText elm.example, ada, Added, 1 minute ago"]
+            let at: u64 = 0
+            for l in lines { let .Some(i) = place(u, "\n$l\n") else { std.sys.Stdio.eprintln("not there: $l$u"); assert false; return }; assert i >= at; at = i }
+            assert !u.contains(SECRET) && !u.contains("gone.example") && !u.contains("held.example")
+            assert has(u, "AXStaticText Not in your vault on this Mac yet.") && has(u, "AXStaticText Open the vault with your key to save them.") && !u.contains("Saved for")
+            assert has(u, "AXButton Unlock") && has(u, "AXButton Scan") && fits(mut w)
+
+            // One reaches the vault meanwhile: its row goes, with no check. One that is saved meanwhile is counted.
+            app.device.Disk.remove("$BOX/$bare.bin")
+            w.s.todo.push(.Sharing { work: .Unsynced })
+            w.settle()
+            assert !has(seen(mut w), "AXStaticText Saved change, 1 minute ago") && w.s.sharing.unsynced == 3
+            let _ = put(b.files, "oak.example", 50)?
+            w.s.todo.push(.Sharing { work: .Unsynced })
+            w.settle()
+            assert has(seen(mut w), "AXStaticText and 1 more") && fits(mut w)
+
+            // Escape leaves the home as it was.
+            w.s.sheet = .None
+            w.s.fields[app.GET].set("amb")
+            w.s.sheet = .Sharing { sheet: .Inbox }
+            w.send(.Cancel)
+            assert w.s.sheet == .None && w.s.sharing.inbox.is_none() && w.s.fields[app.GET].value == "amb"
+            w.s.fields[app.GET].set("")
+            for x in [("Unlock", "keyopen"), ("Scan", "scanning")] {
+                assert w.press("Inbox, 4 pending") == ""
+                w.settle()
+                w.s.main_one = true
+                assert w.s.sharing.inbox.is_some() && w.press(x.0) == "" && w.s.screen.kind() == x.1 && w.s.sharing.inbox.is_none() && w.s.sheet == .None
+                w.send(.Done)
+            }
+            // Left while the check is on: it does not open on another screen.
+            w.send(.Sharing { msg: .Inbox })
+            w.send(.Sharing { msg: .Inbox })
+            assert w.s.todo.len() == 1
+            w.send(.Scan)
+            w.settle()
+            assert w.s.sharing.inbox.is_none() && w.s.sheet == .None && !w.s.sharing.inbox_opening
+            // Messages that come out of turn do nothing.
+            for _ in 0..2 { w.send(.Sharing { msg: .InboxAll }); w.send(.Sharing { msg: .InboxUnlock }); w.send(.Sharing { msg: .InboxScan }); w.send(.Sharing { msg: .InboxDone }) }
+            assert w.s.screen == .Scanning
+            w.s.close()
+        }
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "one look opens fifty notes and counts the rest; the shared logins' saves are said to be their owner's" {
+    provide { std.sys.Host, std.os.Libc, key_shares.Os, key_shares.System } { try {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.device.Memory(b.files), app.device.Guarded(b.keys) } {
+            let o = app.keep_tests.open("blood test one")?
+            o.end()
+            let _ = put(b.files, "first.example", 1)?
+            for i in 0..50 { let _ = put(b.files, "s$i.example", 100 + i)? }
+            let .Some((rows, more)) = move app.inbox.opened("x") else { assert false; return }
+            assert rows.len() == 50 && more == 1 && rows[0].site == .Some("s49.example") && rows[49].site == .Some("s0.example")
+            // The same files in the shared logins' folder.
+            for n in app.device.Disk.names(BOX) { app.device.Disk.remove("$BOX/$n") }
+            let own = put(b.files, "own.example", 5)?
+            let theirs = put(b.files, "theirs.example", 6)?
+            for e in ["bin", "note"] { let _ = app.device.Disk.write("main/member/inbox/$theirs.$e", app.device.Disk.read("$BOX/$theirs.$e") ?? []); app.device.Disk.remove("$BOX/$theirs.$e") }
+            assert app.inbox.listed().len() == 1
+            let _ = app.device.Disk.write("main/member/vault.bin", app.device.Disk.read("main/vault.bin") ?? [])
+            let .Some((two, none)) = move app.inbox.opened("x") else { assert false; return }
+            assert two.len() == 2 && none == 0 && two[0].name == own && !two[0].shared && two[1].shared && two[1].site == .Some("theirs.example")
+            let s = app.App.new(app.words.Words.english())
+            assert s.pending_lines(false, true) == ["Saved for their owner.", "their owner gets them at their next unlock."] && s.pending_lines(true, true).len() == 4
+            assert s.pending_lines(true, false)[1] == "Unlock with one of your other devices to save them."
+            // A device that has somebody's logins is not reminded.
+            assert app.inbox.to_remind(app.inbox.listed()) == (0u64, 0u64)
+        }
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "the reminder: asked once, from the oldest save of this device's own, off by the setting, gone when nothing waits" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        let bells = std.sync.Shared.new_mutex<Bells>(Bells { yes: false })
+        defer std.sync.Shared.release_mutex<Bells>(move bells)
+        provide { Bell(bells), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let w = home()?
+            w.settle()
+            // At launch what was set before is taken back, and nobody is asked.
+            assert set(bells) == ["none"] && asked(bells) == 0
+            let _ = put(b.files, "elm.example", 30)?
+            let _ = put(b.files, "fir.example", 20)?
+            let held = put(b.files, "held.example", 5)?
+            let _ = app.device.Disk.write("$BOX/$held.meta", std.bytes.of_str("{\"carried\":true}"))
+            w.s.todo.push(.Sharing { work: .Unsynced })
+            w.settle()
+            let words = "2 passwords saved on this Mac haven't synced yet. Open Vulti near your other devices to sync them."
+            assert set(bells) == ["${T0 + 20} ${T0 + 100} $words"] && asked(bells) == 1 && !app.inbox.asked_to_remind()
+            // Nothing changed: nothing is set again, and nobody asked again while it runs.
+            w.s.todo.push(.Sharing { work: .Unsynced })
+            w.settle()
+            assert set(bells).is_empty() && asked(bells) == 1
+            // It could not be asked: the next run asks, and once there was an answer no other does.
+            std.sync.Shared.with_mutex<Bells, ()>(bells, |mut x: Bells| { x.yes = true })
+            for n in 0..2 {
+                let again = app.App.new(app.words.Words.english())
+                again.now = T0 + 100
+                again.load()
+                let v = app.screens_tests.walk(move again)
+                v.settle()
+                assert asked(bells) == 2 && app.inbox.asked_to_remind() && set(bells).len() == 2 - n
+                v.s.close()
+            }
+            // The switch in Settings.
+            w.s.sharing.reminded = .Some((2, T0 + 20))
+            w.send(.Sharing { msg: .Remind { on: false } })
+            w.settle()
+            assert set(bells) == ["none"] && !w.s.sharing.remind && !app.inbox.reminds() && app.device.Disk.read("main/remind-off").is_some()
+            w.send(.Sharing { msg: .Remind { on: true } })
+            w.settle()
+            assert set(bells).len() == 1 && w.s.sharing.remind && app.device.Disk.read("main/remind-off").is_none()
+            for n in saves() { app.device.Disk.remove("$BOX/$n.bin") }
+            w.s.todo.push(.Sharing { work: .Unsynced })
+            w.settle()
+            assert set(bells) == ["none"]
+            w.s.close()
+        }
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "the Inbox of an open vault: what the other devices used, by which, and the link; the setting; nothing waits" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = app.setup_screens_tests.files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        app.adding_tests.vault_of(mut a, mut b, mut c, 2, wire)
+        app.adding_tests.lock(mut a, wire)
+        app.adding_tests.lock(mut b, wire)
+        // Saved while it was locked: the tray counts it, and no more once it has joined.
+        provide { app.device.Memory(a.f), app.device.Guarded(a.k) } { let _ = app.inbox.add(login("gorse.example", "ada")?, app.device.Keys.public(), T0 + 5)? }
+        a.w.s.todo.push(.Sharing { work: .Unsynced })
+        a.turn(wire)
+        assert has(a.seen(), "AXButton Inbox, 1 pending")
+        assert app.adding_tests.unlock(mut a, mut b, wire) == "unlocked unlocked"
+        for _ in 0..4 { a.turn(wire); b.turn(wire) }
+        assert has(a.seen(), "AXButton Inbox") && a.w.s.sharing.unsynced == 0
+        for i in 0..8 { app.adding_tests.save(mut a, "n$i.example", T0 + 6 + i)? }
+        for _ in 0..4 { a.turn(wire); b.turn(wire) }
+        // As the devices' histories say it: 0 to 6 by the other one, 7 here, 2 by both and here the last, 6 long ago.
+        let me = a.w.s.open.stored.device
+        let other: u8 = if me == 1 { 2 } else { 1 }
+        let (theirs, mine) = ("", "")
+        a.w.s.open.contents.last_used = []
+        a.w.s.open.contents.usage = []
+        for n in 0..8 {
+            let i = named(a.w.s, n)
+            let at = if n == 6 { T0 - 31 * 86400 } else { T0 - 60 * (n + 1) }
+            a.w.s.open.contents.last_used.push((i.clone(), at))
+            if n != 7 { theirs.push("${if theirs.is_empty() { "" } else { "," }}\"$i\":[${if n == 2 { at - 30 } else { at }},5]") }
+            if n == 7 || n == 2 { mine.push("${if mine.is_empty() { "" } else { "," }}\"$i\":[$at]") }
+        }
+        a.w.s.open.contents.last_used.push(("gone", T0 - 1))
+        a.w.s.open.contents.usage = [(other, "{\"u\":{$theirs}}"), (me, "{\"u\":{$mine}}"), (9, "no table")]
+        a.w.s.open.contents.devices = [app.session.Seen { id: me, name: "Mac A", synced_at: T0, watermark: 0 }, app.session.Seen { id: other, name: "Phone B", synced_at: T0, watermark: 0 }]
+        a.now = T0
+        a.w.s.now = T0
+        assert a.w.press("Inbox") == ""
+        a.turn(wire)
+        let t = a.seen()
+        let name = "Phone B"
+        for n in [(0u64, "1 minute"), (1, "2 minutes"), (3, "4 minutes"), (4, "5 minutes"), (5, "6 minutes")] { assert has(t, "AXStaticText n${n.0}.example, x, Used on $name, ${n.1} ago") }
+        for n in [2u64, 6, 7] { assert !t.contains("AXStaticText n$n.example, x, Used") }
+        assert has(t, "AXStaticText Nothing pending. Everything is in your vault.") && has(t, "AXStaticText $name, Connected (local)") && !t.contains("AXButton Unlock") && !t.contains("more")
+        assert fits(mut a.w)
+        // Six: five, and the rest on a press.
+        let six = a.w.s.open.contents.last_used[2].0.clone()
+        a.w.s.open.contents.usage = [(other, "{\"u\":{$theirs}}")]
+        assert a.w.press("Done") == "" && a.w.press("Inbox") == ""
+        a.turn(wire)
+        assert !six.is_empty() && has(a.seen(), "AXButton Show 2 more") && a.w.press("Show 2 more") == ""
+        let all = a.seen()
+        // Nobody's history has the seventh: it is there without a device.
+        assert has(all, "AXStaticText n2.example, x, Used on $name, 3 minutes ago") && has(all, "AXStaticText n7.example, x, Used, 8 minutes ago") && !all.contains("Show ") && fits(mut a.w)
+        // Lock takes it off the screen.
+        a.w.send(.Lock)
+        a.turn(wire)
+        assert a.w.s.sheet == .None && a.w.s.sharing.inbox.is_none() && !a.seen().contains("n2.example")
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

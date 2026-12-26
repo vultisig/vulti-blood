@@ -12,7 +12,7 @@ const NAME: str = "blood test one"
 fn key_lines() -> str { let t = ""; for n in 0..40u64 { t.push("test key line $n of forty, no key at all\n") }; t }
 
 /// The screens, by name: whose they are and in which file.
-pub const SCREENS: [(str, str, str); 73] = [
+pub const SCREENS: [(str, str, str); 75] = [
     ("home", "A", "way_in"), ("home of a vault", "A", "way_in"), ("Get, one login", "A", "way_in"), ("Get, one login, revealed", "A", "way_in"), ("Get, several", "A", "way_in"), ("Get, one card", "A", "way_in")
     ("Choose your setup", "A", "way_in"), ("Add vault", "A", "way_in"), ("Add vault, typed", "A", "way_in"), ("Unlock vault", "A", "way_in"), ("no vault", "A", "way_in"), ("working", "A", "way_in"), ("scanning", "A", "way_in"), ("Open with your key", "A", "way_in")
     ("a passphrase", "A", "way_in"), ("a passphrase, typed", "A", "way_in"), ("the QR code", "A", "way_in"), ("a picture to choose", "A", "way_in"), ("the picture key", "A", "way_in"), ("check the QR code", "A", "way_in"), ("check the QR code's passphrase", "A", "way_in")
@@ -22,7 +22,7 @@ pub const SCREENS: [(str, str, str); 73] = [
     ("a card", "B", "items"), ("a card to edit", "B", "items"), ("an ID to edit", "B", "items"), ("a key of several lines", "B", "items"), ("a key of several lines, revealed", "B", "items"), ("a key of several lines to edit", "B", "items"), ("a network's code", "B", "items")
     ("the files", "B", "folders"), ("a folder", "B", "folders"), ("a new folder", "B", "folders"), ("Move to", "B", "folders"), ("a file", "B", "files"), ("a file to edit", "B", "files"), ("Import codes", "B", "import_codes"), ("Remove a passkey", "B", "passkeys"), ("Password health", "B", "health"), ("Activity", "B", "activity")
     ("Settings", "D", "settings"), ("Backup and export", "C", "backup"), ("Rename vault", "C", "devices"), ("Import passwords", "C", "backup"), ("Restore from a backup", "C", "restore")
-    ("a setup's code", "C", "joining"), ("joining", "C", "joining"), ("a new device's code", "C", "adding"), ("adding a device", "C", "adding"), ("SSH keys will stop", "C", "adding")
+    ("a setup's code", "C", "joining"), ("joining", "C", "joining"), ("a new device's code", "C", "adding"), ("adding a device", "C", "adding"), ("SSH keys will stop", "C", "adding"), ("the Inbox, locked", "C", "inbox"), ("the Inbox", "C", "inbox")
     ("an agent asks for access", "D", "d_agent"), ("an agent asks for a site", "D", "d_agent")
 ]
 
@@ -160,6 +160,11 @@ fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, app.de
         "a new device's code" => { w.s.sharing.adding.me = 1; w.s.sharing.adding.host = 1; w.s.sharing.adding.joined = [(1, "Mac A")]; w.s.screen = .Sharing { screen: .AddCode } }
         "adding a device" => w.s.screen = .Sharing { screen: .Adding }
         "SSH keys will stop" => w.s.screen = .Sharing { screen: .RootAsk }
+        "the Inbox, locked" | "the Inbox" => {
+            if name == "the Inbox, locked" { closed(mut w) }
+            w.s.sharing.inbox = .Some(app.Inbox { rows: [app.inbox.Row { site: .Some("elm.example"), username: "ada", kind: "add", at: T0 }], used: [app.inbox.Row { site: .Some("fir.example"), username: "bob", kind: "used", at: T0, by: "Phone B" }] })
+            w.s.sheet = .Sharing { sheet: .Inbox }
+        }
         "an agent asks for access" | "an agent asks for a site" => {
             let site = name.ends_with("site")
             let logins: Vec<app.system.AgentLogin> = []

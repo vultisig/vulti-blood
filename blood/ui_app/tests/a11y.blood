@@ -209,7 +209,7 @@ pub const STARTS: [(str, u64, str); 6] = [
 ]
 
 /// Sheets with a default button (`.confirmationAction`, `.defaultAction`): Return presses it, here with nothing left to fill in.
-pub const DEFAULTS: [(str, str); 4] = [("a login to edit", "VaultViews 1368"), ("a card to edit", "ItemViews 234"), ("a network's code", "ItemViews 974"), ("Import passwords", "ImportViews 64")]
+pub const DEFAULTS: [(str, str); 5] = [("a login to edit", "VaultViews 1368"), ("a card to edit", "ItemViews 234"), ("a network's code", "ItemViews 974"), ("Import passwords", "ImportViews 64"), ("the Inbox", "InboxViews 81")]
 
 /// The cursor where the Swift puts it. Ask before anything is pressed or typed.
 pub fn starts(w: app.walk.Walk, screen: str) -> Vec<str> {

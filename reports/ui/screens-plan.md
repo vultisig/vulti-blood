@@ -395,13 +395,13 @@ have no letter headings, and "Weak." is a sentence of its own. Its lock file, wh
 | 167 | Files follow the sync, with progress | not yet | all | files |
 | 168 | A device left behind by a key change is told so | part | all | the refusal, not the banner |
 
-### Inbox and reminders: 0 built, 0 in part, of 3
+### Inbox and reminders: 1 built, 2 in part, of 3
 
 | # | Feature | Now | Toolkit has | Waits for, or left |
 |---|---|---|---|---|
-| 169 | Inbox: what arrived, what waits, and the connections with their last try | not yet | all | the inbox; shell: notifications |
-| 170 | Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old) | not yet | all | the inbox; shell: notifications |
-| 171 | "Saved. Joins the vault at next unlock." and the row that waits | not yet | all | the inbox; shell: notifications |
+| 169 | Inbox: what arrived, what waits, and the connections with their last try | part | all | automatic sync: what arrived, the last try |
+| 170 | Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old) | built | all | |
+| 171 | "Saved. Joins the vault at next unlock." and the row that waits | part | all | the row is there; the line comes with the locked forms (34, 39) |
 
 ### Co-signers: 0 built, 0 in part, of 3
 

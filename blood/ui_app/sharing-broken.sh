@@ -73,6 +73,23 @@ link: the end of the app is not told~app/flow.blood~s/s.hang_up(if s.flow.turn =
 identity: an unread one is written over~app/core/net_identity.blood~s/.Unavailable { .. } => Held { may_keep: false }/.Unavailable { .. } => Held {}/~the relay's identity
 identity: a refused write is not told~app/core/net_identity.blood~s/^    s.set(ACCOUNT, std.bytes.of_str(text)).error()$/    let _ = s.set(ACCOUNT, std.bytes.of_str(text)); .None/~the relay's identity
 identity: half of one is kept~app/core/net_identity.blood~s/if !h.may_keep || !is_whole(std.bytes.of_str(text)) { return .None }/if !h.may_keep { return .None }/~the relay's identity
+inbox page: opened though the person said no~app/core/inbox.blood~s/^    if !app.device.Keys.person(reason) { return .None }$/    let _ = app.device.Keys.person(reason)/~the Inbox of a locked
+inbox page: the oldest are listed, the newest counted~app/core/inbox.blood~s/let x = all\[all.len() - 1 - i\]/let x = all[i]/~one look opens fifty
+inbox page: no end to the notes~app/core/inbox.blood~s/ || out.len() >= LISTED { continue }/ { continue }/~one look opens fifty
+inbox page: a shared login's save counts as the vault's~app/core/inbox.blood~s/y.shared = x.shared; //~one look opens fifty
+inbox page: a row stays after its save has joined~app/screens/inbox.blood~s/^        i.rows.retain { r => names.contains(r.name) }$//~the Inbox of a locked
+inbox page: Escape empties the home~app/groups/sharing.blood~s/{ app.close_inbox(mut s); return false }/app.close_inbox(mut s)/~the Inbox of a locked
+inbox page: it opens over another screen~app/screens/inbox.blood~s/ || !(s.screen == .Locked || s.screen == .Unlocked) { x.wipe/ { x.wipe/; s/if locked { .Run } else { .Vault }/.App/~the Inbox of a locked
+inbox page: this device's own uses are listed~app/core/inbox.blood~s/^        if device is .Some(d) { if d.0 == me { continue } }$//~the Inbox of an open
+inbox page: uses of any age~app/core/inbox.blood~s/let since = if now > REACH { now - REACH } else { 0 }/let since = 0u64/~the Inbox of an open
+inbox page: a history's first device wins~app/core/inbox.blood~s/if at > had { last.insert/if had == 0 { last.insert/~the Inbox of an open
+inbox page: the count stays after the unlock~app/groups/sharing.blood~s/^        s.count_unsynced()$//~the Inbox of an open
+reminder: what is held for others counts~app/core/inbox.blood~s/if i.carried || i.shared { continue }/if i.shared { continue }/~the reminder: asked once
+reminder: from the newest save~app/core/inbox.blood~s/i.when < oldest/i.when > oldest/~the reminder: asked once
+reminder: not taken back~app/screens/inbox.blood~s/if n > 0 { .Some(oldest.to_i64()) } else { .None }/.Some(oldest.to_i64())/~the reminder: asked once
+reminder: asked each time the app runs~app/groups/sharing.blood~s/if a is .Yes { app.inbox.now_asked(); /if a is .Yes { /~the reminder: asked once
+reminder: the switch does nothing~app/core/inbox.blood~s/if !reminds() || app.device/if app.device/~the reminder: asked once
+reminder: nothing at launch~app/work.blood~s/^    s.todo.push(.Sharing { work: .Unsynced })$//~the reminder: asked once
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

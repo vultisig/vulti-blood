@@ -11,8 +11,10 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 | 5, 6 A vault made on two or three devices | built, host and guest. Missing: "The picture on every device" after two; the key is offered as a code there |
 | 154-162 Devices | built: the list, Add device in a vault of one, two and three, by the other device or the emergency key; Replace device; a device left behind comes back; "SSH keys for two devices will stop working"; rename on one, two and three. Missing: "<host> will refresh its key" (`Repin`), the watch |
 | 163-168 Sync | the link after an unlock alone. Automatic sync: not begun |
-| 34, 39, 171 Saves while locked | `core/inbox.blood`: `add`, `take` at each unlock, `waiting`. No screen yet; group D's requests can use `add` |
-| 143-153 Sharing, 169, 170 Inbox page and reminder, 172-174 Co-signers | not begun. 174 needs Bluetooth and a watch |
+| 169 Inbox | built: the tray with its count on the locked home and over the list; the page with Recent Activity, Pending Items and Connection. Missing until automatic sync: what changed on the other devices, uses told to a locked device, the devices tried in vain with their last try, "Synced 10:24" on the locked home |
+| 170 The daily reminder | built: the switch in Settings, the one question, the times. The notification itself is `ui_shell.reminder`'s |
+| 34, 39, 171 Saves while locked | `core/inbox.blood`: `add`, `take` at each unlock. The row that waits is built. The line "Saved. Joins the vault at next unlock." comes with the locked forms (34, 39): whoever saves there calls `app.inbox.add`, then puts `.Sharing { work: .Unsynced }` on `todo` |
+| 143-153 Sharing, 172-174 Co-signers | not begun. 174 needs Bluetooth and a watch |
 | The way there (Bonjour, tailcat) | rows 2, 3, 4, 5, 7 and 10 of `reports/net/for-the-app.md` are in, over the stand-in: whom to seek, this device's address in the code, the sessions in use, a connection that is over, `ping` and silence, messages of a newer app. The layer over Bonjour and tailcat itself: not begun |
 
 ## How it is made
@@ -30,6 +32,7 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 | `walk.sh`, `pair.sh` | 487 good and the 3 known; 185 of 185 |
 | Broken copies (`sharing-broken.sh`) | 61 of 61 caught, the whole list on `5a85b78a`. Two full runs that day found three lines that no test noticed: a banner too low, since the lines over the list scroll now (it has a test of its own); a limit of a sheet's width that `sheet` keeps itself (removed); and a second Lock in one turn, which cannot fail any more since Lock goes on when its last write is refused (281fc47f; removed) |
 | Layout | nothing clipped and nothing over anything at six window sizes, text 0.75 to 1.6. Frames were **not** compared with the Swift app's pictures |
+| Inbox and reminder | 4 tests, at the four window sizes and three zooms; 17 of 17 broken copies caught; two more screens in the screen reader's sweep, no fault |
 
 **The messages** are the Swift app's by reading: each `send` and `next` of Setup.swift, AddDevice.swift, EmergencyKey.swift and Unlock.swift, line by line. **No Swift device has answered one yet.** `reports/handoff/mac/ui/screens-c.md` asks the Mac for a record of what the Swift engines send, and `blood/ui_app/scripts/wire` lays this app's beside it.
 
@@ -39,7 +42,8 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 - The window looks every 100 ms while it waits (row 9 of `reports/net/for-the-app.md`).
 - SSH asks between two devices go over the link that an unlock leaves open. **A Swift device passes over them there:** it takes them over automatic sync alone (AutoSync.swift:3201), which is not here yet.
 - The activity record `device_added` is not written.
-- **The inbox:** the core's own test vectors aside, its files were not compared with some the Swift app wrote. Two locked devices do not swap theirs yet, and `mine` in the Swift's `roster.json` is not kept: this app has no such file. `Disk.changed` says when a save was made; the reminder and the locked home's order do not use it yet.
+- **The inbox:** the core's own test vectors aside, its files were not compared with some the Swift app wrote. Two locked devices do not swap theirs yet, and `mine` in the Swift's `roster.json` is not kept: this app has no such file. A member's name is not known before Sharing is here: the page says "their owner".
+- **How the link goes** ("Connected (local)"): `Link.way`, a new call of the seam. The stand-ins say "local"; `road.Road` has no such answer yet.
 - Dates are in UTC, and "2 hours ago" is said in English alone, the day itself in other languages. `app.host` has the system's; not joined yet.
 - The CSV import's save and the merge of a restored backup run on the drawing thread. Not measured with a large vault.
 - File panels and the Trash still go by `app.device.Panels`, not `app.host`.

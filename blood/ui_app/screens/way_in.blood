@@ -48,6 +48,7 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         app.look.say(mut v, "version", s.system.about.version, app.look.SMALL - 1.0, ui.FACE_REGULAR, c.soft.with_alpha(0.7))
         v.describe_name(s.words.with("Version {0}", [s.system.about.version.clone()]))
     }
+    if s.has_main { inbox_corner(s, mut v, c) }
 }
 
 fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {

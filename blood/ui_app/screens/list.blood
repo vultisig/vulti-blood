@@ -22,6 +22,7 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             app.look.menu_icon(mut v, "sort", s.t("Sort"), "arrow.up.arrow.down", c.primary, .Menu { which: MENU_SORT })
             if s.shown.filter && s.sort != list_model.RETIRED { app.look.menu_icon(mut v, "kind", s.t("Show"), "line.3.horizontal.decrease.circle", c.primary, .Menu { which: MENU_KIND }) }
+            inbox_button(s, mut v, 28.0, c.primary, c)
             app.look.icon(mut v, "settings", s.t("Settings"), "gearshape", c.primary, .Settings)
             app.look.menu_icon(mut v, "add", s.t("Add"), "plus.circle.fill", c.primary, .Menu { which: MENU_ADD })
         }

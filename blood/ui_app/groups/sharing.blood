@@ -67,6 +67,19 @@ pub struct State {
     unrenamed: Vec<app.renaming.Renaming> = []
     /// Replace device: the lost one's name, while the emergency key is read (`replacing`).
     replacing: Option<str> = .None
+    // The Inbox (screens/inbox.blood).
+    /// How many saves wait for the vault; it stays when the vault locks.
+    unsynced: u64 = 0
+    inbox: Option<app.Inbox> = .None
+    /// It is being opened: the user check, and a use of the key for each note.
+    inbox_opening: bool = false
+    /// What the reminder was last set for (how many, since when), and whether the person is being asked.
+    reminded: Option<(u64, u64)> = .None
+    notify_asked: bool = false
+    /// "Remind me about unsynced passwords".
+    remind: bool = true
+    /// How the open link goes.
+    way: str = ""
 }
 
 @derive(Eq) pub enum Page {
@@ -81,6 +94,7 @@ pub struct State {
     CsvSaved
     /// Import passwords: what will be added.
     Import
+    Inbox
 }
 /// A screen in place of the home or the list. `kind` is the name the Swift app gives it.
 @derive(Eq) pub enum Screen {
@@ -121,10 +135,17 @@ pub enum Msg {
     /// "SSH keys for two devices will stop working": Continue. Cancel is `Done`.
     GoOn
     ReplaceCancel
+    // The Inbox: opened, closed, all of Recent Activity, and the home's own Unlock and Scan.
+    Inbox
+    InboxDone
+    InboxAll
+    InboxUnlock
+    InboxScan
+    Remind { on: bool }
 }
 
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn }
+pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Unsynced, Inbox, Remind { on: bool } }
 
 /// Work beside the window. It has all it needs in itself, and never the app's state.
 pub enum Job {
@@ -139,6 +160,8 @@ pub enum Job {
     Files { file: Vec<u8>, rest: app.backup.Rest, said: str }
     /// SECRET. A vault brought back and given new keys: `first` and `other` are the job's until its answer.
     Renew { restoring: Restoring, other: u64, now: u64 }
+    /// The notes of the saves that wait, after the user check. They go to the list of what was used elsewhere, `used`.
+    Inbox { reason: str, used: Vec<app.inbox.Row>, locked: bool }
 }
 
 pub enum Answer {
@@ -151,6 +174,8 @@ pub enum Answer {
     /// Refused: the restore as it was, to try again.
     NotRenewed { restoring: Restoring, fault: app.call.Fault }
     Failed { fault: app.call.Fault }
+    /// None: the person said no.
+    Inbox { inbox: Option<app.Inbox>, locked: bool }
 }
 
 pub fn Screen.kind(s: Screen) -> str { match s { .SetupCode { slot } => if slot == 0 { "showqr" } else { "setup$slot" }, .Joining { .. } | .Adding => "working", .AddCode => "showqr", .RootAsk => "rootlossask" } }
@@ -164,6 +189,7 @@ fn begin(mut s: app.App, move d: Do) {
 
 /// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.
 pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
+    if app.inbox_msg(mut s, m, mut c) { return }
     if m is .GoOn { if s.screen == (app.Screen.Sharing { screen: .RootAsk }) { s.todo.push(.Sharing { work: .GoOn }) }; return }
     if !s.open.there() {
         match move m {
@@ -193,7 +219,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .PickImport => { s.menu = 0; begin(mut s, .PickImport) }
         .Import => if s.sharing.plan is .Some(p) { if p.count > 0 && s.sharing.imported.is_none() { begin(mut s, .Import) } },
         .TrashImport => if s.sharing.plan.is_some() && s.sharing.imported.is_some() && !s.sharing.file_gone { begin(mut s, .TrashImport) },
-        .RestoreFile | .RestoreCancel | .GoOn => (),
+        .RestoreFile | .RestoreCancel | .GoOn | .Inbox | .InboxDone | .InboxAll | .InboxUnlock | .InboxScan | .Remind { .. } => (),
         .ReplaceCancel => if s.sharing.replacing.is_some() { s.stop(); s.rest() },
         .StillHave { id } => begin(mut s, .StillHave { id }),
         .Replace { id } => s.replace(id),
@@ -212,6 +238,8 @@ pub fn cancelled(mut s: app.App, t: Sheet) -> bool {
         .Import => { if s.sharing.busy { return false }; drop_plan(mut s) }
         .CsvSaved => { if s.sharing.busy { return false }; keep_csv(mut s) }
         .AskCsv => (),
+        // The locked home stays as it is under it, what is typed there too.
+        .Inbox => { app.close_inbox(mut s); return false }
     }
     true
 }
@@ -225,6 +253,12 @@ fn drop_plan(mut s: app.App) {
 pub fn unwritten() -> app.call.Fault { app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
 
 pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    match d {
+        .Unsynced => { s.count_unsynced(); return }
+        .Inbox => { s.open_inbox(); return }
+        .Remind { on } => { s.set_remind(on); return }
+        _ => ()
+    }
     // Ends here, unless a job is started that ends it when its answer lands.
     s.sharing.busy = false
     if d is .RestoreFile { s.restore_file(); return }
@@ -303,7 +337,7 @@ fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.K
             }
         }
         .TrashImport => if s.sharing.plan is .Some(p) { let gone = app.device.Panels.trash(p.path); s.sharing.file_gone = gone; if !gone { fail unwritten() } },
-        .RestoreFile | .GoOn => (),
+        .RestoreFile | .GoOn | .Unsynced | .Inbox | .Remind { .. } => (),
         .StillHave { id } => {
             // Only a device of this vault, whatever the message says.
             let there = false
@@ -346,6 +380,13 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
             .Planned { plan: app.bring.plan(name, path, d, t, now)? }
         }
         .Files { file, rest, said } => { let (n, cut) = app.backup.files_in(file, rest)?; .Files { n, cut, said } }
+        .Inbox { reason, used, locked } => {
+            let u = move used
+            match move app.inbox.opened(reason) {
+                .Some(got) => { let (rows, more) = move got; .Inbox { inbox: .Some(app.Inbox { rows: move rows, more, used: move u }), locked } }
+                .None => { for r in mut u { r.wipe() }; .Inbox { inbox: .None, locked } }
+            }
+        }
         .Renew { restoring, other, now } => {
             let r = move restoring
             defer app.call.end(other)
@@ -360,6 +401,7 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
 
 /// The answer of a job that is still wanted.
 pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    if a is .Inbox { .. } { if move a is .Inbox { inbox, locked } { s.inbox_opened(move inbox, locked) }; return }
     let auto = a is .Read { auto: true, .. }
     if !auto { s.sharing.busy = false }
     let done: Result<(), app.call.Fault> = try landed(mut s, move a)
@@ -398,6 +440,7 @@ fn landed(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Ke
             s.screen = .CheckKey { code: false }
         }
         .Failed { fault } => fail fault,
+        .Inbox { .. } => (),
     }
 }
 
@@ -411,6 +454,7 @@ pub fn drop_answer(move a: Answer) {
         .Planned { plan } => { let p = move plan; p.end() }
         .Renewed { alone, .. } => { let x = move alone; x.end() }
         .NotRenewed { restoring, .. } => { let r = move restoring; r.end() }
+        .Inbox { inbox, .. } => if move inbox is .Some(i) { let x = move i; x.wipe() }
         .Read { .. } | .Counted { .. } | .Files { .. } | .Failed { .. } => (),
     }
 }
@@ -427,18 +471,19 @@ pub const AUTO_AFTER: u64 = 3
 /// Lock, Delete vault, the end of the app.
 pub fn close(mut s: app.App) {
     drop_plan(mut s)
+    app.close_inbox(mut s)
     if move std.mem.replace(mut s.sharing.restoring, .None) is .Some(r) { let x = r; x.end() }
     // A run that is left is told so, or ends, in the next round: it stays till then.
     leave(mut s)
     let (left, finishing, unrenamed) = (std.mem.replace(mut s.sharing.left, []), std.mem.replace(mut s.sharing.finishing, []), std.mem.replace(mut s.sharing.unrenamed, []))
-    s.sharing = State { left: move left, finishing: move finishing, unrenamed: move unrenamed }
+    s.sharing = State { left: move left, finishing: move finishing, unrenamed: move unrenamed, unsynced: s.sharing.unsynced, reminded: s.sharing.reminded, notify_asked: s.sharing.notify_asked, remind: s.sharing.remind }
 }
 
 /// Back to the home screen (`App.stop`): a restore that is left goes. One whose vault
 /// was just saved still has its files to bring.
 pub fn stopped(mut s: app.App) {
     if move std.mem.replace(mut s.sharing.restoring, .None) is .Some(r) { let x = r; x.end() }
-    if !s.open.there() { s.sharing.after = []; s.sharing.busy = false }
+    if !s.open.there() { s.sharing.after = []; s.sharing.busy = false; s.sharing.inbox_opening = false }
     leave(mut s)
     s.sharing.replacing = .None
 }
@@ -451,12 +496,15 @@ fn leave(mut s: app.App) {
 }
 
 /// What the group does by itself, after each round of work.
-pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.device.Panels, key_shares.Vc } {
+pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.device.Panels, app.host.Host, key_shares.Vc } {
     s.poll_setup()
     s.poll_adding()
     s.poll_renaming()
     s.dress()
     app.link.Link.keep(s.sessions())
+    s.sharing.way = if s.flow.turn == .Linked { app.link.Link.way(s.flow.ch.sid) } else { "" }
+    // Delete vault took what waited for it as well.
+    if !s.has_main && s.sharing.unsynced > 0 { s.count_unsynced() }
     if !s.open.there() { return }
     if s.sharing.own_name.is_empty() {
         // Once for each unlock.
@@ -466,6 +514,7 @@ pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
         // What was saved while it was locked joins it now. What does not is there at the next unlock, and is said.
         let taken: Result<u64, app.call.Fault> = try app.inbox.take(mut s.open, s.now)
         match taken { .Ok(n) => if n > 0 { s.fill() }, .Err(e) => s.error = s.said(e) }
+        s.count_unsynced()
         s.lay_out()
         s.version += 1
     }
@@ -484,12 +533,15 @@ pub fn waits(s: app.App) -> bool { s.sharing.auto_at.is_some() || s.sharing.setu
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Backup => app.draw_backup(s, mut v, c), .Rename => app.draw_rename(s, mut v, c) } }
 pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) {
-    match t { .AskCsv => app.draw_ask_csv(s, mut v, c), .CsvSaved => app.draw_csv_saved(s, mut v, c), .Import => if s.sharing.plan is .Some(p) { app.draw_import(s, mut v, p, c) } }
+    match t { .AskCsv => app.draw_ask_csv(s, mut v, c), .CsvSaved => app.draw_csv_saved(s, mut v, c), .Import => if s.sharing.plan is .Some(p) { app.draw_import(s, mut v, p, c) }, .Inbox => app.draw_inbox(s, mut v, c) }
 }
 pub fn draw_screen(s: app.App, mut v: ui.View<app.Msg>, t: Screen, c: app.look.Ink) {
     v.key(.Escape, ui.Mods {}, .Done)
     match t { .SetupCode { slot } => app.draw_setup_code(s, mut v, slot, c), .Joining { title, hint } => app.draw_joining(s, mut v, title, hint, c), .AddCode => app.draw_add_code(s, mut v, c), .Adding => app.draw_adding(s, mut v, c), .RootAsk => app.draw_root_ask(s, mut v, c) }
 }
+
+/// Settings' first row, over every section.
+pub fn settings_first(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { app.settings_remind(s, mut v, c) }
 
 /// The group's rows in Settings.
 pub fn settings(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
@@ -502,11 +554,15 @@ pub fn draw_over_list(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { ap
 pub fn over_list(s: app.App) -> f32 { s.banners_height() }
 
 /// What the group asked the system for (`App.ask`), so that the answer finds its way.
-pub enum Wanted { Nothing }
+pub enum Wanted { Nothing, Notify }
 
 /// The answer to it. Its bytes are this function's to wipe.
-pub fn heard(mut _s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    match move w { .Nothing => app.host.wipe(move a) }
+pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    match move w {
+        .Nothing => app.host.wipe(move a)
+        // The person was asked, whatever the answer is; else it is asked again the next time the app runs.
+        .Notify => { if a is .Yes { app.inbox.now_asked(); s.sharing.reminded = .None; s.count_unsynced() }; app.host.wipe(move a) }
+    }
 }
 
 // What the main window gives each group (main.blood): each turn, and where the system tells something.
@@ -514,6 +570,9 @@ pub fn heard(mut _s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) need
 /// Declares what is the group's of the window: menus, drops, timers.
 pub fn shell<Win>(_s: app.App, mut _sh: ui.app.Shell<Win, app.Msg>) {  }
 /// What the system told: a file opened, a link, a drop. A link or a path is not for a log.
-pub fn heard_system(mut _s: app.App, _ev: ui.SystemEvent, mut _c: ui.Cmds<app.Msg>) { }
+pub fn heard_system(mut s: app.App, ev: ui.SystemEvent, mut _c: ui.Cmds<app.Msg>) {
+    // The app is asked for again: AutoFill may have saved something meanwhile.
+    if ev is .Reopen { .. } { s.todo.push(.Sharing { work: .Unsynced }) }
+}
 /// After the turn's work, with the window itself: pictures go in here.
 pub fn window(mut _s: app.App, mut _w: ui.Window) needs { ui.WindowHost } { }

@@ -11,7 +11,7 @@ const SECURE: u8 = 72
 const POPUP: u8 = 73
 const ITEM: u8 = 69
 
-pub const SPEC: [Want; 94] = [
+pub const SPEC: [Want; 98] = [
     // RootView.swift, the way in
     Want { screen: "home", role: BUTTON, name: "Scan", at: "RootView 744" },
     Want { screen: "home", role: BUTTON, name: "Add vault", at: "RootView 744" },
@@ -47,6 +47,10 @@ pub const SPEC: [Want; 94] = [
     Want { screen: "the list", role: POPUP, name: "Show", at: "VaultViews 593" },
     Want { screen: "the list", role: POPUP, name: "Add", at: "VaultViews 156" },
     Want { screen: "the list", role: BUTTON, name: "Inbox", at: "InboxViews 33" },
+    Want { screen: "home of a vault", role: BUTTON, name: "Inbox", at: "InboxViews 33" },
+    Want { screen: "the Inbox, locked", role: TEXT, name: "elm.example, ada, Added, {}", at: "InboxViews 161" },
+    Want { screen: "the Inbox", role: TEXT, name: "fir.example, bob, Used on Phone B, {}", at: "InboxViews 161" },
+    Want { screen: "the Inbox", role: BUTTON, name: "Done", at: "InboxViews 81" },
     Want { screen: "the list", role: BUTTON, name: "Settings", at: "VaultViews 600" },
     Want { screen: "the list", role: 12, name: "Passwords", state: ui.SELECTED, at: "VaultViews 2456" },
     Want { screen: "the list", role: 12, name: "Files", at: "VaultViews 2457" },

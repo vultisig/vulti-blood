@@ -1,7 +1,7 @@
 /// What `a11y_tests.blood` finds and is known: the screen, the fault. Made by `a11y.sh <ws> known`. Mend one, take its line out.
 namespace app.a11y
 
-pub const KNOWN: [(str, str); 53] = [
+pub const KNOWN: [(str, str); 52] = [
     ("home of a vault", "swift: pop-up button 'Add' is not there [RootView 824]")
     ("Get, several", "role: Tab stops at group '', which is nothing to press or type into")
     ("Get, one card", "swift: text '•••• 1111' is not there [RootView 1381]")
@@ -14,7 +14,6 @@ pub const KNOWN: [(str, str); 53] = [
     ("the picture key", "swift: button 'Choose another picture' is not there [EmergencyViews 275]")
     ("check the QR code's passphrase", "role: Tab stops at group '', which is nothing to press or type into")
     ("Emergency key", "role: Tab stops at group '', which is nothing to press or type into")
-    ("the list", "swift: button 'Inbox' is not there [InboxViews 33]")
     ("the list", "swift: button '{}Not linked{}' (Shows the code your other device scans to open) is a text with no hint here [VaultViews 616]")
     ("the list", "role: Tab stops at group '', which is nothing to press or type into")
     ("the list", "role: Tab stops at row '', which is nothing to press or type into")

@@ -1,0 +1,276 @@
+// The Inbox (InboxViews.swift, UnsyncedViews.swift): a tray at the top right of the home and of the list, with a count
+// while something waits; what was used on the other devices, what is not in this device's vault yet, and which devices
+// are connected now. And the daily reminder of what waits (UnsyncedReminder.swift).
+//
+// Not here until automatic sync is: what changed on the other devices (`news`), the devices that are tried in vain, and
+// "Synced 10:24" on the locked home.
+namespace app
+
+/// SECRET, as what is in the vault: sites and usernames.
+pub struct Inbox {
+    /// What waits, the newest first, and how many more there are.
+    rows: Vec<app.inbox.Row> = []
+    more: u64 = 0
+    used: Vec<app.inbox.Row> = []
+    all: bool = false
+}
+pub fn Inbox.wipe(mut i: Inbox) { for r in mut i.rows { r.wipe() }; for r in mut i.used { r.wipe() }; i = Inbox {} }
+
+pub fn close_inbox(mut s: App) {
+    if move std.mem.replace(mut s.sharing.inbox, .None) is .Some(i) { let x = move i; x.wipe() }
+    if s.sheet == (Sheet.Sharing { sheet: .Inbox }) { s.sheet = .None }
+}
+
+/// The Inbox's messages, locked or not. False: it is none of them.
+pub fn inbox_msg(mut s: App, m: app.sharing.Msg, mut c: ui.Cmds<Msg>) -> bool {
+    match m {
+        .Inbox => if (s.has_main || s.open.there()) && (s.screen == .Locked || s.screen == .Unlocked) && s.sheet == .None && !s.sharing.inbox_opening {
+            s.sharing.inbox_opening = true
+            s.todo.push(.Sharing { work: .Inbox })
+        }
+        .InboxDone => close_inbox(mut s)
+        .InboxAll => if move std.mem.replace(mut s.sharing.inbox, .None) is .Some(i) { let x = move i; x.all = true; s.sharing.inbox = .Some(move x) }
+        .InboxUnlock => if s.sharing.inbox.is_some() { close_inbox(mut s); turned(mut s, .AskUnlock, mut c) }
+        .InboxScan => if s.sharing.inbox.is_some() && !s.open.there() { close_inbox(mut s); turned(mut s, .Scan, mut c) }
+        .Remind { on } => s.todo.push(.Sharing { work: .Remind { on } })
+        _ => return false
+    }
+    true
+}
+
+/// `refreshUnsynced` and `remindAboutInbox`: what waits is counted again, an open Inbox drops the rows of what has joined
+/// the vault meanwhile, and the reminder follows. After each change of the inbox: whoever saves while it is locked puts
+/// `.Sharing { work: .Unsynced }` on `todo`.
+pub fn App.count_unsynced(mut s: App) needs { app.device.Disk, app.host.Host } {
+    let all = app.inbox.listed()
+    if s.sharing.unsynced != all.len() { s.sharing.unsynced = all.len(); s.version += 1 }
+    if move std.mem.replace(mut s.sharing.inbox, .None) is .Some(was) {
+        let i = move was
+        let names: Vec<str> = []
+        for x in all { names.push(x.name()) }
+        for r in mut i.rows { if !names.contains(r.name) { r.wipe() } }
+        i.rows.retain { r => names.contains(r.name) }
+        i.more = names.len() - i.rows.len()
+        s.sharing.inbox = .Some(move i)
+    }
+    s.sharing.remind = app.inbox.reminds()
+    let (n, oldest) = app.inbox.to_remind(all)
+    if n > 0 && !s.sharing.notify_asked && !app.inbox.asked_to_remind() {
+        s.sharing.notify_asked = true
+        s.ask(.App, .AskToNotify, .Sharing { wanted: .Notify })
+    }
+    if s.sharing.reminded == .Some((n, oldest)) { return }
+    s.sharing.reminded = .Some((n, oldest))
+    let body = s.words.count(n, "{0} passwords saved on this Mac haven't synced yet. Open Vulti near your other devices to sync them.", [])
+    let _ = app.host.Host.now(.Remind { oldest: if n > 0 { .Some(oldest.to_i64()) } else { .None }, now: s.now.to_i64(), body })
+}
+
+pub fn App.set_remind(mut s: App, on: bool) needs { app.device.Disk, app.host.Host } {
+    if !app.inbox.set_reminds(on) { s.error = s.t("Failed") }
+    s.count_unsynced()
+    s.version += 1
+}
+
+/// `showInbox`: one user check when there is a list to open, none to see only the connections.
+pub fn App.open_inbox(mut s: App) needs { app.device.Disk, app.host.Host } {
+    s.count_unsynced()
+    let locked = !s.open.there()
+    let used = if locked { [] } else { app.inbox.used_elsewhere(s.open.contents, s.open.stored.device, s.now) }
+    if s.sharing.unsynced == 0 { s.inbox_opened(.Some(Inbox { used: move used }), locked); return }
+    let _ = s.start(if locked { .Run } else { .Vault }, .Sharing { job: .Inbox { reason: s.t("Open your Inbox"), used: move used, locked } })
+}
+
+/// Only on the screen it was asked from.
+pub fn App.inbox_opened(mut s: App, move got: Option<Inbox>, locked: bool) {
+    s.sharing.inbox_opening = false
+    let .Some(i) = move got else { return }
+    let x = move i
+    if s.sheet != .None || locked == s.open.there() || !(s.screen == .Locked || s.screen == .Unlocked) { x.wipe(); return }
+    s.sharing.inbox = .Some(move x)
+    s.sheet = .Sharing { sheet: .Inbox }
+}
+
+// ---------------------------------------------------------------- the tray
+
+/// `InboxButton`, `side` wide and high.
+fn inbox_button(s: App, mut v: ui.View<Msg>, side: f32, ink: ui.Color, c: app.look.Ink) {
+    let n = s.sharing.unsynced
+    v.stack("inbox", ui.Box.fixed(side, side)) { mut v =>
+        let st = v.style(ui.Style { radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(ink.with_alpha(0.12)), pressed_bg: .Some(ink.with_alpha(0.2)) })
+        v.button_box("do", if n > 0 { s.words.with("Inbox, {0} pending", ["$n"]) } else { s.t("Inbox") }, .Fill, .Fill, st, .Sharing { msg: .Inbox })
+        v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.decorative()
+            app.look.symbol(mut v, "icon", if n > 0 { "tray.full" } else { "tray" }, side * 0.43, ink)
+        }
+        if n > 0 {
+            v.row("count", ui.Box { h: .Fill, align: .Start, justify: .End }) { mut v =>
+                v.decorative()
+                let bg = v.style(ui.Style { corners: .Capsule, bg: .Some(c.primary), color: .Some(c.on_primary), font: ui.Font.aligned(9.0, ui.FACE_BOLD, .Center), pad: ui.Insets.xy(4.0, 1.5) })
+                v.text_box("n", if n > 99 { "99+" } else { "$n" }, .Hug, .Hug, bg)
+            }
+        }
+    }
+}
+
+/// On the locked home: over it, at the top right (RootView.swift 944-954).
+fn inbox_corner(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    v.row("corner", ui.Box { h: .Fixed { pt: 50.0 }, align: .Start, justify: .End, pad: ui.Insets { left: 0.0, top: 6.0, right: 10.0, bottom: 0.0 } }) { mut v => inbox_button(s, mut v, 44.0, c.soft, c) }
+}
+
+// ---------------------------------------------------------------- the page
+
+const ACTIVITY_SHOWN: u64 = 5
+
+fn draw_inbox(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let .Some(i) = s.sharing.inbox else { return }
+    sheet(mut v, 420.0, c) { mut v =>
+        app.look.guide(mut v, s.t("Inbox"), "", c)
+        // 600 with its button, as there, or what the window has.
+        v.scroll("rows", ui.Box { h: .Fixed { pt: std.num.max(std.num.min(s.h - 32.0, 600.0) - 160.0, 120.0) }, gap: 22.0 }) { mut v =>
+            inbox_section(s, mut v, "used", "Recent Activity", c) { mut v =>
+                if i.used.is_empty() { inbox_note(mut v, s.t("No recent activity on your other devices."), c) }
+                else {
+                    let n = if i.all { i.used.len() } else { std.num.min(i.used.len(), ACTIVITY_SHOWN) }
+                    inbox_card(mut v, c) { mut v => for k in 0..n { inbox_row(s, mut v, k, i.used[k], true, c) } }
+                    if i.used.len() > n { v.row("more", ui.Box { justify: .Center }) { mut v => app.look.button(mut v, "b", s.words.with("Show {0} more", ["${i.used.len() - n}"]), .Link, true, c, .Sharing { msg: .InboxAll }) } }
+                }
+            }
+            inbox_section(s, mut v, "waits", "Pending Items", c) { mut v => inbox_pending(s, mut v, i, c) }
+            inbox_section(s, mut v, "link", "Connection", c) { mut v =>
+                if s.flow.turn == .Linked {
+                    let name = s.device_name(s.open.stored, s.flow.peer)
+                    let how = s.words.with("Connected ({0})", [s.t(s.sharing.way)])
+                    inbox_card(mut v, c) { mut v =>
+                        v.row("on", ui.Box { min_h: 42.0, gap: 12.0, align: .Center, pad: ui.Insets.xy(16.0, 10.0) }) { mut v =>
+                            app.look.symbol(mut v, "dot", "circle.fill", 8.0, c.primary)
+                            let f = app.look.font(app.look.CALLOUT, ui.FACE_REGULAR)
+                            app.look.say(mut v, "name", app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), s.wide(420.0) - 116.0 - v.measure_text(how, f)), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
+                            v.decorative()
+                            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+                            app.look.say(mut v, "how", how, app.look.CALLOUT, ui.FACE_REGULAR, c.soft)
+                            v.decorative()
+                        }
+                        v.describe(0, "$name, $how")
+                        v.describe_role(.Label)
+                    }
+                } else {
+                    inbox_note(mut v, s.t("Not connected."), c)
+                    app.look.hint(mut v, "open", s.t("Open Vulti on both devices."), c)
+                }
+            }
+        }
+        v.row("buttons", ui.Box { justify: .Center }) { mut v => say_button(s, mut v, "done", "Done", .Primary, true, c, .Sharing { msg: .InboxDone }) }
+        return_key(mut v, true, .Sharing { msg: .InboxDone })
+    }
+}
+
+@inline
+fn inbox_section(s: App, mut v: ui.View<Msg>, key: str, title: str, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
+    v.col(key, ui.Box { gap: 10.0 }) { mut v =>
+        v.row("title", ui.Box { pad: ui.Insets.xy(6.0, 0.0) }) { mut v => app.look.say(mut v, "t", s.t(title), app.look.BODY, ui.FACE_SEMIBOLD, c.text); v.describe_heading() }
+        body(mut v)
+    }
+}
+
+@inline
+fn inbox_card(mut v: ui.View<Msg>, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
+    v.col("card", ui.Box { style: v.style(ui.Style { bg: .Some(c.high), radius: 16.0 }) }) { mut v => body(mut v) }
+}
+
+fn inbox_note(mut v: ui.View<Msg>, text: str, c: app.look.Ink) {
+    v.row("note", ui.Box { style: v.style(ui.Style { bg: .Some(c.high), radius: 16.0, pad: ui.Insets.xy(16.0, 14.0) }) }) { mut v => app.look.wrap(mut v, "t", text, app.look.CALLOUT, c.soft) }
+}
+
+/// One list, because one thing saves all of it: an unlock with another device.
+fn inbox_pending(s: App, mut v: ui.View<Msg>, i: Inbox, c: app.look.Ink) {
+    let locked = !s.open.there()
+    if i.rows.is_empty() && i.more == 0 { inbox_note(mut v, s.t(if locked { "Nothing pending." } else { "Nothing pending. Everything is in your vault." }), c); return }
+    // By time, the vault's own and the shared logins' together.
+    let order: Vec<(u64, u64)> = []
+    let (own, shared) = (i.more > 0, false)
+    for k in 0..i.rows.len() { order.push((i.rows[k].at, k)); if i.rows[k].shared { shared = true } else { own = true } }
+    order.sort_by(|a: (u64, u64), b: (u64, u64)| b.0.cmp(a.0))
+    if !order.is_empty() { inbox_card(mut v, c) { mut v => for k in 0..order.len() { inbox_row(s, mut v, k, i.rows[order[k].1], false, c) } } }
+    if i.more > 0 { app.look.hint(mut v, "more", s.words.with(if i.rows.is_empty() { "{0} pending" } else { "and {0} more" }, ["${i.more}"]), c) }
+    v.col("lines", ui.Box { gap: 2.0, pad: ui.Insets.xy(6.0, 0.0) }) { mut v =>
+        let lines = s.pending_lines(own, shared)
+        for k in 0..lines.len() { app.look.hint(mut v, "l$k", lines[k], c) }
+    }
+    if locked && own {
+        v.row("leave", ui.Box { gap: 12.0, justify: .Center }) { mut v =>
+            say_button(s, mut v, "unlock", "Unlock", .Word, true, c, .Sharing { msg: .InboxUnlock })
+            say_button(s, mut v, "scan", "Scan", .Word, true, c, .Sharing { msg: .InboxScan })
+        }
+    }
+}
+
+/// `PendingText.lines`, on a Mac. Whose the shared logins are is known once Sharing is here: "their owner" till then.
+pub fn App.pending_lines(s: App, own: bool, shared: bool) -> Vec<str> {
+    let out: Vec<str> = []
+    if own {
+        out.push(s.t("Not in your vault on this Mac yet."))
+        out.push(s.t(if s.main_one { "Open the vault with your key to save them." } else { "Unlock with one of your other devices to save them." }))
+    }
+    if shared {
+        let from = s.t("their owner")
+        out.push(s.words.with("Saved for {0}.", [from.clone()]))
+        out.push(s.words.with("{0} gets them at their next unlock.", [from]))
+    }
+    out
+}
+
+/// `UnsyncedChange.title`
+fn App.inbox_title(s: App, r: app.inbox.Row) -> str {
+    if r.kind == "carried" {
+        let site = r.site.clone() ?? app.inbox.OTHER_DEVICE
+        return s.words.with("Saved on {0}", [if site == app.inbox.OTHER_DEVICE { s.t(site) } else { site }])
+    }
+    if r.site is .Some(t) { t.clone() } else { s.t("Saved change") }
+}
+
+/// `UnsyncedChange.what`
+fn App.inbox_what(s: App, r: app.inbox.Row) -> str {
+    match r.kind {
+        "add" => s.t("Added"), "edit" => s.t("Edited"), "retire" => s.t("Retire asked"), "passkey" => s.t("Passkey added"), "file" => s.t("File added")
+        "carried" => s.t("Not in the vault yet"), "review" => s.t("Waiting for review")
+        "used" => if r.by.is_empty() { s.t("Used") } else { s.words.with("Used on {0}", [r.by.clone()]) }
+        _ => s.t("Saved change")
+    }
+}
+
+/// `UnsyncedRow`. `quiet`: in the vault already, nothing waits.
+fn inbox_row(s: App, mut v: ui.View<Msg>, k: u64, r: app.inbox.Row, quiet: bool, c: app.look.Ink) {
+    if k > 0 { v.row("r$k", ui.Box { pad: ui.Insets.xy(16.0, 0.0) }) { mut v => app.look.rule(mut v, "in", c) } }
+    let title = s.inbox_title(r)
+    let what = if r.site.is_some() || r.kind == "carried" { s.inbox_what(r) } else { "" }
+    let ago = app.devices.ago(s.words, r.at, s.now)
+    let when = if r.kind == "carried" { s.words.with("Came {0}", [ago]) } else { ago }
+    // The panel's width less its own room and the row's. The right side is cut where the left would have no room.
+    let room = s.wide(420.0) - 40.0 - 32.0 - 12.0
+    let face = app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM)
+    let short = app.look.fit(mut v, what, face, room * 0.55)
+    let left = room - std.num.max(v.measure_text(short, face), v.measure_text(when, app.look.font(app.look.SMALL, ui.FACE_REGULAR))) - 2.0
+    v.row_ix(k, ui.Box { gap: 12.0, align: .Start, pad: ui.Insets.xy(16.0, 12.0) }) { mut v =>
+        v.col("a", ui.Box { gap: 2.0 }) { mut v =>
+            app.look.say(mut v, "site", app.look.fit(mut v, title, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), left), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
+            v.decorative()
+            if !r.username.is_empty() { app.look.say(mut v, "user", app.look.fit(mut v, r.username, app.look.font(app.look.CALLOUT, ui.FACE_REGULAR), left), app.look.CALLOUT, ui.FACE_REGULAR, c.soft); v.decorative() }
+        }
+        v.col("b", ui.Box { w: .Hug, gap: 2.0, align: .End }) { mut v =>
+            if !short.is_empty() { app.look.say(mut v, "what", short, app.look.CALLOUT, ui.FACE_MEDIUM, if quiet { c.soft } else { c.review }); v.decorative() }
+            app.look.say(mut v, "when", when, app.look.SMALL, ui.FACE_REGULAR, c.soft)
+            v.decorative()
+        }
+    }
+    let said = title
+    for t in [r.username.clone(), what, when] { if !t.is_empty() { said.push(", $t") } }
+    v.describe(0, said)
+    v.describe_role(.Label)
+}
+
+// ------------------------------------------------------------ in Settings
+
+/// On this device only, not in the vault.
+fn settings_remind(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    app.look.section(mut v, "remind", "", c) { mut v => toggle(s, mut v, "on", s.t("Remind me about unsynced passwords"), s.sharing.remind, .Sharing { msg: .Remind { on: !s.sharing.remind } }) }
+}

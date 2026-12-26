@@ -17,6 +17,8 @@ pub service Link {
     fn dial(sid: str, address: str);
     /// No frame of the other side will come any more, but for those already here.
     fn over(sid: str) -> bool;
+    /// How the session goes now, for the Inbox: "local", "direct" or "relay" (`ByteStream.routeName`).
+    fn way(sid: str) -> str;
     /// The sessions still in use, after each round; true: its `hello` is waited for. Any other is hung up,
     /// once what was sent has gone.
     fn keep(all: [(str, bool)]);
@@ -39,6 +41,7 @@ pub layer Shelf(move root: str, move called: str): Link needs { std.sys.Fs, std.
     fn address() -> Option<str> { .Some("") }
     fn dial(sid: str, address: str) { let _ = sid.len() + address.len() }
     fn over(sid: str) -> bool { sid.is_empty() }
+    fn way(_sid: str) -> str { "local" }
     fn keep(all: [(str, bool)]) { let _ = all.len() }
 }
 
@@ -60,6 +63,7 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
     }
     fn dial(sid: str, address: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("dial.$sid", std.bytes.of_str(address))) }
     fn over(sid: str) -> bool { std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { f.get("over.$sid").is_some() }) }
+    fn way(_sid: str) -> str { "local" }
     fn keep(all: [(str, bool)]) {
         let t = ""
         for x in all { t.push("${x.0} ${if x.1 { "waits" } else { "on" }}\n") }

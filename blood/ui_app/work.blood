@@ -31,6 +31,7 @@ pub fn App.load(mut s: App) needs { app.device.Disk } {
     s.has_main = app.stored.has_main()
     s.main_one = app.stored.main_one_device()
     s.rest()
+    s.todo.push(.Sharing { work: .Unsynced })
 }
 
 /// Everything a turn left to do, and what has come from another device.

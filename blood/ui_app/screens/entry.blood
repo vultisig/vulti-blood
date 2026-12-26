@@ -233,6 +233,7 @@ fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if s.screen != .Unlocked {
             if s.screen != .Locked { v.key(.Escape, ui.Mods {}, .Done) }
             draw_way_in(s, mut v, c)
+            if s.screen == .Locked { draw_sheet(s, mut v, c) }
             return
         }
         v.key(.Char { ch: 102 }, ui.Mods { cmd: true }, .Find)

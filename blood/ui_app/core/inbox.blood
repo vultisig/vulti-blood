@@ -47,8 +47,8 @@ fn new_name() -> str needs { key_shares.Vc } fails { app.call.Fault } {
     "${h[0..8]}-${h[8..12]}-${h[12..16]}-${h[16..20]}-${h[20..32]}"
 }
 
-/// `SharedContainer.note`: what is said of a save, never its password. `u8`s as the core takes them. The caller wipes it.
-fn note_of(e: vault.entry.Entry, now: u64) -> std.bytes.Bytes {
+/// `SharedContainer.note`: site, username and kind of an entry, never its password. The caller wipes the first two.
+fn said_of(e: vault.entry.Entry) -> (str, str, str) {
     let (site, username, kind) = ("", "", "")
     let changed = if e.edit_of.is_some() { "edit" } else { "add" }
     if e.file is .Some(f) { site = f.label.clone(); username = f.name.clone(); kind = "file" }
@@ -59,6 +59,12 @@ fn note_of(e: vault.entry.Entry, now: u64) -> std.bytes.Bytes {
         username = if e.passkey is .Some(p) { p.user_name.clone() } else { e.username.clone() }
         kind = if e.passkey.is_some() { "passkey" } else { changed }
     }
+    (site, username, kind)
+}
+
+/// The note of a save, as the core takes it. The caller wipes it.
+fn note_of(e: vault.entry.Entry, now: u64) -> std.bytes.Bytes {
+    let (site, username, kind) = said_of(e)
     let b = std.bytes.Bytes.with_capacity(64 + site.len() + username.len())
     mac.wire.put_text(mut b, site)
     mac.wire.put_text(mut b, username)
@@ -150,12 +156,14 @@ fn accepted(framed: [u8], sealed: [u8]) -> str fails { app.call.Fault } {
 }
 
 /// The items for the vault of these bytes: their names without the ending.
-fn items(vault_bytes: [u8]) -> Vec<str> needs { app.device.Disk } {
+fn items(vault_bytes: [u8]) -> Vec<str> needs { app.device.Disk } { items_in(FOLDER, vault_bytes) }
+
+fn items_in(folder: str, vault_bytes: [u8]) -> Vec<str> needs { app.device.Disk } {
     let mark = mark_of(vault_bytes)
     let out: Vec<str> = []
-    for n in app.device.Disk.names(FOLDER) {
+    for n in app.device.Disk.names(folder) {
         if !n.ends_with(".bin") { continue }
-        let .Some(b) = app.device.Disk.read("$FOLDER/$n") else { continue }
+        let .Some(b) = app.device.Disk.read("$folder/$n") else { continue }
         if b.len() > 8 && b[0..8] == mark { out.push(n[0..n.len() - 4].clone()) }
     }
     out
@@ -211,4 +219,169 @@ fn add_done(new: [str]) needs { app.device.Disk } {
     for h in new { if !all.contains(h) { all.push(h.clone()) } }
     let from = if all.len() > DONE_MOST { all.len() - DONE_MOST } else { 0 }
     let _ = app.device.Disk.write(DONE, std.bytes.of_str("{\"v\":1,\"done\":[\"${std.text.join(all[from..].to_vec(), "\",\"")}\"]}"))
+}
+
+// ------------------------------------------------------- what the Inbox shows
+
+/// The logins somebody shared with this device (`SharedContainer.member`): the same files, in their own folder.
+pub const MEMBER: str = "main/member"
+/// `UnsyncedChange.maxListed`: the most notes one look opens, each a use of the key.
+const LISTED: u64 = 50
+
+/// A save that waits: `at` its file without the ending, `when` it was written.
+pub struct Item { at: str, when: u64, carried: bool, shared: bool }
+/// What the open page tells it by.
+pub fn Item.name(i: Item) -> str { app.filer.last(i.at) }
+
+/// What waits, the oldest first: this device's own vault's, then the shared logins' (`unsyncedItems` of each). No key is needed.
+pub fn listed() -> Vec<Item> needs { app.device.Disk } {
+    let out: Vec<Item> = []
+    for base in ["main", MEMBER] {
+        let .Some(v) = app.device.Disk.read("$base/vault.bin") else { continue }
+        let these: Vec<Item> = []
+        for n in items_in("$base/inbox", v) {
+            let at = "$base/inbox/$n"
+            these.push(Item { when: app.device.Disk.changed("$at.bin"), carried: is_carried(at), shared: base == MEMBER, at })
+        }
+        these.sort_by(|a: Item, b: Item| a.when.cmp(b.when))
+        for i in these { out.push(i.clone()) }
+    }
+    out
+}
+
+/// A copy this device holds for another one, not its own save.
+fn is_carried(at: str) -> bool needs { app.device.Disk } {
+    let .Some(b) = app.device.Disk.read("$at.meta") else { return false }
+    let .Some(d) = key_shares.sjson.Doc.parse_text(b, key_shares.sjson.Limits {}) else { return false }
+    if d.root().get("carried") is .Some(c) { c.as_bool() ?? false } else { false }
+}
+
+/// `UnsyncedChange`, a row of the Inbox. `site` none: a save without a note that opens. `name`: the save it is of, "" for none.
+pub struct Row { site: Option<str> = .None, username: str = "", kind: str = "", at: u64 = 0, shared: bool = false, by: str = "", name: str = "" }
+
+pub fn Row.wipe(mut r: Row) {
+    if move std.mem.replace(mut r.site, .None) is .Some(s) { let t = s; std.text.zeroize(mut t) }
+    std.text.zeroize(mut r.username)
+}
+
+/// The rows of what waits, the newest first, after one user check (`QuickTier.inbox`); and how many more there are than one
+/// look opens. None: the person said no. For any thread.
+pub fn opened(reason: str) -> Option<(Vec<Row>, u64)> needs { app.device.Disk, app.device.Keys } {
+    if !app.device.Keys.person(reason) { return .None }
+    let own = app.device.Keys.public()
+    let all = listed()
+    let out: Vec<Row> = []
+    // This device's own vault's first, and of the shared logins' what is left of fifty.
+    for shared in [false, true] {
+        for i in 0..all.len() {
+            let x = all[all.len() - 1 - i]
+            if x.shared != shared || out.len() >= LISTED { continue }
+            out.push(row_of(x, own))
+        }
+    }
+    .Some((out, all.len() - out.len()))
+}
+
+fn row_of(x: Item, own: [u8]) -> Row needs { app.device.Disk, app.device.Keys } {
+    if app.device.Disk.read("${x.at}.note") is .Some(b) {
+        let r: Result<Row, app.call.Fault> = try note_in(own, b)
+        if move r is .Ok(got) { let y = got; y.shared = x.shared; y.name = x.name(); return y }
+    }
+    // Without its note, or one that does not open: that it is there, and since when.
+    Row { site: if x.carried { .Some(OTHER_DEVICE) } else { .None }, kind: if x.carried { "carried" } else { "" }, at: x.when, shared: x.shared, name: x.name() }
+}
+
+/// `UnsyncedChange.otherDevice`: in English in the file, whatever the language.
+pub const OTHER_DEVICE: str = "another device"
+
+fn note_in(own: [u8], sealed: [u8]) -> Row needs { app.device.Keys } fails { app.call.Fault } {
+    let p = app.call.checked(256, |mut out| mac.pairing.vb_mac_open_unsynced_note_begin(own, sealed, mut out))?
+    if p.len() < 66 { fail broken("note") }
+    let x: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut x)
+    if !app.device.Keys.ecdh(p.view_of()[p.len() - 65..], mut x) { fail broken("device key") }
+    let n = app.call.checked(8192, |mut out| mac.pairing.vb_mac_open_unsynced_note_finish(own, sealed, x, mut out))?
+    defer n.zeroize()
+    if n.len() < 1 { fail broken("note") }
+    let i = mac.wire.In.new(n.view_of()[1..])
+    let r = Row { site: .Some(i.text() ?? { fail broken("note") }) }
+    r.username = i.text() ?? { fail broken("note") }
+    r.kind = i.text() ?? { fail broken("note") }
+    r.at = i.u64() ?? { fail broken("note") }
+    r.by = i.text() ?? ""
+    r
+}
+
+/// `NewsNotes.reach`, `maxUsed`
+const REACH: u64 = 30 * 86400
+const USED_MOST: u64 = 20
+
+/// The logins used on the vault's other devices in the last 30 days, the newest first, each with the device (`usedElsewhere`).
+pub fn used_elsewhere(c: app.session.Contents, me: u8, now: u64) -> Vec<Row> {
+    let since = if now > REACH { now - REACH } else { 0 }
+    let who = last_users(c)
+    let uses: Vec<(str, u64)> = []
+    for u in c.last_used { if u.1 > since { uses.push((u.0.clone(), u.1)) } }
+    uses.sort_by(|a: (str, u64), b: (str, u64)| b.1.cmp(a.1))
+    let live: std.Map<str, u64> = std.Map.new()
+    for i in 0..c.entries.len() { if c.entries[i].retired_at == 0 && live.lookup(c.entries[i].id).is_none() { live.insert(c.entries[i].id.clone(), i) } }
+    let out: Vec<Row> = []
+    for u in uses {
+        if out.len() >= USED_MOST { break }
+        let .Some(i) = live.lookup(u.0) else { continue }
+        let device = who.lookup(u.0)
+        if device is .Some(d) { if d.0 == me { continue } }
+        let by = ""
+        if device is .Some(d) { for x in c.devices { if x.id == d.0 { by = x.name.clone(); break } } }
+        let (site, username, _) = said_of(c.entries[i])
+        out.push(Row { site: .Some(site), username, kind: "used", at: u.1, by })
+    }
+    out
+}
+
+/// Which device used each entry last, and when, by every device's history: `{"u":{"<entry>":[<last use>,..]}}` (`lastUsers`).
+fn last_users(c: app.session.Contents) -> std.Map<str, (u8, u64)> {
+    let last: std.Map<str, (u8, u64)> = std.Map.new()
+    for r in c.usage {
+        let .Some(d) = key_shares.sjson.Doc.parse_text(std.bytes.of_str(r.1), key_shares.sjson.Limits {}) else { continue }
+        let .Some(u) = d.root().get("u") else { continue }
+        if !u.is_object() { continue }
+        let it = u.members()
+        while it.next(u) is .Some(m) {
+            let .Some(id) = m.name.own() else { continue }
+            if !m.value.is_array() { continue }
+            let at = if m.value.at(0) is .Some(f) { f.as_u64() ?? 0 } else { 0 }
+            let had = if last.lookup(id) is .Some(l) { l.1 } else { 0 }
+            if at > had { last.insert(id, (r.0, at)) }
+        }
+    }
+    last
+}
+
+// -------------------------------------------------------- the daily reminder
+
+/// Beside the main vault (`UnsyncedReminder`): the setting, and that the person was asked once.
+const REMIND_OFF: str = "main/remind-off"
+const REMIND_ASKED: str = "main/remind-asked"
+
+pub fn reminds() -> bool needs { app.device.Disk } { app.device.Disk.read(REMIND_OFF).is_none() }
+/// False: it was not kept.
+pub fn set_reminds(on: bool) -> bool needs { app.device.Disk } {
+    if on { app.device.Disk.remove(REMIND_OFF) } else { let _ = app.device.Disk.write(REMIND_OFF, []) }
+    reminds() == on
+}
+pub fn asked_to_remind() -> bool needs { app.device.Disk } { app.device.Disk.read(REMIND_ASKED).is_some() }
+pub fn now_asked() needs { app.device.Disk } { let _ = app.device.Disk.write(REMIND_ASKED, []) }
+
+/// How many of this device's own saves are to be told of, and since when the oldest waits (`plan`). 0: no reminder.
+/// Not what it carries for another device; none on a device that has somebody's logins.
+pub fn to_remind(all: [Item]) -> (u64, u64) needs { app.device.Disk } {
+    if !reminds() || app.device.Disk.read("$MEMBER/vault.bin").is_some() { return (0, 0) }
+    let (n, oldest) = (0u64, 0u64)
+    for i in all {
+        if i.carried || i.shared { continue }
+        if n == 0 || i.when < oldest { oldest = i.when }
+        n += 1
+    }
+    (n, oldest)
 }
