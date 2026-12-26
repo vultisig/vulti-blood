@@ -1,7 +1,7 @@
 /// What `a11y_tests.blood` finds and is known: the screen, the fault. Made by `a11y.sh <ws> known`. Mend one, take its line out.
 namespace app.a11y
 
-pub const KNOWN: [(str, str); 52] = [
+pub const KNOWN: [(str, str); 37] = [
     ("home of a vault", "swift: pop-up button 'Add' is not there [RootView 824]")
     ("Get, several", "role: Tab stops at group '', which is nothing to press or type into")
     ("Get, one card", "swift: text '•••• 1111' is not there [RootView 1381]")
@@ -31,26 +31,11 @@ pub const KNOWN: [(str, str); 52] = [
     ("a menu to add", "swift: menu item 'How to import' is not there [VaultViews 153]")
     ("a login", "swift: text 'Uses per month, last 12 months: {}' is not there [VaultViews 1191]")
     ("a site's logins", "role: Tab stops at group '', which is nothing to press or type into")
-    ("a login to edit", "swift: field 'Notes' is a group here [VaultViews 1240]")
     ("a login to edit", "role: Tab stops at group '', which is nothing to press or type into")
-    ("a login to edit", "role: Tab stops at group 'Notes', which is nothing to press or type into")
     ("a login to edit, generated", "role: Tab stops at group '', which is nothing to press or type into")
-    ("a login to edit, generated", "role: Tab stops at group 'Notes', which is nothing to press or type into")
     ("a setup key", "role: Tab stops at group '', which is nothing to press or type into")
-    ("a card to edit", "role: Tab stops at group 'Bank or issuer', which is nothing to press or type into")
-    ("a card to edit", "role: Tab stops at group 'Cardholder', which is nothing to press or type into")
     ("a card to edit", "role: Tab stops at group '', which is nothing to press or type into")
-    ("a card to edit", "role: Tab stops at group 'Expiry', which is nothing to press or type into")
-    ("a card to edit", "role: Tab stops at group 'Notes', which is nothing to press or type into")
-    ("an ID to edit", "role: Tab stops at group 'Kind', which is nothing to press or type into")
-    ("an ID to edit", "role: Tab stops at group 'Name', which is nothing to press or type into")
-    ("an ID to edit", "role: Tab stops at group 'Number', which is nothing to press or type into")
-    ("an ID to edit", "role: Tab stops at group 'Issuer or country', which is nothing to press or type into")
-    ("an ID to edit", "role: Tab stops at group 'Notes', which is nothing to press or type into")
-    ("a key of several lines to edit", "role: Tab stops at group 'Public key or address', which is nothing to press or type into")
     ("a key of several lines to edit", "role: Tab stops at group '', which is nothing to press or type into")
-    ("a key of several lines to edit", "role: Tab stops at group 'Notes', which is nothing to press or type into")
-    ("a file to edit", "role: Tab stops at group 'Notes', which is nothing to press or type into")
     ("Rename vault", "role: Tab stops at group '', which is nothing to press or type into")
     ("an agent asks for access", "swift: pop-up button 'For{}' is a text here [AgentViews 80]")
     ("an agent asks for access", "role: Tab stops at group '', which is nothing to press or type into")

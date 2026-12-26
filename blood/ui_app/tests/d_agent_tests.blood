@@ -299,18 +299,8 @@ test "an agent's change pushes no password out of a full history; access ends at
 test "an agent sorts logins, and adds and retires; the rest of a login stays" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(7)? } }
 test "a question waits for another sheet to go, and there is one at a time" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(8)? } }
 
-/// Buttons, fields and boxes that lie partly outside the window, by where they are in it: `Walk.tree` has each one's place
-/// in its parent.
-pub fn cut_off(w: app.walk.Walk) -> str {
-    let out: Vec<str> = []
-    for n in w.tree() {
-        if n.role != 7 && n.role != 8 && n.role != 9 { continue }
-        let r = w.scene.rect_of(ui.Id { bits: n.id }) ?? continue
-        if r.w <= 0.0 { continue }
-        if r.x < -0.5 || r.y < -0.5 || r.x + r.w > w.width + 0.5 || r.y + r.h > w.height + 0.5 { out.push("${n.text} at ${r.x},${r.y} ${r.w}x${r.h}") }
-    }
-    std.text.join(out, ", ")
-}
+/// What does not lie well in the window (app.layout.wrong): over an edge, over another, or where nobody can scroll to.
+pub fn cut_off(w: app.walk.Walk) -> str { app.layout.wrong(w) }
 
 test "the agent's two sheets at every size of the window: nothing cut off, the Swift's sizes where there is room, a long list only in part" {
     let wrong: Vec<str> = []
