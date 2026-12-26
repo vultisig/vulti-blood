@@ -69,3 +69,29 @@ Speed (the frame is read and sorted at every question; `baseline` compiles, not 
 
 ## OWNER
 - A folder may be named with an invisible character alone (U+200B): `folder_path` trims by `str::trim`, titles and searches by `sites::trim`.
+
+## Wipes, added later
+Lines are the Rust's `list_model.rs` at 3f6bfc16. **Blood has no drop**: each type has a `wipe`, called on every path. Texts are made by `text.own` or a rule of `text.blood`, in a block of their own, with room for half as much again (`sites::in_place_of`), so none moves and leaves a copy.
+
+| the Rust wipes | in the port | |
+|---|---|---|
+| 182 `Rows`' drop: id, host, username, label, second factor, file, item | `Row.wipe`, by the seam after each question; of a list that does not read, what was read | new |
+| 350 a site's names | `Named.title`, `title_key` (`wipe_names`) | new |
+| 369 the text searched, 554 the titles, 556 the usernames | `Named`; `has` for a text searched | new |
+| 395, 725 the last search, 783 the query, 686 its digits | `Query.wipe`; there is no last search | new |
+| 421, 538 numbers' digits | `Query.finds` | new |
+| 603 the usernames grouped | `by_user` | new |
+| 618 the order of files | `filed` | new |
+| 1057, 1068 the Files search | `files_found`, `has` | new |
+
+More than the Rust: the seam's own copy of the query, and `moved`'s copy of a folder's path. As the Rust, **not** wiped: an answer's texts (headings, sites, folders, ways of 2FA), the keys sites and labels are grouped by, `used`'s ids.
+
+**Memory test** (`tests/wipe.rs`): 29 cases, 16 and 40 letters, a planted copy found first. Old port: 58 of 58 left something. Now **0, and 0 on the stack.** Where an answer has a text the Rust leaves, the secret is not in the field it comes from; so `by_user`'s wipe is read, not tested.
+
+**Runs after it.** `blood test` 32. Seeds 21 and 22, `VB_DIFF_CASES=100000`: 4,217,504 and 4,220,399 on each back end, 0 mismatches, 0 traps. Broken copies 51, all caught; 16 of them leave a wipe out. They were run in parts, those I corrected again by themselves. Vectors, seam, copies and `Cargo.lock` unchanged. clang `55cfedef…4d9df5`, built-in `50f98002…d10bc5`.
+
+**What cannot be done:** as in `password_import.md`.
+
+## The wipes, run again by the lead
+
+Seed 80, `VB_DIFF_CASES=30000`, both back ends: 9 of 9 tests and the memory test, 0 mismatches, 0 traps.

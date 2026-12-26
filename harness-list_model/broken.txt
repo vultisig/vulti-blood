@@ -140,8 +140,8 @@ list_model.blood
 
 three_digits_are_a_number
 list_model.blood
-if count < 4 { number = "" }
-if count < 3 { number = "" }
+if count < 4 { std
+if count < 3 { std
 
 used_first_wins
 list_model.blood
@@ -172,3 +172,83 @@ recent_record_keeps_21
 used.blood
 pub const RECENT_KEPT: u64 = 20
 pub const RECENT_KEPT: u64 = 21
+
+wipe_no_rows_of_a_view
+seam.blood
+    defer list_model.wipe_rows(mut l.rows)\n    let .Some(a)
+    let .Some(a)
+
+wipe_no_rows_of_the_files
+seam.blood
+    defer list_model.wipe_rows(mut l.rows)\n    let .Some(q)
+    let .Some(q)
+
+wipe_no_rows_cut_short
+seam.blood
+    list_model.wipe_rows(mut l.rows)\n    .None
+    .None
+
+wipe_no_item_cut_short
+seam.blood
+        e.item = .Some(move i)\n        if !whole { return .None }
+        if !whole { return .None }\n        e.item = .Some(move i)
+
+wipe_no_notes
+list_model.blood
+        std.text.zeroize(mut it.notes)\n
+\n
+
+wipe_no_second_factor
+list_model.blood
+        std.text.zeroize(mut it.detail)\n
+\n
+
+wipe_no_file_name
+list_model.blood
+        std.text.zeroize(mut it.name)\n
+\n
+
+wipe_no_id
+list_model.blood
+    std.text.zeroize(mut r.id)\n
+\n
+
+wipe_no_names
+list_model.blood
+    wipe_names(mut names)\n    q.wipe()
+    q.wipe()
+
+wipe_no_names_of_a_site
+list_model.blood
+    wipe_names(mut names)\n    [v.row
+    [v.row
+
+wipe_no_query
+list_model.blood
+    wipe_names(mut names)\n    q.wipe()
+    wipe_names(mut names)
+
+wipe_no_text_searched
+list_model.blood
+    let found = k.contains(part)\n    std.text.zeroize(mut k)
+    let found = k.contains(part)
+
+wipe_no_files_query
+file_tree.blood
+    std.text.zeroize(mut q)\n
+\n
+
+wipe_no_file_order
+file_tree.blood
+        std.text.zeroize(mut k.key)\n
+\n
+
+wipe_key_that_grows
+text.blood
+fn room(s: view str) -> str { std.text.with_capacity(s.len() + s.len() / 2) }
+fn room(s: view str) -> str { std.text.with_capacity(s.len() / 2) }
+
+wipe_short_texts_in_the_value
+text.blood
+    let out = std.text.with_capacity(s.len())\n    out.push(s)\n    out\n
+    s.to_owned()\n

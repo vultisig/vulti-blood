@@ -10,6 +10,13 @@
 // `list_model.text.key` (lower case, a final sigma as any other), then unit by
 // unit of UTF-16. Rows: title, username, id, and rows of one id by their place.
 // Every sort here is by all of that, so that it is one order whatever sorts it.
+//
+// Wiping. The Rust wipes the rows, and what its index makes of them to compare
+// and search, when it drops them; a type here has no drop, so whoever is done
+// with one calls its `wipe`. Such a text is made by `list_model.text`'s `own` or
+// one of its rules: in a block of its own, never in the value itself, so that a
+// list that grows or is sorted leaves none behind. What an answer holds the Rust
+// does not wipe, and nor does this.
 namespace list_model
 
 /// Recent shows at most this many.
@@ -132,6 +139,38 @@ pub struct Row {
     with: Option<u64> = .None
 }
 
+/// As the Rust's `Rows` is wiped.
+pub fn Row.wipe(mut r: Row) {
+    std.text.zeroize(mut r.id)
+    std.text.zeroize(mut r.host)
+    std.text.zeroize(mut r.username)
+    std.text.zeroize(mut r.label)
+    let second = std.mem.replace(mut r.second, .None)
+    if move second is .Some(s) {
+        let it = move s
+        std.text.zeroize(mut it.method)
+        std.text.zeroize(mut it.detail)
+    }
+    let file = std.mem.replace(mut r.file, .None)
+    if move file is .Some(f) {
+        let it = move f
+        std.text.zeroize(mut it.label)
+        std.text.zeroize(mut it.name)
+        std.text.zeroize(mut it.folder)
+    }
+    let item = std.mem.replace(mut r.item, .None)
+    if move item is .Some(i) {
+        let it = move i
+        std.text.zeroize(mut it.title)
+        std.text.zeroize(mut it.shown)
+        std.text.zeroize(mut it.folder)
+        std.text.zeroize(mut it.text)
+        std.text.zeroize(mut it.notes)
+    }
+}
+
+pub fn wipe_rows(mut rows: Vec<Row>) { for r in mut rows { r.wipe() } }
+
 /// What an app shows for an English word that names an item without a title
 /// ("Card"), when it shows another. Such an item is sorted as it is shown.
 pub struct Word { english: str, shown: str }
@@ -203,6 +242,14 @@ fn site_name(site: str) -> view str {
 /// comparison.
 struct Named { title: str, title_key: str, user_key: str }
 
+fn wipe_names(mut names: Vec<Named>) {
+    for n in mut names {
+        std.text.zeroize(mut n.title)
+        std.text.zeroize(mut n.title_key)
+        std.text.zeroize(mut n.user_key)
+    }
+}
+
 fn title(r: Row, words: [Word]) -> view str {
     if r.file is .Some(f) { return f.label }
     if r.item is .Some(i) {
@@ -222,7 +269,7 @@ fn named(rows: [Row], words: [Word]) -> Vec<Named> {
     let out: Vec<Named> = Vec.with_capacity(rows.len())
     for i in 0..rows.len() {
         let t = title(rows[i], words)
-        out.push(Named { title: t.to_owned(), title_key: list_model.text.key(t), user_key: list_model.text.key(rows[i].username) })
+        out.push(Named { title: list_model.text.own(t), title_key: list_model.text.key(t), user_key: list_model.text.key(rows[i].username) })
     }
     out
 }
@@ -310,11 +357,16 @@ fn Query.of(typed: str) -> Query {
         if list_model.text.is_digit(d.c) {
             count += 1
         } else if d.c != ' ' && d.c != '+' && d.c != '-' && d.c != '(' && d.c != ')' && d.c != '.' {
-            number = ""
+            std.text.zeroize(mut number)
         }
     }
-    if count < 4 { number = "" }
+    if count < 4 { std.text.zeroize(mut number) }
     Query { key, number }
+}
+
+fn Query.wipe(mut q: Query) {
+    std.text.zeroize(mut q.key)
+    std.text.zeroize(mut q.number)
 }
 
 /// Whether it finds a row: a login by its site's name (or, with a dot, the
@@ -326,10 +378,23 @@ fn Query.finds(q: Query, r: Row, n: Named) -> bool {
     if site_name(n.title_key).contains(q.key) || n.user_key.contains(q.key) { return true }
     if q.key.contains(".") && n.title_key.starts_with(q.key) { return true }
     let .Some(s) = r.second else { return false }
-    q.is_in(s.detail) || (!q.number.is_empty() && list_model.text.digits(s.detail).contains(q.number))
+    if q.is_in(s.detail) { return true }
+    if q.number.is_empty() { return false }
+    let digits = list_model.text.digits(s.detail)
+    let found = digits.contains(q.number)
+    std.text.zeroize(mut digits)
+    found
 }
 
-fn Query.is_in(q: Query, s: str) -> bool { list_model.text.key(s).contains(q.key) }
+fn Query.is_in(q: Query, s: str) -> bool { has(s, q.key) }
+
+/// Whether `s`, `key`ed, has `part` in it.
+pub fn has(s: view str, part: str) -> bool {
+    let k = list_model.text.key(s)
+    let found = k.contains(part)
+    std.text.zeroize(mut k)
+    found
+}
 
 // ------------------------------------------------------------------- view
 
@@ -448,6 +513,8 @@ pub fn view(rows: [Row], words: [Word], ask: Ask, only: Option<Vec<u64>>) -> Vie
     if ask.sort != RETIRED || ask.pill == NO_PILL { v.recent = recent(rows, v.rows, ask.used) }
     v.long = ask.sort == NAME && !searching && only.is_none()
     if v.long { sections(rows, names, mut v) }
+    wipe_names(mut names)
+    q.wipe()
     v
 }
 
@@ -508,6 +575,7 @@ fn by_user(rows: [Row], names: [Named], mut v: View) {
         }
         v.groups[v.groups.len() - 1].count += 1
     }
+    for u in mut users { std.text.zeroize(mut u.key) }
 }
 
 struct Opened { at: u64, row: u64 }
@@ -676,6 +744,7 @@ pub fn site(rows: [Row], host: str, root: Option<str>, used: [Used]) -> Vec<u64>
         let o = later(a.at, b.at)
         if o == .Equal { by_username(rows, names, a.row, b.row) } else { o }
     })
+    wipe_names(mut names)
     [v.row for v in found]
 }
 

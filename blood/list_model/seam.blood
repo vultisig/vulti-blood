@@ -10,7 +10,9 @@ const TOO_SMALL: i32 = -2
 @export("vb_list_model_view")
 pub fn vb_list_model_view(list: [u8], ask: [u8], only: [u8], mut out: [u8]) -> i32 {
     let .Some(l) = list_of(list) else { return NONE }
+    defer list_model.wipe_rows(mut l.rows)
     let .Some(a) = ask_of(ask) else { return NONE }
+    defer std.text.zeroize(mut a.query)
     let .Some(some) = only_of(only) else { return NONE }
     let v = list_model.view(l.rows, l.words, a, some)
     let b = std.bytes.Bytes.new()
@@ -47,6 +49,7 @@ pub fn vb_list_model_view(list: [u8], ask: [u8], only: [u8], mut out: [u8]) -> i
 @export("vb_list_model_factors")
 pub fn vb_list_model_factors(list: [u8], only: [u8], mut out: [u8]) -> i32 {
     let .Some(l) = list_of(list) else { return NONE }
+    defer list_model.wipe_rows(mut l.rows)
     let .Some(some) = only_of(only) else { return NONE }
     let ways = list_model.factors(l.rows, some)
     let b = std.bytes.Bytes.new()
@@ -74,6 +77,7 @@ pub fn vb_list_model_factors(list: [u8], only: [u8], mut out: [u8]) -> i32 {
 @export("vb_list_model_site")
 pub fn vb_list_model_site(list: [u8], host: [u8], root: [u8], used: [u8], mut out: [u8]) -> i32 {
     let .Some(l) = list_of(list) else { return NONE }
+    defer list_model.wipe_rows(mut l.rows)
     let .Some(h) = utf8(host) else { return NONE }
     let .Some(its) = utf8(root) else { return NONE }
     let r = std.bytes.Reader.new(used)
@@ -85,6 +89,7 @@ pub fn vb_list_model_site(list: [u8], host: [u8], root: [u8], used: [u8], mut ou
 @export("vb_list_model_pick")
 pub fn vb_list_model_pick(list: [u8], ids: [u8], mut out: [u8]) -> i32 {
     let .Some(l) = list_of(list) else { return NONE }
+    defer list_model.wipe_rows(mut l.rows)
     let .Some(some) = texts_of(ids) else { return NONE }
     rows_out(list_model.pick(l.rows, some), mut out)
 }
@@ -92,6 +97,7 @@ pub fn vb_list_model_pick(list: [u8], ids: [u8], mut out: [u8]) -> i32 {
 @export("vb_list_model_passkeys")
 pub fn vb_list_model_passkeys(list: [u8], mut out: [u8]) -> i32 {
     let .Some(l) = list_of(list) else { return NONE }
+    defer list_model.wipe_rows(mut l.rows)
     let all = list_model.passkeys(l.rows)
     let b = std.bytes.Bytes.new()
     b.push_u32_le(all.len().to_u32())
@@ -105,6 +111,7 @@ pub fn vb_list_model_passkeys(list: [u8], mut out: [u8]) -> i32 {
 @export("vb_list_model_folders")
 pub fn vb_list_model_folders(list: [u8], extra: [u8], mut out: [u8]) -> i32 {
     let .Some(l) = list_of(list) else { return NONE }
+    defer list_model.wipe_rows(mut l.rows)
     let .Some(more) = texts_of(extra) else { return NONE }
     texts_out(list_model.file_tree.folders(l.rows, more), mut out)
 }
@@ -112,6 +119,7 @@ pub fn vb_list_model_folders(list: [u8], extra: [u8], mut out: [u8]) -> i32 {
 @export("vb_list_model_files_in")
 pub fn vb_list_model_files_in(list: [u8], folder: [u8], mut out: [u8]) -> i32 {
     let .Some(l) = list_of(list) else { return NONE }
+    defer list_model.wipe_rows(mut l.rows)
     let .Some(f) = utf8(folder) else { return NONE }
     rows_out(list_model.file_tree.files_in(l.rows, f), mut out)
 }
@@ -119,6 +127,7 @@ pub fn vb_list_model_files_in(list: [u8], folder: [u8], mut out: [u8]) -> i32 {
 @export("vb_list_model_count_in")
 pub fn vb_list_model_count_in(list: [u8], folder: [u8], mut out: [u8]) -> i32 {
     let .Some(l) = list_of(list) else { return NONE }
+    defer list_model.wipe_rows(mut l.rows)
     let .Some(f) = utf8(folder) else { return NONE }
     let b = std.bytes.Bytes.new()
     b.push_u32_le(list_model.file_tree.count_in(l.rows, f).to_u32())
@@ -128,13 +137,16 @@ pub fn vb_list_model_count_in(list: [u8], folder: [u8], mut out: [u8]) -> i32 {
 @export("vb_list_model_files_found")
 pub fn vb_list_model_files_found(list: [u8], query: [u8], mut out: [u8]) -> i32 {
     let .Some(l) = list_of(list) else { return NONE }
+    defer list_model.wipe_rows(mut l.rows)
     let .Some(q) = utf8(query) else { return NONE }
+    defer std.text.zeroize(mut q)
     rows_out(list_model.file_tree.files_found(l.rows, q), mut out)
 }
 
 @export("vb_list_model_moved")
 pub fn vb_list_model_moved(list: [u8], from: [u8], to: [u8], mut out: [u8]) -> i32 {
     let .Some(l) = list_of(list) else { return NONE }
+    defer list_model.wipe_rows(mut l.rows)
     let .Some(f) = utf8(from) else { return NONE }
     let .Some(t) = utf8(to) else { return NONE }
     let all = list_model.file_tree.moved(l.rows, f, t)
@@ -233,72 +245,109 @@ const IS_FILE: u8 = 16
 const IS_ITEM: u8 = 32
 const HAS_LOGIN: u8 = 64
 
+/// Of one that does not read, what was read is wiped.
 fn list_of(src: [u8]) -> Option<List> {
     let r = std.bytes.Reader.new(src)
     let l = List { rows: [], words: [] }
-    let n = r.u32_le()?
-    for _ in 0..n { l.rows.push(row_of(mut r, n)?) }
-    for _ in 0..r.u32_le()? { l.words.push(list_model.Word { english: text(mut r)?, shown: text(mut r)? }) }
-    if r.remaining() > 0 { return .None }
-    .Some(l)
+    if list_into(mut r, mut l).is_some() && r.remaining() == 0 { return .Some(l) }
+    list_model.wipe_rows(mut l.rows)
+    .None
 }
 
-fn row_of(mut r: std.bytes.Reader, n: u32) -> Option<list_model.Row> {
+fn list_into(mut r: std.bytes.Reader, mut l: List) -> Option<bool> {
+    let n = r.u32_le()?
+    for _ in 0..n {
+        let e = list_model.Row { id: "" }
+        let whole = row_into(mut r, n, mut e).is_some()
+        l.rows.push(move e)
+        if !whole { return .None }
+    }
+    for _ in 0..r.u32_le()? { l.words.push(list_model.Word { english: text(mut r)?, shown: text(mut r)? }) }
+    .Some(true)
+}
+
+fn row_into(mut r: std.bytes.Reader, n: u32, mut e: list_model.Row) -> Option<bool> {
     let flags = r.u8()?
     if flags > 127 { return .None }
-    let created = r.u64_le()?
-    let updated = r.u64_le()?
-    let retired = r.u64_le()?
-    let e = list_model.Row {
-        id: text(mut r)?,
-        host: text(mut r)?,
-        root: some_text(text(mut r)?),
-        username: text(mut r)?,
-        label: text(mut r)?,
-        created,
-        updated,
-        retired,
-        deleted: flags & DELETED != 0,
-        has_password: flags & HAS_PASSWORD != 0,
-        totp: flags & HAS_TOTP != 0,
-    }
+    e.created = r.u64_le()?
+    e.updated = r.u64_le()?
+    e.retired = r.u64_le()?
+    e.deleted = flags & DELETED != 0
+    e.has_password = flags & HAS_PASSWORD != 0
+    e.totp = flags & HAS_TOTP != 0
+    e.id = text(mut r)?
+    e.host = text(mut r)?
+    e.root = some_text(text(mut r)?)
+    e.username = text(mut r)?
+    e.label = text(mut r)?
     if flags & HAS_SECOND != 0 {
-        e.second = .Some(list_model.Second { method: text(mut r)?, detail: text(mut r)? })
+        let s = list_model.Second { method: "", detail: "" }
+        let whole = second_into(mut r, mut s).is_some()
+        e.second = .Some(move s)
+        if !whole { return .None }
     }
     if flags & IS_FILE != 0 {
-        e.file = .Some(list_model.File { label: text(mut r)?, name: text(mut r)?, folder: text(mut r)? })
+        let f = list_model.File { label: "", name: "", folder: "" }
+        let whole = file_into(mut r, mut f).is_some()
+        e.file = .Some(move f)
+        if !whole { return .None }
     }
     if flags & IS_ITEM != 0 {
-        e.item = .Some(list_model.Item {
-            group: text(mut r)?,
-            note: bool_of(mut r)?,
-            title: text(mut r)?,
-            shown: text(mut r)?,
-            word: bool_of(mut r)?,
-            folder: text(mut r)?,
-            text: text(mut r)?,
-            notes: text(mut r)?,
-        })
+        let i = list_model.Item { group: "", note: false, title: "", shown: "", word: false, folder: "", text: "", notes: "" }
+        let whole = item_into(mut r, mut i).is_some()
+        e.item = .Some(move i)
+        if !whole { return .None }
     }
     if flags & HAS_LOGIN != 0 {
         let l = r.u32_le()?
         if l >= n { return .None }
         e.with = .Some(l.to_u64())
     }
-    .Some(e)
+    .Some(true)
+}
+
+fn second_into(mut r: std.bytes.Reader, mut s: list_model.Second) -> Option<bool> {
+    s.method = text(mut r)?
+    s.detail = text(mut r)?
+    .Some(true)
+}
+
+fn file_into(mut r: std.bytes.Reader, mut f: list_model.File) -> Option<bool> {
+    f.label = text(mut r)?
+    f.name = text(mut r)?
+    f.folder = text(mut r)?
+    .Some(true)
+}
+
+fn item_into(mut r: std.bytes.Reader, mut i: list_model.Item) -> Option<bool> {
+    i.group = text(mut r)?
+    i.note = bool_of(mut r)?
+    i.title = text(mut r)?
+    i.shown = text(mut r)?
+    i.word = bool_of(mut r)?
+    i.folder = text(mut r)?
+    i.text = text(mut r)?
+    i.notes = text(mut r)?
+    .Some(true)
 }
 
 fn ask_of(src: [u8]) -> Option<list_model.Ask> {
     let r = std.bytes.Reader.new(src)
     let query = text(mut r)?
-    let sort = r.u8()?
-    let kind = r.u8()?
-    let factor: Option<list_model.Factor> = .None
-    if bool_of(mut r)? { factor = .Some(factor_of(mut r)?) }
-    let pill = r.u8()?
-    let used = used_of(mut r)?
-    if r.remaining() > 0 || sort > list_model.RETIRED || kind > list_model.ALL || pill > list_model.PILL_DECOY { return .None }
-    .Some(list_model.Ask { query, sort, kind, factor, pill, used })
+    let a = list_model.Ask { query, sort: 0, kind: 0, factor: .None, pill: 0, used: [] }
+    if ask_into(mut r, mut a).is_some() && r.remaining() == 0 { return .Some(a) }
+    std.text.zeroize(mut a.query)
+    .None
+}
+
+fn ask_into(mut r: std.bytes.Reader, mut a: list_model.Ask) -> Option<bool> {
+    a.sort = r.u8()?
+    a.kind = r.u8()?
+    if bool_of(mut r)? { a.factor = .Some(factor_of(mut r)?) }
+    a.pill = r.u8()?
+    a.used = used_of(mut r)?
+    if a.sort > list_model.RETIRED || a.kind > list_model.ALL || a.pill > list_model.PILL_DECOY { return .None }
+    .Some(true)
 }
 
 fn factor_of(mut r: std.bytes.Reader) -> Option<list_model.Factor> {
@@ -362,8 +411,12 @@ fn text(mut r: std.bytes.Reader) -> Option<str> {
     utf8(b)
 }
 
+/// In a block of its own (`list_model.text.own`).
 fn utf8(b: [u8]) -> Option<str> {
-    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+    let s = try { std.text.from_utf8_slice(b)? } catch { std.Malformed { .. } => return .None }
+    let t = list_model.text.own(s)
+    std.text.zeroize(mut s)
+    .Some(t)
 }
 
 /// "" is none.

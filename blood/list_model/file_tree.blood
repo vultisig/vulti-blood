@@ -66,7 +66,12 @@ fn filed(rows: [list_model.Row]) -> Vec<u64> {
         let o = std.text.cmp(a.key, b.key)
         if o == .Equal { list_model.by_id(rows, a.at, b.at) } else { o }
     })
-    [k.at for k in keyed]
+    let out: Vec<u64> = []
+    for k in mut keyed {
+        out.push(k.at)
+        std.text.zeroize(mut k.key)
+    }
+    out
 }
 
 /// Every folder, in the order shown: those the files and notes are in, those
@@ -110,9 +115,10 @@ pub fn files_found(rows: [list_model.Row], query: str) -> Vec<u64> {
     if q.is_empty() { return out }
     out.retain(|i| {
         let r = rows[i]
-        let other = if r.file is .Some(f) { list_model.text.key(f.name) } else if r.item is .Some(t) { list_model.text.key(t.notes) } else { "" }
-        other.contains(q) || list_model.text.key(label(r)).contains(q) || list_model.text.key(folder(r) ?? "").contains(q)
+        let other: view str = if r.file is .Some(f) { f.name } else if r.item is .Some(t) { t.notes } else { "" }
+        list_model.has(other, q) || list_model.has(label(r), q) || list_model.has(folder(r) ?? "", q)
     })
+    std.text.zeroize(mut q)
     out
 }
 
@@ -125,9 +131,11 @@ pub fn moved(rows: [list_model.Row], from: str, to: str) -> Vec<Moved> {
     let out: Vec<Moved> = []
     for i in 0..rows.len() {
         let .Some(its) = folder(rows[i]) else { continue }
-        let old = its.to_owned()
+        let old = list_model.text.own(its)
         let new = folder_moved(old, from, to)
-        if new != old { out.push(Moved { row: i, folder: new }) }
+        let moves = new != old
+        std.text.zeroize(mut old)
+        if moves { out.push(Moved { row: i, folder: new }) }
     }
     out
 }
