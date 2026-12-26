@@ -72,6 +72,7 @@ const SECURE_NOTE: &str = "Secure note";
 const LOCKED: &str = "Vulti is locked. The user needs to unlock it (with a second device) first.";
 const MEANWHILE: &str =
     "The vault was changed meanwhile, so this change was not made. Call this again.";
+const NEW_WAITS: &str = "An agent's new password for this login waits in Review, and the site may have taken it. With another site or username Vulti would not know which login it is for, and would drop it. If the site showed that it took it, keep it with vulti_settle_pending; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that.";
 const HISTORY_FULL: &str = "This login has had so many passwords since the user gave you access that one more would push one of them out of its history, and it may be the one the site has. (After a lock Vulti cannot tell them from earlier ones, and refuses too.) A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again.";
 const HISTORY_YOURS: &str = "You have changed this login's password so often since the user last did that one more would push theirs out of its history, and it may be the one the site has. A new password that waits stays in Review, where the user can settle it. Tell them which login: only they can change it now. Once they have, ask for access again.";
 const NO_ACCESS: &str = "No access yet: call vulti_request_access first.";
@@ -1576,12 +1577,17 @@ impl Run {
     /// Before a tool moves login `e` to `site`, which it is not on: asks the
     /// user, unless it is one of its own. The user's Get and AutoFill go
     /// where the login goes. The login as it is after the answer.
-    async fn confirm_move(&self, e: Zeroizing<Entry>, site: &str) -> Done<Zeroizing<Entry>> {
+    async fn confirm_move(
+        &self,
+        v: Vault,
+        e: Zeroizing<Entry>,
+        site: &str,
+    ) -> Done<(Vault, Zeroizing<Entry>)> {
         let Some((number, answer)) = self.ask_about(&e.id, site, &e.host).await? else {
-            return Ok(e);
+            return Ok((v, e));
         };
         // The question can have taken minutes.
-        let now = self.editable(&e.id).await?;
+        let (v, now) = self.editable(&e.id).await?;
         let mut held = self.held();
         let same = held.grant.as_ref().map(|g| g.number) == number && now.host == e.host;
         let Some(a) = held.allowed_mut(&e.id).filter(|_| same) else {
@@ -1601,7 +1607,7 @@ impl Run {
         };
         held.changed = true;
         drop(held);
-        why.map_or(Ok(now), refuse)
+        why.map_or(Ok((v, now)), refuse)
     }
 
     /// Whether the password of `login` may go to `host`'s site: asks the user
@@ -1672,13 +1678,30 @@ impl Run {
 
     /// One to change, with no rotation open: that would put the site and the
     /// username back as they were.
-    async fn editable(&self, id: &str) -> Done<Zeroizing<Entry>> {
-        let (_, e) = self.allowed(id).await?;
+    async fn editable(&self, id: &str) -> Done<(Vault, Zeroizing<Entry>)> {
+        let (v, e) = self.allowed(id).await?;
         if e.item.is_some() || e.file.is_some() {
             return refuse(NO_LOGIN);
         }
         self.not_rotating(id)?;
-        Ok(e)
+        Ok((v, e))
+    }
+
+    /// Whether `e` may get this site and username. Its new password that an
+    /// agent made is found by those it has, and dropped when no login has them.
+    fn may_rename(&self, v: &Vault, e: &Entry, host: &str, username: &str) -> Done<()> {
+        if host == e.host && username == e.username {
+            return Ok(());
+        }
+        let held = self.held();
+        let its = |p: &&Pending| {
+            p.agent_change
+                && (p.matches.contains(&e.id) || held.made_for.get(&p.record) == Some(&e.id))
+        };
+        if v.pending.iter().any(|p| its(&p)) {
+            return refuse(NEW_WAITS);
+        }
+        Ok(())
     }
 
     fn not_rotating(&self, id: &str) -> Done<()> {
@@ -1701,7 +1724,7 @@ impl Run {
     /// A site that moved: the address as the Edit form takes it, its host the
     /// new site and a page with a path the login page.
     async fn set_site(&self, id: &str, url: &str) -> Done<Json> {
-        let mut e = self.editable(id).await?;
+        let (mut v, mut e) = self.editable(id).await?;
         let host = sites::typed_host(url)
             .map(|h| sites::without_www(&h).to_owned())
             .filter(|h| h.contains('.') || h == "localhost");
@@ -1711,8 +1734,10 @@ impl Run {
         let to = site_of_login(&host);
         let site = to.clone().unwrap_or_else(|| host.clone());
         if host != e.host && (to.is_none() || site_of_login(&e.host) != to) {
-            e = self.confirm_move(e, &site).await?;
+            self.may_rename(&v, &e, &host, &e.username)?;
+            (v, e) = self.confirm_move(v, e, &site).await?;
         }
+        self.may_rename(&v, &e, &host, &e.username)?;
         let page = login_page::normalize_login_url(url, &host);
         let old = start_page(&e).unwrap_or_else(|| format!("https://{}/", e.host));
         let new = page.clone().unwrap_or_else(|| format!("https://{host}/"));
@@ -1752,11 +1777,12 @@ impl Run {
     }
 
     async fn set_username(&self, id: &str, username: &str) -> Done<Json> {
-        let mut e = self.editable(id).await?;
+        let (v, mut e) = self.editable(id).await?;
         let username = trim(username);
         if length(username) > 500 || username.contains('\n') {
             return refuse("A username is one line, 500 characters at most.");
         }
+        self.may_rename(&v, &e, &e.host, username)?;
         let old = std::mem::replace(&mut e.username, username.to_owned());
         if old != e.username {
             self.save(&mut e).await?;
@@ -1934,7 +1960,7 @@ impl Run {
         if !code && secret_type(kind).is_err() {
             return refuse(format!("type is one of: {}, Code.", secret_types()));
         }
-        let (_, mut e) = self.allowed(id).await?;
+        let (v, mut e) = self.allowed(id).await?;
         if e.item.is_some() || e.file.is_some() {
             return refuse("That is not a login.");
         }
@@ -1964,6 +1990,12 @@ impl Run {
                 "notes_left": Json::Bool(!e.notes.is_empty()),
             });
         }
+        // A password saved as the username: it leaves it, empty until the user
+        // puts the real one in.
+        let username = trim(&field.replace(&**moved, "")).to_owned();
+        if !notes && !retire {
+            self.may_rename(&v, &e, &e.host, &username)?;
+        }
         // The username is not in the title when it was the secret.
         let named = [&*e.host, if notes { &e.username } else { "" }];
         let title = title(asked.title, joined(&named, " · "), "Moved from a login");
@@ -1977,15 +2009,12 @@ impl Run {
             e.notes.zeroize();
             e.notes = left;
         } else if !retire {
-            // A password saved as the username: it leaves it, empty until the
-            // user puts the real one in.
-            let left = trim(&field.replace(&**moved, "")).to_owned();
-            changed = left != e.username;
+            changed = username != e.username;
             // The user's own is not remembered: a secret was in it.
             let users = self.held().users_name(&e).cloned();
             renamed = changed.then(|| users.unwrap_or_default());
             e.username.zeroize();
-            e.username = left;
+            e.username = username;
         }
         let left = if retire && e.retired_at == 0 {
             self.set_retired(&mut e).await
@@ -2036,7 +2065,7 @@ impl Run {
     /// go with it, and the login is retired.
     async fn convert(&self, id: &str, kind: &str, title_asked: Option<&str>) -> Done<Json> {
         secret_type(kind)?;
-        let mut e = self.editable(id).await?;
+        let (_, mut e) = self.editable(id).await?;
         if e.password.is_empty() {
             return refuse("The login has no password to convert.");
         }
@@ -2560,6 +2589,9 @@ impl Run {
             return refuse("An agent's new password: keep it only once the site showed it took it (site_took_it: true); otherwise discard it.");
         }
         let e = v.entry(&login).filter(|_| keep && !p.retire);
+        if let Some(e) = e.filter(|_| p.edit) {
+            self.may_rename(&v, e, &p.host, &p.username)?;
+        }
         let changes = e.filter(|e| !p.keeps_password && e.password != *p.password);
         if let Some(e) = changes {
             self.may_change(e, Some(&p.password))?;

@@ -71,6 +71,11 @@ class AgentRotationTest : LoopbackHarness() {
 
     private fun moved(d: Desk, id: Any?, host: String) = moved(d.model.unlockedVault!!, id, host)
 
+    /** The user renames the login. */
+    private fun renamed(d: Desk, id: Any?, username: String) = d.model.unlockedVault!!.let { v ->
+        v.contents.entries.first { it.id == id }.let { v.edit(it, it.host, username, it.password, it.notes, it.quick) }
+    }
+
     private fun names(q: AgentNewSite) = listOf(q.username, q.oldSite, q.newSite)
 
     private fun text(r: JsonObject): String {
@@ -246,7 +251,7 @@ class AgentRotationTest : LoopbackHarness() {
                 tool(d, "vulti_end_session"); requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
             }
             moved(d, evil, "bank.example")
-            tool(d, "vulti_set_username", mapOf("login_id" to bank, "username" to "x"))
+            renamed(d, bank, "x")
             @Suppress("UNCHECKED_CAST")
             val list = tool(d, "vulti_list_pending")["pending"] as List<JsonObject>
             assertEquals(listOf<Any?>(bank), list.map { it["login_id"] }, "$leave: the bank's still")
@@ -263,8 +268,8 @@ class AgentRotationTest : LoopbackHarness() {
             d.model.unlockedVault!!.propose(uniffi.vulti_ffi.Entry(com.vulti.engine.newEntryId(), "bank.example", "z", "agent-made", "", false, t, t, false, agentChange = true))
             assertEquals(1L, (tool(d, "vulti_list_pending")["count"] as Number).toLong())
             moved(d, evil, "bank.example")
-            tool(d, "vulti_set_username", mapOf("login_id" to evil, "username" to "z"))
-            tool(d, "vulti_set_username", mapOf("login_id" to bank, "username" to "y"))
+            renamed(d, evil, "z")
+            renamed(d, bank, "y")
             assertEquals(1, d.model.unlockedVault!!.contents.pending.size)
             assertEquals(0L, (tool(d, "vulti_list_pending")["count"] as Number).toLong(), "$leave: an agent's save for another login")
             lockBoth(d, a)
@@ -914,6 +919,48 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals(emptyList<String>(), d.model.unlockedVault!!.contents.entries.single().altHosts)
     }
 
+    /** The site took the new password and the agent aborts: no change of the login's site or username makes the engine drop it from Review. */
+    @Test fun aLoginWhoseNewPasswordWaitsIsNotRenamed() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"])
+        tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+        val new = page(d, "shop.example").also { filled(d, it!!, current = true, new = 2) }!!["new"]
+        assertEquals("kept in Review for the user", tool(d, "vulti_abort_rotation", rot)["new_password"])
+        fun shop() = d.model.unlockedVault!!.contents.entries.single { it.id == id["login_id"] }
+        fun waits() = d.model.unlockedVault!!.contents.pending.any { it.password == new }
+        fun refused(name: String, args: JsonObject) {
+            // A question about the site would be answered with a yes.
+            val r = java.util.concurrent.CompletableFuture.supplyAsync { mcp(d, "tools/call", mapOf("name" to name, "arguments" to args)) }
+            assertTrue(eventually { r.isDone || d.state.agentNewSite != null })
+            d.state.agentNewSite?.let { d.model.answerAgentSite(it, true) }
+            val said = r.get(10, java.util.concurrent.TimeUnit.SECONDS)
+            assertTrue(waits(), "$name: the password the site has is nowhere in Vulti")
+            assertTrue(said["isError"] == true && "waits in Review" in text(said), "$name: ${text(said)}")
+            assertEquals("shop.example" to "me", shop().host to shop().username)
+        }
+        refused("vulti_set_username", id + ("username" to "me2"))
+        refused("vulti_set_site", id + ("url" to "new.example"))
+        refused("vulti_move_secret", id + mapOf("type" to "Secure note", "from" to "username"))
+        assertEquals(1, d.model.unlockedVault!!.contents.entries.count { !it.deleted }, "nothing was moved out")
+        // Nor an Edit from while it was locked, which the agent keeps.
+        d.lock()
+        BrowserRequests.handle(mapOf("type" to "edit", "host" to "shop.example", "username" to "me", "new_username" to "me2", "password" to "typed"),
+            d.model.browserActions, fromBrowser = true)
+        unlockHosted(d, a)
+        d.await("in Review") { s -> s.pending.any { it.editOf != null } }
+        val edit = d.model.unlockedVault!!.contents.pending.single { it.editOf != null }.record
+        refused("vulti_settle_pending", mapOf("pending_id" to edit, "action" to "keep"))
+        // Kept, it is in the login, and the login can change.
+        val record = d.model.unlockedVault!!.contents.pending.single { it.agentChange }.record
+        tool(d, "vulti_settle_pending", mapOf("pending_id" to record, "action" to "keep", "site_took_it" to true))
+        assertEquals(new, shop().password)
+        tool(d, "vulti_set_username", id + ("username" to "me3"))
+        assertEquals("me3", shop().username)
+    }
+
     /** A page gets the passwords while the same rotation is armed again, or its status asked for: Vulti still knows that one did. */
     @Test fun aFillWhileArmedAgainIsNotForgotten() {
         for (tool in listOf("vulti_arm_fill", "vulti_rotation_status")) {
@@ -1006,6 +1053,8 @@ class AgentRotationTest : LoopbackHarness() {
         assertTrue("changed 3 times" in toolError(d, "vulti_commit_rotation", rot))
         tool(d, "vulti_abort_rotation", rot)
         assertTrue("changed 3 times" in toolError(d, "vulti_start_rotation", id))
+        // The user settles what the agent left.
+        d.model.unlockedVault!!.let { v -> v.resolve(v.contents.pending.single { it.agentChange }, uniffi.vulti_ffi.SaveResolution.Reject) }
         d.lock()
         BrowserRequests.handle(mapOf("type" to "edit", "host" to "shop.example", "username" to "me", "new_username" to "me2", "password" to "typed-2"),
             d.model.browserActions, fromBrowser = true)

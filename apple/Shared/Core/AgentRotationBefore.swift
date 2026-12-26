@@ -142,6 +142,7 @@ actor AgentRotationsBefore {
     static let history = 10
     private static let changedEnough = "This login's password was changed \(mostChanges) times in this access already, the most there can be: each change moves the earlier ones on in its history, which is not endless. A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again."
     private static let historyFull = "This login has had so many passwords since the user gave you access that one more would push one of them out of its history, and it may be the one the site has. (After a lock Vulti cannot tell them from earlier ones, and refuses too.) A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again."
+    private static let newWaits = "An agent's new password for this login waits in Review, and the site may have taken it. With another site or username Vulti would not know which login it is for, and would drop it. If the site showed that it took it, keep it with vulti_settle_pending; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that."
     private static let historyYours = "You have changed this login's password so often since the user last did that one more would push theirs out of its history, and it may be the one the site has. A new password that waits stays in Review, where the user can settle it. Tell them which login: only they can change it now. Once they have, ask for access again."
 
     private let session: @Sendable () async -> VaultSession?
@@ -487,6 +488,16 @@ actor AgentRotationsBefore {
         return (g, answer)
     }
 
+    /// Whether `e` may get this site and username. Its new password that an
+    /// agent made is found by those it has, and dropped when no login has them.
+    private func mayRename(_ s: VaultSession, _ e: Entry, host: String, username: String) async throws {
+        guard host != e.host || username != e.username else { return }
+        let waiting = await s.contents.pending
+        if waiting.contains(where: { $0.agentChange && ($0.matches.contains(e.id) || madeFor[$0.record] == e.id) }) {
+            throw AgentFailure(Self.newWaits)
+        }
+    }
+
     /// Before a tool moves login `e` to `site`, which it is not on: asks the
     /// user, unless it is one of its own. The user's Get and AutoFill go where
     /// the login goes. The login as it is after the answer.
@@ -815,6 +826,11 @@ actor AgentRotationsBefore {
             try await save(e, over: read, in: s)
             return ["login_id": loginId, "type": type, "moved_characters": moved.count, "notes_left": !e.notes.isEmpty]
         }
+        // A password saved as the username: it leaves the username, which is
+        // then empty until the user puts the real one in.
+        let username = from == "notes" || retire ? e.username
+            : moved == field ? "" : field.replacingOccurrences(of: moved, with: "").trimmingCharacters(in: .whitespaces)
+        try await mayRename(s, e, host: e.host, username: username)
         // Default title: the login's site, and its username when the secret
         // was not in the username.
         let name = (title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -829,11 +845,9 @@ actor AgentRotationsBefore {
         if from == "notes" {
             let left = Self.notes(field, without: moved)
             if left != e.notes { e.notes = left; changed = true }
-        } else if !retire {
-            // A password saved as the username: it leaves the username,
-            // which is then empty until the user puts the real one in.
-            let left = moved == field ? "" : field.replacingOccurrences(of: moved, with: "").trimmingCharacters(in: .whitespaces)
-            if left != e.username { e.username = left; changed = true }
+        } else if username != e.username {
+            e.username = username
+            changed = true
         }
         if retire, e.retiredAt == 0 { e.retiredAt = t; changed = true }
         if changed {
@@ -909,7 +923,11 @@ actor AgentRotationsBefore {
             throw AgentFailure("url is not a site: give an address like https://login.example.com/ or example.com.")
         }
         let to = Sites.ofLogin(host)
-        if host != e0.host, to == nil || to != Sites.ofLogin(e0.host) { (s, e0) = try await confirmMove(e0, to: to ?? host) }
+        if host != e0.host, to == nil || to != Sites.ofLogin(e0.host) {
+            try await mayRename(s, e0, host: host, username: e0.username)
+            (s, e0) = try await confirmMove(e0, to: to ?? host)
+        }
+        try await mayRename(s, e0, host: host, username: e0.username)
         var e = e0
         let old = EntryList.agentPage(e) ?? "https://\(e.host)/"
         e.host = host
@@ -944,6 +962,7 @@ actor AgentRotationsBefore {
         guard u.count <= 500, !u.contains("\n") else { throw AgentFailure("A username is one line, 500 characters at most.") }
         e.username = u
         if u != e0.username {
+            try await mayRename(s, e0, host: e0.host, username: u)
             e.updatedAt = max(UInt64(clock().timeIntervalSince1970), e.updatedAt + 1)
             try await save(e, over: e0, in: s)
             name(loginId, was: e0.username, given: u)
@@ -1148,6 +1167,7 @@ actor AgentRotationsBefore {
             throw AgentFailure("An agent's new password: keep it only once the site showed it took it (site_took_it: true); otherwise discard it.")
         }
         let e = contents.entries.first { $0.id == login && !$0.deleted }
+        if keep, p.editOf != nil, !p.retire, let e { try await mayRename(s, e, host: p.host, username: p.username) }
         let changes = keep && !p.retire && !p.keepsPassword && e != nil && e?.password != p.password
         if changes, let e { try mayChange(e, p.password) }
         // An edit may name another site.

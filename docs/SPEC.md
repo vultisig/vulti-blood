@@ -2757,7 +2757,11 @@ full addresses: the login page, else `https://<site>/`. `vulti_set_username` {lo
 fixes a cut-short, mistyped or placeholder username (one line, at most
 500 characters). Both answer {old, new}, keep the password and save at
 once; both are refused while a rotation of the login is open, which would
-save the old site and username back. Only passwords keep a history
+save the old site and username back, and while a new password an agent made
+for the login waits in Review: the engine finds its login by site and
+username, and drops an agent's save that no login has them of. So are the other
+ways a tool has to change them: `vulti_move_secret` out of the username
+without `retire`, and keeping an Edit that names another. Only passwords keep a history
 (6.15): the answer's old value is what the agent reports.
 
 **Secrets out of logins.** Logins often hold what is not a password: a

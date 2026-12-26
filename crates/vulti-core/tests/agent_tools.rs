@@ -11,7 +11,7 @@ use vulti_core::sites::site_of_login;
 use vulti_core::vault::{Entry, PastPassword};
 use zeroize::Zeroizing;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Save {
     record: String,
     entry: Entry,
@@ -147,10 +147,21 @@ impl World {
             }
             if save.edit_of.is_some() {
                 e.host = save.entry.host.clone();
+                e.username = save.entry.username.clone();
             }
             e.updated_at += 1;
             e.carry_password_history(&old, self.now / 1000);
         }
+        self.drop_agents_saves();
+    }
+
+    /// As the engine does: an agent's save that no login has the site and
+    /// username of is never a login of its own.
+    fn drop_agents_saves(&mut self) {
+        let gone = |s: &Save| s.entry.agent_change && self.matches(&s.entry).is_empty();
+        let gone: Vec<_> = self.waiting.iter().map(gone).collect();
+        let mut gone = gone.into_iter();
+        self.waiting.retain(|_| !gone.next().unwrap());
     }
 
     fn run(&mut self, mut call: Call) -> Step {
@@ -184,6 +195,7 @@ impl World {
                         Some(there) => *there = (*e).clone(),
                         None => self.entries.push((*e).clone()),
                     }
+                    self.drop_agents_saves();
                     Answer::Done
                 }
                 Step::Resolve { record, keep_for } => {
@@ -733,6 +745,14 @@ impl World {
         let e = self.entries.iter_mut().find(|e| e.id == login).unwrap();
         e.host = vulti_core::sites::without_www(&host).to_owned();
         e.updated_at += 1;
+    }
+
+    /// The user renames the login.
+    fn renamed(&mut self, login: &str, username: &str) {
+        let e = self.entries.iter_mut().find(|e| e.id == login).unwrap();
+        e.username = username.to_owned();
+        e.updated_at += 1;
+        self.drop_agents_saves();
     }
 
     /// An Edit in Review that names another site, kept by the agent: a move of
@@ -1347,8 +1367,7 @@ fn a_new_password_is_kept_only_for_the_login_it_was_made_for() {
             w.access(&["evil", "bank"]);
         }
         w.moved("evil", "bank.example");
-        let args = json!({"login_id": "bank", "username": "x"});
-        w.tool("vulti_set_username", args);
+        w.renamed("bank", "x");
         w.yes = Some(true);
         let args = json!({"login_id": "evil", "pending": true});
         let none = w.refused("vulti_check_signin", args);
@@ -1379,8 +1398,7 @@ fn an_agents_save_of_an_unknown_rotation_is_as_any_other() {
     let list = w.tool("vulti_list_pending", json!({}));
     assert_eq!(list["pending"][0]["login_id"], "bank");
     w.moved("evil", "bank.example");
-    let args = json!({"login_id": "bank", "username": "x"});
-    w.tool("vulti_set_username", args);
+    w.renamed("bank", "x");
     assert_eq!(w.tool("vulti_list_pending", json!({}))["count"], 0);
     let args = json!({"pending_id": record, "action": "keep", "site_took_it": true});
     let said = w.refused("vulti_settle_pending", args);
@@ -2835,4 +2853,93 @@ fn a_merge_does_not_make_the_count_wrong() {
         lost.is_empty(),
         "pushed out by the agent after {lost:?} changes of the user's"
     );
+}
+
+/// The site took the new password and the agent aborts: it waits in Review,
+/// and no change of the login's site or username makes the engine drop it.
+#[test]
+fn a_login_whose_new_password_waits_is_not_renamed() {
+    let id = json!({"login_id": "shop"});
+    let with = |more: Value| {
+        let mut args = id.clone();
+        let more = more.as_object().unwrap().clone();
+        args.as_object_mut().unwrap().extend(more);
+        args
+    };
+    let edit = |w: &mut World, host: &str, username: &str| {
+        let record = w.propose(login("", host, username, "Summer2024!"));
+        let save = w.waiting.last_mut().unwrap();
+        (save.edit_of, save.keeps_password) = (Some("shop".into()), true);
+        json!({"pending_id": record, "action": "keep"})
+    };
+    for restarted in [false, true] {
+        let mut w = World::allowed(vec![shop()], &["shop"]);
+        w.yes = Some(true);
+        let r = w.change("shop", "shop.example");
+        w.of("vulti_abort_rotation", &r);
+        let new = w.waiting[0].clone();
+        if restarted {
+            // Whose it was is not known any more: by its site and username.
+            w.tools = AgentTools::new("1");
+            w.access(&["shop"]);
+        }
+        let calls = [
+            ("vulti_set_username", with(json!({"username": "me2"}))),
+            ("vulti_set_site", with(json!({"url": "new.example"}))),
+            ("vulti_set_site", with(json!({"url": "a.shop.example"}))),
+            (
+                "vulti_move_secret",
+                with(json!({"type": "Secure note", "from": "username"})),
+            ),
+            (
+                "vulti_settle_pending",
+                edit(&mut w, "shop.example", "typed-name"),
+            ),
+            ("vulti_settle_pending", edit(&mut w, "moved.example", "me")),
+        ];
+        for (tool, args) in calls {
+            let said = w.refused(tool, args);
+            assert!(said.contains("waits in Review"), "{tool}: {said}");
+            let e = w.entry("shop");
+            assert_eq!((&*e.host, &*e.username), ("shop.example", "me"));
+            assert!(w.waiting.iter().any(|s| s.record == new.record), "{tool}");
+        }
+        assert!(w.new_sites.is_empty(), "the user is not asked for nothing");
+        assert_eq!(w.entries.len(), 1, "nothing was moved out");
+        // What leaves the site and the username as they are is no matter.
+        w.tool(
+            "vulti_set_site",
+            with(json!({"url": "https://shop.example/login"})),
+        );
+        w.tool("vulti_set_username", with(json!({"username": "me"})));
+        w.tool(
+            "vulti_settle_pending",
+            json!({"pending_id": new.record, "action": "keep", "site_took_it": true}),
+        );
+        assert_eq!(w.entry("shop").password, new.entry.password);
+        w.tool("vulti_set_username", with(json!({"username": "me2"})));
+    }
+}
+
+/// The same, when it comes to wait while the user is asked about the site.
+#[test]
+fn a_login_whose_new_password_comes_to_wait_is_not_moved() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let mut call = w.asked(
+        "vulti_set_site",
+        json!({"login_id": "shop", "url": "new.example"}),
+    );
+    w.up_to(&mut call, |s| matches!(s, Step::Confirm(_)));
+    let r = w.change("shop", "shop.example");
+    w.of("vulti_abort_rotation", &r);
+    let mut answer = Answer::Confirmed(Some(true));
+    let said = loop {
+        answer = match call.next(answer, w.now) {
+            Step::Read => w.read(),
+            Step::Reply(r) => break String::from_utf8(r.to_vec()).unwrap(),
+            _ => panic!("a change"),
+        };
+    };
+    assert!(said.contains("waits in Review"), "{said}");
+    assert_eq!(w.waiting.len(), 1);
 }

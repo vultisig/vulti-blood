@@ -359,6 +359,13 @@ enum AgentTest {
         /// Not by a tool: see `moved`.
         func move(_ e: Entry, _ host: String) async { await AgentTest.moved(w.session, e.id, host) }
         func rename(_ e: Entry, _ name: String) async { _ = await call("vulti_set_username", ["login_id": e.id, "username": name]) }
+        /// The user's change.
+        func typeName(_ e: Entry, _ name: String) async {
+            guard var n = await now(e) else { return }
+            n.username = name
+            n.updatedAt += 1
+            _ = try? await w.session?.save(n)
+        }
         func now(_ e: Entry) async -> Entry? { await w.session?.contents.entries.first { $0.id == e.id } }
         func waiting() async -> [PendingSave] { await w.session?.contents.pending ?? [] }
 
@@ -393,7 +400,7 @@ enum AgentTest {
                 await d.access()
             }
             await d.move(evil, "bank.example")
-            await d.rename(bank, "x")
+            await d.typeName(bank, "x")
             let list = await d.call("vulti_list_pending").out?["pending"] as? [JSON] ?? []
             check(!new.isEmpty && list.map { $0["login_id"] as? String } == [bank.id], "\(leave): the new password is the bank's still")
             _ = await d.call("vulti_settle_pending", ["pending_id": list.first?["pending_id"] ?? "", "action": "keep", "site_took_it": true])
@@ -415,8 +422,8 @@ enum AgentTest {
             _ = try await d.w.session?.propose(other)
             let known = await d.call("vulti_list_pending").out?["count"] as? Int
             await d.move(evil, "bank.example")
-            await d.rename(evil, "z")
-            await d.rename(bank, "y")
+            await d.typeName(evil, "z")
+            await d.typeName(bank, "y")
             let unknown = await d.call("vulti_list_pending").out?["count"] as? Int
             let there = await d.waiting().count
             check(known == 1 && unknown == 0 && there == 1, "\(leave): an agent's save is not taken for another login")
