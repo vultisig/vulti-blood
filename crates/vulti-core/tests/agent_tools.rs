@@ -3099,6 +3099,10 @@ fn a_site_the_user_left_in_an_earlier_access_is_asked_about() {
         if back == "a tool" {
             w.move_to("shop", "shop.example");
         } else {
+            // Moved with no yes of its own: by an Edit the agent kept.
+            w.moved("shop", "shop.example");
+            w.access(&["shop"]);
+            w.edited("shop", "newer.example");
             w.moved("shop", "shop.example");
             w.tool("vulti_list_logins", json!({}));
         }
@@ -3139,6 +3143,9 @@ fn an_agent_does_not_choose_between_two_codes() {
     // The only one, for a login with none, is kept.
     let mut w = World::allowed(vec![shop()], &["shop"]);
     let one = waits(&mut w, old);
+    // (Another's is no matter.)
+    waits(&mut w, new);
+    w.waiting[1].edit_of = Some("other".into());
     w.tool("vulti_settle_pending", one);
     assert_eq!(w.entry("shop").totp.as_ref().unwrap().secret, old);
 }
@@ -3192,4 +3199,38 @@ fn a_login_is_not_renamed_while_a_save_made_for_it_waits() {
     let args = json!({"login_id": "shop", "username": "me3"});
     let said = w.refused("vulti_set_username", args);
     assert!(said.contains("waits in Review"), "{said}");
+}
+
+/// Its own last password is not taken for the user's: when the vault locks
+/// before a tool has seen it in the history, nor when all are of one second.
+#[test]
+fn an_agents_last_password_is_not_taken_for_the_users_after_a_lock() {
+    for unseen in [true, false] {
+        let mut w = World::allowed(vec![shop()], &["shop"]);
+        for n in 0..10 {
+            if n % 3 == 0 {
+                w.access(&["shop"]);
+            }
+            let r = w.change("shop", "shop.example");
+            if unseen && n == 9 {
+                let mut call = w.asked("vulti_commit_rotation", json!({"rotation_id": r}));
+                w.up_to(&mut call, |s| matches!(s, Step::Resolve { .. }));
+                let record = w.waiting[0].record.clone();
+                w.resolve(&record, Some("shop"));
+                // Done, and the vault locks before it is read again.
+                assert!(matches!(call.next(Answer::Done, w.now), Step::Read));
+                w.tools.locked();
+                w.session = None;
+                call.next(Answer::Locked, w.now);
+            } else {
+                w.of("vulti_commit_rotation", &r);
+            }
+            w.now += if unseen { 1_000 } else { 0 };
+        }
+        w.tools.locked();
+        w.session = Some(2);
+        w.access(&["shop"]);
+        let said = w.refused("vulti_start_rotation", json!({"login_id": "shop"}));
+        assert!(said.contains("only they can change it"), "{unseen}: {said}");
+    }
 }

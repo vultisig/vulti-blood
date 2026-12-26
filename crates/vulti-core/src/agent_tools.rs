@@ -3061,5 +3061,36 @@ mod tests {
             refused(call.next(with_history(), now));
             assert!(!holds(&tools), "{name}");
         }
+
+        // A start: the lock comes once the new password waits.
+        let tools = AgentTools::new("1");
+        tool(&tools, "vulti_request_access", now);
+        let mut call = asked(&tools, "vulti_start_rotation");
+        call.next(Answer::Done, now);
+        call.next(vault(), now);
+        let new = Answer::Password(Zeroizing::new("new".into()));
+        let Step::Propose(e) = call.next(new, now) else {
+            panic!("a proposal");
+        };
+        let Answer::Vault(mut v) = vault() else {
+            unreachable!()
+        };
+        v.pending.push(Pending {
+            record: "r".into(),
+            host: e.host.clone(),
+            username: e.username.clone(),
+            password: Zeroizing::new(e.password.clone()),
+            edit: false,
+            keeps_password: false,
+            totp: false,
+            saved_at: 1,
+            matches: vec!["shop".into()],
+            retire: false,
+            agent_change: true,
+        });
+        tools.locked();
+        let step = call.next(Answer::Vault(v), now);
+        assert!(matches!(step, Step::Resolve { keep_for: None, .. }));
+        assert!(!holds(&tools), "thrown away, and not held");
     }
 }
