@@ -494,8 +494,11 @@ fn read_link(uri: str) -> Totp fails { Error } {
     let rest: view str = uri[15..]
     let q = std.bytes.find_byte(rest, 0, rest.len(), '?')
     let label = percent_decode(rest[..q])
+    defer std.text.zeroize(mut label)
     // Owned: the checker refuses to split a view (`view_escapes`).
-    let query = rest[std.num.min(q + 1, rest.len())..].clone()
+    // Through a view: `rest[..].clone()` makes two copies, and one is lost.
+    let after: view str = rest[std.num.min(q + 1, rest.len())..]
+    let query = after.to_owned()
     defer std.text.zeroize(mut query)
 
     let colon = std.bytes.find_byte(label, 0, label.len(), ':')
@@ -568,26 +571,35 @@ fn number(value: str, max: u64, usual: u32) -> u32 fails { Error } {
 }
 
 /// Minimal percent-decoding for otpauth labels and parameters (`%XX`). Leaves
-/// anything that is not a valid escape untouched.
+/// anything that is not a valid escape untouched. The caller wipes it: it is in
+/// a block of its own however short, so that moving it leaves no copy.
 fn percent_decode(s: str) -> str {
     let bytes: [u8] = s
-    let out: Vec<u8> = Vec.with_capacity(bytes.len())
-    defer out.zeroize()
+    let out = std.bytes.Bytes.with_capacity(bytes.len())
     let i: u64 = 0
     while i < bytes.len() {
         if bytes[i] == '%' && i + 2 < bytes.len() {
             if hex_val(bytes[i + 1]) is .Some(h) {
                 if hex_val(bytes[i + 2]) is .Some(l) {
-                    out.push((h << 4) | l)
+                    out.push_byte((h << 4) | l)
                     i += 3
                     continue
                 }
             }
         }
-        out.push(bytes[i])
+        out.push_byte(bytes[i])
         i += 1
     }
-    std.text.from_utf8_lossy(out)
+    if std.bytes.is_valid_utf8(out.view_of()) {
+        // The same block.
+        return try { move out.into_str()? } catch { std.Malformed { .. } => "" }
+    }
+    let lossy = std.text.from_utf8_lossy(out.view_of())
+    defer std.text.zeroize(mut lossy)
+    out.zeroize()
+    let text = std.text.with_capacity(lossy.len())
+    text.push(lossy)
+    text
 }
 
 fn hex_val(b: u8) -> Option<u8> {

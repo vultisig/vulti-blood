@@ -18,5 +18,5 @@ fn the_blood_port_leaves_no_copy_of_a_secret() {
     let said = String::from_utf8_lossy(&ran.stdout);
     println!("{said}");
     assert!(said.contains("control: a planted copy is found"), "the scan finds nothing: it proves nothing");
-    assert!(ran.status.success() && said.lines().count() == 18, "a copy was left, or a call went wrong");
+    assert!(ran.status.success() && said.lines().count() == 25, "a copy was left, or a call went wrong");
 }

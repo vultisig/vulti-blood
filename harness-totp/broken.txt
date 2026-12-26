@@ -122,3 +122,33 @@ empty-encoder-refused
 totp.blood
 if !totp.text.trim(value).is_empty() { fail .CodeNotSupported }
 if !value.is_empty() { fail .CodeNotSupported }
+
+label-not-wiped
+totp.blood
+    defer std.text.zeroize(mut label)\n
+\n
+
+value-not-wiped
+totp.blood
+        defer std.text.zeroize(mut value)\n
+\n
+
+query-not-wiped
+totp.blood
+    defer std.text.zeroize(mut query)\n
+\n
+
+query-copied-twice
+totp.blood
+let query = after.to_owned()
+let query = rest[std.num.min(q + 1, rest.len())..].clone()
+
+bytes-not-utf-8-not-wiped
+totp.blood
+    out.zeroize()\n
+\n
+
+lossy-text-not-wiped
+totp.blood
+    defer std.text.zeroize(mut lossy)\n
+\n

@@ -168,6 +168,25 @@ int main(int argc, char **argv) {
     WATCH("parse_otpauth", f_vb_totp_parse_otpauth(U(own.link), own.out, sizeof own.out), 1);
     snprintf(own.link, sizeof own.link, "otpauth://totp/Shop:bob?secret=%s&digits=9", TEXT);
     WATCH("parse_otpauth, a refused link", f_vb_totp_parse_otpauth(U(own.link), own.out, sizeof own.out) == 4, 0);
+    /* The secret in the label too, which is read into a text of its own: the
+     * answer keeps the account made of it, that text nobody. */
+    snprintf(own.link, sizeof own.link, "otpauth://totp/Shop:%s?secret=JBSWY3DPEHPK3PXP", TEXT);
+    WATCH("parse_otpauth, the secret in the label", f_vb_totp_parse_otpauth(U(own.link), own.out, sizeof own.out), 1);
+    snprintf(own.link, sizeof own.link, "otpauth://totp/Shop:%s%%FF?secret=JBSWY3DPEHPK3PXP", TEXT);
+    WATCH("parse_otpauth, a label not UTF-8", f_vb_totp_parse_otpauth(U(own.link), own.out, sizeof own.out), 1);
+    snprintf(own.link, sizeof own.link, "otpauth://totp/Shop:bob?secret=%.16s", TEXT);
+    WATCH("parse_otpauth, a secret of 16 letters", f_vb_totp_parse_otpauth(U(own.link), own.out, sizeof own.out), 1);
+    snprintf(own.link, sizeof own.link, "otpauth://totp/Shop:bob?secret=%.16s&digits=9", TEXT);
+    WATCH("parse_otpauth, the same refused", f_vb_totp_parse_otpauth(U(own.link), own.out, sizeof own.out) == 4, 0);
+    snprintf(own.link, sizeof own.link, "otpauth://totp/Shop:bob?secret=%s&secret=%.16s", TEXT, TEXT);
+    WATCH("parse_otpauth, the secret twice", f_vb_totp_parse_otpauth(U(own.link), own.out, sizeof own.out), 0);
+    /* The link is long enough that no later block covers a copy of it. */
+    snprintf(own.link, sizeof own.link, "otpauth://totp/Shop:bob?secret=JBSWY3DPEHPK3PXP&x=1&encoder=%s", TEXT);
+    WATCH("parse_otpauth, refused at its last value", f_vb_totp_parse_otpauth(U(own.link), own.out, sizeof own.out) == 4, 0);
+    /* Many escapes: the block it is read into is larger than its text. */
+#define E10 "%%41%%41%%41%%41%%41%%41%%41%%41%%41%%41"
+    snprintf(own.link, sizeof own.link, "otpauth://totp/Shop:bob?secret=JBSWY3DPEHPK3PXP&digits=9&x=%s%%FF" E10 E10 E10 E10, TEXT);
+    WATCH("parse_otpauth, a value not UTF-8", f_vb_totp_parse_otpauth(U(own.link), own.out, sizeof own.out) == 4, 0);
     WATCH("fixed_value", f_vb_totp_fixed_value(U(" Quill7Fjord2Wax9Bump "), own.out, sizeof own.out), 1);
     WATCH("piece_for", f_vb_totp_piece_for(U(whole), 1, own.key, 32, own.out, sizeof own.out), 1);
     WATCH("join", f_vb_totp_join(U(own.p1), U(own.p2), own.out, sizeof own.out), 1);
