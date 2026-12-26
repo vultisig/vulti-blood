@@ -20,6 +20,9 @@ calls. Security's own keys are not used for existing vaults.
 
 The rest of this page is what the decision was made from.
 
+**Seen on the Mac since** (`reports/handoff/mac/ui/shell-mac.md`): a key kept by the keychain does need the profile (-34018 without it). Security opened a
+CryptoKit test key as the same key (way D), and CryptoKit one of Security's. It stays undocumented, and decision 36 stands.
+
 ## The question
 
 The app keeps three kinds of Secure Enclave key: identity, quick key, SSH. Each is made by CryptoKit and stored as CryptoKit's

@@ -24,8 +24,11 @@ cd "$src" && blood check ui_shell && blood test ui_shell
 if [ "$(uname -s)" = Darwin ]; then
     blood build ui_shell.main --release -o "$out/ui-shell-probe"
     echo "built $out/ui-shell-probe"
+    # The program itself, each command that needs no person and changes nothing that stays: none may answer with the help.
+    "$here/commands.sh" "$out/ui-shell-probe" "$pkg/main.blood" names enclave extension login lock app settings
     exit 0
 fi
+"$here/commands.sh"
 blood build ui_shell.main --release --target macos-arm64 --emit ir -o "$src/ir"
 mkdir "$src/obj"
 for f in "$src"/ir/*.ll; do clang --target=arm64-apple-macos15.0 -w -c -x ir "$f" -o "$src/obj/$(basename "$f").o"; done

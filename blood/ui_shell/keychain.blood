@@ -7,6 +7,8 @@ pub const OK: i32 = 0
 pub const NOT_FOUND: i32 = -25300
 pub const DUPLICATE: i32 = -25299
 pub const LOCKED: i32 = -25308
+/// The item is another program's: only the one that made it may change or delete it (the login keychain).
+pub const NOT_OURS: i32 = -25244
 /// The build has no application identifier or no such access group.
 pub const NO_ENTITLEMENT: i32 = -34018
 /// Ours, for CoreFoundation refusing an object (`errSecAllocate`).
@@ -142,7 +144,39 @@ pub enum Read { Found, Missing, Unavailable { status: i32 } }
 
 /// Where an item went (`usedLegacyKeychain`), or the keychain's own refusal.
 @derive(Copy, Eq, Show)
-pub enum Kept { Kept, LoginKeychain, Refused { status: i32 } }
+pub enum Kept {
+    Kept,
+    LoginKeychain,
+    /// Stored, and what is read from now on; but the value that it replaces could not be deleted and is still there.
+    OldLeft { status: i32 },
+    /// Not stored. What was there may still be there.
+    Refused { status: i32 },
+}
+
+/// What became of an item that was to go.
+@derive(Copy, Eq, Show)
+pub enum Gone {
+    Gone,
+    /// There was none.
+    Missing,
+    /// **It is still there,** or may be: -25244 for an item in the login keychain that another program made.
+    Refused { status: i32 },
+}
+
+/// For the person: what went wrong, none if nothing did. An app shows this and never "done" beside it.
+pub fn Gone.error(g: Gone) -> Option<str> {
+    match g {
+        .Gone | .Missing => .None
+        .Refused { status } => .Some("Keychain delete failed ($status). The item may still be there.")
+    }
+}
+pub fn Kept.error(k: Kept) -> Option<str> {
+    match k {
+        .Kept | .LoginKeychain => .None
+        .OldLeft { status } => .Some("Saved, but the old item is still in the keychain ($status).")
+        .Refused { status } => .Some("Keychain write failed ($status)")
+    }
+}
 
 /// One service's items. `group` is the access group, "" for the app's own. `passcode` is the co-signer's store.
 pub struct Store { pub service: str, pub group: str = "", pub passcode: bool = false }
@@ -191,18 +225,34 @@ pub fn Store.add(s: Store, account: str, value: [u8]) -> Kept needs { Items } {
 }
 
 /// Stores `value` in place of what is there. As the Swift: the co-signer's item is changed in place, the others are
-/// deleted first, so a refused write leaves nothing. Never for an identity: that is `add`'s.
+/// deleted first. So after a refusal there may be nothing, or, where the delete was what was refused, still the old
+/// value: the status is then the delete's. Never for an identity: that is `add`'s.
 pub fn Store.set(s: Store, account: str, value: [u8]) -> Kept needs { Items } {
     if s.passcode {
         let status = Items.update(s.query(account, true), value)
         if status == OK { return .Kept }
         if status != NOT_FOUND { return .Refused { status } }
-    } else {
-        s.delete(account)
+        return s.add(account, value)
     }
-    s.add(account, value)
+    let gone = s.delete(account)
+    let kept = s.add(account, value)
+    match gone {
+        .Gone | .Missing => kept
+        .Refused { status } => match kept { .Refused { .. } => .Refused { status }, _ => .OldLeft { status } }
+    }
 }
 
-pub fn Store.delete(s: Store, account: str) needs { Items } {
-    for dp in [true, false] { if s.has(dp) { let _ = Items.remove(s.query(account, dp)) } }
+/// Deletes the item in both places. The first refusal is the answer, whatever the other place said: the Swift drops it.
+pub fn Store.delete(s: Store, account: str) -> Gone needs { Items } {
+    let any = false
+    let refused: Option<i32> = .None
+    for dp in [true, false] {
+        if !s.has(dp) { continue }
+        let status = Items.remove(s.query(account, dp))
+        if status == OK { any = true; continue }
+        // A keychain that this build cannot use holds nothing of its; the co-signer's store has no other.
+        let none = status == NOT_FOUND || (status == NO_ENTITLEMENT && !s.passcode)
+        if !none && refused is .None { refused = .Some(status) }
+    }
+    match refused { .Some(status) => .Refused { status }, .None => if any { Gone.Gone } else { Gone.Missing } }
 }

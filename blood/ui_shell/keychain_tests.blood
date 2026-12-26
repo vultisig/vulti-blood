@@ -3,7 +3,8 @@ namespace ui_shell.keychain
 
 struct Held { service: str, account: str, group: str, dp: bool, value: Vec<u8>, access: Access }
 /// `dp_status`: what the data-protection keychain answers when it cannot be used, 0 when it can. `login_status`: the login keychain.
-struct Fake { items: Vec<Held>, dp_status: i32, login_status: i32, calls: Vec<str> }
+/// `keeps`: what the login keychain answers a delete of an item that another program made, 0 for none.
+struct Fake { items: Vec<Held>, dp_status: i32, login_status: i32, calls: Vec<str>, keeps: i32 }
 
 fn Fake.refuses(f: Fake, dp: bool) -> i32 { if dp { f.dp_status } else { f.login_status } }
 fn Fake.at(f: Fake, q: Query) -> Option<u64> {
@@ -41,11 +42,11 @@ layer Items.Fake(box: u64): Items {
         act(box, q, "update") { mut k => match k.at(q) { .Some(i) => { k.items[i].value = value.to_vec(); OK }, .None => NOT_FOUND } }
     }
     fn remove(q: Query) -> i32 {
-        act(box, q, "remove") { mut k => match k.at(q) { .Some(i) => { let _ = try k.items.remove(i); OK }, .None => NOT_FOUND } }
+        act(box, q, "remove") { mut k => match k.at(q) { .Some(_) if k.keeps != 0 && !q.data_protection => k.keeps, .Some(i) => { let _ = try k.items.remove(i); OK }, .None => NOT_FOUND } }
     }
 }
 
-fn fake(dp_status: i32, login_status: i32) -> u64 { std.hot.box_new<Fake>(Fake { items: Vec.new(), dp_status, login_status, calls: Vec.new() }) }
+fn fake(dp_status: i32, login_status: i32) -> u64 { std.hot.box_new<Fake>(Fake { items: Vec.new(), dp_status, login_status, calls: Vec.new(), keeps: 0 }) }
 fn told(box: u64) -> str {
     std.hot.with_box_mut<Fake, str>(box) { mut k =>
         let s = ""
@@ -115,8 +116,9 @@ test "set deletes in both places first, delete too" {
     provide { Items.Fake(box) } {
         assert login().set("a", [1]) == .Kept
         assert login().set("a", [2]) == .Kept
-        login().delete("a")
-        assert told(box) == "remove dp;remove login;add dp;remove dp;remove login;add dp;remove dp;remove login;"
+        assert login().delete("a") == .Gone
+        assert login().delete("a") == .Missing
+        assert told(box) == "remove dp;remove login;add dp;remove dp;remove login;add dp;remove dp;remove login;remove dp;remove login;"
         let got = std.bytes.Bytes.new()
         assert login().read("a", mut got) == .Missing
     }
@@ -145,4 +147,64 @@ test "another access group is another item" {
         assert login().read("a", mut got) == .Missing
         assert shared.read("a", mut got) == .Found
     }
+}
+
+/// An item that another program made in the login keychain, `status` for whoever tries to delete it.
+fn anothers(dp_status: i32, status: i32) -> u64 {
+    let box = fake(dp_status, OK)
+    std.hot.with_box_mut<Fake, ()>(box) { mut k =>
+        k.items.push(Held { service: "test.service", account: "a", group: "", dp: false, value: [5], access: .Unlocked })
+        k.keeps = status
+    }
+    box
+}
+
+test "a delete that is refused is told, and is not taken for a missing item" {
+    for status in [NOT_OURS, LOCKED] {
+        let box = anothers(NO_ENTITLEMENT, status)
+        provide { Items.Fake(box) } {
+            assert login().delete("a") == .Refused { status }
+            assert login().delete("b") == .Missing
+            let got = std.bytes.Bytes.new()
+            assert login().read("a", mut got) == .Found && got.byte(0) == 5
+        }
+    }
+}
+
+test "a delete refused in one place is told although the other place did it" {
+    let box = anothers(OK, NOT_OURS)
+    provide { Items.Fake(box) } {
+        assert login().add("a", [6]) == .Kept
+        assert login().delete("a") == .Refused { status: NOT_OURS }
+    }
+    let box = fake(LOCKED, OK)
+    provide { Items.Fake(box) } { assert login().delete("a") == .Refused { status: LOCKED } }
+}
+
+test "a replacement says when the old value stayed" {
+    // No profile: nothing is written, and the reason is the delete's, not "duplicate".
+    let box = anothers(NO_ENTITLEMENT, NOT_OURS)
+    provide { Items.Fake(box) } {
+        assert login().set("a", [9]) == .Refused { status: NOT_OURS }
+        let got = std.bytes.Bytes.new()
+        assert login().read("a", mut got) == .Found && got.byte(0) == 5
+    }
+    // With one: the new value is what is read, and the old one is still in the login keychain.
+    let box = anothers(OK, NOT_OURS)
+    provide { Items.Fake(box) } {
+        assert login().set("a", [9]) == .OldLeft { status: NOT_OURS }
+        let got = std.bytes.Bytes.new()
+        assert login().read("a", mut got) == .Found && got.byte(0) == 9
+    }
+}
+
+test "the co-signer's store cannot delete without the entitlement, and says so" {
+    let box = fake(NO_ENTITLEMENT, OK)
+    provide { Items.Fake(box) } { assert cosigner().delete("s") == .Refused { status: NO_ENTITLEMENT } }
+}
+
+test "only what went wrong has words for the person" {
+    assert Gone.Gone.error() is .None && Gone.Missing.error() is .None && Kept.Kept.error() is .None && Kept.LoginKeychain.error() is .None
+    assert (Gone.Refused { status: -25244 }.error() ?? "").contains("-25244") && (Kept.Refused { status: -1 }.error() ?? "").contains("-1")
+    assert (Kept.OldLeft { status: -25244 }.error() ?? "").contains("still")
 }

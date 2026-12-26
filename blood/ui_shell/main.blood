@@ -28,7 +28,15 @@ fn kept(what: str, k: ui_shell.keychain.Kept) needs { std.sys.Stdio } {
     match k {
         .Kept => say(what, true)
         .LoginKeychain => std.sys.Stdio.eprintln("$what: yes, in the login keychain (no entitlement)")
+        .OldLeft { status } => std.sys.Stdio.eprintln("$what: yes, but the old one is still there ($status)")
         .Refused { status } => why(what, status.to_i64())
+    }
+}
+fn gone(what: str, g: ui_shell.keychain.Gone) needs { std.sys.Stdio } {
+    match g {
+        .Gone => say(what, true)
+        .Missing => std.sys.Stdio.eprintln("$what: there was none")
+        .Refused { status } => why("$what, and it is still there", status.to_i64())
     }
 }
 
@@ -40,7 +48,7 @@ fn names() needs { std.sys.Stdio, ui_shell.cf.Sys } {
 }
 
 fn keychain(s: ui_shell.keychain.Store) needs { std.sys.Stdio, ui_shell.keychain.Items } {
-    s.delete("item")
+    gone("an item left from before is deleted", s.delete("item"))
     let got = std.bytes.Bytes.new()
     say("nothing is there before", s.read("item", mut got) == .Missing)
     let first: [u8; 4] = [0, 1, 254, 255]
@@ -53,7 +61,7 @@ fn keychain(s: ui_shell.keychain.Store) needs { std.sys.Stdio, ui_shell.keychain
     kept("set replaces it", s.set("item", [5, 6]))
     say("the new value reads back", s.read("item", mut got) == .Found && got.len() == 2 && got.byte(0) == 5)
     got.zeroize(); got.clear()
-    s.delete("item")
+    gone("it is deleted", s.delete("item"))
     say("it is gone after delete", s.read("item", mut got) == .Missing)
 }
 
@@ -112,6 +120,11 @@ fn enclave_loose(use: ui_shell.enclave.Use) needs { std.sys.Stdio, ui_shell.cf.S
     y.zeroize()
 }
 
+fn forgotten(tag: [u8], group: str) needs { std.sys.Stdio, ui_shell.cf.Sys, ui_shell.enclave.Sec } {
+    let status = ui_shell.enclave.forget(tag, group) ?? -1
+    if status == 0 { say("the key is deleted", true) } else { why("the key is deleted", status.to_i64()) }
+}
+
 /// The keychain's own form of an Enclave key. With `asked`, one user check covers two signatures.
 fn enclave_kept(group: str, asked: bool) needs { std.sys.Stdio, ui_shell.cf.Sys, ui_shell.enclave.Sec, ui_shell.auth.La, ui_shell.wait.Dispatch, objc.BlockRuntime } fails { ui_shell.enclave.NoKey, ui_shell.cf.Refused } {
     let tag = std.bytes.of_str("org.vulti.blood.probe.key")
@@ -119,7 +132,7 @@ fn enclave_kept(group: str, asked: bool) needs { std.sys.Stdio, ui_shell.cf.Sys,
     let made = ui_shell.enclave.make_kept(if asked { .UserPresence } else { .Free }, tag, group)?
     made.drop()
     say("a key is made and kept by the keychain", true)
-    defer ui_shell.enclave.forget(tag, group) ?? 0
+    defer forgotten(tag, group)
     if !asked {
         let k = ui_shell.enclave.find(tag, group, .None)?
         defer k.drop()
@@ -264,9 +277,11 @@ fn peer_call(path: str) needs { std.sys.Stdio, std.os.Libc } fails { std.os.Errn
 }
 
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.os.Libc } {
-    let which = std.sys.Env.arg(1) ?? ""
-    let a = std.sys.Env.arg(2) ?? ""
-    let b = std.sys.Env.arg(3) ?? ""
+    // `arg(0)` is the first argument, not the program's name.
+    let which = std.sys.Env.arg(0) ?? ""
+    let a = std.sys.Env.arg(1) ?? ""
+    let b = std.sys.Env.arg(2) ?? ""
+    let c = std.sys.Env.arg(3) ?? ""
     provide { std.Unsafe } { provide {
         objc.Runtime, objc.ClassRuntime, objc.BlockSys, objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool,
         ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.keychain.Sec, ui_shell.keychain.Items.Live, ui_shell.auth.La, ui_shell.enclave.Sec,
@@ -279,12 +294,12 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.os.Libc 
                 "keychain" => keychain(ui_shell.keychain.Store { service: SERVICE.clone(), group: a.clone() })
                 "keychain-put" => keychain_put(ui_shell.keychain.Store { service: SERVICE.clone(), group: a.clone() })
                 "keychain-get" => keychain_get(ui_shell.keychain.Store { service: SERVICE.clone(), group: a.clone() })
-                "keychain-clean" => ui_shell.keychain.Store { service: SERVICE.clone(), group: a.clone() }.delete("cross")
+                "keychain-clean" => gone("the item is deleted", ui_shell.keychain.Store { service: SERVICE.clone(), group: a.clone() }.delete("cross"))
                 "app" => app(a)
                 "group" => group(a)
                 "settings" => settings()
-                "peer-serve" => peer_serve(a, b, std.sys.Env.arg(4) ?? "")?
-                "door" => door(a, b, std.sys.Env.arg(4) ?? "")?
+                "peer-serve" => peer_serve(a, b, c)?
+                "door" => door(a, b, c)?
                 "peer-call" => peer_call(a)?
                 "extension" => ui_shell.extension.probe()
                 "cosigner" => keychain(ui_shell.keychain.Store { service: SERVICE.clone(), passcode: true })

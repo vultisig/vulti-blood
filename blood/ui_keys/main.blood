@@ -117,26 +117,30 @@ fn move_quick(dir: str, group: str) needs { std.sys.Stdio, std.sys.Fs, Keys, ui_
     say("the key to move is there (run the Swift first)", there)
     if !ready || !there { return }
     let moved = move_to_shared(app, shared, old, new)
-    say("the key moved to the shared group", moved)
+    say("the key moved to the shared group", moved.uses_new())
+    if moved.error() is .Some(words) { std.sys.Stdio.eprintln("what the app would show: $words") }
     say("the files moved", (std.sys.Fs.exists("$shared/quick.bin") ?? false) && (std.sys.Fs.exists("$shared/inbox") ?? false) && !(std.sys.Fs.exists("$app/quick.bin") ?? true))
-    say("it is in one place only", (quick(old, false) is .Some(_)) != (quick(new, false) is .Some(_)))
-    match move quick(if moved { new } else { old }, false) {
+    say("it is in one place only, or that was said", (quick(old, false) is .Some(_)) != (quick(new, false) is .Some(_)) || moved.error() is .Some(_))
+    match move quick(if moved.uses_new() { new } else { old }, false) {
         .Some(k) => { is_the_same("quick key, where it is now", k, want); k.wipe() }
         .None => say("quick key, where it is now: is found", false)
     }
-    say("a second time changes nothing", move_to_shared(app, shared, old, new) == moved)
+    say("a second time it is where it was", move_to_shared(app, shared, old, new).uses_new() == moved.uses_new())
 }
 
-/// Deletes every test item of `service`, the SSH key by the blob beside it.
-fn clean(service: str) needs { ui_shell.keychain.Items } {
+/// Deletes every test item of `service`, the SSH key by the blob beside it, and says how many would not go. An item in
+/// the login keychain goes only for the program that made it.
+fn clean(service: str) needs { std.sys.Stdio, ui_shell.keychain.Items } {
     let s = at(service)
     let blob = beside(service, "public.ssh")
-    if blob.len() > 0 { ssh_forget(s, blob.view_of()) }
-    for a in [IDENTITY_ENCLAVE, IDENTITY_SOFTWARE, IDENTITY_PQ, QUICK_ENCLAVE, QUICK_SOFTWARE, "public.identity", "public.quick", "public.ssh", "public.sshpoint"] { s.delete(a) }
+    let left: u64 = 0
+    if blob.len() > 0 && ssh_forget(s, blob.view_of()) is .Refused { .. } { left += 1 }
+    for a in [IDENTITY_ENCLAVE, IDENTITY_SOFTWARE, IDENTITY_PQ, QUICK_ENCLAVE, QUICK_SOFTWARE, "public.identity", "public.quick", "public.ssh", "public.sshpoint"] { if s.delete(a) is .Refused { .. } { left += 1 } }
+    if left == 0 { say("$service is empty now", true) } else { std.sys.Stdio.eprintln("$service is empty now: no ($left items stay)") }
 }
 
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } {
-    let which = std.sys.Env.arg(1) ?? ""
+    let which = std.sys.Env.arg(0) ?? ""
     provide { std.sys.Random.Live } { provide {
         objc.Runtime, objc.BlockSys, objc.DarwinBlockRuntime,
         ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.keychain.Sec, ui_shell.keychain.Items.Live, ui_shell.auth.La, ui_shell.enclave.Sec,
@@ -146,12 +150,12 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } {
             "open" => open_swift(false)
             "open-touch" => open_swift(true)
             "make" => make_for_swift()
-            "move" => move_quick(std.sys.Env.arg(2) ?? "", std.sys.Env.arg(3) ?? "")
+            "move" => move_quick(std.sys.Env.arg(1) ?? "", std.sys.Env.arg(2) ?? "")
             "clean" => {
                 clean(FROM_SWIFT)
                 clean(FROM_BLOOD)
-                let moved = ui_shell.keychain.Store { service: MOVED.clone(), group: std.sys.Env.arg(2) ?? "" }
-                for a in [QUICK_ENCLAVE, QUICK_SOFTWARE] { moved.delete(a) }
+                let moved = ui_shell.keychain.Store { service: MOVED.clone(), group: std.sys.Env.arg(1) ?? "" }
+                for a in [QUICK_ENCLAVE, QUICK_SOFTWARE] { if moved.delete(a) is .Refused { status } { std.sys.Stdio.eprintln("$MOVED is empty now: no ($status)") } }
             }
             _ => { std.sys.Stdio.eprintln("one of: open, open-touch, make, move FOLDER GROUP, clean [GROUP]"); return 2 }
         }

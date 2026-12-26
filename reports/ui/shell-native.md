@@ -3,6 +3,9 @@
 2026-12-26. **From memory of Apple's documentation, to be checked on the Mac,** except where a file is named. The two test extensions
 of `mac/ui-shell/extensions` are written and wait for the Mac. "Run-time class" means a class that Blood makes through `pkg/objc` while the program runs.
 
+**Seen on the Mac since** (`reports/handoff/mac/ui/shell-mac.md`): both test extensions compile without a warning and are listed by macOS; neither has run yet. The
+import from Passwords has no Objective-C class. A provider class made in Blood is found by its name.
+
 ## Answer
 
 **No part needs Swift, but two need a bundle and a process of their own, and one feature may have no way without Swift.**

@@ -3,9 +3,9 @@
 namespace ui_keys
 
 struct Row { account: str, value: Vec<u8> }
-struct World { rows: Vec<Row>, status: i32, status_for: str, refuse_add: str, has_enclave: bool, enclave_fails: bool, made: u64, removed: u64 }
+struct World { rows: Vec<Row>, status: i32, status_for: str, refuse_add: str, has_enclave: bool, enclave_fails: bool, made: u64, removed: u64, refuse_remove: i32 }
 
-fn world() -> World { World { rows: Vec.new(), status: 0, status_for: "", refuse_add: "", has_enclave: true, enclave_fails: false, made: 0, removed: 0 } }
+fn world() -> World { World { rows: Vec.new(), status: 0, status_for: "", refuse_add: "", has_enclave: true, enclave_fails: false, made: 0, removed: 0, refuse_remove: 0 } }
 fn World.at(w: World, account: str) -> Option<u64> {
     for i in 0..w.rows.len() { if w.rows[i].account == account { return .Some(i) } }
     .None
@@ -38,7 +38,7 @@ layer ui_shell.keychain.Items.Made(box: u64): ui_shell.keychain.Items {
     fn update(q: ui_shell.keychain.Query, value: [u8]) -> i32 { ui_shell.keychain.NOT_FOUND }
     fn remove(q: ui_shell.keychain.Query) -> i32 {
         std.hot.with_box_mut<World, i32>(box) { mut w =>
-            match w.at(q.account) { .Some(i) => { w.removed += 1; let _ = try w.rows.remove(i); 0 }, .None => ui_shell.keychain.NOT_FOUND }
+            match w.at(q.account) { .Some(_) if w.refuse_remove != 0 => w.refuse_remove, .Some(i) => { w.removed += 1; let _ = try w.rows.remove(i); 0 }, .None => ui_shell.keychain.NOT_FOUND }
         }
     }
 }
@@ -179,12 +179,13 @@ test "an SSH key is found by its public blob, with the byte that says where it i
         let box = put(World { has_enclave, ..world() })
         provide { ui_shell.keychain.Items.Made(box), Keys.Made(box) } {
             let .Some(k) = ssh_new() else { assert false; return }
-            assert ssh_keep(store(), k, b"abc")
+            assert ssh_keep(store(), k, b"abc") == .Kept
             assert std.hot.with_box<World, u8>(box) { w => w.rows[0].value[0] } == (if has_enclave { 1 } else { 2 })
             let .Some(back) = ssh(store(), b"abc") else { assert false; return }
             assert back.place == k.place && std.bytes.eq(back.stored.view_of(), k.stored.view_of())
             assert ssh(store(), b"abd") is .None
-            ssh_forget(store(), b"abc")
+            assert ssh_forget(store(), b"abc") == .Gone
+            assert ssh_forget(store(), b"abc") == .Missing
             assert ssh(store(), b"abc") is .None
         }
     }
@@ -202,5 +203,15 @@ test "a key does only what it is for" {
         let i = Key { kind: .Identity, place: .Software, stored: copied(b"IS\x01") }
         assert !q.sign(.None, b"m", mut out) && q.agree(.None, b"p", mut out)
         assert i.sign(.None, b"m", mut out) && !i.agree(.None, b"p", mut out)
+    }
+}
+
+test "an SSH key that the keychain will not give up is still there, and that is said" {
+    let box = put(World { refuse_remove: ui_shell.keychain.NOT_OURS, ..world() }.with(ssh_account(b"abc"), b"\x01HE\x01"))
+    provide { ui_shell.keychain.Items.Made(box), Keys.Made(box) } {
+        assert ssh_forget(store(), b"abc") == .Refused { status: ui_shell.keychain.NOT_OURS }
+        assert ssh(store(), b"abc") is .Some(_)
+        let .Some(k) = ssh_new() else { assert false; return }
+        assert ssh_keep(store(), k, b"abc") == .Refused { status: ui_shell.keychain.NOT_OURS }
     }
 }

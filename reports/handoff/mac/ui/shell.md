@@ -8,6 +8,13 @@ Apple's is unproven until you run this. Background: `reports/ui/shell-inventory.
 real app or of Vulti Blood, use no network, and print yes, no and Apple's error numbers, never a value. Each probe that changes
 something says so below. A crash is a result: say which probe, and the last line it printed.
 
+**Run once already:** `reports/handoff/mac/ui/shell-mac.md` has the results of sections 1 to 5. Since then:
+
+- The arguments are mended. `build.sh` now runs the program's commands and fails if one answers with the help text; run `$P` again to see it.
+- **Deletes and replacements say when they were refused.** Please run section 2's keychain commands again, in the new order: a refusal must show as "no (-25244)", never as "yes".
+- Sections 6 and 7 have not been run.
+- `mac/ui-probes/password-row` had the same fault with its `check` argument and is mended, untried.
+
 ## 1. Build
 
 Apple silicon, Xcode's command line tools, Blood 0.0.23 (as `reports/mac/ui-assessment.md` has it), a clone of upstream at `v0.0.23`.
@@ -63,9 +70,15 @@ and another program makes macOS ask the person. If a window asks for the login p
 swiftc mac/ui-shell/keychain-swift.swift -o target/ui-shell/keychain-swift
 for f in target/ui-shell/keychain-swift $P; do
   codesign --force --sign <certificate hash> --identifier org.vulti.blood.probe "$f"; done
-$P keychain-put;                      target/ui-shell/keychain-swift get     # Swift reads Blood's
-target/ui-shell/keychain-swift put;   $P keychain-get                        # Blood reads Swift's
-$P keychain-clean
+W=target/ui-shell/keychain-swift
+$P keychain-clean; $W clean                  # both must end with nothing there
+$P keychain-put;  $W get                     # Swift reads Blood's
+$W clean                                     # without a profile: no (-25244), and it is still there
+$P keychain-clean                            # its own: yes
+$W put;           $P keychain-get            # Blood reads Swift's
+$P keychain-put                              # without a profile: no (-25244)
+$P keychain-clean                            # without a profile: "no (-25244)", "still there". Never "yes"
+$W clean                                     # its own: yes
 ```
 
 **Settings across `UserDefaults` and Blood:** `defaults write org.vulti.blood.probe n -int 5`, then `defaults read` after a run of `settings`
@@ -167,6 +180,8 @@ E=target/ui-shell/extensions
 mac/ui-shell/extensions/build.sh --sign <certificate hash>           # add --profile FILE for AutoFill
 mac/ui-shell/bundle.sh --exe $P --out target/ui-shell/app --name "Vulti Blood Probe" --id org.vulti.blood.probe \
   --sign <certificate hash> --plugin $E/VultiSafari.appex            # and, with profiles, --profile FILE --plugin $E/VultiAutoFill.appex
+L=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+$L -f "$PWD/target/ui-shell/app/Vulti Blood Probe.app"               # first: without it macOS takes no extension of it
 pluginkit -a "target/ui-shell/app/Vulti Blood Probe.app/Contents/PlugIns/VultiSafari.appex"
 pluginkit -m -i org.vulti.blood.probe.safari                         # listed: macOS accepts the bundle
 ```
@@ -206,7 +221,7 @@ vultisig/vulti is only read; the script stops if its key files are not those of 
 mac/ui-shell/keys/build.sh --vulti <checkout at 3f6bfc16>
 K=target/ui-shell/keys
 for f in $K/vulti-real-keys $K/ui-keys-probe; do codesign --force --sign <certificate hash> --identifier org.vulti.blood.probe "$f"; done
-$K/ui-keys-probe clean
+$K/vulti-real-keys clean; $K/ui-keys-probe clean   # each deletes what it made
 $K/vulti-real-keys make      # the app's own unchanged Swift makes the three keys
 $K/ui-keys-probe open        # Blood, through the small Swift file, opens them
 $K/ui-keys-probe make        # and the other way round
@@ -215,6 +230,7 @@ $K/ui-keys-probe open-touch  # a person: one touch for the quick key and the SSH
 d=$(mktemp -d); G=243DQ8379V.org.vulti.blood.shared
 $K/ui-keys-probe move $d $G  # last, since it takes the quick key away from where `make` put it
 $K/vulti-real-keys moved $G
+$K/vulti-real-keys clean     # first: these are its own, and only it can delete them without a profile
 $K/ui-keys-probe clean $G; rm -r "$d"
 ```
 

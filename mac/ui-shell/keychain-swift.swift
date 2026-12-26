@@ -22,7 +22,7 @@ func base(_ dataProtection: Bool) -> [String: Any] {
 
 switch what {
 case "put":
-    for dp in [true, false] { SecItemDelete(base(dp) as CFDictionary) }
+    for dp in [true, false] { SecItemDelete(base(dp) as CFDictionary) }   // a refusal shows in the add below, as -25299
     var last: OSStatus = errSecSuccess
     for dp in [true, false] {
         var q = base(dp)
@@ -45,6 +45,8 @@ case "get":
     }
     print("Swift reads the item: no (\(last))")
 case "clean":
-    for dp in [true, false] { SecItemDelete(base(dp) as CFDictionary) }
+    let said = [true, false].map { SecItemDelete(base($0) as CFDictionary) }
+    let bad = said.first { $0 != errSecSuccess && $0 != errSecItemNotFound && $0 != errSecMissingEntitlement }
+    print("Swift deleted the item: \(bad.map { "no (\($0)), and it is still there" } ?? (said.contains(errSecSuccess) ? "yes" : "there was none"))")
 default: print("put, get or clean")
 }

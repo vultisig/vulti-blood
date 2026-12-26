@@ -214,7 +214,7 @@ fn named(o: Obj, name: str) needs { Kit } {
 }
 
 pub fn main() needs { std.sys.Env } {
-    let check = std.sys.Env.arg(1) == .Some("check")
+    let check = std.sys.Env.arg(0) == .Some("check")
     provide { std.Unsafe } {
         provide { Kit, objc.Runtime, objc.ClassRuntime } {
             provide { objc.DarwinAutoreleasePool } {

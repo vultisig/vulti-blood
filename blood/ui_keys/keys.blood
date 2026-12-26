@@ -227,13 +227,14 @@ pub fn ssh_new() -> Option<Key> needs { Keys } {
     new_key(.Ssh, .Software)
 }
 
-pub fn ssh_keep(s: ui_shell.keychain.Store, k: Key, blob: [u8]) -> bool needs { ui_shell.keychain.Items } {
+/// Stores the key. The app shows `error()` of the answer, if it has one.
+pub fn ssh_keep(s: ui_shell.keychain.Store, k: Key, blob: [u8]) -> ui_shell.keychain.Kept needs { ui_shell.keychain.Items } {
     let b = std.bytes.Bytes.with_capacity(k.stored.len() + 1)
     b.push_byte(if k.place == .SecureEnclave { SSH_ENCLAVE } else { SSH_SOFTWARE })
     b.push_bytes(k.stored.view_of())
     let kept = s.set(ssh_account(blob), b.view_of())
     b.zeroize()
-    !(kept is .Refused { .. })
+    kept
 }
 
 pub fn ssh(s: ui_shell.keychain.Store, blob: [u8]) -> Option<Key> needs { Keys, ui_shell.keychain.Items } {
@@ -251,4 +252,5 @@ pub fn ssh(s: ui_shell.keychain.Store, blob: [u8]) -> Option<Key> needs { Keys, 
     k
 }
 
-pub fn ssh_forget(s: ui_shell.keychain.Store, blob: [u8]) needs { ui_shell.keychain.Items } { s.delete(ssh_account(blob)) }
+/// Deletes the key. `Refused`: it is still there and still signs; the app says so, and keeps the key in its list.
+pub fn ssh_forget(s: ui_shell.keychain.Store, blob: [u8]) -> ui_shell.keychain.Gone needs { ui_shell.keychain.Items } { s.delete(ssh_account(blob)) }

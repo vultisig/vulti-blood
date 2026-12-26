@@ -6,44 +6,77 @@ namespace ui_keys
 
 const FILES: [str; 3] = ["quick.bin", "vault.bin", "inbox"]
 
-/// Before the store is used. What is already at the new place is kept. False if the key could not be put where the
-/// extension can read it: the app then goes on with `old`. Files that could not be moved stay where they are.
-pub fn move_to_shared(app_dir: str, shared_dir: str, old: ui_shell.keychain.Store, new: ui_shell.keychain.Store) -> bool needs { ui_shell.keychain.Items, std.sys.Fs } {
+/// What became of the quick key.
+@derive(Copy, Eq, Show)
+pub enum Move {
+    /// It is at the new place, or there is none.
+    Done,
+    /// It is at the new place, which the app uses; but the old item could not be deleted. The Swift does not notice.
+    OldLeft { status: i32 },
+    /// It could not be put where the extension can read it: the app goes on with the old store. `left`: a copy of it was
+    /// written to the login keychain on the way, and could not be deleted again.
+    Stays { left: Option<i32> },
+}
+
+/// Which store the app uses from here on.
+pub fn Move.uses_new(m: Move) -> bool { !(m is .Stays { .. }) }
+/// For the person, as `ui_shell.keychain.Gone.error`: a copy of the key that should be gone.
+pub fn Move.error(m: Move) -> Option<str> {
+    match m {
+        .Done => .None
+        .OldLeft { status } => ui_shell.keychain.Gone.Refused { status }.error()
+        .Stays { left } => match left { .Some(status) => ui_shell.keychain.Gone.Refused { status }.error(), .None => .None }
+    }
+}
+
+/// Before the store is used. What is already at the new place is kept. Files that could not be moved stay where they are.
+pub fn move_to_shared(app_dir: str, shared_dir: str, old: ui_shell.keychain.Store, new: ui_shell.keychain.Store) -> Move needs { ui_shell.keychain.Items, std.sys.Fs } {
     let _ = try std.sys.Fs.make_dir_all(shared_dir)
     for name in FILES {
         let (from_, to) = ("$app_dir/$name", "$shared_dir/$name")
         if (std.sys.Fs.exists(from_) ?? false) && !(std.sys.Fs.exists(to) ?? true) { let _ = try std.sys.Fs.rename(from_, to) }
     }
-    for account in [QUICK_ENCLAVE, QUICK_SOFTWARE] { if !moved(account, old, new) { return false } }
-    true
+    both(old, new)
 }
 
-/// One item: true if it is at the new place, or if there is none to move.
-fn moved(account: str, old: ui_shell.keychain.Store, new: ui_shell.keychain.Store) -> bool needs { ui_shell.keychain.Items } {
+fn both(old: ui_shell.keychain.Store, new: ui_shell.keychain.Store) -> Move needs { ui_shell.keychain.Items } {
+    let all = Move.Done
+    for account in [QUICK_ENCLAVE, QUICK_SOFTWARE] {
+        let m = moved(account, old, new)
+        if m is .Stays { .. } { return m }
+        if all == .Done { all = m }
+    }
+    all
+}
+
+/// One item.
+fn moved(account: str, old: ui_shell.keychain.Store, new: ui_shell.keychain.Store) -> Move needs { ui_shell.keychain.Items } {
     let there = got(new, account)
-    if move there is .Some(b) { b.zeroize(); return true }
-    let .Some(data) = got(old, account) else { return true }
-    let ok = put_there(account, data, new)
+    if move there is .Some(b) { b.zeroize(); return .Done }
+    let .Some(data) = got(old, account) else { return .Done }
+    let put = put_there(account, data, new)
     data.zeroize()
-    if ok { old.delete(account) }
-    ok
+    if put != .Done { return put }
+    match old.delete(account) { .Gone | .Missing => .Done, .Refused { status } => .OldLeft { status } }
 }
 
-/// Written, not in the login keychain, and read back the same: only then may the old item go.
-fn put_there(account: str, data: std.bytes.Bytes, new: ui_shell.keychain.Store) -> bool needs { ui_shell.keychain.Items } {
+/// `Done` only if it was written, not in the login keychain, and read back the same: only then may the old item go.
+fn put_there(account: str, data: std.bytes.Bytes, new: ui_shell.keychain.Store) -> Move needs { ui_shell.keychain.Items } {
     match new.set(account, data.view_of()) {
-        .Refused { .. } => return false
+        .Refused { .. } => return .Stays { left: .None }
         // The extension cannot see that one: the old item stays, and is the one in use.
-        .LoginKeychain => {
-            new.delete(account)
-            return false
+        .LoginKeychain => return match new.delete(account) {
+            .Gone | .Missing => Move.Stays { left: .None }
+            .Refused { status } => Move.Stays { left: .Some(status) }
         }
+        // Nothing could be read at the new place, and yet something there would not go.
+        .OldLeft { status } => return .Stays { left: .Some(status) }
         .Kept => {}
     }
-    let .Some(back) = got(new, account) else { return false }
+    let .Some(back) = got(new, account) else { return .Stays { left: .None } }
     let same = std.bytes.eq(back.view_of(), data.view_of())
     back.zeroize()
-    same
+    if same { .Done } else { .Stays { left: .None } }
 }
 
 fn got(s: ui_shell.keychain.Store, account: str) -> Option<std.bytes.Bytes> needs { ui_shell.keychain.Items } {
