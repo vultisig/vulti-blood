@@ -32,7 +32,6 @@ setup: the key is not marked unchecked~app/core/setup.blood~s/^        s.keyed =
 setup: the third device is not waited for~app/core/setup.blood~s/if !s.two \&\& n == 2 { s.show(3)?; return }//~three devices: each opens
 setup: the host's part is not used~app/core/setup.blood~s/^        theirs = m.bytes("partial")?$//~three devices: each opens
 setup: who leaves says nothing~app/groups/sharing.blood~s/s.sharing.left.push(std.mem.replace(mut s.sharing.setup, app.setup.Setup {}))/s.sharing.setup.end()/~a setup that is left
-setup: a second Lock saves nothing~app/work.blood~/Asked for twice in one turn/,+1d~a setup that is left
 adding: the share from before is not kept~app/core/adding.blood~s/let waiting: Vec<u8> = if a.keyed { \[\] } else { \[a.other\] }/let waiting: Vec<u8> = []/~does not say it saved
 adding: it is kept for good~app/core/adding.blood~s/^    a.stored.confirmed(.Some(\[a.other\]))?$//~gets its third
 adding: the host waits for ever~app/core/adding.blood~s/if now < (a.until ?? 0) { return false }; a.not_confirmed()/return false/~does not say it saved

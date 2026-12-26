@@ -25,10 +25,10 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 
 | | |
 |---|---|
-| App tests, all groups | 175 of 175 with everybody's work in it, and the 5 slow ones, 2026-12-26 20:48 UTC |
+| App tests, all groups | 179 of 179, and the 5 slow ones, on `5a85b78a` |
 | Three devices as three programs (`trio.sh`): made on three, two and a third, renamed; an unlock after each | 169 lines, 0 wrong |
 | `walk.sh`, `pair.sh` | 487 good and the 3 known; 185 of 185 |
-| Broken copies (`sharing-broken.sh`) | 59 of 59 caught, in two runs: 52, and the inbox's 7 when it was made. The first full run on 2026-12-26 missed two: a banner too low, since the lines over the list scroll now and a hidden button counted as one to scroll to (it has a test of its own now), and a limit of a sheet's width that `sheet` keeps itself now (removed) |
+| Broken copies (`sharing-broken.sh`) | 61 of 61 caught, the whole list on `5a85b78a`. Two full runs that day found three lines that no test noticed: a banner too low, since the lines over the list scroll now (it has a test of its own); a limit of a sheet's width that `sheet` keeps itself (removed); and a second Lock in one turn, which cannot fail any more since Lock goes on when its last write is refused (281fc47f; removed) |
 | Layout | nothing clipped and nothing over anything at six window sizes, text 0.75 to 1.6. Frames were **not** compared with the Swift app's pictures |
 
 **The messages** are the Swift app's by reading: each `send` and `next` of Setup.swift, AddDevice.swift, EmergencyKey.swift and Unlock.swift, line by line. **No Swift device has answered one yet.** `reports/handoff/mac/ui/screens-c.md` asks the Mac for a record of what the Swift engines send, and `blood/ui_app/scripts/wire` lays this app's beside it.
