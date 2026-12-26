@@ -88,3 +88,16 @@ strength of this message.
       send privately; nothing is posted by a session. A first session was
       stopped by the model's safety safeguards; the rerun leaves out the
       key-recovery demonstration and cites the literature for it.
+
+17. **Owner, 2026-12-26 ("I'll take your recommendations"), the three the
+    coordinator had put:**
+    - **Agent tools, third review's finding 4:** the agent's access ENDS
+      when the Mac app relaunches; no fields are added to the kept access.
+    - **CSV export:** a login with only a username or only notes is
+      exported. One commit with a failing test first, in the core and the
+      old Swift and Kotlin, on `align-rules`.
+    - **Rust nonce on the stack:** the fix in Vulti (the core's existing
+      `off_the_stack` round `Passkey::assert`,
+      `UnlockedVault::sign_retirement` and `SoftwareIdentity::sign`) is
+      written as a PATCH for the owner and a cryptographer to review, with
+      measurements. It is applied to no branch.
