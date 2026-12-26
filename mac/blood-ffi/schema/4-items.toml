@@ -1,0 +1,97 @@
+# Typed items, IDs and Wi-Fi codes read from a photo, the gallery of an
+# emergency key (items.blood). `Item` is in 2-entry.toml.
+
+[types.FormField]
+kind = "record"
+doc = "vulti-ffi's `ItemField`: that name is taken here by one of `Item.fields`."
+fields = [
+  { name = "key", type = "string" }, { name = "label", type = "string" }, { name = "secret", type = "bool" },
+  { name = "multiline", type = "bool" }, { name = "hint", type = "string" }, { name = "choices", type = "list<string>" },
+  { name = "date", type = "bool" },
+]
+
+[types.ItemKind]
+kind = "record"
+fields = [
+  { name = "kind", type = "string" }, { name = "name", type = "string" }, { name = "plural", type = "string" },
+  { name = "fields", type = "list<FormField>" }, { name = "group", type = "string" }, { name = "titled", type = "bool" },
+  { name = "types", type = "list<string>" },
+]
+
+[[functions]]
+name = "item_kinds"
+result = "list<ItemKind>"
+
+[[functions]]
+name = "item_title"
+params = [{ name = "item", type = "Item", c_name = "of" }]
+result = "string"
+
+[[functions]]
+name = "item_photo_label"
+params = [{ name = "item", type = "Item", c_name = "of" }]
+result = "string"
+
+[[functions]]
+name = "item_search_text"
+params = [{ name = "item", type = "Item", c_name = "of" }]
+result = "string"
+
+[[functions]]
+name = "item_photos"
+params = [{ name = "item", type = "Item", c_name = "of" }]
+result = "list<string>"
+
+[[functions]]
+name = "item_with_photos"
+params = [{ name = "item", type = "Item", c_name = "of" }, { name = "ids", type = "list<string>" }]
+result = "Item"
+
+[[functions]]
+name = "wifi_qr"
+doc = "Holds the network's password."
+params = [{ name = "item", type = "Item", c_name = "of" }]
+result = "string"
+none = "nil"
+
+[[functions]]
+name = "wifi_from_qr"
+params = [{ name = "text", type = "string", c_name = "scanned" }]
+result = "Item"
+none = "nil"
+
+[[functions]]
+name = "id_from_text"
+params = [
+  { name = "lines", type = "list<string>", c_name = "read" },
+  { name = "now", type = "u64", doc = "Unix seconds by the device's clock, 0 before 1970: the Rust reads the clock itself." },
+]
+result = "Item"
+none = "nil"
+
+[[functions]]
+name = "id_from_barcode"
+params = [{ name = "text", type = "string", c_name = "scanned" }]
+result = "Item"
+none = "nil"
+
+[[functions]]
+name = "id_from_printed_text"
+params = [{ name = "front", type = "list<string>" }, { name = "back", type = "list<string>" }]
+result = "Item"
+none = "nil"
+
+[[functions]]
+name = "emergency_gallery_count"
+result = "u32"
+
+[[functions]]
+name = "emergency_gallery_picture"
+doc = "RGBA, 4 bytes a pixel, each side brought to 16 to 4096."
+params = [{ name = "index", type = "u32" }, { name = "width", type = "u32" }, { name = "height", type = "u32" }]
+result = "rest<bytes>"
+
+[[functions]]
+name = "emergency_gallery_style"
+params = [{ name = "index", type = "u32" }]
+result = "string"

@@ -1,0 +1,260 @@
+// vulti-ffi's functions about typed items, about reading an ID or a Wi-Fi
+// code from a photo, and about the gallery of an emergency key (lib.rs). Over
+// blood/item, blood/idscan and blood/picture_gallery. Glue only: vulti-ffi
+// adds two things, `From<Item>` (empty values dropped, the folder cleaned) and
+// the limits of a picture's sides.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.items
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+
+/// A text, for the caller to wipe.
+fn text(b: [u8]) -> Option<str> { item.text.of_bytes(b) }
+
+/// Wiped here.
+fn out_text(move s: str, mut out: [u8]) -> i32 {
+    defer std.text.zeroize(mut s)
+    let b = std.bytes.Bytes.with_capacity(4 + s.len())
+    defer b.zeroize()
+    mac.wire.put_text(mut b, s)
+    mac.wire.put(b, mut out)
+}
+
+fn out_texts(all: [str], mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    mac.wire.put_texts(mut b, all)
+    mac.wire.put(b, mut out)
+}
+
+// ----------------------------------------------------------------- items
+
+/// `impl From<Item> for vulti_core::item::Item`, to the end of the frame.
+/// What was read before a frame turns out bad is wiped.
+fn one(b: [u8]) -> Option<item.Item> {
+    let i = mac.wire.In.new(b)
+    let it = item.Item.new()
+    if item_into(mut i, mut it).is_some() && i.done() { return .Some(it) }
+    item.Item.wipe(move it)
+    .None
+}
+
+fn item_into(mut i: mac.wire.In, mut it: item.Item) -> Option<()> {
+    it.kind = own(i.text()?)
+    it.title = own(i.text()?)
+    let n = i.count(8)?
+    for _ in 0..n {
+        let key = i.text()?
+        defer std.text.zeroize(mut key)
+        let value = i.text()?
+        defer std.text.zeroize(mut value)
+        if !value.is_empty() { it.fields.insert(key, value) }
+    }
+    let folder = i.text()?
+    defer std.text.zeroize(mut folder)
+    it.folder = own(blob.folder_path(folder))
+    .Some(())
+}
+
+/// In a block of its own, as `item.Item` keeps its texts; the other wiped.
+fn own(move s: str) -> str {
+    defer std.text.zeroize(mut s)
+    item.text.own(s)
+}
+
+/// `impl From<vulti_core::item::Item> for Item`: the fields in the order of
+/// their names, where the Rust's have none.
+fn out_item(it: item.Item, mut out: [u8]) -> i32 {
+    // Counted first: a buffer that grows leaves its bytes behind.
+    let len = 16 + it.kind.len() + it.title.len() + it.folder.len()
+    for i in 0..it.fields.entries.len() { len = len + 8 + it.fields.entries[i].key.len() + it.fields.entries[i].value.len() }
+    let b = std.bytes.Bytes.with_capacity(len)
+    defer b.zeroize()
+    mac.wire.put_text(mut b, it.kind)
+    mac.wire.put_text(mut b, it.title)
+    b.push_u32_le(it.fields.entries.len().to_u32())
+    for i in 0..it.fields.entries.len() {
+        mac.wire.put_text(mut b, it.fields.entries[i].key)
+        mac.wire.put_text(mut b, it.fields.entries[i].value)
+    }
+    mac.wire.put_text(mut b, it.folder)
+    mac.wire.put(b, mut out)
+}
+
+@export("vb_mac_item_kinds")
+pub fn vb_mac_item_kinds(mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(item.KINDS.len().to_u32())
+    for k in item.KINDS {
+        mac.wire.put_text(mut b, k.kind)
+        mac.wire.put_text(mut b, k.name)
+        mac.wire.put_text(mut b, k.plural)
+        b.push_u32_le(k.fields.len().to_u32())
+        for f in k.fields {
+            mac.wire.put_text(mut b, f.key)
+            mac.wire.put_text(mut b, f.label)
+            mac.wire.put_flag(mut b, f.secret)
+            mac.wire.put_flag(mut b, f.multiline)
+            mac.wire.put_text(mut b, f.hint)
+            mac.wire.put_texts(mut b, f.choices)
+            mac.wire.put_flag(mut b, f.date)
+        }
+        mac.wire.put_text(mut b, k.group)
+        mac.wire.put_flag(mut b, k.titled)
+        mac.wire.put_texts(mut b, k.types)
+    }
+    mac.wire.put(b, mut out)
+}
+
+@export("vb_mac_item_title")
+pub fn vb_mac_item_title(of: [u8], mut out: [u8]) -> i32 {
+    let .Some(it) = one(of) else { return NONE }
+    defer item.Item.wipe(move it)
+    out_text(it.display_title(), mut out)
+}
+
+@export("vb_mac_item_photo_label")
+pub fn vb_mac_item_photo_label(of: [u8], mut out: [u8]) -> i32 {
+    let .Some(it) = one(of) else { return NONE }
+    defer item.Item.wipe(move it)
+    out_text(it.photo_label(), mut out)
+}
+
+@export("vb_mac_item_search_text")
+pub fn vb_mac_item_search_text(of: [u8], mut out: [u8]) -> i32 {
+    let .Some(it) = one(of) else { return NONE }
+    defer item.Item.wipe(move it)
+    out_text(it.search_text(), mut out)
+}
+
+@export("vb_mac_item_photos")
+pub fn vb_mac_item_photos(of: [u8], mut out: [u8]) -> i32 {
+    let .Some(it) = one(of) else { return NONE }
+    defer item.Item.wipe(move it)
+    out_texts(it.photos(), mut out)
+}
+
+@export("vb_mac_item_with_photos")
+pub fn vb_mac_item_with_photos(of: [u8], ids: [u8], mut out: [u8]) -> i32 {
+    let .Some(all) = lines(ids) else { return NONE }
+    let .Some(it) = one(of) else { return NONE }
+    let with = item.Item.with_photos(move it, all)
+    defer item.Item.wipe(move with)
+    out_item(with, mut out)
+}
+
+@export("vb_mac_wifi_qr")
+pub fn vb_mac_wifi_qr(of: [u8], mut out: [u8]) -> i32 {
+    let .Some(it) = one(of) else { return NONE }
+    defer item.Item.wipe(move it)
+    let .Some(qr) = it.wifi_qr() else { return NONE }
+    out_text(qr, mut out)
+}
+
+@export("vb_mac_wifi_from_qr")
+pub fn vb_mac_wifi_from_qr(scanned: [u8], mut out: [u8]) -> i32 {
+    let .Some(t) = text(scanned) else { return NONE }
+    defer std.text.zeroize(mut t)
+    let .Some(it) = item.Item.from_wifi_qr(t) else { return NONE }
+    defer item.Item.wipe(move it)
+    out_item(it, mut out)
+}
+
+// ------------------------------------------------------------------- IDs
+
+/// A list of texts, to the end of the frame, for the caller to wipe; what was
+/// read before a frame turns out bad is wiped.
+fn lines(b: [u8]) -> Option<Vec<str>> {
+    let i = mac.wire.In.new(b)
+    let n = i.count(4)?
+    // Room for all: a short line lies in the list itself.
+    let all: Vec<str> = Vec.with_capacity(n)
+    if lines_into(mut i, n, mut all).is_some() && i.done() { return .Some(all) }
+    wipe(mut all)
+    .None
+}
+
+fn lines_into(mut i: mac.wire.In, n: u64, mut all: Vec<str>) -> Option<()> {
+    for _ in 0..n { all.push(i.text()?) }
+    .Some(())
+}
+
+fn wipe(mut all: Vec<str>) { for s in mut all { std.text.zeroize(mut s) } }
+
+/// The item of an ID, whose folder is empty, or that there is none.
+fn out_id(move found: Option<idscan.item.Item>, mut out: [u8]) -> i32 {
+    let .Some(it) = move found else { return NONE }
+    defer it.zeroize()
+    let len = 16 + it.kind.len() + it.title.len()
+    for i in 0..it.fields.len() { len = len + 8 + it.fields[i].key.len() + it.fields[i].value.len() }
+    let b = std.bytes.Bytes.with_capacity(len)
+    defer b.zeroize()
+    mac.wire.put_text(mut b, it.kind)
+    mac.wire.put_text(mut b, it.title)
+    b.push_u32_le(it.fields.len().to_u32())
+    for i in 0..it.fields.len() {
+        mac.wire.put_text(mut b, it.fields[i].key)
+        mac.wire.put_text(mut b, it.fields[i].value)
+    }
+    mac.wire.put_text(mut b, "")
+    mac.wire.put(b, mut out)
+}
+
+/// lib.rs `id_from_text`, which reads the clock: here `now` is the caller's,
+/// in seconds since 1970, 0 for a clock before that.
+@export("vb_mac_id_from_text")
+pub fn vb_mac_id_from_text(read: [u8], now: u64, mut out: [u8]) -> i32 {
+    let .Some(all) = lines(read) else { return NONE }
+    defer wipe(mut all)
+    out_id(idscan.from_mrz_lines_at(all, now), mut out)
+}
+
+@export("vb_mac_id_from_barcode")
+pub fn vb_mac_id_from_barcode(scanned: [u8], mut out: [u8]) -> i32 {
+    let .Some(t) = text(scanned) else { return NONE }
+    defer std.text.zeroize(mut t)
+    out_id(idscan.from_aamva(t), mut out)
+}
+
+@export("vb_mac_id_from_printed_text")
+pub fn vb_mac_id_from_printed_text(front: [u8], back: [u8], mut out: [u8]) -> i32 {
+    let .Some(f) = lines(front) else { return NONE }
+    defer wipe(mut f)
+    let .Some(b) = lines(back) else { return NONE }
+    defer wipe(mut b)
+    out_id(idscan.from_printed_text(f, b), mut out)
+}
+
+// ----------------------------------------------------------- the gallery
+
+const U32: u64 = 4294967295
+
+@export("vb_mac_emergency_gallery_count")
+pub fn vb_mac_emergency_gallery_count(mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(picture.gallery.GALLERY.to_u32())
+    mac.wire.put(b, mut out)
+}
+
+/// lib.rs `emergency_gallery_picture`: each side brought to 16 to 4096. The
+/// room is asked for before the picture is drawn. Drawn on Blood's task pool,
+/// with the C library's functions.
+@export("vb_mac_emergency_gallery_picture")
+pub fn vb_mac_emergency_gallery_picture(index: u64, width: u64, height: u64, mut out: [u8]) -> i32 {
+    if index > U32 || width > U32 || height > U32 { return NONE }
+    let w = side(width)
+    let h = side(height)
+    if out.len() < 4 * w * h { return TOO_SMALL }
+    provide { std.tasks.PoolTasks, picture.Libm, picture.Libmf } {
+        mac.wire.put(picture.gallery.gallery(index % picture.gallery.GALLERY, w, h), mut out)
+    }
+}
+
+fn side(n: u64) -> u64 { std.num.min(std.num.max(n, 16), 4096) }
+
+@export("vb_mac_emergency_gallery_style")
+pub fn vb_mac_emergency_gallery_style(index: u64, mut out: [u8]) -> i32 {
+    if index > U32 { return NONE }
+    out_text(picture.gallery.name_of(index % picture.gallery.GALLERY), mut out)
+}

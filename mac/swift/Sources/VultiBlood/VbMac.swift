@@ -372,6 +372,47 @@ public enum VBMac {
         case new
     }
 
+    /// vulti-ffi's `ItemField`: that name is taken here by one of `Item.fields`.
+    public struct FormField: Equatable, Hashable, Sendable {
+        public var key: String
+        public var label: String
+        public var secret: Bool
+        public var multiline: Bool
+        public var hint: String
+        public var choices: [String]
+        public var date: Bool
+
+        public init(key: String, label: String, secret: Bool, multiline: Bool, hint: String, choices: [String], date: Bool) {
+            self.key = key
+            self.label = label
+            self.secret = secret
+            self.multiline = multiline
+            self.hint = hint
+            self.choices = choices
+            self.date = date
+        }
+    }
+
+    public struct ItemKind: Equatable, Hashable, Sendable {
+        public var kind: String
+        public var name: String
+        public var plural: String
+        public var fields: [FormField]
+        public var group: String
+        public var titled: Bool
+        public var types: [String]
+
+        public init(kind: String, name: String, plural: String, fields: [FormField], group: String, titled: Bool, types: [String]) {
+            self.kind = kind
+            self.name = name
+            self.plural = plural
+            self.fields = fields
+            self.group = group
+            self.titled = titled
+            self.types = types
+        }
+    }
+
     /// Holds the file's key.
     public struct SealedFile: Equatable, Hashable, Sendable {
         public var blob: Data
@@ -740,6 +781,165 @@ public enum VBMac {
             } read: { r in
                 try Entry(from: &r)
             }
+        }
+    }
+
+    public static func itemKinds() throws -> [ItemKind] {
+        return try library.require("vb_mac_item_kinds") {
+            vb_mac_item_kinds($0, $1)
+        } read: { r in
+            try r.list { try ItemKind(from: &$0) }
+        }
+    }
+
+    public static func itemTitle(item: Item) throws -> String {
+        let vbIn0 = VBFrame()
+        try item.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_item_title") {
+                vb_mac_item_title(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func itemPhotoLabel(item: Item) throws -> String {
+        let vbIn0 = VBFrame()
+        try item.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_item_photo_label") {
+                vb_mac_item_photo_label(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func itemSearchText(item: Item) throws -> String {
+        let vbIn0 = VBFrame()
+        try item.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_item_search_text") {
+                vb_mac_item_search_text(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func itemPhotos(item: Item) throws -> [String] {
+        let vbIn0 = VBFrame()
+        try item.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_item_photos") {
+                vb_mac_item_photos(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.list { try $0.string() }
+            }
+        }
+    }
+
+    public static func itemWithPhotos(item: Item, ids: [String]) throws -> Item {
+        let vbIn0 = VBFrame()
+        try item.write(to: vbIn0)
+        let vbIn1 = VBFrame()
+        try vbIn1.list(ids) { vbX0 in try vbIn1.string(vbX0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_item_with_photos") {
+                    vb_mac_item_with_photos(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    try Item(from: &r)
+                }
+            }
+        }
+    }
+
+    /// Holds the network's password.
+    public static func wifiQr(item: Item) throws -> String? {
+        let vbIn0 = VBFrame()
+        try item.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.call("vb_mac_wifi_qr") {
+                vb_mac_wifi_qr(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func wifiFromQr(text: String) throws -> Item? {
+        return try vbSlice(text) { vbP0, vbN0 in
+            try library.call("vb_mac_wifi_from_qr") {
+                vb_mac_wifi_from_qr(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try Item(from: &r)
+            }
+        }
+    }
+
+    /// - Parameter now: Unix seconds by the device's clock, 0 before 1970: the Rust reads the clock itself.
+    public static func idFromText(lines: [String], now: UInt64) throws -> Item? {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(lines) { vbX0 in try vbIn0.string(vbX0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.call("vb_mac_id_from_text") {
+                vb_mac_id_from_text(vbP0, vbN0, now, $0, $1)
+            } read: { r in
+                try Item(from: &r)
+            }
+        }
+    }
+
+    public static func idFromBarcode(text: String) throws -> Item? {
+        return try vbSlice(text) { vbP0, vbN0 in
+            try library.call("vb_mac_id_from_barcode") {
+                vb_mac_id_from_barcode(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try Item(from: &r)
+            }
+        }
+    }
+
+    public static func idFromPrintedText(front: [String], back: [String]) throws -> Item? {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(front) { vbX0 in try vbIn0.string(vbX0) }
+        let vbIn1 = VBFrame()
+        try vbIn1.list(back) { vbX0 in try vbIn1.string(vbX0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.call("vb_mac_id_from_printed_text") {
+                    vb_mac_id_from_printed_text(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    try Item(from: &r)
+                }
+            }
+        }
+    }
+
+    public static func emergencyGalleryCount() throws -> UInt32 {
+        return try library.require("vb_mac_emergency_gallery_count") {
+            vb_mac_emergency_gallery_count($0, $1)
+        } read: { r in
+            try r.u32()
+        }
+    }
+
+    /// RGBA, 4 bytes a pixel, each side brought to 16 to 4096.
+    public static func emergencyGalleryPicture(index: UInt32, width: UInt32, height: UInt32) throws -> Data {
+        return try library.require("vb_mac_emergency_gallery_picture") {
+            vb_mac_emergency_gallery_picture(UInt64(index), UInt64(width), UInt64(height), $0, $1)
+        } read: { r in
+            try r.restBytes()
+        }
+    }
+
+    public static func emergencyGalleryStyle(index: UInt32) throws -> String {
+        return try library.require("vb_mac_emergency_gallery_style") {
+            vb_mac_emergency_gallery_style(UInt64(index), $0, $1)
+        } read: { r in
+            try r.string()
         }
     }
 
@@ -1278,6 +1478,34 @@ extension VBMac.PendingPassword {
         case 3: self = .new
         default: throw VBMalformed()
         }
+    }
+}
+
+extension VBMac.FormField {
+    init(from r: inout VBReader) throws {
+        self.init(
+            key: try r.string(),
+            label: try r.string(),
+            secret: try r.bool(),
+            multiline: try r.bool(),
+            hint: try r.string(),
+            choices: try r.list { try $0.string() },
+            date: try r.bool()
+        )
+    }
+}
+
+extension VBMac.ItemKind {
+    init(from r: inout VBReader) throws {
+        self.init(
+            kind: try r.string(),
+            name: try r.string(),
+            plural: try r.string(),
+            fields: try r.list { try VBMac.FormField(from: &$0) },
+            group: try r.string(),
+            titled: try r.bool(),
+            types: try r.list { try $0.string() }
+        )
     }
 }
 

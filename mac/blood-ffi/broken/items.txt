@@ -1,0 +1,21 @@
+# As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
+item_kinds|item/item.blood|s/key: "cvv", label: "CVV", hint: "Security code", secret: true/key: "cvv", label: "CVV", hint: "Security code"/
+item_title|item/item.blood|s/CARD_DIGITS: u64 = 8/CARD_DIGITS: u64 = 7/
+item_title|item/item.blood|s/within(d, 4, 3528, 3589)/within(d, 4, 3529, 3589)/
+item_photo_label|item/item.blood|s/if it.kind == IDENTITY { it.id_name() } else/if false { it.id_name() } else/
+item_search_text|item/item.blood|s/if !f.secret { push_searched/if true { push_searched/
+item_photos|item/item.blood|s/let id = item.text.trim(part)/let id = part/
+item_with_photos|item/item.blood|s/if !id.contains(",") { item.text/if true { item.text/
+item_with_photos|mac/items.blood|s/if !value.is_empty() { it.fields/if true { it.fields/
+item_with_photos|mac/items.blood|s/own(blob.folder_path(folder))/item.text.own(folder)/
+wifi_qr|item/item.blood|s/((d - ones) \& ~d)) \&/0) \&/
+wifi_from_qr|item/item.blood|s/quoted \&\& value.len() >= 2/quoted \&\& value.len() > 2/
+id_from_text|mac/items.blood|s/from_mrz_lines_at(all, now)/from_mrz_lines_at(all, 1798070400)/
+id_from_text|idscan/idscan.blood|s/if !contradicted(printed, it.field("number")) {/if true {/
+id_from_barcode|idscan/idscan.blood|s/std.num.min(txt.len(), 40)/std.num.min(txt.len(), 41)/
+id_from_printed_text|idscan/idscan.blood|s/dates.last >= 20150000/dates.last >= 20160000/
+id_from_printed_text|mac/items.blood|s/from_printed_text(f, b)/from_printed_text(b, f)/
+emergency_gallery_count|picture_gallery/gallery.blood|s/VARIANTS: u64 = 4/VARIANTS: u64 = 5/
+emergency_gallery_picture|mac/items.blood|s/std.num.max(n, 16)/std.num.max(n, 15)/
+emergency_gallery_picture|picture_gallery/gallery.blood|s/picture.Libm.cos(x.to_f64()).to_f32()/x.cos()/
+emergency_gallery_style|picture_gallery/gallery.blood|s/=> "Vineyard"/=> "Vines"/

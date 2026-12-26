@@ -1,6 +1,6 @@
 // Written by mac/swift/App/bridge.py. Do not edit. NEVER COMPILED (../README.md).
 //
-// 37 of vulti-ffi's functions under their own names, answered by Blood; BloodCore.swift says
+// 50 of vulti-ffi's functions under their own names, answered by Blood; BloodCore.swift says
 // what happens when a call fails, and has the functions that are not one to one.
 // The conversions copy every field; a String or Data they make cannot be wiped.
 #if VULTI_BLOOD
@@ -88,6 +88,58 @@ public func entryUsage(usage: [UsageRecord], id: String, now: UInt64) -> EntryUs
 
 public func recentEntry(device: UInt8, uses: [RecentUse], at: UInt64) throws -> Entry {
     try BloodCore.answer("recentEntry", { try toApp(VBMac.recentEntry(device: device, uses: uses.map { toBlood($0) }, at: at)) }, else: { try rustRecentEntry(device: device, uses: uses, at: at) })
+}
+
+public func itemKinds() -> [ItemKind] {
+    BloodCore.answer("itemKinds", { try VBMac.itemKinds().map { toApp($0) } }, orElse: { rustItemKinds() })
+}
+
+public func itemTitle(item: Item) -> String {
+    BloodCore.answer("itemTitle", { try VBMac.itemTitle(item: toBlood(item)) }, orElse: { rustItemTitle(item: item) })
+}
+
+public func itemPhotoLabel(item: Item) -> String {
+    BloodCore.answer("itemPhotoLabel", { try VBMac.itemPhotoLabel(item: toBlood(item)) }, orElse: { rustItemPhotoLabel(item: item) })
+}
+
+public func itemSearchText(item: Item) -> String {
+    BloodCore.answer("itemSearchText", { try VBMac.itemSearchText(item: toBlood(item)) }, orElse: { rustItemSearchText(item: item) })
+}
+
+public func itemPhotos(item: Item) -> [String] {
+    BloodCore.answer("itemPhotos", { try VBMac.itemPhotos(item: toBlood(item)) }, orElse: { rustItemPhotos(item: item) })
+}
+
+public func itemWithPhotos(item: Item, ids: [String]) -> Item {
+    BloodCore.answer("itemWithPhotos", { try toApp(VBMac.itemWithPhotos(item: toBlood(item), ids: ids)) }, orElse: { rustItemWithPhotos(item: item, ids: ids) })
+}
+
+public func wifiQr(item: Item) -> String? {
+    BloodCore.answer("wifiQr", { try VBMac.wifiQr(item: toBlood(item)) }, orElse: { rustWifiQr(item: item) })
+}
+
+public func wifiFromQr(text: String) -> Item? {
+    BloodCore.answer("wifiFromQr", { try VBMac.wifiFromQr(text: text).map { toApp($0) } }, orElse: { rustWifiFromQr(text: text) })
+}
+
+public func idFromBarcode(text: String) -> Item? {
+    BloodCore.answer("idFromBarcode", { try VBMac.idFromBarcode(text: text).map { toApp($0) } }, orElse: { rustIdFromBarcode(text: text) })
+}
+
+public func idFromPrintedText(front: [String], back: [String]) -> Item? {
+    BloodCore.answer("idFromPrintedText", { try VBMac.idFromPrintedText(front: front, back: back).map { toApp($0) } }, orElse: { rustIdFromPrintedText(front: front, back: back) })
+}
+
+public func emergencyGalleryCount() -> UInt32 {
+    BloodCore.answer("emergencyGalleryCount", { try VBMac.emergencyGalleryCount() }, orElse: { rustEmergencyGalleryCount() })
+}
+
+public func emergencyGalleryPicture(index: UInt32, width: UInt32, height: UInt32) -> Data {
+    BloodCore.answer("emergencyGalleryPicture", { try VBMac.emergencyGalleryPicture(index: index, width: width, height: height) }, orElse: { rustEmergencyGalleryPicture(index: index, width: width, height: height) })
+}
+
+public func emergencyGalleryStyle(index: UInt32) -> String {
+    BloodCore.answer("emergencyGalleryStyle", { try VBMac.emergencyGalleryStyle(index: index) }, orElse: { rustEmergencyGalleryStyle(index: index) })
 }
 
 public func sealFile(plaintext: Data) throws -> SealedFile {
@@ -253,9 +305,20 @@ func toApp(_ v: VBMac.FileRef) -> FileRef {
         label: v.label, name: v.name, mime: v.mime, size: v.size, blob: v.blob, key: v.key, folder: v.folder)
 }
 
+func toApp(_ v: VBMac.FormField) -> ItemField {
+    ItemField(
+        key: v.key, label: v.label, secret: v.secret, multiline: v.multiline, hint: v.hint, choices: v.choices, date: v.date)
+}
+
 func toApp(_ v: VBMac.Item) -> Item {
     Item(
         kind: v.kind, title: v.title, fields: appFields(v.fields), folder: v.folder)
+}
+
+func toApp(_ v: VBMac.ItemKind) -> ItemKind {
+    ItemKind(
+        kind: v.kind, name: v.name, plural: v.plural, fields: v.fields.map { toApp($0) }, group: v.group, titled: v.titled,
+        types: v.types)
 }
 
 func toApp(_ v: VBMac.Passkey) -> Passkey {

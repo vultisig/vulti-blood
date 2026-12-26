@@ -107,6 +107,49 @@ int32_t vb_mac_recent_entry(uint64_t device, const uint8_t *uses,
                             size_t uses_len, uint64_t at, uint8_t *out,
                             size_t out_cap);
 
+int32_t vb_mac_item_kinds(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_item_title(const uint8_t *of, size_t of_len, uint8_t *out,
+                          size_t out_cap);
+
+int32_t vb_mac_item_photo_label(const uint8_t *of, size_t of_len, uint8_t *out,
+                                size_t out_cap);
+
+int32_t vb_mac_item_search_text(const uint8_t *of, size_t of_len, uint8_t *out,
+                                size_t out_cap);
+
+int32_t vb_mac_item_photos(const uint8_t *of, size_t of_len, uint8_t *out,
+                           size_t out_cap);
+
+int32_t vb_mac_item_with_photos(const uint8_t *of, size_t of_len,
+                                const uint8_t *ids, size_t ids_len,
+                                uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_wifi_qr(const uint8_t *of, size_t of_len, uint8_t *out,
+                       size_t out_cap);
+
+int32_t vb_mac_wifi_from_qr(const uint8_t *scanned, size_t scanned_len,
+                            uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_id_from_text(const uint8_t *read, size_t read_len, uint64_t now,
+                            uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_id_from_barcode(const uint8_t *scanned, size_t scanned_len,
+                               uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_id_from_printed_text(const uint8_t *front, size_t front_len,
+                                    const uint8_t *back, size_t back_len,
+                                    uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_emergency_gallery_count(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_emergency_gallery_picture(uint64_t index, uint64_t width,
+                                         uint64_t height, uint8_t *out,
+                                         size_t out_cap);
+
+int32_t vb_mac_emergency_gallery_style(uint64_t index, uint8_t *out,
+                                       size_t out_cap);
+
 int32_t vb_mac_seal_file(const uint8_t *plaintext, size_t plaintext_len,
                          uint8_t *out, size_t out_cap);
 

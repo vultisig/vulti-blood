@@ -12,10 +12,13 @@ import re, sys
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
-BY_HAND = "passwordHealth breachPrefixes pendingPassword usageLine".split()
+BY_HAND = "passwordHealth breachPrefixes pendingPassword usageLine idFromText".split()
 SKIP = ["interfaceVersion"]
 # Types that differ on purpose: BloodCore.swift converts them.
 FIELDS_DIFFER = {("Item", "fields"): ("[ItemField]", "[String: String]")}
+# The app's name for a type that has another here.
+APP = {"FormField": "ItemField"}
+def app(kind): return re.sub(r"\w+", lambda m: APP.get(m[0], m[0]), kind)
 PLAIN = {"String", "Bool", "Data", "UInt8", "UInt16", "UInt32", "UInt64", "Int32", "Int64"}
 
 
@@ -111,15 +114,15 @@ for way, kind in [("toBlood", "PastPassword"), ("toBlood", "DeviceUses"), ("toAp
 conversions = []
 for way in ("toBlood", "toApp"):
     for t in sorted(used[way]):
-        there, here_ = (f"VBMac.{t}", t) if way == "toBlood" else (t, f"VBMac.{t}")
+        there, here_ = (f"VBMac.{t}", app(t)) if way == "toBlood" else (app(t), f"VBMac.{t}")
         if t in br:
-            if t not in cr: sys.exit(f"bridge: {t} is no struct of vulti_ffi.swift")
-            bk, ck = [f[:2] for f in br[t]], [f[:2] for f in cr[t]]
+            if app(t) not in cr: sys.exit(f"bridge: {t} is no struct of vulti_ffi.swift")
+            bk, ck = [f[:2] for f in br[t]], [f[:2] for f in cr[app(t)]]
             parts = []
             for (f, k), (g, j) in zip(bk, ck):
                 if (t, f) in FIELDS_DIFFER and FIELDS_DIFFER[t, f] == (k, j) and f == g:
                     parts.append(f"{f}: " + ("bloodFields(v.fields)" if way == "toBlood" else "appFields(v.fields)"))
-                elif (f, k) == (g, j): parts.append(f"{f}: {convert(way, k, 'v.' + f)}")
+                elif (f, app(k)) == (g, j): parts.append(f"{f}: {convert(way, k, 'v.' + f)}")
                 else: sys.exit(f"bridge: {t}.{f} differs: {k} / {g} {j}")
             if len(bk) != len(ck): sys.exit(f"bridge: {t} has {len(bk)} fields here and {len(ck)} there")
             lines, line = [], ""

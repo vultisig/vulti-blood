@@ -45,6 +45,7 @@ for part in "$@"; do
     wait
 done
 for i in $(seq 1 $n); do cat "$t/broken$i/said" 2>/dev/null || { echo "NOT BUILT $i"; bad=1; }; done > "$t/broken.said"
-cat "$t/broken.said"; echo "$(grep -c '^caught' "$t/broken.said") of $n caught"
+cat "$t/broken.said"; caught=$(grep -c '^caught' "$t/broken.said" || true); echo "$caught of $n caught"
+[ "$caught" = "$n" ] || bad=1
 ! grep -qE "MISSED|NOT BUILT|FAILED" "$t/broken.said" || bad=1
 [ $bad = 0 ] && echo "as expected" || { echo "NOT as expected"; exit 1; }

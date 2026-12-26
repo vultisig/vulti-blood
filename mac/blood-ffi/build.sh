@@ -15,7 +15,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
 export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-14.0}
-modules="genpass totp usage health psl sites" out=$root/target/mac target= edit= file= patch=
+modules="genpass totp usage health psl sites item idscan" out=$root/target/mac target= edit= file= patch=
 while [ $# -gt 0 ]; do case $1 in
     --target) target=$2; shift 2 ;;
     --clang) export BLOOD_RELEASE_CC=clang; shift ;;
@@ -26,7 +26,8 @@ while [ $# -gt 0 ]; do case $1 in
 esac; done
 case "$(blood --version)" in "blood 0.0.22 "*) ;; *) echo "build: needs blood 0.0.22" >&2; exit 1 ;; esac
 files="vault/entry vault/shares_sjson vault/labels vault/sites vault/text vault/casing blob/blob blob/cryp
-    xchacha/xchacha actlog/backup actlog/error actlog/sjson actlog/p384_mont actlog/p384_params actlog/p384_point"
+    xchacha/xchacha actlog/backup actlog/error actlog/sjson actlog/p384_mont actlog/p384_params actlog/p384_point
+    picture_gallery/gallery picture_gallery/libmf picture_gallery/base/image picture_gallery/base/libm picture_gallery/base/par picture_gallery/base/rng"
 mkdir -p "$out"; out=$(cd "$out" && pwd)
 rm -rf "${out:?}/src/vulti_mac" "${out:?}/ports"
 mkdir "$out/ports"; : > "$out/libvulti_blood.a"
@@ -50,7 +51,7 @@ if [ -n "$edit" ]; then
     ! cmp -s "$out/before" "$pkg/$file" || { echo "build: the edit changed nothing" >&2; exit 1; }
 fi
 for p in $patch; do patch -s -d "$pkg" -p2 < "$p"; done
-printf 'Package {\n    name: "vulti_mac"\n    version: "0.1.0"\n    caps: [.Random]\n    ffi: Ffi { symbols: ["vb_mac_*", "vc_*"] }\n}\n' > "$pkg/package.blood"
+printf 'Package {\n    name: "vulti_mac"\n    version: "0.1.0"\n    caps: [.Random, .Scheduler]\n    ffi: Ffi { symbols: ["vb_mac_*", "vc_*", "sin", "cos", "pow", "exp", "expf", "cosf", "logf", "powf", "hypotf"] }\n}\n' > "$pkg/package.blood"
 echo "namespace vulti_mac" > "$pkg/vulti_mac.blood"
 (cd "$pkg" && blood check && blood build vulti_mac --release --emit staticlib ${target:+--target $target} \
     --rt-prefix vulti_blood --emit-header "$out/vulti_blood_raw.h" -o "$out/libvulti_blood.a")

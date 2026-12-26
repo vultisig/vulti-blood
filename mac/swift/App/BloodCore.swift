@@ -92,6 +92,15 @@ public func breachPrefixes(entries: [Entry]) -> [String] {
     BloodCore.answer("breachPrefixes", { try VBMac.breachPrefixes(entries: entries.map { .init($0) }) }, orElse: { rustBreachPrefixes(entries: entries) })
 }
 
+// MARK: IDs
+
+/// Blood has no clock here: the time goes over, whole seconds since 1970 as the core reads them.
+public func idFromText(lines: [String]) -> Item? {
+    BloodCore.answer("idFromText", {
+        try VBMac.idFromText(lines: lines, now: UInt64(max(0, Date().timeIntervalSince1970))).map { toApp($0) }
+    }, orElse: { rustIdFromText(lines: lines) })
+}
+
 // MARK: held saves and uses
 
 /// Only what decides goes over: no notes, no name.
