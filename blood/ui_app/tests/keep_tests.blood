@@ -1,0 +1,200 @@
+/// Backup, export and import without a screen: over the core, in memory.
+namespace app.keep_tests
+
+const T0: u64 = 1766700000
+const SECRET: str = "Test-1!amber, \"lamp\""
+
+fn shelf() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new()) }
+
+/// An open vault on one device with two logins, one with a comma and quotes in its password.
+pub fn open(name: str) -> app.session.Open needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let f = app.stored.find(name)?
+    let a = app.keys.alone(name, f.slot, f.decoy_slot, T0)?
+    let o = a.commit(T0)?
+    a.end()
+    o.save_all([
+        app.core_tests.login("amber.example", "ada@mail.example", SECRET, "two\nlines", T0 + 1)?,
+        app.core_tests.login("copper.example", "bob", "other pass 99", "", T0 + 2)?,
+    ], T0 + 3)?
+    o
+}
+
+/// A file of the vault: its blob is on this device when `here`.
+fn with_file(mut o: app.session.Open, body: str, here: bool) -> str needs { app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let b = app.call.checked(65536, |mut out| mac.files.vb_mac_seal_file(std.bytes.of_str(body), mut out))?
+    let i = mac.wire.In.new(b.view_of()[1..])
+    let blob = i.bytes() ?? []
+    let id = i.text() ?? ""
+    let key = i.text() ?? ""
+    assert id.len() == 64 && key.len() == 64
+    if here { assert app.device.Disk.write("blobs/$id", blob) }
+    let e = vault.entry.Entry { id: "f${id[0..8]}", created_at: T0 + 4, updated_at: T0 + 4 }
+    e.file = .Some(vault.entry.FileRef { label: "note", name: "note.txt", mime: "text/plain", size: body.len(), blob: id.clone(), key, folder: "" })
+    o.save(e, T0 + 4)?
+    id
+}
+
+fn host_at(o: app.session.Open, host: str) -> u64 {
+    for i in 0..o.contents.entries.len() { if o.contents.entries[i].host == host { return i } }
+    assert false
+    0
+}
+
+fn why(e: app.call.Fault) -> str { e.why.clone() }
+
+test "a backup: made, opened into the same vault, brings back what was lost and undoes nothing newer" {
+    let k = app.core_tests.soft()?
+    let files = shelf()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } { try {
+        let o = open("blood test one")?
+        let here = with_file(mut o, "a file's words", true)?
+        let _ = with_file(mut o, "not on this device", false)?
+        assert app.backup.files(o.contents.entries) == (1u64, 14u64)
+        // The slot as it is now: a device that lost all that follows.
+        let made = app.backup.make(o, true, T0 + 10)?
+        assert made.files == 1 && made.missing == 1
+        for t in ["amber", "ada@mail", "Test-1", "note.txt", "a file's words"] { assert !std.text.from_utf8_lossy(made.data).contains(t) }
+        // After it: one login edited, the other deleted, the blob gone from this device.
+        let edited = o.contents.entries[host_at(o, "amber.example")].clone()
+        edited.password = "newer than the backup"
+        o.save(edited, T0 + 20)?
+        let gone = o.contents.entries[host_at(o, "copper.example")].id.clone()
+        o.delete(gone, T0 + 21)?
+        app.device.Disk.remove("blobs/$here")
+        let r = app.backup.restore(mut o, made.data, T0 + 30)?
+        assert r.created_at == T0 + 10 && r.with_files && r.added == 0 && r.files == 1 && !r.cut
+        assert o.contents.entries[host_at(o, "amber.example")].password == "newer than the backup"
+        for e in o.contents.entries { assert e.host != "copper.example" }
+        assert app.device.Disk.read("blobs/$here").is_some()
+
+        // Cut short, or changed in a file's bytes: its logins are in, and it says so.
+        app.device.Disk.remove("blobs/$here")
+        let short = app.backup.restore(mut o, made.data[0..made.data.len() - 1], T0 + 31)?
+        assert short.cut && short.files == 0 && app.device.Disk.read("blobs/$here").is_none()
+        let bent = made.data.clone()
+        bent[bent.len() - 3] = bent[bent.len() - 3] ^ 1
+        let wrong = app.backup.restore(mut o, bent, T0 + 32)?
+        assert wrong.cut && wrong.files == 0 && app.device.Disk.read("blobs/$here").is_none()
+
+        // Without files.
+        let bare = app.backup.make(o, false, T0 + 40)?
+        assert bare.files == 0 && bare.missing == 0
+        let q = app.backup.restore(mut o, bare.data, T0 + 41)?
+        assert !q.with_files && q.files == 0 && !q.cut
+        o.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "a backup of another vault, a changed one and any other file are refused, and change nothing" {
+    let k = app.core_tests.soft()?
+    let (files, others) = (shelf(), shelf())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    defer std.sync.Shared.release_mutex<app.device.Files>(move others)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Software(k) } { try {
+        let theirs = provide { app.device.Memory(others) } {
+            let o = open("another vault")?
+            let m = app.backup.make(o, true, T0 + 5)?
+            o.end()
+            m
+        }
+        provide { app.device.Memory(files) } {
+            let o = open("blood test one")?
+            let n = o.contents.entries.len()
+            assert try { let _ = app.backup.restore(mut o, theirs.data, T0 + 6)?; "" } catch { e => why(e) } == "this backup is from another vault, or it was changed"
+            let own = app.backup.make(o, true, T0 + 7)?
+            let end = app.backup.head(own.data)?.len()
+            // Every way to be cut in the head, and a bit in it changed: never a trap, never let in.
+            for at in [0u64, 1, 8, 15, 16, 17, 40, end - 1] {
+                assert try { let _ = app.backup.restore(mut o, own.data[0..at], T0 + 8)?; "" } catch { e => why(e) } != ""
+            }
+            for at in [0u64, 8, 9, 12, 20, end / 2, end - 1] {
+                let b = own.data.clone()
+                b[at] = b[at] ^ 0x40
+                assert try { let _ = app.backup.restore(mut o, b, T0 + 8)?; "" } catch { e => why(e) } != ""
+            }
+            assert try { let _ = app.backup.head(std.bytes.of_str("Title,URL,Username,Password"))?; "" } catch { e => why(e) } != ""
+            assert o.contents.entries.len() == n
+            o.end()
+        }
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "when a backup is asked for, and what the slot keeps of it" {
+    let k = app.core_tests.soft()?
+    let files = shelf()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } { try {
+        let o = open("blood test one")?
+        let none = app.backup.kept(o.stored)
+        assert none == app.backup.Kept {} && app.backup.due(none, o.contents.entries, T0) && !app.backup.due(none, [], T0)
+        let (newest, count) = app.backup.state(o.contents.entries)
+        let kept = app.backup.Kept { mark: .Some(app.backup.Mark { at: T0, newest, count }), auto: .Some(app.backup.Auto { folder: [0, 255, 7], file: "Vulti \"backup\" é.vultibackup" }) }
+        app.backup.keep(mut o.stored, kept)
+        o.stored.save()?
+        // Unchanged: never. Changed: 7 days after the last one.
+        assert !app.backup.due(kept, o.contents.entries, T0 + 100 * 86400)
+        o.save(app.core_tests.login("elm.example", "x", "Test-3!other", "", T0 + 5)?, T0 + 5)?
+        assert !app.backup.due(kept, o.contents.entries, T0 + 7 * 86400 - 1) && app.backup.due(kept, o.contents.entries, T0 + 7 * 86400)
+        // A mark from a clock that is ahead: no trap, not due.
+        assert !app.backup.due(app.backup.Kept { mark: .Some(app.backup.Mark { at: std.u64.MAX, newest: 0, count: 0 }) }, o.contents.entries, T0)
+        o.end()
+        // Read again from the disk.
+        let f = app.stored.find("blood test one")?
+        let .Some(v) = move f.vault else { assert false; return }
+        assert app.backup.kept(v) == kept
+        for bad in ["null", "[]", "{\"at\":1}", "{\"at\":-1,\"newest\":2,\"count\":3}", "{\"folder\":\"%%\",\"file\":\"x\"}", "{\"folder\":\"AA==\",\"file\":\"\"}"] {
+            v.others = [("backup", bad.clone())]
+            assert app.backup.kept(v) == app.backup.Kept {}
+        }
+        v.end()
+        assert app.backup.file_name(1764288000) == "Vulti backup 2025-11-28.vultibackup" && app.backup.csv_name(951782400) == "Vulti passwords 2000-02-29.csv"
+        let n = app.backup.auto_name()?
+        assert n.len() == "Vulti backup 3fa9c1.vultibackup".len() && n != app.backup.auto_name()?
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "the CSV: written, read back into another vault, and nothing twice" {
+    let k = app.core_tests.soft()?
+    let (files, others) = (shelf(), shelf())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    defer std.sync.Shared.release_mutex<app.device.Files>(move others)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Software(k) } { try {
+        let text = provide { app.device.Memory(files) } {
+            let o = open("blood test one")?
+            let _ = with_file(mut o, "not in a CSV", true)?
+            let c = app.backup.csv(o.contents.entries)?
+            // Its own vault has all of it already.
+            let p = app.bring.plan("x.csv", "files/x.csv", c, o.contents.entries, T0 + 9)?
+            assert p.count == 0 && p.duplicates == 2
+            p.end()
+            o.end()
+            c
+        }
+        assert std.text.from_utf8_lossy(text).starts_with("Title,URL,Username,Password,Notes,OTPAuth\r\n") && !std.text.from_utf8_lossy(text).contains("note.txt")
+        provide { app.device.Memory(others) } {
+            let f = app.stored.find("second vault")?
+            let a = app.keys.alone("second vault", f.slot, f.decoy_slot, T0)?
+            let o = a.commit(T0)?
+            a.end()
+            // The second row twice, and one that is empty.
+            let csv = std.text.from_utf8_slice(text) ?? ""
+            let more = "$csv,https://copper.example,bob,other pass 99,,\r\n,,,,,\r\n"
+            let p = app.bring.plan("Passwords.csv", "files/Passwords.csv", std.bytes.of_str(more), o.contents.entries, T0 + 9)?
+            assert p.count == 2 && p.repeated == 1 && p.unusable == 1 && p.duplicates == 0 && !p.no_passwords
+            assert p.listed == [("amber.example", "ada@mail.example"), ("copper.example", "bob")]
+            // One of them reaches the vault while the sheet is open: it is not saved again.
+            o.save(app.core_tests.login("copper.example", "bob", "other pass 99", "", T0 + 10)?, T0 + 10)?
+            assert p.save(mut o, T0 + 11)? == 1
+            p.end()
+            assert p.made == 0 && p.listed.is_empty()
+            assert o.contents.entries.len() == 2
+            let e = o.contents.entries[host_at(o, "amber.example")].clone()
+            assert e.password == SECRET && e.notes == "two\nlines" && e.updated_at >= T0 + 11
+            assert try { let _ = app.bring.plan("a", "a", [0xFF, 0xFE, 0x00], [], T0)?; "" } catch { e => why(e) } == "That file is not a text CSV."
+            assert try { let _ = app.bring.plan("a", "a", std.bytes.of_str("one,two\r\n1,2\r\n"), [], T0)?; "" } catch { e => why(e) } == "That CSV has no URL, Username or Password column."
+            assert try { let _ = app.bring.plan("a", "a", std.bytes.of_str("URL,Username,Password\r\n"), [], T0)?; "" } catch { e => why(e) } == "That CSV has no logins in it."
+            o.end()
+        }
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

@@ -1,0 +1,250 @@
+// Backup and export (Backup.swift, BackupViews.swift, `BackupMark` of
+// Storage.swift; docs/APP-PROTOCOL.md "Backup and export"): the encrypted
+// backup of the open vault, restoring one into it, the plain CSV of its logins,
+// and when a vault on one device asks for a backup. The file's form is the
+// core's: a head, then the blobs as they are stored.
+namespace app.backup
+
+fn other(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: why.clone() } }
+
+/// `BackupError`, by the texts the person reads.
+pub const NOT_BACKUP: str = "This file is not a Vulti backup."
+pub const CUT_SHORT: str = "The backup's files are damaged or cut short. Its logins were restored."
+
+// ------------------------------------------------------------ the reminder
+
+/// When the last backup was saved, and what the vault held then.
+@derive(Copy, Eq) pub struct Mark { at: u64, newest: u64, count: u64 }
+/// Automatic backup: the kept folder, and the one file written there.
+@derive(Eq) pub struct Auto { folder: Vec<u8>, file: str }
+@derive(Eq) pub struct Kept { mark: Option<Mark> = .None, auto: Option<Auto> = .None }
+
+const FIELD: str = "backup"
+/// `BackupMark.remindAfter`
+pub const REMIND_AFTER: u64 = 7 * 24 * 3600
+
+/// What the vault's slot says of backups. A field that does not read is as none.
+pub fn kept(s: app.stored.Stored) -> Kept {
+    for o in s.others { if o.0 == FIELD { return parse(o.1) } }
+    Kept {}
+}
+
+fn parse(json: str) -> Kept {
+    let k = Kept {}
+    let .Some(d) = key_shares.sjson.Doc.parse_text(std.bytes.of_str(json), key_shares.sjson.Limits {}) else { return k }
+    let r = d.root()
+    if !r.is_object() { return k }
+    k.mark = mark_of(d)
+    k.auto = auto_of(d)
+    k
+}
+
+fn mark_of(d: key_shares.sjson.Doc) -> Option<Mark> {
+    let r = d.root()
+    .Some(Mark { at: r.get("at")?.as_u64()?, newest: r.get("newest")?.as_u64()?, count: r.get("count")?.as_u64()? })
+}
+
+fn auto_of(d: key_shares.sjson.Doc) -> Option<Auto> {
+    let r = d.root()
+    let t = r.get("folder")?.own()?
+    let file = r.get("file")?.own()?
+    if file.is_empty() { return .None }
+    let folder = try { std.enc.base64_decode_vec(t, .Standard)? } catch { std.Malformed { .. } => return .None }
+    .Some(Auto { folder, file })
+}
+
+/// Puts `k` in the vault's slot; the caller saves it (`setBackedUp`, `setAutoBackup`).
+pub fn keep(mut s: app.stored.Stored, k: Kept) {
+    s.others.retain { o => o.0 != FIELD }
+    if k.mark.is_none() && k.auto.is_none() { return }
+    let b = std.bytes.Bytes.new()
+    b.push_byte('{')
+    if k.mark is .Some(m) { b.push_str("\"at\":${m.at},\"newest\":${m.newest},\"count\":${m.count}") }
+    if k.auto is .Some(a) {
+        if k.mark.is_some() { b.push_byte(',') }
+        b.push_str("\"folder\":\"${std.enc.base64_str(a.folder, .Standard)}\",\"file\":")
+        std.json.push_str(mut b, a.file)
+    }
+    b.push_byte('}')
+    s.others.push((FIELD.clone(), b.to_str() ?? "{}"))
+}
+
+/// What `entries` stands at: its newest change and its size.
+pub fn state(entries: [vault.entry.Entry]) -> (u64, u64) {
+    let newest: u64 = 0
+    for e in entries { newest = std.num.max(newest, e.updated_at) }
+    (newest, entries.len())
+}
+
+/// Whether the list asks for a backup (`BackupMark.due`).
+pub fn due(k: Kept, entries: [vault.entry.Entry], now: u64) -> bool {
+    let .Some(m) = k.mark else { return !entries.is_empty() }
+    // A clock far ahead in the slot: never due, and no sum that overflows.
+    changed(k, entries) && now >= m.at && now - m.at >= REMIND_AFTER
+}
+
+/// Whether the vault is other than the last backup held.
+pub fn changed(k: Kept, entries: [vault.entry.Entry]) -> bool {
+    let .Some(m) = k.mark else { return true }
+    let (newest, count) = state(entries)
+    newest != m.newest || count != m.count
+}
+
+// --------------------------------------------------------------- the names
+
+/// "2026-11-28". In UTC: the Mac's own time zone waits for the `shell` session.
+pub fn day(seconds: u64) -> str {
+    // Howard Hinnant's days to a civil date, from 0000-03-01.
+    let z = seconds / 86400 + 719468
+    let era = z / 146097
+    let doe = z % 146097
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    let mp = (5 * doy + 2) / 153
+    let d = doy - (153 * mp + 2) / 5 + 1
+    let m = if mp < 10 { mp + 3 } else { mp - 9 }
+    let y = yoe + era * 400 + (if m <= 2 { 1 } else { 0 })
+    "$y-${if m < 10 { "0" } else { "" }}$m-${if d < 10 { "0" } else { "" }}$d"
+}
+
+pub fn file_name(now: u64) -> str { "Vulti backup ${day(now)}.vultibackup" }
+pub fn csv_name(now: u64) -> str { "Vulti passwords ${day(now)}.csv" }
+
+/// The one file automatic backup writes: a random name, never the vault's.
+pub fn auto_name() -> str needs { key_shares.Vc } fails { app.call.Fault } {
+    let b: [u8; 3] = [0; 3]
+    try { key_shares.fill_bytes(mut b)? } catch { _ => { fail app.call.Fault { tag: app.call.BROKEN, why: "no random bytes" } } }
+    "Vulti backup ${std.enc.hex_str(b)}.vultibackup"
+}
+
+// ---------------------------------------------------------------- the blobs
+
+fn is_blob(id: str) -> bool { (try { app.call.flag(|mut out| mac.files.vb_mac_is_file_blob_id(id, mut out))? } catch { _ => 0 }) == 1 }
+
+/// A blob this device holds. Ids come from other devices, and are used as file names.
+fn blob(id: str) -> Option<Vec<u8>> needs { app.device.Disk } { if is_blob(id) { app.device.Disk.read("blobs/$id") } else { .None } }
+
+/// The blobs of the vault's live files, each once, with the file's own size (`VaultContents.blobs`).
+fn blobs(entries: [vault.entry.Entry]) -> Vec<(str, u64)> {
+    let out: Vec<(str, u64)> = []
+    let seen: std.Set<str> = std.Set.new()
+    for e in entries {
+        if e.deleted { continue }
+        if e.file is .Some(f) { if seen.insert(f.blob.clone()) { out.push((f.blob.clone(), f.size)) } }
+    }
+    out
+}
+
+/// The files a backup would hold: how many, and their size (`backupFiles`).
+pub fn files(entries: [vault.entry.Entry]) -> (u64, u64) needs { app.device.Disk } {
+    let (n, size) = (0u64, 0u64)
+    for b in blobs(entries) {
+        if blob(b.0).is_none() { continue }
+        n += 1
+        // The size is another device's word.
+        size = if size > std.u64.MAX - b.1 { std.u64.MAX } else { size + b.1 }
+    }
+    (n, size)
+}
+
+// --------------------------------------------------------------- a backup
+
+/// `missing`: files of the vault that are not on this device, so not in it.
+pub struct Made { data: Vec<u8>, files: u64, missing: u64 }
+
+pub fn make(o: app.session.Open, with_files: bool, now: u64) -> Made needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let held: Vec<(str, Vec<u8>)> = []
+    let missing: u64 = 0
+    let size: u64 = 0
+    if with_files {
+        for b in blobs(o.contents.entries) {
+            if blob(b.0) is .Some(x) { size += x.len(); held.push((b.0.clone(), x)) } else { missing += 1 }
+        }
+    }
+    let list = std.bytes.Bytes.new()
+    list.push_u32_le(held.len().to_u32())
+    for i in 0..held.len() { mac.wire.put_text(mut list, held[i].0); list.push_u64_le(held[i].1.len()) }
+    let head = app.call.bytes(65536, |mut out| mac.activity.vb_mac_unlocked_vault_backup_header(o.unlocked, o.stored.vault, o.stored.share, o.stored.log, list, if with_files { 1 } else { 0 }, now, mut out))?
+    let data = std.bytes.Bytes.with_capacity(head.len() + size)
+    data.push_bytes(head)
+    for i in 0..held.len() { data.push_bytes(held[i].1) }
+    Made { data: std.bytes.Bytes.into_vec(move data), files: held.len(), missing }
+}
+
+/// How long the head of a backup is, its preamble with it. Refuses what is none.
+fn head_length(file: [u8]) -> u64 fails { app.call.Fault } {
+    let n = app.call.answer(256, |mut out| mac.files.vb_mac_backup_preamble_length(mut out))?
+    if n.len() < 8 { fail app.call.Fault { tag: app.call.BROKEN, why: "preamble" } }
+    let start = std.bytes.load_u64_le(n, 0)
+    if file.len() < start { fail other(NOT_BACKUP) }
+    let b = app.call.checked(256, |mut out| mac.files.vb_mac_backup_header_length(file[0..start], mut out))?
+    let i = mac.wire.In.new(b.view_of()[1..])
+    let rest = i.u64() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "head" } }
+    if rest > file.len() - start { fail other(NOT_BACKUP) }
+    start + rest
+}
+
+/// The file's preamble and head, as opening it takes them (`VaultBackup.head`).
+pub fn head(file: [u8]) -> Vec<u8> fails { app.call.Fault } { file[0..head_length(file)?].to_vec() }
+
+/// What a restore did. `cut`: its files are damaged or missing; its logins are in.
+pub struct Restored { created_at: u64, with_files: bool, added: u64, files: u64 = 0, cut: bool = false }
+
+/// Merges the backup into the open vault as another device's changes are: nothing
+/// newer is undone. Another vault's changes nothing and is refused.
+pub fn restore(mut o: app.session.Open, file: [u8], now: u64) -> Restored needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let end = head_length(file)?
+    let b = app.call.checked(65536, |mut out| mac.activity.vb_mac_unlocked_vault_open_backup(o.unlocked, o.stored.vault, file[0..end], mut out))?
+    defer b.zeroize()
+    if b.len() < 9 { fail app.call.Fault { tag: app.call.BROKEN, why: "backup" } }
+    let log = std.bytes.load_u64_le(b, b.len() - 8)
+    defer app.call.end(log)
+    let i = mac.wire.In.new(b.view_of()[1..])
+    let (.Some(created_at), .Some(with_files), .Some(n)) = (i.u64(), i.flag(), i.count(12)) else { fail app.call.Fault { tag: app.call.BROKEN, why: "backup" } }
+    let list: Vec<(str, u64)> = []
+    for _ in 0..n {
+        let (.Some(id), .Some(size)) = (i.text(), i.u64()) else { fail app.call.Fault { tag: app.call.BROKEN, why: "backup" } }
+        list.push((id, size))
+    }
+    let had: std.Set<str> = std.Set.new()
+    for e in o.contents.entries { let _ = had.insert(e.id.clone()) }
+    let mine = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_summary(o.stored.log, mut out))?
+    let delta = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_delta_for(log, mine, mut out))?
+    let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(o.stored.log, o.stored.vault, delta, mut out))?
+    o.reconcile(now)?
+    o.keep_decoy(now)?
+    let r = Restored { created_at, with_files, added: 0 }
+    for e in o.contents.entries { if !had.contains(e.id) { r.added += 1 } }
+    let wanted = blobs(o.contents.entries)
+    let at = end
+    for x in list {
+        if x.1 > file.len() - at { r.cut = true; return r }
+        let data = file[at..at + x.1]
+        at += x.1
+        let id = app.call.plain(256, |mut out| mac.files.vb_mac_file_blob_id(data, mut out))?
+        if (std.text.from_utf8_slice(id) ?? "") != x.0 || !is_blob(x.0) { r.cut = true; return r }
+        let want = false
+        for w in wanted { if w.0 == x.0 { want = true } }
+        if !want || blob(x.0).is_some() { continue }
+        if !app.device.Disk.write("blobs/${x.0}", data) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
+        r.files += 1
+    }
+    r
+}
+
+/// SECRET: every password is readable in it. The caller wipes it.
+pub fn csv(entries: [vault.entry.Entry]) -> Vec<u8> fails { app.call.Fault } {
+    let b = framed(entries)
+    defer b.zeroize()
+    app.call.plain(4096 + 2 * b.len(), |mut out| mac.codes.vb_mac_logins_csv(b, mut out))?
+}
+
+/// Entries as a call takes them. SECRET: the caller wipes it.
+pub fn framed(entries: [vault.entry.Entry]) -> std.bytes.Bytes {
+    let room: u64 = 4
+    for e in entries { room += mac.wire.room_of(e) }
+    let b = std.bytes.Bytes.with_capacity(room)
+    b.push_u32_le(entries.len().to_u32())
+    for e in entries { mac.wire.put_entry(mut b, e) }
+    b
+}

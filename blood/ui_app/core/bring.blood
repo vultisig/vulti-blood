@@ -1,0 +1,89 @@
+// Importing logins from a password manager's CSV (PasswordImport.swift): the
+// core reads and plans it, and keeps the logins until they are saved or left.
+namespace app.bring
+
+/// `PasswordImport.maxBytes`: a password export is far smaller.
+pub const MOST: u64 = 32 << 20
+/// How many logins the sheet lists (`ImportPlan.most`).
+pub const LISTED: u64 = 200
+
+/// What the sheet shows before anything is saved. The logins are in the core,
+/// under `made`: `end` wipes them.
+pub struct Plan {
+    /// The file's name and place, for the Trash afterwards.
+    source: str
+    path: str
+    made: u64
+    count: u64
+    /// Site and username.
+    listed: Vec<(str, str)>
+    duplicates: u64
+    repeated: u64
+    unusable: u64
+    no_passwords: bool
+}
+
+pub fn Plan.end(mut p: Plan) {
+    if p.made != 0 {
+        let out: [u8; 1] = [0]
+        let _ = mac.imports.vb_mac_login_import_wipe(p.made, mut out)
+        app.call.end(p.made)
+        p.made = 0
+    }
+    for l in mut p.listed { std.text.zeroize(mut l.0); std.text.zeroize(mut l.1) }
+    p.listed = []
+}
+
+/// `ImportError`'s texts, by the number the core refuses with.
+fn refused(tag: u8) -> str {
+    match tag {
+        1 => "That file is not a text CSV."
+        2 => "That CSV has no URL, Username or Password column."
+        3 => "That CSV has no logins in it."
+        _ => "That file is too large for a password export."
+    }
+}
+
+pub fn too_large() -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: refused(4) } }
+
+pub fn plan(name: str, path: str, data: [u8], entries: [vault.entry.Entry], now: u64) -> Plan needs { std.sys.Random } fails { app.call.Fault } {
+    if data.len() > MOST { fail too_large() }
+    let there = app.backup.framed(entries)
+    defer there.zeroize()
+    let a = app.call.answer(256, |mut out| mac.imports.vb_mac_plan_password_import(data, there, now, mut out))?
+    if a.is_empty() { fail app.call.Fault { tag: app.call.BROKEN, why: "import" } }
+    if a.byte(0) != 0 { fail app.call.Fault { tag: app.call.OTHER, why: refused(a.byte(0)) } }
+    if a.len() != 9 { fail app.call.Fault { tag: app.call.BROKEN, why: "import" } }
+    let p = Plan { source: name.clone(), path: path.clone(), made: std.bytes.load_u64_le(a, 1), count: 0, listed: [], duplicates: 0, repeated: 0, unusable: 0, no_passwords: false }
+    errdefer p.end()
+    let c = app.call.answer(256, |mut out| mac.imports.vb_mac_login_import_counts(p.made, mut out))?
+    let i = mac.wire.In.new(c)
+    let (.Some(new), .Some(dup), .Some(rep), .Some(bad), .Some(none)) = (i.u32(), i.u32(), i.u32(), i.u32(), i.flag()) else { fail app.call.Fault { tag: app.call.BROKEN, why: "import" } }
+    p.count = new.to_u64()
+    p.duplicates = dup.to_u64()
+    p.repeated = rep.to_u64()
+    p.unusable = bad.to_u64()
+    p.no_passwords = none
+    let l = app.call.answer(65536, |mut out| mac.imports.vb_mac_login_import_listed(p.made, LISTED, mut out))?
+    defer l.zeroize()
+    let j = mac.wire.In.new(l)
+    let n = j.count(8) ?? 0
+    for _ in 0..n { p.listed.push((j.text() ?? "", j.secret() ?? "")) }
+    p
+}
+
+/// Import: every new login in one save, but for those that reached the vault
+/// since the sheet opened. How many.
+pub fn Plan.save(p: Plan, mut o: app.session.Open, now: u64) -> u64 needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let there = app.backup.framed(o.contents.entries)
+    defer there.zeroize()
+    let b = app.call.checked(1 << 20, |mut out| mac.imports.vb_mac_login_import_to_save(p.made, there, mut out))?
+    defer b.zeroize()
+    let i = mac.wire.In.new(b.view_of()[1..])
+    let fresh = i.entries() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "import" } }
+    defer mac.wire.wipe_all(mut fresh)
+    // As `VaultOps.saveAll`: each is a change made now.
+    for e in mut fresh { e.updated_at = std.num.max(now, if e.updated_at == std.u64.MAX { e.updated_at } else { e.updated_at + 1 }) }
+    if !fresh.is_empty() { o.save_all(fresh, now)? }
+    fresh.len()
+}
