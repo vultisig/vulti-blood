@@ -81,3 +81,5 @@ photos: one not here yet is forgotten~app/screens/photos.blood~s/ids.retain { id
 photos: another try makes a second card~app/work_items.blood~s/{ now_an_edit(mut s, e.id); fail f }/{ fail f }/~a card's photos: a full disk
 files: another try makes a second file~app/screens/files.blood~s/if s.entry(e.id).is_some() {/if false {/~files: a full disk
 files: an old refusal stays after a save~app/screens/files.blood~/^fn save_file/,/^}/s/    s.error = ""$//~files: a full disk
+generator: the choice is not written~app/work_items.blood~s/if was.words != s.style.words {/if false {/~the generator's choice
+generator: any number of words is taken~app/work_items.blood~s/std.num.clamp(n, 2, 5)/n/~the generator's choice

@@ -150,6 +150,30 @@ fn add_key(mut s: App) {
     s.sheet = std.mem.replace(mut s.under, .None)
 }
 
+// --------------------------------------------------------------- the generator
+
+/// The generator's choice, kept on this Mac under the Swift app's names (VaultViews.swift:1269-1273), which an
+/// update so keeps. Read once at the first turn, written when it changed.
+fn keep_style(mut s: App) needs { app.host.Host } {
+    if !s.items.style_read {
+        s.items.style_read = true
+        if kept_number("generator.words") is .Some(n) { s.style.words = std.num.clamp(n, 2, 5).to_u8() }
+        if kept_number("generator.digits") is .Some(n) { s.style.digits = n != 0 }
+        if kept_number("generator.special") is .Some(n) { s.style.special = n != 0 }
+        s.items.style = s.style
+    }
+    let was = s.items.style
+    if was.words != s.style.words { let _ = app.host.Host.now(.Keep { key: "generator.words", value: s.style.words.to_u64() }) }
+    if was.digits != s.style.digits { let _ = app.host.Host.now(.Keep { key: "generator.digits", value: if s.style.digits { 1 } else { 0 } }) }
+    if was.special != s.style.special { let _ = app.host.Host.now(.Keep { key: "generator.special", value: if s.style.special { 1 } else { 0 } }) }
+    s.items.style = s.style
+}
+
+fn kept_number(key: str) -> Option<u64> needs { app.host.Host } {
+    let .Text { text } = app.host.Host.now(.Kept { key: key.clone() }) else { return .None }
+    app.b.count(text)
+}
+
 // ------------------------------------------------------------------ health
 
 /// Whether the report is of the vault's entries as they are.

@@ -175,6 +175,9 @@ pub struct State {
     /// Quick Look is open; and a decrypted copy may lie in our temporary folder: at first one of an earlier run.
     looking: bool = false
     look_left: bool = true
+    /// The generator's choice as it is kept on this Mac, once read.
+    style_read: bool = false
+    style: genpass.PasswordStyle = genpass.PasswordStyle {}
 }
 
 /// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.

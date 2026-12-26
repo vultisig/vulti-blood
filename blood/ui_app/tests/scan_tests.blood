@@ -201,3 +201,28 @@ fn part(i: u8) -> str {
     let t = std.enc.base64_str(m, .Standard)
     "otpauth-migration://offline?data=${t.replace("+", "%2B").replace("/", "%2F").replace("=", "%3D")}"
 }
+
+test "the generator's choice is kept: read at the start, written when it changes, and what is out of range is brought in" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        // Never set: the Swift's own defaults, and nothing is written.
+        assert w.s.style.words == 3 && w.s.style.digits && w.s.style.special && app.device.Disk.names("settings").is_empty()
+        w.send(.Style { style: genpass.PasswordStyle { words: 5, digits: false, ..w.s.style } })
+        w.settle()
+        assert app.device.Disk.read("settings/generator.words") == .Some(std.bytes.of_str("5")) && app.device.Disk.read("settings/generator.digits") == .Some(std.bytes.of_str("0")) && app.device.Disk.read("settings/generator.special").is_none()
+        w.s.close()
+        let next = app.App.new(app.words.Words.english())
+        app.work(mut next)
+        assert next.style.words == 5 && !next.style.digits && next.style.special
+        assert app.device.Disk.write("settings/generator.words", std.bytes.of_str("99")) && app.device.Disk.write("settings/generator.special", std.bytes.of_str("x"))
+        let odd = app.App.new(app.words.Words.english())
+        app.work(mut odd)
+        assert odd.style.words == 5 && odd.style.special
+        assert app.device.Disk.write("settings/generator.words", std.bytes.of_str("0"))
+        let least = app.App.new(app.words.Words.english())
+        app.work(mut least)
+        assert least.style.words == 2
+    }
+}

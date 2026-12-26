@@ -7,7 +7,7 @@
 
 | Section | Rows | Built | In part | Not begun |
 |---|---|---|---|---|
-| Passwords and generator | 72-74 | 2 | 1 | 0 |
+| Passwords and generator | 72-74 | 3 | 0 | 0 |
 | One-time codes | 75-85 | 4 | 3 | 4 |
 | Passkeys | 86-88 | 1 | 0 | 2, another program (the AutoFill extension) |
 | Cards, IDs, Wi-Fi, secrets | 89-98 | 8 | 2 | 0 |
@@ -15,18 +15,18 @@
 | Folders | 112-114 | 2 | 1 | 0 |
 | Health report | 208-211 | 3 | 0 | 1 |
 | Activity | 212 | 0 | 1 | 0 |
-| **All** | **48** | **23** | **10** | **15** |
+| **All** | **48** | **24** | **9** | **15** |
 
 "Built": it works in the tests below. It does not say that it looks as the Swift does; see "Looks".
-10 of the 23 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
+10 of the 24 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
 
 ## What was run
 
 | | |
 |---|---|
-| Our tests | 58 of 58: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 16, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 6, `tests/photos_tests.blood` 5 |
-| All fast tests of the app | 199 of 199, toolkit `feb62262` |
-| Broken copies, `tests/items_broken.sh` | 82 of 82 caught: 73 on toolkit `99d90ee5`, the 9 of the photos and of a refused save on `feb62262`. One more was dropped: a sheet too wide for the window, which the shared sheet now prevents by itself |
+| Our tests | 59 of 59: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 16, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5 |
+| All fast tests of the app | all, by `push.sh`, on what was pushed |
+| Broken copies, `tests/items_broken.sh` | 84 of 84 caught: 73 on toolkit `99d90ee5`, the 11 of the generator, the photos and of a refused save on `feb62262`. One more was dropped: a sheet too wide for the window, which the shared sheet now prevents by itself |
 | `words.py` | none of ours is in no table |
 
 Three broken copies of the items were missed at first; the tests now look for what they break.
@@ -122,8 +122,8 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 
 ## Passwords (72-74), VaultViews.swift 1240-1500
 
-- 74 in part: the strength of what the generator makes is told, now in the person's language too. The Swift tells no strength of a typed password outside Health.
-- The generator's choice is kept until the app ends; the Swift keeps it across launches (1269-1273).
+- 74 built: the strength of what the generator makes is told, now in the person's language too. The Swift tells no strength of a typed password outside Health.
+- The generator's choice is kept across launches under the Swift's names (1269-1273: `generator.words`, `.digits`, `.special`), so an update keeps it. The Mac's layer needs a line each for `app.host.Now.Kept` and `Keep`: `UserDefaults`' object, or none, and `set`.
 
 ## Looks
 

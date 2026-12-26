@@ -107,6 +107,7 @@ pub fn App.ask(mut s: App, span: Span, move job: ui_shell.jobs.Job, move wanted:
 fn App.hear(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     for t in move std.mem.replace(mut s.left_asks, []) { app.host.Host.leave(t) }
     look_gone(mut s)
+    keep_style(mut s)
     for a in mut s.asks {
         if move std.mem.replace(mut a.job, .None) is .Some(j) { a.ticket = app.host.Host.start(move j) }
     }

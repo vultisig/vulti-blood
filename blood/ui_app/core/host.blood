@@ -38,6 +38,9 @@ pub enum Now {
     /// A setting on this Mac, on or off, by its name in `UserDefaults`; and to set it. Never a secret.
     Flag { key: str }
     SetFlag { key: str, on: bool }
+    /// A number set on this Mac by its name in `UserDefaults` (on is 1, off 0): Text, or No when it never was; and to set it.
+    Kept { key: str }
+    Keep { key: str, value: u64 }
     /// "26.6 (1)", out of the bundle.
     Version
     /// `app.extension.install` and `hosts` with the bundle's copy. Yes: an older copy was replaced.
@@ -158,6 +161,8 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
             .Size { bytes } => .Text { text: "$bytes bytes" }
             .Time { at } => .Text { text: "${at / 3600 % 24}:${if at / 60 % 60 < 10 { "0" } else { "" }}${at / 60 % 60}" }
             .Flag { key } => if (try { std.sys.Fs.exists("$root/settings/$key")? } catch { _ => false }) { .Yes } else { .No }
+            .Kept { key } => match move try std.sys.Fs.read("$root/settings/$key.n") { .Ok(b) => .Text { text: std.text.from_utf8_lossy(b) }, .Err(_) => .No }
+            .Keep { key, value } => if (try { std.sys.Fs.make_dir_all("$root/settings")?; std.sys.Fs.write("$root/settings/$key.n", std.bytes.of_str("$value"))?; true } catch { _ => false }) { .Yes } else { .No }
             .SetFlag { key, on } => {
                 let at = "$root/settings/$key"
                 let ok = if on { try { std.sys.Fs.make_dir_all("$root/settings")?; std.sys.Fs.write(at, [])?; true } catch { _ => false } }

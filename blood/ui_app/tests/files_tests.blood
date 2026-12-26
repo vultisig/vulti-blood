@@ -55,6 +55,8 @@ layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host
     }
     fn leave(ticket: u64) { if ticket == 7 { provide { app.device.Memory(files) } { let _ = app.device.Disk.write("asked/left", [1]) } } }
     fn now(ask: app.host.Now) -> app.host.Said {
+        if ask is .Kept { key } { return match beside(files, "settings/$key") { .Some(b) => .Text { text: std.text.from_utf8_lossy(b) }, .None => .No } }
+        if ask is .Keep { key, value } { provide { app.device.Memory(files) } { assert app.device.Disk.write("settings/$key", std.bytes.of_str("$value")) }; return .Yes }
         if ask is .LookCopy { name, bytes } {
             if beside(files, "panel/broken").is_some() { return .No }
             provide { app.device.Memory(files) } { assert app.device.Disk.write("looks/$name", bytes) }
