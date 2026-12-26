@@ -449,3 +449,8 @@ test "stamps keep every name, in any order" {
         }
     }
 }
+
+test "BY_NAME has every field once, in the order of the names" {
+    assert BY_NAME.len() == FIELDS.len()
+    for i in 1..BY_NAME.len() { assert std.text.cmp(FIELDS[BY_NAME[i - 1]], FIELDS[BY_NAME[i]]) == .Less }
+}

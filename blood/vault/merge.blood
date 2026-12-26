@@ -38,6 +38,8 @@ pub const FIELDS: [str; 14] = [
     "label",
     "alt_hosts",
 ]
+/// The places of `FIELDS` by name: put into a map so, each goes to its end.
+const BY_NAME: [u64; 14] = [13, 8, 0, 7, 12, 9, 3, 6, 2, 4, 10, 11, 5, 1]
 
 // The fields by their places in `FIELDS`, below: 0 host, 1 username, 2 password,
 // 3 notes, 4 quick, 5 totp, 6 passkey, 7 item, 8 file, 9 login_url, 10
@@ -179,7 +181,7 @@ pub fn stamped(entry: vault.entry.Entry, previous: Option<vault.entry.Entry>) ->
         return out
     }
     let before: Option<Times> = match previous { .Some(p) => if p.deleted { .None } else { .Some(Times.of(p)) }, .None => .None }
-    for i in 0..FIELDS.len() {
+    for i in BY_NAME {
         let at = entry.updated_at
         if previous is .Some(p) {
             if before is .Some(times) {
@@ -377,7 +379,7 @@ fn newest_change(versions: [view vault.entry.Entry], times: [Times], field: u64)
 /// Only stamps under `before` are kept (`compact`).
 fn take_newest(mut to: vault.entry.Entry, versions: [view vault.entry.Entry], times: [Times], before: u64) {
     let stamps: std.BTreeMap<str, u64> = std.BTreeMap.new()
-    for i in 0..FIELDS.len() {
+    for i in BY_NAME {
         let best = newest_change(versions, times, i)
         if !same(to, versions[best], i) { take(mut to, versions[best], i) }
         let at = times[best].at[i]
