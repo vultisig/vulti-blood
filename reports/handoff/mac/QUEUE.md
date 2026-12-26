@@ -118,8 +118,10 @@ anywhere.
     connections only. Do NOT apply `Link.swift.patch` (1 s to 5 s): that
     one waits for the owner.
 16. **Toolkit, secure part**: `reports/handoff/mac/ui/secure.md`,
-    vultisig/blood `vulti/ui-secure` at `e9630447` (= `vulti/ui-all` now;
-    it holds the system part too). It needs the fork's compiler and a std
+    vultisig/blood `vulti/ui-secure` at `dff512b0` (= `vulti/ui-all` now:
+    system, secure and accessibility together; NOT `e9630447`, which the
+    probe on main no longer builds against). Entry 11's accessibility
+    steps use this same commit. It needs the fork's compiler and a std
     store rebuilt from this branch (std gained two functions). The scripted
     check of about 40 seconds: secret field, secure keyboard input on and
     off with focus, concealed clipboard cleared after its time and after a
