@@ -192,11 +192,12 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
         .Delete { id } => { let key = app.system.ssh_here(s, id); delete_entry(mut s, id)?; app.system.ssh_gone(mut s, key); s.fill() }
         .DeleteVault => {
             // Both slots' files go and filler takes their places (`VaultStore.delete`).
-            s.open.stored.remove()?
+            if !s.open.stored.decoy { for b in s.open.contents.blobs { app.blobs.remove(b) } }
+            let main = s.open.stored.remove()?
             s.close()
-            app.quick.erase()
-            s.has_main = false
-            s.main_one = false
+            if main { app.quick.erase() }
+            s.has_main = app.stored.has_main()
+            s.main_one = app.stored.main_one_device()
             s.rest()
         }
         .CopyPlain { text } => { let t = move text; app.device.Board.copy(t, false); std.text.zeroize(mut t) }

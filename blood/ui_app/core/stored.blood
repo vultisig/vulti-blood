@@ -387,16 +387,30 @@ pub fn Stored.end_keeping_vault(mut s: Stored) {
     s.end()
 }
 
-/// Delete vault: its slot and its decoy's go, and a filler takes each one's place,
-/// so that their number stays the same.
-pub fn Stored.remove(s: Stored) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    app.device.Disk.remove(MAIN)
-    app.device.Disk.remove(ROSTER)
-    app.beside.clear()
+/// Whether it is the one `main/vault.bin` names (`isMain`). A decoy never is.
+pub fn Stored.is_main(s: Stored) -> bool needs { app.device.Disk } fails { app.call.Fault } {
+    if s.decoy { return false }
+    app.device.Disk.read(MAIN) == .Some(blob_of_vault(s.vault)?)
+}
+
+/// Delete vault (`VaultStore.delete`): its slot and its decoy's go, and a filler takes each one's place, so that their
+/// number stays the same. The main vault's files go with the main vault alone. True: it was that one.
+/// What the Swift does in the decoy, `deleteEverything`, is NOT here: the owner is asked first (core_tests.blood).
+pub fn Stored.remove(s: Stored) -> bool needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let main = s.is_main()?
+    if main {
+        app.device.Disk.remove(MAIN)
+        app.device.Disk.remove(ROSTER)
+        app.beside.clear()
+    }
     for h in [s.slot, s.decoy_slot] {
         if h == 0 { continue }
-        app.device.Disk.remove(file_of(h)?)
+        let file = file_of(h)?
+        // None there: a filler for it would be one more than before.
+        if app.device.Disk.read(file).is_none() { continue }
+        app.device.Disk.remove(file)
         filler()?
     }
     level()
+    main
 }

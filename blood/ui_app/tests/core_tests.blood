@@ -74,6 +74,54 @@ test "made, saved, locked, opened with the picture's key and with the code" {
     } }
 }
 
+/// The vault that opens by that name with the key: the main one, or for any other name the decoy.
+fn opens(name: str, code: u64) -> app.session.Open needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let f = app.stored.find(name)?
+    let .Some(v) = move f.vault else { fail app.call.Fault { tag: app.call.OTHER, why: "no vault" } }
+    let (u, share) = app.keys.unlock_with(v, code)?
+    app.call.end(share)
+    app.keys.enter(move v, u, T0 + 9)?
+}
+
+/// INTERIM, for the owner to decide: in the Swift app Delete vault in the decoy removes every vault of the device
+/// (`deleteEverything`, Storage.swift:791; docs/SPEC.md 6.32 "Delete vault pressed in the decoy"). Until that is
+/// decided for this app nothing of the main vault is touched from the decoy: neither half of it, as it was before.
+test "Delete vault: from the decoy the main vault stays whole; of the main vault all goes" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 9) } {
+        let f = app.stored.find(NAME)?
+        let a = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+        let code = app.keys.open_code(a.seal_code(PHRASE)?, PHRASE)?
+        let o = a.commit(T0)?
+        a.end()
+        o.save(login("www.amber.example", "ada", "Test-1!amber lamp", "", T0 + 5)?, T0 + 5)?
+        o.end()
+        for name in ["some other name", NAME] {
+            let decoy = name != NAME
+            let s = app.App.new(app.words.Words.english())
+            s.load()
+            s.open = opens(name, code)?
+            s.screen = .Unlocked
+            assert s.open.stored.decoy == decoy && s.has_main
+            let before = app.device.Disk.read(app.stored.MAIN)
+            let slots = app.device.Disk.names("slots").len()
+            s.todo.push(.DeleteVault)
+            app.work(mut s)
+            assert !s.open.there() && s.screen == .Locked && s.has_main == decoy && app.stored.has_main() == decoy
+            assert app.device.Disk.names("slots").len() == slots
+            if decoy {
+                assert app.device.Disk.read(app.stored.MAIN) == before && app.stored.main_one_device() && s.main_one
+                let m = opens(NAME, code)?
+                assert !m.stored.decoy && m.contents.entries.len() == 1 && m.contents.entries[0].password == "Test-1!amber lamp"
+                m.end()
+            } else { assert (try { let m = opens(NAME, code)?; m.end(); "" } catch { e => e.why }) == "no vault" }
+            s.end_app()
+        }
+        app.call.end(code)
+    }
+}
+
 @tag("slow") @timeout(ms: 90000)
 test "the picture's key is hidden, found again and opens; another picture holds none" {
     let s = soft()?

@@ -69,6 +69,8 @@ a helper that asks rings nobody~app/screens/d_sockets.blood~s/^    ui_shell.bell
 an open door keeps the window busy~app/screens/d_work.blood~s/ \&\& !s.belled//~a window with a bell
 layout: Get is as wide as a page's button~app/screens/look.blood~s/.Get => (96.0, 60.0, 15.0)/.Get => (WIDE, 60.0, 15.0)/~every screen fits
 layout: the home screen does not scroll~app/screens/way_in.blood~/^    \/\/ As high as the window/,/min_h: high, gap: 20/s/v.scroll("page"/v.col("page"/~every screen fits
+the decoy's end takes the main vault's files~app/core/stored.blood~s/^    let main = s.is_main()?$/    let main = true/~Delete vault: from the decoy
+a deleted vault leaves one slot more~app/core/stored.blood~s/^        if app.device.Disk.read(file).is_none() { continue }$//~Delete vault: from the decoy
 a question is not left at Cancel~app/jobs.blood~s/if a.ticket != 0 { s.left_asks.push(a.ticket) }/if a.ticket != 0 { }/~what the system is asked
 an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { rest(); return true }/.Busy => return false,/~an object in use
 Lock ends nothing that a job may use~app/jobs.blood~s/^    if !(s.old.opens.is_empty.*$//~Lock while a job
