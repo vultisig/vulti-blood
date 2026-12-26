@@ -519,8 +519,8 @@ public struct GrantLogin: Equatable, Hashable {
     public var title: String
     public var keyType: String
     public var passphrase: String
-    public var public: String
-    public init(id: String, host: String, username: String, password: String, notes: String, kind: String = "", title: String = "", keyType: String = "", passphrase: String = "", public: String = "") {
+    public var `public`: String
+    public init(id: String, host: String, username: String, password: String, notes: String, kind: String = "", title: String = "", keyType: String = "", passphrase: String = "", `public`: String = "") {
         self.id = id
         self.host = host
         self.username = username
@@ -530,7 +530,7 @@ public struct GrantLogin: Equatable, Hashable {
         self.title = title
         self.keyType = keyType
         self.passphrase = passphrase
-        self.public = public
+        self.public = `public`
     }
 }
 

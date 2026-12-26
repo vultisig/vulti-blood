@@ -32,6 +32,7 @@ targets:
   Vulti:
     type: application
     platform: macOS
+    productName: Vulti Blood
     sources:
       - path: Shared
         excludes: ["Extension"]   # the iPhone extensions' own views
