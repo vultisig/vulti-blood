@@ -1,0 +1,31 @@
+interface_version: blood_swift: line 0: C header is missing the embedding runtime declaration `blood_thread_enter`
+default_password_style: blood_swift: line 0: C header is missing the embedding runtime declaration `blood_thread_enter`
+generate_password: blood_swift: line 0: C header is missing the embedding runtime declaration `blood_thread_enter`
+password_strength: blood_swift: line 0: C header is missing the embedding runtime declaration `blood_thread_enter`
+parse_otpauth: blood_swift: line 1: `Totp.secret`: only scalars, bool, fieldless enums and flat records cross flat  <- module Mac
+totp_from_secret: blood_swift: line 1: `Totp.secret`: only scalars, bool, fieldless enums and flat records cross flat  <- module Mac
+totp_fixed_value: blood_swift: line 1: `Totp.secret`: only scalars, bool, fieldless enums and flat records cross flat  <- module Mac
+totp_join: blood_swift: line 1: `Totp.secret`: only scalars, bool, fieldless enums and flat records cross flat  <- module Mac
+totp_code: blood_swift: line 1: `TotpCode.code`: only scalars, bool, fieldless enums and flat records cross flat  <- module Mac
+password_health: blood_swift: line 12: unsupported type spelling  <- weak option string
+breach_prefixes: blood_swift: line 21: unsupported type spelling  <- replaced_at option u64
+change_password_url: blood_swift: line 0: C header is missing the embedding runtime declaration `blood_thread_enter`
+login_labels: blood_swift: line 9: unsupported type spelling  <- fn login_labels() -> list string throws MacError as vb_mac_login_label
+login_label_name: blood_swift: line 0: C header is missing the embedding runtime declaration `blood_thread_enter`
+clean_label: blood_swift: line 0: C header is missing the embedding runtime declaration `blood_thread_enter`
+label_menu: blood_swift: line 9: unsupported type spelling  <- fn label_menu(in_use list string) -> list string throws MacError as vb
+second_factor_methods: blood_swift: line 9: unsupported type spelling  <- fn second_factor_methods() -> list string throws MacError as vb_mac_se
+second_factor_label: blood_swift: line 0: C header is missing the embedding runtime declaration `blood_thread_enter`
+clean_alt_hosts: blood_swift: line 9: unsupported type spelling  <- fn clean_alt_hosts(host string, alt list string) -> list string throws
+with_note_line: blood_swift: line 0: C header is missing the embedding runtime declaration `blood_thread_enter`
+with_password_history: blood_swift: line 18: unsupported type spelling  <- fields list ItemField
+pending_password: blood_swift: line 17: unsupported type spelling  <- fn pending_password(saved string, keeps_password bool, saved_at u64, c
+uses_entry: blood_swift: line 18: unsupported type spelling  <- fields list ItemField
+entry_usage: blood_swift: line 16: unsupported type spelling  <- months list u32
+usage_line: blood_swift: line 15: unsupported type spelling  <- fn usage_line(total u32, by_device list DeviceUses, names list DeviceN
+recent_entry: blood_swift: line 18: unsupported type spelling  <- fields list ItemField
+
+12 blood_swift: unsupported type spelling
+9 blood_swift: C header is missing the embedding runtime declaration `blood_thread_enter`
+4 blood_swift: `Totp.secret`: only scalars, bool, fieldless enums and flat records cross fla
+1 blood_swift: `TotpCode.code`: only scalars, bool, fieldless enums and flat records cross f
