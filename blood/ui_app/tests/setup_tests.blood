@@ -180,3 +180,38 @@ test "a frame changed on the way, whichever it is: neither device ends with a va
         }
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
+
+test "a roster that names another host is refused, and so is a device that joins twice" {
+    provide { std.sys.Host, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, x) = (dev(1, "Mac A")?, dev(2, "Phone B")?, dev(3, "Phone C")?)
+        defer a.end()
+        defer b.end()
+        defer x.end()
+        a.host(true)?
+        b.scan(a.s.code(), wire)?
+        for _ in 0..8 {
+            a.go(wire)
+            // The host this device paired with is another than the roster will say.
+            if b.s.step == .Assigned { b.s.sides[0].1.pin = x.k.identity.clone() }
+            b.go(wire)
+        }
+        assert b.why.contains("roster host key") && b.s.step != .Done && a.s.step != .Done
+
+        let again = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move again)
+        let (h, g, same) = (dev(1, "Mac A")?, dev(2, "Phone B")?, dev(2, "Phone B")?)
+        defer h.end()
+        defer g.end()
+        defer same.end()
+        h.host(false)?
+        g.scan(h.s.code(), again)?
+        for _ in 0..3 { h.go(again); g.go(again) }
+        assert h.s.step == (app.setup.Step.Code { n: 3 })
+        same.name = "another"
+        same.scan(h.s.code(), again)?
+        for _ in 0..6 { h.go(again); g.go(again); same.go(again) }
+        assert h.why.contains("already paired") && h.s.step != .Done
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

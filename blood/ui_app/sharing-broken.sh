@@ -25,7 +25,8 @@ import: twice what came meanwhile~app/core/bring.blood~s/let there = app.backup.
 restore: the first key is kept after leaving~app/groups/sharing.blood~s/^    app.call.end(r.first)$//~a restore that is left
 layout: a banner too low~app/screens/backup.blood~s/lines.to_f32() \* 19.0 + 70.0/lines.to_f32() * 10.0 + 30.0/~nothing clipped
 layout: a sheet wider than the window~app/screens/backup.blood~s/std.num.min(420.0, s.w - 24.0)/420.0/~nothing clipped
-setup: a stranger's roster is taken~app/core/setup.blood~s/if r\[0\].1 != s.sides\[0\].1.pin { fail no("roster host key") }//; s/fail no("device already paired")/()/~setup_
+setup: another host in the roster~app/core/setup.blood~s/if r\[0\].1 != s.sides\[0\].1.pin { fail no("roster host key") }//~a roster that names
+setup: a device joins twice~app/core/setup.blood~s/fail no("device already paired")/()/~a roster that names
 setup: an ended run counts as made~app/core/setup.blood~s/step: Step = .Off/step: Step = .Done/~a frame changed on the way
 setup: the key is not marked unchecked~app/core/setup.blood~s/^        s.keyed = true$//~two devices: both have
 setup: the third device is not waited for~app/core/setup.blood~s/if !s.two \&\& n == 2 { s.show(3)?; return }//~three devices: each opens
