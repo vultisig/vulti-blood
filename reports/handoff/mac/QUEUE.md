@@ -145,6 +145,18 @@ anywhere.
     small Swift program line by line). The panels, the reminder, Touch ID
     and the Photos picker go to "Needs the owner". Also the new probe
     `account-door` (shell.md, just before section 8): the SSH agent's door.
+18. **Toolkit, render: smooth frames** (decision 40: the Blood screens must
+    be faster and smoother than the Swift, measured).
+    `reports/handoff/mac/ui/render.md`, steps 1 to 4 and 6; blood
+    `vulti/ui-render` at `be42cf28`. Expect Objective-C and Swift compile
+    errors first: report each with its mend as a diff. Then three runs each
+    of `ui-frames`, `ui-frames --at-once` and `swift-frames` on the
+    built-in display with the Mac otherwise idle, and Instruments on both.
+    Made-up rows only: no vault, network or keychain. The question: is
+    Blood smoother than SwiftUI, scene by scene, and did pacing help? Give
+    the table whole, also where Blood loses. Step 5 is partly for a person.
+    This entry comes before 12 to 17 if you have to choose: the screens'
+    design waits for its answer.
 
 ## Done
 
