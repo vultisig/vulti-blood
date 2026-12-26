@@ -1,0 +1,33 @@
+namespace repro
+
+struct Doc { src: [u8] }
+
+@derive(Copy)
+struct Node { doc: view Doc, at: u64 }
+
+struct Cursor { at: u64 }
+
+fn Cursor.next(mut c: Cursor, v: Node) -> Option<Node> from { v } {
+    if c.at == 4 { return .None }
+    c.at = c.at + 1
+    .Some(Node { doc: v.doc, at: c.at })
+}
+
+fn parts(v: Node) -> Vec<Option<Node>> from { v } {
+    let out: Vec<Option<Node>> = [.None]
+    let c = Cursor { at: 0 }
+    while c.next(v) is .Some(n) { out[0] = .Some(n) }
+    out
+}
+
+fn count(x: Node) -> u64 { parts(x).len() }
+
+fn total(root: Node) -> u64 {
+    let sum: u64 = 0
+    let c = Cursor { at: 0 }
+    while c.next(root) is .Some(e) {
+        let m = parts(e)
+        sum = sum + match m[0] { .Some(p) => count(p), .None => 0 }
+    }
+    sum
+}

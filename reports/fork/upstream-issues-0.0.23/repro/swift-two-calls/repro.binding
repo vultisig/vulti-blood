@@ -1,0 +1,7 @@
+module Repro
+header repro.h
+symbols rp_
+types repro_
+error ReproError
+  1 failed
+fn token(seed u64) -> string throws ReproError as rp_token

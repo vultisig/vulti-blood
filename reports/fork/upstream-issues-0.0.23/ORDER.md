@@ -1,0 +1,21 @@
+# Order
+
+**First batch**, most use to them first:
+
+1. **01** false refusal, a regression from 0.0.22. Small, certain, theirs to want.
+2. **02** wipe call dropped. A documented guarantee not kept, with the cause named.
+3. **03** `BLOOD_RELEASE_CC` ignored for a cdylib. Small and certain.
+4. **05** optimized listing for libraries.
+5. **04** Swift generator calls an export twice.
+
+**Second batch**, after answers to the first: 06, 08, 07, 09, 10.
+
+**Not written, and why**
+
+- The inlining regression of 0.0.23: fixed on dev.
+- Helper chains cut by the inliner: we have a unit test of the compiler's internals that shows it, but no small program; the older sighting did not come back here.
+- arm64_32 watches: refused on purpose by their message; asking adds little.
+- 128-bit integers, named array lengths, `priv` within a package, XChaCha20 (their #1575 exists, by the older draft): wishes without a fault. Hold.
+- A trapped export returns 0: documented, and their own Swift generator lives with it.
+
+Each reproducer is in `repro/`; `run.sh` ran them all on v0.0.23 and dev 20de4302 (`out-*.txt`). If dev has moved on when these are posted, run it again and put in the new commit.

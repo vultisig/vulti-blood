@@ -1,0 +1,10 @@
+namespace repro
+
+@inline(never)
+fn clear() {
+    let buf: [u8; 4096] = [0; 4096]
+    std.mem.volatile_zero(mut buf)
+}
+
+@export("entry")
+pub fn entry(x: u64) -> u64 { clear(); x + 1 }

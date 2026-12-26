@@ -1,0 +1,10 @@
+namespace repro
+
+/// The documented wire shape of `fn token(seed u64) -> string throws ReproError`.
+@export("rp_token")
+pub fn rp_token(seed: u64, mut out: [u8], mut written: u64, mut err: [u8]) -> i32 {
+    let s = "token-$seed"
+    written = s.len
+    for i in 0..(if s.len < out.len() { s.len } else { out.len() }) { out[i] = s.byte(i) }
+    0
+}

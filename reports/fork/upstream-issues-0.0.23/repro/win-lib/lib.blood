@@ -1,0 +1,4 @@
+namespace repro
+
+@export("entry")
+pub fn entry(x: u64) -> u64 { x * 3 }

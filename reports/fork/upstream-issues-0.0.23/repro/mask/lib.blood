@@ -1,0 +1,20 @@
+namespace repro
+
+const ADD: [u64; 5] = [0x1111111111111111, 0x22222222, 0, 0x100000000, 0x33333333]
+
+/// Arithmetic shift right.
+@overflow(wrap)
+fn sar(x: u64, n: u64) -> u64 { (x >> n) | ((0 - (x >> 63)) << (64 - n)) }
+
+/// Adds ADD to `words` when the top bit of `flag` is set, else 0. Written with a mask, no branch.
+@overflow(wrap)
+@export("add_masked")
+pub fn add_masked(flag: u64, mut words: [u64]) requires words.len == 5 {
+    let mask = 0 - (flag >> 63)
+    let carry: u64 = 0
+    for i in 0..5 {
+        let sum = words[i] + (ADD[i] & mask) + carry
+        words[i] = sum & 0x3fffffffffffffff
+        carry = sar(sum, 62)
+    }
+}
