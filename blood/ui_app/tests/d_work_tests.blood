@@ -198,7 +198,9 @@ fn one(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, pers
     let c = lay(d, r#"{"type":"status"}"#)
     app.system.turn(mut s)
     app.system.turn(mut s)
-    assert s.jobs.len() == 1 && s.system.held.len() == 2 && said(d, a) == "-" && said(d, b) == "-"
+    let checks: u64 = 0
+    for j in s.jobs { if j.1 is .System { .. } { checks += 1 } }
+    assert checks == 1 && s.system.held.len() == 2 && said(d, a) == "-" && said(d, b) == "-"
     // What needs no check does not wait for one.
     assert said(d, c).contains("true")
     let .Some(j) = move job(mut s) else { assert false; return }

@@ -1,0 +1,166 @@
+/// Real sockets: callers come in by `ui_shell.door`, ask, wait, and go. A macOS that says who they are is played by
+/// `Known`: the callers it knows by the order in which they come.
+namespace app.doors_tests
+
+struct Seen { lets: Vec<bool>, asked: u64 }
+
+layer Known(seen: std.sync.Shared<std.sync.Mutex<Seen>>): ui_shell.peer.Code {
+    fn token(fd: i32) -> Option<ui_shell.peer.Token> { .Some(ui_shell.peer.a_token()) }
+    fn valid_at(token: ui_shell.peer.Token, requirement: str) -> Option<str> {
+        let yes = seen.with_mutex { mut s => s.asked += 1; s.asked <= s.lets.len() && s.lets[s.asked - 1] }
+        if yes { .Some("/exe") } else { .None }
+    }
+    fn same(path: str, executable: str) -> bool { path == executable }
+    fn parent(pid: i32) -> Option<i32> { .None }
+    fn valid_process(pid: i32, requirement: str) -> bool { false }
+    fn own_team() -> Option<str> { .Some("TEAM1") }
+}
+
+/// The helper's end: whole frames, and it waits.
+fn tell(fd: std.os.Fd, s: str) -> bool needs { std.os.Libc } {
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(s.len().to_u32())
+    b.push_str(s)
+    try { std.os.send_all(fd, b)?; true } catch { std.os.Errno { .. } => false }
+}
+
+fn take(fd: std.os.Fd, n: u64) -> Option<std.bytes.Bytes> needs { std.os.Libc } {
+    let b = std.bytes.Bytes.with_capacity(n + 1)
+    while b.len() < n {
+        let got = try { b.read_from_fd_upto(fd, n - b.len())? } catch { std.os.Errno { .. } => 0 }
+        if got == 0 { return .None }
+    }
+    .Some(b)
+}
+
+fn told(fd: std.os.Fd) -> str needs { std.os.Libc } {
+    let .Some(h) = take(fd, 4) else { return "(gone)" }
+    let n = std.bytes.load_u32_le(h, 0).to_u64()
+    let .Some(b) = take(fd, n) else { return "(gone)" }
+    std.text.from_utf8_lossy(b)
+}
+
+/// A connection; one that cannot be made is a pair with nobody at its end, so that the test fails and does not stop.
+fn knock(path: str) -> std.os.Fd from {} needs { std.os.Libc } {
+    match move try std.os.unix_connect(path) {
+        .Ok(fd) => move fd
+        .Err(_) => match move try std.os.unix_pair() { .Ok(p) => { let (a, b) = move p; std.os.close_quiet(move b); a }, .Err(_) => std.os.from_raw(-1) }
+    }
+}
+
+fn of(s: str) -> std.bytes.Bytes { std.bytes.Bytes.from_vec(std.bytes.of_str(s)) }
+
+/// The next ask, waited for a while.
+fn next(d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>) -> app.doors.Ask needs { std.sys.Clock } {
+    for _ in 0..2000 {
+        if app.doors.take(d) is .Some(a) { return a }
+        std.sys.Clock.sleep(std.time.Duration { ns: 1000000 })
+    }
+    app.doors.Ask { n: 0, from: .Browser, from_browser: false, message: std.bytes.Bytes.new() }
+}
+
+/// `body` with a door at a path, and the thread that serves it.
+@inline
+fn served(lets: Vec<bool>, body: |str, std.sync.Shared<std.sync.Mutex<app.doors.Table>>| -> ()) needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Poll, std.os.Libc, std.tasks.Tasks } fails { std.sys.IoError, std.os.Errno } {
+    let dir = std.r#test.TempDir.with_prefix("doors")?
+    let path = "${dir.path()}/own/b.sock"
+    defer dir.close_quiet()
+    let seen = std.sync.Shared.new_mutex<Seen>(Seen { lets: lets.clone(), asked: 0 })
+    let d = app.doors.desk()
+    let well = false
+    let places = [app.doors.Place { from: .Browser, path: path.clone(), executable: "/exe", identifier: "org.vulti.blood.native-host" }]
+    scope {
+        let t = fork { provide { Known(seen) } { app.doors.run(d, places) } }
+        for _ in 0..2000 { if try { std.sys.Fs.exists(path)? } catch { _ => true } { break }; std.sys.Clock.sleep(std.time.Duration { ns: 1000000 }) }
+        body(path, d)
+        app.doors.stop(d)
+        well = std.tasks.Task.join_ok(move t)
+    }
+    app.doors.end(move d)
+    std.sync.Shared.release_mutex<Seen>(move seen)
+    // The socket goes with it.
+    assert !(std.sys.Fs.exists(path)?)
+    assert well
+}
+
+test "an ask and its reply, twice on one connection; the second is read only after the first is answered" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks } {
+        served([true]) { path, d =>
+            let c = knock(path)
+            assert tell(c, "one") && tell(c, "two")
+            let a = next(d)
+            assert std.text.from_utf8_lossy(a.message) == "one" && a.from == .Browser && !a.from_browser
+            // Nothing else is taken meanwhile.
+            std.sys.Clock.sleep(std.time.Duration { ns: 30000000 })
+            assert app.doors.take(d).is_none()
+            app.doors.answer(d, a.n, of("first"))
+            assert told(c) == "first"
+            let b = next(d)
+            assert std.text.from_utf8_lossy(b.message) == "two"
+            // An empty reply is one.
+            app.doors.answer(d, b.n, std.bytes.Bytes.new())
+            assert told(c) == ""
+            std.os.close_quiet(move c)
+        }?
+    }
+}
+
+test "a stranger is closed unread, and the helper after it is heard" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks } {
+        served([false, true, false]) { path, d =>
+            let a = knock(path)
+            let _ = tell(a, "stranger")
+            assert told(a) == "(gone)"
+            let b = knock(path)
+            assert tell(b, "helper")
+            let x = next(d)
+            assert std.text.from_utf8_lossy(x.message) == "helper"
+            let c = knock(path)
+            let _ = tell(c, "another")
+            assert told(c) == "(gone)" && app.doors.take(d).is_none()
+            app.doors.answer(d, x.n, of("yes"))
+            assert told(b) == "yes"
+            std.os.close_quiet(move a)
+            std.os.close_quiet(move b)
+            std.os.close_quiet(move c)
+        }?
+    }
+}
+
+test "what is no frame ends its connection alone; a reply of any size arrives whole; two wait at once" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks } {
+        served([true, true, true]) { path, d =>
+            let a = knock(path)
+            let _ = try std.os.send_all(a, [255, 255, 255, 127, 0, 0])
+            assert told(a) == "(gone)"
+            let b = knock(path)
+            let c = knock(path)
+            assert tell(b, "b")
+            let x = next(d)
+            assert tell(c, "")
+            let y = next(d)
+            assert y.message.is_empty() && x.n != y.n
+            // The later one first: neither waits for the other.
+            app.doors.answer(d, y.n, of("to c"))
+            assert told(c) == "to c"
+            // An answer to nobody goes nowhere.
+            app.doors.answer(d, 999, of("to nobody"))
+            let big = std.bytes.Bytes.new()
+            for i in 0..app.doors.MOST { big.push_byte('a' + (i % 26).to_u8()) }
+            app.doors.answer(d, x.n, move big)
+            let got = told(b)
+            assert got.len() == app.doors.MOST && got.starts_with("abc") && got[app.doors.MOST - 2..] == "uv"
+            // The helper that went away while its ask is out: the answer is let go, and the rest goes on.
+            assert tell(b, "again")
+            let z = next(d)
+            std.os.close_quiet(move b)
+            app.doors.answer(d, z.n, of("late"))
+            assert tell(c, "still")
+            let w = next(d)
+            app.doors.answer(d, w.n, of("here"))
+            assert told(c) == "here"
+            std.os.close_quiet(move a)
+            std.os.close_quiet(move c)
+        }?
+    }
+}

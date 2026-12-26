@@ -1,0 +1,177 @@
+// The sockets of the helpers' doors. A connection comes from `ui_shell.door` alone, which lets in nobody but the app's
+// own helper. One thread has all of them (the Swift has one for each connection): it reads a frame, lays it on the
+// table (d_doors.blood), and reads no more of that connection until the reply is written. Nothing of a vault is used
+// on it.
+namespace app.doors
+
+/// More connections than this are not let in: each browser has one, and each agent.
+const MOST_OPEN: u64 = 64
+
+/// One connection. `ask` is 0 while a frame is read, or its number while the answer is waited for or written.
+linear struct Line { caller: ui_shell.door.Caller, token: u64, from: From, input: std.bytes.Bytes, ask: u64, out: std.bytes.Bytes, sent: u64, watched: bool }
+
+@derive(Copy, Eq) enum State { Open, Gone }
+
+fn Line.end(move l: Line) needs { std.os.Libc } {
+    let Line { caller, input, out, .. } = move l
+    input.zeroize()
+    out.zeroize()
+    caller.close()
+}
+
+/// How long the frame in `b` is, its length with it; none until that is there.
+fn wanted(b: [u8]) -> u64 { if b.len() < 4 { 4 } else { 4 + std.bytes.load_u32_le(b, 0).to_u64() } }
+
+/// Reads what is there. A frame that is whole becomes an ask.
+fn Line.hear(mut l: Line, d: std.sync.Shared<std.sync.Mutex<Table>>) -> State needs { std.os.Libc } {
+    // An ask is out: what comes meanwhile stays in the socket.
+    if l.ask != 0 { return .Open }
+    let want = wanted(l.input)
+    let n = try { l.input.read_from_fd_upto(l.caller.lend(), want - l.input.len())? } catch { e => { if e.code == std.os.EAGAIN || e.code == std.os.EINTR { return .Open }; 0 } }
+    if n == 0 { return .Gone }
+    let all = wanted(l.input)
+    if all > 4 + MOST { return .Gone }
+    if l.input.len() == 4 && all > 4 {
+        // Its full room at once, so that a secret in it is not left behind by growing.
+        let b = std.bytes.Bytes.with_capacity(all + 1)
+        b.push_bytes(l.input)
+        l.input = b
+    }
+    if l.input.len() < all { return .Open }
+    let message = std.bytes.Bytes.with_capacity(all)
+    message.push_bytes(l.input.view_range(4, all))
+    l.input.zeroize()
+    l.input = std.bytes.Bytes.with_capacity(4)
+    let (from, browser) = (l.from, l.caller.from_browser)
+    l.ask = lay(d, from, browser, move message)
+    .Open
+}
+
+/// Writes what is left of the reply.
+fn Line.tell(mut l: Line) -> State needs { std.os.Libc } {
+    while l.sent < l.out.len() {
+        let n = try { std.os.send(l.caller.lend(), l.out.view_range(l.sent, l.out.len()))? } catch { e => { if e.code == std.os.EAGAIN || e.code == std.os.EINTR { return .Open }; return .Gone } }
+        l.sent += n
+    }
+    l.out.zeroize()
+    l.out = blank()
+    l.sent = 0
+    l.ask = 0
+    .Open
+}
+
+/// Puts the reply in the line's hands, as a frame.
+fn Line.reply(mut l: Line, body: [u8]) -> State needs { std.os.Libc } {
+    if body.len() > MOST { return .Gone }
+    let b = std.bytes.Bytes.with_capacity(4 + body.len())
+    b.push_u32_le(body.len().to_u32())
+    b.push_bytes(body)
+    l.out = b
+    l.sent = 0
+    l.tell()
+}
+
+const WAKE: u64 = 0
+/// Doors have the numbers from here, connections those from `FIRST`.
+const DOOR: u64 = 1
+const FIRST: u64 = 100
+
+/// A socket, and the one helper that may come in there: its program in the app's bundle, and its identifier.
+pub struct Place { pub from: From, pub path: str, pub executable: str, pub identifier: str }
+
+/// Opens the doors and serves them until `stop`: on a thread of its own, since it waits. A door that cannot be
+/// opened is left out, as the Swift does. False: none is open, or the system took the poller away; then no helper is
+/// heard any more.
+pub fn run(d: std.sync.Shared<std.sync.Mutex<Table>>, places: [Place]) -> bool needs { std.os.Libc, std.sys.Fs, std.sys.Poll, ui_shell.peer.Code } {
+    let doors = Vec.new_linear<Entrance>()
+    for p in places {
+        let made = try ui_shell.door.open(p.path, ui_shell.peer.Check.bundled(p.executable, p.identifier))
+        if move made is .Ok(x) { doors.push_linear(Entrance { from: p.from, door: move x }) }
+    }
+    let well = doors.len() > 0 && listen(d, doors)
+    std.Vec.drain_with(move doors) { move e => let Entrance { door, .. } = move e; door.close() }
+    well
+}
+
+linear struct Entrance { from: From, door: ui_shell.door.Door }
+
+fn listen(d: std.sync.Shared<std.sync.Mutex<Table>>, doors: Vec<Entrance>) -> bool needs { std.os.Libc, std.sys.Poll, ui_shell.peer.Code } {
+    let poller = std.sys.Poll.open() catch { _ => return false }
+    defer { let _ = try std.sys.Poll.close(mut poller) }
+    let waker = poller.waker(std.sys.Token { raw: WAKE }) catch { _ => return false }
+    let shut = d.with_mutex { mut t => if move std.mem.replace(mut t.waker, .Some(waker)) is .Some(w) { w.release() }; t.closed }
+    defer d.with_mutex { mut t => if move std.mem.replace(mut t.waker, .None) is .Some(w) { w.release() }; t.wipe() }
+    if shut { return true }
+    for i in 0..doors.len() {
+        let ok = try { std.sys.Poll.register_fd(mut poller, doors[i].door.lend().borrow(), std.sys.Token { raw: DOOR + i }, std.sys.Interest.of(.Readable))?; true } catch { _ => false }
+        if !ok { return false }
+    }
+    let lines = Vec.new_linear<Line>()
+    let next: u64 = FIRST
+    let well = true
+    let events: Vec<std.sys.PollEvent> = []
+    while !d.with_mutex({ mut t => t.closed }) {
+        events.clear()
+        let waited = try { std.sys.Poll.wait(mut poller, mut events, .None)?; true } catch { _ => false }
+        if !waited { well = false; break }
+        for e in events {
+            let k = e.token.raw
+            if k == WAKE { continue }
+            if k < FIRST {
+                if k - DOOR >= doors.len() { continue }
+                let came = try { doors[k - DOOR].door.one()? } catch { std.os.Errno { .. } => Option<ui_shell.door.Caller>.None }
+                let .Some(caller) = move came else { continue }
+                if lines.len() >= MOST_OPEN { caller.close(); continue }
+                let ready = try { std.os.set_nonblocking(caller.lend())?; true } catch { std.os.Errno { .. } => false }
+                ready = ready && (try { std.sys.Poll.register_fd(mut poller, caller.lend().borrow(), std.sys.Token { raw: next }, std.sys.Interest.of(.Readable))?; true } catch { _ => false })
+                if !ready { caller.close(); continue }
+                lines.push_linear(Line { caller: move caller, token: next, from: doors[k - DOOR].from, input: std.bytes.Bytes.with_capacity(4), ask: 0, out: blank(), sent: 0, watched: true })
+                next += 1
+                continue
+            }
+            let .Some(i) = place(lines, k) else { continue }
+            let writing = lines[i].out.len() > 0
+            let st = if writing { lines[i].tell() } else { lines[i].hear(d) }
+            settle(mut lines, i, st, mut poller)
+        }
+        // The answers that came: each goes to the connection that asked.
+        for r in move d.with_mutex({ mut t => std.mem.replace(mut t.done, []) }) {
+            let body = r.1
+            for i in 0..lines.len() {
+                if lines[i].ask != r.0 || lines[i].out.len() > 0 { continue }
+                let st = lines[i].reply(body)
+                settle(mut lines, i, st, mut poller)
+                break
+            }
+            body.zeroize()
+        }
+    }
+    std.Vec.drain_with(move lines) { move l => Line.end(move l) }
+    well
+}
+
+fn place(lines: Vec<Line>, token: u64) -> Option<u64> {
+    for i in 0..lines.len() { if lines[i].token == token { return .Some(i) } }
+    .None
+}
+
+/// Ends a line that is gone; else says what is waited for on it: to write, to read, or, while an ask is out, nothing.
+fn settle(mut lines: Vec<Line>, i: u64, st: State, mut poller: std.sys.Poller) needs { std.os.Libc, std.sys.Poll } {
+    let token = std.sys.Token { raw: lines[i].token }
+    if st == .Open {
+        let rests = lines[i].ask != 0 && lines[i].out.is_empty()
+        if rests && !lines[i].watched { return }
+        let wants = std.sys.Interest.of(if lines[i].out.is_empty() { .Readable } else { .Writable })
+        let ok = try {
+            let fd = lines[i].caller.lend().borrow()
+            if rests { std.sys.Poll.deregister_fd(mut poller, fd)? }
+            else if lines[i].watched { std.sys.Poll.modify_fd(mut poller, fd, token, wants)? }
+            else { std.sys.Poll.register_fd(mut poller, fd, token, wants)? }
+            true
+        } catch { _ => false }
+        lines[i].watched = ok && !rests
+        if ok { return }
+    }
+    if lines[i].watched { let _ = try std.sys.Poll.deregister_fd(mut poller, lines[i].caller.lend().borrow()) }
+    if move std.Vec.try_remove(mut lines, i) is .Some(l) { Line.end(move l) }
+}
