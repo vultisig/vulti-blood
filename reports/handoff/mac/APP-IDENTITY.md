@@ -28,3 +28,18 @@ Every build of the first Mac build that can be launched or installed:
   purpose (it measures the app as shipped); it was never launched and its
   registration was removed. The baseline timing build uses its own identity
   (`baseline-times.md`).
+
+## Places the app reaches that must be moved before any launch
+
+From the feature read (`baseline-features.md`), at 3f6bfc16 the Mac app
+reads or writes these, all of which are the owner's real data on this Mac:
+
+- `~/Library/Application Support/Vulti`
+- the fixed path `/Users/Shared/Vulti`
+- the keychain and app groups (`org.vulti.shared`)
+- the browsers' native-messaging folders (the app writes its host manifest
+  there)
+
+A launchable build has each of these pointed at its own place (or the
+feature switched off) and that shown from the sources before the first
+launch.
