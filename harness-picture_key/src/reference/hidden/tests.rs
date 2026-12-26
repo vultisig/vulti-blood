@@ -621,6 +621,8 @@ fn drawn(w: usize, h: usize, cell: f32, coded: &[u8]) -> Gray {
 
 /// A made picture with a perfect pilot and no key under it: every lattice,
 /// way and map was tried to the end, 15 s at 1.25 px a cell on a Mac.
+/// What is asked is that the count of work ends it, whatever the clock says:
+/// a busy machine takes longer over the same work.
 #[test]
 #[cfg_attr(debug_assertions, ignore)]
 fn a_picture_made_to_be_slow_is_given_up_on() {
@@ -628,10 +630,7 @@ fn a_picture_made_to_be_slow_is_given_up_on() {
     let coded: Vec<u8> = (0..CODED).map(|_| (rng.next() & 1) as u8).collect();
     for cell in [1.25f32, 1.6, 2.5, 5.0, 10.0] {
         let g = drawn(2048, 2048, cell, &coded);
-        let t = std::time::Instant::now();
-        assert!(read_gray(&g, &DEFAULT).is_none());
-        println!("cell {cell} px: {:.2} s", t.elapsed().as_secs_f32());
-        assert!(t.elapsed().as_secs() < 8, "{cell}: {:?}", t.elapsed());
+        assert!(read::gives_up(&g, &DEFAULT), "{cell}: tried to the end");
     }
 }
 
@@ -676,4 +675,31 @@ fn a_reading_prints_without_its_key() {
     for part in ["197", "c5", "C5", "key"] {
         assert!(!said.contains(part), "the key is printed");
     }
+}
+
+/// SHA-256 decides the check, where each bit and the pilot sit, and what a
+/// scramble flips: a picture made with other values would not be read.
+#[test]
+fn check_layout_and_scrambles_are_pinned() {
+    assert_eq!(hex::encode(check(&[3; KEY])), "744fecee");
+    // The first 16 cells: their bits, and the signs as a number each.
+    let l = Layout::new(DEFAULT.cells);
+    assert_eq!(
+        l.bit[..16],
+        [71, 419, 359, 415, 491, 405, 35, 119, 221, 328, 225, 213, 320, 33, 14, 251]
+    );
+    let signs = |s: &[f32]| {
+        s[..32]
+            .iter()
+            .fold(0u32, |a, x| a << 1 | u32::from(*x > 0.0))
+    };
+    assert_eq!((signs(&l.sign), signs(&l.pilot)), (0x67a616f3, 0x7801659c));
+    let masks: Vec<u32> = (0..SCRAMBLES)
+        .map(|i| {
+            scramble_mask(i)[..32]
+                .iter()
+                .fold(0, |a, b| a << 1 | u32::from(*b))
+        })
+        .collect();
+    assert_eq!(masks, [0, 0x7361012e, 0x484c33c0, 0x0c363c64]);
 }

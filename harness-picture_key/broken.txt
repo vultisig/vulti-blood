@@ -1,0 +1,54 @@
+mark-at-half
+embed.blood
+wash + a * pattern(
+wash + 0.5 * a * pattern(
+
+no-wash
+embed.blood
+{ s.mottle * m.px[i] }
+{ 0.0 * m.px[i] }
+
+another-pilot
+mod.blood
+    for _ in 0..cells { pilot.push(if rng.next() & 1 == 1 { 1.0 } else { -1.0 }) }
+    for _ in 0..cells { pilot.push(if rng.next() & 2 == 2 { 1.0 } else { -1.0 }) }
+
+scramble-of-the-next
+mod.blood
+    h.update([s.to_u8()])
+    h.update([s.to_u8() + 1])
+
+check-not-asked
+mod.blood
+if std.slice.eq(bytes[KEY..], check(key)) { .Some(key) } else { .None }
+.Some(key)
+
+good-shape-refused
+mod.blood
+std.f32.max(1.2 * cells.to_f32(), 12.0) * 1.2
+std.f32.max(1.2 * cells.to_f32(), 12.0) * 8.0
+
+lattice-not-square
+read.blood
+b: V { x: -p.y, y: p.x } } }
+b: V { x: -p.y, y: p.y } } }
+
+twelve-peaks
+read.blood
+    peaks.truncate(16)
+    peaks.truncate(12)
+
+lattice-not-reduced
+read.blood
+        if mu == 0.0 { break }
+        if mu <= 1.0 { break }
+
+threshold-lower
+read.blood
+    out.tau = rm + 4.0 * deviation(ring, rm)
+    out.tau = rm + 3.0 * deviation(ring, rm)
+
+damage-far-stronger
+gallery/attack.blood
+        .Jpeg60 => jpeg(g, 60),
+        .Jpeg60 => jpeg(g, 1),

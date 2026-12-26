@@ -22,18 +22,18 @@ dependency; the merge can check nothing changed with `git hash-object`:
 | `base/par.blood` | `40965931cb87016019b88e156b86d94bc502963b` |
 
 They are the hardened base (`blood/picture/HARDENING.md`), as is the Rust
-this is compared with (1b34077a, on bcfd1b8d).
+this is compared with (3f6bfc16).
 
 ## gallery/
 
 Files of `blood/picture_gallery`, copied the same way, for the damages `hide`
 tries (`gallery.blood` only because `attack.blood` uses its `total_cmp`):
 
-| File | Git blob (as in commit 29f414e) |
+| File | Git blob (as in commit f0544a3) |
 |---|---|
-| `gallery/attack.blood` | `e1031f9abe524fd20f2986f378e00dd47892466b` |
-| `gallery/gallery.blood` | `aade06e958dd3e5980a1da48a32fd5d2068e03e2` |
-| `gallery/libmf.blood` | `51d072d613055f6d97fa0091e9983ece3726b9f4` |
+| `gallery/attack.blood` | `5cf309e599a82dc6cbfa92eb6ec424aaabd56c14` |
+| `gallery/gallery.blood` | `da346ad13bd0049b5eb3ab23211edd9ae0439d92` |
+| `gallery/libmf.blood` | `89ccf8993948b8e2b02854f3cd884e21247171e9` |
 
 `embed.blood`, `read.blood` and `mod.blood` use only the public signatures
 of `blood/picture/README.md`.

@@ -1,47 +1,17 @@
-// More of the C library than ../picture/libm.blood has: the `f32`
-// functions Rust's `cos`, `sin`, `ln`, `powf` and `hypot` call, for the
-// same reason (Blood's own round differently in the last place). At the
-// merge these are lines of `picture.Libm`.
-//
-// Where the Rust takes both the cosine and the sine of an angle, its
-// optimised build on Apple's systems calls `__sincosf_stret` (for f64
-// `__sincos_stret`) once, and that rounds differently from `sinf` and
-// `cosf` for about one angle in seven. So the pairs go through it here too.
-// It is Apple's: another system needs another line for those two.
+// More of the C library than ../picture/libm.blood has: the functions
+// Rust's `f32::cos`, `ln`, `powf` and `hypot`, and `f64::powf` and `exp`,
+// call, for the same reason (Blood's own round differently in the last
+// place). At the merge these are lines of `picture.Libm`.
 namespace picture
-
-@repr(C)
-@derive(Copy)
-pub struct SinCosf { sin: f32, cos: f32 }
-
-@repr(C)
-@derive(Copy)
-pub struct SinCos { sin: f64, cos: f64 }
 
 pub shareable extern service Libmf {
     fn cosf(x: f32) -> f32 = "cosf"
-    fn sinf(x: f32) -> f32 = "sinf"
-    fn sincosf(x: f32) -> SinCosf = "__sincosf_stret"
-    fn sincos(x: f64) -> SinCos = "__sincos_stret"
     fn logf(x: f32) -> f32 = "logf"
     fn powf(x: f32, y: f32) -> f32 = "powf"
     fn hypotf(x: f32, y: f32) -> f32 = "hypotf"
+    fn pow(x: f64, y: f64) -> f64 = "pow"
+    fn exp(x: f64) -> f64 = "exp"
 }
 
 /// What the gallery and the attacks need.
 pub bundle Draw = { std.tasks.Tasks, Libm, Libmf }
-
-/// Rust's `powi`, which `std` here lacks: the multiplications in the order
-/// LLVM's `llvm.powi` and its `__powisf2` make them.
-@inline
-pub fn powi(x: f32, n: u32) -> f32 {
-    let r: f32 = 1.0
-    let sq = x
-    let left = n
-    while left > 0 {
-        if left & 1 == 1 { r = r * sq }
-        left = left >> 1
-        sq = sq * sq
-    }
-    r
-}

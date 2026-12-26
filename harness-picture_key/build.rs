@@ -54,6 +54,8 @@ fn main() {
                 assert_eq!(text.matches(".min(MAX)").count(), 2, "par.rs has .min(MAX) other than twice");
                 text = text.replace(".min(MAX)", ".min(crate::reference_threads(MAX))");
             }
+            // Its tests use the crate hex, which this one does not have.
+            "hidden/tests.rs" => text = text.replace("hex::encode(", "crate::vectors::hex(&"),
             _ => {}
         }
         std::fs::write(to.join(f), text).unwrap();

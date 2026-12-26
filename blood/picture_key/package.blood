@@ -6,7 +6,7 @@ Package {
             // The C library's exp, cos and sin (base/libm.blood).
             "expf", "cos", "sin",
             // The same for the damages (gallery/libmf.blood).
-            "cosf", "sinf", "__sincosf_stret", "__sincos_stret", "logf", "powf", "hypotf",
+            "cosf", "logf", "powf", "hypotf", "pow", "exp",
             // The functions of ../../seam/picture_key.h.
             "vb_picture_key_embed", "vb_picture_key_read", "vb_picture_key_read_gray", "vb_picture_key_find",
             "vb_picture_key_to_side", "vb_picture_key_format", "vb_picture_key_key_of", "vb_picture_key_layout",
@@ -16,7 +16,5 @@ Package {
             "vb_picture_key_range", "vb_picture_key_math", "vb_picture_key_hide",
             "vb_picture_key_embed_checked",
         ]
-        // Apple's __sincosf_stret and __sincos_stret, on Linux.
-        linux: Link { c_sources: ["linux/sincos.c"], libs: ["m"] }
     }
 }

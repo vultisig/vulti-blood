@@ -1,11 +1,11 @@
 //! The reference is a copy (src/reference/): each file is byte for byte
-//! the one at the pinned commit of the local Vulti clone (`VULTI_CLONE`, else ../vulti; the last of its
-//! branch harden-picture_key; the port before that was of 336499a3). Skipped, with a
+//! the one at the pinned commit of the local Vulti clone (`VULTI_CLONE`, else ../vulti; Vulti's main;
+//! the port before the hardening was of 336499a3). Skipped, with a
 //! note, where that clone is not there.
 
 use std::process::Command;
 
-const PIN: &str = "1b34077a7e54a5e831b5c43cefd87f61309b57d2";
+const PIN: &str = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8";
 const FILES: [&str; 11] = [
     "mod.rs", "hidden/mod.rs", "hidden/attack.rs", "hidden/conv.rs", "hidden/embed.rs", "hidden/fft.rs",
     "hidden/gallery.rs", "hidden/image.rs", "hidden/par.rs", "hidden/read.rs", "hidden/tests.rs",

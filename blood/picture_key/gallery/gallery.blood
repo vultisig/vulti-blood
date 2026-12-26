@@ -85,19 +85,48 @@ pub fn name_of(index: u64) -> str {
     }
 }
 
-/// Gallery picture `index` (0..[`GALLERY`]) as `w x h` RGBA.
+/// The longest side a gallery picture is drawn at.
+pub const MAX_SIDE: u64 = 8192
+
+/// The most pixels one is drawn at: 4096 x 4096, the largest the bindings
+/// ask for. The scenes hold several times the picture while they draw it.
+pub const MAX_PIXELS: u64 = 1 << 24
+
+/// Gallery picture `index` (0..[`GALLERY`]; past it, the same scenes again
+/// from other seeds) as `w x h` RGBA. Empty when a side is 0 or the size is
+/// over [`MAX_SIDE`] or [`MAX_PIXELS`].
 pub fn gallery(index: u64, w: u64, h: u64) -> Vec<u8> needs { picture.Draw } {
-    render(style_of(index), variant_of(index), 0x5eed_1000 + index, w, h)
+    let seed: u64 = 0x5eed_1000
+    render(style_of(index), variant_of(index), seed.wrapping_add(index), w, h)
 }
 
-fn sin(x: f32) -> f32 needs { picture.Libmf } { picture.Libmf.sinf(x) }
-fn cos(x: f32) -> f32 needs { picture.Libmf } { picture.Libmf.cosf(x) }
+// The functions the pictures are drawn with, worked out as f64 and rounded.
+// The system's f32 ones differ in the last place from one system to the
+// next; the f64 ones differ too, but too little to show once rounded, save
+// about once in 2^28 calls.
 
-/// The cosine and the sine of one angle: not the same bits as [`cos`] and
-/// [`sin`] (see libmf.blood).
-fn cos_sin(x: f32) -> (f32, f32) needs { picture.Libmf } {
-    let r = picture.Libmf.sincosf(x)
-    (r.cos, r.sin)
+pub fn sin(x: f32) -> f32 needs { picture.Libm } { picture.Libm.sin(x.to_f64()).to_f32() }
+pub fn cos(x: f32) -> f32 needs { picture.Libm } { picture.Libm.cos(x.to_f64()).to_f32() }
+fn cos_sin(x: f32) -> (f32, f32) needs { picture.Libm } { (cos(x), sin(x)) }
+
+pub fn pow(x: f32, y: f32) -> f32 needs { picture.Libmf } {
+    picture.Libmf.pow(x.to_f64(), y.to_f64()).to_f32()
+}
+
+pub fn exp(x: f32) -> f32 needs { picture.Libmf } { picture.Libmf.exp(x.to_f64()).to_f32() }
+
+/// `x` times itself `n` times over.
+@inline
+pub fn powi(x: f32, n: u32) -> f32 {
+    let r: f32 = 1.0
+    let sq = x
+    let left = n
+    while left > 0 {
+        if left & 1 == 1 { r = r * sq }
+        sq = sq * sq
+        left = left >> 1
+    }
+    r
 }
 
 fn hsl(h: f32, s: f32, l: f32) -> [f32; 3] {
@@ -138,15 +167,242 @@ fn cell_rng(a: i64, b: i64, seed: u64) -> picture.Rng {
     )
 }
 
-/// Noise whose features are `sx` pixels wide and `sy` tall.
-fn stretched(w: u64, h: u64, sx: f32, sy: f32, octaves: u32, seed: u64) -> picture.image.Gray needs { picture.Work } {
-    let gh = std.num.max((h.to_f32() * sx / sy).round().to_u64(), 2)
-    fbm(std.num.max(w, 2), gh, sx, octaves, seed).resize(w, h)
+/// One octave of [`Noise`]: smooth value noise with features `scale` pixels
+/// apart, from random values on a grid.
+struct Octave {
+    grid: Vec<f32>,
+    /// Values in a row of the grid.
+    gw: u64,
+    scale: f32,
+    /// Each column's place in the grid: the value left of it, and how far on
+    /// to the next.
+    left: Vec<u32>,
+    on: Vec<f32>,
+    amp: f32,
+    /// The octave's standard deviation, divided out.
+    sd: f32,
 }
 
-fn fbm(w: u64, h: u64, scale: f32, octaves: u32, seed: u64) -> picture.image.Gray {
-    picture.image.Gray.fbm(w, h, scale, octaves, seed)
+fn ease(t: f32) -> f32 { t * t * (3.0 - 2.0 * t) }
+
+/// The octave's part of row `y`, as strong as `amp` says, added to `out`.
+fn Octave.add_row(o: Octave, y: u64, mut out: [f32]) {
+    let gy = y.to_f32() / o.scale
+    let j = gy.to_u64()
+    let fy = ease(gy.fract())
+    let up = o.grid[j * o.gw..(j + 1) * o.gw]
+    let down = o.grid[(j + 1) * o.gw..(j + 2) * o.gw]
+    for x in 0..out.len() {
+        let i = o.left[x].to_u64()
+        let fx = o.on[x]
+        let a = up[i] * (1.0 - fx) + up[i + 1] * fx
+        let b = down[i] * (1.0 - fx) + down[i + 1] * fx
+        out[x] = out[x] + o.amp * ((a * (1.0 - fy) + b * fy) / o.sd)
+    }
 }
+
+/// Fractal noise as [`picture.image.Gray.fbm`]'s, made row by row on demand:
+/// a scene's largest noise is 22 times the picture, and is only ever read a
+/// few rows at a time. What it keeps is the octaves' grids.
+struct Noise { w: u64, h: u64, octaves: Vec<Octave>, sd: f32 }
+
+fn Noise.new(w: u64, h: u64, scale: f32, octaves: u32, seed: u64) -> Noise needs { std.tasks.Tasks } {
+    let n = Noise { w, h, octaves: Vec.new(), sd: 1.0 }
+    let amp: f32 = 1.0
+    for o in 0..octaves.to_u64() {
+        let rng = picture.Rng.new(seed.wrapping_add(o * 7919))
+        let sc = (scale / (1u64 << o).to_f32()).max(1.0)
+        let gw = (w.to_f32() / sc).to_u64() + 3
+        let gh = (h.to_f32() / sc).to_u64() + 3
+        let grid: Vec<f32> = Vec.with_capacity(gw * gh)
+        for _ in 0..gw * gh { grid.push(rng.f() - 0.5) }
+        let left: Vec<u32> = Vec.with_capacity(w)
+        let on: Vec<f32> = Vec.with_capacity(w)
+        for x in 0..w {
+            let gx = x.to_f32() / sc
+            left.push(gx.to_u32())
+            on.push(ease(gx.fract()))
+        }
+        // Measured alone, at its own strength, then scaled.
+        let one = Noise {
+            w,
+            h,
+            octaves: [Octave { grid: move grid, gw, scale: sc, left: move left, on: move on, amp: 1.0, sd: 1.0 }],
+            sd: 1.0,
+        }
+        let sd = one.deviation()
+        one.octaves[0].sd = sd
+        one.octaves[0].amp = amp
+        for octave in move one.octaves { n.octaves.push(move octave) }
+        amp = amp * 0.5
+    }
+    n.sd = n.deviation()
+    n
+}
+
+/// Row `y`, into `out`.
+fn Noise.row(n: Noise, y: u64, mut out: [f32]) {
+    for v in mut out { v = 0.0 }
+    for o in n.octaves { o.add_row(y, mut out) }
+    for v in mut out { v = v / n.sd }
+}
+
+/// The standard deviation of the noise as it stands (its mean is 0); at
+/// least a billionth. Summed as f64: an f32 stops growing after a few
+/// million, and one octave of a 4096 x 4096 picture's largest noise came out
+/// twice as strong. Each row is summed on its own and the rows in order, so
+/// that it is the same on any number of threads.
+fn Noise.deviation(n: Noise) -> f32 needs { std.tasks.Tasks } {
+    let per = picture.par.run_len(n.w * n.h, n.w)
+    let from: Vec<u64> = Vec.new()
+    let at: u64 = 0
+    while at < n.h {
+        from.push(at)
+        at = at + per
+    }
+    let sums = picture.par.map(from) { y0 =>
+        let buf: Vec<f32> = std.Vec.filled(n.w, 0.0)
+        let rows: Vec<f64> = Vec.with_capacity(per)
+        for y in y0..std.num.min(y0 + per, n.h) {
+            n.row(y, mut buf)
+            let s: f64 = 0.0
+            for v in buf { s = s + (v * v).to_f64() }
+            rows.push(s)
+        }
+        rows
+    }
+    let sum: f64 = 0.0
+    for rows in sums {
+        for s in rows { sum = sum + s }
+    }
+    std.f64.max(std.f64.sqrt(sum / (n.w * n.h).to_f64()), 1e-9).to_f32()
+}
+
+/// A plane of [`Noise`].
+fn fbm(w: u64, h: u64, scale: f32, octaves: u32, seed: u64) -> picture.image.Gray needs { std.tasks.Tasks } {
+    let n = Noise.new(w, h, scale, octaves, seed)
+    let out = picture.image.Gray.new(w, h, 0.0)
+    let per = picture.par.run_len(w * h, w)
+    picture.par.runs(mut out.px, w, per) { (i: u64, mut run: [f32]) -> () =>
+        for j in 0..run.len() / w { n.row(i * per + j, mut run[j * w..(j + 1) * w]) }
+    }
+    out
+}
+
+/// Noise whose features are `sx` pixels wide and `sy` tall: made `sx / sy`
+/// times as tall as the picture, then squeezed.
+fn stretched(w: u64, h: u64, sx: f32, sy: f32, octaves: u32, seed: u64) -> picture.image.Gray needs { picture.Draw } {
+    let gh = std.num.max((h.to_f32() * sx / sy).round().to_u64(), 2)
+    squeeze(Noise.new(std.num.max(w, 2), gh, sx, octaves, seed), w, h)
+}
+
+/// `n` as [`picture.image.Gray.resize`] would make it `w x h`, holding only
+/// the rows of it that a thread's part of the picture needs.
+fn squeeze(n: Noise, w: u64, h: u64) -> picture.image.Gray needs { picture.Draw } {
+    let fx = n.w.to_f32() / w.to_f32()
+    let fy = n.h.to_f32() / h.to_f32()
+    let f = fx.max(fy)
+    let taps: Vec<f32> = if f > 1.0 { kernel(0.5 * f) } else { [1.0] }
+    let out = picture.image.Gray.new(w, h, 0.0)
+    let per = picture.par.run_len(w * h, w)
+    picture.par.runs(mut out.px, w, per) { (i: u64, mut run: [f32]) -> () =>
+        squeeze_rows(n, taps, fx, fy, i * per, mut run, w)
+    }
+    out
+}
+
+/// The weights of a blur of `sigma`, as [`picture.image.Gray.blur`]'s.
+fn kernel(sigma: f32) -> Vec<f32> needs { picture.Libmf } {
+    let r = (3.0 * sigma).ceil().to_i64()
+    let k: Vec<f32> = Vec.with_capacity((2 * r + 1).to_u64())
+    for i in -r..=r { k.push(exp((-(i * i)).to_f32() / (2.0 * sigma * sigma))) }
+    let sum: f32 = -0.0
+    for v in k { sum = sum + v }
+    for v in mut k { v = v / sum }
+    k
+}
+
+/// Where pixel `i` falls in a row or column of `len`, `f` times as long: the
+/// place before it, the one after, and how far between.
+fn place(i: u64, f: f32, len: u64) -> (u64, u64, f32) {
+    let at = ((i.to_f32() + 0.5) * f - 0.5).clamp(0.0, ((len - 1).to_f32() - 1e-3).max(0.0))
+    let a = std.num.min(at.to_u64(), len - 1)
+    (a, std.num.min(a + 1, len - 1), at - a.to_f32())
+}
+
+/// `a` less `b`, or 0.
+fn less(a: u64, b: u64) -> u64 { if a > b { a - b } else { 0 } }
+
+/// `out`, the rows from `y0` on, `w` wide, of `n` squeezed by `fx` and `fy`
+/// after a blur of `taps`.
+fn squeeze_rows(n: Noise, taps: [f32], fx: f32, fy: f32, y0: u64, mut out: [f32], w: u64) {
+    let r = taps.len() / 2
+    let cols: Vec<(u64, u64, f32)> = Vec.with_capacity(w)
+    for x in 0..w { cols.push(place(x, fx, n.w)) }
+    // The rows of `n` in reach of two rows next to each other, blurred along
+    // themselves; row `q` in slot `q % slots`. `next` is the first not made.
+    let slots = 2 * r + 2
+    let near: Vec<f32> = std.Vec.filled(slots * n.w, 0.0)
+    let next: u64 = 0
+    let raw: Vec<f32> = std.Vec.filled(n.w, 0.0)
+    let above: Vec<f32> = std.Vec.filled(n.w, 0.0)
+    let below: Vec<f32> = std.Vec.filled(n.w, 0.0)
+    for y in 0..out.len() / w {
+        let (a, b, ty) = place(y0 + y, fy, n.h)
+        next = std.num.max(next, less(a, r))
+        while next <= std.num.min(b + r, n.h - 1) {
+            n.row(next, mut raw)
+            let s = next % slots * n.w
+            blur_row(raw, taps, mut near[s..s + n.w])
+            next = next + 1
+        }
+        blur_down(near, slots, taps, a, n.h, mut above)
+        blur_down(near, slots, taps, b, n.h, mut below)
+        for x in 0..w {
+            let (l, m, tx) = cols[x]
+            let p = above[l] * (1.0 - tx) + above[m] * tx
+            let q = below[l] * (1.0 - tx) + below[m] * tx
+            out[y * w + x] = p * (1.0 - ty) + q * ty
+        }
+    }
+}
+
+/// Row `at` of `h`, blurred with `taps` down the rows kept in `near`.
+fn blur_down(near: [f32], slots: u64, taps: [f32], at: u64, h: u64, mut out: [f32]) {
+    let w = out.len()
+    for v in mut out { v = 0.0 }
+    for j in 0..taps.len() {
+        let s = std.num.min(less(at + j, taps.len() / 2), h - 1) % slots * w
+        add_scaled(mut out, taps[j], near[s..s + w])
+    }
+}
+
+/// `a[i] += kv * b[i]`.
+fn add_scaled(mut a: [f32], kv: f32, b: [f32]) {
+    let n = std.num.min(a.len(), b.len())
+    for i in 0..n { a[i] = a[i] + kv * b[i] }
+}
+
+/// `row` blurred with `taps` into `out`, its ends extended; each pixel's
+/// taps summed in their order.
+fn blur_row(row: [f32], taps: [f32], mut out: [f32]) {
+    let w = row.len()
+    let r = taps.len() / 2
+    for v in mut out { v = 0.0 }
+    for j in 0..taps.len() {
+        let kv = taps[j]
+        // x + j - r is in the row for x in lo..hi.
+        let lo = std.num.min(less(r, j), w)
+        let hi = std.num.clamp(less(w + r, j), lo, w)
+        for x in 0..lo { out[x] = out[x] + kv * row[0] }
+        for x in hi..w { out[x] = out[x] + kv * row[w - 1] }
+        if lo < hi { add_scaled(mut out[lo..hi], kv, row[lo + j - r..hi + j - r]) }
+    }
+}
+
+/// The Rust's `drop`: a plane a scene has done with, freed here and not at
+/// the scene's end.
+fn done(move g: picture.image.Gray) { let _ = move g }
 
 /// Light on the height field `hf` (features `scale` px apart): 1 plus `k`
 /// times the slope towards `(lx, ly)`, about the same at any size.
@@ -170,7 +426,7 @@ fn relief(hf: picture.image.Gray, k: f32, scale: f32, lx: f32, ly: f32) -> pictu
 }
 
 /// A height line across the picture: `base - amp * n(x)` for each column.
-fn ridge_line(w: u64, scale: f32, octaves: u32, seed: u64, base: f32, amp: f32) -> Vec<f32> {
+fn ridge_line(w: u64, scale: f32, octaves: u32, seed: u64, base: f32, amp: f32) -> Vec<f32> needs { std.tasks.Tasks } {
     fbm(w, 1, scale, octaves, seed).map({ v => base - amp * v }).px
 }
 
@@ -203,7 +459,7 @@ fn Canvas.at(c: Canvas, x: f32, y: f32) -> [f32; 3] {
 }
 
 /// Multiply in a fine texture (paper, canvas, foliage) of strength `k`.
-fn Canvas.texture(mut c: Canvas, scale: f32, k: f32, seed: u64) {
+fn Canvas.texture(mut c: Canvas, scale: f32, k: f32, seed: u64) needs { std.tasks.Tasks } {
     let t = fbm(c.w, c.h, scale, 3, seed)
     for i in 0..c.px.len() { c.px[i] = shade(c.px[i], 1.0 + k * t.px[i]) }
 }
@@ -244,7 +500,7 @@ fn Canvas.shape(
     ang: f32,
     alpha: f32,
     f: (f32, f32) -> Option<([f32; 3], f32)>,
-) needs { picture.Libmf } {
+) needs { picture.Libm } {
     let (ca, sa) = cos_sin(ang)
     let r = a.max(b) + 1.0
     let (x0, x1) = span(cx - r, cx + r + 1.0, c.w)
@@ -324,7 +580,7 @@ fn Canvas.sky(
     let stretch = stretched(w, y1, 160.0 * s, 30.0 * s, 3, seed ^ 0x66)
     for y in 0..y1 {
         let t = y.to_f32() / y1.to_f32()
-        let base = mix(top, low, picture.Libmf.powf(t, 1.3))
+        let base = mix(top, low, pow(t, 1.3))
         for x in 0..w {
             let i = y * w + x
             let v = f.px[i] + 0.5 * stretch.px[i] + 0.12 * g.px[i]
@@ -336,11 +592,22 @@ fn Canvas.sky(
     }
 }
 
+/// Variant `variant` (taken modulo [`VARIANTS`]) of a scene, drawn from
+/// `seed`, sized as [`gallery`] says.
 pub fn render(style: Style, variant: u64, seed: u64, w: u64, h: u64) -> Vec<u8> needs { picture.Draw } {
-    let rng = picture.Rng.new(seed)
+    if w == 0 || h == 0 || w > MAX_SIDE || h > MAX_SIDE || w * h > MAX_PIXELS { return Vec.new() }
     let s = std.num.max(w, h).to_f32() / 2048.0
-    let v = variant % VARIANTS
-    let c = match style {
+    let rng = picture.Rng.new(seed)
+    let c = scene(mut rng, style, variant % VARIANTS, seed, w, h)
+    // film grain and a little canvas everywhere: detail at the mark's scale
+    c.texture(2.5 * s, 0.035, seed ^ 0xA1)
+    c.texture(12.0 * s, 0.03, seed ^ 0xA2)
+    c.rgba()
+}
+
+fn scene(mut rng: picture.Rng, style: Style, v: u64, seed: u64, w: u64, h: u64) -> Canvas needs { picture.Draw } {
+    let s = std.num.max(w, h).to_f32() / 2048.0
+    match style {
         .Lake => lake(mut rng, w, h, s, seed, v),
         .Coast => coast(mut rng, w, h, s, seed, v),
         .Dunes => dunes(mut rng, w, h, s, seed, v),
@@ -354,10 +621,6 @@ pub fn render(style: Style, variant: u64, seed: u64, w: u64, h: u64) -> Vec<u8> 
         .Rows => rows(mut rng, w, h, s, seed, v),
         .Forest => forest(mut rng, w, h, s, seed, v),
     }
-    // film grain and a little canvas everywhere: detail at the mark's scale
-    c.texture(2.5 * s, 0.035, seed ^ 0xA1)
-    c.texture(12.0 * s, 0.03, seed ^ 0xA2)
-    c.rgba()
 }
 
 /// The share of the picture's area relative to a square: object counts that
@@ -431,6 +694,8 @@ fn lake(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> Ca
             c.px[i] = mix(col, low, 0.3 * (1.0 - d) + 0.1)
         }
     }
+    done(move rock_h)
+    done(move lit)
     // the forested shore: a band of trees, the nearer ones lower and darker
     let shore = ridge_line(w, 300.0 * s, 4, seed ^ 4, hz - hf * 0.05, hf * 0.02)
     let foliage = fbm(w, h, 9.0 * s, 3, seed ^ 5)
@@ -445,6 +710,7 @@ fn lake(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> Ca
             c.px[i] = shade(mix(green, low, 0.25), 1.0 + 0.18 * foliage.px[i])
         }
     }
+    done(move foliage)
     let n = (700.0 * area(w, h) * 1.4).to_u64()
     let trees: Vec<(f32, f32, f32, [f32; 3])> = Vec.with_capacity(n)
     for _ in 0..n {
@@ -533,7 +799,7 @@ fn coast(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> C
                 let d = ((yf - hz) / (sy - hz).max(1.0)).clamp(0.0, 1.0)
                 let phase = 2.2 / (d + 0.06) + 0.9 * warp.px[i]
                 let wave = sin(phase * std.f32.TAU)
-                let col = mix(deep, shallow, picture.Libmf.powf(d, 1.6))
+                let col = mix(deep, shallow, pow(d, 1.6))
                 col = shade(col, 1.0 + 0.1 * wave * (0.3 + d) + 0.06 * chop.px[i])
                 // foam on the crests near the shore, lace where they break
                 let crest = smooth(0.75, 0.98, wave) * smooth(0.45, 0.9, d)
@@ -541,7 +807,7 @@ fn coast(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> C
                 col = mix(col, [0.94, 0.95, 0.95], 0.85 * foam)
                 // glitter far out
                 col = shade(col, 1.0 + 0.12 * smooth(1.5, 2.6, chop.px[i]) * (1.0 - d))
-                c.px[i] = mix(col, low, 0.35 * picture.powi(1.0 - d, 3))
+                c.px[i] = mix(col, low, 0.35 * powi(1.0 - d, 3))
             } else {
                 let d = (yf - sy) / (hf - sy).max(1.0)
                 let wet = smooth(0.12, 0.0, d)
@@ -551,12 +817,16 @@ fn coast(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> C
             }
         }
     }
+    done(move warp)
+    done(move chop)
+    done(move lace)
     // a cliff on one side: layered rock with grass on top
     let left = rng.chance(0.5)
     let edge = fbm(1, h, 140.0 * s, 4, seed ^ 8)
     let lip = fbm(w, 1, 60.0 * s, 3, seed ^ 11)
     let rock_h = fbm(w, h, 90.0 * s, 4, seed ^ 9)
     let lit = relief(rock_h, 0.9, 90.0 * s, if left { 0.7 } else { -0.7 }, -0.6)
+    done(move rock_h)
     let strata = stretched(w, h, 400.0 * s, 18.0 * s, 3, seed ^ 10)
     let rock = hsl(rng.range(15.0, 35.0), 0.25, 0.5)
     let grass = hsl(rng.range(85.0, 110.0), 0.4, 0.42)
@@ -617,17 +887,20 @@ fn dunes(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> C
             // 0..0.8 the windward slope, lit more towards the crest; the
             // slip face after it
             let l = if t < 0.82 {
-                0.4 + 0.6 * picture.Libmf.powf(smooth(0.0, 0.82, t), 1.5)
+                0.4 + 0.6 * pow(smooth(0.0, 0.82, t), 1.5)
             } else {
-                0.2 + 0.25 * picture.powi(smooth(1.0, 0.82, t), 2)
+                0.2 + 0.25 * powi(smooth(1.0, 0.82, t), 2)
             }
             let col = mix(shadow, sand, l)
             let rp = (x.to_f32() * sa + y.to_f32() * ca) / period + 0.35 * wob.px[i] + 0.4 * warp.px[i]
             let rip = sin(rp * std.f32.TAU)
             col = shade(col, 1.0 + (0.04 + 0.06 * l) * rip + 0.04 * grain.px[i])
-            c.px[i] = mix(col, low, 0.45 * picture.powi(1.0 - d, 4))
+            c.px[i] = mix(col, low, 0.45 * powi(1.0 - d, 4))
         }
     }
+    done(move warp)
+    done(move wob)
+    done(move grain)
     // a few dry shrubs dotted about
     for _ in 0..count(60.0, w, h) {
         let x = rng.f() * wf
@@ -720,6 +993,7 @@ fn meadow(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> 
             c.px[i] = mix(c.px[i], shade(grass, 0.85 + 0.15 * ground.px[i]), k)
         }
     }
+    done(move ground)
     let n = count(11000.0, w, h)
     let m = count(1300.0, w, h)
     let items: Vec<(f32, f32, bool, f32)> = Vec.with_capacity(n + m)
@@ -762,9 +1036,9 @@ fn meadow(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> 
 @derive(Copy)
 struct Leaf { col: [f32; 3], lobed: bool, curl: f32 }
 
-fn Leaf.at(l: Leaf, u: f32, v0: f32) -> Option<([f32; 3], f32)> needs { picture.Libmf } {
+fn Leaf.at(l: Leaf, u: f32, v0: f32) -> Option<([f32; 3], f32)> needs { picture.Libm, picture.Libmf } {
     let v = v0 - l.curl * (1.0 - u * u)
-    let half = picture.Libmf.powf((1.0 - u * u).max(0.0), 0.8)
+    let half = pow((1.0 - u * u).max(0.0), 0.8)
     if l.lobed { half = half * (0.8 + 0.2 * cos(u * 9.0).abs()) }
     let inside = half - v.abs()
     if inside <= 0.0 { return .None }
@@ -786,6 +1060,7 @@ fn leaves(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> 
     let c = Canvas.new(w, h, soil)
     let g = fbm(w, h, 40.0 * s, 5, seed ^ 1)
     for i in 0..w * h { c.px[i] = shade(soil, 1.0 + 0.15 * g.px[i]) }
+    done(move g)
     let pal: Vec<[f32; 3]> = match var {
         0 => [
             hsl(5.0, 0.7, 0.45),
@@ -869,6 +1144,7 @@ fn pebbles(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) ->
     let c = Canvas.new(w, h, gap)
     let sand = fbm(w, h, 6.0 * s, 3, seed ^ 1)
     for i in 0..w * h { c.px[i] = shade(gap, 1.0 + 0.2 * sand.px[i]) }
+    done(move sand)
     let speck = fbm(w, h, 3.0 * s, 2, seed ^ 2)
     let cloud = fbm(w, h, 25.0 * s, 3, seed ^ 3)
     let pal: Vec<[f32; 3]> = match var {
@@ -930,7 +1206,7 @@ fn pebbles(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) ->
                 let tint = shade(col, lit * (1.0 + 0.08 * cloud.px[i]))
                 tint = mix(tint, speck_col, 0.6 * smooth(1.2, 2.0, speck.px[i]))
                 if wet {
-                    let hl = smooth(0.25, 0.0, (picture.powi(u + 0.35, 2) + picture.powi(v + 0.4, 2)).sqrt())
+                    let hl = smooth(0.25, 0.0, (powi(u + 0.35, 2) + powi(v + 0.4, 2)).sqrt())
                     tint = mix(tint, [0.95, 0.96, 0.97], 0.6 * hl)
                 }
                 .Some((tint, (1.0 - r2.sqrt()) * 3.0))
@@ -1003,16 +1279,22 @@ fn lagoon(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> 
         }
     }
     if var == 1 {
+        done(move caus1)
+        done(move caus2)
+        done(move coral)
+        done(move chop)
+        done(move warp)
         // palms on the island, seen from above
         for _ in 0..count(160.0, w, h) {
             let x = rng.f() * wf
             let y = rng.f() * hf
+            // drawn whether or not the palm is, so the others stay put
+            let r = rng.range(14.0, 26.0) * s
+            let a0 = rng.f() * 6.283
             let i = std.num.min(y.to_u64(), h - 1) * w + std.num.min(x.to_u64(), w - 1)
             let u = x / wf - 0.5
             let v = y / hf - 0.5
             if 0.55 * depth.px[i] + 1.3 * (u * gx + v * gy) > -1.55 { continue }
-            let r = rng.range(14.0, 26.0) * s
-            let a0 = rng.f() * 6.283
             for k in 0..7u64 {
                 let a = a0 + k.to_f32() * 0.9
                 let (ca, sa) = cos_sin(a)
@@ -1086,7 +1368,7 @@ fn blossom(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) ->
     while stack.len() > 0 {
         let (p, a, wd, depth) = stack[stack.len() - 1]
         stack.truncate(stack.len() - 1)
-        let len = rng.range(110.0, 220.0) * s * picture.powi(0.85, depth.to_u32())
+        let len = rng.range(110.0, 220.0) * s * powi(0.85, depth.to_u32())
         let bend = rng.range(-0.35, 0.35)
         let q = p
         let ang = a
@@ -1217,7 +1499,7 @@ fn farmland(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -
                     let px = (cx + k).to_f32() + r.range(0.1, 0.9)
                     let py = (cy + j).to_f32() + r.range(0.1, 0.9)
                     // fields are wider than deep
-                    let dd = picture.Libmf.hypotf((wx - px) * 0.8, wy - py)
+                    let dd = (powi((wx - px) * 0.8, 2) + powi(wy - py, 2)).sqrt()
                     if dd < d1 {
                         d2 = d1
                         d1 = dd
@@ -1239,18 +1521,22 @@ fn farmland(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -
             let px = shade(col, 1.0 + 0.11 * rows * fade + 0.06 * tone.px[i])
             let border = (d2 - d1) / (0.05 * z.sqrt() * 0.5)
             if border < 1.0 { px = shade(hedge, 1.0 + 0.25 * bump.px[i]) }
-            c.px[i] = mix(px, low, 0.55 * picture.powi(1.0 - d, 5))
+            c.px[i] = mix(px, low, 0.55 * powi(1.0 - d, 5))
         }
     }
+    done(move bump)
+    done(move tone)
     // trees along the hedges: dots that grow nearer
     for _ in 0..count(900.0, w, h) {
         let x = rng.f() * wf
-        let y = hz + picture.Libmf.powf(rng.f(), 0.7) * (hf - hz)
+        let y = hz + pow(rng.f(), 0.7) * (hf - hz)
+        // drawn whether or not the tree is, so the others stay put
+        let tint = rng.range(0.9, 1.25)
         let i = std.num.min(y.to_u64(), h - 1) * w + std.num.min(x.to_u64(), w - 1)
         if c.px[i][1] > hedge[1] * 1.3 { continue }
         let d = (y - hz) / (hf - hz)
         let r = (2.0 + 16.0 * d) * s
-        let col = mix(shade(hedge, rng.range(0.9, 1.25)), low, 0.3 * picture.powi(1.0 - d, 3))
+        let col = mix(shade(hedge, tint), low, 0.3 * powi(1.0 - d, 3))
         c.disc(x + r * 0.4, y + r * 0.3, r, shade(hedge, 0.7), 0.5)
         c.disc(x, y, r, col, 1.0)
         c.disc(x - r * 0.3, y - r * 0.3, r * 0.5, shade(col, 1.2), 0.8)
@@ -1300,6 +1586,7 @@ fn canyon(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> 
     let rock_h = fbm(w, h, 110.0 * s, 4, seed ^ 2)
     let sunx: f32 = if rng.chance(0.5) { 0.8 } else { -0.8 }
     let lit = relief(rock_h, 0.45, 110.0 * s, sunx, -0.5)
+    done(move rock_h)
     let streak = stretched(w, h, 10.0 * s, 160.0 * s, 3, seed ^ 3)
     let warp = fbm(w, h, 300.0 * s, 3, seed ^ 4)
     let tilt = rng.range(-0.06, 0.06)
@@ -1310,7 +1597,7 @@ fn canyon(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> 
         // flat mesa tops: the line stepped, then softened
         let line = fbm(w, 1, (250.0 + 200.0 * f) * s, 4, seed ^ (10 + k))
             .map({ v => base - hf * 0.1 * (0.6 * v + 0.4 * smooth(-0.3, 0.3, v)) }).px
-        let haze = 0.5 * picture.powi(1.0 - f, 2)
+        let haze = 0.5 * powi(1.0 - f, 2)
         let scale = 16.0 * s * (0.5 + f)
         for x in 0..w {
             for y in line[x].max(0.0).to_u64()..h {
@@ -1325,6 +1612,9 @@ fn canyon(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> 
             }
         }
     }
+    done(move lit)
+    done(move streak)
+    done(move warp)
     if var == 3 {
         // the river winding along the bottom
         let path = ridge_line(w, 500.0 * s, 3, seed ^ 20, hf * 0.86, hf * 0.06)
@@ -1361,6 +1651,7 @@ fn rows(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> Ca
             c.px[y * w + x] = shade(tree, 1.0 + 0.2 * leafy.px[y * w + x])
         }
     }
+    done(move leafy)
     let (plant, plant2, gap) = match var {
         1 => (
             hsl(0.0, 0.75, 0.5),
@@ -1418,7 +1709,7 @@ fn rows(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> Ca
             let ground = shade(gap, 1.0 + 0.15 * tex.px[i])
             let avg = mix(ground, mix(plant, plant2, 0.5), width)
             let col = mix(shade(avg, 1.0 + 0.1 * tex.px[i]), mix(ground, bush, on), fade)
-            c.px[i] = mix(col, low, 0.4 * picture.powi(1.0 - d, 6))
+            c.px[i] = mix(col, low, 0.4 * powi(1.0 - d, 6))
         }
     }
     c
@@ -1476,13 +1767,14 @@ fn forest(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> 
             c.px[i] = shade(col, 1.0 + 0.05 * mist.px[i])
         }
     }
+    done(move mist)
     let marks = stretched(w, h, 28.0 * s, 5.0 * s, 2, seed ^ 2)
     let grain = stretched(w, h, 6.0 * s, 70.0 * s, 3, seed ^ 3)
     let layers: u64 = 4
     for k in 0..layers {
         let f = k.to_f32() / (layers - 1).to_f32()
         let n: u64 = [26u64, 16, 9, 5][k]
-        let fog = 0.7 * picture.Libmf.powf(1.0 - f, 1.3)
+        let fog = 0.7 * pow(1.0 - f, 1.3)
         let gy = ground_y + hf * 0.08 * f
         for _ in 0..n {
             let x = rng.f() * wf
@@ -1518,6 +1810,8 @@ fn forest(mut rng: picture.Rng, w: u64, h: u64, s: f32, seed: u64, var: u64) -> 
             }
         }
     }
+    done(move marks)
+    done(move grain)
     // the floor: moss, fallen leaves, ferns in front
     let moss = fbm(w, h, 14.0 * s, 4, seed ^ 4)
     for y in std.num.min(ground_y.to_u64(), h)..h {

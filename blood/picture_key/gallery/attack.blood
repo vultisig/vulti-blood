@@ -113,7 +113,9 @@ pub fn screenshot(g: picture.image.Gray) -> picture.image.Gray needs { picture.W
     let sw: u64 = 1170
     let sh: u64 = 2532
     let f = sw.to_f32() / g.w.to_f32()
-    let pic = g.resize(sw, std.num.min((g.h.to_f32() * f).round().to_u64(), sh - 600))
+    // at least a line of it, however wide, unless there is no picture
+    let ph = std.num.clamp((g.h.to_f32() * f).round().to_u64(), 1, sh - 600)
+    let pic = g.resize(sw, if g.px.len() == 0 { 0 } else { ph })
     let out = picture.image.Gray.new(sw, sh, 0.97)
     let top: u64 = 420
     let _ = std.slice.copy_from(mut out.px[top * sw..(top + pic.h) * sw], pic.px)
@@ -210,18 +212,33 @@ fn inv(m: [[f64; 3]; 3]) -> [[f64; 3]; 3] {
     o
 }
 
+/// `span` and `tilt` as [`print_photo`] takes them: a photo 1 to 8192 pixels
+/// across (1 for no number), of a print leaning no further than -1 to 1 (0
+/// for no number). Further, the print's horizon comes into the frame, and
+/// what is behind the camera with it.
+pub fn held(span: f32, tilt: f32) -> (f32, f32) {
+    (
+        if span.is_nan() { 1.0 } else { span.clamp(1.0, 8192.0) },
+        if tilt.is_nan() { 0.0 } else { tilt.clamp(-1.0, 1.0) },
+    )
+}
+
 /// The picture printed (about 6 in on its long side) and photographed
 /// with a phone: tone loss, halftone, ink spread, paper texture; then the
 /// camera: `span` pixels across, `tilt` keystone (0.2 is a clear lean),
-/// `rot_deg` rotation, uneven light, blur, sensor noise and JPEG.
+/// `rot_deg` rotation, uneven light, blur, sensor noise and JPEG. `span` and
+/// `tilt` are held to what a camera can do ([`held`]). Of a picture too
+/// large to print (a quarter of [`picture.image.MAX_PIXELS`]), an empty one,
+/// or a rotation that is no number, a photo without the print in it.
 pub fn print_photo(
     g: picture.image.Gray,
     printer: Printer,
-    span: f32,
-    tilt: f32,
+    asked_span: f32,
+    asked_tilt: f32,
     rot_deg: f32,
     seed: u64,
 ) -> picture.image.Gray needs { picture.Draw } {
+    let (span, tilt) = held(asked_span, asked_tilt)
     let printed = print(g, printer, seed)
 
     // camera
@@ -236,9 +253,9 @@ pub fn print_photo(
     ]
     let sc: [[f64; 3]; 3] = [[s, 0.0, 0.0], [0.0, s, 0.0], [0.0, 0.0, 1.0]]
     let pk: [[f64; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, tilt.to_f64() / span.to_f64(), 1.0]]
-    let turn = picture.Libmf.sincos(rot_deg.to_f64() * (std.f64.PI / 180.0))
-    let sn = turn.sin
-    let cs = turn.cos
+    let turn = rot_deg.to_f64() * (std.f64.PI / 180.0)
+    let sn = picture.Libm.sin(turn)
+    let cs = picture.Libm.cos(turn)
     let ro: [[f64; 3]; 3] = [[cs, -sn, 0.0], [sn, cs, 0.0], [0.0, 0.0, 1.0]]
     let t2: [[f64; 3]; 3] = [[1.0, 0.0, fw.to_f64() / 2.0], [0.0, 1.0, fh.to_f64() / 2.0], [0.0, 0.0, 1.0]]
     let m = mul(t2, mul(ro, mul(pk, mul(sc, t1))))
@@ -274,7 +291,7 @@ fn print(g: picture.image.Gray, printer: Printer, seed: u64) -> picture.image.Gr
 }
 
 fn dots(g: picture.image.Gray, printer: Printer) -> picture.image.Gray needs { picture.Draw } {
-    let toned = g.resize(2 * g.w, 2 * g.h)
+    let toned = g.resize(std.u64.saturating_mul(g.w, 2), std.u64.saturating_mul(g.h, 2))
         .map({ v => 0.05 + 0.85 * picture.Libmf.powf(v.clamp(0.0, 1.0), 1.15) })
     match printer {
         .Inkjet => halftone_fs(toned),
