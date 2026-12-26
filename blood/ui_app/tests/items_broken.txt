@@ -1,0 +1,18 @@
+# what is broken~the file~the sed~the test that must fail
+a day that is not there is a date~app/screens/b_model.blood~s/ || d.d > days_in(d.y, d.m)//~a date: only
+a number is taken without its check~app/screens/b_model.blood~s/ \&\& luhn(d) {/ {/~a card's photo
+an Amex is spaced as the others~app/screens/b_model.blood~s/let amex = .*/let amex = false/~a card's number as
+a file's name leads out of our folder~app/screens/b_model.blood~s/name.byte(i) != '\/' \&\& //~a file's name
+a photo keeps its metadata~app/screens/b_model.blood~s/m >= 0xE1/m >= 0xE2/~a JPEG keeps
+a login that is reused and weak counts twice~app/screens/b_model.blood~s/if h.reused > 0 || h.weak.is_some() { p.change += 1 }/if h.reused > 0 { p.change += 1 }; if h.weak.is_some() { p.change += 1 }/~logins that share
+the groups are not sorted~app/screens/b_model.blood~/out.sort_by/d~logins that share
+an old report is shown~app/screens/health.blood~s/if !s.report_is_new() { return .None }//~a login's page: what is wrong
+the login itself is among the others~app/screens/health.blood~s/if x != id \&\& left > 0/if left > 0/~a login's page: what is wrong
+the passkey goes without the question~app/groups/items.blood~s/        .Ask { sheet } => {/        .Ask { sheet } => { if sheet is .AskPasskey { id } { s.todo.push(.Items { work: .Delete { id: id.clone() } }) }/~a passkey of a login
+a folder's name is taken twice~app/work_items.blood~s/let .Some(path) = named(inside, s.items.name.value, s.items.tree.all, .None) else/let .Some(path) = named(inside, s.items.name.value, [], .None) else/~folders: in and out
+a folder that goes takes the explorer nowhere~app/work_items.blood~/^    if s.items.folder == from/d~folders: in and out
+a login can be put in a folder~app/work_items.blood~s/ } else { return }$/ }/~a file moved
+the decoy's line says nothing of it~app/screens/activity.blood~s/in_decoy: e.in_decoy }/in_decoy: false }/~activity
+a message works with no vault open~app/groups/items.blood~s/    if !s.open.there() { return }//~none of our messages
+the sheet is wider than the window asks~app/screens/folders.blood~s/s.wide(360.0)/s.wide(600.0)/~at every size
+the mode switch goes over the edge~app/screens/folders.blood~s/w: .Fixed { pt: 76.0 }, h/w: .Fixed { pt: 96.0 }, h/~at every size

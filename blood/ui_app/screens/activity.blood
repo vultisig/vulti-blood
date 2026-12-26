@@ -1,0 +1,59 @@
+// Activity: what happened in this vault, on which device (VaultViews.swift, `ActivityView`).
+namespace app
+
+/// `LoginAsks.duration`: "1 day", "1 week", "1 month", "1 year"; older: "15 min", "8 h".
+fn App.ask_time(s: App, minutes: u64) -> str {
+    match minutes {
+        1440 => s.t("1 day"), 10080 => s.t("1 week"), 43200 => s.t("1 month"), 525600 => s.t("1 year")
+        _ => if minutes < 60 { s.words.with("{0} min", ["$minutes"]) } else { s.words.with("{0} h", ["${minutes / 60}"]) }
+    }
+}
+
+const UNNAMED_KEY: str = "a secret key"
+
+/// The line of an event: a member's asks here (`LoginAsks.activityText`), the others by the core (`activityLine`).
+fn App.event_line(s: App, e: app.session.Event) -> str {
+    let n = e.count.to_u64()
+    let line = match e.kind {
+        "login_ask" => s.words.count(n, "{1} asked for {0} logins", [e.name.clone()])
+        "login_allowed" => s.words.count(n, "{0} logins allowed for {1} for {2}", [e.name.clone(), s.ask_time(std.num.parse_u64(e.site) ?? 1440)])
+        "login_declined" => s.words.with("Declined {0}'s ask", [e.name.clone()])
+        "login_ended" => s.words.with("Ended {0}'s access", [e.name.clone()])
+        "login_used" => if e.site == UNNAMED_KEY { s.words.with("{0} used a secret key", [e.name.clone()]) } else { s.words.with("{0} used {1}", [e.name.clone(), e.site.clone()]) }
+        _ => {
+            let x = actlog.activity.Event { id: e.id.clone(), at: e.at, device: e.device, kind: e.kind.clone(), site: e.site.clone(), name: e.name.clone(), count: e.count, in_decoy: e.in_decoy }
+            return app.b.ready(s.words, x.line())
+        }
+    }
+    if e.in_decoy { s.words.with("In the decoy vault: {0}", [line]) } else { line }
+}
+
+/// The name of a device of this vault.
+fn App.device_by_id(s: App, id: u8) -> str {
+    for d in s.open.contents.devices { if d.id == id { return d.name.clone() } }
+    for d in s.open.stored.names { if d.0 == id { return d.1.clone() } }
+    s.words.with("Device {0}", ["$id"])
+}
+
+fn draw_activity(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    over(s, mut v, s.t("Activity"), c, { _v => () }) { mut v =>
+        titled(mut v, "events", "", s.words.with("The last {0} events. Something you did not do here may mean someone else has one of your devices.", ["${actlog.activity.MAX_SHOWN}"]), c) { mut v =>
+            if s.open.contents.activity.is_empty() { plain_row(mut v, "none", s.t("Nothing yet"), "", c) }
+            for n in 0..std.num.min(s.open.contents.activity.len(), actlog.activity.MAX_SHOWN) {
+                let e = s.open.contents.activity[n]
+                if n > 0 { app.look.rule(mut v, "r$n", c) }
+                // `SettingText`: a title and a smaller line under it.
+                v.col_ix(n, ui.Box { gap: 2.0, pad: ui.Insets.xy(0.0, 7.0) }) { mut v =>
+                    app.look.wrap(mut v, "one", s.event_line(e), app.look.BODY, c.text)
+                    app.look.wrap(mut v, "two", "${s.device_by_id(e.device)} · ${s.words.day(e.at)}, ${s.time_of(e.at)}", app.look.SMALL, c.soft)
+                }
+            }
+        }
+    }
+}
+
+/// "14:03", in UTC as `Words.day` is: the system's time zone waits for the `shell` session.
+fn App.time_of(_s: App, at: u64) -> str {
+    let (h, m) = (at % 86400 / 3600, at % 3600 / 60)
+    "${if h < 10 { "0" } else { "" }}$h:${if m < 10 { "0" } else { "" }}$m"
+}

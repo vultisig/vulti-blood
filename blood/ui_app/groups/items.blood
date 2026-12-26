@@ -2,42 +2,194 @@
 // This file is that session's own. The shared files already call each function
 // here (`Items` in state.blood, work.blood, jobs.blood and screens/entry.blood), so a
 // state, a message, a page, a sheet, a screen or a job of the group is added here alone.
-// `Nothing` is a place holder: it may go once there is another case.
+// What it reckons is in screens/b_model.blood, what it asks of the core in work_items.blood.
 namespace app.items
 
-/// What the group keeps, for as long as the app runs. `close` wipes what is the vault's.
-pub struct State { version: u64 = 0 }
+/// Its pages over the list.
+@derive(Eq) pub enum Page {
+    /// The health page's Reused or Weak row, opened (`HealthLoginsPage`).
+    Same
+    Weak
+    /// The logins with this one's password (`ReusedWithPage`).
+    With { id: str }
+    Activity
+}
 
-@derive(Eq) pub enum Page { Nothing }
-@derive(Eq) pub enum Sheet { Nothing }
-/// A screen in place of the home or the list. `kind` is the name the Swift app gives it.
+@derive(Eq) pub enum Sheet {
+    /// New Folder in a folder, or Rename of one (`FolderNameSheet`).
+    NewFolder { inside: str }
+    Rename { path: str }
+    AskFolder { path: str }
+    /// "Remove the passkey?": its own entry, and the site it is for.
+    AskPasskey { id: str }
+    /// Move to: the folders a file or note may go in (`MoveToMenu`).
+    Move { id: str }
+}
+
+pub enum Msg {
+    // The two sides of the list, and the folders.
+    Files { on: bool }
+    Folder { path: str }
+    Ask { sheet: Sheet }
+    Name { change: ui.FieldChange }
+    /// The sheet's button.
+    Go
+    MoveTo { id: str, folder: str }
+    // Health.
+    Page { page: Page }
+    Retire { id: str }
+    ChangeOn { id: str }
+}
+
+/// Work beside the window, with copies alone. SECRET.
+pub enum Job {
+    /// `passwordHealth` of the logins, with the uses of each device; `of`: the entries' number.
+    Report { of: u64, now: u64, logins: Vec<health.vault.Entry>, used: Vec<(u8, str)> }
+}
+pub enum Answer { Report { of: u64, report: health.Report, same: Vec<Vec<str>> } }
+
+/// A screen in place of the home or the list: the group has none.
 @derive(Eq) pub enum Screen { Nothing }
-pub enum Msg { Nothing }
-/// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { Nothing }
-/// Work beside the window. It has all it needs in itself, and never the app's state.
-pub enum Job { Nothing }
-pub enum Answer { Nothing }
-
 pub fn Screen.kind(s: Screen) -> str { match s { .Nothing => "nothing" } }
 
-/// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.
-pub fn on(mut _s: app.App, move m: Msg, mut _c: ui.Cmds<app.Msg>) { match move m { .Nothing => () } }
+/// What needs the core or the device: one function each in work_items.blood.
+pub enum Do {
+    Move { from: str, to: str }
+    Place { id: str, folder: str }
+    Retire { id: str }
+    Delete { id: str }
+    OpenSite { id: str }
+}
 
-pub fn work(mut _s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { match move d { .Nothing => () } }
+/// What the explorer shows, as the core said it when something last changed.
+pub struct Tree {
+    /// Folders right inside this one: the path, and how many files are in it at any depth.
+    folders: Vec<(str, u64)> = []
+    /// Rows of the vault's entries.
+    files: Vec<u64> = []
+    /// Every folder there is, and for Move to.
+    all: Vec<str> = []
+    found: bool = false
+}
+
+pub struct State {
+    /// The list's Files side.
+    files: bool = false
+    folder: str = ""
+    /// Folders made since the unlock that hold nothing yet: in memory alone, so
+    /// that no folder's name is written outside the vault (`AppModel.emptyFolders`).
+    empty: Vec<str> = []
+    tree: Tree = Tree {}
+    name: ui.TextField = ui.TextField {}
+    taken: bool = false
+    /// The logins that share a password, by id.
+    same: Vec<Vec<str>> = []
+    /// The entries the report is of: the number of the core's list of them.
+    report_of: u64 = 0
+    /// The logins with a passkey kept as its own entry: the login's row, the passkey's.
+    folds: Vec<(u64, u64)> = []
+    folds_of: u64 = 0
+}
+
+/// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.
+pub fn on(mut s: app.App, move msg: Msg, mut _c: ui.Cmds<app.Msg>) {
+    if !s.open.there() { return }
+    match move msg {
+        .Files { on } => { s.items.files = on; s.fields[app.SEARCH].set(""); s.anew() }
+        .Folder { path } => if path.is_empty() || s.items.tree.all.contains(path) { s.items.folder = path; s.fill() },
+        .Ask { sheet } => {
+            s.menu = 0
+            s.close_form()
+            if sheet is .Rename { path } { s.items.name.set(app.b.leaf(path)) }
+            s.sheet = .Items { sheet }
+        }
+        .Name { change } => if s.items.name.apply_change(change) is .Changed { s.items.taken = false },
+        .Go => app.items_go(mut s),
+        .MoveTo { id, folder } => { s.close_form(); s.todo.push(.Items { work: .Place { id, folder } }) }
+        .Page { page } => {
+            s.reveal = ""
+            s.path.push(.Items { page })
+        }
+        .Retire { id } => s.todo.push(.Items { work: .Retire { id } }),
+        .ChangeOn { id } => s.todo.push(.Items { work: .OpenSite { id } }),
+    }
+}
+
+/// What needs the device or the core, right after the turn. Short: see `Job`.
+pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    match move d {
+        .Move { from, to } => app.move_folder(mut s, from, to)?,
+        .Place { id, folder } => app.place(mut s, id, folder)?,
+        .Retire { id } => app.retire(mut s, id)?,
+        .Delete { id } => { s.open.delete(id, s.now)?; s.fill() }
+        // STAND-IN: opening a link is the `system` session's; nothing opens until it is joined.
+        .OpenSite { id: _ } => (),
+    }
+}
 
 /// On a thread of its own.
-pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { match move j { .Nothing => .Nothing } }
+pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    match move j {
+        .Report { of, now, logins, used } => {
+            let all = move logins
+            defer app.wipe_logins(mut all)
+            let r = app.health_with(all, used, now, std.BTreeMap.new())
+            let same = app.b.groups(r, all)
+            .Report { of, report: move r, same }
+        }
+    }
+}
+
 /// The answer of a job that is still wanted.
-pub fn land(mut _s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { match move a { .Nothing => () } }
+pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    match move a {
+        .Report { of, report, same } => {
+            s.items.same = same
+            s.items.report_of = of
+            s.health = .Some(move report)
+        }
+    }
+    app.ask_report(mut s)
+}
+
 /// The answer of one nobody waits for any more: secrets wiped, the core's objects ended.
-pub fn drop_answer(move a: Answer) { match move a { .Nothing => () } }
+pub fn drop_answer(move a: Answer) { match move a { .Report { .. } => () } }
 
 /// The vault was opened, or its entries changed.
-pub fn filled(mut _s: app.App) { }
-/// Lock, Delete vault, the end of the app.
-pub fn close(mut s: app.App) { s.items = State {} }
+pub fn filled(mut s: app.App) {
+    app.lay_out_files(mut s)
+    app.ask_report(mut s)
+}
 
-pub fn draw_page(_s: app.App, mut _v: ui.View<app.Msg>, _p: Page, _c: app.look.Ink) { }
-pub fn draw_sheet(_s: app.App, mut _v: ui.View<app.Msg>, _t: Sheet, _c: app.look.Ink) { }
+/// A sheet closed, by Cancel or done: what was typed in ours goes.
+pub fn close_form(mut s: app.App) {
+    s.items.name = ui.TextField {}
+    s.items.taken = false
+}
+
+/// Lock, Delete vault, the end of the app.
+pub fn close(mut s: app.App) {
+    std.text.zeroize(mut s.items.name.value)
+    s.items = State {}
+}
+
+pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) {
+    match p {
+        .Same => app.draw_health_logins(s, mut v, false, c)
+        .Weak => app.draw_health_logins(s, mut v, true, c)
+        .With { id } => app.draw_same_as(s, mut v, id, c)
+        .Activity => app.draw_activity(s, mut v, c)
+    }
+}
+
+pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) {
+    match t {
+        .NewFolder { .. } => app.draw_folder_name(s, mut v, s.t("New Folder"), "Create", c)
+        .Rename { .. } => app.draw_folder_name(s, mut v, s.t("Rename Folder"), "Rename", c)
+        .AskFolder { path } => app.draw_ask_folder(s, mut v, path, c)
+        .AskPasskey { id } => app.draw_ask_passkey(s, mut v, id, c)
+        .Move { id } => app.draw_move_to(s, mut v, id, c)
+    }
+}
+
 pub fn draw_screen(_s: app.App, mut _v: ui.View<app.Msg>, _t: Screen, _c: app.look.Ink) { }

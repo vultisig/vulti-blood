@@ -1,0 +1,62 @@
+// The rows of a grouped form, as group B's pages use them.
+namespace app
+
+/// `Section(header) { rows } footer: { .. }`.
+@inline
+fn titled(mut v: ui.View<Msg>, key: str, title: str, footer: str, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
+    v.col(key, ui.Box { gap: 6.0 }) { mut v =>
+        app.look.section(mut v, "s", title, c) { mut v => body(mut v) }
+        if !footer.is_empty() { v.row("foot", ui.Box { pad: ui.Insets.xy(12.0, 0.0) }) { mut v => app.look.wrap(mut v, "t", footer, app.look.SMALL, c.soft) } }
+    }
+}
+
+/// The room a row's text has, `less` kept for what else is on it.
+fn App.room(s: App, less: f32) -> f32 { std.num.max(std.num.min(s.w - 40.0, 640.0) - 24.0 - less, 40.0) }
+
+/// A row that is pressed as a whole. What a reader says of it is `said`.
+@inline
+fn press_row(mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.look.Ink, move msg: Msg, body: |mut ui.View<Msg>| -> ()) {
+    v.stack(key, ui.Box { h: .Fixed { pt: h } }) { mut v =>
+        let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+        v.button_box("do", said, .Fill, .Fill, st, move msg)
+        v.row("face", ui.Box { h: .Fill, gap: 10.0, align: .Center }) { mut v => body(mut v) }
+    }
+}
+
+/// `NavigationLink`: a label, a value at the end and a chevron.
+fn link_row(s: App, mut v: ui.View<Msg>, key: str, label: str, value: str, ink: ui.Color, c: app.look.Ink, move msg: Msg) {
+    press_row(mut v, key, if value.is_empty() { label.clone() } else { "$label, $value" }, 38.0, c, move msg) { mut v =>
+        let short = app.look.fit(mut v, label, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(if value.is_empty() { 24.0 } else { 220.0 }))
+        app.look.say(mut v, "label", short, app.look.BODY, ui.FACE_REGULAR, ink)
+        v.decorative()
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        app.look.say(mut v, "value", value, app.look.BODY, ui.FACE_REGULAR, c.soft)
+        v.decorative()
+        app.look.symbol(mut v, "chevron", "chevron.right", 10.0, c.soft)
+    }
+}
+
+/// A login by its site, and under it its username and `line`: opens its page.
+fn login_row(s: App, mut v: ui.View<Msg>, i: u64, line: str, c: app.look.Ink) {
+    let e = s.open.contents.entries[i]
+    let site = app.listing.site_name(e.host)
+    let under = if e.username.is_empty() { line.clone() } else if line.is_empty() { e.username.clone() } else { "${e.username} · $line" }
+    press_row(mut v, "open", if under.is_empty() { site.clone() } else { "$site, $under" }, app.ROW, c, .Open { id: e.id.clone() }) { mut v =>
+        two_lines(mut v, site, under, s.room(24.0), c)
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        app.look.symbol(mut v, "chevron", "chevron.right", 10.0, c.soft)
+    }
+}
+
+/// A word or two in gold that does something, with a symbol before it (`Label`, `.vultiLink`).
+fn do_row(s: App, mut v: ui.View<Msg>, key: str, sign: str, label: str, size: f32, c: app.look.Ink, move msg: Msg) {
+    press_row(mut v, key, label, if size < app.look.BODY { 24.0 } else { 34.0 }, c, move msg) { mut v =>
+        if !sign.is_empty() { app.look.symbol(mut v, "sign", sign, size, c.primary) }
+        let short = app.look.fit(mut v, label, app.look.font(size, ui.FACE_REGULAR), s.room(30.0))
+        app.look.say(mut v, "t", short, size, ui.FACE_REGULAR, c.primary)
+        v.decorative()
+    }
+}
+
+/// A sheet's width: as the Swift asks for, or what the window has.
+fn App.wide(s: App, w: f32) -> f32 { std.num.min(w, std.num.max(s.w - 32.0, 200.0)) }

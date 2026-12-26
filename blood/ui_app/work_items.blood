@@ -1,4 +1,4 @@
-// Saving an item (group B): what was in work.blood of it.
+// What group B asks of the core: items, folders, retiring, the health report.
 namespace app
 
 fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
@@ -54,18 +54,207 @@ fn add_key(mut s: App) {
     s.sheet = std.mem.replace(mut s.under, .None)
 }
 
-/// `passwordHealth` of the vault, with no breach lists: they come over the network.
-fn health_of(s: App) -> health.Report {
-    let list: Vec<health.vault.Entry> = Vec.with_capacity(s.open.contents.entries.len())
+// ------------------------------------------------------------------ health
+
+/// Whether the report is of the vault's entries as they are.
+fn App.report_is_new(s: App) -> bool { s.health.is_some() && s.items.report_of == s.open.contents.list }
+
+/// The report is asked for whenever the entries changed: beside the window, one at a time.
+fn ask_report(mut s: App) {
+    if !s.open.there() || s.report_is_new() || s.is_running("items") { return }
+    let logins: Vec<health.vault.Entry> = Vec.with_capacity(s.open.contents.entries.len())
     for e in s.open.contents.entries {
-        list.push(health.vault.Entry {
-            id: e.id.clone(), host: e.host.clone(), username: e.username.clone(), password: e.password.clone()
+        logins.push(health.vault.Entry {
+            id: e.id.clone(), host: e.host.clone(), username: vault.text.own(e.username), password: vault.text.own(e.password)
             created_at: e.created_at, updated_at: e.updated_at, deleted: e.deleted, retired_at: e.retired_at, file: e.file.is_some()
             totp: e.totp.is_some(), second_factor: e.second_factor.is_some()
             replaced_at: if e.password_history.is_empty() { .None } else { .Some(e.password_history[0].replaced_at) }
         })
     }
-    let r = health.analyze(list, s.now, std.BTreeMap.new())
-    for e in mut list { std.text.zeroize(mut e.password); std.text.zeroize(mut e.username) }
-    r
+    let _ = s.start(.Vault, .Items { job: .Report { of: s.open.contents.list, now: s.now, logins, used: s.open.contents.usage.clone() } })
+}
+
+fn wipe_logins(mut all: Vec<health.vault.Entry>) { for e in mut all { std.text.zeroize(mut e.password); std.text.zeroize(mut e.username) } }
+
+/// `HealthModel.analyse`: the report of these logins, with the uses each device knows of
+/// (by blood/usage, as mac/blood-ffi/mac.blood does it).
+fn health_with(logins: [health.vault.Entry], used: [(u8, str)], now: u64, ranges: std.BTreeMap<str, str>) -> health.Report {
+    let records: Vec<usage.Device> = []
+    for i in 0..used.len() { if usage.Record.parse(std.bytes.of_str(used[i].1)) is .Some(r) { records.push(usage.Device { id: used[i].0, record: r }) } }
+    let all = usage.summary(records, now)
+    let uses = health.usage.Summary.new()
+    uses.since = all.since
+    for e in all.entries {
+        uses.recent.insert(e.id.clone(), e.recent)
+        uses.last_used.insert(e.id.clone(), e.last_used)
+    }
+    health.analyze_with_usage(logins, now, ranges, uses)
+}
+
+// ----------------------------------------------------------------- folders
+
+/// `UnlockedDevice.saveAll` of entries put in other folders.
+fn move_folder(mut s: App, from: str, to: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let kept: Vec<str> = []
+    for p in s.items.empty { let q = moved(p, from, to); if !q.is_empty() && !kept.contains(q) { kept.push(q) } }
+    s.items.empty = kept
+    let b = app.call.answer(4096, |mut out| mac.list.vb_mac_entry_index_moved(s.open.index, from, to, mut out))?
+    let i = mac.wire.In.new(b)
+    let n = i.count(8) ?? 0
+    let all: Vec<vault.entry.Entry> = []
+    defer mac.wire.wipe_all(mut all)
+    for _ in 0..n {
+        let (.Some(row), .Some(folder)) = (i.u32(), i.text()) else { break }
+        if row.to_u64() >= s.open.contents.entries.len() { continue }
+        all.push(placed(s.open.contents.entries[row.to_u64()], folder, s.now))
+    }
+    if !all.is_empty() { s.open.save_all(all, s.now)? }
+    if s.items.folder == from || s.items.folder.starts_with("$from/") { s.items.folder = moved(s.items.folder, from, to) }
+    s.fill()
+}
+
+fn place(mut s: App, id: str, folder: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let .Some(i) = s.entry(id) else { return }
+    if folder_of(s.open.contents.entries[i]) is .Some(old) { if old == folder { return } } else { return }
+    let e = placed(s.open.contents.entries[i], folder, s.now)
+    defer e.wipe()
+    s.open.save(e, s.now)?
+    s.fill()
+}
+
+/// `FileTree.folder`: none when it is neither a file nor a note.
+fn folder_of(e: vault.entry.Entry) -> Option<str> {
+    if e.file is .Some(f) { return .Some(f.folder.clone()) }
+    if e.item is .Some(it) { if it.kind == item.NOTE { return .Some(it.folder.clone()) } }
+    .None
+}
+
+/// `FileTree.placed`, as a change made now. The caller wipes it.
+fn placed(e: vault.entry.Entry, folder: str, now: u64) -> vault.entry.Entry {
+    let x = e.clone()
+    x.updated_at = std.num.max(now, e.updated_at + 1)
+    if std.mem.replace(mut x.file, .None) is .Some(f) { let g = f; g.folder = folder.clone(); x.file = .Some(g) }
+    else if std.mem.replace(mut x.item, .None) is .Some(it) { let j = it; if j.kind == item.NOTE { j.folder = folder.clone() }; x.item = .Some(j) }
+    x
+}
+
+/// `FileTree.moved`.
+fn moved(path: str, from: str, to: str) -> str {
+    let v = try { app.call.plain(1024, |mut out| mac.folders.vb_mac_folder_moved(path, from, to, mut out))? } catch { _ => return path.clone() }
+    std.text.from_utf8_slice(v) ?? path.clone()
+}
+
+/// `FileTree.named`: the path of a folder `name` inside `inside`; none for a name
+/// that is empty or taken there. `same`: the folder that is renamed, which may keep its name.
+fn named(inside: str, name: str, taken: [str], same: Option<str>) -> Option<str> {
+    let (t, s) = (std.bytes.Bytes.new(), std.bytes.Bytes.new())
+    mac.wire.put_texts(mut t, taken)
+    mac.wire.put_optional(mut s, same)
+    let v = try { app.call.plain(1024, |mut out| mac.folders.vb_mac_folder_named(inside, name, t, s, mut out))? } catch { _ => return .None }
+    try { .Some(std.text.from_utf8_slice(v)?) } catch { std.Malformed { .. } => .None }
+}
+
+fn retire(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let .Some(i) = s.entry(id) else { return }
+    let e = s.open.contents.entries[i].clone()
+    defer e.wipe()
+    e.retired_at = s.now
+    s.open.save(e, s.now)?
+    s.fill()
+}
+
+/// Where Open site and Change password on site go (`openSiteUrl`); none for a login with no site.
+pub fn site_url(e: vault.entry.Entry) -> Option<str> {
+    let u = std.bytes.Bytes.new()
+    mac.wire.put_optional(mut u, e.login_url)
+    let b = try { app.call.answer(1024, |mut out| mac.imports.vb_mac_open_site_url(e.host, u, mut out))? } catch { _ => return .None }
+    let i = mac.wire.In.new(b)
+    i.optional_text()?
+}
+
+/// After the vault, the search or the folder changed: what the explorer shows, and which
+/// logins have a passkey of their own. Asked of the index, which is held; no entry is read.
+fn lay_out_files(mut s: App) {
+    if s.items.folds_of != s.open.version {
+        s.items.folds_of = s.open.version
+        s.items.folds = try { folds(s.open.index)? } catch { _ => [] }
+    }
+    if !s.items.files { return }
+    let t = app.items.Tree {}
+    let query = s.fields[SEARCH].value.trim()
+    try {
+        let extra = std.bytes.Bytes.new()
+        mac.wire.put_texts(mut extra, s.items.empty)
+        t.all = texts_of(app.call.answer(4096, |mut out| mac.list.vb_mac_entry_index_folders(s.open.index, extra, mut out))?)
+        // The open folder went away (renamed or deleted elsewhere): back to the top.
+        if !s.items.folder.is_empty() && !t.all.contains(s.items.folder) { s.items.folder = "" }
+        if query.is_empty() {
+            let all = std.bytes.Bytes.new()
+            mac.wire.put_texts(mut all, t.all)
+            for p in texts_of(app.call.answer(4096, |mut out| mac.folders.vb_mac_folders_inside(s.items.folder, all, mut out))?) {
+                let n = app.call.u32(|mut out| mac.list.vb_mac_entry_index_count_in(s.open.index, p, mut out))?
+                t.folders.push((p.clone(), n.to_u64()))
+            }
+            t.files = rows_in(app.call.answer(4096, |mut out| mac.list.vb_mac_entry_index_files_in(s.open.index, s.items.folder, mut out))?)
+        } else {
+            t.found = true
+            t.files = rows_in(app.call.answer(4096, |mut out| mac.list.vb_mac_entry_index_files_found(s.open.index, query, mut out))?)
+        }
+        let paths = std.bytes.Bytes.new()
+        mac.wire.put_texts(mut paths, t.all)
+        t.all = texts_of(app.call.answer(4096, |mut out| mac.folders.vb_mac_folders_in_order(paths, mut out))?)
+    } catch { e => s.error = s.said(e) }
+    s.items.tree = move t
+}
+
+fn texts_of(b: [u8]) -> Vec<str> { let i = mac.wire.In.new(b); i.texts() ?? [] }
+
+fn rows_in(b: [u8]) -> Vec<u64> {
+    let i = mac.wire.In.new(b)
+    let r = i.bytes() ?? []
+    let out: Vec<u64> = Vec.with_capacity(r.len() / 4)
+    for k in 0..r.len() / 4 { out.push(std.bytes.load_u32_le(r, 4 * k).to_u64()) }
+    out
+}
+
+fn folds(index: u64) -> Vec<(u64, u64)> fails { app.call.Fault } {
+    let b = app.call.answer(1024, |mut out| mac.list.vb_mac_entry_index_passkeys(index, mut out))?
+    let i = mac.wire.In.new(b)
+    let out: Vec<(u64, u64)> = []
+    for _ in 0..i.count(8) ?? 0 {
+        let (.Some(passkey), .Some(login)) = (i.u32(), i.u32()) else { break }
+        out.push((login.to_u64(), passkey.to_u64()))
+    }
+    out
+}
+
+// ------------------------------------------------------------------ sheets
+
+/// Whether the sheet's button may be pressed.
+fn App.items_ready(s: App) -> bool {
+    if s.sheet is .Items { sheet } { return match sheet { .NewFolder { .. } => !s.items.name.value.trim().is_empty(), .Rename { .. } => !s.items.name.value.trim().is_empty(), .Move { .. } => false, _ => true } }
+    false
+}
+
+/// The sheet's button (`FolderNameSheet.done`, and the questions).
+fn items_go(mut s: App) {
+    if !s.items_ready() { return }
+    let .Items { sheet } = s.sheet else { return }
+    let which = sheet.clone()
+    match which {
+        .NewFolder { inside } => {
+            let .Some(path) = named(inside, s.items.name.value, s.items.tree.all, .None) else { s.items.taken = true; return }
+            s.items.empty.push(path)
+        }
+        .Rename { path } => {
+            let .Some(to) = named(app.b.parent(path), s.items.name.value, s.items.tree.all, .Some(path.clone())) else { s.items.taken = true; return }
+            if to != path { s.todo.push(.Items { work: .Move { from: path, to } }) }
+        }
+        // Its files and folders move up one level.
+        .AskFolder { path } => { let up = app.b.parent(path); s.todo.push(.Items { work: .Move { from: path, to: up } }) }
+        .AskPasskey { id } => s.todo.push(.Items { work: .Delete { id } }),
+        .Move { .. } => return,
+    }
+    s.close_form()
+    s.fill()
 }

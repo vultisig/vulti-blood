@@ -1,0 +1,143 @@
+// The list's Files side: the explorer, its folders and their sheets
+// (VaultViews.swift, `FileExplorer`, `FolderNameSheet`, `MoveToMenu`).
+namespace app
+
+/// "PDF · 1.2 MB" (`EntryList.fileSummary`).
+fn App.file_summary(s: App, f: vault.entry.FileRef) -> str { "${s.file_kind(f.name)} · ${s.file_size(f.size)}" }
+
+fn App.file_kind(s: App, name: str) -> str {
+    let t = list_model.file_tree.file_type(name)
+    if t.is_empty() { s.t("FILE") } else { t }
+}
+
+/// "340 KB", "1.2 MB"; "1,2 MB" where the language writes a comma.
+fn App.file_size(s: App, bytes: u64) -> str {
+    let l = s.words.language
+    list_model.file_tree.file_size(bytes, if l == "en" || l == "ja" || l == "ko" || l == "zh-Hans" { "." } else { "," })
+}
+
+/// Passwords | Files (`ModeSwitch`): two segments, the one that is on in gold.
+fn mode_switch(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let back = v.style(ui.Style { bg: .Some(c.card), radius: 7.0, pad: ui.Insets.all(2.0) })
+    v.row("mode", ui.Box { style: back, w: .Fixed { pt: 76.0 }, h: .Fixed { pt: 28.0 } }) { mut v =>
+        for (key, name, sign, on) in [("passwords", "Passwords", "key.fill", !s.items.files), ("files", "Files", "folder.fill", s.items.files)] {
+            v.stack(key, ui.Box { w: .Fixed { pt: 36.0 }, h: .Fill }) { mut v =>
+                let st = v.style(ui.Style { radius: 5.0, bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(ui.Color.clear()), pressed_bg: .Some(c.primary.with_alpha(0.3)) })
+                v.button_box("do", s.t(name), .Fill, .Fill, st, .Items { msg: .Files { on: key == "files" } })
+                v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+                v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "s", sign, 12.0, if on { c.on_primary } else { c.soft }) }
+            }
+        }
+    }
+}
+
+/// How many rows of a folder are drawn at most (the Swift draws them all).
+const FILES_MOST: u64 = 500
+
+/// The Files side, in place of the list's lines.
+fn explorer(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let side = std.num.max((s.w - 640.0) / 2.0, 20.0)
+    v.scroll("files", ui.Box { h: .Fill, gap: 12.0, pad: ui.Insets { left: side, top: 0.0, right: side, bottom: 84.0 } }) { mut v =>
+        v.row("where", ui.Box { h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
+            let name = if s.items.folder.is_empty() { s.t("Files") } else { app.b.leaf(s.items.folder) }
+            if !s.items.folder.is_empty() {
+                let up = app.b.parent(s.items.folder)
+                let to = if up.is_empty() { s.t("Files") } else { app.b.leaf(up) }
+                app.look.icon(mut v, "up", s.words.with("Back to {0}", [to]), "chevron.left", c.primary, .Items { msg: .Folder { path: up } })
+            }
+            let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), s.room(130.0))
+            app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_SEMIBOLD, c.text)
+            v.describe_heading()
+        }
+        app.look.section(mut v, "rows", "", c) { mut v =>
+            let t = s.items.tree
+            if t.folders.is_empty() && t.files.is_empty() {
+                plain_row(mut v, "none", s.t(if t.found { "None found" } else if s.items.folder.is_empty() { "No files yet" } else { "This folder is empty" }), "", c)
+            }
+            for n in 0..std.num.min(t.folders.len(), FILES_MOST) { folder_row(s, mut v, n, c) }
+            for n in 0..std.num.min(t.files.len(), FILES_MOST) { if t.files[n] < s.open.contents.entries.len() { file_row(s, mut v, t.files[n], c) } }
+        }
+    }
+}
+
+fn folder_row(s: App, mut v: ui.View<Msg>, n: u64, c: app.look.Ink) {
+    let (path, held) = s.items.tree.folders[n]
+    let name = app.b.leaf(path)
+    let count = s.words.count(held, "{0} items", [])
+    v.row("folder$n", ui.Box { h: .Fixed { pt: 38.0 }, gap: 4.0, align: .Center }) { mut v =>
+        press_row(mut v, "open", "$name, $count", 38.0, c, .Items { msg: .Folder { path: path.clone() } }) { mut v =>
+            app.look.symbol(mut v, "sign", "folder.fill", 14.0, c.primary)
+            let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(220.0))
+            app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_REGULAR, c.text)
+            v.decorative()
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            app.look.say(mut v, "count", count, app.look.SMALL, ui.FACE_REGULAR, c.soft)
+            v.decorative()
+            app.look.symbol(mut v, "chevron", "chevron.right", 10.0, c.soft)
+        }
+        // STAND-IN for the row's own menu (right-click), which is the `system` session's.
+        app.look.icon(mut v, "rename", s.t("Rename…"), "pencil", c.soft, .Items { msg: .Ask { sheet: .Rename { path: path.clone() } } })
+        app.look.icon(mut v, "delete", s.t("Delete"), "trash", c.soft, .Items { msg: .Ask { sheet: .AskFolder { path: path.clone() } } })
+    }
+}
+
+fn file_row(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
+    let e = s.open.contents.entries[i]
+    let (sign, one, two) = if e.file is .Some(f) { ("doc", f.label.clone(), s.file_summary(f)) } else if e.item is .Some(it) { let t = app.listing.item_title(it, s.words); (item_symbol(it.kind).clone(), t.0, t.1) } else { return }
+    v.row("file$i", ui.Box { h: .Fixed { pt: ROW }, gap: 4.0, align: .Center }) { mut v =>
+        press_row(mut v, "open", "$one, $two", ROW, c, .Open { id: e.id.clone() }) { mut v =>
+            app.look.symbol(mut v, "sign", sign, 14.0, c.soft)
+            two_lines(mut v, one, two, s.room(130.0), c)
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        }
+        app.look.icon(mut v, "move", s.t("Move to"), "folder", c.soft, .Items { msg: .Ask { sheet: .Move { id: e.id.clone() } } })
+    }
+}
+
+fn draw_folder_name(s: App, mut v: ui.View<Msg>, title: str, go: str, c: app.look.Ink) {
+    sheet(mut v, s.wide(360.0), c) { mut v =>
+        app.look.guide(mut v, title, "", c)
+        v.col("rows", ui.Box { gap: 8.0 }) { mut v =>
+            let st = v.style(ui.Style { pad: ui.Insets.xy(10.0, 7.0), radius: 8.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
+            v.text_field("name", s.t("Folder name"), s.items.name, ui.FieldSpec { style: st }) { move change => .Items { msg: .Name { change: move change } } }
+            if s.items.taken { app.look.wrap(mut v, "taken", s.t("There is already a folder with that name here."), app.look.BODY, c.error) }
+        }
+        sheet_buttons(s, mut v, go, .Link, s.items_ready(), c, .Items { msg: .Go })
+    }
+}
+
+/// Delete folder “Taxes”? What is in it moves up; nothing is deleted.
+fn draw_ask_folder(s: App, mut v: ui.View<Msg>, path: str, c: app.look.Ink) {
+    let n: u64 = 0
+    for f in s.items.tree.folders { if f.0 == path { n = f.1 } }
+    let up = app.b.parent(path)
+    let to = if up.is_empty() { s.t("Files") } else { app.b.leaf(up) }
+    sheet(mut v, s.wide(380.0), c) { mut v =>
+        app.look.guide(mut v, s.words.with("Delete folder “{0}”?", [app.b.leaf(path)]), if n == 0 { s.t("It is empty.") } else { s.words.count(n, "Its {0} items move to {1}. Nothing is deleted.", [to]) }, c)
+        sheet_buttons(s, mut v, "Delete Folder", .Danger, true, c, .Items { msg: .Go })
+    }
+}
+
+/// Move to: the top, then every folder by its path; the one it is in cannot be picked.
+fn draw_move_to(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
+    let here: Option<str> = if s.entry(id) is .Some(i) { folder_of(s.open.contents.entries[i]) } else { .None }
+    sheet(mut v, s.wide(360.0), c) { mut v =>
+        app.look.guide(mut v, s.t("Move to"), "", c)
+        v.scroll("rows", ui.Box { h: .Fixed { pt: std.num.min(36.0 * (s.items.tree.all.len() + 1).to_f32(), std.num.max(s.h - 220.0, 72.0)) } }) { mut v =>
+            for n in 0..s.items.tree.all.len() + 1 {
+                let path = if n == 0 { "" } else { s.items.tree.all[n - 1].clone() }
+                let name = if n == 0 { s.t("Files") } else { path.clone() }
+                v.row_ix(n, ui.Box { h: .Fixed { pt: 36.0 }, align: .Center }) { mut v =>
+                    app.look.button(mut v, "to", name, .Link, here != .Some(path.clone()), c, .Items { msg: .MoveTo { id: id.clone(), folder: path } })
+                }
+            }
+        }
+        sheet_buttons(s, mut v, "Move to", .Link, false, c, .Items { msg: .Go })
+    }
+}
+
+/// The + menu of the Files side (`VaultList.addMenu`): New Folder now; New Note, File
+/// and Choose from Photos come with their screens.
+fn files_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    menu_item(mut v, "folder", s.t("New Folder"), false, c, .Items { msg: .Ask { sheet: .NewFolder { inside: s.items.folder.clone() } } })
+}

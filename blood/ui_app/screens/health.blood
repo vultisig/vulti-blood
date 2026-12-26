@@ -1,27 +1,139 @@
-// Password health (group B).
+// Password health (HealthViews.swift, the Mac's page) and what it says on a login's page.
 namespace app
+
+/// `HealthWords.lines`: what is wrong with a login, the most serious first. The
+/// symbol, the text, whether it is serious.
+fn App.health_lines(s: App, h: health.LoginHealth) -> Vec<(str, str, bool)> {
+    let out: Vec<(str, str, bool)> = []
+    if h.breaches > 0 { out.push(("exclamationmark.octagon.fill", s.words.count(h.breaches, "Seen {0} times in leaked password lists", []), true)) }
+    if h.reused > 0 { out.push((SAME, s.words.count(h.reused.to_u64() - 1, "Also used on {0} other logins", []), true)) }
+    if h.weak is .Some(w) { out.push(("lock.open", s.words.with("Weak. {0}", [app.b.ready(s.words, w)]), true)) }
+    if h.old { out.push(("clock", s.t("Unchanged for over a year"), false)) }
+    if h.no_totp { out.push(("number.circle", s.t("No one-time code"), false)) }
+    if h.unused_since > 0 { out.push(("moon.zzz", s.unused_line(h.unused_since), false)) }
+    out
+}
+
+const SAME: str = "square.on.square"
+
+fn App.unused_line(s: App, since: u64) -> str { s.words.with("Not used since {0}", [app.b.month_of(since, s.words.language)]) }
+
+/// The report's word on a login, when it is of the vault as it is.
+fn App.health_of_login(s: App, id: str) -> Option<view health.LoginHealth> from { s } {
+    if !s.report_is_new() { return .None }
+    if s.health is .Some(r) { for i in 0..r.logins.len() { if r.logins[i].id == id { return .Some(r.logins[i]) } } }
+    .None
+}
 
 fn draw_health(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     over(s, mut v, s.t("Password health"), c, { _v => () }) { mut v =>
         let .Some(r) = s.health else { return }
-        app.look.section(mut v, "sum", "", c) { mut v =>
-            plain_row(mut v, "reused", s.t("Reused"), "${r.reused}", c)
+        let p = app.b.plan(r, s.items.same)
+        titled(mut v, "sum", s.t("Reused and weak passwords"), s.t("Click Reused or Weak to see those logins."), c) { mut v =>
+            if p.reused == 0 { plain_row(mut v, "reused", s.t("Reused"), s.t("None"), c) }
+            else { link_row(s, mut v, "reused", s.t("Reused"), "${s.words.count(p.reused, "{0} logins", [])} · ${s.words.count(p.passwords, "{0} passwords", [])}", c.text, c, .Items { msg: .Page { page: .Same } }) }
             app.look.rule(mut v, "r1", c)
-            plain_row(mut v, "weak", s.t("Weak"), "${r.weak}", c)
+            if p.weak == 0 { plain_row(mut v, "weak", s.t("Weak"), s.t("None"), c) }
+            else { link_row(s, mut v, "weak", s.t("Weak"), s.words.count(p.weak, "{0} logins", []), c.text, c, .Items { msg: .Page { page: .Weak } }) }
+            app.look.rule(mut v, "r2", c)
+            v.row("change", ui.Box { min_h: 38.0, gap: 10.0, align: .Center }) { mut v =>
+                app.look.say(mut v, "label", s.t("To change"), app.look.BODY, ui.FACE_REGULAR, c.text)
+                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+                app.look.say(mut v, "value", s.words.with("{0} of {1} logins", ["${p.change}", "${r.checked}"]), app.look.BODY, ui.FACE_REGULAR, if p.change > 0 { c.error } else { c.soft })
+            }
         }
-        app.look.section(mut v, "logins", "", c) { mut v =>
-            for h in r.logins {
-                let .Some(i) = s.entry(h.id) else { continue }
-                let e = s.open.contents.entries[i]
-                let why: Vec<str> = []
-                if h.reused > 0 { why.push(s.words.count(h.reused.to_u64() - 1, "Also used on {0} other logins", [])) }
-                if h.weak is .Some(w) { why.push(s.t("Weak")); let _ = w }
-                if h.old { why.push(s.t("Unchanged for over a year")) }
-                if why.is_empty() { continue }
-                let (one, two) = (app.listing.site_name(e.host), "${e.username} · ${std.text.join(why, " · ")}")
-                pressed_row(mut v, i, "$one, $two", ROW, c, .Open { id: e.id.clone() }) { mut v => two_lines(mut v, one, two, 560.0, c) }
+        if r.unused > 0 {
+            titled(mut v, "unused", s.words.with("Not used in 6 months ({0})", ["${r.unused}"]), s.t("Retire it if the account is gone or you no longer use it. It leaves the list, Get and AutoFill, and stays under Retired."), c) { mut v =>
+                for h in r.logins {
+                    if h.unused_since == 0 { continue }
+                    let .Some(i) = s.entry(h.id) else { continue }
+                    let e = s.open.contents.entries[i]
+                    let since = s.unused_line(h.unused_since)
+                    v.row(e.id, ui.Box { h: .Fixed { pt: ROW }, gap: 10.0, align: .Center }) { mut v =>
+                        v.col("text", ui.Box { gap: 2.0 }) { mut v =>
+                            let one = app.look.fit(mut v, app.listing.site_name(e.host), app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(90.0))
+                            app.look.say(mut v, "one", one, app.look.BODY, ui.FACE_REGULAR, c.text)
+                            let two = app.look.fit(mut v, if e.username.is_empty() { since } else { "${e.username} · $since" }, app.look.font(app.look.SMALL, ui.FACE_REGULAR), s.room(90.0))
+                            app.look.say(mut v, "two", two, app.look.SMALL, ui.FACE_REGULAR, c.soft)
+                        }
+                        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+                        say_button(s, mut v, "retire", "Retire", .Link, true, c, .Items { msg: .Retire { id: e.id.clone() } })
+                    }
+                }
+            }
+        }
+        if p.change > 0 {
+            titled(mut v, "time", s.t("Estimated time to change"), "", c) { mut v =>
+                plain_row(mut v, "hand", s.t("By hand"), s.words.with("About {0}", [app.b.duration(s.words, p.change * app.b.BY_HAND)]), c)
+                app.look.rule(mut v, "r", c)
+                plain_row(mut v, "agent", s.t("With an agent"), s.words.with("About {0}, mostly unattended", [app.b.duration(s.words, p.change * app.b.BY_AGENT)]), c)
             }
         }
     }
 }
 
+/// `HealthLoginRow`: a login, and under it Change password on site.
+fn health_row(s: App, mut v: ui.View<Msg>, id: str, line: str, c: app.look.Ink) {
+    let .Some(i) = s.entry(id) else { return }
+    v.col(id, ui.Box { gap: 0.0, pad: ui.Insets.xy(0.0, 2.0) }) { mut v =>
+        login_row(s, mut v, i, line, c)
+        if !s.open.contents.entries[i].host.is_empty() { do_row(s, mut v, "change", "safari", s.t("Change password on site"), app.look.SMALL, c, .Items { msg: .ChangeOn { id: id.clone() } }) }
+    }
+}
+
+/// How many logins one page draws at most: the Swift's form draws every one (a
+/// vault of thousands would hold the thread here as it does there).
+const HEALTH_MOST: u64 = 200
+
+fn draw_health_logins(s: App, mut v: ui.View<Msg>, weak: bool, c: app.look.Ink) {
+    over(s, mut v, s.t(if weak { "Weak passwords" } else { "Reused passwords" }), c, { _v => () }) { mut v =>
+        let left = HEALTH_MOST
+        if weak {
+            let .Some(r) = s.health else { return }
+            app.look.section(mut v, "weak", "", c) { mut v =>
+                for h in r.logins { if h.weak is .Some(w) { if left > 0 { left -= 1; health_row(s, mut v, h.id, s.words.with("Weak. {0}", [app.b.ready(s.words, w)]), c) } } }
+            }
+            return
+        }
+        for n in 0..s.items.same.len() {
+            if left == 0 { break }
+            app.look.section(mut v, "group$n", s.words.count(s.items.same[n].len(), "Same password on {0} logins", []), c) { mut v =>
+                for id in s.items.same[n] { if left > 0 { left -= 1; health_row(s, mut v, id, "", c) } }
+            }
+        }
+    }
+}
+
+/// `ReusedWithPage`: the other logins with this one's password.
+fn draw_same_as(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
+    let at: Option<u64> = .None
+    for n in 0..s.items.same.len() { if s.items.same[n].contains(id) { at = .Some(n) } }
+    let n = if at is .Some(k) { s.items.same[k].len() } else { 1 }
+    over(s, mut v, s.words.count(n, "Same password on {0} logins", []), c, { _v => () }) { mut v =>
+        let .Some(k) = at else { return }
+        titled(mut v, "others", "", s.t("Same password as this login. Change it on each site so one leak can't open the others."), c) { mut v =>
+            let left = HEALTH_MOST
+            for x in s.items.same[k] { if x != id && left > 0 { left -= 1; health_row(s, mut v, x, "", c) } }
+        }
+    }
+}
+
+/// `HealthSection`: on a login's page, what is wrong with it.
+fn health_section(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, c: app.look.Ink) {
+    if e.password.is_empty() { return }
+    let lines = if s.health_of_login(e.id) is .Some(h) { s.health_lines(h) } else { [] }
+    let opens = !e.host.is_empty()
+    if lines.is_empty() && !opens { return }
+    titled(mut v, "health", "", if opens { s.t("After changing it on the site, Edit this login to save the new password.") } else { "" }, c) { mut v =>
+        for n in 0..lines.len() {
+            let (sign, text, serious) = lines[n]
+            let ink = if serious { c.error } else { c.soft }
+            if sign == SAME { link_row(s, mut v, "l$n", text, "", ink, c, .Items { msg: .Page { page: .With { id: e.id.clone() } } }); continue }
+            v.row("l$n", ui.Box { min_h: 34.0, gap: 8.0, align: .Center }) { mut v =>
+                app.look.symbol(mut v, "sign", sign, app.look.CALLOUT, ink)
+                app.look.wrap(mut v, "t", text, app.look.CALLOUT, ink)
+            }
+        }
+        if opens { do_row(s, mut v, "change", "safari", s.t("Change password on site"), app.look.BODY, c, .Items { msg: .ChangeOn { id: e.id.clone() } }) }
+    }
+}

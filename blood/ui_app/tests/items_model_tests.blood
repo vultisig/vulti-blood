@@ -1,6 +1,6 @@
 /// What group B's screens reckon, by the Swift app's own checks where it has them
 /// (apple/Harness: CardScanTest, IdScanTest, AgentTest, ListTest).
-namespace app.b_model_tests
+namespace app.items_model_tests
 
 fn w() -> app.words.Words { app.words.Words.english() }
 
@@ -50,8 +50,8 @@ test "how long changing them takes (AgentTest.swift)" {
 fn health_of(id: str, reused: u32, move weak: Option<str>) -> health.LoginHealth { health.LoginHealth { id: id.clone(), reused, weak, no_totp: false, old: false, breaches: 0, uses: 0, unused_since: 0 } }
 
 test "logins that share a password: the largest group first, and what is to change counted once each" {
-    let all: Vec<vault.entry.Entry> = []
-    for (id, pass) in [("a", "one"), ("b", "two"), ("c", "two"), ("d", "one"), ("e", "two"), ("f", "own")] { all.push(vault.entry.Entry { id: id.clone(), password: pass.clone() }) }
+    let all: Vec<health.vault.Entry> = []
+    for (id, pass) in [("a", "one"), ("b", "two"), ("c", "two"), ("d", "one"), ("e", "two"), ("f", "own")] { all.push(health.vault.Entry { id: id.clone(), host: "", username: "", password: pass.clone(), created_at: 0, updated_at: 0, deleted: false, retired_at: 0, file: false, totp: false, second_factor: false, replaced_at: .None }) }
     let r = health.Report {}
     for id in ["a", "b", "c", "d", "e"] { r.logins.push(health_of(id, 2, if id == "b" { .Some("Too short") } else { .None })) }
     r.logins.push(health_of("f", 0, .Some("Too short")))

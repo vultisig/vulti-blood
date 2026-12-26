@@ -1,0 +1,314 @@
+/// Group B's screens with no window: the health page, a login's passkey, the folders,
+/// the activity; what they do to the vault, what a reader is told, and where things lie.
+namespace app.items_tests
+
+const T0: u64 = 1766700000
+const SHARED: str = "Test-9!shared lamp"
+
+fn login(site: str, user: str, pass: str, at: u64) -> vault.entry.Entry needs { std.sys.Random } fails { app.call.Fault } { app.core_tests.login(site, user, pass, "", at)? }
+
+/// A file, or a note, in a folder; nothing of it is in the blob store.
+fn file(id: str, label: str, folder: str) -> vault.entry.Entry {
+    vault.entry.Entry { id: id.clone(), created_at: T0, updated_at: T0, file: .Some(vault.entry.FileRef { label: label.clone(), name: "$label.pdf", mime: "application/pdf", size: 1234567, blob: std.text.repeat("ab", 32), key: std.text.repeat("cd", 32), folder: folder.clone() }) }
+}
+
+fn note(id: str, title: str, folder: str) -> vault.entry.Entry {
+    vault.entry.Entry { id: id.clone(), created_at: T0, updated_at: T0, notes: "# $title\nbags", item: .Some(vault.entry.Item { kind: "note", title: title.clone(), fields: std.BTreeMap.new(), folder: folder.clone() }) }
+}
+
+fn passkey(id: str, site: str) -> vault.entry.Entry {
+    vault.entry.Entry { id: id.clone(), host: site.clone(), username: "ada", quick: true, created_at: T0, updated_at: T0, passkey: .Some(vault.entry.Passkey { rp_id: site.clone(), credential_id: [1, 2, 3, 4], user_handle: [5, 6], user_name: "ada", user_display_name: "Ada", private_key: [7, 8, 9], created_at: T0 }) }
+}
+
+/// Three logins with one password, two with another, a weak one, one alone, a passkey
+/// of one of them, and files and a note in folders.
+fn full() -> app.App needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let s = app.App.new(app.words.Words.english())
+    s.now = T0 + 100
+    let f = app.stored.find("blood test one")?
+    s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
+    app.commit(mut s)?
+    let all: Vec<vault.entry.Entry> = []
+    for n in 0..3 { all.push(login("same$n.example", "ada", SHARED, T0 + 1)?) }
+    for n in 0..2 { all.push(login("twice$n.example", "bob", "Other-3?violet comb", T0 + 1)?) }
+    all.push(login("weak.example", "cleo", "abc", T0 + 1)?)
+    all.push(login("alone.example", "", "Qz7#harbour.Velvet!19", T0 + 1)?)
+    all.push(passkey("0b0b0b01", "same0.example"))
+    all.push(file("0b0b0b02", "Passport", ""))
+    all.push(file("0b0b0b03", "Return", "Taxes/2025"))
+    all.push(note("0b0b0b04", "Trip", "Taxes"))
+    s.open.save_all(all, T0 + 5)?
+    s.fill()
+    s.screen = .Unlocked
+    s
+}
+
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+
+/// A device of a test's own: everything in memory, jobs one after another.
+pub struct Bench {
+    keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>
+    files: std.sync.Shared<std.sync.Mutex<app.device.Files>>
+    wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>
+    paper: std.sync.Shared<std.sync.Mutex<app.device.Paper>>
+    waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>
+}
+
+pub fn bench() -> Bench fails { app.call.Fault } {
+    let k = app.core_tests.soft()?
+    Bench {
+        keys: std.sync.Shared.new_mutex<app.device.Soft>(move k)
+        files: std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        wire: std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        paper: std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+        waiting: std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+    }
+}
+
+pub fn Bench.end(move b: Bench) {
+    let Bench { keys, files, wire, paper, waiting } = move b
+    std.sync.Shared.release_mutex<app.device.Soft>(move keys)
+    std.sync.Shared.release_mutex<app.device.Files>(move files)
+    std.sync.Shared.release_mutex<app.device.Files>(move wire)
+    std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+}
+
+/// That vault open in a window of the usual size. Close it: `w.s.close()`.
+fn opened() -> app.walk.Walk needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let w = app.walk.Walk.new(move full()?, "")
+    w.settle()
+    w
+}
+
+fn id_of(s: app.App, host: str) -> str { for e in s.open.contents.entries { if e.host == host && e.passkey.is_none() { return e.id.clone() } }; "" }
+
+test "health: the counts, the time it takes, the logins of each row, and no password" {
+    let b = bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = opened()?
+        assert w.press("Password health") == ""
+        w.settle()
+        let t = seen(mut w)
+        assert has(t, "AXHeading Password health") && has(t, "AXButton Reused, 5 logins · 2 passwords") && has(t, "AXButton Weak, 1 logins") || has(t, "AXButton Weak, 1 login")
+        assert t.contains("6 of 7 logins") && t.contains("About 24 minutes") && t.contains("About 12 minutes, mostly unattended")
+        assert w.press("Reused, 5") == ""
+        w.settle()
+        let u = seen(mut w)
+        assert has(u, "AXHeading Reused passwords") && has(u, "AXHeading Same password on 3 logins") && has(u, "AXHeading Same password on 2 logins")
+        assert has(u, "AXButton same0.example, ada") && has(u, "AXButton Change password on site") && !u.contains(SHARED) && !u.contains("weak.example")
+        assert w.press("Back") == "" && w.press("Weak, 1") == ""
+        w.settle()
+        assert seen(mut w).contains("AXButton weak.example, cleo · Weak. ") && !seen(mut w).contains("same0")
+        w.s.close()
+    }
+}
+
+test "a login's page: what is wrong with it, the logins that share its password, and Change password only with a site" {
+    let b = bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = opened()?
+        w.send(.Open { id: id_of(w.s, "same1.example") })
+        // Nothing is said before the report is there.
+        let list = w.s.items.report_of
+        w.s.items.report_of = 0
+        assert !seen(mut w).contains("Also used on")
+        w.s.items.report_of = list
+        w.settle()
+        let t = seen(mut w)
+        assert has(t, "AXButton Also used on 2 other logins") && has(t, "AXButton Change password on site") && !t.contains(SHARED)
+        assert w.press("Also used on") == ""
+        w.settle()
+        let u = seen(mut w)
+        assert has(u, "AXHeading Same password on 3 logins") && has(u, "AXButton same0.example, ada") && has(u, "AXButton same2.example, ada") && !u.contains("same1.example")
+        // A change of the vault, and the report is no longer of it: nothing old is said.
+        w.s.path = []
+        w.send(.Open { id: id_of(w.s, "same1.example") })
+        w.s.open.contents.list += 1
+        assert !seen(mut w).contains("Also used on")
+        w.s.close()
+    }
+}
+
+test "a passkey of a login: told on its page and in the list, and removed only after the question" {
+    let b = bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = opened()?
+        let id = id_of(w.s, "same0.example")
+        assert w.s.has_passkey(w.s.entry(id) ?? 999) && !w.s.has_passkey(w.s.entry(id_of(w.s, "same1.example")) ?? 999)
+        w.send(.Open { id: id.clone() })
+        w.settle()
+        let t = seen(mut w)
+        assert has(t, "AXHeading Passkey") && t.contains("Passkey stored") && t.contains("When same0.example asks for a passkey") && has(t, "AXButton Remove passkey")
+        assert w.press("Remove passkey") == ""
+        let u = seen(mut w)
+        assert has(u, "AXHeading Remove the passkey?") && u.contains("You can no longer sign in to same0.example with it. The password stays.")
+        w.settle()
+        assert w.press("Cancel") == "" && w.s.open.at("0b0b0b01").is_some()
+        assert w.press("Remove passkey") == "" && seen(mut w).contains("Remove the passkey?")
+        w.send(.Items { msg: .Go })
+        w.settle()
+        assert !seen(mut w).contains("Passkey stored") && !w.s.has_passkey(w.s.entry(id) ?? 999) && w.s.entry(id).is_some()
+        w.s.close()
+    }
+}
+
+test "folders: in and out, a new one, a name that is taken, renamed with what is in it, deleted and nothing with it" {
+    let b = bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = opened()?
+        assert w.press("Files") == ""
+        let t = seen(mut w)
+        assert has(t, "AXHeading Files") && has(t, "AXButton Taxes, 2 items") && has(t, "AXButton Passport, PDF · 1.2 MB") && !t.contains("Trip") && !t.contains("same0")
+        assert w.press("Taxes, 2 items") == ""
+        let u = seen(mut w)
+        assert has(u, "AXHeading Taxes") && (has(u, "AXButton 2025, 1 items") || has(u, "AXButton 2025, 1 item")) && has(u, "AXButton Trip, Secure note") && has(u, "AXButton Back to Files")
+        // New Folder here: a name that is there already is refused, and said so.
+        assert w.press("Add") == "" && !has(seen(mut w), "AXButton Login") && w.press("New Folder") == ""
+        assert w.s.sheet == (app.Sheet.Items { sheet: .NewFolder { inside: "Taxes" } }) && has(seen(mut w), "AXStaticText Create (disabled)")
+        app.screens_tests.write(mut w, "Folder name", "2025")
+        assert w.press("Create") == "" && seen(mut w).contains("There is already a folder with that name here.")
+        app.screens_tests.write(mut w, "Folder name", "2026/01")
+        assert !seen(mut w).contains("already a folder") && w.press("Create") == "" && w.s.sheet == .None
+        assert has(seen(mut w), "AXButton 2026-01, 0 items") && w.s.items.empty.len() == 1
+        // Renamed: what is in it goes with it, and the explorer stays where it was.
+        w.send(.Items { msg: .Ask { sheet: .Rename { path: "Taxes" } } })
+        assert w.s.items.name.value == "Taxes"
+        app.screens_tests.write(mut w, "Folder name", "Papers")
+        assert w.press("Rename") == ""
+        w.settle()
+        assert w.s.items.folder == "Papers" && std.text.join(w.s.items.tree.all, ",") == "Papers,Papers/2025,Papers/2026-01"
+        // Deleted: one level up, nothing lost.
+        w.send(.Items { msg: .Folder { path: "" } })
+        let n = w.s.open.contents.entries.len()
+        w.send(.Items { msg: .Ask { sheet: .AskFolder { path: "Papers" } } })
+        assert has(seen(mut w), "AXHeading Delete folder “Papers”?") && seen(mut w).contains("Its 2 items move to Files. Nothing is deleted.")
+        w.send(.Items { msg: .Go })
+        w.settle()
+        assert w.s.open.contents.entries.len() == n && std.text.join(w.s.items.tree.all, ",") == "2025,2026-01"
+        assert has(seen(mut w), "AXButton Trip, Secure note")
+        // A search looks in every folder.
+        app.screens_tests.write(mut w, "Search", "return")
+        assert has(seen(mut w), "AXButton Return, PDF · 1.2 MB") && !seen(mut w).contains("Passport")
+        w.s.close()
+    }
+}
+
+test "a file moved: by Move to, not where it is already, and never a login" {
+    let b = bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = opened()?
+        assert w.press("Files") == ""
+        let _ = seen(mut w)
+        w.send(.Items { msg: .Ask { sheet: .Move { id: "0b0b0b02" } } })
+        let t = seen(mut w)
+        assert has(t, "AXHeading Move to") && has(t, "AXStaticText Files (disabled)") && has(t, "AXButton Taxes/2025")
+        assert w.press("Taxes/2025") == ""
+        w.settle()
+        assert w.s.sheet == .None && !seen(mut w).contains("Passport") && w.s.items.tree.folders[0].1 == 3
+        let before = w.s.open.version
+        w.send(.Items { msg: .MoveTo { id: "0b0b0b02", folder: "Taxes/2025" } })
+        w.send(.Items { msg: .MoveTo { id: id_of(w.s, "same0.example"), folder: "Taxes" } })
+        w.settle()
+        assert w.s.open.version == before && w.s.error.is_empty()
+        w.s.close()
+    }
+}
+
+fn event(kind: str, site: str, name: str, count: u32) -> app.session.Event { app.session.Event { id: kind.clone(), at: T0 + 3 * 3600, device: 7, kind: kind.clone(), site: site.clone(), name: name.clone(), count, in_decoy: false } }
+
+test "activity: each event's line, its device and time; a member's asks in our words" {
+    let b = bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = opened()?
+        w.send(.Items { msg: .Page { page: .Activity } })
+        assert has(seen(mut w), "AXStaticText Nothing yet") && seen(mut w).contains("The last 100 events.")
+        w.s.open.contents.activity = [event("get", "amber.example", "", 0), event("unlock", "", "Mac B", 0), event("login_ask", "", "Ada", 3), event("login_allowed", "1440", "Ada", 2), event("login_used", "amber.example", "Ada", 1), event("no_such_kind", "", "", 0)]
+        w.s.open.contents.activity[1].in_decoy = true
+        let t = seen(mut w)
+        assert has(t, "AXStaticText Get for amber.example") && has(t, "AXStaticText In the decoy vault: Unlocked with Mac B") && has(t, "AXStaticText Ada asked for 3 logins")
+        assert has(t, "AXStaticText 2 logins allowed for Ada for 1 day") && has(t, "AXStaticText Ada used amber.example") && has(t, "AXStaticText no such kind") && has(t, "AXStaticText Device 7 · 26 Dec 2025, 01:00")
+        w.s.close()
+    }
+}
+
+/// Every message of ours, with what is in no vault.
+fn every(n: u64) -> Vec<app.Msg> {
+    let odd = std.text.repeat("é/", n % 9)
+    let all: Vec<app.items.Msg> = [
+        .Files { on: true }, .Folder { path: odd.clone() }, .Folder { path: "Taxes" }, .Ask { sheet: .NewFolder { inside: odd.clone() } }, .Go
+        .Name { change: ui.FieldChange { operation: .Commit, selection: ui.FieldSelection { anchor: n, caret: n }, text: "é" } }, .Go
+        .Ask { sheet: .Rename { path: odd.clone() } }, .Go, .Ask { sheet: .AskFolder { path: odd.clone() } }, .Go, .Ask { sheet: .AskPasskey { id: "none" } }, .Go
+        .Ask { sheet: .Move { id: "none" } }, .Go, .MoveTo { id: "none", folder: odd.clone() }, .Page { page: .Same }, .Page { page: .Weak }, .Page { page: .With { id: "none" } }, .Page { page: .Activity }
+        .Retire { id: "none" }, .ChangeOn { id: "none" }, .Files { on: false }, .Folder { path: "" }
+    ]
+    let out: Vec<app.Msg> = []
+    for m in all { out.push(.Items { msg: m.clone() }) }
+    out
+}
+
+test "none of our messages is a trap: with no vault, on the list, on a page, with any number" {
+    let b = bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let shut = app.walk.Walk.new(app.App.new(app.words.Words.english()), "")
+        shut.s.screen = .Locked
+        for m in every(3) { shut.send(move m.clone()); assert shut.s.todo.is_empty() && shut.s.path.is_empty() }
+        let w = opened()?
+        for n in [0u64, 1, 8, 18446744073709551615] {
+            for m in every(n) {
+                w.send(move m.clone())
+                w.draw()
+                w.settle()
+                w.draw()
+            }
+        }
+        assert w.s.open.contents.entries.len() == 11
+        w.s.close()
+    }
+}
+
+/// Where the pieces of a page lie, at one size of the window.
+fn frame(w: app.walk.Walk, path: [str]) -> ui.Rect {
+    let id = ui.key("root")
+    for p in path { id = id.child(p) }
+    w.scene.rect_of(id) ?? ui.Rect { x: -1.0, y: -1.0, w: -1.0, h: -1.0 }
+}
+
+test "at every size of the window: nothing over the edge, the column at most 640 and in the middle" {
+    let b = bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        for (ww, hh) in app.walk.SIZES {
+            let w = opened()?
+            w.resize(ww, hh)
+            w.send(.Health)
+            w.settle()
+            let _ = seen(mut w)
+            let sum = frame(w, ["over", "in", "sum"])
+            let want = std.num.min(ww - 40.0, 640.0)
+            assert std.f32.abs(sum.w - want) < 0.6 && std.f32.abs(sum.x - (ww - want) / 2.0) < 0.6
+            let row = frame(w, ["over", "in", "sum", "s", "rows", "reused"])
+            assert row.h == 38.0 && row.x >= sum.x && row.x + row.w <= sum.x + sum.w + 0.1
+            w.s.path = []
+            w.send(.Items { msg: .Files { on: true } })
+            let _ = seen(mut w)
+            let mode = frame(w, ["list", "bar", "mode"])
+            assert mode.w == 76.0 && mode.h == 28.0 && mode.x + mode.w <= ww - 15.9
+            let rows = frame(w, ["list", "files", "rows"])
+            assert rows.w > 0.0 && rows.w <= 640.1 && rows.x >= 19.9 && rows.x + rows.w <= ww - 19.9
+            w.send(.Items { msg: .Ask { sheet: .Rename { path: "Taxes" } } })
+            let _ = seen(mut w)
+            let panel = frame(w, ["sheet", "panel"])
+            assert !(w.outside().len() > 0) && panel.w == std.num.min(360.0, ww - 32.0) && std.f32.abs(panel.x - (ww - panel.w) / 2.0) < 0.6 && panel.y >= 0.0 && panel.y + panel.h <= hh
+            w.s.close()
+        }
+    }
+}

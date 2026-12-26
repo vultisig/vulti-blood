@@ -308,7 +308,7 @@ pub const BY_AGENT: u64 = 2
 
 /// `HealthModel.reuseGroups`: the logins that share a password, by id, the largest
 /// group first, each in the report's order.
-pub fn groups(r: health.Report, all: [vault.entry.Entry]) -> Vec<Vec<str>> {
+pub fn groups(r: health.Report, all: [health.vault.Entry]) -> Vec<Vec<str>> {
     let at: std.Map<str, u64> = std.Map.with_capacity(all.len())
     for i in 0..all.len() { at.insert(all[i].id.clone(), i) }
     // By the login that has the password first: no copy of a password is made.
