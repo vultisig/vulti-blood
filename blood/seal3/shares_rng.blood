@@ -16,7 +16,7 @@ namespace seal3.shares
 
 /// getentropy(2): fills all of `buf` (at most 256 bytes) and gives 0, or
 /// gives -1 and promises nothing about `buf`. It has no short read.
-pub extern service Os {
+pub shareable extern service Os {
     fn getentropy(mut buf: [u8]) -> i32 = "getentropy";
 }
 
