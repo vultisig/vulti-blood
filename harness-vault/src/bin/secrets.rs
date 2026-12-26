@@ -20,6 +20,9 @@ use vulti_core::sharing::PublicShares;
 use vulti_core::vault::Entry;
 use vv_vault::*;
 
+#[path = "../../../harness-ct/heap.rs"]
+mod heap;
+
 struct Case {
     setup: Setup,
     v: Vault,
@@ -178,6 +181,7 @@ fn left_by(f: &mut dyn FnMut(), copy: &mut [u8]) {
     let top = black_box(&here as *const u8 as usize) - PAD;
     paint();
     deeper(f);
+    if heap::instead(copy) { return }
     // Dead stack of this thread, painted above; nothing between runs there.
     unsafe { std::ptr::copy_nonoverlapping((top - AREA + PAD) as *const u8, copy.as_mut_ptr(), copy.len()) };
 }
@@ -352,6 +356,7 @@ fn residue() {
     println!("\nWhat each operation left. Of each secret: at how many KiB below the call each whole copy lies;");
     println!("then, when there is more or less than whole copies, the longest stretch and how many of its bytes were found (in stretches of 8 or more).\n");
     println!("| operation | Blood reaches, KiB | Blood left | Rust reaches | Rust left |\n|---|---|---|---|---|");
+    heap::start();
     for op in OPS {
         let s = c.v.secret();
         // The m a new vault draws, a decoy's, or this vault's.

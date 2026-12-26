@@ -19,6 +19,9 @@
 use std::hint::black_box;
 use vco_cosign::*;
 
+#[path = "../../../harness-ct/heap.rs"]
+mod heap;
+
 const OPS: [&str; 6] = ["enroll_part", "enroll_part, higher id", "enroll_finish", "seal_part", "open_part", "prove_holds"];
 
 struct Case { share: Vec<u8>, other: Vec<u8>, part2: Vec<u8>, seed: [u8; 32], public: Vec<u8>, parts: Vec<u8>, part: Vec<u8>, key: Vec<u8>, ctx: u64, random: Vec<u8>, sealed: Vec<u8> }
@@ -147,6 +150,7 @@ fn left_by(f: &mut dyn FnMut(), copy: &mut [u8]) {
     let top = black_box(&here as *const u8 as usize) - PAD;
     paint();
     deeper(f);
+    if heap::instead(copy) { return }
     // Dead stack of this thread, painted above; nothing between runs there.
     unsafe { std::ptr::copy_nonoverlapping((top - AREA + PAD) as *const u8, copy.as_mut_ptr(), copy.len()) };
 }
@@ -325,6 +329,7 @@ fn residue() {
     assert_eq!(mont_p256(one).to_vec(), unhex("00000000fffffffeffffffffffffffffffffffff000000000000000000000001"));
     println!("\n{CASES} sets of secrets; a-b: the fewest and the most seen.\n");
     println!("| operation | secret | its bytes | Blood: whole copies | longest run | different bytes | Rust: whole copies | longest run | different bytes |\n|---|---|---|---|---|---|---|---|---|");
+    heap::start();
     for op in OPS {
         // By secret, then side: the least and the most of each count.
         let mut rows: Vec<(String, usize, [[(usize, usize); 3]; 2])> = vec![];

@@ -17,6 +17,9 @@ use sha2::{Digest, Sha256};
 use std::hint::black_box;
 use vs_seal::*;
 
+#[path = "../../../harness-ct/heap.rs"]
+mod heap;
+
 const AAD: &[u8] = b"vulti/share/v1";
 const OPS: [&str; 12] = [
     "seal", "seal_rejected", "open_secret", "open_x", "open_shared", "open_device", "public_of_secret", "random_scalar", "deal",
@@ -181,6 +184,7 @@ fn left_by(f: &mut dyn FnMut(), copy: &mut [u8]) {
     let top = black_box(&here as *const u8 as usize) - PAD;
     paint();
     deeper(f);
+    if heap::instead(copy) { return }
     // Dead stack of this thread, painted above; nothing between runs there.
     unsafe { std::ptr::copy_nonoverlapping((top - AREA + PAD) as *const u8, copy.as_mut_ptr(), copy.len()) };
 }
@@ -309,6 +313,7 @@ fn residue() {
         assert_eq!(find(&copy, &c.k).0 == 0, wiped);
     }
     println!("\n| operation | secret | Blood: whole copies / words; longest run, different bytes (runs of 8 or more) | Rust: the same |\n|---|---|---|---|");
+    heap::start();
     for op in OPS {
         let secrets = secrets_of(op, &c);
         let got: Vec<Vec<(usize, usize, usize, usize)>> = ["blood", "rust"]

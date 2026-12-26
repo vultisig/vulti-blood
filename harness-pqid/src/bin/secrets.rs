@@ -11,6 +11,9 @@
 use std::hint::black_box;
 use std::ops::Range;
 
+#[path = "../../../harness-ct/heap.rs"]
+mod heap;
+
 type Bufs = [Vec<u8>];
 
 /// One public call: its inputs, which bytes of them are secret, and the
@@ -156,6 +159,7 @@ fn left_by(f: &mut dyn FnMut(), copy: &mut [u8]) {
     let top = black_box(&here as *const u8 as usize) - PAD;
     paint();
     deeper(f);
+    if heap::instead(copy) { return }
     // Dead stack of this thread, painted above; nothing between runs there.
     unsafe { std::ptr::copy_nonoverlapping((top - AREA + PAD) as *const u8, copy.as_mut_ptr(), copy.len()) };
 }
@@ -191,6 +195,7 @@ fn residue() {
         assert_eq!(find(&copy, &known).0 == 0, wiped);
     }
     println!("\n| operation | secret | Blood: whole copies / longest run / bytes in all | Rust |\n|---|---|---|---|");
+    heap::start();
     for op in port::ops() {
         let got = ["blood", "rust"].map(|side| {
             // Twice: the first call of a thread sets things up.

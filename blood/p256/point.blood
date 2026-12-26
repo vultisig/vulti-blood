@@ -412,7 +412,31 @@ pub fn secret_of(b: [u8]) -> [u64; 4] fails { Error } {
 /// .to_affine().x()`, quick.rs, seal.rs): the x-coordinate of secret × peer,
 /// BYTES bytes into `out`, which the caller wipes. `secret` is BYTES
 /// big-endian bytes in 1..n-1; `peer` a SEC1 public key.
+///
+/// All of it runs in `ecdh_frame`, never in a caller's frame, and the stack that
+/// used is then written over: the coordinate stays there where no wipe reaches it,
+/// and what is copied later without having been set can take it along (as signing,
+/// decision 14).
+@inline(never)
 pub fn ecdh(secret: [u8], peer: [u8], mut out: [u8]) fails { Error } {
+    let bad: Option<Error> = try { ecdh_frame(secret, peer, mut out)?; .None } catch { e => .Some(e) }
+    if clear_ecdh() != 0 { fail .BadPoint }
+    let .Some(e) = bad else { return }
+    fail e
+}
+
+/// Writes over the stack that `ecdh_frame` used, and gives 0, which must be used
+/// (ecdsa.blood, `clear_below`). As deep as it goes (`vct stack`); to be measured
+/// again after a change.
+@inline(never)
+fn clear_ecdh() -> u64 {
+    let a: [u64; 640] = [0; 640]
+    std.mem.volatile_zero_slice(mut a)
+    a[639].black_box()
+}
+
+@inline(never)
+fn ecdh_frame(secret: [u8], peer: [u8], mut out: [u8]) fails { Error } {
     if out.len() < BYTES { fail .Room }
     let k: [u64; 4] = [0; 4]
     defer std.mem.volatile_zero_slice(mut k)

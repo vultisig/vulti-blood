@@ -14,6 +14,9 @@
 use std::hint::black_box;
 use vsh_shares::*;
 
+#[path = "../../../harness-ct/heap.rs"]
+mod heap;
+
 const M: [u8; 3] = [1, 2, 3];
 const X: &[u8] = b"context";
 const OPS: [&str; 6] = ["random_scalar", "dkg_deal", "dkg_finalize", "reshare_deal", "reshare_finalize", "key_share_json"];
@@ -146,6 +149,7 @@ fn left_by(f: &mut dyn FnMut(), copy: &mut [u8]) {
     let top = black_box(&here as *const u8 as usize) - PAD;
     paint();
     deeper(f);
+    if heap::instead(copy) { return }
     // Dead stack of this thread, painted above; nothing between runs there.
     unsafe { std::ptr::copy_nonoverlapping((top - AREA + PAD) as *const u8, copy.as_mut_ptr(), copy.len()) };
 }
@@ -283,6 +287,7 @@ fn residue() {
     assert_eq!(words52(&[0xff; 32])[24..], [&[0xff; 6][..], &[0x0f, 0], &[0xff; 6], &[0, 0]].concat());
     println!("\n{CASES} sets of secrets; a-b: the fewest and the most seen.\n");
     println!("| operation | secret | its bytes | Blood: whole copies | longest run | different bytes | Rust: whole copies | longest run | different bytes |\n|---|---|---|---|---|---|---|---|---|");
+    heap::start();
     for op in OPS.iter().flat_map(|o| [384, 256, 25519].map(|c| format!("{o}-{c}"))) {
         // By secret, then side: the least and the most of each count.
         let mut rows: Vec<(String, usize, [[(usize, usize); 3]; 2])> = vec![];

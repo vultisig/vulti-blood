@@ -19,6 +19,9 @@
 use std::hint::black_box;
 use vun_unlock::*;
 
+#[path = "../../../harness-ct/heap.rs"]
+mod heap;
+
 const OPS: [&str; 3] = ["partial_unlock-384", "partial_unlock-256", "partial_unlock-25519"];
 
 struct One { c: i64, random: Vec<u8>, nonce: Vec<u8>, share: Vec<u8>, ephemeral: Vec<u8> }
@@ -131,6 +134,7 @@ fn left_by(f: &mut dyn FnMut(), copy: &mut [u8]) {
     let top = black_box(&here as *const u8 as usize) - PAD;
     paint();
     deeper(f);
+    if heap::instead(copy) { return }
     // Dead stack of this thread, painted above; nothing between runs there.
     unsafe { std::ptr::copy_nonoverlapping((top - AREA + PAD) as *const u8, copy.as_mut_ptr(), copy.len()) };
 }
@@ -237,6 +241,7 @@ fn residue() {
     assert_eq!(words52(&[0xff; 32])[24..], [&[0xff; 6][..], &[0x0f, 0], &[0xff; 6], &[0, 0]].concat());
     println!("\n{CASES} sets of secrets; a-b: the fewest and the most seen.\n");
     println!("| operation | secret | its bytes | Blood: whole copies | longest run | different bytes | Rust: whole copies | longest run | different bytes |\n|---|---|---|---|---|---|---|---|---|");
+    heap::start();
     for op in OPS {
         // By secret, then side: the least and the most of each count.
         let mut rows: Vec<(String, usize, [[(usize, usize); 3]; 2])> = vec![];

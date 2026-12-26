@@ -15,6 +15,9 @@ use sha2::{Digest, Sha256};
 use std::hint::black_box;
 use vk3_vault3::*;
 
+#[path = "../../../harness-ct/heap.rs"]
+mod heap;
+
 const OPS: [&str; 5] = ["from_m", "random", "decoy", "wrap", "unwrap"];
 
 /// Everything the operations take, and the secrets they are made of.
@@ -134,6 +137,7 @@ fn left_by(f: &mut dyn FnMut(), copy: &mut [u8]) {
     let top = black_box(&here as *const u8 as usize) - PAD;
     paint();
     deeper(f);
+    if heap::instead(copy) { return }
     // Dead stack of this thread, painted above; nothing between runs there.
     unsafe { std::ptr::copy_nonoverlapping((top - AREA + PAD) as *const u8, copy.as_mut_ptr(), copy.len()) };
 }
@@ -274,6 +278,7 @@ fn residue() {
     }
     println!("\n| operation | secret | Blood: whole copies / words; longest run, different bytes (runs of 8 or more) | Rust: the same |\n|---|---|---|---|");
     let (mut deep, mut below, mut depths) = (vec![], vec![], vec![]);
+    heap::start();
     for op in OPS {
         let secrets = secrets_of(op, &c);
         let got: Vec<Vec<(usize, usize, usize, usize)>> = ["blood", "rust"]

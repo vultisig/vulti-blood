@@ -16,6 +16,7 @@ COPIES = {
     # The stack below signing is not written over, as the compiler drops the call
     # of a wipe that gives nothing: for `residue.sh`, not check.sh.
     "p256-frame-kept": ("p256", "ecdsa.blood", [("    if clear_below() != 0 { fail .BadScalar }\n", "    clear_below()\n"), ("fn clear_below() -> u64 {", "fn clear_below() {"), ("    a[639].black_box()\n", "")], "libvp_p256.a"),
+    "p256-ecdh-frame-kept": ("p256", "point.blood", [("    if clear_ecdh() != 0 { fail .BadPoint }\n", "    clear_ecdh()\n"), ("fn clear_ecdh() -> u64 {", "fn clear_ecdh() {"), ("    a[639].black_box()\n", "")], "libvp_p256.a"),
     "frost-frame-kept": ("frost", "frost.blood", [("    if clear_below() != 0 { fail .BadScalar }\n", "    clear_below()\n"), ("fn clear_below() -> u64 {", "fn clear_below() {"), ("    a[1279].black_box()\n", "")], "libvf_frost.a"),
     "frost-table-index": ("frost", "edwards.blood", [("    for j in 0..8 {\n        let m = 0 - std.crypto.ct_is_zero_u64(n ^ (j + 1))\n        yp", "    for _ in 0..1 {\n        let j = (n - 1) & 7\n        let m = none ^ 0xffffffffffffffff\n        yp")], "libvf_frost.a"),
     # Carries and signs that the optimiser made branches of, before they were

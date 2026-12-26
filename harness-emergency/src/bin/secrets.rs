@@ -15,6 +15,9 @@ use std::hint::black_box;
 use vem_emergency::gen::*;
 use vem_emergency::*;
 
+#[path = "../../../harness-ct/heap.rs"]
+mod heap;
+
 const OPS: [&str; 7] = ["hidden_random", "hidden_seal", "hidden_open", "hidden_share_for", "restore_pair", "open", "decoy_key"];
 const PASS: &[u8] = b"correct horse battery staple";
 
@@ -145,6 +148,7 @@ fn left_by(f: &mut dyn FnMut(), copy: &mut [u8]) {
     let top = black_box(&here as *const u8 as usize) - PAD;
     paint();
     deeper(f);
+    if heap::instead(copy) { return }
     // Dead stack of this thread, painted above; nothing between runs there.
     unsafe { std::ptr::copy_nonoverlapping((top - AREA + PAD) as *const u8, copy.as_mut_ptr(), copy.len()) };
 }
@@ -264,6 +268,7 @@ fn residue() {
     println!("\n{CASES} sets of secrets; a-b: the fewest and the most seen.\n");
     println!("| Operation | Secret | its bytes | Blood: whole copies | longest run | different bytes | Rust: whole copies | longest run | different bytes |\n|---|---|--:|--:|--:|--:|--:|--:|--:|");
     let mut none = vec![];
+    heap::start();
     for op in OPS {
         let mut rows: Vec<(String, usize, [[(usize, usize); 3]; 2])> = vec![];
         for n in 0..CASES {
