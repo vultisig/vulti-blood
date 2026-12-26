@@ -55,7 +55,7 @@ broke dot-of-its-own       pkg/ui/routing/reveal.blood 's/        w\.slab\.v\.de
 broke stale-change        $S 's/rev != b\.cells\[i\]\.line\.rev/rev > b.cells[i].line.rev/' $T
 broke height-tells-rows    pkg/ui/view.blood 's/    push_extra_mark\(mut v, ui\.engine\.MARK_IN_VIEW[^\n]*\n//' $T
 broke gone-when-scrolled   pkg/ui/a11y.blood 's/    ui\.Rect\.new\(area\.x, area\.y, area\.w, std\.num\.min<f32>\(area\.h, row_h\)\)/    let _ = row_h\n    seen/' $T
-broke always-spoken        pkg/ui/view.blood 's/value_len: if spoken \{ t\.len\(\)\.to_u32\(\) \} else \{ 0u32 \}\n    \}\n\}\n\nfn secret_editor/value_len: t.len().to_u32()\n    }\n}\n\nfn secret_editor/' $T
+broke always-spoken        pkg/ui/view.blood 's/(value_at: f\.secret_at, value_len: )if spoken \{ t\.len\(\)\.to_u32\(\) \} else \{ 0u32 \}(\n    \}\n(?:    v\.no_tab_stop\(\)\n)?\}\n\nfn secret_editor)/$1t.len().to_u32()$2/' $T
 broke lines-can-be-typed   pkg/ui/view.blood 's/f\.read_only = read_only \|\| /let _ = read_only\n    f.read_only = /' $T
 # The Mac shell's event pump, run by linux.sh keys.
 keys() { # name, file, perl expression
