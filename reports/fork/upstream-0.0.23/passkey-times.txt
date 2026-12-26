@@ -1,0 +1,96 @@
+1 22 | create | 0.7 µs | 41.3 µs | 0.02 |
+1 22 | read and write its JSON | 0.9 µs | 1.1 µs | 0.85 |
+1 22 | assert (sign in) | 24.9 µs | 80.7 µs | 0.31 |
+1 22 | folds, 100 logins | 56.8 µs | 63.4 µs | 0.90 |
+1 23 | create | 0.8 µs | 41.0 µs | 0.02 |
+1 23 | read and write its JSON | 1.1 µs | 1.1 µs | 1.00 |
+1 23 | assert (sign in) | 26.9 µs | 87.3 µs | 0.31 |
+1 23 | folds, 100 logins | 60.5 µs | 69.8 µs | 0.87 |
+1 dev | create | 0.7 µs | 41.2 µs | 0.02 |
+1 dev | read and write its JSON | 0.9 µs | 1.1 µs | 0.84 |
+1 dev | assert (sign in) | 26.9 µs | 88.2 µs | 0.30 |
+1 dev | folds, 100 logins | 61.9 µs | 70.3 µs | 0.88 |
+1 f23 | create | 0.6 µs | 38.3 µs | 0.02 |
+1 f23 | read and write its JSON | 0.9 µs | 1.0 µs | 0.86 |
+1 f23 | assert (sign in) | 25.4 µs | 81.7 µs | 0.31 |
+1 f23 | folds, 100 logins | 55.6 µs | 65.4 µs | 0.85 |
+2 22 | create | 0.7 µs | 37.1 µs | 0.02 |
+2 22 | read and write its JSON | 0.8 µs | 1.0 µs | 0.84 |
+2 22 | assert (sign in) | 23.7 µs | 77.6 µs | 0.31 |
+2 22 | folds, 100 logins | 57.0 µs | 65.1 µs | 0.88 |
+2 23 | create | 0.8 µs | 41.2 µs | 0.02 |
+2 23 | read and write its JSON | 1.1 µs | 1.1 µs | 1.00 |
+2 23 | assert (sign in) | 27.0 µs | 87.0 µs | 0.31 |
+2 23 | folds, 100 logins | 60.9 µs | 69.5 µs | 0.88 |
+2 dev | create | 0.6 µs | 37.8 µs | 0.02 |
+2 dev | read and write its JSON | 0.9 µs | 1.0 µs | 0.86 |
+2 dev | assert (sign in) | 24.3 µs | 79.8 µs | 0.30 |
+2 dev | folds, 100 logins | 54.6 µs | 62.7 µs | 0.87 |
+2 f23 | create | 0.7 µs | 41.6 µs | 0.02 |
+2 f23 | read and write its JSON | 1.0 µs | 1.1 µs | 0.87 |
+2 f23 | assert (sign in) | 26.7 µs | 87.0 µs | 0.31 |
+2 f23 | folds, 100 logins | 59.1 µs | 70.0 µs | 0.84 |
+3 22 | create | 0.7 µs | 39.2 µs | 0.02 |
+3 22 | read and write its JSON | 0.8 µs | 1.0 µs | 0.86 |
+3 22 | assert (sign in) | 25.1 µs | 81.9 µs | 0.31 |
+3 22 | folds, 100 logins | 55.6 µs | 63.7 µs | 0.87 |
+3 23 | create | 1.2 µs | 70.1 µs | 0.02 |
+3 23 | read and write its JSON | 1.8 µs | 1.7 µs | 1.09 |
+3 23 | assert (sign in) | 46.0 µs | 151.5 µs | 0.30 |
+3 23 | folds, 100 logins | 100.3 µs | 102.6 µs | 0.98 |
+3 dev | create | 0.8 µs | 42.2 µs | 0.02 |
+3 dev | read and write its JSON | 0.9 µs | 1.1 µs | 0.83 |
+3 dev | assert (sign in) | 26.5 µs | 87.1 µs | 0.30 |
+3 dev | folds, 100 logins | 62.4 µs | 69.0 µs | 0.90 |
+3 f23 | create | 0.7 µs | 40.7 µs | 0.02 |
+3 f23 | read and write its JSON | 1.0 µs | 1.1 µs | 0.86 |
+3 f23 | assert (sign in) | 26.7 µs | 87.0 µs | 0.31 |
+3 f23 | folds, 100 logins | 58.9 µs | 69.7 µs | 0.85 |
+4 22 | create | 0.7 µs | 40.9 µs | 0.02 |
+4 22 | read and write its JSON | 0.9 µs | 1.0 µs | 0.86 |
+4 22 | assert (sign in) | 25.3 µs | 82.0 µs | 0.31 |
+4 22 | folds, 100 logins | 58.4 µs | 66.7 µs | 0.88 |
+4 23 | create | 0.8 µs | 41.3 µs | 0.02 |
+4 23 | read and write its JSON | 1.1 µs | 1.1 µs | 0.99 |
+4 23 | assert (sign in) | 26.9 µs | 87.4 µs | 0.31 |
+4 23 | folds, 100 logins | 60.3 µs | 68.9 µs | 0.88 |
+4 dev | create | 0.6 µs | 38.4 µs | 0.02 |
+4 dev | read and write its JSON | 0.9 µs | 1.1 µs | 0.84 |
+4 dev | assert (sign in) | 28.1 µs | 95.0 µs | 0.30 |
+4 dev | folds, 100 logins | 62.5 µs | 69.6 µs | 0.90 |
+4 f23 | create | 0.7 µs | 41.2 µs | 0.02 |
+4 f23 | read and write its JSON | 0.9 µs | 1.1 µs | 0.87 |
+4 f23 | assert (sign in) | 27.1 µs | 87.0 µs | 0.31 |
+4 f23 | folds, 100 logins | 59.0 µs | 69.9 µs | 0.84 |
+5 22 | create | 1.2 µs | 69.0 µs | 0.02 |
+5 22 | read and write its JSON | 0.9 µs | 1.1 µs | 0.85 |
+5 22 | assert (sign in) | 26.8 µs | 87.5 µs | 0.31 |
+5 22 | folds, 100 logins | 61.9 µs | 70.8 µs | 0.87 |
+5 23 | create | 0.8 µs | 40.9 µs | 0.02 |
+5 23 | read and write its JSON | 1.1 µs | 1.1 µs | 1.01 |
+5 23 | assert (sign in) | 21.1 µs | 68.1 µs | 0.31 |
+5 23 | folds, 100 logins | 47.7 µs | 55.6 µs | 0.86 |
+5 dev | create | 0.7 µs | 40.9 µs | 0.02 |
+5 dev | read and write its JSON | 0.9 µs | 1.1 µs | 0.83 |
+5 dev | assert (sign in) | 25.8 µs | 85.1 µs | 0.30 |
+5 dev | folds, 100 logins | 61.7 µs | 69.7 µs | 0.89 |
+5 f23 | create | 0.6 µs | 34.1 µs | 0.02 |
+5 f23 | read and write its JSON | 0.8 µs | 0.9 µs | 0.87 |
+5 f23 | assert (sign in) | 21.8 µs | 69.9 µs | 0.31 |
+5 f23 | folds, 100 logins | 48.3 µs | 57.6 µs | 0.84 |
+6 22 | create | 0.7 µs | 41.2 µs | 0.02 |
+6 22 | read and write its JSON | 1.0 µs | 1.2 µs | 0.81 |
+6 22 | assert (sign in) | 26.6 µs | 87.3 µs | 0.30 |
+6 22 | folds, 100 logins | 62.1 µs | 69.6 µs | 0.89 |
+6 23 | create | 0.8 µs | 40.7 µs | 0.02 |
+6 23 | read and write its JSON | 1.1 µs | 1.1 µs | 0.99 |
+6 23 | assert (sign in) | 27.6 µs | 87.2 µs | 0.32 |
+6 23 | folds, 100 logins | 61.1 µs | 69.5 µs | 0.88 |
+6 dev | create | 0.7 µs | 41.4 µs | 0.02 |
+6 dev | read and write its JSON | 0.9 µs | 1.0 µs | 0.86 |
+6 dev | assert (sign in) | 22.0 µs | 74.9 µs | 0.29 |
+6 dev | folds, 100 logins | 50.4 µs | 57.9 µs | 0.87 |
+6 f23 | create | 0.7 µs | 41.4 µs | 0.02 |
+6 f23 | read and write its JSON | 0.9 µs | 1.1 µs | 0.86 |
+6 f23 | assert (sign in) | 27.1 µs | 87.0 µs | 0.31 |
+6 f23 | folds, 100 logins | 59.0 µs | 69.9 µs | 0.84 |

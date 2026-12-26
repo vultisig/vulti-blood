@@ -8,7 +8,7 @@ Nothing was sent upstream. Scripts, raw output and corrections to them: `upstrea
 | Step | |
 |---|---|
 | 1. Get and build 0.0.23 | done |
-| 2. Gap list | done but for two inlining rows, marked **open** |
+| 2. Gap list | done |
 | 3. Move the fork | merged and built, probes pass. **Its tests and the compiler's suite have not been run; not pushed** |
 | 4. Ports | stock 0.0.23, built-in back end: 7 primitives, 0 mismatches. clang, the fork, the other ports, speed, residue, constant time, arm64: **not run** |
 | 5. Adopting upstream's own | Swift generator: `upstream-0.0.23/blood-swift.md`. The rest: not written |
@@ -16,7 +16,7 @@ Nothing was sent upstream. Scripts, raw output and corrections to them: `upstrea
 ## Answer so far
 
 **Upstream does not yet meet our requirements, and has not moved towards them since 0.0.22.** Neither v0.0.23 nor dev HEAD covers any of the
-fork's eight branches, but for part of one that dev is said to fix. So the whole fork moves, and nothing of ours can be dropped yet.
+fork's eight branches in full; dev covers half of one (row 8). So the whole fork moves, and that half can go at the next release.
 
 ## The compilers
 
@@ -48,10 +48,22 @@ Apple floor is 17.4; `mut` arguments that are expressions are refused (none in t
 | 5 | `no-mask-branches` | no: 2 and 4 jumps where 1 and 3 are honest | no, the same | stays |
 | 6 | `emit-ir`: optimised listing of a library | no: refused. 6f000bc5 on dev only drops the need for clang | no | stays |
 | 7 | `staticlib`: Windows; no `llvm-ar` needed | no: refused; starts `llvm-ar` | no | stays. Android: we allow it, not built here (no NDK). Intel Mac: neither |
-| 8 | `inline-copies`, fault 1: tiny helpers starved | **open.** By its message 0.0.23 has the fault | **open.** de04d7f0 says it is fixed | drop at the next release if the speed run agrees |
-| 9 | `inline-copies`, fault 2: chains cut | **open** | **open**; e202456b follows chains for std's archive only (read) | stays unless the run says otherwise |
+| 8 | `inline-copies`, fault 1: tiny helpers starved | no: it has the fault (0.0.22 did not) | **yes**, by speed; de04d7f0 is the commit that says so | drop ours when a release has it |
+| 9 | `inline-copies`, fault 2: chains cut | no: our test of it fails there | no: the same; it passes on the moved fork | stays |
 | 10 | `BLOOD_RELEASE_CC=libllvm` for a shared library | no: ignored | no | stays |
 | 11 | a warning for unmarked functions under `@scrub` | no (needs 2) | no | stays |
+
+Row 8, timed on passkey, whose JSON showed the fault: static archives, built-in back end, 6 rounds taking turns, my other work paused,
+the Rust with LTO. Blood's time over Rust's, median (range):
+
+| | 0.0.22 | 0.0.23 | dev | moved fork |
+|---|---|---|---|---|
+| read and write its JSON | 0.85 (0.81-0.86) | **1.00 (0.99-1.09)** | 0.84 (0.83-0.86) | 0.87 (0.86-0.87) |
+| folds, 100 logins | 0.88 | 0.88 (0.86-0.98) | 0.89 | 0.84 |
+| assert | 0.31 | 0.31 | 0.30 | 0.31 |
+
+So **stock 0.0.23 puts passkey's JSON on the bar of decision 13**: two of six rounds were over 1.00 (1.01 and 1.09), two at it, two under. dev as a whole was timed, not de04d7f0
+alone.
 
 Workarounds in the ports and harnesses:
 
