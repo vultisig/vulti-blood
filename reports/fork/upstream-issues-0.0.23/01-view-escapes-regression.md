@@ -66,8 +66,8 @@ error: 1 definition(s) refused
 ```
 
 Any one of these makes it accepted: `Doc { src: Vec<u8> }` in place of `[u8]`; the match outside the loop; the loop body in a function of its own.
-It starts with 5f749a02 (#868, for #789): a compiler built from its parent accepts the program, one built from the commit refuses it. #5039 reported the same class of
-regression; its fix 6807d242 took back the call-returned case and kept indexed places. Here the match is on `m[0]`.
+It starts with 5f749a02 (#868, for #789): a compiler built from its parent accepts this program, one built from the commit refuses it. 6807d242 (#5236) took back the
+call-returned case and kept indexed places; here the match is on `m[0]`. It is still refused at v0.0.23 and on dev at 76481469.
 
 **Kind**
 - Rejected code that should be accepted, or a misleading diagnostic

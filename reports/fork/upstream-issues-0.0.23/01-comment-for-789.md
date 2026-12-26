@@ -1,4 +1,4 @@
-(A comment for issue 789, in place of 01-view-escapes-regression.md. Choose one, not both.)
+NOT USED: 01 goes as a new issue, 01-view-escapes-regression.md. Do not post this one.
 
 The change for this issue has a side effect: code that 0.0.22 accepts is refused with `view_escapes` since. The program below returns nothing borrowed;
 `count` gives a `u64`. 0.0.22 accepts it; 0.0.23 (f3fc22cb) and dev at 76481469 refuse it, on Linux x86_64. 
