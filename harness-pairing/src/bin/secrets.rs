@@ -180,6 +180,24 @@ fn child(side: &str, op: &str, len: usize) {
         let (first, second) = rest[4..].split_at(n);
         let mut me = who(keys);
         match (side, op) {
+            // Only the first step of each: an app waits for the other device here.
+            ("blood", "offer") => wipe(&mut blood::new(1, &me, &random[..80]).0.unwrap()),
+            ("rust", "offer") => drop(rust::new(1, &me, &random[..80]).0.unwrap()),
+            ("blood", "answer") => wipe(&mut blood::respond(offer, &me, &NONE, random).0.unwrap()),
+            ("rust", "answer") => drop(rust::respond(offer, &me, &NONE, random).0.unwrap()),
+            // The answer's tag is wrong: it ends right after the ECDH.
+            ("blood" | "rust", "refused") => {
+                let mut bad = first.to_vec();
+                bad[33 + 49 + 1184 + 1952 + 5] ^= 1;
+                if side == "blood" {
+                    let mut i = blood::new(1, &me, &random[..80]).0.unwrap();
+                    assert!(blood::finish(&i, &me, &bad, &NONE, &random[80..]).0.is_err());
+                    wipe(&mut i);
+                } else {
+                    let i = rust::new(1, &me, &random[..80]).0.unwrap();
+                    assert!(rust::finish(i, &me, &bad, &NONE, &random[80..]).0.is_err());
+                }
+            }
             ("blood", "initiator") => {
                 let mut i = blood::new(1, &me, &random[..80]).0.unwrap();
                 let mut f = blood::finish(&i, &me, first, &NONE, &random[80..]).0.unwrap();
@@ -261,7 +279,8 @@ fn scan(pid: u32, forms: &[(String, Vec<u8>)]) -> Vec<Line> {
 fn residue() {
     use p384::elliptic_curve::ff::PrimeField;
     let me = std::env::current_exe().unwrap();
-    for op in ["initiator", "responder"] {
+    for op in ["offer", "initiator", "refused", "answer", "responder"] {
+        let asks = op != "answer" && op != "responder";
         for side in ["none", "kept", "blood", "rust"] {
             let mut lines: std::collections::BTreeMap<Line, u64> = Default::default();
             const RUNS: u64 = 3;
@@ -272,10 +291,10 @@ fn residue() {
                 let (response, _) = two(&blood::respond(offer, &c.b, &NONE, &c.r2).0.unwrap());
                 let (finish, _) = two(&blood::finish(&init, &c.a, &response, &NONE, &c.r3).0.unwrap());
                 let scalar = |b: &[u8]| p384::Scalar::from_repr(b.try_into().unwrap()).unwrap();
-                let (k, mine) = (scalar(&c.r1[..48]), scalar(if op == "initiator" { &c.r1[..48] } else { &c.r2[..48] }));
+                let (k, mine) = (scalar(&c.r1[..48]), scalar(if asks { &c.r1[..48] } else { &c.r2[..48] }));
                 let mont = (0..384).fold(mine, |a, _| a + a);
                 let limbs = |s: &p384::Scalar| s.to_repr().iter().rev().copied().collect::<Vec<u8>>();
-                let who = if op == "initiator" { &c.a } else { &c.b };
+                let who = if asks { &c.a } else { &c.b };
                 // The device's P-256 key, which signs (here in the test identity).
                 let d = p256::Scalar::from_repr(who.ec.into()).unwrap();
                 let turned = |s: &p256::Scalar| s.to_repr().iter().rev().copied().collect::<Vec<u8>>();
@@ -290,11 +309,11 @@ fn residue() {
                     // The secret K of its expanded key, after the public rho.
                     ("ML-DSA key's K".into(), blood::identity(3, who, &[]).unwrap()[32..64].to_vec()),
                 ];
-                if op == "initiator" { forms.push(("KEM randomness".into(), c.r3[..32].to_vec())) } else { forms.push(("KEM seed".into(), c.r2[48..112].to_vec())) }
+                if asks { forms.push(("KEM randomness".into(), c.r3[..32].to_vec())) } else { forms.push(("KEM seed".into(), c.r2[48..112].to_vec())) }
                 forms.extend(forge::secrets(&k, offer, &response, &finish, &c.r2[48..112]).into_iter().map(|(n, b)| (n.to_owned(), b)));
                 let x = forms.iter().find(|(n, _)| n == "ECDH x").unwrap().1.iter().rev().copied().collect();
                 forms.push(("ECDH x, limbs".into(), x));
-                let random = if op == "initiator" { [&c.r1[..], &c.r3].concat() } else { c.r2.clone() };
+                let random = if asks { [&c.r1[..], &c.r3].concat() } else { c.r2.clone() };
                 let given = [&who.ec[..], &who.seed, &random, offer, &(response.len() as u32).to_le_bytes(), &response, &finish].concat();
                 let mut p = std::process::Command::new(&me)
                     .args(["child", side, op, &given.len().to_string()])

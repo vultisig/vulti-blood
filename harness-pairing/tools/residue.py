@@ -7,7 +7,7 @@ import re, subprocess, sys
 said = subprocess.run([sys.argv[1], "residue"], capture_output=True, text=True, check=True).stdout
 parts = dict(re.findall(r"^(\w+, \w+):(.*(?:\n    .*)*)", said, re.M))
 bad = 0
-for side in ["initiator", "responder"]:
+for side in ["offer", "initiator", "refused", "answer", "responder"]:
     assert "nothing found" in parts[f"{side}, none"], "the harness itself leaves something"
     assert "places" in parts[f"{side}, kept"], "the search finds nothing where something is"
     left = parts[f"{side}, blood"].strip()

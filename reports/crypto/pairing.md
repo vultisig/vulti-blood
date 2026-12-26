@@ -230,6 +230,8 @@ app's stays in its hardware.
   nor its last change (the key not returned, signing in its own frame) altered what
   is left of it; which statement leaves the two copies was not traced. Who has it and the recorded traffic still
   lacks the KEM's secret and the QR's.
+- **2026-12-26: wiped (decision 14).** The scalar is bytes in a block, and a `Scalar` only inside two calls whose stack is then written over. The search now also stops after each first step and after an answer refused for its tag; it finds nothing on the Blood side in any of the five, and
+  `tools/residue.py` fails if it does. With the writing over taken out, the refused answer leaves ECDH x whole, and that copy fails.
 - Not searched: registers (`passkey-scrub.md` found secrets there in
   passkey); what a refused handshake or a trap leaves; the nonce and other
   values made while signing.
