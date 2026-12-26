@@ -85,33 +85,40 @@ pub fn State.log(mut s: State) -> bool {
 
 fn least(a: f64, b: f64) -> f64 { if b < a { b } else { a } }
 
-fn current() -> State needs { app.host.Host } {
-    let now = (std.num.parse_u64(app.host.Host.now(.Boot).text()) ?? 0).to_f64() / 1000000000.0
-    State.of(read(app.host.Host.now(.Item { account: ACCOUNT }).text()), now)
+/// None: the clock or the keychain did not answer.
+fn current() -> Option<State> needs { app.host.Host } {
+    let clock = app.host.Host.now(.Boot)
+    let kept = app.host.Host.now(.Item { account: ACCOUNT })
+    if clock is .Failed || kept is .Failed { return .None }
+    let now = (std.num.parse_u64(clock.text()) ?? 0).to_f64() / 1000000000.0
+    .Some(State.of(read(kept.text()), now))
 }
 
-fn store(s: State) needs { app.host.Host } { let _ = app.host.Host.now(.SetItem { account: ACCOUNT, text: s.json() }) }
+/// False: it was not kept.
+fn store(s: State) -> bool needs { app.host.Host } { !(app.host.Host.now(.SetItem { account: ACCOUNT, text: s.json() }) is .Failed) }
+
+/// What is said when the state cannot be read or kept: a minute, and it is asked again then.
+/// **Stricter than the Swift**, which takes such a state for a full one: then nothing would limit the lookups.
+const UNKNOWN: u64 = 60
 
 /// Before the user check: the seconds to wait, or 0. Kept, so that a restart cannot be used to refill.
 pub fn check() -> u64 needs { app.host.Host } {
-    let s = current()
-    store(s)
+    let .Some(s) = current() else { return UNKNOWN }
+    if !store(s) { return UNKNOWN }
     s.wait()
 }
 
 /// After a refusal: whether to record it ("get_refused").
 pub fn should_log_refusal() -> bool needs { app.host.Host } {
-    let s = current()
-    let yes = s.log()
-    if yes { store(s) }
-    yes
+    let .Some(s) = current() else { return false }
+    s.log() && store(s)
 }
 
 /// After a lookup that ran: it found something, or nothing. One that failed or was cancelled counts as neither.
 pub fn record(found: bool) needs { app.host.Host } {
-    let s = current()
+    let .Some(s) = current() else { return }
     s.use_one(found)
-    store(s)
+    let _ = store(s)
 }
 
 /// `GetThrottled.errorDescription`

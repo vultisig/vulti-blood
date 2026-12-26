@@ -52,6 +52,7 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     if e.item is .Some(it) { draw_item(s, mut v, e, it, c); return }
     if e.file is .Some(f) { draw_file(s, mut v, e, f, c); return }
     over(s, mut v, app.listing.site_name(e.host), c, { mut v =>
+        if (e.passkey.is_none() || !e.password.is_empty()) && site_url(e).is_some() { app.look.icon(mut v, "site", s.t("Open site"), "safari", c.primary, .OpenSite) }
         if e.passkey.is_none() { say_button(s, mut v, "edit", "Edit", .Link, true, c, .EditEntry) }
     }) { mut v =>
         if e.retired_at > 0 {

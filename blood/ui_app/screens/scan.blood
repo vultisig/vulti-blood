@@ -37,7 +37,7 @@ const PICTURE_MOST: u64 = 67108864
 fn App.scan_wanted(s: App, what: Scan, turn: u64) -> bool { turn == s.items.scan_turn && s.scans(what) }
 
 /// The picture: what is in it is asked of the system.
-fn picture_chosen(mut s: App, what: Scan, turn: u64, move a: ui_shell.jobs.Answer) {
+fn picture_chosen(mut s: App, what: Scan, turn: u64, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
     if !s.scan_wanted(what, turn) { if turn == s.items.scan_turn { s.items.scanning = false }; app.host.wipe(move a); return }
     match move a {
         .File { bytes, .. } => {
@@ -60,7 +60,7 @@ fn App.unread(mut s: App, what: Scan) {
     }
 }
 
-fn scanned(mut s: App, what: Scan, turn: u64, move a: ui_shell.jobs.Answer) {
+fn scanned(mut s: App, what: Scan, turn: u64, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
     if !s.scan_wanted(what, turn) { if turn == s.items.scan_turn { s.items.scanning = false }; app.host.wipe(move a); return }
     s.items.scanning = false
     match move a {

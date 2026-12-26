@@ -178,6 +178,8 @@ pub struct State {
     /// The generator's choice as it is kept on this Mac, once read.
     style_read: bool = false
     style: genpass.PasswordStyle = genpass.PasswordStyle {}
+    /// Its question (`App.unask`).
+    look_ask: u64 = 0
 }
 
 /// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.

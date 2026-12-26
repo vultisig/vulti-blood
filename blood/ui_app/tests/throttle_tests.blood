@@ -2,14 +2,16 @@
 namespace app.throttle_tests
 
 /// A keychain and a clock of a test's own.
-struct Bench { items: std.Map<str, str>, boot: f64 = 0.0, checks: u64 = 0 }
+struct Bench { fails: str = "", items: std.Map<str, str>, boot: f64 = 0.0, checks: u64 = 0 }
 
 layer Mine(b: std.sync.Shared<std.sync.Mutex<Bench>>): app.host.Host {
     fn start(move job: ui_shell.jobs.Job) -> u64 { let j = move job; app.host.spent(move j); 0 }
     fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
     fn leave(_ticket: u64) { }
+    fn end(move _a: ui_shell.jobs.Answer) { }
     fn now(ask: app.host.Now) -> app.host.Said {
         std.sync.Shared.with_mutex<Bench, app.host.Said>(b, |mut x: Bench| -> app.host.Said {
+            if (x.fails == "clock" && ask is .Boot) || (x.fails == "read" && ask is .Item { .. }) || (x.fails == "write" && ask is .SetItem { .. }) { return .Failed }
             match ask {
                 .Boot => .Text { text: "${(x.boot * 1000000000.0).to_u64()}" }
                 .Item { account } => if x.items.get_cloned(account) is .Some(t) { .Text { text: t } } else { .No }
@@ -18,6 +20,23 @@ layer Mine(b: std.sync.Shared<std.sync.Mutex<Bench>>): app.host.Host {
             }
         })
     }
+}
+
+test "throttle: a clock or a keychain that does not answer refuses, and answers again as it was" {
+    let b = std.sync.Shared.new_mutex<Bench>(Bench { items: std.Map.new(), boot: 1000.0 })
+    provide { Mine(b) } {
+        app.throttle.record(false)
+        for what in ["clock", "read", "write"] {
+            std.sync.Shared.with_mutex<Bench, ()>(b, |mut x: Bench| { x.fails = what.clone() })
+            assert app.throttle.check() == 60 && (what == "write" || !app.throttle.should_log_refusal())
+            std.sync.Shared.with_mutex<Bench, ()>(b, |mut x: Bench| { x.fails = "" })
+            assert app.throttle.check() == 0
+        }
+        // The one miss is still counted: four more, then none.
+        for _ in 0..4 { assert app.throttle.check() == 0; app.throttle.record(false) }
+        assert app.throttle.check() == 600
+    }
+    std.sync.Shared.release_mutex<Bench>(move b)
 }
 
 fn to(b: std.sync.Shared<std.sync.Mutex<Bench>>, at: f64) { std.sync.Shared.with_mutex<Bench, ()>(b, |mut x: Bench| { x.boot = at }) }

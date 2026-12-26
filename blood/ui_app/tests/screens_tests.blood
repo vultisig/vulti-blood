@@ -204,6 +204,8 @@ test "a login's page masks its password until it is revealed; Edit fills the for
             assert w.press("Copy password") == "" && holds(w.s.clip, SECRET) && w.s.todo.is_empty()
             assert w.press("Copy username") == "" && w.s.todo.len() == 1
             w.s.todo = []
+            assert w.press("Open site") == "" && w.s.todo.len() == 1 && w.s.todo[0] is .OpenSite { .. }
+            w.s.todo = []
             assert w.press("Edit") == ""
             let u = seen(mut w)
             assert u.contains("AXTextField Site") && has(u, "AXTextField Password") && !u.contains(SECRET) && has(u, "AXButton Save")

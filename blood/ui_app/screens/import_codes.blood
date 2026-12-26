@@ -94,7 +94,7 @@ fn pick_codes(mut s: App) {
     s.ask(.Vault, .Open { ask: ui_shell.panel.Ask { kind: .Codes }, most: blob.MAX_FILE }, .Items { wanted: .Codes })
 }
 
-fn codes_picked(mut s: App, move a: ui_shell.jobs.Answer) fails { app.call.Fault } {
+fn codes_picked(mut s: App, move a: ui_shell.jobs.Answer) needs { app.host.Host } fails { app.call.Fault } {
     s.items.codes.picking = false
     if s.sheet != (Sheet.Items { sheet: .ImportCodes }) { app.host.wipe(move a); return }
     match move a {

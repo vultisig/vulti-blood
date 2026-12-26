@@ -351,6 +351,7 @@ pub struct App {
     jobs: Vec<(u64, Job)> = []
     running: Vec<Running> = []
     last_job: u64 = 0
+    last_ask: u64 = 0
     /// Jobs handed out whose answers have not come, forgotten ones too.
     out: u64 = 0
     /// What the system was asked for and has not answered, and what nobody waits for any more.

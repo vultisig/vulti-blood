@@ -53,6 +53,7 @@ layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host
             .Unread => .Some(.Failed)
         }
     }
+    fn end(move _a: ui_shell.jobs.Answer) { assert false }
     fn leave(ticket: u64) { if ticket == 7 { provide { app.device.Memory(files) } { let _ = app.device.Disk.write("asked/left", [1]) } } }
     fn now(ask: app.host.Now) -> app.host.Said {
         if ask is .Kept { key } { return match beside(files, "settings/$key") { .Some(b) => .Text { text: std.text.from_utf8_lossy(b) }, .None => .No } }
@@ -347,6 +348,28 @@ test "Quick Look: closed, it may be opened again; Lock closes it, and the copy g
         w.send(.Lock)
         w.settle()
         assert !w.s.open.there() && looks() == 0 && app.device.Disk.read("asked/left").is_some() && !w.s.items.looking
+        w.s.close()
+    }
+}
+
+test "Quick Look: Back closes it and takes the copy, and the page opens it again" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        with_one(mut w)
+        assert w.press("Open") == ""
+        w.settle()
+        assert w.s.items.looking && app.device.Disk.read("looks/one.txt") == .Some(std.bytes.of_str(BODY)) && app.device.Disk.read("asked/look") == .Some(std.bytes.of_str("/private/looks/one.txt"))
+        let page = if w.s.page_entry() is .Some(i) { w.s.open.contents.entries[i].id.clone() } else { "" }
+        w.send(.Up)
+        w.settle()
+        assert w.s.open.there() && !w.s.items.looking && w.s.asks.is_empty() && looks() == 0 && app.device.Disk.read("asked/left").is_some()
+        w.send(.Open { id: page })
+        w.settle()
+        assert w.press("Open") == ""
+        w.settle()
+        assert w.s.items.looking && looks() == 1
         w.s.close()
     }
 }

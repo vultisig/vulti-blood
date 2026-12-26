@@ -94,17 +94,34 @@ pub enum Wanted {
     System { wanted: app.system.Wanted }
 }
 
-pub struct Asked { span: Span, ticket: u64, job: Option<ui_shell.jobs.Job>, wanted: Option<Wanted> }
+pub struct Asked { n: u64, span: Span, ticket: u64, job: Option<ui_shell.jobs.Job>, wanted: Option<Wanted> }
 
 /// Asks the system for something that waits (a panel, Photos, a picture's words). The answer
 /// comes to the group's `heard` in a later turn, unless Cancel (`.Run`) or Lock (`.Vault`) came
 /// before it. May be called from `on`.
-pub fn App.ask(mut s: App, span: Span, move job: ui_shell.jobs.Job, move wanted: Wanted) {
-    s.asks.push(Asked { span, ticket: 0, job: .Some(move job), wanted: .Some(move wanted) })
+pub fn App.ask(mut s: App, span: Span, move job: ui_shell.jobs.Job, move wanted: Wanted) { let _ = s.ask_one(span, move job, move wanted) }
+
+/// The same; its number, for `unask`.
+pub fn App.ask_one(mut s: App, span: Span, move job: ui_shell.jobs.Job, move wanted: Wanted) -> u64 {
+    s.last_ask += 1
+    s.asks.push(Asked { n: s.last_ask, span, ticket: 0, job: .Some(move job), wanted: .Some(move wanted) })
+    s.last_ask
+}
+
+/// That question alone is not wanted any more: `heard` is not called for it. Quick Look closes; a panel stays until
+/// the person closes it, and what they chose is wiped. One that was answered already is nothing to do.
+pub fn App.unask(mut s: App, n: u64) {
+    for a in mut s.asks {
+        if a.n != n { continue }
+        if a.ticket != 0 { s.left_asks.push(a.ticket) }
+        else if move std.mem.replace(mut a.job, .None) is .Some(j) { app.host.spent(move j) }
+    }
+    s.asks.retain { a => a.n != n }
 }
 
 /// Starts what was asked, lets go of what is forgotten, and hands on the answers that have come.
 fn App.hear(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    look_page(mut s)
     for t in move std.mem.replace(mut s.left_asks, []) { app.host.Host.leave(t) }
     look_gone(mut s)
     keep_style(mut s)

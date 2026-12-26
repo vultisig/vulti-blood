@@ -210,6 +210,20 @@ test "what the system is asked: the answer comes once, Cancel leaves a run's, Lo
             s.stop()
             app.work(mut s)
             assert s.asks.is_empty() && asked_of(table) == ""
+            // One alone is left; the other goes on. One that was answered, or never was, is nothing to do.
+            let one = s.ask_one(.Vault, .Look { path: "x" }, .Items { wanted: .Nothing })
+            let two = s.ask_one(.Vault, .Photos { most: 1 }, .Items { wanted: .Nothing })
+            app.work(mut s)
+            s.unask(one)
+            s.unask(one)
+            s.unask(99)
+            app.work(mut s)
+            assert s.asks.len() == 1 && s.asks[0].n == two && asked_of(table) == "look photos left 4"
+            let three = s.ask_one(.Vault, .Save { name: "x", bytes: [1] }, .Items { wanted: .Nothing })
+            s.unask(three)
+            s.unask(two)
+            app.work(mut s)
+            assert s.asks.is_empty() && asked_of(table) == "left 5"
         }
     }
 }
