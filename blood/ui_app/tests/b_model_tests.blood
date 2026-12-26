@@ -1,0 +1,120 @@
+/// What group B's screens reckon, by the Swift app's own checks where it has them
+/// (apple/Harness: CardScanTest, IdScanTest, AgentTest, ListTest).
+namespace app.b_model_tests
+
+fn w() -> app.words.Words { app.words.Words.english() }
+
+test "a date: only a real day as it is stored, read back the same, and its parts turned" {
+    for t in ["2031-07-08", "2024-02-29", "2000-02-29", "0001-01-01", "9999-12-31"] {
+        let .Some(d) = app.b.day_of(t) else { assert false; return }
+        assert app.b.day_text(d) == t
+    }
+    for t in ["", "2031-7-8", "2031-02-30", "2023-02-29", "1900-02-29", "31/08/2019", "2031-13-01", "2031-00-10", "2031-01-00", "0000-01-01", "2031-07-08 ", "２０３１-07-8"] { assert app.b.day_of(t).is_none() }
+    assert app.b.readable("2031-07-08", "en") == "8 Jul 2031" && app.b.readable("31/08/2019", "en") == "31/08/2019"
+    assert app.b.day_text(app.b.civil(0)) == "1970-01-01" && app.b.day_text(app.b.civil(1766700000 / 86400)) == "2025-12-25"
+    assert app.b.month_of(1772582400, "en") == "March 2026" && app.b.month_of(18446744073709551615, "de") == "9999-12"
+    let d = app.b.Day { y: 2024, m: 1, d: 31 }
+    // The day stays inside its month, and goes round.
+    assert app.b.day_text(app.b.turned(d, 1, 1)) == "2024-02-29" && app.b.day_text(app.b.turned(d, 0, 1)) == "2024-01-01"
+    assert app.b.day_text(app.b.turned(app.b.Day { y: 2024, m: 2, d: 29 }, 2, -1)) == "2023-02-28"
+    assert app.b.day_text(app.b.turned(app.b.Day { y: 1, m: 1, d: 1 }, 2, -1)) == "0001-01-01"
+}
+
+test "a card's number as it is printed" {
+    assert app.b.spaced("4111111111111111") == "4111 1111 1111 1111" && app.b.spaced("378282246310005") == "3782 822463 10005"
+    assert app.b.spaced("4111-1111 11") == "4111 1111 11" && app.b.spaced("") == "" && app.b.spaced("é") == ""
+}
+
+test "a card's photo: the number that passes the check, the later date, the name in capitals (CardScanTest.swift)" {
+    let a = app.b.read_card(["AMBER BANK", "4111 1111 1111 1111", "VALID THRU 04/27", "JANE Q SMITH"])
+    assert a.number == "4111111111111111" && a.expiry == "04/27" && a.cardholder == "JANE Q SMITH"
+    assert app.b.read_card(["4111 1111 1111 1112"]).number == ""
+    assert app.b.read_card(["3782 822463 10005"]).number == "378282246310005"
+    assert app.b.read_card(["5555 5555", "5555 4444"]).number == "5555555555554444"
+    assert app.b.read_card(["4111 1111 1111 1111 12/27"]).number == "4111111111111111"
+    assert app.b.read_card(["VALID FROM 01/22", "VALID THRU 09/2029"]).expiry == "09/29"
+    assert app.b.read_card(["01/22   09/26"]).expiry == "09/26"
+    assert app.b.read_card(["13/27", "00/25"]).expiry == ""
+    assert app.b.read_card(["MASTERCARD", "VALID THRU", "PLATINUM DEBIT"]).cardholder == ""
+    assert app.b.read_card(["Jane Smith"]).cardholder == "" && app.b.read_card(["JANE"]).cardholder == ""
+    assert app.b.read_card(["CVV 123", "SIGNATURE"]).is_empty() && app.b.read_card([]).is_empty()
+    // Text of another script, and a photo that is all digits, do no harm.
+    assert app.b.read_card(["éé 04/2", "4", "日本 12/", "111111111111111111111111111111111111111"]).expiry == ""
+}
+
+test "how long changing them takes (AgentTest.swift)" {
+    assert app.b.duration(w(), 1) == "1 minute" || app.b.duration(w(), 1) == "1 minutes"
+    assert app.b.duration(w(), 48) == "48 minutes" && app.b.duration(w(), 125) == "2 hours 5 min" && app.b.duration(w(), 120) == "2 hours"
+}
+
+fn health_of(id: str, reused: u32, move weak: Option<str>) -> health.LoginHealth { health.LoginHealth { id: id.clone(), reused, weak, no_totp: false, old: false, breaches: 0, uses: 0, unused_since: 0 } }
+
+test "logins that share a password: the largest group first, and what is to change counted once each" {
+    let all: Vec<vault.entry.Entry> = []
+    for (id, pass) in [("a", "one"), ("b", "two"), ("c", "two"), ("d", "one"), ("e", "two"), ("f", "own")] { all.push(vault.entry.Entry { id: id.clone(), password: pass.clone() }) }
+    let r = health.Report {}
+    for id in ["a", "b", "c", "d", "e"] { r.logins.push(health_of(id, 2, if id == "b" { .Some("Too short") } else { .None })) }
+    r.logins.push(health_of("f", 0, .Some("Too short")))
+    // One the vault no longer has.
+    r.logins.push(health_of("gone", 2, .None))
+    let g = app.b.groups(r, all)
+    assert g.len() == 2 && std.text.join(g[0], "") == "bce" && std.text.join(g[1], "") == "ad"
+    let p = app.b.plan(r, g)
+    assert p.reused == 6 && p.passwords == 2 && p.weak == 2 && p.change == 7
+}
+
+test "a file's name: its label, and a name that cannot leave our folder (ListTest.swift)" {
+    assert app.b.default_label("passport.pdf") == "passport" && app.b.default_label("notes") == "notes" && app.b.default_label(".env") == ".env" && app.b.default_label("a.b.c") == "a.b"
+    assert app.b.safe_name("../../etc/passwd") == "passwd" && app.b.safe_name("a/..") == "file" && app.b.safe_name("") == "file" && app.b.safe_name("scan.pdf") == "scan.pdf"
+    assert app.b.safe_name("C:\\x\\é.txt") == "é.txt" && app.b.safe_name("/") == "file" && app.b.safe_name(" . ") == "file"
+    assert app.b.peek_of("a.PDF", "") == .Pdf && app.b.peek_of("a.HEIC", "") == .Image && app.b.peek_of("a", "text/plain") == .Text && app.b.peek_of("a.zip", "text/plain") == .None && app.b.peek_of("a.md", "") == .Text
+    assert app.b.photo_name(1795874592, 0) == "Photo 2026-11-28 140312.jpg" && app.b.photo_name(1795874592, 1) == "Photo 2026-11-28 140312-2.jpg"
+    assert app.b.parent("Taxes/2025") == "Taxes" && app.b.parent("Taxes") == "" && app.b.leaf("Taxes/2025") == "2025" && app.b.under("", "a") == "a" && app.b.under("a", "b") == "a/b"
+}
+
+test "a text's first twelve lines" {
+    let t = ""
+    for i in 0..12 { t.push("line $i\r\n") }
+    assert app.b.head_of(std.bytes.of_str(t[0..t.len() - 2])).ends_with("line 11") && app.b.head_of(std.bytes.of_str("$t more")).ends_with("line 11\n…")
+    assert app.b.head_of([]) == "" && app.b.head_of(std.bytes.of_str(" \n \n")) == "" && app.b.head_of(std.bytes.of_str("a")) == "a"
+    let long: Vec<u8> = Vec.filled(5000, 'x')
+    assert app.b.head_of(long).len() == 4096 + 4
+}
+
+test "a JPEG keeps its pixels and its colour profile, and no metadata" {
+    let j: Vec<u8> = [0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 1, 2, 0xFF, 0xE1, 0, 6, 69, 120, 105, 102, 0xFF, 0xFE, 0, 3, 9, 0xFF, 0xDB, 0, 3, 7, 0xFF, 0xDA, 0, 2, 5, 5, 0xFF, 0xD9]
+    assert (app.b.strip(j) ?? []) == [0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 1, 2, 0xFF, 0xDB, 0, 3, 7, 0xFF, 0xDA, 0, 2, 5, 5, 0xFF, 0xD9]
+    let icc: Vec<u8> = [0xFF, 0xD8, 0xFF, 0xE2, 0, 15]
+    for c in std.bytes.of_str("ICC_PROFILE\0") { icc.push(c) }
+    for c in [1u8, 0xFF, 0xD9] { icc.push(c) }
+    assert (app.b.strip(icc) ?? []) == icc
+    // Cut anywhere, it is refused or stripped, and never a trap.
+    for n in 0..j.len() { let _ = app.b.strip(j[0..n]) }
+    assert app.b.strip(j[0..12]).is_none() && app.b.strip([1, 2, 3, 4]).is_none()
+}
+
+test "a note's title: the first line with words, its marks away; an older title is its first line" {
+    assert app.b.note_title("# Plan  B\nmore") == "Plan B" && app.b.note_title("\n---\n```\n- [x] **Milk** and ~~eggs~~") == "Milk and eggs"
+    assert app.b.note_title("1) [the site](https://amber.example) `x`") == "the site x" && app.b.note_title("![](vulti:abc)\n> quoted") == "quoted"
+    assert app.b.note_title("|a|b|\n") == "a b" && app.b.note_title("| --- |\nzwölf") == "zwölf" && app.b.note_title("") == "" && app.b.note_title("[é") == "[é"
+    assert app.b.note_title("####### seven") == "####### seven" && app.b.note_title("-no") == "-no"
+    let long = std.text.repeat("é", 130)
+    assert app.b.note_title(long).len() == 200
+    assert app.b.note_opening("Trip", "") == "# Trip\n" && app.b.note_opening("Trip", "bags") == "# Trip\n\nbags" && app.b.note_opening("Trip", "# Trip\nbags") == "# Trip\nbags" && app.b.note_opening("", "x") == "x"
+    assert std.text.join(app.b.note_pictures("a\n![](vulti:ab-1_Z)\n![x](vulti:n2)  \nb ![](vulti:no)\n![](vulti:é)\n![](vulti:"), ",") == "ab-1_Z,n2"
+}
+
+test "a code's login: the same name, or the same account when it says no issuer" {
+    assert app.b.likely("amber.example", "ada", "Amber Bank", "") == false && app.b.likely("amber", "", "Amber Bank", "")
+    assert app.b.likely("x", "Ada@mail.example", "", "ada@MAIL.example") && !app.b.likely("x", "", "", "")
+    assert app.b.site_from("Amber Bank") == "amberbank.com" && app.b.site_from("amber.example") == "amber.example" && app.b.site_from(" ") == ""
+}
+
+test "the core's lines in another language: their values, their plurals, one inside another" {
+    let json = "{\"Unlocked\":\"Entsperrt\",\"Unlocked with {0}\":\"Mit {0} entsperrt\",\"{0} logins\":{\"one\":\"a\",\"other\":\"b\"},\"Decoy now shows {0} logins\":{\"one\":\"{0} Login\",\"other\":\"Tarnung zeigt {0} Logins\"},\"In the decoy vault: {0}\":\"In der Tarnung: {0}\",\"{0}'s saves taken in ({1})\":\"{1} von {0}\",\"Used {0} times · mostly on {1}\":{\"one\":\"x\",\"other\":\"{0}-mal, meist {1}\"},\"Takes {0} to guess.\":\"Raten: {0}\",\"{0} years\":{\"one\":\"{0} Jahr\",\"other\":\"{0} Jahre\"}}"
+    let g = app.words.Words.read("de", std.bytes.of_str(json)) ?? w()
+    assert app.b.ready(g, "Unlocked") == "Entsperrt" && app.b.ready(g, "Unlocked with Mac {0}") == "Mit Mac {0} entsperrt"
+    assert app.b.ready(g, "In the decoy vault: Decoy now shows 4 logins") == "In der Tarnung: Tarnung zeigt 4 Logins"
+    assert app.b.ready(g, "Ada's saves taken in (3)") == "3 von Ada" && app.b.ready(g, "Used 23 times · mostly on iPhone") == "23-mal, meist iPhone"
+    assert app.b.ready(g, "Takes 12 years to guess.") == "Raten: 12 Jahre" && app.b.ready(g, "Nothing of ours") == "Nothing of ours" && app.b.ready(w(), "Unlocked") == "Unlocked"
+}
