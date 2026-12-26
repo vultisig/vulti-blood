@@ -42,4 +42,4 @@ with the same words, and took the same random bytes in the same order (`status.m
 "The same" holds for size too: in the locked store, the decoy's box and the name slots each answer has the Rust's length, bytes and draws. Time was not made equal: `step6/activity.md`, OWNER.
 
 **Worse than the Rust, open:** after a lock, copies of texts of up to 23 bytes, short passwords among them, can lie in freed memory (of one password that 150 logins had: 2 copies). The Rust leaves none. Longer texts and all keys: none here either.
-The cause is in `blood/vault` and `blood/sync` (`step6/log.md`, OWNER 2).
+The cause is in `blood/vault` and `blood/sync` (`step6/log.md`, OWNER 2). Their session has repeated it and will mend it after its present push; the search is then run again.
