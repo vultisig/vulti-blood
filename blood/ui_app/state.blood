@@ -726,7 +726,7 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.hide()
             if hide { return }
             // The page's entry, or the login that Get found.
-            let t = if s.open.there() { if s.page_entry() is .Some(i) { s.value(s.open.contents.entries[i], key) } else { "" } } else { s.found_value(key) }
+            let t = if s.open.there() { if s.page_entry() is .Some(i) { s.value_shown(s.open.contents.entries[i], key) } else { "" } } else { s.found_value(key) }
             defer std.text.zeroize(mut t)
             if s.seen is .Some(cell) { if cell.set(t) { s.reveal = key } }
         }
