@@ -1,6 +1,5 @@
-// From vulti-core's sites.rs: `normalize_host`, `site_of_login`,
-// `ends_in_number`, `ipv4` (the last two as blood/sites/rules.blood has
-// them). From its vault.rs: `clean_alt_hosts`.
+// From vulti-core's quick.rs: `normalize_host`. From its vault.rs:
+// `clean_alt_hosts`.
 //
 // The registrable domain of a name comes from the public suffix list (the
 // `psl` crate), which is not ported: the caller passes in what the list
@@ -16,23 +15,15 @@ namespace device.quick
 @derive(Copy, Eq, Show) pub struct UnknownDomain {}
 
 /// `name` (trimmed, lowercase, no dot at the end) has the registrable
-/// domain `domain`; `name` itself when it has none. (What `normalize_host`
-/// gives for `name` is as good.)
+/// domain `domain`; `name` itself when it has none.
 pub struct Domain { name: str, domain: str }
-
-/// Domains that give each customer a name of their own and that the list
-/// does not have. Every device must have the same table.
-pub const SHARED_HOSTING: [str; 12] = [
-    "amazonaws.com", "atlassian.net", "auth0.com", "glitch.me", "okta.com", "sharepoint.com",
-    "squarespace.com", "tumblr.com", "weebly.com", "windows.net", "wordpress.com", "zendesk.com",
-]
 
 /// `alt` cleaned for `host`'s login: each a normalised host, none the
 /// login's own site, none twice, at most `MAX_ALT_HOSTS` (the first
 /// kept), in the order given. What is not a host is dropped.
 pub fn clean_alt_hosts(host: str, alt: [str], domains: [Domain]) -> Vec<str> fails { UnknownDomain } {
     // A site that is not a host is nobody's alternate.
-    let own: Option<str> = site_of_login(host, domains)?
+    let own: Option<str> = try { .Some(normalize_host(host, domains)?) } catch { BadHost { .. } => .None, _ => ? }
     let out: Vec<str> = []
     for a in alt {
         let h = try { normalize_host(a, domains)? } catch { BadHost { .. } => continue, _ => ? }
@@ -44,28 +35,12 @@ pub fn clean_alt_hosts(host: str, alt: [str], domains: [Domain]) -> Vec<str> fai
     out
 }
 
-/// The site a login is for, from its host as the vault has it: every
-/// trailing dot is dropped. `.None` when it is no host.
-pub fn site_of_login(host: str, domains: [Domain]) -> Option<str> fails { UnknownDomain } {
-    let t = trim(host)
-    let to = t.len()
-    while to > 0 && t.byte(to - 1) == '.' { to = to - 1 }
-    try { .Some(normalize_host(t[0..to], domains)?) } catch { BadHost { .. } => .None, _ => ? }
-}
-
-/// Reduce a host name to the string that is hashed: lowercase, without the
-/// one trailing dot of a full name (`bank.com..` is no host), then the
-/// registrable domain per the Public Suffix List (`login.bank.co.uk` to
-/// `bank.co.uk`). Hosts with no registrable domain (`localhost`, IP
-/// addresses) are kept whole, and so is a customer's name under a domain of
-/// `SHARED_HOSTING`.
-///
-/// A name of several labels whose last one is a number is an IPv4 address,
-/// read as browsers read it; when it is none it is kept whole.
+/// Reduce a host name to the string that is hashed: lowercase, no trailing
+/// dot, then the registrable domain per the Public Suffix List
+/// (`login.bank.co.uk` to `bank.co.uk`). Hosts with no registrable domain
+/// (`localhost`, IP addresses) are kept whole.
 pub fn normalize_host(host: str, domains: [Domain]) -> str fails { BadHost, UnknownDomain } {
-    let t = trim(host)
-    let cut: view str = if t.len() > 0 && t.byte(t.len() - 1) == '.' { t[0..t.len() - 1] } else { t }
-    let h = lowercase(cut)
+    let h = lowercase(trim(host))
     let b: [u8] = h
     // IP literals have no registrable domain and must never go through the
     // suffix list, or 10.0.1.10 and 192.168.1.10 would share a slot.
@@ -86,23 +61,14 @@ pub fn normalize_host(host: str, domains: [Domain]) -> str fails { BadHost, Unkn
         }
     }
     if label == 0 { fail BadHost {} }
-    if h.contains(".") && ends_in_number(h) {
-        return match ipv4(h) { .Some(v) => show_ipv4(v), .None => h }
-    }
     for d in domains {
-        if d.name == h {
-            // The list knows no deeper suffix here, so a customer's name is
-            // whole.
-            let shared = false
-            for s in SHARED_HOSTING { if s == d.domain { shared = true } }
-            let www = h.len() == d.domain.len() + 4 && h.starts_with("www.") && h.ends_with(d.domain)
-            return if shared && !www { h } else { d.domain.clone() }
-        }
+        if d.name == h { return d.domain.clone() }
     }
     fail UnknownDomain {}
 }
 
-/// `s` without white space (Unicode's, as Rust's `trim`) at either end.
+/// `s` without white space (Unicode's, as Rust's `trim`) at either end,
+/// then without dots at its end.
 fn trim(s: str) -> view str {
     let from: u64 = 0
     let to = s.len()
@@ -116,6 +82,7 @@ fn trim(s: str) -> view str {
         if !is_white_space(std.text.decode_char(s, at).c) { break }
         to = at
     }
+    while to > from && s.byte(to - 1) == '.' { to = to - 1 }
     s[from..to]
 }
 
@@ -131,72 +98,6 @@ fn lowercase(s: str) -> str {
     for c in b { out.push_byte(if c >= 'A' && c <= 'Z' { c + 32 } else { c }) }
     // The same block; it is UTF-8 as `s` is.
     try { move out.into_str()? } catch { std.Malformed { .. } => "" }
-}
-
-/// Whether browsers take `host` (lowercase, no trailing dot) for an IPv4
-/// address or for nothing at all: the WHATWG URL standard's "ends in a
-/// number" check.
-pub fn ends_in_number(host: str) -> bool {
-    let b: [u8] = host
-    let from = b.len()
-    while from > 0 && b[from - 1] != '.' { from = from - 1 }
-    let last = b[from..b.len()]
-    if last.len() == 0 { return false }
-    let digits = true
-    for c in last { if c < '0' || c > '9' { digits = false } }
-    digits || ipv4_number(last).is_some()
-}
-
-/// The WHATWG IPv4 parser: one to four numbers, the last of them filling
-/// the bytes that are left.
-fn ipv4(host: str) -> Option<u32> {
-    let b: [u8] = host
-    // The numbers before the last, in their places, and how many.
-    let front: u64 = 0
-    let v: u64 = 0
-    let small = true
-    let from: u64 = 0
-    for i in 0..b.len() {
-        if b[i] == '.' {
-            let n = ipv4_number(b[from..i])?
-            if n > 255 || front >= 3 { small = false } else { v = v | (n << (24 - 8 * front)) }
-            front = front + 1
-            from = i + 1
-        }
-    }
-    let last = ipv4_number(b[from..b.len()])?
-    // 1 << (32 - 8 * front), front at most 3.
-    if !small || front > 3 || last >= (4294967296u64 >> (8 * front)) { return .None }
-    v = v | last
-    if v > 4294967295 { return .None }
-    .Some(v.to_u32())
-}
-
-/// One number of an IPv4 address: hex after `0x` (`0x` alone is 0), octal
-/// after `0`, otherwise decimal. One too large for 64 bits is too large.
-@overflow(wrap)
-fn ipv4_number(s: [u8]) -> Option<u64> {
-    let from: u64 = 0
-    let radix: u64 = 10
-    if s.len() >= 2 && s[0] == '0' && s[1] == 'x' {
-        from = 2
-        radix = 16
-    } else if s.len() >= 2 && s[0] == '0' {
-        from = 1
-        radix = 8
-    } else if s.len() == 0 {
-        return .None
-    }
-    let n: u64 = 0
-    for i in from..s.len() {
-        // `char::to_digit`: either case of a letter.
-        let d = std.enc.hex_nibble(s[i])?.to_u64()
-        if d >= radix { return .None }
-        let max: u64 = 18446744073709551615
-        n = if n > max / radix { max } else { n * radix }
-        n = if n > max - d { max } else { n + d }
-    }
-    .Some(n)
 }
 
 // ---------------------------------------------------------- IP addresses
