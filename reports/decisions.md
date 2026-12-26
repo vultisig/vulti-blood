@@ -122,10 +122,11 @@ strength of this message.
     (key shares as bytes in Swift's memory) is NOT built for the unlock step
     until the owner and a cryptographer have seen it.
 
-20. **Owner, 2026-12-26:** "Always move or fork with upstream. If upstream
+20. **Owner, 2026-12-26:** "Always move our fork with upstream. If upstream
     fixes our workarounds then prefer upstream. The goal is to get back to
     upstream direct once their work matches our requirements." So: the
-    ports and the fork move to each upstream release (now 0.0.23); a
+    fork moves to each upstream release (now 0.0.23), and the ports are
+    built with it; a
     workaround of ours goes when upstream covers it; the fork keeps a list
     of what it still carries that upstream lacks. Fetching the newer
     upstream compiler is covered. Still no contact with upstream and
