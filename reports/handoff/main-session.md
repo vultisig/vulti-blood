@@ -729,3 +729,114 @@ Drafts not posted: 11 (iOS trust, waits for a simulator run), 12
   residue scan on arm64.
 - iOS: `checks/net/tls/roots-probe/run.sh` in a simulator; `judge-mac.sh`;
   `ChainJudge.swift` compiled.
+
+## Cloud state, 2026-12-26 19:25 UTC
+
+**Goal now** (decisions 37 to 41 in `reports/decisions.md`): the whole
+Mac app as Blood screens over the Blood core, hybrid with shims (only
+the Swift that is needed; decision 36: `DeviceKeys.swift`), visual
+parity with the Swift app, faster and smoother than it (measured),
+responsive, portrait on a phone. Brief for every UI session:
+`reports/handoff/ui/BRIEF.md`. Accepted differences:
+`reports/ui/visual-differences.md` (only the coordinator adds rows).
+
+**Channels.** Cloud to Mac: `reports/handoff/mac/QUEUE.md` on main (the
+Mac agent "Blood Port" pulls it, works the entries and writes "Done" and
+"Needs the owner" there). Mac to cloud: the relay session "Mac relay
+(cloud to Blood Port)" (do not archive it) and the Mac agent's files
+under `reports/handoff/mac/`. The coordinator cannot message the Mac
+agent or the relay directly.
+
+**Toolkit, fork vultisig/blood.** `vulti/ui-all` = `a867a941` (system +
+secure + accessibility + pictures in memory; nothing of its Mac code has
+met Apple's SDK except the system part of entry 3). Branches not yet in
+it: `vulti/ui-secure` `4b88ec5a` (keys held after a key or press so a
+secret field never gets keys read as for another; kerning; a11y is
+checking it), then its store without the 1,024-byte limit and a
+multi-line secret editor (bound 1 MiB); `vulti/ui-render` (pacing: waits
+for the Mac to compile it; `vulti/ui-render-recorder` = recorder and
+easing curves, to be merged onto ui-all and taken). Compiler:
+`vulti/all-0.0.23` `0236ff9a`.
+
+**App, vulti-blood main, `blood/ui_app`.** Owner of shared files: group A
+(`CONTRIBUTING.md`). Groups: A first vault, unlock, list, logins, the
+skeleton; B items, codes, files, notes, health (16 of 48 rows built);
+C backup, import, devices, setup on two and three devices, transport,
+inbox; D browser requests, SSH agent, agent tools, settings, help.
+Linux only, no window: 91 tests, walks 487 good + 3 known and 185 of 185
+at the last report. Open in A's hands, in this order: forms must never
+save a field the secret store refused (data loss shown by B for long or
+multi-line secrets; B's item forms are mended, A's login form is not);
+the one platform service `app.mac.Mac` through every signature with the
+pin moved to `a867a941`; `GetThrottle` (row 33) for D's popup search;
+memory search and fairness of the per-object lock; why the slow picture
+test went over 90 s. Until the first is mended the Mac must not edit
+items with the Blood screens app (warning at the top of QUEUE.md).
+
+**Shell without Swift** (`blood/ui_shell`, `blood/ui_keys`, main
+`f55464bb` or later): panels, Trash, kept folder, reminder, pictures,
+QR and text reading, Quick Look, Photos, iPhone photo, browsers, doors
+(`Door.one`, `AccountDoor`), `ui_shell.jobs` for calls that wait.
+Mac: entry 1 rerun passed (`ui/shell-mac-2.md`); entry 17 open.
+
+**Networking** (`blood/net`, main `3f765fc7`): long checks pass on Linux;
+`libtailcat.Net` gives the engine to Blood callers without the C layer
+(`reports/net/for-the-app.md`); on iOS it refuses relays until the judge
+is wired in. C must not fetch Go or tailcat's modules: the networking
+session runs C's link against Go's in its container.
+
+**Core.** Short texts on main for device and quick (`ada0ab4e`). ECDH
+wipe on `vulti-wip/ecdh-wipe` (to main only if the speed holds; decision
+14). Heap searches added to all twelve `secrets` programs: clean with
+clang on 0.0.22, 0.0.23 running. Quick store rebuild: Blood slower than
+the Rust at 10,000 (668 ms against 429; on the Mac 1,064 against 843,
+top frame `Vec.insert`); patch `reports/mac/step7/quick-rebuild.patch`
+(sort once), with the fork session to commit. `reports/mac/speed.md`'s
+quick rows were wrong (nearly empty store) and are being measured again.
+`key_shares.Os` as `shareable extern service`: asked of the Mac library
+session, not accepted yet.
+
+**Mac, attempt 4** (`first-build-attempt-4.md`, the Mac agent's figures;
+Swift screens over the Blood core of attempt 3): no trap, no wrong
+result; app 29,126,853 B; medians Blood / Rust in ms: unlock at 1,000
+446 / 746, at 10,000 2,461 / 5,339; lock at 1,000 901 / 433 (SwiftUI
+taking down the list, no samples in the core); one letter at 10,000
+983 / 709 (the list is compared twice); first sync of 10,000 logins by
+local relay 7,336 against Go's 7,364. Rows: 122 of 221 work, 39 in part,
+0 trap or wrong.
+
+**Upstream.** Ten posts in `posted.tsv` (last: 7842 short-text clone,
+7888 iOS roots). Drafts not posted, duplicates not searched: the UI ones
+under `reports/fork/upstream-issues-ui/`. The cache that
+`blood cache prune` cannot empty is fixed on dev (f80a1fe2): no issue.
+
+**Private branches** (`vulti-wip/`): `align-agent-round4` in progress
+(history rule in three copies; the two Apple harness failures of
+merge-1), then merge-3 with every Linux suite. Decision 34 holds:
+merging the delete branch and any release are not decided.
+
+**For the owner, new since 11:50 UTC**
+- A revealed password: the Blood field refuses copy, cut, drag and input
+  methods; the Swift's allows them (`visual-differences.md` row 1).
+- Secrets over 1 MiB would be refused by the Blood field (Swift: no
+  limit).
+- "Open site" in Blood refuses anything but http and https (stricter).
+- The SSH agent's socket lets in any program of the account, which can
+  list public keys while Vulti is locked (as today's app;
+  `reports/ui/shell-for-the-owner.md`, with the silent-delete hole of
+  the Swift).
+- Quick store: an incremental file update would show which slots
+  changed (recommended: leave); an in-memory memo of site points is
+  being timed as a patch only.
+- Networking: 5 s against 1 s for the "quiet" notice; the dead kept
+  relay; Swift's against Kotlin's relay rule.
+- Accessibility part 3 (real input methods), the points that need a
+  person in `QUEUE.md`, and a keychain password window that may still be
+  on the Mac's screen (press Deny).
+- Restore the Mac's Lock Screen settings when the Mac work is done.
+
+**Needs a Mac, added**: QUEUE.md entries 7 to 19 as far as not under
+"Done" (above all 18: frames against SwiftUI; 19 and 11, 14, 16: the
+toolkit at `a867a941`; 17: the shell's 52 Apple methods; 12: reference
+pictures with measures; 13: the Blood core from main; 15: tailcat with
+the relay choice from `3f765fc7`).
