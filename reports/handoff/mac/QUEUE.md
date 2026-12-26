@@ -98,7 +98,7 @@ anywhere.
     heights, section insets, the side bar's width (the system sets these
     and the Swift source gives no numbers).
 
-13. **The Blood core may now be built**: from main at `82c9dfa0` or later,
+13. **The Blood core may now be built**: from main at `143daa25` or later (it has the mend for saves lost beside a busy job, and entries wiped whole),
     with the fork (short passwords no longer stay after a lock; proven on
     Linux: 7,109,670 cases, 0 wrong, 0 traps, memory search clean).
     `mac/swift/drop-in.sh --keep-iroh <checkout>` after
@@ -271,7 +271,7 @@ anywhere.
     on Linux the search calls take 0.44 of the Rust's time; on the Mac
     you measured "mail" 2.1 and "a" 1.4 at 10,000. Run
     `mac/differential/speed.sh <library> typed` (library at main
-    `5bfb6795` or later) and write the ratios. Near 0.44 means the time
+    `143daa25` or later) and write the ratios. Near 0.44 means the time
     is in the generated Swift reading the answer; near 2 means the arm64
     code. Also time the store's rebuild with
     `reports/mac/step7/quick-rebuild.patch` applied to a scratch copy.
