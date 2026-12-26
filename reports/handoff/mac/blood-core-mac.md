@@ -21,7 +21,7 @@ Two versions were tested. The repository moved while I worked: most was first ru
 | 1 | **Blood 0.0.23 ignores a macOS target below 14.4 without a word and builds for 15.0.** The app's floor is 14.0. `build.sh` now sets 14.4 and that works. For 14.0 to 14.3: Blood 0.0.22 honours 14.0 and builds the `c48` library, or the fork is patched | compiler; reproduction below |
 | 2 | `mac/differential` does not run on macOS without two small edits (below) | `src/common.rs`, `src/items.rs` |
 | 3 | 14 lines of `mac/blood-ffi/broken/*.txt` no longer fit the code (3 of them name `picture_gallery/`, now `picture_key/gallery/`). Not Mac specific: a run ends "NOT as expected" | `broken/entries.txt`, `files.txt`, `items.txt`, `opening.txt` |
-| 4 | After `Passkey::assert` with the patch and a 16 KiB `zeroize_stack`, **8 bytes of the signing key** still lie 135 bytes below the call, 20 of 20 runs. Linux: none. For the cryptographer | Rust, `rust-nonce-residue` |
+| 4 | **Withdrawn: it was the scanner, not the core** (`first-build-attempt-4-stack-ios.md`, step 4). As first written: after `Passkey::assert` and a 16 KiB `zeroize_stack`, 8 bytes of the signing key lay 135 bytes below the call, 20 of 20 runs. That scan was built against the UNPATCHED core (its lock file and output show it), not "with the patch" as this row said. With the mended scanner nothing is found, with no patch, one or both; the old scanner brings the 8 bytes back on the same core. Nothing for the cryptographer here | Rust, `rust-nonce-residue` |
 | 5 | Headers still say "NEVER COMPILED" | `mac/swift/README.md`, `App/Core.swift`, `drop-in.sh` |
 
 ## Files changed in vulti-blood (not committed)
