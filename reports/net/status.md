@@ -1,6 +1,6 @@
 # Networking in Blood: where it stands
 
-2026-12-26. Nothing here ships; no cryptographer has read any of it. Plan: `plan.md`. Everything ran on loopback, on upstream's Blood 0.0.23.
+2026-12-26. Nothing here ships; no cryptographer has read any of it. Plan: `plan.md`. Everything ran on loopback, on upstream's Blood 0.0.23. Speed against the originals: `speed.md`.
 
 | Stage | State | Report |
 |---|---|---|
@@ -9,20 +9,20 @@
 | 4 NaCl box, DERP | **done**, works with the real DERP server; HSalsa20 alone and boxes of no bytes slower than the Go, so not accepted yet | `derp.md` |
 | 5 WireGuard | **done**, works with the real wireguard-go both ways; sealing 1280 bytes up to 5% slower, so not accepted yet | `wireguard.md` |
 | 6 TCP over IPv6 | **done**, works with gVisor set up as tailcat has it, both ways; no SACK, so up to 5 times slower than gVisor where packets change order | `tcp6.md` |
-| 4 to 6 joined | **works with the real tailcat, both ways** | `tailcat.md` |
+| 4 to 6 joined | **works with the real tailcat, both ways**; a stall in long transfers was found by the speed test and mended | `tailcat.md` |
 | 3 iroh relay, 8 iroh QUIC, 9 and 10 direct paths | not started; iroh is last (decision 22) | `iroh-wire.md` |
 
 ## Next
 
-1. Limits of time in the joined program for a silent relay (`tailcat.md`, "Not covered").
-2. The residue scan and the reading of the machine code for the new cryptographic code, where those reports say it was not done.
-3. TLS to the relay (upstream's `pkg/tls`), choosing a relay, joining again: without these no real relay can be used.
-4. The agent (`blood/helpers/agent_net`, frozen): mDNS and tailcat in place of its stand-ins.
+1. The residue scan and the reading of the machine code for the new cryptographic code, where those reports say it was not done.
+2. TLS to the relay (upstream's `pkg/tls`), choosing a relay, joining again: without these no real relay can be used.
+3. The agent (`blood/helpers/agent_net`, frozen): mDNS and tailcat in place of its stand-ins.
+4. SACK, if long or reordering paths matter (`tcp6.md`).
 5. The same on the moved fork: `vultisig/blood`, branch `vulti/all-0.0.23`, `0236ff9a`, source only. Not built here yet.
 
 ## Speed
 
-`speed.md` when the machine is quiet; until then each report has its own, with other jobs running.
+`speed.md`, on a quiet machine. Not accepted yet: HSalsa20 alone, NaCl boxes of 0 bytes, WireGuard's seal of full packets (2 to 8 % slower). The tables in the other reports ran beside other jobs.
 
 ## The machine (a new session has none of this)
 

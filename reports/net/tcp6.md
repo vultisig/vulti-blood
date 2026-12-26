@@ -10,7 +10,7 @@ cryptography in it but a keyed hash for sequence numbers.) RAN = seen in a run h
   silent readers. RAN: 53 of 53 networks in each direction, on each back end.
 - **Faster than gVisor on one harness**: 1.6 to 2.0 GB/s against 0.2 (below).
 - **Weaker than gVisor with gVisor where SACK helps**: with reordering, and at 1 % loss over a long way, up to five times slower. There is no SACK here, as asked.
-- The tests with many seeds found two faults that all the others had passed; both are fixed, and kept as broken copies (below).
+- The tests with many seeds found two faults that all the others had passed, and long transfers against the real tailcat a third; all are fixed, and kept as broken copies (below).
 
 ## What it is
 
@@ -42,7 +42,7 @@ Upstream used: `std.crypto.SipKey` (SipHash-2-4), `std.SecureMap`, `std.sys.Rand
 | Sequence numbers, ports | RFC 6528: 4 us clock + SipHash-2-4 of both ends; RFC 6056 algorithm 3 | |
 | Kept per connection | 1 MiB each way at most, 256 pieces out of order; 4096 connections, backlog 64 | 8 and 6 MiB |
 
-**Two places that are not to the letter of the RFCs**, both needed (RAN, with broken copies that show it):
+**Four places that are not to the letter of the RFCs, or where they leave a choice that matters**, all needed (RAN, with broken copies that show it):
 
 1. *A segment that begins exactly at the end of the window is looked at* (RFC 9293 3.10.7.4 drops it). When both sides have filled the other's
    window and something is lost, each side's ACKs begin there, and with the RFC's test they refuse each other's for ever: a transfer with 4 KiB buffers
@@ -50,11 +50,20 @@ Upstream used: `std.crypto.SipKey` (SipHash-2-4), `std.SecureMap`, `std.sys.Rand
 2. *The doubled timeout ends when the peer acknowledges something new*, not only when a segment sent once was measured (RFC 6298, Karn). It then is what
    the time since the last copy gives as a first measurement, if the estimate from before is not longer. Without timestamps and with 20 % loss the timeout
    otherwise climbs to a minute and stays; a 1 MiB transfer was given up.
+3. *An ACK stands at the end of the peer's window if what was sent goes further* (RFC 9293 3.10.7.4 has `SND.NXT`). After a probe of a shut window `SND.NXT` is one beyond
+   it, and gVisor takes nothing there but an empty segment exactly at `RCV.NXT`. If it was waiting for that ACK before it read on, both sides waited for ever. Linux does the same
+   (`tcp_acceptable_seq`; from memory, its source is not here). See "What the first runs missed".
+4. *A shut window still takes the ACK of an empty segment from beyond it*, as far as this side's whole buffer. The RFC asks for a "special allowance" and does not say which.
+   gVisor needs it: after a loss it sent 11 new segments into a window it had just been told was 0 (RAN, traced), and all its ACKs then stood after them. gVisor with gVisor stands
+   still there until both give up.
 
 ## Run
 
 `checks/net/tcp6/run.sh SCRATCH /opt/net/tailcat` and `broken.py SCRATCH`; what each part is: `checks/net/tcp6/README.md`. Each back end has a cache and
 database of its own, the script stops if both give the same code, and each library is linked from a folder named after its hash. No socket is opened anywhere.
+
+After the last change (3 and 4 above) these were run again and are right: Blood's tests (49 of 49, debug), packets, hostile segments, edges, short connections, the real clock, the 3 new networks,
+and the broken copies (76 of 76). **Being run again, so the numbers below are from before it**: the 53 older networks and the sweep of seeds.
 
 | What (RAN, each back end unless said) | Result |
 |---|---|
@@ -66,7 +75,7 @@ database of its own, the script stops if both give the same code, and each libra
 | 2000 short connections, 50 at once, 1 % loss, 4 pairs, 2 seeds | all right; nothing left in memory after TIME-WAIT |
 | Blood with Blood, 500 seeds x 3 buffer sizes x 2 networks | 3000 of 3000 |
 | 16 MiB each way against gVisor on its own clock, 4 runs | all right |
-| Broken copies | 72 of 72 caught (`checks/net/tcp6/broken.txt`) |
+| Broken copies | 76 of 76 caught (`checks/net/tcp6/broken.txt`) |
 
 All but the last-but-one run on a virtual clock, gVisor too: its clock is the harness's, and its goroutines are let run dry at each step.
 Vectors: no RFC has any for TCP. One checksum was worked out by hand (Python); the rest is gVisor's word.
@@ -75,6 +84,10 @@ Vectors: no RFC has any for TCP. One checksum was worked out by hand (Python); t
 added. The two faults: the window's end (1 above), seen once in 53 networks after an unrelated change of the dice; and a small piece that had filled the window
 was sent again only after twice the timeout, because the rule against silly windows held it back. That one was seen in a trace of a transfer that had
 failed for bad luck alone. The sweep of many seeds came from these.
+
+**And what all of them missed**: 3 above. Of 8 transfers of 64 MiB each way with the real tailcat, one stood still for ever; those of 1 MiB never did. It needs a peer that echoes, so that it
+does not read while it cannot write, and a window shut for longer than the first probe takes. The networks here had no such peer. Now they have ("echo-both-shut"): the code from before stands still in
+2 of 3 with gVisor answering and in 1 of 3 with gVisor dialling, the code of now in none.
 
 **Speed** (RAN; other jobs were running, load 9 to 10 on 4 cores). One way, 1 GiB, both ends in one process, every packet handed on at once:
 
