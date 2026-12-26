@@ -161,3 +161,16 @@ strength of this message.
       (`reports/mac/ui-assessment.md`).
     - The step-4 merge is the cloud finish line for Vulti; round 3 and its
       review run behind it; a new HIGH stops and goes to the owner.
+
+23. **Owner, 2026-12-26:** "I'm happy for u to file issues in upstream
+    repos once you qualify the repo, be concise, professional,
+    well-prepared and follow their reporting instructions." This replaces
+    "do not contact upstream" for ISSUES only (no pull requests, no other
+    contact). Before any issue: the repository is qualified (the genuine,
+    active upstream; contributing, security and issue instructions read;
+    duplicates searched); the fault is reproduced on upstream's current
+    release and development branch with a minimal reproducer; the text is
+    reviewed by the coordinator. Nothing about the app, its unreleased
+    security findings, or any person goes into a public issue. A fault
+    that upstream's security policy says to report privately is reported
+    that way or held for the owner.
