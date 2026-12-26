@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"encoding/binary"
+	"expvar"
 	"fmt"
 	"io"
 	"log"
@@ -216,6 +217,15 @@ func (r *relay) report() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	fmt.Printf("relay: DERP upgrades=%d websocket upgrades=%d STUN requests=%d\n", r.derpUp.Load(), r.wsUp.Load(), r.stunSeen.Load())
+	if m, ok := expvar.Get("derp_packets_dropped").(interface{ WritePrometheus(io.Writer, string) }); ok {
+		var b strings.Builder
+		m.WritePrometheus(&b, "dropped")
+		for _, l := range strings.Split(b.String(), "\n") {
+			if l != "" && l[0] != '#' && !strings.HasSuffix(l, " 0") {
+				fmt.Println("relay:", l)
+			}
+		}
+	}
 	for _, l := range r.helloLogs {
 		fmt.Println("  http:", l)
 	}

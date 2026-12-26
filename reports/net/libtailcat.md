@@ -30,6 +30,10 @@ A Go client's `tc_client_disco_ping` to a Blood server is answered, so an app of
 
 The system's roots are kept for 5 minutes for the whole process, as reading them took 105 ms at each connection on a Mac. Go keeps them for good on Linux; on a Mac it reads none and asks the system at each connection, so there **a root the user distrusts can still count here for up to 5 minutes** (READ: `crypto/x509/root.go`, `root_darwin.go`). To the first tested connection on Linux: 1.2 ms, then 0.18 (before: 0.65 each). On a Mac: `python3 checks/net/libtailcat/roots.py OUT/libtailcat.dylib`, which needs no relay.
 
+**Why a Blood client is slow on a far relay** (the Mac's item 2). RAN here with a relay 40 ms away from each side (`live.sh ... far 40 100 PAIR`, relay only): 100 kB there and back
+0.5 s for Go with Go, but 0.6 to 8.3 s with Blood in the pair, much differing from run to run. The relay keeps 32 packets for a client and then drops the oldest (`queue_head` in its own counter): 6 to 31 a run,
+and 20 for Go with Go too. Go mends many holes in one round trip (SACK); ours one a round trip. In the simulator without that queue the same transfers take 0.3 to 1.1 s. So: SACK, which is next. Not measured on the public relay.
+
 If the library itself fails (a trap), the call gives TC_FAILURE and "internal tailcat failure", as Go's does for a panic; memory is lost then, and that client or server is of no more use.
 
 ## What ran (Linux x86-64, both back ends unless said)
