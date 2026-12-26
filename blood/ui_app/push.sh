@@ -10,22 +10,40 @@ root=$(git -C "$here" rev-parse --show-toplevel)
 [ -z "$(git -C "$root" status --porcelain --untracked-files=no)" ] || { echo "push: commit or put aside what is changed first" >&2; exit 2; }
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 export GIT_COMMITTER_NAME=vulti-admin GIT_COMMITTER_EMAIL=32980929+vulti-admin@users.noreply.github.com
-tested=
-for _ in 1 2 3 4 5; do
-    git -C "$root" fetch -q origin main || { echo "push: no answer from GitHub" >&2; exit 1; }
-    git -C "$root" rebase origin/main || { echo "push: a conflict to mend" >&2; exit 1; }
+tested= commit=
+out=$(mktemp); trap 'rm -f "$out"' EXIT
+# The files of both workspaces, this system's and a Mac's, as one number.
+files() { (cd "$ws" && find . -type f ! -path './.blood/*' ! -name built; cd "$here" && find on_mac -type f) | LC_ALL=C sort | (cd "$ws"; while IFS= read -r f; do case $f in on_mac/*) sha256sum "$here/$f";; *) sha256sum "$f";; esac; done) | sha256sum; }
+for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    git -C "$root" fetch -q origin main || { echo "push: no answer from GitHub" >&2; sleep 3; continue; }
+    git -C "$root" rebase -q origin/main || { echo "push: a conflict to mend" >&2; exit 1; }
+    if [ -n "$tested" ]; then
+        # Nothing came that the program is built from: pushed at once, before main moves again.
+        if ! git -C "$root" diff --name-only "$commit" HEAD | grep -qE '^(blood|mac/blood-ffi)/'; then
+            git -C "$root" push -q origin HEAD:main && { echo "push: pushed; what came since the test is not in the program"; exit 0; }
+            continue
+        fi
+    fi
     rm -rf "$ws"; "$here/workspace.sh" "$ws"
-    # Most of what lands on main is not in the program. The same files as were tested: that test stands.
-    now=$(cd "$ws" && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum)
-    if [ "$now" = "$tested" ]; then echo "push: the files are those that were tested"; git -C "$root" push origin HEAD:main && exit 0; continue; fi
-    (cd "$ws" && blood build app.main -o "$ws/built") || { echo "push: it does not build; nothing is pushed" >&2; exit 1; }
-    # What only a Mac links is compiled too, up to Apple's linker: nothing else here would notice a mistake in it.
-    rm -rf "$ws.mac"; VB_FOR=macos "$here/workspace.sh" "$ws.mac"
-    (cd "$ws.mac" && blood build app.main --target macos-arm64 --emit ir -o "$ws.mac/ir") || { echo "push: the Mac's part does not compile; nothing is pushed" >&2; exit 1; }
+    now=$(files)
+    if [ "$now" = "$tested" ]; then
+        # The same files as were tested: that test stands.
+        commit=$(git -C "$root" rev-parse HEAD)
+        git -C "$root" push -q origin HEAD:main && { echo "push: pushed; the files are those that were tested"; exit 0; }
+        continue
+    fi
+    # What only a Mac links is compiled beside the tests, up to Apple's linker: nothing else here would notice a mistake in it.
+    rm -rf "$ws.mac"; VB_FOR=macos "$here/workspace.sh" "$ws.mac" > /dev/null
+    (cd "$ws.mac" && blood build app.main --target macos-arm64 --emit ir -o "$ws.mac/ir") > "$out" 2>&1 & mac=$!
+    good=1
+    (cd "$ws" && blood build app.main -o "$ws/built") || { echo "push: it does not build; nothing is pushed" >&2; good=0; }
+    if [ $good = 1 ]; then (cd "$ws" && blood test app --skip-tag slow < /dev/null) || { echo "push: not all green; nothing is pushed" >&2; good=0; }; fi
+    wait $mac || { cat "$out" >&2; echo "push: the Mac's part does not compile; nothing is pushed" >&2; good=0; }
     rm -rf "$ws.mac"
-    (cd "$ws" && blood test app --skip-tag slow < /dev/null) || { echo "push: not all green; nothing is pushed" >&2; exit 1; }
-    tested=$now
-    git -C "$root" push origin HEAD:main && exit 0
-    echo "push: main has moved; again"
+    [ $good = 1 ] || exit 1
+    tested=$now; commit=$(git -C "$root" rev-parse HEAD)
+    git -C "$root" push -q origin HEAD:main && { echo "push: pushed"; exit 0; }
+    echo "push: main has moved; again (try $try)"
 done
+echo "push: main moved every time; nothing is pushed" >&2
 exit 1
