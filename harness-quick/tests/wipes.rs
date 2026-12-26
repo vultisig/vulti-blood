@@ -5,8 +5,7 @@
 //!
 //! It prints the counts (`--nocapture`). It asserts that the search sees a
 //! planted copy, that nothing is found before a call, that the heap is clean
-//! after one of Blood's, and the stack but for the software device key and the
-//! shared x-coordinate, which the P-256 copies leave there.
+//! after one of Blood's, and the stack but for the software device key.
 #![cfg(target_os = "linux")]
 
 use vq_quick::*;
@@ -127,10 +126,10 @@ fn after(what: &str, needles: &[Needle], call: impl Fn()) {
     println!("{what} (halves, stack/elsewhere):{line}; (whole copies/longest run/bytes in all):{pieces}");
     if what.starts_with("blood") {
         assert!(found.iter().all(|f| f.elsewhere == 0), "{what}: a secret is left on the heap");
-        // What the P-256 copies and the software key leave (reports/crypto/quick.md)
-        // is counted only; everything else is this package's own to wipe.
+        // What the software key leaves (reports/crypto/quick.md) is counted only;
+        // everything else is wiped, the shared x-coordinate by P-256's `ecdh`.
         for (n, f) in needles.iter().zip(&found) {
-            assert!(f.stack == 0 || n.name.starts_with("device_key") || n.name.starts_with("z"), "{what}: {} is left on the stack", n.name);
+            assert!(f.stack == 0 || n.name.starts_with("device_key"), "{what}: {} is left on the stack", n.name);
         }
     }
 }

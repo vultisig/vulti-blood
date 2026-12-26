@@ -362,6 +362,29 @@ mod port {
         let rev = |v: &[u8]| v.iter().rev().copied().collect::<Vec<u8>>();
         vec![(names[0], x.to_vec()), (names[1], rev(x)), (names[2], rev(&m))]
     }
+    /// A coordinate as the field holds it: times 2^(8 N) mod p, little-endian.
+    fn coordinate(x: &[u8]) -> Vec<u8> {
+        const P: &str = if cfg!(feature = "p256") {
+            "ffffffff00000001000000000000000000000000ffffffffffffffffffffffff"
+        } else {
+            "fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff"
+        };
+        let mut p: Vec<u16> = (0..N).map(|i| u16::from_str_radix(&P[2 * i..2 * i + 2], 16).unwrap()).collect();
+        p.reverse();
+        let mut v: Vec<u16> = x.iter().rev().map(|b| u16::from(*b)).collect();
+        for _ in 0..8 * N {
+            let mut carry = 0;
+            for b in &mut v { let t = *b * 2 + carry; *b = t & 0xff; carry = t >> 8; }
+            let (mut less, mut borrow) = (v.clone(), 0i32);
+            for (b, q) in less.iter_mut().zip(&p) {
+                let t = i32::from(*b) - i32::from(*q) - borrow;
+                borrow = i32::from(t < 0);
+                *b = (t & 0xff) as u16;
+            }
+            if carry == 1 || borrow == 0 { v = less }
+        }
+        v.into_iter().map(|b| b as u8).collect()
+    }
     const KEY: [&str; 3] = ["key, bytes", "key, limbs", "key, Montgomery"];
     const NONCE: [&str; 3] = ["nonce, bytes", "nonce, limbs", "nonce, Montgomery"];
     fn run(r: Result<Vec<u8>, i64>) -> i64 { match r { Ok(v) => done(v), Err(e) => e } }
@@ -387,6 +410,7 @@ mod port {
         let mut ecdh = forms(KEY, &d);
         ecdh.push(("shared secret, bytes", x.clone()));
         ecdh.push(("shared secret, limbs", x.iter().rev().copied().collect()));
+        ecdh.push(("shared secret, Montgomery", coordinate(&x)));
         let key = || vec![(0, 0..N)];
         #[allow(unused_mut)]
         let mut v = vec![

@@ -1,6 +1,6 @@
+branch p256.ecdh_frame 3 3 3 3
 branch p256.encode 1 1 1 1
 branch p256.seam.arith 3 3 3 3
-branch p256.seam.vp_ecdh 3 3 3 3
 branch p256.seam.vp_mul 1 1 1 1
 branch p256.seam.vp_mul_base 1 1 1 1
 branch p256.seam.vp_scalar_type 4 4 4 4

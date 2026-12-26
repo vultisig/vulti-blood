@@ -22,6 +22,9 @@ use vulti_core::vault::{Entry, VaultPublic};
 use vy_sync::sessions::{self, Op};
 use vy_sync::*;
 
+#[path = "../../../harness-ct/heap.rs"]
+mod heap;
+
 /// The passwords of the case, 32 bytes each, by what becomes of them.
 const PASSWORDS: [(&str, &str); 5] = [
     ("password that stays", "correct horse battery staple, 32"),
@@ -178,6 +181,7 @@ fn left_by(f: &mut dyn FnMut(), copy: &mut [u8]) {
     let top = black_box(&here as *const u8 as usize) - PAD;
     paint();
     deeper(f);
+    if heap::instead(copy) { return }
     // Dead stack of this thread, painted above; nothing between runs there.
     unsafe { std::ptr::copy_nonoverlapping((top - AREA + PAD) as *const u8, copy.as_mut_ptr(), copy.len()) };
 }
@@ -337,6 +341,7 @@ fn residue() {
     fixed.extend(PASSWORDS.iter().map(|(n, p)| (n.to_string(), p.as_bytes().to_vec())));
     println!("\nWhole copies / longest run / bytes in all, of each secret; what is not listed is 0 / 0 / 0.\n");
     println!("| operation | side | stack used, KiB | found |\n|---|---|---|---|");
+    heap::start();
     for op in OPS {
         let s = c.v.secret();
         // What it writes is the same on both sides, from the same bytes.
