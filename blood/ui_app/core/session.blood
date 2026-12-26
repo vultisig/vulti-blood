@@ -12,6 +12,9 @@ pub struct Seen { id: u8, name: str, synced_at: u64, watermark: u64 }
 /// `DecoyState`.
 pub struct Decoy { vault: Vec<u8>, ids: Vec<str>, created_at: u64, updated_at: u64, retired: bool, shown: Vec<str> }
 
+/// `ActivityEvent`: what was done, on which device.
+pub struct Event { id: str, at: u64, device: u8, kind: str, site: str, name: str, count: u32, in_decoy: bool }
+
 /// `VaultContents`. SECRET: `wipe` it.
 pub struct Contents {
     entries: Vec<vault.entry.Entry> = []
@@ -19,6 +22,15 @@ pub struct Contents {
     decoy: Option<Decoy> = .None
     devices: Vec<Seen> = []
     recent: Vec<(str, u64)> = []
+    /// Each entry's last use on any device.
+    last_used: Vec<(str, u64)> = []
+    /// `UsageRecord`: a device and its history of uses.
+    usage: Vec<(u8, str)> = []
+    /// Newest first.
+    activity: Vec<Event> = []
+    /// The files' blobs this vault names, and those it no longer does.
+    blobs: Vec<str> = []
+    gone_blobs: Vec<str> = []
     /// The core's list of these entries.
     list: u64 = 0
 }
@@ -26,6 +38,7 @@ pub struct Contents {
 pub fn Contents.wipe(mut c: Contents) {
     mac.wire.wipe_all(mut c.entries)
     for p in mut c.pending { std.text.zeroize(mut p.host); std.text.zeroize(mut p.username) }
+    for a in mut c.activity { std.text.zeroize(mut a.site); std.text.zeroize(mut a.name) }
     c = Contents {}
 }
 
@@ -73,6 +86,28 @@ fn read_contents(b: [u8], mut c: Contents) -> Option<()> {
     }
     let r = i.count(12)?
     for _ in 0..r { c.recent.push((i.text()?, i.u64()?)) }
+    for _ in 0..i.count(12)? { c.last_used.push((i.text()?, i.u64()?)) }
+    for _ in 0..i.count(5)? { c.usage.push((i.byte()?, i.text()?)) }
+    if i.flag()? { let _ = mac.sharing.state_in(mut i)? }
+    // `ShareStatus`: who has what, which is sharing's to show.
+    for _ in 0..i.count(21)? {
+        let _ = i.byte()?
+        for _ in 0..i.count(36)? {
+            let _ = i.text()?
+            let _ = i.u64()?
+            let _ = i.text()?
+            let _ = i.text()?
+            let _ = i.u64()?
+            let _ = i.u64()?
+        }
+        let _ = i.u64()?
+        let _ = i.u64()?
+    }
+    for _ in 0..i.count(30)? {
+        c.activity.push(Event { id: i.text()?, at: i.u64()?, device: i.byte()?, kind: i.text()?, site: i.text()?, name: i.text()?, count: i.u32()?, in_decoy: i.flag()? })
+    }
+    c.blobs = i.texts()?
+    c.gone_blobs = i.texts()?
     // The number of the list is the last of it.
     if b.len() < 8 { return .None }
     c.list = std.bytes.load_u64_le(b, b.len() - 8)
