@@ -5,7 +5,7 @@ namespace app.d_ssh_tests
 
 const T0: u64 = 1766700000
 
-struct Person { says: bool, asked: Vec<str> }
+struct Person { says: bool, asked: Vec<str>, keeps: bool = false }
 
 layer Asked(soft: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, person: std.sync.Shared<std.sync.Mutex<Person>>): app.device.Keys {
     fn person(reason: str) -> bool { person.with_mutex { mut p => p.asked.push(reason.clone()); p.says } }
@@ -18,7 +18,7 @@ layer Asked(soft: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, person: std.
     fn enclave() -> bool { false }
     fn ssh_make() -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.ssh_make() } }
     fn ssh_sign(blob: [u8], message: [u8]) -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.ssh_sign(blob, message) } }
-    fn ssh_drop(blob: [u8]) -> bool { provide { app.device.Guarded(soft) } { app.device.Keys.ssh_drop(blob) } }
+    fn ssh_drop(blob: [u8]) -> bool { if person.with_mutex(|mut p: Person| -> bool { p.keeps }) { return false }; provide { app.device.Guarded(soft) } { app.device.Keys.ssh_drop(blob) } }
 }
 
 /// One device: the app, and what is its alone.
@@ -59,6 +59,7 @@ fn Side.does(mut x: Side, at: u64, move m: app.Msg) needs { key_shares.Vc, std.s
 }
 fn Side.was_asked(x: Side) -> str { x.person.with_mutex { mut p => let t = std.text.join(p.asked, "; "); p.asked = []; t } }
 fn Side.says(x: Side, yes: bool) { x.person.with_mutex { mut p => p.says = yes } }
+fn Side.keys_forgotten(x: Side) { std.sync.Shared.with_mutex<app.device.Soft, ()>(x.keys, |mut k: app.device.Soft| { k.ssh = [] }) }
 fn Side.keys_kept(x: Side) -> u64 { std.sync.Shared.with_mutex<app.device.Soft, u64>(x.keys, |mut k: app.device.Soft| -> u64 { k.ssh.len() }) }
 
 /// What one device has to say, told to the other.
@@ -178,7 +179,15 @@ fn scene1(mut a: Side, mut b: Side) needs { key_shares.Vc, std.sys.Random, std.t
     assert a.keys_kept() == 1 && app.system.ssh_signs(a.s) && a.s.fields[app.SITE].value == "Mac A"
     assert a.sees("The key is in this Mac and never leaves it. Touch ID each time ssh or git uses it.") && !a.sees("Private key")
     a.does(T0 + 60, .Cancel)
-    assert a.keys_kept() == 0 && ssh_items(a.s).is_empty()
+    assert a.keys_kept() == 0 && ssh_items(a.s).is_empty() && a.s.error == ""
+    // The keychain refuses to delete one: that is said.
+    new_form(mut a, false)
+    a.person.with_mutex { mut p => p.keeps = true }
+    a.does(T0 + 60, .Cancel)
+    assert a.keys_kept() == 1 && a.s.error == "The keychain did not delete the SSH key from this Mac."
+    a.s.error = ""
+    a.person.with_mutex { mut p => p.keeps = false }
+    a.keys_forgotten()
     // Made, given a name, and saved.
     new_form(mut a, false)
     a.s.fields[app.SITE].set("Work laptop")

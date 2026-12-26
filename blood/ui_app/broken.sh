@@ -187,6 +187,13 @@ help: it is never fetched~app/screens/d_docs.blood~s/^    s.ask(.App, .Fetch .*$
 help: it is fetched again and again~app/screens/d_docs.blood~s/^    if s.system.about.loading { return }$//~the help's file
 help: a reply that does not read is told over the copy~app/screens/d_docs.blood~s/else if s.system.about.doc.is_none() {/else {/~the help's file
 agents: how long an access was is forgotten~app/screens/d_agent.blood~s/let _ = app.host.Host.now(.Keep { key: KEPT_MINUTES, value: s.system.minutes })/let _ = 0u64/~how long an agent's access
+breach: it is on before anybody turned it on~app/screens/d_breach.blood~s/if app.host.Host.now(.Flag { key: KEPT_BREACH }).yes() {/if true {/~the breach check: off
+breach: more than four questions at once~app/screens/d_breach.blood~s/^const AT_ONCE: u64 = 4/const AT_ONCE: u64 = 5/~the breach check: off
+breach: a prefix that failed is asked for without end~app/screens/d_breach.blood~s/s.system.breach.incomplete = s.system.breach.failed$/s.system.breach.incomplete = s.system.breach.failed; s.system.breach.look = true/~the breach check: off
+breach: the replies stay after Lock~app/groups/system.blood~s/; forget_ranges(mut s) }/ }/~the breach check: off
+breach: the report does not count with the replies~app/groups/items.blood~s/app.health_with(all, used, now, ranges)/app.health_with(all, used, now, std.BTreeMap.new())/~the breach check: off
+browser: a refusal in the app's language~app/screens/d_work.blood~s/app.throttle.said(app.words.Words.english(), wait)/app.throttle.said(s.words, wait)/~AutoFill: the browser
+ssh: a key that the keychain keeps is not told~app/screens/d_ssh.blood~s/s.error = s.t(KEY_STAYS)/let _ = 0u64/~
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

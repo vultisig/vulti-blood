@@ -184,7 +184,7 @@ fn App.report_is_new(s: App) -> bool { s.health.is_some() && s.items.report_of =
 
 /// The report is asked for whenever the entries changed: beside the window, one at a time.
 fn ask_report(mut s: App) {
-    if !s.open.there() || s.report_is_new() || s.is_running("items") { return }
+    if !s.open.there() || (s.report_is_new() && s.items.report_ranges == s.system.breach.version) || s.is_running("items") { return }
     let logins: Vec<health.vault.Entry> = Vec.with_capacity(s.open.contents.entries.len())
     for e in s.open.contents.entries {
         logins.push(health.vault.Entry {
@@ -194,7 +194,7 @@ fn ask_report(mut s: App) {
             replaced_at: if e.password_history.is_empty() { .None } else { .Some(e.password_history[0].replaced_at) }
         })
     }
-    let _ = s.start(.Vault, .Items { job: .Report { of: s.open.contents.list, now: s.now, logins, used: s.open.contents.usage.clone() } })
+    let _ = s.start(.Vault, .Items { job: .Report { of: s.open.contents.list, now: s.now, logins, used: s.open.contents.usage.clone(), ranges: s.system.breach.ranges.clone(), version: s.system.breach.version, check: app.system.breach_looks(s) } })
 }
 
 fn wipe_logins(mut all: Vec<health.vault.Entry>) { for e in mut all { std.text.zeroize(mut e.password); std.text.zeroize(mut e.username) } }

@@ -52,6 +52,8 @@ pub struct State {
     boxed: u64 = 0
     /// When it is to be read. 0: that is not known yet.
     box_at: u64 = 0
+    /// The check against known breaches (screens/d_breach.blood).
+    breach: Breach = Breach {}
     /// Bots that ask for logins (screens/d_bots.blood).
     bots: Bots = Bots {}
 }
@@ -74,6 +76,8 @@ pub enum BotMsg {
     Page { page: Page }
 }
 pub enum Msg {
+    /// Settings, "Check for breached passwords".
+    Breach { on: bool }
     Bot { msg: BotMsg }
     Tick { what: Tick }
     Filter { change: ui.FieldChange }
@@ -110,7 +114,7 @@ pub enum Msg {
     StepDo { browser: u64, folder: bool }
 }
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool }, BotDecline, BotAsk { member: str, first: bool }, BotAlways { member: str, id: str, on: bool }, BotEnd { id: str } }
+pub enum Do { Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool }, Breach { on: bool }, BotDecline, BotAsk { member: str, first: bool }, BotAlways { member: str, id: str, on: bool }, BotEnd { id: str } }
 /// Work beside the window. It has all it needs in itself, and never the app's state.
 pub enum Job {
     /// The person's yes to a helper's ask, and what the locked store has for it.
@@ -156,6 +160,7 @@ pub fn on(mut s: app.App, move m: Msg, mut _c: ui.Cmds<app.Msg>) {
         .Steps { browser } => s.todo.push(.System { work: .Steps { browser } })
         .StepDo { browser, folder } => s.todo.push(.System { work: .StepDo { browser, folder } })
         .Bot { msg } => on_bot(mut s, move msg)
+        .Breach { on } => s.todo.push(.System { work: .Breach { on } })
         .SshEnd { from, key_id } => end_allowed(mut s) { a => a.from == from && app.ssh.hex(a.key_id) == key_id }
     }
 }
@@ -181,6 +186,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .SshNew { two } => new_key(mut s, two)?
         .SshAnswer { how } => answer_ssh(mut s, how)
         .BotDecline => decline_bot(mut s)
+        .Breach { on } => switch_breach(mut s, on)
         .BotAsk { member, first } => set_ask(mut s, member, first)?
         .BotAlways { member, id, on } => set_always(mut s, member, id, on)?
         .BotEnd { id } => end_bot(mut s, id)?
@@ -213,19 +219,20 @@ pub fn drop_answer(move a: Answer) { match move a { .Looked { seen, .. } => { le
 pub fn filled(mut _s: app.App) { }
 /// Lock, Delete vault, the end of the app.
 /// The doors stay open, and so do the asks that wait at them.
-pub fn close(mut s: app.App) { s.system.homes = []; s.system.lapsed = true; s.system.filter = ui.TextField {}; end_all_allowed(mut s); close_bots(mut s) }
+pub fn close(mut s: app.App) { s.system.homes = []; s.system.lapsed = true; s.system.filter = ui.TextField {}; end_all_allowed(mut s); close_bots(mut s); forget_ranges(mut s) }
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Help { paper } => draw_help_page(s, mut v, paper, c), .BotAlways { member } => draw_bot_always(s, mut v, member, c), .BotGrant { id } => draw_bot_grant(s, mut v, id, c) } }
 pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) { match t { .AgentAccess => draw_access(s, mut v, c), .AgentSite => draw_site(s, mut v, c), .Steps { browser } => draw_steps(s, mut v, browser, c), .BotAsk => draw_bot_ask(s, mut v, c) } }
 pub fn draw_screen(_s: app.App, mut _v: ui.View<app.Msg>, _t: Screen, _c: app.look.Ink) { }
 
 /// What the group asked the system for (`App.ask`), so that the answer finds its way.
-pub enum Wanted { Nothing, SafariOn, Help }
+pub enum Wanted { Nothing, SafariOn, Help, Range { prefix: str, turn: u64 } }
 
 /// The answer to it. Its bytes are this function's to wipe.
 pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     if w is .SafariOn { s.system.browsers.safari = if a is .Yes { .Some(true) } else if a is .No { .Some(false) } else { .None } }
     if w is .Help { if a is .Bytes { bytes } { help_came(mut s, bytes) } else { help_came(mut s, []) } }
+    if w is .Range { prefix, turn } { range_came(mut s, prefix, turn, if a is .Bytes { bytes } { app.system.reply_of(bytes) } else { .None }) }
     app.host.wipe(move a)
 }
 

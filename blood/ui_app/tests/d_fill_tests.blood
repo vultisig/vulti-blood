@@ -285,6 +285,9 @@ fn browser(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, 
     assert t.contains("Too many tries. Wait 10 minutes.") && !t.contains("pass") && app.d_work_tests.asked(person) == ""
     let f = asks(.Login { site: "bank.com" }, T0 + 200)
     assert sees(f, "Too many tries. Wait 10 minutes.") && app.d_work_tests.asked(person) == ""
+    // In English whatever the app speaks: the extension has its own words.
+    s.words = app.words.Words.read("de", std.bytes.of_str(r#"{"Too many tries. Wait a minute.":"Zu viele","Too many tries. Wait {0} minutes.":{"one":"Zu viele {0}","other":"Zu viele {0}"}}"#)) ?? app.words.Words.english()
+    assert app.d_work_tests.ask(mut s, d, r#"{"type":"query","host":"bank.com"}"#)?.contains("Too many tries. Wait")
     // The next unlock: read beside the window, once the unlock's own work is over.
     let f = app.stored.find("blood test one")?
     let .Some(v) = move f.vault else { fail app.call.Fault { tag: 200, why: "no vault" } }
@@ -325,11 +328,24 @@ fn saves(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, pe
     let _ = app.d_work_tests.asked(person)
     assert app.d_work_tests.ask(mut s, d, r#"{"type":"edit","host":"bank.com","username":"ada","new_username":"ada","password":"Made-up-3","new_host":"other.example"}"#)?.contains("Unlock Vulti to change a login's site.") && app.d_work_tests.asked(person) == ""
 
+    // One with a line break, a quote and 3,000 bytes more is kept whole, here and for the vault.
+    let long = "Made-up \"4\"\n\ttail "
+    for i in 0..300 { long.push("0123456789") }
+    let m = std.bytes.Bytes.new()
+    m.push_str("{\"type\":\"save\",\"host\":\"long.example\",\"username\":\"kim\",\"password\":")
+    std.json.push_str(mut m, long)
+    m.push_str("}")
+    assert app.d_work_tests.ask(mut s, d, std.text.from_utf8_lossy(m))?.contains("\"locked\":true")
+    let q = app.d_work_tests.ask(mut s, d, r#"{"type":"query","host":"long.example"}"#)?
+    let all = key_shares.sjson.Doc.parse_text(std.bytes.of_str(q), key_shares.sjson.Limits {}) ?? { assert false; return }
+    let first = (all.root().get("credentials") ?? { assert false; return }).at(0) ?? { assert false; return }
+    assert (first.get("password") ?? { assert false; return }).own() == .Some(long.clone())
+
     // A code: which login, when there are several; then on that one.
     let c = app.d_work_tests.ask(mut s, d, r#"{"type":"add-code","host":"bank.com","text":"JBSWY3DPEHPK3PXP"}"#)?
-    assert c.contains("ada") && c.contains("robert") && app.inbox.waiting() == 2
+    assert c.contains("ada") && c.contains("robert") && app.inbox.waiting() == 3
     let c = app.d_work_tests.ask(mut s, d, r#"{"type":"add-code","host":"bank.com","username":"ada","text":"JBSWY3DPEHPK3PXP"}"#)?
-    assert c.contains("\"locked\":true") && !c.contains("JBSWY") && app.inbox.waiting() == 3
+    assert c.contains("\"locked\":true") && !c.contains("JBSWY") && app.inbox.waiting() == 4
     assert app.d_work_tests.ask(mut s, d, r#"{"type":"add-code","host":"none.example","text":"JBSWY3DPEHPK3PXP"}"#)?.contains("No login for none.example in Vulti. Add it first, then save its 2FA code.")
     // Nothing secret lies on the disk.
     for n in app.device.Disk.names(app.inbox.FOLDER) { let t = std.text.from_utf8_lossy(app.device.Disk.read("${app.inbox.FOLDER}/$n") ?? []); for x in ["Made-up", "JBSWY", "robert", "new.example"] { assert !t.contains(x) } }
@@ -338,7 +354,9 @@ fn saves(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, pe
     let o = unlocked(u, T0 + 300)?
     defer o.end()
     let (kim, bob, ada) = (false, false, false)
+    let whole = false
     for e in o.contents.entries {
+        if e.host == "long.example" { whole = e.password == long }
         if e.host == "new.example" && !e.deleted { kim = e.username == "kim" && e.password == "Made-up-1" && e.login_url == .Some("https://www.new.example/join") }
         if e.host == "bank.com" { assert e.password == SECRET || e.password == "other pass 99" }
     }
@@ -346,7 +364,7 @@ fn saves(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, pe
     for p in o.contents.pending {
         if p.password == "Made-up-2" { bob = p.edit && !p.keeps_password && p.matches.len() == 1 } else { ada = p.edit && p.keeps_password && p.username == "ada" && p.matches.len() == 1 }
     }
-    assert kim && bob && ada && events(o).contains("add new.example") && events(o).contains("edit bank.com")
+    assert whole && kim && bob && ada && events(o).contains("add new.example") && events(o).contains("edit bank.com")
 }
 
 /// Five lookups that find nothing, and the sixth is refused before anybody is asked.

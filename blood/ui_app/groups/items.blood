@@ -70,7 +70,7 @@ pub enum Msg {
 /// Work beside the window, with copies alone. SECRET.
 pub enum Job {
     /// `passwordHealth` of the logins, with the uses of each device; `of`: the entries' number.
-    Report { of: u64, now: u64, logins: Vec<health.vault.Entry>, used: Vec<(u8, str)> }
+    Report { of: u64, now: u64, logins: Vec<health.vault.Entry>, used: Vec<(u8, str)>, ranges: std.BTreeMap<str, str>, version: u64, check: bool }
     /// A new file into the blob store.
     SealFile { data: Vec<u8>, name: str, label: str, notes: str, folder: str }
     PeekFile { file: vault.entry.FileRef }
@@ -84,7 +84,7 @@ pub enum Job {
 }
 /// SECRET, but for the report.
 pub enum Answer {
-    Report { of: u64, report: health.Report, same: Vec<Vec<str>> }
+    Report { of: u64, report: health.Report, same: Vec<Vec<str>>, version: u64, prefixes: Option<Vec<str>> }
     FileSealed { data: Vec<u8>, file: vault.entry.FileRef, notes: str }
     /// Not sealed: the file goes back to its form.
     FileNot { data: Vec<u8>, fault: app.call.Fault }
@@ -141,6 +141,8 @@ pub struct State {
     same: Vec<Vec<str>> = []
     /// The entries the report is of: the number of the core's list of them.
     report_of: u64 = 0
+    /// And the breach check's replies it was made with (`app.system.Breach.version`).
+    report_ranges: u64 = 0
     /// The logins with a passkey kept as its own entry: the login's row, the passkey's.
     folds: Vec<(u64, u64)> = []
     folds_of: u64 = 0
@@ -249,12 +251,13 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
 /// On a thread of its own.
 pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match move j {
-        .Report { of, now, logins, used } => {
+        .Report { of, now, logins, used, ranges, version, check } => {
             let all = move logins
             defer app.wipe_logins(mut all)
-            let r = app.health_with(all, used, now, std.BTreeMap.new())
+            let r = app.health_with(all, used, now, ranges)
             let same = app.b.groups(r, all)
-            .Report { of, report: move r, same }
+            let prefixes: Option<Vec<str>> = if check { .Some(health.breach_prefixes(all)) } else { .None }
+            .Report { of, report: move r, same, version, prefixes }
         }
         .SealFile { data, name, label, notes, folder } => {
             let got: Result<vault.entry.FileRef, app.call.Fault> = try app.blobs.seal(data, name, app.b.mime_of(name))
@@ -302,10 +305,12 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
 /// The answer of a job that is still wanted.
 pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match move a {
-        .Report { of, report, same } => {
+        .Report { of, report, same, version, prefixes } => {
             s.items.same = same
             s.items.report_of = of
+            s.items.report_ranges = version
             s.health = .Some(move report)
+            if prefixes is .Some(all) { app.system.look_breaches(mut s, all) }
         }
         .FileSealed { data, file, notes } => app.file_sealed(mut s, move data, move file, move notes)?,
         .FileNot { data, fault } => { s.items.busy = false; app.file_back(mut s, move data); fail fault }

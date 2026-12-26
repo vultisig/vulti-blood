@@ -1,0 +1,102 @@
+// "Check for breached passwords" (apple/Shared/Core/HealthModel.swift 29 to 130, BreachCheck.swift 10 to 60): off until the person
+// turns it on, a setting of this device. Of each password the first five hex digits of its SHA-1 leave the device, to Have I
+// Been Pwned's range list, and nothing else; the report's own thread compares the rest here. The request itself, its padding
+// and its limits are `ui_shell.fetch.breach_range`, which refuses more than five digits. Only for an open vault, and its
+// replies are in memory alone, until Lock.
+namespace app.system
+
+const KEPT_BREACH: str = "breachCheck"
+/// `BreachCheck.parallel`
+const AT_ONCE: u64 = 4
+
+pub struct Breach {
+    known: bool = false
+    on: bool = false
+    /// The replies by prefix, and which of them the report has to count with.
+    ranges: std.BTreeMap<str, str> = std.BTreeMap.new()
+    version: u64 = 0
+    /// Prefixes still to be asked for, and the questions that are out.
+    line: Vec<str> = []
+    out: Vec<(u64, str)> = []
+    /// Answers of an older turn are nobody's.
+    turn: u64 = 0
+    failed: bool = false
+    /// Some passwords' replies never came: the report is no all-clear for those.
+    incomplete: bool = false
+    /// The next report's passwords are to be looked up though the entries are the same.
+    look: bool = false
+}
+
+fn breach_turn(mut s: app.App) needs { app.host.Host } {
+    if s.system.breach.known { return }
+    s.system.breach.known = true
+    if app.host.Host.now(.Flag { key: KEPT_BREACH }).yes() { s.system.breach.on = true; look_anew(mut s) }
+}
+
+fn switch_breach(mut s: app.App, on: bool) needs { app.host.Host } {
+    // Not kept: it is as it was, and says so.
+    if !app.host.Host.now(.SetFlag { key: KEPT_BREACH, on }).yes() { s.error = s.t("Failed"); return }
+    s.system.breach.known = true
+    s.system.breach.on = on
+    if !on { forget_ranges(mut s) }
+    look_anew(mut s)
+}
+
+fn look_anew(mut s: app.App) { s.system.breach.look = true; s.system.breach.version += 1; app.ask_report(mut s) }
+
+/// Lock, and the switch turned off.
+fn forget_ranges(mut s: app.App) {
+    for q in s.system.breach.out.clone() { s.unask(q.0) }
+    s.system.breach.out = []
+    s.system.breach.line = []
+    s.system.breach.ranges = std.BTreeMap.new()
+    s.system.breach.turn += 1
+    s.system.breach.version += 1
+    s.system.breach.failed = false
+    s.system.breach.incomplete = false
+}
+
+/// Whether the report that starts now is to name the prefixes: after a change of the entries, the switch, and "Try again"; not
+/// for the one that only counts with the replies that came.
+pub fn breach_looks(s: app.App) -> bool { s.system.breach.on && (s.system.breach.look || !s.report_is_new()) }
+
+/// `wanted`: one prefix for each password of the vault. Asks for those that have no reply yet.
+pub fn look_breaches(mut s: app.App, wanted: [str]) {
+    s.system.breach.look = false
+    if !s.system.breach.on || !s.open.there() || !s.system.breach.out.is_empty() { return }
+    s.system.breach.incomplete = false
+    s.system.breach.failed = false
+    s.system.breach.line = []
+    for p in wanted { if !s.system.breach.ranges.contains(p) && !s.system.breach.line.contains(p) { s.system.breach.line.push(p.clone()) } }
+    s.system.breach.turn += 1
+    for _ in 0..AT_ONCE { ask_range(mut s) }
+}
+
+fn ask_range(mut s: app.App) {
+    let p = try { s.system.breach.line.remove(0)? } catch { std.NotFound { .. } => return }
+    let turn = s.system.breach.turn
+    let n = s.ask_one(.Vault, .BreachRange { prefix: p.clone() }, .System { wanted: .Range { prefix: p.clone(), turn } })
+    s.system.breach.out.push((n, p))
+}
+
+fn reply_of(b: [u8]) -> Option<str> { try { .Some(std.text.from_utf8_slice(b)?.clone()) } catch { _ => .None } }
+
+/// One reply, or none.
+fn range_came(mut s: app.App, prefix: str, turn: u64, body: Option<str>) {
+    if turn != s.system.breach.turn { return }
+    s.system.breach.out.retain { q => q.1 != prefix }
+    if body is .Some(t) { s.system.breach.ranges.insert(prefix.clone(), t.clone()) } else { s.system.breach.failed = true }
+    ask_range(mut s)
+    if !s.system.breach.out.is_empty() { return }
+    // All were answered: the report counts with what came; the rest is asked for at the next change.
+    s.system.breach.incomplete = s.system.breach.failed
+    s.system.breach.version += 1
+    app.ask_report(mut s)
+}
+
+/// Settings, Password health (`BreachCheckSection`).
+pub fn draw_breach(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    app.titled(mut v, "breach", s.t("Password health"), s.t("Sends Have I Been Pwned the first 5 characters of each password's SHA-1 hash, never the password, and compares the rest here."), c) { mut v =>
+        app.toggle(s, mut v, "on", s.t("Check for breached passwords"), s.system.breach.on, .System { msg: .Breach { on: !s.system.breach.on } })
+    }
+}

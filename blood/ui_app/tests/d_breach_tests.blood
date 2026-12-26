@@ -1,0 +1,154 @@
+/// The check of passwords against known breaches: when it asks, for what, and what it does with the replies
+/// (apple/Harness/HealthTest.swift, and HealthModel.swift by reading). The request's own shape is blood/ui_shell's to test.
+namespace app.d_breach_tests
+
+const T0: u64 = 1766700000
+
+/// The other side: the setting, what was asked for, and what is answered. `hold`: it does not answer yet.
+struct Net { on: bool = false, asked: Vec<str> = [], out: Vec<(u64, str)> = [], most: u64 = 0, last: u64 = 0, hold: bool = false, down: Vec<str> = [], bodies: Vec<(str, str)> = [], page: str = "" }
+
+layer Web(n: std.sync.Shared<std.sync.Mutex<Net>>): app.host.Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 {
+        if job is .BreachRange { prefix } {
+            let p = prefix.clone()
+            return n.with_mutex { mut x => x.last += 1; x.asked.push(p.clone()); x.out.push((x.last, p)); x.most = std.num.max(x.most, x.out.len()); x.last }
+        }
+        if job is .Fetch { url, accept, most } {
+            assert most < 2000000
+            let what = "$url $accept"
+            return n.with_mutex { mut x => x.last += 1; x.asked.push(what); x.out.push((x.last, "page")); x.last }
+        }
+        let j = move job
+        app.host.spent(move j)
+        0
+    }
+    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> {
+        n.with_mutex { mut x =>
+            if x.hold { return .None }
+            for i in 0..x.out.len() {
+                if x.out[i].0 != ticket { continue }
+                let p = x.out[i].1.clone()
+                x.out.retain { o => o.0 != ticket }
+                if p == "page" { return if x.page.is_empty() { .Some(.Failed) } else { .Some(.Bytes { bytes: std.bytes.of_str(x.page) }) } }
+                if x.down.contains(p) { return .Some(.Failed) }
+                let body = "0000000000000000000000000000000000A:0\r\n"
+                for b in x.bodies { if b.0 == p { body.push(b.1) } }
+                return .Some(.Bytes { bytes: std.bytes.of_str(body) })
+            }
+            .None
+        }
+    }
+    fn leave(ticket: u64) { n.with_mutex { mut x => x.out.retain { o => o.0 != ticket } } }
+    fn end(move _a: ui_shell.jobs.Answer) { }
+    fn now(ask: app.host.Now) -> app.host.Said {
+        match ask {
+            .Flag { key } => if key == "breachCheck" && n.with_mutex(|mut x: Net| -> bool { x.on }) { .Yes } else { .No }
+            .SetFlag { key, on } => { if key == "breachCheck" { n.with_mutex { mut x => x.on = on } }; .Yes }
+            _ => .No
+        }
+    }
+}
+
+fn turns(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } { for _ in 0..12 { app.work(mut s) } }
+fn seen(s: app.App, user: str, host: str) -> u64 { if s.health is .Some(r) { for l in r.logins { if l.id == app.d_agent_tests.id_of(s, user, host) { return l.breaches } } }; 0 }
+fn asked(n: std.sync.Shared<std.sync.Mutex<Net>>) -> Vec<str> { n.with_mutex { mut x => std.mem.replace(mut x.asked, []) } }
+
+fn play(n: std.sync.Shared<std.sync.Mutex<Net>>) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let k = std.sync.Shared.new_mutex<app.device.Soft>(move app.core_tests.soft()?)
+    defer std.sync.Shared.release_mutex<app.device.Soft>(move k)
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+    defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    let wire = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+    provide { Web(n), app.Inline(waiting), app.device.Memory(files), app.device.Guarded(k), app.device.Scrap(paper), app.link.Wire(wire, "Mac"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let s = app.d_work_tests.opened()?
+        let c = ui.Cmds.new<app.Msg>()
+        turns(mut s)
+        // Off until the person turns it on: nothing leaves this device.
+        assert !s.system.breach.on && asked(n).is_empty() && s.health.is_some()
+
+        // On: once for each of the four passwords, five hex digits each and no more, four at a time.
+        let e = app.core_tests.login("fifth.example", "ada", "a fifth password", "", T0 + 4)?
+        s.open.save(e, T0 + 101)?
+        // One password on two logins is asked for once.
+        let same = app.core_tests.login("sixth.example", "ada", "a fifth password", "", T0 + 4)?
+        s.open.save(same, T0 + 102)?
+        s.fill()
+        let wanted: Vec<str> = []
+        for p in ["Test-1!amber lamp", "other pass 99", "shop pass 1", "eve pass 1", "a fifth password"] { wanted.push(health.breach_prefix(p)) }
+        let whole = health.breach_prefix("other pass 99")
+        n.with_mutex { mut x => x.hold = true; x.down = [wanted[2].clone()] }
+        // The reply that has the rest of "other pass 99".
+        let digest = health.sha1_hex("other pass 99")
+        assert digest.starts_with(whole) && whole.len() == 5
+        n.with_mutex { mut x => x.bodies = [(whole.clone(), "${digest[5..]}:12\r\n")] }
+        app.system.on(mut s, .Breach { on: true }, mut c)
+        turns(mut s)
+        assert n.with_mutex(|mut x: Net| -> u64 { x.out.len() }) == 4 && seen(s, "bob", "bank.com") == 0
+        n.with_mutex { mut x => x.hold = false }
+        turns(mut s)
+        let all = asked(n)
+        assert all.len() == 5 && n.with_mutex(|mut x: Net| -> u64 { x.most }) == 4
+        for p in wanted { assert all.contains(p) }
+        for p in all { assert p.len() == 5; for c in std.bytes.of_str(p) { assert (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') || (c >= 'a' && c <= 'f') } }
+        // Counted here; and one that never came leaves the check incomplete, and is not asked for again by itself.
+        assert seen(s, "bob", "bank.com") == 12 && seen(s, "ada", "bank.com") == 0 && s.system.breach.incomplete
+        turns(mut s)
+        assert asked(n).is_empty()
+        // The next change asks for that one alone.
+        n.with_mutex { mut x => x.down = [] }
+        let f = app.core_tests.login("seventh.example", "ada", "a fifth password", "", T0 + 4)?
+        s.open.save(f, T0 + 103)?
+        s.fill()
+        turns(mut s)
+        assert asked(n) == [wanted[2].clone()] && !s.system.breach.incomplete && seen(s, "bob", "bank.com") == 12
+        // Off: the replies go, and what they said.
+        app.system.on(mut s, .Breach { on: false }, mut c)
+        turns(mut s)
+        assert seen(s, "bob", "bank.com") == 0 && s.system.breach.ranges.is_empty() && asked(n).is_empty()
+        // Lock in the middle of it: what was out is left, and nothing of it stays.
+        n.with_mutex { mut x => x.hold = true }
+        app.system.on(mut s, .Breach { on: true }, mut c)
+        turns(mut s)
+        assert !s.system.breach.out.is_empty() && asked(n).len() == 4
+        s.close()
+        turns(mut s)
+        n.with_mutex { mut x => x.hold = false }
+        turns(mut s)
+        assert s.system.breach.ranges.is_empty() && s.system.breach.out.is_empty() && s.system.breach.line.is_empty() && asked(n).is_empty()
+        // The help's file: asked for once at a time, kept, and the kept one stays when there is no answer or a bad one.
+        n.with_mutex { mut x => x.hold = true }
+        app.system.load_help(mut s)
+        turns(mut s)
+        app.system.load_help(mut s)
+        turns(mut s)
+        assert asked(n) == ["https://vulti.org/help.json application/json"] && !s.system.about.failed
+        n.with_mutex { mut x => x.hold = false }
+        turns(mut s)
+        assert s.system.about.failed && s.system.about.doc.is_none()
+        n.with_mutex { mut x => x.page = app.d_settings_tests.HELP.clone() }
+        app.system.load_help(mut s)
+        turns(mut s)
+        assert s.system.about.doc.is_some() && !s.system.about.failed && app.help.kept().is_some()
+        for bad in ["", "{}"] {
+            n.with_mutex { mut x => x.page = bad.clone() }
+            app.system.load_help(mut s)
+            turns(mut s)
+            assert s.system.about.doc.is_some() && !s.system.about.failed && app.help.kept().is_some()
+        }
+        // The setting is this device's: a new start has it.
+        let t = app.App.new(app.words.Words.english())
+        app.system.breach_turn(mut t)
+        assert t.system.breach.on
+    }
+}
+
+test "the breach check: off until it is turned on; five digits of each password, four at a time; its replies counted here and gone at Lock" {
+    let n = std.sync.Shared.new_mutex<Net>(Net {})
+    defer std.sync.Shared.release_mutex<Net>(move n)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(n)? }
+}

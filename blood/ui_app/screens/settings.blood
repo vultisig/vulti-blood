@@ -1,5 +1,5 @@
-// Settings (group D): the sections in the order of `SettingsView` (VaultViews.swift 1799 to 1942). The breach
-// check, Sharing and the decoy's switch belong to other groups and are not here yet; "On trial" is there only in a build
+// Settings (group D): the sections in the order of `SettingsView` (VaultViews.swift 1799 to 1942).
+// Sharing and the decoy's switch belong to other groups and are not here yet; "On trial" is there only in a build
 // with iroh in it, which this is not.
 namespace app
 
@@ -15,6 +15,7 @@ fn draw_settings(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         app.sharing.settings_first(s, mut v, c)
         app.system.draw_autofill(s, mut v, c)
         app.system.draw_ssh_settings(s, mut v, c)
+        app.system.draw_breach(s, mut v, c)
         app.sharing.settings(s, mut v, c)
         titled(mut v, "gone", "", s.keeps_line(), c) { mut v => say_button(s, mut v, "delete", "Delete vault", .Danger, true, c, .AskVault) }
         app.system.draw_about(s, mut v, c)

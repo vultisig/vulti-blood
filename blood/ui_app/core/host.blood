@@ -121,7 +121,8 @@ pub layer Told(table: std.sync.Shared<std.sync.Mutex<Table>>): Host {
         if move taken(table, ticket) is .Some(a) { plain(move a) }
     }
     fn end(move a: ui_shell.jobs.Answer) { plain(move a) }
-    fn now(_ask: Now) -> Said { .Yes }
+    /// Yes to everything, but that the breach check was turned on: it would ask for more than a test does.
+    fn now(ask: Now) -> Said { if ask is .Flag { key } { if key == "breachCheck" { return .No } }; .Yes }
 }
 
 /// What was asked, and what is answered.
@@ -270,6 +271,9 @@ fn by_itself(root: str, move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer nee
         .Page { pdf, .. } => { let b = move pdf; b.zeroize(); .No }
         .Png { pixels } => { let p = move pixels; p.wipe(); .No }
         .Jpeg { pixels } => { let p = move pixels; p.wipe(); .No }
-        .Photos { .. } | .Camera | .CameraStop { .. } | .Fetch { .. } | .BreachRange { .. } | .Touch { .. } | .AutofillSettings => .Failed
+        .Photos { .. } | .Camera | .CameraStop { .. } | .Touch { .. } | .AutofillSettings => .Failed
+        // `<root>/web/vulti.org/help.json` for a page of the web, for a test; no file, no reply.
+        .Fetch { url, accept, most } => match move provide { ui_shell.fetch.Web.Folder("$root/web") } { ui_shell.fetch.page(url, accept, most, .None) } { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .Failed }
+        .BreachRange { prefix } => match move provide { ui_shell.fetch.Web.Folder("$root/web") } { ui_shell.fetch.breach_range(prefix, .None) } { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .Failed }
     }
 }

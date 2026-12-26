@@ -16,6 +16,7 @@ ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are
 | 198-205 Agents | built: the tools behind the door, access for chosen logins and a time, the banner and End, a password changed without being shown, sorting, secrets out of notes, pending saves, a new site's question |
 | 206, 207 Bots | built: the limits, the sheet, grants and End access, the vault's record of them, a bot's Logins with its two pages. The page of a member itself is group C's: it calls `bot_page(id)` when it opens and `draw_bot` in it |
 | 213, 215-219, 221 Settings, help, the app | built: the sections in the Swift's order, 23 help sheets with pictures, the help window, Docs, Privacy and Terms, Version, one alert, the menus with the Mac's standard words in 10 languages, Return and Esc |
+| 211 Known breaches | built: off until it is turned on; the first five hex digits of each password's SHA-1, once for each password, four at a time (HealthModel.swift 110-129, BreachCheck.swift 24-52); the request itself is the shell's `BreachRange`. No real request was sent |
 | 214 On trial: iroh | not built: it is there only in a build with iroh in it, which this is not |
 | 220 The window's least size | was built |
 
@@ -50,10 +51,10 @@ Each is drawn at six window sizes; no button or field leaves the window. **Frame
 
 | | |
 |---|---|
-| Tests of the group | 68 of 68 |
-| All groups' | 261 of 261, 6 of them slow, 2026-12-26 23:27 UTC. One of the slow ones, a restored backup, needs 95 s on this machine and its limit is 90: it ran with a longer one. Main without this work needs as long |
+| Tests of the group | 69 of 69 |
+| All groups' | 268 of 268, 6 of them slow, 2026-12-26 23:46 UTC. One of the slow ones, a restored backup, needs 95 s on this machine and its limit is 90: it ran with a longer one. Main without this work needs as long |
 | The helpers as real programs (`helpers-check.py`): agent, browser, an SSH client, and strangers, against the app's side on Linux | all well; OpenSSL verifies the SSH signature. With the caller's check broken, four of them fail |
-| Broken copies | browser and agents 29 of 29, SSH 15 of 15, settings and help 9 of 9, bots 20 of 20, AutoFill and the locked activity 18 of 18, saves while locked 5 of 5 |
+| Broken copies | browser and agents 29 of 29, SSH 16 of 16, the breach check 5 of 5, the browser's refusal 1 of 1, settings and help 9 of 9, bots 20 of 20, AutoFill and the locked activity 18 of 18, saves while locked 5 of 5 |
 
 A grant that the app seals for a bot is opened in the test with the bot's key by the core's own code. **No vulti-agent has opened one.**
 
@@ -65,10 +66,13 @@ The activity of a locked device is read a few seconds after an unlock, beside th
 - AutoFill beside the app: both write `main/codes-out.json` and `main/activity.bin` with no lock between them. The Swift has one for the first. Two writes at the same moment can lose one line.
 - `quick.bin` has no halves of codes that need two devices: `core/quick.work_of` leaves out the core's `code_pieces` (UnlockedDevice.swift 162), so Get and AutoFill do not find such a code yet.
 - How long an agent's access lasts is chosen from three links beside one another, not from a pop-up button.
-- The help's file is read from the bundle alone: nothing fetches a newer one.
-- A key the keychain refuses to delete is not told: there is no text for it in the tables.
-- The menus' words in ten languages are from memory. `mac/ui-probes/system/menuwords.sh` has the Mac's.
+- The help's screenshots are not shown: nothing in the app draws a picture yet. A page leaves no room for one, as the Swift does for one that did not come. The file itself is
+  fetched (https://vulti.org/help.json, under 2,000,000 bytes) and kept; no real request was sent.
+- The breach check's replies are copied for each report: some 40 KB for each password. Not measured with a large vault.
+- The menus' words in ten languages are from memory and provisional. `mac/ui-probes/system/menuwords.sh` has the Mac's.
 
 ## For the owner
+
+A new text, in no table: "The keychain did not delete the SSH key from this Mac." (`d_ssh.blood`). The Swift app says nothing when the keychain refuses that.
 
 One point about the bots' sheet went to the coordinating session by message.

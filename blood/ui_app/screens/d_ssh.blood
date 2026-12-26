@@ -355,8 +355,14 @@ fn ssh_turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.host.H
     if s.system.ssh.made.is_some() && !(s.sheet is .Item { .. }) {
         if std.mem.replace(mut s.system.ssh.made, .None) is .Some(m) { if m.here { s.system.ssh.drop.push(m.blob) } }
     }
-    for blob in std.mem.replace(mut s.system.ssh.drop, []) { let _ = app.device.Keys.ssh_drop(blob) }
+    for blob in std.mem.replace(mut s.system.ssh.drop, []) {
+        // The Swift app says nothing then. The key signs for nobody any more: no item names it.
+        if !app.device.Keys.ssh_drop(blob) { s.error = s.t(KEY_STAYS) }
+    }
 }
+
+/// Our own text, in no table yet.
+const KEY_STAYS: str = "The keychain did not delete the SSH key from this Mac."
 
 /// The agent's list and this device's share, whenever the main vault changed; and gone with it.
 fn keep_ssh(mut s: app.App) needs { app.device.Disk, app.device.Keys, key_shares.Vc } {

@@ -377,7 +377,11 @@ fn draw_access(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         v.row("foot", ui.Box { gap: 8.0, align: .Center }) { mut v =>
             app.look.say(mut v, "for", s.t("For"), app.look.BODY, ui.FACE_REGULAR, c.text)
             // STAND-IN for the pop-up button: the three beside one another, a mark before the one that is chosen.
-            for (m, t) in TIMES { app.look.button(mut v, "for$m", if s.system.minutes == m { "✓ ${s.t(t)}" } else { s.t(t) }, .Link, true, c, .System { msg: .Minutes { n: m } }) }
+            for (m, t) in TIMES {
+                if s.system.minutes == m { app.look.symbol(mut v, "mark", "checkmark", app.look.SMALL, c.primary); v.decorative() }
+                app.look.button(mut v, "for$m", s.t(t), .Link, true, c, .System { msg: .Minutes { n: m } })
+                v.describe_radio(s.system.minutes == m)
+            }
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             app.look.say(mut v, "count", s.words.with("{0} of {1}", ["${s.system.chosen.len()}", "${ask.logins.len()}"]), app.look.BODY, ui.FACE_REGULAR, c.soft)
         }

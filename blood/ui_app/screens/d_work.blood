@@ -51,6 +51,7 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device
     }
     agent_turn(mut s)
     agent_words(mut s)
+    breach_turn(mut s)
     box_turn(mut s)
     bots_turn(mut s)
     start_look(mut s)
@@ -85,7 +86,8 @@ fn start_look(mut s: app.App) needs { app.device.Disk, app.host.Host, key_shares
         let wait = app.throttle.check()
         if wait > 0 {
             if app.throttle.should_log_refusal() { let _ = app.lockbox.record("get_refused", "", "", [], s.now); s.system.boxed = 0 }
-            let why = app.throttle.said(s.words, wait)
+            // To the browser every refusal is in English (BrowserService.swift 264): the extension has its own words.
+            let why = app.throttle.said(app.words.Words.english(), wait)
             let n = h.n
             s.system.looking = n
             looked(mut s, n, app.browse.Seen {}, why)
