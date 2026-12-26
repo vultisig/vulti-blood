@@ -1,0 +1,11 @@
+--- a/apple/Shared/Core/Link.swift
++++ b/apple/Shared/Core/Link.swift
+@@ -132,7 +132,7 @@
+         }
+         if tell { try? channel.send(["t": "fp", "fp": mine]) }
+         let resketch = lock.withLock { () -> Bool in
+-            guard let theirs = theirFp, theirs != mine, Date().timeIntervalSince(movedAt) >= 1 else { return false }
++            guard let theirs = theirFp, theirs != mine, Date().timeIntervalSince(movedAt) >= Self.quiet else { return false }
+             let pair = mine + theirs
+             if resketchedFor == pair { return false }
+             resketchedFor = pair

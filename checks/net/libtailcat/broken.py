@@ -96,7 +96,7 @@ for i in only:
         if b == "same":
             ok, note = run([c / "../tailcat-peer/loopback.sh", "python3", c / "same.py", real, so], d / "run.txt")
         else:
-            ok, note = run([c / "live.sh", real, so, peer, d / "run", *b.split()[:1], *([ios] if b in ("judge", "nearest judged") else [])], d / "run.txt")
+            ok, note = run([c / "live.sh", real, so, peer, d / "run", *(["nearest"] if b == "nearest judged" else b.split()), *([ios] if b in ("judge", "nearest judged") else [])], d / "run.txt")
         if not ok:
             break
     fine = ok != bool(by)

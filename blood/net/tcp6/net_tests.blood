@@ -92,6 +92,14 @@ test "100 kB there and back through a relay that keeps 32 packets, again and aga
     }
 }
 
+test "whoever only acknowledged for a while was not silent: the window stays" {
+    provide { std.sys.Random.Fixed } {
+        // The first one goes back while nothing new is sent, for longer than a timeout. From ten segments on it would be 5 round trips again.
+        let (took, _) = again_and_again(tcp6.sim.Faults { delay_ms: 306 }, 100_000, 3)?
+        assert took[0] == 6 * 612 && took[1] <= 4 * 612 && took[2] <= 4 * 612
+    }
+}
+
 test "1 MiB on a long way: the window doubles each round trip" {
     // 860 segments from 10 on are 7 round trips of 400 ms, one more to begin; and 5 s of TIME-WAIT.
     let o = go(tcp6.sim.Faults { delay_ms: 200 }, 1, 1_048_576)
