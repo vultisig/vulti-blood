@@ -214,3 +214,23 @@ strength of this message.
     TLS to the relay, relay choice, rejoining; selective acknowledgement
     and congestion control; direct paths and moving between networks.
     iroh's relay hosts are not needed. The rest of decision 25 holds.
+
+27. **Owner, 2026-12-26**: "what I want is the first build of a mac-app
+    (swift wrapping blood) with iroh removed (using our tailcat port)",
+    measured for "speed", "binary size" and "feature parity"; "this will
+    be the first large check that what we are doing is correct (porting
+    to blood)". So the goal of the Blood stream is now ONE build,
+    called the first Mac build:
+    - the existing Swift screens over the Blood core (every call the Mac
+      app makes), no Rust core linked;
+    - tailcat in Blood in place of the Go library, behind the same C
+      interface the Swift calls today, so the Swift does not change;
+    - iroh taken out of this build (no Rust `vulti-net`): devices reach
+      one another by Bonjour and tailcat only. An address's iroh part is
+      carried and ignored. This is the experiment build only; released
+      apps and the wire format are not changed;
+    - three tables against the app as it is built today from 3f6bfc16:
+      speed, binary size, and feature parity (every feature: same, 
+      missing, or different, with the reason).
+    Nothing ships; test vaults only; no cryptographer has read it. Work
+    that does not serve this build waits.
