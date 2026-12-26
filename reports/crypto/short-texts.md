@@ -89,6 +89,6 @@ Broken copies, 0.0.22: `device` 13 of 13, `quick` 19 of 19, and on this code `sy
 Speed of `device`, 0.0.22, built-in, over the Rust's time, two runs: seal 0.92, 0.93; open 0.95; `quick_view` of 200 logins 0.91, 0.92; `changed_since` 0.76, 0.77; **`quick_view` of 200 items 1.11** (a new row; 1.08 to 1.10 before this change).
 `quick` was not timed again; `shared_item` no longer copies the whole item for its title.
 
-**Known: with clang `quick` fails its memory test**, before this change too: part of the ECDH's result, which P-256 leaves on the stack, reaches the heap. A wipe is on `vulti-wip/ecdh-wipe`, its checks running.
+With clang `quick` failed its memory test, before this change too: part of the ECDH's result, which P-256 left on the stack, reached the heap. Wiped since: ecdh-wipe.md.
 
 **For the owner:** `share`, `blob` and `vaults` are not under the guard.
