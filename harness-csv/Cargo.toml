@@ -12,6 +12,6 @@ crate-type = ["lib", "cdylib"]
 [dependencies]
 # THE PIN: the branch harden-csv, which is PORTING.md's pin and the fixes of
 # ../blood/csv/HARDENING.md.
-vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti", rev = "3a7e3be2845832bea51aec62e04f9efe00a133e6" }
+vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
 vb-kit = { path = "../harness-kit" }
 serde_json = "1"
