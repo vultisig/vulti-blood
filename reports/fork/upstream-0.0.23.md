@@ -32,7 +32,7 @@ touched. **Downloads:** that archive and its UPGRADE.md; upstream's git; the cra
 clone of `vultisig/vulti`; NIST's 14 ACVP files, by the repo's script, every sum right.
 
 **Migration notes that bear on us:** the cache leaves `.blood/` for the user's cache folder; a checkout's version pin must be 0.0.23; the
-Apple floor is 17.4; `mut` arguments that are expressions are refused (no port has one). In the ports' code only `code_import` is refused, and wrongly:
+Apple floor is 17.4; `mut` arguments that are expressions are refused (none in the packages that were built). In the ports' code only `code_import` is refused, and wrongly:
 `upstream-0.0.23/README.md`. The UI scouts' lock files need a new pin (`blood pkg update`, not run).
 
 ## The gap list
