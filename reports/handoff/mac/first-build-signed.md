@@ -139,3 +139,44 @@ mcp.py APP TOOL...    # a small MCP client on the bundled helper
 - A build with profiles; AutoFill; the shared keychain group.
 - Everything past key-making in setup, and every row that needs a vault.
 - `partner.sh` (attempt 3's probe as a second device) is ready but was never run.
+
+## Added 2026-12-26, about 20:45 to 20:55: the first vault in the signed app
+
+Driven by the lead through the screen tools, with the owner at the Mac for
+what those tools refuse (password fields, Touch ID). Signed build as above
+(`org.vulti.blood`, team 243DQ8379V, Blood core, Blood tailcat, red).
+
+| Step | Who | Result |
+|---|---|---|
+| Add vault > one device | lead | the form shows |
+| Vault name, twice; Create vault; Touch ID | owner | vault made, "Your QR code" shows |
+| QR code > Save to Files | lead | `Blood test vault one code.png`, 33 KB |
+| Next > picture key, "Coast picture 2" | lead | "Hiding the key in your picture", then the picture; under 6 s |
+| Picture > Save to Files | lead | `Blood test vault one picture.png`, 5.1 MB |
+| Check both > QR code from the file | lead | read; asks for its passphrase |
+| Passphrase > Check | owner | passes |
+| Check both > picture key from the file | lead | passes |
+| Add a second device | lead | "Not now" |
+| The vault | - | open, empty, "Opened with your key" |
+| Add a login (`test.com`) | owner | in Recent and under T; Password health 1 |
+| Open the login | lead | username, hidden password, "Weak", use chart, "Added 26 Dec 2026" |
+| Lock | lead | the lock screen |
+| Lock screen: site `test.com` > Get > Touch ID | lead, owner's touch | the owner: "worked"; the field clears, still locked |
+
+No trap, no wrong result. Rows of `baseline-features.md` this covers with
+the keychain, the Secure Enclave and Touch ID for real: making a
+one-device vault, both keys saved and checked, a login saved and shown,
+lock, Get from the lock screen.
+
+Found on the way, for whoever drives the app next:
+- The vault name and the passphrase are secure fields: the screen tools
+  refuse them, so a person types them.
+- "Choose image" and "+" are pop-up menus: they need the app in front.
+- The save panel opened in the earlier attempt's `keys` folder and its
+  sidebar did not answer in the background; the two files are in
+  `…/scratchpad/mac3/signed/keys/` (temporary).
+- A probe window of another agent ("Vulti Probe4") lay over the "+" button
+  when the app was in front: the probes and a driven app do not mix.
+
+Not yet: unlock by name, edit, a second device, the SSH key and agent, the
+camera, AutoFill (needs the Apple account in Xcode), browsers.
