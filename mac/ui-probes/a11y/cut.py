@@ -12,6 +12,7 @@ def fn(name): return one(r'^(?:static )?[^\n;(#]*\b%s\([^;{]*\{\n.*?^\}\n' % nam
 more = sys.argv[2:] == ['more']
 print('#ifdef CUT_FUNCTIONS')
 if not more:
+  if 'event_moves_focus(' in s: print(fn('event_moves_focus'))  # since the hold begins at the inbox
   for f in ('shell_takes_secret', 'inbox_push_core_locked', 'inbox_push_locked', 'inbox_free_locked', 'inbox_tail_is_preedit_clear_locked',
           'inbox_drop_stale_preedit_locked', 'inbox_push_secret', 'first_scalar', 'blood_ui_set_ime_cursor'):
     print(fn(f))
