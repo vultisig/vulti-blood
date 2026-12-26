@@ -358,3 +358,26 @@ test "the agent's two sheets at every size of the window: nothing cut off, the S
     }
     assert std.text.join(wrong, "\n") == ""
 }
+
+test "while an agent has access the list says so, with its end and a way to stop it, at every size of the window" {
+    let wrong: Vec<str> = []
+    for size in app.walk.SIZES {
+        let s = app.App.new(app.words.Words.english())
+        s.screen = .Unlocked
+        s.now = 100
+        s.system.grant = .Some(app.system.Grant { count: 12, until_ms: (20 * 3600 + 5 * 60) * 1000 })
+        let w = app.walk.Walk.new(move s, "")
+        w.resize(size.0, size.1)
+        w.draw()
+        let said = false
+        for x in w.tree() { if x.text == "An agent may change 12 passwords until 20:05." { said = true } }
+        let out = cut_off(w)
+        if !said || !out.is_empty() { wrong.push("${size.0} by ${size.1}: said $said, cut off $out") }
+        assert w.press("End") == ""
+        assert w.s.todo.len() == 1
+        w.s.system.grant = .None
+        w.draw()
+        for x in w.tree() { if x.text.contains("An agent may") || x.text == "End" { wrong.push("still there") } }
+    }
+    assert std.text.join(wrong, "\n") == ""
+}

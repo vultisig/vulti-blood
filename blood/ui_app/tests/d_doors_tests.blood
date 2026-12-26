@@ -164,3 +164,11 @@ test "what is no frame ends its connection alone; a reply of any size arrives wh
         }?
     }
 }
+
+test "the helpers' places are the experiment's own, and none without a home" {
+    let p = app.doors.places("/Users/a", "/A/Vulti Blood.app/Contents/MacOS")
+    assert p.len() == 2 && p[0].from == .Browser && p[1].from == .Agent
+    assert p[0].path == "/Users/a/Library/Application Support/Vulti Blood/browser.sock" && p[0].executable == "/A/Vulti Blood.app/Contents/MacOS/vulti-native-host" && p[0].identifier == "org.vulti.blood.native-host"
+    assert p[1].path == "/Users/a/Library/Application Support/Vulti Blood/agent.sock" && p[1].executable == "/A/Vulti Blood.app/Contents/MacOS/vulti-mcp" && p[1].identifier == "org.vulti.blood.mcp"
+    assert app.doors.places("", "/A").is_empty() && app.doors.places("/Users/a", "").is_empty()
+}

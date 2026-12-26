@@ -1,0 +1,97 @@
+// The app's side of the helpers' sockets with no window, and a made-up vault in memory: for the real programs
+// vulti-native-host and vulti-mcp to talk to on Linux (helpers-check.py). No part of the app.
+//
+//   helpers-app FOLDER          sockets browser.sock and agent.sock in FOLDER, for FOLDER/bin/vulti-native-host and
+//                               FOLDER/bin/vulti-mcp alone; until its input ends
+//
+// The person at the checks says yes. On an agent's access sheet they untick what is ticked, tick bank.com's "ada" and press Allow after a moment.
+namespace app.helpers_app
+
+/// Whose program is on the socket that is being looked at.
+struct Caller { program: Option<str> }
+
+/// Linux in macOS's place: who is on a socket is told by the kernel, and its program by /proc. There are no signatures,
+/// so that no caller is a browser's. The app asks for a token and at once for its program, on one thread.
+layer ByPath(box: u64): ui_shell.peer.Code needs { std.os.Libc, std.sys.Fs } {
+    fn token(fd: i32) -> Option<ui_shell.peer.Token> {
+        let f = std.os.from_raw(fd)
+        let pid = match try std.os.unix_peer(f) { .Ok(x) => x.pid(), .Err(_) => Option<i32>.None }
+        let _ = std.os.into_raw(move f)
+        let at: Option<str> = match pid { .Some(p) => (try { .Some(std.sys.Fs.read_link("/proc/$p/exe")?) } catch { _ => .None }), .None => .None }
+        std.hot.with_box_mut<Caller, ()>(box) { mut c => c.program = at.clone() }
+        .Some(ui_shell.peer.a_token())
+    }
+    fn valid_at(token: ui_shell.peer.Token, requirement: str) -> Option<str> { std.hot.with_box<Caller, Option<str>>(box) { c => c.program.clone() } }
+    fn same(path: str, executable: str) -> bool { path == executable }
+    fn parent(pid: i32) -> Option<i32> { .None }
+    fn valid_process(pid: i32, requirement: str) -> bool { false }
+    fn own_team() -> Option<str> { .None }
+}
+
+/// Serves until `over`.
+fn work(d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, over: std.sync.Shared<std.sync.Mutex<bool>>) needs { std.sys.Fs, std.os.Libc, std.sys.Clock, std.sys.Stdio, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let s = app.d_work_tests.opened()?
+    if !app.system.open_front(mut s, d) { fail app.call.Fault { tag: app.call.BROKEN, why: "no room" } }
+    let _ = try std.sys.Stdio.write_out("ready\n")
+    while !(over.with_mutex { mut o => o }) {
+        app.work(mut s)
+        if app.system.may_answer(s) {
+            let c = ui.Cmds.new<app.Msg>()
+            app.on(mut s, .System { msg: .Tick { what: .None } }, mut c)
+            for e in s.open.contents.entries.clone() { if e.host == "bank.com" && e.username == "ada" { app.on(mut s, .System { msg: .Tick { what: .One { id: e.id.clone() } } }, mut c) } }
+            app.on(mut s, .System { msg: .Allow }, mut c)
+        }
+        std.sys.Clock.sleep(std.time.Duration { ns: 5000000 })
+    }
+    s.close()
+    app.system.end_agents(mut s)
+    app.system.close_front(mut s)
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let a = std.os.args()
+        if a.len() != 1 { return 2 }
+        let folder = a[0].clone()
+        let k = std.sync.Shared.new_mutex<app.device.Soft>(app.core_tests.soft() ?? { return 5 })
+        let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+        let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+        let wire = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        let over = std.sync.Shared.new_mutex<bool>(false)
+        let d = app.doors.desk()
+        let well = false
+        provide { app.host.Quiet, app.device.Memory(files), app.device.Guarded(k), app.device.Scrap(paper), app.link.Wire(wire, "Mac"), app.device.Png, app.device.Tray("none"), app.device.Wall } { provide { app.Inline(waiting) } {
+            let places = [
+                app.doors.Place { from: .Browser, path: "$folder/browser.sock", executable: "$folder/bin/vulti-native-host", identifier: "org.vulti.blood.native-host" }
+                app.doors.Place { from: .Agent, path: "$folder/agent.sock", executable: "$folder/bin/vulti-mcp", identifier: "org.vulti.blood.mcp" }
+            ]
+            scope {
+                let sockets = fork {
+                    let box = std.hot.box_new<Caller>(Caller { program: .None })
+                    let ok = provide { ByPath(box) } { app.doors.run(d, places) }
+                    let _ = std.hot.box_take<Caller>(box)
+                    ok
+                }
+                let stop = fork {
+                    // Its input ends when the script is done.
+                    let b = std.bytes.Bytes.new()
+                    while (try { std.sys.Stdio.read_in(mut b)? } catch { _ => 0 }) > 0 { b.clear() }
+                    over.with_mutex { mut o => o = true }
+                }
+                well = try { work(d, over)?; true } catch { e => { std.sys.Stdio.eprintln("${e.tag} ${e.why}"); false } }
+                std.tasks.Task.join_ok(move stop)
+                app.doors.stop(d)
+                well = std.tasks.Task.join_ok(move sockets) && well
+            }
+        } }
+        app.doors.end(move d)
+        std.sync.Shared.release_mutex<app.device.Soft>(move k)
+        std.sync.Shared.release_mutex<app.device.Files>(move files)
+        std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+        std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+        std.sync.Shared.release_mutex<bool>(move over)
+        if well { 0 } else { 1 }
+    }
+}

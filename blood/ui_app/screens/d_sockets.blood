@@ -79,6 +79,17 @@ const FIRST: u64 = 100
 /// A socket, and the one helper that may come in there: its program in the app's bundle, and its identifier.
 pub struct Place { pub from: From, pub path: str, pub executable: str, pub identifier: str }
 
+/// The two helpers of the app in macOS's folders. `home`: the person's; `programs`: the bundle's Contents/MacOS. The
+/// helpers look for the sockets there (blood/helpers/relay/place.blood). None for a home that is no folder.
+pub fn places(home: str, programs: str) -> Vec<Place> {
+    if !home.starts_with("/") || !programs.starts_with("/") { return [] }
+    let at = "$home/Library/Application Support/Vulti Blood"
+    [
+        Place { from: .Browser, path: "$at/browser.sock", executable: "$programs/vulti-native-host", identifier: "org.vulti.blood.native-host" }
+        Place { from: .Agent, path: "$at/agent.sock", executable: "$programs/vulti-mcp", identifier: "org.vulti.blood.mcp" }
+    ]
+}
+
 /// Opens the doors and serves them until `stop`: on a thread of its own, since it waits. A door that cannot be
 /// opened is left out, as the Swift does. False: none is open, or the system took the poller away; then no helper is
 /// heard any more.
