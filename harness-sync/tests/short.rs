@@ -91,25 +91,47 @@ fn short_texts() {
             log.add(&v.public.seal_entry(&e, &mut r).unwrap());
         }
     }
-    let (secret, public, json) = (v.secret(), v.json(), log_json(&log));
-    let mut left = Vec::new();
-    // What the Rust side of this test itself has left does not count.
-    let before = [copies(&PASSWORD), copies(&CODE)];
+    // The Rust side leaves some of its own, so the library runs in a program that never had them.
+    let file = std::env::temp_dir().join(format!("vy-short-{}", std::process::id()));
+    std::fs::write(&file, pieces([v.secret(), v.json(), log_json(&log)])).unwrap();
+    let ran = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "in_a_program_of_its_own", "--ignored", "--nocapture"])
+        .env("VY_SHORT", &file)
+        .output()
+        .unwrap();
+    std::fs::remove_file(&file).unwrap();
+    let said = String::from_utf8_lossy(&ran.stdout);
+    println!("{said}");
+    assert!(ran.status.success() && said.contains("copies: code: 0 left"), "{said}{}", String::from_utf8_lossy(&ran.stderr));
+}
+
+#[test]
+#[ignore = "run by short_texts"]
+fn in_a_program_of_its_own() {
+    let all = std::fs::read(std::env::var("VY_SHORT").unwrap()).unwrap();
+    let mut rest = &all[..];
+    let mut next = || {
+        let n = u32::from_be_bytes(rest[..4].try_into().unwrap()) as usize;
+        let one = rest[4..4 + n].to_vec();
+        rest = &rest[4 + n..];
+        one
+    };
+    let (secret, public, json) = (next(), next(), next());
     let control = plain(&PASSWORD);
-    assert_eq!(copies(&PASSWORD), before[0] + 1, "the search finds one that is there");
+    assert_eq!(copies(&PASSWORD), 1, "the search finds one that is there");
     drop(control);
+    assert_eq!(copies(&PASSWORD), 0);
+    let mut left = 0;
     for (name, op) in [("reconcile", Op::Reconcile), ("copies", Op::Copies)] {
-        let mut a = blood(&secret, &public, &json, false, &op, 1000, &mut r.clone());
+        let mut a = blood(&secret, &public, &json, false, &op, 1000, &mut Rng::for_case(7, 8));
         assert_eq!(a.code, 1, "{name}");
-        assert!(a.body.len() > 150 * 100, "{name}: it read the logins");
+        assert!(copies(&PASSWORD) >= 150, "{name}: it read the logins");
         a.body.zeroize();
-        for (what, m, was) in [("password", &PASSWORD, before[0]), ("code", &CODE, before[1])] {
+        for (what, m) in [("password", &PASSWORD), ("code", &CODE)] {
             let n = copies(m);
-            println!("{name}: {what}: {n} left, {was} before");
-            if n > was {
-                left.push(format!("{name}: {what}: {} left", n - was));
-            }
+            println!("{name}: {what}: {n} left");
+            left += n;
         }
     }
-    assert!(left.is_empty(), "{}", left.join("\n"));
+    assert_eq!(left, 0);
 }
