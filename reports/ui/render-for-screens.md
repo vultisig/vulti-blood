@@ -1,6 +1,6 @@
 # For the screens sessions: smooth screens, and the Swift app's motion
 
-From the render session, 2026-12-26. Needs the recorder and curves of vultisig/blood `vulti/ui-render-early`, or `vulti/ui-all` once it holds them.
+From the render session, 2026-12-26. Needs the recorder and curves of vultisig/blood `vulti/ui-render-recorder` (`1bd062e0`), or `vulti/ui-all` once it holds them.
 
 ## 1. Record a walk
 
@@ -13,6 +13,9 @@ BLOOD_UI_FRAMES=/tmp/walk.csv ./your-app                   # walk through your s
 - Release builds only. The file is written when the window closes; a killed program writes nothing.
 - It holds the last 36,000 frames, times and counts only. Still, use test vaults: the times show when keys were pressed.
 - One walk for each screen, so that a bad number names its screen: open it, scroll its list to the end and back, go into an entry and back, type, close.
+
+**Until the Mac has compiled the renderer's part, `interval` says `(handed over)`:** the times at which your program gave frames away, not when they were
+shown. `update` and `draw` are right already.
 
 | Line | On the Mac, aim for |
 |---|---|
@@ -90,4 +93,4 @@ On Linux step them as `windowless()` in that file does, and test two things: no 
 
 ## 5. Glass
 
-Off until the comparison with Swift is won. The switch, `ui.Backdrops`, is on `vulti/ui-render` and not in the early branch. Until it comes, keep every translucent surface in one function of your theme, so that it is one place to change.
+Off until the comparison with Swift is won. The switch, `ui.Backdrops`, is on `vulti/ui-render` and not in the recorder's branch. Until it comes, keep every translucent surface in one function of your theme, so that it is one place to change.
