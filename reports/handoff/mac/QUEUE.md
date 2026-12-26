@@ -94,6 +94,15 @@ anywhere.
     iroh), then: the memory search for a short test password after a lock
     on the Mac (the differential's own, `mac/differential/`), the timing
     table again beside attempt 3's, and stripped sizes.
+14. **Toolkit memory, measured properly** (the last probe had two
+    faults): entry 10's mend is on `vulti/ui-system` at `c41212e9`
+    (= `vulti/ui-all`); compile without your three lines, `sysprobe check`
+    again, then step 4 of `reports/handoff/mac/ui/system.md`:
+    `mac/ui-probes/system/memory.sh <probe folder> 2` after `build.sh`,
+    about 5 minutes: ten cases, each in its own process (plain AppKit,
+    SwiftUI, bare Metal, Blood variants), drawing and truly still.
+    `bare.m` and `swiftui.swift` have never been compiled. Nothing else
+    drawing on the screen while it runs. Send the whole table.
 
 ## Done
 
