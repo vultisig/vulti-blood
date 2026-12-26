@@ -205,3 +205,12 @@ strength of this message.
       speed bar (decision 13) holds for each stage.
     - Direct paths need machines on two networks: the owner's Mac and a
       cloud session, when the owner attaches it.
+
+26. **Owner, 2026-12-26 08:49 UTC**, typed in the networking session
+    (the coordinator read it in that session's record): "Why don't we
+    skip iroh for now and just focus on tailcat parity (direct and
+    relay)". This narrows decision 25: iroh's relay and QUIC are parked;
+    `blood/net` aims at tailcat parity, through a relay and direct. Order:
+    TLS to the relay, relay choice, rejoining; selective acknowledgement
+    and congestion control; direct paths and moving between networks.
+    iroh's relay hosts are not needed. The rest of decision 25 holds.
