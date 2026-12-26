@@ -1,0 +1,30 @@
+# The experiment app's identity (owner, 2026-12-26)
+
+Owner, on the Mac: "make sure you don't overwrite our existing app, can you
+use a different bundle id and app name (Vulti Blood)".
+
+Every build of the first Mac build that can be launched or installed:
+
+| | The real app | The experiment |
+|---|---|---|
+| Name (product, bundle, window, menu) | Vulti | **Vulti Blood** (`Vulti Blood.app`) |
+| Bundle identifier | `org.vulti.app` | `org.vulti.blood` (extensions and helpers: `org.vulti.blood.<name>`) |
+| App group and keychain access group | `…org.vulti.shared` | `…org.vulti.blood.shared` |
+| Application Support folder | `Vulti` | `Vulti Blood` |
+| Keychain service names, browser native-host name, MCP helper socket, URL schemes, Bonjour instance prefix if it carries the app's name | the real ones | their own, so the two never answer for each other |
+
+- Built into a scratch derived-data folder; never copied to /Applications,
+  never over an existing `Vulti.app`.
+- These are build settings and constants of the private branch
+  `vulti-wip/first-mac-build` only. No wire or storage format changes: a
+  test vault made by one opens in the other if the folder is copied.
+- Test vaults only, as before. The differing identity is what makes a launch
+  allowed at all (rules: a build that could open the real vault is never
+  launched).
+- `xcodebuild` registers every app it builds with Launch Services. After a
+  build: `lsregister -u <path to the built .app>` for anything not meant to
+  be opened, and never leave a build registered under `org.vulti.app`.
+- The baseline size build (`baseline-sizes.md`) kept the real identity on
+  purpose (it measures the app as shipped); it was never launched and its
+  registration was removed. The baseline timing build uses its own identity
+  (`baseline-times.md`).
