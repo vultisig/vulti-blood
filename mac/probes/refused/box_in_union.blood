@@ -1,0 +1,5 @@
+// refused: is no plain C data
+namespace probe
+pub struct State { n: u64, name: str }
+@repr(C, union) pub struct Pun { b: std.Box<State>, a: u64 }
+@export("rf_x") pub fn rf_x() -> u64 { provide { std.Unsafe } { let p = Pun { b: std.Box.new(State { n: 1, name: "x" }) }; p.a } }

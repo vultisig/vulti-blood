@@ -1,0 +1,3 @@
+// refused: return type does not cross to C
+namespace probe
+@export("rf_x") pub fn rf_x(n: u64) -> str { "x" }

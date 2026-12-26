@@ -1,0 +1,4 @@
+// refused: return type does not cross to C
+namespace probe
+pub struct State { n: u64, name: str }
+@export("rf_x") pub fn rf_x() -> std.Box<State> { std.Box.new(State { n: 1, name: "x" }) }

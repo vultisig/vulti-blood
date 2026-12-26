@@ -1,0 +1,4 @@
+// refused: cannot hold interior mutability
+namespace probe
+const COUNT: std.sync.Atomic<u64> = std.sync.Atomic.new(0)
+@export("rf_x") pub fn rf_x() -> u64 { COUNT.fetch_add(1, .SeqCst) }

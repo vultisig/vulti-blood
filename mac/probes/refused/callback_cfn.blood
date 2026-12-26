@@ -1,0 +1,3 @@
+// refused: a closure is second-class
+namespace probe
+@export("rf_x") pub fn rf_x(f: std.ffi.CFn<fn(u64) -> u64>, x: u64) -> u64 { f(x) }

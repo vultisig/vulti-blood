@@ -1,0 +1,8 @@
+// refused: a type not declared `@derive(Copy)`
+namespace probe
+pub struct State { n: u64, name: str }
+@export("rf_x") pub fn rf_x(at: u64) -> u64 {
+    let p: std.ffi.MutPtr<std.Box<State>> = provide { std.Unsafe } { std.ffi.MutPtr.from_raw(at) }
+    provide { std.Unsafe } { p.write(std.Box.new(State { n: 1, name: "x" })) }
+    1
+}

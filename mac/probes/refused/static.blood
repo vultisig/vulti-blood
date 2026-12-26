@@ -1,0 +1,4 @@
+// refused: a top-level value is a `const`
+namespace probe
+static COUNT: u64 = 0
+@export("rf_x") pub fn rf_x() -> u64 { COUNT }
