@@ -26,7 +26,9 @@ many() { # NAME COMMAND...
 }
 repeat=${REPEAT:-3}
 many "Blood dials the real server" "$tool" dial address.txt "$port" 67108864 1
-"$tool" serve blood.txt "$port" $((${HOLD:-0} + 25 + 10 * repeat)) >serve.txt 2>&1 & s=$!
+# A generous upper bound on the whole run (the 64 MiB bulk and the holds included); the server is stopped below, so
+# an over-estimate only wastes nothing. Too small a window and the server would exit mid-hold and the peer time out.
+"$tool" serve blood.txt "$port" $((120 + 30 * repeat + 2 * ${HOLD:-0})) >serve.txt 2>&1 & s=$!
 i=0; while [ ! -s blood.txt ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
 python3 -I -c 'import json; json.dump({"address": open("blood.txt").read().strip()}, open("blood.json", "w"))'
 timeout 60 "$peer" dial -plain -relayed -size "$size" -file blood.json >real-dial.txt 2>&1; ok $? "the real client dials Blood: $size bytes each way"; cat real-dial.txt
@@ -38,6 +40,7 @@ if [ -n "${HOLD:-}" ]; then
     timeout $((HOLD + 30)) "$peer" hold -plain -relayed -size "$HOLD" -file blood.json >real-hold.txt 2>&1; ok $? "the real client holds a connection to Blood"; cat real-hold.txt
     wait $a; ok $? "Blood holds a connection to the real server"; cat hold.txt
 fi
-wait $s; ok $? "Blood's server ends well"; cat serve.txt
+# Stop the server now the clients are done, rather than wait out its upper-bound window; a clean stop is 0 or SIGTERM (143).
+kill "$s" 2>/dev/null; wait "$s"; r=$?; { [ "$r" = 0 ] || [ "$r" = 143 ]; }; ok $? "Blood's server stopped without crashing"; cat serve.txt
 exec 3>&-; wait $server; grep -v ' echoed 100 bytes' real.txt
 exit $bad

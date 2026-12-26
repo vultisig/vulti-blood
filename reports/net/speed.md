@@ -23,19 +23,21 @@ One machine, few runs: differences of some percent are within what a second run 
 | | seal 1280 bytes | wireguard-go (assembly) | 1.04 | 1.02 | **not accepted** |
 | | open 1280 bytes | wireguard-go | 1.00 | 0.99 | even |
 | | seal, open 1279 bytes | wireguard-go | 1.08, 0.92 | 1.06, 0.91 | seal **not accepted** |
-| 6 TCP over IPv6 | 1 GiB one way, no network | gVisor, GOMAXPROCS 1 | 0.13 | 0.13 | **from before the last change to `tcp6`, to be measured again**; gVisor's harness copies more: `tcp6.md` |
+| 6 TCP over IPv6 | 1 GiB one way, no network | gVisor, GOMAXPROCS 1 | 0.13 | 0.12 | Blood ~1.8 GB/s, gVisor ~0.23; gVisor's harness copies more: `tcp6.md` |
 | 4 to 6 joined | 64 MiB each way through the same relay | tailcat to tailcat | | | below |
 
 Where the seal of 1280 bytes goes: upstream's own ChaCha20-Poly1305 takes 757 ns (libllvm) and 740 (clang) of the 790 and 773; wireguard-go takes 757 for all of it. What is around the cipher is 33 ns.
 
 **Joined**, 64 MiB each way at once, echoed, relayed by Tailscale's own DERP server (Go) in all rows, all on 127.0.0.1. Seconds, both ends and the relay sharing the 4 cores:
 
-| | Two runs, **from before the last change to `tcp6`, to be measured again** |
-|---|---|
-| tailcat to tailcat | 4.8, 4.0 |
-| tailcat dials Blood | 3.6, 4.1 |
-| Blood dials tailcat | 3.3 (one run) |
-| Blood to Blood | 1.05 (one run) |
+| Pairing (who dials) | seconds, 3 runs | vs tailcat↔tailcat |
+|---|---|---|
+| tailcat to tailcat (baseline) | 4.7, 5.2, 4.0 | 1.00 |
+| tailcat dials Blood (Blood is the server) | 3.1, 3.5, 3.5 | 0.74 |
+| Blood dials tailcat (Blood is the client) | 3.2, 3.4, 3.1 | 0.68 |
+| Blood to Blood | 1.2, 1.0, 1.8 | 0.26 |
+
+Faster than tailcat↔tailcat in every pairing. The relay (Go) is the same in all four, so what differs is the two ends; a single machine shares the cores between both ends and the relay, so these are rough.
 
 3 iroh relay, 8 iroh's QUIC: not started, so no rows. An earlier version of the joined program stood still in about 1 of 8 of these runs; that is mended (`tailcat.md`).
 

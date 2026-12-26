@@ -7,7 +7,7 @@ cryptography in it but a keyed hash for sequence numbers.) RAN = seen in a run h
 
 - **It works with the real peer.** gVisor, set up as tailcat has it, and the Blood dial each other and move 1 and 16 MiB each way at once with equal
   SHA-256, over clean networks, 1, 5 and 20 % loss, reordering, copies, a relay that keeps 32 packets, delays of 1, 50 and 200 ms, half-close, slow and
-  silent readers. RAN: 53 of 53 networks in each direction, on each back end.
+  silent readers, and peers that echo with both windows shut. RAN: 56 of 56 networks in each direction, on each back end.
 - **Faster than gVisor on one harness**: 1.6 to 2.0 GB/s against 0.2 (below).
 - **Weaker than gVisor with gVisor where SACK helps**: with reordering, and at 1 % loss over a long way, up to five times slower. There is no SACK here, as asked.
 - The tests with many seeds found two faults that all the others had passed, and long transfers against the real tailcat a third; all are fixed, and kept as broken copies (below).
@@ -63,17 +63,17 @@ Upstream used: `std.crypto.SipKey` (SipHash-2-4), `std.SecureMap`, `std.sys.Rand
 database of its own, the script stops if both give the same code, and each library is linked from a folder named after its hash. No socket is opened anywhere.
 
 After the last change (3 and 4 above) these were run again and are right: Blood's tests (49 of 49, debug), packets, hostile segments, edges, short connections, the real clock, the 3 new networks,
-and the broken copies (76 of 76). **Being run again, so the numbers below are from before it**: the 53 older networks and the sweep of seeds.
+the 56 networks (56 of 56 each of the three Blood-involving pairs, both back ends, seeds 1 and 2), the sweep of seeds (6000 of 6000), and the broken copies (76 of 76). All green after the change.
 
 | What (RAN, each back end unless said) | Result |
 |---|---|
 | Blood's own tests, debug and release | 47 of 47 in each |
 | Packets against gVisor's `header` and `checksum`, 2 seeds of 100,000 | 200,000 built byte for byte the same, 423,113 read the same, 776,887 refused by both; **0 mismatches** |
 | Hostile segments, 2 seeds | 8,596,603 into connections in every state, 0 traps, 0 broken invariants, at most 245,884 bytes kept |
-| 53 networks, gVisor and Blood each way of dialling (seed 1 libllvm, seed 2 clang) | 53 of 53 each way, and Blood with Blood; gVisor with gVisor 52 (16 MiB at 20 % loss was not done in 6 virtual hours) |
+| 56 networks, gVisor and Blood each way of dialling (seed 1 libllvm, seed 2 clang) | 56 of 56 each way, and Blood with Blood; gVisor with gVisor 54 (two 20 %-loss cases not done in 6 virtual hours) |
 | Refusal, breaking off, a peer that vanishes, 5 idle hours with gVisor's keepalive, small writes | 21 of 21 |
 | 2000 short connections, 50 at once, 1 % loss, 4 pairs, 2 seeds | all right; nothing left in memory after TIME-WAIT |
-| Blood with Blood, 500 seeds x 3 buffer sizes x 2 networks | 3000 of 3000 |
+| Blood with Blood, 500 seeds x 3 buffer sizes x 2 networks | 6000 of 6000 (both back ends) |
 | 16 MiB each way against gVisor on its own clock, 4 runs | all right |
 | Broken copies | 76 of 76 caught (`checks/net/tcp6/broken.txt`) |
 
