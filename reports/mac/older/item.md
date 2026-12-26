@@ -15,3 +15,7 @@ else of the core whose behaviour could have changed (its other mentions are in c
 | the same, Blood's own back end `871df97d4c9cb0b4` | 0 mismatches |
 
 **Not run.** The broken copies: `broken.txt` is there and the port did not change. **OWNER:** nothing.
+
+## Run again by the lead
+
+Seed 79, on both back ends, every test of the harness: 0 mismatches, 0 traps.
