@@ -10,9 +10,35 @@ The passkey session, on b15c6dbe: nothing found against it (`reports/crypto/pass
 closed, 18 of 18 looks at passkey find nothing, and the 33-mark copy matches Rust with 0 mismatches in 2,862,409 comparisons for each
 of two seeds, on both back ends.
 
-## Still running
+## The compiler's own tests
 
-- **The compiler's own test suite on b15c6dbe**, and the failing files again on `dev`. No verdict yet.
+All 1,132 test files under `compiler/` at b15c6dbe, run by the stock 0.0.22 compiler, then every file with a failure again on `dev` 589866c:
+
+| | |
+|---|---|
+| Picked | 17,454 |
+| Passed | 16,815 |
+| Failed | 638, and 1 refused |
+| Same test fails on `dev` with the same message (numbers and paths aside) | 620, and the 1 refused |
+| Failed only on `vulti/all` | 18: 12 were timeouts and pass on their own; **6 are the fork's** |
+
+**The six are not fixed**: a fix makes a new tip, and b15c6dbe is the one that was checked. In all six the fork changed something and a
+test still expects the old value. Each passes on `dev`:
+
+| Test (all in `compiler/`) | Says | Why | Branch |
+|---|---|---|---|
+| `codegen/hot_sizes_tests`, IR types | `704 > 680` | a function's record grew by the `@constant_time` field; the limit guards the compiler's speed | secret-lint |
+| the same, query types | `656 > 632` | the same field | secret-lint |
+| `llvm/llvm_unit_tests`, "typed runtime declarations" | `100 != 102` | the two trap-wipe functions are not in the table of runtime declarations; only the runtime itself calls them | trap-wipe |
+| `drive_core/toolchain/elf_archive_tests` | expected linker arguments differ | the two flags against mask branches are new there | no-mask-branches |
+| `link/function_tests`, "BufDropFrom" | `32 != 31` | the format version went up; with 31 put back it passes | scrub |
+| `cfg/emit_bir_tests`, "46-block loop graph" | a digest differs | one new byte, the `@scrub` flag: without that byte the old digest comes back | scrub |
+
+They should have been caught on their branches: only the tests near each change were run there.
+
+**What this run cannot tell:** 390 of the shared failures stop where the test looks for clang 23, which is not on this machine, and
+127 more are tests that name clang 23. They judge the emitted LLVM code and say nothing here for or against the fork. Run the suite
+again on a machine with clang 23 before relying on it. Each file ran once.
 
 ## What each branch fixes, and what it does not
 
@@ -76,6 +102,7 @@ $OUT/blood-dev build . --release --emit staticlib -o lib.a   # in a port's folde
 
 ## Left for later
 
+- The six stale tests above. The two size limits need a decision: raise them, or make the field smaller.
 - A mark for "gets no secret", so that a complete copy builds without a warning. The owner decided not to build it (decision 16). Until
   then compare the warning with the last build's.
 - clang 23, which the compiler's own tests want; arm64, macOS, iOS, Windows.
