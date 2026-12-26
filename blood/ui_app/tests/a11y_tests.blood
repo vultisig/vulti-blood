@@ -203,13 +203,14 @@ test "screens as a screen reader and the Tab key have them, part 5 of 7: no faul
 test "screens as a screen reader and the Tab key have them, part 6 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(5)?.is_empty() } }
 test "screens as a screen reader and the Tab key have them, part 7 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(6)?.is_empty() } }
 
-/// What a line of the Swift's is about: "swift: button 'Help: {}'". That it is there now in another way is no new fault.
+/// What a line of the Swift's is about: "swift: button 'Help: {}'". That it is there now in another way is no new
+/// fault; that it went is one.
 fn about(f: str) -> str {
     if !f.starts_with("swift: ") { return f.clone() }
     f[0..f.find("' ") ?? f.len()].clone()
 }
 
-fn known(name: str, f: str) -> bool { for k in app.a11y.KNOWN { if k.0 == name && about(k.1) == about(f) { return true } }; false }
+fn known(name: str, f: str) -> bool { for k in app.a11y.KNOWN { if k.0 == name && (k.1 == f || (about(k.1) == about(f) && !f.contains("' is not there"))) { return true } }; false }
 
 /// The faults of one part that are not known.
 fn sweep(part: u64) -> Vec<str> needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc, std.sys.Env, std.sys.Stdio } fails { app.call.Fault } {
