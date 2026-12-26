@@ -36,6 +36,7 @@ fn copy_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: s
         let done = s.copied == "$id/$key"
         app.look.icon(mut v, "copy", s.words.with("Copy {0}", [if s.words.language == "de" { label.clone() } else { list_model.text.key(label) }]), if done { "checkmark" } else { "doc.on.doc" }, c.primary, .Copy { id: id.clone(), key: key.clone() })
     }
+    if s.unfit == key { v.col("unfit-$key", ui.Box {}) { mut v => app.look.wrap(mut v, "why", s.t(UNFIT), app.look.SMALL, c.error) } }
 }
 
 fn plain_row(mut v: ui.View<Msg>, key: str, label: str, value: str, c: app.look.Ink) {

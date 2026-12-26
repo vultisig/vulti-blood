@@ -16,7 +16,7 @@ fn App.item_begins(mut s: App) {
         if at >= TYPED { break }
         let was = it.fields.get_cloned(k.fields[f].key) ?? ""
         defer std.text.zeroize(mut was)
-        if k.fields[f].multiline { s.typed[at].set(was) }
+        if k.fields[f].multiline { let _ = s.typed[at].set(was) }
         let now = s.typed[at].text()
         defer std.text.zeroize(mut now)
         if now != was { s.items.unread.push(at) }
@@ -72,12 +72,12 @@ fn open_date(mut s: App, at: u64) {
     if !date_field(s, at) { return }
     if s.items.date == .Some(at) { s.items.date = .None; return }
     s.items.date = .Some(at)
-    if s.typed[at].is_empty() { s.typed[at].set(app.b.day_text(app.b.civil(s.now / 86400))) }
+    if s.typed[at].is_empty() { let _ = s.typed[at].set(app.b.day_text(app.b.civil(s.now / 86400))) }
 }
 
 fn turn_date(mut s: App, at: u64, part: u8, up: bool) {
     if !date_field(s, at) { return }
-    if app.b.day_of(s.typed[at].text()) is .Some(d) { s.typed[at].set(app.b.day_text(app.b.turned(d, part, if up { 1 } else { -1 }))) }
+    if app.b.day_of(s.typed[at].text()) is .Some(d) { let _ = s.typed[at].set(app.b.day_text(app.b.turned(d, part, if up { 1 } else { -1 }))) }
 }
 
 /// `Items.canSave`, and no date that is none: one that was stored so may stay.
@@ -122,7 +122,7 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
     }
     let it = if e.item is .Some(had) { had.clone() } else { vault.entry.Item { kind: kind.clone(), title: "", fields: std.BTreeMap.new(), folder: "" } }
     // Other kinds are named from their fields: a name an older version gave goes.
-    it.title = if k.titled { s.fields[SITE].value.trim().clone() } else { "" }
+    if !k.titled { it.title = "" } else if !s.untouched(SITE, it.title) { it.title = s.fields[SITE].value.trim().clone() }
     for f in 0..k.fields.len() {
         if ITEM + f >= TYPED { break }
         let v = s.typed[ITEM + f].text()

@@ -6,7 +6,7 @@ const T0: u64 = 1766700000
 const SECRET: str = "Test-1!amber lamp"
 
 /// The tree as lines: "AXButton Lock".
-fn seen(mut w: app.walk.Walk) -> str {
+pub fn seen(mut w: app.walk.Walk) -> str {
     w.draw()
     let out = "\n"
     for n in w.tree() { if !n.text.is_empty() { out.push("${app.walk.role_name(n.role)} ${n.text}${if n.flags & ui.DISABLED != 0 { " (disabled)" } else { "" }}\n") } }
@@ -24,7 +24,7 @@ fn at(move screen: app.Screen) -> app.walk.Walk {
 
 fn holds(t: Option<ui.SecretText>, want: str) -> bool { if t is .Some(x) { x.with_bytes(|b: [u8]| -> bool { std.bytes.eq(b, want) }) ?? false } else { false } }
 
-fn write(mut w: app.walk.Walk, name: str, text: str) { assert w.type_into(name, text) == "" }
+pub fn write(mut w: app.walk.Walk, name: str, text: str) { assert w.type_into(name, text) == "" }
 
 /// An open vault with logins and a card, all of a test's own.
 pub fn full(n: u64) -> app.App needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {

@@ -37,6 +37,16 @@ the code tells its text~app/screens/way_in.blood~s/app.look.code(mut v, s.flow.q
 Get shows the password~app/screens/way_in.blood~s/f.password, true, c)/f.password, false, c)/~Get while locked
 what Get found stays~app/state.blood~s/if at == GET .*$//~Get while locked
 a refused save says nothing~app/screens/entry.blood~s/^    if !s.error.is_empty() { app.look.say(mut v, "error".*$//~a save that is refused
+whole: what the secret store refuses is dropped~app/core/typed.blood~s/^        if holds(c, text) { return true }$/        let _ = c.set(text); return true/~typed: a value is held
+whole: a login's password is what is left of it~app/core/typed.blood~s/^        if holds(c, text) { return true }$/        if c.set(text) { return true }/~a login, opened in its form
+whole: an item's field is what is left of it~app/core/typed.blood~s/^        if holds(c, text) { return true }$/        if c.set(text) { return true }/~every kind of item, every
+whole: a value that is held can be typed into~app/core/typed.blood~s/^    if t.held { return false }$//~typed: a value is held
+whole: a copy of a part says it is done~app/state.blood~s/if !app.typed.holds(clip, t) {/if !clip.set(t) {/~a value the block cannot
+whole: a part is revealed as the whole~app/state.blood~s/if app.typed.holds(cell, t) {/if cell.set(t) {/~a value the block cannot
+whole: a long paste is dropped in silence~app/core/typed.blood~s/if !c.set(x) { return false }/if c.set(x) { }/~a paste that is too long
+whole: a username is saved from its field~app/work.blood~s/if !s.untouched(USER, before.username) {/if true {/~a login, opened in its form
+whole: other sites are cleaned unasked~app/work.blood~s/if e.host != before.host || .*{ e.alt/if true { e.alt/~a login, opened in its form
+whole: a title is saved from its field~app/work_items.blood~s/else if !s.untouched(SITE, it.title) {/else {/~every kind of item, every
 a question is not left at Cancel~app/jobs.blood~s/if a.ticket != 0 { s.left_asks.push(a.ticket) }/if a.ticket != 0 { }/~what the system is asked
 an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { rest(); return true }/.Busy => return false,/~an object in use
 Lock ends nothing that a job may use~app/jobs.blood~s/^    if !(s.old.opens.is_empty.*$//~Lock while a job

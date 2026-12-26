@@ -22,6 +22,13 @@ fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, 
             app.look.icon(mut v, "eye", s.t(if t.shown { "Hide" } else if h > 50.0 { "Show" } else { "Reveal" }), if t.shown { "eye.slash" } else { "eye" }, c.soft, .Eye { at })
             return
         }
+        if t.is_held() {
+            let dots = std.text.repeat("•", std.num.min(t.count(), 40))
+            if masks { app.look.say(mut v, "text", dots, pt, ui.FACE_REGULAR, c.soft) } else { let x = t.text(); app.look.say(mut v, "text", app.look.fit(mut v, x, app.look.font(pt, ui.FACE_REGULAR), 300.0), pt, ui.FACE_REGULAR, c.soft) }
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            app.look.icon(mut v, "clear", s.words.with("Clear {0}", [app.b.inline(s.words, prompt)]), "xmark.circle.fill", c.soft, .Erase { at })
+            return
+        }
         if t.is_empty() {
             app.look.say(mut v, "prompt", prompt, pt, ui.FACE_REGULAR, c.soft)
         } else if open {
@@ -38,6 +45,11 @@ fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, 
         v.decorative()
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         if masks && !lines { app.look.icon(mut v, "eye", s.t(if t.shown { "Hide" } else if h > 50.0 { "Show" } else { "Reveal" }), if t.shown { "eye.slash" } else { "eye" }, c.soft, .Eye { at }) }
+    }
+    if t.is_held() {
+        v.describe(0, prompt)
+        app.look.wrap(mut v, "held$at", s.t(HELD), app.look.SMALL, c.soft)
+        return
     }
     let secure = s.secure_now(at) && masks && !lines
     v.on_input { move e =>

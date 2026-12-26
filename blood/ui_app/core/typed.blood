@@ -4,12 +4,18 @@
 // a lock and by a trap, and `ui`'s own secure field edits it. It is the drawing thread's: a job
 // gets a text of its own (`text`). The notes are longer than such a block and need several lines:
 // STAND-IN, a buffer that only takes text at its end.
+//
+// Nothing is ever cut or left out: a stored value that the toolkit's block does not give back
+// byte for byte (over 1,024 bytes, line breaks, control characters) is held beside it, whole.
+// Such a field is read and saved as it is; it cannot be edited, only cleared.
 namespace app.typed
 
 pub struct Typed {
     /// The toolkit's, but for the notes.
     cell: Option<ui.SecretText> = .None
     priv b: Vec<u8> = []
+    /// `b` holds a value that the cell cannot.
+    priv held: bool = false
     /// The eye is open.
     shown: bool = false
     /// The next text takes the place of what is there.
@@ -21,10 +27,15 @@ pub fn Typed.secret(store: ui.Secrets) -> Typed { Typed { cell: .Some(store.text
 
 const LEAST: u64 = 256
 
-pub fn Typed.is_empty(t: Typed) -> bool { if t.cell is .Some(c) { c.is_empty() } else { t.b.is_empty() } }
+/// The cell, unless it cannot hold the value.
+fn Typed.live(t: Typed) -> Option<ui.SecretText> { if t.held { .None } else { t.cell } }
+/// Whole, and not to be edited: only `clear`, `set` and `wipe` change it.
+pub fn Typed.is_held(t: Typed) -> bool { t.held }
+
+pub fn Typed.is_empty(t: Typed) -> bool { if t.live() is .Some(c) { c.is_empty() } else { t.b.is_empty() } }
 /// Characters.
 pub fn Typed.count(t: Typed) -> u64 {
-    if t.cell is .Some(c) { return c.count() }
+    if t.live() is .Some(c) { return c.count() }
     let n: u64 = 0
     for c in t.b { if c & 0xC0 != 0x80 { n += 1 } }
     n
@@ -39,26 +50,30 @@ pub fn Typed.wipe(mut t: Typed) {
 /// A copy, in a block of its own however short: a short text would stay behind at
 /// each move. The caller wipes it.
 pub fn Typed.text(t: Typed) -> str {
-    if t.cell is .Some(c) { return c.with_bytes(|b: [u8]| -> str { vault.text.own(std.text.from_utf8_slice(b) ?? "") }) ?? "" }
+    if t.live() is .Some(c) { return c.with_bytes(|b: [u8]| -> str { vault.text.own(std.text.from_utf8_slice(b) ?? "") }) ?? "" }
     vault.text.own(std.text.from_utf8_slice(t.b) ?? "")
 }
 
-/// A field that shows what is in it (an item's holder) still edits at the end alone.
-fn Typed.put(mut t: Typed, c: ui.SecretText, move text: str) {
-    let x = move text
-    let _ = c.set(x)
-    std.text.zeroize(mut x)
-    t.all = false
-}
-
-pub fn Typed.push(mut t: Typed, text: str) {
+/// Puts `text` at the end, or in the place of all. False: it does not fit, and nothing changed.
+/// A field that shows what is in it (an item's holder) edits at the end alone.
+pub fn Typed.push(mut t: Typed, text: str) -> bool {
+    if t.held { return false }
     if t.cell is .Some(c) {
         let was = if t.all { "" } else { t.text() }
         defer std.text.zeroize(mut was)
-        t.put(c, vault.text.own("$was$text"))
-        return
+        let x = vault.text.own("$was$text")
+        defer std.text.zeroize(mut x)
+        if !c.set(x) { return false }
+        t.all = false
+        return true
     }
     if t.all { t.clear() }
+    t.add(text)
+    true
+}
+
+/// Into the buffer.
+fn Typed.add(mut t: Typed, text: str) {
     let add: [u8] = text
     if t.b.len() + add.len() > t.b.cap() || t.b.cap() == 0 {
         // Moved by hand, so that the old block is wiped.
@@ -75,16 +90,19 @@ pub fn Typed.clear(mut t: Typed) {
     for i in 0..t.b.len() { t.b[i] = 0 }
     t.b.truncate(0)
     t.all = false
+    t.held = false
 }
 
+/// The last character goes; of a value that is held, all of it.
 pub fn Typed.back(mut t: Typed) {
-    if t.all { t.clear(); return }
+    if t.all || t.held { t.clear(); return }
     if t.cell is .Some(c) {
         let x = t.text()
         defer std.text.zeroize(mut x)
         let at = x.len()
         while at > 0 { at -= 1; if x.byte(at) & 0xC0 != 0x80 { break } }
-        let _ = c.set(x[0..at])
+        // Part of what the cell held: it fits. Were it refused, nothing would change.
+        if c.set(x[0..at]) { }
         return
     }
     while t.b.len() > 0 {
@@ -95,9 +113,25 @@ pub fn Typed.back(mut t: Typed) {
     }
 }
 
-pub fn Typed.set(mut t: Typed, text: str) {
+/// A stored, generated or chosen value, in the place of all. False: the cell cannot hold it as
+/// it is, so it is held beside it. Either way `text` gives `text` back, byte for byte.
+pub fn Typed.set(mut t: Typed, text: str) -> bool {
     t.clear()
-    t.push(text)
+    if t.cell is .Some(c) {
+        if holds(c, text) { return true }
+        c.clear()
+        t.held = true
+    }
+    t.add(text)
+    !t.held
+}
+
+/// Puts `text` in `c` and says whether it lies there as it is. `ui.SecretText.set` refuses what is
+/// too long and leaves out line breaks and control characters without a word. False: `c` is empty.
+pub fn holds(c: ui.SecretText, text: str) -> bool {
+    if c.set(text) && (c.with_bytes(|b: [u8]| -> bool { std.bytes.eq(b, text) }) ?? false) { return true }
+    c.clear()
+    false
 }
 
 /// Whether both are the same.

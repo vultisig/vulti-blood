@@ -156,8 +156,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             let i = mac.wire.In.new(b.view_of()[1..])
             let t = i.text() ?? ""
             defer std.text.zeroize(mut t)
-            s.typed[PASSWORD].set(t)
-            s.typed[PASSWORD].shown = true
+            s.typed[PASSWORD].shown = s.typed[PASSWORD].set(t)
             s.generated = true
         }
         .AddKey => add_key(mut s),
@@ -317,16 +316,19 @@ fn save_login(mut s: App) needs { app.device.Disk, key_shares.Vc, std.sys.Random
         let before = s.open.contents.entries[i].clone()
         defer before.wipe()
         e = before.clone()
-        e.host = std.text.from_utf8_slice(app.call.plain(1024, |mut out| mac.files.vb_mac_site_clean(site, mut out))?) ?? ""
-        e.login_url = login_page.normalize_login_url(site, e.host)
-        e.username = user.trim().clone()
+        // And what was not touched, byte for byte.
+        if !s.untouched(SITE, stored_page(before) ?? before.host) {
+            e.host = std.text.from_utf8_slice(app.call.plain(1024, |mut out| mac.files.vb_mac_site_clean(site, mut out))?) ?? ""
+            e.login_url = login_page.normalize_login_url(site, e.host)
+        }
+        if !s.untouched(USER, before.username) { e.username = user.trim().clone() }
         std.text.zeroize(mut e.password)
         e.password = password.clone()
         std.text.zeroize(mut e.notes)
         e.notes = notes.clone()
         e.quick = s.quick
         e.totp = s.totp.clone()
-        e.alt_hosts = alternates(s.fields[ALTERNATE].value, e.host)
+        if e.host != before.host || !s.untouched(ALTERNATE, std.text.join(before.alt_hosts, ", ")) { e.alt_hosts = alternates(s.fields[ALTERNATE].value, e.host) }
         let (a, b) = (app.session.frame(before), app.session.frame(e))
         defer a.zeroize()
         defer b.zeroize()
@@ -354,6 +356,9 @@ fn save_login(mut s: App) needs { app.device.Disk, key_shares.Vc, std.sys.Random
 }
 
 /// Alternate sites as typed, commas between: cleaned, without the login's own.
+/// The full login address when there is one: Site is where the login is.
+fn stored_page(e: vault.entry.Entry) -> Option<str> { if e.login_url is .Some(u) { login_page.normalize_login_url(u, e.host) } else { .None } }
+
 fn alternates(typed: str, host: str) -> Vec<str> {
     let out: Vec<str> = []
     for part in typed.split(",") {

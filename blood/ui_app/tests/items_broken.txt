@@ -27,4 +27,3 @@ items: an old name stays~app/work_items.blood~s/ else { "" }$/ else { it.title.c
 items: a reader is told the network's code~app/screens/items.blood~s/text, s.t("Vulti code")/text, text/~an edit keeps
 items: the code is wider than a small window~app/screens/items.blood~s/let wide = s.wide(380.0)/let wide: f32 = 480.0/~an edit keeps
 items: a key goes through the secret block~app/work_items.blood~s/if at >= TYPED || !k.fields\[f\].multiline { continue }/if at < TYPED { continue }/~a key of several lines
-items: what did not fit is saved as it is~app/work_items.blood~s/if s.items.unread.contains(ITEM + f) .*$//~a key of several lines

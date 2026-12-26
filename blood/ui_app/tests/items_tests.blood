@@ -483,6 +483,8 @@ test "a key of several lines, or longer than a secret block, is whole after an e
         // What is typed in place of it is saved.
         w.send(.Cancel)
         assert w.press("Edit") == ""
+        // It cannot be edited, only cleared.
+        assert w.press("Clear passphrase") == ""
         app.screens_tests.write(mut w, "Passphrase", "another one")
         assert w.press("Save") == ""
         w.settle()

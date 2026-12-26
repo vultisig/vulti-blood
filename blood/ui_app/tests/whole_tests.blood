@@ -1,0 +1,196 @@
+/// No form shortens what is stored. The toolkit's block for a secret takes 1,024 bytes and leaves
+/// out line breaks and control characters; its plain field makes one line of a text. So every
+/// value here is stored, opened in its form, saved as it is, and compared byte for byte.
+namespace app.whole_tests
+
+const T0: u64 = 1766700000
+
+/// Its name, the value, and whether the block can hold it.
+fn values() -> Vec<(str, str, bool)> {
+    [
+        ("short", "Test-1!amber lamp", true)
+        ("spaces at both ends", "  two words ", true)
+        ("1,024 bytes", std.text.repeat("k", 1024), true)
+        ("1,025 bytes", std.text.repeat("k", 1025), false)
+        ("1,700 bytes", std.text.repeat("made up, no key. ", 100), false)
+        ("100,000 bytes", std.text.repeat("0123456789", 10000), false)
+        ("line breaks", "one\ntwo\n\n three\n", false)
+        ("CR LF", "one\r\ntwo\r\n", false)
+        ("a tab", "one\ttwo", false)
+        ("control characters", "\u{1}\u{2}\u{1b}[0m\u{7f}\u{9f}\u{2028}", false)
+        ("nothing but a line break", "\n", false)
+        ("combining characters", "e\u{301}\u{323} \u{1f469}\u{200d}\u{1f4bb} \u{fe0f}\u{feff}", true)
+    ]
+}
+
+fn at(s: app.App, id: str) -> vault.entry.Entry {
+    if s.entry(id) is .Some(i) { return s.open.contents.entries[i].clone() }
+    vault.entry.Entry {}
+}
+
+test "typed: a value is held whole or not at all, and one that is held is not edited" {
+    let store = ui.Secrets.new()
+    defer store.close()
+    for v in values() {
+        let t = app.typed.Typed.secret(store)
+        assert t.set(v.1) == v.2 && t.is_held() == !v.2 && t.text() == v.1 && !t.is_empty()
+        if !v.2 {
+            assert !t.push("x") && t.text() == v.1
+            t.back()
+            assert t.is_empty() && !t.is_held() && t.push("x") && t.text() == "x"
+        }
+        t.wipe()
+        assert t.is_empty() && !t.is_held() && t.text() == ""
+        // The notes' buffer takes them all, and more at the end.
+        let n = app.typed.Typed.new()
+        assert n.set(v.1) && n.push("x") && n.text() == "${v.1}x"
+    }
+    // What is typed over the block's end is refused, and what was there stays.
+    let t = app.typed.Typed.secret(store)
+    assert t.set(std.text.repeat("k", 1020)) && !t.push("12345") && t.count() == 1020 && t.push("1234") && t.count() == 1024
+}
+
+test "a login, opened in its form and saved as it is: every field is byte for byte what was stored" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.walk.Walk.new(move app.screens_tests.full(0)?, "")
+        for v in values() {
+            let e = app.core_tests.login("whole.example", "ada", "x", "", T0 + 6)?
+            e.username = v.1.clone()
+            e.password = v.1.clone()
+            e.notes = v.1.clone()
+            e.alt_hosts = ["b.example", "Odd Host,x"]
+            e.login_url = .Some("https://whole.example/in?next=%2F")
+            w.s.open.save_all([e.clone()], T0 + 7)?
+            w.s.fill()
+            w.s.path = []
+            w.send(.Open { id: e.id.clone() })
+            assert w.press("Edit") == ""
+            let line = "\nAXStaticText ${app.HELD}\n"
+            assert app.screens_tests.seen(mut w).contains(line) == !v.2
+            assert w.press("Save") == ""
+            w.settle()
+            assert w.s.sheet == .None && w.s.error == ""
+            let x = at(w.s, e.id)
+            if x.password != e.password || x.username != e.username || x.notes != e.notes { std.sys.Stdio.eprintln("not whole: ${v.0}"); assert false }
+            assert x.host == e.host && x.login_url == e.login_url && x.alt_hosts == e.alt_hosts && x.password_history.is_empty()
+            // The username alone changed: the password is not touched.
+            assert w.press("Edit") == ""
+            app.screens_tests.write(mut w, "Username", "bob")
+            assert w.press("Save") == ""
+            w.settle()
+            let y = at(w.s, e.id)
+            assert y.password == e.password && y.notes == e.notes && y.username.ends_with("bob") && y.password_history.is_empty()
+        }
+        w.s.close()
+    }
+}
+
+test "every kind of item, every field with every value: saved as it is, nothing changes" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.walk.Walk.new(move app.screens_tests.full(0)?, "")
+        let kinds = item.KINDS
+        let n: u64 = 4096
+        for k in kinds {
+            // A note's text has an editor of its own, no form.
+            if k.kind == item.NOTE { continue }
+            for v in values() {
+                n += 1
+                let id = "0e$n"
+                let e = vault.entry.Entry { id: id.clone(), created_at: T0, updated_at: T0 }
+                let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
+                for f in k.fields { fields.insert(f.key.clone(), v.1.clone()) }
+                fields.insert("a_later_field", v.1.clone())
+                if !k.types.is_empty() { fields.insert("type", k.types[0].clone()) }
+                if k.kind == item.CARD { fields.insert("network", "Visa") }
+                e.item = .Some(vault.entry.Item { kind: k.kind.clone(), title: if k.titled { v.1.clone() } else { "" }, fields, folder: "" })
+                e.notes = v.1.clone()
+                w.s.open.save_all([e.clone()], T0 + 6)?
+                w.s.fill()
+                w.s.path = []
+                w.send(.Open { id: id.clone() })
+                assert at(w.s, id).item == e.item
+                assert w.press("Edit") == ""
+                // A title of blanks alone cannot be saved by hand; the vault keeps it.
+                if w.s.can_save() {
+                    assert w.press("Save") == ""
+                    w.settle()
+                    assert w.s.sheet == .None && w.s.error == ""
+                } else { w.send(.Cancel) }
+                let x = at(w.s, id)
+                if x.item != e.item || x.notes != e.notes { std.sys.Stdio.eprintln("not whole: ${k.kind}, ${v.0}"); assert false }
+                // The next save is not to carry this one too.
+                w.s.open.delete(id, T0 + 101)?
+            }
+        }
+        w.s.close()
+    }
+}
+
+test "a value the block cannot hold: Copy and Reveal say so and give no part of it; Generate and Clear take its place" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.walk.Walk.new(move app.screens_tests.full(0)?, "")
+        let line = "\nAXStaticText ${app.UNFIT}\n"
+        for v in values() {
+            let e = app.core_tests.login("whole.example", "ada", "x", "", T0 + 6)?
+            e.password = v.1.clone()
+            w.s.open.save_all([e.clone()], T0 + 7)?
+            w.s.fill()
+            w.s.path = []
+            w.send(.Open { id: e.id.clone() })
+            for button in ["Copy password", "Reveal"] {
+                assert w.press(button) == ""
+                assert app.screens_tests.seen(mut w).contains(line) == !v.2
+                let cell = (if button == "Reveal" { w.s.seen } else { w.s.clip }) ?? { assert false; return }
+                // All of it, or nothing.
+                assert cell.with_bytes(|x: [u8]| -> bool { std.bytes.eq(x, if v.2 { v.1 } else { "" }) }) ?? false
+                assert (w.s.reveal == "password") == (v.2 && button == "Reveal")
+                assert (w.s.copied == "${e.id}/password") == v.2
+                w.s.hide()
+            }
+            w.s.copied = ""
+            if v.2 { continue }
+            assert w.press("Edit") == "" && w.press("Clear password") == "" && w.s.typed[app.PASSWORD].is_empty()
+            app.screens_tests.write(mut w, "Password", "typed anew")
+            w.send(.Cancel)
+            assert at(w.s, e.id).password == v.1
+            assert w.press("Edit") == "" && w.press("Generate password") == ""
+            w.settle()
+            assert !w.s.typed[app.PASSWORD].is_held() && w.press("Save") == ""
+            w.settle()
+            let x = at(w.s, e.id)
+            // The one that is replaced goes to the history, whole.
+            assert x.password != v.1 && x.password_history.len() == 1 && x.password_history[0].password == v.1
+        }
+        w.s.close()
+    }
+}
+
+test "a paste that is too long says so, and what was typed stays" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.walk.Walk.new(move app.screens_tests.full(0)?, "")
+        w.send(.AddItem { kind: "card" })
+        app.screens_tests.write(mut w, "Cardholder", "ada")
+        w.send(.Type { at: app.ITEM + holder(), text: std.text.repeat("k", 1024) })
+        let t = app.screens_tests.seen(mut w)
+        assert t.contains("\nAXStaticText ${app.NO_ROOM}\n") && w.s.typed[app.ITEM + holder()].text() == "ada"
+        w.send(.Type { at: app.ITEM + holder(), text: "b" })
+        assert w.s.typed[app.ITEM + holder()].text() == "adab" && !app.screens_tests.seen(mut w).contains(app.NO_ROOM)
+        w.send(.Cancel)
+        w.s.close()
+    }
+}
+
+fn holder() -> u64 {
+    let kinds = item.KINDS
+    let .Some(k) = item.kind(kinds, item.CARD) else { return 0 }
+    for f in 0..k.fields.len() { if !k.fields[f].secret && !k.fields[f].multiline && !k.fields[f].date && k.fields[f].choices.is_empty() { if k.fields[f].label == "Cardholder" { return f } } }
+    0
+}

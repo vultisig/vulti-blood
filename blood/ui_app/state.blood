@@ -321,6 +321,8 @@ pub struct App {
 
     // The detail.
     reveal: str = ""
+    /// The key of the value that could not be shown or copied whole.
+    unfit: str = ""
     copied: str = ""
     copies: u64 = 0
     health: Option<health.Report> = .None
@@ -466,6 +468,11 @@ pub fn App.page_entry(s: App) -> Option<u64> {
     if s.path.is_empty() { return .None }
     match s.path[s.path.len() - 1] { .Entry { id } => s.entry(id), _ => .None }
 }
+
+/// Texts the Swift app does not have, for what it can do and we cannot yet.
+pub const NO_ROOM: str = "That is too long for this field. Nothing was changed."
+pub const HELD: str = "This can't be edited here. It is kept as it is."
+pub const UNFIT: str = "This can't be shown or copied here. It is stored whole."
 
 pub const ROW: f32 = 46.0
 pub const HEAD: f32 = 32.0
@@ -617,7 +624,7 @@ pub fn App.field_id(s: App, at: u64) -> ui.Id {
 /// Whether the field is drawn as `ui`'s secure one: all but the notes, and an
 /// item's fields that show what is in them.
 pub fn App.secure_now(s: App, at: u64) -> bool {
-    if s.typed[at].cell.is_none() { return false }
+    if s.typed[at].cell.is_none() || s.typed[at].is_held() { return false }
     if at < ITEM { return true }
     let .Item { kind, .. } = s.sheet else { return true }
     let kinds = item.KINDS
@@ -665,11 +672,15 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         }
 
         .Type { at, text } => {
-            if at < TYPED { s.typed[at].push(text) }
+            if at < TYPED { let took = s.typed[at].push(text); s.took(took) }
             let t = text
             std.text.zeroize(mut t)
         }
-        .Secret { at, change } => if at < TYPED { if s.typed[at].cell is .Some(cell) { let _ = cell.apply_change(change) } },
+        .Secret { at, change } => if at < TYPED { if s.typed[at].cell is .Some(cell) {
+            let adds = change.operation is .Type || change.operation is .Commit || change.operation is .Paste
+            // Handled and not changed: the store took nothing of it.
+            if adds { let r = cell.apply_change(change); s.took(!(r is .Handled)) } else { let _ = cell.apply_change(change) }
+        } },
         .Erase { at } => if at < TYPED { s.typed[at].back() },
         .All { at } => if at < TYPED { s.typed[at].all = true },
         .Eye { at } => if at < TYPED { s.typed[at].shown = !s.typed[at].shown; c.focus(s.field_id(at)) },
@@ -726,7 +737,7 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .NoCode => { if std.mem.replace(mut s.totp, .None) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
         .Label { label } => { s.menu = 0; s.label = label }
         .Choose { at } => if at < TYPED { s.choosing = at; s.menu = MENU_CHOICE },
-        .Chosen { value } => { s.menu = 0; if s.choosing < TYPED { s.typed[s.choosing].set(value) } }
+        .Chosen { value } => { s.menu = 0; if s.choosing < TYPED { let _ = s.typed[s.choosing].set(value) } }
         .Save => {
             if !s.can_save() { return }
             s.error = ""
@@ -741,14 +752,19 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             // The page's entry, or the login that Get found.
             let t = if s.open.there() { if s.page_entry() is .Some(i) { s.value_shown(s.open.contents.entries[i], key) } else { "" } } else { s.found_value(key) }
             defer std.text.zeroize(mut t)
-            if s.seen is .Some(cell) { if cell.set(t) { s.reveal = key } }
+            if s.seen is .Some(cell) { if app.typed.holds(cell, t) { s.reveal = key } else { s.unfit = key } }
         }
         .Copy { id, key } => {
             let t = if id.is_empty() { s.found_value(key) } else if s.entry(id) is .Some(i) { s.value(s.open.contents.entries[i], key) } else { "" }
             defer std.text.zeroize(mut t)
             if t.is_empty() { return }
+            s.unfit = ""
             if key == "username" || key == "site" || (id.is_empty() && key == "notes") { s.todo.push(.CopyPlain { text: t.clone() }) }
-            else if s.clip is .Some(clip) { if !clip.set(t) { return }; c.copy_secret(clip, SECRET_FOR) }
+            else if s.clip is .Some(clip) {
+                // Never a part of it, and never as if it were there.
+                if !app.typed.holds(clip, t) { s.unfit = key; return }
+                c.copy_secret(clip, SECRET_FOR)
+            }
             s.copied = "$id/$key"
             s.copies += 1
             c.after(std.time.Duration { ns: COPIED_FOR * 1000000000 }, .CopiedOver { n: s.copies })
@@ -779,8 +795,21 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
 
 pub fn search_id() -> ui.Id { ui.key("root").child("list").child("bar").child("q") }
 
+/// Whether a field took what was typed or pasted, for the form's line of what went wrong.
+fn App.took(mut s: App, whole: bool) {
+    if whole { if s.error == s.t(NO_ROOM) { s.error = "" } } else if s.open.there() { s.error = s.t(NO_ROOM) }
+}
+
+/// Whether a plain field stands as it was filled from `stored`: `ui.TextField` makes one line of
+/// it, so what was not touched is saved from the vault, not from the field.
+fn App.untouched(s: App, at: u64, stored: str) -> bool {
+    let f = ui.TextField {}
+    f.set(stored)
+    f.value == s.fields[at].value
+}
+
 /// Nothing is revealed any more.
-pub fn App.hide(mut s: App) { s.reveal = ""; if s.seen is .Some(cell) { cell.clear() } }
+pub fn App.hide(mut s: App) { s.reveal = ""; s.unfit = ""; if s.seen is .Some(cell) { cell.clear() } }
 
 fn App.up(mut s: App) {
     if !s.path.is_empty() { s.path.truncate(s.path.len() - 1) }
@@ -800,7 +829,7 @@ fn next(mut s: App, at: u64, mut c: ui.Cmds<Msg>) {
     if at == NAME && s.screen == (Screen.VaultName { create: true }) { c.focus(s.field_id(AGAIN)) }
     else if at == PHRASE && s.screen == .EmergencyForm { c.focus(s.field_id(PHRASE_AGAIN)) }
     else if at == PHRASE && (s.screen is .EmergencyOpen(_)) { c.focus(s.field_id(NAME)) }
-    else if at == NOTES { s.typed[NOTES].push("\n") }
+    else if at == NOTES { let _ = s.typed[NOTES].push("\n") }
     else if at == KEY { s.todo.push(.AddKey) }
     else if at <= PHRASE_AGAIN { submit(mut s, mut c) }
 }
@@ -826,22 +855,21 @@ fn edit(mut s: App) {
     let e = s.open.contents.entries[i].clone()
     defer e.wipe()
     s.close_form()
-    s.typed[NOTES].set(e.notes)
+    // What a field cannot hold it holds whole, unedited (`Typed.set`).
+    let _ = s.typed[NOTES].set(e.notes)
     if e.item is .Some(it) {
         let kinds = item.KINDS
         if item.kind(kinds, it.kind) is .Some(k) {
-            for f in 0..k.fields.len() { if ITEM + f < TYPED { s.typed[ITEM + f].set(it.fields.get_cloned(k.fields[f].key) ?? "") } }
+            for f in 0..k.fields.len() { if ITEM + f < TYPED { let _ = s.typed[ITEM + f].set(it.fields.get_cloned(k.fields[f].key) ?? "") } }
         }
         s.fields[SITE].set(it.title)
         s.sheet = .Item { id: e.id.clone(), kind: it.kind.clone() }
         s.item_begins()
         return
     }
-    // The full login address when there is one: Site is where the login is.
-    let page = if e.login_url is .Some(u) { login_page.normalize_login_url(u, e.host) } else { Option<str>.None }
-    s.fields[SITE].set(page ?? e.host.clone())
+    s.fields[SITE].set(stored_page(e) ?? e.host.clone())
     s.fields[USER].set(e.username)
-    s.typed[PASSWORD].set(e.password)
+    let _ = s.typed[PASSWORD].set(e.password)
     s.fields[ALTERNATE].set(std.text.join(e.alt_hosts, ", "))
     s.quick = e.quick
     s.label = e.label.clone()
