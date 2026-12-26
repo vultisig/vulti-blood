@@ -9,14 +9,14 @@ were read; --write makes it again, for someone who has read every line it adds).
     python3 -I scripts/check-clones.py [package ...]"""
 import glob, os, re, sys
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PLAIN = set("""id host username user record label issuer account folder name mime blob key_id kind title
+PLAIN = set("""id host username user record label issuer account name mime blob key_id
     login_url second_factor edit_of alt_hosts changes stamps rp_id domain site home user_name user_display_name
     passkey credential_id user_handle key keys lists ids LABELS FIELDS STAMPED entry words collapsed normalized
     batch value lower file tag""".split())  # passkey: its texts are none that is wiped, its key lies in a Vec
 KNOWN = set(open(os.path.join(root, "scripts/check-clones.known")).read().splitlines()) if "--write" not in sys.argv else set()
 CALL = re.compile(r"((?:[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\]|\([^()]*\))*\.)*[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\]|\([^()]*\))*)\??\.(clone\(\)|to_owned\(\)|(?:keys|values|entries)_cloned\()")
 bad, read = 0, set()
-for pkg in [a for a in sys.argv[1:] if a != "--write"] or ["merge", "vault", "sync", "quick", "passkey", "actlog"]:
+for pkg in [a for a in sys.argv[1:] if a != "--write"] or ["merge", "vault", "sync", "quick", "passkey", "actlog", "device"]:
     for path in sorted(glob.glob(f"{root}/blood/{pkg}/*.blood")):
         name = os.path.basename(path)
         if name.endswith("_tests.blood") or open(path).readline().startswith("// A COPY of"): continue

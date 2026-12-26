@@ -7,7 +7,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 scratch=$1; shift
-[ $# -gt 0 ] || set -- dst step short_blob whole_code merge_passkey boundary extra_operation slot_key utf8 site_digits site_hex site_capital site_fourth site_group site_hundred site_space site_empty short_cloned
+[ $# -gt 0 ] || set -- dst step short_blob whole_code merge_passkey boundary extra_operation slot_key utf8 site_digits site_hex site_capital site_fourth site_group site_hundred site_space site_empty short_cloned title_cloned
 export VQ_PERCENT="${VQ_PERCENT:-2}" VQ_DYLIB=0
 edit() { # file, old, new: the old text must be there once
     python3 - "$src/$1" "$2" "$3" <<'PY'
@@ -49,6 +49,7 @@ for name in "$@"; do
     out
 ' '    s.clone()
 ' ;;
+        title_cloned) edit build.blood 'return quick.entry.own(named)' 'return named.to_owned()' ;;
         none) ;;
         *) echo "no such copy: $name" >&2; exit 2 ;;
     esac

@@ -139,5 +139,23 @@ fn no_secret_is_left_in_memory() {
         let c = Case::new("quick_view", vec![b(frame(&[docs[1].clone(), docs[0].clone()])), b([0; 4])]);
         left.extend(MODULE.leaks(out, &format!("no-domain-{what}"), &c, &secrets));
     }
+    // Many items with short texts, titles and field names among them: a text
+    // of up to 23 bytes that Blood clones lies in the value itself, and a value
+    // that is moved leaves it behind.
+    let s: Vec<String> = (0..4).map(|i| vc_kit::secret(16, 30 + i as u64)).collect();
+    let docs: Vec<Vec<u8>> = (0..60)
+        .map(|i| {
+            let (kind, field) = [("wifi", "password"), ("card", "number"), ("identity", "name")][i % 3];
+            format!(
+                r#"{{"id":"{i}","host":"","username":"","password":"{}","notes":"","quick":false,"updated_at":9,
+                "item":{{"kind":"{kind}","title":"{}","fields":{{"{field}":"{}","{}":"1"}}}}}}"#,
+                s[0], s[1], s[2], s[3]
+            )
+            .into_bytes()
+        })
+        .collect();
+    let secrets: Vec<(&str, Secret)> =
+        ["password", "title", "field", "field_name"].into_iter().zip(&s).map(|(n, s)| (n, Secret::Known(s.as_bytes().to_vec()))).collect();
+    left.extend(MODULE.leaks(out, "view-many-items", &view(&docs, b""), &secrets));
     assert!(left.is_empty(), "left in memory:\n{}", left.join("\n"));
 }
