@@ -7,9 +7,9 @@ set -u
 type=_vbprobe._tcp
 here=$(cd "$(dirname "$0")" && pwd); net=$(cd "$here/../../../blood/net" && pwd); mkdir -p "$1"; cd "$1" || exit 1; out=$PWD
 "$here/build.sh" "$out" || exit 1
-rm -rf "$out/src"; mkdir "$out/src"; cp -R "$net/nearby" "$net/bonjour" "$out/src/"
-echo 'Workspace { members: ["nearby", "bonjour"] }' > "$out/src/workspace.blood"
-(cd "$out/src" && BLOOD_CACHE_DIR="$out/cache" blood build bonjour.tool.main --release -o "$out/bonjour") || exit 1
+rm -rf "$out/src"; mkdir "$out/src"; cp -R "$net/nearby" "$net/bonjour" "$net/here" "$out/src/"
+echo 'Workspace { members: ["nearby", "bonjour", "here"] }' > "$out/src/workspace.blood"
+(cd "$out/src" && BLOOD_CACHE_DIR="$out/cache" blood build here.tool.main --release -o "$out/here") || exit 1
 me=$(ipconfig getifaddr en0 || ipconfig getifaddr en1) || { echo "no address on en0 or en1"; exit 2; }
 pids=
 late() { "$@" & pids="$pids $!"; }
@@ -19,7 +19,7 @@ sleep 4
 "$out/nearby-probe" "Blood. é one" 48021 14 $type >one 2>&1 & p1=$!
 sleep 1
 "$out/nearby-probe" "Apple two" 48024 5 $type >taken 2>&1 & p2=$!
-"$out/bonjour" here "Blood own" 48023 7 $type >own 2>&1 & p3=$!
+"$out/here" "Blood own" 48023 7 $type >own 2>&1 & p3=$!
 late dns-sd -L "Blood. é one" $type local. >apple-look 2>&1
 sleep 9
 kill "$two" 2>/dev/null

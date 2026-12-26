@@ -1,5 +1,5 @@
 // A program for trying it (mac/ui-shell/nearby/mac.sh): `nearby-probe NAME PORT SECONDS TYPE`. It announces NAME and looks for TYPE, and says
-// what comes, a line each. The same words as `bonjour here`, Blood's own, with every address.
+// what comes, a line each. The same words as `here` (../here/tool.blood), Blood's own, with every address.
 namespace nearby_apple.probe
 
 fn say(s: str) needs { std.sys.Stdio } { let _ = try std.sys.Stdio.write_out("$s\n") }
