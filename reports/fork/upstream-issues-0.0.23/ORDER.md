@@ -10,6 +10,8 @@
 
 **Second batch**, after answers to the first: 06, 08, 07, 09, 10.
 
+**11** short texts that `zeroize` cannot reach (`repro/short-text`): a draft of 26 December, not reviewed, not posted. Its duplicates were not looked for: this session cannot open upstream's issues.
+
 **Not written, and why**
 
 - The inlining regression of 0.0.23: fixed on dev.

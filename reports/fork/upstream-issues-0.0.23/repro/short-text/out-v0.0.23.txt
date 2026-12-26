@@ -1,0 +1,7 @@
+blood 0.0.23 (#304e45c1, store vintage #ce5d0f30)
+== libllvm
+own block: 0 copies left off the stack
+cloned: 63 copies left off the stack
+== clang
+own block: 0 copies left off the stack
+cloned: 63 copies left off the stack
