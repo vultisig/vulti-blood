@@ -1,9 +1,11 @@
 // Works and judges the system probe from inside the process, on the main run loop, which Blood's
 // event wait runs. `sysprobe check` prints one line for each step and ends with the count;
 // `sysprobe window` only shows the page, with changes to its layers for memory.sh.
+#define __STDC_WANT_LIB_EXT1__ 1 // memset_s
 #import <Cocoa/Cocoa.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
+#include <objc/runtime.h>
 #include <mach/mach.h>
 #include <mach/mach_vm.h>
 #include <stdint.h>
@@ -33,8 +35,11 @@ uint64_t probe_picture(uint8_t *out, uint64_t cap) {
     if (!out || cap < PICTURE_BYTES) return PICTURE_BYTES;
     @autoreleasepool {
         NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:64 pixelsHigh:64 bitsPerSample:8 samplesPerPixel:4
-            hasAlpha:YES isPlanar:NO colorSpaceName:NSCalibratedRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
-        for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) [rep setColor:((x ^ y) & 8 ? NSColor.systemTealColor : NSColor.whiteColor) atX:x y:y];
+            hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+        for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) {
+            const uint8_t teal[4] = { 48, 176, 199, 255 }, white[4] = { 255, 255, 255, 255 };
+            memcpy(rep.bitmapData + y * rep.bytesPerRow + x * 4, (x ^ y) & 8 ? teal : white, 4);
+        }
         NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
         memset(out, 0, PICTURE_BYTES);
         if (png.length > 60000u) return 0;
@@ -48,7 +53,8 @@ static NSData *marked(void) {
     (void)probe_picture(d.mutableBytes, d.length);
     return d;
 }
-// How often one of the mark's six pieces of 8 bytes is in writable memory of this process.
+// How often one of the mark's six pieces of 8 bytes is in writable memory of this process. Says of
+// each region with some what the system calls it (`vmmap` prints the same names): 1 to 12 is malloc.
 uint64_t probe_search(void) {
     enum { STEP = 1 << 20 };
     static uint8_t buf[STEP + 7];
@@ -63,6 +69,7 @@ uint64_t probe_search(void) {
         mach_msg_type_number_t n = VM_REGION_SUBMAP_INFO_COUNT_64;
         if (mach_vm_region_recurse(mach_task_self(), &at, &size, &depth, (vm_region_recurse_info_t)&info, &n) != KERN_SUCCESS) break;
         bool look = (info.protection & (VM_PROT_READ | VM_PROT_WRITE)) == (VM_PROT_READ | VM_PROT_WRITE) && info.pages_resident > 0;
+        uint64_t before = found;
         for (uint64_t p = at; look && p < at + size; p += STEP) {
             uint64_t len = MIN((uint64_t)STEP + 7, at + size - p);
             mach_vm_size_t got = 0;
@@ -76,6 +83,7 @@ uint64_t probe_search(void) {
                 for (int k = 0; k < 6; k++) found += v == want[k];
             }
         }
+        if (found > before) printf("    %llu pieces at 0x%llx, %llu KB, region kind %u, share mode %u\n", found - before, at, size >> 10, info.user_tag, info.share_mode);
         at += size;
     }
     memset_s(buf, sizeof(buf), 0, sizeof(buf));
@@ -93,6 +101,12 @@ uint64_t probe_mode(void) {
         NSPasteboard *b = [NSPasteboard pasteboardWithName:board];
         [b clearContents];
         exit([b setData:marked() forType:NSPasteboardTypePNG] ? 0 : 1);
+    }
+    // Another program's part again: takes the bytes a picture drag offers. 2: none came, 3: others.
+    board = option(@"get", @"");
+    if (board.length > 0) {
+        NSData *d = [[NSPasteboard pasteboardWithName:board] dataForType:NSPasteboardTypePNG];
+        exit(d == nil ? 2 : [d isEqual:marked()] ? 0 : 3);
     }
     if ([args containsObject:@"check"]) return 1;
     if ([args containsObject:@"frames"]) return 3;
@@ -210,10 +224,13 @@ static NSPasteboard *picture_board(void) {
     [t waitUntilExit];
     return t.terminationStatus == 0 ? [NSPasteboard pasteboardWithName:name] : nil;
 }
+// Leaves no copy of the mark behind.
 static NSString *picture_note(void) {
-    NSData *d = marked();
+    static uint8_t d[PICTURE_BYTES];
+    (void)probe_picture(d, sizeof(d));
     uint64_t sum = 0;
-    for (NSUInteger i = 0; i < d.length; i++) sum += ((const uint8_t *)d.bytes)[i];
+    for (NSUInteger i = 0; i < sizeof(d); i++) sum += d[i];
+    memset_s(d, sizeof(d), 0, sizeof(d));
     return [NSString stringWithFormat:@"picture png %u %llu", PICTURE_BYTES, sum];
 }
 static NSUInteger count_notes(NSString *s) {
@@ -267,6 +284,50 @@ static bool written_alone(NSData *bytes) {
     ok = ok && [[NSData dataWithContentsOfURL:to] isEqual:bytes] && [fm contentsOfDirectoryAtPath:dir.path error:nil].count == 1;
     [fm removeItemAtURL:dir error:nil];
     return ok;
+}
+
+// The same provider with the bytes handed over at once, not when asked for: whether that is what fails.
+static NSFilePromiseProvider *eager_provider(NSData *bytes) {
+    NSFilePromiseProvider *p = picture_provider(bytes);
+    Class base = object_getClass(p), c = NSClassFromString(@"ProbeEager");
+    if (!c) {
+        c = objc_allocateClassPair(base, "ProbeEager", 0);
+        SEL sel = @selector(writingOptionsForType:pasteboard:);
+        IMP now = imp_implementationWithBlock(^NSPasteboardWritingOptions(id me, NSPasteboardType t, NSPasteboard *b) { (void)me; (void)t; (void)b; return 0; });
+        class_addMethod(c, sel, now, method_getTypeEncoding(class_getInstanceMethod(base, sel)));
+        objc_registerClassPair(c);
+    }
+    object_setClass(p, c);
+    return p;
+}
+@interface ProbeGiver : NSObject <NSPasteboardItemDataProvider>
+@property(strong) NSData *bytes;
+@end
+@implementation ProbeGiver
+- (void)pasteboard:(NSPasteboard *)b item:(NSPasteboardItem *)i provideDataForType:(NSPasteboardType)t { (void)b; [i setData:self.bytes forType:t]; }
+@end
+// Puts `writer` on a pasteboard of its own and has another process take the bytes. Its exit status is in the task once this
+// process's run loop has answered it.
+static NSTask *offer(NSString *how, id<NSPasteboardWriting> writer, NSData *bytes) {
+    static NSMutableArray<NSPasteboard *> *open; // a drag keeps its pasteboard as long
+    if (!open) open = [NSMutableArray array];
+    NSPasteboard *b = [NSPasteboard pasteboardWithUniqueName];
+    [open addObject:b];
+    [b clearContents];
+    BOOL wrote = [b writeObjects:@[ writer ]];
+    printf("    %s: written %d, types", how.UTF8String, wrote);
+    for (NSString *t in b.types) printf(" %s", t.UTF8String);
+    NSData *here = [b dataForType:NSPasteboardTypePNG];
+    printf("; read in this process: %s\n", here == nil ? "nothing" : [here isEqual:bytes] ? "every byte" : "other bytes");
+    NSTask *t = [[NSTask alloc] init];
+    t.executableURL = NSBundle.mainBundle.executableURL;
+    t.arguments = @[ [@"get=" stringByAppendingString:b.name] ];
+    return [t launchAndReturnError:nil] ? t : nil;
+}
+static const char *came(NSTask *t) {
+    if (!t) return "no process";
+    if (t.isRunning) { [t terminate]; return "still waiting"; }
+    return t.terminationStatus == 0 ? "every byte" : t.terminationStatus == 2 ? "nothing" : "other bytes";
 }
 
 static NSMutableArray<void (^)(void)> *g_steps;
@@ -356,10 +417,20 @@ static void plan_check(void) {
     });
     step(^{ verdict(@"date field: Tab at its end gives the keyboard back to Blood", window().firstResponder == canvas() && noted(@"native 8 false")); });
     static FakeDrag *picture;
+    static uint64_t appkit_left;
+    static NSTask *asked, *eager, *plain;
     step(^{
         verdict(@"status item: there, and an item of it reaches the app", noted(@"status"));
         picture = fake(100, 150);
         picture.draggingPasteboard = picture_board();
+        verdict(@"memory: nothing of the pictures' mark before a picture came", probe_search() == 0);
+        // What AppKit leaves behind when it alone reads the same picture twice, with no Blood in it.
+        for (int i = 0; i < 2; i++) @autoreleasepool {
+            for (NSPasteboardItem *it in picture.draggingPasteboard.pasteboardItems) (void)[it dataForType:NSPasteboardTypePNG].length;
+        }
+    });
+    step(^{
+        appkit_left = probe_search();
         (void)[(id)canvas() draggingEntered:picture];
     });
     step(^{
@@ -374,15 +445,27 @@ static void plan_check(void) {
         picture = nil;
     });
     step(^{
-        // Not judged: AppKit's own copies are not Blood's to wipe. 6 is one whole copy.
-        @autoreleasepool { printf("    pieces of the pictures' mark left in memory: %llu\n", probe_search()); }
+        // 6 pieces are one whole copy. AppKit's own copies are not Blood's to wipe; more than one new one would be Blood's.
+        uint64_t left = probe_search();
+        printf("    pieces of the pictures' mark left: %llu by AppKit alone, %llu after Blood's drop\n", appkit_left, left);
+        verdict(@"dropped picture: Blood leaves no more of it in memory than one read by AppKit does", left <= appkit_left + appkit_left / 2);
         NSData *bytes = marked();
         verdict(@"picture dragged to a folder: one file, named, every byte, nothing beside it", written_alone(bytes));
-        NSPasteboard *b = [NSPasteboard pasteboardWithUniqueName];
-        [b clearContents];
-        verdict(@"picture dragged to a program: it can take the bytes", [b writeObjects:@[ picture_provider(bytes) ]]
-            && [[b dataForType:NSPasteboardTypePNG] isEqual:bytes]);
-        [b releaseGlobally];
+        ProbeGiver *giver = [[ProbeGiver alloc] init];
+        giver.bytes = bytes;
+        static ProbeGiver *kept;
+        kept = giver;
+        NSPasteboardItem *it = [[NSPasteboardItem alloc] init];
+        [it setDataProvider:giver forTypes:@[ NSPasteboardTypePNG ]];
+        asked = offer(@"Blood's provider", picture_provider(bytes), bytes);
+        eager = offer(@"the same, bytes at once", eager_provider(bytes), bytes);
+        plain = offer(@"a plain item that gives when asked", it, bytes);
+    });
+    step(^{});
+    step(^{});
+    step(^{
+        printf("    another program got: from Blood's provider %s, with bytes at once %s, from a plain item %s\n", came(asked), came(eager), came(plain));
+        verdict(@"picture dragged to a program: another process gets every byte", asked && !asked.isRunning && asked.terminationStatus == 0);
     });
     step(^{
         // Login 2: the list starts at 44 + three lines + 60 + 40 + 28 and their gaps; ask Blood for the row it hit.
@@ -511,7 +594,6 @@ static void plan_check(void) {
         [NSApp terminate:nil];
         later(3.0, ^{ finish(false); });
     });
-});
 }
 
 // ---- window, for memory.sh ----

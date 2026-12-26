@@ -1,10 +1,17 @@
 # For the Mac agent: menus, look, files, links and native views (topic system)
 
-Blood's toolkit on the branch `vulti/ui-system` of vultisig/blood. **First Mac run, 2026-12-26: `system-mac.md`.** Steps 1 to 3 passed
-after three lines, now in the branch. Open: step 4, rewritten since, and step 5.
+Blood's toolkit on the branch `vulti/ui-system` of vultisig/blood. Mac runs so far: `system-mac.md` (24 checks passed) and `system-mac-2.md`
+(41 of 42, one test failed). **Next: steps 1 and 2 again; they answer what the second run left open:**
+
+| Second run | Cause | Now |
+|---|---|---|
+| The quit test ends with 68 | a fault of the toolkit's, found by reading and shown on Linux only for the queue itself: a system event nobody reads ended every wait at once, so the run loop, and the quit in it, got no turn. It takes a program that never reads system events and has no window; an app on `ui.app` reads them | mended; step 1 must pass whole |
+| 30,720 lines about colour spaces | the probe's own test picture, painted with a named system colour. No picture of Blood's | mended; there should be none |
+| 18 pieces of the mark in memory | not yet known. One copy (6) was the probe's own, made just before it searched. The mark is 48 made-up bytes behind the test picture's end; the search looks for them in six pieces | the probe wipes its copy, first lets AppKit read the picture without Blood, and says where in memory each piece lies |
+| "dragged to a program: it can take the bytes" fails | not yet known, and not to be told from Linux | another process now takes the bytes, as a real receiver does, from three kinds of offer |
 
 **Safe to run:** the probe opens a window of its own, takes the front for some 30 seconds, adds one item to the menu bar while it runs and
-reads `/etc/hosts` by name only. It uses no network, no vault and no keychain, and does not touch the clipboard. It keeps one window frame in its own settings and removes it at the end. It starts itself once as a second process, which puts a made-up picture on a pasteboard of its own, and writes that picture once into a new temporary folder that it deletes. It changes no system setting: light and dark are switched
+reads `/etc/hosts` by name only. It uses no network, no vault and no keychain, and does not touch the clipboard. It keeps one window frame in its own settings and removes it at the end. It starts itself four times as a second process: one puts a made-up picture on a pasteboard of its own, three take it from one. It writes that picture once into a new temporary folder that it deletes. It changes no system setting: light and dark are switched
 for its own process.
 
 ## 1. Does Apple's compiler take it?
@@ -29,9 +36,14 @@ mac/ui-probes/system/build.sh ~/blood-ui /tmp/sysprobe-out
 /tmp/sysprobe-out/sysprobe check; echo "exit $?"
 ```
 
-It must end with **`47 ok, 0 failed`** (24 in the first run, 36 before pictures, 42 before the date field) and exit 0. Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
-Send the line `pieces of the pictures' mark left in memory` too. It is not judged: Blood's own copies are wiped (searched on Linux), but AppKit's
-`NSData` from the pasteboard is not ours to overwrite. 6 is one whole copy, so the figure says how many AppKit leaves.
+It must end with **`49 ok, 0 failed`** and exit 0. Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
+**Send the whole output.** These lines matter whether the checks pass or not:
+
+- `N pieces at ..., region kind K`: where the picture's mark lies. Kinds 1 to 12 are malloc. 6 pieces are one copy.
+- `pieces of the pictures' mark left: A by AppKit alone, B after Blood's drop`.
+- `Blood's provider: written .., types ..; read in this process: ..`, the two lines like it, and `another program got: ..`. If only "bytes at once" arrives, the
+  promise is the fault and I change it; if none does, not even the plain item's, it is the probe.
+
 If only "status item" fails, look at the menu bar: finding the item uses a private name of AppKit's that may have changed, so judge it by hand (step 4).
 
 **Links that the system opens** need a bundle:
@@ -58,35 +70,15 @@ Mac's own Objective-C comes on top and was not measured.
 
 ## 4. The memory
 
-**The first run (`system-mac.md`) does not answer the question, through two faults of the probe:**
+Answered by the second run (`system-mac-2.md`, section 3). Nothing to run.
 
-- "Still" was not still. The memory run asked Blood twice a second whether to tick, and each question redrew the page. So all its phases drew.
-- The bare Metal window ran inside Blood's process, after any fixed cost of using Metal had been paid. It showed only what a second window adds.
-
-What it does show: of 255.6 MB, 184 MB is "owned unmapped (graphics)", while Metal counts 45 MB for the process. **Drawable count, pixel format, backing scale and kept frames all
-live inside those 45 MB**, so changing them cannot remove the 184. A window three times as large added 23 MB in all, so the 184 does not follow the window either. (The format is
-4 bytes a pixel already, and the source keeps no history of frames beyond the drawables.) The one reading of 367 MB came with no rise in Metal's count and did not repeat.
-
-**The new run** gives each case a process of its own, draws for 7 seconds, then stands truly still:
-
-```sh
-mac/ui-probes/system/build.sh ~/blood-ui /tmp/sysprobe-out
-mac/ui-probes/system/memory.sh /tmp/sysprobe-out 2 | tee /tmp/memory.txt      # 10 cases, two rounds, some 5 minutes; windows come and go
-```
-
-Leave the Mac alone meanwhile, and give the table and `vmmap-blood.txt`, `vmmap-bare-metal-draw.txt`, `vmmap-bare-swiftui.txt`.
-
-| Guess | The case that decides it | If so |
-|---|---|---|
-| Metal's driver costs this much in any program that draws | `bare-metal`, `bare-metal-draw`: "graphics" near Blood's while drawing | not Blood's to mend, except by drawing less often |
-| it goes away when nothing is drawn | "still" against "drawing"; `blood-never-ticks` | a still window is the figure to compare; a ticking code could be drawn by a layer of its own |
-| Blood's shaders and pipelines | `blood` high, `bare-metal-draw` low, the three layer cases unchanged | build pipelines when first needed; I would then write a probe for each |
-| the see-through canvas | `blood-opaque-layer` lower | make the canvas opaque where the page has a background |
-| the views behind the canvas | `blood-no-backdrop` lower | make them only when a sidebar or glass asks for them |
-| three drawables | `blood-2-drawables` lower, by one drawable at most: 6 MB, or 19 MB for the large window | two drawables; costs smoothness at 120 Hz |
-| Blood is lighter than SwiftUI | `blood` against `bare-swiftui`, both moments | the owner's question. `bare-appkit` is the floor |
-
-Known from Linux: 50,000 frames of this page without a window or GPU stay at 4.2 MB.
+- **The large figure is there only while something is drawn.** Five seconds after the last frame Blood has 49 MB. A bare SwiftUI window has 19, bare AppKit 15.
+- **While drawing: 355 MB.** 170 MB of it any window has that draws with Metal, Blood or not. 141 MB more are Blood's own. They are the driver's memory ("owned unmapped (graphics)"),
+  50 blocks against 32.
+- **Not the cause:** the see-through canvas, the views behind it, a history of frames. Nor the number of drawables: the 12.3 MB of IOSurface are exactly two of this window's
+  (1400 by 1120 pixels, 4 bytes each, 6.3 MB), so at two frames a second the third is never made, and forbidding it changes nothing.
+- **Not shown:** what the 141 MB are for. Shaders and pipelines fit, but nothing has separated them. A probe that makes them one after another would.
+- **What follows for the app:** let a window that shows nothing new stand still. One code that ticks keeps all of it in use (`system-audit.md`, first line).
 
 ## 5. With a person
 
@@ -114,8 +106,8 @@ Known from Linux: 50,000 frames of this page without a window or GPU stay at 4.2
 
 ## 6. Checked on Linux, and what is not
 
-- The whole `pkg/ui` suite at feb62262: 2,069 passed and 1 failed. That one needs clang 19 (`#embed`); the machine has 18.
-- 45 of 45 deliberately broken copies are caught (`mac/ui-probes/system/broken.py`).
+- The whole `pkg/ui` suite at 89f942cf: 2,069 passed and 1 failed. That one needs clang 19 (`#embed`); the machine has 18.
+- 45 of 45 at feb62262; at 89f942cf those of the C again and one more: deliberately broken copies are caught (`mac/ui-probes/system/broken.py`).
 - `mac/ui-probes/system/check-stub.sh <checkout>` is the type-check against the hand-written declarations in `stub-sdk/`.
 - **Known gaps:** no pop-up menu, menus or drops on Linux and Windows. Promised files (dragged from Mail, probably Photos) are not accepted as drops. A click straight into a
   native view gives it the keyboard; Blood now hears of it (`NativeFocus`). VoiceOver reads a native view after the page Blood draws (topic a11y).

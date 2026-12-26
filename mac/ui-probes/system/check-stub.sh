@@ -48,3 +48,10 @@ ${CC:-clang} -std=c23 -fobjc-runtime=macosx-15.0 -fobjc-arc -fblocks -fsyntax-on
   -Wno-unused-variable -Wno-undefined-internal -Wno-objc-root-class -Wno-incomplete-implementation -Wno-nullability-completeness \
   -isystem "$here/stub-sdk" -I"$here/stub-sdk" -I"$src/pkg/ui/mac" -I"$src/pkg/ui" "$tmp/check.m"
 echo "system_mac.inc: type-checks against the stubs"
+# probe.m uses more of Apple's than the stubs have, so its types are not judged here. Its braces are.
+mkdir -p "$tmp/fw/Cocoa" "$tmp/fw/Metal" "$tmp/fw/QuartzCore" "$tmp/fw/objc" "$tmp/fw/mach"
+echo '#include "AppKitStub.h"' > "$tmp/fw/Cocoa/Cocoa.h"
+for h in Metal/Metal.h QuartzCore/QuartzCore.h objc/runtime.h mach/mach.h mach/mach_vm.h; do : > "$tmp/fw/$h"; done
+if ${CC:-clang} -std=c2x -fobjc-runtime=macosx-15.0 -fobjc-arc -fblocks -fsyntax-only -ferror-limit=0 -w -I"$tmp/fw" -isystem "$here/stub-sdk" \
+  "$here/probe.m" 2>&1 | grep -E "extraneous closing|expected identifier or|expected '[]});]|expected ';'"; then echo "probe.m: does not parse"; exit 1; fi
+echo "probe.m: parses"
