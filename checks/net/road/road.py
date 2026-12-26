@@ -137,6 +137,19 @@ def two_hosts():
         x.end()
 
 
+def hasty():
+    """`keep` is carried out a moment later: what was dialled in between is not what it left out."""
+    good = 0
+    for i in range(8):
+        h, g = Road("t"), Road("t", "Phone")
+        h.address(), h("keep 9901:1")
+        time.sleep(0.3 if i % 2 else 2.5)
+        g(f"keep 98{i}0:1"), g("keep")
+        good += met(h, g, "9901", h.address_file, 6000)[0] is not None
+        h.end(), g.end()
+    ok("a dial right after a keep that does not know it", good == 8, f"{good} of 8")
+
+
 def refused():
     h, g = Road("t"), Road("t", "Phone")
     h.address()
@@ -314,7 +327,7 @@ def quits():
         g.end()
 
 
-todo = dict(ways=ways, two_hosts=two_hosts, refused=refused, nobody=nobody, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
+todo = dict(hasty=hasty, ways=ways, two_hosts=two_hosts, refused=refused, nobody=nobody, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
 for name, f in todo.items():
     part(name, f)
 for i in range(1, Road.n + 1):

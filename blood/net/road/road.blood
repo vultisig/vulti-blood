@@ -112,6 +112,9 @@ linear struct State {
     waited: u64,
     /// The last time anything moved.
     moved: u64,
+    /// The last `keep`, and whether it is still to be carried out.
+    wanted: Vec<(str, bool)>,
+    changed: bool,
     closing: bool,
 }
 
@@ -127,7 +130,7 @@ pub fn Road.open(move o: Options) -> Road needs { std.sys.Net, std.sys.Poll, std
     let all = std.sync.Shared.new_mutex<State>(State {
         o, net, server: 0, listener: 0, token: 0, address: "", failed: false, want_server, calls: [], asked: 0, identity, fresh: false,
         last: 0, sessions: [], held: Vec.new_linear<Held>(), tries: Vec.new_linear<Try>(), doors: Vec.new_linear<Door>(), leaving: Vec.new_linear<Leaving>(), tcp: Vec.new_linear<std.os.Fd>(),
-        announced: 0, announce_at: 0, look_at: 0, looking: 0, found: [], port: 0, waited: 0, moved: 0, closing: false,
+        announced: 0, announce_at: 0, look_at: 0, looking: 0, found: [], port: 0, waited: 0, moved: 0, wanted: [], changed: false, closing: false,
     })
     let runner = Vec.new_linear<std.sys.Thread<()>>()
     match move std.sys.Thread.spawn(all.share(), std.sys.Thread.Options { name: .Some("road") }, { move s => run(move s) }) {
@@ -232,6 +235,8 @@ pub fn Road.dial(r: Road, sid: str, address: str) needs { std.sys.Clock } {
             x.dial_at = now
         }
         s.sessions.push(x)
+        // A `keep` from before this is still to be carried out, perhaps.
+        s.wanted.push((sid.clone(), false))
     })
 }
 
@@ -244,29 +249,17 @@ pub fn Road.over(r: Road, sid: str) -> bool {
 }
 
 /// The sessions still in use; true: a code whose `hello` is waited for. Any other is hung up, once what was sent has gone.
-pub fn Road.keep(r: Road, all: [(str, bool)]) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+pub fn Road.keep(r: Road, all: [(str, bool)]) needs { std.sys.Clock } {
     let now = ms()
+    // Done by the thread: it takes calls that start threads, which a caller's layer may not reach.
     r.all.with_mutex({ mut s =>
-        let gone: Vec<u64> = []
-        for x in s.sessions {
-            let kept = false
-            for a in all { if a.0 == x.sid { kept = true } }
-            if !kept { gone.push(x.id) }
-        }
-        for id in gone {
-            s.moved = now
-            part(mut s, id, now)
-        }
-        for a in all {
-            if !a.1 || a.0.is_empty() { continue }
-            let known = false
-            for x in s.sessions { if x.sid == a.0 { known = true } }
-            if !known {
-                s.moved = now
-                s.last = s.last + 1
-                s.sessions.push(session(s.last, a.0, true, now))
-            }
-        }
+        let same = all.len() == s.wanted.len()
+        for i in 0..all.len() { if same && all[i] != s.wanted[i] { same = false } }
+        if same { return }
+        s.moved = now
+        s.changed = true
+        s.wanted = []
+        for a in all { s.wanted.push((a.0.clone(), a.1)) }
     })
 }
 
@@ -280,6 +273,31 @@ pub fn Road.identity(r: Road) -> Option<str> {
 }
 
 // ---- one session
+
+/// What `keep` said.
+fn settle(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+    let all = s.wanted.clone()
+    let gone: Vec<u64> = []
+    for x in s.sessions {
+        let kept = false
+        for a in all { if a.0 == x.sid { kept = true } }
+        if !kept { gone.push(x.id) }
+    }
+    for id in gone {
+        s.moved = now
+        part(mut s, id, now)
+    }
+    for a in all {
+        if !a.1 || a.0.is_empty() { continue }
+        let known = false
+        for x in s.sessions { if x.sid == a.0 { known = true } }
+        if !known {
+            s.moved = now
+            s.last = s.last + 1
+            s.sessions.push(session(s.last, a.0, true, now))
+        }
+    }
+}
 
 fn session(id: u64, sid: str, host: bool, now: u64) -> Session {
     Session {
@@ -524,6 +542,10 @@ fn pause_of(s: State, now: u64) -> u64 {
 }
 
 fn turn(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, nearby.Nearby } {
+    if s.changed {
+        s.changed = false
+        settle(mut s, now)
+    }
     let seeks = false
     for x in s.sessions {
         if x.waits { s.waited = now }
