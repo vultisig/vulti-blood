@@ -214,11 +214,14 @@ fn answer_message() -> bonjour.dns.Message {
 
 /// "Is anyone called this?", with what this device means to say of the names
 /// (section 8.1 and 8.2).
+// The answers are asked for in the open: one sent to this device alone goes
+// to only one of the programs that share the port, and the system's own
+// responder may be another (RFC 6762 section 15.1).
 fn probe(r: Responder) -> Vec<u8> {
     let m = bonjour.dns.Message.new(0)
     m.questions = [
-        bonjour.dns.Question { name: r.name.clone(), kind: bonjour.dns.ANY, class: bonjour.dns.IN, unicast: true },
-        bonjour.dns.Question { name: r.host_name.clone(), kind: bonjour.dns.ANY, class: bonjour.dns.IN, unicast: true },
+        bonjour.dns.Question { name: r.name.clone(), kind: bonjour.dns.ANY, class: bonjour.dns.IN, unicast: false },
+        bonjour.dns.Question { name: r.host_name.clone(), kind: bonjour.dns.ANY, class: bonjour.dns.IN, unicast: false },
     ]
     m.authorities = mine(r)
     // Not yet this device's to flush with.
@@ -407,6 +410,12 @@ fn is_types_question(name: [u8]) -> bool {
     bonjour.dns.same_name(name, n)
 }
 
+/// Whether a packet comes from an address of this device.
+fn is_own(r: Responder, from: std.sys.SocketAddr) -> bool {
+    for ip in r.ad.v4 { if from == std.sys.SocketAddr.v4(std.sys.Ipv4Addr { addr: std.bytes.load_u32_be(ip, 0) }, from.port()) { return true } }
+    false
+}
+
 fn answer(mut r: Responder, m: bonjour.dns.Message, from: std.sys.SocketAddr, now: u64, random: u64) {
     // More of what an asker already knows, after a question too long for one
     // message: take it off what is waiting.
@@ -420,6 +429,7 @@ fn answer(mut r: Responder, m: bonjour.dns.Message, from: std.sys.SocketAddr, no
     let everyone: Vec<bonjour.dns.Record> = []
     let alone: Vec<bonjour.dns.Record> = []
     let shared = false
+    let here = is_own(r, from)
     let recent = r.said + HOST_TTL.to_u64() * 250 > now
     for q in m.questions {
         if q.class != bonjour.dns.IN && q.class != bonjour.dns.CLASS_ANY { continue }
@@ -442,7 +452,8 @@ fn answer(mut r: Responder, m: bonjour.dns.Message, from: std.sys.SocketAddr, no
         }
         // One who asks to be answered alone is, unless everyone has not
         // heard it for a quarter of its time (section 5.4).
-        for x in move found { if legacy || (q.unicast && recent) { add(mut alone, x) } else { add(mut everyone, x) } }
+        // One on this very machine shares the port, and might not get it.
+        for x in move found { if legacy || (q.unicast && recent && !here) { add(mut alone, x) } else { add(mut everyone, x) } }
     }
     alone = unknown(move alone, m.answers)
     everyone = unknown(move everyone, m.answers)

@@ -10,7 +10,7 @@ pub shareable service Judge {
     /// 0: Blood. 1: the app's judge. 2: nobody, and so every relay is refused.
     fn mode() -> i32
     /// Shows it a chain and a host, on a thread of its own; 0 if that cannot be done.
-    fn begin(chain: [u8], host: [u8]) -> u64
+    fn begin(chain: [u8], host: [u8], common: u64) -> u64
     /// 1: yes. 0: not yet. Else no.
     fn answer(q: u64) -> i32
     fn end(q: u64)
@@ -662,6 +662,7 @@ fn hear_air(a: Air, mut buf: std.bytes.Bytes) -> Vec<tailcat.Datagram> needs { s
 
 /// The connection to a relay, TLS on it.
 linear struct Line {
+    common: u64,
     fd: std.os.Fd,
     cover: secure.Channel,
     wire: std.bytes.Bytes,
@@ -827,7 +828,7 @@ fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n
         if is_closed(p) { break }
         if connected(p, mut poller, a, mut air) is .Some(fd) {
             let _ = try c.start(mut wire)
-            return Line { fd, cover: c, wire, host: n.host.clone(), question: 0, until: 0, given, met: false }
+            return Line { common: p.with_mutex({ mut s => s.common }), fd, cover: c, wire, host: n.host.clone(), question: 0, until: 0, given, met: false }
         }
     }
     c.close(mut wire)
@@ -866,7 +867,7 @@ fn judged(mut l: Line, mut plain: std.bytes.Bytes, now: u64) -> Option<u64> need
             b.push_u32_be(c.len().to_u32())
             b.push_bytes(c)
         }
-        l.question = Judge.begin(b, std.bytes.of_str(l.host))
+        l.question = Judge.begin(b, std.bytes.of_str(l.host), l.common)
         if l.question == 0 { return .None }
         l.until = now + JUDGE_MS
     }

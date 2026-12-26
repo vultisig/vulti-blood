@@ -14,9 +14,19 @@ Do not build on `tailcat.Node`, `secure` and `derp` directly. That is possible (
 ## Dependencies
 
 `libtailcat` and `bonjour`, each by path, with `allow_ffi: true`. `libtailcat` brings its own: `tailcat`, `secure`, `relaymap`, `disco`, `tcaddr`, `tcp6`, `tls`, `derp`, `nacl`, `wireguard`, `blood/xchacha`, `blood/mlkem`, and upstream's `cbor` (by hash, from the package store).
-**Its `tls` is a patched copy of upstream's under the same name.** An app that also depends on upstream's `pkg/tls` or `pkg/http` has two packages called `tls`: not tried. The members of a workspace that builds: `checks/net/direct/build.sh`.
+**Its `tls` is a patched copy of upstream's under the same name.** Beside upstream's own `tls` it does not build: see "HTTPS in the same app". The members of a workspace that builds: `checks/net/direct/build.sh`.
 
-`main` provides `std.sys.Host` and `std.sys.Threads.Live`. A function that can start a thread of the library `needs` `std.sys.{Net, Poll, Clock, Random, Dns, TlsRoots, Fs, Threads}`; the others `Clock` and `Random`.
+`main` provides `std.sys.Host`, `std.sys.Threads.Live` and `libtailcat.Trust.System`. A function that can start a thread of the library `needs` `std.sys.{Net, Poll, Clock, Random, Dns, TlsRoots, Fs, Threads}` **and `libtailcat.Trust`** (new since 05974906); the others `Clock` and `Random`.
+
+## HTTPS in the same app
+
+For a download or a breach check by upstream's `http`. Tried:
+
+- **Two packages named `tls`: refused at once**, "package `tls` is claimed by both blood/net/tls/package.blood and pkg/tls/package.blood".
+- **One for both, ours, works.** Workspace members: `blood/net/tls` and upstream's `pkg/http`, `pkg/tls/io`, `pkg/html`, `pkg/schedule` (and `pkg/verify` for their tests), at v0.0.23, **without upstream's `pkg/tls`**. Ours is upstream's with additions that are off unless asked for.
+- RAN: one program with `libtailcat.Net` and `http.Client.execute`: a GET over HTTPS to a local server, status 200 with its root, refused (`UnknownIssuer`) with another. Upstream's own tests over our `tls`: `http` 1,210 of 1,210, `tls.io` 40 of 40.
+- `http` refuses private addresses unless `allow_private_ips`, and does not look at `SSL_CERT_FILE`: for a test provide a `TlsRoots` layer.
+- On iOS the roots `http` uses are not Apple's judge. Decision 29 is about the relay; whether these requests may go by it there is not decided.
 
 ## The calls
 
@@ -72,13 +82,30 @@ Lock: end the connections of the vault. The server may stay up, as in the Swift 
 | | With `Net` | If you go under it |
 |---|---|---|
 | Threads | std's | yours |
-| **Who judges the relay's certificate** | the system's roots, Let's Encrypt's four beside them (decision 33). **On iOS every relay is refused**: Apple's judge is not wired to `Net` (decision 29). Say so before an iOS app uses it | `secure.Channel.shared`, or `judged` and its `question` and `verdict`; never `insecure` |
+| **Who judges the relay's certificate** | the system's roots, Let's Encrypt's four beside them (decision 33). On iOS the app's layer, see below | `secure.Channel.shared`, or `judged` and its `question` and `verdict`; never `insecure` |
 | Reading the roots once, 5 minutes long, again after a refusal (0.1 s on a Mac each) | in the `Net` | yours |
 | **Relay choice** | `nearest`. **The app keeps `region` and `region_map` with the keys whenever `why` is not `"kept"`**, and gives them back at the next start. Without that the address changes | `relaymap.Choice`, `candidates`, `Probe`, `Fetch`, and all sockets |
 | **Joining again** | done: after a loss, after 2 minutes of silence, with growing waits, another relay of the region | `Node.lost`, `rejoin_at`, `rejoin`, `hurry` |
 | **Direct paths** | done (UDP, STUN, disco). `route` says which way it goes | `Node.local`, `datagram`, `outgoing`, one UDP socket |
 | Time to connect | done: DERP fast start | `Channel.relay_key`, `Node.hurry` before anything is sent |
 | A dial that is given up is tried again | **no, as in C**: the Swift app dials again while more than 2 s of its time are left (`retryLeft`) | the same |
+
+## iOS: Apple judges the relay (decision 29)
+
+macOS and Linux: `Trust.System`, nothing to do. On iOS `Trust.System` says `Nobody`, and **every relay is refused**. The app provides a layer instead:
+
+```blood
+layer Apple: libtailcat.Trust needs { ... } {
+    fn who() -> libtailcat.Who { .App }
+    fn trusts(chain: Vec<Vec<u8>>, host: str) -> bool { ... }   // DER, the relay's own first; Apple's SecTrust over the shim
+}
+```
+
+- It is asked on a thread of its own, and may wait. After 8 s without an answer the connection is given up; a later yes counts for nothing. At most 8 wait at once.
+- A yes is for this connection's chain and host alone; nothing is kept. Before it nothing but the first words of TLS goes out.
+- The layer must be **without state** (it runs on many threads); what it needs goes by services that are `shareable`.
+- **Say yes to nothing Apple has not judged**: no pins, no exceptions, and no when in doubt.
+- RAN on Linux with a stand-in judge, 9 of 9 on both back ends (`live.sh ... trust WAY`); not with Apple's.
 
 ## What is the app's in any case (docs/APP-PROTOCOL.md)
 
@@ -97,7 +124,7 @@ Lock: end the connections of the vault. The server may stay up, as in the Swift 
 - Names: `bonjour.vulti`: `SERVICE`, `auto_txt()`, `is_sync_host`, `is_code_host`, `address`. A name can be taken; `r.label()` is the one in use. What comes from the network is any bytes: show it as text only through `from_utf8_lossy`.
 - `live.open(address)` takes **one** IPv4 address of this device: `std.sys.Net.local_addrs()`, one responder and one browser for each. When the addresses change, stop and begin anew; nobody tells you. No IPv6.
 - The TCP side is std's: `std.sys.Net.listen`, 47823 if it is free **without port reuse**, else any port, and the one it got into the `Advert`. `accept`, `read` and `write` wait like tailcat's: threads again. `way.blood` reads and writes by `Net`; for a socket its two loops are the same with other calls.
-- **On a Mac (from memory, not tried):** the system's own responder holds port 5353, shared by `SO_REUSEPORT` as JmDNS does it; the app needs `NSLocalNetworkUsageDescription` and `NSBonjourServices`, in a sandbox `network.client` and `network.server`, and macOS 15 asks the user. **Try this first on the Mac.** If it fails, a small Swift shim over `NWBrowser` and `NWListener` takes its place (decision 38), and `app.link` should not know which of the two it has.
+- **On a Mac (from memory, not tried):** the system's own responder holds port 5353, shared by `SO_REUSEPORT` as JmDNS does it; the app needs `NSLocalNetworkUsageDescription` and `NSBonjourServices`, in a sandbox `network.client` and `network.server`, and macOS 15 asks the user. **`checks/net/bonjour/mac.sh` tries it.** If it fails, a small Swift shim over `NWBrowser` and `NWListener` takes its place (decision 38), and `app.link` should not know which of the two it has.
 
 ## Tests on Linux
 
@@ -107,14 +134,15 @@ Lock: end the connections of the vault. The server may stay up, as in the Swift 
 | **Bonjour stand-in** | none is needed: multicast works on 127.0.0.1. `checks/net/tailcat-peer/loopback.sh CMD` runs CMD in a network of its own (root). Two programs under **one** such call find each other: RAN, `bonjour advertise 127.0.0.1 "My Mac" hostb 47823 3` beside `browse 127.0.0.1 5` |
 | **Test relay** | Tailscale's own DERP server on 127.0.0.1 with a certificate of its own: `tailcat-peer serve -file real.json` (Go; `checks/net/tailcat-peer/README.md`). `real.json` has `derp_tls_port` and `derp_tls_cert`. Give the certificate as `Options.roots`, and this region to `n.server`: `{"RegionID":900,"Nodes":[{"Name":"a","RegionID":900,"HostName":"127.0.0.1","IPv4":"127.0.0.1","IPv6":"none","STUNPort":-1,"DERPPort":PORT}]}` |
 | All of it at once | `checks/net/libtailcat/live.sh GO.so GO.so PEER SCRATCH direct WAY` starts the relay and runs `checks/net/direct/direct.py`. `GO.so` and `PEER` need Go and tailcat's modules, whose download the coordinator allowed for the networking session: **ask before you fetch them in yours** |
+| **Your own program** beside Tailscale's library | `checks/net/direct/between.sh GO.so PEER SCRATCH HOST_COMMAND GUEST_COMMAND`: four runs, by the relay and directly, and with Go's client and server between the two sides. What the commands get is at its top. The networking session runs it; it needs no Go in yours |
 | A relay far away | `checks/net/libtailcat/far.py` has the proxy that delays |
 | A map and several relays | `checks/net/libtailcat/nearest.py`: TLS servers on 127.0.0.x:443 with set times |
 | Public relays | not from tests. Test keys, once, by the Mac (decision 25) |
 
-**What ran for this page**: `direct.py`, both back ends, 30 of 30: the example to itself, from Go's client, to Go's server; direct and by the relay alone; 607 frames up to 1 MiB, six callers at once, a frame that is too long, nobody there (told after 10 s), 60 dials hung up halfway (over within 3 ms), the route told both ways, an address with an iroh part. `nearest` from Blood against the map server: 1 of 1 each. **Not done**: broken copies of `direct.blood` and `way.blood`; memory and threads over days; a trap inside a thread, which in a program ends the program.
+**What ran for this page**: `direct.py`, both back ends, 33 of 33: the example to itself, from Go's client, to Go's server; direct and by the relay alone; 607 frames up to 1 MiB, six callers at once, a frame that is too long, nobody there (told after 10 s), 60 dials hung up halfway (over within 9 ms), a connection hung up while the other side holds it, a dial to nobody hung up (2 to 4 ms), the route told both ways, an address with an iroh part. `nearest` from Blood against the map server: 1 of 1 each. `between.sh` with `way`: 4 of 4. Broken copies of `direct.blood` and `way.blood` (`broken.py`): 22 of 22 caught, an unbroken one not; six got through at first, and each brought a check. **Not done**: memory and threads over days; a trap inside a thread, which in a program ends the program.
 
 ## Order for the Mac
 
 1. Build `checks/net/direct` there (`build.sh OUT`, any 0.0.23) and run `way serve` and `way call` beside each other with a region of the public map: roots from the keychain, sockets, std's threads. Two dials are enough.
-2. `bonjour advertise` and `browse` on the Mac's own address, a phone or the Swift app on the other side.
+2. `checks/net/bonjour/mac.sh`: Blood's Bonjour beside Apple's (`bonjour.md`, "For the Mac's queue").
 3. Then the app.

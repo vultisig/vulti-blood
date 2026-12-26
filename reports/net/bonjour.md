@@ -5,7 +5,7 @@
 ## Answer
 
 - **It works with the real peer.** JmDNS 3.6.5, which Vulti's desktop app has, and the Blood find each other over multicast on 127.0.0.1, both
-  kinds of host, names with dots and accents, and hear each other's goodbyes. 26 of 26 expectations, on each back end.
+  kinds of host, names with dots and accents, and hear each other's goodbyes. 26 of 26 expectations, on each back end; 27 of 27 since a name taken by another program on the same machine is tried too.
 - **Not tried:** Apple's and Android's own mDNS, a real network, IPv6 multicast, macOS.
 - There is no Rust to port here. The apps use Network.framework, `NsdManager` and JmDNS. The Blood is written from RFC 6762 and 6763, and tested against
   JmDNS (behaviour) and simple-dns 0.13.1 (bytes), the parser iroh brings and `vulti-net`'s lock file pins.
@@ -48,9 +48,9 @@ The two machines have no socket and no clock in them, so the tests run ten minut
 |---|---|
 | Messages against simple-dns, 2 seeds of 40,000 rounds, each on the built-in back end and on clang | read 160,000 and written 160,000 a back end, the bytes equal to the reference's; **0 mismatches** |
 | The same damaged, and edges made by hand | 210,619 read the same, 731,996 refused by both, 17,385 looser on purpose (below), a back end; **0 mismatches, 0 traps** |
-| Blood's own tests, debug and release | 14 of 14 in each |
-| Against JmDNS, `live.sh` | 26 of 26 on each back end |
-| Broken copies, `broken.py` | see `checks/net/bonjour/broken.txt` |
+| Blood's own tests, debug and release | 14 of 14 in each; with the mend below 15 of 15, debug |
+| Against JmDNS, `live.sh` | 26 of 26 on each back end; with the mend 27 of 27, built-in back end |
+| Broken copies, `broken.py` | 26 of 26: `checks/net/bonjour/broken.txt` |
 
 The first run of the broken copies let 6 of 24 through: five for want of edge cases in the generator, one for want of a test. Both were added.
 
@@ -59,6 +59,41 @@ classes and question types simple-dns has no name for, and the inside of record 
 
 **Speed** (`vn-bonjour 1 1 bench`; other jobs were running, best of 15): reading 1,245 ns a message against 1,645 (0.76), reading and writing 0.99. clang the
 same within 3%. JmDNS was not timed.
+
+## Two programs on one machine: a fault found and mended
+
+Every Mac has Apple's responder on port 5353 already, so this is the usual case there. Found while the Mac's probe was written: a second Blood
+responder took a name the first one had, 3 times of 3, and the first saw nothing wrong until it was told. The probe asked for an answer to itself
+alone (QU), and such a packet reaches only one of the programs that share the port (RFC 6762 section 15.1).
+
+- A probe now asks for its answers in the open.
+- A question from an address of this same device is answered in the open, whatever it asks for.
+
+After it the second one calls itself "(2)", 3 of 3, and beside JmDNS too. What is left: when a **third** device answers this one alone, the packet may
+reach Apple's responder instead, or ours in its place. Neither can be helped by a program that shares the port; asking again covers it.
+
+## For the Mac's queue
+
+> **Bonjour in Blood beside macOS's own responder** (early: it decides whether the app's Bonjour is Blood or a Swift shim, decision 38). Main at the
+> commit that adds `checks/net/bonjour/mac.sh`, or later; `blood` 0.0.23 on PATH; a Mac on a local network, no other device needed.
+>
+> ```sh
+> checks/net/bonjour/mac.sh /tmp/vb-bonjour        # about 25 s after the build; or with this Mac's address as a second argument
+> ```
+>
+> Wants eight lines `ok` and "all as expected". It uses the service type `_vbprobe._tcp`, so no Vulti app sees it; the local network can see three
+> names for some seconds, and nothing listens behind them. If macOS asks whether the terminal may use the local network, that is a person's to answer:
+> put it under "Needs the owner". Please report:
+> 1. The output, and on a FAILED line the files it names.
+> 2. Run it twice: once as it is and once with the firewall in the state it was not in, **only if** that needs no password; else say which state it was.
+> 3. `lsof -nP -iUDP:5353` while it runs: who shares the port.
+> 4. If all of Blood's lines fail and Apple's own do not: whether `bonjour browse ADDRESS 5 _vbprobe._tcp` says anything on stderr, and stop there.
+>
+> Not part of it: a signed app in the sandbox (needs `NSLocalNetworkUsageDescription`, `NSBonjourServices` and, for a program that joins the
+> multicast group itself, perhaps more than those; from memory). That comes with the app.
+
+The script ran here with a stand-in for `dns-sd` that prints as I remember Apple's: 8 of 8, and a goodbye left out was told. A pattern may still need a
+mend on the Mac.
 
 ## Left out
 

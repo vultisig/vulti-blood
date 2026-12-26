@@ -12,7 +12,7 @@ shareable extern service JudgeC {
 
 layer InC.Judge: Judge needs { JudgeC } {
     fn mode() -> i32 { JudgeC.mode() }
-    fn begin(chain: [u8], host: [u8]) -> u64 { JudgeC.begin(chain, host) }
+    fn begin(chain: [u8], host: [u8], _common: u64) -> u64 { JudgeC.begin(chain, host) }
     fn answer(q: u64) -> i32 { JudgeC.answer(q) }
     fn end(q: u64) { JudgeC.end(q) }
     fn say(what: [u8]) { JudgeC.say(what) }

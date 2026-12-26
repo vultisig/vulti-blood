@@ -1,59 +1,13 @@
 """The app's judge in the place of the system's roots (tailcat_judge.h): judge.py BLOOD.so BLOOD_LIKE_IOS.so RELAY_JSON
 BLOOD_LIKE_IOS is built with CFLAGS=-DTC_NO_SYSTEM_ROOTS. A proxy before the relay keeps what the library said to it."""
-import socket
 import ssl
 
 import live
 from live import *
+from listen import *
 
 JUDGE = C.CFUNCTYPE(C.c_int32, C.POINTER(C.POINTER(C.c_uint8)), C.POINTER(SZ), SZ, C.c_char_p)
 relay = json.load(open(sys.argv[3]))
-lasted = []  # how long each connection stood that has ended
-said = []  # what each connection said to the relay
-
-
-def proxy():
-    l = socket.create_server(("127.0.0.1", 0))
-
-    def carry(a, b, keep):
-        began = time.monotonic()
-        try:
-            while d := a.recv(65536):
-                if keep is not None:
-                    keep.extend(d)
-                b.sendall(d)
-        except OSError:
-            pass
-        if keep is not None:
-            lasted.append(time.monotonic() - began)
-        for s in (a, b):
-            try:
-                s.shutdown(socket.SHUT_RDWR)
-            except OSError:
-                pass
-
-    def run():
-        while True:
-            a, _ = l.accept()
-            b = socket.create_connection(("127.0.0.1", relay["derp_tls_port"]))
-            keep = bytearray()
-            said.append(keep)
-            threading.Thread(target=carry, args=(a, b, keep), daemon=True).start()
-            threading.Thread(target=carry, args=(b, a, None), daemon=True).start()
-
-    threading.Thread(target=run, daemon=True).start()
-    return l.getsockname()[1]
-
-
-def records(b):
-    """The kinds of TLS records in it: 22 alone is a ClientHello and no more."""
-    out, at = [], 0
-    while at + 5 <= len(b):
-        out.append(b[at] if b[at] != 23 else (23, len(b[at:])))
-        at += 5 + int.from_bytes(b[at + 3 : at + 5])
-    return out
-
-
 asked = []
 
 
@@ -83,11 +37,7 @@ def attempt(l, seconds, **node):
     return good, r, took, time.monotonic() - began
 
 
-def silent():
-    return len(said) > 0 and all(records(x) in ([22], [22, 20]) for x in said)
-
-
-port = proxy()
+port = proxy(relay["derp_tls_port"])
 mine = ssl.PEM_cert_to_DER_cert(ssl.get_server_certificate(("127.0.0.1", relay["derp_tls_port"])))
 os.environ["TS_DEBUG_NEVER_DIRECT_UDP"] = "1"
 C.CDLL(None).setenv(b"TS_DEBUG_NEVER_DIRECT_UDP", b"1", 1)

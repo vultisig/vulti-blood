@@ -23,6 +23,8 @@ sleep 3
 # One that asks when all of them are up, once by JmDNS and once by Blood.
 peer list 2 > j-list 2>&1 &
 "$tool" browse 127.0.0.1 2 > b-late 2>&1 &
+# A name that another program on this machine has: each program shares the port, so its defence must be heard.
+"$tool" advertise 127.0.0.1 "dev@mbp" hostc 47004 4 > b-taken 2>&1 &
 wait
 bad=0
 want() { if grep -qxF "$2" "$1"; then echo "ok    $1: $2"; else echo "MISSING $1: $2"; bad=1; fi; }
@@ -38,7 +40,9 @@ for n in 0123456789abcdef "My. Téléphone"; do want j-browse "lost $n"; done
 for n in 0123456789abcdef "My. Téléphone" fedcba9876543210 "dev@mbp"; do want b-browse "lost $n"; done
 want b-sync "up 0123456789abcdef"
 want b-code "up My. Téléphone"
+want b-taken "up dev@mbp (2)"
 want j-sync "up fedcba9876543210"
 want j-code "up dev@mbp"
-if grep -h "jmdns warns\|Exception" j-*; then echo "JmDNS complained"; bad=1; fi
+# It takes the asker for its own name for itself, both being on 127.0.0.1, and keeps the name all the same.
+if grep -h "jmdns warns\|Exception" j-* | grep -v "Got conflicting probe from ourselves"; then echo "JmDNS complained"; bad=1; fi
 exit $bad

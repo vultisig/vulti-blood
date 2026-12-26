@@ -9,17 +9,19 @@ caught   7 a window of 33 bytes: nd edges: 52576 same, 181597 refused by both, l
 caught   8 pointers beyond their reach: and edges: 52576 same, 183030 refused by both, looser on purpose: reserved bit 193, class 3334, question type 751, a type not used 116; MISMATCHES 356
 caught   9 a pointer changes a name's case: nd edges: 52576 same, 183030 refused by both, looser on purpose: reserved bit 193, class 3334, question type 751, a type not used 116; MISMATCHES 9574
 caught  10 an address read past its record: and edges: 52576 same, 182242 refused by both, looser on purpose: reserved bit 193, class 3334, question type 751, a type not used 117; MISMATCHES 787
-caught  11 a repeating name read past the message: listed=0 picked=14 executed=14 passed=13 failed=1 skipped=0 refused=0
-caught  12 no probing: listed=0 picked=14 executed=14 passed=12 failed=2 skipped=0 refused=0
-caught  13 nobody gives way: listed=0 picked=14 executed=14 passed=13 failed=1 skipped=0 refused=0
-caught  14 a taken name kept: listed=0 picked=14 executed=14 passed=12 failed=2 skipped=0 refused=0
-caught  15 a goodbye that is none: listed=0 picked=14 executed=14 passed=13 failed=1 skipped=0 refused=0
-caught  16 long times for plain clients: listed=0 picked=14 executed=14 passed=13 failed=1 skipped=0 refused=0
-caught  17 known answers believed too long: listed=0 picked=14 executed=14 passed=13 failed=1 skipped=0 refused=0
-caught  18 a plain client's number lost: listed=0 picked=14 executed=14 passed=13 failed=1 skipped=0 refused=0
-caught  19 answers from any port: listed=0 picked=14 executed=14 passed=13 failed=1 skipped=0 refused=0
-caught  20 records not asked for again: listed=0 picked=14 executed=14 passed=13 failed=1 skipped=0 refused=0
-caught  21 records kept for ever: listed=0 picked=14 executed=14 passed=11 failed=3 skipped=0 refused=0
-caught  22 what is missing not asked for: listed=0 picked=14 executed=14 passed=13 failed=1 skipped=0 refused=0
-caught  23 a name with f is no automatic one: listed=0 picked=14 executed=14 passed=13 failed=1 skipped=0 refused=0
-24 of 24 caught
+caught  11 a repeating name read past the message: listed=0 picked=15 executed=15 passed=14 failed=1 skipped=0 refused=0
+caught  12 no probing: listed=0 picked=15 executed=15 passed=12 failed=3 skipped=0 refused=0
+caught  13 nobody gives way: listed=0 picked=15 executed=15 passed=14 failed=1 skipped=0 refused=0
+caught  14 a taken name kept: listed=0 picked=15 executed=15 passed=13 failed=2 skipped=0 refused=0
+caught  15 a goodbye that is none: listed=0 picked=15 executed=15 passed=14 failed=1 skipped=0 refused=0
+caught  16 long times for plain clients: listed=0 picked=15 executed=15 passed=14 failed=1 skipped=0 refused=0
+caught  17 known answers believed too long: listed=0 picked=15 executed=15 passed=14 failed=1 skipped=0 refused=0
+caught  18 a probe whose answer another program may get: listed=0 picked=15 executed=15 passed=14 failed=1 skipped=0 refused=0
+caught  19 an answer that another program may get: listed=0 picked=15 executed=15 passed=14 failed=1 skipped=0 refused=0
+caught  20 a plain client's number lost: listed=0 picked=15 executed=15 passed=14 failed=1 skipped=0 refused=0
+caught  21 answers from any port: listed=0 picked=15 executed=15 passed=14 failed=1 skipped=0 refused=0
+caught  22 records not asked for again: listed=0 picked=15 executed=15 passed=14 failed=1 skipped=0 refused=0
+caught  23 records kept for ever: listed=0 picked=15 executed=15 passed=12 failed=3 skipped=0 refused=0
+caught  24 what is missing not asked for: listed=0 picked=15 executed=15 passed=14 failed=1 skipped=0 refused=0
+caught  25 a name with f is no automatic one: listed=0 picked=15 executed=15 passed=14 failed=1 skipped=0 refused=0
+26 of 26 caught

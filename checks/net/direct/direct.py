@@ -25,7 +25,11 @@ def serve(seconds, *more):
 
 
 def call(frames, size, *more, address="address"):
-    p = subprocess.run([way, "call", address, roots, str(frames), str(size), *more], stdout=subprocess.PIPE, text=True, timeout=70)
+    try:
+        p = subprocess.run([way, "call", address, roots, str(frames), str(size), *more], stdout=subprocess.PIPE, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        ok("the example comes to its end", False, "not after 60 s")
+        os._exit(1)
     return p.returncode, p.stdout.strip()
 
 
@@ -72,7 +76,23 @@ ln = U64(need(go.handle("server_listen", g, NONE, 47823, 1)))
 threading.Thread(target=echoes, args=(go, ln), daemon=True).start()
 r = call(100, 9_000, address="go")
 ok("the example to Go's server", r[0] == 0, r[1])
+hold = U64(need(go.handle("server_listen", g, NONE, 47824, 1)))
+kept = []
+threading.Thread(target=lambda: [kept.append(go.handle("listener_accept", hold, NONE)) for _ in range(10)], daemon=True).start()
+
+
+def held(what, times, wait):
+    try:
+        p = subprocess.run([way, "hold", "go", roots, str(times), str(wait)], stdout=subprocess.PIPE, text=True, timeout=40)
+        ok(what, p.returncode == 0, p.stdout.strip())
+    except subprocess.TimeoutExpired as e:
+        ok(what, False, "not over after 40 s: " + (e.stdout or b"").decode().strip())
+
+
+held("hung up at once on one who never ends: over at once", 10, 0)
 go.close(g)
+held("hung up while it dials nobody: over at once", 5, 301)
+held("  and before the dial began", 5, 1)
 began = time.monotonic()
 r = call(1, 10, address="go")
 ok("nobody there: told after 10 s", r[0] == 1 and "over: 3" in r[1] and time.monotonic() - began < 12, r[1])

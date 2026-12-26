@@ -2,19 +2,42 @@
 //   way serve REGION ROOTS ADDRESS_FILE SECONDS [relay]   REGION: a file with a region in JSON; or with the address of a relay map, to choose
 //   way call ADDRESS_FILE ROOTS FRAMES SIZE [relay]
 //   way stop ADDRESS_FILE ROOTS TIMES 0      hangs up in the middle of a dial, sooner and later, and then asks a server for the route
+//   way hold ADDRESS_FILE ROOTS TIMES WAIT   dials port 47824, where nobody ends a connection, and hangs up at once: when it is open,
+//                                            or with WAIT other than 0 (the address of nobody) after WAIT - 1 ms
+//   way crowd REGION ROOTS SERVERS SECONDS   so many servers at once, for the judge's limit
+// A file `judge` in the folder it runs in says who judges the relay (judge.py): `app ANSWER MILLISECONDS`, `nobody`; without it the system.
 namespace way.main
+
+/// STAND-IN for Apple's judge, told by the file, which it leaves a note of each question for.
+layer Told: libtailcat.Trust needs { std.sys.Fs, std.sys.Clock, std.sys.Random } {
+    fn who() -> libtailcat.Who {
+        let t = std.sys.Fs.read_text("judge") catch { _ => "" }
+        if t.starts_with("app") { .App } else if t.starts_with("nobody") { .Nobody } else { .System }
+    }
+    fn trusts(chain: Vec<Vec<u8>>, host: str) -> bool {
+        let w = (std.sys.Fs.read_text("judge") catch { _ => "" }).trim().split(" ")
+        let began = std.sys.Clock.now()
+        if w.len() == 3 { std.sys.Clock.sleep(std.time.nanos((std.num.parse_u64(w[2]) catch { _ => 0 }) * 1_000_000)) }
+        let note = "{\"host\":\"$host\",\"began\":$began,\"ended\":${std.sys.Clock.now()},\"chain\":["
+        for i in 0..chain.len() { note.push("${if i > 0 { "," } else { "" }}\"${std.enc.hex_str(chain[i])}\"") }
+        note.push("]}")
+        let id = try { std.enc.hex_str(std.sys.Random.bytes(8)?) } catch { _ => "x" }
+        try { std.sys.Fs.write("asked-$id", std.bytes.of_str(note))? } catch { _ => {} }
+        w.len() == 3 && w[1] == "yes"
+    }
+}
 
 fn say(s: str) needs { std.sys.Stdio } { let _ = try std.sys.Stdio.write_out("$s\n") }
 fn ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, std.sys.Threads.Live } {
+    provide { std.sys.Host, std.sys.Threads.Live, Told } {
         let a = std.os.args()
         if a.len() < 5 { return 2 }
         let net = libtailcat.Net.new(libtailcat.Options { roots: a[2].clone(), relay_only: a.len() > 5 && a[5] == "relay" }) catch { _ => return 1 }
         let r: u8 = try {
             let n = std.num.parse_u64(a[4])?
-            if a[0] == "serve" { serve(net, std.sys.Fs.read_text(a[1])?, a[3], n)? } else if a[0] == "stop" { stop(net, std.sys.Fs.read_text(a[1])?, std.num.parse_u64(a[3])?)? } else { call(net, std.sys.Fs.read_text(a[1])?, std.num.parse_u64(a[3])?, n)? }
+            if a[0] == "serve" { serve(net, std.sys.Fs.read_text(a[1])?, a[3], n)? } else if a[0] == "crowd" { crowd(net, std.sys.Fs.read_text(a[1])?, std.num.parse_u64(a[3])?, n)? } else if a[0] == "hold" { hold(net, std.sys.Fs.read_text(a[1])?, std.num.parse_u64(a[3])?, n) } else if a[0] == "stop" { stop(net, std.sys.Fs.read_text(a[1])?, std.num.parse_u64(a[3])?)? } else { call(net, std.sys.Fs.read_text(a[1])?, std.num.parse_u64(a[3])?, n)? }
         } catch {
             libtailcat.Bad { code, text } => { say("failed: $code $text"); 1 },
             _ => { say("failed"); 1 },
@@ -25,7 +48,7 @@ pub fn main() -> u8 {
 }
 
 fn serve(net: libtailcat.Net, area: str, file: str, seconds: u64) -> u8
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.sys.Stdio } fails { libtailcat.Bad, std.sys.IoError, std.os.Errno } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, std.sys.Stdio } fails { libtailcat.Bad, std.sys.IoError, std.os.Errno } {
     let keys = net.keys()?
     defer std.text.zeroize(mut keys)
     let c = std.json.Cursor.new(std.bytes.of_str(keys))
@@ -99,7 +122,7 @@ fn serve(net: libtailcat.Net, area: str, file: str, seconds: u64) -> u8
 }
 
 fn call(net: libtailcat.Net, address: str, frames: u64, size: u64) -> u8
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.sys.Stdio } fails { libtailcat.Bad } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, std.sys.Stdio } fails { libtailcat.Bad } {
     let began = ms()
     let w = way.Way.call(net, address, 47823)
     let slowest = std.sys.Clock.now()
@@ -134,7 +157,7 @@ fn call(net: libtailcat.Net, address: str, frames: u64, size: u64) -> u8
 }
 
 fn stop(net: libtailcat.Net, address: str, times: u64) -> u8
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.sys.Stdio } fails { libtailcat.Bad } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, std.sys.Stdio } fails { libtailcat.Bad } {
     let (longest, over) = (0u64, 0u64)
     for i in 0..times {
         let w = way.Way.call(net, address, 47823)
@@ -155,4 +178,49 @@ fn stop(net: libtailcat.Net, address: str, times: u64) -> u8
     net.end(conn)
     say("$over of $times over, the longest after $longest ms; $by")
     if over == times && longest < 1000 { 0 } else { 1 }
+}
+
+fn crowd(net: libtailcat.Net, area: str, servers: u64, seconds: u64) -> u8 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } fails { libtailcat.Bad } {
+    let all: Vec<u64> = []
+    for _ in 0..servers {
+        let h = net.server("{\"region\":$area}")?
+        net.start(h)?
+        all.push(h)
+    }
+    std.sys.Clock.sleep(std.time.nanos(seconds * 1_000_000_000))
+    for h in all { net.end(h) }
+    0
+}
+
+fn hold(net: libtailcat.Net, address: str, times: u64, wait: u64) -> u8
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, std.sys.Stdio } {
+    let (longest, opened) = (0u64, 0u64)
+    for _ in 0..times {
+        let w = way.Way.call(net, address, 47824)
+        let up = false
+        if wait > 1 { std.sys.Clock.sleep(std.time.nanos((wait - 1) * 1_000_000)) }
+        let end = ms() + if wait == 0 { 10_000 } else { 0 }
+        while !up && ms() < end {
+            while move w.next() is .Some(e) { if e is .Open { up = true } }
+            std.sys.Clock.sleep(std.time.nanos(1_000_000))
+        }
+        if up { opened = opened + 1 }
+        let t0 = ms()
+        w.hang_up(net, true)
+        while !w.done() && ms() < t0 + 3000 { std.sys.Clock.sleep(std.time.nanos(1_000_000)) }
+        longest = std.num.max(longest, ms() - t0)
+        // `close` waits for it, however long.
+        if longest >= 3000 { say("not over after 3 s") }
+        w.close()
+        if longest >= 3000 { return 1 }
+    }
+    // Each client has a thread: none may stay. Linux says how many there are.
+    std.sys.Clock.sleep(std.time.nanos(200_000_000))
+    let threads: u64 = 0
+    for l in (std.sys.Fs.read_text("/proc/self/status") catch { _ => "" }).split("\n") {
+        if l.starts_with("Threads:") { threads = std.num.parse_u64(l["Threads:".len()..].trim()) catch { _ => 0 } }
+    }
+    say("$opened of $times open, the longest over after $longest ms, $threads threads left")
+    if threads > 3 { return 1 }
+    if opened == (if wait == 0 { times } else { 0 }) && longest < 1000 { 0 } else { 1 }
 }

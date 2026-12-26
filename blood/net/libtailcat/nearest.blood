@@ -24,6 +24,8 @@ struct Errand {
     /// Microseconds.
     time: Option<u64> = .None,
     body: Option<Vec<u8>> = .None,
+    /// Why the other side is not trusted, if that is it.
+    trouble: str = "",
 }
 
 /// `list` is empty once nobody waits any more.
@@ -115,11 +117,12 @@ pub fn run_errand(b: std.sync.Shared<std.sync.Mutex<Board>>, i: u64) needs { Jud
         let port = if node.derp_port == 443 { node.host.clone() } else { "${node.host}:${node.derp_port}" }
         let f = relaymap.Fetch.new(port, path)
         // What was measured before it broke counts.
-        let _ = try { travel(b, i, node, !path.is_empty(), mut p, mut f)? } catch { Lost { why } => if !why.is_empty() { Judge.say(std.bytes.of_str("measuring ${node.host}: $why")) } }
+        let trouble = try { travel(b, i, node, !path.is_empty(), mut p, mut f)?; "" } catch { Lost { why } => why.clone() }
         b.with_mutex({ mut s =>
             if i < s.list.len() && !s.list[i].over {
                 s.list[i].time = p.time()
                 s.list[i].body = f.body()
+                s.list[i].trouble = trouble
                 s.list[i].over = true
             }
             wake(mut s.flags)
@@ -150,7 +153,7 @@ fn travel(b: std.sync.Shared<std.sync.Mutex<Board>>, i: u64, node: tcaddr.Node, 
         if patience(b, i, true) is .None { break }
         if reached(b, i, mut poller, a) is .Some(fd) {
             let _ = try c.start(mut wire)
-            let l = Line { fd, cover: c, wire, host: node.host.clone(), question: 0, until: 0, given, met: false }
+            let l = Line { common: b.with_mutex({ mut s => s.common }), fd, cover: c, wire, host: node.host.clone(), question: 0, until: 0, given, met: false }
             defer drop(move l, mut poller)
             talk(b, i, mut poller, mut l, map, mut p, mut f)?
             return
@@ -246,14 +249,22 @@ fn times(of: Vec<relaymap.Candidate>, t: Option<std.sync.Shared<std.sync.Mutex<T
         list.push(Errand { node: tcaddr.Node { host: r.host.clone(), v4: r.v4.clone(), v6: r.v6.clone(), derp_port: PROBE_PORT }, patience: relaymap.PATIENCE_MS, over: r.host.is_empty() || r.avoid })
     }
     let out: Vec<Option<u64>> = []
-    for e in send_out(move list, t, if Judge.mode() == 0 { MOST_AT_ONCE } else { MOST_JUDGED })? { out.push(if e.time is .Some(us) { .Some(us / 1000) } else { .None }) }
+    for e in send_out(move list, t, if Judge.mode() == 0 { MOST_AT_ONCE } else { MOST_JUDGED })? {
+        say(e)
+        out.push(if e.time is .Some(us) { .Some(us / 1000) } else { .None })
+    }
     out
 }
 
-fn read_map(url: str, t: Option<std.sync.Shared<std.sync.Mutex<Token>>>) -> Vec<relaymap.Candidate> needs { std.sys.Clock, Thread } fails { Bad } {
+fn say(e: Errand) needs { Judge } { if !e.trouble.is_empty() { Judge.say(std.bytes.of_str("measuring ${e.node.host}: ${e.trouble}")) } }
+
+fn read_map(url: str, t: Option<std.sync.Shared<std.sync.Mutex<Token>>>) -> Vec<relaymap.Candidate> needs { std.sys.Clock, Thread, Judge } fails { Bad } {
     let .Some((host, port, path)) = relaymap.place(url) else { return [] }
     let e = Errand { node: tcaddr.Node { host, derp_port: port.to_i64() }, path, patience: relaymap.MAP_PATIENCE_MS }
-    for x in send_out([e], t, 1)? { if x.body is .Some(b) { return relaymap.candidates(b) catch { _ => [] } } }
+    for x in send_out([e], t, 1)? {
+        say(x)
+        if x.body is .Some(b) { return relaymap.candidates(b) catch { _ => [] } }
+    }
     []
 }
 
@@ -380,7 +391,7 @@ fn choose(json: str, url: str, k: Kept_, t: Option<std.sync.Shared<std.sync.Mute
 }
 
 /// No relay answered by HTTPS. The Go library then measures by STUN, and if that gives nothing too takes any of the map; here it is any at once.
-fn any_of(mut map: Vec<relaymap.Candidate>, url: str, t: Option<std.sync.Shared<std.sync.Mutex<Token>>>) -> str needs { std.sys.Clock, std.sys.Random, Thread } fails { Bad } {
+fn any_of(mut map: Vec<relaymap.Candidate>, url: str, t: Option<std.sync.Shared<std.sync.Mutex<Token>>>) -> str needs { std.sys.Clock, std.sys.Random, Thread, Judge } fails { Bad } {
     if map.len() == 0 { map = read_map(url, t)? }
     let from: Vec<u64> = []
     for i in 0..map.len() { if (map[i].id ?? 0) != 0 { from.push(i) } }

@@ -1,7 +1,7 @@
 // A program for trying it: what checks/net/bonjour/live.sh runs.
-//   bonjour advertise ADDRESS NAME HOST PORT SECONDS [auto]
-//   bonjour browse ADDRESS SECONDS
-// ADDRESS is the interface's, 127.0.0.1 in every test.
+//   bonjour advertise ADDRESS NAME HOST PORT SECONDS [auto|plain [TYPE]]
+//   bonjour browse ADDRESS SECONDS [TYPE]
+// ADDRESS is the interface's, 127.0.0.1 in every test. TYPE is _vulti._tcp unless given: another where Vulti's apps may listen (mac.sh).
 namespace bonjour.tool
 
 fn say(s: str) needs { std.sys.Stdio } { let _ = try std.sys.Stdio.write_out("$s\n") }
@@ -16,11 +16,11 @@ pub fn main() -> u8 {
         let a = std.os.args()
         try {
             if a.len() >= 6 && a[0] == "advertise" {
-                advertise(std.sys.Ipv4Addr.parse(a[1])?, a[2], a[3], std.num.parse_u64(a[4])?.to_u16(), std.num.parse_u64(a[5])?, a.len() > 6)?
-            } else if a.len() == 3 && a[0] == "browse" {
-                browse(std.sys.Ipv4Addr.parse(a[1])?, std.num.parse_u64(a[2])?)?
+                advertise(std.sys.Ipv4Addr.parse(a[1])?, a[2], a[3], std.num.parse_u64(a[4])?.to_u16(), std.num.parse_u64(a[5])?, a.len() > 6 && a[6] == "auto", if a.len() > 7 { a[7].clone() } else { bonjour.vulti.SERVICE })?
+            } else if (a.len() == 3 || a.len() == 4) && a[0] == "browse" {
+                browse(std.sys.Ipv4Addr.parse(a[1])?, std.num.parse_u64(a[2])?, if a.len() > 3 { a[3].clone() } else { bonjour.vulti.SERVICE })?
             } else {
-                std.sys.Stdio.eprintln("bonjour advertise ADDRESS NAME HOST PORT SECONDS [auto] | browse ADDRESS SECONDS")
+                std.sys.Stdio.eprintln("bonjour advertise ADDRESS NAME HOST PORT SECONDS [auto|plain [TYPE]] | browse ADDRESS SECONDS [TYPE]")
                 return 2
             }
             0
@@ -39,7 +39,7 @@ fn wait(mut p: std.sys.Poller, until: u64) needs { std.sys.Poll, std.sys.Clock }
     let _ = std.sys.Poll.wait(mut p, mut events, .Some(ns))?
 }
 
-fn advertise(on: std.sys.Ipv4Addr, name: str, host: str, port: u16, seconds: u64, auto: bool)
+fn advertise(on: std.sys.Ipv4Addr, name: str, host: str, port: u16, seconds: u64, auto: bool, service: str)
     needs { std.sys.Net, std.os.Libc, std.sys.Clock, std.sys.Poll, std.sys.Stdio, std.sys.Random } fails { std.sys.IoError } {
     let fd = bonjour.live.open(on)?
     defer std.sys.Net.close_quiet(move fd)
@@ -48,7 +48,7 @@ fn advertise(on: std.sys.Ipv4Addr, name: str, host: str, port: u16, seconds: u64
     let now = bonjour.live.millis()
     let end = now + seconds * 1000
     let ad = bonjour.responder.Advert {
-        instance: name.clone(), service: bonjour.vulti.SERVICE.clone(), host: host.clone(), port,
+        instance: name.clone(), service: service.clone(), host: host.clone(), port,
         txt: if auto { bonjour.vulti.auto_txt() } else { [] }, v4: [on.octets()], v6: [],
     }
     let .Some(r) = bonjour.responder.Responder.new(move ad, now, jitter()) else {
@@ -71,7 +71,7 @@ fn advertise(on: std.sys.Ipv4Addr, name: str, host: str, port: u16, seconds: u64
     std.sys.Poll.close(mut p)?
 }
 
-fn browse(on: std.sys.Ipv4Addr, seconds: u64)
+fn browse(on: std.sys.Ipv4Addr, seconds: u64, service: str)
     needs { std.sys.Net, std.os.Libc, std.sys.Clock, std.sys.Poll, std.sys.Stdio, std.sys.Random } fails { std.sys.IoError } {
     let fd = bonjour.live.open(on)?
     defer std.sys.Net.close_quiet(move fd)
@@ -79,7 +79,7 @@ fn browse(on: std.sys.Ipv4Addr, seconds: u64)
     std.sys.Poll.register_fd(mut p, fd.borrow(), std.sys.Token { raw: 1 }, std.sys.Interest.of(.Readable))?
     let now = bonjour.live.millis()
     let end = now + seconds * 1000
-    let .Some(b) = bonjour.browser.Browser.new(bonjour.vulti.SERVICE, now, jitter()) else { return }
+    let .Some(b) = bonjour.browser.Browser.new(service, now, jitter()) else { return }
     let packet = std.bytes.Bytes.new()
     while bonjour.live.millis() < end {
         let events: Vec<bonjour.browser.Event> = []

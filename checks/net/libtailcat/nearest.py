@@ -243,7 +243,8 @@ def in_blood(way):
     """The same call from a program in Blood (../direct)."""
     open("map.txt", "w").write(URL)
     r = subprocess.run([way, "serve", "map.txt", os.environ["SSL_CERT_FILE"], "address", "1"], capture_output=True, text=True, timeout=20)
-    p = json.loads(need(l.text("address_parse", open("address", "rb").read())))
+    a = open("address", "rb").read() if os.path.exists("address") else b""
+    p = json.loads(need(l.text("address_parse", a))) if a else {}
     ok("called from Blood: the nearest", r.returncode == 0 and '"why":"chosen"' in r.stdout and p["regions"][0]["Nodes"][0]["HostName"] == "127.0.0.3", r.stdout[:200])
 
 

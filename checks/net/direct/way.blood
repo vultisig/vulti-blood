@@ -27,12 +27,12 @@ pub linear struct Way {
 linear struct Ends { net: libtailcat.Net, events: std.sync.Sink<Event>, out: std.sync.Receiver<Vec<u8>>, shut: std.sync.Sink<Vec<u8>>, stop: std.sync.Shared<std.sync.Mutex<Stop>>, address: str, port: u16 }
 
 /// Dials; `Open` or `Over` comes later. SECRET: the address.
-pub fn Way.call(net: libtailcat.Net, address: str, port: u16) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } { begun(net, address, port, 0) }
+pub fn Way.call(net: libtailcat.Net, address: str, port: u16) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } { begun(net, address, port, 0) }
 
 /// The same over a connection that was accepted. It is this way's to close.
-pub fn Way.answer(net: libtailcat.Net, conn: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } { begun(net, "", 0, conn) }
+pub fn Way.answer(net: libtailcat.Net, conn: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } { begun(net, "", 0, conn) }
 
-fn begun(net: libtailcat.Net, address: str, port: u16, conn: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } {
+fn begun(net: libtailcat.Net, address: str, port: u16, conn: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
     let events = std.sync.Channel.new<Event>(0)
     let out = std.sync.Channel.new<Vec<u8>>(0)
     let stop = std.sync.Shared.new_mutex<Stop>(Stop { token: 0, conn, asked: false, now: false })
@@ -56,7 +56,7 @@ pub fn Way.send(w: Way, move frame: Vec<u8>) -> bool { w.out.try_send(move frame
 pub fn Way.next(w: Way) -> Option<Event> { match move w.events.try_recv() { .Ok(e) => .Some(move e), .Err(_) => .None } }
 
 /// Never waits. What was given to `send` still goes out unless `now`; `Over` comes when it is done.
-pub fn Way.hang_up(w: Way, net: libtailcat.Net, now: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } {
+pub fn Way.hang_up(w: Way, net: libtailcat.Net, now: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
     w.out.close()
     let (token, conn) = w.stop.with_mutex({ mut s =>
         s.asked = true
@@ -93,7 +93,7 @@ fn Ends.gone(move e: Ends) {
     stop.release_mutex()
 }
 
-fn run(move e: Ends) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } {
+fn run(move e: Ends) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
     let client: u64 = 0
     let why = try {
         let conn = e.stop.with_mutex({ mut s => s.conn })
@@ -129,7 +129,7 @@ fn run(move e: Ends) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.R
 }
 
 /// Reads until the end, while another thread writes. Why it ended.
-fn talk(e: Ends, conn: u64) -> i32 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } {
+fn talk(e: Ends, conn: u64) -> i32 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
     let writer = match move std.sys.Thread.spawn((e.net, e.out.share(), conn), std.sys.Thread.Options { name: .Some("way-out") }, { move a =>
         let (net, out, c) = move a
         write_all(net, out, c)
@@ -170,7 +170,7 @@ fn fill(net: libtailcat.Net, conn: u64, mut into: [u8]) needs { std.sys.Clock, s
 }
 
 /// Until the queue is closed and empty, or nothing can be written.
-fn write_all(net: libtailcat.Net, out: std.sync.Receiver<Vec<u8>>, conn: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } {
+fn write_all(net: libtailcat.Net, out: std.sync.Receiver<Vec<u8>>, conn: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
     while true {
         let b = out.recv() catch { _ => break }
         let whole: Vec<u8> = Vec.with_capacity(4 + b.len())

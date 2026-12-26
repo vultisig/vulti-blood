@@ -27,7 +27,7 @@ COPIES = [
     ("tc.c", "1 : NO_ROOTS ? 2 : 0", "1 : 0", "no judge on iOS not refused outright", "judge"),
     ("engine.blood", "let yes = a == 1 && now < l.until", "let yes = a != 2", "a judge that does not answer taken for a yes", "judge"),
     ("engine.blood", "if a == 0 && now < l.until", "if a == 0", "a judge waited for without end", "judge"),
-    ("engine.blood", "Judge.begin(b, std.bytes.of_str(l.host))", "Judge.begin(b, \"localhost\")", "the judge asked for another host", "judge"),
+    ("engine.blood", "Judge.begin(b, std.bytes.of_str(l.host), l.common)", "Judge.begin(b, \"localhost\", l.common)", "the judge asked for another host", "judge"),
     ("engine.blood", "if e is .BadCertificate { forget_roots(Kept.swap(0)) }", "", "old roots kept though they refuse a relay", "kept"),
     ("engine.blood", "if e is .BadCertificate { fail Lost { why: if l.given { REFUSED } else { NO_ROOTS } } }", "", "a relay that is refused says nothing", "refused"),
     ("engine.blood", "    let given = store.len() > 0\n", "    let given = true\n", "no roots at all from the system not told", "refused"),

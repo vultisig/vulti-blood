@@ -27,6 +27,8 @@ COPIES = [
     (M, "responder.blood", "for x in mut m.answers { x.ttl = 0 }", "", "a goodbye that is none"),
     (M, "responder.blood", "x.ttl = std.num.min(x.ttl, 10)", "x.ttl = x.ttl", "long times for plain clients"),
     (M, "responder.blood", "k.ttl >= x.ttl / 2", "k.ttl >= x.ttl / 4", "known answers believed too long"),
+    (M, "responder.blood", "kind: bonjour.dns.ANY, class: bonjour.dns.IN, unicast: false }", "kind: bonjour.dns.ANY, class: bonjour.dns.IN, unicast: true }", "a probe whose answer another program may get"),
+    (M, "responder.blood", "recent && !here", "recent", "an answer that another program may get"),
     (M, "responder.blood", "reply.id = m.id", "reply.id = 0", "a plain client's number lost"),
     (M, "browser.blood", "if from.port() != bonjour.responder.PORT { return }", "", "answers from any port"),
     (M, "browser.blood", "if e.asked > 3 { return std.u64.MAX }", "return std.u64.MAX", "records not asked for again"),

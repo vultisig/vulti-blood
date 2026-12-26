@@ -7,6 +7,8 @@ linear struct Common {
     roots: u64,
     reading: bool,
     options: Options,
+    /// Judges that have not returned.
+    judging: u64,
     /// Threads nobody waits for: joined once they are done, as std has no other way.
     left: Vec<std.sys.Thread<()>>,
 }
@@ -26,7 +28,7 @@ pub struct Net { n: u64 }
 const NET_KEY: std.hot.BoxKey<std.sync.Shared<std.sync.Mutex<Common>>> = std.hot.box_key<std.sync.Shared<std.sync.Mutex<Common>>>()
 
 pub fn Net.new(o: Options) -> Net fails { Bad } {
-    let all = std.sync.Shared.new_mutex<Common>(Common { roots: 0, reading: false, options: o.clone(), left: Vec.new_linear<std.sys.Thread<()>>() })
+    let all = std.sync.Shared.new_mutex<Common>(Common { roots: 0, reading: false, options: o.clone(), judging: 0, left: Vec.new_linear<std.sys.Thread<()>>() })
     match std.hot.try_box_new_shared<std.sync.Shared<std.sync.Mutex<Common>>>(move all) {
         .Ok(n) => Net { n },
         .Err(back) => {
@@ -133,17 +135,133 @@ layer Held(common: u64): Kept needs { std.sys.Clock } {
     }
 }
 
-/// By the system's roots, on macOS and Linux.
-layer Plain: Judge {
-    fn mode() -> i32 { if std.os.target() is .Linux | .MacOs { 0 } else { 2 } }
-    fn begin(_chain: [u8], _host: [u8]) -> u64 { 0 }
-    fn answer(_q: u64) -> i32 { 2 }
-    fn end(_q: u64) {}
+/// Who says whether a relay's certificates are to be trusted.
+@derive(Copy, Eq)
+pub enum Who {
+    /// The system's roots, read here. On macOS and Linux; anywhere else it is `Nobody`, as no other system tells them.
+    System,
+    /// `Trust.trusts`, for every connection.
+    App,
+    /// Every relay is refused.
+    Nobody,
+}
+
+/// The program's own word on it. On iOS it needs a layer that asks Apple (reports/net/for-the-app.md); without one every relay is
+/// refused there. The layer has no state, and is called on threads of its own, several at once.
+pub shareable service Trust default Trust.System {
+    fn who() -> Who
+    /// Whether the system trusts these certificates, the relay's own first, as DER, for a TLS server at `host`, now. Asked once for
+    /// each connection, after the relay has proved that it has the first one's key and before anything but the first words of the
+    /// handshake is sent to it. It may block; after 8 seconds its answer counts no more.
+    fn trusts(chain: Vec<Vec<u8>>, host: str) -> bool
+}
+
+pub layer Trust.System: Trust {
+    fn who() -> Who { .System }
+    fn trusts(_chain: Vec<Vec<u8>>, _host: str) -> bool { false }
+}
+
+fn mode() -> i32 needs { Trust } {
+    match Trust.who() {
+        .System => if std.os.target() is .Linux | .MacOs { 0 } else { 2 },
+        .App => 1,
+        .Nobody => 2,
+    }
+}
+
+/// As many as tc.c allows.
+const MOST_ASKED: u64 = 8
+
+layer Asked: Judge needs { std.sys.Clock, std.sys.Threads, Trust } {
+    fn mode() -> i32 { mode() }
+    fn begin(chain: [u8], host: [u8], common: u64) -> u64 { ask(common, chain, host) }
+    fn answer(q: u64) -> i32 {
+        let turn: u64 = 0
+        while true {
+            match std.hot.try_box_lease<std.sync.Shared<std.sync.Mutex<i32>>>(q, ASKED_KEY) {
+                .Claimed { value: pair } => {
+                    let (lease, v) = move pair
+                    let a = v.with_mutex({ mut x => x })
+                    std.hot.box_restore(move lease, move v)
+                    return a
+                },
+                // Not possible: asked by one thread, which ends it.
+                .Invalid => return 2,
+                .Busy => {
+                    again(turn)
+                    turn = turn + 1
+                },
+            }
+        }
+        2
+    }
+    fn end(q: u64) { if std.hot.try_box_into_inner<std.sync.Shared<std.sync.Mutex<i32>>>(q) is .Some(v) { v.release_mutex() } }
     fn say(_what: [u8]) {}
 }
 
+const ASKED_KEY: std.hot.BoxKey<std.sync.Shared<std.sync.Mutex<i32>>> = std.hot.box_key<std.sync.Shared<std.sync.Mutex<i32>>>()
+
+/// Begins a question on a thread of its own; 0, a no, if it cannot be asked.
+fn ask(common: u64, flat: [u8], host: [u8]) -> u64 needs { std.sys.Clock, std.sys.Threads, Trust } {
+    let chain: Vec<Vec<u8>> = []
+    let at: u64 = 0
+    while at + 4 <= flat.len() {
+        let n = std.bytes.load_u32_be(flat, at).to_u64()
+        if n == 0 || n > flat.len() - at - 4 { return 0 }
+        chain.push(flat[at + 4..at + 4 + n].to_vec())
+        at = at + 4 + n
+    }
+    let name = std.bytes.to_str(host) ?? ""
+    if at != flat.len() || chain.len() == 0 || name.is_empty() { return 0 }
+    let .Some(all) = shared_of(common, false) else { return 0 }
+    let room = all.with_mutex({ mut c =>
+        let ok = c.judging < MOST_ASKED
+        if ok { c.judging = c.judging + 1 }
+        ok
+    })
+    if !room {
+        let_go_of(move all)
+        return 0
+    }
+    let q = std.sync.Shared.new_mutex<i32>(0)
+    let made: u64 = 0
+    match move std.hot.try_box_new_shared<std.sync.Shared<std.sync.Mutex<i32>>>(q.share()) {
+        .Ok(n) => made = n,
+        .Err(back) => back.release_mutex(),
+    }
+    match move std.sys.Thread.spawn((chain, name, move q, common), std.sys.Thread.Options { name: .Some("tailcat-judge") }, { move a =>
+        let (certs, at_host, to, net) = move a
+        // Anything but a yes is a no.
+        let yes = Trust.trusts(certs, at_host)
+        to.with_mutex({ mut x => x = if yes { 1 } else { 2 } })
+        to.release_mutex()
+        judged_one(net)
+    }) {
+        .Ok(t) => all.with_mutex({ mut c =>
+            sweep(mut c)
+            c.left.push_linear(t)
+        }),
+        .Err(bad) => {
+            let std.sys.Thread.SpawnError { arg, .. } = move bad
+            let (_, _, to, _) = move arg
+            to.release_mutex()
+            if made != 0 { if std.hot.try_box_into_inner<std.sync.Shared<std.sync.Mutex<i32>>>(made) is .Some(v) { v.release_mutex() } }
+            made = 0
+            all.with_mutex({ mut c => c.judging = c.judging - 1 })
+        },
+    }
+    let_go_of(move all)
+    made
+}
+
+fn judged_one(common: u64) needs { std.sys.Clock } {
+    let .Some(all) = shared_of(common, false) else { return }
+    all.with_mutex({ mut c => c.judging = c.judging - 1 })
+    let_go_of(move all)
+}
+
 /// A thread of std's for each client and server, and for each relay measured.
-layer Native: Thread needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } {
+layer Native: Thread needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, Trust } {
     fn begin(h: u64) -> u64 {
         match move std.sys.Thread.spawn(h, std.sys.Thread.Options { name: .Some("tailcat") }, { move n => beside(n) }) {
             .Ok(t) => match std.hot.try_box_new_shared<std.sys.Thread<()>>(move t) { .Ok(n) => n, .Err(back) => { std.sys.Thread.join(move back); 0 } },
@@ -166,17 +284,17 @@ layer Native: Thread needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.R
     }
 }
 
-fn beside(h: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs } {
+fn beside(h: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, Trust } {
     let .Some(v) = std.hot.try_box_into_inner<Handle>(h) else { return }
     match move v {
         .Peer { p, .. } => {
             let common = p.with_mutex({ mut s => s.common })
-            provide { Plain, Held(common) } { serve(p) }
+            provide { Asked, Held(common) } { serve(p) }
             drop_peer(move p)
         },
         .Errand { b, i } => {
             let common = b.with_mutex({ mut s => s.common })
-            provide { Plain, Held(common) } { run_errand(b, i) }
+            provide { Asked, Held(common) } { run_errand(b, i) }
             drop_board(move b)
         },
         other => end(move other),
@@ -204,12 +322,12 @@ pub fn Net.server(n: Net, json: str) -> u64 needs { std.sys.Clock, std.sys.Rando
     h
 }
 /// Does not wait for the relay.
-pub fn Net.start(n: Net, server: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } fails { Bad } {
+pub fn Net.start(n: Net, server: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, Trust } fails { Bad } {
     provide { Native } { let _ = server_start(server, 0)? }
 }
 /// A server on the relay the app's rules choose, started, and which and why (tailcat_nearest.h). Blocks for seconds.
-pub fn Net.nearest(n: Net, json: str, kept: str, token: u64) -> (u64, str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } fails { Bad } {
-    provide { Native, Plain } {
+pub fn Net.nearest(n: Net, json: str, kept: str, token: u64) -> (u64, str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, Trust } fails { Bad } {
+    provide { Native, Asked } {
         // The token tells its threads whose they are.
         let own = if token == 0 { n.token(1_000_000)? } else { token }
         defer { if token == 0 { let _ = try close_any(own) } }
@@ -217,7 +335,7 @@ pub fn Net.nearest(n: Net, json: str, kept: str, token: u64) -> (u64, str) needs
         (g.n, g.text)
     }
 }
-pub fn Net.listen(n: Net, server: u64, port: u16) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } fails { Bad } {
+pub fn Net.listen(n: Net, server: u64, port: u16) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, Trust } fails { Bad } {
     provide { Native } { server_listen(server, 0, port, 1)?.n }
 }
 /// Blocks until someone calls.
@@ -232,7 +350,7 @@ pub fn Net.client(n: Net, address: str) -> u64 needs { std.sys.Clock, std.sys.Ra
     h
 }
 /// Blocks: seven round trips to the relay at first.
-pub fn Net.dial(n: Net, client: u64, port: u16, token: u64) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } fails { Bad } {
+pub fn Net.dial(n: Net, client: u64, port: u16, token: u64) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, Trust } fails { Bad } {
     provide { Native } { client_dial(client, token, port, 1)?.n }
 }
 
@@ -249,12 +367,12 @@ pub fn Net.finish(_n: Net, conn: u64) needs { std.sys.Clock, std.sys.Random } fa
 /// tc_info's JSON: a server's `address` (SECRET) and `relay_error`.
 pub fn Net.info(_n: Net, h: u64) -> str needs { std.sys.Clock } fails { Bad } { info(h, 0)?.text }
 /// How the client reaches its server now: tc_client_disco_ping's JSON, `endpoint` empty for the relay. Blocks for a round trip.
-pub fn Net.route(n: Net, client: u64, token: u64) -> str needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } fails { Bad } {
+pub fn Net.route(n: Net, client: u64, token: u64) -> str needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, Trust } fails { Bad } {
     provide { Native } { client_disco_ping(client, token)?.text }
 }
 
 /// Closes any of them; what waits on it returns, `Bad` with `CLOSED`. A server's and a client's go with everything of theirs, wipe
 /// their keys, and wait for their thread: a moment, or a name lookup.
-pub fn Net.end(n: Net, h: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } {
+pub fn Net.end(n: Net, h: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, Trust } {
     provide { Native } { let _ = try close_any(h) }
 }
