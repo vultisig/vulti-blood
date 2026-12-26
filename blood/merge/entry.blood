@@ -206,6 +206,92 @@ pub fn Entry.wipe_history(mut e: Entry) {
     e.password_history.clear()
 }
 
+// --------------------------------------------------------------- copying
+//
+// Never `.clone()` for what holds a secret (scripts/check-clones.py says where it is used): a text of up to 23 bytes that
+// Blood clones lies in the copy itself, wherever the original has its bytes,
+// and every move of the copy (a list that grows or is sorted, a value taken
+// out of one) leaves them where it was, in memory that is freed as it is. In
+// a block of its own only the place is moved, as in Rust. What `parse` reads
+// is so already.
+
+/// A copy of `s` in a block of its own.
+pub fn own(s: str) -> str {
+    if s.is_empty() { return "" }
+    let out = std.text.with_capacity(s.len() + 1)
+    out.push(s)
+    out
+}
+
+/// A copy, each secret text in a block of its own. Every field is named: one
+/// that is added does not compile until it is said here how it is copied.
+pub fn Entry.twin(e: Entry) -> Entry { e.twin_but(true, true, true) }
+
+/// `twin`, but empty where false is said, for a caller that puts its own there:
+/// the change times, the past passwords, the item.
+pub fn Entry.twin_but(e: Entry, stamps: bool, past: bool, item: bool) -> Entry {
+    let history: Vec<PastPassword> = Vec.with_capacity(if past { e.password_history.len() } else { 0 })
+    if past { for p in e.password_history { history.push(p.twin()) } }
+    Entry {
+        id: e.id.clone(),
+        host: e.host.clone(),
+        username: e.username.clone(),
+        password: own(e.password),
+        notes: own(e.notes),
+        quick: e.quick,
+        created_at: e.created_at,
+        updated_at: e.updated_at,
+        deleted: e.deleted,
+        file: match e.file { .Some(f) => .Some(f.twin()), .None => .None },
+        totp: match e.totp { .Some(t) => .Some(t.twin()), .None => .None },
+        passkey: e.passkey.clone(),
+        edit_of: e.edit_of.clone(),
+        password_history: history,
+        item: if item { match e.item { .Some(i) => .Some(i.twin()), .None => .None } } else { .None },
+        login_url: e.login_url.clone(),
+        retired_at: e.retired_at,
+        second_factor: e.second_factor.clone(),
+        keeps_password: e.keeps_password,
+        changes: e.changes.clone(),
+        note_line: own(e.note_line),
+        label: e.label.clone(),
+        alt_hosts: e.alt_hosts.clone(),
+        agent_change: e.agent_change,
+        stamps: if stamps { e.stamps.clone() } else { std.BTreeMap.new() },
+    }
+}
+
+pub fn FileRef.twin(f: FileRef) -> FileRef {
+    FileRef {
+        label: f.label.clone(), name: f.name.clone(), mime: f.mime.clone(), size: f.size, blob: f.blob.clone(),
+        key: own(f.key), folder: f.folder.clone(),
+    }
+}
+
+pub fn Totp.twin(t: Totp) -> Totp {
+    Totp {
+        secret: own(t.secret), issuer: t.issuer.clone(), account: t.account.clone(), digits: t.digits, period: t.period,
+        algorithm: t.algorithm, piece: t.piece, alone: t.alone, fixed: t.fixed,
+    }
+}
+
+pub fn PastPassword.twin(p: PastPassword) -> PastPassword {
+    PastPassword { password: own(p.password), replaced_at: p.replaced_at }
+}
+
+/// All of an item is wiped in the end, names too.
+pub fn Item.twin(i: Item) -> Item {
+    i.twin_without("", "")
+}
+
+/// `twin` without the fields of these names.
+pub fn Item.twin_without(i: Item, a: str, b: str) -> Item {
+    let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
+    let all = a.is_empty()
+    i.fields.for_each { k, v => if all || (k != a && k != b) { fields.insert(own(k), own(v)) } }
+    Item { kind: own(i.kind), title: own(i.title), fields, folder: own(i.folder) }
+}
+
 // ---------------------------------------------------------------- reading
 
 /// An entry from its JSON, or `.None` where `serde_json::from_str` fails.

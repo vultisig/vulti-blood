@@ -7,7 +7,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 scratch=$1; shift
-[ $# -gt 0 ] || set -- dst step short_blob whole_code merge_passkey boundary extra_operation slot_key utf8 site_digits site_hex site_capital site_fourth site_group site_hundred site_space site_empty
+[ $# -gt 0 ] || set -- dst step short_blob whole_code merge_passkey boundary extra_operation slot_key utf8 site_digits site_hex site_capital site_fourth site_group site_hundred site_space site_empty short_cloned
 export VQ_PERCENT="${VQ_PERCENT:-2}" VQ_DYLIB=0
 edit() { # file, old, new: the old text must be there once
     python3 - "$src/$1" "$2" "$3" <<'PY'
@@ -43,6 +43,12 @@ for name in "$@"; do
         site_hundred) edit sites.blood 'if n >= 100 {' 'if n > 100 {' ;;
         site_space) edit sites.blood 'b > 0x20 && b < 0x7F' 'b > 0x20' ;;
         site_empty) edit sites.blood 'if i == from { empty = true }' '' ;;
+        # A copy whose short texts lie in it, so that a move leaves them behind.
+        short_cloned) edit entry.blood '    let out = std.text.with_capacity(s.len() + 1)
+    out.push(s)
+    out
+' '    s.clone()
+' ;;
         none) ;;
         *) echo "no such copy: $name" >&2; exit 2 ;;
     esac

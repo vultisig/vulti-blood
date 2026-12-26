@@ -163,10 +163,15 @@ fn put_reconciled(mut res: std.bytes.Bytes, r: sync.Reconciled) {
     }
     res.push_u64_be(r.pending.len())
     for p in r.pending {
-        for t in [p.record.clone(), p.host.clone(), p.username.clone(), p.password.clone(), p.notes.clone(), p.note_line.clone()] { put_piece(mut res, t) }
+        put_piece(mut res, p.record)
+        put_piece(mut res, p.host)
+        put_piece(mut res, p.username)
+        put_piece(mut res, p.password)
+        put_piece(mut res, p.notes)
+        put_piece(mut res, p.note_line)
         // The three optional ones and what it changes, as an entry says them.
         put_entry(mut res, sync.vault.entry.Entry {
-            edit_of: p.edit_of.clone(), second_factor: p.second_factor.clone(), item: p.item.clone(), changes: p.changes.names(),
+            edit_of: p.edit_of.clone(), second_factor: p.second_factor.clone(), item: match p.item { .Some(i) => .Some(i.twin()), .None => .None }, changes: p.changes.names(),
         })
         put_flag(mut res, p.keeps_password)
         put_flag(mut res, p.retire)
@@ -222,7 +227,9 @@ fn with_session(op: i64, now: u64, mended: bool, s: [u8], v: [u8], log: [u8], a:
     // As `VaultPublic.unlock` does when it has made one: `of_secret` does not.
     sync.vault.overwrite_the_stack()
     let .Some(u) = move made else { fail .Arg }
-    let answer = std.bytes.Bytes.new()
+    // Room for all it can be, so that it does not move while it grows: what a log says is
+    // shorter than the log, which has it sealed and in hex.
+    let answer = std.bytes.Bytes.with_capacity(log.len() + 4096)
     defer answer.zeroize()
     let bad: Option<sync.Error> = try { session_call(mut u, op, now, vault, mut l, x, y, mut answer)?; .None } catch { e => .Some(e) }
     u.release()

@@ -15,6 +15,8 @@ out=${VQ_OUT:-$(pwd)/target/m-quick/blood}
 src=${VQ_SRC:-$(pwd)/blood/quick}
 # The package stands on copies: refuse stale ones.
 [ -n "${VQ_SRC:-}" ] || harness-quick/sync-copies.sh --check
+# No secret text copied by `.clone()` (blood/merge/entry.blood, "copying").
+[ -n "${VQ_SRC:-}" ] || python3 -I scripts/check-clones.py merge quick
 mkdir -p "$out"
 cd "$src"
 blood build quick --release --emit staticlib --emit-header "$out/vq.h" -o "$out/libvq_quick.a"

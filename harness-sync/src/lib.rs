@@ -131,7 +131,10 @@ pub mod blood {
             }
             let code = i64::from_be_bytes(out[..8].try_into().unwrap());
             assert_ne!(code, BAD_ARG, "operation {}: an argument the seam cannot read", x.op);
-            Answer { code, body: out[8..r as usize].to_vec() }
+            let body = out[8..r as usize].to_vec();
+            // For the search of memory in tests/short.rs.
+            zeroize::Zeroize::zeroize(&mut out[..r as usize]);
+            Answer { code, body }
         })
     }
 }

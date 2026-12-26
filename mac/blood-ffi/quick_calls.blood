@@ -673,6 +673,7 @@ pub struct Run {
 }
 
 layer Remembered(state: std.sync.Shared<std.sync.Mutex<Run>>): quick.DeviceKey {
+    fn answered(mut _to: [u8]) -> bool fails { quick.Error } { false }
     fn ecdh(peer: [u8], mut to: [u8]) fails { quick.Error } {
         let z = std.sync.Shared.with_mutex<Run, [u8; 32]>(state, |mut r: Run| -> [u8; 32] {
             let at = r.memo.find(peer)

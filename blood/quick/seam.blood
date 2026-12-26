@@ -63,6 +63,7 @@ layer List: quick.sites.Psl needs { Host } {
 }
 
 layer Platform: quick.DeviceKey needs { Host } {
+    fn answered(mut _out: [u8]) -> bool fails { quick.Error } { false }
     fn ecdh(peer: [u8], mut out: [u8]) fails { quick.Error } {
         let n = Host.device_ecdh(peer, mut out)
         if n != 32 { fail error_of(n) }

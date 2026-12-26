@@ -60,6 +60,11 @@ static size_t fill(uint8_t *to, const char *text) {
 #define OLDER_ENTRY                                                                                \
     "{\"id\":\"a\",\"host\":\"shop.com\",\"username\":\"bob\",\"password\":\"@1\",\"notes\":\"\"," \
     "\"quick\":false,\"created_at\":5,\"updated_at\":10}"
+/* Two of one date: which item stays is told by comparing them, name by name. */
+#define TIED_ENTRY(last)                                                                           \
+    "{\"id\":\"a\",\"host\":\"\",\"username\":\"\",\"password\":\"\",\"notes\":\"\",\"quick\":false,\"updated_at\":20," \
+    "\"item\":{\"kind\":\"card\",\"title\":\"t\",\"fields\":{\"@;a\":\"1\",\"@;b\":\"1\",\"@;c\":\"1\",\"@;d\":\"1\",\"@;e\":\"1\"," \
+    "\"@;f\":\"1\",\"@;g\":\"1\",\"@;h\":\"" last "\"}}}"
 /* A password written with an escape: the reader has to make a copy of it. */
 #define ESCAPED_ENTRY                                                                              \
     "{\"id\":\"a\",\"host\":\"shop.com\",\"username\":\"bob\",\"password\":\"\\n@0\",\"notes\":\"\\t@2\"," \
@@ -144,6 +149,9 @@ int main(int argc, char **argv) {
             memcpy(in + n, &len, 4);
             n += 4 + len;
         }
+        r = versions(in, n, out, CAP);
+    } else if (!strcmp(op, "tied")) {
+        n = list(in, TIED_ENTRY("1"), TIED_ENTRY("2"));
         r = versions(in, n, out, CAP);
     } else if (!strcmp(op, "combine")) {
         n = list(in, NEWER_ENTRY, OLDER_ENTRY);
