@@ -260,21 +260,35 @@ fn session_call(mut u: vault.UnlockedVault, op: i64, n: u64, a: [u8], b: [u8], c
         vault.zeroize_entry(mut e)
         return authenticated
     } else if op == 32 {
-        res.push_bytes(u.seal_entry(public(a)?, entry(b)?)?)
+        let v = public(a)?
+        let e = entry(b)?
+        defer vault.zeroize_entry(mut e)
+        res.push_bytes(u.seal_entry(v, e)?)
     } else if op == 33 {
-        res.push_bytes(u.seal_exact(public(a)?, entry(b)?)?)
+        let v = public(a)?
+        let e = entry(b)?
+        defer vault.zeroize_entry(mut e)
+        res.push_bytes(u.seal_exact(v, e)?)
     } else if op == 34 {
         if n > 255 { fail .Upstream }
-        for e in u.code_pieces(entries(a)?, n.to_u8())? {
-            let json = std.bytes.Bytes.new()
+        let given = entries(a)?
+        defer wipe_entries(mut given)
+        let made = u.code_pieces(given, n.to_u8())?
+        defer wipe_entries(mut made)
+        for e in made {
+            let json = room_for(a)
+            defer json.zeroize()
             e.write_json(mut json)
             put_piece(mut res, json.view_of())
         }
     } else if op == 35 {
         if n > 255 { fail .Upstream }
-        for p in u.cosigner_pieces(entries(a)?, n.to_u8())? {
+        let given = entries(a)?
+        defer wipe_entries(mut given)
+        for p in u.cosigner_pieces(given, n.to_u8())? {
             put_piece(mut res, p.id)
-            let json = std.bytes.Bytes.new()
+            let json = room_for(a)
+            defer json.zeroize()
             p.code.write_json(mut json)
             put_piece(mut res, json.view_of())
         }
@@ -289,7 +303,9 @@ fn session_call(mut u: vault.UnlockedVault, op: i64, n: u64, a: [u8], b: [u8], c
     } else if op == 38 {
         res.push_bytes(u.seal_local(a, b)?)
     } else if op == 39 {
-        res.push_bytes(u.open_local(a, b)?)
+        let plain = u.open_local(a, b)?
+        defer plain.zeroize()
+        res.push_bytes(plain)
     } else if op == 40 {
         res.push_bytes(u.cosign_proof(a))
     } else if op == 41 {
@@ -303,7 +319,9 @@ fn session_call(mut u: vault.UnlockedVault, op: i64, n: u64, a: [u8], b: [u8], c
     } else if op == 44 {
         res.push_bytes(u.seal_authored(public(a)?, b, c)?)
     } else if op == 45 {
-        res.push_str(u.open_authored(a, b)?)
+        let plain = u.open_authored(a, b)?
+        defer std.text.zeroize(mut plain)
+        res.push_str(plain)
     } else if op == 46 {
         res.push_bytes(u.derived_key(a))
     } else if op == 47 {
@@ -311,7 +329,10 @@ fn session_call(mut u: vault.UnlockedVault, op: i64, n: u64, a: [u8], b: [u8], c
         e.write_json(mut res)
         vault.zeroize_entry(mut e)
     } else if op == 48 {
-        let e = u.stamped(entry(a)?)
+        let given = entry(a)?
+        defer vault.zeroize_entry(mut given)
+        let e = u.stamped(given)
+        defer vault.zeroize_entry(mut e)
         e.write_json(mut res)
     } else if op == 49 {
         let _ = u.open_record_cached(a)?
@@ -321,6 +342,14 @@ fn session_call(mut u: vault.UnlockedVault, op: i64, n: u64, a: [u8], b: [u8], c
     }
     true
 }
+
+/// This is test code, but what it leaves would hide what the port leaves
+/// (harness-ct/heap.rs).
+fn wipe_entries(mut list: Vec<vault.entry.Entry>) { for e in mut list { vault.zeroize_entry(mut e) } }
+
+/// For the JSON of one of the entries `b` holds, so that it never moves: every
+/// byte escaped, and the fields' names.
+fn room_for(b: [u8]) -> std.bytes.Bytes { std.bytes.Bytes.with_capacity(6 * b.len() + 4096) }
 
 /// Reads the records of `kept` into the session's cache, those that open,
 /// then forgets all but those whose ids `live` holds (32 bytes each), when it
