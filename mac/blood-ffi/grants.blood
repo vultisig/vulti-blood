@@ -61,7 +61,7 @@ fn entry_of(b: [u8]) -> Option<vault.entry.Entry> {
     let i = mac.wire.In.new(b)
     let .Some(e) = i.entry() else { return .None }
     if i.done() { return .Some(e) }
-    e.wipe()
+    mac.wire.wipe(mut e)
     .None
 }
 
@@ -640,7 +640,7 @@ pub fn vb_mac_grant_item(entry: [u8], mut out: [u8]) -> i32 {
 @inline(never)
 fn grant_item_(entry: [u8], mut out: [u8]) -> i32 {
     let .Some(e) = entry_of(entry) else { return NONE }
-    defer e.wipe()
+    defer mac.wire.wipe(mut e)
     if !grantable(e) { return NONE }
     let b = std.bytes.Bytes.with_capacity(granted_room(e))
     defer b.zeroize()
@@ -1300,7 +1300,7 @@ pub fn vb_mac_accepted_save_id(entry: [u8], sealed: [u8], mut out: [u8]) -> i32 
 @inline(never)
 fn accepted_save_id_(entry: [u8], sealed: [u8], mut out: [u8]) -> i32 {
     let .Some(e) = entry_of(entry) else { return NONE }
-    defer e.wipe()
+    defer mac.wire.wipe(mut e)
     out_text(provide { mac.entries.List } { sync.accepted_save_id(e, sealed) }, mut out)
 }
 
@@ -1323,7 +1323,7 @@ fn accepted_id_of_(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
         .Some(.Err(_)) => out_text(sync.accepted_entry_id(sealed), mut out),
         .Some(.Ok(x)) => {
             let e = move x
-            defer e.wipe()
+            defer mac.wire.wipe(mut e)
             out_text(provide { mac.entries.List } { sync.accepted_save_id(e, sealed) }, mut out)
         },
     }
@@ -1346,7 +1346,7 @@ fn member_save_allowed_(h: u64, sealed: [u8], entries: [u8], shared: [u8], mut o
         .Some(.Err(_)) => mac.key.tag(0, mut out),
         .Some(.Ok(x)) => {
             let save = move x
-            defer save.wipe()
+            defer mac.wire.wipe(mut save)
             mac.key.tag(if allowed(save, from.all, s) { 1 } else { 0 }, mut out)
         },
     }

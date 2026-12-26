@@ -156,7 +156,7 @@ pub fn vb_mac_activity_line(event: [u8], mut out: [u8]) -> i32 {
 pub fn vb_mac_decoy_entry(state: [u8], mut out: [u8]) -> i32 {
     let r = mac.wire.In.new(state)
     let .Some(e) = decoy_note(mut r) else { return NONE }
-    defer e.wipe()
+    defer mac.wire.wipe(mut e)
     if !r.done() { return NONE }
     let b = std.bytes.Bytes.with_capacity(mac.wire.room_of(e) + 1)
     defer b.zeroize()
@@ -509,7 +509,7 @@ fn activity_records(mut u: mac.session.Unlocked, v: vault.VaultPublic, mut log: 
 fn wrote(mut u: mac.session.Unlocked, i: u64, move entry: vault.entry.Entry) {
     let old = std.mem.replace(mut u.activity[i].entries, Vec.with_capacity(u.activity[i].entries.len() + 1))
     for e in mut old {
-        if e.id == entry.id { e.wipe() } else { u.activity[i].entries.push(std.mem.replace(mut e, vault.entry.Entry {})) }
+        if e.id == entry.id { mac.wire.wipe(mut e) } else { u.activity[i].entries.push(std.mem.replace(mut e, vault.entry.Entry {})) }
     }
     u.activity[i].entries.push(move entry)
 }
@@ -548,7 +548,7 @@ fn add(mut u: mac.session.Unlocked, v: vault.VaultPublic, mut log: sync.VaultLog
     let plan = actlog.activity.add_plan(u.activity[i].entries, device, events, now)
     let .Some(e) = move plan else { return false }
     let entry = move e
-    errdefer entry.wipe()
+    errdefer mac.wire.wipe(mut entry)
     save(u.session, v, mut log, entry)?
     wrote(mut u, i, move entry)
     true
@@ -604,7 +604,7 @@ fn keep(mut u: mac.session.Unlocked, v: vault.VaultPublic, mut log: sync.VaultLo
     let real = std.mem.replace(mut plan.real, .None)
     let .Some(e) = move real else { return (decoy_changed, false) }
     let entry = move e
-    errdefer entry.wipe()
+    errdefer mac.wire.wipe(mut entry)
     save(u.session, v, mut log, entry)?
     wrote(mut u, i, move entry)
     (decoy_changed, true)

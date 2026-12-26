@@ -106,9 +106,9 @@ pub fn vb_mac_with_note_line(notes: [u8], line: [u8], mut out: [u8]) -> i32 {
 @export("vb_mac_with_password_history")
 pub fn vb_mac_with_password_history(previous: [u8], edited: [u8], now: u64, mut out: [u8]) -> i32 {
     let .Some(p) = one(previous) else { return NONE }
-    defer p.wipe()
+    defer mac.wire.wipe(mut p)
     let .Some(e) = one(edited) else { return NONE }
-    defer e.wipe()
+    defer mac.wire.wipe(mut e)
     vault.carry_password_history(mut e, p, now)
     out_entry(e, mut out)
 }
@@ -118,7 +118,7 @@ fn one(b: [u8]) -> Option<vault.entry.Entry> {
     let i = mac.wire.In.new(b)
     let e = i.entry()?
     if i.done() { return .Some(e) }
-    e.wipe()
+    mac.wire.wipe(mut e)
     .None
 }
 
