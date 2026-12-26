@@ -1,0 +1,7 @@
+Package {
+    name: "repro"
+    version: "0.1.0"
+    entry: "repro.main"
+    // std.os.Libc, to print; no C of our own.
+    ffi: Ffi {}
+}
