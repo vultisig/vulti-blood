@@ -152,10 +152,23 @@ Longest run / places, 20 keys each, `harness-nonce-residue/fix`, places in `resu
 - **New tests**, `tests/nonce_wipe.rs`, x86-64 only: the passkey's and the identity's fail without the fix and pass with it, in dev and in release. fmt clean; clippy `-D warnings` clean.
 - An early version of the scanner showed 16 bytes of the key after the fix: its own copy, in saved registers. The key is now read after the run.
 
-<!-- SUITES -->
-**PENDING when this was committed:** `cargo test -p vulti-core` counts (so far: dev before, 631 passed, 2 failed, 15 ignored; both failures are in `protocol_wipes`, without the patch), and
-the cost in time.
-<!-- /SUITES -->
+`cargo test --locked -p vulti-core --no-fail-fast`, passed / failed / ignored:
+
+| | before | after |
+|---|---|---|
+| dev | 631 / 2 / 15 | 634 / 2 / 15 |
+| `--release` | 640 / 0 / 8 | 643 / 0 / 8 |
+
+The three more are `nonce_wipe.rs`. The two dev failures are the same with and without the patch, both in `protocol_wipes`:
+`the_allocator_sees_a_secret_that_is_freed_and_one_that_is_wiped` and `a_handshake_held_on_the_heap_is_wiped_when_dropped`. The suites partly ran beside each other and other builds.
+
+**Cost:** 0.3 to 3 microseconds a signature. Microseconds a call, LTO build, the least of 15 means of 200 calls, three turns each, nothing of mine beside it (`results/fix-time.txt`):
+
+| | before | after |
+|---|---|---|
+| `Passkey::assert` | 83.1 to 83.6 | 83.6 to 84.9 |
+| `sign_retirement` (one fixed ML-DSA seed) | 310.4 to 310.8 | 310.7 to 312.8 |
+| `SoftwareIdentity::sign` | 43.0 to 44.6 | 46.0 to 46.3 |
 
 **Not covered:**
 - Registers, the heap, and anything the kernel saved. arm64 and macOS: not run; the new tests do not run there.
