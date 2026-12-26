@@ -214,3 +214,34 @@ bt.sh; timings.sh; tctime.sh; tmed.py FILE...                 # timing builds, r
 - Two real machines, two networks, sleep and wake, a relay lost midway.
 - Attempt 2's builds were not timed again; the loads were alike.
 - Keychain, Secure Enclave, Touch ID, camera, AutoFill, browsers, the agent helper, SSH signing; an Intel build.
+
+## 2026-12-26, 20:19: the unmodified tailcat through the public relay
+
+**It works.** Two copies of the attempt 3 probe build, with the **unmodified** Blood tailcat, paired a test vault and synced it through `tc301a.ipn.dev`. One run, approved by the owner; it passed the first time and was not repeated. This replaces the "Not shown" point at the top and the first point under "Not done".
+
+**What ran:** `first-build-probe-3/public.sh` with `scripts/publicA.txt` and `publicB.txt`: pair, lock both, unlock together, add a login on each, change a password on B. The archive in the probe was compared with the unmodified one before the start (`c88f3e44383bd60d...`). No `SSL_CERT_FILE`. The whole script was first run against the relay on this Mac, with the changed library.
+
+**The sandbox:** `isolate-public.sb` opens the network and `com.apple.SecurityServer`. The keychain files, `securityd.xpc`, `secd` and the owner's Vulti folders stay denied. Checked offline first: **157** system roots, not 0.
+
+**Only tailcat, only the relay:** a different Bonjour type on each copy, no Tailscale address, a relay map holding region 301 alone, and `TS_DEBUG_NEVER_DIRECT_UDP=1`. Both copies said "relay" throughout.
+
+| Step | Time | On this Mac's own relay, relay only |
+|---|---:|---:|
+| Nearest relay answers | 303 ms | 1 ms |
+| Pairing: code read to connected | 6.4 s | 1.0 s |
+| Pairing: code read to both done | 10.9 s | 1.2 s |
+| Unlock: code read to connected | 6.3 s | 1.0 s |
+| Unlock: code read to vault open on B | 7.3 s | 1.1 s |
+| Login saved on A is on B | 0.57 s | 0.13 s |
+| Login saved on B is on A | 0.54 s | 0.13 s |
+| Password changed on B is on A | 0.60 s | 0.12 s |
+
+- One run each for the first five rows on this Mac's relay (the rehearsal); the last three are the medians above.
+- The load was 7.5 at the start, from other work on this Mac. About 1 s of each connection is the app's own wait.
+- **For the networking session:** connecting took over 5 s beyond that wait, both times. Go was not run beside it, so whether that is the distance or Blood is open.
+- Twice the link logged "fingerprints differ when quiet: a fresh sketch" and put itself right. Not seen whether Go does so at this distance.
+- **Result:** every login, password and note was compared on both sides and was as typed. No failure, no trap line.
+
+**Not tried:** direct paths with the unmodified library in the app; two machines or two networks; `mac.sh`'s public part.
+
+**State:** nothing was rebuilt in A2. Its archives are still Blood's tailcat (`c88f3e44383bd60d...`, 3,379,632 bytes) and Blood's core (`dfb1102ac31b13bb...`, 8,971,008 bytes). No process of mine is left, and no build of mine is in Launch Services.
