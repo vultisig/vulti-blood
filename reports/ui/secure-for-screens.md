@@ -122,7 +122,29 @@ The text is read after `update` returns: do not wipe it in the same turn. Whethe
 
 ## Lock and end
 
-`s.secrets.wipe_all()` empties every text at once and leaves the handles good: call it on lock, with `reveal = false` and `c.forget_copied()`. `s.secrets.close()` when the
+On lock, in this order (`forget_drawn` is new; it is there once `vulti/ui-all` has "ui: overwrite the texts of earlier frames"):
+
+1. Wipe the state: `s.secrets.wipe_all()` empties every secret text at once and leaves the handles good. `reveal = false`. Plain strings of the vault are the app's to wipe.
+2. `c.forget_drawn()` in the same `update`, or `scene.forget_drawn()` outside of one. The next frame is the lock screen, at once and with nothing fading out; then the toolkit overwrites every text of the
+   frames before it: usernames, notes, site names, labels, what a screen reader was told. Called while the state still has them, it wipes nothing: the next frame draws them again.
+   A window that closes does this by itself.
+3. Let that frame be drawn and shown **before the Mac sleeps**: hold the sleep notice until the turn after the frame.
+
+It costs one frame of 0.46 to 0.49 ms instead of 0.21 (the app's list and lock screen, Linux, release, median of 9). Later frames cost what they did.
+
+**What nobody can wipe from here**, so that the app must not promise it:
+
+| | Until when | What to do |
+|---|---|---|
+| the last picture of the window, in the window server and in the drawables of the GPU | until other frames are shown; there are up to three drawables, and Mission Control or the app switcher may keep a small one | show the lock screen before sleep; draw it a few times if it must reach every drawable |
+| the glyph atlas and the last frame's instances on the GPU | atlas: until it is full; instances: until their place in the ring is used again | the atlas has single letters in no order. The instances say which letter stood where |
+| what Core Text and the accessibility service allocated for themselves; answers a screen reader already has | not known | nothing |
+| the swap file and the sleep image | macOS encrypts both | nothing |
+| temporary strings of the app: `"${user} at ${site}"` in `draw`, texts of messages, the undo steps of a plain `ui.TextField` | until the block is used again | no secret in one; for notes and usernames, hold them in `ui.SecretText` or `std.text.zeroize` them |
+
+On Linux and Windows the host's own text caches are not dropped; only the Mac's are.
+
+`s.secrets.close()` when the
 store is not needed again. Clear a form's texts when it closes: `s.pw.clear()`.
 
 ## Moving the focus

@@ -15,7 +15,10 @@ broke() { # name, file, perl expression, test file
     perl -0pi -e "$3" "$2"
     git diff --quiet && { echo "FAIL $1: the line to break was not found"; bad=1; return 0; }
     if blood test "$4" > log 2>&1; then echo "FAIL $1: not noticed"; bad=1
-    elif grep -q 'refused=0' log; then echo "PASS $1: $(grep -m1 -oE '\(pkg/ui/[a-z_]*_tests.blood:[0-9]+\)|at pkg/ui/[a-z_]*_tests.blood:[0-9]+' log)"
+    elif grep -q 'refused=0' log; then
+        # Only a failed line of the test counts: a run that was cut short notices nothing.
+        at=$(grep -m1 -oE 'pkg/ui/[a-z_]*_tests.blood:[0-9]+' log || true)
+        if [ -n "$at" ]; then echo "PASS $1: $at"; else echo "FAIL $1: it ended without a failed line"; tail -5 log; bad=1; fi
     else echo "FAIL $1: it does not compile"; grep -m3 rejected log; bad=1; fi
 }
 names=$*
@@ -57,6 +60,23 @@ broke height-tells-rows    pkg/ui/view.blood 's/    push_extra_mark\(mut v, ui\.
 broke gone-when-scrolled   pkg/ui/a11y.blood 's/    ui\.Rect\.new\(area\.x, area\.y, area\.w, std\.num\.min<f32>\(area\.h, row_h\)\)/    let _ = row_h\n    seen/' $T
 broke always-spoken        pkg/ui/view.blood 's/(value_at: f\.secret_at, value_len: )if spoken \{ t\.len\(\)\.to_u32\(\) \} else \{ 0u32 \}(\n    \}\n(?:    v\.no_tab_stop\(\)\n)?\}\n\nfn secret_editor)/$1t.len().to_u32()$2/' $T
 broke lines-can-be-typed   pkg/ui/view.blood 's/f\.read_only = read_only \|\| /let _ = read_only\n    f.read_only = /' $T
+# Texts of frames gone by.
+L=pkg/ui/window/forget.blood B=pkg/ui/slab/memo.blood
+broke memos-keep-words     $B 's/        std\.crypto\.Wipe\.wipe_in_place\(mut e\.decl\.bytes\)\n//' $R
+broke unused-memos-keep    $B 's/\n        wipe_memos\(mut m, true\)\n(        m\.entries)/\n$1/' $R
+broke draft-keeps-words    $L 's/    w\.draft\.wipe_texts\(\)\n//' $R
+broke longer-frame-before  $L 's/    std\.crypto\.wipe_spare\(mut w\.slab\.v\.decl\.bytes\)\n//' $R
+broke tree-before-stays    pkg/ui/a11y.blood 's/    std\.crypto\.Wipe\.wipe_in_place\(mut a\.was\.bytes\)\n//' $R
+broke longer-tree-before   pkg/ui/a11y.blood 's/    std\.crypto\.wipe_spare\(mut a\.curr\.bytes\)\n//' $R
+broke still-fading         pkg/ui/step.blood 's/            if w\.forgets \{ w\.motion\.pref = \.Instant \}\n//' $R
+broke fades-stay           $L 's/    std\.crypto\.wipe_spare\(mut s\.fade_bytes\)\n//; s/    std\.crypto\.Wipe\.wipe_in_place\(mut w\.slab\.prev\.fade_bytes\)\n//' $R
+broke measured-labels-stay $L 's/    w\.slab\.laid\.wipe_measured\(\)\n//' $R
+broke measured-widths-stay $L 's/    w\.(slab\.v|draft)\.measure\.wipe_old_texts\(\)\n//g' $R
+broke composition-stays    $L 's/    std\.crypto\.wipe_spare\(mut w\.eph\.preedit_bytes\)\n//' $R
+broke copied-text-stays    $L 's/    if !w\.clipboard_dirty [^\n]*\n//' $R
+broke left-block-unwiped   std/crypto/secret.blood 's/(    next\.push_bytes\(v\.view_of\(\)\)\n)    std\.rt\.crypto_volatile_zero_vec_u8\(mut v\)\n/$1/' $R
+broke left-labels-unwiped  pkg/ui/host/layout.blood 's/(    for e in m\.entries \{ next\.push\(e\) \}\n)    m\.wipe\(\)\n/$1/' $R
+broke window-keeps-words   pkg/ui/window/shell.blood 's/    sh\.core\.fb\.text\.clear\(\)\n(    sh\.core\.ime_text)/$1/' $R
 # The Mac shell's event pump, run by linux.sh keys.
 keys() { # name, file, perl expression
     [ -z "$names" ] || case " $names " in *" $1 "*) ;; *) return 0 ;; esac

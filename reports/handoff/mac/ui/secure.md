@@ -78,6 +78,26 @@ Size: `strip -x target/ui-secure/uisec` and give it.
     editor drag past the last row. Compare with any text field of macOS. This is new in every field of the toolkit, and no Mac has seen it.
 12. Click into Name and type fast, Tab and a word without a pause, again and again: every letter lands where it belongs. Then hold an arrow key and scroll: as smooth as before.
 
+13. Accessibility strings and labels are now made by an allocator that overwrites them when they are freed (`utf8_slice`, `copy_label`, the paragraphs). Scroll a long list and turn VoiceOver on:
+    as smooth as before, and nothing missing. If not, say so: it is one line each to take back.
+
+## 4. What is left after Lock, in the Swift app and in the Blood one
+
+`blood/ui_secure/left.c` counts known texts in a running program and prints counts only. It refuses an installed app. **Test vaults only, never the owner's.** It was tried on Linux, against a count
+by other means; its macOS half was only written.
+
+```sh
+cc blood/ui_secure/left.c -o left && codesign -s - --entitlements blood/ui_secure/left.entitlements left
+printf 'password\tTest-1!amber lamp\nnotes\tfirst note é ✓\nusername\tada@mail.example\n' > texts      # in no script of the run that is searched
+sudo ./left <pid> "<path of its program>" < texts
+```
+
+- The Swift app: `first-build-probe-3/build.sh` and `run.sh`, as they are (sandbox, test vault). The scripts are those in `blood/ui_app/leftovers.py`: the first run makes the login; of the second, take
+  `OPEN` and `LOOK` with `press Copy password` left out, then `press Lock`, `wait locked 5`, and `sleep 30` in the place of `hold`. Its `tree` and `press` keep copies of what they read in the program itself:
+  leave `tree` out, and search a run that a person drives with the mouse as well, if there is one.
+- Search three times: open, 2 seconds after Lock, 25 seconds after. The first must find all three texts, or the search is not working.
+- Then the Blood app's window the same way. Send both tables. There is no target for the Swift: its numbers say what "at least as good" means.
+
 ## Known limits
 
 - The system's own copies cannot be wiped: the key event, the pasteboard server's copy, single glyphs in the text caches, a string that VoiceOver asked for.
