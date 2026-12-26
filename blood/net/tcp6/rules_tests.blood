@@ -1194,3 +1194,17 @@ test "sent again, and lost again" {
     has(mut t, 1001, [2001, 14001])
     assert said(mut t) == ""
 }
+
+test "a repair is not lost because what went before it came" {
+    let t = selective(20000)?
+    has(mut t, 1001, [2001, 5001])
+    assert said(mut t) == ". 1001 1 1000"
+    has(mut t, 1001, [2001, 8001])
+    has(mut t, 8001, [9001, 11001])
+    assert said(mut t).contains(". 11001 1 1000, . 12001 1 1000, . 13001 1 1000")
+    // Now 8001 is lost too, and goes again after 13001.
+    has(mut t, 8001, [9001, 12001])
+    assert said(mut t).starts_with(". 8001 1 1000")
+    has(mut t, 8001, [9001, 14001])
+    assert !said(mut t).contains(". 8001 1")
+}

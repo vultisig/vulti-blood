@@ -153,14 +153,14 @@ At 20 % loss a few doubled timeouts decide, and the same network gives very diff
 
 Late packets look lost, and each such mistake costs 0.3 of the window. gVisor makes fewer of them, for with data going both ways most of its ACKs do not count for it (READ, `isDupAck`; that this is the reason was not tested). A relay does not change the order; a direct path seldom does.
 
-RAN with this, each back end: 65 of 65 own tests; the 56 networks, 56 of 56 for each of the three pairs with Blood (gVisor with itself 54); 6000 of 6000 seeds; 200,000 packets built the
-same and 423,494 read the same, now with SACK options, 0 mismatches; 8.6 million hostile segments, a third of those that meet a connection with ranges made up, 0 traps after the mending above;
-2000 short connections, 21 edges. Broken copies: 120 of 120 caught (44 of them new, `broken.txt`). The first run let 4 through; tests were added or made tighter for them.
+RAN with the code of now, each back end: the 56 networks, 56 of 56 for each of the three pairs with Blood (gVisor with itself 54); 6000 of 6000 seeds; 200,000 packets built the
+same and 423,494 read the same, now with SACK options, 0 mismatches; 8.6 million hostile segments, a third of those that meet a connection with ranges made up, 0 traps;
+2000 short connections, 21 edges; 68 of 68 own tests (one back end, release). Broken copies: 124 of 124 caught, 48 of them new (`broken.txt`); the first runs let 5 of the new ones through, and tests were added or made tighter for them.
 
-Speed (RAN, quiet machine, 1 GiB, both ends in one process, 3 runs): 1.67 to 1.86 GB/s (libllvm), 1.35 to 1.69 (clang); the first stage in the same minutes 1.58 to 1.91; gVisor 0.23.
+Speed (RAN, quiet machine, 1 GiB, both ends in one process, 3 runs): 1.62 to 1.67 GB/s (libllvm), 1.61 to 1.75 (clang); before SACK 1.58 to 1.91; gVisor 0.23. Through the real relay on this machine, 64 MiB each way (`speed.md`): Blood with Blood 1.0 to 1.3 s, Go with Go 4.7 to 5.9.
 
-Through a real relay 40 ms from each side (`live.sh ... far 40 100 PAIR`, relay only, 12 transfers of 100 kB there and back a pair and back end): median 0.65 to 0.81 s for each pair with Blood, 0.65 for Go with Go;
-the slowest 0.8 to 2.1 s, and 1.9 and 2.1 for Go with Go. Before: up to 8.3 s. The relay drops 97 to 345 packets a run with Blood in the pair and 41 and 53 without: ours come in denser bursts.
+Through a real relay 40 ms from each side (`live.sh ... far 40 100 PAIR`, relay only, 12 transfers of 100 kB there and back a pair and back end): median 0.65 to 0.82 s for the pairs with Blood, 0.65 for Go with Go;
+over a second 6 of 72 with Blood (2.3 at worst) and 3 of 24 for Go with Go (2.1). Before: up to 8.3 s. The relay drops 91 to 311 packets a run with Blood in the pair and 10 and 30 without: ours come in denser bursts.
 
 ## For the owner
 
