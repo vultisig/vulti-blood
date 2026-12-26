@@ -128,19 +128,29 @@ fn call(op: i64, n: u64, a: [u8], b: [u8], c: [u8], d: [u8], mut res: std.bytes.
     if op == 1 {
         let k = share(a)?
         defer (move k).release()
-        res.push_str(emergency.seal_emergency_key(k, text(b)?)?)
+        let p = text(b)?
+        defer std.text.zeroize(mut p)
+        res.push_str(emergency.seal_emergency_key(k, p)?)
     } else if op == 2 {
-        res.push_str(emergency.decoy_emergency_key(n.to_u32(), text(b)?)?)
+        let p = text(b)?
+        defer std.text.zeroize(mut p)
+        res.push_str(emergency.decoy_emergency_key(n.to_u32(), p)?)
     } else if op == 3 {
         let k = share(a)?
         defer (move k).release()
-        res.push_str(emergency.seal_emergency_code(k, c, text(b)?)?)
+        let p = text(b)?
+        defer std.text.zeroize(mut p)
+        res.push_str(emergency.seal_emergency_code(k, c, p)?)
     } else if op == 4 {
-        res.push_str(emergency.decoy_emergency_code(n.to_u32(), text(b)?)?)
+        let p = text(b)?
+        defer std.text.zeroize(mut p)
+        res.push_str(emergency.decoy_emergency_code(n.to_u32(), p)?)
     } else if op == 5 {
         if !emergency.is_emergency_key(text(a)?) { return 0 }
     } else if op == 6 {
-        let o = emergency.open_emergency_key(text(a)?, text(b)?)?
+        let p = text(b)?
+        defer std.text.zeroize(mut p)
+        let o = emergency.open_emergency_key(text(a)?, p)?
         defer (move o).release()
         put_opened(mut res, o, c)?
     } else if op == 7 {
@@ -187,7 +197,9 @@ fn call(op: i64, n: u64, a: [u8], b: [u8], c: [u8], d: [u8], mut res: std.bytes.
     } else if op == 13 {
         let h = hidden(a)?
         defer (move h).release()
-        let o = emergency.open_emergency_key(text(b)?, text(d)?)?
+        let p = text(d)?
+        defer std.text.zeroize(mut p)
+        let o = emergency.open_emergency_key(text(b)?, p)?
         defer (move o).release()
         let s = h.spare_from(o)?
         defer (move s).release()
