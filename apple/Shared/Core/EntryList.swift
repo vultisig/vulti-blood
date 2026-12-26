@@ -370,6 +370,19 @@ enum EntryList {
         }
     }
 
+    /// What waits in Review for login `id` and goes with it when it is deleted
+    /// (SPEC.md 6.22), for the question; nil for nothing. Not a password a
+    /// browser saved, which becomes a login then, nor what another login alike
+    /// can have.
+    static func goesWith(_ id: String, _ pending: [PendingSave]) -> String? {
+        let its = pending.filter { ($0.agentChange || $0.editOf != nil) && !$0.retire && $0.item == nil && $0.matches == [id] }
+        let password = its.contains { $0.agentChange || $0.changes.contains("password") }
+        let key = its.contains { $0.changes.contains("totp") }
+        if password && key { return tr("A new password and a new 2FA key for it wait in Review and are deleted with it. The site may already have them.") }
+        if password { return tr("A new password for it waits in Review and is deleted with it. The site may already have that one.") }
+        return key ? tr("A new 2FA key for it waits in Review and is deleted with it. The site may already have that one.") : nil
+    }
+
     /// "N saved logins to review"
     static func pendingTitle(_ n: Int) -> String {
         trn(n, "{0} saved logins to review")

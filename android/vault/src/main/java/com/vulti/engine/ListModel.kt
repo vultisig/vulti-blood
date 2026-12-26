@@ -188,6 +188,22 @@ fun pendingTitle(n: Int): String = trn(n, "{0} saved logins to review")
 fun updateTarget(matches: List<String>): String? = matches.firstOrNull()
 
 /**
+ * What waits in Review for login [id] and goes with it when it is deleted (SPEC.md 6.22), for the question; null for
+ * nothing. Not a password a browser saved, which becomes a login then, nor what another login alike can have.
+ */
+fun goesWith(id: String, pending: List<uniffi.vulti_ffi.PendingSave>): String? {
+    val its = pending.filter { (it.agentChange || it.editOf != null) && !it.retire && it.item == null && it.matches == listOf(id) }
+    val password = its.any { it.agentChange || "password" in it.changes }
+    val key = its.any { "totp" in it.changes }
+    return when {
+        password && key -> tr("A new password and a new 2FA key for it wait in Review and are deleted with it. The site may already have them.")
+        password -> tr("A new password for it waits in Review and is deleted with it. The site may already have that one.")
+        key -> tr("A new 2FA key for it waits in Review and is deleted with it. The site may already have that one.")
+        else -> null
+    }
+}
+
+/**
  * "The site took it", for an agent's new password: the login's, or a login of its own when none has its site and username
  * any more (renamed on another device before the save had reached it).
  */

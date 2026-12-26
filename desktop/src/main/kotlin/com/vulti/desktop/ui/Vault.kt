@@ -105,6 +105,7 @@ import com.vulti.engine.LabelChoices
 import com.vulti.engine.recentOf
 import com.vulti.engine.recentFirst
 import com.vulti.engine.sections
+import com.vulti.engine.goesWith
 import com.vulti.engine.siteTookIt
 import com.vulti.engine.updateTarget
 import com.vulti.engine.shownSorts
@@ -955,8 +956,8 @@ fun EntryDetail(e: Entry?, state: UiState, a: DesktopActions) {
         }
     }
     if (confirm && e != null) {
-        if (stored.isEmpty()) Confirm(tr("Delete {0}?", shownSite(e.host)), confirm = tr("Delete"), onConfirm = { confirm = false; a.delete(e.id) }, onDismiss = { confirm = false })
-        else Confirm(tr("Delete {0}?", shownSite(e.host)), tr("Its passkey stays in the vault as its own entry."), tr("Delete"),
+        val also = listOfNotNull(goesWith(e.id, state.pending), if (stored.isEmpty()) null else tr("Its passkey stays in the vault as its own entry."))
+        Confirm(tr("Delete {0}?", shownSite(e.host)), also.joinToString("\n\n").ifEmpty { null }, tr("Delete"),
             onConfirm = { confirm = false; a.delete(e.id) }, onDismiss = { confirm = false })
     }
     removing?.let { p ->

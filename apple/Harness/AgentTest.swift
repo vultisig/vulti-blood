@@ -811,6 +811,10 @@ enum AgentTest {
         let there = await d.waiting().count
         check(known.contains("only the user may discard") && unknown.contains("only the user may discard") && there == 1,
               "refused, before a lock and after")
+        // Deleting the login takes it along, and the question says so.
+        let waits = await d.waiting()
+        check(EntryList.goesWith(shop.id, waits)?.contains("new password") == true && EntryList.goesWith("another", waits) == nil,
+              "the delete question names what waits for that login")
         // An Edit saved while locked: the extension puts its new password into
         // the page's form as it saves it. One that keeps the password was in
         // none, but may hold the only copy of a 2FA setup key.

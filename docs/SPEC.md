@@ -2959,7 +2959,8 @@ rename the login. The save is kept all the same (6.6 step 3): an agent's
 password waits in Review with no login, and "The site took it" makes it a login of
 its own. A device with a version from before that rule still drops it, on every
 device. And the login can be deleted, which always goes through and takes the
-save along.
+save along: the question before it names a password or a 2FA key that waits for
+that login alone.
 
 The rotation's save carries `agent_change` (an Entry field, sealed with
 it, so every device sees it). No saved login carries the flag, and a

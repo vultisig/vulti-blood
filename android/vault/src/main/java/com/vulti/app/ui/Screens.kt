@@ -219,7 +219,8 @@ fun VultiApp(
                         shared = shared, shareAll = byKind, stored = e?.let { state.passkeys.of[it.id] } ?: emptyList(),
                         decoyFixed = state.decoyRetired && e != null && e.retiredAt != 0uL,
                         health = e?.let { x -> state.health?.logins?.firstOrNull { it.id == x.id } },
-                        usedBefore = e?.let { state.usedBefore[it.id] } ?: 0L)
+                        usedBefore = e?.let { state.usedBefore[it.id] } ?: 0L,
+                        goesWith = e?.let { com.vulti.engine.goesWith(it.id, state.pending) })
                 }
                 is Screen.Edit -> {
                     val old = s.id?.let { id -> state.entries.firstOrNull { it.id == id } }

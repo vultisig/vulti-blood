@@ -1081,7 +1081,9 @@ struct EntryDetail: View {
                 if !path.isEmpty { path.removeLast() }
             }
         } message: {
-            if model.folded.of[entry.id] != nil { Text(tr("Its passkey stays in the vault as its own entry.")) }
+            let also = [EntryList.goesWith(entry.id, model.contents.pending),
+                        model.folded.of[entry.id] != nil ? tr("Its passkey stays in the vault as its own entry.") : nil].compactMap { $0 }
+            if !also.isEmpty { Text(also.joined(separator: "\n\n")) }
         }
         .confirmationDialog(tr("Remove the passkey?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                             titleVisibility: .visible) {
