@@ -1,0 +1,29 @@
+
+// ---- scripts/wire/record.sh, in a copy alone ----
+
+/// Never the value of a key, a share, a sealed text or anything random: its length.
+const OPEN: [str; 16] = ["t", "device_id", "devices", "from", "to", "of", "epoch", "name", "names", "host", "members", "key_id", "emergency", "one_device", "all", "reason"]
+
+fn Channel.noted(c: Channel, way: str, n: u64, m: [u8]) needs { Link } {
+    let .Some(d) = key_shares.sjson.Doc.parse_text(m, key_shares.sjson.Limits {}) else { return }
+    let at = "000$n"
+    Link.note("${c.sid[0..6]}.${if way == ">" { c.host } else { !c.host }}.${at[at.len() - 3..]}.$way", "$way ${shown("", d.root())}")
+}
+
+fn shown(key: str, v: key_shares.sjson.Val) -> str {
+    let open = false
+    for o in OPEN { if o == key { open = true } }
+    if v.is_object() {
+        let all: Vec<str> = []
+        let it = v.members()
+        while it.next(v) is .Some(x) { let k = x.name.own() ?? ""; all.push("$k=${shown(if key.is_empty() || key == "m" { k } else { key }, x.value)}") }
+        std.slice.sort_by(mut all, |a, b| a.cmp(b))
+        return "{${std.text.join(all, " ")}}"
+    }
+    if v.own() is .Some(t) {
+        if open && (key != "devices") { return "'$t'" }
+        let b = try { std.enc.base64_decode_vec(t, .Standard)? } catch { _ => return "text ${t.len()}" }
+        return "bytes ${b.len()}"
+    }
+    std.text.from_utf8_lossy(v.raw())
+}

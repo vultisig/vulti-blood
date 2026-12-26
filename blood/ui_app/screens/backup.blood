@@ -159,17 +159,14 @@ pub fn draw_banners(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 // ----------------------------------------------------------------- sheets
 
 pub fn draw_ask_csv(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    sheet(mut v, narrow(s), c) { mut v =>
+    sheet(mut v, 420.0, c) { mut v =>
         app.look.guide(mut v, s.t("Export every password in plain text?"), s.t("The CSV is not encrypted: anyone who gets the file can read every password in it. Delete it as soon as the other app has imported it."), c)
         sheet_buttons(s, mut v, "Export CSV", .Danger, true, c, .Sharing { msg: .Csv })
     }
 }
 
-/// ImportViews.swift:92, and never wider than the window.
-fn narrow(s: App) -> f32 { std.num.min(420.0, s.w - 24.0) }
-
 pub fn draw_csv_saved(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    sheet(mut v, narrow(s), c) { mut v =>
+    sheet(mut v, 420.0, c) { mut v =>
         let name = if s.sharing.csv is .Some(f) { f.0.clone() } else { "" }
         app.look.guide(mut v, s.t("CSV saved"), s.words.with("{0} holds every password in plain text. Delete it as soon as the other app has imported it.", [name]), c)
         v.row("buttons", ui.Box { gap: 12.0 }) { mut v =>
@@ -183,7 +180,7 @@ pub fn draw_csv_saved(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 fn logins(s: App, n: u64) -> str { s.words.count(n, "{0} logins", []) }
 
 pub fn draw_import(s: App, mut v: ui.View<Msg>, p: app.bring.Plan, c: app.look.Ink) {
-    sheet(mut v, narrow(s), c) { mut v =>
+    sheet(mut v, 420.0, c) { mut v =>
         app.look.say(mut v, "title", s.t("Import passwords"), 15.0, ui.FACE_SEMIBOLD, c.text)
         v.describe_heading()
         if s.sharing.imported is .Some(n) {

@@ -201,13 +201,45 @@ test "the CSV: written, read back into another vault, and nothing twice" {
 
 fn long(n: u64) -> str { let s = "x"; while s.len() < n { s.push("made-up Test-1!é\u{301} ") }; s }
 
+/// Lines, control and combining characters, and lengths past the toolkit's block and a frame.
+/// Line ends at a password's own ends go in a CSV, as in the Swift app (PasswordImport.swift `password`): none here.
+fn odd_values() -> Vec<str> { ["one\ntwo", "one\r\ntwo", "tab\tand \"quotes\", a comma", "\u{1}\u{7f} control", long(1025), long(1700), long(100000)] }
+
+test "long values and lines of a backup arrive whole in a vault that never had them" {
+    let k = app.core_tests.soft()?
+    let files = shelf()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    let odd = odd_values()
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } { try {
+        let o = open("blood test one")?
+        let before: Vec<(str, Vec<u8>)> = []
+        for n in app.device.Disk.names("slots") { before.push(("slots/$n", app.device.Disk.read("slots/$n") ?? [])) }
+        for i in 0..odd.len() { o.save(app.core_tests.login("odd$i.example", "ada", odd[i], odd[i], T0 + 5)?, T0 + 5)? }
+        let made = app.backup.make(o, true, T0 + 10)?
+        // The disk as it was before them: this device's vault without them.
+        let u = std.mem.replace(mut o.unlocked, 0)
+        o.end()
+        for b in before { assert app.device.Disk.write(b.0, b.1) }
+        let f = app.stored.find("blood test one")?
+        let .Some(v) = move f.vault else { assert false; return }
+        let p = app.keys.enter(move v, u, T0 + 20)?
+        for e in p.contents.entries { assert !e.host.starts_with("odd") }
+        let r = app.backup.restore(mut p, made.data, T0 + 30)?
+        assert r.added == odd.len() && !r.cut
+        for i in 0..odd.len() {
+            let e = p.contents.entries[host_at(p, "odd$i.example")].clone()
+            assert e.password == odd[i] && e.notes == odd[i]
+        }
+        p.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
 test "long values and lines of a CSV arrive whole" {
     let k = app.core_tests.soft()?
     let (files, others) = (shelf(), shelf())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
     defer std.sync.Shared.release_mutex<app.device.Files>(move others)
-    // Line ends at a password's own ends go, as in the Swift app (PasswordImport.swift `password`): none is tried here.
-    let odd: [str; 7] = ["one\ntwo", "one\r\ntwo", "tab\tand \"quotes\", a comma", "\u{1}\u{7f} control", long(1025), long(1700), long(100000)]
+    let odd = odd_values()
     provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Software(k) } { try {
         let text = provide { app.device.Memory(files) } {
             let o = open("blood test one")?

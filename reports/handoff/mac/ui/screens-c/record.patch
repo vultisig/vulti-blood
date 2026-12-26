@@ -1,0 +1,51 @@
+diff --git a/apple/Shared/Core/Connection.swift b/apple/Shared/Core/Connection.swift
+index ed4a670..3ba1a30 100644
+--- a/apple/Shared/Core/Connection.swift
++++ b/apple/Shared/Core/Connection.swift
+@@ -193,6 +193,30 @@ final class FramedConnection: @unchecked Sendable {
+ /// around it, and a message's bytes beside its JSON, not in it
+ /// (docs/APP-PROTOCOL.md "Raw sealed frames"). Both are read whatever is
+ /// sent. A reader task decrypts frames in order into `mailbox`.
++/// FOR ONE RECORDING, in a scratch clone, with the harness's test vaults: never to be committed.
++/// Field names, kinds and lengths; a value only where it is neither secret nor random.
++enum WireRecord {
++    static let open: Set<String> = ["t", "device_id", "devices", "from", "to", "of", "epoch", "name", "names", "host", "members", "key_id",
++                                    "emergency", "one_device", "all", "reason"]
++    static func shown(_ key: String, _ v: Any) -> String {
++        if let d = v as? Data { return "bytes \(d.count)" }
++        if let j = v as? JSON {
++            return "{" + j.map { "\($0.key)=\(shown(key.isEmpty || key == "m" ? $0.key : key, $0.value))" }.sorted().joined(separator: " ") + "}"
++        }
++        if let s = v as? String {
++            if open.contains(key), key != "devices" { return "'\(s)'" }
++            if let d = Data(base64Encoded: s) { return "bytes \(d.count)" }
++            return "text \(s.utf8.count)"
++        }
++        if let n = v as? NSNumber { return CFGetTypeID(n) == CFBooleanGetTypeID() ? (n.boolValue ? "true" : "false") : "\(n)" }
++        if let a = v as? [Any] { return "[" + a.map { shown(key, $0) }.joined(separator: ",") + "]" }
++        return "text 0"
++    }
++    static func tell(_ way: String, _ box: Mailbox, _ m: JSON) {
++        print("WIRE \(UInt(bitPattern: ObjectIdentifier(box).hashValue) % 100_000) \(way) \(shown("", m))")
++    }
++}
++
+ final class SecureChannel: @unchecked Sendable {
+     let conn: FramedConnection
+     let session: SecureSession
+@@ -248,6 +272,7 @@ final class SecureChannel: @unchecked Sendable {
+                         let plain = try session.open(ciphertext: try outer.bytes("c"))
+                         let inner = wasRaw ? try Wire.unpacked(try Wire.parseRawPlain(plain)) : try Wire.parse(plain)
+                         Log.net("<- \(inner.t), \(plain.count) bytes")
++                        WireRecord.tell("<", mailbox, inner)
+                         if inner.t == "ping", let d = inner["direct"] as? Bool { conn.stream.told(direct: d) }
+                         mailbox.push(inner)
+                     case "error":
+@@ -308,6 +333,7 @@ final class SecureChannel: @unchecked Sendable {
+         writing = true
+         clock.markSent()
+         Log.net("-> \(out.inner.t), \(bytes) bytes")
++        WireRecord.tell(">", mailbox, out.inner)
+     }
+ 
+     /// A frame is with the network (or failed): the next one goes, priority first.

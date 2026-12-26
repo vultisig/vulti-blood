@@ -1,0 +1,273 @@
+# name
+Mac A.0677bc.false.001.< < {name='Phone B' t='confirmed'}
+Mac A.0677bc.false.002.< < {m={qr=text 239 t='peer_offer'} t='relay' to=3}
+Mac A.0677bc.false.003.< < {m={finish=bytes 6451 t='peer_finish'} t='relay' to=3}
+Mac A.0677bc.false.004.< < {dealing=bytes 1250 t='dealing'}
+Mac A.0677bc.false.005.< < {from=2 share=bytes 222 t='share'}
+Mac A.0677bc.false.006.< < {m={c=bytes 353 t='peer'} t='relay' to=3}
+Mac A.0677bc.false.007.< < {t='ready' vault_key=bytes 97}
+Mac A.0677bc.true.001.> > {device_id=2 names={1='Mac A' 2='Phone B'} setup_id=bytes 16 t='assigned'}
+Mac A.0677bc.true.002.> > {devices={1=bytes 2017 2=bytes 2017 3=bytes 2017} names={1='Mac A' 2='Phone B' 3='Phone C'} t='roster'}
+Mac A.0677bc.true.003.> > {from=3 m={response=bytes 6629 t='peer_response'} t='relay'}
+Mac A.0677bc.true.004.> > {dealings={1=bytes 1249 2=bytes 1250 3=bytes 1249} t='dealings'}
+Mac A.0677bc.true.005.> > {from=1 share=bytes 296 t='share'}
+Mac A.0677bc.true.006.> > {from=3 m={c=bytes 341 t='peer'} t='relay'}
+Mac A.0677bc.true.007.> > {decoy=bytes 6864 t='vault' vault=bytes 6864}
+Mac A.0677bc.true.008.> > {partial=bytes 956 t='done'}
+Mac A.5a77a2.false.001.< < {t='rename_ready'}
+Mac A.5a77a2.false.002.< < {partial=bytes 956 t='renamed'}
+Mac A.5a77a2.true.001.> > {challenge=bytes 97 host='Mac A' name='blood test renamed' t='rename_request'}
+Mac A.5a77a2.true.002.> > {t='rename_commit'}
+Mac A.5a77a2.true.003.> > {partial=bytes 956 t='rename_done'}
+Mac A.9653e2.false.001.< < {t='rename_ready'}
+Mac A.9653e2.false.002.< < {partial=bytes 956 t='renamed'}
+Mac A.9653e2.true.001.> > {challenge=bytes 97 host='Mac A' name='blood test renamed' t='rename_request'}
+Mac A.9653e2.true.002.> > {t='rename_commit'}
+Mac A.9653e2.true.003.> > {partial=bytes 956 t='rename_done'}
+Mac A.a7560a.false.001.< < {name='Phone C' t='confirmed'}
+Mac A.a7560a.false.002.< < {m={response=bytes 6629 t='peer_response'} t='relay' to=2}
+Mac A.a7560a.false.003.< < {dealing=bytes 1249 t='dealing'}
+Mac A.a7560a.false.004.< < {from=3 share=bytes 226 t='share'}
+Mac A.a7560a.false.005.< < {m={c=bytes 341 t='peer'} t='relay' to=2}
+Mac A.a7560a.false.006.< < {t='ready' vault_key=bytes 97}
+Mac A.a7560a.true.001.> > {device_id=3 names={1='Mac A' 2='Phone B' 3='Phone C'} setup_id=bytes 16 t='assigned'}
+Mac A.a7560a.true.002.> > {devices={1=bytes 2017 2=bytes 2017 3=bytes 2017} names={1='Mac A' 2='Phone B' 3='Phone C'} t='roster'}
+Mac A.a7560a.true.003.> > {from=2 m={qr=text 239 t='peer_offer'} t='relay'}
+Mac A.a7560a.true.004.> > {from=2 m={finish=bytes 6451 t='peer_finish'} t='relay'}
+Mac A.a7560a.true.005.> > {dealings={1=bytes 1249 2=bytes 1250 3=bytes 1249} t='dealings'}
+Mac A.a7560a.true.006.> > {from=1 share=bytes 293 t='share'}
+Mac A.a7560a.true.007.> > {from=2 m={c=bytes 353 t='peer'} t='relay'}
+Mac A.a7560a.true.008.> > {decoy=bytes 6864 t='vault' vault=bytes 6864}
+Mac A.a7560a.true.009.> > {partial=bytes 956 t='done'}
+Phone B.0677bc.false.001.> > {name='Phone B' t='confirmed'}
+Phone B.0677bc.false.002.> > {m={qr=text 239 t='peer_offer'} t='relay' to=3}
+Phone B.0677bc.false.003.> > {m={finish=bytes 6451 t='peer_finish'} t='relay' to=3}
+Phone B.0677bc.false.004.> > {dealing=bytes 1250 t='dealing'}
+Phone B.0677bc.false.005.> > {from=2 share=bytes 222 t='share'}
+Phone B.0677bc.false.006.> > {m={c=bytes 353 t='peer'} t='relay' to=3}
+Phone B.0677bc.false.007.> > {t='ready' vault_key=bytes 97}
+Phone B.0677bc.true.001.< < {device_id=2 names={1='Mac A' 2='Phone B'} setup_id=bytes 16 t='assigned'}
+Phone B.0677bc.true.002.< < {devices={1=bytes 2017 2=bytes 2017 3=bytes 2017} names={1='Mac A' 2='Phone B' 3='Phone C'} t='roster'}
+Phone B.0677bc.true.003.< < {from=3 m={response=bytes 6629 t='peer_response'} t='relay'}
+Phone B.0677bc.true.004.< < {dealings={1=bytes 1249 2=bytes 1250 3=bytes 1249} t='dealings'}
+Phone B.0677bc.true.005.< < {from=1 share=bytes 296 t='share'}
+Phone B.0677bc.true.006.< < {from=3 m={c=bytes 341 t='peer'} t='relay'}
+Phone B.0677bc.true.007.< < {decoy=bytes 6864 t='vault' vault=bytes 6864}
+Phone B.0677bc.true.008.< < {partial=bytes 956 t='done'}
+Phone B.5a77a2.false.001.> > {t='rename_ready'}
+Phone B.5a77a2.false.002.> > {partial=bytes 956 t='renamed'}
+Phone B.5a77a2.true.001.< < {challenge=bytes 97 host='Mac A' name='blood test renamed' t='rename_request'}
+Phone B.5a77a2.true.002.< < {t='rename_commit'}
+Phone B.5a77a2.true.003.< < {partial=bytes 956 t='rename_done'}
+Phone B.ae3d20.false.001.< < {name='Phone C' partial=bytes 956 t='partial'}
+Phone B.ae3d20.false.002.< < {summary=bytes 27 t='summary'}
+Phone B.ae3d20.false.003.< < {delta=bytes 27 t='delta'}
+Phone B.ae3d20.true.001.> > {challenge=bytes 97 epoch=0 name='Phone B' t='unlock_request'}
+Phone B.ae3d20.true.002.> > {partial=bytes 956 t='partial'}
+Phone B.ae3d20.true.003.> > {summary=bytes 27 t='summary'}
+Phone B.ae3d20.true.004.> > {delta=bytes 27 t='delta'}
+Phone B.ae3d20.true.005.> > {t='bye'}
+Phone C.9653e2.false.001.> > {t='rename_ready'}
+Phone C.9653e2.false.002.> > {partial=bytes 956 t='renamed'}
+Phone C.9653e2.true.001.< < {challenge=bytes 97 host='Mac A' name='blood test renamed' t='rename_request'}
+Phone C.9653e2.true.002.< < {t='rename_commit'}
+Phone C.9653e2.true.003.< < {partial=bytes 956 t='rename_done'}
+Phone C.a7560a.false.001.> > {name='Phone C' t='confirmed'}
+Phone C.a7560a.false.002.> > {m={response=bytes 6629 t='peer_response'} t='relay' to=2}
+Phone C.a7560a.false.003.> > {dealing=bytes 1249 t='dealing'}
+Phone C.a7560a.false.004.> > {from=3 share=bytes 226 t='share'}
+Phone C.a7560a.false.005.> > {m={c=bytes 341 t='peer'} t='relay' to=2}
+Phone C.a7560a.false.006.> > {t='ready' vault_key=bytes 97}
+Phone C.a7560a.true.001.< < {device_id=3 names={1='Mac A' 2='Phone B' 3='Phone C'} setup_id=bytes 16 t='assigned'}
+Phone C.a7560a.true.002.< < {devices={1=bytes 2017 2=bytes 2017 3=bytes 2017} names={1='Mac A' 2='Phone B' 3='Phone C'} t='roster'}
+Phone C.a7560a.true.003.< < {from=2 m={qr=text 239 t='peer_offer'} t='relay'}
+Phone C.a7560a.true.004.< < {from=2 m={finish=bytes 6451 t='peer_finish'} t='relay'}
+Phone C.a7560a.true.005.< < {dealings={1=bytes 1249 2=bytes 1250 3=bytes 1249} t='dealings'}
+Phone C.a7560a.true.006.< < {from=1 share=bytes 293 t='share'}
+Phone C.a7560a.true.007.< < {from=2 m={c=bytes 353 t='peer'} t='relay'}
+Phone C.a7560a.true.008.< < {decoy=bytes 6864 t='vault' vault=bytes 6864}
+Phone C.a7560a.true.009.< < {partial=bytes 956 t='done'}
+Phone C.ae3d20.false.001.> > {name='Phone C' partial=bytes 956 t='partial'}
+Phone C.ae3d20.false.002.> > {summary=bytes 27 t='summary'}
+Phone C.ae3d20.false.003.> > {delta=bytes 27 t='delta'}
+Phone C.ae3d20.false.004.> > {t='bye'}
+Phone C.ae3d20.true.001.< < {challenge=bytes 97 epoch=0 name='Phone B' t='unlock_request'}
+Phone C.ae3d20.true.002.< < {partial=bytes 956 t='partial'}
+Phone C.ae3d20.true.003.< < {summary=bytes 27 t='summary'}
+Phone C.ae3d20.true.004.< < {delta=bytes 27 t='delta'}
+# three
+Mac A.c9c9e4.false.001.< < {name='Phone B' t='confirmed'}
+Mac A.c9c9e4.false.002.< < {m={qr=text 239 t='peer_offer'} t='relay' to=3}
+Mac A.c9c9e4.false.003.< < {m={finish=bytes 6452 t='peer_finish'} t='relay' to=3}
+Mac A.c9c9e4.false.004.< < {dealing=bytes 1252 t='dealing'}
+Mac A.c9c9e4.false.005.< < {from=2 share=bytes 214 t='share'}
+Mac A.c9c9e4.false.006.< < {m={c=bytes 345 t='peer'} t='relay' to=3}
+Mac A.c9c9e4.false.007.< < {t='ready' vault_key=bytes 97}
+Mac A.c9c9e4.true.001.> > {device_id=2 names={1='Mac A' 2='Phone B'} setup_id=bytes 16 t='assigned'}
+Mac A.c9c9e4.true.002.> > {devices={1=bytes 2017 2=bytes 2017 3=bytes 2017} names={1='Mac A' 2='Phone B' 3='Phone C'} t='roster'}
+Mac A.c9c9e4.true.003.> > {from=3 m={response=bytes 6630 t='peer_response'} t='relay'}
+Mac A.c9c9e4.true.004.> > {dealings={1=bytes 1257 2=bytes 1252 3=bytes 1250} t='dealings'}
+Mac A.c9c9e4.true.005.> > {from=1 share=bytes 299 t='share'}
+Mac A.c9c9e4.true.006.> > {from=3 m={c=bytes 345 t='peer'} t='relay'}
+Mac A.c9c9e4.true.007.> > {decoy=bytes 6864 t='vault' vault=bytes 6864}
+Mac A.c9c9e4.true.008.> > {partial=bytes 956 t='done'}
+Mac A.efe30d.false.001.< < {name='Phone C' t='confirmed'}
+Mac A.efe30d.false.002.< < {m={response=bytes 6630 t='peer_response'} t='relay' to=2}
+Mac A.efe30d.false.003.< < {dealing=bytes 1250 t='dealing'}
+Mac A.efe30d.false.004.< < {from=3 share=bytes 225 t='share'}
+Mac A.efe30d.false.005.< < {m={c=bytes 345 t='peer'} t='relay' to=2}
+Mac A.efe30d.false.006.< < {t='ready' vault_key=bytes 97}
+Mac A.efe30d.true.001.> > {device_id=3 names={1='Mac A' 2='Phone B' 3='Phone C'} setup_id=bytes 16 t='assigned'}
+Mac A.efe30d.true.002.> > {devices={1=bytes 2017 2=bytes 2017 3=bytes 2017} names={1='Mac A' 2='Phone B' 3='Phone C'} t='roster'}
+Mac A.efe30d.true.003.> > {from=2 m={qr=text 239 t='peer_offer'} t='relay'}
+Mac A.efe30d.true.004.> > {from=2 m={finish=bytes 6452 t='peer_finish'} t='relay'}
+Mac A.efe30d.true.005.> > {dealings={1=bytes 1257 2=bytes 1252 3=bytes 1250} t='dealings'}
+Mac A.efe30d.true.006.> > {from=1 share=bytes 295 t='share'}
+Mac A.efe30d.true.007.> > {from=2 m={c=bytes 345 t='peer'} t='relay'}
+Mac A.efe30d.true.008.> > {decoy=bytes 6864 t='vault' vault=bytes 6864}
+Mac A.efe30d.true.009.> > {partial=bytes 956 t='done'}
+Phone B.92ac79.false.001.< < {name='Phone C' partial=bytes 956 t='partial'}
+Phone B.92ac79.false.002.< < {summary=bytes 27 t='summary'}
+Phone B.92ac79.false.003.< < {delta=bytes 27 t='delta'}
+Phone B.92ac79.true.001.> > {challenge=bytes 97 epoch=0 name='Phone B' t='unlock_request'}
+Phone B.92ac79.true.002.> > {partial=bytes 956 t='partial'}
+Phone B.92ac79.true.003.> > {summary=bytes 27 t='summary'}
+Phone B.92ac79.true.004.> > {delta=bytes 27 t='delta'}
+Phone B.92ac79.true.005.> > {t='bye'}
+Phone B.c9c9e4.false.001.> > {name='Phone B' t='confirmed'}
+Phone B.c9c9e4.false.002.> > {m={qr=text 239 t='peer_offer'} t='relay' to=3}
+Phone B.c9c9e4.false.003.> > {m={finish=bytes 6452 t='peer_finish'} t='relay' to=3}
+Phone B.c9c9e4.false.004.> > {dealing=bytes 1252 t='dealing'}
+Phone B.c9c9e4.false.005.> > {from=2 share=bytes 214 t='share'}
+Phone B.c9c9e4.false.006.> > {m={c=bytes 345 t='peer'} t='relay' to=3}
+Phone B.c9c9e4.false.007.> > {t='ready' vault_key=bytes 97}
+Phone B.c9c9e4.true.001.< < {device_id=2 names={1='Mac A' 2='Phone B'} setup_id=bytes 16 t='assigned'}
+Phone B.c9c9e4.true.002.< < {devices={1=bytes 2017 2=bytes 2017 3=bytes 2017} names={1='Mac A' 2='Phone B' 3='Phone C'} t='roster'}
+Phone B.c9c9e4.true.003.< < {from=3 m={response=bytes 6630 t='peer_response'} t='relay'}
+Phone B.c9c9e4.true.004.< < {dealings={1=bytes 1257 2=bytes 1252 3=bytes 1250} t='dealings'}
+Phone B.c9c9e4.true.005.< < {from=1 share=bytes 299 t='share'}
+Phone B.c9c9e4.true.006.< < {from=3 m={c=bytes 345 t='peer'} t='relay'}
+Phone B.c9c9e4.true.007.< < {decoy=bytes 6864 t='vault' vault=bytes 6864}
+Phone B.c9c9e4.true.008.< < {partial=bytes 956 t='done'}
+Phone C.92ac79.false.001.> > {name='Phone C' partial=bytes 956 t='partial'}
+Phone C.92ac79.false.002.> > {summary=bytes 27 t='summary'}
+Phone C.92ac79.false.003.> > {delta=bytes 27 t='delta'}
+Phone C.92ac79.false.004.> > {t='bye'}
+Phone C.92ac79.true.001.< < {challenge=bytes 97 epoch=0 name='Phone B' t='unlock_request'}
+Phone C.92ac79.true.002.< < {partial=bytes 956 t='partial'}
+Phone C.92ac79.true.003.< < {summary=bytes 27 t='summary'}
+Phone C.92ac79.true.004.< < {delta=bytes 27 t='delta'}
+Phone C.efe30d.false.001.> > {name='Phone C' t='confirmed'}
+Phone C.efe30d.false.002.> > {m={response=bytes 6630 t='peer_response'} t='relay' to=2}
+Phone C.efe30d.false.003.> > {dealing=bytes 1250 t='dealing'}
+Phone C.efe30d.false.004.> > {from=3 share=bytes 225 t='share'}
+Phone C.efe30d.false.005.> > {m={c=bytes 345 t='peer'} t='relay' to=2}
+Phone C.efe30d.false.006.> > {t='ready' vault_key=bytes 97}
+Phone C.efe30d.true.001.< < {device_id=3 names={1='Mac A' 2='Phone B' 3='Phone C'} setup_id=bytes 16 t='assigned'}
+Phone C.efe30d.true.002.< < {devices={1=bytes 2017 2=bytes 2017 3=bytes 2017} names={1='Mac A' 2='Phone B' 3='Phone C'} t='roster'}
+Phone C.efe30d.true.003.< < {from=2 m={qr=text 239 t='peer_offer'} t='relay'}
+Phone C.efe30d.true.004.< < {from=2 m={finish=bytes 6452 t='peer_finish'} t='relay'}
+Phone C.efe30d.true.005.< < {dealings={1=bytes 1257 2=bytes 1252 3=bytes 1250} t='dealings'}
+Phone C.efe30d.true.006.< < {from=1 share=bytes 295 t='share'}
+Phone C.efe30d.true.007.< < {from=2 m={c=bytes 345 t='peer'} t='relay'}
+Phone C.efe30d.true.008.< < {decoy=bytes 6864 t='vault' vault=bytes 6864}
+Phone C.efe30d.true.009.< < {partial=bytes 956 t='done'}
+# two
+Mac A.0b9091.false.001.< < {name='Phone C' t='confirmed'}
+Mac A.0b9091.false.002.< < {m={response=bytes 6631 t='peer_response'} t='relay' to=2}
+Mac A.0b9091.false.003.< < {t='ready' vault_key=bytes 97}
+Mac A.0b9091.false.004.< < {partial=bytes 956 t='saved'}
+Mac A.0b9091.true.001.> > {device_id=3 t='assigned'}
+Mac A.0b9091.true.002.> > {devices={1=bytes 2017 2=bytes 2017 3=bytes 2017} names={1='Mac A' 2='Phone B' 3='Phone C'} public_shares=bytes 1407 t='roster'}
+Mac A.0b9091.true.003.> > {from=2 m={qr=text 239 t='peer_offer'} t='relay'}
+Mac A.0b9091.true.004.> > {from=2 m={finish=bytes 6453 t='peer_finish'} t='relay'}
+Mac A.0b9091.true.005.> > {dealings={1=bytes 717 2=bytes 717} t='dealings'}
+Mac A.0b9091.true.006.> > {from=1 share=bytes 296 t='share'}
+Mac A.0b9091.true.007.> > {from=2 m={c=bytes 433 t='peer'} t='relay'}
+Mac A.0b9091.true.008.> > {delta=bytes 30391 of=1 t='log'}
+Mac A.0b9091.true.009.> > {decoy=bytes 6864 t='vault' vault=bytes 6864}
+Mac A.0b9091.true.010.> > {partial=bytes 956 t='done'}
+Mac A.9aa6f4.false.001.< < {t='add_ready'}
+Mac A.9aa6f4.false.002.< < {m={qr=text 239 t='peer_offer'} t='relay' to=3}
+Mac A.9aa6f4.false.003.< < {m={finish=bytes 6453 t='peer_finish'} t='relay' to=3}
+Mac A.9aa6f4.false.004.< < {dealing=bytes 717 t='dealing'}
+Mac A.9aa6f4.false.005.< < {from=2 share=bytes 296 t='share'}
+Mac A.9aa6f4.false.006.< < {m={c=bytes 433 t='peer'} t='relay' to=3}
+Mac A.9aa6f4.false.007.< < {t='ready' vault_key=bytes 97}
+Mac A.9aa6f4.false.008.< < {partial=bytes 956 t='saved'}
+Mac A.9aa6f4.true.001.> > {challenge=bytes 97 host='Mac A' t='add_request'}
+Mac A.9aa6f4.true.002.> > {devices={1=bytes 2017 2=bytes 2017 3=bytes 2017} names={1='Mac A' 2='Phone B' 3='Phone C'} public_shares=bytes 1407 t='roster'}
+Mac A.9aa6f4.true.003.> > {from=3 m={response=bytes 6631 t='peer_response'} t='relay'}
+Mac A.9aa6f4.true.004.> > {dealings={1=bytes 717 2=bytes 717} t='dealings'}
+Mac A.9aa6f4.true.005.> > {from=1 share=bytes 297 t='share'}
+Mac A.9aa6f4.true.006.> > {t='add_commit'}
+Mac A.9aa6f4.true.007.> > {partial=bytes 956 t='done'}
+Mac A.b45b5a.false.001.< < {name='Phone B' t='confirmed'}
+Mac A.b45b5a.false.002.< < {dealing=bytes 1251 t='dealing'}
+Mac A.b45b5a.false.003.< < {from=2 share=bytes 229 t='share'}
+Mac A.b45b5a.false.004.< < {from=2 share=bytes 227 t='share' to=4}
+Mac A.b45b5a.false.005.< < {t='ready' vault_key=bytes 97}
+Mac A.b45b5a.true.001.> > {device_id=2 devices=2 names={1='Mac A' 2='Phone B'} setup_id=bytes 16 t='assigned'}
+Mac A.b45b5a.true.002.> > {devices={1=bytes 2017 2=bytes 2017} members=[1,2,4] names={1='Mac A' 2='Phone B'} t='roster'}
+Mac A.b45b5a.true.003.> > {dealings={1=bytes 1253 2=bytes 1251 4=bytes 1252} t='dealings'}
+Mac A.b45b5a.true.004.> > {from=1 share=bytes 295 t='share'}
+Mac A.b45b5a.true.005.> > {from=4 share=bytes 228 t='share'}
+Mac A.b45b5a.true.006.> > {decoy=bytes 6864 t='vault' vault=bytes 6864}
+Mac A.b45b5a.true.007.> > {key=bytes 1754 picture_key=bytes 16 t='done'}
+Phone B.7f67db.false.001.< < {name='Phone C' partial=bytes 956 t='partial'}
+Phone B.7f67db.false.002.< < {summary=bytes 93 t='summary'}
+Phone B.7f67db.false.003.< < {delta=bytes 30391 t='delta'}
+Phone B.7f67db.true.001.> > {challenge=bytes 97 epoch=1 name='Phone B' t='unlock_request'}
+Phone B.7f67db.true.002.> > {partial=bytes 956 t='partial'}
+Phone B.7f67db.true.003.> > {summary=bytes 27 t='summary'}
+Phone B.7f67db.true.004.> > {delta=bytes 27 t='delta'}
+Phone B.7f67db.true.005.> > {t='bye'}
+Phone B.9aa6f4.false.001.> > {t='add_ready'}
+Phone B.9aa6f4.false.002.> > {m={qr=text 239 t='peer_offer'} t='relay' to=3}
+Phone B.9aa6f4.false.003.> > {m={finish=bytes 6453 t='peer_finish'} t='relay' to=3}
+Phone B.9aa6f4.false.004.> > {dealing=bytes 717 t='dealing'}
+Phone B.9aa6f4.false.005.> > {from=2 share=bytes 296 t='share'}
+Phone B.9aa6f4.false.006.> > {m={c=bytes 433 t='peer'} t='relay' to=3}
+Phone B.9aa6f4.false.007.> > {t='ready' vault_key=bytes 97}
+Phone B.9aa6f4.false.008.> > {partial=bytes 956 t='saved'}
+Phone B.9aa6f4.true.001.< < {challenge=bytes 97 host='Mac A' t='add_request'}
+Phone B.9aa6f4.true.002.< < {devices={1=bytes 2017 2=bytes 2017 3=bytes 2017} names={1='Mac A' 2='Phone B' 3='Phone C'} public_shares=bytes 1407 t='roster'}
+Phone B.9aa6f4.true.003.< < {from=3 m={response=bytes 6631 t='peer_response'} t='relay'}
+Phone B.9aa6f4.true.004.< < {dealings={1=bytes 717 2=bytes 717} t='dealings'}
+Phone B.9aa6f4.true.005.< < {from=1 share=bytes 297 t='share'}
+Phone B.9aa6f4.true.006.< < {t='add_commit'}
+Phone B.9aa6f4.true.007.< < {partial=bytes 956 t='done'}
+Phone B.b45b5a.false.001.> > {name='Phone B' t='confirmed'}
+Phone B.b45b5a.false.002.> > {dealing=bytes 1251 t='dealing'}
+Phone B.b45b5a.false.003.> > {from=2 share=bytes 229 t='share'}
+Phone B.b45b5a.false.004.> > {from=2 share=bytes 227 t='share' to=4}
+Phone B.b45b5a.false.005.> > {t='ready' vault_key=bytes 97}
+Phone B.b45b5a.true.001.< < {device_id=2 devices=2 names={1='Mac A' 2='Phone B'} setup_id=bytes 16 t='assigned'}
+Phone B.b45b5a.true.002.< < {devices={1=bytes 2017 2=bytes 2017} members=[1,2,4] names={1='Mac A' 2='Phone B'} t='roster'}
+Phone B.b45b5a.true.003.< < {dealings={1=bytes 1253 2=bytes 1251 4=bytes 1252} t='dealings'}
+Phone B.b45b5a.true.004.< < {from=1 share=bytes 295 t='share'}
+Phone B.b45b5a.true.005.< < {from=4 share=bytes 228 t='share'}
+Phone B.b45b5a.true.006.< < {decoy=bytes 6864 t='vault' vault=bytes 6864}
+Phone B.b45b5a.true.007.< < {key=bytes 1754 picture_key=bytes 16 t='done'}
+Phone C.0b9091.false.001.> > {name='Phone C' t='confirmed'}
+Phone C.0b9091.false.002.> > {m={response=bytes 6631 t='peer_response'} t='relay' to=2}
+Phone C.0b9091.false.003.> > {t='ready' vault_key=bytes 97}
+Phone C.0b9091.false.004.> > {partial=bytes 956 t='saved'}
+Phone C.0b9091.true.001.< < {device_id=3 t='assigned'}
+Phone C.0b9091.true.002.< < {devices={1=bytes 2017 2=bytes 2017 3=bytes 2017} names={1='Mac A' 2='Phone B' 3='Phone C'} public_shares=bytes 1407 t='roster'}
+Phone C.0b9091.true.003.< < {from=2 m={qr=text 239 t='peer_offer'} t='relay'}
+Phone C.0b9091.true.004.< < {from=2 m={finish=bytes 6453 t='peer_finish'} t='relay'}
+Phone C.0b9091.true.005.< < {dealings={1=bytes 717 2=bytes 717} t='dealings'}
+Phone C.0b9091.true.006.< < {from=1 share=bytes 296 t='share'}
+Phone C.0b9091.true.007.< < {from=2 m={c=bytes 433 t='peer'} t='relay'}
+Phone C.0b9091.true.008.< < {delta=bytes 30391 of=1 t='log'}
+Phone C.0b9091.true.009.< < {decoy=bytes 6864 t='vault' vault=bytes 6864}
+Phone C.0b9091.true.010.< < {partial=bytes 956 t='done'}
+Phone C.7f67db.false.001.> > {name='Phone C' partial=bytes 956 t='partial'}
+Phone C.7f67db.false.002.> > {summary=bytes 93 t='summary'}
+Phone C.7f67db.false.003.> > {delta=bytes 30391 t='delta'}
+Phone C.7f67db.true.001.< < {challenge=bytes 97 epoch=1 name='Phone B' t='unlock_request'}
+Phone C.7f67db.true.002.< < {partial=bytes 956 t='partial'}
+Phone C.7f67db.true.003.< < {summary=bytes 27 t='summary'}
+Phone C.7f67db.true.004.< < {delta=bytes 27 t='delta'}
+Phone C.7f67db.true.005.< < {t='bye'}

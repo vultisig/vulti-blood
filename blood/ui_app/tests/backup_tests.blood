@@ -275,6 +275,20 @@ test "nothing clipped, nothing over another, in any window and at any zoom" {
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 
+test "the line that asks for a backup is whole, with its buttons, before anyone scrolls, in any window" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = stage()?
+        for (x, y) in app.layout.windows() { for z in app.layout.zooms() {
+            app.layout.size(mut t.w, x / z, y / z)
+            let .Some(b) = app.layout.place(t.w, "Not now") else { assert false; return }
+            let foot = app.TOP + t.w.s.over_list()
+            if b.h < 10.0 || b.y + b.h > foot { std.sys.Stdio.eprintln("$x by $y at $z: the button ends at ${b.y + b.h}, the lines at $foot") }
+            assert b.h >= 10.0 && b.y + b.h <= foot
+        } }
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
 fn every() -> Vec<app.sharing.Msg> {
     [.Page { page: .Backup }, .WithFiles, .Backup, .Restore, .AskCsv, .Csv, .TrashCsv, .KeepCsv, .AutoFolder, .AutoStop, .NotNow, .PickImport, .Import, .TrashImport]
 }

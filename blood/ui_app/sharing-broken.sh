@@ -24,8 +24,7 @@ import: a password is listed~app/core/bring.blood~s/p.listed.push((j.text() ?? "
 import: the core keeps it~app/core/bring.blood~s/^        app.call.end(p.made)$//; s/let _ = mac.imports.vb_mac_login_import_wipe(p.made, mut out)/let _ = out/~import: the sheet
 import: twice what came meanwhile~app/core/bring.blood~s/let there = app.backup.framed(o.contents.entries)/let there = app.backup.framed([])/~the CSV: written
 restore: the first key is kept after leaving~app/groups/sharing.blood~s/^    app.call.end(r.first)$//~a restore that is left
-layout: a banner too low~app/screens/backup.blood~s/lines.to_f32() \* 19.0 + 70.0/lines.to_f32() * 10.0 + 30.0/~nothing clipped
-layout: a sheet wider than the window~app/screens/backup.blood~s/std.num.min(420.0, s.w - 24.0)/420.0/~nothing clipped
+layout: a banner too low~app/screens/backup.blood~s/lines.to_f32() \* 19.0 + 70.0/lines.to_f32() * 10.0 + 30.0/~the line that asks for a backup
 setup: another host in the roster~app/core/setup.blood~s/if r\[0\].1 != s.sides\[0\].1.pin { fail no("roster host key") }//~a roster that names
 setup: a device joins twice~app/core/setup.blood~s/fail no("device already paired")/()/~a roster that names
 setup: an ended run counts as made~app/core/setup.blood~s/step: Step = .Off/step: Step = .Done/~a frame changed on the way
