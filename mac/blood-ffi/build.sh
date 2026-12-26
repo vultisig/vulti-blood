@@ -15,7 +15,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
 export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-14.0}
-modules="genpass totp usage health psl" out=$root/target/mac target= edit= file= patch=
+modules="genpass totp usage health psl sites" out=$root/target/mac target= edit= file= patch=
 while [ $# -gt 0 ]; do case $1 in
     --target) target=$2; shift 2 ;;
     --clang) export BLOOD_RELEASE_CC=clang; shift ;;
@@ -25,7 +25,8 @@ while [ $# -gt 0 ]; do case $1 in
     *) echo "build: what is $1?" >&2; exit 2 ;;
 esac; done
 case "$(blood --version)" in "blood 0.0.22 "*) ;; *) echo "build: needs blood 0.0.22" >&2; exit 1 ;; esac
-files="vault/entry vault/shares_sjson vault/labels vault/sites vault/text vault/casing blob/blob blob/cryp"
+files="vault/entry vault/shares_sjson vault/labels vault/sites vault/text vault/casing blob/blob blob/cryp
+    xchacha/xchacha actlog/backup actlog/error actlog/sjson actlog/p384_mont actlog/p384_params actlog/p384_point"
 mkdir -p "$out"; out=$(cd "$out" && pwd)
 rm -rf "${out:?}/src/vulti_mac" "${out:?}/ports"
 mkdir "$out/ports"; : > "$out/libvulti_blood.a"

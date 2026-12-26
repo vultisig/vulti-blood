@@ -1,0 +1,26 @@
+# As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
+seal_file|mac/files.blood|s#"vulti/file/v1"#"vulti/file/v2"#
+seal_file|mac/files.blood|s/fill(mut key) \&\& fill(mut nonce)/fill(mut nonce) \&\& fill(mut key)/
+seal_file|mac/files.blood|s/plaintext.len() > blob.MAX_FILE/plaintext.len() >= blob.MAX_FILE/
+seal_file|xchacha/xchacha.blood|s/rotate_left(b ^ c, 7)/rotate_left(b ^ c, 8)/
+open_file|mac/files.blood|s/if !std.bytes.eq(is, id) { return undecrypted(mut out) }//
+open_file|mac/files.blood|s/if size != n { return undecrypted(mut out) }//
+open_file|mac/files.blood|s/if digits.len() != 64/if digits.len() < 64/
+open_file|mac/files.blood|s/sealed.len() > blob.MAX_BLOB/sealed.len() >= blob.MAX_BLOB/
+open_file|mac/files.blood|s/let .Some(l) = std.enc.hex_nibble(digits\[2 \* i + 1\]) else { return false }/let l = std.enc.hex_nibble(digits[2 * i + 1]) ?? 0/
+folder_path|blob/blob.blood|s/ \&\& name != "\.\."//
+file_blob_id|mac/files.blood|s/hex_digit_lower(v >> 4)/hex_digit_upper(v >> 4)/
+is_file_blob_id|blob/blob.blood|s/b <= 'f'/b <= 'g'/
+max_file_size|blob/blob.blood|s/MAX_FILE: u64 = 16777216/MAX_FILE: u64 = 16777215/
+max_blob_size|blob/cryp.blood|s/XCHACHA_OVERHEAD: u64 = 40/XCHACHA_OVERHEAD: u64 = 41/
+normalize_host|mac/files.blood|s/"invalid host name"/"invalid host"/
+normalize_host|sites/rules.blood|s/"okta.com", /"okta.con", /
+site_clean|sites/sites.blood|s/from = from + i + 1 }/from = from + i }/
+site_to_store|sites/sites.blood|/^pub fn to_store/,/^}/s/without_www(host).to_owned()/host.clone()/
+site_without_www|sites/sites.blood|s/b.len() > 4 \&\& (b\[0\] | 32) == 'w'/b.len() > 4 \&\& b[0] == 'w'/
+site_lookup|psl/psl.blood|s/ || (has("\*.", b\[next + 1..\]) \&\& !has("~", b\[at..\]))//
+site_of_login|mac/files.blood|s/sites.rules.site_of_login(h)/sites.lookup(h)/
+site_labels|sites/sites.blood|s/if c == 0x3C2 { 0x3C3 } else { c }/c/
+backup_preamble_length|actlog/backup.blood|s/PREAMBLE_LEN: u64 = 16/PREAMBLE_LEN: u64 = 15/
+backup_header_length|actlog/backup.blood|s/len < 64 || len > MAX_HEADER/len < 65 || len > MAX_HEADER/
+backup_header_length|actlog/backup.blood|s/len > MAX_HEADER + 4 + MAX_PUBLIC { fail/len >= MAX_HEADER + 4 + MAX_PUBLIC { fail/

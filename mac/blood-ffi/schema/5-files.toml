@@ -1,0 +1,98 @@
+# Files, sites and the start of a backup (files.blood).
+
+[types.SealedFile]
+kind = "record"
+doc = "Holds the file's key."
+fields = [{ name = "blob", type = "bytes" }, { name = "blob_id", type = "string" }, { name = "key", type = "string" }]
+
+[types.SiteLabels]
+kind = "record"
+fields = [{ name = "shown", type = "string" }, { name = "name", type = "string" }, { name = "key", type = "string" }]
+
+[[functions]]
+name = "seal_file"
+doc = "A file under a new key from the system's random source. The result holds the key."
+params = [{ name = "plaintext", type = "bytes" }]
+result = "SealedFile"
+throws = "MacError"
+room = "plaintext"
+
+[[functions]]
+name = "open_file"
+doc = "The file of an entry from its blob."
+params = [{ name = "file", type = "FileRef" }, { name = "blob", type = "bytes", c_name = "sealed" }]
+result = "bytes"
+throws = "MacError"
+room = "blob"
+
+[[functions]]
+name = "folder_path"
+params = [{ name = "folder", type = "string" }]
+result = "string"
+
+[[functions]]
+name = "file_blob_id"
+params = [{ name = "blob", type = "bytes", c_name = "sealed" }]
+result = "string"
+
+[[functions]]
+name = "is_file_blob_id"
+params = [{ name = "id", type = "string" }]
+result = "bool"
+
+[[functions]]
+name = "max_file_size"
+result = "u64"
+
+[[functions]]
+name = "max_blob_size"
+result = "u64"
+
+[[functions]]
+name = "normalize_host"
+params = [{ name = "host", type = "string" }]
+result = "string"
+throws = "MacError"
+
+[[functions]]
+name = "site_clean"
+params = [{ name = "address", type = "string" }]
+result = "string"
+
+[[functions]]
+name = "site_to_store"
+params = [{ name = "address", type = "string" }]
+result = "string"
+
+[[functions]]
+name = "site_without_www"
+params = [{ name = "host", type = "string" }]
+result = "string"
+
+[[functions]]
+name = "site_lookup"
+params = [{ name = "address", type = "string" }]
+result = "string"
+none = "nil"
+
+[[functions]]
+name = "site_of_login"
+params = [{ name = "host", type = "string" }]
+result = "string"
+none = "nil"
+
+[[functions]]
+name = "site_labels"
+params = [{ name = "host", type = "string" }]
+result = "SiteLabels"
+
+[[functions]]
+name = "backup_preamble_length"
+result = "u64"
+
+[[functions]]
+name = "backup_header_length"
+doc = "Of the file's first `backup_preamble_length` bytes."
+params = [{ name = "preamble", type = "bytes" }]
+result = "u64"
+throws = "MacError"

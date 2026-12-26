@@ -1,0 +1,281 @@
+// vulti-ffi's functions about files, sites and the start of a backup (lib.rs,
+// sites.rs) over blood/blob, blood/xchacha, blood/sites and actlog's
+// backup.blood. Only a file's sealing and opening is written here.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.files
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const OK: u8 = 0
+const MALFORMED: u8 = 1
+const OTHER: u8 = 3
+
+fn out_text(s: str, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.with_capacity(4 + s.len())
+    // An address can hold a password.
+    defer b.zeroize()
+    mac.wire.put_text(mut b, s)
+    mac.wire.put(b, mut out)
+}
+
+fn out_optional(s: Option<str>, mut out: [u8]) -> i32 {
+    match s { .Some(t) => out_text(t, mut out), .None => NONE }
+}
+
+fn out_number(n: u64, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    b.push_u64_le(n)
+    mac.wire.put(b, mut out)
+}
+
+fn refused(tag: u8, why: str, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    b.push_byte(tag)
+    mac.wire.put_text(mut b, why)
+    mac.wire.put(b, mut out)
+}
+
+fn text(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+fn is_text(b: [u8]) -> bool {
+    try { std.bytes.validate_utf8(b)?; true } catch { std.Malformed { .. } => false }
+}
+
+// ---------------------------------------------------------------- files
+//
+// blob.rs's `seal_file` and `open_file`. blood/blob has them over a service of
+// Vulti's Rust cryptography (`extern`: no layer can stand in for it), so they
+// are written here over blood/xchacha, step by step as in the Rust. The sizes
+// are blood/blob's.
+
+const FILE_AAD: str = "vulti/file/v1"
+const OVER: u64 = blob.cryp.XCHACHA_OVERHEAD
+/// An id and a key: 64 hex digits each.
+const DIGITS: u64 = 64
+
+/// `rng.fill_bytes`: false when the system has none (the Rust panics there).
+fn fill(mut to: [u8]) -> bool needs { std.sys.Random } {
+    let got = try { Option.Some(std.sys.Random.bytes(to.len())?) } catch { std.os.Errno { .. } => .None }
+    let .Some(b) = move got else { return false }
+    let whole = b.len() == to.len()
+    if whole { let _ = std.slice.copy_bytes(mut to, b) }
+    std.Vec.zeroize(mut b)
+    whole
+}
+
+/// `hex::encode` into `out`, which is twice as long.
+fn put_hex(b: [u8], mut out: [u8]) {
+    for i in 0..b.len() {
+        let v = b[i].to_u64()
+        out[2 * i] = std.enc.hex_digit_lower(v >> 4)
+        out[2 * i + 1] = std.enc.hex_digit_lower(v & 15)
+    }
+}
+
+/// `hex::decode_to_slice`: digits small or capital, and exactly enough.
+fn from_hex(digits: [u8], mut key: [u8; 32]) -> bool {
+    if digits.len() != 64 { return false }
+    for i in 0..32 {
+        let .Some(h) = std.enc.hex_nibble(digits[2 * i]) else { return false }
+        let .Some(l) = std.enc.hex_nibble(digits[2 * i + 1]) else { return false }
+        key[i] = (h << 4) | l
+    }
+    true
+}
+
+/// A length into `out` at `at`: where what it is of starts.
+fn put_length(mut out: [u8], at: u64, n: u64) -> u64 {
+    for i in 0..4 { out[at + i] = ((n >> (8 * i)) & 255).to_u8() }
+    at + 4
+}
+
+/// lib.rs `seal_file`: u8 0, the blob, its id, the key. All of it is made in
+/// `out`, and the room is asked for before anything is drawn.
+@export("vb_mac_seal_file")
+pub fn vb_mac_seal_file(plaintext: [u8], mut out: [u8]) -> i32 {
+    if plaintext.len() > blob.MAX_FILE { return refused(OTHER, "file is larger than 16 MB", mut out) }
+    let n = plaintext.len() + OVER
+    let all = 5 + n + 2 * (4 + DIGITS)
+    if out.len() < all { return TOO_SMALL }
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    let nonce: [u8; 24] = [0; 24]
+    if !(provide { std.sys.Random.Live } { fill(mut key) && fill(mut nonce) }) { return NONE }
+    let sealed = try { let _ = xchacha.seal(key, nonce, FILE_AAD, plaintext, mut out[5..5 + n])?; true } catch { _ => false }
+    // Of a length checked above it cannot fail; the Rust's word if it did.
+    if !sealed { return refused(MALFORMED, "sealed data is malformed", mut out) }
+    out[0] = OK
+    let at = put_length(mut out, 1, n)
+    let id = std.crypto.sha256(out[at..at + n])
+    at = put_length(mut out, at + n, DIGITS)
+    put_hex(id, mut out[at..at + DIGITS])
+    at = put_length(mut out, at + DIGITS, DIGITS)
+    put_hex(key, mut out[at..at + DIGITS])
+    all.to_i32()
+}
+
+/// The next text of a frame, where it lies.
+fn field(mut at: u64, b: [u8]) -> Option<[u8]> {
+    if b.len() - at < 4 { return .None }
+    let n = std.bytes.load_u32_le(b, at).to_u64()
+    let from = at + 4
+    if n > b.len() - from { return .None }
+    at = from + n
+    if is_text(b[from..at]) { .Some(b[from..at]) } else { .None }
+}
+
+/// lib.rs `open_file`: u8 0 and the file, opened in `out`. The key is read
+/// where it lies in the `FileRef` frame, and not copied as text.
+@export("vb_mac_open_file")
+pub fn vb_mac_open_file(file: [u8], sealed: [u8], mut out: [u8]) -> i32 {
+    let at: u64 = 0
+    for _ in 0..3 { if field(mut at, file).is_none() { return NONE } }
+    if file.len() - at < 8 { return NONE }
+    let size = std.bytes.load_u64_le(file, at)
+    at = at + 8
+    let .Some(id) = field(mut at, file) else { return NONE }
+    let .Some(digits) = field(mut at, file) else { return NONE }
+    if field(mut at, file).is_none() || at != file.len() { return NONE }
+
+    if sealed.len() < OVER || sealed.len() > blob.MAX_BLOB { return undecrypted(mut out) }
+    let is: [u8; 64] = [0; 64]
+    put_hex(std.crypto.sha256(sealed), mut is)
+    if !std.bytes.eq(is, id) { return undecrypted(mut out) }
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    if !from_hex(digits, mut key) { return refused(MALFORMED, "sealed data is malformed", mut out) }
+    // Known before anything is decrypted: a blob is its file and 40 bytes.
+    let n = sealed.len() - OVER
+    if size != n { return undecrypted(mut out) }
+    // Room for the file and for the refusal below: past here `out` is written.
+    if out.len() < 5 + n || out.len() < 22 { return TOO_SMALL }
+    let opened = try { let _ = xchacha.open(key, FILE_AAD, sealed, mut out[5..5 + n])?; true } catch { _ => false }
+    if !opened { return undecrypted(mut out) }
+    out[0] = OK
+    (put_length(mut out, 1, n) + n).to_i32()
+}
+
+fn undecrypted(mut out: [u8]) -> i32 { refused(OTHER, "decryption failed", mut out) }
+
+@export("vb_mac_folder_path")
+pub fn vb_mac_folder_path(folder: [u8], mut out: [u8]) -> i32 {
+    let .Some(f) = text(folder) else { return NONE }
+    out_text(blob.folder_path(f), mut out)
+}
+
+@export("vb_mac_file_blob_id")
+pub fn vb_mac_file_blob_id(sealed: [u8], mut out: [u8]) -> i32 {
+    let id: [u8; 64] = [0; 64]
+    put_hex(std.crypto.sha256(sealed), mut id)
+    let b = std.bytes.Bytes.with_capacity(4 + DIGITS)
+    b.push_u32_le(DIGITS.to_u32())
+    b.push_bytes(id)
+    mac.wire.put(b, mut out)
+}
+
+@export("vb_mac_is_file_blob_id")
+pub fn vb_mac_is_file_blob_id(id: [u8], mut out: [u8]) -> i32 {
+    if !is_text(id) { return NONE }
+    let b = std.bytes.Bytes.new()
+    mac.wire.put_flag(mut b, blob.is_blob_id(id))
+    mac.wire.put(b, mut out)
+}
+
+@export("vb_mac_max_file_size")
+pub fn vb_mac_max_file_size(mut out: [u8]) -> i32 { out_number(blob.MAX_FILE, mut out) }
+
+@export("vb_mac_max_blob_size")
+pub fn vb_mac_max_blob_size(mut out: [u8]) -> i32 { out_number(blob.MAX_BLOB, mut out) }
+
+// ---------------------------------------------------------------- sites
+
+/// The Public Suffix List, for the rules of sites.
+pub layer List: sites.rules.Psl {
+    fn domain(name: str) -> Option<str> { mac.wire.domain(name) }
+}
+
+@export("vb_mac_normalize_host")
+pub fn vb_mac_normalize_host(host: [u8], mut out: [u8]) -> i32 {
+    let .Some(h) = text(host) else { return NONE }
+    defer std.text.zeroize(mut h)
+    let site = provide { List } { try { Option.Some(sites.rules.normalize_host(h)?) } catch { sites.rules.BadHost { .. } => .None } }
+    let .Some(s) = move site else { return refused(OTHER, "invalid host name", mut out) }
+    let b = std.bytes.Bytes.with_capacity(5 + s.len())
+    b.push_byte(OK)
+    mac.wire.put_text(mut b, s)
+    mac.wire.put(b, mut out)
+}
+
+@export("vb_mac_site_clean")
+pub fn vb_mac_site_clean(address: [u8], mut out: [u8]) -> i32 {
+    let .Some(a) = text(address) else { return NONE }
+    defer std.text.zeroize(mut a)
+    out_text(sites.clean(a), mut out)
+}
+
+@export("vb_mac_site_to_store")
+pub fn vb_mac_site_to_store(address: [u8], mut out: [u8]) -> i32 {
+    let .Some(a) = text(address) else { return NONE }
+    defer std.text.zeroize(mut a)
+    out_text(provide { List } { sites.to_store(a) }, mut out)
+}
+
+@export("vb_mac_site_without_www")
+pub fn vb_mac_site_without_www(host: [u8], mut out: [u8]) -> i32 {
+    let .Some(h) = text(host) else { return NONE }
+    defer std.text.zeroize(mut h)
+    out_text(provide { List } { sites.without_www(h).to_owned() }, mut out)
+}
+
+@export("vb_mac_site_lookup")
+pub fn vb_mac_site_lookup(address: [u8], mut out: [u8]) -> i32 {
+    let .Some(a) = text(address) else { return NONE }
+    defer std.text.zeroize(mut a)
+    out_optional(provide { List } { sites.lookup(a) }, mut out)
+}
+
+@export("vb_mac_site_of_login")
+pub fn vb_mac_site_of_login(host: [u8], mut out: [u8]) -> i32 {
+    let .Some(h) = text(host) else { return NONE }
+    defer std.text.zeroize(mut h)
+    out_optional(provide { List } { sites.rules.site_of_login(h) }, mut out)
+}
+
+@export("vb_mac_site_labels")
+pub fn vb_mac_site_labels(host: [u8], mut out: [u8]) -> i32 {
+    let .Some(h) = text(host) else { return NONE }
+    defer std.text.zeroize(mut h)
+    let l = provide { List } { sites.labels(h) }
+    let b = std.bytes.Bytes.with_capacity(12 + l.shown.len() + l.name.len() + l.key.len())
+    defer b.zeroize()
+    mac.wire.put_text(mut b, l.shown)
+    mac.wire.put_text(mut b, l.name)
+    mac.wire.put_text(mut b, l.key)
+    mac.wire.put(b, mut out)
+}
+
+// -------------------------------------------------- the start of a backup
+
+@export("vb_mac_backup_preamble_length")
+pub fn vb_mac_backup_preamble_length(mut out: [u8]) -> i32 { out_number(actlog.backup.PREAMBLE_LEN, mut out) }
+
+/// lib.rs `backup_header_length`: u8 0 and the length.
+@export("vb_mac_backup_header_length")
+pub fn vb_mac_backup_header_length(preamble: [u8], mut out: [u8]) -> i32 {
+    match try actlog.backup.header_len(preamble) {
+        .Ok(n) => {
+            let b = std.bytes.Bytes.new()
+            b.push_byte(OK)
+            b.push_u64_le(n)
+            mac.wire.put(b, mut out)
+        },
+        .Err(e) => match e {
+            .NotBackup => refused(OTHER, "this file is not a Vulti backup", mut out),
+            .BackupVersion => refused(OTHER, "this backup is from a version of Vulti this one can't read", mut out),
+            _ => NONE,
+        },
+    }
+}
