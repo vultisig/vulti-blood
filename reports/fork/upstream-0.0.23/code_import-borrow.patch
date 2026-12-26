@@ -1,0 +1,44 @@
+--- a/blood/code_import/code_import.blood
++++ b/blood/code_import/code_import.blood
+@@ -763,10 +763,7 @@
+     if !entries.is_array() { fail .NotCodeExport }
+     let it = entries.elems()
+     while it.next(entries) is .Some(e) {
+-        let m = members_of(e, true, AEGIS)
+-        let said = match m[3] { .Some(info) => aegis_said(m, info, true), .None => aegis_said(m, e, false) }
+-        defer said.zeroize()
+-        said.read(mut out)?
++        aegis_entry(e, mut out)?
+     }
+ }
+ 
+@@ -811,10 +808,7 @@
+     if !is_list { fail .NotCodeExport }
+     let it = list.elems()
+     while it.next(list) is .Some(s) {
+-        let m = members_of(s, true, SERVICE)
+-        let said = match m[2] { .Some(otp) => service_said(m, otp, true), .None => service_said(m, s, false) }
+-        defer said.zeroize()
+-        said.read(mut out)?
++        service_entry(s, mut out)?
+     }
+ }
+ 
+@@ -1204,3 +1198,17 @@
+     for i in fits { ids.push(entries[logins[i].entry].id.clone()) }
+     .Place(ids)
+ }
++
++fn aegis_entry(e: code_import.sjson.Val, mut out: Codes) fails { Error } {
++    let m = members_of(e, true, AEGIS)
++    let said = match m[3] { .Some(info) => aegis_said(m, info, true), .None => aegis_said(m, e, false) }
++    defer said.zeroize()
++    said.read(mut out)?
++}
++
++fn service_entry(s: code_import.sjson.Val, mut out: Codes) fails { Error } {
++    let m = members_of(s, true, SERVICE)
++    let said = match m[2] { .Some(otp) => service_said(m, otp, true), .None => service_said(m, s, false) }
++    defer said.zeroize()
++    said.read(mut out)?
++}
