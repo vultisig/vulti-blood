@@ -84,6 +84,9 @@ pub fn Rng.fill(mut r: Rng, mut out: [u8]) fails { Error } {
 /// Platform P-256 key for ECDH. `peer` is a public key (SEC1, compressed);
 /// the raw 32-byte x-coordinate of the shared point goes to `out`.
 pub service DeviceKey {
+    /// True when the answer is known without the point, and is in `out`: the caller has asked the
+    /// key already (mac/blood-ffi, whose key answers between two calls). Else false.
+    fn answered(mut out: [u8]) -> bool fails { Error };
     fn ecdh(peer: [u8], mut out: [u8]) fails { Error };
 }
 
@@ -93,6 +96,7 @@ pub service DeviceKey {
 pub struct SoftwareDeviceKey { priv d: [u8; 32] }
 
 pub layer DeviceKey.Software(key: view SoftwareDeviceKey): DeviceKey {
+    fn answered(mut _out: [u8]) -> bool fails { Error } { false }
     fn ecdh(peer: [u8], mut out: [u8]) fails { Error } { key.ecdh(peer, mut out)? }
 }
 
@@ -720,6 +724,7 @@ fn expand(z: [u8; 32], tag_info: [u8], key_info: [u8], mut slot: Slot) {
 /// The key's answer for `input`: one hardware operation.
 /// z = ECDH(device, HashToCurve(input)).
 fn blind_z(input: [u8], dst: [u8], bad_input: Error, mut z: [u8; 32]) needs { DeviceKey } fails { Error } {
+    if DeviceKey.answered(mut z)? { return }
     let point = try { quick.p256.hash_to_curve(input, dst)? } catch { _ => { fail bad_input } }
     let a = quick.p256.to_affine(point)
     // `pk`: never the identity.

@@ -58,6 +58,7 @@ pub fn stand_in(peer: [u8], mut to: [u8]) { let _ = std.slice.copy_bytes(mut to,
 
 /// Writes down the points. What is made with its answers is thrown away.
 pub layer Asking(state: std.sync.Shared<std.sync.Mutex<Peers>>): quick.DeviceKey {
+    fn answered(mut _to: [u8]) -> bool fails { quick.Error } { false }
     fn ecdh(peer: [u8], mut to: [u8]) fails { quick.Error } {
         std.sync.Shared.with_mutex<Peers, ()>(state, |mut p: Peers| { for b in peer { p.points.push(b) } })
         stand_in(peer, mut to)
@@ -143,11 +144,14 @@ pub fn last_turn(move t: std.sync.Shared<std.sync.Mutex<Next>>) { std.sync.Share
 /// The device's key, which has answered already: the answers in their order,
 /// and after them it refuses.
 pub layer Told(answers: [u8], state: std.sync.Shared<std.sync.Mutex<Next>>): quick.DeviceKey {
-    fn ecdh(peer: [u8], mut to: [u8]) fails { quick.Error } {
+    // No point is worked out a second time: `_begin` had it.
+    fn answered(mut to: [u8]) -> bool fails { quick.Error } {
         let at = std.sync.Shared.with_mutex<Next, u64>(state, |mut n: Next| -> u64 { n.at = n.at + 1; n.at - 1 })
         if answers.len() / 32 <= at { fail .DeviceKey }
         let _ = std.slice.copy_bytes(mut to, answers[(32 * at)..(32 * at + 32)])
+        true
     }
+    fn ecdh(_peer: [u8], mut _to: [u8]) fails { quick.Error } { fail .DeviceKey }
 }
 
 /// What vulti-ffi's `VultiError` is for an error of blood/quick, with error.rs's words.
