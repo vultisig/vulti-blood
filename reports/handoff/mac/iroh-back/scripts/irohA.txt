@@ -1,0 +1,66 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/iroh/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	30
+waitquick	10
+sleep	0.6
+sleep	6
+press	Add device
+wait	showqr	30
+savekey	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/iroh/xfer/pair.png
+wait	emergencyformtrue	45
+sleep	0.6
+state
+press	Saved on my other device
+wait	unlocked	30
+sleep	1
+rows
+press	Lock
+wait	locked	5
+sleep	8
+sleep	0.6
+press	Unlock
+wait	namefalse	3
+sleep	0.4
+type	Vault name	Blood  Test ONE
+press	Unlock
+wait	hosting	30
+savekey	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/iroh/xfer/unlockm.png
+wait	unlocked	30
+sleep	0.5
+rows
+state
+nav	add
+sleep	0.7
+type	#0	copper.example
+type	#1	from-a
+type	#2	Copper pass A 1
+press	Save
+waitentries	4	30
+sleep	0.6
+rows
+compare	delta.example	from-b	Delta pass B 2	typed on B
+compare	copper.example	from-a	Copper pass A 1	
+state
+waitentry	copper.example	Copper pass changed	30
+sleep	0.5
+nav	settings
+sleep	0.8
+expect	On trial	3
+find	iroh
+find	tailcat:
+press	Done
+sleep	0.6
+state
+press	Lock
+wait	locked	5
+sleep	1
+state
+end

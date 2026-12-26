@@ -1,0 +1,41 @@
+host listening on 127.0.0.1:55722, decoy on 55723
+-- iroh: addresses
+ok    an address starting "vn" is kept like one starting "tc"; another prefix is not
+ok    tcs keeps addresses of both kinds
+ok    with one address that one is given out; a tailcat address that cannot be read is left as it is
+ok    a bare address of either kind splits into itself
+-- iroh alone: two nodes (needs the internet)
+     started in 4.1 s
+ok    each device has its own address (102 and 102 characters)
+ok    the node gives the same address when asked again, with its stamp
+ok    the key part of the address is the same every run (identity kept)
+-- iroh alone: setup, with the address in the QR and nothing local
+ok    the setup QR carries the host's iroh address
+     setup took 1.8 s
+ok    the host keeps the guest's address from `confirmed`
+ok    the guest keeps the host's address from `assigned` / `roster`
+-- iroh alone: unlock with the kept address, nothing local
+ok    both unlocked and linked over iroh alone
+     unlock and first sync took 1.2 s
+ok    the status line says how, never which of the two carries it: "Linked to Iroh Phone (direct)"
+ok    on one network the iroh link goes direct, and both lines follow: "Linked to Iroh Mac (direct)"
+ok    a save on the host reaches the guest over the link
+-- both: one address for the two (needs the internet)
+ok    its address is a tailcat address with the iroh one inside (356 characters)
+ok    taken apart and joined again it is the same; the tailcat part alone has nothing inside
+ok    joining again replaces the iroh address inside
+-- both: an app without iroh, and one with iroh alone
+ok    tailcat itself dials the joined address (it passes over what it does not know)
+ok    a device with iroh alone reaches it over iroh
+ok    a device without iroh cannot dial a bare iroh address (and fails at once)
+-- both: a dial tries the two and gets through when one is down
+ok    with both up it connects, over tailcat in 0.00 s
+ok    the count has one first and what became of the other (iroh: first 0, also connected 1, too slow 0, failed 0; tailcat: first 1, also connected 0, too slow 0, failed 0)
+ok    tailcat down: the dial gets through over iroh (0.91 s)
+ok    and tailcat is counted as failed or too slow (tailcat: first 1, also connected 0, too slow 1, failed 0)
+ok    iroh down: the dial gets through over tailcat (0.00 s)
+ok    and iroh is counted as failed or too slow (iroh: first 1, also connected 1, too slow 1, failed 0)
+ok    both down: the dial fails
+ok    and nothing is counted: the device is away
+all checks passed
+exit 0

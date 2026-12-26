@@ -1,0 +1,97 @@
+blood	1	6.76	1000	iroh: a device's node started, first time	15.71
+blood	1	6.76	1000	iroh: the other device's	1.36
+blood	1	6.76	1000	iroh: host starts to linked	40.92
+blood	1	6.76	1000	iroh: host starts to all logins on the other device	372.47
+blood	1	6.76	1000	iroh: one save to the other device, link open	142.84
+rust	1	3.73	1000	iroh: a device's node started, first time	4.22
+rust	1	3.73	1000	iroh: the other device's	1.49
+blood	2	2.97	1000	iroh: a device's node started, first time	2.07
+blood	2	2.97	1000	iroh: the other device's	1.45
+blood	2	2.97	1000	iroh: host starts to linked	44.75
+blood	2	2.97	1000	iroh: host starts to all logins on the other device	395.85
+blood	2	2.97	1000	iroh: one save to the other device, link open	139.50
+rust	2	3.38	1000	iroh: a device's node started, first time	2.07
+rust	2	3.38	1000	iroh: the other device's	1.43
+rust	2	3.38	1000	iroh: host starts to linked	71.42
+rust	2	3.38	1000	iroh: host starts to all logins on the other device	2150.44
+rust	2	3.38	1000	iroh: one save to the other device, link open	327.35
+blood	3	3.01	1000	iroh: a device's node started, first time	2.22
+blood	3	3.01	1000	iroh: the other device's	1.52
+blood	3	3.01	1000	iroh: host starts to linked	47.23
+blood	3	3.01	1000	iroh: host starts to all logins on the other device	397.35
+blood	3	3.01	1000	iroh: one save to the other device, link open	144.47
+rust	3	3.17	1000	iroh: a device's node started, first time	2.11
+rust	3	3.17	1000	iroh: the other device's	1.39
+rust	3	3.17	1000	iroh: host starts to linked	75.82
+rust	3	3.17	1000	iroh: host starts to all logins on the other device	738.50
+rust	3	3.17	1000	iroh: one save to the other device, link open	341.63
+blood	4	3.23	1000	iroh: a device's node started, first time	2.04
+blood	4	3.23	1000	iroh: the other device's	1.43
+blood	4	3.23	1000	iroh: host starts to linked	43.56
+blood	4	3.23	1000	iroh: host starts to all logins on the other device	3058.66
+blood	4	3.23	1000	iroh: one save to the other device, link open	143.78
+rust	4	3.28	1000	iroh: a device's node started, first time	2.05
+rust	4	3.28	1000	iroh: the other device's	1.39
+rust	4	3.28	1000	iroh: host starts to linked	69.41
+rust	4	3.28	1000	iroh: host starts to all logins on the other device	756.12
+rust	4	3.28	1000	iroh: one save to the other device, link open	330.89
+blood	5	3.62	1000	iroh: a device's node started, first time	2.22
+blood	5	3.62	1000	iroh: the other device's	1.45
+blood	5	3.62	1000	iroh: host starts to linked	42.30
+blood	5	3.62	1000	iroh: host starts to all logins on the other device	2073.80
+blood	5	3.62	1000	iroh: one save to the other device, link open	146.36
+rust	5	3.41	1000	iroh: a device's node started, first time	2.02
+rust	5	3.41	1000	iroh: the other device's	1.40
+rust	5	3.41	1000	iroh: host starts to linked	70.01
+rust	5	3.41	1000	iroh: host starts to all logins on the other device	2101.82
+rust	5	3.41	1000	iroh: one save to the other device, link open	322.94
+blood	1	3.56	10000	iroh: a device's node started, first time	2.23
+blood	1	3.56	10000	iroh: the other device's	1.52
+blood	1	3.56	10000	iroh: host starts to linked	222.50
+blood	1	3.56	10000	iroh: host starts to all logins on the other device	7758.56
+blood	1	3.56	10000	iroh: one save to the other device, link open	736.69
+rust	1	3.41	10000	iroh: a device's node started, first time	2.19
+rust	1	3.41	10000	iroh: the other device's	1.56
+rust	1	3.41	10000	iroh: host starts to linked	498.41
+rust	1	3.41	10000	iroh: host starts to all logins on the other device	12446.50
+rust	1	3.41	10000	iroh: one save to the other device, link open	1682.49
+blood	2	3.93	10000	iroh: a device's node started, first time	2.21
+blood	2	3.93	10000	iroh: the other device's	1.37
+blood	2	3.93	10000	iroh: host starts to linked	214.98
+blood	2	3.93	10000	iroh: host starts to all logins on the other device	7560.22
+blood	2	3.93	10000	iroh: one save to the other device, link open	735.26
+rust	2	3.97	10000	iroh: a device's node started, first time	2.15
+rust	2	3.97	10000	iroh: the other device's	1.47
+rust	2	3.97	10000	iroh: host starts to linked	486.68
+rust	2	3.97	10000	iroh: host starts to all logins on the other device	13467.20
+rust	2	3.97	10000	iroh: one save to the other device, link open	1699.72
+blood	3	3.90	10000	iroh: a device's node started, first time	2.06
+blood	3	3.90	10000	iroh: the other device's	1.47
+blood	3	3.90	10000	iroh: host starts to linked	216.52
+blood	3	3.90	10000	iroh: host starts to all logins on the other device	7679.54
+blood	3	3.90	10000	iroh: one save to the other device, link open	746.42
+rust	3	3.73	10000	iroh: a device's node started, first time	2.06
+rust	3	3.73	10000	iroh: the other device's	1.42
+rust	3	3.73	10000	iroh: host starts to linked	475.23
+rust	3	3.73	10000	iroh: host starts to all logins on the other device	12367.79
+rust	3	3.73	10000	iroh: one save to the other device, link open	1709.93
+blood	4	3.86	10000	iroh: a device's node started, first time	2.14
+blood	4	3.86	10000	iroh: the other device's	1.42
+blood	4	3.86	10000	iroh: host starts to linked	218.80
+blood	4	3.86	10000	iroh: host starts to all logins on the other device	7851.53
+blood	4	3.86	10000	iroh: one save to the other device, link open	753.67
+rust	4	3.93	10000	iroh: a device's node started, first time	2.09
+rust	4	3.93	10000	iroh: the other device's	1.33
+rust	4	3.93	10000	iroh: host starts to linked	481.22
+rust	4	3.93	10000	iroh: host starts to all logins on the other device	14568.33
+rust	4	3.93	10000	iroh: one save to the other device, link open	1716.39
+blood	5	3.94	10000	iroh: a device's node started, first time	2.30
+blood	5	3.94	10000	iroh: the other device's	1.64
+blood	5	3.94	10000	iroh: host starts to linked	226.51
+blood	5	3.94	10000	iroh: host starts to all logins on the other device	7614.48
+blood	5	3.94	10000	iroh: one save to the other device, link open	738.48
+rust	5	3.77	10000	iroh: a device's node started, first time	2.12
+rust	5	3.77	10000	iroh: the other device's	1.32
+rust	5	3.77	10000	iroh: host starts to linked	474.01
+rust	5	3.77	10000	iroh: host starts to all logins on the other device	12469.03
+rust	5	3.77	10000	iroh: one save to the other device, link open	1687.72

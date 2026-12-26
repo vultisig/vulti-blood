@@ -1,0 +1,38 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -114,12 +114,13 @@
+             .build()
+             .map_err(err("runtime"))?;
+         let mut builder = Endpoint::builder(presets::Minimal)
+-            .relay_mode(RelayMode::Default)
++            .relay_mode(RelayMode::Disabled)
+             .secret_key(SecretKey::from_bytes(key))
+             .alpns(vec![ALPN_QR.to_vec(), ALPN_SYNC.to_vec()]);
+         if options.relay_only {
+             builder = builder.clear_ip_transports();
+         }
++        let builder = builder.clear_ip_transports().bind_addr("127.0.0.1:0").map_err(|e| format!("bind: {e:?}"))?;
+         let ep = rt.block_on(builder.bind()).map_err(err("bind"))?;
+         let (qr_tx, qr_rx) = mpsc::channel(16);
+         let (sync_tx, sync_rx) = mpsc::channel(16);
+@@ -135,10 +136,8 @@
+     /// the address out.
+     pub fn address(&self, wait: Duration) -> Option<String> {
+         self.rt.block_on(async {
+-            if !wait.is_zero() {
+-                timeout(wait, self.ep.online()).await.ok()?;
+-            }
+-            let relay = self.ep.addr().relay_urls().next()?.clone();
++            let _ = wait;
++            let relay = self.ep.bound_sockets().into_iter().find(|a| a.is_ipv4())?;
+             Some(format!("{ADDRESS_PREFIX}{},{relay}", self.ep.id()))
+         })
+     }
+@@ -221,6 +220,7 @@
+     let rest = address.strip_prefix(ADDRESS_PREFIX).ok_or("address: no prefix")?;
+     let (id, relay) = rest.split_once(',').ok_or("address: no relay")?;
+     let id = EndpointId::from_str(id).map_err(err("address key"))?;
++    if let Ok(a) = relay.parse::<std::net::SocketAddr>() { return Ok(EndpointAddr::new(id).with_ip_addr(a)); }
+     let relay = RelayUrl::from_str(relay).map_err(err("address relay"))?;
+     Ok(EndpointAddr::new(id).with_relay_url(relay))
+ }
