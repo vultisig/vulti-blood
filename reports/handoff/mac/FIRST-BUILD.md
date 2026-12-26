@@ -25,7 +25,7 @@ measured. An experiment; nothing ships.
      (this becomes the parity table).
 2. **Build the Blood compiler fork** (`vultisig/blood`,
    `vulti/all-0.0.23`) from source for arm64 macOS.
-3. **Build what exists of the Blood core** (`reports/mac/blood-ffi`) as a
+3. **Build what exists of the Blood core** (`mac/blood-ffi`; see `reports/mac/status.md`, section for the Mac session, for the compiler version it wants) as a
    static library for Apple arm64 and compile the Swift wrapper against
    it. Fix compile errors in the wrapper; report anything in the library.
 4. As the cloud parts land, swap them in, in a worktree of
