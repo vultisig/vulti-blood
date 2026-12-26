@@ -335,7 +335,8 @@ fn session_call(mut u: vault.UnlockedVault, op: i64, n: u64, a: [u8], b: [u8], c
         defer vault.zeroize_entry(mut e)
         e.write_json(mut res)
     } else if op == 49 {
-        let _ = u.open_record_cached(a)?
+        let (e, _) = u.open_record_cached(a)?
+        vault.zeroize_entry(mut e)
         res.push_u64_be(u.remembered())
     } else {
         fail .Upstream
@@ -357,7 +358,10 @@ fn room_for(b: [u8]) -> std.bytes.Bytes { std.bytes.Bytes.with_capacity(6 * b.le
 fn warm(mut u: vault.UnlockedVault, kept: [u8], live: [u8]) needs { vault.Up } fails { vault.Error } {
     for p in pieces(kept)? {
         let (from, to) = p
-        try { let _ = u.open_record_cached(kept[from..to])? } catch { _ => {} }
+        try {
+            let (e, _) = u.open_record_cached(kept[from..to])?
+            vault.zeroize_entry(mut e)
+        } catch { _ => {} }
     }
     if live.len() == 0 { return }
     if live.len() % 32 != 0 { fail .Upstream }

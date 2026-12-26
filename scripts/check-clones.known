@@ -1,7 +1,7 @@
 actlog/activity.blood: id: e.id.clone(), at: e.at, device: e.device, kind: e.kind.clone(), site: e.site.clone(),
 actlog/activity.blood: let t: str = actlog.sites.trim(site).to_owned()
-device/entry.blood: key: own(f.key), folder: f.folder.clone(),
-merge/entry.blood: key: own(f.key), folder: f.folder.clone(),
+device/entry.blood: user_display_name: own(p.user_display_name), private_key: p.private_key.clone(), created_at: p.created_at,
+merge/entry.blood: user_display_name: own(p.user_display_name), private_key: p.private_key.clone(), created_at: p.created_at,
 merge/merge.blood: e.stamps.for_each { f, s => if s < at { kept.insert(f.clone(), s) } }
 merge/merge.blood: for h in e.alt_hosts { alt.push(h.clone()) }
 merge/merge.blood: let (x, y) = (a.keys_cloned(), b.keys_cloned())

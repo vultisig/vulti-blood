@@ -223,7 +223,17 @@ pub fn own(s: str) -> str {
     out
 }
 
-/// A copy, each secret text in a block of its own. Every field is named: one
+fn own_too(s: Option<str>) -> Option<str> { match s { .Some(x) => .Some(own(x)), .None => .None } }
+
+fn own_all(list: [str]) -> Vec<str> {
+    let out: Vec<str> = Vec.with_capacity(list.len())
+    for x in list { out.push(own(x)) }
+    out
+}
+
+/// A copy, each text in a block of its own, what says nothing secret too: a
+/// session's cache of entries is wiped whole (`Zeroize for Entry` in Rust), and
+/// what a move left behind no wipe finds. Every field is named: one
 /// that is added does not compile until it is said here how it is copied.
 pub fn Entry.twin(e: Entry) -> Entry { e.twin_but(true, true, true) }
 
@@ -233,9 +243,9 @@ pub fn Entry.twin_but(e: Entry, stamps: bool, past: bool, item: bool) -> Entry {
     let history: Vec<PastPassword> = Vec.with_capacity(if past { e.password_history.len() } else { 0 })
     if past { for p in e.password_history { history.push(p.twin()) } }
     Entry {
-        id: e.id.clone(),
-        host: e.host.clone(),
-        username: e.username.clone(),
+        id: own(e.id),
+        host: own(e.host),
+        username: own(e.username),
         password: own(e.password),
         notes: own(e.notes),
         quick: e.quick,
@@ -244,18 +254,18 @@ pub fn Entry.twin_but(e: Entry, stamps: bool, past: bool, item: bool) -> Entry {
         deleted: e.deleted,
         file: match e.file { .Some(f) => .Some(f.twin()), .None => .None },
         totp: match e.totp { .Some(t) => .Some(t.twin()), .None => .None },
-        passkey: e.passkey.clone(),
-        edit_of: e.edit_of.clone(),
+        passkey: match e.passkey { .Some(p) => .Some(p.twin()), .None => .None },
+        edit_of: own_too(e.edit_of),
         password_history: history,
         item: if item { match e.item { .Some(i) => .Some(i.twin()), .None => .None } } else { .None },
-        login_url: e.login_url.clone(),
+        login_url: own_too(e.login_url),
         retired_at: e.retired_at,
-        second_factor: e.second_factor.clone(),
+        second_factor: match e.second_factor { .Some(s) => .Some(s.twin()), .None => .None },
         keeps_password: e.keeps_password,
-        changes: e.changes.clone(),
+        changes: own_all(e.changes),
         note_line: own(e.note_line),
-        label: e.label.clone(),
-        alt_hosts: e.alt_hosts.clone(),
+        label: own(e.label),
+        alt_hosts: own_all(e.alt_hosts),
         agent_change: e.agent_change,
         stamps: if stamps { e.stamps.clone() } else { std.BTreeMap.new() },
     }
@@ -263,17 +273,26 @@ pub fn Entry.twin_but(e: Entry, stamps: bool, past: bool, item: bool) -> Entry {
 
 pub fn FileRef.twin(f: FileRef) -> FileRef {
     FileRef {
-        label: f.label.clone(), name: f.name.clone(), mime: f.mime.clone(), size: f.size, blob: f.blob.clone(),
-        key: own(f.key), folder: f.folder.clone(),
+        label: own(f.label), name: own(f.name), mime: own(f.mime), size: f.size, blob: own(f.blob),
+        key: own(f.key), folder: own(f.folder),
     }
 }
 
 pub fn Totp.twin(t: Totp) -> Totp {
     Totp {
-        secret: own(t.secret), issuer: t.issuer.clone(), account: t.account.clone(), digits: t.digits, period: t.period,
+        secret: own(t.secret), issuer: own(t.issuer), account: own(t.account), digits: t.digits, period: t.period,
         algorithm: t.algorithm, piece: t.piece, alone: t.alone, fixed: t.fixed,
     }
 }
+
+pub fn Passkey.twin(p: Passkey) -> Passkey {
+    Passkey {
+        rp_id: own(p.rp_id), credential_id: p.credential_id.clone(), user_handle: p.user_handle.clone(), user_name: own(p.user_name),
+        user_display_name: own(p.user_display_name), private_key: p.private_key.clone(), created_at: p.created_at,
+    }
+}
+
+pub fn SecondFactor.twin(s: SecondFactor) -> SecondFactor { SecondFactor { method: own(s.method), detail: own(s.detail) } }
 
 pub fn PastPassword.twin(p: PastPassword) -> PastPassword {
     PastPassword { password: own(p.password), replaced_at: p.replaced_at }
