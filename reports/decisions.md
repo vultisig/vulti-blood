@@ -285,3 +285,11 @@ strength of this message.
     - test vaults only, as before; nothing it creates is to be mistaken
       for, or migrated into, the real app.
     Also the owner, same day: "post draft 12 as a public issue".
+
+32. **2026-12-26, the owner**, asked whether to keep iroh in the
+    experiment app as a Rust library beside the Blood core and tailcat
+    (about 7 MB, by the coordinator's estimate): "yes, build the rust
+    iroh shim". So the experiment gets a small Rust static library that
+    carries iroh's transport over a C interface; session cryptography
+    stays in the Blood core; no crate beyond vulti's lock file. The Blood
+    port of iroh stays parked (decision 26).
