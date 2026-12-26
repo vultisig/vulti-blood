@@ -1,0 +1,158 @@
+// Both sides of an echo over way.blood, each with a loop that never waits for the network: run.sh.
+//   way serve REGION ROOTS ADDRESS_FILE SECONDS [relay]   REGION: a file with a region in JSON; or with the address of a relay map, to choose
+//   way call ADDRESS_FILE ROOTS FRAMES SIZE [relay]
+//   way stop ADDRESS_FILE ROOTS TIMES 0      hangs up in the middle of a dial, sooner and later, and then asks a server for the route
+namespace way.main
+
+fn say(s: str) needs { std.sys.Stdio } { let _ = try std.sys.Stdio.write_out("$s\n") }
+fn ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.sys.Threads.Live } {
+        let a = std.os.args()
+        if a.len() < 5 { return 2 }
+        let net = libtailcat.Net.new(libtailcat.Options { roots: a[2].clone(), relay_only: a.len() > 5 && a[5] == "relay" }) catch { _ => return 1 }
+        let r: u8 = try {
+            let n = std.num.parse_u64(a[4])?
+            if a[0] == "serve" { serve(net, std.sys.Fs.read_text(a[1])?, a[3], n)? } else if a[0] == "stop" { stop(net, std.sys.Fs.read_text(a[1])?, std.num.parse_u64(a[3])?)? } else { call(net, std.sys.Fs.read_text(a[1])?, std.num.parse_u64(a[3])?, n)? }
+        } catch {
+            libtailcat.Bad { code, text } => { say("failed: $code $text"); 1 },
+            _ => { say("failed"); 1 },
+        }
+        net.close()
+        r
+    }
+}
+
+fn serve(net: libtailcat.Net, area: str, file: str, seconds: u64) -> u8
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.sys.Stdio } fails { libtailcat.Bad, std.sys.IoError, std.os.Errno } {
+    let keys = net.keys()?
+    defer std.text.zeroize(mut keys)
+    let c = std.json.Cursor.new(std.bytes.of_str(keys))
+    let (key, psk) = try { (c.str_or("private_key", "")?, c.str_or("preshared_key", "")?) } catch { _ => ("", "") }
+    let chosen = area.starts_with("https://")
+    let config = "{\"key\":\"$key\",\"preshared_key\":\"$psk\",${if chosen { "\"derp_map_url\":\"${area.trim()}\"" } else { "\"region\":$area" }}}"
+    defer { std.text.zeroize(mut key); std.text.zeroize(mut psk); std.text.zeroize(mut config) }
+    let server: u64 = 0
+    if chosen {
+        let (h, why) = net.nearest(config, "", 0)?
+        server = h
+        say(why)
+    } else {
+        server = net.server(config)?
+        net.start(server) catch { e => {
+            net.end(server)
+            fail e
+        } }
+    }
+    defer net.end(server)
+    let port = net.listen(server, 47823)?
+    let told = net.info(server)?
+    std.sys.Fs.write(file, std.bytes.of_str(try { std.json.Cursor.new(std.bytes.of_str(told)).str_or("address", "")? } catch { _ => "" }))?
+    std.text.zeroize(mut told)
+    // Whoever calls, by number.
+    let calls = std.sync.Channel.new<u64>(0)
+    let taker = match move std.sys.Thread.spawn((net, calls.sink(), port), std.sys.Thread.Options {}, { move x =>
+        let (n, to, l) = move x
+        while true {
+            let conn = n.accept(l, 0) catch { _ => break }
+            if to.try_send(conn) is .Err(_) { n.end(conn) }
+        }
+        to.release()
+    }) { .Ok(t) => Option<std.sys.Thread<()>>.Some(move t), .Err(bad) => {
+        let std.sys.Thread.SpawnError { arg, .. } = move bad
+        let (_, to, _) = move arg
+        to.release()
+        Option<std.sys.Thread<()>>.None
+    } }
+    let ways = Vec.new_linear<way.Way>()
+    let end = ms() + seconds * 1000
+    let slowest: u64 = 0
+    let answered: u64 = 0
+    while ms() < end {
+        let t0 = std.sys.Clock.now()
+        while calls.try_recv() is .Ok(conn) { ways.push_linear(way.Way.answer(net, conn)) }
+        let old = std.mem.replace(mut ways, Vec.new_linear<way.Way>())
+        Vec.drain_with(move old) { move w =>
+            let over = false
+            while move w.next() is .Some(e) {
+                match move e {
+                    .Open => {},
+                    .Frame { bytes } => { answered = answered + 1; let _ = w.send(move bytes) },
+                    .Over { .. } => over = true,
+                }
+            }
+            if over && w.done() { w.close() } else { ways.push_linear(w) }
+        }
+        slowest = std.num.max(slowest, std.sys.Clock.now() - t0)
+        std.sys.Clock.sleep(std.time.nanos(2_000_000))
+    }
+    say("answered $answered, left ${ways.len()}, a turn took ${slowest / 1000} us at most")
+    net.end(port)
+    match move taker { .Some(t) => std.sys.Thread.join(move t), .None => {} }
+    calls.close_drain({ move conn => net.end(conn) })
+    Vec.drain_with(move ways) { move w =>
+        w.hang_up(net, true)
+        w.close()
+    }
+    0
+}
+
+fn call(net: libtailcat.Net, address: str, frames: u64, size: u64) -> u8
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.sys.Stdio } fails { libtailcat.Bad } {
+    let began = ms()
+    let w = way.Way.call(net, address, 47823)
+    let slowest = std.sys.Clock.now()
+    slowest = 0
+    let (open, back, good, why) = (0u64, 0u64, true, 0i32)
+    let data = std.rand.stream_bytes(7, size + frames)
+    let over = false
+    while !over && ms() < began + 60_000 {
+        let t0 = std.sys.Clock.now()
+        while move w.next() is .Some(e) {
+            match move e {
+                .Open => {
+                    open = ms() - began
+                    for i in 0..frames { let _ = w.send(data[i..i + size].to_vec()) }
+                },
+                .Frame { bytes } => {
+                    good = good && std.bytes.eq(bytes, data[back..back + size])
+                    back = back + 1
+                    if back == frames { w.hang_up(net, false) }
+                },
+                .Over { why: x } => { over = true; why = x },
+            }
+        }
+        slowest = std.num.max(slowest, std.sys.Clock.now() - t0)
+        std.sys.Clock.sleep(std.time.nanos(2_000_000))
+    }
+    let took = ms() - began
+    if !over { w.hang_up(net, true) }
+    w.close()
+    say("open after $open ms, $back of $frames frames back, right: $good, over: $why, $took ms, a turn took ${slowest / 1000} us at most")
+    if back == frames && good && over { 0 } else { 1 }
+}
+
+fn stop(net: libtailcat.Net, address: str, times: u64) -> u8
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.sys.Stdio } fails { libtailcat.Bad } {
+    let (longest, over) = (0u64, 0u64)
+    for i in 0..times {
+        let w = way.Way.call(net, address, 47823)
+        std.sys.Clock.sleep(std.time.nanos(i * 500_000))
+        let t0 = ms()
+        w.hang_up(net, true)
+        while !w.done() { std.sys.Clock.sleep(std.time.nanos(1_000_000)) }
+        longest = std.num.max(longest, ms() - t0)
+        while move w.next() is .Some(e) { if e is .Over { .. } { over = over + 1 } }
+        w.close()
+    }
+    let c = net.client(address)?
+    defer net.end(c)
+    let conn = net.dial(c, 47823, 0)?
+    let t = net.token(5000)?
+    let by = net.route(c, t)?
+    net.end(t)
+    net.end(conn)
+    say("$over of $times over, the longest after $longest ms; $by")
+    if over == times && longest < 1000 { 0 } else { 1 }
+}

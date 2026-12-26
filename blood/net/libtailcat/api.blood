@@ -519,7 +519,7 @@ pub fn c_token_new(ns: i64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Liv
 pub fn c_token_cancel(h: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live } { answer(mut out, try { .Ok(token_cancel(h)?) } catch { e => .Err(e) }) } }
 
 @export("tcb_close")
-pub fn c_close(h: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, Thread } { answer(mut out, try { .Ok(close_any(h)?) } catch { e => .Err(e) }) } }
+pub fn c_close(h: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, ThreadC, InC.Thread } { answer(mut out, try { .Ok(close_any(h)?) } catch { e => .Err(e) }) } }
 
 @export("tcb_client_new")
 pub fn c_client_new(json: [u8], mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live } { answer(mut out, try { .Ok(client_new(text_of(json)?)?) } catch { e => .Err(e) }) } }
@@ -528,13 +528,13 @@ pub fn c_client_new(json: [u8], mut out: [u64]) -> i32 { provide { std.sys.Clock
 pub fn c_server_new(json: [u8], mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live } { answer(mut out, try { .Ok(server_new(text_of(json)?)?) } catch { e => .Err(e) }) } }
 
 @export("tcb_client_dial")
-pub fn c_client_dial(h: u64, token: u64, port: u16, network: i32, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live, Thread } { answer(mut out, try { .Ok(client_dial(h, token, port, network)?) } catch { e => .Err(e) }) } }
+pub fn c_client_dial(h: u64, token: u64, port: u16, network: i32, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live, ThreadC, InC.Thread } { answer(mut out, try { .Ok(client_dial(h, token, port, network)?) } catch { e => .Err(e) }) } }
 
 @export("tcb_server_start")
-pub fn c_server_start(h: u64, token: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, Thread } { answer(mut out, try { .Ok(server_start(h, token)?) } catch { e => .Err(e) }) } }
+pub fn c_server_start(h: u64, token: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, ThreadC, InC.Thread } { answer(mut out, try { .Ok(server_start(h, token)?) } catch { e => .Err(e) }) } }
 
 @export("tcb_server_listen")
-pub fn c_server_listen(h: u64, token: u64, port: u16, network: i32, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live, Thread } { answer(mut out, try { .Ok(server_listen(h, token, port, network)?) } catch { e => .Err(e) }) } }
+pub fn c_server_listen(h: u64, token: u64, port: u16, network: i32, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live, ThreadC, InC.Thread } { answer(mut out, try { .Ok(server_listen(h, token, port, network)?) } catch { e => .Err(e) }) } }
 
 @export("tcb_listener_accept")
 pub fn c_listener_accept(h: u64, token: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live } { answer(mut out, try { .Ok(listener_accept(h, token)?) } catch { e => .Err(e) }) } }
@@ -555,10 +555,10 @@ pub fn c_conn_readable(h: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.
 pub fn c_info(h: u64, token: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live } { answer(mut out, try { .Ok(info(h, token)?) } catch { e => .Err(e) }) } }
 
 @export("tcb_client_ping")
-pub fn c_client_ping(h: u64, token: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live, Thread } { answer(mut out, try { .Ok(client_ping(h, token)?) } catch { e => .Err(e) }) } }
+pub fn c_client_ping(h: u64, token: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live, ThreadC, InC.Thread } { answer(mut out, try { .Ok(client_ping(h, token)?) } catch { e => .Err(e) }) } }
 
 @export("tcb_client_disco_ping")
-pub fn c_client_disco_ping(h: u64, token: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live, Thread } { answer(mut out, try { .Ok(client_disco_ping(h, token)?) } catch { e => .Err(e) }) } }
+pub fn c_client_disco_ping(h: u64, token: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live, ThreadC, InC.Thread } { answer(mut out, try { .Ok(client_disco_ping(h, token)?) } catch { e => .Err(e) }) } }
 
 @export("tcb_server_allow_client")
 pub fn c_server_allow_client(h: u64, token: u64, key_text: [u8], mut out: [u64]) -> i32 { provide { std.sys.Clock.Live } { answer(mut out, try { .Ok(server_allow(h, token, text_of(key_text)?)?) } catch { e => .Err(e) }) } }
@@ -581,11 +581,11 @@ pub fn work(h: u64) {
     let .Some(v) = std.hot.try_box_into_inner<Handle>(h) else { return }
     match move v {
         .Peer { p, .. } => {
-            provide { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.Dns.Live, std.sys.TlsRoots.Live, std.sys.SystemEnv, std.sys.SystemFs, Judge, Kept } { serve(p) }
+            provide { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.Dns.Live, std.sys.TlsRoots.Live, std.sys.SystemEnv, std.sys.SystemFs, JudgeC, InC.Judge, KeptC, InC.Kept } { serve(p) }
             drop_peer(move p)
         },
         .Errand { b, i } => {
-            provide { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.Dns.Live, std.sys.TlsRoots.Live, std.sys.SystemEnv, std.sys.SystemFs, Judge, Kept } { run_errand(b, i) }
+            provide { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.Dns.Live, std.sys.TlsRoots.Live, std.sys.SystemEnv, std.sys.SystemFs, JudgeC, InC.Judge, KeptC, InC.Kept } { run_errand(b, i) }
             drop_board(move b)
         },
         other => end(move other),
