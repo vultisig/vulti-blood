@@ -8,6 +8,37 @@ const BODY: str = "first line\nsecond line of the made-up letter\n"
 fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
 fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
 
+/// The person in front of the panels, in memory (app.filer.Drawer): what they choose lies in
+/// `files/`, and what is saved goes there. An answer lies in the store until it is taken.
+layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host.Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 {
+        match move job {
+            .Open { most, .. } => 10 + most
+            .Save { name, bytes } => {
+                let b = move bytes
+                defer b.zeroize()
+                match provide { app.filer.Drawer(files) } { app.device.Panels.save_as(name, b) } { .File { .. } => 2, .Cancelled => 3, .Failed => 0 }
+            }
+            j => { app.host.spent(move j); 0 }
+        }
+    }
+    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> {
+        if ticket == 2 { return .Some(.Saved { path: "" }) }
+        if ticket == 3 { return .Some(.Cancelled) }
+        match move provide { app.filer.Drawer(files) } { app.device.Panels.choose("file", ticket - 10) } {
+            .File { file } => { let f = move file; .Some(.File { path: "/made/up/${f.name}", bytes: move f.bytes }) }
+            .Cancelled => .Some(.Cancelled)
+            .TooLarge => .Some(.TooLarge { path: "" })
+            .Unread => .Some(.Failed)
+        }
+    }
+    fn leave(_ticket: u64) { }
+    fn now(ask: app.host.Now) -> app.host.Said {
+        let .Site { url } = ask else { return .No }
+        if std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { let no = f.get("panel/broken").is_some(); f.set("asked/site", std.bytes.of_str(url)); no }) { .No } else { .Yes }
+    }
+}
+
 /// The next file the panel gives.
 fn lay(name: str, body: [u8]) needs { app.device.Disk } { assert app.device.Disk.write("panel/file", std.bytes.of_str(name)) && app.device.Disk.write("files/$name", body) }
 
@@ -23,7 +54,7 @@ const MOST: u64 = 16 * 1024 * 1024
 test "files: added from the panel into the folder that is open, sealed in the store, with its first lines on its page" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.filer.Drawer(b.files), app.device.Fixed(T0 + 100) } {
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         assert w.press("Files") == ""
         w.send(.Items { msg: .Folder { path: "Taxes" } })
@@ -64,7 +95,7 @@ test "files: added from the panel into the folder that is open, sealed in the st
 test "files: one byte over 16 MB is refused and says so, 16 MB is taken; one that cannot be read says so too" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.filer.Drawer(b.files), app.device.Fixed(T0 + 100) } {
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         assert w.press("Files") == ""
         let big: Vec<u8> = Vec.filled(MOST + 1, 7)
@@ -92,7 +123,7 @@ test "files: one byte over 16 MB is refused and says so, 16 MB is taken; one tha
 test "files: Export writes what was added, byte for byte, under a safe name; closed or refused, nothing is lost" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.filer.Drawer(b.files), app.device.Fixed(T0 + 100) } {
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         let body: Vec<u8> = []
         for i in 0..70000 { body.push((i * 7 % 251).to_u8()) }
@@ -134,7 +165,7 @@ test "files: Export writes what was added, byte for byte, under a safe name; clo
 test "files: one that is not on this device says so, offers nothing, and does once it is here" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.filer.Drawer(b.files), app.device.Fixed(T0 + 100) } {
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         w.send(.Open { id: "0b0b0b02" })
         w.settle()
@@ -154,7 +185,7 @@ test "files: one that is not on this device says so, offers nothing, and does on
 test "files: an edit changes the label and the notes alone; a delete asks by its label, and its blob goes from the store" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.filer.Drawer(b.files), app.device.Fixed(T0 + 100) } {
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         lay("one.txt", std.bytes.of_str(BODY))
         w.send(.Items { msg: .PickFile })
@@ -194,10 +225,27 @@ layer Only(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move yes: s
     fn names(folder: str) -> Vec<str> { ["x"] }
 }
 
+test "Change password on site opens that site's address, and says so when nothing opens" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.send(.Open { id: app.items_tests.id_of(w.s, "weak.example") })
+        w.settle()
+        assert w.press("Change password on site") == ""
+        w.settle()
+        assert std.text.from_utf8_lossy(app.device.Disk.read("asked/site") ?? []) == "https://weak.example/" && w.s.error.is_empty()
+        assert app.device.Disk.write("panel/broken", [1]) && w.press("Change password on site") == ""
+        w.settle()
+        assert !w.s.error.is_empty()
+        w.s.close()
+    }
+}
+
 test "files: a full disk, for the blob or for the vault: it is said, the form keeps all of it, and no blob is left" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.filer.Drawer(b.files), app.device.Fixed(T0 + 100) } {
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         for part in ["none", "blobs/"] {
             let w = app.items_tests.opened()?
             lay("one.txt", std.bytes.of_str(BODY))
@@ -224,7 +272,7 @@ test "files: a full disk, for the blob or for the vault: it is said, the form ke
 test "files: Cancel or Lock while it is sealed: the form is gone, and no file's bytes stay" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.filer.Drawer(b.files), app.device.Fixed(T0 + 100) } {
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         lay("one.txt", std.bytes.of_str(BODY))
         w.send(.Items { msg: .PickFile })
@@ -252,7 +300,7 @@ test "files: Cancel or Lock while it is sealed: the form is gone, and no file's 
 test "files: the page and the form at every size: nothing over the edge, the preview in its section" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.filer.Drawer(b.files), app.device.Fixed(T0 + 100) } {
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         for (ww, hh) in app.walk.SIZES {
             let w = app.items_tests.opened()?
             w.resize(ww, hh)
@@ -278,7 +326,7 @@ test "files: the page and the form at every size: nothing over the edge, the pre
 test "none of the files' messages is a trap: with no vault, on the list, on a page that is no file" {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.filer.Drawer(b.files), app.device.Fixed(T0 + 100) } {
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         for n in 0..4 {
             let w = app.items_tests.opened()?
             lay("one.txt", [0xFF, 0xC0, 10, 0xE2])

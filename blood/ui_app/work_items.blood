@@ -301,7 +301,7 @@ pub fn site_url(e: vault.entry.Entry) -> Option<str> {
     mac.wire.put_optional(mut u, e.login_url)
     let b = try { app.call.answer(1024, |mut out| mac.imports.vb_mac_open_site_url(e.host, u, mut out))? } catch { _ => return .None }
     let i = mac.wire.In.new(b)
-    i.optional_text()?
+    i.text()
 }
 
 /// After the vault, the search or the folder changed: what the explorer shows, and which

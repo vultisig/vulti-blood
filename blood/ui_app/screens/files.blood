@@ -82,24 +82,34 @@ fn file_peek(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, c: app.look.In
 
 // ------------------------------------------------------------- what they do
 
-/// The panel for a file to add (`AppModel.pickedFile`), and its form.
-fn pick_file(mut s: App) needs { app.device.Panels } fails { app.call.Fault } {
-    if !s.open.there() || s.items.busy { return }
-    match move app.device.Panels.choose("file", blob.MAX_FILE) {
-        .Cancelled => (),
-        .TooLarge => fail app.call.Fault { tag: app.call.OTHER, why: s.t("Too large. 16 MB at most") },
-        .Unread => fail app.sharing.unwritten(),
-        .File { file } => {
-            let f = file
+/// The panel for a file to add (`AppModel.pickedFile`). One at a time.
+fn pick_file(mut s: App) {
+    if !s.open.there() || s.items.busy || s.items.picking { return }
+    s.items.picking = true
+    s.ask(.Vault, .Open { ask: ui_shell.panel.Ask {}, most: blob.MAX_FILE }, .Items { wanted: .File })
+}
+
+/// What the panel gave, and its form.
+fn file_picked(mut s: App, move a: ui_shell.jobs.Answer) fails { app.call.Fault } {
+    s.items.picking = false
+    match move a {
+        .File { path, bytes } => {
+            let name = app.filer.last(path)
             s.close_form()
-            s.items.picked = f.name.clone()
-            s.items.picked_size = f.bytes.len()
-            s.items.draft = move f.bytes
-            s.items.name.set(app.b.default_label(f.name))
+            s.items.picked = name.clone()
+            s.items.picked_size = bytes.len()
+            s.items.draft = move bytes
+            s.items.name.set(app.b.default_label(name))
             s.sheet = .Items { sheet: .File { id: "" } }
         }
+        .Cancelled => (),
+        .TooLarge { .. } => fail app.call.Fault { tag: app.call.OTHER, why: s.t("Too large. 16 MB at most") },
+        x => { app.host.wipe(move x); fail failed() }
     }
 }
+
+/// "Failed": the system could not, and says no more.
+fn failed() -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: "" } }
 
 fn edit_file(mut s: App) {
     let .Some(i) = s.file_page() else { return }
@@ -188,6 +198,15 @@ fn export_file(mut s: App) {
     s.items.busy = true
     s.error = ""
     let _ = s.start(.Vault, .Items { job: .ExportFile { file: move g } })
+}
+
+/// Export's file is opened: where to is asked. Nothing else is opened until the panel is gone.
+fn save_out(mut s: App, move name: str, move data: Vec<u8>) { s.ask(.Vault, .Save { name, bytes: move data }, .Items { wanted: .Saved }) }
+
+/// It is saved, or the panel was closed, of which nothing is said; or it could not be written.
+fn file_out(mut s: App, move a: ui_shell.jobs.Answer) fails { app.call.Fault } {
+    s.items.busy = false
+    match move a { .Saved { .. } | .Cancelled => (), x => { app.host.wipe(move x); fail failed() } }
 }
 
 /// The page was left: what was read of the file goes.

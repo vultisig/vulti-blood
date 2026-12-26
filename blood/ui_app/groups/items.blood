@@ -95,7 +95,6 @@ pub enum Do {
     Delete { id: str }
     OpenSite { id: str }
     CopyLines { id: str, key: str }
-    PickFile
     SaveFile { id: str }
     LookAtFile
 }
@@ -142,6 +141,8 @@ pub struct State {
     draft: Vec<u8> = []
     picked: str = ""
     picked_size: u64 = 0
+    /// The panel for a file is open.
+    picking: bool = false
     /// A file is being sealed, or opened to be saved.
     busy: bool = false
     /// The blob of the file whose page is on, when this device holds it.
@@ -184,7 +185,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
             c.after(std.time.Duration { ns: 2000000000 }, .CopiedOver { n: s.copies })
             s.todo.push(.Items { work: .CopyLines { id, key } })
         }
-        .PickFile => { s.menu = 0; s.todo.push(.Items { work: .PickFile }) }
+        .PickFile => { s.menu = 0; app.pick_file(mut s) }
         .EditFile => app.edit_file(mut s),
         // STAND-IN: Quick Look is the shell's (show.blood), which is not joined yet; until then this says what is so.
         .OpenFile => if s.file_page().is_some() { s.items.no_preview = true },
@@ -200,8 +201,11 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .Place { id, folder } => app.place(mut s, id, folder)?,
         .Retire { id } => app.retire(mut s, id)?,
         .Delete { id } => { s.open.delete(id, s.now)?; s.fill() }
-        // STAND-IN: opening a link is the `system` session's; nothing opens until it is joined.
-        .OpenSite { id: _ } => (),
+        .OpenSite { id } => {
+            let .Some(i) = s.entry(id) else { return }
+            let .Some(url) = app.site_url(s.open.contents.entries[i]) else { return }
+            if !app.host.Host.now(.Site { url }).yes() { fail app.failed() }
+        }
         // STAND-IN: the toolkit's guarded copy takes 1,024 bytes and drops line breaks, which
         // breaks a key. Until it takes lines, such a value goes by the old service, as a secret.
         .CopyLines { id, key } => {
@@ -210,7 +214,6 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
             defer std.text.zeroize(mut t)
             app.device.Board.copy(t, true)
         }
-        .PickFile => app.pick_file(mut s)?,
         .SaveFile { id } => app.file_edited(mut s, id)?,
         .LookAtFile => app.look_at_file(mut s),
     }
@@ -265,10 +268,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
             if s.items.peek_of == blob { std.text.zeroize(mut s.items.peek); s.items.peek = t } else { std.text.zeroize(mut t) }
         }
         .FileOut { name, data } => {
-            let d = move data
-            defer d.zeroize()
-            s.items.busy = false
-            if app.device.Panels.save_as(name, d) is .Failed { fail app.sharing.unwritten() }
+            app.save_out(mut s, move name, move data)
         }
         .NotOut { fault } => { s.items.busy = false; fail fault }
     }
@@ -340,9 +340,15 @@ pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink
 pub fn draw_screen(_s: app.App, mut _v: ui.View<app.Msg>, _t: Screen, _c: app.look.Ink) { }
 
 /// What the group asked the system for (`App.ask`), so that the answer finds its way.
-pub enum Wanted { Nothing }
+pub enum Wanted {
+    Nothing
+    /// A file to add.
+    File
+    /// Export's panel.
+    Saved
+}
 
 /// The answer to it. Its bytes are this function's to wipe.
-pub fn heard(mut _s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    match move w { .Nothing => app.host.wipe(move a) }
+pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    match w { .Nothing => app.host.wipe(move a), .File => app.file_picked(mut s, move a)?, .Saved => app.file_out(mut s, move a)? }
 }

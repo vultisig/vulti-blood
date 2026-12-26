@@ -27,8 +27,8 @@ items: an old name stays~app/work_items.blood~s/ else { "" }$/ else { it.title.c
 items: a reader is told the network's code~app/screens/items.blood~s/text, s.t("Vulti code")/text, text/~an edit keeps
 items: the code is wider than a small window~app/screens/items.blood~s/let wide = s.wide(380.0)/let wide: f32 = 480.0/~an edit keeps
 items: a key goes through the secret block~app/work_items.blood~s/if at >= TYPED || !k.fields\[f\].multiline { continue }/if at < TYPED { continue }/~a key of several lines
-files: too long is taken~app/screens/files.blood~s/choose("file", blob.MAX_FILE)/choose("file", blob.MAX_FILE + 1)/~files: one byte over
-files: nothing is said of one too long~app/screens/files.blood~s/        .TooLarge => fail .*/        .TooLarge => (),/~files: one byte over
+files: too long is taken~app/screens/files.blood~s/most: blob.MAX_FILE/most: blob.MAX_FILE + 1/~files: one byte over
+files: nothing is said of one too long~app/screens/files.blood~s/        .TooLarge { .. } => fail .*/        .TooLarge { .. } => (),/~files: one byte over
 files: Cancel keeps the picked file~app/groups/items.blood~s/^    s.items.draft = \[\]$//;s/^    s.items.draft.zeroize()$//~files: one byte over
 files: a deleted file's blob stays~app/core/session.blood~/for g in o.contents.gone_blobs/d~files: an edit changes the label
 files: an edit loses the key~app/screens/files.blood~s/    e.file = .Some(g)/    g.key = ""; e.file = .Some(g)/~files: an edit changes the label
@@ -43,3 +43,5 @@ files: here when it is not~app/core/blobs.blood~s/is_id(id) \&\& app.device.Disk
 files: the preview is as tall as its text~app/screens/files.blood~s/app.b.PEEK_LINES + 1)/99)/~files: the page and the form
 files: a reader is told the text~app/screens/files.blood~/app.look.say(mut v, "t", lines\[n\]/{n;d}~files: added from the panel
 files: pressed twice, saved twice~app/work_items.blood~s/.File { .. } => !s.items.busy \&\& /.File { .. } => /~files: Cancel or Lock
+files: the site is not opened~app/groups/items.blood~s/if !app.host.Host.now(.Site { url }).yes() { fail app.failed() }/let _ = url/~Change password on site opens
+files: a refused Save stays busy~app/screens/files.blood~/^fn file_out/,/^}/s/    s.items.busy = false//~files: Export writes
