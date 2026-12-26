@@ -25,7 +25,7 @@
 | | |
 |---|---|
 | Our tests | 47 of 47: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 14, `tests/files_tests.blood` 11, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 6 |
-| All fast tests of the app | 138 of 138, on the toolkit at `8a542c6b` (the pin of `workspace.sh`) |
+| All fast tests of the app | 149 of 150 on main at c4c94aca, toolkit `12810856`. The one that fails is `a11y_tests` part 5 ("a login to edit, generated"); it fails the same way on the commit before ours |
 | Broken copies, `tests/items_broken.sh` | 64 of 64 caught: 53 just before the pictures were added, and then the 9 of the pictures and 2 old ones that had stopped doing their work after a change of the forms |
 | `words.py` | none of ours is in no table |
 
