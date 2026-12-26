@@ -1,0 +1,176 @@
+// The browser's requests, done: `AppModel.browserGet` and its neighbours (apple/Mac/BrowserService.swift 243 to 441).
+// First what waits for the person, on a job's thread: `Look`. Then what the open vault has to do with it, on the app's.
+//
+// Not here yet: a save, an edit or a code while the vault is locked, which needs the inbox of locked saves; a half of a
+// code sent to the vault's other devices; an owner's code asked for. Each says so in `LOCKED_LATER`'s place.
+namespace app.browse
+
+/// STAND-IN: the inbox of locked saves is not in the app yet.
+pub const LOCKED_LATER: str = "Unlock Vulti first"
+
+/// A user check, and what the locked store has after it. It has copies, never the state.
+pub struct Look { what: What, query: str, reason: str }
+/// `Site`: the logins of one site, for its page. `Any`: what the popup's search finds. `Ask`: the check alone.
+@derive(Copy, Eq) pub enum What { Site, Any, Ask }
+
+/// SECRET.
+pub struct Seen { logins: Vec<app.browser.Login> = [], found: Vec<app.browser.Found> = [], yes: bool = false }
+
+pub fn Seen.wipe(mut s: Seen) {
+    for l in mut s.logins { l.wipe() }
+    for f in mut s.found { std.text.zeroize(mut f.password) }
+    s = Seen {}
+}
+
+/// On a job's thread: the person is asked here.
+pub fn look(l: Look) -> Seen needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    if !app.device.Keys.person(l.reason) { return Seen {} }
+    let s = Seen { yes: true }
+    match l.what {
+        .Ask => ()
+        .Site => s.logins = logins(l.query)?
+        .Any => {
+            let all = app.quick.find(l.query)?
+            defer app.quick.wipe(mut all)
+            // Logins alone: no file, card or item, and never a code.
+            for f in all { if f.file.is_none() && f.kind.is_empty() { s.found.push(app.browser.Found { site: f.site.clone(), username: f.username.clone(), password: f.password.clone() }) } }
+        }
+    }
+    s
+}
+
+/// `QuickStore.get` of one site: its logins and those that have it as an alternate site; Recent first.
+fn logins(host: str) -> Vec<app.browser.Login> needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    let .Some(b) = app.device.Disk.read(app.quick.STORE) else { return [] }
+    let store = app.call.made(|mut out| mac.quick.vb_mac_quick_store_from_bytes(b, mut out))?
+    defer app.call.end(store)
+    let p = app.call.checked(256, |mut out| mac.quick.vb_mac_quick_store_get_begin(host, mut out))?
+    let a = app.quick.answers(p.view_of()[1..])?
+    defer a.zeroize()
+    let r = app.call.checked(16384, |mut out| mac.quick.vb_mac_quick_store_get_finish(store, host, a, mut out))?
+    defer r.zeroize()
+    let i = mac.wire.In.new(r.view_of()[1..])
+    let n = i.count(20) ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "logins" } }
+    let (recent, rest): (Vec<app.browser.Login>, Vec<app.browser.Login>) = ([], [])
+    for _ in 0..n {
+        let l = login(mut i) ?? {
+            for x in mut recent { x.wipe() }
+            for x in mut rest { x.wipe() }
+            fail app.call.Fault { tag: app.call.BROKEN, why: "logins" }
+        }
+        // A passkey is not for a password's field.
+        if l.1 { let x = l.0; x.wipe(); continue }
+        if l.0.recent { recent.push(l.0) } else { rest.push(l.0) }
+    }
+    for l in move rest { recent.push(l) }
+    recent
+}
+
+/// A login of the store, and whether it is a passkey.
+fn login(mut i: mac.wire.In) -> Option<(app.browser.Login, bool)> {
+    let l = app.browser.Login { username: i.secret()?, password: i.secret()? }
+    if i.flag()? {
+        let t = i.totp()?
+        l.owner_code = t.secret.is_empty() && t.alone
+        l.totp = .Some(t)
+    }
+    let notes = i.secret()?
+    std.text.zeroize(mut notes)
+    let key = i.flag()?
+    if key { let k = i.passkey()?; k.private_key.zeroize() }
+    l.recent = i.flag()?
+    l.home = i.text()?
+    .Some((l, key))
+}
+
+/// The site a lookup is under, or none for what is no site (`Sites.lookupHost`).
+pub fn site(host: str) -> Option<str> { provide { mac.files.List } { sites.lookup(host) } }
+
+/// `AppModel.wholeCodes`: a half of a code swapped for the open vault's whole one of the same login, which is what Show
+/// code would show there. No half goes out.
+pub fn whole_codes(mut all: Vec<app.browser.Login>, host: str, entries: [vault.entry.Entry]) {
+    let page = site(host) ?? host.clone()
+    for l in mut all {
+        let half = if l.totp is .Some(t) { t.piece != 0 && !t.fixed } else { false }
+        if !half { continue }
+        let own = if l.home.is_empty() { page.clone() } else { l.home.clone() }
+        for e in entries {
+            if e.deleted || e.retired_at != 0 || e.username != l.username { continue }
+            if (provide { mac.files.List } { sites.rules.site_of_login(sites.clean(e.host)) } ?? "") != own { continue }
+            if e.totp is .Some(t) {
+                if t.piece == 0 && !t.secret.is_empty() {
+                    if std.mem.replace(mut l.totp, .Some(t.clone())) is .Some(old) { let x = old; std.text.zeroize(mut x.secret) }
+                }
+            }
+            break
+        }
+    }
+}
+
+// ------------------------------------------------------------- the generator
+
+/// The forms' own options for Generate, which the popup changes too.
+pub struct Kept { words: u64 = 3, digits: bool = true, special: bool = true }
+
+const LONGEST_WORD: u64 = 8
+const LOWER: str = "abcdefghijkmnopqrstuvwxyz"
+const UPPER: str = "ABCDEFGHJKLMNPQRSTUVWXYZ"
+const DIGITS: str = "23456789"
+const SPECIAL: str = "!@#$%^&*-_=+?"
+
+/// A password in the style, no longer than the site takes (`AgentPasswordStyle.fitted`): in words when every password
+/// of the style fits, else that many random characters. Never "another, until one is short enough": that would pick the
+/// short words more often.
+pub fn generate(mut kept: Kept, style: app.browser.Style) -> Option<app.browser.Made> needs { key_shares.Vc, std.sys.Random } {
+    if style.words is .Some(w) { kept.words = std.num.clamp(w, 2, 5) }
+    if style.digits is .Some(d) { kept.digits = d }
+    if style.special is .Some(x) { kept.special = x }
+    let longest = kept.words * LONGEST_WORD + (if kept.digits { 3 } else { 0 }) + (if kept.special { 1 } else { 0 })
+    let limit = std.num.clamp(style.most ?? 64, 8, 64)
+    let p = if style.most.is_none() || longest <= limit { words(kept)? } else { characters(limit, kept.special, kept.digits)? }
+    .Some(app.browser.Made { password: p, words: kept.words, digits: kept.digits, special: kept.special })
+}
+
+fn words(k: Kept) -> Option<str> needs { std.sys.Random } {
+    let b = try { app.call.checked(256, |mut out| mac.vb_mac_generate_password(k.words, if k.digits { 1 } else { 0 }, if k.special { 1 } else { 0 }, mut out))? } catch { _ => return .None }
+    defer b.zeroize()
+    let i = mac.wire.In.new(b.view_of()[1..])
+    i.secret()
+}
+
+/// `n` random characters, at least one of each kind asked for, each such text as likely as any other.
+pub fn characters(n: u64, special: bool, digits: bool) -> Option<str> needs { key_shares.Vc } {
+    let sets: Vec<str> = [UPPER, LOWER]
+    if digits { sets.push(DIGITS.clone()) }
+    if special { sets.push(SPECIAL.clone()) }
+    drawn(n, sets)
+}
+
+pub fn drawn(n: u64, sets: Vec<str>) -> Option<str> needs { key_shares.Vc } {
+    let all = std.text.join(sets, "")
+    if all.is_empty() || n < sets.len() { return .None }
+    let b = std.bytes.Bytes.with_capacity(n + 1)
+    loop {
+        b.truncate_zeroize(0)
+        for _ in 0..n { b.push_byte(all.byte(below(all.len())?)) }
+        let good = true
+        for t in sets {
+            let has = false
+            for i in 0..n { for k in 0..t.len() { if b.byte(i) == t.byte(k) { has = true } } }
+            if !has { good = false }
+        }
+        if good { return try { .Some(b.into_str()?) } catch { std.Malformed { .. } => .None } }
+    }
+}
+
+/// 0 up to `n`, without bias.
+fn below(n: u64) -> Option<u64> needs { key_shares.Vc } {
+    let most: u64 = 4294967295
+    let limit = most - most % n
+    loop {
+        let b: [u8; 4] = [0; 4]
+        try { key_shares.fill_bytes(mut b)? } catch { _ => return .None }
+        let x = std.bytes.load_u32_le(b, 0).to_u64()
+        if x < limit { return .Some(x % n) }
+    }
+}

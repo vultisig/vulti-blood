@@ -398,7 +398,7 @@ pub fn reply(move a: Answer) -> std.bytes.Bytes {
                 o.raw("}")
             }
             o.raw("]")
-            for k in mut cards { std.text.zeroize(mut k.number); std.text.zeroize(mut k.cvv) }
+            wipe_cards(mut cards)
         }
         .Made { made } => {
             let g = made
@@ -506,6 +506,8 @@ pub fn cards_of(all: [vault.entry.Entry], w: app.words.Words) -> Vec<Card> {
     }
     out
 }
+
+pub fn wipe_cards(mut all: Vec<Card>) { for k in mut all { std.text.zeroize(mut k.number); std.text.zeroize(mut k.cvv) } }
 
 fn sites_digits(s: str) -> str {
     let out = std.bytes.Bytes.with_capacity(s.len() + 1)

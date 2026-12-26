@@ -1,0 +1,282 @@
+// What the helpers ask, done with the app's state: `ModelActions` and `AppModel`'s part of apple/Mac/BrowserService.swift.
+// `turn` takes the asks; one that needs the person starts a job (`app.browse.look`), and `browsed` is what follows it.
+// Every ask is answered, whatever comes between: a lock, another vault, a job that was refused.
+namespace app.system
+
+/// An ask that waits for the person: its number at the door, what it wants, and what to look up. SECRET, some of it.
+pub struct Held { n: u64, want: app.browser.Want, look: app.browse.Look }
+
+/// Puts the app's end of the doors into the state. `d` stays the caller's. False: there is no room for it.
+pub fn open_front(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>) -> bool {
+    match move std.hot.try_box_new_shared<std.sync.Shared<std.sync.Mutex<app.doors.Table>>>(move d.share()) {
+        .Ok(h) => { s.system.front = h; true }
+        .Err(back) => { std.sync.Shared.release_mutex_with<app.doors.Table>(move back) { move t => app.doors.drop_table(move t) }; false }
+    }
+}
+
+pub fn close_front(mut s: app.App) {
+    let _ = mac.held.end<std.sync.Shared<std.sync.Mutex<app.doors.Table>>>(s.system.front) { move d => std.sync.Shared.release_mutex_with<app.doors.Table>(move d) { move t => app.doors.drop_table(move t) } }
+    s.system.front = 0
+}
+
+fn next_ask(s: app.App) -> Option<app.doors.Ask> { if s.system.front == 0 { return .None }; std.hot.with_box<std.sync.Shared<std.sync.Mutex<app.doors.Table>>, Option<app.doors.Ask>>(s.system.front) { d => app.doors.take(d) } }
+
+fn give(s: app.App, n: u64, move reply: std.bytes.Bytes) {
+    let r = reply
+    if s.system.front != 0 { std.hot.with_box<std.sync.Shared<std.sync.Mutex<app.doors.Table>>, ()>(s.system.front) { d => app.doors.answer(d, n, std.mem.replace(mut r, std.bytes.Bytes.new())) } }
+    r.zeroize()
+}
+
+/// Whether a helper may ask or waits: the loop looks often then.
+pub fn waits(s: app.App) -> bool { s.system.front != 0 }
+
+/// Each turn: what the helpers asked meanwhile.
+pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Pictures, key_shares.Vc, std.sys.Random } {
+    loop {
+        let a = next_ask(s) ?? break
+        let m = a.message
+        defer m.zeroize()
+        match a.from {
+            // STAND-IN: the agent's tools are joined next.
+            .Agent => give(s, a.n, std.bytes.Bytes.new())
+            _ => match move app.browser.read(m, a.from_browser && a.from == .Browser) {
+                .Err(b) => give(s, a.n, move b)
+                .Ok(w) => begin(mut s, a.n, move w)
+            }
+        }
+    }
+    start_look(mut s)
+}
+
+fn fail_with(why: str) -> app.browser.Answer { .Failed { why: why.clone() } }
+
+/// One user check at a time: a program that speaks through the helper can ask for many, and each holds a job's thread.
+fn start_look(mut s: app.App) {
+    if s.system.looking != 0 || s.system.held.is_empty() { return }
+    let h = s.system.held[0]
+    s.system.looking = h.n
+    let _ = s.start(.App, .System { job: .Look { n: h.n, look: app.browse.Look { what: h.look.what, query: h.look.query.clone(), reason: h.look.reason.clone() } } })
+}
+
+/// `Sites.lookupHost`.
+fn site(h: str) -> Option<str> { app.browse.site(h) }
+
+/// Where the login that this page's last Get showed under `username` is saved, or the page itself (`BrowserHomes.home`).
+fn home(s: app.App, page: str, username: str) -> str {
+    let key = site(page) ?? page.clone()
+    for h in s.system.homes { if h.0 == key && h.1 == username { return h.2.clone() } }
+    page.clone()
+}
+
+/// What the vault or the store has to say before anybody is asked: an answer, or what the person is asked first.
+fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.browser.Answer> needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+    let open = s.open.there()
+    let has = s.has_main || open
+    match w {
+        .Status => .Err(.Status { locked: .Some(!open) })
+        .Query { host } => {
+            if !has { return .Err(fail_with("No vault")) }
+            let h = site(host) ?? { return .Err(.Logins { all: [], now: s.now }) }
+            .Ok(app.browse.Look { what: .Site, query: h.clone(), reason: s.words.with("Get {0}", [h]) })
+        }
+        .Find { query } => {
+            if !has { return .Err(fail_with("No vault")) }
+            let q = app.quick.query(query)
+            if q.is_empty() { return .Err(fail_with("Not a site")) }
+            .Ok(app.browse.Look { what: .Any, query: q.clone(), reason: s.words.with("Get {0}", [q]) })
+        }
+        .Save { host, .. } => {
+            if !has { return .Err(fail_with("No vault")) }
+            if s.screen != .Locked && s.screen != .Unlocked { return .Err(fail_with("Vulti is busy")) }
+            let h = site(host) ?? { return .Err(fail_with("Not a site")) }
+            if !open { return .Err(fail_with(app.browse.LOCKED_LATER)) }
+            .Ok(ask(s.words.with("Save {0}", [h])))
+        }
+        .Edit { host, before, site: to, .. } => {
+            if !s.has_main { return .Err(fail_with("No vault")) }
+            let at = home(s, host, before)
+            if !to.is_empty() {
+                if site(to).is_none() { return .Err(fail_with("Not a site")) }
+                if !open && app.browser.moved(to, at).is_some() { return .Err(fail_with("Unlock Vulti to change a login's site.")) }
+            }
+            if !open { return .Err(fail_with(app.browse.LOCKED_LATER)) }
+            if app.browser.logins_on(at, .Some(before.clone()), s.open.contents.entries).is_empty() { return .Err(fail_with("This login is no longer in the vault.")) }
+            .Ok(ask(s.words.with("Save {0}", [site(at) ?? at.clone()])))
+        }
+        .AddCode { host, username, .. } => {
+            if !s.has_main { return .Err(fail_with("No vault")) }
+            if !open { return .Err(fail_with(app.browse.LOCKED_LATER)) }
+            let at = home(s, host, username)
+            let h = site(at) ?? at.clone()
+            let names = names_on(s, at, username)
+            if names.is_empty() { return .Err(fail_with("No login for $h in Vulti. Add it first, then save its 2FA code.")) }
+            // Asked only when the usernames differ: one username twice would be asked again and again.
+            if names.len() > 1 { return .Err(.Pick { usernames: names }) }
+            .Ok(ask(s.words.with("Save {0}", [h])))
+        }
+        .Cards { host } => {
+            if !open { return .Err(fail_with("locked")) }
+            let all = app.browser.cards_of(s.open.contents.entries, s.words)
+            defer app.browser.wipe_cards(mut all)
+            if all.is_empty() { return .Err(.Cards { all: [] }) }
+            .Ok(ask(s.words.with("Fill a card on {0}", [site(host) ?? host.clone()])))
+        }
+        // Nothing of the vault goes out: nobody is asked.
+        .Generate { style } => {
+            let made = app.browse.generate(mut s.system.kept, style)
+            .Err(if made is .Some(m) { .Made { made: m } } else { fail_with("unrecognised request") })
+        }
+        .Used { host, username, on } => .Err(used(mut s, host, username, on))
+        // STAND-IN: no ask goes to an owner's devices, or to this vault's, until the transport is there.
+        .CodeAsk { .. } => .Err(fail_with("not a login whose code the owner keeps"))
+        .CodeState { .. } => .Err(fail_with("unknown ask"))
+        .AgentFill { .. } => .Err(.Fill { fill: .None })
+        .AgentFilled { .. } => .Err(.Done)
+    }
+}
+
+/// The check alone.
+fn ask(reason: str) -> app.browse.Look { app.browse.Look { what: .Ask, query: "", reason: reason.clone() } }
+
+fn begin(mut s: app.App, n: u64, move w: app.browser.Want) needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+    let want = w
+    match move weigh(mut s, want) {
+        .Err(a) => { want.wipe(); give(s, n, app.browser.reply(move a)) }
+        .Ok(look) => s.system.held.push(Held { n, want, look })
+    }
+}
+
+fn names_on(s: app.App, at: str, username: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in app.browser.logins_on(at, if username.is_empty() { .None } else { .Some(username.clone()) }, s.open.contents.entries) {
+        let u = s.open.contents.entries[i].username.clone()
+        if !out.contains(u) { out.push(u) }
+    }
+    out
+}
+
+/// The person was asked, and what the store had. The vault may have been locked or changed meanwhile: it is looked at anew.
+pub fn looked(mut s: app.App, n: u64, move seen: app.browse.Seen, why: str) needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+    let x = seen
+    defer x.wipe()
+    if s.system.looking == n { s.system.looking = 0 }
+    let at: Option<u64> = .None
+    for i in 0..s.system.held.len() { if s.system.held[i].n == n { at = .Some(i) } }
+    let .Some(i) = at else { return }
+    let h = try { s.system.held.remove(i)? } catch { std.NotFound { .. } => return }
+    defer h.want.wipe()
+    let a = if !why.is_empty() { fail_with(why) } else if !x.yes { fail_with("Cancelled") } else {
+        try { settled(mut s, h.want, mut x)? } catch { e => fail_with(if e.why.is_empty() { "Failed" } else { e.why }) }
+    }
+    give(s, n, app.browser.reply(move a))
+}
+
+fn settled(mut s: app.App, w: app.browser.Want, mut seen: app.browse.Seen) -> app.browser.Answer needs { app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let open = s.open.there()
+    match w {
+        .Query { host } => {
+            let all = std.mem.replace(mut seen.logins, [])
+            if open { app.browse.whole_codes(mut all, host, s.open.contents.entries) }
+            let key = site(host) ?? host.clone()
+            s.system.homes.retain { p => p.0 != key }
+            for l in all { if !l.home.is_empty() { s.system.homes.push((key.clone(), l.username.clone(), l.home.clone())) } }
+            .Logins { all, now: s.now }
+        }
+        .Find { .. } => .Found { all: std.mem.replace(mut seen.found, []) }
+        .Save { host, username, password, url } => {
+            if !open { return fail_with("Not saved") }
+            // The page it was saved on is the login's Site, as the Add form has it.
+            let page = login_page.normalize_login_url(url, sites.clean(host)) ?? host.clone()
+            let r = app.call.answer(4096 + 2 * password.len(), |mut out| mac.imports.vb_mac_new_login(page, username, password, "", 1, [0], page, s.now, mut out))?
+            defer r.zeroize()
+            let it = mac.wire.In.new(r)
+            let e = it.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "entry" } }
+            defer e.wipe()
+            keep(mut s, e)?
+            .Saved { locked: false, site: "" }
+        }
+        .Edit { host, before, username, password, site: to } => {
+            let from = home(s, host, before)
+            let e = one_on(s, from, before) ?? { return fail_with("This login is no longer in the vault.") }
+            defer e.wipe()
+            let x = e.clone()
+            defer x.wipe()
+            if !to.is_empty() { if app.browser.moved(to, from) is .Some(m) { x.host = m } }
+            // The page stays when it is still one of the login's site.
+            x.login_url = if e.login_url is .Some(u) { login_page.normalize_login_url(u, x.host) } else { Option<str>.None }
+            x.username = username.trim().clone()
+            std.text.zeroize(mut x.password)
+            x.password = password.clone()
+            let y = with_history(e, x, s.now)?
+            defer y.wipe()
+            keep(mut s, y)?
+            .Saved { locked: false, site: if to.is_empty() { "" } else { sites.clean(to) } }
+        }
+        .AddCode { code, host, username } => {
+            let at = home(s, host, username)
+            let e = one_on(s, at, username) ?? { return fail_with("No login for ${site(at) ?? at} in Vulti. Add it first, then save its 2FA code.") }
+            defer e.wipe()
+            let t = code.clone()
+            t.alone = if e.totp is .Some(had) { had.alone } else { false }
+            if std.mem.replace(mut e.totp, .Some(t)) is .Some(old) { let o = old; std.text.zeroize(mut o.secret) }
+            keep(mut s, e)?
+            // The app shows the login, its code on it.
+            s.path = [.Entry { id: e.id.clone() }]
+            .CodeAdded { username: e.username.clone(), locked: false, code: .Some(code.clone()), now: s.now }
+        }
+        .Cards { .. } => if open { .Cards { all: app.browser.cards_of(s.open.contents.entries, s.words) } } else { fail_with("locked") }
+        _ => fail_with("unrecognised request")
+    }
+}
+
+/// The login on a site by its username ("": any), as it is now. The caller wipes it.
+fn one_on(s: app.App, at: str, username: str) -> Option<vault.entry.Entry> {
+    if !s.open.there() { return .None }
+    let all = app.browser.logins_on(at, if username.is_empty() { .None } else { .Some(username.clone()) }, s.open.contents.entries)
+    if all.is_empty() { .None } else { .Some(s.open.contents.entries[all[0]].clone()) }
+}
+
+/// A changed password goes into the login's history (`EntryList.edited`).
+fn with_history(before: vault.entry.Entry, after: vault.entry.Entry, now: u64) -> vault.entry.Entry fails { app.call.Fault } {
+    let (a, b) = (app.session.frame(before), app.session.frame(after))
+    defer a.zeroize()
+    defer b.zeroize()
+    let r = app.call.answer(4096 + 2 * b.len(), |mut out| mac.entries.vb_mac_with_password_history(a, b, now, mut out))?
+    defer r.zeroize()
+    let i = mac.wire.In.new(r)
+    i.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "entry" } }
+}
+
+fn keep(mut s: app.App, e: vault.entry.Entry) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    s.open.save(e, s.now)?
+    s.open.note_used(e.id, s.now)
+    s.fill()
+}
+
+/// A login that was filled: noted for Recent, and the page's site joins its alternate sites when it was found for
+/// another one (`browserUsed`, `VaultOps.addAltSite`). Only the open vault: a locked one has nowhere to note it yet.
+fn used(mut s: app.App, host: str, username: str, on: str) -> app.browser.Answer needs { app.device.Disk, key_shares.Vc } {
+    if !s.open.there() { return .Used { code: "", added: false } }
+    let at = home(s, host, username)
+    let ids: Vec<str> = []
+    for i in app.browser.logins_on(at, .Some(username.clone()), s.open.contents.entries) { ids.push(s.open.contents.entries[i].id.clone()) }
+    for id in ids { s.open.note_used(id, s.now) }
+    let added = false
+    let page = if on.is_empty() { Option<str>.None } else { app.browser.site_of_page(site(on) ?? on.clone()) }
+    if page is .Some(p) {
+        for id in ids {
+            let i = s.open.at(id) ?? continue
+            let e = s.open.contents.entries[i].clone()
+            defer e.wipe()
+            let with = e.alt_hosts.clone()
+            with.push(p.clone())
+            let clean = provide { mac.files.List } { sites.rules.clean_alt_hosts(e.host, with) }
+            if clean == e.alt_hosts { continue }
+            e.alt_hosts = clean
+            let ok = try { s.open.save(e, s.now)?; true } catch { _ => false }
+            added = added || ok
+        }
+    }
+    s.fill()
+    .Used { code: "", added }
+}

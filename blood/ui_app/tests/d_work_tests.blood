@@ -1,0 +1,225 @@
+/// A helper's asks against a real vault in memory: what is answered, what is asked of the person first, and what a lock,
+/// a refusal or another ask between the two does. The door is played by the table alone (`app.doors`).
+namespace app.d_work_tests
+
+const T0: u64 = 1766700000
+const SECRET: str = "Test-1!amber lamp"
+
+/// The person at the check: what they say to each, and what they were shown.
+struct Person { says: bool, asked: Vec<str> }
+
+/// The test's keys, and the person before them.
+layer Watched(soft: view app.device.Soft, person: std.sync.Shared<std.sync.Mutex<Person>>): app.device.Keys {
+    fn person(reason: str) -> bool { person.with_mutex { mut p => p.asked.push(reason.clone()); p.says } }
+    fn ecdh(peer: [u8], mut out: [u8]) -> bool { let x = soft.shared_with(peer); defer x.zeroize(); x.len() == 32 && std.slice.copy_bytes(mut out, x) == 32 }
+    fn identity() -> Vec<u8> { soft.identity.clone() }
+    fn public() -> Vec<u8> { soft.public.clone() }
+    fn identity_key() -> Vec<u8> { [] }
+    fn sign(message: [u8]) -> Vec<u8> { soft.signed(message) }
+    fn seed() -> Vec<u8> { soft.seed.clone() }
+}
+
+fn lay(d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, message: str) -> u64 { app.doors.lay(d, .Browser, true, std.bytes.Bytes.from_vec(std.bytes.of_str(message))) }
+
+/// The answer to `n`, or "-" while there is none.
+fn said(d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, n: u64) -> str {
+    let b = app.doors.answer_of(d, n) ?? { return "-" }
+    std.text.from_utf8_lossy(b)
+}
+
+/// The next job of this group's, taken out: a test runs it when it likes.
+fn job(mut s: app.App) -> Option<app.system.Job> {
+    let all = std.mem.replace(mut s.jobs, [])
+    let found: Option<app.system.Job> = .None
+    for j in move all {
+        let (_, k) = move j
+        if move k is .System { job } { found = .Some(move job) }
+    }
+    found
+}
+
+/// Runs what waits, to its answer.
+fn go_on(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device.Pictures, app.device.Board, app.device.Panels, app.device.Now, app.link.Link, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    for _ in 0..8 {
+        app.system.turn(mut s)
+        let .Some(j) = move job(mut s) else { return }
+        app.system.land(mut s, move app.system.run(move j)?)?
+    }
+}
+
+/// An open vault with four logins and a card, its quick store written, and the doors' table before it.
+fn opened() -> app.App needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let s = app.App.new(app.words.Words.english())
+    s.now = T0 + 100
+    let f = app.stored.find("blood test one")?
+    s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
+    app.commit(mut s)?
+    let all: Vec<vault.entry.Entry> = []
+    all.push(app.core_tests.login("bank.com", "ada", SECRET, "note", T0 + 1)?)
+    all.push(app.core_tests.login("bank.com", "bob", "other pass 99", "", T0 + 2)?)
+    all.push(app.core_tests.login("shop.example", "ada", "shop pass 1", "", T0 + 3)?)
+    let away = app.core_tests.login("elsewhere.example", "eve", "eve pass 1", "", T0 + 3)?
+    away.alt_hosts = ["shop.example"]
+    all.push(away)
+    let card = vault.entry.Entry { id: "00c0ffee", created_at: T0, updated_at: T0 + 3 }
+    let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
+    fields.insert("cardholder", "A Test")
+    fields.insert("number", "4111 1111 1111 1111")
+    fields.insert("cvv", "123")
+    fields.insert("pin", "0000")
+    card.item = .Some(vault.entry.Item { kind: "card", title: "Test card", fields, folder: "" })
+    all.push(card)
+    s.open.save_all(all, T0 + 5)?
+    s.memo = app.quick.memo(s.open.unlocked)?
+    let w = app.quick.work_of(s.open, s.memo)
+    defer w.wipe()
+    app.quick.rebuild(w)?
+    s.quick_of = s.open.version
+    s.fill()
+    s.screen = .Unlocked
+    s
+}
+
+@derive(Copy, Eq) enum Scene { Reads, Refused, Writes, Locked, One }
+
+/// A scene with an open vault, the doors' table and the person at the check.
+fn play(which: Scene) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    let person = std.sync.Shared.new_mutex<Person>(Person { says: true, asked: [] })
+    defer std.sync.Shared.release_mutex<Person>(move person)
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+    defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    let wire = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+    provide { app.Inline(waiting), app.device.Memory(files), Watched(k, person), app.device.Scrap(paper), app.link.Wire(wire, "Mac"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let s = opened()?
+        let d = app.doors.desk()
+        assert app.system.open_front(mut s, d)
+        let done = try { match which { .Reads => reads(mut s, d, person)?, .Refused => refused(mut s, d, person)?, .Writes => writes(mut s, d, person)?, .Locked => locked(mut s, d, person)?, .One => one(mut s, d, person)? }; "" } catch { e => "${e.tag} ${e.why}" }
+        assert done == ""
+        s.close()
+        app.system.close_front(mut s)
+        app.doors.end(move d)
+    }
+}
+
+fn asked(p: std.sync.Shared<std.sync.Mutex<Person>>) -> str { p.with_mutex { mut x => let t = std.text.join(x.asked, "; "); x.asked = []; t } }
+
+fn ask(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, m: str) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { let n = lay(d, m); go_on(mut s)?; said(d, n) }
+
+fn reads(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, person: std.sync.Shared<std.sync.Mutex<Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let t = ask(mut s, d, r#"{"type":"query","host":"www.shop.example"}"#)?
+    // Its own login, and one that has the page as an alternate site, which says where it is saved.
+    assert t.contains(r#""username":"ada","password":"shop pass 1""#) && t.contains(r#""username":"eve","password":"eve pass 1","site":"elsewhere.example""#)
+    assert asked(person) == "Get shop.example"
+    // A site of nobody's is an answer after a check too: the store does not tell before.
+    assert ask(mut s, d, r#"{"type":"query","host":"none.example"}"#)? == r#"{"ok":true,"credentials":[]}"# && asked(person) == "Get none.example"
+    // What is no site asks nobody.
+    assert ask(mut s, d, r#"{"type":"query","host":"a b"}"#)? == r#"{"ok":true,"credentials":[]}"# && asked(person) == ""
+    let f = ask(mut s, d, r#"{"type":"find","query":"shop"}"#)?
+    assert f.contains(r#""site":"shop.example","username":"ada""#) && !f.contains("Test card") && asked(person) == "Get shop"
+    // Cards: never the PIN.
+    let c = ask(mut s, d, r#"{"type":"cards","host":"shop.example"}"#)?
+    assert c == r#"{"ok":true,"cards":[{"title":"Test card","holder":"A Test","number":"4111111111111111","expiry":"","cvv":"123"}]}"# && asked(person) == "Fill a card on shop.example"
+    assert ask(mut s, d, r#"{"type":"status"}"#)? == r#"{"ok":true,"locked":false}"#
+    // A new password asks nobody, and the popup's options become the kept ones.
+    let g = ask(mut s, d, r#"{"type":"generate","style":{"words":9,"digits":false}}"#)?
+    assert g.contains(r#""style":{"words":5,"digits":false,"special":true}"#) && s.system.kept.words == 5 && asked(person) == ""
+}
+
+fn refused(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, person: std.sync.Shared<std.sync.Mutex<Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    person.with_mutex { mut p => p.says = false }
+    let entries = s.open.version
+    for m in [
+        r#"{"type":"query","host":"bank.com"}"#, r#"{"type":"find","query":"bank"}"#, r#"{"type":"cards","host":"bank.com"}"#
+        r#"{"type":"save","host":"new.example","username":"u","password":"p"}"#, r#"{"type":"edit","host":"bank.com","username":"ada","password":"changed 1"}"#
+        r#"{"type":"add-code","host":"shop.example","username":"ada","text":"GEZDGNBVGY3TQOJQ"}"#
+    ] {
+        assert ask(mut s, d, m)? == r#"{"ok":false,"error":"Cancelled"}"#
+        assert !asked(person).is_empty()
+    }
+    assert s.open.version == entries
+}
+
+fn password_of(s: app.App, host: str, user: str) -> str { for e in s.open.contents.entries { if e.host == host && e.username == user { return e.password.clone() } }; "-" }
+
+fn writes(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, person: std.sync.Shared<std.sync.Mutex<Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    assert ask(mut s, d, r#"{"type":"save","host":"new.example","username":"neo","password":"new pass 1","url":"https://new.example/in?session=secret"}"#)? == r#"{"ok":true,"locked":false}"#
+    assert password_of(s, "new.example", "neo") == "new pass 1" && asked(person) == "Save new.example"
+    assert ask(mut s, d, r#"{"type":"edit","host":"bank.com","username":"ada","new_username":"ada2","password":"changed 1"}"#)? == r#"{"ok":true,"locked":false}"#
+    assert password_of(s, "bank.com", "ada2") == "changed 1" && password_of(s, "bank.com", "ada") == "-" && password_of(s, "bank.com", "bob") == "other pass 99"
+    for e in s.open.contents.entries { if e.username == "ada2" { assert e.notes == "note" && e.password_history.len() == 1 && e.password_history[0].password == SECRET } }
+    // To another site: said back as it is kept.
+    assert ask(mut s, d, r#"{"type":"edit","host":"bank.com","username":"bob","password":"other pass 99","new_host":"https://my.bank.com/x"}"#)? == r#"{"ok":true,"locked":false,"site":"my.bank.com"}"#
+    assert password_of(s, "my.bank.com", "bob") == "other pass 99"
+    let _ = asked(person)
+    // Nobody is asked for a login that is not there, nor when it is not clear which one is meant.
+    assert ask(mut s, d, r#"{"type":"edit","host":"bank.com","username":"nobody","password":"x"}"#)?.contains("no longer in the vault")
+    assert ask(mut s, d, r#"{"type":"add-code","host":"bank.com","text":"GEZDGNBVGY3TQOJQ"}"#)? == r#"{"ok":false,"error":"pick","usernames":["ada2","bob"]}"#
+    assert ask(mut s, d, r#"{"type":"add-code","host":"none.example","text":"GEZDGNBVGY3TQOJQ"}"#)?.contains("No login for none.example in Vulti")
+    assert asked(person) == ""
+    let k = ask(mut s, d, r#"{"type":"add-code","host":"shop.example","text":"GEZDGNBVGY3TQOJQ"}"#)?
+    assert k.contains(r#""ok":true,"locked":false,"username":"ada","totp":{"code":""#) && s.path.len() == 1
+    // Found by the search and filled on another page: that page's site joins the login's.
+    assert ask(mut s, d, r#"{"type":"used","host":"new.example","username":"neo","on":"www.other.example"}"#)? == r#"{"ok":true,"added":true}"#
+    assert ask(mut s, d, r#"{"type":"used","host":"new.example","username":"neo","on":"other.example"}"#)? == r#"{"ok":true}"#
+    for e in s.open.contents.entries { if e.username == "neo" { assert e.alt_hosts == ["other.example"] && (e.login_url ?? "") == "https://new.example/in" } }
+}
+
+/// The lock comes while the person is being asked, and before.
+fn locked(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, person: std.sync.Shared<std.sync.Mutex<Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let save = lay(d, r#"{"type":"save","host":"new.example","username":"u","password":"p"}"#)
+    app.system.turn(mut s)
+    let first = move job(mut s)
+    s.close()
+    s.rest()
+    if move first is .Some(j) { app.system.land(mut s, move app.system.run(move j)?)? } else { assert false }
+    assert said(d, save) == r#"{"ok":false,"error":"Not saved"}"# && !s.open.there()
+    let _ = asked(person)
+    s.has_main = true
+    // Locked, a Get goes on; a card is on no device then, and nobody is asked for one.
+    assert ask(mut s, d, r#"{"type":"query","host":"shop.example"}"#)?.contains("shop pass 1") && asked(person) == "Get shop.example"
+    assert ask(mut s, d, r#"{"type":"cards","host":"shop.example"}"#)? == r#"{"ok":false,"error":"locked"}"#
+    assert ask(mut s, d, r#"{"type":"status"}"#)? == r#"{"ok":true,"locked":true}"#
+    assert ask(mut s, d, r#"{"type":"edit","host":"bank.com","username":"ada","password":"x","new_host":"b.example"}"#)?.contains("Unlock Vulti to change a login's site.")
+    assert ask(mut s, d, r#"{"type":"generate"}"#)?.contains(r#""ok":true"#) && asked(person) == ""
+    s.has_main = false
+    assert ask(mut s, d, r#"{"type":"query","host":"shop.example"}"#)? == r#"{"ok":false,"error":"No vault"}"# && asked(person) == ""
+}
+
+/// Three asks at once: the person sees one check at a time, in order, and each ask has its own answer.
+fn one(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, person: std.sync.Shared<std.sync.Mutex<Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let a = lay(d, r#"{"type":"query","host":"bank.com"}"#)
+    let b = lay(d, r#"{"type":"query","host":"shop.example"}"#)
+    let c = lay(d, r#"{"type":"status"}"#)
+    app.system.turn(mut s)
+    app.system.turn(mut s)
+    assert s.jobs.len() == 1 && s.system.held.len() == 2 && said(d, a) == "-" && said(d, b) == "-"
+    // What needs no check does not wait for one.
+    assert said(d, c).contains("true")
+    let .Some(j) = move job(mut s) else { assert false; return }
+    app.system.land(mut s, move app.system.run(move j)?)?
+    assert said(d, a).contains(SECRET) && said(d, b) == "-"
+    go_on(mut s)?
+    assert said(d, b).contains("shop pass 1") && asked(person) == "Get bank.com; Get shop.example" && s.system.held.is_empty()
+}
+
+test "the popup's asks while the vault is open: each after one check, whose words name the site" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Reads)? }
+}
+test "a check that is refused gives nothing and changes nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Refused)? }
+}
+test "the popup's save, edit, 2FA code and use of a login, in the open vault" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Writes)? }
+}
+test "a lock while the person is asked: the ask is answered and nothing is written; what a locked vault gives" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Locked)? }
+}
+test "one check at a time, and an answer for each ask" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.One)? }
+}

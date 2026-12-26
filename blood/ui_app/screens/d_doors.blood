@@ -1,0 +1,97 @@
+// The helpers' connections, up to the app's own thread: `BrowserBridge` and `AgentService.start`
+// (apple/Shared/Core/BrowserBridge.swift 584 to 700, apple/Mac/AgentService.swift). This is the table between the two:
+// the sockets' thread (d_sockets.blood) lays a frame down as an `Ask`, and the app, which has the vault, answers it.
+namespace app.doors
+
+/// As Chrome's: a length in four bytes, little end first, and at most 1 MiB.
+pub const MOST: u64 = 1 << 20
+
+@derive(Copy, Eq) pub enum From { Browser, Safari, Agent }
+
+/// A frame that waits for its answer (`answer`, by its number).
+pub struct Ask { pub n: u64, pub from: From, pub from_browser: bool, pub message: std.bytes.Bytes }
+
+pub struct Table {
+    next: u64
+    asks: Vec<Ask>
+    /// Answers the sockets' thread has not fetched yet, by the ask's number.
+    done: Vec<(u64, std.bytes.Bytes)>
+    closed: bool
+    waker: Option<std.sys.Waker>
+}
+
+/// What the sockets' thread and the app share (`d` below). Everything in it is wiped as it goes. `end` it after `run`.
+pub fn desk() -> std.sync.Shared<std.sync.Mutex<Table>> { std.sync.Shared.new_mutex<Table>(Table { next: 1, asks: [], done: [], closed: false, waker: .None }) }
+
+fn blank() -> std.bytes.Bytes { std.bytes.Bytes.new() }
+
+/// The next frame that waits, if there is one: the app asks this and never waits here. Its message is the taker's to wipe.
+pub fn take(d: std.sync.Shared<std.sync.Mutex<Table>>) -> Option<Ask> {
+    d.with_mutex { mut t => if t.asks.is_empty() { Option<Ask>.None } else { try { .Some(t.asks.remove(0)?) } catch { std.NotFound { .. } => .None } } }
+}
+
+/// A frame that came: its number. The app is told at its next look.
+pub fn lay(d: std.sync.Shared<std.sync.Mutex<Table>>, from: From, from_browser: bool, move message: std.bytes.Bytes) -> u64 {
+    let m = message
+    let n = d.with_mutex { mut t =>
+        let k = t.next
+        t.next += 1
+        if !t.closed { t.asks.push(Ask { n: k, from, from_browser, message: std.mem.replace(mut m, blank()) }) }
+        k
+    }
+    m.zeroize()
+    n
+}
+
+/// The answer to `n`, once, if it is there.
+pub fn answer_of(d: std.sync.Shared<std.sync.Mutex<Table>>, n: u64) -> Option<std.bytes.Bytes> {
+    d.with_mutex { mut t =>
+        let r: Option<std.bytes.Bytes> = .None
+        for i in 0..t.done.len() {
+            if t.done[i].0 != n { continue }
+            r = .Some(std.mem.replace(mut t.done[i].1, blank()))
+            t.done.retain { x => x.0 != n }
+            break
+        }
+        move r
+    }
+}
+
+/// The reply to the ask `n`. An empty one is a reply too: an agent's notification has none.
+pub fn answer(d: std.sync.Shared<std.sync.Mutex<Table>>, n: u64, move reply: std.bytes.Bytes) {
+    let r = reply
+    d.with_mutex { mut t =>
+        if !t.closed { t.done.push((n, std.mem.replace(mut r, blank()))) }
+        if t.waker is .Some(w) { w.wake() }
+    }
+    r.zeroize()
+}
+
+/// The app quits, or its vault's owner turned this off: `run` ends, and what lies here is wiped.
+pub fn stop(d: std.sync.Shared<std.sync.Mutex<Table>>) {
+    d.with_mutex { mut t =>
+        t.closed = true
+        t.wipe()
+        if t.waker is .Some(w) { w.wake() }
+    }
+}
+
+/// After `run` has ended, with every share of it.
+pub fn end(move d: std.sync.Shared<std.sync.Mutex<Table>>) {
+    std.sync.Shared.release_mutex_with<Table>(move d) { move t => drop_table(move t) }
+}
+
+/// Whoever lets go of it last wipes it.
+pub fn drop_table(move t: Table) {
+    let x = move t
+    x.wipe()
+    let Table { waker, .. } = move x
+    if move waker is .Some(w) { w.release() }
+}
+
+fn Table.wipe(mut t: Table) {
+    for a in mut t.asks { a.message.zeroize() }
+    t.asks = []
+    for r in mut t.done { r.1.zeroize() }
+    t.done = []
+}
