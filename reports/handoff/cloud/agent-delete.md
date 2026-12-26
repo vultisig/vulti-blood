@@ -378,7 +378,21 @@ devices have. The mixed pair, a device with a released app beside an updated one
 
 ## Suites
 
-still running
+Part one, 03:17 to 05:03 UTC, one suite at a time, on `dd5e5c6`.
+
+| Suite | Result |
+|---|---|
+| `AgentRotationTest`, Rust on, alone first | 45 passed, 0 failed |
+| fmt; clippy | exit 0; exit 0 |
+| Rust, dev | **834 passed, 2 failed, 15 ignored**; the two are the known `protocol_wipes` failures of debug builds (`reports/hardening/handshake-wipe`), as on r1 and r2 |
+| convergence; native build | exit 0; exit 0 |
+| engine, Rust on | `all 1494 checks passed`, `all 107 checks passed`, `all 112 checks passed` |
+| engine, Rust off | `all 1494 checks passed`, `all 107 checks passed`, `all 112 checks passed` |
+| desktop, Rust on / off | 464 passed, 0 failed, 0 skipped / the same |
+| Android, Rust on / off, with the ONNX stand-in | 39 passed, 0 failed, 0 skipped / the same |
+| Rust, release; bindings | still running |
+
+Not run: tailcat, iroh, anything Apple.
 
 ## Kotlin differential
 
