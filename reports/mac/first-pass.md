@@ -7,7 +7,7 @@ and no cryptographer has reviewed the ports.
 
 - **The app uses 294 of the core's 333 calls.** Blood has an export for 139 of them, but 77 of those exports were made for tests. For 52 the logic is there without an
   export, for 46 some logic is missing, and 57 hold no logic.
-- **The hard part is state, not the count.** Blood cannot keep an object for Swift. A way round is proposed and was tried in C (`interface-design.md`).
+- **The hard part is state, not the count.** I first wrote that Blood cannot keep an object for Swift. **That was wrong**: `std.hot` can, tried from C on 2026-12-26, with limits (`interface-design.md`, "Objects").
 - **A first slice works on Linux:** passwords, one-time codes and password health, 12 functions in one library called from C.
 - **It found four faults that the ports' own tests could not.** The older ports are compared with older Rust commits. One matters to a user: Blood
   takes a Steam link as an ordinary code and would show wrong digits. With three small patches, not applied, nothing differs.

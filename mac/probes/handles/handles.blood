@@ -1,0 +1,41 @@
+// std.hot's handles, from C (host.c): an object of Blood's that stays between
+// calls. No secrets, no port.
+namespace handles
+
+/// Grows on the heap, as an unlocked vault's lists would.
+pub struct Names { all: Vec<str>, uses: u64 }
+pub struct Other { n: u64 }
+
+@export("rh_new") pub fn rh_new(shared: u32) -> u64 {
+    let v = Names { all: Vec.new(), uses: 0 }
+    if shared == 1 { std.hot.box_new_shared(move v) } else { std.hot.box_new(move v) }
+}
+
+@export("rh_other") pub fn rh_other(n: u64) -> u64 { std.hot.box_new(Other { n }) }
+
+/// How many names there are now; -1 for a handle that is not one.
+@export("rh_add") pub fn rh_add(h: u64, name: [u8]) -> i64 {
+    let s = try { std.text.from_utf8_slice(name)? } catch { std.Malformed { .. } => return -2 }
+    match std.hot.try_with_box_mut<Names, i64>(h, |mut v| { v.uses = v.uses + 1; v.all.push(s.clone()); v.all.len().to_i64() }) {
+        .Some(n) => n,
+        .None => -1,
+    }
+}
+
+/// The bytes in all names.
+@export("rh_bytes") pub fn rh_bytes(h: u64) -> i64 {
+    match std.hot.try_with_box<Names, i64>(h, |v| { let n: u64 = 0; for s in v.all { n = n + s.len() }; n.to_i64() }) {
+        .Some(n) => n,
+        .None => -1,
+    }
+}
+
+/// Traps while the object is lent, for `by` 0.
+@export("rh_divide") pub fn rh_divide(h: u64, by: u64) -> i64 {
+    match std.hot.try_with_box_mut<Names, i64>(h, |mut v| { v.uses = v.uses + 1; (100 / by).to_i64() }) {
+        .Some(n) => n,
+        .None => -1,
+    }
+}
+
+@export("rh_free") pub fn rh_free(h: u64) -> u32 { if std.hot.try_box_drop<Names>(h) { 1 } else { 0 } }

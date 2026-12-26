@@ -32,9 +32,20 @@ int32_t vb_mac_totp_code(const uint8_t *totp, size_t totp_len, uint64_t unix_sec
 | Errors | The result starts with a byte: 0, or an error's number and its fields. Swift gets `VultiError.Malformed(reason:)` as before |
 | Version | `vb_mac_interface_version()`. Another number than Swift was written for: use the Rust |
 
-The schema (`mac/blood-ffi/mac.toml`) is the single source of the header and the Swift.
+The schema (`mac/blood-ffi/schema/*.toml`) is the single source of the header and the Swift.
 
 ## Objects
+
+> **Corrected 2026-12-26: the first claim below is wrong.** Blood 0.0.22's standard library has a handle table, `std.hot` (not in its FFI guide; I
+> missed it). `mac/probes/handles`, run from C on both back ends, 12 checks passed: an object with lists on the heap stays between calls behind a `u64`; a handle
+> that is stale, made up or of another type is refused without a trap; `box_new_shared` ones may be used from any thread.
+> **This makes ways 1 and 2 fallbacks, and key shares need not be in Swift's memory.** Its limits, all seen in that run:
+> - **A second thread is refused as busy, not made to wait** (over half of 400,000 calls from 4 threads). The Swift class needs a lock of its own.
+> - **A trap while an object is lent loses it for good**: it answers no more, cannot be freed, and so is never wiped. The app must treat that as a lock.
+> - 65,536 slots in the process (65,532 more were made, then a trap with code 5).
+> - `box_retire_wipe` wipes the object's own cell. What it points to on the heap is the type's to wipe (from its documentation, not measured).
+>
+> The unlock step is not built and waits for the owner and a cryptographer; this changes what to ask them. The rest of this section is as first written.
 
 vulti-ffi gives Swift 20 kinds of object. Blood 0.0.22 can keep nothing between calls ✓: it has no global variable, no constant that can
 change, and no way to hand C the address of a value it owns. **So the handle table sketched in `bindgen/README.md` cannot be written in Blood.** Three
@@ -86,7 +97,7 @@ What crosses should be only what is needed: health gets no notes, keys or files,
 
 | Needed for | Not there | How checked |
 |---|---|---|
-| Handles | a global that can change (`static`, `let`, an atomic `const`) | refused ✓ |
+| Handles | a global that can change (`static`, `let`, an atomic `const`) | refused ✓, but `std.hot` has handles: see "Objects" |
 | Handles | `Box` or `Shared` as a C result, in a union, or written through a pointer | refused ✓ |
 | Callbacks | an export that calls a function pointer it was given | refused ✓ |
 | Errors | `fails` on an export; `str` as a result | refused ✓ |
