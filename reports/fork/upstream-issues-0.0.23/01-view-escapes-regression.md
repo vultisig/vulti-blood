@@ -2,7 +2,7 @@ Title: [compiler] `view_escapes` refuses a match on an indexed view inside a loo
 Labels: bug, compiler
 
 **Version**
-`blood 0.0.23` (tag v0.0.23, f3fc22cb) and dev at 20de4302, both built from source on Linux. 0.0.22 accepts the program.
+`blood 0.0.23` (tag v0.0.23, f3fc22cb) and dev at 76481469, both built from source on Linux. 0.0.22 accepts the program.
 
 **Platform**
 Linux x86_64 (Ubuntu 24.04)

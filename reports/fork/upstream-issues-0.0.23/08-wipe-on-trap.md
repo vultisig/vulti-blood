@@ -6,7 +6,7 @@ A runtime trap skips `defer`, so a live `Secret<T>` is not wiped; its docs say s
 running, and the storage is neither wiped nor freed.
 
 **Proposed behavior**
-The trap path wipes the `Secret` values live on that thread before it returns to the host, with a way to register a plain array too. In 0.0.23 (f3fc22cb) and dev 20de4302
+The trap path wipes the `Secret` values live on that thread before it returns to the host, with a way to register a plain array too. In 0.0.23 (f3fc22cb) and dev 76481469
 it does not.
 
 **Alternatives**

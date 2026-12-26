@@ -7,7 +7,7 @@ queries are retry-safe. A function that is not one, such as one that draws rando
 the second answer is longer the call throws `protocolViolation`. Nothing in the schema or the output warns of it. The buffer is also not cleared
 before it is released, which matters when the result is sensitive.
 
-Seen with `tools/blood-swift` at v0.0.23 (f3fc22cb) and dev 20de4302. For `fn token(seed u64) -> string throws ReproError as rp_token` it writes:
+Seen with `tools/blood-swift` at v0.0.23 (f3fc22cb) and dev 76481469. For `fn token(seed u64) -> string throws ReproError as rp_token` it writes:
 ```swift
 public func token(_ seed: UInt64) throws -> String {
     var __bloodNeeded: UInt64 = 0

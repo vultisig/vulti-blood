@@ -5,7 +5,7 @@ Labels: enhancement
 We review the generated code of a static library written in Blood and want to read what the release build made of it. `--emit ir` refuses a package that has exports and no
 `entry:`, and it cannot be combined with `--opt`, so the only way is to disassemble the archive.
 
-On 0.0.23 (f3fc22cb) and dev 20de4302, Linux x86_64, for a package with one `@export`:
+On 0.0.23 (f3fc22cb) and dev 76481469, Linux x86_64, for a package with one `@export`:
 ```
 blood build . --release --emit ir: error: package.blood has no `entry:` field; pass an entry (`blood build <entry>`) or add `entry: "repro.main"` to package.blood
 blood build . --release --emit ir --opt 3: build: --emit-ir exports plain bootstrap IR and cannot combine with --opt

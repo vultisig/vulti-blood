@@ -2,7 +2,7 @@ Title: [compiler] `--release` drops the call to a helper whose only effect is `v
 Labels: bug, compiler
 
 **Version**
-`blood 0.0.23` (tag v0.0.23, f3fc22cb) and dev at 20de4302, both built from source on Linux. Also 0.0.22.
+`blood 0.0.23` (tag v0.0.23, f3fc22cb) and dev at 76481469, both built from source on Linux. Also 0.0.22.
 
 **Platform**
 Linux x86_64 (Ubuntu 24.04), clang 18.1.3. Built-in libLLVM and `BLOOD_RELEASE_CC=clang` behave alike.
