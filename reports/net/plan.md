@@ -96,17 +96,21 @@ ALPNs) and ported to Blood after. The app keeps Rust iroh meanwhile; nothing reg
 **Still owed (decision 16):** a minimal standalone reproducer of the `std.crypto.x25519` shared-secret stack residue on upstream's dev branch, and a report
 draft for the owner to review and send privately. Leaves out any key-recovery demonstration; cites the literature. Not posted by this session.
 
-## Hosts this environment must allow (for the coordinator to request)
+## Hosts for the public-relay run
 
-Decision 25 allows public relays, but this cloud environment's network refuses them (HTTP 403 at the proxy, confirmed for the two below; not probing
-further). Stages 1–3 can be **built and proven on loopback without these**; only the public-relay confirmations need them:
+`tailcat.dev` and `controlplane.tailscale.com` are allowed since 2026-12-26 (owner). Each map was fetched once (RAN). The app uses tailcat's own map alone, which names four relays, none of
+them under `tailscale.com`:
 
-- `tailcat.dev` — the relay map the app downloads (`DEFAULT_RELAY_MAP_URL`).
-- `controlplane.tailscale.com` — the default DERP map, and `*.tailscale.com` for the DERP relay hosts the map names (exact `derpN.tailscale.com` names are inside the map, which I cannot read until the host is allowed).
-- iroh: n0's relay hosts (relay URLs under `*.relay.iroh.network`), for stage 4's public-relay run.
+| Region | Relay |
+|---|---|
+| 301 New York | `tc301a.ipn.dev` |
+| 302 San Francisco | `tc302a.ipn.dev` |
+| 303 Frankfurt | `tc303a.ipn.dev` |
+| 304 Tokyo | `tc304a.ipn.dev` |
 
-Test keys only, one small transfer each, no load or malformed traffic against a public server. If the owner allows them, I will name the exact `derpN`
-hosts from the fetched map before connecting.
+**Needed: `tc301a.ipn.dev` and `tc303a.ipn.dev`**, two so that a choice between regions is a real one. Tailscale's general map (27 regions) is not used by the app and not needed.
+Everything this environment sends goes through an HTTPS proxy. Whether that passes DERP's HTTP upgrade, and shows the relay's own certificate, is **not known**; if not, the public run
+needs another machine. UDP (STUN, direct paths) cannot be expected to leave here at all. Test keys only, one small transfer, nothing malformed.
 
 ## What a two-network run needs (stage 3, for the owner)
 
