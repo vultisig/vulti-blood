@@ -55,6 +55,23 @@ int32_t vb_mac_breach_prefixes(const uint8_t *entries, size_t entries_len,
 int32_t vb_mac_change_password_url(const uint8_t *host, size_t host_len,
                                    uint8_t *out, size_t out_cap);
 
+int32_t vb_mac_is_code_transfer(const uint8_t *said, size_t said_len,
+                                uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_parse_code_transfer(const uint8_t *uri, size_t uri_len,
+                                   uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_parse_code_export(const uint8_t *data, size_t data_len,
+                                 uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_plan_code_import(const uint8_t *entries_in,
+                                size_t entries_in_len, const uint8_t *codes_in,
+                                size_t codes_in_len, uint8_t *out,
+                                size_t out_cap);
+
+int32_t vb_mac_logins_csv(const uint8_t *entries_in, size_t entries_in_len,
+                          uint8_t *out, size_t out_cap);
+
 int32_t vb_mac_login_labels(uint8_t *out, size_t out_cap);
 
 int32_t vb_mac_login_label_name(const uint8_t *label, size_t label_len,

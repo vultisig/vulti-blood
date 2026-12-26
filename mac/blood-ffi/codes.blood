@@ -1,0 +1,182 @@
+// vulti-ffi's functions about codes from an authenticator app and the CSV of all
+// logins (lib.rs), over blood/code_import, blood/csv and blood/sites.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.codes
+
+const NONE: i32 = -1
+const OTHER: u8 = 3
+
+fn text(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+fn entries(frame: [u8]) -> Option<Vec<vault.entry.Entry>> {
+    let i = mac.wire.In.new(frame)
+    let all = i.entries()?
+    if i.done() { return .Some(all) }
+    mac.wire.wipe_all(mut all)
+    .None
+}
+
+@export("vb_mac_is_code_transfer")
+pub fn vb_mac_is_code_transfer(said: [u8], mut out: [u8]) -> i32 {
+    let .Some(s) = text(said) else { return NONE }
+    defer std.text.zeroize(mut s)
+    let link: [u8] = "otpauth-migration://"
+    let b: [u8] = code_import.text.trim(s)
+    let is = b.len() >= link.len()
+    if is { for i in 0..link.len() { if std.text.ascii_lower(b[i]) != link[i] { is = false } } }
+    if out.len() < 1 { return -2 }
+    out[0] = if is { 1 } else { 0 }
+    1
+}
+
+/// `ImportedCodes`, after u8 0; how many parts are missing is not in it.
+fn put_codes(move r: Result<code_import.Codes, code_import.Error>, mut out: [u8]) -> i32 {
+    match move r {
+        .Err(e) => mac.key.refused(OTHER, match e {
+            .NotCodeExport => "That file is not an authenticator export: Vulti reads Aegis and 2FAS exports, Google Authenticator transfer codes, and text files of otpauth:// links.",
+            .EncryptedCodeExport => "That export is encrypted. Export again without a password (Aegis: unencrypted; 2FAS: without a password), import it, then delete the file.",
+            .FileTooLarge => "file is larger than 16 MB",
+        }, mut out),
+        .Ok(codes) => {
+            let c = move codes
+            defer c.zeroize()
+            let room: u64 = 32
+            for t in c.codes { room = room + 32 + t.secret.len() + t.issuer.len() + t.account.len() }
+            for s in c.skipped { room = room + 9 + s.issuer.len() + s.account.len() }
+            let b = std.bytes.Bytes.with_capacity(room)
+            defer b.zeroize()
+            b.push_byte(0)
+            b.push_u32_le(c.codes.len().to_u32())
+            for t in c.codes {
+                mac.wire.put_text(mut b, t.secret)
+                mac.wire.put_text(mut b, t.issuer)
+                mac.wire.put_text(mut b, t.account)
+                b.push_byte(t.digits)
+                b.push_u32_le(t.period)
+                b.push_byte(match t.algorithm { .Sha1 => 0, .Sha256 => 1, .Sha512 => 2 })
+                b.push_byte(t.piece)
+                mac.wire.put_flag(mut b, t.alone)
+                mac.wire.put_flag(mut b, t.fixed)
+            }
+            b.push_u32_le(c.skipped.len().to_u32())
+            for s in c.skipped {
+                mac.wire.put_text(mut b, s.issuer)
+                mac.wire.put_text(mut b, s.account)
+                b.push_byte(match s.reason { .Counter => 0, .OtherKind => 1, .Unreadable => 2 })
+            }
+            b.push_u32_le(c.batch_index)
+            b.push_u32_le(c.batch_size)
+            b.push_u32_le(c.batch_id)
+            mac.wire.put(b, mut out)
+        },
+    }
+}
+
+@export("vb_mac_parse_code_transfer")
+pub fn vb_mac_parse_code_transfer(uri: [u8], mut out: [u8]) -> i32 {
+    let .Some(u) = text(uri) else { return NONE }
+    defer std.text.zeroize(mut u)
+    put_codes(try code_import.parse_migration(u), mut out)
+}
+
+@export("vb_mac_parse_code_export")
+pub fn vb_mac_parse_code_export(data: [u8], mut out: [u8]) -> i32 { put_codes(try code_import.parse_export(data), mut out) }
+
+fn import_totp(t: vault.entry.Totp) -> code_import.Totp {
+    code_import.Totp {
+        secret: t.secret.clone(), issuer: t.issuer.clone(), account: t.account.clone(), digits: t.digits, period: t.period
+        algorithm: match t.algorithm { .Sha1 => .Sha1, .Sha256 => .Sha256, .Sha512 => .Sha512 }
+        piece: t.piece, alone: t.alone, fixed: t.fixed
+    }
+}
+
+fn wipe_codes(mut all: Vec<code_import.Totp>) { for t in mut all { std.text.zeroize(mut t.secret) } }
+
+fn wipe_of(mut all: Vec<code_import.Entry>) {
+    for i in 0..all.len() {
+        let old = std.mem.replace(mut all[i].totp, .None)
+        if move old is .Some(t) {
+            let t = move t
+            std.text.zeroize(mut t.secret)
+        }
+    }
+}
+
+@export("vb_mac_plan_code_import")
+pub fn vb_mac_plan_code_import(entries_in: [u8], codes_in: [u8], mut out: [u8]) -> i32 {
+    let .Some(all) = entries(entries_in) else { return NONE }
+    defer mac.wire.wipe_all(mut all)
+    let i = mac.wire.In.new(codes_in)
+    // A code with nothing in it takes 21 bytes.
+    let .Some(n) = i.count(21) else { return NONE }
+    let codes: Vec<code_import.Totp> = Vec.with_capacity(n)
+    defer wipe_codes(mut codes)
+    for _ in 0..n {
+        let .Some(t) = i.totp() else { return NONE }
+        let t = move t
+        codes.push(import_totp(t))
+        std.text.zeroize(mut t.secret)
+    }
+    if !i.done() { return NONE }
+    let list: Vec<code_import.Entry> = Vec.with_capacity(all.len())
+    defer wipe_of(mut list)
+    let hosts: Vec<Option<str>> = Vec.with_capacity(all.len())
+    for k in 0..all.len() {
+        list.push(code_import.Entry {
+            id: all[k].id.clone(), host: all[k].host.clone(), username: all[k].username.clone(), deleted: all[k].deleted
+            file: all[k].file.is_some(), item: all[k].item.is_some(), totp: if all[k].totp is .Some(t) { .Some(import_totp(t)) } else { .None }
+        })
+        hosts.push(provide { mac.imports.List } { sites.rules.site_of_login(all[k].host) })
+    }
+    let issuers: Vec<Option<str>> = Vec.with_capacity(codes.len())
+    for c in codes {
+        issuers.push(provide { mac.imports.List } { try { Option.Some(sites.rules.normalize_host(c.issuer)?) } catch { sites.rules.BadHost { .. } => .None } })
+    }
+    let b = std.bytes.Bytes.new()
+    let plan = code_import.plan(list, hosts, codes, issuers)
+    b.push_u32_le(plan.len().to_u32())
+    for p in plan {
+        match p {
+            .Attach { id } => { b.push_byte(0); mac.wire.put_text(mut b, id) },
+            .AlreadyThere { id } => { b.push_byte(1); mac.wire.put_text(mut b, id) },
+            .NewLogin { site } => { b.push_byte(2); mac.wire.put_text(mut b, site) },
+            .Place { ids } => { b.push_byte(3); mac.wire.put_texts(mut b, ids) },
+        }
+    }
+    mac.wire.put(b, mut out)
+}
+
+/// SECRET: every password is readable in it.
+@export("vb_mac_logins_csv")
+pub fn vb_mac_logins_csv(entries_in: [u8], mut out: [u8]) -> i32 {
+    let .Some(all) = entries(entries_in) else { return NONE }
+    defer mac.wire.wipe_all(mut all)
+    let list: Vec<csv.entry.Entry> = Vec.with_capacity(all.len())
+    for k in 0..all.len() {
+        let e = csv.entry.Entry {
+            host: all[k].host.clone(), username: all[k].username.clone(), password: all[k].password.clone(), notes: all[k].notes.clone()
+            deleted: all[k].deleted, file: all[k].file.is_some(), totp: .None, passkey: all[k].passkey.is_some(), item: all[k].item.is_some()
+            login_url: all[k].login_url.clone()
+        }
+        if all[k].totp is .Some(t) {
+            e.totp = .Some(csv.entry.Totp {
+                secret: t.secret.clone(), issuer: t.issuer.clone(), account: t.account.clone(), digits: t.digits, period: t.period
+                algorithm: match t.algorithm { .Sha1 => .Sha1, .Sha256 => .Sha256, .Sha512 => .Sha512 }
+                piece: t.piece, fixed: t.fixed
+            })
+        }
+        list.push(move e)
+    }
+    let t = csv.logins_csv(list)
+    for e in mut list { e.zeroize() }
+    let b = std.bytes.Bytes.with_capacity(4 + t.len())
+    b.push_u32_le(t.len().to_u32())
+    b.push_bytes(t)
+    t.zeroize()
+    let n = mac.wire.put(b, mut out)
+    b.zeroize()
+    n
+}

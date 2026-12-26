@@ -1,6 +1,6 @@
 // Written by mac/swift/App/bridge.py. Do not edit. NEVER COMPILED (../README.md).
 //
-// 62 of vulti-ffi's functions under their own names, answered by Blood; BloodCore.swift says
+// 67 of vulti-ffi's functions under their own names, answered by Blood; BloodCore.swift says
 // what happens when a call fails, and has the functions that are not one to one.
 // The conversions copy every field; a String or Data they make cannot be wiped.
 #if VULTI_BLOOD
@@ -40,6 +40,26 @@ public func totpCode(totp: Totp, unixSeconds: UInt64) throws -> TotpCode {
 
 public func changePasswordUrl(host: String) -> String? {
     BloodCore.answer("changePasswordUrl", { try VBMac.changePasswordUrl(host: host) }, orElse: { rustChangePasswordUrl(host: host) })
+}
+
+public func isCodeTransfer(text: String) -> Bool {
+    BloodCore.answer("isCodeTransfer", { try VBMac.isCodeTransfer(text: text) }, orElse: { rustIsCodeTransfer(text: text) })
+}
+
+public func parseCodeTransfer(uri: String) throws -> ImportedCodes {
+    try BloodCore.answer("parseCodeTransfer", { try toApp(VBMac.parseCodeTransfer(uri: uri)) }, else: { try rustParseCodeTransfer(uri: uri) })
+}
+
+public func parseCodeExport(data: Data) throws -> ImportedCodes {
+    try BloodCore.answer("parseCodeExport", { try toApp(VBMac.parseCodeExport(data: data)) }, else: { try rustParseCodeExport(data: data) })
+}
+
+public func planCodeImport(entries: [Entry], codes: [Totp]) -> [CodePlacement] {
+    BloodCore.answer("planCodeImport", { try VBMac.planCodeImport(entries: entries.map { toBlood($0) }, codes: codes.map { toBlood($0) }).map { toApp($0) } }, orElse: { rustPlanCodeImport(entries: entries, codes: codes) })
+}
+
+public func loginsCsv(entries: [Entry]) -> String {
+    BloodCore.answer("loginsCsv", { try VBMac.loginsCsv(entries: entries.map { toBlood($0) }) }, orElse: { rustLoginsCsv(entries: entries) })
 }
 
 public func loginLabels() -> [String] {
@@ -327,6 +347,23 @@ func toBlood(_ v: UsageRecord) -> VBMac.UsageRecord {
         device: v.device, notes: v.notes)
 }
 
+func toApp(_ v: VBMac.CodePlacement) -> CodePlacement {
+    switch v {
+    case .attach(let entryId): .attach(entryId: entryId)
+    case .alreadyThere(let entryId): .alreadyThere(entryId: entryId)
+    case .newLogin(let site): .newLogin(site: site)
+    case .place(let candidates): .place(candidates: candidates)
+    }
+}
+
+func toApp(_ v: VBMac.CodeSkipReason) -> CodeSkipReason {
+    switch v {
+    case .counter: .counter
+    case .otherKind: .otherKind
+    case .unreadable: .unreadable
+    }
+}
+
 func toApp(_ v: VBMac.DeviceUses) -> DeviceUses {
     DeviceUses(
         device: v.device, count: v.count)
@@ -356,6 +393,12 @@ func toApp(_ v: VBMac.FileRef) -> FileRef {
 func toApp(_ v: VBMac.FormField) -> ItemField {
     ItemField(
         key: v.key, label: v.label, secret: v.secret, multiline: v.multiline, hint: v.hint, choices: v.choices, date: v.date)
+}
+
+func toApp(_ v: VBMac.ImportedCodes) -> ImportedCodes {
+    ImportedCodes(
+        codes: v.codes.map { toApp($0) }, skipped: v.skipped.map { toApp($0) }, batchIndex: v.batchIndex, batchSize: v.batchSize,
+        batchId: v.batchId)
 }
 
 func toApp(_ v: VBMac.Item) -> Item {
@@ -407,6 +450,11 @@ func toApp(_ v: VBMac.SecondFactor) -> SecondFactor {
 func toApp(_ v: VBMac.SiteLabels) -> SiteLabels {
     SiteLabels(
         shown: v.shown, name: v.name, key: v.key)
+}
+
+func toApp(_ v: VBMac.SkippedCode) -> SkippedCode {
+    SkippedCode(
+        issuer: v.issuer, account: v.account, reason: toApp(v.reason))
 }
 
 func toApp(_ v: VBMac.Totp) -> Totp {

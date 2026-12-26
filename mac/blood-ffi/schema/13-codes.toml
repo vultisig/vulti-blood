@@ -1,0 +1,54 @@
+# Codes from an authenticator app, and the CSV of all logins (codes.blood).
+
+[types.CodeSkipReason]
+kind = "enum"
+values = [{ name = "counter", code = 0 }, { name = "other_kind", code = 1 }, { name = "unreadable", code = 2 }]
+
+[types.SkippedCode]
+kind = "record"
+fields = [{ name = "issuer", type = "string" }, { name = "account", type = "string" }, { name = "reason", type = "CodeSkipReason" }]
+
+[types.ImportedCodes]
+kind = "record"
+doc = "Holds the codes' secrets."
+fields = [
+  { name = "codes", type = "list<Totp>" }, { name = "skipped", type = "list<SkippedCode>" },
+  { name = "batch_index", type = "u32" }, { name = "batch_size", type = "u32" }, { name = "batch_id", type = "u32" },
+]
+
+[types.CodePlacement]
+kind = "variant"
+cases = [
+  { name = "attach", tag = 0, fields = [{ name = "entry_id", type = "string" }] },
+  { name = "already_there", tag = 1, fields = [{ name = "entry_id", type = "string" }] },
+  { name = "new_login", tag = 2, fields = [{ name = "site", type = "string" }] },
+  { name = "place", tag = 3, fields = [{ name = "candidates", type = "list<string>" }] },
+]
+
+[[functions]]
+name = "is_code_transfer"
+params = [{ name = "text", type = "string", c_name = "said" }]
+result = "bool"
+
+[[functions]]
+name = "parse_code_transfer"
+params = [{ name = "uri", type = "string" }]
+result = "ImportedCodes"
+throws = "MacError"
+
+[[functions]]
+name = "parse_code_export"
+params = [{ name = "data", type = "bytes" }]
+result = "ImportedCodes"
+throws = "MacError"
+
+[[functions]]
+name = "plan_code_import"
+params = [{ name = "entries", type = "list<Entry>", c_name = "entries_in" }, { name = "codes", type = "list<Totp>", c_name = "codes_in" }]
+result = "list<CodePlacement>"
+
+[[functions]]
+name = "logins_csv"
+doc = "SECRET: every password is readable in it."
+params = [{ name = "entries", type = "list<Entry>", c_name = "entries_in" }]
+result = "string"

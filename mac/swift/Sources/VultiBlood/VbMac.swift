@@ -171,6 +171,48 @@ public enum VBMac {
         }
     }
 
+    public enum CodeSkipReason: UInt8, CaseIterable, Sendable {
+        case counter = 0
+        case otherKind = 1
+        case unreadable = 2
+    }
+
+    public struct SkippedCode: Equatable, Hashable, Sendable {
+        public var issuer: String
+        public var account: String
+        public var reason: CodeSkipReason
+
+        public init(issuer: String, account: String, reason: CodeSkipReason) {
+            self.issuer = issuer
+            self.account = account
+            self.reason = reason
+        }
+    }
+
+    /// Holds the codes' secrets.
+    public struct ImportedCodes: Equatable, Hashable, Sendable {
+        public var codes: [Totp]
+        public var skipped: [SkippedCode]
+        public var batchIndex: UInt32
+        public var batchSize: UInt32
+        public var batchId: UInt32
+
+        public init(codes: [Totp], skipped: [SkippedCode], batchIndex: UInt32, batchSize: UInt32, batchId: UInt32) {
+            self.codes = codes
+            self.skipped = skipped
+            self.batchIndex = batchIndex
+            self.batchSize = batchSize
+            self.batchId = batchId
+        }
+    }
+
+    public enum CodePlacement: Equatable, Hashable, Sendable {
+        case attach(entryId: String)
+        case alreadyThere(entryId: String)
+        case newLogin(site: String)
+        case place(candidates: [String])
+    }
+
     /// Holds the file's key.
     public struct FileRef: Equatable, Hashable, Sendable {
         public var label: String
@@ -660,6 +702,77 @@ public enum VBMac {
         return try vbSlice(host) { vbP0, vbN0 in
             try library.call("vb_mac_change_password_url") {
                 vb_mac_change_password_url(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func isCodeTransfer(text: String) throws -> Bool {
+        return try vbSlice(text) { vbP0, vbN0 in
+            try library.require("vb_mac_is_code_transfer") {
+                vb_mac_is_code_transfer(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.bool()
+            }
+        }
+    }
+
+    public static func parseCodeTransfer(uri: String) throws -> ImportedCodes {
+        return try vbSlice(uri) { vbP0, vbN0 in
+            try library.require("vb_mac_parse_code_transfer") {
+                vb_mac_parse_code_transfer(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try ImportedCodes(from: &r)
+            }
+        }
+    }
+
+    public static func parseCodeExport(data: Data) throws -> ImportedCodes {
+        return try vbSlice(data) { vbP0, vbN0 in
+            try library.require("vb_mac_parse_code_export") {
+                vb_mac_parse_code_export(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try ImportedCodes(from: &r)
+            }
+        }
+    }
+
+    public static func planCodeImport(entries: [Entry], codes: [Totp]) throws -> [CodePlacement] {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(entries) { vbX0 in try vbX0.write(to: vbIn0) }
+        let vbIn1 = VBFrame()
+        try vbIn1.list(codes) { vbX0 in try vbX0.write(to: vbIn1) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_plan_code_import") {
+                    vb_mac_plan_code_import(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    try r.list { try CodePlacement(from: &$0) }
+                }
+            }
+        }
+    }
+
+    /// SECRET: every password is readable in it.
+    public static func loginsCsv(entries: [Entry]) throws -> String {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(entries) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_logins_csv") {
+                vb_mac_logins_csv(vbP0, vbN0, $0, $1)
             } read: { r in
                 try r.string()
             }
@@ -1710,6 +1823,47 @@ extension VBMac.PasswordHealth {
             checked: try r.u32(),
             atRisk: try r.u32()
         )
+    }
+}
+
+extension VBMac.CodeSkipReason {
+    init(from r: inout VBReader) throws {
+        guard let v = Self(rawValue: try r.u8()) else { throw VBMalformed() }
+        self = v
+    }
+}
+
+extension VBMac.SkippedCode {
+    init(from r: inout VBReader) throws {
+        self.init(
+            issuer: try r.string(),
+            account: try r.string(),
+            reason: try VBMac.CodeSkipReason(from: &r)
+        )
+    }
+}
+
+extension VBMac.ImportedCodes {
+    init(from r: inout VBReader) throws {
+        self.init(
+            codes: try r.list { try VBMac.Totp(from: &$0) },
+            skipped: try r.list { try VBMac.SkippedCode(from: &$0) },
+            batchIndex: try r.u32(),
+            batchSize: try r.u32(),
+            batchId: try r.u32()
+        )
+    }
+}
+
+extension VBMac.CodePlacement {
+    init(from r: inout VBReader) throws {
+        switch try r.u8() {
+        case 0: self = .attach(entryId: try r.string())
+        case 1: self = .alreadyThere(entryId: try r.string())
+        case 2: self = .newLogin(site: try r.string())
+        case 3: self = .place(candidates: try r.list { try $0.string() })
+        default: throw VBMalformed()
+        }
     }
 }
 
