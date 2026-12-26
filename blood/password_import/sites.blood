@@ -17,7 +17,7 @@ namespace password_import.sites
 pub fn clean(address: str) -> str {
     // It may hold a name and a password, before the `@`.
     let text = password_import.text.lower(password_import.text.trim(address))
-    let host = host_in(text).to_owned()
+    let host = password_import.text.own(host_in(text))
     std.text.zeroize(mut text)
     host
 }

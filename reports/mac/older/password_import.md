@@ -62,3 +62,32 @@ clang `97b2ba5c…8fa9f3`, built-in `61a2c8d7…79b7e` (sha256, first and last d
 
 ## Run again by the lead
 Seed 77, `VB_DIFF_CASES=20000`: all 11 tests on both back ends, 0 mismatches, 0 traps.
+
+## Wipes, added later
+Lines are the Rust's `password_import.rs` at 3f6bfc16. The Rust wipes by dropping. **Blood has no drop**, so each type has a `wipe`, called on every path, the errors too; what a function gives back, its caller wipes. A text that may be a secret is made by `text.own`, in a block of its own: a short text otherwise lies inside the value, and a list that grows leaves it behind.
+
+| the Rust wipes | in the port | |
+|---|---|---|
+| 338 the file, on every return (345, 349, 353, 374 too) | `read`: the copy it reads, and the text taken apart | new |
+| 86 to 175 a field is a part of the file, never a copy | `Table`, the same; the rows given back are copies: `ImportRow.wipe`, by the caller | new |
+| 214 `named`: no copy of a header's cell | `text.named`; `is_otpauth` too (443) | new |
+| 357, 484 notes as `Text` | one block with room for all that comes, so it never grows; wiped with its row or login | new |
+| 404 `Key`'s drop: known (517), repeated (519), both sets at the end, `not_in` (396) | `key`'s caller, `is_new`, `wipe_keys`, `not_in` | new |
+| 418 to 437 the key as `Text`, the username's letters straight into it | `key`, `text.push_lower` | new |
+| 431 the code's key in one form | the caller's: it gives the secret so | not here |
+| 549 a planned login, when known or repeated, and with the plan (57) | `Login.wipe`, `NewEntry.wipe`, `ImportPlan.wipe` | new |
+| 572 a new login | `NewLogin.wipe`, in the seam | new |
+| `sites.rs` 223 the address | `sites.clean` | was there; its `lower` left a copy, gone |
+| vulti-ffi's `Wiped`: arguments and answers | the seam: what it read, also of a frame it refuses, and each answer's one block | new, but for `new_login`'s site |
+
+**Memory test** (`tests/wipe.rs`): the secret in every text, 26 cases, 16 and 40 letters, a planted copy found first. Old port: 50 of 52 left it. Now **0, and 0 on the stack.** `residue.c` on a library built `--dirty`: 1 / 2 / 0 before; now 0 after the end, after an error, after a wipe. While a plan lives it shows 2, which is one login of 32 letters counted by 16s.
+
+**Runs after it.** `blood test` 25. Seeds 21 and 22, `VB_DIFF_CASES=40000`: 291,829 and 292,583 on each back end, 0 mismatches, 0 traps. Broken copies 51, all caught; 24 of them leave a wipe out. They were run in parts, those I corrected again by themselves. Vectors, seam, copies and `Cargo.lock` unchanged. clang `8645f9ab…fe9aef`, built-in `554eb55b…ec9292`.
+
+**What cannot be done:** wiping when a call traps; registers and the stack (0 were found there, none is promised). A host's `root` is not wiped; the Rust does not wipe a site either.
+
+**For the coordinator, by reading:** `planned` in `mac/blood-ffi/imports.blood` keeps `asked.codes` and `answers[..].secrets` unwiped. They hold one-time-code keys, which `residue.c` does not look for. `Ask.wipe` and `Answer.wipe` are there for it.
+
+## The wipes, run again by the lead
+
+Seed 80, `VB_DIFF_CASES=20000`, both back ends: every test, the memory test with them, 0 mismatches, 0 traps.

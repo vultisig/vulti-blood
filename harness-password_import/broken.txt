@@ -100,12 +100,12 @@ if random.len() < rows.len() { return NONE }
 
 new_login_untrimmed
 password_import.blood
-username: password_import.text.trim(username).to_owned(),\n        added: now,
-username: username.clone(),\n        added: now,
+username: password_import.text.own(password_import.text.trim(username)),\n        added: now,
+username: password_import.text.own(username),\n        added: now,
 
 no_page
 password_import.blood
-let page = if site.is_empty() { "" } else { row.url.clone() }
+let page = if site.is_empty() { "" } else { password_import.text.own(row.url) }
 let page = ""
 
 a_space_is_visible
@@ -125,10 +125,130 @@ visible(s.byte(0))
 
 capitals_stay
 text.blood
-out.push(std.text.ascii_lower_str(s))
-out.push(s)
+out.push_byte(if b >= 'A' && b <= 'Z' { b + 32 } else { b })
+out.push_byte(b)
 
 commas_in_quotes
 password_import.blood
 } else if !quoted && c == ','
 } else if c == ','
+
+wipe_no_file
+password_import.blood
+    defer std.text.zeroize(mut text)\n    let t
+    let t
+
+wipe_no_table
+password_import.blood
+    defer t.wipe()\n
+\n
+
+wipe_no_ask
+password_import.blood
+        asked.wipe()\n        let k = key(e)
+        let k = key(e)
+
+wipe_no_login_that_is_known
+password_import.blood
+            e.wipe()\n            std.text.zeroize(mut page)
+            std.text.zeroize(mut page)
+
+wipe_no_page_that_is_known
+password_import.blood
+            e.wipe()\n            std.text.zeroize(mut page)
+            e.wipe()
+
+wipe_no_secret_taken_apart
+password_import.blood
+        std.text.zeroize(mut secret)\n        let at
+        let at
+
+wipe_no_key_that_is_known
+password_import.blood
+        if known { std.text.zeroize(mut k) }\n
+\n
+
+wipe_no_key_that_is_there
+password_import.blood
+    if set.contains(k) {\n        std.text.zeroize(mut k)
+    if set.contains(k) {
+
+wipe_no_keys_of_the_vault
+password_import.blood
+    wipe_keys(mut in_vault)\n
+\n
+
+wipe_no_keys_of_the_file
+password_import.blood
+    wipe_keys(mut in_file)\n
+\n
+
+wipe_no_keys_of_not_in
+password_import.blood
+    wipe_keys(mut have)\n
+\n
+
+wipe_no_key_asked_of_not_in
+password_import.blood
+        if !have.contains(k) { out.push(i) }\n        std.text.zeroize(mut k)
+        if !have.contains(k) { out.push(i) }
+
+wipe_key_that_grows
+password_import.blood
+let k = std.text.with_capacity(site.len() + e.username.len() + e.username.len() / 2 + e.password.len() + e.notes.len() + e.secret.len() + 4)
+let k = ""
+
+wipe_notes_that_grow
+password_import.blood
+let notes = std.text.with_capacity(title.len() + row.notes.len() + row.otp.len() + 4)
+let notes = ""
+
+wipe_lower_that_grows
+text.blood
+let out = std.text.with_capacity(s.len() + s.len() / 2)
+let out = std.text.with_capacity(s.len() / 2)
+
+wipe_no_address
+sites.blood
+    std.text.zeroize(mut text)\n
+\n
+
+wipe_short_texts_in_the_value
+text.blood
+    let out = std.text.with_capacity(s.len())\n    out.push(s)\n    out\n
+    let out: str = ""\n    out.push(s)\n    out\n
+
+wipe_no_entry_password
+password_import.blood
+pub fn NewEntry.wipe(mut e: NewEntry) {\n    std.text.zeroize(mut e.id)\n    std.text.zeroize(mut e.host)\n    std.text.zeroize(mut e.username)\n    std.text.zeroize(mut e.password)
+pub fn NewEntry.wipe(mut e: NewEntry) {\n    std.text.zeroize(mut e.id)\n    std.text.zeroize(mut e.host)\n    std.text.zeroize(mut e.username)
+
+wipe_no_frame
+seam.blood
+    r.zeroize()\n    n
+    n
+
+wipe_no_rows_cut_short
+seam.blood
+        if !whole {\n            password_import.wipe_rows(mut out)
+        if !whole {
+
+wipe_no_rows_too_long
+seam.blood
+    password_import.wipe_rows(mut out)\n    .None\n}\n\nfn row_into
+    .None\n}\n\nfn row_into
+
+wipe_no_answers
+seam.blood
+    defer wipe_answers(mut answers)\n
+\n
+
+wipe_no_logins_of_the_vault
+seam.blood
+    defer password_import.wipe_logins(mut existing)\n    if random
+    if random
+
+wipe_no_plan
+seam.blood
+    defer p.wipe()\n
+\n
