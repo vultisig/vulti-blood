@@ -1,0 +1,214 @@
+// Exercises what vulti/ui-system adds to Blood's `ui` on a Mac: menus, status item, right-click,
+// system look, links and files, files dropped and dragged out, a native view in a slot, memory
+// while something ticks. probe.m works it and judges it; see reports/handoff/mac/ui/system.md.
+namespace sysprobe
+
+@derive(Copy, Eq) pub enum Win { Main }
+
+pub const NATIVE: u32 = 7u32
+
+pub enum Msg {
+    Lock
+    German
+    Menu { row: u32, x: f32, y: f32 }
+    MenuClosed
+    Copy { row: u32 }
+    Status
+    Sys { ev: ui.SystemEvent }
+    Over
+    Away
+    Dropped { paths: Vec<str> }
+    DragOut
+    Name { change: ui.FieldChange }
+    Tick
+    Faster
+    Slower
+    Quit
+}
+
+pub struct App {
+    german: bool = false
+    menu: Option<(u32, f32, f32)> = .None
+    look: ui.Appearance = ui.Appearance {}
+    over: bool = false
+    drag: Option<u32> = .None
+    drags: u32 = 0u32
+    done: Option<(u32, str)> = .None
+    name: ui.TextField = ui.TextField {}
+    said: str = "Nothing yet"
+    ticks: u64 = 0u64
+    // Milliseconds between ticks; 0 stands still.
+    every: u64 = 0u64
+    memory: bool = false
+}
+
+pub extern service Probe {
+    /// Reads the mode from the command line: 0 by hand, 1 check, 2 memory, 3 frames without a window.
+    fn mode() -> u64 = "probe_mode"
+    /// Puts a native text view into slot NATIVE and starts the driver.
+    fn start(host: u64) = "probe_start"
+    fn note(text: [u8]) = "probe_note"
+    /// Milliseconds between ticks the memory run wants now.
+    fn tick_ms() -> u64 = "probe_tick_ms"
+    /// Memory of this process in KiB: the footprint on a Mac, the resident set on Linux.
+    fn memory_kb() -> u64 = "probe_memory_kb"
+}
+
+fn t(s: App, english: str, german: str) -> str { if s.german { german.clone() } else { english.clone() } }
+
+fn note(text: str) needs { Probe } { Probe.note(std.bytes.of_str(text).view_of()) }
+
+fn shell(s: App, mut sh: ui.app.Shell<Win, Msg>) {
+    let spec = ui.app.WindowSpec.standard(700.0, 560.0)
+    sh.window_with(.Main, "System probe", ui.app.WindowSpec { theme: s.look.theme(), motion: s.look.motion(), ..spec })
+    sh.accept_files()
+    if s.menu is .Some((row, x, y)) {
+        sh.popup_menu(x, y, .MenuClosed)
+        sh.item(t(s, "Copy login ${row}", "Login ${row} kopieren"), .Copy { row })
+        sh.item_with(t(s, "Not now", "Jetzt nicht"), ui.MenuItem { enabled: false }, .Lock)
+    }
+    if s.drag is .Some(id) { sh.drag_file(id, "probe note.txt", "public.plain-text") }
+
+    sh.menu_bar()
+    sh.submenu("Probe")
+    sh.role(.About, t(s, "About Probe", "Über Probe"))
+    sh.separator()
+    sh.role(.Hide, t(s, "Hide Probe", "Probe ausblenden"))
+    sh.role(.Quit, t(s, "Quit Probe", "Probe beenden"))
+    sh.end_menu()
+    sh.submenu(t(s, "Edit", "Bearbeiten"))
+    sh.role(.Cut, t(s, "Cut", "Ausschneiden"))
+    sh.role(.Copy, t(s, "Copy", "Kopieren"))
+    sh.role(.Paste, t(s, "Paste", "Einsetzen"))
+    sh.item_with(t(s, "German", "Deutsch"), ui.MenuItem { key: "g", checked: s.german }, .German)
+    sh.end_menu()
+    sh.submenu(t(s, "Vault", "Tresor"))
+    sh.item_with(t(s, "Lock", "Sperren"), ui.MenuItem { key: "l", symbol: "lock" }, .Lock)
+    sh.end_menu()
+    sh.submenu(t(s, "Window", "Fenster"))
+    sh.role(.Minimize, t(s, "Minimize", "Minimieren"))
+    sh.role(.CloseWindow, t(s, "Close", "Schließen"))
+    sh.end_menu()
+
+    sh.status_item("lock.circle", "Probe", t(s, "Probe is open", "Probe ist offen"))
+    sh.item(t(s, "From the status item", "Vom Statusobjekt"), .Status)
+    sh.role(.Quit, t(s, "Quit Probe", "Probe beenden"))
+
+    sh.on_system { ev => .Sys { ev: ev.clone() } }
+    if s.every > 0u64 { sh.every("tick", std.time.millis(s.every.to_i64()), .Tick) }
+    if s.memory { sh.every("plan", std.time.millis(500i64), .Faster) }
+}
+
+fn draw(_w: Win, s: App, mut v: ui.View<Msg>) {
+    let ink = if s.look.dark { ui.Theme.dark() } else { ui.Theme.light() }
+    let pad = v.style(ui.Style { bg: .Some(ink.bg), pad: ui.Insets { left: 20.0, top: 44.0, right: 20.0, bottom: 20.0 } })
+    let words = v.style(ui.Style {})
+    v.col("page", ui.Box { style: pad, gap: 8.0, w: .Fill, h: .Fill }) { mut v =>
+        v.text("said", s.said, words)
+        v.text("look", "dark ${s.look.dark}, less motion ${s.look.reduce_motion}, more contrast ${s.look.increase_contrast}", words)
+        v.text("ticks", "ticks ${s.ticks}", words)
+        let bin = v.style(ui.Style { bg: .Some(if s.over { ui.Color.from_rgb(0x2f7d4fu32, 1.0) } else { ink.surface }) })
+        v.col("bin", ui.Box { style: bin, w: .Fill, h: .Fixed(60.0) }) { mut v => v.text("t", "Drop files here", words) }
+        v.on_input { move e =>
+            match e.kind {
+                .FilesOver => .Send(.Over)
+                .FilesLeave => .Send(.Away)
+                .FilesDropped { paths } => .Send(.Dropped { paths: paths.clone() })
+                _ => .Pass
+            }
+        }
+        let grip = v.style(ui.Style { bg: .Some(ink.surface) })
+        v.col("grip", ui.Box { style: grip, w: .Fill, h: .Fixed(40.0) }) { mut v => v.text("t", "Drag a file out of here", words) }
+        v.on_drag { ev => if ev.kind is .Start { .Some(Msg.DragOut) } else { .None } }
+        v.text_field("name", "Name", s.name, ui.FieldSpec { w: .Fill, h: .Fixed(28.0), font: .Some(ui.Font.body()) }) { move change => .Name { change: move change } }
+        v.scroll("list", ui.Box { w: .Fill, h: .Fixed(220.0), gap: 4.0 }) { mut v =>
+            for i in 0u64..20u64 {
+                if i == 3u64 { v.surface("native", NATIVE, .Fill, .Fixed(90.0)) }
+                v.row_ix(i, ui.Box { style: grip, w: .Fill, h: .Fixed(28.0) }) { mut v => v.text("t", "Login ${i}", words) }
+                v.on_input { move e =>
+                    match e.kind {
+                        .Down { button: .Right, .. } => .Send(.Menu { row: i.to_u32(), x: e.rect.x + e.x, y: e.rect.y + e.y })
+                        _ => .Pass
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn on_event(mut s: App, ev: ui.SystemEvent) needs { Probe } {
+    match ev {
+        .Appearance { look } => {
+            s.look = look
+            note("look dark=${look.dark} motion=${look.reduce_motion} contrast=${look.increase_contrast}")
+        }
+        .OpenLink { link } => { s.said = "link of ${link.len()} bytes"; note("link ${link}") }
+        .OpenFile { path } => { s.said = "opened a file"; note("file ${path}") }
+        .FileWanted { token, path, .. } => { s.done = .Some((token, path.clone())); note("wanted") }
+        .DragEnded { taken, .. } => { s.drag = .None; note("drag ended taken=${taken}") }
+    }
+}
+
+fn update(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) needs { Probe } {
+    match move msg {
+        .Lock => { s.said = "Lock"; note("lock") }
+        .German => { s.german = !s.german; note("german ${s.german}") }
+        .Menu { row, x, y } => { s.menu = .Some((row, x, y)); note("menu row=${row}") }
+        .MenuClosed => { s.menu = .None; note("menu closed") }
+        .Copy { row } => { s.said = "Copy ${row}"; note("copy row=${row}") }
+        .Status => { s.said = "Status item"; note("status") }
+        .Sys { ev } => on_event(mut s, ev)
+        .Over => { if !s.over { note("over") }; s.over = true }
+        .Away => { s.over = false; note("away") }
+        .Dropped { paths } => { s.over = false; s.said = "${paths.len()} dropped"; note("dropped ${paths.len()} ${paths[0u64]}") }
+        .DragOut => { s.drags += 1u32; s.drag = .Some(s.drags); note("drag out") }
+        .Name { change } => { let _ = s.name.apply_change(change); note("name ${s.name.value.len()}") }
+        .Tick => s.ticks += 1u64
+        .Faster => { s.every = Probe.tick_ms() }
+        .Slower => ()
+        .Quit => c.quit()
+    }
+}
+
+/// Writes the file a drop elsewhere asked for.
+fn write_wanted(mut s: App) needs { ui.WindowHost, std.sys.Fs } {
+    let want = std.mem.replace(mut s.done, .None)
+    if move want is .Some((token, path)) {
+        let ok = try { std.sys.write_text(path, "written by the probe\n")?; true } catch { _ => false }
+        let _ = ui.finish_file(token, ok)
+    }
+}
+
+/// Layout, paint and encoding of the page for `n` ticks, with no window and no GPU.
+fn frames(n: u64) needs { Probe, std.sys.Stdio } {
+    let sh = ui.Window.headless(.Dark)
+    let w = ui.Scene.open<Msg>(256u64, 700.0, 560.0)
+    let s = App {}
+    for i in 0u64..n + 1u64 {
+        if i % (n / 5u64) == 0u64 { std.sys.Stdio.eprintln("${i} frames: ${Probe.memory_kb()} KiB") }
+        s.ticks = i
+        w.invalidate()
+        let _ = w.step_with(s, mut sh, ui.OutlineText {}, { s, mut v => draw(.Main, s, mut v) })
+    }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, Probe, std.sys.FsSys, std.sys.SystemFs, std.sys.SystemStdio } {
+        if Probe.mode() == 3u64 { frames(50000u64); return 0u8 }
+        let r = ui.app.Runner.open<Win, Msg>()
+        defer r.close()
+        let s = App { look: ui.system_appearance() ?? ui.Appearance {}, memory: Probe.mode() == 2u64 }
+        note("start look dark=${s.look.dark}")
+        let started = false
+        loop {
+            if !r.next(mut s, shell, draw, { mut s, move m, mut c => update(mut s, move m, mut c) }) { break }
+            write_wanted(mut s)
+            let host = r.window_handle(.Main)
+            if !started && host != 0u64 {
+                started = true
+                Probe.start(host)
+            }
+        }
+        0u8
+    }
+}

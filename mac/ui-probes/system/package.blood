@@ -1,0 +1,15 @@
+Package {
+    name: "sysprobe"
+    entry: "sysprobe.main"
+    caps: [.Fs, .Stdio]
+    deps: [
+        Dep { name: "ui", allow_ffi: true }
+        Dep { name: "ui.app", allow_ffi: true }
+        Dep { name: "ui.tokens" }
+    ]
+    ffi: .Some { value: Ffi {
+        symbols: ["probe_*"]
+        macos: Link { c_sources: ["probe.m"], c_flags: ["-std=c23", "-fobjc-arc", "-Wall", "-Wextra"], frameworks: ["AppKit", "Metal", "QuartzCore"] }
+        linux: Link { c_sources: ["probe_linux.c"] }
+    } }
+}

@@ -1,0 +1,49 @@
+#!/bin/sh
+# Type-checks pkg/ui/mac/system_mac.inc without an SDK: the shell's own declarations are taken from
+# shell_mac.m as it is, Apple's from stub-sdk. Usage: check-stub.sh <blood checkout>
+set -eu
+src=${1:?blood checkout}; here=$(cd "$(dirname "$0")" && pwd); tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+m=$src/pkg/ui/mac/shell_mac.m
+proto() { # the first line of each named static function, as a declaration
+  for f in "$@"; do grep -m1 -E "^static .*[ *]$f\(.*\{$" "$m" | sed 's/ *{.*$/;/'; done; }
+one() { # one struct typedef of the shell
+  awk -v n="$1" '/^typedef struct/{b=""} {b=b $0 "\n"} $0 ~ "^} " n ";"{printf "%s", b; exit}' "$m"; }
+{
+  echo '#include "AppKitStub.h"'
+  echo '#include "ui_abi.h"'
+  echo '#include "../ui_host_abi.h"'
+  echo '#include "../ui_host_table.h"'
+  echo '#include "../ui_shell_core.h"'
+  echo '#include "../ui_ime.h"'
+  echo '#include "../ui_inbox.h"'
+  echo '#define UI_SYSTEM_HAS_PLATFORM 1'
+  echo '#include "../ui_system.h"'
+  echo '#pragma clang diagnostic ignored "-Wunused-function"'
+  echo '@interface UiMetalView : NSView'
+  echo '@property(nonatomic) uint64_t shellHandle;'
+  echo '@end'
+  echo '@interface UiAppDelegate : NSObject <NSApplicationDelegate>'
+  echo '- (void)cmdQuit:(id)sender;'
+  echo '@end'
+  echo '@class NSToolbar, UiWinDelegate; @interface NSVisualEffectView : NSView'
+  echo '@end'
+  echo '@protocol Cmds'
+  for s in orderFrontStandardAboutPanel hide hideOtherApplications unhideAllApplications undo redo cut copy paste selectAll performMiniaturize performZoom performClose toggleFullScreen arrangeInFront; do echo "- (void)$s:(id)sender;"; done
+  echo '@end'
+  echo 'typedef void *EventHandlerRef; typedef void *EventHotKeyRef; typedef unsigned OSType;'
+  echo '#include <stdatomic.h>'
+  sed -n '/^#define INBOX_CAP/p;/^#define MAX_HOTKEYS/p;/^#define BENCH_MAX/p;/^#define UI_OVERLAY_INLINE_CAP/p' "$m"
+  one UiOverlayRect; one HotkeySlot
+  sed -n '/^typedef struct MacShell {/,/^} MacShell;/p' "$m"
+  sed -n '/^static UiHostTable     g_shells/,/^static UiShellWake /p' "$m"
+  one LivePollScope
+  echo 'static _Thread_local LivePollScope tl_live_poll;'
+  proto borrow_shell inbox_push inbox_push_locked post_wakeup_event ensure_app_initialized build_native_menus shell_clear_pointer_latch shell_now_ns shell_borrow_cleanup | sed 's/^static inline/static/' | sort -u
+  sed -n '/^#define BORROW_SHELL/,/^    MacShell/p' "$m"
+  echo '#include "system_mac.inc"'
+} > "$tmp/check.m"
+cp "$tmp/check.m" "${KEEP:-/dev/null}" 2>/dev/null || true
+${CC:-clang} -std=c23 -fobjc-runtime=macosx-15.0 -fobjc-arc -fblocks -fsyntax-only -Wall -Wextra -Werror \
+  -Wno-unused-variable -Wno-undefined-internal -Wno-objc-root-class -Wno-incomplete-implementation -Wno-nullability-completeness \
+  -isystem "$here/stub-sdk" -I"$here/stub-sdk" -I"$src/pkg/ui/mac" -I"$src/pkg/ui" "$tmp/check.m"
+echo "system_mac.inc: type-checks against the stubs"

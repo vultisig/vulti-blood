@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Breaks a copy of pkg/ui in one place at a time and expects the tests to notice.
+broken.py <worktree of vultisig/blood at vulti/ui-system, which is changed and put back> [name]"""
+import subprocess, sys, pathlib
+root = pathlib.Path(sys.argv[1]); only = sys.argv[2:] 
+U, A = "pkg/ui/system_tests.blood", "pkg/ui/app/system_tests.blood"
+H = "pkg/ui/system_host_tests.blood"
+# Not here: dropping input_owner_live in start_files_leave. Nothing changes for the app, since a view
+# that is gone cannot answer; the check only saves a draw.
+CASES = [ # name, file, old, new, tests that must fail
+ ("older menu's choice accepted", "pkg/ui/app/system.blood", "menu == ui.engine.SYS_MENU_BAR && rev == r.system.bar_rev && r", "menu == ui.engine.SYS_MENU_BAR && r", [A]),
+ ("pop-up uses today's messages", "pkg/ui/app/system.blood", ".Some(r.system.popup_msgs[at].clone())\n", ".Some(r.sh.msgs[r.sh.system.popup.msgs[at]].clone())\n", [A]),
+ ("pop-up: `closed` choosable as an item", "pkg/ui/app/system.blood", "at + 1u64 < r.system.popup_msgs.len()", "at < r.system.popup_msgs.len()", [A]),
+ ("abandoned turn loses its event", "pkg/ui/app/system.blood", "        s.queue.push(move e)\n        let i =", "        let _ = e\n        let i =", [A]),
+ ("unchanged menu sent again", "pkg/ui/app/system.blood", "if !last.is_empty() && bytes_eq(last.view_of(), body.view_of()) { return false }", "", [A]),
+ ("item titles without their length", "pkg/ui/app/system.blood", "    ui.engine.sys_put_str(mut m.bytes, how.symbol)\n", "", [A]),
+ ("files: left view not told", "pkg/ui/step.blood", "{ w.eph.files_left = .Some(old) }", "{ }", [U]),
+ ("files: Pass keeps them from the view below", "pkg/ui/step.blood", "if st is .Some(ev) { return offer_files(mut d, mut w, ev, below) }", "", [U]),
+ ("files: hover stays after the drop", "pkg/ui/step.blood", "if st is .Some(ui.Input.Files { phase: .Dropped, .. }) { w.eph.files_over = .None }", "", [U]),
+ ("record with bytes left over accepted", "pkg/ui/system.blood", "if r.bad || r.at != data.len { return .None }", "if r.bad { return .None }", [U]),
+ ("text beyond the record read as empty", "pkg/ui/system.blood", "if r.bad || n > data.len - r.at { r.bad = true; return \"\" }", "if r.bad || n > data.len - r.at { return \"\" }", [U]),
+ ("a slot sent twice", "pkg/ui/system.blood", "        if again { continue }\n", "        let _ = again\n", [H]),
+ ("C: UTF-8 not checked", "pkg/ui/ui_system.h", "if (!sys_utf8_ok(out.ptr, len)) { r->bad = true; return (UiSysStr){ 0 }; }", "", [H]),
+ ("C: a path accepted as a file name", "pkg/ui/ui_system.h", "if (memchr(name.ptr, '/', name.len) ||", "if (", [H]),
+ ("C: a window reads another's drop", "pkg/ui/ui_system.h", "(at->host != host || at->token != key >> 32)", "(at->token != key >> 32)", [H]),
+ ("C: queue without a limit", "pkg/ui/ui_system.h", "g_sys_events.count < UI_SYS_MAX_QUEUED;", "true;", [H]),
+ ("C: nothing wiped", "pkg/ui/ui_system.h", "while (len-- > 0u) *p++ = 0u;", "(void)len; (void)p;", [H]),
+ ("C: menus nested without end", "pkg/ui/ui_system.h", "&& ++depth > UI_SYS_MENU_DEPTH) return false;", "&& ++depth > 1000u) return false;", [H]),
+]
+missed = 0
+for name, file, old, new, tests in CASES:
+    if only and name not in only: continue
+    p = root / file; text = p.read_text()
+    if text.count(old) != 1: print(f"STALE   {name}: found {text.count(old)} times"); missed += 1; continue
+    p.write_text(text.replace(old, new))
+    try: r = subprocess.run(["blood", "test", *tests], cwd=root, capture_output=True, text=True)
+    finally: p.write_text(text)
+    out = r.stdout + r.stderr; line = [l for l in out.splitlines() if "listed=" in l][-1:] or ["no result"]
+    caught = r.returncode != 0 and "failed=0" not in line[0] and "refused=0" in line[0]
+    if not caught: missed += 1
+    print(f"{'caught ' if caught else 'MISSED '} {name}: {line[0]}", flush=True)
+print(f"{len(CASES) if not only else len(only)} broken copies, {missed} not caught"); sys.exit(missed != 0)
