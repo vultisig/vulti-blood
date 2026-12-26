@@ -140,7 +140,7 @@ anywhere.
     trap, a crash and a kill. Expect Objective-C compile errors first. Use
     a made-up test secret only. The seven points for a person go to "Needs
     the owner".
-17. **Shell, the second round** (main at `f55464bb` or later; `1e4e7820`
+17. **Shell, the second round** (main at `b6c954a8` or later; `1e4e7820`
     itself is superseded): section 9
     of `reports/handoff/mac/ui/shell.md`, after a rebuild by its section 1.
     `apple` first: it looks up 52 Apple methods written from memory; a
@@ -151,7 +151,8 @@ anywhere.
     small Swift program line by line). The panels, the reminder, Touch ID
     and the Photos picker go to "Needs the owner". Also the new probe
     `account-door` (shell.md, just before section 8): the SSH agent's door;
-    and `page` and `windows iphone` in section 9 (the second needs an
+    and `page`, `windows look`, `windows look-lock`, `windows camera`
+    and `windows iphone` in section 9 (the second needs an
     iPhone near by: "Needs the owner"). Before any of it: look at the size
     of Blood's cache folder on the Mac; earlier runs of broken copies leave
     about 90 MB a workspace folder there and `blood cache prune` does not
