@@ -1,0 +1,430 @@
+// vulti-ffi's emergency keys (lib.rs, "emergency key"), over blood/emergency
+// and the vault's names of blood/vaults: the QR texts, `HiddenPicture` and
+// `EmergencyKey`, both objects of the library's (held.blood).
+//
+// Not here: `restoreUnlock`, which needs the vault.
+//
+// Stretching a passphrase takes a good part of a second, and `share` is lent
+// meanwhile.
+//
+// A call that has a secret does its work in a function of its own, `<name>_`,
+// and then overwrites the stack that ran on (blood/unlock's `cover_stack`, as
+// seal3.rs does it): the ports pass shares and scalars about by value.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.emergency
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const OK: u8 = 0
+const MALFORMED: u8 = 1
+const OTHER: u8 = 3
+const STALE: u8 = 10
+/// u8 0 and a text: `VULTIK1:` and 162 bytes in hex; with a spare 307.
+const KEY_ROOM: u64 = 5 + 8 + 324
+const CODE_ROOM: u64 = 5 + 8 + 614
+
+/// `HiddenPicture`.
+pub linear struct Picture { key: emergency.HiddenKey }
+
+pub fn Picture.release(move p: Picture) {
+    let Picture { key } = move p
+    key.release()
+}
+
+/// `EmergencyKey`: one of the two.
+pub linear enum Opened {
+    /// A code: a share's scalars and epoch.
+    Share { key: emergency.OpenedKey },
+    /// A hidden picture: opens a share sealed under it.
+    Hidden { key: emergency.HiddenKey },
+}
+
+pub fn Opened.release(move o: Opened) {
+    match move o {
+        .Share { key } => (move key).release(),
+        .Hidden { key } => (move key).release(),
+    }
+}
+
+/// What vulti-ffi's `VultiError` is for an error of the port, with error.rs's words.
+fn failed(e: emergency.Error, mut out: [u8]) -> i32 {
+    match e {
+        .BadDeviceId => mac.key.refused(OTHER, "device id must be non-zero and unique", mut out),
+        .BadPassphrase => mac.key.refused(OTHER, "the passphrase is too short", mut out),
+        .Malformed => mac.key.refused(MALFORMED, "sealed data is malformed", mut out),
+        .Decrypt => mac.key.refused(OTHER, "decryption failed", mut out),
+        .EpochMismatch => mac.key.tag(STALE, mut out),
+        .NotAPair => mac.key.refused(OTHER, "these keys weren't made together", mut out),
+        .OtherVault => mac.key.refused(OTHER, "this backup is from another vault, or it was changed", mut out),
+        .BadPoint => mac.key.refused(MALFORMED, "invalid curve point", mut out),
+        // The Rust panics.
+        .NoRandom => NONE,
+    }
+}
+
+fn text(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+fn number(n: u32, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(n)
+    mac.wire.put(b, mut out)
+}
+
+/// Bytes with their length, written where they go.
+fn put_bytes(x: [u8], mut out: [u8]) -> i32 {
+    if out.len() < 4 + x.len() { return TOO_SMALL }
+    std.bytes.store_u32_le_slice(mut out, 0, x.len().to_u32())
+    let _ = std.slice.copy_bytes(mut out[4..], x)
+    4 + x.len().to_i32()
+}
+
+/// u8 0 and a text or bytes. There is room: it was asked for.
+fn good(x: [u8], mut out: [u8]) -> i32 {
+    if out.len() < 5 + x.len() { return TOO_SMALL }
+    out[0] = OK
+    put_bytes(x, mut out[1..]) + 1
+}
+
+@export("vb_mac_emergency_device_id")
+pub fn vb_mac_emergency_device_id(mut out: [u8]) -> i32 { mac.key.tag(emergency.EMERGENCY_ID, mut out) }
+
+@export("vb_mac_spare_key_id")
+pub fn vb_mac_spare_key_id(mut out: [u8]) -> i32 { mac.key.tag(emergency.SPARE_ID, mut out) }
+
+@export("vb_mac_min_passphrase_length")
+pub fn vb_mac_min_passphrase_length(mut out: [u8]) -> i32 { number(emergency.MIN_PASSPHRASE.to_u32(), mut out) }
+
+@export("vb_mac_emergency_members")
+pub fn vb_mac_emergency_members(participants: [u8], mut out: [u8]) -> i32 { put_bytes(emergency.export_members(participants), mut out) }
+
+/// `normalize_vault_name(..).ok()`; the caller wipes it.
+fn normal(name: str) -> Option<str> {
+    try { .Some(vaults.normalize_vault_name(name)?) } catch { _ => .None }
+}
+
+/// `passphrase_ok`: what is wrong with it, if anything. Two names that are both
+/// refused are the same, as `None == None` is in the Rust.
+fn wrong_passphrase(passphrase: str, vault_name: str) -> Option<str> {
+    let p: [u8] = emergency.trim(passphrase)
+    let chars: u64 = 0
+    for b in p { chars = chars + if b & 0xC0 == 0x80 { 0 } else { 1 } }
+    if chars < emergency.MIN_PASSPHRASE { return .Some("passphrase too short") }
+    let name = normal(vault_name)
+    let same = match normal(passphrase) {
+        .Some(mine) => {
+            let a = mine
+            let eq = match name { .Some(b) => std.bytes.eq(a, b), .None => false }
+            std.text.zeroize(mut a)
+            eq
+        },
+        .None => name.is_none(),
+    }
+    if same { .Some("passphrase is the vault name") } else { .None }
+}
+
+/// A call that makes a QR text.
+@derive(Copy) enum What { Key { share: u64 }, Code { share: u64 }, DecoyKey { epoch: u32 }, DecoyCode { epoch: u32 } }
+
+/// The room is asked for, and the passphrase looked at, before anything is
+/// lent or drawn. `spare` is for `Code` alone.
+fn sealing(what: What, spare: [u8], passphrase: [u8], vault_name: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    let .Some(p) = text(passphrase) else { return NONE }
+    defer std.text.zeroize(mut p)
+    let .Some(v) = text(vault_name) else { return NONE }
+    let room = match what { .Key { .. } => KEY_ROOM, .DecoyKey { .. } => KEY_ROOM, _ => CODE_ROOM }
+    if out.len() < room { return TOO_SMALL }
+    if wrong_passphrase(p, v) is .Some(why) { return mac.key.refused(OTHER, why, mut out) }
+    match what {
+        .DecoyKey { epoch } => sealed(try emergency.decoy_emergency_key(epoch, p), mut out),
+        .DecoyCode { epoch } => sealed(try emergency.decoy_emergency_code(epoch, p), mut out),
+        .Key { share } => {
+            let made: Result<str, emergency.Error> = .Err(.Malformed)
+            let there = std.hot.try_with_box<mac.key.Key, bool>(share, |k| { made = try emergency.seal_emergency_key(k.share, p); true })
+            if there.is_none() { mac.held.CLOSED } else { sealed(made, mut out) }
+        },
+        .Code { share } => {
+            let made: Result<str, emergency.Error> = .Err(.Malformed)
+            let there = std.hot.try_with_box<mac.key.Key, bool>(share, |k| { made = try emergency.seal_emergency_code(k.share, spare, p); true })
+            if there.is_none() { mac.held.CLOSED } else { sealed(made, mut out) }
+        },
+    }
+}
+
+fn sealed(made: Result<str, emergency.Error>, mut out: [u8]) -> i32 {
+    match made { .Ok(t) => good(t, mut out), .Err(e) => failed(e, mut out) }
+}
+
+/// The QR text for the share `h`.
+@export("vb_mac_seal_emergency_key")
+pub fn vb_mac_seal_emergency_key(h: u64, passphrase: [u8], vault_name: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { seal_emergency_key_(h, passphrase, vault_name, mut out) }
+}
+
+@inline(never)
+fn seal_emergency_key_(h: u64, passphrase: [u8], vault_name: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    sealing(.Key { share: h }, [], passphrase, vault_name, mut out)
+}
+
+@export("vb_mac_seal_emergency_code")
+pub fn vb_mac_seal_emergency_code(h: u64, spare: [u8], passphrase: [u8], vault_name: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { seal_emergency_code_(h, spare, passphrase, vault_name, mut out) }
+}
+
+@inline(never)
+fn seal_emergency_code_(h: u64, spare: [u8], passphrase: [u8], vault_name: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    sealing(.Code { share: h }, spare, passphrase, vault_name, mut out)
+}
+
+@export("vb_mac_decoy_emergency_code")
+pub fn vb_mac_decoy_emergency_code(epoch: u64, passphrase: [u8], vault_name: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { decoy_emergency_code_(epoch, passphrase, vault_name, mut out) }
+}
+
+@inline(never)
+fn decoy_emergency_code_(epoch: u64, passphrase: [u8], vault_name: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    if epoch > 4294967295 { return NONE }
+    sealing(.DecoyCode { epoch: epoch.to_u32() }, [], passphrase, vault_name, mut out)
+}
+
+@export("vb_mac_decoy_emergency_key")
+pub fn vb_mac_decoy_emergency_key(epoch: u64, passphrase: [u8], vault_name: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { decoy_emergency_key_(epoch, passphrase, vault_name, mut out) }
+}
+
+@inline(never)
+fn decoy_emergency_key_(epoch: u64, passphrase: [u8], vault_name: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    if epoch > 4294967295 { return NONE }
+    sealing(.DecoyKey { epoch: epoch.to_u32() }, [], passphrase, vault_name, mut out)
+}
+
+@export("vb_mac_emergency_decoy_sealed")
+pub fn vb_mac_emergency_decoy_sealed(mut out: [u8]) -> i32 {
+    if out.len() < 4 + emergency.SEALED_LEN { return TOO_SMALL }
+    provide { key_shares.System } {
+        try { put_bytes(emergency.decoy_sealed()?, mut out) } catch { e => failed(e, mut out) }
+    }
+}
+
+@export("vb_mac_is_emergency_key")
+pub fn vb_mac_is_emergency_key(scanned: [u8], mut out: [u8]) -> i32 {
+    let .Some(t) = text(scanned) else { return NONE }
+    mac.key.tag(if emergency.is_emergency_key(t) { 1 } else { 0 }, mut out)
+}
+
+// -------------------------------------------------------- a hidden picture
+
+fn hold_picture(move key: emergency.HiddenKey, mut out: [u8]) -> i32 {
+    mac.held.hold<Picture>(Picture { key: move key }, |move p| p.release(), mut out)
+}
+
+/// u8 0 and the number.
+@export("vb_mac_hidden_picture_new")
+pub fn vb_mac_hidden_picture_new(mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { new_picture(mut out) }
+}
+
+/// The decoy vault's: made the same way.
+@export("vb_mac_hidden_picture_decoy")
+pub fn vb_mac_hidden_picture_decoy(mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { new_picture(mut out) }
+}
+
+@inline(never)
+fn new_picture(mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    try { hold_picture(move emergency.HiddenKey.random()?, mut out) } catch { e => failed(e, mut out) }
+}
+
+@export("vb_mac_hidden_picture_from_bytes")
+pub fn vb_mac_hidden_picture_from_bytes(key: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    hidden_picture_from_bytes_(key, mut out)
+}
+
+@inline(never)
+fn hidden_picture_from_bytes_(key: [u8], mut out: [u8]) -> i32 {
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    match move emergency.HiddenKey.from_bytes(key) {
+        .Some(k) => hold_picture(move k, mut out),
+        .None => mac.key.refused(MALFORMED, "picture key", mut out),
+    }
+}
+
+/// SECRET: the key.
+@export("vb_mac_hidden_picture_bytes")
+pub fn vb_mac_hidden_picture_bytes(h: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    hidden_picture_bytes_(h, mut out)
+}
+
+@inline(never)
+fn hidden_picture_bytes_(h: u64, mut out: [u8]) -> i32 {
+    let k: [u8; 16] = [0; 16]
+    defer std.mem.volatile_zero(mut k)
+    let there = std.hot.try_with_box<Picture, bool>(h, |p| { p.key.to_bytes(mut k); true })
+    if there.is_none() { return mac.held.CLOSED }
+    put_bytes(k, mut out)
+}
+
+/// `seal`: u8 0 and the share sealed under the picture's key.
+@export("vb_mac_hidden_picture_seal")
+pub fn vb_mac_hidden_picture_seal(h: u64, share: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { hidden_picture_seal_(h, share, mut out) }
+}
+
+@inline(never)
+fn hidden_picture_seal_(h: u64, share: u64, mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    if out.len() < 5 + emergency.SEALED_LEN { return TOO_SMALL }
+    let made: Result<Vec<u8>, emergency.Error> = .Err(.Malformed)
+    let there = std.hot.try_with_box<Picture, bool>(h, |p| {
+        std.hot.try_with_box<mac.key.Key, bool>(share, |k| { made = try p.key.seal(k.share); true }).is_some()
+    })
+    if !(there ?? false) { return mac.held.CLOSED }
+    match made { .Ok(t) => good(t, mut out), .Err(e) => failed(e, mut out) }
+}
+
+const U32: u64 = 4294967295
+const NO_ROOM: str = "this picture can't hold a key"
+
+/// Whether `rgba` is the whole of a `w` x `h` picture. Two u32 sides cannot
+/// pass 2^64; four times that can, so it is the length that is divided.
+fn is_whole(rgba: [u8], w: u64, h: u64) -> bool { rgba.len() % 4 == 0 && w * h == rgba.len() / 4 }
+
+/// `hide`: u8 0, the picture with the key in it, u32 width, u32 height. Seconds
+/// to a minute, on Blood's task pool, and the object is not lent meanwhile: the
+/// key is copied out of it, as the room is asked for, before any work.
+@export("vb_mac_hidden_picture_hide")
+pub fn vb_mac_hidden_picture_hide(h: u64, rgba: [u8], width: u64, height: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { std.tasks.PoolTasks, picture.Libm, picture.Libmf } { hidden_picture_hide_(h, rgba, width, height, mut out) }
+}
+
+@inline(never)
+fn hidden_picture_hide_(h: u64, rgba: [u8], width: u64, height: u64, mut out: [u8]) -> i32 needs { picture.Draw } {
+    if width > U32 || height > U32 { return NONE }
+    let k: [u8; 16] = [0; 16]
+    defer std.mem.volatile_zero(mut k)
+    let there = std.hot.try_with_box<Picture, bool>(h, |p| { p.key.to_bytes(mut k); true })
+    if there.is_none() { return mac.held.CLOSED }
+    if !is_whole(rgba, width, height) { return mac.key.refused(MALFORMED, "RGBA size", mut out) }
+    if !picture.hidden.can_hold(width, height) { return mac.key.refused(OTHER, NO_ROOM, mut out) }
+    let f = picture.hidden.SIDE.to_f32() / std.num.max(width, height).to_f32()
+    if out.len() < 13 + 4 * picture.hidden.scaled(width, f) * picture.hidden.scaled(height, f) { return TOO_SMALL }
+    let .Some(m) = picture.hidden.hide(rgba, width, height, k) else { return mac.key.refused(OTHER, NO_ROOM, mut out) }
+    let n = good(m.rgba, mut out).to_u64()
+    std.bytes.store_u32_le_slice(mut out, n, m.width.to_u32())
+    std.bytes.store_u32_le_slice(mut out, n + 4, m.height.to_u32())
+    // Whoever has the picture has the key.
+    m.rgba.zeroize()
+    (n + 8).to_i32()
+}
+
+// -------------------------------------------------------- an emergency key
+
+/// `from_picture`: the hidden key in a picture. About a second, on Blood's task pool.
+@export("vb_mac_emergency_key_from_picture")
+pub fn vb_mac_emergency_key_from_picture(rgba: [u8], width: u64, height: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { std.tasks.PoolTasks, picture.Libm } { emergency_key_from_picture_(rgba, width, height, mut out) }
+}
+
+@inline(never)
+fn emergency_key_from_picture_(rgba: [u8], width: u64, height: u64, mut out: [u8]) -> i32 needs { picture.Work } {
+    if width > U32 || height > U32 { return NONE }
+    if !is_whole(rgba, width, height) { return mac.key.refused(MALFORMED, "RGBA size", mut out) }
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    let .Some(k) = picture.hidden.find(rgba, width, height) else { return mac.key.refused(OTHER, "no key in this picture", mut out) }
+    defer std.mem.volatile_zero(mut k)
+    match move emergency.HiddenKey.from_bytes(k) {
+        .Some(key) => mac.held.hold<Opened>(Opened.Hidden { key: move key }, |move o| o.release(), mut out),
+        // Sixteen bytes are always one.
+        .None => NONE,
+    }
+}
+
+/// `open`: only here is a wrong passphrase told as one.
+@export("vb_mac_emergency_key_open")
+pub fn vb_mac_emergency_key_open(scanned: [u8], passphrase: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    emergency_key_open_(scanned, passphrase, mut out)
+}
+
+@inline(never)
+fn emergency_key_open_(scanned: [u8], passphrase: [u8], mut out: [u8]) -> i32 {
+    let .Some(t) = text(scanned) else { return NONE }
+    let .Some(p) = text(passphrase) else { return NONE }
+    defer std.text.zeroize(mut p)
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    try {
+        let k = emergency.open_emergency_key(t, p)?
+        mac.held.hold<Opened>(Opened.Share { key: move k }, |move o| o.release(), mut out)
+    } catch {
+        emergency.Error.Decrypt => mac.key.refused(OTHER, "wrong passphrase", mut out),
+        e => failed(e, mut out),
+    }
+}
+
+/// 0 for a hidden one, which carries none.
+@export("vb_mac_emergency_key_epoch")
+pub fn vb_mac_emergency_key_epoch(h: u64, mut out: [u8]) -> i32 {
+    match std.hot.try_with_box<Opened, u32>(h, |o| { match o { .Share { key } => key.epoch, .Hidden { .. } => 0 } }) {
+        .Some(n) => number(n, mut out),
+        .None => mac.held.CLOSED,
+    }
+}
+
+@export("vb_mac_emergency_key_is_hidden")
+pub fn vb_mac_emergency_key_is_hidden(h: u64, mut out: [u8]) -> i32 {
+    match std.hot.try_with_box<Opened, u8>(h, |o| { match o { .Share { .. } => 0, .Hidden { .. } => 1 } }) {
+        .Some(n) => mac.key.tag(n, mut out),
+        .None => mac.held.CLOSED,
+    }
+}
+
+@export("vb_mac_emergency_key_is_key_of")
+pub fn vb_mac_emergency_key_is_key_of(h: u64, picture: u64, mut out: [u8]) -> i32 {
+    // 2: no such picture.
+    let same = std.hot.try_with_box<Opened, u8>(h, |o| {
+        let n = std.hot.try_with_box<Picture, u8>(picture, |p| {
+            match o { .Share { .. } => 0, .Hidden { key } => if key.same(p.key) { 1 } else { 0 } }
+        })
+        n ?? 2
+    })
+    let n = same ?? 2
+    if n == 2 { mac.held.CLOSED } else { mac.key.tag(n, mut out) }
+}
+
+/// `share_for`: a new `KeyShare`, the emergency share of `own`'s vault.
+@export("vb_mac_emergency_key_share_for")
+pub fn vb_mac_emergency_key_share_for(h: u64, own: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    emergency_key_share_for_(h, own, mut out)
+}
+
+@inline(never)
+fn emergency_key_share_for_(h: u64, own: u64, mut out: [u8]) -> i32 {
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    // The frame, put in `out` when nothing is lent.
+    let b: [u8; 64] = [0; 64]
+    let n = std.hot.try_with_box<Opened, i32>(h, |o| {
+        let m = std.hot.try_with_box<mac.key.Key, i32>(own, |k| {
+            try {
+                let s = match o { .Share { key } => key.share_for(k.share)?, .Hidden { key } => key.share_for(k.share)? }
+                mac.held.hold<mac.key.Key>(move mac.key.Key.of(move s), |move k| k.release(), mut b)
+            } catch { e => failed(e, mut b) }
+        })
+        m ?? mac.held.CLOSED
+    })
+    let len = n ?? mac.held.CLOSED
+    if len <= 0 { len } else { mac.wire.put(b[0..len.to_u64()], mut out) }
+}

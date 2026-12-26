@@ -53,4 +53,12 @@ final class KnownAnswers: XCTestCase {
             XCTAssertEqual($0 as? VBMac.MacError, .other(reason: "decryption failed"))
         }
     }
+
+    func testObject() throws {
+        let session = try VBMac.setupSessionTwoDevices(deviceId: 1, context: Data("made up".utf8))
+        XCTAssertEqual(try VBMac.setupSessionMembers(session: session), Data([1, 2, 4]))
+        XCTAssertTrue(try VBMac.objectEnd(object: session))
+        XCTAssertThrowsError(try VBMac.setupSessionMembers(session: session))
+        XCTAssertThrowsError(try VBMac.keyShareFromBytes(bytes: Data([1])))
+    }
 }

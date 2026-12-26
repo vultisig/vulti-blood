@@ -1,0 +1,24 @@
+# As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
+cosigner_first_id|mac/cosign.blood|s/tag(cosign.FIRST/tag(cosign.LAST/
+cosigner_last_id|mac/cosign.blood|s/tag(cosign.LAST/tag(cosign.FIRST/
+is_cosigner_id|mac/cosign.blood|s/if cosign.is_cosigner(id.to_u8()) { 1 }/if id > 5 { 1 }/
+next_cosigner_id|mac/cosign.blood|s/cosign.next_id(k.share.public)?/cosign.next_id(k.share.public)? | 8/
+new_enroll_seed|mac/cosign.blood|s/fill_bytes(mut out\[4..36\])/fill_bytes(mut out[4..20])/
+enroll_part|mac/cosign.blood|s/if seed.len() != 32 {/if seed.len() < 32 {/;s/copy_bytes(mut s, seed)/copy_bytes(mut s, seed[..32])/
+enroll_cosigner|mac/cosign.blood|s/if m\[1\] is .Some(s) \&\& /if false \&\& m[1] is .Some(s) \&\& /
+share_with_cosigner|mac/cosign.blood|s/Result.Ok(cosign.with_cosigner(p, id.to_u8())?)/Result.Ok(cosign.with_cosigner(p, id.to_u8() | 8)?)/
+# Nothing is taken out: the new object's own calls show it.
+share_cosigners|mac/cosign.blood|s/Result.Ok(cosign.without_cosigner(p, id.to_u8()))/Result.Ok(cosign.without_cosigner(p, 0))/
+share_without_cosigner|mac/cosign.blood|s/changed(h, |p| Result.Ok(/changed(h ^ 1, |p| Result.Ok(/
+# An oracle, four ways: any point, any share, a point with the same x, a point allowed that is not asked for.
+cosign_unlock|mac/cosign.blood|s/if !known {/if false {/
+cosign_unlock|mac/cosign.blood|s/if !cosign.is_cosigner(share.id) {/if false {/
+cosign_unlock|mac/cosign.blood|s/key_shares.c384.same(key_shares.c384.point(p), key_shares.c384.point(asked))/std.bytes.eq(challenge[1..std.num.min(challenge.len(), 49)], allowed[from + 1..std.num.min(to, from + 49)])/
+cosign_unlock|mac/cosign.blood|s/partial_unlock(share, asked)/partial_unlock(share, point_of(allowed[at[0].0..at[0].1]) ?? asked)/
+# The share of k is looked for first: a refusal that draws nothing.
+cosign_unlock|mac/cosign.blood|s/    if !known {/    if share.pq_scalar().is_none() { return mac.key.refused(MALFORMED, "no share of k", mut out) }\n    if !known {/
+seal_enroll_part|mac/cosign.blood|s/"bad device key"/"invalid curve point"/
+open_enroll_part_begin|mac/cosign.blood|s/ephemeral_of(sealed)?.put_long/PublicKey.from_bytes(own_key)?.put_long/
+open_enroll_part_finish|mac/cosign.blood|s/if x.len() != 32 { return -1 }/if x.len() < 32 { return -1 }/;s/copy_bytes(mut to, x)/copy_bytes(mut to, x[..32])/
+prove_holds_share|mac/cosign.blood|s/cosign.prove_holds(k.share, context)/cosign.prove_holds(k.share, context[..context.len() \/ 2])/
+verify_holds_share|mac/cosign.blood|s/cosign.verify_holds(public, proof, context)?/cosign.verify_holds(public, proof, context[..context.len() \/ 2])?/

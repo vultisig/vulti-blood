@@ -155,6 +155,141 @@ int32_t vb_mac_ssh_agent_signature(const uint8_t *signature,
 
 int32_t vb_mac_ssh_agent_failure(uint8_t *out, size_t out_cap);
 
+int32_t vb_mac_emergency_device_id(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_spare_key_id(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_min_passphrase_length(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_emergency_members(const uint8_t *participants,
+                                 size_t participants_len, uint8_t *out,
+                                 size_t out_cap);
+
+int32_t vb_mac_seal_emergency_key(uint64_t share, const uint8_t *passphrase,
+                                  size_t passphrase_len,
+                                  const uint8_t *vault_name,
+                                  size_t vault_name_len, uint8_t *out,
+                                  size_t out_cap);
+
+int32_t vb_mac_seal_emergency_code(uint64_t share, const uint8_t *spare,
+                                   size_t spare_len, const uint8_t *passphrase,
+                                   size_t passphrase_len,
+                                   const uint8_t *vault_name,
+                                   size_t vault_name_len, uint8_t *out,
+                                   size_t out_cap);
+
+int32_t vb_mac_decoy_emergency_code(uint64_t epoch, const uint8_t *passphrase,
+                                    size_t passphrase_len,
+                                    const uint8_t *vault_name,
+                                    size_t vault_name_len, uint8_t *out,
+                                    size_t out_cap);
+
+int32_t vb_mac_decoy_emergency_key(uint64_t epoch, const uint8_t *passphrase,
+                                   size_t passphrase_len,
+                                   const uint8_t *vault_name,
+                                   size_t vault_name_len, uint8_t *out,
+                                   size_t out_cap);
+
+int32_t vb_mac_emergency_decoy_sealed(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_is_emergency_key(const uint8_t *scanned, size_t scanned_len,
+                                uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_hidden_picture_new(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_hidden_picture_decoy(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_hidden_picture_from_bytes(const uint8_t *key, size_t key_len,
+                                         uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_hidden_picture_bytes(uint64_t picture, uint8_t *out,
+                                    size_t out_cap);
+
+int32_t vb_mac_hidden_picture_seal(uint64_t picture, uint64_t share,
+                                   uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_hidden_picture_hide(uint64_t picture, const uint8_t *rgba,
+                                   size_t rgba_len, uint64_t width,
+                                   uint64_t height, uint8_t *out,
+                                   size_t out_cap);
+
+int32_t vb_mac_emergency_key_from_picture(const uint8_t *rgba, size_t rgba_len,
+                                          uint64_t width, uint64_t height,
+                                          uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_emergency_key_open(const uint8_t *scanned, size_t scanned_len,
+                                  const uint8_t *passphrase,
+                                  size_t passphrase_len, uint8_t *out,
+                                  size_t out_cap);
+
+int32_t vb_mac_emergency_key_epoch(uint64_t key, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_emergency_key_is_hidden(uint64_t key, uint8_t *out,
+                                       size_t out_cap);
+
+int32_t vb_mac_emergency_key_is_key_of(uint64_t key, uint64_t picture,
+                                       uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_emergency_key_share_for(uint64_t key, uint64_t own, uint8_t *out,
+                                       size_t out_cap);
+
+int32_t vb_mac_cosigner_first_id(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_cosigner_last_id(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_is_cosigner_id(uint64_t id, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_next_cosigner_id(uint64_t share, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_new_enroll_seed(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_enroll_part(uint64_t share, const uint8_t *participants,
+                           size_t participants_len, uint64_t new_id,
+                           const uint8_t *seed, size_t seed_len, uint8_t *out,
+                           size_t out_cap);
+
+int32_t vb_mac_enroll_cosigner(uint64_t new_id, const uint8_t *public_shares,
+                               size_t public_shares_len, const uint8_t *parts,
+                               size_t parts_len, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_share_with_cosigner(uint64_t share, uint64_t id, uint8_t *out,
+                                   size_t out_cap);
+
+int32_t vb_mac_share_without_cosigner(uint64_t share, uint64_t id, uint8_t *out,
+                                      size_t out_cap);
+
+int32_t vb_mac_share_cosigners(uint64_t share, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_cosign_unlock(uint64_t share, const uint8_t *challenge,
+                             size_t challenge_len, const uint8_t *allowed,
+                             size_t allowed_len, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_seal_enroll_part(const uint8_t *part, size_t part_len,
+                                const uint8_t *cosigner_key,
+                                size_t cosigner_key_len, uint8_t *out,
+                                size_t out_cap);
+
+int32_t vb_mac_open_enroll_part_begin(const uint8_t *own_key,
+                                      size_t own_key_len, const uint8_t *sealed,
+                                      size_t sealed_len, uint8_t *out,
+                                      size_t out_cap);
+
+int32_t vb_mac_open_enroll_part_finish(const uint8_t *own_key,
+                                       size_t own_key_len,
+                                       const uint8_t *sealed, size_t sealed_len,
+                                       const uint8_t *shared_secret,
+                                       size_t shared_secret_len, uint8_t *out,
+                                       size_t out_cap);
+
+int32_t vb_mac_prove_holds_share(uint64_t share, const uint8_t *context,
+                                 size_t context_len, uint8_t *out,
+                                 size_t out_cap);
+
+int32_t vb_mac_verify_holds_share(uint64_t share, const uint8_t *proof,
+                                  size_t proof_len, const uint8_t *context,
+                                  size_t context_len, uint8_t *out,
+                                  size_t out_cap);
+
 int32_t vb_mac_is_code_transfer(const uint8_t *said, size_t said_len,
                                 uint8_t *out, size_t out_cap);
 
@@ -421,6 +556,90 @@ int32_t vb_mac_key_share_signing_epoch(uint64_t key, uint8_t *out,
 
 int32_t vb_mac_key_share_vault_public_key(uint64_t key, uint8_t *out,
                                           size_t out_cap);
+
+int32_t vb_mac_setup_session_new(uint64_t device_id, const uint8_t *context,
+                                 size_t context_len, uint8_t *out,
+                                 size_t out_cap);
+
+int32_t vb_mac_setup_session_two_devices(uint64_t device_id,
+                                         const uint8_t *context,
+                                         size_t context_len, uint8_t *out,
+                                         size_t out_cap);
+
+int32_t vb_mac_setup_session_one_device(uint64_t device_id,
+                                        const uint8_t *context,
+                                        size_t context_len, uint8_t *out,
+                                        size_t out_cap);
+
+int32_t vb_mac_setup_session_members(uint64_t session, uint8_t *out,
+                                     size_t out_cap);
+
+int32_t vb_mac_setup_session_dealing(uint64_t session, uint8_t *out,
+                                     size_t out_cap);
+
+int32_t vb_mac_setup_session_share_for(uint64_t session, uint64_t recipient,
+                                       uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_setup_session_finalize(uint64_t session, const uint8_t *dealings,
+                                      size_t dealings_len,
+                                      const uint8_t *shares_for_me,
+                                      size_t shares_for_me_len, uint8_t *out,
+                                      size_t out_cap);
+
+int32_t vb_mac_reshare_session_new(uint64_t current,
+                                   const uint8_t *participants,
+                                   size_t participants_len, uint8_t *out,
+                                   size_t out_cap);
+
+int32_t vb_mac_reshare_session_dealing(uint64_t session, uint8_t *out,
+                                       size_t out_cap);
+
+int32_t vb_mac_reshare_session_share_for(uint64_t session, uint64_t recipient,
+                                         uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_reshare_finalize(uint64_t device_id,
+                                const uint8_t *old_public_shares,
+                                size_t old_public_shares_len,
+                                const uint8_t *participants,
+                                size_t participants_len,
+                                const uint8_t *dealings, size_t dealings_len,
+                                const uint8_t *shares_for_me,
+                                size_t shares_for_me_len, uint8_t *out,
+                                size_t out_cap);
+
+int32_t vb_mac_new_keys_finalize(uint64_t device_id,
+                                 const uint8_t *old_public_shares,
+                                 size_t old_public_shares_len,
+                                 const uint8_t *participants,
+                                 size_t participants_len,
+                                 const uint8_t *dealings, size_t dealings_len,
+                                 const uint8_t *shares_for_me,
+                                 size_t shares_for_me_len, uint8_t *out,
+                                 size_t out_cap);
+
+int32_t vb_mac_add_device_finalize(uint64_t device_id,
+                                   const uint8_t *old_public_shares,
+                                   size_t old_public_shares_len,
+                                   const uint8_t *participants,
+                                   size_t participants_len,
+                                   const uint8_t *dealings, size_t dealings_len,
+                                   const uint8_t *shares_for_me,
+                                   size_t shares_for_me_len, uint8_t *out,
+                                   size_t out_cap);
+
+int32_t vb_mac_emergency_finalize(uint64_t device_id,
+                                  const uint8_t *old_public_shares,
+                                  size_t old_public_shares_len,
+                                  const uint8_t *participants,
+                                  size_t participants_len,
+                                  const uint8_t *dealings, size_t dealings_len,
+                                  const uint8_t *shares_for_me,
+                                  size_t shares_for_me_len, uint8_t *out,
+                                  size_t out_cap);
+
+int32_t vb_mac_key_share_partial_unlock(uint64_t key, const uint8_t *challenge,
+                                        size_t challenge_len, uint8_t *out,
+                                        size_t out_cap);
 
 /* blood build --rt-prefix vulti_blood */
 int32_t vulti_blood_thread_enter(void);

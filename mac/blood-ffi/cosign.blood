@@ -1,0 +1,426 @@
+// vulti-ffi's cosigner.rs but for the methods of `UnlockedVault`, over
+// blood/cosign and blood/unlock: a co-signer's enrollment, its answer to an
+// unlock ask, and a member's proof that it holds its share.
+//
+// `cosign_unlock` answers only for a challenge the co-signer was given at its
+// enrollment. The device's key stays with the app: `open_enroll_part` is two
+// calls, `_begin` with the point to send it and `_finish` with what it gave.
+//
+// A call that has a secret does its work in a function of its own, `<name>_`,
+// and then overwrites the stack that ran on: emergency.blood says why.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.cosign
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const OK: u8 = 0
+const MALFORMED: u8 = 1
+const OTHER: u8 = 3
+const DEVICE_KEY: u8 = 7
+const BAD_CHALLENGE: str = "not this vault's unlock challenge"
+/// u8 0, a length, and at most: a part's text, one that is sealed, a proof, a
+/// partial (a scalar and points in hex, two ids and epochs, the names).
+const PART_ROOM: u64 = 5 + 512
+const SEALED_ROOM: u64 = 5 + cosign.SEALED_ROOM
+const PROOF_ROOM: u64 = 5 + 48 + key_shares.c384.POINT_JSON + key_shares.c384.SCALAR_JSON
+const PARTIAL_ROOM: u64 = 5 + 96 + 3 * key_shares.c384.POINT_JSON + key_shares.c384.SCALAR_JSON + key_shares.c256.SCALAR_JSON
+
+/// What vulti-ffi's `VultiError` is for the errors the sharing port has not,
+/// with error.rs's words.
+fn refused(e: cosign.Refused, mut out: [u8]) -> i32 {
+    match e {
+        .BadPartial { device } => mac.key.peer(device, "partial unlock from device $device failed verification", mut out),
+        .Malformed => mac.key.refused(MALFORMED, "sealed data is malformed", mut out),
+        .Decrypt => mac.key.refused(OTHER, "decryption failed", mut out),
+        // The one way `Answer` fails.
+        .DeviceKey => mac.key.refused(DEVICE_KEY, "shared secret must be 32 bytes", mut out),
+    }
+}
+
+/// u8 0 and bytes, written where they go.
+fn good(x: [u8], mut out: [u8]) -> i32 {
+    if out.len() < 5 + x.len() { return TOO_SMALL }
+    out[0] = OK
+    std.bytes.store_u32_le_slice(mut out, 1, x.len().to_u32())
+    let _ = std.slice.copy_bytes(mut out[5..], x)
+    5 + x.len().to_i32()
+}
+
+/// What an answer of a lent share is written in: `out` is not to be had there,
+/// and is written when the share is lent no more. As long as the longest,
+/// `PARTIAL_ROOM`.
+fn frame_of(n: Option<i32>, mut b: [u8; 1024], mut out: [u8]) -> i32 {
+    let len = n ?? mac.held.CLOSED
+    let r = if len <= 0 { len } else { mac.wire.put(b[0..len.to_u64()], mut out) }
+    std.mem.volatile_zero(mut b)
+    r
+}
+
+/// Where a list's items lie in its frame: from and to.
+fn items(frame: [u8]) -> Option<Vec<(u64, u64)>> {
+    let r = std.bytes.Reader.new(frame)
+    let n = r.u32_le()?.to_u64()
+    if n > r.remaining() / 4 { return .None }
+    let all: Vec<(u64, u64)> = Vec.with_capacity(n)
+    for _ in 0..n {
+        let len = r.u32_le()?.to_u64()
+        let from = frame.len() - r.remaining()
+        let _ = r.take(len)?
+        all.push((from, from + len))
+    }
+    if r.is_empty() { .Some(all) } else { .None }
+}
+
+@export("vb_mac_cosigner_first_id")
+pub fn vb_mac_cosigner_first_id(mut out: [u8]) -> i32 { mac.key.tag(cosign.FIRST, mut out) }
+
+@export("vb_mac_cosigner_last_id")
+pub fn vb_mac_cosigner_last_id(mut out: [u8]) -> i32 { mac.key.tag(cosign.LAST, mut out) }
+
+@export("vb_mac_is_cosigner_id")
+pub fn vb_mac_is_cosigner_id(id: u64, mut out: [u8]) -> i32 {
+    if id > 255 { return NONE }
+    mac.key.tag(if cosign.is_cosigner(id.to_u8()) { 1 } else { 0 }, mut out)
+}
+
+/// u8 0 and an id.
+fn an_id(id: u8, mut out: [u8]) -> i32 {
+    if out.len() < 2 { return TOO_SMALL }
+    out[0] = OK
+    out[1] = id
+    2
+}
+
+@export("vb_mac_next_cosigner_id")
+pub fn vb_mac_next_cosigner_id(h: u64, mut out: [u8]) -> i32 {
+    let b: [u8; 1024] = [0; 1024]
+    let n = std.hot.try_with_box<mac.key.Key, i32>(h, |k| {
+        try { an_id(cosign.next_id(k.share.public)?, mut b) } catch { e => mac.key.failed(e, mut b) }
+    })
+    frame_of(n, mut b, mut out)
+}
+
+/// SECRET between the two who enroll.
+@export("vb_mac_new_enroll_seed")
+pub fn vb_mac_new_enroll_seed(mut out: [u8]) -> i32 {
+    if out.len() < 36 { return TOO_SMALL }
+    // Drawn where it goes.
+    let drawn = provide { key_shares.System } { try { key_shares.fill_bytes(mut out[4..36])?; true } catch { _ => false } }
+    if !drawn { return NONE }
+    std.bytes.store_u32_le_slice(mut out, 0, 32)
+    36
+}
+
+/// SECRET: u8 0 and the part.
+fn put_part(move p: cosign.EnrollPart, mut out: [u8]) -> i32 {
+    let t = p.to_json()
+    p.release()
+    let n = good(t, mut out)
+    t.zeroize()
+    n
+}
+
+@export("vb_mac_enroll_part")
+pub fn vb_mac_enroll_part(h: u64, participants: [u8], new_id: u64, seed: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    enroll_part_(h, participants, new_id, seed, mut out)
+}
+
+@inline(never)
+fn enroll_part_(h: u64, participants: [u8], new_id: u64, seed: [u8], mut out: [u8]) -> i32 {
+    if new_id > 255 { return NONE }
+    if out.len() < PART_ROOM { return TOO_SMALL }
+    if seed.len() != 32 { return mac.key.refused(MALFORMED, "enroll seed must be 32 bytes", mut out) }
+    let s: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut s)
+    let _ = std.slice.copy_bytes(mut s, seed)
+    let b: [u8; 1024] = [0; 1024]
+    let n = std.hot.try_with_box<mac.key.Key, i32>(h, |k| {
+        try { put_part(move cosign.enroll_part(k.share, participants, new_id.to_u8(), s)?, mut b) } catch { e => mac.key.failed(e, mut b) }
+    })
+    frame_of(n, mut b, mut out)
+}
+
+/// `Public`: `{"v3": .., "sign": ..}`. The signing root's part is read, as
+/// serde reads it, and not used.
+fn public_of(text: [u8]) -> key_shares.s384.PublicShares fails { key_shares.Error } {
+    let .Some(doc) = key_shares.sjson.Doc.parse(text, key_shares.sjson.Limits {}) else { fail .BadJson }
+    let m = key_shares.json.fields(doc.root(), ["v3", "sign"], 1)?
+    let p = key_shares.s384.PublicShares.from_json(key_shares.json.must(m[0])?.raw())?
+    if m[1] is .Some(s) && !s.is_null() { let _ = key_shares.sed.PublicShares.from_json(s.raw())? }
+    p
+}
+
+fn drop_parts(move v: Vec<cosign.EnrollPart>) {
+    for i in 0..v.len() { v[i].blank() }
+    Vec.drain_with(move v) { move p => p.release() }
+}
+
+fn enrolled(new_id: u8, public_shares: [u8], frame: [u8], at: [(u64, u64)], mut parts: Vec<cosign.EnrollPart>) -> key_shares.s384.KeyShare fails { key_shares.Error } {
+    let public = public_of(public_shares)?
+    for i in 0..at.len() {
+        let (from, to) = at[i]
+        parts.push_linear(cosign.EnrollPart.from_json(frame[from..to])?)
+    }
+    cosign.enroll_finish(new_id, public, parts)?
+}
+
+/// The number of a new `KeyShare`.
+@export("vb_mac_enroll_cosigner")
+pub fn vb_mac_enroll_cosigner(new_id: u64, public_shares: [u8], parts: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    enroll_cosigner_(new_id, public_shares, parts, mut out)
+}
+
+@inline(never)
+fn enroll_cosigner_(new_id: u64, public_shares: [u8], parts: [u8], mut out: [u8]) -> i32 {
+    if new_id > 255 { return NONE }
+    let .Some(at) = items(parts) else { return NONE }
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    let read = Vec.new_linear<cosign.EnrollPart>()
+    // Room for all: a list that grows leaves copies.
+    read.reserve(at.len())
+    defer drop_parts(move read)
+    try {
+        let s = enrolled(new_id.to_u8(), public_shares, parts, at, mut read)?
+        mac.held.hold<mac.key.Key>(move mac.key.Key.of(move s), |move k| k.release(), mut out)
+    } catch { e => mac.key.failed(e, mut out) }
+}
+
+/// `rewrap`: a new object, the share `h` with the public shares `change` gives.
+fn changed(h: u64, change: |key_shares.s384.PublicShares| -> Result<key_shares.s384.PublicShares, key_shares.Error>, mut out: [u8]) -> i32 {
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    let b: [u8; 1024] = [0; 1024]
+    let n = std.hot.try_with_box<mac.key.Key, i32>(h, |k| {
+        match change(k.share.public) {
+            .Ok(public) => match move mac.key.copy_of(k.share) {
+                .Some(s) => {
+                    let share = move s
+                    share.public = public
+                    let new = mac.key.Key.of(move share)
+                    new.has_dealt = k.has_dealt
+                    new.dealt_k = k.dealt_k
+                    mac.held.hold<mac.key.Key>(move new, |move k| k.release(), mut b)
+                },
+                .None => NONE,
+            },
+            .Err(e) => mac.key.failed(e, mut b),
+        }
+    })
+    frame_of(n, mut b, mut out)
+}
+
+@export("vb_mac_share_with_cosigner")
+pub fn vb_mac_share_with_cosigner(h: u64, id: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    share_with_cosigner_(h, id, mut out)
+}
+
+@inline(never)
+fn share_with_cosigner_(h: u64, id: u64, mut out: [u8]) -> i32 {
+    if id > 255 { return NONE }
+    changed(h, |p| { try { Result.Ok(cosign.with_cosigner(p, id.to_u8())?) } catch { e => .Err(e) } }, mut out)
+}
+
+@export("vb_mac_share_without_cosigner")
+pub fn vb_mac_share_without_cosigner(h: u64, id: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    share_without_cosigner_(h, id, mut out)
+}
+
+@inline(never)
+fn share_without_cosigner_(h: u64, id: u64, mut out: [u8]) -> i32 {
+    if id > 255 { return NONE }
+    changed(h, |p| Result.Ok(cosign.without_cosigner(p, id.to_u8())), mut out)
+}
+
+@export("vb_mac_share_cosigners")
+pub fn vb_mac_share_cosigners(h: u64, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    let there = std.hot.try_with_box<mac.key.Key, bool>(h, |k| {
+        let ids = k.share.public.cosigners.keys()
+        b.push_u32_le(ids.len().to_u32())
+        b.push_bytes(ids)
+        true
+    })
+    if there.is_none() { return mac.held.CLOSED }
+    mac.wire.put(b, mut out)
+}
+
+/// A P-384 public key in any of SEC1's forms.
+fn point_of(b: [u8]) -> Option<key_shares.c384.Public> {
+    try { .Some(key_shares.c384.decode(b)?) } catch { _ => .None }
+}
+
+/// SECRET: u8 0 and the partial with `k_j`. Only a co-signer's share answers,
+/// and only for a point of `allowed`: any other is refused before the share is
+/// used, so that it is no oracle.
+@export("vb_mac_cosign_unlock")
+pub fn vb_mac_cosign_unlock(h: u64, challenge: [u8], allowed: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { cosign_unlock_(h, challenge, allowed, mut out) }
+}
+
+@inline(never)
+fn cosign_unlock_(h: u64, challenge: [u8], allowed: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    let .Some(at) = items(allowed) else { return NONE }
+    if out.len() < PARTIAL_ROOM { return TOO_SMALL }
+    let b: [u8; 1024] = [0; 1024]
+    let n = std.hot.try_with_box<mac.key.Key, i32>(h, |k| answered(k.share, challenge, allowed, at, mut b))
+    frame_of(n, mut b, mut out)
+}
+
+fn answered(share: key_shares.s384.KeyShare, challenge: [u8], allowed: [u8], at: [(u64, u64)], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    if !cosign.is_cosigner(share.id) { return mac.key.refused(OTHER, "not a co-signer's share", mut out) }
+    let .Some(asked) = point_of(challenge) else { return mac.key.refused(MALFORMED, BAD_CHALLENGE, mut out) }
+    let known = false
+    for i in 0..at.len() {
+        let (from, to) = at[i]
+        // One that is no point is passed over.
+        if point_of(allowed[from..to]) is .Some(p) && key_shares.c384.same(key_shares.c384.point(p), key_shares.c384.point(asked)) {
+            known = true
+            break
+        }
+    }
+    if !known { return mac.key.refused(MALFORMED, BAD_CHALLENGE, mut out) }
+    try {
+        let p = unlock.u384.partial_unlock(share, asked)?
+        // Looked for after the partial is made, as in the Rust: its random bytes are drawn by then.
+        let .Some(kj) = share.pq_scalar() else { return mac.key.refused(MALFORMED, "no share of k", mut out) }
+        defer kj.wipe()
+        let b = std.bytes.Bytes.with_capacity(PARTIAL_ROOM)
+        defer b.zeroize()
+        b.push_str("{\"v3\":")
+        p.put_json(mut b)
+        b.push_str(",\"k\":")
+        key_shares.c256.put_scalar_json(kj, mut b)
+        b.push_byte('}')
+        good(b, mut out)
+    } catch { e => mac.key.failed(e, mut out) }
+}
+
+// ------------------------------------------------- parts that wait for it
+
+fn device_key(b: [u8]) -> Option<seal.PublicKey> { try { .Some(seal.PublicKey.from_bytes(b)?) } catch { _ => .None } }
+
+@export("vb_mac_seal_enroll_part")
+pub fn vb_mac_seal_enroll_part(part: [u8], cosigner_key: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { seal_enroll_part_(part, cosigner_key, mut out) }
+}
+
+@inline(never)
+fn seal_enroll_part_(part: [u8], cosigner_key: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    if out.len() < SEALED_ROOM { return TOO_SMALL }
+    try {
+        let p = cosign.EnrollPart.from_json(part)?
+        defer p.release()
+        let .Some(to) = device_key(cosigner_key) else { return mac.key.refused(MALFORMED, "bad device key", mut out) }
+        sealed_part(p, to, mut out)?
+    } catch { e => mac.key.failed(e, mut out) }
+}
+
+fn sealed_part(p: cosign.EnrollPart, to: seal.PublicKey, mut out: [u8]) -> i32 needs { key_shares.Vc } fails { key_shares.Error } {
+    let sealed: [u8; 561] = [0; 561]
+    try {
+        let n = cosign.seal_part(p, to, mut sealed)?
+        good(sealed[0..n], mut out)
+    } catch {
+        cosign.Refused.BadPartial { device } => refused(.BadPartial { device }, mut out),
+        cosign.Refused.Malformed => refused(.Malformed, mut out),
+        cosign.Refused.Decrypt => refused(.Decrypt, mut out),
+        cosign.Refused.DeviceKey => refused(.DeviceKey, mut out),
+        _ => ?,
+    }
+}
+
+/// `open_enroll_part` as far as the device's key: u8 0 and the point to give
+/// it (X9.63, 65 bytes). Nothing is kept.
+@export("vb_mac_open_enroll_part_begin")
+pub fn vb_mac_open_enroll_part_begin(own_key: [u8], sealed: [u8], mut out: [u8]) -> i32 {
+    if device_key(own_key).is_none() { return mac.key.refused(MALFORMED, "bad device key", mut out) }
+    try {
+        let long: [u8; 65] = [0; 65]
+        seal.ephemeral_of(sealed)?.put_long(mut long)
+        good(long, mut out)
+    } catch {
+        seal.Error.BadPoint => mac.key.refused(MALFORMED, "invalid curve point", mut out),
+        _ => refused(.Malformed, mut out),
+    }
+}
+
+/// The device's key, which has answered already.
+layer Answer(x: [u8]): seal.Device {
+    fn ecdh(peer: [u8], mut to: [u8]) -> i32 {
+        if x.len() != 32 { return -1 }
+        let _ = std.slice.copy_bytes(mut to, x)
+        0
+    }
+}
+
+/// The rest of it, with the 32 bytes the device's key gave for the same
+/// `own_key` and `sealed`. SECRET: u8 0 and the part.
+@export("vb_mac_open_enroll_part_finish")
+pub fn vb_mac_open_enroll_part_finish(own_key: [u8], sealed: [u8], shared_secret: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { Answer(shared_secret) } { open_enroll_part_finish_(own_key, sealed, shared_secret, mut out) }
+}
+
+@inline(never)
+fn open_enroll_part_finish_(own_key: [u8], sealed: [u8], shared_secret: [u8], mut out: [u8]) -> i32 needs { seal.Device } {
+    if out.len() < PART_ROOM { return TOO_SMALL }
+    let .Some(own) = device_key(own_key) else { return mac.key.refused(MALFORMED, "bad device key", mut out) }
+    try { opened(own, sealed, mut out)? } catch { e => mac.key.failed(e, mut out) }
+}
+
+fn opened(own: seal.PublicKey, sealed: [u8], mut out: [u8]) -> i32 needs { seal.Device } fails { key_shares.Error } {
+    try { put_part(move cosign.open_part(own, sealed)?, mut out) } catch {
+        cosign.Refused.BadPartial { device } => refused(.BadPartial { device }, mut out),
+        cosign.Refused.Malformed => refused(.Malformed, mut out),
+        cosign.Refused.Decrypt => refused(.Decrypt, mut out),
+        cosign.Refused.DeviceKey => refused(.DeviceKey, mut out),
+        _ => ?,
+    }
+}
+
+// --------------------------------------------- a member proves its share
+
+@export("vb_mac_prove_holds_share")
+pub fn vb_mac_prove_holds_share(h: u64, context: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { prove_holds_share_(h, context, mut out) }
+}
+
+@inline(never)
+fn prove_holds_share_(h: u64, context: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    if out.len() < PROOF_ROOM { return TOO_SMALL }
+    let b: [u8; 1024] = [0; 1024]
+    let n = std.hot.try_with_box<mac.key.Key, i32>(h, |k| {
+        try { good(cosign.prove_holds(k.share, context)?.to_json(), mut b) } catch { e => mac.key.failed(e, mut b) }
+    })
+    frame_of(n, mut b, mut out)
+}
+
+/// u8 0 and the id of the member that proved it.
+@export("vb_mac_verify_holds_share")
+pub fn vb_mac_verify_holds_share(h: u64, proof: [u8], context: [u8], mut out: [u8]) -> i32 {
+    let b: [u8; 1024] = [0; 1024]
+    let n = std.hot.try_with_box<mac.key.Key, i32>(h, |k| {
+        try { verified(k.share.public, cosign.HoldsShare.from_json(proof)?, context, mut b)? } catch { e => mac.key.failed(e, mut b) }
+    })
+    frame_of(n, mut b, mut out)
+}
+
+fn verified(public: key_shares.s384.PublicShares, proof: cosign.HoldsShare, context: [u8], mut out: [u8]) -> i32 fails { key_shares.Error } {
+    try {
+        cosign.verify_holds(public, proof, context)?
+        an_id(proof.id, mut out)
+    } catch {
+        cosign.Refused.BadPartial { device } => refused(.BadPartial { device }, mut out),
+        cosign.Refused.Malformed => refused(.Malformed, mut out),
+        cosign.Refused.Decrypt => refused(.Decrypt, mut out),
+        cosign.Refused.DeviceKey => refused(.DeviceKey, mut out),
+        _ => ?,
+    }
+}

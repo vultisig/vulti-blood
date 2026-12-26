@@ -1,0 +1,134 @@
+# Emergency keys (emergency.blood). A `HiddenPicture` and an `EmergencyKey` are
+# objects of the library's: `picture` and `key` are their numbers (held.blood).
+
+[types.MarkedPicture]
+kind = "record"
+fields = [{ name = "rgba", type = "bytes" }, { name = "width", type = "u32" }, { name = "height", type = "u32" }]
+
+[[functions]]
+name = "emergency_device_id"
+result = "u8"
+
+[[functions]]
+name = "spare_key_id"
+result = "u8"
+
+[[functions]]
+name = "min_passphrase_length"
+result = "u32"
+
+[[functions]]
+name = "emergency_members"
+params = [{ name = "participants", type = "bytes" }]
+result = "bytes"
+
+[[functions]]
+name = "seal_emergency_key"
+doc = "Slow on purpose: not on the main thread."
+params = [{ name = "share", type = "u64" }, { name = "passphrase", type = "string" }, { name = "vault_name", type = "string" }]
+result = "string"
+throws = "MacError"
+
+[[functions]]
+name = "seal_emergency_code"
+doc = "Slow on purpose: not on the main thread."
+params = [{ name = "share", type = "u64" }, { name = "spare", type = "bytes" }, { name = "passphrase", type = "string" }, { name = "vault_name", type = "string" }]
+result = "string"
+throws = "MacError"
+
+[[functions]]
+name = "decoy_emergency_code"
+doc = "Slow on purpose: not on the main thread."
+params = [{ name = "epoch", type = "u32" }, { name = "passphrase", type = "string" }, { name = "vault_name", type = "string" }]
+result = "string"
+throws = "MacError"
+
+[[functions]]
+name = "decoy_emergency_key"
+doc = "Slow on purpose: not on the main thread."
+params = [{ name = "epoch", type = "u32" }, { name = "passphrase", type = "string" }, { name = "vault_name", type = "string" }]
+result = "string"
+throws = "MacError"
+
+[[functions]]
+name = "emergency_decoy_sealed"
+result = "bytes"
+
+[[functions]]
+name = "is_emergency_key"
+params = [{ name = "text", type = "string", c_name = "scanned" }]
+result = "bool"
+
+[[functions]]
+name = "hidden_picture_new"
+doc = "The number of a new `HiddenPicture`: end it with `objectEnd`."
+result = "u64"
+ok_tag = 0
+
+[[functions]]
+name = "hidden_picture_decoy"
+doc = "The number of a new `HiddenPicture`: end it with `objectEnd`."
+result = "u64"
+ok_tag = 0
+
+[[functions]]
+name = "hidden_picture_from_bytes"
+doc = "The number of a new `HiddenPicture`: end it with `objectEnd`."
+params = [{ name = "bytes", type = "bytes", c_name = "key" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "hidden_picture_bytes"
+doc = "SECRET."
+params = [{ name = "picture", type = "u64" }]
+result = "bytes"
+
+[[functions]]
+name = "hidden_picture_seal"
+params = [{ name = "picture", type = "u64" }, { name = "share", type = "u64" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "hidden_picture_hide"
+doc = "RGBA. Seconds to a minute: not on the main thread."
+params = [{ name = "picture", type = "u64" }, { name = "rgba", type = "bytes" }, { name = "width", type = "u32" }, { name = "height", type = "u32" }]
+result = "MarkedPicture"
+throws = "MacError"
+
+[[functions]]
+name = "emergency_key_from_picture"
+doc = "The number of a new `EmergencyKey`: end it with `objectEnd`. RGBA. About a second: not on the main thread."
+params = [{ name = "rgba", type = "bytes" }, { name = "width", type = "u32" }, { name = "height", type = "u32" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "emergency_key_open"
+doc = "The number of a new `EmergencyKey`: end it with `objectEnd`. Slow on purpose: not on the main thread."
+params = [{ name = "text", type = "string", c_name = "scanned" }, { name = "passphrase", type = "string" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "emergency_key_epoch"
+params = [{ name = "key", type = "u64" }]
+result = "u32"
+
+[[functions]]
+name = "emergency_key_is_hidden"
+params = [{ name = "key", type = "u64" }]
+result = "bool"
+
+[[functions]]
+name = "emergency_key_is_key_of"
+params = [{ name = "key", type = "u64" }, { name = "picture", type = "u64" }]
+result = "bool"
+
+[[functions]]
+name = "emergency_key_share_for"
+doc = "The number of a new `KeyShare`: end it with `objectEnd`."
+params = [{ name = "key", type = "u64" }, { name = "own", type = "u64" }]
+result = "u64"
+throws = "MacError"

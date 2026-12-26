@@ -1,0 +1,98 @@
+# Co-signers (cosign.blood). `share` is the number of a `KeyShare` (key.blood).
+# `openEnrollPart` is two calls: the device's key is asked between them.
+
+[[functions]]
+name = "cosigner_first_id"
+result = "u8"
+
+[[functions]]
+name = "cosigner_last_id"
+result = "u8"
+
+[[functions]]
+name = "is_cosigner_id"
+params = [{ name = "id", type = "u8" }]
+result = "bool"
+
+[[functions]]
+name = "next_cosigner_id"
+params = [{ name = "share", type = "u64" }]
+result = "u8"
+throws = "MacError"
+
+[[functions]]
+name = "new_enroll_seed"
+doc = "SECRET between the two who enroll."
+result = "bytes"
+
+[[functions]]
+name = "enroll_part"
+doc = "SECRET."
+params = [{ name = "share", type = "u64" }, { name = "participants", type = "bytes" }, { name = "new_id", type = "u8" }, { name = "seed", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "enroll_cosigner"
+doc = "The number of a new `KeyShare`: end it with `objectEnd`."
+params = [{ name = "new_id", type = "u8" }, { name = "public_shares", type = "bytes" }, { name = "parts", type = "list<bytes>" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "share_with_cosigner"
+doc = "The number of a new `KeyShare`: end it with `objectEnd`."
+params = [{ name = "share", type = "u64" }, { name = "id", type = "u8" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "share_without_cosigner"
+doc = "The number of a new `KeyShare`: end it with `objectEnd`."
+params = [{ name = "share", type = "u64" }, { name = "id", type = "u8" }]
+result = "u64"
+ok_tag = 0
+
+[[functions]]
+name = "share_cosigners"
+params = [{ name = "share", type = "u64" }]
+result = "bytes"
+
+[[functions]]
+name = "cosign_unlock"
+doc = "SECRET. Refused for a challenge that is not one of `allowed`."
+params = [{ name = "share", type = "u64" }, { name = "challenge", type = "bytes" }, { name = "allowed", type = "list<bytes>" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "seal_enroll_part"
+params = [{ name = "part", type = "bytes" }, { name = "cosigner_key", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "open_enroll_part_begin"
+doc = "The point to give the device's key (X9.63)."
+params = [{ name = "own_key", type = "bytes" }, { name = "sealed", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "open_enroll_part_finish"
+doc = "SECRET. `sharedSecret` is what the device's key gave for `openEnrollPartBegin`'s point."
+params = [{ name = "own_key", type = "bytes" }, { name = "sealed", type = "bytes" }, { name = "shared_secret", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "prove_holds_share"
+params = [{ name = "share", type = "u64" }, { name = "context", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "verify_holds_share"
+params = [{ name = "share", type = "u64" }, { name = "proof", type = "bytes" }, { name = "context", type = "bytes" }]
+result = "u8"
+throws = "MacError"

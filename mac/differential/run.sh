@@ -25,10 +25,12 @@ make "$t/own" & make "$t/clang" --clang & wait
 for d in own clang; do echo "$d: $(tail -1 "$t/$d/log")"; done
 ! cmp -s "$t/own/libvulti_blood.a" "$t/clang/libvulti_blood.a" || { echo "the two back ends gave one file"; exit 1; }
 bad=0 n=0
-for part in "$@"; do for seed in 1 2; do for d in own clang; do
-    ("$gen" $seed "$scale" "$part" | "$t/$d/test" > "$t/$d/$part$seed" 2>&1 || echo "FAILED" >> "$t/$d/$part$seed") &
+for part in "$@"; do for seed in 1 2; do
+    ("$gen" $seed "$scale" "$part" > "$t/$part$seed.cases" || rm -f "$t/$part$seed.cases"
+    for d in own clang; do "$t/$d/test" < "$t/$part$seed.cases" > "$t/$d/$part$seed" 2>&1 || echo "FAILED" >> "$t/$d/$part$seed"; done
+    rm -f "$t/$part$seed.cases") &
     n=$((n + 1)); [ $((n % jobs)) -ne 0 ] || wait
-done; done; done; wait
+done; done; wait
 for part in "$@"; do for d in own clang; do for seed in 1 2; do
     echo; echo "== $part, $d, seed $seed"; cat "$t/$d/$part$seed"
     ! grep -q FAILED "$t/$d/$part$seed" || bad=1

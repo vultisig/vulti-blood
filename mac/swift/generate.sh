@@ -1,5 +1,5 @@
 #!/bin/sh
-# The generated files here, from mac/blood-ffi/schema and, for App/BloodBridge.swift,
+# The generated files here, from mac/blood-ffi/schema and, for App/BloodBridge.swift and BloodKeys.swift,
 # the core's vulti_ffi.swift ($VULTI_FFI_SWIFT, or the clone beside this repository).
 #   generate.sh [--check]
 set -eu
@@ -12,5 +12,7 @@ for f in VbMac.swift VBRuntime.swift CVbMac/vb_mac.h CVbMac/module.modulemap; do
     if [ "${1:-}" = --check ]; then cmp "$new/$f" "$to"; else cp "$new/$f" "$to"; fi
 done
 ffi=${VULTI_FFI_SWIFT:-$root/../vultisig/vulti/bindings/swift/vulti_ffi.swift}
-python3 "$here/App/bridge.py" "$ffi" > "$new/BloodBridge.swift"
-if [ "${1:-}" = --check ]; then cmp "$new/BloodBridge.swift" "$here/App/BloodBridge.swift"; else cp "$new/BloodBridge.swift" "$here/App/BloodBridge.swift"; fi
+for f in Bridge Keys; do
+    python3 "$here/App/$(echo $f | tr BK bk).py" "$ffi" > "$new/Blood$f.swift"
+    if [ "${1:-}" = --check ]; then cmp "$new/Blood$f.swift" "$here/App/Blood$f.swift"; else cp "$new/Blood$f.swift" "$here/App/Blood$f.swift"; fi
+done

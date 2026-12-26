@@ -6,6 +6,9 @@
 // does not read is refused with `BAD_JSON`: the Rust gives serde_json's words
 // there, with a line and a column, which are not made here.
 //
+// A call that has the share does its work in a function that is not inlined and then
+// overwrites the stack that ran on (blood/unlock's `cover_stack`).
+//
 // EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
 namespace mac.key
 
@@ -118,6 +121,7 @@ pub fn public_json(share: key_shares.s384.KeyShare) -> std.bytes.Bytes {
 /// What `body` puts in a frame of the share `h`. The frame is in `out` when the
 /// object is lent no more, and wiped: `room` for all of it at once when it holds
 /// secrets.
+@inline(never)
 fn of_key(h: u64, body: |Key, mut std.bytes.Bytes|, mut out: [u8]) -> i32 {
     let b = std.bytes.Bytes.new()
     let there = std.hot.try_with_box<Key, bool>(h, |k| { body(k, mut b); true })
@@ -133,6 +137,12 @@ fn put_bytes(mut b: std.bytes.Bytes, x: [u8]) {
 
 @export("vb_mac_key_share_from_bytes")
 pub fn vb_mac_key_share_from_bytes(blob: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    from_bytes_(blob, mut out)
+}
+
+@inline(never)
+fn from_bytes_(blob: [u8], mut out: [u8]) -> i32 {
     if out.len() < mac.held.MADE { return TOO_SMALL }
     match read(blob) {
         .Some(s) => mac.held.hold<Key>(move Key.of(move s), |move k| k.release(), mut out),
@@ -144,6 +154,12 @@ pub fn vb_mac_key_share_from_bytes(blob: [u8], mut out: [u8]) -> i32 {
 /// not write, which none does.)
 @export("vb_mac_key_share_to_bytes")
 pub fn vb_mac_key_share_to_bytes(h: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    to_bytes_(h, mut out)
+}
+
+@inline(never)
+fn to_bytes_(h: u64, mut out: [u8]) -> i32 {
     of_key(h, |k, mut b| {
         let t = write(k.share)
         b = std.bytes.Bytes.with_capacity(5 + t.len())
@@ -186,6 +202,12 @@ pub fn vb_mac_key_share_sealed_key(h: u64, mut out: [u8]) -> i32 {
 /// A new object: this share keeping `sealed`.
 @export("vb_mac_key_share_with_sealed_key")
 pub fn vb_mac_key_share_with_sealed_key(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    with_sealed_key_(h, sealed, mut out)
+}
+
+@inline(never)
+fn with_sealed_key_(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
     if out.len() < mac.held.MADE { return TOO_SMALL }
     let had = false
     let dealt = key_shares.p256.Scalar.zero()
@@ -211,6 +233,12 @@ pub fn vb_mac_key_share_with_sealed_key(h: u64, sealed: [u8], mut out: [u8]) -> 
 
 @export("vb_mac_key_share_public_shares")
 pub fn vb_mac_key_share_public_shares(h: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    public_shares_(h, mut out)
+}
+
+@inline(never)
+fn public_shares_(h: u64, mut out: [u8]) -> i32 {
     of_key(h, |k, mut b| {
         b.push_byte(OK)
         put_bytes(mut b, public_json(k.share))
@@ -232,6 +260,12 @@ pub fn vb_mac_key_share_signing_epoch(h: u64, mut out: [u8]) -> i32 {
 /// X9.63: 97 bytes, the point uncompressed.
 @export("vb_mac_key_share_vault_public_key")
 pub fn vb_mac_key_share_vault_public_key(h: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    vault_public_key_(h, mut out)
+}
+
+@inline(never)
+fn vault_public_key_(h: u64, mut out: [u8]) -> i32 {
     of_key(h, |k, mut b| {
         let long: [u8; 97] = [0; 97]
         long_point(k.share.public.group_public, mut long)

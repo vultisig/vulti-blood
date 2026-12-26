@@ -1,0 +1,10 @@
+// Adds to blood/cosign, which is not edited and whose fields are private to its
+// namespace: only a wipe.
+namespace cosign
+
+/// Wipes a part where it lies: `release` takes it out of its list, and the
+/// list's memory is freed with a copy in it.
+pub fn EnrollPart.blank(mut p: EnrollPart) {
+    p.x.wipe()
+    p.k.wipe()
+}

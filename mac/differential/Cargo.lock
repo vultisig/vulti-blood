@@ -1949,7 +1949,12 @@ dependencies = [
 name = "vb-mac-cases"
 version = "0.0.0"
 dependencies = [
+ "chacha20poly1305",
+ "hmac",
+ "p384",
+ "serde_json",
  "sha1",
+ "sha2 0.11.3",
  "vulti-core",
  "vulti-ffi",
 ]

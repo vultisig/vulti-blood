@@ -12,8 +12,8 @@ import re, sys
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
-BY_HAND = "passwordHealth breachPrefixes pendingPassword usageLine idFromText planPasswordImport planImportRows".split()
-# A call whose device-key callback is outside has two halves, xBegin and xFinish: by hand.
+BY_HAND = "passwordHealth breachPrefixes pendingPassword usageLine idFromText planPasswordImport planImportRows openEnrollPart".split()
+# A call whose device-key callback is outside has two halves, xBegin and xFinish: openEnrollPart, by hand.
 # Methods of an object: BloodObjects.swift has its class.
 OBJECTS = "loginImport keyShare setupSession reshareSession sshShare sshSignSession hiddenPicture emergencyKey".split()
 SKIP = ["interfaceVersion", "objectEnd"]
@@ -72,7 +72,10 @@ def types(s):
 blood, core = bare(here / "../Sources/VultiBlood/VbMac.swift"), bare(sys.argv[1])
 bf, cf = functions(blood, "    public static func "), functions(core, "public func ")
 (br, be), (cr, ce) = types(blood), types(core)
-names = [n for n in bf if n not in SKIP + BY_HAND and not re.match(rf"({'|'.join(OBJECTS)})[A-Z]", n) and not re.search("(Begin|Finish)$", n)]
+# What takes or gives a key share, or another of keys.py's classes, is in BloodKeys.swift.
+KEYS = re.compile(r"\b(KeyShare|SetupSession|ReshareSession|SshShare|SshSignSession|HiddenPicture|EmergencyKey)\b")
+takes_keys = lambda n: n in cf and any(KEYS.search(k) for k in [p[1] for p in cf[n][0]] + [cf[n][2]])
+names = [n for n in bf if not takes_keys(n) and n not in SKIP + BY_HAND and not re.match(rf"({'|'.join(OBJECTS)})[A-Z]", n) and not re.search("(Begin|Finish)$", n)]
 if missing := [n for n in names + BY_HAND if n not in cf]: sys.exit(f"bridge: not in vulti_ffi.swift: {missing}")
 if "--names" in sys.argv: print(" ".join(names + BY_HAND)); sys.exit()
 used = {"toBlood": set(), "toApp": set()}

@@ -202,6 +202,18 @@ public enum VBMac {
         }
     }
 
+    public struct MarkedPicture: Equatable, Hashable, Sendable {
+        public var rgba: Data
+        public var width: UInt32
+        public var height: UInt32
+
+        public init(rgba: Data, width: UInt32, height: UInt32) {
+            self.rgba = rgba
+            self.width = width
+            self.height = height
+        }
+    }
+
     public enum CodeSkipReason: UInt8, CaseIterable, Sendable {
         case counter = 0
         case otherKind = 1
@@ -566,6 +578,18 @@ public enum VBMac {
         public init(host: String, username: String) {
             self.host = host
             self.username = username
+        }
+    }
+
+    /// SECRET. One item of a `sharesForMe`: the device that dealt it, and what its `shareFor`
+    /// gave. A device at most once.
+    public struct PrivateShare: Equatable, Hashable, Sendable {
+        public var device: UInt8
+        public var share: Data
+
+        public init(device: UInt8, share: Data) {
+            self.device = device
+            self.share = share
         }
     }
 
@@ -1127,6 +1151,523 @@ public enum VBMac {
             vb_mac_ssh_agent_failure($0, $1)
         } read: { r in
             try r.bytes()
+        }
+    }
+
+    public static func emergencyDeviceId() throws -> UInt8 {
+        return try library.require("vb_mac_emergency_device_id") {
+            vb_mac_emergency_device_id($0, $1)
+        } read: { r in
+            try r.u8()
+        }
+    }
+
+    public static func spareKeyId() throws -> UInt8 {
+        return try library.require("vb_mac_spare_key_id") {
+            vb_mac_spare_key_id($0, $1)
+        } read: { r in
+            try r.u8()
+        }
+    }
+
+    public static func minPassphraseLength() throws -> UInt32 {
+        return try library.require("vb_mac_min_passphrase_length") {
+            vb_mac_min_passphrase_length($0, $1)
+        } read: { r in
+            try r.u32()
+        }
+    }
+
+    public static func emergencyMembers(participants: Data) throws -> Data {
+        return try vbSlice(participants) { vbP0, vbN0 in
+            try library.require("vb_mac_emergency_members") {
+                vb_mac_emergency_members(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.bytes()
+            }
+        }
+    }
+
+    /// Slow on purpose: not on the main thread.
+    public static func sealEmergencyKey(share: UInt64, passphrase: String, vaultName: String) throws -> String {
+        return try vbSlice(passphrase) { vbP0, vbN0 in
+            try vbSlice(vaultName) { vbP1, vbN1 in
+                try library.require("vb_mac_seal_emergency_key") {
+                    vb_mac_seal_emergency_key(share, vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.string()
+                }
+            }
+        }
+    }
+
+    /// Slow on purpose: not on the main thread.
+    public static func sealEmergencyCode(share: UInt64, spare: Data, passphrase: String, vaultName: String) throws -> String {
+        return try vbSlice(spare) { vbP0, vbN0 in
+            try vbSlice(passphrase) { vbP1, vbN1 in
+                try vbSlice(vaultName) { vbP2, vbN2 in
+                    try library.require("vb_mac_seal_emergency_code") {
+                        vb_mac_seal_emergency_code(share, vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, $0, $1)
+                    } read: { r in
+                        let tag = try r.u8()
+                        if tag != 0 {
+                            let error = try MacError(tag: tag, from: &r)
+                            try r.finish()
+                            throw error
+                        }
+                        return try r.string()
+                    }
+                }
+            }
+        }
+    }
+
+    /// Slow on purpose: not on the main thread.
+    public static func decoyEmergencyCode(epoch: UInt32, passphrase: String, vaultName: String) throws -> String {
+        return try vbSlice(passphrase) { vbP0, vbN0 in
+            try vbSlice(vaultName) { vbP1, vbN1 in
+                try library.require("vb_mac_decoy_emergency_code") {
+                    vb_mac_decoy_emergency_code(UInt64(epoch), vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.string()
+                }
+            }
+        }
+    }
+
+    /// Slow on purpose: not on the main thread.
+    public static func decoyEmergencyKey(epoch: UInt32, passphrase: String, vaultName: String) throws -> String {
+        return try vbSlice(passphrase) { vbP0, vbN0 in
+            try vbSlice(vaultName) { vbP1, vbN1 in
+                try library.require("vb_mac_decoy_emergency_key") {
+                    vb_mac_decoy_emergency_key(UInt64(epoch), vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.string()
+                }
+            }
+        }
+    }
+
+    public static func emergencyDecoySealed() throws -> Data {
+        return try library.require("vb_mac_emergency_decoy_sealed") {
+            vb_mac_emergency_decoy_sealed($0, $1)
+        } read: { r in
+            try r.bytes()
+        }
+    }
+
+    public static func isEmergencyKey(text: String) throws -> Bool {
+        return try vbSlice(text) { vbP0, vbN0 in
+            try library.require("vb_mac_is_emergency_key") {
+                vb_mac_is_emergency_key(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.bool()
+            }
+        }
+    }
+
+    /// The number of a new `HiddenPicture`: end it with `objectEnd`.
+    public static func hiddenPictureNew() throws -> UInt64 {
+        return try library.require("vb_mac_hidden_picture_new") {
+            vb_mac_hidden_picture_new($0, $1)
+        } read: { r in
+            guard try r.u8() == 0 else { throw VBMalformed() }
+            return try r.u64()
+        }
+    }
+
+    /// The number of a new `HiddenPicture`: end it with `objectEnd`.
+    public static func hiddenPictureDecoy() throws -> UInt64 {
+        return try library.require("vb_mac_hidden_picture_decoy") {
+            vb_mac_hidden_picture_decoy($0, $1)
+        } read: { r in
+            guard try r.u8() == 0 else { throw VBMalformed() }
+            return try r.u64()
+        }
+    }
+
+    /// The number of a new `HiddenPicture`: end it with `objectEnd`.
+    public static func hiddenPictureFromBytes(bytes: Data) throws -> UInt64 {
+        return try vbSlice(bytes) { vbP0, vbN0 in
+            try library.require("vb_mac_hidden_picture_from_bytes") {
+                vb_mac_hidden_picture_from_bytes(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    /// SECRET.
+    public static func hiddenPictureBytes(picture: UInt64) throws -> Data {
+        return try library.require("vb_mac_hidden_picture_bytes") {
+            vb_mac_hidden_picture_bytes(picture, $0, $1)
+        } read: { r in
+            try r.bytes()
+        }
+    }
+
+    public static func hiddenPictureSeal(picture: UInt64, share: UInt64) throws -> Data {
+        return try library.require("vb_mac_hidden_picture_seal") {
+            vb_mac_hidden_picture_seal(picture, share, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.bytes()
+        }
+    }
+
+    /// RGBA. Seconds to a minute: not on the main thread.
+    public static func hiddenPictureHide(picture: UInt64, rgba: Data, width: UInt32, height: UInt32) throws -> MarkedPicture {
+        return try vbSlice(rgba) { vbP0, vbN0 in
+            try library.require("vb_mac_hidden_picture_hide") {
+                vb_mac_hidden_picture_hide(picture, vbP0, vbN0, UInt64(width), UInt64(height), $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try MarkedPicture(from: &r)
+            }
+        }
+    }
+
+    /// The number of a new `EmergencyKey`: end it with `objectEnd`. RGBA. About a second: not on
+    /// the main thread.
+    public static func emergencyKeyFromPicture(rgba: Data, width: UInt32, height: UInt32) throws -> UInt64 {
+        return try vbSlice(rgba) { vbP0, vbN0 in
+            try library.require("vb_mac_emergency_key_from_picture") {
+                vb_mac_emergency_key_from_picture(vbP0, vbN0, UInt64(width), UInt64(height), $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    /// The number of a new `EmergencyKey`: end it with `objectEnd`. Slow on purpose: not on the
+    /// main thread.
+    public static func emergencyKeyOpen(text: String, passphrase: String) throws -> UInt64 {
+        return try vbSlice(text) { vbP0, vbN0 in
+            try vbSlice(passphrase) { vbP1, vbN1 in
+                try library.require("vb_mac_emergency_key_open") {
+                    vb_mac_emergency_key_open(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.u64()
+                }
+            }
+        }
+    }
+
+    public static func emergencyKeyEpoch(key: UInt64) throws -> UInt32 {
+        return try library.require("vb_mac_emergency_key_epoch") {
+            vb_mac_emergency_key_epoch(key, $0, $1)
+        } read: { r in
+            try r.u32()
+        }
+    }
+
+    public static func emergencyKeyIsHidden(key: UInt64) throws -> Bool {
+        return try library.require("vb_mac_emergency_key_is_hidden") {
+            vb_mac_emergency_key_is_hidden(key, $0, $1)
+        } read: { r in
+            try r.bool()
+        }
+    }
+
+    public static func emergencyKeyIsKeyOf(key: UInt64, picture: UInt64) throws -> Bool {
+        return try library.require("vb_mac_emergency_key_is_key_of") {
+            vb_mac_emergency_key_is_key_of(key, picture, $0, $1)
+        } read: { r in
+            try r.bool()
+        }
+    }
+
+    /// The number of a new `KeyShare`: end it with `objectEnd`.
+    public static func emergencyKeyShareFor(key: UInt64, own: UInt64) throws -> UInt64 {
+        return try library.require("vb_mac_emergency_key_share_for") {
+            vb_mac_emergency_key_share_for(key, own, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.u64()
+        }
+    }
+
+    public static func cosignerFirstId() throws -> UInt8 {
+        return try library.require("vb_mac_cosigner_first_id") {
+            vb_mac_cosigner_first_id($0, $1)
+        } read: { r in
+            try r.u8()
+        }
+    }
+
+    public static func cosignerLastId() throws -> UInt8 {
+        return try library.require("vb_mac_cosigner_last_id") {
+            vb_mac_cosigner_last_id($0, $1)
+        } read: { r in
+            try r.u8()
+        }
+    }
+
+    public static func isCosignerId(id: UInt8) throws -> Bool {
+        return try library.require("vb_mac_is_cosigner_id") {
+            vb_mac_is_cosigner_id(UInt64(id), $0, $1)
+        } read: { r in
+            try r.bool()
+        }
+    }
+
+    public static func nextCosignerId(share: UInt64) throws -> UInt8 {
+        return try library.require("vb_mac_next_cosigner_id") {
+            vb_mac_next_cosigner_id(share, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.u8()
+        }
+    }
+
+    /// SECRET between the two who enroll.
+    public static func newEnrollSeed() throws -> Data {
+        return try library.require("vb_mac_new_enroll_seed") {
+            vb_mac_new_enroll_seed($0, $1)
+        } read: { r in
+            try r.bytes()
+        }
+    }
+
+    /// SECRET.
+    public static func enrollPart(share: UInt64, participants: Data, newId: UInt8, seed: Data) throws -> Data {
+        return try vbSlice(participants) { vbP0, vbN0 in
+            try vbSlice(seed) { vbP1, vbN1 in
+                try library.require("vb_mac_enroll_part") {
+                    vb_mac_enroll_part(share, vbP0, vbN0, UInt64(newId), vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.bytes()
+                }
+            }
+        }
+    }
+
+    /// The number of a new `KeyShare`: end it with `objectEnd`.
+    public static func enrollCosigner(newId: UInt8, publicShares: Data, parts: [Data]) throws -> UInt64 {
+        let vbIn1 = VBFrame()
+        try vbIn1.list(parts) { vbX0 in try vbIn1.bytes(vbX0) }
+        return try vbSlice(publicShares) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_enroll_cosigner") {
+                    vb_mac_enroll_cosigner(UInt64(newId), vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.u64()
+                }
+            }
+        }
+    }
+
+    /// The number of a new `KeyShare`: end it with `objectEnd`.
+    public static func shareWithCosigner(share: UInt64, id: UInt8) throws -> UInt64 {
+        return try library.require("vb_mac_share_with_cosigner") {
+            vb_mac_share_with_cosigner(share, UInt64(id), $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.u64()
+        }
+    }
+
+    /// The number of a new `KeyShare`: end it with `objectEnd`.
+    public static func shareWithoutCosigner(share: UInt64, id: UInt8) throws -> UInt64 {
+        return try library.require("vb_mac_share_without_cosigner") {
+            vb_mac_share_without_cosigner(share, UInt64(id), $0, $1)
+        } read: { r in
+            guard try r.u8() == 0 else { throw VBMalformed() }
+            return try r.u64()
+        }
+    }
+
+    public static func shareCosigners(share: UInt64) throws -> Data {
+        return try library.require("vb_mac_share_cosigners") {
+            vb_mac_share_cosigners(share, $0, $1)
+        } read: { r in
+            try r.bytes()
+        }
+    }
+
+    /// SECRET. Refused for a challenge that is not one of `allowed`.
+    public static func cosignUnlock(share: UInt64, challenge: Data, allowed: [Data]) throws -> Data {
+        let vbIn1 = VBFrame()
+        try vbIn1.list(allowed) { vbX0 in try vbIn1.bytes(vbX0) }
+        return try vbSlice(challenge) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_cosign_unlock") {
+                    vb_mac_cosign_unlock(share, vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.bytes()
+                }
+            }
+        }
+    }
+
+    public static func sealEnrollPart(part: Data, cosignerKey: Data) throws -> Data {
+        return try vbSlice(part) { vbP0, vbN0 in
+            try vbSlice(cosignerKey) { vbP1, vbN1 in
+                try library.require("vb_mac_seal_enroll_part") {
+                    vb_mac_seal_enroll_part(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.bytes()
+                }
+            }
+        }
+    }
+
+    /// The point to give the device's key (X9.63).
+    public static func openEnrollPartBegin(ownKey: Data, sealed: Data) throws -> Data {
+        return try vbSlice(ownKey) { vbP0, vbN0 in
+            try vbSlice(sealed) { vbP1, vbN1 in
+                try library.require("vb_mac_open_enroll_part_begin") {
+                    vb_mac_open_enroll_part_begin(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.bytes()
+                }
+            }
+        }
+    }
+
+    /// SECRET. `sharedSecret` is what the device's key gave for `openEnrollPartBegin`'s point.
+    public static func openEnrollPartFinish(ownKey: Data, sealed: Data, sharedSecret: Data) throws -> Data {
+        return try vbSlice(ownKey) { vbP0, vbN0 in
+            try vbSlice(sealed) { vbP1, vbN1 in
+                try vbSlice(sharedSecret) { vbP2, vbN2 in
+                    try library.require("vb_mac_open_enroll_part_finish") {
+                        vb_mac_open_enroll_part_finish(vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, $0, $1)
+                    } read: { r in
+                        let tag = try r.u8()
+                        if tag != 0 {
+                            let error = try MacError(tag: tag, from: &r)
+                            try r.finish()
+                            throw error
+                        }
+                        return try r.bytes()
+                    }
+                }
+            }
+        }
+    }
+
+    public static func proveHoldsShare(share: UInt64, context: Data) throws -> Data {
+        return try vbSlice(context) { vbP0, vbN0 in
+            try library.require("vb_mac_prove_holds_share") {
+                vb_mac_prove_holds_share(share, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    public static func verifyHoldsShare(share: UInt64, proof: Data, context: Data) throws -> UInt8 {
+        return try vbSlice(proof) { vbP0, vbN0 in
+            try vbSlice(context) { vbP1, vbN1 in
+                try library.require("vb_mac_verify_holds_share") {
+                    vb_mac_verify_holds_share(share, vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.u8()
+                }
+            }
         }
     }
 
@@ -2114,6 +2655,288 @@ public enum VBMac {
             try r.bytes()
         }
     }
+
+    /// A new `SetupSession` of members 1, 2 and 3.
+    public static func setupSessionNew(deviceId: UInt8, context: Data) throws -> UInt64 {
+        return try vbSlice(context) { vbP0, vbN0 in
+            try library.require("vb_mac_setup_session_new") {
+                vb_mac_setup_session_new(UInt64(deviceId), vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    /// A new `SetupSession` of members 1, 2 and 4.
+    public static func setupSessionTwoDevices(deviceId: UInt8, context: Data) throws -> UInt64 {
+        return try vbSlice(context) { vbP0, vbN0 in
+            try library.require("vb_mac_setup_session_two_devices") {
+                vb_mac_setup_session_two_devices(UInt64(deviceId), vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    /// A new `SetupSession` of members 1, 4 and 5.
+    public static func setupSessionOneDevice(deviceId: UInt8, context: Data) throws -> UInt64 {
+        return try vbSlice(context) { vbP0, vbN0 in
+            try library.require("vb_mac_setup_session_one_device") {
+                vb_mac_setup_session_one_device(UInt64(deviceId), vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    public static func setupSessionMembers(session: UInt64) throws -> Data {
+        return try library.require("vb_mac_setup_session_members") {
+            vb_mac_setup_session_members(session, $0, $1)
+        } read: { r in
+            try r.bytes()
+        }
+    }
+
+    public static func setupSessionDealing(session: UInt64) throws -> Data {
+        return try library.require("vb_mac_setup_session_dealing") {
+            vb_mac_setup_session_dealing(session, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.bytes()
+        }
+    }
+
+    /// SECRET. Send only to `recipient`, encrypted.
+    public static func setupSessionShareFor(session: UInt64, recipient: UInt8) throws -> Data {
+        return try library.require("vb_mac_setup_session_share_for") {
+            vb_mac_setup_session_share_for(session, UInt64(recipient), $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.bytes()
+        }
+    }
+
+    /// A new `KeyShare`.
+    public static func setupSessionFinalize(session: UInt64, dealings: [Data], sharesForMe: [PrivateShare]) throws -> UInt64 {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(dealings) { vbX0 in try vbIn0.bytes(vbX0) }
+        let vbIn1 = VBFrame()
+        try vbIn1.list(sharesForMe) { vbX0 in try vbX0.write(to: vbIn1) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_setup_session_finalize") {
+                    vb_mac_setup_session_finalize(session, vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.u64()
+                }
+            }
+        }
+    }
+
+    /// A new `ReshareSession` of the `KeyShare` `current`.
+    public static func reshareSessionNew(current: UInt64, participants: Data) throws -> UInt64 {
+        return try vbSlice(participants) { vbP0, vbN0 in
+            try library.require("vb_mac_reshare_session_new") {
+                vb_mac_reshare_session_new(current, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    public static func reshareSessionDealing(session: UInt64) throws -> Data {
+        return try library.require("vb_mac_reshare_session_dealing") {
+            vb_mac_reshare_session_dealing(session, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.bytes()
+        }
+    }
+
+    /// SECRET. Send only to `recipient`, encrypted.
+    public static func reshareSessionShareFor(session: UInt64, recipient: UInt8) throws -> Data {
+        return try library.require("vb_mac_reshare_session_share_for") {
+            vb_mac_reshare_session_share_for(session, UInt64(recipient), $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.bytes()
+        }
+    }
+
+    /// A new `KeyShare`, of members 1, 2 and 3.
+    public static func reshareFinalize(deviceId: UInt8, oldPublicShares: Data, participants: Data, dealings: [Data], sharesForMe: [PrivateShare]) throws -> UInt64 {
+        let vbIn2 = VBFrame()
+        try vbIn2.list(dealings) { vbX0 in try vbIn2.bytes(vbX0) }
+        let vbIn3 = VBFrame()
+        try vbIn3.list(sharesForMe) { vbX0 in try vbX0.write(to: vbIn3) }
+        return try vbSlice(oldPublicShares) { vbP0, vbN0 in
+            try vbSlice(participants) { vbP1, vbN1 in
+                try vbSlice(vbIn2) { vbP2, vbN2 in
+                    try vbSlice(vbIn3) { vbP3, vbN3 in
+                        try library.require("vb_mac_reshare_finalize") {
+                            vb_mac_reshare_finalize(UInt64(deviceId), vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, vbP3, vbN3, $0, $1)
+                        } read: { r in
+                            let tag = try r.u8()
+                            if tag != 0 {
+                                let error = try MacError(tag: tag, from: &r)
+                                try r.finish()
+                                throw error
+                            }
+                            return try r.u64()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// A new `KeyShare`, of members 1, 4 and 5.
+    public static func newKeysFinalize(deviceId: UInt8, oldPublicShares: Data, participants: Data, dealings: [Data], sharesForMe: [PrivateShare]) throws -> UInt64 {
+        let vbIn2 = VBFrame()
+        try vbIn2.list(dealings) { vbX0 in try vbIn2.bytes(vbX0) }
+        let vbIn3 = VBFrame()
+        try vbIn3.list(sharesForMe) { vbX0 in try vbX0.write(to: vbIn3) }
+        return try vbSlice(oldPublicShares) { vbP0, vbN0 in
+            try vbSlice(participants) { vbP1, vbN1 in
+                try vbSlice(vbIn2) { vbP2, vbN2 in
+                    try vbSlice(vbIn3) { vbP3, vbN3 in
+                        try library.require("vb_mac_new_keys_finalize") {
+                            vb_mac_new_keys_finalize(UInt64(deviceId), vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, vbP3, vbN3, $0, $1)
+                        } read: { r in
+                            let tag = try r.u8()
+                            if tag != 0 {
+                                let error = try MacError(tag: tag, from: &r)
+                                try r.finish()
+                                throw error
+                            }
+                            return try r.u64()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// A new `KeyShare`, of members 1, 2 and 4.
+    public static func addDeviceFinalize(deviceId: UInt8, oldPublicShares: Data, participants: Data, dealings: [Data], sharesForMe: [PrivateShare]) throws -> UInt64 {
+        let vbIn2 = VBFrame()
+        try vbIn2.list(dealings) { vbX0 in try vbIn2.bytes(vbX0) }
+        let vbIn3 = VBFrame()
+        try vbIn3.list(sharesForMe) { vbX0 in try vbX0.write(to: vbIn3) }
+        return try vbSlice(oldPublicShares) { vbP0, vbN0 in
+            try vbSlice(participants) { vbP1, vbN1 in
+                try vbSlice(vbIn2) { vbP2, vbN2 in
+                    try vbSlice(vbIn3) { vbP3, vbN3 in
+                        try library.require("vb_mac_add_device_finalize") {
+                            vb_mac_add_device_finalize(UInt64(deviceId), vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, vbP3, vbN3, $0, $1)
+                        } read: { r in
+                            let tag = try r.u8()
+                            if tag != 0 {
+                                let error = try MacError(tag: tag, from: &r)
+                                try r.finish()
+                                throw error
+                            }
+                            return try r.u64()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// A new `KeyShare`, of the participants and the emergency key.
+    public static func emergencyFinalize(deviceId: UInt8, oldPublicShares: Data, participants: Data, dealings: [Data], sharesForMe: [PrivateShare]) throws -> UInt64 {
+        let vbIn2 = VBFrame()
+        try vbIn2.list(dealings) { vbX0 in try vbIn2.bytes(vbX0) }
+        let vbIn3 = VBFrame()
+        try vbIn3.list(sharesForMe) { vbX0 in try vbX0.write(to: vbIn3) }
+        return try vbSlice(oldPublicShares) { vbP0, vbN0 in
+            try vbSlice(participants) { vbP1, vbN1 in
+                try vbSlice(vbIn2) { vbP2, vbN2 in
+                    try vbSlice(vbIn3) { vbP3, vbN3 in
+                        try library.require("vb_mac_emergency_finalize") {
+                            vb_mac_emergency_finalize(UInt64(deviceId), vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, vbP3, vbN3, $0, $1)
+                        } read: { r in
+                            let tag = try r.u8()
+                            if tag != 0 {
+                                let error = try MacError(tag: tag, from: &r)
+                                try r.finish()
+                                throw error
+                            }
+                            return try r.u64()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// SECRET: it has the member's share of k.
+    public static func keySharePartialUnlock(share: UInt64, challenge: Data) throws -> Data {
+        return try vbSlice(challenge) { vbP0, vbN0 in
+            try library.require("vb_mac_key_share_partial_unlock") {
+                vb_mac_key_share_partial_unlock(share, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
 }
 
 extension VBMac.MacError {
@@ -2282,6 +3105,16 @@ extension VBMac.SshIdentity {
     func write(to vbW: VBFrame) throws {
         try vbW.bytes(blob)
         try vbW.string(comment)
+    }
+}
+
+extension VBMac.MarkedPicture {
+    init(from r: inout VBReader) throws {
+        self.init(
+            rgba: try r.bytes(),
+            width: try r.u32(),
+            height: try r.u32()
+        )
     }
 }
 
@@ -2642,6 +3475,13 @@ extension VBMac.ListedLogin {
             host: try r.string(),
             username: try r.string()
         )
+    }
+}
+
+extension VBMac.PrivateShare {
+    func write(to vbW: VBFrame) throws {
+        vbW.u8(device)
+        try vbW.bytes(share)
     }
 }
 #endif

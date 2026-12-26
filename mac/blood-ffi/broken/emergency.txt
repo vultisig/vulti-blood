@@ -1,0 +1,25 @@
+# As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
+emergency_device_id|mac/emergency.blood|s/tag(emergency.EMERGENCY_ID/tag(emergency.SPARE_ID/
+spare_key_id|mac/emergency.blood|s/tag(emergency.SPARE_ID/tag(emergency.EMERGENCY_ID/
+min_passphrase_length|mac/emergency.blood|s/number(emergency.MIN_PASSPHRASE.to_u32()/number(7/
+emergency_members|mac/emergency.blood|s/put_bytes(emergency.export_members(participants)/put_bytes(participants/
+seal_emergency_key|mac/emergency.blood|s/if same { .Some/if false { .Some/
+seal_emergency_key|mac/emergency.blood|s/.None => name.is_none(),/.None => false,/
+seal_emergency_code|mac/emergency.blood|s/seal_emergency_code(k.share, spare, p)/seal_emergency_key(k.share, p)/
+decoy_emergency_code|mac/emergency.blood|s/if chars < emergency.MIN_PASSPHRASE/if p.len() < emergency.MIN_PASSPHRASE/
+decoy_emergency_key|mac/emergency.blood|s/try emergency.decoy_emergency_key(epoch, p)/try emergency.decoy_emergency_key(1, p)/
+emergency_decoy_sealed|mac/emergency.blood|s/put_bytes(emergency.decoy_sealed()?, /put_bytes(emergency.decoy_sealed()?[1..], /
+is_emergency_key|mac/emergency.blood|s/if emergency.is_emergency_key(t)/if t.starts_with("VULTIK1:")/
+hidden_picture_new|mac/emergency.blood|/^pub fn vb_mac_hidden_picture_new/,/^}/s/provide .*/vb_mac_hidden_picture_from_bytes([7u8; 16], mut out)/
+# A key that is not the one drawn: its bytes show it.
+hidden_picture_bytes|mac/emergency.blood|s/hold_picture(move emergency.HiddenKey.random()?/hold_picture(move { let _ = emergency.HiddenKey.random()?.release(); emergency.HiddenKey.random()? }/
+hidden_picture_decoy|mac/emergency.blood|/^pub fn vb_mac_hidden_picture_decoy/,/^}/s/provide .*/vb_mac_hidden_picture_from_bytes([7u8; 16], mut out)/
+hidden_picture_from_bytes|mac/emergency.blood|s/from_bytes(key) {/from_bytes(key[..std.num.min(key.len(), 16)]) {/
+hidden_picture_seal|mac/emergency.blood|s/try p.key.seal(k.share)/try emergency.decoy_sealed()/
+emergency_key_open|mac/emergency.blood|s/"wrong passphrase"/"decryption failed"/
+emergency_key_epoch|mac/emergency.blood|s/.Share { key } => key.epoch,/.Share { key } => key.epoch \& 255,/
+emergency_key_is_hidden|mac/emergency.blood|s/.Share { .. } => 0, .Hidden { .. } => 1/.Share { .. } => 1, .Hidden { .. } => 1/
+emergency_key_is_key_of|mac/emergency.blood|s/match o { .Share { .. } => 0, .Hidden { key } => if/match o { .Share { .. } => 1, .Hidden { key } => if/
+emergency_key_share_for|mac/emergency.blood|s/.EpochMismatch => mac.key.tag(STALE/.EpochMismatch => mac.key.tag(9/
+object_end|mac/objects.blood|s/|| mac.held.end<mac.emergency.Opened>.*/|| false/
+object_end|mac/objects.blood|s/|| mac.held.end<mac.emergency.Picture>.*/|| false/

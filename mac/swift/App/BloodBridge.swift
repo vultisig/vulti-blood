@@ -1,6 +1,6 @@
 // Written by mac/swift/App/bridge.py. Do not edit. NEVER COMPILED (../README.md).
 //
-// 81 of vulti-ffi's functions under their own names, answered by Blood; BloodCore.swift says
+// 94 of vulti-ffi's functions under their own names, answered by Blood; BloodCore.swift says
 // what happens when a call fails, and has the functions that are not one to one.
 // The conversions copy every field; a String or Data they make cannot be wiped.
 #if VULTI_BLOOD
@@ -96,6 +96,58 @@ public func sshAgentSignature(signature: Data) -> Data {
 
 public func sshAgentFailure() -> Data {
     BloodCore.answer("sshAgentFailure", { try VBMac.sshAgentFailure() }, orElse: { rustSshAgentFailure() })
+}
+
+public func emergencyDeviceId() -> UInt8 {
+    BloodCore.answer("emergencyDeviceId", { try VBMac.emergencyDeviceId() }, orElse: { rustEmergencyDeviceId() })
+}
+
+public func spareKeyId() -> UInt8 {
+    BloodCore.answer("spareKeyId", { try VBMac.spareKeyId() }, orElse: { rustSpareKeyId() })
+}
+
+public func minPassphraseLength() -> UInt32 {
+    BloodCore.answer("minPassphraseLength", { try VBMac.minPassphraseLength() }, orElse: { rustMinPassphraseLength() })
+}
+
+public func emergencyMembers(participants: Data) -> Data {
+    BloodCore.answer("emergencyMembers", { try VBMac.emergencyMembers(participants: participants) }, orElse: { rustEmergencyMembers(participants: participants) })
+}
+
+public func decoyEmergencyCode(epoch: UInt32, passphrase: String, vaultName: String) throws -> String {
+    try BloodCore.answer("decoyEmergencyCode", { try VBMac.decoyEmergencyCode(epoch: epoch, passphrase: passphrase, vaultName: vaultName) }, else: { try rustDecoyEmergencyCode(epoch: epoch, passphrase: passphrase, vaultName: vaultName) })
+}
+
+public func decoyEmergencyKey(epoch: UInt32, passphrase: String, vaultName: String) throws -> String {
+    try BloodCore.answer("decoyEmergencyKey", { try VBMac.decoyEmergencyKey(epoch: epoch, passphrase: passphrase, vaultName: vaultName) }, else: { try rustDecoyEmergencyKey(epoch: epoch, passphrase: passphrase, vaultName: vaultName) })
+}
+
+public func emergencyDecoySealed() -> Data {
+    BloodCore.answer("emergencyDecoySealed", { try VBMac.emergencyDecoySealed() }, orElse: { rustEmergencyDecoySealed() })
+}
+
+public func isEmergencyKey(text: String) -> Bool {
+    BloodCore.answer("isEmergencyKey", { try VBMac.isEmergencyKey(text: text) }, orElse: { rustIsEmergencyKey(text: text) })
+}
+
+public func cosignerFirstId() -> UInt8 {
+    BloodCore.answer("cosignerFirstId", { try VBMac.cosignerFirstId() }, orElse: { rustCosignerFirstId() })
+}
+
+public func cosignerLastId() -> UInt8 {
+    BloodCore.answer("cosignerLastId", { try VBMac.cosignerLastId() }, orElse: { rustCosignerLastId() })
+}
+
+public func isCosignerId(id: UInt8) -> Bool {
+    BloodCore.answer("isCosignerId", { try VBMac.isCosignerId(id: id) }, orElse: { rustIsCosignerId(id: id) })
+}
+
+public func newEnrollSeed() -> Data {
+    BloodCore.answer("newEnrollSeed", { try VBMac.newEnrollSeed() }, orElse: { rustNewEnrollSeed() })
+}
+
+public func sealEnrollPart(part: Data, cosignerKey: Data) throws -> Data {
+    try BloodCore.answer("sealEnrollPart", { try VBMac.sealEnrollPart(part: part, cosignerKey: cosignerKey) }, else: { try rustSealEnrollPart(part: part, cosignerKey: cosignerKey) })
 }
 
 public func isCodeTransfer(text: String) -> Bool {

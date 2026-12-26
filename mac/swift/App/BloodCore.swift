@@ -123,4 +123,48 @@ public func usageLine(usage: EntryUsage, devices: [DeviceSeen]) -> String? {
         try VBMac.usageLine(total: usage.total, byDevice: usage.devices.map { toBlood($0) }, names: devices.map { .init(id: $0.id, name: $0.name) })
     }, orElse: { rustUsageLine(usage: usage, devices: devices) })
 }
+
+// MARK: the device's key between two halves
+
+/// The Rust is asked only before the device's key was: nobody confirms twice.
+public func openEnrollPart(key: DeviceKeyProvider, ownKey: Data, sealed: Data) throws -> Data {
+    guard BloodCore.usable else { return try rustOpenEnrollPart(key: key, ownKey: ownKey, sealed: sealed) }
+    let point: Data
+    do { point = try VBMac.openEnrollPartBegin(ownKey: ownKey, sealed: sealed) } catch let e as VBMac.MacError {
+        throw VultiError(e)
+    } catch {
+        Log.net("blood: openEnrollPartBegin failed")
+        return try rustOpenEnrollPart(key: key, ownKey: ownKey, sealed: sealed)
+    }
+    let shared = try bloodDeviceKey(key, point)
+    do { return try VBMac.openEnrollPartFinish(ownKey: ownKey, sealed: sealed, sharedSecret: shared) } catch let e as VBMac.MacError {
+        throw VultiError(e)
+    } catch {
+        Log.net("blood: openEnrollPartFinish failed")
+        throw VultiError.Other(reason: "Vulti stopped a step that went wrong. Try again.")
+    }
+}
+
+/// What the core makes of a device key that refuses: `deviceKey`, with the text of the key's own error.
+func bloodDeviceKey(_ key: DeviceKeyProvider, _ point: Data) throws -> Data {
+    do { return try key.ecdh(peerPublicKey: point) } catch let e as VultiError {
+        throw VultiError.DeviceKey(reason: coreText(e))
+    } catch { throw VultiError.DeviceKey(reason: "device key: \(error)") }
+}
+
+/// `VultiError` as vulti-ffi's Display writes it (lib.rs 50 to 81).
+private func coreText(_ e: VultiError) -> String {
+    switch e {
+    case .Malformed(let reason): return "malformed data: \(reason)"
+    case .NotEnoughDevices: return "not enough devices"
+    case .BadPeer(let device, let reason): return "device \(device) sent invalid data: \(reason)"
+    case .DeviceKey(let reason): return "device key: \(reason)"
+    case .UnknownDevice: return "unknown device"
+    case .HandshakeFailed: return "handshake failed"
+    case .StaleShare: return "share is from an old epoch"
+    case .NotFound: return "not found"
+    case .NeedsSecondDevice: return "this code needs a second device"
+    case .Other(let reason): return reason
+    }
+}
 #endif

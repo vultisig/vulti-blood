@@ -11,7 +11,7 @@ login_import_to_save|mac/imports.blood|s/e.login_url = login_page.normalize_logi
 login_import_to_save|mac/imports.blood|s/password_import.not_in(have, mine)$/password_import.not_in(mine, mine)/
 # A wipe that does nothing answers as one that works: the next to_save shows it.
 login_import_to_save|mac/imports.blood|s/|mut p| { p.wipe(); true }/|p| true/
-object_end|mac/held.blood|s/std.hot.box_retire_wipe(move lease)/std.hot.box_restore(move lease, move v)/
+object_end|mac/held.blood|s/wipe(move v)$/std.hot.box_restore(move lease, move v)/; s/^ *std.hot.box_retire_wipe(move lease)$//
 import_not_in|mac/imports.blood|s/(existing_of(there), logins_of(new))/(logins_of(there), logins_of(new))/
 new_login|mac/imports.blood|s/e.quick = quick == 1/e.quick = true/
 new_login|password_import/sites.blood|s/if !www || !host/if true || !host/

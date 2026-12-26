@@ -10,18 +10,20 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=${VB_ROOT:-$(cd "$here/../.." && pwd)}
 libs=${1:-$root/target/mac-diff} gen=${VB_CASES:-$root/target/mac-cases/release/vb-mac-cases}
-t=$root/target/mac-residue; mkdir -p "$t/key" "$t/ssh" "$t/emergency"
+t=$root/target/mac-residue; mkdir -p "$t/key" "$t/ssh"
 bad=0
 "$gen" 1 1 key | python3 "$here/residue_key.py" "$t/key" > /dev/null
 "$gen" 1 1 ssh | python3 "$here/residue_ssh.py" "$t/ssh" > /dev/null
 python3 "$here/residue_sessions.py" > "$t/sessions.plan"
-for v in own clang; do for s in residue residue_key residue_ssh residue_sessions; do
-    cc -O1 -I"$libs/$v" "$here/$s.c" "$libs/$v/libvulti_blood.a" -o "$t/$s-$v" -lm -lpthread -ldl
+for g in emergency cosign; do "$gen" 1 1 $g | python3 "$here/residue_inputs.py" $g "$t/$g.in" > /dev/null; done
+for v in own clang; do for s in residue residue_key residue_ssh residue_sessions residue_emergency residue_cosign; do
+    cc -O2 -I"$libs/$v" "$here/$s.c" "$libs/$v/libvulti_blood.a" -o "$t/$s-$v" -lm -lpthread -ldl
     case $s in
         residue) set -- ;;
         residue_key) set -- "$t/key/share.json" "$t/key/patterns" ;;
         residue_ssh) set -- "$t/ssh" ;;
         residue_sessions) set -- "$t/sessions.plan" ;;
+        *) set -- "$t/${s#residue_}.in" ;;
     esac
     echo "== $s, $v"
     "$t/$s-$v" "$@" > "$t/$s-$v.out" 2>&1 || { echo "FAILED"; bad=1; }
@@ -32,6 +34,7 @@ for v in own clang; do for s in residue residue_key residue_ssh residue_sessions
         residue_key) words='^  (both ended|a damaged blob)' ;;
         residue_ssh) words='^  (the key share ended|SshShare ended|one that does not open|all ended)' ;;
         residue_sessions) words="^(all ended|ended|a reshare's last step refused|a session refused)" ;;
+        *) words='^ *all ended' ;;
     esac
     grep -E "$words" "$t/$s-$v.out" | grep -v "after to_save" > "$t/none" || { echo "NO SUCH LINE: $words"; bad=1; }
     if grep -vE "nothing| 0 off the stack, +0 on it" "$t/none"; then echo "LEFT BEHIND"; bad=1; fi
