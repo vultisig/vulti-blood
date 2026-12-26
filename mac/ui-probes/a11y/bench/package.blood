@@ -1,0 +1,6 @@
+// What a frame's accessibility work costs: the same screen on two versions of the toolkit.
+Package {
+    name: "a11y_bench"
+    entry: "a11y_bench"
+    deps: [Dep { name: "ui", allow_ffi: true }]
+}

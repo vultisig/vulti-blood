@@ -1,0 +1,50 @@
+/// Only calls that upstream's 0.0.23 has, so that both versions build it: 200 rows of a button, a
+/// switch and two texts, each frame a change that rebuilds the tree.
+namespace a11y_bench
+
+struct App { turn: u64 = 0 }
+
+priv fn draw(s: App, mut v: ui.View<u64>) {
+    v.col("root", ui.Box {}) { mut v =>
+        for i in 0..200u64 {
+            v.row_ix(i, ui.Box { h: .Fixed(20.0) }) { mut v =>
+                v.button("open", "Entry with a name", i)
+                v.describe(if (s.turn + i) % 7 == 0 { ui.SELECTED } else { 0u8 }, "value")
+                v.button("on", "Shared", i)
+                v.describe_switch((s.turn + i) % 2 == 0)
+                v.text("user", "person@example.com", ui.StyleId.none())
+                v.text("when", "today", ui.StyleId.none())
+            }
+        }
+    }
+}
+
+priv fn round(w0: u64) -> u64 needs { std.sys.Clock } {
+    let app = App {}
+    let sh = ui.FakeShell {}
+    let w = ui.Scene.open<u64>(2048, 400.0, 4000.0)
+    let took: Vec<u64> = []
+    for k in 0..600u64 {
+        app.turn = k + w0
+        w.invalidate()
+        let _ = w.step_with(app, mut sh, ui.OutlineText {}, draw)
+        let a: u64 = std.sys.Clock.now()
+        w.a11y.begin()
+        w.a11y.sync(w.slab.v.decl, w.slab.shown, w.eph, true)
+        let b = std.sys.Clock.now()
+        if k >= 100u64 { took.push(b - a) }
+    }
+    took.sort()
+    took[250]
+}
+
+/// Prints the nanoseconds of one tree of 1,001 nodes, the median of 500, five times over.
+pub fn main() -> u8 {
+    provide { std.sys.Clock.Live, std.sys.SystemStdio } {
+        for r in 0..5u64 {
+            let ns = round(r)
+            std.sys.Stdio.eprintln("${ns}")
+        }
+    }
+    0u8
+}

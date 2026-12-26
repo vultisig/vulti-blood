@@ -1,0 +1,10 @@
+// One window with every kind of element the app needs, for ax.swift to work from outside.
+Package {
+    name: "a11y_desk"
+    entry: "a11y_desk"
+    deps: [
+        Dep { name: "ui", allow_ffi: true }
+        Dep { name: "ui.app", allow_ffi: true }
+        Dep { name: "ui.tokens" }
+    ]
+}
