@@ -21,7 +21,7 @@ fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, 
                 let clear = t.shown
                 let inner = v.style(ui.Style { color: .Some(if clear { ui.Color.clear() } else { c.text }), font: face })
                 v.stack("both", ui.Box { w: .Fill, h: .Fill }) { mut v =>
-                    v.secret_field("in", prompt, cell, ui.FieldSpec { style: inner }) { move change => .Secret { at, change: move change } }
+                    v.secret_field("in", prompt, cell, false, ui.FieldSpec { style: inner }) { move change => .Secret { at, change: move change } }
                     if clear && !cell.is_empty() { v.secret_text("seen", prompt, cell, ui.SecretTextSpec { style: v.style(ui.Style { color: .Some(c.text) }), font: face }) }
                 }
             }

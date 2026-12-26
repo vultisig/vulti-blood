@@ -11,7 +11,7 @@ pub struct Node { id: u64, role: u8, flags: u8, text: str, x: f32 = 0.0, y: f32 
 
 /// What a role is called on the Mac, so that two runs can be read side by side.
 fn role_name(r: u8) -> str {
-    match r { 1 => "AXGrid", 2 => "AXScrollArea", 3 => "AXList", 4 => "AXRow", 5 => "AXHeading", 6 => "AXStaticText", 7 => "AXButton", 8 => "AXTextField", 9 => "AXCheckBox", 10 => "AXSheet", _ => "AXGroup" }
+    match r { 1 => "AXGrid", 2 => "AXScrollArea", 3 => "AXList", 4 => "AXRow", 5 => "AXHeading", 6 => "AXStaticText", 7 => "AXButton", 8 => "AXTextField", 72 => "AXTextField", 9 => "AXCheckBox", 10 => "AXSheet", _ => "AXGroup" }
 }
 
 pub struct Walk {
