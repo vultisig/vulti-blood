@@ -1,0 +1,32 @@
+// vulti-ffi's `UnlockedVault` as the library holds it: the core's session and
+// what vulti-ffi remembers beside it (lib.rs, `ActivityMemo`, `SeenMemo`). Only
+// the object; its calls are in the files of what they are about. A vault's log is
+// blood/sync's own `sync.VaultLog`, held as it is: it has no secret.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.session
+
+/// What the last reconcile of a vault left: `vault` is its `to_bytes()`.
+pub struct Remembered { vault: Vec<u8>, entries: Vec<vault.entry.Entry> }
+
+/// The `updated_at` of each device's sync record at a vault's last reconcile, by entry id.
+pub struct Seen { vault: Vec<u8>, at: std.BTreeMap<str, u64> }
+
+pub linear struct Unlocked {
+    session: vault.UnlockedVault
+    activity: Vec<Remembered>
+    seen: Vec<Seen>
+}
+
+pub fn Unlocked.of(move session: vault.UnlockedVault) -> Unlocked { Unlocked { session: move session, activity: [], seen: [] } }
+
+pub fn Unlocked.release(move u: Unlocked) {
+    for r in mut u.activity { mac.wire.wipe_all(mut r.entries) }
+    let Unlocked { session, .. } = move u
+    session.release()
+}
+
+/// A new object of the session.
+pub fn hold(move session: vault.UnlockedVault, mut out: [u8]) -> i32 {
+    mac.held.hold<Unlocked>(move Unlocked.of(move session), |move u| u.release(), mut out)
+}

@@ -5,8 +5,7 @@
 //
 // Two objects: the core's `VaultPublic`, which holds no secret, and its
 // `UnlockedVault`, which holds the vault secret `m`, `k` and the keys made of
-// them. vulti-ffi's `UnlockedVault` also remembers what it reconciled and
-// listed: that belongs to the calls that need it, which are not here.
+// them, in session.blood's `Unlocked`.
 //
 // Nothing is lent while keys are made: what a call needs of a `KeyShare` or an
 // `EmergencyKey` is taken out first. The stack is overwritten after each call.
@@ -92,7 +91,7 @@ fn Made.put(m: Made, mut out: [u8]) -> i32 {
 /// A vault and its session: u8 0 and two numbers.
 fn hold_opened(mut m: Made, move o: vault.Opened) {
     m.add<vault.VaultPublic>(o.vault.clone(), |move v| { let _ = move v })
-    m.add<vault.UnlockedVault>((move o).into_session(), |move u| u.release())
+    m.add<mac.session.Unlocked>(move mac.session.Unlocked.of((move o).into_session()), |move u| u.release())
 }
 
 // --------------------------------------------------------------- the vault
@@ -206,7 +205,7 @@ fn vault_unlock_(h: u64, public_shares: [u8], partials: [u8], mut out: [u8]) -> 
         mac.cosign.public_of(public_shares)?
     } catch { _ => return no_json(mut out) }
     match std.hot.try_with_box<vault.VaultPublic, Result<vault.UnlockedVault, vault.Error>>(h, |v| try v.unlock(public, all, ks)) {
-        .Some(.Ok(u)) => mac.held.hold<vault.UnlockedVault>(move u, |move u| u.release(), mut out),
+        .Some(.Ok(u)) => mac.session.hold(move u, mut out),
         .Some(.Err(e)) => failed(e, mut out),
         .None => mac.held.CLOSED,
     }
@@ -298,7 +297,7 @@ fn cosigner_pieces_(h: u64, entries: [u8], id: u64, mut out: [u8]) -> i32 {
     defer mac.wire.wipe_all(mut all)
     if !r.done() { return NONE }
     let made: Result<Vec<vault.CodePiece>, vault.Error> = .Err(.Malformed)
-    let there = std.hot.try_with_box<vault.UnlockedVault, bool>(h, |u| { made = try u.cosigner_pieces(all, id.to_u8()); true })
+    let there = std.hot.try_with_box<mac.session.Unlocked, bool>(h, |u| { made = try u.session.cosigner_pieces(all, id.to_u8()); true })
     if there.is_none() { return mac.held.CLOSED }
     match move made {
         .Err(e) => failed(e, mut out),
@@ -325,7 +324,7 @@ fn cosigner_pieces_(h: u64, entries: [u8], id: u64, mut out: [u8]) -> i32 {
 pub fn vb_mac_unlocked_vault_cosign_proof(h: u64, request: [u8], mut out: [u8]) -> i32 {
     defer unlock.cover_stack()
     if out.len() < 36 { return TOO_SMALL }
-    match std.hot.try_with_box<vault.UnlockedVault, [u8; 32]>(h, |u| u.cosign_proof(request)) {
+    match std.hot.try_with_box<mac.session.Unlocked, [u8; 32]>(h, |u| u.session.cosign_proof(request)) {
         .None => mac.held.CLOSED,
         .Some(tag) => {
             std.bytes.store_u32_le_slice(mut out, 0, 32)
@@ -338,7 +337,7 @@ pub fn vb_mac_unlocked_vault_cosign_proof(h: u64, request: [u8], mut out: [u8]) 
 @export("vb_mac_unlocked_vault_cosign_proof_ok")
 pub fn vb_mac_unlocked_vault_cosign_proof_ok(h: u64, request: [u8], proof: [u8], mut out: [u8]) -> i32 {
     defer unlock.cover_stack()
-    match std.hot.try_with_box<vault.UnlockedVault, bool>(h, |u| u.cosign_proof_ok(request, proof)) {
+    match std.hot.try_with_box<mac.session.Unlocked, bool>(h, |u| u.session.cosign_proof_ok(request, proof)) {
         .None => mac.held.CLOSED,
         .Some(ok) => mac.key.tag(if ok { 1 } else { 0 }, mut out),
     }

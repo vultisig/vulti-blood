@@ -24,14 +24,23 @@ SAME = [
     ("sshroot.p256", "key_shares.p256"), ("sshroot.frost.edwards", "key_shares.frost.edwards"),
     ("sshroot.frost.field", "key_shares.frost.field"), ("sshroot.frost.scalar", "key_shares.frost.scalar"),
     ("vault.shares", "key_shares"), ("vault.unlock", "unlock"), ("vault.xchacha", "xchacha"),
+    ("sync.vault.shares", "key_shares"), ("sync.vault.unlock", "unlock"), ("sync.vault.xchacha", "xchacha"), ("sync.vault", "vault"),
+    ("pairing.shares", "key_shares"), ("pairing.mlkem", "vault.seal3.mlkem"), ("pairing.pqid", "vault.pqid"),
+    # One type for a login in all of them.
+    ("actlog.entry", "vault.entry"), ("actlog.text", "vault.text"), ("actlog.sites", "vault.sites"), ("actlog.sjson", "key_shares.sjson"), ("actlog.p384", "key_shares.p384"),
+    ("quick.entry", "vault.entry"), ("quick.text", "vault.text"), ("quick.sites", "vault.sites"), ("quick.sjson", "key_shares.sjson"), ("quick.p256", "key_shares.p256"), ("quick.xchacha", "xchacha"),
+    ("passkey.entry", "vault.entry"), ("passkey.sjson", "key_shares.sjson"), ("passkey.p256", "key_shares.p256"),
 ]
 MARK = "\u2060"   # In no source: it keeps a name that was called back apart until the check.
 
 
-def rename(text, port):
+def rename(text, port, name):
     # blood/shares itself: `shares.` is always the package there, as its copies' scripts have it.
     if port == "shares":
         text = re.sub(rf"(?<![\w.{MARK}])shares(?=\.|$)", f"{MARK}shares{MARK}key_shares{MARK}", text, flags=re.M)
+    # In blood/sync `vault` by itself is always a variable: the package is `sync.vault` there.
+    if port == "sync" and not name.startswith("v_"):
+        text = re.sub(rf"(?<![\w.{MARK}])vault(?!\w)", f"{MARK}vault{MARK}the_vault{MARK}", text)
     for old, new in SAME:
         text = re.sub(rf"(?<![\w.{MARK}]){re.escape(old)}(?![\w])", lambda m: f"{MARK}{old}{MARK}{new}{MARK}", text)
     return text
@@ -48,7 +57,7 @@ order = {"shares": 0, "xchacha": 0, "seal": 1}
 for f in sorted((f for f in ports.rglob("*.blood") if f.is_file() and "tools" not in f.parts), key=lambda f: (order.get(f.relative_to(ports).parts[0], 2), str(f))):
     old = f.read_text()
     if MARK in old: sys.exit(f"gather: {f} has the mark")
-    marked = rename(old, f.relative_to(ports).parts[0])
+    marked = rename(old, f.relative_to(ports).parts[0], f.name)
     if back(marked) != old: sys.exit(f"gather: {f} does not come back as it was")
     new = there(marked)
     if code(new) in seen: left.append((f, seen[code(new)])); continue
