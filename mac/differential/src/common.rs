@@ -45,6 +45,7 @@ impl Rng {
     }
     pub fn below(&mut self, n: u64) -> u64 { self.next() % n }
     pub fn chance(&mut self, one_in: u64) -> bool { self.below(one_in) == 0 }
+    pub fn pick_of<'a, T>(&mut self, of: &'a [T]) -> &'a T { &of[self.below(of.len() as u64) as usize] }
     pub fn pick<'a, T: ?Sized>(&mut self, of: &[&'a T]) -> &'a T { of[self.below(of.len() as u64) as usize] }
 }
 
@@ -73,12 +74,27 @@ pub fn or_error<T>(r: Result<T, VultiError>, ok: impl Fn(F, &T) -> F) -> Answer 
         Ok(v) => ok(F::default().u8(0), &v).0,
         Err(VultiError::Malformed { reason }) => F::default().u8(1).s(&reason).0,
         Err(VultiError::NeedsSecondDevice) => F::default().u8(2).0,
+        Err(VultiError::NotFound) => F::default().u8(4).0,
         Err(VultiError::Other { reason }) => F::default().u8(3).s(&reason).0,
         Err(e) => panic!("an error the schema does not have: {e}"),
     })
 }
 
+/// What the C test puts the number of the object in place `at` for, as an
+/// argument; and as an answer of 9 bytes, where it keeps the number it got.
+pub fn object(at: u8) -> u64 { 0x0B1E_C70B_1EC7_0B00 | at as u64 }
+pub fn makes(at: u8) -> Answer { Some(F::default().u8(0).u64(object(at)).0) }
+/// What a call says of an object that is not there.
+pub fn closed(name: &str, bytes: &[&[u8]], numbers: &[u64]) { put(name, bytes, numbers, -3, &[]); }
+/// Ends it, and asks again.
+pub fn ends(at: u8) { case("object_end", &[], &[object(at)], Some(vec![1])); closed("object_end", &[], &[object(at)]); }
+
 pub fn case(name: &str, bytes: &[&[u8]], numbers: &[u64], answer: Answer) {
+    let length = answer.as_ref().map_or(-1, |a| a.len() as i32);
+    put(name, bytes, numbers, length, &answer.unwrap_or_default());
+}
+
+fn put(name: &str, bytes: &[&[u8]], numbers: &[u64], length: i32, answer: &[u8]) {
     let random = std::mem::take(&mut GIVEN.lock().unwrap().1);
     let mut f = F::default().u8(name.len() as u8);
     f.0.extend(name.as_bytes());
@@ -87,8 +103,8 @@ pub fn case(name: &str, bytes: &[&[u8]], numbers: &[u64], answer: Answer) {
     f = f.u8(numbers.len() as u8);
     for n in numbers { f = f.u64(*n); }
     f = f.b(&random);
-    f.0.extend(answer.as_ref().map_or(-1, |a| a.len() as i32).to_le_bytes());
-    f.0.extend(answer.unwrap_or_default());
+    f.0.extend(length.to_le_bytes());
+    f.0.extend(answer);
     let mut out = std::io::stdout().lock();
     out.write_all(&(f.0.len() as u32).to_le_bytes()).unwrap();
     out.write_all(&f.0).unwrap();

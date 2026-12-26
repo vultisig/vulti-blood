@@ -10,17 +10,19 @@
 # does and says why. The ports' sources are taken from the last
 # commit, not from the working tree, and never changed; their seams are left out. --edit changes a file of the copy
 # (genpass/genpass.blood ...) and --patch, once or more, applies an offer: for the tests alone.
+# --dirty takes the ports from the working tree: for work on them, never for a result.
 # On macOS: MACOSX_DEPLOYMENT_TARGET, 14.0 unless set. Never run there.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
 export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-14.0}
-modules="genpass totp usage health psl sites item idscan list_model" out=$root/target/mac target= edit= file= patch=
+modules="genpass totp usage health psl sites item idscan list_model password_import login_page" out=$root/target/mac target= edit= file= patch= dirty=
 while [ $# -gt 0 ]; do case $1 in
     --target) target=$2; shift 2 ;;
     --clang) export BLOOD_RELEASE_CC=clang; shift ;;
     --edit) edit=$2 file=$3; shift 3 ;;
     --patch) patch="$patch $(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
+    --dirty) dirty=1; shift ;;
     -o) out=$2; shift 2 ;;
     *) echo "build: what is $1?" >&2; exit 2 ;;
 esac; done
@@ -31,7 +33,9 @@ files="vault/entry vault/shares_sjson vault/labels vault/sites vault/text vault/
 mkdir -p "$out"; out=$(cd "$out" && pwd)
 rm -rf "${out:?}/src/vulti_mac" "${out:?}/ports"
 mkdir "$out/ports"; : > "$out/libvulti_blood.a"
-git -C "$root" archive -o "$out/ports.tar" HEAD $(for m in $modules; do echo "blood/$m"; done; for f in $files; do echo "blood/$f.blood"; done)
+from=$(for m in $modules; do echo "blood/$m"; done; for f in $files; do echo "blood/$f.blood"; done)
+if [ -n "$dirty" ]; then echo "build: from the working tree, NOT as committed"; (cd "$root" && tar -cf "$out/ports.tar" $from)
+else git -C "$root" archive -o "$out/ports.tar" HEAD $from; fi
 tar -xf "$out/ports.tar" -C "$out/ports"
 pkg=$out/src/vulti_mac
 mkdir -p "$pkg/mac"

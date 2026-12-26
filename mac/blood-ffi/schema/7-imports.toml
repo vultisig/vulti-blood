@@ -1,0 +1,96 @@
+# Importing logins, a new login and a login's page (imports.blood). A plan is
+# an object of the library's: `import` is its number (held.blood).
+
+[types.LoginImportError]
+kind = "error"
+cases = [{ name = "not_text", tag = 1 }, { name = "no_columns", tag = 2 }, { name = "empty", tag = 3 }, { name = "too_large", tag = 4 }]
+
+[types.LoginImportRow]
+kind = "record"
+fields = [
+  { name = "title", type = "string" }, { name = "url", type = "string" }, { name = "username", type = "string" },
+  { name = "password", type = "string" }, { name = "notes", type = "string" }, { name = "otp", type = "string" },
+]
+
+[types.LoginImportCounts]
+kind = "record"
+fields = [
+  { name = "new", type = "u32" }, { name = "duplicates", type = "u32" }, { name = "repeated", type = "u32" },
+  { name = "unusable", type = "u32" }, { name = "no_passwords", type = "bool" },
+]
+
+[types.ListedLogin]
+kind = "record"
+fields = [{ name = "host", type = "string" }, { name = "username", type = "string" }]
+
+[[functions]]
+name = "max_password_import"
+result = "u64"
+
+[[functions]]
+name = "plan_password_import"
+doc = "The number of a new `LoginImport`: end it with `objectEnd`."
+params = [{ name = "data", type = "bytes" }, { name = "existing", type = "list<Entry>" }, { name = "now", type = "u64" }]
+result = "u64"
+throws = "LoginImportError"
+
+[[functions]]
+name = "plan_import_rows"
+doc = "The number of a new `LoginImport`: end it with `objectEnd`."
+params = [{ name = "rows", type = "list<LoginImportRow>" }, { name = "existing", type = "list<Entry>" }, { name = "now", type = "u64" }]
+result = "u64"
+throws = "LoginImportError"
+
+[[functions]]
+name = "login_import_counts"
+params = [{ name = "import", type = "u64", c_name = "plan" }]
+result = "LoginImportCounts"
+
+[[functions]]
+name = "login_import_listed"
+params = [{ name = "import", type = "u64", c_name = "plan" }, { name = "most", type = "u32" }]
+result = "list<ListedLogin>"
+
+[[functions]]
+name = "login_import_to_save"
+params = [{ name = "import", type = "u64", c_name = "plan" }, { name = "existing", type = "list<Entry>" }]
+result = "list<Entry>"
+throws = "MacError"
+
+[[functions]]
+name = "login_import_wipe"
+doc = "The logins go, the counts stay."
+params = [{ name = "import", type = "u64", c_name = "plan" }]
+result = "bool"
+
+[[functions]]
+name = "object_end"
+doc = "Ends an object of any kind; what it held is wiped. Its number is good for nothing after."
+params = [{ name = "object", type = "u64" }]
+result = "bool"
+
+[[functions]]
+name = "import_not_in"
+params = [{ name = "existing", type = "list<Entry>" }, { name = "entries", type = "list<Entry>", c_name = "fresh" }]
+result = "list<u32>"
+
+[[functions]]
+name = "new_login"
+params = [
+  { name = "site", type = "string" }, { name = "username", type = "string" }, { name = "password", type = "string" }, { name = "notes", type = "string" },
+  { name = "quick", type = "bool" }, { name = "totp", type = "optional<Totp>", c_name = "code" }, { name = "login_page", type = "string", c_name = "page" },
+  { name = "now", type = "u64" },
+]
+result = "Entry"
+
+[[functions]]
+name = "normalize_login_url"
+params = [{ name = "address", type = "string" }, { name = "site", type = "string" }]
+result = "string"
+none = "nil"
+
+[[functions]]
+name = "open_site_url"
+params = [{ name = "host", type = "string" }, { name = "login_url", type = "optional<string>" }]
+result = "string"
+none = "nil"

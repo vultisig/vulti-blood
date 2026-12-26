@@ -49,11 +49,12 @@ enum BloodCore {
 // of VBMac's a bare `Entry` could be read as either.
 private typealias AppEntry = Entry
 
-private extension VultiError {
+extension VultiError {
     init(_ e: VBMac.MacError) {
         switch e {
         case .malformed(let reason): self = .Malformed(reason: reason)
         case .needsSecondDevice: self = .NeedsSecondDevice
+        case .notFound: self = .NotFound
         case .other(let reason): self = .Other(reason: reason)
         }
     }

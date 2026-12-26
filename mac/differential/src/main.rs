@@ -2,12 +2,13 @@
 //!
 //!     vb-mac-cases <seed> <scale> [part ...] > cases        (blood-ffi/test.c reads them)
 //!
-//! Parts: slice, entries, files, items, folders; none named: all.
+//! Parts: slice, entries, files, items, folders, imports; none named: all.
 
 mod common;
 mod entries;
 mod files;
 mod folders;
+mod imports;
 mod items;
 mod slice;
 
@@ -20,7 +21,7 @@ fn main() {
     let parts = &args[args.len().min(2)..];
     // The standard library's hash maps take a seed of their own, once.
     let _ = std::collections::HashMap::<u8, u8>::new();
-    for (n, (name, cases)) in [("slice", slice::cases as fn(&mut Rng, u64)), ("entries", entries::cases), ("files", files::cases), ("items", items::cases), ("folders", folders::cases)].into_iter().enumerate() {
+    for (n, (name, cases)) in [("slice", slice::cases as fn(&mut Rng, u64)), ("entries", entries::cases), ("files", files::cases), ("items", items::cases), ("folders", folders::cases), ("imports", imports::cases)].into_iter().enumerate() {
         if !parts.is_empty() && !parts.iter().any(|p| p == name) { continue; }
         // Each part the same whatever else runs.
         GIVEN.lock().unwrap().0 = mix(seed + n as u64) >> 16;

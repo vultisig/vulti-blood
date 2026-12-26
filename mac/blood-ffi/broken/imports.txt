@@ -1,0 +1,19 @@
+# As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
+max_password_import|mac/imports.blood|s/out_number(33554432/out_number(33554431/
+plan_password_import|mac/imports.blood|s/if file \&\& p.entries.is_empty()/if false \&\& p.entries.is_empty()/
+plan_password_import|mac/imports.blood|s/NoColumns => .Err(NO_COLUMNS)/NoColumns => .Err(EMPTY)/
+plan_import_rows|mac/imports.blood|s/for i in 0..p.entries.len() {/let _ = new_id(); for i in 0..p.entries.len() {/
+login_import_counts|mac/imports.blood|s/repeated: p.repeated, unusable/repeated: p.duplicates, unusable/
+login_import_counts|mac/imports.blood|s/if all\[i\].file.is_none() \&\& !all\[i\].deleted/if all[i].file.is_none()/
+login_import_listed|mac/imports.blood|s/std.num.min(all.len(), most)/std.num.min(all.len(), most + 1)/
+login_import_to_save|mac/imports.blood|s/if first.is_none() { first = /if true { first = /
+login_import_to_save|mac/imports.blood|s/e.login_url = login_page.normalize_login_url(p.entries\[i\].page, e.host)/e.login_url = .None/
+login_import_to_save|mac/imports.blood|s/password_import.not_in(have, mine)$/password_import.not_in(mine, mine)/
+# A wipe that does nothing answers as one that works: the next to_save shows it.
+login_import_to_save|mac/imports.blood|s/|mut p| { p.wipe(); true }/|p| true/
+object_end|mac/held.blood|s/std.hot.box_retire_wipe(move lease)/std.hot.box_restore(move lease, move v)/
+import_not_in|mac/imports.blood|s/(existing_of(there), logins_of(new))/(logins_of(there), logins_of(new))/
+new_login|mac/imports.blood|s/e.quick = quick == 1/e.quick = true/
+new_login|password_import/sites.blood|s/if !www || !host/if true || !host/
+normalize_login_url|login_page/login_page.blood|s/if text.len() > MAX_LEN/if text.len() > 9/
+open_site_url|mac/imports.blood|s/login_page.open_url(h, u)/login_page.open_url(h, .None)/

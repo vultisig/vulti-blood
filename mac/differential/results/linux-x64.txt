@@ -1,108 +1,137 @@
-asis: built 12 functions, 2682630 bytes, sha256 35888f82ff7da7ce
-offers: built 12 functions, 2680086 bytes, sha256 ab9c359c4078cc2d
-clang: built 12 functions, 2691982 bytes, sha256 2bca943e1dd5d2a6
+own: built 75 functions, 6658122 bytes, sha256 5ff39b4659cc7d1d
+clang: built 75 functions, 6683826 bytes, sha256 8953509e32aa9c65
 
-== asis, seed 1
-function                     cases    errors      none too small     WRONG
-default_password_style           1         0         0         0         0
-generate_password            29788       988         0         0         0
-password_strength             1024         0         0       515         0
-parse_otpauth               160000    138475         0     80084      4929
-totp_from_secret            160000     18522         0     79988         0
-totp_fixed_value            160000         0      2818     78585         0
-totp_join                   160000    107899         0     80008         0
-totp_code                   160000     55262         0     80156         0
-password_health              24012         0         0     11972        26
-breach_prefixes              24012         0         0     11957         0
-change_password_url         160000         0    119331     20261      2913
-damaged frames: 92310, answered without a trap 92310; traps 0
-1038837 cases, 7868 wrong
+== slice, own, seed 1
+function                         cases      none too small   damaged   TRAPPED     WRONG
+default_password_style               1         0         0         0         0         0
+generate_password                 8188         0      4037         0         0         0
+password_strength                 1024         0       488         0         0         0
+parse_otpauth                    40000         0     20041      9979         0         0
+totp_from_secret                 40000         0     19977      7952         0         0
+totp_fixed_value                 40000       712     19672      9941         0         0
+totp_join                        40000         0     19967     10176         0         0
+totp_code                        40000         0     20160     10003         0         0
+password_health                   6003         0      2978      1531         0         0
+breach_prefixes                   6003         0      2969      1542         0         0
+change_password_url              40000     26395      6850      9832         0         0
+261219 cases, 60956 damaged arguments, 0 traps, 0 wrong
 deepest stack: 18 of 512 KiB
 
-== asis, seed 2
-function                     cases    errors      none too small     WRONG
-default_password_style           1         0         0         0         0
-generate_password            29788       988         0         0         0
-password_strength             1024         0         0       515         0
-parse_otpauth               160000    138703         0     80084      5010
-totp_from_secret            160000     18607         0     79988         0
-totp_fixed_value            160000         0      2894     78511         0
-totp_join                   160000    108057         0     80008         0
-totp_code                   160000     55241         0     80156         0
-password_health              24012         0         0     11972        21
-breach_prefixes              24012         0         0     11957         0
-change_password_url         160000         0    119436     20214      2919
-damaged frames: 92310, answered without a trap 92310; traps 0
-1038837 cases, 7950 wrong
+== slice, own, seed 2
+function                         cases      none too small   damaged   TRAPPED     WRONG
+default_password_style               1         0         0         0         0         0
+generate_password                 8188         0      4037         0         0         0
+password_strength                 1024         0       488         0         0         0
+parse_otpauth                    40000         0     20041      9979         0         0
+totp_from_secret                 40000         0     19977      8027         0         0
+totp_fixed_value                 40000       731     19666      9895         0         0
+totp_join                        40000         0     19967     10176         0         0
+totp_code                        40000         0     20160     10003         0         0
+password_health                   6003         0      2978      1531         0         0
+breach_prefixes                   6003         0      2969      1542         0         0
+change_password_url              40000     26546      6706      9822         0         0
+261219 cases, 60975 damaged arguments, 0 traps, 0 wrong
 deepest stack: 18 of 512 KiB
 
-== offers, seed 1
-function                     cases    errors      none too small     WRONG
-default_password_style           1         0         0         0         0
-generate_password            29788       988         0         0         0
-password_strength             1024         0         0       515         0
-parse_otpauth               160000    138475         0     80084         0
-totp_from_secret            160000     18522         0     79988         0
-totp_fixed_value            160000         0      2818     78585         0
-totp_join                   160000    107899         0     80008         0
-totp_code                   160000     55262         0     80156         0
-password_health              24012         0         0     11972         0
-breach_prefixes              24012         0         0     11957         0
-change_password_url         160000         0    119331     20261         0
-damaged frames: 92310, answered without a trap 92310; traps 0
-1038837 cases, 0 wrong
-deepest stack: 18 of 512 KiB
+== slice, clang, seed 1
+function                         cases      none too small   damaged   TRAPPED     WRONG
+default_password_style               1         0         0         0         0         0
+generate_password                 8188         0      4037         0         0         0
+password_strength                 1024         0       488         0         0         0
+parse_otpauth                    40000         0     20041      9979         0         0
+totp_from_secret                 40000         0     19977      7952         0         0
+totp_fixed_value                 40000       712     19672      9941         0         0
+totp_join                        40000         0     19967     10176         0         0
+totp_code                        40000         0     20160     10003         0         0
+password_health                   6003         0      2978      1531         0         0
+breach_prefixes                   6003         0      2969      1542         0         0
+change_password_url              40000     26395      6850      9832         0         0
+261219 cases, 60956 damaged arguments, 0 traps, 0 wrong
+deepest stack: 19 of 512 KiB
 
-== offers, seed 2
-function                     cases    errors      none too small     WRONG
-default_password_style           1         0         0         0         0
-generate_password            29788       988         0         0         0
-password_strength             1024         0         0       515         0
-parse_otpauth               160000    138703         0     80084         0
-totp_from_secret            160000     18607         0     79988         0
-totp_fixed_value            160000         0      2894     78511         0
-totp_join                   160000    108057         0     80008         0
-totp_code                   160000     55241         0     80156         0
-password_health              24012         0         0     11972         0
-breach_prefixes              24012         0         0     11957         0
-change_password_url         160000         0    119436     20214         0
-damaged frames: 92310, answered without a trap 92310; traps 0
-1038837 cases, 0 wrong
-deepest stack: 18 of 512 KiB
+== slice, clang, seed 2
+function                         cases      none too small   damaged   TRAPPED     WRONG
+default_password_style               1         0         0         0         0         0
+generate_password                 8188         0      4037         0         0         0
+password_strength                 1024         0       488         0         0         0
+parse_otpauth                    40000         0     20041      9979         0         0
+totp_from_secret                 40000         0     19977      8027         0         0
+totp_fixed_value                 40000       731     19666      9895         0         0
+totp_join                        40000         0     19967     10176         0         0
+totp_code                        40000         0     20160     10003         0         0
+password_health                   6003         0      2978      1531         0         0
+breach_prefixes                   6003         0      2969      1542         0         0
+change_password_url              40000     26546      6706      9822         0         0
+261219 cases, 60975 damaged arguments, 0 traps, 0 wrong
+deepest stack: 19 of 512 KiB
 
-== clang, seed 1
-function                     cases    errors      none too small     WRONG
-default_password_style           1         0         0         0         0
-generate_password            29788       988         0         0         0
-password_strength             1024         0         0       515         0
-parse_otpauth               160000    138475         0     80084         0
-totp_from_secret            160000     18522         0     79988         0
-totp_fixed_value            160000         0      2818     78585         0
-totp_join                   160000    107899         0     80008         0
-totp_code                   160000     55262         0     80156         0
-password_health              24012         0         0     11972         0
-breach_prefixes              24012         0         0     11957         0
-change_password_url         160000         0    119331     20261         0
-damaged frames: 92310, answered without a trap 92310; traps 0
-1038837 cases, 0 wrong
-deepest stack: 18 of 512 KiB
+== imports, own, seed 1
+function                         cases      none too small   damaged   TRAPPED     WRONG
+max_password_import                  1         0         0         0         0         0
+plan_password_import              3393         0      1717       804         0         0
+plan_import_rows                  1614         0       797       390         0         0
+login_import_counts              14104      1436      6313         0         0         0
+login_import_listed              22546      1436     10457         0         0         0
+login_import_to_save             18320      1436      8589      4596         0         0
+login_import_wipe                 5662      1436      2058         0         0         0
+object_end                        8452      4226      2140         0         0         0
+import_not_in                     5000         0      2478      1283         0         0
+new_login                        15097         0      7566      3797         0         0
+normalize_login_url              15291      5893      4652      3727         0         0
+open_site_url                    15194      7024      4079      3750         0         0
+124674 cases, 18347 damaged arguments, 0 traps, 0 wrong
+deepest stack: 19 of 512 KiB
 
-== clang, seed 2
-function                     cases    errors      none too small     WRONG
-default_password_style           1         0         0         0         0
-generate_password            29788       988         0         0         0
-password_strength             1024         0         0       515         0
-parse_otpauth               160000    138703         0     80084         0
-totp_from_secret            160000     18607         0     79988         0
-totp_fixed_value            160000         0      2894     78511         0
-totp_join                   160000    108057         0     80008         0
-totp_code                   160000     55241         0     80156         0
-password_health              24012         0         0     11972         0
-breach_prefixes              24012         0         0     11957         0
-change_password_url         160000         0    119436     20214         0
-damaged frames: 92310, answered without a trap 92310; traps 0
-1038837 cases, 0 wrong
-deepest stack: 18 of 512 KiB
+== imports, own, seed 2
+function                         cases      none too small   damaged   TRAPPED     WRONG
+max_password_import                  1         0         0         0         0         0
+plan_password_import              3295         0      1689       823         0         0
+plan_import_rows                  1712         0       871       412         0         0
+login_import_counts              14001      1424      6209         0         0         0
+login_import_listed              22368      1424     10331         0         0         0
+login_import_to_save             18158      1424      8398      4626         0         0
+login_import_wipe                 5634      1424      2152         0         0         0
+object_end                        8410      4205      2109         0         0         0
+import_not_in                     5000         0      2430      1248         0         0
+new_login                        15097         0      7615      3621         0         0
+normalize_login_url              15291      5939      4669      3777         0         0
+open_site_url                    15194      7088      4010      3761         0         0
+124161 cases, 18268 damaged arguments, 0 traps, 0 wrong
+deepest stack: 20 of 512 KiB
+
+== imports, clang, seed 1
+function                         cases      none too small   damaged   TRAPPED     WRONG
+max_password_import                  1         0         0         0         0         0
+plan_password_import              3393         0      1717       804         0         0
+plan_import_rows                  1614         0       797       390         0         0
+login_import_counts              14104      1436      6313         0         0         0
+login_import_listed              22546      1436     10457         0         0         0
+login_import_to_save             18320      1436      8589      4596         0         0
+login_import_wipe                 5662      1436      2058         0         0         0
+object_end                        8452      4226      2140         0         0         0
+import_not_in                     5000         0      2478      1283         0         0
+new_login                        15097         0      7566      3797         0         0
+normalize_login_url              15291      5893      4652      3727         0         0
+open_site_url                    15194      7024      4079      3750         0         0
+124674 cases, 18347 damaged arguments, 0 traps, 0 wrong
+deepest stack: 19 of 512 KiB
+
+== imports, clang, seed 2
+function                         cases      none too small   damaged   TRAPPED     WRONG
+max_password_import                  1         0         0         0         0         0
+plan_password_import              3295         0      1689       823         0         0
+plan_import_rows                  1712         0       871       412         0         0
+login_import_counts              14001      1424      6209         0         0         0
+login_import_listed              22368      1424     10331         0         0         0
+login_import_to_save             18158      1424      8398      4626         0         0
+login_import_wipe                 5634      1424      2152         0         0         0
+object_end                        8410      4205      2109         0         0         0
+import_not_in                     5000         0      2430      1248         0         0
+new_login                        15097         0      7615      3621         0         0
+normalize_login_url              15291      5939      4669      3777         0         0
+open_site_url                    15194      7088      4010      3761         0         0
+124161 cases, 18268 damaged arguments, 0 traps, 0 wrong
+deepest stack: 20 of 512 KiB
 
 == broken copies
 caught  totp_code: 3379 wrong (others: none)  mac/mac.blood
@@ -116,6 +145,25 @@ caught  password_strength: 24 wrong (others: none)  genpass/genpass.blood
 caught  password_health: 4878 wrong (others: none)  mac/mac.blood
 caught  password_health: 2290 wrong (others: none)  mac/mac.blood
 caught  breach_prefixes: 515 wrong (others: none)  health/health.blood
-caught  change_password_url: 149 wrong (others: none)  health/health.blood
+caught  change_password_url: 78 wrong (others: none)  health/health.blood
 caught  default_password_style: 1 wrong (others: none)  genpass/genpass.blood
+caught  max_password_import: 1 wrong (others: none)  mac/imports.blood
+caught  plan_password_import: 295 wrong (others: none)  mac/imports.blood
+caught  plan_password_import: 394 wrong (others: none)  mac/imports.blood
+caught  plan_import_rows: 292 wrong (others: plan_password_import:193 login_import_to_save:6790)  mac/imports.blood
+caught  login_import_counts: 8247 wrong (others: none)  mac/imports.blood
+caught  login_import_counts: 1173 wrong (others: plan_password_import:225 plan_import_rows:143 login_import_listed:710 login_import_to_save:1091 import_not_in:135)  mac/imports.blood
+caught  login_import_listed: 3617 wrong (others: none)  mac/imports.blood
+caught  login_import_to_save: 711 wrong (others: none)  mac/imports.blood
+caught  login_import_to_save: 4160 wrong (others: none)  mac/imports.blood
+caught  login_import_to_save: 6811 wrong (others: import_not_in:3866)  mac/imports.blood
+caught  login_import_to_save: 8448 wrong (others: login_import_listed:8232)  mac/imports.blood
+caught  object_end: 4217 wrong (others: login_import_counts:1390 login_import_listed:1390 login_import_to_save:1390 login_import_wipe:1390)  mac/held.blood
+caught  import_not_in: 135 wrong (others: none)  mac/imports.blood
+caught  new_login: 7398 wrong (others: none)  mac/imports.blood
+caught  new_login: 439 wrong (others: login_import_listed:615 login_import_to_save:587)  password_import/sites.blood
+caught  normalize_login_url: 9256 wrong (others: login_import_to_save:4160 new_login:8898)  login_page/login_page.blood
+caught  open_site_url: 6160 wrong (others: none)  mac/imports.blood
+30 of 30 caught
 as expected
+exit 0

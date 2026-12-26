@@ -1,0 +1,434 @@
+// vulti-ffi's password_import.rs and its functions about a login's page, over
+// blood/password_import, blood/login_page, blood/totp and blood/sites. The
+// planned logins stay in the library: a `LoginImport` is an object (held.blood).
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.imports
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const OK: u8 = 0
+// LoginImportError's numbers in the schema.
+const NOT_TEXT: u8 = 1
+const NO_COLUMNS: u8 = 2
+const EMPTY: u8 = 3
+const TOO_LARGE: u8 = 4
+/// MacError's.
+const NOT_FOUND: u8 = 4
+
+fn text(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+fn out_number(n: u64, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    b.push_u64_le(n)
+    mac.wire.put(b, mut out)
+}
+
+fn out_optional(s: Option<str>, mut out: [u8]) -> i32 {
+    let .Some(t) = s else { return NONE }
+    let b = std.bytes.Bytes.with_capacity(4 + t.len())
+    // An address can hold a password.
+    defer b.zeroize()
+    mac.wire.put_text(mut b, t)
+    mac.wire.put(b, mut out)
+}
+
+fn out_tag(tag: u8, mut out: [u8]) -> i32 {
+    if out.len() < 1 { return TOO_SMALL }
+    out[0] = tag
+    1
+}
+
+fn entries(frame: [u8]) -> Option<Vec<vault.entry.Entry>> {
+    let i = mac.wire.In.new(frame)
+    let all = i.entries()?
+    if i.done() { return .Some(all) }
+    mac.wire.wipe_all(mut all)
+    .None
+}
+
+pub layer List: sites.rules.Psl {
+    fn domain(name: str) -> Option<str> { mac.wire.domain(name) }
+}
+
+fn site_of(host: str) -> Option<str> { provide { List } { sites.rules.site_of_login(host) } }
+
+fn from_secret(line: str, title: str, username: str) -> Option<totp.Totp> {
+    try { .Some(totp.Totp.from_secret(line, title, username)?) } catch { _ => .None }
+}
+
+/// password_import.rs `one_time_code`.
+fn one_time_code(line: str, title: str, username: str) -> Option<totp.Totp> {
+    if password_import.is_otpauth(line) { try { .Some(totp.parse_otpauth(line)?) } catch { _ => .None } }
+    else { from_secret(line, title, username) }
+}
+
+/// An entry as duplicates are told by; its code's secret as `key` has it.
+fn login_of(e: vault.entry.Entry) -> password_import.Login {
+    let secret = ""
+    if e.totp is .Some(t) {
+        secret = t.secret.clone()
+        if from_secret(t.secret, "", "") is .Some(new) { secret = new.secret.clone() }
+    }
+    password_import.Login {
+        host: e.host.clone(), root: site_of(e.host), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone(), secret
+    }
+}
+
+/// `keys`: files and what is deleted do not count.
+fn existing_of(all: [vault.entry.Entry]) -> Vec<password_import.Login> {
+    let out: Vec<password_import.Login> = Vec.with_capacity(all.len())
+    for i in 0..all.len() { if all[i].file.is_none() && !all[i].deleted { out.push(login_of(all[i])) } }
+    out
+}
+
+fn logins_of(all: [vault.entry.Entry]) -> Vec<password_import.Login> {
+    let out: Vec<password_import.Login> = Vec.with_capacity(all.len())
+    for i in 0..all.len() { out.push(login_of(all[i])) }
+    out
+}
+
+fn wipe_logins(mut all: Vec<password_import.Login>) {
+    for l in mut all {
+        std.text.zeroize(mut l.password)
+        std.text.zeroize(mut l.notes)
+        std.text.zeroize(mut l.secret)
+    }
+}
+
+fn wipe_rows(mut all: Vec<password_import.ImportRow>) {
+    for r in mut all {
+        std.text.zeroize(mut r.url)
+        std.text.zeroize(mut r.password)
+        std.text.zeroize(mut r.notes)
+        std.text.zeroize(mut r.otp)
+    }
+}
+
+/// `new_id`: 16 random bytes in hex. `.None` when the system has none, where
+/// the Rust panics.
+fn new_id() -> Option<str> needs { std.sys.Random } {
+    let got = try { Option.Some(std.sys.Random.bytes(16)?) } catch { std.os.Errno { .. } => .None }
+    let b = got?
+    if b.len() != 16 { return .None }
+    let out = std.bytes.Bytes.with_capacity(32)
+    for x in b {
+        out.push_byte(std.enc.hex_digit_lower((x >> 4).to_u64()))
+        out.push_byte(std.enc.hex_digit_lower((x & 15).to_u64()))
+    }
+    text(out)
+}
+
+fn vault_totp(t: totp.Totp) -> vault.entry.Totp {
+    vault.entry.Totp {
+        secret: t.secret.clone(), issuer: t.issuer.clone(), account: t.account.clone(), digits: t.digits, period: t.period
+        algorithm: match t.algorithm { .Sha1 => .Sha1, .Sha256 => .Sha256, .Sha512 => .Sha512 }
+        piece: t.piece, alone: t.alone, fixed: t.fixed
+    }
+}
+
+// ---------------------------------------------------------------- a plan
+
+/// `LoginImport`: `entries` is `.None` once it was wiped.
+pub struct Import {
+    new: u32
+    duplicates: u32
+    repeated: u32
+    unusable: u32
+    no_passwords: bool
+    entries: Option<Vec<vault.entry.Entry>>
+}
+
+pub fn Import.wipe(mut p: Import) {
+    let old = std.mem.replace(mut p.entries, .None)
+    if move old is .Some(all) {
+        let all = move all
+        mac.wire.wipe_all(mut all)
+    }
+}
+
+/// The plan of `rows`, as an object: `file` when they are a file's, which is
+/// refused when nothing in it is a login.
+fn planned(rows: Vec<password_import.ImportRow>, existing: Vec<password_import.Login>, now: u64, file: bool, mut out: [u8]) -> i32 needs { std.sys.Random } {
+    let codes: Vec<Option<totp.Totp>> = Vec.with_capacity(rows.len())
+    let answers: Vec<password_import.Answer> = Vec.with_capacity(rows.len())
+    for r in 0..rows.len() {
+        let asked = password_import.ask(rows[r])
+        let title = password_import.text.trim(rows[r].title)
+        let secrets: Vec<Option<str>> = Vec.with_capacity(asked.codes.len())
+        // The first that reads is the login's, and none after it is asked for.
+        let first: Option<totp.Totp> = .None
+        for line in asked.codes {
+            if first.is_none() { first = one_time_code(line, title, rows[r].username) }
+            else { secrets.push(.None); continue }
+            secrets.push(match first { .Some(t) => .Some(t.secret.clone()), .None => .None })
+        }
+        codes.push(move first)
+        answers.push(password_import.Answer { root: site_of(asked.site), secrets })
+    }
+    // The Rust draws an id for each login it keeps and for no other row: the
+    // plan is made with blank ones, and they are drawn after it.
+    let blank: Vec<u8> = Vec.filled(rows.len() * password_import.ID, 0)
+    let p = password_import.plan(rows, answers, existing, now, blank)
+    if file && p.entries.is_empty() && p.duplicates == 0 && p.repeated == 0 { return out_tag(EMPTY, mut out) }
+    let all: Vec<vault.entry.Entry> = Vec.with_capacity(p.entries.len())
+    for i in 0..p.entries.len() {
+        let .Some(id) = new_id() else { mac.wire.wipe_all(mut all); return NONE }
+        let e = vault.entry.Entry {}
+        e.id = id
+        e.host = p.entries[i].host.clone()
+        e.username = p.entries[i].username.clone()
+        e.password = p.entries[i].password.clone()
+        e.notes = p.entries[i].notes.clone()
+        e.quick = p.entries[i].quick
+        e.created_at = now
+        e.updated_at = now
+        e.login_url = login_page.normalize_login_url(p.entries[i].page, e.host)
+        if p.entries[i].code.is_some() { if codes[p.entries[i].row] is .Some(t) { e.totp = .Some(vault_totp(t)) } }
+        all.push(move e)
+    }
+    let made = Import {
+        new: all.len().to_u32(), duplicates: p.duplicates, repeated: p.repeated, unusable: p.unusable, no_passwords: file && p.no_passwords
+        entries: .Some(all)
+    }
+    for e in mut p.entries {
+        std.text.zeroize(mut e.password)
+        std.text.zeroize(mut e.notes)
+        std.text.zeroize(mut e.page)
+    }
+    for i in 0..codes.len() {
+        let old = std.mem.replace(mut codes[i], .None)
+        if move old is .Some(t) {
+            let t = move t
+            t.zeroize()
+        }
+    }
+    mac.held.hold<Import>(move made, |mut i| i.wipe(), mut out)
+}
+
+@export("vb_mac_max_password_import")
+pub fn vb_mac_max_password_import(mut out: [u8]) -> i32 { out_number(33554432, mut out) }
+
+@export("vb_mac_plan_password_import")
+pub fn vb_mac_plan_password_import(data: [u8], existing: [u8], now: u64, mut out: [u8]) -> i32 {
+    let .Some(there) = entries(existing) else { return NONE }
+    defer mac.wire.wipe_all(mut there)
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    let read: Result<Vec<password_import.ImportRow>, u8> = try { Result.Ok(password_import.read(data)?) } catch {
+        password_import.ImportError.NotText => .Err(NOT_TEXT),
+        password_import.ImportError.NoColumns => .Err(NO_COLUMNS),
+        password_import.ImportError.Empty => .Err(EMPTY),
+        password_import.ImportError.TooLarge => .Err(TOO_LARGE),
+    }
+    match move read {
+        .Ok(rows) => {
+            let mine = move rows
+            let logins = existing_of(there)
+            let n = provide { std.sys.Random.Live } { planned(mine, logins, now, true, mut out) }
+            wipe_rows(mut mine)
+            wipe_logins(mut logins)
+            n
+        },
+        .Err(tag) => out_tag(tag, mut out),
+    }
+}
+
+@export("vb_mac_plan_import_rows")
+pub fn vb_mac_plan_import_rows(rows: [u8], existing: [u8], now: u64, mut out: [u8]) -> i32 {
+    let .Some(mine) = import_rows(rows) else { return NONE }
+    defer wipe_rows(mut mine)
+    let .Some(there) = entries(existing) else { return NONE }
+    defer mac.wire.wipe_all(mut there)
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    let logins = existing_of(there)
+    let n = provide { std.sys.Random.Live } { planned(mine, logins, now, false, mut out) }
+    wipe_logins(mut logins)
+    n
+}
+
+fn import_rows(frame: [u8]) -> Option<Vec<password_import.ImportRow>> {
+    let i = mac.wire.In.new(frame)
+    // Six texts of no length.
+    let n = i.count(24)?
+    let all: Vec<password_import.ImportRow> = Vec.with_capacity(n)
+    for _ in 0..n {
+        let r = password_import.ImportRow {}
+        let whole = row_into(mut i, mut r).is_some()
+        // One that is cut short too: what was read of it is wiped.
+        all.push(move r)
+        if !whole { wipe_rows(mut all); return .None }
+    }
+    if i.done() { return .Some(all) }
+    wipe_rows(mut all)
+    .None
+}
+
+fn row_into(mut i: mac.wire.In, mut r: password_import.ImportRow) -> Option<bool> {
+    r.title = i.text()?
+    r.url = i.text()?
+    r.username = i.text()?
+    r.password = i.text()?
+    r.notes = i.text()?
+    r.otp = i.text()?
+    .Some(true)
+}
+
+/// What `body` makes of the import `h`: the frame is made from the lent object,
+/// and put in `out` when it is lent no more.
+fn of_import(h: u64, body: |Import, mut std.bytes.Bytes|, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    let there = std.hot.try_with_box<Import, bool>(h, |p| { body(p, mut b); true })
+    if there.is_none() { return mac.held.CLOSED }
+    mac.wire.put(b, mut out)
+}
+
+@export("vb_mac_login_import_counts")
+pub fn vb_mac_login_import_counts(h: u64, mut out: [u8]) -> i32 {
+    of_import(h, |p, mut b| {
+        b.push_u32_le(p.new)
+        b.push_u32_le(p.duplicates)
+        b.push_u32_le(p.repeated)
+        b.push_u32_le(p.unusable)
+        mac.wire.put_flag(mut b, p.no_passwords)
+    }, mut out)
+}
+
+@export("vb_mac_login_import_listed")
+pub fn vb_mac_login_import_listed(h: u64, most: u64, mut out: [u8]) -> i32 {
+    of_import(h, |p, mut b| {
+        match p.entries {
+            .Some(all) => {
+                let n = std.num.min(all.len(), most)
+                b.push_u32_le(n.to_u32())
+                for i in 0..n {
+                    mac.wire.put_text(mut b, all[i].host)
+                    mac.wire.put_text(mut b, all[i].username)
+                }
+            },
+            .None => b.push_u32_le(0),
+        }
+    }, mut out)
+}
+
+/// `to_save`: u8 0 and the entries, or `NOT_FOUND` once wiped.
+@export("vb_mac_login_import_to_save")
+pub fn vb_mac_login_import_to_save(h: u64, existing: [u8], mut out: [u8]) -> i32 {
+    let .Some(there) = entries(existing) else { return NONE }
+    defer mac.wire.wipe_all(mut there)
+    let have = existing_of(there)
+    defer wipe_logins(mut have)
+    let b = std.bytes.Bytes.new()
+    let got = std.hot.try_with_box<Import, bool>(h, |p| {
+        match p.entries {
+            .Some(all) => {
+                let mine = logins_of(all)
+                let fresh = password_import.not_in(have, mine)
+                wipe_logins(mut mine)
+                let room: u64 = 5
+                for i in fresh { room = room + mac.wire.room_of(all[i]) }
+                b = std.bytes.Bytes.with_capacity(room)
+                b.push_byte(OK)
+                b.push_u32_le(fresh.len().to_u32())
+                for i in fresh { mac.wire.put_entry(mut b, all[i]) }
+            },
+            .None => b.push_byte(NOT_FOUND),
+        }
+        true
+    })
+    let n = if got.is_none() { mac.held.CLOSED } else { mac.wire.put(b, mut out) }
+    b.zeroize()
+    n
+}
+
+/// `wipe`: the logins go, the counts stay. u8 1.
+@export("vb_mac_login_import_wipe")
+pub fn vb_mac_login_import_wipe(h: u64, mut out: [u8]) -> i32 {
+    if out.len() < 1 { return TOO_SMALL }
+    let done = std.hot.try_with_box_mut<Import, bool>(h, |mut p| { p.wipe(); true })
+    if done.is_none() { return mac.held.CLOSED }
+    out_tag(1, mut out)
+}
+
+/// Ends an object of any kind: u8 1. What it held is wiped.
+@export("vb_mac_object_end")
+pub fn vb_mac_object_end(h: u64, mut out: [u8]) -> i32 {
+    if out.len() < 1 { return TOO_SMALL }
+    if mac.held.end<Import>(h, |mut i| i.wipe()) { return out_tag(1, mut out) }
+    mac.held.CLOSED
+}
+
+@export("vb_mac_import_not_in")
+pub fn vb_mac_import_not_in(existing: [u8], fresh: [u8], mut out: [u8]) -> i32 {
+    let .Some(there) = entries(existing) else { return NONE }
+    defer mac.wire.wipe_all(mut there)
+    let .Some(new) = entries(fresh) else { return NONE }
+    defer mac.wire.wipe_all(mut new)
+    let (have, mine) = (existing_of(there), logins_of(new))
+    let kept = password_import.not_in(have, mine)
+    wipe_logins(mut have)
+    wipe_logins(mut mine)
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(kept.len().to_u32())
+    for i in kept { b.push_u32_le(i.to_u32()) }
+    mac.wire.put(b, mut out)
+}
+
+/// `new_login`: the code is a frame, as `Entry.totp`.
+@export("vb_mac_new_login")
+pub fn vb_mac_new_login(site: [u8], username: [u8], password: [u8], notes: [u8], quick: u64, code: [u8], page: [u8], now: u64, mut out: [u8]) -> i32 {
+    let (.Some(s), .Some(u), .Some(p), .Some(m), .Some(a)) = (text(site), text(username), text(password), text(notes), text(page)) else { return NONE }
+    let e = vault.entry.Entry {}
+    e.password = p
+    e.notes = m
+    defer e.wipe()
+    let i = mac.wire.In.new(code)
+    let .Some(has) = i.flag() else { return NONE }
+    if has {
+        let .Some(t) = i.totp() else { return NONE }
+        e.totp = .Some(move t)
+    }
+    if !i.done() || quick > 1 { return NONE }
+    let clean = password_import.sites.clean(s)
+    let blank: [u8; 16] = [0; 16]
+    let made = password_import.new_login(s, site_of(clean), u, now, blank)
+    e.host = made.host.clone()
+    e.username = made.username.clone()
+    e.quick = quick == 1
+    e.created_at = now
+    e.updated_at = now
+    e.login_url = login_page.normalize_login_url(a, e.host)
+    std.text.zeroize(mut s)
+    std.text.zeroize(mut a)
+    let b = std.bytes.Bytes.with_capacity(mac.wire.room_of(e) + 32)
+    defer b.zeroize()
+    // Asked before the id is drawn, which is 32 long.
+    e.id = "00000000000000000000000000000000"
+    mac.wire.put_entry(mut b, e)
+    if b.len() > out.len() { return TOO_SMALL }
+    let .Some(id) = provide { std.sys.Random.Live } { new_id() } else { return NONE }
+    let n = mac.wire.put(b, mut out)
+    let _ = std.slice.copy_bytes(mut out[4..36], id)
+    n
+}
+
+// ----------------------------------------------------------- a login's page
+
+@export("vb_mac_normalize_login_url")
+pub fn vb_mac_normalize_login_url(address: [u8], site: [u8], mut out: [u8]) -> i32 {
+    let .Some(a) = text(address) else { return NONE }
+    defer std.text.zeroize(mut a)
+    let .Some(s) = text(site) else { return NONE }
+    out_optional(login_page.normalize_login_url(a, s), mut out)
+}
+
+/// `login_url` is a frame, so that none and an empty text stay two things.
+@export("vb_mac_open_site_url")
+pub fn vb_mac_open_site_url(host: [u8], login_url: [u8], mut out: [u8]) -> i32 {
+    let .Some(h) = text(host) else { return NONE }
+    let i = mac.wire.In.new(login_url)
+    let .Some(u) = i.optional_text() else { return NONE }
+    if !i.done() { return NONE }
+    out_optional(login_page.open_url(h, u), mut out)
+}

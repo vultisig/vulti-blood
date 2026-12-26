@@ -6,14 +6,15 @@ parameters, and the conversions between the two sides' types.
 
 Read from the two generated files, so a field or a parameter that one of them has
 and the other has not stops it here. The few functions whose parameters differ are
-in BloodCore.swift by hand (BY_HAND).
+in BloodCore.swift and BloodObjects.swift by hand (BY_HAND).
 """
 import re, sys
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
-BY_HAND = "passwordHealth breachPrefixes pendingPassword usageLine idFromText".split()
-SKIP = ["interfaceVersion"]
+BY_HAND = "passwordHealth breachPrefixes pendingPassword usageLine idFromText planPasswordImport planImportRows".split()
+# Methods of an object: BloodObjects.swift has its class.
+SKIP = "interfaceVersion objectEnd loginImportCounts loginImportListed loginImportToSave loginImportWipe".split()
 # Types that differ on purpose: BloodCore.swift converts them.
 FIELDS_DIFFER = {("Item", "fields"): ("[ItemField]", "[String: String]")}
 # The app's name for a type that has another here.

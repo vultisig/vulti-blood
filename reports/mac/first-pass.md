@@ -3,6 +3,10 @@
 2026-12-26. vultisig/vulti `3f6bfc16` (`align-core`), Blood 0.0.22, one Linux x86-64 machine. **There is no Mac: no Swift here was ever compiled.** An experiment. Nothing ships,
 and no cryptographer has reviewed the ports.
 
+> **Since this was written** (`status.md` has the state): decision 19 lifted the freeze for the older ports. The three offers are in them, and the slice of 12 functions gives
+> **0 wrong** on the ports as they are: 261,219 cases for each of two seeds, both back ends, 13 of 13 broken copies (`mac/differential/results/linux-x64.txt`). `parseOtpauth` is
+> answered by Blood in the Swift now. What follows is the first pass as it was.
+
 ## Answer
 
 - **The app uses 294 of the core's 333 calls.** Blood has an export for 139 of them, but 77 of those exports were made for tests. For 52 the logic is there without an

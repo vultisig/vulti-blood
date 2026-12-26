@@ -11,6 +11,7 @@ cases = [
   { name = "malformed", tag = 1, fields = [{ name = "reason", type = "string" }] },
   { name = "needs_second_device", tag = 2 },
   { name = "other", tag = 3, fields = [{ name = "reason", type = "string" }] },
+  { name = "not_found", tag = 4 },
 ]
 
 [types.PasswordStyle]

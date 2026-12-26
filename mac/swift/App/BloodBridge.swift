@@ -1,6 +1,6 @@
 // Written by mac/swift/App/bridge.py. Do not edit. NEVER COMPILED (../README.md).
 //
-// 57 of vulti-ffi's functions under their own names, answered by Blood; BloodCore.swift says
+// 62 of vulti-ffi's functions under their own names, answered by Blood; BloodCore.swift says
 // what happens when a call fails, and has the functions that are not one to one.
 // The conversions copy every field; a String or Data they make cannot be wiped.
 #if VULTI_BLOOD
@@ -232,6 +232,26 @@ public func fileSize(bytes: UInt64, point: String) -> String {
 
 public func titleLetter(title: String) -> String {
     BloodCore.answer("titleLetter", { try VBMac.titleLetter(title: title) }, orElse: { rustTitleLetter(title: title) })
+}
+
+public func maxPasswordImport() -> UInt64 {
+    BloodCore.answer("maxPasswordImport", { try VBMac.maxPasswordImport() }, orElse: { rustMaxPasswordImport() })
+}
+
+public func importNotIn(existing: [Entry], entries: [Entry]) -> [UInt32] {
+    BloodCore.answer("importNotIn", { try VBMac.importNotIn(existing: existing.map { toBlood($0) }, entries: entries.map { toBlood($0) }) }, orElse: { rustImportNotIn(existing: existing, entries: entries) })
+}
+
+public func newLogin(site: String, username: String, password: String, notes: String, quick: Bool, totp: Totp?, loginPage: String, now: UInt64) -> Entry {
+    BloodCore.answer("newLogin", { try toApp(VBMac.newLogin(site: site, username: username, password: password, notes: notes, quick: quick, totp: totp.map { toBlood($0) }, loginPage: loginPage, now: now)) }, orElse: { rustNewLogin(site: site, username: username, password: password, notes: notes, quick: quick, totp: totp, loginPage: loginPage, now: now) })
+}
+
+public func normalizeLoginUrl(address: String, site: String) -> String? {
+    BloodCore.answer("normalizeLoginUrl", { try VBMac.normalizeLoginUrl(address: address, site: site) }, orElse: { rustNormalizeLoginUrl(address: address, site: site) })
+}
+
+public func openSiteUrl(host: String, loginUrl: String?) -> String? {
+    BloodCore.answer("openSiteUrl", { try VBMac.openSiteUrl(host: host, loginUrl: loginUrl) }, orElse: { rustOpenSiteUrl(host: host, loginUrl: loginUrl) })
 }
 
 // MARK: conversions

@@ -1,0 +1,49 @@
+// Objects that stay in the library between calls. Swift has a number for each
+// (std.hot: a slot and a generation, never an address) in a class with a lock.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+//
+// What every export that takes a number keeps to:
+//  - It reads its arguments and asks for its room BEFORE it borrows the object.
+//    A trap while an object is lent loses it: it answers no more, cannot be
+//    ended, and is not wiped (reports/mac/interface-design.md).
+//  - `CLOSED` for a number that names no object of the kind: ended, lost, made
+//    up, another kind, or in use by another thread, which the lock prevents.
+//    It is not VB_NONE, which may be an answer.
+namespace mac.held
+
+pub const CLOSED: i32 = -3
+const TOO_SMALL: i32 = -2
+/// u8 0 and the number.
+pub const MADE: u64 = 9
+
+/// Puts `v` in a slot and its number in `out`, which has room for it (`MADE`).
+/// `CLOSED` when all 65,536 slots are taken; `v` is then wiped by `wipe`.
+pub fn hold<T: std.Portable + std.Storable>(move v: T, wipe: |mut T|, mut out: [u8]) -> i32 {
+    match std.hot.try_box_new_shared<T>(move v) {
+        .Ok(h) => {
+            out[0] = 0
+            for i in 0..8 { out[1 + i] = ((h >> (8 * i)) & 255).to_u8() }
+            MADE.to_i32()
+        },
+        .Err(back) => {
+            wipe(mut back)
+            CLOSED
+        },
+    }
+}
+
+/// Ends the object `h`: `wipe` has what it holds, and its slot is wiped after
+/// it. False when it is no object of the kind.
+pub fn end<T: std.Portable + std.Storable>(h: u64, wipe: |mut T|) -> bool {
+    match std.hot.try_box_lease<T>(h, std.hot.box_key<T>()) {
+        .Claimed { value } => {
+            let (lease, v) = move value
+            wipe(mut v)
+            std.hot.box_retire_wipe(move lease)
+            true
+        },
+        .Invalid => false,
+        .Busy => false,
+    }
+}

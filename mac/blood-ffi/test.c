@@ -36,6 +36,11 @@ static uint64_t r64(R *r) { uint64_t v; need(r, 8); memcpy(&v, r->p, 8); r->p +=
 
 static unsigned long cases[OPS], wrong[OPS], small[OPS], none[OPS], damaged[OPS], upset[OPS], traps;
 
+/* Objects: the numbers the library gave, by the places the cases name them by. */
+#define PLACE(v) ((v) >> 8 == 0x0B1EC70B1EC70B)
+static uint64_t objects[256];
+static uint64_t number(const uint8_t *p) { uint64_t v; memcpy(&v, p, 8); return v; }
+
 static int run(void) {
     enum { ROOM = 1 << 26, SLICES = 8 };
     uint8_t *out = malloc(ROOM), *in = NULL, *copy = malloc(ROOM); size_t room = 0;
@@ -56,14 +61,16 @@ static int run(void) {
         for (int i = 0; i < k; i++) { n[i] = r32(&r); need(&r, n[i]); a[i] = r.p; r.p += n[i]; }
         int xs = r8(&r);
         if (xs != FN[op].numbers) { printf("%s: other numbers\n", FN[op].name); return 2; }
-        for (int i = 0; i < xs; i++) x[i] = r64(&r);
+        for (int i = 0; i < xs; i++) { x[i] = r64(&r); if (PLACE(x[i])) x[i] = objects[x[i] & 255]; }
         size_t rl = r32(&r); need(&r, rl); const uint8_t *random = r.p; r.p += rl;
         int32_t want = (int32_t)r32(&r);
         if (want >= 0) need(&r, want);
         cases[op]++;
         given = random; given_len = rl; asked = 0;
         int32_t got = FN[op].call(a, n, x, out, ROOM);
-        int bad = got != want || (want > 0 && memcmp(out, r.p, want));
+        int makes = want == 9 && *r.p == 0 && PLACE(number(r.p + 1));
+        int bad = got != want || (want > 0 && memcmp(out, r.p, makes ? 1 : want));
+        if (makes && !bad) { objects[r.p[1]] = number(out + 1); bad = !number(out + 1); }
         /* The random bytes the Rust took, all of them and in their order. */
         bad |= given_len != 0 || (asked > 0) != (rl > 0);
         if (vulti_blood_last_trap_code()) { traps++; bad = 1; }
@@ -88,6 +95,7 @@ static int run(void) {
             if (turn >> 19 & 1) n[w] = at; else copy[at] ^= (uint8_t)(1 + (turn >> 9 & 254));
             a[w] = copy; given = random; given_len = rl;
             int32_t s = FN[op].call(a, n, x, out, ROOM);
+            if (makes && s == 9 && !out[0]) { uint64_t h = number(out + 1); if (vb_mac_object_end(h, out, ROOM) != 1) bad = 1, wrong[op]++; }
             damaged[op]++; upset[op] += !(s > 0 || s == VB_NONE) || vulti_blood_last_trap_code();
         }
     }

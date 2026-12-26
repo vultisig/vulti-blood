@@ -16,6 +16,7 @@ public enum VBMac {
         case malformed(reason: String)
         case needsSecondDevice
         case other(reason: String)
+        case notFound
     }
 
     public struct PasswordStyle: Equatable, Hashable, Sendable {
@@ -435,6 +436,57 @@ public enum VBMac {
             self.shown = shown
             self.name = name
             self.key = key
+        }
+    }
+
+    public enum LoginImportError: Error, Equatable, Hashable, Sendable {
+        case notText
+        case noColumns
+        case empty
+        case tooLarge
+    }
+
+    public struct LoginImportRow: Equatable, Hashable, Sendable {
+        public var title: String
+        public var url: String
+        public var username: String
+        public var password: String
+        public var notes: String
+        public var otp: String
+
+        public init(title: String, url: String, username: String, password: String, notes: String, otp: String) {
+            self.title = title
+            self.url = url
+            self.username = username
+            self.password = password
+            self.notes = notes
+            self.otp = otp
+        }
+    }
+
+    public struct LoginImportCounts: Equatable, Hashable, Sendable {
+        public var new: UInt32
+        public var duplicates: UInt32
+        public var repeated: UInt32
+        public var unusable: UInt32
+        public var noPasswords: Bool
+
+        public init(new: UInt32, duplicates: UInt32, repeated: UInt32, unusable: UInt32, noPasswords: Bool) {
+            self.new = new
+            self.duplicates = duplicates
+            self.repeated = repeated
+            self.unusable = unusable
+            self.noPasswords = noPasswords
+        }
+    }
+
+    public struct ListedLogin: Equatable, Hashable, Sendable {
+        public var host: String
+        public var username: String
+
+        public init(host: String, username: String) {
+            self.host = host
+            self.username = username
         }
     }
 
@@ -1217,6 +1269,174 @@ public enum VBMac {
             }
         }
     }
+
+    public static func maxPasswordImport() throws -> UInt64 {
+        return try library.require("vb_mac_max_password_import") {
+            vb_mac_max_password_import($0, $1)
+        } read: { r in
+            try r.u64()
+        }
+    }
+
+    /// The number of a new `LoginImport`: end it with `objectEnd`.
+    public static func planPasswordImport(data: Data, existing: [Entry], now: UInt64) throws -> UInt64 {
+        let vbIn1 = VBFrame()
+        try vbIn1.list(existing) { vbX0 in try vbX0.write(to: vbIn1) }
+        return try vbSlice(data) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_plan_password_import") {
+                    vb_mac_plan_password_import(vbP0, vbN0, vbP1, vbN1, now, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try LoginImportError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.u64()
+                }
+            }
+        }
+    }
+
+    /// The number of a new `LoginImport`: end it with `objectEnd`.
+    public static func planImportRows(rows: [LoginImportRow], existing: [Entry], now: UInt64) throws -> UInt64 {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(rows) { vbX0 in try vbX0.write(to: vbIn0) }
+        let vbIn1 = VBFrame()
+        try vbIn1.list(existing) { vbX0 in try vbX0.write(to: vbIn1) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_plan_import_rows") {
+                    vb_mac_plan_import_rows(vbP0, vbN0, vbP1, vbN1, now, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try LoginImportError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.u64()
+                }
+            }
+        }
+    }
+
+    public static func loginImportCounts(`import`: UInt64) throws -> LoginImportCounts {
+        return try library.require("vb_mac_login_import_counts") {
+            vb_mac_login_import_counts(`import`, $0, $1)
+        } read: { r in
+            try LoginImportCounts(from: &r)
+        }
+    }
+
+    public static func loginImportListed(`import`: UInt64, most: UInt32) throws -> [ListedLogin] {
+        return try library.require("vb_mac_login_import_listed") {
+            vb_mac_login_import_listed(`import`, UInt64(most), $0, $1)
+        } read: { r in
+            try r.list { try ListedLogin(from: &$0) }
+        }
+    }
+
+    public static func loginImportToSave(`import`: UInt64, existing: [Entry]) throws -> [Entry] {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(existing) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_login_import_to_save") {
+                vb_mac_login_import_to_save(`import`, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.list { try Entry(from: &$0) }
+            }
+        }
+    }
+
+    /// The logins go, the counts stay.
+    public static func loginImportWipe(`import`: UInt64) throws -> Bool {
+        return try library.require("vb_mac_login_import_wipe") {
+            vb_mac_login_import_wipe(`import`, $0, $1)
+        } read: { r in
+            try r.bool()
+        }
+    }
+
+    /// Ends an object of any kind; what it held is wiped. Its number is good for nothing after.
+    public static func objectEnd(object: UInt64) throws -> Bool {
+        return try library.require("vb_mac_object_end") {
+            vb_mac_object_end(object, $0, $1)
+        } read: { r in
+            try r.bool()
+        }
+    }
+
+    public static func importNotIn(existing: [Entry], entries: [Entry]) throws -> [UInt32] {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(existing) { vbX0 in try vbX0.write(to: vbIn0) }
+        let vbIn1 = VBFrame()
+        try vbIn1.list(entries) { vbX0 in try vbX0.write(to: vbIn1) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_import_not_in") {
+                    vb_mac_import_not_in(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    try r.list { try $0.u32() }
+                }
+            }
+        }
+    }
+
+    public static func newLogin(site: String, username: String, password: String, notes: String, quick: Bool, totp: Totp?, loginPage: String, now: UInt64) throws -> Entry {
+        let vbIn4 = VBFrame()
+        try vbIn4.optional(totp) { vbX0 in try vbX0.write(to: vbIn4) }
+        return try vbSlice(site) { vbP0, vbN0 in
+            try vbSlice(username) { vbP1, vbN1 in
+                try vbSlice(password) { vbP2, vbN2 in
+                    try vbSlice(notes) { vbP3, vbN3 in
+                        try vbSlice(vbIn4) { vbP4, vbN4 in
+                            try vbSlice(loginPage) { vbP5, vbN5 in
+                                try library.require("vb_mac_new_login") {
+                                    vb_mac_new_login(vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, vbP3, vbN3, quick ? 1 : 0, vbP4, vbN4, vbP5, vbN5, now, $0, $1)
+                                } read: { r in
+                                    try Entry(from: &r)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    public static func normalizeLoginUrl(address: String, site: String) throws -> String? {
+        return try vbSlice(address) { vbP0, vbN0 in
+            try vbSlice(site) { vbP1, vbN1 in
+                try library.call("vb_mac_normalize_login_url") {
+                    vb_mac_normalize_login_url(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    try r.string()
+                }
+            }
+        }
+    }
+
+    public static func openSiteUrl(host: String, loginUrl: String?) throws -> String? {
+        let vbIn1 = VBFrame()
+        try vbIn1.optional(loginUrl) { vbX0 in try vbIn1.string(vbX0) }
+        return try vbSlice(host) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.call("vb_mac_open_site_url") {
+                    vb_mac_open_site_url(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    try r.string()
+                }
+            }
+        }
+    }
 }
 
 extension VBMac.MacError {
@@ -1225,6 +1445,7 @@ extension VBMac.MacError {
         case 1: self = .malformed(reason: try r.string())
         case 2: self = .needsSecondDevice
         case 3: self = .other(reason: try r.string())
+        case 4: self = .notFound
         default: throw VBMalformed()
         }
     }
@@ -1615,6 +1836,50 @@ extension VBMac.SiteLabels {
             shown: try r.string(),
             name: try r.string(),
             key: try r.string()
+        )
+    }
+}
+
+extension VBMac.LoginImportError {
+    init(tag: UInt8, from r: inout VBReader) throws {
+        switch tag {
+        case 1: self = .notText
+        case 2: self = .noColumns
+        case 3: self = .empty
+        case 4: self = .tooLarge
+        default: throw VBMalformed()
+        }
+    }
+}
+
+extension VBMac.LoginImportRow {
+    func write(to vbW: VBFrame) throws {
+        try vbW.string(title)
+        try vbW.string(url)
+        try vbW.string(username)
+        try vbW.string(password)
+        try vbW.string(notes)
+        try vbW.string(otp)
+    }
+}
+
+extension VBMac.LoginImportCounts {
+    init(from r: inout VBReader) throws {
+        self.init(
+            new: try r.u32(),
+            duplicates: try r.u32(),
+            repeated: try r.u32(),
+            unusable: try r.u32(),
+            noPasswords: try r.bool()
+        )
+    }
+}
+
+extension VBMac.ListedLogin {
+    init(from r: inout VBReader) throws {
+        self.init(
+            host: try r.string(),
+            username: try r.string()
         )
     }
 }

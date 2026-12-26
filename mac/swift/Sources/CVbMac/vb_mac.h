@@ -224,6 +224,51 @@ int32_t vb_mac_file_size(uint64_t bytes, const uint8_t *point, size_t point_len,
 int32_t vb_mac_title_letter(const uint8_t *title, size_t title_len,
                             uint8_t *out, size_t out_cap);
 
+int32_t vb_mac_max_password_import(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_plan_password_import(const uint8_t *data, size_t data_len,
+                                    const uint8_t *existing,
+                                    size_t existing_len, uint64_t now,
+                                    uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_plan_import_rows(const uint8_t *rows, size_t rows_len,
+                                const uint8_t *existing, size_t existing_len,
+                                uint64_t now, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_login_import_counts(uint64_t plan, uint8_t *out,
+                                   size_t out_cap);
+
+int32_t vb_mac_login_import_listed(uint64_t plan, uint64_t most, uint8_t *out,
+                                   size_t out_cap);
+
+int32_t vb_mac_login_import_to_save(uint64_t plan, const uint8_t *existing,
+                                    size_t existing_len, uint8_t *out,
+                                    size_t out_cap);
+
+int32_t vb_mac_login_import_wipe(uint64_t plan, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_object_end(uint64_t object, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_import_not_in(const uint8_t *existing, size_t existing_len,
+                             const uint8_t *fresh, size_t fresh_len,
+                             uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_new_login(const uint8_t *site, size_t site_len,
+                         const uint8_t *username, size_t username_len,
+                         const uint8_t *password, size_t password_len,
+                         const uint8_t *notes, size_t notes_len, uint64_t quick,
+                         const uint8_t *code, size_t code_len,
+                         const uint8_t *page, size_t page_len, uint64_t now,
+                         uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_normalize_login_url(const uint8_t *address, size_t address_len,
+                                   const uint8_t *site, size_t site_len,
+                                   uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_open_site_url(const uint8_t *host, size_t host_len,
+                             const uint8_t *login_url, size_t login_url_len,
+                             uint8_t *out, size_t out_cap);
+
 /* blood build --rt-prefix vulti_blood */
 int32_t vulti_blood_thread_enter(void);
 void vulti_blood_thread_leave(void);
