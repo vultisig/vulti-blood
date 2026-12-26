@@ -208,6 +208,15 @@ anywhere.
     is `reports/net/partner-mac.md`, read and not run by its writer:
     report each place it is wrong. It needs the owner once for Touch ID:
     do all that needs no person, then "Needs the owner".
+22. **The Swift app's own messages between devices, recorded** (so the
+    Blood screens' 273 messages can be compared with the real thing; until
+    now they were checked by reading). `reports/handoff/mac/ui/screens-c.md`:
+    a tap patch for a SCRATCH clone of vultisig/vulti at `3f6bfc16` (never
+    the working clone, never pushed; NOT compiled by its writer: report
+    each compile error with its mend), six harness runs, then `compare.py`.
+    Test vaults only; the real app and its data are not touched. The tap
+    writes names, kinds and lengths only, never key bytes: read the patch
+    first and stop if it would write more.
 
 ## Done
 
