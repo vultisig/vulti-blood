@@ -87,6 +87,53 @@ test "an object in use by one thread is waited for by another: none of 60,000 ca
     }
 }
 
+/// The vault's file: sealed anew at each write, so that no two are the same.
+fn on_disk(name: str) -> Vec<u8> needs { app.device.Disk } { app.device.Disk.read(name) ?? [] }
+
+/// The key's answers sealed under the open vault's keys, as the job after a save does, until it is told to end.
+fn seals(memo: u64, unlocked: u64, end: std.sync.Shared<std.sync.Mutex<bool>>) -> u64 needs { key_shares.Vc } {
+    let refused: u64 = 0
+    let public = std.bytes.Bytes.zeroed(65)
+    loop {
+        for _ in 0..20 {
+            let r = try { app.call.plain(65536, |mut out| mac.quick.vb_mac_quick_key_memo_seal(memo, unlocked, public, mut out))?; true } catch { _ => false }
+            if !r { refused += 1 }
+        }
+        if std.sync.Shared.with_mutex<bool, bool>(end, |mut e: bool| -> bool { e }) { return refused }
+    }
+}
+
+test "a hundred saves beside a job that seals without pause: each is shown and on the disk" {
+    provide { std.sys.Host, std.tasks.PoolTasks, key_shares.Os, key_shares.System } {
+        let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+        let keys = std.sync.Shared.new_mutex<app.device.Soft>(app.core_tests.soft()?)
+        defer std.sync.Shared.release_mutex<app.device.Soft>(move keys)
+        let end = std.sync.Shared.new_mutex<bool>(false)
+        defer std.sync.Shared.release_mutex<bool>(move end)
+        provide { app.device.Memory(files), app.device.Guarded(keys) } {
+            let s = app.screens_tests.full(0)?
+            s.memo = app.quick.memo(s.open.unlocked)?
+            let (lost, unseen, unwritten, refused) = (0u64, 0u64, 0u64, 0u64)
+            let name = app.stored.file_of(s.open.stored.slot)?
+            let (memo, unlocked) = (s.memo, s.open.unlocked)
+            scope {
+                let job = fork { seals(memo, unlocked, end) }
+                for n in 0..100 {
+                    let before = on_disk(name)
+                    let saved = try { let e = app.core_tests.login("race$n.example", "u$n", "Race-$n!pass", "", 1766700000 + 9 + n)?; let id = e.id.clone(); s.open.save(e, 1766700000 + 10 + n)?; if s.entry(id).is_none() { unseen += 1 }; true } catch { _ => false }
+                    if !saved { lost += 1 }
+                    if on_disk(name) == before { unwritten += 1 }
+                }
+                std.sync.Shared.with_mutex<bool, ()>(end, |mut e: bool| { e = true })
+                refused = std.tasks.Task.join_ok(move job)
+            }
+            assert "lost $lost unseen $unseen unwritten $unwritten refused $refused" == "lost 0 unseen 0 unwritten 0 refused 0"
+            s.close()
+        }
+    }
+}
+
 test "Lock while a job is out: what it may use is ended beside the window, and nothing of it is left" {
     provide { std.sys.Host, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())

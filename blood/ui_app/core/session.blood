@@ -137,6 +137,8 @@ pub struct Open {
     version: u64 = 0
     /// The list of `contents`: an index of the core's.
     index: u64 = 0
+    /// The log, and the disk, hold more than `contents` shows: the last reading failed.
+    behind: bool = false
 }
 
 pub fn Open.none() -> Open { Open { stored: app.stored.Stored.empty() } }
@@ -167,14 +169,36 @@ fn sealed(unlocked: u64, v: u64, e: vault.entry.Entry) -> Vec<u8> needs { key_sh
 
 pub fn add(log: u64, record: [u8]) fails { app.call.Fault } { let _ = app.call.flag(|mut out| mac.log.vb_mac_vault_log_add(log, record, mut out))? }
 
-/// Reads the vault again and puts what it shows in `o`.
+/// How often the vault is read again when the core could not hold its list: another thread
+/// had the session at that moment (mac/blood-ffi/reconcile.blood, `list_number`: 0 is none).
+const AGAIN: u64 = 200
+
+/// Reads the vault again, puts what it shows in `o`, and writes it to the disk. The write does
+/// not wait for the reading: a change is in the log before this, so whatever fails here, it is on
+/// the disk or the caller is told that it is not.
 pub fn Open.reconcile(mut o: Open, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let b = app.call.checked(65536, |mut out| mac.reconcile.vb_mac_unlocked_vault_reconcile(o.unlocked, o.stored.vault, o.stored.log, now, mut out))?
-    defer b.zeroize()
+    let failed: Option<app.call.Fault> = try { o.read(now)?; .None } catch { e => .Some(e) }
+    o.behind = failed.is_some()
+    o.stored.save()?
+    if failed is .Some(e) { fail e }
+    // The blobs of deleted files leave this device (VaultOps.swift:106).
+    for g in o.contents.gone_blobs { app.blobs.remove(g) }
+}
+
+fn Open.read(mut o: Open, now: u64) needs { key_shares.Vc } fails { app.call.Fault } {
     let c = Contents {}
-    if read_contents(b.view_of()[1..], mut c).is_none() {
+    let tries: u64 = 0
+    loop {
+        let b = app.call.checked(65536, |mut out| mac.reconcile.vb_mac_unlocked_vault_reconcile(o.unlocked, o.stored.vault, o.stored.log, now, mut out))?
+        defer b.zeroize()
+        if read_contents(b.view_of()[1..], mut c).is_none() {
+            c.wipe()
+            fail app.call.Fault { tag: app.call.BROKEN, why: "contents" }
+        }
+        tries += 1
+        if c.list != 0 || tries == AGAIN { break }
         c.wipe()
-        fail app.call.Fault { tag: app.call.BROKEN, why: "contents" }
+        c = Contents {}
     }
     // The new list first: the old index goes only once there is another.
     let words: [u8] = [0, 0, 0, 0]
@@ -184,9 +208,6 @@ pub fn Open.reconcile(mut o: Open, now: u64) needs { app.device.Disk, key_shares
     o.contents.wipe()
     o.contents = move c
     o.version += 1
-    o.stored.save()?
-    // The blobs of deleted files leave this device (VaultOps.swift:106).
-    for g in o.contents.gone_blobs { app.blobs.remove(g) }
 }
 
 /// Saves `e` as a change made at `now` (`VaultOps.save`), and what shows of it in the decoy.

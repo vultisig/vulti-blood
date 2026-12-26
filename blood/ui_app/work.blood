@@ -42,6 +42,8 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
             s.trouble(e)
         }
     }
+    // What the last reading did not show is read before anything else is done with it.
+    if s.open.there() && s.open.behind { try { s.open.reconcile(s.now)?; s.fill() } catch { e => s.trouble(e) } }
     s.poll()
     app.system.turn(mut s)
     s.hand_out()

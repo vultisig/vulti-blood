@@ -48,6 +48,8 @@ whole: a title is saved from its field~app/work_items.blood~s/else if !s.untouch
 layout: a setup screen lies at the top left~app/screens/way_in.blood~s/min_h: high, gap, align: .Center/min_h: high, gap, align: .Start/~a screen's column, and a sheet
 layout: Save scrolls out of view~app/screens/entry.blood~s/max_h: rows_high(s), gap/gap/~a login, opened in its form
 layout: what is over the list is not counted~app/state.blood~s/s.h - TOP - FOOT - s.over_list(), ROW/s.h - TOP - FOOT, ROW/~an open vault's pages
+beside a job: the vault is read once~app/core/session.blood~s/^const AGAIN: u64 = 200/const AGAIN: u64 = 1/~a hundred saves beside
+beside a job: a change that is not read is not written~app/core/session.blood~s/^const AGAIN: u64 = 200/const AGAIN: u64 = 1/; s/^    o.stored.save()?$/    if failed.is_none() { o.stored.save()? }/~a hundred saves beside
 a question is not left at Cancel~app/jobs.blood~s/if a.ticket != 0 { s.left_asks.push(a.ticket) }/if a.ticket != 0 { }/~what the system is asked
 an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { rest(); return true }/.Busy => return false,/~an object in use
 Lock ends nothing that a job may use~app/jobs.blood~s/^    if !(s.old.opens.is_empty.*$//~Lock while a job
