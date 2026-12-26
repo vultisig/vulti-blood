@@ -600,7 +600,7 @@ actor VaultSession {
         guard let old = contents.entries.first(where: { $0.id == e.id }),
               Sites.ofLogin(old.host) != Sites.ofLogin(e.host) || old.username != e.username else { return }
         if contents.pending.contains(where: {
-            ($0.agentChange || $0.changes.contains("totp") && $0.editOf != nil) && $0.record != but && $0.matches == [e.id]
+            ($0.agentChange || $0.changes.contains("totp") && $0.editOf != nil) && $0.record != but && $0.matches.contains(e.id)
         }) { throw SaveWaits() }
     }
 

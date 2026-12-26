@@ -2936,11 +2936,13 @@ Three more agent tools, all within the grant:
 An Edit with a 2FA setup key that waits holds its login's site and username in
 the same way: with no login, two such Edits become one new login, with the newer
 key alone. The user's own forms are held to both: while such a save waits
-for a login, and no other login has its site and username, changing either (Edit,
+for a login, changing either (Edit,
 the popup's Edit, another Edit kept in Review) is refused, with words that say to
 settle that save first. Nothing else is: the notes, the password or the label
-change as before. A device with a version from before this rule can still
-rename the login, and then drops the save on every device.
+change as before. Of two logins alike the save is offered for
+both, so neither changes. Two ways are left to lose such a save: another device
+that has not got it yet, or has a version from before this rule, renames the
+login; and the login is deleted, which always goes through.
 
 The rotation's save carries `agent_change` (an Entry field, sealed with
 it, so every device sees it). No saved login carries the flag, and a

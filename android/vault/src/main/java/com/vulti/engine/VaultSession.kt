@@ -489,7 +489,7 @@ class VaultSession(
     private fun keepsWaiting(e: Entry, but: String? = null) {
         val old = contents.entries.firstOrNull { it.id == e.id } ?: return
         if (loginSite(old.host) == loginSite(e.host) && old.username == e.username) return
-        if (contents.pending.any { (it.agentChange || "totp" in it.changes && it.editOf != null) && it.record != but && it.matches.singleOrNull() == e.id })
+        if (contents.pending.any { (it.agentChange || "totp" in it.changes && it.editOf != null) && it.record != but && e.id in it.matches })
             throw SaveWaitsException()
     }
 

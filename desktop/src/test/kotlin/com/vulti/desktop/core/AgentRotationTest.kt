@@ -251,7 +251,6 @@ class AgentRotationTest : LoopbackHarness() {
                 tool(d, "vulti_end_session"); requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
             }
             moved(d, evil, "bank.example")
-            renamed(d, bank, "x")
             @Suppress("UNCHECKED_CAST")
             val list = tool(d, "vulti_list_pending")["pending"] as List<JsonObject>
             assertEquals(listOf<Any?>(bank), list.map { it["login_id"] }, "$leave: the bank's still")
@@ -268,8 +267,9 @@ class AgentRotationTest : LoopbackHarness() {
             d.model.unlockedVault!!.propose(uniffi.vulti_ffi.Entry(com.vulti.engine.newEntryId(), "bank.example", "z", "agent-made", "", false, t, t, false, agentChange = true))
             assertEquals(1L, (tool(d, "vulti_list_pending")["count"] as Number).toLong())
             moved(d, evil, "bank.example")
+            // The other looks like the bank's, and the bank's is gone.
             renamed(d, evil, "z")
-            renamed(d, bank, "y")
+            d.model.unlockedVault!!.let { v -> v.delete(v.contents.entries.first { it.id == bank }) }
             assertEquals(1, d.model.unlockedVault!!.contents.pending.size)
             assertEquals(0L, (tool(d, "vulti_list_pending")["count"] as Number).toLong(), "$leave: an agent's save for another login")
             lockBoth(d, a)
@@ -1243,6 +1243,28 @@ class AgentRotationTest : LoopbackHarness() {
         v().resolve(v().contents.pending.single(), uniffi.vulti_ffi.SaveResolution.Reject)
         v().edit(shop(), "shop.example", "me2", "password1", "", true, shop().totp)
         assertEquals("me2" to keys[1], shop().username to shop().totp?.secret)
+    }
+
+    /** Two logins with one site and username; an agent's password for the first waits. Renamed, Review would offer it for the other one. */
+    @Test fun ofTwoAlikeNeitherIsRenamedWhileAPasswordWaits() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val v = d.model.unlockedVault!!
+        val twin = v.add("shop.example", "me", "password2", "").id
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() - twin }
+        fun first() = v.contents.entries.first { it.id != twin }
+        val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to first().id))["rotation_id"])
+        tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+        val new = page(d, "shop.example").also { filled(d, it!!, current = true, new = 2) }!!["new"]
+        tool(d, "vulti_abort_rotation", rot)
+        for (id in listOf(first().id, twin)) {
+            val no = runCatching { v.contents.entries.first { it.id == id }.let { v.edit(it, it.host, "me2", it.password, it.notes, it.quick) } }
+            assertTrue(first().id in v.contents.pending.single().matches, "Review offers it for the login it was not made for")
+            assertTrue(no.exceptionOrNull() is com.vulti.engine.SaveWaitsException, "$no")
+        }
+        v.resolve(v.contents.pending.single(), uniffi.vulti_ffi.SaveResolution.Update(first().id))
+        assertEquals(new, first().password)
+        v.edit(first(), "shop.example", "me2", first().password, "", true)
     }
 
     /** A page gets the passwords while the same rotation is armed again, or its status asked for: Vulti still knows that one did. */
