@@ -110,8 +110,8 @@ Known from Linux: 50,000 frames of this page without a window or GPU stay at 4.2
 
 ## 6. Checked on Linux, and what is not
 
-- The whole `pkg/ui` suite: 1,983 passed and 1 failed, against 1,967 and the same 1 on the commit before. That one needs clang 19 (`#embed`); the machine has 18.
-- 16 new tests pass; 18 of 18 deliberately broken copies are caught (`mac/ui-probes/system/broken.py`).
+- The whole `pkg/ui` suite at 5a7c038b: 2,043 passed and 1 failed; `vulti/ui-all` at dff512b0: 2,026 and the same 1. a867a941 adds one line of test to that. That one needs clang 19 (`#embed`); the machine has 18.
+- 40 of 40 deliberately broken copies are caught (`mac/ui-probes/system/broken.py`).
 - `mac/ui-probes/system/check-stub.sh <checkout>` is the type-check against the hand-written declarations in `stub-sdk/`.
 - **Known gaps:** no pop-up menu, menus or drops on Linux and Windows. Promised files (dragged from Mail, probably Photos) are not accepted as drops. A click straight into a
   native view gives it the keyboard; Blood now hears of it (`NativeFocus`). VoiceOver reads a native view after the page Blood draws (topic a11y).
