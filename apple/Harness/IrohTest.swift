@@ -27,6 +27,11 @@ enum IrohTest {
         let alone = Iroh.split("vnabc"), plain = Iroh.split("tcAAAA")
         check(alone.tailcat == nil && alone.iroh == "vnabc" && plain.tailcat == "tcAAAA" && plain.iroh == nil,
               "a bare address of either kind splits into itself")
+        // One and two bytes that start like a joined address: before the
+        // fix the first of these stopped the program.
+        let one = Iroh.split("tcoQ"), two = Iroh.split("tcoQA")
+        check(one.tailcat == "tcoQ" && one.iroh == nil && two.tailcat == "tcoQA" && two.iroh == nil,
+              "a tailcat address too short to hold a pair is left as it is")
 
         print("-- iroh alone: two nodes (needs the internet)")
         let secretsA = MemorySecrets(), secretsB = MemorySecrets()

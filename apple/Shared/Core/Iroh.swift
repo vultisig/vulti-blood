@@ -88,7 +88,10 @@ enum Iroh {
         guard address.hasPrefix("tc") else { return (nil, nil) }
         guard let bytes = decode(address), let first = bytes.first, (0xA1...0xB7).contains(first) else { return (address, nil) }
         // `join` puts the pair last, so the text runs to the end: find the
-        // length whose header and key sit right before it.
+        // length whose header and key sit right before it. Fewer than three
+        // bytes hold no pair, and a range that ends before it starts stops
+        // the program.
+        guard bytes.count >= 3 else { return (address, nil) }
         for count in 3...min(400, bytes.count) {
             let start = bytes.count - count
             let header: [UInt8] = count < 24 ? [0x60 + UInt8(count)]
