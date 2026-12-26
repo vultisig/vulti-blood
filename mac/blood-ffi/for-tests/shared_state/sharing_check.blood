@@ -1,0 +1,31 @@
+// FOR THE TEST ALONE, till `unlockedVaultReconcile` is there and shows the same:
+// what reconcile makes of the versions of a sharing record and of the
+// devices' status records. `sharing.rs` compares it with vulti-ffi's reconcile.
+namespace mac.sharing
+
+/// `versions`: the newest first, each `updated_at` its own. The state, or none
+/// when the newest does not read.
+@export("vb_mac_shared_state_of")
+pub fn vb_mac_shared_state_of(versions: [u8], status: [u8], now: u64, mut out: [u8]) -> i32 {
+    let i = mac.wire.In.new(versions)
+    let .Some(all) = i.entries() else { return NONE }
+    let k = mac.wire.In.new(status)
+    let .Some(records) = k.entries() else { return NONE }
+    if !i.done() || !k.done() || all.is_empty() { return NONE }
+    let devices: Vec<Status> = []
+    for e in records { if status_of(e) is .Some(s) { devices.push(s.clone()) } }
+    let newest = all[0].clone()
+    let merged = provide { Shared } { merged_by(newest, all[1..]) }
+    if move merged is .Some(m) {
+        let at = std.num.max(now, std.u64.saturating_add(newest.updated_at, 1))
+        newest = m
+        newest.updated_at = at
+    }
+    let .Some(s) = state_of(newest, devices) else { return NONE }
+    out_state(s, mut out)
+}
+
+fn merged_by(newest: vault.entry.Entry, others: [vault.entry.Entry]) -> Option<vault.entry.Entry> needs { sync.Merging } {
+    if others.is_empty() || sync.Merging.id() != .Some(newest.id.clone()) { return .None }
+    sync.Merging.merge(newest, others)
+}

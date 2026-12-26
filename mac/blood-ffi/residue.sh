@@ -16,8 +16,11 @@ bad=0
 "$gen" 1 1 ssh | python3 "$here/residue_ssh.py" "$t/ssh" > /dev/null
 python3 "$here/residue_sessions.py" > "$t/sessions.plan"
 python3 "$here/residue_opening.py" > "$t/opening.in"
+python3 "$here/residue_quick.py" > "$t/quick.in"
+python3 "$here/residue_sharing.py" > "$t/sharing.in"
+"$gen" 1 1 pairing | python3 "$here/residue_pairing.py" > "$t/pairing.in"
 for g in emergency cosign; do "$gen" 1 1 $g | python3 "$here/residue_inputs.py" $g "$t/$g.in" > /dev/null; done
-for v in own clang; do for s in residue residue_key residue_ssh residue_sessions residue_emergency residue_cosign residue_opening; do
+for v in own clang; do for s in residue residue_key residue_ssh residue_sessions residue_emergency residue_cosign residue_opening residue_pairing residue_quick residue_sharing; do
     cc -O2 -I"$libs/$v" "$here/$s.c" "$libs/$v/libvulti_blood.a" -o "$t/$s-$v" -lm -lpthread -ldl
     case $s in
         residue) set -- ;;

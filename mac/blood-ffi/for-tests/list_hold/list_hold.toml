@@ -1,0 +1,6 @@
+
+[[functions]]
+name = "test_list_hold"
+params = [{ name = "unlocked", type = "u64" }, { name = "vault", type = "bytes", c_name = "blob" }, { name = "entries", type = "list<Entry>" }, { name = "last", type = "u64" }, { name = "sum", type = "u64" }]
+result = "u64"
+ok_tag = 0

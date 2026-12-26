@@ -3,7 +3,8 @@
 //! The functions of vulti-ffi are called as Rust calls them: UniFFI's own
 //! packing of arguments and results is not in it. All input is made up.
 //!
-//! One case: u32 length of the rest, the function's name (u8 length, text), u8 count of byte strings
+//! One case: u32 length of the rest, the function's name (u8 length, with 128 added when no
+//! argument may be damaged, text), u8 count of byte strings
 //! (u32 length, bytes), u8 count of numbers (u64), then what the system's
 //! random source gave (u32 length, bytes), then i32 the length of the answer
 //! or -1 for none, and the answer, framed as blood-ffi/schema says. Little-endian.
@@ -109,9 +110,18 @@ pub fn case(name: &str, bytes: &[&[u8]], numbers: &[u64], answer: Answer) {
     put(name, bytes, numbers, length, &answer.unwrap_or_default());
 }
 
-fn put(name: &str, bytes: &[&[u8]], numbers: &[u64], length: i32, answer: &[u8]) {
+/// A case of a call that changes its object, which the cases after it look at: the C test does not call
+/// it again with a damaged argument, which would change the object too.
+pub fn changes(name: &str, bytes: &[&[u8]], numbers: &[u64], answer: Answer) {
+    let length = answer.as_ref().map_or(-1, |a| a.len() as i32);
+    put_as(name, 0x80, bytes, numbers, length, &answer.unwrap_or_default());
+}
+
+fn put(name: &str, bytes: &[&[u8]], numbers: &[u64], length: i32, answer: &[u8]) { put_as(name, 0, bytes, numbers, length, answer) }
+
+fn put_as(name: &str, flag: u8, bytes: &[&[u8]], numbers: &[u64], length: i32, answer: &[u8]) {
     let random = std::mem::take(&mut GIVEN.lock().unwrap().1);
-    let mut f = F::default().u8(name.len() as u8);
+    let mut f = F::default().u8(name.len() as u8 | flag);
     f.0.extend(name.as_bytes());
     f = f.u8(bytes.len() as u8);
     for b in bytes { f = f.b(b); }

@@ -1,0 +1,1382 @@
+// What goes to a vault's members: which entries can be shared and what of each
+// (vulti-ffi's lib.rs `share_kind`, `shared_logins`), the package a member is
+// sent, a bot's Ask first and its grants (ask_first.rs). Over blood/quick's
+// `shared_item`, blood/health, blood/seal and blood/sync's rules.
+//
+// SECRET: entries in, and what is shared of them out. Each call wipes what it
+// read and made, and then the stack.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.grants
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const OK: u8 = 0
+const MALFORMED: u8 = 1
+const OTHER: u8 = 3
+const DEVICE_KEY: u8 = 7
+
+/// share.rs's: what a package and a grant are sealed under.
+const SHARE_AAD: [u8] = b"vulti/share/v1"
+/// Largest share package before sealing.
+const MAX_SHARE_PACKAGE: u64 = 393216
+/// How many owner keys a package carries at most.
+const MAX_NOTE_KEYS: u64 = 8
+/// At most this many ask-first logins in one package.
+const MAX_ASK_FIRST: u64 = 4096
+/// At most this many logins in one ask, and so in one grant.
+const MAX_ASK_LOGINS: u64 = 50
+/// The folder every platform keeps the photos of cards and IDs in.
+const SCANS_FOLDER: str = "Scans"
+const SECRET_KIND: str = "secret"
+
+/// blood/seal asks for random bytes by a service of its own name.
+layer SealVc: seal.Vc needs { key_shares.Vc } {
+    fn entropy(mut buf: [u8]) -> i32 { key_shares.Vc.entropy(mut buf) }
+}
+
+// ----------------------------------------------------------- entries, read
+
+/// A frame's entries, with `mac.wire`'s bits of their codes.
+struct Entries { all: Vec<vault.entry.Entry> = [], codes: Vec<u8> = [] }
+
+fn Entries.wipe(mut e: Entries) { mac.wire.wipe_all(mut e.all) }
+
+fn entries_in(mut i: mac.wire.In) -> Option<Entries> {
+    let codes: Vec<u8> = []
+    let all = i.entries_codes(mut codes)?
+    .Some(Entries { all, codes })
+}
+
+/// The whole frame.
+fn entries_of(b: [u8]) -> Option<Entries> {
+    let i = mac.wire.In.new(b)
+    let .Some(e) = entries_in(mut i) else { return .None }
+    if i.done() { return .Some(e) }
+    e.wipe()
+    .None
+}
+
+fn entry_of(b: [u8]) -> Option<vault.entry.Entry> {
+    let i = mac.wire.In.new(b)
+    let .Some(e) = i.entry() else { return .None }
+    if i.done() { return .Some(e) }
+    e.wipe()
+    .None
+}
+
+/// vulti-ffi's `totp`, which here also stands for `owner_code`.
+fn code_of(e: Entries, i: u64) -> bool { e.codes[i] & 1 == 1 }
+
+fn is_login(e: vault.entry.Entry) -> bool { e.item.is_none() && e.file.is_none() }
+
+/// `totp.rs`'s `Totp::owner_marker`, which `put_entry` writes as `owner_code`.
+fn owner_marker() -> vault.entry.Totp {
+    vault.entry.Totp { secret: "", issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: true, fixed: false }
+}
+
+// ----------------------------------------------------- what can be shared
+
+/// The entry ids named in some live item's photos.
+fn photo_ids(all: [vault.entry.Entry]) -> std.BTreeSet<str> {
+    let out: std.BTreeSet<str> = std.BTreeSet.new()
+    for i in 0..all.len() {
+        if all[i].deleted { continue }
+        let .Some(it) = all[i].item else { continue }
+        let .Some(field) = it.fields.get_view("photos") else { continue }
+        let rest: view str = field
+        loop {
+            let part = vault.text.before(rest, ',')
+            let id = vault.text.trim(part)
+            if !id.is_empty() { let _ = out.insert(id.to_owned()) }
+            if part.len() == rest.len() { break }
+            rest = rest[part.len() + 1..]
+        }
+    }
+    out
+}
+
+/// The share kind of an entry, or none when it can never be shared. Not
+/// whether it is retired.
+fn share_kind(e: vault.entry.Entry, photos: std.BTreeSet<str>) -> Option<str> {
+    if e.deleted { return .None }
+    if e.item is .Some(it) {
+        let kinds: [str; 6] = ["note", "card", "identity", "wifi", SECRET_KIND, "ssh"]
+        for k in kinds { if it.kind == k { return .Some(k.clone()) } }
+        return .None
+    }
+    if e.file is .Some(f) {
+        let scan = f.folder == SCANS_FOLDER || f.folder.starts_with("Scans/")
+        return if scan || photos.contains(e.id) { .None } else { .Some("file") }
+    }
+    if e.password.is_empty() { .None } else { .Some("login") }
+}
+
+fn by_id(all: [vault.entry.Entry], mut places: Vec<u64>) {
+    places.sort_by { (a: u64, b: u64) -> std.Ordering => match std.text.cmp(all[a].id, all[b].id) { .Equal => a.cmp(b), o => o } }
+}
+
+fn has(all: [str], s: str) -> bool {
+    for i in 0..all.len() { if all[i] == s { return true } }
+    false
+}
+
+/// What `shared_logins` gives of each entry, as new entries, by id. The caller
+/// wipes them.
+fn shared_logins(s: mac.sharing.State, from: Entries) -> Vec<vault.entry.Entry> {
+    let ids = mac.sharing.set_of(s.ids)
+    let photos = photo_ids(from.all)
+    let places: Vec<u64> = []
+    for i in 0..from.all.len() {
+        if from.all[i].retired_at != 0 { continue }
+        let .Some(kind) = share_kind(from.all[i], photos) else { continue }
+        // Never to a person, and to a bot only by name.
+        if kind == SECRET_KIND { continue }
+        let whole = if kind == "login" { s.all } else { has(s.kinds, kind) }
+        if whole || ids.contains(from.all[i].id) { places.push(i) }
+    }
+    by_id(from.all, mut places)
+    let out: Vec<vault.entry.Entry> = Vec.with_capacity(places.len())
+    for i in places { out.push(given(from.all[i], code_of(from, i))) }
+    out
+}
+
+/// Of `e`, which is shared, what a member is given.
+fn given(e: vault.entry.Entry, code: bool) -> vault.entry.Entry {
+    if e.item is .Some(it) {
+        // (Every kind that comes here has one.)
+        let item = quick.shared_item(it)
+        return vault.entry.Entry {
+            id: e.id.clone(), created_at: e.created_at, updated_at: e.updated_at, notes: if it.kind == "note" { e.notes.clone() } else { "" }, item,
+        }
+    }
+    if e.file is .Some(f) {
+        return vault.entry.Entry {
+            id: e.id.clone(), created_at: e.created_at, updated_at: e.updated_at,
+            file: .Some(vault.entry.FileRef {
+                label: f.label.clone(), name: f.name.clone(), mime: f.mime.clone(), size: f.size, blob: f.blob.clone(), key: f.key.clone(), folder: "",
+            }),
+        }
+    }
+    // The current password only: no login page, no earlier passwords, and of a
+    // one-time code that there is one.
+    vault.entry.Entry {
+        id: e.id.clone(), host: e.host.clone(), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone(), quick: e.quick,
+        created_at: e.created_at, updated_at: e.updated_at, totp: if code { .Some(owner_marker()) } else { .None }, passkey: e.passkey.clone(),
+        edit_of: e.edit_of.clone(), second_factor: e.second_factor.clone(), keeps_password: e.keeps_password, changes: e.changes.clone(),
+        note_line: e.note_line.clone(), label: e.label.clone(), alt_hosts: e.alt_hosts.clone(), agent_change: e.agent_change,
+    }
+}
+
+/// ask_first.rs `shared_secrets`: the places of the secret keys in `s`'s
+/// choice, live, by id, each id once.
+fn shared_secrets(s: mac.sharing.State, all: [vault.entry.Entry]) -> Vec<u64> {
+    let whole = has(s.kinds, SECRET_KIND)
+    let ids = mac.sharing.set_of(s.ids)
+    let places: Vec<u64> = []
+    for i in 0..all.len() {
+        if all[i].deleted || all[i].retired_at != 0 { continue }
+        let .Some(it) = all[i].item else { continue }
+        if it.kind == SECRET_KIND && (whole || ids.contains(all[i].id)) { places.push(i) }
+    }
+    by_id(all, mut places)
+    let out: Vec<u64> = Vec.with_capacity(places.len())
+    for i in places { if out.is_empty() || all[out[out.len() - 1]].id != all[i].id { out.push(i) } }
+    out
+}
+
+fn title_of(e: vault.entry.Entry) -> str { match e.item { .Some(it) => it.title.clone(), .None => "" } }
+/// Lent, as it may be a secret.
+fn field_of(e: vault.entry.Entry, key: str) -> view str from { e } {
+    let .Some(it) = e.item else { return "" }
+    match it.fields.get_view(key) { .Some(v) => v, .None => "" }
+}
+
+/// ask_first.rs `shared_ids`.
+fn shared_ids(s: mac.sharing.State, all: [vault.entry.Entry]) -> std.BTreeSet<str> {
+    let ids = mac.sharing.set_of(s.ids)
+    let photos = photo_ids(all)
+    let out: std.BTreeSet<str> = std.BTreeSet.new()
+    for i in 0..all.len() {
+        if all[i].retired_at != 0 { continue }
+        let .Some(kind) = share_kind(all[i], photos) else { continue }
+        if (if kind == "login" { s.all } else { has(s.kinds, kind) }) || ids.contains(all[i].id) { let _ = out.insert(all[i].id.clone()) }
+    }
+    out
+}
+
+fn room_of_all(all: [vault.entry.Entry]) -> u64 {
+    let n: u64 = 4
+    for i in 0..all.len() { n = n + mac.wire.room_of(all[i]) }
+    n
+}
+
+fn put_entries(mut b: std.bytes.Bytes, all: [vault.entry.Entry]) {
+    b.push_u32_le(all.len().to_u32())
+    for i in 0..all.len() { mac.wire.put_entry(mut b, all[i]) }
+}
+
+fn out_texts(all: std.BTreeSet<str>, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(all.len().to_u32())
+    all.for_each { s => mac.wire.put_text(mut b, s) }
+    mac.wire.put(b, mut out)
+}
+
+fn out_text(s: str, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    mac.wire.put_text(mut b, s)
+    mac.wire.put(b, mut out)
+}
+
+/// lib.rs `share_kinds`: the names are the item kinds' own.
+@export("vb_mac_share_kinds")
+pub fn vb_mac_share_kinds(mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(8)
+    put_kind(mut b, "login", "Login", "Logins")
+    let kinds: [str; 6] = ["note", "card", "identity", "wifi", SECRET_KIND, "ssh"]
+    for k in kinds {
+        let (name, plural) = (k.clone(), k.clone())
+        for i in 0..item.KINDS.len() { if item.KINDS[i].kind == k { name = item.KINDS[i].name.clone(); plural = item.KINDS[i].plural.clone() } }
+        put_kind(mut b, k, name, plural)
+    }
+    put_kind(mut b, "file", "File", "Files")
+    mac.wire.put(b, mut out)
+}
+
+fn put_kind(mut b: std.bytes.Bytes, kind: str, name: str, plural: str) {
+    mac.wire.put_text(mut b, kind)
+    mac.wire.put_text(mut b, name)
+    mac.wire.put_text(mut b, plural)
+}
+
+/// lib.rs `shareable_kinds`: by id, where the Rust's have no order.
+@export("vb_mac_shareable_kinds")
+pub fn vb_mac_shareable_kinds(entries: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    shareable_kinds_(entries, mut out)
+}
+
+@inline(never)
+fn shareable_kinds_(entries: [u8], mut out: [u8]) -> i32 {
+    let .Some(from) = entries_of(entries) else { return NONE }
+    defer from.wipe()
+    let photos = photo_ids(from.all)
+    let kinds: std.BTreeMap<str, str> = std.BTreeMap.new()
+    for i in 0..from.all.len() {
+        if from.all[i].retired_at != 0 { continue }
+        if share_kind(from.all[i], photos) is .Some(k) { kinds.insert(from.all[i].id.clone(), k.clone()) }
+    }
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(kinds.len().to_u32())
+    kinds.for_each { id, k =>
+        mac.wire.put_text(mut b, id)
+        mac.wire.put_text(mut b, k)
+    }
+    mac.wire.put(b, mut out)
+}
+
+/// SECRET.
+@export("vb_mac_shared_logins")
+pub fn vb_mac_shared_logins(state: [u8], entries: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    shared_logins_(state, entries, mut out)
+}
+
+@inline(never)
+fn shared_logins_(state: [u8], entries: [u8], mut out: [u8]) -> i32 {
+    let .Some(s) = mac.sharing.state_whole(state) else { return NONE }
+    let .Some(from) = entries_of(entries) else { return NONE }
+    defer from.wipe()
+    let given = shared_logins(s, from)
+    defer mac.wire.wipe_all(mut given)
+    let b = std.bytes.Bytes.with_capacity(room_of_all(given))
+    defer b.zeroize()
+    put_entries(mut b, given)
+    mac.wire.put(b, mut out)
+}
+
+@export("vb_mac_shared_blobs")
+pub fn vb_mac_shared_blobs(state: [u8], entries: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    shared_blobs_(state, entries, mut out)
+}
+
+@inline(never)
+fn shared_blobs_(state: [u8], entries: [u8], mut out: [u8]) -> i32 {
+    let .Some(s) = mac.sharing.state_whole(state) else { return NONE }
+    let .Some(from) = entries_of(entries) else { return NONE }
+    defer from.wipe()
+    let given = shared_logins(s, from)
+    defer mac.wire.wipe_all(mut given)
+    let blobs: std.BTreeSet<str> = std.BTreeSet.new()
+    for i in 0..given.len() { if given[i].file is .Some(f) { let _ = blobs.insert(f.blob.clone()) } }
+    out_texts(blobs, mut out)
+}
+
+@export("vb_mac_shared_ids")
+pub fn vb_mac_shared_ids(state: [u8], entries: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    shared_ids_(state, entries, mut out)
+}
+
+@inline(never)
+fn shared_ids_(state: [u8], entries: [u8], mut out: [u8]) -> i32 {
+    let .Some(s) = mac.sharing.state_whole(state) else { return NONE }
+    let .Some(from) = entries_of(entries) else { return NONE }
+    defer from.wipe()
+    out_texts(shared_ids(s, from.all), mut out)
+}
+
+// -------------------------------------------------------------- the digest
+
+/// share.rs `digest`: over each part with its length in front.
+fn part(mut h: std.crypto.Sha256, p: [u8]) {
+    let n: [u8; 8] = [0; 8]
+    std.bytes.store_u64_be_slice(mut n, 0, p.len())
+    h.update(n)
+    h.update(p)
+}
+
+/// lib.rs `shared_digest`: 64 lowercase hex characters.
+@export("vb_mac_shared_digest")
+pub fn vb_mac_shared_digest(state: [u8], entries: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    shared_digest_(state, entries, mut out)
+}
+
+@inline(never)
+fn shared_digest_(state: [u8], entries: [u8], mut out: [u8]) -> i32 {
+    let .Some(s) = mac.sharing.state_whole(state) else { return NONE }
+    let .Some(from) = entries_of(entries) else { return NONE }
+    defer from.wipe()
+    let given = shared_logins(s, from)
+    defer mac.wire.wipe_all(mut given)
+    let h = std.crypto.Sha256.new()
+    h.update(b"vulti/shared-digest/v1")
+    for i in 0..given.len() { digest_one(mut h, given[i]) }
+    // A secret key goes to a bot as ask first: its name, never its secret.
+    for i in shared_secrets(s, from.all) {
+        part(mut h, from.all[i].id)
+        part(mut h, SECRET_KIND)
+        part(mut h, title_of(from.all[i]))
+        part(mut h, field_of(from.all[i], "type"))
+    }
+    let sum: [u8; 32] = [0; 32]
+    h.finish_into_wipe(mut sum)
+    out_text(std.enc.hex_str(sum), mut out)
+}
+
+fn digest_one(mut h: std.crypto.Sha256, e: vault.entry.Entry) {
+    part(mut h, e.id)
+    if e.file is .Some(f) {
+        part(mut h, "file")
+        part(mut h, f.label)
+        part(mut h, f.name)
+        part(mut h, f.mime)
+        part(mut h, "${f.size}")
+        part(mut h, f.blob)
+        part(mut h, f.key)
+        return
+    }
+    if e.item is .Some(it) {
+        part(mut h, it.kind)
+        part(mut h, it.title)
+        if it.kind == "note" { part(mut h, e.notes); return }
+        it.fields.for_each { k, v =>
+            part(mut h, k)
+            part(mut h, v)
+        }
+        return
+    }
+    part(mut h, e.host)
+    part(mut h, e.username)
+    part(mut h, e.password)
+    // The place of a code, which never goes; then whether there is one.
+    part(mut h, b"")
+    let code: [u8; 1] = [if e.totp.is_some() { 1 } else { 0 }]
+    part(mut h, code)
+    if !e.notes.is_empty() {
+        part(mut h, "notes")
+        part(mut h, e.notes)
+    }
+}
+
+// ------------------------------------------------------------- Ask first
+
+/// `AskHealth`.
+struct Health { why: Vec<str>, reused: u32, group: u32, weak: str, changed: u64 }
+
+/// `AskFirstLogin`: no secret.
+struct Asked {
+    id: str = ""
+    host: str = ""
+    username: str = ""
+    owner_code: bool = false
+    health: Option<Health> = .None
+    kind: str = ""
+    title: str = ""
+    key_type: str = ""
+}
+
+fn put_asked(mut b: std.bytes.Bytes, all: [Asked]) {
+    b.push_u32_le(all.len().to_u32())
+    for i in 0..all.len() {
+        let a: view Asked = all[i]
+        mac.wire.put_text(mut b, a.id)
+        mac.wire.put_text(mut b, a.host)
+        mac.wire.put_text(mut b, a.username)
+        mac.wire.put_flag(mut b, a.owner_code)
+        mac.wire.put_flag(mut b, a.health.is_some())
+        if a.health is .Some(h) {
+            mac.wire.put_texts(mut b, h.why)
+            b.push_u32_le(h.reused)
+            b.push_u32_le(h.group)
+            mac.wire.put_text(mut b, h.weak)
+            b.push_u64_le(h.changed)
+        }
+        mac.wire.put_text(mut b, a.kind)
+        mac.wire.put_text(mut b, a.title)
+        mac.wire.put_text(mut b, a.key_type)
+    }
+}
+
+fn asked_in(mut i: mac.wire.In) -> Option<Vec<Asked>> {
+    let n = i.count(26)?
+    let all: Vec<Asked> = Vec.with_capacity(n)
+    for _ in 0..n {
+        let a = Asked { id: i.text()?, host: i.text()?, username: i.text()?, owner_code: i.flag()? }
+        if i.flag()? { a.health = .Some(Health { why: i.texts()?, reused: i.u32()?, group: i.u32()?, weak: i.text()?, changed: i.u64()? }) }
+        a.kind = i.text()?
+        a.title = i.text()?
+        a.key_type = i.text()?
+        all.push(move a)
+    }
+    .Some(all)
+}
+
+/// Whose passwords are the same: a number for each entry of `all` with a
+/// password that is a login, equal where the passwords are, and how many have
+/// each. (The Rust has a hash map by password.)
+struct Same { of: Vec<u64>, count: Vec<u32> }
+
+fn same_passwords(all: [vault.entry.Entry]) -> Same {
+    let order: Vec<u64> = []
+    for i in 0..all.len() { if is_login(all[i]) && !all[i].password.is_empty() { order.push(i) } }
+    order.sort_by { (a: u64, b: u64) -> std.Ordering => std.text.cmp(all[a].password, all[b].password) }
+    let s = Same { of: Vec.filled(all.len(), 0), count: [0] }
+    for k in 0..order.len() {
+        if k == 0 || all[order[k]].password != all[order[k - 1]].password { s.count.push(0) }
+        let last = s.count.len() - 1
+        s.count[last] = s.count[last] + 1
+        s.of[order[k]] = last
+    }
+    s
+}
+
+/// `password_health` with no use records: the logins by id, of two with one id
+/// the last listed.
+fn health_by_id(all: [vault.entry.Entry], now: u64, ranges: std.BTreeMap<str, str>) -> std.BTreeMap<str, health.LoginHealth> {
+    let list: Vec<health.vault.Entry> = Vec.with_capacity(all.len())
+    defer for e in mut list { std.text.zeroize(mut e.password) }
+    for i in 0..all.len() {
+        let e: view vault.entry.Entry = all[i]
+        list.push(health.vault.Entry {
+            id: e.id.clone(), host: e.host.clone(), username: e.username.clone(), password: e.password.clone(), created_at: e.created_at,
+            updated_at: e.updated_at, deleted: e.deleted, retired_at: e.retired_at, file: e.file.is_some(), totp: e.totp.is_some(),
+            second_factor: e.second_factor.is_some(),
+            replaced_at: if e.password_history.is_empty() { .None } else { .Some(e.password_history[0].replaced_at) },
+        })
+    }
+    let report = health.analyze_with_usage(list, now, ranges, health.usage.Summary.new())
+    let out: std.BTreeMap<str, health.LoginHealth> = std.BTreeMap.new()
+    for h in report.logins { out.insert(h.id.clone(), h.clone()) }
+    out
+}
+
+fn ranges_in(b: [u8]) -> Option<std.BTreeMap<str, str>> {
+    let i = mac.wire.In.new(b)
+    let all: std.BTreeMap<str, str> = std.BTreeMap.new()
+    for _ in 0..i.count(8)? {
+        let prefix = i.text()?
+        all.insert(prefix, i.text()?)
+    }
+    if i.done() { .Some(all) } else { .None }
+}
+
+/// ask_first.rs `member_logins`. SECRET.
+@export("vb_mac_member_logins")
+pub fn vb_mac_member_logins(state: [u8], entries: [u8], member_id: [u8], now: u64, ranges: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    member_logins_(state, entries, member_id, now, ranges, mut out)
+}
+
+@inline(never)
+fn member_logins_(state: [u8], entries: [u8], member_id: [u8], now: u64, ranges: [u8], mut out: [u8]) -> i32 {
+    let .Some(s) = mac.sharing.state_whole(state) else { return NONE }
+    let .Some(id) = mac.sharing.text_in(member_id) else { return NONE }
+    let .Some(replies) = ranges_in(ranges) else { return NONE }
+    let .Some(from) = entries_of(entries) else { return NONE }
+    defer from.wipe()
+    let (agent, ask, open): (bool, bool, std.BTreeSet<str>) = match s.place(id) {
+        .Some(i) => (s.members[i].agent, s.members[i].agent && s.members[i].ask, mac.sharing.set_of(s.members[i].open_ids)),
+        .None => (false, false, std.BTreeSet.new()),
+    }
+    s.for_member(id)
+    let shared = shared_logins(s, from)
+    defer mac.wire.wipe_all(mut shared)
+    // Which go by name alone; the others whole.
+    let asks: Vec<bool> = Vec.with_capacity(shared.len())
+    let whole: u32 = 0
+    for i in 0..shared.len() {
+        asks.push(ask && is_login(shared[i]) && !open.contains(shared[i].id))
+        if !asks[i] { whole = whole + 1 }
+    }
+    let first: Vec<Asked> = []
+    if ask { ask_first(shared, asks, from.all, now, replies, mut first) }
+    // A bot's shared secret keys: always ask first, on either choice.
+    if agent {
+        for i in shared_secrets(s, from.all) {
+            if first.len() == MAX_ASK_FIRST { break }
+            first.push(Asked { id: from.all[i].id.clone(), kind: SECRET_KIND.clone(), title: title_of(from.all[i]), key_type: field_of(from.all[i], "type").to_owned() })
+        }
+    }
+    let tail = std.bytes.Bytes.new()
+    put_asked(mut tail, first)
+    let b = std.bytes.Bytes.with_capacity(room_of_all(shared) + tail.len())
+    defer b.zeroize()
+    b.push_u32_le(whole)
+    for i in 0..shared.len() { if !asks[i] { mac.wire.put_entry(mut b, shared[i]) } }
+    b.push_bytes(tail)
+    mac.wire.put(b, mut out)
+}
+
+/// Those of `shared` that `asks` says, without password or notes, each with
+/// its health from the whole vault.
+fn ask_first(shared: [vault.entry.Entry], asks: [bool], all: [vault.entry.Entry], now: u64, ranges: std.BTreeMap<str, str>, mut first: Vec<Asked>) {
+    let healths = health_by_id(all, now, ranges)
+    // Of two with one id the last.
+    let originals: std.BTreeMap<str, u64> = std.BTreeMap.new()
+    for i in 0..all.len() { originals.insert(all[i].id.clone(), i) }
+    // Groups: passwords two or more of this member's logins share.
+    let same = same_passwords(shared)
+    let groups: Vec<u32> = Vec.filled(same.count.len(), 0)
+    let next: u32 = 1
+    for i in 0..shared.len() {
+        if !asks[i] { continue }
+        if first.len() == MAX_ASK_FIRST { break }
+        let e: view vault.entry.Entry = shared[i]
+        let a = Asked { id: e.id.clone(), host: e.host.clone(), username: e.username.clone(), owner_code: e.totp.is_some() }
+        if healths.get_view(e.id) is .Some(h) {
+            let why: Vec<str> = []
+            if h.breaches > 0 { why.push("breached") }
+            if h.reused > 1 { why.push("reused") }
+            if h.weak.is_some() { why.push("weak") }
+            if h.old { why.push("old") }
+            if !why.is_empty() {
+                let k = same.of[i]
+                if same.count[k] > 1 && groups[k] == 0 {
+                    groups[k] = next
+                    next = next + 1
+                }
+                let changed: u64 = 0
+                if originals.get_cloned(e.id) is .Some(o) {
+                    changed = if all[o].password_history.is_empty() { all[o].updated_at } else { all[o].password_history[0].replaced_at }
+                }
+                a.health = .Some(Health { why, reused: std.u32.saturating_sub(h.reused, 1), group: groups[k], weak: h.weak.clone() ?? "", changed })
+            }
+        }
+        first.push(move a)
+    }
+}
+
+// ---------------------------------------------------------------- grants
+
+/// Whether a grant can give `e` (ask_first.rs `grant_item`).
+fn grantable(e: vault.entry.Entry) -> bool {
+    if e.deleted || e.retired_at != 0 || e.file.is_some() { return false }
+    match e.item { .None => !e.password.is_empty(), .Some(it) => it.kind == SECRET_KIND }
+}
+
+/// What a grant gives of `e`, which is `grantable`: `GrantLogin`'s ten texts,
+/// lent. (The sixth, `kind`, is `kind_of`.)
+fn granted(e: vault.entry.Entry, k: u64) -> view str from { e } {
+    if k == 0 { return e.id }
+    if e.item is .Some(it) {
+        if k == 3 { return field_of(e, "secret") }
+        if k == 6 { return it.title }
+        if k == 7 { return field_of(e, "type") }
+        if k == 8 { return field_of(e, "passphrase") }
+        if k == 9 { return field_of(e, "public") }
+        return ""
+    }
+    if k == 1 { return e.host }
+    if k == 2 { return e.username }
+    if k == 3 { return e.password }
+    if k == 4 { return e.notes }
+    ""
+}
+
+fn kind_of(e: vault.entry.Entry) -> str { if e.item.is_some() { SECRET_KIND.clone() } else { "" } }
+
+fn put_granted(mut b: std.bytes.Bytes, e: vault.entry.Entry) {
+    for k in 0..10 { if k == 5 { mac.wire.put_text(mut b, kind_of(e)) } else { mac.wire.put_text(mut b, granted(e, k)) } }
+}
+
+fn granted_room(e: vault.entry.Entry) -> u64 {
+    let n: u64 = 40 + SECRET_KIND.len()
+    for k in 0..10 { n = n + granted(e, k).len() }
+    n
+}
+
+/// SECRET.
+@export("vb_mac_grant_item")
+pub fn vb_mac_grant_item(entry: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    grant_item_(entry, mut out)
+}
+
+@inline(never)
+fn grant_item_(entry: [u8], mut out: [u8]) -> i32 {
+    let .Some(e) = entry_of(entry) else { return NONE }
+    defer e.wipe()
+    if !grantable(e) { return NONE }
+    let b = std.bytes.Bytes.with_capacity(granted_room(e))
+    defer b.zeroize()
+    put_granted(mut b, e)
+    mac.wire.put(b, mut out)
+}
+
+/// ask_first.rs `running_grants`. SECRET.
+@export("vb_mac_running_grants")
+pub fn vb_mac_running_grants(state: [u8], entries: [u8], member_id: [u8], now: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    running_grants_(state, entries, member_id, now, mut out)
+}
+
+@inline(never)
+fn running_grants_(state: [u8], entries: [u8], member_id: [u8], now: u64, mut out: [u8]) -> i32 {
+    let .Some(s) = mac.sharing.state_whole(state) else { return NONE }
+    let .Some(id) = mac.sharing.text_in(member_id) else { return NONE }
+    let .Some(from) = entries_of(entries) else { return NONE }
+    defer from.wipe()
+    let at: Option<u64> = .None
+    for i in 0..s.members.len() { if at.is_none() && s.members[i].agent && s.members[i].id == id { at = .Some(i) } }
+    let .Some(k) = at else { return no_grants(mut out) }
+    let m = s.members[k].clone()
+    let open = mac.sharing.set_of(m.open_ids)
+    s.for_member(id)
+    let shared = shared_ids(s, from.all)
+    // The entries that are still ask first for it, of two with one id the last.
+    let asked: std.BTreeMap<str, u64> = std.BTreeMap.new()
+    for i in 0..from.all.len() {
+        let e: view vault.entry.Entry = from.all[i]
+        if shared.contains(e.id) && (!is_login(e) || (m.ask && !open.contains(e.id))) && grantable(e) { asked.insert(e.id.clone(), i) }
+    }
+    // Which grants, and of each the places of its entries.
+    let (which, places, room, n): (Vec<u64>, Vec<Vec<u64>>, u64, u32) = ([], [], 4, 0)
+    for g in 0..m.grants.len() {
+        if m.grants[g].ended || m.grants[g].until <= now { continue }
+        let list: Vec<u64> = []
+        for j in 0..m.grants[g].ids.len() {
+            if asked.get_cloned(m.grants[g].ids[j]) is .Some(i) {
+                list.push(i)
+                room = room + granted_room(from.all[i])
+            }
+        }
+        if list.is_empty() { continue }
+        room = room + 24 + m.grants[g].id.len() + m.id.len() + m.grants[g].purpose.len()
+        which.push(g)
+        places.push(move list)
+        n = n + 1
+    }
+    let b = std.bytes.Bytes.with_capacity(room)
+    defer b.zeroize()
+    b.push_u32_le(n)
+    for x in 0..which.len() {
+        let g: view mac.sharing.Grant = m.grants[which[x]]
+        mac.wire.put_text(mut b, g.id)
+        mac.wire.put_text(mut b, m.id)
+        b.push_u64_le(g.until)
+        mac.wire.put_text(mut b, g.purpose)
+        b.push_u32_le(places[x].len().to_u32())
+        for y in 0..places[x].len() { put_granted(mut b, from.all[places[x][y]]) }
+    }
+    mac.wire.put(b, mut out)
+}
+
+fn no_grants(mut out: [u8]) -> i32 {
+    let b: [u8; 4] = [0; 4]
+    mac.wire.put(b, mut out)
+}
+
+// --------------------------------------------------------------- the JSON
+
+fn text(mut b: std.bytes.Bytes, lead: str, s: str) { b.push_str(lead); std.json.push_str(mut b, s) }
+fn number(mut b: std.bytes.Bytes, lead: str, n: u64) { b.push_str(lead); b.push_u64(n) }
+/// One left out when it is empty.
+fn some_text(mut b: std.bytes.Bytes, lead: str, s: str) { if !s.is_empty() { text(mut b, lead, s) } }
+
+/// The most a text takes in JSON, with its name and commas.
+fn most(s: str) -> u64 { 6 * s.len() + 24 }
+
+/// The names of `GrantLogin`'s fields in JSON; from the sixth on, left out
+/// when empty.
+const GRANTED: [str; 10] = [
+    "{\"id\":", ",\"host\":", ",\"username\":", ",\"password\":", ",\"notes\":", ",\"kind\":", ",\"title\":", ",\"key_type\":", ",\"passphrase\":", ",\"public\":",
+]
+
+/// Seals `plain`, which nothing larger can come of, to the key: u8 0 and the
+/// bytes with their length.
+fn sealed(to: seal.PublicKey, plain: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    let n = 5 + plain.len() + seal.OVERHEAD
+    // Before a random byte is asked for.
+    if out.len() < n || n > 2147483647 { return TOO_SMALL }
+    let r = provide { SealVc } { try seal.seal(to, plain, SHARE_AAD, mut out[5..n]) }
+    // The random source failing is all that can go wrong: the Rust panics.
+    if r.is_err() { return NONE }
+    out[0] = OK
+    std.bytes.store_u32_le_slice(mut out, 1, (n - 5).to_u32())
+    n.to_i32()
+}
+
+fn key_of(b: [u8]) -> Option<seal.PublicKey> { try { .Some(seal.PublicKey.from_bytes(b)?) } catch { _ => .None } }
+
+/// ask_first.rs `seal_login_grant`.
+@export("vb_mac_seal_login_grant")
+pub fn vb_mac_seal_login_grant(member_key: [u8], grant: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { seal_login_grant_(member_key, grant, mut out) }
+}
+
+@inline(never)
+fn seal_login_grant_(member_key: [u8], grant: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    // Each login's ten texts, one after the other.
+    let texts: Vec<str> = []
+    defer wipe_texts(mut texts)
+    let i = mac.wire.In.new(grant)
+    let head = grant_head(mut i, mut texts)
+    let .Some((id, member, until, purpose)) = head else { return NONE }
+    if !i.done() { return NONE }
+    let .Some(to) = key_of(member_key) else { return mac.key.refused(MALFORMED, "bad member key", mut out) }
+    let n = texts.len() / 10
+    if n == 0 || n > MAX_ASK_LOGINS { return mac.key.refused(MALFORMED, "a grant holds 1 to 50 logins", mut out) }
+    let room = 128 + most(id) + most(member) + most(purpose)
+    for k in 0..texts.len() { room = room + most(texts[k]) }
+    let b = std.bytes.Bytes.with_capacity(room)
+    defer b.zeroize()
+    text(mut b, "{\"t\":\"login_grant\",\"v\":1,\"id\":", id)
+    text(mut b, ",\"member\":", member)
+    number(mut b, ",\"until\":", until)
+    text(mut b, ",\"purpose\":", purpose)
+    b.push_str(",\"logins\":[")
+    for k in 0..n {
+        if k > 0 { b.push_byte(',') }
+        for j in 0..10 { if j < 5 || !texts[10 * k + j].is_empty() { text(mut b, GRANTED[j], texts[10 * k + j]) } }
+        b.push_byte('}')
+    }
+    b.push_str("]}")
+    sealed(to, b, mut out)
+}
+
+fn wipe_texts(mut all: Vec<str>) { for t in mut all { std.text.zeroize(mut t) } }
+
+fn grant_head(mut i: mac.wire.In, mut texts: Vec<str>) -> Option<(str, str, u64, str)> {
+    let (id, member, until, purpose) = (i.text()?, i.text()?, i.u64()?, i.text()?)
+    let n = i.count(40)?
+    texts.reserve(10 * n)
+    for _ in 0..10 * n { texts.push(i.text()?) }
+    .Some((id, member, until, purpose))
+}
+
+// ------------------------------------------------------------- the package
+
+/// `SharePackage`.
+struct Package {
+    vault: Vec<u8> = []
+    /// By device id: the keys as hex, as the JSON has them.
+    roster: std.BTreeMap<u8, str> = std.BTreeMap.new()
+    from: str = ""
+    member: str = ""
+    seq: u64 = 0
+    logins: Entries = Entries {}
+    version: u64 = 0
+    note_keys: Vec<Vec<u8>> = []
+    ask_first: Vec<Asked> = []
+}
+
+fn Package.fill(mut p: Package, mut i: mac.wire.In) -> Option<()> {
+    p.vault = i.bytes()?
+    for _ in 0..i.count(5)? {
+        let id = i.byte()?
+        p.roster.insert(id, std.enc.hex_str(i.bytes()?))
+    }
+    p.from = i.text()?
+    p.member = i.text()?
+    p.seq = i.u64()?
+    p.logins = entries_in(mut i)?
+    p.version = i.u64()?
+    for _ in 0..i.count(4)? { p.note_keys.push(i.bytes()?) }
+    p.ask_first = asked_in(mut i)?
+    .Some(())
+}
+
+/// A P-256 public key in X9.63 form, as a quick key is.
+fn is_quick_key(k: [u8]) -> bool { k.len() == 65 && k[0] == 4 && key_of(k).is_some() }
+
+/// The kind of item that goes as an `item`; a note goes as a title.
+fn other_item(e: vault.entry.Entry) -> Option<view vault.entry.Item> from { e } {
+    let .Some(it) = e.item else { return .None }
+    if it.kind == "note" { .None } else { .Some(it) }
+}
+
+/// One that goes as its title and text: `LoginNote.title`.
+fn has_title(e: vault.entry.Entry) -> bool { e.item.is_some() && e.file.is_none() && other_item(e).is_none() }
+
+/// The most one entry takes in the package's JSON.
+fn package_room(e: vault.entry.Entry) -> u64 {
+    let n = 160 + most(e.id) + most(e.host) + most(e.username) + most(e.password) + most(e.notes)
+    if e.totp is .Some(t) { n = n + 192 + most(t.secret) + most(t.issuer) + most(t.account) }
+    if e.file is .Some(f) { n = n + 64 + most(f.label) + most(f.name) + most(f.mime) + most(f.blob) + most(f.key) }
+    if e.item is .Some(it) {
+        n = n + most(it.kind) + most(it.title)
+        it.fields.for_each { k, v => n = n + most(k) + most(v) }
+    }
+    n
+}
+
+fn put_login(mut b: std.bytes.Bytes, e: vault.entry.Entry, code: u8, notes: bool) {
+    text(mut b, "{\"id\":", e.id)
+    // A card, ID, Wi-Fi network, SSH key or file: that alone.
+    if other_item(e) is .Some(it) {
+        text(mut b, ",\"host\":\"\",\"username\":\"\",\"password\":\"\",\"item\":{\"kind\":", it.kind)
+        some_text(mut b, ",\"title\":", it.title)
+        if !it.fields.is_empty() {
+            b.push_str(",\"fields\":")
+            let first = true
+            it.fields.for_each { k, v =>
+                text(mut b, if first { "{" } else { "," }, k)
+                first = false
+                text(mut b, ":", v)
+            }
+            b.push_byte('}')
+        }
+        b.push_str("}}")
+        return
+    }
+    if e.file is .Some(f) {
+        text(mut b, ",\"host\":\"\",\"username\":\"\",\"password\":\"\",\"file\":{\"label\":", f.label)
+        text(mut b, ",\"name\":", f.name)
+        some_text(mut b, ",\"mime\":", f.mime)
+        number(mut b, ",\"size\":", f.size)
+        text(mut b, ",\"blob\":", f.blob)
+        text(mut b, ",\"key\":", f.key)
+        b.push_str("}}")
+        return
+    }
+    text(mut b, ",\"host\":", e.host)
+    text(mut b, ",\"username\":", e.username)
+    text(mut b, ",\"password\":", e.password)
+    if code & 1 == 1 {
+        if e.totp is .Some(t) {
+            b.push_str(",\"totp\":")
+            t.write_json(mut b)
+        }
+    }
+    if code & 2 == 2 { b.push_str(",\"owner_code\":true") }
+    if notes { some_text(mut b, ",\"notes\":", e.notes) }
+    if e.item is .Some(it) { text(mut b, ",\"title\":", it.title) }
+    b.push_byte('}')
+}
+
+fn put_asked_json(mut b: std.bytes.Bytes, a: Asked) {
+    text(mut b, "{\"id\":", a.id)
+    text(mut b, ",\"host\":", a.host)
+    text(mut b, ",\"username\":", a.username)
+    b.push_str(if a.owner_code { ",\"owner_code\":true" } else { ",\"owner_code\":false" })
+    if a.health is .Some(h) {
+        b.push_str(",\"health\":{\"why\":[")
+        for i in 0..h.why.len() { text(mut b, if i > 0 { "," } else { "" }, h.why[i]) }
+        number(mut b, "],\"reused\":", h.reused.to_u64())
+        number(mut b, ",\"group\":", h.group.to_u64())
+        text(mut b, ",\"weak\":", h.weak)
+        number(mut b, ",\"changed\":", h.changed)
+        b.push_byte('}')
+    }
+    some_text(mut b, ",\"kind\":", a.kind)
+    some_text(mut b, ",\"title\":", a.title)
+    some_text(mut b, ",\"key_type\":", a.key_type)
+    b.push_byte('}')
+}
+
+/// The package's JSON, the caller's to wipe. When it would be too big the
+/// logins go without their notes (`without` 1), and then without the secure
+/// notes too (2).
+fn Package.plain(p: Package, without: u8) -> std.bytes.Bytes {
+    let head = std.bytes.Bytes.new()
+    b_head(p, mut head)
+    let tail = std.bytes.Bytes.new()
+    b_tail(p, mut tail)
+    let room = head.len() + tail.len()
+    for i in 0..p.logins.all.len() { room = room + package_room(p.logins.all[i]) }
+    let b = std.bytes.Bytes.with_capacity(room)
+    b.push_bytes(head)
+    let first = true
+    for i in 0..p.logins.all.len() {
+        let titled = has_title(p.logins.all[i])
+        if titled && without == 2 { continue }
+        if !first { b.push_byte(',') }
+        first = false
+        put_login(mut b, p.logins.all[i], p.logins.codes[i], without == 0 || titled)
+    }
+    b.push_bytes(tail)
+    b
+}
+
+fn b_head(p: Package, mut b: std.bytes.Bytes) {
+    b.push_str("{\"v\":1,\"vault\":")
+    mac.sharing.put_hex(mut b, p.vault)
+    b.push_str(",\"roster\":{")
+    let first = true
+    p.roster.for_each { id, key =>
+        number(mut b, if first { "\"" } else { ",\"" }, id.to_u64())
+        first = false
+        text(mut b, "\":", key)
+    }
+    text(mut b, "},\"from\":", p.from)
+    text(mut b, ",\"member\":", p.member)
+    number(mut b, ",\"seq\":", p.seq)
+    b.push_str(",\"logins\":[")
+}
+
+fn b_tail(p: Package, mut b: std.bytes.Bytes) {
+    b.push_byte(']')
+    if p.version != 0 { number(mut b, ",\"version\":", p.version) }
+    let keys: Vec<str> = []
+    for i in 0..p.note_keys.len() {
+        if keys.len() == MAX_NOTE_KEYS { break }
+        if !is_quick_key(p.note_keys[i]) { continue }
+        let h = std.enc.hex_str(p.note_keys[i])
+        if !has(keys, h) { keys.push(h) }
+    }
+    if !keys.is_empty() {
+        b.push_str(",\"note_keys\":")
+        for i in 0..keys.len() { text(mut b, if i > 0 { "," } else { "[" }, keys[i]) }
+        b.push_byte(']')
+    }
+    if !p.ask_first.is_empty() {
+        b.push_str(",\"ask_first\":")
+        for i in 0..p.ask_first.len() {
+            b.push_byte(if i > 0 { ',' } else { '[' })
+            put_asked_json(mut b, p.ask_first[i])
+        }
+        b.push_byte(']')
+    }
+    b.push_byte('}')
+}
+
+/// lib.rs `seal_share_package`.
+@export("vb_mac_seal_share_package")
+pub fn vb_mac_seal_share_package(member_key: [u8], package: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { seal_share_package_(member_key, package, mut out) }
+}
+
+@inline(never)
+fn seal_share_package_(member_key: [u8], package: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    let p = Package {}
+    defer p.logins.wipe()
+    let i = mac.wire.In.new(package)
+    if p.fill(mut i).is_none() || !i.done() { return NONE }
+    let .Some(to) = key_of(member_key) else { return mac.key.refused(MALFORMED, "bad member key", mut out) }
+    let b = p.plain(0)
+    defer b.zeroize()
+    for without in 1..3 {
+        if b.len() <= MAX_SHARE_PACKAGE { break }
+        b.zeroize()
+        b = p.plain(without.to_u8())
+    }
+    if b.len() > MAX_SHARE_PACKAGE { return mac.key.refused(OTHER, "too many shared logins", mut out) }
+    sealed(to, b, mut out)
+}
+
+// ---------------------------------------------------------- opening one
+
+/// What is read of a package: `logins` as entries, whose codes' bits are 1 for
+/// a code and 2 for `owner_code`.
+struct Opened {
+    v: u8 = 0
+    vault: Vec<u8> = []
+    roster: std.BTreeMap<u8, str> = std.BTreeMap.new()
+    from: str = ""
+    member: str = ""
+    seq: u64 = 0
+    logins: Entries = Entries {}
+    version: u64 = 0
+    note_keys: Vec<str> = []
+    ask_first: Vec<Asked> = []
+}
+
+fn given_one(v: Option<key_shares.sjson.Val>) -> Option<key_shares.sjson.Val> from { v } {
+    match v { .Some(x) => if x.is_null() { .None } else { .Some(x) }, .None => .None }
+}
+fn or_text(v: Option<key_shares.sjson.Val>) -> Option<str> { match v { .Some(x) => x.own(), .None => .Some("") } }
+fn or_u64(v: Option<key_shares.sjson.Val>) -> Option<u64> { match v { .Some(x) => x.as_u64(), .None => .Some(0) } }
+fn or_u32(v: Option<key_shares.sjson.Val>) -> Option<u32> {
+    let n = or_u64(v)?
+    if n > 4294967295 { .None } else { .Some(n.to_u32()) }
+}
+fn or_flag(v: Option<key_shares.sjson.Val>) -> Option<bool> { match v { .Some(x) => x.as_bool(), .None => .Some(false) } }
+
+fn texts_of(v: key_shares.sjson.Val) -> Option<Vec<str>> {
+    if !v.is_array() { return .None }
+    let all: Vec<str> = []
+    let it = v.elems()
+    while it.next(v) is .Some(x) { all.push(x.own()?) }
+    .Some(all)
+}
+
+const PACKAGE: [str; 10] = ["v", "vault", "roster", "from", "member", "seq", "logins", "version", "note_keys", "ask_first"]
+
+fn Opened.fill(mut p: Opened, plain: [u8]) -> Option<()> {
+    let doc = key_shares.sjson.Doc.parse(plain, key_shares.sjson.Limits {})?
+    let m = doc.root().fields(PACKAGE)?
+    let v = m[0]?.as_u64()?
+    if v > 255 { return .None }
+    p.v = v.to_u8()
+    p.vault = mac.sharing.hex_of(m[1]?)?
+    let roster = m[2]?
+    if !roster.is_map() { return .None }
+    let it = roster.members()
+    while it.next(roster) is .Some(x) {
+        let id = try { key_shares.json.id_of(x.name)? } catch { _ => return .None }
+        p.roster.insert(id, x.value.own()?)
+    }
+    p.from = m[3]?.own()?
+    p.member = m[4]?.own()?
+    p.seq = m[5]?.as_u64()?
+    let logins = m[6]?
+    if !logins.is_array() { return .None }
+    p.logins.all.reserve(logins.len())
+    let one = logins.elems()
+    while one.next(logins) is .Some(x) {
+        // In its place first, where it is wiped whatever comes of it.
+        p.logins.all.push(vault.entry.Entry { quick: true, created_at: p.seq, updated_at: p.seq })
+        p.logins.codes.push_byte(0)
+        let last = p.logins.codes.len() - 1
+        p.logins.codes[last] = login_into(mut p.logins.all[last], x)?
+    }
+    p.version = or_u64(m[7])?
+    if m[8] is .Some(x) { p.note_keys = texts_of(x)? }
+    if m[9] is .Some(x) {
+        if !x.is_array() { return .None }
+        let each = x.elems()
+        while each.next(x) is .Some(a) { p.ask_first.push(asked_of(a)?) }
+    }
+    .Some(())
+}
+
+const LOGIN: [str; 10] = ["id", "host", "username", "password", "totp", "owner_code", "notes", "title", "item", "file"]
+
+/// `LoginNote`, and the entry it is; its codes' bits.
+fn login_into(mut e: vault.entry.Entry, v: key_shares.sjson.Val) -> Option<u8> {
+    let m = v.fields(LOGIN)?
+    e.id = m[0]?.own()?
+    e.host = m[1]?.own()?
+    e.username = m[2]?.own()?
+    e.password = m[3]?.own()?
+    let codes: u8 = 0
+    if given_one(m[4]) is .Some(t) {
+        e.totp = .Some(vault.entry.Totp.from_json(t)?)
+        codes = 1
+    }
+    if or_flag(m[5])? { codes = codes | 2 }
+    e.notes = or_text(m[6])?
+    // A title makes a note of it, whatever else there is.
+    let title: Option<str> = match given_one(m[7]) { .Some(t) => .Some(t.own()?), .None => .None }
+    if given_one(m[8]) is .Some(x) { item_into(mut e, x)? }
+    if title is .Some(t) {
+        e.wipe_item()
+        e.item = .Some(vault.entry.Item { kind: "note", title: t.clone(), fields: std.BTreeMap.new(), folder: "" })
+    }
+    if given_one(m[9]) is .Some(x) {
+        let f = x.fields(["label", "name", "mime", "size", "blob", "key"])?
+        e.file = .Some(vault.entry.FileRef {
+            label: f[0]?.own()?, name: f[1]?.own()?, mime: or_text(f[2])?, size: f[3]?.as_u64()?, blob: f[4]?.own()?, folder: "", key: f[5]?.own()?,
+        })
+    }
+    .Some(codes)
+}
+
+fn item_into(mut e: vault.entry.Entry, v: key_shares.sjson.Val) -> Option<()> {
+    let m = v.fields(["kind", "title", "fields"])?
+    let (kind, title) = (m[0]?.own()?, or_text(m[1])?)
+    let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
+    if m[2] is .Some(x) {
+        if !x.is_map() { return .None }
+        // Looked at first, so that nothing is copied out of a map that is refused.
+        let look = x.members()
+        while look.next(x) is .Some(f) { if !f.value.is_text() { return .None } }
+        let it = x.members()
+        while it.next(x) is .Some(f) {
+            let old = fields.replace(f.name.own()?, f.value.own()?)
+            if move old is .Some(o) {
+                let twice = move o
+                std.text.zeroize(mut twice)
+            }
+        }
+    }
+    e.item = .Some(vault.entry.Item { kind, title, fields, folder: "" })
+    .Some(())
+}
+
+fn asked_of(v: key_shares.sjson.Val) -> Option<Asked> {
+    let m = v.fields(["id", "host", "username", "owner_code", "health", "kind", "title", "key_type"])?
+    .Some(Asked {
+        id: m[0]?.own()?, host: m[1]?.own()?, username: m[2]?.own()?, owner_code: or_flag(m[3])?,
+        health: match given_one(m[4]) { .Some(h) => .Some(health_of(h)?), .None => .None },
+        kind: or_text(m[5])?, title: or_text(m[6])?, key_type: or_text(m[7])?,
+    })
+}
+
+fn health_of(v: key_shares.sjson.Val) -> Option<Health> {
+    let m = v.fields(["why", "reused", "group", "weak", "changed"])?
+    .Some(Health { why: texts_of(m[0]?)?, reused: or_u32(m[1])?, group: or_u32(m[2])?, weak: or_text(m[3])?, changed: or_u64(m[4])? })
+}
+
+/// lib.rs `open_share_package` as far as the device's key: u8 0 and the point
+/// to give it (X9.63, 65 bytes). Nothing is kept.
+@export("vb_mac_open_share_package_begin")
+pub fn vb_mac_open_share_package_begin(own_key: [u8], sealed: [u8], mut out: [u8]) -> i32 {
+    if key_of(own_key).is_none() { return mac.key.refused(MALFORMED, "bad member key", mut out) }
+    let long: [u8; 65] = [0; 65]
+    try { seal.ephemeral_of(sealed)?.put_long(mut long) } catch { e => return refused(e, mut out) }
+    let b = std.bytes.Bytes.new()
+    b.push_byte(OK)
+    b.push_u32_le(65)
+    b.push_bytes(long)
+    mac.wire.put(b, mut out)
+}
+
+/// error.rs's words for what opening can say.
+fn refused(e: seal.Error, mut out: [u8]) -> i32 {
+    match e {
+        .BadPoint => mac.key.refused(MALFORMED, "invalid curve point", mut out),
+        .Decrypt => mac.key.refused(OTHER, "decryption failed", mut out),
+        _ => mac.key.refused(MALFORMED, "sealed data is malformed", mut out),
+    }
+}
+
+/// The rest of it, with the 32 bytes the device's key gave for the same
+/// `own_key` and `sealed`. SECRET: u8 0 and the package.
+@export("vb_mac_open_share_package_finish")
+pub fn vb_mac_open_share_package_finish(own_key: [u8], sealed: [u8], shared_secret: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    open_finish_(own_key, sealed, shared_secret, mut out)
+}
+
+@inline(never)
+fn open_finish_(own_key: [u8], sealed: [u8], shared_secret: [u8], mut out: [u8]) -> i32 {
+    let .Some(own) = key_of(own_key) else { return mac.key.refused(MALFORMED, "bad member key", mut out) }
+    try { let _ = seal.ephemeral_of(sealed)? } catch { e => return refused(e, mut out) }
+    if shared_secret.len() != 32 { return mac.key.refused(DEVICE_KEY, "shared secret must be 32 bytes", mut out) }
+    let x: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut x)
+    let _ = std.slice.copy_bytes(mut x, shared_secret)
+    let plain = std.Vec.zeroed_u8(sealed.len())
+    defer plain.zeroize()
+    let n = try { seal.open_with_x(x, own, sealed, SHARE_AAD, mut plain)? } catch { e => return refused(e, mut out) }
+    let p = Opened {}
+    defer p.logins.wipe()
+    if p.fill(plain[..n]).is_none() { return mac.key.refused(MALFORMED, mac.key.BAD_JSON, mut out) }
+    if p.v != 1 { return mac.key.refused(MALFORMED, "unknown share package", mut out) }
+    // The vault must parse: the member seals its saves with it.
+    if vault.VaultPublic.parse(p.vault).is_none() { return mac.key.refused(MALFORMED, mac.key.BAD_JSON, mut out) }
+    let room: u64 = 0
+    for i in 0..p.logins.all.len() { room = room + mac.wire.room_of(p.logins.all[i]) }
+    let (head, tail) = (std.bytes.Bytes.new(), std.bytes.Bytes.new())
+    if !opened_head(p, mut head) { return mac.key.refused(MALFORMED, "bad hex", mut out) }
+    opened_tail(p, mut tail)
+    let b = std.bytes.Bytes.with_capacity(head.len() + tail.len() + 4 + room)
+    defer b.zeroize()
+    b.push_bytes(head)
+    let count: u32 = 0
+    for i in 0..p.logins.all.len() { if names_a_blob(p.logins.all[i]) { count = count + 1 } }
+    b.push_u32_le(count)
+    for i in 0..p.logins.all.len() { if names_a_blob(p.logins.all[i]) { put_opened(mut b, p.logins.all[i], p.logins.codes[i]) } }
+    b.push_bytes(tail)
+    mac.wire.put(b, mut out)
+}
+
+/// A file whose blob id is not one names no blob: left out.
+fn names_a_blob(e: vault.entry.Entry) -> bool { match e.file { .Some(f) => blob.is_blob_id(f.blob), .None => true } }
+
+/// u8 0 and what comes before the logins. False: a key of the roster is no hex.
+fn opened_head(p: Opened, mut b: std.bytes.Bytes) -> bool {
+    b.push_byte(OK)
+    put_blob(mut b, p.vault)
+    b.push_u32_le(p.roster.len().to_u32())
+    let good = true
+    p.roster.for_each { id, text =>
+        b.push_byte(id)
+        match mac.sharing.unhex(text) { .Some(key) => put_blob(mut b, key), .None => { good = false } }
+    }
+    mac.wire.put_text(mut b, p.from)
+    mac.wire.put_text(mut b, p.member)
+    b.push_u64_le(p.seq)
+    good
+}
+
+fn opened_tail(p: Opened, mut b: std.bytes.Bytes) {
+    b.push_u64_le(p.version)
+    let keys: Vec<Vec<u8>> = []
+    for i in 0..p.note_keys.len() {
+        if keys.len() == MAX_NOTE_KEYS { break }
+        if mac.sharing.unhex(p.note_keys[i]) is .Some(k) { if is_quick_key(k) { keys.push(k.clone()) } }
+    }
+    b.push_u32_le(keys.len().to_u32())
+    for i in 0..keys.len() { put_blob(mut b, keys[i]) }
+    put_asked(mut b, p.ask_first[..std.num.min(p.ask_first.len(), MAX_ASK_FIRST)])
+}
+
+fn put_blob(mut b: std.bytes.Bytes, x: [u8]) {
+    b.push_u32_le(x.len().to_u32())
+    b.push_bytes(x)
+}
+
+/// As `mac.wire.put_entry`, with a code and `owner_code` side by side, which it
+/// has no way to say.
+fn put_opened(mut b: std.bytes.Bytes, e: vault.entry.Entry, code: u8) {
+    mac.wire.put_text(mut b, e.id)
+    mac.wire.put_text(mut b, e.host)
+    mac.wire.put_text(mut b, e.username)
+    mac.wire.put_text(mut b, e.password)
+    mac.wire.put_text(mut b, e.notes)
+    mac.wire.put_flag(mut b, true)
+    b.push_u64_le(e.created_at)
+    b.push_u64_le(e.updated_at)
+    mac.wire.put_flag(mut b, false)
+    mac.wire.put_flag(mut b, e.file.is_some())
+    if e.file is .Some(f) {
+        mac.wire.put_text(mut b, f.label)
+        mac.wire.put_text(mut b, f.name)
+        mac.wire.put_text(mut b, f.mime)
+        b.push_u64_le(f.size)
+        mac.wire.put_text(mut b, f.blob)
+        mac.wire.put_text(mut b, f.key)
+        mac.wire.put_text(mut b, "")
+    }
+    mac.wire.put_flag(mut b, e.totp.is_some())
+    if e.totp is .Some(t) { mac.wire.put_totp(mut b, t) }
+    // passkey, edit of, history
+    b.push_byte(0)
+    b.push_byte(0)
+    b.push_u32_le(0)
+    mac.wire.put_flag(mut b, e.item.is_some())
+    if e.item is .Some(it) { mac.wire.put_item(mut b, it) }
+    // login URL
+    b.push_byte(0)
+    mac.wire.put_flag(mut b, code & 2 == 2)
+    // retired, second factor, keeps the password, changes, note line, label, hosts, by an agent
+    b.push_u64_le(0)
+    b.push_byte(0)
+    b.push_byte(0)
+    for _ in 0..4 { b.push_u32_le(0) }
+    b.push_byte(0)
+}
+
+// ------------------------------------------------------ taking saves in
+
+@export("vb_mac_accepted_entry_id")
+pub fn vb_mac_accepted_entry_id(sealed: [u8], mut out: [u8]) -> i32 { out_text(sync.accepted_entry_id(sealed), mut out) }
+
+@export("vb_mac_accepted_save_id")
+pub fn vb_mac_accepted_save_id(entry: [u8], sealed: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    accepted_save_id_(entry, sealed, mut out)
+}
+
+@inline(never)
+fn accepted_save_id_(entry: [u8], sealed: [u8], mut out: [u8]) -> i32 {
+    let .Some(e) = entry_of(entry) else { return NONE }
+    defer e.wipe()
+    out_text(provide { mac.entries.List } { sync.accepted_save_id(e, sealed) }, mut out)
+}
+
+/// `UnlockedVault.accepted_id_of`.
+@export("vb_mac_unlocked_vault_accepted_id_of")
+pub fn vb_mac_unlocked_vault_accepted_id_of(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    accepted_id_of_(h, sealed, mut out)
+}
+
+/// The entry in `sealed`, or that it does not open; `CLOSED`: no such session.
+fn opened_save(h: u64, sealed: [u8]) -> Option<Result<vault.entry.Entry, vault.Error>> {
+    std.hot.try_with_box<mac.session.Unlocked, Result<vault.entry.Entry, vault.Error>>(h, |u| try u.session.open_entry(sealed))
+}
+
+@inline(never)
+fn accepted_id_of_(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
+    match move opened_save(h, sealed) {
+        .None => mac.held.CLOSED,
+        .Some(.Err(_)) => out_text(sync.accepted_entry_id(sealed), mut out),
+        .Some(.Ok(x)) => {
+            let e = move x
+            defer e.wipe()
+            out_text(provide { mac.entries.List } { sync.accepted_save_id(e, sealed) }, mut out)
+        },
+    }
+}
+
+/// `UnlockedVault.member_save_allowed`.
+@export("vb_mac_unlocked_vault_member_save_allowed")
+pub fn vb_mac_unlocked_vault_member_save_allowed(h: u64, sealed: [u8], entries: [u8], shared: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { mac.entries.List } { member_save_allowed_(h, sealed, entries, shared, mut out) }
+}
+
+@inline(never)
+fn member_save_allowed_(h: u64, sealed: [u8], entries: [u8], shared: [u8], mut out: [u8]) -> i32 needs { vault.sites.Psl } {
+    let .Some(s) = mac.sharing.state_whole(shared) else { return NONE }
+    let .Some(from) = entries_of(entries) else { return NONE }
+    defer from.wipe()
+    match move opened_save(h, sealed) {
+        .None => mac.held.CLOSED,
+        .Some(.Err(_)) => mac.key.tag(0, mut out),
+        .Some(.Ok(x)) => {
+            let save = move x
+            defer save.wipe()
+            mac.key.tag(if allowed(save, from.all, s) { 1 } else { 0 }, mut out)
+        },
+    }
+}
+
+fn allowed(save: vault.entry.Entry, all: [vault.entry.Entry], s: mac.sharing.State) -> bool needs { vault.sites.Psl } {
+    // A note Edit: only of a note that is shared, one by one or with all notes.
+    if sync.note_edit(save) is .Some(id) {
+        if !has(s.ids, id) && !has(s.kinds, "note") { return false }
+        for i in 0..all.len() {
+            if all[i].id != id || all[i].deleted { continue }
+            if all[i].item is .Some(it) { if it.kind == "note" { return true } }
+        }
+        return false
+    }
+    // Nothing else that is not a login.
+    if save.file.is_some() || save.item.is_some() { return false }
+    if s.all { return true }
+    let key = sync.proposal_key(save)
+    let .Some((host, username)) = move key else { return true }
+    for i in 0..all.len() {
+        if all[i].deleted || all[i].file.is_some() || all[i].username != username { continue }
+        if vault.sites.site_of_login(all[i].host) is .Some(h) { if h == host { return has(s.ids, all[i].id) } }
+    }
+    // An Edit that names the site as a released version reads it is for a login
+    // on another host: shared too.
+    let .Some(site) = sync.names_released_site(save) else { return true }
+    for i in 0..all.len() {
+        if all[i].deleted || all[i].file.is_some() || all[i].username != username { continue }
+        if vault.sites.released_site(all[i].host) is .Some(h) { if h == site && !has(s.ids, all[i].id) { return false } }
+    }
+    true
+}

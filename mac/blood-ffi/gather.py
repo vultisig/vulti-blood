@@ -53,7 +53,7 @@ def code(text): return "\n".join(l for l in text.splitlines() if not l.lstrip().
 
 seen, left, count = {}, [], 0
 # The ports first that others have copies of.
-order = {"shares": 0, "xchacha": 0, "seal": 1}
+order = {"shares": 0, "xchacha": 0, "seal": 1, "vault": 1}
 for f in sorted((f for f in ports.rglob("*.blood") if f.is_file() and "tools" not in f.parts), key=lambda f: (order.get(f.relative_to(ports).parts[0], 2), str(f))):
     old = f.read_text()
     if MARK in old: sys.exit(f"gather: {f} has the mark")

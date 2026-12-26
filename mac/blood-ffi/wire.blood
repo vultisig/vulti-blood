@@ -162,7 +162,7 @@ pub fn put_optional(mut b: std.bytes.Bytes, s: Option<str>) {
     if s is .Some(t) { put_text(mut b, t) }
 }
 
-fn put_bytes(mut b: std.bytes.Bytes, v: [u8]) {
+pub fn put_bytes(mut b: std.bytes.Bytes, v: [u8]) {
     b.push_u32_le(v.len().to_u32())
     b.push_bytes(v)
 }
@@ -193,6 +193,11 @@ pub fn room_of_item(it: vault.entry.Item) -> u64 {
 }
 
 pub fn put_entry(mut b: std.bytes.Bytes, e: vault.entry.Entry) {
+    put_entry_as(mut b, e, if e.totp is .Some(t) { is_owner_marker(t) } else { false })
+}
+
+/// `owner`: its code is the marker, and is told as `ownerCode`.
+pub fn put_entry_as(mut b: std.bytes.Bytes, e: vault.entry.Entry, owner: bool) {
     put_text(mut b, e.id)
     put_text(mut b, e.host)
     put_text(mut b, e.username)
@@ -212,7 +217,6 @@ pub fn put_entry(mut b: std.bytes.Bytes, e: vault.entry.Entry) {
         put_text(mut b, f.key)
         put_text(mut b, f.folder)
     }
-    let owner = if e.totp is .Some(t) { is_owner_marker(t) } else { false }
     put_flag(mut b, e.totp.is_some() && !owner)
     if e.totp is .Some(t) { if !owner { put_totp(mut b, t) } }
     put_flag(mut b, e.passkey.is_some())

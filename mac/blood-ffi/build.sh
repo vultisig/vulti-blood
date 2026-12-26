@@ -10,6 +10,7 @@
 # does and says why. The ports' sources are taken from the last
 # commit, not from the working tree, and never changed; their seams are left out. --edit changes a file of the copy
 # (genpass/genpass.blood ...) and --patch, once or more, applies an offer: for the tests alone.
+# --with, once or more, adds a folder's *.blood and *.toml: exports for a test alone (for-tests/).
 # --dirty takes the ports from the working tree: for work on them, never for a result.
 # On macOS: MACOSX_DEPLOYMENT_TARGET, 14.4 unless set: Blood takes no lower one and builds for 15.0 without a word. Never run there.
 set -eu
@@ -18,13 +19,14 @@ here=$(cd "$(dirname "$0")" && pwd); root=${VB_ROOT:-$(cd "$here/../.." && pwd)}
 export PATH="$PATH:$HOME/.blood/bin" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-14.4}
 modules="genpass totp usage health psl sites item idscan list_model password_import login_page
-    shares seal unlock cosign emergency sshroot code_import csv picture_key vault sync actlog behind quick pairing passkey share device" out=$root/target/mac target= edit= file= patch= dirty=
+    shares seal unlock cosign emergency sshroot code_import csv picture_key vault sync actlog behind quick pairing passkey share device" out=$root/target/mac target= edit= file= patch= dirty= with=
 while [ $# -gt 0 ]; do case $1 in
     --target) target=$2; shift 2 ;;
     --clang) export BLOOD_RELEASE_CC=clang; shift ;;
     --edit) edit=$2 file=$3; shift 3 ;;
     --patch) patch="$patch $(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift 2 ;;
     --dirty) dirty=1; shift ;;
+    --with) with="$with $(cd "$2" && pwd)"; shift 2 ;;
     -o) out=$2; shift 2 ;;
     *) echo "build: what is $1?" >&2; exit 2 ;;
 esac; done
@@ -47,6 +49,7 @@ mkdir -p "$pkg/mac"
 find "$out/ports" \( -name '*_tests.blood' -o -name package.blood -o -name 'seam*.blood' -o -name '*_seam.blood' \) -exec rm {} +
 python3 "$here/gather.py" "$out/ports/blood" "$pkg"
 cp "$here"/*.blood "$pkg/mac/"
+for w in $with; do cp "$w"/*.blood "$pkg/mac/"; done
 if [ -n "$edit" ]; then
     cp "$pkg/$file" "$out/before"; sed "$edit" "$out/before" > "$pkg/$file"
     ! cmp -s "$out/before" "$pkg/$file" || { echo "build: the edit changed nothing" >&2; exit 1; }
@@ -56,7 +59,7 @@ printf 'Package {\n    name: "vulti_mac"\n    version: "0.1.0"\n    caps: [.Rand
 echo "namespace vulti_mac" > "$pkg/vulti_mac.blood"
 (cd "$pkg" && blood check && blood build vulti_mac --release --emit staticlib ${target:+--target $target} \
     --rt-prefix vulti_blood --emit-header "$out/vulti_blood_raw.h" -o "$out/libvulti_blood.a")
-cat "$here"/schema/*.toml > "$out/mac.toml"
+cat "$here"/schema/*.toml $(for w in $with; do echo "$w"/*.toml; done) > "$out/mac.toml"
 "$root/bindgen/vbgen" c "$out/mac.toml" -o "$out" > /dev/null
 "$root/bindgen/vbgen" check "$out/mac.toml" "$out/vb_mac.h"
 python3 "$here/dispatch.py" "$out/vb_mac.h" > "$out/dispatch.h"

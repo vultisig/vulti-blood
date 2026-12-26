@@ -79,7 +79,7 @@ whole_by_hand = set(re.findall(r"^public final class (\w+)", hand, re.M))
 for c, body in re.findall(r"^(?:extension|public final class) (\w+)[^\n]*\{\n(.*?)^\}", bare(hand), re.M | re.S):
     if c in CLASSES:
         by_hand |= {(c, n): (p, t, r) for n, p, t, r in functions_of(body, "    public (?:static )?func ")}
-        by_hand |= {(c, "init"): (split(one(p)), bool(t), c) for p, t in re.findall(r"^    public convenience init\(([^{]*?)\)\s*(throws)?\s*\{", body, re.M)}
+        by_hand |= {(c, "init"): (split(one(p)), bool(t), c) for p, t in re.findall(r"^    public (?:convenience )?init\(([^{]*?)\)\s*(throws)?\s*\{", body, re.M)}
 out, lacking, used, done = [], [], set(), []
 
 # ---------------------------------------------------------------- types
@@ -96,7 +96,7 @@ for n, f in cr.items():
         out.append(struct(n, f))
         if n in holds and n in br:
             want = [(g, "UInt64" if k in CLASSES else k) for g, k, _ in f]
-            if [b[:2] for b in br[n]] != want: die(f"{n} differs: {br[n]} / {want}")
+            if sorted(b[:2] for b in br[n]) != sorted(want): die(f"{n} differs: {br[n]} / {want}")
             args = ", ".join(f"{g}: " + (f"{k}(number: v.{g})" if k in CLASSES else f"v.{g}") for g, k, _ in f)
             out.append(f"private func made(_ v: VBMac.{n}) -> {n} {{ {n}({args}) }}")
     else:

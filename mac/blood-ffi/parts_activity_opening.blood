@@ -1,0 +1,6 @@
+// opening.blood's words for blood/vault's errors, for the other files. No logic.
+//
+// EXPERIMENT. Nothing ships.
+namespace mac.opening
+
+pub fn refusal(e: vault.Error, mut out: [u8]) -> i32 { failed(e, mut out) }

@@ -1,0 +1,902 @@
+// vulti-ffi's `QuickStore` and `QuickKeyMemo` (lib.rs, "quick tier"), and its
+// functions that look in entries, over blood/quick. How the device's key is
+// asked is in slots.blood.
+//
+// Five kinds of object:
+//  - `quick.Store`, a `QuickStore`: tags and ciphertext, no secret;
+//  - `Memo`, a `QuickKeyMemo`: SECRET, the key's answers;
+//  - `Rebuild` and `Save`, a rebuild and a save between their two halves: SECRET,
+//    what was handed over, so that it is handed over once. The second half takes
+//    it out and wipes it: done twice, it does nothing and says NONE.
+//
+// A get, a find and `passkeys` keep nothing between their halves.
+//
+// What a first half makes to learn the points is thrown away, and is not readable
+// after: a get's store is empty, a save's login is blank, and a rebuild's slots are
+// sealed under random bytes that are wiped, where the memo has no answer.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.quick
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const OK: u8 = 0
+const MALFORMED: u8 = 1
+const POINT: u64 = 33
+const LONG: u64 = 65
+/// The most random bytes one rebuild may take: 6.5 million decoys. The Rust goes on till there is no memory.
+const MOST: u64 = 2147483647
+
+pub layer List: vault.sites.Psl {
+    fn domain(name: str) -> Option<str> { mac.wire.domain(name) }
+}
+
+fn entries_of(frame: [u8]) -> Option<Vec<vault.entry.Entry>> {
+    let i = mac.wire.In.new(frame)
+    let all = i.entries()?
+    if i.done() { return .Some(all) }
+    mac.wire.wipe_all(mut all)
+    .None
+}
+
+fn texts_of(frame: [u8]) -> Option<Vec<str>> {
+    let i = mac.wire.In.new(frame)
+    let all = i.texts()?
+    if i.done() { .Some(all) } else { .None }
+}
+
+fn blobs_of(frame: [u8]) -> Option<Vec<Vec<u8>>> {
+    let i = mac.wire.In.new(frame)
+    let n = i.count(4)?
+    let all: Vec<Vec<u8>> = Vec.with_capacity(n)
+    for _ in 0..n { all.push(i.bytes()?) }
+    if i.done() { .Some(all) } else { .None }
+}
+
+/// `Credential`. What was read before a frame turns out bad is wiped.
+fn credential_of(frame: [u8]) -> Option<quick.Credential> {
+    let i = mac.wire.In.new(frame)
+    let c = quick.Credential {}
+    if credential_into(mut i, mut c).is_some() && i.done() { return .Some(c) }
+    c.wipe()
+    .None
+}
+
+fn credential_into(mut i: mac.wire.In, mut c: quick.Credential) -> Option<()> {
+    c.username = i.text()?
+    c.password = i.text()?
+    if i.flag()? { c.totp = .Some(i.totp()?) }
+    c.notes = i.text()?
+    if i.flag()? { c.passkey = .Some(i.passkey()?) }
+    c.recent = i.flag()?
+    c.home = i.text()?
+    .Some(())
+}
+
+// ------------------------------------------------------------ what is found
+
+fn room_of_totp(t: Option<vault.entry.Totp>) -> u64 {
+    match t { .Some(x) => 32 + x.secret.len() + x.issuer.len() + x.account.len(), .None => 1 }
+}
+
+fn put_some_totp(mut b: std.bytes.Bytes, t: Option<vault.entry.Totp>) {
+    mac.wire.put_flag(mut b, t.is_some())
+    if t is .Some(x) { mac.wire.put_totp(mut b, x) }
+}
+
+/// lib.rs `QuickStore::get`: logins only, and no passkey with them. A list, in
+/// a buffer that does not grow.
+fn logins(found: [quick.Credential], mut b: std.bytes.Bytes) {
+    let n: u32 = 0
+    let room: u64 = 5
+    for c in found { room = room + 64 + c.username.len() + c.password.len() + c.notes.len() + c.home.len() + room_of_totp(c.totp) }
+    for c in found { if !c.password.is_empty() || c.totp.is_some() { n += 1 } }
+    b = std.bytes.Bytes.with_capacity(room)
+    b.push_byte(OK)
+    b.push_u32_le(n)
+    for c in found {
+        if c.password.is_empty() && c.totp.is_none() { continue }
+        mac.wire.put_text(mut b, c.username)
+        mac.wire.put_text(mut b, c.password)
+        put_some_totp(mut b, c.totp)
+        mac.wire.put_text(mut b, c.notes)
+        mac.wire.put_flag(mut b, false)
+        mac.wire.put_flag(mut b, c.recent)
+        mac.wire.put_text(mut b, c.home)
+    }
+}
+
+fn room_of_found(f: quick.Found) -> u64 {
+    let n: u64 = 96 + f.site.len() + f.username.len() + f.password.len() + f.notes.len() + f.id.len() + room_of_totp(f.totp)
+    if f.file is .Some(s) { n += 4 + s.len() }
+    if f.card is .Some(c) { n += 12 + c.holder.len() + c.number.len() + c.expiry.len() }
+    if f.item is .Some(i) {
+        n += 8 + i.kind.len()
+        i.fields.for_each { k, v => n = n + 8 + k.len() + v.len() }
+    }
+    if f.file_ref is .Some(r) { n += 40 + r.label.len() + r.name.len() + r.mime.len() + r.blob.len() + r.key.len() + r.folder.len() }
+    n
+}
+
+/// lib.rs `found_out`: the marker code of a shared login is its `owner_code`.
+fn put_found(mut b: std.bytes.Bytes, f: quick.Found) {
+    mac.wire.put_text(mut b, f.site)
+    mac.wire.put_text(mut b, f.username)
+    mac.wire.put_text(mut b, f.password)
+    let owner = if f.totp is .Some(t) { t.secret.is_empty() && t.piece == 0 } else { false }
+    if owner { mac.wire.put_flag(mut b, false) } else { put_some_totp(mut b, f.totp) }
+    mac.wire.put_optional(mut b, f.file)
+    mac.wire.put_text(mut b, f.notes)
+    // `shared`: the app sets it.
+    mac.wire.put_flag(mut b, false)
+    mac.wire.put_flag(mut b, f.recent)
+    mac.wire.put_flag(mut b, owner)
+    mac.wire.put_flag(mut b, f.card.is_some())
+    if f.card is .Some(c) {
+        mac.wire.put_text(mut b, c.holder)
+        mac.wire.put_text(mut b, c.number)
+        mac.wire.put_text(mut b, c.expiry)
+    }
+    mac.wire.put_flag(mut b, f.item.is_some())
+    if f.item is .Some(i) {
+        mac.wire.put_text(mut b, i.kind)
+        b.push_u32_le(i.fields.len().to_u32())
+        i.fields.for_each { k, v =>
+            mac.wire.put_text(mut b, k)
+            mac.wire.put_text(mut b, v)
+        }
+    }
+    mac.wire.put_text(mut b, f.id)
+    mac.wire.put_flag(mut b, f.file_ref.is_some())
+    if f.file_ref is .Some(r) {
+        mac.wire.put_text(mut b, r.label)
+        mac.wire.put_text(mut b, r.name)
+        mac.wire.put_text(mut b, r.mime)
+        b.push_u64_le(r.size)
+        mac.wire.put_text(mut b, r.blob)
+        mac.wire.put_text(mut b, r.key)
+        mac.wire.put_text(mut b, r.folder)
+    }
+}
+
+fn all_found(found: [quick.Found], mut b: std.bytes.Bytes) {
+    let room: u64 = 5
+    for f in found { room = room + room_of_found(f) }
+    b = std.bytes.Bytes.with_capacity(room)
+    b.push_byte(OK)
+    b.push_u32_le(found.len().to_u32())
+    for f in found { put_found(mut b, f) }
+}
+
+/// `quick_find_in_entries_ranked`: no key is asked. SECRET.
+@export("vb_mac_quick_find_in_entries_ranked")
+pub fn vb_mac_quick_find_in_entries_ranked(entries: [u8], recent: [u8], query: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { List } { find_in_entries_(entries, recent, query, mut out) }
+}
+
+@inline(never)
+fn find_in_entries_(entries: [u8], recent: [u8], query: [u8], mut out: [u8]) -> i32 needs { vault.sites.Psl } {
+    let (.Some(marked), .Some(q)) = (texts_of(recent), mac.slots.text(query)) else { return NONE }
+    let .Some(all) = entries_of(entries) else { return NONE }
+    defer mac.wire.wipe_all(mut all)
+    match move try quick.find_in_entries_ranked(all, marked, q) {
+        .Err(e) => mac.slots.failed_without(e, mut out),
+        .Ok(got) => {
+            let found = move got
+            defer quick.wipe_found(mut found)
+            let b = std.bytes.Bytes.new()
+            defer b.zeroize()
+            all_found(found, mut b)
+            mac.wire.put(b, mut out)
+        },
+    }
+}
+
+/// `changed_since`: device.rs's, whose port has a type of its own for an entry.
+@export("vb_mac_changed_since")
+pub fn vb_mac_changed_since(entries: [u8], seen: u64, mine: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    changed_since_(entries, seen, mine, mut out)
+}
+
+@inline(never)
+fn changed_since_(entries: [u8], seen: u64, mine: [u8], mut out: [u8]) -> i32 {
+    let .Some(ids) = texts_of(mine) else { return NONE }
+    let .Some(all) = entries_of(entries) else { return NONE }
+    defer mac.wire.wipe_all(mut all)
+    let own: std.BTreeMap<str, bool> = std.BTreeMap.new()
+    for id in ids { own.insert(id.clone(), true) }
+    let n: u32 = 0
+    for e in all { if !e.deleted && e.retired_at == 0 && e.updated_at > seen && own.get_cloned(e.id).is_none() { n += 1 } }
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(n)
+    mac.wire.put(b, mut out)
+}
+
+// -------------------------------------------------------------- the store
+
+fn hold_store(move s: quick.Store, mut out: [u8]) -> i32 { mac.held.hold<quick.Store>(move s, |move s| { let _ = move s }, mut out) }
+
+@export("vb_mac_quick_store_new")
+pub fn vb_mac_quick_store_new(mut out: [u8]) -> i32 {
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    hold_store(quick.Store.new(), mut out)
+}
+
+@export("vb_mac_quick_store_from_bytes")
+pub fn vb_mac_quick_store_from_bytes(blob: [u8], mut out: [u8]) -> i32 {
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    match move try quick.Store.from_json(blob) {
+        .Ok(s) => hold_store(move s, mut out),
+        .Err(_) => mac.key.refused(MALFORMED, mac.key.BAD_JSON, mut out),
+    }
+}
+
+@export("vb_mac_quick_store_to_bytes")
+pub fn vb_mac_quick_store_to_bytes(h: u64, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    let there = std.hot.try_with_box<quick.Store, bool>(h, |s| {
+        // `json_room` counts six bytes for each of a text, which here are hex digits.
+        b = std.bytes.Bytes.with_capacity(64 + s.json_room() / 5)
+        s.write_json(mut b)
+        true
+    })
+    if there.is_none() { mac.held.CLOSED } else { mac.slots.good(b, mut out) }
+}
+
+/// What asks the store: one point each, but `Files` for a query with nothing in it.
+@derive(Copy) enum What { Get, Find, Files, Passkeys }
+
+/// The frame of what is found, u8 0 and a list. SECRET.
+fn looked(s: quick.Store, what: What, query: str, allow: [Vec<u8>], mut b: std.bytes.Bytes) needs { quick.DeviceKey, vault.sites.Psl } fails { quick.Error } {
+    match what {
+        .Get => {
+            let found: Vec<quick.Credential> = s.get(query)? ?? []
+            logins(found, mut b)
+            quick.wipe_creds(mut found)
+        },
+        .Passkeys => {
+            let found = s.passkeys(query, allow)?
+            let room: u64 = 5
+            for p in found { room = room + mac.passkeys.room_of(p) }
+            b = std.bytes.Bytes.with_capacity(room)
+            b.push_byte(OK)
+            b.push_u32_le(found.len().to_u32())
+            for p in found { mac.passkeys.put_passkey(mut b, p) }
+            for p in mut found { passkey.wipe(mut p) }
+        },
+        _ => {
+            let found = if what is .Find { s.find(query)? } else { s.find_with_files(query)? }
+            all_found(found, mut b)
+            quick.wipe_found(mut found)
+        },
+    }
+}
+
+/// The points of a call that only reads. No store is needed: what is in one changes no point.
+fn look_begin(what: What, query: [u8], mut out: [u8]) -> i32 {
+    let .Some(q) = mac.slots.text(query) else { return NONE }
+    let state = mac.slots.asking()
+    let b = std.bytes.Bytes.new()
+    let e: Option<quick.Error> = provide { mac.slots.Asking(state), List } {
+        try { looked(quick.Store.new(), what, q, [], mut b)?; .None } catch { e => .Some(e) }
+    }
+    let points = mac.slots.all_asked(move state)
+    if e is .Some(x) { return mac.slots.failed_without(x, mut out) }
+    mac.slots.put_points(points, mut out)
+}
+
+@inline(never)
+fn look_finish(h: u64, what: What, query: [u8], allow: [Vec<u8>], answers: [u8], mut out: [u8]) -> i32 {
+    let .Some(q) = mac.slots.text(query) else { return NONE }
+    let .Some(a) = mac.slots.Answers.read(answers) else { return NONE }
+    defer a.wipe()
+    let state = mac.slots.first_turn()
+    let b = std.bytes.Bytes.new()
+    defer b.zeroize()
+    let e: Option<Option<quick.Error>> = provide { mac.slots.Told(a.good, state), List } {
+        std.hot.try_with_box<quick.Store, Option<quick.Error>>(h, |s| try { looked(s, what, q, allow, mut b)?; .None } catch { e => .Some(e) })
+    }
+    mac.slots.last_turn(move state)
+    match e {
+        .None => mac.held.CLOSED,
+        .Some(.Some(x)) => mac.slots.failed(x, a, mut out),
+        .Some(.None) => mac.wire.put(b, mut out),
+    }
+}
+
+@export("vb_mac_quick_store_get_begin")
+pub fn vb_mac_quick_store_get_begin(host: [u8], mut out: [u8]) -> i32 { look_begin(.Get, host, mut out) }
+
+@export("vb_mac_quick_store_get_finish")
+pub fn vb_mac_quick_store_get_finish(h: u64, host: [u8], answers: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    look_finish(h, .Get, host, [], answers, mut out)
+}
+
+@export("vb_mac_quick_store_find_begin")
+pub fn vb_mac_quick_store_find_begin(query: [u8], mut out: [u8]) -> i32 { look_begin(.Find, query, mut out) }
+
+@export("vb_mac_quick_store_find_finish")
+pub fn vb_mac_quick_store_find_finish(h: u64, query: [u8], answers: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    look_finish(h, .Find, query, [], answers, mut out)
+}
+
+@export("vb_mac_quick_store_find_with_files_begin")
+pub fn vb_mac_quick_store_find_with_files_begin(query: [u8], mut out: [u8]) -> i32 { look_begin(.Files, query, mut out) }
+
+@export("vb_mac_quick_store_find_with_files_finish")
+pub fn vb_mac_quick_store_find_with_files_finish(h: u64, query: [u8], answers: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    look_finish(h, .Files, query, [], answers, mut out)
+}
+
+@export("vb_mac_quick_store_passkeys_begin")
+pub fn vb_mac_quick_store_passkeys_begin(rp_id: [u8], mut out: [u8]) -> i32 { look_begin(.Passkeys, rp_id, mut out) }
+
+/// SECRET: whole passkeys.
+@export("vb_mac_quick_store_passkeys_finish")
+pub fn vb_mac_quick_store_passkeys_finish(h: u64, rp_id: [u8], allow: [u8], answers: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    let .Some(ids) = blobs_of(allow) else { return NONE }
+    look_finish(h, .Passkeys, rp_id, ids, answers, mut out)
+}
+
+// ------------------------------------------------------- a save in the store
+
+struct Saved {
+    store: u64
+    host: str
+    /// `upsert_edit`'s; `.None`: an `upsert`.
+    was: Option<str>
+    credential: quick.Credential
+}
+
+/// `upsert` and `upsert_edit` between their halves. SECRET, till the second.
+pub struct Save { points: Vec<u8>, done: bool, what: Saved }
+
+pub fn Save.release(move s: Save) {
+    let s = move s
+    s.what.credential.wipe()
+}
+
+/// What it holds, once. Copied, and wiped where it lay: a short text that is moved stays behind.
+fn Save.take(mut s: Save) -> Option<Saved> {
+    if s.done { return .None }
+    s.done = true
+    let copy = Saved { store: s.what.store, host: s.what.host.clone(), was: s.what.was.clone(), credential: s.what.credential.clone() }
+    s.what.credential.wipe()
+    .Some(move copy)
+}
+
+fn put_in(mut s: quick.Store, host: str, was: Option<str>, move c: quick.Credential, mut rng: quick.Rng) needs { quick.DeviceKey, vault.sites.Psl } fails { quick.Error } {
+    match was {
+        .Some(name) => s.upsert_edit(host, name, move c, mut rng)?,
+        .None => s.upsert(host, move c, mut rng)?,
+    }
+}
+
+/// What the points depend on of a login, and nothing else of it.
+fn blank_of(c: quick.Credential) -> quick.Credential {
+    let b = quick.Credential {}
+    if !c.password.is_empty() { b.password = "-" }
+    if c.totp is .Some(t) {
+        b.totp = .Some(vault.entry.Totp { secret: "", issuer: "", account: "", digits: t.digits, period: t.period, algorithm: t.algorithm, piece: t.piece, alone: t.alone, fixed: t.fixed })
+    }
+    if c.passkey is .Some(p) {
+        b.passkey = .Some(vault.entry.Passkey { rp_id: p.rp_id.clone(), credential_id: [], user_handle: [], user_name: "", user_display_name: "", private_key: [], created_at: 0 })
+    }
+    b
+}
+
+@inline(never)
+fn save_begin(h: u64, host: [u8], was: Option<str>, credential: [u8], mut out: [u8]) -> i32 {
+    let .Some(site) = mac.slots.text(host) else { return NONE }
+    let .Some(c) = credential_of(credential) else { return NONE }
+    let points: Vec<u8> = []
+    let e: Option<quick.Error> = .None
+    let there = std.hot.try_with_box<quick.Store, bool>(h, |_| true).is_some()
+    if there && out.len() >= mac.held.MADE {
+        let state = mac.slots.asking()
+        let zeros: [u8; 48] = [0; 48]
+        let rng = quick.Rng.of(zeros)
+        let empty = quick.Store.new()
+        e = provide { mac.slots.Asking(state), List } { try { put_in(mut empty, site, was, move blank_of(c), mut rng)?; .None } catch { e => .Some(e) } }
+        points = mac.slots.all_asked(move state)
+    }
+    if !there || out.len() < mac.held.MADE || e.is_some() {
+        c.wipe()
+        if !there { return mac.held.CLOSED }
+        return if e is .Some(x) { mac.slots.failed_without(x, mut out) } else { TOO_SMALL }
+    }
+    mac.held.hold<Save>(move Save { points: move points, done: false, what: Saved { store: h, host: move site, was: was.clone(), credential: move c } }, |move s| s.release(), mut out)
+}
+
+/// `upsert` as far as the device's key: a new `Save`.
+@export("vb_mac_quick_store_upsert_begin")
+pub fn vb_mac_quick_store_upsert_begin(h: u64, host: [u8], credential: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    save_begin(h, host, .None, credential, mut out)
+}
+
+@export("vb_mac_quick_store_upsert_edit_begin")
+pub fn vb_mac_quick_store_upsert_edit_begin(h: u64, host: [u8], was_username: [u8], credential: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    let .Some(was) = mac.slots.text(was_username) else { return NONE }
+    save_begin(h, host, .Some(was), credential, mut out)
+}
+
+@export("vb_mac_quick_save_points")
+pub fn vb_mac_quick_save_points(h: u64, mut out: [u8]) -> i32 {
+    match std.hot.try_with_box<Save, Vec<u8>>(h, |s| s.points.clone()) { .Some(p) => mac.slots.put_points(p, mut out), .None => mac.held.CLOSED }
+}
+
+/// The rest of it: u8 0 and u8 1. When the key refused the second time it was
+/// asked, the site's slot is written and the name's is not, as in the Rust.
+@export("vb_mac_quick_save_finish")
+pub fn vb_mac_quick_save_finish(h: u64, answers: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { save_finish_(h, answers, mut out) }
+}
+
+@inline(never)
+fn save_finish_(h: u64, answers: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    let .Some(a) = mac.slots.Answers.read(answers) else { return NONE }
+    defer a.wipe()
+    if out.len() < a.room() { return TOO_SMALL }
+    let taken = std.hot.try_with_box_mut<Save, (u64, Option<Saved>)>(h, |mut s| (s.points.len() / POINT, s.take()))
+    let .Some((asked, body)) = move taken else { return mac.held.CLOSED }
+    let .Some(it) = move body else { return NONE }
+    let Saved { store, host, was, credential } = move it
+    // A nonce for each slot that is written, which is one for each answer.
+    let nonces: [u8; 48] = [0; 48]
+    let n = 24 * std.num.min(std.num.min(asked, a.good.len() / 32), 2)
+    let drawn = try { key_shares.fill_bytes(mut nonces[0..n])?; true } catch { _ => false }
+    let mine: Option<quick.Credential> = .Some(move credential)
+    let e: Option<Option<quick.Error>> = .None
+    if drawn {
+        let state = mac.slots.first_turn()
+        e = provide { mac.slots.Told(a.good, state), List } {
+            std.hot.try_with_box_mut<quick.Store, Option<quick.Error>>(store, |mut s| {
+                let rng = quick.Rng.of(nonces[0..n])
+                let c = std.mem.replace(mut mine, .None) ?? quick.Credential {}
+                try { put_in(mut s, host, was, move c, mut rng)?; .None } catch { e => .Some(e) }
+            })
+        }
+        mac.slots.last_turn(move state)
+    }
+    // Still there when the store was not.
+    if move mine is .Some(left) {
+        let left = move left
+        left.wipe()
+    }
+    if !drawn { return NONE }
+    match e {
+        .None => mac.held.CLOSED,
+        .Some(.Some(x)) => mac.slots.failed(x, a, mut out),
+        .Some(.None) => {
+            out[0] = OK
+            out[1] = 1
+            2
+        },
+    }
+}
+
+// --------------------------------------------------------------- the memo
+
+/// `QuickKeyMemo`: SECRET. The points as X9.63 has them (65 bytes each), the
+/// answers in the same order (32 each), and that order by the points' bytes.
+pub struct Memo { points: Vec<u8>, answers: Vec<u8>, order: Vec<u64> }
+
+pub fn Memo.empty() -> Memo { Memo { points: [], answers: [], order: [] } }
+
+pub fn Memo.wipe(mut m: Memo) {
+    m.answers.zeroize()
+    m.points.zeroize()
+    m.order.clear()
+}
+
+pub fn Memo.release(move m: Memo) {
+    let m = move m
+    m.wipe()
+}
+
+fn Memo.len(m: Memo) -> u64 { m.answers.len() / 32 }
+
+fn Memo.sort(mut m: Memo) {
+    let order: Vec<u64> = Vec.with_capacity(m.len())
+    for i in 0..m.len() { order.push(i) }
+    let p: [u8] = m.points
+    order.sort_by { a, b => std.bytes.cmp(p[(LONG * a)..(LONG * a + LONG)], p[(LONG * b)..(LONG * b + LONG)]) }
+    m.order = move order
+}
+
+/// Where the answer to `peer` is: a point compressed, 33 bytes.
+fn Memo.find(m: Memo, peer: [u8]) -> Option<u64> {
+    let lo: u64 = 0
+    let hi = m.order.len()
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        let at = LONG * m.order[mid]
+        if std.bytes.cmp(m.points.view_of()[(at + 1)..(at + POINT)], peer[1..POINT]) == .Less { lo = mid + 1 } else { hi = mid }
+    }
+    // Two points have one x: they differ in y's last bit.
+    while lo < m.order.len() {
+        let i = m.order[lo]
+        let at = LONG * i
+        if !std.bytes.eq(m.points.view_of()[(at + 1)..(at + POINT)], peer[1..POINT]) { return .None }
+        if 2 + (m.points[at + 64] & 1) == peer[0] { return .Some(i) }
+        lo = lo + 1
+    }
+    .None
+}
+
+fn push_all(mut to: Vec<u8>, from: [u8]) { for b in from { to.push(b) } }
+
+/// Room for `n` answers more, so that nothing is left behind by growing.
+fn Memo.with_room(n: u64) -> Memo { Memo { points: Vec.with_capacity(LONG * n), answers: Vec.with_capacity(32 * n), order: [] } }
+
+fn Memo.add(mut m: Memo, point: [u8], answer: [u8]) {
+    push_all(mut m.points, point)
+    push_all(mut m.answers, answer)
+}
+
+fn Memo.add_from(mut m: Memo, other: Memo, i: u64) {
+    m.add(other.points.view_of()[(LONG * i)..(LONG * i + LONG)], other.answers.view_of()[(32 * i)..(32 * i + 32)])
+}
+
+fn Memo.twin(m: Memo) -> Memo {
+    let c = Memo.with_room(m.len())
+    for i in 0..m.len() { c.add_from(m, i) }
+    c.order = m.order.clone()
+    c
+}
+
+fn hold_memo(move m: Memo, mut out: [u8]) -> i32 { mac.held.hold<Memo>(move m, |move m| m.release(), mut out) }
+
+@export("vb_mac_quick_key_memo_new")
+pub fn vb_mac_quick_key_memo_new(mut out: [u8]) -> i32 {
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    hold_memo(Memo.empty(), mut out)
+}
+
+@export("vb_mac_quick_key_memo_count")
+pub fn vb_mac_quick_key_memo_count(h: u64, mut out: [u8]) -> i32 {
+    match std.hot.try_with_box<Memo, u64>(h, |m| m.len()) {
+        .None => mac.held.CLOSED,
+        .Some(n) => {
+            if out.len() < 8 { return TOO_SMALL }
+            std.bytes.store_u64_le_slice(mut out, 0, n)
+            8
+        },
+    }
+}
+
+/// u8 1.
+@export("vb_mac_quick_key_memo_clear")
+pub fn vb_mac_quick_key_memo_clear(h: u64, mut out: [u8]) -> i32 {
+    if out.len() < 1 { return TOO_SMALL }
+    if std.hot.try_with_box_mut<Memo, bool>(h, |mut m| { m.wipe(); true }).is_none() { return mac.held.CLOSED }
+    out[0] = 1
+    1
+}
+
+/// `seal_local` label of a sealed memo.
+const MEMO_LABEL: str = "quick-key-memo"
+
+/// `QuickKeyMemo::seal`: bytes with their length. The answers go in the order of
+/// their points; the Rust's order is its hash map's, another each time.
+@export("vb_mac_quick_key_memo_seal")
+pub fn vb_mac_quick_key_memo_seal(h: u64, unlocked: u64, device_public: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { memo_seal_(h, unlocked, device_public, mut out) }
+}
+
+@inline(never)
+fn memo_seal_(h: u64, unlocked: u64, device_public: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    let plain = std.bytes.Bytes.new()
+    defer plain.zeroize()
+    let there = std.hot.try_with_box<Memo, bool>(h, |m| {
+        plain = std.bytes.Bytes.with_capacity(4 + device_public.len() + m.len() * 97)
+        plain.push_u32_be(device_public.len().to_u32())
+        plain.push_bytes(device_public)
+        for i in m.order {
+            plain.push_bytes(m.points.view_of()[(LONG * i)..(LONG * i + LONG)])
+            plain.push_bytes(m.answers.view_of()[(32 * i)..(32 * i + 32)])
+        }
+        true
+    })
+    if there.is_none() { return mac.held.CLOSED }
+    let short = out.len() < 4 + 40 + plain.len()
+    let sealed = std.hot.try_with_box<mac.session.Unlocked, Option<Vec<u8>>>(unlocked, |u| {
+        if short { return .None }
+        try { .Some(u.session.seal_local(MEMO_LABEL, plain)?) } catch { _ => .None }
+    })
+    match sealed {
+        .None => mac.held.CLOSED,
+        .Some(.None) => if short { TOO_SMALL } else { NONE },
+        .Some(.Some(s)) => {
+            let b = std.bytes.Bytes.with_capacity(4 + s.len())
+            mac.passkeys.put_bytes(mut b, s)
+            mac.wire.put(b, mut out)
+        },
+    }
+}
+
+/// `QuickKeyMemo::open`: a new memo, empty when `sealed` is not this vault's and this key's.
+@export("vb_mac_quick_key_memo_open")
+pub fn vb_mac_quick_key_memo_open(unlocked: u64, device_public: [u8], sealed: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    memo_open_(unlocked, device_public, sealed, mut out)
+}
+
+@inline(never)
+fn memo_open_(unlocked: u64, device_public: [u8], sealed: [u8], mut out: [u8]) -> i32 {
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    let opened = std.hot.try_with_box<mac.session.Unlocked, Option<Vec<u8>>>(unlocked, |u| try { .Some(u.session.open_local(MEMO_LABEL, sealed)?) } catch { _ => .None })
+    match move opened {
+        .None => mac.held.CLOSED,
+        .Some(.None) => hold_memo(Memo.empty(), mut out),
+        .Some(.Some(p)) => {
+            let plain = move p
+            defer plain.zeroize()
+            hold_memo(memo_of(plain, device_public) ?? Memo.empty(), mut out)
+        },
+    }
+}
+
+fn memo_of(plain: [u8], device_public: [u8]) -> Option<Memo> {
+    let r = std.bytes.Reader.new(plain)
+    let n = r.u32_be()?.to_u64()
+    if !std.bytes.eq(r.take(n)?, device_public) || r.remaining() % 97 != 0 { return .None }
+    let count = r.remaining() / 97
+    let m = Memo.with_room(count)
+    let from = 4 + n
+    for i in 0..count { m.add(plain[(from + 97 * i)..(from + 97 * i + LONG)], plain[(from + 97 * i + LONG)..(from + 97 * i + 97)]) }
+    m.sort()
+    .Some(m)
+}
+
+// -------------------------------------------------------------- a rebuild
+
+/// What a rebuild asks as it runs with the memo's answers.
+pub struct Run {
+    memo: Memo
+    /// What stands for an answer that is not known: 32 bytes, in a block of their own that is wiped.
+    other: Vec<u8>
+    /// 33 bytes, 32 bytes and one byte (1: the memo's) for each point.
+    points: Vec<u8>
+    answers: Vec<u8>
+    known: Vec<bool>
+}
+
+layer Remembered(state: std.sync.Shared<std.sync.Mutex<Run>>): quick.DeviceKey {
+    fn ecdh(peer: [u8], mut to: [u8]) fails { quick.Error } {
+        let z = std.sync.Shared.with_mutex<Run, [u8; 32]>(state, |mut r: Run| -> [u8; 32] {
+            let at = r.memo.find(peer)
+            let z: [u8; 32] = [0; 32]
+            let _ = std.slice.copy_bytes(mut z, r.other)
+            if at is .Some(i) { let _ = std.slice.copy_bytes(mut z, r.memo.answers.view_of()[(32 * i)..(32 * i + 32)]) }
+            push_all(mut r.points, peer)
+            push_all(mut r.answers, z)
+            r.known.push(at.is_some())
+            z
+        })
+        let _ = std.slice.copy_bytes(mut to, z)
+    }
+}
+
+struct Wanted {
+    entries: Vec<vault.entry.Entry>
+    recent: Vec<str>
+    decoys: u64
+    /// How many random bytes it takes.
+    random: u64
+    /// 0: none.
+    memo: u64
+    /// All the points in their order, 33 bytes each; which of them the memo had; and their answers, where it had.
+    points: Vec<u8>
+    known: Vec<bool>
+    answers: Vec<u8>
+    /// Made already, when the memo had all of them.
+    ready: Option<quick.Store>
+}
+
+fn Wanted.wipe(mut w: Wanted) {
+    mac.wire.wipe_all(mut w.entries)
+    w.answers.zeroize()
+}
+
+/// A rebuild between its halves. SECRET, till the second.
+pub struct Rebuild {
+    /// The points to ask, 65 bytes each.
+    ask: Vec<u8>
+    body: Option<Wanted>
+}
+
+pub fn Rebuild.release(move r: Rebuild) {
+    let r = move r
+    if move r.body is .Some(w) {
+        let w = move w
+        w.wipe()
+    }
+}
+
+/// The random bytes of `rebuild_ranked`: a nonce a slot, and a tag and a blob a decoy.
+fn random_of(slots: u64, decoys: u64) -> u64 {
+    if decoys == 0 { return 24 * slots }
+    24 * slots + 328 * ((slots + decoys + 15) / 16 * 16 - slots)
+}
+
+@inline(never)
+fn rebuild_begin(memo: u64, entries: [u8], recent: [u8], decoys: u64, mut out: [u8]) -> i32 needs { key_shares.Vc, vault.sites.Psl } {
+    if decoys > 4294967295 { return NONE }
+    let marked: Vec<str> = if recent.len() == 0 { [] } else { texts_of(recent) ?? { return NONE } }
+    let .Some(all) = entries_of(entries) else { return NONE }
+    let w = Wanted { entries: move all, recent: move marked, decoys, random: 0, memo, points: [], known: [], answers: [], ready: .None }
+    let r = Rebuild { ask: [], body: .None }
+    let n = plan(mut w, mut r.ask, out.len())
+    if n != 0 {
+        w.wipe()
+        return n
+    }
+    r.body = .Some(move w)
+    mac.held.hold<Rebuild>(move r, |move r| r.release(), mut out)
+}
+
+/// Runs the rebuild with what the memo has: the points, and the store when it had all. 0, or why not.
+fn plan(mut w: Wanted, mut ask: Vec<u8>, room: u64) -> i32 needs { key_shares.Vc, vault.sites.Psl } {
+    if room < mac.held.MADE { return TOO_SMALL }
+    let copy = Memo.empty()
+    if w.memo != 0 && std.hot.try_with_box<Memo, bool>(w.memo, |m| { copy = m.twin(); true }).is_none() { return mac.held.CLOSED }
+    let run = Run { memo: move copy, other: std.Vec.zeroed_u8(32), points: [], answers: [], known: [] }
+    let slots = quick.rebuilt_slots(w.entries)
+    w.random = random_of(slots, w.decoys)
+    let random = if w.random > MOST { std.Vec.zeroed_u8(0) } else { std.Vec.zeroed_u8(w.random) }
+    // Nonces, no secret; wiped so that the memory search does not take them for the first draw.
+    defer random.zeroize()
+    let drawn = w.random <= MOST && (try { key_shares.fill_bytes(mut run.other)?; key_shares.fill_bytes(mut random)?; true } catch { _ => false })
+    if !drawn {
+        run.memo.wipe()
+        return NONE
+    }
+    // No more points than slots: these do not grow.
+    run.points = Vec.with_capacity(POINT * slots)
+    run.answers = Vec.with_capacity(32 * slots)
+    let state = std.sync.Shared.new_mutex<Run>(move run)
+    let rng = quick.Rng.of(random)
+    let made: Result<quick.Store, quick.Error> = provide { Remembered(state) } { try quick.Store.rebuild_ranked(w.entries, w.recent, w.decoys, mut rng) }
+    std.sync.Shared.with_mutex<Run, ()>(state, |mut r: Run| {
+        r.memo.wipe()
+        r.other.zeroize()
+        w.points = std.mem.take(mut r.points)
+        w.known = std.mem.take(mut r.known)
+        w.answers = std.mem.take(mut r.answers)
+    })
+    std.sync.Shared.release_mutex<Run>(move state)
+    let missing: u64 = 0
+    for k in w.known { if !k { missing += 1 } }
+    if missing == 0 {
+        if move made is .Ok(s) { w.ready = .Some(move s) }
+        return 0
+    }
+    ask = Vec.with_capacity(LONG * missing)
+    for i in 0..w.known.len() {
+        if w.known[i] { continue }
+        let p: [u8; 65] = [0; 65]
+        if !mac.slots.long(w.points.view_of()[(POINT * i)..(POINT * i + POINT)], mut p) { return NONE }
+        push_all(mut ask, p)
+    }
+    0
+}
+
+/// `rebuild` as far as the device's key: a new `Rebuild`.
+@export("vb_mac_quick_store_rebuild_begin")
+pub fn vb_mac_quick_store_rebuild_begin(entries: [u8], decoys: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System, List } { rebuild_begin(0, entries, [], decoys, mut out) }
+}
+
+@export("vb_mac_quick_store_rebuild_with_begin")
+pub fn vb_mac_quick_store_rebuild_with_begin(memo: u64, entries: [u8], decoys: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    if memo == 0 { return mac.held.CLOSED }
+    provide { key_shares.System, List } { rebuild_begin(memo, entries, [], decoys, mut out) }
+}
+
+@export("vb_mac_quick_store_rebuild_ranked_begin")
+pub fn vb_mac_quick_store_rebuild_ranked_begin(memo: u64, entries: [u8], recent: [u8], decoys: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    if memo == 0 { return mac.held.CLOSED }
+    if recent.len() == 0 { return NONE }
+    provide { key_shares.System, List } { rebuild_begin(memo, entries, recent, decoys, mut out) }
+}
+
+/// Those the memo has no answer to.
+@export("vb_mac_quick_rebuild_points")
+pub fn vb_mac_quick_rebuild_points(h: u64, mut out: [u8]) -> i32 {
+    let .Some(ask) = std.hot.try_with_box<Rebuild, Vec<u8>>(h, |r| r.ask.clone()) else { return mac.held.CLOSED }
+    let n = ask.len() / LONG
+    let b = std.bytes.Bytes.with_capacity(5 + (4 + LONG) * n)
+    b.push_byte(OK)
+    b.push_u32_le(n.to_u32())
+    for i in 0..n {
+        b.push_u32_le(65)
+        b.push_bytes(ask.view_of()[(LONG * i)..(LONG * i + LONG)])
+    }
+    mac.wire.put(b, mut out)
+}
+
+/// The rest of it: a new `QuickStore`, and the memo as the Rust leaves it. After
+/// a whole rebuild it holds the answers of the store's sites and no others; when
+/// the key refused, all it had and the answers till then.
+@export("vb_mac_quick_rebuild_finish")
+pub fn vb_mac_quick_rebuild_finish(h: u64, answers: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System, List } { rebuild_finish_(h, answers, mut out) }
+}
+
+@inline(never)
+fn rebuild_finish_(h: u64, answers: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc, vault.sites.Psl } {
+    let .Some(a) = mac.slots.Answers.read(answers) else { return NONE }
+    defer a.wipe()
+    if out.len() < a.room() { return TOO_SMALL }
+    let taken = std.hot.try_with_box_mut<Rebuild, (Vec<u8>, Option<Wanted>)>(h, |mut r| (r.ask.clone(), std.mem.replace(mut r.body, .None)))
+    let .Some((ask, body)) = move taken else { return mac.held.CLOSED }
+    let .Some(it) = move body else { return NONE }
+    let w = move it
+    defer w.wipe()
+    let missing = ask.len() / LONG
+    let got = std.num.min(a.good.len() / 32, missing)
+    // The answers to where they are asked.
+    let next: u64 = 0
+    for i in 0..w.known.len() {
+        if w.known[i] { continue }
+        if next < got { let _ = std.slice.copy_bytes(mut w.answers[(32 * i)..(32 * i + 32)], a.good.view_of()[(32 * next)..(32 * next + 32)]) }
+        next += 1
+    }
+    let store: Option<quick.Store> = .None
+    if got == missing {
+        store = made_of(mut w)
+        if store.is_none() { return NONE }
+    }
+    if w.memo != 0 && std.hot.try_with_box_mut<Memo, bool>(w.memo, |mut m| { remember(mut m, w, ask, a.good, got, missing); true }).is_none() { return mac.held.CLOSED }
+    match move store { .Some(s) => hold_store(move s, mut out), .None => a.ended(mut out) }
+}
+
+fn made_of(mut w: Wanted) -> Option<quick.Store> needs { key_shares.Vc, vault.sites.Psl } {
+    if w.ready.is_some() { return std.mem.replace(mut w.ready, .None) }
+    let random = std.Vec.zeroed_u8(w.random)
+    defer random.zeroize()
+    if (try key_shares.fill_bytes(mut random)) is .Err(_) { return .None }
+    let state = mac.slots.first_turn()
+    let rng = quick.Rng.of(random)
+    let made = provide { mac.slots.Told(w.answers, state) } { try quick.Store.rebuild_ranked(w.entries, w.recent, w.decoys, mut rng) }
+    mac.slots.last_turn(move state)
+    match move made { .Ok(s) => .Some(move s), .Err(_) => .None }
+}
+
+/// `Memoized` puts each answer in the memo as it comes; a rebuild that got to its end then keeps those it asked for.
+fn remember(mut m: Memo, w: Wanted, ask: [u8], good: [u8], got: u64, missing: u64) {
+    let new = Memo.with_room(m.len() + got)
+    if got < missing {
+        for i in 0..m.len() { new.add_from(m, i) }
+    } else {
+        // What the memo had when it was asked, and has still: it may have been cleared since.
+        for i in 0..w.known.len() { if w.known[i] { if m.find(w.points.view_of()[(POINT * i)..(POINT * i + POINT)]) is .Some(at) { new.add_from(m, at) } } }
+    }
+    let next: u64 = 0
+    for i in 0..w.known.len() {
+        if w.known[i] || next >= got { continue }
+        // One that another rebuild brought meanwhile is there already.
+        let there = m.find(w.points.view_of()[(POINT * i)..(POINT * i + POINT)])
+        if there.is_none() { new.add(ask[(LONG * next)..(LONG * next + LONG)], good[(32 * next)..(32 * next + 32)]) }
+        else if got == missing { new.add_from(m, there ?? 0) }
+        next += 1
+    }
+    new.sort()
+    m.wipe()
+    m = move new
+}

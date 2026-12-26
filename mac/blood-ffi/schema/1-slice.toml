@@ -65,10 +65,6 @@ fields = [
   { name = "replaced_at", type = "optional<u64>", doc = "`passwordHistory.first?.replacedAt`." },
 ]
 
-[types.BreachRange]
-kind = "record"
-fields = [{ name = "prefix", type = "string" }, { name = "reply", type = "string" }]
-
 [types.LoginHealth]
 kind = "record"
 fields = [
@@ -152,7 +148,7 @@ name = "password_health"
 params = [
   { name = "entries", type = "list<HealthEntry>" },
   { name = "now", type = "u64" },
-  { name = "ranges", type = "list<BreachRange>" },
+  { name = "ranges", type = "map<string, string>" },
   { name = "usage", type = "list<string>", doc = "Each `UsageRecord.notes`." },
 ]
 result = "PasswordHealth"

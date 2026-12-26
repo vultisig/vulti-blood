@@ -1,0 +1,9 @@
+# As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
+passkey_create|mac/passkeys.blood|s/passkey.create(rp, user_handle, name, shown, now)/passkey.create(rp, user_handle, name, name, now)/
+passkey_create|mac/passkeys.blood|s/.BadPasskey => mac.key.refused(MALFORMED, "invalid passkey request"/.BadPasskey => mac.key.refused(MALFORMED, "sealed data is malformed"/
+passkey_register|mac/passkeys.blood|s/put_bytes(mut b, r.public_key_spki)/put_bytes(mut b, r.public_key_cose)/
+passkey_assert|mac/passkeys.blood|s/put_bytes(mut b, a.user_handle)/put_bytes(mut b, a.credential_id)/
+passkey_assert|mac/passkeys.blood|s/.Malformed => mac.key.refused(MALFORMED, "sealed data is malformed"/.Malformed => mac.key.refused(MALFORMED, "invalid passkey request"/
+passkey_folds|mac/passkeys.blood|s/while to > 0 \&\& t.byte(to - 1) == '.'/while false \&\& t.byte(to - 1) == '.'/
+passkey_folds|mac/passkeys.blood|s/let domain = mac.wire.domain(name) ?? ""/let domain = ""/
+passkey_identities|mac/passkeys.blood|s/        mac.wire.put_text(mut b, i.user_name)/        mac.wire.put_text(mut b, i.rp_id)/

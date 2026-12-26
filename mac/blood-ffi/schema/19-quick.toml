@@ -1,0 +1,218 @@
+# The quick store (quick_calls.blood). `store` is the number of a `QuickStore`, which holds no secret; `memo` that of a
+# `QuickKeyMemo`, which holds the device key's answers; `save` and `rebuild` those of a call between its two halves.
+# Whatever asks the device's key: `_begin`, then the points of it to the key (`KeyAnswers` says how), then `_finish`.
+
+[types.Credential]
+kind = "record"
+doc = "Holds a password, a code's secret and a passkey's private key."
+fields = [
+  { name = "username", type = "string" }, { name = "password", type = "string" }, { name = "totp", type = "optional<Totp>" },
+  { name = "notes", type = "string" }, { name = "passkey", type = "optional<Passkey>" }, { name = "recent", type = "bool" },
+  { name = "home", type = "string" },
+]
+
+[types.FoundCard]
+kind = "record"
+fields = [{ name = "holder", type = "string" }, { name = "number", type = "string" }, { name = "expiry", type = "string" }]
+
+[types.FoundItem]
+kind = "record"
+fields = [{ name = "kind", type = "string" }, { name = "fields", type = "map<string, string>" }]
+
+[types.FoundLogin]
+kind = "record"
+doc = "Holds secrets. `shared` is always false: the app sets it."
+fields = [
+  { name = "site", type = "string" }, { name = "username", type = "string" }, { name = "password", type = "string" },
+  { name = "totp", type = "optional<Totp>" }, { name = "file", type = "optional<string>" }, { name = "notes", type = "string" },
+  { name = "shared", type = "bool" }, { name = "recent", type = "bool" }, { name = "owner_code", type = "bool" },
+  { name = "card", type = "optional<FoundCard>" }, { name = "item", type = "optional<FoundItem>" }, { name = "id", type = "string" },
+  { name = "file_ref", type = "optional<FileRef>" },
+]
+
+[[functions]]
+name = "quick_find_in_entries_ranked"
+doc = "SECRET."
+params = [{ name = "entries", type = "list<Entry>" }, { name = "recent", type = "list<string>" }, { name = "query", type = "string" }]
+result = "list<FoundLogin>"
+throws = "MacError"
+
+[[functions]]
+name = "changed_since"
+params = [{ name = "entries", type = "list<Entry>" }, { name = "seen", type = "u64" }, { name = "mine", type = "list<string>" }]
+result = "u32"
+
+[[functions]]
+name = "quick_store_new"
+doc = "The number of a new `QuickStore`: end it with `objectEnd`."
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "quick_store_from_bytes"
+doc = "The number of a new `QuickStore`: end it with `objectEnd`."
+params = [{ name = "bytes", type = "bytes", c_name = "blob" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "quick_store_to_bytes"
+params = [{ name = "store", type = "u64" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "quick_store_get_begin"
+doc = "The points (X9.63) to ask the device's key for: one."
+params = [{ name = "host", type = "string" }]
+result = "list<bytes>"
+throws = "MacError"
+
+[[functions]]
+name = "quick_store_get_finish"
+doc = "SECRET."
+params = [{ name = "store", type = "u64" }, { name = "host", type = "string" }, { name = "key", type = "KeyAnswers", c_name = "answers" }]
+result = "list<Credential>"
+throws = "MacError"
+
+[[functions]]
+name = "quick_store_find_begin"
+doc = "The points (X9.63) to ask the device's key for: one."
+params = [{ name = "query", type = "string" }]
+result = "list<bytes>"
+throws = "MacError"
+
+[[functions]]
+name = "quick_store_find_finish"
+doc = "SECRET."
+params = [{ name = "store", type = "u64" }, { name = "query", type = "string" }, { name = "key", type = "KeyAnswers", c_name = "answers" }]
+result = "list<FoundLogin>"
+throws = "MacError"
+
+[[functions]]
+name = "quick_store_find_with_files_begin"
+doc = "The points (X9.63) to ask the device's key for: one, or none for an empty query."
+params = [{ name = "query", type = "string" }]
+result = "list<bytes>"
+throws = "MacError"
+
+[[functions]]
+name = "quick_store_find_with_files_finish"
+doc = "SECRET."
+params = [{ name = "store", type = "u64" }, { name = "query", type = "string" }, { name = "key", type = "KeyAnswers", c_name = "answers" }]
+result = "list<FoundLogin>"
+throws = "MacError"
+
+[[functions]]
+name = "quick_store_passkeys_begin"
+doc = "The points (X9.63) to ask the device's key for: one."
+params = [{ name = "rp_id", type = "string" }]
+result = "list<bytes>"
+throws = "MacError"
+
+[[functions]]
+name = "quick_store_passkeys_finish"
+doc = "SECRET."
+params = [
+  { name = "store", type = "u64" }, { name = "rp_id", type = "string" }, { name = "allow", type = "list<bytes>" },
+  { name = "key", type = "KeyAnswers", c_name = "answers" },
+]
+result = "list<Passkey>"
+throws = "MacError"
+
+[[functions]]
+name = "quick_store_upsert_begin"
+doc = "The number of a new save: end it with `objectEnd`. The store is not changed yet."
+params = [{ name = "store", type = "u64" }, { name = "host", type = "string" }, { name = "credential", type = "Credential" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "quick_store_upsert_edit_begin"
+doc = "The number of a new save: end it with `objectEnd`. The store is not changed yet."
+params = [
+  { name = "store", type = "u64" }, { name = "host", type = "string" }, { name = "was_username", type = "string" },
+  { name = "credential", type = "Credential" },
+]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "quick_save_points"
+doc = "The points (X9.63) to ask the device's key for: two that are the same, or one."
+params = [{ name = "save", type = "u64" }]
+result = "list<bytes>"
+throws = "MacError"
+
+[[functions]]
+name = "quick_save_finish"
+doc = "Changes the store. Once for each save. Throws also after it has changed the store, when the key refused the second time."
+params = [{ name = "save", type = "u64" }, { name = "key", type = "KeyAnswers", c_name = "answers" }]
+result = "bool"
+throws = "MacError"
+
+[[functions]]
+name = "quick_store_rebuild_begin"
+doc = "The number of a new rebuild: end it with `objectEnd`."
+params = [{ name = "entries", type = "list<Entry>" }, { name = "decoys", type = "u32" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "quick_store_rebuild_with_begin"
+doc = "The number of a new rebuild: end it with `objectEnd`."
+params = [{ name = "memo", type = "u64" }, { name = "entries", type = "list<Entry>" }, { name = "decoys", type = "u32" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "quick_store_rebuild_ranked_begin"
+doc = "The number of a new rebuild: end it with `objectEnd`."
+params = [
+  { name = "memo", type = "u64" }, { name = "entries", type = "list<Entry>" }, { name = "recent", type = "list<string>" },
+  { name = "decoys", type = "u32" },
+]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "quick_rebuild_points"
+doc = "The points (X9.63) to ask the device's key for: one for each site the memo has no answer for."
+params = [{ name = "rebuild", type = "u64" }]
+result = "list<bytes>"
+throws = "MacError"
+
+[[functions]]
+name = "quick_rebuild_finish"
+doc = "The number of a new `QuickStore`: end it with `objectEnd`. Once for each rebuild. The memo has the key's answers after it, also when it throws."
+params = [{ name = "rebuild", type = "u64" }, { name = "key", type = "KeyAnswers", c_name = "answers" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "quick_key_memo_new"
+doc = "The number of a new `QuickKeyMemo`: end it with `objectEnd`."
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "quick_key_memo_open"
+doc = "The number of a new `QuickKeyMemo`: end it with `objectEnd`."
+params = [{ name = "unlocked", type = "u64" }, { name = "device_public", type = "bytes" }, { name = "sealed", type = "bytes" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "quick_key_memo_seal"
+params = [{ name = "memo", type = "u64" }, { name = "unlocked", type = "u64" }, { name = "device_public", type = "bytes" }]
+result = "bytes"
+
+[[functions]]
+name = "quick_key_memo_clear"
+params = [{ name = "memo", type = "u64" }]
+result = "bool"
+
+[[functions]]
+name = "quick_key_memo_count"
+params = [{ name = "memo", type = "u64" }]
+result = "u64"

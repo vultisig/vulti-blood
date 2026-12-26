@@ -1,0 +1,144 @@
+# The vault's list (list.blood). `index` is the number of an `EntryIndex`, `only` that of an
+# `IndexPick` or 0 for none: end each with `objectEnd`. Entries are named by row numbers, their
+# places in the entries an index was made of; a list of those is bytes, four a number, the
+# lowest first.
+
+[types.IndexSort]
+kind = "enum"
+values = [
+  { name = "name", code = 0 }, { name = "newest", code = 1 }, { name = "changed", code = 2 },
+  { name = "label", code = 3 }, { name = "username", code = 4 }, { name = "retired", code = 5 },
+]
+
+[types.IndexKind]
+kind = "enum"
+doc = "The filter. `IndexView.counts` and `held` are in this order."
+values = [
+  { name = "passwords", code = 0 }, { name = "files", code = 1 }, { name = "codes", code = 2 },
+  { name = "cards", code = 3 }, { name = "ids", code = 4 }, { name = "wifi", code = 5 },
+  { name = "notes", code = 6 }, { name = "secrets", code = 7 }, { name = "all", code = 8 },
+]
+
+[types.IndexPill]
+kind = "enum"
+values = [{ name = "all", code = 0 }, { name = "shared", code = 1 }, { name = "decoy", code = 2 }]
+
+[types.IndexFactor]
+kind = "variant"
+cases = [
+  { name = "vulti", tag = 0 },
+  { name = "email", tag = 1, fields = [{ name = "address", type = "string" }] },
+  { name = "number", tag = 2, fields = [{ name = "digits", type = "string" }] },
+  { name = "other", tag = 3 },
+  { name = "none", tag = 4 },
+]
+
+[types.IndexFactorChoice]
+kind = "record"
+fields = [{ name = "factor", type = "IndexFactor" }, { name = "shown", type = "string" }, { name = "count", type = "u32" }]
+
+[types.IndexAsk]
+kind = "record"
+fields = [
+  { name = "query", type = "string" }, { name = "sort", type = "IndexSort" }, { name = "kind", type = "IndexKind" },
+  { name = "factor", type = "optional<IndexFactor>" }, { name = "pill", type = "optional<IndexPill>" },
+  { name = "used", type = "map<string, u64>" },
+]
+
+[types.IndexSite]
+kind = "record"
+fields = [{ name = "line", type = "u32" }, { name = "shown", type = "string" }, { name = "logins", type = "bytes" }]
+
+[types.IndexGroup]
+kind = "record"
+fields = [{ name = "key", type = "string" }, { name = "name", type = "string" }, { name = "count", type = "u32" }]
+
+[types.IndexView]
+kind = "record"
+fields = [
+  { name = "rows", type = "bytes" }, { name = "recent", type = "bytes" }, { name = "long", type = "bool" },
+  { name = "letters", type = "string" }, { name = "letter_lines", type = "list<u32>" }, { name = "lines", type = "bytes" },
+  { name = "sites", type = "list<IndexSite>" }, { name = "groups", type = "list<IndexGroup>" },
+  { name = "counts", type = "list<u32>" }, { name = "held", type = "list<bool>" }, { name = "filter", type = "bool" },
+  { name = "kind", type = "IndexKind" }, { name = "retired", type = "bool" },
+]
+
+[types.IndexPasskey]
+kind = "record"
+fields = [{ name = "passkey", type = "u32" }, { name = "login", type = "u32" }]
+
+[types.IndexMove]
+kind = "record"
+fields = [{ name = "row", type = "u32" }, { name = "folder", type = "string" }]
+
+[[functions]]
+name = "entry_index"
+doc = "The number of a new `EntryIndex` of the state `VaultContents.list` numbers; nil once that vault is locked or has changed twice since."
+params = [{ name = "list", type = "u64" }, { name = "words", type = "map<string, string>" }]
+result = "u64"
+ok_tag = 0
+none = "nil"
+
+[[functions]]
+name = "entry_index_new"
+doc = "SECRET in `entries`. The number of a new `EntryIndex` of entries that are no open vault's."
+params = [{ name = "entries", type = "list<Entry>" }, { name = "words", type = "map<string, string>" }]
+result = "u64"
+ok_tag = 0
+
+[[functions]]
+name = "entry_index_count"
+params = [{ name = "index", type = "u64" }]
+result = "u32"
+
+[[functions]]
+name = "entry_index_pick"
+doc = "The number of a new `IndexPick`: the entries with these ids."
+params = [{ name = "index", type = "u64" }, { name = "ids", type = "list<string>" }]
+result = "u64"
+ok_tag = 0
+
+[[functions]]
+name = "entry_index_passkeys"
+params = [{ name = "index", type = "u64" }]
+result = "list<IndexPasskey>"
+
+[[functions]]
+name = "entry_index_view"
+params = [{ name = "index", type = "u64" }, { name = "ask", type = "IndexAsk" }, { name = "only", type = "u64" }]
+result = "IndexView"
+
+[[functions]]
+name = "entry_index_factors"
+params = [{ name = "index", type = "u64" }, { name = "only", type = "u64" }]
+result = "list<IndexFactorChoice>"
+
+[[functions]]
+name = "entry_index_site"
+params = [{ name = "index", type = "u64" }, { name = "host", type = "string" }, { name = "used", type = "map<string, u64>" }]
+result = "bytes"
+
+[[functions]]
+name = "entry_index_folders"
+params = [{ name = "index", type = "u64" }, { name = "extra", type = "list<string>" }]
+result = "list<string>"
+
+[[functions]]
+name = "entry_index_files_in"
+params = [{ name = "index", type = "u64" }, { name = "folder", type = "string" }]
+result = "bytes"
+
+[[functions]]
+name = "entry_index_count_in"
+params = [{ name = "index", type = "u64" }, { name = "folder", type = "string" }]
+result = "u32"
+
+[[functions]]
+name = "entry_index_files_found"
+params = [{ name = "index", type = "u64" }, { name = "query", type = "string" }]
+result = "bytes"
+
+[[functions]]
+name = "entry_index_moved"
+params = [{ name = "index", type = "u64" }, { name = "from", type = "string" }, { name = "to", type = "string" }]
+result = "list<IndexMove>"

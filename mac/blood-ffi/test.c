@@ -42,11 +42,16 @@ static unsigned long cases[OPS], wrong[OPS], small[OPS], none[OPS], damaged[OPS]
 #define PLACE(v) ((v) >> 8 == 0x0B1EC70B1EC70B)
 static uint64_t objects[256];
 static uint64_t number(const uint8_t *p) { uint64_t v; memcpy(&v, p, 8); return v; }
-/* How many objects the answer names: u8 0 and nothing but places. */
-static int made(const uint8_t *a, int32_t n) {
-    if (n < 9 || n > 65 || (n - 1) % 8 || *a) return 0;
-    for (int i = 1; i < n; i += 8) if (!PLACE(number(a + i))) return 0;
-    return (n - 1) / 8;
+/* How many objects the answer names: u8 0, then their places and what else it says, or the places at its end. `at`: from the
+ * front when positive, from the end when not. */
+static int made(const uint8_t *a, int32_t n, int32_t *at) {
+    int k = 0; *at = 1;
+    if (n < 9 || *a) return 0;
+    while (k < 8 && 9 + 8 * k <= n && PLACE(number(a + 1 + 8 * k))) k++;
+    if (k) return k;
+    while (k < 8 && 9 + 8 * k <= n && PLACE(number(a + n - 8 * (k + 1)))) k++;
+    *at = -8 * k;
+    return k;
 }
 
 static int run(void) {
@@ -63,7 +68,8 @@ static int run(void) {
         if (!in || fread(in, 1, len, stdin) != len) cut();
         R r = {in, in + len};
         const uint8_t *a[SLICES]; size_t n[SLICES]; uint64_t x[SLICES];
-        int l = r8(&r), op = 0; need(&r, l);
+        /* 128 more: a call that changes an object the next cases look at. No argument is damaged. */
+        int l = r8(&r), op = 0, once = l >> 7; l &= 127; need(&r, l);
         while (op < OPS && (strlen(FN[op].name) != (size_t)l || memcmp(FN[op].name, r.p, l))) op++;
         if (op == OPS) { printf("no function %.*s\n", l, (const char *)r.p); return 2; }
         r.p += l;
@@ -79,9 +85,9 @@ static int run(void) {
         cases[op]++;
         given = random; given_len = rl; asked = over = 0;
         int32_t got = FN[op].call(a, n, x, out, ROOM);
-        int makes = made(r.p, want);
-        int bad = got != want || (want > 0 && memcmp(out, r.p, makes ? 1 : want));
-        for (int i = 0; i < makes && !bad; i++) { objects[r.p[1 + 8 * i]] = number(out + 1 + 8 * i); bad = !number(out + 1 + 8 * i); }
+        int32_t from; int makes = made(r.p, want, &from); if (from < 0) from += want;
+        int bad = got != want || (want > 0 && (memcmp(out, r.p, makes ? from : want) || (makes && memcmp(out + from + 8 * makes, r.p + from + 8 * makes, want - from - 8 * makes))));
+        for (int i = 0; i < makes && !bad; i++) { objects[r.p[from + 8 * i]] = number(out + from + 8 * i); bad = !number(out + from + 8 * i); }
         /* The random bytes the Rust took, all of them and in their order. */
         /* generate_password draws a block ahead and uses it in the Rust's order: it alone may ask for more. */
         bad |= given_len != 0 || (over && strcmp(FN[op].name, "generate_password")) || (asked > 0) != (rl > 0);
@@ -101,13 +107,13 @@ static int run(void) {
         wrong[op] += bad;
         /* A damaged argument may be refused or read, but must not trap. */
         int w = k ? (int)(turn >> 21) % k : 0;
-        if (k && n[w] > 0 && n[w] <= 1 << 20 && !(turn >> 17 & 3)) {
+        if (k && !once && n[w] > 0 && n[w] <= 1 << 20 && !(turn >> 17 & 3)) {
             memcpy(copy, a[w], n[w]);
             size_t at = (turn >> 5) % n[w];
             if (turn >> 19 & 1) n[w] = at; else copy[at] ^= (uint8_t)(1 + (turn >> 9 & 254));
             a[w] = copy; given = random; given_len = rl; over = 0;
             int32_t s = FN[op].call(a, n, x, out, ROOM);
-            if (makes && s == 1 + 8 * makes && !out[0]) for (int i = 0; i < makes; i++) { uint64_t h = number(out + 1 + 8 * i); uint8_t one; if (vb_mac_object_end(h, &one, 1) != 1) bad = 1, wrong[op]++; }
+            if (makes && s >= 1 + 8 * makes && !out[0]) for (int i = 0; i < makes; i++) { uint64_t h = number(out + (from == 1 ? 1 : s - (want - from)) + 8 * i); uint8_t one; if (vb_mac_object_end(h, &one, 1) != 1) bad = 1, wrong[op]++; }
             damaged[op]++; upset[op] += !(s > 0 || s == VB_NONE || (s == -3 && want == -3)) || vulti_blood_last_trap_code();
         }
     }

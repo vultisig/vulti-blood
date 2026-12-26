@@ -1,0 +1,42 @@
+# As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
+qr_link|pairing/pairing.blood|s/if !text.starts_with(QR_PREFIX) { return/if false { return/
+qr_with_vault|vaults/vaults.blood|s/const MAX_NAME: u64 = 64/const MAX_NAME: u64 = 65/
+qr_with_tailcat|vaults/vaults.blood|s/const MAX_QR_ROUTE: u64 = 600/const MAX_QR_ROUTE: u64 = 601/
+split_qr|mac/pairing_calls.blood|s/let route = s.route.clone() ?? ""/let route = ""/
+read_offer|pairing/pairing.blood|s/if b.len() != OFFER_LEN || b\[0\] != VERSION/if b.len() != OFFER_LEN/
+seal_device_package|mac/pairing_calls.blood|s/const MAX_PACKAGE: u64 = 524288/const MAX_PACKAGE: u64 = 524287/
+seal_device_package|mac/pairing_calls.blood|s/if recent \&\& e.file.is_none()/if recent/
+seal_device_package|mac/pairing_calls.blood|s/    d.deleted = e.deleted//
+# The size is looked at before the key is asked.
+open_device_package_begin|mac/pairing_calls.blood|s/if is_too_large(sealed) { return/if false { return/
+# A code that is the marker stays a code.
+open_device_package_finish|mac/pairing_calls.blood|s/put_entry_as(mut b, all\[i\].entry, false)/put_entry(mut b, all[i].entry)/
+open_device_package_finish|mac/pairing_calls.blood|s/if v != 1 { return/if v > 1 { return/
+open_device_package_finish|mac/pairing_calls.blood|s/all\[i\].entry.id = "recent-$i"/let j = recent.len(); all[i].entry.id = "recent-$j"/
+seal_unsynced_note|mac/pairing_calls.blood|s/"vulti\/share\/v1"/"vulti\/share\/v2"/
+open_unsynced_note_begin|mac/pairing_calls.blood|s/if device_key(own_key).is_none() { return no_device_key(mut out) }//
+open_unsynced_note_finish|share/share.blood|s/if !m\[0\]?.is(UNSYNCED_TAG) ||/if/
+new_pq_identity_seed|mac/pairing_calls.blood|s/give(k.seed(), mut out)/give(b, mut out)/
+own_identity|mac/pairing_calls.blood|s/if key.len() > out.len() { return NO_KEY }//
+own_identity|mac/pairing_calls.blood|s/if seed.len() != to.len() { return NO_SEED }//
+session_initiator_new|pairing/pairing.blood|s/draw(mut session_id)?/draw(mut session_id[0..15])?/
+session_initiator_qr|mac/pairing_calls.blood|s/i.once = 0; n/i.once = 0; i.qr = ""; n/
+# What is used once is used up.
+session_initiator_finish_begin|mac/pairing_calls.blood|s/let n = i.once; i.once = 0; n/i.once/
+session_initiator_finish_begin|mac/pairing_calls.blood|s/if peers.given { i.checked(response, .Some(pins)) }/if false { i.checked(response, .Some(pins)) }/
+session_initiator_finish_sign|mac/pairing_calls.blood|s/^        f.once = 0$//
+session_initiator_finish_sign|pairing/pairing.blood|s/if !pairing.mlkem.check_ek(ek)/if false/;s/if !vault.seal3.mlkem.check_ek(ek)/if false/
+session_initiator_finish_end|mac/pairing_calls.blood|s/^        f.session = 0$//
+session_responder_new_begin|mac/pairing_calls.blood|s/if peers.given { refusal_of(o, .Some(pins)) }/if false { refusal_of(o, .Some(pins)) }/
+session_responder_new_sign|mac/pairing_calls.blood|s/^        a.offer = 0$//
+session_responder_new_end|mac/pairing_calls.blood|s/^        a.once = 0$//
+session_responder_response|mac/pairing_calls.blood|s/    whole.push_bytes(signature)//
+session_responder_complete|mac/pairing_calls.blood|s/let n = r.once; r.once = 0; n/r.once/
+session_responder_complete|pairing/pairing.blood|s/if r.pin_pq.len() != 0 { check_pq(r.pin_pq, shown)? }//
+secure_session_peer_identity|mac/pairing_calls.blood|s/to\[65..2017\], pq.bytes/to[66..2017], pq.bytes/
+# A nonce used twice: always, and after a call that was told "too small".
+secure_session_seal|pairing/pairing.blood|s/s.send.counter = s.send.counter + 1//
+secure_session_seal|mac/pairing_calls.blood|s/if out.len() < std.num.max(21 + plaintext.len(), ANY) { return TOO_SMALL }//
+# A message that does not open counts.
+secure_session_open|pairing/pairing.blood|s/^            fail .Decrypt$/            s.recv.counter = s.recv.counter + 1; fail .Decrypt/
+object_end|mac/objects.blood|s/|| mac.held.end<mac.pairing.Finishing>.*//

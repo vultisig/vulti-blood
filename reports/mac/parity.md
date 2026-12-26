@@ -20,5 +20,19 @@ with the same words, and took the same random bytes in the same order (`status.m
 | `idFromText` | reads the clock | Swift gives the time, whole seconds |
 | `VaultContents.list`, `entryIndex` | lists are numbered 1, 2, 3 | the number is a handle: as before the same for an unchanged list, but large |
 | `openEnrollPart`, `sshOpenShare`, and every call that asks a device's key | one call, which calls the key back | two calls of the library with the key asked between; the same checks before and after. If the key refuses, Swift makes the error (`DeviceKey("device key: ...")`), as the Rust writes it |
+| `ownIdentity`, `SessionResponder.init` | stops when `publicKey` is no point | asks the identity for `pqSeed` as well, then gives the same error (the seed's own if that is refused too) |
+| `SessionInitiator.init` | draws, then asks for the public key | asks first |
+| `SessionInitiator`, when it ends | the QR's text is left in memory | wiped |
+| `keepDecoyActivity` with one log twice | waits for itself for ever | an error. The app never does it |
+| `keepDecoyActivity`, two versions of one entry with one date | any of the two gives the change time | the one read last |
+| `openActivityBox` | a cell is done at the first mark that fits | all marks are looked at: same answer |
+| `addActivity`, `keepDecoyActivity`, `createDecoy`, seals: no random bytes from the system | a panic | an error, or the end of the app where the call cannot throw |
+| `QuickStore` calls that save or rebuild | the store is locked while the device's key answers | the store is free while the key is asked, and the save is done after. Of two saves at once the order is that in which the key answered |
+| `QuickKeyMemo.count` during a rebuild | grows with each answer | grows at the end. The app asks it once, for "more than none" |
+| `QuickKeyMemo.clear` during a rebuild | asks again for the sites that were cleared | the memo keeps the new answers only |
+| `QuickKeyMemo.seal` | points in the order of a hash map | in their own order; each opens the other's |
+| `upsert` on a slot that is damaged | the device's key is asked once, then the error | asked twice for one point (one approval), then the same error |
 
-Six groups are still being compared; what they find is added here (`step6/`).
+"The same" holds for size too: in the locked store, the decoy's box and the name slots each answer has the Rust's length, bytes and draws. Time was not made equal: `step6/activity.md`, OWNER.
+
+The vault's log and `reconcile` are still being compared; what they find is added here.

@@ -1,0 +1,10 @@
+// What activity.blood needs of blood/vault beside its own functions: the entry
+// key and the wrapped secret of a `VaultPublic`, which are no secret and which
+// only its namespace may read. No logic.
+//
+// EXPERIMENT. Nothing ships.
+namespace vault
+
+pub fn VaultPublic.entry_key(v: VaultPublic) -> vault.seal3.HybridPublic fails { Error } { v.entry()? }
+
+pub fn VaultPublic.wrapped_secret(v: VaultPublic) -> Vec<u8> fails { Error } { v.wrapped()? }

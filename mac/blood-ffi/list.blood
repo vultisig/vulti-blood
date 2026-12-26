@@ -1,0 +1,1465 @@
+// The vault's list: vulti-ffi's `EntryIndex`, `IndexPick`, `entry_index` and its
+// `Lists` (list_model.rs), over the core's list_model.rs. What the core keeps
+// between questions (`Rows`, `Index`) is here, as blood/list_model keeps nothing;
+// the rules of text and of folders are blood/list_model's, a site's names
+// blood/sites's, an item's title and search text blood/item's, which passkey is
+// shown with which login blood/passkey's.
+//
+// Texts lie one after another in few blocks (`Text`), and a row or a site has
+// where its own are: nothing is moved when rows are sorted, two lists are
+// compared and copied at once, and a wipe is a few blocks.
+//
+// Four kinds of object. The Rust has a table of the open lists for the whole
+// process; here a list's number is that of an object of its own:
+//  - `Listed`: the rows of one state of a vault. `VaultContents.list` is its number.
+//    It lives while its session has it or an index made of it does, as the Rust's `Arc<Rows>`.
+//  - `Made`: the numbers of the indexes made of one session's lists. While it is there the session is.
+//  - `EntryIndex` and `Pick`: Swift's.
+// A session has a `Lists`, whose release ends its lists and empties its indexes.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.list
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+/// No row, no site, no group.
+const NO: u32 = 4294967295
+
+// ------------------------------------------------------------------- texts
+
+/// Where a text is.
+@derive(Copy, Eq) struct Span { from: u32, to: u32 }
+
+const NOTHING: Span = Span { from: 0, to: 0 }
+
+/// Texts, one after another, in a block that is wiped when it is left for a larger one.
+struct Text { all: str = "", room: u64 = 0 }
+
+fn Text.with(room: u64) -> Text {
+    // Never so short that it would lie in the value itself.
+    let n = std.num.max(room, 64)
+    Text { all: std.text.with_capacity(n), room: n }
+}
+
+fn Text.push(mut t: Text, s: view str) -> Span {
+    let from = t.all.len()
+    if s.is_empty() { return Span { from: from.to_u32(), to: from.to_u32() } }
+    if from + s.len() > t.room {
+        let old = std.mem.replace(mut t.all, "")
+        t.room = std.num.max(from + s.len(), 2 * t.room + 64)
+        t.all = std.text.with_capacity(t.room)
+        t.all.push(old)
+        std.text.zeroize(mut old)
+    }
+    t.all.push(s)
+    Span { from: from.to_u32(), to: t.all.len().to_u32() }
+}
+
+/// `s` as a list compares it (the core's `fold`).
+fn Text.fold(mut t: Text, s: view str) -> Span {
+    let k = list_model.text.key(s)
+    let at = t.push(k)
+    std.text.zeroize(mut k)
+    at
+}
+
+fn Text.at(t: Text, s: Span) -> view str { t.all[s.from.to_u64()..s.to.to_u64()] }
+
+fn Text.duplicate(t: Text) -> Text {
+    let new = Text.with(t.all.len())
+    new.all.push(t.all)
+    new
+}
+
+fn Text.wipe(mut t: Text) { std.text.zeroize(mut t.all) }
+
+// -------------------------------------------------------------------- rows
+
+/// One entry, as far as the list reads it: no password, code, key or secret
+/// field, and no notes of a login.
+@derive(Copy, Eq) struct Row {
+    id: Span
+    host: Span
+    username: Span
+    label: Span
+    created: u64
+    updated: u64
+    retired: u64
+    deleted: bool
+    has_password: bool
+    totp: bool
+    has_second: bool
+    has_file: bool
+    has_item: bool
+    /// An item that is a note.
+    is_note: bool
+    /// `shown` is the kind's name or a type: a word an app may translate.
+    word: bool
+    /// A passkey's own entry: the row of the login it is shown with.
+    with: u32
+    /// The second factor: its method and where it goes.
+    method: Span
+    detail: Span
+    /// A file: its label, name and folder.
+    file: Span
+    name: Span
+    file_folder: Span
+    /// An item: the kind it is filtered under, its title as typed, what it is
+    /// called, its folder, what is searched, its notes.
+    group: Span
+    title: Span
+    shown: Span
+    folder: Span
+    text: Span
+    notes: Span
+}
+
+fn Row.login(r: Row) -> bool { !r.has_file && !r.has_item }
+fn Row.note(r: Row) -> bool { !r.has_file && r.has_item && r.is_note }
+/// Whether it is on the Files side.
+fn Row.filed(r: Row) -> bool { !r.deleted && (r.has_file || r.note()) }
+/// What the Files side calls it, and the folder it is in: of one that is there.
+fn Row.called(r: Row) -> Span { if r.has_file { r.file } else { r.title } }
+fn Row.inside(r: Row) -> Span { if r.has_file { r.file_folder } else { r.folder } }
+
+/// What the list reads of a vault's entries, in their order (the core's `Rows`).
+pub struct Rows { priv texts: Text, priv rows: Vec<Row> }
+
+pub fn Rows.none() -> Rows { Rows { texts: Text {}, rows: [] } }
+
+pub fn Rows.wipe(mut r: Rows) {
+    r.texts.wipe()
+    r.rows.clear()
+}
+
+/// Whether nothing the list reads is other. The same texts in the same order lie at the same places.
+fn Rows.same(a: Rows, b: Rows) -> bool {
+    if a.rows.len() != b.rows.len() || a.texts.all != b.texts.all { return false }
+    for i in 0..a.rows.len() { if a.rows[i] != b.rows[i] { return false } }
+    true
+}
+
+fn Rows.duplicate(r: Rows) -> Rows { Rows { texts: r.texts.duplicate(), rows: r.rows.clone() } }
+
+/// `Rows::of`.
+pub fn Rows.of(entries: [vault.entry.Entry]) -> Rows {
+    let room: u64 = 0
+    for i in 0..entries.len() {
+        let e = entries[i]
+        room = room + e.id.len() + e.host.len() + e.username.len() + e.label.len()
+        if e.second_factor is .Some(s) { room = room + s.method.len() + s.detail.len() }
+        if e.file is .Some(f) { room = room + f.label.len() + f.name.len() + f.folder.len() }
+        if e.item is .Some(it) { room = room + 3 * mac.wire.room_of_item(it) + e.notes.len() }
+    }
+    let t = Text.with(room)
+    let rows: Vec<Row> = Vec.with_capacity(entries.len())
+    for i in 0..entries.len() {
+        let e = entries[i]
+        let r = Row {
+            id: t.push(e.id), host: t.push(e.host), username: t.push(e.username), label: t.push(e.label)
+            created: e.created_at, updated: e.updated_at, retired: e.retired_at, deleted: e.deleted
+            has_password: !e.password.is_empty(), totp: e.totp.is_some()
+            has_second: e.second_factor.is_some(), has_file: e.file.is_some(), has_item: e.item.is_some(), is_note: false, word: false, with: NO
+            method: NOTHING, detail: NOTHING, file: NOTHING, name: NOTHING, file_folder: NOTHING
+            group: NOTHING, title: NOTHING, shown: NOTHING, folder: NOTHING, text: NOTHING, notes: NOTHING
+        }
+        if e.second_factor is .Some(s) {
+            r.method = t.push(s.method)
+            r.detail = t.push(s.detail)
+        }
+        if e.file is .Some(f) {
+            r.file = t.push(f.label)
+            r.name = t.push(f.name)
+            r.file_folder = t.push(f.folder)
+        }
+        if e.item is .Some(it) {
+            read_item(it, mut r, mut t)
+            r.notes = t.push(e.notes)
+        }
+        rows.push(r)
+    }
+    show_with(entries, mut rows)
+    Rows { texts: move t, rows: move rows }
+}
+
+/// `ItemRow::of`.
+fn read_item(from: vault.entry.Item, mut r: Row, mut t: Text) {
+    // blood/item's own type, with the item's secrets till the end of this.
+    let it = item.Item.new()
+    it.kind = item.text.own(from.kind)
+    it.title = item.text.own(from.title)
+    from.fields.for_each { k, v => it.fields.insert(k, v) }
+    r.is_note = from.kind == item.NOTE
+    r.title = t.push(from.title)
+    let shown = it.display_title()
+    r.shown = t.push(shown)
+    r.word = item.text.trim(from.title).is_empty()
+    if item.kind(item.KINDS, from.kind) is .Some(k) {
+        r.group = t.push(k.group)
+        if r.word && shown != k.name && !k.types.contains(shown) { r.word = false }
+    } else {
+        r.group = t.push(from.kind)
+    }
+    r.folder = t.push(from.folder)
+    let text = it.search_text()
+    r.text = t.push(text)
+    std.text.zeroize(mut text)
+    std.text.zeroize(mut shown)
+    item.Item.wipe(move it)
+}
+
+/// Each passkey's row gets the login it is shown with (`passkey::folds`).
+fn show_with(entries: [vault.entry.Entry], mut rows: Vec<Row>) {
+    let some = false
+    for i in 0..entries.len() { if entries[i].passkey.is_some() && !entries[i].deleted { some = true; break } }
+    // Most vaults hold no passkey.
+    if !some { return }
+    // What the port asks of the Public Suffix List, in the order it asks.
+    let names: Vec<passkey.sites.Domain> = []
+    for i in 0..entries.len() {
+        let e = entries[i]
+        if e.deleted || e.retired_at != 0 || e.passkey.is_some() || e.item.is_some() || e.file.is_some() || e.password.is_empty() || e.username.is_empty() { continue }
+        let host = passkey.sites.trim(e.host)
+        let to = host.len()
+        while to > 0 && host.byte(to - 1) == '.' { to -= 1 }
+        names.push(domain_of(host[..to]))
+    }
+    for i in 0..entries.len() {
+        if entries[i].passkey is .Some(p) { names.push(domain_of(p.rp_id)) }
+    }
+    // Every name it can ask for is there.
+    let folds = try { passkey.folds(entries, names)? } catch { passkey.sites.UnknownDomain { .. } => return }
+    if folds.is_empty() { return }
+    // Of rows with one id, the last is it.
+    let by: Vec<u32> = Vec.with_capacity(entries.len())
+    for i in 0..entries.len() { by.push(i.to_u32()) }
+    by.sort_by(|a, b| std.text.cmp(entries[a.to_u64()].id, entries[b.to_u64()].id))
+    for f in 0..folds.len() {
+        let (p, l) = (last_with(entries, by, folds[f].passkey), last_with(entries, by, folds[f].login))
+        if p != NO && l != NO { rows[p.to_u64()].with = l }
+    }
+}
+
+/// What the list says of `host`, by the name the port looks it up by.
+fn domain_of(host: view str) -> passkey.sites.Domain {
+    let h = passkey.sites.trim(host)
+    if h.ends_with(".") { h = h[..h.len() - 1] }
+    let name = passkey.sites.lowercase(h)
+    let domain = mac.wire.domain(name) ?? ""
+    passkey.sites.Domain { name, domain }
+}
+
+fn last_with(entries: [vault.entry.Entry], by: [u32], id: str) -> u32 {
+    let from: u64 = 0
+    let to = by.len()
+    while from < to {
+        let mid = (from + to) / 2
+        if std.text.cmp(entries[by[mid].to_u64()].id, id) == .Greater { to = mid } else { from = mid + 1 }
+    }
+    if from > 0 && entries[by[from - 1].to_u64()].id == id { by[from - 1] } else { NO }
+}
+
+// ---------------------------------------------------- the lists of a session
+
+/// One state of a vault: `VaultContents.list` is this object's number.
+pub linear struct Listed {
+    rows: Rows
+    /// The session's `Made`.
+    made: u64
+    /// The session has it still, and how many indexes of it there are: with none of them it goes.
+    kept: bool
+    indexes: u64
+}
+
+pub fn Listed.release(move l: Listed) {
+    l.rows.wipe()
+    let Listed { .. } = move l
+}
+
+/// The indexes made of a session's lists. An app lets go of one when it likes,
+/// which may be long after the vault is locked: they are emptied when the session ends.
+pub linear struct Made { indexes: Vec<u64> }
+
+pub fn Made.release(move m: Made) { let Made { .. } = move m }
+
+/// A vault's last states: the numbers of their `Listed`, the last one last.
+struct States { vault: Vec<u8>, numbers: Vec<u64> }
+
+/// What the list reads of each vault a session reconciled, by `Vault.to_bytes()`:
+/// the last two states, as an app may still be drawing the one before. A field of
+/// `mac.session.Unlocked`: whoever ends the session calls `release`.
+pub linear struct Lists {
+    priv states: Vec<States>
+    /// 0 till there is a list.
+    priv made: u64
+}
+
+pub fn Lists.none() -> Lists { Lists { states: [], made: 0 } }
+
+/// Keeps the list and gives its number: the one before's, when nothing the list
+/// reads has changed. 0 when there is no slot left for one: `entryIndex` then
+/// says none, and the app makes its own of the entries, as for a list that is gone.
+/// `list` is taken: nothing is left in it.
+pub fn Lists.hold(mut l: Lists, vault: [u8], mut list: Rows) -> u64 {
+    let rows = std.mem.replace(mut list, Rows.none())
+    let of = l.states.len()
+    for i in 0..l.states.len() { if l.states[i].vault == vault { of = i } }
+    if of == l.states.len() { l.states.push(States { vault: vault.to_vec(), numbers: [] }) }
+    let n = l.states[of].numbers.len()
+    if n > 0 {
+        let last = l.states[of].numbers[n - 1]
+        if lend<Listed, bool>(last, |mut had| had.rows.same(rows)) ?? false {
+            rows.wipe()
+            return last
+        }
+    }
+    if l.made == 0 { l.made = number<Made>(move Made { indexes: [] }, |move m| m.release()) }
+    if l.made == 0 { rows.wipe(); return 0 }
+    let new = number<Listed>(move Listed { rows: move rows, made: l.made, kept: true, indexes: 0 }, |move x| x.release())
+    if new == 0 { return 0 }
+    l.states[of].numbers.push(new)
+    if n == 2 { let_go(l.states[of].numbers.remove(0) ?? 0, false) }
+    new
+}
+
+/// The session's end: its lists go, and each index made of one holds nothing
+/// more, now or when a question that is being answered is.
+pub fn Lists.release(move l: Lists) {
+    let Lists { states, made } = move l
+    for s in states { for n in s.numbers { let_go(n, false) } }
+    if made == 0 { return }
+    let all: Vec<u64> = lend<Made, Vec<u64>>(made, |mut m| std.mem.replace(mut m.indexes, [])) ?? []
+    // From here on an index sees by itself that the session is over (`question`).
+    while !mac.held.end<Made>(made, |move m| m.release()) && settled<Made>(made) {}
+    for h in all { empty(h) }
+}
+
+/// The session (`index` false) or an index has no more use for the list `h`.
+fn let_go(h: u64, index: bool) {
+    let last = lend<Listed, bool>(h, |mut l| {
+        if index { l.indexes -= 1 } else { l.kept = false }
+        !l.kept && l.indexes == 0
+    }) ?? false
+    if last { let _ = mac.held.end<Listed>(h, |move l| l.release()) }
+}
+
+/// A new object's number; 0 when there is no slot.
+fn number<T: std.Portable + std.Storable + ?Discard>(move v: T, wipe: |move T|) -> u64 {
+    match std.hot.try_box_new_shared<T>(move v) {
+        .Ok(h) => h,
+        .Err(back) => { wipe(move back); 0 },
+    }
+}
+
+/// How long to wait for an object another thread has, in nanoseconds: a `Listed` or a
+/// `Made` is never lent for longer than its rows take to copy.
+const PATIENCE: u64 = 2000000000
+
+/// Whether the object is there, once no other thread has it.
+fn settled<T: std.Portable + std.Storable + ?Discard>(h: u64) -> bool {
+    let from = std.perf.now_ns()
+    loop {
+        match std.hot.try_box_lease<T>(h, std.hot.box_key<T>()) {
+            .Claimed { value } => {
+                let (lease, v) = move value
+                std.hot.box_restore(move lease, move v)
+                return true
+            },
+            .Invalid => return false,
+            .Busy => if std.perf.now_ns() - from > PATIENCE { return false },
+        }
+    }
+}
+
+/// What `body` makes of an object that no caller has a lock for: it waits its turn.
+fn lend<T: std.Portable + std.Storable + ?Discard, R>(h: u64, body: |mut T| -> R) -> Option<R> {
+    loop {
+        let got = std.hot.try_with_box_mut<T, R>(h, body)
+        if got.is_some() { return got }
+        if !settled<T>(h) { return .None }
+    }
+}
+
+// ------------------------------------------------------------------- index
+
+/// Searchable text, a piece after another, each field of it ended by a NUL.
+struct Pieces {
+    texts: Text = Text {}
+    /// Where each piece starts, and the end.
+    starts: Vec<u64> = []
+}
+
+fn Pieces.start(mut p: Pieces) { p.starts.push(p.texts.all.len()) }
+
+fn Pieces.field(mut p: Pieces, s: view str) {
+    let _ = p.texts.fold(s)
+    let _ = p.texts.push("\u{0}")
+}
+
+fn Pieces.has(p: Pieces, i: u64, q: str) -> bool { std.text.find_sub_in(p.texts.all, p.starts[i], p.starts[i + 1], q).is_some() }
+
+/// Marks each piece that `q`, which has no NUL, is in.
+fn Pieces.find(p: Pieces, q: str, mut hits: Vec<bool>) {
+    let from: u64 = 0
+    let i: u64 = 0
+    while std.text.find_sub_in(p.texts.all, from, p.texts.all.len(), q) is .Some(at) {
+        // The last piece that starts at or before it.
+        let low = i
+        let high = p.starts.len() - 1
+        while high - low > 1 {
+            let mid = (low + high) / 2
+            if p.starts[mid] <= at { low = mid } else { high = mid }
+        }
+        i = low
+        hits[i] = true
+        from = p.starts[i + 1]
+    }
+}
+
+/// A host of the vault's logins: how a list names it (`Index.names`), the same folded,
+/// and the number of its site, which is that of one of its hosts.
+@derive(Copy) struct Host { shown: Span, folded: Span, site: u32 }
+
+/// A login whose second factor has digits in its address, and the digits (`Index.names`).
+@derive(Copy) struct Number { row: u32, digits: Span }
+
+/// The rows the last search found, so the next letter looks only there.
+struct Found { q: str = "", rows: Vec<bool> = [], count: u64 = 0 }
+
+/// The list of one state of the vault, ready to be asked (the core's `Index`).
+struct Index {
+    rows: Rows
+    kinds: Vec<u32> = []
+    /// The rows in Name order.
+    by_name: Vec<u32> = []
+    /// The rows by id.
+    by_id: Vec<u32> = []
+    /// Each row's place by username, then id: the order of one site's logins.
+    by_username: Vec<u32> = []
+    letters: Vec<u8> = []
+    /// Each row's site; `NO` for what site rows do not group.
+    site_of: Vec<u32> = []
+    /// Each login's host; `NO` for a file or an item.
+    host_of: Vec<u32> = []
+    hosts: Vec<Host> = []
+    names: Text = Text {}
+    /// The hosts' names, which a search looks in.
+    site_names: Pieces = Pieces {}
+    /// What else it looks in, a row each.
+    pieces: Pieces = Pieces {}
+    numbers: Vec<Number> = []
+    /// Each row's group under sort Label and sort Username, in their order.
+    label_group: Vec<u32> = []
+    username_group: Vec<u32> = []
+    /// The files and notes, in their order.
+    files: Vec<u32> = []
+    last: Found = Found {}
+}
+
+struct Word { english: str, shown: str }
+
+/// By UTF-16 unit.
+fn by_unit(a: view str, b: view str) -> std.Ordering { list_model.text.cmp(a, b) }
+
+fn count_up(n: u64) -> Vec<u32> {
+    let out: Vec<u32> = Vec.with_capacity(n)
+    for i in 0..n { out.push(i.to_u32()) }
+    out
+}
+
+fn Index.none() -> Index { Index.of(move Rows.none(), []) }
+
+/// `words`: what an app shows for an English word that names an item without a
+/// title ("Card"), when it shows another. Such an item is sorted as it is shown.
+fn Index.of(move rows: Rows, words: [Word]) -> Index {
+    let ix = Index { rows: move rows }
+    read_hosts(mut ix)
+    read_texts(mut ix)
+    let n = ix.len()
+    for i in 0..n { ix.kinds.push(kinds_of(ix.rows, ix.rows.rows[i])) }
+
+    let ids = count_up(n)
+    ids.sort_by(|a, b| by_unit(ix.rows.id(a), ix.rows.id(b)))
+    ix.by_id = move ids
+    let id_place: Vec<u32> = Vec.filled(n, 0)
+    for p in 0..n { id_place[ix.by_id[p].to_u64()] = p.to_u32() }
+
+    // What rows compare by: made once, and wiped at the end.
+    let keys = Text.with(ix.rows.texts.all.len())
+    let users: Vec<Span> = Vec.with_capacity(n)
+    for i in 0..n { users.push(keys.fold(ix.rows.texts.at(ix.rows.rows[i].username))) }
+    let order = count_up(n)
+    order.sort_by(|a, b| {
+        let o = by_unit(keys.at(users[a.to_u64()]), keys.at(users[b.to_u64()]))
+        if o == .Equal { id_place[a.to_u64()].cmp(id_place[b.to_u64()]) } else { o }
+    })
+    ix.by_username = Vec.filled(n, 0)
+    for p in 0..n { ix.by_username[order[p].to_u64()] = p.to_u32() }
+
+    let titles: Vec<Span> = Vec.with_capacity(n)
+    let letters: Vec<u8> = Vec.with_capacity(n)
+    for i in 0..n {
+        let t = title(ix, i, words)
+        letters.push(list_model.text.letter(t))
+        titles.push(keys.fold(t))
+    }
+    ix.letters = move letters
+    let named = count_up(n)
+    named.sort_by(|a, b| {
+        let o = by_unit(keys.at(titles[a.to_u64()]), keys.at(titles[b.to_u64()]))
+        if o == .Equal { ix.by_username[a.to_u64()].cmp(ix.by_username[b.to_u64()]) } else { o }
+    })
+    ix.by_name = move named
+
+    group_labels(mut ix, mut keys)
+    group_users(mut ix, mut keys)
+    order_files(mut ix, id_place, mut keys)
+    keys.wipe()
+    ix
+}
+
+fn Index.len(ix: Index) -> u64 { ix.rows.rows.len() }
+
+fn Rows.id(r: Rows, i: u32) -> view str { r.texts.at(r.rows[i.to_u64()].id) }
+
+fn Index.wipe(mut ix: Index) {
+    ix.rows.wipe()
+    ix.names.wipe()
+    ix.site_names.texts.wipe()
+    ix.pieces.texts.wipe()
+    std.text.zeroize(mut ix.last.q)
+}
+
+/// The hosts, each once, their sites, and which are each row's.
+fn read_hosts(mut ix: Index) {
+    let n = ix.len()
+    ix.site_of = Vec.filled(n, NO)
+    ix.host_of = Vec.filled(n, NO)
+    let logins: Vec<u32> = Vec.with_capacity(n)
+    let room: u64 = 0
+    for i in 0..n {
+        if !ix.rows.rows[i].login() { continue }
+        logins.push(i.to_u32())
+        room = room + ix.rows.texts.at(ix.rows.rows[i].host).len()
+    }
+    logins.sort_by(|a, b| std.text.cmp(ix.rows.host(a), ix.rows.host(b)))
+    ix.names = Text.with(2 * room)
+    ix.site_names.texts = Text.with(room + n)
+    let keys = Text.with(room)
+    let key_of: Vec<Span> = []
+    for p in 0..logins.len() {
+        let i = logins[p]
+        if p == 0 || ix.rows.host(i) != ix.rows.host(logins[p - 1]) {
+            let l = provide { mac.imports.List } { sites.labels(ix.rows.host(i).to_owned()) }
+            ix.site_names.start()
+            ix.site_names.field(l.name)
+            key_of.push(keys.push(l.key))
+            let shown = ix.names.push(l.shown)
+            ix.hosts.push(Host { shown, folded: ix.names.fold(l.shown), site: NO })
+            std.text.zeroize(mut l.shown)
+            std.text.zeroize(mut l.name)
+            std.text.zeroize(mut l.key)
+        }
+        ix.host_of[i.to_u64()] = (ix.hosts.len() - 1).to_u32()
+    }
+    ix.site_names.start()
+    let order = count_up(ix.hosts.len())
+    order.sort_by(|a, b| std.text.cmp(keys.at(key_of[a.to_u64()]), keys.at(key_of[b.to_u64()])))
+    for p in 0..order.len() {
+        let h = order[p].to_u64()
+        let same = p > 0 && keys.at(key_of[h]) == keys.at(key_of[order[p - 1].to_u64()])
+        ix.hosts[h].site = if same { ix.hosts[order[p - 1].to_u64()].site } else { order[p] }
+    }
+    for i in logins { if !ix.rows.host(i).is_empty() { ix.site_of[i.to_u64()] = ix.hosts[ix.host_of[i.to_u64()].to_u64()].site } }
+    keys.wipe()
+}
+
+fn Rows.host(r: Rows, i: u32) -> view str { r.texts.at(r.rows[i.to_u64()].host) }
+
+/// What a search looks in beside the sites' names.
+fn read_texts(mut ix: Index) {
+    let n = ix.len()
+    ix.pieces.texts = Text.with(ix.rows.texts.all.len() + 2 * n)
+    for i in 0..n {
+        let r = ix.rows.rows[i]
+        ix.pieces.start()
+        let (a, b) = if r.has_file { (r.file, r.name) } else if r.has_item { (r.text, r.notes) } else { (r.username, r.detail) }
+        ix.pieces.field(ix.rows.texts.at(a))
+        ix.pieces.field(ix.rows.texts.at(b))
+        if r.login() && r.has_second {
+            let d = list_model.text.digits(ix.rows.texts.at(r.detail))
+            if !d.is_empty() { ix.numbers.push(Number { row: i.to_u32(), digits: ix.names.push(d) }) }
+            std.text.zeroize(mut d)
+        }
+    }
+    ix.pieces.start()
+}
+
+/// What a row is called.
+fn title(ix: Index, i: u64, words: [Word]) -> view str {
+    let r = ix.rows.rows[i]
+    if r.has_file { return ix.rows.texts.at(r.file) }
+    if !r.has_item { return ix.names.at(ix.hosts[ix.host_of[i].to_u64()].shown) }
+    let shown = ix.rows.texts.at(r.shown)
+    // The last of two with one key, as in a map.
+    if r.word { for w in 0..words.len() { let k = words.len() - 1 - w; if words[k].english == shown { return words[k].shown } } }
+    shown
+}
+
+/// The built-in labels (vault.rs's `LABELS`), in menu order.
+const LABELS: [str; 11] = [
+    "finance", "work", "home", "health", "shopping", "social",
+    "entertainment", "travel", "government", "education", "other",
+]
+
+struct Own { key: Span, row: u32 }
+
+/// The labels in the menu's order (vault.rs's `label_menu`): a built-in one as it stands, the
+/// user's own whatever its case, "other", none.
+fn group_labels(mut ix: Index, mut keys: Text) {
+    let n = ix.len()
+    let own: Vec<Own> = []
+    ix.label_group = Vec.filled(n, NO)
+    for i in 0..n {
+        let r = ix.rows.rows[i]
+        let label = ix.rows.texts.at(r.label)
+        if !r.login() || label.is_empty() { continue }
+        let at = LABELS.len()
+        for k in 0..LABELS.len() { if label == LABELS[k] { at = k } }
+        if at < LABELS.len() { ix.label_group[i] = at.to_u32(); continue }
+        let key = list_model.text.label_key(label.to_owned())
+        own.push(Own { key: keys.push(key), row: i.to_u32() })
+        std.text.zeroize(mut key)
+    }
+    own.sort_by(|a, b| std.text.cmp(keys.at(a.key), keys.at(b.key)))
+    // "other" is behind the user's own, which are counted now.
+    let built_in = (LABELS.len() - 1).to_u32()
+    let g = built_in
+    for p in 0..own.len() {
+        if p > 0 && keys.at(own[p].key) != keys.at(own[p - 1].key) { g += 1 }
+        ix.label_group[own[p].row.to_u64()] = g + 2
+    }
+    let other = if own.is_empty() { built_in } else { g + 1 }
+    for i in 0..n {
+        let was = ix.label_group[i]
+        ix.label_group[i] = if was == NO { other + 1 } else if was == built_in { other } else if was > built_in { was - 2 } else { was }
+    }
+}
+
+/// The logins by username, without the spaces at its ends; one without has no group.
+fn group_users(mut ix: Index, mut keys: Text) {
+    let n = ix.len()
+    ix.username_group = Vec.filled(n, NO)
+    let users: Vec<Own> = []
+    for i in 0..n {
+        let r = ix.rows.rows[i]
+        if !r.login() { continue }
+        let key = keys.fold(list_model.text.trim(ix.rows.texts.at(r.username)))
+        if key.from < key.to { users.push(Own { key, row: i.to_u32() }) }
+    }
+    users.sort_by(|a, b| by_unit(keys.at(a.key), keys.at(b.key)))
+    let g: u32 = 0
+    for p in 0..users.len() {
+        if p > 0 && keys.at(users[p].key) != keys.at(users[p - 1].key) { g += 1 }
+        ix.username_group[users[p].row.to_u64()] = g
+    }
+}
+
+/// The files and notes by label, whatever its case, then by id.
+fn order_files(mut ix: Index, id_place: [u32], mut keys: Text) {
+    let files: Vec<Own> = []
+    for i in 0..ix.len() {
+        let r = ix.rows.rows[i]
+        if !r.filed() { continue }
+        let key = list_model.text.caseless(ix.rows.texts.at(r.called()))
+        files.push(Own { key: keys.push(key), row: i.to_u32() })
+        std.text.zeroize(mut key)
+    }
+    files.sort_by(|a, b| {
+        let o = std.text.cmp(keys.at(a.key), keys.at(b.key))
+        if o == .Equal { id_place[a.row.to_u64()].cmp(id_place[b.row.to_u64()]) } else { o }
+    })
+    for f in files { ix.files.push(f.row) }
+}
+
+// Kinds, the filter beside the sort menu, by their numbers in the schema.
+const PASSWORDS: u32 = 0
+const FILES: u32 = 1
+const CODES: u32 = 2
+const CARDS: u32 = 3
+const NOTES: u32 = 6
+const ALL: u32 = 8
+const KINDS: u64 = 9
+/// The item kinds' names in an entry, from CARDS on.
+const ITEM_KINDS: [str; 5] = ["card", "identity", "wifi", "note", "secret"]
+
+/// The filters a row is under, retired or not: a bit for each.
+fn kinds_of(all: Rows, r: Row) -> u32 {
+    let b: u32 = 1 << ALL
+    // A code alone is under 2FA only.
+    if r.login() && (r.has_password || r.username.from < r.username.to || !r.totp) { b |= 1 << PASSWORDS }
+    if r.has_file { b |= 1 << FILES }
+    if r.totp || (r.has_second && r.login()) { b |= 1 << CODES }
+    if r.has_item { for k in 0..ITEM_KINDS.len() { if all.texts.at(r.group) == ITEM_KINDS[k] { b |= 1 << (CARDS + k.to_u32()) } } }
+    b
+}
+
+fn Index.is_kind(ix: Index, i: u64, kind: u32) -> bool { ix.kinds[i] & (1 << kind) != 0 }
+
+/// Where in `by_id` the rows with `id` are: from, and to.
+fn Index.with_id(ix: Index, id: str) -> (u64, u64) {
+    let from: u64 = 0
+    let to = ix.by_id.len()
+    while from < to {
+        let mid = (from + to) / 2
+        if by_unit(ix.rows.id(ix.by_id[mid]), id) == .Less { from = mid + 1 } else { to = mid }
+    }
+    while to < ix.by_id.len() && ix.rows.id(ix.by_id[to]) == id { to += 1 }
+    (from, to)
+}
+
+// ------------------------------------------------------------------ search
+
+fn is_number(q: str) -> bool {
+    let at: u64 = 0
+    while at < q.len() {
+        let d = std.text.decode_char(q, at)
+        at += d.len
+        if !list_model.text.is_digit(d.c) && d.c != ' ' && d.c != '+' && d.c != '-' && d.c != '(' && d.c != ')' && d.c != '.' { return false }
+    }
+    true
+}
+
+/// The rows `q` (folded, trimmed, not empty) finds, of any kind, in `last`.
+fn Index.search(mut ix: Index, q: str) {
+    let digits = list_model.text.digits(q)
+    defer std.text.zeroize(mut digits)
+    // A number is found however it is spaced.
+    let number = std.text.char_count(digits) >= 4 && is_number(q)
+    // What a longer search finds the shorter one found too; but a number's
+    // spacing counts until it has four digits.
+    let further = !ix.last.q.is_empty() && q.starts_with(ix.last.q)
+    if further && ix.last.q.len() == q.len() { return }
+    let few = further && !number && ix.last.count < ix.len() / 8
+    let nul = q.contains("\u{0}")
+    let rows: Vec<bool> = Vec.filled(ix.len(), false)
+    if nul || few {
+        for i in 0..rows.len() { if !few || ix.last.rows[i] { rows[i] = if nul { ix.matches_nul(i, q) } else { ix.matches(i, q) } } }
+    } else {
+        let at: Vec<bool> = Vec.filled(ix.hosts.len(), false)
+        ix.site_names.find(q, mut at)
+        if q.contains(".") { for h in 0..at.len() { if ix.names.at(ix.hosts[h].folded).starts_with(q) { at[h] = true } } }
+        ix.pieces.find(q, mut rows)
+        for i in 0..rows.len() { if ix.host_of[i] != NO && at[ix.host_of[i].to_u64()] { rows[i] = true } }
+    }
+    if number { for n in ix.numbers { if ix.names.at(n.digits).contains(digits) { rows[n.row.to_u64()] = true } } }
+    let count: u64 = 0
+    for hit in rows { if hit { count += 1 } }
+    std.text.zeroize(mut ix.last.q)
+    ix.last = Found { q: list_model.text.own(q), rows: move rows, count }
+}
+
+/// Whether `q`, which has no NUL, finds row `i`.
+fn Index.matches(ix: Index, i: u64, q: str) -> bool {
+    if ix.pieces.has(i, q) { return true }
+    if ix.host_of[i] == NO { return false }
+    let h = ix.host_of[i].to_u64()
+    ix.site_names.has(h, q) || (q.contains(".") && ix.names.at(ix.hosts[h].folded).starts_with(q))
+}
+
+/// The same of one with a NUL, which could span two fields: each by itself.
+fn Index.matches_nul(ix: Index, i: u64, q: str) -> bool {
+    let r = ix.rows.rows[i]
+    if r.has_file { return ix.rows.has(r.file, q) || ix.rows.has(r.name, q) }
+    if r.has_item { return ix.rows.has(r.text, q) || ix.rows.has(r.notes, q) }
+    let h = ix.host_of[i].to_u64()
+    let named = ix.site_names.starts[h + 1] - 1
+    std.text.find_sub_in(ix.site_names.texts.all, ix.site_names.starts[h], named, q).is_some()
+        || (q.contains(".") && ix.names.at(ix.hosts[h].folded).starts_with(q)) || ix.rows.has(r.username, q) || (r.has_second && ix.rows.has(r.detail, q))
+}
+
+fn Rows.has(r: Rows, s: Span, q: str) -> bool { list_model.has(r.texts.at(s), q) }
+
+// -------------------------------------------------------------------- view
+
+// Sorts, by their numbers in the schema.
+const NAME: u8 = 0
+const NEWEST: u8 = 1
+const CHANGED: u8 = 2
+const LABEL: u8 = 3
+const USERNAME: u8 = 4
+const RETIRED: u8 = 5
+
+// The Passwords side's segments; none is the entries as they are.
+const NO_PILL: u8 = 0
+const PILL_SHARED: u8 = 2
+
+/// `IndexAsk`.
+struct Ask { query: str = "", sort: u8 = 0, kind: u32 = 0, factor: Option<list_model.Factor> = .None, pill: u8 = 0, used: Vec<list_model.Used> = [] }
+
+/// A site with two or more logins in the long list: one row.
+struct SiteRow { line: u32, host: u32, logins: Vec<u32> }
+
+/// A heading of sort Label or Username, by its first row.
+@derive(Copy) struct Group { first: u32, count: u32 }
+
+struct View {
+    rows: Vec<u32> = []
+    recent: Vec<u32> = []
+    long: bool = false
+    letters: Vec<u8> = []
+    letter_lines: Vec<u32> = []
+    lines: Vec<u32> = []
+    sites: Vec<SiteRow> = []
+    groups: Vec<Group> = []
+    counts: [u32; 9] = [0; 9]
+    held: [bool; 9] = [false; 9]
+    filter: bool = false
+    kind: u32 = 0
+    retired: bool = false
+}
+
+/// Whether row `i` counts, retired or not: in a segment's own set (`only`) a
+/// retired login is listed by its kind like any other.
+fn Index.listed(ix: Index, i: u64, only: Option<Vec<bool>>) -> bool {
+    if only is .Some(on) { i < on.len() && on[i] } else { ix.rows.rows[i].retired == 0 }
+}
+
+/// Whether a row is on the Passwords side of `pill`.
+fn on_side(r: Row, pill: u8, notes: bool) -> bool {
+    if pill == NO_PILL { return true }
+    if r.with != NO { return false }
+    pill == PILL_SHARED || (!r.has_file && (notes || !r.note()))
+}
+
+/// Whether its second factor goes this way.
+fn Index.goes(ix: Index, i: u64, f: list_model.Factor) -> bool {
+    let r = ix.rows.rows[i]
+    let method = ix.rows.texts.at(r.method)
+    match f {
+        .Vulti => r.totp,
+        .Email(a) => r.has_second && method == "email" && list_model.text.key(list_model.text.trim(ix.rows.texts.at(r.detail))) == a,
+        .Number(n) => r.has_second && method == "sms" && list_model.text.digits(ix.rows.texts.at(r.detail)) == n,
+        .Other => r.has_second && method != "email" && method != "sms",
+        .NoFactor => !r.totp && !r.has_second && ix.is_kind(i, PASSWORDS),
+    }
+}
+
+/// What a screen shows. `only`: the segment's own set.
+fn Index.view(mut ix: Index, ask: Ask, only: Option<Vec<bool>>) -> View {
+    let q = list_model.text.key(list_model.text.trim(ask.query))
+    defer std.text.zeroize(mut q)
+    let searching = !q.is_empty()
+    let v = View {}
+    let n = ix.len()
+    for i in 0..n {
+        let r = ix.rows.rows[i]
+        if r.retired != 0 { v.retired = true }
+        if !on_side(r, ask.pill, searching) { continue }
+        let kinds = ix.kinds[i]
+        if r.retired == 0 {
+            if !r.login() || r.totp { v.filter = true }
+            for k in 0..KINDS { if (kinds >> k.to_u32()) & 1 != 0 { v.held[k] = true } }
+        }
+        if ix.listed(i, only) && on_side(r, ask.pill, false) { for k in 0..KINDS { v.counts[k] += (kinds >> k.to_u32()) & 1 } }
+    }
+    v.kind = ask.kind
+    if ask.pill != NO_PILL && (ask.kind == FILES || ask.kind == NOTES || !v.filter) { v.kind = ALL }
+    if searching { ix.search(q) }
+    v.rows = Vec.with_capacity(n)
+    for row in ix.by_name {
+        let i = row.to_u64()
+        let r = ix.rows.rows[i]
+        if ask.sort == RETIRED {
+            if r.retired == 0 || (only.is_some() && !ix.listed(i, only)) { continue }
+        } else {
+            if !ix.listed(i, only) { continue }
+            let shown = if v.kind == CODES && ask.factor is .Some(f) { ix.goes(i, f) } else { ix.is_kind(i, v.kind) }
+            if !shown { continue }
+        }
+        if (searching && !ix.last.rows[i]) || !on_side(r, ask.pill, searching) { continue }
+        v.rows.push(row)
+    }
+    // Every sort is stable, so Name order stays within one time or group.
+    match ask.sort {
+        NEWEST => v.rows.sort_by(|a, b| ix.rows.rows[b.to_u64()].created.cmp(ix.rows.rows[a.to_u64()].created)),
+        CHANGED => v.rows.sort_by(|a, b| ix.rows.rows[b.to_u64()].updated.cmp(ix.rows.rows[a.to_u64()].updated)),
+        RETIRED => v.rows.sort_by(|a, b| ix.rows.rows[b.to_u64()].retired.cmp(ix.rows.rows[a.to_u64()].retired)),
+        LABEL => group(ix.label_group, mut v),
+        USERNAME => group(ix.username_group, mut v),
+        _ => {},
+    }
+    if ask.sort != RETIRED || ask.pill == NO_PILL { v.recent = ix.recent(v.rows, ask.used) }
+    v.long = ask.sort == NAME && !searching && only.is_none()
+    if v.long { ix.sections(mut v) }
+    v
+}
+
+fn group(of: [u32], mut v: View) {
+    v.rows.sort_by(|a, b| of[a.to_u64()].cmp(of[b.to_u64()]))
+    for p in 0..v.rows.len() {
+        if p == 0 || of[v.rows[p].to_u64()] != of[v.rows[p - 1].to_u64()] { v.groups.push(Group { first: v.rows[p], count: 0 }) }
+        v.groups[v.groups.len() - 1].count += 1
+    }
+}
+
+@derive(Copy) struct Opened { at: u64, row: u32 }
+
+/// Of `shown`, those opened on this device, the last one first.
+fn Index.recent(ix: Index, shown: [u32], used: [list_model.Used]) -> Vec<u32> {
+    let out: Vec<u32> = []
+    if used.len() == 0 { return out }
+    let on: Vec<bool> = Vec.filled(ix.len(), false)
+    for i in shown { on[i.to_u64()] = true }
+    let found: Vec<Opened> = []
+    for u in 0..used.len() {
+        let (from, to) = ix.with_id(used[u].id)
+        for p in from..to { if on[ix.by_id[p].to_u64()] { found.push(Opened { at: used[u].at, row: ix.by_id[p] }) } }
+    }
+    found.sort_by(|a, b| {
+        let o = b.at.cmp(a.at)
+        if o == .Equal { by_unit(ix.rows.id(a.row), ix.rows.id(b.row)) } else { o }
+    })
+    for k in 0..std.num.min(found.len(), list_model.RECENT_SHOWN) { out.push(found[k].row) }
+    out
+}
+
+@derive(Copy) struct Line { row: u32, site: u32 }
+
+/// The letters, and one row for the logins of one site.
+fn Index.sections(ix: Index, mut v: View) {
+    let logins: Vec<u32> = Vec.filled(ix.hosts.len(), 0)
+    for i in v.rows { let s = ix.site_of[i.to_u64()]; if s != NO { logins[s.to_u64()] += 1 } }
+    // Under each letter its lines: a row, and which of `v.sites` it stands for.
+    let under: Vec<Vec<Line>> = []
+    for _ in 0..27 { under.push([]) }
+    let placed: Vec<u32> = Vec.filled(ix.hosts.len(), NO)
+    for p in 0..v.rows.len() {
+        let row = v.rows[p]
+        let i = row.to_u64()
+        let of = ix.site_of[i]
+        let site = NO
+        if of != NO && logins[of.to_u64()] > 1 {
+            if placed[of.to_u64()] != NO {
+                v.sites[placed[of.to_u64()].to_u64()].logins.push(row)
+                continue
+            }
+            site = v.sites.len().to_u32()
+            placed[of.to_u64()] = site
+            v.sites.push(SiteRow { line: 0, host: ix.host_of[i], logins: [row] })
+        }
+        let l = ix.letters[i]
+        // "#" is before "A".
+        under[if l == '#' { 0 } else { (l - 'A').to_u64() + 1 }].push(Line { row, site })
+    }
+    v.lines = Vec.with_capacity(v.rows.len())
+    for u in 0..under.len() {
+        if under[u].is_empty() { continue }
+        v.letters.push(if u == 0 { '#' } else { 'A' + (u - 1).to_u8() })
+        v.letter_lines.push(under[u].len().to_u32())
+        for line in under[u] {
+            if line.site != NO { v.sites[line.site.to_u64()].line = v.lines.len().to_u32() }
+            v.lines.push(line.row)
+        }
+    }
+    for s in 0..v.sites.len() { v.sites[s].logins.sort_by(|a, b| ix.by_username[a.to_u64()].cmp(ix.by_username[b.to_u64()])) }
+    v.sites.sort_by(|a, b| a.line.cmp(b.line))
+}
+
+// -------------------------------------------------------- the ways of 2FA
+
+/// A way: how its first login has it, whether a login that is not retired
+/// goes it, and how many of `only` do.
+struct Way { key: str = "", shown: str = "", live: bool = false, count: u32 = 0 }
+
+fn Way.add(mut w: Way, live: bool, counted: bool) {
+    if live { w.live = true }
+    if counted { w.count += 1 }
+}
+
+/// The way of `key` in `ways`, a new one where it is not there.
+fn way_of(mut ways: Vec<Way>, mut at: std.BTreeMap<str, u64>, key: str) -> u64 {
+    if at.get_cloned(key) is .Some(n) { return n }
+    ways.push(Way { key: key.clone() })
+    at.insert(key.clone(), ways.len() - 1)
+    ways.len() - 1
+}
+
+/// The ways of a second factor there are, how each is shown, and how many
+/// logins of the Passwords side (of `only`) go that way.
+fn Index.factors(ix: Index, only: Option<Vec<bool>>) -> Vec<list_model.Choice> {
+    let (vulti, other, none) = (Way {}, Way {}, Way {})
+    let emails: Vec<Way> = []
+    let email_at: std.BTreeMap<str, u64> = std.BTreeMap.new()
+    let numbers: Vec<Way> = []
+    let number_at: std.BTreeMap<str, u64> = std.BTreeMap.new()
+    for i in 0..ix.len() {
+        let r = ix.rows.rows[i]
+        let live = r.retired == 0 && r.login() && r.with == NO
+        let counted = ix.listed(i, only) && on_side(r, 1, false)
+        if !live && !counted { continue }
+        if r.totp { vulti.add(live, counted) }
+        let method = ix.rows.texts.at(r.method)
+        let to = list_model.text.trim(ix.rows.texts.at(r.detail))
+        if !r.has_second {
+            if ix.goes(i, list_model.Factor.NoFactor) { none.add(live, counted) }
+        } else if method == "email" {
+            let n = way_of(mut emails, mut email_at, list_model.text.key(to))
+            emails[n].add(live, counted)
+        } else if method == "sms" {
+            let n = way_of(mut numbers, mut number_at, list_model.text.digits(ix.rows.texts.at(r.detail)))
+            if live && !numbers[n].live { numbers[n].shown = to.to_owned() }
+            numbers[n].add(live, counted)
+        } else {
+            other.add(live, counted)
+        }
+    }
+    emails.sort_by(|a, b| by_unit(a.key, b.key))
+    numbers.sort_by(|a, b| std.text.cmp(a.key, b.key))
+    let out: Vec<list_model.Choice> = []
+    if vulti.live { out.push(list_model.Choice { factor: .Vulti, shown: "", count: vulti.count.to_u64() }) }
+    for w in emails { if w.live { out.push(list_model.Choice { factor: .Email(w.key.clone()), shown: w.key.clone(), count: w.count.to_u64() }) } }
+    for w in numbers { if w.live { out.push(list_model.Choice { factor: .Number(w.key.clone()), shown: w.shown.clone(), count: w.count.to_u64() }) } }
+    if other.live { out.push(list_model.Choice { factor: .Other, shown: "", count: other.count.to_u64() }) }
+    if none.live { out.push(list_model.Choice { factor: .NoFactor, shown: "", count: none.count.to_u64() }) }
+    out
+}
+
+/// A site's page: its logins, those opened on this device first, the last one
+/// first, then by username. Not the retired ones.
+fn Index.site(ix: Index, host: str, used: [list_model.Used]) -> Vec<u32> {
+    let out: Vec<u32> = []
+    let key = provide { mac.imports.List } { sites.key(host) }
+    let site = NO
+    for i in 0..ix.len() {
+        let s = ix.site_of[i]
+        // Each site once, where one of its rows is of the host that numbers it.
+        if s == NO || site != NO || ix.host_of[i] != s { continue }
+        if sites.lower(ix.names.at(ix.hosts[s.to_u64()].shown).to_owned()) == key { site = s }
+    }
+    if site == NO { return out }
+    let found: Vec<Visit> = []
+    for i in 0..ix.len() {
+        let r = ix.rows.rows[i]
+        if ix.site_of[i] != site || r.retired != 0 || r.with != NO { continue }
+        let v = Visit { opened: false, at: 0, row: i.to_u32() }
+        for u in 0..used.len() { if ix.rows.texts.at(r.id) == used[u].id { v = Visit { opened: true, at: used[u].at, row: i.to_u32() } } }
+        found.push(v)
+    }
+    found.sort_by(|a, b| {
+        if a.opened != b.opened { return if a.opened { .Less } else { .Greater } }
+        let o = b.at.cmp(a.at)
+        if o == .Equal { ix.by_username[a.row.to_u64()].cmp(ix.by_username[b.row.to_u64()]) } else { o }
+    })
+    for v in found { out.push(v.row) }
+    out
+}
+
+@derive(Copy) struct Visit { opened: bool, at: u64, row: u32 }
+
+// ----------------------------------------------------------------- folders
+
+/// Every folder, in the order shown: those the files and notes are in, those
+/// above them, and `extra`.
+fn Index.folders(ix: Index, extra: [str]) -> Vec<str> {
+    let seen: std.BTreeSet<str> = std.BTreeSet.new()
+    let all: Vec<str> = []
+    for i in ix.files { add_folder(mut seen, mut all, ix.rows.texts.at(ix.rows.rows[i.to_u64()].inside())) }
+    for i in 0..extra.len() { add_folder(mut seen, mut all, extra[i]) }
+    list_model.file_tree.folders_in_order(all)
+}
+
+/// `path` and those above it, each once.
+fn add_folder(mut seen: std.BTreeSet<str>, mut all: Vec<str>, path: view str) {
+    let p = path.to_owned()
+    while !p.is_empty() && seen.insert(p.clone()) {
+        all.push(p.clone())
+        p = list_model.file_tree.above(p).to_owned()
+    }
+}
+
+/// The files and notes right inside `folder`.
+fn Index.files_in(ix: Index, folder: str) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for i in ix.files { if ix.rows.texts.at(ix.rows.rows[i.to_u64()].inside()) == folder { out.push(i) } }
+    out
+}
+
+/// How many files and notes are in `folder`, at any depth.
+fn Index.count_in(ix: Index, folder: str) -> u32 {
+    let n: u32 = 0
+    for i in ix.files { if list_model.file_tree.within(ix.rows.texts.at(ix.rows.rows[i.to_u64()].inside()), folder) { n += 1 } }
+    n
+}
+
+/// The Files side's search: a file's label and name, a note's title and text,
+/// and the folder of either.
+fn Index.files_found(ix: Index, query: str) -> Vec<u32> {
+    let q = list_model.text.key(list_model.text.trim(query))
+    let out: Vec<u32> = []
+    for i in ix.files {
+        let r = ix.rows.rows[i.to_u64()]
+        if ix.rows.has(r.called(), q) || ix.rows.has(if r.has_file { r.name } else { r.notes }, q) || ix.rows.has(r.inside(), q) { out.push(i) }
+    }
+    std.text.zeroize(mut q)
+    out
+}
+
+// ------------------------------------------------------------- the objects
+
+/// `EntryIndex`: the list of one state of a vault. Once that vault is locked it
+/// answers as an empty vault's.
+pub linear struct EntryIndex {
+    index: Index
+    /// The `Listed` it is made of and its session's `Made`; 0 for one of the app's own entries, and once it is emptied.
+    of: u64
+    made: u64
+}
+
+pub fn EntryIndex.release(move x: EntryIndex) {
+    x.index.wipe()
+    let EntryIndex { of, .. } = move x
+    if of != 0 { let_go(of, true) }
+}
+
+/// `IndexPick`: some of an index's rows, a segment's own set. It has no text.
+pub struct Pick { on: Vec<bool> }
+
+/// The index `h` holds nothing more. One that another thread is asking is left: `question` sees to it.
+fn empty(h: u64) {
+    let of = std.hot.try_with_box_mut<EntryIndex, u64>(h, |mut x| {
+        x.index.wipe()
+        x.index = Index.none()
+        x.made = 0
+        std.mem.replace(mut x.of, 0)
+    }) ?? 0
+    if of != 0 { let_go(of, true) }
+}
+
+/// Asks the index `h`. False when it is no index. If its session ended meanwhile it is emptied here:
+/// the session's end takes `Made` away before it looks at the indexes, and this gives the index
+/// back before it looks at `Made`, so one of the two sees the other.
+fn question(h: u64, body: |mut Index|) -> bool {
+    let made: u64 = 0
+    let there = std.hot.try_with_box_mut<EntryIndex, bool>(h, |mut x| {
+        made = x.made
+        body(mut x.index)
+        true
+    })
+    if there.is_none() { return false }
+    if made != 0 && !settled<Made>(made) { empty(h) }
+    true
+}
+
+/// The rows of `only`; `.None` with 0. The outer `.None`: a number that is no `Pick`.
+fn picked(only: u64) -> Option<Option<Vec<bool>>> {
+    if only == 0 { return .Some(.None) }
+    let got = std.hot.try_with_box<Pick, Vec<bool>>(only, |p| p.on.clone())?
+    .Some(.Some(move got))
+}
+
+// ----------------------------------------------------------------- reading
+
+fn text(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+fn texts(frame: [u8]) -> Option<Vec<str>> {
+    let i = mac.wire.In.new(frame)
+    let all = i.texts()?
+    if i.done() { .Some(all) } else { .None }
+}
+
+fn words_of(frame: [u8]) -> Option<Vec<Word>> {
+    let i = mac.wire.In.new(frame)
+    let n = i.count(8)?
+    let all: Vec<Word> = Vec.with_capacity(n)
+    for _ in 0..n { all.push(Word { english: i.text()?, shown: i.text()? }) }
+    if i.done() { .Some(all) } else { .None }
+}
+
+fn used_into(mut i: mac.wire.In, mut all: Vec<list_model.Used>) -> Option<()> {
+    let n = i.count(12)?
+    for _ in 0..n { all.push(list_model.Used { id: i.text()?, at: i.u64()? }) }
+    .Some(())
+}
+
+fn ask_of(frame: [u8]) -> Option<Ask> {
+    let i = mac.wire.In.new(frame)
+    let a = Ask {}
+    if ask_into(mut i, mut a).is_some() && i.done() { return .Some(a) }
+    std.text.zeroize(mut a.query)
+    .None
+}
+
+fn ask_into(mut i: mac.wire.In, mut a: Ask) -> Option<()> {
+    a.query = i.text()?
+    a.sort = i.byte()?
+    a.kind = i.byte()?.to_u32()
+    if a.sort > RETIRED || a.kind > ALL { return .None }
+    if i.flag()? {
+        a.factor = .Some(match i.byte()? {
+            0 => .Vulti,
+            1 => .Email(i.text()?),
+            2 => .Number(i.text()?),
+            3 => .Other,
+            4 => .NoFactor,
+            _ => return .None,
+        })
+    }
+    if i.flag()? {
+        let p = i.byte()?
+        if p > 2 { return .None }
+        a.pill = p + 1
+    }
+    used_into(mut i, mut a.used)
+}
+
+// ----------------------------------------------------------------- answers
+
+/// A list of row numbers is bytes, four a number.
+fn put_rows(mut b: std.bytes.Bytes, rows: [u32]) {
+    b.push_u32_le((4 * rows.len()).to_u32())
+    for i in rows { b.push_u32_le(i) }
+}
+
+fn put_view_text(mut b: std.bytes.Bytes, s: view str) {
+    b.push_u32_le(s.len().to_u32())
+    b.push_str(s)
+}
+
+/// `IndexView`, with what the index knows of its rows.
+fn put_view(mut b: std.bytes.Bytes, ix: Index, v: View, sort: u8) {
+    let room = 256 + 4 * (v.rows.len() + v.recent.len() + v.letter_lines.len() + v.lines.len()) + v.letters.len()
+    for s in v.sites { let h = ix.hosts[s.host.to_u64()].shown; room = room + 12 + (h.to - h.from).to_u64() + 4 * s.logins.len() }
+    for g in v.groups { let r = ix.rows.rows[g.first.to_u64()]; room = room + 17 + 3 * ((r.label.to - r.label.from) + (r.username.to - r.username.from)).to_u64() }
+    b = std.bytes.Bytes.with_capacity(room)
+    put_rows(mut b, v.rows)
+    put_rows(mut b, v.recent)
+    mac.wire.put_flag(mut b, v.long)
+    b.push_u32_le(v.letters.len().to_u32())
+    b.push_bytes(v.letters)
+    b.push_u32_le(v.letter_lines.len().to_u32())
+    for n in v.letter_lines { b.push_u32_le(n) }
+    put_rows(mut b, v.lines)
+    b.push_u32_le(v.sites.len().to_u32())
+    for s in v.sites {
+        b.push_u32_le(s.line)
+        put_view_text(mut b, ix.names.at(ix.hosts[s.host.to_u64()].shown))
+        put_rows(mut b, s.logins)
+    }
+    b.push_u32_le(v.groups.len().to_u32())
+    for g in v.groups {
+        let r = ix.rows.rows[g.first.to_u64()]
+        if sort == LABEL {
+            let l: view str = if r.login() { ix.rows.texts.at(r.label) } else { "" }
+            put_view_text(mut b, l)
+            put_view_text(mut b, l)
+        } else {
+            let u: view str = if r.login() { list_model.text.trim(ix.rows.texts.at(r.username)) } else { "" }
+            let key = list_model.text.key(u)
+            b.push_u32_le((5 + key.len()).to_u32())
+            b.push_str("user:")
+            b.push_str(key)
+            std.text.zeroize(mut key)
+            put_view_text(mut b, u)
+        }
+        b.push_u32_le(g.count)
+    }
+    b.push_u32_le(KINDS.to_u32())
+    for n in v.counts { b.push_u32_le(n) }
+    b.push_u32_le(KINDS.to_u32())
+    for h in v.held { mac.wire.put_flag(mut b, h) }
+    mac.wire.put_flag(mut b, v.filter)
+    b.push_byte(v.kind.to_u8())
+    mac.wire.put_flag(mut b, v.retired)
+}
+
+/// What `body` makes of the index `h`, in `out`.
+fn answered(h: u64, body: |mut Index, mut std.bytes.Bytes|, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    if !question(h, |mut ix| body(mut ix, mut b)) { return mac.held.CLOSED }
+    let n = mac.wire.put(b, mut out)
+    b.zeroize()
+    n
+}
+
+// ------------------------------------------------------------------- calls
+
+/// `entry_index`: u8 0 and the number of a new index of the list `list`; none
+/// when that is gone.
+@export("vb_mac_entry_index")
+pub fn vb_mac_entry_index(list: u64, words: [u8], mut out: [u8]) -> i32 {
+    let .Some(w) = words_of(words) else { return NONE }
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    defer unlock.cover_stack()
+    index_of_list(list, w, mut out)
+}
+
+@inline(never)
+fn index_of_list(list: u64, w: [Word], mut out: [u8]) -> i32 {
+    let made: u64 = 0
+    // Copied, so that it is lent for no longer than that.
+    let got = lend<Listed, Rows>(list, |mut l| {
+        l.indexes += 1
+        made = l.made
+        l.rows.duplicate()
+    })
+    let .Some(rows) = move got else { return NONE }
+    let h = number<EntryIndex>(move EntryIndex { index: Index.of(move rows, w), of: list, made }, |move x| x.release())
+    if h == 0 { return mac.held.CLOSED }
+    let noted = lend<Made, bool>(made, |mut m| {
+        // Those that are gone are forgotten.
+        m.indexes.retain(|i| std.hot.try_with_box<EntryIndex, bool>(i, |_| true).is_some())
+        m.indexes.push(h)
+        true
+    })
+    // The session ended meanwhile.
+    if noted.is_none() { let _ = mac.held.end<EntryIndex>(h, |move x| x.release()); return NONE }
+    out[0] = 0
+    std.bytes.store_u64_le_slice(mut out, 1, h)
+    mac.held.MADE.to_i32()
+}
+
+/// `EntryIndex.new`: of entries that are no open vault's.
+@export("vb_mac_entry_index_new")
+pub fn vb_mac_entry_index_new(entries: [u8], words: [u8], mut out: [u8]) -> i32 {
+    let .Some(w) = words_of(words) else { return NONE }
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    defer unlock.cover_stack()
+    index_of_entries(entries, w, mut out)
+}
+
+@inline(never)
+fn index_of_entries(frame: [u8], w: [Word], mut out: [u8]) -> i32 {
+    let i = mac.wire.In.new(frame)
+    let .Some(all) = i.entries() else { return NONE }
+    // Every password came with them.
+    defer mac.wire.wipe_all(mut all)
+    if !i.done() { return NONE }
+    mac.held.hold<EntryIndex>(move EntryIndex { index: Index.of(move Rows.of(all), w), of: 0, made: 0 }, |move x| x.release(), mut out)
+}
+
+@export("vb_mac_entry_index_count")
+pub fn vb_mac_entry_index_count(index: u64, mut out: [u8]) -> i32 {
+    answered(index, |mut ix, mut b| b.push_u32_le(ix.len().to_u32()), mut out)
+}
+
+@export("vb_mac_entry_index_pick")
+pub fn vb_mac_entry_index_pick(index: u64, ids: [u8], mut out: [u8]) -> i32 {
+    let .Some(all) = texts(ids) else { return NONE }
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    let on: Vec<bool> = []
+    let there = question(index, |mut ix| {
+        on = Vec.filled(ix.len(), false)
+        for k in 0..all.len() {
+            let (from, to) = ix.with_id(all[k])
+            for p in from..to { on[ix.by_id[p].to_u64()] = true }
+        }
+    })
+    if !there { return mac.held.CLOSED }
+    mac.held.hold<Pick>(move Pick { on: move on }, |move p| { let _ = move p }, mut out)
+}
+
+@export("vb_mac_entry_index_passkeys")
+pub fn vb_mac_entry_index_passkeys(index: u64, mut out: [u8]) -> i32 {
+    answered(index, |mut ix, mut b| {
+        let n: u32 = 0
+        for r in ix.rows.rows { if r.with != NO { n += 1 } }
+        b.push_u32_le(n)
+        for i in 0..ix.len() {
+            if ix.rows.rows[i].with == NO { continue }
+            b.push_u32_le(i.to_u32())
+            b.push_u32_le(ix.rows.rows[i].with)
+        }
+    }, mut out)
+}
+
+/// `only`: a pick's number, 0 for none.
+@export("vb_mac_entry_index_view")
+pub fn vb_mac_entry_index_view(index: u64, ask: [u8], only: u64, mut out: [u8]) -> i32 {
+    let .Some(a) = ask_of(ask) else { return NONE }
+    defer unlock.cover_stack()
+    defer std.text.zeroize(mut a.query)
+    let .Some(on) = picked(only) else { return mac.held.CLOSED }
+    answered(index, |mut ix, mut b| {
+        let v = ix.view(a, on)
+        put_view(mut b, ix, v, a.sort)
+    }, mut out)
+}
+
+@export("vb_mac_entry_index_factors")
+pub fn vb_mac_entry_index_factors(index: u64, only: u64, mut out: [u8]) -> i32 {
+    let .Some(on) = picked(only) else { return mac.held.CLOSED }
+    answered(index, |mut ix, mut b| {
+        let all = ix.factors(on)
+        b.push_u32_le(all.len().to_u32())
+        for w in all {
+            match w.factor {
+                .Vulti => b.push_byte(0),
+                .Email(a) => { b.push_byte(1); mac.wire.put_text(mut b, a) },
+                .Number(n) => { b.push_byte(2); mac.wire.put_text(mut b, n) },
+                .Other => b.push_byte(3),
+                .NoFactor => b.push_byte(4),
+            }
+            mac.wire.put_text(mut b, w.shown)
+            b.push_u32_le(w.count.to_u32())
+        }
+    }, mut out)
+}
+
+@export("vb_mac_entry_index_site")
+pub fn vb_mac_entry_index_site(index: u64, host: [u8], used: [u8], mut out: [u8]) -> i32 {
+    let .Some(h) = text(host) else { return NONE }
+    let i = mac.wire.In.new(used)
+    let all: Vec<list_model.Used> = []
+    if used_into(mut i, mut all).is_none() || !i.done() { return NONE }
+    answered(index, |mut ix, mut b| put_rows(mut b, ix.site(h, all)), mut out)
+}
+
+@export("vb_mac_entry_index_folders")
+pub fn vb_mac_entry_index_folders(index: u64, extra: [u8], mut out: [u8]) -> i32 {
+    let .Some(more) = texts(extra) else { return NONE }
+    answered(index, |mut ix, mut b| mac.wire.put_texts(mut b, ix.folders(more)), mut out)
+}
+
+@export("vb_mac_entry_index_files_in")
+pub fn vb_mac_entry_index_files_in(index: u64, folder: [u8], mut out: [u8]) -> i32 {
+    let .Some(f) = text(folder) else { return NONE }
+    answered(index, |mut ix, mut b| put_rows(mut b, ix.files_in(f)), mut out)
+}
+
+@export("vb_mac_entry_index_count_in")
+pub fn vb_mac_entry_index_count_in(index: u64, folder: [u8], mut out: [u8]) -> i32 {
+    let .Some(f) = text(folder) else { return NONE }
+    answered(index, |mut ix, mut b| b.push_u32_le(ix.count_in(f)), mut out)
+}
+
+@export("vb_mac_entry_index_files_found")
+pub fn vb_mac_entry_index_files_found(index: u64, query: [u8], mut out: [u8]) -> i32 {
+    let .Some(q) = text(query) else { return NONE }
+    defer unlock.cover_stack()
+    defer std.text.zeroize(mut q)
+    answered(index, |mut ix, mut b| put_rows(mut b, ix.files_found(q)), mut out)
+}
+
+/// What to save so that folder `from` becomes `to`, in the vault's order.
+@export("vb_mac_entry_index_moved")
+pub fn vb_mac_entry_index_moved(index: u64, from: [u8], to: [u8], mut out: [u8]) -> i32 {
+    let (.Some(f), .Some(t)) = (text(from), text(to)) else { return NONE }
+    answered(index, |mut ix, mut b| {
+        let moved: Vec<list_model.file_tree.Moved> = []
+        for i in 0..ix.len() {
+            let r = ix.rows.rows[i]
+            if !r.filed() { continue }
+            let old = ix.rows.texts.at(r.inside())
+            let new = list_model.file_tree.folder_moved(old.to_owned(), f, t)
+            if new != old { moved.push(list_model.file_tree.Moved { row: i, folder: new }) }
+        }
+        b.push_u32_le(moved.len().to_u32())
+        for m in moved {
+            b.push_u32_le(m.row.to_u32())
+            mac.wire.put_text(mut b, m.folder)
+        }
+    }, mut out)
+}

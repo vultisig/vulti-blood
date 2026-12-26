@@ -1,0 +1,58 @@
+# Passkeys (passkeys.blood). `Passkey` holds the private key.
+
+[types.PasskeyRegistration]
+kind = "record"
+fields = [
+  { name = "credential_id", type = "bytes" }, { name = "attestation_object", type = "bytes" }, { name = "authenticator_data", type = "bytes" },
+  { name = "public_key_cose", type = "bytes" }, { name = "public_key_spki", type = "bytes" },
+]
+
+[types.PasskeyAssertion]
+kind = "record"
+fields = [
+  { name = "credential_id", type = "bytes" }, { name = "user_handle", type = "bytes" }, { name = "authenticator_data", type = "bytes" },
+  { name = "signature", type = "bytes" },
+]
+
+[types.PasskeyFold]
+kind = "record"
+fields = [{ name = "passkey", type = "string" }, { name = "login", type = "string" }]
+
+[types.PasskeyIdentity]
+kind = "record"
+fields = [
+  { name = "rp_id", type = "string" }, { name = "credential_id", type = "bytes" }, { name = "user_handle", type = "bytes" },
+  { name = "user_name", type = "string" },
+]
+
+[[functions]]
+name = "passkey_create"
+doc = "SECRET."
+params = [
+  { name = "rp_id", type = "string" }, { name = "user_handle", type = "bytes" }, { name = "user_name", type = "string" },
+  { name = "user_display_name", type = "string" }, { name = "now", type = "u64" },
+]
+result = "Passkey"
+throws = "MacError"
+
+[[functions]]
+name = "passkey_register"
+params = [{ name = "passkey", type = "Passkey", c_name = "key" }, { name = "client_data_hash", type = "bytes" }]
+result = "PasskeyRegistration"
+throws = "MacError"
+
+[[functions]]
+name = "passkey_assert"
+params = [{ name = "passkey", type = "Passkey", c_name = "key" }, { name = "client_data_hash", type = "bytes" }]
+result = "PasskeyAssertion"
+throws = "MacError"
+
+[[functions]]
+name = "passkey_folds"
+params = [{ name = "entries", type = "list<Entry>" }]
+result = "list<PasskeyFold>"
+
+[[functions]]
+name = "passkey_identities"
+params = [{ name = "entries", type = "list<Entry>" }]
+result = "list<PasskeyIdentity>"

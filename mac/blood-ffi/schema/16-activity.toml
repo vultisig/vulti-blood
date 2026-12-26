@@ -1,0 +1,154 @@
+# Activity, the decoy vault and backups (activity.blood). `box` is the number of
+# an `ActivityBox`, `log` that of a `VaultLog`; neither holds a secret.
+
+[types.ActivityEvent]
+kind = "record"
+fields = [
+  { name = "id", type = "string" }, { name = "at", type = "u64" }, { name = "device", type = "u8" }, { name = "kind", type = "string" },
+  { name = "site", type = "string" }, { name = "name", type = "string" }, { name = "count", type = "u32" }, { name = "in_decoy", type = "bool" },
+]
+
+[types.ActivityLogin]
+kind = "record"
+doc = "Of a `FoundLogin` what `activityBoxRecord` looks at. Holds a password."
+fields = [{ name = "site", type = "string" }, { name = "username", type = "string" }, { name = "password", type = "string" }]
+
+[types.DecoyState]
+kind = "record"
+fields = [
+  { name = "vault", type = "bytes" }, { name = "ids", type = "list<string>" }, { name = "created_at", type = "u64" },
+  { name = "updated_at", type = "u64" }, { name = "retired", type = "bool" }, { name = "shown", type = "list<string>" },
+]
+
+[types.DecoyActivity]
+kind = "record"
+fields = [{ name = "decoy_changed", type = "bool" }, { name = "real_changed", type = "bool" }]
+
+[types.BackupBlob]
+kind = "record"
+fields = [{ name = "id", type = "string" }, { name = "size", type = "u64" }]
+
+[types.OpenedBackup]
+kind = "record"
+doc = "`log` is the number of a new `VaultLog`: end it with `objectEnd`."
+fields = [
+  { name = "created_at", type = "u64" }, { name = "with_files", type = "bool" }, { name = "blobs", type = "list<BackupBlob>" },
+  { name = "log", type = "u64" },
+]
+
+[[functions]]
+name = "activity_box_size"
+result = "u64"
+
+[[functions]]
+name = "activity_max_shown"
+result = "u32"
+
+[[functions]]
+name = "activity_event"
+params = [{ name = "kind", type = "string" }, { name = "site", type = "string" }, { name = "name", type = "string" }, { name = "count", type = "u32" }, { name = "at", type = "u64" }]
+result = "ActivityEvent"
+
+[[functions]]
+name = "activity_line"
+params = [{ name = "event", type = "ActivityEvent" }]
+result = "string"
+
+[[functions]]
+name = "decoy_entry"
+params = [{ name = "state", type = "DecoyState" }]
+result = "Entry"
+throws = "MacError"
+
+[[functions]]
+name = "activity_box_new"
+doc = "The number of a new `ActivityBox`: end it with `objectEnd`."
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "activity_box_from_bytes"
+doc = "The number of a new `ActivityBox`: end it with `objectEnd`."
+params = [{ name = "bytes", type = "bytes", c_name = "blob" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "activity_box_to_bytes"
+params = [{ name = "box", type = "u64" }]
+result = "bytes"
+
+[[functions]]
+name = "activity_box_record"
+params = [
+  { name = "box", type = "u64" }, { name = "vault", type = "u64" }, { name = "kind", type = "string" }, { name = "site", type = "string" },
+  { name = "name", type = "string" }, { name = "found", type = "list<ActivityLogin>" }, { name = "now", type = "u64" },
+]
+result = "rest<bytes>"                 # Nothing: it is empty.
+throws = "MacError"
+
+[[functions]]
+name = "unlocked_vault_open_activity_box"
+params = [{ name = "unlocked", type = "u64" }, { name = "activity_box", type = "u64" }, { name = "device", type = "u8" }]
+result = "list<ActivityEvent>"
+
+[[functions]]
+name = "unlocked_vault_set_activity_decoy"
+params = [{ name = "unlocked", type = "u64" }, { name = "activity_box", type = "u64" }, { name = "decoy", type = "u64" }, { name = "wanted", type = "list<Entry>" }]
+result = "bool"
+throws = "MacError"
+
+[[functions]]
+name = "unlocked_vault_create_decoy"
+doc = "The number of a new `Vault`: end it with `objectEnd`."
+params = [{ name = "unlocked", type = "u64" }, { name = "share", type = "u64" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "unlocked_vault_open_decoy"
+doc = "The number of a new `UnlockedVault`: end it with `objectEnd`."
+params = [{ name = "unlocked", type = "u64" }, { name = "decoy", type = "u64" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "unlocked_vault_code_pieces"
+doc = "SECRET."
+params = [{ name = "unlocked", type = "u64" }, { name = "entries", type = "list<Entry>" }, { name = "me", type = "u8" }]
+result = "list<Entry>"
+throws = "MacError"
+
+[[functions]]
+name = "unlocked_vault_add_activity"
+params = [
+  { name = "unlocked", type = "u64" }, { name = "vault", type = "u64" }, { name = "log", type = "u64" }, { name = "device", type = "u8" },
+  { name = "events", type = "list<ActivityEvent>" }, { name = "now", type = "u64" },
+]
+result = "bool"
+throws = "MacError"
+
+[[functions]]
+name = "unlocked_vault_keep_decoy_activity"
+doc = "`log` and `decoy_log` are two objects."
+params = [
+  { name = "unlocked", type = "u64" }, { name = "vault", type = "u64" }, { name = "log", type = "u64" }, { name = "decoy", type = "u64" },
+  { name = "decoy_log", type = "u64" }, { name = "device", type = "u8" }, { name = "wanted", type = "list<Entry>" }, { name = "now", type = "u64" },
+]
+result = "DecoyActivity"
+throws = "MacError"
+
+[[functions]]
+name = "unlocked_vault_backup_header"
+params = [
+  { name = "unlocked", type = "u64" }, { name = "vault", type = "u64" }, { name = "share", type = "u64" }, { name = "log", type = "u64" },
+  { name = "blobs", type = "list<BackupBlob>" }, { name = "with_files", type = "bool" }, { name = "now", type = "u64" },
+]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "unlocked_vault_open_backup"
+params = [{ name = "unlocked", type = "u64" }, { name = "vault", type = "u64" }, { name = "head", type = "bytes" }]
+result = "OpenedBackup"
+throws = "MacError"

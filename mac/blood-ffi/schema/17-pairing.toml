@@ -1,0 +1,199 @@
+# Pairing (pairing_calls.blood). A call of vulti-ffi's that asks the device's
+# keys (`DeviceKeyProvider`, `IdentityKeyProvider`) is two or three here: what
+# they are asked between is said at each. `initiator`, `responder`, `session`,
+# `finishing` and `answering` are numbers of objects (held.blood). A `finishing`
+# and an `answering` are ended with `objectEnd` whatever became of them, and
+# when a key refuses: that wipes what they hold.
+
+[types.SessionPurpose]
+kind = "enum"
+values = [{ name = "pair", code = 1 }, { name = "unlock", code = 2 }, { name = "reshare", code = 3 }, { name = "share", code = 4 }, { name = "sync", code = 5 }, { name = "cosign", code = 6 }]
+
+[types.OfferInfo]
+kind = "record"
+fields = [{ name = "purpose", type = "SessionPurpose" }, { name = "identity", type = "bytes" }, { name = "session_id", type = "bytes" }]
+
+[types.ScannedQr]
+kind = "record"
+doc = "The QR's text has a secret in it."
+fields = [{ name = "qr", type = "string" }, { name = "vault_name", type = "string" }, { name = "tailcat", type = "string" }]
+
+[types.DevicePackage]
+kind = "record"
+doc = "Holds secrets."
+fields = [{ name = "mark", type = "string" }, { name = "seq", type = "u64" }, { name = "entries", type = "list<Entry>" }, { name = "recent", type = "list<string>" }]
+
+[types.UnsyncedNote]
+kind = "record"
+fields = [{ name = "site", type = "string" }, { name = "username", type = "string" }, { name = "kind", type = "string" }, { name = "at", type = "u64" }, { name = "by", type = "string" }]
+
+[types.InitiatorResult]
+kind = "record"
+doc = "`session` is the number of a new `SecureSession`: end it with `objectEnd`."
+fields = [{ name = "session", type = "u64" }, { name = "finish_message", type = "bytes" }]
+
+[[functions]]
+name = "qr_link"
+params = [{ name = "text", type = "string", c_name = "code" }]
+result = "string"
+
+[[functions]]
+name = "qr_with_vault"
+params = [{ name = "qr", type = "string" }, { name = "vault_name", type = "string" }]
+result = "string"
+throws = "MacError"
+
+[[functions]]
+name = "qr_with_tailcat"
+params = [{ name = "qr", type = "string" }, { name = "vault_name", type = "string" }, { name = "tailcat", type = "string" }]
+result = "string"
+throws = "MacError"
+
+[[functions]]
+name = "split_qr"
+params = [{ name = "text", type = "string", c_name = "scanned" }]
+result = "ScannedQr"
+throws = "MacError"
+
+[[functions]]
+name = "read_offer"
+params = [{ name = "qr", type = "string" }]
+result = "OfferInfo"
+throws = "MacError"
+
+[[functions]]
+name = "seal_device_package"
+params = [{ name = "device_key", type = "bytes" }, { name = "package", type = "DevicePackage" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "open_device_package_begin"
+doc = "The point to give the device's key (`ecdh`)."
+params = [{ name = "own_key", type = "bytes" }, { name = "sealed", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "open_device_package_finish"
+doc = "SECRET. `sharedSecret` is what the device's key gave for `openDevicePackageBegin`'s point."
+params = [{ name = "own_key", type = "bytes" }, { name = "sealed", type = "bytes" }, { name = "shared_secret", type = "bytes" }]
+result = "DevicePackage"
+throws = "MacError"
+
+[[functions]]
+name = "seal_unsynced_note"
+params = [{ name = "device_key", type = "bytes" }, { name = "note", type = "UnsyncedNote" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "open_unsynced_note_begin"
+doc = "The point to give the device's key (`ecdh`)."
+params = [{ name = "own_key", type = "bytes" }, { name = "sealed", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "open_unsynced_note_finish"
+doc = "`sharedSecret` is what the device's key gave for `openUnsyncedNoteBegin`'s point."
+params = [{ name = "own_key", type = "bytes" }, { name = "sealed", type = "bytes" }, { name = "shared_secret", type = "bytes" }]
+result = "UnsyncedNote"
+throws = "MacError"
+
+[[functions]]
+name = "new_pq_identity_seed"
+doc = "SECRET."
+result = "bytes"
+
+[[functions]]
+name = "own_identity"
+doc = "With the provider's `publicKey`, then its `pqSeed`."
+params = [{ name = "public_key", type = "bytes" }, { name = "pq_seed", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "session_initiator_new"
+doc = "With the provider's `publicKey`. The number of a new `SessionInitiator`: end it with `objectEnd`."
+params = [{ name = "purpose", type = "SessionPurpose" }, { name = "public_key", type = "bytes" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "session_initiator_qr"
+doc = "SECRET."
+params = [{ name = "initiator", type = "u64" }]
+result = "string"
+
+[[functions]]
+name = "session_initiator_finish_begin"
+doc = "Checks the response. The number of a new `finishing`: end it with `objectEnd` after `sessionInitiatorFinishEnd`, or when anything fails. Next the provider's `pqSeed`."
+params = [{ name = "initiator", type = "u64" }, { name = "response", type = "bytes" }, { name = "allowed_peers", type = "optional<list<bytes>>" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "session_initiator_finish_sign"
+doc = "With the provider's `pqSeed`: the message for its `sign`."
+params = [{ name = "finishing", type = "u64" }, { name = "pq_seed", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "session_initiator_finish_end"
+doc = "With the provider's signature (DER)."
+params = [{ name = "finishing", type = "u64" }, { name = "signature", type = "bytes" }]
+result = "InitiatorResult"
+throws = "MacError"
+
+[[functions]]
+name = "session_responder_new_begin"
+doc = "Checks the QR and the pins. The number of a new `answering`: end it with `objectEnd` after `sessionResponderNewEnd`, or when anything fails. Next the provider's `publicKey`, then its `pqSeed`."
+params = [{ name = "qr", type = "string" }, { name = "allowed_peers", type = "optional<list<bytes>>" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "session_responder_new_sign"
+doc = "With the provider's `publicKey` and `pqSeed`: the message for its `sign`."
+params = [{ name = "answering", type = "u64" }, { name = "public_key", type = "bytes" }, { name = "pq_seed", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "session_responder_new_end"
+doc = "With the provider's signature (DER). The number of a new `SessionResponder`: end it with `objectEnd`."
+params = [{ name = "answering", type = "u64" }, { name = "signature", type = "bytes" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "session_responder_response"
+params = [{ name = "responder", type = "u64" }]
+result = "bytes"
+
+[[functions]]
+name = "session_responder_complete"
+doc = "The number of a new `SecureSession`: end it with `objectEnd`."
+params = [{ name = "responder", type = "u64" }, { name = "finish_message", type = "bytes" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "secure_session_peer_identity"
+params = [{ name = "session", type = "u64" }]
+result = "bytes"
+
+[[functions]]
+name = "secure_session_seal"
+params = [{ name = "session", type = "u64" }, { name = "plaintext", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "secure_session_open"
+doc = "SECRET."
+params = [{ name = "session", type = "u64" }, { name = "ciphertext", type = "bytes" }]
+result = "bytes"
+throws = "MacError"

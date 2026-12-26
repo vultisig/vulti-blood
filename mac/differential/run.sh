@@ -18,6 +18,7 @@ cp -r "$ffi" "$t/copy/blood-ffi"; cp "$root/target/mac-cases/release/vb-mac-case
 export VB_ROOT="$root" VB_REV=$(git -C "$root" rev-parse HEAD); ffi=$t/copy/blood-ffi gen=$t/copy/vb-mac-cases
 make() {   # make <folder> <build arguments ...>
     d=$1; shift; mkdir -p "$d"
+    for w in "$ffi"/for-tests/*/; do [ ! -d "$w" ] || set -- "$@" --with "$w"; done   # exports that only the cases call
     "$ffi/build.sh" "$@" -o "$d" > "$d/log" 2>&1 || { echo "BUILD FAILED $d"; tail -5 "$d/log"; return 1; }
     cc -O2 -Wall -Wextra -I"$d" "$ffi/test.c" "$d/libvulti_blood.a" -o "$d/test" -lm -lpthread -ldl
 }
