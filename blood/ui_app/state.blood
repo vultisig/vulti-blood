@@ -431,6 +431,8 @@ pub fn App.clear_fields(mut s: App) {
 /// The vault is closed: `Lock` and the end of the app.
 pub fn App.close(mut s: App) {
     s.forget_pictures = true
+    // The toolkit took the copy at the end of the turn it was asked in; what is on the clipboard has its minute.
+    if s.clip is .Some(cell) { cell.clear() }
     s.stop()
     s.close_form()
     if s.flow.on() { s.leave() }

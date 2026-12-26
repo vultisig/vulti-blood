@@ -71,6 +71,7 @@ layout: Get is as wide as a page's button~app/screens/look.blood~s/.Get => (96.0
 layout: the home screen does not scroll~app/screens/way_in.blood~/^    \/\/ As high as the window/,/min_h: high, gap: 20/s/v.scroll("page"/v.col("page"/~every screen fits
 the decoy's end takes the main vault's files~app/core/stored.blood~s/^    let main = s.is_main()?$/    let main = true/~Delete vault: from the decoy
 a deleted vault leaves one slot more~app/core/stored.blood~s/^        if app.device.Disk.read(file).is_none() { continue }$//~Delete vault: from the decoy
+what was copied stays in the app after Lock~app/state.blood~s/^    if s.clip is .Some(cell) { cell.clear() }$//~a login's page masks
 a question is not left at Cancel~app/jobs.blood~s/if a.ticket != 0 { s.left_asks.push(a.ticket) }/if a.ticket != 0 { }/~what the system is asked
 an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { rest(); return true }/.Busy => return false,/~an object in use
 Lock ends nothing that a job may use~app/jobs.blood~s/^    if !(s.old.opens.is_empty.*$//~Lock while a job

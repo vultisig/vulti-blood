@@ -102,6 +102,7 @@ blood/ui_app/workspace.sh $W                      # once, and after a change of 
 (cd $W && blood check app && blood build app.main --release -o $OUT)
 blood/ui_app/test.sh $W                           # every test
 blood/ui_app/walk.sh $OUT <new folder>            # the Mac agent's scripts: 486 good, 4 known (reports/ui/screens-plan.md)
+blood/ui_app/leftovers.py $OUT <that folder>       # what a locked app still has in memory: no password
 blood/ui_app/pair.sh $OUT <that folder> <new>     # two devices: 185 good
 ```
 

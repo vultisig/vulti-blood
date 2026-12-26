@@ -125,18 +125,24 @@ test "a hundred saves beside a job that seals without pause: each is shown and o
             s.memo = app.quick.memo(s.open.unlocked)?
             let (lost, unseen, unwritten, refused) = (0u64, 0u64, 0u64, 0u64)
             let name = app.stored.file_of(s.open.stored.slot)?
+            let longest: u64 = 0
             let (memo, unlocked) = (s.memo, s.open.unlocked)
             scope {
                 let job = fork { seals(memo, unlocked, end) }
                 for n in 0..100 {
+                    let from = std.sys.Clock.now()
                     let before = on_disk(name)
                     let saved = try { let e = app.core_tests.login("race$n.example", "u$n", "Race-$n!pass", "", 1766700000 + 9 + n)?; let id = e.id.clone(); s.open.save(e, 1766700000 + 10 + n)?; if s.entry(id).is_none() { unseen += 1 }; true } catch { _ => false }
                     if !saved { lost += 1 }
+                    longest = std.num.max(longest, (std.sys.Clock.now() - from) / 1000000)
                     if on_disk(name) == before { unwritten += 1 }
                 }
                 std.sync.Shared.with_mutex<bool, ()>(end, |mut e: bool| { e = true })
                 refused = std.tasks.Task.join_ok(move job)
             }
+            // The drawing thread waits its turn, and gets it: far from the minute after which a call gives up.
+            std.sys.Stdio.eprintln("the longest save beside the job: $longest ms")
+            assert longest < 5000
             assert "lost $lost unseen $unseen unwritten $unwritten refused $refused" == "lost 0 unseen 0 unwritten 0 refused 0"
             s.close()
         }

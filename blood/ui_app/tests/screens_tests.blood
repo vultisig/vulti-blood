@@ -202,6 +202,7 @@ test "a login's page masks its password until it is revealed; Edit fills the for
             assert w.s.reveal == "password" && holds(w.s.seen, SECRET)
             assert w.press("Hide") == "" && !seen(mut w).contains(SECRET) && holds(w.s.seen, "")
             assert w.press("Copy password") == "" && holds(w.s.clip, SECRET) && w.s.todo.is_empty()
+            let copied = w.s.clip
             assert w.press("Copy username") == "" && w.s.todo.len() == 1
             w.s.todo = []
             assert w.press("Open site") == "" && w.s.todo.len() == 1 && w.s.todo[0] is .OpenSite { .. }
@@ -215,6 +216,10 @@ test "a login's page masks its password until it is revealed; Edit fills the for
             assert w.s.typed[app.PASSWORD].is_empty() && w.s.sheet == .None
             assert w.press("Delete") == "" && has(seen(mut w), "AXHeading Delete amber.example?") && w.press("Cancel") == ""
             assert w.s.open.contents.entries.len() == 3
+            // Lock: the app's own copy of it goes.
+            assert holds(copied, SECRET)
+            w.s.close()
+            assert holds(copied, "")
         }
     }
 }
