@@ -125,6 +125,45 @@ A copy left on purpose is found (whole, 20 of 20, each curve and build). After a
   P-384 are not affected, and it carries a withdrawal date of 2026-12-15. By reading, `hazmat.rs` on the main branch still has the same `k_inv` line.
   0.17.1 was **not measured**: it is not in the lock file.
 
+## 7. The fix in vulti-core, as a patch for review (decision 17)
+
+`rust-nonce-residue/vulti-stack.patch`: three commits on `3f6bfc16`, `git am`. Applied to no branch, pushed nowhere. Each puts the existing `seal3::off_the_stack`
+(96 KiB) round the ECDSA call and changes nothing else. The helper fits all three.
+
+**Correction:** `SoftwareIdentity` is "for tests and development only" by its own comment. "For the owner" above gave it the same weight as the others; the passkey is the one that matters.
+
+Longest run / places, 20 keys each, `harness-nonce-residue/fix`, places in `results/fix-*`. The scanner calls `sign_retirement` through a function added to scratch copies only (`tools/probe.rs`).
+
+| path | build | nonce before | key before | after, all forms |
+|---|---|---|---|---|
+| `Passkey::assert` | LTO | 32 (whole) / 5 | 24 / 4 | nothing |
+| | no LTO | 32 (whole) / 3 | 32 (whole) / 2 | nothing |
+| | opt-level s | none | none | nothing |
+| | opt-level 2, one codegen unit | none | 32 (whole) / 1 | nothing |
+| `SoftwareIdentity::sign` | LTO | 32 (whole) / 6 | 8 / 2 | nothing |
+| | no LTO | 32 (whole) / 3 | none | nothing |
+| | s; 2 | none | none | nothing |
+| `UnlockedVault::sign_retirement` | all four | **none** | none | nothing |
+
+- **The retirement has no residue to show here.** Its ML-DSA half runs next and uses about 137 KB of the same stack. The one sighting is harness-sync's (sync.md), in another build.
+  That commit rests on it, and has no test that fails without it; its message says so. The wipe covers the ECDSA half only: what ML-DSA leaves was not looked for.
+- **Outputs unchanged:** 200 fixed seeds a path, the same digest of all outputs before and after in the four builds; every signature verified (ML-DSA's too), and equal to the one
+  the crate makes with the same key.
+- **New tests**, `tests/nonce_wipe.rs`, x86-64 only: the passkey's and the identity's fail without the fix and pass with it, in dev and in release. fmt clean; clippy `-D warnings` clean.
+- An early version of the scanner showed 16 bytes of the key after the fix: its own copy, in saved registers. The key is now read after the run.
+
+<!-- SUITES -->
+**PENDING when this was committed:** `cargo test -p vulti-core` counts (so far: dev before, 631 passed, 2 failed, 15 ignored; both failures are in `protocol_wipes`, without the patch), and
+the cost in time.
+<!-- /SUITES -->
+
+**Not covered:**
+- Registers, the heap, and anything the kernel saved. arm64 and macOS: not run; the new tests do not run there.
+- `Passkey::create`, `public_key_cose` and `register` handle the passkey's key without the helper: by reading, not measured.
+- Signing outside the core, by reading. Swift: `Identity.swift` (Secure Enclave, or CryptoKit in software), `SshAgent.swift` (the same two). Android: `Keys.kt` (Keystore). Desktop:
+  `SoftKeys.kt` (Java's `SHA256withECDSA`, in software), and the TPM and Windows keys. Passkeys are signed by the core in all apps (`passkeyAssert`).
+- More stack: these calls now need about 99 KB where they used 4 to 5 KB. No thread that small was looked for in the apps.
+
 ## Run it again
 
 ```

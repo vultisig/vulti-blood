@@ -1,0 +1,38 @@
+# The three signing paths of vulti-core, before and after vulti-stack.patch
+# (tools/fix.sh). CORE is replaced by the path of a scratch tree.
+[package]
+name = "nonce-residue-fix"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+vulti-core = { path = "CORE/crates/vulti-core" }
+p256 = "=0.14.0"
+p384 = "=0.14.0"
+sha2 = "=0.11.3"
+hmac = "=0.13.0"
+ecdsa = "=0.17.0"
+zeroize = "=1.9.2"
+rand_core = "=0.10.1"
+hex = "=0.4.3"
+
+[profile.release]
+lto = true          # as Vulti's
+
+[profile.nolto]
+inherits = "release"
+lto = false
+
+# More layouts of the same code.
+[profile.size]
+inherits = "release"
+opt-level = "s"
+
+[profile.o2]
+inherits = "release"
+opt-level = 2
+lto = false
+codegen-units = 1

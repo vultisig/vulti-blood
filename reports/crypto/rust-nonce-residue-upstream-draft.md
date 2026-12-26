@@ -475,3 +475,24 @@ fn main() {
     }
 }
 ```
+
+---
+
+# Alternative: a comment for issue #1472
+
+DRAFT, not sent. Shorter, for the open issue in place of the report above. One or the other, not both.
+
+> Some measurements, in case they help here and in RustCrypto/meta#38.
+>
+> I filled the stack with a pattern, called `SigningKey::sign` once, and searched the dead stack below the call for the RFC 6979 nonce of my own test key. p384 0.14.0,
+> p256 0.14.0, ecdsa 0.17.0, rustc 1.100.1, x86_64 Linux, with and without LTO, 20 fresh keys each. I have not measured ecdsa 0.17.1 or other targets.
+>
+> - After the call the whole nonce is still there, for both curves, in both builds, for every key.
+> - Zeroizing `k_bytes`, `k`, `k_inv` and the DRBG state does not reliably remove it: the non-LTO build kept one whole copy for each curve, I think from the
+>   by-value returns through `CtOption`. That supports the policy in meta#38.
+> - Signing in an `#[inline(never)]` function and then calling `zeroize::zeroize_stack::<{ 16 * 1024 }>()` left nothing I could find. Signing used about 6 KiB at most.
+>
+> Reading it needs access to the process's memory, and I know of no exploit. But `SigningKey` is `ZeroizeOnDrop`, so a caller may expect that nothing which gives the key
+> away outlives it. Would you take a documentation PR that says on `SigningKey` that the nonce is not covered, and shows that pattern?
+>
+> I can share the test program (one file, prints positions and lengths only).

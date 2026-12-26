@@ -1,0 +1,263 @@
+From 861def0926fafe3ace318757860f644fb6ef425a Mon Sep 17 00:00:00 2001
+From: vulti-admin <32980929+vulti-admin@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 02:39:57 +0000
+Subject: [PATCH 1/3] Passkey sign-in: the signature's nonce leaves the stack
+
+ECDSA signing in the p256 crate leaves copies of its nonce on the stack, and
+the nonce gives the private key away. The passkey was wiped when dropped; the
+nonce stayed. The signature is now made in seal3::off_the_stack, as unlock,
+seal and open are. Same signatures, same format.
+
+The test finds the nonce without this, in dev and in release. It reads dead
+stack, so it runs on 64-bit x86 only, where it was measured.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ crates/vulti-core/src/passkey.rs      |   4 +-
+ crates/vulti-core/tests/nonce_wipe.rs | 100 ++++++++++++++++++++++++++
+ 2 files changed, 103 insertions(+), 1 deletion(-)
+ create mode 100644 crates/vulti-core/tests/nonce_wipe.rs
+
+diff --git a/crates/vulti-core/src/passkey.rs b/crates/vulti-core/src/passkey.rs
+index 00f025c..aac90eb 100644
+--- a/crates/vulti-core/src/passkey.rs
++++ b/crates/vulti-core/src/passkey.rs
+@@ -263,7 +263,9 @@ impl Passkey {
+         let auth_data = self.authenticator_data(false)?;
+         let mut msg = auth_data.clone();
+         msg.extend_from_slice(client_data_hash);
+-        let sig: Signature = self.signing_key()?.sign(&msg);
++        // The signature's nonce gives the key away, and signing leaves copies.
++        let sig: Signature =
++            crate::seal3::off_the_stack(|| self.signing_key().map(|key| key.sign(&msg)))?;
+         Ok(Assertion {
+             credential_id: self.credential_id.clone(),
+             user_handle: self.user_handle.clone(),
+diff --git a/crates/vulti-core/tests/nonce_wipe.rs b/crates/vulti-core/tests/nonce_wipe.rs
+new file mode 100644
+index 0000000..5cff1d8
+--- /dev/null
++++ b/crates/vulti-core/tests/nonce_wipe.rs
+@@ -0,0 +1,100 @@
++//! What an ECDSA signature leaves on the stack below its caller: no
++//! piece of its nonce, which gives the key away. The nonce is worked out here from the
++//! test's own key (RFC 6979). Read back as the dead memory it is, so only on
++//! 64-bit x86, where it was measured.
++#![cfg(target_arch = "x86_64")]
++
++use hmac::{Hmac, KeyInit, Mac};
++use p256::ecdsa::{signature::Signer, Signature, SigningKey};
++use p256::elliptic_curve::{ops::Reduce, point::AffineCoordinates, Group, PrimeField};
++use p256::{FieldBytes, NonZeroScalar, ProjectivePoint, Scalar};
++use sha2::{Digest, Sha256};
++use vulti_core::passkey::Passkey;
++use vulti_core::rng::OsRng;
++
++const DEPTH: usize = 256 * 1024;
++
++/// The stack from here down, overwritten.
++#[inline(never)]
++fn clear() {
++    std::hint::black_box(&mut [0u8; DEPTH]);
++}
++
++/// In how many places of the stack from here down 8 bytes of `needle` are.
++#[inline(never)]
++fn count(needle: &[u8]) -> usize {
++    let below = std::mem::MaybeUninit::<[u8; DEPTH]>::uninit();
++    let start = std::hint::black_box(below.as_ptr().cast::<u8>());
++    let at = |i: usize| unsafe { start.add(i).read_volatile() };
++    let first = |b: u8| needle[..needle.len() - 7].contains(&b);
++    let is = |i: usize, piece: &[u8]| (0..8).all(|j| at(i + j) == piece[j]);
++    (0..DEPTH - 8)
++        .filter(|&i| first(at(i)) && needle.windows(8).any(|piece| is(i, piece)))
++        .count()
++}
++
++/// Runs `call` 8 KiB further down: [`count`]'s own frame hides what is above.
++#[inline(never)]
++fn deeper(call: &impl Fn()) {
++    let mut pad = [0u8; 8192];
++    std::hint::black_box(&mut pad);
++    call();
++    std::hint::black_box(&mut pad);
++}
++
++fn mac(key: &[u8], parts: &[&[u8]]) -> [u8; 32] {
++    let mut m = <Hmac<Sha256> as KeyInit>::new_from_slice(key).unwrap();
++    parts.iter().for_each(|p| m.update(p));
++    m.finalize().into_bytes().into()
++}
++
++/// The nonce with which `key` signs `message`, as bytes and as limbs.
++fn nonce(key: &SigningKey, message: &[u8]) -> [Vec<u8>; 2] {
++    let d = key.to_bytes();
++    let h = <Scalar as Reduce<FieldBytes>>::reduce(&Sha256::digest(message)).to_repr();
++    let mut k = mac(&[0; 32], &[&[1; 32], &[0], &d, &h]);
++    let mut v = mac(&k, &[&[1; 32]]);
++    k = mac(&k, &[&v, &[1], &d, &h]);
++    v = mac(&k, &[&v]);
++    let nonce = mac(&k, &[&v]);
++    // It is the one: its point's x is the signature's r.
++    let n = NonZeroScalar::from_repr(nonce.into()).unwrap();
++    let signature: Signature = key.sign(message);
++    let x = ProjectivePoint::mul_by_generator(&n).to_affine().x();
++    assert_eq!(x, signature.r().to_bytes());
++    let limbs = nonce.iter().rev().copied().collect();
++    [nonce.to_vec(), limbs]
++}
++
++/// In how many places `call` leaves a piece of the nonce, in either form.
++fn left(nonce: &[Vec<u8>; 2], call: impl Fn()) -> [usize; 2] {
++    let found = |n: &Vec<u8>| {
++        clear();
++        deeper(&call);
++        count(n)
++    };
++    [found(&nonce[0]), found(&nonce[1])]
++}
++
++#[test]
++fn it_would_be_seen() {
++    let nonce: [Vec<u8>; 2] = [vec![0xff; 32], (1..33).collect()];
++    let found = left(&nonce, || {
++        let copy: [u8; 32] = std::array::from_fn(|i| i as u8 + 1);
++        std::hint::black_box(&copy);
++    });
++    assert!(found[1] > 0, "{found:?}");
++}
++
++#[test]
++fn a_passkey_sign_in_leaves_no_nonce() {
++    let passkey = Passkey::create("x.com", b"user", "jo", "Jo", 5, &mut OsRng).unwrap();
++    let key = SigningKey::from_slice(&passkey.private_key).unwrap();
++    let hash = [7; 32];
++    let mut message = passkey.assert(&hash).unwrap().authenticator_data;
++    message.extend(hash);
++    let found = left(&nonce(&key, &message), || {
++        std::hint::black_box(passkey.assert(&hash).unwrap());
++    });
++    assert_eq!(found, [0, 0]);
++}
+
+From 75584dd177a7b63a144ecb1e2c2a3fef80640052 Mon Sep 17 00:00:00 2001
+From: vulti-admin <32980929+vulti-admin@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 02:39:57 +0000
+Subject: [PATCH 2/3] Retirement: the P-384 signature's nonce leaves the stack
+
+The same for the retire key's ECDSA half: made in seal3::off_the_stack.
+Same signatures, same format.
+
+No test: the ML-DSA half, which runs next, wrote over the nonce in every
+build measured of this function, so none fails without this. An earlier
+measurement of a whole sync, in another build, did find part of it.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ crates/vulti-core/src/vault.rs | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/crates/vulti-core/src/vault.rs b/crates/vulti-core/src/vault.rs
+index 8c51921..2c4d21f 100644
+--- a/crates/vulti-core/src/vault.rs
++++ b/crates/vulti-core/src/vault.rs
+@@ -793,7 +793,8 @@ impl UnlockedVault {
+     ) -> Result<RetireSig> {
+         use p384::ecdsa::signature::Signer;
+         Ok(RetireSig(
+-            self.keys.retire_ec.sign(message),
++            // The signature's nonce gives the key away, and signing leaves copies.
++            seal3::off_the_stack(|| self.keys.retire_ec.sign(message)),
+             Box::new(
+                 self.keys
+                     .retire_pq
+
+From 7be381eb4e4c94d095694677db56577d8c2cc2fb Mon Sep 17 00:00:00 2001
+From: vulti-admin <32980929+vulti-admin@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 02:39:58 +0000
+Subject: [PATCH 3/3] Software identity: the signature's nonce leaves the stack
+
+The same for SoftwareIdentity::sign, which is for tests and development; the
+apps sign with the platform's keys. Same signatures, same format.
+
+The test finds the nonce without this, in dev and in release.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ crates/vulti-core/src/pairing.rs      |  3 +-
+ crates/vulti-core/tests/nonce_wipe.rs | 42 ++++++++++++++++++++++++++-
+ 2 files changed, 43 insertions(+), 2 deletions(-)
+
+diff --git a/crates/vulti-core/src/pairing.rs b/crates/vulti-core/src/pairing.rs
+index 0a015f3..703b67c 100644
+--- a/crates/vulti-core/src/pairing.rs
++++ b/crates/vulti-core/src/pairing.rs
+@@ -130,7 +130,8 @@ impl IdentityKey for SoftwareIdentity {
+         Ok(PublicKey::from(self.0.verifying_key()))
+     }
+     fn sign(&self, message: &[u8]) -> Result<Vec<u8>> {
+-        let sig: Signature = self.0.sign(message);
++        // The signature's nonce gives the key away, and signing leaves copies.
++        let sig: Signature = crate::seal3::off_the_stack(|| self.0.sign(message));
+         Ok(sig.to_der().as_bytes().to_vec())
+     }
+     fn pq(&self) -> Result<PqIdentity> {
+diff --git a/crates/vulti-core/tests/nonce_wipe.rs b/crates/vulti-core/tests/nonce_wipe.rs
+index 5cff1d8..5c2731f 100644
+--- a/crates/vulti-core/tests/nonce_wipe.rs
++++ b/crates/vulti-core/tests/nonce_wipe.rs
+@@ -6,9 +6,11 @@
+ 
+ use hmac::{Hmac, KeyInit, Mac};
+ use p256::ecdsa::{signature::Signer, Signature, SigningKey};
+-use p256::elliptic_curve::{ops::Reduce, point::AffineCoordinates, Group, PrimeField};
++use p256::elliptic_curve::{ops::Reduce, point::AffineCoordinates, Generate, Group, PrimeField};
+ use p256::{FieldBytes, NonZeroScalar, ProjectivePoint, Scalar};
++use rand_core::{TryCryptoRng, TryRng};
+ use sha2::{Digest, Sha256};
++use vulti_core::pairing::{IdentityKey, SoftwareIdentity};
+ use vulti_core::passkey::Passkey;
+ use vulti_core::rng::OsRng;
+ 
+@@ -98,3 +100,41 @@ fn a_passkey_sign_in_leaves_no_nonce() {
+     });
+     assert_eq!(found, [0, 0]);
+ }
++
++/// Counts up: makes the same key twice.
++struct Counting(u8);
++
++impl TryRng for Counting {
++    type Error = core::convert::Infallible;
++    fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
++        let mut b = [0; 4];
++        self.try_fill_bytes(&mut b)?;
++        Ok(u32::from_le_bytes(b))
++    }
++    fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
++        let mut b = [0; 8];
++        self.try_fill_bytes(&mut b)?;
++        Ok(u64::from_le_bytes(b))
++    }
++    fn try_fill_bytes(&mut self, out: &mut [u8]) -> Result<(), Self::Error> {
++        for b in out {
++            self.0 = self.0.wrapping_add(1);
++            *b = self.0;
++        }
++        Ok(())
++    }
++}
++
++impl TryCryptoRng for Counting {}
++
++#[test]
++fn a_software_identity_leaves_no_nonce() {
++    let key = SigningKey::generate_from_rng(&mut Counting(0));
++    let identity = SoftwareIdentity::generate(&mut Counting(0));
++    let public = p256::PublicKey::from(key.verifying_key());
++    assert!(identity.public_key().unwrap() == public);
++    let found = left(&nonce(&key, b"hello"), || {
++        std::hint::black_box(identity.sign(b"hello").unwrap());
++    });
++    assert_eq!(found, [0, 0]);
++}
