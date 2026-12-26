@@ -199,7 +199,7 @@ Clean up: switch both off, `pluginkit -r <each .appex>`, `lsregister -u` for the
 
 ## 6. The three device keys through the one Swift file (decision 36)
 
-**Test keys only, under two test services** (`org.vulti.blood.probe.keys.swift` and `….blood`). No other name can be given to these programs. The checkout of
+**Test keys only, under three test services** (`org.vulti.blood.probe.keys.swift`, `….blood` and `….shared`). No other name can be given to these programs. The checkout of
 vultisig/vulti is only read; the script stops if its key files are not those of `3f6bfc16`.
 
 ```sh
@@ -212,10 +212,15 @@ $K/ui-keys-probe open        # Blood, through the small Swift file, opens them
 $K/ui-keys-probe make        # and the other way round
 $K/vulti-real-keys open
 $K/ui-keys-probe open-touch  # a person: one touch for the quick key and the SSH key
-$K/ui-keys-probe clean
+d=$(mktemp -d); G=243DQ8379V.org.vulti.blood.shared
+$K/ui-keys-probe move $d $G  # last, since it takes the quick key away from where `make` put it
+$K/vulti-real-keys moved $G
+$K/ui-keys-probe clean $G; rm -r "$d"
 ```
 
-- Every line must say yes, and every key must be in the Secure Enclave. **`open` is the one that decides:** it says whether existing keys keep working.
+- **`move`, for a program without the group's entitlement** (these two have none): "the key moved to the shared group: **no**", the files moved, the key in one place only and still the same, and the last line yes. `moved` then says no. That shows that no key is lost.
+- **With the entitlement** the answer is yes. It needs the program in a bundle with the profile (`bundle.sh --exe $K/ui-keys-probe --helper $K/vulti-real-keys --profile …` signs only the main one with entitlements, so there the lines of `move` itself are the check: they open the key at its new place). Only once the owner has made a profile.
+- Every line of the others must say yes, and every key must be in the Secure Enclave. **`open` is the one that decides:** it says whether existing keys keep working.
 - `open-touch` must ask **once**. Then once more with Cancel: "allowed: no", and nothing else is asked.
 - `otool -L $K/ui-keys-probe | grep -i swift` lists the system's Swift libraries. That is expected; none is bundled.
 - The Swift files were never compiled, so compiler or linker errors may come first. Fix only what the compiler asks for in `DeviceKeys.swift`, no call and no flag, and report each change.

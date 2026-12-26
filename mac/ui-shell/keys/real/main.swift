@@ -1,6 +1,7 @@
 // For the check only: TEST keys made and opened by Vulti's own Swift, unchanged, under test names of their own.
 //   vulti-real-keys make     the three keys, each with its public key beside it, for `ui-keys-probe open`
 //   vulti-real-keys open     the keys that `ui-keys-probe make` made
+//   vulti-real-keys moved GROUP   the quick key where `ui-keys-probe move` put it, as the AutoFill extension reads it
 // Prints yes or no, never a key or a handle. `ui-keys-probe clean` deletes every item of both.
 import CryptoKit
 import Foundation
@@ -34,5 +35,11 @@ case "open":
     if let q = QuickKeyLoader.load(s, create: false) {
         say("Swift opens Blood's quick key, in the \(q.storage.rawValue)", try q.publicKey() == s.get("public.quick"))
     } else { say("Swift opens Blood's quick key", false) }
-default: print("make or open"); exit(2)
+case "moved":
+    guard let group = CommandLine.arguments.dropFirst(2).first else { print("moved needs the group"); exit(2) }
+    let want = KeychainStore(service: "org.vulti.blood.probe.keys.swift").get("public.quick")
+    if let q = QuickKeyLoader.load(KeychainStore(service: "org.vulti.blood.probe.keys.shared", accessGroup: group), create: false) {
+        say("Swift opens the moved quick key, in the \(q.storage.rawValue)", try q.publicKey() == want)
+    } else { say("Swift opens the moved quick key", false) }
+default: print("make, open or moved GROUP"); exit(2)
 }

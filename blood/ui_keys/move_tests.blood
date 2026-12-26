@@ -1,0 +1,103 @@
+/// The move, over a keychain with two services and, in the last test, real folders.
+namespace ui_keys
+
+struct Entry { service: str, account: str, dp: bool, value: Vec<u8> }
+/// `group`: what the data-protection keychain answers a write to the shared service, 0 for yes. `garbled`: it keeps something else.
+struct Two { items: Vec<Entry>, group: i32, garbled: bool }
+
+fn two(old: [u8], new: [u8]) -> Two {
+    let t = Two { items: Vec.new(), group: 0, garbled: false }
+    if old.len() > 0 { t.items.push(Entry { service: "old", account: QUICK_ENCLAVE.clone(), dp: false, value: old.to_vec() }) }
+    if new.len() > 0 { t.items.push(Entry { service: "new", account: QUICK_ENCLAVE.clone(), dp: true, value: new.to_vec() }) }
+    t
+}
+fn Two.at(t: Two, q: ui_shell.keychain.Query) -> Option<u64> {
+    for i in 0..t.items.len() {
+        let e = t.items[i]
+        if e.service == q.service && e.account == q.account && e.dp == q.data_protection { return .Some(i) }
+    }
+    .None
+}
+
+layer ui_shell.keychain.Items.Two(box: u64): ui_shell.keychain.Items {
+    fn copy(q: ui_shell.keychain.Query, mut into: std.bytes.Bytes) -> i32 {
+        let v: Vec<u8> = Vec.new()
+        let status = std.hot.with_box_mut<Two, i32>(box) { mut t => match t.at(q) { .Some(i) => { v = t.items[i].value.clone(); 0 }, .None => ui_shell.keychain.NOT_FOUND } }
+        into.push_bytes(v)
+        status
+    }
+    fn made_at(q: ui_shell.keychain.Query) -> Option<f64> { .None }
+    fn add(q: ui_shell.keychain.Query, value: [u8], access: ui_shell.keychain.Access) -> i32 {
+        std.hot.with_box_mut<Two, i32>(box) { mut t =>
+            if q.data_protection && t.group != 0 { t.group } else {
+                let v = value.to_vec()
+                if t.garbled { v.push(0) }
+                t.items.push(Entry { service: q.service.clone(), account: q.account.clone(), dp: q.data_protection, value: move v })
+                0
+            }
+        }
+    }
+    fn update(q: ui_shell.keychain.Query, value: [u8]) -> i32 { ui_shell.keychain.NOT_FOUND }
+    fn remove(q: ui_shell.keychain.Query) -> i32 {
+        std.hot.with_box_mut<Two, i32>(box) { mut t => match t.at(q) { .Some(i) => { let _ = try t.items.remove(i); 0 }, .None => ui_shell.keychain.NOT_FOUND } }
+    }
+}
+
+/// The answer, then every item: service, value's first byte, "login" for the login keychain.
+fn after(move t: Two) -> str {
+    let box = std.hot.box_new<Two>(move t)
+    let ok = provide { ui_shell.keychain.Items.Two(box) } {
+        let (old, new) = (ui_shell.keychain.Store { service: "old" }, ui_shell.keychain.Store { service: "new", group: "G" })
+        moved(QUICK_ENCLAVE, old, new) && moved(QUICK_SOFTWARE, old, new)
+    }
+    std.hot.with_box<Two, str>(box) { t =>
+        let s = "$ok"
+        for e in t.items { s.push(" ${e.service}=${e.value[0]}${if e.dp { "" } else { " login" }}") }
+        s
+    }
+}
+
+test "the quick key moves, once" {
+    assert after(two([5], [])) == "true new=5"
+    assert after(two([], [])) == "true"
+    assert after(two([], [6])) == "true new=6"
+}
+
+test "a key already at the new place is kept, and the old one with it" {
+    assert after(two([5], [6])) == "true old=5 login new=6"
+}
+
+test "the old key stays unless the new one is where the extension can read it" {
+    assert after(Two { group: ui_shell.keychain.LOCKED, ..two([5], []) }) == "false old=5 login"
+    assert after(Two { group: ui_shell.keychain.NO_ENTITLEMENT, ..two([5], []) }) == "false old=5 login"
+    assert after(Two { garbled: true, ..two([5], []) }).starts_with("false old=5 login")
+}
+
+test "a software key moves the same way" {
+    let t = two([], [])
+    t.items.push(Entry { service: "old", account: QUICK_SOFTWARE.clone(), dp: false, value: [8] })
+    assert after(move t) == "true new=8"
+}
+
+test "the files move with it, and none is written over" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("move")?
+        defer dir.close_quiet()
+        let (app, shared) = ("${dir.path()}/app", "${dir.path()}/group/deep")
+        std.sys.Fs.make_dir_all("$app/inbox")?
+        std.sys.Fs.write("$app/inbox/a", b"save")?
+        std.sys.Fs.write("$app/quick.bin", b"quick")?
+        std.sys.Fs.write("$app/vault.bin", b"old")?
+        std.sys.Fs.write("$app/other", b"stays")?
+        std.sys.Fs.make_dir_all(shared)?
+        std.sys.Fs.write("$shared/vault.bin", b"new")?
+        let box = std.hot.box_new<Two>(two([5], []))
+        provide { ui_shell.keychain.Items.Two(box) } {
+            for _ in 0..2 { assert move_to_shared(app, shared, ui_shell.keychain.Store { service: "old" }, ui_shell.keychain.Store { service: "new", group: "G" }) }
+        }
+        assert std.sys.Fs.read_text("$shared/quick.bin")? == "quick" && !(std.sys.Fs.exists("$app/quick.bin")?)
+        assert std.sys.Fs.read_text("$shared/inbox/a")? == "save" && !(std.sys.Fs.exists("$app/inbox")?)
+        assert std.sys.Fs.read_text("$shared/vault.bin")? == "new" && std.sys.Fs.read_text("$app/vault.bin")? == "old"
+        assert std.sys.Fs.exists("$app/other")?
+    }
+}

@@ -1,9 +1,11 @@
-/// The probes of the device keys (reports/handoff/mac/ui/shell.md, section 6). Every item is under one of the two test
+/// The probes of the device keys (reports/handoff/mac/ui/shell.md, section 6). Every item is under one of the three test
 /// services below; no other name can be given. Prints yes or no, never a key, a handle or a signature.
 namespace ui_keys
 
 /// The keys that Vulti's own Swift made (mac/ui-shell/keys/real), and the ones this makes for it.
 const FROM_SWIFT: str = "org.vulti.blood.probe.keys.swift"
+/// Where the quick key is moved to, in the access group that is given.
+const MOVED: str = "org.vulti.blood.probe.keys.shared"
 const FROM_BLOOD: str = "org.vulti.blood.probe.keys.blood"
 
 fn say(what: str, yes: bool) needs { std.sys.Stdio } { ui_shell.say(what, yes) }
@@ -102,6 +104,29 @@ fn make_for_swift() needs { std.sys.Stdio, Keys, ui_shell.keychain.Items } {
     }
 }
 
+/// Moves the quick key that the app's Swift made, and two made-up files, as an app that takes over a vault does. Without the
+/// entitlement for `group` the right answer is that it did not move and the old key is still there.
+fn move_quick(dir: str, group: str) needs { std.sys.Stdio, std.sys.Fs, Keys, ui_shell.keychain.Items } {
+    let old = at(FROM_SWIFT)
+    let new = ui_shell.keychain.Store { service: MOVED.clone(), group: group.clone() }
+    let want = beside(FROM_SWIFT, "public.quick")
+    let (app, shared) = ("$dir/app", "$dir/shared")
+    let ready = try { std.sys.Fs.make_dir_all("$app/inbox")?; std.sys.Fs.write("$app/quick.bin", b"made up")?; true } catch { std.sys.IoError { .. } => false }
+    say("the made-up files are there", ready)
+    let there = quick(old, false) is .Some(_)
+    say("the key to move is there (run the Swift first)", there)
+    if !ready || !there { return }
+    let moved = move_to_shared(app, shared, old, new)
+    say("the key moved to the shared group", moved)
+    say("the files moved", (std.sys.Fs.exists("$shared/quick.bin") ?? false) && (std.sys.Fs.exists("$shared/inbox") ?? false) && !(std.sys.Fs.exists("$app/quick.bin") ?? true))
+    say("it is in one place only", (quick(old, false) is .Some(_)) != (quick(new, false) is .Some(_)))
+    match move quick(if moved { new } else { old }, false) {
+        .Some(k) => { is_the_same("quick key, where it is now", k, want); k.wipe() }
+        .None => say("quick key, where it is now: is found", false)
+    }
+    say("a second time changes nothing", move_to_shared(app, shared, old, new) == moved)
+}
+
 /// Deletes every test item of `service`, the SSH key by the blob beside it.
 fn clean(service: str) needs { ui_shell.keychain.Items } {
     let s = at(service)
@@ -110,7 +135,7 @@ fn clean(service: str) needs { ui_shell.keychain.Items } {
     for a in [IDENTITY_ENCLAVE, IDENTITY_SOFTWARE, IDENTITY_PQ, QUICK_ENCLAVE, QUICK_SOFTWARE, "public.identity", "public.quick", "public.ssh", "public.sshpoint"] { s.delete(a) }
 }
 
-pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } {
     let which = std.sys.Env.arg(1) ?? ""
     provide { std.sys.Random.Live } { provide {
         objc.Runtime, objc.BlockSys, objc.DarwinBlockRuntime,
@@ -121,8 +146,14 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
             "open" => open_swift(false)
             "open-touch" => open_swift(true)
             "make" => make_for_swift()
-            "clean" => { clean(FROM_SWIFT); clean(FROM_BLOOD) }
-            _ => { std.sys.Stdio.eprintln("one of: open, open-touch, make, clean"); return 2 }
+            "move" => move_quick(std.sys.Env.arg(2) ?? "", std.sys.Env.arg(3) ?? "")
+            "clean" => {
+                clean(FROM_SWIFT)
+                clean(FROM_BLOOD)
+                let moved = ui_shell.keychain.Store { service: MOVED.clone(), group: std.sys.Env.arg(2) ?? "" }
+                for a in [QUICK_ENCLAVE, QUICK_SOFTWARE] { moved.delete(a) }
+            }
+            _ => { std.sys.Stdio.eprintln("one of: open, open-touch, make, move FOLDER GROUP, clean [GROUP]"); return 2 }
         }
     } }
     0

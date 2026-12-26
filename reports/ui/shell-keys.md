@@ -15,7 +15,7 @@ calls. Security's own keys are not used for existing vaults.
 
 - **The Swift has never been compiled:** there is no Swift compiler here.
 - Software keys go the same way, because an existing device may have one as its fallback.
-- Not carried over: moving the quick key from the app's own keychain item to the shared group (`MacShared.migrate`). A vault that comes from the Swift app needs it first.
+- **A vault that comes from the Swift app:** `blood/ui_keys/move.blood` moves the quick key and the main vault's files to the shared group, as `MacShared.migrate` does. The old key goes only after the new one was read back the same, and not from the login keychain. The app calls it before it opens the store.
 - No cryptographer has read it.
 
 The rest of this page is what the decision was made from.

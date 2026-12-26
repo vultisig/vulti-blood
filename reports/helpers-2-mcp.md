@@ -247,3 +247,19 @@ target/m-helpers/release/mcp swap 60 92
   load 60 to 100, 150 sessions were not done in 12 minutes.
 - `relay_wipe` once ended in a crash of the scanner, which looked at a program still
   starting. It now waits for a first answer; the two runs since were clean.
+
+## Again after the socket's place was changed (2026-12-26, Linux x64)
+
+The helpers now find their socket through `relay/place.blood`. Blood 0.0.23; built by `build.sh OUT relays test`. **No Swift runs on Linux.** So where the
+harness wants a Swift program, it was given the Blood one from before the change (`7164f455`), which shows only that nothing changed.
+
+| Against | What | Mismatches |
+|---|---|---:|
+| Rust `vulti-relay` | `mcp rust 300 1`: 7,934 lines; `host rust 300 1`: 7,129 messages | 0 |
+| `vulti-host` directly | 200 messages, 19 saves | 0 |
+| known answers | `host launch` | 0 |
+| the Blood before | `mcp probe` 200,000; `ids` 20,000 (17,702 also to the Rust); `directed` 88 sizes; `long`; `blank` 129,788; `sessions 150 2`: 4,307 lines; `update 6`; `swap 4`; `twice`; `late` 40 | 0 |
+| the Blood before | `host sessions 200 2`: 4,374 messages; `host sizes` | 0 |
+
+- **Not run:** the Swift itself, and `mcp pending`, which stops at Linux's limit on the length of one variable.
+- `relay_wipe`: 0 left in 21 of 22 cases. The one, `pending`, is the Linux finding of `reports/crypto/linux-all-modules.md`: the helpers from before the change have it too (2 of 3 runs; the new ones 4 of 4). It comes and goes, so these few runs do not compare the two.

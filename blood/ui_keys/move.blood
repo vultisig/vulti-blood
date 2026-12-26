@@ -1,0 +1,52 @@
+/// The main vault's files and the quick key, moved once to where the AutoFill extension can reach them: `MacShared.migrate`
+/// (apple/Shared/Core/MacShared.swift:57-101), in its order. A vault that comes from the Swift app has them in the old place.
+/// The key is moved, never made again: vault slots are derived with it. No name is decided here: the caller gives the
+/// folders and the stores, and only ever this app's own.
+namespace ui_keys
+
+const FILES: [str; 3] = ["quick.bin", "vault.bin", "inbox"]
+
+/// Before the store is used. What is already at the new place is kept. False if the key could not be put where the
+/// extension can read it: the app then goes on with `old`. Files that could not be moved stay where they are.
+pub fn move_to_shared(app_dir: str, shared_dir: str, old: ui_shell.keychain.Store, new: ui_shell.keychain.Store) -> bool needs { ui_shell.keychain.Items, std.sys.Fs } {
+    let _ = try std.sys.Fs.make_dir_all(shared_dir)
+    for name in FILES {
+        let (from_, to) = ("$app_dir/$name", "$shared_dir/$name")
+        if (std.sys.Fs.exists(from_) ?? false) && !(std.sys.Fs.exists(to) ?? true) { let _ = try std.sys.Fs.rename(from_, to) }
+    }
+    for account in [QUICK_ENCLAVE, QUICK_SOFTWARE] { if !moved(account, old, new) { return false } }
+    true
+}
+
+/// One item: true if it is at the new place, or if there is none to move.
+fn moved(account: str, old: ui_shell.keychain.Store, new: ui_shell.keychain.Store) -> bool needs { ui_shell.keychain.Items } {
+    let there = got(new, account)
+    if move there is .Some(b) { b.zeroize(); return true }
+    let .Some(data) = got(old, account) else { return true }
+    let ok = put_there(account, data, new)
+    data.zeroize()
+    if ok { old.delete(account) }
+    ok
+}
+
+/// Written, not in the login keychain, and read back the same: only then may the old item go.
+fn put_there(account: str, data: std.bytes.Bytes, new: ui_shell.keychain.Store) -> bool needs { ui_shell.keychain.Items } {
+    match new.set(account, data.view_of()) {
+        .Refused { .. } => return false
+        // The extension cannot see that one: the old item stays, and is the one in use.
+        .LoginKeychain => {
+            new.delete(account)
+            return false
+        }
+        .Kept => {}
+    }
+    let .Some(back) = got(new, account) else { return false }
+    let same = std.bytes.eq(back.view_of(), data.view_of())
+    back.zeroize()
+    same
+}
+
+fn got(s: ui_shell.keychain.Store, account: str) -> Option<std.bytes.Bytes> needs { ui_shell.keychain.Items } {
+    let i = read(s, account)
+    match move i { .Is { b } => .Some(move b), .Missing | .Failed { .. } => .None }
+}

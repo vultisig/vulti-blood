@@ -58,6 +58,14 @@ one "a quick key made unasked" 's/if !create || locked/if locked/'
 one "the SSH places mixed up" 's/1 => .Some(.SecureEnclave), 2 => .Some(.Software)/2 => .Some(.SecureEnclave), 1 => .Some(.Software)/'
 one "another SSH account" 's/for i in 0..16 { b.push_hex/for i in 0..15 { b.push_hex/'
 one "the quick key signs" 's/if k.kind == .Quick { return false }//'
+file=ui_keys/move.blood
+one "the old key gone although the new one is not there" 's/^    if ok { old.delete(account) }$/    old.delete(account)/'
+one "the old key left behind" 's/^    if ok { old.delete(account) }$//'
+one "a key at the new place written over" 's/^    if move there is .Some(b) { b.zeroize(); return true }$/    if move there is .Some(b) { b.zeroize() }/'
+one "the login keychain taken for the shared group" 's/^            new.delete(account)$//; s/^            return false$/            return true/'
+one "the new key not read back" 's/^    let same = .*/    let same = true/'
+one "a file written over" 's/ \&\& !(std.sys.Fs.exists(to) ?? true)//'
+one "the inbox left behind" 's/"vault.bin", "inbox"/"vault.bin", "other2"/'
 wait
 for i in $(seq "$k"); do cat "$w/$i.said"; done
 [ "$(cat "$w"/*.said | grep -c ': caught$')" = "$k" ]
