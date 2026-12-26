@@ -1,0 +1,153 @@
+/// The help sheets: every topic with its lines and pictures, at every size of the window; what Got it does; and the
+/// pictures as SVG, for a look at them (BLOOD_SVG=<folder>).
+namespace app.d_help_tests
+
+fn hex(c: ui.Color) -> str { "rgb(${ui.linear_to_srgb_u8(c.r)},${ui.linear_to_srgb_u8(c.g)},${ui.linear_to_srgb_u8(c.b)})" }
+fn escaped(t: str) -> str { t.replace("&", "&amp;").replace("<", "&lt;") }
+
+fn svg(s: app.sketch.Sketch) -> str {
+    let o = std.bytes.Bytes.new()
+    for m in s.marks {
+        match m {
+            .Rect { at, radius, fill, border, width } => o.push_str("<rect x=\"${at.x}\" y=\"${at.y}\" width=\"${at.w}\" height=\"${at.h}\" rx=\"$radius\" fill=\"${hex(fill)}\" fill-opacity=\"${fill.a}\" stroke=\"${hex(border)}\" stroke-opacity=\"${border.a}\" stroke-width=\"$width\"/>\n")
+            .Text { x, y, text, size, color, bold, left } => o.push_str("<text x=\"$x\" y=\"$y\" font-family=\"sans-serif\" dominant-baseline=\"central\" font-size=\"$size\" fill=\"${hex(color)}\" font-weight=\"${if bold { "600" } else { "400" }}\" text-anchor=\"${if left { "start" } else { "middle" }}\">${escaped(text)}</text>\n")
+            .Line { x0, y0, x1, y1, width, ink, dash } => o.push_str("<line x1=\"$x0\" y1=\"$y0\" x2=\"$x1\" y2=\"$y1\" stroke=\"${hex(ink)}\" stroke-width=\"$width\" stroke-linecap=\"round\"${if dash > 0.0 { " stroke-dasharray=\"2 6\"" } else { "" }}/>\n")
+            .Tri { x0, y0, x1, y1, x2, y2, ink } => o.push_str("<path d=\"M$x0 ${y0}L$x1 ${y1}L$x2 ${y2}Z\" fill=\"${hex(ink)}\" stroke=\"${hex(ink)}\" stroke-width=\"0.2\"/>\n")
+            .Symbol { name, at, color } => o.push_str("<rect x=\"${at.x}\" y=\"${at.y}\" width=\"${at.w}\" height=\"${at.h}\" fill=\"none\" stroke=\"${hex(color)}\" stroke-width=\"1\"><title>$name</title></rect><text x=\"${at.x + at.w / 2.0}\" y=\"${at.y + at.h / 2.0}\" font-size=\"4\" text-anchor=\"middle\" fill=\"${hex(color)}\">$name</text>\n")
+        }
+    }
+    std.text.from_utf8_lossy(o)
+}
+
+test "every picture lies on its grid, and the layers draw every mark once and in its order" {
+    provide { std.sys.Host } {
+        let to = std.sys.Env.var("BLOOD_SVG") ?? ""
+        let w = app.words.Words.english()
+        let page = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1320\" height=\"1480\" style=\"background:#fff8f4\">"
+        let n: u64 = 0
+        let wrong: Vec<str> = []
+        for t in app.system.TOPICS {
+            for p in t.panels(w) {
+                assert !p.0.is_empty()
+                let s = p.1.drawn(w, app.look.ink(false), false)
+                assert s.marks.len() > 5
+                for m in s.marks {
+                    let ok = match m {
+                        .Rect { at, .. } => at.x >= 0.0 && at.y >= 0.0 && at.right() <= 320.0 && at.bottom() <= 150.0 && at.w > 0.0 && at.h > 0.0
+                        .Text { x, y, .. } => x > 0.0 && x < 320.0 && y > 0.0 && y < 150.0
+                        .Line { x0, y0, x1, y1, .. } => x0 >= 0.0 && x0 <= 320.0 && x1 >= 0.0 && x1 <= 320.0 && y0 >= 0.0 && y0 <= 150.0 && y1 >= 0.0 && y1 <= 150.0
+                        .Tri { x0, y0, x1, y1, x2, y2, .. } => x0 >= 0.0 && x1 >= 0.0 && x2 >= 0.0 && y0 >= 0.0 && y1 >= 0.0 && y2 >= 0.0 && x1 <= 320.0 && y1 <= 150.0
+                        .Symbol { at, .. } => at.x >= 0.0 && at.y >= 0.0 && at.right() <= 320.0 && at.bottom() <= 150.0
+                    }
+                    if !ok { wrong.push("${t.name()}: a mark off the grid") }
+                }
+                let next: u64 = 0
+                for (from, end) in app.sketch.layers(s.marks) {
+                    assert from == next && end > from
+                    for i in from + 1..end { assert app.sketch.rank(s.marks[i]) >= app.sketch.rank(s.marks[i - 1]) }
+                    next = end
+                }
+                assert next == s.marks.len()
+                page.push("<g transform=\"translate(${(n % 4).to_f32() * 330.0},${(n / 4).to_f32() * 160.0})\"><rect width=\"320\" height=\"150\" rx=\"16\" fill=\"#FAECDD\"/>${svg(s)}</g>")
+                n += 1
+            }
+        }
+        assert n == 25 && std.text.join(wrong, "\n") == ""
+        page.push("</svg>")
+        if !to.is_empty() { std.sys.Fs.write("$to/help.svg", std.bytes.of_str(page))? }
+    }
+}
+
+test "a help sheet at every size of the window: its button in sight, Esc keeps the (?), Got it takes it away" {
+    let wrong: Vec<str> = []
+    for size in app.walk.SIZES {
+        for t in app.system.TOPICS {
+            let s = app.App.new(app.words.Words.english())
+            s.screen = .Locked
+            s.system.help.known = true
+            let w = app.walk.Walk.new(move s, "")
+            w.resize(size.0, size.1)
+            w.send(.System { msg: .Help { topic: t } })
+            w.draw()
+            let out = app.d_agent_tests.cut_off(w)
+            if !out.is_empty() { wrong.push("${size.0} by ${size.1}, ${t.name()}: $out") }
+            let texts = ""
+            for n in w.tree() { texts.push("${n.text}\n") }
+            for p in t.panels(w.s.words) { if !texts.contains(p.0) { wrong.push("${t.name()}: a line is not there") } }
+            if w.scene.node_count() > 900 { wrong.push("${t.name()}: ${w.scene.node_count()} nodes") }
+            w.send(.System { msg: .HelpClose { got: false } })
+            assert app.system.has_help(w.s, t) && w.s.todo.is_empty()
+            w.send(.System { msg: .Help { topic: t } })
+            w.draw()
+            assert w.press("Got it") == ""
+            assert !app.system.has_help(w.s, t) && w.s.todo.len() == 1 && w.s.system.help.open.is_none()
+        }
+    }
+    assert std.text.join(wrong, "\n") == ""
+}
+
+test "the two sheets that show themselves do so once, and never over something else; what was read is kept" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("help")?
+        defer dir.close_quiet()
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+        provide { app.host.Desk(dir.path().clone(), table) } {
+            for start in 0..2 {
+                let s = app.App.new(app.words.Words.english())
+                s.screen = .Locked
+                app.system.read_help(mut s)
+                s.sheet = .System { sheet: .AgentSite }
+                app.system.help_once(mut s)
+                assert s.system.help.open.is_none()
+                s.sheet = .None
+                app.system.help_once(mut s)
+                assert (s.system.help.open == .Some(app.system.Topic.HowItWorks)) == (start == 0)
+                s.system.help.open = .None
+                app.system.help_once(mut s)
+                assert s.system.help.open.is_none()
+                s.screen = .Unlocked
+                app.system.help_once(mut s)
+                assert (s.system.help.open == .Some(app.system.Topic.Autofill)) == (start == 0)
+                let c = ui.Cmds.new<app.Msg>()
+                if start == 0 {
+                    app.on(mut s, .System { msg: .HelpClose { got: true } }, mut c)
+                    assert s.todo.len() == 1 && s.todo[0] is .System { work } && work is .HelpDone { topic } && topic == .Autofill
+                    let _ = app.host.Host.now(.SetFlag { key: app.system.done_key(.Autofill), on: true })
+                } else { assert !app.system.has_help(s, .Autofill) && app.system.has_help(s, .HowItWorks) }
+            }
+        }
+        // A setting that cannot be kept: rather not shown than shown at every start.
+        provide { app.host.Quiet } {
+            let s = app.App.new(app.words.Words.english())
+            s.screen = .Locked
+            app.system.read_help(mut s)
+            app.system.help_once(mut s)
+            assert s.system.help.open.is_none()
+        }
+    }
+}
+
+test "what went wrong is one alert over any screen, whole at every size, and OK puts it away" {
+    let wrong: Vec<str> = []
+    for size in app.walk.SIZES {
+        for screen in 0..3 {
+            let s = app.App.new(app.words.Words.english())
+            s.screen = if screen == 0 { .Locked } else { .Unlocked }
+            if screen > 0 { s.path = [if screen == 1 { .Settings } else { .Health }] }
+            let w = app.walk.Walk.new(move s, "")
+            w.resize(size.0, size.1)
+            w.s.error = "Something did not go as it was meant to, and this is a rather long sentence about it, so that it takes more than a line in a small window."
+            w.draw()
+            let out = app.d_agent_tests.cut_off(w)
+            if !out.is_empty() { wrong.push("${size.0} by ${size.1}: $out") }
+            let texts = ""
+            for n in w.tree() { texts.push("${n.text}\n") }
+            if !texts.contains("Error\n") || !texts.contains(w.s.error) { wrong.push("${size.0}: not said") }
+            assert w.press("OK") == "" && w.s.error.is_empty()
+            w.draw()
+            for n in w.tree() { assert n.text != "Error" }
+        }
+    }
+    assert std.text.join(wrong, "\n") == ""
+}

@@ -1,0 +1,238 @@
+/// Settings' own rows, the steps for the browsers, the extension's copies, and Docs, Privacy and Terms out of help.json.
+namespace app.d_settings_tests
+
+const HELP: str = r#"{"v":1,"updated":"x","docs":{"title":"Docs","intro":"What Vulti does. See [the site](https://vulti.org/audit.html).","topics":[
+ {"id":"create","group":"Getting started","title":"Creating a vault","desc":"A vault lives on **one**, two or three of your devices.","image":{"light":"img/a.png","dark":"img/b.png","alt":"x"},
+  "use":[{"ol":["Choose **Add vault**.","Type a name, then `return`. See [names](#name)."]},{"p":"A paragraph with [privacy](privacy), [terms](terms), [bad](javascript:alert(1)) and [gone](#nowhere), long enough that it does not go on one line in any window that the app can have."},{"new kind":1},{"table":{"head":["","Mac","iPhone"],"rows":[["**Unlock**","Touch ID","Face ID"],["Files","yes"]]}}],
+  "tech":[{"h":"Keys"},{"p":"Only when it is open."}]},
+ {"id":"name","group":"Getting started","title":"Names","desc":"d","use":[{"ul":["a","b"]}],"tech":[]},
+ {"id":"get","group":"Every day","title":"Get","desc":"d","use":[],"tech":[]}]},
+ "privacy":{"title":"Privacy","intro":["We have nothing of yours."],"updated":"Last updated today.","note":"A **note**.","body":[{"h":"One"},{"p":"Text."}]},
+ "terms":{"title":"Terms","intro":["Terms."],"updated":"","note":null,"body":[]}}"#
+
+fn doc() -> app.help.Doc { app.help.read(std.bytes.of_str(HELP)) ?? app.help.Doc { intro: "", subjects: [], privacy: none(), terms: none() } }
+fn none() -> app.help.Leaf { app.help.Leaf { title: "", intro: [], updated: "", note: "", body: [] } }
+
+test "help.json is read whole or not at all; a kind of block that is new is left out" {
+    let d = doc()
+    assert d.subjects.len() == 3 && d.subjects[0].use_.len() == 3 && d.subjects[0].tech.len() == 2 && d.privacy.note == "A **note**." && d.terms.note.is_empty()
+    assert d.subjects[0].use_[0] is .List { items, numbered } && numbered && items.len() == 2
+    assert d.subjects[0].use_[2] is .Table { head, rows } && head.len() == 3 && rows[1].len() == 2
+    for wrong in ["", "[]", "{}", HELP.replace("\"v\":1", "\"v\":2"), HELP.replace("\"title\":\"Names\",", ""), HELP.replace("\"intro\":[\"Terms.\"]", "\"intro\":\"Terms.\""), HELP[0..HELP.len() - 1].clone(), HELP.replace("\"ul\":[\"a\",\"b\"]", "\"ul\":[\"a\",1]")] {
+        assert app.help.read(std.bytes.of_str(wrong)).is_none()
+    }
+}
+
+fn said(r: app.help.Run) -> str { "${match r.look { .Plain => "", .Bold => "b:", .Code => "c:", .Link => "l:" }}${r.text}" }
+
+test "a line's bold, code and links; what is not whole stays as it is; a link goes to a page of ours, to https, or nowhere" {
+    for (line, want) in [
+        ("plain", "plain"), ("**Hold** Get for `x = 1` or [decoy](#decoy).", "b:Hold| Get for |c:x = 1| or |l:decoy|."), ("", "")
+        ("two ** stars", "two ** stars"), ("**", "**"), ("****", "****"), ("`", "`"), ("``", "``"), ("[a]", "[a]"), ("[](x)", "[](x)"), ("[a](b", "[a](b"), ("[a](b)(c)", "l:a|(c)"), ("P = x·G, é", "P = x·G, é")
+    ] {
+        let all: Vec<str> = []
+        for r in app.help.runs(line) { all.push(said(r)) }
+        assert std.text.join(all, "|") == want
+    }
+    assert app.help.plain("**Hold** `Get` for [it](#x)") == "Hold Get for it"
+    let d = doc()
+    assert app.help.target(d, "#name") is .Subject { id } && id == "name"
+    assert app.help.target(d, "privacy") is .Privacy && app.help.target(d, "terms") is .Terms
+    assert app.help.target(d, "https://vulti.org/x") is .Site { url } && url == "https://vulti.org/x"
+    for no in ["#nowhere", "", "javascript:alert(1)", "http://vulti.org", "file:///etc/passwd", "HTTPS://x", "vulti://x"] { assert app.help.target(d, no) is .Nowhere }
+}
+
+fn shown(mut w: app.walk.Walk, t: str) -> bool { w.draw(); for n in w.tree() { if n.text.contains(t) { return true } }; false }
+
+test "Docs, a subject, Privacy and Terms at every size, in Settings and in the window: no line is wider than its room" {
+    let wrong: Vec<str> = []
+    for size in app.walk.SIZES {
+        let s = app.App.new(app.words.Words.english())
+        s.screen = .Unlocked
+        s.path = [.Settings]
+        s.system.about.doc = .Some(doc())
+        let w = app.walk.Walk.new(move s, "")
+        w.resize(size.0, size.1)
+        w.send(.System { msg: .HelpTo { paper: .Docs, window: false } })
+        assert shown(mut w, "What Vulti does. See the site.") && shown(mut w, "Getting started") && shown(mut w, "Every day")
+        if w.press("Creating a vault") != "" { w.send(.System { msg: .HelpTo { paper: .Subject { id: "create" }, window: false } }) }
+        assert w.s.path.len() == 3 && shown(mut w, "A vault lives on one, two or three of your devices.") && !shown(mut w, "Only when it is open.")
+        for n in w.tree() {
+            let r = w.scene.rect_of(ui.Id { bits: n.id }) ?? continue
+            if r.w > 0.0 && (r.x < -0.5 || r.x + r.w > size.0 + 0.5) { wrong.push("${size.0}: ${n.text} at ${r.x}, ${r.w} wide") }
+        }
+        w.send(.System { msg: .HelpTech })
+        assert shown(mut w, "Only when it is open.")
+        // Its links: another subject, a page, nothing.
+        w.send(.System { msg: .HelpLink { to: "#name", window: false } })
+        assert w.s.path.len() == 4 && shown(mut w, "Names")
+        w.send(.System { msg: .HelpLink { to: "javascript:alert(1)", window: false } })
+        assert w.s.path.len() == 4
+        w.s.todo = []
+        w.send(.System { msg: .HelpLink { to: "https://vulti.org/audit.html", window: false } })
+        assert w.s.path.len() == 4 && w.s.todo.len() == 1
+        w.send(.System { msg: .HelpLink { to: "privacy", window: false } })
+        assert shown(mut w, "Last updated today.") && shown(mut w, "A note.")
+        // The window has pages of its own, and is closed from its first.
+        w.send(.System { msg: .HelpWindow { on: true } })
+        w.send(.System { msg: .HelpLink { to: "terms", window: true } })
+        assert w.s.system.about.over.len() == 1 && w.s.path.len() == 5
+        w.send(.System { msg: .HelpBack })
+        assert w.s.system.about.window && w.s.system.about.over.is_empty()
+        w.send(.System { msg: .HelpBack })
+        assert !w.s.system.about.window
+    }
+    assert std.text.join(wrong, "\n") == ""
+}
+
+fn draw_window(s: app.App, mut v: ui.View<app.Msg>) { app.system.draw_help_window(s, mut v) }
+
+test "the help window draws every page at its smallest and its first size, and says so when there is nothing" {
+    for (w, h) in [(480.0f32, 520.0f32), (640.0, 760.0)] {
+        let s = app.App.new(app.words.Words.english())
+        let k = app.walk.Walk.new(move s, "")
+        k.resize(w, h)
+        k.send(.System { msg: .HelpSize { w } })
+        for paper in [app.system.Paper.Docs, .Subject { id: "create" }, .Subject { id: "no such" }, .Privacy, .Terms] {
+            for there in [false, true] {
+                k.s.system.about.doc = if there { .Some(doc()) } else { .None }
+                k.s.system.about.failed = !there
+                k.s.system.about.over = if paper == .Docs { [] } else { [paper.clone()] }
+                k.scene.invalidate()
+                let _ = k.scene.step_with(k.s, mut k.shell, ui.OutlineText {}, draw_window)
+                assert k.scene.node_count() > 3
+                let texts = ""
+                for n in k.tree() { texts.push("${n.text}\n") }
+                assert texts.contains("Open in browser") == !there
+            }
+        }
+    }
+}
+
+test "Settings and the steps for each browser at every size of the window; a browser that is not one is nothing" {
+    let wrong: Vec<str> = []
+    for size in app.walk.SIZES {
+        let s = app.App.new(app.words.Words.english())
+        s.screen = .Unlocked
+        s.path = [.Settings]
+        s.system.browsers.here = [0, 1, 2, 3, 4, 5, 6]
+        s.system.browsers.safari = .Some(true)
+        let w = app.walk.Walk.new(move s, "")
+        w.resize(size.0, size.1)
+        w.draw()
+        for t in ["Safari and apps", "Turn on Vulti in System Settings › General › AutoFill & Passwords.", "On. Click Vulti in Safari's toolbar on a login page.", "Firefox", "SSH agent", "Delete vault", "Docs", "Privacy", "Terms", "Version", "? (?)"] {
+            if !shown(mut w, t) { wrong.push("${size.0}: no $t") }
+        }
+        for n in w.tree() {
+            let r = w.scene.rect_of(ui.Id { bits: n.id }) ?? continue
+            if n.role == 7 && r.w > 0.0 && (r.x < -0.5 || r.x + r.w > size.0 + 0.5) { wrong.push("${size.0}: ${n.text} at ${r.x}, ${r.w} wide") }
+        }
+        for n in [0u64, 6, app.system.SAFARI, 7, 1 << 63] {
+            w.s.sheet = .System { sheet: .Steps { browser: n } }
+            w.s.system.browsers.updated = true
+            w.draw()
+            let out = app.d_agent_tests.cut_off(w)
+            if n < 7 || n == app.system.SAFARI {
+                // Its last lines may be under the fold; its button is not.
+                if !w.outside().is_empty() || !shown(mut w, "Add Vulti to ") { wrong.push("${size.0} by ${size.1}, $n: $out") }
+                assert w.press("Done") == "" && w.s.sheet == .None
+            }
+        }
+    }
+    assert std.text.join(wrong, "\n") == ""
+}
+
+test "what Settings asks of the Mac, the steps' buttons and the notice of a newer copy" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("settings")?
+        defer dir.close_quiet()
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+        provide { app.host.Desk(dir.path().clone(), table) } {
+            let s = app.App.new(app.words.Words.english())
+            s.screen = .Unlocked
+            s.path = [.Settings]
+            s.system.ssh.path = "/Users/a/Vulti Blood/ssh-agent.sock"
+            assert app.system.browsers_wait(s)
+            app.system.browsers_turn(mut s)
+            assert s.asks.len() == 1 && !app.system.browsers_wait(s) && s.system.browsers.here.is_empty()
+            let _ = app.host.Host.now(.SetFlag { key: "extensionUpdated", on: true })
+            app.system.open_steps(mut s, 0)
+            assert s.system.browsers.updated && s.sheet == (app.Sheet.System { sheet: .Steps { browser: 0 } }) && !app.host.Host.now(.Flag { key: "extensionUpdated" }).yes()
+            app.system.open_steps(mut s, 0)
+            assert !s.system.browsers.updated
+            app.system.open_steps(mut s, 7)
+            assert s.sheet == (app.Sheet.System { sheet: .Steps { browser: 0 } }) && app.system.folder_of(s) == "/Users/a/Vulti Blood"
+            for n in [0u64, 6, app.system.SAFARI, 7, 1 << 63] { for folder in [false, true] { app.system.step_does(s, n, folder) } }
+        }
+    }
+}
+
+const MANIFEST: str = r#"{"manifest_version": 3, "name": "Vulti", "key": "AAECAwQFBgcICQoLDA0ODw==", "background": {"service_worker": "background.js"}, "permissions": ["nativeMessaging"], "x": "é \" }"}"#
+
+test "the extension's two copies are exactly the bundle's, written when they differ alone; its host's files name it and nobody else" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("extension")?
+        defer dir.close_quiet()
+        let (from, to) = ("${dir.path()}/bundle", "${dir.path()}/support/Vulti Blood")
+        assert app.extension.install(from, to).is_none()
+        std.sys.Fs.make_dir_all("$from/icons")?
+        std.sys.Fs.make_dir_all(to)?
+        std.sys.Fs.write("$from/manifest.json", std.bytes.of_str(MANIFEST))?
+        std.sys.Fs.write("$from/background.js", std.bytes.of_str("one"))?
+        std.sys.Fs.write("$from/icons/a.png", [1, 2, 3])?
+        std.sys.Fs.write("$from/.DS_Store", [9])?
+        assert app.extension.install(from, to) == .Some(false)
+        assert app.extension.install(from, to) == .Some(false)
+        let chrome = app.extension.contents("$to/Vulti Extension")?
+        let firefox = app.extension.contents("$to/Vulti Extension (Firefox)")?
+        assert chrome.len() == 3 && firefox.len() == 3 && chrome[2].0 == "manifest.json" && std.text.from_utf8_lossy(chrome[2].1) == MANIFEST && chrome[1].0 == "icons/a.png"
+        let d = key_shares.sjson.Doc.parse_text(firefox[2].1, key_shares.sjson.Limits {}) ?? { return }
+        let r = d.root()
+        assert r.get("key").is_none() && r.get("x") is .Some(x) && (x.own() ?? "") == "é \" }"
+        assert r.get("background") is .Some(b) && b.get("scripts").is_some() && b.get("service_worker").is_none()
+        assert r.get("browser_specific_settings") is .Some(g) && std.text.from_utf8_lossy(g.raw()).contains("vulti-blood@vulti.app")
+        // A newer one in the bundle, a file that somebody added, one that is gone: exact again, and it is said.
+        std.sys.Fs.write("$from/background.js", std.bytes.of_str("two"))?
+        std.sys.Fs.write("$to/Vulti Extension/more.js", [1])?
+        assert app.extension.install(from, to) == .Some(true) && app.extension.install(from, to) == .Some(false)
+        assert app.extension.same(app.extension.contents("$to/Vulti Extension")?, app.extension.contents(from)?)
+        std.sys.Fs.remove_tree("$to/Vulti Extension")?
+        assert app.extension.install(from, to) == .Some(false) && std.sys.Fs.exists("$to/Vulti Extension/background.js")?
+
+        // Chrome's always, another's where the browser is.
+        let support = "${dir.path()}/support"
+        assert app.extension.hosts(from, support, "/A/Vulti Blood.app/Contents/MacOS/vulti-native-host") == 1
+        std.sys.Fs.make_dir_all("$support/Arc/User Data")?
+        std.sys.Fs.make_dir_all("$support/Firefox")?
+        assert app.extension.hosts(from, support, "/A/Vulti Blood.app/Contents/MacOS/vulti-native-host") == 3
+        let c = std.sys.Fs.read_text("$support/Google/Chrome/NativeMessagingHosts/com.vulti.blood.host.json")?
+        // sha256(00 01 .. 0f) is be45cb26…, in letters.
+        assert c.contains("\"allowed_origins\": [\"chrome-extension://loefmlcgaflpdglnioldmgafiicodacf/\"]") || c.contains("chrome-extension://${app.extension.chrome_id(std.bytes.of_str(MANIFEST)) ?? ""}/")
+        assert c.contains("\"path\": \"/A/Vulti Blood.app/Contents/MacOS/vulti-native-host\"") && c.contains("\"name\": \"com.vulti.blood.host\"")
+        assert std.sys.Fs.read_text("$support/Mozilla/NativeMessagingHosts/com.vulti.blood.host.json")?.contains("\"allowed_extensions\": [\"vulti-blood@vulti.app\"]")
+        assert !(std.sys.Fs.exists("$support/Vivaldi")?)
+    }
+    // The real extension's key gives the id that the Swift has written down (BrowserService.swift:16).
+    let key = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAp3pSMNr34gj/KXDooaegTHB/KKDmZTVZPioMTzfml2plxl21kk9TMKlJdf5hp2eHzJ2M9eAVamKH9KHgO58ksWBBt5rpjsLVQrv+1NRW+lw/tGxvxqdtOVoXNNbDSSkXtc0ea4vIbucnMNkdVGsWR4RttAeXvFDCNZLQe9FuMf0WPGWtr+5EeMYqlzMpxfYj1RjkDw8S0aMRmWbOf0yufQeRfoUWa6+dwuFnBAo0HjLtF+NPtMVH0cbOKgFB9UkWhn++U2BQ8LqPsqASoJ4zQvE06eVQFPrnyDjC1QlVFRjFK44AB8Ban70HG7a93kxynrlDE3n7nuWLVaPtXOpKnwIDAQAB"
+    assert (app.extension.chrome_id(std.bytes.of_str("{\"key\":\"$key\"}")) ?? "") == "lpoabbcehnneneflmhfkmfahdhieedgm"
+}
+
+test "the menu bar in every language: no New, no item without words, Command-? for the help; its window comes and goes" {
+    let first = ""
+    for l in app.words.LANGUAGES {
+        let s = app.App.new(app.words.Words { language: l.clone(), ..app.words.Words.english() })
+        let sh = ui.app.Shell.new<app.Win, app.Msg>()
+        app.menus(s, mut sh)
+        let t = std.text.from_utf8_lossy(sh.system.bar.bytes)
+        assert sh.system.bar.msgs.len() == 1 && t.contains("?") && !t.contains("New")
+        for en in app.system.STANDARD { assert t.contains(app.system.standard(s.words, en.0)) }
+        if l == "en" { first = t.clone() } else { assert t != first && !t.contains("Hide Others") }
+        assert sh.len() == 0
+        app.system.help_window(s, mut sh, app.Win.Help)
+        assert sh.len() == 0
+        s.system.about.window = true
+        app.system.help_window(s, mut sh, app.Win.Help)
+        assert sh.len() == 1
+    }
+}

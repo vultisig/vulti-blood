@@ -1,0 +1,186 @@
+// The help sheets: `HelpTopic`, `HelpButton`, `HelpOnce` and `HelpSheet` of apple/Shared/UI/HelpViews.swift 9 to 232. The
+// (?) beside something opens two or three pictures with a line each; Got it takes that (?) away for good, Esc only closes.
+// Two of the sheets show themselves once. What was read is a setting of this Mac, under the Swift's names.
+namespace app.system
+
+@derive(Copy, Eq) pub enum Topic { HowItWorks, Unlocking, WhileLocked, Autofill, Chrome, Importing, NewDevice, Vault, Decoy, Sharing }
+
+const TOPICS: [Topic; 10] = [Topic.HowItWorks, Topic.Unlocking, Topic.WhileLocked, Topic.Autofill, Topic.Chrome, Topic.Importing, Topic.NewDevice, Topic.Vault, Topic.Decoy, Topic.Sharing]
+
+fn Topic.name(t: Topic) -> str {
+    match t { .HowItWorks => "howItWorks", .Unlocking => "unlocking", .WhileLocked => "whileLocked", .Autofill => "autofill", .Chrome => "chrome", .Importing => "importing", .NewDevice => "newDevice", .Vault => "vault", .Decoy => "decoy", .Sharing => "sharing" }
+}
+fn Topic.title(t: Topic, w: app.words.Words) -> str {
+    match t {
+        .HowItWorks => w.t("How Vulti works"), .Unlocking => w.t("Unlocking"), .WhileLocked => w.t("While locked"), .Autofill => w.t("Filling in browsers"), .Chrome => w.t("Vulti in Chrome, Edge, Brave, Arc and Firefox")
+        .Importing => w.t("Bringing passwords in"), .NewDevice => w.t("Replacing a device"), .Vault => w.t("Your vault"), .Decoy => w.t("The decoy vault"), .Sharing => w.t("Sharing")
+    }
+}
+
+const TOUCH: str = "Touch ID"
+fn autofill_settings(w: app.words.Words) -> str { w.t("System Settings › General › AutoFill & Passwords") }
+
+/// The lines, and which picture goes with each (`app.sketch`).
+fn Topic.panels(t: Topic, w: app.words.Words) -> Vec<(str, app.sketch.Picture)> {
+    match t {
+        .HowItWorks => [
+            (w.t("Your vault lives on 3 devices, or on 2 and an emergency key. Each holds one key piece."), .ThreeDevices)
+            (w.t("Any 2 pieces together unlock it. One alone can't, so a lost device is safe."), .TwoOfThree)
+            (w.with("To unlock, scan your other device's code, then {0}.", [TOUCH.clone()]), .QuickUnlock)
+        ]
+        .Unlocking => [
+            (w.with("Unlock, type your vault name, then {0}. A code appears.", [TOUCH.clone()]), .UnlockSteps)
+            (w.t("Scan it with another device. Changes sync while both are open."), .LinkedOpen)
+        ]
+        .WhileLocked => [
+            (w.with("Get finds a login without unlocking, with just {0}.", [TOUCH.clone()]), .GetLocked)
+            (w.t("Add saves now. It joins the vault at the next unlock."), .AddLocked)
+        ]
+        .Autofill => [
+            (w.with("Turn on Vulti in {0}. Once per device.", [autofill_settings(w)]), .AutofillSwitch)
+            (w.t("In a login field, pick Vulti. One match fills; similar sites ask first."), .FillField)
+        ]
+        .Chrome => [
+            (w.t("In Settings, AutoFill, click your browser for its steps: nothing to download. Its button sits in the toolbar."), .ChromeAdd)
+            (w.with("On a login page, click it or press ⌘⇧L, then {0}. That site only.", [TOUCH.clone()]), .ChromeFill)
+            (w.t("After you sign in, it offers to save the login to Vulti."), .ChromeSave)
+        ]
+        .Importing => [
+            (w.t("In Passwords, choose Export to app, then Vulti. No file needed."), .ExportToApp)
+            (w.t("Or import a CSV export, then delete the file."), .CsvImport)
+        ]
+        .NewDevice => [
+            (w.t("Lost or replacing a device?"), .LostDevice)
+            (w.t("Your other two devices, or one and your emergency key, bring in the new one."), .BringIn)
+            (w.t("The old one's key piece stops working, even if it is found."), .OldRevoked)
+        ]
+        .Vault => [
+            (w.t("Changes sync with your other device while both are open."), .LinkedOpen)
+            (w.t("Logins added while locked join the vault here."), .AddLocked)
+        ]
+        .Decoy => [
+            (w.t("Choose what the decoy shows with Add to decoy."), .DecoyRows)
+            (w.t("Any other vault name opens the decoy. It looks like a real vault."), .DecoyOpens)
+            (w.t("Hold Get while locked to find only what the decoy shows."), .DecoyGet)
+        ]
+        .Sharing => [
+            (w.t("Choose what to share with Share, or by kind in Settings, under Sharing."), .SharedRows)
+            (w.t("To add someone, click Show share code. They scan it with their device. Or share with another account here in Settings."), .ShareScan)
+            (w.t("They can look up, update and add to what you share. They can't unlock or see anything else."), .ShareLimits)
+        ]
+    }
+}
+
+pub struct Help {
+    /// The settings were read.
+    known: bool = false
+    /// Got it was pressed: those have no (?) any more.
+    done: Vec<Topic> = []
+    /// Those that show themselves once, and have.
+    seen: Vec<Topic> = []
+    open: Option<Topic> = .None
+}
+
+fn done_key(t: Topic) -> str { "help.done.${t.name()}" }
+fn seen_key(t: Topic) -> str { "help.seen.${t.name()}" }
+
+fn read_help(mut s: app.App) needs { app.host.Host } {
+    if s.system.help.known { return }
+    s.system.help.known = true
+    let version = app.host.Host.now(.Version).text()
+    if !version.is_empty() { s.system.about.version = version }
+    // The browser extension's copies and the browsers' word of who may answer it, at each start (`BrowserService.start`).
+    if app.host.Host.now(.InstallExtension).yes() { let _ = app.host.Host.now(.SetFlag { key: UPDATED.clone(), on: true }) }
+    for t in TOPICS {
+        if app.host.Host.now(.Flag { key: done_key(t) }).yes() { s.system.help.done.push(t) }
+        if app.host.Host.now(.Flag { key: seen_key(t) }).yes() { s.system.help.seen.push(t) }
+    }
+}
+
+/// "How Vulti works" on the first home, "Filling in browsers" on the first list: each once on this Mac, and never over
+/// something else.
+fn help_once(mut s: app.App) needs { app.host.Host } {
+    if s.system.help.open.is_some() || s.sheet != .None || !s.path.is_empty() || s.system.ssh.shown.is_some() { return }
+    let t: Topic = if s.screen == .Locked { .HowItWorks } else if s.screen == .Unlocked { .Autofill } else { return }
+    if s.system.help.seen.contains(t) { return }
+    s.system.help.seen.push(t)
+    // Not kept, it would come at every start: rather never than always.
+    if app.host.Host.now(.SetFlag { key: seen_key(t), on: true }).yes() { s.system.help.open = .Some(t) }
+}
+
+/// For the walks, whose scripts play a Mac that has been used: neither sheet comes by itself.
+pub fn seen_help(mut s: app.App) { s.system.help.seen = [.HowItWorks, .Autofill] }
+
+/// Whether the (?) of `t` is still there. Until the settings are read, in the first turn, it is.
+pub fn has_help(s: app.App, t: Topic) -> bool { !s.system.help.done.contains(t) }
+
+/// The (?) that opens a sheet; nothing once its Got it was pressed.
+pub fn help_button(s: app.App, mut v: ui.View<app.Msg>, t: Topic, c: app.look.Ink) {
+    if has_help(s, t) { app.look.icon(mut v, "help", s.words.with("Help: {0}", [t.title(s.words)]), "questionmark.circle", c.primary, .System { msg: .Help { topic: t } }) }
+}
+
+/// A line of help in the middle of its screen with its (?) right after it.
+pub fn hint_help(s: app.App, mut v: ui.View<app.Msg>, key: str, text: str, t: Topic, c: app.look.Ink) {
+    let wide = std.num.min(v.measure_text(text, app.look.font(app.look.CALLOUT, ui.FACE_REGULAR)) + 6.0, std.num.max(s.w - 80.0, 120.0))
+    v.row(key, ui.Box { w: .Hug, gap: 4.0, align: .Center }) { mut v =>
+        v.text_box("t", text, .Fixed { pt: wide }, .Hug, v.style(ui.Style { font: ui.Font.aligned(app.look.CALLOUT, ui.FACE_REGULAR, .Center), color: .Some(c.soft) }))
+        help_button(s, mut v, t, c)
+    }
+}
+
+/// `HelpSheet`: 400 by 560 (HelpViews.swift:214), lower where the window is; its button stays in sight.
+fn draw_help(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    let t = s.system.help.open ?? { return }
+    let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
+    let (w, h) = (std.num.min(400.0, s.w - 24.0), std.num.min(560.0, s.h - 24.0))
+    v.col("help", ui.Box { style: dim, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+        let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line) })
+        v.col("panel", ui.Box { style: st, w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center }) { mut v =>
+            v.describe_dialog()
+            v.key(.Escape, ui.Mods {}, .System { msg: .HelpClose { got: false } })
+            v.key(.Enter, ui.Mods {}, .System { msg: .HelpClose { got: true } })
+            v.scroll("in", ui.Box { w: .Fill, h: .Fill, gap: 18.0, align: .Center, pad: ui.Insets.xy(20.0, 24.0) }) { mut v =>
+                app.look.middle(mut v, "title", t.title(s.words), app.look.TITLE, ui.FACE_SEMIBOLD, c.text)
+                v.describe_heading()
+                let all = t.panels(s.words)
+                for i in 0..all.len() {
+                    v.col_ix(i, ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                        let back = v.style(ui.Style { bg: .Some(c.card), radius: 18.0 })
+                        v.col("back", ui.Box { style: back }) { mut v => app.sketch.show(mut v, "picture", all[i].1.drawn(s.words, c, s.dark), app.sketch.WIDTH, app.sketch.HEIGHT, w - 40.0) }
+                        app.look.middle(mut v, "line", all[i].0, app.look.CALLOUT, ui.FACE_REGULAR, c.text)
+                    }
+                }
+            }
+            v.row("foot", ui.Box { pad: ui.Insets.xy(0.0, 16.0), justify: .Center }) { mut v => app.look.button(mut v, "got", s.t("Got it"), .Primary, true, c, .System { msg: .HelpClose { got: true } }) }
+        }
+    }
+}
+
+/// What lies over every screen, locked or not: a help sheet, and another device's ask over that.
+pub fn draw_over(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    draw_help(s, mut v, c)
+    draw_ssh_ask(s, mut v, c)
+    draw_error(s, mut v, c)
+}
+
+/// Whether the screen that is up says itself what went wrong: the list, a sheet, and the pages of sharing do. The Swift has
+/// the alert there too; a screen that stops saying it goes out of here.
+fn says_itself(s: app.App) -> bool { s.sheet != .None || (s.screen == .Unlocked && (s.path.is_empty() || s.path[s.path.len() - 1] is .Sharing { .. })) }
+
+/// What went wrong, in one alert (RootView.swift 139 to 143): OK, Return and Esc put it away.
+fn draw_error(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    if s.error.is_empty() || says_itself(s) { return }
+    let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
+    v.col("alert", ui.Box { style: dim, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+        let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(20.0) })
+        v.col("panel", ui.Box { style: st, w: .Fixed { pt: std.num.min(280.0, s.w - 24.0) }, gap: 12.0, align: .Center }) { mut v =>
+            v.describe_dialog()
+            v.key(.Escape, ui.Mods {}, .System { msg: .ErrorSeen })
+            v.key(.Enter, ui.Mods {}, .System { msg: .ErrorSeen })
+            app.look.middle(mut v, "title", s.t("Error"), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
+            v.describe_heading()
+            v.scroll("why", ui.Box { h: .Hug, max_h: std.num.max(s.h - 180.0, 60.0) }) { mut v => app.look.middle(mut v, "t", s.error, app.look.CALLOUT, ui.FACE_REGULAR, c.text) }
+            app.look.button(mut v, "ok", s.t("OK"), .Link, true, c, .System { msg: .ErrorSeen })
+        }
+    }
+}

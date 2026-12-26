@@ -547,7 +547,7 @@ pub fn draw_ssh_settings(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
 
 /// Another device asks this one to sign (`SshAskSheet`, RootView.swift 1740 to 1783): over any screen, locked or not. 400
 /// wide, 32 at the sides, 36 over and 28 under it. Return is no yes, as in the Swift.
-pub fn draw_ssh_ask(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+fn draw_ssh_ask(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let a = s.system.ssh.shown ?? { return }
     let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
     v.col("sshask", ui.Box { style: dim, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>

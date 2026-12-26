@@ -44,6 +44,7 @@ fn walk(folder: str, scripts: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.
         let text = try { std.sys.Fs.read_text(path)? } catch { _ => { say("no script $path"); return 5 } }
         let s = App.new(words())
         s.load()
+        app.system.seen_help(mut s)
         let w = app.walk.Walk.new(move s, std.sys.Env.var("VULTI_XFER") ?? folder)
         w.times = std.sys.Env.var("VULTI_TIMES").is_some()
         say("== $path")
@@ -72,7 +73,7 @@ fn codes(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
     if bad == 0 && good > 0 { 0 } else { 1 }
 }
 
-@derive(Copy, Eq) pub enum Win { Main }
+@derive(Copy, Eq) pub enum Win { Main, Help }
 
 /// Whether a one-time code is on screen, which ticks. While none is, nothing is drawn that nobody asked for.
 fn App.ticks(s: App) -> bool {
@@ -103,30 +104,31 @@ fn beside() -> u8 needs { ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs,
 }
 
 /// The menu bar: the Mac's usual one, with no New (VultiMacApp.swift:52). The roles bring their keys.
-/// The titles that no table has are English until the owner has them translated.
+/// Their titles: ours where a table has them, else the Mac's own (`app.system.standard`).
 fn menus(s: App, mut sh: ui.app.Shell<Win, Msg>) {
     sh.menu_bar()
     sh.submenu("Vulti")
     for r in [(ui.MenuRole.About, "About Vulti"), (.Services, "Services"), (.Hide, "Hide Vulti"), (.HideOthers, "Hide Others"), (.ShowAll, "Show All"), (.Quit, "Quit Vulti")] {
         if r.0 == .Services || r.0 == .Hide || r.0 == .Quit { sh.separator() }
-        sh.role(r.0, s.t(r.1))
+        sh.role(r.0, app.system.standard(s.words, r.1))
     }
     sh.end_menu()
-    sh.submenu(s.t("File"))
+    sh.submenu(app.system.standard(s.words, "File"))
     sh.role(.CloseWindow, s.t("Close"))
     sh.end_menu()
-    sh.submenu(s.t("Edit"))
+    sh.submenu(app.system.standard(s.words, "Edit"))
     for r in [(ui.MenuRole.Undo, "Undo"), (.Redo, "Redo"), (.Cut, "Cut"), (.Copy, "Copy"), (.Paste, "Paste"), (.SelectAll, "Select All")] {
         if r.0 == .Cut { sh.separator() }
-        sh.role(r.0, s.t(r.1))
+        sh.role(r.0, app.system.standard(s.words, r.1))
     }
     sh.end_menu()
-    sh.submenu(s.t("Window"))
+    sh.submenu(app.system.standard(s.words, "Window"))
     for r in [(ui.MenuRole.Minimize, "Minimize"), (.Zoom, "Zoom"), (.FullScreen, "Enter Full Screen"), (.BringAllToFront, "Bring All to Front")] {
         if r.0 == .BringAllToFront { sh.separator() }
-        sh.role(r.0, s.t(r.1))
+        sh.role(r.0, app.system.standard(s.words, r.1))
     }
     sh.end_menu()
+    app.system.help_menu(s, mut sh)
 }
 
 /// The main window and the menus. STAND-IN: images still come from `Panels` too.
@@ -156,13 +158,14 @@ fn window() -> u8 needs { ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs,
         app.items.shell(s, mut sh)
         app.sharing.shell(s, mut sh)
         app.system.shell(s, mut sh)
+        app.system.help_window(s, mut sh, Win.Help)
         // Nothing wakes a window in which nothing moves: codes tick once a second, and an open vault
         // looks now and then whether anybody is there.
         if s.window && s.ticks() { sh.every("second", std.time.Duration { ns: 1000000000 }, .Tick) }
         if s.open.there() { sh.every("idle", std.time.Duration { ns: app.autolock.LOOK.to_i64() * 1000000000 }, .LookIdle) }
         // STAND-IN: the link is looked at, not waited on.
         if s.waits() { sh.every("link", std.time.Duration { ns: if s.running.is_empty() { 100000000 } else { 15000000 } }, .Tick) }
-    }, { _id, s, mut v => draw(s, mut v) }, { mut s, move m, mut c => s.now = app.device.Now.seconds(); on(mut s, move m, mut c) }) {
+    }, { id, s, mut v => match id { .Main => draw(s, mut v), .Help => app.system.draw_help_window(s, mut v) } }, { mut s, move m, mut c => s.now = app.device.Now.seconds(); on(mut s, move m, mut c) }) {
         // A host that opens no window would be asked again for ever.
         if r.has_open_error(.Main) { s.end_app(); say("no window could be opened"); return 3 }
         if app.device.Panels.dropped() is .Some(b) { let _ = r.send(mut s, .Main, .Image { bytes: b }, on) }

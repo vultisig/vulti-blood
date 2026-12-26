@@ -1,0 +1,52 @@
+// The menus' words, and Help > Vulti Help with its window (VultiMacApp.swift 41 to 63). AppKit has the standard items' words
+// in every language and shows them where the Swift app has no say; the toolkit does not, so those that are in no table of
+// ours stand here. They were written down from memory: mac/ui-probes/system/menuwords.sh reads macOS's own, to compare.
+namespace app.system
+
+/// German, Spanish, French, Italian, Japanese, Korean, Dutch, Polish, Brazilian Portuguese, simplified Chinese: the order of
+/// `app.words.LANGUAGES` after English.
+const STANDARD: [(str, [str; 10]); 14] = [
+    ("Window", ["Fenster", "Ventana", "Fenêtre", "Finestra", "ウインドウ", "윈도우", "Venster", "Okno", "Janela", "窗口"])
+    ("Undo", ["Widerrufen", "Deshacer", "Annuler", "Annulla", "取り消す", "실행 취소", "Herstel", "Cofnij", "Desfazer", "撤销"])
+    ("Redo", ["Wiederholen", "Rehacer", "Rétablir", "Ripristina", "やり直す", "실행 복귀", "Opnieuw", "Przywróć", "Refazer", "重做"])
+    ("Cut", ["Ausschneiden", "Cortar", "Couper", "Taglia", "カット", "오려두기", "Knip", "Wytnij", "Cortar", "剪切"])
+    ("Select All", ["Alles auswählen", "Seleccionar todo", "Tout sélectionner", "Seleziona tutto", "すべてを選択", "전체 선택", "Selecteer alles", "Zaznacz wszystko", "Selecionar Tudo", "全选"])
+    ("Minimize", ["Im Dock ablegen", "Minimizar", "Placer dans le Dock", "Contrai", "しまう", "최소화", "Minimaliseer", "Zminimalizuj", "Minimizar", "最小化"])
+    ("Zoom", ["Zoomen", "Zoom", "Réduire/agrandir", "Ridimensiona", "拡大/縮小", "확대/축소", "Vergroot/verklein", "Pomniejsz/powiększ", "Zoom", "缩放"])
+    ("Bring All to Front", ["Alle nach vorne bringen", "Traer todo al frente", "Tout ramener au premier plan", "Porta tutto in primo piano", "すべてを手前に移動", "모두 앞으로 가져오기", "Alles op voorgrond", "Umieść wszystko na wierzchu", "Trazer Todas para a Frente", "前置全部窗口"])
+    ("Hide Vulti", ["Vulti ausblenden", "Ocultar Vulti", "Masquer Vulti", "Nascondi Vulti", "Vultiを非表示", "Vulti 가리기", "Verberg Vulti", "Ukryj Vulti", "Ocultar Vulti", "隐藏Vulti"])
+    ("Hide Others", ["Andere ausblenden", "Ocultar otros", "Masquer les autres", "Nascondi altre", "ほかを非表示", "기타 가리기", "Verberg andere", "Ukryj pozostałe", "Ocultar Outros", "隐藏其他"])
+    ("Show All", ["Alle einblenden", "Mostrar todo", "Tout afficher", "Mostra tutte", "すべてを表示", "모두 보기", "Toon alles", "Pokaż wszystkie", "Mostrar Tudo", "全部显示"])
+    ("About Vulti", ["Über Vulti", "Acerca de Vulti", "À propos de Vulti", "Informazioni su Vulti", "Vultiについて", "Vulti에 관하여", "Over Vulti", "Vulti – informacje", "Sobre o Vulti", "关于Vulti"])
+    ("Services", ["Dienste", "Servicios", "Services", "Servizi", "サービス", "서비스", "Voorzieningen", "Usługi", "Serviços", "服务"])
+    ("Enter Full Screen", ["Vollbild ein", "Usar pantalla completa", "Activer le mode plein écran", "Attiva modalità a tutto schermo", "フルスクリーンにする", "전체 화면 시작", "Schakel schermvullende weergave in", "Włącz pełny ekran", "Usar Tela Cheia", "进入全屏幕"])
+]
+
+/// A standard item's words; from our own tables where they have it.
+fn standard(w: app.words.Words, en: str) -> str {
+    let ours = w.t(en)
+    if ours != en { return ours }
+    for l in 1..app.words.LANGUAGES.len() {
+        if app.words.LANGUAGES[l] != w.language { continue }
+        for s in STANDARD { if s.0 == en { return s.1[l - 1].clone() } }
+    }
+    ours
+}
+
+/// Help > Vulti Help, Command-?.
+pub fn help_menu<Win>(s: app.App, mut sh: ui.app.Shell<Win, app.Msg>) {
+    sh.help_menu(standard(s.words, "Help"))
+    sh.item_with(s.t("Vulti Help"), ui.MenuItem { key: "?" }, .System { msg: .HelpWindow { on: true } })
+    sh.end_menu()
+}
+
+/// Help's own window, while it is open: 640 by 760, at least 480 by 520 (VultiMacApp.swift 57 to 63).
+pub fn help_window<Win: std.Copy + std.Eq>(s: app.App, mut sh: ui.app.Shell<Win, app.Msg>, id: Win) {
+    if !s.system.about.window { return }
+    sh.window_with(id, s.t("Vulti Help"), ui.app.WindowSpec {
+        kind: .Standard { initial_size: ui.app.Size.new(640.0, 760.0), min: .Some(ui.app.Size.new(480.0, 520.0)) }
+        theme: app.look.theme(s.dark), capacity: 8192
+    })
+    sh.on_close(.System { msg: .HelpWindow { on: false } })
+    sh.on_change { info => .System { msg: .HelpSize { w: info.w } } }
+}

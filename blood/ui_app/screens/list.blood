@@ -30,6 +30,8 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             v.text_field("q", s.t("Search"), s.fields[SEARCH], ui.FieldSpec { style: st }) { move change => .Edit { at: SEARCH, change: move change } }
             say_button(s, mut v, "health", "Password health", .Link, true, c, .Health)
             mode_switch(s, mut v, c)
+            // Where the row has room: the Swift has it in the row of pills, which is not here yet.
+            if s.w >= 640.0 { app.system.help_button(s, mut v, .Vault, c) }
         }
         let over = s.over_list()
         if over > 0.0 { v.scroll("over", ui.Box { h: .Fixed { pt: over } }) { mut v =>

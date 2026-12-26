@@ -1,0 +1,151 @@
+// The browser extension, put where a browser can load it with no download, and the browsers' word of which program may
+// answer it: apple/Mac/ExtensionInstall.swift and `installManifests` (apple/Mac/BrowserService.swift 85 to 141).
+//
+//   <support>/<app>/Vulti Extension            Chrome, Edge, Brave, Arc, Vivaldi, Chromium
+//   <support>/<app>/Vulti Extension (Firefox)  the same with a manifest of Firefox's
+//
+// This app is not the real one: its host has a name of its own, and the ids that may talk to it are those of the extension
+// that is in its bundle, so that the two never answer for each other (reports/handoff/mac/APP-IDENTITY.md).
+namespace app.extension
+
+pub const FOLDER: str = "Vulti Extension"
+pub const FIREFOX_FOLDER: str = "Vulti Extension (Firefox)"
+/// The name the extension in the bundle asks for (its background.js), and the add-on's in Firefox.
+pub const HOST: str = "com.vulti.blood.host"
+pub const FIREFOX_ID: str = "vulti-blood@vulti.app"
+const FIREFOX_MIN: str = "128.0"
+
+/// A profile's folder, where its hosts are listed, and whether that is written without a profile.
+const BROWSERS: [(str, str, bool, bool); 7] = [
+    ("Google/Chrome", "Google/Chrome/NativeMessagingHosts", true, false), ("BraveSoftware/Brave-Browser", "BraveSoftware/Brave-Browser/NativeMessagingHosts", false, false)
+    ("Microsoft Edge", "Microsoft Edge/NativeMessagingHosts", false, false), ("Chromium", "Chromium/NativeMessagingHosts", false, false), ("Vivaldi", "Vivaldi/NativeMessagingHosts", false, false)
+    ("Arc/User Data", "Arc/User Data/NativeMessagingHosts", false, false), ("Firefox", "Mozilla/NativeMessagingHosts", false, true)
+]
+
+/// Every regular file under `dir` by its path there, sorted. No link is followed.
+fn contents(dir: str) -> Vec<(str, Vec<u8>)> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out: Vec<(str, Vec<u8>)> = []
+    let left: Vec<str> = [""]
+    while !left.is_empty() {
+        let at = left.pop() ?? break
+        for e in std.sys.Fs.list(if at.is_empty() { dir.clone() } else { "$dir/$at" })? {
+            let name = if at.is_empty() { e.name.clone() } else { "$at/${e.name}" }
+            if e.kind == .Dir { left.push(name) } else if e.kind == .File && e.name != ".DS_Store" { out.push((name.clone(), std.sys.Fs.read("$dir/$name")?)) }
+        }
+    }
+    std.slice.sort_by(mut out, |a, b| a.0.cmp(b.0))
+    out
+}
+
+fn same(a: [(str, Vec<u8>)], b: [(str, Vec<u8>)]) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() { if a[i].0 != b[i].0 || a[i].1 != b[i].1 { return false } }
+    true
+}
+
+/// Makes `dir` hold exactly `files`, unless it does. True: another copy was there, which a browser still runs until its
+/// reload button. The new one is whole before the old one goes.
+fn write(files: [(str, Vec<u8>)], dir: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    let there = std.sys.Fs.exists(dir)?
+    if there { if (try contents(dir)) is .Ok(had) { if same(had, files) { return false } } }
+    let cut = dir.rfind("/") ?? 0
+    let next = "${dir[0..cut]}/.${dir[std.num.min(cut + 1, dir.len())..]}.new"
+    let _ = try std.sys.Fs.remove_tree(next)
+    std.sys.Fs.make_dir_all(next)?
+    for f in files {
+        let to = "$next/${f.0}"
+        std.sys.Fs.make_dir_all(to[0..to.rfind("/") ?? 0])?
+        std.sys.Fs.write(to, f.1.clone())?
+    }
+    if there {
+        let old = "${dir[0..cut]}/.${dir[std.num.min(cut + 1, dir.len())..]}.old"
+        let _ = try std.sys.Fs.remove_tree(old)
+        std.sys.Fs.rename(dir, old)?
+        if (try std.sys.Fs.rename(next, dir)) is .Err(e) { std.sys.Fs.rename(old, dir)?; fail e }
+        let _ = try std.sys.Fs.remove_tree(old)
+    } else { std.sys.Fs.rename(next, dir)? }
+    there
+}
+
+/// Firefox's manifest: no `key`, scripts in the background in place of a worker, and the add-on's id. None: not an object.
+fn firefox(manifest: [u8]) -> Option<Vec<u8>> {
+    let d = key_shares.sjson.Doc.parse_text(manifest, key_shares.sjson.Limits {})?
+    let r = d.root()
+    if !r.is_object() { return .None }
+    let b = std.bytes.Bytes.new()
+    b.push_str("{\n  \"background\": {\"scripts\": [\"background.js\"]},\n  \"browser_specific_settings\": {\"gecko\": {\"data_collection_permissions\": {\"required\": [\"none\"]}, \"id\": \"$FIREFOX_ID\", \"strict_min_version\": \"$FIREFOX_MIN\"}}")
+    let it = r.members()
+    while it.next(r) is .Some(x) {
+        let name = x.name.own()?
+        if name == "key" || name == "background" || name == "browser_specific_settings" { continue }
+        b.push_str(",\n  ")
+        std.json.push_str(mut b, name)
+        b.push_str(": ")
+        b.push_bytes(x.value.raw())
+    }
+    b.push_str("\n}\n")
+    .Some(b.view_of().to_vec())
+}
+
+/// Chrome's id of an extension with that `key` in its manifest: the first 16 bytes of its hash, in letters from a to p.
+fn chrome_id(manifest: [u8]) -> Option<str> {
+    let d = key_shares.sjson.Doc.parse_text(manifest, key_shares.sjson.Limits {})?
+    let key = try { std.enc.base64_decode_vec(d.root().get("key")?.own()?, .Standard)? } catch { std.Malformed { .. } => return .None }
+    let h = std.crypto.sha256(key)
+    let o = std.bytes.Bytes.with_capacity(32)
+    for i in 0..16 { o.push_byte('a' + h[i] / 16); o.push_byte('a' + h[i] % 16) }
+    try { .Some(std.text.from_utf8_slice(o.view_of())?.clone()) } catch { std.Malformed { .. } => .None }
+}
+
+fn host_file(helper: str, id: str, for_firefox: bool) -> Vec<u8> {
+    let b = std.bytes.Bytes.new()
+    b.push_str("{\n  ")
+    b.push_str(if for_firefox { "\"allowed_extensions\": [\"$id\"]" } else { "\"allowed_origins\": [\"chrome-extension://$id/\"]" })
+    b.push_str(",\n  \"description\": \"Vulti\",\n  \"name\": \"$HOST\",\n  \"path\": ")
+    std.json.push_str(mut b, helper)
+    b.push_str(",\n  \"type\": \"stdio\"\n}\n")
+    b.view_of().to_vec()
+}
+
+/// Both folders, from the copy in the bundle at `from`, in the app's own folder `to`. True: an older copy was replaced.
+/// None: there is none in the bundle, or it could not be written.
+pub fn install(from: str, to: str) -> Option<bool> needs { std.sys.Fs } {
+    try {
+        let files = contents(from)?
+        let at = files.len()
+        for i in 0..files.len() { if files[i].0 == "manifest.json" { at = i } }
+        if at == files.len() { return .None }
+        let theirs = files.clone()
+        theirs[at].1 = firefox(files[at].1) ?? { return .None }
+        let a = write(files, "$to/$FOLDER")?
+        let b = write(theirs, "$to/$FIREFOX_FOLDER")?
+        .Some(a || b)
+    } catch { _ => .None }
+}
+
+/// <hosts>/com.vulti.blood.host.json for each browser that is here, in `support` (~/Library/Application Support). How many
+/// are in place. `from`: the extension in the bundle, whose id alone may talk to `helper`.
+pub fn hosts(from: str, support: str, helper: str) -> u64 needs { std.sys.Fs } {
+    let manifest = try { std.sys.Fs.read("$from/manifest.json")? } catch { _ => return 0 }
+    let id = chrome_id(manifest)
+    let n: u64 = 0
+    for (profile, place, always, for_firefox) in BROWSERS {
+        if !always && !(try { std.sys.Fs.exists("$support/$profile")? } catch { _ => false }) { continue }
+        if id.is_none() && !for_firefox { continue }
+        let who = if for_firefox { FIREFOX_ID.clone() } else { id.clone() ?? "" }
+        let file = host_file(helper, who, for_firefox)
+        let to = "$support/$place/$HOST.json"
+        let well = try {
+            let had = try std.sys.Fs.read(to)
+            let is_there = if had is .Ok(b) { b == file } else { false }
+            if !is_there {
+                std.sys.Fs.make_dir_all("$support/$place")?
+                std.sys.Fs.write("$to.new", file)?
+                std.sys.Fs.rename("$to.new", to)?
+            }
+            true
+        } catch { _ => false }
+        if well { n += 1 }
+    }
+    n
+}

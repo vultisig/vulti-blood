@@ -166,7 +166,7 @@ fn draw_sheet(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             sheet_buttons(s, mut v, "Delete", .Danger, true, c, .Delete)
         },
         .AskVault => sheet(mut v, 420.0, c) { mut v =>
-            app.look.guide(mut v, s.t("Delete vault"), "", c)
+            app.look.guide(mut v, s.t("Delete vault"), s.keeps_line(), c)
             v.scroll("rows", ui.Box { h: .Hug, max_h: rows_high(s), gap: 8.0 }) { mut v => plain(s, mut v, WORD, s.t("Type DELETE"), c) }
             sheet_buttons(s, mut v, "Delete vault", .Danger, s.can_save(), c, .DeleteVault)
         },
@@ -216,7 +216,7 @@ pub fn draw(s: App, mut v: ui.View<Msg>) {
                 app.system.draw_allowed(s, mut v, c)
             }
         } else { draw_all(s, mut v, c) }
-        app.system.draw_ssh_ask(s, mut v, c)
+        app.system.draw_over(s, mut v, c)
     }
 }
 

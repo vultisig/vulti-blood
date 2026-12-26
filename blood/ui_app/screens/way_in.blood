@@ -30,7 +30,10 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             app.look.symbol(mut v, "mark", "lock.shield.fill", 52.0, c.primary)
             app.look.say(mut v, "name", "VULTI", 26.0, ui.FACE_BOLD, c.text)
             v.describe_heading()
-            app.look.hint(mut v, "what", s.t("A private vault for passwords, files and 2FA codes"), c)
+            // Gone with its (?) once that was read (`Brand`).
+            if app.system.has_help(s, .HowItWorks) {
+                app.system.hint_help(s, mut v, "about", s.t("A private vault for passwords, files and 2FA codes"), .HowItWorks, c)
+            }
         }
         v.spacer("top", .Fixed { pt: 1.0 }, .Fill)
         if s.has_main { get_field(s, mut v, c) }
@@ -39,7 +42,11 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             say_button(s, mut v, "scan", "Scan", .Word, true, c, .Scan)
         }
         if !s.has_main { say_button(s, mut v, "add", "Add vault", .Primary, true, c, .AskCreate) }
-        else { app.look.hint(mut v, "needs", s.t(if s.main_one { "Needs your key" } else { "Needs one of your other devices" }), c) }
+        else if app.system.has_help(s, .Unlocking) {
+            app.system.hint_help(s, mut v, "needs", s.t(if s.main_one { "Needs your key" } else { "Needs one of your other devices" }), .Unlocking, c)
+        }
+        app.look.say(mut v, "version", s.system.about.version, app.look.SMALL - 1.0, ui.FACE_REGULAR, c.soft.with_alpha(0.7))
+        v.describe_name(s.words.with("Version {0}", [s.system.about.version.clone()]))
     }
 }
 
@@ -48,6 +55,7 @@ fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         let st = v.style(ui.Style { pad: ui.Insets.xy(18.0, 18.0), radius: 30.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(15.0, ui.FACE_REGULAR) })
         v.text_field("site", s.t("Site, App or File"), s.fields[GET], ui.FieldSpec { style: st }) { move change => .Edit { at: GET, change: move change } }
         v.row("do", ui.Box { w: .Hug }) { mut v => say_button(s, mut v, "b", "Get", .Primary, s.got.is_none() && !s.fields[GET].value.trim().is_empty(), c, .Get) }
+        if s.fields[GET].value.is_empty() { app.system.help_button(s, mut v, .WhileLocked, c) }
     }
 }
 

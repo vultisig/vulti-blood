@@ -38,6 +38,10 @@ pub enum Now {
     /// A setting on this Mac, on or off, by its name in `UserDefaults`; and to set it. Never a secret.
     Flag { key: str }
     SetFlag { key: str, on: bool }
+    /// "26.6 (1)", out of the bundle.
+    Version
+    /// `app.extension.install` and `hosts` with the bundle's copy. Yes: an older copy was replaced.
+    InstallExtension
     /// The app opens at login, or no more.
     OpenAtLogin { on: bool }
 }
@@ -155,6 +159,9 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
                 if ok { .Yes } else { .No }
             }
             .OpenAtLogin { .. } => .Yes
+            .Version => .No
+            // A bundle's copy may lie beside the folder, for a test.
+            .InstallExtension => if app.extension.install("$root/bundle/BrowserExtension", root) == .Some(true) { .Yes } else { .No }
             .Number { n, .. } => .Text { text: "$n" }
             .Device => .Text { text: "This device" }
             .Person => .Text { text: "A person" }

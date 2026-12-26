@@ -38,10 +38,15 @@ pub struct State {
     lapsed: bool = false
     /// The SSH agent (screens/d_ssh.blood).
     ssh: Ssh = Ssh {}
+    /// The help sheets (screens/d_help.blood).
+    help: Help = Help {}
+    /// Docs, Privacy, Terms and the version (screens/d_docs.blood); the browsers here (screens/d_browsers.blood).
+    about: About = About {}
+    browsers: Browsers = Browsers {}
 }
 
-@derive(Eq) pub enum Page { Nothing }
-@derive(Eq) pub enum Sheet { AgentAccess, AgentSite }
+@derive(Eq) pub enum Page { Help { paper: Paper } }
+@derive(Eq) pub enum Sheet { AgentAccess, AgentSite, Steps { browser: u64 } }
 /// A screen in place of the home or the list. `kind` is the name the Swift app gives it.
 @derive(Eq) pub enum Screen { Nothing }
 /// The access sheet's ticks.
@@ -62,9 +67,27 @@ pub enum Msg {
     /// To another device that asks this one to sign.
     SshAnswer { how: How }
     SshEnd { from: u8, key_id: str }
+    /// A help sheet; `got`: its (?) goes for good.
+    Help { topic: Topic }
+    HelpClose { got: bool }
+    /// The help's pages, in Settings or in their window.
+    HelpTo { paper: Paper, window: bool }
+    HelpLink { to: str, window: bool }
+    HelpTech
+    HelpBack
+    HelpAgain
+    HelpSite
+    HelpWindow { on: bool }
+    HelpSize { w: f32 }
+    /// The alert's OK.
+    ErrorSeen
+    AutofillSettings
+    /// How to add the extension to a browser, and what its steps do.
+    Steps { browser: u64 }
+    StepDo { browser: u64, folder: bool }
 }
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How } }
+pub enum Do { Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool } }
 /// Work beside the window. It has all it needs in itself, and never the app's state.
 pub enum Job {
     /// The person's yes to a helper's ask, and what the locked store has for it.
@@ -89,6 +112,22 @@ pub fn on(mut s: app.App, move m: Msg, mut _c: ui.Cmds<app.Msg>) {
         .SshLines => { s.system.ssh.copied = true; s.todo.push(.CopyPlain { text: config_lines(s) }) }
         .SshNew { two } => s.todo.push(.System { work: .SshNew { two } })
         .SshAnswer { how } => if s.system.ssh.shown.is_some() { s.todo.push(.System { work: .SshAnswer { how } }) }
+        .Help { topic } => s.system.help.open = .Some(topic)
+        .HelpClose { got } => if std.mem.replace(mut s.system.help.open, .None) is .Some(t) {
+            if got && !s.system.help.done.contains(t) { s.system.help.done.push(t); s.todo.push(.System { work: .HelpDone { topic: t } }) }
+        }
+        .HelpTo { paper, window } => { s.todo.push(.System { work: .LoadHelp }); to_paper(mut s, paper, window) }
+        .HelpLink { to, window } => follow(mut s, to, window)
+        .HelpTech => s.system.about.tech = !s.system.about.tech
+        .HelpBack => if (try s.system.about.over.pop()) is .Err(_) { s.system.about.window = false }
+        .HelpAgain => s.todo.push(.System { work: .LoadHelp })
+        .HelpSite => s.todo.push(.System { work: .Site { url: app.help.DOCS_PAGE.clone() } })
+        .HelpWindow { on } => { s.system.about.window = on; if on { s.todo.push(.System { work: .LoadHelp }) } }
+        .HelpSize { w } => if std.f32.is_finite(w) { s.system.about.wide = std.num.clamp(w, 200.0, 10000.0) }
+        .ErrorSeen => s.error = ""
+        .AutofillSettings => s.ask(.App, .AutofillSettings, .System { wanted: .Nothing })
+        .Steps { browser } => s.todo.push(.System { work: .Steps { browser } })
+        .StepDo { browser, folder } => s.todo.push(.System { work: .StepDo { browser, folder } })
         .SshEnd { from, key_id } => end_allowed(mut s) { a => a.from == from && app.ssh.hex(a.key_id) == key_id }
     }
 }
@@ -113,6 +152,13 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .SshAgent { on } => turn_agent(mut s, on)
         .SshNew { two } => new_key(mut s, two)?
         .SshAnswer { how } => answer_ssh(mut s, how)
+        .LoadHelp => load_help(mut s)
+        // `Host` opens http and https alone.
+        .Site { url } => { let _ = app.host.Host.now(.Site { url }) }
+        .Steps { browser } => open_steps(mut s, browser)
+        .StepDo { browser, folder } => step_does(s, browser, folder)
+        // Not kept: the (?) is there again after a restart.
+        .HelpDone { topic } => { let _ = app.host.Host.now(.SetFlag { key: done_key(topic), on: true }) }
     }
 }
 
@@ -135,16 +181,17 @@ pub fn filled(mut _s: app.App) { }
 /// The doors stay open, and so do the asks that wait at them.
 pub fn close(mut s: app.App) { s.system.homes = []; s.system.lapsed = true; s.system.filter = ui.TextField {}; end_all_allowed(mut s) }
 
-pub fn draw_page(_s: app.App, mut _v: ui.View<app.Msg>, _p: Page, _c: app.look.Ink) { }
-pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) { match t { .AgentAccess => draw_access(s, mut v, c), .AgentSite => draw_site(s, mut v, c) } }
+pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Help { paper } => draw_help_page(s, mut v, paper, c) } }
+pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) { match t { .AgentAccess => draw_access(s, mut v, c), .AgentSite => draw_site(s, mut v, c), .Steps { browser } => draw_steps(s, mut v, browser, c) } }
 pub fn draw_screen(_s: app.App, mut _v: ui.View<app.Msg>, _t: Screen, _c: app.look.Ink) { }
 
 /// What the group asked the system for (`App.ask`), so that the answer finds its way.
-pub enum Wanted { Nothing }
+pub enum Wanted { Nothing, SafariOn }
 
 /// The answer to it. Its bytes are this function's to wipe.
-pub fn heard(mut _s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    match move w { .Nothing => app.host.wipe(move a) }
+pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    if w is .SafariOn { s.system.browsers.safari = if a is .Yes { .Some(true) } else if a is .No { .Some(false) } else { .None } }
+    app.host.wipe(move a)
 }
 
 // What the main window gives each group (main.blood): each turn, and where the system tells something.

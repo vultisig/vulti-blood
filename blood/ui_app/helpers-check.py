@@ -24,7 +24,8 @@ app_ws = out / "ws"
 shutil.copytree(ws, app_ws, ignore=shutil.ignore_patterns(".blood", "target"), symlinks=True)
 def aside(folder, files):
     (app_ws / folder / "made_up").mkdir()
-    for f in files: f.rename(app_ws / folder / "made_up" / f.name.replace("_tests.blood", ".blood"))
+    # By number: some endings of a name make a file a test wherever it lies.
+    for n, f in enumerate(sorted(files)): f.rename(app_ws / folder / "made_up" / f"part{n}.blood")
 aside("app", list((app_ws / "app/tests").glob("*.blood")))
 aside("shell/ui_shell", list((app_ws / "shell/ui_shell").glob("peer_tests.blood")))
 

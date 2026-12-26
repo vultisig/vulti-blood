@@ -1,0 +1,233 @@
+// The parts of the help pictures: `Sketch` of apple/Shared/UI/HelpViews.swift 233 to 438. A picture is a list of marks on
+// a grid of 320 by 150; `show` puts it on the screen at any width, in the light or the dark colours. No image files.
+// Gold carries the meaning; grey is off, lost or not involved. A dotted line is linked, a solid one works together now.
+namespace app.sketch
+
+pub const WIDTH: f32 = 320.0
+pub const HEIGHT: f32 = 150.0
+
+pub enum Mark {
+    /// `border`: a line `width` wide, half of it on each side of the edge.
+    Rect { at: ui.Rect, radius: f32, fill: ui.Color, border: ui.Color, width: f32 }
+    /// `at`: its middle, or with `left` the middle of its left edge.
+    Text { x: f32, y: f32, text: str, size: f32, color: ui.Color, bold: bool, left: bool }
+    /// `dash`: a dot every so many.
+    Line { x0: f32, y0: f32, x1: f32, y1: f32, width: f32, ink: ui.Color, dash: f32 }
+    Tri { x0: f32, y0: f32, x1: f32, y1: f32, x2: f32, y2: f32, ink: ui.Color }
+    Symbol { name: str, at: ui.Rect, color: ui.Color }
+}
+
+pub struct Sketch {
+    marks: Vec<Mark>
+    gold: ui.Color, soft: ui.Color, dim: ui.Color, ink: ui.Color, muted: ui.Color, paper: ui.Color, error: ui.Color
+    decoy: ui.Color, shared: ui.Color
+}
+
+pub fn Sketch.new(c: app.look.Ink, dark: bool) -> Sketch {
+    Sketch {
+        marks: [], gold: c.primary, soft: c.container, dim: c.line, ink: c.text, muted: c.soft, paper: c.surface, error: c.error
+        decoy: ui.Color.from_rgb(if dark { 0xFF8A95 } else { 0xB3404A }, 1.0), shared: c.green
+    }
+}
+
+pub fn box(x: f32, y: f32, w: f32, h: f32) -> ui.Rect { ui.Rect { x, y, w, h } }
+fn mid_x(r: ui.Rect) -> f32 { r.x + r.w / 2.0 }
+fn mid_y(r: ui.Rect) -> f32 { r.y + r.h / 2.0 }
+fn inset(r: ui.Rect, dx: f32, dy: f32) -> ui.Rect { box(r.x + dx, r.y + dy, r.w - 2.0 * dx, r.h - 2.0 * dy) }
+
+fn Sketch.line(mut s: Sketch, points: [(f32, f32)], ink: ui.Color, width: f32) {
+    for i in 1..points.len() { s.marks.push(.Line { x0: points[i - 1].0, y0: points[i - 1].1, x1: points[i].0, y1: points[i].1, width, ink, dash: 0.0 }) }
+}
+/// A shape that bulges nowhere inwards, filled from its first point.
+fn Sketch.shape(mut s: Sketch, points: [(f32, f32)], ink: ui.Color) {
+    for i in 2..points.len() { s.marks.push(.Tri { x0: points[0].0, y0: points[0].1, x1: points[i - 1].0, y1: points[i - 1].1, x2: points[i].0, y2: points[i].1, ink }) }
+    // A hair of the same colour over each seam and round the edge: triangles side by side let what is behind them through.
+    for i in 1..points.len() { s.line([points[0], points[i], points[if i + 1 < points.len() { i + 1 } else { 0 }]], ink, 0.5) }
+}
+fn Sketch.rect(mut s: Sketch, at: ui.Rect, radius: f32, fill: ui.Color) { s.marks.push(.Rect { at, radius, fill, border: ui.Color.clear(), width: 0.0 }) }
+fn Sketch.card(mut s: Sketch, at: ui.Rect, radius: f32, fill: ui.Color, border: ui.Color, width: f32) { s.marks.push(.Rect { at, radius, fill, border, width }) }
+fn Sketch.disc(mut s: Sketch, x: f32, y: f32, r: f32, color: ui.Color) { s.rect(box(x - r, y - r, 2.0 * r, 2.0 * r), r, color) }
+fn Sketch.text(mut s: Sketch, t: str, x: f32, y: f32, size: f32, color: ui.Color, bold: bool, left: bool) { s.marks.push(.Text { x, y, text: t.clone(), size, color, bold, left }) }
+fn Sketch.symbol(mut s: Sketch, name: str, at: ui.Rect, color: ui.Color) { s.marks.push(.Symbol { name: name.clone(), at, color }) }
+
+fn Sketch.linked(mut s: Sketch, x0: f32, y0: f32, x1: f32, y1: f32) { s.marks.push(.Line { x0, y0, x1, y1, width: 2.0, ink: s.gold, dash: 8.0 }) }
+fn Sketch.together(mut s: Sketch, x0: f32, y0: f32, x1: f32, y1: f32) { s.line([(x0, y0), (x1, y1)], s.gold, 3.0) }
+/// A dotted arrow between two steps, level.
+fn Sketch.step(mut s: Sketch, x0: f32, x1: f32, y: f32) {
+    s.linked(x0, y, x1, y)
+    s.line([(x1 - 5.0, y - 5.0), (x1, y), (x1 - 5.0, y + 5.0)], s.gold, 2.0)
+}
+
+/// A Mac as wide as `w`, drawn as 110 by 80. Its screen.
+fn Sketch.mac(mut s: Sketch, x: f32, y: f32, w: f32) -> ui.Rect {
+    let k = w / 110.0
+    let screen = box(x + 7.0 * k, y + 3.0 * k, 96.0 * k, 62.0 * k)
+    s.card(screen, 7.0 * k, s.paper, s.gold, 2.5)
+    s.line([(x + 2.0 * k, y + 72.0 * k), (x + 108.0 * k, y + 72.0 * k), (x + 102.0 * k, y + 78.0 * k), (x + 8.0 * k, y + 78.0 * k), (x + 2.0 * k, y + 72.0 * k)], s.gold, 2.5)
+    screen
+}
+/// A phone, drawn as 48 by 84. Its screen.
+fn Sketch.phone_of(mut s: Sketch, x: f32, y: f32, w: f32, on: bool, fill: ui.Color) -> ui.Rect {
+    let k = w / 48.0
+    let c = if on { s.gold } else { s.dim }
+    let body = box(x + 2.0 * k, y + 2.0 * k, 44.0 * k, 80.0 * k)
+    s.card(body, 10.0 * k, fill, c, 2.5)
+    s.line([(x + 18.0 * k, y + 9.0 * k), (x + 30.0 * k, y + 9.0 * k)], c, 2.5)
+    inset(body, 6.0 * k, 14.0 * k)
+}
+fn Sketch.phone(mut s: Sketch, x: f32, y: f32, w: f32, on: bool) -> ui.Rect { s.phone_of(x, y, w, on, s.paper) }
+
+/// A key piece, 30 by 16, its left edge at `x`, its middle at `y`.
+fn Sketch.key(mut s: Sketch, x: f32, y: f32, on: bool) {
+    let c = if on { s.gold } else { s.dim }
+    s.card(box(x + 2.0, y - 6.0, 12.0, 12.0), 6.0, if on { s.soft } else { ui.Color.clear() }, c, 2.5)
+    s.line([(x + 14.0, y), (x + 27.0, y)], c, 2.5)
+    s.line([(x + 23.0, y), (x + 23.0, y + 5.0)], c, 2.5)
+    s.line([(x + 27.0, y), (x + 27.0, y + 4.0)], c, 2.5)
+}
+
+/// Vulti's mark: the shield with a keyhole, in a square.
+pub fn Sketch.shield(mut s: Sketch, x: f32, y: f32, w: f32) {
+    let k = w / 100.0
+    let edge: Vec<(f32, f32)> = [(50.0, 10.0), (84.0, 22.0), (84.0, 46.0)]
+    // The two curves down to its point, in steps short enough to look round.
+    for n in 1..11 { edge.push(curve((84.0, 46.0), (84.0, 68.0), (70.0, 84.0), (50.0, 92.0), n.to_f32() / 10.0)) }
+    for n in 1..11 { edge.push(curve((50.0, 92.0), (30.0, 84.0), (16.0, 68.0), (16.0, 46.0), n.to_f32() / 10.0)) }
+    edge.push((16.0, 22.0))
+    let at: Vec<(f32, f32)> = []
+    for p in edge { at.push((x + p.0 * k, y + p.1 * k)) }
+    s.shape(at, s.gold)
+    s.disc(x + 50.0 * k, y + 48.0 * k, 8.0 * k, s.paper)
+    s.shape([(x + 46.0 * k, y + 52.0 * k), (x + 54.0 * k, y + 52.0 * k), (x + 56.5 * k, y + 68.0 * k), (x + 43.5 * k, y + 68.0 * k)], s.paper)
+}
+fn curve(a: (f32, f32), b: (f32, f32), c: (f32, f32), d: (f32, f32), t: f32) -> (f32, f32) {
+    let u = 1.0 - t
+    let (p, q, r, z) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t)
+    (p * a.0 + q * b.0 + r * c.0 + z * d.0, p * a.1 + q * b.1 + r * c.1 + z * d.1)
+}
+
+/// A small QR code, `size` square: a sign for one, which holds nothing.
+fn Sketch.qr(mut s: Sketch, x: f32, y: f32, size: f32) {
+    let k = size / 46.0
+    for (a, b) in [(0.0f32, 0.0f32), (32.0, 0.0), (0.0, 32.0)] {
+        s.rect(box(x + a * k, y + b * k, 14.0 * k, 14.0 * k), 2.0 * k, s.gold)
+        s.rect(box(x + (a + 4.0) * k, y + (b + 4.0) * k, 6.0 * k, 6.0 * k), 0.0, s.paper)
+    }
+    for (a, b, w, h) in [(19.0f32, 2.0f32, 6.0f32, 6.0f32), (19.0, 13.0, 9.0, 6.0), (32.0, 20.0, 6.0, 9.0), (20.0, 25.0, 6.0, 6.0), (40.0, 34.0, 6.0, 12.0), (20.0, 38.0, 12.0, 6.0)] {
+        s.rect(box(x + a * k, y + b * k, w * k, h * k), 0.0, s.gold)
+    }
+}
+
+/// A text field. `prompt`: what it says is greyed.
+fn Sketch.field(mut s: Sketch, at: ui.Rect, value: str, icon: str, prompt: bool) {
+    s.card(at, at.h / 2.0, s.paper, s.gold, 2.0)
+    s.symbol(icon, box(at.x + 12.0, mid_y(at) - 6.0, 12.0, 12.0), s.muted)
+    s.text(value, at.x + 29.0, mid_y(at), 11.0, if prompt { s.muted } else { s.ink }, false, true)
+}
+
+/// The owner check on a soft disc.
+fn Sketch.check(mut s: Sketch, x: f32, y: f32, r: f32, sign: str) {
+    s.disc(x, y, r, s.soft)
+    s.symbol(sign, box(x - r * 0.62, y - r * 0.62, r * 1.24, r * 1.24), s.gold)
+}
+fn Sketch.touch(mut s: Sketch, x: f32, y: f32, r: f32) { s.check(x, y, r, "touchid") }
+
+/// Rows of a list: a short bar over a longer grey one each; `tagged` ones have a tag.
+fn Sketch.rows(mut s: Sketch, at: ui.Rect, count: u64, tagged: [u64], tag: str, tint: ui.Color) {
+    let h = at.h / count.to_f32()
+    for i in 0..count {
+        let y = at.y + i.to_f32() * h + h / 2.0
+        s.rect(box(at.x, y - 5.0, at.w * 0.42, 4.0), 2.0, s.ink.with_alpha(0.7))
+        s.rect(box(at.x, y + 2.0, at.w * 0.6, 3.0), 1.5, s.dim)
+        for t in tagged {
+            if t != i { continue }
+            let w: f32 = if tag.char_count() > 5 { 34.0 } else { 30.0 }
+            s.rect(box(at.right() - w, y - 6.0, w, 12.0), 6.0, tint.with_alpha(0.18))
+            s.text(tag, at.right() - w / 2.0, y, 7.5, tint, true, false)
+        }
+        if i + 1 < count { let z = at.y + (i + 1).to_f32() * h; s.line([(at.x, z), (at.right(), z)], s.dim, 0.75) }
+    }
+}
+
+/// A switch, 38 by 20.
+fn Sketch.toggle(mut s: Sketch, x: f32, y: f32, on: bool) {
+    s.rect(box(x, y, 38.0, 20.0), 10.0, if on { s.gold } else { s.dim.with_alpha(0.6) })
+    s.disc(if on { x + 28.0 } else { x + 10.0 }, y + 10.0, 8.0, s.paper)
+}
+
+/// Small grey words under the steps.
+fn Sketch.labels(mut s: Sketch, all: [(str, f32)], y: f32) { for l in all { s.text(l.0, l.1, y, 10.5, s.muted, false, false) } }
+
+// ---------------------------------------------------------- on the screen
+
+/// What a layer has under what: rectangles, then texts, then lines and shapes, then symbols.
+fn rank(m: Mark) -> u8 { match m { .Rect { .. } => 0, .Text { .. } => 1, .Tri { .. } => 2, .Line { .. } => 3, .Symbol { .. } => 4 } }
+
+/// The marks in layers, each drawn over the last: where one would lie under what came before it, a new one begins.
+fn layers(all: [Mark]) -> Vec<(u64, u64)> {
+    let out: Vec<(u64, u64)> = []
+    let (from, high) = (0u64, 0u8)
+    for i in 0..all.len() {
+        let r = rank(all[i])
+        if r < high || (r == 4 && high == 4) { out.push((from, i)); from = i }
+        high = r
+    }
+    if from < all.len() { out.push((from, all.len())) }
+    out
+}
+
+/// The picture, `wide` points wide. A screen reader has nothing of it: the words beside it say the same.
+pub fn show<Msg>(mut v: ui.View<Msg>, key: str, s: Sketch, w: f32, h: f32, wide: f32) {
+    let k = wide / w
+    let size = ui.Size { w: wide, h: h * k }
+    v.stack(key, ui.Box.fixed(size.w, size.h)) { mut v =>
+        let n: u64 = 0
+        for (from, to) in layers(s.marks) {
+            n += 1
+            v.stack_ix(n, ui.Box.fixed(size.w, size.h)) { mut v =>
+                v.decorative()
+                for m in s.marks[from..to] {
+                    match m {
+                        .Rect { at, radius, fill, border, width } => {
+                            let e = width / 2.0
+                            let _ = v.paint_rect(ui.PaintRect { at: ui.Rect { x: (at.x - e) * k, y: (at.y - e) * k, w: (at.w + width) * k, h: (at.h + width) * k }, fill, radius: if radius > 0.0 { (radius + e) * k } else { 0.0 }, border_w: width * k, border_color: border })
+                        }
+                        .Text { x, y, text, size, color, bold, left } => {
+                            let font = ui.Font.sized(size * k, if bold { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR })
+                            let room: f32 = 200.0
+                            let at = ui.Rect { x: (if left { x } else { x - room / 2.0 }) * k, y: (y - size) * k, w: room * k, h: 2.0 * size * k }
+                            let _ = v.paint_text(text, ui.PaintText { at, color, font, pin_x: if left { .Start } else { .Center }, pin_y: .Center })
+                        }
+                        _ => ()
+                    }
+                }
+                let drawn = false
+                for m in s.marks[from..to] { if rank(m) == 2 || rank(m) == 3 { drawn = true } }
+                if drawn { v.canvas_static("lines", size) { mut g => strokes(mut g, s.marks[from..to], k) } }
+                for m in s.marks[from..to] {
+                    if m is .Symbol { name, at, color } {
+                        let side = std.num.min(at.w, at.h) * k
+                        v.col("symbol", ui.Box { w: .Fixed { pt: size.w }, h: .Fixed { pt: size.h }, pad: ui.Insets { left: (mid_x(at) * k) - side / 2.0, top: (mid_y(at) * k) - side / 2.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+                            v.system_symbol("s", name, side, side * 0.86, 0u8, ui.IconTint.Color { color })
+                            v.decorative()
+                        }
+                    }
+                }
+            }
+        }
+    }
+    v.decorative()
+}
+
+fn strokes(mut g: ui.canvas.Ctx, all: [Mark], k: f32) {
+    for m in all {
+        match m {
+            .Line { x0, y0, x1, y1, width, ink, dash } => {
+                let st = ui.canvas.StrokeStyle { width: width * k, ink, caps: ui.CAP_ROUND | (if dash > 0.0 { ui.CAP_DASH } else { 0 }), dash_period: dash * k, dash_duty: if dash > 0.0 { 0.25 } else { 1.0 }, ..ui.canvas.StrokeStyle.plain(ink) }
+                g.line(ui.canvas.Pt.new(x0 * k, y0 * k), ui.canvas.Pt.new(x1 * k, y1 * k), st)
+            }
+            .Tri { x0, y0, x1, y1, x2, y2, ink } => g.tri_solid(ui.canvas.Pt.new(x0 * k, y0 * k), ui.canvas.Pt.new(x1 * k, y1 * k), ui.canvas.Pt.new(x2 * k, y2 * k), ink, 0)
+            _ => ()
+        }
+    }
+}

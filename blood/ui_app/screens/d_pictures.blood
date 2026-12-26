@@ -1,0 +1,323 @@
+// The pictures of the help sheets: `Draw` of apple/Shared/UI/HelpViews.swift 442 to 762, in its order and with its
+// numbers, on the grid of 320 by 150.
+namespace app.sketch
+
+const TOUCH: str = "Touch ID"
+
+@derive(Copy, Eq) pub enum Picture { ThreeDevices, TwoOfThree, QuickUnlock, UnlockSteps, LinkedOpen, GetLocked, AddLocked, AutofillSwitch, FillField, ChromeAdd, ChromeFill, ChromeSave, ExportToApp, CsvImport, LostDevice, BringIn, OldRevoked, DecoyRows, DecoyOpens, DecoyGet, SharedRows, ShareLimits, ShareScan }
+
+pub fn Picture.drawn(p: Picture, w: app.words.Words, c: app.look.Ink, dark: bool) -> Sketch {
+    let s = Sketch.new(c, dark)
+    match p {
+        .ThreeDevices => three_devices(mut s, w)
+        .TwoOfThree => two_of_three(mut s, w)
+        .QuickUnlock => quick_unlock(mut s, w)
+        .UnlockSteps => unlock_steps(mut s, w)
+        .LinkedOpen => linked_open(mut s, w)
+        .GetLocked => get_locked(mut s, w)
+        .AddLocked => add_locked(mut s, w)
+        .AutofillSwitch => autofill_switch(mut s, w)
+        .FillField => fill_field(mut s, w)
+        .ChromeAdd => chrome_add(mut s, w)
+        .ChromeFill => chrome_fill(mut s, w)
+        .ChromeSave => chrome_save(mut s, w)
+        .ExportToApp => export_to_app(mut s, w)
+        .CsvImport => csv_import(mut s, w)
+        .LostDevice => lost_device(mut s, w)
+        .BringIn => bring_in(mut s, w)
+        .OldRevoked => old_revoked(mut s, w)
+        .DecoyRows => decoy_rows(mut s, w)
+        .DecoyOpens => decoy_opens(mut s, w)
+        .DecoyGet => decoy_get(mut s, w)
+        .SharedRows => shared_rows(mut s, w)
+        .ShareLimits => share_limits(mut s, w)
+        .ShareScan => share_scan(mut s, w)
+    }
+    s
+}
+
+// 1. How Vulti works
+
+fn three_devices(mut s: Sketch, _w: app.words.Words) {
+    s.linked(84.0, 96.0, 120.0, 80.0)
+    s.linked(236.0, 96.0, 200.0, 80.0)
+    let _ = s.mac(105.0, 14.0, 110.0)
+    let _ = s.phone(34.0, 56.0, 48.0, true)
+    let _ = s.phone(238.0, 56.0, 48.0, true)
+    s.key(145.0, 46.0, true)
+    s.key(43.0, 102.0, true)
+    s.key(247.0, 102.0, true)
+}
+
+fn two_of_three(mut s: Sketch, _w: app.words.Words) {
+    s.together(84.0, 88.0, 112.0, 66.0)
+    let _ = s.mac(105.0, 14.0, 110.0)
+    let _ = s.phone(34.0, 56.0, 48.0, true)
+    let _ = s.phone(238.0, 56.0, 48.0, false)
+    s.key(145.0, 46.0, true)
+    s.key(43.0, 102.0, true)
+    s.key(247.0, 102.0, false)
+    s.disc(104.0, 116.0, 15.0, s.soft)
+    s.symbol("lock.open.fill", box(94.0, 106.0, 20.0, 20.0), s.gold)
+    s.symbol("lock.fill", box(292.0, 118.0, 16.0, 18.0), s.dim)
+}
+
+/// The Mac shows its code, a phone scans it, its owner's check, open.
+fn quick_unlock(mut s: Sketch, w: app.words.Words) {
+    let screen = s.mac(10.0, 26.0, 118.0)
+    s.qr(mid_x(screen) - 21.0, mid_y(screen) - 21.0, 42.0)
+    s.step(132.0, 154.0, 66.0)
+    let p = s.phone(160.0, 22.0, 50.0, true)
+    let a = inset(p, 2.0, 8.0)
+    for (x, y, dx, dy) in [(a.x, a.y, 1.0f32, 1.0f32), (a.right(), a.y, -1.0, 1.0), (a.right(), a.bottom(), -1.0, -1.0), (a.x, a.bottom(), 1.0, -1.0)] {
+        s.line([(x, y + 7.0 * dy), (x, y), (x + 7.0 * dx, y)], s.gold, 2.0)
+    }
+    s.line([(a.x + 3.0, mid_y(a)), (a.right() - 3.0, mid_y(a))], s.gold, 2.5)
+    s.step(216.0, 236.0, 66.0)
+    // The phone checks its owner, whichever device this sheet is on.
+    s.check(264.0, 66.0, 22.0, "faceid")
+    s.disc(296.0, 98.0, 12.0, s.gold)
+    s.symbol("lock.open.fill", box(289.0, 91.0, 14.0, 14.0), s.paper)
+    s.labels([(w.t("One shows"), 69.0), (w.t("Other scans"), 185.0), ("Face ID", 264.0)], 134.0)
+}
+
+// 2. Unlocking
+
+fn unlock_steps(mut s: Sketch, w: app.words.Words) {
+    s.field(box(12.0, 56.0, 108.0, 30.0), "••••••••", "key", false)
+    s.step(126.0, 148.0, 71.0)
+    s.touch(178.0, 71.0, 24.0)
+    s.step(208.0, 230.0, 71.0)
+    s.rect(box(238.0, 36.0, 70.0, 70.0), 10.0, s.paper)
+    s.qr(250.0, 48.0, 46.0)
+    s.labels([(w.t("Vault name"), 66.0), (TOUCH.clone(), 178.0), (w.t("Code"), 273.0)], 128.0)
+}
+
+fn linked_open(mut s: Sketch, w: app.words.Words) {
+    s.together(156.0, 70.0, 204.0, 70.0)
+    let m = s.mac(30.0, 20.0, 124.0)
+    s.rows(inset(m, 12.0, 10.0), 3, [], "", s.dim)
+    let p = s.phone(214.0, 20.0, 52.0, true)
+    s.rows(inset(p, 1.0, 4.0), 3, [], "", s.dim)
+    s.rect(box(128.0, 124.0, 64.0, 18.0), 9.0, s.paper)
+    s.disc(139.0, 133.0, 3.5, ui.Color.from_rgb(0x34C759, 1.0))
+    s.text(w.t("Linked"), 147.0, 133.0, 10.0, s.ink, false, true)
+}
+
+// 3. While locked
+
+fn get_locked(mut s: Sketch, w: app.words.Words) {
+    s.field(box(12.0, 56.0, 104.0, 30.0), "northbank", "magnifyingglass", false)
+    s.step(122.0, 144.0, 71.0)
+    s.touch(174.0, 71.0, 24.0)
+    s.step(202.0, 220.0, 71.0)
+    s.card(box(226.0, 38.0, 88.0, 66.0), 10.0, s.paper, s.gold, 2.0)
+    s.text("northbank.com.au", 234.0, 52.0, 8.0, s.gold, true, true)
+    s.text("aj@mail", 234.0, 70.0, 9.5, s.ink, false, true)
+    for i in 0..6 { s.disc(237.0 + i.to_f32() * 8.0, 88.0, 2.5, s.gold) }
+    s.labels([(w.t("Get"), 64.0), (TOUCH.clone(), 174.0), (w.t("Found"), 270.0)], 128.0)
+}
+
+fn add_locked(mut s: Sketch, w: app.words.Words) {
+    s.disc(56.0, 70.0, 24.0, s.gold)
+    s.symbol("plus", box(44.0, 58.0, 24.0, 24.0), s.paper)
+    s.step(90.0, 126.0, 70.0)
+    s.disc(160.0, 70.0, 24.0, s.soft)
+    s.symbol("clock", box(146.0, 56.0, 28.0, 28.0), s.gold)
+    s.step(194.0, 230.0, 70.0)
+    s.shield(236.0, 38.0, 64.0)
+    s.labels([(w.t("Add"), 56.0), (w.t("Waits, safe"), 160.0), (w.t("Next unlock"), 268.0)], 124.0)
+}
+
+// 4. Filling in browsers
+
+fn autofill_switch(mut s: Sketch, w: app.words.Words) {
+    s.rect(box(30.0, 18.0, 260.0, 114.0), 14.0, s.paper)
+    s.text(w.t("AUTOFILL FROM"), 48.0, 38.0, 10.0, s.muted, true, true)
+    s.rect(box(48.0, 54.0, 22.0, 22.0), 6.0, s.dim.with_alpha(0.7))
+    s.rect(box(80.0, 61.0, 70.0, 8.0), 4.0, s.dim.with_alpha(0.7))
+    s.toggle(232.0, 55.0, false)
+    s.line([(48.0, 88.0), (270.0, 88.0)], s.dim, 1.0)
+    s.shield(44.0, 95.0, 30.0)
+    s.text("Vulti", 80.0, 110.0, 14.0, s.ink, true, true)
+    s.toggle(232.0, 100.0, true)
+}
+
+fn fill_field(mut s: Sketch, w: app.words.Words) {
+    s.card(box(14.0, 38.0, 104.0, 26.0), 7.0, s.paper, s.gold, 2.0)
+    s.text(w.t("Username"), 24.0, 51.0, 11.0, s.muted, false, true)
+    s.card(box(14.0, 70.0, 104.0, 34.0), 9.0, s.paper, s.gold, 1.5)
+    s.shield(20.0, 74.0, 26.0)
+    s.text("Vulti", 50.0, 87.0, 12.0, s.ink, true, true)
+    s.step(126.0, 148.0, 76.0)
+    s.touch(178.0, 76.0, 26.0)
+    s.step(210.0, 228.0, 76.0)
+    s.card(box(234.0, 50.0, 76.0, 22.0), 6.0, s.paper, s.gold, 2.0)
+    s.text("aj@mail", 242.0, 61.0, 10.0, s.ink, false, true)
+    s.card(box(234.0, 80.0, 76.0, 22.0), 6.0, s.paper, s.gold, 2.0)
+    for i in 0..5 { s.disc(246.0 + i.to_f32() * 10.0, 91.0, 3.0, s.gold) }
+    s.labels([(w.t("Tap the field"), 66.0), (TOUCH.clone(), 178.0), (w.t("Filled"), 272.0)], 130.0)
+}
+
+// 4b. Vulti in Chrome
+
+/// A browser's window with `host` in its address bar; the page's place.
+fn browser(mut s: Sketch, r: ui.Rect, host: str) -> ui.Rect {
+    s.card(r, 10.0, s.paper, s.dim, 2.0)
+    for i in 0..3 { s.disc(r.x + 12.0 + i.to_f32() * 9.0, r.y + 12.0, 2.6, s.dim) }
+    s.rect(box(r.x + 42.0, r.y + 5.0, r.w - 82.0, 15.0), 7.5, s.dim.with_alpha(0.35))
+    s.text(host, r.x + 52.0, r.y + 12.5, 9.5, s.muted, false, true)
+    s.shield(r.right() - 32.0, r.y + 3.0, 19.0)
+    s.card(box(r.right() - 35.0, r.y + 1.0, 25.0, 23.0), 6.0, ui.Color.clear(), s.gold, 1.5)
+    s.line([(r.x, r.y + 26.0), (r.right(), r.y + 26.0)], s.dim, 1.0)
+    box(r.x, r.y + 26.0, r.w, r.h - 26.0)
+}
+
+fn chrome_add(mut s: Sketch, _w: app.words.Words) {
+    let p = browser(mut s, box(40.0, 18.0, 240.0, 106.0), "chrome://extensions")
+    s.card(box(p.x + 20.0, p.y + 18.0, 200.0, 40.0), 9.0, s.paper, s.gold, 2.0)
+    s.shield(p.x + 30.0, p.y + 24.0, 28.0)
+    s.text("Vulti", p.x + 66.0, p.y + 38.0, 13.0, s.ink, true, true)
+    s.toggle(p.x + 176.0, p.y + 27.0, true)
+}
+
+fn chrome_fill(mut s: Sketch, w: app.words.Words) {
+    let p = browser(mut s, box(10.0, 22.0, 150.0, 96.0), "bank.com")
+    s.card(box(p.x + 16.0, p.y + 12.0, 118.0, 18.0), 5.0, s.paper, s.gold, 1.5)
+    s.text("aj@mail", p.x + 24.0, p.y + 21.0, 9.5, s.ink, false, true)
+    s.card(box(p.x + 16.0, p.y + 38.0, 118.0, 18.0), 5.0, s.paper, s.gold, 1.5)
+    for i in 0..6 { s.disc(p.x + 28.0 + i.to_f32() * 9.0, p.y + 47.0, 2.6, s.gold) }
+    s.step(168.0, 196.0, 70.0)
+    s.touch(228.0, 70.0, 26.0)
+    s.text("⌘⇧L", 182.0, 56.0, 10.0, s.gold, true, false)
+    s.labels([(w.t("Click or ⌘⇧L"), 85.0), (TOUCH.clone(), 228.0)], 136.0)
+}
+
+fn chrome_save(mut s: Sketch, w: app.words.Words) {
+    let p = browser(mut s, box(30.0, 18.0, 260.0, 110.0), "bank.com")
+    let o = box(p.right() - 150.0, p.y + 6.0, 140.0, 70.0)
+    s.card(o, 9.0, s.paper, s.gold, 2.0)
+    s.text(w.t("Save this login?"), o.x + 12.0, o.y + 16.0, 10.5, s.ink, true, true)
+    s.text("aj@mail", o.x + 12.0, o.y + 34.0, 10.0, s.muted, false, true)
+    s.rect(box(o.right() - 56.0, o.y + 44.0, 46.0, 18.0), 6.0, s.gold)
+    s.text(w.t("Save"), o.right() - 33.0, o.y + 53.0, 10.0, s.paper, true, false)
+    s.rect(box(p.x + 16.0, p.y + 20.0, 70.0, 14.0), 4.0, s.dim.with_alpha(0.5))
+    s.rect(box(p.x + 16.0, p.y + 42.0, 70.0, 14.0), 4.0, s.dim.with_alpha(0.5))
+}
+
+// 5. Bringing passwords in
+
+fn export_to_app(mut s: Sketch, w: app.words.Words) {
+    s.card(box(40.0, 34.0, 64.0, 64.0), 16.0, s.paper, s.dim, 2.0)
+    s.symbol("key.fill", box(56.0, 50.0, 32.0, 32.0), s.muted)
+    s.step(116.0, 204.0, 66.0)
+    s.text(w.t("Export to app"), 160.0, 52.0, 10.5, s.gold, true, false)
+    s.shield(212.0, 30.0, 72.0)
+    s.labels([(w.t("Passwords"), 72.0), ("Vulti", 248.0)], 124.0)
+}
+
+fn csv_import(mut s: Sketch, w: app.words.Words) {
+    // A sheet of paper with a corner cut, 52 by 64.
+    let sheet: Vec<(f32, f32)> = [(42.0, 34.0), (74.0, 34.0), (88.0, 48.0), (88.0, 92.0), (86.2, 96.2), (82.0, 98.0), (42.0, 98.0), (37.8, 96.2), (36.0, 92.0), (36.0, 40.0), (37.8, 35.8), (42.0, 34.0)]
+    s.shape(sheet, s.paper)
+    s.line(sheet, s.gold, 2.0)
+    s.text("CSV", 62.0, 72.0, 12.0, s.gold, true, false)
+    s.step(98.0, 126.0, 66.0)
+    s.shield(130.0, 34.0, 64.0)
+    s.step(202.0, 230.0, 66.0)
+    s.disc(264.0, 66.0, 26.0, s.soft)
+    s.symbol("trash", box(250.0, 52.0, 28.0, 28.0), s.gold)
+    s.labels([(w.t("Export file"), 62.0), (w.t("Import"), 162.0), (w.t("Delete it"), 264.0)], 124.0)
+}
+
+// 6. Replacing a device
+
+fn lost_device(mut s: Sketch, _w: app.words.Words) {
+    let _ = s.mac(44.0, 30.0, 100.0)
+    let _ = s.phone(160.0, 40.0, 44.0, true)
+    let _ = s.phone(236.0, 40.0, 44.0, false)
+    s.disc(258.0, 78.0, 13.0, s.error.with_alpha(0.15))
+    s.symbol("xmark", box(251.0, 71.0, 14.0, 14.0), s.error)
+    s.text("?", 290.0, 38.0, 22.0, s.muted, true, false)
+}
+
+fn bring_in(mut s: Sketch, _w: app.words.Words) {
+    s.together(134.0, 74.0, 150.0, 74.0)
+    let _ = s.mac(18.0, 32.0, 112.0)
+    let _ = s.phone(154.0, 32.0, 46.0, true)
+    s.key(58.0, 62.0, true)
+    s.key(162.0, 76.0, true)
+    s.step(208.0, 236.0, 74.0)
+    let _ = s.phone_of(244.0, 32.0, 46.0, true, s.soft)
+    s.key(252.0, 76.0, true)
+    // Not looked up: the Swift has it in English in every language.
+    s.text("new", 267.0, 126.0, 10.5, s.gold, true, false)
+}
+
+fn old_revoked(mut s: Sketch, w: app.words.Words) {
+    let _ = s.phone(60.0, 30.0, 50.0, false)
+    s.key(70.0, 76.0, false)
+    s.line([(86.0, 68.0), (92.0, 85.0)], s.error, 2.5)
+    s.step(126.0, 176.0, 74.0)
+    s.symbol("lock.fill", box(192.0, 52.0, 40.0, 44.0), s.gold)
+    s.labels([(w.t("Old device"), 85.0), (w.t("Locked out"), 212.0)], 134.0)
+}
+
+// 7. The decoy vault
+
+fn decoy_rows(mut s: Sketch, w: app.words.Words) {
+    s.rect(box(50.0, 18.0, 220.0, 114.0), 14.0, s.paper)
+    s.rows(box(66.0, 28.0, 188.0, 94.0), 4, [1, 3], w.t("decoy"), s.decoy)
+}
+
+fn decoy_opens(mut s: Sketch, w: app.words.Words) {
+    s.field(box(12.0, 56.0, 120.0, 30.0), w.t("Other name"), "key", true)
+    s.step(140.0, 164.0, 71.0)
+    let p = s.phone(176.0, 20.0, 56.0, true)
+    s.rows(inset(p, 1.0, 4.0), 3, [], "", s.dim)
+    s.text(w.t("looks real"), 272.0, 71.0, 10.5, s.muted, false, false)
+}
+
+/// Get held while locked: only what the decoy shows.
+fn decoy_get(mut s: Sketch, w: app.words.Words) {
+    s.rect(box(24.0, 52.0, 72.0, 38.0), 19.0, s.gold)
+    s.text(w.t("Get"), 60.0, 71.0, 13.0, s.paper, true, false)
+    s.text(w.t("hold"), 116.0, 71.0, 11.0, s.gold, true, false)
+    s.step(134.0, 158.0, 71.0)
+    s.rect(box(168.0, 28.0, 136.0, 86.0), 12.0, s.paper)
+    s.rows(box(180.0, 38.0, 112.0, 66.0), 2, [0, 1], w.t("decoy"), s.decoy)
+}
+
+// 8. Sharing
+
+fn shared_rows(mut s: Sketch, w: app.words.Words) {
+    s.rect(box(50.0, 18.0, 220.0, 114.0), 14.0, s.paper)
+    s.rows(box(66.0, 28.0, 188.0, 94.0), 4, [0, 2], w.t("shared"), s.shared)
+}
+
+/// Look up, update and add: yes. Unlock and the rest of the vault: no.
+fn share_limits(mut s: Sketch, w: app.words.Words) {
+    for (x, name) in [(40.0f32, "magnifyingglass"), (100.0, "pencil"), (160.0, "plus")] {
+        s.disc(x, 62.0, 22.0, s.soft)
+        s.symbol(name, box(x - 11.0, 51.0, 22.0, 22.0), s.gold)
+    }
+    for (x, name) in [(224.0f32, "lock.open"), (284.0, "eye")] {
+        s.disc(x, 62.0, 22.0, s.dim.with_alpha(0.35))
+        s.symbol(name, box(x - 11.0, 51.0, 22.0, 22.0), s.dim)
+        s.line([(x - 15.0, 77.0), (x + 15.0, 47.0)], s.error, 2.5)
+    }
+    s.labels([(w.t("Look up"), 40.0), (w.t("Update"), 100.0), (w.t("Add"), 160.0), (w.t("Unlock"), 224.0), (w.t("The rest"), 284.0)], 112.0)
+}
+
+/// Show share code; they scan it; shared.
+fn share_scan(mut s: Sketch, w: app.words.Words) {
+    s.rect(box(22.0, 30.0, 72.0, 72.0), 12.0, s.paper)
+    s.qr(35.0, 43.0, 46.0)
+    s.step(104.0, 130.0, 66.0)
+    let p = s.phone(138.0, 20.0, 50.0, true)
+    s.symbol("qrcode.viewfinder", inset(p, 3.0, 12.0), s.gold)
+    s.step(198.0, 224.0, 66.0)
+    s.disc(262.0, 66.0, 24.0, s.gold)
+    s.symbol("checkmark", box(250.0, 54.0, 24.0, 24.0), s.paper)
+    s.labels([(w.t("Show share code"), 58.0), (w.t("They scan"), 163.0), (w.t("Shared"), 262.0)], 134.0)
+}

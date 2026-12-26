@@ -104,6 +104,15 @@ a key that was not saved stays~app/screens/d_ssh.blood~s/if m.here { s.system.ss
 a deleted item's key stays~app/screens/d_ssh.blood~s/if blob is .Some(b) { s.system.ssh.drop.push(b.clone()) }//~a key made on this Mac goes
 another device's key is offered~app/core/ssh.blood~s/if !two \&\& signer != device_signer(me) { continue }//~a key made on this Mac goes
 ssh's length is read little end first~app/screens/d_sockets.blood~s/if from != .Ssh { return 4 + std/if true { return 4 + std/~SSH agent's socket
+Esc takes the help's (?) away too~app/groups/system.blood~s/if got \&\& !s.system.help.done/if !s.system.help.done/~a help sheet at every size
+a help sheet comes at every start~app/screens/d_help.blood~s/if s.system.help.seen.contains(t) { return }//~the two sheets that show themselves
+a page's link opens anything~app/core/help.blood~s/if to.starts_with("https:\/\/") { .Site/if true { .Site/~a line's bold
+help that is half there is shown~app/core/help.blood~s/id: t.get("id")?.own()?, group: t.get("group")?.own()?, title: t.get("title")?.own()?/id: t.get("id")?.own()?, group: t.get("group")?.own()?, title: ""/~help.json is read whole
+the extension's folder keeps what was added~app/core/extension.blood~s/if same(had, files) { return false }/if had.len() >= files.len() { return false }/~the extension's two copies
+Firefox gets Chrome's manifest~app/core/extension.blood~s/if name == "key" || name == "background"/if name == "background"/~the extension's two copies
+another extension may talk to the helper~app/core/extension.blood~s/o.push_byte('a' + h\[i\] \/ 16)/o.push_byte('b' + h[i] \/ 17)/~the extension's two copies
+the switch says on when macOS refused~app/screens/d_ssh.blood~s/on }).yes() { return }/on }).yes() { }/~the menu bar has Vulti
+an error is not said~app/screens/d_help.blood~s/^    draw_error(s, mut v, c)$//~what went wrong is one alert
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

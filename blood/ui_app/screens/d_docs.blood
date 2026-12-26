@@ -1,0 +1,254 @@
+// Docs, Privacy and Terms, drawn here: `HelpDocsView`, `HelpTopicView`, `HelpPageView`, `HelpBlocks` and `HelpText` of
+// apple/Shared/UI/HelpViews.swift 908 to 1138; Settings, About (893 to 907); and the help window (VultiMacApp.swift 57 to 63).
+// The site's screenshots are not here yet: a page has no room for one that could not be fetched, in the Swift too.
+namespace app.system
+
+/// A page of the help, in Settings or in the window.
+@derive(Eq) pub enum Paper { Docs, Subject { id: str }, Privacy, Terms }
+
+pub struct About {
+    /// "26.6 (1)", or "? (?)" outside a bundle.
+    version: str = "? (?)"
+    doc: Option<app.help.Doc> = .None
+    failed: bool = false
+    /// "How it works" is open.
+    tech: bool = false
+    /// The help window, and the pages one over the other in it, Docs under them.
+    window: bool = false
+    wide: f32 = 640.0
+    over: Vec<Paper> = []
+}
+
+/// `HelpStore.load`: the kept copy at once, and a newer one when it comes.
+fn load_help(mut s: app.App) needs { app.device.Disk } {
+    if s.system.about.doc.is_none() { s.system.about.doc = app.help.kept() }
+    s.system.about.failed = false
+    // STAND-IN: nothing fetches it yet (a job of the shell's); what comes goes to `help_came`.
+    help_came(mut s, [])
+}
+
+/// The file, or nothing. One that does not read leaves the copy there is.
+fn help_came(mut s: app.App, bytes: [u8]) needs { app.device.Disk } {
+    if app.help.read(bytes) is .Some(d) { s.system.about.doc = .Some(d); s.system.about.failed = false; app.help.keep(bytes) }
+    else if s.system.about.doc.is_none() { s.system.about.failed = true }
+}
+
+/// `window`: the page is the help window's.
+fn to_paper(mut s: app.App, move p: Paper, window: bool) {
+    s.system.about.tech = false
+    if window { s.system.about.over.push(move p) } else { s.path.push(.System { page: .Help { paper: move p } }) }
+}
+
+fn follow(mut s: app.App, to: str, window: bool) {
+    let d = s.system.about.doc ?? { return }
+    let p: Paper = match app.help.target(d, to) {
+        .Subject { id } => .Subject { id }
+        .Privacy => .Privacy
+        .Terms => .Terms
+        .Site { url } => { s.todo.push(.System { work: .Site { url } }); return }
+        .Nowhere => return
+    }
+    to_paper(mut s, move p, window)
+}
+
+// ---------------------------------------------------------------- the text
+
+/// A word, or a part of one: what stands before it without a space belongs to it.
+struct Bit { text: str, look: app.help.Look, to: str, glued: bool }
+
+fn bits(line: str) -> Vec<Bit> {
+    let out: Vec<Bit> = []
+    let open = false
+    for r in app.help.runs(line) {
+        let parts = r.text.split(" ")
+        for i in 0..parts.len() {
+            if i > 0 { open = false }
+            if parts[i].is_empty() { continue }
+            out.push(Bit { text: parts[i].clone(), look: r.look, to: r.to.clone(), glued: open })
+            open = true
+        }
+    }
+    out
+}
+
+fn face(l: app.help.Look, bold: bool) -> u8 { match l { .Code => ui.FACE_MONO, .Bold => ui.FACE_SEMIBOLD, _ => if bold { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR } } }
+
+/// The lines a text makes in `room` points: each a list of stretches that look the same, with the space before it.
+fn lines(mut v: ui.View<app.Msg>, line: str, pt: f32, bold: bool, room: f32) -> Vec<Vec<(f32, str, app.help.Look, str)>> {
+    let all = bits(line)
+    let space = v.measure_text(" ", app.look.font(pt, if bold { ui.FACE_SEMIBOLD } else { ui.FACE_REGULAR }))
+    let out: Vec<Vec<(f32, str, app.help.Look, str)>> = [[]]
+    let (x, i): (f32, u64) = (0.0, 0)
+    while i < all.len() {
+        // A word to its end, whatever its parts look like.
+        let to = i + 1
+        while to < all.len() && all[to].glued { to += 1 }
+        let wide: f32 = 0.0
+        for b in all[i..to] { wide += v.measure_text(b.text, app.look.font(pt, face(b.look, bold))) }
+        if x > 0.0 && x + space + wide > room { out.push([]); x = 0.0 }
+        let gap = if x > 0.0 { space } else { 0.0 }
+        x += gap + wide
+        for n in i..to {
+            let b = all[n]
+            let l = out.len() - 1
+            let last = out[l].len()
+            if last > 0 && out[l][last - 1].2 == b.look && out[l][last - 1].3 == b.to { out[l][last - 1].1 = "${out[l][last - 1].1}${if n == i { " " } else { "" }}${b.text}" }
+            else { out[l].push((if n == i { gap } else { 0.0 }, b.text.clone(), b.look, b.to.clone())) }
+        }
+        i = to
+    }
+    out
+}
+
+/// One text of the pages. A reader has it whole, and its links one by one.
+fn words(mut v: ui.View<app.Msg>, key: str, line: str, pt: f32, bold: bool, color: ui.Color, room: f32, window: bool, c: app.look.Ink) {
+    let all = lines(mut v, line, pt, bold, room)
+    v.col(key, ui.Box { w: .Fill }) { mut v =>
+        for i in 0..all.len() {
+            v.row_ix(i, ui.Box { h: .Fixed { pt: pt * 1.4 }, align: .Center }) { mut v =>
+                for n in 0..all[i].len() {
+                    let (gap, text, look, to) = all[i][n]
+                    if gap > 0.0 { v.spacer("g$n", .Fixed { pt: gap }, .Fixed { pt: 1.0 }) }
+                    if look == .Link {
+                        let st = v.style(ui.Style { font: app.look.font(pt, face(look, bold)), color: .Some(c.primary), bg: .Some(ui.Color.clear()), radius: 3.0, hover_bg: .Some(c.primary.with_alpha(0.12)) })
+                        v.button_box("t$n", text, .Hug, .Hug, st, .System { msg: .HelpLink { to: to.clone(), window } })
+                    } else {
+                        app.look.say(mut v, "t$n", text, pt, face(look, bold), color)
+                        v.decorative()
+                    }
+                }
+            }
+        }
+    }
+    v.describe(0, app.help.plain(line))
+}
+
+fn draw_blocks(mut v: ui.View<app.Msg>, key: str, all: [app.help.Block], room: f32, window: bool, c: app.look.Ink) {
+    v.col(key, ui.Box { w: .Fill, gap: 12.0 }) { mut v =>
+        for i in 0..all.len() {
+            match all[i] {
+                .Heading { text } => v.col_ix(i, ui.Box { pad: ui.Insets { left: 0.0, top: 8.0, right: 0.0, bottom: 0.0 } }) { mut v => words(mut v, "h", text, app.look.BODY, true, c.text, room, window, c); v.describe_heading() }
+                .Para { text } => v.col_ix(i, ui.Box {}) { mut v => words(mut v, "p", text, app.look.BODY, false, c.text, room, window, c) }
+                .List { items, numbered } => v.col_ix(i, ui.Box { gap: 8.0 }) { mut v =>
+                    for n in 0..items.len() {
+                        v.row_ix(n, ui.Box { gap: 8.0 }) { mut v =>
+                            v.text_box("n", if numbered { "${n + 1}." } else { "•" }, .Fixed { pt: 22.0 }, .Hug, v.style(ui.Style { font: ui.Font.aligned(app.look.BODY, ui.FACE_REGULAR, .Right), color: .Some(c.primary) }))
+                            v.decorative()
+                            words(mut v, "t", items[n], app.look.BODY, false, c.text, room - 30.0, window, c)
+                        }
+                    }
+                }
+                .Table { head, rows } => v.col_ix(i, ui.Box { gap: 8.0 }) { mut v =>
+                    // A card for each row.
+                    for n in 0..rows.len() {
+                        let card = v.style(ui.Style { bg: .Some(c.high), radius: 12.0, pad: ui.Insets.all(12.0) })
+                        v.col_ix(n, ui.Box { style: card, gap: 4.0 }) { mut v =>
+                            for x in 0..rows[n].len() {
+                                if x == 0 { words(mut v, "first", rows[n][0], app.look.CALLOUT, true, c.text, room - 24.0, window, c); continue }
+                                let name = if x < head.len() { head[x].clone() } else { "" }
+                                let side = std.num.min(v.measure_text(name, app.look.font(app.look.CALLOUT, ui.FACE_REGULAR)) + 12.0, (room - 24.0) / 2.0)
+                                v.row_ix(x, ui.Box { gap: 0.0 }) { mut v =>
+                                    v.text_box("name", name, .Fixed { pt: side }, .Hug, v.style(ui.Style { font: app.look.font(app.look.CALLOUT, ui.FACE_REGULAR), color: .Some(c.soft) }))
+                                    words(mut v, "value", rows[n][x], app.look.CALLOUT, false, c.text, room - 24.0 - side, window, c)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// --------------------------------------------------------------- the pages
+
+fn Paper.title(p: Paper, s: app.App) -> str {
+    match p {
+        .Docs => s.t("Docs"), .Privacy => s.t("Privacy"), .Terms => s.t("Terms")
+        .Subject { id } => { if s.system.about.doc is .Some(d) { for x in d.subjects { if x.id == id { return x.title.clone() } } }; s.t("Docs") }
+    }
+}
+
+/// What is on a page, `room` points wide.
+fn draw_paper(s: app.App, mut v: ui.View<app.Msg>, p: Paper, room: f32, window: bool, c: app.look.Ink) {
+    let .Some(d) = s.system.about.doc else {
+        v.col("none", ui.Box { gap: 16.0, align: .Center, pad: ui.Insets.all(24.0) }) { mut v =>
+            if s.system.about.failed {
+                app.look.symbol(mut v, "sign", "wifi.exclamationmark", 40.0, c.soft)
+                app.look.middle(mut v, "why", s.t("Couldn't load. Check the connection."), app.look.BODY, ui.FACE_REGULAR, c.text)
+                app.look.button(mut v, "again", s.t("Try again"), .Primary, true, c, .System { msg: .HelpAgain })
+                app.look.button(mut v, "site", s.t("Open in browser"), .Quiet, true, c, .System { msg: .HelpSite })
+            } else { app.look.middle(mut v, "wait", "…", app.look.TITLE, ui.FACE_REGULAR, c.soft) }
+        }
+        return
+    }
+    match p {
+        .Docs => {
+            words(mut v, "intro", d.intro, app.look.CALLOUT, false, c.soft, room, window, c)
+            let (i, group) = (0u64, "")
+            while i < d.subjects.len() {
+                group = d.subjects[i].group.clone()
+                let to = i
+                while to < d.subjects.len() && d.subjects[to].group == group { to += 1 }
+                app.look.section(mut v, "group$i", group, c) { mut v => for n in i..to { app.opens(mut v, "t$n", "", d.subjects[n].title, "", c, .System { msg: .HelpTo { paper: .Subject { id: d.subjects[n].id.clone() }, window } }) } }
+                i = to
+            }
+        }
+        .Subject { id } => for x in d.subjects {
+            if x.id != id { continue }
+            app.look.wrap(mut v, "title", x.title, 20.0, c.text)
+            v.describe_heading()
+            words(mut v, "desc", x.desc, 15.0, false, c.soft, room, window, c)
+            app.look.say(mut v, "how", s.t("How to use"), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
+            v.describe_heading()
+            draw_blocks(mut v, "use", x.use_, room, window, c)
+            app.do_row(s, mut v, "tech", if s.system.about.tech { "chevron.down" } else { "chevron.right" }, s.t("How it works"), app.look.BODY, c, .System { msg: .HelpTech })
+            if s.system.about.tech { draw_blocks(mut v, "works", x.tech, room, window, c) }
+        }
+        .Privacy => draw_leaf(mut v, d.privacy, room, window, c)
+        .Terms => draw_leaf(mut v, d.terms, room, window, c)
+    }
+}
+
+fn draw_leaf(mut v: ui.View<app.Msg>, l: app.help.Leaf, room: f32, window: bool, c: app.look.Ink) {
+    for i in 0..l.intro.len() { words(mut v, "intro$i", l.intro[i], 15.0, false, c.text, room, window, c) }
+    if !l.updated.is_empty() { app.look.say(mut v, "updated", l.updated, app.look.SMALL, ui.FACE_REGULAR, c.soft) }
+    if !l.note.is_empty() {
+        v.col("note", ui.Box { style: v.style(ui.Style { bg: .Some(c.container.with_alpha(0.5)), radius: 12.0, pad: ui.Insets.all(12.0) }) }) { mut v => words(mut v, "t", l.note, app.look.CALLOUT, false, c.text, room - 24.0, window, c) }
+    }
+    draw_blocks(mut v, "body", l.body, room, window, c)
+}
+
+/// In Settings, over the list.
+fn draw_help_page(s: app.App, mut v: ui.View<app.Msg>, p: Paper, c: app.look.Ink) {
+    let room = std.num.min(s.w - 40.0, 640.0)
+    app.over(s, mut v, p.title(s), c, { _v => () }) { mut v => draw_paper(s, mut v, p, room, false, c) }
+}
+
+/// Help > Vulti Help, in its window.
+pub fn draw_help_window(s: app.App, mut v: ui.View<app.Msg>) {
+    let w = s.system.about.wide
+    let c = app.look.ink(s.dark)
+    let n = s.system.about.over.len()
+    let p: Paper = if n == 0 { .Docs } else { s.system.about.over[n - 1].clone() }
+    v.col("root", ui.Box { style: v.style(ui.Style { bg: .Some(c.surface), color: .Some(c.text) }), w: .Fill, h: .Fill }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .System { msg: .HelpBack })
+        v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: 8.0, align: .Center, pad: ui.Insets { left: 84.0, top: 8.0, right: 16.0, bottom: 0.0 } }) { mut v =>
+            if n > 0 { app.look.icon(mut v, "back", s.t("Back"), "chevron.left", c.primary, .System { msg: .HelpBack }) }
+            app.look.say(mut v, "name", app.look.fit(mut v, p.title(s), app.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(w - 160.0, 80.0)), 15.0, ui.FACE_SEMIBOLD, c.text)
+            v.describe_heading()
+        }
+        let side = std.num.max((w - 640.0) / 2.0, 20.0)
+        v.scroll("in$n", ui.Box { h: .Fill, gap: 14.0, pad: ui.Insets { left: side, top: 12.0, right: side, bottom: 24.0 } }) { mut v => draw_paper(s, mut v, p, w - 2.0 * side, true, c) }
+    }
+}
+
+/// Settings, About.
+pub fn draw_about(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    app.look.section(mut v, "about", s.t("About"), c) { mut v =>
+        app.opens(mut v, "docs", "book", s.t("Docs"), "", c, .System { msg: .HelpTo { paper: .Docs, window: false } })
+        app.opens(mut v, "privacy", "hand.raised", s.t("Privacy"), "", c, .System { msg: .HelpTo { paper: .Privacy, window: false } })
+        app.opens(mut v, "terms", "doc.text", s.t("Terms"), "", c, .System { msg: .HelpTo { paper: .Terms, window: false } })
+        app.plain_row(mut v, "version", s.t("Version"), s.system.about.version, c)
+    }
+}

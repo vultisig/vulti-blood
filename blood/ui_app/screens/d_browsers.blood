@@ -1,0 +1,155 @@
+// Settings, AutoFill: Vulti in Safari and apps, in Safari's toolbar and in the other browsers, and the steps to add it to
+// each (apple/Shared/UI/BrowserExtensionViews.swift, VaultViews.swift 1816 to 1835).
+namespace app.system
+
+pub struct Browsers {
+    /// Those on this Mac, by their number in `ui_shell.open.BROWSERS`; asked each time Settings opens.
+    here: Vec<u64> = []
+    asked: bool = false
+    /// Whether Vulti is on in Safari. None: macOS did not say.
+    safari: Option<bool> = .None
+    /// The app's copy of the extension is newer than what a browser may run: said once.
+    updated: bool = false
+}
+
+const SAFARI: u64 = 99
+const UPDATED: str = "extensionUpdated"
+
+fn in_settings(s: app.App) -> bool { s.screen == .Unlocked && s.path.len() > 0 && s.path[s.path.len() - 1] == .Settings }
+fn browsers_wait(s: app.App) -> bool { in_settings(s) != s.system.browsers.asked }
+
+/// What Settings shows of this Mac, asked when it opens and after the steps close.
+fn browsers_turn(mut s: app.App) needs { app.host.Host } {
+    if !in_settings(s) { s.system.browsers.asked = false; return }
+    if s.system.browsers.asked || s.sheet != .None { return }
+    s.system.browsers.asked = true
+    s.system.browsers.here = []
+    for i in 0..ui_shell.open.BROWSERS.len() { if app.host.Host.now(.Has { app: ui_shell.open.BROWSERS[i].id.clone() }).yes() { s.system.browsers.here.push(i) } }
+    s.ask(.App, .SafariOn { extension: ui_shell.open.SAFARI_EXTENSION.clone() }, .System { wanted: .SafariOn })
+}
+
+fn open_steps(mut s: app.App, n: u64) needs { app.host.Host } {
+    if !in_settings(s) || (n != SAFARI && n >= ui_shell.open.BROWSERS.len()) { return }
+    s.close_form()
+    s.sheet = .System { sheet: .Steps { browser: n } }
+    s.system.browsers.asked = false
+    s.system.browsers.updated = n != SAFARI && app.host.Host.now(.Flag { key: UPDATED.clone() }).yes()
+    if s.system.browsers.updated { let _ = app.host.Host.now(.SetFlag { key: UPDATED.clone(), on: false }) }
+}
+
+/// A step's button: the browser's own page, or the folder in Finder.
+fn step_does(s: app.App, n: u64, folder: bool) needs { app.host.Host } {
+    if n == SAFARI { let _ = app.host.Host.now(.SafariSettings { extension: ui_shell.open.SAFARI_EXTENSION.clone() }); return }
+    if n >= ui_shell.open.BROWSERS.len() { return }
+    let b = ui_shell.open.BROWSERS[n]
+    if !folder { let _ = app.host.Host.now(.SiteIn { url: b.page.clone(), app: b.id.clone() }); return }
+    // The copies are there since the start; if one was thrown away it comes back.
+    let _ = app.host.Host.now(.InstallExtension)
+    let at = folder_of(s)
+    let _ = app.host.Host.now(.Finder { path: if b.firefox { "$at/${app.extension.FIREFOX_FOLDER}/manifest.json" } else { "$at/${app.extension.FOLDER}" } })
+}
+
+/// The app's own folder: the agent's socket is in it.
+fn folder_of(s: app.App) -> str { let p = s.system.ssh.path; p[0..p.rfind("/") ?? 0].clone() }
+
+/// A row: a title, a line under it that wraps, and what stands at its end.
+@inline
+fn told_row(mut v: ui.View<app.Msg>, key: str, sign: str, title: str, detail: str, color: ui.Color, c: app.look.Ink, end: |mut ui.View<app.Msg>| -> ()) {
+    v.row(key, ui.Box { min_h: 46.0, gap: 10.0, align: .Center, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
+        app.look.symbol(mut v, "sign", sign, 14.0, c.primary)
+        v.col("text", ui.Box { gap: 2.0, w: .Fill }) { mut v =>
+            app.look.wrap(mut v, "one", title, app.look.BODY, color)
+            app.look.wrap(mut v, "two", detail, app.look.SMALL, c.soft)
+        }
+        end(mut v)
+    }
+}
+
+pub fn draw_autofill(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    app.look.section(mut v, "autofill", s.t("AutoFill"), c) { mut v =>
+        told_row(mut v, "apps", "key.viewfinder", s.t("Safari and apps"), s.words.with("Turn on Vulti in {0}.", [autofill_settings(s.words)]), c.primary, c) { mut v =>
+            app.look.button(mut v, "open", s.t("Settings"), .Link, true, c, .System { msg: .AutofillSettings })
+            help_button(s, mut v, .Autofill, c)
+        }
+        let on = s.system.browsers.safari == .Some(true)
+        told_row(mut v, "safari", "safari", s.t("Safari extension"), s.t(if on { "On. Click Vulti in Safari's toolbar on a login page." } else { "Get, Search and Save from Safari's toolbar. Nothing to download." }), c.text, c) { mut v =>
+            app.look.button(mut v, "steps", s.t(if on { "Settings" } else { "Add" }), .Link, true, c, .System { msg: .Steps { browser: SAFARI } })
+        }
+        told_row(mut v, "chrome", "puzzlepiece.extension", s.t("Chrome, Edge, Brave, Arc and Firefox"), s.words.with("Add the Vulti extension from this Mac, nothing to download. Each fill asks for {0}.", [TOUCH.clone()]), c.text, c) { mut v => help_button(s, mut v, .Chrome, c) }
+        // One for each browser on this Mac, as many beside one another as there is room for.
+        if !s.system.browsers.here.is_empty() {
+            let room = std.num.min(s.w - 40.0, 640.0) - 48.0
+            let each = std.num.max((room / 92.0).to_u64(), 1)
+            v.col("browsers", ui.Box { pad: ui.Insets { left: 24.0, top: 0.0, right: 0.0, bottom: 4.0 } }) { mut v =>
+                let i: u64 = 0
+                while i < s.system.browsers.here.len() {
+                    let to = std.num.min(i + each, s.system.browsers.here.len())
+                    v.row_ix(i, ui.Box { gap: 4.0 }) { mut v => for n in s.system.browsers.here[i..to] { app.look.button(mut v, "b$n", ui_shell.open.BROWSERS[n].name, .Link, true, c, .System { msg: .Steps { browser: n } }) } }
+                    i = to
+                }
+            }
+        }
+    }
+}
+
+enum StepDo { Nothing, Page { label: str }, Folder { label: str } }
+
+fn steps(s: app.App, n: u64) -> Vec<(str, StepDo)> {
+    if n == SAFARI {
+        return [
+            (s.t("Open Safari's settings, Extensions."), .Page { label: s.t("Open Safari Settings") }), (s.t("Tick Vulti."), .Nothing)
+            (s.t("Allow it on every website: Edit Websites, then Allow for Other Websites. Otherwise Safari asks on each site."), .Nothing)
+            (s.t("Optional: in Safari, choose View, Customize Toolbar to put Vulti where you want it."), .Nothing)
+        ]
+    }
+    let b = ui_shell.open.BROWSERS[n]
+    if b.firefox {
+        return [
+            (s.t("Open Firefox's This Firefox page."), .Page { label: s.t("Open in Firefox") })
+            (s.t("Click Load Temporary Add-on, then choose manifest.json in the Vulti Extension (Firefox) folder."), .Folder { label: s.t("Show File") })
+            (s.t("Firefox removes a temporary add-on when it quits: load it again after a restart."), .Nothing)
+        ]
+    }
+    [
+        (s.words.with("Open {0}'s extensions page.", [b.name.clone()]), .Page { label: s.t("Open Extensions") }), (s.t("Turn on Developer mode (top right of that page)."), .Nothing)
+        (s.t("Drag the Vulti Extension folder onto the page, or click Load unpacked and choose it."), .Folder { label: s.t("Show Folder") })
+        (s.t("Pin Vulti: click the puzzle piece in the toolbar, then the pin beside Vulti."), .Nothing)
+    ]
+}
+
+/// `ExtensionSteps`: 520 wide, 24 round it, 18 between its parts.
+fn draw_steps(s: app.App, mut v: ui.View<app.Msg>, n: u64, c: app.look.Ink) {
+    if n != SAFARI && n >= ui_shell.open.BROWSERS.len() { return }
+    let name = if n == SAFARI { "Safari" } else { ui_shell.open.BROWSERS[n].name.clone() }
+    let wide = std.num.min(520.0, s.w - 24.0)
+    agent_panel(mut v, wide, .Hug, c) { mut v =>
+        app.look.middle(mut v, "title", s.words.with("Add Vulti to {0}", [name.clone()]), app.look.TITLE, ui.FACE_SEMIBOLD, c.text)
+        v.describe_heading()
+        v.scroll("in", ui.Box { h: .Hug, max_h: std.num.max(s.h - 190.0, 120.0), gap: 14.0 }) { mut v =>
+            if s.system.browsers.updated {
+                v.col("updated", ui.Box { style: v.style(ui.Style { bg: .Some(c.primary.with_alpha(0.12)), radius: 8.0, pad: ui.Insets.all(10.0) }) }) { mut v =>
+                    app.look.wrap(mut v, "t", s.words.with("Vulti was updated. If {0} already has the extension, click its reload arrow on the extensions page (or restart {1}).", [name.clone(), name.clone()]), app.look.CALLOUT, c.text)
+                }
+            }
+            let all = steps(s, n)
+            for i in 0..all.len() {
+                v.row_ix(i, ui.Box { gap: 10.0 }) { mut v =>
+                    v.text_box("n", "${i + 1}.", .Fixed { pt: 22.0 }, .Hug, v.style(ui.Style { font: ui.Font.aligned(app.look.BODY, ui.FACE_SEMIBOLD, .Right), color: .Some(c.text) }))
+                    v.col("what", ui.Box { gap: 6.0, w: .Fill }) { mut v =>
+                        app.look.wrap(mut v, "t", all[i].0, app.look.BODY, c.text)
+                        match all[i].1 {
+                            .Page { label } => app.look.button(mut v, "do", label, .Link, true, c, .System { msg: .StepDo { browser: n, folder: false } })
+                            .Folder { label } => app.look.button(mut v, "do", label, .Link, true, c, .System { msg: .StepDo { browser: n, folder: true } })
+                            .Nothing => ()
+                        }
+                    }
+                }
+            }
+            app.look.rule(mut v, "rule", c)
+            app.look.say(mut v, "using", s.t("Using it"), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
+            app.look.wrap(mut v, "how", s.words.with("On a login page, click Vulti in the toolbar or press ⌘⇧L, then {0}: it fills that site's login. Search finds any login; after you sign in somewhere new, it offers to save the login to Vulti.", [TOUCH.clone()]), app.look.BODY, c.soft)
+        }
+        v.row("foot", ui.Box { justify: .End }) { mut v => app.look.button(mut v, "done", s.t("Done"), .Link, true, c, .Cancel) }
+        v.key(.Enter, ui.Mods {}, .Cancel)
+    }
+}

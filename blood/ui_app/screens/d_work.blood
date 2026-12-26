@@ -28,10 +28,13 @@ fn give(s: app.App, n: u64, move reply: std.bytes.Bytes) {
 }
 
 /// Whether a helper may ask or waits: the loop looks often then.
-pub fn waits(s: app.App) -> bool { s.system.front != 0 || ssh_waits(s) }
+pub fn waits(s: app.App) -> bool { s.system.front != 0 || ssh_waits(s) || browsers_wait(s) }
 
 /// Each turn: what the helpers asked meanwhile.
 pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } {
+    read_help(mut s)
+    help_once(mut s)
+    browsers_turn(mut s)
     ssh_turn(mut s)
     loop {
         let a = next_ask(s) ?? break

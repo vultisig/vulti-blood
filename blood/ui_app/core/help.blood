@@ -1,0 +1,117 @@
+// The site's help, privacy and terms as data: `HelpDoc` of apple/Shared/UI/HelpViews.swift 801 to 844, which reads
+// https://vulti.org/help.json. What came from the network is read whole or not at all, and is shown as text alone.
+namespace app.help
+
+pub const FILE: str = "https://vulti.org/help.json"
+pub const DOCS_PAGE: str = "https://vulti.org/docs.html"
+/// Under 2,000,000 bytes, as the Swift has it.
+pub const MOST: u64 = 2000000
+/// The last copy, so that the pages open at once and without a network.
+const KEPT: str = "help.json"
+
+pub enum Block { Heading { text: str }, Para { text: str }, List { items: Vec<str>, numbered: bool }, Table { head: Vec<str>, rows: Vec<Vec<str>> } }
+pub struct Subject { id: str, group: str, title: str, desc: str, use_: Vec<Block>, tech: Vec<Block> }
+pub struct Leaf { title: str, intro: Vec<str>, updated: str, note: str, body: Vec<Block> }
+pub struct Doc { intro: str, subjects: Vec<Subject>, privacy: Leaf, terms: Leaf }
+
+fn words(v: key_shares.sjson.Val) -> Option<Vec<str>> {
+    if !v.is_array() { return .None }
+    let out: Vec<str> = []
+    let it = v.elems()
+    while it.next(v) is .Some(x) { out.push(x.own()?) }
+    .Some(out)
+}
+
+/// A kind of block that this version does not know is left out.
+fn block(v: key_shares.sjson.Val) -> Option<Option<Block>> {
+    if v.get("h") is .Some(x) { return .Some(.Some(.Heading { text: x.own()? })) }
+    if v.get("p") is .Some(x) { return .Some(.Some(.Para { text: x.own()? })) }
+    if v.get("ul") is .Some(x) { return .Some(.Some(.List { items: words(x)?, numbered: false })) }
+    if v.get("ol") is .Some(x) { return .Some(.Some(.List { items: words(x)?, numbered: true })) }
+    if v.get("table") is .Some(x) {
+        let r = x.get("rows")?
+        if !r.is_array() { return .None }
+        let rows: Vec<Vec<str>> = []
+        let it = r.elems()
+        while it.next(r) is .Some(row) { rows.push(words(row)?) }
+        return .Some(.Some(.Table { head: words(x.get("head")?)?, rows }))
+    }
+    if v.is_object() { .Some(.None) } else { .None }
+}
+
+fn blocks(v: key_shares.sjson.Val) -> Option<Vec<Block>> {
+    if !v.is_array() { return .None }
+    let out: Vec<Block> = []
+    let it = v.elems()
+    while it.next(v) is .Some(x) { if block(x)? is .Some(b) { out.push(b) } }
+    .Some(out)
+}
+
+fn leaf(v: key_shares.sjson.Val) -> Option<Leaf> {
+    let note = match v.get("note") { .Some(n) => n.own() ?? "", .None => "" }
+    .Some(Leaf { title: v.get("title")?.own()?, intro: words(v.get("intro")?)?, updated: v.get("updated")?.own()?, note, body: blocks(v.get("body")?)? })
+}
+
+/// None: another version, or not whole.
+pub fn read(b: [u8]) -> Option<Doc> {
+    if b.len() >= MOST { return .None }
+    let d = key_shares.sjson.Doc.parse_text(b, key_shares.sjson.Limits {})?
+    let r = d.root()
+    if r.get("v")?.as_u64()? != 1 { return .None }
+    let docs = r.get("docs")?
+    let list = docs.get("topics")?
+    if !list.is_array() { return .None }
+    let subjects: Vec<Subject> = []
+    let it = list.elems()
+    while it.next(list) is .Some(t) {
+        subjects.push(Subject { id: t.get("id")?.own()?, group: t.get("group")?.own()?, title: t.get("title")?.own()?, desc: t.get("desc")?.own()?, use_: blocks(t.get("use")?)?, tech: blocks(t.get("tech")?)? })
+    }
+    .Some(Doc { intro: docs.get("intro")?.own()?, subjects, privacy: leaf(r.get("privacy")?)?, terms: leaf(r.get("terms")?)? })
+}
+
+pub fn kept() -> Option<Doc> needs { app.device.Disk } { read(app.device.Disk.read(KEPT)?) }
+pub fn keep(b: [u8]) needs { app.device.Disk } { let _ = app.device.Disk.write(KEPT, b) }
+
+/// How a stretch of a line looks. `Link`: where it goes is beside it.
+@derive(Copy, Eq) pub enum Look { Plain, Bold, Code, Link }
+pub struct Run { text: str, look: Look, to: str }
+
+/// A line of the pages: **bold**, `code` and [links](target). What is not whole is text as it stands.
+pub fn runs(line: str) -> Vec<Run> {
+    let out: Vec<Run> = []
+    let (from, at) = (0u64, 0u64)
+    while at < line.len() {
+        let rest = line[at..]
+        let found: Option<(u64, Run)> = if rest.starts_with("**") { closed(rest, 2, "**", .Bold) } else if rest.starts_with("`") { closed(rest, 1, "`", .Code) } else if rest.starts_with("[") { link(rest) } else { .None }
+        if found is .Some((n, r)) {
+            if at > from { out.push(Run { text: line[from..at].clone(), look: .Plain, to: "" }) }
+            out.push(r)
+            at += n
+            from = at
+        } else { at += std.num.max(std.text.decode_char(line, at).len, 1) }
+    }
+    if from < line.len() { out.push(Run { text: line[from..].clone(), look: .Plain, to: "" }) }
+    out
+}
+fn find(t: str, what: str) -> Option<u64> { try { .Some(t.find(what)?) } catch { std.NotFound { .. } => .None } }
+fn closed(rest: str, n: u64, end: str, look: Look) -> Option<(u64, Run)> {
+    let to = find(rest[n..], end)?
+    if to == 0 { return .None }
+    .Some((n + to + n, Run { text: rest[n..n + to].clone(), look, to: "" }))
+}
+fn link(rest: str) -> Option<(u64, Run)> {
+    let mid = find(rest, "](")?
+    let end = find(rest[mid + 2..], ")")?
+    if mid == 1 { return .None }
+    .Some((mid + 3 + end, Run { text: rest[1..mid].clone(), look: .Link, to: rest[mid + 2..mid + 2 + end].clone() }))
+}
+pub fn plain(line: str) -> str { let o = ""; for r in runs(line) { o.push(r.text) }; o }
+
+/// Where a link goes: another subject, one of the two pages, or the browser. Nothing else is a link.
+pub enum Target { Subject { id: str }, Privacy, Terms, Site { url: str }, Nowhere }
+pub fn target(d: Doc, to: str) -> Target {
+    if to.starts_with("#") { for x in d.subjects { if x.id == to[1..] { return .Subject { id: x.id.clone() } } }; return .Nowhere }
+    if to == "privacy" { return .Privacy }
+    if to == "terms" { return .Terms }
+    if to.starts_with("https://") { .Site { url: to.clone() } } else { .Nowhere }
+}
