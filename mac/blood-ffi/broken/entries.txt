@@ -6,7 +6,7 @@ label_menu|vault/labels.blood|s/{ a.head.cmp(b.head) } else/{ b.head.cmp(a.head)
 second_factor_methods|vault/labels.blood|s/"app", "sms"/"sms", "app"/
 second_factor_label|mac/entries.blood|s/"key" => "Security key",//
 clean_alt_hosts|vault/sites.blood|s/MAX_ALT_HOSTS: u64 = 12/MAX_ALT_HOSTS: u64 = 11/
-clean_alt_hosts|psl/psl.blood|s/ || (has("\*.", b\[next + 1..\]) \&\& !has("~", b\[at..\]))//
+clean_alt_hosts|psl/psl.blood|s/ || (above \& STAR != 0 \&\& marks \& NO_STAR == 0)//
 with_note_line|vault/labels.blood|s/if vault.text.trim(last) == l {/if last == l {/
 with_password_history|vault/labels.blood|s/PASSWORD_HISTORY: u64 = 10/PASSWORD_HISTORY: u64 = 9/
 with_password_history|mac/wire.blood|s/if !value.is_empty() { fields.insert(key, value) }/fields.insert(key, value)/

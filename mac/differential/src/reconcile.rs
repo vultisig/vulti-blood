@@ -313,7 +313,8 @@ fn app_record(r: &mut Rng, known: &[E]) -> E {
             let n = format!("[{}]", rows.join(","));
             e.notes = match r.below(9) { 0 => n[1..].into(), 1 => n.replacen(",0]", ",2]", 1), _ => format!("{n}{}", " ".repeat(r.below(40) as usize)) };
         }
-        6 | 7 => { e.id = "vulti-shared".into(); e.notes = crate::sharing::note(r); }
+        6 => { e.id = "vulti-shared".into(); e.notes = crate::sharing::note(r); }
+        7 => { let s = crate::sharing::state(r); e = E { updated_at: e.updated_at, created_at: e.created_at, ..crate::sharing::shared(&s).into() }; }
         _ => {
             let members = (0..r.below(4)).map(|_| MemberStatus { member: r.pick(&["m1", "m2", "m3", "m4", ""]).into(), last_seen: 100 + r.below(8), synced: r.pick(&["", "aa", "zz"]).into(), sent: r.pick(&["", "cc"]).into(), sent_seq: 100 + r.below(8), synced_version: r.below(110) }).collect();
             let s: E = share_status_entry(ShareStatus { device: r.below(5) as u8, members, created_at: e.created_at, updated_at: e.updated_at }).unwrap().into();
@@ -606,6 +607,26 @@ fn mirrors(r: &mut Rng, v: &V, scale: u64) {
     }
 }
 
+/// Logs that have retired much, near the number of batches at which a reconcile signs them all again.
+fn many_batches(r: &mut Rng, v: &V, stranger: &V) {
+    for _ in 0..10 {
+        // The Rust's own reconciles stop just before they would merge them, and sometimes after.
+        let count = |l: &VaultLog| serde_json::from_slice::<serde_json::Value>(&json(l)).unwrap()["batches"].as_object().map_or(0, |b| b.len());
+        let mut l = grown(r, v, stranger, None, 30);
+        let most = 31 + r.below(3) as usize;
+        while count(&l) < most { l = grown(r, v, stranger, Some(&l), 1); }
+        l.add(b"junk".to_vec());
+        let u = v.session(65);
+        log_of(63, &json(&l)).unwrap();
+        if steady_reconcile(v, &l, B) {
+            let before = count(&l);
+            let _ = reconcile(On { u: (65, &u), v: (v.at, &v.v) }, (63, &l), B);
+            seen(format!("batches merged: {}", count(&l) < before));
+        }
+        ends(63); ends(65);
+    }
+}
+
 /// Once: thousands of entries, and many devices' rival records, saves for one login, deletions and early copies.
 fn large(r: &mut Rng, v: &V) {
     let u = v.session(70);
@@ -654,6 +675,7 @@ pub fn cases(r: &mut Rng, scale: u64) {
     once(r, &v);
     meetings(r, &v, &stranger, scale);
     mirrors(r, &v, scale);
+    many_batches(r, &v, &stranger);
     large(r, &v);
     for at in 20..24 { ends(at); }
     print_seen();

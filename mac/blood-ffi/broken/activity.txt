@@ -18,8 +18,8 @@ unlocked_vault_open_activity_box|mac/activity.blood|s/^            break$//
 unlocked_vault_set_activity_decoy|mac/activity.blood|s/^    let d = u.open_decoy(decoy)?$//;s/^    d.release()$//
 activity_box_to_bytes|mac/activity.blood|s,activity/fill/v1,activity/copy/v1,
 # blood/vault's session.blood: gather.py keeps blood/sync's copy of it.
-unlocked_vault_create_decoy|sync/v_session.blood|s/if !u.keys.knows_k() { fail .Malformed }/if u.keys.knows_k() { fail .Malformed }/
-unlocked_vault_open_decoy|sync/v_session.blood|s/UnlockedVault.checked(u.decoy_keys()?, decoy)?/UnlockedVault.from_keys(u.decoy_keys()?)/
+unlocked_vault_create_decoy|vault/session.blood|s/if !u.keys.knows_k() { fail .Malformed }/if u.keys.knows_k() { fail .Malformed }/
+unlocked_vault_open_decoy|vault/session.blood|s/UnlockedVault.checked(u.decoy_keys()?, decoy)?/UnlockedVault.from_keys(u.decoy_keys()?)/
 unlocked_vault_code_pieces|mac/activity.blood|s/code_pieces(all, me.to_u8())/code_pieces(all, 1)/
 # What a session remembers: that it is used, and that what it wrote goes in.
 unlocked_vault_add_activity|mac/activity.blood|s/if place_of(u, key_of(v)) is .Some(i) { return i }//

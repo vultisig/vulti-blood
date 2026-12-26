@@ -92,6 +92,7 @@ pub fn without(b: &str, name: &str) -> String { value(b, name, 0).map_or(b.into(
 
 /// A `Part3`, `AnyDealing` or `Public` written otherwise: some still read, some do not. `names`: its members.
 pub fn other(r: &mut Rng, b: &[u8], names: &[&str]) -> Vec<u8> {
+    if b.is_empty() { return vec![]; }
     let b = text(b);
     let name = *r.pick_of(names);
     let v = get(&b, name, 0).to_string();

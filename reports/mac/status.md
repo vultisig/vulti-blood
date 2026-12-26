@@ -70,8 +70,8 @@
 | opening: a vault made, opened, restored | 10 | 50,155 | 20 of 20 | `step4/opening.md` |
 | pairing: QR, sessions of two devices, packages | 26 | 83,559 | 36 of 36 | `step6/pairing.md` |
 | slots, passkeys, quick: the locked store, names | 41 | 142,090 | 60 of 60 | `step6/quick.md` |
-| sharing and grants | 23 | 134,219 | running; first 38 caught | `step6/sharing.md` |
-| list: `EntryIndex` | 13 | 51,136 and 12,631 | running; first 4 caught | to come |
+| sharing and grants | 23 | 134,219 | 67 of 67 | `step6/sharing.md` |
+| list: `EntryIndex` | 13 | 407,987 and 97,836 | 38 of 38 | `step6/list.md` |
 | activity, the decoy vault, backups | 18 | 33,694 | 32 of 32 | `step6/activity.md` |
 | log: the vault's log, what a sync sends | 20 | 83,152 | running | to come |
 | reconcile: reconcile, resolve, mirror, seal | 4 | 0 wrong on two seeds before the merge; running again now | running | to come |
@@ -86,10 +86,12 @@ Objects are `std.hot` handles (decision 22): Swift has a number. `mac/blood-ffi/
 
 ## The older ports
 All at `3f6bfc16` and pushed: totp, psl, health, usage, login_page, password_import, list_model, code_import, item, csv, merge, picture, picture_gallery, picture_key (`older/`), and each wipe of the Rust's is there or listed.
-- **On a Mac:** `harness-picture_key/vectors/picture_key.txt` is to be written again.
 - **Listed, not changed,** as the files are copied into frozen packages: three wipes (`older/item.md`, `merge.md`, `picture_key.md`), the stale copies in `blood/vault` and `blood/sync` (`older/stale-copies.md`), and
   `KeyShare.release` of `blood/shares`, which leaves a copy of the signing root in freed memory (`step4/key.md`; worked round here).
 - Speed (decision 13): being measured, no tuning.
 
+## On the Mac (`../handoff/mac/blood-core-mac.md`, arm64, the first 184 exports)
+5,938,146 cases, 0 wrong, both back ends; every broken copy caught; nothing left in memory; Blood's Swift beside the Rust's: 455 checks right. Its two edits for macOS and its stale lines of `broken/` are taken over here. The other 145 exports were not tested there yet.
+
 ## In work
-Broken copies of sharing, the list, the log and reconcile; the speed table (`speed.md`); then the whole again over the ports with their last wipes.
+Broken copies of the log and reconcile; the speed table (`speed.md`); then the whole again over the ports with their last wipes.

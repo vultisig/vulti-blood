@@ -351,9 +351,10 @@ fn number<T: std.Portable + std.Storable + ?Discard>(move v: T, wipe: |move T|) 
     }
 }
 
-/// How long to wait for an object another thread has, in nanoseconds: a `Listed` or a
-/// `Made` is never lent for longer than its rows take to copy.
-const PATIENCE: u64 = 2000000000
+/// How long to wait for an object another thread has, in nanoseconds. A `Listed` or a `Made` is
+/// never lent for longer than its rows take to copy, an index for one question. One that a trap lost
+/// is never given back: each call on it waits this long and says `CLOSED`.
+const PATIENCE: u64 = 500000000
 
 /// Whether the object is there, once no other thread has it.
 fn settled<T: std.Portable + std.Storable + ?Discard>(h: u64) -> bool {
@@ -371,7 +372,21 @@ fn settled<T: std.Portable + std.Storable + ?Discard>(h: u64) -> bool {
     }
 }
 
-/// What `body` makes of an object that no caller has a lock for: it waits its turn.
+/// Whether the object is there, another thread's now or not.
+fn there<T: std.Portable + std.Storable + ?Discard>(h: u64) -> bool {
+    match std.hot.try_box_lease<T>(h, std.hot.box_key<T>()) {
+        .Claimed { value } => {
+            let (lease, v) = move value
+            std.hot.box_restore(move lease, move v)
+            true
+        },
+        .Invalid => false,
+        .Busy => true,
+    }
+}
+
+/// What `body` makes of an object that another thread may have: it waits its turn. Swift's lock is one for each
+/// object, and the end of a session, or a new index of it, reaches for indexes that it has no lock of.
 fn lend<T: std.Portable + std.Storable + ?Discard, R>(h: u64, body: |mut T| -> R) -> Option<R> {
     loop {
         let got = std.hot.try_with_box_mut<T, R>(h, body)
@@ -1122,6 +1137,12 @@ pub fn EntryIndex.release(move x: EntryIndex) {
     if of != 0 { let_go(of, true) }
 }
 
+/// Ends the index `h` (`mac.objects.ended`), once no other thread has it.
+pub fn end_index(h: u64) -> bool {
+    while !mac.held.end<EntryIndex>(h, |move x| x.release()) { if !settled<EntryIndex>(h) { return false } }
+    true
+}
+
 /// `IndexPick`: some of an index's rows, a segment's own set. It has no text.
 pub struct Pick { on: Vec<bool> }
 
@@ -1141,20 +1162,20 @@ fn empty(h: u64) {
 /// back before it looks at `Made`, so one of the two sees the other.
 fn question(h: u64, body: |mut Index|) -> bool {
     let made: u64 = 0
-    let there = std.hot.try_with_box_mut<EntryIndex, bool>(h, |mut x| {
+    let got = lend<EntryIndex, bool>(h, |mut x| {
         made = x.made
         body(mut x.index)
         true
     })
-    if there.is_none() { return false }
-    if made != 0 && !settled<Made>(made) { empty(h) }
+    if got.is_none() { return false }
+    if made != 0 && !there<Made>(made) { empty(h) }
     true
 }
 
 /// The rows of `only`; `.None` with 0. The outer `.None`: a number that is no `Pick`.
 fn picked(only: u64) -> Option<Option<Vec<bool>>> {
     if only == 0 { return .Some(.None) }
-    let got = std.hot.try_with_box<Pick, Vec<bool>>(only, |p| p.on.clone())?
+    let got = lend<Pick, Vec<bool>>(only, |mut p| p.on.clone())?
     .Some(.Some(move got))
 }
 
@@ -1310,12 +1331,12 @@ fn index_of_list(list: u64, w: [Word], mut out: [u8]) -> i32 {
     if h == 0 { return mac.held.CLOSED }
     let noted = lend<Made, bool>(made, |mut m| {
         // Those that are gone are forgotten.
-        m.indexes.retain(|i| std.hot.try_with_box<EntryIndex, bool>(i, |_| true).is_some())
+        m.indexes.retain(|i| there<EntryIndex>(i))
         m.indexes.push(h)
         true
     })
     // The session ended meanwhile.
-    if noted.is_none() { let _ = mac.held.end<EntryIndex>(h, |move x| x.release()); return NONE }
+    if noted.is_none() { let _ = end_index(h); return NONE }
     out[0] = 0
     std.bytes.store_u64_le_slice(mut out, 1, h)
     mac.held.MADE.to_i32()
@@ -1350,14 +1371,14 @@ pub fn vb_mac_entry_index_pick(index: u64, ids: [u8], mut out: [u8]) -> i32 {
     let .Some(all) = texts(ids) else { return NONE }
     if out.len() < mac.held.MADE { return TOO_SMALL }
     let on: Vec<bool> = []
-    let there = question(index, |mut ix| {
+    let asked = question(index, |mut ix| {
         on = Vec.filled(ix.len(), false)
         for k in 0..all.len() {
             let (from, to) = ix.with_id(all[k])
             for p in from..to { on[ix.by_id[p].to_u64()] = true }
         }
     })
-    if !there { return mac.held.CLOSED }
+    if !asked { return mac.held.CLOSED }
     mac.held.hold<Pick>(move Pick { on: move on }, |move p| { let _ = move p }, mut out)
 }
 

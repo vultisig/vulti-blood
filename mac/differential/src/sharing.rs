@@ -650,6 +650,20 @@ fn saves(r: &mut Rng, v: &NewVault, n: u64) {
         if r.chance(5) { save.item = Some(Item { kind: "note".into(), title: "t".into(), fields: HashMap::new(), folder: String::new() }); save.edit_of = r.chance(9).then(String::new).or(all.first().map(|e| e.id.clone())); }
         if !r.chance(9) { save.file = None; }
         if !r.chance(9) { save.passkey = None; }
+        // A note's Edit, of a note that is there or not, shared by itself, with all notes, or not.
+        let note = || Item { kind: "note".into(), title: "t".into(), fields: HashMap::new(), folder: String::new() };
+        if r.chance(4) && !all.is_empty() {
+            let k = r.below(all.len() as u64) as usize;
+            if !r.chance(5) { all[k].item = Some(note()); all[k].deleted = r.chance(5); }
+            (save.item, save.edit_of) = (Some(note()), Some(all[k].id.clone()));
+            s.kinds = if r.chance(2) { vec!["card".into(), "note".into()] } else { vec!["card".into()] };
+            if r.chance(2) { s.ids.retain(|i| *i != all[k].id); }
+        // An Edit that names the site as a released version does, for a login on another host of it.
+        } else if r.chance(4) {
+            (save.host, save.item, save.file, save.passkey) = (r.pick(&["okta.com", "okta.com..", "github.io", "acme.okta.com"]).into(), None, None, None);
+            save.edit_of = Some("ann".into());
+            for e in &mut all { if !r.chance(4) { e.host = r.pick(&["acme.okta.com", "b.okta.com", "ann.github.io"]).into(); e.username = "ann".into(); } }
+        }
         let sealed = if r.chance(4) { v.unlocked.seal_entry(&v.vault, save.clone()) } else { v.vault.seal_entry(save.clone()) };
         // (A piece of a code is refused.)
         let Ok(mut b) = sealed else { continue };

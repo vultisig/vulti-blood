@@ -7,7 +7,7 @@ Almost all of it is vulti-ffi's own logic. From ports: blood/quick's `shared_ite
 
 ## Checked
 Against vulti-ffi at 3f6bfc16, seeds 1 and 2, scale 1, both back ends (sha256 0abacea6fe46b88e own, 448f4fca5721406c clang):
-67,170 and 67,263 cases, 16,290 and 16,359 damaged arguments, **0 wrong, 0 traps**. Deepest stack 131 of 512 KiB.
+67,130 and 67,247 cases, 16,314 and 16,362 damaged arguments, **0 wrong, 0 traps**. Deepest stack 131 of 512 KiB.
 - **The merge** has no call of its own in vulti-ffi. 1,500 sets of one to five versions of the record, with up to three status records, are
   sealed into the log of a real vault, and `shared_state_of` must say what `UnlockedVault.reconcile` then says is shared, `base` and dates too.
   Versions are `sharedEntry`'s, of states that were read and changed, and JSON written by hand (left out, doubled, of another type, as arrays).
@@ -17,7 +17,9 @@ Against vulti-ffi at 3f6bfc16, seeds 1 and 2, scale 1, both back ends (sha256 0a
   password, a folder, a photo of a card or an ID, a deleted or retired entry. Blood must then say the same bytes.
 - **Sizes**: packages of 393,216 bytes, one less and one more, in each of the three steps (notes go, secure notes go, refused); 0, 1, 50 and 51 logins in a grant;
   4,096 ask-first logins and more.
-- **Which branches are reached**: no coverage tool here reads this compiler's data. Known by broken copies (still running when this was written).
+- **Which branches are reached**: no coverage tool here reads this compiler's data. Known by 67 broken copies
+  (`broken/sharing.txt`), at least one a call, each a condition, a tie, a limit or a field taken out: **67 of 67 caught**, own back end. One was missed at first (a note's
+  Edit under "all notes"): cases were added for it and for released sites, and the three copies of that call built and run again.
 - Not reached: the random source failing (the Rust panics; here -1); an answer past 2 GiB.
 
 ## Differs from the Rust

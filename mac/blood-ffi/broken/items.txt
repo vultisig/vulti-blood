@@ -15,7 +15,7 @@ id_from_text|idscan/idscan.blood|s/if !contradicted(printed, it.field("number"))
 id_from_barcode|idscan/idscan.blood|s/std.num.min(txt.len(), 40)/std.num.min(txt.len(), 41)/
 id_from_printed_text|idscan/idscan.blood|s/dates.last >= 20150000/dates.last >= 20160000/
 id_from_printed_text|mac/items.blood|s/from_printed_text(f, b)/from_printed_text(b, f)/
-emergency_gallery_count|picture_gallery/gallery.blood|s/VARIANTS: u64 = 4/VARIANTS: u64 = 5/
+emergency_gallery_count|picture_key/gallery/gallery.blood|s/VARIANTS: u64 = 4/VARIANTS: u64 = 5/
 emergency_gallery_picture|mac/items.blood|s/std.num.max(n, 16)/std.num.max(n, 15)/
-emergency_gallery_picture|picture_gallery/gallery.blood|s/picture.Libm.cos(x.to_f64()).to_f32()/x.cos()/
-emergency_gallery_style|picture_gallery/gallery.blood|s/=> "Vineyard"/=> "Vines"/
+emergency_gallery_picture|picture_key/gallery/gallery.blood|s/picture.Libm.cos(x.to_f64()).to_f32()/x.cos()/
+emergency_gallery_style|picture_key/gallery/gallery.blood|s/=> "Vineyard"/=> "Vines"/

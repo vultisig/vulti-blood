@@ -1,4 +1,4 @@
-// For the tests of list.blood alone (build.sh --with list_hold): what
+// For the tests of list.blood alone (build.sh --with for-tests/list_hold): what
 // `UnlockedVault.reconcile` does with its entries, `Lists.hold`, by itself.
 namespace mac.list_hold
 
@@ -21,4 +21,32 @@ pub fn vb_mac_test_list_hold(unlocked: u64, vault: [u8], entries: [u8], last: u6
     if n == last { return 1 }
     std.bytes.store_u64_le_slice(mut out, 1, n)
     9
+}
+
+/// A `Lists` by itself, with a list of `entries`: u8 0, the list's number and that of the `Lists`.
+@export("vb_mac_test_list_alone")
+pub fn vb_mac_test_list_alone(entries: [u8], mut out: [u8]) -> i32 {
+    if out.len() < 17 { return -2 }
+    defer unlock.cover_stack()
+    let i = mac.wire.In.new(entries)
+    let .Some(all) = i.entries() else { return -1 }
+    defer mac.wire.wipe_all(mut all)
+    let lists = mac.list.Lists.none()
+    let rows = mac.list.Rows.of(all)
+    let n = lists.hold("", mut rows)
+    let of: [u8; 9] = [0; 9]
+    if mac.held.hold<mac.list.Lists>(move lists, |move l| l.release(), mut of) < 0 { return mac.held.CLOSED }
+    out[0] = 0
+    std.bytes.store_u64_le_slice(mut out, 1, n)
+    std.bytes.store_u64_le_slice(mut out, 9, std.bytes.load_u64_le(of, 1))
+    17
+}
+
+/// Ends it, as the end of a session does: u8 1.
+@export("vb_mac_test_lists_end")
+pub fn vb_mac_test_lists_end(h: u64, mut out: [u8]) -> i32 {
+    if out.len() < 1 { return -2 }
+    if !mac.held.end<mac.list.Lists>(h, |move l| l.release()) { return mac.held.CLOSED }
+    out[0] = 1
+    1
 }

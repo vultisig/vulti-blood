@@ -20,6 +20,9 @@ with the same words, and took the same random bytes in the same order (`status.m
 | `idFromText` | reads the clock | Swift gives the time, whole seconds |
 | `VaultContents.list`, `entryIndex` | lists are numbered 1, 2, 3 | the number is a handle: as before the same for an unchanged list, but large |
 | `openEnrollPart`, `sshOpenShare`, and every call that asks a device's key | one call, which calls the key back | two calls of the library with the key asked between; the same checks before and after. If the key refuses, Swift makes the error (`DeviceKey("device key: ...")`), as the Rust writes it |
+| `EntryIndex`, two threads at once | the second waits | it waits half a second at most, then the call fails |
+| `entryIndex` while its session is being ended | an index that is empty | none |
+| `sealSharePackage`, `sealLoginGrant` | leave the plain JSON in freed memory | wipe it |
 | `ownIdentity`, `SessionResponder.init` | stops when `publicKey` is no point | asks the identity for `pqSeed` as well, then gives the same error (the seed's own if that is refused too) |
 | `SessionInitiator.init` | draws, then asks for the public key | asks first |
 | `SessionInitiator`, when it ends | the QR's text is left in memory | wiped |

@@ -54,7 +54,7 @@ fn host(r: &mut Rng, nasty: u64) -> String {
         1 => words(r, nasty),
         2 => format!("{}.okta.com", r.pick(&PLAIN).to_lowercase()),
         3 => format!("{}.{}.co.uk", r.pick(&["www", "login", "WWW"]), r.pick(&["bbc", "bank", "gov"])),
-        4 => r.pick(&["www.gov.uk", "gov.uk", "www.com", "www.a b.com", "WWW.x_y.com", "www.nas", "10.0.0.1", "010.0.0.1", "1.2.3", ".bank.com", "..", "[::1]", "www.пример.рф", "ПРИМЕР.рф", "\u{0}bank.com", "ΑΣ.gr", "ας.gr"]).into(),
+        4 => r.pick(&["www.gov.uk", "gov.uk", "www.com", "www.a b.com", "WWW.x_y.com", "www.nas", "10.0.0.1", "010.0.0.1", "1.2.3", ".bank.com", "bank.com..", " Bank.com.. ", "..", "[::1]", "www.пример.рф", "ПРИМЕР.рф", "\u{0}bank.com", "ΑΣ.gr", "ας.gr"]).into(),
         _ => format!("{}{}.com", r.pick(&["", "", "www.", "login.", "Beta."]), r.pick(&["bank", "github", "Mail", "zoo", "x1", "foreflight"])),
     }
 }
@@ -404,7 +404,14 @@ pub fn hold(r: &mut Rng, scale: u64) {
         // The list's number in the Rust, and the place of Blood's.
         let mut lists: Vec<(u64, u8)> = vec![];
         for step in 0..3 + r.below(6) {
-            if !(step > 0 && r.chance(3)) {
+            // One saved again, with the same texts: only its time is other, or its password too, or it is retired.
+            let again = own.as_ref().filter(|(_, all): &&(Arc<EntryIndex>, Vec<Entry>)| !all.is_empty() && step > 0 && r.chance(4)).map(|(_, all)| r.pick_of(all).clone());
+            if let Some(mut e) = again {
+                e.updated_at = 1000 + step;
+                match r.below(3) { 0 => e.password += "x", 1 => e.retired_at = 1000, _ => {} }
+                seen("hold: one saved again", true);
+                if let Ok(b) = unlocked.seal_entry(&vault, e) { let _ = log.add(b); }
+            } else if !(step > 0 && r.chance(3)) {
                 let n = 1 + r.below(8);
                 for mut e in vault_of(r, n, if round % 2 == 0 { 0 } else { 3 }, 1 << 40) {
                     if r.chance(6) { e.id = "e1".into(); }

@@ -582,7 +582,8 @@ fn mirrored(mut u: vault.UnlockedVault, v: vault.VaultPublic, mut l: sync.VaultL
     for pass in 0..4u64 {
         let got = sync.reconcile_copies(mut u, v, mut l, plus(now, pass))?
         defer got.wipe()
-        let writes: Vec<vault.entry.Entry> = []
+        // At its full size, so that it leaves no copy by growing.
+        let writes: Vec<vault.entry.Entry> = Vec.with_capacity(2 * wanted.len() + got.entries.len())
         defer mac.wire.wipe_all(mut writes)
         plan(got.entries, wanted, copies, plus(now, pass), mut writes)
         if writes.is_empty() { break }
