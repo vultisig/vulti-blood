@@ -1,34 +1,39 @@
 no-star
 psl.blood
- || (has("*.", b[next + 1..]) && !has("~", b[at..]))
+ || (above & STAR != 0 && marks & NO_STAR == 0)
  || false
 
 no-exception
 psl.blood
-if !last && has("!", b[at..]) { return next + 1 }
-if false { return next + 1 }
+else if marks & EXCEPTION != 0 { found = after }
+else if false { found = after }
 
 exception-keeps-its-label
 psl.blood
-{ return next + 1 }
-{ return at }
+{ found = after }
+{ found = i }
 
 no-default-rule
 psl.blood
     if suffix < 2 { return .None }
-    if suffix < 2 || std.bytes.find_byte(b, suffix, b.len(), '.') == b.len() && !has("", b[suffix..]) { return .None }
+    if suffix < 2 || std.bytes.find_byte(b, suffix, b.len(), '.') == b.len() && marks_of(0, b[suffix..]) == 0 { return .None }
 
 the-list-not-the-crate
 psl.blood
- && !has("~", b[at..])
+ && marks & NO_STAR == 0
  && true
 
-first-rule-missed
+stops-a-label-early
 psl.blood
-let lo: u64 = 0
-let lo: u64 = 40
+labels == DEEP
+labels == DEEP - 1
 
-last-rule-missed
+one-slot-only
 psl.blood
-let hi = text.len() - 1
-let hi = text.len() - 40
+        i = (i + 1) & (SLOTS.len() - 1)
+        return 0
+
+a-tag-is-enough
+psl.blood
+ && is_at((s >> 14).to_u64(), name)
+ && true

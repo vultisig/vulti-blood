@@ -1,6 +1,7 @@
 // The Public Suffix List as Vulti's Rust asks it: `psl::domain_str` of the
 // psl crate 2.1.265 (sites.rs calls nothing else of it). The rules are data,
-// in list.blood; the crate has them as a tree of functions.
+// in list.blood, and as they are looked for in table.blood; the crate has them
+// as a tree of functions.
 //
 // For the names sites.rs gives it: lowercase ASCII, labels of letters,
 // digits and hyphens, none empty. (The crate takes any bytes.)
@@ -18,52 +19,57 @@ pub fn domain_str(name: str) -> Option<view str> from { name } {
     .Some(name[at..])
 }
 
+const RULE: u32 = 1
+const EXCEPTION: u32 = 2
+const STAR: u32 = 4
+const NO_STAR: u32 = 8
+
 /// Where the public suffix of `b` begins: the longest rule there is for it.
-/// A `!` rule beats the others and takes a label less; a name that no rule is
-/// for has its last label as its suffix.
+/// A `!` rule beats the others and stands for one label less; with no rule
+/// at all it is the last label. A name with `~` is not a star's (as the crate has it).
 ///
-/// One thing is the crate's and not the list's: where a `*.` rule has longer
-/// rules beside it, the first label of those is not matched by the star
-/// (`r.cloud.int.apple`, for the rules below it). Kept, as every device of
-/// Vulti's must find the same site.
+/// Once over the name from its end: at each label the hash of what follows is
+/// ready, and one look says which rules that name has.
+@overflow(wrap)
 fn suffix_start(b: [u8]) -> u64 {
-    let at: u64 = 0
+    let h: u64 = 0xCBF29CE484222325
+    let found = b.len()
+    let after = b.len()   // where the labels already read begin
+    let above: u32 = 0    // the marks of those
+    let labels: u64 = 0
+    let i = b.len()
     loop {
-        let next = at
-        while next < b.len() && b[next] != '.' { next = next + 1 }
-        let last = next >= b.len()
-        if !last && has("!", b[at..]) { return next + 1 }
-        if has("", b[at..]) || last || (has("*.", b[next + 1..]) && !has("~", b[at..])) { return at }
-        at = next + 1
-    }
-}
-
-/// Whether `mark` and `name` is a rule: a search by halves over the text, by
-/// the line that is at each middle.
-fn has(mark: [u8], name: [u8]) -> bool {
-    let text: [u8] = RULES
-    // The line feeds in front of the first line and of the one after the last.
-    let lo: u64 = 0
-    let hi = text.len() - 1
-    while lo < hi {
-        let from = lo + (hi - lo) / 2
-        while text[from] != '\n' { from = from - 1 }
-        let to = from + 1
-        while text[to] != '\n' { to = to + 1 }
-        match order(text[from + 1..to], mark, name) {
-            .Equal => { return true },
-            .Less => { lo = to },
-            .Greater => { hi = from },
+        if i == 0 || b[i - 1] == '.' {
+            let marks = marks_of(h, b[i..])
+            if labels == 0 { found = i }
+            else if marks & EXCEPTION != 0 { found = after }
+            else if marks & RULE != 0 || (above & STAR != 0 && marks & NO_STAR == 0) { found = i }
+            labels = labels + 1
+            if i == 0 || labels == DEEP { return found }
+            above = marks
+            after = i
         }
+        i = i - 1
+        h = (h ^ b[i].to_u64()) * 0x100000001B3
     }
-    false
 }
 
-/// `rule` against `mark` and then `name`.
-fn order(rule: [u8], mark: [u8], name: [u8]) -> std.Ordering {
-    let n = std.num.min(rule.len(), mark.len())
-    match std.bytes.cmp(rule[..n], mark[..n]) {
-        .Equal => if rule.len() < mark.len() { .Less } else { std.bytes.cmp(rule[n..], name) },
-        other => other,
+/// The marks of `name`, whose bytes from the last to the first made `h`; 0: no rule has it.
+fn marks_of(h: u64, name: [u8]) -> u32 {
+    let mixed = h ^ (h >> 29)
+    let tag = ((mixed >> 40) & 1023).to_u32()
+    let i = mixed & (SLOTS.len() - 1)
+    loop {
+        let s = SLOTS[i]
+        if s == 0 { return 0 }
+        if (s >> 4) & 1023 == tag && is_at((s >> 14).to_u64(), name) { return s & 15 }
+        i = (i + 1) & (SLOTS.len() - 1)
     }
+}
+
+/// Whether the name at `at` in NAMES is `name`, whole.
+fn is_at(at: u64, name: [u8]) -> bool {
+    let all: [u8] = NAMES
+    let end = at + name.len()
+    end < all.len() && all[end] == '\n' && std.bytes.eq(all[at..end], name)
 }

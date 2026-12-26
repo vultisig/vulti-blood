@@ -17,13 +17,25 @@ test "a star takes one label, and an exception gives it back" {
     assert is("city.kawasaki.jp", "city.kawasaki.jp") && is("x.other.kawasaki.jp", "x.other.kawasaki.jp") && is("other.kawasaki.jp", "")
 }
 
-test "the first and the last rule are found" {
-    let text: [u8] = RULES
-    let first = std.bytes.find_byte(text, 1, text.len(), '\n')
-    let last = text.len() - 1
-    while text[last - 1] != '\n' { last = last - 1 }
-    assert has("", text[1..first]) && has("", text[last..text.len() - 1])
-    assert !has("", "") && !has("!", "") && !has("*.", "")
+fn marks(name: str) -> u32 {
+    let b: [u8] = name
+    let h: u64 = 0xCBF29CE484222325
+    for i in 0..b.len() { h = std.u64.wrapping_mul(h ^ b[b.len() - 1 - i].to_u64(), 0x100000001B3) }
+    marks_of(h, b)
+}
+
+test "every name of the table is found, and no part of one for it" {
+    let text: str = NAMES
+    let all: [u8] = text
+    let at: u64 = 1
+    let n: u64 = 0
+    while at < all.len() {
+        let end = std.bytes.find_byte(all, at, all.len(), '\n')
+        assert marks(text[at..end]) != 0
+        n = n + 1
+        at = end + 1
+    }
+    assert n == 10502 && marks("") == 0 && marks("ac.crm") == 0 && marks("bco") == 0
 }
 
 test "a star is not asked where longer rules begin, as in the crate" {
