@@ -28,6 +28,8 @@ Go also offers P-384, P-521 and two more hybrids; ours does not. A server withou
 | Upstream's own tests over the patched copy | 527 of 527 (one back end) |
 | 500 handshakes with the relay's server, 3 runs, ms each | Blood **1.13 to 1.20** (libllvm), 1.11 to 1.24 (clang); Go with the hybrid 1.61 to 1.75, without 1.04 to 1.12 |
 
+The rest after it, both back ends: 494 of 494 calls as Go's, live pairs, refused relays, iOS's judge 24 of 24, two homes: 30 of 30 runs.
+
 Size: with the four roots below, the library grows by 0.14 MB (shared, Linux, before stripping).
 
 **Not checked:** the machine code of ML-KEM as built into this library (constant time was read for other builds, `reports/crypto/mlkem.md`), and secrets left on the stack: keys, seeds and secrets are wiped where they are held, copies the compiler makes were not looked for.
@@ -37,7 +39,7 @@ Size: with the four roots below, the library grows by 0.14 MB (shared, Linux, be
 The owner's word, 2026-12-26, after Go was seen to do it: a relay's chain is held against the system's roots **and Let's Encrypt's four** (ISRG X1 and X2, YE and YR), which are built in.
 
 - **RAN on the real thing:** with no roots at all from the system, our client and server met through `tc301a.ipn.dev`, whose certificate is Let's Encrypt's; 100 kB there and back in 0.56 s. Offline: `checks/net/libtailcat/fallback.sh`.
-- They are Tailscale's own copies (`net/bakedroots`). X1 and X2 are the same as this system's and as published. **YE and YR I could compare with nothing**: their SHA-256 are in `letsencrypt.blood`, to be held against letsencrypt.org.
+- They are Tailscale's own copies (`net/bakedroots`). X1 and X2 are the same as this system's and as published. YE has the key that X2 has signed in the public relay's own chain (RAN, `openssl verify`). **YR I could compare with nothing**: its SHA-256 is in `letsencrypt.blood`, to be held against letsencrypt.org.
 - Everything else is checked as before: the name, the time, the use, the signatures.
 - Better than Go in one place: a root that a Mac's user has set to "never trust" stays refused, built in or not (READ: upstream's list of what the system distrusts is asked first; not run on a Mac).
 - **Not on iOS.** There Apple alone judges, and a no is a no (decision 29). To change that takes the owner's word for iOS itself.

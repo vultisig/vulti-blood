@@ -300,3 +300,34 @@ strength of this message.
     where the system's roots do not do, as Go's library has. Not on iOS,
     where decision 29 stands: Apple judges the chain, no pins, no bundled
     list.
+
+34. **2026-12-26, the owner**, on the open points of the agent tools:
+    "Private merge: i will go with your suggestions to close this out".
+    The coordinator's suggestions, so decided:
+    - **History:** an agent's change never pushes out a password the
+      user set. A full history lets an agent's entry push out only an
+      agent's; if only the user's are left, the tool is refused and the
+      user settles it. The stored form does not change.
+    - **Endless access sheet (finding 7):** after three declined sheets
+      in a row from one program, its asks are refused without a sheet
+      until the user opens Vulti or ten minutes pass.
+    - **H and K (engine):** an agent's save or a second 2FA key that
+      finds no login after a rename is kept in Review, never dropped;
+      SPEC says an older device still drops it.
+    - **Delete:** the delete question names what waits for that login
+      and goes with it.
+    - **Not decided here, still the owner's:** merging the delete branch
+      (it turns the tools on in release builds), and any release.
+      For release 26.8 only patch files are prepared, for the two points
+      where a password can leave for another site (the review's 1 and 2).
+    All of it private, under `vulti-wip/` in vulti-blood; then a third
+    private merge and every Linux suite.
+
+35. **2026-12-26, the owner:** "now spool up some sessions and add the
+    missing UI stuff we need in our blood fork (secure passwords etc) so
+    we can get rid of swift on mac / we did some investigations into UI
+    work, so find that first" (the owner named `reports/fork/ui-gaps.md`).
+    So five cloud sessions fill the Mac gaps of Blood's `ui` in the fork
+    and start the app's screens in Blood (`reports/handoff/ui/BRIEF.md`).
+    The Swift app over the Blood libraries stays as the working build
+    until the Blood screens can replace it.
