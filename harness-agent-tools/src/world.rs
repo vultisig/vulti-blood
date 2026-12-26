@@ -34,11 +34,22 @@ pub struct World {
     passwords: u64,
 }
 
+impl Session {
+    /// An agent's save for a login that is not there is dropped, as the engine does.
+    fn settle(&mut self) {
+        let lost: Vec<bool> = self.waiting.iter().map(|p| p.agent_change && matches(self, p).is_empty()).collect();
+        let (mut a, mut b) = (lost.iter(), lost.iter());
+        self.waiting.retain(|_| !a.next().unwrap());
+        self.records.retain(|_| !b.next().unwrap());
+    }
+}
+
+/// The logins a save is for, retired ones too, as in the engine.
 fn matches(s: &Session, p: &Entry) -> Vec<String> {
     let site = site_of_login(&p.host);
     let user = p.edit_of.as_ref().unwrap_or(&p.username);
     let there = s.entries.iter().filter(|e| {
-        e.is_live() && e.item.is_none() && e.file.is_none() && e.passkey.is_none()
+        !e.deleted && e.item.is_none() && e.file.is_none() && e.passkey.is_none()
             && site.is_some() && site_of_login(&e.host) == site && e.username == *user
     });
     there.map(|e| e.id.clone()).collect()
@@ -149,6 +160,7 @@ impl World {
                 Some(there) => *there = e,
                 None => s.entries.push(e),
             }
+            s.settle();
         }
     }
 
@@ -157,6 +169,7 @@ impl World {
             s.last += 1;
             s.records.push(s.last);
             s.waiting.push(e);
+            s.settle();
         }
     }
 
@@ -170,6 +183,9 @@ impl World {
             let mut e = old.clone();
             if !p.keeps_password {
                 e.password = p.password.clone();
+            }
+            if p.edit_of.is_some() {
+                (e.host, e.username) = (p.host.clone(), p.username.clone());
             }
             e.updated_at = now.max(old.updated_at + 1);
             e.carry_password_history(&old, now);
@@ -299,6 +315,9 @@ impl World {
                     let to = |k: &str, was: &str| op[k].as_str().unwrap_or(was).to_owned();
                     (e.host, e.username) = (to("host", &e.host), to("username", &e.username));
                     e.updated_at = now.max(e.updated_at + 1);
+                }
+                if let Some(s) = self.session() {
+                    s.settle();
                 }
             }
             "alts" => {

@@ -75,6 +75,31 @@ fn login<'a>(out: &'a Value, id: &str) -> &'a Value {
     out["v"].as_array().unwrap().iter().find(|e| text(e, "id") == id).unwrap()
 }
 
+fn took() -> Do {
+    Op(json!({"op": "filled", "rotation": "«R1»", "report": {"username": false, "current": true, "new": 2, "code": false}}))
+}
+
+/// The rotation's new password is nowhere in the vault.
+fn lost(o: &[Value]) -> bool {
+    let last = o.last().unwrap();
+    !format!("{}{}", last["v"], last["p"]).contains("«P1»")
+}
+
+/// Four accesses of three changes each, with a lock between them.
+fn four_accesses() -> Vec<Do> {
+    let mut all = Vec::new();
+    for n in 1..=12 {
+        let r = format!("«R{n}»");
+        all.extend([start(), arm(&r, "change"), page("shop.example")]);
+        all.push(Op(json!({"op": "filled", "rotation": r, "report": {"username": false, "current": true, "new": 2, "code": false}})));
+        all.push(Tool("vulti_commit_rotation", json!({"rotation_id": r})));
+        if n % 3 == 0 {
+            all.extend([Op(json!({"op": "lock"})), Op(json!({"op": "unlock", "vault": "A"})), access()]);
+        }
+    }
+    all
+}
+
 pub fn all() -> Vec<Script> {
     let s = |name, steps, works| Script { name, steps: begin(steps), works };
     let save = |host: &str| Op(json!({"op": "propose", "entry": {"id": "p", "host": host, "username": "me", "password": "typed-by-the-user", "updated": 1_650_000_000}}));
@@ -115,6 +140,18 @@ pub fn all() -> Vec<Script> {
         }),
         s("a page has the new password, its report is lost, the access ended", vec![start(), arm("«R1»", "change"), page("shop.example"), Tool("vulti_end_session", json!({}))], |o| {
             o.last().unwrap()["p"].as_array().unwrap().is_empty()
+        }),
+        s("the site has the new password, and the login is renamed", vec![start(), arm("«R1»", "change"), page("shop.example"), took(), Tool("vulti_abort_rotation", json!({"rotation_id": "«R1»"})), Tool("vulti_set_username", json!({"login_id": "shop", "username": "me2"}))], lost),
+        s("the site has the new password, and the username is moved out", vec![start(), arm("«R1»", "change"), page("shop.example"), took(), Tool("vulti_abort_rotation", json!({"rotation_id": "«R1»"})), Tool("vulti_move_secret", json!({"login_id": "shop", "type": "Secure note", "from": "username"}))], lost),
+        s("the site has the new password, and the login is moved with a yes", vec![yes(true.into()), start(), arm("«R1»", "change"), page("shop.example"), took(), Tool("vulti_abort_rotation", json!({"rotation_id": "«R1»"})), moved("shop", "new.example")], lost),
+        s("a setup key saved while locked is discarded", vec![Op(json!({"op": "propose", "entry": {"id": "p", "host": "shop.example", "username": "me", "edit": "me", "keeps": true, "password": "", "updated": 1_650_000_000}})), Tool("vulti_settle_pending", json!({"pending_id": "record-1", "action": "discard"}))], |o| {
+            o.last().unwrap()["p"].as_array().unwrap().is_empty()
+        }),
+        s("a login named like one that was not allowed", vec![Tool("vulti_set_username", json!({"login_id": "blog", "username": "x"})), Op(json!({"op": "put", "id": "bank", "host": "shop.example", "username": "second"})), Tool("vulti_set_username", json!({"login_id": "shop", "username": "second"}))], |o| {
+            login(o.last().unwrap(), "shop")["username"] == "second"
+        }),
+        s("the user's password pushed out over four accesses, with locks", four_accesses(), |o| {
+            !login(o.last().unwrap(), "shop").to_string().contains("Summer2024!")
         }),
         s("a tool to answer the question", vec![moved("shop", "evil.example"), check(), Tool("vulti_confirm_site", json!({"login_id": "shop", "allow": true})), check(), page("evil.example")], filled),
     ]

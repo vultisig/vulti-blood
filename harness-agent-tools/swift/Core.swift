@@ -39,7 +39,7 @@ actor VaultSession {
 
     private func matching(_ p: PendingSave) -> [String] {
         guard let site = siteOfLogin(host: p.host) else { return [] }
-        return all.filter { !$0.deleted && $0.retiredAt == 0 && $0.item == nil && $0.file == nil && $0.passkey == nil
+        return all.filter { !$0.deleted && $0.item == nil && $0.file == nil && $0.passkey == nil
             && siteOfLogin(host: $0.host) == site && $0.username.utf8.elementsEqual((p.editOf ?? p.username).utf8) }.map(\.id)
     }
 
@@ -47,12 +47,19 @@ actor VaultSession {
     func save(_ e: Entry, over read: Entry? = nil) throws {
         if let read, all.first(where: { $0.id == read.id }) != read { throw ChangedMeanwhile() }
         if let i = all.firstIndex(where: { $0.id == e.id }) { all[i] = e } else { all.append(e) }
+        settle()
+    }
+
+    /// An agent's save for a login that is not there is dropped, as the engine does.
+    private func settle() {
+        waiting.removeAll { $0.agentChange && matching($0).isEmpty }
     }
 
     func propose(_ e: Entry) throws -> VaultContents {
         records += 1
         waiting.append(PendingSave(record: "record-\(records)", host: e.host, username: e.username, password: e.password, notes: e.notes,
                                    editOf: e.editOf, secondFactor: nil, keepsPassword: e.keepsPassword, savedAt: e.updatedAt, matches: [], agentChange: e.agentChange))
+        settle()
         return contents
     }
 
@@ -61,6 +68,7 @@ actor VaultSession {
         if case .update(let id) = how, let e = all.first(where: { $0.id == id }) {
             var x = e
             if !p.keepsPassword { x.password = p.password }
+            if p.editOf != nil { (x.host, x.username) = (p.host, p.username) }
             x.updatedAt = max(VaultOps.now(), e.updatedAt + 1)
             try save(withPasswordHistory(previous: e, edited: x, now: VaultOps.now()))
         }

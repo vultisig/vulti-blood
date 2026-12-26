@@ -30,6 +30,10 @@ pub struct Rules {
     /// The passwords each allowed login has had since the user gave the access: its history keeps them all, whatever
     /// the agent does.
     since: BTreeMap<String, BTreeSet<String>>,
+    /// The last password the user (or a sync) gave each login, and those agents gave it since: kept whatever ends or locks.
+    own: BTreeMap<String, BTreeSet<String>>,
+    /// Locked, or the access ended, since the last one was given: the tools have forgotten which passwords there were.
+    forgot: bool,
     /// Whose password is one an agent gave: then the access after goes on with what there was.
     agents: BTreeSet<String>,
     current: BTreeMap<String, String>,
@@ -39,9 +43,17 @@ pub struct Rules {
     newest: String,
     /// What waited after the last op.
     waited: Vec<Value>,
+    /// The passkeys' own entries, and items: no logins.
+    others: BTreeSet<String>,
+    /// Whose site and username each login has.
+    names: BTreeMap<String, (String, String)>,
     grant: bool,
     pub fills: u64,
     pub confirmed: u64,
+}
+
+fn waits_still(out: &Value, p: &Value) -> bool {
+    out["p"].as_array().into_iter().flatten().any(|q| q["record"] == p["record"])
 }
 
 fn add(sites: &mut BTreeSet<String>, e: &Value) {
@@ -69,6 +81,9 @@ impl Rules {
             "unlock" | "save" => {
                 for e in op["entries"].as_array().into_iter().flatten().chain(op.get("entry")) {
                     add(self.users.entry(text(e, "id").into()).or_default(), e);
+                    if e["passkey"] == true || !text(e, "item").is_empty() || e["deleted"] == true {
+                        self.others.insert(text(e, "id").into());
+                    }
                 }
             }
             "put" => add(self.users.entry(text(op, "id").into()).or_default(), op),
@@ -128,7 +143,10 @@ impl Rules {
         } else if tool == "vulti_request_access" && out["a"]["result"]["isError"] == false || !self.grant {
             self.grant = true;
             self.yes.clear();
-            self.since = out["g"][1].as_array().into_iter().flatten().filter_map(Value::as_str).map(|id| (id.to_owned(), self.since.get(id).filter(|_| self.agents.contains(id)).cloned().unwrap_or_default())).collect();
+            self.since = out["g"][1].as_array().into_iter().flatten().filter_map(Value::as_str).map(|id| {
+                (id.to_owned(), self.since.get(id).filter(|_| !self.forgot && self.agents.contains(id)).cloned().unwrap_or_default())
+            }).collect();
+            self.forgot = false;
             let ids = out["g"][1].as_array().into_iter().flatten().filter_map(Value::as_str);
             self.allowed = ids.map(|id| (id.to_owned(), self.users.get(id).cloned().unwrap_or_default())).collect();
             for (id, site) in &self.stays {
@@ -137,6 +155,7 @@ impl Rules {
                 }
             }
         }
+        self.forgot |= text(op, "op") == "lock" || out["g"].is_null();
         self.kept(op, out)?;
         // To the agent: never a password.
         if text(op, "op") == "frame" {
@@ -204,7 +223,14 @@ impl Rules {
                     self.agents.insert(id.into());
                 } else {
                     self.agents.remove(id);
+                    self.own.remove(id);
                 }
+            }
+            if !password.is_empty() {
+                self.own.entry(id.into()).or_default().insert(password.into());
+            }
+            if agents && !self.own.get(id).is_none_or(|own| own.is_subset(&has(e))) {
+                return Err("the agent pushed out the last password the user gave a login, or one since".into());
             }
             let Some(since) = self.since.get_mut(text(e, "id")) else { continue };
             let has = has(e);
@@ -213,6 +239,22 @@ impl Rules {
             }
             since.retain(|p| has.contains(p));
             since.extend(Some(text(e, "password").to_owned()).filter(|p| !p.is_empty()));
+        }
+        // Of two logins with one site and username the engine can delete one: no tool makes two.
+        let name = |e: &Value| site_of_login(text(e, "host")).map(|s| (s, text(e, "username").to_owned()));
+        let here = logins.iter().filter(|e| e["item"].is_null() && !self.others.contains(text(e, "id")));
+        let names: BTreeMap<String, (String, String)> = here.filter_map(|e| Some((text(e, "id").to_owned(), name(e)?))).collect();
+        if agents {
+            for (id, n) in names.iter().filter(|(id, n)| self.names.get(*id).is_some_and(|was| was != *n)) {
+                if names.iter().any(|(other, m)| other != id && m == n) {
+                    return Err("the agent made a login like another one".into());
+                }
+            }
+        }
+        self.names = names;
+        let discarded = out["a"]["result"]["structuredContent"]["settled"] == "discarded";
+        if discarded && self.waited.iter().any(|p| p["keeps"] == true && !waits_still(out, p)) {
+            return Err("the agent threw away an edit".into());
         }
         let waits: Vec<Value> = out["p"].as_array().cloned().unwrap_or_default();
         if agents {

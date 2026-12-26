@@ -25,7 +25,7 @@ class VaultSession(val slot: Slot, start: List<Entry>, private val clock: () -> 
     private fun now() = clock().toULong()
 
     private fun matching(p: PendingSave): List<String> = all.filter {
-        !it.deleted && it.retiredAt == 0uL && it.item == null && it.file == null && it.passkey == null &&
+        !it.deleted && it.item == null && it.file == null && it.passkey == null &&
             siteOfLogin(it.host).let { s -> s != null && s == siteOfLogin(p.host) } && it.username == (p.editOf ?: p.username)
     }.map { it.id }
 
@@ -35,7 +35,13 @@ class VaultSession(val slot: Slot, start: List<Entry>, private val clock: () -> 
         if (read != null && entry(read.id) != read) throw ChangedException()
         val i = all.indexOfFirst { it.id == e.id }
         if (i >= 0) all[i] = e else all += e
+        settle()
         return e
+    }
+
+    /** An agent's save for a login that is not there is dropped, as the engine does. */
+    private fun settle() {
+        waiting.removeAll { it.agentChange && matching(it).isEmpty() }
     }
 
     fun edit(old: Entry, host: String, username: String, password: String, notes: String, quick: Boolean,
@@ -63,6 +69,7 @@ class VaultSession(val slot: Slot, start: List<Entry>, private val clock: () -> 
         if (closed) throw LockedException()
         waiting += PendingSave("record-${++records}", e.host, e.username, e.password, e.notes, e.editOf, null, e.keepsPassword, e.updatedAt,
             emptyList(), agentChange = e.agentChange)
+        settle()
         return contents
     }
 
@@ -71,7 +78,8 @@ class VaultSession(val slot: Slot, start: List<Entry>, private val clock: () -> 
         waiting.removeAll { it.record == pending.record }
         if (resolution is SaveResolution.Update) {
             val e = all.firstOrNull { it.id == resolution.entryId } ?: return
-            put(withPasswordHistory(e, e.copy(password = if (pending.keepsPassword) e.password else pending.password, updatedAt = maxOf(now(), e.updatedAt + 1u)), now()))
+            put(withPasswordHistory(e, e.copy(password = if (pending.keepsPassword) e.password else pending.password,
+                host = if (pending.editOf != null) pending.host else e.host, username = if (pending.editOf != null) pending.username else e.username, updatedAt = maxOf(now(), e.updatedAt + 1u)), now()))
         }
     }
 

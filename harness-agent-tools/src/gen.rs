@@ -278,6 +278,9 @@ impl Session {
                         2 => {
                             e["edit"] = e["username"].clone();
                             e["keeps"] = self.rng.one_in(2).into();
+                            if self.rng.one_in(3) {
+                                e["username"] = self.rng.of(USERS).into();
+                            }
                         }
                         _ => {}
                     }
