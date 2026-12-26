@@ -1,0 +1,144 @@
+#!/bin/sh
+# Makes "Vulti Blood.app" round a program that Blood built, without Xcode's Swift targets: folders, Info.plist,
+# entitlements, resources, signatures from the inside out, and a check of what came out.
+#
+#   mac/ui-shell/bundle.sh --exe PROGRAM --out FOLDER [options]
+#     --name NAME          "Vulti Blood"; the app is FOLDER/NAME.app
+#     --id ID              org.vulti.blood
+#     --version V --build N   26.6 and 1
+#     --helper FILE        a program for Contents/MacOS (vulti-mcp, vulti-native-host); may be given again
+#     --words FOLDER       i18n/words, --core FILE i18n/core.json, --extension FOLDER the browser extension
+#     --icon FILE.icns
+#     --plugin X.appex     a finished extension for Contents/PlugIns, signed already with its own entitlements; again
+#     --team TEAM          243DQ8379V: the prefix of the app and keychain groups
+#     --sign IDENTITY      a certificate's hash or name; "-" signs for this Mac only (the default)
+#     --profile FILE       a provisioning profile for ID. Only with it does the app get its keychain group and AutoFill
+#     --no-sign            leave it unsigned: all that a machine other than a Mac can do
+# It installs nothing, registers nothing with Launch Services, asks Apple for nothing, and refuses the real app's names.
+set -eu
+die() { echo "bundle: $*" >&2; exit 1; }
+name="Vulti Blood"; id=org.vulti.blood; version=26.6; build=1; team=243DQ8379V; sign=-; dosign=1
+exe= out= words= core= extension= icon= profile=
+lists=$(mktemp -d); trap 'rm -rf "$lists"' EXIT; : > "$lists/helpers"; : > "$lists/plugins"
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --no-sign) dosign=0; shift; continue ;;
+        --exe|--out|--name|--id|--version|--build|--helper|--words|--core|--extension|--icon|--plugin|--team|--sign|--profile) [ $# -ge 2 ] || die "$1 needs a value" ;;
+        *) die "unknown option $1" ;;
+    esac
+    case "$1" in
+        --exe) exe=$2 ;; --out) out=$2 ;; --name) name=$2 ;; --id) id=$2 ;; --version) version=$2 ;; --build) build=$2 ;;
+        --words) words=$2 ;; --core) core=$2 ;; --extension) extension=$2 ;; --icon) icon=$2 ;; --team) team=$2 ;;
+        --sign) sign=$2 ;; --profile) profile=$2 ;;
+        --helper) echo "$2" >> "$lists/helpers" ;; --plugin) echo "$2" >> "$lists/plugins" ;;
+    esac
+    shift 2
+done
+[ -f "$exe" ] || die "--exe: no such program"
+[ -n "$out" ] || die "--out is needed"
+# The experiment's identity only (reports/handoff/mac/APP-IDENTITY.md).
+case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "id $id is not the experiment's" ;; esac
+case "$name" in "Vulti Blood"|"Vulti Blood "*) ;; *) die "the name must begin with Vulti Blood" ;; esac
+case "$name$version$build$team" in *[!A-Za-z0-9.\ ]*) die "a name, version or team has a character that is not allowed" ;; esac
+[ "$team" != 5BP27CHH4Y ] || die "that is the real app's team"
+elsewhere() { case "$1/" in /Applications/*|"${HOME:-/nowhere}/Applications/"*) die "not in an Applications folder" ;; esac; }
+elsewhere "$out"; mkdir -p "$out"; out=$(cd "$out" && pwd -P); elsewhere "$out"
+[ $dosign = 0 ] || [ "$(uname -s)" = Darwin ] || die "signing needs a Mac: use --no-sign"
+[ -z "$profile" ] || [ "$sign" != - ] || die "a profile needs --sign with the certificate it names"
+app="$out/$name.app"; bin=vulti-blood
+if [ -e "$app" ]; then
+    # Only one of our own making is replaced.
+    grep -q "<string>$id</string>" "$app/Contents/Info.plist" 2>/dev/null || die "$app is there and is not $id"
+    rm -rf "$app"
+fi
+c="$app/Contents"; mkdir -p "$c/MacOS" "$c/Resources"
+cp "$exe" "$c/MacOS/$bin"; chmod 755 "$c/MacOS/$bin"
+[ -z "$words" ] || cp -R "$words" "$c/Resources/words"
+[ -z "$core" ] || cp "$core" "$c/Resources/core.json"
+[ -z "$extension" ] || cp -R "$extension" "$c/Resources/BrowserExtension"
+iconkey=
+if [ -n "$icon" ]; then cp "$icon" "$c/Resources/AppIcon.icns"; iconkey="<key>CFBundleIconFile</key><string>AppIcon</string>"; fi
+while read -r h; do cp "$h" "$c/MacOS/"; chmod 755 "$c/MacOS/$(basename "$h")"; done < "$lists/helpers"
+while read -r p; do mkdir -p "$c/PlugIns"; cp -R "$p" "$c/PlugIns/"; done < "$lists/plugins"
+group=$team.org.vulti.blood.shared
+
+# What Xcode made from project.yml's `Vulti` target, with the experiment's names. Not claimed yet, because a build that
+# is only tried must not come up in the person's menus: the otpauth: link, file types ("Open With"), and the import
+# from Passwords (NSUserActivityTypes).
+cat > "$c/Info.plist" <<P
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleDisplayName</key><string>$name</string>
+    <key>CFBundleExecutable</key><string>$bin</string>
+    $iconkey
+    <key>CFBundleIdentifier</key><string>$id</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleLocalizations</key>
+    <array><string>en</string><string>de</string><string>es</string><string>fr</string><string>it</string><string>ja</string><string>ko</string><string>nl</string><string>pl</string><string>pt-BR</string><string>zh-Hans</string></array>
+    <key>CFBundleName</key><string>$name</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>$version</string>
+    <key>CFBundleVersion</key><string>$build</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+    <key>LSMinimumSystemVersion</key><string>15.0</string>
+    <key>NSBonjourServices</key><array><string>_vultiblood._tcp</string></array>
+    <key>NSCameraUsageDescription</key><string>Vulti Blood scans the code on your other device.</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSLocalNetworkUsageDescription</key><string>Vulti Blood talks to your phones on this network.</string>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>VultiAppGroup</key><string>$group</string>
+    <key>VultiSharedKeychainGroup</key><string>$group</string>
+</dict>
+</plist>
+P
+printf 'APPL????' > "$c/PkgInfo"
+
+# The entitlements. Without a profile macOS kills a program at its start for claiming the restricted ones (the keychain
+# group, AutoFill), so they are left out, and keys go to the login keychain, as in first-build-signed.md.
+ent="$out/$name.entitlements"
+{
+    echo '<?xml version="1.0" encoding="UTF-8"?>'
+    echo '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">'
+    echo '<plist version="1.0"><dict>'
+    echo '    <key>com.apple.security.device.camera</key><true/>'
+    if [ "$sign" != - ]; then
+        echo "    <key>com.apple.security.application-groups</key><array><string>$group</string></array>"
+    fi
+    if [ -n "$profile" ]; then
+        echo "    <key>com.apple.application-identifier</key><string>$team.$id</string>"
+        echo "    <key>com.apple.developer.team-identifier</key><string>$team</string>"
+        echo "    <key>keychain-access-groups</key><array><string>$group</string></array>"
+        echo '    <key>com.apple.developer.authentication-services.autofill-credential-provider</key><true/>'
+    fi
+    echo '</dict></plist>'
+} > "$ent"
+[ -z "$profile" ] || cp "$profile" "$c/embedded.provisionprofile"
+
+if [ $dosign = 0 ]; then echo "made, not signed: $app"; exit 0; fi
+
+plutil -lint -s "$c/Info.plist" "$ent"
+if [ -n "$profile" ]; then
+    # The profile must be for this app and this team, or the app would only die at its start.
+    security cms -D -i "$profile" > "$lists/profile.plist"
+    has=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.application-identifier' "$lists/profile.plist")
+    case "$has" in "$team.$id"|"$team.*") ;; *) die "the profile is for $has" ;; esac
+fi
+# From the inside out. The helpers' identifiers are what the app's socket check asks for; the extensions keep theirs.
+while read -r h; do
+    f=$(basename "$h"); codesign --force --options runtime --timestamp=none --sign "$sign" --identifier "org.vulti.blood.${f#vulti-}" "$c/MacOS/$f"
+done < "$lists/helpers"
+while read -r p; do codesign --verify --strict "$c/PlugIns/$(basename "$p")" || die "$(basename "$p") is not signed"; done < "$lists/plugins"
+codesign --force --options runtime --timestamp=none --sign "$sign" --entitlements "$ent" "$app"
+
+yes() { if eval "$2" >/dev/null 2>&1; then echo "$1: yes"; else echo "$1: NO"; bad=1; fi; }
+bad=0
+yes "the signature is whole" 'codesign --verify --deep --strict "$app"'
+yes "the identifier is $id" 'codesign -dv "$app" 2>&1 | grep -qx "Identifier=$id"'
+yes "hardened runtime" 'codesign -dv "$app" 2>&1 | grep -q "flags=.*runtime"'
+[ "$sign" = - ] || yes "the team is $team" 'codesign -dv "$app" 2>&1 | grep -qx "TeamIdentifier=$team"'
+yes "no name of the real app" '! grep -raqE "org\.vulti\.(app|mac|shared)|5BP27CHH4Y|com\.vulti\.host" "$app"'
+echo "app: $app"
+exit $bad
