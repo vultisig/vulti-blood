@@ -986,6 +986,10 @@ class AgentRotationsBefore(
             throw AgentFailure("A page may have had this password, and the site may have taken it: only the user may discard it, in Vulti's Review, where it stays. Tell the user which login.")
         if (keep && p.agentChange && !siteTookIt) throw AgentFailure("An agent's new password: keep it only once the site showed it took it (site_took_it: true); otherwise discard it.")
         val e = s.contents.entries.firstOrNull { it.id == login && !it.deleted }
+        // A code has no history: the one written over would be nowhere.
+        if (keep && !p.retire && e != null && "totp" in p.changes &&
+            (e.totp != null || s.contents.pending.any { it.record != p.record && login in it.matches && "totp" in it.changes }))
+            throw AgentFailure("This edit holds a 2FA setup key, and the login has one already or another waits. Only one of them works on the site, and Vulti does not know which: only the user may choose, in Vulti's Review, where it stays. Tell the user which login.")
         if (keep && p.editOf != null && !p.retire && e != null) { noneWaits(s, e, p.host, p.username); notTaken(s, e, p.host, p.username) }
         val changes = keep && !p.retire && !p.keepsPassword && e != null && e.password != p.password
         if (changes) mayChange(e!!, p.password, seen)

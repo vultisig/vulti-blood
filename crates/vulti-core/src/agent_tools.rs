@@ -155,6 +155,8 @@ pub struct Pending {
     pub edit: bool,
     /// An edit that leaves the password as it is.
     pub keeps_password: bool,
+    /// It sets the login's one-time code.
+    pub totp: bool,
     pub saved_at: u64,
     /// The logins it is for.
     pub matches: Vec<String>,
@@ -2628,6 +2630,10 @@ impl Run {
             return refuse("An agent's new password: keep it only once the site showed it took it (site_took_it: true); otherwise discard it.");
         }
         let e = v.entry(&login).filter(|_| keep && !p.retire);
+        // A code has no history: the one written over would be nowhere.
+        if p.totp && e.is_some_and(|e| e.totp.is_some() || v.other_code(p, &login)) {
+            return refuse("This edit holds a 2FA setup key, and the login has one already or another waits. Only one of them works on the site, and Vulti does not know which: only the user may choose, in Vulti's Review, where it stays. Tell the user which login.");
+        }
         if let Some(e) = e.filter(|_| p.edit) {
             self.none_waits(&v, e, &p.host, &p.username)?;
             self.not_taken(&v, e, &p.host, &p.username)?;
@@ -2666,6 +2672,12 @@ struct MoveSecret<'a> {
 }
 
 impl Vault {
+    /// Whether another save that waits for `login` than `p` sets its code.
+    fn other_code(&self, p: &Pending, login: &str) -> bool {
+        let mut others = self.pending.iter().filter(|q| q.record != p.record);
+        others.any(|q| q.totp && q.matches.iter().any(|m| m == login))
+    }
+
     fn has_password(&self, login: &str, password: &Secret) -> bool {
         self.entry(login).is_some_and(|e| e.password == **password)
     }

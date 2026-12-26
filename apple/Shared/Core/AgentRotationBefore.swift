@@ -1197,6 +1197,11 @@ actor AgentRotationsBefore {
             throw AgentFailure("An agent's new password: keep it only once the site showed it took it (site_took_it: true); otherwise discard it.")
         }
         let e = contents.entries.first { $0.id == login && !$0.deleted }
+        // A code has no history: the one written over would be nowhere.
+        if keep, !p.retire, let e, p.changes.contains("totp"),
+           e.totp != nil || contents.pending.contains(where: { $0.record != p.record && $0.matches.contains(login) && $0.changes.contains("totp") }) {
+            throw AgentFailure("This edit holds a 2FA setup key, and the login has one already or another waits. Only one of them works on the site, and Vulti does not know which: only the user may choose, in Vulti's Review, where it stays. Tell the user which login.")
+        }
         if keep, p.editOf != nil, !p.retire, let e {
             try await noneWaits(s, e, host: p.host, username: p.username)
             try await notTaken(s, e, host: p.host, username: p.username)

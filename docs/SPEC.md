@@ -2916,7 +2916,10 @@ Three more agent tools, all within the grant:
   (the extension puts it into the page's form as it saves it, 8.4), one a
   rotation filled, or an agent's whose rotation the app no longer knows. Nor
   any other Edit: a 2FA setup key saved while Vulti was locked waits as one,
-  and the site has it. It stays in Review.
+  and the site has it. It stays in Review. Nor does an agent keep an Edit
+  that sets a 2FA code when the login has one, or another such Edit waits: a
+  code has no history, so the one written over would be gone, and only the user
+  can say which of them the site has.
   Reconcile matches a save to every login with its site and username, and
   an agent can change both on an allowed login. So the save of a rotation is
   the login's that it was made for, which the app knows for as long as it

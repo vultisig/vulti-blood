@@ -18,6 +18,7 @@ struct Save {
     /// An edit of this login, not a password alone.
     edit_of: Option<String>,
     keeps_password: bool,
+    totp: Option<vulti_core::totp::Totp>,
 }
 
 struct World {
@@ -107,6 +108,7 @@ impl World {
             password: Zeroizing::new(s.entry.password.clone()),
             edit: s.edit_of.is_some(),
             keeps_password: s.keeps_password,
+            totp: s.totp.is_some(),
             saved_at: s.entry.updated_at,
             matches: match &s.edit_of {
                 Some(id) => vec![id.clone()],
@@ -132,6 +134,7 @@ impl World {
             entry,
             edit_of: None,
             keeps_password: false,
+            totp: None,
         });
         record
     }
@@ -144,6 +147,9 @@ impl World {
             let old = e.clone();
             if !save.keeps_password {
                 e.password = save.entry.password.clone();
+            }
+            if save.totp.is_some() {
+                e.totp = save.totp.clone();
             }
             if save.edit_of.is_some() {
                 e.host = save.entry.host.clone();
@@ -3103,4 +3109,36 @@ fn a_site_the_user_left_in_an_earlier_access_is_asked_about() {
         assert_eq!(w.move_to("shop", "shop.example")["isError"], true, "{back}");
         assert_eq!(w.new_sites.len(), asked + 1, "{back}");
     }
+}
+
+/// Two setup keys saved while locked: the site has one of them, and a code has
+/// no history. Which one is the user's to say, whatever is kept first.
+#[test]
+fn an_agent_does_not_choose_between_two_codes() {
+    let code = |key: &str| vulti_core::totp::Totp::from_secret(key, "i", "a").unwrap();
+    let (old, new) = ("JBSWY3DPEHPK3PXP", "KRSXG5CTMVRXEZLU");
+    let waits = |w: &mut World, key: &str| {
+        let record = w.propose(login("", "shop.example", "me", "Summer2024!"));
+        let save = w.waiting.last_mut().unwrap();
+        (save.edit_of, save.keeps_password) = (Some("shop".into()), true);
+        save.totp = Some(code(key));
+        json!({"pending_id": record, "action": "keep"})
+    };
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let (one, two) = (waits(&mut w, old), waits(&mut w, new));
+    for args in [&two, &one] {
+        let said = w.refused("vulti_settle_pending", args.clone());
+        assert!(said.contains("only the user may choose"), "{said}");
+    }
+    assert_eq!(w.waiting.len(), 2);
+    // The user keeps one; the other is not the agent's to write over it.
+    w.resolve("record-2", Some("shop"));
+    w.refused("vulti_settle_pending", one);
+    assert_eq!(w.entry("shop").totp.as_ref().unwrap().secret, new);
+    assert_eq!(w.waiting.len(), 1);
+    // The only one, for a login with none, is kept.
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let one = waits(&mut w, old);
+    w.tool("vulti_settle_pending", one);
+    assert_eq!(w.entry("shop").totp.as_ref().unwrap().secret, old);
 }

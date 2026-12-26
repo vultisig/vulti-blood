@@ -1114,6 +1114,31 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals("password1", page(d, "evil.example")!!["current"])
     }
 
+    /** Two setup keys saved while locked, and the site has one of them: a code has no history, so the agent does not choose. */
+    @Test fun anAgentDoesNotChooseBetweenTwoCodes() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        fun code(key: String) {
+            d.lock()
+            assertEquals(true, BrowserRequests.handle(mapOf("type" to "add-code", "host" to "shop.example", "username" to "me", "text" to key),
+                d.model.browserActions, fromBrowser = true)["ok"])
+            Thread.sleep(1_100)
+            unlockHosted(d, a)
+        }
+        code("JBSWY3DPEHPK3PXPJBSWY3DP"); code("KRSXG5CTMVRXEZLUKRSXG5CT")
+        d.await("both in Review") { s -> s.pending.size == 2 }
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        fun waiting() = d.model.unlockedVault!!.contents.pending.sortedByDescending { it.savedAt }
+        fun keep(record: String) = mcp(d, "tools/call", mapOf("name" to "vulti_settle_pending", "arguments" to mapOf("pending_id" to record, "action" to "keep")))
+        val said = waiting().map { text(keep(it.record)) }
+        assertEquals(2, waiting().size, "the key the site has now was written over, and is nowhere")
+        assertTrue(said.all { "only the user may choose" in it }, "$said")
+        // The user keeps the newer one: the other is still not the agent's to write over it.
+        d.model.unlockedVault!!.let { v -> v.resolve(waiting().first(), uniffi.vulti_ffi.SaveResolution.Update(v.contents.entries.single().id)) }
+        assertEquals(true, keep(waiting().single().record)["isError"])
+        assertEquals("KRSXG5CTMVRXEZLUKRSXG5CT", d.model.unlockedVault!!.contents.entries.single().totp?.secret)
+    }
+
     /** A page gets the passwords while the same rotation is armed again, or its status asked for: Vulti still knows that one did. */
     @Test fun aFillWhileArmedAgainIsNotForgotten() {
         for (tool in listOf("vulti_arm_fill", "vulti_rotation_status")) {
