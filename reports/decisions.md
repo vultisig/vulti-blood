@@ -368,3 +368,14 @@ strength of this message.
     worth; every such difference is listed in
     `reports/ui/visual-differences.md` with a picture of both and the
     reason, for the owner to see. A difference not on that list is a fault.
+
+40. **2026-12-26, the owner**: "if you can make it look and feel like
+    ios27 Glass - bonus points. and it has to be *faster* and *smoother*
+    than Swift." So (a) a REQUIREMENT: on the same Mac and the same vault
+    the Blood app is faster and smoother than the Swift app, measured
+    (time to open each screen, frame times while scrolling and animating,
+    dropped frames, CPU, memory, energy); a screen that is slower or drops
+    more frames is a fault, as decision 13 says for the core. (b) a BONUS,
+    after parity (decision 39): Apple's glass look and feel of this year's
+    systems (translucent, refracting, moving with the content). Where the
+    Swift app already has it, it is part of parity, not a bonus.

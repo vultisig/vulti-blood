@@ -114,3 +114,14 @@ coordinator decides the order of merging into `vulti/ui-all`.
 - A difference that comes from the toolkit (text rendering, a control the
   system draws, a material or blur, scroll feel) is a toolkit gap first:
   decision 38 applies before a row in that file does.
+
+## Added 2026-12-26 18:00 UTC: decision 40, faster and smoother; glass
+
+- Requirement: every screen is faster and smoother than the Swift app's on
+  the same Mac and vault, measured: time to open, frame times while
+  scrolling and animating (median, 99th percentile, frames over 8.3 and
+  16.7 ms, longest), CPU, memory, energy. Slower is a fault. The `render`
+  session owns the measuring tools; every screens session runs them.
+- Bonus, after parity: the glass look. The `render` session builds the
+  material in the toolkit; screens use it through the theme only, so it
+  can be turned on and off in one place.
