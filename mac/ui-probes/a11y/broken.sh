@@ -53,6 +53,10 @@ if [ "$kind" != blood ]; then
         // Not a key' "$run" "$hit"
     try "a secret field takes a composition" $s 'if (!s || shell_takes_secret(s)) return;' 'if (!s) return;' "$run" "$hit"
     try "a composition goes on into a secret field" $s '    if (next.active != 1u) {' '    if (next.active == 0u) {' "$run" "$hit"
+    hit='composition by the pump: .* [1-9][0-9]* wrong'
+    try "the keys of a burst come all at once" $s 'match_key_hold, NULL)) return NSEventMaskAny;' 'match_key_hold, NULL) || true) return NSEventMaskAny;' "$run" "$hit"
+    try "a held key's repeats do not say so" $s 'dst->ime_key_repeat = (e.isARepeat == YES);' 'dst->ime_key_repeat = false;' "$run" "$hit"
+    try "a focus still moving ends a composition" $s '    if (next.active != 1u) {' '    if (next.active != 1u || next.pad != 0u) {' "$run" "$hit"
 fi
 if [ "$kind" != objc ]; then
     export BLOOD_JOBS=${BLOOD_JOBS:-3}; hit='failed=[1-9]'

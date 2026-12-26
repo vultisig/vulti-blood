@@ -7,6 +7,11 @@
 #include "ui_abi.h"
 #include "../ui_ime.h"
 #include "../ui_inbox.h"
+#if __has_include("../ui_key_hold.h")
+#include "../ui_key_hold.h"
+#else
+typedef struct { bool moving; } UiKeyHold;
+#endif
 
 #define INBOX_CAP 256
 #define NSUIntegerMax 0xffffffffffffffffUL
@@ -41,7 +46,7 @@ typedef NSRange *NSRangePointer;
 @class UiMetalView;
 // The fields of the shell that the cut code uses.
 typedef struct MacShell {
-    pthread_mutex_t mu; pthread_cond_t cv;
+    pthread_mutex_t mu; pthread_cond_t cv; UiKeyHold key_hold;
     HostEvent inbox[INBOX_CAP]; uint32_t inbox_head, inbox_tail;
     bool headless, queued_resize_synthetic, quit_pending; uint32_t quit_pending_mods; uint64_t quit_pending_ns, last_tick_ns;
     UiImeCursor ime_cursor; char ime_preedit[UI_IME_BUF_CAP]; uint32_t ime_preedit_len, ime_preedit_sel_start, ime_preedit_sel_end;

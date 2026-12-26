@@ -18,4 +18,12 @@ if grep -q UI_IME_SECURE "$src/shell_mac.m"; then  # since the merge with the se
     clang $f -I"$out" -c ime.m -o "$out/ime.o"
     clang "$out/fake.o" "$out/ime.o" -L"$gcc" -lobjc -lm -lpthread -Wl,--wrap=__objc_exec_class -o "$out/ime"
     "$out/ime"
+    if [ -f "$src/../ui_key_hold.h" ]; then  # since one key a turn
+        sec=../../../blood/ui_secure
+        python3 "$sec/cut_poll.py" "$src/shell_mac.m" > "$out/poll.inc"; python3 cut.py "$src/shell_mac.m" more > "$out/more.inc"
+        sed 's/UiImeCommitQueue ime_commits; /&UiImeDoc ime_doc; /; s/^int main(void)/__attribute__((unused)) static int keys_main(void)/; s/"cut.inc"/"poll.inc"/' "$sec/keys.m" > "$out/keys.inc"
+        clang $f -w -I"$out" -c compose.m -o "$out/compose.o"
+        clang "$out/fake.o" "$out/compose.o" -L"$gcc" -lobjc -lm -lpthread -Wl,--wrap=__objc_exec_class -o "$out/compose"
+        "$out/compose"
+    fi
 fi
