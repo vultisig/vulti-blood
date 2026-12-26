@@ -120,3 +120,6 @@ Each group's file in `groups/` has three functions that `main.blood` calls for t
 - `shell(s, mut sh)`: each turn, to declare drops, menus, a status item or a timer. No timer while nothing moves: it wakes the whole window.
 - `heard_system(mut s, ev, mut c)`: what the system told (`Msg.Sys`): a file, a link, the end of a drag. A link may hold a secret: no log, no description.
 - `window(mut s, mut w)`: after the turn's work, with the `ui.Window` itself, for `w.upload_image`. It is called often: do something only when something is new.
+
+A thread of yours that has something for the window rings the app's bell (`ui_shell.bell`), instead of being asked every 100 ms: `App.polls` is for what cannot ring yet.
+What only a Mac can link lies in `on_mac/`, in the place of a stand-in of the same name in `core/`; `VB_FOR=macos workspace.sh` makes a Mac's workspace on any system, to compile it.

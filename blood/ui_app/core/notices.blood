@@ -1,0 +1,12 @@
+// What macOS tells of the Mac itself: it sleeps, the screen locks, another account is switched to, the app
+// comes to the front (`watchForLock`, apple/Mac/VultiMacApp.swift:173). It is asked for, one at a time.
+namespace app.notices
+
+pub service Notices {
+    /// What came, the oldest first. **The one before is dealt with when this is called again**: macOS
+    /// is held awake after `Sleep` until then, so the vault is locked before the next call.
+    fn next() -> Option<ui_shell.lock_on.Event>
+}
+
+/// Where nobody tells anything: the walks, and a system that is not a Mac.
+pub layer Silent: Notices { fn next() -> Option<ui_shell.lock_on.Event> { .None } }

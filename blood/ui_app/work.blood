@@ -70,7 +70,10 @@ fn App.trouble(mut s: App, e: app.call.Fault) {
     else { s.fail(why) }
 }
 
-/// Whether something may come without a key pressed: the loop looks often then.
+/// Whether something may come that rings no bell: the loop looks often then. Jobs ring (`serve`).
+pub fn App.polls(s: App) -> bool { s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+
+/// Whether something may come without a key pressed.
 pub fn App.waits(s: App) -> bool { s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
 /// After a change of the main vault: what Get finds is written again, beside the
@@ -109,6 +112,39 @@ pub fn App.found_value(s: App, key: str) -> str {
 pub fn App.found(s: App) -> Option<u64> {
     if s.got is .Some(all) { if all.len() == 1 { return .Some(0) }; if s.picked is .Some(n) { if n < all.len() { return .Some(n) } } }
     .None
+}
+
+/// Locks now. Nothing holds it up: no answer that is missing, no disk that is full.
+pub fn App.lock(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    // Asked for twice in one turn: it is locked.
+    if !s.open.there() { return }
+    // Recent goes with the vault's last write. Changes are on the disk since they were made, so
+    // a disk that refuses this one does not hold the vault open.
+    try { s.open.stored.save()? } catch { _ => () }
+    // A copied password stays its 60 seconds, as in the Swift app.
+    s.close()
+    s.rest()
+}
+
+/// How long macOS is kept from sleeping, in turns of 5 milliseconds, while a job still has the vault's keys: 10 seconds.
+/// It waits 30 by itself.
+const LAST: u64 = 2000
+
+/// Until nothing that was let go of is left in the core: a job may be out that uses it (`let_go`).
+fn App.all_gone(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    for _ in 0..LAST {
+        s.hand_out()
+        s.gather()
+        if s.none_out() { return }
+        try { std.tasks.sleep(std.time.Duration { ns: 5000000 })? } catch { std.tasks.Cancelled { .. } => return }
+    }
+}
+
+/// What the Mac told of itself. It locks here and not in a job: the next question lets the Mac sleep.
+pub fn App.heed(mut s: App) needs { app.notices.Notices, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    while app.notices.Notices.next() is .Some(e) {
+        if e.locks() { s.todo.retain { d => !(d is .Lock) }; s.lock(); s.all_gone() } else { app.system.came_to_front(mut s) }
+    }
 }
 
 fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
@@ -164,16 +200,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
         }
         .AddKey => add_key(mut s),
         .OpenSite { id } => app.items.work(mut s, .OpenSite { id })?,
-        .Lock => {
-            // Asked for twice in one turn: it is locked.
-            if !s.open.there() { return }
-            // Recent goes with the vault's last write. Changes are on the disk since they were made, so
-            // a disk that refuses this one does not hold the vault open.
-            try { s.open.stored.save()? } catch { _ => () }
-            // A copied password stays its 60 seconds, as in the Swift app.
-            s.close()
-            s.rest()
-        }
+        .Lock => s.lock(),
         .Health => ask_report(mut s),
         .Get => s.look_up()?,
         .AddDevice => s.add_device()?,

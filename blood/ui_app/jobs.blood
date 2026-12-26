@@ -311,9 +311,11 @@ pub layer Threads(jobs: view std.sync.Channel<(u64, Job)>, answers: view std.syn
 
 pub const THREADS: u64 = 2
 
-pub fn serve(jobs: std.sync.Channel<(u64, Job)>, answers: std.sync.Channel<(u64, Answer)>) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+/// `bell`: rung for each answer, so that the window waits and does not ask.
+pub fn serve(jobs: std.sync.Channel<(u64, Job)>, answers: std.sync.Channel<(u64, Answer)>, bell: Option<ui_shell.bell.Bell>) needs { std.os.Libc, app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     loop {
         let (id, job) = try { jobs.recv()? } catch { _ => return }
         match move answers.try_send(move (id, run(move job))) { .Ok(_) => (), .Err(_) => () }
+        ui_shell.bell.ring(bell)
     }
 }

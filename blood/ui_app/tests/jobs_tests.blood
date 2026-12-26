@@ -13,7 +13,7 @@ test "a job is under way until its answer lands; Cancel forgets a run's, Lock th
 }
 
 test "two threads take every job, answer each once and end when there are no more" {
-    provide { std.sys.Host, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
         defer std.sync.Shared.release_mutex<app.device.Files>(move files)
         let keys = std.sync.Shared.new_mutex<app.device.Soft>(app.core_tests.soft()?)
@@ -21,9 +21,11 @@ test "two threads take every job, answer each once and end when there are no mor
         let jobs = std.sync.Channel.new<(u64, app.Job)>(0)
         let answers = std.sync.Channel.new<(u64, app.Answer)>(0)
         provide { app.device.Memory(files), app.device.Guarded(keys), app.host.Quiet, app.Threads(jobs, answers) } {
+            let bell = ui_shell.bell.Bell.new() ?? { assert false; return }
+            assert !rang(bell)
             scope {
-                let one = fork { app.serve(jobs, answers) }
-                let two = fork { app.serve(jobs, answers) }
+                let one = fork { app.serve(jobs, answers, .Some(bell)) }
+                let two = fork { app.serve(jobs, answers, .Some(bell)) }
                 // A store of no vault: refused by the core, at once.
                 for id in 1..41 { app.Worker.start(id, .Quick { work: app.quick.Work { entries: std.bytes.Bytes.new(), recent: std.bytes.Bytes.new(), memo: 0, unlocked: 0 } }) }
                 std.sync.Channel.close(jobs)
@@ -37,11 +39,18 @@ test "two threads take every job, answer each once and end when there are no mor
                 assert answer is .Refused { .. } && !seen.contains(id)
                 seen.push(id)
             }
-            assert seen.len() == 40
+            assert seen.len() == 40 && rang(bell)
+            bell.quiet()
+            assert !rang(bell)
         }
         std.sync.Channel.release(move jobs)
         std.sync.Channel.release(move answers)
     }
+}
+
+fn rang(b: ui_shell.bell.Bell) -> bool needs { std.os.Libc } {
+    let p = std.os.poll_batch(b.fd(), std.os.POLLIN)
+    (std.os.Libc.poll(mut p, std.ffi.CNfds.from_u64(1), 0) ?? 0) > 0
 }
 
 /// A log with nothing in it, and how often `n` calls on it were refused.
@@ -270,6 +279,42 @@ test "the window closes: the vault locks and the app ends, but for the SSH agent
                 assert s.window && !s.open.there()
                 s.end_app()
             }
+        }
+    }
+}
+
+/// macOS as the shell's watch gives it. `open`: a key of the vault's in the core. Whether it was still there is
+/// written down at each question: the one after `Sleep` lets the Mac sleep.
+struct Told { events: Vec<ui_shell.lock_on.Event>, asked: u64 = 0, there: Vec<bool> = [] }
+layer Mac(told: std.sync.Shared<std.sync.Mutex<Told>>, open: u64): app.notices.Notices {
+    fn next() -> Option<ui_shell.lock_on.Event> {
+        let there = mac.patient.state(open) != .Gone
+        std.sync.Shared.with_mutex<Told, Option<ui_shell.lock_on.Event>>(told, |mut t: Told| -> Option<ui_shell.lock_on.Event> {
+            t.there.push(there)
+            t.asked += 1
+            if t.asked > t.events.len() { .None } else { .Some(t.events[t.asked - 1]) }
+        })
+    }
+}
+
+test "the Mac sleeps, its screen locks or another account comes: the vault is locked before macOS is asked again" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+        for why in [ui_shell.lock_on.Event.Sleep, .ScreenLocked, .OtherAccount] {
+            let s = app.screens_tests.full(0)?
+            let told = std.sync.Shared.new_mutex<Told>(Told { events: [.Front, why, .Front] })
+            defer std.sync.Shared.release_mutex<Told>(move told)
+            // A Lock that was pressed in the same turn is no second one.
+            s.todo.push(.Lock)
+            provide { Mac(told, s.open.unlocked) } { s.heed() }
+            let seen = std.sync.Shared.with_mutex<Told, Vec<bool>>(told, |mut t: Told| -> Vec<bool> { t.there.clone() })
+            let order = ""
+            for x in seen { order.push(if x { "open " } else { "gone " }) }
+            assert order == "open open gone gone "
+            assert !s.open.there() && s.screen == .Locked
+            assert s.todo.is_empty()
+            s.end_app()
         }
     }
 }

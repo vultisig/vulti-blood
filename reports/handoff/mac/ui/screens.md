@@ -84,3 +84,25 @@ VoiceOver through the path of step 3; Japanese, Korean or Chinese input (the sec
   be done by its next start; that is the `secure` session's part, and this app must not get the real clipboard before it.
 
 Try it: `kill -ILL` the window program after a copy, once `Board` is real, and look at the clipboard.
+
+## 6. The window's own side (2026-12-26; everything here is only compiled, 264 pieces for macos-arm64, and tested as changes of state)
+
+The toolkit is the commit `PIN` in `blood/ui_app/workspace.sh`; on a Mac that script puts `on_mac/*.blood` in place by itself. Linking on the Mac is the first question: `lock_on` asks for IOKit and AppKit.
+The tests are now `passed=180` or more, `failed=0`; the walk 487 and 3. Test vaults only, in a bundle of its own identifier, whose Info.plist has `CFBundleLocalizations` with the 11 languages of `apple/project.yml:82`.
+
+| | Do | Must be |
+|---|---|---|
+| 1 | Open the window the first time; move and size it; quit; open it again | first 640 by 760; never smaller than 460 by 600; the second time where it was left |
+| 2 | Change the system's appearance, and Reduce motion, while it is open | it follows both, with no restart |
+| 3 | Look at the menu bar | no New and no Command-N; Command-C, V, X, A work in a field; Command-L does nothing |
+| 4 | Unlock; close the window with the red button | the program ends. With the SSH agent on it goes on, and a click on its Dock icon brings the window back, **locked** |
+| 5 | Unlock; Command-Q | it ends; the next start shows what was saved last |
+| 6 | Unlock; touch nothing | it locks after 15 minutes (looked at every 30 s). For a short run change `AFTER` in `core/autolock.blood` **in the workspace's copy** to 60000 |
+| 7 | The same, moving the mouse now and then, then with the pointer over another app | the first holds it open; say what the second does, and what the Swift app does beside it |
+| 8 | Unlock; lock the screen; come back. Again with sleep (`pmset sleepnow`, a person or a power schedule wakes it), and with another account | locked each time. **For sleep the log must show the lock before the sleep, not after the waking:** write the time of both |
+| 9 | Unlock with 10,000 logins, save one, and sleep the Mac at once | it locks before it sleeps; say how many seconds that took |
+| 10 | Leave the window open and unlocked on the list for a minute, no code on screen; then on a login with a code | the processor's time: near none in the first (one look each 30 s), one drawing a second in the second |
+| 11 | Hide a key in a picture | the window goes on; the picture appears when it is done, not up to 100 ms later |
+
+If it says "the Mac tells nothing", `lock_on.watch` gave nothing: stop there and say so.
+

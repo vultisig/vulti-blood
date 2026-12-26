@@ -57,6 +57,9 @@ idle: the tick counts as somebody~app/state.blood~s/msg is .Tick || //~the idle 
 a full disk holds the vault open~app/work.blood~s/try { s.open.stored.save()? } catch { _ => () }/s.open.stored.save()?/~the window closes
 closing the window leaves it open~app/state.blood~s/if s.open.there() { s.todo.push(.Lock) }$//~the window closes
 closing the window ends the agent~app/state.blood~s/if !app.system.stays(s) { c.quit() }/c.quit()/~the window closes
+the Mac sleeps before it is locked~app/work.blood~s/s.lock(); s.all_gone() }/s.todo.push(.Lock) }/~the Mac sleeps
+the Mac sleeps while a job has the keys~app/work.blood~s/s.lock(); s.all_gone() }/s.lock() }/~the Mac sleeps
+a job that is done rings nobody~app/jobs.blood~s/^        ui_shell.bell.ring(bell)$//~two threads take every job
 a question is not left at Cancel~app/jobs.blood~s/if a.ticket != 0 { s.left_asks.push(a.ticket) }/if a.ticket != 0 { }/~what the system is asked
 an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { rest(); return true }/.Busy => return false,/~an object in use
 Lock ends nothing that a job may use~app/jobs.blood~s/^    if !(s.old.opens.is_empty.*$//~Lock while a job

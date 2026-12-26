@@ -126,6 +126,11 @@ pub fn state(h: u64) -> State {
 /// How often a call is made again while all it needs is there and free: whoever had it
 /// let go between the call and the look. A call refused for another reason ends here.
 const AT_ONCE: u64 = 1000
+/// `tries` counts both: this for each call made again at once, one for each wait.
+const ONCE: u64 = 1 << 32
+/// How often a call waits for an object in use: about a minute. No job holds one for that long, so it is lost, and the
+/// caller is told "closed" and says that it failed.
+const MOST: u64 = 300000
 
 /// Whether a refused call is to be made again; it has waited then. `numbers`: all the
 /// call was given, objects or not.
@@ -133,13 +138,13 @@ pub fn again(numbers: [u64], mut tries: u64) -> bool {
     let free = false
     for h in numbers {
         match state(h) {
-            .Busy => { rest(); return true }
+            .Busy => { rest(); tries += 1; return tries % ONCE < MOST }
             .Free => free = true,
             .Gone => (),
         }
     }
-    tries += 1
-    free && tries <= AT_ONCE
+    tries += ONCE
+    free && tries / ONCE <= AT_ONCE
 }
 
 /// A fifth of a millisecond.

@@ -28,7 +28,9 @@ find "$to/ports" \( -name '*_tests.blood' -o -name package.blood -o -name 'seam*
 python3 "$root/mac/blood-ffi/gather.py" "$to/ports/blood" "$to/app"
 cp "$root"/mac/blood-ffi/*.blood "$to/app/mac/"
 python3 "$here/direct.py" "$to/app/mac"
-(cd "$here" && find . -name '*.blood' | tar -cf - -T -) | tar -xf - -C "$to/app"
+(cd "$here" && find . -name '*.blood' ! -path './on_mac/*' | tar -cf - -T -) | tar -xf - -C "$to/app"
+# What only a Mac can link, in the place of its stand-in. VB_FOR=macos on another system: to compile it alone.
+case ${VB_FOR:-$(uname -s)} in macos|Darwin) cp "$here"/on_mac/*.blood "$to/app/core/" ;; esac
 # The Mac's services: a package of its own, with the helpers' door in it. What macOS calls back in it (`@c_fn`) is a
 # root of any program that has the package: here each is said to be for a Mac alone, or nothing builds on Linux.
 mkdir -p "$to/shell"

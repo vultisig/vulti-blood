@@ -1,0 +1,21 @@
+// In the place of core/watched.blood in a Mac's workspace. Compiled, not run: it needs a Mac.
+namespace app
+
+/// The window, with what macOS tells of the Mac: it locks before the Mac sleeps.
+fn watched(bell: Option<ui_shell.bell.Bell>) -> u8 needs { std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    provide { objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.show.Kit, ui_shell.lock_on.Notes, ui_shell.lock_on.Io } {
+        if bell is .Some(b) {
+            if ui_shell.lock_on.watch(b) is .Some(w) {
+                defer w.end()
+                return provide { app.Mac(w) } { window(bell) }
+            }
+        }
+        say("the Mac tells nothing: this vault does not lock when it sleeps")
+        provide { app.notices.Silent } { window(bell) }
+    }
+}
+
+/// The shell session's watch, asked by `App.heed`.
+layer Mac(w: view ui_shell.lock_on.Watch): app.notices.Notices needs { ui_shell.lock_on.Io, ui_shell.wait.Dispatch } {
+    fn next() -> Option<ui_shell.lock_on.Event> { w.next() }
+}

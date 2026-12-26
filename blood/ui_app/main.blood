@@ -86,14 +86,16 @@ fn App.ticks(s: App) -> bool {
 }
 
 /// The window on this thread, and the jobs on others until it closes.
-fn beside() -> u8 needs { ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn beside() -> u8 needs { std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let jobs = std.sync.Channel.new<(u64, Job)>(0)
     let answers = std.sync.Channel.new<(u64, Answer)>(0)
     let code: u8 = 0
+    // None: too many files are open. Then it is asked again and again, as `App.waits` says.
+    let bell = ui_shell.bell.Bell.new()
     scope {
-        let one = fork { serve(jobs, answers) }
-        let two = fork { serve(jobs, answers) }
-        code = provide { app.Threads(jobs, answers) } { window() }
+        let one = fork { serve(jobs, answers, bell) }
+        let two = fork { serve(jobs, answers, bell) }
+        code = provide { app.Threads(jobs, answers) } { watched(bell) }
         std.sync.Channel.close(jobs)
         std.tasks.Task.join_ok(move one)
         std.tasks.Task.join_ok(move two)
@@ -132,7 +134,7 @@ fn menus(s: App, mut sh: ui.app.Shell<Win, Msg>) {
 }
 
 /// The main window and the menus. STAND-IN: images still come from `Panels` too.
-fn window() -> u8 needs { ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn window(bell: Option<ui_shell.bell.Bell>) -> u8 needs { app.notices.Notices, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let r = ui.app.Runner.open<Win, Msg>()
     defer r.close()
     let s = App.new(words())
@@ -164,11 +166,15 @@ fn window() -> u8 needs { ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs,
         if s.window && s.ticks() { sh.every("second", std.time.Duration { ns: 1000000000 }, .Tick) }
         if s.open.there() { sh.every("idle", std.time.Duration { ns: app.autolock.LOOK.to_i64() * 1000000000 }, .LookIdle) }
         // STAND-IN: the link is looked at, not waited on.
-        if s.waits() { sh.every("link", std.time.Duration { ns: if s.running.is_empty() { 100000000 } else { 15000000 } }, .Tick) }
+        if bell is .Some(b) { sh.fd(b.fd(), .Rang) }
+        if s.polls() || (bell is .None && s.waits()) { sh.every("link", std.time.Duration { ns: if s.running.is_empty() || bell.is_some() { 100000000 } else { 15000000 } }, .Tick) }
     }, { id, s, mut v => match id { .Main => draw(s, mut v), .Help => app.system.draw_help_window(s, mut v) } }, { mut s, move m, mut c => s.now = app.device.Now.seconds(); on(mut s, move m, mut c) }) {
         // A host that opens no window would be asked again for ever.
         if r.has_open_error(.Main) { s.end_app(); say("no window could be opened"); return 3 }
         if app.device.Panels.dropped() is .Some(b) { let _ = r.send(mut s, .Main, .Image { bytes: b }, on) }
+        // First of all: what comes after this rings again.
+        if bell is .Some(b) { b.quiet() }
+        s.heed()
         if s.look_idle {
             // Where the system cannot say, from the last message a person's doing sent.
             s.check_idle(ui.idle_ms() ?? (s.now - std.num.min(s.touched_at, s.now)) * 1000)
@@ -214,7 +220,7 @@ pub fn main() -> u8 {
                 let waiting = std.sync.Shared.new_mutex<Vec<(u64, Job)>>([])
                 defer std.sync.Shared.release_mutex<Vec<(u64, Job)>>(move waiting)
                 provide { app.Inline(waiting) } { walk(folder, scripts) }
-            } else if a.len() == 2 { beside() } else { 2 }
+            } else if a.len() == 2 { provide { std.Unsafe } { beside() } } else { 2 }
         }
     }
 }
