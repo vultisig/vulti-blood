@@ -20,6 +20,9 @@ with the same words, and took the same random bytes in the same order (`status.m
 | `idFromText` | reads the clock | Swift gives the time, whole seconds |
 | `VaultContents.list`, `entryIndex` | lists are numbered 1, 2, 3 | the number is a handle: as before the same for an unchanged list, but large |
 | `openEnrollPart`, `sshOpenShare`, and every call that asks a device's key | one call, which calls the key back | two calls of the library with the key asked between; the same checks before and after. If the key refuses, Swift makes the error (`DeviceKey("device key: ...")`), as the Rust writes it |
+| `reconcile`, `mirror`: two versions of one entry with one date | either's change time, by chance: two runs can differ | always the one read last |
+| `mirror` | a code with an empty secret and no piece number is copied | copied without the code. No call gives out such a code |
+| `reconcile` | opens records as it goes | opens them all first, then asks for room. Same answer |
 | `EntryIndex`, two threads at once | the second waits | it waits half a second at most, then the call fails |
 | `entryIndex` while its session is being ended | an index that is empty | none |
 | `sealSharePackage`, `sealLoginGrant` | leave the plain JSON in freed memory | wipe it |
@@ -38,4 +41,5 @@ with the same words, and took the same random bytes in the same order (`status.m
 
 "The same" holds for size too: in the locked store, the decoy's box and the name slots each answer has the Rust's length, bytes and draws. Time was not made equal: `step6/activity.md`, OWNER.
 
-The vault's log and `reconcile` are still being compared; what they find is added here.
+**Worse than the Rust, open:** after a lock, copies of texts of up to 23 bytes, short passwords among them, can lie in freed memory (of one password that 150 logins had: 2 copies). The Rust leaves none. Longer texts and all keys: none here either.
+The cause is in `blood/vault` and `blood/sync` (`step6/log.md`, OWNER 2).

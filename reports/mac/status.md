@@ -73,14 +73,16 @@
 | sharing and grants | 23 | 134,219 | 67 of 67 | `step6/sharing.md` |
 | list: `EntryIndex` | 13 | 407,987 and 97,836 | 38 of 38 | `step6/list.md` |
 | activity, the decoy vault, backups | 18 | 33,694 | 32 of 32 | `step6/activity.md` |
-| log: the vault's log, what a sync sends | 20 | 83,152 | running | to come |
-| reconcile: reconcile, resolve, mirror, seal | 4 | 0 wrong on two seeds before the merge; running again now | running | to come |
+| log: the vault's log, what a sync sends | 20 | 83,152 | running | `step6/log.md` |
+| reconcile: reconcile, resolve, mirror, seal | 4 | 43,935 | running; 22 of 22 so far | `step6/log.md` |
 
 The other two exports are `interfaceVersion` and `objectEnd`.
 
 ## Secrets
 Objects are `std.hot` handles (decision 22): Swift has a number. `mac/blood-ffi/residue.sh` looks through the whole memory of the process for known secrets after each kind of call, each refusal and each end, on both back ends:
-**nothing is left off the stack or on it once the objects are ended.** To run after every change: a new value can carry off what lies on the stack, and in one build a leak showed that another did not have.
+**nothing is left off the stack or on it once the objects are ended, but for the short passwords below.** To run after every change: a new value can carry off what lies on the stack, and in one build a leak showed that another did not have.
+
+**Open: short passwords after a lock.** Of texts up to 23 bytes copies can stay in freed memory; the Rust leaves none (`parity.md`). The cause is in `blood/vault` and `blood/sync`; their session knows.
 
 **Open, for a cryptographer:** a trap while an object is lent leaves it in memory, unwiped, until the process ends. Each step 4 report says which calls lend what.
 
