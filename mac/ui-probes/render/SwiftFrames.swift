@@ -10,7 +10,7 @@ import SwiftUI
 import AppKit
 import QuartzCore
 
-let scenes = ["list1000", "list10000", "push", "ring", "type", "resize", "busy", "solid", "glass"]
+let scenes = ["list1000", "list10000", "push", "ring", "type", "resize", "busy", "spin", "solid", "glass"]
 let width: CGFloat = 720, height: CGFloat = 640, rowH: CGFloat = 52, listH: CGFloat = 560, speed: CGFloat = 720
 
 struct Row: Identifiable { let id: Int; let title, detail, code: String }
@@ -55,7 +55,7 @@ func line(_ name: String, _ v: [Double]) -> String {
     private func next() {
         guard !queue.isEmpty else { NSApp.terminate(nil); return }
         let name = queue.removeFirst()
-        let n = name == "list10000" ? 10_000 : (name == "ring" || name == "busy" ? 0 : 1_000)
+        let n = name == "list10000" ? 10_000 : (name == "ring" || name == "busy" || name == "spin" ? 0 : 1_000)
         rows = (0..<n).map { Row(id: $0, title: "Account number \($0)", detail: "person\($0 % 97)@example.com", code: "\($0 % 12 + 1) d") }
         open = false; typed = ""; second = 0; down = true; letters = 0; turns = 0
         began = 0; stamps = []; late = []
@@ -180,6 +180,7 @@ struct Page: View {
                         .padding(.horizontal, 10).background(ink.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
                 }
                 if bench.scene == "ring" || bench.scene == "busy" { Ring(second: bench.second) }
+                if bench.scene == "spin" { ProgressView().controlSize(.large) }
                 if !bench.rows.isEmpty {
                     // The app's vault uses List.
                     List(bench.rows) { RowView(row: $0).listRowInsets(EdgeInsets()).listRowSeparator(.hidden) }
