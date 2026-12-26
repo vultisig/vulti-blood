@@ -99,25 +99,26 @@ def totp():
 
 def list_model():
     b, at = (VECTORS / "list_model.bin").read_bytes(), 6
-    assert b[:at] == b"VBLM1\n"
+    assert b[:at] == b"VBLM2\n"
 
-    def u32():
+    def number(n):
         nonlocal at
-        at += 4
-        return int.from_bytes(b[at - 4:at], "little")
+        at += n
+        return int.from_bytes(b[at - n:at], "little")
 
     def slice():
         nonlocal at
-        n = u32()
+        n = number(4)
         at += n
-        return b[at - n:at].hex()
+        return b[at - n:at]
 
-    vaults = [slice() for _ in range(u32())]
-    for _ in range(u32()):
-        op, at = ("view", "site", "files", "used", "text")[b[at]], at + 1
-        vault, ask = vaults[u32()], slice()
-        slice(), slice()  # what Kotlin and Swift say
-        put(f"vb_list_model_{op}", [vault, ask], slice() or None)
+    lists = [slice().hex() for _ in range(number(4))]
+    for _ in range(number(4)):
+        op, args = slice().decode(), []
+        for _ in range(number(1)):
+            kind = number(1)  # a list, a slice, a number
+            args.append(lists[number(4)] if kind == 0 else slice().hex() if kind == 1 else str(number(8)))
+        put(f"vb_list_model_{op}", args, slice().hex())
     assert at == len(b)
 
 

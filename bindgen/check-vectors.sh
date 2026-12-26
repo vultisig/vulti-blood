@@ -22,7 +22,7 @@ known="vb_genpass_generate_password_system=-1"
 for m in "$@"; do
     case $m in
         usage) known="$known vb_usage_entry=10 vb_usage_summary=5" ;;
-        password_import) known="$known vb_password_import_ask=-1 vb_password_import_plan=-1 vb_password_import_not_in=-1" ;;
+        password_import) known="$known vb_password_import_ask=-1 vb_password_import_plan=-1 vb_password_import_not_in=-1 vb_password_import_new_login=-1" ;;
     esac
 done
 

@@ -50,7 +50,9 @@ clang `97b2ba5c…8fa9f3`, built-in `61a2c8d7…79b7e` (sha256, first and last d
 ## The apps' runners
 - No test compares with the apps now: the core differs from them on purpose. `src/bin/apps.rs` counts it. Kotlin at `0b6c407f`, run here: 184 of 1,075 kept cases, 537 of 5,000 random, 13 casing, 3,510 hosts. **Swift not run: it needs a Mac.**
 - `harness-import-rust` compiles. `importways` (four ways) was **not run**: its script builds Mac libraries.
-- Removed: `broken.py` (now `broken.txt`) and `witness.rs` (now `apps.rs`).
+- Removed tests, by name: `vectors_are_the_references`, `all_three_on_the_vectors`, `all_three_on_random_cases`, `all_three_on_every_character` (Kotlin, Swift and the port held to one
+  another). Their successors have the core as the reference.
+- Removed too: `broken.py` (now `broken.txt`) and `witness.rs` (now `apps.rs`).
 
 ## For the coordinator
 `bindgen/check-vectors.sh` needs `vb_password_import_new_login=-1` beside the other three, or the app builds fail. The patch is with `list_model.md`.
