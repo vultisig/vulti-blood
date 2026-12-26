@@ -152,3 +152,35 @@ keychain service, access group, bundle id or folder of the real app is
 named (`APP-IDENTITY.md`), and say what it wrote to the keychain. Test
 vaults only. Then the rows the probe could not reach: keychain, Secure
 Enclave, Touch ID, camera, AutoFill, browsers, the agent helper, SSH.
+
+## Update 2026-12-26 17:15 UTC: Xcode is signed in (the owner)
+
+The owner signed in to Xcode with the Apple account, so profiles can be made.
+Still the experiment's own ids, name and team only; the real app untouched;
+test vaults only. In this order:
+
+1. Signed app with profiles: build "Vulti Blood" again so that Xcode makes
+   profiles for `org.vulti.blood` and its extensions. Report what was
+   registered with Apple (ids, app group, keychain group), since that is new.
+   Then the rows the profile was missing: the AutoFill extension (fill a
+   test login in Safari and in one app), the shared keychain group, and the
+   rest of "Not yet" in `first-build-signed.md` (unlock by name, edit, a
+   second device with `partner.sh`, SSH key and agent, camera, browsers).
+2. Tailcat at main `b67752bb` or later through the public relay, twice at
+   most, Go's library beside it: (a) code read until `tc_client_new`,
+   (b) `tc_client_dial` alone, (c) the first message there and back,
+   (d) the app's own 1 s wait; does "fingerprints differ when quiet" return?
+3. iroh back: `reports/handoff/mac/iroh-shim.md` (apply
+   `mac/iroh-shim/link.patch` after each `drop-in.sh`). iroh contacts its
+   public relays at every launch: a few test connections only.
+4. Blood shell probes: `reports/handoff/mac/ui/shell.md`. First the five
+   caller checks (one let in, four refused; a wrong yes is serious: stop and
+   report). Then the link, keychain, Touch ID, Secure Enclave probe (does
+   each side open the other's TEST key; does Security's route need the
+   profile), camera, login item, `bundle.sh`, and the two test extensions in
+   `mac/ui-shell/extensions` (expect compiler errors first: the Objective-C
+   was checked against stand-in headers only; mend and report the diffs).
+5. Instruments samples for lock at 1,000 logins and open-one-letter at
+   10,000 (the two rows slower than the Rust app).
+
+Reports under `reports/handoff/mac/`, pushed as you go.
