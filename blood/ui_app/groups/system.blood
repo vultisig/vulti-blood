@@ -16,15 +16,45 @@ pub struct State {
     /// their alternate sites (`BrowserHomes`).
     homes: Vec<(str, str, str)> = []
     kept: app.browse.Kept = app.browse.Kept {}
+
+    // An agent's access (screens/d_agent.blood).
+    /// The tools and what they remember. 0: no agent has asked yet.
+    desk: u64 = 0
+    /// The vault that is open, by its number in the core, and how many were opened: which unlock this is.
+    unlocked: u64 = 0
+    unlock: u64 = 0
+    /// Messages of agents', in their order, and the door's numbers of them.
+    messages: Vec<(u64, std.bytes.Bytes)> = []
+    asking: Option<Asking> = .None
+    /// The logins ticked on the access sheet, its filter, its rows (none or one list), and for how long.
+    chosen: Set<str> = Set.new()
+    filter: ui.TextField = ui.TextField {}
+    rows: Vec<ui.VList> = []
+    rows_room: f32 = 0.0
+    minutes: u64 = 60
+    closed: Closed = Closed {}
+    grant: Option<Grant> = .None
+    /// The vault was locked since the last turn.
+    lapsed: bool = false
 }
 
 @derive(Eq) pub enum Page { Nothing }
-@derive(Eq) pub enum Sheet { Nothing }
+@derive(Eq) pub enum Sheet { AgentAccess, AgentSite }
 /// A screen in place of the home or the list. `kind` is the name the Swift app gives it.
 @derive(Eq) pub enum Screen { Nothing }
-pub enum Msg { Nothing }
+/// The access sheet's ticks.
+pub enum Tick { One { id: str }, AtRisk, All, None }
+pub enum Msg {
+    Tick { what: Tick }
+    Filter { change: ui.FieldChange }
+    Scroll { by: f32 }
+    Minutes { n: u64 }
+    Allow
+    AllowSite { yes: bool }
+    EndAgent
+}
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { Nothing }
+pub enum Do { Allow, AllowSite { yes: bool }, EndAgent }
 /// Work beside the window. It has all it needs in itself, and never the app's state.
 pub enum Job {
     /// The person's yes to a helper's ask, and what the locked store has for it.
@@ -35,9 +65,37 @@ pub enum Answer { Looked { n: u64, seen: app.browse.Seen, why: str } }
 pub fn Screen.kind(s: Screen) -> str { match s { .Nothing => "nothing" } }
 
 /// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.
-pub fn on(mut _s: app.App, move m: Msg, mut _c: ui.Cmds<app.Msg>) { match move m { .Nothing => () } }
+pub fn on(mut s: app.App, move m: Msg, mut _c: ui.Cmds<app.Msg>) {
+    match move m {
+        .Tick { what } => on_tick(mut s, what)
+        .Filter { change } => if s.system.filter.apply_change(change) is .Changed { lay_rows(mut s, true) }
+        .Scroll { by } => if s.system.rows.len() == 1 && std.f32.is_finite(by) { let _ = s.system.rows[0].scroll_by(by) }
+        .Minutes { n } => for t in TIMES { if t.0 == n { s.system.minutes = n } }
+        .Allow => if may_answer(s) && s.system.chosen.len() > 0 { s.todo.push(.System { work: .Allow }) }
+        .AllowSite { yes } => if !yes || may_answer(s) { s.todo.push(.System { work: .AllowSite { yes } }) }
+        .EndAgent => s.todo.push(.System { work: .EndAgent })
+    }
+}
 
-pub fn work(mut _s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { match move d { .Nothing => () } }
+pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { 
+    match move d {
+        .Allow => {
+            // Between the press and this turn another question may have come.
+            let access = if s.system.asking is .Some(a) { a.question is .Access { .. } } else { false }
+            if !access || !may_answer(s) { return }
+            let ids: Vec<str> = []
+            for id in s.system.chosen.items_view() { ids.push(id.clone()) }
+            let minutes = s.system.minutes
+            answer_agent(mut s, .Some((minutes, ids)))
+        }
+        .AllowSite { yes } => {
+            let site = if s.system.asking is .Some(a) { a.question is .Site { .. } } else { false }
+            if !site || (yes && !may_answer(s)) { return }
+            answer_agent(mut s, .Some((if yes { 1 } else { 0 }, [])))
+        }
+        .EndAgent => end_access(mut s)
+    }
+}
 
 /// On a thread of its own.
 pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { 
@@ -55,10 +113,10 @@ pub fn drop_answer(move a: Answer) { match move a { .Looked { seen, .. } => { le
 pub fn filled(mut _s: app.App) { }
 /// Lock, Delete vault, the end of the app.
 /// The doors stay open, and so do the asks that wait at them.
-pub fn close(mut s: app.App) { s.system.homes = [] }
+pub fn close(mut s: app.App) { s.system.homes = []; s.system.lapsed = true; s.system.filter = ui.TextField {} }
 
 pub fn draw_page(_s: app.App, mut _v: ui.View<app.Msg>, _p: Page, _c: app.look.Ink) { }
-pub fn draw_sheet(_s: app.App, mut _v: ui.View<app.Msg>, _t: Sheet, _c: app.look.Ink) { }
+pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) { match t { .AgentAccess => draw_access(s, mut v, c), .AgentSite => draw_site(s, mut v, c) } }
 pub fn draw_screen(_s: app.App, mut _v: ui.View<app.Msg>, _t: Screen, _c: app.look.Ink) { }
 
 /// What the group asked the system for (`App.ask`), so that the answer finds its way.

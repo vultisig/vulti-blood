@@ -1,0 +1,360 @@
+/// An AI agent before the open vault, by its own messages: who asks, for what, allowed or refused, and what it never gets.
+/// The rules of decision 34, and those of blood/helpers/agent/desk_tests.blood again, here with the app's vault and sheets.
+namespace app.d_agent_tests
+
+const SECRET: str = "Test-1!amber lamp"
+const OTHERS: [str; 4] = ["other pass 99", "shop pass 1", "eve pass 1", "4111 1111"]
+
+/// An agent's message to its answer, or to the question it waits for ("-"). No password is ever in it.
+fn tool(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, name: str, args: str) -> str needs { app.device.Disk, app.device.Pictures, key_shares.Vc, std.sys.Random } {
+    let n = lay(d, "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"vulti_$name\",\"arguments\":$args}}")
+    // The health report that each change asks for is not made here.
+    s.running = []
+    app.system.turn(mut s)
+    told(d, n)
+}
+
+fn lay(d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, m: str) -> u64 { app.doors.lay(d, .Agent, false, std.bytes.Bytes.from_vec(std.bytes.of_str(m))) }
+
+fn told(d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, n: u64) -> str {
+    let b = app.doors.answer_of(d, n) ?? { return "-" }
+    let t = std.text.from_utf8_lossy(b)
+    assert !t.contains(SECRET)
+    for o in OTHERS { assert !t.contains(o) }
+    t
+}
+
+/// The site's page in a browser that has the extension.
+fn page(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, host: str) -> str needs { app.device.Disk, app.device.Pictures, key_shares.Vc, std.sys.Random } {
+    let n = app.doors.lay(d, .Browser, true, std.bytes.Bytes.from_vec(std.bytes.of_str("{\"type\":\"agent-fill\",\"host\":\"$host\"}")))
+    app.system.turn(mut s)
+    let b = app.doors.answer_of(d, n) ?? { return "-" }
+    std.text.from_utf8_lossy(b)
+}
+
+/// The person presses what is on the sheet, and the app does it.
+fn press(mut s: app.App, move m: app.system.Msg) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let c = ui.Cmds.new<app.Msg>()
+    app.on(mut s, .System { msg: move m }, mut c)
+    for t in move std.mem.replace(mut s.todo, []) { if move t is .System { work } { app.system.work(mut s, work)? } }
+    app.system.turn(mut s)
+}
+
+fn esc(mut s: app.App) needs { app.device.Disk, app.device.Pictures, key_shares.Vc, std.sys.Random } { let c = ui.Cmds.new<app.Msg>(); app.on(mut s, .Escape, mut c); app.system.turn(mut s) }
+
+fn id_of(s: app.App, user: str, host: str) -> str { for e in s.open.contents.entries { if e.username == user && e.host == host { return e.id.clone() } }; "" }
+fn password_of(s: app.App, id: str) -> str { if s.entry(id) is .Some(i) { s.open.contents.entries[i].password.clone() } else { "" } }
+
+fn between(t: str, a: str, b: str) -> str {
+    let i = t.find(a) ?? { return "" }
+    let from = i + a.len()
+    let j = t.find_from(b, from) ?? { return "" }
+    t[from..j].clone()
+}
+
+/// Access to `ids` for a day.
+fn allow(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, ids: Vec<str>) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let n = lay(d, r#"{"id":1,"method":"tools/call","params":{"name":"vulti_request_access","arguments":{"reason":"a test"}}}"#)
+    app.system.turn(mut s)
+    assert s.sheet == (app.Sheet.System { sheet: .AgentAccess })
+    s.now += 2
+    press(mut s, .Minutes { n: 1440 })?
+    press(mut s, .Tick { what: .None })?
+    for id in ids { press(mut s, .Tick { what: .One { id: id.clone() } })? }
+    press(mut s, .Allow)?
+    told(d, n)
+}
+
+pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    // The health report first, which says what is at risk: the turn waits for it.
+    s.health = .None
+    s.running = []
+    s.jobs = []
+    let ada = id_of(s, "ada", "bank.com")
+    let bob = id_of(s, "bob", "bank.com")
+    let shop = id_of(s, "ada", "shop.example")
+    match n {
+        1 => {
+            let h = lay(d, r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#)
+            let l = lay(d, r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#)
+            let q = lay(d, r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#)
+            app.system.turn(mut s)
+            assert told(d, h).contains("\"serverInfo\"") && told(d, q) == ""
+            let t = told(d, l)
+            let count: u64 = 0
+            for _ in t.split("\"inputSchema\"") { count += 1 }
+            assert count == 21
+            // Nothing before the person has said yes.
+            assert tool(mut s, d, "list_logins", "{}").contains("No access yet") && s.system.asking.is_none()
+
+            // The sheet: every login that has a password, none ticked that is not at risk; Allow does nothing at once.
+            let a = lay(d, r#"{"id":3,"method":"tools/call","params":{"name":"vulti_request_access","arguments":{"reason":"tidy up"}}}"#)
+            app.system.turn(mut s)
+            let w = app.walk.Walk.new(std.mem.replace(mut s, app.App.new(app.words.Words.english())), "")
+            w.draw()
+            let tree = ""
+            for x in w.tree() { tree.push("${x.text}\n") }
+            assert tree.contains("Let an agent work on your logins?") && tree.contains("“tidy up”") && tree.contains("bank.com, ada") && tree.contains("shop.example, ada") && tree.contains("elsewhere.example, eve") && tree.contains("0 of 4")
+            assert !tree.contains(SECRET) && !tree.contains("Test card")
+            s = w.s
+            press(mut s, .Tick { what: .One { id: ada.clone() } })?
+            press(mut s, .Allow)?
+            assert told(d, a) == "-" && s.system.grant.is_none()
+            // Return is no yes, however long it has been there.
+            s.now += 30
+            let c = ui.Cmds.new<app.Msg>()
+            app.on(mut s, .Submit, mut c)
+            app.system.turn(mut s)
+            assert told(d, a) == "-" && s.system.grant.is_none()
+            // A tick for a login that is not on the sheet is none.
+            press(mut s, .Tick { what: .One { id: "00c0ffee" } })?
+            assert s.system.chosen.len() == 1
+            press(mut s, .Allow)?
+            let r = told(d, a)
+            assert r.contains(ada) && !r.contains(bob) && !r.contains(shop) && s.sheet == .None
+            assert s.system.grant is .Some(g) && g.count == 1 && g.until_ms == (s.now + 3600) * 1000
+            // Only what was ticked.
+            assert tool(mut s, d, "start_rotation", "{\"login_id\":\"$bob\"}").contains("not one the user allowed")
+            assert tool(mut s, d, "set_label", "{\"login_id\":\"$shop\",\"label\":\"x\"}").contains("not one the user allowed")
+            assert !tool(mut s, d, "list_logins", "{}").contains(bob)
+            // End, and it is over.
+            press(mut s, .EndAgent)?
+            assert s.system.grant.is_none() && tool(mut s, d, "list_logins", "{}").contains("No access yet")
+        }
+        2 => {
+            // Three closed in a row, each in another way; then none is shown.
+            for k in 0..3 {
+                assert tool(mut s, d, "request_access", r#"{"reason":"x"}"#) == "-" && s.sheet != .None
+                s.now += 3
+                if k == 0 { esc(mut s) } else if k == 1 { s.sheet = .None; app.system.turn(mut s) } else { press(mut s, .Tick { what: .None })?; press(mut s, .Allow)?; assert s.system.asking.is_some(); esc(mut s) }
+                assert s.system.asking.is_none() && s.sheet == .None
+            }
+            let t = tool(mut s, d, "request_access", r#"{"reason":"x"}"#)
+            assert t.contains("three times in a row") && t.contains("\"isError\":true") && s.sheet == .None && s.system.asking.is_none()
+            s.now += 599
+            assert tool(mut s, d, "request_access", r#"{"reason":"x"}"#).contains("three times in a row")
+            s.now += 1
+            assert tool(mut s, d, "request_access", r#"{"reason":"x"}"#) == "-"
+            // The window that came forward for this question is not the person's opening it.
+            s.system.closed.times = 3
+            app.system.came_to_front(mut s)
+            assert s.system.closed.times == 3
+            esc(mut s)
+            assert tool(mut s, d, "request_access", r#"{"reason":"x"}"#).contains("three times in a row")
+            app.system.came_to_front(mut s)
+            assert tool(mut s, d, "request_access", r#"{"reason":"x"}"#) == "-"
+            esc(mut s)
+            // A clock that was set back does not hold it for ever; a yes begins the count anew.
+            s.system.closed = app.system.Closed { times: 3, at: s.now + 100000 }
+            let _ = allow(mut s, d, [ada.clone()])?
+            assert s.system.closed.times == 0
+        }
+        3 => {
+            // A change of password: held first, filled on the login's site alone, then kept.
+            let _ = allow(mut s, d, [ada.clone()])?
+            let t = tool(mut s, d, "start_rotation", "{\"login_id\":\"$ada\"}")
+            let rotation = between(t, "rotation_id\\\":\\\"", "\\\"")
+            assert !rotation.is_empty() && s.open.contents.pending.len() == 1 && s.open.contents.pending[0].agent_change && password_of(s, ada) == SECRET
+            let new = s.open.contents.pending[0].password.clone()
+            assert new.len() > 10 && !t.contains(new)
+            assert page(mut s, d, "bank.com") == r#"{"ok":true,"fill":null}"#
+            assert !tool(mut s, d, "arm_fill", "{\"rotation_id\":\"$rotation\",\"form\":\"change\"}").contains("isError\":true")
+            assert page(mut s, d, "bank.com.evil.example") == r#"{"ok":true,"fill":null}"# && page(mut s, d, "shop.example") == r#"{"ok":true,"fill":null}"#
+            // Not to a helper that no browser started, and that does not spend it.
+            let x = app.doors.lay(d, .Browser, false, std.bytes.Bytes.from_vec(std.bytes.of_str(r#"{"type":"agent-fill","host":"bank.com"}"#)))
+            app.system.turn(mut s)
+            assert std.text.from_utf8_lossy(app.doors.answer_of(d, x) ?? std.bytes.Bytes.new()) == r#"{"ok":true,"fill":null}"#
+            let f = page(mut s, d, "www.bank.com")
+            assert f.contains("\"current\":\"$SECRET\"") && f.contains("\"new\":\"$new\"") && f.contains("\"form\":\"change\"")
+            // Once.
+            assert page(mut s, d, "bank.com") == r#"{"ok":true,"fill":null}"#
+            let _ = app.doors.lay(d, .Browser, true, std.bytes.Bytes.from_vec(std.bytes.of_str("{\"type\":\"agent-filled\",\"rotation\":\"$rotation\",\"filled\":{\"username\":true,\"current_password\":true,\"new_password_fields\":2}}")))
+            app.system.turn(mut s)
+            let k = tool(mut s, d, "commit_rotation", "{\"rotation_id\":\"$rotation\"}")
+            assert k.contains("committed") && !k.contains(new)
+            assert password_of(s, ada) == new && s.open.contents.pending.is_empty() && s.entry(ada) is .Some(i) && s.open.contents.entries[i].password_history[0].password == SECRET && s.open.contents.entries[i].notes == "note"
+        }
+        4 => {
+            // The agent moves the login to another site: the person is asked before its password goes there.
+            let _ = allow(mut s, d, [ada.clone()])?
+            assert tool(mut s, d, "set_site", "{\"login_id\":\"$ada\",\"url\":\"https://other.example/\"}").contains("other.example")
+            assert tool(mut s, d, "check_signin", "{\"login_id\":\"$ada\"}") == "-" && s.sheet == (app.Sheet.System { sheet: .AgentSite })
+            let w = app.walk.Walk.new(std.mem.replace(mut s, app.App.new(app.words.Words.english())), "")
+            w.draw()
+            let tree = ""
+            for x in w.tree() { tree.push("${x.text}\n") }
+            assert tree.contains("Let the agent use this login on a new site?") && tree.contains("bank.com · ada") && tree.contains("other.example")
+            s = w.s
+            // A yes at once is a click that was on its way to something else.
+            press(mut s, .AllowSite { yes: true })?
+            assert s.system.asking.is_some()
+            press(mut s, .AllowSite { yes: false })?
+            assert s.system.asking.is_none() && s.sheet == .None && page(mut s, d, "other.example") == r#"{"ok":true,"fill":null}"#
+            // A no is not asked again in this access.
+            assert tool(mut s, d, "check_signin", "{\"login_id\":\"$ada\"}").contains("did not allow") && s.sheet == .None
+            // Another access: yes, and only there.
+            let _ = allow(mut s, d, [ada.clone()])?
+            assert tool(mut s, d, "check_signin", "{\"login_id\":\"$ada\"}") == "-"
+            s.now += 2
+            press(mut s, .AllowSite { yes: true })?
+            assert page(mut s, d, "else.example") == r#"{"ok":true,"fill":null}"# && page(mut s, d, "other.example").contains(SECRET)
+        }
+        5 => {
+            // A lock while the sheet is up is a no; one while there is access pauses it.
+            let n = lay(d, r#"{"id":1,"method":"tools/call","params":{"name":"vulti_request_access","arguments":{"reason":"x"}}}"#)
+            app.system.turn(mut s)
+            assert s.system.asking.is_some() && app.system.keeps_open(s)
+            assert app.system.keeps_open(s)
+            esc(mut s)
+            assert told(d, n).contains("did not allow")
+            // Access, and a change under way: the lock takes its passwords out of memory, and the held save stays.
+            let _ = allow(mut s, d, [ada.clone()])?
+            let _ = tool(mut s, d, "start_rotation", "{\"login_id\":\"$ada\"}")
+            assert held(s.system.desk) > 20
+            let m = lay(d, r#"{"id":1,"method":"tools/call","params":{"name":"vulti_request_access","arguments":{"reason":"more"}}}"#)
+            s.running = []
+            app.system.turn(mut s)
+            assert s.system.asking.is_some()
+            allow_after_lock(mut s, d, m)
+            assert held(s.system.desk) == 0
+            assert tool(mut s, d, "list_logins", "{}").contains("locked") || tool(mut s, d, "list_logins", "{}").contains("No access yet")
+            assert tool(mut s, d, "request_access", r#"{"reason":"x"}"#).contains("Vulti is locked") && s.system.asking.is_none()
+        }
+        6 => {
+            // Ten earlier passwords, all the person's: an agent's would push one out, so it makes none.
+            let i = s.entry(ada) ?? 0
+            let e = s.open.contents.entries[i].clone()
+            for k in 0..10 { e.password_history.push(vault.entry.PastPassword { password: "earlier $k", replaced_at: 1000 + k }) }
+            assert app.agents.is_full(e, "another") && !app.agents.is_full(e, "earlier 3") && !app.agents.is_full(e, SECRET)
+            s.open.save(e, s.now)?
+            s.fill()
+            s.running = []
+            s.jobs = []
+            let _ = allow(mut s, d, [ada.clone(), bob.clone()])?
+            let t = tool(mut s, d, "start_rotation", "{\"login_id\":\"$ada\"}")
+            assert t.contains("\"isError\":true") && s.open.contents.pending.is_empty() && password_of(s, ada) == SECRET
+            assert tool(mut s, d, "start_rotation", "{\"login_id\":\"$bob\"}").contains("rotation_id") && s.open.contents.pending.len() == 1
+            // The access runs out by itself.
+            s.now += 86401
+            app.system.turn(mut s)
+            assert s.system.grant.is_none() && tool(mut s, d, "list_logins", "{}").contains("No access yet")
+        }
+        7 => {
+            // Sorting: a label, a second factor, a note, a secret out of the notes, a new secret, a retired login.
+            let _ = allow(mut s, d, [ada.clone(), shop.clone()])?
+            assert !tool(mut s, d, "set_label", "{\"login_id\":\"$ada\",\"label\":\"Bank\"}").contains("isError\":true")
+            assert !tool(mut s, d, "set_second_factor", "{\"login_id\":\"$ada\",\"second_factor\":\"sms\",\"second_factor_detail\":\"+1 555 0100\"}").contains("isError\":true")
+            assert !tool(mut s, d, "note", "{\"login_id\":\"$ada\",\"add\":\"a line\"}").contains("isError\":true")
+            let e = s.open.contents.entries[s.entry(ada) ?? 0].clone()
+            assert e.label == "Bank" && e.second_factor is .Some(f) && f.method == "sms" && e.notes == "note\na line" && e.password == SECRET
+            let many = s.open.contents.entries.len()
+            assert !tool(mut s, d, "add_secret", r#"{"type":"API key","title":"T","text":"value 1"}"#).contains("isError\":true")
+            assert s.open.contents.entries.len() == many + 1
+            for x in s.open.contents.entries { if x.item is .Some(it) { if it.title == "T" { assert it.kind == item.SECRET && (it.fields.get_cloned("secret") ?? "") == "value 1" && (it.fields.get_cloned("type") ?? "") == "API key" } } }
+            assert !tool(mut s, d, "retire", "{\"login_id\":\"$shop\"}").contains("isError\":true") && s.open.contents.entries[s.entry(shop) ?? 0].retired_at != 0
+        }
+        _ => {
+            // While the health report is being made, the tools that show what is at risk wait; the others do not.
+            s.running = [app.Running { id: 1, span: .Vault, what: "items" }]
+            let a = lay(d, r#"{"id":1,"method":"tools/call","params":{"name":"vulti_list_logins","arguments":{}}}"#)
+            app.system.turn(mut s)
+            assert told(d, a) == "-"
+            s.running = []
+            app.system.turn(mut s)
+            assert told(d, a).contains("No access yet")
+            // Another sheet is up: the question waits, and no text that is being typed goes.
+            s.sheet = .Login { id: "" }
+            s.fields[app.SITE].set("typed.example")
+            assert tool(mut s, d, "request_access", r#"{"reason":"x"}"#) == "-"
+            assert s.sheet == (app.Sheet.Login { id: "" }) && s.fields[app.SITE].value == "typed.example" && !app.system.may_answer(s)
+            s.sheet = .None
+            app.system.turn(mut s)
+            assert s.sheet == (app.Sheet.System { sheet: .AgentAccess })
+            // One question at a time: another program's is refused.
+            assert tool(mut s, d, "request_access", r#"{"reason":"y"}"#).contains("did not allow")
+            esc(mut s)
+        }
+    }
+}
+
+/// How many bytes of passwords the tools have in memory for the first change under way.
+fn held(desk: u64) -> u64 { std.hot.with_box<agent.desk.Desk, u64>(desk) { x => if x.rotations.is_empty() { 0 } else { x.rotations[0].new.len() + x.rotations[0].current.len() } } }
+
+fn allow_after_lock(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, n: u64) needs { app.device.Disk, app.device.Pictures, key_shares.Vc, std.sys.Random } {
+    s.close()
+    s.rest()
+    app.system.turn(mut s)
+    let t = told(d, n)
+    assert t.contains("\"isError\":true") && s.system.asking.is_none() && s.sheet == .None
+}
+
+fn run(n: u8) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { app.d_work_tests.play(.Agent { n })? }
+
+test "an agent asks for access: the sheet names every login, and only the ticked ones are given, by a press and not at once" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(1)? } }
+test "after three sheets closed in a row there is none until the person opens the window, or for ten minutes" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(2)? } }
+test "an agent changes a password it never sees: held, filled once on the login's site, kept with the old one in the history" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(3)? } }
+test "a password goes to a site the agent moved the login to only after the person's yes" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(4)? } }
+test "a lock while the access sheet is up is a no, and a locked vault gives nothing" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(5)? } }
+test "an agent's change pushes no password out of a full history; access ends at its time" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(6)? } }
+test "an agent sorts logins, and adds and retires; the rest of a login stays" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(7)? } }
+test "a question waits for another sheet to go, and there is one at a time" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(8)? } }
+
+/// Buttons, fields and boxes that lie partly outside the window, by where they are in it: `Walk.tree` has each one's place
+/// in its parent.
+pub fn cut_off(w: app.walk.Walk) -> str {
+    let out: Vec<str> = []
+    for n in w.tree() {
+        if n.role != 7 && n.role != 8 && n.role != 9 { continue }
+        let r = w.scene.rect_of(ui.Id { bits: n.id }) ?? continue
+        if r.w <= 0.0 { continue }
+        if r.x < -0.5 || r.y < -0.5 || r.x + r.w > w.width + 0.5 || r.y + r.h > w.height + 0.5 { out.push("${n.text} at ${r.x},${r.y} ${r.w}x${r.h}") }
+    }
+    std.text.join(out, ", ")
+}
+
+test "the agent's two sheets at every size of the window: nothing cut off, the Swift's sizes where there is room, a long list only in part" {
+    let wrong: Vec<str> = []
+    for size in app.walk.SIZES {
+        for site in [false, true] {
+            let s = app.App.new(app.words.Words.english())
+            s.screen = .Unlocked
+            s.now = 100
+            let logins: Vec<app.system.AgentLogin> = []
+            for i in 0..3000 { logins.push(app.system.AgentLogin { id: "id$i", site: "a-rather-long-name-of-a-site-$i.example", username: "somebody.with.a.long.name$i@mail.example", days: 400, weak: i % 2 == 0, reused: true, old: true }) }
+            s.system.asking = .Some(app.system.Asking { n: 1, call: 0, since: 1, question: if site { .Site { ask: app.system.SiteAsk { username: "somebody.with.a.long.name@mail.example", from: "bank.example", to: "a-rather-long-name-of-another-site.example" } } } else { .Access { ask: app.system.AccessAsk { reason: "I will go through all the logins that are weak, and change each of them on its site, one after the other, until there are none left. ".clone(), logins } } } })
+            s.sheet = .System { sheet: if site { .AgentSite } else { .AgentAccess } }
+            app.system.lay_rows(mut s, true)
+            let w = app.walk.Walk.new(move s, "")
+            w.resize(size.0, size.1)
+            app.system.lay_rows(mut w.s, false)
+            w.draw()
+            let out = cut_off(w)
+            if !out.is_empty() { wrong.push("${size.0} by ${size.1}, ${if site { "site" } else { "access" }}: $out") }
+            if w.scene.node_count() > 1500 { wrong.push("${w.scene.node_count()} nodes") }
+            if !site {
+                // AgentViews.swift:85 and 96: 480 by 640, 24 at the sides.
+                if size.1 >= 760.0 {
+                    let f = ui.Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
+                    for x in w.tree() { if x.role == 8 { f = w.scene.rect_of(ui.Id { bits: x.id }) ?? f } }
+                    if std.f32.abs(f.x - ((size.0 - 480.0) / 2.0 + 24.0)) > 1.5 { wrong.push("${size.0}: the filter begins at ${f.x}") }
+                }
+                // Scrolled to its end, the last login is there; past it is nothing.
+                w.send(.System { msg: .Scroll { by: 1.0e9 } })
+                w.draw()
+                let last = false
+                for x in w.tree() { if x.text.contains("site-2999.example") { last = true } }
+                if !last { wrong.push("${size.0} by ${size.1}: no end") }
+                w.send(.System { msg: .Scroll { by: -1.0e9 } })
+                assert w.s.system.rows[0].offset() == 0
+                // A filter: from the first row again, and no more rows than it leaves.
+                w.send(.System { msg: .Scroll { by: 500.0 } })
+                assert w.type_into("Filter", "site-299") == ""
+                w.draw()
+                let other: u64 = 0
+                for x in w.tree() { if x.role == 9 && !x.text.contains("site-299") { other += 1 } }
+                if other > 0 || w.s.system.rows[0].offset() != 0 { wrong.push("the filter leaves $other other rows") }
+            }
+        }
+    }
+    assert std.text.join(wrong, "\n") == ""
+}

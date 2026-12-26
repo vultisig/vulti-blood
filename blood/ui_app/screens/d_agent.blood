@@ -1,0 +1,460 @@
+// An AI agent's access to the open vault: `AgentService` and `AgentRotations` (apple/Mac/AgentService.swift,
+// apple/Shared/Core/AgentRotation.swift) and what the person is asked (apple/Shared/UI/AgentViews.swift). The tools and
+// their rules are `agent.desk`; the vault behind them is `app.agents.Vault`; here are the steps between the two, the two
+// questions, and when a question is not shown.
+//
+// Who may talk to the app at all is the door's to say. Whoever does is still taken for a program that means harm: it can
+// choose the moment of a question and the words of its reason, so
+// - Return is no yes, and Allow does nothing until the sheet has been there for a moment: the window comes forward over
+//   what the person is typing or clicking;
+// - after three access sheets in a row with no yes there is none until the person opens Vulti's window, or for ten
+//   minutes (decision 34). They are counted for all programs together;
+// - a sheet that is closed in any way, by a lock too, is a no.
+namespace app.system
+
+const MOST_CLOSED: u64 = 3
+const QUIET: u64 = 600
+/// Whole seconds are all the app's clock has: more than one has passed when it says two.
+const MOMENT: u64 = 2
+
+const ASKED_ENOUGH: str = "The user closed Vulti's question about access three times in a row. It is not shown again until they open Vulti's own window, or for ten minutes. Do not ask again before that: tell the user that you need access, and that they can open Vulti to give it."
+
+/// A login on the access sheet. No password.
+pub struct AgentLogin { id: str, site: str, username: str, days: u64, weak: bool, reused: bool, old: bool }
+
+pub struct AccessAsk { reason: str, logins: Vec<AgentLogin> }
+/// The names the person knew when they gave the access: an agent can change a login's.
+pub struct SiteAsk { username: str, from: str, to: str }
+
+pub enum Question { Access { ask: AccessAsk }, Site { ask: SiteAsk } }
+
+/// What the person is asked, for which of the door's asks.
+pub struct Asking {
+    n: u64
+    /// The tools' call that waits (`std.hot`).
+    call: u64
+    question: Question
+    /// Since when it is on the screen, in Unix seconds. 0: it waits for another sheet to go.
+    since: u64 = 0
+}
+
+/// The access that is in force, for the banner.
+@derive(Copy) pub struct Grant { until_ms: u64, count: u64 }
+
+/// Sheets closed with no yes, one after the other, and when the last was. In memory alone.
+@derive(Copy) pub struct Closed { times: u64 = 0, at: u64 = 0 }
+
+pub fn Closed.may_show(mut c: Closed, now: u64) -> bool {
+    if c.times >= MOST_CLOSED && (now < c.at || now - c.at >= QUIET) { c.times = 0 }
+    c.times < MOST_CLOSED
+}
+pub fn Closed.answered(mut c: Closed, yes: bool, now: u64) { c.times = if yes { 0 } else { c.times + 1 }; c.at = now }
+
+/// The app came to the front. The person's own doing counts; a window that came forward for a question does not.
+pub fn came_to_front(mut s: app.App) { if s.system.asking.is_none() { s.system.closed.times = 0 } }
+
+// ----------------------------------------------------------------- the steps
+
+enum Step { Message { body: std.bytes.Bytes }, Page { host: str }, End, Answer { call: u64, with: std.bytes.Bytes } }
+
+fn desk(mut s: app.App) -> u64 {
+    if s.system.desk == 0 { s.system.desk = match move std.hot.try_box_new_shared<agent.desk.Desk>(move agent.desk.Desk.new("Blood")) { .Ok(h) => h, .Err(d) => { agent.desk.Desk.close(move d); 0 } } }
+    s.system.desk
+}
+
+/// Which unlock this is.
+fn unlock_number(mut s: app.App) -> u64 {
+    if s.open.unlocked != s.system.unlocked { s.system.unlocked = s.open.unlocked; s.system.unlock += 1 }
+    s.system.unlock
+}
+
+/// One step of the tools', with the vault lent to them for it.
+fn with_desk(mut s: app.App, move step: Step) -> agent.desk.Turn needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+    let h = desk(mut s)
+    let now = s.now * 1000
+    let flags: std.Map<str, str> = std.Map.new()
+    if s.health is .Some(r) {
+        for l in r.logins {
+            let t = ""
+            if l.weak.is_some() { t.push("w") }
+            if l.reused > 1 { t.push("r") }
+            if l.old { t.push("o") }
+            if !t.is_empty() { flags.insert(l.id.clone(), t) }
+        }
+    }
+    let unlock = unlock_number(mut s)
+    let box = std.hot.box_new<app.agents.Lent>(app.agents.Lent { open: std.mem.replace(mut s.open, app.session.Open.none()), now: s.now, unlock, flags })
+    let turn: agent.desk.Turn = provide { app.agents.Vault(box) } {
+        match move step {
+            .Message { body } => { let b = body; let t = std.hot.with_box_mut<agent.desk.Desk, agent.desk.Turn>(h) { mut d => d.message(b, now) }; b.zeroize(); t }
+            .Page { host } => std.hot.with_box_mut<agent.desk.Desk, agent.desk.Turn>(h) { mut d => d.page(std.bytes.of_str(host), now) }
+            .End => { std.hot.with_box_mut<agent.desk.Desk, ()>(h) { mut d => d.end_access(now) }; .Ended }
+            .Answer { call, with } => {
+                let w = with
+                let c = std.hot.box_take<agent.desk.Call>(call)
+                let t = std.hot.with_box_mut<agent.desk.Desk, agent.desk.Turn>(h) { mut d => d.answer(move c, w, now) }
+                w.zeroize()
+                t
+            }
+        }
+    }
+    let l = std.hot.box_take<app.agents.Lent>(box)
+    s.open = l.open
+    if l.changed { s.fill() }
+    let changed = std.hot.with_box_mut<agent.desk.Desk, bool>(h) { mut d => d.take_changed() }
+    if changed {
+        s.system.grant = std.hot.with_box<agent.desk.Desk, Option<Grant>>(h) { d => if d.kept() is .Some(k) { .Some(Grant { until_ms: k.until, count: k.logins.len() }) } else { .None } }
+    }
+    turn
+}
+
+/// Goes on with a turn of the tools' until it is over or the person is asked. `n`: the door's ask it is for, 0 for none.
+fn go(mut s: app.App, n: u64, move turn: agent.desk.Turn) needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+    let t = move turn
+    loop {
+        match move t {
+            .Reply(b) => { let r = b; if n != 0 { give(s, n, move r) } else { r.zeroize() }; return }
+            .Page(b) => { let r = b; if n != 0 { give(s, n, app.browser.reply(.Fill { fill: fill_of(r) })) }; r.zeroize(); return }
+            .Ended => return
+            .Waits(c) => {
+                let q = app.agents.fields_of(c.question()) ?? []
+                let kind = if q.is_empty() { "" } else { q[0].clone() }
+                let call = match move std.hot.try_box_new_shared<agent.desk.Call>(move c) { .Ok(h) => h, .Err(back) => { std.hot.with_box_mut<agent.desk.Desk, ()>(s.system.desk) { mut d => d.give_up(move back) }; if n != 0 { give(s, n, std.bytes.Bytes.new()) }; return } }
+                let made = match kind {
+                    "password" => new_password(q)
+                    "propose" => held(mut s, c_question(call))
+                    "ask" | "confirm" => {
+                        if ask_person(mut s, n, call, q) { return }
+                        if kind == "ask" { refuse_unseen(mut s, n, call); return }
+                        app.agents.no("failed")
+                    }
+                    _ => app.agents.no("failed")
+                }
+                for x in mut q { std.text.zeroize(mut x) }
+                t = with_desk(mut s, .Answer { call, with: move made })
+            }
+        }
+    }
+}
+
+fn c_question(call: u64) -> std.bytes.Bytes { std.hot.with_box<agent.desk.Call, std.bytes.Bytes>(call) { c => let b = std.bytes.Bytes.with_capacity(c.question().len() + 1); b.push_bytes(c.question()); b } }
+
+/// The new password, held as a pending save: the vault as it is after.
+fn held(mut s: app.App, move question: std.bytes.Bytes) -> std.bytes.Bytes needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+    let q = question
+    let box = std.hot.box_new<app.agents.Lent>(app.agents.Lent { open: std.mem.replace(mut s.open, app.session.Open.none()), now: s.now, unlock: s.system.unlock, flags: std.Map.new() })
+    let r = provide { app.agents.Vault(box) } { agent.desk.Host.call(q) }
+    q.zeroize()
+    let l = std.hot.box_take<app.agents.Lent>(box)
+    s.open = l.open
+    if l.changed { s.fill() }
+    r
+}
+
+/// `AgentPasswordStyle.generate`: words, 3 to 10 of them, or 12 to 64 characters.
+fn new_password(q: Vec<str>) -> std.bytes.Bytes needs { key_shares.Vc, std.sys.Random } {
+    if q.len() < 4 { return app.agents.no("failed") }
+    let asked = try { Option.Some(std.num.parse_u64(q[2])?) } catch { _ => Option<u64>.None }
+    let special = q[3] == "1"
+    let p = if q[1] == "1" { app.browse.characters(std.num.clamp(asked ?? 20, 12, 64), special, true) }
+        else { app.browse.words(app.browse.Kept { words: std.num.clamp(asked ?? 3, 3, 10), digits: true, special }) }
+    let made = p ?? { return app.agents.no("failed") }
+    let b = app.agents.some(.Some(made))
+    b
+}
+
+/// What goes into the page's form, as the tools give it: rotation, form, username, current, new, and a code if there is one.
+fn fill_of(b: [u8]) -> Option<app.browser.Fill> {
+    let f = app.agents.fields_of(b)?
+    if f.len() < 5 { return .None }
+    .Some(app.browser.Fill { rotation: f[0].clone(), form: f[1].clone(), username: f[2].clone(), current: f[3].clone(), new: if f[4].is_empty() { .None } else { .Some(f[4].clone()) }, code: if f.len() > 5 { .Some(f[5].clone()) } else { .None } })
+}
+
+// ------------------------------------------------------------- the questions
+
+/// Puts the question before the person. False: it is not asked.
+fn ask_person(mut s: app.App, n: u64, call: u64, q: Vec<str>) -> bool {
+    if s.system.asking.is_some() || !s.open.there() { return false }
+    if q[0] == "confirm" {
+        if q.len() < 4 { return false }
+        s.system.asking = .Some(Asking { n, call, question: .Site { ask: SiteAsk { username: q[1].clone(), from: q[2].clone(), to: q[3].clone() } } })
+        return true
+    }
+    if !s.system.closed.may_show(s.now) || q.len() < 2 { return false }
+    let a = AccessAsk { reason: q[1].clone(), logins: [] }
+    s.system.chosen = Set.new()
+    let i: u64 = 2
+    while i + 10 <= q.len() {
+        let l = AgentLogin { id: q[i].clone(), site: q[i + 1].clone(), username: q[i + 2].clone(), days: std.num.parse_u64(q[i + 3]) ?? 0, weak: q[i + 4].contains("w"), reused: q[i + 4].contains("r"), old: q[i + 4].contains("o") }
+        if l.at_risk() { let _ = s.system.chosen.insert(l.id.clone()) }
+        a.logins.push(l)
+        i += 10
+    }
+    s.system.asking = .Some(Asking { n, call, question: .Access { ask: a } })
+    s.system.filter = ui.TextField {}
+    lay_rows(mut s, true)
+    true
+}
+
+pub fn AgentLogin.at_risk(l: AgentLogin) -> bool { l.weak || l.reused || l.old }
+
+/// The person closed so many that this one is not shown: the agent is told why.
+fn refuse_unseen(mut s: app.App, n: u64, call: u64) {
+    let c = std.hot.box_take<agent.desk.Call>(call)
+    std.hot.with_box_mut<agent.desk.Desk, ()>(s.system.desk) { mut d => d.asking = false }
+    c.asking = false
+    let why = c.h.put(std.bytes.of_str(ASKED_ENOUGH))
+    match move agent.desk.over(move c, .Err(.Say { why })) { .Reply(b) => if n != 0 { give(s, n, move b) }, .Page(b) => b.zeroize(), .Waits(x) => x.wipe(), .Ended => () }
+}
+
+/// The person's answer to the question that is up: for access, minutes and logins; for a site, yes or no; none for
+/// a sheet that was closed.
+fn answer_agent(mut s: app.App, with: Option<(u64, Vec<str>)>) needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+    let .Some(a) = move std.mem.replace(mut s.system.asking, .None) else { return }
+    if s.sheet is .System { sheet } { if sheet == .AgentAccess || sheet == .AgentSite { s.sheet = .None } }
+    let b: std.bytes.Bytes = std.bytes.Bytes.new()
+    match a.question {
+        .Access { .. } => {
+            let yes = false
+            if with is .Some(w) { yes = !w.1.is_empty() }
+            s.system.closed.answered(yes, s.now)
+            if with is .Some(w) {
+                b = app.agents.good()
+                app.agents.word(mut b, "${w.0}")
+                for id in w.1 { app.agents.word(mut b, id) }
+            } else { b = app.agents.no("") }
+        }
+        .Site { .. } => b = if with is .Some(w) { app.agents.some(.Some(if w.0 == 1 { "1" } else { "0" })) } else { app.agents.no("") }
+    }
+    let t = with_desk(mut s, .Answer { call: a.call, with: move b })
+    go(mut s, a.n, move t)
+}
+
+// ----------------------------------------------------------------- each turn
+
+fn says_risk(m: [u8]) -> bool { agent.desk.find(m, b"vulti_request_access", 0).is_some() || agent.desk.find(m, b"vulti_list_logins", 0).is_some() }
+
+fn agent_message(mut s: app.App, n: u64, move body: std.bytes.Bytes) needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+    let t = with_desk(mut s, .Message { body: move body })
+    go(mut s, n, move t)
+}
+
+pub fn agent_turn(mut s: app.App) needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+    // The vault was locked: the tools forget its passwords, and a question that was up is a no.
+    if s.system.lapsed {
+        s.system.lapsed = false
+        if s.system.desk != 0 { std.hot.with_box_mut<agent.desk.Desk, ()>(s.system.desk) { mut d => d.locked() } }
+        answer_agent(mut s, .None)
+    }
+    if s.system.asking is .Some(a) {
+        let mine = if s.sheet is .System { sheet } { sheet == .AgentAccess || sheet == .AgentSite } else { false }
+        if a.since != 0 && !mine { answer_agent(mut s, .None) }
+    }
+    // The window has another height by now.
+    if s.system.asking.is_some() && s.system.rows_room != list_room(s) { lay_rows(mut s, false) }
+    if s.system.grant is .Some(g) { if s.now * 1000 >= g.until_ms { end_access(mut s); s.version += 1 } }
+    while !s.system.messages.is_empty() {
+        // Which logins are at risk is said by two of the tools: they wait for a report that is being made. Its message
+        // names them; one that has their names in it otherwise waits for nothing worse.
+        if s.open.there() && !s.report_is_new() && s.is_running("items") && says_risk(s.system.messages[0].1) { break }
+        let m = try { s.system.messages.remove(0)? } catch { std.NotFound { .. } => break }
+        agent_message(mut s, m.0, m.1)
+        s.version += 1
+    }
+    if s.system.asking is .Some(a) {
+        if a.since == 0 && s.sheet == .None && s.screen == .Unlocked {
+            let access = a.question is .Access { .. }
+            s.sheet = .System { sheet: if access { .AgentAccess } else { .AgentSite } }
+            let x = std.mem.replace(mut s.system.asking, .None)
+            if move x is .Some(y) { let z = y; z.since = std.num.max(s.now, 1); s.system.asking = .Some(z) }
+            s.version += 1
+        }
+    }
+}
+
+/// Whether an answer may be given now: the sheet has been up for a moment.
+pub fn may_answer(s: app.App) -> bool { if s.system.asking is .Some(a) { a.since != 0 && s.now >= a.since + MOMENT } else { false } }
+
+/// An access that is in force, or being asked for, keeps the vault from locking for idle time (AppModel.swift 2178).
+pub fn keeps_open(s: app.App) -> bool { s.system.grant.is_some() || s.system.asking.is_some() }
+
+/// The banner's End.
+fn end_access(mut s: app.App) needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+    let t = with_desk(mut s, .End)
+    go(mut s, 0, move t)
+}
+
+/// The app ends.
+pub fn end_agents(mut s: app.App) {
+    if s.system.asking is .Some(a) { let c = std.hot.box_take<agent.desk.Call>(a.call); c.wipe() }
+    s.system.asking = .None
+    if s.system.desk != 0 { agent.desk.Desk.close(move std.hot.box_take<agent.desk.Desk>(s.system.desk)) }
+    s.system.desk = 0
+    s.system.grant = .None
+}
+
+// ---------------------------------------------------------------- the sheets
+
+/// The logins the filter leaves (AgentViews.swift:21).
+fn filtered(a: AccessAsk, filter: str) -> Vec<u64> {
+    let f = sites.lower(filter.trim())
+    let out: Vec<u64> = []
+    for i in 0..a.logins.len() { if f.is_empty() || sites.lower(a.logins[i].site).contains(f) || sites.lower(a.logins[i].username).contains(f) { out.push(i) } }
+    out
+}
+
+/// Ticks, and the buttons over the list. Nothing here gives access: that is `Do.Allow`.
+fn on_tick(mut s: app.App, what: Tick) {
+    let all: Vec<(str, bool)> = []
+    let shown: Vec<str> = []
+    if s.system.asking is .Some(a) {
+        if a.question is .Access { ask } {
+            for l in ask.logins { all.push((l.id.clone(), l.at_risk())) }
+            for i in filtered(ask, s.system.filter.value) { shown.push(ask.logins[i].id.clone()) }
+        }
+    }
+    match what {
+        .One { id } => {
+            // Only a login that is on the sheet.
+            for l in all { if l.0 == id { if s.system.chosen.contains(id) { let _ = s.system.chosen.remove(id) } else { let _ = s.system.chosen.insert(id.clone()) }; return } }
+        }
+        .AtRisk => { s.system.chosen = Set.new(); for l in all { if l.1 { let _ = s.system.chosen.insert(l.0.clone()) } } }
+        .All => for id in shown { let _ = s.system.chosen.insert(id.clone()) }
+        .None => for id in shown { let _ = s.system.chosen.remove(id) }
+    }
+}
+
+pub const TIMES: [(u64, str); 3] = [(60, "1 hour"), (1440, "1 day"), (10080, "1 week")]
+
+const ROW: f32 = 44.0
+
+fn flags(s: app.App, l: AgentLogin) -> str {
+    let all: Vec<str> = []
+    if l.weak { all.push(s.t("weak")) }
+    if l.reused { all.push(s.t("reused")) }
+    if l.old { all.push(s.words.count(l.days, "{0} days old", [])) }
+    std.text.join(all, " ")
+}
+
+/// "Let an agent work on your logins?" (AgentViews.swift:7-97): 480 by 640, a margin of 24, 14 between its parts; lower and
+/// narrower where the window is.
+fn draw_access(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    let asking = s.system.asking ?? { return }
+    let .Access { ask } = asking.question else { return }
+    let h = sheet_height(s)
+    let w = std.num.min(480.0, s.w - 24.0)
+    agent_panel(mut v, w, .Fixed { pt: h }, c) { mut v =>
+        v.col("top", ui.Box { gap: 10.0, align: .Center, pad: ui.Insets { left: 0.0, top: 24.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+            app.look.middle(mut v, "title", s.t("Let an agent work on your logins?"), app.look.TITLE, ui.FACE_SEMIBOLD, c.text)
+            v.describe_heading()
+            // Its own words, in quotes, and never more than four lines of them.
+            if !ask.reason.is_empty() { app.look.middle(mut v, "reason", "“${short(ask.reason, 220)}”", app.look.CALLOUT, ui.FACE_REGULAR, c.soft) }
+            app.look.middle(mut v, "what", s.t("It can sign in, change passwords, and edit labels, notes and 2FA on the logins you tick. It never gets a password, but it can see one filled on a page."), app.look.SMALL, ui.FACE_REGULAR, c.soft)
+        }
+        let risky = false
+        for l in ask.logins { if l.at_risk() { risky = true } }
+        v.row("bar", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            let st = v.style(ui.Style { pad: ui.Insets.xy(8.0, 5.0), radius: 6.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
+            v.text_field("filter", s.t("Filter"), s.system.filter, ui.FieldSpec { style: st }) { move change => .System { msg: .Filter { change: move change } } }
+            app.look.button(mut v, "risk", s.t("At risk"), .Link, risky, c, .System { msg: .Tick { what: .AtRisk } })
+            app.look.button(mut v, "all", s.t("All"), .Link, true, c, .System { msg: .Tick { what: .All } })
+            app.look.button(mut v, "none", s.t("None"), .Link, true, c, .System { msg: .Tick { what: .None } })
+        }
+        let shown = filtered(ask, s.system.filter.value)
+        let list = v.style(ui.Style { bg: .Some(c.card), radius: 12.0, border_w: 1.0, border: .Some(c.line.with_alpha(0.6)) })
+        v.col("logins", ui.Box { style: list, h: .Fill, min_h: ROW }) { mut v =>
+            // A vault can hold thousands: only the rows in view are made.
+            if s.system.rows.len() == 1 && !shown.is_empty() {
+                let at = s.system.rows[0].shown()
+                v.list("rows", ui.Box { h: .Fill }, at) { mut v => for i in at.first..std.num.min(at.end, shown.len()) { access_row(s, mut v, i, ask.logins[shown[i]], c) } }
+            }
+        }
+        v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.System { msg: .Scroll { by: dy } }), _ => ui.Reply.Pass } }
+        v.row("foot", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            app.look.say(mut v, "for", s.t("For"), app.look.BODY, ui.FACE_REGULAR, c.text)
+            // STAND-IN for the pop-up button: the three beside one another, a mark before the one that is chosen.
+            for (m, t) in TIMES { app.look.button(mut v, "for$m", if s.system.minutes == m { "✓ ${s.t(t)}" } else { s.t(t) }, .Link, true, c, .System { msg: .Minutes { n: m } }) }
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            app.look.say(mut v, "count", s.words.with("{0} of {1}", ["${s.system.chosen.len()}", "${ask.logins.len()}"]), app.look.BODY, ui.FACE_REGULAR, c.soft)
+        }
+        v.col("buttons", ui.Box { gap: 4.0, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 16.0 } }) { mut v =>
+            app.look.button(mut v, "allow", s.t("Allow"), .Primary, s.system.chosen.len() > 0 && may_answer(s), c, .System { msg: .Allow })
+            app.look.button(mut v, "cancel", s.t("Cancel"), .Quiet, true, c, .Cancel)
+        }
+    }
+}
+
+/// The sheet's height, and what is left of it for the list: the rest is what stands over and under it.
+fn sheet_height(s: app.App) -> f32 { std.num.min(640.0, s.h - 24.0) }
+/// A little less than it has, never more: its texts wrap where the window is narrow. Rows past it are drawn all the same.
+fn list_room(s: app.App) -> f32 { std.num.max(sheet_height(s) - (if s.w < 504.0 { 400.0 } else { 350.0 }), ROW) }
+
+/// The rows again, for a question, a filter or a window that is another. `anew`: from the first.
+fn lay_rows(mut s: app.App, anew: bool) {
+    let n: u64 = 0
+    if s.system.asking is .Some(a) { if a.question is .Access { ask } { n = filtered(ask, s.system.filter.value).len() } }
+    let at: i64 = if anew || s.system.rows.is_empty() { 0 } else { s.system.rows[0].offset() }
+    let heights: Vec<i64> = Vec.with_capacity(n)
+    let heads: Vec<bool> = Vec.with_capacity(n)
+    for _ in 0..n { heights.push(ui.engine.units(ROW)); heads.push(false) }
+    let rows = ui.VList.from(std.num.max(n, 1), 0, heights, heads, list_room(s), 96.0)
+    let _ = rows.scroll_to(at)
+    s.system.rows = [rows]
+    s.system.rows_room = list_room(s)
+}
+
+fn access_row(s: app.App, mut v: ui.View<app.Msg>, i: u64, l: AgentLogin, c: app.look.Ink) {
+    let on = s.system.chosen.contains(l.id)
+    let more = flags(s, l)
+    let two = if l.username.is_empty() { more.clone() } else if more.is_empty() { l.username.clone() } else { "${l.username}  $more" }
+    v.row_ix(i, ui.Box { h: .Fixed { pt: ROW }, gap: 8.0, align: .Center, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
+        ui.kit.checkbox(mut v, "on", if two.is_empty() { l.site.clone() } else { "${l.site}, $two" }, if on { .Checked } else { .Unchecked }, .System { msg: .Tick { what: .One { id: l.id.clone() } } }, app.look.theme(s.dark))
+    }
+}
+
+/// Before the first fill on a site the login did not have when the access was given: which login, and where its password
+/// would go. 440 wide, a margin of 24.
+fn draw_site(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    let asking = s.system.asking ?? { return }
+    let .Site { ask } = asking.question else { return }
+    let who = if ask.username.is_empty() { ask.from.clone() } else if ask.from.is_empty() { ask.username.clone() } else { "${ask.from} · ${ask.username}" }
+    agent_panel(mut v, std.num.min(440.0, s.w - 24.0), .Hug, c) { mut v =>
+        app.look.middle(mut v, "title", s.t("Let the agent use this login on a new site?"), app.look.TITLE, ui.FACE_SEMIBOLD, c.text)
+        v.describe_heading()
+        app.look.middle(mut v, "to", ask.to, app.look.BODY, ui.FACE_SEMIBOLD, c.primary)
+        app.look.middle(mut v, "what", s.words.with("The agent wants to use {0} on {1}. Its password would go there, and if the login moves there, your own Get and AutoFill go there too. Allow it only if you know that the new site belongs to the same service.", [who, ask.to.clone()]), app.look.CALLOUT, ui.FACE_REGULAR, c.soft)
+        v.col("buttons", ui.Box { gap: 4.0, align: .Center }) { mut v =>
+            app.look.button(mut v, "allow", s.t("Allow"), .Primary, may_answer(s), c, .System { msg: .AllowSite { yes: true } })
+            app.look.button(mut v, "no", s.t("Decline"), .Quiet, true, c, .System { msg: .AllowSite { yes: false } })
+        }
+    }
+}
+
+/// `text`, no longer than so many bytes, whole characters, on as few lines as it has.
+fn short(text: str, most: u64) -> str { if text.len() <= most { text.clone() } else { "${text[0..text.floor_char_boundary(most)]}…" } }
+
+@inline
+fn agent_panel(mut v: ui.View<app.Msg>, w: f32, h: ui.Sizing, c: app.look.Ink, body: |mut ui.View<app.Msg>| -> ()) {
+    let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
+    v.col("sheet", ui.Box { style: dim, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+        let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.xy(24.0, if h is .Hug { 24.0 } else { 0.0 }) })
+        v.col("panel", ui.Box { style: st, w: .Fixed { pt: w }, h, gap: 14.0 }) { mut v =>
+            v.describe_dialog()
+            v.key(.Escape, ui.Mods {}, .Cancel)
+            body(mut v)
+        }
+    }
+}
+
+/// Over the list while an agent has access (AgentViews.swift:104-124).
+pub fn draw_banner(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    let g = s.system.grant ?? { return }
+    v.row("agent", ui.Box { gap: 10.0, align: .Center, pad: ui.Insets.xy(20.0, 8.0) }) { mut v =>
+        app.look.symbol(mut v, "s", "wand.and.stars", app.look.BODY, c.review)
+        app.look.wrap(mut v, "t", s.words.count(g.count, "An agent may change {0} passwords until {1}.", [clock(g.until_ms / 1000)]), app.look.BODY, c.review)
+        app.look.button(mut v, "end", s.t("End"), .Link, true, c, .System { msg: .EndAgent })
+    }
+}
+
+/// STAND-IN: the hour in UTC, until the shell's dates are joined.
+fn clock(at: u64) -> str { let m = at / 60 % 1440; "${m / 60}:${if m % 60 < 10 { "0" } else { "" }}${m % 60}" }

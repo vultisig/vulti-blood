@@ -81,10 +81,10 @@ fn opened() -> app.App needs { app.device.Disk, app.device.Keys, key_shares.Vc, 
     s
 }
 
-@derive(Copy, Eq) enum Scene { Reads, Refused, Writes, Locked, One }
+@derive(Copy, Eq) pub enum Scene { Reads, Refused, Writes, Locked, One, Agent { n: u8 } }
 
 /// A scene with an open vault, the doors' table and the person at the check.
-fn play(which: Scene) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+pub fn play(which: Scene) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
@@ -100,9 +100,10 @@ fn play(which: Scene) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Ra
         let s = opened()?
         let d = app.doors.desk()
         assert app.system.open_front(mut s, d)
-        let done = try { match which { .Reads => reads(mut s, d, person)?, .Refused => refused(mut s, d, person)?, .Writes => writes(mut s, d, person)?, .Locked => locked(mut s, d, person)?, .One => one(mut s, d, person)? }; "" } catch { e => "${e.tag} ${e.why}" }
+        let done = try { match which { .Reads => reads(mut s, d, person)?, .Refused => refused(mut s, d, person)?, .Writes => writes(mut s, d, person)?, .Locked => locked(mut s, d, person)?, .One => one(mut s, d, person)?, .Agent { n } => app.d_agent_tests.scene(n, mut s, d)? }; "" } catch { e => "${e.tag} ${e.why}" }
         assert done == ""
         s.close()
+        app.system.end_agents(mut s)
         app.system.close_front(mut s)
         app.doors.end(move d)
     }

@@ -37,14 +37,14 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Pictures, key_sh
         let m = a.message
         defer m.zeroize()
         match a.from {
-            // STAND-IN: the agent's tools are joined next.
-            .Agent => give(s, a.n, std.bytes.Bytes.new())
+            .Agent => s.system.messages.push((a.n, std.mem.replace(mut m, std.bytes.Bytes.new())))
             _ => match move app.browser.read(m, a.from_browser && a.from == .Browser) {
                 .Err(b) => give(s, a.n, move b)
                 .Ok(w) => begin(mut s, a.n, move w)
             }
         }
     }
+    agent_turn(mut s)
     start_look(mut s)
 }
 
@@ -130,8 +130,19 @@ fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.bro
         // STAND-IN: no ask goes to an owner's devices, or to this vault's, until the transport is there.
         .CodeAsk { .. } => .Err(fail_with("not a login whose code the owner keeps"))
         .CodeState { .. } => .Err(fail_with("unknown ask"))
-        .AgentFill { .. } => .Err(.Fill { fill: .None })
-        .AgentFilled { .. } => .Err(.Done)
+        .AgentFill { host } => {
+            if s.system.desk == 0 { return .Err(.Fill { fill: .None }) }
+            let fill = match move with_desk(mut s, .Page { host: host.clone() }) { .Page(b) => { let x = b; let f = fill_of(x); x.zeroize(); f }, .Reply(b) => { let x = b; x.zeroize(); Option<app.browser.Fill>.None }, .Waits(c) => { c.wipe(); Option<app.browser.Fill>.None }, .Ended => Option<app.browser.Fill>.None }
+            .Err(.Fill { fill })
+        }
+        .AgentFilled { rotation, report } => {
+            if s.system.desk != 0 {
+                let r = agent.desk.Report { username: report.username, current: report.current, new: report.new, code: report.code, reason: report.reason.clone(), after: if report.after is .Some(a) { .Some(agent.desk.After { left_form: a.left_form, error_shown: a.error_shown, asks_code: a.asks_code }) } else { .None } }
+                let now = s.now * 1000
+                std.hot.with_box_mut<agent.desk.Desk, ()>(s.system.desk) { mut d => d.filled(std.bytes.of_str(rotation), move r, now) }
+            }
+            .Err(.Done)
+        }
     }
 }
 

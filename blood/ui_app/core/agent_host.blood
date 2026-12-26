@@ -1,0 +1,255 @@
+// The vault as the agent's tools see it (`agent.desk.Host`, seam/helpers_agent_desk.h): the tools and all their rules are
+// blood/helpers/agent/desk*.blood, and here is only what they ask of the app: read, save, hold, settle, and the core's
+// rules of sites and texts. What harness-agent-blood/src/core.rs does over the Rust core.
+//
+// The open vault is lent to the tools for one step (`Lent`), and comes back changed. No password leaves by itself: the
+// tools ask for one by its login, and none of them gives it to an agent.
+namespace app.agents
+
+/// The open vault while the tools have it.
+pub struct Lent {
+    open: app.session.Open
+    /// Unix seconds.
+    now: u64
+    /// Which unlock this is: another number each time.
+    unlock: u64
+    /// Of the health report: a login's id, and "w" weak, "r" reused, "o" old.
+    flags: std.Map<str, str>
+    /// Something was written: the list and the store are made again.
+    changed: bool = false
+}
+
+/// How many earlier passwords a login keeps (merge's `PASSWORD_HISTORY`).
+const HISTORY: u64 = 10
+
+fn field(mut b: std.bytes.Bytes, s: [u8]) {
+    let need = 4 + s.len()
+    if b.len() + need > b.cap() {
+        // Moved to a larger block, and the smaller one wiped: a password may lie in it.
+        let n = std.bytes.Bytes.with_capacity((b.len() + need) * 2 + 64)
+        n.push_bytes(b)
+        let old = std.mem.replace(mut b, move n)
+        old.zeroize()
+    }
+    b.push_u32_be(s.len().to_u32())
+    b.push_bytes(s)
+}
+
+fn word(mut b: std.bytes.Bytes, s: str) { field(mut b, std.bytes.of_str(s)) }
+fn good() -> std.bytes.Bytes { let b = std.bytes.Bytes.with_capacity(256); field(mut b, b"ok"); b }
+fn no(why: str) -> std.bytes.Bytes { let b = std.bytes.Bytes.new(); field(mut b, b"no"); word(mut b, why); b }
+fn some(s: Option<str>) -> std.bytes.Bytes { let b = good(); if s is .Some(x) { word(mut b, x) }; b }
+fn yes(on: bool) -> std.bytes.Bytes { let b = good(); if on { word(mut b, "1") }; b }
+
+/// The fields of a request, its name first. None: it is not what was agreed, which the tools never send.
+fn fields_of(b: [u8]) -> Option<Vec<str>> {
+    let r = std.bytes.Reader.new(b)
+    let out: Vec<str> = []
+    while !r.is_empty() {
+        let n = r.u32_be()?.to_u64()
+        let part = r.take(n)?
+        let block = std.bytes.Bytes.with_capacity(part.len() + 1)
+        block.push_bytes(part)
+        out.push(try { block.into_str()? } catch { std.Malformed { .. } => return .None })
+    }
+    .Some(out)
+}
+
+/// A login with a site and a password, in use: what an agent may be allowed.
+pub fn is_login(e: vault.entry.Entry) -> bool { !e.deleted && e.retired_at == 0 && e.file.is_none() && e.item.is_none() && e.passkey.is_none() && !e.host.is_empty() && !e.password.is_empty() }
+
+fn letters(all: [(bool, str)]) -> str { let s = ""; for a in all { if a.0 { s.push(a.1) } }; s }
+
+/// The whole vault, as "read" and "propose" give it: no password in it.
+fn Lent.vault(l: Lent) -> std.bytes.Bytes {
+    if !l.open.there() { return no("locked") }
+    let b = good()
+    word(mut b, "${l.unlock}")
+    // Which vault: its public key.
+    let id = app.call.bytes(256, |mut out| mac.key.vb_mac_key_share_vault_public_key(l.open.stored.share, mut out)) ?? []
+    field(mut b, id)
+    let c = l.open.contents
+    let n: u64 = 0
+    for e in c.entries { if !e.deleted { n += 1 } }
+    word(mut b, "$n")
+    for e in c.entries {
+        if e.deleted { continue }
+        for t in [e.id, e.host, e.username, e.notes, e.label] { word(mut b, t) }
+        word(mut b, letters([(e.second_factor.is_some(), "2"), (e.login_url.is_some(), "u"), (e.file.is_some(), "f"), (e.item.is_some(), "i"), (e.passkey.is_some(), "k"), (!e.password.is_empty(), "p"), (e.totp.is_some(), "c"), (e.quick, "q")]))
+        if e.second_factor is .Some(f) { word(mut b, f.method); word(mut b, f.detail) } else { word(mut b, ""); word(mut b, "") }
+        word(mut b, if e.login_url is .Some(u) { u } else { "" })
+        word(mut b, "${e.retired_at}")
+        word(mut b, "${e.updated_at}")
+        word(mut b, "${e.alt_hosts.len()}")
+        for a in e.alt_hosts { word(mut b, a) }
+    }
+    word(mut b, "${c.pending.len()}")
+    for p in c.pending {
+        for t in [p.record, p.host, p.username] { word(mut b, t) }
+        word(mut b, letters([(p.edit, "e"), (p.retire, "r"), (p.agent_change, "a"), (!p.password.is_empty(), "p")]))
+        word(mut b, "${p.saved_at}")
+        word(mut b, "${p.matches.len()}")
+        for m in p.matches { word(mut b, m) }
+    }
+    b
+}
+
+fn Lent.entry(l: Lent, id: str) -> Option<vault.entry.Entry> { if l.open.at(id) is .Some(i) { .Some(l.open.contents.entries[i].clone()) } else { .None } }
+
+/// Whether one more password would push one out of the login's history: decision 34, the user's own must stay. The history
+/// does not say who set which, so an agent changes no login whose history is full. `new`: a password it had before pushes
+/// nothing out.
+pub fn is_full(e: vault.entry.Entry, new: str) -> bool {
+    let n: u64 = if e.password.is_empty() || e.password == new { 0 } else { 1 }
+    for i in 0..e.password_history.len() {
+        let p = e.password_history[i]
+        let had = p.password.is_empty() || p.password == new || p.password == e.password
+        for k in 0..i { if e.password_history[k].password == p.password { had = true } }
+        if !had { n += 1 }
+    }
+    n > HISTORY
+}
+
+fn code_of(kind: str, t: str, issuer: str, account: str) -> Option<vault.entry.Totp> {
+    let r = try {
+        if kind == "uri" { app.call.checked(512, |mut out| mac.vb_mac_parse_otpauth(t, mut out))? }
+        else if kind == "key" { app.call.checked(512, |mut out| mac.vb_mac_totp_from_secret(t, issuer, account, mut out))? }
+        else { return .None }
+    } catch { _ => return .None }
+    defer r.zeroize()
+    let i = mac.wire.In.new(r.view_of()[1..])
+    i.totp()
+}
+
+/// "ok" when `r` went well, else what the tools say of it.
+fn did(r: Result<(), app.call.Fault>) -> std.bytes.Bytes { if r is .Ok(_) { good() } else { no("failed") } }
+
+fn number(s: str) -> u64 { std.num.parse_u64(s) ?? 0 }
+
+/// One request of the tools'. `a[0]` is its name; how many fields follow is agreed (seam/helpers_agent_desk.h).
+fn Lent.answer(mut l: Lent, a: Vec<str>) -> std.bytes.Bytes needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+    if a.is_empty() || a.len() < least(a[0]) { return no("failed") }
+    let name = a[0].clone()
+    match name {
+        "read" => l.vault()
+        "password" => {
+            let e = l.entry(a[1]) ?? { return good() }
+            defer e.wipe()
+            let n = number(a[2])
+            if n > e.password_history.len() { return good() }
+            let b = good()
+            word(mut b, if n == 0 { e.password } else { e.password_history[n - 1].password })
+            b
+        }
+        "same" => { let e = l.entry(a[1]) ?? { return good() }; defer e.wipe(); yes(e.password == a[2]) }
+        "pending_same" => { for p in l.open.contents.pending { if p.record == a[1] { return yes(p.password == a[2]) } }; good() }
+        "pending_password" => { for p in l.open.contents.pending { if p.record == a[1] { let b = good(); word(mut b, p.password); return b } }; good() }
+        "health" => { let b = good(); for i in 2..a.len() { word(mut b, l.flags.get_cloned(a[i]) ?? "") }; b }
+        "code" => {
+            let e = l.entry(a[1]) ?? { return good() }
+            defer e.wipe()
+            let t = e.totp ?? { return good() }
+            // Half of a code is none.
+            if t.piece != 0 { return good() }
+            if app.code_now(t, number(a[2])) is .Some(c) { some(.Some(c.text)) } else { good() }
+        }
+        "save" => {
+            let e = l.entry(a[1]) ?? { return no("failed") }
+            defer e.wipe()
+            e.host = a[2].clone()
+            e.username = a[3].clone()
+            std.text.zeroize(mut e.notes)
+            e.notes = a[4].clone()
+            e.label = a[5].clone()
+            e.second_factor = if a[6].contains("2") { .Some(vault.entry.SecondFactor { method: a[7].clone(), detail: a[8].clone() }) } else { .None }
+            e.login_url = if a[6].contains("u") { .Some(a[9].clone()) } else { .None }
+            e.retired_at = number(a[10])
+            if !a[12].is_empty() {
+                let t = code_of(a[12], a[13], e.host, e.username) ?? { return no("failed") }
+                if std.mem.replace(mut e.totp, .Some(t)) is .Some(old) { let o = old; std.text.zeroize(mut o.secret) }
+            }
+            e.alt_hosts = []
+            for i in 14..a.len() { e.alt_hosts.push(a[i].clone()) }
+            l.changed = true
+            did(try l.open.save(e, l.now))
+        }
+        "add" => {
+            let note = a[2] == "Secure note"
+            let it = vault.entry.Item { kind: if note { item.NOTE } else { item.SECRET }, title: a[3].clone(), fields: std.BTreeMap.new(), folder: "" }
+            if !note { it.fields.insert("type", a[2].clone()); it.fields.insert("secret", a[4].clone()) }
+            let e = vault.entry.Entry { id: a[1].clone(), notes: if note { a[4].clone() } else { a[5].clone() }, created_at: number(a[6]), updated_at: number(a[6]), item: .Some(it) }
+            defer e.wipe()
+            l.changed = true
+            did(try l.open.save(e, l.now))
+        }
+        "propose" => {
+            for e in l.open.contents.entries { if e.host == a[2] && e.username == a[3] && is_login(e) && is_full(e, a[4]) { return no("failed") } }
+            let e = vault.entry.Entry { id: a[1].clone(), host: a[2].clone(), username: a[3].clone(), password: a[4].clone(), quick: a[5] == "1", created_at: number(a[6]), updated_at: number(a[6]), agent_change: true }
+            defer e.wipe()
+            l.changed = true
+            if (try l.open.propose(e, l.now)) is .Err(_) { no("failed") } else { l.vault() }
+        }
+        "resolve" => {
+            let keep = if a.len() > 2 { Option.Some(a[2].clone()) } else { Option<str>.None }
+            let there = false
+            for p in l.open.contents.pending {
+                if p.record != a[1] { continue }
+                there = true
+                if keep is .Some(id) {
+                    if l.open.at(id) is .Some(i) { if !p.keeps_password && is_full(l.open.contents.entries[i], p.password) { return no("failed") } }
+                }
+            }
+            // Settled already, here or on another device.
+            if !there { return good() }
+            l.changed = true
+            did(try l.open.resolve(a[1], keep, l.now))
+        }
+        "random" => {
+            let b = std.Vec.zeroed_u8(std.num.min(number(a[1]), 64))
+            if !(try { key_shares.fill_bytes(mut b)?; true } catch { _ => false }) { return no("failed") }
+            some(.Some(std.enc.hex_str(b)))
+        }
+        _ => rules(a)
+    }
+}
+
+/// How many fields a request has at least, its name with them.
+fn least(name: str) -> u64 {
+    match name {
+        "save" => 14, "add" => 7, "propose" => 7, "is_code" => 5
+        "password" | "same" | "pending_same" | "code" | "login_page" | "note_line" => 3
+        "read" => 1, _ => 2
+    }
+}
+
+/// The core's rules, which need no vault.
+fn rules(a: Vec<str>) -> std.bytes.Bytes {
+    let name = a[0].clone()
+    provide { mac.files.List } {
+        match name {
+            "site" => some(sites.rules.site_of_login(a[1]))
+            "page_site" => some(try { .Some(sites.rules.normalize_host(a[1])?) } catch { sites.rules.BadHost { .. } => Option<str>.None })
+            "clean" => some(.Some(sites.clean(a[1])))
+            "typed_host" => some(sites.typed_host(a[1]))
+            "without_www" => some(.Some(sites.without_www(a[1]).to_owned()))
+            "login_page" => some(login_page.normalize_login_url(a[1], a[2]))
+            "change_url" => some(health.change_password_url(a[1]))
+            "alt_hosts" => { let b = good(); for h in sites.rules.clean_alt_hosts(a[1], a[2..]) { word(mut b, h) }; b }
+            "label" => some(vault.clean_label(a[1]))
+            "note_line" => some(.Some(vault.with_note_line(a[1], a[2])))
+            "lower" => some(.Some(sites.lower(a[1])))
+            "is_code" => { let t = code_of(a[1], a[2], a[3], a[4]) ?? { return good() }; std.text.zeroize(mut t.secret); yes(true) }
+            _ => no("failed")
+        }
+    }
+}
+
+/// The vault lent, in a box of this thread's (`lend`).
+pub layer Vault(box: u64): agent.desk.Host needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+    fn call(request: [u8]) -> std.bytes.Bytes {
+        let a = fields_of(request) ?? { return no("failed") }
+        let r = std.hot.with_box_mut<Lent, std.bytes.Bytes>(box) { mut l => l.answer(a) }
+        for s in mut a { std.text.zeroize(mut s) }
+        r
+    }
+}
