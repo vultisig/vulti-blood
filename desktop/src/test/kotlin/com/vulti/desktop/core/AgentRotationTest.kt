@@ -1188,6 +1188,26 @@ class AgentRotationTest : LoopbackHarness() {
         assertTrue(eventually { shop().host == "new.example" && shop().username == "me3" })
     }
 
+    /** Its time runs out, and the app ends the access by itself: nothing is held any more, with no call of the agent's. */
+    @Test fun anAccessWhoseTimeIsOverHoldsNothing() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"])
+        tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+        val new = page(d, "shop.example").also { filled(d, it!!, current = true, new = 2) }!!["new"] as String
+        tool(d, "vulti_commit_rotation", rot)
+        tool(d, "vulti_check_signin", id)
+        val off = !com.vulti.engine.RustCore.agent
+        assertEquals(off, new in heldTexts(d.model.agent), "held while it lasts")
+        d.now.addAndGet(31 * 60_000)
+        d.model.idleCheckNow()
+        d.await("the banner gone") { it.agentGrant == null }
+        assertFalse(new in heldTexts(d.model.agent))
+        assertTrue(toolError(d, "vulti_list_logins").startsWith("No access yet"))
+    }
+
     /** A page gets the passwords while the same rotation is armed again, or its status asked for: Vulti still knows that one did. */
     @Test fun aFillWhileArmedAgainIsNotForgotten() {
         for (tool in listOf("vulti_arm_fill", "vulti_rotation_status")) {
