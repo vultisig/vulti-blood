@@ -11,3 +11,6 @@
 07-scrub-attribute
 09-secret-flow-check
 08-comment-for-950
+# Batch 3 (the owner, 2026-12-26: "post draft 12 as a public issue"; duplicates searched 11:50 UTC, none;
+# reproducer rerun on 0.0.23 and dev f80a1fe2, both back ends).
+12-short-text-clone
