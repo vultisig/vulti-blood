@@ -65,7 +65,7 @@ floor is 14.0 (`apple/project.yml`): **set the app to 14.4 too for this experime
 
 *Here,* p256, mldsa and keys, a `@scrub` function and a trap-wiped `Secret` were compiled for `macos-arm64` up to Apple's `libtool`, which Linux lacks. The wipes are in the assembly. The compiler itself
 compiles whole for `macos-arm64` too, and stops where Linux's linker is started in place of Apple's. The script was run on Linux: the compiler it makes is the one built here before, byte for byte (`4f233e4b272e2e36...`), its library seals, and both marks
-build. Its last step was killed there for want of memory beside other work and is being repeated alone.
+build. Its last step, the five test files, was killed there for want of memory beside other work; run alone it passes, 54 of 54.
 
 ## What the tests should say
 
