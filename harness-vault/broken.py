@@ -41,7 +41,7 @@ FAULTS = {
     'never-forgets': ('session.blood', 'if live.get_cloned(id).is_some() { keep[i] = true }', 'keep[i] = true', 'session', 'saves_after_reading'),
     'cache-not-used': ('session.blood', '    if u.opened.get_cloned(id) is .Some(i) { return (u.kept[i].entry.twin(), u.kept[i].authenticated) }\n', '', 'session', 'saves_after_reading'),
     'alone-is-split': ('session.blood', '            if !t.alone {\n', '            if true {\n', 'session', 'pieces_of_codes'),
-    'pin-stays': ('session.blood', 'let pin = i.fields.remove("pin")', 'let pin = i.fields.remove("PIN")', 'session', 'pieces_of_codes'),
+    'pin-stays': ('session.blood', 'twin_without("cvv", "pin")', 'twin_without("cvv", "PIN")', 'session', 'pieces_of_codes'),
     'cosigner-keeps-issuer': ('session.blood', 'u.piece(t, id, false)', 'u.piece(t, id, true)', 'session', 'pieces_of_codes'),
     'cosigner-16': ('session.blood', 'id >= 6 && id <= 15', 'id >= 6 && id <= 16', 'session', 'pieces_of_codes'),
     'local-label': ('session.blood', 'b"vulti/local/v1/"', 'b"vulti/local/v1"', 'session', 'this_disk_and_proofs'),

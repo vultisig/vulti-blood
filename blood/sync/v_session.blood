@@ -109,7 +109,9 @@ pub fn UnlockedVault.code_pieces(u: UnlockedVault, entries: [sync.vault.entry.En
     if me == 0 { fail .BadOtpauth }
     let out: Vec<sync.vault.entry.Entry> = Vec.with_capacity(entries.len())
     for given in entries {
-        let e = given.twin()
+        let card = match given.item { .Some(i) => i.kind == "card", .None => false }
+        // Of a card, `card_pieces` copies the item, without what is not kept.
+        let e = given.twin_but(true, true, !card)
         if given.totp is .Some(t) {
             if !t.alone {
                 let p = u.piece(t, me, true)
@@ -117,25 +119,18 @@ pub fn UnlockedVault.code_pieces(u: UnlockedVault, entries: [sync.vault.entry.En
                 e.totp = move p
             }
         }
-        let card = match given.item { .Some(i) => i.kind == "card", .None => false }
-        if card { u.card_pieces(mut e, me) }
+        if card { if given.item is .Some(i) { u.card_pieces(mut e, i, me) } }
         out.push(move e)
     }
     out
 }
 
-fn UnlockedVault.card_pieces(u: UnlockedVault, mut e: sync.vault.entry.Entry, me: u8) {
-    let item = std.mem.replace(mut e.item, .None)
-    let .Some(x) = move item else { return }
-    let i = move x
+/// `item`, a card, into `e` without its CVV and its PIN; the CVV's piece as
+/// the code.
+fn UnlockedVault.card_pieces(u: UnlockedVault, mut e: sync.vault.entry.Entry, item: sync.vault.entry.Item, me: u8) {
     let cvv = ""
-    if i.fields.remove("cvv") is .Some(v) { cvv = sync.vault.text.own(v) }
-    let pin = i.fields.remove("pin")
-    if move pin is .Some(p) {
-        let gone = move p
-        std.text.zeroize(mut gone)
-    }
-    e.item = .Some(move i)
+    if item.fields.get_view("cvv") is .Some(v) { cvv = sync.vault.entry.own(v) }
+    e.item = .Some(item.twin_without("cvv", "pin"))
     e.wipe_totp()
     let made = sync.vault.totp.Totp.fixed_value(cvv)
     if move made is .Some(t) {

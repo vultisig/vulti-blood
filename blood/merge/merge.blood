@@ -171,8 +171,7 @@ pub fn compact(move e: merge.entry.Entry) -> merge.entry.Entry {
 /// `previous` says. A new entry changed everything at once; a deletion
 /// marker keeps no stamps (it beats what is older, whole).
 pub fn stamped(entry: merge.entry.Entry, previous: Option<merge.entry.Entry>) -> merge.entry.Entry {
-    let out = entry.twin()
-    out.stamps.clear()
+    let out = entry.twin_but(false, true, true)
     // An activity record is one device's own, written by it alone, and
     // padded to one length: it needs no stamps, and must not grow by them.
     if entry.deleted || merge.activity.is_record(entry.id) {
@@ -404,8 +403,9 @@ fn take_newest(mut to: merge.entry.Entry, versions: [view merge.entry.Entry], ti
 /// that say no more than `e`. Two versions with one normal form are the
 /// same to every merge.
 pub fn normal(e: merge.entry.Entry) -> merge.entry.Entry {
-    let out = e.twin()
-    if e.deleted { return out }
+    if e.deleted { return e.twin() }
+    // `take_newest` makes the stamps and the past passwords.
+    let out = e.twin_but(false, false, true)
     // Its own fields are the newest there are, and its date is what
     // `compact` goes by.
     let alone: Vec<view merge.entry.Entry> = [e]
@@ -568,7 +568,7 @@ pub fn merge_versions(newest: merge.entry.Entry, others: [merge.entry.Entry]) ->
         )
     }
     if has_all { return .None }
-    let merged = newest.twin()
+    let merged = newest.twin_but(false, false, true)
     take_newest(mut merged, versions, times, std.u64.MAX)
     merged.created_at = created_at
     .Some(merged)
@@ -628,7 +628,7 @@ pub fn combine(logins: [merge.entry.Entry], domains: [merge.quick.Domain]) -> Op
     // secret is copied yet.
     let times = times_of(sorted)
     let alt_hosts = merge.quick.clean_alt_hosts(sorted[newest_change(sorted, times, 0)].host, alt, domains)?
-    let merged = keep.twin()
+    let merged = keep.twin_but(false, false, true)
     take_newest(mut merged, sorted, times, std.u64.MAX)
     let notes = ""
     for e in sorted {

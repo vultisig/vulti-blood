@@ -225,9 +225,13 @@ pub fn own(s: str) -> str {
 
 /// A copy, each secret text in a block of its own. Every field is named: one
 /// that is added does not compile until it is said here how it is copied.
-pub fn Entry.twin(e: Entry) -> Entry {
-    let history: Vec<PastPassword> = Vec.with_capacity(e.password_history.len())
-    for p in e.password_history { history.push(p.twin()) }
+pub fn Entry.twin(e: Entry) -> Entry { e.twin_but(true, true, true) }
+
+/// `twin`, but empty where false is said, for a caller that puts its own there:
+/// the change times, the past passwords, the item.
+pub fn Entry.twin_but(e: Entry, stamps: bool, past: bool, item: bool) -> Entry {
+    let history: Vec<PastPassword> = Vec.with_capacity(if past { e.password_history.len() } else { 0 })
+    if past { for p in e.password_history { history.push(p.twin()) } }
     Entry {
         id: e.id.clone(),
         host: e.host.clone(),
@@ -243,7 +247,7 @@ pub fn Entry.twin(e: Entry) -> Entry {
         passkey: e.passkey.clone(),
         edit_of: e.edit_of.clone(),
         password_history: history,
-        item: match e.item { .Some(i) => .Some(i.twin()), .None => .None },
+        item: if item { match e.item { .Some(i) => .Some(i.twin()), .None => .None } } else { .None },
         login_url: e.login_url.clone(),
         retired_at: e.retired_at,
         second_factor: e.second_factor.clone(),
@@ -253,7 +257,7 @@ pub fn Entry.twin(e: Entry) -> Entry {
         label: e.label.clone(),
         alt_hosts: e.alt_hosts.clone(),
         agent_change: e.agent_change,
-        stamps: e.stamps.clone(),
+        stamps: if stamps { e.stamps.clone() } else { std.BTreeMap.new() },
     }
 }
 
@@ -277,8 +281,14 @@ pub fn PastPassword.twin(p: PastPassword) -> PastPassword {
 
 /// All of an item is wiped in the end, names too.
 pub fn Item.twin(i: Item) -> Item {
+    i.twin_without("", "")
+}
+
+/// `twin` without the fields of these names.
+pub fn Item.twin_without(i: Item, a: str, b: str) -> Item {
     let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
-    i.fields.for_each { k, v => fields.insert(own(k), own(v)) }
+    let all = a.is_empty()
+    i.fields.for_each { k, v => if all || (k != a && k != b) { fields.insert(own(k), own(v)) } }
     Item { kind: own(i.kind), title: own(i.title), fields, folder: own(i.folder) }
 }
 
