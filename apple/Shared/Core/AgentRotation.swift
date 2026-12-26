@@ -74,6 +74,8 @@ struct AgentAllowed: Sendable, Equatable {
     var left: Set<String> = []
     /// Changes of its password by an agent.
     var changed = 0
+    /// Usernames an agent tried to give it.
+    var names = 0
 
     func mayFill(on site: String) -> Bool { !left.contains(site) && (sites.contains(site) || confirmed.contains(site)) }
 

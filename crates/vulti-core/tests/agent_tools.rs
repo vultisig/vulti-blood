@@ -2891,43 +2891,129 @@ fn a_login_is_not_made_like_another() {
         .unwrap(),
     );
     let other = login("other", "other.example", "me", "Correct-Horse-Battery-7");
-    let entries = vec![shop(), site, key, other];
-    let mut w = World::allowed(entries, &["shop"]);
-    w.yes = Some(true);
-    let args = |more: Value| {
-        let mut args = json!({"login_id": "shop"});
-        let more = more.as_object().unwrap().clone();
-        args.as_object_mut().unwrap().extend(more);
-        args
-    };
-    let record = w.propose(login("", "shop.example", "second", "Summer2024!"));
-    let save = w.waiting.last_mut().unwrap();
-    (save.edit_of, save.keeps_password) = (Some("shop".into()), true);
-    for (tool, args) in [
-        ("vulti_set_username", args(json!({"username": "second"}))),
-        ("vulti_set_site", args(json!({"url": "other.example"}))),
-        (
-            "vulti_settle_pending",
-            json!({"pending_id": record, "action": "keep"}),
-        ),
-    ] {
-        let said = w.refused(tool, args);
-        assert!(
-            said.contains("Another login in the vault"),
-            "{tool}: {said}"
+    for inside in [false, true] {
+        let entries = vec![shop(), site.clone(), key.clone(), other.clone()];
+        let ids: &[_] = if inside {
+            &["shop", "other"]
+        } else {
+            &["shop"]
+        };
+        let mut w = World::allowed(entries, ids);
+        w.yes = Some(true);
+        let args = |more: Value| {
+            let mut args = json!({"login_id": "shop"});
+            let more = more.as_object().unwrap().clone();
+            args.as_object_mut().unwrap().extend(more);
+            args
+        };
+        let record = w.propose(login("", "shop.example", "second", "Summer2024!"));
+        let save = w.waiting.last_mut().unwrap();
+        (save.edit_of, save.keeps_password) = (Some("shop".into()), true);
+        for (tool, args) in [
+            ("vulti_set_username", args(json!({"username": "second"}))),
+            ("vulti_set_site", args(json!({"url": "other.example"}))),
+            (
+                "vulti_settle_pending",
+                json!({"pending_id": record, "action": "keep"}),
+            ),
+        ] {
+            let said = w.refused(tool, args);
+            // One the user did not allow is not told of: the words are those of a
+            // name too many. (A retired login is not in an access.)
+            let told = inside && tool == "vulti_set_site";
+            assert_eq!(
+                said.contains("Another login you have access to"),
+                told,
+                "{tool}: {said}"
+            );
+            assert_eq!(
+                said.contains("one of several reasons"),
+                !told,
+                "{tool}: {said}"
+            );
+            let e = w.entry("shop");
+            assert_eq!((&*e.host, &*e.username), ("shop.example", "me"));
+        }
+        // The user is asked first: what a move tells is after their yes.
+        assert_eq!(w.new_sites.len(), 1);
+        // A passkey's own entry is no such login, nor one that is like it already.
+        w.tool(
+            "vulti_set_username",
+            args(json!({"username": "by-passkey"})),
         );
-        let e = w.entry("shop");
-        assert_eq!((&*e.host, &*e.username), ("shop.example", "me"));
+        w.renamed("shop", "second");
+        w.tool(
+            "vulti_set_site",
+            args(json!({"url": "https://login.shop.example/in"})),
+        );
     }
-    assert!(w.new_sites.is_empty(), "the user is not asked for nothing");
-    // A passkey's own entry is no such login, nor one that is like it already.
+}
+
+/// An agent does not find out which sites the user has other logins on: the
+/// question comes first, and with none put the answer is the same for all.
+#[test]
+fn a_move_tells_nothing_of_other_logins_before_the_question() {
+    let private = login("private", "private.example", "me", "password2");
+    for sheet in [false, true] {
+        let mut w = World::allowed(vec![shop(), private.clone()], &["shop"]);
+        // The access sheet is up for another connection, and no question shows;
+        // or the user has said no to three.
+        let mut call = w.asked("vulti_request_access", json!({"reason": "x"}));
+        if sheet {
+            w.up_to(&mut call, |s| matches!(s, Step::Ask(_)));
+        } else {
+            for n in 0..3 {
+                w.yes = Some(false);
+                w.move_to("shop", &format!("no{n}.example"));
+            }
+        }
+        let asked = w.new_sites.len();
+        let mut said = |site: &str| {
+            let args = json!({"login_id": "shop", "url": site});
+            w.refused("vulti_set_site", args).replace(site, "*")
+        };
+        assert_eq!(said("private.example"), said("nothing.example"));
+        assert_eq!(w.new_sites.len(), asked);
+    }
+    // With a yes it is refused, as often as a question can be closed.
+    let mut w = World::allowed(vec![shop(), private], &["shop"]);
+    w.yes = Some(true);
+    for n in 0..5 {
+        let r = w.move_to("shop", "private.example");
+        let said = r["content"][0]["text"].as_str().unwrap();
+        let words = if n < 3 {
+            "one of several"
+        } else {
+            "asked 3 times"
+        };
+        assert!(said.contains(words), "{n}: {said}");
+    }
+    assert_eq!(w.new_sites.len(), 3);
+}
+
+/// Nor which names they have on its site, but for three tries: after those
+/// every name is refused in the same words.
+#[test]
+fn an_agent_does_not_try_names_one_after_the_other() {
+    let other = login("other", "shop.example", "secret-name", "password2");
+    let mut w = World::allowed(vec![shop(), other], &["shop"]);
+    let mut said = Vec::new();
+    for name in ["a", "b", "secret-name", "c", "secret-name", "d"] {
+        let args = json!({"login_id": "shop", "username": name});
+        let r = w.result("vulti_set_username", args);
+        said.push(r["content"][0]["text"].as_str().unwrap().to_owned());
+    }
+    assert_eq!(w.entry("shop").username, "b");
+    assert!(said[2].contains("one of several reasons"), "{}", said[2]);
+    assert!(said[2..].iter().all(|s| *s == said[2]));
+    // Nor by cutting it out of the username.
+    let args = json!({"login_id": "shop", "type": "Secure note", "from": "username"});
+    assert_eq!(w.refused("vulti_move_secret", args), said[2]);
+    assert_eq!(w.entries.len(), 2);
+    // Another access gives three more.
+    w.access(&["shop"]);
     w.tool(
         "vulti_set_username",
-        args(json!({"username": "by-passkey"})),
-    );
-    w.renamed("shop", "second");
-    w.tool(
-        "vulti_set_site",
-        args(json!({"url": "https://login.shop.example/in"})),
+        json!({"login_id": "shop", "username": "me"}),
     );
 }

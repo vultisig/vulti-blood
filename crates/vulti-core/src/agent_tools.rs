@@ -59,6 +59,8 @@ pub const MOST_ASKED: u32 = 3;
 /// An agent changes one login's password this many times in one access: each
 /// change moves the earlier ones on in its history, which is not endless.
 pub const MOST_CHANGES: u32 = 3;
+/// An agent gives one login another username this many times in one access.
+pub const MOST_NAMES: u32 = 3;
 /// An open rotation whose new password no form got is dropped after this long.
 pub const ABANDON_MS: u64 = 15 * 60_000;
 /// The longest access the user can give: a week.
@@ -72,7 +74,8 @@ const SECURE_NOTE: &str = "Secure note";
 const LOCKED: &str = "Vulti is locked. The user needs to unlock it (with a second device) first.";
 const MEANWHILE: &str =
     "The vault was changed meanwhile, so this change was not made. Call this again.";
-const NAME_TAKEN: &str = "Another login in the vault has this username on this site already. With both the same, Vulti can take one for a copy of the other and delete it: nothing is changed. Tell the user which login; they can do it themselves in Vulti.";
+const NAME_TAKEN: &str = "Another login you have access to has this username on this site already. With both the same, Vulti can take one for a copy of the other and delete it, so nothing is changed. Tell the user which two.";
+const NOT_DONE: &str = "Vulti does not make this change to the login, and nothing is changed. It does not say more: it can be one of several reasons, such as how often you have tried. Tell the user what you wanted to change, and go on without it.";
 const NEW_WAITS: &str = "An agent's new password for this login waits in Review, and the site may have taken it. With another site or username Vulti would not know which login it is for, and would drop it. If the site showed that it took it, keep it with vulti_settle_pending; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that.";
 const HISTORY_FULL: &str = "This login has had so many passwords since the user gave you access that one more would push one of them out of its history, and it may be the one the site has. (After a lock Vulti cannot tell them from earlier ones, and refuses too.) A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again.";
 const HISTORY_YOURS: &str = "You have changed this login's password so often since the user last did that one more would push theirs out of its history, and it may be the one the site has. A new password that waits stays in Review, where the user can settle it. Tell them which login: only they can change it now. Once they have, ask for access again.";
@@ -584,6 +587,8 @@ struct Allowed {
     asked: u32,
     /// Changes of its password by an agent.
     changed: u32,
+    /// Usernames an agent tried to give it.
+    names: u32,
 }
 
 impl Allowed {
@@ -1585,11 +1590,25 @@ impl Run {
         Ok((v, e))
     }
 
-    /// Whether `e` may get this site and username. Its new password that an
+    /// Whether an agent may choose this username for `e`. Which others its site
+    /// has is not for it to find out by trying one after the other.
+    fn may_name(&self, v: &Vault, e: &Entry, username: &str) -> Done<()> {
+        self.none_waits(v, e, &e.host, username)?;
+        if username == e.username {
+            return Ok(());
+        }
+        if let Some(a) = self.held().allowed_mut(&e.id) {
+            if a.names >= MOST_NAMES {
+                return refuse(NOT_DONE);
+            }
+            a.names += 1;
+        }
+        self.not_taken(v, e, &e.host, username)
+    }
+
+    /// Whether `e` may get this site and username: its new password that an
     /// agent made is found by those it has, and dropped when no login has them.
-    /// And of two logins with the same ones the engine can take one for a copy
-    /// of the other, and delete it.
-    fn may_rename(&self, v: &Vault, e: &Entry, host: &str, username: &str) -> Done<()> {
+    fn none_waits(&self, v: &Vault, e: &Entry, host: &str, username: &str) -> Done<()> {
         if host == e.host && username == e.username {
             return Ok(());
         }
@@ -1601,22 +1620,32 @@ impl Run {
         if v.pending.iter().any(|p| its(&p)) {
             return refuse(NEW_WAITS);
         }
+        Ok(())
+    }
+
+    /// Whether no other login has this site and username: of two with the same
+    /// ones the engine can take one for a copy of the other, and delete it. One
+    /// that is not in the access is not told of.
+    fn not_taken(&self, v: &Vault, e: &Entry, host: &str, username: &str) -> Done<()> {
         let Some(site) = site_of_login(host) else {
             return Ok(());
         };
         let has =
             |x: &Entry| x.username == username && site_of_login(&x.host).as_ref() == Some(&site);
-        let mut others = v.entries.iter().filter(|x| {
+        let others = v.entries.iter().filter(|x| {
             x.id != e.id
                 && !x.deleted
                 && x.item.is_none()
                 && x.file.is_none()
                 && x.passkey.is_none()
         });
-        if !has(e) && others.any(has) {
-            return refuse(NAME_TAKEN);
+        let mut same = others.filter(|x| has(x)).peekable();
+        if has(e) || same.peek().is_none() {
+            return Ok(());
         }
-        Ok(())
+        let held = self.held();
+        let known = same.all(|x| held.allowed(&x.id).is_some());
+        refuse(if known { NAME_TAKEN } else { NOT_DONE })
     }
 
     fn not_rotating(&self, id: &str) -> Done<()> {
@@ -1649,10 +1678,20 @@ impl Run {
         let to = site_of_login(&host);
         let site = to.clone().unwrap_or_else(|| host.clone());
         if host != e.host && (to.is_none() || site_of_login(&e.host) != to) {
-            self.may_rename(&v, &e, &host, &e.username)?;
+            self.none_waits(&v, &e, &host, &e.username)?;
             (v, e) = self.confirm_move(v, e, &site).await?;
         }
-        self.may_rename(&v, &e, &host, &e.username)?;
+        self.none_waits(&v, &e, &host, &e.username)?;
+        if let Err(why) = self.not_taken(&v, &e, &host, &e.username) {
+            // Asked about again, and counted as a question with no yes: this
+            // tells that the user has a login there.
+            if let Some(a) = self.held().allowed_mut(id) {
+                if a.confirmed.remove(&site) {
+                    a.asked += 1;
+                }
+            }
+            return Err(why);
+        }
         let page = login_page::normalize_login_url(url, &host);
         let old = start_page(&e).unwrap_or_else(|| format!("https://{}/", e.host));
         let new = page.clone().unwrap_or_else(|| format!("https://{host}/"));
@@ -1697,7 +1736,7 @@ impl Run {
         if length(username) > 500 || username.contains('\n') {
             return refuse("A username is one line, 500 characters at most.");
         }
-        self.may_rename(&v, &e, &e.host, username)?;
+        self.may_name(&v, &e, username)?;
         let old = std::mem::replace(&mut e.username, username.to_owned());
         if old != e.username {
             self.save(&mut e).await?;
@@ -1909,7 +1948,7 @@ impl Run {
         // puts the real one in.
         let username = trim(&field.replace(&**moved, "")).to_owned();
         if !notes && !retire {
-            self.may_rename(&v, &e, &e.host, &username)?;
+            self.may_name(&v, &e, &username)?;
         }
         // The username is not in the title when it was the secret.
         let named = [&*e.host, if notes { &e.username } else { "" }];
@@ -2509,7 +2548,8 @@ impl Run {
         }
         let e = v.entry(&login).filter(|_| keep && !p.retire);
         if let Some(e) = e.filter(|_| p.edit) {
-            self.may_rename(&v, e, &p.host, &p.username)?;
+            self.none_waits(&v, e, &p.host, &p.username)?;
+            self.not_taken(&v, e, &p.host, &p.username)?;
         }
         let changes = e.filter(|e| !p.keeps_password && e.password != *p.password);
         if let Some(e) = changes {

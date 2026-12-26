@@ -995,14 +995,41 @@ class AgentRotationTest : LoopbackHarness() {
         requestAccess(d) { setOf(mine) }
         val said = mcp(d, "tools/call", mapOf("name" to "vulti_set_username", "arguments" to mapOf("login_id" to mine, "username" to "second")))
         assertTrue(entries().any { it.id == second && it.password == "password2" }, "a login the user did not allow was deleted")
-        assertTrue(said["isError"] == true && "Another login in the vault" in text(said), text(said))
+        assertTrue(said["isError"] == true && "one of several reasons" in text(said), text(said))
         assertEquals("me", entries().single { it.id == mine }.username)
-        // Nor by a move to its site, which the user is not asked about then.
+        // Nor by a move to its site; in the access both, the agent is told.
         d.add("other.example", "second", "password3")
         val other = login(d.state.entries, "other.example")!!.id
-        requestAccess(d) { setOf(mine, other) }
-        assertTrue("Another login in the vault" in toolError(d, "vulti_set_site", mapOf("login_id" to other, "url" to "shop.example")))
+        requestAccess(d) { setOf(mine, second, other) }
+        val move = asksAboutASite(d, "vulti_set_site", mapOf("login_id" to other, "url" to "shop.example"), true).second
+        assertTrue(move["isError"] == true && "Another login you have access to" in text(move), text(move))
         tool(d, "vulti_set_username", mapOf("login_id" to mine, "username" to "me2"))
+    }
+
+    /** An agent does not find out which sites or names the user has other logins with: the question comes first, and names are three tries. */
+    @Test fun anAgentIsToldNothingOfOtherLogins() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.add("private.example", "me", "password2")
+        d.add("shop.example", "secret-name", "password3")
+        val shop = d.state.entries.first { it.host == "shop.example" && it.username == "me" }.id
+        requestAccess(d) { setOf(shop) }
+        // While the user has the sheet in front of them no other question shows.
+        val said = mutableSetOf<String>()
+        requestAccess(d) {
+            for (site in listOf("nothing.example", "private.example")) {
+                val r = mcp(d, "tools/call", mapOf("name" to "vulti_set_site", "arguments" to mapOf("login_id" to shop, "url" to site)))
+                said += text(r).replace(site, "*")
+            }
+            null
+        }
+        assertEquals(1, said.size, "$said")
+        val names = listOf("a", "b", "secret-name", "c", "secret-name").map { name ->
+            text(mcp(d, "tools/call", mapOf("name" to "vulti_set_username", "arguments" to mapOf("login_id" to shop, "username" to name))))
+        }
+        assertEquals("b", d.model.unlockedVault!!.contents.entries.first { it.id == shop }.username)
+        assertEquals(1, names.drop(2).toSet().size, "$names")
+        assertTrue("one of several reasons" in names.last())
     }
 
     /** A page gets the passwords while the same rotation is armed again, or its status asked for: Vulti still knows that one did. */

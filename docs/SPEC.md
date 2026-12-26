@@ -2756,11 +2756,17 @@ fixes a cut-short, mistyped or placeholder username (one line, at most
 once; both are refused while a rotation of the login is open, which would
 save the old site and username back, and while a new password an agent made
 for the login waits in Review: the engine finds its login by site and
-username, and drops an agent's save that no login has them of. Nor does either
-give a login the site and username of another one, allowed or not: the engine
-can take one for an early copy of the other (6.6 step 3), and delete it. So are the other
+username, and drops an agent's save that no login has them of. So are the other
 ways a tool has to change them: `vulti_move_secret` out of the username
-without `retire`, and keeping an Edit that names another. Only passwords keep a history
+without `retire`, and keeping an Edit that names another. Nor does any of these
+give a login the site and username of another one, allowed or not: the engine
+can take one for an early copy of the other (6.6 step 3), and delete it. The
+agent is told of the other login only when it is in the access too. Otherwise it
+is told that the change is not made, not why; for a move only after the user's
+yes, and that yes then counts as a question without one; and an agent gives a
+login another username at most 3 times in an access, after which every name is
+refused in the same words. So it does not learn by trying which other logins
+there are, but for those tries. Only passwords keep a history
 (6.15): the answer's old value is what the agent reports.
 
 **Secrets out of logins.** Logins often hold what is not a password: a

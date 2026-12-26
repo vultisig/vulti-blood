@@ -35,6 +35,8 @@ data class AgentAllowed(
     val asked: Int = 0,
     /** Changes of its password by an agent. */
     val changed: Int = 0,
+    /** Usernames an agent tried to give it. */
+    val names: Int = 0,
 ) {
     fun mayFillOn(site: String) = site !in left && (site in sites || site in confirmed)
     /** It is on [now]: what no tool changed in that, the user did. A yes is for as long as the login is there. */
@@ -143,11 +145,14 @@ class AgentRotationsBefore(
          * history, which is not endless.
          */
         const val MOST_CHANGES = 3
+        /** An agent gives one login another username this many times in one access. */
+        const val MOST_NAMES = 3
         /** How many earlier passwords a login keeps (`PASSWORD_HISTORY`, vault.rs). */
         const val HISTORY = 10
         const val CHANGED_ENOUGH = "This login's password was changed $MOST_CHANGES times in this access already, the most there can be: each change moves the earlier ones on in its history, which is not endless. A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again."
         const val HISTORY_FULL = "This login has had so many passwords since the user gave you access that one more would push one of them out of its history, and it may be the one the site has. (After a lock Vulti cannot tell them from earlier ones, and refuses too.) A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again."
-        const val NAME_TAKEN = "Another login in the vault has this username on this site already. With both the same, Vulti can take one for a copy of the other and delete it: nothing is changed. Tell the user which login; they can do it themselves in Vulti."
+        const val NAME_TAKEN = "Another login you have access to has this username on this site already. With both the same, Vulti can take one for a copy of the other and delete it, so nothing is changed. Tell the user which two."
+        const val NOT_DONE = "Vulti does not make this change to the login, and nothing is changed. It does not say more: it can be one of several reasons, such as how often you have tried. Tell the user what you wanted to change, and go on without it."
         const val NEW_WAITS = "An agent's new password for this login waits in Review, and the site may have taken it. With another site or username Vulti would not know which login it is for, and would drop it. If the site showed that it took it, keep it with vulti_settle_pending; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that."
         const val HISTORY_YOURS = "You have changed this login's password so often since the user last did that one more would push theirs out of its history, and it may be the one the site has. A new password that waits stays in Review, where the user can settle it. Tell them which login: only they can change it now. Once they have, ask for access again."
         const val MEANWHILE = "The vault was changed meanwhile, so this change was not made. Call this again."
@@ -447,11 +452,17 @@ class AgentRotationsBefore(
             ?: throw AgentFailure("url is not a site: give an address like https://login.example.com/ or example.com.")
         val to = com.vulti.engine.loginSite(host)
         if (host != e.host && (to == null || to != com.vulti.engine.loginSite(e.host))) {
-            mayRename(s, e, host, e.username)
+            noneWaits(s, e, host, e.username)
             val now = confirmMove(e, to ?: host)
             s = now.first; e = now.second
         }
-        mayRename(s, e, host, e.username)
+        noneWaits(s, e, host, e.username)
+        try { notTaken(s, e, host, e.username) } catch (why: AgentFailure) {
+            // Asked about again, and counted as a question with no yes: this tells that the user has a login there.
+            val site = to ?: host
+            update(loginId) { if (site in it.confirmed) it.copy(confirmed = it.confirmed - site, asked = it.asked + 1) else it }
+            throw why
+        }
         val page = try { uniffi.vulti_ffi.normalizeLoginUrl(url, host) } catch (x: Exception) { null }
         val old = com.vulti.engine.agentPage(e) ?: "https://${e.host}/"
         if (host != e.host || page != e.loginUrl) {
@@ -479,7 +490,7 @@ class AgentRotationsBefore(
         val u = username.trim()
         if (u.length > 500 || '\n' in u) throw AgentFailure("A username is one line, 500 characters at most.")
         if (u != e.username) {
-            mayRename(s, e, e.host, u)
+            mayName(s, e, u)
             s.edit(e, e.host, u, e.password, e.notes, e.quick, e.totp, asRead = true)
             name(loginId, e.username, u)
         }
@@ -524,19 +535,37 @@ class AgentRotationsBefore(
         throw AgentFailure(if (a.asked >= MOST_ASKED) askedEnough(a, site) else words(a))
     }
 
+    /** Whether an agent may choose this username for [e]. Which others its site has is not for it to find out by trying one after the other. */
+    private fun mayName(s: VaultSession, e: Entry, username: String) {
+        noneWaits(s, e, e.host, username)
+        if (username == e.username) return
+        synchronized(lock) {
+            if ((grant?.logins?.get(e.id)?.names ?: 0) >= MOST_NAMES) throw AgentFailure(NOT_DONE)
+            update(e.id) { it.copy(names = it.names + 1) }
+        }
+        notTaken(s, e, e.host, username)
+    }
+
     /**
-     * Whether [e] may get this site and username. Its new password that an agent made is found by those it has, and dropped
-     * when no login has them. And of two logins with the same ones the engine can take one for a copy of the other, and
-     * delete it.
+     * Whether [e] may get this site and username: its new password that an agent made is found by those it has, and dropped
+     * when no login has them.
      */
-    private fun mayRename(s: VaultSession, e: Entry, host: String, username: String) {
+    private fun noneWaits(s: VaultSession, e: Entry, host: String, username: String) {
         if (host == e.host && username == e.username) return
         val mine = synchronized(lock) { madeFor.filterValues { it == e.id }.keys.toSet() }
         if (s.contents.pending.any { it.agentChange && (e.id in it.matches || it.record in mine) }) throw AgentFailure(NEW_WAITS)
+    }
+
+    /**
+     * Whether no other login has this site and username: of two with the same ones the engine can take one for a copy of the
+     * other, and delete it. One that is not in the access is not told of.
+     */
+    private fun notTaken(s: VaultSession, e: Entry, host: String, username: String) {
         val site = com.vulti.engine.loginSite(host) ?: return
         fun has(x: Entry) = x.username == username && com.vulti.engine.loginSite(x.host) == site
-        if (!has(e) && s.contents.entries.any { it.id != e.id && !it.deleted && it.item == null && it.file == null && it.passkey == null && has(it) })
-            throw AgentFailure(NAME_TAKEN)
+        val same = s.contents.entries.filter { it.id != e.id && !it.deleted && it.item == null && it.file == null && it.passkey == null && has(it) }
+        if (has(e) || same.isEmpty()) return
+        throw AgentFailure(if (same.all { it.id in grant?.ids.orEmpty() }) NAME_TAKEN else NOT_DONE)
     }
 
     /**
@@ -687,7 +716,7 @@ class AgentRotationsBefore(
         }
         // A password saved as the username: it leaves it, empty until the user puts the real one in.
         val username = if (from == "notes" || retire) e.username else if (moved == field) "" else field.replace(moved, "").trim()
-        mayRename(s, e, e.host, username)
+        mayName(s, e, username)
         val fallback = listOf(e.host, if (from == "notes") e.username else "").filter { it.isNotEmpty() }.joinToString(" · ")
         val name = title?.trim().orEmpty()
         val noteTitle = if (name.isNotEmpty()) name.take(200) else fallback.ifEmpty { "Moved from a login" }
@@ -910,7 +939,7 @@ class AgentRotationsBefore(
             throw AgentFailure("A page may have had this password, and the site may have taken it: only the user may discard it, in Vulti's Review, where it stays. Tell the user which login.")
         if (keep && p.agentChange && !siteTookIt) throw AgentFailure("An agent's new password: keep it only once the site showed it took it (site_took_it: true); otherwise discard it.")
         val e = s.contents.entries.firstOrNull { it.id == login && !it.deleted }
-        if (keep && p.editOf != null && !p.retire && e != null) mayRename(s, e, p.host, p.username)
+        if (keep && p.editOf != null && !p.retire && e != null) { noneWaits(s, e, p.host, p.username); notTaken(s, e, p.host, p.username) }
         val changes = keep && !p.retire && !p.keepsPassword && e != null && e.password != p.password
         if (changes) mayChange(e!!, p.password)
         // An edit may name another site.
