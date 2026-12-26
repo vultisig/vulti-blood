@@ -22,6 +22,7 @@ type scenario struct {
 	ra, rb reader
 	half   bool // the other side begins when the first has finished
 	small  uint64
+	echo   bool
 }
 
 func scenarios() (out []scenario) {
@@ -39,6 +40,12 @@ func scenarios() (out []scenario) {
 	}
 	out = append(out, scenario{name: "loss5-16M-1ms", a: 16 * M, b: 16 * M, f: Faults{Delay: 1, Loss: 50, Twice: 20, Late: 50}})
 	out = append(out, scenario{name: "loss20-16M-1ms", a: 16 * M, b: 16 * M, f: Faults{Delay: 1, Loss: 200, Twice: 20, Late: 50}})
+	// The listener does not read while it cannot write, and the dialler reads nothing for 5 s: both windows shut, and both
+	// sides probe. Then all of it must go on.
+	for _, f := range []Faults{{Delay: 1}, {Delay: 1, Queue: 32, PerMs: 10}, {Delay: 1, Loss: 10, Twice: 20, Late: 50}} {
+		n := fmt.Sprintf("echo-both-shut-loss%d-queue%d", f.Loss/10, f.Queue)
+		out = append(out, scenario{name: n, a: 24 * M, b: 24 * M, f: f, echo: true, ra: reader{silent: 5000}})
+	}
 	for _, f := range []Faults{{Delay: 1}, {Delay: 50, Loss: 50, Twice: 20, Late: 50}} {
 		n := fmt.Sprintf("-%dms-loss%d", f.Delay, f.Loss/10)
 		out = append(out, scenario{name: "half-dialler-first" + n, a: M, b: M, half: true, f: f})
@@ -105,6 +112,9 @@ func run(pair string, s scenario, seed uint64) (res result) {
 			if c := b.Accept(n.now, 47823); c != nil {
 				y = newEnd(c, 2, s.b)
 				y.afterEOF = s.half
+				if s.echo {
+					y.echo, y.chunk = true, 32<<10
+				}
 				apply(y, s.rb)
 			}
 		}

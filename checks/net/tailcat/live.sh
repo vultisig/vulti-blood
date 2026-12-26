@@ -18,11 +18,20 @@ bad=0
 ok() { if [ "$1" = 0 ]; then echo "ok      $2"; else echo "FAILED  $2"; bad=1; fi; }
 timeout 100 "$tool" dial address.txt "$port" "$size" 2 >dial.txt 2>&1; ok $? "Blood dials the real server: $size bytes each way, both ports"; cat dial.txt
 timeout 100 "$tool" dial address.txt "$port" 100 200 >many.txt 2>&1; ok $? "200 connections one after the other"; cat many.txt
-"$tool" serve blood.txt "$port" $((${HOLD:-0} + 25)) >serve.txt 2>&1 & s=$!
+# 64 MiB each way, again and again: what 1 MiB is too short for (reports/net/tailcat.md, "What the speed test found").
+many() { # NAME COMMAND...
+    name=$1; shift; good=0
+    for k in $(seq "$repeat"); do if timeout 30 "$@" >"big$k.txt" 2>&1; then good=$((good + 1)); else tail -3 "big$k.txt"; fi; done
+    [ "$good" = "$repeat" ]; ok $? "$name: 64 MiB each way, $good of $repeat"
+}
+repeat=${REPEAT:-3}
+many "Blood dials the real server" "$tool" dial address.txt "$port" 67108864 1
+"$tool" serve blood.txt "$port" $((${HOLD:-0} + 25 + 10 * repeat)) >serve.txt 2>&1 & s=$!
 i=0; while [ ! -s blood.txt ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
 python3 -I -c 'import json; json.dump({"address": open("blood.txt").read().strip()}, open("blood.json", "w"))'
 timeout 60 "$peer" dial -plain -relayed -size "$size" -file blood.json >real-dial.txt 2>&1; ok $? "the real client dials Blood: $size bytes each way"; cat real-dial.txt
 timeout 60 "$tool" dial blood.txt "$port" "$size" 2 >own.txt 2>&1; ok $? "Blood dials Blood"; cat own.txt
+many "the real client dials Blood" "$peer" dial -plain -relayed -size 67108864 -file blood.json
 # Only on request, as it takes that long: HOLD=260 passes two renewals of the tunnel's keys.
 if [ -n "${HOLD:-}" ]; then
     timeout $((HOLD + 30)) "$tool" hold address.txt "$port" "$HOLD" >hold.txt 2>&1 & a=$!

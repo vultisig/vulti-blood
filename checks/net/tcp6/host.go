@@ -199,6 +199,7 @@ type End struct {
 	silent     int64 // and not before this time
 	nextRead   int64
 	zeroWindow bool
+	echo       bool // sends as much as came, and reads on only when that is written
 }
 
 func newEnd(c Conn, seed byte, todo int64) *End {
@@ -215,6 +216,9 @@ func (e *End) act(now int64) (busy bool, again int64) {
 	for !e.afterEOF || e.eof {
 		if len(e.pending) == 0 {
 			n := min(e.todo-e.sent, 1<<16)
+			if e.echo && !e.eof {
+				n = min(n, e.got-e.sent)
+			}
 			if n == 0 {
 				break
 			}
@@ -244,6 +248,9 @@ func (e *End) act(now int64) (busy bool, again int64) {
 		return busy, e.nextRead
 	}
 	for {
+		if e.echo && e.got > e.sent-int64(len(e.pending)) {
+			break
+		}
 		b := e.c.Read(e.chunk)
 		if len(b) == 0 {
 			break

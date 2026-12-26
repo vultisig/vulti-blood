@@ -227,8 +227,19 @@ priv fn header(mut c: Conn, l: Limits, seq: u32, flags: u8) -> Header {
     Header { src: l.me, dst: c.peer, src_port: c.port, dst_port: c.peer_port, seq, ack: c.rnxt, flags, window: w }
 }
 
+/// Where a segment without data stands: after the last sent, but not beyond the end of the peer's window. A probe, or a
+/// FIN the peer had no room for, moves `max` beyond it, and an ACK from there is dropped by a peer that keeps to the RFC's
+/// test: if it waits for that ACK before it reads on, both sides wait for ever. Linux does the same.
+priv fn place(c: Conn) -> u32 {
+    // Before the peer has answered no window is known.
+    if c.phase is .Dialling | .Answering { return c.max }
+    let end = plus(c.una, c.window)
+    if before(end, c.max) { end } else { c.max }
+}
+
 priv fn send_ack(mut c: Conn, l: Limits, mut to: Vec<Vec<u8>>) {
-    let h = header(mut c, l, c.max, ACK)
+    let at = place(c)
+    let h = header(mut c, l, at, ACK)
     to.push(build(h, [], [], []))
 }
 
@@ -245,7 +256,7 @@ priv fn tell(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
 
 priv fn send_reset(c: Conn, l: Limits, mut to: Vec<Vec<u8>>) {
     to.push(build(Header {
-        src: l.me, dst: c.peer, src_port: c.port, dst_port: c.peer_port, seq: c.max, ack: c.rnxt, flags: RST | ACK, window: 0,
+        src: l.me, dst: c.peer, src_port: c.port, dst_port: c.peer_port, seq: place(c), ack: c.rnxt, flags: RST | ACK, window: 0,
     }, [], [], []))
 }
 

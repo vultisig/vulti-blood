@@ -98,6 +98,13 @@ priv fn input(mut c: Conn, l: Limits, seg: Segment, packet: [u8], now: u64, mut 
     let fin = s.flags & FIN != 0
     if !acceptable(c, s.seq, len + if fin { 1 } else { 0 }) {
         if c.phase is .Answering && s.flags & ACK == 0 { return }
+        if beyond(c, l, s, len, fin) {
+            if acknowledged(mut c, l, s, len, now, mut to) {
+                c.heard = now
+                finished(mut c, l, now)
+            }
+            return
+        }
         // Something sent again was lost on its way back, or is a probe: it is owed an ACK. An empty one may be an
         // answer to ours, so those are counted.
         if len > 0 || fin {
@@ -132,6 +139,13 @@ priv fn acceptable(c: Conn, seq: u32, len: u64) -> bool {
     if len == 0 { return false }
     // It began earlier: its last must be new. (`len` is below 2^17.)
     past(c.rnxt, seq) < len
+}
+
+/// An ACK alone, from beyond a window that is shut: section 3.10.7.4 asks for a "special allowance" for it. A gVisor that
+/// has lost something can send a whole congestion window into a shut one; all its ACKs then stand after that, and without
+/// this the two never hear each other again (gVisor with gVisor does not). Not further than what this side can take.
+priv fn beyond(c: Conn, l: Limits, s: Segment, len: u64, fin: bool) -> bool {
+    c.phase is .Synced && c.edge == c.rnxt && len == 0 && !fin && s.flags & ACK != 0 && !before(s.seq, c.rnxt) && past(s.seq, c.rnxt) <= l.receive
 }
 
 /// The ACK field and the window. False if the segment is to be left.

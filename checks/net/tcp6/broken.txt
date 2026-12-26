@@ -12,62 +12,66 @@ caught  10 duplicate ACKs with another window: the window while the caller reads
 caught  11 silly windows told: the window while the caller reads
 caught  12 no window update after a read: the window while the caller reads
 caught  13 no limit on ACKs to what proves nothing: a SYN, a wild ACK and an old empty segment are asked about, 10 times a second
-caught  14 an MSS too long for the tunnel: a FIN before its data waits for it; a FIN with the window shut is a probe; a SYN, a wild ACK and an old empty segment are asked about, 10 times a second; a probe of one old byte is always answered; a reset counts only at the exact
-caught  15 no backoff: a SYN is sent again after 1, 2, 4 s and so on, and given up after 3 minutes; a small piece that filled the window is sent again after the timeout, not later; no answer: sent again after the timeout, doubled, from the front, one se
-caught  16 a timeout that sends nothing again: hostile segments into every state; 1 MiB each way with loss, order and copies; a relay that keeps 32 packets; bits turned on the way; small buffers both sides, many seeds; small buffers, and one side with nothing to say; a SYN is 
-caught  17 the window kept after a timeout: after a timeout an ACK that jumps over what the peer kept; duplicate ACKs that are none; no answer: sent again after the timeout, doubled, from the front, one segment, and given up after 5 minutes
-caught  18 never given up: a SYN is sent again after 1, 2, 4 s and so on, and given up after 3 minutes; the backlog and the most connections
-caught  19 a shut window given up though the peer answers: a shut window is probed for as long as the peer answers
-caught  20 a probe of a whole segment: a shut window is probed for as long as the peer answers
-caught  21 a round trip smoothed wrongly: the timeout follows the round trip
-caught  22 the timeout without the variance: the timeout follows the round trip
-caught  23 the peer's window not kept to: a FIN with the window shut is a probe; a shut window is probed for as long as the peer answers; a small piece that filled the window is sent again after the timeout, not later; scaled windows both ways; the peer's MSS and window a
-caught  24 no congestion window: after a timeout an ACK that jumps over what the peer kept; duplicate ACKs that are none; no answer: sent again after the timeout, doubled, from the front, one segment, and given up after 5 minutes; the first window is 10 segments,
-caught  25 the old window after a silence: the first window is 10 segments, and grows by what is acknowledged, by 8 segments at most
-caught  26 small pieces because the window ends: scaled windows both ways; the peer's MSS and window are kept to
-caught  27 no limited transmit: three duplicate ACKs: sent again at once, and NewReno's partial ACKs
-caught  28 a small piece not sent again in time: a small piece that filled the window is sent again after the timeout, not later
-caught  29 limited transmit of what a timeout sends again: duplicate ACKs that are none
-caught  30 the timeout stays doubled until measured: 1 MiB each way with loss, order and copies
-caught  31 a wrong answer to a dial not refused: a dial refused, and answers that are none
-caught  32 a dial ended by a blind reset: a dial refused, and answers that are none
-caught  33 the peer's MSS not kept to: after a timeout an ACK that jumps over what the peer kept; duplicate ACKs that are none; no answer: sent again after the timeout, doubled, from the front, one segment, and given up after 5 minutes; options in a SYN; the first wind
-caught  34 an MSS of 1 believed: hostile segments into every state; options in a SYN
-caught  35 windows scaled for a peer that does not: a probe of one old byte is always answered
-caught  36 the window of a SYN scaled: scaled windows both ways
-caught  37 TIME-WAIT ended by a reset: 1 MiB each way with loss, order and copies; closing: this side first, then TIME-WAIT for 5 s
-caught  38 a reset anywhere in the window: a reset counts only at the exact place (RFC 5961)
-caught  39 a SYN in a connection not asked about: a SYN, a wild ACK and an old empty segment are asked about, 10 times a second
-caught  40 TIME-WAIT not begun anew: closing: this side first, then TIME-WAIT for 5 s
-caught  41 an ACK for what was never sent: hostile segments into every state; a SYN, a wild ACK and an old empty segment are asked about, 10 times a second
-caught  42 an ACK from long ago: a SYN, a wild ACK and an old empty segment are asked about, 10 times a second
-caught  43 an answer believed before our SYN went out: an ACK before our SYN went out opens nothing
-caught  44 the RFC's own test of the window: both sides stuck: small buffers both sides, many seeds; both windows full, and something lost: the ACKs from the end of the window count; the window shuts, and opens when enough was read
-caught  45 the ACK in a segment to a shut window lost: the window shuts, and opens when enough was read
-caught  46 a window update taken for a duplicate ACK: duplicate ACKs that are none
-caught  47 no fast retransmit: three duplicate ACKs: sent again at once, and NewReno's partial ACKs
-caught  48 fast retransmit of what a timeout sent again: duplicate ACKs that are none
-caught  49 no answer to a partial ACK: three duplicate ACKs: sent again at once, and NewReno's partial ACKs
-caught  50 the inflated window kept after recovery: three duplicate ACKs: sent again at once, and NewReno's partial ACKs
-caught  51 one segment an ACK, however much it acknowledges: the first window is 10 segments, and grows by what is acknowledged, by 8 segments at most
-caught  52 an unused window grows: three duplicate ACKs: sent again at once, and NewReno's partial ACKs
-caught  53 old data in front taken for new: data out of order is kept, asked for at once, and put together
-caught  54 data beyond the window kept: hostile segments into every state; the window shuts, and opens when enough was read
-caught  55 a FIN beyond the window: the window shuts, and opens when enough was read
-caught  56 data after a FIN: hostile segments into every state
-caught  57 no duplicate ACK for the first piece out of order: a FIN before its data waits for it; data out of order is kept, asked for at once, and put together; pieces out of order are bounded; the window while the caller reads
-caught  58 an ACK for every twentieth segment: data in order: an ACK for every second segment, or after 40 ms; the window while the caller reads
-caught  59 an ACK that never comes alone: data in order: an ACK for every second segment, or after 40 ms; scaled windows both ways; the window shuts, and opens when enough was read; the window while the caller reads
-caught  60 pieces without end: pieces out of order are bounded
-caught  61 pieces joined wrongly: data out of order is kept, asked for at once, and put together
-caught  62 TIME-WAIT on the side that closed last: closing: the peer first, and no TIME-WAIT
-caught  63 a reset after both FINs told as one: closing: the peer first, and no TIME-WAIT
-caught  64 a released connection waits for ever: abort and release
-caught  65 no bound on the backlog: the backlog and the most connections
-caught  66 no bound on connections: the backlog and the most connections
-caught  67 an old handle reaches a new connection: an old handle does not reach a new connection
-caught  68 TIME-WAIT ended by an old SYN: a new dial on a pair in TIME-WAIT
-caught  69 first numbers without the keyed hash: sequence numbers follow the clock and the pair, ports the peer
-caught  70 a reset that does not fit its segment: damaged and foreign packets are dropped; nobody listens: a reset that fits the segment
-caught  71 released with something unread, and no reset: abort and release
-72 of 72 caught
+caught  14 ACKs from after a probe: a shut window that never opens: an ACK or a reset beside a probe stands where the shut window ends, not after the probe
+caught  15 an MSS too long for the tunnel: a FIN before its data waits for it; a FIN with the window shut is a probe; a SYN, a wild ACK and an old empty segment are asked about, 10 times a second; a probe of one old byte is always answered; a reset counts only at the exact
+caught  16 no backoff: a SYN is sent again after 1, 2, 4 s and so on, and given up after 3 minutes; a small piece that filled the window is sent again after the timeout, not later; no answer: sent again after the timeout, doubled, from the front, one se
+caught  17 a timeout that sends nothing again: hostile segments into every state; 1 MiB each way with loss, order and copies; a relay that keeps 32 packets; bits turned on the way; small buffers both sides, many seeds; small buffers, and one side with nothing to say; a SYN is 
+caught  18 the window kept after a timeout: after a timeout an ACK that jumps over what the peer kept; duplicate ACKs that are none; no answer: sent again after the timeout, doubled, from the front, one segment, and given up after 5 minutes
+caught  19 never given up: a SYN is sent again after 1, 2, 4 s and so on, and given up after 3 minutes; the backlog and the most connections
+caught  20 a shut window given up though the peer answers: a shut window is probed for as long as the peer answers
+caught  21 a probe of a whole segment: a shut window is probed for as long as the peer answers; an ACK or a reset beside a probe stands where the shut window ends, not after the probe
+caught  22 a round trip smoothed wrongly: the timeout follows the round trip
+caught  23 the timeout without the variance: the timeout follows the round trip
+caught  24 the peer's window not kept to: a FIN with the window shut is a probe; a shut window is probed for as long as the peer answers; a small piece that filled the window is sent again after the timeout, not later; an ACK or a reset beside a probe stands where the shu
+caught  25 no congestion window: after a timeout an ACK that jumps over what the peer kept; duplicate ACKs that are none; no answer: sent again after the timeout, doubled, from the front, one segment, and given up after 5 minutes; the first window is 10 segments,
+caught  26 the old window after a silence: the first window is 10 segments, and grows by what is acknowledged, by 8 segments at most
+caught  27 small pieces because the window ends: scaled windows both ways; the peer's MSS and window are kept to
+caught  28 no limited transmit: three duplicate ACKs: sent again at once, and NewReno's partial ACKs
+caught  29 a small piece not sent again in time: a small piece that filled the window is sent again after the timeout, not later; an ACK or a reset beside a probe stands where the shut window ends, not after the probe
+caught  30 limited transmit of what a timeout sends again: duplicate ACKs that are none
+caught  31 the timeout stays doubled until measured: 1 MiB each way with loss, order and copies
+caught  32 a wrong answer to a dial not refused: a dial refused, and answers that are none
+caught  33 a dial ended by a blind reset: a dial refused, and answers that are none
+caught  34 the peer's MSS not kept to: after a timeout an ACK that jumps over what the peer kept; duplicate ACKs that are none; no answer: sent again after the timeout, doubled, from the front, one segment, and given up after 5 minutes; options in a SYN; the first wind
+caught  35 an MSS of 1 believed: hostile segments into every state; options in a SYN
+caught  36 windows scaled for a peer that does not: a probe of one old byte is always answered
+caught  37 the window of a SYN scaled: scaled windows both ways
+caught  38 TIME-WAIT ended by a reset: 1 MiB each way with loss, order and copies; closing: this side first, then TIME-WAIT for 5 s
+caught  39 a reset anywhere in the window: a reset counts only at the exact place (RFC 5961)
+caught  40 a SYN in a connection not asked about: a SYN, a wild ACK and an old empty segment are asked about, 10 times a second
+caught  41 TIME-WAIT not begun anew: closing: this side first, then TIME-WAIT for 5 s
+caught  42 an ACK for what was never sent: hostile segments into every state; a SYN, a wild ACK and an old empty segment are asked about, 10 times a second; a shut window, and a peer that sent beyond it: its ACKs count, nothing else
+caught  43 an ACK from long ago: a SYN, a wild ACK and an old empty segment are asked about, 10 times a second
+caught  44 an answer believed before our SYN went out: an ACK before our SYN went out opens nothing
+caught  45 the RFC's own test of the window: both sides stuck: both windows full, and something lost: the ACKs from the end of the window count; the window shuts, and opens when enough was read
+caught  46 the ACK in a segment to a shut window lost: the window shuts, and opens when enough was read
+caught  47 no allowance for ACKs from beyond a shut window: a shut window, and a peer that sent beyond it: its ACKs count, nothing else
+caught  48 that allowance for a window that is open too: a shut window, and a peer that sent beyond it: its ACKs count, nothing else
+caught  49 that allowance for any distance: a shut window, and a peer that sent beyond it: its ACKs count, nothing else
+caught  50 a window update taken for a duplicate ACK: duplicate ACKs that are none
+caught  51 no fast retransmit: three duplicate ACKs: sent again at once, and NewReno's partial ACKs
+caught  52 fast retransmit of what a timeout sent again: duplicate ACKs that are none
+caught  53 no answer to a partial ACK: three duplicate ACKs: sent again at once, and NewReno's partial ACKs
+caught  54 the inflated window kept after recovery: three duplicate ACKs: sent again at once, and NewReno's partial ACKs
+caught  55 one segment an ACK, however much it acknowledges: the first window is 10 segments, and grows by what is acknowledged, by 8 segments at most
+caught  56 an unused window grows: three duplicate ACKs: sent again at once, and NewReno's partial ACKs
+caught  57 old data in front taken for new: data out of order is kept, asked for at once, and put together
+caught  58 data beyond the window kept: hostile segments into every state; a shut window, and a peer that sent beyond it: its ACKs count, nothing else; the window shuts, and opens when enough was read
+caught  59 a FIN beyond the window: the window shuts, and opens when enough was read
+caught  60 data after a FIN: hostile segments into every state
+caught  61 no duplicate ACK for the first piece out of order: a FIN before its data waits for it; data out of order is kept, asked for at once, and put together; pieces out of order are bounded; the window while the caller reads
+caught  62 an ACK for every twentieth segment: an ACK or a reset beside a probe stands where the shut window ends, not after the probe; data in order: an ACK for every second segment, or after 40 ms; the window while the caller reads
+caught  63 an ACK that never comes alone: data in order: an ACK for every second segment, or after 40 ms; scaled windows both ways; the window shuts, and opens when enough was read; the window while the caller reads
+caught  64 pieces without end: pieces out of order are bounded
+caught  65 pieces joined wrongly: data out of order is kept, asked for at once, and put together
+caught  66 TIME-WAIT on the side that closed last: closing: the peer first, and no TIME-WAIT
+caught  67 a reset after both FINs told as one: closing: the peer first, and no TIME-WAIT
+caught  68 a released connection waits for ever: abort and release
+caught  69 no bound on the backlog: the backlog and the most connections
+caught  70 no bound on connections: the backlog and the most connections
+caught  71 an old handle reaches a new connection: an old handle does not reach a new connection
+caught  72 TIME-WAIT ended by an old SYN: a new dial on a pair in TIME-WAIT
+caught  73 first numbers without the keyed hash: sequence numbers follow the clock and the pair, ports the peer
+caught  74 a reset that does not fit its segment: damaged and foreign packets are dropped; nobody listens: a reset that fits the segment
+caught  75 released with something unread, and no reset: abort and release
+76 of 76 caught

@@ -17,6 +17,10 @@ COPIES = [
     ("key[0..10]", "key[1..11]", "another inner address"),
     ("n.state = .Failed\n        return", "return", "a relay's fault not noticed"),
     ("if tx.len() + d.len() > MAX_WAITING { return }", "", "what waits for the relay grows without end"),
+    ("if now >= relay_limit(n) {", "if false {", "a silent relay waited for without end"),
+    ("if n.state is .Joining { n.began + JOIN_FOR } else { n.relay_heard + RELAY_FOR }", "n.relay_heard + JOIN_FOR", "a relay given up between two keepalives"),
+    ("if data.len() > 0 { n.relay_heard = now }", "", "a relay that speaks taken for silent"),
+    ("let at = relay_limit(n)\n", "let at = std.u64.MAX\n", "nobody wakes for a silent relay"),
 ]
 scratch = pathlib.Path(sys.argv[1]).resolve()
 only = [int(x) for x in sys.argv[2:]] or range(len(COPIES))

@@ -485,6 +485,29 @@ test "a shut window is probed for as long as the peer answers" {
     assert said(mut t) == ". 102 1 99"
 }
 
+test "an ACK or a reset beside a probe stands where the shut window ends, not after the probe" {
+    let t = dialled(tcp6.Options {})?
+    give(mut t, 1, 1, ACK, 0, [])
+    let _ = write(mut t, 100)
+    assert said(mut t) == ""
+    let _ = wait(mut t)
+    assert said(mut t) == ". 1 1 1"
+    // gVisor and the RFC take nothing else than exactly 1 now.
+    give(mut t, 1, 1, ACK, 0, bytes(1000))
+    give(mut t, 1001, 1, ACK, 0, bytes(1000))
+    assert said(mut t) == ". 1 2001 0"
+    // Sent again, because that ACK was lost.
+    give(mut t, 1001, 1, ACK, 0, bytes(1000))
+    assert said(mut t) == ". 1 2001 0"
+    // With room for one byte, after the probe again; and the byte goes for good.
+    give(mut t, 2001, 1, ACK, 1, bytes(1))
+    give(mut t, 1001, 1, ACK, 1, bytes(1000))
+    assert said(mut t) == ". 2 2002 0, . 1 2002 1"
+    give(mut t, 2002, 1, ACK, 0, [])
+    t.s.abort(id(t))
+    assert said(mut t) == "R. 1 2002 0"
+}
+
 test "a shut window and a silent peer: given up after 5 minutes" {
     let t = dialled(tcp6.Options {})?
     give(mut t, 1, 1, ACK, 0, [])
@@ -888,6 +911,32 @@ test "both windows full, and something lost: the ACKs from the end of the window
     let _ = said(mut t)
     give(mut t, 4098, 3006, ACK, 3000, [])
     assert t.s.unsent(id(t)) == 5
+}
+
+test "a shut window, and a peer that sent beyond it: its ACKs count, nothing else" {
+    let t = dialled(tcp6.Options { receive_buffer: 4096 })?
+    assert write(mut t, 3000) == 3000
+    let _ = said(mut t)
+    give(mut t, 1, 1, ACK, 60000, bytes(4096))
+    let _ = said(mut t)
+    // 2000 more that there is no room for, and an ACK after them.
+    give(mut t, 4097, 1, ACK, 60000, bytes(1000))
+    give(mut t, 5097, 1, ACK, 60000, bytes(1000))
+    assert said(mut t) == ". 3001 4097 0, . 3001 4097 0"
+    give(mut t, 6097, 2001, ACK, 2000, [])
+    assert t.s.unsent(id(t)) == 1000 && said(mut t) == ""
+    // Not in a segment with data, not from farther than the whole buffer, not for what was never sent.
+    give(mut t, 6097, 3001, ACK, 2000, bytes(1))
+    give(mut t, 4097 + 4097, 3001, ACK, 2000, [])
+    give(mut t, 6097, 3002, ACK, 2000, [])
+    assert t.s.unsent(id(t)) == 1000
+    let _ = said(mut t)
+    // Once there is room the window counts again.
+    assert text(mut t, 3000).len() == 3000
+    assert said(mut t) == ". 3001 4097 0"
+    give(mut t, 4097 + 3001, 3001, ACK, 2000, [])
+    assert t.s.unsent(id(t)) == 1000
+    assert text(mut t, 9999).len() == 1096
 }
 
 test "a small piece that filled the window is sent again after the timeout, not later" {

@@ -97,6 +97,7 @@ fn turn(mut l: Line, mut n: tailcat.Node, until: u64) needs { std.sys.Net, std.s
         if l.tx.len() > 0 { break }
     }
     if n.state() is .Failed { fail Oops { why: "the relay refused or broke the rules" } }
+    if n.state() is .RelaySilent { fail Oops { why: "the relay is silent" } }
     if n.state() is .NoAnswer { fail Oops { why: "the server did not answer" } }
 }
 

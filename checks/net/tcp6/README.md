@@ -14,7 +14,7 @@ two pipes (`tool.blood`, `serve`), and its packet code is linked through cgo. Fi
 | `fuzz` | hostile segments into every state (`fuzz.blood`) |
 | `edges` | refusals, breaking off, a peer that vanishes, five idle hours with gVisor's keepalive, small writes |
 | `sweep` | Blood with Blood, 500 seeds each for three buffer sizes and two networks, all virtual (`sim.blood`) |
-| `net` | 53 transfers a pair over bad networks, SHA-256 compared: `b` is Blood, `g` gVisor, the first letter dials. `net SEED bg:loss5` runs some |
+| `net` | 56 transfers a pair over bad networks, SHA-256 compared: `b` is Blood, `g` gVisor, the first letter dials. `net SEED bg:loss5` runs some |
 | `many` | 2000 short connections, 50 at once, 1 % lost |
 | `real` | 16 MiB each way against gVisor's own clock |
 | `bench` | goodput, both ends in one process |

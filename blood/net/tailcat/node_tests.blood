@@ -197,6 +197,47 @@ fn hello(key: [u8; 32]) -> Vec<u8> {
     b
 }
 
+test "a relay that does not let us in: given up after 10 seconds" {
+    provide { std.sys.Random.Live } {
+        let n = tailcat.Node.server([0x11; 32], PSK, "relay.example", 1000)?
+        defer n.close()
+        let tx = std.bytes.Bytes.new()
+        n.start(mut tx)
+        // That it says something is not enough.
+        n.receive("HTTP/1.1 101 Switching Protocols\r\n", 10_900, wall(10_900), mut tx)
+        assert n.state() is .Joining && n.next() == .Some(11_000)
+        n.poll(11_000, wall(11_000), mut tx)
+        assert n.state() is .RelaySilent && n.next() is .None
+    }
+}
+
+test "a relay that falls silent: given up after 2 minutes, not while it says anything" {
+    provide { std.sys.Random.Live } {
+        let h = hub(0)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        run(mut h, mut s, mut c, 100, mut echo)?
+        assert s.state() is .Up && c.state() is .Up
+        let tx = std.bytes.Bytes.new()
+        // Its keepalive, once a minute.
+        for _ in 0..5u64 {
+            h.now = h.now + 60_000
+            s.receive([6, 0, 0, 0, 0], h.now, wall(h.now), mut tx)
+        }
+        assert s.state() is .Up
+        s.poll(h.now + 119_999, wall(h.now), mut tx)
+        assert s.state() is .Up
+        // Who sleeps until `next` wakes in time.
+        while s.next() is .Some(t) {
+            assert t <= h.now + 120_000
+            s.poll(std.num.max(t, h.now + 119_999), wall(h.now), mut tx)
+        }
+        assert s.state() is .RelaySilent
+    }
+}
+
 test "strangers fill no more than the places there are, and keep nobody out who is in" {
     provide { std.sys.Random.Live } {
         let h = hub(0)
