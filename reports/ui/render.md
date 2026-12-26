@@ -89,6 +89,15 @@ Windowless on Linux, `ui-frames --windowless`, milliseconds of work a frame (med
 
 The Linux window could not be run: its GPU library and headers are not installed here, and I downloaded nothing for it.
 
+**What a whole frame costs with real text and the Mac's renderer cannot be known before the Mac.** Those figures leave out CoreText, the glyph atlas and Metal,
+which exist only there, and there is no stand-in for Metal here. Blood's Linux renderer would answer another question (HarfBuzz and a software Vulkan), and it needs headers and a
+GPU library that are not installed. What the source does say (`mac/metal_mac.m`):
+
+- Lines already shaped and glyphs already in the atlas are reused, so steady scrolling shapes only the rows that come in.
+- **New glyphs may take up to 4 ms of one frame** (`GLYPH_RASTER_BUDGET_NS`, line 61 at `c41212e9`), half of a refresh at 120 Hz; the rest wait for the next. The first frame of a screen with a new
+  size or weight is the one to watch.
+- On the Mac the recorder's `submit` column holds all of this, and `BLOOD_UI_METAL_TRACE=1` splits it (`glyph_us`, `drawable_us`, `encode_commit_us`).
+
 ## 4. Motion
 
 Blood's `Spring { duration, bounce }` is mapped as SwiftUI's, by the toolkit's own note (`motion/motion.blood`): `smooth(d)` is `{d, 0}`, `spring(response r, dampingFraction z)`

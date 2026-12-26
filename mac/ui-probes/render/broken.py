@@ -2,7 +2,7 @@
 """Breaks a copy of pkg/ui in one place at a time and expects the tests to notice.
 broken.py <worktree of vultisig/blood at vulti/ui-render, changed and put back>... [-- name...]
 With several worktrees the cases are shared out among them and run at the same time."""
-import subprocess, sys, pathlib, threading, queue
+import os, subprocess, sys, pathlib, tempfile, threading, queue
 args = sys.argv[1:]; cut = args.index("--") if "--" in args else len(args)
 roots = [pathlib.Path(a) for a in args[:cut]]; only = args[cut + 1:]
 F, P, R, W = "pkg/ui/inspect/frames_tests.blood", "pkg/ui/session/pacing_tests.blood", "pkg/ui/app/runner_internal_tests.blood", "pkg/ui/window_host_tests.blood"
@@ -41,6 +41,10 @@ todo = queue.Queue(); picked = [c for c in CASES if not only or c[0] in only]
 for c in picked: todo.put(c)
 missed = []; lock = threading.Lock()
 def work(root):
+    # Blood keeps a cache for every folder it has seen and never prunes it: keep it here, then drop it.
+    with tempfile.TemporaryDirectory(prefix="ui-render-broken-") as cache:
+        drain(root, dict(os.environ, BLOOD_CACHE_DIR=cache))
+def drain(root, env):
     while True:
         try: name, file, old, new, tests = todo.get_nowait()
         except queue.Empty: return
@@ -49,7 +53,7 @@ def work(root):
             with lock: missed.append(name); print(f"STALE   {name}: found {text.count(old)} times", flush=True)
             continue
         p.write_text(text.replace(old, new))
-        try: r = subprocess.run(["blood", "test", tests], cwd=root, capture_output=True, text=True)
+        try: r = subprocess.run(["blood", "test", tests], cwd=root, env=env, capture_output=True, text=True)
         finally: p.write_text(text)
         out = r.stdout + r.stderr; line = ([l for l in out.splitlines() if "listed=" in l] or ["no result"])[-1]
         caught = r.returncode != 0 and "failed=0" not in line and "refused=0" in line
