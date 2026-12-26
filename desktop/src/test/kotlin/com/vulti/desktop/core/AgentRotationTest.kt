@@ -502,11 +502,16 @@ class AgentRotationTest : LoopbackHarness() {
         u.ok("vulti_note", id + ("add" to "seed: alpha beta"))
         /** Moves the seed out while [meanwhile] happens between the new entry's save and the login's: refused. */
         fun moved(u: Alone, v: com.vulti.engine.VaultSession, meanwhile: () -> Unit): String {
-            var once = false
+            val once = java.util.concurrent.atomic.AtomicBoolean()
+            fun items(c: uniffi.vulti_ffi.VaultContents) = c.entries.count { it.item != null }
+            val before = items(v.contents)
             val comes = object : com.vulti.engine.VaultSession.Listener {
-                override fun onContents(contents: uniffi.vulti_ffi.VaultContents) { if (!once) { once = true; meanwhile() } }
+                // At the new entry's save, and at no other change of the vault.
+                override fun onContents(contents: uniffi.vulti_ffi.VaultContents) { if (items(contents) > before && once.compareAndSet(false, true)) meanwhile() }
             }
             v.listeners.add(comes)
+            // Two of the vault's own come first, as a link's can.
+            v.settle(); v.settle()
             try { return u.no("vulti_move_secret", id + mapOf("type" to "Private key", "part" to "seed: alpha beta")) } finally { v.listeners.remove(comes) }
         }
         val now = shop()
@@ -1685,9 +1690,9 @@ class AgentRotationTest : LoopbackHarness() {
         val bank = login(d.state.entries, "bank.example")!!
         tool(d, "vulti_note", mapOf("login_id" to weak.id, "add" to "seed: alpha beta gamma"))
         tool(d, "vulti_note", mapOf("login_id" to weak.id, "add" to "api key: K-123"))
-        val notes = login(d.state.entries, "weak.example")!!.notes
+        val notes = login(d.model.unlockedVault!!.contents.entries, "weak.example")!!.notes
         assertEquals("add is text.", toolError(d, "vulti_note", mapOf("login_id" to weak.id, "add" to 5L, "replace" to "gone", "was" to notes)))
-        assertEquals(notes, login(d.state.entries, "weak.example")!!.notes, "and the notes stay")
+        assertEquals(notes, login(d.model.unlockedVault!!.contents.entries, "weak.example")!!.notes, "and the notes stay")
 
         assertTrue(toolError(d, "vulti_move_secret", mapOf("login_id" to bank.id, "type" to "Private key")).startsWith("That login is not one"))
         assertTrue(toolError(d, "vulti_move_secret", mapOf("login_id" to weak.id, "type" to "Password")).startsWith("type is one of"))
