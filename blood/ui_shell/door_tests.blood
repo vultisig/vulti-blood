@@ -1,0 +1,64 @@
+/// Real sockets, and a macOS that knows its callers by the order they come in: `lets` says yes or no to each.
+namespace ui_shell.door
+
+struct Seen { lets: Vec<bool>, asked: u64 }
+
+layer ui_shell.peer.Code.Listed(box: u64): ui_shell.peer.Code {
+    fn token(fd: i32) -> Option<ui_shell.peer.Token> { .Some(ui_shell.peer.a_token()) }
+    fn valid_at(token: ui_shell.peer.Token, requirement: str) -> Option<str> {
+        let yes = std.hot.with_box_mut<Seen, bool>(box) { mut s => s.asked += 1; s.lets[s.asked - 1] }
+        if yes { .Some("/exe") } else { .None }
+    }
+    fn same(path: str, executable: str) -> bool { path == executable }
+    fn parent(pid: i32) -> Option<i32> { .None }
+    fn valid_process(pid: i32, requirement: str) -> bool { false }
+    fn own_team() -> Option<str> { .Some("TEAM1") }
+}
+
+test "only the caller that is let in gets through; the others are closed unread" {
+    provide { std.sys.Host } { provide { std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("door")?
+        defer dir.close_quiet()
+        let path = "${dir.path()}/own/a.sock"
+        let box = std.hot.box_new<Seen>(Seen { lets: [false, false, true], asked: 0 })
+        provide { ui_shell.peer.Code.Listed(box) } {
+            let d = open(path, ui_shell.peer.Check.bundled("/exe", "org.vulti.blood.mcp"))?
+            defer d.close()
+            let a = std.os.unix_connect(path)?
+            defer std.os.close_quiet(move a)
+            let b = std.os.unix_connect(path)?
+            defer std.os.close_quiet(move b)
+            let c = std.os.unix_connect(path)?
+            defer std.os.close_quiet(move c)
+            let caller = d.next()?
+            defer caller.close()
+            assert std.hot.with_box<Seen, u64>(box) { s => s.asked } == 3
+            assert !caller.from_browser
+            let got = std.bytes.Bytes.new()
+            // The two others find the door shut; the third is still connected, to the caller that was given.
+            assert got.read_from_fd(a, 1)? == 0
+            assert got.read_from_fd(b, 1)? == 0
+            std.os.write_all(c, b"hello")?
+            assert got.read_from_fd(caller.lend(), 16)? == 5
+        }
+        assert !(std.sys.Fs.exists(path)?)
+    } }
+}
+
+test "a dead app's socket is replaced, and only this account can come near" {
+    provide { std.sys.Host } { provide { std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("door")?
+        defer dir.close_quiet()
+        let own = "${dir.path()}/own"
+        let path = "$own/a.sock"
+        let box = std.hot.box_new<Seen>(Seen { lets: [], asked: 0 })
+        provide { ui_shell.peer.Code.Listed(box) } {
+            let first = open(path, ui_shell.peer.Check.bundled("/exe", "x"))?
+            defer first.close()
+            let second = open(path, ui_shell.peer.Check.bundled("/exe", "x"))?
+            defer second.close()
+            assert std.sys.Fs.stat(own)?.mode & 0o777 == 0o700
+            assert std.sys.Fs.stat(path)?.mode & 0o777 == 0o600
+        }
+    } }
+}

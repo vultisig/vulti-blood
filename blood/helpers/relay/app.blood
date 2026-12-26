@@ -49,8 +49,8 @@ pub fn connect(path: str) -> Option<std.os.Fd> from {} needs { std.os.Libc } {
 // ------------------------------------ what this experiment does another way
 
 /// The socket named by the variable `name`, and nothing else: this experiment
-/// never goes to the place the real app listens at. A shipped helper would read
-/// the variable in debug builds only and else use that place.
+/// never goes to the place the real app listens at. A helper in the app reads no
+/// variable (place.blood).
 pub fn test_socket(name: str) -> Option<str> needs { std.sys.Env } { std.sys.Env.var_non_empty(name) }
 
 /// Starts `app` as `/usr/bin/open -g` does, with the program the variable
@@ -58,6 +58,10 @@ pub fn test_socket(name: str) -> Option<str> needs { std.sys.Env } { std.sys.Env
 /// started. This experiment never opens a real app.
 pub fn open_app(app: str) -> bool needs { std.sys.Env, std.sys.Process } {
     let .Some(open) = std.sys.Env.var_non_empty("VULTI_HELPER_OPEN") else { return false }
+    opened(open, app)
+}
+
+fn opened(open: str, app: str) -> bool needs { std.sys.Process } {
     let run = std.sys.command(open)
     run.args = ["-g", app.clone()]
     run.stdout = .Null

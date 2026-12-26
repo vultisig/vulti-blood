@@ -1,0 +1,206 @@
+/// The loaders' rules, over a keychain and a CryptoKit that are made up here. A made-up stored key is its kind's letter, its
+/// place's and a number; "x" is one that CryptoKit does not open.
+namespace ui_keys
+
+struct Row { account: str, value: Vec<u8> }
+struct World { rows: Vec<Row>, status: i32, status_for: str, refuse_add: str, has_enclave: bool, enclave_fails: bool, made: u64, removed: u64 }
+
+fn world() -> World { World { rows: Vec.new(), status: 0, status_for: "", refuse_add: "", has_enclave: true, enclave_fails: false, made: 0, removed: 0 } }
+fn World.at(w: World, account: str) -> Option<u64> {
+    for i in 0..w.rows.len() { if w.rows[i].account == account { return .Some(i) } }
+    .None
+}
+fn World.with(move w: World, account: str, value: [u8]) -> World {
+    w.rows.push(Row { account: account.clone(), value: value.to_vec() })
+    w
+}
+
+layer ui_shell.keychain.Items.Made(box: u64): ui_shell.keychain.Items {
+    fn copy(q: ui_shell.keychain.Query, mut into: std.bytes.Bytes) -> i32 {
+        let got: Vec<u8> = Vec.new()
+        let status = std.hot.with_box_mut<World, i32>(box) { mut w =>
+            if w.status != 0 && w.status_for == q.account { w.status } else if !q.data_protection { ui_shell.keychain.NOT_FOUND } else {
+                match w.at(q.account) { .Some(i) => { got = w.rows[i].value.clone(); 0 }, .None => ui_shell.keychain.NOT_FOUND }
+            }
+        }
+        into.push_bytes(got)
+        status
+    }
+    fn made_at(q: ui_shell.keychain.Query) -> Option<f64> { .None }
+    fn add(q: ui_shell.keychain.Query, value: [u8], access: ui_shell.keychain.Access) -> i32 {
+        std.hot.with_box_mut<World, i32>(box) { mut w =>
+            if w.refuse_add == "*" || w.refuse_add == q.account { ui_shell.keychain.LOCKED } else if w.at(q.account) is .Some(_) { ui_shell.keychain.DUPLICATE } else {
+                w.rows.push(Row { account: q.account.clone(), value: value.to_vec() })
+                0
+            }
+        }
+    }
+    fn update(q: ui_shell.keychain.Query, value: [u8]) -> i32 { ui_shell.keychain.NOT_FOUND }
+    fn remove(q: ui_shell.keychain.Query) -> i32 {
+        std.hot.with_box_mut<World, i32>(box) { mut w =>
+            match w.at(q.account) { .Some(i) => { w.removed += 1; let _ = try w.rows.remove(i); 0 }, .None => ui_shell.keychain.NOT_FOUND }
+        }
+    }
+}
+
+layer Keys.Made(box: u64): Keys {
+    fn enclave() -> bool { std.hot.with_box<World, bool>(box) { w => w.has_enclave } }
+    fn make(kind: Kind, place: Place, mut out: std.bytes.Bytes) -> bool {
+        let n = std.hot.with_box_mut<World, u64>(box) { mut w => if w.enclave_fails && place == .SecureEnclave { 0 } else { w.made += 1; w.made } }
+        if n == 0 { return false }
+        out.push_bytes([letter(kind), if place == .SecureEnclave { 'E' } else { 'S' }, n.to_u8()])
+        true
+    }
+    fn public(kind: Kind, place: Place, stored: [u8], mut out: std.bytes.Bytes) -> bool {
+        if stored.len() != 3 || stored[0] != letter(kind) || stored[1] != (if place == .SecureEnclave { 'E' } else { 'S' }) { return false }
+        out.push_bytes(stored)
+        true
+    }
+    fn sign(kind: Kind, place: Place, stored: [u8], under: Option<ui_shell.cf.Ref>, message: [u8], mut out: std.bytes.Bytes) -> bool { true }
+    fn agree(place: Place, stored: [u8], under: Option<ui_shell.cf.Ref>, peer: [u8], mut out: std.bytes.Bytes) -> bool { true }
+    fn seed(mut out: std.bytes.Bytes) -> bool { for _ in 0..32 { out.push_byte(9) }; true }
+}
+fn letter(k: Kind) -> u8 { match k { .Identity => 'I', .Quick => 'Q', .Ssh => 'H' } }
+
+const SEED: [u8; 32] = [7; 32]
+fn store() -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: "test" } }
+fn put(move w: World) -> u64 { std.hot.box_new<World>(move w) }
+
+/// What `identity` gives, in words, then every item there is afterwards, then whether anything was removed.
+fn told(box: u64, vault_here: bool) -> str {
+    let s = ""
+    provide { ui_shell.keychain.Items.Made(box), Keys.Made(box) } {
+        match move identity(store(), vault_here) {
+            .Ready { key, seed } => s.push("ready ${text(key.stored.view_of())} seed ${seed.byte(0)}")
+            .Unavailable { status } => s.push("unavailable $status")
+            .Lost { missing } => { s.push("lost"); for m in missing { s.push(" $m") } }
+        }
+    }
+    s.push(" |")
+    s.push(items(box))
+    s
+}
+fn items(box: u64) -> str {
+    std.hot.with_box<World, str>(box) { w =>
+        let s = ""
+        for r in w.rows { s.push(" ${r.account}=${text(r.value.view_of())}") }
+        if w.removed > 0 { s.push(" REMOVED") }
+        s
+    }
+}
+/// Two letters and a number, or the length of anything else.
+fn text(b: [u8]) -> str {
+    if b.len() != 3 { return "${b.len()}" }
+    let t = std.bytes.Bytes.new()
+    t.push_byte(b[0]); t.push_byte(b[1])
+    "${t.to_str() ?? "?"}${b[2]}"
+}
+
+test "a new device: seed and Enclave key are made and kept" {
+    assert told(put(world()), false) == "ready IE1 seed 9 | identity.pq=32 identity.enclave=IE1"
+}
+
+test "the identity comes back as stored" {
+    let w = world().with(IDENTITY_ENCLAVE, b"IE\x05").with(IDENTITY_PQ, SEED)
+    assert told(put(move w), true) == "ready IE5 seed 7 | identity.enclave=IE5 identity.pq=32"
+    let w = world().with(IDENTITY_SOFTWARE, b"IS\x06").with(IDENTITY_PQ, SEED)
+    assert told(put(move w), true) == "ready IS6 seed 7 | identity.software=IS6 identity.pq=32"
+}
+
+test "a locked Mac is not a new device: nothing is made or changed" {
+    for a in [IDENTITY_ENCLAVE, IDENTITY_SOFTWARE, IDENTITY_PQ] {
+        for vault_here in [true, false] {
+            let w = world().with(IDENTITY_ENCLAVE, b"IE\x05").with(IDENTITY_PQ, SEED)
+            w.status = ui_shell.keychain.LOCKED
+            w.status_for = a.clone()
+            assert told(put(move w), vault_here) == "unavailable -25308 | identity.enclave=IE5 identity.pq=32"
+        }
+    }
+}
+
+test "with a vault a missing part is lost, and nothing is made" {
+    assert told(put(world()), true) == "lost identity.enclave identity.software identity.pq |"
+    assert told(put(world().with(IDENTITY_PQ, SEED)), true) == "lost identity.enclave identity.software | identity.pq=32"
+    assert told(put(world().with(IDENTITY_ENCLAVE, b"IE\x05")), true) == "lost identity.pq | identity.enclave=IE5"
+    assert told(put(world().with(IDENTITY_ENCLAVE, b"x").with(IDENTITY_PQ, SEED)), true) == "lost identity.enclave identity.software | identity.enclave=1 identity.pq=32"
+}
+
+test "a seed of another length is no seed, and is not replaced" {
+    let short = world().with(IDENTITY_ENCLAVE, b"IE\x05").with(IDENTITY_PQ, [1, 2, 3, 4])
+    assert told(put(move short), true) == "lost identity.pq | identity.enclave=IE5 identity.pq=4"
+    let short = world().with(IDENTITY_ENCLAVE, b"IE\x05").with(IDENTITY_PQ, [1, 2, 3, 4])
+    assert told(put(move short), false) == "unavailable -25291 | identity.enclave=IE5 identity.pq=4"
+}
+
+test "with no vault the missing part is made and what is there stays" {
+    assert told(put(world().with(IDENTITY_ENCLAVE, b"IE\x05")), false) == "ready IE5 seed 9 | identity.enclave=IE5 identity.pq=32"
+    assert told(put(world().with(IDENTITY_PQ, SEED)), false) == "ready IE1 seed 7 | identity.pq=32 identity.enclave=IE1"
+    // A handle that does not open is not replaced: the new key is a software one beside it.
+    assert told(put(world().with(IDENTITY_ENCLAVE, b"x").with(IDENTITY_PQ, SEED)), false) == "ready IS2 seed 7 | identity.enclave=1 identity.pq=32 identity.software=IS2"
+}
+
+test "without an Enclave, or when it fails, the key is a software one" {
+    assert told(put(World { has_enclave: false, ..world() }), false) == "ready IS1 seed 9 | identity.pq=32 identity.software=IS1"
+    assert told(put(World { enclave_fails: true, ..world() }), false) == "ready IS1 seed 9 | identity.pq=32 identity.software=IS1"
+}
+
+test "never a key that is not kept" {
+    assert told(put(World { refuse_add: "*", ..world() }), false) == "unavailable -25291 |"
+    assert told(put(World { refuse_add: "*", ..world() }.with(IDENTITY_PQ, SEED)), false) == "unavailable -25291 | identity.pq=32"
+}
+
+/// `quick`, in words as above.
+fn quick_told(box: u64, create: bool) -> str {
+    let s = provide { ui_shell.keychain.Items.Made(box), Keys.Made(box) } {
+        match quick(store(), create) { .Some(k) => text(k.stored.view_of()), .None => "none" }
+    }
+    s.push(" |")
+    s.push(items(box))
+    s
+}
+
+test "the quick key: as stored, made only when asked, never beside a keychain that cannot be read" {
+    assert quick_told(put(world()), false) == "none |"
+    assert quick_told(put(world()), true) == "QE1 | quickkey.enclave=QE1"
+    assert quick_told(put(world().with(QUICK_ENCLAVE, b"QE\x08")), true) == "QE8 | quickkey.enclave=QE8"
+    assert quick_told(put(world().with(QUICK_SOFTWARE, b"QS\x08")), true) == "QS8 | quickkey.software=QS8"
+    // A handle that does not open is given as it is, and not replaced.
+    assert quick_told(put(world().with(QUICK_ENCLAVE, b"x")), true) == "1 | quickkey.enclave=1"
+    for a in [QUICK_ENCLAVE, QUICK_SOFTWARE] {
+        assert quick_told(put(World { status: ui_shell.keychain.LOCKED, status_for: a.clone(), ..world() }), true) == "none |"
+    }
+    assert quick_told(put(World { refuse_add: "*", ..world() }), true) == "none |"
+}
+
+test "an SSH key is found by its public blob, with the byte that says where it is" {
+    // SHA-256 of "abc" begins ba7816bf 8f01cfea 414140de 5dae2223.
+    assert ssh_account(b"abc") == "sshkey.ba7816bf8f01cfea414140de5dae2223"
+    for has_enclave in [true, false] {
+        let box = put(World { has_enclave, ..world() })
+        provide { ui_shell.keychain.Items.Made(box), Keys.Made(box) } {
+            let .Some(k) = ssh_new() else { assert false; return }
+            assert ssh_keep(store(), k, b"abc")
+            assert std.hot.with_box<World, u8>(box) { w => w.rows[0].value[0] } == (if has_enclave { 1 } else { 2 })
+            let .Some(back) = ssh(store(), b"abc") else { assert false; return }
+            assert back.place == k.place && std.bytes.eq(back.stored.view_of(), k.stored.view_of())
+            assert ssh(store(), b"abd") is .None
+            ssh_forget(store(), b"abc")
+            assert ssh(store(), b"abc") is .None
+        }
+    }
+    let box = put(world().with(ssh_account(b"abc"), b"\x03HE\x01").with(ssh_account(b"abd"), b"\x02x").with(ssh_account(b"abe"), b""))
+    provide { ui_shell.keychain.Items.Made(box), Keys.Made(box) } {
+        for b in [b"abc", b"abd", b"abe"] { assert ssh(store(), b) is .None }
+    }
+}
+
+test "a key does only what it is for" {
+    let box = put(world())
+    provide { ui_shell.keychain.Items.Made(box), Keys.Made(box) } {
+        let out = std.bytes.Bytes.new()
+        let q = Key { kind: .Quick, place: .Software, stored: copied(b"QS\x01") }
+        let i = Key { kind: .Identity, place: .Software, stored: copied(b"IS\x01") }
+        assert !q.sign(.None, b"m", mut out) && q.agree(.None, b"p", mut out)
+        assert i.sign(.None, b"m", mut out) && !i.agree(.None, b"p", mut out)
+    }
+}

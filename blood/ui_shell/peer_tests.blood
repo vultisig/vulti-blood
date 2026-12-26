@@ -74,3 +74,6 @@ test "no browser: no parent, launchd, another program" {
     assert !ok && what == "nothing"
     assert !browser(Mac { browser: false, ..good() }).0
 }
+
+/// Nobody's: for the tests of what stands on this check.
+pub fn a_token() -> Token { Token { words: [0; 8] } }

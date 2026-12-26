@@ -28,7 +28,7 @@ The answers used below:
 |---|---|---|
 | Keychain items: read, add, delete, creation date; two places, access group | `Shared/Core/Identity.swift:55-151` | C, **built** (`keychain.blood`). Upstream's `ui.desktop` has only get, set, delete: no group, no accessibility class, no data-protection flag |
 | Co-signer's items, passcode needed | `Identity.swift:507-563` | C, **built**. Only the watch app makes one |
-| Identity key in the Secure Enclave | `Identity.swift:176-191, 324-331` | **Swift only** (CryptoKit). A counterpart in C is **built** (`enclave.blood`), stored differently |
+| Identity key in the Secure Enclave | `Identity.swift:176-191, 324-331` | **Swift only** (CryptoKit): one small file, **written** (`mac/ui-shell/keys`), called from `blood/ui_keys` |
 | Quick key, with user presence on each use | `DeviceKeys.swift:57-89, 141-150` | the same |
 | SSH keys, the same | `SshAgent.swift:105-125, 155-165` | the same |
 | Software keys, SHA-256 (CryptoKit) | `Identity.swift:195-215`, `DeviceKeys.swift:94-125`, others | std and the ports; no key handling is changed here |
@@ -84,7 +84,7 @@ The answers used below:
 | Safari extension: state, settings page | `BrowserExtensionViews.swift:49, 65` | objc, not built |
 | Passkeys and code logins listed with the system | `PasskeyList.swift:24-121` | objc, not built |
 | Import from Passwords | `CredentialExchange.swift:10-19` | the activity is objc; the import itself **Swift only** |
-| Helper programs `vulti-native-host`, `vulti-mcp` | `NativeHost/`, `MCP/`, `Helpers/` | **already Blood:** `blood/helpers`, compared with the Swift (`reports/helpers.md`). They run on a test socket only: the app's own path is left out on purpose and has to be added |
+| Helper programs `vulti-native-host`, `vulti-mcp` | `NativeHost/`, `MCP/`, `Helpers/` | **already Blood:** `blood/helpers`, compared with the Swift (`reports/helpers.md`). `mac/ui-shell/helpers.sh` makes the ones for the app, with the app's own socket; the others go only where a test says |
 
 ## Network
 
@@ -97,16 +97,15 @@ The answers used below:
 
 ## The caller check, beside the Swift
 
+The app's end of a helper socket is `door.blood`: the only way to a connection there is through this check, and a stranger is closed unread.
+
 `peer.blood` asks macOS the same things in the same order as `PeerCheck` (`BrowserBridge.swift:495-583`). It differs in two places, both stricter:
 
 - The audit token must be whole (32 bytes). The Swift takes the length it is given.
 - Two paths are the same only byte for byte. Swift compares text, so é written in two ways is equal there.
 
-Seen while porting, in the Swift as well, and **not changed:**
-
-- If the app cannot read its own team (`ownTeamId` gives nil), it asks only for a valid signature and the right place, as for an ad-hoc build. A signed app that hits an error there is less strict without saying so.
-- The app registers its helper with seven browsers, but only Google's, Brave's and Mozilla's teams count as "started by a browser". Edge, Vivaldi, Arc and Chromium do not, so an agent's fill is not answered there.
+Two things seen in the Swift while porting are in `shell-for-the-owner.md`.
 
 ## Still missing on the first-vault path
 
-The Swift file for existing keys (decision 36), and the coordinated backup if a backup is part of it. What is built waits for the Mac.
+The coordinated backup, if a backup is part of it. What is built waits for the Mac.

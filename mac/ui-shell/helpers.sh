@@ -1,0 +1,28 @@
+#!/bin/sh
+# The two helper programs for the app, from blood/helpers: vulti-mcp and vulti-native-host that use the app's own socket and
+# no variable (blood/helpers/relay/place.blood). For mac/ui-shell/bundle.sh --helper.
+#   mac/ui-shell/helpers.sh [--folder "Vulti Blood Probe"] [output folder]
+# --folder: the app's folder in Application Support; it must begin with Vulti Blood, which is the default.
+# Elsewhere than on a Mac: checks and tests that copy, and stops there.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); folder="Vulti Blood" out=$root/target/ui-shell/helpers
+while [ $# -gt 0 ]; do
+    case "$1" in --folder) folder=${2:?}; shift 2 ;; --*) echo "helpers: unknown option $1" >&2; exit 1 ;; *) out=$1; shift ;; esac
+done
+case "$folder" in "Vulti Blood"|"Vulti Blood "*) ;; *) echo "helpers: the folder must begin with Vulti Blood" >&2; exit 1 ;; esac
+case "$folder" in *[!A-Za-z0-9\ ]*) echo "helpers: only letters, digits and spaces" >&2; exit 1 ;; esac
+export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+case "$(blood --version)" in "blood 0.0.23 "*) ;; *) echo "helpers: needs blood 0.0.23" >&2; exit 1 ;; esac
+mkdir -p "$out"; out=$(cd "$out" && pwd); src=$(mktemp -d "$out/src.XXXXXX"); trap 'rm -rf "$src"' EXIT
+cp -R "$root/blood/helpers/relay" "$root/blood/helpers/mcp" "$root/blood/helpers/native_host" "$src/"
+echo 'Workspace { members: ["relay", "mcp", "native_host"] }' > "$src/workspace.blood"
+p=$src/relay/place.blood
+sed -e 's/^const IN_THE_APP: bool = false$/const IN_THE_APP: bool = true/' -e "s/^const APP_FOLDER: str = \"Vulti Blood\"\$/const APP_FOLDER: str = \"$folder\"/" \
+    "$root/blood/helpers/relay/place.blood" > "$p"
+grep -qx 'const IN_THE_APP: bool = true' "$p" && grep -qx "const APP_FOLDER: str = \"$folder\"" "$p" || { echo "helpers: place.blood is not as expected" >&2; exit 1; }
+cd "$src" && blood check
+[ "$folder" != "Vulti Blood" ] || blood test
+if [ "$(uname -s)" != Darwin ] && [ -z "${HELPERS_HERE:-}" ]; then echo "checked for the folder $folder; the programs need a Mac"; exit 0; fi
+blood build mcp.main --release -o "$out/vulti-mcp"
+blood build native_host.main --release -o "$out/vulti-native-host"
+echo "built $out/vulti-mcp and $out/vulti-native-host for the folder $folder"

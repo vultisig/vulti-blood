@@ -1,0 +1,56 @@
+/// `Keys` over mac/ui-shell/keys/vulti_keys.h.
+namespace ui_keys
+
+@target(os: "macos")
+pub shareable extern service Swift {
+    priv fn enclave() -> i32 = "vulti_keys_enclave"
+    priv fn make(kind: i32, place: i32, @ptr mut out: [u8], room: i32) -> i32 = "vulti_keys_make"
+    priv fn public(kind: i32, place: i32, @ptr stored: [u8], stored_len: i32, @ptr mut out: [u8], room: i32) -> i32 = "vulti_keys_public"
+    priv fn sign(kind: i32, place: i32, @ptr stored: [u8], stored_len: i32, context: Option<ui_shell.cf.Ref>, @ptr message: [u8], message_len: i32, @ptr mut out: [u8], room: i32) -> i32 = "vulti_keys_sign"
+    priv fn agree(place: i32, @ptr stored: [u8], stored_len: i32, context: Option<ui_shell.cf.Ref>, @ptr peer: [u8], peer_len: i32, @ptr mut out: [u8], room: i32) -> i32 = "vulti_keys_agree"
+}
+
+fn Kind.number(k: Kind) -> i32 { match k { .Identity => 1, .Quick => 2, .Ssh => 3 } }
+fn Place.number(p: Place) -> i32 { match p { .SecureEnclave => 1, .Software => 2 } }
+
+/// A length for C; -1, which the Swift refuses, for one that is too long to be meant.
+fn len(b: [u8]) -> i32 { if b.len() > 1_048_576 { -1 } else { b.len().to_i32() } }
+
+/// The `n` bytes that a call put in `room`, added to `out`; `room` is wiped.
+fn taken(mut room: [u8], n: i32, mut out: std.bytes.Bytes) -> bool {
+    let ok = n > 0 && n.to_u64() <= room.len()
+    if ok { out.push_bytes(room[0..n.to_u64()]) }
+    std.mem.volatile_zero(mut room)
+    ok
+}
+
+pub layer Keys.Live: Keys needs { Swift, std.sys.Random } {
+    fn enclave() -> bool { Swift.enclave() == 1 }
+    fn make(kind: Kind, place: Place, mut out: std.bytes.Bytes) -> bool {
+        let room: [u8; 4096] = [0; 4096]
+        let n = Swift.make(kind.number(), place.number(), mut room, 4096)
+        taken(mut room, n, mut out)
+    }
+    fn public(kind: Kind, place: Place, stored: [u8], mut out: std.bytes.Bytes) -> bool {
+        let room: [u8; 65] = [0; 65]
+        let n = Swift.public(kind.number(), place.number(), stored, len(stored), mut room, 65)
+        n == 65 && taken(mut room, n, mut out)
+    }
+    fn sign(kind: Kind, place: Place, stored: [u8], under: Option<ui_shell.cf.Ref>, message: [u8], mut out: std.bytes.Bytes) -> bool {
+        // DER of two 256-bit numbers: 72 bytes at most.
+        let room: [u8; 80] = [0; 80]
+        let n = Swift.sign(kind.number(), place.number(), stored, len(stored), under, message, len(message), mut room, 80)
+        taken(mut room, n, mut out)
+    }
+    fn agree(place: Place, stored: [u8], under: Option<ui_shell.cf.Ref>, peer: [u8], mut out: std.bytes.Bytes) -> bool {
+        let room: [u8; 32] = [0; 32]
+        let n = Swift.agree(place.number(), stored, len(stored), under, peer, len(peer), mut room, 32)
+        let whole = n == 32
+        taken(mut room, if whole { n } else { 0 }, mut out)
+    }
+    fn seed(mut out: std.bytes.Bytes) -> bool {
+        let made = try { std.sys.Random.bytes(32)? } catch { std.os.Errno { .. } => return false }
+        let n = made.len().to_i32()
+        taken(mut made, n, mut out)
+    }
+}

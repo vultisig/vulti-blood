@@ -240,6 +240,21 @@ fn peer_serve(path: str, exe: str, id: str) needs { std.sys.Stdio, std.os.Libc, 
     say("the caller was started by a browser", ui_shell.peer.started_by_browser(fd))
 }
 
+/// The app's end of a helper's socket, for one caller: `exe`, signed as `id`. Says how much it sent, not what.
+fn door(path: str, exe: str, id: str) needs { std.sys.Stdio, std.sys.Fs, std.os.Libc, ui_shell.peer.Code } fails { std.os.Errno } {
+    say("this program is signed by a team", ui_shell.peer.Code.own_team() is .Some(_))
+    let d = ui_shell.door.open(path, ui_shell.peer.Check.bundled(exe, id))?
+    defer d.close()
+    say("the door is open", true)
+    let c = d.next()?
+    defer c.close()
+    say("a caller was let in", true)
+    say("a browser started it", c.from_browser)
+    let b = std.bytes.Bytes.new()
+    defer b.zeroize()
+    say("it sent something", b.read_from_fd(c.lend(), 4096)? > 4)
+}
+
 /// Connects and stays until the other side closes.
 fn peer_call(path: str) needs { std.sys.Stdio, std.os.Libc } fails { std.os.Errno } {
     let s = std.os.unix_connect(path)?
@@ -269,6 +284,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.os.Libc 
                 "group" => group(a)
                 "settings" => settings()
                 "peer-serve" => peer_serve(a, b, std.sys.Env.arg(4) ?? "")?
+                "door" => door(a, b, std.sys.Env.arg(4) ?? "")?
                 "peer-call" => peer_call(a)?
                 "extension" => ui_shell.extension.probe()
                 "cosigner" => keychain(ui_shell.keychain.Store { service: SERVICE.clone(), passcode: true })
@@ -282,7 +298,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.os.Libc 
                 "camera" => camera()?
                 "login" => login(a == "change")
                 "lock" => lock()?
-                _ => { std.sys.Stdio.eprintln("one of: names, keychain [GROUP], keychain-put, keychain-get, keychain-clean, app [ID], group GROUP, settings, peer-serve SOCKET PROGRAM ID, peer-call SOCKET, extension, cosigner, touch, enclave, enclave-touch, enclave-kept [GROUP], enclave-grant [GROUP], cryptokit BLOB PUBLIC, qr PICTURE TEXT, camera, login [change], lock"); return 2 }
+                _ => { std.sys.Stdio.eprintln("one of: names, keychain [GROUP], keychain-put, keychain-get, keychain-clean, app [ID], group GROUP, settings, peer-serve SOCKET PROGRAM ID, peer-call SOCKET, door SOCKET PROGRAM ID, extension, cosigner, touch, enclave, enclave-touch, enclave-kept [GROUP], enclave-grant [GROUP], cryptokit BLOB PUBLIC, qr PICTURE TEXT, camera, login [change], lock"); return 2 }
             }
             0
         } catch {

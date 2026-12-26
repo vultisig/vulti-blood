@@ -1,0 +1,47 @@
+/// The app's end of a helper's socket (`BrowserBridge.start` and `acceptOne`, apple/Shared/Core/BrowserBridge.swift). There is
+/// one way to a connection here, `Door.next`, and it gives only a caller that `ui_shell.peer` let in: nothing that a stranger
+/// sends is ever read.
+namespace ui_shell.door
+
+/// Who may come in, and the socket. `close` ends it.
+pub linear struct Door { priv listener: std.os.Fd, priv path: str, priv check: ui_shell.peer.Check }
+
+/// A caller that was let in. `from_browser`: a browser started it; an agent's fill is answered only then.
+pub linear struct Caller { priv fd: std.os.Fd, pub from_browser: bool }
+
+/// Listens at `path`, for this account only, in a folder of its own. A socket that is there already is a dead app's, since
+/// only one copy of the app runs (`ui_shell.app.another_runs` is asked first): it is taken away, as the Swift does.
+pub fn open(path: str, move check: ui_shell.peer.Check) -> Door needs { std.os.Libc, std.sys.Fs } fails { std.os.Errno } {
+    // Refused unless the folder can be made or is there; the listen below says which.
+    let _ = try std.sys.Fs.create_dir_mode(std.path.parent(path) ?? "", 0o700)
+    let _ = try std.sys.Fs.remove(path)
+    let listener = std.os.unix_listen_with_mode(path, 8, 0o600)?
+    Door { listener: move listener, path: path.clone(), check: move check }
+}
+
+/// The next caller that may come in; the others are closed unread. It fails when the socket itself does. On a thread of
+/// its own: it waits.
+pub fn Door.next(d: Door) -> Caller needs { std.os.Libc, ui_shell.peer.Code } fails { std.os.Errno } {
+    loop {
+        let fd = std.os.unix_accept(d.listener)?
+        let raw = fd.borrow().raw_fd()
+        if d.check.allows(raw) {
+            let from_browser = ui_shell.peer.started_by_browser(raw)
+            return Caller { fd: move fd, from_browser }
+        }
+        std.os.close_quiet(move fd)
+    }
+}
+
+/// The connection, to read frames from and write them to.
+pub fn Caller.lend(c: Caller) -> view std.os.Fd { c.fd }
+pub fn Caller.close(move c: Caller) needs { std.os.Libc } {
+    let Caller { fd, .. } = c
+    std.os.close_quiet(move fd)
+}
+
+pub fn Door.close(move d: Door) needs { std.os.Libc, std.sys.Fs } {
+    let Door { listener, path, .. } = d
+    std.os.close_quiet(move listener)
+    let _ = try std.sys.Fs.remove(path)
+}

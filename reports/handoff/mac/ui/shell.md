@@ -16,7 +16,7 @@ Apple silicon, Xcode's command line tools, Blood 0.0.23 (as `reports/mac/ui-asse
 cd <vulti-blood>
 export BLOOD_SRC=<upstream clone>
 mac/ui-shell/build.sh                      # target/ui-shell/ui-shell-probe
-mac/ui-shell/broken-copies.sh              # eighteen lines, each "caught"
+mac/ui-shell/broken-copies.sh              # one line for each, all "caught"
 strip -x -o /tmp/shell-stripped target/ui-shell/ui-shell-probe && stat -f %z /tmp/shell-stripped
 ```
 
@@ -115,7 +115,7 @@ A="target/ui-shell/app/Vulti Blood Probe.app/Contents/MacOS/vulti-blood"
 
 - The script ends with five checks, each "yes". It installs and registers nothing, and refuses the real app's id, name and team, an Applications folder, and a folder that is not its own.
 - Start the program by its path, as above: `open` would register it with Launch Services. If that happens: `lsregister -u`.
-- For the real screens, later: `--exe` is their program, without `--name` and `--id`; add `--words`, `--core`, `--icon`, and `--helper` for each of the two programs of `blood/helpers`. **The Blood helpers cannot serve the app yet:** they find a socket only through a test variable (`VULTI_AGENT_SOCKET`, `VULTI_BROWSER_SOCKET`) and refuse to run without it. They need the experiment's own socket path first (`APP-IDENTITY.md`).
+- For the real screens, later: `--exe` is their program, without `--name` and `--id`; add `--words`, `--core`, `--icon`, and `--helper` for each of the two programs of `blood/helpers`. `mac/ui-shell/helpers.sh` makes those two.
 - An icon: `xcrun actool` makes the `.icns` from the app branch's `Assets.xcassets`.
 
 **With a provisioning profile** for `org.vulti.blood.probe` (needs the owner's Apple account in Xcode, still missing in
@@ -197,11 +197,50 @@ Vulti Blood Probe. Serve a page with a login form on `localhost`, and choose the
 
 Clean up: switch both off, `pluginkit -r <each .appex>`, `lsregister -u` for the app.
 
-## 6. What to send back
+## 6. The three device keys through the one Swift file (decision 36)
+
+**Test keys only, under two test services** (`org.vulti.blood.probe.keys.swift` and `….blood`). No other name can be given to these programs. The checkout of
+vultisig/vulti is only read; the script stops if its key files are not those of `3f6bfc16`.
+
+```sh
+mac/ui-shell/keys/build.sh --vulti <checkout at 3f6bfc16>
+K=target/ui-shell/keys
+for f in $K/vulti-real-keys $K/ui-keys-probe; do codesign --force --sign <certificate hash> --identifier org.vulti.blood.probe "$f"; done
+$K/ui-keys-probe clean
+$K/vulti-real-keys make      # the app's own unchanged Swift makes the three keys
+$K/ui-keys-probe open        # Blood, through the small Swift file, opens them
+$K/ui-keys-probe make        # and the other way round
+$K/vulti-real-keys open
+$K/ui-keys-probe open-touch  # a person: one touch for the quick key and the SSH key
+$K/ui-keys-probe clean
+```
+
+- Every line must say yes, and every key must be in the Secure Enclave. **`open` is the one that decides:** it says whether existing keys keep working.
+- `open-touch` must ask **once**. Then once more with Cancel: "allowed: no", and nothing else is asked.
+- `otool -L $K/ui-keys-probe | grep -i swift` lists the system's Swift libraries. That is expected; none is bundled.
+- The Swift files were never compiled, so compiler or linker errors may come first. Fix only what the compiler asks for in `DeviceKeys.swift`, no call and no flag, and report each change.
+
+## 7. A helper through the app's door
+
+```sh
+mac/ui-shell/helpers.sh --folder "Vulti Blood Probe"
+mac/ui-shell/bundle.sh --exe $P --out target/ui-shell/app --name "Vulti Blood Probe" --id org.vulti.blood.probe \
+  --sign <certificate hash> --helper target/ui-shell/helpers/vulti-mcp --helper target/ui-shell/helpers/vulti-native-host
+M="$PWD/target/ui-shell/app/Vulti Blood Probe.app/Contents/MacOS"
+D="$HOME/Library/Application Support/Vulti Blood Probe"; mkdir -p "$D"
+"$M/vulti-blood" door "$D/agent.sock" "$M/vulti-mcp" org.vulti.blood.mcp & sleep 1
+echo '{"jsonrpc":"2.0","id":1,"method":"ping"}' | "$M/vulti-mcp"; wait
+```
+
+- The probe must say that a caller was let in, that no browser started it, and that it sent something. The helper then gets no answer and says so: right, since the probe gives none.
+- Before the last line, try a stranger: `echo hello | nc -U "$D/agent.sock"` must come back at once, and the door must go on waiting.
+- Clean up: `rm -r "$D"`. **Do not use the folder `Vulti Blood`:** the Swift experiment app's own sockets are in it.
+
+## 8. What to send back
 
 1. The linker's words, if any, and the stripped size. On Linux the probe's objects are about 855 KB against 345 KB for an empty program, before anything is stripped; so at most 510 KB for everything here, the probe's own code included.
 2. Every line that is not what the tables say, with its number.
-3. The answers of `extension`, `cryptokit`, the two cross readings and the five caller checks, whatever they are.
+3. The answers of `extension`, `cryptokit`, the two cross readings, the five caller checks, and all of sections 6 and 7, whatever they are.
 4. `security dump-keychain | grep -c org.vulti.blood.probe` afterwards: 0. It reads attributes only.
 
 ## Not tried by anyone

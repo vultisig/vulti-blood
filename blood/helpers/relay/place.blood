@@ -1,0 +1,31 @@
+// Where a helper finds the app, and how it starts it.
+namespace relay
+
+/// False here and in every test: such a helper goes only where a test's variable says. mac/ui-shell/helpers.sh makes the
+/// helpers that go in the app from a copy with `true`; those look at no variable, like a release build of the Swift.
+const IN_THE_APP: bool = false
+/// The folder of the experiment's app in Application Support, never the real app's (reports/handoff/mac/APP-IDENTITY.md).
+const APP_FOLDER: str = "Vulti Blood"
+
+/// The app's socket `file`, or the one that a test names in `variable`.
+pub fn socket(file: str, variable: str) -> Option<str> needs { std.sys.Env } {
+    if !IN_THE_APP { return test_socket(variable) }
+    app_socket(std.sys.Env.var_non_empty("HOME") ?? "", file)
+}
+
+/// `<home>/Library/Application Support/Vulti Blood/<file>`.
+fn app_socket(home: str, file: str) -> Option<str> {
+    if !home.starts_with("/") { return .None }
+    .Some("$home/Library/Application Support/$APP_FOLDER/$file")
+}
+
+/// Starts `app` in the background, as `/usr/bin/open -g` does.
+pub fn start(app: str) -> bool needs { std.sys.Env, std.sys.Process } {
+    if IN_THE_APP { opened("/usr/bin/open", app) } else { open_app(app) }
+}
+
+test "the app's socket is in the experiment's own folder" {
+    assert (app_socket("/Users/a", "agent.sock") ?? "") == "/Users/a/Library/Application Support/Vulti Blood/agent.sock"
+    assert app_socket("", "agent.sock").is_none()
+    assert app_socket("a", "agent.sock").is_none()
+}

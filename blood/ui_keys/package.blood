@@ -1,0 +1,19 @@
+/// The three device keys, held by CryptoKit through the one Swift file that stays (mac/ui-shell/keys, decision 36).
+/// `vendor/lib/libvulti_keys.a` is that file, built by mac/ui-shell/keys/build.sh into a copy of this package.
+Package {
+    name: "ui_keys"
+    entry: "ui_keys.main"
+    caps: [.Env, .Fs, .Random, .Stdio]
+    deps: [
+        Dep { name: "objc", allow_ffi: true },
+        Dep { name: "ui_shell", allow_ffi: true, caps: [.Env, .Fs] },
+    ]
+    ffi: Ffi {
+        symbols: ["vulti_keys_*"]
+        macos: Link {
+            libs: ["vulti_keys"]
+            ld_flags: ["-Lvendor/lib", "-L/usr/lib/swift"]
+            frameworks: ["CryptoKit", "Foundation", "LocalAuthentication", "Security"]
+        }
+    }
+}

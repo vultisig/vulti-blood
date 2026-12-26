@@ -1,0 +1,254 @@
+/// This device's three keys, under the names, in the form and by the rules of Vulti's Swift: `IdentityLoader` (apple/Shared/
+/// Core/Identity.swift), `QuickKeyLoader` (DeviceKeys.swift) and `SshDeviceKeys` (SshAgent.swift). CryptoKit holds and uses
+/// the keys (`Keys.Live`, mac/ui-shell/keys/DeviceKeys.swift); what is here decides which one is used and when one is made.
+/// **A stored identity or quick key is never replaced:** a keychain that cannot be read is not a missing key.
+namespace ui_keys
+
+/// `errSecNotAvailable`: what the Swift tells when the keychain refused a write.
+const NOT_WRITTEN: i32 = -25291
+const PUBLIC_LEN: u64 = 65
+const SEED_LEN: u64 = 32
+/// Room for what CryptoKit gives: a handle is a few hundred bytes.
+const ROOM: u64 = 4096
+
+@derive(Copy, Eq, Show)
+pub enum Kind { Identity, Quick, Ssh }
+@derive(Copy, Eq, Show)
+pub enum Place { SecureEnclave, Software }
+
+/// CryptoKit. Each adds its bytes to `out` and says whether it could.
+pub service Keys {
+    fn enclave() -> bool
+    fn make(kind: Kind, place: Place, mut out: std.bytes.Bytes) -> bool
+    fn public(kind: Kind, place: Place, stored: [u8], mut out: std.bytes.Bytes) -> bool
+    fn sign(kind: Kind, place: Place, stored: [u8], under: Option<ui_shell.cf.Ref>, message: [u8], mut out: std.bytes.Bytes) -> bool
+    fn agree(place: Place, stored: [u8], under: Option<ui_shell.cf.Ref>, peer: [u8], mut out: std.bytes.Bytes) -> bool
+    /// 32 new random bytes: an ML-DSA seed.
+    fn seed(mut out: std.bytes.Bytes) -> bool
+}
+
+/// A key as it is stored: a handle of the Enclave's, or a software key itself. Whoever has one wipes it.
+pub struct Key { pub kind: Kind, pub place: Place, priv stored: std.bytes.Bytes }
+
+pub fn Key.wipe(mut k: Key) { k.stored.zeroize() }
+/// X9.63, 65 bytes. Asks nobody.
+pub fn Key.public(k: Key, mut out: std.bytes.Bytes) -> bool needs { Keys } { Keys.public(k.kind, k.place, k.stored.view_of(), mut out) }
+/// ECDSA over SHA-256 of `message`, DER. `under`: the user check (`ui_shell.auth.Grant.context`) that an SSH key needs;
+/// the identity takes none.
+pub fn Key.sign(k: Key, under: Option<ui_shell.cf.Ref>, message: [u8], mut out: std.bytes.Bytes) -> bool needs { Keys } {
+    if k.kind == .Quick { return false }
+    Keys.sign(k.kind, k.place, k.stored.view_of(), under, message, mut out)
+}
+/// The quick key's 32 shared bytes with `peer` (X9.63). The caller wipes them.
+pub fn Key.agree(k: Key, under: Option<ui_shell.cf.Ref>, peer: [u8], mut out: std.bytes.Bytes) -> bool needs { Keys } {
+    if k.kind != .Quick { return false }
+    Keys.agree(k.place, k.stored.view_of(), under, peer, mut out)
+}
+
+fn Key.opens(k: Key) -> bool needs { Keys } {
+    let p = std.bytes.Bytes.with_capacity(PUBLIC_LEN)
+    k.public(mut p)
+}
+
+// ------------------------------------------------------------- identity
+
+pub const IDENTITY_ENCLAVE: str = "identity.enclave"
+pub const IDENTITY_SOFTWARE: str = "identity.software"
+pub const IDENTITY_PQ: str = "identity.pq"
+
+/// What the identity loader found.
+pub enum Identity {
+    /// The identity as stored, or one made now on a device with no vault. `seed`: its ML-DSA seed, 32 bytes, secret.
+    Ready { key: Key, seed: std.bytes.Bytes },
+    /// The keychain could not be read: nothing was made or changed.
+    Unavailable { status: i32 },
+    /// The keychain answered and part of the identity is not there, on a device that holds a vault: nothing was made.
+    Lost { missing: Vec<str> },
+}
+
+pub fn Identity.wipe(move i: Identity) {
+    match move i {
+        .Ready { key, seed } => { key.wipe(); seed.zeroize() }
+        .Unavailable { .. } | .Lost { .. } => {}
+    }
+}
+
+/// One item: its bytes, or that it is not there, or the status of a read that failed.
+enum Item { Is { b: std.bytes.Bytes }, Missing, Failed { status: i32 } }
+
+fn read(s: ui_shell.keychain.Store, account: str) -> Item needs { ui_shell.keychain.Items } {
+    let b = std.bytes.Bytes.with_capacity(ROOM)
+    match s.read(account, mut b) {
+        .Found => .Is { b: move b }
+        .Missing => .Missing
+        .Unavailable { status } => .Failed { status }
+    }
+}
+fn Item.wipe(move i: Item) { match move i { .Is { b } => b.zeroize(), .Missing | .Failed { .. } => {} } }
+fn Item.status(i: Item) -> Option<i32> { match i { .Failed { status } => .Some(status), _ => .None } }
+/// The stored key, if there is one and CryptoKit opens it.
+fn Item.key(i: Item, kind: Kind, place: Place) -> Option<Key> needs { Keys } {
+    match i {
+        .Is { b } => {
+            let k = Key { kind, place, stored: copied(b.view_of()) }
+            if k.opens() { .Some(move k) } else { k.wipe(); .None }
+        }
+        _ => .None
+    }
+}
+fn copied(b: [u8]) -> std.bytes.Bytes {
+    let c = std.bytes.Bytes.with_capacity(b.len())
+    c.push_bytes(b)
+    c
+}
+fn Item.seed(i: Item) -> Option<std.bytes.Bytes> {
+    match i { .Is { b } => if b.len() == SEED_LEN { .Some(copied(b.view_of())) } else { .None }, _ => .None }
+}
+
+/// This device's identity at launch. `vault_here`: the device holds a vault or a membership, whose peers pinned its
+/// identity. Then a missing part is `Lost` and nothing is made; without one the missing parts are made, and a stored
+/// seed is kept.
+pub fn identity(s: ui_shell.keychain.Store, vault_here: bool) -> Identity needs { Keys, ui_shell.keychain.Items } {
+    let enclave = read(s, IDENTITY_ENCLAVE)
+    let software = read(s, IDENTITY_SOFTWARE)
+    let pq = read(s, IDENTITY_PQ)
+    let r = from_items(s, enclave, software, pq, vault_here)
+    enclave.wipe()
+    software.wipe()
+    pq.wipe()
+    r
+}
+
+fn from_items(s: ui_shell.keychain.Store, enclave: Item, software: Item, pq: Item, vault_here: bool) -> Identity needs { Keys, ui_shell.keychain.Items } {
+    // The first read that failed, in the Swift's order.
+    if enclave.status() is .Some(status) { return .Unavailable { status } }
+    if software.status() is .Some(status) { return .Unavailable { status } }
+    if pq.status() is .Some(status) { return .Unavailable { status } }
+    let seed = pq.seed()
+    let stored = enclave.key(.Identity, .SecureEnclave)
+    if stored is .None { stored = software.key(.Identity, .Software) }
+    if move stored is .Some(key) {
+        if seed is .None && !vault_here { seed = add_seed(s) }
+        match move seed {
+            .Some(found) => return .Ready { key: move key, seed: move found }
+            .None => {
+                key.wipe()
+                return if vault_here { Identity.Lost { missing: [IDENTITY_PQ.clone()] } } else { Identity.Unavailable { status: NOT_WRITTEN } }
+            }
+        }
+    }
+    if vault_here {
+        let missing: Vec<str> = [IDENTITY_ENCLAVE.clone(), IDENTITY_SOFTWARE.clone()]
+        match move seed { .Some(b) => b.zeroize(), .None => missing.push(IDENTITY_PQ.clone()) }
+        return .Lost { missing: move missing }
+    }
+    if seed is .None { seed = add_seed(s) }
+    let .Some(kept) = move seed else { return .Unavailable { status: NOT_WRITTEN } }
+    match made(s, .Identity, IDENTITY_ENCLAVE, IDENTITY_SOFTWARE) {
+        .Some(key) => .Ready { key: move key, seed: move kept }
+        .None => {
+            kept.zeroize()
+            .Unavailable { status: NOT_WRITTEN }
+        }
+    }
+}
+
+/// A new seed, added only where none is stored; else the one that is.
+fn add_seed(s: ui_shell.keychain.Store) -> Option<std.bytes.Bytes> needs { Keys, ui_shell.keychain.Items } {
+    let b = std.bytes.Bytes.with_capacity(SEED_LEN)
+    if Keys.seed(mut b) && b.len() == SEED_LEN && !(s.add(IDENTITY_PQ, b.view_of()) is .Refused { .. }) { return .Some(move b) }
+    b.zeroize()
+    let there = read(s, IDENTITY_PQ)
+    let found = there.seed()
+    there.wipe()
+    found
+}
+
+/// A new key, in the Enclave if it can be, else in software, and only if the keychain took it: never one that would be
+/// gone at the next launch. It is added, so a stored key stays.
+fn made(s: ui_shell.keychain.Store, kind: Kind, in_enclave: str, in_software: str) -> Option<Key> needs { Keys, ui_shell.keychain.Items } {
+    if Keys.enclave() {
+        if move new_key(kind, .SecureEnclave) is .Some(k) {
+            if !(s.add(in_enclave, k.stored.view_of()) is .Refused { .. }) { return .Some(move k) }
+            k.wipe()
+        }
+    }
+    let .Some(k) = new_key(kind, .Software) else { return .None }
+    if !(s.add(in_software, k.stored.view_of()) is .Refused { .. }) { return .Some(move k) }
+    k.wipe()
+    .None
+}
+
+fn new_key(kind: Kind, place: Place) -> Option<Key> needs { Keys } {
+    let b = std.bytes.Bytes.with_capacity(ROOM)
+    if Keys.make(kind, place, mut b) && b.len() > 0 { return .Some(Key { kind, place, stored: move b }) }
+    b.zeroize()
+    .None
+}
+
+// ------------------------------------------------------------ quick key
+
+pub const QUICK_ENCLAVE: str = "quickkey.enclave"
+pub const QUICK_SOFTWARE: str = "quickkey.software"
+
+/// The quick key as stored, or with `create` a new one where there is none. None and nothing made if the keychain cannot
+/// be read. As in the Swift, a stored Enclave handle is taken as it is: one that does not open fails when it is used,
+/// and is not replaced.
+pub fn quick(s: ui_shell.keychain.Store, create: bool) -> Option<Key> needs { Keys, ui_shell.keychain.Items } {
+    let enclave = read(s, QUICK_ENCLAVE)
+    let locked = enclave.status() is .Some(_)
+    if move enclave is .Is { b } { return .Some(Key { kind: .Quick, place: .SecureEnclave, stored: move b }) }
+    let software = read(s, QUICK_SOFTWARE)
+    let stored = software.key(.Quick, .Software)
+    locked = locked || software.status() is .Some(_)
+    software.wipe()
+    if stored is .Some(_) { return move stored }
+    if !create || locked { return .None }
+    made(s, .Quick, QUICK_ENCLAVE, QUICK_SOFTWARE)
+}
+
+// ------------------------------------------------------------- SSH keys
+
+const SSH_ENCLAVE: u8 = 1
+const SSH_SOFTWARE: u8 = 2
+
+/// The account of the key whose SSH public key blob is `blob`.
+pub fn ssh_account(blob: [u8]) -> str {
+    let h = std.crypto.sha256(blob)
+    let b = std.bytes.Bytes.new()
+    b.push_str("sshkey.")
+    for i in 0..16 { b.push_hex(h[i].to_u64(), 2, .Lower) }
+    b.to_str() ?? ""
+}
+
+/// A new SSH key, not stored yet: its public half makes the blob (`sshroot`) that `ssh_keep` stores it under.
+pub fn ssh_new() -> Option<Key> needs { Keys } {
+    if Keys.enclave() { if move new_key(.Ssh, .SecureEnclave) is .Some(k) { return .Some(move k) } }
+    new_key(.Ssh, .Software)
+}
+
+pub fn ssh_keep(s: ui_shell.keychain.Store, k: Key, blob: [u8]) -> bool needs { ui_shell.keychain.Items } {
+    let b = std.bytes.Bytes.with_capacity(k.stored.len() + 1)
+    b.push_byte(if k.place == .SecureEnclave { SSH_ENCLAVE } else { SSH_SOFTWARE })
+    b.push_bytes(k.stored.view_of())
+    let kept = s.set(ssh_account(blob), b.view_of())
+    b.zeroize()
+    !(kept is .Refused { .. })
+}
+
+pub fn ssh(s: ui_shell.keychain.Store, blob: [u8]) -> Option<Key> needs { Keys, ui_shell.keychain.Items } {
+    let item = read(s, ssh_account(blob))
+    let k: Option<Key> = match item {
+        .Is { b } => if b.len() == 0 { .None } else {
+            let place: Option<Place> = match b.byte(0) { 1 => .Some(.SecureEnclave), 2 => .Some(.Software), _ => .None }
+            match place { .Some(p) => .Some(Key { kind: .Ssh, place: p, stored: copied(b.view_range(1, b.len())) }), .None => .None }
+        }
+        _ => .None
+    }
+    item.wipe()
+    // A software key that is none is no key; a handle is found out when it is used, as in the Swift.
+    if k is .Some(f) && f.place == .Software && !f.opens() { return .None }
+    k
+}
+
+pub fn ssh_forget(s: ui_shell.keychain.Store, blob: [u8]) needs { ui_shell.keychain.Items } { s.delete(ssh_account(blob)) }

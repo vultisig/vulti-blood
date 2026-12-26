@@ -1,7 +1,7 @@
 /// Secure Enclave P-256 keys through Security's C functions, with the access control and the algorithms of the Swift
-/// (Identity.swift, DeviceKeys.swift, SshAgent.swift). **What is stored is not the same:** the Swift keeps CryptoKit's
-/// `dataRepresentation`, which these functions have no documented way to open. See reports/ui/shell-keys.md: which form
-/// the app keeps is for the owner and a cryptographer. Nothing in the app uses this file.
+/// (Identity.swift, DeviceKeys.swift, SshAgent.swift). **For the
+/// probes only.** The app's keys are CryptoKit's, in the package `ui_keys` (decision 36): Security's functions have no documented way to
+/// open what CryptoKit stored (reports/ui/shell-keys.md).
 namespace ui_shell.enclave
 
 /// What a key asks for on each use.

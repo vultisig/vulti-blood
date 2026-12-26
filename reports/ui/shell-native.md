@@ -12,7 +12,7 @@ of `mac/ui-shell/extensions` are written and wait for the Mac. "Run-time class" 
 | AutoFill provider | **yes:** an `.appex`, sandboxed, started by the system | no | Objective-C by clang over a Blood library: likely. A run-time class: possible, unproven |
 | Safari extension | **yes:** the same, no window | no | the same; the easiest one to try |
 | Share extension | **not on the Mac:** the target is for iPhone only (`project.yml`, `VultiShare`) | | nothing to do |
-| `vulti-native-host`, `vulti-mcp` | yes: programs in `Contents/MacOS`, started by a browser or an agent | no | **they are Blood already** (`blood/helpers`), for a test socket; the app's path is still to be added |
+| `vulti-native-host`, `vulti-mcp` | yes: programs in `Contents/MacOS`, started by a browser or an agent | no | **they are Blood already** (`blood/helpers`); `mac/ui-shell/helpers.sh` makes them for the app |
 | Open at login | **no:** the app registers itself (`SMAppService.mainApp`); there is no login helper | no | built: `login_item.blood` |
 | Import from Passwords | no | **yes, as far as I know:** `ASCredentialImportManager` is offered to Swift only | a small Swift file, or go without. The `extension` probe asks whether an Objective-C class of that name exists |
 | Existing Secure Enclave keys | no | **yes, in the documented way** | a small Swift file stays (decision 36), `shell-keys.md` |

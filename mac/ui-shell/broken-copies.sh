@@ -1,24 +1,25 @@
 #!/bin/sh
-# Copies of blood/ui_shell with one thing broken in each (the keychain's rules, the caller check): the tests must fail on every one.
+# Copies of blood/ui_shell and blood/ui_keys with one thing broken in each (the keychain's rules, the caller check, which key
+# is used and when one is made): the tests must fail on every one.
 #   BLOOD_SRC=<clone of github.com/anomalyco/blood at v0.0.23> mac/ui-shell/broken-copies.sh
 set -eu
-here=$(cd "$(dirname "$0")" && pwd); pkg=$(cd "$here/../../blood/ui_shell" && pwd)
+here=$(cd "$(dirname "$0")" && pwd); all=$(cd "$here/../../blood" && pwd)
 : "${BLOOD_SRC:?a clone of upstream at v0.0.23}"
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 git -C "$BLOOD_SRC" archive v0.0.23 pkg/objc | tar -xf - -C "$w"
 k=0
-file=keychain.blood
+file=ui_shell/keychain.blood
 # Three at a time, each in a folder of its own.
 one() {
     k=$((k + 1)); try "$w/$k" "$file" "$1" "$2" > "$w/$k.said" &
     [ $((k % 3)) != 0 ] || wait
 }
 try() {
-    mkdir "$1"; cp -r "$w/pkg" "$pkg" "$1/"; echo 'Workspace { members: ["pkg/objc", "ui_shell"] }' > "$1/workspace.blood"
-    sed "$4" "$pkg/$2" > "$1/ui_shell/$2"
-    if cmp -s "$1/ui_shell/$2" "$pkg/$2"; then echo "$3: nothing was changed"; return; fi
-    r=$(cd "$1" && blood test ui_shell 2>&1 | tail -1)
+    mkdir "$1"; cp -r "$w/pkg" "$all/ui_shell" "$all/ui_keys" "$1/"; echo 'Workspace { members: ["pkg/objc", "ui_shell", "ui_keys"] }' > "$1/workspace.blood"
+    sed "$4" "$all/$2" > "$1/$2"
+    if cmp -s "$1/$2" "$all/$2"; then echo "$3: nothing was changed"; return; fi
+    r=$(cd "$1" && blood test "${2%%/*}" 2>&1 | tail -1)
     case "$r" in *" refused=0"*) ;; *) echo "$3: does not compile"; return ;; esac
     case "$r" in *" failed=0 "*) echo "$3: NOT CAUGHT" ;; *) echo "$3: caught" ;; esac
 }
@@ -31,7 +32,7 @@ one "set does not delete" 's/^        s.delete(account)$//'
 one "a co-signer's item without the passcode rule" 's/if s.passcode { .Passcode } else { .Unlocked }/.Unlocked/'
 one "the login keychain not told" 's/if dp { Kept.Kept } else { Kept.LoginKeychain }/Kept.Kept/'
 one "the access group dropped" 's/group: s.group.clone()/group: ""/'
-file=peer.blood
+file=ui_shell/peer.blood
 one "the caller's place not looked at" 's/^    Code.same(path, c.executable)$/    path.len() > 0/'
 one "an unsigned caller let in" 's/let .Some(path) = Code.valid_at(token, requirement) else { return false }/let path = Code.valid_at(token, requirement) ?? "\/A\/Vulti Blood.app\/Contents\/MacOS\/vulti-mcp"/'
 one "the identifier not asked for" 's/ and identifier \\"${c.identifier}\\"//'
@@ -41,6 +42,22 @@ one "another word of the token" 's/t.words\[5\]/t.words[4]/'
 one "launchd taken for a browser" 's/parent <= 1/parent < 1/'
 one "a browser's team left out" 's/"KL8N8XSYF4"/"XXXXXXXXXX"/'
 one "any one signer for a browser" 's/ or "/ and "/'
+file=ui_shell/door.blood
+one "a stranger let in at the door" 's/if d.check.allows(raw) {/if d.check.allows(raw) || true {/'
+one "a dead app's socket left there" 's/^    let _ = try std.sys.Fs.remove(path)$//'
+one "a socket that others may use" 's/0o600/0o666/'
+file=ui_keys/keys.blood
+one "a locked Enclave item taken for none" 's/^    if enclave.status() is .Some(status) { return .Unavailable { status } }$//'
+one "a locked seed taken for none" 's/^    if pq.status() is .Some(status) { return .Unavailable { status } }$//'
+one "a new seed on a device with a vault" 's/if seed is .None \&\& !vault_here/if seed is .None/'
+one "a new key on a device with a vault" 's/^    if vault_here {$/    if false {/'
+one "a seed of any length" 's/if b.len() == SEED_LEN { .Some(copied/if true { .Some(copied/'
+one "a key that was not kept is used" 's/if !(s.add(in_software, k.stored.view_of()) is .Refused { .. })/let _ = s.add(in_software, k.stored.view_of()); if true/'
+one "a quick key made beside a locked keychain" 's/if !create || locked/if !create/'
+one "a quick key made unasked" 's/if !create || locked/if locked/'
+one "the SSH places mixed up" 's/1 => .Some(.SecureEnclave), 2 => .Some(.Software)/2 => .Some(.SecureEnclave), 1 => .Some(.Software)/'
+one "another SSH account" 's/for i in 0..16 { b.push_hex/for i in 0..15 { b.push_hex/'
+one "the quick key signs" 's/if k.kind == .Quick { return false }//'
 wait
 for i in $(seq "$k"); do cat "$w/$i.said"; done
 [ "$(cat "$w"/*.said | grep -c ': caught$')" = "$k" ]

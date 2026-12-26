@@ -1,0 +1,129 @@
+/// The probes of the device keys (reports/handoff/mac/ui/shell.md, section 6). Every item is under one of the two test
+/// services below; no other name can be given. Prints yes or no, never a key, a handle or a signature.
+namespace ui_keys
+
+/// The keys that Vulti's own Swift made (mac/ui-shell/keys/real), and the ones this makes for it.
+const FROM_SWIFT: str = "org.vulti.blood.probe.keys.swift"
+const FROM_BLOOD: str = "org.vulti.blood.probe.keys.blood"
+
+fn say(what: str, yes: bool) needs { std.sys.Stdio } { ui_shell.say(what, yes) }
+fn at(service: str) -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: service.clone() } }
+
+/// The public key that the other side wrote beside its key.
+fn beside(service: str, account: str) -> std.bytes.Bytes needs { ui_shell.keychain.Items } {
+    let b = std.bytes.Bytes.new()
+    let _ = at(service).read(account, mut b)
+    b
+}
+
+fn is_the_same(what: str, k: Key, want: std.bytes.Bytes) needs { std.sys.Stdio, Keys } {
+    let got = std.bytes.Bytes.new()
+    say("$what: in the Secure Enclave", k.place == .SecureEnclave)
+    say("$what: opens, with the public key it should have", k.public(mut got) && got.len() == PUBLIC_LEN && std.bytes.eq(got.view_of(), want.view_of()))
+}
+
+/// Signs and has Security, not CryptoKit, check it.
+fn signs(what: str, k: Key, under: Option<ui_shell.cf.Ref>) needs { std.sys.Stdio, Keys, ui_shell.cf.Sys, ui_shell.enclave.Sec } {
+    let (public, signature) = (std.bytes.Bytes.new(), std.bytes.Bytes.new())
+    let message = b"vulti probe"
+    let ok = k.public(mut public) && k.sign(under, message, mut signature)
+    let good = if ok { try { ui_shell.enclave.verifies(public.view_of(), message, signature.view_of())? } catch { ui_shell.enclave.NoKey { .. } | ui_shell.cf.Refused { .. } => false } } else { false }
+    say("$what: signs, and the signature is good", good)
+}
+
+/// The quick key and a new software key come to the same 32 bytes.
+fn agrees(what: str, k: Key, under: Option<ui_shell.cf.Ref>) needs { std.sys.Stdio, Keys } {
+    let .Some(other) = new_key(.Quick, .Software) else { say("$what: a second key", false); return }
+    let (mine, its) = (std.bytes.Bytes.new(), std.bytes.Bytes.new())
+    let (x, y) = (std.bytes.Bytes.with_capacity(32), std.bytes.Bytes.with_capacity(32))
+    let ok = k.public(mut mine) && other.public(mut its) && k.agree(under, its.view_of(), mut x) && other.agree(.None, mine.view_of(), mut y)
+    say("$what: agrees with another key on 32 bytes", ok && x.len() == 32 && std.bytes.eq(x.view_of(), y.view_of()))
+    x.zeroize()
+    y.zeroize()
+    other.wipe()
+}
+
+/// Opens what the app's own Swift stored. With `touch`, one user check covers the quick key and the SSH key.
+fn open_swift(touch: bool) needs { std.sys.Stdio, Keys, ui_shell.keychain.Items, ui_shell.cf.Sys, ui_shell.enclave.Sec, ui_shell.auth.La, ui_shell.wait.Dispatch, objc.BlockRuntime } {
+    let s = at(FROM_SWIFT)
+    match move identity(s, true) {
+        .Ready { key, seed } => {
+            is_the_same("identity", key, beside(FROM_SWIFT, "public.identity"))
+            signs("identity", key, .None)
+            say("identity: its ML-DSA seed is there", seed.len() == SEED_LEN)
+            key.wipe()
+            seed.zeroize()
+        }
+        .Unavailable { status } => std.sys.Stdio.eprintln("identity: unavailable ($status)")
+        .Lost { missing } => std.sys.Stdio.eprintln("identity: no, ${missing.len()} parts are missing (run the Swift first)")
+    }
+    let quick_key = quick(s, false)
+    let ssh_key = ssh(s, beside(FROM_SWIFT, "public.ssh").view_of())
+    if quick_key is .Some(k) { is_the_same("quick key", k, beside(FROM_SWIFT, "public.quick")) } else { say("quick key: is found", false) }
+    if ssh_key is .Some(k) { is_the_same("SSH key", k, beside(FROM_SWIFT, "public.sshpoint")) } else { say("SSH key: is found", false) }
+    if touch {
+        match move ui_shell.auth.ask("run a test of Vulti Blood") {
+            .Some(g) => {
+                if quick_key is .Some(k) { agrees("quick key, under one check", k, .Some(g.context())) }
+                if ssh_key is .Some(k) { signs("SSH key, under the same check", k, .Some(g.context())) }
+                g.end()
+            }
+            .None => say("allowed", false)
+        }
+    }
+    if move quick_key is .Some(k) { k.wipe() }
+    if move ssh_key is .Some(k) { k.wipe() }
+}
+
+/// Makes the three keys as a new device does, for the app's own Swift to open. Asks nobody.
+fn make_for_swift() needs { std.sys.Stdio, Keys, ui_shell.keychain.Items } {
+    let s = at(FROM_BLOOD)
+    clean(FROM_BLOOD)
+    let p = std.bytes.Bytes.new()
+    match move identity(s, false) {
+        .Ready { key, seed } => {
+            say("identity: made and kept", key.public(mut p) && !(s.set("public.identity", p.view_of()) is .Refused { .. }))
+            key.wipe()
+            seed.zeroize()
+        }
+        .Unavailable { status } => std.sys.Stdio.eprintln("identity: no ($status)")
+        .Lost { .. } => say("identity: made and kept", false)
+    }
+    p.clear()
+    match move quick(s, true) {
+        .Some(k) => { say("quick key: made and kept", k.public(mut p) && !(s.set("public.quick", p.view_of()) is .Refused { .. })); k.wipe() }
+        .None => say("quick key: made and kept", false)
+    }
+    // The second launch finds what the first one made.
+    let q = std.bytes.Bytes.new()
+    match move quick(s, true) {
+        .Some(k) => { say("quick key: the same at the next launch", k.public(mut q) && std.bytes.eq(p.view_of(), q.view_of())); k.wipe() }
+        .None => say("quick key: the same at the next launch", false)
+    }
+}
+
+/// Deletes every test item of `service`, the SSH key by the blob beside it.
+fn clean(service: str) needs { ui_shell.keychain.Items } {
+    let s = at(service)
+    let blob = beside(service, "public.ssh")
+    if blob.len() > 0 { ssh_forget(s, blob.view_of()) }
+    for a in [IDENTITY_ENCLAVE, IDENTITY_SOFTWARE, IDENTITY_PQ, QUICK_ENCLAVE, QUICK_SOFTWARE, "public.identity", "public.quick", "public.ssh", "public.sshpoint"] { s.delete(a) }
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
+    let which = std.sys.Env.arg(1) ?? ""
+    provide { std.sys.Random.Live } { provide {
+        objc.Runtime, objc.BlockSys, objc.DarwinBlockRuntime,
+        ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.keychain.Sec, ui_shell.keychain.Items.Live, ui_shell.auth.La, ui_shell.enclave.Sec,
+        Swift, Keys.Live,
+    } {
+        match which {
+            "open" => open_swift(false)
+            "open-touch" => open_swift(true)
+            "make" => make_for_swift()
+            "clean" => { clean(FROM_SWIFT); clean(FROM_BLOOD) }
+            _ => { std.sys.Stdio.eprintln("one of: open, open-touch, make, clean"); return 2 }
+        }
+    } }
+    0
+}

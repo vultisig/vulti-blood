@@ -4,8 +4,21 @@
 it has only been compiled. Statements about Apple's interfaces are from memory unless a Swift line is named; the probes check them.
 
 **Decided the same day (decision 36): way A.** Existing keys are opened by a small Swift file, key handling unchanged, which Blood
-calls. Security's own keys are not used for existing vaults. That Swift file is not written yet. The rest of this page is what the
-decision was made from.
+calls. Security's own keys are not used for existing vaults. 
+
+| Written for it | |
+|---|---|
+| `mac/ui-shell/keys/DeviceKeys.swift` | makes, opens and uses the keys: the app's own framework calls and access flags, nothing else. It stores and logs nothing |
+| `mac/ui-shell/keys/vulti_keys.h` | its C side, five functions |
+| `blood/ui_keys` | which key is used, when one is made, and that a stored one is never replaced: the rules of the Swift's three loaders, tested on Linux |
+| `mac/ui-shell/keys/real` | for the check: the app's own unchanged Swift makes test keys that this must open, and opens those that this makes |
+
+- **The Swift has never been compiled:** there is no Swift compiler here.
+- Software keys go the same way, because an existing device may have one as its fallback.
+- Not carried over: moving the quick key from the app's own keychain item to the shared group (`MacShared.migrate`). A vault that comes from the Swift app needs it first.
+- No cryptographer has read it.
+
+The rest of this page is what the decision was made from.
 
 ## The question
 
