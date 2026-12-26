@@ -13,7 +13,7 @@ is searched for the program's own secrets, in runs of 8 bytes or more. Each run 
 | pairing | yes; with clang by pairing.md | nothing (the ephemeral scalar, Montgomery form, on the stack, as before) |
 | passkey | yes; no clang run of that search found in its report | nothing, nor on the stack |
 
-`blob`, `device`, `share` and `vaults` have their ECDH done by the Rust side; their tests search all memory. Whole harnesses passed with both back ends: `device` on 0.0.22 and 0.0.23, `blob`, `share` and `vaults` on 0.0.22 only (5,000 cases, one seed). `quick`: short-texts.md.
+`blob`, `device`, `share` and `vaults` have their ECDH done by the Rust side; their tests search all memory. Whole harnesses passed with both back ends: on 0.0.22 and 0.0.23: `device` with 100,000 cases for each of two seeds, `blob`, `share` and `vaults` with 5,000 of one. `quick`: short-texts.md.
 
 **Both leftovers were in `blood/<port>/seam.blood`, the entry the harness calls, not in the port.** The first 16 bytes of a freed block are written over by Blood's allocator, so what is left of a secret begins at its 17th byte: a search for its beginning, or for bytes that
 start before the 17th, finds nothing.
