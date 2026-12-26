@@ -238,6 +238,15 @@ anywhere.
     looks for a frame wrongly held back (something stale on screen): any
     such sight is the first thing to report. Its memory part
     (`memory_parts.m`) only if entry 23 has not answered the same.
+25. **Bonjour through macOS's own responder, from Blood** (decided: on
+    macOS the app registers and browses by `dns_sd.h`, as the Swift app
+    does; Blood's own responder stays for Linux). Main at `07864d64` or
+    later: `mac/ui-shell/nearby/mac.sh /tmp/vb-nearby`, a new folder each
+    time, about 25 s after the builds; 16 lines `ok` and "all as expected"
+    are wanted. The script was only checked for syntax: report each fault
+    with its mend. Change no setting. If macOS asks whether the program may
+    use the local network, that is the owner's: "Needs the owner"; the run
+    with that permission refused is the owner's to do, not yours.
 
 ## Done
 
