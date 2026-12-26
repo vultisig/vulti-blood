@@ -53,6 +53,7 @@ pub fn draw(s: Desk, mut v: ui.View<Msg>) {
         ui.kit.tabs(mut v, "tabs", ["Passwords", "Files"], 0u64, .Pill, .Dark) { i => Msg.Said { what: "tab ${i}" } }
         v.button("level", "Level", Msg.Said { what: "pressed" })
         v.describe_range(s.level.to_f32(), 0.0, 10.0, true, true)
+        v.describe_identifier("level")
         v.on_action(ui.ACT_INCREMENT, Msg.Level { to: s.level + 1 })
         v.on_action(ui.ACT_DECREMENT, Msg.Level { to: s.level - 1 })
         v.scroll("form", ui.Box { h: .Fixed(60.0) }) { mut v =>
@@ -61,6 +62,7 @@ pub fn draw(s: Desk, mut v: ui.View<Msg>) {
             }
         }
         let at = s.list.shown()
+        // The scripts find these two by identifier.
         v.list("rows", ui.Box { h: .Fixed(96.0) }, at) { mut v =>
             for r in at.first..at.end {
                 v.row_ix(r, ui.Box { h: .Fixed(ROW) }) { mut v => v.text("t", "Login ${r}", ui.StyleId.none()) }
@@ -68,6 +70,7 @@ pub fn draw(s: Desk, mut v: ui.View<Msg>) {
                 v.on_action(ui.ACT_SHOW_MENU, Msg.Said { what: "menu ${r}" })
             }
         }
+        v.describe_identifier("logins")
         v.on_input { move e =>
             match e.kind {
                 .RevealRow { row } => ui.Reply.Send(Msg.Row { row })

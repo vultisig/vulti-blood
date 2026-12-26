@@ -63,6 +63,9 @@ if [ "$kind" != objc ]; then
     try "an emoji counts as one unit" pkg/ui/text/edit_core.blood 'seen += if cp >= 0x10000u32 { 2u64 } else { 1u64 }' 'seen += 1u64' "$ime" "$hit"
     try "the range to replace is dropped" pkg/ui/window/core.blood 'if ev.a < 0 || ev.b < 0 { return .None }' 'if ev.a < 1000000 { return .None }' "$ime" "$hit"
     try "a composition replaces the text before it" pkg/ui/ui_ime.h '|| preedit_len > 0u' '' "$ime" "$hit"
+    try "the input method is told a secure field's text" pkg/ui/slab/field.blood 'if mk.node == node && mk.extra == MARK_SECURE { return true }' 'if mk.node == node && mk.extra == MARK_SECURE { return false }' "$ime" "$hit"
+    try "what lies under a composition is told too" pkg/ui/ui_ime.h 'field > sel_start && field <= sel_end' 'false && field <= sel_end' "$ime" "$hit"
+    try "an identifier is lost on the way" $a '                    tag = (mk.value_at, mk.value_len)' '' "$reach" "$hit"
     try "the kit's disabled button is plain text" pkg/ui/kit/button.blood '            v.describe_role(.Button)
 ' '' "$mac" "$hit"
 fi

@@ -44,6 +44,7 @@ func line(_ e: AXUIElement) -> String {
     if let t = v as? String { if !t.isEmpty { s += " value=\"\(t)\"" } } else if let n = number(v) { s += " value=\(n)" }
     if let a = number(get(e, kAXMinValueAttribute)), let b = number(get(e, kAXMaxValueAttribute)) { s += " min=\(a) max=\(b)" }
     if !text(e, kAXHelpAttribute).isEmpty { s += " help=\"\(text(e, kAXHelpAttribute))\"" }
+    if !text(e, "AXIdentifier").isEmpty { s += " id=\"\(text(e, "AXIdentifier"))\"" }
     if role == kAXRowRole, let i = number(get(e, kAXIndexAttribute)) { s += " index=\(i)" }
     if get(e, kAXSelectedAttribute) as? Bool == true { s += " selected" }
     if get(e, kAXExpandedAttribute) as? Bool == true { s += " expanded" }

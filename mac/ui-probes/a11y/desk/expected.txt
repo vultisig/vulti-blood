@@ -9,14 +9,14 @@ AXCheckBox/AXSwitch title="Bonjour" value=0 AXPress
 AXTabGroup
 AXRadioButton/AXTabButton title="Passwords" value=1 selected AXPress
 AXRadioButton/AXTabButton title="Files" value=0 AXPress
-AXSlider label="Level" value=5 min=0 max=10 AXIncrement AXDecrement
+AXSlider label="Level" value=5 min=0 max=10 id="level" AXIncrement AXDecrement
 AXScrollArea
 AXButton title="Choice 0" AXPress
 AXButton title="Choice 1" AXPress
 AXButton title="Choice 2" AXPress
 AXButton title="Choice 3" AXPress
 AXButton title="Choice 4" AXPress
-AXList
+AXList id="logins"
 AXRow/AXTableRow label="Login 0" index=0 AXPress AXShowMenu
 AXRow/AXTableRow label="Login 1" index=1 AXPress AXShowMenu
 AXRow/AXTableRow label="Login 2" index=2 AXPress AXShowMenu

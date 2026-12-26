@@ -11,6 +11,7 @@
 - (NSString *)accessibilityTitle;
 - (NSString *)accessibilityLabel;
 - (NSString *)accessibilityHelp;
+- (NSString *)accessibilityIdentifier;
 - (id)accessibilityValue;
 - (id)accessibilityMaxValue;
 - (NSInteger)accessibilityIndex;
@@ -132,7 +133,7 @@ static void fields(void) {
         {.id = 3, .parent = 2, .role = UI_A11Y_ROLE_SECURE_FIELD, .w = 100, .h = 20, PASSWORD, HUNTER},
         {.id = 4, .parent = 2, .role = UI_A11Y_ROLE_LINK, .y = 20, .w = 100, .h = 20, BANK, HELP},
         {.id = 5, .parent = 2, .role = UI_A11Y_ROLE_SLIDER, .y = 40, .w = 100, .h = 20, BANK, .range_now = 20, .range_min = 8, .range_max = 64,
-            .actions = UI_A11Y_CAN_INCREMENT | UI_A11Y_CAN_DECREMENT},
+            .actions = UI_A11Y_CAN_INCREMENT | UI_A11Y_CAN_DECREMENT, .tag_at = 32, .tag_len = 3},
         {.id = 6, .parent = 1, .role = UI_A11Y_ROLE_HEADING, .level = 2, LOGIN},
         {.id = 7, .parent = 1, .role = UI_A11Y_ROLE_TAB_LIST},
         {.id = 8, .parent = 7, .role = UI_A11Y_ROLE_GROUP},
@@ -158,6 +159,7 @@ static void fields(void) {
     CHECK(![slider accessibilityPerformPress] && ![slider accessibilityPerformShowMenu] && ![link accessibilityPerformIncrement] && asked == 2);
     CHECK(![slider isAccessibilitySelectorAllowed:@selector(accessibilityPerformPress)] && [slider isAccessibilitySelectorAllowed:@selector(accessibilityPerformIncrement)]);
     CHECK(eq([head accessibilityRole], "AXHeading") && eq([head accessibilityTitle], "Login") && [[head accessibilityValue] doubleValue] == 2);
+    CHECK(eq([slider accessibilityIdentifier], "Tab") && ![link accessibilityIdentifier]);
     CHECK([tabs accessibilityTabs].count == 2);
     NSAccessibilityElement *t1 = [tabs accessibilityTabs][0], *t2 = [tabs accessibilityTabs][1];
     CHECK([[t1 accessibilityValue] doubleValue] == 1 && [[t2 accessibilityValue] doubleValue] == 0 && [t1 accessibilityParent] == tabs);
