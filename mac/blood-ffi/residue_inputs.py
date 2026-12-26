@@ -5,7 +5,10 @@ program's output. Shares, parts and keys were made for the test.
   vb-mac-cases 1 1 <group> | residue_inputs.py <group> <file>
 
 Lines "<name> <hex>": inputs, and patterns (a comma in the name), 16 bytes of
-one form of a secret. A scalar's forms: hex, big, little, Montgomery's."""
+one form of a secret. A scalar's forms: hex, big, little, Montgomery's.
+
+The allocator writes over the first 16 bytes of a block that is freed, so of each
+form one pattern lies wholly after them (`tail`: the last 16 bytes)."""
 import hashlib, hmac, json, struct, sys
 
 P384 = (48, 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC7634D81F4372DDF581A0DB248B0A77AECEC196ACCC52973, "big")
@@ -15,6 +18,7 @@ group, lines = sys.argv[1], []
 
 
 def plain(name, b): lines.append((name, bytes(b)))
+def both(name, b): plain(name, b[8:24]); plain(name + ",tail", b[-16:])
 def raw_of(v): return bytes.fromhex(v) if isinstance(v, str) else bytes(v)
 
 
@@ -24,9 +28,9 @@ def scalar(name, value, kind):
     v = int.from_bytes(raw, ends)
     assert len(raw) == size and 0 < v < order, name
     plain(name + ",hex", (value if isinstance(value, str) else raw.hex()).encode()[-24:-8])
-    plain(name + ",big", v.to_bytes(size, "big")[8:24])
-    plain(name + ",little", v.to_bytes(size, "little")[8:24])
-    plain(name + ",montgomery", (v * 2 ** (8 * size) % order).to_bytes(size, "little")[8:24])
+    both(name + ",big", v.to_bytes(size, "big"))
+    both(name + ",little", v.to_bytes(size, "little"))
+    both(name + ",montgomery", (v * 2 ** (8 * size) % order).to_bytes(size, "little"))
 
 
 def share(name, blob):
@@ -66,13 +70,13 @@ if group == "emergency":
     plain("one", held[0]); plain("four", held[1])
     share("four", held[1])
     passphrase, key = b"nine lives of a grey cat, and a tail", hashlib.sha256(b"a picture key").digest()[:16]
-    plain("passphrase", passphrase); plain("passphrase,start", passphrase[:16]); plain("passphrase,middle", passphrase[14:30])
+    plain("passphrase", passphrase); plain("passphrase,start", passphrase[:16]); plain("passphrase,middle", passphrase[14:30]); plain("passphrase,tail", passphrase[-16:])
     plain("key", key); plain("picture,key", key)
     # As a picture carries it: a byte for each bit.
     plain("picture,bits", [key[4 + i // 8] >> 7 - i % 8 & 1 for i in range(16)])
     # What it opens with: HKDF's, and the passphrase stretched over the salt the C program draws.
     prk = hmac.new(bytes(32), key, "sha256").digest()
-    plain("picture,aead", hmac.new(prk, b"vulti/emergency/key/v2\x01", "sha256").digest()[:16])
+    aead = hmac.new(prk, b"vulti/emergency/key/v2\x01", "sha256").digest(); plain("picture,aead", aead[:16]); plain("picture,aead,tail", aead[16:]); plain("picture,prk,tail", prk[16:])
     stretched = hashlib.pbkdf2_hmac("sha256", passphrase, drawn(0, 16), 1 << 20)
     plain("stretched,start", stretched[:16]); plain("stretched,end", stretched[16:])
     plain("new,key", drawn(5, 16))
@@ -100,7 +104,7 @@ else:
     for n, t in [("part_a", one), ("part_b", two), ("sealed_part", opened[0])]:
         j = json.loads(t); scalar(n + ".x", j["x"], P384); scalar(n + ".k", j["k"], P256)
     plain("seed,start", seed[:16]); plain("seed,end", seed[16:])
-    plain("shared,big", opened[3][8:24]); plain("shared,little", opened[3][::-1][8:24])
+    both("shared,big", opened[3]); both("shared,little", opened[3][::-1])
     plain("new,seed", drawn(5, 16))
     # The nonce of a partial and of a proof: the first draw.
     scalar("nonce", drawn(0, 48), P384)

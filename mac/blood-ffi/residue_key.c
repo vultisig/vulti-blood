@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { ROOM = 1 << 20, MOST = 64 };
+enum { ROOM = 1 << 20, MOST = 128 };
 #define MASK 0x5C
 static uint8_t want[MOST][16]; static char what[MOST][40]; static int kinds;
 

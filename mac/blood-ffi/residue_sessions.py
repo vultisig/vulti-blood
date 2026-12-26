@@ -27,22 +27,27 @@ def show(kind, b):
     if (b not in seen): seen.add(b); print(kind, b.hex())
 
 
+def ends(kind, b):
+    """The middle, and the last 16 bytes: the allocator writes over the first 16 of a freed block."""
+    middle = len(b) // 2 - 8
+    show(kind, b[middle:middle + 16]); show(kind, b[-16:])
+
+
 def forms(kind, v, order):
     size = 48 if order == P else 32
-    middle = size // 2 - 8
     if order == E:
         text = "[%s]" % ",".join(map(str, v.to_bytes(32, "little")))
         show(kind + ",text", text.encode()[40:56])
     else:
         show(kind + ",text", v.to_bytes(size, "big").hex().upper().encode()[-24:-8])
-        show(kind + ",big", v.to_bytes(size, "big")[middle:middle + 16])
-    show(kind + ",little", v.to_bytes(size, "little")[middle:middle + 16])
-    show(kind + ",montgomery", (v * 2 ** (8 * size) % order).to_bytes(size, "little")[middle:middle + 16])
+        ends(kind + ",big", v.to_bytes(size, "big"))
+    ends(kind + ",little", v.to_bytes(size, "little"))
+    ends(kind + ",montgomery", (v * 2 ** (8 * size) % order).to_bytes(size, "little"))
 
 
 def scalar(kind, order):
     if order == E:
-        b = draw(64); show(kind + ",drawn", b[8:24]); v = int.from_bytes(b, "little") % E
+        b = draw(64); show(kind + ",drawn", b[8:24]); show(kind + ",drawn", b[-16:]); v = int.from_bytes(b, "little") % E
     else:
         v = int.from_bytes(draw(48 if order == P else 32), "big"); assert v < order
     forms(kind, v, order)

@@ -22,6 +22,6 @@ scalar("decoy.entry.ec", to_scalar(d, b"vulti/entry-key/v3"), P)
 scalar("decoy.retire.ec", to_scalar(d, b"vulti/retire-ec/v3"), P)
 author = hkdf(m, b"vulti/author-key/v3", 32)
 for label in ("copy", "fill"): two(label, hashlib.sha256(b"vulti/activity/" + label.encode() + b"/v1" + author).digest())
-site, name = b"a-site-no-one-visits.example", b"a member no one has met"
-plain("site,text", site[:16]); plain("site", site)
-plain("name,text", name[:16]); plain("name", name)
+site, name = b"a-site-that-no-one-visits.example", b"a member that no one has met yet"
+plain("names.site,text", site[:16]); plain("names.site,tail", site[-16:]); plain("site", site)
+plain("names.name,text", name[:16]); plain("names.name,tail", name[-16:]); plain("name", name)

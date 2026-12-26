@@ -117,7 +117,6 @@ int main(int argc, char **argv) {
     look("the shares ended; the boxes and logs alive");
     end(v); end(d); end(b); end(l); end(dl); end(l2);
     look("ended: with sites and names, which no port wipes");
-    /* The keys, passwords and codes alone: the last four patterns are those texts. */
-    kinds -= 4;
+    secrets_only();
     return look("all ended") != 0;
 }

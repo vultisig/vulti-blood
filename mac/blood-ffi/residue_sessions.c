@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { ROOM = 1 << 17, MOST = 600, DRAWS = 64, KINDS = 64 };
+enum { ROOM = 1 << 17, MOST = 1200, DRAWS = 64, KINDS = 64 };
 #define MASK 0x5C
 static uint8_t want[MOST][16]; static int kind_of[MOST], patterns, next_of[MOST], first[256];
 static char kind[KINDS][24]; static int kinds;
@@ -81,7 +81,7 @@ int main(int argc, char **argv) {
     read_plan(argv[1]);
     if (look("before anything") != 0) return 1;
     for (int i = 0; i < 48; i++) frame[i] = drawn[0][i] ^ MASK;
-    if (look("control: a draw is planted") != 1) return 1;
+    if (look("control: a draw is planted") != 2) return 1;
     wipe(frame, 48);
 
     for (int i = 1; i < 4; i++) s[i] = number(vb_mac_setup_session_new(i, (const uint8_t *)"c", 1, out, ROOM));

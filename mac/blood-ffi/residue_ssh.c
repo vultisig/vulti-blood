@@ -14,7 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { ROOM = 1 << 16, MOST = 96, CLOSED = -3 };
+enum { ROOM = 1 << 16, MOST = 192, CLOSED = -3 };
 #define MASK 0x5C
 #define MUST(x) do { if (!(x)) { printf("line %d: not as it must be\n", __LINE__); exit(1); } } while (0)
 static uint8_t want[MOST][16]; static char what[MOST][40]; static int kinds;

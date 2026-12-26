@@ -39,13 +39,15 @@ def point384(b):
 
 
 def plain(name, b): print(name, bytes(b).hex())
+# The allocator writes over the first 16 bytes of a freed block: `tail` lies wholly after them.
+def pair(name, b): plain(name, b[8:24]); plain(name + ",tail", b[-16:])
 def secret(name, b):
     plain(name + ",start", b[:16])
     if len(b) >= 32: plain(name + ",end", b[-16:])
 def scalar(name, v, order, size):
-    plain(name + ",big", v.to_bytes(size, "big")[8:24])
-    plain(name + ",little", v.to_bytes(size, "little")[8:24])
-    plain(name + ",montgomery", (v * 2 ** (8 * size) % order).to_bytes(size, "little")[8:24])
+    pair(name + ",big", v.to_bytes(size, "big"))
+    pair(name + ",little", v.to_bytes(size, "little"))
+    pair(name + ",montgomery", (v * 2 ** (8 * size) % order).to_bytes(size, "little"))
 
 
 def mac(k, m): return hmac.new(k, m, "sha256").digest()
@@ -87,7 +89,7 @@ m = fsign[2][:32]
 resp, fin = fbegin[1][0], comp[1][0]
 if len(fsign[2]) != 64: raise SystemExit("other draws")
 scalar("ephemeral.a", int.from_bytes(eph_a, "big"), N3, 48); scalar("ephemeral.b", int.from_bytes(eph_b, "big"), N3, 48)
-plain("qr.secret,raw", qrs); plain("qr.secret,hex", qrs.hex().upper()[:16].encode())
+plain("qr.secret,raw", qrs); secret("qr.secret,hex", qrs.hex().upper().encode())
 secret("kem.seed", kem); secret("kem.m", m)
 secret("seed.a", fsign[1][0]); secret("seed.b", rsign[1][1])
 secret("rnd.a", fsign[2][32:]); secret("rnd.b", rsign[2][-32:])
@@ -111,8 +113,8 @@ text = lambda s: struct.pack("<I", len(s)) + s
 d = int.from_bytes(hashlib.sha256(b"a device").digest(), "big")
 own = mul(d, G2, P2); own = b"\4" + own[0].to_bytes(32, "big") + own[1].to_bytes(32, "big")
 r1, r2 = (hashlib.sha256(s).digest() for s in (b"first", b"second"))
-password, notes, code, passkey = b"a password that no one has, made up", b"notes that say \xe2\x80\x9cnothing\xe2\x80\x9d", b"JBSWY3DPEHPK3PXPJBSWY3DP", hashlib.sha256(b"a passkey").digest()
-number, site, user = b"4111 1111 1111 1111 made up", b"a-site-nobody-has.example", b"somebody-made-up@example"
+password, notes, code, passkey = b"a password that no one has, made up", b"notes that say \xe2\x80\x9cnothing\xe2\x80\x9d, twice", b"JBSWY3DPEHPK3PXPKRSXG5CTMVRXEZLUKN2HE2LO", hashlib.sha256(b"a passkey").digest()
+number, site, user = b"4111 1111 1111 1111 made up by us", b"a-site-that-nobody-has-yet.example", b"somebody-made-up@nowhere.example"
 zero = lambda n: bytes(n)
 def login(password, notes, extra):
     e = text(b"e1") + text(b"bank.com") + text(b"me") + text(password) + text(notes) + b"\1" + zero(17) + b"\0"
@@ -120,11 +122,11 @@ def login(password, notes, extra):
     else: e += b"\0\0\0" + zero(4) + b"\1" + text(b"card") + text(b"t") + struct.pack("<I", 1) + text(b"number") + text(number) + text(b"")
     return e + b"\0\0" + zero(8) + b"\0\0" + zero(4) + text(b"") + text(b"") + zero(4) + b"\0"
 plain("package", text(b"0123456789abcdef") + struct.pack("<QI", 7, 2) + login(password, notes, True) + login(b"", b"", False) + struct.pack("<I", 1) + text(b"e1"))
-plain("note", text(site) + text(user) + text(b"add") + struct.pack("<Q", 5) + text(b"a phone made up, its name"))
+plain("note", text(site) + text(user) + text(b"add") + struct.pack("<Q", 5) + text(b"a phone made up, and this its name"))
 plain("own", own); plain("r1", r1); plain("r2", r2)
 for name, r in (("x1", r1), ("x2", r2)):
     v = mul(d * int.from_bytes(r, "big"), G2, P2)[0].to_bytes(32, "big"); plain(name, v); secret("sealed." + name, v)
 scalar("sealed.r1", int.from_bytes(r1, "big"), N2, 32); scalar("sealed.r2", int.from_bytes(r2, "big"), N2, 32)
-for name, b in (("password", password), ("notes", notes), ("code", code), ("card", number), ("passkey", passkey), ("site", site), ("user", user), ("by", b"a phone made up, its name")): secret(name, b)
-plain("passkey,hex", passkey.hex()[:16].encode())
+for name, b in (("password", password), ("notes", notes), ("code", code), ("card", number), ("passkey", passkey), ("site", site), ("user", user), ("by", b"a phone made up, and this its name")): secret(name, b)
+secret("passkey,hex", passkey.hex().encode())
 plain("password", password); plain("message", b"a message between the two devices"); secret("message", b"a message between the two devices")

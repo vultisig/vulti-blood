@@ -25,7 +25,7 @@ unlocked_vault_resolve|mac/reconcile.blood|s/^    if !i.done() { return NONE }$/
 unlocked_vault_mirror|mac/reconcile.blood|s/for pass in 0..4u64/for pass in 0..1u64/
 unlocked_vault_mirror|mac/reconcile.blood|s/ || (had != new \&\& behind.ahead(had, now))//
 unlocked_vault_mirror|mac/reconcile.blood|s/ \&\& o.password_history.is_empty()//
-unlocked_vault_mirror|mac/reconcile.blood|s/let _ = i.fields.remove("photos")//
+vault_log_to_bytes|mac/reconcile.blood|s/let _ = i.fields.remove("photos")//
 unlocked_vault_mirror|mac/reconcile.blood|s/ || mac.sharing.status_device(id).is_some()//
 unlocked_vault_mirror|mac/reconcile.blood|s/ || device_of(w.id).is_some() { continue }/ { continue }/
 vault_log_to_bytes|mac/reconcile.blood|s/if !mac.wire.is_owner_marker(t) {/if true {/

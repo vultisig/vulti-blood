@@ -116,7 +116,16 @@ fn wrong_passphrase(passphrase: str, vault_name: str) -> Option<str> {
     let same = match normal(passphrase) {
         .Some(mine) => {
             let a = mine
-            let eq = match name { .Some(b) => std.bytes.eq(a, b), .None => false }
+            // The name too: when they are equal, it is the passphrase.
+            let eq = match name {
+                .Some(n) => {
+                    let b = n
+                    let same = std.bytes.eq(a, b)
+                    std.text.zeroize(mut b)
+                    same
+                },
+                .None => false,
+            }
             std.text.zeroize(mut a)
             eq
         },

@@ -14,14 +14,16 @@ K = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 
 def drawn(c, n): return bytes(((256 * c + j + 1) * 0x9E3779B1 & 0xFFFFFFFF) >> 23 & 255 for j in range(n))
 def plain(name, b): print(name, bytes(b).hex())
+# The allocator writes over the first 16 bytes of a freed block: `tail` lies wholly after them.
+def pair(name, b): plain(name, b[8:24]); plain(name + ",tail", b[-16:])
 
 
 def scalar(name, v, order):
     size = 48 if order == P else 32
     plain(name + ",hex", v.to_bytes(size, "big").hex().upper().encode()[-24:-8])
-    plain(name + ",big", v.to_bytes(size, "big")[8:24])
-    plain(name + ",little", v.to_bytes(size, "little")[8:24])
-    plain(name + ",montgomery", (v * 2 ** (8 * size) % order).to_bytes(size, "little")[8:24])
+    pair(name + ",big", v.to_bytes(size, "big"))
+    pair(name + ",little", v.to_bytes(size, "little"))
+    pair(name + ",montgomery", (v * 2 ** (8 * size) % order).to_bytes(size, "little"))
 
 
 def number(c, order):
@@ -58,7 +60,8 @@ for name, label, n in (("author", "author-key", 32), ("codes", "code-piece-key",
 scalar("entry.ec", to_scalar(m, b"vulti/entry-key/v3"), P)
 scalar("retire.ec", to_scalar(m, b"vulti/retire-ec/v3"), P)
 password = b"a password that no one has, made up"
-plain("password,start", password[:16]); plain("password", password)
-code = base64.b32encode(hashlib.sha256(b"a code").digest()[:20])
-plain("code", code); plain("code,text", code[8:24]); plain("code,bytes", base64.b32decode(code)[2:18])
-plain("passphrase,start", b"nine lives of a grey cat"[:16]); plain("passphrase", b"nine lives of a grey cat")
+plain("password,start", password[:16]); plain("password,end", password[-16:]); plain("password", password)
+code = base64.b32encode(hashlib.sha512(b"a code").digest()[:35])
+plain("code", code); pair("code,text", code); pair("code,bytes", base64.b32decode(code))
+passphrase = b"nine lives of a grey cat, and a tail"
+plain("passphrase,start", passphrase[:16]); plain("passphrase,end", passphrase[-16:]); plain("passphrase", passphrase)

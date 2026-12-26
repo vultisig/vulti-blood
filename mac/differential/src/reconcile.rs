@@ -420,13 +420,15 @@ fn answer_some(r: &mut Rng, v: &V, on: On, ties: &mut Ties, l: (u8, &VaultLog), 
         let record = if r.chance(30) { "none".into() } else { p.record.clone() };
         let read = v.ties(l.1);
         if matches!(&how, SaveResolution::Update { entry_id } if read.contains(entry_id)) { continue; }
-        *ties = read;
+        ties.extend(read);
         resolve(on, l, &record, how, now + 1);
     }
 }
 
 /// Sessions of one vault as two devices have them, each with its own log; what they write meets.
 fn meetings(r: &mut Rng, v: &V, stranger: &V, scale: u64) {
+    // What the session of all rounds has read twice with one date: the Rust seals after either (`cached_version`).
+    let mut kept = Ties::new();
     for n in 0..260 * scale {
         if n % 40 == 0 { eprintln!("round {n}"); }
         let u2 = v.session(60);
@@ -434,7 +436,7 @@ fn meetings(r: &mut Rng, v: &V, stranger: &V, scale: u64) {
         let logs: Vec<Arc<VaultLog>> = (0..2).map(|i| { case("vault_log_new", &[], &[], makes(61 + i)); VaultLog::new() }).collect();
         let l = [(61, &*logs[0]), (62, &*logs[1])];
         let mut known: Vec<E> = Vec::new();
-        let mut ties = [Ties::new(), Ties::new()];
+        let mut ties = [std::mem::take(&mut kept), Ties::new()];
         for _ in 0..1 + r.below(3) {
             let i = r.below(2) as usize;
             write_some(r, v, &on, &ties, stranger, l[i], &mut known);
@@ -446,6 +448,8 @@ fn meetings(r: &mut Rng, v: &V, stranger: &V, scale: u64) {
             let Ok(c) = reconcile(who, l[i], now) else {
                 // The same again: whether it fails for good.
                 let _ = reconcile(who, l[i], now.wrapping_add(1));
+                // What it had read of other logs is still there beside this one's.
+                ties[w].extend(v.ids(l[i].1));
                 break;
             };
             known.extend(c.entries.iter().map(|e| e.clone().into()));
@@ -453,14 +457,17 @@ fn meetings(r: &mut Rng, v: &V, stranger: &V, scale: u64) {
             // Nothing new: the list is the same one. Then one of the two devices takes what the other has.
             if !steady_reconcile(v, l[i].1, now) { break; }
             ties[w] = v.ties(l[i].1);
-            if let Ok(again) = reconcile(who, l[i], now) { seen(format!("the list is the same: {}", again.list == c.list)); }
+            match reconcile(who, l[i], now) {
+                Ok(again) => seen(format!("the list is the same: {}", again.list == c.list)),
+                Err(_) => ties[w].extend(v.ids(l[i].1)),
+            }
             if r.chance(2) {
                 let d = l[i].1.delta_for(l[1 - i].1.summary().unwrap()).unwrap();
                 let got = l[1 - i].1.apply(&v.v, d.clone()).unwrap();
                 changes("vault_log_apply", &[&d], &[object(l[1 - i].0), object(v.at)], Some(F::default().u8(0).u32(got.records_added).u32(got.records_retired).0));
                 if !steady_reconcile(v, l[1 - i].1, now) { break; }
                 ties[1 - i] = v.ties(l[1 - i].1);
-                let _ = reconcile(on[1 - i], l[1 - i], now);
+                if reconcile(on[1 - i], l[1 - i], now).is_err() { ties[1 - i].extend(v.ids(l[1 - i].1)); }
             }
             // A device's own record after a sync, as an app writes it: past the one that was read.
             if r.chance(2) {
@@ -471,9 +478,10 @@ fn meetings(r: &mut Rng, v: &V, stranger: &V, scale: u64) {
                 if let Ok(s) = sealed(who, &e) { add(l[i].0, l[i].1, &s); }
                 if !steady_reconcile(v, l[i].1, now) { break; }
                 ties[w] = v.ties(l[i].1);
-                let _ = reconcile(who, l[i], now);
+                if reconcile(who, l[i], now).is_err() { ties[w].extend(v.ids(l[i].1)); }
             }
         }
+        [kept, _] = ties;
         for at in 60..63 { ends(at); }
     }
 }
@@ -668,6 +676,36 @@ fn records_together(r: &mut Rng, v: &V) {
     }
 }
 
+/// Once, in every seed: a record of uses whose pairs are not pairs, and an item with photos to mirror.
+/// Found now and then by the drawn ones, so a broken copy could pass.
+fn exact(v: &V) {
+    let u = v.session(65);
+    let on = On { u: (65, &u), v: (v.at, &v.v) };
+    let at = B + 9;
+    for uses in ["[[\"one\",AT]]", "[[\"one\",AT,7]]", "[[\"one\"]]", "[[]]", "[[\"one\",AT],[\"one\",AT,7]]", "[[\"one\",AT],[]]"] {
+        case("vault_log_new", &[], &[], makes(63));
+        let l = VaultLog::new();
+        l.add(v.written(&E { id: "one".into(), host: "bank.com".into(), username: "al".into(), password: "p".into(), updated_at: B, ..E::default() }));
+        l.add(v.written(&E { id: "vulti-recent-1".into(), notes: uses.replace("AT", &at.to_string()), updated_at: B, ..E::default() }));
+        log_of(63, &json(&l)).unwrap();
+        let _ = reconcile(on, (63, &l), B + 20);
+        ends(63);
+    }
+    for photos in [None, Some("a,b")] {
+        let mut fields: std::collections::BTreeMap<String, String> = [("text".to_string(), "t".to_string())].into();
+        if let Some(p) = photos { fields.insert("photos".into(), p.into()); }
+        let item = CoreItem { kind: "note".into(), title: "t".into(), fields, folder: String::new() };
+        let e = E { id: "photo".into(), updated_at: B, item: Some(item), ..E::default() };
+        case("vault_log_new", &[], &[], makes(63));
+        let l = VaultLog::new();
+        let wanted: Vec<Entry> = vec![e.into()];
+        assert!(steady_mirror(v, &l, &wanted, B));
+        let _ = mirror(on, (63, &l), &wanted, B);
+        ends(63);
+    }
+    ends(65);
+}
+
 /// Once: thousands of entries, and many devices' rival records, saves for one login, deletions and early copies.
 fn large(r: &mut Rng, v: &V) {
     let u = v.session(70);
@@ -717,6 +755,7 @@ pub fn cases(r: &mut Rng, scale: u64) {
     meetings(r, &v, &stranger, scale);
     mirrors(r, &v, scale);
     many_batches(r, &v, &stranger);
+    exact(&v);
     large(r, &v);
     records_together(r, &v);
     for at in 20..24 { ends(at); }

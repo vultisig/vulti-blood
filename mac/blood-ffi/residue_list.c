@@ -75,7 +75,8 @@ int main(int argc, char **argv) {
     ask(ix, "ask0", 0); look("asked, a search that finds nothing");
     ask(ix, "ask2", 0); look("asked, a search that finds logins");
     questions(ix); look("asked everything");
-    end(ix); look("all ended");
+    end(ix); look("ended: with sites and names");
+    secrets_only(); look("all ended");
     In e = in("cut"); if (vb_mac_entry_index_new(A(e), none, 4, out, ROOM) != -1) return 1;
     done(); look("all ended, a frame refused");
 #ifdef HOLD

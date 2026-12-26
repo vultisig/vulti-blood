@@ -108,6 +108,16 @@ impl V {
         last.into_iter().filter(|(_, x)| x.1 > 1).map(|(id, _)| id).collect()
     }
 
+    /// The ids of all authenticated records.
+    pub fn ids(&self, l: &VaultLog) -> std::collections::BTreeSet<String> {
+        let all: serde_json::Value = serde_json::from_slice(&json(l)).unwrap();
+        all["records"].as_object().unwrap().values().filter_map(|s| {
+            let s = s.as_str()?;
+            let b = (0..s.len() / 2).map(|i| u8::from_str_radix(s.get(2 * i..2 * i + 2)?, 16).ok()).collect::<Option<Vec<u8>>>()?;
+            match self.core.open_record(&b) { Ok((e, true)) => Some(e.id.clone()), _ => None }
+        }).collect()
+    }
+
     /// A record of `body`, `authored` as an unlocked session writes it.
     pub fn record(&self, body: &str, authored: bool) -> Vec<u8> {
         let tag: Option<String> = authored.then(|| hmac(&self.author, body.as_bytes()).iter().map(|b| format!("{b:02x}")).collect());

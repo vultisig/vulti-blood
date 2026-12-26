@@ -13,11 +13,13 @@ def drawn(c, n): return bytes(((256 * c + j + 1) * 0x9E3779B1 & 0xFFFFFFFF) >> 2
 def plain(name, b): print(name, bytes(b).hex())
 def both(name, b): plain(name + ",start", b[:16]); plain(name + ",end", b[-16:])
 def mac(k, *d): return hmac.new(k, b"".join(d), "sha256").digest()
+# The allocator writes over the first 16 bytes of a freed block: `tail` lies wholly after them.
+def pair(name, b): plain(name, b[8:24]); plain(name + ",tail", b[-16:])
 def key(z, info): return mac(mac(bytes(32), z), info, b"\1")
 
 
 def scalar(name, v):
-    for how, b in (("big", v.to_bytes(32, "big")), ("little", v.to_bytes(32, "little")), ("montgomery", (v * 2 ** 256 % N).to_bytes(32, "little"))): plain(f"{name},{how}", b[8:24])
+    for how, b in (("big", v.to_bytes(32, "big")), ("little", v.to_bytes(32, "little")), ("montgomery", (v * 2 ** 256 % N).to_bytes(32, "little"))): pair(f"{name},{how}", b)
 
 
 def hchacha(k, n):
@@ -47,8 +49,8 @@ def entry(i, host, password="", notes="", code=None, pk=None, item=None):
 
 z = [hashlib.sha256(b"an answer %d" % i).digest() for i in range(4)]
 password, newer, notes = "a password that no one has, made up", "another password, that one put in later", "where the spare key lies: under the third stone"
-code = base64.b32encode(hashlib.sha256(b"a code").digest()[:20]).decode()
-number, state = "4111 2222 3333 4444 5555 6666", b"the state of a vault: " + hashlib.sha256(b"state").hexdigest().encode() * 3
+code = base64.b32encode(hashlib.sha512(b"a code").digest()[:35]).decode()
+number, state = "4111 2222 3333 4444 5555 6666 7777", b"the state of a vault: " + hashlib.sha256(b"state").hexdigest().encode() * 3
 pk = hashlib.sha256(b"a passkey").digest()
 note, wifi = ("note", "Taxes", []), ("card", "Visa", [("number", number)])
 entries = [entry("e1", "bank.com", password, notes, code), entry("e2", "example.com", pk=passkey("example.com", pk)), entry("e3", "", item=note, notes=notes), entry("e4", "", item=wifi)]
@@ -63,22 +65,22 @@ plain("wrong1", u32(1) + b(answers[5]) + b"\0")
 plain("exampleanswer", u32(1) + b(answers[1]) + b"\0")
 plain("state", state)
 
-both("password", password.encode()); both("newer", newer.encode()); both("notes", notes.encode()); both("state", state); plain("card,number", number.encode()[:16])
+both("password", password.encode()); both("newer", newer.encode()); both("notes", notes.encode()); both("state", state); both("card,number", number.encode())
 # Texts of 23 bytes or fewer lie in the value itself, not in a block of their own: what is moved about leaves them.
 short = ["one short passwd 1", "two short passwd 2", "3 short passwd new", "9111 2222 3333 4444"]
 plain("shortentries", u32(3) + entry("e1", "bank.com", short[0]) + entry("e2", "bank.com", short[1]).replace(b("ann"), b("bob"), 1) + entry("e4", "", item=("card", "Visa", [("number", short[3])])))
 plain("shortlogin", b("eve") + b(short[2]) + b"\0" + b("") + b"\0\0" + b(""))
 for i, x in enumerate(short): plain(("short,first", "short,second", "short,new", "short,card")[i], x.encode()[:16])
-plain("code,text", code.encode()[8:24]); plain("code,bytes", base64.b32decode(code)[2:18]); plain("code,hex", base64.b32decode(code).hex().encode()[:16])
-both("passkey", pk); plain("passkey,hex", pk.hex().encode()[8:24]); scalar("passkey.d", int.from_bytes(pk, "big") % N)
+pair("code,text", code.encode()); pair("code,bytes", base64.b32decode(code)); both("code,hex", base64.b32decode(code).hex().encode())
+both("passkey", pk); pair("passkey,hex", pk.hex().encode()); scalar("passkey.d", int.from_bytes(pk, "big") % N)
 for i, x in enumerate(answers):
-    both(f"z{i}", x); plain(f"z{i}.prk,start", mac(bytes(32), x)[:16]); plain(f"z{i}.name,start", key(x, b"vulti/quick/key/v1")[:16])
-plain("z0.host,start", key(z[0], b"vulti/quick/host-key/v2:bank.com")[:16]); plain("z1.host,start", key(z[1], b"vulti/quick/host-key/v2:example.com")[:16])
+    both(f"z{i}", x); both(f"z{i}.prk", mac(bytes(32), x)); both(f"z{i}.name", key(x, b"vulti/quick/key/v1"))
+both("z0.host", key(z[0], b"vulti/quick/host-key/v2:bank.com")); both("z1.host", key(z[1], b"vulti/quick/host-key/v2:example.com"))
 slot = key(z[0], b"vulti/vault-slot/key/v1")
-both("slot", slot); plain("slot.sub,start", hchacha(slot, drawn(100, 16))[:16])
+both("slot", slot); both("slot.sub", hchacha(slot, drawn(100, 16)))
 # What stands for the answers that are not there yet, and the keys of it: the first draw. Also a new passkey's key.
 other = drawn(0, 32)
-both("drawn", other); plain("drawn.prk,start", mac(bytes(32), other)[:16]); plain("drawn.name,start", key(other, b"vulti/quick/key/v1")[:16]); plain("drawn.host,start", key(other, b"vulti/quick/host-key/v2:bank.com")[:16])
+both("drawn", other); both("drawn.prk", mac(bytes(32), other)); both("drawn.name", key(other, b"vulti/quick/key/v1")); both("drawn.host", key(other, b"vulti/quick/host-key/v2:bank.com"))
 scalar("drawn.d", int.from_bytes(other, "big") % N)
 # The nonce of the signature that passkey_assert makes: RFC 6979.
 msg = hashlib.sha256(hashlib.sha256(b"example.com").digest() + b"\x1d" + bytes(4) + bytes([7]) * 32).digest()
@@ -89,4 +91,4 @@ V = mac(K, V); scalar("sign.k", int.from_bytes(V, "big"))
 # The vault whose session seals the memo (residue_opening.py): its m, and the key a memo is sealed under.
 m = drawn(20, 32)
 prk = mac(bytes(32), m); author = mac(prk, b"vulti/author-key/v3", b"\1")
-plain("memo.key,start", hashlib.sha256(b"vulti/local/v1/quick-key-memo" + author).digest()[:16])
+both("memo.key", hashlib.sha256(b"vulti/local/v1/quick-key-memo" + author).digest())

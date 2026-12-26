@@ -36,18 +36,20 @@ nonce = lambda which, half: int.from_bytes(sha512(b"FROST-ED25519-SHA512-v1", b"
 
 scalars = {"root": root, "key share": moved, **{f"nonces of {w}": nonce(w, 0) for w in (1, 2, 3, 4)}, **{f"2nd nonce of {w}": nonce(w, 1) for w in (1, 2, 3, 4)}}
 lines = []
+# The middle, and the last 16 bytes: the allocator writes over the first 16 of a freed block.
+pair = lambda name, b: [(name, b[8:24]), (name + ",tail", b[-16:])]
 for name, v in scalars.items():
     name = name.replace(" ", "_")
-    lines += [(f"{name},little", v.to_bytes(32, "little")[8:24]), (f"{name},big", v.to_bytes(32, "big")[8:24]),
-              (f"{name},montgomery", (v * 2**256 % L).to_bytes(32, "little")[8:24]), (f"{name},hex", v.to_bytes(32, "little").hex()[16:32].encode())]
+    lines += [*pair(f"{name},little", v.to_bytes(32, "little")), *pair(f"{name},big", v.to_bytes(32, "big")),
+              *pair(f"{name},montgomery", (v * 2**256 % L).to_bytes(32, "little")), (f"{name},hex", v.to_bytes(32, "little").hex()[16:32].encode())]
 lines.append(("root,json", ",".join(map(str, one["secret"][8:20]))[:16].encode()))
-for w in (1, 2, 3, 4): lines += [(f"drawn_for_{w}", drawn(w, 64)[8:24]), (f"drawn_for_{w}(b)", drawn(w, 64)[40:56])]
+for w in (1, 2, 3, 4): lines += [*pair(f"drawn_for_{w}", drawn(w, 64)[:32]), (f"drawn_for_{w}(b)", drawn(w, 64)[40:56])]
 
 # The device's key is made up; what is sealed to it is sealed with draw 9.
 own = ec.derive_private_key(int.from_bytes(b"made up device key, not a secret", "big"), ec.SECP256R1())
 e = ec.derive_private_key(int.from_bytes(drawn(9, 32), "big"), ec.SECP256R1())
 x = own.exchange(ec.ECDH(), e.public_key())
-lines += [("shared", x[8:24]), ("shared,limbs", x[::-1][8:24])]
+lines += pair("shared", x) + pair("shared,limbs", x[::-1])
 (out / "patterns").write_text("".join(f"{n} {b.hex()}\n" for n, b in lines))
 (out / "one.json").write_bytes(blobs[1]); (out / "two.json").write_bytes(blobs[2]); (out / "shared").write_bytes(x)
 (out / "own").write_bytes(own.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint))

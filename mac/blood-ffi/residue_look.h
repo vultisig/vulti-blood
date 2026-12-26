@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { ROOM = 1 << 16, MOST = 96, BLOBS = 24, MASK = 0x5C };
+enum { ROOM = 1 << 16, MOST = 256, BLOBS = 24, MASK = 0x5C };
 static uint8_t want[MOST][16]; static char what[MOST][32]; static int kinds;
 static struct { char name[24]; uint8_t *p; size_t n; } blobs[BLOBS]; static int blob_count;
 static uint8_t out[ROOM];
@@ -25,8 +25,9 @@ static void load(const char *path) {
     setvbuf(f, NULL, _IONBF, 0);
     while (fscanf(f, "%31s", name) == 1) {
         int is = strchr(name, ',') != NULL; size_t n = 0; uint8_t *to = is ? want[kinds] : calloc(1, ROOM);
+        if (kinds == MOST || blob_count == BLOBS) { puts("too many patterns"); exit(2); }
         fgetc(f);
-        for (int a; (a = hex1(f)) >= 0; n++) to[n] = (uint8_t)((a << 4 | hex1(f)) ^ MASK);
+        for (int a; (a = hex1(f)) >= 0; n++) { if (is && n > 15) exit(2); to[n] = (uint8_t)((a << 4 | hex1(f)) ^ MASK); }
         if (is) { if (n != 16) exit(2); strcpy(what[kinds++], name); }
         else { strcpy(blobs[blob_count].name, name); blobs[blob_count].p = to; blobs[blob_count++].n = n; }
     }
@@ -50,7 +51,7 @@ static int look(const char *when) {
     static char line[512]; int heap[MOST] = {0}, stack[MOST] = {0}, all = 0;
     volatile int here; FILE *f = fopen("/proc/self/maps", "r");
     /* Which bytes a pattern starts with: most places are passed over by that alone. */
-    static uint8_t starts[256]; for (int k = 0; k < kinds; k++) starts[want[k][0] ^ MASK] = 1;
+    static uint8_t starts[256]; memset(starts, 0, sizeof starts); for (int k = 0; k < kinds; k++) starts[want[k][0] ^ MASK] = 1;
     while (fgets(line, sizeof line, f)) {
         unsigned long a, b; char perm[8];
         if (sscanf(line, "%lx-%lx %7s", &a, &b, perm) != 3 || perm[0] != 'r' || perm[1] != 'w' || strstr(line, "[v")) continue;
@@ -65,6 +66,15 @@ static int look(const char *when) {
     for (int k = 0; k < kinds; k++) if (heap[k] || stack[k]) { printf(" [%s: %d off, %d on]", what[k], heap[k], stack[k]); all += heap[k] + stack[k]; }
     puts(all ? "" : " nothing");
     return all;
+}
+
+/* No longer looks for the patterns whose name starts with `names.`: sites, usernames, ids and labels, which are
+ * private though no key, and which the port of the entry does not wipe (reports/mac/status.md). */
+__attribute__((unused)) static void secrets_only(void) {
+    int n = 0;
+    for (int k = 0; k < kinds; k++) if (strncmp(what[k], "names.", 6)) { memmove(want[n], want[k], 16); memmove(what[n++], what[k], 32); }
+    if (n == kinds) { puts("no names among the patterns"); exit(2); }
+    kinds = n;
 }
 
 /* The number of a new object; the inputs are done with. */

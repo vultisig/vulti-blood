@@ -81,10 +81,16 @@ Two counts: UniFFI's file has **333** calls, and `binding.py` counts those: **30
 The other two exports are `interfaceVersion` and `objectEnd`.
 
 **The whole again on one library of all exports, at `19439e48`** (the ports with `twin()` and `own()`, `df054160`; own back end sha256 `5ed0702c036c695b`, clang `e82e52c123138a0a`): 24 parts, two seeds, both back ends: 7,109,670 cases, 1,409,898 damaged arguments, 0 wrong, 0 traps. The memory search over it: nothing left behind, both back ends, a short password that 150 logins have included.
+Seed 7 of `reconcile` gave 1 wrong `sealEntry` on that library: two versions of an entry with one date, where the Rust takes whichever its hash map gives last. The case program leaves such out, but forgot them from round to round; mended, seeds 1 to 8 give 0 wrong (own; 1, 2 and 7 on clang too). All 233 broken copies are caught.
 
 ## Secrets
 Objects are `std.hot` handles (decision 22): Swift has a number. `mac/blood-ffi/residue.sh` looks through the whole memory of the process for known secrets after each kind of call, each refusal and each end, on both back ends:
 **nothing is left off the stack or on it once the objects are ended.** To run after every change: a new value can carry off what lies on the stack, and in one build a leak showed that another did not have.
+
+**The search was blind to part of it, and is mended.** The allocator writes over the first 16 bytes of a block that is freed, and many patterns lay in those: with the wiping of entries taken out, the list's search found 1 of 10 texts, now all 10. Every value of 32 bytes or more has a pattern of its last 16 bytes now. What came to light:
+- **Mended:** a passphrase refused because it is the vault's name was left in freed memory, as the name (`emergency.blood`; emergency's cases again, three seeds, both back ends: 361,246, 0 wrong).
+- **Open, names and no secrets:** ids, sites, usernames, labels, second factors' addresses and files' names stay in freed memory after an index or a session ends. The Rust's `Entry::zeroize` overwrites every text; `Entry.wipe` of `blood/vault` only passwords, notes, keys, items. Earlier reports said "nothing left" of the list: that was wrong for these.
+- **Not seen by any search:** a secret of 16 bytes alone in a freed block, and what is left of one of 17 to 31.
 
 **Short passwords after a lock: mended.** Texts of up to 23 bytes were left in freed memory by lists that grew; each secret text has a block of its own now (`../crypto/short-texts.md`), here too.
 
