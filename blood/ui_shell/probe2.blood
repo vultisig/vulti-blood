@@ -1,0 +1,258 @@
+/// The probes of the screens' second needs (reports/handoff/mac/ui/shell.md, section 9): files, pictures, words, other programs, the
+/// reminder, the list for AutoFill, and macOS's own windows through `jobs`.
+namespace ui_shell
+
+extern service Look {
+    priv fn instance(c: objc.ObjcClass, s: objc.ObjcSel) -> Option<std.ffi.Ptr<u8>> = "class_getInstanceMethod"
+    priv fn class(c: objc.ObjcClass, s: objc.ObjcSel) -> Option<std.ffi.Ptr<u8>> = "class_getClassMethod"
+    @objc_class("NSApplication") priv fn app_class() -> objc.ObjcClass
+    @objc_class("NSWindow") priv fn window_class() -> objc.ObjcClass
+    @objc_class("NSDate") priv fn date_class() -> objc.ObjcClass
+    @objc("alloc") priv fn alloc(c: objc.ObjcClass) -> ui_shell.cf.Ref
+    @objc("sharedApplication") priv fn app(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("setActivationPolicy:") priv fn policy(a: ui_shell.cf.Ref, how: i64) -> bool
+    @objc("finishLaunching") priv fn launched(a: ui_shell.cf.Ref)
+    @objc("activateIgnoringOtherApps:") priv fn front(a: ui_shell.cf.Ref, yes: bool)
+    @objc("initWithContentRect:styleMask:backing:defer:") priv fn window(o: ui_shell.cf.Ref, move r: objc.CgRect, style: u64, backing: u64, later: bool) -> Option<ui_shell.cf.Own>
+    @objc("setReleasedWhenClosed:") priv fn goes(w: ui_shell.cf.Ref, yes: bool)
+    @objc("makeKeyAndOrderFront:") priv fn show(w: ui_shell.cf.Ref, from_: Option<ui_shell.cf.Ref>)
+    @objc("dateWithTimeIntervalSinceNow:") priv fn soon(c: objc.ObjcClass, s: f64) -> Option<ui_shell.cf.Ref>
+    @objc("nextEventMatchingMask:untilDate:inMode:dequeue:") priv fn event(a: ui_shell.cf.Ref, mask: u64, until: Option<ui_shell.cf.Ref>, mode: ui_shell.cf.Ref, take: bool) -> Option<ui_shell.cf.Ref>
+    @objc("sendEvent:") priv fn send(a: ui_shell.cf.Ref, e: ui_shell.cf.Ref)
+}
+
+fn apple() needs { std.sys.Stdio, Look, objc.Runtime } {
+    let all = true
+    for (class, method, own) in ui_shell.named.ASKED {
+        let there = match objc.Runtime.get_class(class) {
+            .Some(c) => if own { Look.class(c, objc.Runtime.sel_register(method)) is .Some(_) } else { Look.instance(c, objc.Runtime.sel_register(method)) is .Some(_) }
+            .None => false
+        }
+        if !there { all = false; std.sys.Stdio.eprintln("missing: ${class.to_str() ?? "?"} ${method.to_str() ?? "?"}") }
+    }
+    say("all ${ui_shell.named.ASKED.len()} methods are on this Mac", all)
+}
+
+/// What a job answers, without what is in it.
+fn told(a: ui_shell.jobs.Answer) -> str {
+    match a {
+        .Yes => "yes", .No => "no", .Unknown => "unknown", .Cancelled => "cancelled", .Failed => "failed", .TooLarge { path: _ } => "too large", .Saved { path: _ } => "saved"
+        .File { path: _, bytes } => "a file of ${bytes.len()} bytes", .Folder { path: _, bookmark } => "a folder, kept in ${bookmark.len()} bytes", .Text { text: _ } => "a text", .Bytes { bytes } => "${bytes.len()} bytes"
+        .Pixels { pixels } => "${pixels.width} x ${pixels.height} pixels", .Read { read } => "${read.lines.len()} lines, barcode: ${if read.barcode is .Some(_) { "yes" } else { "no" }}"
+        .Photos { photos } => "${photos.files.len()} photos, ${photos.missed} not read", .Allowed { grant: _ } => "allowed"
+    }
+}
+
+/// As the screens would do it in a task of Blood's: nothing here needs more than `jobs` does.
+fn in_a_task(move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer needs { std.tasks.Tasks, ui_shell.jobs.Entry, ui_shell.wait.Dispatch } {
+    match ui_shell.jobs.start(move job) {
+        .Some(t) => scope { let k: std.tasks.Task<ui_shell.jobs.Answer, std.tasks.NoError> = fork { t.wait() }; k.join_ok() }
+        .None => .Failed
+    }
+}
+
+/// Jobs that all end in No, for their file and folder are nowhere: that each answer comes, once, by both ways of asking.
+fn many_jobs() needs { std.sys.Stdio, std.tasks.Tasks, ui_shell.jobs.Entry, ui_shell.wait.Dispatch } {
+    let asked: Vec<ui_shell.jobs.Ticket> = []
+    for i in 0..60 { if ui_shell.jobs.start(.Trash { path: "/vulti-blood-probe/none/$i" }) is .Some(t) { asked.push(t) } }
+    say("60 jobs are started", asked.len() == 60)
+    // Nobody wants the last ten.
+    for i in 50..asked.len() { asked[i].leave() }
+    let waited: u64 = 0
+    for _ in 0..20 { if in_a_task(.Where { bookmark: b"none" }) is .No { waited += 1 } }
+    say("20 were waited for in a task", waited == 20)
+    let came: u64 = 0
+    let turns: u64 = 0
+    while came < 50 && turns < 100_000_000 {
+        for i in 0..std.num.min(asked.len(), 50) { if asked[i].answer() is .Some(a) { if a is .No { came += 1 } } }
+        turns += 1
+    }
+    say("50 were asked for in turns", came == 50)
+    let again = false
+    for i in 0..std.num.min(asked.len(), 50) { if asked[i].answer() is .Some(_) { again = true } }
+    say("none answers twice", !again)
+}
+
+/// A folder and files of its own, in a temporary place. **One small file goes to the Trash** and stays there.
+fn files(temp: str) needs { std.sys.Stdio, std.sys.Fs, std.tasks.Tasks, ui_shell.jobs.Entry, ui_shell.wait.Dispatch, ui_shell.kept.Files, std.os.Libc } fails { std.sys.IoError, std.os.Errno } {
+    let at = "$temp/vulti-blood-probe-files"
+    let moved = "$temp/vulti-blood-probe-moved"
+    std.sys.Fs.make_dir_all(at)?
+    let kept = ui_shell.kept.Files.bookmark(at) ?? []
+    say("a folder's bookmark is made", !kept.is_empty())
+    std.os.rename(at, moved)?
+    let now = ui_shell.kept.Files.folder(kept) ?? ""
+    say("the folder is found under its new name", now.ends_with("/vulti-blood-probe-moved"))
+    say("a file is written in it", in_a_task(.Write { bookmark: kept.clone(), name: "a", bytes: b"one" }) is .Yes)
+    say("and over the last one", in_a_task(.Write { bookmark: kept.clone(), name: "a", bytes: b"three" }) is .Yes)
+    say("which is what is there", (std.sys.Fs.read_text("$moved/a") ?? "") == "three")
+    say("a name that leads out of it is taken (must be no)", ui_shell.kept.Files.write(kept, "../a", b"x"))
+    say("a file goes to the Trash", in_a_task(.Trash { path: "$moved/a" }) is .Yes && !(std.sys.Fs.exists("$moved/a") ?? true))
+    say("one that is not there does (must be no)", in_a_task(.Trash { path: "$moved/a" }) is .Yes)
+    let _ = try std.sys.Fs.remove(moved)
+    say("a folder that is gone is found (must be no)", ui_shell.kept.Files.folder(kept) is .Some(_))
+}
+
+/// `word`: something that is written in the picture.
+fn picture(path: str, word: str) needs { std.sys.Stdio, std.sys.Fs, std.tasks.Tasks, ui_shell.jobs.Entry, ui_shell.wait.Dispatch, ui_shell.picture.Images } fails { std.sys.IoError } {
+    let image = std.sys.Fs.read(path)?
+    std.sys.Stdio.eprintln("its longest side: ${ui_shell.picture.Images.longest(image) ?? 0}")
+    match move in_a_task(.Pixels { image: image.clone(), side: 512 }) {
+        .Pixels { pixels } => {
+            std.sys.Stdio.eprintln("at most 512: ${pixels.width} x ${pixels.height}")
+            let whole = true
+            for i in 0..pixels.width * pixels.height { if pixels.rgba[i * 4 + 3] != 255 { whole = false } }
+            say("every pixel is opaque", whole && !pixels.rgba.is_empty())
+            let png = ui_shell.picture.png(pixels) ?? []
+            say("it is written as a PNG and read again, the same pixels", match move ui_shell.picture.Images.pixels(png, 512) { .Some(p) => p.rgba == pixels.rgba, .None => false })
+            let jpeg = ui_shell.picture.jpeg(pixels) ?? []
+            say("and as a JPEG", ui_shell.picture.Images.longest(jpeg) == ui_shell.picture.Images.longest(png) && !jpeg.is_empty())
+        }
+        _ => say("its pixels are read", false)
+    }
+    match move in_a_task(.Photo { image: image.clone(), most: 16_000_000 }) {
+        .Bytes { bytes } => { std.sys.Stdio.eprintln("as a photo to keep: ${bytes.len()} bytes"); say("which is plain already", ui_shell.picture.plain_jpeg(bytes) == .Some(bytes.clone())) }
+        _ => say("it is made a photo to keep", false)
+    }
+    match move in_a_task(.Read { image: image.clone(), barcodes: true }) {
+        .Read { read } => { let there = false; for l in read.lines { if l.contains(word) { there = true } }; say("the word is read in it", there && !word.is_empty()) }
+        _ => say("its text is read", false)
+    }
+    say("text is an image (must be no)", in_a_task(.Pixels { image: b"no image", side: 512 }) is .Pixels { .. })
+}
+
+/// The same lines as mac/ui-shell/words-swift.swift prints. Names are personal: only that there are any.
+fn words() needs { std.sys.Stdio, std.sys.Clock, ui_shell.words.Words } {
+    let now: i64 = 1798286700
+    for at in [now, now - 7 * 3600, now - 200 * 86400] {
+        for how in [ui_shell.words.Style.Day, ui_shell.words.Style.Time, ui_shell.words.Style.DayTime, ui_shell.words.Style.Month] { std.sys.Stdio.eprintln(ui_shell.words.Words.date(at, how)) }
+    }
+    let present = std.sys.Clock.wall().ns / 1_000_000_000
+    for back in [0i64, 59, 3600, 86400, 172800, 1209600, 5184000, 40000000] { std.sys.Stdio.eprintln(ui_shell.words.ago(present - back, present)) }
+    for n in [0u64, 1, 999, 1000, 2_100_000, 123_456_789_012] { std.sys.Stdio.eprintln(ui_shell.words.Words.bytes(n)) }
+    for l in ["", "de", "fr", "ja", "ar"] { std.sys.Stdio.eprintln(ui_shell.words.Words.number(1234567, l)) }
+    std.sys.Stdio.eprintln("${ui_shell.words.Words.offset(now)}")
+    say("the Mac has a name", ui_shell.words.Words.computer() is .Some(_))
+    say("the account has a name", !ui_shell.words.Words.account().is_empty())
+    say("and a full one", !ui_shell.words.Words.full_name().is_empty())
+}
+
+fn others(change: str) needs { std.sys.Stdio, ui_shell.open.Elsewhere, std.tasks.Tasks, ui_shell.jobs.Entry, ui_shell.wait.Dispatch } {
+    for b in ui_shell.open.browsers() { std.sys.Stdio.eprintln("on this Mac: ${b.name}") }
+    say("Finder is found", ui_shell.open.Elsewhere.has("com.apple.finder"))
+    say("a program that nobody has (must be no)", ui_shell.open.Elsewhere.has("org.vulti.blood.none"))
+    std.sys.Stdio.eprintln("the extension in Safari is on: ${told(in_a_task(.SafariOn { extension: "org.vulti.blood.probe.safari" }))}")
+    match change {
+        "site" => say("the page is opened", ui_shell.open.site("https://example.com/"))
+        "camera" => say("the camera's settings are opened", ui_shell.open.camera_settings())
+        "autofill" => say("the AutoFill settings are opened", in_a_task(.AutofillSettings) is .Yes)
+        "safari" => ui_shell.open.Elsewhere.safari_settings("org.vulti.blood.probe.safari")
+        "reveal" => say("Finder shows a file", ui_shell.open.Elsewhere.reveal("/etc/hosts"))
+        "page" => for b in ui_shell.open.browsers() { say("${b.name}'s extensions page is opened", b.extensions()) }
+        _ => ()
+    }
+}
+
+fn heard() needs { std.sys.Stdio, ui_shell.notice.Sys, ui_shell.asker.Processes, std.os.Libc } fails { std.os.Errno } {
+    match move ui_shell.notice.watch(c"org.vulti.blood.probe.codes") {
+        .Some(w) => {
+            say("a notice came before any was sent (must be no)", w.came())
+            say("one is sent", ui_shell.notice.post(c"org.vulti.blood.probe.codes"))
+            say("it came", w.came())
+            say("it came again (must be no)", w.came())
+            w.end()
+        }
+        .None => say("the watch is set up", false)
+    }
+}
+
+/// Asks to notify, sets the 14 reminders for a save of a day ago, looks at them, and takes them back.
+fn remind() needs { std.sys.Stdio, std.tasks.Tasks, std.sys.Clock, ui_shell.jobs.Entry, ui_shell.wait.Dispatch, ui_shell.reminder.Notices, ui_shell.reminder.Kit, ui_shell.app.Mac, ui_shell.cf.Sys, objc.BlockRuntime } {
+    say("macOS has an answer", in_a_task(.AskToNotify) is .Yes)
+    let now = std.sys.Clock.wall().ns / 1_000_000_000
+    let ids = ui_shell.reminder.ids()
+    ui_shell.reminder.reschedule(.Some(now - 86400), now, "Vulti Blood Probe: a test reminder")
+    let (n, first) = ui_shell.reminder.waiting(ids)
+    say("14 reminders wait", n == 14)
+    let here = first + ui_shell.reminder.Notices.offset(first)
+    say("the first is at 10:00, within a day", first > now && first <= now + 90000 && here % 86400 == 36000)
+    ui_shell.reminder.reschedule(.None, now, "")
+    say("none waits after they were taken back", ui_shell.reminder.waiting(ids).0 == 0)
+}
+
+/// Only in the bundle with the test AutoFill extension, switched on: the list is that app's own.
+fn listing() needs { std.sys.Stdio, std.tasks.Tasks, ui_shell.jobs.Entry, ui_shell.wait.Dispatch, ui_shell.listed.List } {
+    let site = "vulti-blood-probe.example"
+    let log: Vec<ui_shell.listed.Code> = [ui_shell.listed.Code { site: site.clone(), label: "one" }, ui_shell.listed.Code { site: site.clone(), label: "two" }]
+    let pass = ui_shell.listed.Passkey { site: site.clone(), user: "one", id: b"probe-credential", handle: b"probe-handle" }
+    say("a passkey and a code are listed", in_a_task(.List { passkeys: [move pass], logins: move log }) is .Yes)
+    let had = ui_shell.listed.List.codes(.None)
+    say("the code is offered under the site, for it has two logins", had.len() == 1 && had[0].label == site)
+    let _ = in_a_task(.ListPick { site: site.clone(), user: "two" })
+    let had = ui_shell.listed.List.codes(.None)
+    say("and under the login that was used", had.len() == 1 && had[0].label == "two")
+    say("the list is emptied", in_a_task(.ListClear) is .Yes && ui_shell.listed.List.codes(.None).is_empty())
+}
+
+const EVERY_EVENT: u64 = 0xFFFF_FFFF_FFFF_FFFF
+
+/// One turn of the loop, as the screens' own.
+fn turn(a: ui_shell.cf.Ref) needs { Look, ui_shell.cf.Sys, objc.AutoreleasePool } {
+    objc.with_autorelease_pool() {
+        if (try ui_shell.cf.constant(c"NSDefaultRunLoopMode")) is .Ok(mode) {
+            if Look.event(a, EVERY_EVENT, Look.soon(Look.date_class(), 0.05), mode, true) is .Some(e) { Look.send(a, e) }
+        }
+    }
+}
+
+/// A window, and in it what `which` names. The main thread goes on turning and asks for the answer, as the screens will.
+fn windows(which: str, path: str) needs { std.sys.Stdio, Look, ui_shell.show.Kit, ui_shell.auth.La, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.jobs.Entry, objc.Runtime, objc.ClassRuntime, objc.AutoreleasePool, std.Unsafe } {
+    let .Some(a) = Look.app(Look.app_class()) else { say("there is an application", false); return }
+    let _ = Look.policy(a, 0)
+    Look.launched(a)
+    let .Some(w) = Look.window(Look.alloc(Look.window_class()), move objc.CgRect.new(200.0, 200.0, 600.0, 400.0), 7, 2, false) else { say("there is a window", false); return }
+    defer w.drop()
+    Look.goes(w.lend(), false)
+    Look.show(w.lend(), .None)
+    Look.front(a, true)
+    for _ in 0..10 { turn(a) }
+    let job: Option<ui_shell.jobs.Job> = match which {
+        "open" => .Some(.Open { ask: ui_shell.panel.Ask { kind: .Csv }, most: 1_000_000 })
+        "image" => .Some(.Open { ask: ui_shell.panel.Ask { kind: .Image, message: "Choose any photo", button: "Scan" }, most: 100_000_000 })
+        "folder" => .Some(.Folder { ask: ui_shell.panel.Ask { kind: .Folder } })
+        "save" => .Some(.Save { name: "Vulti probe.txt", bytes: b"a test file" })
+        "photos" => .Some(.Photos { most: 2 })
+        "touch" => .Some(.Touch { reason: "check the probe" })
+        _ => .None
+    }
+    match move job {
+        .Some(j) => {
+            let .Some(t) = ui_shell.jobs.start(move j) else { say("the job is started", false); return }
+            let turns: u64 = 0
+            loop {
+                match move t.answer() {
+                    .Some(r) => { std.sys.Stdio.eprintln("the answer: ${told(r)}"); r.wipe(); break }
+                    .None => { turn(a); turns += 1 }
+                }
+            }
+            say("the window went on meanwhile", turns > 5)
+        }
+        .None => match which {
+            "share" => {
+                say("the share menu is shown", ui_shell.show.share(.Text { text: "vulti test code" }, ui_shell.show.Spot { x: 20.0, y: 20.0, w: 100.0, h: 30.0 }))
+                for _ in 0..200 { turn(a) }
+            }
+            "look" => match move ui_shell.show.look(path) {
+                .Some(l) => {
+                    for _ in 0..40 { turn(a) }
+                    say("Quick Look is open", l.open())
+                    for _ in 0..200 { if !l.open() { break }; turn(a) }
+                    l.close()
+                    say("Quick Look is closed", true)
+                }
+                .None => say("Quick Look is open", false)
+            }
+            _ => std.sys.Stdio.eprintln("windows: one of open, image, folder, save, photos, touch, share, look FILE")
+        }
+    }
+}

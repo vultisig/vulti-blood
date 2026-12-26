@@ -1,0 +1,178 @@
+/// Dates, times, sizes and numbers as this Mac writes them, and the names of the Mac and of its account: what the Swift's
+/// `Date.formatted`, `ByteCountFormatter`, `Words.number`, `Host.localizedName` and `NSFullUserName` say
+/// (apple/Shared/Core/EntryList.swift:512-532, Words.swift:110, apple/Mac/VultiMacApp.swift:200, SharingModel.swift:34). None of
+/// it waits. The words around them ("today {0}") are the app's.
+///
+/// macOS chooses the language from the app's own list, as for the Swift: the bundle must name the 14 languages.
+namespace ui_shell.words
+
+/// How a moment is written, with the Swift's own words for it. The letters are Apple's; their order is the language's.
+@derive(Copy, Eq, Show)
+pub enum Style {
+    /// `.formatted(date: .abbreviated, time: .omitted)`: Dec 26, 2026
+    Day,
+    /// `.formatted(date: .omitted, time: .shortened)`: 2:05 PM
+    Time,
+    /// `.formatted(date: .abbreviated, time: .shortened)`
+    DayTime,
+    /// `.dateTime.month(.wide).year()`: December 2026
+    Month,
+}
+pub fn Style.letters(s: Style) -> str {
+    match s { .Day => "yMMMd", .Time => "jmm", .DayTime => "yMMMdjmm", .Month => "yMMMM" }
+}
+
+pub service Words {
+    /// `at`: Unix time, in this Mac's time zone.
+    fn date(at: i64, how: Style) -> str
+    /// `.relative(presentation: .named)`: "yesterday", "2 weeks ago".
+    fn ago(at: i64, now: i64) -> str
+    /// As a file's size: "2.1 MB".
+    fn bytes(n: u64) -> str
+    /// `language`: a code such as "de", or "" for the Mac's own way, which is what the Swift takes for English.
+    fn number(n: i64, language: str) -> str
+    /// Seconds east of UTC here at that moment.
+    fn offset(at: i64) -> i64
+    fn computer() -> Option<str>
+    fn account() -> str
+    fn full_name() -> str
+}
+
+/// Seconds between 1970 and 2001, where CoreFoundation begins to count.
+const EPOCH: f64 = 978307200.0
+
+/// Never a time to come, as `min(self, Date())` of the Swift: a clock of another device may be ahead.
+pub fn ago(at: i64, now: i64) -> str needs { Words } { Words.ago(std.num.min(at, now), now) }
+
+@derive(Copy, Eq, Show)
+pub enum When { Today, Yesterday, Earlier }
+/// `Dates.lastUsed`: what is said before the time.
+pub fn when(at: i64, now: i64) -> When needs { Words } {
+    let then = day_number(at)
+    let today = day_number(now)
+    if then == today { .Today } else if then == today - 1 { .Yesterday } else { .Earlier }
+}
+fn day_number(at: i64) -> i64 needs { Words } {
+    let here = at + Words.offset(at)
+    if here < 0 && here % 86400 != 0 { here / 86400 - 1 } else { here / 86400 }
+}
+
+/// `MacPlatform.macName`: "dev@mbp".
+pub fn device() -> str needs { Words } {
+    let computer = Words.computer() ?? "Mac"
+    let user = Words.account()
+    if user.is_empty() { computer } else { "$user@$computer" }
+}
+/// `accountName`: "Shared by" on a package.
+pub fn person() -> str needs { Words } { let n = Words.full_name(); if n.is_empty() { Words.account() } else { n } }
+
+extern service Cf {
+    priv fn locale() -> Option<ui_shell.cf.Own> = "CFLocaleCopyCurrent"
+    priv fn locale_of(alloc: Option<ui_shell.cf.Ref>, id: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own> = "CFLocaleCreate"
+    priv fn pattern(alloc: Option<ui_shell.cf.Ref>, letters: ui_shell.cf.Ref, how: u64, l: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own> = "CFDateFormatterCreateDateFormatFromTemplate"
+    priv fn dates(alloc: Option<ui_shell.cf.Ref>, l: ui_shell.cf.Ref, day: i64, time: i64) -> Option<ui_shell.cf.Own> = "CFDateFormatterCreate"
+    priv fn use_pattern(f: ui_shell.cf.Ref, p: ui_shell.cf.Ref) = "CFDateFormatterSetFormat"
+    priv fn date(alloc: Option<ui_shell.cf.Ref>, f: ui_shell.cf.Ref, at: f64) -> Option<ui_shell.cf.Own> = "CFDateFormatterCreateStringWithAbsoluteTime"
+    priv fn numbers(alloc: Option<ui_shell.cf.Ref>, l: ui_shell.cf.Ref, how: i64) -> Option<ui_shell.cf.Own> = "CFNumberFormatterCreate"
+    priv fn number(alloc: Option<ui_shell.cf.Ref>, f: ui_shell.cf.Ref, n: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own> = "CFNumberFormatterCreateStringWithNumber"
+    priv fn zone() -> Option<ui_shell.cf.Own> = "CFTimeZoneCopySystem"
+    priv fn offset(z: ui_shell.cf.Ref, at: f64) -> f64 = "CFTimeZoneGetSecondsFromGMT"
+    priv fn account() -> Option<ui_shell.cf.Ref> = "NSUserName"
+    priv fn full_name() -> Option<ui_shell.cf.Ref> = "NSFullUserName"
+    @objc_class("NSRelativeDateTimeFormatter") priv fn ago_class() -> objc.ObjcClass
+    @objc_class("NSByteCountFormatter") priv fn bytes_class() -> objc.ObjcClass
+    @objc_class("NSDate") priv fn date_class() -> objc.ObjcClass
+    @objc_class("NSHost") priv fn host_class() -> objc.ObjcClass
+    @objc("new") priv fn make(c: objc.ObjcClass) -> Option<ui_shell.cf.Own>
+    @objc("dateWithTimeIntervalSince1970:") priv fn moment(c: objc.ObjcClass, at: f64) -> Option<ui_shell.cf.Ref>
+    @objc("setDateTimeStyle:") priv fn style(f: ui_shell.cf.Ref, how: i64)
+    @objc("localizedStringForDate:relativeToDate:") priv fn between(f: ui_shell.cf.Ref, at: ui_shell.cf.Ref, now: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("stringFromByteCount:countStyle:") priv fn bytes(c: objc.ObjcClass, n: i64, how: i64) -> Option<ui_shell.cf.Ref>
+    @objc("currentHost") priv fn host(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("localizedName") priv fn its_name(h: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+}
+
+/// "" where macOS makes no text of it, which does not happen for a real date or number.
+pub layer Words.Live: Words needs { Cf, ui_shell.cf.Sys, objc.AutoreleasePool } {
+    fn date(at: i64, how: Style) -> str { dated(at, how) ?? "" }
+    fn ago(at: i64, now: i64) -> str {
+        let out = ""
+        objc.with_autorelease_pool() {
+            if move Cf.make(Cf.ago_class()) is .Some(f) {
+                // `NSRelativeDateTimeFormatterStyleNamed`
+                Cf.style(f.lend(), 1)
+                if Cf.moment(Cf.date_class(), at.to_f64()) is .Some(a) {
+                    if Cf.moment(Cf.date_class(), now.to_f64()) is .Some(b) {
+                        if Cf.between(f.lend(), a, b) is .Some(t) { out = ui_shell.cf.text_of(t) ?? "" }
+                    }
+                }
+                f.drop()
+            }
+        }
+        out
+    }
+    fn bytes(n: u64) -> str {
+        let out = ""
+        // `NSByteCountFormatterCountStyleFile`
+        objc.with_autorelease_pool() { if Cf.bytes(Cf.bytes_class(), n.to_i64(), 0) is .Some(t) { out = ui_shell.cf.text_of(t) ?? "" } }
+        out
+    }
+    fn number(n: i64, language: str) -> str { numbered(n, language) ?? "" }
+    fn offset(at: i64) -> i64 {
+        match move Cf.zone() {
+            .Some(z) => { let s = Cf.offset(z.lend(), at.to_f64() - EPOCH); z.drop(); s.to_i64() }
+            .None => 0
+        }
+    }
+    fn computer() -> Option<str> {
+        let out: Option<str> = .None
+        objc.with_autorelease_pool() { if Cf.host(Cf.host_class()) is .Some(h) { if Cf.its_name(h) is .Some(t) { out = ui_shell.cf.text_of(t) } } }
+        out
+    }
+    fn account() -> str {
+        let out = ""
+        objc.with_autorelease_pool() { if Cf.account() is .Some(t) { out = ui_shell.cf.text_of(t) ?? "" } }
+        out
+    }
+    fn full_name() -> str {
+        let out = ""
+        objc.with_autorelease_pool() { if Cf.full_name() is .Some(t) { out = ui_shell.cf.text_of(t) ?? "" } }
+        out
+    }
+}
+
+fn whole(move o: Option<ui_shell.cf.Own>) -> ui_shell.cf.Own fails { ui_shell.cf.Refused } {
+    match move o { .Some(v) => v, .None => fail ui_shell.cf.Refused {} }
+}
+
+fn dated(at: i64, how: Style) -> str needs { Cf, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let l = whole(move Cf.locale())?
+    defer l.drop()
+    let letters = ui_shell.cf.text(how.letters())?
+    defer letters.drop()
+    let p = whole(move Cf.pattern(.None, letters.lend(), 0, l.lend()))?
+    defer p.drop()
+    let f = whole(move Cf.dates(.None, l.lend(), 0, 0))?
+    defer f.drop()
+    Cf.use_pattern(f.lend(), p.lend())
+    let t = whole(move Cf.date(.None, f.lend(), at.to_f64() - EPOCH))?
+    defer t.drop()
+    ui_shell.cf.text_of(t.lend()) ?? ""
+}
+
+fn numbered(n: i64, language: str) -> str needs { Cf, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let l = if language.is_empty() { whole(move Cf.locale())? } else {
+        let id = ui_shell.cf.text(language)?
+        defer id.drop()
+        whole(move Cf.locale_of(.None, id.lend()))?
+    }
+    defer l.drop()
+    // `kCFNumberFormatterDecimalStyle`
+    let f = whole(move Cf.numbers(.None, l.lend(), 1))?
+    defer f.drop()
+    let v = ui_shell.cf.number(n)?
+    defer v.drop()
+    let t = whole(move Cf.number(.None, f.lend(), v.lend()))?
+    defer t.drop()
+    ui_shell.cf.text_of(t.lend()) ?? ""
+}

@@ -8,12 +8,9 @@ Apple's is unproven until you run this. Background: `reports/ui/shell-inventory.
 real app or of Vulti Blood, use no network, and print yes, no and Apple's error numbers, never a value. Each probe that changes
 something says so below. A crash is a result: say which probe, and the last line it printed.
 
-**Run once already:** `reports/handoff/mac/ui/shell-mac.md` has the results of sections 1 to 5. Since then:
-
-- The arguments are mended. `build.sh` now runs the program's commands and fails if one answers with the help text; run `$P` again to see it.
-- **Deletes and replacements say when they were refused.** Please run section 2's keychain commands again, in the new order: a refusal must show as "no (-25244)", never as "yes".
-- Sections 6 and 7 have not been run.
-- `mac/ui-probes/password-row` had the same fault with its `check` argument and is mended, untried.
+**Run twice already:** `shell-mac.md` and `shell-mac-2.md`. Sections 1 to 8 are done, but for the steps that need a touch and the two
+extensions in use. Your three mends are in, as you gave them. **New: section 9,** which asks for the whole of section 1 again, since the
+program now links six more frameworks.
 
 ## 1. Build
 
@@ -127,7 +124,7 @@ A="target/ui-shell/app/Vulti Blood Probe.app/Contents/MacOS/vulti-blood"
 ```
 
 - The script ends with five checks, each "yes". It installs and registers nothing, and refuses the real app's id, name and team, an Applications folder, and a folder that is not its own.
-- Start the program by its path, as above: `open` would register it with Launch Services. If that happens: `lsregister -u`.
+- Running the program registers the bundle with Launch Services, by its path too (seen in `shell-mac-2.md`). Afterwards: `lsregister -u <the .app>`.
 - For the real screens, later: `--exe` is their program, without `--name` and `--id`; add `--words`, `--core`, `--icon`, and `--helper` for each of the two programs of `blood/helpers`. `mac/ui-shell/helpers.sh` makes those two.
 - An icon: `xcrun actool` makes the `.icns` from the app branch's `Assets.xcassets`.
 
@@ -235,7 +232,7 @@ $K/ui-keys-probe clean $G; rm -r "$d"
 ```
 
 - **`move`, for a program without the group's entitlement** (these two have none): "the key moved to the shared group: **no**", the files moved, the key in one place only and still the same, and the last line yes. `moved` then says no. That shows that no key is lost.
-- **With the entitlement** the answer is yes. It needs the program in a bundle with the profile (`bundle.sh --exe $K/ui-keys-probe --helper $K/vulti-real-keys --profile …` signs only the main one with entitlements, so there the lines of `move` itself are the check: they open the key at its new place). Only once the owner has made a profile.
+- **With the entitlement** the answer is yes. It needs each program in a bundle of its own with the profile and the same identifier: `bundle.sh --exe $K/ui-keys-probe …` and `bundle.sh --exe $K/vulti-real-keys --name "Vulti Blood Probe Swift" --id org.vulti.blood.probe --profile …`. **Never with `--helper`:** that gives another identifier, and macOS asks for the login password.
 - Every line of the others must say yes, and every key must be in the Secure Enclave. **`open` is the one that decides:** it says whether existing keys keep working.
 - `open-touch` must ask **once**. Then once more with Cancel: "allowed: no", and nothing else is asked.
 - `otool -L $K/ui-keys-probe | grep -i swift` lists the system's Swift libraries. That is expected; none is bundled.
@@ -248,7 +245,7 @@ mac/ui-shell/helpers.sh --folder "Vulti Blood Probe"
 mac/ui-shell/bundle.sh --exe $P --out target/ui-shell/app --name "Vulti Blood Probe" --id org.vulti.blood.probe \
   --sign <certificate hash> --helper target/ui-shell/helpers/vulti-mcp --helper target/ui-shell/helpers/vulti-native-host
 M="$PWD/target/ui-shell/app/Vulti Blood Probe.app/Contents/MacOS"
-D="$HOME/Library/Application Support/Vulti Blood Probe"; mkdir -p "$D"
+D="$HOME/Library/Application Support/Vulti Blood Probe"; mkdir -m 700 "$D"
 "$M/vulti-blood" door "$D/agent.sock" "$M/vulti-mcp" org.vulti.blood.mcp & sleep 1
 echo '{"jsonrpc":"2.0","id":1,"method":"ping"}' | "$M/vulti-mcp"; wait
 ```
@@ -257,11 +254,74 @@ echo '{"jsonrpc":"2.0","id":1,"method":"ping"}' | "$M/vulti-mcp"; wait
 - Before the last line, try a stranger: `echo hello | nc -U "$D/agent.sock"` must come back at once, and the door must go on waiting.
 - Clean up: `rm -r "$D"`. **Do not use the folder `Vulti Blood`:** the Swift experiment app's own sockets are in it.
 
+## 9. Files, pictures, dates, other programs and macOS's own windows
+
+Do this after section 1. `B` is the bare program, `A` the one in the bundle of section 3.
+
+```sh
+B=target/ui-shell/ui-shell-probe
+for w in apple jobs files notice others words; do echo "== $w"; $B $w; echo "exit $?"; done
+```
+
+| Probe | Must print | It means |
+|---|---|---|
+| `apple` | "all 47 methods are on this Mac: yes" | **Run it first.** A "missing:" line is a name I remembered wrongly: the app would end there. Skip the probe that uses it |
+| `jobs` | four times yes | jobs beside the window: each answer comes once. On Linux it ran 40 times with threads of its own |
+| `files` | yes, but no on the three "(must be no)" lines | bookmark, coordinated write, Trash. **One small file named `a` stays in your Trash.** If macOS asks whether the program may use a folder, say which |
+| `notice` | yes, but no on the two "(must be no)" lines | the notice that the AutoFill extension sends |
+| `others` | your browsers; Finder yes; nobody's program no; the extension "unknown" or "no" | reads only |
+| `words` | see below | dates, sizes, numbers |
+
+**Words, beside the Swift.** The first 32 lines must be the same:
+
+```sh
+swiftc mac/ui-shell/words-swift.swift -o target/ui-shell/words-swift
+$B words 2>&1 | head -32 > /tmp/w1; target/ui-shell/words-swift | head -32 > /tmp/w2; diff /tmp/w1 /tmp/w2 && echo same
+for l in de_DE ja_JP ar_SA; do
+  $B words -AppleLocale $l -AppleLanguages "($l)" 2>&1 | head -32 > /tmp/w1
+  target/ui-shell/words-swift -AppleLocale $l -AppleLanguages "($l)" | head -32 > /tmp/w2; diff /tmp/w1 /tmp/w2 && echo same $l; done
+```
+
+A difference is a result, not a fault of yours: send the lines.
+
+**A picture.** Any photo that is not private and has a word in it, best one from a phone, turned on its side (HEIC and JPEG, one each):
+
+```sh
+$B picture PHOTO WORD
+```
+
+Yes on every line but the last, "(must be no)". The two sides of "at most 512" must be those of the photo **as you see it**, not lying down.
+
+**The reminder** (a person; from the bundle: a bare program has none). It asks once whether it may notify; either answer is right:
+
+```sh
+"$A" remind                    # yes on every line. The 14 reminders are taken back at once
+```
+
+**macOS's windows** (a person). A small empty window comes, and in it what is named. Try each once with an answer and, for the first six, once with
+Cancel ("the answer: cancelled"; for photos "0 photos"; for touch "no"). "The window went on meanwhile" must be yes.
+
+```sh
+for w in open image folder save photos touch share; do echo "== $w"; "$A" windows $w; done
+"$A" windows look /etc/hosts            # Quick Look: it closes when you close it, or after about ten seconds
+"$A" others site; "$A" others reveal    # example.com in your browser; /etc/hosts in Finder
+"$A" others camera; "$A" others autofill    # two pages of System Settings
+"$A" others page                        # each browser's extensions page, in that browser
+```
+
+- `open`: only CSV and text files can be chosen. `image`: only pictures, with the line "Choose any photo" and the button "Scan".
+- `save` writes "a test file" where you say; delete it. Say whether the panel is a sheet on the window.
+- `photos`: choose two. It must ask for **no** permission.
+- `share`: the menu must be at the **top left** of the window, not the bottom.
+
+**The list for AutoFill** (needs section 5's AutoFill extension in the bundle, switched on): `"$A" listing`, yes on every line. It writes and empties
+only this test app's own list. Without the extension: no on every line. `"$A" others safari` opens Safari's settings at the test extension, if section 5 put it there.
+
 ## 8. What to send back
 
-1. The linker's words, if any, and the stripped size. On Linux the probe's objects are about 855 KB against 345 KB for an empty program, before anything is stripped; so at most 510 KB for everything here, the probe's own code included.
+1. The linker's words, if any, and the stripped size. The number to compare with is `shell-mac.md`'s.
 2. Every line that is not what the tables say, with its number.
-3. The answers of `extension`, `cryptokit`, the two cross readings, the five caller checks, and all of sections 6 and 7, whatever they are.
+3. The answers of `extension`, `cryptokit`, the two cross readings, the five caller checks, and all of sections 6, 7 and 9, whatever they are.
 4. `security dump-keychain | grep -c org.vulti.blood.probe` afterwards: 0. It reads attributes only.
 
 ## Not tried by anyone

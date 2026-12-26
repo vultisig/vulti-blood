@@ -1,0 +1,220 @@
+/// Everything here that waits for a person or for macOS, done beside the app: `start` a job, go on drawing, and ask `answer` in
+/// each turn; or `wait` for it in a task. Plain values go in and come out.
+///
+/// It is a thread of macOS's that waits, not a task of Blood's: `pkg/objc` 0.0.23 does not let a task use blocks or autorelease
+/// pools (its services are not `shareable`), and a panel, Touch ID and Vision need them. `start`, `answer` and `wait` need
+/// only `ui_shell.wait.Dispatch`, which a task may use.
+namespace ui_shell.jobs
+
+pub enum Job {
+    /// One file, read whole if it is at most `most` bytes: File, Cancelled, TooLarge or Failed.
+    Open { ask: ui_shell.panel.Ask, most: u64 }
+    /// A folder to keep: Folder, Cancelled or Failed.
+    Folder { ask: ui_shell.panel.Ask }
+    /// Saved, Cancelled or Failed. `bytes` are wiped here afterwards.
+    Save { name: str, bytes: Vec<u8> }
+    /// Yes or No: No means that it is where it was.
+    Trash { path: str }
+    /// Over the last one of that name in the kept folder: Yes or No. `bytes` are wiped here afterwards.
+    Write { bookmark: Vec<u8>, name: str, bytes: Vec<u8> }
+    /// Where a kept folder is now: Text or No.
+    Where { bookmark: Vec<u8> }
+    /// The text of the QR code in an image: Bytes or No.
+    Code { image: Vec<u8> }
+    /// An image's pixels, at most `side` long: Pixels or No.
+    Pixels { image: Vec<u8>, side: u64 }
+    /// A photo to keep, made plain: Bytes, TooLarge or No (no image).
+    Photo { image: Vec<u8>, most: u64 }
+    /// The text of a card or an ID: Read or No (no image).
+    Read { image: Vec<u8>, barcodes: bool }
+    /// From the Photos picker: Photos (none if it was closed) or Failed.
+    Photos { most: u64 }
+    /// Touch ID or the password: Allowed or No.
+    Touch { reason: str }
+    /// May the app notify? Yes: macOS has an answer, whichever it is.
+    AskToNotify
+    /// Yes, No, or Unknown.
+    SafariOn { extension: str }
+    /// System Settings, AutoFill: Yes or No.
+    AutofillSettings
+    /// The list for a site's passkey and code questions: Yes or No.
+    List { passkeys: Vec<ui_shell.listed.Passkey>, logins: Vec<ui_shell.listed.Code> }
+    ListAdd { passkey: ui_shell.listed.Passkey }
+    ListPick { site: str, user: str }
+    ListClear
+}
+
+pub enum Answer {
+    Yes
+    No
+    Unknown
+    Cancelled
+    Failed
+    TooLarge { path: str }
+    Saved { path: str }
+    File { path: str, bytes: Vec<u8> }
+    Folder { path: str, bookmark: Vec<u8> }
+    Text { text: str }
+    Bytes { bytes: Vec<u8> }
+    Pixels { pixels: ui_shell.picture.Pixels }
+    Read { read: ui_shell.picture.Read }
+    Photos { photos: ui_shell.show.Photos }
+    /// The check stands open until the grant is claimed and ended.
+    Allowed { grant: ui_shell.auth.Passing }
+}
+
+/// What is asked of a person by macOS itself, besides the panels.
+pub service Person {
+    fn touch(reason: str) -> Option<ui_shell.auth.Passing>
+    fn photos(most: u64) -> Option<ui_shell.show.Photos>
+}
+
+/// The job itself, on whichever thread.
+fn done(move job: Job) -> Answer needs { Person, ui_shell.panel.Panels, ui_shell.kept.Files, ui_shell.picture.Images, ui_shell.listed.List, ui_shell.open.Elsewhere, ui_shell.reminder.Notices, std.sys.Fs, std.os.Libc } {
+    match move job {
+        .Open { ask, most } => match move ui_shell.panel.import(ask, most) {
+            .File { path, bytes } => .File { path, bytes: move bytes }
+            .Cancelled => .Cancelled
+            .TooLarge { path } => .TooLarge { path }
+            .Failed => .Failed
+        }
+        .Folder { ask } => {
+            let all = try { ui_shell.panel.Panels.open(ask)? } catch { ui_shell.panel.NoPanel { .. } => return .Failed }
+            if all.is_empty() { return .Cancelled }
+            match move ui_shell.kept.Files.bookmark(all[0]) { .Some(bookmark) => .Folder { path: all[0].clone(), bookmark: move bookmark }, .None => .Failed }
+        }
+        .Save { name, bytes } => {
+            defer bytes.zeroize()
+            let (how, path) = ui_shell.panel.export(name, bytes)
+            match how { .Saved => .Saved { path }, .Cancelled => .Cancelled, .Failed => .Failed }
+        }
+        .Trash { path } => yes(ui_shell.kept.Files.trash(path))
+        .Write { bookmark, name, bytes } => {
+            defer bytes.zeroize()
+            yes(ui_shell.kept.Files.write(bookmark, name, bytes))
+        }
+        .Where { bookmark } => match ui_shell.kept.Files.folder(bookmark) { .Some(text) => .Text { text: text.clone() }, .None => .No }
+        .Code { image } => {
+            defer image.zeroize()
+            match move ui_shell.picture.Images.code(image) { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .No }
+        }
+        .Pixels { image, side } => {
+            defer image.zeroize()
+            match move ui_shell.picture.Images.pixels(image, side) { .Some(pixels) => .Pixels { pixels: move pixels }, .None => .No }
+        }
+        .Photo { image, most } => {
+            defer image.zeroize()
+            match move ui_shell.picture.photo(image, most) {
+                .Clean { jpeg } => .Bytes { bytes: move jpeg }
+                .TooLarge => .TooLarge { path: "" }
+                .NotAnImage => .No
+            }
+        }
+        .Read { image, barcodes } => {
+            defer image.zeroize()
+            match move ui_shell.picture.Images.read(image, barcodes) { .Some(read) => .Read { read: move read }, .None => .No }
+        }
+        .Photos { most } => match move Person.photos(most) { .Some(photos) => .Photos { photos: move photos }, .None => .Failed }
+        .Touch { reason } => match Person.touch(reason) { .Some(grant) => .Allowed { grant }, .None => .No }
+        .AskToNotify => yes(ui_shell.reminder.Notices.ask())
+        .SafariOn { extension } => match ui_shell.open.Elsewhere.safari_on(extension) { .Some(on) => yes(on), .None => .Unknown }
+        .AutofillSettings => yes(ui_shell.open.Elsewhere.autofill_settings())
+        .List { passkeys, logins } => yes(ui_shell.listed.replace(passkeys, logins))
+        .ListAdd { passkey } => yes(ui_shell.listed.List.add([move passkey], []))
+        .ListPick { site, user } => { ui_shell.listed.pick(site, user); .Yes }
+        .ListClear => yes(ui_shell.listed.List.clear())
+    }
+}
+
+fn yes(b: bool) -> Answer { if b { .Yes } else { .No } }
+
+/// Wipes what a job was given or a person chose, for an answer that nobody wants any more.
+pub fn Answer.wipe(move a: Answer) needs { ui_shell.auth.La, ui_shell.cf.Sys } {
+    match move a {
+        .File { path: _, bytes } => bytes.zeroize()
+        .Bytes { bytes } => bytes.zeroize()
+        .Pixels { pixels } => pixels.wipe()
+        .Photos { photos } => for f in mut photos.files { f.zeroize() }
+        .Read { read } => read.wipe()
+        .Allowed { grant } => grant.claim().end()
+        _ => ()
+    }
+}
+
+struct Work { job: Option<Job>, answer: Option<Answer> }
+
+/// A job under way: a plain value, so it can lie in the app's state.
+@derive(Copy)
+pub struct Ticket { priv work: u64, priv ready: ui_shell.wait.Semaphore }
+
+@target(os: "macos")
+shareable extern service Entry {
+    @c_symbol("ui_shell_job") priv fn job_fn() -> std.ffi.CFn<fn(u64) -> ()>
+    @c_symbol("ui_shell_leave") priv fn leave_fn() -> std.ffi.CFn<fn(u64) -> ()>
+}
+
+/// The word of a thread: a job and whom to tell. It is taken once.
+struct Post { work: u64, ready: ui_shell.wait.Semaphore }
+
+/// None if macOS has no memory for it: the job is not done, and its bytes are wiped.
+pub fn start(move job: Job) -> Option<Ticket> needs { Entry, ui_shell.wait.Dispatch } {
+    let .Some(ready) = ui_shell.wait.Semaphore.new() else { return .None }
+    let work = std.hot.box_new_shared<Work>(Work { job: .Some(move job), answer: .None })
+    ui_shell.wait.beside(std.hot.box_new_shared<Post>(Post { work, ready }), Entry.job_fn())
+    .Some(Ticket { work, ready })
+}
+
+/// The answer once it is there, and only once. Does not wait: for the drawing thread, in each turn.
+pub fn Ticket.answer(t: Ticket) -> Option<Answer> needs { ui_shell.wait.Dispatch } {
+    if !t.ready.came() { return .None }
+    .Some(given(t))
+}
+
+/// Waits for it, in a task. Never on the main thread, where a panel would wait for this and this for the panel.
+pub fn Ticket.wait(t: Ticket) -> Answer needs { ui_shell.wait.Dispatch } {
+    let _ = t.ready.wait(ui_shell.wait.FOREVER)
+    given(t)
+}
+
+fn given(t: Ticket) -> Answer {
+    match move std.hot.try_box_into_inner<Work>(t.work) {
+        .Some(w) => match move w.answer { .Some(a) => a, .None => .Failed }
+        .None => .Failed
+    }
+}
+
+/// Nobody wants the answer any more (the vault locked, the page was left). A panel stays until the person closes it; what
+/// comes is wiped. The ticket is worth nothing afterwards.
+pub fn Ticket.leave(t: Ticket) needs { Entry, ui_shell.wait.Dispatch } {
+    ui_shell.wait.beside(std.hot.box_new_shared<Post>(Post { work: t.work, ready: t.ready }), Entry.leave_fn())
+}
+
+pub layer Person.Live: Person needs { ui_shell.auth.La, ui_shell.show.Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.wait.Main, objc.BlockRuntime, objc.Runtime, objc.ClassRuntime, objc.AutoreleasePool, std.Unsafe } {
+    fn touch(reason: str) -> Option<ui_shell.auth.Passing> { match move ui_shell.auth.ask(reason) { .Some(g) => .Some(g.pass()), .None => .None } }
+    fn photos(most: u64) -> Option<ui_shell.show.Photos> { ui_shell.show.photos(most) }
+}
+
+@c_fn("ui_shell_job")
+pub fn run(word: u64) {
+    provide { std.Unsafe } { provide {
+        objc.Runtime, objc.ClassRuntime, objc.BlockSys, objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool, std.sys.SystemFs, std.os.Libc,
+        ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.wait.Main, ui_shell.app.Mac, ui_shell.auth.La, ui_shell.show.Kit, ui_shell.panel.Kit, ui_shell.kept.Kit,
+        ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.listed.Kit, ui_shell.open.Kit, ui_shell.reminder.Kit,
+        Person.Live, ui_shell.panel.Panels.Live, ui_shell.kept.Files.Live, ui_shell.picture.Images.Live, ui_shell.listed.List.Live, ui_shell.open.Elsewhere.Live, ui_shell.reminder.Notices.Live,
+    } {
+        let .Some(p) = std.hot.try_box_into_inner<Post>(word) else { return }
+        // Taken out while it is done: whoever holds the ticket waits for the signal, and touches nothing before it.
+        if std.hot.try_box_take<Work>(p.work) is .Some(w) {
+            if move std.mem.replace(mut w.job, .None) is .Some(j) { w.answer = .Some(done(move j)) }
+            let _ = std.hot.try_box_put<Work>(p.work, move w)
+        }
+        p.ready.signal()
+    } }
+}
+
+@c_fn("ui_shell_leave")
+pub fn left(word: u64) {
+    provide { ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.auth.La } {
+        if std.hot.try_box_into_inner<Post>(word) is .Some(p) { Ticket { work: p.work, ready: p.ready }.wait().wipe() }
+    }
+}

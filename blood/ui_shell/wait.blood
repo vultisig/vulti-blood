@@ -14,6 +14,8 @@ pub shareable extern service Dispatch {
     priv fn time(from_: u64, plus: i64) -> u64 = "dispatch_time"
     priv fn queue(name: std.ffi.CStr, kind: Option<Queue>) -> Option<Queue> = "dispatch_queue_create"
     priv fn sync(q: Queue, with_: Option<std.ffi.Ptr<u8>>, f: std.ffi.CFn<fn(Option<std.ffi.Ptr<u8>>) -> ()>) = "dispatch_sync_f"
+    priv fn workers(kind: i64, flags: u64) -> Queue = "dispatch_get_global_queue"
+    priv fn later(q: Queue, word: u64, f: std.ffi.CFn<fn(u64) -> ()>) = "dispatch_async_f"
     @c_symbol("ui_shell_nothing") priv fn nothing_fn() -> std.ffi.CFn<fn(Option<std.ffi.Ptr<u8>>) -> ()>
 }
 
@@ -34,8 +36,34 @@ pub fn Semaphore.came(s: Semaphore) -> bool needs { Dispatch } { Dispatch.wait(s
 /// A queue that runs one thing at a time.
 pub fn serial(name: std.ffi.CStr) -> Option<Queue> needs { Dispatch } { Dispatch.queue(name, .None) }
 
+/// `f(word)` on one of macOS's own threads, at once and beside everything else. `f` is a `@c_fn`, so it opens what it needs
+/// itself; that is what makes it possible from a task or the drawing thread alike.
+pub fn beside(word: u64, f: std.ffi.CFn<fn(u64) -> ()>) needs { Dispatch } {
+    // `QOS_CLASS_USER_INITIATED`: the person waits for it.
+    Dispatch.later(Dispatch.workers(0x19, 0), word, f)
+}
+
 @c_fn("ui_shell_nothing")
 pub fn nothing(_: Option<std.ffi.Ptr<u8>>) {}
 
 /// Returns when everything put on `q` before now is done. Never from `q` itself.
 pub fn Queue.drained(q: Queue) needs { Dispatch } { Dispatch.sync(q, .None, Dispatch.nothing_fn()) }
+
+/// Work for the main thread, from another: AppKit's objects live there. Upstream's loop runs what is put on this queue.
+@target(os: "macos")
+pub shareable extern service Main {
+    @c_symbol("_dispatch_main_q") priv fn queue() -> std.ffi.Ptr<objc.DispatchQueueRaw>
+    @objc_block("once") fn work(f: () -> ()) -> objc.OnceBlock<fn() -> ()>
+    priv fn sync(q: std.ffi.Ptr<objc.DispatchQueueRaw>, b: objc.OnceBlock<fn() -> ()>) = "dispatch_sync"
+    priv fn on_main() -> i32 = "pthread_main_np"
+}
+
+pub fn is_main() -> bool needs { Main } { Main.on_main() != 0 }
+
+/// Runs `b` on the main thread and returns when it is done. Never from the main thread itself, which would wait for ever:
+/// ask `is_main` first, and there do the work directly.
+pub fn run_on_main(move b: objc.OnceBlock<fn() -> ()>) needs { Main, objc.BlockRuntime } {
+    assert !is_main()
+    Main.sync(Main.queue(), b)
+    objc.once_block_release(move b)
+}

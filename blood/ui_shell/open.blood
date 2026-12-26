@@ -1,0 +1,187 @@
+/// Other programs: a site in the browser, System Settings, a browser's extensions page, Finder, and Vulti's extension in
+/// Safari (apple/Shared/UI/BrowserExtensionViews.swift, VaultViews.swift:1068 and 1820, apple/Mac/QRScanner.swift:142,
+/// apple/Mac/ExtensionInstall.swift:113). On the main thread, where a click is; only `safari_on` and `autofill_settings`
+/// wait, and are asked by `jobs`.
+namespace ui_shell.open
+
+/// A browser that takes Vulti's extension from a folder. Safari has a row of its own.
+@derive(Eq, Show)
+pub struct Browser { pub name: str, pub id: str, pub page: str, pub firefox: bool }
+
+pub const BROWSERS: [Browser; 7] = [
+    Browser { name: "Chrome", id: "com.google.Chrome", page: "chrome://extensions", firefox: false },
+    Browser { name: "Brave", id: "com.brave.Browser", page: "brave://extensions", firefox: false },
+    Browser { name: "Edge", id: "com.microsoft.edgemac", page: "edge://extensions", firefox: false },
+    Browser { name: "Arc", id: "company.thebrowser.Browser", page: "arc://extensions", firefox: false },
+    Browser { name: "Vivaldi", id: "com.vivaldi.Vivaldi", page: "vivaldi://extensions", firefox: false },
+    Browser { name: "Chromium", id: "org.chromium.Chromium", page: "chrome://extensions", firefox: false },
+    Browser { name: "Firefox", id: "org.mozilla.firefox", page: "about:debugging#/runtime/this-firefox", firefox: true },
+]
+
+/// The extension in Safari of the app `Vulti Blood`, not the real app's.
+pub const SAFARI_EXTENSION: str = "org.vulti.blood.safari"
+const CAMERA_SETTINGS: str = "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera"
+
+pub service Elsewhere {
+    fn has(app: str) -> bool
+    /// With the program `app`, or the one that macOS has for it.
+    fn open(url: str, app: Option<str>) -> bool
+    fn reveal(path: str) -> bool
+    fn safari_settings(extension: str)
+    /// Whether the extension is on in Safari; none if macOS does not say. Waits.
+    fn safari_on(extension: str) -> Option<bool>
+    /// System Settings, AutoFill & Passwords. Waits.
+    fn autofill_settings() -> bool
+}
+
+/// A page on the web. The address may come from an entry that another person shared: anything but `http` and `https` is
+/// refused here, for a `file:` or another program's address would do something else than show a site. (The Swift opens what
+/// its caller built.)
+pub fn site(url: str) -> bool needs { Elsewhere } { if is_web(url) { Elsewhere.open(url, .None) } else { false } }
+
+pub fn is_web(url: str) -> bool {
+    let b = std.bytes.of_str(url)
+    let from_: u64 = if starts(b, "https://") { 8 } else if starts(b, "http://") { 7 } else { return false }
+    if b.len() == from_ || b[from_] == 47 { return false }
+    // No space, control character or quote: it is one address.
+    for c in b { if c <= 32 || c == 127 || c == 34 || c == 60 || c == 62 || c == 92 { return false } }
+    true
+}
+
+/// Without regard to case, as addresses have it.
+fn starts(b: [u8], with_: str) -> bool {
+    let w = std.bytes.of_str(with_)
+    if b.len() < w.len() { return false }
+    for i in 0..w.len() { if (if b[i] >= 65 && b[i] <= 90 { b[i] + 32 } else { b[i] }) != w[i] { return false } }
+    true
+}
+
+pub fn camera_settings() -> bool needs { Elsewhere } { Elsewhere.open(CAMERA_SETTINGS, .None) }
+
+/// Those on this Mac, in the order of `BROWSERS`.
+pub fn browsers() -> Vec<Browser> needs { Elsewhere } {
+    let out: Vec<Browser> = []
+    for b in BROWSERS { if Elsewhere.has(b.id) { out.push(Browser { name: b.name.clone(), id: b.id.clone(), page: b.page.clone(), firefox: b.firefox }) } }
+    out
+}
+/// The browser's extensions page, in that browser: no other knows the address.
+pub fn Browser.extensions(b: Browser) -> bool needs { Elsewhere } { Elsewhere.has(b.id) && Elsewhere.open(b.page, .Some(b.id.clone())) }
+
+extern service Kit {
+    @objc_class("NSWorkspace") priv fn space_class() -> objc.ObjcClass
+    @objc_class("NSURL") priv fn url_class() -> objc.ObjcClass
+    @objc_class("NSMutableArray") priv fn array_class() -> objc.ObjcClass
+    @objc_class("NSWorkspaceOpenConfiguration") priv fn how_class() -> objc.ObjcClass
+    @objc_class("SFSafariApplication") priv fn safari_class() -> objc.ObjcClass
+    @objc_class("SFSafariExtensionManager") priv fn manager_class() -> objc.ObjcClass
+    @objc_class("ASSettingsHelper") priv fn settings_class() -> objc.ObjcClass
+    @objc("new") priv fn make(c: objc.ObjcClass) -> Option<ui_shell.cf.Own>
+    @objc("addObject:") priv fn push(a: ui_shell.cf.Ref, o: ui_shell.cf.Ref)
+    @objc("sharedWorkspace") priv fn space(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("URLWithString:") priv fn url(c: objc.ObjcClass, s: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("fileURLWithPath:") priv fn file(c: objc.ObjcClass, s: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("URLForApplicationWithBundleIdentifier:") priv fn app(w: ui_shell.cf.Ref, id: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("openURL:") priv fn go(w: ui_shell.cf.Ref, u: ui_shell.cf.Ref) -> bool
+    @objc("configuration") priv fn how(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("openURLs:withApplicationAtURL:configuration:completionHandler:") priv fn go_with(w: ui_shell.cf.Ref, all: ui_shell.cf.Ref, app: ui_shell.cf.Ref, how: ui_shell.cf.Ref, done: Option<ui_shell.cf.Ref>)
+    @objc("activateFileViewerSelectingURLs:") priv fn show(w: ui_shell.cf.Ref, all: ui_shell.cf.Ref)
+    @objc("showPreferencesForExtensionWithIdentifier:completionHandler:") priv fn safari(c: objc.ObjcClass, id: ui_shell.cf.Ref, done: Option<ui_shell.cf.Ref>)
+    @objc("getStateOfSafariExtensionWithIdentifier:completionHandler:") priv fn state(c: objc.ObjcClass, id: ui_shell.cf.Ref, done: objc.OnceBlock<fn(Option<ui_shell.cf.Ref>, u64) -> ()>)
+    @objc_block("once") priv fn stated(f: (Option<ui_shell.cf.Ref>, u64) -> ()) -> objc.OnceBlock<fn(Option<ui_shell.cf.Ref>, u64) -> ()>
+    @objc("isEnabled") priv fn is_on(s: ui_shell.cf.Ref) -> bool
+    @objc("openCredentialProviderAppSettingsWithCompletionHandler:") priv fn autofill(c: objc.ObjcClass, done: objc.OnceBlock<fn(u64) -> ()>)
+    @objc_block("once") priv fn opened(f: u64 -> ()) -> objc.OnceBlock<fn(u64) -> ()>
+}
+
+/// A program that never answers must not hold a worker for ever.
+const PATIENCE: u64 = 20_000
+
+pub layer Elsewhere.Live: Elsewhere needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime, objc.AutoreleasePool } {
+    fn has(app: str) -> bool {
+        let yes = false
+        objc.with_autorelease_pool() { yes = (program(app) ?? .None) is .Some(_) }
+        yes
+    }
+    fn open(url: str, app: Option<str>) -> bool {
+        let ok = false
+        objc.with_autorelease_pool() { ok = opened(url, app) ?? false }
+        ok
+    }
+    fn reveal(path: str) -> bool {
+        let ok = false
+        objc.with_autorelease_pool() { ok = shown(path) ?? false }
+        ok
+    }
+    fn safari_settings(extension: str) {
+        if (try ui_shell.cf.text(extension)) is .Ok(id) {
+            Kit.safari(Kit.safari_class(), id.lend(), .None)
+            id.drop()
+        }
+    }
+    fn safari_on(extension: str) -> Option<bool> { asked(extension) ?? .None }
+    fn autofill_settings() -> bool {
+        let .Some(done) = ui_shell.wait.Semaphore.new() else { return false }
+        let .Some(fine) = ui_shell.wait.Semaphore.new() else { return false }
+        let b = Kit.opened() { error =>
+            if error == 0 { fine.signal() }
+            done.signal()
+        }
+        Kit.autofill(Kit.settings_class(), b)
+        let _ = done.wait(PATIENCE)
+        objc.once_block_release(move b)
+        fine.came()
+    }
+}
+
+fn program(id: str) -> Option<ui_shell.cf.Ref> needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let .Some(w) = Kit.space(Kit.space_class()) else { return .None }
+    let t = ui_shell.cf.text(id)?
+    defer t.drop()
+    Kit.app(w, t.lend())
+}
+
+fn opened(url: str, app: Option<str>) -> bool needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let .Some(w) = Kit.space(Kit.space_class()) else { return false }
+    let t = ui_shell.cf.text(url)?
+    defer t.drop()
+    let .Some(u) = Kit.url(Kit.url_class(), t.lend()) else { return false }
+    let .Some(id) = app else { return Kit.go(w, u) }
+    let .Some(p) = program(id)? else { return false }
+    let .Some(how) = Kit.how(Kit.how_class()) else { return false }
+    let .Some(all) = Kit.make(Kit.array_class()) else { return false }
+    defer all.drop()
+    Kit.push(all.lend(), u)
+    Kit.go_with(w, all.lend(), p, how, .None)
+    true
+}
+
+fn shown(path: str) -> bool needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let .Some(w) = Kit.space(Kit.space_class()) else { return false }
+    let t = ui_shell.cf.text(path)?
+    defer t.drop()
+    let .Some(u) = Kit.file(Kit.url_class(), t.lend()) else { return false }
+    let .Some(all) = Kit.make(Kit.array_class()) else { return false }
+    defer all.drop()
+    Kit.push(all.lend(), u)
+    Kit.show(w, all.lend())
+    true
+}
+
+fn asked(extension: str) -> Option<bool> needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } fails { ui_shell.cf.Refused } {
+    let .Some(done) = ui_shell.wait.Semaphore.new() else { return .None }
+    let .Some(told) = ui_shell.wait.Semaphore.new() else { return .None }
+    let .Some(yes) = ui_shell.wait.Semaphore.new() else { return .None }
+    let id = ui_shell.cf.text(extension)?
+    defer id.drop()
+    let b = Kit.stated() { state, _error =>
+        if state is .Some(s) {
+            told.signal()
+            if Kit.is_on(s) { yes.signal() }
+        }
+        done.signal()
+    }
+    Kit.state(Kit.manager_class(), id.lend(), b)
+    let _ = done.wait(PATIENCE)
+    objc.once_block_release(move b)
+    if told.came() { .Some(yes.came()) } else { .None }
+}

@@ -1,0 +1,205 @@
+/// What Vulti lists with macOS so that a site's passkey question and code field offer it: `PasskeyList`
+/// (apple/Shared/Core/PasskeyList.swift). Site, credential id, user handle and user name of each passkey, never its key; site and
+/// name of each login with a code, never the code. The app chooses what goes in (`codeLogins`, `passkeyIdentities`) and cleans
+/// the sites (`sites`). All of it waits for macOS: call it by `jobs`.
+///
+/// **The list belongs to the app's own AutoFill extension**: without one that is switched on, macOS keeps nothing.
+namespace ui_shell.listed
+
+@derive(Eq, Show)
+pub struct Passkey { pub site: str, pub user: str, pub id: Vec<u8>, pub handle: Vec<u8> }
+/// A site with a code, and the name it is offered under.
+@derive(Eq, Show)
+pub struct Code { pub site: str, pub label: str }
+
+pub service List {
+    /// The whole list becomes this one.
+    fn replace(passkeys: [Passkey], codes: [Code]) -> bool
+    fn add(passkeys: [Passkey], codes: [Code]) -> bool
+    /// The codes listed now: all, or those of a site.
+    fn codes(site: Option<str>) -> Vec<Code>
+    fn remove(codes: [Code]) -> bool
+    fn clear() -> bool
+}
+
+/// `codeLabels`: one name for each site. Its only login's; of several, the one last signed in with (`picked`); else the site.
+/// `logins`: site and user name, as `Code`, in the app's order.
+pub fn labels(logins: [Code], picked: [Code]) -> Vec<Code> {
+    let sites: Vec<str> = []
+    for l in logins { if !sites.contains(l.site) { sites.push(l.site.clone()) } }
+    sites.sort()
+    let out: Vec<Code> = []
+    for s in sites {
+        let names: Vec<str> = []
+        for l in logins { if l.site == s { names.push(if l.label.is_empty() { l.site.clone() } else { l.label.clone() }) } }
+        let label = if names.len() == 1 { names[0].clone() } else { s.clone() }
+        if names.len() > 1 { for p in picked { if p.site == s && names.contains(p.label) { label = p.label.clone(); break } } }
+        out.push(Code { site: s.clone(), label })
+    }
+    out
+}
+
+/// The sites that have one suggestion, which so remembers the login last used there.
+fn picks(had: [Code]) -> Vec<Code> {
+    let out: Vec<Code> = []
+    for c in had {
+        let n: u64 = 0
+        for d in had { if d.site == c.site { n += 1 } }
+        if n == 1 { out.push(Code { site: c.site.clone(), label: c.label.clone() }) }
+    }
+    out
+}
+
+/// After a rebuild from the unlocked main vault; two empty lists for an empty vault.
+pub fn replace(passkeys: [Passkey], logins: [Code]) -> bool needs { List } { List.replace(passkeys, labels(logins, picks(List.codes(.None)))) }
+
+/// `pickCode`: a login with a code was just filled on `site`, which is clean already; its code suggestion names it from now on.
+/// A site that has none gets none.
+pub fn pick(site: str, user: str) needs { List } {
+    if site.is_empty() { return }
+    let label = if user.is_empty() { site.clone() } else { user.clone() }
+    let had: Vec<Code> = []
+    for c in List.codes(.Some(site.clone())) { if c.site == site { had.push(Code { site: c.site.clone(), label: c.label.clone() }) } }
+    if had.is_empty() || (had.len() == 1 && had[0].label == label) { return }
+    let _ = List.remove(had)
+    let _ = List.add([], [Code { site: site.clone(), label }])
+}
+
+extern service Kit {
+    @objc_class("ASCredentialIdentityStore") priv fn store_class() -> objc.ObjcClass
+    @objc_class("ASPasskeyCredentialIdentity") priv fn passkey_class() -> objc.ObjcClass
+    @objc_class("ASOneTimeCodeCredentialIdentity") priv fn code_class() -> objc.ObjcClass
+    @objc_class("ASCredentialServiceIdentifier") priv fn service_class() -> objc.ObjcClass
+    @objc_class("NSMutableArray") priv fn array_class() -> objc.ObjcClass
+    @objc("alloc") priv fn alloc(c: objc.ObjcClass) -> ui_shell.cf.Ref
+    @objc("new") priv fn make(c: objc.ObjcClass) -> Option<ui_shell.cf.Own>
+    @objc("addObject:") priv fn push(a: ui_shell.cf.Ref, o: ui_shell.cf.Ref)
+    @objc("count") priv fn count(a: ui_shell.cf.Ref) -> u64
+    @objc("objectAtIndex:") priv fn at(a: ui_shell.cf.Ref, i: u64) -> ui_shell.cf.Ref
+    @objc("isKindOfClass:") priv fn is_a(o: ui_shell.cf.Ref, c: objc.ObjcClass) -> bool
+    @objc("sharedStore") priv fn store(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("initWithRelyingPartyIdentifier:userName:credentialID:userHandle:recordIdentifier:") priv fn passkey(o: ui_shell.cf.Ref, site: ui_shell.cf.Ref, user: ui_shell.cf.Ref, id: ui_shell.cf.Ref, handle: ui_shell.cf.Ref, record: Option<ui_shell.cf.Ref>) -> Option<ui_shell.cf.Own>
+    @objc("initWithIdentifier:type:") priv fn service(o: ui_shell.cf.Ref, id: ui_shell.cf.Ref, kind: i64) -> Option<ui_shell.cf.Own>
+    @objc("initWithServiceIdentifier:label:recordIdentifier:") priv fn code(o: ui_shell.cf.Ref, s: ui_shell.cf.Ref, label: ui_shell.cf.Ref, record: Option<ui_shell.cf.Ref>) -> Option<ui_shell.cf.Own>
+    @objc("replaceCredentialIdentityEntries:completion:") priv fn replace(s: ui_shell.cf.Ref, all: ui_shell.cf.Ref, done: objc.OnceBlock<fn(bool, u64) -> ()>)
+    @objc("saveCredentialIdentityEntries:completion:") priv fn save(s: ui_shell.cf.Ref, all: ui_shell.cf.Ref, done: objc.OnceBlock<fn(bool, u64) -> ()>)
+    @objc("removeCredentialIdentityEntries:completion:") priv fn remove(s: ui_shell.cf.Ref, all: ui_shell.cf.Ref, done: objc.OnceBlock<fn(bool, u64) -> ()>)
+    @objc("removeAllCredentialIdentitiesWithCompletion:") priv fn clear(s: ui_shell.cf.Ref, done: objc.OnceBlock<fn(bool, u64) -> ()>)
+    @objc("getCredentialIdentitiesForService:credentialIdentityTypes:completionHandler:") priv fn had(s: ui_shell.cf.Ref, of: Option<ui_shell.cf.Ref>, kinds: u64, done: objc.OnceBlock<fn(Option<ui_shell.cf.Ref>) -> ()>)
+    @objc_block("once") priv fn told(f: (bool, u64) -> ()) -> objc.OnceBlock<fn(bool, u64) -> ()>
+    @objc_block("once") priv fn given(f: Option<ui_shell.cf.Ref> -> ()) -> objc.OnceBlock<fn(Option<ui_shell.cf.Ref>) -> ()>
+    @objc("serviceIdentifier") priv fn its_service(o: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("identifier") priv fn its_id(o: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("label") priv fn its_label(o: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+}
+
+/// `ASCredentialIdentityTypesOneTimeCode`; `ASCredentialServiceIdentifierTypeDomain`.
+const CODES: u64 = 4
+const DOMAIN: i64 = 0
+
+/// What is done to the list with some identities.
+@derive(Copy, Eq)
+enum Act { Replace, Save, Remove }
+
+pub layer List.Live: List needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime, objc.AutoreleasePool } {
+    fn replace(passkeys: [Passkey], codes: [Code]) -> bool { act(.Replace, passkeys, codes) }
+    fn add(passkeys: [Passkey], codes: [Code]) -> bool { act(.Save, passkeys, codes) }
+    fn remove(codes: [Code]) -> bool { act(.Remove, [], codes) }
+    fn clear() -> bool {
+        let .Some(s) = Kit.store(Kit.store_class()) else { return false }
+        let .Some(done) = ui_shell.wait.Semaphore.new() else { return false }
+        let .Some(fine) = ui_shell.wait.Semaphore.new() else { return false }
+        let b = Kit.told() { ok, _error => if ok { fine.signal() }; done.signal() }
+        Kit.clear(s, b)
+        let _ = done.wait(ui_shell.wait.FOREVER)
+        objc.once_block_release(move b)
+        fine.came()
+    }
+    fn codes(site: Option<str>) -> Vec<Code> {
+        let out: Vec<Code> = []
+        objc.with_autorelease_pool() { out = read(site) ?? [] }
+        out
+    }
+}
+
+fn act(how: Act, passkeys: [Passkey], codes: [Code]) -> bool needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime, objc.AutoreleasePool } {
+    let ok = false
+    objc.with_autorelease_pool() { ok = acted(how, passkeys, codes) ?? false }
+    ok
+}
+
+fn domain(site: str) -> ui_shell.cf.Own needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let t = ui_shell.cf.text(site)?
+    defer t.drop()
+    match move Kit.service(Kit.alloc(Kit.service_class()), t.lend(), DOMAIN) { .Some(s) => s, .None => fail ui_shell.cf.Refused {} }
+}
+
+fn acted(how: Act, passkeys: [Passkey], codes: [Code]) -> bool needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } fails { ui_shell.cf.Refused } {
+    let .Some(s) = Kit.store(Kit.store_class()) else { return false }
+    let .Some(all) = Kit.make(Kit.array_class()) else { return false }
+    defer all.drop()
+    for p in passkeys {
+        let site = ui_shell.cf.text(p.site)?
+        defer site.drop()
+        let user = ui_shell.cf.text(p.user)?
+        defer user.drop()
+        let id = ui_shell.cf.data(p.id)?
+        defer id.drop()
+        let handle = ui_shell.cf.data(p.handle)?
+        defer handle.drop()
+        let .Some(i) = Kit.passkey(Kit.alloc(Kit.passkey_class()), site.lend(), user.lend(), id.lend(), handle.lend(), .None) else { return false }
+        Kit.push(all.lend(), i.lend())
+        i.drop()
+    }
+    for c in codes {
+        let at = domain(c.site)?
+        defer at.drop()
+        let label = ui_shell.cf.text(c.label)?
+        defer label.drop()
+        let .Some(i) = Kit.code(Kit.alloc(Kit.code_class()), at.lend(), label.lend(), .None) else { return false }
+        Kit.push(all.lend(), i.lend())
+        i.drop()
+    }
+    let .Some(done) = ui_shell.wait.Semaphore.new() else { return false }
+    let .Some(fine) = ui_shell.wait.Semaphore.new() else { return false }
+    let b = Kit.told() { ok, _error => if ok { fine.signal() }; done.signal() }
+    match how {
+        .Replace => Kit.replace(s, all.lend(), b)
+        .Save => Kit.save(s, all.lend(), b)
+        .Remove => Kit.remove(s, all.lend(), b)
+    }
+    let _ = done.wait(ui_shell.wait.FOREVER)
+    objc.once_block_release(move b)
+    fine.came()
+}
+
+/// The answer is one list, which is kept until it has been read here.
+fn read(site: Option<str>) -> Vec<Code> needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } fails { ui_shell.cf.Refused } {
+    let out: Vec<Code> = []
+    let .Some(s) = Kit.store(Kit.store_class()) else { return out }
+    let .Some(done) = ui_shell.wait.Semaphore.new() else { return out }
+    let of: Option<ui_shell.cf.Own> = match site { .Some(t) => { let d = domain(t)?; Option.Some(move d) }, .None => Option.None }
+    let box = std.hot.box_new_shared<Option<ui_shell.cf.Ref>>(.None)
+    let b = Kit.given() { list =>
+        if list is .Some(l) { let _ = std.hot.with_box_mut<Option<ui_shell.cf.Ref>, ()>(box) { mut at => at = .Some(ui_shell.cf.kept(l).park()) } }
+        done.signal()
+    }
+    match move of {
+        .Some(d) => { Kit.had(s, .Some(d.lend()), CODES, b); d.drop() }
+        .None => Kit.had(s, .None, CODES, b)
+    }
+    let _ = done.wait(ui_shell.wait.FOREVER)
+    objc.once_block_release(move b)
+    let .Some(l) = (std.hot.try_box_into_inner<Option<ui_shell.cf.Ref>>(box) ?? .None) else { return out }
+    let all = ui_shell.cf.claim(l)
+    defer all.drop()
+    for i in 0..Kit.count(all.lend()) {
+        let o = Kit.at(all.lend(), i)
+        if !Kit.is_a(o, Kit.code_class()) { continue }
+        let .Some(at) = Kit.its_service(o) else { continue }
+        let .Some(id) = Kit.its_id(at) else { continue }
+        let .Some(label) = Kit.its_label(o) else { continue }
+        out.push(Code { site: ui_shell.cf.text_of(id) ?? continue, label: ui_shell.cf.text_of(label) ?? continue })
+    }
+    out
+}

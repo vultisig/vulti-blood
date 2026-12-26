@@ -1,0 +1,96 @@
+namespace ui_shell.jobs
+
+/// A Mac where the person chooses `path` ("" to cancel) and everything answers as `ok` says.
+layer Panels.One(move path: str): ui_shell.panel.Panels {
+    fn open(a: ui_shell.panel.Ask) -> Vec<str> fails { ui_shell.panel.NoPanel } { if path.is_empty() { [] } else { [path.clone()] } }
+    fn save(name: str, a: ui_shell.panel.Ask) -> Option<str> fails { ui_shell.panel.NoPanel } { if path.is_empty() { .None } else { .Some(path.clone()) } }
+}
+layer Files.One(ok: bool, log: u64): ui_shell.kept.Files {
+    fn bookmark(folder: str) -> Option<Vec<u8>> { if ok { .Some(std.bytes.of_str(folder)) } else { .None } }
+    fn folder(bookmark: [u8]) -> Option<str> { if ok { .Some("/now/here") } else { .None } }
+    fn write(bookmark: [u8], name: str, bytes: [u8]) -> bool { std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("write $name ${bytes.len()}") }; ok }
+    fn trash(path: str) -> bool { std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("trash $path") }; ok }
+}
+layer Images.One(ok: bool): ui_shell.picture.Images {
+    fn pixels(image: [u8], side: u64) -> Option<ui_shell.picture.Pixels> { if ok { .Some(ui_shell.picture.Pixels { width: side, height: 1, rgba: [1, 2, 3, 255] }) } else { .None } }
+    fn longest(image: [u8]) -> Option<u64> { if ok { .Some(300) } else { .None } }
+    fn jpeg(p: ui_shell.picture.Pixels, quality: f64) -> Option<Vec<u8>> { .Some([0xFF, 0xD8, 0xFF, 0xD9]) }
+    fn png(p: ui_shell.picture.Pixels) -> Option<Vec<u8>> { .None }
+    fn code(image: [u8]) -> Option<Vec<u8>> { if ok { .Some(b"code") } else { .None } }
+    fn read(image: [u8], barcodes: bool) -> Option<ui_shell.picture.Read> { if ok { .Some(ui_shell.picture.Read { lines: ["4242"], barcode: .None }) } else { .None } }
+}
+layer List.One(ok: bool): ui_shell.listed.List {
+    fn replace(passkeys: [ui_shell.listed.Passkey], codes: [ui_shell.listed.Code]) -> bool { ok }
+    fn add(passkeys: [ui_shell.listed.Passkey], codes: [ui_shell.listed.Code]) -> bool { ok }
+    fn codes(site: Option<str>) -> Vec<ui_shell.listed.Code> { [] }
+    fn remove(codes: [ui_shell.listed.Code]) -> bool { ok }
+    fn clear() -> bool { ok }
+}
+layer Elsewhere.One(on: Option<bool>): ui_shell.open.Elsewhere {
+    fn has(app: str) -> bool { false }
+    fn open(url: str, app: Option<str>) -> bool { false }
+    fn reveal(path: str) -> bool { false }
+    fn safari_settings(extension: str) {}
+    fn safari_on(extension: str) -> Option<bool> { on }
+    fn autofill_settings() -> bool { on ?? false }
+}
+layer Notices.One(ok: bool): ui_shell.reminder.Notices {
+    fn offset(at: i64) -> i64 { 0 }
+    fn take_back(ids: [str], shown: bool) {}
+    fn at_ten(id: str, body: str, day: ui_shell.reminder.Day) {}
+    fn ask() -> bool { ok }
+}
+layer Person.Nobody: Person {
+    fn touch(reason: str) -> Option<ui_shell.auth.Passing> { .None }
+    fn photos(most: u64) -> Option<ui_shell.show.Photos> { if most > 1 { .Some(ui_shell.show.Photos { files: [b"one"], missed: 1 }) } else { .None } }
+}
+
+fn word(a: Answer) -> str {
+    match a {
+        .Yes => "yes", .No => "no", .Unknown => "unknown", .Cancelled => "cancelled", .Failed => "failed", .TooLarge { path } => "too large $path", .Saved { path } => "saved $path"
+        .File { path, bytes } => "file $path ${bytes.len()}", .Folder { path, bookmark } => "folder $path ${bookmark.len()}", .Text { text } => "text $text", .Bytes { bytes } => "bytes ${bytes.len()}"
+        .Pixels { pixels } => "pixels ${pixels.width}", .Read { read } => "read ${read.lines.len()}", .Photos { photos } => "photos ${photos.files.len()} ${photos.missed}", .Allowed { grant: _ } => "allowed"
+    }
+}
+fn said(path: str, ok: bool, log: u64, move job: Job) -> str needs { std.os.Libc, std.sys.Fs } {
+    provide { Person.Nobody, Panels.One(path.clone()), Files.One(ok, log), Images.One(ok), List.One(ok), Elsewhere.One(if ok { Option.Some(true) } else { Option.None }), Notices.One(ok) } { word(done(move job)) }
+}
+fn a_list() -> Job { .List { passkeys: [], logins: [] } }
+
+test "each job gives its own answer" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("jobs")?
+        defer dir.close_quiet()
+        let at = "${dir.path()}/f"
+        let log = std.hot.box_new<Vec<str>>([])
+        assert said(at, true, log, .Save { name: "f", bytes: b"12345" }) == "saved $at"
+        assert said(at, true, log, .Open { ask: ui_shell.panel.Ask {}, most: 5 }) == "file $at 5"
+        assert said(at, true, log, .Open { ask: ui_shell.panel.Ask {}, most: 4 }) == "too large $at"
+        assert said("", true, log, .Open { ask: ui_shell.panel.Ask {}, most: 4 }) == "cancelled"
+        assert said("", true, log, .Save { name: "f", bytes: b"1" }) == "cancelled"
+        assert said("/f", true, log, .Folder { ask: ui_shell.panel.Ask {} }) == "folder /f 2"
+        assert said("", true, log, .Folder { ask: ui_shell.panel.Ask {} }) == "cancelled"
+        assert said("/f", false, log, .Folder { ask: ui_shell.panel.Ask {} }) == "failed"
+        assert said("", true, log, .Trash { path: "/a" }) == "yes" && said("", false, log, .Trash { path: "/b" }) == "no"
+        assert said("", true, log, .Write { bookmark: [], name: "n", bytes: b"123" }) == "yes" && said("", false, log, .Write { bookmark: [], name: "n", bytes: b"" }) == "no"
+        std.hot.with_box<Vec<str>, ()>(log) { l => assert l == ["trash /a", "trash /b", "write n 3", "write n 0"] }
+        assert said("", true, log, .Where { bookmark: [] }) == "text /now/here" && said("", false, log, .Where { bookmark: [] }) == "no"
+    }
+}
+
+test "pictures, lists and questions" { provide { std.os.Libc, std.sys.SystemFs } {
+    let log = std.hot.box_new<Vec<str>>([])
+    assert said("", true, log, .Code { image: b"x" }) == "bytes 4" && said("", false, log, .Code { image: b"x" }) == "no"
+    assert said("", true, log, .Pixels { image: b"x", side: 9 }) == "pixels 9" && said("", false, log, .Pixels { image: b"x", side: 9 }) == "no"
+    assert said("", true, log, .Photo { image: b"x", most: 4 }) == "bytes 4" && said("", true, log, .Photo { image: b"x", most: 3 }) == "too large "
+    assert said("", false, log, .Photo { image: b"x", most: 4 }) == "no"
+    assert said("", true, log, .Read { image: b"x", barcodes: true }) == "read 1" && said("", false, log, .Read { image: b"x", barcodes: true }) == "no"
+    assert said("", true, log, .Photos { most: 20 }) == "photos 1 1" && said("", true, log, .Photos { most: 1 }) == "failed"
+    assert said("", true, log, .Touch { reason: "x" }) == "no"
+    assert said("", true, log, .SafariOn { extension: "x" }) == "yes" && said("", false, log, .SafariOn { extension: "x" }) == "unknown"
+    for ok in [true, false] {
+        let want = if ok { "yes" } else { "no" }
+        assert said("", ok, log, .AskToNotify) == want && said("", ok, log, .AutofillSettings) == want && said("", ok, log, .ListClear) == want && said("", ok, log, a_list()) == want
+        assert said("", ok, log, .ListAdd { passkey: ui_shell.listed.Passkey { site: "", user: "", id: [], handle: [] } }) == want
+    }
+} }

@@ -1,0 +1,253 @@
+/// Choosing files and folders, and where to save: the system's own panels, as SwiftUI's `fileImporter` and `fileExporter`
+/// and the one `NSOpenPanel` of the Swift use them (apple/Shared/UI: ImportViews, BackupViews, EmergencyViews, ItemViews,
+/// FileViews, VaultViews). The app is not sandboxed, so a path is enough to read or write; `kept.blood` keeps one.
+///
+/// **Call them from a task.** The panel is a sheet on the app's window and the window goes on drawing; the call waits for the
+/// person. On the main thread the call runs the panel by itself, and the window stands still.
+namespace ui_shell.panel
+
+/// What may be chosen (`allowedContentTypes`).
+@derive(Copy, Eq, Show)
+pub enum Kind {
+    /// `.item`, `.data`: any file.
+    Any,
+    /// `.folder`: folders, and no file.
+    Folder,
+    Image,
+    /// `[.commaSeparatedText, .plainText]`: a password file.
+    Csv,
+    /// `[.json, .plainText, .text, .data]`: another app's codes.
+    Codes,
+}
+
+/// The type identifiers of a kind; none: any file.
+pub fn Kind.types(k: Kind) -> Vec<str> {
+    match k {
+        .Any | .Folder | .Codes => []
+        .Image => ["public.image"]
+        .Csv => ["public.comma-separated-values-text", "public.plain-text"]
+    }
+}
+
+pub struct Ask {
+    pub kind: Kind = Kind.Any
+    pub many: bool = false
+    /// A line in the panel and its button's word, in the app's language; "" for the system's.
+    pub message: str = ""
+    pub button: str = ""
+    /// The folder it opens in; "" for where the person was last.
+    pub folder: str = ""
+}
+
+@derive(Copy, Eq, Show)
+pub struct NoPanel {}
+
+/// What a panel needs of macOS. `Panels.Live` is the Mac; tests have one of their own.
+pub service Panels {
+    /// The paths chosen, in the panel's order; none if it was cancelled.
+    fn open(a: Ask) -> Vec<str> fails { NoPanel }
+    /// Where to save a file that is called `name` to begin with; none if it was cancelled. The person has been asked
+    /// about a file that is there already.
+    fn save(name: str, a: Ask) -> Option<str> fails { NoPanel }
+}
+
+extern service Kit {
+    @objc_class("NSOpenPanel") priv fn open_class() -> objc.ObjcClass
+    @objc_class("NSSavePanel") priv fn save_class() -> objc.ObjcClass
+    @objc_class("NSApplication") priv fn app_class() -> objc.ObjcClass
+    @objc_class("NSURL") priv fn url_class() -> objc.ObjcClass
+    @objc_class("NSMutableArray") priv fn array_class() -> objc.ObjcClass
+    @objc_class("UTType") priv fn type_class() -> objc.ObjcClass
+    @objc("openPanel") priv fn open_panel(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("savePanel") priv fn save_panel(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("sharedApplication") priv fn app(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("keyWindow") priv fn key_window(a: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("mainWindow") priv fn main_window(a: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("new") priv fn make(c: objc.ObjcClass) -> Option<ui_shell.cf.Own>
+    @objc("addObject:") priv fn push(a: ui_shell.cf.Ref, o: ui_shell.cf.Ref)
+    @objc("count") priv fn count(a: ui_shell.cf.Ref) -> u64
+    @objc("objectAtIndex:") priv fn at(a: ui_shell.cf.Ref, i: u64) -> ui_shell.cf.Ref
+    @objc("typeWithIdentifier:") priv fn kind(c: objc.ObjcClass, id: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("fileURLWithPath:isDirectory:") priv fn folder(c: objc.ObjcClass, path: ui_shell.cf.Ref, dir: bool) -> Option<ui_shell.cf.Ref>
+    @objc("setCanChooseFiles:") priv fn files(p: ui_shell.cf.Ref, yes: bool)
+    @objc("setCanChooseDirectories:") priv fn folders(p: ui_shell.cf.Ref, yes: bool)
+    @objc("setAllowsMultipleSelection:") priv fn many(p: ui_shell.cf.Ref, yes: bool)
+    @objc("setCanCreateDirectories:") priv fn can_make(p: ui_shell.cf.Ref, yes: bool)
+    @objc("setAllowedContentTypes:") priv fn types(p: ui_shell.cf.Ref, t: ui_shell.cf.Ref)
+    @objc("setMessage:") priv fn message(p: ui_shell.cf.Ref, s: ui_shell.cf.Ref)
+    @objc("setPrompt:") priv fn button(p: ui_shell.cf.Ref, s: ui_shell.cf.Ref)
+    @objc("setNameFieldStringValue:") priv fn name(p: ui_shell.cf.Ref, s: ui_shell.cf.Ref)
+    @objc("setDirectoryURL:") priv fn start_in(p: ui_shell.cf.Ref, u: ui_shell.cf.Ref)
+    @objc("runModal") priv fn run(p: ui_shell.cf.Ref) -> i64
+    @objc("beginSheetModalForWindow:completionHandler:") priv fn sheet(p: ui_shell.cf.Ref, w: ui_shell.cf.Ref, done: ui_shell.cf.Ref)
+    @objc("beginWithCompletionHandler:") priv fn alone(p: ui_shell.cf.Ref, done: ui_shell.cf.Ref)
+    @objc("URLs") priv fn chosen(p: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("URL") priv fn where_to(p: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc_block("once") priv fn answered(f: i64 -> ()) -> objc.OnceBlock<fn(i64) -> ()>
+    /// The block as an object, one more owner of it: a message inside another block can then be given it.
+    priv fn as_object(b: objc.OnceBlock<fn(i64) -> ()>) -> Option<ui_shell.cf.Own> = "_Block_copy"
+}
+
+/// `NSModalResponseOK`
+const OK: i64 = 1
+
+/// What goes to the main thread and comes back. The panel is parked here from its making to its end.
+struct Shown { ask: Ask, name: Option<str>, panel: Option<ui_shell.cf.Ref>, paths: Vec<str> }
+
+pub layer Panels.Live: Panels needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.wait.Main, objc.BlockRuntime } {
+    fn open(a: Ask) -> Vec<str> fails { NoPanel } { show(copied(a), .None)? }
+    fn save(name: str, a: Ask) -> Option<str> fails { NoPanel } {
+        let paths = show(copied(a), .Some(name.clone()))?
+        if paths.is_empty() { .None } else { .Some(paths[0].clone()) }
+    }
+}
+
+fn copied(a: Ask) -> Ask { Ask { kind: a.kind, many: a.many, message: a.message.clone(), button: a.button.clone(), folder: a.folder.clone() } }
+
+fn show(move a: Ask, move name: Option<str>) -> Vec<str> needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.wait.Main, objc.BlockRuntime } fails { NoPanel } {
+    let box = std.hot.box_new_shared<Shown>(Shown { ask: move a, name: move name, panel: .None, paths: [] })
+    let ok = if ui_shell.wait.is_main() { modal(box) } else { sheet(box) }
+    // The panel's end, and what was chosen in it.
+    let out = std.hot.try_box_into_inner<Shown>(box)
+    match move out {
+        .Some(s) => {
+            if s.panel is .Some(p) { ui_shell.cf.claim(p).drop() }
+            if !ok { fail NoPanel {} }
+            s.paths
+        }
+        .None => fail NoPanel {}
+    }
+}
+
+/// On the main thread: made, run and read in one go.
+fn modal(box: u64) -> bool needs { Kit, ui_shell.cf.Sys } {
+    let .Some(p) = prepared(box) else { return false }
+    if Kit.run(p) == OK { read(box) }
+    true
+}
+
+/// From another thread: made there and begun as a sheet, waited for here, read there.
+fn sheet(box: u64) -> bool needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.wait.Main, objc.BlockRuntime } {
+    let .Some(begun) = ui_shell.wait.Semaphore.new() else { return false }
+    let .Some(done) = ui_shell.wait.Semaphore.new() else { return false }
+    let .Some(yes) = ui_shell.wait.Semaphore.new() else { return false }
+    let answer = Kit.answered() { how =>
+        if how == OK { yes.signal() }
+        done.signal()
+    }
+    let object = Kit.as_object(answer)
+    let ok = if move object is .Some(o) {
+        let handler = o.lend()
+        ui_shell.wait.run_on_main(move ui_shell.wait.Main.work() { if begin(box, handler) { begun.signal() } })
+        let ok = begun.came()
+        if ok {
+            let _ = done.wait(ui_shell.wait.FOREVER)
+            if yes.came() { ui_shell.wait.run_on_main(move ui_shell.wait.Main.work() { read(box) }) }
+        }
+        o.drop()
+        ok
+    } else { false }
+    objc.once_block_release(move answer)
+    ok
+}
+
+fn begin(box: u64, handler: ui_shell.cf.Ref) -> bool needs { Kit, ui_shell.cf.Sys } {
+    let .Some(p) = prepared(box) else { return false }
+    let window: Option<ui_shell.cf.Ref> = match Kit.app(Kit.app_class()) {
+        .Some(app) => match Kit.key_window(app) { .Some(w) => .Some(w), .None => Kit.main_window(app) }
+        .None => .None
+    }
+    match window { .Some(w) => Kit.sheet(p, w, handler), .None => Kit.alone(p, handler) }
+    true
+}
+
+/// The panel as asked for, parked in the box.
+fn prepared(box: u64) -> Option<ui_shell.cf.Ref> needs { Kit, ui_shell.cf.Sys } {
+    std.hot.with_box_mut<Shown, Option<ui_shell.cf.Ref>>(box) { mut s =>
+        let made = if s.name is .Some(_) { Kit.save_panel(Kit.save_class()) } else { Kit.open_panel(Kit.open_class()) }
+        if made is .Some(p) {
+            s.panel = .Some(ui_shell.cf.kept(p).park())
+            if (try fill(p, s.ask, s.name)) is .Ok(_) { .Some(p) } else { .None }
+        } else { .None }
+    }
+}
+
+fn fill(p: ui_shell.cf.Ref, a: Ask, name: Option<str>) needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    if name is .Some(n) {
+        let t = ui_shell.cf.text(n)?
+        Kit.name(p, t.lend())
+        t.drop()
+        Kit.can_make(p, true)
+    } else {
+        Kit.files(p, a.kind != .Folder)
+        Kit.folders(p, a.kind == .Folder)
+        Kit.many(p, a.many)
+        let wanted = a.kind.types()
+        if !wanted.is_empty() {
+            let .Some(list) = Kit.make(Kit.array_class()) else { fail ui_shell.cf.Refused {} }
+            defer list.drop()
+            for w in wanted {
+                let t = ui_shell.cf.text(w)?
+                let kind = Kit.kind(Kit.type_class(), t.lend())
+                t.drop()
+                // An empty list would allow everything: a type that this Mac does not know is a failure.
+                let .Some(k) = kind else { fail ui_shell.cf.Refused {} }
+                Kit.push(list.lend(), k)
+            }
+            Kit.types(p, list.lend())
+        }
+    }
+    if !a.message.is_empty() { let t = ui_shell.cf.text(a.message)?; Kit.message(p, t.lend()); t.drop() }
+    if !a.button.is_empty() { let t = ui_shell.cf.text(a.button)?; Kit.button(p, t.lend()); t.drop() }
+    if !a.folder.is_empty() {
+        let t = ui_shell.cf.text(a.folder)?
+        if Kit.folder(Kit.url_class(), t.lend(), true) is .Some(u) { Kit.start_in(p, u) }
+        t.drop()
+    }
+}
+
+/// The paths of what was chosen. One that is no text is left out.
+fn read(box: u64) needs { Kit, ui_shell.cf.Sys } {
+    std.hot.with_box_mut<Shown, ()>(box) { mut s =>
+        if s.panel is .Some(p) {
+            if s.name is .Some(_) {
+                if Kit.where_to(p) is .Some(u) { if ui_shell.cf.url_path(u) is .Some(t) { s.paths.push(t) } }
+            } else if Kit.chosen(p) is .Some(all) {
+                for i in 0..Kit.count(all) { if ui_shell.cf.url_path(Kit.at(all, i)) is .Some(t) { s.paths.push(t) } }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------- what the screens ask
+
+/// What became of a file to save.
+@derive(Copy, Eq, Show)
+pub enum Saved { Saved, Cancelled, Failed }
+
+/// `fileExporter`: asks where, and writes `bytes` there, whole or not at all. The path is given for what follows ("Backup
+/// saved as …", "Move CSV to Trash"). Nothing is written anywhere else.
+pub fn export(name: str, bytes: [u8]) -> (Saved, str) needs { Panels, std.os.Libc } {
+    let at = try { Panels.save(name, Ask {})? } catch { NoPanel { .. } => return (.Failed, "") }
+    match at {
+        .Some(path) => if (try std.os.save_atomic(path, bytes)) is .Ok(_) { (.Saved, path.clone()) } else { (.Failed, path.clone()) }
+        .None => (.Cancelled, "")
+    }
+}
+
+/// A file as chosen: its path and what is in it.
+pub enum Chosen { File { path: str, bytes: Vec<u8> }, Cancelled, TooLarge { path: str }, Failed }
+
+/// `fileImporter` for one file, and its bytes, which the caller wipes: a password file or a key's picture is in them. One
+/// over `most` bytes is not read.
+pub fn import(a: Ask, most: u64) -> Chosen needs { Panels, std.sys.Fs } {
+    let all = try { Panels.open(a)? } catch { NoPanel { .. } => return .Failed }
+    if all.is_empty() { return .Cancelled }
+    let path = all[0].clone()
+    let size = try { std.sys.Fs.stat(std.sys.Fs.resolve(path)?)?.len } catch { std.sys.IoError { .. } => return .Failed }
+    if size > most { return .TooLarge { path } }
+    let bytes = try { std.sys.Fs.read(path)? } catch { std.sys.IoError { .. } => return .Failed }
+    // It may have grown since it was looked at.
+    if bytes.len() > most { bytes.zeroize(); return .TooLarge { path } }
+    .File { path, bytes: move bytes }
+}

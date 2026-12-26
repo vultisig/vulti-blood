@@ -1,0 +1,51 @@
+namespace ui_shell.listed
+
+fn c(site: str, label: str) -> Code { Code { site: site.clone(), label: label.clone() } }
+
+/// What macOS lists, in a box.
+layer List.Mem(box: u64): List {
+    fn replace(passkeys: [Passkey], codes: [Code]) -> bool { std.hot.with_box_mut<Vec<Code>, ()>(box) { mut v => v = copied(codes) }; true }
+    fn add(passkeys: [Passkey], codes: [Code]) -> bool { std.hot.with_box_mut<Vec<Code>, ()>(box) { mut v => for x in codes { v.push(c(x.site, x.label)) } }; true }
+    fn codes(site: Option<str>) -> Vec<Code> { std.hot.with_box<Vec<Code>, Vec<Code>>(box) { v => copied(v) } }
+    fn remove(codes: [Code]) -> bool {
+        std.hot.with_box_mut<Vec<Code>, ()>(box) { mut v =>
+            let left: Vec<Code> = []
+            for x in v { let out = false; for y in codes { if x == y { out = true } }; if !out { left.push(c(x.site, x.label)) } }
+            v = move left
+        }
+        true
+    }
+    fn clear() -> bool { true }
+}
+fn copied(all: [Code]) -> Vec<Code> { let out: Vec<Code> = []; for x in all { out.push(c(x.site, x.label)) }; out }
+fn after(had: [Code], site: str, user: str) -> Vec<Code> {
+    let box = std.hot.box_new<Vec<Code>>(copied(had))
+    provide { List.Mem(box) } { pick(site, user) }
+    std.hot.with_box<Vec<Code>, Vec<Code>>(box) { v => copied(v) }
+}
+
+test "one name for each site" {
+    assert labels([c("b.com", "x"), c("a.com", "")], []) == [c("a.com", "a.com"), c("b.com", "x")]
+    // Several logins: the site itself, unless one of them was picked.
+    assert labels([c("a.com", "x"), c("a.com", "y")], []) == [c("a.com", "a.com")]
+    assert labels([c("a.com", "x"), c("a.com", "y")], [c("b.com", "x"), c("a.com", "y")]) == [c("a.com", "y")]
+    assert labels([c("a.com", "x"), c("a.com", "y")], [c("a.com", "gone")]) == [c("a.com", "a.com")]
+    // The only login's name, whatever was picked before.
+    assert labels([c("a.com", "x")], [c("a.com", "a.com")]) == [c("a.com", "x")]
+}
+
+test "a new list remembers the login last used" {
+    let box = std.hot.box_new<Vec<Code>>([c("a.com", "y"), c("b.com", "1"), c("b.com", "2")])
+    provide { List.Mem(box) } { assert replace([], [c("a.com", "x"), c("a.com", "y"), c("b.com", "1"), c("b.com", "2")]) }
+    // b.com had two suggestions, which say nothing about the last one.
+    std.hot.with_box<Vec<Code>, ()>(box) { v => assert v == [c("a.com", "y"), c("b.com", "b.com")] }
+}
+
+test "the login just filled is the one offered" {
+    assert after([c("a.com", "a.com"), c("b.com", "z")], "a.com", "x") == [c("b.com", "z"), c("a.com", "x")]
+    assert after([c("a.com", "x")], "a.com", "") == [c("a.com", "a.com")]
+    // Nothing is listed for a site that had nothing, and nothing changes for the same name.
+    assert after([c("b.com", "z")], "a.com", "x") == [c("b.com", "z")]
+    assert after([c("a.com", "x"), c("b.com", "z")], "a.com", "x") == [c("a.com", "x"), c("b.com", "z")]
+    assert after([c("a.com", "x")], "", "x") == [c("a.com", "x")]
+}

@@ -1,0 +1,342 @@
+/// Images, in memory only: what a file, a drop or the clipboard gives, as pixels; a photo without what it says of its maker;
+/// the code or the text in it. `PictureCodec` (apple/Shared/Core/PictureCodec.swift), `Photos` (Photos.swift), `ScanReader`
+/// (ItemScan.swift) and the QR code in a picture (apple/Shared/UI/EmergencyModel.swift:299, by Vision here).
+/// All of it is slow: call it by `jobs`.
+namespace ui_shell.picture
+
+/// The longest side that is kept, as both of the Swift's have it.
+pub const MOST_PIXELS: u64 = 4096
+/// `ScanReader` reads text at this size.
+const READ_PIXELS: u64 = 3000
+
+/// Pixels in rows from the top, red, green, blue and an opaque 255, sRGB. The picture may hold a key: `wipe` it.
+pub struct Pixels { pub width: u64, pub height: u64, pub rgba: Vec<u8> }
+pub fn Pixels.wipe(mut p: Pixels) { p.rgba.zeroize() }
+
+/// What Vision finds in a photo: its lines of text from the top, and its PDF417 barcode (the back of a licence).
+pub struct Read { pub lines: Vec<str>, pub barcode: Option<str> }
+/// A card's number may be in it.
+pub fn Read.wipe(mut r: Read) {
+    for l in mut r.lines { std.text.zeroize(mut l) }
+    if move std.mem.replace(mut r.barcode, .None) is .Some(b) { std.text.zeroize(mut b) }
+}
+
+pub enum Photo { Clean { jpeg: Vec<u8> }, NotAnImage, TooLarge }
+
+/// What this needs of macOS. `Images.Live` is the Mac; tests have one of their own.
+pub service Images {
+    /// The pixels of any image, upright, its longest side at most `side`, on white.
+    fn pixels(image: [u8], side: u64) -> Option<Pixels>
+    /// The longest side as the file says it; 0 if it does not, none if this is no image.
+    fn longest(image: [u8]) -> Option<u64>
+    fn jpeg(p: Pixels, quality: f64) -> Option<Vec<u8>>
+    fn png(p: Pixels) -> Option<Vec<u8>>
+    /// The first QR code's text, for the caller to wipe.
+    fn code(image: [u8]) -> Option<Vec<u8>>
+    fn read(image: [u8], barcodes: bool) -> Option<Read>
+}
+
+/// `Photos.clean`: a photo to keep, as a JPEG that says nothing but its pixels, at most `most` bytes long. Smaller by a
+/// quarter until it fits.
+pub fn photo(image: [u8], most: u64) -> Photo needs { Images } {
+    let .Some(longest) = Images.longest(image) else { return .NotAnImage }
+    let side = if longest > 0 { std.num.min(longest, MOST_PIXELS) } else { MOST_PIXELS }
+    while side >= 256 {
+        let .Some(p) = Images.pixels(image, side) else { return .NotAnImage }
+        defer p.wipe()
+        let .Some(j) = Images.jpeg(p, 0.85) else { return .NotAnImage }
+        defer j.zeroize()
+        let .Some(clean) = plain_jpeg(j) else { return .NotAnImage }
+        if clean.len() <= most { return .Clean { jpeg: move clean } }
+        clean.zeroize()
+        side = side * 3 / 4
+    }
+    // The Swift has no loop to go round for a picture smaller than that, and calls it too large.
+    .TooLarge
+}
+
+/// The emergency key's picture as a file: the pixels and their colour space.
+pub fn png(p: Pixels) -> Option<Vec<u8>> needs { Images } {
+    let .Some(b) = Images.png(p) else { return .None }
+    defer b.zeroize()
+    plain_png(b)
+}
+/// The same for the other devices: a fifth of the size.
+pub fn jpeg(p: Pixels) -> Option<Vec<u8>> needs { Images } { Images.jpeg(p, 0.9) }
+
+fn is_at(b: [u8], at: u64, what: [u8]) -> bool {
+    if at + what.len() > b.len() { return false }
+    for i in 0..what.len() { if b[at + i] != what[i] { return false } }
+    true
+}
+
+/// `Photos.strip`: without APP1 to APP15 (Exif, XMP, IPTC, …) and comments; a colour profile stays, and the image byte for
+/// byte.
+pub fn plain_jpeg(b: [u8]) -> Option<Vec<u8>> {
+    if b.len() < 4 || b[0] != 0xFF || b[1] != 0xD8 { return .None }
+    let out: Vec<u8> = Vec.with_capacity(b.len())
+    out.push_bytes(b[0..2])
+    let i: u64 = 2
+    loop {
+        if i + 1 >= b.len() || b[i] != 0xFF { out.zeroize(); return .None }
+        let marker = b[i + 1]
+        if marker == 0xFF { i += 1; continue }
+        if marker == 0xD9 { out.push_bytes(b[i..i + 2]); return .Some(out) }
+        if marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7) { out.push_bytes(b[i..i + 2]); i += 2; continue }
+        if i + 3 >= b.len() { out.zeroize(); return .None }
+        let len = b[i + 2].to_u64() * 256 + b[i + 3].to_u64()
+        if len < 2 || i + 2 + len > b.len() { out.zeroize(); return .None }
+        let colours = marker == 0xE2 && len >= 14 && is_at(b, i + 4, b"ICC_PROFILE\0")
+        if colours || !((marker >= 0xE1 && marker <= 0xEF) || marker == 0xFE) { out.push_bytes(b[i..i + 2 + len]) }
+        i += 2 + len
+        if marker == 0xDA { out.push_bytes(b[i..b.len()]); return .Some(out) }
+    }
+}
+
+/// `PictureCodec.stripped`: the chunks of the image and its colour, no other.
+pub fn plain_png(b: [u8]) -> Option<Vec<u8>> {
+    if b.len() <= 8 || !is_at(b, 0, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) { return .None }
+    let out: Vec<u8> = Vec.with_capacity(b.len())
+    out.push_bytes(b[0..8])
+    let i: u64 = 8
+    while i + 12 <= b.len() {
+        let len = ((b[i].to_u64() * 256 + b[i + 1].to_u64()) * 256 + b[i + 2].to_u64()) * 256 + b[i + 3].to_u64()
+        if i + 12 + len > b.len() { out.zeroize(); return .None }
+        for kind in ["IHDR", "PLTE", "IDAT", "IEND", "sRGB", "iCCP", "gAMA", "cHRM"] {
+            if is_at(b, i + 4, std.bytes.of_str(kind)) { out.push_bytes(b[i..i + 12 + len]) }
+        }
+        let last = is_at(b, i + 4, b"IEND")
+        i += 12 + len
+        if last { break }
+    }
+    .Some(out)
+}
+
+// --------------------------------------------------------------- the Mac
+
+extern service Cg {
+    priv fn source(data: ui_shell.cf.Ref, options: Option<ui_shell.cf.Ref>) -> Option<ui_shell.cf.Own> = "CGImageSourceCreateWithData"
+    priv fn how_many(s: ui_shell.cf.Ref) -> u64 = "CGImageSourceGetCount"
+    priv fn properties(s: ui_shell.cf.Ref, i: u64, options: Option<ui_shell.cf.Ref>) -> Option<ui_shell.cf.Own> = "CGImageSourceCopyPropertiesAtIndex"
+    priv fn thumbnail(s: ui_shell.cf.Ref, i: u64, options: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own> = "CGImageSourceCreateThumbnailAtIndex"
+    priv fn width(i: ui_shell.cf.Ref) -> u64 = "CGImageGetWidth"
+    priv fn height(i: ui_shell.cf.Ref) -> u64 = "CGImageGetHeight"
+    priv fn colours(name: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own> = "CGColorSpaceCreateWithName"
+    priv fn canvas(data: Option<std.ffi.Ptr<u8>>, w: u64, h: u64, bits: u64, row: u64, space: ui_shell.cf.Ref, info: u32) -> Option<ui_shell.cf.Own> = "CGBitmapContextCreate"
+    priv fn paint(c: ui_shell.cf.Ref, r: f64, g: f64, b: f64, a: f64) = "CGContextSetRGBFillColor"
+    priv fn fill(c: ui_shell.cf.Ref, move r: objc.CgRect) = "CGContextFillRect"
+    priv fn smooth(c: ui_shell.cf.Ref, how: i32) = "CGContextSetInterpolationQuality"
+    priv fn draw(c: ui_shell.cf.Ref, move r: objc.CgRect, i: ui_shell.cf.Ref) = "CGContextDrawImage"
+    priv fn memory(c: ui_shell.cf.Ref) -> Option<std.ffi.Ptr<u8>> = "CGBitmapContextGetData"
+    priv fn row(c: ui_shell.cf.Ref) -> u64 = "CGBitmapContextGetBytesPerRow"
+    priv fn copy_out(@ptr mut into: [u8], from_: std.ffi.Ptr<u8>, n: u64) -> u64 = "memmove"
+    priv fn erase(at: std.ffi.Ptr<u8>, room: u64, with_: i32, n: u64) -> i32 = "memset_s"
+    priv fn provider(data: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own> = "CGDataProviderCreateWithCFData"
+    priv fn image(w: u64, h: u64, bits: u64, pixel: u64, row: u64, space: ui_shell.cf.Ref, info: u32, p: ui_shell.cf.Ref, decode: Option<ui_shell.cf.Ref>, smooth: bool, intent: i32) -> Option<ui_shell.cf.Own> = "CGImageCreate"
+    priv fn growing(alloc: Option<ui_shell.cf.Ref>, most: i64) -> Option<ui_shell.cf.Own> = "CFDataCreateMutable"
+    priv fn destination(into: ui_shell.cf.Ref, kind: ui_shell.cf.Ref, images: u64, options: Option<ui_shell.cf.Ref>) -> Option<ui_shell.cf.Own> = "CGImageDestinationCreateWithData"
+    priv fn put(d: ui_shell.cf.Ref, i: ui_shell.cf.Ref, how: Option<ui_shell.cf.Ref>) = "CGImageDestinationAddImage"
+    priv fn done(d: ui_shell.cf.Ref) -> bool = "CGImageDestinationFinalize"
+    priv fn fraction(alloc: Option<ui_shell.cf.Ref>, kind: i64, mut v: f64) -> Option<ui_shell.cf.Own> = "CFNumberCreate"
+}
+
+extern service Vn {
+    @objc_class("VNRecognizeTextRequest") priv fn text_class() -> objc.ObjcClass
+    @objc_class("VNDetectBarcodesRequest") priv fn code_class() -> objc.ObjcClass
+    @objc_class("VNImageRequestHandler") priv fn handler_class() -> objc.ObjcClass
+    @objc_class("NSDictionary") priv fn dict_class() -> objc.ObjcClass
+    @objc_class("NSMutableArray") priv fn array_class() -> objc.ObjcClass
+    @objc("alloc") priv fn alloc(c: objc.ObjcClass) -> ui_shell.cf.Ref
+    @objc("new") priv fn make(c: objc.ObjcClass) -> Option<ui_shell.cf.Own>
+    @objc("addObject:") priv fn push(a: ui_shell.cf.Ref, o: ui_shell.cf.Ref)
+    @objc("setSymbologies:") priv fn only(r: ui_shell.cf.Ref, kinds: ui_shell.cf.Ref)
+    @objc("setRecognitionLevel:") priv fn level(r: ui_shell.cf.Ref, how: i64)
+    @objc("setUsesLanguageCorrection:") priv fn correct(r: ui_shell.cf.Ref, yes: bool)
+    @objc("initWithCGImage:options:") priv fn over(o: ui_shell.cf.Ref, i: ui_shell.cf.Ref, options: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own>
+    @objc("performRequests:error:") priv fn perform(h: ui_shell.cf.Ref, all: ui_shell.cf.Ref, error: Option<ui_shell.cf.Ref>) -> bool
+    @objc("results") priv fn results(r: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("count") priv fn count(a: ui_shell.cf.Ref) -> u64
+    @objc("objectAtIndex:") priv fn at(a: ui_shell.cf.Ref, i: u64) -> ui_shell.cf.Ref
+    @objc("topCandidates:") priv fn best(o: ui_shell.cf.Ref, n: u64) -> Option<ui_shell.cf.Ref>
+    @objc("string") priv fn string(o: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("payloadStringValue") priv fn payload(o: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+}
+
+/// `kCGImageAlphaPremultipliedLast` and `kCGImageAlphaNoneSkipLast`.
+const PREMULTIPLIED: u32 = 1
+const NO_ALPHA: u32 = 5
+
+pub layer Images.Live: Images needs { Cg, Vn, ui_shell.cf.Sys, objc.AutoreleasePool } {
+    fn pixels(image: [u8], side: u64) -> Option<Pixels> {
+        let out: Option<Pixels> = .None
+        objc.with_autorelease_pool() { out = shrunk(image, side) ?? .None }
+        out
+    }
+    fn longest(image: [u8]) -> Option<u64> { size(image) ?? .None }
+    fn jpeg(p: Pixels, quality: f64) -> Option<Vec<u8>> { file(p, "public.jpeg", .Some(quality)) ?? .None }
+    fn png(p: Pixels) -> Option<Vec<u8>> { file(p, "public.png", .None) ?? .None }
+    fn code(image: [u8]) -> Option<Vec<u8>> {
+        let out = std.bytes.Bytes.new()
+        // The size of the picture as it is: a code in the corner of a big photo is lost in a small one.
+        objc.with_autorelease_pool() { let _ = try looked(image, MOST_PIXELS, .Qr, mut out) }
+        if out.is_empty() { .None } else { .Some(out.into_vec()) }
+    }
+    fn read(image: [u8], barcodes: bool) -> Option<Read> {
+        let code = std.bytes.Bytes.new()
+        defer code.zeroize()
+        let found: Option<Read> = .None
+        objc.with_autorelease_pool() { found = looked(image, READ_PIXELS, if barcodes { Want.TextAndLicence } else { Want.Text }, mut code) ?? .None }
+        match move found {
+            .Some(r) => .Some(Read { lines: r.lines, barcode: if code.is_empty() { .None } else { match (try std.text.from_utf8_slice(code.view_of())) { .Ok(t) => .Some(t.clone()), .Err(_) => .None } } })
+            .None => .None
+        }
+    }
+}
+
+fn size(b: [u8]) -> Option<u64> needs { Cg, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    if b.is_empty() { return .None }
+    let d = ui_shell.cf.data_over(b)?
+    defer ui_shell.cf.end_data(move d, b)
+    let .Some(s) = Cg.source(d.lend(), .None) else { return .None }
+    defer s.drop()
+    if Cg.how_many(s.lend()) == 0 { return .None }
+    let .Some(all) = Cg.properties(s.lend(), 0, .None) else { return .Some(0) }
+    defer all.drop()
+    let w = ui_shell.cf.whole_under(all.lend(), c"kCGImagePropertyPixelWidth")? ?? 0
+    let h = ui_shell.cf.whole_under(all.lend(), c"kCGImagePropertyPixelHeight")? ?? 0
+    .Some(std.num.max(std.num.max(w, h), 0).to_u64())
+}
+
+/// Decoded, upright, at most `side` long.
+fn decoded(b: [u8], side: u64) -> Option<ui_shell.cf.Own> needs { Cg, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    if b.is_empty() { return .None }
+    let d = ui_shell.cf.data_over(b)?
+    defer ui_shell.cf.end_data(move d, b)
+    let .Some(s) = Cg.source(d.lend(), .None) else { return .None }
+    defer s.drop()
+    if Cg.how_many(s.lend()) == 0 { return .None }
+    let how = ui_shell.cf.dict()?
+    defer how.drop()
+    how.put_constant(c"kCGImageSourceCreateThumbnailFromImageAlways", c"kCFBooleanTrue")?
+    how.put_constant(c"kCGImageSourceCreateThumbnailWithTransform", c"kCFBooleanTrue")?
+    // Decoded now, while the bytes are there.
+    how.put_constant(c"kCGImageSourceShouldCacheImmediately", c"kCFBooleanTrue")?
+    let n = ui_shell.cf.number(side.to_i64())?
+    defer n.drop()
+    how.put(c"kCGImageSourceThumbnailMaxPixelSize", n.lend())?
+    Cg.thumbnail(s.lend(), 0, how.lend())
+}
+
+fn shrunk(b: [u8], side: u64) -> Option<Pixels> needs { Cg, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    // A thumbnail is never made larger than the picture.
+    let .Some(longest) = size(b)? else { return .None }
+    let most = if longest > 0 { std.num.min(longest, side) } else { side }
+    let .Some(i) = decoded(b, most)? else { return .None }
+    defer i.drop()
+    let w = Cg.width(i.lend())
+    let h = Cg.height(i.lend())
+    if w == 0 || h == 0 || w > side || h > side { return .None }
+    let .Some(space) = Cg.colours(ui_shell.cf.constant(c"kCGColorSpaceSRGB")?) else { return .None }
+    defer space.drop()
+    let .Some(c) = Cg.canvas(.None, w, h, 8, w * 4, space.lend(), PREMULTIPLIED) else { return .None }
+    defer c.drop()
+    let whole = objc.CgRect.new(0.0, 0.0, w.to_f64(), h.to_f64())
+    Cg.paint(c.lend(), 1.0, 1.0, 1.0, 1.0)
+    Cg.fill(c.lend(), move whole)
+    Cg.smooth(c.lend(), 1)
+    Cg.draw(c.lend(), move whole, i.lend())
+    let .Some(at) = Cg.memory(c.lend()) else { return .None }
+    let n = w * h * 4
+    if Cg.row(c.lend()) != w * 4 { return .None }
+    let out = Vec.filled(n, 0u8)
+    let _ = Cg.copy_out(mut out, at, n)
+    // The picture may hold a key, so its copy there does not stay.
+    let _ = Cg.erase(at, n, 0, n)
+    .Some(Pixels { width: w, height: h, rgba: move out })
+}
+
+fn file(p: Pixels, kind: str, quality: Option<f64>) -> Option<Vec<u8>> needs { Cg, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    if p.width == 0 || p.height == 0 || p.rgba.len() != p.width * p.height * 4 { return .None }
+    let .Some(space) = Cg.colours(ui_shell.cf.constant(c"kCGColorSpaceSRGB")?) else { return .None }
+    defer space.drop()
+    let d = ui_shell.cf.data_over(p.rgba)?
+    defer ui_shell.cf.end_data(move d, p.rgba)
+    let .Some(from_) = Cg.provider(d.lend()) else { return .None }
+    defer from_.drop()
+    let .Some(i) = Cg.image(p.width, p.height, 8, 32, p.width * 4, space.lend(), NO_ALPHA, from_.lend(), .None, false, 0) else { return .None }
+    defer i.drop()
+    let .Some(into) = Cg.growing(.None, 0) else { return .None }
+    defer into.drop()
+    let k = ui_shell.cf.text(kind)?
+    defer k.drop()
+    let .Some(to) = Cg.destination(into.lend(), k.lend(), 1, .None) else { return .None }
+    defer to.drop()
+    match quality {
+        .Some(q) => {
+            let how = ui_shell.cf.dict()?
+            defer how.drop()
+            let at = q
+            // `kCFNumberFloat64Type` is 6.
+            let .Some(n) = Cg.fraction(.None, 6, mut at) else { return .None }
+            defer n.drop()
+            how.put(c"kCGImageDestinationLossyCompressionQuality", n.lend())?
+            Cg.put(to.lend(), i.lend(), .Some(how.lend()))
+        }
+        .None => Cg.put(to.lend(), i.lend(), .None)
+    }
+    if !Cg.done(to.lend()) { return .None }
+    let out = std.bytes.Bytes.new()
+    if ui_shell.cf.read_data(into.lend(), mut out) && out.len() > 0 { .Some(out.into_vec()) } else { .None }
+}
+
+@derive(Copy, Eq)
+enum Want { Qr, Text, TextAndLicence }
+
+/// Vision over the image at `side`: its text, unless a QR code is wanted. The first barcode's text goes to `code` alone.
+fn looked(b: [u8], side: u64, want: Want, mut code: std.bytes.Bytes) -> Option<Read> needs { Cg, Vn, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let .Some(longest) = size(b)? else { return .None }
+    let .Some(i) = decoded(b, if longest > 0 { std.num.min(longest, side) } else { side })? else { return .None }
+    defer i.drop()
+    let .Some(all) = Vn.make(Vn.array_class()) else { return .None }
+    defer all.drop()
+    let .Some(words) = Vn.make(Vn.text_class()) else { return .None }
+    defer words.drop()
+    let .Some(codes) = Vn.make(Vn.code_class()) else { return .None }
+    defer codes.drop()
+    if want != .Qr {
+        // `VNRequestTextRecognitionLevelAccurate`
+        Vn.level(words.lend(), 0)
+        Vn.correct(words.lend(), false)
+        Vn.push(all.lend(), words.lend())
+    }
+    if want != .Text {
+        let .Some(kinds) = Vn.make(Vn.array_class()) else { return .None }
+        defer kinds.drop()
+        Vn.push(kinds.lend(), ui_shell.cf.constant(if want == .Qr { c"VNBarcodeSymbologyQR" } else { c"VNBarcodeSymbologyPDF417" })?)
+        Vn.only(codes.lend(), kinds.lend())
+        Vn.push(all.lend(), codes.lend())
+    }
+    let .Some(options) = Vn.make(Vn.dict_class()) else { return .None }
+    defer options.drop()
+    let .Some(h) = Vn.over(Vn.alloc(Vn.handler_class()), i.lend(), options.lend()) else { return .None }
+    defer h.drop()
+    let r = Read { lines: [], barcode: .None }
+    if !Vn.perform(h.lend(), all.lend(), .None) { return .Some(r) }
+    if want != .Qr {
+        if Vn.results(words.lend()) is .Some(found) {
+            for n in 0..Vn.count(found) {
+                if Vn.best(Vn.at(found, n), 1) is .Some(top) {
+                    if Vn.count(top) > 0 { if Vn.string(Vn.at(top, 0)) is .Some(s) { if ui_shell.cf.text_of(s) is .Some(t) { r.lines.push(t) } } }
+                }
+            }
+        }
+    }
+    if want != .Text {
+        if Vn.results(codes.lend()) is .Some(found) {
+            for n in 0..Vn.count(found) {
+                if code.is_empty() { if Vn.payload(Vn.at(found, n)) is .Some(s) { let _ = ui_shell.cf.read_text(s, mut code) } }
+            }
+        }
+    }
+    .Some(r)
+}

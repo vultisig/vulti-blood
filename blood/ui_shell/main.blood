@@ -287,6 +287,9 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.os.Libc 
         ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.keychain.Sec, ui_shell.keychain.Items.Live, ui_shell.auth.La, ui_shell.enclave.Sec,
         ui_shell.camera.Av, ui_shell.camera.Vision, ui_shell.login_item.Sm, ui_shell.lock_on.Notes, Post, ui_shell.extension.Ext, ui_shell.app.Mac, ui_shell.settings.Sys,
         ui_shell.peer.Sys, ui_shell.peer.Files, ui_shell.peer.Code.Live,
+        std.tasks.PoolTasks, std.sys.Clock.Live, Look, ui_shell.jobs.Entry, ui_shell.wait.Main, ui_shell.show.Kit, ui_shell.kept.Kit, ui_shell.kept.Files.Live, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Images.Live,
+        ui_shell.words.Cf, ui_shell.words.Words.Live, ui_shell.open.Kit, ui_shell.open.Elsewhere.Live, ui_shell.notice.Sys, ui_shell.asker.Sys, ui_shell.asker.Processes.Live,
+        ui_shell.reminder.Kit, ui_shell.reminder.Notices.Live, ui_shell.listed.Kit, ui_shell.listed.List.Live,
     } {
         try {
             match which {
@@ -313,7 +316,17 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.os.Libc 
                 "camera" => camera()?
                 "login" => login(a == "change")
                 "lock" => lock()?
-                _ => { std.sys.Stdio.eprintln("one of: names, keychain [GROUP], keychain-put, keychain-get, keychain-clean, app [ID], group GROUP, settings, peer-serve SOCKET PROGRAM ID, peer-call SOCKET, door SOCKET PROGRAM ID, extension, cosigner, touch, enclave, enclave-touch, enclave-kept [GROUP], enclave-grant [GROUP], cryptokit BLOB PUBLIC, qr PICTURE TEXT, camera, login [change], lock"); return 2 }
+                "apple" => apple()
+                "jobs" => many_jobs()
+                "files" => files(std.sys.Env.var("TMPDIR") ?? "/tmp")?
+                "picture" => picture(a, b)?
+                "words" => words()
+                "others" => others(a)
+                "notice" => heard()?
+                "remind" => remind()
+                "listing" => listing()
+                "windows" => windows(a, b)
+                _ => { std.sys.Stdio.eprintln("one of: names, keychain [GROUP], keychain-put, keychain-get, keychain-clean, app [ID], group GROUP, settings, peer-serve SOCKET PROGRAM ID, peer-call SOCKET, door SOCKET PROGRAM ID, extension, cosigner, touch, enclave, enclave-touch, enclave-kept [GROUP], enclave-grant [GROUP], cryptokit BLOB PUBLIC, qr PICTURE TEXT, camera, login [change], lock, apple, jobs, files, picture FILE WORD, words, others [site | camera | autofill | safari | reveal | page], notice, remind, listing, windows WHICH [FILE]"); return 2 }
             }
             0
         } catch {

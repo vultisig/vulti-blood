@@ -20,6 +20,13 @@ mkdir -p "$out"; out=$(cd "$out" && pwd); src=$(mktemp -d "$out/src.XXXXXX"); tr
 git -C "$BLOOD_SRC" archive v0.0.23 pkg/objc | tar -xf - -C "$src"
 cp -R "$root/blood/ui_shell" "$root/blood/ui_keys" "$src/"
 echo 'Workspace { members: ["pkg/objc", "ui_shell", "ui_keys"] }' > "$src/workspace.blood"
+# On a Mac the tests link the library too, so it comes first.
+if [ "$(uname -s)" = Darwin ]; then
+    sdk=$(xcrun --show-sdk-path)
+    xcrun swiftc -swift-version 5 -O -parse-as-library -target arm64-apple-macos15.0 -sdk "$sdk" -module-name VultiKeys \
+        -emit-library -static "$here/DeviceKeys.swift" -o "$out/libvulti_keys.a"
+    mkdir -p "$src/ui_keys/vendor/lib"; cp "$out/libvulti_keys.a" "$src/ui_keys/vendor/lib/"
+fi
 cd "$src" && blood check ui_keys && blood test ui_keys
 if [ "$(uname -s)" != Darwin ]; then
     blood build ui_keys.main --release --target macos-arm64 --emit ir -o "$src/ir"
@@ -27,10 +34,6 @@ if [ "$(uname -s)" != Darwin ]; then
     echo "$(ls "$src"/ir/*.o | wc -l) objects for arm64 macOS; the Swift was not compiled"
     exit 0
 fi
-sdk=$(xcrun --show-sdk-path)
-xcrun swiftc -swift-version 5 -O -parse-as-library -target arm64-apple-macos15.0 -sdk "$sdk" -module-name VultiKeys \
-    -emit-library -static "$here/DeviceKeys.swift" -o "$out/libvulti_keys.a"
-mkdir -p "$src/ui_keys/vendor/lib"; cp "$out/libvulti_keys.a" "$src/ui_keys/vendor/lib/"
 blood build ui_keys.main --release -o "$out/ui-keys-probe"
 echo "built $out/ui-keys-probe"
 [ -n "$vulti" ] || exit 0

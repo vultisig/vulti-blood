@@ -1,0 +1,31 @@
+namespace ui_shell.asker
+
+/// 7 is ssh, started by 6 (git), started by 1; 9 is a shell in a shell, 5 says nothing of itself.
+layer Processes.Few(on: Option<i32>): Processes {
+    fn on(fd: i32) -> Option<i32> { on }
+    fn about(pid: i32) -> Option<(str, i32)> {
+        match pid {
+            7 => .Some(("ssh", 6)), 6 => .Some(("git", 1)), 9 => .Some(("zsh", 8)), 8 => .Some(("zsh", 1)), 5 => .Some(("", 4))
+            4 => .Some(("a\nb\u{7f}", 1)), 3 => .Some(("lost", 2)), _ => .None
+        }
+    }
+}
+fn said(on: Option<i32>) -> str { provide { Processes.Few(on) } { program(0) } }
+
+test "the program and the one that started it" {
+    assert said(.Some(7)) == "ssh (git)"
+    assert said(.Some(6)) == "git"
+    assert said(.Some(9)) == "zsh"
+    assert said(.Some(5)) == "a program (ab)"
+    assert said(.Some(3)) == "lost"
+    for who in [Option<i32>.None, Option.Some(0), Option.Some(-1), Option.Some(99)] { assert said(who) == "a program" }
+}
+
+test "the name's place in what macOS gives" {
+    let i = BsdInfo { words: [0; 34] }
+    i.words[15] = 0x41414141
+    i.words[16] = 0x2D687373
+    i.words[17] = 0x00003161
+    i.words[18] = 0x42424242
+    assert name_in(i) == "ssh-a1"
+}

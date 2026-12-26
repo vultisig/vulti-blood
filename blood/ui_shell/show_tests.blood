@@ -1,0 +1,7 @@
+namespace ui_shell.show
+
+test "where the menu points, counted from the other end" {
+    let s = Spot { x: 10.0, y: 20.0, w: 100.0, h: 30.0 }
+    assert s.on(400.0, true) == s
+    assert s.on(400.0, false) == Spot { x: 10.0, y: 350.0, w: 100.0, h: 30.0 }
+}

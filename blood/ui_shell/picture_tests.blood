@@ -1,0 +1,90 @@
+namespace ui_shell.picture
+
+/// A Mac whose JPEG of a picture `side` long is a header, Exif, a colour profile, a comment and `side` bytes of image.
+layer Images.Small(longest: Option<u64>, box: u64): Images {
+    fn longest(image: [u8]) -> Option<u64> { longest }
+    fn pixels(image: [u8], side: u64) -> Option<Pixels> {
+        std.hot.with_box_mut<Vec<u64>, ()>(box) { mut v => v.push(side) }
+        if image.is_empty() { .None } else { .Some(Pixels { width: side, height: 1, rgba: [] }) }
+    }
+    fn jpeg(p: Pixels, quality: f64) -> Option<Vec<u8>> { .Some(a_jpeg(p.width)) }
+    fn png(p: Pixels) -> Option<Vec<u8>> { .Some(a_png()) }
+    fn code(image: [u8]) -> Option<Vec<u8>> { .None }
+    fn read(image: [u8], barcodes: bool) -> Option<Read> { .None }
+}
+
+fn segment(marker: u8, body: [u8]) -> Vec<u8> {
+    let n = body.len() + 2
+    let out: Vec<u8> = [0xFF, marker, (n / 256).to_u8(), (n % 256).to_u8()]
+    out.push_bytes(body)
+    out
+}
+fn joined(parts: [Vec<u8>]) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for p in parts { out.push_bytes(p) }
+    out
+}
+fn a_jpeg(n: u64) -> Vec<u8> {
+    joined([[0xFF, 0xD8], segment(0xE0, b"JFIF"), segment(0xE1, b"Exif GPS"), segment(0xE2, b"ICC_PROFILE\0sRGB"), segment(0xE2, b"MPF"),
+        segment(0xED, b"Photoshop"), segment(0xFE, b"a comment"), segment(0xDB, b"table"), segment(0xDA, b"scan"), Vec.filled(n, 7u8), [0xFF, 0xD9]])
+}
+fn plain(n: u64) -> Vec<u8> {
+    joined([[0xFF, 0xD8], segment(0xE0, b"JFIF"), segment(0xE2, b"ICC_PROFILE\0sRGB"), segment(0xDB, b"table"), segment(0xDA, b"scan"), Vec.filled(n, 7u8), [0xFF, 0xD9]])
+}
+fn chunk(kind: str, body: [u8]) -> Vec<u8> {
+    let out: Vec<u8> = [0, 0, 0, body.len().to_u8()]
+    out.push_bytes(std.bytes.of_str(kind))
+    out.push_bytes(body)
+    out.push_bytes(b"crc!")
+    out
+}
+const PNG: [u8; 8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
+fn a_png() -> Vec<u8> { joined([PNG.to_vec(), chunk("IHDR", b"head"), chunk("eXIf", b"where"), chunk("sRGB", b"0"), chunk("tEXt", b"who"), chunk("IDAT", b"pixels"), chunk("IEND", b""), chunk("tIME", b"when"), chunk("IDAT", b"more")]) }
+
+test "a JPEG keeps its image and its colours, and nothing else" {
+    let .Some(out) = plain_jpeg(a_jpeg(5)) else { assert false; return }
+    assert out == plain(5)
+}
+
+test "what is no whole JPEG is not taken for one" {
+    let j = a_jpeg(5)
+    assert plain_jpeg(b"") is .None
+    assert plain_jpeg(a_png()) is .None
+    // Cut in the middle of its head: at the Exif, and one byte before a segment's end.
+    for n in [3u64, 14, 20, 40] { assert plain_jpeg(j[0..n]) is .None }
+}
+
+test "a PNG keeps its image and its colours, and nothing else" {
+    let .Some(out) = plain_png(a_png()) else { assert false; return }
+    assert out == joined([PNG.to_vec(), chunk("IHDR", b"head"), chunk("sRGB", b"0"), chunk("IDAT", b"pixels"), chunk("IEND", b"")])
+    assert plain_png(a_jpeg(5)) is .None
+    // A chunk that says it is longer than the file.
+    assert plain_png(joined([PNG.to_vec(), [0, 0, 1, 0], b"IHDR".to_vec(), b"short".to_vec()])) is .None
+}
+
+fn sides(longest: Option<u64>, most: u64, image: [u8]) -> (Photo, Vec<u64>) {
+    let box = std.hot.box_new<Vec<u64>>([])
+    let p = provide { Images.Small(longest, box) } { photo(image, most) }
+    (p, std.hot.with_box<Vec<u64>, Vec<u64>>(box) { v => v.clone() })
+}
+
+test "a photo is made smaller until it fits, and comes out plain" {
+    let head = plain(0).len()
+    let (p, tried) = sides(.Some(1000), head + 600, b"photo")
+    assert tried == [1000, 750, 562]
+    match p { .Clean { jpeg } => assert jpeg == plain(562), _ => assert false }
+    // As large as is allowed.
+    assert sides(.Some(1000), head + 1000, b"photo").1 == [1000]
+}
+
+test "a photo larger than any that is kept, one that does not say its size, and one that never fits" {
+    assert sides(.Some(9000), 100000, b"photo").1 == [4096]
+    assert sides(.Some(0), 100000, b"photo").1 == [4096]
+    let (p, tried) = sides(.Some(500), 10, b"photo")
+    assert p is .TooLarge && tried == [500, 375, 281]
+}
+
+test "what is no image" {
+    assert sides(.None, 100000, b"text").0 is .NotAnImage
+    assert sides(.Some(500), 100000, b"").0 is .NotAnImage
+}

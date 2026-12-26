@@ -20,7 +20,7 @@ The answers used below:
 | **C** | a C function of Apple's, called straight from Blood |
 | **objc** | Objective-C, reached through `pkg/objc` |
 | **Swift only** | no C or Objective-C interface that I know of |
-| **built** | in `blood/ui_shell`, compiled for arm64 macOS, not linked and not run |
+| **built** | in `blood/ui_shell`. What the Mac has run is in `reports/handoff/mac/ui/shell-mac.md` and `shell-mac-2.md`; **new** means not yet |
 
 ## Keys and secrets
 
@@ -42,10 +42,11 @@ The answers used below:
 |---|---|---|
 | Camera, frames, QR code by Vision | `Mac/QRScanner.swift:83-175` | objc and one C function, **built** (`camera.blood`). The preview is an NSView for the `system` session's slot |
 | QR code in a picture (`CIDetector`) | `Shared/UI/EmergencyModel.swift:299-304`, `BrowserBridge.swift:441-446` | objc. **Built with Vision instead,** the reader the camera uses; whether both read the same pictures is not shown |
-| Text on a card or an ID | `ItemScan.swift:34-50` | objc, not built |
-| Reading, shrinking, writing PNG and JPEG (ImageIO) | `PictureCodec.swift:12-95`, `Photos.swift:24-123`, `ItemScan.swift:24-273`, `FileViews.swift:308`, `ItemViews.swift:862` | C, not built. Upstream's `pkg/image` was not compared |
-| Drawing a QR code (Core Image) | `Common.swift:123-140`, `EmergencyViews.swift:684-702` | objc, not built |
-| Photo picker, `ShareLink`, Quick Look | `PhotoViews.swift:18`, `EmergencyViews.swift:283, 316, 436, 564`, `RootView.swift:257, 1181, 1212`, `FileViews.swift:154` | objc (`PHPickerViewController`, `NSSharingServicePicker`, `QLPreviewPanel`), not built. The Swift asks `QLPreviewController`; its Mac counterpart is to be checked |
+| Text and licence barcode on a card or an ID | `ItemScan.swift:34-50` | objc, **built, new** (`picture.blood`) |
+| Reading, shrinking, writing PNG and JPEG (ImageIO) | `PictureCodec.swift:12-95`, `Photos.swift:24-123`, `ItemScan.swift:24-273`, `FileViews.swift:308`, `ItemViews.swift:862` | C, **built, new** (`picture.blood`): pixels, a photo without its metadata, the key's picture as PNG and JPEG. `ItemScan.cropped` is the iPhone's. Upstream's `pkg/image` reads no HEIC |
+| Drawing a QR code (Core Image) | `Common.swift:123-140`, `EmergencyViews.swift:684-702` | the screens draw their own (`blood/ui_app/core/qr.blood`) |
+| Photo picker, `ShareLink`, Quick Look | `PhotoViews.swift:18`, `EmergencyViews.swift:283, 316, 436, 564`, `RootView.swift:257, 1181, 1212`, `FileViews.swift:154` | objc, **built, new** (`show.blood`) |
+| A photo from an iPhone (Continuity Camera) | `PhotoViews.swift:53` | not built: macOS offers it through the menu and the window's responder chain, which are the toolkit's |
 
 ## The app as a program
 
@@ -58,12 +59,13 @@ The answers used below:
 | One copy at a time | `VultiMacApp.swift:16-26` | objc, **built** (`app.blood`) |
 | Links, files opened with the app, the import's activity | `VultiMacApp.swift:109-126` | objc, app delegate; the `system` session's |
 | Clean-up at quit | `VultiMacApp.swift:131-136` | objc, app delegate |
-| Reminder of unsynced saves | `UnsyncedReminder.swift:81-116` | `ui.desktop` shows a notification now, not at a set day and hour; that is objc, not built |
+| Reminder of unsynced saves | `UnsyncedReminder.swift:81-116` | objc, **built, new** (`reminder.blood`). `ui.desktop` shows a notification now, not at a set day and hour |
 | Settings (`UserDefaults`) | `HealthModel.swift:47`, `Iroh.swift:41, 135-142`, `HelpViews.swift:115, 156`, others | C (`CFPreferences`), **built** (`settings.blood`): the same file and kinds of value |
-| Computer's and account's name | `VultiMacApp.swift:200-204`, `SharingModel.swift:37` | objc (`NSHost`); the account from std |
+| Computer's and account's name | `VultiMacApp.swift:200-204`, `SharingModel.swift:37` | objc and C, **built, new** (`words.blood`) |
+| Dates, times, "yesterday", sizes, numbers as the Mac writes them | `EntryList.swift:512-532`, `Words.swift:110`, others | C and objc, **built, new** (`words.blood`). To be compared with the Swift's lines on the Mac |
 | Values from Info.plist | `MacShared.swift:44-47` | C (`CFBundle`), **built** (`app.blood`) |
-| Open a web page or the camera's settings, show a file in Finder | `QRScanner.swift:142-147`, `ExtensionInstall.swift:113-118` | std for web pages and Finder (`ui.desktop`: `open_url`, `reveal_file`). `open_url` takes only `http`, `https` and `mailto`, so the settings link is one call by objc, not built |
-| Find a browser, open a page in it | `BrowserExtensionViews.swift:39, 52-54` | objc, not built |
+| Open a web page or the camera's settings, show a file in Finder | `QRScanner.swift:142-147`, `ExtensionInstall.swift:113-118` | objc, **built, new** (`open.blood`), with the AutoFill settings (`VaultViews.swift:1820`) |
+| Find a browser, open a page in it | `BrowserExtensionViews.swift:39, 52-54` | objc, **built, new** (`open.blood`) |
 | Vibration | `QRScanner.swift:171` | objc, one line. `Haptics.swift` does nothing on the Mac |
 | Log | `Connection.swift:450-465` | C, through a shim: `os_log` is a macro |
 
@@ -71,18 +73,19 @@ The answers used below:
 
 | What | Swift | Blood |
 |---|---|---|
-| Choosing and saving files | `fileImporter`, `fileExporter` in 7 view files | std (`ui.desktop`: `open_files`, `save_file`) |
-| Backup folder kept by bookmark; coordinated write | `Backup.swift:94-122` | objc (`NSURL`, `NSFileCoordinator`), not built. The app is not sandboxed, so a path may do: to be decided |
+| Choosing and saving files | `fileImporter`, `fileExporter` in 7 view files | objc, **built, new** (`panel.blood`). `ui.desktop` has panels, but they stop the window, take only file extensions and have no message |
+| Move a file to the Trash | `AppModel.swift:2840` | objc, **built, new** (`kept.blood`) |
+| Backup folder kept by bookmark; coordinated write | `Backup.swift:94-122` | objc, **built, new** (`kept.blood`). The Swift's bookmark is an ordinary one, not security-scoped, for the app is not sandboxed; this is the same kind |
 | App group folder | `MacShared.swift:44-50`, `BrowserService.swift:34-38` | objc, **built** (`app.blood`). The quick store and the main vault's files are in it |
-| Notice from the AutoFill extension | `SharedContainer.swift:461, 592-601` | C, not built |
+| Notice from the AutoFill extension | `SharedContainer.swift:461, 592-601` | C, **built, new** (`notice.blood`): asked for by the app's timer, no callback |
 | File lock | `SharedContainer.swift:525` | std |
 | Shared folder of two accounts on one Mac | `SharedFolder.swift` | std |
 | Sockets for SSH, browser and agents; the other side's account | `SshAgent.swift:266-400`, `BrowserBridge.swift:618-690` | std (`std.os.unix_listen_with_mode`, `UnixPeer.uid`) |
-| Which program is on the socket (name) | `SshAgent.swift:332-352` | C (`getsockopt`, `proc_pidinfo`), not built. `std.os.UnixPeer.pid` is empty on a Mac |
+| Which program is on the socket (name) | `SshAgent.swift:332-352` | C, **built, new** (`asker.blood`) |
 | **Is it our own helper?** Code signature by audit token; started by a browser? | `BrowserBridge.swift:498-590` | C and objc, **built** (`peer.blood`), its rules tested on Linux. **No socket may open before it has been seen to refuse a stranger on the Mac** |
 | Native-messaging manifests, extension copies | `BrowserService.swift:85-141`, `ExtensionInstall.swift:39-110` | std |
-| Safari extension: state, settings page | `BrowserExtensionViews.swift:49, 65` | objc, not built |
-| Passkeys and code logins listed with the system | `PasskeyList.swift:24-121` | objc, not built |
+| Safari extension: state, settings page | `BrowserExtensionViews.swift:49, 65` | objc, **built, new** (`open.blood`) |
+| Passkeys and code logins listed with the system | `PasskeyList.swift:24-121` | objc, **built, new** (`listed.blood`) |
 | Import from Passwords | `CredentialExchange.swift:10-19` | the activity is objc; the import itself **Swift only** |
 | Helper programs `vulti-native-host`, `vulti-mcp` | `NativeHost/`, `MCP/`, `Helpers/` | **already Blood:** `blood/helpers`, compared with the Swift (`reports/helpers.md`). `mac/ui-shell/helpers.sh` makes the ones for the app, with the app's own socket; the others go only where a test says |
 
@@ -91,7 +94,7 @@ The answers used below:
 | What | Swift | Blood |
 |---|---|---|
 | Listening, connecting, Bonjour | `HostServer.swift:37-198`, `AutoSync.swift:30-45, 2522`, `HostLocator.swift:33`, `LockedInbox.swift:1107`, `Connection.swift:50-110` | `blood/net/bonjour` and std's sockets. macOS asks for the local network on behalf of any of them |
-| Has the network changed? | `AppModel.swift:1030-1032, 1076` | C (`nw_path_monitor`) with a block, not built |
+| Has the network changed? | `AppModel.swift:1030-1032, 1076` | not needed: the iPhone's only |
 | Addresses of this Mac | `Tailnet.swift:24` | C (`getifaddrs`) |
 | Help page, breach check, relay map | `HelpViews.swift:864`, `BreachCheck.swift:82-95`, `Tailcat.swift:65-99` | std (`pkg/http`, `pkg/tls`) |
 
@@ -106,6 +109,39 @@ The app's end of a helper socket is `door.blood`: the only way to a connection t
 
 Two things seen in the Swift while porting are in `shell-for-the-owner.md`.
 
-## Still missing on the first-vault path
+## For the screens: how to call it
 
-The coordinated backup, if a backup is part of it. What is built waits for the Mac.
+**What waits goes through `ui_shell.jobs`.** Blood 0.0.23 does not let a forked task use Objective-C blocks or autorelease pools, so no task
+can open a panel or ask for a touch. `jobs` runs it on a thread of macOS's instead. It needs only the services `ui_shell.jobs.Entry` and `ui_shell.wait.Dispatch`:
+
+```blood
+let t = ui_shell.jobs.start(.Open { ask: ui_shell.panel.Ask { kind: .Csv }, most: 50_000_000 })   // Option<Ticket>, a plain value: keep it in the state
+t.answer()   // Option<Answer>, at once: ask in each turn on the drawing thread
+t.wait()     // Answer: only in a task, never on the drawing thread
+t.leave()    // nobody wants it any more: what comes is wiped
+```
+
+| Job | Answers besides `Failed` |
+|---|---|
+| `Open {ask, most}` | `File {path, bytes}`, `Cancelled`, `TooLarge` |
+| `Save {name, bytes}` | `Saved {path}`, `Cancelled` |
+| `Folder {ask}`, `Where {bookmark}` | `Folder {path, bookmark}`, `Cancelled`; `Text`, `No` |
+| `Write {bookmark, name, bytes}`, `Trash {path}` | `Yes`, `No` |
+| `Code {image}`, `Pixels {image, side}`, `Photo {image, most}`, `Read {image, barcodes}` | `Bytes`, `Pixels`, `Bytes` or `TooLarge`, `Read`; `No`: none there, or no image |
+| `Photos {most}` | `Photos` (none if closed) |
+| `Touch {reason}` | `Allowed {grant}`, `No`. `grant.claim()` is the check for the key; **end it after the use** |
+| `AskToNotify`, `AutofillSettings`, `SafariOn {extension}` | `Yes`, `No`; `Unknown` for the last |
+| `List`, `ListAdd`, `ListPick`, `ListClear` | `Yes`, `No` |
+
+The bytes in an answer may be secret: `Answer.wipe`, or wipe them yourself. Screens C's `app.filer.Filer` is covered: `choose` is `Open`, `save` `Save`,
+`folder` `Folder`, `folder_name` `Where`, `write_in` `Write`, `trash` `Trash`.
+
+**What does not wait** is called directly on the drawing thread: `words` (dates, sizes, names), `open` (sites, settings, browsers, Finder), `show.share` and
+`show.look`, `reminder.reschedule`, `asker.program`, `notice`.
+
+## Not built
+
+- **Import from Passwords:** Swift only.
+- **Continuity Camera,** drag out, dropped files, links and files the app is opened with: the toolkit's or the `system` session's.
+- **Drawing a QR code:** the screens draw their own.
+- **An Apple Watch near by:** Bluetooth is in the phone's and the watch's code only, not in the Mac app.

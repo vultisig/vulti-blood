@@ -1,0 +1,70 @@
+/// Which program asks for an SSH signature: "ssh (git)", the one on the socket and the one that started it (`program`,
+/// apple/Shared/Core/SshAgent.swift:332-352). **For the question on screen only:** a program picks its own name.
+/// `peer.blood` is what decides about anyone.
+namespace ui_shell.asker
+
+/// Also sent to a co-signing device, so it stays English; the app translates it where it is shown.
+pub const SOME_PROGRAM: str = "a program"
+
+pub service Processes {
+    /// The process connected on `fd`.
+    fn on(fd: i32) -> Option<i32>
+    /// Its name ("" if it has none) and its parent.
+    fn about(pid: i32) -> Option<(str, i32)>
+}
+
+pub fn program(fd: i32) -> str needs { Processes } {
+    let .Some(pid) = Processes.on(fd) else { return SOME_PROGRAM.clone() }
+    if pid <= 0 { return SOME_PROGRAM.clone() }
+    let .Some((own, parent)) = Processes.about(pid) else { return SOME_PROGRAM.clone() }
+    let own = named(own)
+    if parent <= 1 { return own }
+    let .Some((by, _)) = Processes.about(parent) else { return own }
+    let by = named(by)
+    if by == own { own } else { "$own ($by)" }
+}
+
+/// One line of what can be shown: a name is up to 31 bytes that the program chose.
+fn named(name: str) -> str {
+    let out = std.bytes.Bytes.new()
+    for c in std.bytes.of_str(name) { if c >= 32 && c != 127 { out.push_byte(c) } }
+    let t = std.text.from_utf8_slice(out.view_of()) ?? ""
+    if t.is_empty() { SOME_PROGRAM.clone() } else { t.clone() }
+}
+
+/// `struct proc_bsdinfo`: the parent is its fifth word, and `pbi_name` its bytes 64 to 95.
+@derive(Copy)
+@repr(C) priv struct BsdInfo { words: [u32; 34] }
+const BYTES: i32 = 136
+const PROC_PIDTBSDINFO: i32 = 3
+const SOL_LOCAL: i32 = 0
+const LOCAL_PEERPID: i32 = 2
+
+@target(os: "macos")
+shareable extern service Sys {
+    priv fn getsockopt(fd: i32, level: i32, name: i32, mut value: i32, mut len: u32) -> i32 = "getsockopt"
+    priv fn info(pid: i32, flavor: i32, arg: u64, mut info: BsdInfo, size: i32) -> i32 = "proc_pidinfo"
+}
+
+pub layer Processes.Live: Processes needs { Sys } {
+    fn on(fd: i32) -> Option<i32> {
+        let pid: i32 = 0
+        let n: u32 = 4
+        if Sys.getsockopt(fd, SOL_LOCAL, LOCAL_PEERPID, mut pid, mut n) == 0 && n == 4 { .Some(pid) } else { .None }
+    }
+    fn about(pid: i32) -> Option<(str, i32)> {
+        let i = BsdInfo { words: [0; 34] }
+        if Sys.info(pid, PROC_PIDTBSDINFO, 0, mut i, BYTES) != BYTES { return .None }
+        .Some((name_in(i), i.words[4].to_i32()))
+    }
+}
+
+fn name_in(i: BsdInfo) -> str {
+    let b = std.bytes.Bytes.new()
+    for at in 64u64..96u64 {
+        let c = ((i.words[at / 4] >> ((at % 4) * 8).to_u32()) & 0xFF).to_u8()
+        if c == 0 { break }
+        b.push_byte(c)
+    }
+    (std.text.from_utf8_slice(b.view_of()) ?? "").clone()
+}

@@ -1,0 +1,68 @@
+namespace ui_shell.reminder
+
+/// `zone`: seconds east. `log`: what was asked for, in order.
+struct Fake { zone: i64, log: Vec<str> }
+layer Notices.Fake(box: u64): Notices {
+    fn offset(at: i64) -> i64 { std.hot.with_box<Fake, i64>(box) { f => f.zone } }
+    fn take_back(ids: [str], shown: bool) { std.hot.with_box_mut<Fake, ()>(box) { mut f => f.log.push("back ${ids.len()} $shown") } }
+    fn at_ten(id: str, body: str, day: Day) { std.hot.with_box_mut<Fake, ()>(box) { mut f => f.log.push("$id $body ${day.year}-${day.month}-${day.day}") } }
+    fn ask() -> bool { true }
+}
+
+/// The first and the last day, as "2026-3-1 2026-3-14".
+fn ends(zone: i64, oldest: i64, now: i64) -> str {
+    provide { Notices.Fake(std.hot.box_new<Fake>(Fake { zone, log: [] })) } {
+        let d = days(oldest, now)
+        assert d.len() == DAYS
+        "${d[0].year}-${d[0].month}-${d[0].day} ${d[13].year}-${d[13].month}-${d[13].day}"
+    }
+}
+
+/// 2026-12-26 00:00 UTC.
+const MIDNIGHT: i64 = 1798243200
+
+test "dates" {
+    assert Day.of(0) == Day { year: 1970, month: 1, day: 1 }
+    assert Day.of(-1) == Day { year: 1969, month: 12, day: 31 }
+    assert Day.of(19782) == Day { year: 2024, month: 2, day: 29 }
+    assert Day.of(19783) == Day { year: 2024, month: 3, day: 1 }
+    assert Day.of(MIDNIGHT / 86400) == Day { year: 2026, month: 12, day: 26 }
+}
+
+test "ten o'clock, once the oldest save is twelve hours old" {
+    let h: i64 = 3600
+    // Saved at 21:00: old enough at 9:00 the next day, told at 10:00 that day.
+    assert ends(0, MIDNIGHT + 21 * h, MIDNIGHT + 22 * h) == "2026-12-27 2027-1-9"
+    // Saved at 22:00: at 10:00 exactly it is old enough; a second later it is not.
+    assert ends(0, MIDNIGHT + 22 * h, MIDNIGHT + 22 * h) == "2026-12-27 2027-1-9"
+    assert ends(0, MIDNIGHT + 22 * h + 1, MIDNIGHT + 23 * h) == "2026-12-28 2027-1-10"
+}
+
+test "never in the past" {
+    let h: i64 = 3600
+    assert ends(0, MIDNIGHT - 90 * 86400, MIDNIGHT + 9 * h) == "2026-12-26 2027-1-8"
+    assert ends(0, MIDNIGHT - 90 * 86400, MIDNIGHT + 11 * h) == "2026-12-27 2027-1-9"
+}
+
+test "it is ten o'clock here, not in Greenwich" {
+    let h: i64 = 3600
+    // 11:00 UTC is 1:00 the next day in Auckland (+14 in summer here), 3:00 the same day in Los Angeles.
+    assert ends(14 * h, MIDNIGHT - 90 * 86400, MIDNIGHT + 11 * h) == "2026-12-27 2027-1-9"
+    assert ends(-8 * h, MIDNIGHT - 90 * 86400, MIDNIGHT + 11 * h) == "2026-12-26 2027-1-8"
+}
+
+test "what was asked for gives way to what waits now" {
+    let box = std.hot.box_new<Fake>(Fake { zone: 0, log: [] })
+    provide { Notices.Fake(box) } {
+        reschedule(.Some(MIDNIGHT), MIDNIGHT, "2 saves")
+        reschedule(.None, MIDNIGHT, "")
+    }
+    std.hot.with_box<Fake, ()>(box) { f =>
+        assert f.log.len() == 16
+        assert f.log[0] == "back 14 false"
+        // Twelve hours old at noon: the next day's 10:00.
+        assert f.log[1] == "vulti.unsynced.0 2 saves 2026-12-27"
+        assert f.log[14] == "vulti.unsynced.13 2 saves 2027-1-9"
+        assert f.log[15] == "back 14 true"
+    }
+}

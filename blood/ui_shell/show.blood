@@ -1,0 +1,322 @@
+/// macOS's own windows over the app's: the share menu, Quick Look and the Photos picker. `ShareLink` (EmergencyViews.swift:283
+/// and 564, RootView.swift:257), `quickLookPreview` (FileViews.swift:154, RootView.swift:1181) and `photosPicker` (PhotoViews.swift:18,
+/// EmergencyViews.swift:316 and 436, NoteEditor.swift:1152).
+///
+/// The share menu and Quick Look are for the main thread, from the click, and return at once. `photos` waits for the person:
+/// by `jobs`.
+namespace ui_shell.show
+
+pub enum Item {
+    /// A picture made here: its bytes go as they are, for one that ImageIO wrote again would carry other data.
+    Png { name: str, bytes: Vec<u8> }
+    /// The code to type or send ("Send code…").
+    Text { text: str }
+    File { path: str }
+}
+
+/// Where the menu points, in points of the window from its **top** left corner, as the toolkit's rows say it.
+@derive(Copy, Eq, Show)
+pub struct Spot { pub x: f64, pub y: f64, pub w: f64, pub h: f64 }
+
+/// From the top of a view `height` high to macOS's own count, from its bottom; a view that counts from the top keeps it.
+pub fn Spot.on(s: Spot, height: f64, from_top: bool) -> Spot {
+    if from_top { s } else { Spot { x: s.x, y: height - s.y - s.h, w: s.w, h: s.h } }
+}
+
+/// Photos as macOS gave them, for the caller to wipe, and how many could not be read.
+pub struct Photos { pub files: Vec<Vec<u8>>, pub missed: u64 }
+
+extern service Kit {
+    @objc_class("NSApplication") priv fn app_class() -> objc.ObjcClass
+    @objc_class("NSObject") priv fn object_class() -> objc.ObjcClass
+    @objc_class("NSURL") priv fn url_class() -> objc.ObjcClass
+    @objc_class("NSWindow") priv fn window_class() -> objc.ObjcClass
+    @objc_class("NSMutableArray") priv fn array_class() -> objc.ObjcClass
+    @objc_class("NSItemProvider") priv fn provider_class() -> objc.ObjcClass
+    @objc_class("NSSharingServicePicker") priv fn picker_class() -> objc.ObjcClass
+    @objc_class("QLPreviewPanel") priv fn panel_class() -> objc.ObjcClass
+    @objc_class("PHPickerConfiguration") priv fn wish_class() -> objc.ObjcClass
+    @objc_class("PHPickerFilter") priv fn filter_class() -> objc.ObjcClass
+    @objc_class("PHPickerViewController") priv fn photos_class() -> objc.ObjcClass
+    @objc("alloc") priv fn alloc(c: objc.ObjcClass) -> ui_shell.cf.Ref
+    @objc("new") priv fn make(c: objc.ObjcClass) -> Option<ui_shell.cf.Own>
+    @objc("addObject:") priv fn push(a: ui_shell.cf.Ref, o: ui_shell.cf.Ref)
+    @objc("count") priv fn count(a: ui_shell.cf.Ref) -> u64
+    @objc("objectAtIndex:") priv fn at(a: ui_shell.cf.Ref, i: u64) -> ui_shell.cf.Ref
+    @objc("fileURLWithPath:") priv fn file(c: objc.ObjcClass, path: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("sharedApplication") priv fn app(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("keyWindow") priv fn key_window(a: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("mainWindow") priv fn main_window(a: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("contentView") priv fn view(w: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("isFlipped") priv fn from_top(v: ui_shell.cf.Ref) -> bool
+    @objc("bounds") priv fn bounds(v: ui_shell.cf.Ref) -> objc.CgRect
+    @objc("initWithItem:typeIdentifier:") priv fn provider(o: ui_shell.cf.Ref, item: ui_shell.cf.Ref, kind: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own>
+    @objc("setSuggestedName:") priv fn call_it(p: ui_shell.cf.Ref, name: ui_shell.cf.Ref)
+    @objc("initWithItems:") priv fn picker(o: ui_shell.cf.Ref, items: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own>
+    @objc("showRelativeToRect:ofView:preferredEdge:") priv fn show(p: ui_shell.cf.Ref, move r: objc.CgRect, v: ui_shell.cf.Ref, edge: u64)
+
+    @objc("sharedPreviewPanel") priv fn panel(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("sharedPreviewPanelExists") priv fn panel_exists(c: objc.ObjcClass) -> bool
+    @objc("setDataSource:") priv fn source(p: ui_shell.cf.Ref, s: Option<ui_shell.cf.Ref>)
+    @objc("reloadData") priv fn reload(p: ui_shell.cf.Ref)
+    @objc("makeKeyAndOrderFront:") priv fn front(p: ui_shell.cf.Ref, from_: Option<ui_shell.cf.Ref>)
+    @objc("orderOut:") priv fn away(p: ui_shell.cf.Ref, from_: Option<ui_shell.cf.Ref>)
+    @objc("isVisible") priv fn visible(p: ui_shell.cf.Ref) -> bool
+    @c_symbol("ui_shell_one_file") priv fn one_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> i64>
+    @c_symbol("ui_shell_the_file") priv fn the_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, i64) -> u64>
+
+    @objc("setSelectionLimit:") priv fn most(w: ui_shell.cf.Ref, n: i64)
+    @objc("setPreferredAssetRepresentationMode:") priv fn as_is(w: ui_shell.cf.Ref, how: i64)
+    @objc("imagesFilter") priv fn images(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("setFilter:") priv fn only(w: ui_shell.cf.Ref, f: ui_shell.cf.Ref)
+    @objc("initWithConfiguration:") priv fn photos(o: ui_shell.cf.Ref, w: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own>
+    @objc("setDelegate:") priv fn hear(p: ui_shell.cf.Ref, d: Option<ui_shell.cf.Ref>)
+    @objc("windowWithContentViewController:") priv fn window(c: objc.ObjcClass, v: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("beginSheet:completionHandler:") priv fn begin(w: ui_shell.cf.Ref, s: ui_shell.cf.Ref, done: Option<ui_shell.cf.Ref>)
+    @objc("endSheet:") priv fn end(w: ui_shell.cf.Ref, s: ui_shell.cf.Ref)
+    @c_symbol("ui_shell_picked") priv fn picked_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64) -> ()>
+    @objc("itemProvider") priv fn its_provider(r: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("loadDataRepresentationForTypeIdentifier:completionHandler:") priv fn load(p: ui_shell.cf.Ref, kind: ui_shell.cf.Ref, done: objc.OnceBlock<fn(Option<ui_shell.cf.Ref>, u64) -> ()>) -> Option<ui_shell.cf.Ref>
+    @objc_block("once") priv fn loaded(f: (Option<ui_shell.cf.Ref>, u64) -> ()) -> objc.OnceBlock<fn(Option<ui_shell.cf.Ref>, u64) -> ()>
+}
+
+fn window() -> Option<ui_shell.cf.Ref> needs { Kit } {
+    let .Some(app) = Kit.app(Kit.app_class()) else { return .None }
+    match Kit.key_window(app) { .Some(w) => .Some(w), .None => Kit.main_window(app) }
+}
+
+/// An object of a class made here, with one word of its own (`_what`). The class is registered once for the process.
+fn helper(class: str, again: std.ffi.CStr, methods: [(std.ffi.CStr, objc.Imp, str)], what: u64) -> Option<ui_shell.cf.Own> needs { Kit, objc.Runtime, objc.ClassRuntime, std.Unsafe } {
+    let cls = match objc.allocate_class(Kit.object_class(), class) {
+        .Err(_) => match objc.Runtime.get_class(again) { .Some(c) => c, .None => return .None }
+        .Ok(b) => {
+            let ok = objc.add_ivar(mut b, "_what", 8, 8, objc.ENC_U64) is .Ok(_)
+            for m in methods { if !(objc.add_method(mut b, objc.Runtime.sel_register(m.0), m.1, m.2) is .Ok(_)) { ok = false } }
+            if !ok { objc.dispose_class(move b); return .None }
+            objc.register_class(move b)
+        }
+    }
+    let .Some(o) = Kit.make(cls) else { return .None }
+    objc.with_receiver<()>(std.ffi.Ptr.from_raw<u8>(o.address())) { id =>
+        if objc.class_ivar(cls, "_what") is .Some(iv) { objc.ivar_set<u64, objc.AnyObj>(id, iv, what) }
+    }
+    .Some(o)
+}
+
+/// The word of one of them, on whichever thread macOS calls it.
+fn word_of(this: std.ffi.Ptr<u8>) -> u64 needs { objc.Runtime, objc.ClassRuntime, std.Unsafe } {
+    let what: u64 = 0
+    objc.with_receiver<()>(this) { id =>
+        if objc.object_class<objc.AnyObj>(id) is .Some(cls) { if objc.class_ivar(cls, "_what") is .Some(iv) { what = objc.ivar_get<u64, objc.AnyObj>(id, iv) } }
+    }
+    what
+}
+
+// ------------------------------------------------------------ the share menu
+
+/// The menu of what can be done with `what`, at `at`. False: there is no window, or macOS would not have it.
+pub fn share(what: Item, at: Spot) -> bool needs { Kit, ui_shell.cf.Sys, objc.AutoreleasePool } {
+    let ok = false
+    objc.with_autorelease_pool() { ok = shared(what, at) ?? false }
+    ok
+}
+
+fn shared(what: Item, at: Spot) -> bool needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let .Some(w) = window() else { return false }
+    let .Some(v) = Kit.view(w) else { return false }
+    let .Some(items) = Kit.make(Kit.array_class()) else { return false }
+    defer items.drop()
+    match what {
+        .Text { text } => { let t = ui_shell.cf.text(text)?; Kit.push(items.lend(), t.lend()); t.drop() }
+        .File { path } => {
+            let t = ui_shell.cf.text(path)?
+            defer t.drop()
+            let .Some(u) = Kit.file(Kit.url_class(), t.lend()) else { return false }
+            Kit.push(items.lend(), u)
+        }
+        .Png { name, bytes } => {
+            let d = ui_shell.cf.data(bytes)?
+            defer d.drop()
+            let kind = ui_shell.cf.text("public.png")?
+            defer kind.drop()
+            let n = ui_shell.cf.text(name)?
+            defer n.drop()
+            let .Some(p) = Kit.provider(Kit.alloc(Kit.provider_class()), d.lend(), kind.lend()) else { return false }
+            Kit.call_it(p.lend(), n.lend())
+            Kit.push(items.lend(), p.lend())
+            p.drop()
+        }
+    }
+    let .Some(p) = Kit.picker(Kit.alloc(Kit.picker_class()), items.lend()) else { return false }
+    let s = at.on(Kit.bounds(v).size.height, Kit.from_top(v))
+    // `NSRectEdgeMinY`
+    Kit.show(p.lend(), move objc.CgRect.new(s.x, s.y, s.w, s.h), v, 1)
+    // The menu is on the screen now, and its owner must outlive it: it stays, a few hundred bytes for each click.
+    let _ = p.park()
+    true
+}
+
+// --------------------------------------------------------------- Quick Look
+
+/// What Quick Look shows, until `close`. The file is a decrypted copy that the app made: it deletes it when `open` says no,
+/// as `clearPreviews`.
+pub linear struct Look { priv source: ui_shell.cf.Own, priv file: ui_shell.cf.Own }
+
+@c_fn("ui_shell_one_file")
+pub fn one_file(_this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _panel: u64) -> i64 { 1 }
+
+/// The address of the NSURL, which the `Look` keeps.
+@c_fn("ui_shell_the_file")
+pub fn the_file(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _panel: u64, _i: i64) -> u64 {
+    provide { std.Unsafe } { provide { objc.Runtime, objc.ClassRuntime } { word_of(this) } }
+}
+
+pub fn look(path: str) -> Option<Look> needs { Kit, ui_shell.cf.Sys, objc.Runtime, objc.ClassRuntime, objc.AutoreleasePool, std.Unsafe } {
+    objc.with_autorelease_pool() { match move (try looked(path)) { .Ok(l) => l, .Err(_) => .None } }
+}
+
+fn looked(path: str) -> Option<Look> needs { Kit, ui_shell.cf.Sys, objc.Runtime, objc.ClassRuntime, std.Unsafe } fails { ui_shell.cf.Refused } {
+    let t = ui_shell.cf.text(path)?
+    defer t.drop()
+    let .Some(u) = Kit.file(Kit.url_class(), t.lend()) else { return .None }
+    let .Some(one) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> i64>(Kit.one_fn()) else { return .None }
+    let .Some(the) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, i64) -> u64>(Kit.the_fn()) else { return .None }
+    let .Some(p) = Kit.panel(Kit.panel_class()) else { return .None }
+    let file = ui_shell.cf.kept(u)
+    let made = helper("VultiBloodLook", c"VultiBloodLook", [(c"numberOfPreviewItemsInPreviewPanel:", one, "q@:@"), (c"previewPanel:previewItemAtIndex:", the, "@@:@q")], file.address())
+    match move made {
+        .Some(source) => {
+            Kit.source(p, .Some(source.lend()))
+            Kit.reload(p)
+            Kit.front(p, .None)
+            .Some(Look { source: move source, file: move file })
+        }
+        .None => { file.drop(); .None }
+    }
+}
+
+/// Whether the person still has it open.
+pub fn Look.open(_l: Look) -> bool needs { Kit } {
+    if !Kit.panel_exists(Kit.panel_class()) { return false }
+    match Kit.panel(Kit.panel_class()) { .Some(p) => Kit.visible(p), .None => false }
+}
+
+/// Also when the vault locks.
+pub fn Look.close(move l: Look) needs { Kit, ui_shell.cf.Sys } {
+    if Kit.panel(Kit.panel_class()) is .Some(p) {
+        Kit.away(p, .None)
+        Kit.source(p, .None)
+    }
+    let Look { source, file } = l
+    source.drop()
+    file.drop()
+}
+
+// ------------------------------------------------------------- Photos
+
+/// What the picker's object knows: where to put the answer, and whom to tell.
+struct Pick { chosen: Option<ui_shell.cf.Ref>, done: ui_shell.wait.Semaphore, picker: Option<ui_shell.cf.Ref>, sheet: Option<ui_shell.cf.Ref>, over: Option<ui_shell.cf.Ref>, delegate: Option<ui_shell.cf.Ref>, up: bool }
+
+/// The person chose, or closed the picker: an empty list.
+@c_fn("ui_shell_picked")
+pub fn hear_picked(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _picker: u64, results: u64) {
+    provide { std.Unsafe } { provide { objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { picked(word_of(this), results) } }
+}
+
+fn picked(box: u64, results: u64) needs { ui_shell.cf.Sys, ui_shell.wait.Dispatch } {
+    if std.hot.try_box_take<Pick>(box) is .Some(p) {
+        if p.chosen is .None { if ui_shell.cf.at_address(results) is .Some(r) { p.chosen = .Some(ui_shell.cf.kept(r).park()) } }
+        let done = p.done
+        let _ = std.hot.try_box_put<Pick>(box, move p)
+        done.signal()
+    }
+}
+
+/// Up to `most` photos of the person's choice (the Swift: 20). macOS asks for no permission: the picker is not the app's.
+/// None if it could not be shown. By `jobs`, never on the main thread.
+pub fn photos(most: u64) -> Option<Photos> needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.wait.Main, objc.BlockRuntime, objc.Runtime, objc.ClassRuntime, objc.AutoreleasePool, std.Unsafe } {
+    if ui_shell.wait.is_main() { return .None }
+    let .Some(done) = ui_shell.wait.Semaphore.new() else { return .None }
+    let .Some(method) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64) -> ()>(Kit.picked_fn()) else { return .None }
+    let box = std.hot.box_new_shared<Pick>(Pick { chosen: .None, done, picker: .None, sheet: .None, over: .None, delegate: .None, up: false })
+    // Made here, where what makes a class may be used; it is only handed over on the main thread.
+    if move helper("VultiBloodPhotos", c"VultiBloodPhotos", [(c"picker:didFinishPicking:", method, "v@:@@")], box) is .Some(d) {
+        std.hot.with_box_mut<Pick, ()>(box) { mut p => p.delegate = .Some(d.park()) }
+        ui_shell.wait.run_on_main(move ui_shell.wait.Main.work() { let _ = try begin(box, most) })
+    }
+    let up = std.hot.with_box<Pick, bool>(box) { p => p.up }
+    if up {
+        let _ = done.wait(ui_shell.wait.FOREVER)
+        ui_shell.wait.run_on_main(move ui_shell.wait.Main.work() { finish(box) })
+    }
+    let out: Option<Photos> = .None
+    if std.hot.try_box_into_inner<Pick>(box) is .Some(p) {
+        if p.chosen is .Some(c) {
+            let all = ui_shell.cf.claim(c)
+            objc.with_autorelease_pool() { out = read(all.lend()) ?? .None }
+            all.drop()
+        }
+        for o in [p.picker, p.sheet, p.over, p.delegate] { if o is .Some(r) { ui_shell.cf.claim(r).drop() } }
+    }
+    out
+}
+
+fn begin(box: u64, most: u64) needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let .Some(over) = window() else { return }
+    let .Some(wish) = Kit.make(Kit.wish_class()) else { return }
+    defer wish.drop()
+    Kit.most(wish.lend(), most.to_i64())
+    // `PHPickerConfigurationAssetRepresentationModeCurrent`: no copy is made in another format.
+    Kit.as_is(wish.lend(), 1)
+    if Kit.images(Kit.filter_class()) is .Some(f) { Kit.only(wish.lend(), f) }
+    let .Some(picker) = Kit.photos(Kit.alloc(Kit.photos_class()), wish.lend()) else { return }
+    let p = picker.park()
+    let sheet = Kit.window(Kit.window_class(), p)
+    std.hot.with_box_mut<Pick, ()>(box) { mut k =>
+        k.picker = .Some(p)
+        Kit.hear(p, k.delegate)
+        if sheet is .Some(s) {
+            k.sheet = .Some(ui_shell.cf.kept(s).park())
+            k.over = .Some(ui_shell.cf.kept(over).park())
+            k.up = true
+        }
+    }
+    if sheet is .Some(s) { Kit.begin(over, s, .None) }
+}
+
+fn finish(box: u64) needs { Kit } {
+    std.hot.with_box_mut<Pick, ()>(box) { mut p =>
+        if p.picker is .Some(o) { Kit.hear(o, .None) }
+        if p.over is .Some(w) { if p.sheet is .Some(s) { Kit.end(w, s); Kit.away(s, .None) } }
+    }
+}
+
+/// The bytes of each, one after the other. A photo in iCloud is fetched first, which takes as long as it takes.
+fn read(all: ui_shell.cf.Ref) -> Option<Photos> needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } fails { ui_shell.cf.Refused } {
+    let out = Photos { files: [], missed: 0 }
+    let kind = ui_shell.cf.text("public.image")?
+    defer kind.drop()
+    for i in 0..Kit.count(all) {
+        let b = std.bytes.Bytes.new()
+        if Kit.its_provider(Kit.at(all, i)) is .Some(p) { bytes_of(p, kind.lend(), mut b) }
+        if b.is_empty() { out.missed += 1 } else { out.files.push(b.into_vec()) }
+    }
+    .Some(out)
+}
+
+fn bytes_of(p: ui_shell.cf.Ref, kind: ui_shell.cf.Ref, mut into: std.bytes.Bytes) needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } {
+    let .Some(done) = ui_shell.wait.Semaphore.new() else { return }
+    let box = std.hot.box_new_shared<Option<ui_shell.cf.Ref>>(.None)
+    let b = Kit.loaded() { data, _error =>
+        if data is .Some(d) { std.hot.with_box_mut<Option<ui_shell.cf.Ref>, ()>(box) { mut at => at = .Some(ui_shell.cf.kept(d).park()) } }
+        done.signal()
+    }
+    let _ = Kit.load(p, kind, b)
+    let _ = done.wait(ui_shell.wait.FOREVER)
+    objc.once_block_release(move b)
+    if (std.hot.try_box_into_inner<Option<ui_shell.cf.Ref>>(box) ?? .None) is .Some(d) {
+        let o = ui_shell.cf.claim(d)
+        let _ = ui_shell.cf.read_data(o.lend(), mut into)
+        o.drop()
+    }
+}

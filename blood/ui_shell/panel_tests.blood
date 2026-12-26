@@ -1,0 +1,59 @@
+namespace ui_shell.panel
+
+/// A person who chooses `paths`, or cancels where there are none; `broken`: no panel comes.
+layer Panels.Person(move paths: Vec<str>, broken: bool): Panels {
+    fn open(a: Ask) -> Vec<str> fails { NoPanel } { if broken { fail NoPanel {} }; paths.clone() }
+    fn save(name: str, a: Ask) -> Option<str> fails { NoPanel } {
+        if broken { fail NoPanel {} }
+        if paths.is_empty() { .None } else { .Some("${paths[0]}/$name") }
+    }
+}
+
+fn told(c: Chosen) -> str {
+    match c { .File { path, bytes } => "file ${bytes.len()}", .Cancelled => "cancelled", .TooLarge { path } => "too large", .Failed => "failed" }
+}
+
+test "a file is read up to the size that is asked for" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("panel")?
+        defer dir.close_quiet()
+        let path = "${dir.path()}/a.csv"
+        std.sys.Fs.write(path, b"12345")?
+        provide { Panels.Person([path.clone()], false) } {
+            assert told(import(Ask { kind: .Csv }, 5)) == "file 5"
+            assert told(import(Ask {}, 4)) == "too large"
+        }
+        provide { Panels.Person([], false) } { assert told(import(Ask {}, 5)) == "cancelled" }
+        provide { Panels.Person(["${dir.path()}/none"], false) } { assert told(import(Ask {}, 5)) == "failed" }
+        provide { Panels.Person([path.clone()], true) } { assert told(import(Ask {}, 5)) == "failed" }
+    }
+}
+
+test "an export is written where the person says, over what is there, or said to have failed" {
+    provide { std.sys.Host } { provide { std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("panel")?
+        defer dir.close_quiet()
+        let at = dir.path().clone()
+        provide { Panels.Person([at.clone()], false) } {
+            let (how, path) = export("b.txt", b"one")
+            assert how == .Saved && path == "$at/b.txt"
+            assert export("b.txt", b"two").0 == .Saved
+            assert std.sys.Fs.read_text(path)? == "two"
+        }
+        provide { Panels.Person([], false) } { assert export("c.txt", b"x").0 == .Cancelled }
+        provide { Panels.Person(["$at/no-folder"], false) } { assert export("c.txt", b"x").0 == .Failed }
+        provide { Panels.Person([at.clone()], true) } { assert export("c.txt", b"x").0 == .Failed }
+        assert !(std.sys.Fs.exists("$at/c.txt")?)
+    } }
+}
+
+test "which files each kind lets through" {
+    assert Kind.Image.types() == ["public.image"]
+    assert Kind.Csv.types().len() == 2
+    for k in [Kind.Any, Kind.Folder, Kind.Codes] { assert k.types().is_empty() }
+}
+
+test "a file kept in a folder has a name and no way out of it" {
+    for yes in ["Vulti backup 3fa9c1.vultibackup", ".a", "a..b"] { assert ui_shell.kept.plain_name(yes) }
+    for no in ["", ".", "..", "a/b", "/a", "../a"] { assert !ui_shell.kept.plain_name(no) }
+}

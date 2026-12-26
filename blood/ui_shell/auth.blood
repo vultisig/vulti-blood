@@ -27,6 +27,13 @@ pub fn Grant.end(move g: Grant) needs { La, ui_shell.cf.Sys } {
     context.drop()
 }
 
+/// A grant on its way to another thread, in a place that holds only plain values. `claim` makes it one again, **once**; until
+/// then the check stands open, so whoever does not want it any more claims it and ends it.
+@derive(Copy)
+pub struct Passing { priv context: ui_shell.cf.Ref }
+pub fn Grant.pass(move g: Grant) -> Passing { let Grant { context } = g; Passing { context: context.park() } }
+pub fn Passing.claim(p: Passing) -> Grant { Grant { context: ui_shell.cf.claim(p.context) } }
+
 /// Whether this Mac can ask at all. Shows nothing.
 pub fn can_ask() -> bool needs { La, ui_shell.cf.Sys } {
     match move La.make(La.context()) {

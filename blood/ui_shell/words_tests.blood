@@ -1,0 +1,32 @@
+namespace ui_shell.words
+
+layer Words.At(zone: i64, move computer: Option<str>, move account: str, move full: str): Words {
+    fn date(at: i64, how: Style) -> str { "" }
+    fn ago(at: i64, now: i64) -> str { "${now - at}" }
+    fn bytes(n: u64) -> str { "" }
+    fn number(n: i64, language: str) -> str { "" }
+    fn offset(at: i64) -> i64 { zone }
+    fn computer() -> Option<str> { computer.clone() }
+    fn account() -> str { account.clone() }
+    fn full_name() -> str { full.clone() }
+}
+
+test "today and yesterday are this Mac's" {
+    let noon: i64 = 1798243200 + 12 * 3600
+    provide { Words.At(0, .None, "", "") } {
+        assert when(noon - 12 * 3600, noon) == .Today && when(noon - 12 * 3600 - 1, noon) == .Yesterday
+        assert when(noon - 36 * 3600, noon) == .Yesterday && when(noon - 36 * 3600 - 1, noon) == .Earlier
+        assert when(noon + 86400, noon) == .Earlier
+    }
+    // 13 hours east it is one in the morning.
+    provide { Words.At(13 * 3600, .None, "", "") } { assert when(noon - 3600, noon) == .Today && when(noon - 3601, noon) == .Yesterday }
+}
+
+test "what another device's fast clock says is now" {
+    provide { Words.At(0, .None, "", "") } { assert ago(100, 60) == "0" && ago(10, 60) == "50" }
+}
+
+test "the names of the Mac and its account" {
+    provide { Words.At(0, .Some("mbp"), "dev", "") } { assert device() == "dev@mbp" && person() == "dev" }
+    provide { Words.At(0, .None, "", "A Person") } { assert device() == "Mac" && person() == "A Person" }
+}

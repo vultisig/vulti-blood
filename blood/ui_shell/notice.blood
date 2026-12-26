@@ -1,0 +1,35 @@
+/// The notice between the app and its AutoFill extension that a code waits to be sent (`CodesOutWatch`,
+/// apple/Shared/Core/SharedContainer.swift:461 and 580-605). The Swift hears it through CoreFoundation's Darwin centre; this asks the
+/// same system directly whether it came, so nothing of macOS calls into Blood: `came` from the app's own timer, a few times a
+/// second, reads one word of shared memory. A notice says nothing but its name; any program can send it.
+namespace ui_shell.notice
+
+extern service Sys {
+    priv fn register(name: std.ffi.CStr, mut token: i32) -> u32 = "notify_register_check"
+    priv fn check(token: i32, mut came: i32) -> u32 = "notify_check"
+    priv fn cancel(token: i32) -> u32 = "notify_cancel"
+    priv fn post(name: std.ffi.CStr) -> u32 = "notify_post"
+}
+
+pub linear struct Watch { priv token: i32 }
+
+/// None: macOS would not have it.
+pub fn watch(name: std.ffi.CStr) -> Option<Watch> needs { Sys } {
+    let token: i32 = 0
+    if Sys.register(name, mut token) != 0 { return .None }
+    // The first check always says yes.
+    let came: i32 = 0
+    let _ = Sys.check(token, mut came)
+    .Some(Watch { token })
+}
+
+/// Whether one or more came since the last time.
+pub fn Watch.came(w: Watch) -> bool needs { Sys } {
+    let came: i32 = 0
+    Sys.check(w.token, mut came) == 0 && came != 0
+}
+pub fn Watch.end(move w: Watch) needs { Sys } {
+    let Watch { token } = w
+    let _ = Sys.cancel(token)
+}
+pub fn post(name: std.ffi.CStr) -> bool needs { Sys } { Sys.post(name) == 0 }

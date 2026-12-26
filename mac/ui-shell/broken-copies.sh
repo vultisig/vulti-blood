@@ -8,15 +8,23 @@ here=$(cd "$(dirname "$0")" && pwd); all=$(cd "$here/../../blood" && pwd)
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 git -C "$BLOOD_SRC" archive v0.0.23 pkg/objc | tar -xf - -C "$w"
-k=0
+# On a Mac the tests of ui_keys link the Swift library.
+lib=
+if [ "$(uname -s)" = Darwin ]; then
+    lib=$w/libvulti_keys.a
+    xcrun swiftc -swift-version 5 -O -parse-as-library -target arm64-apple-macos15.0 -module-name VultiKeys \
+        -emit-library -static "$here/keys/DeviceKeys.swift" -o "$lib"
+fi
+k=0; jobs=$(getconf _NPROCESSORS_ONLN)
 file=ui_shell/keychain.blood
-# Three at a time, each in a folder of its own.
+# As many at a time as there are processors, each in a folder of its own.
 one() {
     k=$((k + 1)); try "$w/$k" "$file" "$1" "$2" > "$w/$k.said" &
-    [ $((k % 3)) != 0 ] || wait
+    [ $((k % jobs)) != 0 ] || wait
 }
 try() {
     mkdir "$1"; cp -r "$w/pkg" "$all/ui_shell" "$all/ui_keys" "$1/"; echo 'Workspace { members: ["pkg/objc", "ui_shell", "ui_keys"] }' > "$1/workspace.blood"
+    if [ -n "$lib" ]; then mkdir -p "$1/ui_keys/vendor/lib"; cp "$lib" "$1/ui_keys/vendor/lib/"; fi
     sed "$4" "$all/$2" > "$1/$2"
     if cmp -s "$1/$2" "$all/$2"; then echo "$3: nothing was changed"; return; fi
     r=$(cd "$1" && blood test "${2%%/*}" 2>&1 | tail -1)
@@ -54,6 +62,57 @@ file=ui_shell/door.blood
 one "a stranger let in at the door" 's/if d.check.allows(raw) {/if d.check.allows(raw) || true {/'
 one "a dead app's socket left there" 's/^    let _ = try std.sys.Fs.remove(path)$//'
 one "a socket that others may use" 's/0o600/0o666/'
+file=ui_shell/panel.blood
+one "a file of any size read" 's/if size > most {/if false {/;s/if bytes.len() > most {/if false {/'
+one "a cancelled panel taken for a failure" 's/^    if all.is_empty() { return .Cancelled }$/    if all.is_empty() { return .Failed }/'
+one "a failed write told as saved" 's/ else { (.Failed, path.clone()) }$/ else { (.Saved, path.clone()) }/'
+one "any file taken for a password file" 's/^        .Csv => \[.*/        .Csv => []/'
+file=ui_shell/kept.blood
+one "a way out of the kept folder" 's/ \&\& !name.contains("\/")//'
+one "the folder itself as a name" 's/ \&\& name != "."//'
+file=ui_shell/reminder.blood
+one "a save told at once" 's/const AGE: i64 = 12 \* 3600/const AGE: i64 = 0/'
+one "a reminder in the past" 's/std.num.max(oldest + AGE, now)/oldest + AGE/'
+one "ten o clock in Greenwich" 's/due + Notices.offset(due)/due/'
+one "ten o clock missed by a second" 's/> HOUR \* 3600/>= HOUR * 3600/'
+one "a leap year forgotten" 's/doe \/ 1460/0/'
+one "old reminders left" 's/^            Notices.take_back(names, false)$//'
+one "what is shown stays when nothing waits" 's/.None => Notices.take_back(names, true)/.None => Notices.take_back(names, false)/'
+file=ui_shell/picture.blood
+one "the place of a photo kept" 's/marker >= 0xE1/marker >= 0xE2/'
+one "comments kept" 's/ || marker == 0xFE)/)/'
+one "colours lost" 's/if colours || /if /'
+one "a cut JPEG taken" 's/if len < 2 || i + 2 + len > b.len() {/if len < 2 {/'
+one "text in a PNG kept" 's/for kind in \["IHDR",/for kind in ["tEXt", "IHDR",/'
+one "what follows a PNG kept" 's/if last { break }//'
+one "a photo over the limit" 's/if clean.len() <= most {/if true {/'
+one "a photo larger than any" 's/std.num.min(longest, MOST_PIXELS)/longest/'
+file=ui_shell/open.blood
+one "a file opened as a site" 's/if is_web(url) {/if true {/'
+one "two addresses in one" 's/if c <= 32 || /if /'
+one "a browser that is not there" 's/Elsewhere.has(b.id) \&\& Elsewhere.open/Elsewhere.open/'
+one "a page in another browser" 's/Elsewhere.open(b.page, .Some(b.id.clone()))/Elsewhere.open(b.page, .None)/'
+file=ui_shell/listed.blood
+one "one login's name for a site of two" 's/if names.len() == 1 { names/if names.len() >= 1 { names/'
+one "a login that is gone still offered" 's/ \&\& names.contains(p.label)//'
+one "two suggestions taken for a choice" 's/if n == 1 {/if n >= 1 {/'
+one "a site that had none gets one" 's/had.is_empty() || //'
+one "the old suggestion stays" 's/^    let _ = List.remove(had)$//'
+file=ui_shell/words.blood
+one "a time to come" 's/Words.ago(std.num.min(at, now), now)/Words.ago(at, now)/'
+one "today in Greenwich" 's/at + Words.offset(at)/at/'
+one "a Mac without a name" 's/Words.computer() ?? "Mac"/Words.computer() ?? ""/'
+file=ui_shell/asker.blood
+one "lines of its own in a program's name" 's/if c >= 32 \&\& c != 127 {/if true {/'
+one "the same name twice" 's/if by == own { own } else {/if false { own } else {/'
+one "launchd named as the one that asks" 's/if parent <= 1 { return own }//;s/let .Some((by, _)) = Processes.about(parent) else { return own }/let (by, _) = Processes.about(parent) ?? ("launchd", 0)/'
+one "a word beside the name" 's/64u64..96u64/60u64..96u64/'
+file=ui_shell/show.blood
+one "the menu upside down" 's/if from_top { s }/if !from_top { s }/'
+file=ui_shell/jobs.blood
+one "a file that stayed told as gone" 's/^        .Trash { path } => .*/        .Trash { path } => { let _ = ui_shell.kept.Files.trash(path); Answer.Yes }/'
+one "a write that failed told as done" 's/^            yes(ui_shell.kept.Files.write(bookmark, name, bytes))$/            let _ = ui_shell.kept.Files.write(bookmark, name, bytes); Answer.Yes/'
+one "Safari's silence taken for off" 's/.None => .Unknown }$/.None => .No }/'
 file=ui_keys/keys.blood
 one "a locked Enclave item taken for none" 's/^    if enclave.status() is .Some(status) { return .Unavailable { status } }$//'
 one "a locked seed taken for none" 's/^    if pq.status() is .Some(status) { return .Unavailable { status } }$//'

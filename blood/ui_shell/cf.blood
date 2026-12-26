@@ -32,6 +32,7 @@ pub shareable extern service Sys {
     priv fn retain(o: Ref) -> Ref = "CFRetain"
     priv fn string(alloc: Option<Ref>, @ptr b: [u8], n: i64, how: u32, external: u8) -> Option<Own> = "CFStringCreateWithBytes"
     priv fn data_over(alloc: Option<Ref>, @ptr b: [u8], n: i64, free_with: Ref) -> Option<Own> = "CFDataCreateWithBytesNoCopy"
+    priv fn data_copy(alloc: Option<Ref>, @ptr b: [u8], n: i64) -> Option<Own> = "CFDataCreate"
     priv fn data_len(d: Ref) -> i64 = "CFDataGetLength"
     priv fn data_read(d: Ref, move r: Range, @ptr mut into: [u8]) = "CFDataGetBytes"
     priv fn number(alloc: Option<Ref>, kind: i64, mut v: i64) -> Option<Own> = "CFNumberCreate"
@@ -111,6 +112,9 @@ pub fn text(s: str) -> Own needs { Sys } fails { Refused } {
     made(move Sys.string(.None, b, b.len().to_i64(), UTF8, 0))?
 }
 
+/// A CFData with a copy of `b`, for what is no secret.
+pub fn data(b: [u8]) -> Own needs { Sys } fails { Refused } { made(move Sys.data_copy(.None, b, b.len().to_i64()))? }
+
 /// A CFData over `b` itself: CoreFoundation makes no copy (what the data is given to may). End it with `end_data`
 /// and the same `b`, which keeps the bytes in place until then.
 pub fn data_over(b: [u8]) -> Own needs { Sys } fails { Refused } {
@@ -131,6 +135,17 @@ pub fn dict() -> Own needs { Sys } fails { Refused } {
 }
 
 pub fn Own.put(d: Own, key: std.ffi.CStr, value: Ref) needs { Sys } fails { Refused } { Sys.dict_set(d.lend(), constant(key)?, value) }
+
+/// Hands the ownership of `o` to a place that can hold only a plain handle (a box that another thread takes it from).
+/// `claim` takes it back, once: until then nobody releases it.
+pub fn Own.park(move o: Own) -> Ref {
+    let Own { raw } = o
+    Ref { raw }
+}
+pub fn claim(parked: Ref) -> Own { Own { raw: parked.raw } }
+
+/// An object that macOS gave a function of ours as a plain argument.
+pub fn at_address(raw: u64) -> Option<Ref> { if raw == 0 { .None } else { .Some(Ref { raw }) } }
 
 /// One more owner of `o`.
 pub fn kept(o: Ref) -> Own needs { Sys } {
@@ -211,6 +226,23 @@ pub fn text_of(s: Ref) -> Option<str> needs { Sys } {
     c_text(b.view_of())
 }
 
+/// A CFString's UTF-8, added to `into` and nowhere else: for a secret. False, and nothing added, for another kind of object or
+/// a text with a 0 in it.
+pub fn read_text(s: Ref, mut into: std.bytes.Bytes) -> bool needs { Sys } {
+    if Sys.kind_of(s) != Sys.kind_text() { return false }
+    let room = Sys.text_room(Sys.text_len(s), UTF8) + 1
+    if room < 1 || room > 1_048_576 { return false }
+    let from_ = into.len()
+    let to = from_ + room.to_u64()
+    into.reserve(room.to_u64())
+    into.resize(to, 0)
+    let ok = Sys.text_read(s, mut into.slice_mut(from_, to), room, UTF8) != 0
+    let n = from_
+    if ok { while n < to && into.byte(n) != 0 { n += 1 } }
+    into.truncate_zeroize(n)
+    ok
+}
+
 /// The path of a CFURL that names a file.
 pub fn url_path(u: Ref) -> Option<str> needs { Sys } {
     let b: [u8; 4096] = [0; 4096]
@@ -229,4 +261,10 @@ pub fn whole_of(o: Ref) -> Option<i64> needs { Sys } {
     if Sys.kind_of(o) != Sys.kind_number() { return .None }
     let v: i64 = 0
     if Sys.number_value(o, 4, mut v) != 0 { .Some(v) } else { .None }
+}
+
+/// The whole number under `key`.
+pub fn whole_under(d: Ref, key: std.ffi.CStr) -> Option<i64> needs { Sys } fails { Refused } {
+    if Sys.kind_of(d) != Sys.kind_dict() { return .None }
+    match Sys.dict_get(d, constant(key)?) { .Some(v) => whole_of(v), .None => .None }
 }

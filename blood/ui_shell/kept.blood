@@ -1,0 +1,120 @@
+/// Files that outlive a panel: a folder found again after a restart, a file written there over the last one, and the Trash.
+/// `VaultBackup.bookmark`, `.folder` and `.writeAuto` (apple/Shared/Core/Backup.swift:93-119) and `discardImportFile`
+/// (apple/Shared/UI/AppModel.swift:2840). **The Swift's bookmark is an ordinary one, not security-scoped** (`bookmarkData()` with
+/// no options): the app is not sandboxed. So is this one, and each opens the other's.
+namespace ui_shell.kept
+
+pub service Files {
+    /// A folder's bookmark, to be stored: it finds the folder although it was moved or renamed.
+    fn bookmark(folder: str) -> Option<Vec<u8>>
+    /// Where that folder is now; none if it is gone, or its disk is not there.
+    fn folder(bookmark: [u8]) -> Option<str>
+    /// `name` in the bookmark's folder becomes `bytes`, over what is there, which stays whole until then. Other programs that
+    /// watch the folder (iCloud Drive) are told and waited for: it may take a while, so from a task.
+    fn write(bookmark: [u8], name: str, bytes: [u8]) -> bool
+    /// Into the Trash. False: it is still where it was, and the person must hear that.
+    fn trash(path: str) -> bool
+}
+
+extern service Kit {
+    @objc_class("NSURL") priv fn url_class() -> objc.ObjcClass
+    @objc_class("NSFileManager") priv fn files_class() -> objc.ObjcClass
+    @objc_class("NSFileCoordinator") priv fn coordinator_class() -> objc.ObjcClass
+    @objc("new") priv fn make(c: objc.ObjcClass) -> Option<ui_shell.cf.Own>
+    @objc("fileURLWithPath:") priv fn file(c: objc.ObjcClass, path: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("bookmarkDataWithOptions:includingResourceValuesForKeys:relativeToURL:error:") priv fn mark(u: ui_shell.cf.Ref, how: u64, keys: Option<ui_shell.cf.Ref>, from_: Option<ui_shell.cf.Ref>, error: Option<ui_shell.cf.Ref>) -> Option<ui_shell.cf.Ref>
+    @objc("URLByResolvingBookmarkData:options:relativeToURL:bookmarkDataIsStale:error:") priv fn find(c: objc.ObjcClass, data: ui_shell.cf.Ref, how: u64, from_: Option<ui_shell.cf.Ref>, stale: Option<ui_shell.cf.Ref>, error: Option<ui_shell.cf.Ref>) -> Option<ui_shell.cf.Ref>
+    @objc("URLByAppendingPathComponent:") priv fn inside(u: ui_shell.cf.Ref, name: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("startAccessingSecurityScopedResource") priv fn start(u: ui_shell.cf.Ref) -> bool
+    @objc("stopAccessingSecurityScopedResource") priv fn stop(u: ui_shell.cf.Ref)
+    @objc("coordinateWritingItemAtURL:options:error:byAccessor:") priv fn coordinate(c: ui_shell.cf.Ref, u: ui_shell.cf.Ref, how: u64, error: Option<ui_shell.cf.Ref>, by: objc.OnceBlock<fn(ui_shell.cf.Ref) -> ()>)
+    @objc_block("once") priv fn writer(f: ui_shell.cf.Ref -> ()) -> objc.OnceBlock<fn(ui_shell.cf.Ref) -> ()>
+    @objc("writeToURL:options:error:") priv fn put(data: ui_shell.cf.Ref, u: ui_shell.cf.Ref, how: u64, error: Option<ui_shell.cf.Ref>) -> bool
+    @objc("defaultManager") priv fn manager(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("trashItemAtURL:resultingItemURL:error:") priv fn to_trash(m: ui_shell.cf.Ref, u: ui_shell.cf.Ref, now_at: Option<ui_shell.cf.Ref>, error: Option<ui_shell.cf.Ref>) -> bool
+}
+
+/// `NSFileCoordinatorWritingForReplacing` and `NSDataWritingAtomic`.
+const REPLACING: u64 = 8
+const ATOMIC: u64 = 1
+
+pub layer Files.Live: Files needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime, objc.AutoreleasePool } {
+    fn bookmark(folder: str) -> Option<Vec<u8>> {
+        let out: Option<Vec<u8>> = .None
+        objc.with_autorelease_pool() { out = marked(folder) ?? .None }
+        out
+    }
+    fn folder(bookmark: [u8]) -> Option<str> {
+        let out: Option<str> = .None
+        objc.with_autorelease_pool() { out = found(bookmark) ?? .None }
+        out
+    }
+    fn write(bookmark: [u8], name: str, bytes: [u8]) -> bool {
+        // One file of that folder, and nothing beside or above it.
+        if !plain_name(name) { return false }
+        let ok = false
+        objc.with_autorelease_pool() { ok = written(bookmark, name, bytes) ?? false }
+        ok
+    }
+    fn trash(path: str) -> bool {
+        let ok = false
+        objc.with_autorelease_pool() { ok = trashed(path) ?? false }
+        ok
+    }
+}
+
+pub fn plain_name(name: str) -> bool { !name.is_empty() && name != "." && name != ".." && !name.contains("/") }
+
+fn marked(folder: str) -> Option<Vec<u8>> needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let p = ui_shell.cf.text(folder)?
+    defer p.drop()
+    let .Some(u) = Kit.file(Kit.url_class(), p.lend()) else { return .None }
+    let scoped = Kit.start(u)
+    let data = Kit.mark(u, 0, .None, .None, .None)
+    if scoped { Kit.stop(u) }
+    let .Some(d) = data else { return .None }
+    let b = std.bytes.Bytes.new()
+    if ui_shell.cf.read_data(d, mut b) && b.len() > 0 { .Some(b.into_vec()) } else { .None }
+}
+
+fn resolved(bookmark: [u8]) -> Option<ui_shell.cf.Ref> needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let d = ui_shell.cf.data_over(bookmark)?
+    let u = Kit.find(Kit.url_class(), d.lend(), 0, .None, .None, .None)
+    ui_shell.cf.end_data(move d, bookmark)
+    u
+}
+
+fn found(bookmark: [u8]) -> Option<str> needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    match resolved(bookmark)? { .Some(u) => ui_shell.cf.url_path(u), .None => .None }
+}
+
+fn written(bookmark: [u8], name: str, bytes: [u8]) -> bool needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } fails { ui_shell.cf.Refused } {
+    let .Some(dir) = resolved(bookmark)? else { return false }
+    let .Some(ok) = ui_shell.wait.Semaphore.new() else { return false }
+    let n = ui_shell.cf.text(name)?
+    defer n.drop()
+    let .Some(at) = Kit.inside(dir, n.lend()) else { return false }
+    let .Some(c) = Kit.make(Kit.coordinator_class()) else { return false }
+    defer c.drop()
+    let d = ui_shell.cf.data_over(bytes)?
+    defer ui_shell.cf.end_data(move d, bytes)
+    let scoped = Kit.start(dir)
+    let data = d.lend()
+    // It is called before `coordinate` returns, with the place to write to; not at all if macOS would not have it.
+    let b = Kit.writer() { u => if Kit.put(data, u, ATOMIC, .None) { ok.signal() } }
+    Kit.coordinate(c.lend(), at, REPLACING, .None, b)
+    objc.once_block_release(move b)
+    if scoped { Kit.stop(dir) }
+    ok.came()
+}
+
+fn trashed(path: str) -> bool needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let p = ui_shell.cf.text(path)?
+    defer p.drop()
+    let .Some(u) = Kit.file(Kit.url_class(), p.lend()) else { return false }
+    let .Some(m) = Kit.manager(Kit.files_class()) else { return false }
+    let scoped = Kit.start(u)
+    let ok = Kit.to_trash(m, u, .None, .None)
+    if scoped { Kit.stop(u) }
+    ok
+}

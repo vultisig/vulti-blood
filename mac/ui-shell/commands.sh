@@ -39,9 +39,12 @@ sed -i 's/"dlsym"/"stand_in_dlsym"/' "$w"/ui_shell/*.blood
 # The compiler puts a trap in place of the Objective-C runtime's own functions here, so they get other names.
 for f in "$w"/pkg/objc/*_tests.blood; do echo "namespace objc" > "$f"; done
 sed -i -E 's/"(objc|sel)_([A-Za-z*]+)"/"stand_in_\1_\2"/' "$w"/pkg/objc/*.blood
+cp "$here/dispatch.c" "$w/ui_shell/"
 python3 - "$w" <<'PY'
 import ctypes, glob, re, sys
-w = sys.argv[1]; libc = ctypes.CDLL(None); done = set()
+w = sys.argv[1]; libc = ctypes.CDLL(None)
+# Those that dispatch.c has.
+done = set(re.findall(r"\b(dispatch_\w+)\(", open(f"{w}/ui_shell/dispatch.c").read()))
 # What Apple promises never to be nothing.
 HANDLES = {"stand_in_objc_autoreleasePoolPush", "stand_in_sel_registerName"}
 for d in ("pkg/objc", "ui_shell", "ui_keys"):
@@ -56,7 +59,7 @@ for d in ("pkg/objc", "ui_shell", "ui_keys"):
     open(f"{w}/{d}/stand_ins.c", "w").write("".join(
         f"long {n}[8];\n" if n.startswith(("OBJC_CLASS", "_NSConcrete", "_dispatch_main")) else f"long {n}(void) {{ return {8 if n in HANDLES else 0}; }}\n" for n in sorted(names)))
     p = open(f"{w}/{d}/package.blood").read()
-    p = p.replace("    ffi: Ffi {\n", '    ffi: Ffi {\n        linux: Link { c_sources: ["stand_ins.c"] }\n', 1)
+    p = p.replace("    ffi: Ffi {\n", '    ffi: Ffi {\n        linux: Link { c_sources: ["stand_ins.c"%s], ld_flags: ["-pthread"] }\n' % (', "dispatch.c"' if d == "ui_shell" else ""), 1)
     open(f"{w}/{d}/package.blood", "w").write(p)
 PY
 cd "$w"
@@ -64,9 +67,11 @@ blood build ui_shell.main --release -o "$w/shell"
 blood build ui_keys.main --release -o "$w/keys"
 for n in $(names ui_shell/main.blood); do
     # The sockets: a folder that is not there, so that nothing waits.
-    case "$n" in peer-serve|peer-call|door) try "$w/shell" "$n" "$w/none/none/s" /bin/ls x ;; qr|cryptokit) try "$w/shell" "$n" /none /none ;; *) try "$w/shell" "$n" ;; esac
+    case "$n" in peer-serve|peer-call|door) try "$w/shell" "$n" "$w/none/none/s" /bin/ls x ;; qr|cryptokit|picture) try "$w/shell" "$n" /none /none ;; *) try "$w/shell" "$n" ;; esac
 done
 for n in $(names ui_keys/main.blood); do case "$n" in move) try "$w/keys" move "$w/m" G ;; *) try "$w/keys" "$n" ;; esac; done
+# The threads of `jobs` are real here too: nothing else in that command asks Apple anything.
+if "$w/shell" jobs 2>&1 | grep ': no$'; then echo "jobs: WRONG"; bad=1; else echo "jobs: every answer came, once"; fi
 # And the help itself, or the test could not fail.
 for p in shell keys; do code=0; "$w/$p" no-such-command 2>&1 | grep -q '^one of:' || { echo "$p: no help text"; bad=1; }; done
 exit $bad

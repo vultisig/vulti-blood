@@ -1,4 +1,5 @@
 /// Real sockets, and a macOS that knows its callers by the order they come in: `lets` says yes or no to each.
+/// In /tmp: a socket's path may be 104 bytes long on a Mac, and its own folder for such files is long already.
 namespace ui_shell.door
 
 struct Seen { lets: Vec<bool>, asked: u64 }
@@ -17,7 +18,7 @@ layer ui_shell.peer.Code.Listed(box: u64): ui_shell.peer.Code {
 
 test "only the caller that is let in gets through; the others are closed unread" {
     provide { std.sys.Host } { provide { std.os.Libc } {
-        let dir = std.r#test.TempDir.with_prefix("door")?
+        let dir = std.r#test.TempDir.new_in("/tmp", "d")?
         defer dir.close_quiet()
         let path = "${dir.path()}/own/a.sock"
         let box = std.hot.box_new<Seen>(Seen { lets: [false, false, true], asked: 0 })
@@ -47,7 +48,7 @@ test "only the caller that is let in gets through; the others are closed unread"
 
 test "a dead app's socket is replaced, and only this account can come near" {
     provide { std.sys.Host } { provide { std.os.Libc } {
-        let dir = std.r#test.TempDir.with_prefix("door")?
+        let dir = std.r#test.TempDir.new_in("/tmp", "d")?
         defer dir.close_quiet()
         let own = "${dir.path()}/own"
         let path = "$own/a.sock"

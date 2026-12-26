@@ -1,0 +1,213 @@
+/// The daily reminder of saves that have not synced, the only notification the app sends: `UnsyncedReminder`
+/// (apple/Shared/Core/UnsyncedReminder.swift). Once the oldest waiting save is 12 hours old it is told at 10:00, and again each
+/// day while it waits; 14 days are asked for ahead, under the Swift's own names, so that either app replaces the other's.
+/// What the app knows and this does not: how many saves wait, how old the oldest is, and whether reminders are on
+/// (`plan` of the Swift, and its two files `remind-off` and `remind-asked`).
+namespace ui_shell.reminder
+
+pub const DAYS: u64 = 14
+const HOUR: i64 = 10
+const AGE: i64 = 12 * 3600
+const DAY: i64 = 86400
+
+/// A day of the calendar everybody writes dates in.
+@derive(Copy, Eq, Show)
+pub struct Day { pub year: i64, pub month: i64, pub day: i64 }
+
+pub service Notices {
+    /// Seconds east of UTC here at that moment (Unix time).
+    fn offset(at: i64) -> i64
+    /// Takes back what was asked for under `ids`; with `shown`, what is on the screen as well.
+    fn take_back(ids: [str], shown: bool)
+    /// `body` at 10:00 on `day`, in this Mac's own time.
+    fn at_ten(id: str, body: str, day: Day)
+    /// Asks the person whether the app may notify, the first time; waits for the answer, so from a task. True once macOS
+    /// has an answer, whichever it is; false if it could not ask.
+    fn ask() -> bool
+}
+
+/// Days since 1970-01-01, to the date and back (Howard Hinnant's).
+fn Day.of(days: i64) -> Day {
+    let z = days + 719468
+    let era = floor(z, 146097)
+    let doe = z - era * 146097
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    let mp = (5 * doy + 2) / 153
+    let month = if mp < 10 { mp + 3 } else { mp - 9 }
+    Day { year: yoe + era * 400 + (if month <= 2 { 1 } else { 0 }), month, day: doy - (153 * mp + 2) / 5 + 1 }
+}
+fn floor(a: i64, b: i64) -> i64 { let q = a / b; if a % b < 0 { q - 1 } else { q } }
+
+/// The first 10:00 here once the oldest save is 12 hours old, and not in the past; then each day (`fireDates`).
+pub fn days(oldest: i64, now: i64) -> Vec<Day> needs { Notices } {
+    let due = std.num.max(oldest + AGE, now)
+    let here = due + Notices.offset(due)
+    let first = floor(here, DAY)
+    if here - first * DAY > HOUR * 3600 { first += 1 }
+    let out: Vec<Day> = []
+    for i in 0..DAYS { out.push(Day.of(first + i.to_i64())) }
+    out
+}
+
+pub fn ids() -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..DAYS { out.push("vulti.unsynced.$i") }
+    out
+}
+
+/// After every change of the inbox, and whenever the app runs: what was asked for gives way to what waits now.
+/// `waiting`: when the oldest save was made, none for no reminder (nothing waits, reminders are off, no vault, a member's
+/// device). `body`: the Swift's words, "{0} passwords saved on this Mac haven't synced yet. …", already counted.
+pub fn reschedule(waiting: Option<i64>, now: i64, body: str) needs { Notices } {
+    let names = ids()
+    match waiting {
+        .Some(oldest) => {
+            Notices.take_back(names, false)
+            let when = days(oldest, now)
+            for i in 0..when.len() { Notices.at_ten(names[i], body, when[i]) }
+        }
+        .None => Notices.take_back(names, true)
+    }
+}
+
+extern service Kit {
+    @objc_class("UNUserNotificationCenter") priv fn center_class() -> objc.ObjcClass
+    @objc_class("UNMutableNotificationContent") priv fn content_class() -> objc.ObjcClass
+    @objc_class("UNCalendarNotificationTrigger") priv fn trigger_class() -> objc.ObjcClass
+    @objc_class("UNNotificationRequest") priv fn request_class() -> objc.ObjcClass
+    @objc_class("NSDateComponents") priv fn parts_class() -> objc.ObjcClass
+    @objc_class("NSCalendar") priv fn calendar_class() -> objc.ObjcClass
+    @objc_class("NSTimeZone") priv fn zone_class() -> objc.ObjcClass
+    @objc_class("NSDate") priv fn date_class() -> objc.ObjcClass
+    @objc_class("NSMutableArray") priv fn array_class() -> objc.ObjcClass
+    @objc("new") priv fn make(c: objc.ObjcClass) -> Option<ui_shell.cf.Own>
+    @objc("addObject:") priv fn push(a: ui_shell.cf.Ref, o: ui_shell.cf.Ref)
+    @objc("currentNotificationCenter") priv fn center(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("removePendingNotificationRequestsWithIdentifiers:") priv fn forget(c: ui_shell.cf.Ref, ids: ui_shell.cf.Ref)
+    @objc("removeDeliveredNotificationsWithIdentifiers:") priv fn clear(c: ui_shell.cf.Ref, ids: ui_shell.cf.Ref)
+    @objc("addNotificationRequest:withCompletionHandler:") priv fn add(c: ui_shell.cf.Ref, r: ui_shell.cf.Ref, done: Option<ui_shell.cf.Ref>)
+    @objc("requestAuthorizationWithOptions:completionHandler:") priv fn may(c: ui_shell.cf.Ref, how: u64, done: objc.OnceBlock<fn(bool, u64) -> ()>)
+    @objc_block("once") priv fn answered(f: (bool, u64) -> ()) -> objc.OnceBlock<fn(bool, u64) -> ()>
+    @objc("getPendingNotificationRequestsWithCompletionHandler:") priv fn pending(c: ui_shell.cf.Ref, done: objc.OnceBlock<fn(Option<ui_shell.cf.Ref>) -> ()>)
+    @objc_block("once") priv fn given(f: Option<ui_shell.cf.Ref> -> ()) -> objc.OnceBlock<fn(Option<ui_shell.cf.Ref>) -> ()>
+    @objc("count") priv fn count(a: ui_shell.cf.Ref) -> u64
+    @objc("objectAtIndex:") priv fn at(a: ui_shell.cf.Ref, i: u64) -> ui_shell.cf.Ref
+    @objc("identifier") priv fn its_id(r: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("trigger") priv fn its_trigger(r: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("nextTriggerDate") priv fn next(t: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("timeIntervalSince1970") priv fn unix(d: ui_shell.cf.Ref) -> f64
+    @objc("setBody:") priv fn set_body(c: ui_shell.cf.Ref, s: ui_shell.cf.Ref)
+    @objc("calendarWithIdentifier:") priv fn calendar(c: objc.ObjcClass, id: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("setCalendar:") priv fn set_calendar(p: ui_shell.cf.Ref, c: ui_shell.cf.Ref)
+    @objc("setYear:") priv fn set_year(p: ui_shell.cf.Ref, v: i64)
+    @objc("setMonth:") priv fn set_month(p: ui_shell.cf.Ref, v: i64)
+    @objc("setDay:") priv fn set_day(p: ui_shell.cf.Ref, v: i64)
+    @objc("setHour:") priv fn set_hour(p: ui_shell.cf.Ref, v: i64)
+    @objc("setMinute:") priv fn set_minute(p: ui_shell.cf.Ref, v: i64)
+    @objc("triggerWithDateMatchingComponents:repeats:") priv fn trigger(c: objc.ObjcClass, p: ui_shell.cf.Ref, again: bool) -> Option<ui_shell.cf.Ref>
+    @objc("requestWithIdentifier:content:trigger:") priv fn request(c: objc.ObjcClass, id: ui_shell.cf.Ref, content: ui_shell.cf.Ref, t: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("localTimeZone") priv fn here(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("dateWithTimeIntervalSince1970:") priv fn date(c: objc.ObjcClass, at: f64) -> Option<ui_shell.cf.Ref>
+    @objc("secondsFromGMTForDate:") priv fn seconds(z: ui_shell.cf.Ref, d: ui_shell.cf.Ref) -> i64
+}
+
+/// `UNAuthorizationOptionAlert`
+const ALERT: u64 = 4
+
+pub layer Notices.Live: Notices needs { Kit, ui_shell.app.Mac, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime, objc.AutoreleasePool } {
+    fn offset(at: i64) -> i64 {
+        let s: i64 = 0
+        objc.with_autorelease_pool() {
+            if Kit.here(Kit.zone_class()) is .Some(z) { if Kit.date(Kit.date_class(), at.to_f64()) is .Some(d) { s = Kit.seconds(z, d) } }
+        }
+        s
+    }
+    fn take_back(ids: [str], shown: bool) { objc.with_autorelease_pool() { let _ = try taken_back(ids, shown) } }
+    fn at_ten(id: str, body: str, day: Day) { objc.with_autorelease_pool() { let _ = try added(id, body, day) } }
+    fn ask() -> bool {
+        let .Some(c) = center() else { return false }
+        let .Some(done) = ui_shell.wait.Semaphore.new() else { return false }
+        let .Some(fine) = ui_shell.wait.Semaphore.new() else { return false }
+        let b = Kit.answered() { _yes, error =>
+            if error == 0 { fine.signal() }
+            done.signal()
+        }
+        Kit.may(c, ALERT, b)
+        let _ = done.wait(ui_shell.wait.FOREVER)
+        objc.once_block_release(move b)
+        fine.came()
+    }
+}
+
+/// For the probe: how many of `ids` macOS still has to show, and when the first is (Unix time, 0 for none).
+pub fn waiting(ids: [str]) -> (u64, i64) needs { Kit, ui_shell.app.Mac, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } {
+    let n: u64 = 0
+    let first: i64 = 0
+    let .Some(c) = center() else { return (n, first) }
+    let .Some(done) = ui_shell.wait.Semaphore.new() else { return (n, first) }
+    let box = std.hot.box_new_shared<Option<ui_shell.cf.Ref>>(.None)
+    let b = Kit.given() { all =>
+        if all is .Some(a) { std.hot.with_box_mut<Option<ui_shell.cf.Ref>, ()>(box) { mut at => at = .Some(ui_shell.cf.kept(a).park()) } }
+        done.signal()
+    }
+    Kit.pending(c, b)
+    let _ = done.wait(ui_shell.wait.FOREVER)
+    objc.once_block_release(move b)
+    if (std.hot.try_box_into_inner<Option<ui_shell.cf.Ref>>(box) ?? .None) is .Some(l) {
+        let all = ui_shell.cf.claim(l)
+        for i in 0..Kit.count(all.lend()) {
+            let r = Kit.at(all.lend(), i)
+            let name = match Kit.its_id(r) { .Some(t) => ui_shell.cf.text_of(t) ?? "", .None => "" }
+            for id in ids { if id == name { n += 1 } }
+            if name != ids[0] { continue }
+            if Kit.its_trigger(r) is .Some(t) { if Kit.next(t) is .Some(d) { first = Kit.unix(d).to_i64() } }
+        }
+        all.drop()
+    }
+    (n, first)
+}
+
+/// None for a program without a bundle: macOS would end it for asking.
+fn center() -> Option<ui_shell.cf.Ref> needs { Kit, ui_shell.app.Mac, ui_shell.cf.Sys } {
+    if ui_shell.app.identifier() is .None { return .None }
+    Kit.center(Kit.center_class())
+}
+
+fn taken_back(ids: [str], shown: bool) needs { Kit, ui_shell.app.Mac, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let .Some(c) = center() else { return }
+    let .Some(list) = Kit.make(Kit.array_class()) else { return }
+    defer list.drop()
+    for id in ids {
+        let t = ui_shell.cf.text(id)?
+        Kit.push(list.lend(), t.lend())
+        t.drop()
+    }
+    Kit.forget(c, list.lend())
+    if shown { Kit.clear(c, list.lend()) }
+}
+
+fn added(id: str, body: str, day: Day) needs { Kit, ui_shell.app.Mac, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let .Some(c) = center() else { return }
+    let .Some(content) = Kit.make(Kit.content_class()) else { return }
+    defer content.drop()
+    let words = ui_shell.cf.text(body)?
+    defer words.drop()
+    Kit.set_body(content.lend(), words.lend())
+    let .Some(parts) = Kit.make(Kit.parts_class()) else { return }
+    defer parts.drop()
+    let p = parts.lend()
+    // The date above is in this calendar, whichever one the Mac shows.
+    let gregorian = ui_shell.cf.text("gregorian")?
+    defer gregorian.drop()
+    if Kit.calendar(Kit.calendar_class(), gregorian.lend()) is .Some(g) { Kit.set_calendar(p, g) }
+    Kit.set_year(p, day.year)
+    Kit.set_month(p, day.month)
+    Kit.set_day(p, day.day)
+    Kit.set_hour(p, HOUR)
+    Kit.set_minute(p, 0)
+    let .Some(t) = Kit.trigger(Kit.trigger_class(), p, false) else { return }
+    let name = ui_shell.cf.text(id)?
+    defer name.drop()
+    if Kit.request(Kit.request_class(), name.lend(), content.lend(), t) is .Some(r) { Kit.add(c, r, .None) }
+}
