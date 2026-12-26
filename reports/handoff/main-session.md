@@ -641,3 +641,41 @@ then traps. One commit on 3f6bfc16: a guard and a harness check. Swift only;
 NOT compiled or run. Kotlin is not affected. Private because released apps
 have it. **Needs a Mac:** run the Iroh harness with and without the guard
 (the new check must fail without it); typecheck.
+
+## Cloud state, 2026-12-26 07:40 UTC (coordinating session)
+
+Decisions 23 (issues may be filed upstream) and 24 are in
+`reports/decisions.md`.
+
+**Vulti**
+- `align-rules` a0d58afa (public): CSV export (decision 17).
+- Round 3 `vulti-wip/align-agent-round3` 238cb8f reviewed: fit to merge
+  privately, not to ship, no HIGH; G (medium, a way round D) and I are being
+  added, then a short delta review, then `vulti-wip/merge-1` (55e70ab, on
+  6d59c64) advances to the final round-3 tip.
+- `vulti-wip/align-agent-delete-r4` dd5e5c6: all Linux suites pass. Merging
+  it turns the core's agent tools on in release builds: the owner's call.
+- `vulti-wip/harden-iroh-split` e38a5ca: Swift crash on a 1-2 byte address.
+- Relay crash (`reports/net/relay-key-crash.md`): confirmed on loopback,
+  denial of service only, fixed in Tailscale's upstream, not in the pinned
+  tailcat. `vulti-wip/harden-tailcat-address` is being written
+  (`cloud/tailcat-address.md` to come).
+- Release 26.8 has review findings 1, 2, 3, 5, C, D, G (run): the release
+  fixes and their order are the owner's (`cloud/agent-review-3.md`).
+
+**Blood**
+- Fork moved: `vulti/all-0.0.23` 0236ff9a (public). No patch could be
+  dropped (`reports/fork/upstream-0.0.23.md`). Compiler suite running.
+- Upstream issues: four reviewed texts ready in
+  `reports/fork/upstream-issues-0.0.23/post/`; GitHub refuses this
+  environment's token, so the owner posts them by hand (`post.sh`).
+- Mac interface: all no-state calls done; ten older ports at 3f6bfc16;
+  stateful calls on `std.hot` handles under way (`reports/mac/status.md`).
+- Networking `blood/net`: Bonjour and the tailcat stack work on loopback
+  with the real peers; a TCP stall fix is being verified
+  (`reports/net/status.md`). iroh waits.
+
+**Needs a Mac, added**
+- `vulti-wip/harden-iroh-split`: Iroh harness with and without the guard.
+- `vulti-wip/harden-tailcat-address`: Swift, when written.
+- Round 3's Swift (B, C, D, G) and translations.
