@@ -1,0 +1,54 @@
+# vulti-ffi's Entry and the records in it, as wire.blood reads and writes them.
+
+[types.FileRef]
+kind = "record"
+doc = "Holds the file's key."
+fields = [
+  { name = "label", type = "string" }, { name = "name", type = "string" }, { name = "mime", type = "string" },
+  { name = "size", type = "u64" }, { name = "blob", type = "string" }, { name = "key", type = "string" }, { name = "folder", type = "string" },
+]
+
+[types.Passkey]
+kind = "record"
+doc = "Holds a private key."
+fields = [
+  { name = "rp_id", type = "string" }, { name = "credential_id", type = "bytes" }, { name = "user_handle", type = "bytes" },
+  { name = "user_name", type = "string" }, { name = "user_display_name", type = "string" }, { name = "private_key", type = "bytes" },
+  { name = "created_at", type = "u64" },
+]
+
+[types.PastPassword]
+kind = "record"
+fields = [{ name = "password", type = "string" }, { name = "replaced_at", type = "u64" }]
+
+[types.ItemField]
+kind = "record"
+doc = "One of `Item.fields`: an app has them as a dictionary."
+fields = [{ name = "key", type = "string" }, { name = "value", type = "string" }]
+
+[types.Item]
+kind = "record"
+doc = "Holds what the user put in it."
+fields = [
+  { name = "kind", type = "string" }, { name = "title", type = "string" }, { name = "fields", type = "list<ItemField>" },
+  { name = "folder", type = "string" },
+]
+
+[types.SecondFactor]
+kind = "record"
+fields = [{ name = "method", type = "string" }, { name = "detail", type = "string" }]
+
+[types.Entry]
+kind = "record"
+doc = "A vault entry, whole. Holds secrets."
+fields = [
+  { name = "id", type = "string" }, { name = "host", type = "string" }, { name = "username", type = "string" },
+  { name = "password", type = "string" }, { name = "notes", type = "string" }, { name = "quick", type = "bool" },
+  { name = "created_at", type = "u64" }, { name = "updated_at", type = "u64" }, { name = "deleted", type = "bool" },
+  { name = "file", type = "optional<FileRef>" }, { name = "totp", type = "optional<Totp>" }, { name = "passkey", type = "optional<Passkey>" },
+  { name = "edit_of", type = "optional<string>" }, { name = "password_history", type = "list<PastPassword>" },
+  { name = "item", type = "optional<Item>" }, { name = "login_url", type = "optional<string>" }, { name = "owner_code", type = "bool" },
+  { name = "retired_at", type = "u64" }, { name = "second_factor", type = "optional<SecondFactor>" },
+  { name = "keeps_password", type = "bool" }, { name = "changes", type = "list<string>" }, { name = "note_line", type = "string" },
+  { name = "label", type = "string" }, { name = "alt_hosts", type = "list<string>" }, { name = "agent_change", type = "bool" },
+]

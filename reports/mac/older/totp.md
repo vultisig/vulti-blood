@@ -16,7 +16,7 @@ and the random ones drawn anew because the generator has one more choice.
 | `blood test` | 40 of 40 |
 | vectors, and 5,000,000 random cases, seeds 1 and 2, clang (`20cb36a588e88a71`) | 0 mismatches |
 | the same, Blood's own back end (`f97d8f7fc4e0f63b`) | 0 mismatches |
-| the harness's memory searches, `wipe` and `escaped` | not rerun; the new line holds no copy of its own |
+| the harness's memory searches, `wipe` and `escaped` | rerun on the new port: passed, 0 copies left |
 | broken copies (clang) | 25 of 25 caught |
 
 **Left stale.** `blood/vault/totp_totp.blood` and `blood/sync/v_totp_totp.blood` are copies of this file in frozen ports: their `sync-copies.sh --check` names them now. By reading, neither port calls

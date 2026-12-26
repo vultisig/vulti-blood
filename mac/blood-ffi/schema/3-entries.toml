@@ -1,0 +1,111 @@
+# One entry's labels, notes, history and uses (entries.blood).
+
+[types.UsageRecord]
+kind = "record"
+fields = [{ name = "device", type = "u8" }, { name = "notes", type = "string" }]
+
+[types.RecentUse]
+kind = "record"
+fields = [{ name = "id", type = "string" }, { name = "used_at", type = "u64" }]
+
+[types.DeviceUses]
+kind = "record"
+fields = [{ name = "device", type = "u8" }, { name = "count", type = "u32" }]
+
+[types.DeviceName]
+kind = "record"
+fields = [{ name = "id", type = "u8" }, { name = "name", type = "string" }]
+
+[types.EntryUsage]
+kind = "record"
+fields = [
+  { name = "total", type = "u32" }, { name = "recent", type = "u32" }, { name = "last_used", type = "u64" },
+  { name = "months", type = "list<u32>" }, { name = "devices", type = "list<DeviceUses>" },
+]
+
+[types.PendingPassword]
+kind = "variant"
+cases = [
+  { name = "same", tag = 0 },
+  { name = "earlier", tag = 1, fields = [{ name = "until", type = "u64" }] },
+  { name = "older", tag = 2, fields = [{ name = "changed", type = "u64" }] },
+  { name = "new", tag = 3 },
+]
+
+[[functions]]
+name = "login_labels"
+result = "list<string>"
+
+[[functions]]
+name = "login_label_name"
+params = [{ name = "label", type = "string" }]
+result = "string"
+
+[[functions]]
+name = "clean_label"
+params = [{ name = "text", type = "string", c_name = "typed" }]
+result = "string"
+none = "nil"
+
+[[functions]]
+name = "label_menu"
+params = [{ name = "in_use", type = "list<string>" }]
+result = "list<string>"
+
+[[functions]]
+name = "second_factor_methods"
+result = "list<string>"
+
+[[functions]]
+name = "second_factor_label"
+params = [{ name = "method", type = "string" }]
+result = "string"
+
+[[functions]]
+name = "clean_alt_hosts"
+params = [{ name = "host", type = "string" }, { name = "alt", type = "list<string>" }]
+result = "list<string>"
+
+[[functions]]
+name = "with_note_line"
+params = [{ name = "notes", type = "string" }, { name = "line", type = "string" }]
+result = "string"
+
+[[functions]]
+name = "with_password_history"
+params = [{ name = "previous", type = "Entry" }, { name = "edited", type = "Entry" }, { name = "now", type = "u64" }]
+result = "Entry"
+
+[[functions]]
+name = "pending_password"
+doc = "Of a waiting save: its password, `keepsPassword`, `savedAt`. Of the login: its password and history."
+params = [
+  { name = "saved", type = "string" }, { name = "keeps_password", type = "bool" }, { name = "saved_at", type = "u64" },
+  { name = "current", type = "string" }, { name = "history", type = "list<PastPassword>" },
+]
+result = "PendingPassword"
+
+[[functions]]
+name = "uses_entry"
+params = [
+  { name = "device", type = "u8" }, { name = "usage", type = "list<UsageRecord>", c_name = "history" },
+  { name = "own", type = "list<RecentUse>" }, { name = "at", type = "u64" },
+]
+result = "Entry"
+none = "nil"
+
+[[functions]]
+name = "entry_usage"
+params = [{ name = "usage", type = "list<UsageRecord>", c_name = "history" }, { name = "id", type = "string" }, { name = "now", type = "u64" }]
+result = "EntryUsage"
+
+[[functions]]
+name = "usage_line"
+params = [{ name = "total", type = "u32" }, { name = "by_device", type = "list<DeviceUses>" }, { name = "names", type = "list<DeviceName>" }]
+result = "string"
+none = "nil"
+
+[[functions]]
+name = "recent_entry"
+params = [{ name = "device", type = "u8" }, { name = "uses", type = "list<RecentUse>" }, { name = "at", type = "u64" }]
+result = "Entry"

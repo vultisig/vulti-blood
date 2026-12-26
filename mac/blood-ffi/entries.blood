@@ -1,0 +1,289 @@
+// vulti-ffi's functions about one entry (lib.rs): labels, notes, the password
+// history, uses, and what a review says of a locked save. Over blood/vault and
+// blood/usage; what vulti-ffi does itself is written here, with its name.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.entries
+
+const NONE: i32 = -1
+
+fn out_text(s: str, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.with_capacity(4 + s.len())
+    defer b.zeroize()
+    mac.wire.put_text(mut b, s)
+    mac.wire.put(b, mut out)
+}
+
+fn out_texts(all: [str], mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    mac.wire.put_texts(mut b, all)
+    mac.wire.put(b, mut out)
+}
+
+fn text(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+/// A list of texts, to the end of the frame.
+fn texts(b: [u8]) -> Option<Vec<str>> {
+    let i = mac.wire.In.new(b)
+    let all = i.texts()?
+    if i.done() { .Some(all) } else { .None }
+}
+
+// --------------------------------------------------------------- labels
+
+@export("vb_mac_login_labels")
+pub fn vb_mac_login_labels(mut out: [u8]) -> i32 { out_texts(vault.LABELS, mut out) }
+
+/// lib.rs `login_label_name`.
+@export("vb_mac_login_label_name")
+pub fn vb_mac_login_label_name(label: [u8], mut out: [u8]) -> i32 {
+    let .Some(l) = text(label) else { return NONE }
+    if l.is_empty() { return out_text("No label", mut out) }
+    for i in 0..vault.LABELS.len() { if vault.LABELS[i] == l { return out_text(vault.LABEL_NAMES[i], mut out) } }
+    out_text(l, mut out)
+}
+
+@export("vb_mac_clean_label")
+pub fn vb_mac_clean_label(typed: [u8], mut out: [u8]) -> i32 {
+    let .Some(t) = text(typed) else { return NONE }
+    let .Some(l) = vault.clean_label(t) else { return NONE }
+    out_text(l, mut out)
+}
+
+@export("vb_mac_label_menu")
+pub fn vb_mac_label_menu(in_use: [u8], mut out: [u8]) -> i32 {
+    let .Some(all) = texts(in_use) else { return NONE }
+    out_texts(vault.label_menu(all), mut out)
+}
+
+@export("vb_mac_second_factor_methods")
+pub fn vb_mac_second_factor_methods(mut out: [u8]) -> i32 { out_texts(vault.SECOND_FACTOR_METHODS, mut out) }
+
+/// lib.rs `second_factor_label`.
+@export("vb_mac_second_factor_label")
+pub fn vb_mac_second_factor_label(method: [u8], mut out: [u8]) -> i32 {
+    let .Some(m) = text(method) else { return NONE }
+    let said: str = match m {
+        "app" => "Authenticator app",
+        "sms" => "Text message",
+        "email" => "Email",
+        "key" => "Security key",
+        "other" => "Other",
+        _ => m,
+    }
+    out_text(said, mut out)
+}
+
+/// The Public Suffix List, for `clean_alt_hosts`.
+pub layer List: vault.sites.Psl {
+    fn domain(name: str) -> Option<str> { mac.wire.domain(name) }
+}
+
+@export("vb_mac_clean_alt_hosts")
+pub fn vb_mac_clean_alt_hosts(host: [u8], alt: [u8], mut out: [u8]) -> i32 {
+    let .Some(h) = text(host) else { return NONE }
+    let .Some(all) = texts(alt) else { return NONE }
+    let kept = provide { List } { vault.sites.clean_alt_hosts(h, all) }
+    out_texts(kept, mut out)
+}
+
+// ------------------------------------------------- notes and history
+
+@export("vb_mac_with_note_line")
+pub fn vb_mac_with_note_line(notes: [u8], line: [u8], mut out: [u8]) -> i32 {
+    let .Some(n) = text(notes) else { return NONE }
+    defer std.text.zeroize(mut n)
+    let .Some(l) = text(line) else { return NONE }
+    defer std.text.zeroize(mut l)
+    let both = vault.with_note_line(n, l)
+    defer std.text.zeroize(mut both)
+    out_text(both, mut out)
+}
+
+/// lib.rs `with_password_history`.
+@export("vb_mac_with_password_history")
+pub fn vb_mac_with_password_history(previous: [u8], edited: [u8], now: u64, mut out: [u8]) -> i32 {
+    let .Some(p) = one(previous) else { return NONE }
+    defer p.wipe()
+    let .Some(e) = one(edited) else { return NONE }
+    defer e.wipe()
+    vault.carry_password_history(mut e, p, now)
+    out_entry(e, mut out)
+}
+
+/// An entry, to the end of the frame.
+fn one(b: [u8]) -> Option<vault.entry.Entry> {
+    let i = mac.wire.In.new(b)
+    let e = i.entry()?
+    if i.done() { return .Some(e) }
+    e.wipe()
+    .None
+}
+
+pub fn out_entry(e: vault.entry.Entry, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.with_capacity(mac.wire.room_of(e))
+    defer b.zeroize()
+    mac.wire.put_entry(mut b, e)
+    mac.wire.put(b, mut out)
+}
+
+/// lib.rs `pending_password`, of what it reads: the save's password, whether
+/// it keeps the login's and when it was made; the login's password and history.
+/// u8 0 the same; 1 used before, until u64; 2 older than the change at u64; 3 new.
+@export("vb_mac_pending_password")
+pub fn vb_mac_pending_password(saved: [u8], keeps_password: u64, saved_at: u64, current: [u8], history: [u8], mut out: [u8]) -> i32 {
+    if keeps_password > 1 { return NONE }
+    let i = mac.wire.In.new(history)
+    let .Some(n) = i.count(12) else { return NONE }
+    let first: Option<u64> = .None
+    let earlier: Option<u64> = .None
+    for _ in 0..n {
+        let .Some(p) = i.text() else { return NONE }
+        defer std.text.zeroize(mut p)
+        let .Some(at) = i.u64() else { return NONE }
+        if first.is_none() { first = .Some(at) }
+        if earlier.is_none() && std.bytes.eq(std.bytes.of_str(p), saved) { earlier = .Some(at) }
+    }
+    if !i.done() { return NONE }
+    let b = std.bytes.Bytes.new()
+    if keeps_password == 1 || std.bytes.eq(saved, current) {
+        b.push_byte(0)
+    } else if earlier is .Some(until) {
+        b.push_byte(1)
+        b.push_u64_le(until)
+    } else if (first ?? 0) > saved_at {
+        b.push_byte(2)
+        b.push_u64_le(first ?? 0)
+    } else {
+        b.push_byte(3)
+    }
+    mac.wire.put(b, mut out)
+}
+
+// ----------------------------------------------------------------- uses
+
+/// The records of `UsageRecord`s; one that does not read is left out.
+fn records(b: [u8]) -> Option<Vec<usage.Device>> {
+    let i = mac.wire.In.new(b)
+    let n = i.count(5)?
+    let all: Vec<usage.Device> = []
+    for _ in 0..n {
+        let id = i.byte()?
+        if usage.Record.parse(i.bytes()?) is .Some(record) { all.push(usage.Device { id, record }) }
+    }
+    if i.done() { .Some(all) } else { .None }
+}
+
+struct Used { id: str, at: u64 }
+
+fn used(b: [u8]) -> Option<Vec<Used>> {
+    let i = mac.wire.In.new(b)
+    let n = i.count(12)?
+    let all: Vec<Used> = Vec.with_capacity(n)
+    for _ in 0..n { all.push(Used { id: i.text()?, at: i.u64()? }) }
+    if i.done() { .Some(all) } else { .None }
+}
+
+/// lib.rs `uses_entry`.
+@export("vb_mac_uses_entry")
+pub fn vb_mac_uses_entry(device: u64, history: [u8], own: [u8], at: u64, mut out: [u8]) -> i32 {
+    if device > 255 { return NONE }
+    let .Some(all) = records(history) else { return NONE }
+    let .Some(mine) = used(own) else { return NONE }
+    let prev: Option<usage.Record> = .None
+    for d in move all { if prev.is_none() && d.id.to_u64() == device { prev = .Some(d.record) } }
+    let uses: Vec<usage.Own> = Vec.with_capacity(mine.len())
+    for u in move mine { uses.push(usage.Own { id: u.id, at: u.at }) }
+    let .Some(r) = usage.add(prev, uses, at) else { return NONE }
+    out_entry(vault.entry.Entry { id: "vulti-uses-$device", notes: r.to_notes(), created_at: at, updated_at: at }, mut out)
+}
+
+@export("vb_mac_entry_usage")
+pub fn vb_mac_entry_usage(history: [u8], id: [u8], now: u64, mut out: [u8]) -> i32 {
+    let .Some(all) = records(history) else { return NONE }
+    let .Some(i) = text(id) else { return NONE }
+    let u = usage.entry_usage(all, i, now)
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(u.total)
+    b.push_u32_le(u.recent)
+    b.push_u64_le(u.last_used)
+    b.push_u32_le(u.months.len().to_u32())
+    for m in u.months { b.push_u32_le(m) }
+    b.push_u32_le(u.devices.len().to_u32())
+    for d in u.devices {
+        b.push_byte(d.device)
+        b.push_u32_le(d.count)
+    }
+    mac.wire.put(b, mut out)
+}
+
+/// lib.rs `usage_line`: of the uses, the total and each device's; of the
+/// devices, id and name.
+@export("vb_mac_usage_line")
+pub fn vb_mac_usage_line(total: u64, by_device: [u8], names: [u8], mut out: [u8]) -> i32 {
+    if total > 4294967295 { return NONE }
+    let i = mac.wire.In.new(by_device)
+    let .Some(n) = i.count(5) else { return NONE }
+    let top: Option<(u8, u64)> = .None
+    for k in 0..n {
+        let .Some(device) = i.byte() else { return NONE }
+        let .Some(count) = i.u32() else { return NONE }
+        if k == 0 { top = .Some((device, count.to_u64())) }
+    }
+    let j = mac.wire.In.new(names)
+    let .Some(m) = j.count(5) else { return NONE }
+    let name: Option<str> = .None
+    for _ in 0..m {
+        let .Some(id) = j.byte() else { return NONE }
+        let .Some(t) = j.text() else { return NONE }
+        if top is .Some(d) { if name.is_none() && id == d.0 { name = .Some(t) } }
+    }
+    if !i.done() || !j.done() || total == 0 { return NONE }
+    let s = if total == 1 { "Used once" } else { "Used $total times" }
+    if n > 1 {
+        if top is .Some(d) {
+            // In the Rust a u32, doubled: past its range it panics or wraps, by the build.
+            if d.1 * 2 > total {
+                if name is .Some(t) {
+                    let shown = vault.text.trim(t)
+                    if !shown.is_empty() {
+                        s.push(" · mostly on ")
+                        s.push(shown)
+                    }
+                }
+            }
+        }
+    }
+    out_text(s, mut out)
+}
+
+/// The most uses a Recent record keeps.
+const USES_KEPT: u64 = 500
+
+/// lib.rs `recent_entry`: newest first, each id once, the newest 500.
+@export("vb_mac_recent_entry")
+pub fn vb_mac_recent_entry(device: u64, uses: [u8], at: u64, mut out: [u8]) -> i32 {
+    if device > 255 { return NONE }
+    let .Some(all) = used(uses) else { return NONE }
+    all.sort_by { (a: Used, b: Used) -> std.Ordering => match b.at.cmp(a.at) { .Equal => std.bytes.cmp(a.id, b.id), other => other } }
+    let seen: std.BTreeMap<str, bool> = std.BTreeMap.new()
+    let notes = std.bytes.Bytes.new()
+    notes.push_byte('[')
+    let kept: u64 = 0
+    for u in all {
+        if kept == USES_KEPT { break }
+        if seen.get_cloned(u.id).is_some() { continue }
+        seen.insert(u.id.clone(), true)
+        if kept > 0 { notes.push_byte(',') }
+        notes.push_byte('[')
+        std.json.push_str(mut notes, u.id)
+        notes.push_byte(',')
+        notes.push_u64(u.at)
+        notes.push_byte(']')
+        kept = kept + 1
+    }
+    notes.push_byte(']')
+    out_entry(vault.entry.Entry { id: "vulti-recent-$device", notes: notes.to_str() ?? "", created_at: at, updated_at: at }, mut out)
+}

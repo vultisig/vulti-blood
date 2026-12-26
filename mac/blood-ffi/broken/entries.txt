@@ -1,0 +1,18 @@
+# As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
+login_labels|vault/labels.blood|s/"finance", "work"/"work", "finance"/
+login_label_name|mac/entries.blood|s/out_text("No label", mut out)/out_text("", mut out)/
+clean_label|vault/labels.blood|s/LABEL_MAX: u64 = 24/LABEL_MAX: u64 = 23/
+label_menu|vault/labels.blood|s/{ a.head.cmp(b.head) } else/{ b.head.cmp(a.head) } else/
+second_factor_methods|vault/labels.blood|s/"app", "sms"/"sms", "app"/
+second_factor_label|mac/entries.blood|s/"key" => "Security key",//
+clean_alt_hosts|vault/sites.blood|s/MAX_ALT_HOSTS: u64 = 12/MAX_ALT_HOSTS: u64 = 11/
+clean_alt_hosts|psl/psl.blood|s/ || (has("\*.", b\[next + 1..\]) \&\& !has("~", b\[at..\]))//
+with_note_line|vault/labels.blood|s/if vault.text.trim(last) == l {/if last == l {/
+with_password_history|vault/labels.blood|s/PASSWORD_HISTORY: u64 = 10/PASSWORD_HISTORY: u64 = 9/
+with_password_history|mac/wire.blood|s/if !value.is_empty() { fields.insert(key, value) }/fields.insert(key, value)/
+with_password_history|mac/wire.blood|s/put_flag(mut b, owner)/put_flag(mut b, false)/
+pending_password|mac/entries.blood|s/(first ?? 0) > saved_at/(first ?? 0) >= saved_at/
+uses_entry|mac/entries.blood|s/if prev.is_none() \&\& d.id/if d.id/
+entry_usage|usage/usage.blood|s/RECENT_DAYS: u32 = 90/RECENT_DAYS: u32 = 89/
+usage_line|mac/entries.blood|s/d.1 \* 2 > total/d.1 * 2 >= total/
+recent_entry|mac/entries.blood|s/USES_KEPT: u64 = 500/USES_KEPT: u64 = 499/

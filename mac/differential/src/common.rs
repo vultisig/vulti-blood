@@ -1,0 +1,95 @@
+//! What every part shares: the fixed random source, frames, and writing a case.
+//!
+//! The functions of vulti-ffi are called as Rust calls them: UniFFI's own
+//! packing of arguments and results is not in it. All input is made up.
+//!
+//! One case: u32 length of the rest, the function's name (u8 length, text), u8 count of byte strings
+//! (u32 length, bytes), u8 count of numbers (u64), then what the system's
+//! random source gave (u32 length, bytes), then i32 the length of the answer
+//! or -1 for none, and the answer, framed as blood-ffi/schema says. Little-endian.
+
+use std::io::Write;
+use std::sync::Mutex;
+use vulti_ffi::*;
+
+// ------------------------------------------------- the random source, fixed
+
+pub static GIVEN: Mutex<(u64, Vec<u8>)> = Mutex::new((0, Vec::new()));
+
+/// In the place of the C library's, for this program: what `OsRng` reads.
+#[no_mangle]
+pub unsafe extern "C" fn getrandom(buf: *mut u8, len: usize, _flags: u32) -> isize {
+    let mut g = GIVEN.lock().unwrap();
+    for i in 0..len {
+        // One in 64 draws starts with bytes that no draw takes.
+        let refused = g.0 % 64 == 0;
+        let b = if refused { 0xff } else { mix(g.0 * 8 + i as u64) as u8 };
+        *buf.add(i) = b;
+        g.1.push(b);
+    }
+    g.0 += 1;
+    len as isize
+}
+
+pub fn mix(x: u64) -> u64 {
+    let mut z = x.wrapping_add(0x9E37_79B9_7F4A_7C15).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+pub struct Rng(pub u64);
+impl Rng {
+    pub fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(1);
+        mix(mix(self.0))
+    }
+    pub fn below(&mut self, n: u64) -> u64 { self.next() % n }
+    pub fn chance(&mut self, one_in: u64) -> bool { self.below(one_in) == 0 }
+    pub fn pick<'a, T: ?Sized>(&mut self, of: &[&'a T]) -> &'a T { of[self.below(of.len() as u64) as usize] }
+}
+
+// ---------------------------------------------------------------- frames
+
+#[derive(Default)]
+pub struct F(pub Vec<u8>);
+impl F {
+    pub fn u8(mut self, v: u8) -> F { self.0.push(v); self }
+    pub fn bit(self, v: bool) -> F { self.u8(v as u8) }
+    pub fn u32(mut self, v: u32) -> F { self.0.extend(v.to_le_bytes()); self }
+    pub fn u64(mut self, v: u64) -> F { self.0.extend(v.to_le_bytes()); self }
+    pub fn s(self, v: &str) -> F { self.b(v.as_bytes()) }
+    pub fn b(mut self, v: &[u8]) -> F { self.0.extend((v.len() as u32).to_le_bytes()); self.0.extend(v); self }
+    pub fn totp(self, t: &Totp) -> F {
+        let a = match t.algorithm { TotpAlgorithm::Sha1 => 0, TotpAlgorithm::Sha256 => 1, TotpAlgorithm::Sha512 => 2 };
+        self.s(&t.secret).s(&t.issuer).s(&t.account).u8(t.digits).u32(t.period).u8(a).u8(t.piece).bit(t.alone).bit(t.fixed)
+    }
+}
+
+pub type Answer = Option<Vec<u8>>;
+
+/// A result that can be an error: 0 and the result, or the error's number.
+pub fn or_error<T>(r: Result<T, VultiError>, ok: impl Fn(F, &T) -> F) -> Answer {
+    Some(match r {
+        Ok(v) => ok(F::default().u8(0), &v).0,
+        Err(VultiError::Malformed { reason }) => F::default().u8(1).s(&reason).0,
+        Err(VultiError::NeedsSecondDevice) => F::default().u8(2).0,
+        Err(VultiError::Other { reason }) => F::default().u8(3).s(&reason).0,
+        Err(e) => panic!("an error the schema does not have: {e}"),
+    })
+}
+
+pub fn case(name: &str, bytes: &[&[u8]], numbers: &[u64], answer: Answer) {
+    let random = std::mem::take(&mut GIVEN.lock().unwrap().1);
+    let mut f = F::default().u8(name.len() as u8);
+    f.0.extend(name.as_bytes());
+    f = f.u8(bytes.len() as u8);
+    for b in bytes { f = f.b(b); }
+    f = f.u8(numbers.len() as u8);
+    for n in numbers { f = f.u64(*n); }
+    f = f.b(&random);
+    f.0.extend(answer.as_ref().map_or(-1, |a| a.len() as i32).to_le_bytes());
+    f.0.extend(answer.unwrap_or_default());
+    let mut out = std::io::stdout().lock();
+    out.write_all(&(f.0.len() as u32).to_le_bytes()).unwrap();
+    out.write_all(&f.0).unwrap();
+}

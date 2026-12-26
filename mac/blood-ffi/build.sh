@@ -4,18 +4,18 @@
 #   mac/blood-ffi/build.sh [--target T] [--clang] [--edit 'sed script' file | --patch file] [-o folder]
 #
 #   <folder>/libvulti_blood.a   static library, runtime names under vulti_blood_
-#   <folder>/vb_mac.h           the C header, from mac.toml
+#   <folder>/vb_mac.h           the C header, from schema/*.toml, put together
 #
 # One package made of the ports' files side by side, as scripts/build-apple.sh
-# does and says why. The ports' sources are copied, never changed, and must be
-# as committed; their own seams are left out. --edit changes a file of the copy
+# does and says why. The ports' sources are taken from the last
+# commit, not from the working tree, and never changed; their seams are left out. --edit changes a file of the copy
 # (genpass/genpass.blood ...) and --patch, once or more, applies an offer: for the tests alone.
 # On macOS: MACOSX_DEPLOYMENT_TARGET, 14.0 unless set. Never run there.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
 export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-14.0}
-modules="genpass totp usage health" out=$root/target/mac target= edit= file= patch=
+modules="genpass totp usage health psl" out=$root/target/mac target= edit= file= patch=
 while [ $# -gt 0 ]; do case $1 in
     --target) target=$2; shift 2 ;;
     --clang) export BLOOD_RELEASE_CC=clang; shift ;;
@@ -25,31 +25,38 @@ while [ $# -gt 0 ]; do case $1 in
     *) echo "build: what is $1?" >&2; exit 2 ;;
 esac; done
 case "$(blood --version)" in "blood 0.0.22 "*) ;; *) echo "build: needs blood 0.0.22" >&2; exit 1 ;; esac
-for m in $modules; do
-    git -C "$root" diff --quiet HEAD -- "blood/$m" || { echo "build: blood/$m is not as committed" >&2; exit 1; }
-done
+files="vault/entry vault/shares_sjson vault/labels vault/sites vault/text vault/casing blob/blob blob/cryp"
 mkdir -p "$out"; out=$(cd "$out" && pwd)
-rm -rf "${out:?}/src/vulti_mac"
+rm -rf "${out:?}/src/vulti_mac" "${out:?}/ports"
+mkdir "$out/ports"; : > "$out/libvulti_blood.a"
+git -C "$root" archive -o "$out/ports.tar" HEAD $(for m in $modules; do echo "blood/$m"; done; for f in $files; do echo "blood/$f.blood"; done)
+tar -xf "$out/ports.tar" -C "$out/ports"
 pkg=$out/src/vulti_mac
 mkdir -p "$pkg/mac"
 for m in $modules; do
     mkdir "$pkg/$m"
-    for f in "$root/blood/$m"/*.blood; do
+    for f in "$out/ports/blood/$m"/*.blood; do
         case $f in *_tests.blood|*/package.blood|*/seam.blood) ;; *) cp "$f" "$pkg/$m/" ;; esac
     done
 done
-cp "$here/mac.blood" "$pkg/mac/"
+# Of these, some files alone.
+for f in $files; do
+    mkdir -p "$pkg/${f%/*}"; cp "$out/ports/blood/$f.blood" "$pkg/$f.blood"
+done
+cp "$here"/*.blood "$pkg/mac/"
 if [ -n "$edit" ]; then
     cp "$pkg/$file" "$out/before"; sed "$edit" "$out/before" > "$pkg/$file"
     ! cmp -s "$out/before" "$pkg/$file" || { echo "build: the edit changed nothing" >&2; exit 1; }
 fi
 for p in $patch; do patch -s -d "$pkg" -p2 < "$p"; done
-printf 'Package {\n    name: "vulti_mac"\n    version: "0.1.0"\n    caps: [.Random]\n    ffi: Ffi { symbols: ["vb_mac_*"] }\n}\n' > "$pkg/package.blood"
+printf 'Package {\n    name: "vulti_mac"\n    version: "0.1.0"\n    caps: [.Random]\n    ffi: Ffi { symbols: ["vb_mac_*", "vc_*"] }\n}\n' > "$pkg/package.blood"
 echo "namespace vulti_mac" > "$pkg/vulti_mac.blood"
 (cd "$pkg" && blood check && blood build vulti_mac --release --emit staticlib ${target:+--target $target} \
     --rt-prefix vulti_blood --emit-header "$out/vulti_blood_raw.h" -o "$out/libvulti_blood.a")
-"$root/bindgen/vbgen" c "$here/mac.toml" -o "$out" > /dev/null
-"$root/bindgen/vbgen" check "$here/mac.toml" "$out/vb_mac.h"
+cat "$here"/schema/*.toml > "$out/mac.toml"
+"$root/bindgen/vbgen" c "$out/mac.toml" -o "$out" > /dev/null
+"$root/bindgen/vbgen" check "$out/mac.toml" "$out/vb_mac.h"
+python3 "$here/dispatch.py" "$out/vb_mac.h" > "$out/dispatch.h"
 # The library's functions are the header's, and no others.
 names() { grep -oE 'vb_mac_[a-z0-9_]+' | sort -u; }
 grep -oE 'vb_mac_[a-z0-9_]+\(' "$out/vb_mac.h" | names > "$out/declared"

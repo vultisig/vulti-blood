@@ -1,0 +1,286 @@
+// vulti-ffi's `Entry` and the records in it as frames (schema/2-entry.toml), to and from
+// blood/vault's entry, which has every field; and what vulti-ffi's `From`s
+// do on the way: a shared login's `ownerCode` stands for the marker code, an
+// item's empty fields are dropped and its folder is cleaned.
+//
+// The other ports have entries of their own and read them as the vault's JSON:
+// `Entry.write_json` gives it.
+namespace mac.wire
+
+/// Reads frames; every text and list is bounded by what is left.
+pub struct In { priv r: std.bytes.Reader }
+
+pub fn In.new(b: [u8]) -> In { In { r: std.bytes.Reader.new(b) } }
+pub fn In.done(i: In) -> bool { i.r.is_empty() }
+pub fn In.byte(mut i: In) -> Option<u8> { i.r.u8() }
+pub fn In.u32(mut i: In) -> Option<u32> { i.r.u32_le() }
+pub fn In.u64(mut i: In) -> Option<u64> { i.r.u64_le() }
+
+pub fn In.flag(mut i: In) -> Option<bool> {
+    match i.r.u8()? { 0 => .Some(false), 1 => .Some(true), _ => .None }
+}
+
+/// A text, in a block of its own when it is long: the caller wipes a secret one.
+pub fn In.text(mut i: In) -> Option<str> {
+    let n = i.r.u32_le()?
+    let b = i.r.take(n.to_u64())?
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+pub fn In.bytes(mut i: In) -> Option<Vec<u8>> {
+    let n = i.r.u32_le()?
+    .Some(i.r.take(n.to_u64())?.to_vec())
+}
+
+/// How many items a list says it has, when each takes `least` bytes or more.
+pub fn In.count(mut i: In, least: u64) -> Option<u64> {
+    let n = i.r.u32_le()?.to_u64()
+    if n > i.r.remaining() / least { .None } else { .Some(n) }
+}
+
+pub fn In.texts(mut i: In) -> Option<Vec<str>> {
+    let n = i.count(4)?
+    let all: Vec<str> = Vec.with_capacity(n)
+    for _ in 0..n { all.push(i.text()?) }
+    .Some(all)
+}
+
+pub fn In.optional_text(mut i: In) -> Option<Option<str>> {
+    if i.flag()? { .Some(.Some(i.text()?)) } else { .Some(.None) }
+}
+
+// ------------------------------------------------------------------ reading
+
+/// An entry. What was read before a frame turns out bad is wiped.
+pub fn In.entry(mut i: In) -> Option<vault.entry.Entry> {
+    let e = vault.entry.Entry {}
+    if i.entry_into(mut e).is_some() { return .Some(e) }
+    e.wipe()
+    .None
+}
+
+pub fn In.entries(mut i: In) -> Option<Vec<vault.entry.Entry>> {
+    // An entry with nothing in it takes 71 bytes.
+    let n = i.count(71)?
+    let all: Vec<vault.entry.Entry> = Vec.with_capacity(n)
+    for _ in 0..n {
+        let .Some(e) = i.entry() else { wipe_all(mut all); return .None }
+        all.push(move e)
+    }
+    .Some(all)
+}
+
+pub fn wipe_all(mut all: Vec<vault.entry.Entry>) { for e in mut all { e.wipe() } }
+
+fn In.entry_into(mut i: In, mut e: vault.entry.Entry) -> Option<()> {
+    e.id = i.text()?
+    e.host = i.text()?
+    e.username = i.text()?
+    e.password = i.text()?
+    e.notes = i.text()?
+    e.quick = i.flag()?
+    e.created_at = i.u64()?
+    e.updated_at = i.u64()?
+    e.deleted = i.flag()?
+    if i.flag()? { e.file = .Some(i.file()?) }
+    if i.flag()? { e.totp = .Some(i.totp()?) }
+    if i.flag()? { e.passkey = .Some(i.passkey()?) }
+    e.edit_of = i.optional_text()?
+    let past = i.count(12)?
+    e.password_history = Vec.with_capacity(past)
+    for _ in 0..past { e.password_history.push(vault.entry.PastPassword { password: i.text()?, replaced_at: i.u64()? }) }
+    if i.flag()? { e.item = .Some(i.item()?) }
+    e.login_url = i.optional_text()?
+    if i.flag()? && e.totp.is_none() { e.totp = .Some(owner_marker()) }
+    e.retired_at = i.u64()?
+    if i.flag()? { e.second_factor = .Some(vault.entry.SecondFactor { method: i.text()?, detail: i.text()? }) }
+    e.keeps_password = i.flag()?
+    e.changes = i.texts()?
+    e.note_line = i.text()?
+    e.label = i.text()?
+    e.alt_hosts = i.texts()?
+    e.agent_change = i.flag()?
+    .Some(())
+}
+
+/// totp.rs `Totp::owner_marker`.
+fn owner_marker() -> vault.entry.Totp {
+    vault.entry.Totp { secret: "", issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: true, fixed: false }
+}
+
+fn is_owner_marker(t: vault.entry.Totp) -> bool { t.secret.is_empty() && t.piece == 0 }
+
+pub fn In.file(mut i: In) -> Option<vault.entry.FileRef> {
+    .Some(vault.entry.FileRef { label: i.text()?, name: i.text()?, mime: i.text()?, size: i.u64()?, blob: i.text()?, key: i.text()?, folder: i.text()? })
+}
+
+pub fn In.totp(mut i: In) -> Option<vault.entry.Totp> {
+    .Some(vault.entry.Totp {
+        secret: i.text()?, issuer: i.text()?, account: i.text()?, digits: i.byte()?, period: i.u32()?,
+        algorithm: match i.byte()? { 0 => .Sha1, 1 => .Sha256, 2 => .Sha512, _ => return .None },
+        piece: i.byte()?, alone: i.flag()?, fixed: i.flag()?,
+    })
+}
+
+pub fn In.passkey(mut i: In) -> Option<vault.entry.Passkey> {
+    .Some(vault.entry.Passkey {
+        rp_id: i.text()?, credential_id: i.bytes()?, user_handle: i.bytes()?, user_name: i.text()?,
+        user_display_name: i.text()?, private_key: i.bytes()?, created_at: i.u64()?,
+    })
+}
+
+/// `impl From<Item> for vulti_core::item::Item`.
+pub fn In.item(mut i: In) -> Option<vault.entry.Item> {
+    let kind = i.text()?
+    let title = i.text()?
+    let n = i.count(8)?
+    let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
+    for _ in 0..n {
+        let key = i.text()?
+        let value = i.text()?
+        if !value.is_empty() { fields.insert(key, value) }
+    }
+    .Some(vault.entry.Item { kind, title, fields, folder: blob.folder_path(i.text()?) })
+}
+
+// ------------------------------------------------------------------ writing
+
+pub fn put_text(mut b: std.bytes.Bytes, s: str) {
+    b.push_u32_le(s.len().to_u32())
+    b.push_str(s)
+}
+
+pub fn put_flag(mut b: std.bytes.Bytes, on: bool) { b.push_byte(if on { 1 } else { 0 }) }
+
+pub fn put_texts(mut b: std.bytes.Bytes, all: [str]) {
+    b.push_u32_le(all.len().to_u32())
+    for i in 0..all.len() { put_text(mut b, all[i]) }
+}
+
+pub fn put_optional(mut b: std.bytes.Bytes, s: Option<str>) {
+    put_flag(mut b, s.is_some())
+    if s is .Some(t) { put_text(mut b, t) }
+}
+
+fn put_bytes(mut b: std.bytes.Bytes, v: [u8]) {
+    b.push_u32_le(v.len().to_u32())
+    b.push_bytes(v)
+}
+
+/// Room enough for `put_entry`, so that a buffer holding secrets never grows
+/// and leaves them behind.
+pub fn room_of(e: vault.entry.Entry) -> u64 {
+    let n: u64 = 256 + e.id.len() + e.host.len() + e.username.len() + e.password.len() + e.notes.len() + e.note_line.len() + e.label.len()
+    if e.file is .Some(f) { n += 40 + f.label.len() + f.name.len() + f.mime.len() + f.blob.len() + f.key.len() + f.folder.len() }
+    if e.totp is .Some(t) { n += 32 + t.secret.len() + t.issuer.len() + t.account.len() }
+    if e.passkey is .Some(p) {
+        n += 40 + p.rp_id.len() + p.credential_id.len() + p.user_handle.len() + p.user_name.len() + p.user_display_name.len() + p.private_key.len()
+    }
+    if e.edit_of is .Some(s) { n += s.len() }
+    if e.login_url is .Some(s) { n += s.len() }
+    if e.second_factor is .Some(s) { n += 8 + s.method.len() + s.detail.len() }
+    for i in 0..e.password_history.len() { n += 12 + e.password_history[i].password.len() }
+    for i in 0..e.changes.len() { n += 4 + e.changes[i].len() }
+    for i in 0..e.alt_hosts.len() { n += 4 + e.alt_hosts[i].len() }
+    if e.item is .Some(i) { n += room_of_item(i) }
+    n
+}
+
+pub fn room_of_item(it: vault.entry.Item) -> u64 {
+    let n: u64 = 32 + it.kind.len() + it.title.len() + it.folder.len()
+    it.fields.for_each { k, v => n = n + 8 + k.len() + v.len() }
+    n
+}
+
+pub fn put_entry(mut b: std.bytes.Bytes, e: vault.entry.Entry) {
+    put_text(mut b, e.id)
+    put_text(mut b, e.host)
+    put_text(mut b, e.username)
+    put_text(mut b, e.password)
+    put_text(mut b, e.notes)
+    put_flag(mut b, e.quick)
+    b.push_u64_le(e.created_at)
+    b.push_u64_le(e.updated_at)
+    put_flag(mut b, e.deleted)
+    put_flag(mut b, e.file.is_some())
+    if e.file is .Some(f) {
+        put_text(mut b, f.label)
+        put_text(mut b, f.name)
+        put_text(mut b, f.mime)
+        b.push_u64_le(f.size)
+        put_text(mut b, f.blob)
+        put_text(mut b, f.key)
+        put_text(mut b, f.folder)
+    }
+    let owner = if e.totp is .Some(t) { is_owner_marker(t) } else { false }
+    put_flag(mut b, e.totp.is_some() && !owner)
+    if e.totp is .Some(t) { if !owner { put_totp(mut b, t) } }
+    put_flag(mut b, e.passkey.is_some())
+    if e.passkey is .Some(p) {
+        put_text(mut b, p.rp_id)
+        put_bytes(mut b, p.credential_id)
+        put_bytes(mut b, p.user_handle)
+        put_text(mut b, p.user_name)
+        put_text(mut b, p.user_display_name)
+        put_bytes(mut b, p.private_key)
+        b.push_u64_le(p.created_at)
+    }
+    put_optional(mut b, e.edit_of)
+    b.push_u32_le(e.password_history.len().to_u32())
+    for i in 0..e.password_history.len() {
+        put_text(mut b, e.password_history[i].password)
+        b.push_u64_le(e.password_history[i].replaced_at)
+    }
+    put_flag(mut b, e.item.is_some())
+    if e.item is .Some(i) { put_item(mut b, i) }
+    put_optional(mut b, e.login_url)
+    put_flag(mut b, owner)
+    b.push_u64_le(e.retired_at)
+    put_flag(mut b, e.second_factor.is_some())
+    if e.second_factor is .Some(s) {
+        put_text(mut b, s.method)
+        put_text(mut b, s.detail)
+    }
+    put_flag(mut b, e.keeps_password)
+    put_texts(mut b, e.changes)
+    put_text(mut b, e.note_line)
+    put_text(mut b, e.label)
+    put_texts(mut b, e.alt_hosts)
+    put_flag(mut b, e.agent_change)
+}
+
+pub fn put_totp(mut b: std.bytes.Bytes, t: vault.entry.Totp) {
+    put_text(mut b, t.secret)
+    put_text(mut b, t.issuer)
+    put_text(mut b, t.account)
+    b.push_byte(t.digits)
+    b.push_u32_le(t.period)
+    b.push_byte(match t.algorithm { .Sha1 => 0, .Sha256 => 1, .Sha512 => 2 })
+    b.push_byte(t.piece)
+    put_flag(mut b, t.alone)
+    put_flag(mut b, t.fixed)
+}
+
+/// The fields in the order of their names.
+pub fn put_item(mut b: std.bytes.Bytes, it: vault.entry.Item) {
+    put_text(mut b, it.kind)
+    put_text(mut b, it.title)
+    b.push_u32_le(it.fields.len().to_u32())
+    it.fields.for_each { k, v =>
+        put_text(mut b, k)
+        put_text(mut b, v)
+    }
+    put_text(mut b, it.folder)
+}
+
+/// The Public Suffix List, for the ports that ask their host for it: blood/psl.
+pub fn domain(name: str) -> Option<str> {
+    match psl.domain_str(name) { .Some(d) => .Some(d.to_owned()), .None => .None }
+}
+
+/// A result into the caller's buffer: its length, or too small, and then
+/// nothing is written.
+pub fn put(b: [u8], mut out: [u8]) -> i32 {
+    if b.len() > out.len() || b.len() > 2147483647 { return -2 }
+    std.slice.copy_bytes(mut out, b).to_i32()
+}
