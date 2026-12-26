@@ -9,8 +9,8 @@ Nothing was sent upstream. Scripts, raw output and corrections to them: `upstrea
 |---|---|
 | 1. Get and build 0.0.23 | done |
 | 2. Gap list | done |
-| 3. Move the fork | pushed: `vulti/all-0.0.23` at 0236ff9a. Its own test files pass but for what plain 0.0.23 fails too. **The compiler's whole suite has not been run on it** |
-| 4. Ports | stock 0.0.23, built-in back end: 7 primitives, 0 mismatches. clang, the fork, the other ports, speed, residue, constant time, arm64: **not run** |
+| 3. Move the fork | pushed: `vulti/all-0.0.23` at 0236ff9a. Its own test files pass but for what plain 0.0.23 fails too. **The compiler's whole suite is running on it**, not finished |
+| 4. Ports | stock 0.0.23: 7 primitives on both back ends and 15 ports above them on the built-in one, 0 mismatches. The fork, those ports on clang, broken copies, speed, residue, constant time, arm64: **not run** |
 | 5. Adopting upstream's own | Swift generator: `upstream-0.0.23/blood-swift.md`. The rest: not written |
 
 ## Answer so far
@@ -109,19 +109,43 @@ The six old expectations left on b15c6dbe (`cloud-status.md`) are corrected and 
 of the `@scrub` flag taken out, the bytes give upstream's old digest. `llvm_unit_tests` and `emit_bir_tests` still have 18 and 5
 failures; the 18 are upstream's by name, the 5 are clang 23 or missing sanitizer libraries.
 
-## The ports on stock 0.0.23 (built-in back end)
+## The ports on stock 0.0.23
 
 38 packages build unchanged (`upstream-0.0.23/ports-23rel.txt`, which also says what was not judged).
 
-| Primitive | Comparisons | Mismatches | Tests | Library |
-|---|---:|---:|---:|---|
-| xchacha | 1,000,000 | 0 | 6 | `084f68e8aa02beb1` |
-| mlkem | 1,856,000 | 0 | 7 | `b5af667c22453e23` |
-| mldsa | 2,466,994 | 0 | 9 | `2260aa117d483fd0` |
-| frost | 2,580,000 | 0 | 11 | `333b9b508ecce3dd` |
-| p256 | 3,978,311 | 0 | 17 | `bdb99e5cccc406cd` |
-| p384 | 4,018,230 | 0 | 16 | `d7943a67c247d0fe` |
-| keys | 197,446,439 | 0 | 22 | `d6b9453659a8eb97` |
+Both back ends give the same counts; library sums are SHA-256, first 16 digits.
+
+| Primitive | Comparisons | Mismatches | Tests | Library, built-in | clang 18 |
+|---|---:|---:|---:|---|---|
+| xchacha | 1,000,000 | 0 | 6 | `084f68e8aa02beb1` | `1dea4e4c8eea82c1` |
+| mlkem | 1,856,000 | 0 | 7 | `b5af667c22453e23` | `e09ca6cf01c7c37a` |
+| mldsa | 2,466,994 | 0 | 9 | `2260aa117d483fd0` | `7953c151a4a40001` |
+| frost | 2,580,000 | 0 | 11 | `333b9b508ecce3dd` | `3c16352ec670a788` |
+| p256 | 3,978,311 | 0 | 17 | `bdb99e5cccc406cd` | `f793477f64af37ec` |
+| p384 | 4,018,230 | 0 | 16 | `d7943a67c247d0fe` | `68666116434d3146` |
+| keys | 197,446,439 | 0 | 22 | `d6b9453659a8eb97` | `38aad56338e6b45d` |
 
 `keys` ran with `reports/crypto/linux-keys-harness.patch` on a scratch copy of its harness; without it the harness does not link on Linux.
-NIST ACVP: ML-KEM-768 167 of 167, ML-DSA-65 235 of 235 (210 do not apply, as before). Broken copies were not run yet.
+NIST ACVP: ML-KEM-768 167 of 167, ML-DSA-65 235 of 235 (210 do not apply, as before), built-in back end only. Broken copies were not run yet.
+
+The ports above them, built-in back end only so far (sources of main as of this morning, before today's added wipes):
+
+| Port | Comparisons | Mismatches | Tests | Library |
+|---|---:|---:|---:|---|
+| shares | 4,856,051 | 0 | 33 | `a6bb57cf1f56fc15` |
+| seal | 2,630,623 | 0 | 16 | `5a7f867a9b37ffbc` |
+| seal3 | 793,463 | 0 | 9 | `8f96e5358f81a065` |
+| vault3 | 764,657 | 0 | 6 | `1211bf5efbf9a6cb` |
+| unlock | 1,138,200 | 0 | 12 | `2af933eee04a523d` |
+| cosign | 1,125,496 | 0 | 5 | `90fb4f56885e2b80` |
+| passkey | 1,431,315 | 0 | 10 | `38921d17d2e2dc7d` |
+| pairing | 3,005,971 | 0 | 10 | `a9fa5bd2a3169369` |
+| pqid | 748,298 | 0 | 8 | `f4c94b96e0f0dbb5` |
+| quick | 11,659,183 | 0 | 13, 2 ignored | `bda3cbb08a229245` |
+| siterules | 45,934,164 | 0 | 4 | `b2086ee119afd712` |
+| sshroot | 6,612,794 | 0 | 11 | `487d45c78e97e1c2` |
+| actlog | 2,476,151 | 0 | 16 | `1b67e7867edaf55f` |
+| emergency | 7,987,129 | 0 | 9 | `725916cafad2d196` |
+| vault | 3,082,831 | 0 | 15 | `480bc88a8c356496` |
+
+`sync` is running. The machine's disk filled twice, with this work's own caches: the runs it stopped are not counted above and were or are being repeated.
