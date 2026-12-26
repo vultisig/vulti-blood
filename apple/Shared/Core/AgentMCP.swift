@@ -267,13 +267,13 @@ enum AgentMCP {
         func snippet(helper: String) -> String {
             switch self {
             case .claudeCode:
-                return "claude mcp add --scope user vulti -- " + (helper.contains(" ") ? "'\(helper)'" : helper)
+                return "claude mcp add --scope user vulti-blood -- " + (helper.contains(" ") ? "'\(helper)'" : helper)
             case .codex:
-                return "[mcp_servers.vulti]\ncommand = \"\(helper)\""
+                return "[mcp_servers.vulti-blood]\ncommand = \"\(helper)\""
             case .json, .remote:
                 var server: [String: Any] = ["command": helper]
                 if isRemote { server["args"] = ["mcp"] }
-                let out = try? JSONSerialization.data(withJSONObject: ["mcpServers": ["vulti": server]],
+                let out = try? JSONSerialization.data(withJSONObject: ["mcpServers": ["vulti-blood": server]],
                                                       options: [.sortedKeys, .withoutEscapingSlashes])
                 return out.map { String(decoding: $0, as: UTF8.self) } ?? ""
             }

@@ -56,7 +56,7 @@ struct ExtensionBrowser: Identifiable {
     }
 
     /// Must match the VultiSafari target's bundle id (BrowserService.safariIdentifier).
-    static let safariExtensionId = "org.vulti.app.safari"
+    static let safariExtensionId = "org.vulti.blood.safari"
 
     /// Whether Vulti is turned on in Safari; nil: unknown.
     static func safariEnabled() async -> Bool? {

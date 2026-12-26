@@ -10,7 +10,7 @@ import Foundation
 @MainActor
 final class BrowserService {
     /// Chrome's name for the host (extension/background.js NATIVE_HOST).
-    static let hostName = "com.vulti.host"
+    static let hostName = "com.vulti.blood.host"
     /// The extension's id, in the Chrome Web Store and unpacked: fixed by the
     /// `key` in extension/manifest.json, which is the store item's public key.
     static let extensionId = "lpoabbcehnneneflmhfkmfahdhieedgm"
@@ -22,9 +22,9 @@ final class BrowserService {
     /// extension ids (allowed_extensions), not origins.
     static let firefoxExtensionId = "vulti@vulti.app"
     static let helperName = "vulti-native-host"
-    static let helperIdentifier = "org.vulti.native-host"
+    static let helperIdentifier = "org.vulti.blood.native-host"
     /// The Safari web extension (VultiSafari.appex in PlugIns).
-    static let safariIdentifier = "org.vulti.app.safari"
+    static let safariIdentifier = "org.vulti.blood.safari"
 
     private let model: AppModel
     private var bridge: BrowserBridge?
@@ -52,7 +52,7 @@ final class BrowserService {
             Log.net("browser: helper missing from the app bundle")
             return
         }
-        installManifests()
+        // Vulti Blood: not registered with any browser. The browsers' folders are the real app's.
         let b = BrowserBridge(path: BrowserBridge.defaultPath(),
                               check: .forBundledHelper(helper, identifier: Self.helperIdentifier),
                               actions: ModelActions(model: model))
@@ -105,9 +105,10 @@ final class BrowserService {
     ]
 
     /// <hosts folder>/com.vulti.host.json for each browser.
+    /// Not called (above); if it were, it writes into this app's own folder.
     private func installManifests() {
         let fm = FileManager.default
-        let support = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true)
+        let support = VaultStore.appSupport().appendingPathComponent("browsers", isDirectory: true)
         let common: [String: Any] = [
             "name": Self.hostName,
             "description": "Vulti",

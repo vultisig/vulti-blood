@@ -31,7 +31,7 @@ struct SystemOwners: FileOwners {
 
 struct SharedFolder: Sendable {
     static let maxFile = 1 << 20
-    static let defaultRoot = URL(fileURLWithPath: "/Users/Shared/Vulti", isDirectory: true)
+    static let defaultRoot = URL(fileURLWithPath: "/Users/Shared/Vulti Blood", isDirectory: true)
 
     let root: URL
     /// This account's user id.

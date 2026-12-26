@@ -33,7 +33,7 @@ struct VultiMacApp: App {
     }
 
     var body: some Scene {
-        Window("Vulti", id: "main") {
+        Window("Vulti Blood", id: "main") {
             RootView(model: model)
                 .frame(minWidth: 460, minHeight: 600)
                 .onAppear {
@@ -63,7 +63,7 @@ struct VultiMacApp: App {
         }
         .defaultSize(width: 640, height: 760)
         // While the SSH agent is on: Vulti in the menu bar, window open or not.
-        MenuBarExtra("Vulti", systemImage: "key.horizontal", isInserted: $sshAgent) { MenuBarItems() }
+        MenuBarExtra("Vulti Blood", systemImage: "key.horizontal", isInserted: $sshAgent) { MenuBarItems() }
     }
 }
 

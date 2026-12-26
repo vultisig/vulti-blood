@@ -851,7 +851,7 @@ final class HelpStore: ObservableObject {
     private var loading = false
 
     private var cacheURL: URL? {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("help.json")
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("vulti-blood-help.json")
     }
 
     func load() async {

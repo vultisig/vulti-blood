@@ -3119,7 +3119,7 @@ final class AppModel: ObservableObject {
     }
 
     private nonisolated static var previewDir: URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("vulti-preview", isDirectory: true)
+        FileManager.default.temporaryDirectory.appendingPathComponent("vulti-blood-preview", isDirectory: true)
     }
 
     /// Removes every decrypted copy made for a preview: when a preview

@@ -813,7 +813,7 @@
 		216951910C9A138ABC426928 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		21A66F6BE5B8E471B0C9B11A /* RenamedAppTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenamedAppTest.swift; sourceTree = "<group>"; };
 		21C46CA2CAA3C0BB9BEE74BE /* AddDevice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddDevice.swift; sourceTree = "<group>"; };
-		2220DDA9B384B814D5417CAA /* Vulti.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Vulti.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		2220DDA9B384B814D5417CAA /* Vulti Blood.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Vulti Blood.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		233432D96AA139CCCE926AB7 /* CosignerTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CosignerTest.swift; sourceTree = "<group>"; };
 		234282D65D61B2F7CDBF3ABA /* EmergencyTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmergencyTest.swift; sourceTree = "<group>"; };
 		270F60E3CAB448F1CDD29C37 /* InfoPlist.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
@@ -1455,7 +1455,7 @@
 		7A579F8190AAD45D0807325E /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				2220DDA9B384B814D5417CAA /* Vulti.app */,
+				2220DDA9B384B814D5417CAA /* Vulti Blood.app */,
 				6AC64EBCB508CE98522F886C /* VultiAutoFill.appex */,
 				E1B3044E6976D28CDC890EB4 /* VultiHarness */,
 				4BE41FE989E10F14D0926E33 /* VultiMacAutoFill.appex */,
@@ -1703,7 +1703,7 @@
 			packageProductDependencies = (
 			);
 			productName = Vulti;
-			productReference = 2220DDA9B384B814D5417CAA /* Vulti.app */;
+			productReference = 2220DDA9B384B814D5417CAA /* Vulti Blood.app */;
 			productType = "com.apple.product-type.application";
 		};
 		6D0E4A32FDC7CA82D6B44773 /* VultiShare */ = {
@@ -2686,7 +2686,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.autofill;
+				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood.autofill;
 				PRODUCT_NAME = VultiMacAutoFill;
 				SDKROOT = macosx;
 			};
@@ -2734,7 +2734,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.autofill;
+				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood.autofill;
 				PRODUCT_NAME = VultiMacAutoFill;
 				SDKROOT = macosx;
 			};
@@ -2781,7 +2781,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.mcp;
+				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood.mcp;
 				PRODUCT_NAME = "vulti-mcp";
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -2844,7 +2844,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.4;
 				MARKETING_VERSION = 26.6;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -2901,7 +2901,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.safari;
+				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood.safari;
 				PRODUCT_NAME = VultiSafari;
 				SDKROOT = macosx;
 			};
@@ -2922,7 +2922,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.safari;
+				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood.safari;
 				PRODUCT_NAME = VultiSafari;
 				SDKROOT = macosx;
 			};
@@ -3051,7 +3051,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.4;
 				MARKETING_VERSION = 26.6;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -3108,8 +3108,9 @@
 				);
 				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64";
 				OTHER_LDFLAGS = "$(inherited) -ltailcat_macos";
-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app;
-				PRODUCT_NAME = Vulti;
+				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood;
+				PRODUCT_MODULE_NAME = Vulti;
+				PRODUCT_NAME = "Vulti Blood";
 				SDKROOT = macosx;
 				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers";
 			};
@@ -3156,8 +3157,9 @@
 				);
 				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64";
 				OTHER_LDFLAGS = "$(inherited) -ltailcat_macos";
-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app;
-				PRODUCT_NAME = Vulti;
+				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood;
+				PRODUCT_MODULE_NAME = Vulti;
+				PRODUCT_NAME = "Vulti Blood";
 				SDKROOT = macosx;
 				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers";
 			};
@@ -3175,7 +3177,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "org.vulti.native-host";
+				PRODUCT_BUNDLE_IDENTIFIER = "org.vulti.blood.native-host";
 				PRODUCT_NAME = "vulti-native-host";
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -3194,7 +3196,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "org.vulti.native-host";
+				PRODUCT_BUNDLE_IDENTIFIER = "org.vulti.blood.native-host";
 				PRODUCT_NAME = "vulti-native-host";
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -3243,7 +3245,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.mcp;
+				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood.mcp;
 				PRODUCT_NAME = "vulti-mcp";
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;

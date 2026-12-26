@@ -12,7 +12,7 @@ import Foundation
 /// The Mac app's id until December 2026, before it became org.vulti.app
 /// like the others.
 enum EarlierMacApp {
-    static let bundleId = "org.vulti.mac"
+    static let bundleId = "org.vulti.blood.none"   // nobody's: nothing of the real app is carried over
     static let carriedKey = "settingsCarried"
 
     /// Once: the settings kept under the earlier id (`old`) into `new`,
@@ -31,8 +31,8 @@ enum MacShared {
     /// keep the names from before the app's id changed: under others this
     /// Mac could not find its identity or its vault, and would have to be
     /// added again.
-    static let appService = "org.vulti.mac"
-    static let keychainService = "org.vulti.shared"
+    static let appService = "org.vulti.blood"
+    static let keychainService = "org.vulti.blood.shared"
 
     /// "<team>.org.vulti.shared", or nil in a build without it.
     static var appGroup: String? { Bundle.main.object(forInfoDictionaryKey: "VultiAppGroup") as? String }

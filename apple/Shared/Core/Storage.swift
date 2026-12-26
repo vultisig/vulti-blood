@@ -264,7 +264,7 @@ final class VaultStore: @unchecked Sendable {
 
     static func appSupport() -> URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("Vulti", isDirectory: true)
+        return base.appendingPathComponent("Vulti Blood", isDirectory: true)
     }
 
     /// The harness only: runs before every save of a vault into its slot

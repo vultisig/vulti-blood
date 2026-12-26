@@ -6,7 +6,7 @@
 	<true/>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>$(AppIdentifierPrefix)org.vulti.shared</string>
+		<string>$(AppIdentifierPrefix)org.vulti.blood.shared</string>
 	</array>
 </dict>
 </plist>

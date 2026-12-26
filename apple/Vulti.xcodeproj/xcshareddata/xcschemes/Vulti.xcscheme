@@ -17,7 +17,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "5DA6F33EE5527824B865FE36"
-               BuildableName = "Vulti.app"
+               BuildableName = "Vulti Blood.app"
                BlueprintName = "Vulti"
                ReferencedContainer = "container:Vulti.xcodeproj">
             </BuildableReference>
@@ -34,7 +34,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "5DA6F33EE5527824B865FE36"
-            BuildableName = "Vulti.app"
+            BuildableName = "Vulti Blood.app"
             BlueprintName = "Vulti"
             ReferencedContainer = "container:Vulti.xcodeproj">
          </BuildableReference>
@@ -57,7 +57,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "5DA6F33EE5527824B865FE36"
-            BuildableName = "Vulti.app"
+            BuildableName = "Vulti Blood.app"
             BlueprintName = "Vulti"
             ReferencedContainer = "container:Vulti.xcodeproj">
          </BuildableReference>
@@ -76,7 +76,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "5DA6F33EE5527824B865FE36"
-            BuildableName = "Vulti.app"
+            BuildableName = "Vulti Blood.app"
             BlueprintName = "Vulti"
             ReferencedContainer = "container:Vulti.xcodeproj">
          </BuildableReference>

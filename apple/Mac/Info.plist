@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Vulti</string>
+	<string>Vulti Blood</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -74,19 +74,6 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
-	<key>CFBundleURLTypes</key>
-	<array>
-		<dict>
-			<key>CFBundleTypeRole</key>
-			<string>Editor</string>
-			<key>CFBundleURLName</key>
-			<string>org.vulti.otpauth</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>otpauth</string>
-			</array>
-		</dict>
-	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSApplicationCategoryType</key>
@@ -106,8 +93,8 @@
 		<string>ASCredentialExchangeActivity</string>
 	</array>
 	<key>VultiAppGroup</key>
-	<string>$(AppIdentifierPrefix)org.vulti.shared</string>
+	<string>$(AppIdentifierPrefix)org.vulti.blood.shared</string>
 	<key>VultiSharedKeychainGroup</key>
-	<string>$(AppIdentifierPrefix)org.vulti.shared</string>
+	<string>$(AppIdentifierPrefix)org.vulti.blood.shared</string>
 </dict>
 </plist>

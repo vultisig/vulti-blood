@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Vulti</string>
+	<string>Vulti Blood</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -60,8 +60,8 @@
 		<string>$(PRODUCT_MODULE_NAME).CredentialProviderViewController</string>
 	</dict>
 	<key>VultiAppGroup</key>
-	<string>$(AppIdentifierPrefix)org.vulti.shared</string>
+	<string>$(AppIdentifierPrefix)org.vulti.blood.shared</string>
 	<key>VultiSharedKeychainGroup</key>
-	<string>$(AppIdentifierPrefix)org.vulti.shared</string>
+	<string>$(AppIdentifierPrefix)org.vulti.blood.shared</string>
 </dict>
 </plist>

@@ -133,14 +133,14 @@ final class Frame {
     }
 }
 
-/// `Vulti/<name>` in the app's Application Support. Debug builds only:
+/// `Vulti Blood/<name>` in the app's Application Support. Debug builds only:
 /// `variable` lets the test harness point the helper at a test socket.
 func socketPath(_ name: String, variable: String) -> String {
     #if DEBUG
     if let p = ProcessInfo.processInfo.environment[variable], !p.isEmpty { return p }
     #endif
     let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-    return support.appendingPathComponent("Vulti/\(name)").path
+    return support.appendingPathComponent("Vulti Blood/\(name)").path
 }
 
 func connectSocket(_ path: String) -> Int32? {

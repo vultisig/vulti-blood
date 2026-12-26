@@ -8,7 +8,7 @@ import Foundation
 @MainActor
 final class AgentService {
     static let helperName = "vulti-mcp"
-    static let helperIdentifier = "org.vulti.mcp"
+    static let helperIdentifier = "org.vulti.blood.mcp"
 
     let rotations: AgentRotations
     private var bridge: BrowserBridge?

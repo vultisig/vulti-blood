@@ -2,7 +2,7 @@ name: Vulti
 options:
   bundleIdPrefix: org.vulti
   deploymentTarget:
-    macOS: "14.0"
+    macOS: "14.4"   # Blood builds for no less
     iOS: "17.0"
     watchOS: "10.0"
   createIntermediateGroups: true
@@ -80,7 +80,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # The languages of i18n/words: the system's own buttons and dates follow the app's.
         CFBundleLocalizations: [en, de, es, fr, it, ja, ko, nl, pl, pt-BR, zh-Hans]
-        CFBundleDisplayName: Vulti
+        CFBundleDisplayName: Vulti Blood
         LSApplicationCategoryType: public.app-category.utilities
         NSLocalNetworkUsageDescription: Vulti talks to your phones on this network.
         # Scan: another device's code (unlock, Add device). Photos come
@@ -106,19 +106,14 @@ targets:
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes: [public.item, public.data, public.content]
-        # otpauth:// setup links: lists Vulti under "Set Up Codes In"
-        # (System Settings > AutoFill & Passwords > Verification Codes).
-        CFBundleURLTypes:
-          - CFBundleURLName: org.vulti.otpauth
-            CFBundleTypeRole: Editor
-            CFBundleURLSchemes: [otpauth]
+        # No otpauth:// links here: they stay the real app's.
         # Shared with the AutoFill extension (Shared/Core/MacShared.swift).
         # Never renamed with the app: this Mac's keys and files are in them.
-        VultiAppGroup: $(AppIdentifierPrefix)org.vulti.shared
-        VultiSharedKeychainGroup: $(AppIdentifierPrefix)org.vulti.shared
+        VultiAppGroup: $(AppIdentifierPrefix)org.vulti.blood.shared
+        VultiSharedKeychainGroup: $(AppIdentifierPrefix)org.vulti.blood.shared
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.app
+        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood
         # vulti-net (../bindings/ios/CVultiNet, scripts/build-vulti-net.sh: iroh,
         # on trial beside tailcat) is linked the same way, here, in the
         # iPhone app and in the harness.
@@ -129,7 +124,8 @@ targets:
         LIBRARY_SEARCH_PATHS: $(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64
         SWIFT_INCLUDE_PATHS: $(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers
         OTHER_LDFLAGS: $(inherited) -ltailcat_macos
-        PRODUCT_NAME: Vulti
+        PRODUCT_NAME: Vulti Blood
+        PRODUCT_MODULE_NAME: Vulti
         # The containing app needs the AutoFill entitlement too, or System
         # Settings does not list the extension.
         CODE_SIGN_ENTITLEMENTS: Mac/Vulti.entitlements
@@ -463,9 +459,9 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # The languages of i18n/words: the system's own buttons and dates follow the app's.
         CFBundleLocalizations: [en, de, es, fr, it, ja, ko, nl, pl, pt-BR, zh-Hans]
-        CFBundleDisplayName: Vulti
-        VultiAppGroup: $(AppIdentifierPrefix)org.vulti.shared
-        VultiSharedKeychainGroup: $(AppIdentifierPrefix)org.vulti.shared
+        CFBundleDisplayName: Vulti Blood
+        VultiAppGroup: $(AppIdentifierPrefix)org.vulti.blood.shared
+        VultiSharedKeychainGroup: $(AppIdentifierPrefix)org.vulti.blood.shared
         NSExtension:
           NSExtensionPointIdentifier: com.apple.authentication-services-credential-provider-ui
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).CredentialProviderViewController
@@ -480,7 +476,7 @@ targets:
               SupportedCredentialExchangeVersions: ["1.0"]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.app.autofill
+        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood.autofill
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_NAME: VultiMacAutoFill
         CODE_SIGN_STYLE: Automatic
@@ -503,8 +499,8 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleDisplayName: Vulti
-        VultiAppGroup: $(AppIdentifierPrefix)org.vulti.shared
+        CFBundleDisplayName: Vulti Blood
+        VultiAppGroup: $(AppIdentifierPrefix)org.vulti.blood.shared
         NSExtension:
           NSExtensionPointIdentifier: com.apple.Safari.web-extension
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SafariWebExtensionHandler
@@ -522,7 +518,7 @@ targets:
           if [ -n "$changed" ]; then touch "$dst/manifest.json"; fi
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.app.safari
+        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood.safari
         PRODUCT_NAME: VultiSafari
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_ENTITLEMENTS: SafariExtension/SafariExtension.entitlements
@@ -542,7 +538,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: vulti-native-host
-        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.native-host
+        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood.native-host
         CODE_SIGN_STYLE: Automatic
         ENABLE_HARDENED_RUNTIME: YES
         GENERATE_INFOPLIST_FILE: YES
@@ -561,7 +557,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: vulti-mcp
-        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.mcp
+        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood.mcp
         CODE_SIGN_STYLE: Automatic
         ENABLE_HARDENED_RUNTIME: YES
         GENERATE_INFOPLIST_FILE: YES

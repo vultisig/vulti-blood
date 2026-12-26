@@ -518,7 +518,7 @@ struct VaultList: View {
             .searchable(text: $query)
             .onChange(of: pill) { _, p in if p == .withMe && model.sharedSites == nil { model.loadSharedSites() } }
             .onChange(of: model.membership) { _, m in if m == nil && pill == .withMe { pill = .all } }
-            .navigationTitle("Vulti")
+            .navigationTitle("Vulti Blood")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

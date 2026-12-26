@@ -28,7 +28,7 @@
 // the one fixed by the `key` in manifest.json, in Firefox the gecko id that
 // scripts/build-extension.sh adds. This file runs unchanged in both, as
 // Chrome's service worker and as Firefox's background script.
-const NATIVE_HOST = "com.vulti.host";
+const NATIVE_HOST = "com.vulti.blood.host";
 // Raised whenever the popup and this worker change what they say to each
 // other. Brave and Chrome read an unpacked popup from disk on every open but
 // keep this worker until the extension reloads; the popup reloads it when
