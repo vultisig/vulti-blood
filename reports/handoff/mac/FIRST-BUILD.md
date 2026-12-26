@@ -84,3 +84,20 @@ Test vaults only. The private branch never goes to `vultisig/vulti`.
   client's ping to a Blood server gets no answer (the link itself works).
 - Size on Linux x86-64, added to a stripped program: Go 19.4 MB, Blood
   2.0 MB. Measure the same on arm64 with the link map script.
+
+## Update, 11:00 UTC
+
+- **The Blood core is complete: all 294 calls** (main, "mac: the vault's
+  log and reconcile"). Run `drop-in.sh` again and rebuild (attempt 2):
+  walk launch, name, create, save, lock, unlock, add a login, the list,
+  then pairing a second test device. Reconcile's proof on the merged
+  library is still running; its broken copies are owed.
+- **Direct paths are in the Blood tailcat drop-in** (`reports/net/direct.md`).
+  Never run on a Mac. macOS 15 may ask for local network access.
+  `TS_DEBUG_NEVER_DIRECT_UDP=1` turns direct paths off.
+- **Row 4 of `blood-core-mac.md`** (8 bytes of the passkey signing key on
+  the stack on arm64 after `Passkey::assert`, in the Rust) is a finding of
+  its own, medium, not part of the nonce item. A cloud session is
+  locating it under aarch64 emulation. Wanted from the Mac: the same
+  residue scan on the **Blood** passkey port on arm64 (both back ends),
+  with the same test: offsets, lengths, yes or no; never the bytes.
