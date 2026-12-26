@@ -64,6 +64,15 @@ anywhere.
 10. When the system session's mend of `system_mac.inc` is on
     `vulti/ui-system` (pull; its hash will be in an entry here), compile
     without your three lines and rerun `sysprobe check`.
+11. **Toolkit, accessibility part**: `reports/handoff/mac/ui/a11y.md`
+    parts 1 and 2 only (they need no person), vultisig/blood
+    `vulti/ui-a11y` at `5480e506`, probe in `mac/ui-probes/a11y/`. Expect
+    compile errors: no Objective-C there and not `ax.swift` either has met
+    Apple's headers. Answer its two questions: does VoiceOver's scroll
+    request arrive as it expects (as far as the accessibility API shows
+    without a person), and is there a system text-size setting to read.
+    Part 3 (keys through real input methods) is NOT to be run: it waits
+    for the owner; list it under "Needs the owner".
 
 Not yet: do NOT build the Blood core from `19439e48`; an entry will say
 when its proof is through.
