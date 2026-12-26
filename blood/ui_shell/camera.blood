@@ -254,6 +254,32 @@ pub fn start() -> Scan needs { Av, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc
     Scan { session: move session, output: move output, delegate: move delegate, box, frames, came, noted }
 }
 
+/// A running camera as a plain value, for a state and for `jobs`. Whoever has it ends it, once: `claim` and `stop`, which the job
+/// `CameraStop` does beside the window. After that it is worth nothing.
+@derive(Copy)
+pub struct Running { priv session: ui_shell.cf.Ref, priv output: ui_shell.cf.Ref, priv delegate: ui_shell.cf.Ref, priv box: u64, priv frames: ui_shell.wait.Queue, priv came: ui_shell.wait.Semaphore, priv noted: ui_shell.wait.Semaphore }
+pub fn Scan.pass(move s: Scan) -> Running {
+    let Scan { session, output, delegate, box, frames, came, noted } = s
+    Running { session: session.park(), output: output.park(), delegate: delegate.park(), box, frames, came, noted }
+}
+pub fn Running.claim(r: Running) -> Scan {
+    Scan { session: ui_shell.cf.claim(r.session), output: ui_shell.cf.claim(r.output), delegate: ui_shell.cf.claim(r.delegate), box: r.box, frames: r.frames, came: r.came, noted: r.noted }
+}
+/// `Scan.wait` without waiting: ask in each turn.
+pub fn Running.seen(r: Running, mut into: std.bytes.Bytes) -> Seen needs { ui_shell.wait.Dispatch } {
+    let s = r.claim()
+    let out = s.wait(0, mut into)
+    let _ = s.pass()
+    out
+}
+/// `Scan.preview_view`, on the main thread; none if it could not be made.
+pub fn Running.view(r: Running) -> Option<ui_shell.cf.Own> needs { Av, ui_shell.cf.Sys } {
+    let s = r.claim()
+    let made: Option<ui_shell.cf.Own> = try s.preview_view()
+    let _ = s.pass()
+    made
+}
+
 /// What the wait ended with.
 @derive(Copy, Eq, Show)
 pub enum Seen { Code, PasskeyCode, Nothing }

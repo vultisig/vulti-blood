@@ -305,7 +305,9 @@ Cancel ("the answer: cancelled"; for photos "0 photos"; for touch "no"). "The wi
 
 ```sh
 for w in open image folder save photos touch share; do echo "== $w"; "$A" windows $w; done
-"$A" windows look /etc/hosts            # Quick Look: it closes when you close it, or after about ten seconds
+"$A" windows look /etc/hosts            # Quick Look: close it; "the answer: yes" must come only then
+"$A" windows look-lock /etc/hosts       # do nothing: it must close by itself after about three seconds
+"$A" windows camera                     # "the answer: the camera runs", and its light goes off again
 "$A" windows iphone                     # needs an iPhone of the same Apple account near by
 "$A" others site; "$A" others reveal    # example.com in your browser; /etc/hosts in Finder
 "$A" others camera; "$A" others autofill    # two pages of System Settings

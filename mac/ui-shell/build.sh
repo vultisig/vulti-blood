@@ -15,6 +15,10 @@ pkg=$root/blood/ui_shell
 used=$(cat "$pkg"/[!n]*.blood | grep -v '^ *//' | grep -oE 'c"(k[A-Z]|AV|VN|NS)[A-Za-z0-9]+"' | sort -u)
 listed=$(grep -oE 'c"[A-Za-z0-9]+"' "$pkg/names.blood" | sort -u)
 [ "$used" = "$listed" ] || { echo "build: names.blood is not the constants in use" >&2; exit 1; }
+# Every job must be in the table that the screens are written from.
+for j in $(sed -n '/^pub enum Job {/,/^}/p' "$pkg/jobs.blood" | grep -oE '^    [A-Z][A-Za-z]*' ); do
+    sed -n '/^| Job |/,/^$/p' "$root/reports/ui/shell-inventory.md" | grep -qE "\`$j[\` ]" || { echo "build: job $j is not in reports/ui/shell-inventory.md" >&2; exit 1; }
+done
 mkdir -p "$out"; out=$(cd "$out" && pwd); src=$(mktemp -d "$out/src.XXXXXX")
 trap 'rm -rf "$src"' EXIT
 git -C "$BLOOD_SRC" archive v0.0.23 pkg/objc | tar -xf - -C "$src"

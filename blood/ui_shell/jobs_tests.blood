@@ -14,8 +14,8 @@ layer Files.One(ok: bool, log: u64): ui_shell.kept.Files {
 layer Images.One(ok: bool): ui_shell.picture.Images {
     fn pixels(image: [u8], side: u64) -> Option<ui_shell.picture.Pixels> { if ok { .Some(ui_shell.picture.Pixels { width: side, height: 1, rgba: [1, 2, 3, 255] }) } else { .None } }
     fn longest(image: [u8]) -> Option<u64> { if ok { .Some(300) } else { .None } }
-    fn jpeg(p: ui_shell.picture.Pixels, quality: f64) -> Option<Vec<u8>> { .Some([0xFF, 0xD8, 0xFF, 0xD9]) }
-    fn png(p: ui_shell.picture.Pixels) -> Option<Vec<u8>> { .None }
+    fn jpeg(p: ui_shell.picture.Pixels, quality: f64) -> Option<Vec<u8>> { if p.width == 0 { .None } else { .Some([0xFF, 0xD8, 0xFF, 0xD9]) } }
+    fn png(p: ui_shell.picture.Pixels) -> Option<Vec<u8>> { if p.width == 0 { .None } else { .Some([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0, 73, 69, 78, 68, 1, 2, 3, 4]) } }
     fn page(pdf: [u8], side: u64) -> Option<ui_shell.picture.Pixels> { if ok { .Some(ui_shell.picture.Pixels { width: side * 2, height: 1, rgba: [] }) } else { .None } }
     fn code(image: [u8]) -> Option<Vec<u8>> { if ok { .Some(b"code") } else { .None } }
     fn read(image: [u8], barcodes: bool) -> Option<ui_shell.picture.Read> { if ok { .Some(ui_shell.picture.Read { lines: ["4242"], barcode: .None }) } else { .None } }
@@ -41,7 +41,12 @@ layer Notices.One(ok: bool): ui_shell.reminder.Notices {
     fn at_ten(id: str, body: str, day: ui_shell.reminder.Day) {}
     fn ask() -> bool { ok }
 }
-layer Person.Nobody: Person {
+/// Quick Look is shown for a path, the camera is allowed for `ok` and there for `camera`; `log` has what was asked.
+layer Person.Nobody(ok: bool, camera: bool, log: u64): Person {
+    fn look(path: str, gone: ui_shell.wait.Semaphore) -> bool { std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("look $path") }; ok }
+    fn camera_allowed() -> bool { ok }
+    fn camera() -> Option<ui_shell.camera.Running> { std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("camera") }; if camera { .Some(ui_shell.camera.no_camera()) } else { .None } }
+    fn camera_stop(c: ui_shell.camera.Running) { std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("stop") } }
     fn touch(reason: str) -> Option<ui_shell.auth.Passing> { .None }
     fn photos(most: u64) -> Option<ui_shell.show.Photos> { if most > 1 { .Some(ui_shell.show.Photos { files: [b"one"], missed: 1 }) } else { .None } }
 }
@@ -50,11 +55,11 @@ fn word(a: Answer) -> str {
     match a {
         .Yes => "yes", .No => "no", .Unknown => "unknown", .Cancelled => "cancelled", .Failed => "failed", .TooLarge { path } => "too large $path", .Saved { path } => "saved $path"
         .File { path, bytes } => "file $path ${bytes.len()}", .Folder { path, bookmark } => "folder $path ${bookmark.len()}", .Text { text } => "text $text", .Bytes { bytes } => "bytes ${bytes.len()}"
-        .Pixels { pixels } => "pixels ${pixels.width}", .Read { read } => "read ${read.lines.len()}", .Photos { photos } => "photos ${photos.files.len()} ${photos.missed}", .Allowed { grant: _ } => "allowed"
+        .Pixels { pixels } => "pixels ${pixels.width}", .Read { read } => "read ${read.lines.len()}", .Photos { photos } => "photos ${photos.files.len()} ${photos.missed}", .Allowed { grant: _ } => "allowed", .Camera { camera: _ } => "camera"
     }
 }
 fn said(path: str, ok: bool, log: u64, move job: Job) -> str needs { std.os.Libc, std.sys.Fs } {
-    provide { Person.Nobody, Panels.One(path.clone()), Files.One(ok, log), Images.One(ok), List.One(ok), Elsewhere.One(if ok { Option.Some(true) } else { Option.None }), Notices.One(ok) } { word(done(move job)) }
+    provide { Person.Nobody(ok, path != "none", log), Panels.One(path.clone()), Files.One(ok, log), Images.One(ok), List.One(ok), Elsewhere.One(if ok { Option.Some(true) } else { Option.None }), Notices.One(ok) } { word(done(move job, ui_shell.wait.no_signal())) }
 }
 fn a_list() -> Job { .List { passkeys: [], logins: [] } }
 
@@ -95,4 +100,18 @@ test "pictures, lists and questions" { provide { std.os.Libc, std.sys.SystemFs }
         assert said("", ok, log, .AskToNotify) == want && said("", ok, log, .AutofillSettings) == want && said("", ok, log, .ListClear) == want && said("", ok, log, a_list()) == want
         assert said("", ok, log, .ListAdd { passkey: ui_shell.listed.Passkey { site: "", user: "", id: [], handle: [] } }) == want
     }
+} }
+
+fn some_pixels(width: u64) -> ui_shell.picture.Pixels { ui_shell.picture.Pixels { width, height: 1, rgba: [1, 2, 3, 255] } }
+
+test "Quick Look, the camera, and the key's picture as a file" { provide { std.os.Libc, std.sys.SystemFs } {
+    let log = std.hot.box_new<Vec<str>>([])
+    assert said("", true, log, .Look { path: "/tmp/a.pdf" }) == "yes" && said("", false, log, .Look { path: "/tmp/b.pdf" }) == "failed"
+    // Not allowed: the camera is not even started.
+    assert said("", false, log, .Camera) == "no"
+    assert said("", true, log, .Camera) == "camera" && said("none", true, log, .Camera) == "failed"
+    assert said("", true, log, .CameraStop { camera: ui_shell.camera.no_camera() }) == "yes"
+    std.hot.with_box<Vec<str>, ()>(log) { l => assert l == ["look /tmp/a.pdf", "look /tmp/b.pdf", "camera", "camera", "stop"] }
+    assert said("", true, log, .Png { pixels: some_pixels(1) }) == "bytes 20" && said("", true, log, .Png { pixels: some_pixels(0) }) == "no"
+    assert said("", true, log, .Jpeg { pixels: some_pixels(1) }) == "bytes 4" && said("", true, log, .Jpeg { pixels: some_pixels(0) }) == "no"
 } }

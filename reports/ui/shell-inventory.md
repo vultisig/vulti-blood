@@ -130,16 +130,19 @@ t.leave()    // nobody wants it any more: what comes is wiped
 | `Folder {ask}`, `Where {bookmark}` | `Folder {path, bookmark}`, `Cancelled`; `Text`, `No` |
 | `Write {bookmark, name, bytes}`, `Trash {path}` | `Yes`, `No` |
 | `Code {image}`, `Pixels {image, side}`, `Page {pdf, side}`, `Photo {image, most}`, `Read {image, barcodes}` | `Bytes`, `Pixels`, `Pixels`, `Bytes` or `TooLarge`, `Read`; `No`: none there, or no image |
+| `Png {pixels}`, `Jpeg {pixels}` | `Bytes`, `No`: the key's picture as a file, and for the other devices |
+| `Look {path}` | `Yes` once Quick Look is closed. `leave` closes it (Lock). **Then delete the decrypted copy, in both cases** |
+| `Camera`, `CameraStop {camera}` | `Camera {camera}`, `No` (not allowed: offer `open.camera_settings`); `Yes`. Meanwhile `camera.seen(mut bytes)` in each turn, and `camera.view()` once, on the main thread, for the window |
 | `Photos {most}` | `Photos` (none if closed) |
 | `Touch {reason}` | `Allowed {grant}`, `No`. `grant.claim()` is the check for the key; **end it after the use** |
 | `AskToNotify`, `AutofillSettings`, `SafariOn {extension}` | `Yes`, `No`; `Unknown` for the last |
 | `List`, `ListAdd`, `ListPick`, `ListClear` | `Yes`, `No` |
 
-The bytes in an answer may be secret: `Answer.wipe`, or wipe them yourself. Screens C's `app.filer.Filer` is covered: `choose` is `Open`, `save` `Save`,
+The bytes in an answer may be secret: `Answer.wipe`, or wipe them yourself. It also ends a check and stops a camera. Screens C's `app.filer.Filer` is covered: `choose` is `Open`, `save` `Save`,
 `folder` `Folder`, `folder_name` `Where`, `write_in` `Write`, `trash` `Trash`.
 
-**What does not wait** is called directly on the drawing thread: `words` (dates, sizes, names), `open` (sites, settings, browsers, Finder), `show.share` and
-`show.look`, `reminder.reschedule`, `asker.program`, `notice`.
+**What does not wait** is called directly on the drawing thread: `words` (dates, sizes, names), `open` (sites, settings, browsers, Finder), `show.share`,
+`reminder.reschedule`, `asker.program`, `notice`.
 
 **An SSH key on this Mac** (`blood/ui_keys`, over the one Swift file):
 

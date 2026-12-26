@@ -1,0 +1,5 @@
+namespace ui_shell.wait
+
+/// For tests in which nobody waits: nothing of macOS may be given them.
+pub fn no_signal() -> Semaphore { Semaphore { raw: 0 } }
+pub fn no_queue() -> Queue { Queue { raw: 0 } }

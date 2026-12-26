@@ -39,7 +39,7 @@ fn told(a: ui_shell.jobs.Answer) -> str {
         .Yes => "yes", .No => "no", .Unknown => "unknown", .Cancelled => "cancelled", .Failed => "failed", .TooLarge { path: _ } => "too large", .Saved { path: _ } => "saved"
         .File { path: _, bytes } => "a file of ${bytes.len()} bytes", .Folder { path: _, bookmark } => "a folder, kept in ${bookmark.len()} bytes", .Text { text: _ } => "a text", .Bytes { bytes } => "${bytes.len()} bytes"
         .Pixels { pixels } => "${pixels.width} x ${pixels.height} pixels", .Read { read } => "${read.lines.len()} lines, barcode: ${if read.barcode is .Some(_) { "yes" } else { "no" }}"
-        .Photos { photos } => "${photos.files.len()} photos, ${photos.missed} not read", .Allowed { grant: _ } => "allowed"
+        .Photos { photos } => "${photos.files.len()} photos, ${photos.missed} not read", .Allowed { grant: _ } => "allowed", .Camera { camera: _ } => "the camera runs"
     }
 }
 
@@ -229,7 +229,7 @@ fn turn(a: ui_shell.cf.Ref) needs { Look, ui_shell.cf.Sys, objc.AutoreleasePool 
 }
 
 /// A window, and in it what `which` names. The main thread goes on turning and asks for the answer, as the screens will.
-fn windows(which: str, path: str) needs { std.sys.Stdio, Look, ui_shell.iphone.Kit, ui_shell.show.Kit, ui_shell.auth.La, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.jobs.Entry, objc.Runtime, objc.ClassRuntime, objc.AutoreleasePool, std.Unsafe } {
+fn windows(which: str, path: str) needs { std.sys.Stdio, Look, ui_shell.iphone.Kit, ui_shell.show.Kit, ui_shell.auth.La, ui_shell.camera.Av, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.jobs.Entry, objc.Runtime, objc.ClassRuntime, objc.AutoreleasePool, std.Unsafe } {
     let .Some(a) = Look.app(Look.app_class()) else { say("there is an application", false); return }
     let _ = Look.policy(a, 0)
     Look.launched(a)
@@ -245,6 +245,8 @@ fn windows(which: str, path: str) needs { std.sys.Stdio, Look, ui_shell.iphone.K
         "folder" => .Some(.Folder { ask: ui_shell.panel.Ask { kind: .Folder } })
         "save" => .Some(.Save { name: "Vulti probe.txt", bytes: b"a test file" })
         "photos" => .Some(.Photos { most: 2 })
+        "look" => .Some(.Look { path: path.clone() })
+        "camera" => .Some(.Camera)
         "touch" => .Some(.Touch { reason: "check the probe" })
         _ => .None
     }
@@ -276,17 +278,17 @@ fn windows(which: str, path: str) needs { std.sys.Stdio, Look, ui_shell.iphone.K
                 }
                 .None => say("the window takes photos", false)
             }
-            "look" => match move ui_shell.show.look(path) {
-                .Some(l) => {
+            // As when the vault locks while a file is open.
+            "look-lock" => match ui_shell.jobs.start(.Look { path: path.clone() }) {
+                .Some(t) => {
+                    for _ in 0..60 { turn(a) }
+                    t.leave()
                     for _ in 0..40 { turn(a) }
-                    say("Quick Look is open", l.open())
-                    for _ in 0..200 { if !l.open() { break }; turn(a) }
-                    l.close()
-                    say("Quick Look is closed", true)
+                    say("Quick Look went by itself after three seconds: look at the screen", true)
                 }
-                .None => say("Quick Look is open", false)
+                .None => say("the job is started", false)
             }
-            _ => std.sys.Stdio.eprintln("windows: one of open, image, folder, save, photos, touch, share, iphone, look FILE")
+            _ => std.sys.Stdio.eprintln("windows: one of open, image, folder, save, photos, touch, camera, share, iphone, look FILE, look-lock FILE")
         }
     }
 }

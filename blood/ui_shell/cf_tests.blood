@@ -1,0 +1,4 @@
+namespace ui_shell.cf
+
+/// The same for an object.
+pub fn nothing() -> Ref { Ref { raw: 0 } }

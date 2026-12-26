@@ -2,8 +2,8 @@
 /// and 564, RootView.swift:257), `quickLookPreview` (FileViews.swift:154, RootView.swift:1181) and `photosPicker` (PhotoViews.swift:18,
 /// EmergencyViews.swift:316 and 436, NoteEditor.swift:1152).
 ///
-/// The share menu and Quick Look are for the main thread, from the click, and return at once. `photos` waits for the person:
-/// by `jobs`.
+/// The share menu is for the main thread, from the click, and returns at once. Quick Look and `photos` wait for the person: by
+/// `jobs`.
 namespace ui_shell.show
 
 pub enum Item {
@@ -58,6 +58,7 @@ extern service Kit {
     @objc("sharedPreviewPanel") priv fn panel(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
     @objc("sharedPreviewPanelExists") priv fn panel_exists(c: objc.ObjcClass) -> bool
     @objc("setDataSource:") priv fn source(p: ui_shell.cf.Ref, s: Option<ui_shell.cf.Ref>)
+    @objc("dataSource") priv fn its_source(p: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
     @objc("reloadData") priv fn reload(p: ui_shell.cf.Ref)
     @objc("makeKeyAndOrderFront:") priv fn front(p: ui_shell.cf.Ref, from_: Option<ui_shell.cf.Ref>)
     @objc("orderOut:") priv fn away(p: ui_shell.cf.Ref, from_: Option<ui_shell.cf.Ref>)
@@ -173,7 +174,37 @@ pub fn the_file(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _panel: u64, _i: i64)
     provide { std.Unsafe } { provide { objc.Runtime, objc.ClassRuntime } { word_of(this) } }
 }
 
+/// Opens it, on the main thread.
 pub fn look(path: str) -> Option<Look> needs { Kit, ui_shell.cf.Sys, objc.Runtime, objc.ClassRuntime, objc.AutoreleasePool, std.Unsafe } {
+    match move ready(path) {
+        .Some(l) => if front(l.source.lend()) { .Some(l) } else { l.end(); .None }
+        .None => .None
+    }
+}
+
+/// The same for a thread of `jobs`: opens it and waits until the person closes it, or `gone` comes, which closes it. False: it
+/// was not shown.
+pub fn look_until_closed(path: str, gone: ui_shell.wait.Semaphore) -> bool needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.wait.Main, objc.BlockRuntime, objc.Runtime, objc.ClassRuntime, objc.AutoreleasePool, std.Unsafe } {
+    if ui_shell.wait.is_main() { return false }
+    let .Some(up) = ui_shell.wait.Semaphore.new() else { return false }
+    // Made here, where what makes a class may be used; shown on the main thread.
+    let .Some(l) = ready(path) else { return false }
+    let source = l.source.lend()
+    ui_shell.wait.run_on_main(move ui_shell.wait.Main.work() { if front(source) { up.signal() } })
+    let shown = up.came()
+    if shown {
+        let open = true
+        while open {
+            let close = gone.wait(200)
+            ui_shell.wait.run_on_main(move ui_shell.wait.Main.work() { if still(source, close) { up.signal() } })
+            open = up.came()
+        }
+    }
+    l.end()
+    shown
+}
+
+fn ready(path: str) -> Option<Look> needs { Kit, ui_shell.cf.Sys, objc.Runtime, objc.ClassRuntime, objc.AutoreleasePool, std.Unsafe } {
     objc.with_autorelease_pool() { match move (try looked(path)) { .Ok(l) => l, .Err(_) => .None } }
 }
 
@@ -183,32 +214,43 @@ fn looked(path: str) -> Option<Look> needs { Kit, ui_shell.cf.Sys, objc.Runtime,
     let .Some(u) = Kit.file(Kit.url_class(), t.lend()) else { return .None }
     let .Some(one) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> i64>(Kit.one_fn()) else { return .None }
     let .Some(the) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, i64) -> u64>(Kit.the_fn()) else { return .None }
-    let .Some(p) = Kit.panel(Kit.panel_class()) else { return .None }
     let file = ui_shell.cf.kept(u)
     let made = helper(Kit.object_class(), "VultiBloodLook", c"VultiBloodLook", [(c"numberOfPreviewItemsInPreviewPanel:", one, "q@:@"), (c"previewPanel:previewItemAtIndex:", the, "@@:@q")], file.address())
-    match move made {
-        .Some(source) => {
-            Kit.source(p, .Some(source.lend()))
-            Kit.reload(p)
-            Kit.front(p, .None)
-            .Some(Look { source: move source, file: move file })
-        }
-        .None => { file.drop(); .None }
-    }
+    match move made { .Some(source) => .Some(Look { source: move source, file: move file }), .None => { file.drop(); .None } }
+}
+
+/// On the main thread, as the two after it.
+fn front(source: ui_shell.cf.Ref) -> bool needs { Kit } {
+    let .Some(p) = Kit.panel(Kit.panel_class()) else { return false }
+    Kit.source(p, .Some(source))
+    Kit.reload(p)
+    Kit.front(p, .None)
+    true
+}
+
+/// Whether the panel is open and shows `source`; `close` closes it. macOS has one panel: another file shown since has taken
+/// it, and then nothing of that one is touched.
+fn still(source: ui_shell.cf.Ref, close: bool) -> bool needs { Kit } {
+    if !Kit.panel_exists(Kit.panel_class()) { return false }
+    let .Some(p) = Kit.panel(Kit.panel_class()) else { return false }
+    let .Some(now) = Kit.its_source(p) else { return false }
+    if ui_shell.cf.address_of(now) != ui_shell.cf.address_of(source) { return false }
+    if Kit.visible(p) && !close { return true }
+    Kit.away(p, .None)
+    Kit.source(p, .None)
+    false
 }
 
 /// Whether the person still has it open.
-pub fn Look.open(_l: Look) -> bool needs { Kit } {
-    if !Kit.panel_exists(Kit.panel_class()) { return false }
-    match Kit.panel(Kit.panel_class()) { .Some(p) => Kit.visible(p), .None => false }
-}
+pub fn Look.open(l: Look) -> bool needs { Kit } { still(l.source.lend(), false) }
 
 /// Also when the vault locks.
 pub fn Look.close(move l: Look) needs { Kit, ui_shell.cf.Sys } {
-    if Kit.panel(Kit.panel_class()) is .Some(p) {
-        Kit.away(p, .None)
-        Kit.source(p, .None)
-    }
+    let _ = still(l.source.lend(), true)
+    l.end()
+}
+
+fn Look.end(move l: Look) needs { ui_shell.cf.Sys } {
     let Look { source, file } = l
     source.drop()
     file.drop()

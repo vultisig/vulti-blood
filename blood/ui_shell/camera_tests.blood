@@ -1,0 +1,7 @@
+namespace ui_shell.camera
+
+/// A value for tests that hand a camera on: there is nothing behind it, so nothing of macOS may be given it.
+pub fn no_camera() -> Running {
+    let none = ui_shell.cf.nothing()
+    Running { session: none, output: none, delegate: none, box: 0, frames: ui_shell.wait.no_queue(), came: ui_shell.wait.no_signal(), noted: ui_shell.wait.no_signal() }
+}

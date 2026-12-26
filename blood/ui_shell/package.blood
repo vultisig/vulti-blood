@@ -197,6 +197,7 @@ Package {
             "currentHost",
             "currentNotificationCenter",
             "dataForType:",
+            "dataSource",
             "dateWithTimeIntervalSince1970:",
             "dateWithTimeIntervalSinceNow:",
             "defaultCenter",
