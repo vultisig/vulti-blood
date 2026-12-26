@@ -12,6 +12,16 @@ fn App.item_shown(s: App, kind: str, f: item.Field, x: str) -> str {
     x.clone()
 }
 
+/// What Reveal puts in the store: a card's number in its groups, anything else as it is
+/// copied. The caller wipes it.
+fn App.value_shown(s: App, e: vault.entry.Entry, key: str) -> str {
+    let x = s.value(e, key)
+    let .Some(it) = e.item else { return x }
+    if it.kind != item.CARD || key != "number" { return x }
+    defer std.text.zeroize(mut x)
+    app.b.spaced(x)
+}
+
 fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.Item, c: app.look.Ink) {
     let (title, name) = app.listing.item_title(it, s.words)
     let kinds = item.KINDS
@@ -78,8 +88,8 @@ fn lines_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: 
         v.row("head", ui.Box { h: .Fixed { pt: 28.0 }, gap: 10.0, align: .Center }) { mut v =>
             app.look.say(mut v, "label", label, app.look.BODY, ui.FACE_REGULAR, c.text)
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            if hidden { app.look.icon(mut v, "eye", s.t(if open { "Hide" } else { "Reveal" }), if open { "eye.slash" } else { "eye" }, c.primary, .Reveal { key: key.clone() }) }
-            app.look.icon(mut v, "copy", s.words.with("Copy {0}", [app.b.inline(s.words, label)]), if s.copied == "$id/$key" { "checkmark" } else { "doc.on.doc" }, c.primary, .Copy { id: id.clone(), key: key.clone() })
+            if hidden { app.look.icon(mut v, "eye", s.t(if open { "Hide" } else { "Reveal" }), if open { "eye.slash" } else { "eye" }, c.primary, .Items { msg: .ShowLines { key: key.clone() } }) }
+            app.look.icon(mut v, "copy", s.words.with("Copy {0}", [app.b.inline(s.words, label)]), if s.copied == "$id/$key" { "checkmark" } else { "doc.on.doc" }, c.primary, .Items { msg: .CopyLines { id: id.clone(), key: key.clone() } })
         }
         if hidden && !open { app.look.say(mut v, "value", "••••••••••", app.look.BODY, ui.FACE_MONO, c.soft); return }
         let text = if open { value.clone() } else { first_lines(value, 3) }

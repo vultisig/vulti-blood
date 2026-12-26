@@ -8,9 +8,39 @@ fn App.item_begins(mut s: App) {
     let .Some(k) = item.kind(kinds, kind) else { return }
     if !k.types.is_empty() { s.items.kind_type = k.types[0].clone() }
     if s.entry(id) is .Some(i) { if s.open.contents.entries[i].item is .Some(it) { if it.fields.get_cloned("type") is .Some(t) { s.items.kind_type = t } } }
+    s.lend_lines()
+    let .Some(i) = s.entry(id) else { return }
+    let .Some(it) = s.open.contents.entries[i].item else { return }
     for f in 0..k.fields.len() {
-        if ITEM + f < TYPED && k.fields[f].secret && k.fields[f].multiline && !s.typed[ITEM + f].is_empty() { s.items.covered.push(ITEM + f) }
+        let at = ITEM + f
+        if at >= TYPED { break }
+        let was = it.fields.get_cloned(k.fields[f].key) ?? ""
+        defer std.text.zeroize(mut was)
+        if k.fields[f].multiline { s.typed[at].set(was) }
+        let now = s.typed[at].text()
+        defer std.text.zeroize(mut now)
+        if now != was { s.items.unread.push(at) }
+        if k.fields[f].secret && k.fields[f].multiline && !was.is_empty() { s.items.covered.push(at) }
     }
+}
+
+/// A key has lines and may be long; the toolkit's block of a secret text takes 1,024 bytes
+/// and drops the line breaks. So fields of several lines are kept as the notes are, in a
+/// buffer that is wiped. The blocks go back when the form closes.
+fn App.lend_lines(mut s: App) {
+    return_blocks(mut s)
+    let .Item { kind, .. } = s.sheet else { return }
+    let kinds = item.KINDS
+    let .Some(k) = item.kind(kinds, kind) else { return }
+    for f in 0..k.fields.len() {
+        let at = ITEM + f
+        if at >= TYPED || !k.fields[f].multiline { continue }
+        if s.typed[at].cell is .Some(c) { s.typed[at].wipe(); s.items.lent.push((at, c)); s.typed[at] = app.typed.Typed.new() }
+    }
+}
+
+fn return_blocks(mut s: App) {
+    for l in std.mem.replace(mut s.items.lent, []) { if l.0 < TYPED { s.typed[l.0].wipe(); s.typed[l.0].cell = .Some(l.1) } }
 }
 
 /// A secret key's tab: its type, or the SSH key's own form. The title and the notes stay.
@@ -23,6 +53,8 @@ fn pick_tab(mut s: App, name: str) {
         s.items.covered = []
         let same = id.clone()
         s.sheet = .Item { id: same, kind: next.clone() }
+        s.items.unread = []
+        s.lend_lines()
     }
     if next == item.SECRET { s.items.kind_type = name.clone() }
 }
@@ -94,6 +126,8 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
     for f in 0..k.fields.len() {
         if ITEM + f >= TYPED { break }
         let v = s.typed[ITEM + f].text()
+        // What the form could not take whole stays as it is stored, unless something else was typed.
+        if s.items.unread.contains(ITEM + f) && (v.is_empty() || !s.items_touched(k.fields[f].key, v)) { continue }
         if v.is_empty() { let _ = it.fields.remove(k.fields[f].key) } else { it.fields.insert(k.fields[f].key.clone(), v) }
     }
     if !k.types.is_empty() { it.fields.insert("type", s.items.kind_type.clone()) }
@@ -111,6 +145,18 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
     s.fill()
     // After Save the list shows the item and opens its detail.
     if s.path.is_empty() { s.path = [.Entry { id: at }] }
+}
+
+/// Whether the form holds something else than what is left of the stored value in a block.
+fn App.items_touched(s: App, key: str, v: str) -> bool {
+    let .Item { id, .. } = s.sheet else { return true }
+    let .Some(i) = s.entry(id) else { return true }
+    let .Some(it) = s.open.contents.entries[i].item else { return true }
+    let was = it.fields.get_cloned(key) ?? ""
+    defer std.text.zeroize(mut was)
+    let flat = was.replace("\n", "").replace("\r", "").replace("\t", "")
+    defer std.text.zeroize(mut flat)
+    v != flat
 }
 
 /// The text of a network's join code (`wifiQr`); none for an item that has no name. SECRET: the password is in it.

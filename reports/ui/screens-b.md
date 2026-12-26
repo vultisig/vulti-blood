@@ -24,13 +24,14 @@
 
 | | |
 |---|---|
-| Our tests | 23 of 23: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 12 |
-| All fast tests of the app | 56 of 56 |
-| Broken copies, `tests/items_broken.sh` | 27, all caught: 17 of the first section, run before the items section was written; 10 of the items |
+| Our tests | 24 of 24: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 13 |
+| All fast tests of the app | 80 of 80, on the toolkit at `e963044` |
+| Broken copies, `tests/items_broken.sh` | 29, all caught: 12 of the items now; 17 of the first section, not run again since the items were written |
 | `words.py` | 0 texts in no table |
 
-One broken copy of the items was missed at first: no test said that the photos' ids are not listed. It does now.
-**Not run since the items section:** `walk.sh` and `pair.sh` (486 good with 4 known, and 185 good, before it). The tag `slow` test was run only before our work.
+Three broken copies of the items were missed at first; the tests now look for what they break.
+`walk.sh`: 487 good, 3 not (New Note, Activity in Settings, and one that was known). `pair.sh`: 185 good, 0 not.
+**Not run:** the test with the tag `slow`, since our work began.
 
 ## Cards, IDs, Wi-Fi and secrets (89-98), ItemViews.swift
 
@@ -46,6 +47,9 @@ One broken copy of the items was missed at first: no test said that the photos' 
 | 97 | 821-831 | built; the question says what goes |
 | 98 | `photosRow` from 444, `ScanPhotos` in ItemScan.swift | not yet: needs the blob store and images in a window |
 
+- **A key is kept out of the toolkit's secret block.** That block holds 1,024 bytes and drops line breaks, so a stored key would have come back broken or empty after an edit.
+  Fields of several lines lie in a buffer of our own that is wiped, and a stored value that does not fit is left as it is stored. The cost: these fields have no caret, no secure keyboard
+  input, and Copy goes without the toolkit's guard. A gap of the toolkit until it takes long texts with lines.
 - **Three things differ from the version before:** a stored private key is hidden in the form until asked for (it was shown at once); a date that is no day cannot be saved, unless it was stored so; a name that an older version gave a card goes at the next save, as in the Swift.
 - One small difference from the Swift: it hides a new key as soon as the first letter is typed. Here only a key that was there when the form opened is hidden.
 - "Show in decoy", "Shared" and the last use are not on the page yet: groups C and D have those models.

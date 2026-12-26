@@ -247,7 +247,7 @@ fn every(n: u64) -> Vec<app.Msg> {
         .Name { change: ui.FieldChange { operation: .Commit, selection: ui.FieldSelection { anchor: n, caret: n }, text: "é" } }, .Go
         .Ask { sheet: .Rename { path: odd.clone() } }, .Go, .Ask { sheet: .AskFolder { path: odd.clone() } }, .Go, .Ask { sheet: .AskPasskey { id: "none" } }, .Go
         .Ask { sheet: .Move { id: "none" } }, .Go, .MoveTo { id: "none", folder: odd.clone() }, .Page { page: .Same }, .Page { page: .Weak }, .Page { page: .With { id: "none" } }, .Page { page: .Activity }
-        .Retire { id: "none" }, .ChangeOn { id: "none" }, .Tab { name: "none" }, .Tab { name: "SSH key" }, .Date { at: n }, .Turn { at: n, part: (n % 256).to_u8(), up: true }, .NoDate { at: n }, .ToEdit { at: n }, .Ask { sheet: .WifiCode { id: "none" } }, .Go
+        .Retire { id: "none" }, .ChangeOn { id: "none" }, .Tab { name: "none" }, .Tab { name: "SSH key" }, .Date { at: n }, .Turn { at: n, part: (n % 256).to_u8(), up: true }, .NoDate { at: n }, .ToEdit { at: n }, .ShowLines { key: "none" }, .CopyLines { id: "none", key: "none" }, .Ask { sheet: .WifiCode { id: "none" } }, .Go
         .Files { on: false }, .Folder { path: "" }
     ]
     let out: Vec<app.Msg> = []
@@ -337,11 +337,10 @@ test "an item's page: a card's number in groups once revealed, a date as it is r
         let t = seen(mut w)
         assert !t.contains("4111") && !t.contains("made-up-77") && has(t, "AXHeading Other fields") && has(t, "AXStaticText loyalty") && has(t, "AXStaticText 04/27") && !t.contains("0b0b0b02") && !has(t, "AXStaticText photos")
         w.send(.Reveal { key: "number" })
-        assert has(seen(mut w), "AXStaticText 4111 1111 1111 1111")
+        assert app.screens_tests.holds(w.s.seen, "4111 1111 1111 1111")
         // What is copied is the number itself.
         w.send(.Copy { id: "0c01", key: "number" })
-        w.settle()
-        assert std.sync.Shared.with_mutex<app.device.Paper, bool>(b.paper, |mut p: app.device.Paper| -> bool { p.text == "4111111111111111" && p.secret })
+        assert (if w.s.clip is .Some(x) { x.with_bytes(|b: [u8]| -> bool { std.bytes.eq(b, "4111111111111111") }) ?? false } else { false })
         w.send(.Open { id: "0c02" })
         let u = seen(mut w)
         assert has(u, "AXStaticText 28 Feb 1990") && has(u, "AXStaticText no date") && has(u, "AXButton Edit") && !u.contains("Other fields")
@@ -404,7 +403,8 @@ test "a secret key: its tabs, its type kept, and one that is stored hidden until
         // Another kind's form keeps the title; the fields are its own.
         assert w.press("SSH key") == "" && w.s.sheet == (app.Sheet.Item { id: "", kind: "ssh" })
         app.screens_tests.write(mut w, "Private key", "made up")
-        assert w.press("API key") == "" && w.s.sheet == (app.Sheet.Item { id: "", kind: "secret" }) && w.s.fields[app.SITE].value == "Server" && !seen(mut w).contains("made up")
+        app.screens_tests.write(mut w, "Passphrase", "made up too")
+        assert w.press("API key") == "" && w.s.sheet == (app.Sheet.Item { id: "", kind: "secret" }) && w.s.fields[app.SITE].value == "Server" && !seen(mut w).contains("made up") && w.s.typed[app.ITEM + 2].is_empty()
         app.screens_tests.write(mut w, "Private key or mnemonic", "not a real key 1")
         assert w.press("Save") == ""
         w.settle()
@@ -450,6 +450,41 @@ test "an edit keeps what we do not know and drops an old name; a network shows i
         }
         let j = w.s.entry("0c05") ?? { assert false; return }
         if w.s.open.contents.entries[j].item is .Some(it) { assert (app.wifi_text(it) ?? "") == "WIFI:T:WPA;S:Test net;P:made up\\; words;;" }
+        w.s.close()
+    }
+}
+
+test "a key of several lines, or longer than a secret block, is whole after an edit, in the form and on the clipboard" {
+    let b = bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = opened()?
+        let long = ""
+        for n in 0..60 { long.push("made up line $n, not a key at all\n") }
+        // A field of one line that no block can hold, as another program may have stored it.
+        let wide = std.text.repeat("w", 1500)
+        w.s.open.save_all([made("0c03", "secret", "Server", [("secret", long.clone()), ("passphrase", wide.clone())])], T0 + 6)?
+        w.s.fill()
+        w.send(.Open { id: "0c03" })
+        assert w.press("Copy private key or mnemonic") == ""
+        w.settle()
+        assert std.sync.Shared.with_mutex<app.device.Paper, bool>(b.paper, |mut p: app.device.Paper| -> bool { p.text == long && p.secret })
+        assert w.press("Edit") == "" && w.s.typed[app.ITEM + 1].text() == long
+        app.screens_tests.write(mut w, "Title", "Renamed")
+        assert w.press("Save") == ""
+        w.settle()
+        assert w.s.error == "" && has(seen(mut w), "AXHeading Renamed")
+        assert field_of(w.s, "0c03", "secret") == long && field_of(w.s, "0c03", "passphrase") == wide
+        // The next form has its blocks again.
+        w.send(.AddItem { kind: "card" })
+        for at in app.ITEM..app.TYPED { assert w.s.typed[at].cell.is_some() }
+        // What is typed in place of it is saved.
+        w.send(.Cancel)
+        assert w.press("Edit") == ""
+        app.screens_tests.write(mut w, "Passphrase", "another one")
+        assert w.press("Save") == ""
+        w.settle()
+        assert field_of(w.s, "0c03", "passphrase") == "another one" && field_of(w.s, "0c03", "secret") == long
         w.s.close()
     }
 }

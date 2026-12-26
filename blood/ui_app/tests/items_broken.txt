@@ -20,9 +20,11 @@ items: a field we do not know is shown in the clear~app/screens/items.blood~s/co
 items: the photos' ids are listed~app/screens/items.blood~s/"photos", "type"/"photo", "type"/~an item's page
 items: a date that is none is saved~app/work_items.blood~s/        if x != was { return false }//~an ID's dates
 items: a stored date that is none cannot stay~app/work_items.blood~s/if x != was { return false }/return false/~an ID's dates
-items: a stored key is in the form at once~app/work_items.blood~s/ { s.items.covered.push(ITEM + f) }/ { }/~a secret key
+items: a stored key is in the form at once~app/work_items.blood~s/ { s.items.covered.push(at) }/ { }/~a secret key
 items: the type is not kept~app/work_items.blood~s/    if !k.types.is_empty() { it.fields.insert.*//~a secret key
 items: a tab keeps the other kind's fields~app/work_items.blood~s/for i in ITEM..TYPED { s.typed\[i\].wipe() }//~a secret key
 items: an old name stays~app/work_items.blood~s/ else { "" }$/ else { it.title.clone() }/~an edit keeps
 items: a reader is told the network's code~app/screens/items.blood~s/text, s.t("Vulti code")/text, text/~an edit keeps
 items: the code is wider than a small window~app/screens/items.blood~s/let wide = s.wide(380.0)/let wide: f32 = 480.0/~an edit keeps
+items: a key goes through the secret block~app/work_items.blood~s/if at >= TYPED || !k.fields\[f\].multiline { continue }/if at < TYPED { continue }/~a key of several lines
+items: what did not fit is saved as it is~app/work_items.blood~s/if s.items.unread.contains(ITEM + f) .*$//~a key of several lines

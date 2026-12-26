@@ -50,6 +50,9 @@ pub enum Msg {
     NoDate { at: u64 }
     /// "Reveal to edit", of a key that was there when the form opened.
     ToEdit { at: u64 }
+    /// Reveal and Copy of a value of several lines.
+    ShowLines { key: str }
+    CopyLines { id: str, key: str }
 }
 
 /// Work beside the window, with copies alone. SECRET.
@@ -70,6 +73,7 @@ pub enum Do {
     Retire { id: str }
     Delete { id: str }
     OpenSite { id: str }
+    CopyLines { id: str, key: str }
 }
 
 /// What the explorer shows, as the core said it when something last changed.
@@ -104,12 +108,16 @@ pub struct State {
     kind_type: str = ""
     /// Fields of several lines whose secret was there when the form opened: hidden until asked for.
     covered: Vec<u64> = []
+    /// The toolkit's blocks of the fields that do without: of several lines.
+    lent: Vec<(u64, ui.SecretText)> = []
+    /// Fields whose stored value is not in the form whole: a save leaves them as stored.
+    unread: Vec<u64> = []
     /// The date field that is open.
     date: Option<u64> = .None
 }
 
 /// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.
-pub fn on(mut s: app.App, move msg: Msg, mut _c: ui.Cmds<app.Msg>) {
+pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
     if !s.open.there() { return }
     match move msg {
         .Files { on } => { s.items.files = on; s.fields[app.SEARCH].set(""); s.anew() }
@@ -124,7 +132,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut _c: ui.Cmds<app.Msg>) {
         .Go => app.items_go(mut s),
         .MoveTo { id, folder } => { s.close_form(); s.todo.push(.Items { work: .Place { id, folder } }) }
         .Page { page } => {
-            s.reveal = ""
+            s.hide()
             s.path.push(.Items { page })
         }
         .Retire { id } => s.todo.push(.Items { work: .Retire { id } }),
@@ -133,6 +141,13 @@ pub fn on(mut s: app.App, move msg: Msg, mut _c: ui.Cmds<app.Msg>) {
         .Date { at } => app.open_date(mut s, at),
         .Turn { at, part, up } => app.turn_date(mut s, at, part, up),
         .NoDate { at } => if app.date_field(s, at) { s.typed[at].wipe(); s.items.date = .None },
+        .ShowLines { key } => { let hide = s.reveal == key; s.hide(); if !hide { s.reveal = key } }
+        .CopyLines { id, key } => {
+            s.copied = "$id/$key"
+            s.copies += 1
+            c.after(std.time.Duration { ns: 2000000000 }, .CopiedOver { n: s.copies })
+            s.todo.push(.Items { work: .CopyLines { id, key } })
+        }
         .ToEdit { at } => s.items.covered.retain { x => x != at },
     }
 }
@@ -146,6 +161,14 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .Delete { id } => { s.open.delete(id, s.now)?; s.fill() }
         // STAND-IN: opening a link is the `system` session's; nothing opens until it is joined.
         .OpenSite { id: _ } => (),
+        // STAND-IN: the toolkit's guarded copy takes 1,024 bytes and drops line breaks, which
+        // breaks a key. Until it takes lines, such a value goes by the old service, as a secret.
+        .CopyLines { id, key } => {
+            let .Some(i) = s.entry(id) else { return }
+            let t = s.value(s.open.contents.entries[i], key)
+            defer std.text.zeroize(mut t)
+            app.device.Board.copy(t, true)
+        }
     }
 }
 
@@ -189,6 +212,8 @@ pub fn close_form(mut s: app.App) {
     s.items.taken = false
     s.items.kind_type = ""
     s.items.covered = []
+    s.items.unread = []
+    app.return_blocks(mut s)
     s.items.date = .None
 }
 
