@@ -184,3 +184,24 @@ strength of this message.
     exploit path, no attack recipe, no measurement of what could be
     recovered, nothing about the app. The coordinator told the owner that
     this departs from upstream's stated private channel.
+
+25. **Owner, 2026-12-26**, asked "Why can't we match their library so
+    there is no regression on features?", then: "Yes, go for parity and
+    allow the public relays". So:
+    - `blood/net` aims at feature parity with tailcat and iroh as the app
+      uses them, not at a subset: TLS to the relay, selective
+      acknowledgement and congestion control, direct paths, moving between
+      networks, iroh's relay, iroh's QUIC. Ported from the originals'
+      logic, each stage proven against the real peer before the next.
+      This replaces "iroh may stay Rust longest" in decision 22; a change
+      to the wire protocol remains the owner's.
+    - Test peers may connect to Tailscale's and iroh's PUBLIC relays, and
+      fetch the relay map the app itself downloads. Test keys only; never
+      a real vault, account, tailnet or credential; no load test and no
+      malformed traffic against a public server (those stay on loopback
+      against our own copy of the server); nothing about the app's
+      unreleased findings on the wire.
+    - Still nothing ships: the apps keep the Go and Rust libraries. The
+      speed bar (decision 13) holds for each stage.
+    - Direct paths need machines on two networks: the owner's Mac and a
+      cloud session, when the owner attaches it.
