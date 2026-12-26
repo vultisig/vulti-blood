@@ -133,3 +133,12 @@ in dev and release) and write the result beside row 4. New and real, from
 the same work: `Passkey::create`, `Passkey::register` (ARM) and
 `frost::commit` leave pieces of long-term keys; a second patch is being
 written, for the owner and a cryptographer.
+
+## Update, 13:05 UTC: the Rust stack patches
+
+`reports/crypto/rust-nonce-residue.md` sections 8 and 9 have the Mac
+commands. On a scratch worktree of vulti at 3f6bfc16 (never a branch that
+is pushed): apply `vulti-stack.patch`, then `vulti-stack-keys.patch`, and
+run `nonce_wipe` and `key_wipe` in dev and release, with and without the
+second patch; and `harness-nonce-residue/core` again (row 4). Offsets,
+lengths and yes or no only; never the bytes.
