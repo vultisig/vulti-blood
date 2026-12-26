@@ -180,6 +180,16 @@ anywhere.
     `reports/handoff/mac/ui/system.md`: `sysprobe check` must end
     "42 ok, 0 failed" (vulti-blood main at `37acea42` or later). This replaces entry 10; entries 11, 14 and 16 use
     this same commit.
+20. **Bonjour in Blood beside macOS's own responder** (early: it decides
+    whether the app's Bonjour is Blood or a Swift shim). Main at
+    `f73c8c6e` or later; text and what to report in
+    `reports/net/bonjour.md`, "For the Mac's queue":
+    `checks/net/bonjour/mac.sh <scratch folder>`, about 25 s; wants eight
+    lines `ok` and "all as expected". Own service type `_vbprobe._tcp`.
+    Do NOT change the firewall or any system setting for it (the text's
+    point 2 is withdrawn): report the state the firewall is in. If macOS
+    asks whether the terminal may use the local network, that is the
+    owner's to answer: "Needs the owner".
 
 ## Done
 
