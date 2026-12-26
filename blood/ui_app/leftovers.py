@@ -5,16 +5,21 @@
 
 Opens a copy of the walk's vault with its picture, looks at a login in every way (its page, Reveal, Copy, the form),
 and searches the whole process: once held open, to show that the search finds, and once after Lock. The script that works
-the app never has the password in it. Prints counts and places, never what lies there. Ends with 1 if the password is
+the app never has the password in it. Prints counts and places, never what lies there. Ends with 1 if a secret is
 still there after Lock."""
 import os, re, shutil, signal, subprocess, sys, tempfile, time
 from pathlib import Path
 
 app, base = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve() / "wrong"
 OPEN = "wait\tlocked\t8\npress\tUnlock\nwait\tkeyopen\t3\ndrop\tpicture.png\nwait\temergencyopen\t20\ntype\tVault name\tblood test one\npress\tOpen\nwait\tunlocked\t10\n"
-LOOK = "openentry\tamber.example\npress\tReveal\ntree\n%spress\tEdit\ntree\npress\tCancel\nnav\tback\n"
+LOOK = "openentry\tamber.example\npress\tReveal\ntree\n%spress\tEdit\ntree\npress\tCancel\nnav\tback\n" + (
+    "press\tTest Bank Visa •• 1111\npress\tReveal\ntree\npress\tEdit\ntree\npress\tCancel\nnav\tback\n"
+    "press\tServer\npress\tReveal\ntree\npress\tEdit\npress\tReveal to edit\ntree\npress\tCancel\nnav\tback\n"
+    "press\tFiles\npress\tquiet-ledger\npress\tOpen\nsleep\t1\ntree\nnav\tback\npress\tPasswords\n")
 # Written so that neither this file nor the search has them in one piece.
-FIND = {"password": "Test-1!" + "amber lamp", "password, 8 bytes of it": "1!am" + "ber ", "notes": "first " + "note é ✓", "username": "ada@" + "mail.example"}
+FIND = {"password": "Test-1!" + "amber lamp", "password, 8 bytes of it": "1!am" + "ber ", "notes": "first " + "note é ✓", "username": "ada@" + "mail.example",
+        "card number": "41111111" + "11111111", "key's passphrase": "plum-gate" + "-lantern 9",
+        "key": "made up key " + "of no use", "one-time code's secret": "JBSWY3DPEHPK3PXP" + "JBSWY3DPEHPK3PXP", "its bytes": "Hello!\xde\xad\xbe\xef" + "Hello!", "file name": "quiet-" + "ledger.txt", "file": "nobody reads " + "this line"}
 
 def places(pid):
     out = {k: [] for k in FIND}
@@ -26,7 +31,7 @@ def places(pid):
             try: mem.seek(a); d = mem.read(b - a)
             except OSError: continue
             for k, v in FIND.items():
-                w, at = v.encode(), d.find(v.encode())
+                w = v.encode("latin-1" if k == "its bytes" else "utf-8"); at = d.find(w)
                 while at >= 0:
                     out[k].append((m[4] or "mapped", a + at)); at = d.find(w, at + 1)
     return out
@@ -46,24 +51,32 @@ def run(name, script):
     return found
 
 def well(name, out):
+    if os.environ.get("LEFTOVERS_LOG"): print(out.decode(errors="replace"))
     bad = [l for l in out.decode(errors="replace").splitlines() if l.startswith("FAIL")]
     if bad or b"\nok   end" not in out: sys.exit(f"{name}: did not go as written: " + "; ".join(bad))
 
 # The login is made by a run of its own, whose script has the password in it.
 room = tempfile.TemporaryDirectory(prefix="leftovers"); made = Path(room.name) / "made"
 shutil.copytree(base, made); (made / "held").unlink(missing_ok=True)
+(made / "open/any").mkdir(parents=True); (made / "open/any" / FIND["file name"]).write_text(FIND["file"] + "\n")
 first = Path(room.name) / "first.txt"
-first.write_text(OPEN + f"nav\tadd\ntype\t#0\twww.amber.example\ntype\t#1\t{FIND['username']}\ntype\t#2\t{FIND['password']}\ntype\t#3\t{FIND['notes']}\npress\tSave\nwaitentries\t1\t8\nend\n")
+first.write_text(OPEN + f"nav\tadd\ntype\t#0\twww.amber.example\ntype\t#1\t{FIND['username']}\ntype\t#2\t{FIND['password']}\ntype\t#3\t{FIND['notes']}\npress\tSave\nwaitentries\t1\t8\n"
+    + f"openentry\tamber.example\npress\tEdit\npress\tEnter setup key\ntype\t#0\t{FIND['one-time code' + chr(39) + 's secret']}\npress\tAdd\npress\tSave\nnav\tback\n"
+    + f"nav\titem:card\ntype\t#0\tTest Bank\ntype\t#2\t{FIND['card number']}\npress\tSave\nnav\tback\n"
+    + f"nav\titem:secret\ntype\tTitle\tServer\ntree\ntype\tPassphrase\t{FIND['key' + chr(39) + 's passphrase']}\ntype\tPrivate key or mnemonic\t{FIND['key']}\npress\tSave\nnav\tback\n"
+    + "press\tFiles\ntree\npress\tAdd\ntree\npress\tFile\ntree\npress\tSave\nwaitentries\t4\t8\ntree\nend\n")
 well("the login", subprocess.run([app, "walk", made, first], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout)
 
 VERBOSE = len(sys.argv) > 3
 COPY = "press\tCopy password\n"
-missed = [k for k, v in run("open", OPEN + LOOK % COPY + "hold\t4\nend\n").items() if not v]
+missed = [k for k, v in run("open", OPEN + LOOK % COPY + "press\tFiles\npress\tquiet-ledger\nsleep\t1\nhold\t4\nend\n").items() if not v and k != "its bytes"]  # decoded for each code, and never kept
 if missed: sys.exit("the search does not find what is there: " + ", ".join(missed))
 bad = 0
 for name, what in [("locked, only opened", ""), ("locked, page, Reveal, form", LOOK % ""), ("locked, and copied", LOOK % COPY)]:
     f = run(name, OPEN + what + "press\tLock\nwait\tlocked\t5\nhold\t4\nend\n")
     for k, v in f.items() if VERBOSE else []:
         for where, at in v: print(f"    {k}: {where} {at:x}")
-    if f["password"] or f["password, 8 bytes of it"]: bad = 1
+    # What was only shown as text, like a site or a file's name, lies in the toolkit's buffers still (secure's part).
+    left = [k for k in f if f[k] and k not in ("notes", "username", "file name")]
+    if left: bad = 1; print("  STILL THERE: " + ", ".join(left))
 sys.exit(bad)
