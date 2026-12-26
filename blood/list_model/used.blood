@@ -1,0 +1,57 @@
+// The record of what was opened on this device, which the apps keep themselves
+// (the core has no part in it): a port of `noting`, `mergeRecent` and
+// `byRecent` of ListModel.kt and EntryList.swift.
+namespace list_model.used
+
+/// Opened entries kept per vault on this device.
+pub const RECENT_KEPT: u64 = 20
+
+/// The one used later first, one never used last.
+fn by_use(used: std.Map<str, u64>, a: str, b: str) -> std.Ordering {
+    match used.lookup_str(a) {
+        .Some(x) => if used.lookup_str(b) is .Some(y) { y.cmp(x) } else { .Less },
+        .None => if used.contains_str(b) { .Greater } else { .Equal },
+    }
+}
+
+/// The places of `ids`, the most recently used first, the rest in their order.
+pub fn by_recent(ids: [str], used: std.Map<str, u64>) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for i in 0..ids.len() { out.push(i) }
+    out.sort_by(|x, y| by_use(used, ids[x], ids[y]))
+    out
+}
+
+/// `used` with `id` opened at `at`: the newest RECENT_KEPT.
+pub fn noting(used: std.Map<str, u64>, id: str, at: u64) -> std.Map<str, u64> {
+    let m = used.clone()
+    m.insert(id.clone(), at)
+    newest(move m)
+}
+
+/// Both, the later time of an id kept: the newest RECENT_KEPT.
+pub fn merge_recent(a: std.Map<str, u64>, b: std.Map<str, u64>) -> std.Map<str, u64> {
+    let m = a.clone()
+    let ids = b.keys_view()
+    let times = b.values_view()
+    for i in 0..ids.len() {
+        let had = m.lookup_str(ids[i])
+        if had is .Some(t) && t >= times[i] { continue }
+        m.insert(ids[i].clone(), times[i])
+    }
+    newest(move m)
+}
+
+fn newest(move m: std.Map<str, u64>) -> std.Map<str, u64> {
+    if m.len() <= RECENT_KEPT { return m }
+    let ids = m.keys()
+    ids.sort_by(|a, b| {
+        let o = by_use(m, a, b)
+        if o == .Equal { list_model.text.cmp(a, b) } else { o }
+    })
+    let out: std.Map<str, u64> = std.Map.new()
+    for i in 0..RECENT_KEPT {
+        if m.lookup_str(ids[i]) is .Some(t) { out.insert(ids[i].clone(), t) }
+    }
+    out
+}

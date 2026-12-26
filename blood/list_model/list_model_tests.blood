@@ -1,50 +1,46 @@
 // The apps' own tests of the list, those that ask the model something:
 // K is android/engine-test/Units.kt (listTests) or desktop's
 // LongListTest.kt, S is apple/Harness/ListTest.swift or LongListTest.swift.
-// Then the rule's own points (DIFFERENCES.md). Left out: dates as text,
-// new and edited entries, passkeys, and what is not the list.
+// Then points of the core's rule (crates/vulti-core/src/list_model.rs).
 namespace list_model
 
-fn login(id: str, host: str, root: str, username: str) -> Entry {
-    let e = Entry { id: id.clone(), host: host.clone(), username: username.clone(), password: true, created: 1, updated: 1 }
-    e.named(root)
-    e
+fn login(id: str, host: str, root: str, username: str) -> Row {
+    let its: Option<str> = if root.is_empty() { .None } else { .Some(root.clone()) }
+    Row { id: id.clone(), host: host.clone(), root: its, username: username.clone(), has_password: true, created: 1, updated: 1 }
 }
 
 /// A site that is its own root domain.
-fn at(id: str, host: str, username: str) -> Entry { login(id, host, host, username) }
+fn at(id: str, host: str, username: str) -> Row { login(id, host, host, username) }
 
-fn dated(id: str, host: str, username: str, created: u64, updated: u64) -> Entry {
+fn dated(id: str, host: str, username: str, created: u64, updated: u64) -> Row {
     let e = at(id, host, username)
     e.created = created
     e.updated = updated
     e
 }
 
-fn file(id: str, label: str, name: str) -> Entry {
-    let e = Entry { id: id.clone(), created: 1, updated: 1, file: .Some(File { label: label.clone(), name: name.clone(), folder: "" }) }
-    e.named("")
-    e
+fn file(id: str, label: str, name: str) -> Row {
+    Row { id: id.clone(), created: 1, updated: 1, file: .Some(File { label: label.clone(), name: name.clone(), folder: "" }) }
 }
 
-fn item(id: str, kind: str, title: str) -> Entry {
-    let i = Item { kind: kind.clone(), group: kind.clone(), title: title.clone(), shown: title.clone(), folder: "", search: list_model.text.key(title) }
-    let e = Entry { id: id.clone(), created: 1, updated: 1, item: .Some(i) }
-    e.named("")
-    e
+fn item(id: str, kind: str, title: str) -> Row {
+    let i = Item { group: kind.clone(), note: kind == "note", title: title.clone(), shown: title.clone(), word: false, folder: "", text: title.clone(), notes: "" }
+    Row { id: id.clone(), created: 1, updated: 1, item: .Some(i) }
 }
 
-fn labelled(id: str, host: str, label: str) -> Entry {
+fn labelled(id: str, host: str, label: str) -> Row {
     let e = at(id, host, "me")
     e.label = label.clone()
     e
 }
 
-fn asks(query: str, sort: u8, filter: u8) -> Ask {
-    Ask { query: query.clone(), sort, filter, factor: Factor { way: ANY, key: "", shown: "" }, only: .None }
+fn asks(query: str, sort: u8, kind: u8) -> Ask {
+    Ask { query: query.clone(), sort, kind, factor: .None, pill: NO_PILL, used: [] }
 }
 
-fn ids(v: [Entry], rows: [u64]) -> str {
+fn shown(v: [Row], a: Ask) -> View { view(v, [], a, .None) }
+
+fn ids(v: [Row], rows: [u64]) -> str {
     let out = ""
     for i in rows {
         if !out.is_empty() { out.push(" ") }
@@ -53,61 +49,67 @@ fn ids(v: [Entry], rows: [u64]) -> str {
     out
 }
 
-fn list(v: [Entry], query: str, sort: u8, filter: u8) -> str { ids(v, visible(v, asks(query, sort, filter))) }
+fn list(v: [Row], query: str, sort: u8, kind: u8) -> str { ids(v, shown(v, asks(query, sort, kind)).rows) }
 
-fn within(v: [Entry], query: str, sort: u8, filter: u8, only: [str]) -> str {
-    let a = asks(query, sort, filter)
-    let set: std.Set<str> = std.Set.new()
-    for i in 0..only.len() { set.insert(only[i].clone()) }
-    a.only = .Some(set)
-    ids(v, visible(v, a))
+fn within(v: [Row], query: str, sort: u8, kind: u8, only: [str]) -> str {
+    ids(v, view(v, [], asks(query, sort, kind), .Some(pick(v, only))).rows)
 }
 
-fn by_way(v: [Entry], way: u8, key: str) -> str {
+fn by_way(v: [Row], move way: Factor) -> str {
     let a = asks("", NAME, CODES)
-    a.factor = Factor { way, key: key.clone(), shown: "" }
-    ids(v, visible(v, a))
+    a.factor = .Some(move way)
+    ids(v, shown(v, a).rows)
 }
 
-/// "heading: ids | heading: ids"
-fn grouped(v: [Entry], sort: u8) -> str {
-    let rows = visible(v, asks("", sort, ALL))
-    let groups = if sort == LABEL { label_groups(v, rows) } else { username_groups(v, rows) }
+/// "name: ids | name: ids"
+fn grouped(v: [Row], sort: u8) -> str {
+    let s = shown(v, asks("", sort, ALL))
     let out = ""
-    for g in groups {
+    let from: u64 = 0
+    for g in s.groups {
         if !out.is_empty() { out.push(" | ") }
-        out.push("${g.heading}: ${ids(v, g.rows)}")
+        out.push("${g.name}: ${ids(v, s.rows.view_of()[from..from + g.count])}")
+        from += g.count
     }
     out
 }
 
 /// "A one id [site: ids] | B ..."
-fn long(v: [Entry]) -> str {
+fn long(v: [Row]) -> str {
+    let l = shown(v, asks("", NAME, ALL))
     let out = ""
-    for s in sections(v, visible(v, asks("", NAME, ALL))) {
+    let at: u64 = 0
+    for s in l.sections {
         if !out.is_empty() { out.push(" | ") }
         out.push_byte(s.letter & 127)
-        for r in s.rows {
-            match r {
-                .One { row } => { out.push(" ${v[row].id}") },
-                .Site { host, rows } => { out.push(" [${host}: ${ids(v, rows)}]") },
+        for line in at..at + s.lines {
+            let one = true
+            for w in l.sites {
+                if w.line == line {
+                    out.push(" [${w.shown}: ${ids(v, w.logins)}]")
+                    one = false
+                }
             }
+            if one { out.push(" ${v[l.lines[line]].id}") }
         }
+        at += s.lines
     }
     out
 }
 
-fn used(pairs: [(str, u64)]) -> std.Map<str, u64> {
-    let out: std.Map<str, u64> = std.Map.new()
-    for i in 0..pairs.len() { out.insert(pairs[i].0.clone(), pairs[i].1) }
+fn opened(pairs: [(str, u64)]) -> Vec<Used> {
+    let out: Vec<Used> = []
+    for i in 0..pairs.len() { out.push(Used { id: pairs[i].0.clone(), at: pairs[i].1 }) }
     out
 }
 
-fn four() -> Vec<Entry> {
+fn page(v: [Row], host: str, root: Option<str>, used: Vec<Used>) -> str { ids(v, site(v, host, root, used)) }
+
+fn four() -> Vec<Row> {
     [dated("1", "b.com", "zed", 30, 50), dated("2", "A.com", "amy", 20, 60), dated("3", "c.org", "bob", 10, 40), dated("4", "b.com", "al", 40, 45)]
 }
 
-fn with_files() -> Vec<Entry> {
+fn with_files() -> Vec<Row> {
     let v = four()
     let pass = file("f1", "Passport", "scan-2031.PDF")
     pass.created = 25
@@ -127,18 +129,15 @@ test "K sorts and searches logins" {
     assert list(e, "", CHANGED, ALL) == "2 1 4 3"
     assert list(e, "B", NAME, ALL) == "4 1 3"
     assert list(e, "  zz ", NAME, ALL) == ""
-    assert !has_filter(e)
+    assert !filters(e)
 }
 
 test "S sorts and searches logins" {
-    let e: Vec<Entry> = [dated("1", "b.com", "zed", 10, 50), dated("2", "A.com", "amy", 30, 20), dated("3", "c.org", "bob", 20, 40)]
+    let e: Vec<Row> = [dated("1", "b.com", "zed", 10, 50), dated("2", "A.com", "amy", 30, 20), dated("3", "c.org", "bob", 20, 40)]
     assert list(e, "", NAME, ALL) == "2 1 3"
     assert list(e, "", NEWEST, ALL) == "2 3 1"
     assert list(e, "", CHANGED, ALL) == "1 3 2"
     assert list(e, "bo", NAME, ALL) == "3"
-    // The Swift test finds a login by its notes here; the rule does not (3).
-    e[1].notes = "gym"
-    assert list(e, " GYM", NAME, ALL) == ""
 }
 
 test "K files in the list" {
@@ -152,7 +151,7 @@ test "K files in the list" {
     assert list(m, "PASS", NAME, ALL) == "f1"
     assert list(m, "a.com", NAME, ALL) == "2"
     assert list(m, "tax", NAME, PASSWORDS) == ""
-    assert has_filter(m)
+    assert filters(m)
 }
 
 test "K the 2FA filter" {
@@ -161,14 +160,14 @@ test "K the 2FA filter" {
     both.totp = true
     let alone = at("c2", "auth.example", "")
     alone.totp = true
-    alone.password = false
+    alone.has_password = false
     m.push(move both)
     m.push(move alone)
     assert list(m, "", NAME, CODES) == "c2 c1"
     assert list(m, "", NAME, PASSWORDS) == "2 4 1 3 c1"
-    let one: Vec<Entry> = [at("c", "x.example", "")]
+    let one: Vec<Row> = [at("c", "x.example", "")]
     one[0].totp = true
-    assert has_filter(one)
+    assert filters(one)
 }
 
 test "K the decoy pill" {
@@ -184,35 +183,14 @@ test "K the decoy pill" {
     assert list(m, "", NAME, ALL) == "2 f2 4 3 f1"
 }
 
-test "K S file lines" {
-    assert file_kind("scan-2031.PDF") == "PDF"
-    assert file_kind("tax.txt") == "TXT"
-    assert file_kind("README") == "FILE"
-    assert file_kind(".bashrc") == "FILE"
-    assert file_kind("a.") == "FILE"
-    assert file_kind("a.tar.gz") == "GZ"
-    assert file_size(1234567) == "1.2 MB"
-    assert file_size(1200000) == "1.2 MB"
-    assert file_size(512) == "512 B"
-    assert file_size(340400) == "340 KB"
-    assert file_size(999) == "999 B"
-    assert file_size(1000) == "1 KB"
-    assert file_size(1499) == "1 KB"
-    assert file_size(1500) == "2 KB"
-    assert file_size(16777216) == "16.8 MB"
-    assert file_size(999499) == "999 KB"
-    assert file_size(999500) == "1.0 MB"
-    assert file_size(18446744073709551615) == "18446744073709.6 MB"
-}
-
 test "K S sort Username" {
-    let v: Vec<Entry> = [at("ua", "z.com", "Me@Mail.example"), at("un", "b.com", ""), at("uc", "c.com", "0400 111 222"), at("ub", "a.com", " me@mail.example")]
+    let v: Vec<Row> = [at("ua", "z.com", "Me@Mail.example"), at("un", "b.com", ""), at("uc", "c.com", "0400 111 222"), at("ub", "a.com", " me@mail.example")]
     assert list(v, "", USERNAME, ALL) == "uc ub ua un"
     assert grouped(v, USERNAME) == "0400 111 222: uc | me@mail.example: ub ua | : un"
 }
 
 test "K sort Label" {
-    let v: Vec<Entry> = [
+    let v: Vec<Row> = [
         labelled("b", "bank.com", "finance"), labelled("j", "jira.com", "work"), labelled("s", "shop.com", ""),
         file("f1", "Passport", "scan.pdf"), labelled("o", "odd.com", "Someday"), labelled("m", "misc.com", "other"),
         labelled("x", "amex.com", "finance"), labelled("o2", "odd2.com", "someday"), labelled("t", "air.com", "travel"),
@@ -220,17 +198,17 @@ test "K sort Label" {
     ]
     assert grouped(v, LABEL) == "finance: x b | work: j | travel: t | Boat: bo | Someday: o o2 | other: m | : f1 s"
     assert list(v, "jira", LABEL, ALL) == "j"
-    let none: [Entry; 0] = []
+    let none: [Row; 0] = []
     assert grouped(none, LABEL) == ""
 }
 
 test "S sort Label" {
-    let v: Vec<Entry> = [labelled("o", "a.com", "other"), labelled("p1", "b.com", "Pets"), labelled("b", "d.com", "Boat"), labelled("p2", "c.org", "pets")]
+    let v: Vec<Row> = [labelled("o", "a.com", "other"), labelled("p1", "b.com", "Pets"), labelled("b", "d.com", "Boat"), labelled("p2", "c.org", "pets")]
     assert grouped(v, LABEL) == "Boat: b | Pets: p1 p2 | other: o"
 }
 
 test "S 2FA by kind" {
-    let v: Vec<Entry> = []
+    let v: Vec<Row> = []
     for i in 1..7 { v.push(at("$i", "s$i.com", "u")) }
     v[0].totp = true
     v[1].second = .Some(Second { method: "sms", detail: "+1 555 0100" })
@@ -238,13 +216,16 @@ test "S 2FA by kind" {
     v[3].second = .Some(Second { method: "email", detail: " Me@Mail.example" })
     v[4].second = .Some(Second { method: "app", detail: "Authy" })
     let ways = ""
-    for f in factors(v) { ways.push("${f.way}/${f.key}/${f.shown} ") }
-    assert ways == "1// 2/me@mail.example/me@mail.example 3/15550100/+1 555 0100 4// 5// "
-    assert by_way(v, VULTI, "") == "1"
-    assert by_way(v, EMAIL, "me@mail.example") == "4"
-    assert by_way(v, NUMBER, "15550100") == "2 3"
-    assert by_way(v, OTHER, "") == "5"
-    assert by_way(v, NO_2FA, "") == "6"
+    for w in factors(v, .None) {
+        let way = match w.factor { .Vulti => "vulti", .Email(a) => "to $a", .Number(n) => "no $n", .Other => "other", .NoFactor => "none" }
+        ways.push("$way/${w.shown}/${w.count} ")
+    }
+    assert ways == "vulti//1 to me@mail.example/me@mail.example/1 no 15550100/+1 555 0100/2 other//1 none//1 "
+    assert by_way(v, .Vulti) == "1"
+    assert by_way(v, .Email("me@mail.example")) == "4"
+    assert by_way(v, .Number("15550100")) == "2 3"
+    assert by_way(v, .Other) == "5"
+    assert by_way(v, .NoFactor) == "6"
     assert list(v, "", NAME, CODES) == "1 2 3 4 5"
     assert list(v, "555-0100", NAME, ALL) == "2 3"
     assert list(v, "me@mail", NAME, ALL) == "4"
@@ -253,46 +234,35 @@ test "S 2FA by kind" {
 }
 
 test "K S retired logins only under sort Retired" {
-    let v: Vec<Entry> = [at("a", "bank.com", "amy"), at("b", "bank.com", "bob"), at("c", "shop.com", "cy")]
+    let v: Vec<Row> = [at("a", "bank.com", "amy"), at("b", "bank.com", "bob"), at("c", "shop.com", "cy")]
     v[1].retired = 100
     v[2].retired = 50
     for s in NAME..RETIRED { assert list(v, "", s, ALL) == "a" }
     for f in PASSWORDS..ALL + 1 { assert !list(v, "", NAME, f).contains("b") }
     assert list(v, "", RETIRED, ALL) == "b c"
     assert list(v, "cy", RETIRED, CARDS) == "c"
-    assert ids(v, site_logins(v, "bank.com", "bank.com", used([]))) == "a"
+    assert page(v, "bank.com", .Some("bank.com"), []) == "a"
     assert long(v) == "B a"
-    assert shown_sorts(v.view_of()[0..1], NAME).len() == 5
-    assert shown_sorts(v, NAME).len() == 6
-    assert shown_sorts(v.view_of()[0..1], RETIRED).len() == 6
-    assert !has_filter(v)
-}
-
-test "the filters offered" {
-    let v = with_files()
-    assert shown_filters(v, ALL) == [PASSWORDS, FILES, CODES, ALL]
-    v.push(item("i", "wifi", "Home"))
-    assert shown_filters(v, CARDS) == [PASSWORDS, FILES, CODES, CARDS, 5, ALL]
-    assert list(v, "", NAME, 5) == "i"
+    assert shown(v, asks("", NAME, ALL)).retired
+    assert !filters(v)
 }
 
 test "K S a www. site is listed without it" {
-    let v: Vec<Entry> = [login("w", "www.bank.com", "bank.com", "amy"), at("b", "bank.com", "bob"), at("z", "zoo.com", "")]
-    assert v[0].title == "bank.com"
+    let v: Vec<Row> = [login("w", "www.bank.com", "bank.com", "amy"), at("b", "bank.com", "bob"), at("z", "zoo.com", "")]
     assert long(v) == "B [bank.com: w b] | Z z"
-    assert shown_site("www.com", "") == "www.com"
-    assert shown_site("WWW.my router.x", "") == "my router.x"
-    assert shown_site("www", "") == "www"
-    assert shown_site("localhost", "") == "localhost"
+    assert shown_site("www.com", .None) == "www.com"
+    assert shown_site("WWW.my router.x", .None) == "my router.x"
+    assert shown_site("www", .None) == "www"
+    assert shown_site("localhost", .None) == "localhost"
 }
 
 test "K S a subdomain is listed under its root domain" {
-    let v: Vec<Entry> = [
+    let v: Vec<Row> = [
         login("beta", "beta.foreflight.com", "foreflight.com", "amy"), at("root", "foreflight.com", "bob"),
         login("uk", "login.bbc.co.uk", "bbc.co.uk", "cy"),
     ]
     assert long(v) == "B uk | F [foreflight.com: beta root]"
-    assert ids(v, site_logins(v, "beta.foreflight.com", "foreflight.com", used([]))) == "beta root"
+    assert page(v, "beta.foreflight.com", .Some("foreflight.com"), []) == "beta root"
     assert list(v, "foreflight", NAME, ALL) == "beta root"
     assert list(v, "foreflight.com", NAME, ALL) == "beta root"
     assert list(v, "beta", NAME, ALL) == ""
@@ -302,16 +272,21 @@ test "K S a subdomain is listed under its root domain" {
 }
 
 test "an address is searched whole" {
-    let v: Vec<Entry> = [login("a", "192.168.1.1", "", ""), login("b", "[::1]", "", ""), login("h", ".hidden", "", "")]
+    let v: Vec<Row> = [login("a", "192.168.1.1", "", ""), login("b", "[::1]", "", ""), login("h", ".hidden", "", "")]
     assert list(v, "168", NAME, ALL) == "a"
     assert list(v, "::1", NAME, ALL) == "b"
-    assert list(v, "hidden", NAME, ALL) == ""
+    // The first label that is not empty.
+    assert list(v, "hidden", NAME, ALL) == "h" && list(v, ".hid", NAME, ALL) == "h"
 }
+
+fn filters(v: [Row]) -> bool { shown(v, asks("", NAME, ALL)).filter }
 
 test "K S letters fold accents, case and width" {
     assert list_model.text.letter("école.example") == 'E'
     assert list_model.text.letter("Émile") == 'E'
     assert list_model.text.letter("  apple") == 'A'
+    // The spaces that do not count are any, a line break and the invisible too.
+    assert list_model.text.letter("\napple") == 'A' && list_model.text.letter("\u{feff}\u{85}apple") == 'A'
     assert list_model.text.letter("Ａ") == 'A'
     assert list_model.text.letter("ｚ") == 'Z'
     assert list_model.text.letter("zoo") == 'Z'
@@ -324,99 +299,30 @@ test "K S letters fold accents, case and width" {
 }
 
 test "K S sections: # first, then A to Z, a site's logins one row" {
-    let v: Vec<Entry> = [
+    let v: Vec<Row> = [
         at("a1", "apple.com", "zoe"), at("a2", "Apple.com", "amy"), at("b", "bank.com", "me"), at("n", "9gag.com", "x"),
         at("e", "éclair.fr", "y"), file("f", "bank.com", "a.pdf"), item("i", "note", "#notes"),
     ]
     assert long(v) == "# i n | A [Apple.com: a2 a1] | B f b | E e"
-    assert row_count(sections(v, visible(v, asks("", NAME, ALL)))) == 6
 }
 
 test "K one row per site for two or more logins" {
-    let v: Vec<Entry> = [
+    let v: Vec<Row> = [
         at("b", "mail.example", "zed"), at("a", "Mail.example", "amy"), at("c", "mail.example", "Bob"), at("d", "shop.example", "one"),
         file("f1", "mail.example", "x.pdf"), file("f2", "mail.example", "y.pdf"), item("i1", "note", "Shop.example"),
     ]
     assert long(v) == "M f1 f2 [Mail.example: a c b] | S i1 d"
-    assert ids(v, site_logins(v, "MAIL.example", "", used([]))) == "a c b"
-    assert ids(v, site_logins(v, "mail.example", "mail.example", used([("c", 10), ("b", 20), ("d", 30)]))) == "b c a"
+    assert page(v, "MAIL.example", .None, []) == "a c b"
+    assert page(v, "mail.example", .Some("mail.example"), opened([("c", 10), ("b", 20), ("d", 30)])) == "b c a"
 }
 
 test "S name order: title, then username, then id, all without case" {
-    let v: Vec<Entry> = [at("t2", "Same.com", "bob"), at("t1", "same.com", "bob"), at("t3", "same.com", "Amy")]
+    let v: Vec<Row> = [at("t2", "Same.com", "bob"), at("t1", "same.com", "bob"), at("t3", "same.com", "Amy")]
     assert list(v, "", NAME, ALL) == "t3 t1 t2"
 }
 
-test "K S used first" {
-    let v: Vec<Entry> = [at("a", "x.example", ""), at("b", "x.example", ""), at("c", "y.example", ""), at("d", "x.example", "")]
-    assert ids(v, by_recent(v, used([("b", 5), ("d", 9)]))) == "d b a c"
-    assert ids(v, by_recent(v, used([]))) == "a b c d"
-    let rows: Vec<u64> = [0, 1, 2, 3]
-    let r = recent(v, rows, used([("d", 10), ("b", 20), ("gone", 30)]))
-    assert ids(v, r) == "b d"
-    assert ids(v, recent_first(rows, r)) == "b d a c"
-}
-
-test "K S Recent, newest first, at most five; twenty kept" {
-    let v: Vec<Entry> = []
-    let rows: Vec<u64> = []
-    let u = used([("gone", 1000)])
-    for i in 1..9 {
-        rows.push(v.len())
-        v.push(at("e$i", "site$i.example", ""))
-        u.insert("e$i", i * 10)
-    }
-    assert ids(v, recent(v, rows, u)) == "e8 e7 e6 e5 e4"
-    let two: Vec<u64> = [0, 1]
-    assert ids(v, recent(v, two, u)) == "e2 e1"
-
-    let kept = used([])
-    for i in 1..26 { kept = noting(kept, "e$i", i) }
-    assert kept.len() == RECENT_KEPT
-    assert !kept.contains_str("e5")
-    assert kept.contains_str("e6") && kept.contains_str("e25")
-    kept = noting(kept, "e6", 100)
-    assert kept.len() == RECENT_KEPT
-    assert kept.lookup_str("e6") == .Some(100)
-    let both = merge_recent(used([("a", 5), ("b", 1)]), used([("a", 3), ("b", 2)]))
-    assert both.lookup_str("a") == .Some(5) && both.lookup_str("b") == .Some(2)
-}
-
-test "K the long list only with Name, no search, the whole vault" {
-    assert is_long_list(asks("", NAME, ALL))
-    assert is_long_list(asks("  ", NAME, ALL))
-    assert !is_long_list(asks("", NEWEST, ALL))
-    assert !is_long_list(asks("", CHANGED, ALL))
-    assert !is_long_list(asks("mail", NAME, ALL))
-    let a = asks("", NAME, ALL)
-    a.only = .Some(std.Set.new())
-    assert !is_long_list(a)
-}
-
-test "the rule: keys" {
-    assert list_model.text.key("ÉCOLE Ω ΟΔΟΣ οδος") == "école ω οδοσ οδοσ"
-    assert list_model.text.key("İ") == "i\u{307}"
-    assert list_model.text.key("ẞ ı ſ") == "ß ı ſ"
-    assert list_model.text.trim("\u{a0}\n x y \u{2003}") == "x y"
-    assert list_model.text.trim(" \t ") == ""
-    assert list_model.text.trim("\u{feff}\u{200b}x\u{1c}\n") == "x"
-    assert list_model.text.trim_blank("\u{200b} x\n") == "x\n"
-    // Sites: the scripts a name is told apart by; a typed final sigma stays.
-    assert list_model.text.site_key("BÜCHER.de ΟΔΟΣ οδος Ａ İ \u{10A0}") == "bücher.de οδοσ οδος ａ i\u{307} \u{10A0}"
-    // The core's labels: a final sigma, by the letters around it.
-    assert list_model.text.label_key("ΟΔΟΣ Σ ΑΣ.Β ΑΣ. A\u{301}Σ") == "οδος σ ασ.β ας. a\u{301}ς"
-    assert list_model.text.digits("٠4½१") == "٠4१"
-}
-
-test "K S a file's type in full capitals, its size with the language's mark" {
-    assert file_kind("a.straße") == "STRASSE"
-    assert file_kind("a.ﬃ") == "FFI"
-    assert file_size(1234567) == "1.2 MB"
-    assert file_size_with(1234567, ",") == "1,2 MB"
-}
-
 test "the rule: no label is lost, none joined that the menu keeps apart" {
-    let v: Vec<Entry> = [
+    let v: Vec<Row> = [
         labelled("a", "a.com", "İx"), labelled("b", "b.com", "i\u{307}x"), labelled("c", "c.com", "ΟΔΟΣ"), labelled("d", "d.com", "οδος"),
         labelled("e", "e.com", "ı"), labelled("f", "f.com", "i"), labelled("g", "g.com", "Finance"),
     ]
@@ -424,6 +330,95 @@ test "the rule: no label is lost, none joined that the menu keeps apart" {
 }
 
 test "the rule: order by UTF-16 unit" {
-    let v: Vec<Entry> = [at("1", "x.com", "😀"), at("2", "x.com", "Ａ"), at("3", "x.com", "é"), at("4", "x.com", "z"), at("5", "x.com", "e\u{301}")]
+    let v: Vec<Row> = [at("1", "x.com", "😀"), at("2", "x.com", "Ａ"), at("3", "x.com", "é"), at("4", "x.com", "z"), at("5", "x.com", "e\u{301}")]
     assert list(v, "", NAME, ALL) == "5 4 3 1 2"
+}
+
+test "Recent, the last one first, at most five, of the rows shown" {
+    let v: Vec<Row> = []
+    let a = asks("", NEWEST, ALL)
+    a.used.push(Used { id: "gone", at: 1000 })
+    for i in 1..9 {
+        v.push(at("e$i", "site$i.example", ""))
+        a.used.push(Used { id: "e$i", at: i * 10 })
+    }
+    assert ids(v, shown(v, a).recent) == "e8 e7 e6 e5 e4"
+    a.query = "site2"
+    assert ids(v, shown(v, a).recent) == "e2"
+    // Sort Retired has none on the Passwords side.
+    v[1].retired = 5
+    a.sort = RETIRED
+    assert ids(v, shown(v, a).recent) == "e2"
+    a.pill = PILL_ALL
+    assert shown(v, a).recent.is_empty() && ids(v, shown(v, a).rows) == "e2"
+}
+
+test "the long list only with Name, no search, the whole vault" {
+    let v = four()
+    assert shown(v, asks("", NAME, ALL)).long && shown(v, asks(" \u{200b}", NAME, ALL)).long
+    assert !shown(v, asks("", NEWEST, ALL)).long && !shown(v, asks("mail", NAME, ALL)).long
+    assert !view(v, [], asks("", NAME, ALL), .Some([])).long
+}
+
+test "a segment: files and notes are on the other side" {
+    let v = with_files()
+    v.push(item("n", "note", "Bank note"))
+    v.push(item("w", "wifi", "Home"))
+    let a = asks("", NAME, FILES)
+    a.pill = PILL_ALL
+    let s = shown(v, a)
+    // Nothing of that kind is here: everything is shown.
+    assert s.kind == ALL && ids(v, s.rows) == "2 4 1 3 w"
+    assert s.counts == [4, 0, 0, 0, 0, 1, 0, 0, 5] && s.held == [true, false, false, false, false, true, false, false, true]
+    // A search finds notes, and does not count them.
+    a.query = "bank"
+    s = shown(v, a)
+    assert ids(v, s.rows) == "n" && s.counts[8] == 5 && s.held[6]
+    // What is shared is listed whatever it is.
+    a = asks("", NAME, ALL)
+    a.pill = PILL_SHARED
+    assert ids(v, view(v, [], a, .Some(pick(v, ["f1", "n", "1", "1", "gone"]))).rows) == "1 n f1"
+    // With logins alone there is nothing to choose from.
+    a = asks("", NAME, CARDS)
+    a.pill = PILL_DECOY
+    assert shown(four(), a).kind == ALL
+}
+
+test "a passkey shown with its login has no row of its own" {
+    let v: Vec<Row> = [at("l", "a.com", "me"), at("p", "a.com", "me"), at("x", "b.com", "me")]
+    v[1].with = .Some(0)
+    v[1].has_password = false
+    assert passkeys(v) == [(1, 0)]
+    assert list(v, "", NAME, ALL) == "l p x"
+    let a = asks("", NAME, ALL)
+    a.pill = PILL_ALL
+    let s = shown(v, a)
+    assert ids(v, s.rows) == "l x" && s.counts[0] == 2 && s.sites.is_empty()
+    assert page(v, "a.com", .Some("a.com"), []) == "l"
+    assert factors(v, .None)[0].count == 2
+}
+
+test "an item without a title is sorted as the app calls it" {
+    let v: Vec<Row> = [item("c", "card", "Card"), item("d", "note", "Desk"), item("k", "card", "Card")]
+    v[0].item = .Some(Item { group: "card", note: false, title: "", shown: "Card", word: true, folder: "", text: "", notes: "" })
+    let names: Vec<Word> = [Word { english: "Card", shown: "Karte" }]
+    let s = view(v, names, asks("", NAME, ALL), .None)
+    // The one a person titled "Card" stays.
+    assert ids(v, s.rows) == "k d c"
+    assert s.sections[2].letter == 'K'
+}
+
+test "keys" {
+    assert list_model.text.key("ÉCOLE Ω ΟΔΟΣ οδος") == "école ω οδοσ οδοσ"
+    assert list_model.text.key("İ") == "i\u{307}"
+    assert list_model.text.key("ẞ ı ſ") == "ß ı ſ"
+    assert list_model.text.trim("\u{a0}\n x y \u{2003}") == "x y"
+    assert list_model.text.trim(" \t ") == ""
+    assert list_model.text.trim("\u{feff}\u{200b}x\u{1c}\n") == "x"
+    assert list_model.text.trim_white("\u{200b} x\n") == "\u{200b} x"
+    // Sites: the scripts a name is told apart by; a typed final sigma stays.
+    assert list_model.text.site_key("BÜCHER.de ΟΔΟΣ οδος Ａ İ \u{10A0}") == "bücher.de οδοσ οδος ａ i\u{307} \u{10A0}"
+    // The core's labels: a final sigma, by the letters around it.
+    assert list_model.text.label_key("ΟΔΟΣ Σ ΑΣ.Β ΑΣ. A\u{301}Σ") == "οδος σ ασ.β ας. a\u{301}ς"
+    assert list_model.text.digits("٠4½१") == "٠4१"
 }

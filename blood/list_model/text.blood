@@ -1,6 +1,7 @@
-// Text as the list compares it: one rule on every device, in every
-// language (DIFFERENCES.md, "The rule"). `key`, `site_key` and `trim` are
-// the apps' `Sites.fold`, `Sites.lower` and `Sites.trim`.
+// Text as the list compares it: one rule on every device, in every language.
+// `key`, `site_key` and `trim` are sites.rs's `fold`, `lower` and `trim`; the
+// rest is list_model.rs's, but for `label_key`, `upper` (Rust's `to_lowercase`
+// and `to_uppercase`) and `trim_white` (its `str::trim`).
 namespace list_model.text
 
 /// What two texts are compared by: each character's own lower case; "İ" as
@@ -34,9 +35,6 @@ pub fn key(s: view str) -> str {
 pub fn site_key(s: view str) -> str {
     lowered(s, |c| c < 0x590 || (c >= 0x1E00 && c <= 0x1FFF) || (c >= 0xFF21 && c <= 0xFF3A))
 }
-
-/// An address of a second factor, as compared and shown.
-pub fn address(s: view str) -> str { lowered(trim_blank(s), |c| c >= 0) }
 
 fn lowered(s: view str, takes: |std.text.Char| -> bool) -> str {
     let out = std.text.with_capacity(s.len())
@@ -136,8 +134,8 @@ fn capital(c: std.text.Char) -> u8 {
     if std.text.lower_char(c) == c { 0 } else if std.text.upper_char(c) != c { 1 } else { 2 }
 }
 
-/// Of two names one but for case, the one with a small letter first is
-/// first.
+/// Of two names alike but for case, the one with a small letter where they
+/// part is first.
 pub fn small_first(a: str, b: str) -> std.Ordering {
     let at: u64 = 0
     let bt: u64 = 0
@@ -151,7 +149,7 @@ pub fn small_first(a: str, b: str) -> std.Ordering {
         at += x.len
         bt += y.len
     }
-    .Equal
+    a.len().cmp(b.len())
 }
 
 /// By UTF-16 unit, as Kotlin orders text: as by byte, but that characters
@@ -198,14 +196,8 @@ pub fn trim(s: view str) -> view str {
     trimmed(s, |c| std.text.is_whitespace(c) || (c >= 0x1C && c <= 0x1F) || c == 0x200B || c == 0xFEFF)
 }
 
-/// Without the blanks at both ends, but with any line break: Swift's
-/// `.whitespaces`.
-pub fn trim_blank(s: view str) -> view str {
-    trimmed(s, |c| {
-        let line = (c >= 0xA && c <= 0xD) || c == 0x85 || c == 0x2028 || c == 0x2029
-        c == 0x200B || (std.text.is_whitespace(c) && !line)
-    })
-}
+/// Without Unicode's white space at both ends.
+pub fn trim_white(s: view str) -> view str { trimmed(s, |c| std.text.is_whitespace(c)) }
 
 fn trimmed(s: view str, goes: |std.text.Char| -> bool) -> view str {
     let from: u64 = 0
@@ -251,7 +243,7 @@ const ZEROS: [u32; 36] = [
 /// The section of a row titled `title`: its first letter, folded (accents,
 /// case, width; "ﬁ" is F), A-Z; "#" for anything else.
 pub fn letter(title: str) -> u8 {
-    let t = trim_blank(title)
+    let t = trim(title)
     if t.is_empty() { return '#' }
     let c = std.text.decode_char(t, 0).c
     let b: u8 = '#'

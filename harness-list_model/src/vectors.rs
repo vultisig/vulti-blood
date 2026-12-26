@@ -1,51 +1,89 @@
-//! `vectors/list_model.bin`: what `bin/vectors.rs` wrote. Vaults and asks as
-//! the seam takes them, and three answers a case: the app's Kotlin, the
-//! app's Swift, and the rule's (what Blood is held to).
+//! `vectors/list_model.bin`: what `bin/vectors.rs` wrote. Lists as the seam
+//! takes them, and questions with the core's answers.
 //!
-//!   "VBLM1\n", u32 vaults { bytes seam vault }, u32 cases { u8 op,
-//!   u32 vault, bytes ask, bytes kotlin, bytes swift, bytes rule }
-//! An answer equal to the rule's is written as the empty string.
+//!   "VBLM2\n", u32 lists { bytes }, u32 cases { bytes the function's name,
+//!   u8 how many arguments { u8 0, u32 which list | u8 1, bytes | u8 2, u64 },
+//!   bytes the answer }
 
+use crate::core::{dress, edges, questions, Arg, List, Words};
 use crate::gen;
 use crate::model::*;
-use vb_kit::{Frame, Reader};
+use vb_kit::{Frame, Reader, Rng};
 
-pub const MAGIC: &[u8] = b"VBLM1\n";
+pub const MAGIC: &[u8] = b"VBLM2\n";
 
 pub struct Vector {
-    pub op: u8,
-    pub vault: usize,
-    pub ask: Vec<u8>,
-    pub kotlin: Vec<u8>,
-    pub swift: Vec<u8>,
-    pub rule: Vec<u8>,
+    pub op: String,
+    pub args: Vec<Arg>,
+    /// The LIST of its first argument; 0 where it has none.
+    pub list: usize,
+    pub answer: Vec<u8>,
 }
 
-/// 72 vaults, ten asks of each; two of them long.
-pub fn cases() -> Vec<Case> {
-    let size = |r: &mut vb_kit::Rng, no: usize| match no {
+/// The edges, then 72 vaults, ten asks of each; two of them longer.
+pub fn make() -> (Vec<Vec<u8>>, Vec<Vector>) {
+    let size = |r: &mut Rng, no: usize| match no {
         0 => 0,
         1 => 1,
-        70 => 5000,
+        70 => 1500,
         71 => 600,
         _ => 2 + r.below(60) as usize,
     };
-    gen::cases(0x11572026, 72, 10, size).into_iter().map(|c| c.1).collect()
+    let (mut lists, mut out) = (vec![], vec![]);
+    for (v, asked) in edges() {
+        let l = List::of(&v, &Words::new());
+        out.extend(asked.iter().map(|q| Vector { op: q.op().into(), args: q.args(&v), list: lists.len(), answer: q.answer(&l) }));
+        lists.push(l.frame);
+    }
+    let mut r = Rng::new(0x11572026);
+    let cases = gen::cases(0x11572026, 72, 10, size);
+    for of_one in cases.chunk_by(|a, b| a.1.vault_no == b.1.vault_no) {
+        let mut v = of_one[0].1.vault.as_ref().clone();
+        let words = dress(&mut r, &mut v);
+        let l = List::of(&v, &words);
+        for (_, c) in of_one {
+            for q in questions(&mut r, &v, &l, &c.ask) {
+                out.push(Vector { op: q.op().into(), args: q.args(&v), list: lists.len(), answer: q.answer(&l) });
+            }
+            if matches!(c.ask, Ask::Used { .. }) {
+                let (args, answer) = used(c);
+                out.push(Vector { op: "used".into(), args, list: 0, answer });
+            }
+        }
+        lists.push(l.frame);
+    }
+    (lists, out)
 }
 
-pub fn write(cases: &[Case], kotlin: &[Vec<u8>], swift: &[Vec<u8>], rule: &[Vec<u8>]) -> Vec<u8> {
+/// The Recent record, which the core has no part in: the rule in rule.rs.
+pub fn used(c: &Case) -> (Vec<Arg>, Vec<u8>) {
     let mut f = Frame::new();
-    f.raw(MAGIC);
-    let n = cases.last().unwrap().vault_no + 1;
-    f.count(n as u32);
-    for no in 0..n {
-        f.bytes(&seam_vault(&cases.iter().find(|c| c.vault_no == no).unwrap().vault));
+    f.count(c.vault.len() as u32);
+    c.vault.iter().for_each(|e| {
+        f.str(&e.id);
+    });
+    // Its frame in the runners' words, but for their leading 1.
+    let answer = crate::rule::answer(c).frame()[1..].to_vec();
+    (vec![Arg::Bytes(f.into_vec()), Arg::Bytes(c.ask.frame())], answer)
+}
+
+pub fn write(lists: &[Vec<u8>], cases: &[Vector]) -> Vec<u8> {
+    let mut f = Frame::new();
+    f.raw(MAGIC).count(lists.len() as u32);
+    for l in lists {
+        f.bytes(l);
     }
     f.count(cases.len() as u32);
-    for (i, c) in cases.iter().enumerate() {
-        let short = |a: &Vec<u8>| if *a == rule[i] { vec![] } else { a.clone() };
-        f.u8(c.ask.op()).u32(c.vault_no as u32).bytes(&c.ask.frame());
-        f.bytes(&short(&kotlin[i])).bytes(&short(&swift[i])).bytes(&rule[i]);
+    for c in cases {
+        f.str(&c.op).u8(c.args.len() as u8);
+        for a in &c.args {
+            match a {
+                Arg::List => f.u8(0).u32(c.list as u32),
+                Arg::Bytes(b) => f.u8(1).bytes(b),
+                Arg::Number(n) => f.u8(2).u64(*n),
+            };
+        }
+        f.bytes(&c.answer);
     }
     f.into_vec()
 }
@@ -53,13 +91,22 @@ pub fn write(cases: &[Case], kotlin: &[Vec<u8>], swift: &[Vec<u8>], rule: &[Vec<
 pub fn read(b: &[u8]) -> Option<(Vec<Vec<u8>>, Vec<Vector>)> {
     let mut r = Reader::new(b);
     (r.raw(MAGIC.len())? == MAGIC).then_some(())?;
-    let vaults = (0..r.count()?).map(|_| Some(r.bytes()?.to_vec())).collect::<Option<Vec<_>>>()?;
+    let lists = (0..r.count()?).map(|_| Some(r.bytes()?.to_vec())).collect::<Option<Vec<_>>>()?;
     let mut out = vec![];
     for _ in 0..r.count()? {
-        let (op, vault, ask) = (r.u8()?, r.u32()? as usize, r.bytes()?.to_vec());
-        let (k, s, rule) = (r.bytes()?.to_vec(), r.bytes()?.to_vec(), r.bytes()?.to_vec());
-        let or = |a: Vec<u8>| if a.is_empty() { rule.clone() } else { a };
-        out.push(Vector { op, vault, ask, kotlin: or(k), swift: or(s), rule: rule.clone() });
+        let op = r.str()?.to_owned();
+        let (mut args, mut list) = (vec![], 0);
+        for _ in 0..r.u8()? {
+            args.push(match r.u8()? {
+                0 => {
+                    list = r.u32()? as usize;
+                    Arg::List
+                }
+                1 => Arg::Bytes(r.bytes()?.to_vec()),
+                _ => Arg::Number(r.u64()?),
+            });
+        }
+        out.push(Vector { op, args, list, answer: r.bytes()?.to_vec() });
     }
-    r.finished().then_some((vaults, out))
+    r.finished().then_some((lists, out))
 }

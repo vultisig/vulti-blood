@@ -1,13 +1,15 @@
-// The file explorer's folders (docs/APP-UI.md "Files"). A folder is a path
-// of names joined by "/" ("Taxes/2025"), "" for the top. It is held on each
-// file and each secure note; one with nothing in it yet lives only on this
-// device until something goes in (`extra`).
+// The Files side (docs/APP-UI.md "Files"): its folders, their files and notes,
+// and what a file's row says. A folder is a path of names joined by "/"
+// ("Taxes/2025"), "" for the top. It is held on each file and each secure note;
+// one with nothing in it yet lives only on this device until something goes in
+// (`extra`).
+//
+// Files and folders compare whatever their case (`list_model.text.caseless`),
+// character by character: "Year 10" before "Year 9".
 namespace list_model.file_tree
 
-/// The folder above `path` ("" for a top folder).
-pub fn parent(path: str) -> view str {
-    path[0..path.rfind("/") ?? 0]
-}
+/// The folder above `path`; empty for one at the top.
+pub fn above(path: str) -> view str { path[0..path.rfind("/") ?? 0] }
 
 /// The last name of `path`.
 pub fn name(path: str) -> view str {
@@ -17,14 +19,19 @@ pub fn name(path: str) -> view str {
     path[from..to]
 }
 
-/// A path as it is kept (the core's `folder_path`): each name trimmed,
-/// empty ones and "." and ".." left out.
+/// Whether `path` is `folder` or inside it.
+pub fn within(path: str, folder: str) -> bool {
+    folder.is_empty() || path == folder || (path.starts_with(folder) && path.byte(folder.len()) == '/')
+}
+
+/// A path as it is kept (blob.rs's `folder_path`): each name trimmed, empty
+/// ones and "." and ".." left out.
 pub fn folder_path(s: str) -> str {
     let out = ""
     let from: u64 = 0
     for i in 0..s.len() + 1 {
         if i < s.len() && s.byte(i) != '/' { continue }
-        let part = list_model.text.trim(s[from..i])
+        let part = list_model.text.trim_white(s[from..i])
         from = i + 1
         if part.is_empty() || part == "." || part == ".." { continue }
         if !out.is_empty() { out.push("/") }
@@ -33,147 +40,154 @@ pub fn folder_path(s: str) -> str {
     out
 }
 
-/// The folder `e` sits in; none when it is neither a file nor a note.
-fn folder(e: list_model.Entry) -> Option<view str> {
-    if e.file is .Some(f) { return .Some(f.folder) }
-    if e.item is .Some(i) && i.kind == "note" { return .Some(i.folder) }
+/// The folder a live file or note is in; none when it is neither.
+fn folder(r: list_model.Row) -> Option<view str> {
+    if r.deleted { return .None }
+    if r.file is .Some(f) { return .Some(f.folder) }
+    if r.item is .Some(i) && i.note { return .Some(i.folder) }
     .None
 }
 
-/// A file's label, or a note's title.
-fn label(e: list_model.Entry) -> view str {
-    if e.file is .Some(f) { return f.label }
-    if e.item is .Some(i) { return i.title }
+/// What the Files side calls it.
+fn label(r: list_model.Row) -> view str {
+    if r.file is .Some(f) { return f.label }
+    if r.item is .Some(i) { return i.title }
     ""
 }
 
-/// The live files and notes.
-pub fn files(v: [list_model.Entry]) -> Vec<u64> {
-    let out: Vec<u64> = []
-    for i in 0..v.len() { if !v[i].deleted && folder(v[i]).is_some() { out.push(i) } }
-    out
-}
+/// A row or a path's place, and what it is sorted by.
+struct Keyed { key: str, at: u64 }
 
-/// By label, then by id.
-fn sort_by_label(v: [list_model.Entry], mut rows: Vec<u64>) {
+/// The files and notes in their order: by label, then by id.
+fn filed(rows: [list_model.Row]) -> Vec<u64> {
     let keyed: Vec<Keyed> = []
-    for i in rows { keyed.push(Keyed { key: list_model.text.caseless(label(v[i])), row: i }) }
+    for i in 0..rows.len() { if folder(rows[i]).is_some() { keyed.push(Keyed { key: list_model.text.caseless(label(rows[i])), at: i }) } }
     keyed.sort_by(|a, b| {
         let o = std.text.cmp(a.key, b.key)
-        if o == .Equal { list_model.text.cmp(v[a.row].id, v[b.row].id) } else { o }
+        if o == .Equal { list_model.by_id(rows, a.at, b.at) } else { o }
     })
-    for i in 0..keyed.len() { rows[i] = keyed[i].row }
+    [k.at for k in keyed]
 }
 
-/// A row and what it is sorted by.
-struct Keyed { key: str, row: u64 }
-
-/// Every folder: those the files and notes sit in, their parents, and
-/// `extra`; by path.
-pub fn folders(v: [list_model.Entry], extra: [str]) -> Vec<str> {
-    let all: std.Set<str> = std.Set.new()
-    for i in files(v) { add(mut all, folder(v[i]) ?? "") }
-    for i in 0..extra.len() { add(mut all, extra[i]) }
-    let out = all.items()
-    out.sort()
-    out
+/// Every folder, in the order shown: those the files and notes are in, those
+/// above them, and `extra`.
+pub fn folders(rows: [list_model.Row], extra: [str]) -> Vec<str> {
+    let seen: std.BTreeSet<str> = std.BTreeSet.new()
+    let all: Vec<str> = []
+    for i in 0..rows.len() { if folder(rows[i]) is .Some(f) { add(mut seen, mut all, f) } }
+    for i in 0..extra.len() { add(mut seen, mut all, extra[i]) }
+    folders_in_order(all)
 }
 
-fn add(mut all: std.Set<str>, path: view str) {
+/// `path` and those above it, each once.
+fn add(mut seen: std.BTreeSet<str>, mut all: Vec<str>, path: view str) {
     let p = path.to_owned()
-    while !p.is_empty() && all.insert(p.clone()) { p = parent(p).to_owned() }
-}
-
-/// `paths` by name (`by_name`) or by all of each, whatever the case.
-fn by_key(paths: Vec<str>, by_name: bool) -> Vec<str> {
-    let keyed: Vec<Keyed> = []
-    for i in 0..paths.len() {
-        let key = list_model.text.caseless(paths[i])
-        keyed.push(Keyed { key: if by_name { name(key).to_owned() } else { key }, row: i })
+    while !p.is_empty() && seen.insert(p.clone()) {
+        all.push(p.clone())
+        p = above(p).to_owned()
     }
-    keyed.sort_by(|a, b| {
-        let o = std.text.cmp(a.key, b.key)
-        if o == .Equal { list_model.text.small_first(paths[a.row], paths[b.row]) } else { o }
-    })
-    let out: Vec<str> = []
-    for k in keyed { out.push(paths[k.row].clone()) }
+}
+
+/// The files and notes right inside `inside`.
+pub fn files_in(rows: [list_model.Row], inside: str) -> Vec<u64> {
+    let out = filed(rows)
+    out.retain(|i| (folder(rows[i]) ?? "") == inside)
     out
 }
 
-/// The folders right inside `inside`, by name.
-pub fn subfolders(inside: str, all: [str]) -> Vec<str> {
-    let out: Vec<str> = []
-    for i in 0..all.len() { if parent(all[i]) == inside { out.push(all[i].clone()) } }
-    by_key(out, true)
-}
-
-/// The files and notes right inside `inside`, by label.
-pub fn files_in(v: [list_model.Entry], inside: str) -> Vec<u64> {
-    let out = files(v)
-    out.retain(|i| (folder(v[i]) ?? "") == inside)
-    sort_by_label(v, mut out)
-    out
-}
-
-/// True when `path` is `of` or inside it.
-pub fn within(path: str, of: str) -> bool {
-    of.is_empty() || path == of || (path.starts_with(of) && path.byte(of.len()) == '/')
-}
-
-/// How many files are in `inside`, at any depth.
-pub fn count(v: [list_model.Entry], inside: str) -> u64 {
+/// How many files and notes are in `inside`, at any depth.
+pub fn count_in(rows: [list_model.Row], inside: str) -> u64 {
     let n: u64 = 0
-    for i in files(v) { if within(folder(v[i]) ?? "", inside) { n += 1 } }
+    for i in 0..rows.len() { if folder(rows[i]) is .Some(f) && within(f, inside) { n += 1 } }
     n
+}
+
+/// The Files side's search: a file's label and name, a note's title and text,
+/// and the folder of either.
+pub fn files_found(rows: [list_model.Row], query: str) -> Vec<u64> {
+    let q = list_model.text.key(list_model.text.trim(query))
+    let out = filed(rows)
+    if q.is_empty() { return out }
+    out.retain(|i| {
+        let r = rows[i]
+        let other = if r.file is .Some(f) { list_model.text.key(f.name) } else if r.item is .Some(t) { list_model.text.key(t.notes) } else { "" }
+        other.contains(q) || list_model.text.key(label(r)).contains(q) || list_model.text.key(folder(r) ?? "").contains(q)
+    })
+    out
 }
 
 pub struct Moved { row: u64, folder: str }
 
-/// The files to save so that folder `from` becomes `to`: rename it, or, with
-/// `to` its parent, delete it and move what it held up one level.
-pub fn moved_files(v: [list_model.Entry], from: str, to: str) -> Vec<Moved> {
+/// The files and notes to move so that folder `from` becomes `to`, and where
+/// to: a new name, or with `to` the folder above, one level up. In the
+/// vault's order.
+pub fn moved(rows: [list_model.Row], from: str, to: str) -> Vec<Moved> {
     let out: Vec<Moved> = []
-    if from.is_empty() { return out }
-    for i in files(v) {
-        let old = folder(v[i]) ?? ""
-        if !within(old, from) { continue }
-        let new = folder_path("${to}${old[from.len()..]}")
+    for i in 0..rows.len() {
+        let .Some(its) = folder(rows[i]) else { continue }
+        let old = its.to_owned()
+        let new = folder_moved(old, from, to)
         if new != old { out.push(Moved { row: i, folder: new }) }
     }
     out
 }
 
-/// Files whose label, name or folder matches `query`, and notes whose
-/// title, text or folder does, by label.
-pub fn search(v: [list_model.Entry], query: str) -> Vec<u64> {
-    let q = list_model.text.key(list_model.text.trim(query))
-    let out = files(v)
-    if !q.is_empty() {
-        out.retain(|i| {
-            let e = v[i]
-            let other = if e.file is .Some(f) { list_model.text.key(f.name) } else { list_model.text.key(e.notes) }
-            other.contains(q) || list_model.text.key(label(e)).contains(q) || list_model.text.key(folder(e) ?? "").contains(q)
-        })
-    }
-    sort_by_label(v, mut out)
-    out
+/// `paths` in the order a menu shows them.
+pub fn folders_in_order(paths: [str]) -> Vec<str> {
+    let keyed: Vec<Keyed> = []
+    for i in 0..paths.len() { keyed.push(Keyed { key: list_model.text.caseless(paths[i]), at: i }) }
+    keyed.sort_by(|a, b| {
+        let o = std.text.cmp(a.key, b.key)
+        if o == .Equal { list_model.text.small_first(paths[a.at], paths[b.at]) } else { o }
+    })
+    [paths[k.at].clone() for k in keyed]
 }
 
-/// New folder (or a rename) `called` inside `up`: its path, or none for a
-/// name that is empty or already a folder (`same`: the folder being
-/// renamed, which may keep its name). A "/" becomes "-".
-pub fn named(up: str, called: str, all: [str], same: Option<str>) -> Option<str> {
+/// Of `paths`, those right inside `inside`, by name.
+pub fn folders_inside(inside: str, paths: [str]) -> Vec<str> {
+    let keyed: Vec<Keyed> = []
+    for i in 0..paths.len() {
+        if !paths[i].is_empty() && above(paths[i]) == inside { keyed.push(Keyed { key: list_model.text.caseless(name(paths[i])), at: i }) }
+    }
+    keyed.sort_by(|a, b| {
+        let o = std.text.cmp(a.key, b.key)
+        if o == .Equal { o = list_model.text.small_first(name(paths[a.at]), name(paths[b.at])) }
+        if o == .Equal { std.text.cmp(paths[a.at], paths[b.at]) } else { o }
+    })
+    [paths[k.at].clone() for k in keyed]
+}
+
+/// `path` once folder `from` is `to`; itself when it is not in `from`.
+pub fn folder_moved(path: str, from: str, to: str) -> str {
+    if from.is_empty() || !within(path, from) { return path.clone() }
+    folder_path("${to}${path[from.len()..]}")
+}
+
+/// The path of a new folder `called` inside `parent` ("/" becomes "-"), or none
+/// when the name is empty or one of `taken`; `same`: the folder being renamed,
+/// which may keep its name.
+pub fn folder_named(parent: str, called: str, taken: [str], same: Option<str>) -> Option<str> {
     let n = called.replace_ascii_byte('/', '-')
-    let path = folder_path(if up.is_empty() { n } else { "${up}/${n}" })
-    if path.is_empty() || parent(path) != up { return .None }
+    let path = folder_path(if parent.is_empty() { n } else { "${parent}/${n}" })
+    if path.is_empty() || above(path) != parent { return .None }
     if same is .Some(s) && s == path { return .Some(path) }
-    for i in 0..all.len() { if all[i] == path { return .None } }
+    for i in 0..taken.len() { if taken[i] == path { return .None } }
     .Some(path)
 }
 
-/// The folders a file may move to: the top, then every folder by path.
-pub fn move_targets(all: Vec<str>) -> Vec<str> {
-    let out: Vec<str> = [""]
-    out.append_cloned(by_key(all, false))
-    out
+/// What a file's row says it is: its name's extension in capitals; empty
+/// without one (an app says "FILE").
+pub fn file_type(name: str) -> str {
+    let dot = name.rfind(".") ?? 0
+    // Something before the dot, and after it.
+    if dot == 0 { "" } else { list_model.text.upper(name[dot + 1..]) }
+}
+
+/// "512 B", "340 KB", "1.2 MB": decimal units, halves up. `point`: the
+/// language's decimal mark.
+pub fn file_size(bytes: u64, point: str) -> str {
+    if bytes < 1000 { return "$bytes B" }
+    if bytes < 999500 { return "${(bytes + 500) / 1000} KB" }
+    let tenths = bytes / 100000 + (if bytes % 100000 >= 50000 { 1 } else { 0 })
+    "${tenths / 10}${point}${tenths % 10} MB"
 }

@@ -4,7 +4,226 @@ namespace list_model.seam
 
 const NONE: i32 = -1
 const TOO_SMALL: i32 = -2
-const OK: u8 = 1
+
+// ------------------------------------------------- one for each question
+
+@export("vb_list_model_view")
+pub fn vb_list_model_view(list: [u8], ask: [u8], only: [u8], mut out: [u8]) -> i32 {
+    let .Some(l) = list_of(list) else { return NONE }
+    let .Some(a) = ask_of(ask) else { return NONE }
+    let .Some(some) = only_of(only) else { return NONE }
+    let v = list_model.view(l.rows, l.words, a, some)
+    let b = std.bytes.Bytes.new()
+    put_rows(mut b, v.rows)
+    put_rows(mut b, v.recent)
+    put_bool(mut b, v.long)
+    b.push_u32_le(v.sections.len().to_u32())
+    for s in v.sections {
+        b.push_byte(s.letter)
+        b.push_u32_le(s.lines.to_u32())
+    }
+    put_rows(mut b, v.lines)
+    b.push_u32_le(v.sites.len().to_u32())
+    for s in v.sites {
+        b.push_u32_le(s.line.to_u32())
+        put_text(mut b, s.shown)
+        put_rows(mut b, s.logins)
+    }
+    b.push_u32_le(v.groups.len().to_u32())
+    for g in v.groups {
+        put_text(mut b, g.key)
+        put_text(mut b, g.name)
+        b.push_u32_le(g.count.to_u32())
+    }
+    put_rows(mut b, v.counts)
+    b.push_u32_le(v.held.len().to_u32())
+    for h in v.held { put_bool(mut b, h) }
+    put_bool(mut b, v.filter)
+    b.push_byte(v.kind)
+    put_bool(mut b, v.retired)
+    put(b, mut out)
+}
+
+@export("vb_list_model_factors")
+pub fn vb_list_model_factors(list: [u8], only: [u8], mut out: [u8]) -> i32 {
+    let .Some(l) = list_of(list) else { return NONE }
+    let .Some(some) = only_of(only) else { return NONE }
+    let ways = list_model.factors(l.rows, some)
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(ways.len().to_u32())
+    for w in ways {
+        match w.factor {
+            .Vulti => b.push_byte(0),
+            .Email(a) => {
+                b.push_byte(1)
+                put_text(mut b, a)
+            },
+            .Number(n) => {
+                b.push_byte(2)
+                put_text(mut b, n)
+            },
+            .Other => b.push_byte(3),
+            .NoFactor => b.push_byte(4),
+        }
+        put_text(mut b, w.shown)
+        b.push_u32_le(w.count.to_u32())
+    }
+    put(b, mut out)
+}
+
+@export("vb_list_model_site")
+pub fn vb_list_model_site(list: [u8], host: [u8], root: [u8], used: [u8], mut out: [u8]) -> i32 {
+    let .Some(l) = list_of(list) else { return NONE }
+    let .Some(h) = utf8(host) else { return NONE }
+    let .Some(its) = utf8(root) else { return NONE }
+    let r = std.bytes.Reader.new(used)
+    let .Some(u) = used_of(mut r) else { return NONE }
+    if r.remaining() > 0 { return NONE }
+    rows_out(list_model.site(l.rows, h, some_text(its), u), mut out)
+}
+
+@export("vb_list_model_pick")
+pub fn vb_list_model_pick(list: [u8], ids: [u8], mut out: [u8]) -> i32 {
+    let .Some(l) = list_of(list) else { return NONE }
+    let .Some(some) = texts_of(ids) else { return NONE }
+    rows_out(list_model.pick(l.rows, some), mut out)
+}
+
+@export("vb_list_model_passkeys")
+pub fn vb_list_model_passkeys(list: [u8], mut out: [u8]) -> i32 {
+    let .Some(l) = list_of(list) else { return NONE }
+    let all = list_model.passkeys(l.rows)
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(all.len().to_u32())
+    for (passkey, login) in all {
+        b.push_u32_le(passkey.to_u32())
+        b.push_u32_le(login.to_u32())
+    }
+    put(b, mut out)
+}
+
+@export("vb_list_model_folders")
+pub fn vb_list_model_folders(list: [u8], extra: [u8], mut out: [u8]) -> i32 {
+    let .Some(l) = list_of(list) else { return NONE }
+    let .Some(more) = texts_of(extra) else { return NONE }
+    texts_out(list_model.file_tree.folders(l.rows, more), mut out)
+}
+
+@export("vb_list_model_files_in")
+pub fn vb_list_model_files_in(list: [u8], folder: [u8], mut out: [u8]) -> i32 {
+    let .Some(l) = list_of(list) else { return NONE }
+    let .Some(f) = utf8(folder) else { return NONE }
+    rows_out(list_model.file_tree.files_in(l.rows, f), mut out)
+}
+
+@export("vb_list_model_count_in")
+pub fn vb_list_model_count_in(list: [u8], folder: [u8], mut out: [u8]) -> i32 {
+    let .Some(l) = list_of(list) else { return NONE }
+    let .Some(f) = utf8(folder) else { return NONE }
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(list_model.file_tree.count_in(l.rows, f).to_u32())
+    put(b, mut out)
+}
+
+@export("vb_list_model_files_found")
+pub fn vb_list_model_files_found(list: [u8], query: [u8], mut out: [u8]) -> i32 {
+    let .Some(l) = list_of(list) else { return NONE }
+    let .Some(q) = utf8(query) else { return NONE }
+    rows_out(list_model.file_tree.files_found(l.rows, q), mut out)
+}
+
+@export("vb_list_model_moved")
+pub fn vb_list_model_moved(list: [u8], from: [u8], to: [u8], mut out: [u8]) -> i32 {
+    let .Some(l) = list_of(list) else { return NONE }
+    let .Some(f) = utf8(from) else { return NONE }
+    let .Some(t) = utf8(to) else { return NONE }
+    let all = list_model.file_tree.moved(l.rows, f, t)
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(all.len().to_u32())
+    for m in all {
+        b.push_u32_le(m.row.to_u32())
+        put_text(mut b, m.folder)
+    }
+    put(b, mut out)
+}
+
+// ------------------------------------------------------- without a list
+
+@export("vb_list_model_folders_in_order")
+pub fn vb_list_model_folders_in_order(paths: [u8], mut out: [u8]) -> i32 {
+    let .Some(p) = texts_of(paths) else { return NONE }
+    texts_out(list_model.file_tree.folders_in_order(p), mut out)
+}
+
+@export("vb_list_model_folders_inside")
+pub fn vb_list_model_folders_inside(folder: [u8], paths: [u8], mut out: [u8]) -> i32 {
+    let .Some(f) = utf8(folder) else { return NONE }
+    let .Some(p) = texts_of(paths) else { return NONE }
+    texts_out(list_model.file_tree.folders_inside(f, p), mut out)
+}
+
+@export("vb_list_model_folder_moved")
+pub fn vb_list_model_folder_moved(path: [u8], from: [u8], to: [u8], mut out: [u8]) -> i32 {
+    let .Some(p) = utf8(path) else { return NONE }
+    let .Some(f) = utf8(from) else { return NONE }
+    let .Some(t) = utf8(to) else { return NONE }
+    text_out(list_model.file_tree.folder_moved(p, f, t), mut out)
+}
+
+@export("vb_list_model_folder_named")
+pub fn vb_list_model_folder_named(parent: [u8], name: [u8], taken: [u8], same: [u8], mut out: [u8]) -> i32 {
+    let .Some(p) = utf8(parent) else { return NONE }
+    let .Some(n) = utf8(name) else { return NONE }
+    let .Some(t) = texts_of(taken) else { return NONE }
+    let .Some(s) = utf8(same) else { return NONE }
+    let b = std.bytes.Bytes.new()
+    match list_model.file_tree.folder_named(p, n, t, some_text(s)) {
+        .Some(path) => {
+            b.push_byte(1)
+            put_text(mut b, path)
+        },
+        .None => b.push_byte(0),
+    }
+    put(b, mut out)
+}
+
+@export("vb_list_model_file_type")
+pub fn vb_list_model_file_type(name: [u8], mut out: [u8]) -> i32 {
+    let .Some(n) = utf8(name) else { return NONE }
+    text_out(list_model.file_tree.file_type(n), mut out)
+}
+
+@export("vb_list_model_file_size")
+pub fn vb_list_model_file_size(bytes: u64, point: [u8], mut out: [u8]) -> i32 {
+    let .Some(p) = utf8(point) else { return NONE }
+    text_out(list_model.file_tree.file_size(bytes, p), mut out)
+}
+
+@export("vb_list_model_title_letter")
+pub fn vb_list_model_title_letter(title: [u8], mut out: [u8]) -> i32 {
+    let .Some(t) = utf8(title) else { return NONE }
+    let b = std.bytes.Bytes.new()
+    b.push_byte(list_model.text.letter(t))
+    put(b, mut out)
+}
+
+// ----------------------------------------------- the apps' Recent record
+
+@export("vb_list_model_used")
+pub fn vb_list_model_used(ids: [u8], ask: [u8], mut out: [u8]) -> i32 {
+    let .Some(all) = texts_of(ids) else { return NONE }
+    let .Some(q) = used_ask(ask) else { return NONE }
+    let b = std.bytes.Bytes.new()
+    put_used(mut b, list_model.used.noting(q.used, q.id, q.at))
+    put_used(mut b, list_model.used.merge_recent(q.used, q.other))
+    put_rows(mut b, list_model.used.by_recent(all, q.used))
+    put(b, mut out)
+}
+
+// ---------------------------------------------------------------- reading
+
+struct List { rows: Vec<list_model.Row>, words: Vec<list_model.Word> }
+struct UsedAsk { used: std.Map<str, u64>, id: str, at: u64, other: std.Map<str, u64> }
 
 const HAS_PASSWORD: u8 = 1
 const HAS_TOTP: u8 = 2
@@ -12,170 +231,35 @@ const DELETED: u8 = 4
 const HAS_SECOND: u8 = 8
 const IS_FILE: u8 = 16
 const IS_ITEM: u8 = 32
+const HAS_LOGIN: u8 = 64
 
-@export("vb_list_model_view")
-pub fn vb_list_model_view(vault: [u8], ask: [u8], mut out: [u8]) -> i32 {
-    let .Some(v) = entries(vault) else { return NONE }
-    let .Some(q) = view_ask(ask) else { return NONE }
-    let a = q.ask
-    let rows = list_model.visible(v, a)
-    let b = answer()
-    put_rows(mut b, rows)
-
-    let grouped: u8 = match a.sort { list_model.LABEL => 1, list_model.USERNAME => 2, _ => 0 }
-    let groups = match grouped {
-        1 => list_model.label_groups(v, rows),
-        2 => list_model.username_groups(v, rows),
-        _ => [],
-    }
-    b.push_byte(grouped)
-    b.push_u32_le(groups.len().to_u32())
-    for g in groups {
-        put_text(mut b, g.key)
-        put_text(mut b, g.heading)
-        put_rows(mut b, g.rows)
-    }
-
-    let recent = list_model.recent(v, rows, q.used)
-    put_rows(mut b, recent)
-    put_rows(mut b, list_model.recent_first(rows, recent))
-
-    let long = list_model.is_long_list(a)
-    let sections = if long { list_model.sections(v, rows) } else { [] }
-    b.push_byte(if long { 1 } else { 0 })
-    b.push_u32_le(sections.len().to_u32())
-    for s in sections {
-        b.push_byte(s.letter)
-        b.push_u32_le(s.rows.len().to_u32())
-        for r in s.rows {
-            match r {
-                .One { row } => {
-                    b.push_byte(0)
-                    b.push_u32_le(row.to_u32())
-                },
-                .Site { host, rows } => {
-                    b.push_byte(1)
-                    put_text(mut b, host)
-                    put_rows(mut b, rows)
-                },
-            }
-        }
-    }
-    b.push_u32_le(list_model.row_count(sections).to_u32())
-
-    put_bytes(mut b, list_model.shown_sorts(v, a.sort))
-    put_bytes(mut b, list_model.shown_filters(v, a.filter))
-    b.push_byte(if list_model.has_filter(v) { 1 } else { 0 })
-    let factors = list_model.factors(v)
-    b.push_u32_le(factors.len().to_u32())
-    for f in factors {
-        b.push_byte(f.way)
-        put_text(mut b, f.key)
-        put_text(mut b, f.shown)
-    }
-    put(b, mut out)
-}
-
-@export("vb_list_model_site")
-pub fn vb_list_model_site(vault: [u8], ask: [u8], mut out: [u8]) -> i32 {
-    let .Some(v) = entries(vault) else { return NONE }
-    let .Some(q) = site_ask(ask) else { return NONE }
-    let b = answer()
-    put_rows(mut b, list_model.site_logins(v, q.host, q.root, q.used))
-    put(b, mut out)
-}
-
-@export("vb_list_model_files")
-pub fn vb_list_model_files(vault: [u8], ask: [u8], mut out: [u8]) -> i32 {
-    let .Some(v) = entries(vault) else { return NONE }
-    let .Some(q) = files_ask(ask) else { return NONE }
-    let all = list_model.file_tree.folders(v, q.extra)
-    let b = answer()
-    put_texts(mut b, all)
-    put_texts(mut b, list_model.file_tree.subfolders(q.folder, all))
-    put_rows(mut b, list_model.file_tree.files_in(v, q.folder))
-    b.push_u32_le(list_model.file_tree.count(v, q.folder).to_u32())
-    put_rows(mut b, list_model.file_tree.search(v, q.query))
-    put_texts(mut b, list_model.file_tree.move_targets(all))
-    let moved = list_model.file_tree.moved_files(v, q.from, q.to)
-    b.push_u32_le(moved.len().to_u32())
-    for m in moved {
-        b.push_u32_le(m.row.to_u32())
-        put_text(mut b, m.folder)
-    }
-    match list_model.file_tree.named(q.parent, q.name, all, q.same) {
-        .Some(path) => {
-            b.push_byte(1)
-            put_text(mut b, path)
-        },
-        .None => {
-            b.push_byte(0)
-            put_text(mut b, "")
-        },
-    }
-    put(b, mut out)
-}
-
-@export("vb_list_model_used")
-pub fn vb_list_model_used(vault: [u8], ask: [u8], mut out: [u8]) -> i32 {
-    let .Some(v) = entries(vault) else { return NONE }
-    let .Some(q) = used_ask(ask) else { return NONE }
-    let b = answer()
-    put_used(mut b, list_model.noting(q.used, q.id, q.at))
-    put_used(mut b, list_model.merge_recent(q.used, q.other))
-    put_rows(mut b, list_model.by_recent(v, q.used))
-    put(b, mut out)
-}
-
-@export("vb_list_model_text")
-pub fn vb_list_model_text(vault: [u8], ask: [u8], mut out: [u8]) -> i32 {
-    if entries(vault).is_none() { return NONE }
-    let .Some(q) = text_ask(ask) else { return NONE }
-    let b = answer()
-    b.push_byte(list_model.text.letter(q.title))
-    put_text(mut b, list_model.file_kind(q.file))
-    put_text(mut b, list_model.file_size_with(q.size, q.mark))
-    put_text(mut b, list_model.text.key(q.title))
-    put_text(mut b, list_model.text.trim(q.title))
-    put(b, mut out)
-}
-
-// ---------------------------------------------------------------- reading
-
-struct ViewAsk { ask: list_model.Ask, used: std.Map<str, u64> }
-struct SiteAsk { host: str, root: str, used: std.Map<str, u64> }
-struct FilesAsk { folder: str, query: str, extra: Vec<str>, from: str, to: str, parent: str, name: str, same: Option<str> }
-struct UsedAsk { used: std.Map<str, u64>, id: str, at: u64, other: std.Map<str, u64> }
-struct TextAsk { title: str, file: str, size: u64, mark: str }
-
-fn entries(src: [u8]) -> Option<Vec<list_model.Entry>> {
+fn list_of(src: [u8]) -> Option<List> {
     let r = std.bytes.Reader.new(src)
+    let l = List { rows: [], words: [] }
     let n = r.u32_le()?
-    let out: Vec<list_model.Entry> = []
-    for _ in 0..n { out.push(entry(mut r)?) }
+    for _ in 0..n { l.rows.push(row_of(mut r, n)?) }
+    for _ in 0..r.u32_le()? { l.words.push(list_model.Word { english: text(mut r)?, shown: text(mut r)? }) }
     if r.remaining() > 0 { return .None }
-    .Some(out)
+    .Some(l)
 }
 
-fn entry(mut r: std.bytes.Reader) -> Option<list_model.Entry> {
+fn row_of(mut r: std.bytes.Reader, n: u32) -> Option<list_model.Row> {
     let flags = r.u8()?
+    if flags > 127 { return .None }
     let created = r.u64_le()?
     let updated = r.u64_le()?
     let retired = r.u64_le()?
-    let id = text(mut r)?
-    let host = text(mut r)?
-    let root = text(mut r)?
-    let e = list_model.Entry {
-        id,
-        host,
+    let e = list_model.Row {
+        id: text(mut r)?,
+        host: text(mut r)?,
+        root: some_text(text(mut r)?),
         username: text(mut r)?,
-        notes: text(mut r)?,
         label: text(mut r)?,
         created,
         updated,
         retired,
         deleted: flags & DELETED != 0,
-        password: flags & HAS_PASSWORD != 0,
+        has_password: flags & HAS_PASSWORD != 0,
         totp: flags & HAS_TOTP != 0,
     }
     if flags & HAS_SECOND != 0 {
@@ -186,80 +270,72 @@ fn entry(mut r: std.bytes.Reader) -> Option<list_model.Entry> {
     }
     if flags & IS_ITEM != 0 {
         e.item = .Some(list_model.Item {
-            kind: text(mut r)?,
             group: text(mut r)?,
+            note: bool_of(mut r)?,
             title: text(mut r)?,
             shown: text(mut r)?,
+            word: bool_of(mut r)?,
             folder: text(mut r)?,
-            search: text(mut r)?,
+            text: text(mut r)?,
+            notes: text(mut r)?,
         })
     }
-    e.named(root)
+    if flags & HAS_LOGIN != 0 {
+        let l = r.u32_le()?
+        if l >= n { return .None }
+        e.with = .Some(l.to_u64())
+    }
     .Some(e)
 }
 
-fn view_ask(src: [u8]) -> Option<ViewAsk> {
+fn ask_of(src: [u8]) -> Option<list_model.Ask> {
     let r = std.bytes.Reader.new(src)
     let query = text(mut r)?
     let sort = r.u8()?
-    let filter = r.u8()?
-    let way = r.u8()?
-    let key = text(mut r)?
-    let some = r.u8()? == 1
-    let ids: std.Set<str> = std.Set.new()
-    for _ in 0..r.u32_le()? { ids.insert(text(mut r)?) }
+    let kind = r.u8()?
+    let factor: Option<list_model.Factor> = .None
+    if bool_of(mut r)? { factor = .Some(factor_of(mut r)?) }
+    let pill = r.u8()?
     let used = used_of(mut r)?
-    if r.remaining() > 0 || sort > list_model.RETIRED || filter > list_model.ALL || way > list_model.NO_2FA { return .None }
-    let factor = list_model.Factor { way, key, shown: "" }
-    let only: Option<std.Set<str>> = if some { .Some(ids) } else { .None }
-    .Some(ViewAsk { ask: list_model.Ask { query, sort, filter, factor, only }, used })
+    if r.remaining() > 0 || sort > list_model.RETIRED || kind > list_model.ALL || pill > list_model.PILL_DECOY { return .None }
+    .Some(list_model.Ask { query, sort, kind, factor, pill, used })
 }
 
-fn site_ask(src: [u8]) -> Option<SiteAsk> {
-    let r = std.bytes.Reader.new(src)
-    let q = SiteAsk { host: text(mut r)?, root: text(mut r)?, used: used_of(mut r)? }
-    if r.remaining() > 0 { return .None }
-    .Some(q)
+fn factor_of(mut r: std.bytes.Reader) -> Option<list_model.Factor> {
+    match r.u8()? {
+        0 => .Some(.Vulti),
+        1 => .Some(.Email(text(mut r)?)),
+        2 => .Some(.Number(text(mut r)?)),
+        3 => .Some(.Other),
+        4 => .Some(.NoFactor),
+        _ => .None,
+    }
 }
 
-fn files_ask(src: [u8]) -> Option<FilesAsk> {
+/// The outer `.None`: a frame that does not read.
+fn only_of(src: [u8]) -> Option<Option<Vec<u64>>> {
     let r = std.bytes.Reader.new(src)
-    let folder = text(mut r)?
-    let query = text(mut r)?
-    let extra: Vec<str> = []
-    for _ in 0..r.u32_le()? { extra.push(text(mut r)?) }
-    let from = text(mut r)?
-    let to = text(mut r)?
-    let parent = text(mut r)?
-    let name = text(mut r)?
-    let some = r.u8()? == 1
-    let path = text(mut r)?
+    let some = bool_of(mut r)?
+    let rows: Vec<u64> = []
+    if some { for _ in 0..r.u32_le()? { rows.push(r.u32_le()?.to_u64()) } }
     if r.remaining() > 0 { return .None }
-    let same: Option<str> = if some { .Some(path) } else { .None }
-    .Some(FilesAsk { folder, query, extra, from, to, parent, name, same })
+    if some { .Some(.Some(rows)) } else { .Some(.None) }
+}
+
+fn used_of(mut r: std.bytes.Reader) -> Option<Vec<list_model.Used>> {
+    let out: Vec<list_model.Used> = []
+    for _ in 0..r.u32_le()? { out.push(list_model.Used { id: text(mut r)?, at: r.u64_le()? }) }
+    .Some(out)
 }
 
 fn used_ask(src: [u8]) -> Option<UsedAsk> {
     let r = std.bytes.Reader.new(src)
-    let q = UsedAsk { used: used_of(mut r)?, id: text(mut r)?, at: r.u64_le()?, other: used_of(mut r)? }
+    let q = UsedAsk { used: used_map(mut r)?, id: text(mut r)?, at: r.u64_le()?, other: used_map(mut r)? }
     if r.remaining() > 0 { return .None }
     .Some(q)
 }
 
-fn text_ask(src: [u8]) -> Option<TextAsk> {
-    let r = std.bytes.Reader.new(src)
-    let q = TextAsk { title: text(mut r)?, file: text(mut r)?, size: r.u64_le()?, mark: text(mut r)? }
-    if r.remaining() > 0 { return .None }
-    .Some(q)
-}
-
-fn text(mut r: std.bytes.Reader) -> Option<str> {
-    let n = r.u32_le()?
-    let b = r.take(n.to_u64())?
-    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
-}
-
-fn used_of(mut r: std.bytes.Reader) -> Option<std.Map<str, u64>> {
+fn used_map(mut r: std.bytes.Reader) -> Option<std.Map<str, u64>> {
     let out: std.Map<str, u64> = std.Map.new()
     for _ in 0..r.u32_le()? {
         let id = text(mut r)?
@@ -268,28 +344,39 @@ fn used_of(mut r: std.bytes.Reader) -> Option<std.Map<str, u64>> {
     .Some(out)
 }
 
-// ---------------------------------------------------------------- writing
-
-fn answer() -> std.bytes.Bytes {
-    let b = std.bytes.Bytes.new()
-    b.push_byte(OK)
-    b
+fn texts_of(src: [u8]) -> Option<Vec<str>> {
+    let r = std.bytes.Reader.new(src)
+    let out: Vec<str> = []
+    for _ in 0..r.u32_le()? { out.push(text(mut r)?) }
+    if r.remaining() > 0 { return .None }
+    .Some(out)
 }
+
+fn bool_of(mut r: std.bytes.Reader) -> Option<bool> {
+    match r.u8()? { 0 => .Some(false), 1 => .Some(true), _ => .None }
+}
+
+fn text(mut r: std.bytes.Reader) -> Option<str> {
+    let n = r.u32_le()?
+    let b = r.take(n.to_u64())?
+    utf8(b)
+}
+
+fn utf8(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+/// "" is none.
+fn some_text(s: str) -> Option<str> { if s.is_empty() { .None } else { .Some(s.clone()) } }
+
+// ---------------------------------------------------------------- writing
 
 fn put_text(mut b: std.bytes.Bytes, s: str) {
     b.push_u32_le(s.len().to_u32())
     b.push_str(s)
 }
 
-fn put_texts(mut b: std.bytes.Bytes, list: [str]) {
-    b.push_u32_le(list.len().to_u32())
-    for i in 0..list.len() { put_text(mut b, list[i]) }
-}
-
-fn put_bytes(mut b: std.bytes.Bytes, list: [u8]) {
-    b.push_u32_le(list.len().to_u32())
-    for x in list { b.push_byte(x) }
-}
+fn put_bool(mut b: std.bytes.Bytes, v: bool) { b.push_byte(if v { 1 } else { 0 }) }
 
 fn put_rows(mut b: std.bytes.Bytes, rows: [u64]) {
     b.push_u32_le(rows.len().to_u32())
@@ -305,6 +392,25 @@ fn put_used(mut b: std.bytes.Bytes, used: std.Map<str, u64>) {
         put_text(mut b, ids[i])
         b.push_u64_le(used.lookup_str(ids[i]) ?? 0)
     }
+}
+
+fn rows_out(rows: Vec<u64>, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    put_rows(mut b, rows)
+    put(b, mut out)
+}
+
+fn text_out(s: str, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    put_text(mut b, s)
+    put(b, mut out)
+}
+
+fn texts_out(list: Vec<str>, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(list.len().to_u32())
+    for i in 0..list.len() { put_text(mut b, list[i]) }
+    put(b, mut out)
 }
 
 /// A result into the caller's buffer: its length, or why not.

@@ -1,6 +1,6 @@
 # seam/list_model.h
 module = "list_model"
-doc = "What the vault's main list shows. Rows are positions in the vault passed in."
+doc = "The vault's list and its files. Rows are positions in the list passed in."
 
 [types.SecondFactor]
 kind = "record"
@@ -13,17 +13,19 @@ fields = [{ name = "label", type = "string" }, { name = "name", type = "string" 
 [types.Item]
 kind = "record"
 fields = [
-  { name = "kind", type = "string" },
   { name = "group", type = "string", doc = "Its kind's group, else the kind." },
+  { name = "note", type = "bool" },
   { name = "title", type = "string", doc = "As typed." },
-  { name = "shown", type = "string", doc = "The core's itemTitle." },
+  { name = "shown", type = "string", doc = "The core's display_title." },
+  { name = "word", type = "bool", doc = "There is no title, and `shown` is its kind's name or one of its types." },
   { name = "folder", type = "string" },
-  { name = "search", type = "string", doc = "The core's itemSearchText." },
+  { name = "text", type = "string", doc = "The core's search_text." },
+  { name = "notes", type = "string" },
 ]
 
-[types.Entry]
+[types.Row]
 kind = "record"
-doc = "What the list needs of an entry. No password or code: only whether there is one."
+doc = "What the list needs of an entry. No password, code or secret field, and no login's notes."
 fields = [
   { name = "has_password", type = "bool", bit = 1 },
   { name = "has_totp", type = "bool", bit = 2 },
@@ -33,107 +35,106 @@ fields = [
   { name = "retired", type = "u64", doc = "0: not." },
   { name = "id", type = "string" },
   { name = "host", type = "string" },
-  { name = "root", type = "string", doc = "The core's normalizeHost of `host`; empty where it refuses." },
+  { name = "root", type = "string", doc = "The core's site_of_login of `host`; empty for none." },
   { name = "username", type = "string" },
-  { name = "notes", type = "string" },
   { name = "label", type = "string" },
   { name = "second", type = "optional<SecondFactor>", bit = 8 },
   { name = "file", type = "optional<File>", bit = 16 },
   { name = "item", type = "optional<Item>", bit = 32 },
+  { name = "login", type = "optional<u32>", bit = 64, doc = "A passkey's own entry: the row of the login it is shown with." },
+]
+
+[types.Word]
+kind = "record"
+fields = [{ name = "english", type = "string" }, { name = "shown", type = "string" }]
+
+[types.EntryList]
+kind = "record"
+fields = [
+  { name = "rows", type = "list<Row>" },
+  { name = "words", type = "list<Word>", doc = "What the app shows for the English name of an item without a title, where that is another word." },
 ]
 
 [types.Used]
 kind = "record"
 fields = [{ name = "id", type = "string" }, { name = "at", type = "u64" }]
 
+[types.Factor]
+kind = "variant"
+doc = "How a login's second factor goes."
+cases = [
+  { name = "vulti", tag = 0 },
+  { name = "email", tag = 1, fields = [{ name = "address", type = "string", doc = "In lower case." }] },
+  { name = "number", tag = 2, fields = [{ name = "digits", type = "string" }] },
+  { name = "other", tag = 3 },
+  { name = "without", tag = 4 },
+]
+
 [types.ViewAsk]
 kind = "record"
 fields = [
   { name = "query", type = "string" },
-  { name = "sort", type = "u8", doc = "0 Name, 1 Newest, 2 Recently changed, 3 Label, 4 Username, 5 Retired." },
-  { name = "filter", type = "u8", doc = "0 Passwords, 1 Files, 2 2FA, 3 Cards, 4 IDs, 5 Wi-Fi, 6 Notes, 7 Secret keys, 8 All." },
-  { name = "factor", type = "u8", doc = "With 2FA: 0 any, 1 Vulti code, 2 the address `key`, 3 the number `key`, 4 another way, 5 none." },
-  { name = "key", type = "string" },
-  { name = "only", type = "bool", doc = "Only `ids`, a pill's own set." },
-  { name = "ids", type = "list<string>" },
+  { name = "sort", type = "u8", doc = "0 Name, 1 Newest, 2 Changed, 3 Label, 4 Username, 5 Retired." },
+  { name = "kind", type = "u8", doc = "0 Passwords, 1 Files, 2 Codes, 3 Cards, 4 Ids, 5 Wifi, 6 Notes, 7 Secrets, 8 All." },
+  { name = "factor", type = "optional<Factor>", doc = "With Codes: only logins whose second factor goes this way." },
+  { name = "pill", type = "u8", doc = "The Passwords side's segment: 0 none, 1 All, 2 Shared, 3 Decoy." },
   { name = "used", type = "list<Used>" },
+]
+
+[types.Only]
+kind = "record"
+doc = "A segment's own set, or none."
+fields = [{ name = "rows", type = "optional<list<u32>>", doc = "`pick`'s." }]
+
+[types.Section]
+kind = "record"
+fields = [{ name = "letter", type = "u8", doc = "'#' or 'A' to 'Z'." }, { name = "lines", type = "u32" }]
+
+[types.Site]
+kind = "record"
+doc = "A site with two or more logins in the long list: one row."
+fields = [
+  { name = "line", type = "u32", doc = "Its place in `lines`." },
+  { name = "shown", type = "string" },
+  { name = "logins", type = "list<u32>" },
 ]
 
 [types.Group]
 kind = "record"
 fields = [
   { name = "key", type = "string" },
-  { name = "heading", type = "string", doc = "Empty: No label or No username." },
-  { name = "rows", type = "list<u32>" },
+  { name = "name", type = "string", doc = "Empty: No label or No username." },
+  { name = "count", type = "u32", doc = "How many of `rows`: the first group the first ones." },
 ]
 
-[types.Row]
-kind = "variant"
-cases = [
-  { name = "entry", tag = 0, fields = [{ name = "row", type = "u32" }] },
-  { name = "site", tag = 1, fields = [{ name = "host", type = "string" }, { name = "rows", type = "list<u32>" }] },
-]
-
-[types.Section]
-kind = "record"
-fields = [{ name = "letter", type = "u8", doc = "'#' or 'A' to 'Z'." }, { name = "rows", type = "list<Row>" }]
-
-[types.Factor]
-kind = "record"
-fields = [{ name = "way", type = "u8" }, { name = "key", type = "string" }, { name = "shown", type = "string" }]
-
-[types.ListView]
+[types.View]
 kind = "record"
 fields = [
   { name = "rows", type = "list<u32>" },
-  { name = "grouped", type = "u8", doc = "0 no, 1 by label, 2 by username." },
-  { name = "groups", type = "list<Group>" },
   { name = "recent", type = "list<u32>" },
-  { name = "recent_first", type = "list<u32>" },
-  { name = "long", type = "bool", doc = "Letter sections apply." },
+  { name = "long", type = "bool", doc = "`lines` are its rows, under `sections`." },
   { name = "sections", type = "list<Section>" },
-  { name = "section_rows", type = "u32" },
-  { name = "sorts", type = "list<u8>" },
-  { name = "filters", type = "list<u8>" },
-  { name = "has_filter", type = "bool" },
-  { name = "factors", type = "list<Factor>" },
+  { name = "lines", type = "list<u32>" },
+  { name = "sites", type = "list<Site>" },
+  { name = "groups", type = "list<Group>" },
+  { name = "counts", type = "list<u32>", doc = "For each kind how many it would show." },
+  { name = "held", type = "list<bool>", doc = "Whether there is any of each kind." },
+  { name = "filter", type = "bool", doc = "There is more than one kind to choose from." },
+  { name = "kind", type = "u8", doc = "The kind shown." },
+  { name = "retired", type = "bool", doc = "There is a retired login." },
 ]
 
-[types.SiteAsk]
+[types.Choice]
 kind = "record"
-fields = [{ name = "host", type = "string" }, { name = "root", type = "string" }, { name = "used", type = "list<Used>" }]
+fields = [{ name = "factor", type = "Factor" }, { name = "shown", type = "string" }, { name = "count", type = "u32" }]
 
-[types.FilesAsk]
+[types.Passkey]
 kind = "record"
-fields = [
-  { name = "folder", type = "string", doc = "The one open." },
-  { name = "query", type = "string" },
-  { name = "extra", type = "list<string>", doc = "Empty folders this device keeps." },
-  { name = "from", type = "string", doc = "A rename or move: from here." },
-  { name = "to", type = "string" },
-  { name = "parent", type = "string", doc = "A new folder: in here." },
-  { name = "name", type = "string" },
-  { name = "renaming", type = "bool" },
-  { name = "same", type = "string", doc = "With `renaming`: the folder renamed, which may keep its name." },
-]
+fields = [{ name = "passkey", type = "u32" }, { name = "login", type = "u32" }]
 
-[types.MovedFile]
+[types.Move]
 kind = "record"
 fields = [{ name = "row", type = "u32" }, { name = "folder", type = "string" }]
-
-[types.FilesView]
-kind = "record"
-fields = [
-  { name = "folders", type = "list<string>", doc = "Every folder, by its bytes." },
-  { name = "subfolders", type = "list<string>" },
-  { name = "files", type = "list<u32>" },
-  { name = "count", type = "u32", doc = "Files at any depth." },
-  { name = "found", type = "list<u32>", doc = "The search's." },
-  { name = "targets", type = "list<string>", doc = "Where a file may move to." },
-  { name = "moved", type = "list<MovedFile>" },
-  { name = "allowed", type = "bool", doc = "The new folder may be." },
-  { name = "path", type = "string", doc = "With `allowed`: its path." },
-]
 
 [types.UsedAsk]
 kind = "record"
@@ -149,59 +150,119 @@ kind = "record"
 fields = [
   { name = "noted", type = "list<Used>", doc = "`used` with `id` opened at `at`, the newest 20." },
   { name = "merged", type = "list<Used>", doc = "`used` and `other`, the newest 20." },
-  { name = "rows", type = "list<u32>", doc = "The vault, last used first." },
-]
-
-[types.TextAsk]
-kind = "record"
-fields = [
-  { name = "title", type = "string" },
-  { name = "file", type = "string", doc = "Its name." },
-  { name = "size", type = "u64" },
-  { name = "point", type = "string", doc = "The language's decimal mark." },
-]
-
-[types.TextView]
-kind = "record"
-fields = [
-  { name = "letter", type = "u8" },
-  { name = "file_kind", type = "string", doc = "\"FILE\" when it has none: the caller's to translate." },
-  { name = "file_size", type = "string" },
-  { name = "key", type = "string" },
-  { name = "trimmed", type = "string" },
+  { name = "rows", type = "list<u32>", doc = "The places of `ids`, last used first." },
 ]
 
 [[functions]]
 name = "view"
-doc = "The list: rows, groups, Recent, sections and the menus' choices."
-params = [{ name = "vault", type = "list<Entry>" }, { name = "ask", type = "ViewAsk" }]
-result = "ListView"
-ok_tag = 1
-room = "vault"
+doc = "What a screen shows."
+params = [{ name = "list", type = "EntryList" }, { name = "ask", type = "ViewAsk" }, { name = "only", type = "Only" }]
+result = "View"
+room = "list"
+
+[[functions]]
+name = "factors"
+doc = "The ways of a second factor there are, and how many go each way."
+params = [{ name = "list", type = "EntryList" }, { name = "only", type = "Only" }]
+result = "list<Choice>"
 
 [[functions]]
 name = "site"
-doc = "A site page: its live logins."
-params = [{ name = "vault", type = "list<Entry>" }, { name = "ask", type = "SiteAsk" }]
+doc = "A site's page."
+params = [
+  { name = "list", type = "EntryList" },
+  { name = "host", type = "string" },
+  { name = "root", type = "string", doc = "The core's site_of_login of `host`; empty for none." },
+  { name = "used", type = "list<Used>" },
+]
 result = "list<u32>"
-ok_tag = 1
 
 [[functions]]
-name = "files"
-doc = "The file explorer."
-params = [{ name = "vault", type = "list<Entry>" }, { name = "ask", type = "FilesAsk" }]
-result = "FilesView"
-ok_tag = 1
-room = "vault"
+name = "pick"
+doc = "The entries with these ids."
+params = [{ name = "list", type = "EntryList" }, { name = "ids", type = "list<string>" }]
+result = "list<u32>"
+
+[[functions]]
+name = "passkeys"
+doc = "The passkeys shown with their login."
+params = [{ name = "list", type = "EntryList" }]
+result = "list<Passkey>"
+
+[[functions]]
+name = "folders"
+doc = "Every folder, in the order a menu shows them."
+params = [{ name = "list", type = "EntryList" }, { name = "extra", type = "list<string>", doc = "Empty folders this device keeps." }]
+result = "list<string>"
+
+[[functions]]
+name = "files_in"
+doc = "The files and notes right inside `folder`."
+params = [{ name = "list", type = "EntryList" }, { name = "folder", type = "string" }]
+result = "list<u32>"
+
+[[functions]]
+name = "count_in"
+doc = "How many files and notes are in `folder`, at any depth."
+params = [{ name = "list", type = "EntryList" }, { name = "folder", type = "string" }]
+result = "u32"
+
+[[functions]]
+name = "files_found"
+doc = "The Files side's search."
+params = [{ name = "list", type = "EntryList" }, { name = "query", type = "string" }]
+result = "list<u32>"
+
+[[functions]]
+name = "moved"
+doc = "What to save so that folder `from` becomes `to`."
+params = [{ name = "list", type = "EntryList" }, { name = "from", type = "string" }, { name = "to", type = "string" }]
+result = "list<Move>"
+
+[[functions]]
+name = "folders_in_order"
+params = [{ name = "paths", type = "list<string>" }]
+result = "list<string>"
+
+[[functions]]
+name = "folders_inside"
+params = [{ name = "folder", type = "string" }, { name = "paths", type = "list<string>" }]
+result = "list<string>"
+
+[[functions]]
+name = "folder_moved"
+params = [{ name = "path", type = "string" }, { name = "from", type = "string" }, { name = "to", type = "string" }]
+result = "string"
+
+[[functions]]
+name = "folder_named"
+doc = "The path of a new folder; none when the name is empty or taken."
+params = [
+  { name = "parent", type = "string" },
+  { name = "name", type = "string" },
+  { name = "taken", type = "list<string>" },
+  { name = "same", type = "optional<string>", pass = "empty_is_none", doc = "The folder being renamed, which may keep its name." },
+]
+result = "optional<string>"
+
+[[functions]]
+name = "file_type"
+doc = "Empty without one: the caller's word for it."
+params = [{ name = "name", type = "string" }]
+result = "string"
+
+[[functions]]
+name = "file_size"
+params = [{ name = "bytes", type = "u64" }, { name = "point", type = "string", doc = "The language's decimal mark." }]
+result = "string"
+
+[[functions]]
+name = "title_letter"
+params = [{ name = "title", type = "string" }]
+result = "u8"
 
 [[functions]]
 name = "used"
-params = [{ name = "vault", type = "list<Entry>" }, { name = "ask", type = "UsedAsk" }]
+doc = "The record of what was opened, which the app keeps."
+params = [{ name = "ids", type = "list<string>" }, { name = "ask", type = "UsedAsk" }]
 result = "UsedView"
-ok_tag = 1
-
-[[functions]]
-name = "text"
-params = [{ name = "vault", type = "list<Entry>" }, { name = "ask", type = "TextAsk" }]
-result = "TextView"
-ok_tag = 1

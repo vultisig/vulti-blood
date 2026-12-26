@@ -3,10 +3,11 @@
 //! (APPS_COMMIT, unmodified; build-refs.sh builds them into programs), on
 //! harness-list_model's cases and on nastier ones (`nasty`).
 
-pub mod nasty;
+/// Its nastier cases, which harness-list_model runs against the Blood port too.
+pub use vb_list_model::nasty;
 
 use new_core::list_model::{self as list, Ask as CoreAsk, Factor as Way, Index, Rows, Sort, KINDS};
-use new_core::{blob, item, totp, vault};
+use new_core::vault;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -22,35 +23,7 @@ pub fn refs() {
     std::env::set_var("VB_LM_REFS", dir);
 }
 
-pub fn core_entry(e: &Entry) -> vault::Entry {
-    let mut c = vault::Entry {
-        id: e.id.clone(),
-        host: e.host.clone(),
-        username: e.username.clone(),
-        password: e.password.clone(),
-        notes: e.notes.clone(),
-        label: e.label.clone(),
-        created_at: e.created,
-        updated_at: e.updated,
-        retired_at: e.retired,
-        deleted: e.deleted,
-        ..Default::default()
-    };
-    if e.totp {
-        c.totp = Some(totp::parse_otpauth("otpauth://totp/Shop:bob?secret=JBSWY3DPEHPK3PXP&issuer=Shop").unwrap());
-    }
-    c.second_factor = e.second.as_ref().map(|(m, d)| vault::SecondFactor { method: m.clone(), detail: d.clone() });
-    c.file = e.file.as_ref().map(|f| blob::FileRef { label: f.label.clone(), name: f.name.clone(), folder: f.folder.clone(), ..Default::default() });
-    c.item = e.item.as_ref().map(|i| {
-        let mut it = item::Item::default();
-        it.kind = i.kind.clone();
-        it.title = i.title.clone();
-        it.fields = i.fields.clone();
-        it.folder = i.folder.clone();
-        it
-    });
-    c
-}
+pub use vb_list_model::core::entry as core_entry;
 
 pub fn index(v: &[Entry]) -> Index {
     let v: Vec<vault::Entry> = v.iter().map(core_entry).collect();

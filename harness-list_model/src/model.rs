@@ -1,5 +1,6 @@
-//! Entries, asks and their frames: the seam's (what the list reads, with the
-//! core's answers in it) and the reference runners' (whole entries).
+//! Entries, and the asks and answers of the apps' runners with their frames
+//! (whole entries in): what the generators make, and what harness-list-rust
+//! compares the apps with the core by. The port's own seam is core.rs's.
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -37,6 +38,8 @@ pub struct Entry {
     pub second: Option<(String, String)>,
     pub file: Option<File>,
     pub item: Option<Item>,
+    /// The site of a passkey it holds (core.rs; the apps' runners have none).
+    pub passkey: Option<String>,
 }
 
 pub type Used = Vec<(String, u64)>;
@@ -98,7 +101,7 @@ fn put_strs(f: &mut Frame, v: &[String]) {
 
 /// The core's `normalizeHost`; "" when it refuses the host.
 pub fn root_of(host: &str) -> String {
-    vulti_core::quick::normalize_host(host).unwrap_or_default()
+    vulti_core::sites::normalize_host(host).unwrap_or_default()
 }
 
 impl Ask {
@@ -112,7 +115,7 @@ impl Ask {
         }
     }
 
-    /// The seam's frame, which the runners read too.
+    /// The frame the runners read.
     pub fn frame(&self) -> Vec<u8> {
         let mut f = Frame::new();
         match self {
@@ -157,41 +160,6 @@ pub fn core_item(i: &Item) -> item::Item {
 
 pub fn group_of(kind: &str) -> String {
     item::kind(kind).map_or(kind, |k| k.group).to_string()
-}
-
-pub const HAS_PASSWORD: u8 = 1;
-pub const HAS_TOTP: u8 = 2;
-pub const DELETED: u8 = 4;
-pub const HAS_SECOND: u8 = 8;
-pub const IS_FILE: u8 = 16;
-pub const IS_ITEM: u8 = 32;
-
-/// The vault as the seam takes it: no password, no secret, and what the
-/// core says of each entry beside it.
-pub fn seam_vault(v: &[Entry]) -> Vec<u8> {
-    let mut f = Frame::new();
-    f.count(v.len() as u32);
-    for e in v {
-        let flags = (!e.password.is_empty()) as u8 * HAS_PASSWORD
-            | e.totp as u8 * HAS_TOTP
-            | e.deleted as u8 * DELETED
-            | e.second.is_some() as u8 * HAS_SECOND
-            | e.file.is_some() as u8 * IS_FILE
-            | e.item.is_some() as u8 * IS_ITEM;
-        f.u8(flags).u64(e.created).u64(e.updated).u64(e.retired);
-        f.str(&e.id).str(&e.host).str(&root_of(&e.host)).str(&e.username).str(&e.notes).str(&e.label);
-        if let Some((m, d)) = &e.second {
-            f.str(m).str(d);
-        }
-        if let Some(x) = &e.file {
-            f.str(&x.label).str(&x.name).str(&x.folder);
-        }
-        if let Some(i) = &e.item {
-            let c = core_item(i);
-            f.str(&i.kind).str(&group_of(&i.kind)).str(&i.title).str(&c.display_title()).str(&i.folder).str(&c.search_text());
-        }
-    }
-    f.into_vec()
 }
 
 /// The vault as the runners take it: whole entries.

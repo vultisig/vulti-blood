@@ -1,12 +1,14 @@
-/* The seam for the apps' list model: what the vault's main list shows
- * (Kotlin: engine/ListModel.kt; Swift: Shared/Core/EntryList.swift). There
- * is no Rust reference. The behaviour is the rule defined in
- * blood/list_model/DIFFERENCES.md, which says where each app departs from it.
+/* The seam for the vault's list and its files: what vulti-core's
+ * list_model.rs answers, one function for each question vulti-ffi's
+ * EntryIndex takes and each of its functions without an index. The Blood port
+ * (blood/list_model) exports exactly these symbols; harness-list_model
+ * compares it with the Rust, called directly.
+ *
+ * There is no index: the list's rows come with each question. Rows come back
+ * as their positions in LIST (u32), never as ids or text.
  *
  * Buffers are the caller's; nothing is allocated across the boundary and no
- * pointer is kept after a call returns. Every function takes two frames:
- * VAULT, the entries, and ASK, the question. Entries come back as their
- * positions in VAULT (u32), never as ids or text.
+ * pointer is kept after a call returns.
  *
  * Return value: the number of bytes written to `out` (at least 1), or
  *   VB_NONE       a frame that does not read, or text that is not UTF-8
@@ -14,26 +16,36 @@
  *   0             the call trapped (blood_last_trap_code())
  *
  * Integers are little-endian. TEXT: u32 length, UTF-8 bytes. LIST of x:
- * u32 count, then each x. IDX: u32, a position in VAULT. BOOL: u8 0 or 1.
- * An answer starts with u8 1. Times are any one unit, bigger is later.
+ * u32 count, then each x. IDX: u32, a position in LIST. BOOL: u8 0 or 1.
+ * An input that is a text alone is its UTF-8. Times are any one unit, bigger is
+ * later.
  *
- * No password or code crosses the seam, only whether there is one. What the
- * core knows of a site or an item is passed in (normalizeHost, itemTitle,
- * itemSearchText, itemKinds), so the caller also chooses a title's language.
- * Dates as text, and every word of the interface, are the caller's: nothing
- * here reads a clock, a time zone or a locale.
+ * No password, code or secret field crosses the seam, and no login's notes. What
+ * the core knows of an entry is passed in (list_model::Rows::of). Dates as
+ * text, and every word of the interface, are the caller's.
  *
- * VAULT: LIST of
+ * LIST: LIST of ROW, one for each entry, in their order; LIST of TEXT english,
+ *       TEXT shown: what the app shows for the English word that names an item
+ *       without a title ("Card"), where that is another word.
+ * ROW:
  *   u8 flags     1 has a password, 2 has a one-time code, 4 deleted,
- *                8 has a second factor kept elsewhere, 16 a file, 32 an item
+ *                8 has a second factor kept elsewhere, 16 a file, 32 an item,
+ *                64 a passkey's own entry shown with its login
  *   u64 created, u64 updated, u64 retired (0: not)
- *   TEXT id, host, root (normalizeHost(host); "" if it refuses),
- *        username, notes, label
+ *   TEXT id, host, root (sites::site_of_login(host); "" for none),
+ *        username, label
  *   with 8:  TEXT method, detail
  *   with 16: TEXT label, name, folder
- *   with 32: TEXT kind, group (its ItemKind's group, else the kind), title
- *            (as typed), shown (itemTitle), folder, search (itemSearchText)
- * USED: LIST of TEXT id, u64 when. An id at most once.
+ *   with 32: TEXT group (item::kind's, else the kind), BOOL a note, TEXT title
+ *            (as typed), TEXT shown (Item::display_title), BOOL word (there is
+ *            no title, and `shown` is its kind's name or one of its types), TEXT
+ *            folder, TEXT text (Item::search_text), TEXT notes
+ *   with 64: IDX the login's (passkey::folds)
+ * USED: LIST of TEXT id, u64 when: entries opened on this device.
+ * ONLY: u8 0, or u8 1 and LIST of IDX: a segment's own set (`pick`), in which a
+ *       retired login is listed by its kind like any other.
+ * FACTOR: u8 0 a code Vulti holds; 1, TEXT the address, folded; 2, TEXT the
+ *       number's digits; 3 another way; 4 no second factor.
  */
 #ifndef VB_LIST_MODEL_H
 #define VB_LIST_MODEL_H
@@ -50,61 +62,98 @@
 extern "C" {
 #endif
 
-/* The list.
- * ASK: TEXT query; u8 sort (0 Name, 1 Newest, 2 Recently changed, 3 Label,
- *   4 Username, 5 Retired); u8 filter (0 Passwords, 1 Files, 2 2FA, 3 Cards,
- *   4 IDs, 5 Wi-Fi, 6 Notes, 7 Secret keys, 8 All); u8 factor and TEXT key,
- *   used with filter 2 (0 any, 1 Vulti code, 2 the address `key`, 3 the
- *   number with the digits `key`, 4 another way, 5 none); BOOL only, LIST of
- *   TEXT ids (the pill's own set, when `only`); USED.
- * Result: u8 1;
- *   LIST of IDX           the rows, in order
- *   u8 grouped            0 no, 1 by label, 2 by username; then LIST of
- *                         TEXT key, TEXT heading ("": No label or No
- *                         username), LIST of IDX
- *   LIST of IDX           Recent, at most 5
- *   LIST of IDX           the rows with Recent first
- *   BOOL long             letter sections apply; then LIST of
- *                         u8 letter ('#' or 'A'-'Z'), LIST of rows:
- *                         u8 0, IDX  or  u8 1, TEXT site, LIST of IDX
- *   u32                   how many rows the sections hold
- *   LIST of u8            the sorts to offer
- *   LIST of u8            the filters to offer
- *   BOOL                  offer the filter at all
- *   LIST of               2FA by kind: u8 factor, TEXT key, TEXT shown */
-int32_t vb_list_model_view(const uint8_t *vault, size_t vault_len, const uint8_t *ask, size_t ask_len,
+/* EntryIndex::view, what a screen shows.
+ * ask: TEXT query; u8 sort (0 Name, 1 Newest, 2 Changed, 3 Label, 4 Username,
+ *   5 Retired); u8 kind (0 Passwords, 1 Files, 2 Codes, 3 Cards, 4 Ids, 5 Wifi,
+ *   6 Notes, 7 Secrets, 8 All); u8 0 or u8 1 and FACTOR, used with kind 2; u8
+ *   pill (0 none, 1 All, 2 Shared, 3 Decoy); USED.
+ * Result: LIST of IDX the rows, in order; LIST of IDX those opened last, at most
+ *   5; BOOL long; LIST of u8 letter ('#' or 'A'-'Z'), u32 how many lines; LIST
+ *   of IDX the long list's lines; LIST of u32 its line, TEXT the site, LIST of
+ *   IDX its logins; LIST of TEXT key, TEXT name, u32 how many rows: the
+ *   headings; LIST of u32, for each kind how many it would show; LIST of BOOL,
+ *   whether there is any of each; BOOL there is more than one kind to choose
+ *   from; u8 the kind shown; BOOL there is a retired login. */
+int32_t vb_list_model_view(const uint8_t *list, size_t list_len, const uint8_t *ask, size_t ask_len,
+                           const uint8_t *only, size_t only_len, uint8_t *out, size_t out_cap);
+
+/* EntryIndex::factors. only: ONLY. Result: LIST of FACTOR, TEXT shown, u32 how
+ * many. */
+int32_t vb_list_model_factors(const uint8_t *list, size_t list_len, const uint8_t *only,
+                              size_t only_len, uint8_t *out, size_t out_cap);
+
+/* EntryIndex::site, a site's page. host and root (site_of_login(host), empty for
+ * none): UTF-8; used: USED. Result: LIST of IDX. */
+int32_t vb_list_model_site(const uint8_t *list, size_t list_len, const uint8_t *host, size_t host_len,
+                           const uint8_t *root, size_t root_len, const uint8_t *used, size_t used_len,
                            uint8_t *out, size_t out_cap);
 
-/* A site page: its live logins. ASK: TEXT host, TEXT root, USED.
- * Result: u8 1, LIST of IDX. */
-int32_t vb_list_model_site(const uint8_t *vault, size_t vault_len, const uint8_t *ask, size_t ask_len,
+/* EntryIndex::pick, the entries with these ids. ids: LIST of TEXT. Result: LIST
+ * of IDX, for ONLY. */
+int32_t vb_list_model_pick(const uint8_t *list, size_t list_len, const uint8_t *ids, size_t ids_len,
                            uint8_t *out, size_t out_cap);
 
-/* The file explorer.
- * ASK: TEXT folder (the one open), TEXT query, LIST of TEXT extra (empty
- *   folders this device keeps); TEXT from, TEXT to (a rename or move);
- *   TEXT parent, TEXT name (a new folder's), BOOL and TEXT same (the folder
- *   being renamed, which may keep its name).
- * Result: u8 1; LIST of TEXT every folder, by its bytes; LIST of TEXT the
- *   folders right in `folder`; LIST of IDX the files and notes in it; u32
- *   how many at any depth; LIST of IDX the search's; LIST of TEXT where a
- *   file may move to; LIST of IDX, TEXT the entries `from`-to-`to` changes
- *   and their new folder; BOOL and TEXT the new folder's path, if it may be. */
-int32_t vb_list_model_files(const uint8_t *vault, size_t vault_len, const uint8_t *ask, size_t ask_len,
-                            uint8_t *out, size_t out_cap);
+/* EntryIndex::passkeys. Result: LIST of IDX the passkey's, IDX its login's. */
+int32_t vb_list_model_passkeys(const uint8_t *list, size_t list_len, uint8_t *out, size_t out_cap);
 
-/* Recently used. ASK: USED; TEXT id, u64 when (one opened); USED other.
- * Result: u8 1; USED with it opened, the newest 20, by id; USED and other
- *   together, the newest 20, by id; LIST of IDX VAULT, last used first. */
-int32_t vb_list_model_used(const uint8_t *vault, size_t vault_len, const uint8_t *ask, size_t ask_len,
-                           uint8_t *out, size_t out_cap);
+/* EntryIndex::folders. extra: LIST of TEXT. Result: LIST of TEXT. */
+int32_t vb_list_model_folders(const uint8_t *list, size_t list_len, const uint8_t *extra,
+                              size_t extra_len, uint8_t *out, size_t out_cap);
 
-/* A row's small texts. VAULT is read but not used. ASK: TEXT title, TEXT
- * file name, u64 file size, TEXT the language's decimal mark ("."). Result:
- * u8 1; u8 the title's letter; TEXT the file's type ("PDF"; "FILE" when it
- * has none, for the caller to put into words); TEXT its size ("1.2 MB"); TEXT the title's
- * key (what texts are compared by); TEXT the title trimmed. */
-int32_t vb_list_model_text(const uint8_t *vault, size_t vault_len, const uint8_t *ask, size_t ask_len,
+/* EntryIndex::files_in. folder: UTF-8. Result: LIST of IDX. */
+int32_t vb_list_model_files_in(const uint8_t *list, size_t list_len, const uint8_t *folder,
+                               size_t folder_len, uint8_t *out, size_t out_cap);
+
+/* EntryIndex::count_in. folder: UTF-8. Result: u32. */
+int32_t vb_list_model_count_in(const uint8_t *list, size_t list_len, const uint8_t *folder,
+                               size_t folder_len, uint8_t *out, size_t out_cap);
+
+/* EntryIndex::files_found. query: UTF-8. Result: LIST of IDX. */
+int32_t vb_list_model_files_found(const uint8_t *list, size_t list_len, const uint8_t *query,
+                                  size_t query_len, uint8_t *out, size_t out_cap);
+
+/* EntryIndex::moved. from, to: UTF-8. Result: LIST of IDX, TEXT its new folder. */
+int32_t vb_list_model_moved(const uint8_t *list, size_t list_len, const uint8_t *from,
+                            size_t from_len, const uint8_t *to, size_t to_len, uint8_t *out,
+                            size_t out_cap);
+
+/* folders_in_order. paths: LIST of TEXT. Result: LIST of TEXT. */
+int32_t vb_list_model_folders_in_order(const uint8_t *paths, size_t paths_len, uint8_t *out,
+                                       size_t out_cap);
+
+/* folders_inside. folder: UTF-8; paths: LIST of TEXT. Result: LIST of TEXT. */
+int32_t vb_list_model_folders_inside(const uint8_t *folder, size_t folder_len, const uint8_t *paths,
+                                     size_t paths_len, uint8_t *out, size_t out_cap);
+
+/* folder_moved. All UTF-8. Result: TEXT. */
+int32_t vb_list_model_folder_moved(const uint8_t *path, size_t path_len, const uint8_t *from,
+                                   size_t from_len, const uint8_t *to, size_t to_len, uint8_t *out,
+                                   size_t out_cap);
+
+/* folder_named. parent, name: UTF-8; taken: LIST of TEXT; same: UTF-8, empty for
+ * none (no folder is ever named so). Result: u8 0, or u8 1 and TEXT. */
+int32_t vb_list_model_folder_named(const uint8_t *parent, size_t parent_len, const uint8_t *name,
+                                   size_t name_len, const uint8_t *taken, size_t taken_len,
+                                   const uint8_t *same, size_t same_len, uint8_t *out,
+                                   size_t out_cap);
+
+/* file_type. name: UTF-8. Result: TEXT, empty without one (an app says "FILE"). */
+int32_t vb_list_model_file_type(const uint8_t *name, size_t name_len, uint8_t *out, size_t out_cap);
+
+/* file_size. point: UTF-8, the language's decimal mark. Result: TEXT. */
+int32_t vb_list_model_file_size(uint64_t bytes, const uint8_t *point, size_t point_len, uint8_t *out,
+                                size_t out_cap);
+
+/* title_letter. title: UTF-8. Result: u8 '#' or 'A'-'Z'. */
+int32_t vb_list_model_title_letter(const uint8_t *title, size_t title_len, uint8_t *out,
+                                   size_t out_cap);
+
+/* The record of what was opened, which the apps keep: the core has no part in
+ * it. ids: LIST of TEXT, the entries'. ask: USED; TEXT id, u64 when (one
+ * opened); USED other. An id at most once in a USED here.
+ * Result: USED with it opened, the newest 20, by id; USED and other together,
+ *   the newest 20, by id; LIST of u32, the places of `ids`, last used first. */
+int32_t vb_list_model_used(const uint8_t *ids, size_t ids_len, const uint8_t *ask, size_t ask_len,
                            uint8_t *out, size_t out_cap);
 
 #ifdef __cplusplus

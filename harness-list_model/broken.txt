@@ -1,0 +1,174 @@
+letter_after_blanks_only
+text.blood
+    let t = trim(title)
+    let t = trimmed(title, |c| c == 0x20)
+
+type_says_file
+file_tree.blood
+if dot == 0 { "" } else
+if dot == 0 { "FILE" } else
+
+folder_trims_the_invisible
+file_tree.blood
+let part = list_model.text.trim_white(s[from..i])
+let part = list_model.text.trim(s[from..i])
+
+passkey_keeps_its_row
+list_model.blood
+    if r.with.is_some() { return false }\n
+\n
+
+passkey_on_the_site_page
+list_model.blood
+if r.retired != 0 || r.with.is_some() { continue }
+if r.retired != 0 { continue }
+
+passkey_makes_a_way
+list_model.blood
+let live = r.retired == 0 && r.login() && r.with.is_none()
+let live = r.retired == 0 && r.login()
+
+files_on_the_passwords_side
+list_model.blood
+(r.file.is_none() && (notes || !r.note()))
+(notes || !r.note())
+
+notes_on_the_passwords_side
+list_model.blood
+(r.file.is_none() && (notes || !r.note()))
+r.file.is_none()
+
+shared_has_no_files
+list_model.blood
+pill == PILL_SHARED || (
+(
+
+counts_with_the_search
+list_model.blood
+if counted[i] && on_side(r, ask.pill, false) {
+if counted[i] && on_side(r, ask.pill, searching) {
+
+counts_the_retired
+list_model.blood
+only.is_none() && rows[i].retired == 0)
+only.is_none())
+
+held_the_retired
+list_model.blood
+        if r.retired == 0 {\n            if !r.login()
+        if r.retired != 1 {\n            if !r.login()
+
+kind_stays_files
+list_model.blood
+(ask.kind == FILES || ask.kind == NOTES || !v.filter)
+(ask.kind == NOTES || !v.filter)
+
+kind_stays_without_a_filter
+list_model.blood
+(ask.kind == FILES || ask.kind == NOTES || !v.filter)
+(ask.kind == FILES || ask.kind == NOTES)
+
+words_not_used
+list_model.blood
+if words[at].english == i.shown { return words[at].shown }
+if words[at].english == i.shown { return i.shown }
+
+words_for_every_title
+list_model.blood
+        if i.word {
+        if true {
+
+address_final_sigma
+list_model.blood
+list_model.text.key(list_model.text.trim(s.detail)))\n                emails
+list_model.text.site_key(list_model.text.trim(s.detail)))\n                emails
+
+number_as_the_last_has_it
+list_model.blood
+if live && !numbers[n].live { numbers
+if live { numbers
+
+way_of_the_retired
+list_model.blood
+for w in emails { if w.live {
+for w in emails { if true {
+
+factor_counts_live
+list_model.blood
+    if counted { w.count += 1 }
+    if live { w.count += 1 }
+
+recent_of_sort_retired
+list_model.blood
+if ask.sort != RETIRED || ask.pill == NO_PILL { v.recent
+if true { v.recent
+
+recent_ties_by_place
+list_model.blood
+if o == .Equal { by_id(rows, a.row, b.row) } else { o }\n    })\n    for k
+if o == .Equal { a.row.cmp(b.row) } else { o }\n    })\n    for k
+
+one_row_for_an_id
+list_model.blood
+while to < ids.at.len() && rows[ids.at[to]].id == id { to += 1 }
+if to < ids.at.len() && rows[ids.at[to]].id == id { to += 1 }
+
+user_heading_untrimmed
+list_model.blood
+fn user_of(r: Row) -> view str { if r.login() { list_model.text.trim(r.username) } else { "" } }
+fn user_of(r: Row) -> view str { if r.login() { r.username } else { "" } }
+
+site_row_line
+list_model.blood
+{ v.sites[s].line = v.lines.len() }
+{ v.sites[s].line = v.lines.len() - v.lines.len() % 8 }
+
+site_without_a_host
+list_model.blood
+if r.login() && !r.host.is_empty() { .Some(
+if r.login() { .Some(
+
+www_of_no_host
+list_model.blood
+ && !list_model.sites.is_host(host[4..])
+\u0020
+
+name_is_the_first_label
+list_model.blood
+    while from < b.len() && b[from] == '.' { from += 1 }\n
+\n
+
+three_digits_are_a_number
+list_model.blood
+if count < 4 { number = "" }
+if count < 3 { number = "" }
+
+used_first_wins
+list_model.blood
+when.insert(used[u].id.clone(), used[u].at)
+if !when.contains(used[u].id) { when.insert(used[u].id.clone(), used[u].at) }
+
+inside_by_whole_path
+file_tree.blood
+if o == .Equal { o = list_model.text.small_first(name(paths[a.at]), name(paths[b.at])) }
+if o == .Equal { o = std.text.cmp(paths[a.at], paths[b.at]) }
+
+deleted_files_stay
+file_tree.blood
+    if r.deleted { return .None }\n
+\n
+
+moved_into_a_like_name
+file_tree.blood
+path.byte(folder.len()) == '/')
+path.byte(folder.len()) != 0)
+
+taken_folder
+file_tree.blood
+if taken[i] == path { return .None }
+if taken[i] == called { return .None }
+
+recent_record_keeps_21
+used.blood
+pub const RECENT_KEPT: u64 = 20
+pub const RECENT_KEPT: u64 = 21

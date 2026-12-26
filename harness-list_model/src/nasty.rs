@@ -4,8 +4,8 @@
 
 use std::rc::Rc;
 use vb_kit::Rng;
-use vb_list_model::gen::{self, Script};
-use vb_list_model::model::*;
+use crate::gen::{self, Script};
+use crate::model::*;
 
 const TEXTS: &[&str] = &[
     // Alike.

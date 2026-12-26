@@ -5,7 +5,6 @@ edition = "2021"
 publish = false
 
 [dependencies]
-# The pin (PORTING.md): the core's own answers (site roots, item titles and
-# search text) that the apps pass to the list.
-vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }
+# The reference, at the pin (PORTING.md).
+vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
 vb-kit = { path = "../harness-kit" }

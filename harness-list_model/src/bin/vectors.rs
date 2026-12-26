@@ -1,14 +1,14 @@
-//! Writes vectors/list_model.bin: the cases, and each app's own answer
-//! beside the rule's. Needs the runners (build-refs.sh).
-use vb_list_model::{refs::Ref, rule, vectors};
+//! Writes vectors/list_model.bin: the lists, the questions and the core's
+//! answers (src/vectors.rs has the format).
+use std::collections::BTreeMap;
+use vb_list_model::vectors;
 
 fn main() {
-    let cases = vectors::cases();
-    let k = Ref::Kotlin.run(&cases);
-    let s = Ref::Swift.run(&cases);
-    let r: Vec<Vec<u8>> = cases.iter().map(|c| rule::answer(c).frame()).collect();
-    let b = vectors::write(&cases, &k, &s, &r);
+    let (lists, cases) = vectors::make();
+    let b = vectors::write(&lists, &cases);
     let p = vb_kit::repo_root().join("vectors/list_model.bin");
     std::fs::write(&p, &b).unwrap();
-    println!("{} cases, {} bytes: {}", cases.len(), b.len(), p.display());
+    let mut by: BTreeMap<&str, usize> = BTreeMap::new();
+    cases.iter().for_each(|c| *by.entry(&c.op).or_default() += 1);
+    println!("{} lists, {} cases, {} bytes: {}; {by:?}", lists.len(), cases.len(), b.len(), p.display());
 }

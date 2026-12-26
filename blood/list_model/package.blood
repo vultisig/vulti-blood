@@ -4,9 +4,22 @@ Package {
     // The functions of ../../seam/list_model.h, and nothing else of C.
     ffi: Ffi { symbols: [
         "vb_list_model_view",
+        "vb_list_model_factors",
         "vb_list_model_site",
-        "vb_list_model_files",
+        "vb_list_model_pick",
+        "vb_list_model_passkeys",
+        "vb_list_model_folders",
+        "vb_list_model_files_in",
+        "vb_list_model_count_in",
+        "vb_list_model_files_found",
+        "vb_list_model_moved",
+        "vb_list_model_folders_in_order",
+        "vb_list_model_folders_inside",
+        "vb_list_model_folder_moved",
+        "vb_list_model_folder_named",
+        "vb_list_model_file_type",
+        "vb_list_model_file_size",
+        "vb_list_model_title_letter",
         "vb_list_model_used",
-        "vb_list_model_text",
     ] }
 }
