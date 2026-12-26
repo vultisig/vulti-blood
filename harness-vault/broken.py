@@ -39,7 +39,7 @@ FAULTS = {
     'stamped-by-proposals': ('session.blood', 'if !u.kept[i].authenticated || u.kept[i].entry.id != id { continue }', 'if u.kept[i].entry.id != id { continue }', 'session', 'saves_after_reading'),
     'stamped-by-the-oldest': ('session.blood', 'u.kept[i].entry.updated_at >= u.kept[b]', 'u.kept[i].entry.updated_at <= u.kept[b]', 'session', 'saves_after_reading'),
     'never-forgets': ('session.blood', 'if live.get_cloned(id).is_some() { keep[i] = true }', 'keep[i] = true', 'session', 'saves_after_reading'),
-    'cache-not-used': ('session.blood', '    if u.opened.get_cloned(id) is .Some(i) { return (u.kept[i].entry.clone(), u.kept[i].authenticated) }\n', '', 'session', 'saves_after_reading'),
+    'cache-not-used': ('session.blood', '    if u.opened.get_cloned(id) is .Some(i) { return (u.kept[i].entry.twin(), u.kept[i].authenticated) }\n', '', 'session', 'saves_after_reading'),
     'alone-is-split': ('session.blood', '            if !t.alone {\n', '            if true {\n', 'session', 'pieces_of_codes'),
     'pin-stays': ('session.blood', 'let pin = i.fields.remove("pin")', 'let pin = i.fields.remove("PIN")', 'session', 'pieces_of_codes'),
     'cosigner-keeps-issuer': ('session.blood', 'u.piece(t, id, false)', 'u.piece(t, id, true)', 'session', 'pieces_of_codes'),

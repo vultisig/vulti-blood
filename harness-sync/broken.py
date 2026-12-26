@@ -99,7 +99,7 @@ FAULTS = {
     # reconcile.blood
     'scan-tie-by-lower-id': ('reconcile.blood', '.Equal => std.text.cmp(found[i].record, v.record), x => x }', '.Equal => std.text.cmp(v.record, found[i].record), x => x }', 'reconcile_and_resolve'),
     'scan-drops-later-version': ('reconcile.blood', '.Err(_) => if !wrote(u, sealed) {', '.Err(_) => if true {', 'reconcile_and_resolve'),
-    'merge-older-than-deletion': ('reconcile.blood', 'if e.updated_at > at { after.push(e.clone()) }', 'after.push(e.clone())', 'reconcile_and_resolve'),
+    'merge-older-than-deletion': ('reconcile.blood', 'if e.updated_at > at { after.push(e.twin()) }', 'after.push(e.twin())', 'reconcile_and_resolve'),
     'copies-merge-too': ('reconcile.blood', ' || (copies && !sync.vault.merge.is_app_record(id)) { continue }', ' { continue }', 'reconcile_and_resolve'),
     'copies-app-records-not': ('reconcile.blood', '(copies && !sync.vault.merge.is_app_record(id))', 'copies', 'reconcile_and_resolve'),
     'custom-merged-again': ('reconcile.blood', 'if (match custom { .Some(c) => c == id, .None => false }) || ', 'if ', 'reconcile_and_resolve'),
@@ -142,7 +142,7 @@ FAULTS = {
     'resolve-updates-deleted': ('reconcile.blood', '    if current.deleted { fail .NoSuchRecord }\n', '', 'reconcile_and_resolve'),
     'resolve-retires-again': ('reconcile.blood', '        if current.retired_at != 0 {', '        if false {', 'reconcile_and_resolve'),
     'resolve-label-as-sent': ('reconcile.blood', 'if sync.vault.clean_label(p.label) is .Some(l) { e.label = l.clone() }', 'e.label = p.label.clone()', 'reconcile_and_resolve'),
-    'resolve-no-title': ('reconcile.blood', '                item.title = t.to_owned()\n', '', 'reconcile_and_resolve'),
+    'resolve-no-title': ('reconcile.blood', '                item.title = sync.vault.entry.own(t)\n', '', 'reconcile_and_resolve'),
     'resolve-no-history': ('reconcile.blood', '    sync.vault.carry_password_history(mut e, current, now)\n', '', 'reconcile_and_resolve'),
     'resolve-keeps-the-save': ('reconcile.blood', '    log.retire_all(vault, u, [record.clone()])?\n', '', 'reconcile_and_resolve'),
     # retire_all in log.blood
