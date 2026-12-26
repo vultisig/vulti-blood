@@ -106,12 +106,14 @@ anywhere.
     drawing on the screen while it runs. Send the whole table.
 15. **Tailcat again, and the relay choice** (after `git pull`; the
     networking session mended `tcp6/conn.blood` line 322 as you found, and
-    one more fault): rebuild the Blood tailcat from main; the same public
+    one more fault): rebuild the Blood tailcat from main at `ec988252` or later (26
+    functions; its long checks passed on Linux); the same public
     relay runs as entry 4, twice a side at most (25 kB one way was 1332 /
     1280 ms for Blood against 617 / 626 for Go: is it level now?). Then
     `reports/net/relay-choice.md`'s Mac steps: `Tailcat.swift.patch` on the
     experiment branch (applies to 3f6bfc16, never compiled),
-    `tc_server_start_nearest` from `tailcat_nearest.h`: does the app start
+    `tc_server_start_nearest` from `tailcat_nearest.h` (compile it with the
+    `CTailcatNearest` folder, and without it against Go's library): does the app start
     on the kept relay, switch, and fall back as the table there says; a few
     connections only. Do NOT apply `Link.swift.patch` (1 s to 5 s): that
     one waits for the owner.
