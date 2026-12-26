@@ -165,9 +165,18 @@ enum Setting {
     Other
 }
 
+/// Whatever a setting says: a damaged export may have its secret there.
+fn Setting.zeroize(mut x: Setting) {
+    let old = std.mem.replace(mut x, .Absent)
+    if move old is .Text(t) {
+        let s = move t
+        std.text.zeroize(mut s)
+    }
+}
+
 fn text_setting(s: view str) -> Setting {
     let t = code_import.text.trim(s)
-    if t.is_empty() { .Absent } else { .Text(t.to_owned()) }
+    if t.is_empty() { .Absent } else { .Text(code_import.text.own(t)) }
 }
 
 /// A whole number, written as one or as text.
@@ -185,14 +194,22 @@ fn Setting.number(x: Setting, usual: u32) -> Option<u32> {
 fn Setting.algorithm(x: Setting) -> Option<Algorithm> {
     match x {
         .Absent => .Some(.Sha1),
-        .Text(s) => match std.text.ascii_upper_str(s) {
-            "SHA1" | "SHA-1" => .Some(.Sha1),
-            "SHA256" | "SHA-256" => .Some(.Sha256),
-            "SHA512" | "SHA-512" => .Some(.Sha512),
-            _ => .None,
+        .Text(s) => if is_either(s, "SHA1", "SHA-1") {
+            .Some(.Sha1)
+        } else if is_either(s, "SHA256", "SHA-256") {
+            .Some(.Sha256)
+        } else if is_either(s, "SHA512", "SHA-512") {
+            .Some(.Sha512)
+        } else {
+            .None
         },
         _ => .None,
     }
+}
+
+/// `s` is `a` or `b`, in any case. Compared where it is: no copy.
+fn is_either(s: str, a: str, b: str) -> bool {
+    std.text.eq_ignore_ascii_case(s, a) || std.text.eq_ignore_ascii_case(s, b)
 }
 
 /// What an export says of one code.
@@ -207,8 +224,12 @@ struct Said {
     period: Setting
 }
 
-/// A damaged link may have its secret in a name.
+/// A damaged link may have its secret in a name or in a setting.
 fn Said.zeroize(mut said: Said) {
+    said.kind.zeroize()
+    said.algorithm.zeroize()
+    said.digits.zeroize()
+    said.period.zeroize()
     std.text.zeroize(mut said.secret)
     std.text.zeroize(mut said.issuer)
     std.text.zeroize(mut said.account)
@@ -217,9 +238,8 @@ fn Said.zeroize(mut said: Said) {
 /// The code, onto the codes; or its names, onto the skipped ones.
 fn Said.read(said: Said, mut out: Codes) fails { Error } {
     if said.kind is .Text(kind) {
-        let k = std.text.ascii_lower_str(kind)
-        if k == "hotp" { return said.skip(.Counter, mut out)? }
-        if k != "totp" { return said.skip(.OtherKind, mut out)? }
+        if std.text.eq_ignore_ascii_case(kind, "hotp") { return said.skip(.Counter, mut out)? }
+        if !std.text.eq_ignore_ascii_case(kind, "totp") { return said.skip(.OtherKind, mut out)? }
     } else if said.kind is .Absent {
     } else {
         return said.skip(.Unreadable, mut out)?
@@ -267,11 +287,11 @@ fn shown(full: str, secret: str) -> str {
     name.to_owned()
 }
 
-/// "Issuer:account", or the account alone.
+/// "Issuer:account", or the account alone. Copies, for the caller to wipe.
 fn label(name: str) -> (str, str) {
     let colon = code_import.text.find_byte(name, ':')
-    if colon == name.len() { return ("", name.clone()) }
-    (name[..colon].clone(), name[colon + 1..].clone())
+    if colon == name.len() { return ("", code_import.text.own(name)) }
+    (code_import.text.own(name[..colon]), code_import.text.own(name[colon + 1..]))
 }
 
 const BASE32: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
@@ -311,7 +331,7 @@ fn canonical_secret(text: str) -> Option<str> {
     // The last letter's bits past the last byte.
     let spare = (n * 5 - bytes * 8).to_u8()
     out[n - 1] = BASE32.byte(((value >> spare) << spare).to_u64())
-    try { .Some(std.bytes.to_str_ascii(out[..n])?) } catch { std.Malformed { .. } => .None }
+    code_import.text.of_bytes(out[..n])
 }
 
 fn encode_base32(data: [u8]) -> str {
@@ -412,8 +432,12 @@ fn decode_payload(bytes: [u8], mut out: Codes) fails { Error } {
 fn decode_parameters(bytes: [u8], mut out: Codes) fails { Error } {
     let p = Parameters { secret: bytes[0..0], name: bytes[0..0], issuer: bytes[0..0] }
     let whole = (try p.read(bytes)).is_ok()
-    let (label_issuer, account) = label(std.text.from_utf8_lossy(p.name))
-    let given = std.text.from_utf8_lossy(p.issuer)
+    let name = lossy(p.name)
+    defer std.text.zeroize(mut name)
+    let (label_issuer, account) = label(name)
+    defer std.text.zeroize(mut label_issuer)
+    let given = lossy(p.issuer)
+    defer std.text.zeroize(mut given)
     let secret = encode_base32(if p.secret.len() > MAX_SECRET { p.secret[..MAX_SECRET] } else { p.secret })
     let said = Said {
         kind: if !whole {
@@ -428,7 +452,7 @@ fn decode_parameters(bytes: [u8], mut out: Codes) fails { Error } {
             .Text("other")
         },
         secret,
-        issuer: if code_import.text.trim(given).is_empty() { label_issuer } else { given },
+        issuer: code_import.text.own(if code_import.text.trim(given).is_empty() { label_issuer } else { given }),
         account,
         algorithm: match p.algorithm {
             0 | 1 => .Absent,
@@ -583,7 +607,7 @@ fn base64_decode(s: [u8], mut out: Vec<u8>) -> bool {
 /// Percent-decoding (`%XX`). Leaves anything that is not a valid escape
 /// untouched.
 fn percent_decode(s: view str) -> str {
-    if code_import.text.find_byte(s, '%') == s.len() { return s.to_owned() }
+    if code_import.text.find_byte(s, '%') == s.len() { return code_import.text.own(s) }
     let bytes: [u8] = s
     let out: Vec<u8> = Vec.with_capacity(bytes.len())
     defer out.zeroize()
@@ -602,8 +626,12 @@ fn percent_decode(s: view str) -> str {
         i = i + 1
     }
     out.push_bytes(bytes[from..])
-    std.text.from_utf8_lossy(out)
+    lossy(out)
 }
+
+/// `String::from_utf8_lossy`. Text that is whole goes through no copy but the one
+/// given back, which the caller wipes.
+fn lossy(b: [u8]) -> str { code_import.text.of_bytes(b) ?? std.text.from_utf8_lossy(b) }
 
 // ---------------------------------------------------------------------------
 // Aegis, 2FAS and otpauth:// text files
@@ -717,14 +745,16 @@ fn text_of(v: Option<code_import.sjson.Val>) -> str {
 fn trimmed(move s: str) -> str {
     let it = move s
     if code_import.text.trim(it).len() == it.len() { return it }
-    let t = code_import.text.trim(it).to_owned()
+    let t = code_import.text.own(code_import.text.trim(it))
     std.text.zeroize(mut it)
     t
 }
 
 /// Something other than null and blank text.
 fn has(v: code_import.sjson.Val, key: str) -> bool {
-    !(setting(v.get(key)) is .Absent)
+    let x = setting(v.get(key))
+    defer x.zeroize()
+    !(x is .Absent)
 }
 
 fn read_json(json: code_import.sjson.Val, mut out: Codes) fails { Error } {
@@ -774,7 +804,10 @@ fn service_said(m: [Option<code_import.sjson.Val>], otp: code_import.sjson.Val, 
     if issuer.is_empty() { issuer = text_of(m[0]) }
     let account = text_of(o[0])
     if account.is_empty() {
-        let (_, a) = label(text_of(o[6]))
+        let full = text_of(o[6])
+        let (before, a) = label(full)
+        std.text.zeroize(mut full)
+        std.text.zeroize(mut before)
         account = a
     }
     Said {
@@ -848,7 +881,18 @@ fn read_part(line: view str, mut parts: Vec<Part>, mut out: Codes) fails { Error
         return
     }
     parts.push(Part { id: part.batch_id, size: part.batch_size, index: part.batch_index })
-    for t in part.codes { out.add(t.clone())? }
+    for t in mut part.codes {
+        // Taken, not copied.
+        let secret = std.mem.replace(mut t.secret, "")
+        out.add(Totp {
+            secret,
+            issuer: t.issuer.clone(),
+            account: t.account.clone(),
+            digits: t.digits,
+            period: t.period,
+            algorithm: t.algorithm,
+        })?
+    }
     for s in part.skipped { out.skip(s.issuer, s.account, s.reason)? }
 }
 
@@ -884,16 +928,18 @@ fn setting_number(key: view str) -> u64 {
 /// read: another app may take the other one.
 fn read_link(link: view str, mut out: Codes) fails { Error } {
     let mark = code_import.text.find_byte(link, '?')
-    let path = link[..mark]
+    // A view: without the type it is a copy, freed as it is.
+    let path: view str = link[..mark]
     let query = code_import.text.after(link, mark)
     let slash = code_import.text.find_byte(path, '/')
     // With no parameters, a secret could be anywhere in the rest.
     let name = if query.is_empty() { "" } else { percent_decode(code_import.text.after(path, slash)) }
     defer std.text.zeroize(mut name)
     let (label_issuer, account) = label(name)
+    defer std.text.zeroize(mut label_issuer)
 
     let said = Said {
-        kind: .Text(path[..slash].clone()),
+        kind: .Text(code_import.text.own(path[..slash])),
         secret: "",
         issuer: "",
         account,
@@ -913,27 +959,36 @@ fn read_link(link: view str, mut out: Codes) fails { Error } {
         defer std.text.zeroize(mut value)
         if which == ISSUER {
             std.text.zeroize(mut said.issuer)
-            said.issuer = value.clone()
+            said.issuer = code_import.text.own(value)
             continue
         }
         given[which] = given[which] + 1
         let twice = given[which] > 1
         if which == 0 {
             std.text.zeroize(mut said.secret)
-            if !twice { said.secret = code_import.text.trim(value).to_owned() }
+            if !twice { said.secret = code_import.text.own(code_import.text.trim(value)) }
+            continue
+        }
+        if which == 4 {
+            // `encoder=steam` (KeePassXC and others): the letters Steam
+            // shows, from a link that otherwise says "totp".
+            if twice || !code_import.text.trim(value).is_empty() {
+                said.kind.zeroize()
+                said.kind = .Text("other")
+            }
             continue
         }
         let x = if twice { Setting.Other } else { text_setting(value) }
         match which {
-            1 => { said.algorithm = x },
-            2 => { said.digits = x },
-            3 => { said.period = x },
-            // `encoder=steam` (KeePassXC and others): the letters Steam
-            // shows, from a link that otherwise says "totp".
-            _ => { if !(x is .Absent) { said.kind = .Text("other") } },
+            1 => { said.algorithm.zeroize(); said.algorithm = x },
+            2 => { said.digits.zeroize(); said.digits = x },
+            _ => { said.period.zeroize(); said.period = x },
         }
     }
-    if code_import.text.trim(said.issuer).is_empty() { said.issuer = label_issuer }
+    if code_import.text.trim(said.issuer).is_empty() {
+        std.text.zeroize(mut said.issuer)
+        said.issuer = code_import.text.own(label_issuer)
+    }
     said.read(mut out)?
 }
 

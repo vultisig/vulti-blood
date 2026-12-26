@@ -36,6 +36,23 @@ pub fn trim(s: view str) -> view str {
     s[from..to]
 }
 
+/// A copy of `s` in a block of its own, never in the value itself as a short
+/// text's is: moved, or put in a list that grows, it leaves nothing behind, and
+/// is wiped where it is.
+pub fn own(s: str) -> str {
+    let out = std.text.with_capacity(s.len() + 1)
+    out.push(s)
+    out
+}
+
+/// `b` as text in a block of its own, `.None` when it is not UTF-8.
+pub fn of_bytes(b: [u8]) -> Option<str> {
+    try { std.bytes.validate_utf8(b)? } catch { std.Malformed { .. } => return .None }
+    let block = std.bytes.Bytes.with_capacity(b.len() + 1)
+    block.push_bytes(b)
+    try { .Some(move block.into_str()?) } catch { std.Malformed { .. } => .None }
+}
+
 /// ASCII, and no space.
 @inline(always)
 fn visible(b: u8) -> bool { b > ' ' && b < 127 }

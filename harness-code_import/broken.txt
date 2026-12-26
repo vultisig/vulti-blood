@@ -35,8 +35,8 @@ code_import.blood
 
 label-for-account
 code_import.blood
-let (_, a) = label(text_of(o[6]))
-let (a, _) = label(text_of(o[6]))
+let (before, a) = label(full)
+let (a, before) = label(full)
 
 name-not-for-issuer
 code_import.blood
@@ -92,3 +92,48 @@ plain-json-outside-strings
 code_import.blood
         if text[i] == '"' { quoted = !quoted }
         quoted = true
+
+wipe-not-a-setting
+code_import.blood
+    said.algorithm.zeroize()\n    said.digits.zeroize()
+    let _ = said.kind is .Absent
+
+wipe-not-a-replaced-setting
+code_import.blood
+            1 => { said.algorithm.zeroize(); said.algorithm = x },
+            1 => { said.algorithm = x },
+
+wipe-not-the-links-issuer
+code_import.blood
+    defer std.text.zeroize(mut label_issuer)\n\n    let said = Said {
+    let said = Said {
+
+wipe-not-a-services-label
+code_import.blood
+        std.text.zeroize(mut full)
+        let _ = full.len()
+
+wipe-not-what-was-asked-for
+code_import.blood
+    defer x.zeroize()\n    !(x is .Absent)
+    !(x is .Absent)
+
+path-is-a-copy
+code_import.blood
+    let path: view str = link[..mark]
+    let path = link[..mark]
+
+secrets-in-place
+text.blood
+    let block = std.bytes.Bytes.with_capacity(b.len() + 1)\n    block.push_bytes(b)\n    try { .Some(move block.into_str()?) } catch { std.Malformed { .. } => .None }
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+
+wipe-not-a-refused-calls-codes
+seam.blood
+    defer wipe_totps(mut totps)
+    let _ = totps.len()
+
+wipe-not-the-vaults-codes
+code_import.blood
+    for t in mut there { std.text.zeroize(mut t.code.secret) }
+    let _ = there.len()

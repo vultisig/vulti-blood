@@ -176,18 +176,27 @@ fn read_roots(mut r: std.bytes.Reader) -> Option<Vec<Option<str>>> {
 fn read_totps(mut r: std.bytes.Reader, mut out: Vec<code_import.Totp>) -> Option<()> {
     let n = r.u32_le()?
     for _ in 0..n {
-        let secret = read_str(mut r)?
-        let issuer = read_str(mut r)?
-        let account = read_str(mut r)?
-        let digits = r.u8()?
-        let period = r.u32_le()?
-        let hash = r.u8()?
-        if hash > 2 { return .None }
-        let algorithm: code_import.Algorithm = if hash == 0 { .Sha1 } else if hash == 1 { .Sha256 } else { .Sha512 }
-        let piece = r.u8()?
-        let alone = read_flag(mut r)?
-        let fixed = read_flag(mut r)?
-        out.push(code_import.Totp { secret, issuer, account, digits, period, algorithm, piece, alone, fixed })
+        let len = r.u32_le()?
+        let secret = code_import.text.of_bytes(r.take(len.to_u64())?)?
+        // In the list first: the caller wipes what is there when the rest of
+        // the code is refused.
+        out.push(code_import.Totp { secret, issuer: "", account: "" })
+        read_totp(mut r, mut out[out.len() - 1])?
     }
+    .Some(())
+}
+
+/// What follows a code's secret.
+fn read_totp(mut r: std.bytes.Reader, mut t: code_import.Totp) -> Option<()> {
+    t.issuer = read_str(mut r)?
+    t.account = read_str(mut r)?
+    t.digits = r.u8()?
+    t.period = r.u32_le()?
+    let hash = r.u8()?
+    if hash > 2 { return .None }
+    t.algorithm = if hash == 0 { .Sha1 } else if hash == 1 { .Sha256 } else { .Sha512 }
+    t.piece = r.u8()?
+    t.alone = read_flag(mut r)?
+    t.fixed = read_flag(mut r)?
     .Some(())
 }
