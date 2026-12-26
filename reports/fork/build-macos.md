@@ -41,16 +41,11 @@ signature; not needed here. If you do strip the binary, sign it again (`codesign
 
 ## Then the Mac library
 
-*Here,* on Linux, `mac/blood-ffi/build.sh` with this fork built all 184 functions of main at f1448f8d, on the built-in back end. Two things in that script need a decision first; I did not change it, it is the
-Mac interface session's:
+*Here,* on Linux, `mac/blood-ffi/build.sh` with this fork built all 184 functions of main at f1448f8d, on both back ends. The script now takes 0.0.22 and 0.0.23, uses the first `blood`
+in the `PATH` and prints its hash. **Compare that hash with the fork's:** the stock compiler and the fork both call themselves 0.0.23.
 
-1. **It refuses any compiler but `blood 0.0.22`.** The line `case "$(blood --version)"` must allow 0.0.23.
-2. **It sets `MACOSX_DEPLOYMENT_TARGET=14.0`, which Blood drops without a word: the library is then built for 15.0.** Shown here: 14.0 gives 15.0; 14.4 gives 14.4. Upstream ignores anything below 14.4,
-   since its locks use a macOS call that came with 14.4. The app's own floor is 14.0 (`apple/project.yml`). **For this experiment set both to 14.4** or the linker will warn that the library is newer than
-   the app, and the app may not start on 14.0 to 14.3.
-
-`mac/blood-ffi/build.sh` puts `~/.blood/bin` in front of the `PATH`. If a stock `blood` lives there it wins over the fork: make `~/.blood/bin/blood` a link to `~/blood23/fork/blood`, or
-take it out of the way. `blood --version` does not tell them apart by number (both say 0.0.23), only by the hash in brackets.
+**The library needs macOS 14.4.** Blood ignores `MACOSX_DEPLOYMENT_TARGET` below 14.4 without a word and builds for 15.0 (shown here), since its locks use a macOS call that came with 14.4. The script sets 14.4. The app's own
+floor is 14.0 (`apple/project.yml`): **set the app to 14.4 too for this experiment,** or the linker will warn that the library is newer, and the app may not start on 14.0 to 14.3.
 
 ## What in our ten commits depends on the platform
 
