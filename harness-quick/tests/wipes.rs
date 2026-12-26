@@ -199,7 +199,16 @@ fn set() -> Set {
     let mut file = login.clone();
     (file.password, file.host) = (String::new(), String::new());
     file.file = Some(vulti_core::blob::FileRef { label: "github".into(), name: "f".into(), key: file_key.clone(), ..Default::default() });
-    let entries = make::packed(&[login, with_key, file]);
+    // Many logins of one site with a password short enough for Blood to keep it
+    // in the value itself (up to 23 bytes): a list of them that grows or is
+    // sorted moves them, and a move leaves the bytes behind.
+    let short: String = (0..16).map(|_| (b'a' + g.below(26) as u8) as char).collect();
+    let mut all = vec![login, with_key, file];
+    all.extend((0..40).map(|i| vulti_core::vault::Entry {
+        id: format!("s{i}"), host: "github.com".into(), username: format!("u{}", i * 7 % 40), password: short.clone(),
+        updated_at: i % 5, quick: true, ..Default::default()
+    }));
+    let entries = make::packed(&all);
     let cred = serde_json::to_vec(&vulti_core::vault::Credential {
         username: "jo".into(), password: password.clone(), notes: notes.clone(), ..Default::default()
     }).unwrap();
@@ -211,6 +220,7 @@ fn set() -> Set {
             needle("prk", &prk), needle("host_slot_key", &host_key), needle("name_slot_key", &name_key),
             needle("password", password.as_bytes()), needle("notes", notes.as_bytes()), needle("file_key", file_key.as_bytes()),
             needle("passkey", &private), needle("passkey_hex", hex::encode(&private).as_bytes()),
+            needle("short_password", short.as_bytes()),
         ],
         key: mask(&key),
         entries: mask(&entries),
