@@ -79,6 +79,9 @@ func main() {
 		logf = log.Printf
 	}
 	switch cmd {
+	case "disco":
+		discoVectors()
+		return
 	case "vectors":
 		vectors()
 		return

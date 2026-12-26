@@ -33,6 +33,10 @@ COPIES = [
     ("n.stack.count(!n.server)", "n.stack.count(n.server)", "busy taken the wrong way round"),
     ("        n.answers = n.answers + 1\n", "", "answers not counted"),
     (".Some(((inner_address(n.public), p), far))", ".Some((far, (inner_address(n.public), p)))", "the ends of a connection exchanged"),
+    ("if who == n.peers[i].disco { disco_message", "if true { disco_message", "a disco message by any key's name"),
+    (".Some(.Pong { tx: id, .. }) => if n.ping == .Some(id) {", ".Some(.Pong { tx: id, .. }) => if id == id {", "any pong taken for an answer"),
+    ("disco.v4(127, 3, 3, 40, place)", "disco.v4(127, 3, 3, 40, 0)", "the wrong place named in a pong"),
+    ("mut look, theirs)", "mut look, from)", "the disco key of a client taken from elsewhere"),
 ]
 scratch = pathlib.Path(sys.argv[1]).resolve()
 only = [int(x) for x in sys.argv[2:]] or range(len(COPIES))

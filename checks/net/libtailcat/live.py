@@ -106,11 +106,7 @@ def pair(name, sl, cl, port):
     ok(f"{name}: 16 connections at once", out == [True] * 16)
     a, b = cl.number("client_ping", c, cl.token(5)), cl.text("client_disco_ping", c, cl.token(5))
     d = json.loads(b[1]) if b[0] == OK else {}
-    if sl is not cl and name.startswith("blood"):
-        # Known (reports/net/libtailcat.md): Blood does not answer a disco ping yet.
-        ok(f"{name}: ping; the disco ping goes unanswered, as yet", a[0] == OK and b[0] == TIMEOUT)
-    else:
-        ok(f"{name}: pings", a[0] == OK and sorted(d) == ["derp_region_code", "derp_region_id", "endpoint", "latency"] and 0 < d["latency"] < 1, f"{a[1]} ms, {b[1]}")
+    ok(f"{name}: pings", a[0] == OK and sorted(d) == ["derp_region_code", "derp_region_id", "endpoint", "latency"] and 0 < d["latency"] < 1, f"{a[1]} ms, {b[1]}")
     r = cl.handle("client_dial", c, cl.token(5), 9, 1)
     ok(f"{name}: a port nobody listens to", r[0] == FAILURE and "refused" in r[1], r[1])
 

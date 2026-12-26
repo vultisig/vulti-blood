@@ -12,6 +12,7 @@ Package {
         Dep { name: "relaymap", source: .Path { path: "../relaymap" }, caps: [], allow_ffi: true }
         Dep { name: "tls", source: .Blood, caps: [.Fs] }
         Dep { name: "tcaddr", source: .Path { path: "../tcaddr" }, caps: [], allow_ffi: true }
+        Dep { name: "disco", source: .Path { path: "../disco" }, caps: [], allow_ffi: true }
         Dep { name: "derp", source: .Path { path: "../derp" }, caps: [.Net, .Env, .Stdio, .Random], allow_ffi: true }
         Dep { name: "wireguard", source: .Path { path: "../wireguard" }, caps: [.Random], allow_ffi: true }
         Dep { name: "tcp6", source: .Path { path: "../tcp6" }, caps: [.Random, .Env, .Stdio], allow_ffi: true }

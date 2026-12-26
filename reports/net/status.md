@@ -15,7 +15,7 @@
 | Relay choice | **done on loopback**, as the apps choose | `relaymap.md` |
 | **Drop-in library**: libtailcat's C interface over it (first Mac build, decision 27) | **works on Linux** with the Go library both ways, through a relay; never run on a Mac | `libtailcat.md` |
 | SACK and CUBIC (from gVisor) | after direct paths (coordinator, decision 27), not started | `plan.md`, `tcp6.md` |
-| direct paths, moving between networks | **next**; the last proof needs the owner's Mac for two networks | `plan.md` |
+| direct paths, moving between networks | **begun**: disco messages (`blood/net/disco`, compared with Tailscale's own packets both ways), pings through the relay sent and answered. Missing: the UDP socket, STUN, own addresses, path choice (`direct.md`); the last proof needs the owner's Mac for two networks | `plan.md` |
 | iroh relay, then iroh QUIC | **parked** (owner, 2026-12-26): focus is tailcat relay and direct parity | `plan.md`, `iroh-wire.md` |
 
 ## For the Mac session

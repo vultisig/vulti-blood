@@ -636,3 +636,73 @@ test "a client is busy until its end is acknowledged, a server until all is over
         assert c.busy() == 0 && s.busy() == 0
     }
 }
+
+test "a server answers the disco pings of its clients, by the key each named first" {
+    provide { std.sys.Random.Live } {
+        let h = hub(0)
+        let s = tailcat.Node.server([0x11; 32], PSK, "relay.example", h.now)?
+        defer s.close()
+        s.set_region(301)
+        let _ = enter(mut h, mut s)
+        pump(mut h, 0, mut s)?
+        pump(mut h, 0, mut s)?
+        let me: [u8; 32] = [0x66; 32]
+        h.wires.push(Wire { up: std.bytes.Bytes.new(), down: std.bytes.Bytes.new(), joined: true, key: me })
+        let mine: [u8; 32] = [0x40; 32]
+        let other: [u8; 32] = [0x50; 32]
+        let .Some(key) = disco.shared(mine, s.disco_key()) else { assert false; return }
+        let .Some(wrong) = disco.shared(other, s.disco_key()) else { assert false; return }
+        let id: [u8; 12] = [7; 12]
+        let ping = disco.seal(key, std.crypto.x25519_public(mine), [1; 24], disco.Message.Ping { tx: id, node: me })
+        // Nobody it knows yet.
+        deliver(mut h, me, s.public_key(), ping)
+        pump(mut h, 0, mut s)?
+        assert h.wires[1].down.len() == 0
+        let m = hello(me)
+        m.truncate(37)
+        m.push_bytes(std.crypto.x25519_public(mine))
+        deliver(mut h, me, s.public_key(), m)
+        // Later words about the key change nothing.
+        deliver(mut h, me, s.public_key(), hello(me))
+        pump(mut h, 0, mut s)?
+        h.wires[1].down.clear()
+        deliver(mut h, me, s.public_key(), disco.seal(wrong, std.crypto.x25519_public(other), [2; 24], disco.Message.Ping { tx: id, node: me }))
+        deliver(mut h, me, s.public_key(), disco.seal(wrong, std.crypto.x25519_public(mine), [2; 24], disco.Message.Ping { tx: id, node: me }))
+        deliver(mut h, me, s.public_key(), disco.seal(key, std.crypto.x25519_public(other), [2; 24], disco.Message.Ping { tx: id, node: me }))
+        deliver(mut h, me, s.public_key(), disco.seal(key, std.crypto.x25519_public(mine), [2; 24], disco.Message.CallMeMaybe { ends: [disco.v4(192, 0, 2, 1, 9)] }))
+        pump(mut h, 0, mut s)?
+        assert h.wires[1].down.len() == 0
+        deliver(mut h, me, s.public_key(), ping)
+        pump(mut h, 0, mut s)?
+        let d = h.wires[1].down.view_of().to_vec()
+        assert d.len() > 37 && d[0] == 5
+        assert disco.sender(d[37..]) == .Some(s.disco_key())
+        assert disco.open(key, d[37..]) == .Some(disco.Message.Pong { tx: id, from: disco.v4(127, 3, 3, 40, 301) })
+    }
+}
+
+test "a client's disco ping is answered; an answer to another is not one" {
+    provide { std.sys.Random.Live } {
+        let h = hub(0)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        c.disco_ping(mut h.wires[1].up)
+        run(mut h, mut s, mut c, 300, mut echo)?
+        // Not said before it was up.
+        assert c.state() is .Up && c.pongs() == 0
+        c.disco_ping(mut h.wires[1].up)
+        run(mut h, mut s, mut c, 50, mut echo)?
+        assert c.pongs() == 1
+        s.disco_ping(mut h.wires[0].up)
+        let k = std.crypto.hmac_sha256([0x11u8; 32], "github.com/tailscale/tailcat disco key v1")
+        let .Some(key) = disco.shared(k, c.disco_key()) else { assert false; return }
+        c.disco_ping(mut h.wires[1].up)
+        deliver(mut h, s.public_key(), c.public_key(), disco.seal(key, s.disco_key(), [3; 24], disco.Message.Pong { tx: [0; 12], from: disco.v4(1, 2, 3, 4, 5) }))
+        pump(mut h, 1, mut c)?
+        assert c.pongs() == 1
+        run(mut h, mut s, mut c, 50, mut echo)?
+        assert c.pongs() == 2
+    }
+}

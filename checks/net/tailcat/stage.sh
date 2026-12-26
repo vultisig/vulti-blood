@@ -6,6 +6,6 @@ set -eu
 top=$(cd "$(dirname "$0")/../../.." && pwd)
 rm -rf "$1/blood"; mkdir -p "$1/blood/net"
 cp -r "$top/blood/xchacha" "$1/blood/xchacha"
-for p in secure relaymap tcaddr nacl derp wireguard tcp6 tailcat libtailcat; do cp -r "$top/blood/net/$p" "$1/blood/net/$p"; rm -rf "$1/blood/net/$p/.blood"; done
+for p in secure relaymap tcaddr nacl disco derp wireguard tcp6 tailcat libtailcat; do cp -r "$top/blood/net/$p" "$1/blood/net/$p"; rm -rf "$1/blood/net/$p/.blood"; done
 echo 'Workspace { members: ["blood/xchacha", "blood/net/*"] }' >"$1/workspace.blood"
 cp "$(dirname "$0")/package.lock" "$1/package.lock"

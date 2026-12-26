@@ -1,0 +1,77 @@
+// Packets Tailscale's own code made (checks/net/tailcat-peer: `tailcat-peer disco`), from the test key 0x33 to 0x44.
+namespace disco.disco_tests
+
+const TX: [u8; 12] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+const V4: disco.End = disco.End { ip: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 192, 0, 2, 7], port: 41641 }
+const V6: disco.End = disco.End { ip: [0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7], port: 3478 }
+
+fn private(b: u8) -> [u8; 32] {
+    let k: [u8; 32] = [b; 32]
+    k[0] = b & 248
+    k[31] = b & 127 | 64
+    k
+}
+
+fn node() -> [u8; 32] { std.crypto.x25519_public(private(0x55)) }
+
+fn unhex(s: str) -> Vec<u8> { std.enc.hex_decode_vec(s) ?? [] }
+
+struct Case { name: str, hex: str, is: Option<disco.Message>, padding: u64 = 0 }
+
+fn cases() -> Vec<Case> {
+    [
+        Case { name: "ping", hex: "5453f09f92ac7b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b143d592531f4cc00d025e0e89afcfbbd31cae49d0e058e542e9566f95ed069337058d0dfd49ba1579d0bda96557cbda5aae43cc818a44367eb6289dff48f79d542febd14844403006619b3dd5884274a42a2740fff854c", is: .Some(disco.Message.Ping { tx: TX, node: node() }) },
+        Case { name: "ping without a key", hex: "5453f09f92ac7b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b14469d2771026032648b0b9bb01925dfa9a166c20a70219d8be8cdb51be61e9c6389dff2a63b2862dfec29cc23ebe5e9224d943197a1ee", is: .Some(disco.Message.Ping { tx: TX, node: [0; 32] }) },
+        Case { name: "ping, 100 bytes more", hex: "5453f09f92ac7b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b1409a5509359a13dd07d11aa28659ad1517ffc4a9b55208cd934d5193a83ffa28e9c0e2abc963c9ebe02985007e5b469fddaf1321145fefe0867dbba1536c35efef2e17eeea063d32725fc70cf1452098b9328eb2879d26e77ed45714fb251ff19b7a1c562c29ca6e6161810fbb1ee4928635ef2be1b8b5a7ec4b0beda1aee5eb284360f8790d4189857e6ffbb02ba63c7f7284ba77e8c055574047c58fc0ba0c3be624ea65f922106d0b785b12b8617dd5a828738c26077c1422b", is: .Some(disco.Message.Ping { tx: TX, node: node() }), padding: 100 },
+        Case { name: "pong 4", hex: "5453f09f92ac7b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b14e8da3b6188d8610d837ddc6a22f6403c52bfe1f9a6e39d9b2573a35788e6d2348f2488688de405e1fdb69ea2d5b5ba3150d89e33cb3e786f573da39b834b82644349dedc89b8eda9", is: .Some(disco.Message.Pong { tx: TX, from: V4 }) },
+        Case { name: "pong 6", hex: "5453f09f92ac7b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b145e49b4dd3ed5da301f859ae1f13fefa4254190c4d4a2ec324ea7a4ae5770e49c94086b2d7f5f3aecf961e9f4cc1d18fc16167f02a096eb0de13ca2c931dc24c7575fa6736c159323", is: .Some(disco.Message.Pong { tx: TX, from: V6 }) },
+        Case { name: "call me", hex: "5453f09f92ac7b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b14f584cebce425479701a2664a859d4886b00089bc34ae5926bdf2ce7b05cfb4b9cbf34c7f367be6a6e2d0d74d9b85fc699428013cb500eefb6d040dadc1bba116bc15a1130723cf1a7abf1ad95dd7", is: .Some(disco.Message.CallMeMaybe { ends: [V4, V6] }) },
+        Case { name: "call me, nowhere", hex: "5453f09f92ac7b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b1466f407f0f486f9592e1a2af6d572e15d17a69764366eee8a8b847d7fa5c389a193ba3f4ceec2530a5ee0", is: .Some(disco.Message.CallMeMaybe { ends: [] }) },
+        Case { name: "call me, cut", hex: "5453f09f92ac7b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b1400aeea0b3467a7350628b00a67ab6c0e20d58e7818c6fc3af7418efcaa9af874513e3070d79f6f32f4b8b2b806a4bfcf315c357cab4bbaaea2aea91eb7", is: .Some(disco.Message.CallMeMaybe { ends: [] }) },
+        Case { name: "another kind", hex: "5453f09f92ac7b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b1458b00ad87fc9595a66c3dc54b6f8e504bdb3c1d4e2814d9a4a6e99922fa6360584221ac63ac97c703f301a35e7", is: .None },
+        Case { name: "a short ping", hex: "5453f09f92ac7b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b14d708718b835e314dceeb6b3e82b896b87ed113015bfa39e79b495a049bb00d06546ecd9ecbfb24c5f092bb3a54", is: .None },
+    ]
+}
+
+test "Tailscale's packets are opened, and made again to the byte" {
+    let .Some(key) = disco.shared(private(0x44), std.crypto.x25519_public(private(0x33))) else { assert false; return }
+    let .Some(same) = disco.shared(private(0x33), std.crypto.x25519_public(private(0x44))) else { assert false; return }
+    assert key == same
+    for c in cases() {
+        let p = unhex(c.hex)
+        assert disco.sender(p) == .Some(std.crypto.x25519_public(private(0x33)))
+        assert disco.open(key, p) == c.is
+        // What names nothing is not what we would say.
+        if c.name == "call me, cut" { continue }
+        if c.is is .Some(m) {
+            let nonce: [u8; 24] = [0; 24]
+            let _ = std.slice.copy_bytes(mut nonce, p[38..62])
+            assert disco.seal(key, std.crypto.x25519_public(private(0x33)), nonce, m, c.padding) == p
+        }
+    }
+}
+
+test "anything else is none" {
+    let .Some(key) = disco.shared(private(0x44), std.crypto.x25519_public(private(0x33))) else { assert false; return }
+    let p = unhex(cases()[0].hex)
+    for i in 0..p.len() {
+        // Cut anywhere, or one bit changed anywhere but in the sender's key, which is for the caller to look at.
+        assert disco.open(key, p[0..i]) is .None
+        let q = p.clone()
+        q[i] = q[i] ^ 1
+        assert (i >= 6 && i < 38) || disco.open(key, q) is .None
+    }
+    assert disco.sender(p[0..61]) is .None && disco.sender(p[0..62]).is_some()
+    assert disco.open([7u8; 32], p) is .None
+    // A WireGuard packet of any type.
+    for t in 1..5u8 {
+        let w: [u8; 148] = [0; 148]
+        w[0] = t
+        assert disco.sender(w) is .None
+    }
+    let many: Vec<disco.End> = Vec.filled(200, V4)
+    let sealed = disco.seal(key, node(), [1; 24], disco.Message.CallMeMaybe { ends: many })
+    let .Some(.CallMeMaybe { ends }) = disco.open(key, sealed) else { assert false; return }
+    assert ends.len() == 64
+    assert disco.v4(192, 0, 2, 7, 41641) == V4
+}

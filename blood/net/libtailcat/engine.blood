@@ -53,6 +53,7 @@ pub linear struct State {
 pub fn millis() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
 
 pub fn peer(move n: tailcat.Node, area: tcaddr.Region, address: str) -> std.sync.Shared<std.sync.Mutex<State>> {
+    n.set_region(area.id)
     let node = Vec.new_linear<tailcat.Node>()
     node.push_linear(n)
     std.sync.Shared.new_mutex<State>(State {
@@ -104,7 +105,8 @@ pub enum Ask {
     /// The right to write, one at a time.
     Turn(u64),
     Write(u64),
-    /// More answers than these.
+    /// More answers than these, to a hello and to a disco ping.
+    Answer(u64),
     Pong(u64),
     /// No connection is under way any more.
     Quiet,
@@ -137,7 +139,8 @@ fn look(mut s: State, ask: Ask, data: [u8], now: u64) -> Option<Answer> needs { 
                 .None => .None,
             }
         },
-        .Pong(before) => if s.node[0].answers() > before { .Some(Answer {}) } else { .None },
+        .Pong(before) => if s.node[0].pongs() > before { .Some(Answer {}) } else { .None },
+        .Answer(before) => if s.node[0].answers() > before { .Some(Answer {}) } else { .None },
         .Quiet => if s.node[0].busy() == 0 { .Some(Answer {}) } else { .None },
         .Stand(serial) | .Read(serial, _) | .Turn(serial) | .Write(serial) => {
             let .Some(i) = item(s, serial) else { return no(interrupted()) }

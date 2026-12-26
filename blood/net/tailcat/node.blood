@@ -4,8 +4,8 @@
 // clock in here: the caller has the connection to the relay, brings what came
 // from it and the time, and sends what is put into `tx`.
 //
-// Left out: every direct path (disco, STUN, UDP). Such packets are dropped,
-// which the other side takes for a network that does not let them through.
+// Not here yet: direct paths (STUN, UDP). Disco pings that come through the relay are answered, as Tailscale answers them; a
+// call to try a direct path is not followed, which the other side takes for a network that does not let it through.
 namespace tailcat
 
 /// tailcat's ports for Vulti's two kinds of connection.
@@ -75,6 +75,9 @@ linear struct Peer {
     /// Its address in the tunnel, which follows from the key.
     inner: [u8; 16],
     tunnel: wireguard.Tunnel,
+    /// Its key for finding paths, the first it named, and the one it makes with ours; none if the two make none.
+    disco: [u8; 32],
+    path_key: Option<std.crypto.Secret<[u8; 32]>>,
     /// When it last said hello or, once `known`, something inside the tunnel.
     heard: u64,
     /// It has the pre-shared key: a packet of its came out of the tunnel.
@@ -105,6 +108,11 @@ pub linear struct Node {
     again_at: u64,
     answered: Option<u64>,
     answers: u64,
+    /// The relay's region by its number, which our answers to disco pings name.
+    place: u16,
+    /// The disco ping of ours that is out, and how often one was answered.
+    ping: Option<[u8; 12]>,
+    pongs: u64,
     /// Who may say hello to a server; anyone while there is none.
     welcome: Vec<[u8; 32]>,
 }
@@ -119,11 +127,23 @@ pub fn inner_address(key: [u8; 32]) -> [u8; 16] {
 }
 
 /// The public half of the key for finding paths, which tailcat derives from
-/// the node's (discoPrivateForNode). Only ever announced here.
+/// the node's (discoPrivateForNode). 
 pub fn disco_public(private: [u8; 32]) -> [u8; 32] {
-    let k = std.crypto.hmac_sha256(private, "github.com/tailscale/tailcat disco key v1")
+    let k = disco_private(private)
     defer std.mem.volatile_zero(mut k)
     std.crypto.x25519_public(k)
+}
+
+/// The caller wipes it.
+fn disco_private(private: [u8; 32]) -> [u8; 32] { std.crypto.hmac_sha256(private, "github.com/tailscale/tailcat disco key v1") }
+
+/// The key two nodes have for disco messages.
+fn path_key(mine: [u8; 32], theirs: [u8; 32]) -> Option<std.crypto.Secret<[u8; 32]>> {
+    let k = disco_private(mine)
+    defer std.mem.volatile_zero(mut k)
+    let .Some(s) = disco.shared(k, theirs) else { return .None }
+    defer std.mem.volatile_zero(mut s)
+    .Some(kept(s))
 }
 
 fn kept(k: [u8; 32]) -> std.crypto.Secret<[u8; 32]> {
@@ -152,7 +172,7 @@ fn make(private: [u8; 32], psk: [u8; 32], relay_host: str, server: bool, o: tcp6
     }
     Node {
         relay, private: kept(private), psk: kept(psk), public, disco: disco_public(private), server, peers: Vec.new_linear<Peer>(), stack,
-        state: State.Joining, hello_at: 0, began: now, relay_heard: now, clock: now, resume: if server { .Up } else { .Calling }, failures: 0, again_at: 0, answered: .None, answers: 0, welcome: [],
+        state: State.Joining, hello_at: 0, began: now, relay_heard: now, clock: now, resume: if server { .Up } else { .Calling }, failures: 0, again_at: 0, answered: .None, answers: 0, place: 0, ping: .None, pongs: 0, welcome: [],
     }
 }
 
@@ -166,7 +186,7 @@ pub fn Node.client(a: tcaddr.Address, private: [u8; 32], relay_host: str, now: u
             fail e
         },
     }
-    n.peers.push_linear(Peer { key: a.server, inner: inner_address(a.server), tunnel: t, heard: now, known: false })
+    n.peers.push_linear(Peer { key: a.server, inner: inner_address(a.server), tunnel: t, disco: a.disco, path_key: path_key(private, a.disco), heard: now, known: false })
     n
 }
 
@@ -217,11 +237,14 @@ pub fn Node.close(move n: Node) {
     relay.close()
     private.wipe()
     psk.wipe()
-    Vec.drain_with(move peers) { move p =>
-        let Peer { tunnel, .. } = move p
-        tunnel.wipe()
-    }
+    Vec.drain_with(move peers) { move p => forget(move p) }
     stack.close()
+}
+
+fn forget(move p: Peer) {
+    let Peer { tunnel, path_key, .. } = move p
+    tunnel.wipe()
+    match move path_key { .Some(k) => k.wipe(), .None => {} }
 }
 
 pub fn Node.state(n: Node) -> State { n.state }
@@ -317,7 +340,7 @@ fn packet(mut n: Node, from: [u8; 32], d: [u8], now: u64, wall: std.time.Timesta
         // it is from. A disco key of zeros is no hello there.
         if d.len() < HELLO_LEN || std.bytes.eq(d[37..69], [0u8; 32]) { return }
         if n.welcome.len() > 0 && !n.welcome.contains(from) { return }
-        if welcome(mut n, from, now) { put(mut n, from, [MEOW[0], MEOW[1], MEOW[2], MEOW[3], 2], mut tx) }
+        if welcome(mut n, from, d[37..69], now) { put(mut n, from, [MEOW[0], MEOW[1], MEOW[2], MEOW[3], 2], mut tx) }
         return
     }
     let .Some(i) = by_key(n, from) else { return }
@@ -325,6 +348,11 @@ fn packet(mut n: Node, from: [u8; 32], d: [u8], now: u64, wall: std.time.Timesta
         n.answered = .Some(now)
         n.answers = n.answers + 1
         if n.state is .Calling { n.state = .Up }
+        return
+    }
+    if disco.sender(d) is .Some(who) {
+        // Another key than the one it named first is not its.
+        if who == n.peers[i].disco { disco_message(mut n, i, d, mut tx) }
         return
     }
     let out: Vec<Vec<u8>> = []
@@ -339,6 +367,64 @@ fn packet(mut n: Node, from: [u8; 32], d: [u8], now: u64, wall: std.time.Timesta
     }
 }
 
+/// A disco message that came through the relay.
+fn disco_message(mut n: Node, i: u64, d: [u8], mut tx: std.bytes.Bytes) needs { std.sys.Random } {
+    let got: Option<disco.Message> = if n.peers[i].path_key is .Some(k) { k.with_bytes { b => opened(b, d) } } else { .None }
+    match got {
+        .Some(.Ping { tx: id, .. }) => {
+            // As Tailscale names a relay: 127.3.3.40, and the region's number for a port.
+            let place = n.place
+            say_disco(mut n, i, disco.Message.Pong { tx: id, from: disco.v4(127, 3, 3, 40, place) }, mut tx)
+        },
+        .Some(.Pong { tx: id, .. }) => if n.ping == .Some(id) {
+            n.ping = .None
+            n.pongs = n.pongs + 1
+        },
+        // Where it may be reached: not tried yet.
+        .Some(.CallMeMaybe { .. }) | .None => {},
+    }
+}
+
+fn opened(key: [u8], d: [u8]) -> Option<disco.Message> {
+    let k: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut k)
+    let _ = std.slice.copy_bytes(mut k, key)
+    disco.open(k, d)
+}
+
+fn sealed(key: [u8], me: [u8; 32], nonce: [u8; 24], m: disco.Message) -> Vec<u8> {
+    let k: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut k)
+    let _ = std.slice.copy_bytes(mut k, key)
+    disco.seal(k, me, nonce, m)
+}
+
+/// Says it to a peer through the relay. Without random bytes nothing is said.
+fn say_disco(mut n: Node, i: u64, m: disco.Message, mut tx: std.bytes.Bytes) needs { std.sys.Random } {
+    let nonce: [u8; 24] = [0; 24]
+    try { let _ = std.slice.copy_bytes(mut nonce, std.sys.Random.bytes(24)?) } catch { std.os.Errno { .. } => return }
+    let me = n.disco
+    let to = n.peers[i].key
+    let p: Vec<u8> = if n.peers[i].path_key is .Some(k) { k.with_bytes { b => sealed(b, me, nonce, m) } } else { [] }
+    if p.len() > 0 { put(mut n, to, p, mut tx) }
+}
+
+/// Which region the relay is of, for what is said to others about it.
+pub fn Node.set_region(mut n: Node, id: i64) { if id > 0 && id < 65536 { n.place = id.to_u16() } }
+
+/// A client's disco ping of its server, through the relay: the answer moves `pongs`. Tailscale's nodes answer it too.
+pub fn Node.disco_ping(mut n: Node, mut tx: std.bytes.Bytes) needs { std.sys.Random } {
+    if n.server || !(n.state is .Up) { return }
+    let id: [u8; 12] = [0; 12]
+    try { let _ = std.slice.copy_bytes(mut id, std.sys.Random.bytes(12)?) } catch { std.os.Errno { .. } => return }
+    n.ping = .Some(id)
+    let me = n.public
+    say_disco(mut n, 0, disco.Message.Ping { tx: id, node: me }, mut tx)
+}
+
+/// How often the last disco ping sent was answered.
+pub fn Node.pongs(n: Node) -> u64 { n.pongs }
+
 fn by_key(n: Node, key: [u8; 32]) -> Option<u64> {
     for i in 0..n.peers.len() { if n.peers[i].key == key { return .Some(i) } }
     .None
@@ -350,7 +436,7 @@ fn by_inner(n: Node, a: [u8]) -> Option<u64> {
 }
 
 /// Whether the server has a place for this client, a new one or not.
-fn welcome(mut n: Node, from: [u8; 32], now: u64) -> bool {
+fn welcome(mut n: Node, from: [u8; 32], theirs: [u8], now: u64) -> bool {
     if by_key(n, from) is .Some(i) {
         if !n.peers[i].known { n.peers[i].heard = now }
         return true
@@ -362,14 +448,23 @@ fn welcome(mut n: Node, from: [u8; 32], now: u64) -> bool {
     }
     let made: Option<wireguard.Tunnel> = n.private.with_bytes { mine => n.psk.with_bytes { psk => tunnel(mine, from, psk) } }
     let .Some(t) = made else { return false }
-    let p = Peer { key: from, inner: inner_address(from), tunnel: t, heard: now, known: false }
+    let look: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut look, theirs)
+    let k: Option<std.crypto.Secret<[u8; 32]>> = n.private.with_bytes { mine => path_key_of(mine, look) }
+    let p = Peer { key: from, inner: inner_address(from), tunnel: t, disco: look, path_key: k, heard: now, known: false }
     if place is .Some(i) {
-        let Peer { tunnel: old, .. } = std.mem.replace(mut n.peers.items[i], move p)
-        old.wipe()
+        forget(std.mem.replace(mut n.peers.items[i], move p))
     } else {
         n.peers.push_linear(p)
     }
     true
+}
+
+fn path_key_of(mine: [u8], theirs: [u8; 32]) -> Option<std.crypto.Secret<[u8; 32]>> {
+    let k: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut k)
+    let _ = std.slice.copy_bytes(mut k, mine)
+    path_key(k, theirs)
 }
 
 fn tunnel(mine: [u8], peer: [u8; 32], psk: [u8]) -> Option<wireguard.Tunnel> {

@@ -18,7 +18,7 @@ App: the Mac app calls it.
 | `tc_server_listen`, `tc_listener_accept` | yes | done for TCP; UDP fails (TC_FAILURE) |
 | `tc_client_dial` | yes | done for TCP; UDP fails. **Differs**: an address without its relay's details fails; the app's addresses have them |
 | `tc_conn_read`, `tc_conn_write` | yes | done |
-| `tc_client_disco_ping` | yes | **differs**: `endpoint` is always empty (there are no direct paths yet), the latency is that of a tailcat hello through the relay |
+| `tc_client_disco_ping` | yes | **differs**: `endpoint` is always empty, as there are no direct paths yet. A real disco ping through the relay, answered by Go's servers and ours |
 | `tc_conn_close_write`, `tc_abi_version` | Android | done |
 | `tc_conn_readable`, `tc_client_ping`, `tc_server_allow_client`, `tc_drain` | no | done |
 | `tc_address_resolve` | no | **differs**: only for an address that has its relay's details; no map is fetched |
@@ -26,7 +26,7 @@ App: the Mac app calls it.
 
 None is missing.
 
-Two effects on the other side: a **Go** client's `tc_client_disco_ping` to a Blood server gets no answer (TC_TIMEOUT), so an app of today shows no route for that link; the link itself works. And `error` texts of a broken connection are shorter than Go's (no addresses in them). Closing a client or server while its thread asks DNS waits for DNS; relays whose map gives an IPv4 address, as tailcat's do, are not looked up.
+A Go client's `tc_client_disco_ping` to a Blood server is answered, so an app of today shows its route: the relay. The `error` texts of a broken connection are shorter than Go's (no addresses in them). Closing a client or server while its thread asks DNS waits for DNS; relays whose map gives an IPv4 address, as tailcat's do, are not looked up.
 
 If the library itself fails (a trap), the call gives TC_FAILURE and "internal tailcat failure", as Go's does for a panic; memory is lost then, and that client or server is of no more use.
 
@@ -35,7 +35,7 @@ If the library itself fails (a trap), the call gives TC_FAILURE and "internal ta
 | Check | Result |
 |---|---|
 | `same.py`: the same 494 calls to both libraries with nobody to answer: configurations, addresses, handles of every kind with tokens of every kind, NULL, waits that end by time, cancel and close. Status and text compared, addresses byte for byte | 494 of 494 the same |
-| `live.sh`: server and client by either library, over TLS through Tailscale's own DERP server on 127.0.0.1: dial, info, 1 and 16 MiB both ways (SHA-256), 16 connections at once, half-close, cancel, a closed listener, refused ports, drain | Blood-Blood, Go-Blood, Blood-Go, Go-Go: all as expected; the disco ping above is the known exception |
+| `live.sh`: server and client by either library, over TLS through Tailscale's own DERP server on 127.0.0.1: dial, info, 1 and 16 MiB both ways (SHA-256), 16 connections at once, half-close, cancel, a closed listener, refused ports, drain | Blood-Blood, Go-Blood, Blood-Go, Go-Go: all as expected, disco pings among them |
 | a server that turns a client away, then allows it: 10 s to TC_TIMEOUT, then the same client gets in | as Go, each way |
 | `live.sh ... again`: 60 rounds of server, client, connection, then closing the peers alone | threads and descriptors unchanged, memory +0.4 MB |
 | 100000 listeners whose servers alone are closed | no handle left |

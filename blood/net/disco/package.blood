@@ -1,0 +1,8 @@
+/// EXPERIMENT (reports/net/direct.md): Tailscale's disco messages, by which two nodes find a direct path. Not shipped, and read
+/// by no cryptographer.
+Package {
+    name: "disco"
+    version: "0.1.0"
+    caps: []
+    deps: [Dep { name: "nacl", source: .Path { path: "../nacl" }, caps: [] }]
+}

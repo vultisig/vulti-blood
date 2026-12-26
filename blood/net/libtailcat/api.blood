@@ -325,25 +325,26 @@ fn client_dial(h: u64, token: u64, port: u16, network: i32) -> Got needs { std.s
     publish(c, serial, false)?
 }
 
-/// Nanoseconds there and back, through the relay.
-fn far(c: Call) -> u64 needs { std.sys.Clock, Thread, std.sys.Random } fails { Bad } {
+/// Nanoseconds there and back through the relay, by a hello or a disco ping. The Go library gives a hello 10 seconds, and waits for
+/// the other for as long as the token allows.
+fn far(c: Call, by_disco: bool) -> u64 needs { std.sys.Clock, std.sys.Random, Thread } fails { Bad } {
     called(c)?
-    let end = answer_by()
-    let seen = c.p.with_mutex({ mut s => s.node[0].answers() })
+    let end = if by_disco { NEVER } else { answer_by() }
+    let seen = c.p.with_mutex({ mut s => if by_disco { s.node[0].pongs() } else { s.node[0].answers() } })
     // Again every second, as one of them may be lost.
     while true {
         let asked = nanos()
         c.p.with_mutex({ mut s =>
             if !s.closed {
-                s.node[0].ping(mut s.tx)
+                if by_disco { s.node[0].disco_ping(mut s.tx) } else { s.node[0].ping(mut s.tx) }
                 nudge(s)
             }
         })
         let limit = if asked + 1_000_000_000 < end { asked + 1_000_000_000 } else { end }
         try {
-            let _ = wait(c.p, c.t, limit, .Pong(seen), [])?
+            let _ = wait(c.p, c.t, limit, if by_disco { .Pong(seen) } else { .Answer(seen) }, [])?
             return nanos() - asked
-        } catch { e => if !(e.code == TIMEOUT && limit < end && nanos() >= limit) { fail e } }
+        } catch { e => if !(e.code == TIMEOUT && limit < end && nanos() >= limit && !(spent(c.t).is_some())) { fail e } }
     }
     fail timed_out()
 }
@@ -351,14 +352,14 @@ fn far(c: Call) -> u64 needs { std.sys.Clock, Thread, std.sys.Random } fails { B
 fn client_ping(h: u64, token: u64) -> Got needs { std.sys.Clock, Thread, std.sys.Random } fails { Bad } {
     let c = begin(h, token, [.Client])?
     defer c.done()
-    Got { n: far(c)? / 1_000_000 }
+    Got { n: far(c, false)? / 1_000_000 }
 }
 
 /// There is no direct path here, so the way is always the relay's.
 fn client_disco_ping(h: u64, token: u64) -> Got needs { std.sys.Clock, Thread, std.sys.Random } fails { Bad } {
     let c = begin(h, token, [.Client])?
     defer c.done()
-    let ns = far(c)?
+    let ns = far(c, true)?
     let r = c.p.with_mutex({ mut s => s.area.clone() })
     Got { text: "{\"derp_region_code\":${js(r.code)},\"derp_region_id\":${r.id},\"endpoint\":\"\",\"latency\":${ns.to_f64() / 1e9}}" }
 }

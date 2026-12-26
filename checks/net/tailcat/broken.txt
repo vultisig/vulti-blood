@@ -25,4 +25,8 @@ caught  23 a client not named is let in: listed=0 picked=23 executed=23 passed=2
 caught  24 busy taken the wrong way round: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
 caught  25 answers not counted: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
 caught  26 the ends of a connection exchanged: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
-27 of 27 caught
+caught  27 a disco message by any key's name: listed=0 picked=25 executed=25 passed=24 failed=1 skipped=0 refused=0
+caught  28 any pong taken for an answer: listed=0 picked=25 executed=25 passed=24 failed=1 skipped=0 refused=0
+caught  29 the wrong place named in a pong: listed=0 picked=25 executed=25 passed=24 failed=1 skipped=0 refused=0
+caught  30 the disco key of a client taken from elsewhere: listed=0 picked=25 executed=25 passed=23 failed=2 skipped=0 refused=0
+31 of 31 caught
