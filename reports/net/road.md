@@ -84,8 +84,8 @@ looked for secrets left in its memory: frames are sealed but for the plain ones,
 
 ## For whoever joins it to the app
 
-`road/app.patch` applies to main at 09e26dff: `core/link.blood` (the layer, `app.link.Real`), `main.blood` (the road opened and closed; `VULTI_NET=lt` takes the network, without it
-the folder), and `open_road.blood`, which picks the Bonjour: Blood's own in `core/`, macOS's in `on_mac/`. The packages are in `workspace.sh` already. In `main` the identity lies in the test
+`road/app.patch` applies to main at d17a0e2e: the packages (`package.blood`, `workspace.sh`), `core/link.blood` (the layer, `app.link.Real`), `main.blood` (the road opened and closed; `VULTI_NET=lt` takes the network, without it
+the folder), and `open_road.blood`, which picks the Bonjour: Blood's own in `core/`, macOS's in `on_mac/`. In `main` the identity lies in the test
 folder; C's `net_identity` takes that place: `read` before `open_road`, `keep` in each round when `identity()` gives a text. Its check of the text fits the form above.
 
 With the patch: the app's tests 216 of 216, `walk.sh` as without it, and **the Mac's half compiles here** (`VB_FOR=macos`, `--target macos-arm64 --emit ir`), with Apple's Bonjour under the

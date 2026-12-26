@@ -1,5 +1,5 @@
 diff --git a/blood/ui_app/core/link.blood b/blood/ui_app/core/link.blood
-index 633a859..f90b691 100644
+index 4362226..635048b 100644
 --- a/blood/ui_app/core/link.blood
 +++ b/blood/ui_app/core/link.blood
 @@ -45,6 +45,18 @@ pub layer Shelf(move root: str, move called: str): Link needs { std.sys.Fs, std.
@@ -34,10 +34,10 @@ index 0000000..263c254
 +    provide { here.Here } { road.Road.open(move o)? }
 +}
 diff --git a/blood/ui_app/main.blood b/blood/ui_app/main.blood
-index b56a3c9..7cbe20e 100644
+index 5a4ab2e..5b498ae 100644
 --- a/blood/ui_app/main.blood
 +++ b/blood/ui_app/main.blood
-@@ -216,12 +216,33 @@ pub fn main() -> u8 {
+@@ -224,12 +224,33 @@ pub fn main() -> u8 {
          let folder = a[1].clone()
          let scripts = a[2..].to_vec()
          let walks = a[0] == "walk"
@@ -90,7 +90,7 @@ index 0000000..794faae
 +    provide { nearby_apple.Calls, nearby_apple.Sd.Live, nearby_apple.System } { road.Road.open(move o)? }
 +}
 diff --git a/blood/ui_app/package.blood b/blood/ui_app/package.blood
-index 82a84f1..6aa3c71 100644
+index 8bb00ad..f25a6de 100644
 --- a/blood/ui_app/package.blood
 +++ b/blood/ui_app/package.blood
 @@ -13,6 +13,10 @@ Package {
@@ -102,10 +102,10 @@ index 82a84f1..6aa3c71 100644
 +        Dep { name: "here", caps: [.Net, .Clock, .Random, .Stdio, .Env], allow_ffi: true }
 +        Dep { name: "road", caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
      ]
-     ffi: Ffi { symbols: ["vc_*", "getentropy", "clock_gettime_nsec_np", "sin", "cos", "pow", "exp", "expf", "cosf", "logf", "powf", "hypotf"] }
+     ffi: Ffi { symbols: ["vc_*", "getentropy", "clock_gettime_nsec_np", "vulti_app_doors", "sin", "cos", "pow", "exp", "expf", "cosf", "logf", "powf", "hypotf"] }
  }
 diff --git a/blood/ui_app/workspace.sh b/blood/ui_app/workspace.sh
-index 63c2598..99eb535 100755
+index 143047b..6fa84a1 100755
 --- a/blood/ui_app/workspace.sh
 +++ b/blood/ui_app/workspace.sh
 @@ -45,7 +45,7 @@ for f in Path(sys.argv[1]).glob("*.blood"):
