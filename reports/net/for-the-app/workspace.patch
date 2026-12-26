@@ -1,0 +1,58 @@
+diff --git a/blood/ui_app/package.blood b/blood/ui_app/package.blood
+index 0639431..bebb11f 100644
+--- a/blood/ui_app/package.blood
++++ b/blood/ui_app/package.blood
+@@ -3,13 +3,16 @@
+ Package {
+     name: "vulti_app"
+     entry: "app.main"
+-    caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler]
++    caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net]
+     deps: [
+         Dep { name: "ui", allow_ffi: true }
+         Dep { name: "ui.app", allow_ffi: true }
+         Dep { name: "ui.tokens" }
+         Dep { name: "image" }
+         Dep { name: "ui_shell", allow_ffi: true }
++        Dep { name: "xchacha", allow_ffi: true }
++        Dep { name: "libtailcat", caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
++        Dep { name: "bonjour", caps: [.Net, .Clock, .Random, .Stdio, .Env], allow_ffi: true }
+     ]
+     ffi: Ffi { symbols: ["vc_*", "getentropy", "sin", "cos", "pow", "exp", "expf", "cosf", "logf", "powf", "hypotf"] }
+ }
+diff --git a/blood/ui_app/workspace.sh b/blood/ui_app/workspace.sh
+index ec3ae48..e0ed73b 100755
+--- a/blood/ui_app/workspace.sh
++++ b/blood/ui_app/workspace.sh
+@@ -18,7 +18,7 @@ rev=$(git -C "$root" rev-parse "${VB_REV:-HEAD}")
+ mkdir -p "$to"; to=$(cd "$to" && pwd)
+ rm -rf "$to/pkg" "$to/app" "$to/ports" "$to/shell"
+ mkdir -p "$to/ports" "$to/app/mac"
+-git -C "$BLOOD_SRC" archive "${UI_REV:-$PIN}" pkg/abi pkg/ui pkg/verify pkg/image pkg/objc | tar -xf - -C "$to"
++git -C "$BLOOD_SRC" archive "${UI_REV:-$PIN}" pkg/abi pkg/ui pkg/verify pkg/image pkg/objc pkg/cbor | tar -xf - -C "$to"
+ # The same ports as mac/blood-ffi/build.sh.
+ modules="genpass totp usage health psl sites item idscan list_model password_import login_page
+     shares seal unlock cosign emergency sshroot code_import csv picture_key vault sync actlog behind quick pairing passkey share device"
+@@ -41,10 +41,21 @@ for f in Path(sys.argv[1]).glob("*.blood"):
+     n = re.sub(r'(?m)^(?<!@target\(os: "macos"\)\n)@c_fn\(', '@target(os: "macos")\n@c_fn(', t)
+     if n != t: f.write_text(n)
+ P
++# The network (reports/net/for-the-app.md): packages of their own. `xchacha` is one of them, and the core uses that one: two of a
++# name in one workspace are refused.
++net="tls secure relaymap tcaddr nacl disco derp wireguard tcp6 tailcat libtailcat bonjour"
++rm -rf "$to/blood"
++git -C "$root" archive "$rev" blood/xchacha blood/mlkem $(for n in $net; do echo "blood/net/$n"; done) | tar -xf - -C "$to"
++# Their calls for C and for the harnesses are not wanted here: with the toolkit in the program each would be a root of it, and ask for C.
++find "$to/blood" -name '*.blood' -exec sed -i.was '/^@export(/d' {} + ; find "$to/blood" -name '*.was' -exec rm {} +
++cmp "$to/app/xchacha/xchacha.blood" "$to/blood/xchacha/xchacha.blood"
++rm -rf "$to/app/xchacha"
++# Upstream's `cbor` from beside the toolkit, the same files, so that nothing is fetched and no lock is needed.
++sed -i.was 's/name: "cbor", source: .Blood/name: "cbor"/' "$to/blood/net/tcaddr/package.blood"; rm "$to/blood/net/tcaddr/package.blood.was"
+ # The rules of the agent's tools and of the SSH agent, without the seams of their harnesses.
+ for h in agent ssh_agent; do
+     mkdir -p "$to/app/$h"
+     (cd "$here/../helpers/$h" && ls *.blood | grep -v -e seam -e _tests -e '^package' | xargs tar -cf -) | tar -xf - -C "$to/app/$h"
+ done
+ for p in "$@"; do patch -s -d "$to/app" -p1 < "$p"; done
+-echo 'Workspace { members: ["pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "shell/ui_shell", "app"] }' > "$to/workspace.blood"
++echo 'Workspace { members: ["pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "pkg/cbor", "shell/ui_shell", "blood/xchacha", "blood/mlkem", "blood/net/*", "app"] }' > "$to/workspace.blood"

@@ -27,3 +27,30 @@ items: an old name stays~app/work_items.blood~s/ else { "" }$/ else { it.title.c
 items: a reader is told the network's code~app/screens/items.blood~s/text, s.t("Vulti code")/text, text/~an edit keeps
 items: the code is wider than a small window~app/screens/items.blood~s/let wide = s.wide(380.0)/let wide: f32 = 480.0/~an edit keeps
 items: a key goes through the secret block~app/work_items.blood~s/if at >= TYPED || !k.fields\[f\].multiline { continue }/if at < TYPED { continue }/~a key of several lines
+files: too long is taken~app/screens/files.blood~s/most: blob.MAX_FILE/most: blob.MAX_FILE + 1/~files: one byte over
+files: nothing is said of one too long~app/screens/files.blood~s/        .TooLarge { .. } => fail .*/        .TooLarge { .. } => (),/~files: one byte over
+files: Cancel keeps the picked file~app/groups/items.blood~s/^    s.items.draft = \[\]$//;s/^    s.items.draft.zeroize()$//~files: one byte over
+files: a deleted file's blob stays~app/core/session.blood~/for g in o.contents.gone_blobs/d~files: an edit changes the label
+files: an edit loses the key~app/screens/files.blood~s/    e.file = .Some(g)/    g.key = ""; e.file = .Some(g)/~files: an edit changes the label
+files: the question names no file~app/screens/entry.blood~s/ else if e.file is .Some(f) { f.label.clone() }//~files: an edit changes the label
+files: what was read stays after Back~app/state.blood~s/{ leave_file(mut s); s.reveal/{ s.reveal/~files: added from the panel
+files: the folder is forgotten~app/screens/files.blood~s/let folder = if s.items.files .*/let folder = ""/~files: added from the panel
+files: a refused save leaves its blob~app/screens/files.blood~/app.blobs.remove(blob_id)/d~files: a full disk
+files: a refused save loses the file~app/screens/files.blood~s/if s.waits_for_file() { s.items.draft = move d } else { d.zeroize() }/d.zeroize()/~files: a full disk
+files: Export twice at once~app/screens/files.blood~s/here \&\& !s.items.busy/here/~files: Export writes
+files: a refused Export stays busy~app/groups/items.blood~s/.NotOut { fault } => { s.items.busy = false; /.NotOut { fault } => { /~files: Export writes
+files: here when it is not~app/core/blobs.blood~s/is_id(id) \&\& app.device.Disk.names("blobs").contains(id)/is_id(id)/~files: one that is not on
+files: the preview is as tall as its text~app/screens/files.blood~s/app.b.PEEK_LINES + 1)/99)/~files: the page and the form
+files: a reader is told the text~app/screens/files.blood~/app.look.say(mut v, "t", lines\[n\]/{n;d}~files: added from the panel
+files: pressed twice, saved twice~app/work_items.blood~s/.File { .. } => !s.items.busy \&\& /.File { .. } => /~files: Cancel or Lock
+files: the site is not opened~app/groups/items.blood~s/if !app.host.Host.now(.Site { url }).yes() { fail app.failed() }/let _ = url/~Change password on site opens
+files: a refused Save stays busy~app/screens/files.blood~/^fn file_out/,/^}/s/    s.items.busy = false//~files: Export writes
+files: a stored label is made one line~app/screens/files.blood~s/ \&\& s.items.name.value != as_filled.value//~files: an edit changes the label
+codes: a secret goes to a reader~app/screens/import_codes.blood~s/app.look.fit(mut v, t.account, body, (wide - 40.0) \* 0.5)/t.secret/~import codes: from the menu
+codes: the choice is not heard~app/screens/import_codes.blood~s/.Choose { .. } => s.chosen(i) ?? ""/.Choose { .. } => ""/~import codes: from the menu
+codes: two on one login~app/screens/import_codes.blood~s/if e.id == to { twice = true }/if e.id == "x" { twice = true }/~import codes: one nobody placed
+codes: any login may be chosen~app/screens/import_codes.blood~/ids.contains(id) { return }/d~import codes: one nobody placed
+codes: a late answer is taken~app/screens/import_codes.blood~s/if turn != s.items.codes.turn || /if /~import codes: Cancel and Lock
+codes: a refusal stays busy~app/screens/import_codes.blood~/^fn codes_read/,/^}/s/    s.items.codes.busy = false//~import codes: a file that is none
+codes: Cancel keeps the codes~app/groups/items.blood~s/    s.items.codes.wipe()$//~import codes: Cancel and Lock
+codes: a code there already is added again~app/screens/import_codes.blood~s/            .There => continue/            .There => ""/~import codes: from the menu

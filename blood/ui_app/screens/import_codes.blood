@@ -1,0 +1,289 @@
+// Import codes: an authenticator app's export file, read, and each code placed on a
+// login (ImportViews.swift 111-256, AppModel.swift 2751-2803).
+namespace app
+
+/// `CodePlacement`.
+pub enum Place { Attach { id: str }, There, New { site: str }, Choose { ids: Vec<str> } }
+
+/// A code that cannot be taken: its issuer, its account, and why (`CodeSkipReason`).
+pub struct Skipped { issuer: str, account: str, reason: u8 }
+
+/// What the sheet has. SECRET: the codes.
+pub struct CodesIn {
+    /// Goes up with each file: what is still read of one before it is not wanted.
+    turn: u64 = 0
+    picking: bool = false
+    busy: bool = false
+    codes: Vec<vault.entry.Totp> = []
+    skipped: Vec<Skipped> = []
+    plan: Vec<Place> = []
+    /// Where the person put a code: its number and a login's id, "" for a new login.
+    choice: Vec<(u64, str)> = []
+    /// The code whose logins are shown to choose from.
+    open: Option<u64> = .None
+    done: Option<u64> = .None
+}
+
+pub fn wipe_codes(mut all: Vec<vault.entry.Totp>) { for t in mut all { std.text.zeroize(mut t.secret) }; all.clear() }
+
+fn CodesIn.wipe(mut c: CodesIn) { let n = c.turn + 1; wipe_codes(mut c.codes); c = CodesIn { turn: n } }
+
+// ------------------------------------------------------------- beside the window
+
+/// `parseCodeExport`: the codes of an export file, and those that are none for us.
+fn read_codes(data: [u8]) -> (Vec<vault.entry.Totp>, Vec<Skipped>) fails { app.call.Fault } {
+    let b = app.call.checked(4096 + 2 * data.len(), |mut out| mac.codes.vb_mac_parse_code_export(data, mut out))?
+    defer b.zeroize()
+    let codes: Vec<vault.entry.Totp> = []
+    let skipped: Vec<Skipped> = []
+    if codes_of(b.view_of()[1..], mut codes, mut skipped).is_none() { wipe_codes(mut codes); fail app.call.Fault { tag: app.call.BROKEN, why: "codes" } }
+    (codes, skipped)
+}
+
+fn codes_of(b: [u8], mut codes: Vec<vault.entry.Totp>, mut skipped: Vec<Skipped>) -> Option<()> {
+    let i = mac.wire.In.new(b)
+    let n = i.count(21)?
+    codes.reserve(n)
+    for _ in 0..n { codes.push(i.totp()?) }
+    for _ in 0..i.count(9)? { skipped.push(Skipped { issuer: i.text()?, account: i.text()?, reason: i.byte()? }) }
+    .Some(())
+}
+
+/// `planCodeImport`: where each code goes among the logins of `there`, which has every password.
+fn plan_codes(there: [u8], codes: [vault.entry.Totp]) -> Vec<Place> fails { app.call.Fault } {
+    let room: u64 = 4
+    for t in codes { room += 64 + t.secret.len() + t.issuer.len() + t.account.len() }
+    let c = std.bytes.Bytes.with_capacity(room)
+    defer c.zeroize()
+    c.push_u32_le(codes.len().to_u32())
+    for t in codes { mac.wire.put_totp(mut c, t) }
+    let b = app.call.answer(4096 + 80 * codes.len(), |mut out| mac.codes.vb_mac_plan_code_import(there, c, mut out))?
+    let i = mac.wire.In.new(b)
+    let out: Vec<Place> = []
+    let n = i.count(5) ?? 0
+    if n == codes.len() { for _ in 0..n { out.push(place_of(mut i) ?? { break }) } }
+    // Never fewer than there are codes: what the sheet shows and saves goes by their number.
+    if out.len() != codes.len() { fail app.call.Fault { tag: app.call.BROKEN, why: "places" } }
+    out
+}
+
+fn place_of(mut i: mac.wire.In) -> Option<Place> {
+    let kind = i.byte()?
+    match kind {
+        0 => .Some(.Attach { id: i.text()? })
+        1 => { let _ = i.text()?; .Some(.There) }
+        2 => .Some(.New { site: i.text()? })
+        3 => .Some(.Choose { ids: i.texts()? })
+        _ => .None
+    }
+}
+
+// ------------------------------------------------------------------- what is done
+
+fn pick_codes(mut s: App) {
+    if s.sheet != (Sheet.Items { sheet: .ImportCodes }) || s.items.codes.picking || s.items.codes.busy { return }
+    s.items.codes.picking = true
+    s.error = ""
+    s.ask(.Vault, .Open { ask: ui_shell.panel.Ask { kind: .Codes }, most: blob.MAX_FILE }, .Items { wanted: .Codes })
+}
+
+fn codes_picked(mut s: App, move a: ui_shell.jobs.Answer) fails { app.call.Fault } {
+    s.items.codes.picking = false
+    if s.sheet != (Sheet.Items { sheet: .ImportCodes }) { app.host.wipe(move a); return }
+    match move a {
+        .File { bytes, .. } => {
+            // Whatever was gathered goes: this file takes its place.
+            s.items.codes.wipe()
+            s.items.codes.busy = true
+            let _ = s.start(.Vault, .Items { job: .ReadCodes { turn: s.items.codes.turn, data: move bytes, there: app.backup.framed(s.open.contents.entries) } })
+        }
+        .Cancelled => (),
+        .TooLarge { .. } => fail app.call.Fault { tag: app.call.OTHER, why: s.t("Too large. 16 MB at most") },
+        x => { app.host.wipe(move x); fail failed() }
+    }
+}
+
+/// Read and placed; or why not, in the person's language.
+fn codes_read(mut s: App, turn: u64, move codes: Vec<vault.entry.Totp>, move skipped: Vec<Skipped>, move plan: Vec<Place>, fault: Option<app.call.Fault>) fails { app.call.Fault } {
+    let c = move codes
+    if turn != s.items.codes.turn || s.sheet != (Sheet.Items { sheet: .ImportCodes }) { wipe_codes(mut c); return }
+    s.items.codes.busy = false
+    if fault is .Some(f) { wipe_codes(mut c); fail app.call.Fault { tag: f.tag, why: if f.why.is_empty() { "" } else { s.t(f.why) } } }
+    s.items.codes.codes = c
+    s.items.codes.skipped = move skipped
+    s.items.codes.plan = move plan
+}
+
+/// Import: placed anew first, since the vault may have changed since the file was read.
+fn place_codes(mut s: App) {
+    s.items.codes.busy = true
+    s.error = ""
+    let _ = s.start(.Vault, .Items { job: .PlaceCodes { turn: s.items.codes.turn, codes: s.items.codes.codes.clone(), there: app.backup.framed(s.open.contents.entries) } })
+}
+
+/// `applyCodeImport`: each code on its login, or on a new one; all of them in one save.
+fn save_codes(mut s: App, turn: u64, move plan: Vec<Place>, fault: Option<app.call.Fault>) needs { app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    if turn != s.items.codes.turn || s.sheet != (Sheet.Items { sheet: .ImportCodes }) { return }
+    s.items.codes.busy = false
+    if fault is .Some(f) { fail f.clone() }
+    s.items.codes.plan = move plan
+    let all: Vec<vault.entry.Entry> = []
+    defer mac.wire.wipe_all(mut all)
+    for i in 0..std.num.min(s.items.codes.codes.len(), s.items.codes.plan.len()) {
+        let to = match s.items.codes.plan[i] {
+            .There => continue
+            .Attach { id } => id.clone()
+            .New { .. } => ""
+            // One nobody placed makes a new login, so nothing is lost.
+            .Choose { .. } => s.chosen(i) ?? ""
+        }
+        let code = s.items.codes.codes[i].clone()
+        defer std.text.zeroize(mut code.secret)
+        if s.takes_code(to) is .Some(k) {
+            // Two codes put on one login by hand: the second makes a new one.
+            let twice = false
+            for e in all { if e.id == to { twice = true } }
+            if !twice {
+                let e = s.open.contents.entries[k].clone()
+                e.updated_at = std.num.max(s.now, e.updated_at + 1)
+                e.totp = .Some(code.clone())
+                all.push(move e)
+                continue
+            }
+        }
+        all.push(login_of(code, s.now)?)
+    }
+    if !all.is_empty() { s.open.save_all(all, s.now)? }
+    let n = all.len()
+    s.items.codes.wipe()
+    s.items.codes.done = .Some(n)
+    s.fill()
+}
+
+/// The login `id`, if it is there and has no code.
+fn App.takes_code(s: App, id: str) -> Option<u64> {
+    if id.is_empty() { return .None }
+    let i = s.entry(id)?
+    let e = s.open.contents.entries[i]
+    if e.deleted || e.totp.is_some() { .None } else { .Some(i) }
+}
+
+/// A login for a code alone (`EntryList.new`).
+fn login_of(code: vault.entry.Totp, now: u64) -> vault.entry.Entry needs { std.sys.Random } fails { app.call.Fault } {
+    let site = app.b.site_from(code.issuer)
+    let c = std.bytes.Bytes.with_capacity(64 + code.secret.len() + code.issuer.len() + code.account.len())
+    defer c.zeroize()
+    mac.wire.put_flag(mut c, true)
+    mac.wire.put_totp(mut c, code)
+    let r = app.call.answer(4096 + 2 * c.len(), |mut out| mac.imports.vb_mac_new_login(site, code.account, "", "", if site.is_empty() { 0 } else { 1 }, c, "", now, mut out))?
+    defer r.zeroize()
+    let i = mac.wire.In.new(r)
+    i.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "entry" } }
+}
+
+/// Where the person put the code `i`: what they chose, else the first login that fits.
+fn App.chosen(s: App, i: u64) -> Option<str> {
+    for c in s.items.codes.choice { if c.0 == i { return .Some(c.1.clone()) } }
+    .None
+}
+
+fn choose_place(mut s: App, at: u64, id: str) {
+    if at >= s.items.codes.plan.len() { return }
+    let .Choose { ids } = s.items.codes.plan[at] else { return }
+    if !id.is_empty() && !ids.contains(id) { return }
+    s.items.codes.choice.retain { c => c.0 != at }
+    s.items.codes.choice.push((at, id.clone()))
+    s.items.codes.open = .None
+}
+
+// ----------------------------------------------------------------------- the sheet
+
+fn App.login_name(s: App, id: str) -> str {
+    let .Some(i) = s.entry(id) else { return "" }
+    let e = s.open.contents.entries[i]
+    let host = if e.host.is_empty() { "—" } else { app.listing.site_name(e.host) }
+    if e.username.is_empty() { host } else { "$host · ${e.username}" }
+}
+
+fn skip_reason(s: App, r: u8) -> str {
+    match r {
+        0 => s.t("A counter-based (HOTP) code — set it up by hand.")
+        1 => s.t("Steam or another kind Vulti can't make codes for.")
+        _ => s.t("Its secret or settings couldn't be read.")
+    }
+}
+
+fn draw_import_codes(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let d = s.items.codes
+    let wide = s.wide(460.0)
+    // ImportViews.swift:152
+    sheet(mut v, wide, c) { mut v =>
+        app.look.guide(mut v, s.t("Import codes"), "", c)
+        if d.done is .Some(n) {
+            v.row("done", ui.Box { h: .Fixed { pt: 38.0 }, gap: 8.0, align: .Center }) { mut v =>
+                app.look.symbol(mut v, "sign", "checkmark.circle.fill", 15.0, c.primary)
+                app.look.say(mut v, "t", s.words.count(n, "Imported {0} codes", []), app.look.BODY, ui.FACE_REGULAR, c.text)
+            }
+            v.row("buttons", ui.Box {}) { mut v => v.spacer("gap", .Fill, .Fixed { pt: 1.0 }); say_button(s, mut v, "done", "Done", .Link, true, c, .Cancel) }
+            return
+        }
+        if d.codes.is_empty() && d.skipped.is_empty() && d.plan.is_empty() && !d.busy {
+            // STAND-IN: the camera is the shell's, not joined yet: no scan.
+            app.look.section(mut v, "from", "", c) { mut v => do_row(s, mut v, "file", "doc", s.t("Choose an export file"), app.look.BODY, c, .Items { msg: .PickCodes }) }
+            app.look.wrap(mut v, "hint", s.t("Scan Google Authenticator's export codes (its Transfer accounts screen), one after another. Or choose an Aegis or 2FAS export, or a text file of otpauth:// links. An encrypted backup can't be read — export again without a password."), app.look.SMALL, c.soft)
+        } else {
+            v.scroll("codes", ui.Box { h: .Fixed { pt: std.num.max(std.num.min(s.h - 220.0, 380.0), 120.0) }, gap: 12.0 }) { mut v =>
+                if d.codes.is_empty() && !d.busy { app.look.section(mut v, "none", "", c) { mut v => app.look.wrap(mut v, "t", s.t("No time-based codes were found."), app.look.BODY, c.text) } }
+                for i in 0..std.num.min(d.codes.len(), CODES_MOST) { code_place(s, mut v, i, wide - 40.0, c) }
+                if !d.skipped.is_empty() {
+                    app.look.section(mut v, "left", s.t("Not imported"), c) { mut v =>
+                        for n in 0..std.num.min(d.skipped.len(), CODES_MOST) {
+                            let x = d.skipped[n]
+                            v.col("no$n", ui.Box { gap: 2.0, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
+                                app.look.wrap(mut v, "one", if x.issuer.is_empty() || x.account.is_empty() { "${x.issuer}${x.account}" } else { "${x.issuer} · ${x.account}" }, app.look.BODY, c.text)
+                                app.look.wrap(mut v, "why", skip_reason(s, x.reason), app.look.SMALL, c.soft)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        sheet_buttons(s, mut v, "Import", .Link, s.items_ready(), c, .Items { msg: .Go })
+    }
+}
+
+/// How many codes the sheet draws at most (the Swift draws them all); every one is imported.
+const CODES_MOST: u64 = 300
+
+/// One code, and where it will go.
+fn code_place(s: App, mut v: ui.View<Msg>, i: u64, wide: f32, c: app.look.Ink) {
+    let d = s.items.codes
+    if i >= d.plan.len() { return }
+    let t = d.codes[i]
+    let body = app.look.font(app.look.BODY, ui.FACE_REGULAR)
+    app.look.section(mut v, "c$i", "", c) { mut v =>
+        let issuer = app.look.fit(mut v, if t.issuer.is_empty() { s.t("Code") } else { t.issuer.clone() }, body, (wide - 40.0) * 0.45)
+        plain_row(mut v, "code", issuer, app.look.fit(mut v, t.account, body, (wide - 40.0) * 0.5), c)
+        let room = wide - 150.0
+        match d.plan[i] {
+            .There => plain_row(mut v, "to", s.t("Already in Vulti"), "", c)
+            .Attach { id } => plain_row(mut v, "to", s.t("Add to"), app.look.fit(mut v, s.login_name(id), body, room), c)
+            .New { .. } => plain_row(mut v, "to", s.t("New login"), app.look.fit(mut v, app.b.site_from(t.issuer), body, room), c)
+            .Choose { ids } => {
+                // STAND-IN for the Mac's pop-up menu: the logins that fit, under the row.
+                let to = s.chosen(i) ?? (if ids.is_empty() { "" } else { ids[0].clone() })
+                let name = app.look.fit(mut v, if to.is_empty() { s.t("New login") } else { s.login_name(to) }, body, room)
+                link_row(s, mut v, "to", s.t("Add to"), name, c.text, c, .Items { msg: .OpenPlace { at: i } })
+                if d.open == .Some(i) {
+                    for n in 0..ids.len() + 1 {
+                        let id = if n < ids.len() { ids[n].clone() } else { "" }
+                        let name = if id.is_empty() { s.t("New login") } else { s.login_name(id) }
+                        v.row("p$n", ui.Box { h: .Fixed { pt: 30.0 }, align: .Center }) { mut v =>
+                            app.look.button(mut v, "to", app.look.fit(mut v, name, body, wide - 60.0), .Link, id != to, c, .Items { msg: .PlaceCode { at: i, id } })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

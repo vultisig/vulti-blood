@@ -17,9 +17,6 @@ fn App.item_begins(mut s: App) {
         let was = it.fields.get_cloned(k.fields[f].key) ?? ""
         defer std.text.zeroize(mut was)
         if k.fields[f].multiline { let _ = s.typed[at].set(was) }
-        let now = s.typed[at].text()
-        defer std.text.zeroize(mut now)
-        if now != was { s.items.unread.push(at) }
         if k.fields[f].secret && k.fields[f].multiline && !was.is_empty() { s.items.covered.push(at) }
     }
 }
@@ -53,7 +50,6 @@ fn pick_tab(mut s: App, name: str) {
         s.items.covered = []
         let same = id.clone()
         s.sheet = .Item { id: same, kind: next.clone() }
-        s.items.unread = []
         s.lend_lines()
     }
     if next == item.SECRET { s.items.kind_type = name.clone() }
@@ -126,8 +122,6 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
     for f in 0..k.fields.len() {
         if ITEM + f >= TYPED { break }
         let v = s.typed[ITEM + f].text()
-        // What the form could not take whole stays as it is stored, unless something else was typed.
-        if s.items.unread.contains(ITEM + f) && (v.is_empty() || !s.items_touched(k.fields[f].key, v)) { continue }
         if v.is_empty() { let _ = it.fields.remove(k.fields[f].key) } else { it.fields.insert(k.fields[f].key.clone(), v) }
     }
     if !k.types.is_empty() { it.fields.insert("type", s.items.kind_type.clone()) }
@@ -145,18 +139,6 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
     s.fill()
     // After Save the list shows the item and opens its detail.
     if s.path.is_empty() { s.path = [.Entry { id: at }] }
-}
-
-/// Whether the form holds something else than what is left of the stored value in a block.
-fn App.items_touched(s: App, key: str, v: str) -> bool {
-    let .Item { id, .. } = s.sheet else { return true }
-    let .Some(i) = s.entry(id) else { return true }
-    let .Some(it) = s.open.contents.entries[i].item else { return true }
-    let was = it.fields.get_cloned(key) ?? ""
-    defer std.text.zeroize(mut was)
-    let flat = was.replace("\n", "").replace("\r", "").replace("\t", "")
-    defer std.text.zeroize(mut flat)
-    v != flat
 }
 
 /// The text of a network's join code (`wifiQr`); none for an item that has no name. SECRET: the password is in it.
@@ -301,7 +283,7 @@ pub fn site_url(e: vault.entry.Entry) -> Option<str> {
     mac.wire.put_optional(mut u, e.login_url)
     let b = try { app.call.answer(1024, |mut out| mac.imports.vb_mac_open_site_url(e.host, u, mut out))? } catch { _ => return .None }
     let i = mac.wire.In.new(b)
-    i.optional_text()?
+    i.text()
 }
 
 /// After the vault, the search or the folder changed: what the explorer shows, and which
@@ -364,7 +346,7 @@ fn folds(index: u64) -> Vec<(u64, u64)> fails { app.call.Fault } {
 
 /// Whether the sheet's button may be pressed.
 fn App.items_ready(s: App) -> bool {
-    if s.sheet is .Items { sheet } { return match sheet { .NewFolder { .. } => !s.items.name.value.trim().is_empty(), .Rename { .. } => !s.items.name.value.trim().is_empty(), .Move { .. } => false, .WifiCode { .. } => false, _ => true } }
+    if s.sheet is .Items { sheet } { return match sheet { .NewFolder { .. } => !s.items.name.value.trim().is_empty(), .Rename { .. } => !s.items.name.value.trim().is_empty(), .Move { .. } => false, .WifiCode { .. } => false, .ImportCodes => !s.items.codes.busy && s.items.codes.done.is_none() && !s.items.codes.codes.is_empty(), .File { .. } => !s.items.busy && !s.items.name.value.trim().is_empty(), _ => true } }
     false
 }
 
@@ -385,6 +367,9 @@ fn items_go(mut s: App) {
         // Its files and folders move up one level.
         .AskFolder { path } => { let up = app.b.parent(path); s.todo.push(.Items { work: .Move { from: path, to: up } }) }
         .AskPasskey { id } => s.todo.push(.Items { work: .Delete { id } }),
+        // The form stays until the file is in the vault.
+        .File { id } => { save_file(mut s, id); return }
+        .ImportCodes => { place_codes(mut s); return }
         .Move { .. } => return,
         .WifiCode { .. } => return,
     }

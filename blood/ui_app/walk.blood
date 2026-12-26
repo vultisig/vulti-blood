@@ -92,7 +92,7 @@ pub fn Walk.draw(mut w: Walk) {
 pub fn Walk.settle(mut w: Walk) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     for _ in 0..16 {
         w.draw()
-        if w.s.todo.is_empty() && w.s.running.is_empty() { return }
+        if w.s.todo.is_empty() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
         app.work(mut w.s)
     }
 }

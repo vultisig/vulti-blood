@@ -193,6 +193,7 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                         if k.group == k.kind && k.kind != item.NOTE && k.kind != item.SECRET { menu_item(mut v, k.kind, s.t(k.name), false, c, .AddItem { kind: k.kind.clone() }) }
                     }
                     menu_item(mut v, "import", s.t("Import Passwords…"), false, c, .Sharing { msg: .PickImport })
+                    menu_item(mut v, "codes", s.t("Import Codes…"), false, c, .Items { msg: .Ask { sheet: .ImportCodes } })
                 } else if s.menu == MENU_SORT {
                     for (by, name) in SORTS { menu_item(mut v, name, s.t(name), s.sort == by, c, .Sort { by }) }
                     if s.shown.retired || s.sort == list_model.RETIRED { menu_item(mut v, "retired", s.t("Retired"), s.sort == list_model.RETIRED, c, .Sort { by: list_model.RETIRED }) }

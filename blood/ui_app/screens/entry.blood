@@ -50,6 +50,7 @@ fn plain_row(mut v: ui.View<Msg>, key: str, label: str, value: str, c: app.look.
 fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     let e = s.open.contents.entries[i]
     if e.item is .Some(it) { draw_item(s, mut v, e, it, c); return }
+    if e.file is .Some(f) { draw_file(s, mut v, e, f, c); return }
     over(s, mut v, app.listing.site_name(e.host), c, { mut v =>
         if e.passkey.is_none() { say_button(s, mut v, "edit", "Edit", .Link, true, c, .EditEntry) }
     }) { mut v =>
@@ -155,7 +156,7 @@ fn draw_sheet(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             sheet_buttons(s, mut v, "Add", .Link, s.can_save(), c, .AddKey)
         },
         .AskDelete { id } => sheet(mut v, 380.0, c) { mut v =>
-            let name = if s.entry(id) is .Some(i) { let e = s.open.contents.entries[i]; if e.item is .Some(it) { app.listing.item_title(it, s.words).0 } else { e.host.clone() } } else { "" }
+            let name = if s.entry(id) is .Some(i) { let e = s.open.contents.entries[i]; if e.item is .Some(it) { app.listing.item_title(it, s.words).0 } else if e.file is .Some(f) { f.label.clone() } else { e.host.clone() } } else { "" }
             app.look.guide(mut v, s.words.with("Delete {0}?", [name]), s.delete_hint(id), c)
             sheet_buttons(s, mut v, "Delete", .Danger, true, c, .Delete)
         },

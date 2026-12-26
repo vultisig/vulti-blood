@@ -1,0 +1,183 @@
+/// Codes from an authenticator app's export file: what is read, where each goes, what is saved,
+/// and that no secret is told or stays. All codes are made up.
+namespace app.import_codes_tests
+
+const T0: u64 = 1766700000
+const ONE: str = "JBSWY3DPEHPK3PXP"
+const TWO: str = "GEZDGNBVGY3TQOJQ"
+const THREE: str = "MFRGGZDFMZTWQ2LK"
+
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+
+/// The person chooses this export: a text file of otpauth:// links, one a line.
+fn give(mut w: app.walk.Walk, links: str) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    assert app.device.Disk.write("panel/codes", std.bytes.of_str("codes.txt")) && app.device.Disk.write("files/codes.txt", std.bytes.of_str(links))
+    w.send(.Items { msg: .PickCodes })
+    w.settle()
+}
+
+fn link(issuer: str, account: str, secret: str) -> str { "otpauth://totp/$issuer:$account?secret=$secret&issuer=$issuer" }
+
+/// How many logins of the vault have this code.
+fn with(s: app.App, secret: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for e in s.open.contents.entries { if e.totp is .Some(t) { if t.secret == secret { out.push("${e.host}/${e.username}") } } }
+    out
+}
+
+test "import codes: from the menu; each goes to its login, or a new one; one that fits two is asked; nothing else of a login changes" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        assert w.press("Add") == "" && w.press("Import Codes…") == ""
+        assert has(seen(mut w), "AXHeading Import codes") && has(seen(mut w), "AXButton Choose an export file") && has(seen(mut w), "AXStaticText Import (disabled)")
+        // Two logins of one site, so that a code with no account fits both.
+        let more: Vec<vault.entry.Entry> = [app.items_tests.login("lamp.example", "ada", "One-1!pass", T0 + 1)?, app.items_tests.login("lamp.example", "bob", "Two-2!pass", T0 + 1)?]
+        w.s.open.save_all(more, T0 + 6)?
+        w.s.fill()
+        w.settle()
+        give(mut w, "${link("weak.example", "cleo", ONE)}\n${link("lamp.example", "", TWO)}\n${link("fresh.example", "dan", THREE)}\notpauth://hotp/old.example:eve?secret=$ONE&counter=1\n")
+        let t = seen(mut w)
+        assert w.s.items.codes.codes.len() == 3 && w.s.items.codes.skipped.len() == 1 && w.s.error.is_empty()
+        assert t.contains("weak.example · cleo") && t.contains("New login") && t.contains("Not imported") && t.contains("A counter-based (HOTP) code")
+        for x in [ONE, TWO, THREE] { assert !t.contains(x) }
+        // The first that fits is shown; the other is chosen.
+        assert has(t, "AXButton Add to, lamp.example · ada") && w.press("Add to, lamp.example · ada") == ""
+        assert w.press("lamp.example · bob") == "" && has(seen(mut w), "AXButton Add to, lamp.example · bob")
+        let n = w.s.open.contents.entries.len()
+        assert w.press("Import") == ""
+        assert has(seen(mut w), "AXStaticText Import (disabled)")
+        w.settle()
+        assert w.s.items.codes.done == .Some(3) && seen(mut w).contains("Imported 3 codes") && w.s.items.codes.codes.is_empty()
+        assert w.s.open.contents.entries.len() == n + 1
+        assert std.text.join(with(w.s, ONE), ",") == "weak.example/cleo" && std.text.join(with(w.s, TWO), ",") == "lamp.example/bob" && std.text.join(with(w.s, THREE), ",") == "fresh.example/dan"
+        for e in w.s.open.contents.entries { if e.host == "weak.example" { assert e.password == "abc" && e.password_history.is_empty() && e.created_at == T0 + 1 } }
+        assert w.press("Done") == "" && w.s.sheet == .None
+        // The same file again: all are there, and none is added.
+        w.send(.Items { msg: .Ask { sheet: .ImportCodes } })
+        give(mut w, "${link("weak.example", "cleo", ONE)}\n${link("fresh.example", "dan", THREE)}")
+        assert seen(mut w).contains("Already in Vulti") && w.press("Import") == ""
+        w.settle()
+        assert w.s.items.codes.done == .Some(0) && w.s.open.contents.entries.len() == n + 1
+        w.s.close()
+    }
+}
+
+test "import codes: one nobody placed makes a new login; two put on one login by hand never share it" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        let more: Vec<vault.entry.Entry> = [app.items_tests.login("lamp.example", "ada", "One-1!pass", T0 + 1)?, app.items_tests.login("lamp.example", "bob", "Two-2!pass", T0 + 1)?]
+        w.s.open.save_all(more, T0 + 6)?
+        w.s.fill()
+        let n = w.s.open.contents.entries.len()
+        w.send(.Items { msg: .Ask { sheet: .ImportCodes } })
+        give(mut w, "${link("lamp.example", "", ONE)}\n${link("lamp.example", "", TWO)}\n${link("lamp.example", "", THREE)}")
+        let ada = ""
+        for e in w.s.open.contents.entries { if e.username == "ada" && e.host == "lamp.example" { ada = e.id.clone() } }
+        assert w.s.items.codes.plan.len() == 3
+        w.send(.Items { msg: .PlaceCode { at: 0, id: ada.clone() } })
+        w.send(.Items { msg: .PlaceCode { at: 1, id: ada } })
+        // One that does not fit is not taken.
+        w.send(.Items { msg: .PlaceCode { at: 2, id: app.items_tests.id_of(w.s, "weak.example") } })
+        assert w.s.chosen(2).is_none()
+        w.send(.Items { msg: .Go })
+        w.settle()
+        assert w.s.items.codes.done == .Some(3) && w.s.open.contents.entries.len() == n + 2
+        assert std.text.join(with(w.s, ONE), ",") == "lamp.example/ada" && std.text.join(with(w.s, TWO), ",") == "lamp.example/" && std.text.join(with(w.s, THREE), ",") == "lamp.example/"
+        w.s.close()
+    }
+}
+
+test "import codes: a file that is none, an encrypted one and one with no code say so; the vault is as it was" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        let n = w.s.open.contents.entries.len()
+        w.send(.Items { msg: .Ask { sheet: .ImportCodes } })
+        give(mut w, "no codes at all")
+        assert w.s.error.contains("not an authenticator export") && seen(mut w).contains(w.s.error) && !w.s.items.codes.busy
+        // The panel closed: nothing is said.
+        app.device.Disk.remove("panel/codes")
+        w.send(.Items { msg: .PickCodes })
+        w.settle()
+        assert w.s.error.is_empty() && !w.s.items.codes.picking
+        give(mut w, "otpauth://hotp/old.example:eve?secret=$ONE&counter=1")
+        let t = seen(mut w)
+        assert t.contains("No time-based codes were found.") && t.contains("old.example · eve") && has(t, "AXStaticText Import (disabled)")
+        w.send(.Items { msg: .Go })
+        w.settle()
+        assert w.s.open.contents.entries.len() == n && w.s.items.codes.done.is_none()
+        w.s.close()
+    }
+}
+
+test "import codes: Cancel and Lock wipe the codes, also those still being read; a late answer changes nothing" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.send(.Items { msg: .Ask { sheet: .ImportCodes } })
+        give(mut w, link("fresh.example", "dan", THREE))
+        assert w.s.items.codes.codes.len() == 1
+        w.send(.Cancel)
+        assert w.s.items.codes.codes.is_empty() && w.s.items.codes.plan.is_empty()
+        // Import, and Cancel before it is placed: nothing is saved.
+        let n = w.s.open.contents.entries.len()
+        w.send(.Items { msg: .Ask { sheet: .ImportCodes } })
+        give(mut w, link("fresh.example", "dan", THREE))
+        w.send(.Items { msg: .Go })
+        w.send(.Cancel)
+        w.settle()
+        assert w.s.open.contents.entries.len() == n && with(w.s, THREE).is_empty()
+        // The sheet opened again meanwhile: the old answer is not of this one.
+        w.send(.Items { msg: .Ask { sheet: .ImportCodes } })
+        give(mut w, link("fresh.example", "dan", THREE))
+        w.send(.Items { msg: .Go })
+        w.send(.Cancel)
+        w.send(.Items { msg: .Ask { sheet: .ImportCodes } })
+        w.settle()
+        assert w.s.open.contents.entries.len() == n && w.s.items.codes.done.is_none()
+        give(mut w, link("fresh.example", "dan", THREE))
+        w.send(.Items { msg: .Go })
+        w.send(.Lock)
+        w.settle()
+        assert !w.s.open.there() && w.s.items.codes.codes.is_empty()
+        w.s.close()
+    }
+}
+
+test "import codes: the sheet at every size; its messages with any number are no trap" {
+    let many = ""
+    for i in 0..40 { many.push(link("a-long-name-of-a-site-number-$i.example", "somebody.with.a.long.name@mail.example", ONE)); many.push("\n") }
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        for (ww, hh) in app.walk.SIZES {
+            w.resize(ww, hh)
+            w.send(.Items { msg: .Ask { sheet: .ImportCodes } })
+            for full in [false, true] {
+                if full { give(mut w, many); assert w.s.items.codes.codes.len() == 40 }
+                let _ = seen(mut w)
+                assert w.outside().is_empty()
+                let panel = app.items_tests.frame(w, ["sheet", "panel"])
+                assert panel.x >= 0.0 && panel.x + panel.w <= ww && panel.y >= 0.0 && panel.y + panel.h <= hh
+            }
+            for n in [0u64, 1, 39, 40, 1 << 40] {
+                w.send(.Items { msg: .OpenPlace { at: n } })
+                w.draw()
+                w.send(.Items { msg: .PlaceCode { at: n, id: "none" } })
+                w.send(.Items { msg: .PlaceCode { at: n, id: "" } })
+                w.draw()
+            }
+            w.send(.Cancel)
+        }
+        w.s.close()
+        for m in [app.items.Msg.PickCodes, .OpenPlace { at: 3 }, .PlaceCode { at: 0, id: "" }, .Go] { w.send(.Items { msg: move m.clone() }); w.settle(); w.draw() }
+    }
+}

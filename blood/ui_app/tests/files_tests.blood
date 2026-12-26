@@ -1,0 +1,377 @@
+/// Group B's files with no window: added, looked at, exported, renamed, deleted; what is
+/// refused, and that nothing of a file is left behind. The panel is a stand-in in memory.
+namespace app.files_tests
+
+const T0: u64 = 1766700000
+const BODY: str = "first line\nsecond line of the made-up letter\n"
+
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+
+/// The person in front of the panels, in memory (app.filer.Drawer): what they choose lies in
+/// `files/`, and what is saved goes there. An answer lies in the store until it is taken.
+layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host.Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 {
+        match move job {
+            .Open { ask, most } => 10 + 2 * most + (if ask.kind == .Codes { 1 } else { 0 })
+            .Save { name, bytes } => {
+                let b = move bytes
+                defer b.zeroize()
+                match provide { app.filer.Drawer(files) } { app.device.Panels.save_as(name, b) } { .File { .. } => 2, .Cancelled => 3, .Failed => 0 }
+            }
+            j => { app.host.spent(move j); 0 }
+        }
+    }
+    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> {
+        if ticket == 2 { return .Some(.Saved { path: "" }) }
+        if ticket == 3 { return .Some(.Cancelled) }
+        match move provide { app.filer.Drawer(files) } { app.device.Panels.choose(if ticket % 2 == 1 { "codes" } else { "file" }, (ticket - 10) / 2) } {
+            .File { file } => { let f = move file; .Some(.File { path: "/made/up/${f.name}", bytes: move f.bytes }) }
+            .Cancelled => .Some(.Cancelled)
+            .TooLarge => .Some(.TooLarge { path: "" })
+            .Unread => .Some(.Failed)
+        }
+    }
+    fn leave(_ticket: u64) { }
+    fn now(ask: app.host.Now) -> app.host.Said {
+        let .Site { url } = ask else { return .No }
+        if std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { let no = f.get("panel/broken").is_some(); f.set("asked/site", std.bytes.of_str(url)); no }) { .No } else { .Yes }
+    }
+}
+
+/// The next file the panel gives.
+fn lay(name: str, body: [u8]) needs { app.device.Disk } { assert app.device.Disk.write("panel/file", std.bytes.of_str(name)) && app.device.Disk.write("files/$name", body) }
+
+/// The file entry of this label.
+fn of(s: app.App, label: str) -> Option<vault.entry.Entry> {
+    for e in s.open.contents.entries { if e.deleted { continue }; if e.file is .Some(f) { if f.label == label { return .Some(e.clone()) } } }
+    .None
+}
+
+/// The core takes no file longer than this; the test's own copy of the number.
+const MOST: u64 = 16 * 1024 * 1024
+
+test "files: added from the panel into the folder that is open, sealed in the store, with its first lines on its page" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        assert w.press("Files") == ""
+        w.send(.Items { msg: .Folder { path: "Taxes" } })
+        // The panel closed: nothing opens.
+        assert w.press("Add") == "" && w.press("File") == ""
+        w.settle()
+        assert w.s.sheet == .None && w.s.error.is_empty()
+        lay("Letter to ada.txt", std.bytes.of_str(BODY))
+        assert w.press("Add") == "" && w.press("File") == ""
+        w.settle()
+        let t = seen(mut w)
+        assert w.s.items.name.value == "Letter to ada" && t.contains("Letter to ada.txt") && t.contains("45 B")
+        app.screens_tests.write(mut w, "Label", "  ")
+        assert has(seen(mut w), "AXStaticText Save (disabled)")
+        app.screens_tests.write(mut w, "Label", "A letter")
+        app.screens_tests.write(mut w, "Notes", "from the lamp")
+        assert w.press("Save") == ""
+        w.settle()
+        let e = of(w.s, "A letter") ?? { assert false; return }
+        let f = e.file ?? { assert false; return }
+        assert f.name == "Letter to ada.txt" && f.folder == "Taxes" && f.size == BODY.len() && f.mime == "text/plain" && e.notes == "from the lamp" && e.created_at == T0 + 100
+        // In the store it is sealed, under its id; the form and what was picked are gone.
+        let kept = app.device.Disk.read("blobs/${f.blob}") ?? { assert false; return }
+        assert kept.len() == BODY.len() + 40 && !std.text.from_utf8_lossy(kept).contains("letter")
+        assert w.s.sheet == .None && w.s.items.draft.is_empty() && !w.s.items.busy
+        // Its page is open, with what is in it: a reader is told that there is a preview, not its text.
+        assert w.s.items.peek == "first line\nsecond line of the made-up letter"
+        let u = seen(mut w)
+        assert has(u, "AXHeading A letter") && has(u, "AXButton Preview of A letter") && u.contains("On this device") && u.contains("from the lamp") && !u.contains("second line")
+        // Quick Look is not here yet, and says so.
+        assert !u.contains("No preview") && w.press("Preview of A letter") == "" && seen(mut w).contains("No preview. Use Export")
+        // Back: what was read of it goes.
+        assert w.press("Back") == "" && w.s.items.peek.is_empty() && w.s.items.peek_of.is_empty()
+        w.s.close()
+    }
+}
+
+test "files: one byte over 16 MB is refused and says so, 16 MB is taken; one that cannot be read says so too" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        assert w.press("Files") == ""
+        let big: Vec<u8> = Vec.filled(MOST + 1, 7)
+        lay("big.bin", big)
+        w.send(.Items { msg: .PickFile })
+        w.settle()
+        assert w.s.sheet == .None && w.s.error == "Too large. 16 MB at most" && seen(mut w).contains("Too large. 16 MB at most")
+        big.truncate(MOST)
+        lay("big.bin", big)
+        w.send(.Items { msg: .PickFile })
+        w.settle()
+        assert w.s.sheet == (app.Sheet.Items { sheet: .File { id: "" } }) && w.s.items.picked_size == MOST
+        w.send(.Cancel)
+        assert w.s.items.draft.is_empty() && w.s.items.picked.is_empty()
+        // It is named and is not there.
+        app.device.Disk.remove("files/big.bin")
+        w.s.error = ""
+        w.send(.Items { msg: .PickFile })
+        w.settle()
+        assert w.s.sheet == .None && !w.s.error.is_empty()
+        w.s.close()
+    }
+}
+
+test "files: Export writes what was added, byte for byte, under a safe name; closed or refused, nothing is lost" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        let body: Vec<u8> = []
+        for i in 0..70000 { body.push((i * 7 % 251).to_u8()) }
+        lay("odd name.bin", body)
+        w.send(.Items { msg: .PickFile })
+        w.settle()
+        w.send(.Items { msg: .Go })
+        w.settle()
+        app.device.Disk.remove("files/odd name.bin")
+        assert w.press("Export") == ""
+        // While it is opened neither may be pressed again.
+        assert w.s.items.busy && has(seen(mut w), "AXStaticText Export (disabled)") && has(seen(mut w), "AXStaticText Open (disabled)")
+        w.settle()
+        assert !w.s.items.busy && (app.device.Disk.read("files/odd name.bin") ?? []) == body
+        // The panel closed: nothing is said. Not written: it is.
+        assert app.device.Disk.write("panel/closed", [1]) && w.press("Export") == ""
+        w.settle()
+        assert w.s.error.is_empty()
+        app.device.Disk.remove("panel/closed")
+        assert app.device.Disk.write("panel/broken", [1]) && w.press("Export") == ""
+        w.settle()
+        assert !w.s.error.is_empty() && !w.s.items.busy
+        app.device.Disk.remove("panel/broken")
+        // Changed in the store: it does not open, and nothing is written.
+        let e = of(w.s, "odd name") ?? { assert false; return }
+        let f = e.file ?? { assert false; return }
+        let kept = app.device.Disk.read("blobs/${f.blob}") ?? { assert false; return }
+        kept[kept.len() / 2] = kept[kept.len() / 2] ^ 1
+        assert app.device.Disk.write("blobs/${f.blob}", kept)
+        app.device.Disk.remove("files/odd name.bin")
+        w.s.error = ""
+        assert w.press("Export") == ""
+        w.settle()
+        assert !w.s.error.is_empty() && app.device.Disk.read("files/odd name.bin").is_none() && !w.s.items.busy
+        w.s.close()
+    }
+}
+
+test "files: one that is not on this device says so, offers nothing, and does once it is here" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.send(.Open { id: "0b0b0b02" })
+        w.settle()
+        let t = seen(mut w)
+        assert has(t, "AXHeading Passport") && t.contains("Not on this device yet") && t.contains("Unlock with a device that has it") && !t.contains("On this device")
+        assert has(t, "AXStaticText Export (disabled)") && has(t, "AXStaticText Open (disabled)") && has(t, "AXButton Delete")
+        w.send(.Items { msg: .Export })
+        assert !w.s.items.busy
+        assert app.device.Disk.write("blobs/${std.text.repeat("ab", 32)}", [1, 2, 3])
+        w.s.fill()
+        w.settle()
+        assert has(seen(mut w), "AXButton Export") && seen(mut w).contains("On this device")
+        w.s.close()
+    }
+}
+
+test "files: an edit changes the label and the notes alone; a delete asks by its label, and its blob goes from the store" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        lay("one.txt", std.bytes.of_str(BODY))
+        w.send(.Items { msg: .PickFile })
+        w.settle()
+        w.send(.Items { msg: .Go })
+        w.settle()
+        let was = of(w.s, "one") ?? { assert false; return }
+        assert w.press("Edit") == ""
+        assert w.s.items.name.value == "one" && seen(mut w).contains("one.txt")
+        app.screens_tests.write(mut w, "Label", "Number one")
+        app.screens_tests.write(mut w, "Notes", "two\nlines")
+        assert w.press("Save") == ""
+        w.settle()
+        let e = of(w.s, "Number one") ?? { assert false; return }
+        assert w.s.sheet == .None && e.id == was.id && e.notes == "two\nlines" && e.created_at == was.created_at && of(w.s, "one").is_none()
+        let (f, g) = (was.file.clone() ?? { assert false; return }, e.file.clone() ?? { assert false; return })
+        assert f.blob == g.blob && f.key == g.key && f.name == g.name && f.size == g.size && f.mime == g.mime && f.folder == g.folder
+        assert app.device.Disk.read("blobs/${g.blob}").is_some()
+        // A label of two lines, which another device may write, and long notes: saved untouched, both are as they were.
+        let odd = e.clone()
+        let h = g.clone()
+        h.label = "Two\nlines"
+        odd.file = .Some(move h)
+        odd.notes = std.text.repeat("tab\tline\r\n", 300)
+        w.s.open.save(odd, T0 + 200)?
+        w.s.fill()
+        w.settle()
+        assert w.press("Edit") == "" && w.press("Save") == ""
+        w.settle()
+        let same = of(w.s, "Two\nlines") ?? { assert false; return }
+        assert same.notes == odd.notes && w.press("Edit") == ""
+        app.screens_tests.write(mut w, "Label", "Number one")
+        assert w.press("Save") == ""
+        w.settle()
+        assert of(w.s, "Number one").is_some()
+        // Not pressed: under so many notes the button is out of view.
+        w.send(.AskDelete)
+        assert has(seen(mut w), "AXHeading Delete Number one?") && seen(mut w).contains("Deletes it from all your devices")
+        w.send(.Delete)
+        w.settle()
+        assert of(w.s, "Number one").is_none() && app.device.Disk.read("blobs/${g.blob}").is_none() && w.s.path.is_empty()
+        w.s.close()
+    }
+}
+
+/// The store takes what `yes` begins, and nothing else.
+layer Only(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move yes: str): app.device.Disk {
+    fn read(name: str) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(name) }) }
+    fn write(name: str, bytes: [u8]) -> bool {
+        if !name.starts_with(yes) { return false }
+        std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set(name, bytes))
+        true
+    }
+    fn remove(name: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { let _ = f.take(name) }) }
+    fn names(folder: str) -> Vec<str> { ["x"] }
+}
+
+test "Change password on site opens that site's address, and says so when nothing opens" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.send(.Open { id: app.items_tests.id_of(w.s, "weak.example") })
+        w.settle()
+        assert w.press("Change password on site") == ""
+        w.settle()
+        assert std.text.from_utf8_lossy(app.device.Disk.read("asked/site") ?? []) == "https://weak.example/" && w.s.error.is_empty()
+        assert app.device.Disk.write("panel/broken", [1]) && w.press("Change password on site") == ""
+        w.settle()
+        assert !w.s.error.is_empty()
+        w.s.close()
+    }
+}
+
+test "files: a full disk, for the blob or for the vault: it is said, the form keeps all of it, and no blob is left" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        for part in ["none", "blobs/"] {
+            let w = app.items_tests.opened()?
+            lay("one.txt", std.bytes.of_str(BODY))
+            w.send(.Items { msg: .PickFile })
+            w.settle()
+            app.screens_tests.write(mut w, "Notes", "kept")
+            let n = app.device.Disk.names("blobs").len()
+            w.send(.Items { msg: .Go })
+            provide { Only(b.files, part.clone()) } {
+                provide { app.Inline(b.waiting) } { w.settle() }
+            }
+            assert w.s.sheet == (app.Sheet.Items { sheet: .File { id: "" } }) && !w.s.items.busy && w.s.items.draft == std.bytes.of_str(BODY)
+            let note = w.s.typed[app.NOTES].text()
+            assert !w.s.error.is_empty() && note == "kept" && app.device.Disk.names("blobs").len() == n && seen(mut w).contains(w.s.error)
+            // With room again the same form saves.
+            w.send(.Items { msg: .Go })
+            w.settle()
+            assert of(w.s, "one").is_some() && w.s.error.is_empty() && app.device.Disk.names("blobs").len() == n + 1
+            w.s.close()
+        }
+    }
+}
+
+test "files: Cancel or Lock while it is sealed: the form is gone, and no file's bytes stay" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        lay("one.txt", std.bytes.of_str(BODY))
+        w.send(.Items { msg: .PickFile })
+        w.settle()
+        w.send(.Items { msg: .Go })
+        // Pressed twice: one file. Cancel then does not undo it, as in the Swift app.
+        w.send(.Items { msg: .Go })
+        assert w.s.items.busy
+        w.send(.Cancel)
+        w.settle()
+        let n: u64 = 0
+        for e in w.s.open.contents.entries { if e.file is .Some(f) { if f.label == "one" { n += 1 } } }
+        assert n == 1 && w.s.items.draft.is_empty() && !w.s.items.busy
+        w.s.path = []
+        w.send(.Items { msg: .PickFile })
+        w.settle()
+        w.send(.Items { msg: .Go })
+        w.send(.Lock)
+        w.settle()
+        assert !w.s.open.there() && w.s.items.draft.is_empty() && w.s.items.picked.is_empty() && !w.s.items.busy && w.s.items.peek.is_empty()
+        w.s.close()
+    }
+}
+
+test "files: the page and the form at every size: nothing over the edge, the preview in its section" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        for (ww, hh) in app.walk.SIZES {
+            let w = app.items_tests.opened()?
+            w.resize(ww, hh)
+            let long = std.text.repeat("a long line of words ", 30)
+            lay("${std.text.repeat("name ", 20)}.txt", std.bytes.of_str("$long\n$long\n$long"))
+            w.send(.Items { msg: .PickFile })
+            w.settle()
+            let _ = seen(mut w)
+            assert w.outside().is_empty()
+            let panel = app.items_tests.frame(w, ["sheet", "panel"])
+            assert panel.x >= 0.0 && panel.x + panel.w <= ww && panel.y >= 0.0 && panel.y + panel.h <= hh && panel.w == std.num.min(380.0, ww - 32.0)
+            w.send(.Items { msg: .Go })
+            w.settle()
+            let _ = seen(mut w)
+            assert w.outside().is_empty()
+            let (head, peek) = (app.items_tests.frame(w, ["over", "in", "head"]), app.items_tests.frame(w, ["over", "in", "head", "rows", "peek"]))
+            assert peek.w > 100.0 && peek.x >= head.x && peek.x + peek.w <= head.x + head.w + 0.1 && peek.h == 13.0 * 13.0 + 24.0 + 20.0
+            w.s.close()
+        }
+    }
+}
+
+test "none of the files' messages is a trap: with no vault, on the list, on a page that is no file" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        for n in 0..4 {
+            let w = app.items_tests.opened()?
+            lay("one.txt", [0xFF, 0xC0, 10, 0xE2])
+            if n == 1 { w.send(.Open { id: app.items_tests.id_of(w.s, "weak.example") }) }
+            if n == 2 { w.send(.Open { id: "0b0b0b02" }) }
+            if n == 3 { w.s.close() }
+            let all: Vec<app.items.Msg> = [
+                .EditFile, .Go, .OpenFile, .Export, .Ask { sheet: .File { id: "none" } }, .Go, .Ask { sheet: .File { id: "" } }, .Go, .PickFile, .PickFile, .Go, .PickFile, .Go, .Go, .Export, .OpenFile, .EditFile, .Go
+            ]
+            for m in all {
+                w.send(.Items { msg: move m.clone() })
+                w.draw()
+                w.settle()
+                w.draw()
+            }
+            assert !w.s.items.busy
+            w.s.close()
+        }
+    }
+}
+
+test "a file's first lines in rows: broken at a space, a long word anywhere, at most so many" {
+    let r = app.b.wrapped("one two three\n\nabcdefghijkl", 8, 9)
+    assert std.text.join(r, "|") == "one two|three||abcdefgh|ijkl"
+    assert std.text.join(app.b.wrapped("éééééééé éé", 5, 9), "|") == "ééééé|ééé|éé"
+    let c = app.b.wrapped("one two three four five", 8, 2)
+    assert c.len() == 2 && c[0] == "one two" && c[1].ends_with("…") && !c[1].contains("four")
+    assert app.b.wrapped("", 0, 0).is_empty() && app.b.wrapped("abc def", 0, 1).len() == 1
+    assert app.b.mime_of("A.PDF") == "application/pdf" && app.b.mime_of("x") == "" && app.b.mime_of(".txt") == ""
+}
