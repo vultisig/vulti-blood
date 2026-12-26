@@ -41,7 +41,8 @@ signature; not needed here. If you do strip the binary, sign it again (`codesign
 
 ## Then the Mac library
 
-*Here,* on Linux, `mac/blood-ffi/build.sh` with this fork built all 184 functions of main at f1448f8d, on both back ends. The script now takes 0.0.22 and 0.0.23, uses the first `blood`
+*Here,* on Linux, `mac/blood-ffi/build.sh` with this fork built all 184 functions of main at f1448f8d, on both back ends. That library against the Rust (`mac/differential/run.sh`, two seeds,
+both back ends): 5,939,390 cases in all, counted once for each back end, 0 wrong, 0 traps. The script now takes 0.0.22 and 0.0.23, uses the first `blood`
 in the `PATH` and prints its hash. **Compare that hash with the fork's:** the stock compiler and the fork both call themselves 0.0.23.
 
 **The library needs macOS 14.4.** Blood ignores `MACOSX_DEPLOYMENT_TARGET` below 14.4 without a word and builds for 15.0 (shown here), since its locks use a macOS call that came with 14.4. The script sets 14.4. The app's own
@@ -63,7 +64,8 @@ floor is 14.0 (`apple/project.yml`): **set the app to 14.4 too for this experime
 | 0236ff9a | tests |
 
 *Here,* p256, mldsa and keys, a `@scrub` function and a trap-wiped `Secret` were compiled for `macos-arm64` up to Apple's `libtool`, which Linux lacks. The wipes are in the assembly. The compiler itself
-compiles whole for `macos-arm64` too, and stops where Linux's linker is started in place of Apple's. The script as a whole has not been run on Linux yet; its two build commands have.
+compiles whole for `macos-arm64` too, and stops where Linux's linker is started in place of Apple's. The script was run on Linux: the compiler it makes is the one built here before, byte for byte (`4f233e4b272e2e36...`), its library seals, and both marks
+build. Its last step was killed there for want of memory beside other work and is being repeated alone.
 
 ## What the tests should say
 

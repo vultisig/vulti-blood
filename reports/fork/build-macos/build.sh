@@ -29,6 +29,6 @@ for mark in constant_time scrub; do w=$out/check-$mark; rm -rf "${w:?}"; mkdir "
     (cd "$w" && blood build . --release --emit staticlib -o lib.a > log 2>&1) || { echo "@$mark: FAILED"; cat "$w/log"; exit 1; }
     echo "@$mark: builds"
 done
-echo "4. the fork's own end-to-end tests: a trap wipes a Secret; a marked function leaves nothing"
-(cd "$src" && unset BLOOD_STD_STORE && blood test compiler/drive/trap_wipe_e2e_tests.blood compiler/drive/scrub_e2e_tests.blood std/rt/trap_wipe_tests.blood std/crypto/ct_tests.blood std/rt/slab_tests.blood)
+echo "4. (some minutes, 6 GB) the fork's own end-to-end tests: a trap wipes a Secret; a marked function leaves nothing"
+(cd "$src" && unset BLOOD_STD_STORE && export BLOOD_TEST_TIMEOUT_MS=300000 && blood test compiler/drive/trap_wipe_e2e_tests.blood compiler/drive/scrub_e2e_tests.blood std/rt/trap_wipe_tests.blood std/crypto/ct_tests.blood std/rt/slab_tests.blood)
 { shasum -a 256 "$out/blood" 2>/dev/null || sha256sum "$out/blood"; } | cut -c1-64
