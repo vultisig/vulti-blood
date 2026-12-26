@@ -105,6 +105,12 @@ func main() {
 		defer c.Close()
 		check(echoOnce(c, qrPort, *size))
 		path(c)
+	case "hold":
+		b, err := os.ReadFile(*file)
+		check(err)
+		var s served
+		check(json.Unmarshal(b, &s))
+		hold(&tailcat.Client{Server: tailcat.Addr(s.Address), Logf: logf}, *size)
 	case "miniclient":
 		envknob.Setenv("TS_DEBUG_USE_DERP_HTTP", "true")
 		miniClient(*size, *legacyMSS)
@@ -117,9 +123,37 @@ func main() {
 		envknob.Setenv("TS_DEBUG_USE_DERP_HTTP", "true")
 		miniServer()
 	default:
-		fmt.Fprintln(os.Stderr, "usage: tailcat-peer vectors|parse|selftest|serve|dial|miniclient|miniserver|hostile|stranger [flags]")
+		fmt.Fprintln(os.Stderr, "usage: tailcat-peer vectors|parse|selftest|serve|dial|hold|miniclient|miniserver|hostile|stranger [flags]")
 		os.Exit(2)
 	}
+}
+
+// hold keeps one connection for so many seconds, a line a second, each to
+// come back: past 120 s the tunnel's keys are renewed under it.
+func hold(c *tailcat.Client, seconds int) {
+	defer c.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	conn, err := c.DialTCPPort(ctx, syncPort)
+	cancel()
+	check(err)
+	defer conn.Close()
+	var slowest time.Duration
+	for i := range seconds {
+		line := fmt.Sprintf("line %d of a long connection", i)
+		t0 := time.Now()
+		check(conn.SetDeadline(t0.Add(5 * time.Second)))
+		_, err := io.WriteString(conn, line)
+		check(err)
+		b := make([]byte, len(line))
+		_, err = io.ReadFull(conn, b)
+		check(err)
+		if string(b) != line {
+			check(errors.New("a line came back as another"))
+		}
+		slowest = max(slowest, time.Since(t0))
+		time.Sleep(time.Until(t0.Add(time.Second)))
+	}
+	fmt.Printf("held for %d s: %d lines back, the slowest after %v\n", seconds, seconds, slowest.Round(time.Millisecond))
 }
 
 var logf logger.Logf = logger.Discard

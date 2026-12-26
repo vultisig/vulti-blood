@@ -8,4 +8,6 @@ mkdir -p "$1"; out=$(cd "$1" && pwd)
 src=${2:-$here/../../../blood/net/bonjour}
 export BLOOD_RELEASE_CC=libllvm
 [ "${VN_BACK_END:-builtin}" = clang ] && BLOOD_RELEASE_CC=clang
+# A cache of its own for each back end: a shared one can hand clang the other's objects.
+export BLOOD_CACHE_DIR=$out/cache
 cd "$src" && blood --db "$out/db" build bonjour --release --emit staticlib -o "$out/libvn_bonjour.a"
