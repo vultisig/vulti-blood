@@ -1,0 +1,47 @@
+// Being found on the local network, and finding others: what the device link needs of Bonjour, and no more. On macOS and iOS a layer over
+// the system's own (`dns_sd.h`, in ui_shell), elsewhere Blood's own (`bonjour.here.Here`). reports/net/bonjour.md, "The interface".
+namespace nearby
+
+pub enum Event {
+    /// The announced service is up, under this name, which is another than the one asked for if someone had that. It can come again
+    /// with a new name.
+    Up { name: str },
+    /// An instance with its port, its TXT record as it is on the wire, and where to connect: every address known by now, IPv6
+    /// link-local ones with their scope. It comes again when any of it changes. At least one address. What this
+    /// program announces itself comes too.
+    Found { it: Found },
+    Lost { instance: Vec<u8> },
+    /// It is over and nothing comes after it: `end` it, and begin anew after a while. `code` is the system's, for a log.
+    Failed { code: i32 },
+}
+
+@derive(Eq)
+pub struct Found {
+    /// The name as shown: any bytes, from anyone on the network.
+    pub instance: Vec<u8>,
+    pub txt: Vec<u8>,
+    pub at: Vec<std.sys.SocketAddr>,
+}
+
+/// No call waits, for the network or for anything else. A layer has no state of its own: a handle stands for it, and one thread uses a
+/// handle. 0 is no handle. While a handle is open its `next` is called at least every 100 ms, until it gives nothing: a layer may do all
+/// its work in there.
+pub shareable service Nearby {
+    /// Announces `name` of the service type `kind` (`_vulti._tcp`) at `port`, on every network of this device, by IPv4 and IPv6 as it
+    /// has them. `txt`: the record as it is on the wire, empty for none.
+    fn announce(name: str, kind: str, port: u16, txt: [u8]) -> u64;
+    /// Looks for every instance of `kind`, on every network.
+    fn look(kind: str) -> u64;
+    /// What has happened. `None`: nothing more by now, or no such handle.
+    fn next(h: u64) -> Option<Event>;
+    /// Over. An announced service is taken back, so that others see it go at once.
+    fn end(h: u64);
+}
+
+/// For tests, and for a program that wants none: finds nobody, and nobody finds it.
+pub layer Nobody: Nearby {
+    fn announce(_name: str, _kind: str, _port: u16, _txt: [u8]) -> u64 { 0 }
+    fn look(_kind: str) -> u64 { 0 }
+    fn next(_h: u64) -> Option<Event> { .None }
+    fn end(_h: u64) {}
+}

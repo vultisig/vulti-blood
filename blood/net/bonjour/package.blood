@@ -6,5 +6,7 @@ Package {
     // .Env, .Stdio, .Random: tool.blood alone.
     caps: [.Net, .Clock, .Env, .Stdio, .Random]
     // vn_*: the calls of ../../../checks/net/bonjour. The rest: `std.os.set_option`.
+    // here.blood: the interface the device link has of any Bonjour.
+    deps: [Dep { name: "nearby", source: .Path { path: "../nearby" }, caps: [.Net] }]
     ffi: Ffi { symbols: ["vn_*"] }
 }

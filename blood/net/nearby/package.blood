@@ -1,0 +1,6 @@
+/// EXPERIMENT (reports/net/bonjour.md): one interface over the Bonjour of the system it runs on. Not shipped.
+Package {
+    name: "nearby"
+    version: "0.1.0"
+    caps: [.Net]
+}

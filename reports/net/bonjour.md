@@ -110,24 +110,56 @@ This fits both runs to within some 0.3 s. **It is not proven**: nobody saw the p
 
 The script ran here with a stand-in for `dns-sd` (Blood's own responder behind it): 10 of 10. That says the script works, nothing of Apple's.
 
-## Which Bonjour on Apple's systems: Blood's or the system's
+## On Apple's systems: the system's own Bonjour (decided)
 
-**My view: the system's on macOS and iOS, Blood's on Linux and as the reference.** Not built. The fault above is mended, but it is one of a kind: a second responder on a
-machine that has one.
+By the coordinator on 2026-12-26, after the proposal here: `dns_sd.h` on macOS and iOS, built in `ui_shell` by the shell session; Blood's own on Linux and as the
+other side of tests. Reasons: it is what the Swift app does, and it brings IPv6, several networks, changed addresses, sleep and one responder on the machine. On iOS
+joining the multicast group oneself needs an entitlement Apple grants on request (from memory).
 
-| | Blood's own | The system's (`dns_sd.h`) |
+### The interface: `nearby.Nearby` (`blood/net/nearby/nearby.blood`)
+
+A package of its own with nothing behind it, so `ui_shell` can take it without the rest. Two layers: `bonjour.here.Here` (done, Linux), and the shell's. Four calls:
+`announce(name, kind, port, txt)`, `look(kind)`, `next(handle)`, `end(handle)`. The rules are in the file; the ones that shape a layer:
+
+- **Nothing waits.** `next` is called at least every 100 ms while a handle is open, always by the one thread that uses it, and that is not the main thread. So
+  `DNSServiceProcessResult` can go in there, after a look (`poll` with no wait) whether `DNSServiceRefSockFD` has something, and no thread, run loop or dispatch queue is needed.
+  Callbacks then come on that thread, inside `next`.
+- **The layer has no state** and the service is `shareable`, because it is called from a thread the app starts; a layer with state is refused there (`worker_violation`).
+  What belongs to a handle lies behind its number: `std.hot`'s boxes, as in `bonjour/here.blood`, `open_of`.
+- `Found` carries **addresses, not a name to resolve later**: browse, resolve and get the addresses belong to the layer. It may come at the first address and again with more.
+
+| `nearby` | `dns_sd.h` (from its header) |
+|---|---|
+| `announce` | `DNSServiceRegister`, flags 0 (so it renames), interface 0 (all), domain and host none, port in network order, the TXT as given; its callback with the "add" flag is `Up` |
+| `look` | `DNSServiceBrowse`, interface 0, domain `local.` |
+| found | per interface and name: `DNSServiceResolve` (port, TXT, host), ended after its first answer; then `DNSServiceGetAddrInfo` for both families on **that interface**. The scope of an IPv6 link-local address is in the `sockaddr` it gives: `SocketAddr.v6_scoped` |
+| `Lost` | when the last interface that had the name has taken it back |
+| `Failed` | an error of any of them, e.g. "not permitted" (no to the local network prompt) or the service having restarted. Not for a resolve alone: that instance is only not found |
+| `end` | `DNSServiceRefDeallocate` for each; the system says the goodbye |
+
+### What the Swift app registers and looks for (at `3f6bfc16`, `apple/Shared/Core/`)
+
+| | Host showing a code | Automatic-sync host |
 |---|---|---|
-| A taken name | mended, to be seen on the Mac | Apple's; what the Swift app has today, since `NWListener` registers there |
-| Answers sent to one program | go to one of two at random | no second program |
-| IPv6, several networks, a changed address, sleep | not there: about a third of the work left | there |
-| iOS | joining the multicast group needs an entitlement that Apple grants on request (from memory) | the two Info.plist entries only (from memory) |
-| Permission | macOS asked nothing in the runs; a signed app may differ | the same prompt as today |
-| Tests | on Linux, all | the layer behind a stand-in on Linux; the calls only on a Mac |
+| Registers | `HostServer.swift:71-83`: the device's name, `Wire.serviceType` (`Wire.swift:10`, `_vulti._tcp`; the experiment's branch has `_vultiblood._tcp`), no TXT | `AutoSync.swift:30-45`: 16 random hex characters, TXT `auto=1` |
+| Port | `HostServer.swift:107-128`: 47823 without reuse, any if that is taken within 3 s | any |
+| Looks | `HostLocator.swift:33, 47-60`: every instance but names of 16 hex | `AutoSync.swift:2522-2550`: those with `auto=1`, each once for each appearance |
+| Failure | a code: ends | `AutoSync.swift:1455`, `2530`: begun anew by whoever started it |
+| Domain, interfaces | none given, so the system's; peer-to-peer (AWDL) is not asked for | the same |
 
-**Cost**, estimated: some 250 lines in `ui_shell` and 100 of tests, one Mac round. `dns_sd.h` is plain C in the system library: register, browse, resolve, get the address,
-and a socket to wait on, so **no Swift and no NWBrowser shim** (decision 38 allowed for one). It gives the same events as `bonjour.browser` (`Found`, `Lost`), so the link does not
-know which it has. What is written stays in use: Linux, the tests, and the other side of every Mac test. **If the owner wants no Apple call here**, Blood's own does for a first Mac app
-on one network with IPv4.
+`NWListener` listens on IPv4 and IPv6 at once and `NWConnection` tries a host's addresses itself; with this interface both are the link's work (`blood/net/road`).
+
+| Of the system | Who does it |
+|---|---|
+| Several networks, addresses that change | the layer's `DNSService` calls with interface 0: nothing to do |
+| Sleep | nothing to do: the system takes the names back and announces them again. The link's own connections are looked at after waking by the link |
+| The permission | asked by the system at the first call; `NSLocalNetworkUsageDescription` and `NSBonjourServices` with the type in the app's Info.plist (from memory) |
+
+**A probe for it on the Mac** is `checks/net/bonjour/mac.sh`'s other half: Blood's own `bonjour here NAME PORT SECONDS _vbprobe._tcp` beside a small program that does the same over the
+shell's layer. Wanted: each finds the other with an address it can connect to; the same name twice gives "(2)"; an IPv6 address with its scope; `Lost` within 2 s of the end.
+
+**Ran here** with `bonjour.here.Here`: two programs with one name, the second becomes "(2)", found and lost both ways; a device with two networks, one of which gets another
+address after 5 s: announced and found again on the new one.
 
 ## Left out
 

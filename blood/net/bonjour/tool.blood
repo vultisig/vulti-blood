@@ -1,6 +1,7 @@
 // A program for trying it: what checks/net/bonjour/live.sh runs.
 //   bonjour advertise ADDRESS NAME HOST PORT SECONDS [auto|plain [TYPE]]
 //   bonjour browse ADDRESS SECONDS [TYPE]
+//   bonjour here NAME PORT SECONDS TYPE   both, by `nearby.Nearby`, on every address of this device
 // ADDRESS is the interface's, 127.0.0.1 in every test. TYPE is _vulti._tcp unless given: another where Vulti's apps may listen (mac.sh).
 namespace bonjour.tool
 
@@ -19,6 +20,8 @@ pub fn main() -> u8 {
                 advertise(std.sys.Ipv4Addr.parse(a[1])?, a[2], a[3], std.num.parse_u64(a[4])?.to_u16(), std.num.parse_u64(a[5])?, a.len() > 6 && a[6] == "auto", if a.len() > 7 { a[7].clone() } else { bonjour.vulti.SERVICE })?
             } else if (a.len() == 3 || a.len() == 4) && a[0] == "browse" {
                 browse(std.sys.Ipv4Addr.parse(a[1])?, std.num.parse_u64(a[2])?, if a.len() > 3 { a[3].clone() } else { bonjour.vulti.SERVICE })?
+            } else if a.len() == 5 && a[0] == "here" {
+                provide { bonjour.here.Here } { here(a[1], std.num.parse_u64(a[2])?.to_u16(), std.num.parse_u64(a[3])?, a[4]) }
             } else {
                 std.sys.Stdio.eprintln("bonjour advertise ADDRESS NAME HOST PORT SECONDS [auto|plain [TYPE]] | browse ADDRESS SECONDS [TYPE]")
                 return 2
@@ -98,4 +101,27 @@ fn browse(on: std.sys.Ipv4Addr, seconds: u64, service: str)
         while bonjour.live.receive(fd, mut packet) is .Some(from) { b.receive(packet, from, bonjour.live.millis()) }
     }
     std.sys.Poll.close(mut p)?
+}
+
+fn here(name: str, port: u16, seconds: u64, kind: str) needs { nearby.Nearby, std.sys.Clock, std.sys.Stdio } {
+    let (mine, look) = (nearby.Nearby.announce(name, kind, port, []), nearby.Nearby.look(kind))
+    if mine == 0 || look == 0 { say("no handle") }
+    let end = bonjour.live.millis() + seconds * 1000
+    while bonjour.live.millis() < end {
+        for h in [mine, look] {
+            while move nearby.Nearby.next(h) is .Some(e) {
+                match e {
+                    .Up { name: n } => say("up $n"),
+                    .Found { it } => say("found ${shown(it.instance)} ${it.at.len()} ${it.at[0]}"),
+                    .Lost { instance } => say("lost ${shown(instance)}"),
+                    .Failed { code } => say("failed $code"),
+                }
+            }
+        }
+        std.sys.Clock.sleep(std.time.nanos(20_000_000))
+    }
+    nearby.Nearby.end(mine)
+    nearby.Nearby.end(look)
+    // Neither is anything now.
+    if nearby.Nearby.next(mine) is .Some(_) { say("still there") }
 }

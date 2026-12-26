@@ -1,0 +1,218 @@
+// `nearby.Nearby` by Blood's own Bonjour: for Linux, and as the other side in tests beside a system's own. One socket, and one responder or
+// browser, for each IPv4 address of this device; loopback alone if there is no other. All work is done in `next`.
+namespace bonjour.here
+
+/// `tells` or `looks` has one, the other none.
+linear struct Place { fd: std.os.Fd, tells: Vec<bonjour.responder.Responder>, looks: Vec<bonjour.browser.Browser>, there: Vec<Vec<u8>> }
+
+/// What was asked for, to begin again when this device's addresses change.
+struct Wish { tells: bool, name: str, host: str, kind: str, port: u16, txt: Vec<u8> }
+
+linear struct Open {
+    wish: Wish,
+    places: Vec<Place>,
+    addresses: Vec<std.sys.Ipv4Addr>,
+    looked: u64,
+    /// The next one last.
+    events: Vec<nearby.Event>,
+    told: str,
+}
+
+/// How often the addresses are read again, as the desktop app does (Mdns.kt).
+const LOOK_AGAIN: u64 = 10_000
+
+const KEY: std.hot.BoxKey<std.sync.Shared<std.sync.Mutex<Open>>> = std.hot.box_key<std.sync.Shared<std.sync.Mutex<Open>>>()
+
+pub layer Here: nearby.Nearby needs { std.sys.Net, std.os.Libc, std.sys.Clock, std.sys.Random } {
+    fn announce(name: str, kind: str, port: u16, txt: [u8]) -> u64 {
+        let tail = try { std.enc.hex_str(std.sys.Random.bytes(4)?) } catch { _ => return 0 }
+        begin(Wish { tells: true, name: name.clone(), host: "vulti-$tail", kind: kind.clone(), port, txt: txt.to_vec() })
+    }
+    fn look(kind: str) -> u64 { begin(Wish { tells: false, name: "", host: "", kind: kind.clone(), port: 0, txt: [] }) }
+    fn next(h: u64) -> Option<nearby.Event> {
+        let .Some(o) = open_of(h, false) else { return .None }
+        let e = o.with_mutex({ mut x => step(mut x) })
+        let_go_of(move o)
+        e
+    }
+    fn end(h: u64) {
+        let .Some(o) = open_of(h, true) else { return }
+        o.with_mutex({ mut x => clear(mut x) })
+        let_go_of(move o)
+    }
+}
+
+fn begin(move w: Wish) -> u64 needs { std.sys.Net, std.os.Libc, std.sys.Clock, std.sys.Random } {
+    let o = std.sync.Shared.new_mutex<Open>(Open { wish: w, places: Vec.new_linear<Place>(), addresses: [], looked: 0, events: [], told: "" })
+    let fits = o.with_mutex({ mut x => settle(mut x, bonjour.live.millis()) })
+    if !fits {
+        let_go_of(move o)
+        return 0
+    }
+    match std.hot.try_box_new_shared<std.sync.Shared<std.sync.Mutex<Open>>>(move o) {
+        .Ok(n) => n,
+        .Err(back) => {
+            let_go_of(move back)
+            0
+        },
+    }
+}
+
+/// As libtailcat's `shared_of`: another reference to it, or to `retire` it the one it had.
+fn open_of(n: u64, retire: bool) -> Option<std.sync.Shared<std.sync.Mutex<Open>>> needs { std.sys.Clock } {
+    while n != 0 {
+        match std.hot.try_box_lease<std.sync.Shared<std.sync.Mutex<Open>>>(n, KEY) {
+            .Claimed { value: pair } => {
+                let (lease, v) = move pair
+                if retire {
+                    std.hot.box_retire(move lease)
+                    return .Some(move v)
+                }
+                let copy = v.share()
+                std.hot.box_restore(move lease, move v)
+                return .Some(move copy)
+            },
+            .Invalid => break,
+            .Busy => std.sys.Clock.sleep(std.time.nanos(50_000)),
+        }
+    }
+    .None
+}
+
+fn let_go_of(move o: std.sync.Shared<std.sync.Mutex<Open>>) needs { std.sys.Net } {
+    o.release_mutex_with({ move x =>
+        let Open { places, .. } = move x
+        Vec.drain_with(move places) { move p => shut(move p) }
+    })
+}
+
+fn shut(move p: Place) needs { std.sys.Net } {
+    let Place { fd, .. } = move p
+    std.sys.Net.close_quiet(move fd)
+}
+
+/// Goodbyes said, sockets closed.
+fn clear(mut x: Open) needs { std.sys.Net } {
+    let old = std.mem.replace(mut x.places, Vec.new_linear<Place>())
+    Vec.drain_with(move old) { move p =>
+        let q = move p
+        for r in mut q.tells { for m in r.stop() { bonjour.live.send(q.fd, m) } }
+        shut(move q)
+    }
+}
+
+fn jitter() -> u64 needs { std.sys.Random } { try { std.rand.below(1000)? } catch { std.os.Errno { .. } => 0 } }
+
+/// The addresses to be on: those that are not loopback, or loopback if there are none.
+fn here() -> Vec<std.sys.Ipv4Addr> needs { std.sys.Net } {
+    let all = try { std.sys.Net.local_addrs()? } catch { std.sys.IoError { .. } => return [] }
+    let out: Vec<std.sys.Ipv4Addr> = []
+    let own: Vec<std.sys.Ipv4Addr> = []
+    for a in all { if a.octets()[0] == 127 { own.push(a) } else { out.push(a) } }
+    if out.len() > 0 { out } else { own }
+}
+
+/// Opens what the addresses of now want. False when the name or type is none.
+fn settle(mut x: Open, now: u64) -> bool needs { std.sys.Net, std.os.Libc, std.sys.Random } {
+    x.looked = now
+    let addresses = here()
+    if addresses == x.addresses && x.places.len() > 0 { return true }
+    clear(mut x)
+    x.addresses = addresses.clone()
+    // All of them in each place's records: two networks of one device must not take each other for a stranger with its name.
+    let v4: Vec<[u8; 4]> = []
+    for a in addresses { v4.push(a.octets()) }
+    for on in addresses {
+        let tells: Vec<bonjour.responder.Responder> = []
+        let looks: Vec<bonjour.browser.Browser> = []
+        if x.wish.tells {
+            let ad = bonjour.responder.Advert {
+                instance: x.wish.name.clone(), service: x.wish.kind.clone(), host: x.wish.host.clone(), port: x.wish.port,
+                txt: x.wish.txt.clone(), v4: v4.clone(), v6: [],
+            }
+            let .Some(r) = bonjour.responder.Responder.new(move ad, now, jitter()) else { return false }
+            tells.push(r)
+        } else {
+            let .Some(b) = bonjour.browser.Browser.new(x.wish.kind, now, jitter()) else { return false }
+            looks.push(b)
+        }
+        // A network that takes no socket is left out until the addresses change.
+        match move try bonjour.live.open(on) {
+            .Ok(fd) => x.places.push_linear(Place { fd, tells, looks, there: [] }),
+            .Err(_) => {},
+        }
+    }
+    true
+}
+
+fn step(mut x: Open) -> Option<nearby.Event> needs { std.sys.Net, std.os.Libc, std.sys.Clock, std.sys.Random } {
+    if x.events.len() > 0 { return last(mut x.events) }
+    let came: Vec<nearby.Event> = []
+    let now = bonjour.live.millis()
+    if now >= x.looked + LOOK_AGAIN {
+        let before = seen(x)
+        let _ = settle(mut x, now)
+        // Begun anew: what is still there will be found again.
+        if x.places.len() > 0 { for i in before { if !has(x, i) { came.push(.Lost { instance: i.clone() }) } } }
+    }
+    let packet = std.bytes.Bytes.new()
+    let gone: Vec<Vec<u8>> = []
+    let label = ""
+    let old = std.mem.replace(mut x.places, Vec.new_linear<Place>())
+    Vec.drain_with(move old) { move place =>
+        let p = move place
+        for r in mut p.tells {
+            while bonjour.live.receive(p.fd, mut packet) is .Some(from) { r.receive(packet, from, now, jitter()) }
+            for m in r.poll(now) { bonjour.live.send(p.fd, m) }
+            if r.phase() is .Up && label.is_empty() { label = r.label().to_owned() }
+        }
+        for b in mut p.looks {
+            while bonjour.live.receive(p.fd, mut packet) is .Some(from) { b.receive(packet, from, now) }
+            let events: Vec<bonjour.browser.Event> = []
+            for m in move b.poll(now, mut events) { bonjour.live.send(p.fd, bonjour.responder.Out { to: .None, bytes: m }) }
+            for e in events {
+                match e {
+                    .Found { it } => {
+                        if !p.there.contains(it.instance) { p.there.push(it.instance.clone()) }
+                        let at = connectable(it)
+                        if at.len() > 0 { came.push(.Found { it: nearby.Found { instance: it.instance.clone(), txt: it.txt.clone(), at } }) }
+                    },
+                    .Lost { instance } => {
+                        p.there.retain { i => i != instance }
+                        gone.push(instance.clone())
+                    },
+                }
+            }
+        }
+        x.places.push_linear(move p)
+    }
+    if !label.is_empty() && label != x.told {
+        x.told = label.clone()
+        came.push(.Up { name: label })
+    }
+    for i in gone { if !has(x, i) { came.push(.Lost { instance: i.clone() }) } }
+    // The first last, to be taken from the end.
+    while last(mut came) is .Some(e) { x.events.push(e) }
+    last(mut x.events)
+}
+
+fn has(x: Open, instance: [u8]) -> bool {
+    for p in x.places { for i in p.there { if std.bytes.eq(i, instance) { return true } } }
+    false
+}
+
+fn seen(x: Open) -> Vec<Vec<u8>> {
+    let out: Vec<Vec<u8>> = []
+    for p in x.places { for i in p.there { if !out.contains(i) { out.push(i.clone()) } } }
+    out
+}
+
+fn connectable(it: bonjour.browser.Found) -> Vec<std.sys.SocketAddr> {
+    let at: Vec<std.sys.SocketAddr> = []
+    for a in it.v4 { at.push(std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_octets(a), it.port)) }
+    // A link-local address is of use on its network alone, whose number is not known here.
+    for a in it.v6 { if !(a[0] == 0xFE && a[1] & 0xC0 == 0x80) { at.push(std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets(a), it.port)) } }
+    at
+}
+
+fn last(mut v: Vec<nearby.Event>) -> Option<nearby.Event> { try { .Some(v.pop()?) } catch { _ => .None } }
