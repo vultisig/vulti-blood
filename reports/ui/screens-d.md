@@ -1,0 +1,74 @@
+# Screens D: SSH agent, browser, AutoFill, agents and bots, settings and help
+
+Group D's 42 rows of `screens-plan.md`. Everything here RAN on Linux with no window, unless it says otherwise. **Nothing here has run on a Mac**: no real
+ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are two states in one program; no run has gone over a network.
+
+## What is there
+
+| Rows | State |
+|---|---|
+| 175-181 SSH agent | built: the setting and its lines, the agent's socket, keys made on this device and for two devices, a program's request with one check, another device's ask (Sign once, Allow for 15 minutes, Decline), the banner, the menu bar item. The asks between two devices wait for a way that carries them (below) |
+| 182, 192, 194 Browser steps, Safari, AutoFill's switch | built: the steps for each browser, the extension's two folders and its host files, Safari's state, the way to the system's AutoFill settings |
+| 183-188, 190, 191 The browser's requests | built, open and locked, but for a save, an edit and a code while locked: those say "Unlock Vulti first" (`core/inbox` is there since then and is not joined yet) |
+| 189 A 2FA code in the page | built for a code this device has whole, or joins from the open vault. Missing: the ask to the other device and to an owner; they need the way between devices |
+| 193 Only Vulti's own helpers | built, over the shell's door |
+| 195-197 AutoFill | the Blood side is built: `core/fill` (lookup, codes, a code from another device, passkeys made and used, what the system lists) and its panel `screens/d_fill`. Missing: the Objective-C class that starts it (`mac/ui-shell/extensions/AutoFill.m` shows a made-up login), and the system's list of passkeys and codes, which wants a case in `app.host` |
+| 198-205 Agents | built: the tools behind the door, access for chosen logins and a time, the banner and End, a password changed without being shown, sorting, secrets out of notes, pending saves, a new site's question |
+| 206, 207 Bots | built: the limits, the sheet, grants and End access, the vault's record of them, a bot's Logins with its two pages. The page of a member itself is group C's: it calls `bot_page(id)` when it opens and `draw_bot` in it |
+| 213, 215-219, 221 Settings, help, the app | built: the sections in the Swift's order, 23 help sheets with pictures, the help window, Docs, Privacy and Terms, Version, one alert, the menus with the Mac's standard words in 10 languages, Return and Esc |
+| 214 On trial: iroh | not built: it is there only in a build with iroh in it, which this is not |
+| 220 The window's least size | was built |
+
+## Sizes and texts
+
+All texts are the Swift app's, by its tables (`words.py`: 606 texts of all groups, 2 in none of them, both in the agent's sheets: they have no translation yet).
+
+| Screen | Swift | Here |
+|---|---|---|
+| Agent's access | AgentViews.swift 7-97: 480 by 640, margin 24, 14 between | the same; lower and narrower where the window is |
+| A bot's ask | LoginAskViews.swift 7-110: 400 wide, margin 24, 14 between, list 300 at most | the same. The reason is not in italics: the toolkit has no such face |
+| Another device's ask to sign | RootView.swift 1740-1783: 400 wide, 32 at the sides, 36 over, 28 under | the same |
+| AutoFill's panel | CredentialProviderViewController.swift 185-608: 380 by 320, margin 16, 12 between | the same |
+| Settings and help | VaultViews.swift 1799-1942, HelpViews.swift | 640 wide at most, as every page here |
+
+Each is drawn at six window sizes; no button or field leaves the window. **Frames were not compared with the Swift app's pictures.**
+
+## For the ways between devices (group C)
+
+| For | Calls |
+|---|---|
+| Another device of this vault connects | send `open_ssh_asks(s)` and `bot_answers(s)` |
+| Each turn | send `take_ssh(s)` to every device of this vault; of `take_bots(s)`, `way` 0 to every device of this vault, any other to that member's session |
+| A message from a device of this vault | `heard_ssh(s, m)`, `heard_bot_done(s, m)`: true when it was theirs |
+| A member's session opens, says hello, sends, closes | `open_bot(s, member, key)`, `bot_hello`, `heard_bot`, `shut_bot`. The share package goes before what `take_bots` has for it |
+| A bot asks for a 2FA code | `bot_code(s, member, host, username)`: the login whose code goes at once |
+| The app starts, or comes to the front | `app.fill.take_pieces(now)`: the halves of codes that AutoFill left |
+
+`app.shares` has the sharing record of the open vault (`state`, `change`, `given`) and `note`, which writes the vault's activity. `app.lockbox.record` writes it while locked.
+
+## Checks
+
+| | |
+|---|---|
+| Tests of the group | 66 of 66 |
+| All groups' | 244 of 244, 5 of them slow, 2026-12-26 22:55 UTC |
+| The helpers as real programs (`helpers-check.py`): agent, browser, an SSH client, and strangers, against the app's side on Linux | all well; OpenSSL verifies the SSH signature. With the caller's check broken, four of them fail |
+| Broken copies | browser and agents 28 of 28, SSH 15 of 15, settings and help 9 of 9, bots 20 of 20, AutoFill and the locked activity 18 of 18 |
+
+A grant that the app seals for a bot is opened in the test with the bot's key by the core's own code. **No vulti-agent has opened one.**
+
+The activity of a locked device is read a few seconds after an unlock, beside the window: every cell of its box is tried, which takes 116 ms on this Linux machine
+(`--release`), and making the box once 106 ms.
+
+## Known gaps
+
+- AutoFill beside the app: both write `main/codes-out.json` and `main/activity.bin` with no lock between them. The Swift has one for the first. Two writes at the same moment can lose one line.
+- `quick.bin` has no halves of codes that need two devices: `core/quick.work_of` leaves out the core's `code_pieces` (UnlockedDevice.swift 162), so Get and AutoFill do not find such a code yet.
+- The agent's banner says its hour in UTC; how long an agent's access was given last is not kept over a restart; the times are three links and not a pop-up.
+- The help's file is read from the bundle alone: nothing fetches a newer one.
+- A key the keychain refuses to delete is not told: there is no text for it in the tables.
+- The menus' words in ten languages are from memory. `mac/ui-probes/system/menuwords.sh` has the Mac's.
+
+## For the owner
+
+One point about the bots' sheet went to the coordinating session by message.
