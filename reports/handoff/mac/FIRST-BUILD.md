@@ -142,3 +142,13 @@ is pushed): apply `vulti-stack.patch`, then `vulti-stack-keys.patch`, and
 run `nonce_wipe` and `key_wipe` in dev and release, with and without the
 second patch; and `harness-nonce-residue/core` again (row 4). Offsets,
 lengths and yes or no only; never the bytes.
+
+## Update, 15:55 UTC: decision 31, the branch's own app may be launched
+
+The owner: "yes you can". Sign `Vulti Blood` (its own bundle id) and
+launch it; it may use the login keychain under its own service names.
+Before the first launch check once more, in the built app, that no
+keychain service, access group, bundle id or folder of the real app is
+named (`APP-IDENTITY.md`), and say what it wrote to the keychain. Test
+vaults only. Then the rows the probe could not reach: keychain, Secure
+Enclave, Touch ID, camera, AutoFill, browsers, the agent helper, SSH.

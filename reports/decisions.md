@@ -274,3 +274,14 @@ strength of this message.
       session;
     - the macOS floor (14.0 in the app, 14.4 in the experiment) was not
       part of the question and stays open.
+
+31. **2026-12-26, the owner**, asked whether the Mac agent may sign and
+    launch the experiment branch's own app ("Vulti Blood", its own bundle
+    id), which would use the owner's login keychain: "yes you can". So:
+    - the Mac session may sign the branch's app and launch it, under its
+      own bundle id, keychain services, port and Bonjour type
+      (`APP-IDENTITY.md`); the real app, its vaults and its keychain
+      items are not touched or opened;
+    - test vaults only, as before; nothing it creates is to be mistaken
+      for, or migrated into, the real app.
+    Also the owner, same day: "post draft 12 as a public issue".
