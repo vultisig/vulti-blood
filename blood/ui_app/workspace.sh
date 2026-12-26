@@ -45,8 +45,8 @@ for f in Path(sys.argv[1]).glob("*.blood"):
     n = re.sub(r'(?m)^(?<!@target\(os: "macos"\)\n)@c_fn\(', '@target(os: "macos")\n@c_fn(', t)
     if n != t: f.write_text(n)
 P
-# The rules of the agent's tools and of the SSH agent, without the seams of their harnesses.
-for h in agent ssh_agent; do
+# The rules of the agent's tools, without the seam of their harness.
+for h in agent; do
     mkdir -p "$to/app/$h"
     (cd "$here/../helpers/$h" && ls *.blood | grep -v -e seam -e _tests -e '^package' | xargs tar -cf -) | tar -xf - -C "$to/app/$h"
 done

@@ -28,6 +28,12 @@ pub service Keys {
     fn seed() -> Vec<u8>;
     /// Whether the identity and the quick key are in the Secure Enclave ("Key storage").
     fn enclave() -> bool;
+    /// An SSH key of this device's own (`SshDeviceKeys`), made and kept: its public blob. Empty: none was made, or it was not kept.
+    fn ssh_make() -> Vec<u8>;
+    /// ECDSA over SHA-256 with the key of that blob, DER, after `person`. Empty: this device no longer has it, or it was refused.
+    fn ssh_sign(blob: [u8], message: [u8]) -> Vec<u8>;
+    /// Deletes it. False: the keychain refused, and the key is still there.
+    fn ssh_drop(blob: [u8]) -> bool;
 }
 
 /// The clipboard for a secret: concealed, this Mac only, and gone after a time.
@@ -83,7 +89,7 @@ pub layer Memory(files: std.sync.Shared<std.sync.Mutex<Files>>): Disk {
 }
 
 /// A key in memory and nobody asked: for tests and Linux ALONE. `yes`: what the user check says.
-pub struct Soft { key: quick.SoftwareDeviceKey, public: Vec<u8>, identity: Vec<u8>, ec: Vec<u8>, seed: Vec<u8>, yes: bool }
+pub struct Soft { key: quick.SoftwareDeviceKey, public: Vec<u8>, identity: Vec<u8>, ec: Vec<u8>, seed: Vec<u8>, yes: bool, ssh: Vec<(Vec<u8>, Vec<u8>)> = [], ssh_made: u64 = 0 }
 
 /// From 32 bytes of each: the quick key, the identity's P-256 key and its ML-DSA seed.
 pub fn Soft.of(quick_key: [u8; 32], ec: [u8], seed: [u8]) -> Soft fails { app.call.Fault } {
@@ -113,6 +119,39 @@ fn Soft.signed(s: Soft, message: [u8]) -> Vec<u8> {
     if n <= 0 { [] } else { b[0..n.to_u64()].to_vec() }
 }
 
+/// The SSH keys are made of the identity's, one after the other, and are in memory alone: STAND-IN.
+fn Soft.new_ssh(mut s: Soft) -> Vec<u8> {
+    s.ssh_made += 1
+    let b = std.bytes.Bytes.new()
+    b.push_str("ssh ${s.ssh_made}")
+    b.push_bytes(s.ec)
+    let k = std.crypto.sha256(b).to_vec()
+    b.zeroize()
+    k[0] = k[0] & 0x7F
+    let d: [u8; 32] = [0; 32]
+    for i in 0..32 { d[i] = k[i] }
+    let point: [u8; 65] = [0; 65]
+    let blob = try { let soft = quick.SoftwareDeviceKey.from_bytes(d)?; let _ = soft.public_key(false, mut point)?; sshroot.ssh.ecdsa_p256_blob(point)?.view_of().to_vec() } catch { _ => [] }
+    std.mem.volatile_zero(mut d)
+    if blob.is_empty() { return [] }
+    s.ssh.push((blob.clone(), k))
+    blob
+}
+fn Soft.sign_ssh(s: Soft, blob: [u8], message: [u8]) -> Vec<u8> {
+    for k in s.ssh {
+        if !std.bytes.eq(k.0, blob) { continue }
+        let b: [u8; 96] = [0; 96]
+        let n = provide { pairing.Software(k.1, []) } { pairing.Identity.sign(message, mut b) }
+        return if n <= 0 { [] } else { b[0..n.to_u64()].to_vec() }
+    }
+    []
+}
+fn Soft.drop_ssh(mut s: Soft, blob: [u8]) -> bool {
+    for k in mut s.ssh { if std.bytes.eq(k.0, blob) { k.1.zeroize() } }
+    s.ssh.retain { k => !std.bytes.eq(k.0, blob) }
+    true
+}
+
 pub layer Software(soft: view Soft): Keys {
     fn person(_reason: str) -> bool { soft.yes }
     fn ecdh(peer: [u8], mut out: [u8]) -> bool { try { soft.key.ecdh(peer, mut out)?; true } catch { _ => false } }
@@ -122,6 +161,9 @@ pub layer Software(soft: view Soft): Keys {
     fn sign(message: [u8]) -> Vec<u8> { soft.signed(message) }
     fn seed() -> Vec<u8> { soft.seed.clone() }
     fn enclave() -> bool { false }
+    fn ssh_make() -> Vec<u8> { [] }
+    fn ssh_sign(_blob: [u8], _message: [u8]) -> Vec<u8> { [] }
+    fn ssh_drop(_blob: [u8]) -> bool { false }
 }
 
 /// The same behind a lock: the app's threads ask it at once.
@@ -140,6 +182,9 @@ pub layer Guarded(soft: std.sync.Shared<std.sync.Mutex<Soft>>): Keys {
     fn sign(message: [u8]) -> Vec<u8> { std.sync.Shared.with_mutex<Soft, Vec<u8>>(soft, |mut s: Soft| -> Vec<u8> { s.signed(message) }) }
     fn seed() -> Vec<u8> { std.sync.Shared.with_mutex<Soft, Vec<u8>>(soft, |mut s: Soft| -> Vec<u8> { s.seed.clone() }) }
     fn enclave() -> bool { false }
+    fn ssh_make() -> Vec<u8> { std.sync.Shared.with_mutex<Soft, Vec<u8>>(soft, |mut s: Soft| -> Vec<u8> { s.new_ssh() }) }
+    fn ssh_sign(blob: [u8], message: [u8]) -> Vec<u8> { std.sync.Shared.with_mutex<Soft, Vec<u8>>(soft, |mut s: Soft| -> Vec<u8> { s.sign_ssh(blob, message) }) }
+    fn ssh_drop(blob: [u8]) -> bool { std.sync.Shared.with_mutex<Soft, bool>(soft, |mut s: Soft| -> bool { s.drop_ssh(blob) }) }
 }
 
 /// A clipboard nobody else sees: what was copied last.

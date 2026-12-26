@@ -24,6 +24,8 @@ pub enum Now {
     DayAndTime { at: i64 }
     Size { bytes: u64 }
     Number { n: i64, language: str }
+    /// The time of day.
+    Time { at: i64 }
     /// This computer's name, and the person's.
     Device
     Person
@@ -33,6 +35,11 @@ pub enum Now {
     LookGone
     /// The daily reminder of saves that wait: from the oldest one's time, or none.
     Remind { oldest: Option<i64>, now: i64, body: str }
+    /// A setting on this Mac, on or off, by its name in `UserDefaults`; and to set it. Never a secret.
+    Flag { key: str }
+    SetFlag { key: str, on: bool }
+    /// The app opens at login, or no more.
+    OpenAtLogin { on: bool }
 }
 
 pub enum Said { Yes, No, Text { text: str } }
@@ -139,6 +146,15 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
             .Ago { at, now } => .Text { text: "${std.num.max(now - at, 0) / 60} min ago" }
             .Day { at } | .DayAndTime { at } => .Text { text: "day ${at / 86400}" }
             .Size { bytes } => .Text { text: "$bytes bytes" }
+            .Time { at } => .Text { text: "${at / 3600 % 24}:${if at / 60 % 60 < 10 { "0" } else { "" }}${at / 60 % 60}" }
+            .Flag { key } => if (try { std.sys.Fs.exists("$root/settings/$key")? } catch { _ => false }) { .Yes } else { .No }
+            .SetFlag { key, on } => {
+                let at = "$root/settings/$key"
+                let ok = if on { try { std.sys.Fs.make_dir_all("$root/settings")?; std.sys.Fs.write(at, [])?; true } catch { _ => false } }
+                    else { try { std.os.unlink(at)?; true } catch { _ => !(try { std.sys.Fs.exists(at)? } catch { _ => true }) } }
+                if ok { .Yes } else { .No }
+            }
+            .OpenAtLogin { .. } => .Yes
             .Number { n, .. } => .Text { text: "$n" }
             .Device => .Text { text: "This device" }
             .Person => .Text { text: "A person" }

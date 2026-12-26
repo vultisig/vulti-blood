@@ -82,6 +82,11 @@ for f in sorted(Path(sys.argv[1]).glob("*.blood")):
         first = p.split("\n", 1)[0]
         end = len(first) + 1 if first.endswith("}") else p.index("\n}\n") + 3
         out += direct(p[:end]) + p[end:]
+    # ssh.blood asks the system by its own name inside, where no root wires it: the app's service there too.
+    if "key_shares.Os" in out:
+        out = out.replace("needs { key_shares.Os }", "needs { key_shares.Vc }").replace("key_shares.Os.getentropy(", "key_shares.Vc.entropy(")
+        out = re.sub(r"provide \{ key_shares\.System \} \{", "{", out)
+        if "key_shares.Os" in out: sys.exit(f"direct: key_shares.Os is used in another way in {f}")
     if "@export" in out: sys.exit(f"direct: an export is left in {f}")
     f.write_text(out)
 # Every kind of object, as objects.blood lists them.
