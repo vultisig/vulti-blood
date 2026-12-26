@@ -154,7 +154,9 @@ anywhere.
 18. **Toolkit, render: smooth frames** (decision 40: the Blood screens must
     be faster and smoother than the Swift, measured).
     `reports/handoff/mac/ui/render.md`, steps 1 to 4 and 6; blood
-    `vulti/ui-render` at `be42cf28`. Expect Objective-C and Swift compile
+    `vulti/ui-render` at `cbc360bc` (`be42cf28` has the same render
+    code; finish on it if begun). `SwiftFrames.swift` needs nothing of the
+    toolkit: take its numbers first. Expect Objective-C and Swift compile
     errors first: report each with its mend as a diff. Then three runs each
     of `ui-frames`, `ui-frames --at-once` and `swift-frames` on the
     built-in display with the Mac otherwise idle, and Instruments on both.
