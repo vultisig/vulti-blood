@@ -70,6 +70,9 @@ inbox: the unlock forgets it~app/groups/sharing.blood~s/try app.inbox.take(mut s
 link: a member's way gets the SSH asks~app/flow.blood~s/^    if !s.is_own_device() { return }$//~what two devices of the vault
 link: whoever has the number counts~app/flow.blood~s/^    id != 0 \&\& id == s.flow.peer$/    id == id/~what two devices of the vault
 link: the end of the app is not told~app/flow.blood~s/s.hang_up(if s.flow.turn == .Linked { "bye" } else { "cancelled" })$/()/~what two devices of the vault
+identity: an unread one is written over~app/core/net_identity.blood~s/.Unavailable { .. } => Held { may_keep: false }/.Unavailable { .. } => Held {}/~the relay's identity
+identity: a refused write is not told~app/core/net_identity.blood~s/^    s.set(ACCOUNT, std.bytes.of_str(text)).error()$/    let _ = s.set(ACCOUNT, std.bytes.of_str(text)); .None/~the relay's identity
+identity: half of one is kept~app/core/net_identity.blood~s/if !h.may_keep || !is_whole(std.bytes.of_str(text)) { return .None }/if !h.may_keep { return .None }/~the relay's identity
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

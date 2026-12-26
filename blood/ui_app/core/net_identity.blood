@@ -1,0 +1,47 @@
+// This device's tailcat identity: its node's private key, the pre-shared key and the relay it chose (TailcatNode,
+// Tailcat.swift 299-515). SECRET: whoever has it is this device on the relay. It lies in the keychain beside the
+// device's other secrets, under the Swift app's account and in its form, never in a file and never in a log.
+// `road.Road` makes it, says when there is a new one, and wants it back at the next start.
+namespace app.net_identity
+
+/// Tailcat.swift:338. The store is the device's own (`store.secrets`, AppModel.swift:1115): the caller's to name.
+pub const ACCOUNT: str = "tailcat.identity"
+
+/// SECRET: `text` is for `road.Options.identity`, "" for a new one. `wipe` it.
+pub struct Held {
+    text: str = ""
+    /// False when the keychain did not answer: an identity may be there, and the one of this run must not take its place.
+    may_keep: bool = true
+}
+
+pub fn Held.wipe(mut h: Held) { std.text.zeroize(mut h.text); h.text = "" }
+
+/// `identity()`: what was kept, if it reads and has both keys.
+pub fn read(s: ui_shell.keychain.Store) -> Held needs { ui_shell.keychain.Items } {
+    let b = std.bytes.Bytes.with_capacity(4096)
+    defer b.zeroize()
+    match s.read(ACCOUNT, mut b) {
+        .Unavailable { .. } => Held { may_keep: false }
+        .Missing => Held {}
+        .Found => if is_whole(b.view_of()) { Held { text: vault.text.own(std.text.from_utf8_slice(b.view_of()) ?? "") } } else { Held {} }
+    }
+}
+
+fn is_whole(b: [u8]) -> bool {
+    let .Some(d) = key_shares.sjson.Doc.parse_text(b, key_shares.sjson.Limits {}) else { return false }
+    for k in ["private_key", "preshared_key"] {
+        let .Some(v) = d.root().get(k) else { return false }
+        let .Some(t) = v.own() else { return false }
+        let empty = t.is_empty()
+        std.text.zeroize(mut t)
+        if empty { return false }
+    }
+    true
+}
+
+/// Keeps `text`, which the road has just given. What went wrong, for the person: the address then changes at the next
+/// start, and the other devices have to hear the new one.
+pub fn keep(s: ui_shell.keychain.Store, h: Held, text: str) -> Option<str> needs { ui_shell.keychain.Items } {
+    if !h.may_keep || !is_whole(std.bytes.of_str(text)) { return .None }
+    s.set(ACCOUNT, std.bytes.of_str(text)).error()
+}

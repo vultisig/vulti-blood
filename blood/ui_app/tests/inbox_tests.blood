@@ -12,6 +12,7 @@ fn ending(end: str) -> Vec<str> needs { app.device.Disk } { let out: Vec<str> = 
 
 /// A disk with no room: it reads and lists, and writes nothing.
 layer NoRoom(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device.Disk {
+    fn changed(_name: str) -> u64 { 0 }
     fn read(name: str) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(name) }) }
     fn write(name: str, bytes: [u8]) -> bool { name.is_empty() && bytes.is_empty() }
     fn remove(name: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { let _ = f.take(name) }) }
@@ -118,4 +119,29 @@ test "by the app: saved while locked on one device, in the vault when it is open
         b.end()
         c.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "when a file was written: by the disk itself, and nothing for one that is not there" {
+    provide { std.sys.Host, std.os.Libc } { try {
+        let f = std.fs_ops.TempFile.create("vulti-changed")?
+        let path = f.path()
+        let name = app.filer.last(path)
+        let root = path[0..path.len() - name.len() - 1].clone()
+        provide { app.device.Folder(root) } {
+            let before = (std.sys.Clock.wall().ns / 1000000000).to_u64()
+            assert app.device.Disk.write(name, std.bytes.of_str("x"))
+            let at = app.device.Disk.changed(name)
+            assert at + 2 >= before && at <= before + 60
+            f.remove()
+            assert app.device.Disk.changed(name) == 0
+        }
+    } catch { _ => { assert false } } }
+    let f = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move f)
+    provide { app.device.Memory(f) } {
+        let _ = app.device.Disk.write("a", [1])
+        assert app.device.Disk.changed("a") == 0
+        std.sync.Shared.with_mutex<app.device.Files, ()>(f, |mut x: app.device.Files| { x.written("a", T0); x.written("gone", T0) })
+        assert app.device.Disk.changed("a") == T0 && app.device.Disk.changed("gone") == 0
+    }
 }

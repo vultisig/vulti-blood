@@ -39,10 +39,11 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 - The window looks every 100 ms while it waits (row 9 of `reports/net/for-the-app.md`).
 - SSH asks between two devices go over the link that an unlock leaves open. **A Swift device passes over them there:** it takes them over automatic sync alone (AutoSync.swift:3201), which is not here yet.
 - The activity record `device_added` is not written.
-- **The inbox:** the core's own test vectors aside, its files were not compared with some the Swift app wrote. Two locked devices do not swap theirs yet, and `mine` in the Swift's `roster.json` is not kept: this app has no such file. When a save was made cannot be asked of the disk yet, which the reminder and the order on the locked home need.
+- **The inbox:** the core's own test vectors aside, its files were not compared with some the Swift app wrote. Two locked devices do not swap theirs yet, and `mine` in the Swift's `roster.json` is not kept: this app has no such file. `Disk.changed` says when a save was made; the reminder and the locked home's order do not use it yet.
 - Dates are in UTC, and "2 hours ago" is said in English alone, the day itself in other languages. `app.host` has the system's; not joined yet.
 - The CSV import's save and the merge of a restored backup run on the drawing thread. Not measured with a large vault.
 - File panels and the Trash still go by `app.device.Panels`, not `app.host`.
+- **The identity on the relay** (`core/net_identity.blood`): the Swift app's account and form (Tailcat.swift:338, 487), tested with a keychain in memory. Nothing calls it yet: `main` has to open the road with it. One difference: when the keychain does not answer at the start, the identity made for that run is not kept, so that it cannot take the place of one that is there. The Swift app would try to write its new one.
 
 ## For the owner
 

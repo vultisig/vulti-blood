@@ -1,0 +1,72 @@
+/// The device's identity on the relay: in the keychain alone, as the Swift app keeps it.
+namespace app.net_identity_tests
+
+struct Chain { items: Vec<(str, bool, Vec<u8>)> = [], read: i32 = 0, write: i32 = 0, calls: u64 = 0 }
+
+/// A keychain in memory. `read`, `write`: what it refuses with.
+layer Fake(c: std.sync.Shared<std.sync.Mutex<Chain>>): ui_shell.keychain.Items {
+    fn copy(q: ui_shell.keychain.Query, mut into: std.bytes.Bytes) -> i32 {
+        let (status, got) = std.sync.Shared.with_mutex<Chain, (i32, Vec<u8>)>(c, |mut c: Chain| -> (i32, Vec<u8>) {
+            if c.read != 0 { return (c.read, []) }
+            for i in c.items { if i.0 == "${q.service}/${q.account}" && i.1 == q.data_protection { return (0, i.2.clone()) } }
+            (ui_shell.keychain.NOT_FOUND, [])
+        })
+        into.push_bytes(got)
+        status
+    }
+    fn made_at(q: ui_shell.keychain.Query) -> Option<f64> { let _ = q.service.len(); .None }
+    fn add(q: ui_shell.keychain.Query, value: [u8], access: ui_shell.keychain.Access) -> i32 {
+        std.sync.Shared.with_mutex<Chain, i32>(c, |mut c: Chain| -> i32 {
+            c.calls += 1
+            if c.write != 0 || access != .Unlocked { return c.write }
+            c.items.push(("${q.service}/${q.account}", q.data_protection, value.to_vec()))
+            0
+        })
+    }
+    fn update(q: ui_shell.keychain.Query, value: [u8]) -> i32 { let _ = q.service.len() + value.len(); ui_shell.keychain.NOT_FOUND }
+    fn remove(q: ui_shell.keychain.Query) -> i32 {
+        std.sync.Shared.with_mutex<Chain, i32>(c, |mut c: Chain| -> i32 {
+            c.calls += 1
+            let n = c.items.len()
+            c.items.retain { i => !(i.0 == "${q.service}/${q.account}" && i.1 == q.data_protection) }
+            if c.items.len() < n { 0 } else { ui_shell.keychain.NOT_FOUND }
+        })
+    }
+}
+
+const ONE: str = "{\"private_key\":\"privkey:made-up-1\",\"preshared_key\":\"psk:made-up\",\"region\":{\"RegionID\":900}}"
+const TWO: str = "{\"private_key\":\"privkey:made-up-2\",\"preshared_key\":\"psk:made-up\"}"
+
+test "the relay's identity: kept in the device's own store, back at the next start, and an unread one is not written over" {
+    let c = std.sync.Shared.new_mutex<Chain>(Chain {})
+    defer std.sync.Shared.release_mutex<Chain>(move c)
+    let s = ui_shell.keychain.Store { service: "org.vulti.blood.test" }
+    provide { Fake(c) } {
+        let h = app.net_identity.read(s)
+        assert h.text.is_empty() && h.may_keep
+        assert app.net_identity.keep(s, h, ONE).is_none()
+        let all = std.sync.Shared.with_mutex<Chain, Vec<str>>(c, |mut c: Chain| -> Vec<str> { let out: Vec<str> = []; for i in c.items { out.push(i.0.clone()) }; out })
+        assert all == ["org.vulti.blood.test/tailcat.identity"]
+        let g = app.net_identity.read(s)
+        assert g.text == ONE && g.may_keep
+        // Another relay: the new one alone is there.
+        assert app.net_identity.keep(s, g, TWO).is_none() && app.net_identity.read(s).text == TWO
+        // Half of one is none, and nothing broken is kept.
+        assert app.net_identity.keep(s, g, "{\"private_key\":\"x\"}").is_none() && app.net_identity.read(s).text == TWO
+        g.wipe()
+        assert g.text.is_empty()
+
+        // The keychain does not answer: this run has one of its own, and what may be there stays.
+        std.sync.Shared.with_mutex<Chain, ()>(c, |mut c: Chain| { c.read = ui_shell.keychain.LOCKED; c.calls = 0 })
+        let l = app.net_identity.read(s)
+        assert l.text.is_empty() && !l.may_keep && app.net_identity.keep(s, l, ONE).is_none()
+        assert std.sync.Shared.with_mutex<Chain, u64>(c, |mut c: Chain| -> u64 { c.calls }) == 0
+        std.sync.Shared.with_mutex<Chain, ()>(c, |mut c: Chain| { c.read = 0 })
+        assert app.net_identity.read(s).text == TWO
+
+        // It refuses to write: the person hears it, with the number and nothing of the secret.
+        std.sync.Shared.with_mutex<Chain, ()>(c, |mut c: Chain| { c.write = ui_shell.keychain.LOCKED })
+        let why = app.net_identity.keep(s, app.net_identity.read(s), ONE) ?? ""
+        assert why == "Keychain write failed (-25308)" && !why.contains("made-up")
+    }
+}

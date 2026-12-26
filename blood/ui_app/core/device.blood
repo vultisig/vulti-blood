@@ -10,6 +10,8 @@ pub service Disk {
     fn write(name: str, bytes: [u8]) -> bool;
     fn remove(name: str);
     fn names(folder: str) -> Vec<str>;
+    /// When it was last written, in Unix seconds; 0 when that is not known, or there is no such file.
+    fn changed(name: str) -> u64;
 }
 
 /// This device's keys. On the Mac: the Secure Enclave's, behind Touch ID.
@@ -63,13 +65,19 @@ pub layer Folder(move root: str): Disk needs { std.sys.Fs, std.os.Libc } {
         out.sort()
         out
     }
+    fn changed(name: str) -> u64 {
+        let ns = try { std.sys.Fs.stat("$root/$name")?.modified.ns } catch { _ => return 0 }
+        if ns <= 0 { 0 } else { (ns / 1000000000).to_u64() }
+    }
 }
 
 /// Files in memory: a test's device.
-pub struct Files { priv at: std.OrderedMap<str, Vec<u8>> }
+pub struct Files { priv at: std.OrderedMap<str, Vec<u8>>, priv times: Vec<(str, u64)> = [] }
 pub fn Files.new() -> Files { Files { at: std.OrderedMap.new() } }
 pub fn Files.set(mut f: Files, name: str, bytes: [u8]) { f.at.insert(name.clone(), bytes.to_vec()) }
 pub fn Files.take(mut f: Files, name: str) -> Option<Vec<u8>> { let b = f.at.get_cloned(name); let _ = f.at.remove(name); b }
+/// Memory has no clock: a test says when a file was written.
+pub fn Files.written(mut f: Files, name: str, at: u64) { f.times.retain { x => x.0 != name }; f.times.push((name.clone(), at)) }
 pub fn Files.get(f: Files, name: str) -> Option<Vec<u8>> { f.at.get_cloned(name) }
 
 pub layer Memory(files: std.sync.Shared<std.sync.Mutex<Files>>): Disk {
@@ -84,6 +92,13 @@ pub layer Memory(files: std.sync.Shared<std.sync.Mutex<Files>>): Disk {
             let out: Vec<str> = []
             f.at.for_each { (k: str, _v: Vec<u8>) -> () => if k.starts_with("$folder/") { out.push(k[folder.len() + 1..].clone()) } }
             out
+        })
+    }
+    fn changed(name: str) -> u64 {
+        std.sync.Shared.with_mutex<Files, u64>(files, |mut f: Files| -> u64 {
+            if f.get(name).is_none() { return 0 }
+            for x in f.times { if x.0 == name { return x.1 } }
+            0
         })
     }
 }

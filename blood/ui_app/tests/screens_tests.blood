@@ -460,6 +460,7 @@ test "a screen's column, and a sheet, lie in the middle of the window; where the
 
 /// A disk that is full: it reads, and writes nothing.
 layer Full(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device.Disk {
+    fn changed(_name: str) -> u64 { 0 }
     fn read(name: str) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(name) }) }
     fn write(_name: str, _bytes: [u8]) -> bool { false }
     fn remove(_name: str) { }
