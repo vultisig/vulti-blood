@@ -229,15 +229,14 @@ anywhere.
 24. **Render again: are the three losses closed?** (decision 40). After
     the two system dialogs are gone (if they are not, run it anyway and
     say so). `reports/handoff/mac/ui/render.md`, section 5b, about 25
-    minutes: blood `vulti/ui-render` at `e6f49289` (before), `ce42c891`
-    (after) and Swift in turn. None of the mends has run on a Mac; the
+    minutes: blood `vulti/ui-render` at `e6f49289` (before), `12a497d9`
+    (after; it is `ce42c891` with `vulti/ui-all` `89f942cf` merged in) and Swift in turn. None of the mends has run on a Mac; the
     forecasts are: hand-over to the display 24.4 ms (was 32.1, Swift
     24.5); window server in `type` 7 to 10 % (was 40, Swift 7); `ring` CPU
     4 to 5 % and window server 17 % (were 9.2 and 39; Swift 6.1 and 27).
     Give the measured table whole, also where a forecast is missed. Step 4
     looks for a frame wrongly held back (something stale on screen): any
-    such sight is the first thing to report. Its memory part
-    (`memory_parts.m`) only if entry 23 has not answered the same.
+    such sight is the first thing to report. Memory is entry 23's alone.
 25. **Bonjour through macOS's own responder, from Blood** (decided: on
     macOS the app registers and browses by `dns_sd.h`, as the Swift app
     does; Blood's own responder stays for Linux). Main at `3f43c437` or
