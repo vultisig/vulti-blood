@@ -41,7 +41,7 @@ pub fn Stage.turn(mut t: Stage, at: u64) needs { key_shares.Vc, std.sys.Random, 
     defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
     let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
     defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
-    provide { app.Inline(waiting), app.device.Memory(t.f), app.device.Guarded(t.k), app.device.Scrap(paper), app.link.Wire(t.f, "Mac A"), app.device.Png, app.filer.Drawer(t.f), app.device.Fixed(T0 + at) } {
+    provide { app.host.Quiet, app.Inline(waiting), app.device.Memory(t.f), app.device.Guarded(t.k), app.device.Scrap(paper), app.link.Wire(t.f, "Mac A"), app.device.Png, app.filer.Drawer(t.f), app.device.Fixed(T0 + at) } {
         // Until nothing is left: a job's answer may ask for more.
         for _ in 0..8 {
             app.work(mut t.w.s)

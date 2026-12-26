@@ -52,9 +52,18 @@ Your group's file has one enum for each: `State`, `Msg`, `Page`, `Sheet`, `Scree
 - "closed" now means one thing: the object is ended. A job may meet that after a Lock; its answer is dropped anyway.
 - What it calls of the system must be safe on any thread: a service with state holds it in a `Shared`. The compiler refuses the rest.
 
-**Two kinds of job.** `jobs.blood` is for the core and the disk. What macOS makes wait for a person (panels, Touch ID, Photos, Quick Look) cannot run in a Blood thread: it goes through the shell's `ui_shell.jobs`
-(`start`, `answer` each turn, `leave`; the table is in `reports/ui/shell-inventory.md`, "For the screens"). Cancel and Lock treat both alike: forget, wipe. The services over it are coming in `needs` of `work`, `run` and `land`; until
-then keep a stand-in of your own.
+## Asking the system
+
+Panels, the Trash, a kept folder, Photos, text or a code in a picture, a PDF's page, links, the reminder, dates and sizes in words: all of it is ONE service, `app.host.Host`, and it is in the `needs` of `work`, `land`, `heard` and `run` already.
+
+- **What waits** is a case of the shell's `ui_shell.jobs.Job` (the table is in `reports/ui/shell-inventory.md`, "For the screens"). From anywhere, also from `on`: `s.ask(.Run, .Open { ask: ui_shell.panel.Ask { kind: .Csv }, most: 50000000 }, .Sharing { wanted: .Yours })`.
+  The answer comes to your group's `heard`, with your `Wanted`. Its bytes are yours to wipe (`app.host.wipe`). `Failed` and `No` are answers a person must see.
+- Cancel leaves what a `.Run` asked for and Lock what the `.Vault` did: what comes then is wiped.
+- **What answers at once** is a case of `app.host.Now`: `app.host.Host.now(.Site { url })`, in `work`.
+- **It grows by a case, never by a service:** a line in the Mac's layer and one in the stand-in (`core/host.blood`). No signature and no test changes.
+- **Tests:** `app.host.Quiet` where nothing is asked; `app.host.Told(table)` where the test says what the person does (`table.say`) and looks at what was asked. In walks: `app.host.Desk`, a folder (`open/<kind>`, `saved`, `trash`, `kept`).
+- **STILL TO COME:** the layer that joins it to `blood/ui_shell` on the Mac. Until then a window has the folder too. `app.device.Panels` stays for what uses it; use `ask` for what is new, since a panel must not hold the drawing thread.
+- **Two kinds of job:** `jobs.blood` is for the core and the disk, `ask` for what macOS does. Cancel and Lock treat both alike.
 
 ## What must hold
 

@@ -1,0 +1,210 @@
+// What the app asks of the system it runs on, as ONE service: files and folders the
+// person chooses, the Trash, Photos, Quick Look, text and codes in a picture, Touch
+// ID, links, the share menu, the reminder, dates in the person's language.
+//
+// It grows by a case of an enum, never by a new service: what waits is a case of the
+// shell's `ui_shell.jobs.Job`, what answers at once a case of `Now` here. Then one line
+// in the Mac's layer (host_mac.blood) and one in the stand-in below, and no signature
+// changes anywhere.
+namespace app.host
+
+/// Asked and answered at once, on the thread that draws.
+pub enum Now {
+    /// A site in the browser: http and https alone.
+    Site { url: str }
+    /// The same in a named browser (its bundle's name), and whether it is there.
+    SiteIn { url: str, app: str }
+    Has { app: str }
+    Finder { path: str }
+    CameraSettings
+    SafariSettings { extension: str }
+    /// "3 minutes ago"; a day; a day with its time; "4 MB"; "1,234": as the system says them.
+    Ago { at: i64, now: i64 }
+    Day { at: i64 }
+    DayAndTime { at: i64 }
+    Size { bytes: u64 }
+    Number { n: i64, language: str }
+    /// This computer's name, and the person's.
+    Device
+    Person
+    /// The daily reminder of saves that wait: from the oldest one's time, or none.
+    Remind { oldest: Option<i64>, now: i64, body: str }
+}
+
+pub enum Said { Yes, No, Text { text: str } }
+pub fn Said.yes(s: Said) -> bool { s is .Yes }
+pub fn Said.text(s: Said) -> str { if s is .Text { text } { text.clone() } else { "" } }
+
+pub service Host {
+    /// Something that waits, for a person or for the system. Its number; 0: it could not be asked.
+    fn start(move job: ui_shell.jobs.Job) -> u64;
+    /// The answer once it is there, and once. Does not wait.
+    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer>;
+    /// Nobody wants it any more: what comes is wiped.
+    fn leave(ticket: u64);
+    fn now(ask: Now) -> Said;
+}
+
+/// Wipes an answer nobody took. A Touch ID that passed is ended by the Mac's layer.
+pub fn wipe(move a: ui_shell.jobs.Answer) {
+    match move a {
+        .File { bytes, .. } => { let b = move bytes; b.zeroize() }
+        .Bytes { bytes } => { let b = move bytes; b.zeroize() }
+        .Pixels { pixels } => { let p = move pixels; p.wipe() }
+        .Photos { photos } => { let p = move photos; for f in mut p.files { f.zeroize() } }
+        .Read { read } => { let r = move read; r.wipe() }
+        _ => ()
+    }
+}
+
+// ------------------------------------------------------------- the stand-ins
+
+/// STAND-IN for the tests that ask nothing of the system: all of it fails.
+pub layer Quiet: Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 { let j = move job; spent(move j); 0 }
+    fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
+    fn leave(_ticket: u64) { }
+    fn now(_ask: Now) -> Said { .No }
+}
+
+/// STAND-IN for a test that says what the person does: `say` holds the answers, in their
+/// order, and `asked` the names of what was asked. Without an answer it waits for ever.
+pub layer Told(table: std.sync.Shared<std.sync.Mutex<Table>>): Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 {
+        let what = name(job)
+        let j = move job
+        spent(move j)
+        std.sync.Shared.with_mutex<Table, u64>(table, |mut t: Table| -> u64 {
+            t.asked.push(what.clone())
+            t.last += 1
+            if !t.say.is_empty() { try { t.came.push((t.last, t.say.remove(0)?)) } catch { _ => () } }
+            t.last
+        })
+    }
+    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> { taken(table, ticket) }
+    fn leave(ticket: u64) {
+        std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| t.asked.push("left $ticket"))
+        if move taken(table, ticket) is .Some(a) { wipe(move a) }
+    }
+    fn now(_ask: Now) -> Said { .Yes }
+}
+
+/// What was asked, and what is answered.
+pub struct Table {
+    /// The answers to give, in their order; without one a stand-in answers by itself.
+    say: Vec<ui_shell.jobs.Answer> = []
+    came: Vec<(u64, ui_shell.jobs.Answer)> = []
+    last: u64 = 0
+    /// The names of what was asked, never what it had in it.
+    asked: Vec<str> = []
+}
+pub fn Table.new() -> Table { Table {} }
+
+fn name(j: ui_shell.jobs.Job) -> str {
+    match j {
+        .Open { .. } => "open", .Folder { .. } => "folder", .Save { .. } => "save", .Trash { .. } => "trash", .Write { .. } => "write", .Where { .. } => "where"
+        .Code { .. } => "code", .Pixels { .. } => "pixels", .Page { .. } => "page", .Photo { .. } => "photo", .Read { .. } => "read", .Photos { .. } => "photos"
+        .Touch { .. } => "touch", _ => "other"
+    }
+}
+
+/// STAND-IN on a disk, for the walks and a window without the Mac: what lies in
+/// `<root>/open/<kind>` is what a panel gives (app.filer), what is saved lies in `<root>/saved`.
+/// Whatever is in `say` is answered first: that is how a test says what the person did.
+pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): Host needs { std.sys.Fs, std.os.Libc } {
+    fn start(move job: ui_shell.jobs.Job) -> u64 {
+        let what = name(job)
+        let told = std.sync.Shared.with_mutex<Table, Option<ui_shell.jobs.Answer>>(table, |mut t: Table| -> Option<ui_shell.jobs.Answer> {
+            t.asked.push(what.clone())
+            if t.say.is_empty() { return .None }
+            try { .Some(t.say.remove(0)?) } catch { _ => .None }
+        })
+        let a = match move told { .Some(x) => { let j = move job; spent(move j); x }, .None => by_itself(root, move job) }
+        std.sync.Shared.with_mutex<Table, u64>(table, |mut t: Table| -> u64 { t.last += 1; t.came.push((t.last, move a)); t.last })
+    }
+    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> { taken(table, ticket) }
+    fn leave(ticket: u64) { if move taken(table, ticket) is .Some(a) { wipe(move a) } }
+    fn now(ask: Now) -> Said {
+        std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| { if ask is .Site { url } { t.asked.push("site $url") } })
+        match ask {
+            .Site { url } => if url.starts_with("https://") || url.starts_with("http://") { .Yes } else { .No }
+            .SiteIn { .. } | .Finder { .. } | .CameraSettings | .SafariSettings { .. } | .Remind { .. } => .Yes
+            .Has { .. } => .No
+            .Ago { at, now } => .Text { text: "${std.num.max(now - at, 0) / 60} min ago" }
+            .Day { at } | .DayAndTime { at } => .Text { text: "day ${at / 86400}" }
+            .Size { bytes } => .Text { text: "$bytes bytes" }
+            .Number { n, .. } => .Text { text: "$n" }
+            .Device => .Text { text: "This device" }
+            .Person => .Text { text: "A person" }
+        }
+    }
+}
+
+fn taken(table: std.sync.Shared<std.sync.Mutex<Table>>, ticket: u64) -> Option<ui_shell.jobs.Answer> {
+    std.sync.Shared.with_mutex<Table, Option<ui_shell.jobs.Answer>>(table, |mut t: Table| -> Option<ui_shell.jobs.Answer> {
+        for i in 0..t.came.len() {
+            if t.came[i].0 != ticket { continue }
+            return try { let (_, a) = t.came.remove(i)?; .Some(move a) } catch { _ => .None }
+        }
+        .None
+    })
+}
+
+/// A job that is not done: its bytes are wiped, as the shell does after it.
+pub fn spent(move j: ui_shell.jobs.Job) {
+    match move j {
+        .Save { bytes, .. } => { let b = move bytes; b.zeroize() }
+        .Write { bytes, .. } => { let b = move bytes; b.zeroize() }
+        .Code { image } => { let b = move image; b.zeroize() }
+        .Pixels { image, .. } => { let b = move image; b.zeroize() }
+        .Photo { image, .. } => { let b = move image; b.zeroize() }
+        .Read { image, .. } => { let b = move image; b.zeroize() }
+        _ => ()
+    }
+}
+
+fn kind(k: ui_shell.panel.Kind) -> str { match k { .Any => "any", .Folder => "folder", .Image => "image", .Csv => "csv", .Codes => "codes" } }
+
+fn yes(b: bool) -> ui_shell.jobs.Answer { if b { .Yes } else { .No } }
+
+fn by_itself(root: str, move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer needs { std.sys.Fs, std.os.Libc } {
+    match move job {
+        .Open { ask, most } => match move app.filer.choose(root, kind(ask.kind), most) {
+            .File { file } => { let f = move file; .File { path: f.path.clone(), bytes: std.mem.replace(mut f.bytes, []) } }
+            .Cancelled => .Cancelled
+            .TooLarge => .TooLarge { path: "" }
+            .Unread => .Failed
+        }
+        .Save { name, bytes } => {
+            let b = move bytes
+            defer b.zeroize()
+            match app.filer.save_as(root, name, b) { .File { path, .. } => .Saved { path: path.clone() }, .Cancelled => .Cancelled, .Failed => .Failed }
+        }
+        .Trash { path } => yes(app.filer.trash(root, path))
+        .Folder { .. } => match move app.filer.folder(root) { .Some(b) => .Folder { path: "$root/kept", bookmark: move b }, .None => .Failed }
+        .Write { bookmark, name, bytes } => {
+            let b = move bytes
+            defer b.zeroize()
+            yes(app.filer.write_in(bookmark, name, b))
+        }
+        .Where { bookmark } => .Text { text: app.filer.last(std.text.from_utf8_slice(bookmark) ?? "") }
+        .Code { image } => {
+            let b = move image
+            defer b.zeroize()
+            let found = provide { app.device.Png } { app.device.Pictures.code_in(b) }
+            if found is .Some(t) { let x = t; let out = std.bytes.of_str(x); std.text.zeroize(mut x); .Bytes { bytes: out } } else { .No }
+        }
+        .Pixels { image, .. } => {
+            let b = move image
+            defer b.zeroize()
+            match move provide { app.device.Png } { app.device.Pictures.pixels(b) } { .Some(p) => { let q = move p; .Pixels { pixels: ui_shell.picture.Pixels { width: q.width, height: q.height, rgba: std.mem.replace(mut q.rgba, []) } } }, .None => .No }
+        }
+        .Photo { image, .. } => .Bytes { bytes: move image }
+        .AskToNotify | .ListAdd { .. } | .ListPick { .. } | .ListClear | .List { .. } => .Yes
+        .SafariOn { .. } => .Unknown
+        // A picture's words, a PDF, Photos, Touch ID and System Settings are not here. Touch ID is `Keys.person`'s stand-in.
+        .Read { image, .. } => { let b = move image; b.zeroize(); .No }
+        .Page { .. } => .No
+        _ => .Failed
+    }
+}

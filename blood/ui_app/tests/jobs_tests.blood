@@ -20,7 +20,7 @@ test "two threads take every job, answer each once and end when there are no mor
         defer std.sync.Shared.release_mutex<app.device.Soft>(move keys)
         let jobs = std.sync.Channel.new<(u64, app.Job)>(0)
         let answers = std.sync.Channel.new<(u64, app.Answer)>(0)
-        provide { app.device.Memory(files), app.device.Guarded(keys), app.Threads(jobs, answers) } {
+        provide { app.device.Memory(files), app.device.Guarded(keys), app.host.Quiet, app.Threads(jobs, answers) } {
             scope {
                 let one = fork { app.serve(jobs, answers) }
                 let two = fork { app.serve(jobs, answers) }
@@ -87,7 +87,7 @@ test "Lock while a job is out: what it may use is ended beside the window, and n
         defer std.sync.Shared.release_mutex<app.device.Soft>(move keys)
         let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
         defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
-        provide { app.device.Memory(files), app.device.Guarded(keys), app.Inline(waiting) } {
+        provide { app.device.Memory(files), app.device.Guarded(keys), app.host.Quiet, app.Inline(waiting) } {
             let s = app.screens_tests.full(0)?
             s.memo = app.quick.memo(s.open.unlocked)?
             let all = [s.memo, s.open.unlocked, s.open.stored.share, s.open.stored.vault, s.open.stored.log, s.key_share]
@@ -107,4 +107,49 @@ test "Lock while a job is out: what it may use is ended beside the window, and n
             assert mac.patient.state(k) == .Gone
         }
     }
+}
+
+test "what the system is asked: the answer comes once, Cancel leaves a run's, Lock the vault's, and both are told" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+        let keys = std.sync.Shared.new_mutex<app.device.Soft>(app.core_tests.soft()?)
+        defer std.sync.Shared.release_mutex<app.device.Soft>(move keys)
+        let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+        defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+        let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+        defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+        provide { app.host.Told(table), app.Inline(waiting), app.device.Memory(files), app.device.Guarded(keys), app.device.Scrap(paper), app.link.Wire(files, "Mac"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700000) } {
+            let s = app.App.new(app.words.Words.english())
+            s.screen = .Locked
+            std.sync.Shared.with_mutex<app.host.Table, ()>(table, |mut t: app.host.Table| t.say.push(.Bytes { bytes: [1, 2, 3] }))
+            s.ask(.Run, .Trash { path: "x" }, .Items { wanted: .Nothing })
+            assert s.waits()
+            app.work(mut s)
+            assert s.asks.is_empty() && !s.waits() && asked_of(table) == "trash"
+            // No answer yet: both stay asked, until Cancel and Lock.
+            s.ask(.Run, .Photos { most: 1 }, .Items { wanted: .Nothing })
+            s.ask(.Vault, .Open { ask: ui_shell.panel.Ask {}, most: 10 }, .Items { wanted: .Nothing })
+            app.work(mut s)
+            app.work(mut s)
+            assert s.asks.len() == 2 && s.waits() && asked_of(table) == "photos open"
+            s.stop()
+            app.work(mut s)
+            assert s.asks.len() == 1 && asked_of(table) == "left 2"
+            s.close()
+            app.work(mut s)
+            assert s.asks.is_empty() && !s.waits() && asked_of(table) == "left 3"
+            // Forgotten before it was asked: it never is.
+            s.ask(.Run, .Save { name: "x", bytes: [1] }, .Items { wanted: .Nothing })
+            s.stop()
+            app.work(mut s)
+            assert s.asks.is_empty() && asked_of(table) == ""
+        }
+    }
+}
+
+fn asked_of(table: std.sync.Shared<std.sync.Mutex<app.host.Table>>) -> str {
+    std.sync.Shared.with_mutex<app.host.Table, str>(table, |mut t: app.host.Table| -> str { let x = std.text.join(t.asked, " "); t.asked = []; x })
 }

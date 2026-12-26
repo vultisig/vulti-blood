@@ -207,7 +207,7 @@ fn drop_plan(mut s: app.App) {
 
 pub fn unwritten() -> app.call.Fault { app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
 
-pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     // Ends here, unless a job is started that ends it when its answer lands.
     s.sharing.busy = false
     if d is .RestoreFile { s.restore_file(); return }
@@ -307,7 +307,7 @@ fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.K
 pub const BACKUP_MOST: u64 = 1 << 32
 
 /// On a thread of its own.
-pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     // A fault is this group's to tell: the others' are the shared line over the list.
     let r: Result<Answer, app.call.Fault> = try run_(move j)
     match move r { .Ok(a) => a, .Err(e) => .Failed { fault: e } }
@@ -342,7 +342,7 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
 }
 
 /// The answer of a job that is still wanted.
-pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     let auto = a is .Read { auto: true, .. }
     if !auto { s.sharing.busy = false }
     let done: Result<(), app.call.Fault> = try landed(mut s, move a)
@@ -467,3 +467,11 @@ pub fn settings(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
 /// The lines over the list, and how high they are.
 pub fn draw_over_list(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { app.draw_banners(s, mut v, c) }
 pub fn over_list(s: app.App) -> f32 { s.banners_height() }
+
+/// What the group asked the system for (`App.ask`), so that the answer finds its way.
+pub enum Wanted { Nothing }
+
+/// The answer to it. Its bytes are this function's to wipe.
+pub fn heard(mut _s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    match move w { .Nothing => app.host.wipe(move a) }
+}

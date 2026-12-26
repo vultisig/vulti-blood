@@ -37,6 +37,7 @@ the code tells its text~app/screens/way_in.blood~s/app.look.code(mut v, s.flow.q
 Get shows the password~app/screens/way_in.blood~s/f.password, true, c)/f.password, false, c)/~Get while locked
 what Get found stays~app/state.blood~s/if at == GET .*$//~Get while locked
 a refused save says nothing~app/screens/entry.blood~s/^    if !s.error.is_empty() { app.look.say(mut v, "error".*$//~a save that is refused
+a question is not left at Cancel~app/jobs.blood~s/if a.ticket != 0 { s.left_asks.push(a.ticket) }/if a.ticket != 0 { }/~what the system is asked
 an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { rest(); return true }/.Busy => return false,/~an object in use
 Lock ends nothing that a job may use~app/jobs.blood~s/^    if !(s.old.opens.is_empty.*$//~Lock while a job
 a cancelled job's answer lands~app/jobs.blood~s/if !wanted { drop_answer(move answer); continue }//~opened beside

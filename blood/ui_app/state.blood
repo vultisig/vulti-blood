@@ -332,6 +332,9 @@ pub struct App {
     last_job: u64 = 0
     /// Jobs handed out whose answers have not come, forgotten ones too.
     out: u64 = 0
+    /// What the system was asked for and has not answered, and what nobody waits for any more.
+    asks: Vec<app.Asked> = []
+    left_asks: Vec<u64> = []
     /// What is ended beside the window, since a job may have it.
     old: app.Old = app.Old {}
 

@@ -74,7 +74,66 @@ pub fn App.start(mut s: App, span: Span, move job: Job) -> u64 {
 pub fn App.is_running(s: App, what: str) -> bool { for r in s.running { if r.what == what { return true } }; false }
 
 /// Nobody waits for these any more.
-fn App.forget(mut s: App, span: Span) { s.running.retain { r => r.span != span } }
+fn App.forget(mut s: App, span: Span) {
+    s.running.retain { r => r.span != span }
+    for a in mut s.asks {
+        if a.span != span { continue }
+        if a.ticket != 0 { s.left_asks.push(a.ticket) }
+        // Not asked yet: what it had is wiped here.
+        else if move std.mem.replace(mut a.job, .None) is .Some(j) { app.host.spent(move j) }
+    }
+    s.asks.retain { a => a.span != span }
+}
+
+// ------------------------------------------------------ asked of the system
+
+/// Who asked, and for what.
+pub enum Wanted {
+    Items { wanted: app.items.Wanted }
+    Sharing { wanted: app.sharing.Wanted }
+    System { wanted: app.system.Wanted }
+}
+
+pub struct Asked { span: Span, ticket: u64, job: Option<ui_shell.jobs.Job>, wanted: Option<Wanted> }
+
+/// Asks the system for something that waits (a panel, Photos, a picture's words). The answer
+/// comes to the group's `heard` in a later turn, unless Cancel (`.Run`) or Lock (`.Vault`) came
+/// before it. May be called from `on`.
+pub fn App.ask(mut s: App, span: Span, move job: ui_shell.jobs.Job, move wanted: Wanted) {
+    s.asks.push(Asked { span, ticket: 0, job: .Some(move job), wanted: .Some(move wanted) })
+}
+
+/// Starts what was asked, lets go of what is forgotten, and hands on the answers that have come.
+fn App.hear(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    for t in move std.mem.replace(mut s.left_asks, []) { app.host.Host.leave(t) }
+    for a in mut s.asks {
+        if move std.mem.replace(mut a.job, .None) is .Some(j) { a.ticket = app.host.Host.start(move j) }
+    }
+    let i: u64 = 0
+    while i < s.asks.len() {
+        let t = s.asks[i].ticket
+        // One that could not be asked has failed.
+        let came = if t == 0 { Option<ui_shell.jobs.Answer>.Some(.Failed) } else { app.host.Host.answer(t) }
+        let .Some(answer) = move came else { i += 1; continue }
+        let w = std.mem.replace(mut s.asks[i].wanted, .None)
+        s.asks[i].ticket = 0
+        let at: u64 = 0
+        let gone = i
+        s.asks.retain { _a => { let keep = at != gone; at += 1; keep } }
+        let .Some(wanted) = move w else { app.host.wipe(move answer); continue }
+        let went: Result<(), app.call.Fault> = try s.handed(move wanted, move answer)
+        if went is .Err(e) { s.trouble(e) }
+        s.version += 1
+    }
+}
+
+fn App.handed(mut s: App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    match move w {
+        .Items { wanted } => app.items.heard(mut s, move wanted, move a)?,
+        .Sharing { wanted } => app.sharing.heard(mut s, move wanted, move a)?,
+        .System { wanted } => app.system.heard(mut s, move wanted, move a)?,
+    }
+}
 
 /// What was let go of while a job was out.
 pub struct Old { opens: Vec<app.session.Open> = [], alones: Vec<app.keys.Alone> = [], numbers: Vec<u64> = [] }
@@ -93,8 +152,9 @@ pub fn App.let_go_open(mut s: App, move o: app.session.Open) { let x = move o; i
 pub fn App.let_go_alone(mut s: App, move a: app.keys.Alone) { let x = move a; if s.none_out() { x.end() } else { s.old.alones.push(move x) } }
 
 /// The app ends: what is still to be ended goes to the threads, which finish all they were given.
-pub fn App.end_app(mut s: App) needs { Worker } {
+pub fn App.end_app(mut s: App) needs { Worker, app.host.Host } {
     s.close()
+    for t in move std.mem.replace(mut s.left_asks, []) { app.host.Host.leave(t) }
     s.hand_out()
     loop { let .Some(got) = move Worker.take() else { return }; let (_, a) = move got; drop_answer(move a) }
 }
@@ -109,7 +169,7 @@ fn App.hand_out(mut s: App) needs { Worker } {
 }
 
 /// The answers that have come.
-fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     loop {
         let .Some(got) = move Worker.take() else { return }
         let (id, answer) = move got
@@ -124,7 +184,7 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
     }
 }
 
-fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match move a {
         .Hidden { picture } => { s.hiding = false; s.drop_picture(); s.picture = .Some(move picture) }
         .Sealed { text } => { s.code = text; s.typed[PHRASE].wipe(); s.typed[PHRASE_AGAIN].wipe(); s.screen = .EmergencyKey }
@@ -156,12 +216,12 @@ fn drop_answer(move a: Answer) {
 }
 
 /// One job to its end, on whatever thread this is.
-pub fn run(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+pub fn run(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let r: Result<Answer, app.call.Fault> = try run_(move job)
     match move r { .Ok(a) => a, .Err(e) => .Refused { fault: e } }
 }
 
-fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match move job {
         .Hide { key, gallery } => {
             let p = app.keys.gallery(gallery, GALLERY_SIDE)?
@@ -226,7 +286,7 @@ fn open_with(key: u64, text: str, passphrase: str, name: str, reason: str, now: 
 
 /// Jobs as they come, each run when its answer is asked for: for the walks and the
 /// tests, where nothing may depend on time.
-pub layer Inline(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, Job)>>>): Worker needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+pub layer Inline(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, Job)>>>): Worker needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     fn start(id: u64, move job: Job) { std.sync.Shared.with_mutex<Vec<(u64, Job)>, ()>(waiting, |mut w: Vec<(u64, Job)>| w.push((id, move job))) }
     fn take() -> Option<(u64, Answer)> {
         let next = std.sync.Shared.with_mutex<Vec<(u64, Job)>, Option<(u64, Job)>>(waiting, |mut w: Vec<(u64, Job)>| -> Option<(u64, Job)> { if w.is_empty() { return .None }; try { .Some(w.remove(0)?) } catch { _ => .None } })
@@ -247,7 +307,7 @@ pub layer Threads(jobs: view std.sync.Channel<(u64, Job)>, answers: view std.syn
 
 pub const THREADS: u64 = 2
 
-pub fn serve(jobs: std.sync.Channel<(u64, Job)>, answers: std.sync.Channel<(u64, Answer)>) needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+pub fn serve(jobs: std.sync.Channel<(u64, Job)>, answers: std.sync.Channel<(u64, Answer)>) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     loop {
         let (id, job) = try { jobs.recv()? } catch { _ => return }
         match move answers.try_send(move (id, run(move job))) { .Ok(_) => (), .Err(_) => () }

@@ -40,7 +40,7 @@ fn job(mut s: app.App) -> Option<app.system.Job> {
 }
 
 /// Runs what waits, to its answer.
-fn go_on(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device.Pictures, app.device.Board, app.device.Panels, app.device.Now, app.link.Link, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+fn go_on(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device.Pictures, app.device.Board, app.device.Panels, app.device.Now, app.link.Link, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     for _ in 0..8 {
         app.system.turn(mut s)
         let .Some(j) = move job(mut s) else { return }
@@ -96,7 +96,7 @@ fn play(which: Scene) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Ra
     defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
     let wire = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
-    provide { app.Inline(waiting), app.device.Memory(files), Watched(k, person), app.device.Scrap(paper), app.link.Wire(wire, "Mac"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.host.Quiet, app.Inline(waiting), app.device.Memory(files), Watched(k, person), app.device.Scrap(paper), app.link.Wire(wire, "Mac"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let s = opened()?
         let d = app.doors.desk()
         assert app.system.open_front(mut s, d)
@@ -110,9 +110,9 @@ fn play(which: Scene) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Ra
 
 fn asked(p: std.sync.Shared<std.sync.Mutex<Person>>) -> str { p.with_mutex { mut x => let t = std.text.join(x.asked, "; "); x.asked = []; t } }
 
-fn ask(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, m: str) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { let n = lay(d, m); go_on(mut s)?; said(d, n) }
+fn ask(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, m: str) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { let n = lay(d, m); go_on(mut s)?; said(d, n) }
 
-fn reads(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, person: std.sync.Shared<std.sync.Mutex<Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+fn reads(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, person: std.sync.Shared<std.sync.Mutex<Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     let t = ask(mut s, d, r#"{"type":"query","host":"www.shop.example"}"#)?
     // Its own login, and one that has the page as an alternate site, which says where it is saved.
     assert t.contains(r#""username":"ada","password":"shop pass 1""#) && t.contains(r#""username":"eve","password":"eve pass 1","site":"elsewhere.example""#)
@@ -132,7 +132,7 @@ fn reads(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, pe
     assert g.contains(r#""style":{"words":5,"digits":false,"special":true}"#) && s.system.kept.words == 5 && asked(person) == ""
 }
 
-fn refused(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, person: std.sync.Shared<std.sync.Mutex<Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+fn refused(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, person: std.sync.Shared<std.sync.Mutex<Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     person.with_mutex { mut p => p.says = false }
     let entries = s.open.version
     for m in [
@@ -148,7 +148,7 @@ fn refused(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, 
 
 fn password_of(s: app.App, host: str, user: str) -> str { for e in s.open.contents.entries { if e.host == host && e.username == user { return e.password.clone() } }; "-" }
 
-fn writes(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, person: std.sync.Shared<std.sync.Mutex<Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+fn writes(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, person: std.sync.Shared<std.sync.Mutex<Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     assert ask(mut s, d, r#"{"type":"save","host":"new.example","username":"neo","password":"new pass 1","url":"https://new.example/in?session=secret"}"#)? == r#"{"ok":true,"locked":false}"#
     assert password_of(s, "new.example", "neo") == "new pass 1" && asked(person) == "Save new.example"
     assert ask(mut s, d, r#"{"type":"edit","host":"bank.com","username":"ada","new_username":"ada2","password":"changed 1"}"#)? == r#"{"ok":true,"locked":false}"#
@@ -172,7 +172,7 @@ fn writes(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, p
 }
 
 /// The lock comes while the person is being asked, and before.
-fn locked(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, person: std.sync.Shared<std.sync.Mutex<Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+fn locked(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, person: std.sync.Shared<std.sync.Mutex<Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     let save = lay(d, r#"{"type":"save","host":"new.example","username":"u","password":"p"}"#)
     app.system.turn(mut s)
     let first = move job(mut s)
@@ -193,7 +193,7 @@ fn locked(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, p
 }
 
 /// Three asks at once: the person sees one check at a time, in order, and each ask has its own answer.
-fn one(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, person: std.sync.Shared<std.sync.Mutex<Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+fn one(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, person: std.sync.Shared<std.sync.Mutex<Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     let a = lay(d, r#"{"type":"query","host":"bank.com"}"#)
     let b = lay(d, r#"{"type":"query","host":"shop.example"}"#)
     let c = lay(d, r#"{"type":"status"}"#)

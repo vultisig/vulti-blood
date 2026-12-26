@@ -34,7 +34,7 @@ pub fn App.load(mut s: App) needs { app.device.Disk } {
 }
 
 /// Everything a turn left to do, and what has come from another device.
-pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     s.now = app.device.Now.seconds()
     for todo in move std.mem.replace(mut s.todo, []) {
         let done: Result<(), app.call.Fault> = try one(mut s, move todo)
@@ -46,6 +46,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     app.system.turn(mut s)
     s.hand_out()
     s.gather()
+    s.hear()
     for f in move std.mem.replace(mut s.left, []) {
         let was = std.mem.replace(mut s.flow, move f)
         s.hang_up(if s.flow.turn == .Linked { "bye" } else { "cancelled" })
@@ -67,7 +68,7 @@ fn App.trouble(mut s: App, e: app.call.Fault) {
 }
 
 /// Whether something may come without a key pressed: the loop looks often then.
-pub fn App.waits(s: App) -> bool { s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+pub fn App.waits(s: App) -> bool { s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
 /// After a change of the main vault: what Get finds is written again, beside the
 /// window. One at a time: a change made meanwhile is taken by the next.
@@ -107,7 +108,7 @@ pub fn App.found(s: App) -> Option<u64> {
     .None
 }
 
-fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match move todo {
         .Create => create(mut s)?,
         .MakeCode => {

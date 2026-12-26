@@ -37,17 +37,17 @@ pub fn Screen.kind(s: Screen) -> str { match s { .Nothing => "nothing" } }
 /// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.
 pub fn on(mut _s: app.App, move m: Msg, mut _c: ui.Cmds<app.Msg>) { match move m { .Nothing => () } }
 
-pub fn work(mut _s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { match move d { .Nothing => () } }
+pub fn work(mut _s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { match move d { .Nothing => () } }
 
 /// On a thread of its own.
-pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { 
+pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { 
     match move j {
         // A refusal is an answer: the helper waits for one.
         .Look { n, look } => match move try app.browse.look(look) { .Ok(seen) => .Looked { n, seen, why: "" }, .Err(e) => .Looked { n, seen: app.browse.Seen {}, why: if e.why.is_empty() { "Failed" } else { e.why } } }
     }
 }
 /// The answer of a job that is still wanted.
-pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { match move a { .Looked { n, seen, why } => looked(mut s, n, move seen, why) } }
+pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { match move a { .Looked { n, seen, why } => looked(mut s, n, move seen, why) } }
 /// The answer of one nobody waits for any more: secrets wiped, the core's objects ended.
 pub fn drop_answer(move a: Answer) { match move a { .Looked { seen, .. } => { let x = move seen; x.wipe() } } }
 
@@ -60,3 +60,11 @@ pub fn close(mut s: app.App) { s.system.homes = [] }
 pub fn draw_page(_s: app.App, mut _v: ui.View<app.Msg>, _p: Page, _c: app.look.Ink) { }
 pub fn draw_sheet(_s: app.App, mut _v: ui.View<app.Msg>, _t: Sheet, _c: app.look.Ink) { }
 pub fn draw_screen(_s: app.App, mut _v: ui.View<app.Msg>, _t: Screen, _c: app.look.Ink) { }
+
+/// What the group asked the system for (`App.ask`), so that the answer finds its way.
+pub enum Wanted { Nothing }
+
+/// The answer to it. Its bytes are this function's to wipe.
+pub fn heard(mut _s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    match move w { .Nothing => app.host.wipe(move a) }
+}
