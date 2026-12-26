@@ -2,7 +2,16 @@ Title: [tls] Verify server certificates on iOS: `TrustStore.system()` has no roo
 Labels: enhancement
 
 **Problem**
-`ios-arm64` and `ios-sim-arm64` are listed targets (docs/targets.md), but a TLS client cannot use the system's trust there. iOS shares the Darwin tag with macOS, so `TlsRoots.Live` takes the macOS path (std/sys/tls_roots.blood), which loads `SecTrustSettingsCopyCertificates` and `SecTrustSettingsCopyTrustSettings` (std/sys/darwin_tls_roots.blood). Those are macOS-only, so the lookup fails and `TrustStore.system()` ends in `ENOSYS, "macos keychain"`. Read at dev 50368496; NOT YET RUN on a simulator or device (this line is replaced by the observed error before posting).
+`ios-arm64` and `ios-sim-arm64` are listed targets (docs/targets.md), but a TLS client cannot use the system's trust there. iOS shares the Darwin tag with macOS, so `TlsRoots.Live` takes the macOS path (std/sys/tls_roots.blood), which loads `SecTrustSettingsCopyCertificates` and `SecTrustSettingsCopyTrustSettings` (std/sys/darwin_tls_roots.blood). Those are macOS-only (the iOS SDK has no `SecTrustSettings.h`), so the lookup fails.
+
+Observed in the iOS 27.2 simulator (`ios-sim-arm64`, Xcode 27.2), with a few-line program that calls `TrustStore.system()`, two runs each:
+
+| Compiler, built from source | Simulator | Same program on macOS |
+|---|---|---|
+| v0.0.23 at f3fc22cb | `Error.Io { fault: macos keychain: Function not implemented }` | 156 roots |
+| dev at 47d6856c | `Error.Io { fault: macos keychain: Function not implemented }` | 156 roots |
+
+Not run: the released binary, a device.
 
 iOS has no public call that lists the system's roots, so `system_roots()` cannot be filled there: an app can only ask the system to judge a chain.
 

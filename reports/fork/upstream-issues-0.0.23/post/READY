@@ -14,3 +14,6 @@
 # Batch 3 (the owner, 2026-12-26: "post draft 12 as a public issue"; duplicates searched 11:50 UTC, none;
 # reproducer rerun on 0.0.23 and dev f80a1fe2, both back ends).
 12-short-text-clone
+# Batch 4 (decision 29; run on an iOS simulator with upstream v0.0.23 f3fc22cb and dev 47d6856c built from
+# source, SDK headers checked; duplicates searched 17:20 UTC, none; 372 is cited, not a duplicate).
+11-ios-trust
