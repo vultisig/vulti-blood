@@ -10,5 +10,5 @@ in `anomalyco/blood`, so they are posted from the owner's machine.
 
 `READY` lists what is cleared; `posted.tsv` records each issue's URL, so a
 second run posts only what is new. Commit and push `posted.tsv` (by name)
-after each run. Issues only: no comments, no pull requests, no replies to
+after each run. Issues, and the one comment on 950 the owner allowed (it posts only once its file says CLEARED). No other comments, no pull requests, no replies to
 maintainers without the owner. Do not edit a draft's text.
