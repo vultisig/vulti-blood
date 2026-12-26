@@ -43,7 +43,8 @@ pub enum Answer {
     System { answer: app.system.Answer }
 }
 
-@derive(Copy, Eq) pub enum Span { Run, Vault }
+/// `App`: it belongs to neither, and always lands: a helper waits for what comes of it.
+@derive(Copy, Eq) pub enum Span { Run, Vault, App }
 pub struct Running { id: u64, span: Span, what: str }
 
 /// The thread, or threads, that run jobs.
