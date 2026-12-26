@@ -1,0 +1,19 @@
+/// Run by ../linux.sh. UITRAP_HOW: `trap` traps after the copy, `return` ends, `stay` waits.
+namespace uitrap
+
+extern service Clip {
+    fn copy(ms: u64) -> u64 = "uitrap_copy"
+    fn stay() = "uitrap_stay"
+    /// 0 return, 1 stay, anything else is past the end of the list below.
+    fn how() -> u64 = "uitrap_how"
+}
+
+pub fn main() -> u8 {
+    provide { Clip } {
+        if Clip.copy(60_000u64) != 1u64 { return 3u8 }
+        let how = Clip.how()
+        if how == 1u64 { Clip.stay() }
+        let ends: [u8; 2] = [0u8, 4u8]
+        ends[how]
+    }
+}

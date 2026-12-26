@@ -1,0 +1,33 @@
+namespace cost.plain
+
+struct App { f: ui.TextField = ui.TextField {} }
+enum Msg { Edit { change: ui.FieldChange } }
+
+fn draw(s: App, mut v: ui.View<Msg>) { v.text_field("f", "Field", s.f, ui.FieldSpec {}, |move c| Msg.Edit { change: move c }) }
+fn on(mut s: App, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match move m { .Edit { change } => { let _ = s.f.apply_change(change) } }
+    move c
+}
+
+/// With COST_TIME set it types 16 letters and deletes them, over and over.
+pub fn main() -> u8 {
+    provide { ui.WindowHost, std.sys.SystemEnv, std.sys.SystemStdio, std.sys.Clock.Live } {
+        if std.sys.Env.var("COST_TIME") is .None { return ui.run("cost", 400.0, 300.0, App {}, draw, on) }
+        let s = App {}
+        let w = ui.Scene.new<Msg>(400.0, 300.0)
+        let sh = ui.Window.headless(ui.tokens.Theme.Dark)
+        let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+        w.input_with(mut s, ui.Input.Focus { id: ui.key("f") }, draw, on)
+        let from = std.sys.Clock.now()
+        for r in 0u64..500u64 {
+            for i in 0u64..32u64 {
+                let key: ui.KeyIn = if i < 16u64 { .Char { ch: 97u32 + (i + r).to_u32() % 26u32 } } else { .Backspace }
+                w.input_with(mut s, ui.Input.Key { key }, draw, on)
+                let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+            }
+        }
+        let took = (std.sys.Clock.now() - from) / 16000u64
+        let _ = try { std.sys.Stdio.write_out("${took} ns a key and frame, ${s.f.value.len} left\n")? } catch { _ => () }
+    }
+    0u8
+}

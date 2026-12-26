@@ -1,0 +1,90 @@
+/// See package.blood. Buttons for a person, Cmd+1 to Cmd+6 for the script.
+namespace uisec
+
+pub enum Msg {
+    Name { change: ui.FieldChange }
+    Pw { change: ui.FieldChange }
+    Show
+    Speak
+    Copy
+    Forget
+    Lock
+    Trap
+}
+
+pub struct App {
+    store: ui.Secrets
+    pw: ui.SecretText
+    name: ui.TextField = ui.TextField {}
+    show: bool = false
+    speak: bool = false
+    locks: u64 = 0u64
+    empty: Vec<u8> = []
+}
+
+/// How long a copy lives here. The app would use a minute.
+const COPY_MS: u64 = 4000u64
+
+pub fn app() -> App {
+    let store = ui.Secrets.new()
+    App { store, pw: store.text() }
+}
+
+fn chord(ch: u32) -> ui.KeyIn { ui.KeyIn.Char { ch } }
+
+pub fn draw(s: App, mut v: ui.View<Msg>) {
+    let cmd = ui.Mods { cmd: true }
+    v.key(chord(49u32), cmd, Msg.Show)
+    v.key(chord(50u32), cmd, Msg.Copy)
+    v.key(chord(51u32), cmd, Msg.Forget)
+    v.key(chord(52u32), cmd, Msg.Lock)
+    v.key(chord(53u32), cmd, Msg.Trap)
+    v.key(chord(54u32), cmd, Msg.Speak)
+    let pad = v.style(ui.Style { pad: ui.Insets { left: 20.0, top: 44.0, right: 20.0, bottom: 20.0 } })
+    v.col("page", ui.Box { style: pad, gap: 10.0, h: .Fill }) { mut v =>
+        v.text_field("name", "Name", s.name, ui.FieldSpec {}, |move c| Msg.Name { change: move c })
+        v.secret_field("pw", "Password", s.pw, ui.FieldSpec {}, |move c| Msg.Pw { change: move c })
+        // Lengths only.
+        v.label("holds ${s.pw.count()} characters, ${s.pw.len()} bytes, locked ${s.locks} times")
+        if s.show { v.secret_text("shown", "Your password", s.pw, ui.SecretTextSpec { per_row: 16u64, spoken: s.speak }) }
+        v.row("one", ui.Box { gap: 8.0 }) { mut v =>
+            v.button("show", if s.show { "Hide" } else { "Show" }, Msg.Show)
+            v.button("copy", "Copy for 4 seconds", Msg.Copy)
+            v.button("forget", "Clear the copy", Msg.Forget)
+        }
+        v.row("two", ui.Box { gap: 8.0 }) { mut v =>
+            v.button("lock", "Lock", Msg.Lock)
+            v.button("speak", if s.speak { "Do not read it out" } else { "Let it be read out" }, Msg.Speak)
+            v.button("trap", "Trap", Msg.Trap)
+        }
+    }
+}
+
+pub fn on(mut s: App, move msg: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match move msg {
+        .Name { change } => { let _ = s.name.apply_change(change) }
+        .Pw { change } => { let _ = s.pw.apply_change(change) }
+        .Show => s.show = !s.show
+        .Speak => s.speak = !s.speak
+        .Copy => c.copy_secret(s.pw, COPY_MS)
+        .Forget => c.forget_copied()
+        .Lock => {
+            s.store.wipe_all()
+            s.show = false
+            s.locks += 1u64
+            c.forget_copied()
+        }
+        // An index past the end: what a fault in the app would do.
+        .Trap => { let _ = s.empty[s.locks + 7u64] }
+    }
+    move c
+}
+
+extern service Hooks { fn start() = "uisec_hooks" }
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, Hooks } {
+        Hooks.start()
+        ui.run("Secure field probe", 560.0, 340.0, app(), draw, on)
+    }
+}

@@ -1,0 +1,9 @@
+/// A Blood program that copies a "secret" and then traps, on Linux, with a file for a clipboard.
+Package {
+    name: "uitrap"
+    entry: "uitrap.main"
+    ffi: Ffi {
+        symbols: ["uitrap_*"]
+        linux: Link { c_sources: ["clip.c"], include_dirs: ["."], c_flags: ["-std=gnu11", "-Wall", "-Wextra"] }
+    }
+}

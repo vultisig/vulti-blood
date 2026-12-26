@@ -1,0 +1,20 @@
+/// The secure field, shown secret and concealed copy of the fork's `ui` in one window, and hooks
+/// that work it by script. Test values only. Steps: reports/handoff/mac/ui/secure.md.
+Package {
+    name: "uisec"
+    entry: "uisec.main"
+    deps: [
+        Dep { name: "ui", allow_ffi: true }
+        Dep { name: "ui.tokens" }
+    ]
+    ffi: Ffi {
+        symbols: ["uisec_*"]
+        macos: Link {
+            c_sources: ["mac/hooks.m"]
+            include_dirs: ["mac"]
+            c_flags: ["-std=c23", "-fobjc-arc", "-Wall", "-Wextra"]
+            frameworks: ["AppKit", "Carbon"]
+        }
+        linux: Link { c_sources: ["none.c"] }
+    }
+}
