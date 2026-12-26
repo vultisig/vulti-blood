@@ -1,5 +1,7 @@
 # Agent tools, the deletion branch on Linux
 
+**The newest is the last section, r4: `vulti-wip/align-agent-delete-r4` at `dd5e5c6`, on `align-agent` `6d59c64`. What comes before it is on older tips.**
+
 2026-12-25. `vulti-wip/align-agent-delete-r1` at `adb9b1e`, against `align-agent` at `6505d9a`.
 Linux x86-64, 4 cores, rustc 1.100.1, Java 17.0.21, Kotlin 2.4.21. Nothing Apple was compiled or run.
 
@@ -347,7 +349,11 @@ The same list, on `8b53620`.
 
 ## Answer
 
-still running
+**The deletion is complete, is only a deletion, and holds on `6d59c64`: every Linux suite passes but for the two known debug-only failures, and the app's Kotlin gives the same numbers before and after it.**
+
+- The Swift side has never been compiled. "Needs a Mac" comes before any merge.
+- **For the owner:** there is no old path for the agent tools on this branch. Merging it turns the core's agent tools on in release builds, whatever the switch says.
+- What `agent-review-3.md` still has open on `6d59c64` (A to E) is open here too. If its cures move the tip, this has to be made again.
 
 ## Conflicts
 
@@ -378,7 +384,7 @@ devices have. The mixed pair, a device with a released app beside an updated one
 
 ## Suites
 
-Part one, 03:17 to 05:03 UTC, one suite at a time, on `dd5e5c6`.
+03:17 to 05:46 UTC, one suite at a time, on `dd5e5c6`.
 
 | Suite | Result |
 |---|---|
@@ -390,13 +396,34 @@ Part one, 03:17 to 05:03 UTC, one suite at a time, on `dd5e5c6`.
 | engine, Rust off | `all 1494 checks passed`, `all 107 checks passed`, `all 112 checks passed` |
 | desktop, Rust on / off | 464 passed, 0 failed, 0 skipped / the same |
 | Android, Rust on / off, with the ONNX stand-in | 39 passed, 0 failed, 0 skipped / the same |
-| Rust, release; bindings | still running |
+| Rust, release | 843 passed, 0 failed, 8 ignored |
+| Kotlin bindings, made in a temporary folder | the same as the committed: `4a968ce2...` |
 
 Not run: tailcat, iroh, anything Apple.
 
 ## Kotlin differential
 
-still running
+Harness and core pinned at `6d59c64` (`aea15660`), 20,000 sessions each, Kotlin side only.
+
+| Runner | Seed | Ops | Not decided | Fills | Rule broken | 29 attacks |
+|---|---|---|---|---|---|---|
+| the wrapper at `6d59c64` | 101 | 991,957 | 0 | 15,497 | 0 | 0 worked |
+| the wrapper at `dd5e5c6` | 101 | 991,957 | 0 | 15,497 | 0 | 0 worked |
+| the same | 111 | 984,351 | 0 | 15,420 | 0 | |
+| the old Kotlin at `6d59c64` | 102 | 984,014 | 0 | 14,949 | 0 | 0 worked |
+
+- Seed 101's output is the same before and after the deletion. The old Kotlin has two kinds of difference, both decided before: 119 dots at the end of a typed address, 3,486 "one change, not two in a second".
+- Fuzz, seed 112: "2000040 messages: 131498 done, 989610 refused, 415423 no JSON, 167111 with no reply; no panic, no password in a reply". Model: 20,000 states, "in all of them Vulti has the site's password".
+- The attacks of `agent-review-3.md` A to E are not among the 29, so these numbers say nothing about them.
+
+**The first run of this part did not count and is not above.** Since `279ae5d3` the root `Cargo.lock` does not fit the manifests (`cargo metadata --locked` passes on its parent, fails on it and still at `9d95b0ca`), so `cargo build --locked` was refused:
+
+```
+error: cannot update the lock file /home/user/vulti-blood/Cargo.lock because --locked was passed to prevent this
+```
+
+`delete-suites.sh` went on with the binary of an older core (23 attacks, "stopped at a difference: [10256]"). It stops there now. The numbers above are from a worktree at `aea15660`, the last commit with a
+lock that fits and with the same `harness-agent-tools`. I did not change the lock: it is every harness's.
 
 ## Again on another tip
 
