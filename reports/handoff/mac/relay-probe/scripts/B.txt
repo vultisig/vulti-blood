@@ -1,0 +1,22 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+waitfile	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/relay/xfer/pair.png	45
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/relay/xfer/pair.png
+wait	emergencyformtrue,unlocked,finished,failed	45
+sleep	0.6
+state
+press	Saved on my other device
+wait	unlocked	30
+sleep	1
+rows
+press	Lock
+wait	locked	5
+waitfile	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/relay/xfer/unlockm.png	45
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/relay/xfer/unlockm.png
+wait	unlocked	30
+sleep	0.5
+rows
+state
+sleep	2
+state
+end

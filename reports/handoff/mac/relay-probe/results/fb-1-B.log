@@ -1,0 +1,110 @@
+       1  at 156761134 started, test.vulti-relayprobe.b, Test Mac B, limit 90.0 s
+2026-12-26 21:10:41.381 Vulti Blood[92995:69521244] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/test.vulti-relayprobe.b.savedState
+RESULT	0	launch: window on the screen (window server)	875.32
+     172  ok   wait locked  36 ms    [locked]
+     700  ok   axout AXEnhancedUserInterface  528 ms  trusted true, set -25208, windows 0 1, 15 elements  [locked]
+[vulti] 17:10:43.481 tailcat: nearest relay takes 304 ms
+[vulti] 17:10:43.482 tailcat: server started
+    9999  ok   waitfile pair.png  9299 ms    [locked]
+[vulti] 17:10:51.323 stamp: picture given
+   10018  ok   drop pair.png  19 ms    [working]
+[vulti] 17:10:51.352 stamp: code read
+[vulti] 17:10:51.352 stamp: client_new
+[vulti] 17:10:51.352 stamp: client_new back
+[vulti] 17:10:51.362 browser ready
+[vulti] 17:10:54.238 stamp: dial back
+[vulti] 17:10:54.238 stamp: hold 0 ms
+[vulti] 17:10:54.238 stamp: hello out
+[vulti] 17:10:55.503 stamp: finish in
+[vulti] 17:10:55.503 connected over tailcat, 4151 ms
+[vulti] 17:10:55.504 browser cancelled
+[vulti] 17:10:55.504 -> confirmed, 278 bytes
+[vulti] 17:10:55.914 tailcat path: relay 1, 675 ms
+[vulti] 17:10:56.320 <- assigned, 34 bytes
+[vulti] 17:10:56.440 <- roster, 7369 bytes
+[vulti] 17:10:56.440 <- dealings, 1959 bytes
+[vulti] 17:10:56.440 <- share, 433 bytes
+[vulti] 17:10:56.553 <- share, 429 bytes
+[vulti] 17:10:56.554 -> ready, 164 bytes
+[vulti] 17:10:58.295 <- log, 25295 bytes
+[vulti] 17:10:58.619 <- vault, 18343 bytes
+[vulti] 17:10:58.633 -> saved, 1306 bytes
+[vulti] 17:10:59.686 <- done, 3642 bytes
+[vulti] 17:10:59.686 mailbox failed: closed
+[vulti] 17:10:59.686 reader stopped: closed
+[vulti] 17:10:59.760 auto browser ready
+[vulti] 17:10:59.766 unlock: files levelled, 4 ms
+[vulti] 17:10:59.766 unlock: inbox taken in, 0 ms
+[vulti] 17:10:59.773 unlock start: vault opened, 7 ms
+[vulti] 17:10:59.773 unlock start: quick memo loaded, 0 ms
+[vulti] 17:10:59.826 auto browser cancelled
+[vulti] 17:10:59.836 unlock: device started, 70 ms
+[vulti] 17:10:59.836 auto browser ready
+   18534  ok   wait emergencyformtrue,unlocked,finished,failed  8516 ms    [emergencyformtrue]
+   19145  ok   sleep 0.6  611 ms    [emergencyformtrue]
+   19146  ok   state   0 ms  screen emergencyformtrue, hasMain true, noVault false, entries 2, linked -, error -, checkError -, identity ok, oneDevice false, two true  [emergencyformtrue]
+[vulti] 17:11:00.681 auto: not one of this device's hosts
+[vulti] 17:11:00.682 auto: connection dropped: closed
+   19497  ok   press Saved on my other device  351 ms  AXButton Saved on my other device  [unlocked]
+   19497  ok   wait unlocked  0 ms    [unlocked]
+   20497  ok   sleep 1  1001 ms    [unlocked]
+   20497  ok   rows   0 ms  amber.example|ada@mail.example, login.bridge.example|bob  | query ""  [unlocked]
+[vulti] 17:11:01.827 auto browser cancelled
+[vulti] 17:11:01.834 auto browser ready
+   20664  ok   press Lock  166 ms  AXButton Lock  [locked]
+   20664  ok   wait locked  0 ms    [locked]
+[vulti] 17:11:03.117 auto: not one of this device's hosts
+[vulti] 17:11:03.117 auto: locked: connection dropped: closed
+   29910  ok   waitfile unlockm.png  9246 ms    [locked]
+[vulti] 17:11:11.234 stamp: picture given
+   29922  ok   drop unlockm.png  12 ms    [working]
+[vulti] 17:11:11.255 stamp: code read
+[vulti] 17:11:11.255 stamp: client_new
+[vulti] 17:11:11.255 stamp: client_new back
+[vulti] 17:11:11.265 browser ready
+[vulti] 17:11:14.058 stamp: dial back
+[vulti] 17:11:14.059 stamp: hold 0 ms
+[vulti] 17:11:14.059 stamp: hello out
+[vulti] 17:11:15.066 stamp: finish in
+[vulti] 17:11:15.066 connected over tailcat, 3811 ms
+[vulti] 17:11:15.067 browser cancelled
+[vulti] 17:11:15.215 <- unlock_request, 440 bytes
+[vulti] 17:11:15.216 -> partial, 1565 bytes
+[vulti] 17:11:15.874 tailcat path: relay 1, 813 ms
+[vulti] 17:11:16.107 <- partial, 1308 bytes
+[vulti] 17:11:16.107 <- sketch, 98 bytes
+[vulti] 17:11:16.115 unlock: files levelled, 4 ms
+[vulti] 17:11:16.115 unlock: inbox taken in, 0 ms
+[vulti] 17:11:16.116 unlock start: vault opened, 1 ms
+[vulti] 17:11:16.116 unlock start: quick memo loaded, 0 ms
+[vulti] 17:11:16.126 unlock start: link attached, 9 ms
+[vulti] 17:11:16.126 -> delta, 51 bytes
+[vulti] 17:11:16.126 -> fp, 58 bytes
+[vulti] 17:11:16.127 -> sketch, 98 bytes
+[vulti] 17:11:16.129 auto browser cancelled
+[vulti] 17:11:16.140 unlock: device started, 25 ms
+[vulti] 17:11:16.140 auto browser ready
+   34917  ok   wait unlocked  4995 ms    [unlocked]
+   35436  ok   sleep 0.5  519 ms    [unlocked]
+   35436  ok   rows   0 ms  amber.example|ada@mail.example, login.bridge.example|bob  | query ""  [unlocked]
+   35436  ok   state   0 ms  screen unlocked, hasMain true, noVault false, entries 2, linked Test Mac A (relay), error -, checkError -, identity ok, oneDevice false, two true  [unlocked]
+[vulti] 17:11:16.962 <- changed, 19 bytes
+[vulti] 17:11:16.962 <- changed, 19 bytes
+[vulti] 17:11:16.962 <- fp, 58 bytes
+[vulti] 17:11:16.962 -> sketch, 98 bytes
+[vulti] 17:11:16.962 -> sketch, 98 bytes
+[vulti] 17:11:17.046 <- delta, 5817 bytes
+[vulti] 17:11:17.046 <- fp, 58 bytes
+[vulti] 17:11:17.126 -> ping, 31 bytes
+[vulti] 17:11:17.207 -> delta, 5811 bytes
+[vulti] 17:11:17.207 -> fp, 58 bytes
+[vulti] 17:11:17.270 auto: not one of this device's hosts
+[vulti] 17:11:17.270 auto: connection dropped: closed
+[vulti] 17:11:17.626 <- delta, 5817 bytes
+[vulti] 17:11:17.626 <- fp, 58 bytes
+[vulti] 17:11:17.935 <- delta, 5817 bytes
+[vulti] 17:11:17.935 <- fp, 58 bytes
+   37439  ok   sleep 2  2003 ms    [unlocked]
+   37440  ok   state   0 ms  screen unlocked, hasMain true, noVault false, entries 2, linked Test Mac A (relay), error -, checkError -, identity ok, oneDevice false, two true  [unlocked]
+   37440  DONE
+exit 0

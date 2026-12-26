@@ -1,0 +1,97 @@
+diff -ru src/blood/net/derp/client.blood var/p123/src/blood/net/derp/client.blood
+--- src/blood/net/derp/client.blood	2026-12-26 17:01:55
++++ var/p123/src/blood/net/derp/client.blood	2026-12-26 20:34:57
+@@ -212,7 +212,7 @@
+ 
+ fn ready(c: Client) fails { Error } {
+     if c.phase is .Dead { fail .Dead }
+-    if !(c.phase is .Up) { fail .NotReady }
++    if !(c.phase is .Up | .Info) { fail .NotReady }
+ }
+ 
+ fn header(mut tx: std.bytes.Bytes, kind: u8, n: u64) {
+@@ -366,7 +366,10 @@
+ /// A frame's kept bytes are all here: `begin` saw to their number.
+ fn frame(mut c: Client, body: [u8], mut tx: std.bytes.Bytes, mut events: Vec<Event>) fails { Error } {
+     match c.kind {
+-        SERVER_KEY => greeting(mut c, body, mut tx)?,
++        SERVER_KEY => {
++            greeting(mut c, body, mut tx)?
++            events.push(.Ready { bytes_per_second: 0, burst: 0 })
++        },
+         SERVER_INFO => events.push(server_info(mut c, body)?),
+         RECV_PACKET => events.push(.Packet { from: arr32(body), data: body[32..body.len()].to_vec() }),
+         PEER_GONE => events.push(.Gone { key: arr32(body), reason: if body.len() > 32 { body[32] } else { 0 } }),
+diff -ru src/blood/net/libtailcat/engine.blood var/p123/src/blood/net/libtailcat/engine.blood
+--- src/blood/net/libtailcat/engine.blood	2026-12-26 17:01:55
++++ var/p123/src/blood/net/libtailcat/engine.blood	2026-12-26 20:34:57
+@@ -672,7 +672,7 @@
+ fn roots() -> std.sync.Shared<tls.TrustStore> needs { std.sys.TlsRoots, std.sys.Env, std.sys.Fs, std.sys.Clock, Kept } fails { Lost } {
+     // As Go does it on Linux. On macOS it asks the system alone.
+     let file = ""
+-    if std.os.target() is .Linux { file = std.sys.Env.var("SSL_CERT_FILE") ?? "" }
++    if std.os.target() is .Linux || std.os.target() is .MacOs { file = std.sys.Env.var("SSL_CERT_FILE") ?? "" }
+     if kept_roots(file) is .Some(r) { return r }
+     // One reads, the others wait for it, but not for ever.
+     let mine = Kept.reading() == 1
+diff -ru src/blood/net/tailcat/node.blood var/p123/src/blood/net/tailcat/node.blood
+--- src/blood/net/tailcat/node.blood	2026-12-26 17:01:55
++++ var/p123/src/blood/net/tailcat/node.blood	2026-12-26 20:34:57
+@@ -779,6 +779,10 @@
+         }
+         hello(mut n, mut tx)
+         n.hello_at = now + HELLO_EVERY
++        let first: Vec<Vec<u8>> = []
++        n.peers[0].tunnel.begin(now, wall, mut first)
++        let to = n.peers[0].key
++        for d in first { put(mut n, to, d, mut tx) }
+     }
+     if !going(n, now) { return }
+     if n.own.on { look_around(mut n, now, mut tx) }
+diff -ru src/blood/net/tcp6/conn.blood var/p123/src/blood/net/tcp6/conn.blood
+--- src/blood/net/tcp6/conn.blood	2026-12-26 17:01:55
++++ var/p123/src/blood/net/tcp6/conn.blood	2026-12-26 20:34:57
+@@ -314,13 +314,14 @@
+         return
+     }
+     // RFC 5681 section 3.1: once for the same data. RFC 6582 section 3.2 step 4.
+-    if c.tries == 0 {
++    let syn = c.phase is .Dialling | .Answering
++    if c.tries == 0 && !syn {
+         loss(mut c, now)
+         c.cubic.losses = 0
+     }
+     c.tries = c.tries + 1
+     c.rto = std.num.min(c.rto * 2, MAX_RTO)
+-    c.cwnd = c.mss
++    if !syn { c.cwnd = c.mss }
+     c.grown = 0
+     c.dups = 0
+     c.recovering = false
+diff -ru src/blood/net/tcp6/input.blood var/p123/src/blood/net/tcp6/input.blood
+--- src/blood/net/tcp6/input.blood	2026-12-26 17:01:55
++++ var/p123/src/blood/net/tcp6/input.blood	2026-12-26 20:34:57
+@@ -48,7 +48,7 @@
+     if c.timed is .Some(t) { measured(mut c, now.saturating_sub(t.at)) } else { c.rto = 3 * FIRST_RTO }
+     c.timed = .None
+     // RFC 5681 section 3.1 and RFC 6298 (5.7): a SYN that was lost.
+-    c.cwnd = if c.tries > 0 { c.mss } else { FIRST_WINDOW * c.mss }
++    c.cwnd = FIRST_WINDOW * c.mss
+     c.tries = 0
+     c.since = now
+     c.heard = now
+diff -ru src/blood/net/wireguard/tunnel.blood var/p123/src/blood/net/wireguard/tunnel.blood
+--- src/blood/net/wireguard/tunnel.blood	2026-12-26 17:01:55
++++ var/p123/src/blood/net/wireguard/tunnel.blood	2026-12-26 20:34:57
+@@ -225,6 +225,11 @@
+     }
+ }
+ 
++/// Starts a handshake if there is no session, before there is anything to send.
++pub fn Tunnel.begin(mut t: Tunnel, now: u64, wall: std.time.Timestamp, mut out: Vec<Vec<u8>>) needs { std.sys.Random } {
++    if usable(t, now) is .None && !(t.state is .Asked) { initiate(mut t, false, now, wall, mut out) }
++}
++
+ /// When `poll` wants to be called, on `now`'s clock. It changes with every call.
+ pub fn Tunnel.next(t: Tunnel) -> Option<u64> {
+     let first = std.u64.MAX

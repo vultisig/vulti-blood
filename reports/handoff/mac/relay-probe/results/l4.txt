@@ -1,0 +1,7 @@
+pair	run	load	new	dial	1kB	100kB first	100kB all	1kB again	close
+blood-blood	0	3.8	0	2507	621	628	3123	628	0
+blood-blood	1	3.6	0	2512	626	628	3139	629	0
+blood-blood	2	3.6	0	2513	631	633	3149	633	0
+blood-blood	3	3.4	0	2512	633	631	3150	626	0
+blood-blood	4	3.6	0	2514	624	633	3145	629	0
+connections to the relay (at least): 6

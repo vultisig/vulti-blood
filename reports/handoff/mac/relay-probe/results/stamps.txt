@@ -1,0 +1,8 @@
+fb-1 pair picture->code read 29 | a code read->client_new 0 | client_new 0 | b dial 2886 | c hello->finish 1265 | d hold 0 actual 0
+fb-1 unlock picture->code read 21 | a code read->client_new 0 | client_new 0 | b dial 2803 | c hello->finish 1007 | d hold 0 actual 1
+fg-1 pair picture->code read 28 | a code read->client_new 0 | client_new 0 | b dial 2576 | c hello->finish 927 | d hold 0 actual 1
+fg-1 unlock picture->code read 25 | a code read->client_new 0 | client_new 0 | b dial 2655 | c hello->finish 1831 | d hold 0 actual 1
+fb-2 pair picture->code read 30 | a code read->client_new 0 | client_new 0 | b dial 2558 | c hello->finish 1198 | d hold 0 actual 0
+fb-2 unlock picture->code read 24 | a code read->client_new 0 | client_new 0 | b dial 2893 | c hello->finish 1034 | d hold 0 actual 1
+fg-2 pair picture->code read 30 | a code read->client_new 0 | client_new 4 | b dial 3059 | c hello->finish 1213 | d hold 0 actual 0
+fg-2 unlock picture->code read 21 | a code read->client_new 0 | client_new 0 | b dial 2705 | c hello->finish 930 | d hold 0 actual 1
