@@ -326,3 +326,11 @@ test "base32 of every length, and of every five bits" {
         if n > 0 { assert decode_secret(s)? == b }
     }
 }
+
+test "a link for the letters Steam shows is not taken for a code of digits" {
+    for l in ["secret=MY&encoder=steam", "encoder=steam", "secret=MY&ENCODER=x"] {
+        assert (try parse_otpauth("otpauth://totp/a?$l")) is .Err(.CodeNotSupported)
+    }
+    assert parse_otpauth("otpauth://totp/a?secret=MY&encoder=")?.secret == "MY"
+    assert parse_otpauth("otpauth://totp/a?secret=MY&encoder=%20")?.secret == "MY"
+}

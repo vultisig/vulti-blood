@@ -541,6 +541,9 @@ fn read_link(uri: str) -> Totp fails { Error } {
                     _ => { fail .CodeNotSupported },
                 }
             },
+            // `encoder=steam` (KeePassXC and others) is the letters Steam
+            // shows: the digits made here would be wrong.
+            "encoder" => { if !totp.text.trim(value).is_empty() { fail .CodeNotSupported } },
             _ => {},
         }
     }

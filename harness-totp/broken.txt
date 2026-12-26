@@ -112,3 +112,13 @@ capitals-not-a-link
 totp.blood
 | 0x2020202020202000 == 0x6f
 | 0 == 0x6f
+
+steam-link-taken
+totp.blood
+"encoder" => { if
+"encoders" => { if
+
+empty-encoder-refused
+totp.blood
+if !totp.text.trim(value).is_empty() { fail .CodeNotSupported }
+if !value.is_empty() { fail .CodeNotSupported }

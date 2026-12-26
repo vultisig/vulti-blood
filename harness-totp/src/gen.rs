@@ -284,6 +284,13 @@ pub fn edges() -> Vec<Case> {
         v.push(Case::ParseOtpauth(format!("otpauth://totp/a?secret=MY&secret=MY&{m}").into()));
         v.push(Case::ParseOtpauth(format!("otpauth://totp/a?{m}&secret=MY&secret=MY").into()));
     }
+    // Another app's letters (Steam's), and a parameter that says nothing.
+    for e in ["encoder=steam", "ENCODER=x", "encoder=", "encoder", "encoder=%20%C2%A0", "encoder=%00", "encoder=&encoder=steam", "encoders=steam", "encode%72=steam"] {
+        v.push(Case::ParseOtpauth(format!("otpauth://totp/a?secret=MY&{e}").into()));
+        v.push(Case::ParseOtpauth(format!("otpauth://totp/a?{e}").into()));
+        v.push(Case::ParseOtpauth(format!("otpauth://totp/a?{e}&secret=MY&secret=MY").into()));
+        v.push(Case::ParseOtpauth(format!("otpauth://totp/a?secret=MY&secret=MY&{e}").into()));
+    }
     for a in ["SHA-1", "sha-512", "--SHA-2-5-6", "-", "SHA224", "HMACSHA1", "SHA1", "sha256", "Sha512", "SHA-256", "MD5", "", "SHA256 ", "ſHA256", "%53HA256"] {
         v.push(Case::ParseOtpauth(format!("otpauth://totp/a?secret=MY&algorithm={a}").into()));
     }
@@ -511,21 +518,22 @@ fn uri(r: &mut Rng) -> Vec<u8> {
         params.push((mixed(r, "secret"), secret(r).into_bytes()));
     }
     for _ in 0..r.below(6) {
-        let (k, val) = match r.below(6) {
-            0 => {
+        let (k, val) = match r.below(12) {
+            0 | 6 => {
                 let n = r.below(12) as usize;
                 ("issuer", r.text(n))
             }
-            1 | 2 => ("digits", match r.below(4) {
+            1 | 2 | 7 | 8 => ("digits", match r.below(4) {
                 0 => r.pick(&["+8", "", "256", "-1", "08", "x", "8 "]).to_string(),
                 1 => digits(r).to_string(),
                 _ => r.range(6, 8).to_string(),
             }),
-            3 => ("period", match r.below(4) {
+            3 | 9 => ("period", match r.below(4) {
                 0 => r.pick(&["+60", "", "4294967296", "0060", "x"]).to_string(),
                 _ => period(r).to_string(),
             }),
-            4 => ("algorithm", r.pick(&["SHA1", "SHA256", "SHA512", "sha256", "sHa512", "SHA-256", "SHA-1", "", "SHA3"]).to_string()),
+            4 | 10 => ("algorithm", r.pick(&["SHA1", "SHA256", "SHA512", "sha256", "sHa512", "SHA-256", "SHA-1", "", "SHA3"]).to_string()),
+            5 => ("encoder", r.pick(&["steam", "", " ", "\u{a0}", "x"]).to_string()),
             _ => ("image", "x".into()),
         };
         // Given twice, a link is mostly refused: not too often.
