@@ -99,7 +99,7 @@ fn mac.session.Unlocked.held(u: mac.session.Unlocked, vault: [u8], id: str) -> O
 fn over(mut e: vault.entry.Entry, held: u64) {
     let w = behind.written_over(e.updated_at, e.notes, held)
     e.updated_at = w.updated_at
-    e.notes = w.notes.clone()
+    e.notes = vault.text.own(w.notes)
 }
 
 // ----------------------------------------------------------------- resolve
@@ -623,7 +623,7 @@ fn plan(held: [vault.entry.Entry], wanted: [vault.entry.Entry], copies: std.Map<
             let new = behind.synced_at(w.updated_at, behind.seen_note(w.notes))
             if !(had < new || (had != new && behind.ahead(had, now)) || held[i].username != w.username) { continue }
         }
-        let e = w.clone()
+        let e = w.twin()
         if old is .Some(i) { over(mut e, held[i].updated_at) }
         e.wipe_history()
         writes.push(move e)
@@ -648,7 +648,7 @@ fn plan(held: [vault.entry.Entry], wanted: [vault.entry.Entry], copies: std.Map<
     for i in have {
         let e = held[i]
         if device_of(e.id).is_some() || copies.contains_str(e.id) { continue }
-        writes.push(vault.entry.Entry { id: e.id.clone(), created_at: e.created_at, updated_at: std.num.max(now, plus(e.updated_at, 1)), deleted: true, file: e.file.clone() })
+        writes.push(vault.entry.Entry { id: e.id.clone(), created_at: e.created_at, updated_at: std.num.max(now, plus(e.updated_at, 1)), deleted: true, file: match e.file { .Some(f) => .Some(f.twin()), .None => .None } })
     }
 }
 
@@ -658,10 +658,10 @@ fn plan(held: [vault.entry.Entry], wanted: [vault.entry.Entry], copies: std.Map<
 fn copy_of(w: vault.entry.Entry) -> vault.entry.Entry {
     let e = vault.entry.Entry {
         id: w.id.clone(), host: w.host.clone(), username: w.username.clone(), password: vault.text.own(w.password), notes: vault.text.own(w.notes)
-        login_url: w.login_url.clone(), created_at: w.created_at, passkey: w.passkey.clone(), item: w.item.clone()
+        login_url: w.login_url.clone(), created_at: w.created_at, passkey: w.passkey.clone(), item: match w.item { .Some(i) => .Some(i.twin()), .None => .None }
     }
     // (That the owner has the code is not copied.)
-    if w.totp is .Some(t) { if !mac.wire.is_owner_marker(t) { e.totp = .Some(t.clone()) } }
+    if w.totp is .Some(t) { if !mac.wire.is_owner_marker(t) { e.totp = .Some(t.twin()) } }
     let item = std.mem.replace(mut e.item, .None)
     if move item is .Some(x) {
         let i = move x

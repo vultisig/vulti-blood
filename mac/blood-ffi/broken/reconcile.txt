@@ -29,4 +29,4 @@ unlocked_vault_mirror|mac/reconcile.blood|s/let _ = i.fields.remove("photos")//
 unlocked_vault_mirror|mac/reconcile.blood|s/ || mac.sharing.status_device(id).is_some()//
 unlocked_vault_mirror|mac/reconcile.blood|s/ || device_of(w.id).is_some() { continue }/ { continue }/
 vault_log_to_bytes|mac/reconcile.blood|s/if !mac.wire.is_owner_marker(t) {/if true {/
-vault_log_to_bytes|mac/reconcile.blood|s/deleted: true, file: e.file.clone() })/deleted: true })/
+vault_log_to_bytes|mac/reconcile.blood|s/deleted: true, file: match e.file { .Some(f) => .Some(f.twin()), .None => .None } })/deleted: true })/

@@ -87,7 +87,7 @@ pub fn vb_mac_parse_code_export(data: [u8], mut out: [u8]) -> i32 { put_codes(tr
 
 fn import_totp(t: vault.entry.Totp) -> code_import.Totp {
     code_import.Totp {
-        secret: t.secret.clone(), issuer: t.issuer.clone(), account: t.account.clone(), digits: t.digits, period: t.period
+        secret: vault.text.own(t.secret), issuer: t.issuer.clone(), account: t.account.clone(), digits: t.digits, period: t.period
         algorithm: match t.algorithm { .Sha1 => .Sha1, .Sha256 => .Sha256, .Sha512 => .Sha512 }
         piece: t.piece, alone: t.alone, fixed: t.fixed
     }
@@ -156,14 +156,15 @@ pub fn vb_mac_logins_csv(entries_in: [u8], mut out: [u8]) -> i32 {
     defer mac.wire.wipe_all(mut all)
     let list: Vec<csv.entry.Entry> = Vec.with_capacity(all.len())
     for k in 0..all.len() {
+        // Taken, not copied: `list` is wiped below.
         let e = csv.entry.Entry {
-            host: all[k].host.clone(), username: all[k].username.clone(), password: all[k].password.clone(), notes: all[k].notes.clone()
+            host: all[k].host.clone(), username: all[k].username.clone(), password: std.mem.take(mut all[k].password), notes: std.mem.take(mut all[k].notes)
             deleted: all[k].deleted, file: all[k].file.is_some(), totp: .None, passkey: all[k].passkey.is_some(), item: all[k].item.is_some()
             login_url: all[k].login_url.clone()
         }
         if all[k].totp is .Some(t) {
             e.totp = .Some(csv.entry.Totp {
-                secret: t.secret.clone(), issuer: t.issuer.clone(), account: t.account.clone(), digits: t.digits, period: t.period
+                secret: vault.text.own(t.secret), issuer: t.issuer.clone(), account: t.account.clone(), digits: t.digits, period: t.period
                 algorithm: match t.algorithm { .Sha1 => .Sha1, .Sha256 => .Sha256, .Sha512 => .Sha512 }
                 piece: t.piece, fixed: t.fixed
             })

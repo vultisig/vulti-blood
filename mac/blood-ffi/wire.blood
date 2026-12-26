@@ -27,6 +27,17 @@ pub fn In.text(mut i: In) -> Option<str> {
     try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
 }
 
+/// A secret text, in a block of its own however short it is: one of up to 23 bytes would lie in the value
+/// that has it, and each move of that would leave it behind (blood/merge/entry.blood, "copying").
+pub fn In.secret(mut i: In) -> Option<str> {
+    let t = i.text()?
+    // A longer one has its block already.
+    if t.len() > 23 { return .Some(t) }
+    let own = vault.text.own(t)
+    std.text.zeroize(mut t)
+    .Some(own)
+}
+
 pub fn In.bytes(mut i: In) -> Option<Vec<u8>> {
     let n = i.r.u32_le()?
     .Some(i.r.take(n.to_u64())?.to_vec())
@@ -76,8 +87,8 @@ fn In.entry_into(mut i: In, mut e: vault.entry.Entry) -> Option<()> {
     e.id = i.text()?
     e.host = i.text()?
     e.username = i.text()?
-    e.password = i.text()?
-    e.notes = i.text()?
+    e.password = i.secret()?
+    e.notes = i.secret()?
     e.quick = i.flag()?
     e.created_at = i.u64()?
     e.updated_at = i.u64()?
@@ -88,7 +99,7 @@ fn In.entry_into(mut i: In, mut e: vault.entry.Entry) -> Option<()> {
     e.edit_of = i.optional_text()?
     let past = i.count(12)?
     e.password_history = Vec.with_capacity(past)
-    for _ in 0..past { e.password_history.push(vault.entry.PastPassword { password: i.text()?, replaced_at: i.u64()? }) }
+    for _ in 0..past { e.password_history.push(vault.entry.PastPassword { password: i.secret()?, replaced_at: i.u64()? }) }
     if i.flag()? { e.item = .Some(i.item()?) }
     e.login_url = i.optional_text()?
     if i.flag()? && e.totp.is_none() { e.totp = .Some(owner_marker()) }
@@ -96,7 +107,7 @@ fn In.entry_into(mut i: In, mut e: vault.entry.Entry) -> Option<()> {
     if i.flag()? { e.second_factor = .Some(vault.entry.SecondFactor { method: i.text()?, detail: i.text()? }) }
     e.keeps_password = i.flag()?
     e.changes = i.texts()?
-    e.note_line = i.text()?
+    e.note_line = i.secret()?
     e.label = i.text()?
     e.alt_hosts = i.texts()?
     e.agent_change = i.flag()?
@@ -111,12 +122,12 @@ fn owner_marker() -> vault.entry.Totp {
 fn is_owner_marker(t: vault.entry.Totp) -> bool { t.secret.is_empty() && t.piece == 0 }
 
 pub fn In.file(mut i: In) -> Option<vault.entry.FileRef> {
-    .Some(vault.entry.FileRef { label: i.text()?, name: i.text()?, mime: i.text()?, size: i.u64()?, blob: i.text()?, key: i.text()?, folder: i.text()? })
+    .Some(vault.entry.FileRef { label: i.text()?, name: i.text()?, mime: i.text()?, size: i.u64()?, blob: i.text()?, key: i.secret()?, folder: i.text()? })
 }
 
 pub fn In.totp(mut i: In) -> Option<vault.entry.Totp> {
     .Some(vault.entry.Totp {
-        secret: i.text()?, issuer: i.text()?, account: i.text()?, digits: i.byte()?, period: i.u32()?,
+        secret: i.secret()?, issuer: i.text()?, account: i.text()?, digits: i.byte()?, period: i.u32()?,
         algorithm: match i.byte()? { 0 => .Sha1, 1 => .Sha256, 2 => .Sha512, _ => return .None },
         piece: i.byte()?, alone: i.flag()?, fixed: i.flag()?,
     })
@@ -131,13 +142,13 @@ pub fn In.passkey(mut i: In) -> Option<vault.entry.Passkey> {
 
 /// `impl From<Item> for vulti_core::item::Item`.
 pub fn In.item(mut i: In) -> Option<vault.entry.Item> {
-    let kind = i.text()?
-    let title = i.text()?
+    let kind = i.secret()?
+    let title = i.secret()?
     let n = i.count(8)?
     let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
     for _ in 0..n {
-        let key = i.text()?
-        let value = i.text()?
+        let key = i.secret()?
+        let value = i.secret()?
         if !value.is_empty() { fields.insert(key, value) }
     }
     .Some(vault.entry.Item { kind, title, fields, folder: blob.folder_path(i.text()?) })

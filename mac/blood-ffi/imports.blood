@@ -70,12 +70,12 @@ fn login_of(e: vault.entry.Entry) -> password_import.Login {
     let secret = ""
     if e.totp is .Some(t) {
         let kept = from_secret(t.secret, "", "")
-        secret = if kept is .Some(new) { new.secret.clone() } else { t.secret.clone() }
+        secret = if kept is .Some(new) { vault.text.own(new.secret) } else { vault.text.own(t.secret) }
         let one: Vec<Option<totp.Totp>> = [move kept]
         wipe_totps(mut one)
     }
     password_import.Login {
-        host: e.host.clone(), root: site_of(e.host), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone(), secret
+        host: e.host.clone(), root: site_of(e.host), username: e.username.clone(), password: vault.text.own(e.password), notes: vault.text.own(e.notes), secret
     }
 }
 
@@ -125,7 +125,7 @@ fn new_id() -> Option<str> needs { std.sys.Random } {
 
 fn vault_totp(t: totp.Totp) -> vault.entry.Totp {
     vault.entry.Totp {
-        secret: t.secret.clone(), issuer: t.issuer.clone(), account: t.account.clone(), digits: t.digits, period: t.period
+        secret: vault.text.own(t.secret), issuer: t.issuer.clone(), account: t.account.clone(), digits: t.digits, period: t.period
         algorithm: match t.algorithm { .Sha1 => .Sha1, .Sha256 => .Sha256, .Sha512 => .Sha512 }
         piece: t.piece, alone: t.alone, fixed: t.fixed
     }
@@ -170,7 +170,7 @@ fn planned(rows: Vec<password_import.ImportRow>, existing: Vec<password_import.L
         for line in asked.codes {
             if first.is_none() { first = one_time_code(line, title, rows[r].username) }
             else { secrets.push(.None); continue }
-            secrets.push(match first { .Some(t) => .Some(t.secret.clone()), .None => .None })
+            secrets.push(match first { .Some(t) => .Some(vault.text.own(t.secret)), .None => .None })
         }
         codes.push(move first)
         answers.push(password_import.Answer { root: site_of(asked.site), secrets })
@@ -192,8 +192,8 @@ fn planned(rows: Vec<password_import.ImportRow>, existing: Vec<password_import.L
         e.id = id
         e.host = p.entries[i].host.clone()
         e.username = p.entries[i].username.clone()
-        e.password = p.entries[i].password.clone()
-        e.notes = p.entries[i].notes.clone()
+        e.password = vault.text.own(p.entries[i].password)
+        e.notes = vault.text.own(p.entries[i].notes)
         e.quick = p.entries[i].quick
         e.created_at = now
         e.updated_at = now
@@ -269,9 +269,9 @@ fn row_into(mut i: mac.wire.In, mut r: password_import.ImportRow) -> Option<bool
     r.title = i.text()?
     r.url = i.text()?
     r.username = i.text()?
-    r.password = i.text()?
-    r.notes = i.text()?
-    r.otp = i.text()?
+    r.password = i.secret()?
+    r.notes = i.secret()?
+    r.otp = i.secret()?
     .Some(true)
 }
 

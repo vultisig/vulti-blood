@@ -63,10 +63,10 @@ fn credential_of(frame: [u8]) -> Option<quick.Credential> {
 }
 
 fn credential_into(mut i: mac.wire.In, mut c: quick.Credential) -> Option<()> {
-    c.username = i.text()?
-    c.password = i.text()?
+    c.username = i.secret()?
+    c.password = i.secret()?
     if i.flag()? { c.totp = .Some(i.totp()?) }
-    c.notes = i.text()?
+    c.notes = i.secret()?
     if i.flag()? { c.passkey = .Some(i.passkey()?) }
     c.recent = i.flag()?
     c.home = i.text()?
@@ -366,7 +366,7 @@ pub fn Save.release(move s: Save) {
 fn Save.take(mut s: Save) -> Option<Saved> {
     if s.done { return .None }
     s.done = true
-    let copy = Saved { store: s.what.store, host: s.what.host.clone(), was: s.what.was.clone(), credential: s.what.credential.clone() }
+    let copy = Saved { store: s.what.store, host: s.what.host.clone(), was: s.what.was.clone(), credential: s.what.credential.twin() }
     s.what.credential.wipe()
     .Some(move copy)
 }

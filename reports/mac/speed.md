@@ -2,7 +2,7 @@
 
 **Linux x86-64, one shared cloud machine (Xeon, 2.3 GHz), load under 3, 2026-12-26.** The Mac's own times are in `../handoff/mac/`; it repeats this with `mac/differential/speed.sh <folder of build.sh -o>`.
 
-**The library measured is ahead of main:** `vulti-wip/short-texts-2` (6bd3b0f5) with `step7/short-texts-mac.patch`. It is what main becomes when that branch is merged. Without `step7/picture-speed.patch`.
+**The library measured is a little older than main:** the short-texts branch at 6bd3b0f5 with this library's own part; the ports' copies were made faster after it. Without `step7/picture-speed.patch`.
 
 - **69 of 74 rows: Blood is as fast or faster.** Unlock 0.45 of the Rust's time, unlock with a first reconcile 0.54, a lock 0.20 to 0.30, words typed at 10,000 logins 0.18 to 0.44.
 - **Slower by over 5%: 4 rows.**
