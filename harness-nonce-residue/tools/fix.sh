@@ -14,7 +14,7 @@ for t in before after; do
     for p in release nolto size o2; do
         (cd "$out/$t/fix" && CARGO_TARGET_DIR="$out/target-$t-$p" cargo build --profile $p)
         x=$out/target-$t-$p/$p/nonce-residue-fix
-        ($x; $x outputs) > "$here/results/fix-$t-$p.txt"
+        ($x; $x keys; $x outputs) > "$here/results/fix-$t-$p.txt"
     done
 done
 # On a quiet machine, in turns: .../release/nonce-residue-fix time

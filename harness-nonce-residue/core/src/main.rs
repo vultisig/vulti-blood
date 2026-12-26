@@ -80,8 +80,6 @@ fn retirement(what: &str, op: Do, lock: bool, then: &dyn Fn(&VaultPublic, &Vault
         let group = p384::PublicKey::from_secret_scalar(&p384::NonZeroScalar::generate());
         let k = *p256::NonZeroScalar::generate().as_ref();
         let (vault, session) = VaultPublic::create(&group, &k, &mut rng).unwrap();
-        let key = retire_key(&rng.0.unwrap());
-        assert!(p384::PublicKey::from(key.verifying_key()) == vault.retire_ec, "not the vault's key");
         let mut log = VaultLog::default();
         for e in [login("one", 8), login("two", 9)] {
             log.add(&session.seal_entry(&vault, &e, &mut OsRng).unwrap());
@@ -115,6 +113,8 @@ fn retirement(what: &str, op: Do, lock: bool, then: &dyn Fn(&VaultPublic, &Vault
             None,
             &mut copy,
         );
+        let key = retire_key(&rng.0.unwrap());
+        assert!(p384::PublicKey::from(key.verifying_key()) == vault.retire_ec, "not the vault's key");
         // What it signed, from the log; and that it is this key's signature.
         let v = serde_json::to_value(&log).unwrap();
         let batches = v["batches"].as_object().unwrap();
@@ -156,8 +156,12 @@ fn passkey(what: &str, wipe: Wipe) {
     let mut copy = vec![0u8; AREA];
     let (mut found, mut forms, mut most) = (Found::new(), 0, 0);
     for turn in 0..=TIMES {
-        let p = Passkey::create("x.com", b"user", "jo", "Jo", 5, &mut OsRng).unwrap();
-        let key = p256::ecdsa::SigningKey::from_slice(&p.private_key).unwrap();
+        // Made on another thread, and its key read after the run. Read here before
+        // it, as this did at first, limbs of the scanner's own copy stay in
+        // registers, which the call saves on the stack: 8 bytes of the key that the
+        // core never left (reports/crypto/rust-nonce-residue.md, "Key bytes on arm64").
+        let p = std::thread::spawn(|| Passkey::create("x.com", b"user", "jo", "Jo", 5, &mut OsRng).unwrap()).join().unwrap();
+        let private = p.private_key.clone();
         let (mut p, mut out) = (Some(p), None);
         left_by(
             &mut || {
@@ -172,6 +176,7 @@ fn passkey(what: &str, wipe: Wipe) {
             &mut copy,
         );
         let out = out.unwrap();
+        let key = p256::ecdsa::SigningKey::from_slice(&private).unwrap();
         let mut message = out.authenticator_data.clone();
         message.extend([7; 32]);
         use p256::ecdsa::signature::Signer;

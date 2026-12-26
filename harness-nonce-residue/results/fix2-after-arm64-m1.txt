@@ -1,0 +1,32 @@
+
+vulti-core: Passkey::assert (20 keys, 23 forms looked for, 99052 bytes of stack used)
+    nothing
+
+vulti-core: UnlockedVault::sign_retirement (20 keys, 22 forms looked for, 125524 bytes of stack used)
+    nothing
+
+vulti-core: SoftwareIdentity::sign (20 keys, 23 forms looked for, 98732 bytes of stack used)
+    nothing
+
+vulti-core: Passkey::create (20 keys, 3 forms looked for, 2156 bytes of stack used)
+    key, limbs: bytes 8..24 (16 long), 1260 below the call, 20 of 20
+    key, limbs: bytes 8..32 (24 long), 660 below the call, 20 of 20
+
+vulti-core: Passkey::register (20 keys, 3 forms looked for, 2988 bytes of stack used)
+    key, limbs: bytes 0..16 (16 long), 884 below the call, 20 of 20
+    key, limbs: bytes 8..16 (8 long), 1036 below the call, 20 of 20
+
+vulti-core: partial_unlock (P-384 share) (20 keys, 3 forms looked for, 99212 bytes of stack used)
+    nothing
+
+vulti-core: frost::commit (SSH, Ed25519 share) (20 keys, 6 forms looked for, 7620 bytes of stack used)
+    key share, 52-bit words: bytes 32..40 (8 long), 3537 below the call, 1 of 20
+    key share, limbs: bytes 7..15 (8 long), 3508 below the call, 20 of 20
+    key share, limbs: bytes 15..31 (16 long), 3548 below the call, 19 of 20
+    key share, limbs: bytes 15..32 (17 long), 3548 below the call, 1 of 20
+
+vulti-core: VaultPublic::create (retire key) (20 keys, 3 forms looked for, 117180 bytes of stack used)
+    nothing
+Passkey::assert: 200 seeds, every signature verified; digest of the outputs 4af3f0c3fa74f22bdb6e6d98909dc5b66971f3a18b18d589948bdcff56d760a8
+UnlockedVault::sign_retirement: 200 seeds, every signature verified; digest of the outputs 2d9478429c95a5e21638a61d5fab39f60239004e4a1b66bc0b848717cb0ba6fa
+SoftwareIdentity::sign: 200 seeds, every signature verified; digest of the outputs ad5319b80c3f4ad5558ff3ead6f1bd17e218641729275cf5765d897375830f60
