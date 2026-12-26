@@ -15,7 +15,7 @@ unlocked_vault_reconcile|mac/reconcile.blood|s/^    r.deleted.for_each .*//
 unlocked_vault_reconcile|mac/reconcile.blood|s/ || p.len() != 2 / /
 unlocked_vault_reconcile|mac/reconcile.blood|s/.Uses { id } => {$/.Uses { id } => { if id == 1 { continue }/
 unlocked_vault_reconcile|mac/reconcile.blood|s/put_flag(mut b, p.retire)/put_flag(mut b, p.keeps_password)/
-unlocked_vault_reconcile|mac/reconcile.blood|s/|mut u| u.lists.hold(key, mut rows))/|mut u| { let _ = u.lists.hold(key, mut mac.list.Rows.none()); u.lists.hold(key, mut rows) })/
+unlocked_vault_reconcile|mac/reconcile.blood|s/rest.push_u64_le(u.lists.hold(key, mut rows))/let nothing = mac.list.Rows.none(); let _ = u.lists.hold(key, mut nothing); rest.push_u64_le(u.lists.hold(key, mut rows))/
 unlocked_vault_reconcile|mac/reconcile.blood|s/kinds\[i\] == .Shared { shared = mac.sharing.state_of(r.entries\[i\], statuses)/kinds[i] == .Shared { shared = mac.sharing.state_of(r.entries[i], [])/
 unlocked_vault_reconcile|mac/reconcile.blood|s/actlog.activity.events_of(r.entries)/actlog.activity.events_of([])/
 unlocked_vault_reconcile|mac/reconcile.blood|s/        if to != i {/        if false {/

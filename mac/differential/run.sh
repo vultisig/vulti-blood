@@ -10,7 +10,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); ffi=$root/mac/blood-ffi
 scale=${1:-1}; [ $# -eq 0 ] || shift
-[ $# -gt 0 ] || set -- $(cd "$ffi/broken" && ls *.txt | sed 's/\.txt$//')
+[ $# -gt 0 ] || set -- $(cd "$ffi/broken" && ls *.txt | sed 's/\.txt$//' | grep -v '^threads$')
 t=$root/target/mac-diff jobs=${JOBS:-4}
 # All of it on a copy: what is edited while this runs is not in it.
 rm -rf "${t:?}/copy"; mkdir -p "$t/copy"

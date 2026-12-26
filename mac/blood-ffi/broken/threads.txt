@@ -1,0 +1,10 @@
+# As slice.txt, but for threads.c: which of its three parts must go wrong, the file, the edit (sed).
+# What an answer said before: a number that no list has.
+reconcile|mac/reconcile.blood|s/rest.push_u64_le(u.lists.hold(key, mut rows))/rest.push_u64_le(0)/
+# A save is used up when the store is another thread's.
+quick|mac/quick_calls.blood|/match e {/,/failed(x, a, mut out)/s/        .None => mac.held.CLOSED,/        .None => { let _ = std.hot.try_with_box_mut<Save, bool>(h, |mut w| { w.done = true; true }); mac.held.CLOSED },/
+# The memo is not waited for at the end of a rebuild: it is told nothing.
+quick|mac/quick_calls.blood|s/let _ = mac.held.lend<Memo, bool>(w.memo/let _ = std.hot.try_with_box_mut<Memo, bool>(w.memo/
+# A step of the handshake is not waited for when its work is done.
+pairing|mac/pairing_calls.blood|s/let kept = mac.held.lend<Finishing/let kept = std.hot.try_with_box_mut<Finishing/
+pairing|mac/pairing_calls.blood|s/let kept = mac.held.lend<Answering/let kept = std.hot.try_with_box_mut<Answering/

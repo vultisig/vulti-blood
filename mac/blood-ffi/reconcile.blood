@@ -202,13 +202,18 @@ pub fn vb_mac_unlocked_vault_reconcile(h: u64, vault: u64, log: u64, now: u64, m
 fn reconcile_(h: u64, vault: u64, log: u64, now: u64, mut out: [u8]) -> i32 needs { sync.Merging, vault.sites.Psl, key_shares.Vc } {
     let k = key_of(vault)
     let .Some(key) = move k else { return mac.held.CLOSED }
-    let asks = std.hot.try_with_box_mut<mac.session.Unlocked, Option<u64>>(h, |mut u| std.hot.try_with_box<sync.VaultLog, u64>(log, |l| room_for(mut u.session, l)))
-    let .Some(.Some(room)) = asks else { return mac.held.CLOSED }
-    if out.len() < room { return TOO_SMALL }
-    let got: Result<sync.Reconciled, sync.Error> = .Err(.NoSuchRecord)
-    let there = std.hot.try_with_box_mut<mac.session.Unlocked, bool>(h, |mut u| {
-        std.hot.try_with_box<vault.VaultPublic, bool>(vault, |v| {
+    // One lending of the session for all of it: the room is that of the log which is reconciled, and
+    // the list's number is made while the session is still ours. A caller told CLOSED may ask again.
+    // `.None`: an object that is not there or not ours now. The inner one: too little room.
+    let said = std.hot.try_with_box_mut<mac.session.Unlocked, Option<Option<Result<std.bytes.Bytes, sync.Error>>>>(h, |mut u| {
+        let small = false
+        let got: Result<sync.Reconciled, sync.Error> = .Err(.NoSuchRecord)
+        let there = std.hot.try_with_box<vault.VaultPublic, bool>(vault, |v| {
             std.hot.try_with_box_mut<sync.VaultLog, bool>(log, |mut l| {
+                if out.len() < room_for(mut u.session, l) {
+                    small = true
+                    return true
+                }
                 got = try sync.reconcile_merging(mut u.session, v, mut l, now)
                 // What the session remembers of it, for the calls about activity and for `seal_entry`.
                 if got is .Ok(r) {
@@ -218,14 +223,26 @@ fn reconcile_(h: u64, vault: u64, log: u64, now: u64, mut out: [u8]) -> i32 need
                 true
             }) ?? false
         }) ?? false
-    })
-    if !(there ?? false) { return mac.held.CLOSED }
-    match move got {
-        .Err(e) => mac.log.failed(e, mut out),
-        .Ok(x) => {
-            let r = move x
-            defer r.wipe()
-            contents(h, key, mut r, now, mut out)
+        if !there { return .None }
+        if small { return .Some(.None) }
+        match move got {
+            .Err(e) => .Some(.Some(.Err(e))),
+            .Ok(x) => {
+                let r = move x
+                defer r.wipe()
+                .Some(.Some(.Ok(contents(mut u, key, mut r, now))))
+            },
+        }
+    }) ?? .None
+    match move said {
+        .None => mac.held.CLOSED,
+        .Some(.None) => TOO_SMALL,
+        .Some(.Some(.Err(e))) => mac.log.failed(e, mut out),
+        .Some(.Some(.Ok(x))) => {
+            let b = move x
+            defer b.zeroize()
+            // Past `room_for` only with what no session writes (reports/mac/step6/log.md).
+            mac.wire.put(b, mut out)
         },
     }
 }
@@ -277,9 +294,9 @@ fn kinds_of(entries: [vault.entry.Entry]) -> Vec<Kind> {
 }
 
 /// The end of `UnlockedVault::reconcile`: the app's records read and taken out,
-/// and all of it written.
+/// and all of it written. SECRET: whoever has it wipes it.
 @inline(never)
-fn contents(h: u64, key: [u8], mut r: sync.Reconciled, now: u64, mut out: [u8]) -> i32 {
+fn contents(mut u: mac.session.Unlocked, key: [u8], mut r: sync.Reconciled, now: u64) -> std.bytes.Bytes {
     let kinds = kinds_of(r.entries)
     // All that follows the entries and the saves, none of it secret but names and sites.
     let rest = std.bytes.Bytes.new()
@@ -344,22 +361,21 @@ fn contents(h: u64, key: [u8], mut r: sync.Reconciled, now: u64, mut out: [u8]) 
     for e in events { put_event(mut rest, e) }
     mac.wire.put_texts(mut rest, r.blobs)
     mac.wire.put_texts(mut rest, r.gone_blobs)
-    rest.push_u64_le(list_number(h, key, entries))
+    let rows = mac.list.Rows.of(entries)
+    rest.push_u64_le(u.lists.hold(key, mut rows))
 
     let room = 16 + rest.len()
     for e in entries { room = room + mac.wire.room_of(e) }
     for p in r.pending { room = room + room_of_save(p) }
     // At its full size, so that it leaves no copy by growing.
     let b = std.bytes.Bytes.with_capacity(room)
-    defer b.zeroize()
     b.push_byte(OK)
     b.push_u32_le(n.to_u32())
     for e in entries { mac.wire.put_entry(mut b, e) }
     b.push_u32_le(r.pending.len().to_u32())
     for p in r.pending { put_save(mut b, p) }
     b.push_bytes(rest)
-    // Past `room_for` only with what no session writes (reports/mac/step6/log.md).
-    mac.wire.put(b, mut out)
+    b
 }
 
 /// The entries that are entries first, in their order; what else there was is
@@ -376,14 +392,6 @@ fn keep_entries(mut all: Vec<vault.entry.Entry>, kinds: [Kind]) -> u64 {
         to = to + 1
     }
     to
-}
-
-/// `Lists::hold`: the number of what the list reads of these entries (list.blood).
-fn list_number(h: u64, key: [u8], entries: [vault.entry.Entry]) -> u64 {
-    let rows = mac.list.Rows.of(entries)
-    let n = std.hot.try_with_box_mut<mac.session.Unlocked, u64>(h, |mut u| u.lists.hold(key, mut rows))
-    if n.is_none() { rows.wipe() }
-    n ?? 0
 }
 
 // --------------------------------------------------------- the app's records

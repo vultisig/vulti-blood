@@ -308,7 +308,7 @@ pub fn Lists.hold(mut l: Lists, vault: [u8], mut list: Rows) -> u64 {
     let n = l.states[of].numbers.len()
     if n > 0 {
         let last = l.states[of].numbers[n - 1]
-        if lend<Listed, bool>(last, |mut had| had.rows.same(rows)) ?? false {
+        if mac.held.lend<Listed, bool>(last, |mut had| had.rows.same(rows)) ?? false {
             rows.wipe()
             return last
         }
@@ -328,15 +328,15 @@ pub fn Lists.release(move l: Lists) {
     let Lists { states, made } = move l
     for s in states { for n in s.numbers { let_go(n, false) } }
     if made == 0 { return }
-    let all: Vec<u64> = lend<Made, Vec<u64>>(made, |mut m| std.mem.replace(mut m.indexes, [])) ?? []
+    let all: Vec<u64> = mac.held.lend<Made, Vec<u64>>(made, |mut m| std.mem.replace(mut m.indexes, [])) ?? []
     // From here on an index sees by itself that the session is over (`question`).
-    while !mac.held.end<Made>(made, |move m| m.release()) && settled<Made>(made) {}
+    while !mac.held.end<Made>(made, |move m| m.release()) && mac.held.settled<Made>(made) {}
     for h in all { empty(h) }
 }
 
 /// The session (`index` false) or an index has no more use for the list `h`.
 fn let_go(h: u64, index: bool) {
-    let last = lend<Listed, bool>(h, |mut l| {
+    let last = mac.held.lend<Listed, bool>(h, |mut l| {
         if index { l.indexes -= 1 } else { l.kept = false }
         !l.kept && l.indexes == 0
     }) ?? false
@@ -348,50 +348,6 @@ fn number<T: std.Portable + std.Storable + ?Discard>(move v: T, wipe: |move T|) 
     match std.hot.try_box_new_shared<T>(move v) {
         .Ok(h) => h,
         .Err(back) => { wipe(move back); 0 },
-    }
-}
-
-/// How long to wait for an object another thread has, in nanoseconds. A `Listed` or a `Made` is
-/// never lent for longer than its rows take to copy, an index for one question. One that a trap lost
-/// is never given back: each call on it waits this long and says `CLOSED`.
-const PATIENCE: u64 = 500000000
-
-/// Whether the object is there, once no other thread has it.
-fn settled<T: std.Portable + std.Storable + ?Discard>(h: u64) -> bool {
-    let from = std.perf.now_ns()
-    loop {
-        match std.hot.try_box_lease<T>(h, std.hot.box_key<T>()) {
-            .Claimed { value } => {
-                let (lease, v) = move value
-                std.hot.box_restore(move lease, move v)
-                return true
-            },
-            .Invalid => return false,
-            .Busy => if std.perf.now_ns() - from > PATIENCE { return false },
-        }
-    }
-}
-
-/// Whether the object is there, another thread's now or not.
-fn there<T: std.Portable + std.Storable + ?Discard>(h: u64) -> bool {
-    match std.hot.try_box_lease<T>(h, std.hot.box_key<T>()) {
-        .Claimed { value } => {
-            let (lease, v) = move value
-            std.hot.box_restore(move lease, move v)
-            true
-        },
-        .Invalid => false,
-        .Busy => true,
-    }
-}
-
-/// What `body` makes of an object that another thread may have: it waits its turn. Swift's lock is one for each
-/// object, and the end of a session, or a new index of it, reaches for indexes that it has no lock of.
-fn lend<T: std.Portable + std.Storable + ?Discard, R>(h: u64, body: |mut T| -> R) -> Option<R> {
-    loop {
-        let got = std.hot.try_with_box_mut<T, R>(h, body)
-        if got.is_some() { return got }
-        if !settled<T>(h) { return .None }
     }
 }
 
@@ -1180,7 +1136,7 @@ pub fn EntryIndex.release(move x: EntryIndex) {
 
 /// Ends the index `h` (`mac.objects.ended`), once no other thread has it.
 pub fn end_index(h: u64) -> bool {
-    while !mac.held.end<EntryIndex>(h, |move x| x.release()) { if !settled<EntryIndex>(h) { return false } }
+    while !mac.held.end<EntryIndex>(h, |move x| x.release()) { if !mac.held.settled<EntryIndex>(h) { return false } }
     true
 }
 
@@ -1203,20 +1159,20 @@ fn empty(h: u64) {
 /// back before it looks at `Made`, so one of the two sees the other.
 fn question(h: u64, body: |mut Index|) -> bool {
     let made: u64 = 0
-    let got = lend<EntryIndex, bool>(h, |mut x| {
+    let got = mac.held.lend<EntryIndex, bool>(h, |mut x| {
         made = x.made
         body(mut x.index)
         true
     })
     if got.is_none() { return false }
-    if made != 0 && !there<Made>(made) { empty(h) }
+    if made != 0 && !mac.held.there<Made>(made) { empty(h) }
     true
 }
 
 /// The rows of `only`; `.None` with 0. The outer `.None`: a number that is no `Pick`.
 fn picked(only: u64) -> Option<Option<Vec<bool>>> {
     if only == 0 { return .Some(.None) }
-    let got = lend<Pick, Vec<bool>>(only, |mut p| p.on.clone())?
+    let got = mac.held.lend<Pick, Vec<bool>>(only, |mut p| p.on.clone())?
     .Some(.Some(move got))
 }
 
@@ -1362,22 +1318,26 @@ pub fn vb_mac_entry_index(list: u64, words: [u8], mut out: [u8]) -> i32 {
 fn index_of_list(list: u64, w: [Word], mut out: [u8]) -> i32 {
     let made: u64 = 0
     // Copied, so that it is lent for no longer than that.
-    let got = lend<Listed, Rows>(list, |mut l| {
+    let got = mac.held.lend<Listed, Rows>(list, |mut l| {
         l.indexes += 1
         made = l.made
         l.rows.duplicate()
     })
-    let .Some(rows) = move got else { return NONE }
+    // NONE for a list that is gone; one that is still another thread's is not.
+    let .Some(rows) = move got else { return if mac.held.there<Listed>(list) { mac.held.CLOSED } else { NONE } }
     let h = number<EntryIndex>(move EntryIndex { index: Index.of(move rows, w), of: list, made }, |move x| x.release())
     if h == 0 { return mac.held.CLOSED }
-    let noted = lend<Made, bool>(made, |mut m| {
+    let noted = mac.held.lend<Made, bool>(made, |mut m| {
         // Those that are gone are forgotten.
-        m.indexes.retain(|i| there<EntryIndex>(i))
+        m.indexes.retain(|i| mac.held.there<EntryIndex>(i))
         m.indexes.push(h)
         true
     })
     // The session ended meanwhile.
-    if noted.is_none() { let _ = end_index(h); return NONE }
+    if noted.is_none() {
+        let _ = end_index(h)
+        return if mac.held.there<Made>(made) { mac.held.CLOSED } else { NONE }
+    }
     out[0] = 0
     std.bytes.store_u64_le_slice(mut out, 1, h)
     mac.held.MADE.to_i32()

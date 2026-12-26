@@ -47,3 +47,53 @@ pub fn end<T: std.Portable + std.Storable + ?Discard>(h: u64, wipe: |move T|) ->
         .Busy => false,
     }
 }
+
+// ------------------------------------------------ an object lent a second time
+//
+// A call that has done its work, or used something up, must not find then that another
+// thread has an object it still needs: CLOSED would say that nothing was done. It takes all
+// it needs in one lending, or waits here for the later one.
+
+/// How long to wait for an object another thread has, in nanoseconds. A `Listed` or a `Made` is
+/// never lent for longer than its rows take to copy, an index for one question. One that a trap lost
+/// is never given back: each call on it waits this long and says `CLOSED`.
+const PATIENCE: u64 = 500000000
+
+/// Whether the object is there, once no other thread has it.
+pub fn settled<T: std.Portable + std.Storable + ?Discard>(h: u64) -> bool {
+    let from = std.perf.now_ns()
+    loop {
+        match std.hot.try_box_lease<T>(h, std.hot.box_key<T>()) {
+            .Claimed { value } => {
+                let (lease, v) = move value
+                std.hot.box_restore(move lease, move v)
+                return true
+            },
+            .Invalid => return false,
+            .Busy => if std.perf.now_ns() - from > PATIENCE { return false },
+        }
+    }
+}
+
+/// Whether the object is there, another thread's now or not.
+pub fn there<T: std.Portable + std.Storable + ?Discard>(h: u64) -> bool {
+    match std.hot.try_box_lease<T>(h, std.hot.box_key<T>()) {
+        .Claimed { value } => {
+            let (lease, v) = move value
+            std.hot.box_restore(move lease, move v)
+            true
+        },
+        .Invalid => false,
+        .Busy => true,
+    }
+}
+
+/// What `body` makes of an object that another thread may have: it waits its turn. Swift's lock is one for each
+/// object, and the end of a session, or a new index of it, reaches for indexes that it has no lock of.
+pub fn lend<T: std.Portable + std.Storable + ?Discard, R>(h: u64, body: |mut T| -> R) -> Option<R> {
+    loop {
+        let got = std.hot.try_with_box_mut<T, R>(h, body)
+        if got.is_some() { return got }
+        if !settled<T>(h) { return .None }
+    }
+}

@@ -825,8 +825,8 @@ fn finish_sign_(h: u64, seed: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc 
     let to_sign = message_of(move said)
     if refusal is .Some(e) { return failed(e, mut out) }
     if session == 0 { return mac.held.CLOSED }
-    let kept = std.hot.try_with_box_mut<Finishing, bool>(h, |mut f| {
-        f.message = move message
+    let kept = mac.held.lend<Finishing, bool>(h, |mut f| {
+        f.message = std.mem.replace(mut message, [])
         f.session = session
         true
     })
@@ -966,8 +966,8 @@ fn responder_sign_(h: u64, key: [u8], seed: [u8], mut out: [u8]) -> i32 needs { 
     let to_sign = message_of(move said)
     if refusal is .Some(e) { return failed(e, mut out) }
     if once == 0 { return mac.held.CLOSED }
-    let kept = std.hot.try_with_box_mut<Answering, bool>(h, |mut a| {
-        a.message = move message
+    let kept = mac.held.lend<Answering, bool>(h, |mut a| {
+        a.message = std.mem.replace(mut message, [])
         a.once = once
         true
     })

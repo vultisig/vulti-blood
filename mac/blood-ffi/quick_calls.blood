@@ -446,32 +446,30 @@ fn save_finish_(h: u64, answers: [u8], mut out: [u8]) -> i32 needs { key_shares.
     let .Some(a) = mac.slots.Answers.read(answers) else { return NONE }
     defer a.wipe()
     if out.len() < a.room() { return TOO_SMALL }
-    let taken = std.hot.try_with_box_mut<Save, (u64, Option<Saved>)>(h, |mut s| (s.points.len() / POINT, s.take()))
-    let .Some((asked, body)) = move taken else { return mac.held.CLOSED }
-    let .Some(it) = move body else { return NONE }
-    let Saved { store, host, was, credential } = move it
+    let .Some((asked, store, done)) = std.hot.try_with_box<Save, (u64, u64, bool)>(h, |s| (s.points.len() / POINT, s.what.store, s.done)) else { return mac.held.CLOSED }
+    if done { return NONE }
     // A nonce for each slot that is written, which is one for each answer.
     let nonces: [u8; 48] = [0; 48]
     let n = 24 * std.num.min(std.num.min(asked, a.good.len() / 32), 2)
     let drawn = try { key_shares.fill_bytes(mut nonces[0..n])?; true } catch { _ => false }
-    let mine: Option<quick.Credential> = .Some(move credential)
     let e: Option<Option<quick.Error>> = .None
+    let used = false
     if drawn {
         let state = mac.slots.first_turn()
+        // The store first: what is saved is taken only when it can be put there.
         e = provide { mac.slots.Told(a.good, state), List } {
-            std.hot.try_with_box_mut<quick.Store, Option<quick.Error>>(store, |mut s| {
+            std.hot.try_with_box_mut<quick.Store, Option<Option<quick.Error>>>(store, |mut s| {
+                let taken = std.hot.try_with_box_mut<Save, Option<Saved>>(h, |mut w| w.take())
+                let .Some(body) = move taken else { return .None }
+                let .Some(it) = move body else { used = true; return .None }
+                let Saved { host, was, credential, .. } = move it
                 let rng = quick.Rng.of(nonces[0..n])
-                let c = std.mem.replace(mut mine, .None) ?? quick.Credential {}
-                try { put_in(mut s, host, was, move c, mut rng)?; .None } catch { e => .Some(e) }
-            })
+                .Some(try { put_in(mut s, host, was, move credential, mut rng)?; .None } catch { e => .Some(e) })
+            }) ?? .None
         }
         mac.slots.last_turn(move state)
     }
-    // Still there when the store was not.
-    if move mine is .Some(left) {
-        let left = move left
-        left.wipe()
-    }
+    if used { return NONE }
     if !drawn { return NONE }
     match e {
         .None => mac.held.CLOSED,
@@ -844,6 +842,9 @@ fn rebuild_finish_(h: u64, answers: [u8], mut out: [u8]) -> i32 needs { key_shar
     let .Some(a) = mac.slots.Answers.read(answers) else { return NONE }
     defer a.wipe()
     if out.len() < a.room() { return TOO_SMALL }
+    // The memo is looked at before anything is used up, and waited for at the end.
+    let .Some(memo) = std.hot.try_with_box<Rebuild, u64>(h, |r| if r.body is .Some(w) { w.memo } else { 0 }) else { return mac.held.CLOSED }
+    if memo != 0 && mac.held.lend<Memo, bool>(memo, |mut _m| true).is_none() { return mac.held.CLOSED }
     let taken = std.hot.try_with_box_mut<Rebuild, (Vec<u8>, Option<Wanted>)>(h, |mut r| (r.ask.clone(), std.mem.replace(mut r.body, .None)))
     let .Some((ask, body)) = move taken else { return mac.held.CLOSED }
     let .Some(it) = move body else { return NONE }
@@ -863,7 +864,8 @@ fn rebuild_finish_(h: u64, answers: [u8], mut out: [u8]) -> i32 needs { key_shar
         store = made_of(mut w)
         if store.is_none() { return NONE }
     }
-    if w.memo != 0 && std.hot.try_with_box_mut<Memo, bool>(w.memo, |mut m| { remember(mut m, w, ask, a.good, got, missing); true }).is_none() { return mac.held.CLOSED }
+    // One that was ended meanwhile remembers nothing; the store is as good.
+    if w.memo != 0 { let _ = mac.held.lend<Memo, bool>(w.memo, |mut m| { remember(mut m, w, ask, a.good, got, missing); true }) }
     match move store { .Some(s) => hold_store(move s, mut out), .None => a.ended(mut out) }
 }
 
