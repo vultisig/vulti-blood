@@ -42,6 +42,9 @@ layer Notices.One(ok: bool): ui_shell.reminder.Notices {
     fn ask() -> bool { ok }
 }
 /// Quick Look is shown for a path, the camera is allowed for `ok` and there for `camera`; `log` has what was asked.
+layer Web.One(ok: bool): ui_shell.fetch.Web {
+    fn get(r: ui_shell.fetch.Request, gone: Option<ui_shell.wait.Semaphore>) -> Option<Vec<u8>> { if ok && gone is .Some(_) { .Some(std.bytes.of_str(r.url)) } else { .None } }
+}
 layer Person.Nobody(ok: bool, camera: bool, log: u64): Person {
     fn look(path: str, gone: ui_shell.wait.Semaphore) -> bool { std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("look $path") }; ok }
     fn camera_allowed() -> bool { ok }
@@ -59,7 +62,7 @@ fn word(a: Answer) -> str {
     }
 }
 fn said(path: str, ok: bool, log: u64, move job: Job) -> str needs { std.os.Libc, std.sys.Fs } {
-    provide { Person.Nobody(ok, path != "none", log), Panels.One(path.clone()), Files.One(ok, log), Images.One(ok), List.One(ok), Elsewhere.One(if ok { Option.Some(true) } else { Option.None }), Notices.One(ok) } { word(done(move job, ui_shell.wait.no_signal())) }
+    provide { Person.Nobody(ok, path != "none", log), Panels.One(path.clone()), Files.One(ok, log), Images.One(ok), List.One(ok), Elsewhere.One(if ok { Option.Some(true) } else { Option.None }), Notices.One(ok), Web.One(ok) } { word(done(move job, ui_shell.wait.no_signal())) }
 }
 fn a_list() -> Job { .List { passkeys: [], logins: [] } }
 
@@ -114,4 +117,12 @@ test "Quick Look, the camera, and the key's picture as a file" { provide { std.o
     std.hot.with_box<Vec<str>, ()>(log) { l => assert l == ["look /tmp/a.pdf", "look /tmp/b.pdf", "camera", "camera", "stop"] }
     assert said("", true, log, .Png { pixels: some_pixels(1) }) == "bytes 20" && said("", true, log, .Png { pixels: some_pixels(0) }) == "no"
     assert said("", true, log, .Jpeg { pixels: some_pixels(1) }) == "bytes 4" && said("", true, log, .Jpeg { pixels: some_pixels(0) }) == "no"
+} }
+
+test "a page, and the breach check's" { provide { std.os.Libc, std.sys.SystemFs } {
+    let log = std.hot.box_new<Vec<str>>([])
+    assert said("", true, log, .Fetch { url: "https://a.b", accept: "", most: 99 }) == "bytes 11" && said("", false, log, .Fetch { url: "https://a.b", accept: "", most: 99 }) == "failed"
+    assert said("", true, log, .Fetch { url: "http://a.bc", accept: "", most: 99 }) == "failed"
+    assert said("", true, log, .BreachRange { prefix: "21BD1" }) == "bytes 42" && said("", false, log, .BreachRange { prefix: "21BD1" }) == "failed"
+    assert said("", true, log, .BreachRange { prefix: "21BD12" }) == "failed"
 } }

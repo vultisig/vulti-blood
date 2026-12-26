@@ -324,13 +324,14 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.os.Libc 
                 "files" => files(std.sys.Env.var("TMPDIR") ?? "/tmp")?
                 "picture" => picture(a, b)?
                 "page" => page(a)?
+                "fetch" => fetch()
                 "words" => words()
                 "others" => others(a)
                 "notice" => heard()?
                 "remind" => remind()
                 "listing" => listing()
                 "windows" => windows(a, b)
-                _ => { std.sys.Stdio.eprintln("one of: names, keychain [GROUP], keychain-put, keychain-get, keychain-clean, app [ID], group GROUP, settings, peer-serve SOCKET PROGRAM ID, peer-call SOCKET, door SOCKET PROGRAM ID, extension, cosigner, touch, enclave, enclave-touch, enclave-kept [GROUP], enclave-grant [GROUP], cryptokit BLOB PUBLIC, qr PICTURE TEXT, camera, login [change], lock, account-door SOCKET, apple, jobs, files, picture FILE WORD, page PDF, words, others [site | camera | autofill | safari | reveal | page], notice, remind, listing, windows WHICH [FILE]"); return 2 }
+                _ => { std.sys.Stdio.eprintln("one of: names, keychain [GROUP], keychain-put, keychain-get, keychain-clean, app [ID], group GROUP, settings, peer-serve SOCKET PROGRAM ID, peer-call SOCKET, door SOCKET PROGRAM ID, extension, cosigner, touch, enclave, enclave-touch, enclave-kept [GROUP], enclave-grant [GROUP], cryptokit BLOB PUBLIC, qr PICTURE TEXT, camera, login [change], lock, account-door SOCKET, apple, jobs, files, picture FILE WORD, page PDF, fetch, words, others [site | camera | autofill | safari | reveal | page], notice, remind, listing, windows WHICH [FILE]"); return 2 }
             }
             0
         } catch {

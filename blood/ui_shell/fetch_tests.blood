@@ -1,0 +1,64 @@
+namespace ui_shell.fetch
+
+/// Notes what was asked, and answers `body`.
+layer Web.Said(log: u64, move body: Option<Vec<u8>>): Web {
+    fn get(r: Request, gone: Option<ui_shell.wait.Semaphore>) -> Option<Vec<u8>> {
+        let line = "${r.url} ${r.most} ${if r.redirects { "follows" } else { "stays" }}"
+        for (n, v) in r.headers { line.push(" $n=$v") }
+        std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push(line.clone()) }
+        body.clone()
+    }
+}
+
+test "only a public https address is asked" {
+    for yes in ["https://vulti.org/help.json", "HTTPS://vulti.org", "https://a.example:8443/x?u=a", "https://a.example?x"] { assert is_public(yes) }
+    for no in ["http://vulti.org/", "file:///etc/passwd", "https://", "https:///x", "https://?x", "https://me:pw@vulti.org/", "https://a b", "vulti.org", "ftp://a", ""] { assert !is_public(no) }
+    let log = std.hot.box_new<Vec<str>>([])
+    provide { Web.Said(log, .Some(b"{}")) } {
+        assert page("https://vulti.org/help.json", "application/json", 10, .None) == .Some(b"{}")
+        assert page("https://vulti.org/x", "", 10, .None) == .Some(b"{}")
+        assert page("http://vulti.org/help.json", "", 10, .None) is .None
+        assert page("https://vulti.org/x", "", 1, .None) is .None
+    }
+    std.hot.with_box<Vec<str>, ()>(log) { l => assert l == ["https://vulti.org/help.json 10 follows Accept=application/json", "https://vulti.org/x 10 follows", "https://vulti.org/x 1 follows"] }
+}
+
+test "five hex digits leave the Mac, padded and to one host" {
+    let log = std.hot.box_new<Vec<str>>([])
+    provide { Web.Said(log, .Some(b"0018A:1")) } {
+        assert breach_range("21BD1", .None) == .Some(b"0018A:1")
+        assert breach_range("21bd1", .None) is .Some(_)
+        for no in ["", "21BD", "21BD12", "21BDG", "21BD/", "5BAA61E4C9B93F3F0682250B6CF8331B7EE68FD8"] { assert breach_range(no, .None) is .None }
+    }
+    std.hot.with_box<Vec<str>, ()>(log) { l =>
+        assert l.len() == 2
+        assert l[0] == "https://api.pwnedpasswords.com/range/21BD1 1048576 stays Add-Padding=true User-Agent=Vulti"
+    }
+    provide { Web.Said(log, .Some([0xFF, 0xFE])) } { assert breach_range("21BD1", .None) is .None }
+}
+
+test "a reply that is read on" {
+    assert acceptable(200, 10, 10) && acceptable(200, -1, 10) && !acceptable(200, 11, 10)
+    for status in [0i64, 204, 206, 301, 304, 404, 500] { assert !acceptable(status, 5, 10) }
+}
+
+test "no more than was asked for is kept, whatever the reply said" {
+    let l = Load { body: [], most: 5, redirects: false, bad: false, whole: false, done: ui_shell.wait.no_signal(), over: ui_shell.wait.no_signal() }
+    assert l.add(b"123") && l.add(b"45") && l.body == b"12345"
+    assert !l.add(b"6") && l.bad && l.body.is_empty()
+    // And nothing after it, though it would fit now.
+    assert !l.add(b"7") && l.body.is_empty()
+}
+
+test "the stand-in's folder" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("web")?
+        defer dir.close_quiet()
+        std.sys.Fs.make_dir_all("${dir.path()}/vulti.org")?
+        std.sys.Fs.write("${dir.path()}/vulti.org/help.json", b"{}")?
+        provide { Web.Folder(dir.path().clone()) } {
+            assert page("https://vulti.org/help.json", "", 2, .None) == .Some(b"{}")
+            assert page("https://vulti.org/help.json", "", 1, .None) is .None && page("https://vulti.org/none", "", 9, .None) is .None
+        }
+    }
+}

@@ -292,6 +292,10 @@ $B picture PHOTO WORD
 
 Yes on every line but the last, "(must be no)". The two sides of "at most 512" must be those of the photo **as you see it**, not lying down.
 
+**The web: `$B fetch`.** The only probe that uses the network: vulti.org, github.com, self-signed.badssl.com, and Have I Been Pwned with five digits of
+nobody's password. Yes, but no on the four "(must be no)" lines. Then once with the network off: no on every line but the last, and it ends. A yes for the untrusted
+certificate or for "without https" is serious: report it first. Run it from the bundle too (`"$A" fetch`): there macOS's own rule against http applies as well.
+
 **A PDF:** `$B page FILE.pdf` says the first page's size, its longer side 560 or 1120, and that something is written on it. One with a password: "drawn: no".
 
 **The reminder** (a person; from the bundle: a bare program has none). It asks once whether it may notify; either answer is right:

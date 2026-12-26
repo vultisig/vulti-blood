@@ -41,6 +41,12 @@ pub enum Job {
     Camera
     /// Ends it, with its view out of the window already: Yes.
     CameraStop { camera: ui_shell.camera.Running }
+    /// A public https page, with `accept` for its Accept header: Bytes, or Failed for anything but a whole 200 reply of at most
+    /// `most` bytes. Nothing is kept on the Mac.
+    Fetch { url: str, accept: str, most: u64 }
+    /// The breach check's reply for the first five hex digits of a password's SHA-1: Bytes or Failed. Not a `Fetch`: it is padded, and
+    /// follows no redirect.
+    BreachRange { prefix: str }
     /// Touch ID or the password: Allowed or No.
     Touch { reason: str }
     /// May the app notify? Yes: macOS has an answer, whichever it is.
@@ -90,7 +96,7 @@ pub service Person {
 }
 
 /// The job itself, on whichever thread. `gone`: nobody wants it any more.
-fn done(move job: Job, gone: ui_shell.wait.Semaphore) -> Answer needs { Person, ui_shell.panel.Panels, ui_shell.kept.Files, ui_shell.picture.Images, ui_shell.listed.List, ui_shell.open.Elsewhere, ui_shell.reminder.Notices, std.sys.Fs, std.os.Libc } {
+fn done(move job: Job, gone: ui_shell.wait.Semaphore) -> Answer needs { Person, ui_shell.panel.Panels, ui_shell.kept.Files, ui_shell.picture.Images, ui_shell.listed.List, ui_shell.open.Elsewhere, ui_shell.reminder.Notices, ui_shell.fetch.Web, std.sys.Fs, std.os.Libc } {
     match move job {
         .Open { ask, most } => match move ui_shell.panel.import(ask, most) {
             .File { path, bytes } => .File { path, bytes: move bytes }
@@ -150,6 +156,8 @@ fn done(move job: Job, gone: ui_shell.wait.Semaphore) -> Answer needs { Person, 
         }
         .Camera => if !Person.camera_allowed() { .No } else { match Person.camera() { .Some(camera) => .Camera { camera }, .None => .Failed } }
         .CameraStop { camera } => { Person.camera_stop(camera); .Yes }
+        .Fetch { url, accept, most } => match move ui_shell.fetch.page(url, accept, most, .Some(gone)) { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .Failed }
+        .BreachRange { prefix } => match move ui_shell.fetch.breach_range(prefix, .Some(gone)) { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .Failed }
         .Touch { reason } => match Person.touch(reason) { .Some(grant) => .Allowed { grant }, .None => .No }
         .AskToNotify => yes(ui_shell.reminder.Notices.ask())
         .SafariOn { extension } => match ui_shell.open.Elsewhere.safari_on(extension) { .Some(on) => yes(on), .None => .Unknown }
@@ -220,7 +228,7 @@ fn given(t: Ticket) -> Answer {
     }
 }
 
-/// Nobody wants the answer any more (the vault locked, the page was left). Quick Look is closed; a panel stays until the person
+/// Nobody wants the answer any more (the vault locked, the page was left). Quick Look is closed and a fetch ended; a panel stays until the person
 /// closes it; what comes is wiped. The ticket is worth nothing afterwards.
 pub fn Ticket.leave(t: Ticket) needs { Entry, ui_shell.wait.Dispatch } {
     t.gone.signal()
@@ -245,8 +253,8 @@ pub fn run(word: u64) {
     provide { std.Unsafe } { provide {
         objc.Runtime, objc.ClassRuntime, objc.BlockSys, objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool, std.sys.SystemFs, std.os.Libc,
         ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.wait.Main, ui_shell.app.Mac, ui_shell.auth.La, ui_shell.camera.Av, ui_shell.show.Kit, ui_shell.panel.Kit, ui_shell.kept.Kit,
-        ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.listed.Kit, ui_shell.open.Kit, ui_shell.reminder.Kit,
-        Person.Live, ui_shell.panel.Panels.Live, ui_shell.kept.Files.Live, ui_shell.picture.Images.Live, ui_shell.listed.List.Live, ui_shell.open.Elsewhere.Live, ui_shell.reminder.Notices.Live,
+        ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.listed.Kit, ui_shell.open.Kit, ui_shell.reminder.Kit, ui_shell.fetch.Kit,
+        Person.Live, ui_shell.panel.Panels.Live, ui_shell.kept.Files.Live, ui_shell.picture.Images.Live, ui_shell.listed.List.Live, ui_shell.open.Elsewhere.Live, ui_shell.reminder.Notices.Live, ui_shell.fetch.Web.Live,
     } {
         let .Some(p) = std.hot.try_box_into_inner<Post>(word) else { return }
         // Taken out while it is done: whoever holds the ticket waits for the signal, and touches nothing before it.

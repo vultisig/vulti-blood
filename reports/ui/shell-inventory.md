@@ -48,7 +48,7 @@ The answers used below:
 | Photo picker, `ShareLink`, Quick Look | `PhotoViews.swift:18`, `EmergencyViews.swift:283, 316, 436, 564`, `RootView.swift:257, 1181, 1212`, `FileViews.swift:154` | objc, **built, new** (`show.blood`) |
 | A photo from an iPhone (Continuity Camera) | `PhotoViews.swift:51-65`, `VultiMacApp.swift:56` | objc, **built, new** (`iphone.blood`): a responder made here behind the window, and macOS's own menu item. The least certain part |
 | A PDF's first page | `FileViews.swift:286-300` | objc (PDFKit), **built, new** (`picture.blood`) |
-| Help, Privacy, Terms | `HelpViews.swift:797-1140` | **no web view:** the Swift draws `https://vulti.org/help.json` itself and keeps the last copy in the caches folder. std (`pkg/http`, `pkg/tls`) and the screens |
+| Help, Privacy, Terms | `HelpViews.swift:797-1140` | **no web view:** the Swift draws `https://vulti.org/help.json` itself and keeps the last copy in the caches folder. `fetch.blood` and the screens |
 
 ## The app as a program
 
@@ -98,7 +98,8 @@ The answers used below:
 | Listening, connecting, Bonjour | `HostServer.swift:37-198`, `AutoSync.swift:30-45, 2522`, `HostLocator.swift:33`, `LockedInbox.swift:1107`, `Connection.swift:50-110` | `blood/net/bonjour` and std's sockets. macOS asks for the local network on behalf of any of them |
 | Has the network changed? | `AppModel.swift:1030-1032, 1076` | not needed: the iPhone's only |
 | Addresses of this Mac | `Tailnet.swift:24` | C (`getifaddrs`) |
-| Help page, breach check, relay map | `HelpViews.swift:864`, `BreachCheck.swift:82-95`, `Tailcat.swift:65-99` | std (`pkg/http`, `pkg/tls`) |
+| Help page, breach check | `HelpViews.swift:864-893`, `BreachCheck.swift:52-105` | objc (`NSURLSession`), **built, new** (`fetch.blood`): macOS's own trust and proxy |
+| Relay map | `Tailcat.swift:65-99` | std (`pkg/http`, `pkg/tls`), or `Fetch` |
 
 ## The caller check, beside the Swift
 
@@ -133,6 +134,8 @@ t.leave()    // nobody wants it any more: what comes is wiped
 | `Png {pixels}`, `Jpeg {pixels}` | `Bytes`, `No`: the key's picture as a file, and for the other devices |
 | `Look {path}` | `Yes` once Quick Look is closed. `leave` closes it (Lock). **Then delete the decrypted copy, in both cases** |
 | `Camera`, `CameraStop {camera}` | `Camera {camera}`, `No` (not allowed: offer `open.camera_settings`); `Yes`. Meanwhile `camera.seen(mut bytes)` in each turn, and `camera.view()` once, on the main thread, for the window |
+| `Fetch {url, accept, most}` | `Bytes`. A public https page: no cookies, cache or credentials; anything but a whole 200 of at most `most` bytes is `Failed`. For `help.json`: `application/json`, 1 999 999 |
+| `BreachRange {prefix}` | `Bytes`, the lines `SUFFIX:COUNT`. **Use this for the breach check, not `Fetch`:** five hex digits only, padded, no redirect. At most four at once, as the Swift |
 | `Photos {most}` | `Photos` (none if closed) |
 | `Touch {reason}` | `Allowed {grant}`, `No`. `grant.claim()` is the check for the key; **end it after the use** |
 | `AskToNotify`, `AutofillSettings`, `SafariOn {extension}` | `Yes`, `No`; `Unknown` for the last |

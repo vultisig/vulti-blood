@@ -1,0 +1,247 @@
+/// A public page of the web, by macOS's own NSURLSession: its trust, its proxy, no other TLS. For two things of the Swift:
+/// `HelpStore.load` (apple/Shared/UI/HelpViews.swift:864-893) and `BreachCheck.get` (apple/Shared/Core/BreachCheck.swift:52-105).
+/// Nothing is kept: no cookies, no cache in memory or on disk, no credentials. By `jobs`: it waits.
+namespace ui_shell.fetch
+
+/// What is asked, once the rules below have let it through.
+pub struct Request { pub url: str, pub headers: Vec<(str, str)>, pub most: u64, pub redirects: bool }
+
+pub service Web {
+    /// The body of a whole reply with status 200, at most `most` bytes long, for the caller to wipe. `gone` ends it.
+    fn get(r: Request, gone: Option<ui_shell.wait.Semaphore>) -> Option<Vec<u8>>
+}
+
+/// Whether `url` may be asked: https, a host, and no name or password in it.
+pub fn is_public(url: str) -> bool {
+    let b = std.bytes.of_str(url)
+    let https = std.bytes.of_str("https://")
+    if !ui_shell.open.is_web(url) || b.len() < https.len() || !(b[4] == 115 || b[4] == 83) { return false }
+    for i in https.len()..b.len() {
+        if b[i] == 64 { return false }
+        if b[i] == 47 || b[i] == 63 || b[i] == 35 { return i > https.len() }
+    }
+    true
+}
+
+/// A public page. `accept`: the Accept header, "" for none. A redirect is followed to another https address only.
+pub fn page(url: str, accept: str, most: u64, gone: Option<ui_shell.wait.Semaphore>) -> Option<Vec<u8>> needs { Web } {
+    if !is_public(url) { return .None }
+    let headers: Vec<(str, str)> = if accept.is_empty() { [] } else { [("Accept", accept.clone())] }
+    whole(Web.get(Request { url: url.clone(), headers, most, redirects: true }, gone), most)
+}
+
+/// `BreachCheck.maxReply`
+const RANGE: u64 = 1_048_576
+
+/// The replies of Have I Been Pwned for the first five hex digits of a password's SHA-1, **which are all that leaves the Mac:
+/// anything longer is refused here**. The reply is padded, so that its length says nothing to who watches the line, and goes to that
+/// one host: no redirect is followed.
+pub fn breach_range(prefix: str, gone: Option<ui_shell.wait.Semaphore>) -> Option<Vec<u8>> needs { Web } {
+    let b = std.bytes.of_str(prefix)
+    if b.len() != 5 { return .None }
+    for c in b { if !((c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102)) { return .None } }
+    let headers: Vec<(str, str)> = [("Add-Padding", "true"), ("User-Agent", "Vulti")]
+    match move whole(Web.get(Request { url: "https://api.pwnedpasswords.com/range/$prefix", headers, most: RANGE, redirects: false }, gone), RANGE) {
+        .Some(body) => if (try std.text.from_utf8_slice(body)) is .Ok(_) { .Some(body) } else { .None }
+        .None => .None
+    }
+}
+
+/// Whoever answered, never more than `most`.
+fn whole(move b: Option<Vec<u8>>, most: u64) -> Option<Vec<u8>> {
+    match move b { .Some(body) => if body.len() <= most { .Some(body) } else { body.zeroize(); .None }, .None => .None }
+}
+
+/// STAND-IN for tests: `https://vulti.org/help.json` is the file `<root>/vulti.org/help.json`. No file: no reply.
+pub layer Web.Folder(move root: str): Web needs { std.sys.Fs } {
+    fn get(r: Request, gone: Option<ui_shell.wait.Semaphore>) -> Option<Vec<u8>> {
+        if !r.url.starts_with("https://") || r.url.contains("..") { return .None }
+        match (try std.sys.Fs.read("$root/${r.url.replace("https://", "")}")) { .Ok(b) => whole(.Some(b), r.most), .Err(_) => .None }
+    }
+}
+
+// --------------------------------------------------------------- the Mac
+
+/// Seconds without a byte, and for the whole reply.
+const QUIET: f64 = 15.0
+const WHOLE: f64 = 60.0
+/// `NSURLRequestReloadIgnoringLocalAndRemoteCacheData`
+const NO_CACHE: u64 = 4
+
+extern service Kit {
+    @objc_class("NSObject") priv fn object_class() -> objc.ObjcClass
+    @objc_class("NSURL") priv fn url_class() -> objc.ObjcClass
+    @objc_class("NSURLSession") priv fn session_class() -> objc.ObjcClass
+    @objc_class("NSURLSessionConfiguration") priv fn ways_class() -> objc.ObjcClass
+    @objc_class("NSMutableURLRequest") priv fn request_class() -> objc.ObjcClass
+    @objc("URLWithString:") priv fn url(c: objc.ObjcClass, s: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("ephemeralSessionConfiguration") priv fn ephemeral(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("setURLCache:") priv fn cache(w: ui_shell.cf.Ref, c: Option<ui_shell.cf.Ref>)
+    @objc("setHTTPCookieStorage:") priv fn cookies(w: ui_shell.cf.Ref, c: Option<ui_shell.cf.Ref>)
+    @objc("setURLCredentialStorage:") priv fn credentials(w: ui_shell.cf.Ref, c: Option<ui_shell.cf.Ref>)
+    @objc("setHTTPShouldSetCookies:") priv fn set_cookies(w: ui_shell.cf.Ref, yes: bool)
+    @objc("setTimeoutIntervalForRequest:") priv fn quiet(w: ui_shell.cf.Ref, s: f64)
+    @objc("setTimeoutIntervalForResource:") priv fn at_most(w: ui_shell.cf.Ref, s: f64)
+    @objc("requestWithURL:cachePolicy:timeoutInterval:") priv fn request(c: objc.ObjcClass, u: ui_shell.cf.Ref, cache: u64, s: f64) -> Option<ui_shell.cf.Ref>
+    @objc("setValue:forHTTPHeaderField:") priv fn header(r: ui_shell.cf.Ref, value: ui_shell.cf.Ref, name: ui_shell.cf.Ref)
+    @objc("sessionWithConfiguration:delegate:delegateQueue:") priv fn session(c: objc.ObjcClass, w: ui_shell.cf.Ref, d: ui_shell.cf.Ref, q: Option<ui_shell.cf.Ref>) -> Option<ui_shell.cf.Ref>
+    @objc("dataTaskWithRequest:") priv fn task(s: ui_shell.cf.Ref, r: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("resume") priv fn begin(t: ui_shell.cf.Ref)
+    @objc("cancel") priv fn cancel(t: ui_shell.cf.Ref)
+    @objc("invalidateAndCancel") priv fn end(s: ui_shell.cf.Ref)
+    @objc("response") priv fn response(t: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("statusCode") priv fn status(r: ui_shell.cf.Ref) -> i64
+    @objc("expectedContentLength") priv fn length(r: ui_shell.cf.Ref) -> i64
+    @objc("URL") priv fn its_url(r: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("absoluteString") priv fn words(u: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @c_symbol("ui_shell_fetch_moved") priv fn moved_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64, u64, u64, u64) -> ()>
+    @c_symbol("ui_shell_fetch_data") priv fn data_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64, u64) -> ()>
+    @c_symbol("ui_shell_fetch_done") priv fn done_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64, u64) -> ()>
+    @c_symbol("ui_shell_fetch_over") priv fn over_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64) -> ()>
+}
+
+/// The answer to macOS's question about a redirect is a block that it gives; this calls it.
+extern service Handler { @indirect priv fn answer(f: u64, block: u64, request: u64) }
+
+/// A reply on its way, in a shared box: macOS's queue adds to it, one call at a time.
+struct Load { body: Vec<u8>, most: u64, redirects: bool, bad: bool, whole: bool, done: ui_shell.wait.Semaphore, over: ui_shell.wait.Semaphore }
+
+/// Whether a reply may be read on: a 200 that does not say it is longer than `most` (-1: it does not say).
+pub fn acceptable(status: i64, length: i64, most: u64) -> bool { status == 200 && (length < 0 || length.to_u64() <= most) }
+
+/// Adds what came; false once it is too much, and then nothing of it is kept.
+fn Load.add(mut l: Load, more: [u8]) -> bool {
+    if l.bad || l.body.len() + more.len() > l.most { l.bad = true; l.body.zeroize(); return false }
+    l.body.push_bytes(more)
+    true
+}
+
+/// A redirect: followed only if the request allows it and the new address is as public as the first.
+@target(os: "macos")
+@c_fn("ui_shell_fetch_moved")
+pub fn hear_moved(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _session: u64, _task: u64, _response: u64, request: u64, handler: u64) {
+    provide { std.Unsafe } { provide { Kit, Handler, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys } {
+        let asked: Option<bool> = std.hot.try_with_box<Load, bool>(ui_shell.show.word_of(this)) { l => l.redirects }
+        let allowed = asked ?? false
+        let to = if ui_shell.cf.at_address(request) is .Some(r) { address(r) } else { "" }
+        if handler == 0 { return }
+        // `struct Block_literal`: isa, two 32-bit words, and then the function.
+        let f = std.ffi.Ptr.from_raw<u64>(handler + 16).read()
+        Handler.answer(f, handler, if allowed && is_public(to) { request } else { 0 })
+    } }
+}
+
+fn address(r: ui_shell.cf.Ref) -> str needs { Kit, ui_shell.cf.Sys } {
+    let .Some(u) = Kit.its_url(r) else { return "" }
+    let .Some(t) = Kit.words(u) else { return "" }
+    ui_shell.cf.text_of(t) ?? ""
+}
+
+fn good(task: ui_shell.cf.Ref, most: u64) -> bool needs { Kit } {
+    match Kit.response(task) { .Some(r) => acceptable(Kit.status(r), Kit.length(r), most), .None => false }
+}
+
+@target(os: "macos")
+@c_fn("ui_shell_fetch_data")
+pub fn hear_data(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _session: u64, task: u64, data: u64) {
+    provide { std.Unsafe } { provide { Kit, objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys } {
+        let box = ui_shell.show.word_of(this)
+        let .Some(t) = ui_shell.cf.at_address(task) else { return }
+        let .Some(d) = ui_shell.cf.at_address(data) else { return }
+        let .Some(l) = std.hot.try_box_take<Load>(box) else { return }
+        let b = std.bytes.Bytes.new()
+        let on = good(t, l.most) && ui_shell.cf.read_data(d, mut b) && l.add(b.view_of())
+        b.zeroize()
+        if !on { l.bad = true }
+        let _ = std.hot.try_box_put<Load>(box, move l)
+        // No further than that.
+        if !on { Kit.cancel(t) }
+    } }
+}
+
+@target(os: "macos")
+@c_fn("ui_shell_fetch_done")
+pub fn hear_done(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _session: u64, task: u64, error: u64) {
+    provide { std.Unsafe } { provide { Kit, objc.Runtime, objc.ClassRuntime, ui_shell.wait.Dispatch } {
+        let box = ui_shell.show.word_of(this)
+        let .Some(l) = std.hot.try_box_take<Load>(box) else { return }
+        if ui_shell.cf.at_address(task) is .Some(t) { l.whole = error == 0 && !l.bad && good(t, l.most) }
+        let done = l.done
+        let _ = std.hot.try_box_put<Load>(box, move l)
+        done.signal()
+    } }
+}
+
+/// The session's last word: nothing calls after it.
+@target(os: "macos")
+@c_fn("ui_shell_fetch_over")
+pub fn hear_over(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _session: u64, _error: u64) {
+    provide { std.Unsafe } { provide { objc.Runtime, objc.ClassRuntime, ui_shell.wait.Dispatch } {
+        if std.hot.try_box_take<Load>(ui_shell.show.word_of(this)) is .Some(l) {
+            let over = l.over
+            let _ = std.hot.try_box_put<Load>(ui_shell.show.word_of(this), move l)
+            over.signal()
+        }
+    } }
+}
+
+pub layer Web.Live: Web needs { Kit, ui_shell.show.Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.ClassRuntime, objc.AutoreleasePool, std.Unsafe } {
+    fn get(r: Request, gone: Option<ui_shell.wait.Semaphore>) -> Option<Vec<u8>> {
+        objc.with_autorelease_pool() { loaded(r, gone) ?? .None }
+    }
+}
+
+fn delegate(box: u64) -> Option<ui_shell.cf.Own> needs { Kit, ui_shell.show.Kit, objc.Runtime, objc.ClassRuntime, std.Unsafe } {
+    let .Some(moved) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64, u64, u64, u64) -> ()>(Kit.moved_fn()) else { return .None }
+    let .Some(data) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64, u64) -> ()>(Kit.data_fn()) else { return .None }
+    let .Some(done) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64, u64) -> ()>(Kit.done_fn()) else { return .None }
+    let .Some(over) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64) -> ()>(Kit.over_fn()) else { return .None }
+    ui_shell.show.helper(Kit.object_class(), "VultiBloodFetch", c"VultiBloodFetch", [
+        (c"URLSession:task:willPerformHTTPRedirection:newRequest:completionHandler:", moved, "v@:@@@@@?"),
+        (c"URLSession:dataTask:didReceiveData:", data, "v@:@@@"),
+        (c"URLSession:task:didCompleteWithError:", done, "v@:@@@"),
+        (c"URLSession:didBecomeInvalidWithError:", over, "v@:@@"),
+    ], box)
+}
+
+fn loaded(r: Request, gone: Option<ui_shell.wait.Semaphore>) -> Option<Vec<u8>> needs { Kit, ui_shell.show.Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.ClassRuntime, std.Unsafe } fails { ui_shell.cf.Refused } {
+    let .Some(ways) = Kit.ephemeral(Kit.ways_class()) else { return .None }
+    Kit.cache(ways, .None)
+    Kit.cookies(ways, .None)
+    Kit.credentials(ways, .None)
+    Kit.set_cookies(ways, false)
+    Kit.quiet(ways, QUIET)
+    Kit.at_most(ways, WHOLE)
+    let at = ui_shell.cf.text(r.url)?
+    defer at.drop()
+    let .Some(u) = Kit.url(Kit.url_class(), at.lend()) else { return .None }
+    let .Some(request) = Kit.request(Kit.request_class(), u, NO_CACHE, QUIET) else { return .None }
+    for (name, value) in r.headers {
+        let n = ui_shell.cf.text(name)?
+        defer n.drop()
+        let v = ui_shell.cf.text(value)?
+        defer v.drop()
+        Kit.header(request, v.lend(), n.lend())
+    }
+    let .Some(done) = ui_shell.wait.Semaphore.new() else { return .None }
+    let .Some(over) = ui_shell.wait.Semaphore.new() else { return .None }
+    // Room for all of it at once, so that it does not grow and leave copies behind.
+    let box = std.hot.box_new_shared<Load>(Load { body: Vec.with_capacity(std.num.min(r.most, 4_194_304)), most: r.most, redirects: r.redirects, bad: false, whole: false, done, over })
+    let .Some(d) = delegate(box) else { let _ = std.hot.try_box_into_inner<Load>(box); return .None }
+    defer d.drop()
+    let .Some(session) = Kit.session(Kit.session_class(), ways, d.lend(), .None) else { let _ = std.hot.try_box_into_inner<Load>(box); return .None }
+    if Kit.task(session, request) is .Some(t) {
+        Kit.begin(t)
+        // It ends by itself: with the reply, an error, or its time. `gone` ends it before.
+        while !done.wait(200) {
+            if gone is .Some(g) { if g.came() { Kit.cancel(t); break } }
+        }
+    }
+    Kit.end(session)
+    // Once it says so nobody else has the box. Without its word the box stays, a small loss, and the answer is none.
+    if !over.wait(10_000) { return .None }
+    let .Some(l) = std.hot.try_box_into_inner<Load>(box) else { return .None }
+    if l.whole { return .Some(l.body) }
+    l.body.zeroize()
+    .None
+}

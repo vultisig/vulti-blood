@@ -118,6 +118,18 @@ one "launchd named as the one that asks" 's/if parent <= 1 { return own }//;s/le
 one "a word beside the name" 's/64u64..96u64/60u64..96u64/'
 file=ui_shell/show.blood
 one "the menu upside down" 's/if from_top { s }/if !from_top { s }/'
+file=ui_shell/fetch.blood
+one "a page asked without https" 's/^    if !is_public(url) { return .None }$//'
+one "a password in an address" 's/^        if b\[i\] == 64 { return false }$//'
+one "http taken for https" 's/ || !(b\[4\] == 115 || b\[4\] == 83)//;s/let https = std.bytes.of_str("https:\/\/")/let https = std.bytes.of_str("http:\/\/")/'
+one "more of the hash than five digits" 's/if b.len() != 5 {/if b.len() < 5 {/'
+one "a prefix that is none" 's/^    for c in b { if !((c >= 48.*$//'
+one "the breach check without its padding" 's/("Add-Padding", "true"), //'
+one "the breach check sent on elsewhere" 's/most: RANGE, redirects: false/most: RANGE, redirects: true/'
+one "another status taken" 's/status == 200 \&\& /status >= 200 \&\& /'
+one "a reply that says it is too long" 's/ || length.to_u64() <= most)/ || true)/'
+one "a reply that is too long and did not say so" 's/ || l.body.len() + more.len() > l.most//'
+one "a stand-in without the limit" 's/if body.len() <= most {/if true {/'
 file=ui_shell/jobs.blood
 one "a file that stayed told as gone" 's/^        .Trash { path } => .*/        .Trash { path } => { let _ = ui_shell.kept.Files.trash(path); Answer.Yes }/'
 one "a write that failed told as done" 's/^            yes(ui_shell.kept.Files.write(bookmark, name, bytes))$/            let _ = ui_shell.kept.Files.write(bookmark, name, bytes); Answer.Yes/'

@@ -84,6 +84,22 @@ fn many_jobs() needs { std.sys.Stdio, std.tasks.Tasks, ui_shell.jobs.Entry, ui_s
     say("none answers twice", !again)
 }
 
+/// **Uses the network:** vulti.org, github.com, and Have I Been Pwned with the five digits of its own documentation.
+fn fetch() needs { std.sys.Stdio, std.tasks.Tasks, ui_shell.jobs.Entry, ui_shell.wait.Dispatch } {
+    let help = "https://vulti.org/help.json"
+    let got = in_a_task(.Fetch { url: help.clone(), accept: "application/json", most: 1_999_999 })
+    std.sys.Stdio.eprintln("the help pages: ${told(got)}")
+    say("they came", got is .Bytes { .. })
+    say("with less room than they need (must be no)", in_a_task(.Fetch { url: help.clone(), accept: "", most: 100 }) is .Bytes { .. })
+    say("a page that is not there (must be no)", in_a_task(.Fetch { url: "https://vulti.org/vulti-blood-probe-none", accept: "", most: 1_000_000 }) is .Bytes { .. })
+    say("without https (must be no)", in_a_task(.Fetch { url: "http://vulti.org/help.json", accept: "", most: 1_999_999 }) is .Bytes { .. })
+    say("a certificate that macOS does not trust (must be no)", in_a_task(.Fetch { url: "https://self-signed.badssl.com/", accept: "", most: 1_000_000 }) is .Bytes { .. })
+    say("a redirect to another https address is followed", in_a_task(.Fetch { url: "https://www.github.com/", accept: "", most: 5_000_000 }) is .Bytes { .. })
+    say("the breach check answers", in_a_task(.BreachRange { prefix: "21BD1" }) is .Bytes { .. })
+    match ui_shell.jobs.start(.Fetch { url: help.clone(), accept: "", most: 1_999_999 }) { .Some(t) => t.leave(), .None => () }
+    say("one that nobody wants is left", true)
+}
+
 /// A folder and files of its own, in a temporary place. **One small file goes to the Trash** and stays there.
 fn files(temp: str) needs { std.sys.Stdio, std.sys.Fs, std.tasks.Tasks, ui_shell.jobs.Entry, ui_shell.wait.Dispatch, ui_shell.kept.Files, std.os.Libc } fails { std.sys.IoError, std.os.Errno } {
     let at = "$temp/vulti-blood-probe-files"
