@@ -106,9 +106,10 @@ actor AgentRotationsBefore {
         /// The vault it was given for (its public key): another vault
         /// unlocked ends it.
         let vault: Data
-        /// The unlock it is working in; a lock pauses it, and the next
-        /// unlock of the same vault takes it on.
-        var session: ObjectIdentifier
+        /// The unlock it is working in (`VaultSession.unlock`); a lock pauses
+        /// it, and the next unlock of the same vault takes it on. Not the
+        /// session's address: the next one can get the same.
+        var session: UInt64
         /// Another number for each access given.
         var number = 0
     }
@@ -208,11 +209,11 @@ actor AgentRotationsBefore {
         for e in entries where picked.contains(e.id) { logins[e.id] = allow(e, after: after.first { $0.id == e.id && !$0.deleted }) }
         // The rotations of the logins picked again go on. The others end, and
         // so do those from before a lock.
-        let sameUnlock = grant?.session == ObjectIdentifier(s)
+        let sameUnlock = grant?.session == s.unlock
         let over = rotations.values.filter { !sameUnlock || !picked.contains($0.entryId) }
         for r in over { rotations[r.id] = nil }
         let g = Grant(logins: logins, until: clock().addingTimeInterval(Double(minutes * 60)),
-                      vault: s.stored.vaultPublicKey, session: ObjectIdentifier(s), number: given + 1)
+                      vault: s.stored.vaultPublicKey, session: s.unlock, number: given + 1)
         given = g.number
         grant = g
         made = []
@@ -508,14 +509,14 @@ actor AgentRotationsBefore {
         // taken the grant on meanwhile (a page's question runs beside a
         // tool), and begun a rotation that is not one of those.
         guard var g = grant else { throw AgentFailure("No access yet: call vulti_request_access first.") }
-        if ObjectIdentifier(s) != g.session {
+        if s.unlock != g.session {
             guard s.stored.vaultPublicKey == g.vault else {
                 await end()
                 throw AgentFailure("Access ended: another vault is open. Ask again.")
             }
             // Unlocked again: rotations begun before the lock end; those
             // that filled a change form stay pending saves for the user.
-            g.session = ObjectIdentifier(s)
+            g.session = s.unlock
             grant = g
             let away = endUnfilled()
             rotations = [:]

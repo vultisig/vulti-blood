@@ -925,6 +925,22 @@ class AgentRotationTest : LoopbackHarness() {
         assertTrue(has(here, "password1") && has(there, "password1"))
     }
 
+    /** Each unlock is told from the last one: what was begun before a lock and no form got is thrown away at the next, every time. */
+    @Test fun eachUnlockEndsTheRotationsFromBeforeIt() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
+        repeat(5) { n ->
+            val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"])
+            tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+            d.lock(); unlockHosted(d, a)
+            assertNull(page(d, "shop.example"), "$n: nothing, and no empty password either")
+            assertEquals("No such rotation.", toolError(d, "vulti_rotation_status", rot))
+            assertEquals(0, d.model.unlockedVault!!.contents.pending.size, "$n")
+        }
+    }
+
     /** Closed three times in a row, the access sheet does not come up again until the user opens the window, or for ten minutes. */
     @Test fun theAccessSheetDoesNotComeUpWithoutEnd() {
         val (d, _, _) = newVault()

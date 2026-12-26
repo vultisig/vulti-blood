@@ -649,6 +649,17 @@ enum AgentTest {
         try d.relock()
         _ = try await old.logins()
         check(await d.waiting().isEmpty, "and the next unlock drops the unfilled one")
+        // Whatever address the next session gets.
+        var left = 0
+        for _ in 0..<20 {
+            _ = try await old.start(loginId: shop.id, style: AgentPasswordStyle())
+            w.session = nil
+            await old.locked()
+            try d.relock()
+            _ = try await old.logins()
+            left += await d.waiting().count
+        }
+        check(left == 0, "each time of 20 (\(left) left)")
     }
 
     /// `"1"` is not 1, and is not nothing either: refused, not run with
