@@ -1,7 +1,9 @@
 blood 0.0.23 (#304e45c1, store vintage #ce5d0f30)
 == libllvm
-own block: 0 copies left off the stack
-cloned: 63 copies left off the stack
+0, a block of its own: 100 records, 0 copies left (before the call, the text itself: 1)
+1, a clone of one: 100 records, 99 copies left (before the call, the text itself: 1)
+2, short, never cloned: 100 records, 99 copies left (before the call, the text itself: 1)
 == clang
-own block: 0 copies left off the stack
-cloned: 63 copies left off the stack
+0, a block of its own: 100 records, 0 copies left (before the call, the text itself: 1)
+1, a clone of one: 100 records, 99 copies left (before the call, the text itself: 1)
+2, short, never cloned: 100 records, 99 copies left (before the call, the text itself: 1)
