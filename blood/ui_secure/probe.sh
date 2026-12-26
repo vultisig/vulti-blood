@@ -76,6 +76,20 @@ check() {
     do_ type x; holds "typing goes on while revealed" 17 17
     do_ delete; do_ cmd 7; do_ scan; want "dots again: still the one copy" 'UTF-8 9, UTF-16 0' "$(last)"
 
+    # The same word in a plain field, for the kerning: the two must look alike.
+    "$out/ax" "$pid" focus:AXTextField >/dev/null; sleep 0.5; do_ cmd a; do_ type AVATARToWaYe
+    do_ tab; do_ cmd a; do_ type AVATARToWaYe; do_ cmd 7
+    "$out/ax" "$pid" "shot:$out/kerning.png" >/dev/null 2>&1 || true
+    do_ cmd 7; do_ cmd a; do_ delete; do_ secret; holds "the test text is back" 16 16
+
+    # One key is taken for each turn of the loop: what a program's fast typing costs.
+    "$out/ax" "$pid" focus:AXTextField >/dev/null; sleep 0.5; do_ flood; sleep 3; echo "     $(last)"; want "300 letters at once arrive, and the Tab behind them" 'flood: 300 letters in' "$(last)"
+    want "all 300 are there" 'x{300}([^x]|$)' "$(tree)"
+
+    # A Tab and the text in one go, as a password manager types them: all in the queue before the first is handled.
+    "$out/ax" "$pid" focus:AXTextField >/dev/null; sleep 0.5; do_ cmd a; do_ delete; do_ burst; holds "typed right behind a Tab" 16 16
+    do_ scan; want "typed right behind a Tab: the one copy" 'UTF-8 9, UTF-16 0' "$(last)"
+
     do_ cmd 2; b=$("$out/look" board $board)
     want "the copy is there, whole" 'board: 16 characters' "$b"
     want "it is concealed, transient and marked" 'ConcealedType.*TransientType.*MARK' "$b"

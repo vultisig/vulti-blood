@@ -1,7 +1,26 @@
 # Secrets on a screen: what the toolkit gives
 
 For the screens sessions. Toolkit: vultisig/blood `vulti/ui-secure`, with a11y merged in. Shown on Linux without a window; not run on a Mac. It replaces the
-stand-in `blood/ui_app/core/typed.blood` and `app.look.secret`.
+stand-in `blood/ui_app/core/typed.blood`.
+
+## What `blood/ui_app` still has to change (at cca3e50d, against today's `vulti/ui-secure`)
+
+It does not compile there: `secret_field` has had a new argument, `reveal`, since `dff512b0`. Tried in a copy with the first four; its 15 `screens_tests` pass.
+
+1. `screens/fields.blood`: the stack `both` with `secret_text` over clear dots goes. In its place one field, which is itself revealed, with kerning, caret and selection:
+   ```blood
+   v.secret_field("in", prompt, cell, t.shown, ui.FieldSpec { style: inner, w: .Fill }) { move change => .Secret { at, change: move change } }
+   ```
+   `inner` keeps the text's color in both states. Its font is the one the Swift field has: the old stand-in used the monospaced one for the password alone.
+2. `state.blood`, `field_id`: `f.child("both").child("in")` becomes `f.child("in")`.
+3. `state.blood`, `App.new`: `s.clip = .Some(s.secrets.text_to_copy(65536))`. An ordinary text leaves out line breaks and refuses more than 1,024 bytes, so a note or an SSH key was
+   copied on one line or not at all. If `clip.set` still says false, say so to the person: `.Copy` now does nothing.
+4. `walk.blood`, `role_name`: `8 | 72 => "AXTextField"`. A secure field's role has a number of its own; `Walk.fields` needs the same if it is to find it without its id.
+5. `core/typed.blood`, `Typed.put`: **it ignores what `cell.set` answers.** False: refused, and the cell is empty or as before. True: line breaks and control characters may be
+   gone. A form that is then saved writes the changed text into the vault. After `set`, compare (`cell.with_bytes(|b| std.bytes.eq(b, x))`); if it differs, clear the cell and keep the text in
+   `b`, with the field drawn as the notes are. That holds for a password too, not only for an item's fields of several lines. A test: a password with a line break, one with a tab and one of
+   1,025 bytes, opened by Edit and saved unchanged, are the same after.
+6. `.Lock` in `on`: add `c.forget_copied()`, and clear `clip` when the vault closes. (`s.secrets.wipe_all()` does it with every other text.)
 
 ## Declare and hold
 
@@ -23,7 +42,8 @@ v.secret_field("pw", tr("Password"), s.pw, s.reveal, ui.FieldSpec { style }, |mo
 .Eye           => s.reveal = !s.reveal
 ```
 
-The field keeps its focus, caret and text when `reveal` changes. Empty, it shows its label as the hint.
+The field keeps its focus, caret and text when `reveal` changes. Empty, it shows its label as the hint. Revealed on a Mac, it is shaped as any text, kerning included;
+on Linux and Windows character by character, without.
 
 | | Swift, dots (`SecureField`) | Swift, revealed (a plain `TextField`) | here, both |
 |---|---|---|---|
@@ -56,7 +76,7 @@ let ok = s.pw.with_bytes(|b: [u8]| core_call(b))   // Option: .None when the sto
 
 - Give the core `[u8]` where it takes that. Where it wants a `str`, make one with a block of its own and wipe it: `let t = std.text.with_capacity(b.len() + 1)`,
   push, call, `std.text.zeroize(mut t)`. Never `std.text.from_utf8_slice(b)` for a password: a short one leaves its bytes wherever it is moved.
-- `set` leaves out line breaks and control characters, as paste does. A note is not for this field.
+- `set` leaves out line breaks and control characters, as paste does, **and says true**. A note is not for this field.
 
 ## Copy
 
@@ -65,12 +85,18 @@ c.copy_secret(s.pw, 60_000u64)      // on `ui.Cmds`: concealed, this Mac only, c
 c.forget_copied()                   // now, if it is still ours
 ```
 
-The text is read after `update` returns: do not wipe it in the same turn. Whether it worked is in `Scene.secret_copy` (`Guarded`, `WhileRunning`, `Refused`).
+For more than one line or 1,024 bytes copy a `secrets.text_to_copy(cap)`: it keeps every byte. The text is read after `update` returns: do not wipe it in the same turn. Whether it worked is in `Scene.secret_copy` (`Guarded`, `WhileRunning`, `Refused`).
 
 ## Lock and end
 
 `s.secrets.wipe_all()` empties every text at once and leaves the handles good: call it on lock, with `reveal = false` and `c.forget_copied()`. `s.secrets.close()` when the
 store is not needed again. Clear a form's texts when it closes: `s.pw.clear()`.
+
+## Moving the focus
+
+Any key may move it, also a letter that fills a field: `c.focus(id)` in the same `update`. The shell takes one key for each turn of the loop and the next one only when the focus is where
+the first put it, so what is typed behind it goes to the new field. Not so for a focus that is moved later, by a timer or when a job lands: letters typed until then belong to the field that has
+it, input method and all. So do not open a password field that way while the person types elsewhere; put it on the screen and give it the focus in the turn of their key or click.
 
 ## Tests
 

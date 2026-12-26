@@ -2,10 +2,12 @@
 # Wrong copies of the toolkit: each has one line changed, and one of its tests must notice.
 #   BLOOD_SRC=<clone of vultisig/blood at vulti/ui-secure, with no changes> broken.sh [name...]
 set -eu
-: "${BLOOD_SRC:?}"; unset BLOOD_STD_STORE
+here=$(cd "$(dirname "$0")" && pwd); : "${BLOOD_SRC:?}"; unset BLOOD_STD_STORE
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+# A cache for each folder would stay on the disk otherwise.
+export BLOOD_CACHE_DIR="${BLOOD_CACHE_DIR:-$work/cache}"
 (cd "$BLOOD_SRC" && git archive HEAD) | tar -xf - -C "$work"
-cd "$work"; git init -q .; git add -A; git -c user.name=x -c user.email=x@example.invalid commit -qm x
+cd "$work"; git init -q .; echo cache > .git/info/exclude; echo log >> .git/info/exclude; git add -A; git -c user.name=x -c user.email=x@example.invalid commit -qm x
 bad=0
 broke() { # name, file, perl expression, test file
     [ -z "$names" ] || case " $names " in *" $1 "*) ;; *) return 0 ;; esac
@@ -31,6 +33,34 @@ broke not-secure          $F 's/shown\.ime_cursor\.active = ui\.IME_SECURE/shown
 broke text-to-input-method $F 's/if f\.secret is \.None \&\& !is_secure_node\(decl, f\.node\) \{/if true {/' $T
 broke not-described       pkg/ui/view.blood 's/    v\.describe_secure_field\(label\)\n    if reveal/    if reveal/' $T
 broke measured-in-order   pkg/ui/view.blood 's/(    let one: \[u8; 1\] = \[32u8\]\n)    for c in 32u8\.\.127u8 \{[^\n]*\n/$1/' $T
-broke revealed-as-one-run pkg/ui/gpu/encode.blood 's/push_revealed\(decl, i\.to_u32\(\), al_enum, tr\.w \/ zoom, wide_field, zoom, shown_run, mut fb\)/false/' $T
+broke dots-though-revealed pkg/ui/gpu/encode.blood 's/push_revealed\(decl, i\.to_u32\(\), al_enum, tr\.w \/ zoom, wide_field, zoom, shown_run, mut fb\)/false/' $T
+broke secret-into-caches  pkg/ui/gpu/encode.blood 's/\(run\.align & 0xFCu8\) \| RUN_SECRET/run.align \& 0xFCu8/' $T
+M=pkg/ui/text/measure_cache.blood
+broke stops-not-the-hosts $M 's/        if good \{ l\.x = move xs \}\n/        let _ = good\n/' $T
+broke stops-of-old-text   $M 's/ \|\| l\.rev != text\.rev\(\)//' $T
+broke no-wipe-of-shaped   $M 's/(l\.face, bytes\.view_of\(\), mut xs\)\n)        std\.crypto\.Wipe\.wipe_in_place\(mut buf\)\n/$1/' $R
+broke note-loses-lines   $S 's/        if b\.cells\[i\]\.whole \{\n/        if false {\n/' $T
 broke stale-change        $S 's/rev != b\.cells\[i\]\.line\.rev/rev > b.cells[i].line.rev/' $T
+# The Mac shell's event pump, run by linux.sh keys.
+keys() { # name, file, perl expression
+    [ -z "$names" ] || case " $names " in *" $1 "*) ;; *) return 0 ;; esac
+    git checkout -q -- .
+    perl -0pi -e "$3" "$2"
+    git diff --quiet && { echo "FAIL $1: the line to break was not found"; bad=1; return 0; }
+    if BLOOD_SRC=$work "$here/linux.sh" keys > log 2>&1; then echo "FAIL $1: not noticed"; bad=1
+    elif grep -q 'keys: .* [1-9][0-9]* wrong' log; then echo "PASS $1: $(grep -m1 -oE '^keys.m:[0-9]+' log)"
+    else echo "FAIL $1: it does not compile"; head -3 log; bad=1; fi
+}
+P=pkg/ui/mac/shell_mac.m H=pkg/ui/ui_key_hold.h
+keys keys-do-not-wait     $P 's/                        ui_key_hold_begin\(&dst->key_hold\);\n//'
+keys click-does-not-wait  $P 's/if \(is_btn_down\) ui_key_hold_begin/if (0) ui_key_hold_begin/'
+keys only-named-keys-wait $P 's/                        (ui_key_hold_begin\(&dst->key_hold\);\n)/                        if (named != 0) $1/'
+keys wait-ends-too-early  $H 's/ && empty\)/ \&\& (empty || 1))/'
+keys frees-another-window $P 's/!cand->headless && ui_key_hold_on\(&cand->key_hold\)/cand == ctx/'
+keys moving-is-ignored    $P 's/key_hold\.moving = next\.pad != 0u/key_hold.moving = false/'
+keys waits-for-ever       $H 's/(moving\) && h->polls <) UI_KEY_HOLD_POLLS\);/$1 ~0u);/'
+keys oversleeps           $P 's/ && wait_ms > 4uLL\) wait_ms = 4uLL;/ \&\& 0) wait_ms = 4uLL;/'
+keys sleeps-on-a-key      $P 's/(match_key_due, NULL\)\)) has_pending = true;/$1 (void)0;/'
+keys blind-to-the-method  $P 's/ \|\| ui_key_hold_blind\(&s->key_hold\)//'
+keys blind-takes-all      $H 's/h->had_one \|\| //'
 [ $bad = 0 ] && echo "all noticed" || exit 1

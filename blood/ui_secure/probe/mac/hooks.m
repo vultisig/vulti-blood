@@ -70,6 +70,24 @@ static void run(NSArray<NSString *> *a) {
         for (NSUInteger i = 0; i < arg.length; i++) type([arg characterAtIndex:i]);
     } else if ([c isEqual:@"secret"]) {
         for (size_t i = 0; i < g_masked_len; i++) type(g_masked[i] ^ VB_MASK);
+    } else if ([c isEqual:@"flood"]) { // From Name: 300 letters at once and a Tab, for the time until the Tab has worked.
+        for (int i = 0; i < 300; i++) type('x');
+        press(kVK_Tab, 0, @"\t");
+        static dispatch_source_t t;
+        NSTimeInterval from = NSProcessInfo.processInfo.systemUptime;
+        t = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+        dispatch_source_set_timer(t, DISPATCH_TIME_NOW, NSEC_PER_MSEC, 0);
+        dispatch_source_set_event_handler(t, ^{
+            if (!IsSecureEventInputEnabled()) return;
+            dispatch_source_cancel(t);
+            say([NSString stringWithFormat:@"flood: 300 letters in %.0f ms", (NSProcessInfo.processInfo.systemUptime - from) * 1000]);
+        });
+        dispatch_resume(t);
+    } else if ([c isEqual:@"burst"]) { // Tab, select all, and the secret, posted at once.
+        press(kVK_Tab, 0, @"\t");
+        int code; NSEventModifierFlags f;
+        if (key_for('a', &code, &f)) press(code, f | NSEventModifierFlagCommand, @"a");
+        for (size_t i = 0; i < g_masked_len; i++) type(g_masked[i] ^ VB_MASK);
     } else if ([c isEqual:@"tab"]) press(kVK_Tab, 0, @"\t");
     else if ([c isEqual:@"left"]) press(kVK_LeftArrow, 0, @"\uF702");
     else if ([c isEqual:@"delete"]) press(kVK_Delete, 0, @"\x7f");

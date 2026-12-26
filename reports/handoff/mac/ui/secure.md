@@ -2,7 +2,9 @@
 
 Blood's toolkit on the branch `vulti/ui-secure` of vultisig/blood; `vulti/ui-all` and `vulti/ui-a11y` are merged into it. **Nothing here has run on a Mac.** On Linux the
 Blood side compiles for arm64 macOS. Of the Objective-C, `a11y_mac.m` ran over a stand-in for AppKit, `secret_mac.h` passed clang's syntax check against hand-made
-declarations, and `shell_mac.m` was compared with the version before by the errors that a missing SDK gives.
+declarations, and `shell_mac.m` was compared with the version before by the errors that a missing SDK gives. `shell_mac.m`'s event pump ran over the
+same stand-in with several keys waiting (`linux.sh keys`). Of the newest change but one (a revealed field is shaped as
+one line), `secret_text_mac.h` and `copy_label` in `metal_mac.m` ran over a stand-in for CoreFoundation; the changed lines of `ui_metal_field_offsets` were only read.
 
 **Safe to run:** the probe opens one window, takes the front for about 40 seconds and types into itself. It makes its own random test text, copies only to a pasteboard of its own
 name, and uses no network, vault or keychain. While its secure field has the focus, no other program sees the keyboard; that ends with the probe.
@@ -11,14 +13,15 @@ name, and uses no network, vault or keychain. While its secure field has the foc
 
 ```sh
 git clone --branch vulti/ui-secure https://github.com/vultisig/blood ~/blood-secure && cd ~/blood-secure
-for f in shell_mac a11y_mac; do xcrun clang -std=c23 -fobjc-arc -Wall -Wextra -Werror -fsyntax-only pkg/ui/mac/$f.m; done     # must print nothing
+for f in shell_mac a11y_mac metal_mac; do xcrun clang -std=c23 -fobjc-arc -Wall -Wextra -Werror -fsyntax-only pkg/ui/mac/$f.m; done     # must print nothing
 unset BLOOD_STD_STORE        # std comes from this checkout: it has two new functions
 blood test pkg/ui/mac_smoke_tests.blood pkg/ui/mac_shell_tests.blood
-blood test pkg/ui/secret_tests.blood pkg/ui/secret_guard_tests.blood pkg/ui/window_host_tests.blood std/rt/trap_wipe_tests.blood
+blood test pkg/ui/secret_tests.blood pkg/ui/measure_text_tests.blood pkg/ui/secret_guard_tests.blood pkg/ui/window_host_tests.blood std/rt/trap_wipe_tests.blood
 ```
 
 `blood` must be the **fork's** compiler (`reports/fork/build-macos.md`; 0236ff9a will do, the compiler itself did not change). An error is most likely in
-`pkg/ui/mac/secret_mac.h` or beside the word "secret": send its full text. `secret_residue_tests` passes on a Mac without testing anything; step 2 has the memory search.
+`pkg/ui/mac/secret_mac.h` or beside the word "secret": send its full text. `mac_smoke_tests` now also says whether a
+revealed secret has the pixels and caret stops of ordinary text and is shaped anew each frame. `secret_residue_tests` passes on a Mac without testing anything; step 2 has the memory search.
 
 ## 2. The probe, without a person
 
@@ -40,9 +43,14 @@ U.S. keyboard layout for the accent line. It must end with **`all passed`**. Wha
 | one copy in memory; a lock leaves nothing | UTF-8 and UTF-16, all writable memory of the process |
 | concealed, transient, marked; gone after its time; something copied since is left alone | the pasteboard |
 | after the trap: no copy, secure input off, no guard left | the clean-up does not depend on the program |
+| 300 letters at once | the shell takes one key for each turn of its loop; **send the time printed** |
+| typed right behind a Tab | keys that were already waiting go to the secure field, not to the input method |
 
-If "one copy" gives more than 9 pieces, or UTF-16 is not 0, that is a finding, not an error of the script: send the number. The pictures are
-`target/ui-secure/shown.png` and `revealed.png`: in the second the caret must stand where the text ends, and no character may be cut or overlap.
+If "one copy" gives more than 9 pieces, or UTF-16 is not 0, that is a finding, not an error of the script: send the number. **The two lines that matter most are
+"revealed: still the one copy" and "dots again: still the one copy":** the whole password now passes through Core Text, and only they tell whether it keeps a copy.
+
+The pictures are in `target/ui-secure`: `shown.png`; `revealed.png`, where the caret must stand where the text ends and no character may be cut; `kerning.png`, with one word
+in the plain field and in the revealed one: both must be equally wide, letter over letter.
 
 Size: `strip -x target/ui-secure/uisec` and give it.
 
@@ -59,9 +67,14 @@ Size: `strip -x target/ui-secure/uisec` and give it.
    `target/ui-secure/uisec` by itself, and copy only the test word.
 7. Copy, then force quit the probe from the Activity Monitor: `target/ui-secure/look board vulti-ui-secure-probe` says 0 characters.
 
+8. Click into Name and type fast, Tab and a word without a pause, again and again: every letter lands where it belongs. Then hold an arrow key and scroll: as smooth as before.
+
 ## Known limits
 
 - The system's own copies cannot be wiped: the key event, the pasteboard server's copy, single glyphs in the text caches, a string that VoiceOver asked for.
 - Memory is wiped, not locked. It can be written to the swap file, which macOS encrypts.
-- Within the few milliseconds between a click into the field and the next frame, a key still takes the ordinary way, input method included. It arrives as a secret all the same.
-- A revealed field sets its characters one by one, so it has no kerning; the Swift's text field has. The two pictures show how much that is.
+- When the app leaves its loop for more than 240 turns with a change of focus still due, keys come again, one a turn, past the input method: plain letters, no composition.
+- A revealed field is one shaped line. The strings made for Core Text are wiped when they are freed; what Core Text allocates for itself while it shapes is freed unwiped, and
+  gets overwritten when it is reused. The search in step 2 looks for it. If it finds any, the way back is one line: `secret_stops` in `pkg/ui/text/measure_cache.blood`
+  answering `false` sets the characters one by one again, without kerning.
+- While a password is revealed, its picture and the positions of its glyphs are in graphics memory, as those of any text. They are overwritten by later frames, not wiped.
