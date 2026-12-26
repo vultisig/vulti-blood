@@ -91,3 +91,50 @@ coordinator decides the order of merging into `vulti/ui-all`.
 - The combined toolkit branch is vultisig/blood `vulti/ui-all`.
 - The Mac agent is reached by `reports/handoff/mac/QUEUE.md` only through
   the coordinator: send the coordinator your Mac steps, not the Mac.
+
+## Added 2026-12-26 17:55 UTC: decision 39, visual parity
+
+- The Blood screens look and behave as the Swift app's: layout, spacing,
+  type, colour, icons, animation, light and dark, window sizes. The Swift
+  under `apple/` at 3f6bfc16 is the specification: take sizes, paddings,
+  fonts, corner radii, colours and durations from it by file and line,
+  not by eye.
+- Reference pictures: the Mac agent photographs the Swift experiment app
+  in each state (test vault only), light and dark, under
+  `reports/handoff/mac/ui/reference/<state>-<light|dark>.png` with a
+  manifest (state, window size, scale). Each Blood screen has a script
+  that brings it to the same state at the same window size for a picture
+  on the Mac, and a windowless layout test on Linux that checks the
+  measured frames of its main elements against numbers taken from the
+  Swift.
+- A difference is a fault unless it is in
+  `reports/ui/visual-differences.md`: what differs, both pictures, why
+  replicating it is not worth it, who decided (only the coordinator puts a
+  row there; propose rows to the coordinator, with the cost).
+- A difference that comes from the toolkit (text rendering, a control the
+  system draws, a material or blur, scroll feel) is a toolkit gap first:
+  decision 38 applies before a row in that file does.
+
+## Added 2026-12-26 18:00 UTC: decision 40, faster and smoother; glass
+
+- Requirement: every screen is faster and smoother than the Swift app's on
+  the same Mac and vault, measured: time to open, frame times while
+  scrolling and animating (median, 99th percentile, frames over 8.3 and
+  16.7 ms, longest), CPU, memory, energy. Slower is a fault. The `render`
+  session owns the measuring tools; every screens session runs them.
+- Bonus, after parity: the glass look. The `render` session builds the
+  material in the toolkit; screens use it through the theme only, so it
+  can be turned on and off in one place.
+
+## Added 2026-12-26 18:05 UTC: decision 41, responsive, portrait only
+
+- Screens lay themselves out for the size they get, as the Swift's do: one
+  layout code for the Mac window at any size from its smallest (460 by 600
+  points) up, and later for phone screens. Sizes come from the window and
+  the safe area, never from constants for one device.
+- Portrait shapes only; no landscape or wide multi-column design. A window
+  dragged wide behaves as the Swift's does (read it: what grows, what stays
+  centred at a largest width).
+- Layout tests run each screen at the smallest window, the default, a tall
+  one and a wide one, and at text zoom 0.75 and 1.6: nothing clipped,
+  nothing overlapping, the Swift's numbers at the default.

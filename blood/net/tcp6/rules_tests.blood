@@ -361,6 +361,13 @@ test "a timeout that has doubled ends with the first new acknowledgement" {
     assert wait(mut t) <= 2 * first
 }
 
+/// The bytes in what `said` tells.
+fn sent(out: str) -> u64 {
+    let n: u64 = 0
+    for s in out.split(", ") { n = n + (std.num.parse_u64(s.split(" ")[3]) catch { _ => 0 }) }
+    n
+}
+
 test "after a SYN that was sent again the first window is as large as ever" {
     let t = stack(tcp6.Options {})?
     t.id = .Some(t.s.connect(PEER, 80, t.now))
@@ -375,6 +382,10 @@ test "after a SYN that was sent again the first window is as large as ever" {
     let n = write(mut t, 60000)
     let out = said(mut t)
     assert n == 60000 && out.split(", ").len() == 10
+    // And the second twice that: the SYN sent again was no loss.
+    t.now = t.now + 100
+    give(mut t, 1, 1 + sent(out), ACK, 60000, [])
+    assert said(mut t).split(", ").len() == 20
 }
 
 test "a dial refused, and answers that are none" {

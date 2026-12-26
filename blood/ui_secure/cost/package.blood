@@ -1,0 +1,6 @@
+/// What the secure pieces cost: `cost.plain.main` has an ordinary field, `cost.secret.main` a secure
+/// one and a shown secret. Built and timed by ../linux.sh cost.
+Package {
+    name: "cost"
+    deps: [ Dep { name: "ui", allow_ffi: true }, Dep { name: "ui.tokens" } ]
+}

@@ -21,8 +21,6 @@ pub enum Msg {
     DragOut
     Name { change: ui.FieldChange }
     Tick
-    Faster
-    Slower
     Quit
 }
 
@@ -39,16 +37,15 @@ pub struct App {
     ticks: u64 = 0u64
     // Milliseconds between ticks; 0 stands still.
     every: u64 = 0u64
-    memory: bool = false
 }
 
 pub extern service Probe {
-    /// Reads the mode from the command line: 0 by hand, 1 check, 2 memory, 3 frames without a window.
+    /// Reads the mode from the command line: 0 by hand, 1 check, 2 window for memory.sh, 3 frames without a window.
     fn mode() -> u64 = "probe_mode"
     /// Puts a native text view into slot NATIVE and starts the driver.
     fn start(host: u64) = "probe_start"
     fn note(text: [u8]) = "probe_note"
-    /// Milliseconds between ticks the memory run wants now.
+    /// Milliseconds between ticks from now on; 0 for none.
     fn tick_ms() -> u64 = "probe_tick_ms"
     /// Memory of this process in KiB: the footprint on a Mac, the resident set on Linux.
     fn memory_kb() -> u64 = "probe_memory_kb"
@@ -96,7 +93,6 @@ fn shell(s: App, mut sh: ui.app.Shell<Win, Msg>) {
 
     sh.on_system { ev => .Sys { ev: ev.clone() } }
     if s.every > 0u64 { sh.every("tick", std.time.millis(s.every.to_i64()), .Tick) }
-    if s.memory { sh.every("plan", std.time.millis(500i64), .Faster) }
 }
 
 fn draw(_w: Win, s: App, mut v: ui.View<Msg>) {
@@ -163,9 +159,7 @@ fn update(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) needs { Probe } {
         .Dropped { paths } => { s.over = false; s.said = "${paths.len()} dropped"; note("dropped ${paths.len()} ${paths[0u64]}") }
         .DragOut => { s.drags += 1u32; s.drag = .Some(s.drags); note("drag out") }
         .Name { change } => { let _ = s.name.apply_change(change); note("name ${s.name.value.len()}") }
-        .Tick => s.ticks += 1u64
-        .Faster => { s.every = Probe.tick_ms() }
-        .Slower => ()
+        .Tick => { s.ticks += 1u64; s.every = Probe.tick_ms() }
         .Quit => c.quit()
     }
 }
@@ -197,7 +191,7 @@ pub fn main() -> u8 {
         if Probe.mode() == 3u64 { frames(50000u64); return 0u8 }
         let r = ui.app.Runner.open<Win, Msg>()
         defer r.close()
-        let s = App { look: ui.system_appearance() ?? ui.Appearance {}, memory: Probe.mode() == 2u64 }
+        let s = App { look: ui.system_appearance() ?? ui.Appearance {}, every: if Probe.mode() == 2u64 { Probe.tick_ms() } else { 0u64 } }
         note("start look dark=${s.look.dark}")
         let started = false
         loop {

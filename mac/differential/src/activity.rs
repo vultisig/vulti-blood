@@ -250,13 +250,17 @@ fn mark_decoy(at: u8, u: &UnlockedVault, b: &ActivityBox, dat: u8, d: &Vault, wa
 fn record(r: &mut Rng, b: &ActivityBox, vat: u8, v: &Vault, known: &[Entry]) {
     let kinds = if r.chance(2) { KINDS } else { ["get"; 21] };
     let (kind, site, name, at) = (r.pick(&kinds).to_string(), a_site(r), a_name(r), when(r));
-    let found: Vec<FoundLogin> = (0..r.below(4)).map(|_| {
+    // Often a saved login that was found with no site of its own: it is then on the site that was asked for.
+    let same = if !known.is_empty() && r.chance(4) { Some(r.pick_of(known).clone()) } else { None };
+    let site = same.as_ref().map_or(site, |e| e.host.clone());
+    let mut found: Vec<FoundLogin> = (0..r.below(4)).map(|_| {
         let e = if known.is_empty() || r.chance(3) { entry(r) } else { r.pick_of(known).clone() };
         FoundLogin {
             site: if r.chance(4) { String::new() } else { e.host }, username: e.username, password: e.password,
             totp: e.totp, notes: e.notes, ..a_login()
         }
     }).collect();
+    if let Some(e) = same { found.push(FoundLogin { username: e.username, password: e.password, ..a_login() }); }
     let f = found.iter().fold(F::default().u32(found.len() as u32), |f, l| f.s(&l.site).s(&l.username).s(&l.password)).0;
     fresh();
     let got = b.record(v, kind.clone(), site.clone(), name.clone(), found, at);

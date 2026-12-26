@@ -13,6 +13,8 @@ NSRect NSIntersectionRect(NSRect a, NSRect b) {
 void objc_enumerationMutation(id o) { (void)o; fputs("mutated while enumerated\n", stderr); abort(); }
 NSString *NSAccessibilityRoleDescription(NSString *role, NSString *sub) { return sub ?: role; }
 NSString *NSAccessibilityActionDescription(NSString *a) { return a; }
+NSArray *NSAccessibilityUnignoredChildren(NSArray *a) { return a; }
+id g_view_parent;
 void NSAccessibilityPostNotification(id e, NSString *n) { (void)e; (void)n; g_posted++; }
 void NSAccessibilityPostNotificationWithUserInfo(id e, NSString *n, NSDictionary *i) { (void)e; (void)n; (void)i; g_posted++; }
 
@@ -193,6 +195,7 @@ static FEnt **slot(FDic *d, id k) { FEnt **e = &d->_b[[k hash] * 2654435761u % 4
 @dynamic visibleRect;
 - (NSWindow *)window { return _window; }
 - (void)setWindow:(NSWindow *)w { _window = w; }
+- (void)setAccessibilityParent:(id)p { g_view_parent = p; }
 - (NSRect)visibleRect { return NSMakeRect(0, 0, 1000, 1000); }
 - (NSRect)convertRect:(NSRect)r toView:(NSView *)v { (void)v; return r; }
 - (void)addCursorRect:(NSRect)r cursor:(NSCursor *)c { (void)r; (void)c; }

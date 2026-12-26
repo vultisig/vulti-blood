@@ -190,7 +190,29 @@ static void named(void) {
     ui_mac_a11y_destroy(ax);
 }
 
+static NSView *native;
+static void *slot_view(void *c, uint32_t slot) { (void)c; return slot == 3 ? native : NULL; }
+static void embedded(void) {
+    UiMacA11y *ax = ui_mac_a11y_create(NULL, act, NULL);
+    native = [NSView alloc];
+    ui_mac_a11y_set_embed(ax, slot_view, NULL);
+    UiA11yNode t[] = {
+        {.id = 1, .role = UI_A11Y_ROLE_LABEL, LOGIN},
+        {.id = 2, .role = UI_A11Y_ROLE_EMBED, .level = 4},
+        {.id = 3, .role = UI_A11Y_ROLE_EMBED, .level = 6},
+        {.id = 4, .role = UI_A11Y_ROLE_LABEL, BANK},
+    };
+    CHECK(put(ax, t, 4, NULL, 0));
+    NSArray *r = ui_mac_a11y_shown_roots(ax);
+    CHECK(r.count == 4);
+    NSArray *in = [(NSAccessibilityElement *)r[1] accessibilityChildren];
+    CHECK(in.count == 1 && in[0] == (id)native && g_view_parent == r[1]);  // between the two texts
+    CHECK([(NSAccessibilityElement *)r[2] accessibilityChildren].count == 0);
+    ui_mac_a11y_destroy(ax);
+}
+
 int main(void) {
+    embedded();
     named();
     CHECK(verify_a11y_headless());
     rows();

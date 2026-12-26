@@ -50,6 +50,9 @@ priv fn open(mut c: Conn, s: Segment, now: u64) {
     // Also after a SYN that was sent again, as gVisor; RFC 5681 section 3.1 would have one segment then. Here a SYN is mostly sent
     // again because the tunnel under it took longer than a second to come up, not because the network lost it.
     c.cwnd = FIRST_WINDOW * c.mss
+    // What sends begins now, not with the SYN (gVisor's newSender).
+    c.cubic = cubic(now)
+    c.start = start(c.una, now)
     c.tries = 0
     c.since = now
     c.heard = now
@@ -111,7 +114,7 @@ priv fn input(mut c: Conn, l: Limits, seg: Segment, packet: [u8], now: u64, mut 
         // answer to ours, so those are counted.
         if len > 0 || fin {
             if c.phase is .TimeWait { c.end_at = now + l.time_wait }
-            send_ack(mut c, l, mut to)
+            send_ack(mut c, l, now, mut to)
         } else {
             tell(mut c, l, now, mut to)
         }
@@ -316,9 +319,9 @@ priv fn data(mut c: Conn, l: Limits, s: Segment, bytes: [u8], fin: bool, now: u6
     }
     // Out of order, or a hole filled: at once, one for each (RFC 5681 section 4.2).
     if at > 0 || held || (d.len() == 0 && !c.peer_fin) {
-        send_ack(mut c, l, mut to)
+        send_ack(mut c, l, now, mut to)
     } else if c.unacked * 10 >= 19 * c.longest && c.unacked > 0 && !c.peer_fin {
-        send_ack(mut c, l, mut to)
+        send_ack(mut c, l, now, mut to)
     } else if c.ack_at == NEVER && !c.ack_now {
         c.ack_at = now + ACK_DELAY
     }

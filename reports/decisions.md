@@ -358,3 +358,34 @@ strength of this message.
     only where nothing else can do it (decision 36, and what the shell
     session shows must be native). Decision 20 still holds: upstream's
     own when it has it, and a drafted request upstream for each gap.
+
+39. **2026-12-26, the owner**: "and visual parity with the existing UI. I
+    don't want to see any UI regression, but I can tolerate anything that
+    you think is 'too much effort to replicate, not worth it'". So the
+    Blood screens look and behave as the Swift app's: layout, spacing,
+    type, colour, icons, animation, light and dark. The coordinator may
+    let a difference stand when replicating it costs far more than it is
+    worth; every such difference is listed in
+    `reports/ui/visual-differences.md` with a picture of both and the
+    reason, for the owner to see. A difference not on that list is a fault.
+
+40. **2026-12-26, the owner**: "if you can make it look and feel like
+    ios27 Glass - bonus points. and it has to be *faster* and *smoother*
+    than Swift." So (a) a REQUIREMENT: on the same Mac and the same vault
+    the Blood app is faster and smoother than the Swift app, measured
+    (time to open each screen, frame times while scrolling and animating,
+    dropped frames, CPU, memory, energy); a screen that is slower or drops
+    more frames is a fault, as decision 13 says for the core. (b) a BONUS,
+    after parity (decision 39): Apple's glass look and feel of this year's
+    systems (translucent, refracting, moving with the content). Where the
+    Swift app already has it, it is part of parity, not a bonus.
+
+41. **2026-12-26, the owner**: "and it should be device-screen responsive
+    (like swift) / portrait only". So the Blood screens lay themselves out
+    for the size they are given, as the Swift's do, and are built for
+    portrait shapes only. Read by the coordinator against the Swift at
+    3f6bfc16: the iPhone app allows portrait only (`apple/Phone/Info.plist`
+    line 93); the Mac window is portrait-shaped, at least 460 by 600
+    points, resizable, with a second window of 640 by 760 by default
+    (`apple/Mac/VultiMacApp.swift` lines 38 to 64). No landscape or wide
+    multi-column layout is to be designed.

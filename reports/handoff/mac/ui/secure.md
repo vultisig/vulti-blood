@@ -1,0 +1,66 @@
+# For the Mac agent: secure field, shown secrets, concealed copies (topic secure)
+
+Blood's toolkit on the branch `vulti/ui-secure` of vultisig/blood; `vulti/ui-all` is merged into it. **Nothing here has run on a Mac.** On Linux the
+Blood side compiles for arm64 macOS; of the Objective-C, `secret_mac.h` alone passed clang's syntax check against hand-made declarations, and `shell_mac.m`
+and `a11y_mac.m` were compared with the version before by the errors that a missing SDK gives.
+
+**Safe to run:** the probe opens one window, takes the front for about 40 seconds and types into itself. It makes its own random test text, copies only to a pasteboard of its own
+name, and uses no network, vault or keychain. While its secure field has the focus, no other program sees the keyboard; that ends with the probe.
+
+## 1. Does Apple's compiler take it?
+
+```sh
+git clone --branch vulti/ui-secure https://github.com/vultisig/blood ~/blood-secure && cd ~/blood-secure
+for f in shell_mac a11y_mac; do xcrun clang -std=c23 -fobjc-arc -Wall -Wextra -Werror -fsyntax-only pkg/ui/mac/$f.m; done     # must print nothing
+unset BLOOD_STD_STORE        # std comes from this checkout: it has two new functions
+blood test pkg/ui/mac_smoke_tests.blood pkg/ui/mac_shell_tests.blood
+blood test pkg/ui/secret_tests.blood pkg/ui/secret_guard_tests.blood pkg/ui/window_host_tests.blood std/rt/trap_wipe_tests.blood
+```
+
+`blood` must be the **fork's** compiler (`reports/fork/build-macos.md`; 0236ff9a will do, the compiler itself did not change). An error is most likely in
+`pkg/ui/mac/secret_mac.h` or beside the word "secret": send its full text. `secret_residue_tests` passes on a Mac without testing anything; step 2 has the memory search.
+
+## 2. The probe, without a person
+
+```sh
+cd ~/blood-secure && blood build --std-store ~/blood-secure-std     # some minutes; the old store lacks the two functions
+export BLOOD_STD_STORE=~/blood-secure-std BLOOD_SRC=~/blood-secure
+cd <vulti-blood>
+blood/ui_secure/probe.sh build
+blood/ui_secure/probe.sh check
+```
+
+The terminal needs Accessibility. No other program may hold secure input: quit password managers, and turn off Secure Keyboard Entry in Terminal. Use the ABC or
+U.S. keyboard layout for the accent line. It must end with **`all passed`**. What the lines prove:
+
+| Lines | |
+|---|---|
+| secure input on, off, on again | on only while the field has the focus in the key window |
+| typed letters arrive; an accent | keys are looked up in the layout; dead keys work |
+| one copy in memory; a lock leaves nothing | UTF-8 and UTF-16, all writable memory of the process |
+| concealed, transient, marked; gone after its time; something copied since is left alone | the pasteboard |
+| after the trap: no copy, secure input off, no guard left | the clean-up does not depend on the program |
+
+If "one copy" gives more than 9 pieces, or UTF-16 is not 0, that is a finding, not an error of the script: send the number. The picture is `target/ui-secure/shown.png`.
+
+Size: `strip -x target/ui-secure/uisec` and give it.
+
+## 3. With a person
+
+`blood/ui_secure/probe.sh look`, ten minutes at most, test words only:
+
+1. Type with a real keyboard, hold a key down, use Option for accents. Nothing but dots may appear, and no accent panel.
+2. Choose a Japanese or Chinese input method, then type in the password field: Latin letters, no candidate window. In Name beside it the method works as before.
+3. Switch to another program while the password field has the focus, and type there: it must work.
+4. VoiceOver (Cmd+F5): the field is a "secure text field" named Password. With Show on, only "Your password" is read; after "Let it be read out", the text.
+5. Paste into the field. macOS may ask whether the probe may read the pasteboard: say if it does, and with which macOS.
+6. Copy, then look in a clipboard manager if there is one: it must not be listed. `look` too uses the private pasteboard; for the real one start
+   `target/ui-secure/uisec` by itself, and copy only the test word.
+7. Copy, then force quit the probe from the Activity Monitor: `target/ui-secure/look board vulti-ui-secure-probe` says 0 characters.
+
+## Known limits
+
+- The system's own copies cannot be wiped: the key event, the pasteboard server's copy, single glyphs in the text caches, a string that VoiceOver asked for.
+- Memory is wiped, not locked. It can be written to the swap file, which macOS encrypts.
+- Within the few milliseconds between a click into the field and the next frame, a key still takes the ordinary way, input method included. It arrives as a secret all the same.
+- A revealed password is shown in a box of its own, not inside the field.

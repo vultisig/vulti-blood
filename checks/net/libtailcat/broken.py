@@ -61,6 +61,9 @@ def run(cmd, log):
         return False, "never ends"
     log.write_text(r.stdout + r.stderr)
     bad = [l for l in (r.stdout + r.stderr).splitlines() if re.match("DIFFERS|FAILED|[A-Za-z]*Error", l)]
+    # Neither good nor a finding: the check itself did not come to its end (124: live.sh's own limit).
+    if r.returncode and not bad:
+        return False, f"NO FINDING, exit {r.returncode}"
     return r.returncode == 0, bad[0] if bad else ""
 
 
@@ -96,12 +99,12 @@ for i in only:
         if b == "same":
             ok, note = run([c / "../tailcat-peer/loopback.sh", "python3", c / "same.py", real, so], d / "run.txt")
         else:
-            ok, note = run([c / "live.sh", real, so, peer, d / "run", *b.split()[:1], *([ios] if b in ("judge", "nearest judged") else [])], d / "run.txt")
+            ok, note = run([c / "live.sh", real, so, peer, d / "run", *(["nearest"] if b == "nearest judged" else b.split()), *([ios] if b in ("judge", "nearest judged") else [])], d / "run.txt")
         if not ok:
             break
-    fine = ok != bool(by)
+    fine = ok != bool(by) and "NO FINDING" not in note
     good += fine
-    print(f"{('NOT CAUGHT', 'caught')[not ok] if by else ('CAUGHT', 'as it should')[ok]}  {i:2} {why}: {note[:150]}", flush=True)
+    print(f"{('NOT CAUGHT', 'caught')[fine] if by else ('CAUGHT', 'as it should')[ok]}  {i:2} {why}: {note[:150]}", flush=True)
     shutil.rmtree(d / "out", ignore_errors=True), shutil.rmtree(d / "ios", ignore_errors=True)
 print(f"{good} of {len(only)} as they should")
 sys.exit(good != len(only))

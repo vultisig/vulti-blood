@@ -32,7 +32,7 @@ class Server:
     """`answer(path)` gives the bytes to send, None to say nothing for good. Counts connections and requests."""
 
     def __init__(self, ip, answer, cert_ip=None):
-        self.ip, self.answer, self.asked, self.met, self.joined = ip, answer, 0, 0, 0
+        self.ip, self.answer, self.asked, self.met, self.probed = ip, answer, 0, 0, 0
         cert(ip, cert_ip or ip)
         self.ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         self.ctx.load_cert_chain(ip + ".pem", ip + ".key")
@@ -48,7 +48,7 @@ class Server:
     def one(self, c):
         try:
             c = self.ctx.wrap_socket(c, server_side=True)
-            buf = b""
+            buf, first = b"", 1
             while True:
                 while b"\r\n\r\n" not in buf:
                     d = c.recv(4096)
@@ -58,10 +58,11 @@ class Server:
                 head, buf = buf.split(b"\r\n\r\n", 1)
                 if b"Upgrade: DERP" in head:
                     # The server that was started comes to stay.
-                    self.joined += 1
                     c.close()
                     return
                 self.asked += 1
+                self.probed += first
+                first = 0
                 a = self.answer(head.split()[1].decode())
                 if a is None:
                     time.sleep(60)
@@ -118,7 +119,7 @@ l.l.tc_server_start_nearest.argtypes = [C.c_char_p, C.c_char_p, U64, VP, VP, VP]
 def start(kept=None, token=NONE, conf=None, raw=None):
     """(status, server, choice or message, seconds); counts begin anew."""
     for x in [M, *R.values()]:
-        x.asked = x.met = x.joined = 0
+        x.asked = x.met = x.probed = 0
     h, choice, e = U64(7), VP(7), VP()
     k = raw if raw is not None else None if kept is None else J(kept)
     began = time.monotonic()
@@ -156,9 +157,7 @@ def rules():
     global how, the_map
     A = {i: FOUR[str(i)] for i in R}
     right("nothing kept: the nearest", start(), "chosen", A[303], None, (30, 60))
-    while not R[303].joined and time.sleep(0.01) is None:
-        pass
-    ok("  three requests on one connection to each, one map; the one to avoid is let alone", (R[303].asked, R[303].met - R[303].joined, R[302].asked, R[302].met, R[304].met, M.asked) == (3, 1, 3, 1, 0, 1), [(x.asked, x.met) for x in R.values()])
+    ok("  three requests on one connection to each, one map; the one to avoid is let alone", (R[303].asked, R[303].probed, R[302].asked, R[302].probed, R[304].met, M.asked) == (3, 1, 3, 1, 0, 1), [(x.asked, x.probed) for x in R.values()])
     right("  without its own certificate's name nobody is measured", start({"region": A[305], "region_map": URL}), "kept", A[305], None, None)
     for how in ("chunks", "end"):
         right(f"  the map in another way: {how}", start(), "chosen", A[303], None, (30, 60))

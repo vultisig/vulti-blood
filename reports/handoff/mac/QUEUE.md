@@ -73,9 +73,47 @@ anywhere.
     without a person), and is there a system text-size setting to read.
     Part 3 (keys through real input methods) is NOT to be run: it waits
     for the owner; list it under "Needs the owner".
+12. **Reference pictures of the Swift app** (decision 39: the Blood
+    screens must look the same). With the signed experiment app built from
+    the Swift screens and a TEST vault holding made-up logins of every
+    kind: one picture of each state and sheet you can reach without a
+    person, light and dark, at the default window size and at the smallest,
+    to `reports/handoff/mac/ui/reference/<state>-<light|dark>.png`, with
+    `manifest.tsv` (state, how reached, window size in points, scale).
+    Window only, no desktop; nothing of the real app or of real accounts in
+    a picture; no revealed password, even a test one. Also record the
+    system font sizes, the accent colour and the appearance settings in
+    force. The states that need a person go to "Needs the owner".
 
-Not yet: do NOT build the Blood core from `19439e48`; an entry will say
-when its proof is through.
+13. **The Blood core may now be built**: from main at `607f8696` or later,
+    with the fork (short passwords no longer stay after a lock; proven on
+    Linux: 7,109,670 cases, 0 wrong, 0 traps, memory search clean).
+    `mac/swift/drop-in.sh --keep-iroh <checkout>` after
+    `mac/iroh-shim/build.sh` replaces `link.patch`; the option has never
+    run on a Mac. Rebuild the signed app on it (core, tailcat at main,
+    iroh), then: the memory search for a short test password after a lock
+    on the Mac (the differential's own, `mac/differential/`), the timing
+    table again beside attempt 3's, and stripped sizes.
+14. **Toolkit memory, measured properly** (the last probe had two
+    faults): entry 10's mend is on `vulti/ui-system` at `c41212e9`
+    (= `vulti/ui-all`); compile without your three lines, `sysprobe check`
+    again, then step 4 of `reports/handoff/mac/ui/system.md`:
+    `mac/ui-probes/system/memory.sh <probe folder> 2` after `build.sh`,
+    about 5 minutes: ten cases, each in its own process (plain AppKit,
+    SwiftUI, bare Metal, Blood variants), drawing and truly still.
+    `bare.m` and `swiftui.swift` have never been compiled. Nothing else
+    drawing on the screen while it runs. Send the whole table.
+15. **Tailcat again, and the relay choice** (after `git pull`; the
+    networking session mended `tcp6/conn.blood` line 322 as you found, and
+    one more fault): rebuild the Blood tailcat from main; the same public
+    relay runs as entry 4, twice a side at most (25 kB one way was 1332 /
+    1280 ms for Blood against 617 / 626 for Go: is it level now?). Then
+    `reports/net/relay-choice.md`'s Mac steps: `Tailcat.swift.patch` on the
+    experiment branch (applies to 3f6bfc16, never compiled),
+    `tc_server_start_nearest` from `tailcat_nearest.h`: does the app start
+    on the kept relay, switch, and fall back as the table there says; a few
+    connections only. Do NOT apply `Link.swift.patch` (1 s to 5 s): that
+    one waits for the owner.
 
 ## Done
 

@@ -87,6 +87,8 @@ priv struct Conn {
     /// `max` when something was last sent again.
     mark: u32,
     sent_at: u64,
+    /// When anything was, an ACK too.
+    spoke_at: u64,
 
     // Time (RFC 6298), in 1/1000 ms, `rto` in ms.
     srtt: u64,
@@ -145,7 +147,7 @@ priv fn conn(owner: Owner, phase: Phase, peer: [u8; 16], peer_port: u16, port: u
         window: 0, window_max: 0, window_seq: 0, window_ack: 0, shift: 0, mss: MSS,
         cwnd: FIRST_WINDOW * MSS, ssthresh: NEVER, grown: 0, cubic: cubic(now), start: start(iss.wrapping_add(1), now), flown: 0, wide: 0, dups: 0, recovering: false, partial: false,
         // RFC 6582 section 3.2: the first sequence number; here always the one after.
-        recover: iss.wrapping_add(1), again: false, sacks: true, sacked: [], high: iss, rescue: iss, mark: iss, sent_at: now,
+        recover: iss.wrapping_add(1), again: false, sacks: true, sacked: [], high: iss, rescue: iss, mark: iss, sent_at: now, spoke_at: now,
         srtt: 0, rttvar: 0, rto: FIRST_RTO, timed: .None, tries: 0, since: now,
         rnxt: 0, edge: 0, inn: ring(), pieces: [], came: 0, fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, unacked: 0, longest: 0, heard: now,
         ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, ack_at: NEVER, end_at: NEVER,
@@ -232,6 +234,7 @@ priv fn send(mut c: Conn, l: Limits, now: u64, at: u64, most: u64, mut to: Vec<V
     let h = header(mut c, l, seq, flags)
     to.push(build(h, options, c.out.buf[p..p + first], c.out.buf[0..n - first]))
     c.sent_at = now
+    c.spoke_at = now
     past(end, seq)
 }
 
@@ -254,7 +257,8 @@ priv fn place(c: Conn) -> u32 {
     if before(end, c.max) { end } else { c.max }
 }
 
-priv fn send_ack(mut c: Conn, l: Limits, mut to: Vec<Vec<u8>>) {
+priv fn send_ack(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
+    c.spoke_at = now
     let at = place(c)
     let h = header(mut c, l, at, ACK)
     to.push(build(h, blocks(c), [], []))
@@ -268,7 +272,7 @@ priv fn tell(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
     }
     if c.told >= 10 { return }
     c.told = c.told + 1
-    send_ack(mut c, l, mut to)
+    send_ack(mut c, l, now, mut to)
 }
 
 priv fn send_reset(c: Conn, l: Limits, mut to: Vec<Vec<u8>>) {
@@ -317,8 +321,8 @@ priv fn timeout(mut c: Conn, l: Limits, now: u64) {
         die(mut c, .TimedOut)
         return
     }
-    // RFC 5681 section 3.1: once for the same data. RFC 6582 section 3.2 step 4.
-    if c.tries == 0 {
+    // RFC 5681 section 3.1: once for the same data. RFC 6582 section 3.2 step 4. A SYN is no data: see `open`.
+    if c.tries == 0 && !(c.phase is .Dialling | .Answering) {
         loss(mut c, now)
         c.cubic.losses = 0
     }
@@ -421,7 +425,7 @@ priv fn transmit(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
         },
         .Dead => return,
         .TimeWait => {
-            if c.ack_now { send_ack(mut c, l, mut to) }
+            if c.ack_now { send_ack(mut c, l, now, mut to) }
             return
         },
         .Synced => {},
@@ -442,8 +446,8 @@ priv fn transmit(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
         }
     }
     let at = past(c.nxt, c.una)
-    // After a silence the old window says nothing (RFC 5681 section 4.1).
-    if at < total && c.max == c.una && now.saturating_sub(c.sent_at) > c.rto {
+    // After a silence the old window says nothing (RFC 5681 section 4.1). Whoever acknowledges is not silent, as in gVisor.
+    if at < total && c.max == c.una && now.saturating_sub(c.spoke_at) > c.rto {
         if c.cwnd > FIRST_WINDOW * c.mss {
             c.cwnd = FIRST_WINDOW * c.mss
             if c.cwnd >= c.ssthresh { epoch(mut c, now) }
@@ -491,5 +495,5 @@ priv fn transmit(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
     } else {
         c.probe_at = NEVER
     }
-    if c.ack_now { send_ack(mut c, l, mut to) }
+    if c.ack_now { send_ack(mut c, l, now, mut to) }
 }
