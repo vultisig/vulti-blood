@@ -80,17 +80,15 @@ Two counts: UniFFI's file has **333** calls, and `binding.py` counts those: **30
 
 The other two exports are `interfaceVersion` and `objectEnd`.
 
-**The whole again on one library of all exports, over the ports of `9c1ec7dd`** (own back end sha256 `511ea1b50fe5a13c`, clang `b0e72787c7891414`): 24 parts, two seeds, both back ends: 7,109,670 cases, 1,409,898 damaged arguments, 0 wrong, 0 traps. The memory search over it: nothing left behind, both back ends.
+**The whole again on one library of all exports, at `19439e48`** (the ports with `twin()` and `own()`, `df054160`; own back end sha256 `5ed0702c036c695b`, clang `e82e52c123138a0a`): 24 parts, two seeds, both back ends: 7,109,670 cases, 1,409,898 damaged arguments, 0 wrong, 0 traps. The memory search over it: nothing left behind, both back ends, a short password that 150 logins have included.
 
 ## Secrets
 Objects are `std.hot` handles (decision 22): Swift has a number. `mac/blood-ffi/residue.sh` looks through the whole memory of the process for known secrets after each kind of call, each refusal and each end, on both back ends:
-**nothing is left off the stack or on it once the objects are ended, but for the short passwords below.** To run after every change: a new value can carry off what lies on the stack, and in one build a leak showed that another did not have.
+**nothing is left off the stack or on it once the objects are ended.** To run after every change: a new value can carry off what lies on the stack, and in one build a leak showed that another did not have.
 
-**Open: short passwords after a lock.** Of texts up to 23 bytes copies can stay in freed memory; the Rust leaves none (`parity.md`). The cause is in `blood/vault` and `blood/sync`; their session knows.
+**Short passwords after a lock: mended.** Texts of up to 23 bytes were left in freed memory by lists that grew; each secret text has a block of its own now (`../crypto/short-texts.md`), here too.
 
 **Open, for a cryptographer:** a trap while an object is lent leaves it in memory, unwiped, until the process ends. Each step 4 report says which calls lend what.
-
-**Being proven again:** the ports with `twin()` and `own()` (`df054160`) and this library's own copies in blocks of their own. An earlier state of both passed whole (7,109,670 cases, 0 wrong, nothing left in memory); the ports changed after it. The run on what is here now is not through.
 
 ## The older ports
 All at `3f6bfc16` and pushed: totp, psl, health, usage, login_page, password_import, list_model, code_import, item, csv, merge, picture, picture_gallery, picture_key (`older/`), and each wipe of the Rust's is there or listed.
@@ -102,5 +100,4 @@ All at `3f6bfc16` and pushed: totp, psl, health, usage, login_page, password_imp
 5,938,146 cases, 0 wrong, both back ends; every broken copy caught; nothing left in memory; Blood's Swift beside the Rust's: 455 checks right. Its two edits for macOS and its stale lines of `broken/` are taken over here. The other 145 exports were not compared there yet; the app uses many of them (attempt 2).
 
 ## In work
-Speed is measured: `speed.md` (69 of 74 rows as fast as the Rust or faster; slower by over 5%: 4). Waiting: the push of the ports' last wipes, and `vulti-wip/short-texts` (the short passwords); after each the library is built and everything run again,
-and `mac/blood-ffi` copies its secret texts with the ports' new `twin()` and `own()`.
+Broken copies of the parts touched by the short texts, then the speed table on this library. Waiting: `step7/picture-speed.patch`, for the session of `blood/picture_key`.
