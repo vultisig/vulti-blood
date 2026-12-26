@@ -120,3 +120,16 @@ Mac, a simulator or a phone.
 3. **Decision 30: the app's iOS floor becomes 17.4** (the wait primitive
    needs it). `deploymentTarget: iOS: "17.4"` in `apple/project.yml`, on
    the private experiment branch only; make the project again.
+
+## Update, 11:47 UTC: row 4 of `blood-core-mac.md` is probably the scanner
+
+The cloud session reproduced it under emulation with code built for
+Apple's CPU: the 8-byte pieces found are two limbs of the **scanner's own
+copy** of the key, held in registers before the call; the core's key is
+gone. Mended in `harness-nonce-residue/core` (5c8e3db0). On the Mac this
+is still an inference: **re-run** as `reports/crypto/rust-nonce-residue.md`
+section 8 says (expect "nothing" in the last three blocks; `nonce_wipe`
+in dev and release) and write the result beside row 4. New and real, from
+the same work: `Passkey::create`, `Passkey::register` (ARM) and
+`frost::commit` leave pieces of long-term keys; a second patch is being
+written, for the owner and a cryptographer.

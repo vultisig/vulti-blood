@@ -1,36 +1,70 @@
-Title: `std.text.zeroize` cannot reach a short text that was cloned and then moved
+Title: [std] `std.text.zeroize` cannot reach the bytes a short `str` leaves behind when it is moved
 Labels: enhancement
 
 **Problem**
-A `str` of up to 23 bytes that is cloned lies in the value itself, also when the original has a block of its own (`std.rt.str_clone_val`). A move copies those bytes and leaves the old
-ones: when a `Vec` grows, when an element is taken out, when a list is sorted. `std.text.zeroize` on the text where it is now does not reach them, and nothing else can.
+A `str` of up to 23 bytes can lie in the value itself, and a clone of an owned one always does, even when the original has a block of its own (`std.rt.str_clone_val`). Moving such a text, or a
+record that holds it, copies the bytes and leaves the old ones where they were, for example in the block of a list whose records went to other lists. `std.text.zeroize` clears the text
+where it is now, and the program has no handle on the old bytes any more. The docs of `zeroize` say that an inline string "wipes its 24-byte slot"; they do not say that earlier slots stay.
 
-In the program below 100 records are pushed to a `Vec`, then every text in it is given to `zeroize`. With `one.clone()` 63 copies of the text are left in memory that was freed. With a text
-made in a block of its own (`std.text.with_capacity(n + 1)`, then `push`) there are none.
+`lib.blood`:
 ```blood
+namespace repro
+
 struct Rec { text: str, n: u64 }
 
+/// A copy of `s` in a block of its own.
+fn own(s: str) -> str {
+    let out = std.text.with_capacity(s.len() + 1)
+    out.push(s)
+    out
+}
+
+/// The text of `bytes`: 0 in a block of its own; 1 a clone of such a one; 2 made short, never cloned.
+fn made(bytes: [u8], how: u64) -> str {
+    let s = try { std.bytes.to_str(bytes)? } catch { _ => return "" }
+    if how == 2 { return s }
+    let one = own(s)
+    std.text.zeroize(mut s)
+    if how == 0 { return one }
+    let copy = one.clone()
+    std.text.zeroize(mut one)
+    copy
+}
+
+/// Fills a list with 100 records, moves the odd ones to another list and the even ones to a third, then
+/// gives every text there is to `zeroize`.
 @export("keep")
-pub fn keep(bytes: [u8]) -> u64 {
-    let s = try { std.bytes.to_str(bytes)? } catch { _ => return 0 }
-    let list: Vec<Rec> = []
-    for i in 0..100 {
-        let one = Rec { text: own(s), n: i }    // own: with_capacity, push
-        list.push(one.clone())
-        std.text.zeroize(mut one.text)
-    }
-    for r in mut list { std.text.zeroize(mut r.text) }
-    list.len()
+pub fn keep(bytes: [u8], how: u64) -> u64 {
+    let all: Vec<Rec> = Vec.with_capacity(100)
+    for i in 0..100 { all.push(Rec { text: made(bytes, how), n: i }) }
+    let odd: Vec<Rec> = Vec.with_capacity(100)
+    let even: Vec<Rec> = Vec.with_capacity(100)
+    for r in move all { if r.n % 2 == 1 { odd.push(r) } else { even.push(r) } }
+    for r in mut odd { std.text.zeroize(mut r.text) }
+    for r in mut even { std.text.zeroize(mut r.text) }
+    odd.len() + even.len()
 }
 ```
-Seen on 0.0.23 (f3fc22cb) and dev f80a1fe2, Linux x86_64, `--release --emit staticlib`, built-in libLLVM and clang 18 alike; memory counted by the C host, off the stack.
+`package.blood`: `Package { name: "repro", version: "0.1.0", ffi: Ffi { symbols: ["keep"] } }`
+```sh
+blood build . --release --emit staticlib --emit-header h.h -o x.a
+clang -O1 host.c x.a -lm -lpthread -ldl -o x
+```
+`host.c` calls `keep` with a text of 16 letters, clears its own buffer, then reads all writable memory of the process but the stack (`/proc/self/maps`) and counts the text. One run each:
+
+| `how` | copies left |
+|---|---:|
+| 0: a block of its own | 0 |
+| 1: a clone of one that has a block of its own | 99 |
+| 2: made short, never cloned | 99 |
+
+The same on 0.0.23 (f3fc22cb) and dev f80a1fe2, with the built-in libLLVM and with `BLOOD_RELEASE_CC=clang` (clang 18), Linux x86_64.
 
 **Proposed behavior**
-One of these, the first being the smallest:
-- The docs of `std.text.zeroize` say it: it clears the text where it is, not where it was moved from, and a short text is moved with its bytes; a clone of any text of up to 23 bytes is such a text.
-- A way to copy a text into a block of its own (`std.text.clone_boxed(s)`), so that moves carry the address alone.
-- A clone of a text that has a block of its own gets one too.
+- The docs of `std.text.zeroize` say it: it does not reach where a short text was before it was moved, and a clone of up to 23 bytes is always such a text.
+- They name the way round it, or std gets a function for it: a text made with `std.text.with_capacity(n + 1)` and `push` has a block of its own, so a move carries the address alone.
 
 **Alternatives**
-`Secret<Vec<u8>>`, whose bytes are never in the value; it is `linear`, so records that hold one cannot be cloned or kept in the usual lists. Copying each field by hand, which nothing checks: `.clone()` cannot be
-given another meaning for a type, nor forbidden for it without forbidding `match` and `for` too.
+`Secret<Vec<u8>>`, whose bytes are never in the value. It is `linear`, so records that hold one cannot be cloned or dropped like others.
+
+Related: #4272.

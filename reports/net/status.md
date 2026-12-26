@@ -21,6 +21,8 @@
 
 ## For the Mac session
 
+**The Mac has run this** (`reports/handoff/mac/tailcat-drop-in.md`, at 2c7fcf52): 494 of 494, all four pairs through a public relay, the app builds with it. That was before direct paths, the judge for iOS and the kept roots: **none of these has run on a Mac yet.** To do again: `build.sh`, `mac.sh`, and new `python3 $V/checks/net/libtailcat/roots.py /tmp/tc-mac/libtailcat.dylib` (was 105 ms at each connection; wanted: the first so, the others under 1 ms).
+
 What the first Mac build needs from here: one static library in the place of Go's. No Swift changes. Wants `blood` 0.0.23 on PATH (upstream's or the fork), Xcode's tools, Python 3, the network once for upstream's `cbor` (by hash). V is this repository, A the worktree of vulti with `scripts/build-tailcat.sh apple` and `host` run for the baseline.
 
 ```sh

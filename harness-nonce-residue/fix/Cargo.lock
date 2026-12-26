@@ -886,6 +886,7 @@ dependencies = [
 name = "nonce-residue-fix"
 version = "0.0.0"
 dependencies = [
+ "curve25519-dalek 5.1.0",
  "ecdsa",
  "hex",
  "hmac",

@@ -1,27 +1,28 @@
 The same search finds a bare signature's, in this program:
 
-p384: SigningKey::sign (20 keys, 22 forms looked for, 6855 bytes of stack used)
-    1/nonce, Montgomery limbs: bytes 0..48 (48 long), 2783 below the call, 20 of 20
+p384: SigningKey::sign (20 keys, 22 forms looked for, 6823 bytes of stack used)
+    1/nonce, Montgomery limbs: bytes 0..48 (48 long), 2751 below the call, 20 of 20
     DRBG K, xor opad: bytes 0..48 (48 long), 719 below the call, 20 of 20
     DRBG V, bytes: bytes 0..48 (48 long), 591 below the call, 20 of 20
-    DRBG V, bytes: bytes 0..48 (48 long), 1695 below the call, 20 of 20
-    nonce, Montgomery limbs: bytes 0..8 (8 long), 2319 below the call, 20 of 20
-    nonce, Montgomery limbs: bytes 0..48 (48 long), 2303 below the call, 20 of 20
-    nonce, Montgomery limbs: bytes 8..16 (8 long), 2071 below the call, 20 of 20
-    nonce, Montgomery limbs: bytes 16..24 (8 long), 2079 below the call, 20 of 20
-    nonce, Montgomery limbs: bytes 24..32 (8 long), 2415 below the call, 19 of 20
-    nonce, Montgomery limbs: bytes 24..33 (9 long), 2415 below the call, 1 of 20
-    nonce, Montgomery limbs: bytes 32..40 (8 long), 2087 below the call, 20 of 20
-    nonce, Montgomery limbs: bytes 40..48 (8 long), 2423 below the call, 20 of 20
-    nonce, bytes: bytes 0..48 (48 long), 1487 below the call, 20 of 20
-    nonce, bytes: bytes 0..48 (48 long), 5087 below the call, 20 of 20
-    nonce, bytes: bytes 16..24 (8 long), 2063 below the call, 20 of 20
-    nonce, limbs: bytes 0..48 (48 long), 1439 below the call, 20 of 20
-    z+r*key, Montgomery limbs: bytes 16..24 (8 long), 3111 below the call, 20 of 20
-    z+r*key, Montgomery limbs: bytes 23..32 (9 long), 3128 below the call, 1 of 20
-    z+r*key, Montgomery limbs: bytes 24..32 (8 long), 3127 below the call, 19 of 20
-    z+r*key, Montgomery limbs: bytes 32..40 (8 long), 3143 below the call, 20 of 20
-    z+r*key, Montgomery limbs: bytes 40..48 (8 long), 3159 below the call, 20 of 20
+    DRBG V, bytes: bytes 0..48 (48 long), 1375 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 0..8 (8 long), 2279 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 0..48 (48 long), 2271 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 8..16 (8 long), 2047 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 16..24 (8 long), 2055 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 24..32 (8 long), 2391 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 32..40 (8 long), 2375 below the call, 20 of 20
+    nonce, Montgomery limbs: bytes 40..48 (8 long), 2351 below the call, 20 of 20
+    nonce, bytes: bytes 0..48 (48 long), 1551 below the call, 20 of 20
+    nonce, bytes: bytes 0..48 (48 long), 5055 below the call, 20 of 20
+    nonce, bytes: bytes 16..24 (8 long), 1791 below the call, 20 of 20
+    nonce, bytes: bytes 16..24 (8 long), 1799 below the call, 20 of 20
+    nonce, limbs: bytes 0..8 (8 long), 1775 below the call, 19 of 20
+    nonce, limbs: bytes 0..9 (9 long), 1775 below the call, 1 of 20
+    nonce, limbs: bytes 8..16 (8 long), 1783 below the call, 20 of 20
+    z+r*key, Montgomery limbs: bytes 16..24 (8 long), 3079 below the call, 20 of 20
+    z+r*key, Montgomery limbs: bytes 24..32 (8 long), 3095 below the call, 20 of 20
+    z+r*key, Montgomery limbs: bytes 32..40 (8 long), 3111 below the call, 20 of 20
+    z+r*key, Montgomery limbs: bytes 40..48 (8 long), 3127 below the call, 20 of 20
 
 p384: sign in a function of its own, then zeroize_stack::<16 KiB> (20 keys, 22 forms looked for, 16471 bytes of stack used)
     nothing
@@ -33,53 +34,51 @@ p384: hazmat::sign_prehashed, the nonce given by reference (20 keys, 22 forms lo
     z+r*key, Montgomery limbs: bytes 32..40 (8 long), 999 below the call, 20 of 20
     z+r*key, Montgomery limbs: bytes 40..48 (8 long), 1015 below the call, 20 of 20
 
-vulti-core: reconcile, two versions of a login; session still open (20 keys, 22 forms looked for, 150727 bytes of stack used)
+vulti-core: reconcile, two versions of a login; session still open (20 keys, 22 forms looked for, 150807 bytes of stack used)
     nothing
 
-vulti-core: reconcile, two versions of a login; then locked (20 keys, 22 forms looked for, 150727 bytes of stack used)
+vulti-core: reconcile, two versions of a login; then locked (20 keys, 22 forms looked for, 150807 bytes of stack used)
     nothing
 
-vulti-core: reconcile, two versions of a login; locked, the log written as JSON (20 keys, 22 forms looked for, 150727 bytes of stack used)
+vulti-core: reconcile, two versions of a login; locked, the log written as JSON (20 keys, 22 forms looked for, 150807 bytes of stack used)
     nothing
 
-vulti-core: reconcile, two versions of a login; locked, then a login saved (20 keys, 22 forms looked for, 150727 bytes of stack used)
+vulti-core: reconcile, two versions of a login; locked, then a login saved (20 keys, 22 forms looked for, 150807 bytes of stack used)
     nothing
 
-vulti-core: reconcile, locked saves too; session still open (20 keys, 22 forms looked for, 150727 bytes of stack used)
+vulti-core: reconcile, locked saves too; session still open (20 keys, 22 forms looked for, 150807 bytes of stack used)
     nothing
 
-vulti-core: reconcile, locked saves too; then locked (20 keys, 22 forms looked for, 150727 bytes of stack used)
+vulti-core: reconcile, locked saves too; then locked (20 keys, 22 forms looked for, 150807 bytes of stack used)
     nothing
 
-vulti-core: reconcile, locked saves too; locked, the log written as JSON (20 keys, 22 forms looked for, 150727 bytes of stack used)
+vulti-core: reconcile, locked saves too; locked, the log written as JSON (20 keys, 22 forms looked for, 150807 bytes of stack used)
     nothing
 
-vulti-core: reconcile, locked saves too; locked, then a login saved (20 keys, 22 forms looked for, 150727 bytes of stack used)
+vulti-core: reconcile, locked saves too; locked, then a login saved (20 keys, 22 forms looked for, 150807 bytes of stack used)
     nothing
 
-vulti-core: resolve, a locked save accepted; session still open (20 keys, 22 forms looked for, 140359 bytes of stack used)
+vulti-core: resolve, a locked save accepted; session still open (20 keys, 22 forms looked for, 140439 bytes of stack used)
     nothing
 
-vulti-core: resolve, a locked save accepted; then locked (20 keys, 22 forms looked for, 140359 bytes of stack used)
+vulti-core: resolve, a locked save accepted; then locked (20 keys, 22 forms looked for, 140439 bytes of stack used)
     nothing
 
-vulti-core: resolve, a locked save accepted; locked, the log written as JSON (20 keys, 22 forms looked for, 140359 bytes of stack used)
+vulti-core: resolve, a locked save accepted; locked, the log written as JSON (20 keys, 22 forms looked for, 140439 bytes of stack used)
     nothing
 
-vulti-core: resolve, a locked save accepted; locked, then a login saved (20 keys, 22 forms looked for, 140359 bytes of stack used)
+vulti-core: resolve, a locked save accepted; locked, then a login saved (20 keys, 22 forms looked for, 140439 bytes of stack used)
     nothing
 
 control, vulti-core: resolve, locked, 192 KiB overwritten (20 keys, 22 forms looked for, 199975 bytes of stack used)
     nothing
 
 vulti-core: Passkey::assert, then the passkey dropped (20 keys, 23 forms looked for, 4127 bytes of stack used)
-    1/nonce, limbs: bytes 0..8 (8 long), 2207 below the call, 19 of 20
-    1/nonce, limbs: bytes 0..9 (9 long), 2207 below the call, 1 of 20
+    1/nonce, limbs: bytes 0..8 (8 long), 2207 below the call, 20 of 20
     DRBG K, xor opad: bytes 0..32 (32 long), 719 below the call, 20 of 20
     DRBG V, bytes: bytes 0..8 (8 long), 655 below the call, 20 of 20
     nonce, bytes: bytes 0..32 (32 long), 3335 below the call, 20 of 20
-    nonce, bytes: bytes 20..32 (12 long), 1483 below the call, 1 of 20
-    nonce, bytes: bytes 21..32 (11 long), 1482 below the call, 19 of 20
+    nonce, bytes: bytes 21..32 (11 long), 1482 below the call, 20 of 20
     nonce, limbs: bytes 0..32 (32 long), 1231 below the call, 20 of 20
     z+r*key, limbs: bytes 16..24 (8 long), 1191 below the call, 20 of 20
 

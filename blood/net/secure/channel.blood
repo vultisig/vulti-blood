@@ -37,6 +37,11 @@ pub linear struct Channel { phase: Phase, rx: std.bytes.Bytes, outside: bool }
 /// For the relay `host`; `cert` and `insecure` as the map or address has them. `seed`: 32 new random
 /// bytes, for this connection alone; the caller wipes its copy.
 pub fn Channel.new(host: str, cert: str, insecure: bool, move roots: tls.TrustStore, seed: [u8; 32], now: std.time.Timestamp) -> Channel fails { Error } {
+    make(host, cert, insecure, std.sync.Shared.new<tls.TrustStore>(move roots), false, seed, now)?
+}
+
+/// The same with roots that others use as well: this reference to them is the channel's.
+pub fn Channel.shared(host: str, cert: str, insecure: bool, move roots: std.sync.Shared<tls.TrustStore>, seed: [u8; 32], now: std.time.Timestamp) -> Channel fails { Error } {
     make(host, cert, insecure, move roots, false, seed, now)?
 }
 
@@ -44,13 +49,27 @@ pub fn Channel.new(host: str, cert: str, insecure: bool, move roots: tls.TrustSt
 /// `question` has the server's chain and `ready` stays false, nothing is sent or read, until `verdict`. What Blood can check
 /// it still does: the certificate's name, time and use, and that the server has its key.
 pub fn Channel.judged(host: str, cert: str, insecure: bool, seed: [u8; 32], now: std.time.Timestamp) -> Channel fails { Error } {
-    make(host, cert, insecure, tls.TrustStore.new(), true, seed, now)?
+    make(host, cert, insecure, std.sync.Shared.new<tls.TrustStore>(tls.TrustStore.new()), true, seed, now)?
 }
 
-fn make(host: str, cert: str, insecure: bool, move roots: tls.TrustStore, outside: bool, seed: [u8; 32], now: std.time.Timestamp) -> Channel fails { Error } {
-    if insecure || (!cert.is_empty() && cert != host) { fail .NotSupported }
-    let server_name = try { tls.ServerName.parse(host)? } catch { tls.BadServerName { .. } => fail Error.BadHost }
-    let hs = tls.TlsHandshake.client(tls.ClientConfig { server_name, roots, judged_outside: outside }, seed, now)
+fn make(host: str, cert: str, insecure: bool, move roots: std.sync.Shared<tls.TrustStore>, outside: bool, seed: [u8; 32], now: std.time.Timestamp) -> Channel fails { Error } {
+    if insecure || (!cert.is_empty() && cert != host) {
+        roots.release()
+        fail .NotSupported
+    }
+    let server_name = try { tls.ServerName.parse(host)? } catch { tls.BadServerName { .. } => {
+        roots.release()
+        fail Error.BadHost
+    } }
+    let hs = if outside {
+        roots.release()
+        tls.TlsHandshake.client(tls.ClientConfig { server_name, roots: tls.TrustStore.new(), judged_outside: true }, seed, now)
+    } else {
+        let c = tls.Client.from_shared(server_name, move roots, [], [])
+        let h = c.handshake(seed, now)
+        c.close()
+        h
+    }
     Channel { phase: .Shaking { hs }, rx: std.bytes.Bytes.new(), outside }
 }
 

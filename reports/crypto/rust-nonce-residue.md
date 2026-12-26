@@ -125,6 +125,8 @@ A copy left on purpose is found (whole, 20 of 20, each curve and build). After a
   P-384 are not affected, and it carries a withdrawal date of 2026-12-15. By reading, `hazmat.rs` on the main branch still has the same `k_inv` line.
   0.17.1 was **not measured**: it is not in the lock file.
 
+> **Scope of the "clean after" results in section 7:** x86-64 Linux when written. Section 8 has 64-bit ARM Linux, emulated, and what a Mac found.
+
 ## 7. The fix in vulti-core, as a patch for review (decision 17)
 
 `rust-nonce-residue/vulti-stack.patch`: three commits on `3f6bfc16`, `git am`. Applied to no branch, pushed nowhere. Each puts the existing `seal3::off_the_stack`
@@ -149,7 +151,7 @@ Longest run / places, 20 keys each, `harness-nonce-residue/fix`, places in `resu
   That commit rests on it, and has no test that fails without it; its message says so. The wipe covers the ECDSA half only: what ML-DSA leaves was not looked for.
 - **Outputs unchanged:** 200 fixed seeds a path, the same digest of all outputs before and after in the four builds; every signature verified (ML-DSA's too), and equal to the one
   the crate makes with the same key.
-- **New tests**, `tests/nonce_wipe.rs`, x86-64 only: the passkey's and the identity's fail without the fix and pass with it, in dev and in release. fmt clean; clippy `-D warnings` clean.
+- **New tests**, `tests/nonce_wipe.rs`, x86-64 and, since section 8, 64-bit ARM: the passkey's and the identity's fail without the fix and pass with it, in dev and in release (ARM Linux: in release only). fmt clean; clippy `-D warnings` clean.
 - An early version of the scanner showed 16 bytes of the key after the fix: its own copy, in saved registers. The key is now read after the run.
 
 `cargo test --locked -p vulti-core --no-fail-fast`, passed / failed / ignored:
@@ -171,11 +173,96 @@ The three more are `nonce_wipe.rs`. The two dev failures are the same with and w
 | `SoftwareIdentity::sign` | 43.0 to 44.6 | 46.0 to 46.3 |
 
 **Not covered:**
-- Registers, the heap, and anything the kernel saved. arm64 and macOS: not run; the new tests do not run there.
-- `Passkey::create`, `public_key_cose` and `register` handle the passkey's key without the helper: by reading, not measured.
+- Registers, the heap, and anything the kernel saved. arm64 and other calls that hold keys: section 8.
 - Signing outside the core, by reading. Swift: `Identity.swift` (Secure Enclave, or CryptoKit in software), `SshAgent.swift` (the same two). Android: `Keys.kt` (Keystore). Desktop:
   `SoftKeys.kt` (Java's `SHA256withECDSA`, in software), and the TPM and Windows keys. Passkeys are signed by the core in all apps (`passkeyAssert`).
 - More stack: these calls now need about 99 KB where they used 4 to 5 KB. No thread that small was looked for in the apps.
+
+## 8. Key bytes on arm64
+
+2026-12-26. A Mac run (`reports/handoff/mac/blood-core-mac.md`, row 4) found 8 bytes of the passkey's **signing key** 135 bytes below the call, after `Passkey::assert` with the patch and a
+16 KiB wipe, 20 of 20. Taken here as a finding of its own.
+
+**Result: those bytes were the scanner's own copy, not the core's.** Shown on ARM Linux; on the Mac it is a strong inference until the run below. The patch's source is unchanged.
+**But three other calls do leave pieces of long-term keys**, on ARM and on x86-64. They are not in the patch.
+
+### The 8 bytes
+
+`qemu-aarch64` 8.2.2, the setup of `linux-arm64.md`, LTO release, patched core. "Apple" is the same Linux program compiled with `-C target-cpu=apple-m1`, which is what Rust uses for Macs.
+
+| scanner `core`, `Passkey::assert` | generic ARM | Apple |
+|---|---|---|
+| as the Mac had it: reads the key into a `SigningKey` before the run | nothing | **8-byte pieces of the key, 20 of 20** |
+| the same, the key read after the run | not run | nothing |
+| the same, the passkey also made on another thread | not run | nothing |
+
+- **Seen directly:** just before the call, registers `x23` and `x24` already held bytes 16 to 23 and 24 to 31 of the scanner's key. The pieces found were those same two. A function that is called
+  saves such registers on the stack before it uses them, so the scanner's copy lands in the area it then searches.
+- **Which function, and when:** any callee that saves `x23` and `x24`, before or after the wipe. The machine code of `Passkey::assert` starts by saving them and never loads the key itself: only the closure inside `off_the_stack` does.
+- **Why the wipe does not remove it on the Mac (inferred):** 135 bytes below the call is in the frame of the scanner's own closure, which calls the wipe. A wipe clears only what is below its caller. In the ARM build
+  here that closure's frame is 480 bytes, and the core's frames lie below it.
+- **A gap in the helper, harmless here:** `overwrite` starts 40 bytes below its caller's frame. On ARM those bytes hold registers saved for `assert`, which has no key in them, and nothing of the closure's own. Read in this one build.
+- The 16 bytes seen on x86-64 (section 7) were the same mistake. It was mended in `fix` but not in `core`, which is what the Mac ran: my omission. Both now make keys on another thread and read them after the run.
+
+### The three signing calls, with the mended scanner
+
+`results/fix2-*`, 20 keys each, longest run / places. The outputs' digests are the same in all six runs, and equal to section 7's.
+
+| | generic ARM | Apple | x86-64 |
+|---|---|---|---|
+| `Passkey::assert` before: nonce; key | 32 / 2; 32 / 8 | 32 / 2; 32 / 6 | 32 / 7; 32 / 4 |
+| `SoftwareIdentity::sign` before: nonce; key | 32 / 2; 8 / 5 | 32 / 2; 8 / 4 | 32 / 5; 8 / 2 |
+| `sign_retirement` before | nothing | nothing | nothing |
+| **all three, after** | **nothing** | **nothing** | **nothing** |
+
+### Other calls that hold a long-term key: three leave pieces
+
+The same with and without the patch, which does not touch them; numbers are of the patched tree. None is whole; every run is 8 bytes or more of the scalar as limbs.
+
+| call | generic ARM | Apple | x86-64 |
+|---|---|---|---|
+| `Passkey::create` (the new passkey's key, 32 bytes) | **25 / 4** | **24 / 2** | **24 / 6** |
+| `Passkey::register` (the same key) | **8 / 1** | **16 / 2** | nothing |
+| `frost::commit` (this device's share of an SSH key, 32 bytes) | **8 / 3** | **17 / 4** | **25 / 1** |
+| `partial_unlock` (this device's P-384 share) | nothing | nothing | nothing |
+| `VaultPublic::create` (the retire key) | nothing | nothing | nothing |
+
+- The last two are inside `off_the_stack` already. The first three are not, by reading. `frost::sign_share` and `cosign` load the same share and are not either: **not measured**.
+- One SSH share alone does not sign; two devices are needed.
+- **Recommended, not done:** the same helper round `Passkey::create`, `Passkey::signing_key`'s callers (`register`, `public_key_cose`, `public_key_spki`), `frost::commit`, `sign_share` and `cosign`, as a second patch.
+
+### The patch
+
+Source as before. The test now runs on ARM too, and its control is mended: the compiler could put the control's copy where the search does not look, which is probably why it failed on the Mac in dev.
+
+| `nonce_wipe.rs`, three tests | without the fix | with it |
+|---|---|---|
+| x86-64, dev and release | control passes, 2 fail | 3 pass |
+| ARM Linux, both kinds, release | control passes, 2 fail | 3 pass |
+| ARM Linux, both kinds, dev | **3 pass: it shows nothing there** | 3 pass |
+
+The whole suite was not run again: only this test file differs from what section 7 counted. It was not run on ARM.
+
+### For the Mac session
+
+```
+cd harness-nonce-residue/core      # its vulti-core pointed at a scratch tree with vulti-stack.patch, as before
+cargo run --release                # Passkey::assert: expected "nothing" in the last three blocks
+cargo test -p vulti-core --test nonce_wipe            # in the patched tree, dev; and again with --release
+```
+
+If key bytes are still there, the explanation above is wrong for macOS. Then: `fix`, by `tools/fix.sh`, as `nonce-residue-fix` and `nonce-residue-fix keys`; and which registers hold key limbs just before the call.
+
+### For the cryptographer
+
+Vulti's long-term scalars pass through plain values in the Rust crates, and each call can leave pieces of them in dead stack. `off_the_stack` removes what was looked for wherever it is used, and the calls above are
+where it is not. Please judge whether pieces of 8 to 25 bytes of a P-256 key, or of one FROST share, need treating as urgently as a whole nonce. Reading them takes access to the process's memory. What the pieces would allow was not worked out.
+
+### Run, read, not checked
+
+- **Run:** ARM Linux under emulation and x86-64 Linux, release; `nonce_wipe.rs` in dev too.
+- **Read:** the machine code of `assert`, `run` and `overwrite` in one Apple-kind build; which calls use the helper.
+- **Not checked:** macOS and iOS themselves, real ARM processors, `sign_share`, `cosign`, `public_key_cose` alone, reshare and DKG, the ML-DSA and ML-KEM keys, pieces under 8 bytes, registers, the heap.
 
 ## Run it again
 

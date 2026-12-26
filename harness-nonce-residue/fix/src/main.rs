@@ -13,6 +13,11 @@ use sha2::{Digest, Sha256, Sha384};
 use std::collections::BTreeMap;
 use std::hint::black_box;
 use std::time::Instant;
+use p384::elliptic_curve::PrimeField;
+use vulti_core::frost::commit;
+use vulti_core::sharing::{dkg_deal_on, dkg_finalize};
+use vulti_core::unlock::partial_unlock;
+use vulti_core::Ed25519;
 use vulti_core::pairing::{IdentityKey, SoftwareIdentity};
 use vulti_core::passkey::Passkey;
 use vulti_core::pq_identity::PqIdentity;
@@ -80,6 +85,13 @@ fn mac(key: &[u8], parts: &[&[u8]]) -> [u8; 32] {
     m.finalize().into_bytes().into()
 }
 
+/// Makes a key on another thread. Made here, or read here before the run, its
+/// limbs can stay in registers that the call then saves on the stack: the
+/// scanner's own copy, which looks like one that the core left.
+fn elsewhere<T: Send>(rng: &mut Seeded, f: impl FnOnce(&mut Seeded) -> T + Send) -> T {
+    std::thread::scope(|s| s.spawn(|| f(rng)).join().unwrap())
+}
+
 const MESSAGE: &[u8] = b"a message to sign";
 
 /// Makes a case, signs under the scanner, and gives the forms to look for and
@@ -88,7 +100,7 @@ const MESSAGE: &[u8] = b"a message to sign";
 fn case(path: &str, rng: &mut Seeded, copy: &mut [u8]) -> (Vec<Form>, [u8; 32]) {
     match path {
         "Passkey::assert" => {
-            let p = Passkey::create("x.com", b"user", "jo", "Jo", 5, rng).unwrap();
+            let p = elsewhere(rng, |r| Passkey::create("x.com", b"user", "jo", "Jo", 5, r).unwrap());
             // Its key is read after the run: before, the scanner's own copy could
             // sit in registers that the call saves on the stack.
             let mut out = None;
@@ -103,7 +115,7 @@ fn case(path: &str, rng: &mut Seeded, copy: &mut [u8]) -> (Vec<Form>, [u8; 32]) 
         }
         "SoftwareIdentity::sign" => {
             let again = rng.clone();
-            let id = SoftwareIdentity::generate(rng);
+            let id = elsewhere(rng, |r| Box::new(SoftwareIdentity::generate(r)));
             let mut out = vec![];
             left_by(&mut || out = black_box(&id).sign(MESSAGE).unwrap(), None, copy);
             let key = p256::ecdsa::SigningKey::generate_from_rng(&mut { again });
@@ -170,6 +182,128 @@ fn outputs() {
     }
 }
 
+// ------------------------------------------ other calls that hold a long-term key
+
+/// A scalar as bytes, limbs and Montgomery limbs. `be`: its bytes are big-endian.
+fn scalar<F: PrimeField>(name: &str, x: F, bits: usize, be: bool) -> Vec<Form> {
+    let mut mont = x;
+    (0..bits).for_each(|_| mont = mont.double());
+    let raw = |x: F| x.to_repr().as_ref().to_vec();
+    let limbs = |x: F| if be { raw(x).into_iter().rev().collect() } else { raw(x) };
+    let form = |form: &str, bytes| Form { name: format!("{name}, {form}"), bytes, least: 8 };
+    let mut out = vec![form("limbs", limbs(x)), form("Montgomery limbs", limbs(mont))];
+    if be {
+        out.push(form("bytes", raw(x)));
+    } else {
+        // curve25519-dalek computes with five words of 52 bits.
+        let n = |i: usize| (0..52).fold(0u64, |w, b| {
+            let at = i * 52 + b;
+            w | (at < 256 && raw(x)[at / 8] >> (at % 8) & 1 == 1).then_some(1u64 << b).unwrap_or(0)
+        });
+        out.push(form("52-bit words", (0..5).flat_map(|i| n(i).to_le_bytes()).collect()));
+    }
+    out
+}
+
+/// One member's share of a 2-of-2 key, dealt as devices do, and its scalar.
+macro_rules! member {
+    ($curve:ty, $scalar:ty) => {{
+        let dealt: Vec<_> = [1, 2].map(|d| dkg_deal_on::<$curve>(d, 2, b"test", &mut OsRng).unwrap()).into();
+        let dealings: Vec<_> = dealt.iter().map(|(_, d)| d.clone()).collect();
+        let mine: BTreeMap<u8, $scalar> = dealt.iter().zip([1, 2]).map(|((s, _), d)| (d, s.share_for(1).unwrap())).collect();
+        let share = dkg_finalize::<$curve>(1, 2, &[1, 2], b"test", &dealings, &mine).unwrap();
+        Box::new((share, mine[&1] + mine[&2]))
+    }};
+}
+
+fn apart<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|s| s.spawn(f).join().unwrap())
+}
+
+const KEYS: [&str; 5] = [
+    "Passkey::create", "Passkey::register", "partial_unlock (P-384 share)", "frost::commit (SSH, Ed25519 share)", "VaultPublic::create (retire key)",
+];
+
+fn key_case(path: &str, copy: &mut [u8]) -> Vec<Form> {
+    let of256 = |p: &Passkey| {
+        let key = p256::ecdsa::SigningKey::from_slice(&p.private_key).unwrap();
+        scalar("key", *key.as_nonzero_scalar().as_ref(), 256, true)
+    };
+    match path {
+        "Passkey::create" => {
+            let mut p = None;
+            left_by(&mut || p = Some(Passkey::create("x.com", b"user", "jo", "Jo", 5, &mut OsRng).unwrap()), None, copy);
+            of256(&p.unwrap())
+        }
+        "Passkey::register" => {
+            let p = apart(|| Passkey::create("x.com", b"user", "jo", "Jo", 5, &mut OsRng).unwrap());
+            left_by(&mut || drop(black_box(p.register(&[7; 32]).unwrap())), None, copy);
+            of256(&p)
+        }
+        "partial_unlock (P-384 share)" => {
+            let m = apart(|| member!(p384::NistP384, p384::Scalar));
+            let r = apart(|| Box::new(p384::PublicKey::from_secret_scalar(&p384::NonZeroScalar::generate())));
+            left_by(&mut || drop(black_box(partial_unlock(&m.0, &r, &mut OsRng).unwrap())), None, copy);
+            let public = p384::PublicKey::from_secret_scalar(&p384::NonZeroScalar::new(m.1).unwrap());
+            assert!(public == *m.0.public.verification_share(1).unwrap(), "not its scalar");
+            scalar("share", m.1, 384, true)
+        }
+        "frost::commit (SSH, Ed25519 share)" => {
+            let m = apart(|| member!(Ed25519, curve25519_dalek::Scalar));
+            left_by(&mut || drop(black_box(commit(&m.0, &[7; 16]).unwrap())), None, copy);
+            let public = curve25519_dalek::EdwardsPoint::mul_base(&m.1).compress().to_bytes();
+            assert!(public == m.0.public.verification_share(1).unwrap().to_bytes(), "not its scalar");
+            // frost.rs's tweak: the share of the key `[7; 16]`.
+            let mut h = sha2::Sha512::new();
+            for p in [&b"vulti/ssh-key/v1"[..], &m.0.public.group_public.to_bytes(), &[7; 16]] {
+                h.update((p.len() as u32).to_be_bytes());
+                h.update(p);
+            }
+            let t = curve25519_dalek::Scalar::from_bytes_mod_order_wide(&h.finalize().into());
+            let mut f = scalar("root share", m.1, 256, false);
+            f.extend(scalar("key share", m.1 + t, 256, false));
+            f
+        }
+        _ => {
+            let args = apart(|| {
+                let mut r = Seeded::fresh();
+                Box::new((p384::PublicKey::from_secret_scalar(&p384::NonZeroScalar::generate_from_rng(&mut r)), *p256::NonZeroScalar::generate_from_rng(&mut r).as_ref(), r))
+            });
+            let mut m = [0; 32];
+            let mut rng = args.2.clone();
+            left_by(&mut || drop(black_box(VaultPublic::create(&args.0, &args.1, &mut rng).unwrap())), None, copy);
+            args.2.clone().try_fill_bytes(&mut m).unwrap();
+            let mut h = Sha384::new();
+            for p in [&b"vulti/retire-ec/v3"[..], &m] {
+                h.update((p.len() as u32).to_be_bytes());
+                h.update(p);
+            }
+            scalar("retire key", <p384::Scalar as Reduce<p384::FieldBytes>>::reduce(&h.finalize()), 384, true)
+        }
+    }
+}
+
+fn keys() {
+    let mut copy = vec![0u8; AREA];
+    for path in KEYS {
+        let (mut found, mut forms, mut most) = (BTreeMap::new(), 0, 0);
+        for turn in 0..=TIMES {
+            let f = key_case(path, &mut copy);
+            forms = f.len();
+            assert!(copy[..64].iter().all(|b| *b == 0xa5), "more than AREA");
+            if turn > 0 {
+                most = most.max(used(&copy));
+                for f in &f {
+                    for (at, n, deep) in runs(&copy, f) {
+                        *found.entry((f.name.clone(), at, n, deep)).or_insert(0) += 1;
+                    }
+                }
+            }
+        }
+        print(&format!("vulti-core: {path}"), forms, most, &found);
+    }
+}
+
 /// The least of 15 means of 200 calls, in microseconds.
 fn time(f: &mut dyn FnMut()) -> f64 {
     let one = |f: &mut dyn FnMut()| {
@@ -195,6 +329,7 @@ fn times() {
 fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("outputs") => outputs(),
+        Some("keys") => keys(),
         Some("time") => times(),
         _ => residue(),
     }

@@ -679,3 +679,53 @@ Decisions 23 (issues may be filed upstream) and 24 are in
 - `vulti-wip/harden-iroh-split`: Iroh harness with and without the guard.
 - `vulti-wip/harden-tailcat-address`: Swift, when written.
 - Round 3's Swift (B, C, D, G) and translations.
+
+## Cloud state, 2026-12-26 11:50 UTC
+
+**Decisions since 07:40** (all in `reports/decisions.md`): 25 parity for
+blood/net and public relays allowed for tests; 26 iroh parked; 27 the
+goal is the first Mac build (Swift over Blood, iroh out, Blood tailcat):
+speed, size, feature parity; 28 vulti-blood is PUBLIC (pushing rules
+unchanged: agent-tools work stays under `vulti-wip/` here, never to
+vultisig/vulti); 29 iOS: upstream issue plus a shim that hands the
+relay's chain to Apple; 30 iOS floor 17.4.
+
+**First Mac build** (`reports/handoff/mac/`, brief `FIRST-BUILD.md`)
+- Attempt 1: "Vulti Blood" compiles, links, starts; stopped at the first
+  missing call. Since then the core is complete: all 294 calls the app
+  makes, 7,099,960 cases, two seeds, both back ends, 0 wrong
+  (`reports/mac/status.md`). Attempt 2 is the Mac agent's next run.
+- Blood tailcat dropped in on the Mac (relay-only build): 494 of 494
+  calls as Go's; main executable 26,422,712 -> 12,586,360;
+  tailcat 15,205,868 -> 1,554,539 (`tailcat-drop-in.md`). Direct paths
+  are on main since, never run on a Mac (`reports/net/direct.md`).
+- Baseline timings: `baseline-times.md`.
+- Open: short texts (to 23 bytes) left in freed memory after a lock;
+  mended on `vulti-wip/short-texts`, harness runs owed. Roots read at
+  every relay connection on the Mac, 105 ms.
+
+**Upstream** (`reports/fork/upstream-issues-0.0.23/post/posted.tsv`):
+anomalyco/blood issues 7225, 7226, 7227, 7228, 7290, 7291, 7292 and one
+comment on 950, posted by the owner's local agent as vulti-admin.
+Drafts not posted: 11 (iOS trust, waits for a simulator run), 12
+(short-text clone).
+
+**Vulti**
+- Round 3 final `vulti-wip/align-agent-round3` 23bf363a. `merge-2`
+  bd171043 and `harden-tailcat-address` 595ec05f pushed; reports owed.
+- Rust stack residue: the arm64 "key bytes" row was the scanner (to be
+  confirmed on the Mac); real pieces after `Passkey::create`,
+  `register`, `frost::commit`; a second patch is being written, patch
+  only (`reports/crypto/rust-nonce-residue.md` section 8).
+- For the owner, new: decoy activity box opens in 86 ms against 43 ms
+  (Blood, measured; same loop in Rust); `cached_version` lets a hash
+  map's order decide between two versions of one date
+  (`reports/mac/step6/log.md`); macOS floor 14.0 against Blood's 14.4.
+
+**Needs a Mac, added**
+- Attempt 2 of the first build; the direct-path tailcat build; a run
+  between two real networks.
+- `harness-nonce-residue/core` re-run (section 8); the Blood passkey
+  residue scan on arm64.
+- iOS: `checks/net/tls/roots-probe/run.sh` in a simulator; `judge-mac.sh`;
+  `ChainJudge.swift` compiled.
