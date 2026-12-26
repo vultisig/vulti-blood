@@ -28,5 +28,7 @@ One broken copy (a wide picture's screenshot without a line) is caught by the ve
 
 ## Run again by the lead
 
-Seed 79, both back ends, every test of both harnesses: 0 mismatches, 0 traps. The test that the reference is a copy of the pinned source needs the clone's place
-(`VULTI_CLONE`): with it, it passes for picture, picture_gallery and picture_key. Without it picture's says it skipped and passes, picture_gallery's fails.
+Seed 81, both back ends, on libraries built from a clean checkout of main at 861bf4ff, judged by each program's exit code: every test program of the harness passes. (A first rerun with seed 79 was
+read from output that was cut short, and is no evidence.)
+The test that the reference is a copy of the pinned source needs the clone's place (`VULTI_CLONE`): with it, it passes for picture, picture_gallery and picture_key. Without it
+picture's says it skipped and passes, picture_gallery's fails.

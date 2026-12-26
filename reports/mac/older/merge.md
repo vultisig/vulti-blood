@@ -37,4 +37,27 @@ Each differential also runs the normal form of every entry, long histories, ties
 
 ## Run again by the lead
 
-Seed 79, on both back ends, every test of the harness: 0 mismatches, 0 traps.
+Seed 81, both back ends, on libraries built from a clean checkout of main at 861bf4ff, judged by each program's exit code: every test program of the harness passes. (A first rerun with seed 79 was
+read from output that was cut short, and is no evidence.)
+## Wipes, added later
+
+Lines are the Rust's `merge.rs` at 3f6bfc16 unless a file is named. One is missing, in a file that is copied into frozen packages, so nothing was changed.
+
+| The Rust wipes | In the port | |
+|---|---|---|
+| 69 the password and the notes a newer one replaces; `combine`'s notes | `replace` | there |
+| 84 a code's secret | `Entry.wipe_totp` | there |
+| passkey.rs 78 a passkey's private key | `Entry.wipe_passkey` | there |
+| 91 an item's values | `Entry.wipe_item` | there |
+| **item.rs 103, 115 the rest of that item, as it is dropped: kind, title, folder and the names of its fields** | `Entry.wipe_item` leaves them | **missing** |
+| 97 a file's key | `Entry.wipe_file` | there |
+| 266 the past passwords | `Entry.wipe_history` | there |
+| 273 the line a locked Edit adds | `take_newest` | there |
+
+**Missing: `blood/merge/entry.blood`, `wipe_item`.** The file is copied into blood/passkey, quick, actlog and vault, all frozen. The change would be: wipe `kind`, `title`, `folder` and each key there too.
+
+Beside the Rust: `maps` in `merge.blood` copies the names of an item's fields to compare them, and frees the copies; the Rust compares in place. That file is copied too.
+
+`quick.blood`, the only file changed for 3f6bfc16, holds sites and no secret; the Rust wipes nothing there.
+
+Run: `wipe.rs` and `escaped.rs`, both back ends, 0 copies left off the stack. They look at an item's values, not at its title.

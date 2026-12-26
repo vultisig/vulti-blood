@@ -32,4 +32,19 @@ One broken copy (`five-numbers`) was missed at first because it changed nothing;
 
 ## Run again by the lead
 
-Seed 79, on both back ends, every test of the harness: 0 mismatches, 0 traps.
+Seed 81, both back ends, on libraries built from a clean checkout of main at 861bf4ff, judged by each program's exit code: every test program of the harness passes. (A first rerun with seed 79 was
+read from output that was cut short, and is no evidence.)
+## Wipes, added later
+
+Lines are the Rust's `csv.rs` at 3f6bfc16. **None is missing**, read line by line; nothing was changed.
+
+| The Rust wipes | In the port | |
+|---|---|---|
+| 29 the finished text, when it is dropped | the seam, also when the caller's room is too small | there |
+| 61, 80 the text so far, when it grows | `Text.push` | there |
+| 70, 226 the text taken out for the next owner | `logins_csv` moves it | there |
+| 248 the login page of a row | `export_logins` | there |
+
+login_page.rs's `open_url`, which csv.rs calls, wipes nothing. The port wipes what it makes there (the host, path and query). The entries are the caller's; the seam wipes its own.
+
+Run: `wipe.rs` and `escaped.rs`, both back ends, 0 copies left. They have a secret in the password, the notes and the login page.
