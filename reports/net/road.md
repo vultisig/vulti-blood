@@ -119,6 +119,6 @@ looked for secrets left in its memory: frames are sealed but for the plain ones,
 - `walk.blood`: `sleep` and `until` went on only while `waits()`, which does not count that automatic sync is on, so a script's `sleep 14` was over at once. The window does not need it: the road's bell wakes it when a connection is there.
 - `main.blood`: `VULTI_KIND` and `VULTI_PORT`, for tests beside the experiment's Swift app (`_vultiblood._tcp`, 47833).
 
-With it: the app's tests 267 of 267, and the Mac's half compiles here (not linked, not run).
+With it: the app's tests 270 of 270, and the Mac's half compiles here (not linked, not run).
 
 The Mac's run of all this: `road/mac.md`, with `checks/net/road/app-mac.sh`.
