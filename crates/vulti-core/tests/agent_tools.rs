@@ -3142,3 +3142,54 @@ fn an_agent_does_not_choose_between_two_codes() {
     w.tool("vulti_settle_pending", one);
     assert_eq!(w.entry("shop").totp.as_ref().unwrap().secret, old);
 }
+
+/// A change the vault did not take is none, over several accesses too.
+#[test]
+fn a_change_that_was_not_made_is_not_counted_over_accesses() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    for n in 0..12 {
+        w.access(&["shop"]);
+        let save = w.propose(login("", "shop.example", "me", &format!("typed-{n}")));
+        let args = json!({"pending_id": save, "action": "keep"});
+        let mut call = w.asked("vulti_settle_pending", args);
+        w.up_to(&mut call, |s| matches!(s, Step::Resolve { .. }));
+        let mut answer = Answer::Failed;
+        while let Step::Read = call.next(answer, w.now) {
+            answer = w.read();
+        }
+    }
+    w.access(&["shop"]);
+    w.start("shop");
+}
+
+/// A password the login had before, kept again, takes its own place: nothing
+/// leaves the history.
+#[test]
+fn a_password_of_the_history_pushes_none_out() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    for n in 0..11 {
+        w.typed("shop", &format!("typed-{n}"));
+    }
+    w.refused("vulti_start_rotation", json!({"login_id": "shop"}));
+    let had = w.entry("shop").password_history.len();
+    let save = w.propose(login("", "shop.example", "me", "typed-4"));
+    let args = json!({"pending_id": save, "action": "keep"});
+    w.tool("vulti_settle_pending", args);
+    let e = w.entry("shop");
+    assert_eq!((&*e.password, e.password_history.len()), ("typed-4", had));
+}
+
+/// The user renamed the login while its new password waits, and another login
+/// has the name it had, so the save is still there: a tool does not rename it
+/// either, though the save matches the other one alone.
+#[test]
+fn a_login_is_not_renamed_while_a_save_made_for_it_waits() {
+    let twin = login("twin", "shop.example", "me", "password2");
+    let mut w = World::allowed(vec![shop(), twin], &["shop"]);
+    let r = w.change("shop", "shop.example");
+    w.of("vulti_abort_rotation", &r);
+    w.renamed("shop", "me2");
+    let args = json!({"login_id": "shop", "username": "me3"});
+    let said = w.refused("vulti_set_username", args);
+    assert!(said.contains("waits in Review"), "{said}");
+}
