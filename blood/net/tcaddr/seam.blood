@@ -1,0 +1,61 @@
+// The C functions of the harness (../../../checks/net/tcaddr).
+namespace tcaddr.seam
+
+fn put(b: [u8], mut out: [u8]) -> i64 {
+    if b.len() > out.len() { return -100 }
+    std.slice.copy_bytes(mut out, b).to_i64()
+}
+
+fn code(e: tcaddr.Error) -> i64 {
+    match e { .NotAnAddress => -1, .Malformed => -2, .NoKey => -3, .Hybrid => -4 }
+}
+
+/// Every field read, a line each, in one order; or why not.
+@export("vn_tc_dump")
+pub fn vn_tc_dump(text: [u8], mut out: [u8]) -> i64 {
+    let a = try { tcaddr.decode(text)? } catch { e => return code(e) }
+    let b = std.bytes.Bytes.with_capacity(1024)
+    for k in [a.server, a.disco, a.psk] { b.push_bytes(k) }
+    b.push_str("${a.region_id}\n")
+    for r in a.regions {
+        b.push_str("region ${r.id}|${r.code}|${r.name}\n")
+        for n in r.nodes {
+            let x: u64 = if n.insecure { 1 } else { 0 }
+            b.push_str("node ${n.name}|${n.region_id}|${n.host}|${n.cert}|${n.v4}|${n.v6}|${n.stun_port}|${n.derp_port}|$x\n")
+        }
+    }
+    a.wipe()
+    put(b, mut out)
+}
+
+@export("vn_tc_again")
+pub fn vn_tc_again(text: [u8], mut out: [u8]) -> i64 {
+    let a = try { tcaddr.decode(text)? } catch { e => return code(e) }
+    let s = tcaddr.encode(a)
+    a.wipe()
+    put(s, mut out)
+}
+
+fn str_of(b: [u8]) -> str { try { std.text.from_utf8_slice(b)? } catch { std.Malformed { .. } => "" } }
+
+@export("vn_tc_join")
+pub fn vn_tc_join(tc: [u8], vn: [u8], mut out: [u8]) -> i64 { put(tcaddr.join(str_of(tc), str_of(vn)), mut out) }
+
+/// Both parts with a line break between; "-" for none.
+@export("vn_tc_split")
+pub fn vn_tc_split(address: [u8], mut out: [u8]) -> i64 {
+    let p = tcaddr.split(str_of(address))
+    let b = std.bytes.Bytes.new()
+    b.push_str(p.tailcat ?? "-")
+    b.push_byte('\n')
+    b.push_str(p.iroh ?? "-")
+    put(b, mut out)
+}
+
+/// Reads it and answers how many relays it names: for timing.
+@export("vn_tc_read")
+pub fn vn_tc_read(text: [u8]) -> i64 {
+    let a = try { tcaddr.decode(text)? } catch { e => return code(e) }
+    a.wipe()
+    a.regions.len().to_i64()
+}

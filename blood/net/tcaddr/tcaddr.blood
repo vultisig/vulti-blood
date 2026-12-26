@@ -1,0 +1,353 @@
+// A tailcat server's address: `tc` and the base64url of one CBOR map (tailcat
+// v0.8.0, wire.go and ConnInfo.Addr; reports/net/tailcat-wire.md section 2).
+// It holds the pre-shared key, so it is a secret, and it may come from a
+// scanned code, so nothing in it is to be trusted.
+//
+// Reading is stricter than tailcat's: see `decode`. Writing gives tailcat's
+// own bytes.
+namespace tcaddr
+
+/// The longest address the apps take (Tailcat.kt, `parse`).
+pub const MAX_TEXT: u64 = 600
+
+@derive(Eq, Show, Copy)
+pub enum Error {
+    /// Not `tc` and base64url of at most 600 characters.
+    NotAnAddress,
+    /// Not the CBOR of an address, or a value of the wrong kind in it.
+    Malformed,
+    /// No server key, or no key for finding paths: tailcat dials such an
+    /// address until its time runs out.
+    NoKey,
+    /// It wants the handshake with ML-KEM, which no Vulti app offers.
+    Hybrid,
+}
+
+/// A relay to reach the server through.
+@derive(Eq)
+pub struct Node {
+    name: str = "",
+    region_id: i64 = 0,
+    host: str = "",
+    /// The certificate's name if not the host's, or `sha256-raw:` and its hash.
+    cert: str = "",
+    /// Addresses as text; `none` for never; empty to ask DNS.
+    v4: str = "",
+    v6: str = "",
+    /// 0 is 3478, -1 none.
+    stun_port: i64 = 0,
+    /// 0 is 443.
+    derp_port: i64 = 0,
+    /// "Do not check the relay's certificate": for tests alone.
+    insecure: bool = false,
+}
+
+@derive(Eq)
+pub struct Region { id: i64 = 0, code: str = "", name: str = "", nodes: Vec<Node> = [] }
+
+@derive(Eq)
+pub struct Address {
+    /// The server's WireGuard key, public.
+    server: [u8; 32],
+    /// Its key for finding direct paths, public.
+    disco: [u8; 32],
+    /// The pre-shared key: secret. `wipe` it. All zero, as tailcat has it, is none.
+    psk: [u8; 32],
+    regions: Vec<Region>,
+    /// The relay region by its number in tailcat's own map; 0 when `regions`
+    /// says it all, as the apps' addresses do.
+    region_id: i64,
+}
+
+pub fn Address.wipe(mut a: Address) { std.mem.volatile_zero(mut a.psk) }
+
+// ---- text
+
+fn to_bytes(text: [u8]) -> Vec<u8> fails { Error } {
+    if text.len() < 3 || text.len() > MAX_TEXT || text[0] != 't' || text[1] != 'c' { fail .NotAnAddress }
+    try { std.enc.base64_decode_vec(std.text.from_utf8_slice(text[2..])?, .UrlNoPad)? } catch { std.Malformed { .. } => fail Error.NotAnAddress }
+}
+
+fn to_text(bytes: [u8]) -> str { "tc${std.enc.base64_str(bytes, .UrlNoPad)}" }
+
+// ---- reading
+
+/// What the reader does with all of it. An address is a few hundred bytes.
+fn options() -> cbor.Options { cbor.Options { max_depth: 8, max_items: 512, allow_indefinite: false } }
+
+/// Reads an address. tailcat takes some that this refuses, none of which it
+/// makes: a key that is one of its own but for its case (tailcat takes "K"
+/// for "k"), the same key twice, null for a value, lengths left open, an
+/// address without a server key or disco key, or with the hybrid handshake.
+/// Keys tailcat does not know are passed over, as it does: Vulti's `vn` is one.
+pub fn decode(text: [u8]) -> Address fails { Error } {
+    let d = to_bytes(text)?
+    defer std.Vec.zeroize(mut d)
+    let a = Address { server: [0; 32], disco: [0; 32], psk: [0; 32], regions: [], region_id: 0 }
+    let hybrid = false
+    let half = false
+    try {
+        let c = cbor.Decoder.new(d, options())?
+        let seen = Seen { of: "pkqyri", got: 0 }
+        for _ in 0..count(c.map(d)?)? {
+            match seen.key(mut c, d)? {
+                'p' => fixed(mut c, d, mut a.server)?,
+                'k' => fixed(mut c, d, mut a.disco)?,
+                'q' => {
+                    // Half as long with the hybrid handshake.
+                    let at = c.at()
+                    let q = c.bytes_slice(d)?
+                    half = q.len() == 16
+                    if !half && q.len() != 32 { fail bad(at) }
+                    let _ = std.slice.copy_bytes(mut a.psk, q)
+                },
+                'y' => { hybrid = c.bool(d)? },
+                'r' => { for _ in 0..count(c.array(d)?)? { a.regions.push(read_region(mut c, d)?) } },
+                'i' => { a.region_id = c.i64(d)? },
+                _ => c.skip(d)?,
+            }
+        }
+        c.expect_end()?
+        if half && !hybrid { fail bad(0) }
+    } catch {
+        // What was read of the pre-shared key goes with it.
+        cbor.Error { .. } => {
+            a.wipe()
+            fail Error.Malformed
+        },
+    }
+    if hybrid {
+        a.wipe()
+        fail .Hybrid
+    }
+    if zero(a.server) || zero(a.disco) {
+        a.wipe()
+        fail .NoKey
+    }
+    // What tailcat leaves out to keep the address short (ParseAddr).
+    for i in 0..a.regions.len() {
+        if a.regions[i].id == 0 { a.regions[i].id = i.to_i64() + 1 }
+        let id = a.regions[i].id
+        if a.regions[i].code.is_empty() { a.regions[i].code = "$id" }
+        for n in mut a.regions[i].nodes {
+            if n.name.is_empty() { n.name = n.host.clone() }
+            if n.region_id == 0 { n.region_id = id }
+        }
+    }
+    a
+}
+
+fn zero(k: [u8; 32]) -> bool {
+    let any: u8 = 0
+    for b in k { any = any | b }
+    any == 0
+}
+
+/// A `cbor.Error` of this package's own.
+fn bad(at: u64) -> cbor.Error { cbor.Error { at, fault: .WrongState } }
+
+fn count(n: Option<u64>) -> u64 fails { cbor.Error } { if n is .Some(x) { x } else { fail bad(0) } }
+
+/// The keys of one map: which there are, and which have come.
+struct Seen { of: str, got: u64 }
+
+/// The next key: its letter, or 0 for one tailcat does not know.
+fn Seen.key(mut s: Seen, mut c: cbor.Decoder, d: [u8]) -> u8 fails { cbor.Error } {
+    let at = c.at()
+    if !(c.peek_kind(d)? is .Text) {
+        if !(c.peek_kind(d)? is .Unsigned | .Negative) { fail bad(at) }
+        c.skip(d)?
+        return 0
+    }
+    let k = c.str_slice(d)?
+    if k.len() != 1 { return 0 }
+    let of: [u8] = s.of
+    for i in 0..of.len() {
+        if of[i] == k[0] {
+            if s.got & (1u64 << i) != 0 { fail bad(at) }
+            s.got = s.got | (1u64 << i)
+            return k[0]
+        }
+    }
+    for b in of { if lower(b) == lower(k[0]) { fail bad(at) } }
+    0
+}
+
+fn lower(b: u8) -> u8 { if b >= 'A' && b <= 'Z' { b + 32 } else { b } }
+
+fn fixed(mut c: cbor.Decoder, d: [u8], mut into: [u8]) fails { cbor.Error } {
+    let at = c.at()
+    let b = c.bytes_slice(d)?
+    if b.len() != into.len() { fail bad(at) }
+    let _ = std.slice.copy_bytes(mut into, b)
+}
+
+fn read_region(mut c: cbor.Decoder, d: [u8]) -> Region fails { cbor.Error } {
+    let r = Region {}
+    let seen = Seen { of: "icmN", got: 0 }
+    for _ in 0..count(c.map(d)?)? {
+        match seen.key(mut c, d)? {
+            'i' => { r.id = c.i64(d)? },
+            'c' => { r.code = c.text(d)? },
+            'm' => { r.name = c.text(d)? },
+            'N' => { for _ in 0..count(c.array(d)?)? { r.nodes.push(read_node(mut c, d)?) } },
+            _ => c.skip(d)?,
+        }
+    }
+    r
+}
+
+fn read_node(mut c: cbor.Decoder, d: [u8]) -> Node fails { cbor.Error } {
+    let n = Node {}
+    let seen = Seen { of: "niht46sdx", got: 0 }
+    for _ in 0..count(c.map(d)?)? {
+        match seen.key(mut c, d)? {
+            'n' => { n.name = c.text(d)? },
+            'i' => { n.region_id = c.i64(d)? },
+            'h' => { n.host = c.text(d)? },
+            't' => { n.cert = c.text(d)? },
+            '4' => { n.v4 = c.text(d)? },
+            '6' => { n.v6 = c.text(d)? },
+            's' => { n.stun_port = c.i64(d)? },
+            'd' => { n.derp_port = c.i64(d)? },
+            'x' => { n.insecure = c.bool(d)? },
+            _ => c.skip(d)?,
+        }
+    }
+    n
+}
+
+// ---- writing
+
+/// The address, as tailcat writes it: its order of keys, and without what a
+/// reader fills in. The text is a secret.
+pub fn encode(a: Address) -> str {
+    let e = cbor.Encoder.with_capacity(256)
+    let has_psk = !zero(a.psk)
+    let n: u64 = 1
+    for x in [!zero(a.disco), has_psk, a.regions.len() > 0, a.region_id != 0] { if x { n = n + 1 } }
+    e.map(n)
+    e.text("p")
+    e.bytes(a.server)
+    if !zero(a.disco) {
+        e.text("k")
+        e.bytes(a.disco)
+    }
+    if has_psk {
+        e.text("q")
+        e.bytes(a.psk)
+    }
+    if a.regions.len() > 0 {
+        e.text("r")
+        e.array(a.regions.len())
+        for r in a.regions {
+            e.map(if r.nodes.len() > 0 { 1 } else { 0 })
+            if r.nodes.len() > 0 {
+                e.text("N")
+                e.array(r.nodes.len())
+                for x in r.nodes { put_node(mut e, x) }
+            }
+        }
+    }
+    if a.region_id != 0 {
+        e.text("i")
+        e.i64(a.region_id)
+    }
+    let bytes = e.finish()
+    let out = to_text(bytes)
+    std.Vec.zeroize(mut bytes)
+    out
+}
+
+fn put_node(mut e: cbor.Encoder, n: Node) {
+    // A name is written only where there is no host to take it from.
+    let name = if n.host.is_empty() { n.name.clone() } else { "" }
+    let count: u64 = 0
+    for x in [!name.is_empty(), !n.host.is_empty(), !n.cert.is_empty(), !n.v4.is_empty(), !n.v6.is_empty(), n.stun_port != 0, n.derp_port != 0, n.insecure] {
+        if x { count = count + 1 }
+    }
+    e.map(count)
+    put_text(mut e, "n", name)
+    put_text(mut e, "h", n.host)
+    put_text(mut e, "t", n.cert)
+    put_text(mut e, "4", n.v4)
+    put_text(mut e, "6", n.v6)
+    if n.stun_port != 0 {
+        e.text("s")
+        e.i64(n.stun_port)
+    }
+    if n.derp_port != 0 {
+        e.text("d")
+        e.i64(n.derp_port)
+    }
+    if n.insecure {
+        e.text("x")
+        e.bool(true)
+    }
+}
+
+fn put_text(mut e: cbor.Encoder, key: str, s: str) {
+    if s.is_empty() { return }
+    e.text(key)
+    e.text(s)
+}
+
+// ---- both addresses in one (docs/APP-PROTOCOL.md "Over iroh"; Iroh.kt, Iroh.swift)
+
+/// The pair Vulti adds: the text key `vn`.
+const KEY: [u8; 3] = [0x62, 0x76, 0x6E]
+const MAX_VN: u64 = 400
+
+/// How a text of `n` bytes starts in CBOR.
+fn header(n: u64) -> Vec<u8> {
+    if n < 24 { return [0x60 + n.to_u8()] }
+    if n < 256 { return [0x78, n.to_u8()] }
+    [0x79, (n >> 8).to_u8(), (n & 0xFF).to_u8()]
+}
+
+/// What a device gives out: its tailcat address with its iroh one inside,
+/// one more pair at the map's end. The tailcat one as it is when the two do
+/// not go together.
+pub fn join(tailcat: str, iroh: str) -> str {
+    let vn: [u8] = iroh
+    if vn.len() < 3 || vn.len() > MAX_VN || !iroh.starts_with("vn") { return tailcat.clone() }
+    let plain = split(tailcat).tailcat ?? { return tailcat.clone() }
+    let bytes = try { to_bytes(plain)? } catch { _ => return tailcat.clone() }
+    defer std.Vec.zeroize(mut bytes)
+    if bytes.len() == 0 || bytes[0] < 0xA0 || bytes[0] > 0xB6 { return tailcat.clone() }
+    bytes[0] = bytes[0] + 1
+    bytes.push_bytes(KEY)
+    bytes.push_bytes(header(vn.len()))
+    bytes.push_bytes(vn)
+    let out = to_text(bytes)
+    if out.len() <= MAX_TEXT { out } else { tailcat.clone() }
+}
+
+pub struct Parts { tailcat: Option<str>, iroh: Option<str> }
+
+/// The two addresses in one, as the apps take them apart: the pair is the
+/// last, so its text runs to the end.
+pub fn split(address: str) -> Parts {
+    if address.starts_with("vn") { return Parts { tailcat: .None, iroh: .Some(address.clone()) } }
+    if !address.starts_with("tc") { return Parts { tailcat: .None, iroh: .None } }
+    let alone = Parts { tailcat: .Some(address.clone()), iroh: .None }
+    let bytes = try { to_bytes(address)? } catch { _ => return alone }
+    defer std.Vec.zeroize(mut bytes)
+    if bytes.len() == 0 || bytes[0] < 0xA1 || bytes[0] > 0xB7 { return alone }
+    for n in 3..std.num.min(MAX_VN, bytes.len()) + 1 {
+        let start = bytes.len() - n
+        let mark = KEY.to_vec()
+        mark.push_bytes(header(n))
+        if start <= mark.len() { break }
+        let at = start - mark.len()
+        if !std.bytes.eq(bytes.view_range(at, start), mark) { continue }
+        let vn = try { bytes.to_str_range(start, bytes.len())? } catch { std.Malformed { .. } => continue }
+        if !vn.starts_with("vn") { continue }
+        let plain = bytes.view_range(0, at).to_vec()
+        plain[0] = plain[0] - 1
+        let text = to_text(plain)
+        std.Vec.zeroize(mut plain)
+        return Parts { tailcat: .Some(text), iroh: .Some(vn) }
+    }
+    alone
+}

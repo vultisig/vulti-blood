@@ -1,0 +1,9 @@
+/// EXPERIMENT (reports/net/addresses.md): the address of a tailcat server, `tc...`, and the iroh
+/// address Vulti puts inside it. Not shipped.
+Package {
+    name: "tcaddr"
+    version: "0.1.0"
+    caps: []
+    ffi: Ffi { symbols: ["vn_tc_*"] }
+    deps: [Dep { name: "cbor", source: .Blood }]
+}
