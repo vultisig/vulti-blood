@@ -46,7 +46,7 @@ js     ...
 ```
 
 This is LLVM's loop unswitching: `x & mask`, the same mask in every turn, becomes two copies of the loop. `black_box` on the mask prevents it, as `std.crypto.ct_*` does. A
-hardening gap, not wrong results: code meant to be branch-free is not, and nothing says so. Useful would be a way to state it that the compiler keeps, or a line in the docs of
+hardening gap, not wrong results: code meant to be branch-free is not, and the compiler does not say so. Useful would be a way to state it that the compiler keeps, or a line in the docs of
 `std.crypto.ct` that a hand-written mask needs `black_box`. A patch that turns the pass off for release code is commit c553cc4c on
 https://github.com/vultisig/blood/tree/vulti/all-0.0.23.
 
