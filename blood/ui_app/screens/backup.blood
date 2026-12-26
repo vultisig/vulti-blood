@@ -88,7 +88,7 @@ pub fn draw_backup(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if alone {
                 app.look.wrap(mut v, "last", s.last_backup(k), app.look.BODY, c.soft)
                 if k.auto is .Some(a) {
-                    app.look.wrap(mut v, "to", s.words.with("Backs up to “{0}” after every change, replacing the last backup.", [folder_of(a, s.t("the chosen folder"))]), app.look.BODY, c.soft)
+                    app.look.wrap(mut v, "to", s.words.with("Backs up to “{0}” after every change, replacing the last backup.", [kept_folder(a, s.t("the chosen folder"))]), app.look.BODY, c.soft)
                     if s.sharing.auto_failed { app.look.wrap(mut v, "failed", s.t("Automatic backup failed. Choose the folder again."), app.look.BODY, c.review) }
                     row_button(s, mut v, "change", "Change backup folder…", .Link, on, c, .Sharing { msg: .AutoFolder })
                     row_button(s, mut v, "stop", "Stop automatic backup", .Link, on, c, .Sharing { msg: .AutoStop })
@@ -104,7 +104,7 @@ pub fn draw_backup(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 
 /// The folder as the page names it: a path's last part. A bookmark's own name is the `shell` session's to give.
-fn folder_of(a: app.backup.Auto, else_: str) -> str {
+fn kept_folder(a: app.backup.Auto, else_: str) -> str {
     let t = std.text.from_utf8_slice(a.folder) ?? ""
     let n = app.filer.last(t)
     if n.is_empty() { else_.clone() } else { n }
