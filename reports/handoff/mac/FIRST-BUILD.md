@@ -117,5 +117,6 @@ Mac, a simulator or a phone.
 2. **The shim on macOS:** `judge-mac.sh` puts Apple's verdict beside
    Blood's roots on the same relay. Compile
    `blood/net/libtailcat/apple/ChainJudge.swift` (never compiled).
-3. Note for the parity table: the wait primitive needs iOS 17.4; the
-   app's floor is 17.0.
+3. **Decision 30: the app's iOS floor becomes 17.4** (the wait primitive
+   needs it). `deploymentTarget: iOS: "17.4"` in `apple/project.yml`, on
+   the private experiment branch only; make the project again.
