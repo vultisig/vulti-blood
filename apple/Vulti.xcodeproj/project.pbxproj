@@ -2756,15 +2756,15 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64 $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios";
-				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64_x86_64-simulator $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios-simulator";
-				"OTHER_LDFLAGS[sdk=iphoneos*]" = "$(inherited) -ltailcat_ios -lvulti_net";
-				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = "$(inherited) -ltailcat_iossim -lvulti_net";
+				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64";
+				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64_x86_64-simulator";
+				"OTHER_LDFLAGS[sdk=iphoneos*]" = "$(inherited) -ltailcat_ios";
+				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = "$(inherited) -ltailcat_iossim";
 				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.autofill;
 				PRODUCT_NAME = VultiAutoFill;
 				SDKROOT = iphoneos;
-				"SWIFT_INCLUDE_PATHS[sdk=iphoneos*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios/Headers";
-				"SWIFT_INCLUDE_PATHS[sdk=iphonesimulator*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64_x86_64-simulator/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios-simulator/Headers";
+				"SWIFT_INCLUDE_PATHS[sdk=iphoneos*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64/Headers";
+				"SWIFT_INCLUDE_PATHS[sdk=iphonesimulator*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64_x86_64-simulator/Headers";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
@@ -2873,15 +2873,15 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64 $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios";
-				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64_x86_64-simulator $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios-simulator";
-				"OTHER_LDFLAGS[sdk=iphoneos*]" = "$(inherited) -ltailcat_ios -lvulti_net";
-				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = "$(inherited) -ltailcat_iossim -lvulti_net";
+				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64";
+				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64_x86_64-simulator";
+				"OTHER_LDFLAGS[sdk=iphoneos*]" = "$(inherited) -ltailcat_ios";
+				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = "$(inherited) -ltailcat_iossim";
 				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.autofill;
 				PRODUCT_NAME = VultiAutoFill;
 				SDKROOT = iphoneos;
-				"SWIFT_INCLUDE_PATHS[sdk=iphoneos*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios/Headers";
-				"SWIFT_INCLUDE_PATHS[sdk=iphonesimulator*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64_x86_64-simulator/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios-simulator/Headers";
+				"SWIFT_INCLUDE_PATHS[sdk=iphoneos*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64/Headers";
+				"SWIFT_INCLUDE_PATHS[sdk=iphonesimulator*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64_x86_64-simulator/Headers";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
@@ -2945,15 +2945,15 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64 $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios";
-				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64_x86_64-simulator $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios-simulator";
-				"OTHER_LDFLAGS[sdk=iphoneos*]" = "$(inherited) -ltailcat_ios -lvulti_net";
-				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = "$(inherited) -ltailcat_iossim -lvulti_net";
+				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64";
+				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64_x86_64-simulator";
+				"OTHER_LDFLAGS[sdk=iphoneos*]" = "$(inherited) -ltailcat_ios";
+				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = "$(inherited) -ltailcat_iossim";
 				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app;
 				PRODUCT_NAME = VultiPhone;
 				SDKROOT = iphoneos;
-				"SWIFT_INCLUDE_PATHS[sdk=iphoneos*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios/Headers";
-				"SWIFT_INCLUDE_PATHS[sdk=iphonesimulator*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64_x86_64-simulator/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios-simulator/Headers";
+				"SWIFT_INCLUDE_PATHS[sdk=iphoneos*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64/Headers";
+				"SWIFT_INCLUDE_PATHS[sdk=iphonesimulator*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64_x86_64-simulator/Headers";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
@@ -2972,12 +2972,12 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64 $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos";
-				OTHER_LDFLAGS = "$(inherited) -ltailcat_macos -lvulti_net";
+				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64";
+				OTHER_LDFLAGS = "$(inherited) -ltailcat_macos";
 				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.harness;
 				PRODUCT_NAME = VultiHarness;
 				SDKROOT = macosx;
-				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos/Headers";
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers";
 			};
 			name = Release;
 		};
@@ -3106,12 +3106,12 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64 $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos";
-				OTHER_LDFLAGS = "$(inherited) -ltailcat_macos -lvulti_net";
+				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64";
+				OTHER_LDFLAGS = "$(inherited) -ltailcat_macos";
 				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app;
 				PRODUCT_NAME = Vulti;
 				SDKROOT = macosx;
-				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos/Headers";
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers";
 			};
 			name = Debug;
 		};
@@ -3154,12 +3154,12 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64 $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos";
-				OTHER_LDFLAGS = "$(inherited) -ltailcat_macos -lvulti_net";
+				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64";
+				OTHER_LDFLAGS = "$(inherited) -ltailcat_macos";
 				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app;
 				PRODUCT_NAME = Vulti;
 				SDKROOT = macosx;
-				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos/Headers";
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers";
 			};
 			name = Release;
 		};
@@ -3218,15 +3218,15 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64 $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios";
-				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64_x86_64-simulator $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios-simulator";
-				"OTHER_LDFLAGS[sdk=iphoneos*]" = "$(inherited) -ltailcat_ios -lvulti_net";
-				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = "$(inherited) -ltailcat_iossim -lvulti_net";
+				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64";
+				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64_x86_64-simulator";
+				"OTHER_LDFLAGS[sdk=iphoneos*]" = "$(inherited) -ltailcat_ios";
+				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = "$(inherited) -ltailcat_iossim";
 				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app;
 				PRODUCT_NAME = VultiPhone;
 				SDKROOT = iphoneos;
-				"SWIFT_INCLUDE_PATHS[sdk=iphoneos*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios/Headers";
-				"SWIFT_INCLUDE_PATHS[sdk=iphonesimulator*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64_x86_64-simulator/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios-simulator/Headers";
+				"SWIFT_INCLUDE_PATHS[sdk=iphoneos*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64/Headers";
+				"SWIFT_INCLUDE_PATHS[sdk=iphonesimulator*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64_x86_64-simulator/Headers";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
@@ -3264,12 +3264,12 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64 $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos";
-				OTHER_LDFLAGS = "$(inherited) -ltailcat_macos -lvulti_net";
+				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64";
+				OTHER_LDFLAGS = "$(inherited) -ltailcat_macos";
 				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.harness;
 				PRODUCT_NAME = VultiHarness;
 				SDKROOT = macosx;
-				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos/Headers";
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers";
 			};
 			name = Debug;
 		};
