@@ -74,6 +74,16 @@ void tcb_thread_join(uint64_t at) {
     free(t);
 }
 
+/* ---- the system's roots, kept (engine.blood) */
+
+static _Atomic uint64_t kept;
+static atomic_flag reading = ATOMIC_FLAG_INIT;
+
+uint64_t tcb_roots(void) { return atomic_load(&kept); }
+uint64_t tcb_roots_swap(uint64_t h) { return atomic_exchange(&kept, h); }
+int32_t tcb_roots_reading(void) { return !atomic_flag_test_and_set(&reading); }
+void tcb_roots_read(void) { atomic_flag_clear(&reading); }
+
 /* ---- who judges a relay's certificates (tailcat_judge.h) */
 
 /* iOS and its relatives, or a build that is to behave like them (the tests). */

@@ -28,6 +28,8 @@ None is missing. One more, in a header of its own, is for iOS: `tc_set_chain_jud
 
 A Go client's `tc_client_disco_ping` to a Blood server is answered, so an app of today shows its route. The `error` texts of a broken connection are shorter than Go's (no addresses in them). Closing a client or server while its thread asks DNS waits for DNS; relays whose map gives an IPv4 address, as tailcat's do, are not looked up.
 
+The system's roots are kept for 5 minutes for the whole process, as reading them took 105 ms at each connection on a Mac. Go keeps them for good on Linux; on a Mac it reads none and asks the system at each connection, so there **a root the user distrusts can still count here for up to 5 minutes** (READ: `crypto/x509/root.go`, `root_darwin.go`). To the first tested connection on Linux: 1.2 ms, then 0.18 (before: 0.65 each). On a Mac: `python3 checks/net/libtailcat/roots.py OUT/libtailcat.dylib`, which needs no relay.
+
 If the library itself fails (a trap), the call gives TC_FAILURE and "internal tailcat failure", as Go's does for a panic; memory is lost then, and that client or server is of no more use.
 
 ## What ran (Linux x86-64, both back ends unless said)
@@ -41,6 +43,7 @@ If the library itself fails (a trap), the call gives TC_FAILURE and "internal ta
 | 100000 listeners whose servers alone are closed | no handle left |
 | CPU while 3 s of waiting | under 0.2 ms |
 | every call from threads of 256 KiB of stack (macOS gives 512) | passes |
+| `live.sh ... kept`: the system's roots are read once and kept for 5 minutes; a refused certificate has them read again at once | passes; also with a build that keeps them 1 s, and it fails with a build that ignores refusals |
 | `broken.py`: the first 17 broken copies of the library and an unbroken one (built-in back end) | 17 caught, the unbroken one passes. The first run missed 3: two of the tests were too weak, one said FAILED and ended with success; mended |
 
 The first run of the live test found one real fault (the thread slept until its next timer if the node spoke while TLS was finishing) and two smaller ones (a second call had only what was left of the first one's 10 s; a relay lost after a server did not answer was never joined again). All mended, each with a test.

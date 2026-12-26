@@ -9,7 +9,8 @@ cc -Os -ffunction-sections "$here/size.c" $gc -o "$4/none"; strip "$4/none"; bas
 for x in "Go $2" "Blood $3"; do
     set -- "${x%% *}" "${x#* }" "$1" "$2" "$3" "$4"; o=$6/$1
     cc -Os -DWITH -I"$h" "$here/size.c" "$2" $gc -pthread -lm ${LDLIBS:-} -o "$o"; strip "$o"
-    cp "$2" "$o.a"; strip -S "$o.a"
-    echo "$1: archive $(size "$2"), without debug symbols $(size "$o.a"); adds $(($(size "$o") - base)) bytes to a stripped program, compressed $(gzip -9c "$o" | wc -c | tr -d ' ')"
+    # Apple's strip cannot take Go's archive.
+    cp "$2" "$o.a"; bare=$(strip -S "$o.a" 2>/dev/null && size "$o.a") || bare="not possible"
+    echo "$1: archive $(size "$2"), without debug symbols $bare; adds $(($(size "$o") - base)) bytes to a stripped program, compressed $(gzip -9c "$o" | wc -c | tr -d ' ')"
     shift 2
 done
