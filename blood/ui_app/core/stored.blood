@@ -337,8 +337,16 @@ pub fn main_one_device() -> bool needs { app.device.Disk } {
 
 pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fault } {
     if s.decoy { return }
-    let ok = app.device.Disk.write(MAIN, blob_of_vault(s.vault)?) && app.device.Disk.write(ROSTER, std.bytes.of_str("${s.roster.len()}"))
+    let blob = blob_of_vault(s.vault)?
+    // Another vault than before: what lay beside that one was its own (`setMain`).
+    let new = app.device.Disk.read(MAIN) != .Some(blob.clone())
+    if new {
+        for n in app.device.Disk.names(app.inbox.FOLDER) { if n.ends_with(".note") || n.ends_with(".notes") { app.device.Disk.remove("${app.inbox.FOLDER}/$n") } }
+        app.beside.clear()
+    }
+    let ok = app.device.Disk.write(MAIN, blob) && app.device.Disk.write(ROSTER, std.bytes.of_str("${s.roster.len()}"))
     if !ok { fail unwritten() }
+    if new { app.beside.keep_empty_log()? }
 }
 
 /// The decoy vault of `real` as it is stored here, or a new and empty copy of it.
@@ -384,6 +392,7 @@ pub fn Stored.end_keeping_vault(mut s: Stored) {
 pub fn Stored.remove(s: Stored) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     app.device.Disk.remove(MAIN)
     app.device.Disk.remove(ROSTER)
+    app.beside.clear()
     for h in [s.slot, s.decoy_slot] {
         if h == 0 { continue }
         app.device.Disk.remove(file_of(h)?)

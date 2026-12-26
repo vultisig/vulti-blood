@@ -9,8 +9,7 @@
 //   main/inbox/<UUID>.meta   {"blob":..,"id":..}: a file's blob, a login's id in the vault
 //   main/done.json           {"v":1,"done":[..]}: what is known to be in the vault, so that other copies go
 //
-// Not here yet: two locked devices that swap their inboxes and the records sent meanwhile (automatic sync's), and
-// `noteMine` (main/roster.json, of which this app has only the count).
+// Not here yet: two locked devices that swap their inboxes (automatic sync's).
 namespace app.inbox
 
 pub const FOLDER: str = "main/inbox"
@@ -144,6 +143,10 @@ pub fn add(e: vault.entry.Entry, note_key: [u8], now: u64) -> str needs { app.de
     // A login's own id, which a device that carries a copy cannot work out; a file's blob, to ask for.
     let own = std.text.from_utf8_slice(app.call.plain(256, |mut out| mac.grants.vb_mac_accepted_entry_id(sealed, mut out))?) ?? ""
     let blob = if e.file is .Some(x) { x.blob.clone() } else { "" }
+    let mine: Vec<str> = [id.clone()]
+    if own != id && !own.is_empty() { mine.push(own.clone()) }
+    mine.push(app.beside.record_id(sealed))
+    app.beside.note_mine(mine)
     let meta = if blob.is_empty() { "" } else { "\"blob\":\"$blob\"" }
     if id != own { meta.push("${if meta.is_empty() { "" } else { "," }}\"id\":\"$id\"") }
     if !meta.is_empty() { let _ = app.device.Disk.write("$at.meta", std.bytes.of_str("{$meta}")) }

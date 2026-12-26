@@ -90,6 +90,15 @@ reminder: not taken back~app/screens/inbox.blood~s/if n > 0 { .Some(oldest.to_i6
 reminder: asked each time the app runs~app/groups/sharing.blood~s/if a is .Yes { app.inbox.now_asked(); /if a is .Yes { /~the reminder: asked once
 reminder: the switch does nothing~app/core/inbox.blood~s/if !reminds() || app.device/if app.device/~the reminder: asked once
 reminder: nothing at launch~app/work.blood~s/^    s.todo.push(.Sharing { work: .Unsynced })$//~the reminder: asked once
+beside: a save does not say that all was seen~app/core/beside.blood~s/^    m.set_num("seen", now)$//~the roster beside the vault
+beside: what others keep there is lost~app/core/beside.blood~s/"members", "codeLogins", "cosigners", /"codeLogins", /~the roster beside the vault
+beside: an older count that was passed on counts~app/core/beside.blood~s/if !direct \&\& at <= had { return false }//~the roster beside the vault
+beside: a list for another time of this device~app/core/beside.blood~s/if number(m, "seen") != seen || seen == 0 { return false }//~the roster beside the vault
+beside: its own locked saves are not noted~app/core/inbox.blood~s/^    app.beside.note_mine(mine)$//~the roster beside the vault
+beside: records wait for ever~app/core/keys.blood~s/let came = app.beside.merge_inbox_log(o.stored)/let came = Option<Vec<u8>>.None/~records that come while
+beside: records that came meanwhile are dropped~app/core/beside.blood~s/if std.bytes.eq(b, merged) {/if b.len() > 0 {/~records that come while
+beside: the old vault's files stay~app/core/stored.blood~s/^        app.beside.clear()$//~another vault becomes
+beside: the decoy is written there~app/core/beside.blood~s/^    if s.decoy { return false }$/    if s.decoy { return true }/~another vault becomes
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

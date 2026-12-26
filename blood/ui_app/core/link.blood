@@ -158,6 +158,45 @@ pub fn read(b: [u8]) -> In fails { app.call.Fault } {
     m
 }
 
+/// Sets a field to this JSON, or adds it; and takes one out.
+pub fn In.set(mut m: In, k: str, v: [u8]) { if m.at(k) is .Some(i) { m.fields[i].1 = v.to_vec() } else { m.fields.push((k.clone(), v.to_vec())) } }
+pub fn In.set_num(mut m: In, k: str, v: u64) { m.set(k, std.bytes.of_str("$v")) }
+pub fn In.drop(mut m: In, k: str) { m.fields.retain { f => f.0 != k } }
+/// All of it as JSON again.
+pub fn In.whole(m: In) -> Vec<u8> {
+    let room: u64 = 2
+    for f in m.fields { room += 8 + 6 * f.0.len() + f.1.len() }
+    let b = std.bytes.Bytes.with_capacity(room)
+    b.push_byte('{')
+    for i in 0..m.fields.len() {
+        if i > 0 { b.push_byte(',') }
+        std.json.push_str(mut b, m.fields[i].0)
+        b.push_byte(':')
+        b.push_bytes(m.fields[i].1)
+    }
+    b.push_byte('}')
+    b.into_vec()
+}
+/// A list of texts; what is none is passed over, and no list has none.
+pub fn In.texts(m: In, k: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let .Some(i) = m.at(k) else { return out }
+    let .Some(d) = key_shares.sjson.Doc.parse_text(m.fields[i].1, key_shares.sjson.Limits {}) else { return out }
+    let v = d.root()
+    if !v.is_array() { return out }
+    let it = v.elems()
+    while it.next(v) is .Some(x) { if x.own() is .Some(t) { out.push(t) } }
+    out
+}
+/// `["a","b"]`
+pub fn texts_json(all: [str]) -> Vec<u8> {
+    let b = std.bytes.Bytes.new()
+    b.push_byte('[')
+    for i in 0..all.len() { if i > 0 { b.push_byte(',') }; std.json.push_str(mut b, all[i]) }
+    b.push_byte(']')
+    b.into_vec()
+}
+
 fn In.at(m: In, k: str) -> Option<u64> { for i in 0..m.fields.len() { if m.fields[i].0 == k { return .Some(i) } }; .None }
 
 pub fn In.has(m: In, k: str) -> bool { m.at(k).is_some() }

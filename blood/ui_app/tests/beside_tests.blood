@@ -1,0 +1,139 @@
+/// What lies beside the main vault for automatic sync: written at each save, read without a key.
+namespace app.beside_tests
+
+const T0: u64 = 1766700000
+fn files() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new()) }
+fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
+fn login(site: str, at: u64) -> vault.entry.Entry needs { std.sys.Random } fails { app.call.Fault } { app.core_tests.login(site, "ada", "Test-1!amber lamp", "", at)? }
+fn text(file: str) -> str needs { app.device.Disk } { std.text.from_utf8_lossy(app.device.Disk.read(file) ?? []) }
+fn roster() -> app.link.In needs { app.device.Disk } { app.beside.kept() ?? app.link.In {} }
+/// The vault opened again from its slot, by the keys it has.
+fn again(mut o: app.session.Open, now: u64) -> app.session.Open needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let u = std.mem.replace(mut o.unlocked, 0)
+    let f = app.stored.find("blood test one")?
+    let .Some(v) = move f.vault else { fail app.call.Fault { tag: 1, why: "no vault" } }
+    app.keys.enter(move v, u, now)?
+}
+
+test "the roster beside the vault: this device has seen it all at each save; its locked saves since; what it had, as tags" {
+    let k = app.core_tests.soft()?
+    let disk = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move disk)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(disk), app.device.Software(k) } { try {
+        let o = app.keep_tests.open("blood test one")?
+        let .Some(m) = app.beside.kept() else { assert false; return }
+        assert m.num("v")? == 1 && m.num("device")? == 1 && m.num("seen")? == T0 + 3 && !m.has("mine") && m.map("roster")?.len() == 1
+        // Two logins, two tags: eight hex characters of "<id>:<changed>" each, and since when.
+        let tags = m.texts("have")
+        assert tags.len() == 2 && m.num("from")? == T0 + 3 - 30 * 86400
+        for t in tags { assert t.len() == 8 }
+        assert tags.contains(app.beside.tag_of(o.contents.entries[0].id, o.contents.entries[0].updated_at))
+        // The Swift's own way: printf 'p:ab' | sha256sum, and an id with its time.
+        assert app.beside.tag_of("00ff", 7) == std.enc.hex_str(std.crypto.sha256(std.bytes.of_str("00ff:7")))[0..8] && app.beside.tag_of_record("ab") == std.enc.hex_str(std.crypto.sha256(std.bytes.of_str("p:ab")))[0..8]
+        // No secret, and no name, in any of the files.
+        for f in app.device.Disk.names("main") { for x in ["amber.example", "ada@mail", "Test-1!", "blood test"] { assert !text("main/$f").contains(x) } }
+
+        // What other parts keep there stays, through a save.
+        m.set("cosigners", std.bytes.of_str("[1,{\"a\":\"b\"}]"))
+        m.set("members", std.bytes.of_str("[]"))
+        app.device.Disk.write(app.beside.ROSTER, m.whole())
+        assert app.beside.take_news(3, .Some([std.enc.base64_str([1, 2, 3], .Standard)]), T0 + 3, T0 + 50, false) && app.beside.news() == 3 && app.beside.news_notes().len() == 1
+        // One for another time of this device, or an older one that was passed on, changes nothing.
+        assert !app.beside.take_news(9, .None, T0 + 2, T0 + 60, true) && !app.beside.take_news(9, .None, T0 + 3, T0 + 50, false) && app.beside.news() == 3
+        assert app.beside.take_news(2, .None, T0 + 3, T0 + 40, true) && app.beside.news() == 2 && roster().num("newsAt")? == T0 + 50
+
+        // Locked saves: the entry's id and the record's, the newest last, 512 at most.
+        let id = app.inbox.add(login("elm.example", T0 + 5)?, app.device.Keys.public(), T0 + 5)?
+        let mine = roster().texts("mine")
+        assert mine.len() == 3 && mine[0] == id && mine[2].len() == 64
+        let many: Vec<str> = []
+        for i in 0..600 { many.push("x$i") }
+        app.beside.note_mine(many)
+        assert roster().texts("mine").len() == 512 && roster().texts("mine")[511] == "x599"
+
+        // The next save: all seen, and what the others changed is in it.
+        assert app.inbox.take(mut o, T0 + 90)? == 1
+        let .Some(n) = app.beside.kept() else { assert false; return }
+        assert n.num("seen")? == T0 + 90 && !n.has("mine") && !n.has("news") && n.has("cosigners") && n.texts("have").len() == 3
+        assert app.beside.news_notes().is_empty() && app.device.Disk.read(app.beside.NEWS).is_none()
+        o.end()
+    } catch { e => why(e) } }
+}
+
+test "records that come while it is locked: kept beside the vault, in it at the next unlock, once; the log says what it has" {
+    let k = app.core_tests.soft()?
+    let (disk, other) = (files(), files())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move disk)
+    defer std.sync.Shared.release_mutex<app.device.Files>(move other)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(disk), app.device.Software(k) } { try {
+        let o = app.keep_tests.open("blood test one")?
+        // What is held is what was saved, with no key.
+        let .Some(h) = move app.beside.held() else { assert false; return }
+        assert app.beside.summary_of(h.log)? == app.beside.summary_of(o.stored.log)?
+        let before = app.beside.summary_of(h.log)?
+        h.end()
+
+        // Another device changes the vault: its log goes on, on a disk of its own.
+        for n in app.device.Disk.names("main") { let b = app.device.Disk.read("main/$n") ?? []; provide { app.device.Memory(other) } { app.device.Disk.write("main/$n", b) } }
+        let log = app.call.made(|mut out| mac.log.vb_mac_vault_log_from_bytes(app.device.Disk.read(app.beside.LOG) ?? [], mut out))?
+        defer app.call.end(log)
+        app.session.add(log, app.session.sealed(o.unlocked, o.stored.vault, login("gorse.example", T0 + 20)?)?)?
+        let delta = app.beside.delta_of(log, before)?
+        assert app.beside.take_records(delta) == 1 && app.device.Disk.read(app.beside.INBOX_LOG).is_some()
+        // The same again is not new; what is no delta changes nothing.
+        assert app.beside.take_records(delta) == 0 && app.beside.take_records(std.bytes.of_str("no delta")) == 0
+        let .Some(g) = move app.beside.held() else { assert false; return }
+        assert app.beside.summary_of(g.log)? == app.beside.summary_of(log)?
+        g.end()
+        assert !text(app.beside.INBOX_LOG).contains("gorse.example")
+
+        let p = again(mut o, T0 + 30)?
+        o.end()
+        assert p.contents.entries.len() == 3 && app.device.Disk.read(app.beside.INBOX_LOG).is_none()
+        let q = again(mut p, T0 + 40)?
+        p.end()
+        assert q.contents.entries.len() == 3
+        // One that cannot be read holds nothing, and goes; one that changed meanwhile stays.
+        app.device.Disk.write(app.beside.INBOX_LOG, std.bytes.of_str("broken"))
+        assert app.beside.merge_inbox_log(q.stored).is_none() && app.device.Disk.read(app.beside.INBOX_LOG).is_none()
+        app.device.Disk.write(app.beside.INBOX_LOG, [1, 2])
+        app.beside.drop_inbox_log([1])
+        assert app.device.Disk.read(app.beside.INBOX_LOG).is_some()
+
+        // Delete vault: nothing of it is left beside.
+        q.stored.remove()?
+        for f in ["roster.json", "main.log", "inbox.log", "vault.bin", "peers.json"] { assert app.device.Disk.read("main/$f").is_none() }
+        q.end()
+    } catch { e => why(e) } }
+}
+
+test "another vault becomes the main one: what lay beside the old one goes, and a new one says that it is empty; the decoy has none of it" {
+    let k = app.core_tests.soft()?
+    let disk = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move disk)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(disk), app.device.Software(k) } { try {
+        let o = app.keep_tests.open("blood test one")?
+        app.device.Disk.write(app.inbox.PEERS, std.bytes.of_str("{}"))
+        app.device.Disk.write("main/inbox/X.note", [1])
+        o.end()
+        // Any other name opens the decoy here: a slot of its own.
+        let a = app.keys.alone("blood test two", app.stored.slot_for("blood test two")?, app.stored.slot_of_decoy()?, T0 + 100)?
+        a.stored.save()?
+        a.stored.set_main()?
+        assert app.beside.kept().is_none() && app.device.Disk.read(app.inbox.PEERS).is_none() && app.device.Disk.read("main/inbox/X.note").is_none()
+        let .Some(h) = move app.beside.held() else { assert false; return }
+        assert std.text.from_utf8_lossy(app.beside.summary_of(h.log)?).contains("\"records\":[]")
+        h.end()
+        // The same again is no other vault.
+        app.device.Disk.write(app.inbox.PEERS, std.bytes.of_str("{}"))
+        a.stored.set_main()?
+        assert app.device.Disk.read(app.inbox.PEERS).is_some()
+        a.stored.decoy = true
+        app.beside.note_main(a.stored, T0 + 101)
+        assert app.beside.kept().is_none()
+        a.stored.decoy = false
+        app.beside.note_main(a.stored, T0 + 101)
+        assert app.beside.kept().is_some()
+        a.end()
+    } catch { e => why(e) } }
+}

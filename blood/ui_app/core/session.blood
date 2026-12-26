@@ -180,7 +180,9 @@ pub fn Open.reconcile(mut o: Open, now: u64) needs { app.device.Disk, key_shares
     let failed: Option<app.call.Fault> = try { o.read(now)?; .None } catch { e => .Some(e) }
     o.behind = failed.is_some()
     o.stored.save()?
+    app.beside.note_main(o.stored, now)
     if failed is .Some(e) { fail e }
+    if app.beside.is_main(o.stored) { app.beside.note_have(o.contents, now) }
     // The blobs of deleted files leave this device (VaultOps.swift:106).
     for g in o.contents.gone_blobs { app.blobs.remove(g) }
 }
