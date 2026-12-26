@@ -1534,6 +1534,13 @@ class Vaults(private val files: DeviceStore, private val key: DeviceKeyProvider)
         if (isMain(vault) && files.loadMainLog() == null) { files.saveMainLog(VaultLog().toBytes()); HeldLog.forget(files) }
     }
 
+    /**
+     * [write], of what is kept for the main vault, only while [vault] is that vault: false, and nothing written, once
+     * it has gone or another has taken its place. Under the lock [clearMain] and [setMain] hold, so neither comes
+     * between the question and the write.
+     */
+    fun whileMain(vault: ByteArray, write: () -> Unit): Boolean = synchronized(files) { isMain(vault).also { if (it) write() } }
+
     fun loadQuick(): ByteArray? = files.loadQuick()
     fun saveQuick(bytes: ByteArray) = files.saveQuick(bytes)
     fun loadQuickMemo(): ByteArray? = files.loadQuickMemo()

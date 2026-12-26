@@ -160,5 +160,16 @@ enum VaultsTest {
         check(try mac.load("second") == nil && mac.slotFiles.count == count && !mac.store.hasMain,
               "Delete vault removes the slot and the main marker; a decoy keeps the slot count")
         check(try mac.load("main") != nil, "the other vault is still there")
+
+        // The main vault goes while its quick store is being rebuilt: the rebuild writes none of it back.
+        try mac.store.setMain(m1.vault)
+        mac.auth.during = { [store = mac.store] in store.clearMain() }
+        let p = try await unlock(host: mac, guest: phone)
+        check(await eventually { (p.hostState.value?.rebuilds ?? 0) >= 1 } && mac.auth.during == nil, "a rebuild ran as the main vault went")
+        let left = ["quick.bin", "quick-decoy.bin", "ssh-root.bin"].filter {
+            FileManager.default.fileExists(atPath: mac.store.quickURL.deletingLastPathComponent().appendingPathComponent($0).path)
+        }
+        check(!mac.store.hasMain && left.isEmpty, "and no quick store is left (\(left))")
+        p.lock()
     }
 }

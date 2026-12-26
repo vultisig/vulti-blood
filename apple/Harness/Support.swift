@@ -45,8 +45,11 @@ final class CountingAuth: Authenticator, @unchecked Sendable {
     private var n = 0
     var count: Int { lock.withLock { n } }
     var refuse = false
+    /// Called while the next user check is up, once.
+    var during: (() -> Void)?
     func authenticate(reason: String) async throws -> AuthGrant {
-        lock.withLock { n += 1 }
+        let first = lock.withLock { () -> (() -> Void)? in n += 1; defer { during = nil }; return during }
+        first?()
         if refuse { throw AuthCancelled() }
         return AuthGrant(context: nil)
     }

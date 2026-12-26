@@ -820,12 +820,12 @@ final class VaultStore: @unchecked Sendable {
     /// vault goes; the caller rebuilds it from this one.
     func setMain(_ vault: Vault) throws {
         guard !isMain(vault) else { return }
-        try? FileManager.default.removeItem(at: main.quickURL)
-        try? FileManager.default.removeItem(at: main.decoyQuickURL)
+        removeQuick()
         main.removeNotes()
         // The roster and packages were the previous main vault's.
         main.clearSyncFiles()
         try main.publish(vault)
+        removeQuick()
         // A vault just set up holds nothing yet: the other devices send it what it lacks.
         main.keepEmptyLogCopy()
     }
@@ -836,10 +836,19 @@ final class VaultStore: @unchecked Sendable {
         noteMain(v)
     }
 
-    func clearMain() {
+    /// The main vault's quick stores. Also once the vault itself has changed
+    /// or gone: a rebuild of the old one's writes them first and asks whose
+    /// they are then (`UnlockedDevice.scheduleRebuild`), so either it sees
+    /// the change or its files are there to remove.
+    private func removeQuick() {
         try? FileManager.default.removeItem(at: main.quickURL)
         try? FileManager.default.removeItem(at: main.decoyQuickURL)
+    }
+
+    func clearMain() {
+        removeQuick()
         try? FileManager.default.removeItem(at: main.vaultURL)
+        removeQuick()
         main.clearSyncFiles()
         try? FileManager.default.removeItem(at: main.activityURL)
         try? FileManager.default.removeItem(at: main.usesURL)

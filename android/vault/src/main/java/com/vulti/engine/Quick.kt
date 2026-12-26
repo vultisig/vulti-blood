@@ -239,6 +239,8 @@ class QuickTier(
     private var wantedRecent: List<String> = emptyList()
     /** The ids of the logins that show in the decoy vault, for [wanted]: the decoy's store holds only these. */
     private var wantedDecoy: Set<String> = emptySet()
+    /** The vault [wanted] is of. */
+    private var wantedVault = ByteArray(0)
     /** [wantedDecoy] as the decoy's store was last built this unlock. */
     private var builtDecoy: Set<String>? = null
 
@@ -480,7 +482,7 @@ class QuickTier(
         val k = Limited(key, 2)
         if (editOf != null) quick.upsertEdit(k, host, editOf, Credential(username, password, totp, notes))
         else quick.upsert(k, host, Credential(username, password, totp, notes))
-        if (shared) vaults.saveSharedQuick(quick.toBytes()) else {
+        if (shared) vaults.saveSharedQuick(quick.toBytes()) else vaults.whileMain(main) {
             vaults.saveQuick(quick.toBytes())
             vaults.recordActivity(if (editOf == null) "add" else "edit", host, now = t.toLong())
         }
@@ -631,8 +633,10 @@ class QuickTier(
         if (propose != null) propose(entry)
         else queue(main, Vault.fromBytes(main).sealEntry(entry), UnsyncedNote(host, pk.userName, "passkey", t))
         quick.upsert(k, host, Credential(pk.userName, "", null, "", pk))
-        vaults.saveQuick(quick.toBytes())
-        vaults.addPasskey(PasskeyIdentity(pk.rpId, pk.credentialId, pk.userHandle, pk.userName))
+        vaults.whileMain(main) {
+            vaults.saveQuick(quick.toBytes())
+            vaults.addPasskey(PasskeyIdentity(pk.rpId, pk.credentialId, pk.userHandle, pk.userName))
+        }
         return pk
     }
 
@@ -720,7 +724,7 @@ class QuickTier(
                 val p = openDevicePackage(key, own, dp)
                 if (p.mark == vaultMark(main) && p.seq.toLong() > vaults.deviceSeq()) {
                     val seq = p.seq.toLong()
-                    out += Opened(p.entries, false, { vaults.saveQuick(it); vaults.dropDevicePackage(dp, seq) },
+                    out += Opened(p.entries, false, { vaults.whileMain(main) { vaults.saveQuick(it); vaults.dropDevicePackage(dp, seq) } },
                         { vaults.dropDevicePackage(dp, 0L) }, p.recent)
                 } else vaults.dropDevicePackage(dp, 0L)
             } catch (e: VultiException.DeviceKey) {
@@ -897,7 +901,7 @@ class QuickTier(
             wanted = if (!main || (rebuilding == 0 && built == signature(ordered, recent.keys) && builtDecoy == decoy)) null else ordered
             wantedSeq = ++notedSeq
             keyRefused = false
-            if (wanted != null) { wantedRecent = recent.keys.toList(); wantedDecoy = decoy }
+            if (wanted != null) { wantedRecent = recent.keys.toList(); wantedDecoy = decoy; wantedVault = vault }
             if (main && session != null && session !== memoSession) {
                 memoSession = session
                 memo.clear()
@@ -1105,9 +1109,11 @@ class QuickTier(
         var noKey = false
         var gen = 0
         var seq = 0L
+        var vault = ByteArray(0)
         val (entries, recent, decoyIds) = synchronized(this) {
             val w = wanted ?: return false
             gen = generation
+            vault = wantedVault
             seq = wantedSeq
             // A store with nothing to seal (a new, empty vault) needs no key: it is built at any time.
             if (needsKey(w) && (approvedAt == 0L || clockMs() - approvedAt > authWindowMs)) noKey = true
@@ -1136,20 +1142,24 @@ class QuickTier(
         val decoyStore = try {
             memo.copy().use { QuickStore.rebuildRanked(Limited(key, if (noKey) 0 else retired), it, decoy, emptyList(), decoysFor(slotNames(decoy)).toUInt()) }
         } catch (e: Exception) { null }
-        // Locked, or no longer the main vault ("Use for Get and Add" off), while it was
+        // Locked, or no longer the main vault (deleted, or another in its place), while it was
         // built (a sync's rebuild runs on the link's thread): nothing is written. The memo
         // first, outside this lock (sealing it takes the session's); the stores under it, so
-        // [locked] cannot come between the check and the writes.
-        if (synchronized(this) { generation != gen } || !vaults.hasMain()) return false
+        // [locked] cannot come between the check and the writes, nor a change of the main
+        // vault ([Vaults.whileMain]).
+        if (synchronized(this) { generation != gen } || !vaults.isMain(vault)) return false
         saveMemo(memo, session)
         synchronized(this) {
-            if (generation != gen || !vaults.hasMain()) return false
+            if (generation != gen) return false
             // Newer contents were built while this ran: they stay.
             if (seq < builtSeq) return true
+            val written = vaults.whileMain(vault) {
+                vaults.saveQuick(fresh.toBytes())
+                decoyStore?.let { vaults.saveDecoyQuick(it.toBytes()) }
+                vaults.savePasskeys(passkeyIdentities(entries))
+            }
+            if (!written) return false
             builtSeq = seq
-            vaults.saveQuick(fresh.toBytes())
-            decoyStore?.let { vaults.saveDecoyQuick(it.toBytes()) }
-            vaults.savePasskeys(passkeyIdentities(entries))
             built = signature(entries, recent)
             builtDecoy = if (decoyStore != null) decoyIds else null
             if (wanted === entries) wanted = null
