@@ -25,3 +25,8 @@ NaNs may have other bits on the two sides, as before.
 One broken copy (a wide picture's screenshot without a line) is caught by the vector cases, not by the random ones.
 
 **Not checked.** The vector files hold the answers of the Mac's C library, so on Linux the tests that read them are left out (4 in picture) and the same cases are compared afresh. **OWNER:** nothing.
+
+## Run again by the lead
+
+Seed 79, both back ends, every test of both harnesses: 0 mismatches, 0 traps. The test that the reference is a copy of the pinned source needs the clone's place
+(`VULTI_CLONE`): with it, it passes for picture, picture_gallery and picture_key. Without it picture's says it skipped and passes, picture_gallery's fails.

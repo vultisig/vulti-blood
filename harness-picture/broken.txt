@@ -1,0 +1,54 @@
+inverse-not-scaled
+fft.blood
+        let s = 1.0 / n.to_f32()
+        let s: f32 = 1.0
+
+columns-left-out
+fft.blood
+if cols_out[x] { xs.push(x) }
+if cols_out[x] && x > 0 { xs.push(x) }
+
+another-generator
+conv.blood
+[0o133, 0o171, 0o165]
+[0o133, 0o171, 0o155]
+
+tail-kept
+conv.blood
+    bits.truncate(if steps > TAIL { steps - TAIL } else { 0 })
+    bits.truncate(steps)
+
+second-state-never-chosen
+conv.blood
+            if b > m {
+            if b > m && a > b {
+
+blur-narrower
+image.blood
+std.f32.ceil(3.0 * s).to_i64()
+std.f32.ceil(2.0 * s).to_i64()
+
+resize-half-a-pixel-off
+image.blood
+            let sx = (x.to_f32() + 0.5) * fx - 0.5
+            let sx = x.to_f32() * fx
+
+shrunk-without-a-blur
+image.blood
+if f > 1.0 { g.blur(0.5 * f) } else { g.clone() }
+g.clone()
+
+octaves-all-as-strong
+image.blood
+        amp = amp * 0.5
+        amp = amp * 1.0
+
+clipped-at-four
+image.blood
+floor), -3.0, 3.0)
+floor), -4.0, 4.0)
+
+crop-from-the-corner
+image.blood
+        let s = (y0 + y) * g.w + x0
+        let s = y * g.w + x0

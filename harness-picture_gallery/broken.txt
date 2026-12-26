@@ -1,0 +1,44 @@
+screenshot-without-a-line
+attack.blood
+.to_u64(), 1, sh - 600)
+.to_u64(), 0, sh - 600)
+
+span-not-held
+attack.blood
+span.clamp(1.0, 8192.0)
+span.clamp(2.0, 8192.0)
+
+lean-past-the-horizon
+attack.blood
+tilt.clamp(-1.0, 1.0)
+tilt.clamp(-3.0, 3.0)
+
+laser-is-inkjet
+attack.blood
+        .Laser => halftone_cluster(toned, 4),
+        .Laser => halftone_fs(toned),
+
+paper-smooth
+attack.blood
+    ink.zip(paper) { a, b => a + b }
+    ink.zip(paper) { a, b => a + 0.0 * b }
+
+a-diffused-share-lost
+attack.blood
+a[i + w] + e * 5.0 / 16.0
+a[i + w] + e * 4.0 / 16.0
+
+shared-less-shrunk
+attack.blood
+s.h * 3 / 4
+s.h * 4 / 5
+
+turned-the-other-way
+attack.blood
+[[cs, -sn, 0.0], [sn, cs, 0.0]
+[[cs, sn, 0.0], [-sn, cs, 0.0]
+
+quantized-to-254
+attack.blood
+(v.clamp(0.0, 1.0) * 255.0).round() / 255.0
+(v.clamp(0.0, 1.0) * 254.0).round() / 254.0
