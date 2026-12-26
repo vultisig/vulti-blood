@@ -232,20 +232,21 @@ def frame(t):
 
 
 def strangers():
-    h = Road("l")
+    # Not 47823: connections of the parts before may still hold it, and the road then takes any other.
+    h = Road("l", port=47910)
     # The last one waits all along, so that its port stays open.
     h("keep ff01:1 ff04:1")
     time.sleep(0.5)
-    ok("a stranger's id", b"unknown session" in reply(tcp(47823, frame(hello("ff99")))))
-    ok("  no JSON, no hello, no id: closed without a word", [reply(tcp(47823, frame(x))) for x in ("{", '{"t":"finish","sid":"ff01"}', "", "[1]", b"\xff\xfe")] == ["closed"] * 5)
-    ok("  an empty id is none", b"unknown session" in reply(tcp(47823, frame('{"t":"hello"}'))))
-    ok("  a frame too long, and a raw one", [reply(tcp(47823, x)) for x in (((1 << 20) + 1).to_bytes(4, "big"), b"\x01\x00\x00\x05hello")] == ["closed"] * 2)
-    many = [tcp(47823) for _ in range(40)]
+    ok("a stranger's id", b"unknown session" in reply(tcp(47910, frame(hello("ff99")))))
+    ok("  no JSON, no hello, no id: closed without a word", [reply(tcp(47910, frame(x))) for x in ("{", '{"t":"finish","sid":"ff01"}', "", "[1]", b"\xff\xfe")] == ["closed"] * 5)
+    ok("  an empty id is none", b"unknown session" in reply(tcp(47910, frame('{"t":"hello"}'))))
+    ok("  a frame too long, and a raw one", [reply(tcp(47910, x)) for x in (((1 << 20) + 1).to_bytes(4, "big"), b"\x01\x00\x00\x05hello")] == ["closed"] * 2)
+    many = [tcp(47910) for _ in range(40)]
     time.sleep(0.5)
     began = time.monotonic()
     many[0].settimeout(20)
     ok("  40 that say nothing: closed after 15 s", reply(many[0]) == "closed" and 13 < time.monotonic() - began < 16.5, f"{time.monotonic() - began:.1f} s")
-    s = tcp(47823, wait=8)
+    s = tcp(47910, wait=8)
     f = frame(hello("FF01"))
     for i in range(len(f)):
         s.sendall(f[i:i + 1])
@@ -258,7 +259,7 @@ def strangers():
     s.shutdown(socket.SHUT_WR)
     ok("  frames in one packet with the end behind them", (time.sleep(0.5), h("over ff01 0"), h("next ff01 h 1 3000"), h("next ff01 h 2 3000"), h("over ff01 3000"))[1:] == ("not over", "frame 3 one", "frame 3 two", "over"))
     # One that does not read for a while: what the socket does not take waits.
-    s = tcp(47823, frame(hello("ff04")), wait=8)
+    s = tcp(47910, frame(hello("ff04")), wait=8)
     h("next ff04 h 0 3000")
     h(f"send ff04 h 0 ={FINISH}")
     sent = [h(f"send ff04 h {i} {1 << 20}") for i in range(1, 13)]
@@ -283,7 +284,7 @@ def strangers():
     h("keep")
     time.sleep(5.6)
     try:
-        r = reply(tcp(47823))
+        r = reply(tcp(47910))
     except OSError:
         r = "nobody"
     ok("  no code on screen any more: nobody listens", r == "nobody", str(r))

@@ -52,23 +52,28 @@ code then has another; only a device that dials by a Tailscale address would not
 ## The thread
 
 One thread does it all, and one more has tailcat's server; each tailcat connection has two (`road/way.blood`). It looks every 5 ms while something moves, every 20 while a code is on
-screen, every 40 with quiet sessions, every 100 with none. **A frame that comes is not told to the window**: that needs a call into the toolkit, and the window looks by itself until then.
+screen, every 40 with quiet sessions, every 100 with none. **A frame that comes is not told to the window**, which looks by itself. `ui_shell` has a
+bell now that a window waits on; the road can ring it through a small service once the two sessions agree on one.
 
 ## Ran
 
 | | |
 |---|---|
-| `checks/net/road/road.py`, both back ends | ROADCOUNT |
+| `checks/net/road/road.py`, both back ends | 65 of 65, 10 of 10 parts |
 | of it: with Tailscale's own library | its client to the road, the road to its server |
-| Broken copies, `broken.py` | BROKENROAD |
+| Broken copies, `broken.py` | 24 of 24 caught, an unbroken one not |
 | The app, `checks/net/road/app.sh` | `l`, `tr`, `t`, `lt`: 354 of 354 lines each, 0 failed. With both ways switched off 55 lines of `pair.sh` fail, so it was the network |
 
 Found by these and mended: a `dial` right after a `keep` that did not know it was dropped (0 of 8, now 8 of 8); at the end of the program tailcat's server went before the last frames did.
+
+A code has no picture until the address is known, some 0.1 s after the start of the app here: the scripted walks were quicker than that in one round of four, so with the patch a walk waits
+for it. 9 of 9 rounds of `tr` since.
 
 **Not run:** a Mac, `nearby_apple` under it, two machines, a relay far away, a Swift app on the other side, sleep, a network that changes during a session, days of use. Nobody has
 looked for secrets left in its memory: frames are sealed but for the plain ones, the address and identity are wiped where this code holds them, the copies below it are not checked.
 
 ## For whoever joins it to the app
 
-`road/app.patch` applies to main at PATCHBASE: `workspace.sh` and `package.blood` (the packages), `core/link.blood` (the layer, `app.link.Real`), `main.blood` (a way to run the walks by it:
-`VULTI_NET=lt`). In `main` its identity lies in the test folder; C's `net_identity` takes that place: `read` before `Road.open`, `keep` in each round when `identity()` gives a text.
+`road/app.patch` applies to main at f277c97b: `workspace.sh` and `package.blood` (the packages), `core/link.blood` (the layer, `app.link.Real`), `main.blood` (a way to run the walks by it:
+`VULTI_NET=lt`). In `main` its identity lies in the test folder; C's `net_identity` takes that place: `read` before `Road.open`, `keep` in each round when `identity()` gives a text. `main` has `here.Here` for
+Linux; on a Mac it is `nearby_apple.System`, read over here and found to fit, not run under the road.

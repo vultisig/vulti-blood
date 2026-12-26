@@ -1,0 +1,94 @@
+diff --git a/blood/ui_app/core/link.blood b/blood/ui_app/core/link.blood
+index 1a71ecd..8e7002f 100644
+--- a/blood/ui_app/core/link.blood
++++ b/blood/ui_app/core/link.blood
+@@ -42,6 +42,17 @@ pub layer Shelf(move root: str, move called: str): Link needs { std.sys.Fs, std.
+     fn keep(all: [(str, bool)]) { let _ = all.len() }
+ }
+ 
++/// The local network and tailcat (blood/net/road): by a session's id, whatever carries it.
++pub layer Real(way: road.Road): Link needs { std.sys.Net, std.sys.Clock } {
++    fn name() -> str { way.name() }
++    fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool { way.send(sid, host, n, frame) }
++    fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> { way.next(sid, host, n) }
++    fn address() -> Option<str> { way.address() }
++    fn dial(sid: str, address: str) { way.dial(sid, address) }
++    fn over(sid: str) -> bool { sid.is_empty() || way.over(sid) }
++    fn keep(all: [(str, bool)]) { way.keep(all) }
++}
++
+ /// STAND-IN for the tests: the same in memory, two devices in one program.
+ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move called: str): Link {
+     fn name() -> str { called.clone() }
+diff --git a/blood/ui_app/main.blood b/blood/ui_app/main.blood
+index b96bddf..9e0caca 100644
+--- a/blood/ui_app/main.blood
++++ b/blood/ui_app/main.blood
+@@ -215,12 +215,33 @@ pub fn main() -> u8 {
+         let folder = a[1].clone()
+         let scripts = a[2..].to_vec()
+         let walks = a[0] == "walk"
+-        provide { app.device.Folder(folder.clone()), app.device.Guarded(keys), app.device.Scrap(paper), app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), table), app.link.Shelf(std.sys.Env.var("VULTI_LINK") ?? "$folder/link", std.sys.Env.var("VULTI_NAME") ?? "This device") } {
+-            if walks {
+-                let waiting = std.sync.Shared.new_mutex<Vec<(u64, Job)>>([])
+-                defer std.sync.Shared.release_mutex<Vec<(u64, Job)>>(move waiting)
+-                provide { app.Inline(waiting) } { walk(folder, scripts) }
+-            } else if a.len() == 2 { provide { std.Unsafe } { beside() } } else { 2 }
++        provide { app.device.Folder(folder.clone()), app.device.Guarded(keys), app.device.Scrap(paper), app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), table) } {
++            let called = std.sys.Env.var("VULTI_NAME") ?? "This device"
++            // By the network only when asked: the walks have the folder. VULTI_NET: letters as in checks/net/road, or "lt" for all there is.
++            let .Some(ways) = std.sys.Env.var("VULTI_NET") else { return provide { app.link.Shelf(std.sys.Env.var("VULTI_LINK") ?? "$folder/link", called) } { provide { std.Unsafe } { go(walks, folder, scripts, a.len()) } } }
++            let kept = "$folder/tailcat.identity"
++            provide { std.sys.Threads.Live, libtailcat.Trust.System, here.Here } {
++                let way = road.Road.open(road.Options {
++                    name: called, local: ways.contains("l"), tailcat: ways.contains("t"), relay_only: ways.contains("r"),
++                    // STAND-IN for the secure store: the test folder's own file.
++                    identity: std.sys.Fs.read_text(kept) catch { _ => "" },
++                    area: if std.sys.Env.var("VULTI_AREA") is .Some(f) { std.sys.Fs.read_text(f) catch { _ => "" } } else { "" }, roots: std.sys.Env.var("VULTI_ROOTS") ?? "",
++                }) catch { _ => { say("no network"); return 5 } }
++                // A script saves a code the moment its screen is there, sooner than any person: the address has to be known by then.
++                if walks { for _ in 0..400u64 { if way.address() is .Some(_) { break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) } }
++                let code = provide { app.link.Real(way) } { provide { std.Unsafe } { go(walks, folder, scripts, a.len()) } }
++                if way.identity() is .Some(i) { let _ = try std.sys.Fs.write(kept, std.bytes.of_str(i)) }
++                way.close()
++                code
++            }
+         }
+     }
+ }
++
++fn go(walks: bool, folder: str, scripts: [str], given: u64) -> u8 needs { std.Unsafe, app.device.Board, app.device.Disk, app.device.Keys, app.device.Now, app.device.Panels, app.device.Pictures, app.host.Host, app.link.Link, key_shares.Vc, picture.Libm, picture.Libmf, std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, ui.WindowHost } {
++    if walks {
++        let waiting = std.sync.Shared.new_mutex<Vec<(u64, Job)>>([])
++        defer std.sync.Shared.release_mutex<Vec<(u64, Job)>>(move waiting)
++        provide { app.Inline(waiting) } { walk(folder, scripts) }
++    } else if given == 2 { beside() } else { 2 }
++}
+diff --git a/blood/ui_app/package.blood b/blood/ui_app/package.blood
+index bebb11f..a232962 100644
+--- a/blood/ui_app/package.blood
++++ b/blood/ui_app/package.blood
+@@ -13,6 +13,10 @@ Package {
+         Dep { name: "xchacha", allow_ffi: true }
+         Dep { name: "libtailcat", caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
+         Dep { name: "bonjour", caps: [.Net, .Clock, .Random, .Stdio, .Env], allow_ffi: true }
++        Dep { name: "nearby", caps: [.Net] }
++        Dep { name: "nearby_apple", caps: [.Net, .Clock, .Env, .Stdio], allow_ffi: true }
++        Dep { name: "here", caps: [.Net, .Clock, .Random, .Stdio, .Env], allow_ffi: true }
++        Dep { name: "road", caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
+     ]
+     ffi: Ffi { symbols: ["vc_*", "getentropy", "sin", "cos", "pow", "exp", "expf", "cosf", "logf", "powf", "hypotf"] }
+ }
+diff --git a/blood/ui_app/workspace.sh b/blood/ui_app/workspace.sh
+index 73e11d1..02633a3 100755
+--- a/blood/ui_app/workspace.sh
++++ b/blood/ui_app/workspace.sh
+@@ -45,7 +45,7 @@ for f in Path(sys.argv[1]).glob("*.blood"):
+ P
+ # The network (reports/net/for-the-app.md): packages of their own. `xchacha` is one of them, and the core uses that one: two of a
+ # name in one workspace are refused.
+-net="tls secure relaymap tcaddr nacl disco derp wireguard tcp6 tailcat libtailcat bonjour nearby"
++net="tls secure relaymap tcaddr nacl disco derp wireguard tcp6 tailcat libtailcat bonjour nearby nearby_apple here road"
+ rm -rf "$to/blood"
+ git -C "$root" archive "$rev" blood/xchacha blood/mlkem $(for n in $net; do echo "blood/net/$n"; done) | tar -xf - -C "$to"
+ # Their calls for C and for the harnesses are not wanted here: with the toolkit in the program each would be a root of it, and ask for C.
