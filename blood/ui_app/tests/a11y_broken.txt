@@ -1,10 +1,10 @@
 # what is broken~the file~the sed~the test that must fail
-a button says nothing~app/screens/entry.blood~s/s.t("Back"), "chevron.left"/"", "chevron.left"/~every screen, as
-the bar's name is no heading~app/screens/list.blood~/app.look.say(mut v, "name", "Vulti"/{n;d}~every screen, as
-a row's text is read twice~app/screens/list.blood~/app.look.say(mut v, "one", a/{n;d}~every screen, as
-a hidden password tells its length~app/screens/entry.blood~s/let text = if masked { "••••••••••" }/let text = if masked { std.text.repeat("•", value.len()) }/~every screen, as
-a password is told while it is hidden~app/screens/entry.blood~s/let text = if masked { "••••••••••" }/let text = if masked { value.clone() }/~every screen, as
-the secure field is no secure one~app/screens/fields.blood~s/if s.secure_now(at) \&\& masks \&\& !lines {/if false {/~every screen, as
-the tile that is on does not say so~app/screens/list.blood~s/if on { v.describe(ui.SELECTABLE | ui.SELECTED, "") }/if false { () }/~every screen, as
-Escape does not close a sheet~app/screens/entry.blood~s/^            v.key(.Escape, ui.Mods {}, .Cancel)$//~every screen, as
-a device's step is not said as one~app/screens/way_in.blood~s/^            v.describe(0, "${s.words.with("Step {0} of {1}".*$//~every screen, as
+a button says nothing~app/screens/entry.blood~s/s.t("Back"), "chevron.left"/"", "chevron.left"/~screens as a screen reader
+the bar's name is no heading~app/screens/list.blood~/app.look.say(mut v, "name", "Vulti"/{n;d}~screens as a screen reader
+a row's text is read twice~app/screens/list.blood~/app.look.say(mut v, "one", a/{n;d}~screens as a screen reader
+a hidden password tells its length~app/screens/entry.blood~s/let text = if masked { "••••••••••" }/let text = if masked { std.text.repeat("•", value.len()) }/~screens as a screen reader
+a password is told while it is hidden~app/screens/entry.blood~s/let text = if masked { "••••••••••" }/let text = if masked { value.clone() }/~screens as a screen reader
+the secure field is no secure one~app/screens/fields.blood~s/if s.secure_now(at) \&\& masks \&\& !lines {/if false {/~screens as a screen reader
+the tile that is on does not say so~app/screens/list.blood~s/if on { v.describe(ui.SELECTABLE | ui.SELECTED, "") }/if false { () }/~screens as a screen reader
+Escape does not close a sheet~app/screens/entry.blood~s/^            v.key(.Escape, ui.Mods {}, .Cancel)$//~screens as a screen reader
+a device's step is not said as one~app/screens/way_in.blood~s/^            v.describe(0, "${s.words.with("Step {0} of {1}".*$//~screens as a screen reader

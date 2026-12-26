@@ -13,7 +13,7 @@ what SwiftUI gives by itself. Blood gives nothing by itself, so the first table 
 | `Button`, also one that is `.disabled` | button; "dimmed" when it is off. It stays a button | `v.button_box`; off: `v.text_box`, `v.describe(ui.DISABLED, "")` **and `v.describe_role(.Button)`** |
 | `Menu` (RootView 812; VaultViews 134, 564, 573, 583, 829; EmergencyViews 332, 439; NoteEditor 1228), `Picker` in a form (VaultViews 1111, 1350; ItemViews 361; AgentViews 80; ImportViews 213) | pop-up button, with label and value; its items are menu items, the chosen one is marked | `v.describe_role(.PopUpButton)`; items `.MenuItem`, `ui.SELECTABLE \| ui.SELECTED` |
 | `Picker` `.segmented` (VaultViews 217, 2455; EmergencyViews 84; HealthViews 223; ItemViews 176; LoginAskViews 35, 116; PhotoViews 152) | radio group of radio buttons, one selected | `v.describe_radio(on)` |
-| `Toggle` (all) | switch, on or off, with its label | `ui.kit.switch_compact` |
+| `Toggle` | in a grouped form a switch, elsewhere (AgentViews 56) a check box; on or off, with its label | `ui.kit.switch_compact`; `ui.kit.checkbox` |
 | `Stepper` (VaultViews 1327) | stepper with its label; up and down change it | `v.describe_range(..)`, `v.on_action(ui.ACT_INCREMENT, ..)` |
 | `DatePicker` (ItemViews 430) | date field, each part by the arrow keys | no counterpart; the stand-in's buttons must name the part ("Day, less") |
 | `DisclosureGroup` (VaultViews 1226; HelpViews 968) | disclosure triangle, open or closed | `v.describe(ui.EXPANDED, "")` when open |

@@ -12,7 +12,7 @@ const NAME: str = "blood test one"
 fn key_lines() -> str { let t = ""; for n in 0..40u64 { t.push("test key line $n of forty, no key at all\n") }; t }
 
 /// The screens, by name: whose they are and in which file.
-pub const SCREENS: [(str, str, str); 63] = [
+pub const SCREENS: [(str, str, str); 70] = [
     ("home", "A", "way_in"), ("home of a vault", "A", "way_in"), ("Get, one login", "A", "way_in"), ("Get, one login, revealed", "A", "way_in"), ("Get, several", "A", "way_in"), ("Get, one card", "A", "way_in")
     ("Choose your setup", "A", "way_in"), ("Add vault", "A", "way_in"), ("Add vault, typed", "A", "way_in"), ("Unlock vault", "A", "way_in"), ("no vault", "A", "way_in"), ("working", "A", "way_in"), ("scanning", "A", "way_in"), ("Open with your key", "A", "way_in")
     ("a passphrase", "A", "way_in"), ("a passphrase, typed", "A", "way_in"), ("the QR code", "A", "way_in"), ("a picture to choose", "A", "way_in"), ("the picture key", "A", "way_in"), ("check the QR code", "A", "way_in"), ("check the QR code's passphrase", "A", "way_in")
@@ -22,6 +22,8 @@ pub const SCREENS: [(str, str, str); 63] = [
     ("a card", "B", "items"), ("a card to edit", "B", "items"), ("an ID to edit", "B", "items"), ("a key of several lines", "B", "items"), ("a key of several lines, revealed", "B", "items"), ("a key of several lines to edit", "B", "items"), ("a network's code", "B", "items")
     ("the files", "B", "folders"), ("a folder", "B", "folders"), ("a new folder", "B", "folders"), ("Move to", "B", "folders"), ("Remove a passkey", "B", "passkeys"), ("Password health", "B", "health"), ("Activity", "B", "activity")
     ("Settings", "D", "settings"), ("Backup and export", "C", "backup"), ("Rename vault", "C", "devices"), ("Import passwords", "C", "backup"), ("Restore from a backup", "C", "restore")
+    ("a setup's code", "C", "joining"), ("joining", "C", "joining"), ("a new device's code", "C", "adding"), ("adding a device", "C", "adding"), ("SSH keys will stop", "C", "adding")
+    ("an agent asks for access", "D", "d_agent"), ("an agent asks for a site", "D", "d_agent")
 ]
 
 fn item_of(id: str, kind: str, title: str, fields: Vec<(str, str)>) -> vault.entry.Entry {
@@ -64,7 +66,7 @@ fn page(mut w: app.walk.Walk, move p: app.Page) { w.s.path = [move p] }
 fn closed(mut w: app.walk.Walk) { w.s.close(); w.s.screen = .Locked; w.s.has_main = true; w.s.main_one = true }
 
 /// Brings a window to the screen of that name, the way a person comes there where that is short. "" or what did not go.
-fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let login = id_of(w.s, "amber.example", "ada@mail.example")
     let found = app.quick.Found { site: "amber.example", username: "ada@mail.example", password: PASS }
     match name {
@@ -104,7 +106,7 @@ fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, app.de
         "a backup to keep" => w.s.screen = .KeepBackup
         "failed" => { closed(mut w); w.s.screen = .Failed { why: "The other device did not answer" } }
         "finished" => { closed(mut w); w.s.screen = .Finished { title: "Renamed", hint: "Unlock with it from now on" } }
-        "a code, joining" => { closed(mut w); w.s.screen = .ShowQR; w.s.flow.adding = true; w.s.flow.turn = .Hello; w.s.flow.joined = [(1, "Mac A")]; w.s.flow.qr = "https://vulti.org/c#VULTI1:test" }
+        "a code, joining" => { closed(mut w); w.s.screen = .Hosting; w.s.flow.turn = .Hello; w.s.flow.qr = "https://vulti.org/c#VULTI1:test" }
         "the list" => w.s.by_key = false
         "a long list" => ()
         "the list, none found" => return w.type_into("Search", "zzz")
@@ -144,6 +146,19 @@ fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, app.de
             w.s.sheet = .Sharing { sheet: .Import }
         }
         "Restore from a backup" => { closed(mut w); w.s.screen = .RestoreOffer }
+        "a setup's code" => { closed(mut w); w.s.screen = .Sharing { screen: .SetupCode { slot: 2 } } }
+        "joining" => { closed(mut w); w.s.screen = .Sharing { screen: .Joining { title: "Making the vault", hint: "Keep both devices open" } } }
+        "a new device's code" => { w.s.sharing.adding.me = 1; w.s.sharing.adding.host = 1; w.s.sharing.adding.joined = [(1, "Mac A")]; w.s.screen = .Sharing { screen: .AddCode } }
+        "adding a device" => w.s.screen = .Sharing { screen: .Adding }
+        "SSH keys will stop" => w.s.screen = .Sharing { screen: .RootAsk }
+        "an agent asks for access" | "an agent asks for a site" => {
+            let site = name.ends_with("site")
+            let logins: Vec<app.system.AgentLogin> = []
+            for i in 0..4 { logins.push(app.system.AgentLogin { id: "id$i", site: "site$i.example", username: "user$i", days: 400, weak: i == 1, reused: false, old: true }) }
+            w.s.system.asking = .Some(app.system.Asking { n: 1, call: 0, since: 1, question: if site { .Site { ask: app.system.SiteAsk { username: "ada", from: "amber.example", to: "other.example" } } } else { .Access { ask: app.system.AccessAsk { reason: "Change weak passwords", logins } } } })
+            w.s.sheet = .System { sheet: if site { .AgentSite } else { .AgentAccess } }
+            app.system.lay_rows(mut w.s, true)
+        }
         _ => return "no such screen"
     }
     ""
@@ -167,7 +182,7 @@ fn wrong(mut w: app.walk.Walk, name: str) -> Vec<str> {
 fn look(name: str) -> (str, Vec<str>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
     let b = app.items_tests.bench()?
     defer b.end()
-    provide { app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+    provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.walk.Walk.new(full(if name.starts_with("a long list") { 200 } else { 0 })?, "")
         w.settle()
         let why = bring(mut w, name)
@@ -178,27 +193,33 @@ fn look(name: str) -> (str, Vec<str>) needs { key_shares.Vc, std.sys.Random, std
     }
 }
 
-test "every screen, as a screen reader and the Tab key have it: no fault but those that are known" {
-    let fresh = provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { sweep()? }
-    assert fresh.is_empty()
-}
+// In parts: the runner gives a test thirty seconds.
+const PART: u64 = 10
+test "screens as a screen reader and the Tab key have them, part 1 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(0)?.is_empty() } }
+test "screens as a screen reader and the Tab key have them, part 2 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(1)?.is_empty() } }
+test "screens as a screen reader and the Tab key have them, part 3 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(2)?.is_empty() } }
+test "screens as a screen reader and the Tab key have them, part 4 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(3)?.is_empty() } }
+test "screens as a screen reader and the Tab key have them, part 5 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(4)?.is_empty() } }
+test "screens as a screen reader and the Tab key have them, part 6 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(5)?.is_empty() } }
+test "screens as a screen reader and the Tab key have them, part 7 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(6)?.is_empty() } }
 
 fn known(name: str, f: str) -> bool { for k in app.a11y.KNOWN { if k.0 == name && k.1 == f { return true } }; false }
 
-fn sweep() -> Vec<str> needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc, std.sys.Env, std.sys.Stdio } fails { app.call.Fault } {
-    let show = std.sys.Env.var("UI_A11Y") ?? ""
+/// The faults of one part that are not known.
+fn sweep(part: u64) -> Vec<str> needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc, std.sys.Env, std.sys.Stdio } fails { app.call.Fault } {
+    // A file for all of it (`a11y.sh`): the runner cuts a long output.
+    let to = std.sys.Env.var("UI_A11Y") ?? ""
+    let all = ""
     let (fresh, gone): (Vec<str>, Vec<str>) = ([], [])
-    for x in SCREENS {
-        let (name, group, file) = x
+    for i in part * PART..std.num.min((part + 1) * PART, SCREENS.len()) {
+        let (name, group, file) = SCREENS[i]
         let (tree, found) = look(name)?
-        if !show.is_empty() {
-            std.sys.Stdio.eprintln("== $name  [$group, screens/$file.blood]")
-            if show == "trees" { std.sys.Stdio.eprintln(tree) }
-            for f in found { std.sys.Stdio.eprintln("FAULT $group $file | $name | $f") }
-        }
+        all.push("== $name  [$group, screens/$file.blood]\n$tree")
+        for f in found { all.push("FAULT $group $file | $name | $f\n") }
         for f in found { if !known(name, f) { fresh.push("$name | $f") } }
         for k in app.a11y.KNOWN { if k.0 == name && !found.contains(k.1) { gone.push("$name | ${k.1}") } }
     }
+    if !to.is_empty() { std.sys.Fs.write("$to.$part", std.bytes.of_str(all)) catch { _ => std.sys.Stdio.eprintln("a11y: $to not written") } }
     for g in gone { std.sys.Stdio.eprintln("a11y: mended, its line in a11y_known.blood can go: $g") }
     for f in fresh { std.sys.Stdio.eprintln("a11y: NEW: $f") }
     fresh

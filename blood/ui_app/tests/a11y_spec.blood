@@ -11,7 +11,7 @@ const SECURE: u8 = 72
 const POPUP: u8 = 73
 const ITEM: u8 = 69
 
-pub const SPEC: [Want; 84] = [
+pub const SPEC: [Want; 90] = [
     // RootView.swift, the way in
     Want { screen: "home", role: BUTTON, name: "Scan", at: "RootView 744" },
     Want { screen: "home", role: BUTTON, name: "Add vault", at: "RootView 744" },
@@ -40,8 +40,8 @@ pub const SPEC: [Want; 84] = [
     Want { screen: "the picture key", role: BUTTON, name: "Choose another picture", at: "EmergencyViews 275" },
     Want { screen: "check the QR code", role: BUTTON, name: "Choose image", at: "EmergencyViews 449" },
     Want { screen: "a code, joining", role: 13, name: "Vulti code", at: "Common 108" },
-    Want { screen: "a code, joining", role: TEXT, name: "Step 1 of 2, Mac A, Joined", at: "RootView 636" },
-    Want { screen: "a code, joining", role: TEXT, name: "Step 2 of 2, New device, Waiting to join", at: "RootView 636" },
+    Want { screen: "a new device's code", role: TEXT, name: "Step 1 of {}, Mac A{}", at: "RootView 636" },
+    Want { screen: "a new device's code", role: TEXT, name: "Step 2 of {}, Second device{}", at: "RootView 636" },
     // VaultViews.swift, the list
     Want { screen: "the list", role: POPUP, name: "Sort", at: "VaultViews 571" },
     Want { screen: "the list", role: POPUP, name: "Show", at: "VaultViews 593" },
@@ -101,5 +101,12 @@ pub const SPEC: [Want; 84] = [
     Want { screen: "Import passwords", role: HEADING, name: "Import passwords", at: "ImportViews 58" },
     Want { screen: "Rename vault", role: SECURE, name: "New name", at: "VaultViews 2075" },
     Want { screen: "Activity", role: HEADING, name: "Activity", at: "VaultViews 2051" },
+    // the agent's sheet
+    Want { screen: "an agent asks for access", role: HEADING, name: "Let an agent work on your logins?", at: "AgentViews 31" },
+    Want { screen: "an agent asks for access", role: FIELD, name: "Filter", at: "AgentViews 40" },
+    Want { screen: "an agent asks for access", role: 65, name: "site1.example{}", at: "AgentViews 56" },
+    Want { screen: "an agent asks for access", role: POPUP, name: "For{}", at: "AgentViews 80" },
+    Want { screen: "an agent asks for access", role: BUTTON, name: "Allow", at: "AgentViews 90" },
+    Want { screen: "an agent asks for access", role: BUTTON, name: "Cancel", at: "AgentViews 93" },
     Want { screen: "Password health", role: HEADING, name: "Password health", at: "HealthViews 249" },
 ]

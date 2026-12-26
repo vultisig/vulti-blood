@@ -6,19 +6,16 @@
 # The test itself (`test.sh`) fails only for a fault that is not in a11y_known.blood.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); how=${2:-faults}; cd "${1:?the workspace}"
-export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 UI_A11Y=faults
-[ "$how" != trees ] || UI_A11Y=trees
-out=$(mktemp); trap 'rm -f "$out"' EXIT
-blood test app -k "every screen, as a screen reader" --show-output > "$out" 2>&1 || true
-grep -q '^== ' "$out" || { cat "$out"; exit 2; }
-# The runner says a failed test's output twice.
-awk '/^== / { if ($0 in seen) exit; seen[$0] = 1 } /^(a11y: |listed=)/ { exit } 1' "$out" > "$out.one"
-trap 'rm -f "$out" "$out.one"' EXIT
+export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+out=$(mktemp); trap 'rm -f "$out" "$out".*' EXIT; export UI_A11Y="$out"
+BLOOD_NO_VERDICT_CACHE=1 blood test app -k "screens as a screen reader" > "$out.log" 2>&1 || true
+[ "$(ls "$out".[0-9] 2>/dev/null | wc -l)" = 7 ] || { cat "$out.log"; exit 2; }
+cat "$out".[0-9] > "$out"
 case $how in
-faults) grep '^FAULT' "$out.one" | grep -F -- "| ${3:-}" | cut -c7- || true
-    echo "$(grep -c '^FAULT' "$out.one") on $(grep -c '^== ' "$out.one") screens" ;;
-trees) awk -v only="${3:-}" '/^== / { on = only == "" || index($0, only) } on' "$out.one" ;;
-known) python3 - "$out.one" "$here/tests/a11y_known.blood" app/tests/a11y_known.blood <<'P'
+faults) grep '^FAULT' "$out" | grep -F -- "| ${3:-}" | cut -c7- || true
+    echo "$(grep -c '^FAULT' "$out") on $(grep -c '^== ' "$out") screens" ;;
+trees) awk -v only="${3:-}" '/^== / { on = only == "" || index($0, only) } on' "$out" ;;
+known) python3 - "$out" "$here/tests/a11y_known.blood" app/tests/a11y_known.blood <<'P'
 import sys
 all = [l[6:].rstrip('\n').split(' | ', 2)[1:] for l in open(sys.argv[1]) if l.startswith('FAULT ')]
 q = lambda t: '"' + t.replace('\\', '\\\\').replace('"', '\\"').replace('$', '\\$') + '"'
