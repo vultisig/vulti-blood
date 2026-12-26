@@ -25,7 +25,7 @@ enum { NSEventTypeLeftMouseDown = 1, NSEventTypeLeftMouseUp, NSEventTypeRightMou
     NSEventTypeApplicationDefined = 15, NSEventTypeScrollWheel = 22, NSEventTypeOtherMouseDown = 25, NSEventTypeOtherMouseUp, NSEventTypeOtherMouseDragged };
 #define M(n) NSEventMask##n = 1ull << NSEventType##n
 static const NSEventMask M(LeftMouseDown), M(LeftMouseUp), M(RightMouseDown), M(RightMouseUp), M(KeyDown), M(KeyUp), M(FlagsChanged),
-    M(OtherMouseDown), M(OtherMouseUp), NSEventMaskAny = ~0ull;
+    M(OtherMouseDown), M(OtherMouseUp), M(MouseMoved), M(LeftMouseDragged), M(RightMouseDragged), M(OtherMouseDragged), M(ScrollWheel), NSEventMaskAny = ~0ull;
 #define NSDefaultRunLoopMode @"default"
 
 @interface NSDate : NSObject
@@ -170,20 +170,22 @@ static NSEvent *queue[512]; static unsigned queued;
 - (void)updateWindows;
 @end
 static bool inbox_push(MacShell *s, HostEvent ev);
+static void command(NSEvent *e);
 @implementation App
 - (NSWindow *)keyWindow { return sh[0].window; }
 // The first event that fits; the others stay where they are, as in AppKit.
 - (NSEvent *)nextEventMatchingMask:(NSEventMask)m untilDate:(NSDate *)d inMode:(NSString *)i dequeue:(BOOL)q {
-    (void)d; (void)i; (void)q;
+    (void)d; (void)i;
     for (unsigned k = 0; k < queued; k++) if (m & (1ull << queue[k]->type_)) {
         NSEvent *e = queue[k];
+        if (!q) return e;
         memmove(&queue[k], &queue[k + 1], (--queued - k) * sizeof *queue);
         return e;
     }
     return nil;
 }
 // A click comes back by the view's mouseDown:.
-- (void)sendEvent:(NSEvent *)e { uint64_t h; if (e->type_ == NSEventTypeLeftMouseDown) inbox_push(borrow_shell_for_nswindow(e->win_, &h), (HostEvent){ .kind = 4u }); }
+- (void)sendEvent:(NSEvent *)e { uint64_t h; if (e->type_ == NSEventTypeLeftMouseDown) inbox_push(borrow_shell_for_nswindow(e->win_, &h), (HostEvent){ .kind = 4u }); if (e->type_ == NSEventTypeApplicationDefined + 1) command(e); }
 - (void)updateWindows {}
 @end
 static App *NSApp;
@@ -200,13 +202,19 @@ static int bad, checks;
 
 // The app: each window has the fields Name (0) and Password (1). Tab and a click go to the password,
 // Enter too, but `slow` frames later, as when the field first has to be drawn or scrolled to.
-static int field[2], due[2], slow, full; static char name[2][64], pw[2][64], leaked[64]; static unsigned moves, polls, plain;
+static int field[2], due[2], slow, full, button; static char name[2][64], pw[2][64], leaked[64]; static unsigned moves, polls, plain;
 static void tell(int w) {
     UiImeCursor c = { .active = field[w] == 2 ? 0u : field[w] ? UI_IME_SECURE : 1u, .pad = due[w] > 0 };
     blood_ui_set_ime_cursor((uint64_t)w + 1, &c, 1);
 }
+// What comes into the inbox without the pump: a menu chosen with the mouse, a Tab out of a native view.
+static uint32_t by_command;
+static void command(NSEvent *e) { uint64_t h; inbox_push(borrow_shell_for_nswindow(e->win_, &h), (HostEvent){ .kind = by_command, .a = by_command == UI_INBOX_EV_KEY ? TAB : 0 }); }
+static char order[64];
 static void add(char *to, char c) { size_t n = strlen(to); to[n] = c; to[n + 1] = 0; }
 static void app_takes(int w, const HostEvent *e) {
+    if (e->kind >= 3u && e->kind <= 6u) add(order, "m d u s"[(e->kind - 3u) * 2]);
+    if (e->kind == UI_EV_SYSTEM || (e->kind == 5u && button)) field[w] = 1;
     if ((e->kind == UI_INBOX_EV_KEY && e->a == TAB) || e->kind == 4u) field[w] = 1;
     else if (field[w] == 2 && e->kind == UI_INBOX_EV_TEXT && e->b == 'u') field[w] = 1; // a command: unlock
     else if (e->kind == UI_INBOX_EV_KEY && e->a == ENTER) due[w] = slow;
@@ -236,7 +244,7 @@ static void put(int w, NSEventType t, const char *c, unsigned short code) {
 }
 static void type(int w, const char *s) { for (; *s; s++) { char c[2] = { *s, 0 }; put(w, NSEventTypeKeyDown, c, *s == '\t' ? 48 : *s == '\n' ? 36 : 0); } }
 static void fresh(void) {
-    queued = 0; slow = full = 0; moves = polls = plain = 0; slept = 0; longest = 0; memset(leaked, 0, sizeof leaked); memset(name, 0, sizeof name); memset(pw, 0, sizeof pw);
+    queued = 0; slow = full = button = 0; memset(order, 0, sizeof order); moves = polls = plain = 0; slept = 0; longest = 0; memset(leaked, 0, sizeof leaked); memset(name, 0, sizeof name); memset(pw, 0, sizeof pw);
     for (int w = 0; w < 2; w++) {
         memset(&sh[w], 0, sizeof sh[w]); pthread_mutex_init(&sh[w].mu, NULL); pthread_cond_init(&sh[w].cv, NULL);
         sh[w].handle = (uint64_t)w + 1; sh[w].ui_scale = 1; sh[w].window = [NSWindow alloc]; sh[w].metal_view = [UiMetalView alloc];
@@ -255,6 +263,24 @@ int main(void) {
     fresh(); put(0, NSEventTypeLeftMouseDown, "", 0); type(0, "hunter2");
     for (int i = 0; i < 24; i++) turn(1);
     CHECK(strcmp(pw[0], "hunter2") == 0); CHECK(SEEN(0)[0] == 0 && leaked[0] == 0);
+    // A button acts when it is let go.
+    fresh(); field[0] = 2; tell(0); button = 1; put(0, NSEventTypeLeftMouseUp, "", 0); type(0, "hunter2");
+    for (int i = 0; i < 24; i++) turn(1);
+    CHECK(strcmp(pw[0], "hunter2") == 0 && SEEN(0)[0] == 0 && leaked[0] == 0);
+    // A command from the menu bar by the mouse, and the Tab with which a native view gives the focus
+    // back, come into the inbox past the pump.
+    for (int i = 0; i < 2; i++) {
+        fresh(); by_command = i ? UI_INBOX_EV_KEY : UI_EV_SYSTEM; put(0, NSEventTypeApplicationDefined + 1, "", 0); type(0, "hunter2");
+        for (int k = 0; k < 24; k++) turn(1);
+        CHECK(strcmp(pw[0], "hunter2") == 0 && SEEN(0)[0] == 0 && leaked[0] == 0);
+    }
+    // After a stall a click and a move wait together: the move does not overtake the release. The
+    // same for scrolling. With no button waiting, motion goes on while keys wait.
+    fresh(); put(0, NSEventTypeLeftMouseDown, "", 0); put(0, NSEventTypeLeftMouseUp, "", 0); put(0, NSEventTypeMouseMoved, "", 0); put(0, NSEventTypeScrollWheel, "", 0);
+    for (int i = 0; i < 6; i++) turn(1);
+    CHECK(strcmp(order, "dums") == 0 || strcmp(order, "dumms") == 0);
+    fresh(); type(0, "ab"); put(0, NSEventTypeMouseMoved, "", 0); turn(1);
+    CHECK(strcmp(order, "m") == 0 && queued == 1);
     // With no field in focus a key may be a command that opens one.
     fresh(); field[0] = 2; tell(0); type(0, "uab");
     for (int i = 0; i < 24; i++) turn(1);

@@ -11,7 +11,7 @@ probe_workspace() {
     cp -R "$here/cost" "$1/cost"
     # A toolkit without the secure pieces, to compare with: only the plain half of `cost`.
     if [ ! -f "$1/pkg/ui/secret.blood" ]; then
-        rm "$1/cost/secret.blood"
+        rm "$1/cost/secret.blood" "$1/cost/editor.blood"
         echo 'Workspace { members: ["pkg/abi", "pkg/ui", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "cost"] }' > "$1/workspace.blood"
         return 0
     fi

@@ -1,0 +1,41 @@
+/// A key in the editor of several lines, with a text of 400, 3,400 and 100,000 bytes around it.
+namespace cost.editor
+
+struct App { store: ui.Secrets, f: ui.SecretText }
+enum Msg { Edit { change: ui.FieldChange } }
+
+fn draw(s: App, mut v: ui.View<Msg>) {
+    v.scroll("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.secret_editor("f", "Key", s.f, ui.SecretEditorSpec { width: 440.0 }, |move c| Msg.Edit { change: move c })
+    }
+}
+fn on(mut s: App, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match move m { .Edit { change } => { let _ = s.f.apply_change(change) } }
+    move c
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, std.sys.SystemEnv, std.sys.SystemStdio, std.sys.Clock.Live } {
+        let store = ui.Secrets.new()
+        let s = App { store, f: store.text() }
+        if std.sys.Env.var("COST_TIME") is .None { return ui.run("cost", 460.0, 300.0, move s, draw, on) }
+        for size in [400u64, 3400u64, 100_000u64] {
+            let text: Vec<u8> = []
+            for i in 0u64..size { text.push(if i % 71u64 == 70u64 { 10u8 } else { 97u8 }) }
+            let _ = try { s.f.set(text.view_of())? } catch { _ => return 1u8 }
+            let w = ui.Scene.new<Msg>(460.0, 300.0)
+            let sh = ui.Window.headless(ui.tokens.Theme.Dark)
+            let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+            w.input_with(mut s, ui.Input.Focus { id: ui.key("page").child("f") }, draw, on)
+            let from = std.sys.Clock.now()
+            for i in 0u64..100u64 {
+                let key: ui.KeyIn = if i % 2u64 == 0u64 { .Char { ch: 98u32 } } else { .Backspace }
+                w.input_with(mut s, ui.Input.Key { key }, draw, on)
+                let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+            }
+            let took = (std.sys.Clock.now() - from) / 100_000u64
+            let _ = try { std.sys.Stdio.write_out("${size} bytes: ${took} us a key and frame, ${s.f.len()} left\n")? } catch { _ => () }
+        }
+    }
+    0u8
+}

@@ -6,7 +6,7 @@
 #   linux.sh ax      the accessibility bridge with a shown secret, over a stand-in for AppKit (needs GCC's libobjc)
 #   linux.sh keys    the Mac shell's event pump with several keys waiting at once, over the same stand-in: a key goes
 #                    to the field that has the focus when its turn comes
-#   linux.sh cost    size of a small stripped program and time a key, with a plain and a secure field
+#   linux.sh cost    size of a small stripped program and time a key, with a plain field, a secure one and the editor of several lines
 #   linux.sh broken  wrong copies of the toolkit, which its tests must notice (some minutes)
 # BLOOD_SRC is a clone of vultisig/blood at vulti/ui-secure; the first `blood` in PATH is the fork.
 set -eu
@@ -40,7 +40,7 @@ probe)
     echo "probe: $(ls "$work/obj" | wc -l) objects for arm64 macOS; Apple's compiler has the Objective-C and the link left" ;;
 cost)
     . "$here/workspace.sh"; probe_workspace "$work"; cd "$work"
-    for p in ${COST_OF:-plain secret}; do
+    for p in ${COST_OF:-plain secret editor}; do
         blood build cost.$p.main --release -o "$work/$p" >/dev/null; strip "$work/$p"
         echo "$p: $(wc -c < "$work/$p") bytes stripped"
         for i in 1 2 3; do echo "   $(COST_TIME=1 "$work/$p")"; done

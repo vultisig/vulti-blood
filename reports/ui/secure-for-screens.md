@@ -5,7 +5,8 @@ stand-in `blood/ui_app/core/typed.blood`.
 
 ## What `blood/ui_app` still has to change (at cca3e50d, against today's `vulti/ui-secure`)
 
-It does not compile there: `secret_field` has had a new argument, `reveal`, since `dff512b0`. Tried in a copy with the first four; its 15 `screens_tests` pass.
+It does not compile there: `secret_field` has had a new argument, `reveal`, since `dff512b0`, and since `bdebc093` the compiler refuses a `set` whose failure is not handled. Steps 1, 2 and 4
+were tried in a copy with the commit before; its 15 `screens_tests` pass.
 
 1. `screens/fields.blood`: the stack `both` with `secret_text` over clear dots goes. In its place one field, which is itself revealed, with kerning, caret and selection:
    ```blood
@@ -13,14 +14,16 @@ It does not compile there: `secret_field` has had a new argument, `reveal`, sinc
    ```
    `inner` keeps the text's color in both states. Its font is the one the Swift field has: the old stand-in used the monospaced one for the password alone.
 2. `state.blood`, `field_id`: `f.child("both").child("in")` becomes `f.child("in")`.
-3. `state.blood`, `App.new`: `s.clip = .Some(s.secrets.text_to_copy(65536))`. An ordinary text leaves out line breaks and refuses more than 1,024 bytes, so a note or an SSH key was
-   copied on one line or not at all. If `clip.set` still says false, say so to the person: `.Copy` now does nothing.
+3. `.Copy`: `s.clip` stays an ordinary `s.secrets.text()`: it now holds a note or an SSH key whole. If `clip.set(t)?` fails, tell the person; now nothing is copied and nothing said.
 4. `walk.blood`, `role_name`: `8 | 72 => "AXTextField"`. A secure field's role has a number of its own; `Walk.fields` needs the same if it is to find it without its id.
-5. `core/typed.blood`, `Typed.put`: **it ignores what `cell.set` answers.** False: refused, and the cell is empty or as before. True: line breaks and control characters may be
-   gone. A form that is then saved writes the changed text into the vault. After `set`, compare (`cell.with_bytes(|b| std.bytes.eq(b, x))`); if it differs, clear the cell and keep the text in
-   `b`, with the field drawn as the notes are. That holds for a password too, not only for an item's fields of several lines. A test: a password with a line break, one with a tab and one of
-   1,025 bytes, opened by Edit and saved unchanged, are the same after.
-6. `.Lock` in `on`: add `c.forget_copied()`, and clear `clip` when the vault closes. (`s.secrets.wipe_all()` does it with every other text.)
+5. `core/typed.blood`, `Typed.put`: handle the failure of `set`. The text is then over 1 MiB, or not UTF-8: leave the stored value alone, show the field read-only with Copy, and never save
+   from it.
+6. Fields of several lines (`k.fields[f].multiline`, the notes): `v.secret_editor`, below. For a secret one that is not empty the Swift first shows a button "Reveal to edit"
+   (`ItemViews.swift:373`), and has no eye.
+7. On lock, wipe `clip` and the other texts (`s.secrets.wipe_all()`), but leave the clipboard: the Swift clears a copied secret after 60 s (`Clipboard.swift:26`) or when the app quits
+   (`VultiMacApp.swift:132`, the one caller of `clearSecret`), not on lock.
+
+For the owner: clearing the copy on lock as well would be stricter than the Swift, and is one call, `c.forget_copied()`. It costs a person who copies, locks and then pastes their copy.
 
 ## Declare and hold
 
@@ -31,7 +34,7 @@ let secrets = ui.Secrets.new()                 // one for the app, or one a scre
 let s = S { secrets, pw: secrets.text(), reveal: false, name: ui.TextField {} }
 ```
 
-`ui.SecretText` is a handle of 16 bytes: copy it, put it in messages, print it (it says `<secret>`). The text, up to 1,024 bytes, stays in the store.
+`ui.SecretText` is a handle of 16 bytes: copy it, put it in messages, print it (it says `<secret>`). The text, up to 1 MiB, stays in the store.
 
 ## The field, with the eye
 
@@ -56,6 +59,19 @@ on Linux and Windows character by character, without.
 The bold ones, revealed, differ from the Swift. The first column of the Swift is what macOS does with such a field, from memory; its forms swap the two fields:
 `VaultViews.swift:1315`, `ItemViews.swift:380`, `Common.swift:538`, `QuickViews.swift:211` at 3f6bfc16.
 
+## Several lines
+
+```blood
+v.secret_editor("key", tr("Private key"), s.key, ui.SecretEditorSpec { width: 440.0, style, min_rows: 3u64 }, |move c| Msg.Key { change: move c })
+```
+
+- It always shows the text, so declare it only after "Reveal to edit". `update` is as for the field.
+- `width` is the whole field's, in points: where lines wrap depends on it. Monospaced, as the Swift's. It grows with its text; the Swift stops at 12 lines and scrolls: put it in a `v.scroll`
+  of that height, and the caret stays in view.
+- Enter and paste put in line breaks. Up, Down, Home, End and a click go by row. Option with an arrow or Backspace goes by row too, not by word, and Up and Down do not remember a column past a
+  shorter row. No selecting with the mouse, as in the toolkit's other fields. Input method, copy, undo and VoiceOver: as in the field.
+- A key and its frame on Linux, without a display: 0.04 ms at 400 bytes, 0.3 ms at 3,400 (a long private key), **11 ms at 100,000**.
+
 ## Show without editing
 
 ```blood
@@ -70,13 +86,15 @@ reader read it. Not selectable; the Swift's is.
 ```blood
 s.pw.is_empty();  s.pw.len();  s.pw.count()         // bytes; characters
 s.pw.matches(s.again)                              // typed twice; equally long for any wrong character
-s.pw.set(bytes)                                    // from the core, a generator; then wipe `bytes`. false: too long, or not UTF-8
+s.pw.set(bytes)?                                   // from the core, a generator; then wipe `bytes`
 let ok = s.pw.with_bytes(|b: [u8]| core_call(b))   // Option: .None when the store is closed. Do not use the same store inside
 ```
 
 - Give the core `[u8]` where it takes that. Where it wants a `str`, make one with a block of its own and wipe it: `let t = std.text.with_capacity(b.len() + 1)`,
   push, call, `std.text.zeroize(mut t)`. Never `std.text.from_utf8_slice(b)` for a password: a short one leaves its bytes wherever it is moved.
-- `set` leaves out line breaks and control characters, as paste does, **and says true**. A note is not for this field.
+- **`set` keeps every byte, line breaks and control characters too, or it fails and the text stays as it was. It never cuts.** It fails with `ui.SecretRefused`: `TooLong` (over 1,048,576
+  bytes), `NotText` (not UTF-8), `Closed`. The compiler refuses a call that does not handle that.
+- Typing and paste are another matter: a field of one line leaves line breaks and control characters out, the editor keeps line breaks and tabs. A paste that is too long does nothing.
 
 ## Copy
 
@@ -85,7 +103,7 @@ c.copy_secret(s.pw, 60_000u64)      // on `ui.Cmds`: concealed, this Mac only, c
 c.forget_copied()                   // now, if it is still ours
 ```
 
-For more than one line or 1,024 bytes copy a `secrets.text_to_copy(cap)`: it keeps every byte. The text is read after `update` returns: do not wipe it in the same turn. Whether it worked is in `Scene.secret_copy` (`Guarded`, `WhileRunning`, `Refused`).
+The text is read after `update` returns: do not wipe it in the same turn. Whether it worked is in `Scene.secret_copy` (`Guarded`, `WhileRunning`, `Refused`).
 
 ## Lock and end
 
@@ -97,6 +115,22 @@ store is not needed again. Clear a form's texts when it closes: `s.pw.clear()`.
 Any key may move it, also a letter that fills a field: `c.focus(id)` in the same `update`. The shell takes one key for each turn of the loop and the next one only when the focus is where
 the first put it, so what is typed behind it goes to the new field. Not so for a focus that is moved later, by a timer or when a job lands: letters typed until then belong to the field that has
 it, input method and all. So do not open a password field that way while the person types elsewhere; put it on the screen and give it the focus in the turn of their key or click.
+
+### In the toolkit: what holds the keys back
+
+For who changes the Mac shell. A hold begins in `inbox_push_core_locked`, where every event enters a window's inbox, by the event's kind (`event_moves_focus`). So a new path needs nothing, but a
+**new kind of event that a person's choice causes must be added there.** Found by searching for every push, `ui_system_emit_*` and `makeFirstResponder` in `pkg/ui/mac` at e0eddae:
+
+| Path past the event pump | Comes in as | Holds |
+|---|---|---|
+| menu bar, pop-up, status item, by mouse or key (`UiSysMenuTarget choose:`); opened files and links; drag ended; native view took or lost the keyboard | `EV_SYSTEM`, in every window | yes |
+| Tab out of a native view (`blood_mac_surface_tab`), and whatever else calls `blood_ui_post_event` | the event's own kind | yes, by its kind |
+| Edit menu (`dispatch_edit_action`), character panel, dictation, input method | key, text, commit, preedit, select | yes |
+| VoiceOver's actions | `EV_A11Y_ACTION` | yes |
+| `mouseDown:` and its like in the view; buttons let go after a pop-up (`sys_release_buttons`) | down, up | yes |
+| hot keys; files dropped; the window gains or loses the keyboard; a click on the Dock icon | their own kinds | yes |
+| `makeFirstResponder` on a click on an overlay, on showing a window, on closing a native view | AppKit's focus only; the field in focus does not change | no need |
+| data at a file descriptor, timers, frames, sizes, moves, scrolling, modifier keys, a key let go, quit | | **no**: a stream of them would keep the keys back for ever. What a job or timer does with the focus is the rule above |
 
 ## Tests
 

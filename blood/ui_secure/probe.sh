@@ -76,6 +76,15 @@ check() {
     do_ type x; holds "typing goes on while revealed" 17 17
     do_ delete; do_ cmd 7; do_ scan; want "dots again: still the one copy" 'UTF-8 9, UTF-16 0' "$(last)"
 
+    # Several lines: the text in two rows, the caret moved by row, all of it still in one place.
+    do_ cmd 8; "$out/ax" "$pid" focus:AXSecureTextField >/dev/null; sleep 0.5; do_ enter; do_ type ab; do_ up
+    holds "Enter breaks the line in the editor" 19 19
+    do_ state; want "the editor: secure input on" 'input ON' "$(last)"
+    want "the editor: a secure field, no text in the tree" 'AXSecureTextField.*Password' "$(tree)"
+    "$out/ax" "$pid" "shot:$out/editor.png" >/dev/null 2>&1 || true
+    do_ scan; want "the editor: still the one copy" 'UTF-8 9, UTF-16 0' "$(last)"
+    do_ cmd a; do_ delete; do_ cmd 8; "$out/ax" "$pid" focus:AXSecureTextField >/dev/null; sleep 0.5; do_ secret; holds "back in the field of one line" 16 16
+
     # The same word in a plain field, for the kerning: the two must look alike.
     "$out/ax" "$pid" focus:AXTextField >/dev/null; sleep 0.5; do_ cmd a; do_ type AVATARToWaYe
     do_ tab; do_ cmd a; do_ type AVATARToWaYe; do_ cmd 7

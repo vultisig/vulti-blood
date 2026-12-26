@@ -43,13 +43,14 @@ U.S. keyboard layout for the accent line. It must end with **`all passed`**. Wha
 | one copy in memory; a lock leaves nothing | UTF-8 and UTF-16, all writable memory of the process |
 | concealed, transient, marked; gone after its time; something copied since is left alone | the pasteboard |
 | after the trap: no copy, secure input off, no guard left | the clean-up does not depend on the program |
+| the editor | a secret of several lines: Enter, arrows by row, the rules of the field |
 | 300 letters at once | the shell takes one key for each turn of its loop; **send the time printed** |
 | typed right behind a Tab | keys that were already waiting go to the secure field, not to the input method |
 
 If "one copy" gives more than 9 pieces, or UTF-16 is not 0, that is a finding, not an error of the script: send the number. **The two lines that matter most are
 "revealed: still the one copy" and "dots again: still the one copy":** the whole password now passes through Core Text, and only they tell whether it keeps a copy.
 
-The pictures are in `target/ui-secure`: `shown.png`; `revealed.png`, where the caret must stand where the text ends and no character may be cut; `kerning.png`, with one word
+The pictures are in `target/ui-secure`: `shown.png`; `editor.png`, two rows of a monospaced face with the caret in the first and nothing cut; `revealed.png`, where the caret must stand where the text ends and no character may be cut; `kerning.png`, with one word
 in the plain field and in the revealed one: both must be equally wide, letter over letter.
 
 Size: `strip -x target/ui-secure/uisec` and give it.
@@ -67,7 +68,12 @@ Size: `strip -x target/ui-secure/uisec` and give it.
    `target/ui-secure/uisec` by itself, and copy only the test word.
 7. Copy, then force quit the probe from the Activity Monitor: `target/ui-secure/look board vulti-ui-secure-probe` says 0 characters.
 
-8. Click into Name and type fast, Tab and a word without a pause, again and again: every letter lands where it belongs. Then hold an arrow key and scroll: as smooth as before.
+8. In Name, hold down E until the panel with accents opens, and pick one with a digit and once with the mouse; then go on typing. The accent takes the place of the letter, and nothing is lost
+   or doubled. This panel runs an event loop of its own, which nothing on Linux could show.
+9. With a real Japanese or Chinese input method in Name: type a sentence fast, choose from the candidate window with arrows, digits and the mouse, press Enter, then Tab and a test word at once.
+   Composition must not break off, and the candidate window must not show anything of the test word.
+10. Choose a command from the menu bar with the mouse and type at once. Drag a slider or scroll while typing: motion stays smooth.
+11. Click into Name and type fast, Tab and a word without a pause, again and again: every letter lands where it belongs. Then hold an arrow key and scroll: as smooth as before.
 
 ## Known limits
 

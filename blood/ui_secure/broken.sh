@@ -39,7 +39,12 @@ M=pkg/ui/text/measure_cache.blood
 broke stops-not-the-hosts $M 's/        if good \{ l\.x = move xs \}\n/        let _ = good\n/' $T
 broke stops-of-old-text   $M 's/ \|\| l\.rev != text\.rev\(\)//' $T
 broke no-wipe-of-shaped   $M 's/(l\.face, bytes\.view_of\(\), mut xs\)\n)        std\.crypto\.Wipe\.wipe_in_place\(mut buf\)\n/$1/' $R
-broke note-loses-lines   $S 's/        if b\.cells\[i\]\.whole \{\n/        if false {\n/' $T
+broke set-cuts-it          $S 's/    if bytes\.len > SECRET_CAP \{ fail \.TooLong \}\n/    if bytes.len > 1024u64 { t.set(bytes[0u64..1024u64])?; return }\n/' $T
+broke set-drops-lines      $S 's/(        for k in 0u64\.\.bytes\.len \{ b\.cells\[i\]\.room\[k\] = )bytes\[k\] \}/$1if bytes[k] == 10u8 { 32u8 } else { bytes[k] } }/' $T
+broke no-wipe-when-grown   $S 's/(\{ more\[k\] = v\[k\] \}\n)    std\.mem\.volatile_zero\(mut v\)\n/$1/' $R
+broke enter-not-taken      pkg/ui/step.blood 's/                \.Enter => field\.row_h > 0\.0\n                \.Tab/                .Enter => false\n                .Tab/' $T
+broke rows-into-caches     pkg/ui/view.blood 's/while whole && c\.ascii/while c.ascii/' $T
+broke caret-out-of-view    pkg/ui/step.blood 's/            if reveal_row_caret[^\n]*\n//' $T
 broke stale-change        $S 's/rev != b\.cells\[i\]\.line\.rev/rev > b.cells[i].line.rev/' $T
 # The Mac shell's event pump, run by linux.sh keys.
 keys() { # name, file, perl expression
@@ -52,11 +57,16 @@ keys() { # name, file, perl expression
     else echo "FAIL $1: it does not compile"; head -3 log; bad=1; fi
 }
 P=pkg/ui/mac/shell_mac.m H=pkg/ui/ui_key_hold.h
-keys keys-do-not-wait     $P 's/                        ui_key_hold_begin\(&dst->key_hold\);\n//'
-keys click-does-not-wait  $P 's/if \(is_btn_down\) ui_key_hold_begin/if (0) ui_key_hold_begin/'
-keys only-named-keys-wait $P 's/                        (ui_key_hold_begin\(&dst->key_hold\);\n)/                        if (named != 0) $1/'
+keys nothing-waits        $P 's/    if \(event_moves_focus\(ev\.kind\)\) ui_key_hold_begin[^\n]*\n//'
+keys keys-do-not-wait     $P 's/ case UI_INBOX_EV_KEY: case UI_INBOX_EV_TEXT:/ case 99u:/'
+keys typed-text-no-wait   $P 's/ case UI_EV_COMMIT: case UI_EV_SELECT:/ case UI_EV_SELECT:/'
+keys click-does-not-wait  $P 's/case UI_INBOX_EV_DOWN: //'
+keys release-no-wait      $P 's/ case UI_INBOX_EV_UP: case UI_INBOX_EV_KEY/ case UI_INBOX_EV_KEY/'
+keys command-no-wait      $P 's/ case UI_EV_SYSTEM: case UI_EV_DROP/ case UI_EV_DROP/'
+keys moves-overtake       $P 's/\(button_waits \? motion : 0\)/0/'
+keys motion-always-waits  $P 's/\(button_waits \? motion : 0\)/motion/'
 keys wait-ends-too-early  $H 's/ && empty\)/ \&\& (empty || 1))/'
-keys frees-another-window $P 's/!cand->headless && ui_key_hold_on\(&cand->key_hold\)/cand == ctx/'
+keys frees-another-window $P 's/bool on = [^\n]*/bool on = false;/'
 keys moving-is-ignored    $P 's/key_hold\.moving = next\.pad != 0u/key_hold.moving = false/'
 keys waits-for-ever       $H 's/(moving\) && h->polls <) UI_KEY_HOLD_POLLS\);/$1 ~0u);/'
 keys oversleeps           $P 's/ && wait_ms > 4uLL\) wait_ms = 4uLL;/ \&\& 0) wait_ms = 4uLL;/'

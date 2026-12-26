@@ -23,7 +23,6 @@ s.secrets.wipe_all()
 - The host gets a shown secret in a buffer that is wiped when its call returns. A screen reader gets the label unless the app says otherwise.
 - Revealed, the field is one run that Core Text shapes without the label or frame cache, so its kerning is that of other text. Hosts without a caret map draw one character at a time.
 - The host's queue of committed text is wiped when it is read.
-- macOS: one poll takes every waiting key while the window still names the field before. With Tab and a password in the queue, all of it goes through the input method with secure input off. After an event that can move the focus, keys and buttons stay in AppKit's queue until that window is polled again.
 
 **Alternatives**
 A native `NSSecureTextField` over a `View.surface`: macOS only, and it falls outside the toolkit's focus order and accessibility tree. A patch that does the above is on https://github.com/vultisig/blood/tree/vulti/ui-secure.

@@ -89,6 +89,8 @@ static void run(NSArray<NSString *> *a) {
         if (key_for('a', &code, &f)) press(code, f | NSEventModifierFlagCommand, @"a");
         for (size_t i = 0; i < g_masked_len; i++) type(g_masked[i] ^ VB_MASK);
     } else if ([c isEqual:@"tab"]) press(kVK_Tab, 0, @"\t");
+    else if ([c isEqual:@"enter"]) press(kVK_Return, 0, @"\r");
+    else if ([c isEqual:@"up"]) press(kVK_UpArrow, 0, @"\uF700");
     else if ([c isEqual:@"left"]) press(kVK_LeftArrow, 0, @"\uF702");
     else if ([c isEqual:@"delete"]) press(kVK_Delete, 0, @"\x7f");
     else if ([c isEqual:@"accent"]) { // Option+E, then E: é on the layouts that have it.
