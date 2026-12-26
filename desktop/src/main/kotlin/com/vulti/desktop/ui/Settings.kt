@@ -392,7 +392,9 @@ fun ImportSheetView(sheet: ImportSheet, a: DesktopActions) = Overlay({ a.closeIm
             VCard {
                 SettingRow(tr("New")) { TrailingValue(trn(plan.count, "{0} logins")) }
                 if (plan.duplicates > 0) { CardDivider(); SettingRow(tr("Already in Vulti")) { TrailingValue("${plan.duplicates}") } }
+                if (plan.other > 0) { CardDivider(); SettingRow(tr("Already in Vulti, with other notes or codes")) { TrailingValue("${plan.other}") } }
                 if (plan.repeated > 0) { CardDivider(); SettingRow(tr("Repeated in the file")) { TrailingValue("${plan.repeated}") } }
+                if (plan.added > 0) { CardDivider(); SettingRow(tr("Notes or codes added from repeated rows")) { TrailingValue("${plan.added}") } }
                 if (plan.unusable > 0) { CardDivider(); SettingRow(tr("Empty rows skipped")) { TrailingValue("${plan.unusable}") } }
             }
             if (plan.noPasswords) Text(tr("No row of this file has a password. If it should have them, export it again."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
@@ -462,7 +464,7 @@ fun CodeImportSheetView(sheet: CodeImportSheet, entries: List<Entry>, a: Desktop
                         gathered.codes.forEachIndexed { i, code ->
                             if (i > 0) CardDivider()
                             SettingRow(code.issuer.ifEmpty { tr("Code") }, code.account.ifEmpty { null })
-                            CodeDestination(i, code, plan.getOrElse(i) { CodePlacement.NewLogin("") }, entries, choice)
+                            CodeDestination(i, code, plan, entries, choice)
                         }
                     }
                 }
@@ -503,14 +505,15 @@ fun CodeImportSheetView(sheet: CodeImportSheet, entries: List<Entry>, a: Desktop
  * several logins fit or the matching one already has a code.
  */
 @Composable
-private fun CodeDestination(i: Int, code: Totp, place: CodePlacement, entries: List<Entry>, choice: MutableMap<Int, String>) {
-    when (place) {
+private fun CodeDestination(i: Int, code: Totp, plan: List<CodePlacement>, entries: List<Entry>, choice: MutableMap<Int, String>) {
+    when (val place = plan.getOrElse(i) { CodePlacement.NewLogin("") }) {
         is CodePlacement.AlreadyThere -> SettingRow(tr("Already in Vulti")) {}
         is CodePlacement.Attach -> SettingRow(tr("Add to"), loginName(entries, place.entryId)) {}
         is CodePlacement.NewLogin -> SettingRow(tr("New login"), CodeSite.of(code.issuer)) {}
         is CodePlacement.Place -> {
-            val options = place.candidates + ""
-            val picked = choice[i] ?: place.candidates.firstOrNull() ?: ""
+            val options = CodeImport.offered(entries, plan, choice, i) + ""
+            // As Import has it: a new login until the user picks.
+            val picked = choice[i]?.takeIf { it in options } ?: ""
             fun label(id: String) = if (id.isEmpty()) tr("New login") else loginName(entries, id)
             var open by remember { mutableStateOf(false) }
             Box {

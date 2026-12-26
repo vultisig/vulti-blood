@@ -1087,6 +1087,16 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_vulti_ffi_checksum_func_unseen_devices(
     ): Int
+    external fun uniffi_vulti_ffi_checksum_func_read_card_front(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_func_code_import_actions(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_func_code_site(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_func_codes_not_held(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_func_read_scanned_code(
+    ): Int
     external fun uniffi_vulti_ffi_checksum_func_cosign_unlock(
     ): Int
     external fun uniffi_vulti_ffi_checksum_func_cosigner_first_id(
@@ -1117,6 +1127,12 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_vulti_ffi_checksum_func_verify_holds_share(
     ): Int
+    external fun uniffi_vulti_ffi_checksum_func_get_refused(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_func_get_turn(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_func_get_used(
+    ): Int
     external fun uniffi_vulti_ffi_checksum_func_breach_prefixes(
     ): Int
     external fun uniffi_vulti_ffi_checksum_func_change_password_url(
@@ -1124,6 +1140,18 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_vulti_ffi_checksum_func_health_old_after_days(
     ): Int
     external fun uniffi_vulti_ffi_checksum_func_password_health(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_func_card_last_four(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_func_item_draft(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_func_item_name(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_func_device_name(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_func_device_names(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_func_join_steps(
     ): Int
     external fun uniffi_vulti_ffi_checksum_func_entry_index(
     ): Int
@@ -1150,6 +1178,14 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_vulti_ffi_checksum_func_plan_import_rows(
     ): Int
     external fun uniffi_vulti_ffi_checksum_func_plan_password_import(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_func_check_own_identity(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_func_pin_allowed(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_func_pin_refreshed(
+    ): Int
+    external fun uniffi_vulti_ffi_checksum_func_pin_to_refresh(
     ): Int
     external fun uniffi_vulti_ffi_checksum_func_site_clean(
     ): Int
@@ -2170,6 +2206,16 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_vulti_ffi_fn_func_unseen_devices(`behind`: RustBuffer.ByValue,`me`: Byte,`roster`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_vulti_ffi_fn_func_read_card_front(`lines`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_vulti_ffi_fn_func_code_import_actions(`entries`: RustBuffer.ByValue,`codes`: RustBuffer.ByValue,`chosen`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_vulti_ffi_fn_func_code_site(`issuer`: RustBuffer.ByValue,`guess`: Byte,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_vulti_ffi_fn_func_codes_not_held(`held`: RustBuffer.ByValue,`fresh`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_vulti_ffi_fn_func_read_scanned_code(`text`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_vulti_ffi_fn_func_cosign_unlock(`share`: Long,`challenge`: RustBuffer.ByValue,`allowed`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_vulti_ffi_fn_func_cosigner_first_id(uniffi_out_err: Pointer, 
@@ -2200,6 +2246,12 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_vulti_ffi_fn_func_verify_holds_share(`share`: Long,`proof`: RustBuffer.ByValue,`context`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Int
+    external fun uniffi_vulti_ffi_fn_func_get_refused(`stored`: RustBuffer.ByValue,`now`: Double,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_vulti_ffi_fn_func_get_turn(`stored`: RustBuffer.ByValue,`now`: Double,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_vulti_ffi_fn_func_get_used(`stored`: RustBuffer.ByValue,`now`: Double,`found`: Byte,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_vulti_ffi_fn_func_breach_prefixes(`entries`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_vulti_ffi_fn_func_change_password_url(`host`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -2207,6 +2259,18 @@ internal object UniffiLib {
     external fun uniffi_vulti_ffi_fn_func_health_old_after_days(uniffi_out_err: Pointer, 
     ): Int
     external fun uniffi_vulti_ffi_fn_func_password_health(`entries`: RustBuffer.ByValue,`now`: Long,`ranges`: RustBuffer.ByValue,`usage`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_vulti_ffi_fn_func_card_last_four(`number`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_vulti_ffi_fn_func_item_draft(`kind`: RustBuffer.ByValue,`title`: RustBuffer.ByValue,`folder`: RustBuffer.ByValue,`keys`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_vulti_ffi_fn_func_item_name(`item`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_vulti_ffi_fn_func_device_name(`sent`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_vulti_ffi_fn_func_device_names(`sent`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_vulti_ffi_fn_func_join_steps(`run`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_vulti_ffi_fn_func_entry_index(`list`: Long,`words`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -2234,6 +2298,14 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_vulti_ffi_fn_func_plan_password_import(`data`: RustBuffer.ByValue,`existing`: RustBuffer.ByValue,`now`: Long,uniffi_out_err: Pointer, 
     ): Long
+    external fun uniffi_vulti_ffi_fn_func_check_own_identity(`own`: RustBuffer.ByValue,`pinned`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_vulti_ffi_fn_func_pin_allowed(`roster`: RustBuffer.ByValue,`id`: Byte,`pin`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_vulti_ffi_fn_func_pin_refreshed(`kept`: RustBuffer.ByValue,`pin`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Byte
+    external fun uniffi_vulti_ffi_fn_func_pin_to_refresh(`roster`: RustBuffer.ByValue,`id`: Byte,`pin`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Byte
     external fun uniffi_vulti_ffi_fn_func_site_clean(`address`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_vulti_ffi_fn_func_site_from_text(`text`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -2818,6 +2890,21 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_vulti_ffi_checksum_func_unseen_devices() and 0xFFFF) != 2272) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_vulti_ffi_checksum_func_read_card_front() and 0xFFFF) != 61970) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_func_code_import_actions() and 0xFFFF) != 33240) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_func_code_site() and 0xFFFF) != 16001) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_func_codes_not_held() and 0xFFFF) != 19750) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_func_read_scanned_code() and 0xFFFF) != 32889) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_vulti_ffi_checksum_func_cosign_unlock() and 0xFFFF) != 51890) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2863,6 +2950,15 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_vulti_ffi_checksum_func_verify_holds_share() and 0xFFFF) != 58527) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_vulti_ffi_checksum_func_get_refused() and 0xFFFF) != 26723) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_func_get_turn() and 0xFFFF) != 37669) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_func_get_used() and 0xFFFF) != 49290) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_vulti_ffi_checksum_func_breach_prefixes() and 0xFFFF) != 10004) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2873,6 +2969,24 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_vulti_ffi_checksum_func_password_health() and 0xFFFF) != 62667) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_func_card_last_four() and 0xFFFF) != 32529) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_func_item_draft() and 0xFFFF) != 24332) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_func_item_name() and 0xFFFF) != 54064) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_func_device_name() and 0xFFFF) != 31611) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_func_device_names() and 0xFFFF) != 46339) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_func_join_steps() and 0xFFFF) != 37633) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_vulti_ffi_checksum_func_entry_index() and 0xFFFF) != 25892) {
@@ -2912,6 +3026,18 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_vulti_ffi_checksum_func_plan_password_import() and 0xFFFF) != 1546) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_func_check_own_identity() and 0xFFFF) != 60595) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_func_pin_allowed() and 0xFFFF) != 57902) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_func_pin_refreshed() and 0xFFFF) != 7256) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_vulti_ffi_checksum_func_pin_to_refresh() and 0xFFFF) != 48979) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_vulti_ffi_checksum_func_site_clean() and 0xFFFF) != 35193) {
@@ -3640,6 +3766,29 @@ public object FfiConverterULong: FfiConverter<ULong, Long> {
 
     override fun write(value: ULong, buf: ByteBuffer) {
         buf.putLong(value.toLong())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterDouble: FfiConverter<Double, Double> {
+    override fun lift(value: Double): Double {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Double {
+        return buf.getDouble()
+    }
+
+    override fun lower(value: Double): Double {
+        return value
+    }
+
+    override fun allocationSize(value: Double) = 8UL
+
+    override fun write(value: Double, buf: ByteBuffer) {
+        buf.putDouble(value)
     }
 }
 
@@ -13146,6 +13295,97 @@ public object FfiConverterTypeBackupBlob: FfiConverterRustBuffer<BackupBlob> {
 
 
 /**
+ * What was read off the front of a card.
+ */
+data class CardFront (
+    var `cardholder`: kotlin.String?
+    , 
+    var `number`: CardNumberPlace?
+    , 
+    /**
+     * MM/YY.
+     */
+    var `expiry`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCardFront: FfiConverterRustBuffer<CardFront> {
+    override fun read(buf: ByteBuffer): CardFront {
+        return CardFront(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalTypeCardNumberPlace.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CardFront) = (
+            FfiConverterOptionalString.allocationSize(value.`cardholder`) +
+            FfiConverterOptionalTypeCardNumberPlace.allocationSize(value.`number`) +
+            FfiConverterOptionalString.allocationSize(value.`expiry`)
+    )
+
+    override fun write(value: CardFront, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`cardholder`, buf)
+            FfiConverterOptionalTypeCardNumberPlace.write(value.`number`, buf)
+            FfiConverterOptionalString.write(value.`expiry`, buf)
+    }
+}
+
+
+
+/**
+ * Where the number is among the digits (0 to 9) of all the lines, one after
+ * the other: after `skip` of them, `count` long.
+ */
+data class CardNumberPlace (
+    var `skip`: kotlin.UInt
+    , 
+    var `count`: kotlin.UInt
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCardNumberPlace: FfiConverterRustBuffer<CardNumberPlace> {
+    override fun read(buf: ByteBuffer): CardNumberPlace {
+        return CardNumberPlace(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CardNumberPlace) = (
+            FfiConverterUInt.allocationSize(value.`skip`) +
+            FfiConverterUInt.allocationSize(value.`count`)
+    )
+
+    override fun write(value: CardNumberPlace, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`skip`, buf)
+            FfiConverterUInt.write(value.`count`, buf)
+    }
+}
+
+
+
+/**
  * One code piece a co-signer keeps: the entry it belongs to (a random
  * id, no site) and the piece, with no issuer or account.
  */
@@ -14345,6 +14585,108 @@ public object FfiConverterTypeFoundLogin: FfiConverterRustBuffer<FoundLogin> {
 
 
 /**
+ * What is left of the two allowances. `at` and `logged` are seconds since the
+ * device started, counting sleep.
+ */
+data class GetLimit (
+    var `misses`: kotlin.Double
+    , 
+    var `finds`: kotlin.Double
+    , 
+    var `at`: kotlin.Double
+    , 
+    /**
+     * When a refusal was last put in the activity box.
+     */
+    var `logged`: kotlin.Double?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeGetLimit: FfiConverterRustBuffer<GetLimit> {
+    override fun read(buf: ByteBuffer): GetLimit {
+        return GetLimit(
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterOptionalDouble.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: GetLimit) = (
+            FfiConverterDouble.allocationSize(value.`misses`) +
+            FfiConverterDouble.allocationSize(value.`finds`) +
+            FfiConverterDouble.allocationSize(value.`at`) +
+            FfiConverterOptionalDouble.allocationSize(value.`logged`)
+    )
+
+    override fun write(value: GetLimit, buf: ByteBuffer) {
+            FfiConverterDouble.write(value.`misses`, buf)
+            FfiConverterDouble.write(value.`finds`, buf)
+            FfiConverterDouble.write(value.`at`, buf)
+            FfiConverterOptionalDouble.write(value.`logged`, buf)
+    }
+}
+
+
+
+/**
+ * Whether a lookup may run now.
+ */
+data class GetTurn (
+    /**
+     * To be kept, whatever the answer: so a restart cannot be used to refill.
+     */
+    var `state`: GetLimit
+    , 
+    /**
+     * Seconds until it may; 0 for now.
+     */
+    var `wait`: kotlin.UInt
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeGetTurn: FfiConverterRustBuffer<GetTurn> {
+    override fun read(buf: ByteBuffer): GetTurn {
+        return GetTurn(
+            FfiConverterTypeGetLimit.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: GetTurn) = (
+            FfiConverterTypeGetLimit.allocationSize(value.`state`) +
+            FfiConverterUInt.allocationSize(value.`wait`)
+    )
+
+    override fun write(value: GetTurn, buf: ByteBuffer) {
+            FfiConverterTypeGetLimit.write(value.`state`, buf)
+            FfiConverterUInt.write(value.`wait`, buf)
+    }
+}
+
+
+
+/**
  * One login a grant lets a bot use, or one secret key (`kind` "secret":
  * `password` is its secret, `title`, `key_type`, `passphrase` and
  * `public` its other fields; no host, username or notes).
@@ -15054,6 +15396,62 @@ public object FfiConverterTypeItem: FfiConverterRustBuffer<Item> {
 
 
 /**
+ * What an item is saved with, but for its fields' values.
+ */
+data class ItemDraft (
+    /**
+     * Without spaces at its ends.
+     */
+    var `title`: kotlin.String
+    , 
+    /**
+     * Where a note goes on the Files side; empty for every other kind.
+     */
+    var `folder`: kotlin.String
+    , 
+    /**
+     * Which of `keys`, by their place, stay as they are: the fields this
+     * version does not know.
+     */
+    var `kept`: List<kotlin.UInt>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeItemDraft: FfiConverterRustBuffer<ItemDraft> {
+    override fun read(buf: ByteBuffer): ItemDraft {
+        return ItemDraft(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ItemDraft) = (
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterString.allocationSize(value.`folder`) +
+            FfiConverterSequenceUInt.allocationSize(value.`kept`)
+    )
+
+    override fun write(value: ItemDraft, buf: ByteBuffer) {
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterString.write(value.`folder`, buf)
+            FfiConverterSequenceUInt.write(value.`kept`, buf)
+    }
+}
+
+
+
+/**
  * One field of an item kind, as the add and edit forms show it.
  */
 data class ItemField (
@@ -15219,6 +15617,221 @@ public object FfiConverterTypeItemKind: FfiConverterRustBuffer<ItemKind> {
             FfiConverterString.write(value.`group`, buf)
             FfiConverterBoolean.write(value.`titled`, buf)
             FfiConverterSequenceString.write(value.`types`, buf)
+    }
+}
+
+
+
+/**
+ * What an item's row is called.
+ */
+data class ItemName (
+    var `text`: kotlin.String
+    , 
+    /**
+     * `text` is a word of the core (a kind's name, a secret key's type), to
+     * be shown in the app's language; else it is the user's own.
+     */
+    var `word`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeItemName: FfiConverterRustBuffer<ItemName> {
+    override fun read(buf: ByteBuffer): ItemName {
+        return ItemName(
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ItemName) = (
+            FfiConverterString.allocationSize(value.`text`) +
+            FfiConverterBoolean.allocationSize(value.`word`)
+    )
+
+    override fun write(value: ItemName, buf: ByteBuffer) {
+            FfiConverterString.write(value.`text`, buf)
+            FfiConverterBoolean.write(value.`word`, buf)
+    }
+}
+
+
+
+data class JoinParts (
+    var `got`: kotlin.UInt
+    , 
+    var `of`: kotlin.UInt
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeJoinParts: FfiConverterRustBuffer<JoinParts> {
+    override fun read(buf: ByteBuffer): JoinParts {
+        return JoinParts(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: JoinParts) = (
+            FfiConverterUInt.allocationSize(value.`got`) +
+            FfiConverterUInt.allocationSize(value.`of`)
+    )
+
+    override fun write(value: JoinParts, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`got`, buf)
+            FfiConverterUInt.write(value.`of`, buf)
+    }
+}
+
+
+
+/**
+ * Who has joined a run so far.
+ */
+data class JoinRun (
+    var `joined`: kotlin.ByteArray
+    , 
+    /**
+     * Devices that have a name before they join.
+     */
+    var `known`: kotlin.ByteArray
+    , 
+    /**
+     * Add device: the new device.
+     */
+    var `newcomer`: kotlin.UByte?
+    , 
+    /**
+     * The new device has its key pieces.
+     */
+    var `complete`: kotlin.Boolean
+    , 
+    /**
+     * The devices taking part, in order; when empty, 1 to `devices`.
+     */
+    var `members`: kotlin.ByteArray
+    , 
+    var `devices`: kotlin.UByte
+    , 
+    /**
+     * The new device: the parts of the vault it has, and how many there are.
+     */
+    var `received`: JoinParts?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeJoinRun: FfiConverterRustBuffer<JoinRun> {
+    override fun read(buf: ByteBuffer): JoinRun {
+        return JoinRun(
+            FfiConverterByteArray.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterOptionalUByte.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterOptionalTypeJoinParts.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: JoinRun) = (
+            FfiConverterByteArray.allocationSize(value.`joined`) +
+            FfiConverterByteArray.allocationSize(value.`known`) +
+            FfiConverterOptionalUByte.allocationSize(value.`newcomer`) +
+            FfiConverterBoolean.allocationSize(value.`complete`) +
+            FfiConverterByteArray.allocationSize(value.`members`) +
+            FfiConverterUByte.allocationSize(value.`devices`) +
+            FfiConverterOptionalTypeJoinParts.allocationSize(value.`received`)
+    )
+
+    override fun write(value: JoinRun, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`joined`, buf)
+            FfiConverterByteArray.write(value.`known`, buf)
+            FfiConverterOptionalUByte.write(value.`newcomer`, buf)
+            FfiConverterBoolean.write(value.`complete`, buf)
+            FfiConverterByteArray.write(value.`members`, buf)
+            FfiConverterUByte.write(value.`devices`, buf)
+            FfiConverterOptionalTypeJoinParts.write(value.`received`, buf)
+    }
+}
+
+
+
+/**
+ * One step: a device. The apps have the words.
+ */
+data class JoinStep (
+    var `device`: kotlin.UByte
+    , 
+    var `state`: JoinState
+    , 
+    var `title`: JoinTitle
+    , 
+    var `detail`: JoinDetail
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeJoinStep: FfiConverterRustBuffer<JoinStep> {
+    override fun read(buf: ByteBuffer): JoinStep {
+        return JoinStep(
+            FfiConverterUByte.read(buf),
+            FfiConverterTypeJoinState.read(buf),
+            FfiConverterTypeJoinTitle.read(buf),
+            FfiConverterTypeJoinDetail.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: JoinStep) = (
+            FfiConverterUByte.allocationSize(value.`device`) +
+            FfiConverterTypeJoinState.allocationSize(value.`state`) +
+            FfiConverterTypeJoinTitle.allocationSize(value.`title`) +
+            FfiConverterTypeJoinDetail.allocationSize(value.`detail`)
+    )
+
+    override fun write(value: JoinStep, buf: ByteBuffer) {
+            FfiConverterUByte.write(value.`device`, buf)
+            FfiConverterTypeJoinState.write(value.`state`, buf)
+            FfiConverterTypeJoinTitle.write(value.`title`, buf)
+            FfiConverterTypeJoinDetail.write(value.`detail`, buf)
     }
 }
 
@@ -15448,12 +16061,22 @@ data class LoginImportCounts (
     var `duplicates`: kotlin.UInt
     , 
     /**
+     * Of those, the ones with a note or a code the vault's login has not.
+     */
+    var `other`: kotlin.UInt
+    , 
+    /**
      * Rows repeating an earlier row of the same file, imported once.
      */
     var `repeated`: kotlin.UInt
     , 
     /**
-     * Rows with no site, password, notes or code.
+     * Of those, the ones whose note or code was added to the first's.
+     */
+    var `added`: kotlin.UInt
+    , 
+    /**
+     * Rows with nothing in them.
      */
     var `unusable`: kotlin.UInt
     , 
@@ -15482,6 +16105,8 @@ public object FfiConverterTypeLoginImportCounts: FfiConverterRustBuffer<LoginImp
             FfiConverterUInt.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
             FfiConverterBoolean.read(buf),
         )
     }
@@ -15489,7 +16114,9 @@ public object FfiConverterTypeLoginImportCounts: FfiConverterRustBuffer<LoginImp
     override fun allocationSize(value: LoginImportCounts) = (
             FfiConverterUInt.allocationSize(value.`new`) +
             FfiConverterUInt.allocationSize(value.`duplicates`) +
+            FfiConverterUInt.allocationSize(value.`other`) +
             FfiConverterUInt.allocationSize(value.`repeated`) +
+            FfiConverterUInt.allocationSize(value.`added`) +
             FfiConverterUInt.allocationSize(value.`unusable`) +
             FfiConverterBoolean.allocationSize(value.`noPasswords`)
     )
@@ -15497,7 +16124,9 @@ public object FfiConverterTypeLoginImportCounts: FfiConverterRustBuffer<LoginImp
     override fun write(value: LoginImportCounts, buf: ByteBuffer) {
             FfiConverterUInt.write(value.`new`, buf)
             FfiConverterUInt.write(value.`duplicates`, buf)
+            FfiConverterUInt.write(value.`other`, buf)
             FfiConverterUInt.write(value.`repeated`, buf)
+            FfiConverterUInt.write(value.`added`, buf)
             FfiConverterUInt.write(value.`unusable`, buf)
             FfiConverterBoolean.write(value.`noPasswords`, buf)
     }
@@ -18102,6 +18731,115 @@ public object FfiConverterTypeVaultContents: FfiConverterRustBuffer<VaultContent
 
 
 /**
+ * What an import does with one code.
+ */
+sealed class CodeAction {
+    
+    /**
+     * It is in the vault already.
+     */
+    object Nothing : CodeAction()
+    
+    
+    /**
+     * Onto this login, which has no code.
+     */
+    data class Attach(
+        val `entryId`: kotlin.String) : CodeAction()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Onto a new login with this site, or none.
+     */
+    data class NewLogin(
+        val `site`: kotlin.String) : CodeAction()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCodeAction : FfiConverterRustBuffer<CodeAction>{
+    override fun read(buf: ByteBuffer): CodeAction {
+        return when(buf.getInt()) {
+            1 -> CodeAction.Nothing
+            2 -> CodeAction.Attach(
+                FfiConverterString.read(buf),
+                )
+            3 -> CodeAction.NewLogin(
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: CodeAction): ULong = when(value) {
+        is CodeAction.Nothing -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is CodeAction.Attach -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`entryId`)
+            )
+        }
+        is CodeAction.NewLogin -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`site`)
+            )
+        }
+    }
+
+    override fun write(value: CodeAction, buf: ByteBuffer) {
+        when(value) {
+            is CodeAction.Nothing -> {
+                buf.putInt(1)
+                Unit
+            }
+            is CodeAction.Attach -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`entryId`, buf)
+                Unit
+            }
+            is CodeAction.NewLogin -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.`site`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
  * Where `plan_code_import` puts one code.
  */
 sealed class CodePlacement {
@@ -18245,6 +18983,101 @@ public object FfiConverterTypeCodePlacement : FfiConverterRustBuffer<CodePlaceme
 }
 
 
+
+
+
+
+
+/**
+ * Why a scanned QR code gives no one-time code.
+ */
+sealed class CodeScanException: kotlin.Exception() {
+    
+    /**
+     * A Google Authenticator transfer code that does not read.
+     */
+    class Transfer(
+        ) : CodeScanException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * An `otpauth://` link that does not read.
+     */
+    class Link(
+        ) : CodeScanException() {
+        override val message
+            get() = ""
+    }
+    
+    class NoCode(
+        ) : CodeScanException() {
+        override val message
+            get() = ""
+    }
+    
+
+    
+
+
+    companion object ErrorHandler : UniffiRustCallStatusErrorHandler<CodeScanException> {
+        override fun lift(error_buf: RustBuffer.ByValue): CodeScanException = FfiConverterTypeCodeScanError.lift(error_buf)
+    }
+
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCodeScanError : FfiConverterRustBuffer<CodeScanException> {
+    override fun read(buf: ByteBuffer): CodeScanException {
+        
+
+        return when(buf.getInt()) {
+            1 -> CodeScanException.Transfer()
+            2 -> CodeScanException.Link()
+            3 -> CodeScanException.NoCode()
+            else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: CodeScanException): ULong {
+        return when(value) {
+            is CodeScanException.Transfer -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is CodeScanException.Link -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is CodeScanException.NoCode -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: CodeScanException, buf: ByteBuffer) {
+        when(value) {
+            is CodeScanException.Transfer -> {
+                buf.putInt(1)
+                Unit
+            }
+            is CodeScanException.Link -> {
+                buf.putInt(2)
+                Unit
+            }
+            is CodeScanException.NoCode -> {
+                buf.putInt(3)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+
+}
 
 
 
@@ -18582,6 +19415,276 @@ public object FfiConverterTypeIndexSort: FfiConverterRustBuffer<IndexSort> {
 
 
 
+sealed class JoinDetail {
+    
+    object Joined : JoinDetail()
+    
+    
+    object Added : JoinDetail()
+    
+    
+    object Waiting : JoinDetail()
+    
+    
+    /**
+     * "Receiving the vault, part 2 of 5".
+     */
+    data class Receiving(
+        val `got`: kotlin.UInt, 
+        val `of`: kotlin.UInt) : JoinDetail()
+        
+    {
+        
+
+        companion object
+    }
+    
+    object KeyPieces : JoinDetail()
+    
+    
+    object Nothing : JoinDetail()
+    
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeJoinDetail : FfiConverterRustBuffer<JoinDetail>{
+    override fun read(buf: ByteBuffer): JoinDetail {
+        return when(buf.getInt()) {
+            1 -> JoinDetail.Joined
+            2 -> JoinDetail.Added
+            3 -> JoinDetail.Waiting
+            4 -> JoinDetail.Receiving(
+                FfiConverterUInt.read(buf),
+                FfiConverterUInt.read(buf),
+                )
+            5 -> JoinDetail.KeyPieces
+            6 -> JoinDetail.Nothing
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: JoinDetail): ULong = when(value) {
+        is JoinDetail.Joined -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is JoinDetail.Added -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is JoinDetail.Waiting -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is JoinDetail.Receiving -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`got`)
+                + FfiConverterUInt.allocationSize(value.`of`)
+            )
+        }
+        is JoinDetail.KeyPieces -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is JoinDetail.Nothing -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: JoinDetail, buf: ByteBuffer) {
+        when(value) {
+            is JoinDetail.Joined -> {
+                buf.putInt(1)
+                Unit
+            }
+            is JoinDetail.Added -> {
+                buf.putInt(2)
+                Unit
+            }
+            is JoinDetail.Waiting -> {
+                buf.putInt(3)
+                Unit
+            }
+            is JoinDetail.Receiving -> {
+                buf.putInt(4)
+                FfiConverterUInt.write(value.`got`, buf)
+                FfiConverterUInt.write(value.`of`, buf)
+                Unit
+            }
+            is JoinDetail.KeyPieces -> {
+                buf.putInt(5)
+                Unit
+            }
+            is JoinDetail.Nothing -> {
+                buf.putInt(6)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+
+enum class JoinState {
+    
+    DONE,
+    /**
+     * The step under way: the first that is not done.
+     */
+    NOW,
+    NEXT;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeJoinState: FfiConverterRustBuffer<JoinState> {
+    override fun read(buf: ByteBuffer) = try {
+        JoinState.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: JoinState) = 4UL
+
+    override fun write(value: JoinState, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+sealed class JoinTitle {
+    
+    /**
+     * The device's name.
+     */
+    object Name : JoinTitle()
+    
+    
+    /**
+     * "New device".
+     */
+    object New : JoinTitle()
+    
+    
+    /**
+     * "First device", "Second device" or "Third device": 0, 1 or 2.
+     */
+    data class Place(
+        val `place`: kotlin.UByte) : JoinTitle()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeJoinTitle : FfiConverterRustBuffer<JoinTitle>{
+    override fun read(buf: ByteBuffer): JoinTitle {
+        return when(buf.getInt()) {
+            1 -> JoinTitle.Name
+            2 -> JoinTitle.New
+            3 -> JoinTitle.Place(
+                FfiConverterUByte.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: JoinTitle): ULong = when(value) {
+        is JoinTitle.Name -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is JoinTitle.New -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is JoinTitle.Place -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUByte.allocationSize(value.`place`)
+            )
+        }
+    }
+
+    override fun write(value: JoinTitle, buf: ByteBuffer) {
+        when(value) {
+            is JoinTitle.Name -> {
+                buf.putInt(1)
+                Unit
+            }
+            is JoinTitle.New -> {
+                buf.putInt(2)
+                Unit
+            }
+            is JoinTitle.Place -> {
+                buf.putInt(3)
+                FfiConverterUByte.write(value.`place`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
 
 
 /**
@@ -18686,6 +19789,53 @@ public object FfiConverterTypeLoginImportError : FfiConverterRustBuffer<LoginImp
     }
 
 }
+
+
+
+/**
+ * What the check of a device's own identity finds at launch.
+ */
+
+enum class OwnIdentityCheck {
+    
+    /**
+     * As pinned, or there is nothing to compare with.
+     */
+    SAME,
+    /**
+     * Another P-256 key: every pairing fails until Add device.
+     */
+    KEY_CHANGED,
+    /**
+     * The same P-256 key and another ML-DSA key: an unlock refreshes it.
+     */
+    PQ_CHANGED;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeOwnIdentityCheck: FfiConverterRustBuffer<OwnIdentityCheck> {
+    override fun read(buf: ByteBuffer) = try {
+        OwnIdentityCheck.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: OwnIdentityCheck) = 4UL
+
+    override fun write(value: OwnIdentityCheck, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
 
 
 
@@ -18815,6 +19965,113 @@ public object FfiConverterTypePendingPassword : FfiConverterRustBuffer<PendingPa
 }
 
 
+
+
+
+
+
+/**
+ * Why an identity may not take a device's place in the roster.
+ */
+sealed class PinRefused: kotlin.Exception() {
+    
+    class NotThisVault(
+        ) : PinRefused() {
+        override val message
+            get() = ""
+    }
+    
+    class Malformed(
+        ) : PinRefused() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * Another P-256 key than the device has: Add device's.
+     */
+    class NewKey(
+        ) : PinRefused() {
+        override val message
+            get() = ""
+    }
+    
+    class AnotherDevice(
+        ) : PinRefused() {
+        override val message
+            get() = ""
+    }
+    
+
+    
+
+
+    companion object ErrorHandler : UniffiRustCallStatusErrorHandler<PinRefused> {
+        override fun lift(error_buf: RustBuffer.ByValue): PinRefused = FfiConverterTypePinRefused.lift(error_buf)
+    }
+
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePinRefused : FfiConverterRustBuffer<PinRefused> {
+    override fun read(buf: ByteBuffer): PinRefused {
+        
+
+        return when(buf.getInt()) {
+            1 -> PinRefused.NotThisVault()
+            2 -> PinRefused.Malformed()
+            3 -> PinRefused.NewKey()
+            4 -> PinRefused.AnotherDevice()
+            else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: PinRefused): ULong {
+        return when(value) {
+            is PinRefused.NotThisVault -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is PinRefused.Malformed -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is PinRefused.NewKey -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is PinRefused.AnotherDevice -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: PinRefused, buf: ByteBuffer) {
+        when(value) {
+            is PinRefused.NotThisVault -> {
+                buf.putInt(1)
+                Unit
+            }
+            is PinRefused.Malformed -> {
+                buf.putInt(2)
+                Unit
+            }
+            is PinRefused.NewKey -> {
+                buf.putInt(3)
+                Unit
+            }
+            is PinRefused.AnotherDevice -> {
+                buf.putInt(4)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+
+}
 
 
 
@@ -19466,6 +20723,38 @@ public object FfiConverterTypeVultiError : FfiConverterRustBuffer<VultiException
 /**
  * @suppress
  */
+public object FfiConverterOptionalUByte: FfiConverterRustBuffer<kotlin.UByte?> {
+    override fun read(buf: ByteBuffer): kotlin.UByte? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterUByte.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.UByte?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterUByte.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.UByte?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterUByte.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalUInt: FfiConverterRustBuffer<kotlin.UInt?> {
     override fun read(buf: ByteBuffer): kotlin.UInt? {
         if (buf.get().toInt() == 0) {
@@ -19488,6 +20777,38 @@ public object FfiConverterOptionalUInt: FfiConverterRustBuffer<kotlin.UInt?> {
         } else {
             buf.put(1)
             FfiConverterUInt.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalDouble: FfiConverterRustBuffer<kotlin.Double?> {
+    override fun read(buf: ByteBuffer): kotlin.Double? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterDouble.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Double?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterDouble.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Double?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterDouble.write(value, buf)
         }
     }
 }
@@ -19658,6 +20979,38 @@ public object FfiConverterOptionalTypeAskHealth: FfiConverterRustBuffer<AskHealt
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeCardNumberPlace: FfiConverterRustBuffer<CardNumberPlace?> {
+    override fun read(buf: ByteBuffer): CardNumberPlace? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeCardNumberPlace.read(buf)
+    }
+
+    override fun allocationSize(value: CardNumberPlace?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeCardNumberPlace.allocationSize(value)
+        }
+    }
+
+    override fun write(value: CardNumberPlace?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeCardNumberPlace.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeDecoyState: FfiConverterRustBuffer<DecoyState?> {
     override fun read(buf: ByteBuffer): DecoyState? {
         if (buf.get().toInt() == 0) {
@@ -19818,6 +21171,38 @@ public object FfiConverterOptionalTypeFoundItem: FfiConverterRustBuffer<FoundIte
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeGetLimit: FfiConverterRustBuffer<GetLimit?> {
+    override fun read(buf: ByteBuffer): GetLimit? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeGetLimit.read(buf)
+    }
+
+    override fun allocationSize(value: GetLimit?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeGetLimit.allocationSize(value)
+        }
+    }
+
+    override fun write(value: GetLimit?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeGetLimit.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeGrantLogin: FfiConverterRustBuffer<GrantLogin?> {
     override fun read(buf: ByteBuffer): GrantLogin? {
         if (buf.get().toInt() == 0) {
@@ -19872,6 +21257,38 @@ public object FfiConverterOptionalTypeItem: FfiConverterRustBuffer<Item?> {
         } else {
             buf.put(1)
             FfiConverterTypeItem.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeJoinParts: FfiConverterRustBuffer<JoinParts?> {
+    override fun read(buf: ByteBuffer): JoinParts? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeJoinParts.read(buf)
+    }
+
+    override fun allocationSize(value: JoinParts?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeJoinParts.allocationSize(value)
+        }
+    }
+
+    override fun write(value: JoinParts?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeJoinParts.write(value, buf)
         }
     }
 }
@@ -20722,6 +22139,34 @@ public object FfiConverterSequenceTypeItemKind: FfiConverterRustBuffer<List<Item
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeJoinStep: FfiConverterRustBuffer<List<JoinStep>> {
+    override fun read(buf: ByteBuffer): List<JoinStep> {
+        val len = buf.getInt()
+        return List<JoinStep>(len) {
+            FfiConverterTypeJoinStep.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<JoinStep>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeJoinStep.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<JoinStep>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeJoinStep.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeListedLogin: FfiConverterRustBuffer<List<ListedLogin>> {
     override fun read(buf: ByteBuffer): List<ListedLogin> {
         val len = buf.getInt()
@@ -21254,6 +22699,34 @@ public object FfiConverterSequenceTypeUsageRecord: FfiConverterRustBuffer<List<U
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeCodeAction: FfiConverterRustBuffer<List<CodeAction>> {
+    override fun read(buf: ByteBuffer): List<CodeAction> {
+        val len = buf.getInt()
+        return List<CodeAction>(len) {
+            FfiConverterTypeCodeAction.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<CodeAction>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeCodeAction.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<CodeAction>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeCodeAction.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeCodePlacement: FfiConverterRustBuffer<List<CodePlacement>> {
     override fun read(buf: ByteBuffer): List<CodePlacement> {
         val len = buf.getInt()
@@ -21272,6 +22745,45 @@ public object FfiConverterSequenceTypeCodePlacement: FfiConverterRustBuffer<List
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeCodePlacement.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterMapUByteString: FfiConverterRustBuffer<Map<kotlin.UByte, kotlin.String>> {
+    override fun read(buf: ByteBuffer): Map<kotlin.UByte, kotlin.String> {
+        val len = buf.getInt()
+        return buildMap<kotlin.UByte, kotlin.String>(len) {
+            repeat(len) {
+                val k = FfiConverterUByte.read(buf)
+                val v = FfiConverterString.read(buf)
+                this[k] = v
+            }
+        }
+    }
+
+    override fun allocationSize(value: Map<kotlin.UByte, kotlin.String>): ULong {
+        val spaceForMapSize = 4UL
+        val spaceForChildren = value.map { (k, v) ->
+            FfiConverterUByte.allocationSize(k) +
+            FfiConverterString.allocationSize(v)
+        }.sum()
+        return spaceForMapSize + spaceForChildren
+    }
+
+    override fun write(value: Map<kotlin.UByte, kotlin.String>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        // The parens on `(k, v)` here ensure we're calling the right method,
+        // which is important for compatibility with older android devices.
+        // Ref https://blog.danlew.net/2017/03/16/kotlin-puzzler-whose-line-is-it-anyways/
+        value.forEach { (k, v) ->
+            FfiConverterUByte.write(k, buf)
+            FfiConverterString.write(v, buf)
         }
     }
 }
@@ -21311,6 +22823,45 @@ public object FfiConverterMapUByteByteArray: FfiConverterRustBuffer<Map<kotlin.U
         value.forEach { (k, v) ->
             FfiConverterUByte.write(k, buf)
             FfiConverterByteArray.write(v, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterMapUIntString: FfiConverterRustBuffer<Map<kotlin.UInt, kotlin.String>> {
+    override fun read(buf: ByteBuffer): Map<kotlin.UInt, kotlin.String> {
+        val len = buf.getInt()
+        return buildMap<kotlin.UInt, kotlin.String>(len) {
+            repeat(len) {
+                val k = FfiConverterUInt.read(buf)
+                val v = FfiConverterString.read(buf)
+                this[k] = v
+            }
+        }
+    }
+
+    override fun allocationSize(value: Map<kotlin.UInt, kotlin.String>): ULong {
+        val spaceForMapSize = 4UL
+        val spaceForChildren = value.map { (k, v) ->
+            FfiConverterUInt.allocationSize(k) +
+            FfiConverterString.allocationSize(v)
+        }.sum()
+        return spaceForMapSize + spaceForChildren
+    }
+
+    override fun write(value: Map<kotlin.UInt, kotlin.String>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        // The parens on `(k, v)` here ensure we're calling the right method,
+        // which is important for compatibility with older android devices.
+        // Ref https://blog.danlew.net/2017/03/16/kotlin-puzzler-whose-line-is-it-anyways/
+        value.forEach { (k, v) ->
+            FfiConverterUInt.write(k, buf)
+            FfiConverterString.write(v, buf)
         }
     }
 }
@@ -23876,6 +25427,89 @@ public object FfiConverterMapStringString: FfiConverterRustBuffer<Map<kotlin.Str
     
 
         /**
+         * The cardholder, the number and the expiry in the lines of text read off the
+         * front of a card. Never the CVV.
+         */ fun `readCardFront`(`lines`: List<kotlin.String>): CardFront {
+            return FfiConverterTypeCardFront.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_func_read_card_front(
+    
+        
+        FfiConverterSequenceString.lower(`lines`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * What an import does with each of `codes`: as `plan_code_import` has it, and
+         * where that leaves a code to the user as `chosen` says (the code's place to
+         * a login's id, empty for a new login). A code that has no place goes onto a
+         * new login, so that none is lost.
+         */ fun `codeImportActions`(`entries`: List<Entry>, `codes`: List<Totp>, `chosen`: Map<kotlin.UInt, kotlin.String>): List<CodeAction> {
+            return FfiConverterSequenceTypeCodeAction.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_func_code_import_actions(
+    
+        
+        FfiConverterSequenceTypeEntry.lower(`entries`),
+        FfiConverterSequenceTypeTotp.lower(`codes`),
+        FfiConverterMapUIntString.lower(`chosen`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The site a new login starts with, from its code's issuer: the host it
+         * names, or empty. With `guess`, for a form where the user sees it and can
+         * correct it, a bare name gets ".com".
+         */ fun `codeSite`(`issuer`: kotlin.String, `guess`: kotlin.Boolean): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_func_code_site(
+    
+        
+        FfiConverterString.lower(`issuer`),
+        FfiConverterBoolean.lower(`guess`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Which of `fresh`, by their place, are not among `held` or earlier in
+         * `fresh`: a QR code may be scanned twice.
+         */ fun `codesNotHeld`(`held`: List<Totp>, `fresh`: List<Totp>): List<kotlin.UInt> {
+            return FfiConverterSequenceUInt.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_func_codes_not_held(
+    
+        
+        FfiConverterSequenceTypeTotp.lower(`held`),
+        FfiConverterSequenceTypeTotp.lower(`fresh`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * One scanned QR code: a Google Authenticator transfer code (one of several,
+         * see `parse_code_transfer`), or a single `otpauth://` link.
+         */
+    @Throws(CodeScanException::class) fun `readScannedCode`(`text`: kotlin.String): ImportedCodes {
+            return FfiConverterTypeImportedCodes.lift(
+    uniffiRustCallWithError(CodeScanException) { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_func_read_scanned_code(
+    
+        
+        FfiConverterString.lower(`text`),_status)
+}
+    )
+    }
+    
+
+        /**
          * A co-signer's answer to an unlock ask: its partial and `k_j`, as
          * `KeyShare.partial_unlock` gives, but only for one of the vault's own
          * unlock challenges (`allowed`, what the co-signer got at enrollment:
@@ -24129,6 +25763,53 @@ public object FfiConverterMapStringString: FfiConverterRustBuffer<Map<kotlin.Str
     
 
         /**
+         * After a refusal: the state to keep if it goes in the activity box, or none
+         * if one did in the last 10 minutes.
+         */ fun `getRefused`(`stored`: GetLimit?, `now`: kotlin.Double): GetLimit? {
+            return FfiConverterOptionalTypeGetLimit.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_func_get_refused(
+    
+        
+        FfiConverterOptionalTypeGetLimit.lower(`stored`),
+        FfiConverterDouble.lower(`now`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Asked before the user check. `stored`: what was kept, or none.
+         */ fun `getTurn`(`stored`: GetLimit?, `now`: kotlin.Double): GetTurn {
+            return FfiConverterTypeGetTurn.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_func_get_turn(
+    
+        
+        FfiConverterOptionalTypeGetLimit.lower(`stored`),
+        FfiConverterDouble.lower(`now`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The state to keep after a lookup that found something, or nothing.
+         */ fun `getUsed`(`stored`: GetLimit?, `now`: kotlin.Double, `found`: kotlin.Boolean): GetLimit {
+            return FfiConverterTypeGetLimit.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_func_get_used(
+    
+        
+        FfiConverterOptionalTypeGetLimit.lower(`stored`),
+        FfiConverterDouble.lower(`now`),
+        FfiConverterBoolean.lower(`found`),_status)
+}
+    )
+    }
+    
+
+        /**
          * What the breach check asks Have I Been Pwned for: the first five hex
          * characters of each distinct password's SHA-1, sorted. Fetch
          * `https://api.pwnedpasswords.com/range/<prefix>` with `Add-Padding: true`
@@ -24188,6 +25869,98 @@ public object FfiConverterMapStringString: FfiConverterRustBuffer<Map<kotlin.Str
         FfiConverterULong.lower(`now`),
         FfiConverterMapStringString.lower(`ranges`),
         FfiConverterSequenceTypeUsageRecord.lower(`usage`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The last four digits of a card's number, to tell it by; empty for a number
+         * under eight digits, where four would be most of it.
+         */ fun `cardLastFour`(`number`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_func_card_last_four(
+    
+        
+        FfiConverterString.lower(`number`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * An item of `kind` as its form saves it. `keys`: the fields the edited item
+         * has, none for a new one. The form's own fields replace the rest, and an
+         * empty one is left out.
+         */ fun `itemDraft`(`kind`: kotlin.String, `title`: kotlin.String, `folder`: kotlin.String, `keys`: List<kotlin.String>): ItemDraft {
+            return FfiConverterTypeItemDraft.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_func_item_draft(
+    
+        
+        FfiConverterString.lower(`kind`),
+        FfiConverterString.lower(`title`),
+        FfiConverterString.lower(`folder`),
+        FfiConverterSequenceString.lower(`keys`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * What an item's row is called: `item_title`, and whether to translate it.
+         */ fun `itemName`(`item`: Item): ItemName {
+            return FfiConverterTypeItemName.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_func_item_name(
+    
+        
+        FfiConverterTypeItem.lower(`item`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * A device's name as another device sent it, trimmed and cut to 64
+         * characters; none when nothing is left.
+         */ fun `deviceName`(`sent`: kotlin.String): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_func_device_name(
+    
+        
+        FfiConverterString.lower(`sent`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The `"names"` of a message by device id, 1 to 3, each as `device_name`;
+         * anything else is dropped.
+         */ fun `deviceNames`(`sent`: Map<kotlin.String, kotlin.String>): Map<kotlin.UByte, kotlin.String> {
+            return FfiConverterMapUByteString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_func_device_names(
+    
+        
+        FfiConverterMapStringString.lower(`sent`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The run as steps, one for each device, a new device last.
+         */ fun `joinSteps`(`run`: JoinRun): List<JoinStep> {
+            return FfiConverterSequenceTypeJoinStep.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_func_join_steps(
+    
+        
+        FfiConverterTypeJoinRun.lower(`run`),_status)
 }
     )
     }
@@ -24399,6 +26172,73 @@ public object FfiConverterMapStringString: FfiConverterRustBuffer<Map<kotlin.Str
         FfiConverterByteArray.lower(`data`),
         FfiConverterSequenceTypeEntry.lower(`existing`),
         FfiConverterULong.lower(`now`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * This device's identity against `pinned`, what the roster it keeps has for
+         * it: its own entry, or every entry where the app does not know which is its
+         * own.
+         */ fun `checkOwnIdentity`(`own`: kotlin.ByteArray, `pinned`: List<kotlin.ByteArray>): OwnIdentityCheck {
+            return FfiConverterTypeOwnIdentityCheck.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_func_check_own_identity(
+    
+        
+        FfiConverterByteArray.lower(`own`),
+        FfiConverterSequenceByteArray.lower(`pinned`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Whether device `id` of `roster` may be pinned as `pin`: a whole identity
+         * with the P-256 key it has, which no other device has.
+         */
+    @Throws(PinRefused::class) fun `pinAllowed`(`roster`: Map<kotlin.UByte, kotlin.ByteArray>, `id`: kotlin.UByte, `pin`: kotlin.ByteArray)
+        = 
+    uniffiRustCallWithError(PinRefused) { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_func_pin_allowed(
+    
+        
+        FfiConverterMapUByteByteArray.lower(`roster`),
+        FfiConverterUByte.lower(`id`),
+        FfiConverterByteArray.lower(`pin`),_status)
+}
+    
+    
+
+        /**
+         * Whether `pin` is whole and differs from `kept`, the device's identity in
+         * the roster, only in its ML-DSA key.
+         */ fun `pinRefreshed`(`kept`: kotlin.ByteArray, `pin`: kotlin.ByteArray): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_func_pin_refreshed(
+    
+        
+        FfiConverterByteArray.lower(`kept`),
+        FfiConverterByteArray.lower(`pin`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The same, for the time the vault has opened with that device: whether it
+         * is to be pinned again as `pin`. False too for a key another device has.
+         */ fun `pinToRefresh`(`roster`: Map<kotlin.UByte, kotlin.ByteArray>, `id`: kotlin.UByte, `pin`: kotlin.ByteArray): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_vulti_ffi_fn_func_pin_to_refresh(
+    
+        
+        FfiConverterMapUByteByteArray.lower(`roster`),
+        FfiConverterUByte.lower(`id`),
+        FfiConverterByteArray.lower(`pin`),_status)
 }
     )
     }

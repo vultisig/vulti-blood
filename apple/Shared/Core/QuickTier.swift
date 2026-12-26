@@ -1297,7 +1297,7 @@ enum Sites {
 }
 
 /// Which code runs: the core's (`sites.rs`, `password_import.rs`,
-/// `list_model.rs`), or the one that was written here, kept until the core's
+/// `list_model.rs` and the smaller ones named below), or the one that was written here, kept until the core's
 /// has shipped. Chosen at build time: `VULTI_RUST` (Rust.xcconfig).
 enum RustCore {
     #if VULTI_RUST
@@ -1309,6 +1309,18 @@ enum RustCore {
     #endif
     /// The importer, and how a new login is made (PasswordImport.swift).
     static let imports = sites
+    /// What items are called and saved as (Items.swift).
+    static let items = sites
+    /// The limit on locked lookups (GetThrottle.swift).
+    static let limits = sites
+    /// The joining screens' steps, and the names in them (JoinProgress.swift).
+    static let joins = sites
+    /// When a device's pin may change (Refresh.swift).
+    static let roster = sites
+    /// Scan card (CardScan.swift).
+    static let cards = sites
+    /// Placing imported one-time codes (PasswordImport.swift).
+    static let codes = sites
 }
 
 /// The site rule as it was written here: what `Sites` answers with

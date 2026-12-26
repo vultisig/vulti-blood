@@ -1636,8 +1636,13 @@ title is its first line with words, without the marks. A note from before
 - A sheet (Android: a page, **Import passwords**) shows how many logins are **New**, **Already in Vulti** (same
   root domain, username and password as a login in the vault, so
   `login.example.com` matches `example.com`), **Repeated in the
-  file** (the same as an earlier row, imported once) and **Empty rows
-  skipped**, then lists the new ones. A row without a password is the same
+  file** (the same as an earlier row, imported once; a note or a code it has
+  and the first does not is added to the first, a second code as its setup
+  text in the notes, and **Notes or codes added from repeated rows** counts
+  such rows), **Already in Vulti, with other notes or codes** (counted only:
+  an import never changes a login of the vault) and **Empty rows
+  skipped** (nothing in them; a username alone is imported), then lists the
+  new ones. A row without a password is the same
   only if its notes and code match too, so different notes are all kept.
   Passwords are the same only character for character, usernames but for
   capitals. When not one row has a password (no such column, or a name
@@ -1687,9 +1692,12 @@ title is its first line with words, without the marks. A note from before
   without a password.
 - Each code is matched to a login by its issuer (as a site or a site
   name) and account: a matching login with no code yet gets it; a code
-  with no login makes a **new login** (with the code, no password); when
+  with no login makes a **new login** (with the code, no password, and a
+  site only if the issuer is an address: none is guessed); when
   more than one login fits, or the one that fits already has a code, the
-  code is listed for you to place (pick a login, or a new one). Codes are
+  code is listed for you to place: **New login** until you pick one, of the
+  logins that fit and that no code is on or goes to. A login gets
+  one code: a second one for it makes a new login. Codes are
   saved in one batch and sync like any other edit.
 - **Not imported** lists codes Vulti keeps out: counter-based (**HOTP**)
   codes, Steam and other kinds, and any whose secret or settings could not
@@ -2133,8 +2141,8 @@ Vulti opens `otpauth://` links, so it can be picked under "Set Up Codes In"
 link offers Vulti). A site's "set up two-factor" link or QR then opens
 **Add code to**: the code's issuer and account, Suggested logins (same site
 name as the issuer, or the same account), "New login with this code" (the
-+ form, prefilled), and All logins with a search. Picking a login puts the
-code on it; one that has a code says "Replaces its code". While locked the
++ form, prefilled; "GitHub" gives `github.com`, to check there), and All
+logins with a search. Picking a login puts the code on it; one that has a code says "Replaces its code". While locked the
 code waits in memory and the home says "Unlock to finish adding the code".
 
 A login's form, once it has a code, shows the live code, a switch **Code on

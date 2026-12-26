@@ -13,4 +13,16 @@ object RustCore {
     val imports: Boolean = on
     /** The vault list (`list_model.rs`). */
     val list: Boolean = on
+    /** What items are called and saved as (`item.rs`). */
+    val items: Boolean = on
+    /** The limit on locked lookups (`get_limit.rs`). */
+    val limits: Boolean = on
+    /** The joining screens' steps, and the names in them (`join_steps.rs`). */
+    val joins: Boolean = on
+    /** When a device's pin may change (`roster.rs`). */
+    val roster: Boolean = on
+    /** Scan card (`card_scan.rs`). */
+    val cards: Boolean = on
+    /** Placing imported one-time codes (`code_import.rs`). */
+    val codes: Boolean = on
 }

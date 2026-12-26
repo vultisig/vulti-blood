@@ -25,6 +25,10 @@
 //! * [`health`] — password health: reused, weak, old, no code, breached.
 //! * [`sites`] — which site an address belongs to.
 //! * [`list_model`] — the vault's list: its order, sections, search and folders.
+//! * [`get_limit`] — the limit on locked lookups.
+//! * [`join_steps`] — the steps of a joining run, and the names sent in it.
+//! * [`card_scan`] — what a payment card's front says.
+//! * [`roster`] — when a device's pinned identity may change.
 //! * [`frost`] — the signing root: SSH keys that two devices sign with
 //!   together; [`ssh`] — the SSH formats, and what may be signed.
 //! * [`seal`] — the public-key sealing primitive the tiers build on.
@@ -34,6 +38,7 @@
 pub mod activity;
 pub mod backup;
 pub mod blob;
+pub mod card_scan;
 pub mod code_import;
 pub mod cosign;
 pub mod csv;
@@ -42,10 +47,12 @@ pub mod emergency;
 pub mod error;
 pub mod frost;
 pub mod genpass;
+pub mod get_limit;
 mod group;
 pub mod health;
 pub mod idscan;
 pub mod item;
+pub mod join_steps;
 pub mod list_model;
 pub mod login_page;
 pub mod merge;
@@ -57,6 +64,7 @@ pub mod pq_identity;
 pub mod pq_share;
 pub mod quick;
 pub mod rng;
+pub mod roster;
 pub mod seal;
 pub mod seal3;
 pub mod share;

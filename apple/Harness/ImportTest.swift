@@ -16,7 +16,7 @@ enum ImportTest {
             return [e.host, e.username, e.password, e.notes, e.loginUrl ?? "-", e.totp?.secret ?? "-", "\(e)"].map { Array($0.utf8) }
         }
         func says(_ p: ImportPlan) -> [[[UInt8]]] {
-            [[Array("\(p.count) \(p.duplicates) \(p.repeated) \(p.unusable) \(p.noPasswords)".utf8)]]
+            [[Array("\(p.count) \(p.duplicates) \(p.repeated) \(p.unusable) \(p.noPasswords) \(p.added) \(p.other)".utf8)]]
                 + p.listed.map { [Array($0.host.utf8), Array($0.username.utf8)] } + p.entries.map(says)
         }
         func answer(_ f: () throws -> ImportPlan) -> [[[UInt8]]] {
@@ -74,6 +74,26 @@ enum ImportTest {
             if says(made) != says(old) || made.id.count != 32 { differ += 1 }
         }
         check(differ == 0 && planned > 2_000, "4,000 files and rows: the same plan from \(RustCore.sites ? "both" : "the app and the Swift") (\(differ) differ, \(planned) logins)")
+        // Logins that repeat, in the file and in the vault, with other notes and codes.
+        let notes = ["", "", "a", " a ", "b", "\"a\nb\"", "\" a \r\nb\n\"", "\"b\na\"", "\"a\n\nb\"", "ab"]
+        let setups = ["", "", "GEZDGNBVGY3TQOJQ", "gezd gnbv gy3t qojq", "KRSXG5CTMVRXEZLU", "otpauth://totp/B:me?secret=GEZDGNBVGY3TQOJQ&digits=8",
+                      "\"KRSXG5CTMVRXEZLU\nnot a key!\"", "a"]
+        func file() -> Data {
+            var csv = "title,url,username,password,notes,otp\n"
+            for _ in 0..<Int.random(in: 1...6, using: &random) {
+                csv += [["T", "U"], ["a.com", ""], ["me"], ["pw", "pw", ""], notes, setups].map { $0.randomElement(using: &random)! }.joined(separator: ",") + "\n"
+            }
+            return Data(csv.utf8)
+        }
+        var added = 0, other = 0, apart = 0
+        for i in 0..<2_000 {
+            let existing = Array(try PasswordImportBefore.plan(file(), existing: [], now: 5).entries.prefix(i % 4)), csv = file()
+            let was = ImportPlan(try PasswordImportBefore.plan(csv, existing: existing, now: 5))
+            if says(was) != answer({ try core(csv, existing) }) { apart += 1 }
+            added += was.added
+            other += was.other
+        }
+        check(apart == 0 && added > 400 && other > 400, "repeated logins are put together alike (\(apart) differ, \(added) added to, \(other) known otherwise)")
         check(UInt64(PasswordImport.maxBytes) == maxPasswordImport(), "one size limit")
     }
 
@@ -101,10 +121,60 @@ enum ImportTest {
         }
     }
 
+    /// Placing imported one-time codes: the core's rule and the Swift one.
+    static func codes() throws {
+        func code(_ issuer: String, _ account: String, _ secret: String = "JBSWY3DPEHPK3PXP") -> Totp {
+            Totp(secret: secret, issuer: issuer, account: account, digits: 6, period: 30, algorithm: .sha1)
+        }
+        let jo = EntryList.new(site: "github.com", username: "jo", password: "p"), al = EntryList.new(site: "github.com", username: "al", password: "p")
+        var has = EntryList.new(site: "bank.com", username: "jo", password: "p")
+        has.totp = code("Bank", "jo", "GEZDGNBVGY3TQOJQ")
+        let codes = [code("GitHub", "jo"), code("GitHub", "", "MZXW6YTBOI"), code("Acme Bank", "x"), has.totp!, code("login.x.com", "")]
+        for choice in [[:], [1: al.id], [1: ""], [1: "gone"], [1: has.id], [2: al.id]] as [[Int: String]] {
+            let chosen = Dictionary(uniqueKeysWithValues: choice.map { (UInt32($0.key), $0.value) })
+            let now = codeImportActions(entries: [jo, al, has], codes: codes, chosen: chosen)
+            check(now == CodeImportBefore.actions([jo, al, has], codes, choice: choice) && now[0] == .attach(entryId: jo.id)
+                  && now[2] == .newLogin(site: "") && now[4] == .newLogin(site: "login.x.com") && now[3] == .nothing, "codes: placed alike by the core's rule and the Swift one")
+        }
+        // One code a login: jo's own first, wherever it stands, then those placed by hand.
+        let three = [code("GitHub", "", "MZXW6YTBOI"), code("GitHub", ""), code("GitHub", "jo", "KRSXG5CTMVRXEZLU")]
+        for (codes, choice, want) in [
+            (Array(three.prefix(2)), [0: jo.id, 1: jo.id], [jo.id, nil]),
+            (Array(three.prefix(2)), [0: jo.id, 1: al.id], [jo.id, al.id]),
+            (three, [0: jo.id, 1: al.id], [nil, al.id, jo.id]),
+        ] as [([Totp], [Int: String], [String?])] {
+            let chosen = Dictionary(uniqueKeysWithValues: choice.map { (UInt32($0.key), $0.value) })
+            let placed: [CodeAction] = want.map { id in id.map { CodeAction.attach(entryId: $0) } ?? CodeAction.newLogin(site: "") }
+            check(codeImportActions(entries: [jo, al], codes: codes, chosen: chosen) == placed
+                  && CodeImportBefore.actions([jo, al], codes, choice: choice) == placed, "codes: a login gets one code")
+        }
+        // Offered for a code the user places: only logins that would take it.
+        let plan = planCodeImport(entries: [jo, al], codes: three)
+        check(CodeImport.offered([jo, al], plan, choice: [:], 0) == [al.id] && CodeImport.offered([jo, al], plan, choice: [1: al.id], 0) == []
+              && CodeImport.offered([jo, al], plan, choice: [:], 2) == [], "codes: a login another code goes to is not offered")
+        var full = al
+        full.totp = three[2]
+        check(CodeImport.offered([jo, full], Array(plan.prefix(2)), choice: [:], 0) == [jo.id], "codes: a login with a code is not offered")
+        check(CodeImport.site("GitHub") == "" && CodeImport.site("GitHub", guess: true) == "github.com", "codes: a site is guessed only for a form")
+        let again = [code("github", "JO"), code("GitHub", "jo", "MZXW6YTBOI"), code("github", "jo", "mzxw6ytboi")]
+        check(codesNotHeld(held: codes, fresh: again) == [1] && CodeImportBefore.notHeld(codes, again) == [again[1]], "codes: a second scan adds none")
+        let one = "otpauth://totp/A:b?secret=JBSWY3DPEHPK3PXP"
+        check(try readScannedCode(text: " \(one)\n") == CodeImportBefore.read(one), "codes: a link read alike")
+        for text in ["hello", "otpauth://totp/x", "otpauth-migration://offline?data=%"] {
+            func failure(_ read: (String) throws -> ImportedCodes) -> CodeScanError? { do { _ = try read(text); return nil } catch { return error as? CodeScanError } }
+            check(failure { try readScannedCode(text: $0) } != nil && failure { try readScannedCode(text: $0) } == failure(CodeImportBefore.read),
+                  "codes: what does not read is said alike")
+        }
+        // Where they differ: names that only look the same are two (é composed or not).
+        let two = [code("\u{e9}", "a"), code("e\u{301}", "a")]
+        check(codesNotHeld(held: [], fresh: two) == [0, 1] && CodeImportBefore.notHeld([], two).count == 1, "codes: é written two ways is two issuers")
+    }
+
     static func run(_ second: SetupHost.Result) async throws {
         print("-- password import")
         try before()
         try held()
+        try codes()
         let csv = "\u{FEFF}Title,URL,Username,Password,Notes,OTPAuth\r\n"
             + "Bank,https://www.Bank.example/login,alice,\"p,w\"\"1\",\"line one\nline two\",\r\n"
             + "Mail,https://mail.example,bob,  spaced  ,,otpauth://totp/Mail:bob?secret=GEZDGNBVGY3TQOJQ\r\n"
@@ -209,6 +279,16 @@ enum ImportTest {
         check(try made(twoPasswords, existing: [two.entries[0]]).entries.count == 1, "and against the vault too")
         let sigma = try made("https://a.com,\u{39D}\u{399}\u{39A}\u{39F}\u{3A3},pw,,\nhttps://a.com,\u{3BD}\u{3B9}\u{3BA}\u{3BF}\u{3C3},pw,,\n")
         check(sigma.entries.count == 1 && sigma.repeated == 1, "a username is the same but for capitals, a Greek final sigma too")
+        let twice = "a.com,me,pw,one,\na.com,me,pw,two,GEZDGNBVGY3TQOJQ\na.com,me,pw,one,KRSXG5CTMVRXEZLU\n"
+        let put = try made(twice)
+        check(put.entries.map(\.notes) == ["one\ntwo\nKRSXG5CTMVRXEZLU"] && put.entries.first?.totp?.secret == "GEZDGNBVGY3TQOJQ"
+              && [put.repeated, put.added, put.other] == [2, 2, 0], "a later row's other note and code are kept, a second code as its setup text")
+        let left = try made(twice, existing: [EntryList.new(site: "a.com", username: "me", password: "pw", notes: "one")])
+        check([left.count, left.duplicates, left.other] == [0, 3, 2], "a login in the vault is left as it is, and the rows that say more are counted")
+        let names = ",jo,,,\n,JO,,,\n, \u{200B},,,\n"
+        let jo = try made(names), known = try made(names, existing: jo.entries)
+        check(jo.entries.map(\.username) == ["jo"] && [jo.repeated, jo.unusable] == [1, 1], "a username alone is a login")
+        check([known.count, known.duplicates, known.unusable] == [0, 2, 1], "and is known the next time")
         for kept in ["\u{B}", "\u{C}", "\u{85}", "\u{2028}", "\u{2029}", "\u{A0}", "\u{200B}", "\t"] {
             check(try bytes(made("https://a.com,me,\"\(kept)pw\(kept)\",,\n").entries.first?.password) == bytes("\(kept)pw\(kept)"),
                   "only line breaks go from a password's ends")

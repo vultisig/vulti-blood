@@ -29,7 +29,9 @@ struct ImportSheet: View {
                     Section {
                         LabeledContent(tr("New"), value: Self.logins(plan.count))
                         if plan.duplicates > 0 { LabeledContent(tr("Already in Vulti"), value: "\(plan.duplicates)") }
+                        if plan.other > 0 { LabeledContent(tr("Already in Vulti, with other notes or codes"), value: "\(plan.other)") }
                         if plan.repeated > 0 { LabeledContent(tr("Repeated in the file"), value: "\(plan.repeated)") }
+                        if plan.added > 0 { LabeledContent(tr("Notes or codes added from repeated rows"), value: "\(plan.added)") }
                         if plan.unusable > 0 { LabeledContent(tr("Empty rows skipped"), value: "\(plan.unusable)") }
                         if plan.unsupported > 0 { LabeledContent(tr("Passkeys and other items skipped"), value: "\(plan.unsupported)") }
                     } header: {
@@ -183,7 +185,7 @@ struct CodeImportSheet: View {
                 Section {
                     LabeledContent(code.issuer.isEmpty ? tr("Code") : code.issuer,
                                    value: code.account.isEmpty ? "" : code.account)
-                    destination(i, code, plan.indices.contains(i) ? plan[i] : .newLogin(site: ""))
+                    destination(i, code, plan)
                 }
             }
             if !state.skipped.isEmpty {
@@ -201,18 +203,20 @@ struct CodeImportSheet: View {
 
     /// Where one code will go: fixed for a match or a new login, a picker
     /// when more than one login fits or the user must choose.
-    @ViewBuilder private func destination(_ i: Int, _ code: Totp, _ place: CodePlacement) -> some View {
-        switch place {
+    @ViewBuilder private func destination(_ i: Int, _ code: Totp, _ plan: [CodePlacement]) -> some View {
+        switch (plan.indices.contains(i) ? plan[i] : .newLogin(site: "")) {
         case .alreadyThere:
             LabeledContent(tr("Already in Vulti"), value: "")
         case .attach(let id):
             LabeledContent(tr("Add to"), value: loginName(id))
         case .newLogin:
-            LabeledContent(tr("New login"), value: CodeMatch.site(code.issuer))
-        case .place(let candidates):
-            Picker(tr("Add to"), selection: Binding(get: { choice[i] ?? candidates.first ?? "" },
+            LabeledContent(tr("New login"), value: CodeImport.site(code.issuer))
+        case .place:
+            let offered = CodeImport.offered(model.contents.entries, plan, choice: choice, i)
+            // As Import has it: a new login until the user picks.
+            Picker(tr("Add to"), selection: Binding(get: { choice[i].flatMap { offered.contains($0) ? $0 : nil } ?? "" },
                                                 set: { choice[i] = $0 })) {
-                ForEach(candidates, id: \.self) { Text(loginName($0)).tag($0) }
+                ForEach(offered, id: \.self) { Text(loginName($0)).tag($0) }
                 Text(tr("New login")).tag("")
             }
         }
