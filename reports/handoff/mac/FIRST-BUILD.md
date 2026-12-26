@@ -35,3 +35,25 @@ measured. An experiment; nothing ships.
    iroh out. Then the same three measurements, beside the baseline.
 
 Test vaults only. The private branch never goes to `vultisig/vulti`.
+
+## Update, 09:30 UTC: the drop-in is ready to compile (main 92f6d8b4)
+
+- `mac/swift/drop-in.sh <worktree of vulti at 3f6bfc16>` builds the Blood
+  library for arm64, puts it in the place of `VultiFFI.xcframework`, puts
+  `mac/swift/DropIn/vulti_ffi.swift` in the place of UniFFI's file, and
+  unlinks vulti-net (iroh). No other Swift file changes. **Never run or
+  compiled by its author**: expect errors. Mend
+  `mac/swift/App/{Core.swift,binding.py}` and run `generate.sh`, and push.
+- 167 of the app's 294 calls answer today; the other 127 stop the app
+  with the call's name. So a first run will stop where it reaches one:
+  record which call and on which screen. The rest land group by group.
+- Build with `ARCHS=arm64 VULTI_RUST=YES`. In Release that switch is NO
+  and the app answers sites, the list and imports with its own Swift, so
+  **measure the baseline both ways (YES and NO)** and say which each row
+  is. The fair comparison with the Blood build is YES against YES.
+- Another Blood than 0.0.22: `VB_BLOOD=<version>`. `vbgen` needs
+  Python 3.11.
+- iroh: nothing to stub; its Swift is behind `canImport(CVultiNet)`. What
+  the app loses is in `reports/mac/status.md`, "For the Mac session".
+- The compiler fork's macOS build notes: `reports/fork/build-macos.md`
+  (being written).
