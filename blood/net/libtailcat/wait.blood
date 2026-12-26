@@ -1,0 +1,71 @@
+// Waiting: a call sleeps on a flag of its own, which whoever changes something sets: the engine, a closing handle, or the token it
+// was given. A flag that is set is of no more use, so lists of them are swept, not searched.
+namespace libtailcat
+
+const NEVER: u64 = 0xffff_ffff_ffff_ffff
+
+pub linear struct Token { cancelled: bool, until: u64, flags: Vec<std.sync.Shared<std.sync.WaitFlag>> }
+
+pub fn nanos() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() }
+
+/// `timeout` nanoseconds from now, or none for -1.
+pub fn token(timeout: i64) -> std.sync.Shared<std.sync.Mutex<Token>> needs { std.sys.Clock } {
+    let until = if timeout < 0 { NEVER } else { nanos().saturating_add(timeout.to_u64()) }
+    std.sync.Shared.new_mutex<Token>(Token { cancelled: false, until, flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>() })
+}
+
+pub fn flag() -> std.sync.Shared<std.sync.WaitFlag> { std.sync.Shared.new<std.sync.WaitFlag>(std.sync.WaitFlag.new()) }
+
+/// Adds one, and drops those already set.
+pub fn add(mut to: Vec<std.sync.Shared<std.sync.WaitFlag>>, move f: std.sync.Shared<std.sync.WaitFlag>) {
+    if to.len() >= 8 {
+        let old = std.mem.replace(mut to, Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>())
+        Vec.drain_with(move old) { move x => if x.with({ g => g.is_set() }) { x.release() } else { to.push_linear(x) } }
+    }
+    to.push_linear(f)
+}
+
+/// Sets them all.
+pub fn wake(mut all: Vec<std.sync.Shared<std.sync.WaitFlag>>) {
+    if all.len() == 0 { return }
+    let now = std.mem.replace(mut all, Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>())
+    Vec.drain_with(move now) { move x =>
+        x.with({ g => g.notify_all() })
+        x.release()
+    }
+}
+
+pub fn cancel(t: std.sync.Shared<std.sync.Mutex<Token>>) {
+    t.with_mutex({ mut k =>
+        k.cancelled = true
+        wake(mut k.flags)
+    })
+}
+
+/// Until when the token allows waiting, or why not; `f` is set should it be cancelled.
+pub fn allowed(t: Option<std.sync.Shared<std.sync.Mutex<Token>>>, f: std.sync.Shared<std.sync.WaitFlag>) -> (u64, Option<Bad>) needs { std.sys.Clock } {
+    let now = nanos()
+    match t {
+        .None => (NEVER, .None),
+        .Some(k) => {
+            let (stop, until) = k.with_mutex({ mut x =>
+                add(mut x.flags, f.share())
+                (x.cancelled, x.until)
+            })
+            (until, if stop { .Some(cancelled()) } else if now >= until { .Some(timed_out()) } else { .None })
+        },
+    }
+}
+
+pub fn end_token(move t: std.sync.Shared<std.sync.Mutex<Token>>) {
+    cancel(t)
+    let_go(move t)
+}
+
+/// This reference is of no more use.
+pub fn let_go(move t: std.sync.Shared<std.sync.Mutex<Token>>) {
+    t.release_mutex_with({ move k =>
+        let Token { flags, .. } = move k
+        Vec.drain_with(move flags) { move x => x.release() }
+    })
+}

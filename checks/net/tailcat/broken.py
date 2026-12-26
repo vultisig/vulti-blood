@@ -23,11 +23,16 @@ COPIES = [
     ("                n.state = n.resume\n", "                n.state = if n.server { .Up } else { .Calling }\n", "a client that was in calls again after joining again"),
     ("                n.failures = 0\n", "", "the waits go on growing after a success"),
     ("let wait = std.num.min(f * f * BACK_OFF, BACK_OFF_MOST)", "let wait = f * f * BACK_OFF", "waits without a limit"),
-    ("    if n.state is .Failed | .RelaySilent | .NoAnswer { return }\n    if n.state is .Up { n.resume", "    if n.state is .Up { n.resume", "one failure told twice counted twice"),
+    ("    if n.state is .Failed | .RelaySilent { return }\n    if n.state is .Up { n.resume", "    if n.state is .Up { n.resume", "one failure told twice counted twice"),
     ("    if !(n.state is .Up) { return .Some(at) }\n", "", "tunnel timers wake a node that cannot serve them"),
     ("if n.state is .Joining | .Rejoining { n.began + JOIN_FOR }", "if n.state is .Joining { n.began + JOIN_FOR }", "a relay that does not let us in again waited for 2 minutes"),
     ("if data.len() > 0 { n.relay_heard = now }", "", "a relay that speaks taken for silent"),
     ("let at = relay_limit(n)\n", "let at = std.u64.MAX\n", "nobody wakes for a silent relay"),
+    ("    if n.state is .Calling { n.began = now }\n", "", "a call made again has only what is left of the first"),
+    ("if n.welcome.len() > 0 && !n.welcome.contains(from) { return }", "", "a client not named is let in"),
+    ("n.stack.count(!n.server)", "n.stack.count(n.server)", "busy taken the wrong way round"),
+    ("        n.answers = n.answers + 1\n", "", "answers not counted"),
+    (".Some(((inner_address(n.public), p), far))", ".Some((far, (inner_address(n.public), p)))", "the ends of a connection exchanged"),
 ]
 scratch = pathlib.Path(sys.argv[1]).resolve()
 only = [int(x) for x in sys.argv[2:]] or range(len(COPIES))

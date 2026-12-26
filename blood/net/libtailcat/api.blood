@@ -1,0 +1,570 @@
+// What tc.c calls, one function for each of tailcat.h that needs the engine. Each answers its status and one more, so that the
+// 0 a trap leaves is no status at all. `out[0]` gets the handle or the number, `out[1]` a text to be taken with tcb_text:
+// the message if it failed, else what was asked for.
+namespace libtailcat
+
+/// A handle of the interface. The number is std.hot's: opaque, checked, and of no more use once closed.
+pub linear enum Handle {
+    Token { t: std.sync.Shared<std.sync.Mutex<Token>> },
+    Peer { p: std.sync.Shared<std.sync.Mutex<State>>, server: bool },
+    Listener { p: std.sync.Shared<std.sync.Mutex<State>>, serial: u64 },
+    Conn { p: std.sync.Shared<std.sync.Mutex<State>>, serial: u64 },
+}
+
+pub fn end(move h: Handle) {
+    match move h {
+        .Token { t } => end_token(move t),
+        .Peer { p, .. } => drop_peer(move p),
+        .Listener { p, .. } => drop_peer(move p),
+        .Conn { p, .. } => drop_peer(move p),
+    }
+}
+
+const KEY: std.hot.BoxKey<Handle> = std.hot.box_key<Handle>()
+
+/// 0 if there is no room.
+pub fn put(move h: Handle) -> u64 {
+    match std.hot.try_box_new_shared<Handle>(move h) {
+        .Ok(n) => n,
+        .Err(back) => {
+            end(move back)
+            0
+        },
+    }
+}
+
+fn again(turn: u64) needs { std.sys.Clock } { if turn > 64 { std.sys.Clock.sleep(std.time.nanos(20_000)) } }
+
+/// Another reference to what a handle stands for, or, to `retire` it, the one it had. Whoever finds another at it waits: it
+/// takes a moment.
+fn find(h: u64, retire: bool) -> Handle needs { std.sys.Clock } fails { Bad } {
+    let turn: u64 = 0
+    while h != 0 {
+        match std.hot.try_box_lease<Handle>(h, KEY) {
+            .Claimed { value: pair } => {
+                let (lease, v) = move pair
+                if retire {
+                    std.hot.box_retire(move lease)
+                    return v
+                }
+                let copy = same(v)
+                std.hot.box_restore(move lease, move v)
+                return copy
+            },
+            .Invalid => break,
+            .Busy => {
+                again(turn)
+                turn = turn + 1
+            },
+        }
+    }
+    fail closed()
+}
+
+fn same(h: Handle) -> Handle {
+    match h {
+        .Token { t } => Handle.Token { t: t.share() },
+        .Peer { p, server } => Handle.Peer { p: p.share(), server },
+        .Listener { p, serial } => Handle.Listener { p: p.share(), serial },
+        .Conn { p, serial } => Handle.Conn { p: p.share(), serial },
+    }
+}
+
+// ---- one call
+
+/// What a call is about: a reference to it, and that it is inside.
+linear struct Call {
+    p: std.sync.Shared<std.sync.Mutex<State>>,
+    serial: u64,
+    server: bool,
+    t: Option<std.sync.Shared<std.sync.Mutex<Token>>>,
+}
+
+@derive(Copy, Eq)
+enum Kind { Client, Server, Listener, Conn, NoToken }
+
+fn kind_of(h: Handle) -> Kind {
+    match h {
+        .Token { .. } => .NoToken,
+        .Peer { server, .. } => if server { .Server } else { .Client },
+        .Listener { .. } => .Listener,
+        .Conn { .. } => .Conn,
+    }
+}
+
+/// Finds the handle, then the token, and goes in: refused in the order the Go library refuses.
+fn begin(h: u64, token: u64, want: [Kind]) -> Call needs { std.sys.Clock } fails { Bad } {
+    let v = find(h, false)?
+    let kind = kind_of(v)
+    if kind is .NoToken || !want.any({ k => k == kind }) {
+        end(move v)
+        // These two take any handle and look at what it is last.
+        if want.any({ k => k is .NoToken }) {
+            let t = token_of(token)?
+            let barred = spent(t)
+            drop_token(move t)
+            if barred is .Some(b) { fail b.clone() }
+        }
+        fail wrong_kind()
+    }
+    let t = token_of(token) catch { e => {
+        end(move v)
+        fail e
+    } }
+    let (p, serial, server) = match move v {
+        .Token { t: x } => {
+            // Not possible: refused above.
+            end_token(move x)
+            drop_token(move t)
+            fail wrong_kind()
+        },
+        .Peer { p, server } => (p, 0u64, server),
+        .Listener { p, serial } => (p, serial, true),
+        .Conn { p, serial } => (p, serial, false),
+    }
+    if !enter(p, serial) {
+        drop_peer(move p)
+        drop_token(move t)
+        fail closed()
+    }
+    let c = Call { p, serial, server, t }
+    if spent(c.t) is .Some(b) {
+        c.done()
+        fail b.clone()
+    }
+    c
+}
+
+/// Whether a token allows nothing any more, and why.
+fn spent(t: Option<std.sync.Shared<std.sync.Mutex<Token>>>) -> Option<Bad> needs { std.sys.Clock } {
+    let f = flag()
+    let (_, barred) = allowed(t, f)
+    f.with({ g => g.notify_all() })
+    f.release()
+    barred
+}
+
+fn token_of(h: u64) -> Option<std.sync.Shared<std.sync.Mutex<Token>>> needs { std.sys.Clock } fails { Bad } {
+    if h == 0 { return .None }
+    match find(h, false)? {
+        .Token { t } => .Some(move t),
+        other => {
+            end(move other)
+            fail wrong_kind()
+        },
+    }
+}
+
+fn drop_token(move t: Option<std.sync.Shared<std.sync.Mutex<Token>>>) { match move t { .Some(x) => let_go(move x), .None => {} } }
+
+fn Call.done(move c: Call) {
+    let Call { p, serial, t, .. } = move c
+    leave(p, serial)
+    drop_peer(move p)
+    drop_token(move t)
+}
+
+/// What a call gives back.
+struct Got { n: u64 = 0, text: str = "" }
+
+fn token_new(ns: i64) -> Got needs { std.sys.Clock } fails { Bad } {
+    if ns < -1 { fail invalid("") }
+    kept(put(Handle.Token { t: token(ns) }))?
+}
+
+fn kept(h: u64) -> Got fails { Bad } {
+    if h == 0 { fail failure("too many handles") }
+    Got { n: h }
+}
+
+fn token_cancel(h: u64) -> Got needs { std.sys.Clock } fails { Bad } {
+    match find(h, false)? {
+        .Token { t } => {
+            cancel(t)
+            let_go(move t)
+            Got {}
+        },
+        other => {
+            end(move other)
+            fail wrong_kind()
+        },
+    }
+}
+
+fn close_any(h: u64) -> Got needs { std.sys.Clock, Thread } fails { Bad } {
+    let ok = match find(h, true)? {
+        .Token { t } => {
+            end_token(move t)
+            true
+        },
+        .Peer { p, .. } => {
+            let all = close(p)
+            drop_peer(move p)
+            for x in all ?? [] { end(find(x, true) catch { _ => continue }) }
+            all.is_some()
+        },
+        .Listener { p, serial } | .Conn { p, serial } => {
+            let was = close_item(p, serial)
+            drop_peer(move p)
+            was
+        },
+    }
+    if !ok { fail closed() }
+    Got {}
+}
+
+/// Hands out a listener or a connection. Should its peer have been closed meanwhile, there is nothing to hand out.
+fn publish(c: Call, serial: u64, listener: bool) -> Got needs { std.sys.Clock } fails { Bad } {
+    let h = put(if listener { Handle.Listener { p: c.p.share(), serial } } else { Handle.Conn { p: c.p.share(), serial } })
+    if h == 0 || !named(c.p, serial, h) {
+        let _ = close_item(c.p, serial)
+        if h == 0 { fail failure("too many handles") }
+        end(find(h, true) catch { _ => fail interrupted() })
+        fail interrupted()
+    }
+    Got { n: h }
+}
+
+/// Zeros if none was given: then a new one.
+fn or_new(mut k: [u8; 32], clamp: bool) needs { std.sys.Random } fails { Bad } {
+    if !zero(k) { return }
+    let r = try { if clamp { tailcat.new_key()?.to_vec() } else { std.sys.Random.bytes(32)? } } catch { std.os.Errno { .. } => fail failure("no random bytes") }
+    let _ = std.slice.copy_bytes(mut k, r)
+    std.Vec.zeroize(mut r)
+}
+
+fn client_new(json: str) -> Got needs { std.sys.Clock, std.sys.Random } fails { Bad } {
+    let c = config(json, false)?
+    defer c.wipe()
+    let a = tcaddr.decode(std.bytes.of_str(c.address)) catch { _ => fail invalid("invalid or unsupported tailcat address") }
+    defer a.wipe()
+    if zero(a.disco) { fail invalid("invalid or unsupported tailcat address") }
+    or_new(mut c.key, true)?
+    let n = tailcat.Node.client(a, c.key, NOWHERE, millis()) catch { _ => fail invalid("invalid or unsupported tailcat address") }
+    let area = if a.regions.len() > 0 { a.regions[0].clone() } else { tcaddr.Region {} }
+    kept(put(Handle.Peer { p: peer(n, area, ""), server: false }))?
+}
+
+/// Until the thread knows which relay.
+const NOWHERE: str = "relay.invalid"
+
+fn server_new(json: str) -> Got needs { std.sys.Clock, std.sys.Random } fails { Bad } {
+    let c = config(json, true)?
+    defer c.wipe()
+    or_new(mut c.key, true)?
+    or_new(mut c.psk, false)?
+    let n = tailcat.Node.server(c.key, c.psk, NOWHERE, millis()) catch { _ => fail invalid("invalid private key") }
+    for k in c.allowed { n.allow(k) }
+    let area = tcaddr.Region {}
+    let text = ""
+    if c.area is .Some(r) {
+        area = r.clone()
+        let a = tcaddr.Address { server: n.public_key(), disco: n.disco_key(), psk: c.psk, regions: [r.clone()], region_id: 0 }
+        text = tcaddr.encode(a)
+        a.wipe()
+    }
+    kept(put(Handle.Peer { p: peer(n, area, text), server: true }))?
+}
+
+/// With a relay given it does not wait for it, as the Go library does not.
+fn up(c: Call) needs { Thread } fails { Bad } {
+    let (none, area) = c.p.with_mutex({ mut s => (s.address.is_empty(), s.area.clone()) })
+    if none { fail failure("no relay region was given, and choosing one is not done here") }
+    if area.id == 0 { fail failure("missing RegionID in ${region_text(area)}") }
+    start(c.p)?
+}
+
+fn server_start(h: u64, token: u64) -> Got needs { std.sys.Clock, Thread } fails { Bad } {
+    let c = begin(h, token, [.Server])?
+    defer c.done()
+    up(c)?
+    Got {}
+}
+
+fn check_network(n: i32) fails { Bad } {
+    if n == 2 { fail failure("UDP is not done here") }
+    if n != 1 { fail invalid("") }
+}
+
+fn server_listen(h: u64, token: u64, port: u16, network: i32) -> Got needs { std.sys.Clock, Thread, std.sys.Random } fails { Bad } {
+    check_network(network)?
+    let c = begin(h, token, [.Server])?
+    defer c.done()
+    up(c)?
+    let serial = listen(c.p, port)?
+    publish(c, serial, true)?
+}
+
+/// Up to when the server's answer is waited for.
+fn answer_by() -> u64 needs { std.sys.Clock } { nanos() + ANSWER_NS }
+
+/// A client starts with the first thing asked of it, and calls its server again if that did not answer before.
+fn called(c: Call) needs { std.sys.Clock, Thread, std.sys.Random } fails { Bad } {
+    let now = millis()
+    let relays = c.p.with_mutex({ mut s =>
+        s.node[0].call_again(now)
+        nudge(s)
+        s.area.nodes.len()
+    })
+    if relays == 0 { fail failure("the address does not say which relay, and looking it up is not done here") }
+    start(c.p)?
+    let _ = wait(c.p, c.t, answer_by(), .Up, [])?
+}
+
+fn client_dial(h: u64, token: u64, port: u16, network: i32) -> Got needs { std.sys.Clock, Thread, std.sys.Random } fails { Bad } {
+    if port == 0 { fail invalid("") }
+    check_network(network)?
+    let c = begin(h, token, [.Client])?
+    defer c.done()
+    called(c)?
+    let serial = wait(c.p, c.t, NEVER, .Dial(port), [])?.n
+    let _ = wait(c.p, c.t, NEVER, .Stand(serial), []) catch { e => {
+        let _ = close_item(c.p, serial)
+        fail e
+    } }
+    publish(c, serial, false)?
+}
+
+/// Nanoseconds there and back, through the relay.
+fn far(c: Call) -> u64 needs { std.sys.Clock, Thread, std.sys.Random } fails { Bad } {
+    called(c)?
+    let end = answer_by()
+    let seen = c.p.with_mutex({ mut s => s.node[0].answers() })
+    // Again every second, as one of them may be lost.
+    while true {
+        let asked = nanos()
+        c.p.with_mutex({ mut s =>
+            if !s.closed {
+                s.node[0].ping(mut s.tx)
+                nudge(s)
+            }
+        })
+        let limit = if asked + 1_000_000_000 < end { asked + 1_000_000_000 } else { end }
+        try {
+            let _ = wait(c.p, c.t, limit, .Pong(seen), [])?
+            return nanos() - asked
+        } catch { e => if !(e.code == TIMEOUT && limit < end && nanos() >= limit) { fail e } }
+    }
+    fail timed_out()
+}
+
+fn client_ping(h: u64, token: u64) -> Got needs { std.sys.Clock, Thread, std.sys.Random } fails { Bad } {
+    let c = begin(h, token, [.Client])?
+    defer c.done()
+    Got { n: far(c)? / 1_000_000 }
+}
+
+/// There is no direct path here, so the way is always the relay's.
+fn client_disco_ping(h: u64, token: u64) -> Got needs { std.sys.Clock, Thread, std.sys.Random } fails { Bad } {
+    let c = begin(h, token, [.Client])?
+    defer c.done()
+    let ns = far(c)?
+    let r = c.p.with_mutex({ mut s => s.area.clone() })
+    Got { text: "{\"derp_region_code\":${js(r.code)},\"derp_region_id\":${r.id},\"endpoint\":\"\",\"latency\":${ns.to_f64() / 1e9}}" }
+}
+
+fn listener_accept(h: u64, token: u64) -> Got needs { std.sys.Clock, std.sys.Random } fails { Bad } {
+    let c = begin(h, token, [.Listener])?
+    defer c.done()
+    let serial = wait(c.p, c.t, NEVER, .Accept(c.serial), [])?.n
+    publish(c, serial, false)?
+}
+
+fn conn_read(h: u64, token: u64, mut into: [u8]) -> Got needs { std.sys.Clock, std.sys.Random } fails { Bad } {
+    let c = begin(h, token, [.Conn])?
+    defer c.done()
+    if into.len() == 0 { return Got {} }
+    let a = wait(c.p, c.t, NEVER, .Read(c.serial, into.len()), [])?
+    let _ = std.slice.copy_bytes(mut into, a.bytes.view_of())
+    Got { n: a.n }
+}
+
+/// All of it, unless something ends it: `sent` says how much was taken in any case.
+fn conn_write(h: u64, token: u64, data: [u8], mut sent: [u64]) -> Got needs { std.sys.Clock, std.sys.Random } fails { Bad } {
+    let c = begin(h, token, [.Conn])?
+    defer c.done()
+    let _ = wait(c.p, c.t, NEVER, .Turn(c.serial), [])?
+    defer wrote(c.p, c.serial)
+    let k: u64 = 0
+    while k < data.len() {
+        k = k + wait(c.p, c.t, NEVER, .Write(c.serial), data[k..])?.n
+        sent[0] = k
+    }
+    Got { n: k }
+}
+
+fn conn_close_write(h: u64, token: u64) -> Got needs { std.sys.Clock, std.sys.Random } fails { Bad } {
+    let c = begin(h, token, [.Conn])?
+    defer c.done()
+    let _ = wait(c.p, c.t, NEVER, .Turn(c.serial), [])?
+    finish(c.p, c.serial, millis())
+    wrote(c.p, c.serial)
+    Got {}
+}
+
+/// 1 if a read would not wait.
+fn conn_readable(h: u64) -> Got needs { std.sys.Clock } fails { Bad } {
+    let c = begin(h, 0, [.Conn])?
+    defer c.done()
+    Got { n: if ready(c.p, c.serial) { 1 } else { 0 } }
+}
+
+fn info(h: u64, token: u64) -> Got needs { std.sys.Clock } fails { Bad } {
+    let c = begin(h, token, [.Client, .Server, .Listener, .Conn, .NoToken])?
+    defer c.done()
+    let t = told(c.p, c.serial, c.server)
+    if t.is_empty() { fail invalid("server has not started") }
+    Got { text: t }
+}
+
+fn server_allow(h: u64, token: u64, text: str) -> Got needs { std.sys.Clock } fails { Bad } {
+    let k = key(text, "nodekey:") ?? [0u8; 32]
+    if zero(k) { fail invalid("") }
+    let c = begin(h, token, [.Server])?
+    defer c.done()
+    c.p.with_mutex({ mut s => s.node[0].allow(k) })
+    Got {}
+}
+
+fn drain(h: u64, token: u64) -> Got needs { std.sys.Clock, std.sys.Random } fails { Bad } {
+    let c = begin(h, token, [.Client, .Server, .NoToken])?
+    defer c.done()
+    if c.p.with_mutex({ mut s => s.started }) { let _ = wait(c.p, c.t, NEVER, .Quiet, [])? }
+    Got {}
+}
+
+fn resolve(token: u64, address: str) -> Got needs { std.sys.Clock } fails { Bad } {
+    let _ = address_text(address)?
+    drop_token(token_of(token)?)
+    let a = tcaddr.decode(std.bytes.of_str(address)) catch { _ => fail invalid("invalid tailcat address") }
+    defer a.wipe()
+    if a.regions.len() == 0 { fail failure("the address does not say which relay, and looking it up is not done here") }
+    Got { text: address.clone() }
+}
+
+fn key_generate() -> Got needs { std.sys.Random } fails { Bad } {
+    let k: [u8; 32] = [0; 32]
+    let psk: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut k)
+    defer std.mem.volatile_zero(mut psk)
+    or_new(mut k, true)?
+    or_new(mut psk, false)?
+    Got { text: "{\"preshared_key\":\"${hexed("psk:", psk)}\",\"private_key\":\"${hexed("privkey:", k)}\",\"public_key\":\"${hexed("nodekey:", std.crypto.x25519_public(k))}\"}" }
+}
+
+// ---- the exports
+
+fn put_text(s: str) -> u64 {
+    if s.is_empty() { return 0 }
+    let b = std.bytes.Bytes.new()
+    b.push_bytes(std.bytes.of_str(s))
+    match std.hot.try_box_new_shared<std.bytes.Bytes>(move b) { .Ok(h) => h, .Err(_) => 0 }
+}
+
+fn answer(mut out: [u64], r: Result<Got, Bad>) -> i32 {
+    match r {
+        .Ok(g) => {
+            out[0] = g.n
+            out[1] = put_text(g.text)
+            OK + 1
+        },
+        .Err(b) => {
+            out[1] = put_text(b.text)
+            b.code + 1
+        },
+    }
+}
+
+fn text_of(s: [u8]) -> str fails { Bad } { std.bytes.to_str(s) ?? fail invalid("invalid configuration") }
+
+/// How long a text is and one more, and with room for it, the text; then it is gone from here.
+@export("tcb_text")
+pub fn c_text(h: u64, mut into: [u8]) -> u64 {
+    let .Some(b) = std.hot.try_box_take<std.bytes.Bytes>(h) else { return 0 }
+    let n = b.len()
+    if into.len() < n {
+        let _ = std.hot.try_box_put<std.bytes.Bytes>(h, move b)
+        return n + 1
+    }
+    let _ = std.slice.copy_bytes(mut into, b.view_of())
+    std.bytes.Bytes.zeroize(mut b)
+    let _ = std.hot.try_box_put<std.bytes.Bytes>(h, std.bytes.Bytes.new())
+    let _ = std.hot.try_box_into_inner<std.bytes.Bytes>(h)
+    n + 1
+}
+
+@export("tcb_token_new")
+pub fn c_token_new(ns: i64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live } { answer(mut out, try { .Ok(token_new(ns)?) } catch { e => .Err(e) }) } }
+
+@export("tcb_token_cancel")
+pub fn c_token_cancel(h: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live } { answer(mut out, try { .Ok(token_cancel(h)?) } catch { e => .Err(e) }) } }
+
+@export("tcb_close")
+pub fn c_close(h: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, Thread } { answer(mut out, try { .Ok(close_any(h)?) } catch { e => .Err(e) }) } }
+
+@export("tcb_client_new")
+pub fn c_client_new(json: [u8], mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live } { answer(mut out, try { .Ok(client_new(text_of(json)?)?) } catch { e => .Err(e) }) } }
+
+@export("tcb_server_new")
+pub fn c_server_new(json: [u8], mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live } { answer(mut out, try { .Ok(server_new(text_of(json)?)?) } catch { e => .Err(e) }) } }
+
+@export("tcb_client_dial")
+pub fn c_client_dial(h: u64, token: u64, port: u16, network: i32, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live, Thread } { answer(mut out, try { .Ok(client_dial(h, token, port, network)?) } catch { e => .Err(e) }) } }
+
+@export("tcb_server_start")
+pub fn c_server_start(h: u64, token: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, Thread } { answer(mut out, try { .Ok(server_start(h, token)?) } catch { e => .Err(e) }) } }
+
+@export("tcb_server_listen")
+pub fn c_server_listen(h: u64, token: u64, port: u16, network: i32, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live, Thread } { answer(mut out, try { .Ok(server_listen(h, token, port, network)?) } catch { e => .Err(e) }) } }
+
+@export("tcb_listener_accept")
+pub fn c_listener_accept(h: u64, token: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live } { answer(mut out, try { .Ok(listener_accept(h, token)?) } catch { e => .Err(e) }) } }
+
+@export("tcb_conn_read")
+pub fn c_conn_read(h: u64, token: u64, mut into: [u8], mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live } { answer(mut out, try { .Ok(conn_read(h, token, mut into)?) } catch { e => .Err(e) }) } }
+
+@export("tcb_conn_write")
+pub fn c_conn_write(h: u64, token: u64, data: [u8], mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live } { answer(mut out, try { .Ok(conn_write(h, token, data, mut out)?) } catch { e => .Err(e) }) } }
+
+@export("tcb_conn_close_write")
+pub fn c_conn_close_write(h: u64, token: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live } { answer(mut out, try { .Ok(conn_close_write(h, token)?) } catch { e => .Err(e) }) } }
+
+@export("tcb_conn_readable")
+pub fn c_conn_readable(h: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live } { answer(mut out, try { .Ok(conn_readable(h)?) } catch { e => .Err(e) }) } }
+
+@export("tcb_info")
+pub fn c_info(h: u64, token: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live } { answer(mut out, try { .Ok(info(h, token)?) } catch { e => .Err(e) }) } }
+
+@export("tcb_client_ping")
+pub fn c_client_ping(h: u64, token: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live, Thread } { answer(mut out, try { .Ok(client_ping(h, token)?) } catch { e => .Err(e) }) } }
+
+@export("tcb_client_disco_ping")
+pub fn c_client_disco_ping(h: u64, token: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live, Thread } { answer(mut out, try { .Ok(client_disco_ping(h, token)?) } catch { e => .Err(e) }) } }
+
+@export("tcb_server_allow_client")
+pub fn c_server_allow_client(h: u64, token: u64, key_text: [u8], mut out: [u64]) -> i32 { provide { std.sys.Clock.Live } { answer(mut out, try { .Ok(server_allow(h, token, text_of(key_text)?)?) } catch { e => .Err(e) }) } }
+
+@export("tcb_drain")
+pub fn c_drain(h: u64, token: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live } { answer(mut out, try { .Ok(drain(h, token)?) } catch { e => .Err(e) }) } }
+
+@export("tcb_address_parse")
+pub fn c_address_parse(address: [u8], mut out: [u64]) -> i32 { answer(mut out, try { .Ok(Got { text: address_text(text_of(address)?)? }) } catch { e => .Err(e) }) }
+
+@export("tcb_address_resolve")
+pub fn c_address_resolve(token: u64, address: [u8], mut out: [u64]) -> i32 { provide { std.sys.Clock.Live } { answer(mut out, try { .Ok(resolve(token, text_of(address)?)?) } catch { e => .Err(e) }) } }
+
+@export("tcb_key_generate")
+pub fn c_key_generate(mut out: [u64]) -> i32 { provide { std.sys.Random.Live } { answer(mut out, try { .Ok(key_generate()?) } catch { e => .Err(e) }) } }
+
+/// The body of a peer's thread, which is an export because only there may the machine's services be had. Not in the header.
+@export("tcb_work")
+pub fn work(h: u64) {
+    let .Some(v) = std.hot.try_box_into_inner<Handle>(h) else { return }
+    match move v {
+        .Peer { p, .. } => {
+            provide { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.Dns.Live, std.sys.TlsRoots.Live, std.sys.SystemEnv, std.sys.SystemFs } { serve(p) }
+            drop_peer(move p)
+        },
+        other => end(move other),
+    }
+}

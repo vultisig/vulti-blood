@@ -36,6 +36,17 @@ fn regions(json: [u8]) -> Vec<tcaddr.Region> fails { BadMap, std.json.Bad } {
     out
 }
 
+/// One region by itself, as `tailcat.Server.Region` has it in JSON.
+pub fn region_of(json: [u8]) -> tcaddr.Region fails { BadMap } {
+    try {
+        let c = std.json.Cursor.new(json)
+        let end = c
+        end.skip_value()?
+        if !end.at_end() { fail BadMap {} }
+        one(c)?
+    } catch { std.json.Bad { .. } => fail BadMap {}, e => fail e }
+}
+
 fn one(c: std.json.Cursor) -> tcaddr.Region fails { BadMap, std.json.Bad } {
     let r = tcaddr.Region { id: c.i64_or("RegionID", 0)?, code: c.str_or("RegionCode", "")?, name: c.str_or("RegionName", "")? }
     // tailcat's server refuses a region without a number.

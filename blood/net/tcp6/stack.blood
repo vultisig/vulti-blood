@@ -443,6 +443,18 @@ priv fn refusal(l: Limits, g: Segment) -> Vec<u8> {
     build(h, [], [], [])
 }
 
+/// Connections that are not over, released ones and those nobody accepted yet among them. With `sending`, only those that
+/// have still something to say or to hear about, not those that wait for the peer's end or for stragglers.
+pub fn Stack.count(s: Stack, sending: bool) -> u64 {
+    let n: u64 = 0
+    for i in 0..s.live.len() {
+        if !s.live[i] || s.conns[i].phase is .Dead { continue }
+        if sending && (s.conns[i].phase is .TimeWait || (s.conns[i].phase is .Synced && s.conns[i].fin_acked)) { continue }
+        n = n + 1
+    }
+    n
+}
+
 /// Bytes the buffers hold, used or not: for tests of the bounds.
 pub fn Stack.memory(s: Stack) -> u64 {
     let n: u64 = 0

@@ -124,6 +124,8 @@ fn two(mut h: Hub, theirs: [u8; 32]) -> (tailcat.Node, tailcat.Node) needs { std
         s.close()
         fail e
     } }
+    s.listen(tailcat.QR_PORT)
+    s.listen(tailcat.SYNC_PORT)
     let _ = enter(mut h, mut s)
     let _ = enter(mut h, mut c)
     (s, c)
@@ -271,6 +273,7 @@ test "strangers fill no more than the places there are, and keep nobody out who 
 fn heard(as_: [u8; 16], mine: [u8; 32]) -> bool needs { std.sys.Random } fails { std.Malformed, std.NotFound, tailcat.Error, wireguard.BadKey, std.os.Errno } {
     let h = hub(0)
     let s = tailcat.Node.server([0x11; 32], PSK, "relay.example", h.now)?
+    s.listen(tailcat.QR_PORT)
     defer s.close()
     let _ = enter(mut h, mut s)
     pump(mut h, 0, mut s)?
@@ -532,5 +535,104 @@ test "a client that was up is up again without calling, and until then only the 
         assert c.state() is .Rejoining && c.next() == .Some(h.now + 10_000)
         for _ in 0..5u64 { pump(mut h, 1, mut c)? }
         assert c.state() is .Up
+    }
+}
+
+test "a call given up can be made again, a port nobody listens to is refused, and a ping is answered" {
+    provide { std.sys.Random.Live } {
+        let h = hub(100)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        run(mut h, mut s, mut c, 10_500, mut echo)?
+        assert c.state() is .NoAnswer
+        h.loss = 0
+        c.call_again(h.now)
+        run(mut h, mut s, mut c, 100, mut echo)?
+        assert c.state() is .Up
+        let .Some(before) = c.answered_at() else { assert false; return }
+        c.ping(mut h.wires[1].up)
+        run(mut h, mut s, mut c, 50, mut echo)?
+        let .Some(after) = c.answered_at() else { assert false; return }
+        assert after > before
+        s.unlisten(tailcat.SYNC_PORT)
+        let .Some(x) = c.connect(tailcat.SYNC_PORT, h.now) else { assert false; return }
+        run(mut h, mut s, mut c, 100, mut echo)?
+        assert c.connection(x) is .Refused
+        let .Some(y) = c.connect(5000, h.now) else { assert false; return }
+        run(mut h, mut s, mut c, 100, mut echo)?
+        assert c.connection(y) is .Refused
+    }
+}
+
+test "a call made again before the first is over has 10 seconds of its own" {
+    provide { std.sys.Random.Live } {
+        let h = hub(100)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        run(mut h, mut s, mut c, 9_000, mut echo)?
+        assert c.state() is .Calling
+        c.call_again(h.now)
+        run(mut h, mut s, mut c, 9_000, mut echo)?
+        assert c.state() is .Calling
+        h.loss = 0
+        run(mut h, mut s, mut c, 1_000, mut echo)?
+        assert c.state() is .Up
+    }
+}
+
+test "a server that names its clients answers no other, until it is named too" {
+    provide { std.sys.Random.Live } {
+        let h = hub(0)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        s.allow([5u8; 32])
+        let echo: Vec<tcp6.Id> = []
+        run(mut h, mut s, mut c, 3_000, mut echo)?
+        assert c.state() is .Calling && s.peer_count() == 0
+        s.allow(c.public_key())
+        run(mut h, mut s, mut c, 1_500, mut echo)?
+        assert c.state() is .Up && s.peer_count() == 1 && c.answers() >= 1
+    }
+}
+
+test "the relay is lost after the server did not answer: joined again, it is called again" {
+    provide { std.sys.Random.Live } {
+        let h = hub(100)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        run(mut h, mut s, mut c, 10_500, mut echo)?
+        assert c.state() is .NoAnswer
+        c.lost(h.now)
+        assert c.state() is .Failed && c.rejoin_at().is_some()
+    }
+}
+
+test "a client is busy until its end is acknowledged, a server until all is over; both know their ends" {
+    provide { std.sys.Random.Live } {
+        let h = hub(0)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        run(mut h, mut s, mut c, 500, mut echo)?
+        let .Some(x) = c.connect(tailcat.QR_PORT, h.now) else { assert false; return }
+        run(mut h, mut s, mut c, 100, mut echo)?
+        assert c.busy() == 1 && s.busy() == 1 && echo.len() == 1
+        let .Some((near, far)) = c.ends(x) else { assert false; return }
+        assert near.0 == tailcat.inner_address(c.public_key()) && near.1 >= 49152 && far == (tailcat.inner_address(s.public_key()), tailcat.QR_PORT)
+        let .Some((b, a)) = s.ends(echo[0]) else { assert false; return }
+        assert a == near && b == far
+        c.release(x)
+        assert c.ends(x) is .None && c.busy() == 1
+        run(mut h, mut s, mut c, 100, mut echo)?
+        // The client's end waits for stragglers still.
+        assert c.busy() == 0 && s.busy() == 0
     }
 }

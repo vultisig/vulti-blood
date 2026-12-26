@@ -69,3 +69,18 @@ Test vaults only. The private branch never goes to `vultisig/vulti`.
 - `@scrub`'s arm64 code and the trap wipe have never run on a Mac, and
   the warning for a forgotten `@scrub` mark exists on Linux only: record
   what the residue and trap-wipe tests do there.
+
+## Update, 10:00 UTC: the Blood tailcat as a drop-in (main ddb30aa2)
+
+- `checks/net/libtailcat/build.sh FOLDER_OF_TAILCAT_H OUT` makes a static
+  library with all 24 functions of `tailcat.h`; the Swift does not change.
+  **Never run on a Mac.** Exact commands and what to look at first if it
+  fails: `reports/net/status.md`, "For the Mac session". `mac.sh` builds,
+  compares with Go's library and makes one small run through a public
+  relay (tc301a.ipn.dev; test keys). Deployment target 14.4.
+- Known differences from Go's library (`reports/net/libtailcat.md`), for
+  the parity table: no direct paths yet, so every session stays on the
+  relay; UDP fails; `disco_ping` never names a direct path, and a Go
+  client's ping to a Blood server gets no answer (the link itself works).
+- Size on Linux x86-64, added to a stripped program: Go 19.4 MB, Blood
+  2.0 MB. Measure the same on arm64 with the link map script.
