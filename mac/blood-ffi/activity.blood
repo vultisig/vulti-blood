@@ -485,7 +485,7 @@ fn place_of(u: mac.session.Unlocked, key: [u8]) -> Option<u64> {
 /// entries, and says where. For `reconcile` too, which is not here.
 pub fn remember(mut u: mac.session.Unlocked, v: vault.VaultPublic, all: [vault.entry.Entry]) -> u64 {
     let kept: Vec<vault.entry.Entry> = []
-    for e in all { if actlog.activity.is_record(e.id) { kept.push(e.clone()) } }
+    for e in all { if actlog.activity.is_record(e.id) { kept.push(e.twin()) } }
     let key = key_of(v)
     if place_of(u, key) is .Some(i) {
         mac.wire.wipe_all(mut u.activity[i].entries)

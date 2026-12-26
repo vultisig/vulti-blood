@@ -444,7 +444,7 @@ pub fn merge_shared(newest: vault.entry.Entry, others: [vault.entry.Entry]) -> O
     merged.sort()
     ours.sort()
     if merged == ours { return .None }
-    let e = newest.clone()
+    let e = newest.twin()
     std.text.zeroize(mut e.notes)
     e.notes = merged.json()
     e.created_at = created_at

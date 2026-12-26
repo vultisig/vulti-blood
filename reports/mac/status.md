@@ -90,7 +90,7 @@ Objects are `std.hot` handles (decision 22): Swift has a number. `mac/blood-ffi/
 
 **Open, for a cryptographer:** a trap while an object is lent leaves it in memory, unwiped, until the process ends. Each step 4 report says which calls lend what.
 
-**Waiting for `vulti-wip/short-texts-2` on main:** `step7/short-texts-mac.patch` (secret texts in blocks of their own here too). Both together: 7,109,670 cases, 0 wrong, nothing left in memory, the short password of 150 logins included.
+**Being proven again:** the ports with `twin()` and `own()` (`df054160`) and this library's own copies in blocks of their own. An earlier state of both passed whole (7,109,670 cases, 0 wrong, nothing left in memory); the ports changed after it. The run on what is here now is not through.
 
 ## The older ports
 All at `3f6bfc16` and pushed: totp, psl, health, usage, login_page, password_import, list_model, code_import, item, csv, merge, picture, picture_gallery, picture_key (`older/`), and each wipe of the Rust's is there or listed.

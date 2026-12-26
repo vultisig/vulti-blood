@@ -147,24 +147,24 @@ fn given(e: vault.entry.Entry, code: bool) -> vault.entry.Entry {
         // (Every kind that comes here has one.)
         let item = quick.shared_item(it)
         return vault.entry.Entry {
-            id: e.id.clone(), created_at: e.created_at, updated_at: e.updated_at, notes: if it.kind == "note" { e.notes.clone() } else { "" }, item,
+            id: e.id.clone(), created_at: e.created_at, updated_at: e.updated_at, notes: if it.kind == "note" { vault.text.own(e.notes) } else { "" }, item,
         }
     }
     if e.file is .Some(f) {
         return vault.entry.Entry {
             id: e.id.clone(), created_at: e.created_at, updated_at: e.updated_at,
             file: .Some(vault.entry.FileRef {
-                label: f.label.clone(), name: f.name.clone(), mime: f.mime.clone(), size: f.size, blob: f.blob.clone(), key: f.key.clone(), folder: "",
+                label: f.label.clone(), name: f.name.clone(), mime: f.mime.clone(), size: f.size, blob: f.blob.clone(), key: vault.text.own(f.key), folder: "",
             }),
         }
     }
     // The current password only: no login page, no earlier passwords, and of a
     // one-time code that there is one.
     vault.entry.Entry {
-        id: e.id.clone(), host: e.host.clone(), username: e.username.clone(), password: e.password.clone(), notes: e.notes.clone(), quick: e.quick,
+        id: e.id.clone(), host: e.host.clone(), username: e.username.clone(), password: vault.text.own(e.password), notes: vault.text.own(e.notes), quick: e.quick,
         created_at: e.created_at, updated_at: e.updated_at, totp: if code { .Some(owner_marker()) } else { .None }, passkey: e.passkey.clone(),
         edit_of: e.edit_of.clone(), second_factor: e.second_factor.clone(), keeps_password: e.keeps_password, changes: e.changes.clone(),
-        note_line: e.note_line.clone(), label: e.label.clone(), alt_hosts: e.alt_hosts.clone(), agent_change: e.agent_change,
+        note_line: vault.text.own(e.note_line), label: e.label.clone(), alt_hosts: e.alt_hosts.clone(), agent_change: e.agent_change,
     }
 }
 
@@ -483,7 +483,7 @@ fn health_by_id(all: [vault.entry.Entry], now: u64, ranges: std.BTreeMap<str, st
     for i in 0..all.len() {
         let e: view vault.entry.Entry = all[i]
         list.push(health.vault.Entry {
-            id: e.id.clone(), host: e.host.clone(), username: e.username.clone(), password: e.password.clone(), created_at: e.created_at,
+            id: e.id.clone(), host: e.host.clone(), username: e.username.clone(), password: vault.text.own(e.password), created_at: e.created_at,
             updated_at: e.updated_at, deleted: e.deleted, retired_at: e.retired_at, file: e.file.is_some(), totp: e.totp.is_some(),
             second_factor: e.second_factor.is_some(),
             replaced_at: if e.password_history.is_empty() { .None } else { .Some(e.password_history[0].replaced_at) },
@@ -786,7 +786,7 @@ fn grant_head(mut i: mac.wire.In, mut texts: Vec<str>) -> Option<(str, str, u64,
     let (id, member, until, purpose) = (i.text()?, i.text()?, i.u64()?, i.text()?)
     let n = i.count(40)?
     texts.reserve(10 * n)
-    for _ in 0..10 * n { texts.push(i.text()?) }
+    for _ in 0..10 * n { texts.push(i.secret()?) }
     .Some((id, member, until, purpose))
 }
 
