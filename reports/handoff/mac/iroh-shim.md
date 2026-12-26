@@ -6,7 +6,8 @@
 - **It is still on the app branch, unchanged:** same git tree as at 3f6bfc16 (`602d7c8f`). `Iroh.swift` is unchanged too. Only the link settings were taken out, so `canImport(CVultiNet)` was false.
 - **What is new:** a build script, an 18-line patch of link settings, and a check, all in `mac/iroh-shim/`. No Swift file changes.
 - **Checked on Linux:** 8 of 8 pairs of devices print the same through the C header as through the crate's Rust functions. 15 of 15 broken copies are caught.
-- **Not run:** anything on a Mac, any Swift, and the unchanged library through a real relay.
+- **Not run here:** anything on a Mac, any Swift, and the unchanged library through a real relay.
+- **Since then the Mac has run it:** `iroh-back.md`. It works over iroh alone, direct and by the public relay. Where the two reports differ, that one holds. `build.sh` and `same-names.sh` had a fault on macOS, now mended with the Mac's own fix (`iroh-back/shim-nm.diff`).
 
 ## The functions: 20, all of them used by `Iroh.swift`
 
@@ -44,7 +45,7 @@ $V/mac/iroh-shim/same-names.sh $A/bindings/ios/CVultiNet/macos/libvulti_net.a \
 5. **Probe scripts:** leave out `IrohStub.swift` and compile the real `Harness/IrohTest.swift`, with `CVultiNet/macos/Headers` as an include path and `-lvulti_net`.
 6. **One run of `VultiHarness --iroh`.** It uses iroh's public relays with new test keys, so run it once, not in a loop. It covers iroh alone, both together, and either one down.
 7. **Then in the app:** pair and sync two copies with different Bonjour types. Turn the switch off and on. Read the counts in Settings.
-8. **Measure:** main executable `strip -x` and the link map, as in attempt 3; `check/size.sh` with `LDLIBS="-framework Security -framework CoreFoundation -framework SystemConfiguration -framework Network -framework Foundation -lobjc"` (that list is a guess).
+8. **Measure:** main executable `strip -x` and the link map, as in attempt 3; `check/size.sh` with `LDLIBS="-framework Security -framework CoreFoundation -framework SystemConfiguration -framework Network -framework Foundation -lobjc"` (a guess here; it worked on the Mac).
 
 **To know before launching:**
 - iroh is **on by default**, so each launch contacts the public relays. Off: the switch, or `defaults write org.vulti.blood net.iroh.off -bool YES`, then relaunch.
@@ -84,12 +85,19 @@ $V/mac/iroh-shim/same-names.sh $A/bindings/ios/CVultiNet/macos/libvulti_net.a \
 | **Added to a stripped program, Rust's standard library included** | **9,352,272** |
 | That program, gzip | 3,854,640 |
 
-- **On the Mac, expect about 7.0 MB:** the link map had 6,994,527, and that already counted most of Rust's standard library (334,256) under iroh. Pieces that only the Rust core's copy supplied come on top. This is an estimate; the Mac build decides.
-- So the main executable would go from 17,162,616 to roughly 24 to 25 MB, against 44,261,656 at baseline.
+- **My estimate for the Mac was wrong.** I said about 7.0 MB, and a main executable of 24 to 25 MB. That was the link map's share alone, without Rust's symbol names and link tables. Measured there (`iroh-back.md`):
+
+| arm64, bytes | iroh adds | Main executable |
+|---|---:|---:|
+| `strip -x`, as all the tables use | **11,849,952** | 29,012,776 |
+| `strip`, as the project's archive setting does | 8,885,392 | 25,787,976 |
+| link map: iroh 6,597,496, Rust std 371,715 | 6,969,211 | |
+
+The whole app is 40,910,629 with `strip -x`, against 57,768,072 at baseline.
 
 ## Parity: 37 rows of `baseline-features.md` should come back
 
-None has been tried.
+None was tried here. The Mac has since tried ten of the 38 rows that name iroh (these and 213): `iroh-back.md`.
 
 | Rows | What returns |
 |---|---|
@@ -102,6 +110,6 @@ Row 213 (Settings) then has all its sections. Tailcat and iroh race again on eve
 
 ## Left
 
-- Everything on a Mac, above.
-- An option in `drop-in.sh` to leave iroh linked would make the patch unnecessary. Not done: the file is the Mac session's.
+- What `iroh-back.md` lists as not done.
+- An option in `drop-in.sh` to leave iroh linked would make the patch unnecessary: `iroh-back/drop-in-keep-iroh.diff`, not applied by me.
 - `vulti-wip/harden-iroh-split` (a crash in Swift on a 1 to 2 byte address) is not on the app branch. That code runs with or without iroh.
