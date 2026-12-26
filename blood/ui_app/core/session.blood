@@ -271,7 +271,8 @@ pub fn decoy_record(blob: [u8], now: u64) -> vault.entry.Entry fails { app.call.
 }
 
 /// The decoy vault made to hold what it may show (`DecoyOps.keep`): it is written
-/// whenever something changed. Its activity record is not kept yet.
+/// whenever something changed, its activity too: as many records as here, of the same size, with what it may
+/// show; and what happened in it comes here.
 pub fn Open.keep_decoy(mut o: Open, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     if o.stored.decoy || o.stored.decoy_slot == 0 { return }
     let .Some(state) = o.contents.decoy else { return }
@@ -297,7 +298,12 @@ pub fn Open.keep_decoy(mut o: Open, now: u64) needs { app.device.Disk, key_share
         x.wipe()
     }
     let m = app.call.checked(65536, |mut out| mac.reconcile.vb_mac_unlocked_vault_mirror(session, v, d.log, b, now, mut out))?
-    if m.len() > 1 && m.byte(1) == 1 { d.save()? }
+    let changed = m.len() > 1 && m.byte(1) == 1
+    let a = app.call.checked(256, |mut out| mac.activity.vb_mac_unlocked_vault_keep_decoy_activity(o.unlocked, o.stored.vault, o.stored.log, v, d.log, o.stored.device.to_u64(), b, now, mut out))?
+    if changed || (a.len() > 1 && a.byte(1) == 1) { d.save()? }
+    // The box learns the decoy's key and logins, so that the decoy sees the locked lookups it may see.
+    if o.stored.is_main()? { app.lockbox.show_decoy(o.unlocked, v, b) }
+    if a.len() > 2 && a.byte(2) == 1 { o.reconcile(now)? }
 }
 
 /// The record of when an entry was opened here (`noteUsed`).

@@ -138,3 +138,15 @@ fn add_site(mut o: app.session.Open, e: app.session.Event, now: u64) -> bool nee
     }
     any
 }
+
+/// `setActivityDecoy` (VaultOps.swift 60): which lookups the decoy may see, told to the box; written only when that
+/// changed. Without a box nothing: it is told at the first save after there is one.
+pub fn show_decoy(unlocked: u64, decoy: u64, wanted: [u8]) needs { app.device.Disk, key_shares.Vc } {
+    if app.device.Disk.read(BOX).is_none() { return }
+    try {
+        let h = load()?
+        defer app.call.end(h)
+        let r = app.call.checked(256, |mut out| mac.activity.vb_mac_unlocked_vault_set_activity_decoy(unlocked, h, decoy, wanted, mut out))?
+        if r.len() > 1 && r.byte(1) == 1 { store(h)? }
+    } catch { _ => () }
+}

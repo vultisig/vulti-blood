@@ -848,6 +848,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
                 if !app.typed.holds(clip, t) { s.unfit = key; return }
                 c.copy_secret(clip, SECRET_FOR)
             }
+            if id.is_empty() { app.items.copied_found(mut s) }
             s.copied = "$id/$key"
             s.copies += 1
             c.after(std.time.Duration { ns: COPIED_FOR * 1000000000 }, .CopiedOver { n: s.copies })

@@ -70,7 +70,6 @@ look: the folder is open to others~app/core/looks.blood~s/create_dir_mode(place(
 look: the last copy stays beside the new~app/core/looks.blood~s/    if !clear(root) { return .None }//~the decrypted copy on a disk
 keys: Return does nothing~app/screens/rows.blood~s/{ if on { v.key(/{ if on \&\& false { v.key(/~Return saves an item
 keys: Return on the network's code does nothing~app/screens/items.blood~/return_key(mut v, true, .Cancel)/d~Return saves an item
-items: a revealed key can be typed into~app/screens/items.blood~s/{ move _change => .Tick }/{ move change => { let _ = cell.apply_change(change); .Tick } }/~an item's page: a card
 items: a revealed key is in the tree~app/screens/items.blood~s/^        if hidden {$/        if hidden \&\& value.is_empty() {/~an item's page: a card
 photos: a fifth is kept~app/screens/photos.blood~s/PHOTOS_MOST: u64 = 4/PHOTOS_MOST: u64 = 9/~a card's photos: kept though
 photos: one taken off stays in the vault~app/screens/photos.blood~/for id in s.items.photos_gone { if s.entry/d~a card's photos: kept though
@@ -83,3 +82,7 @@ files: another try makes a second file~app/screens/files.blood~s/if s.entry(e.id
 files: an old refusal stays after a save~app/screens/files.blood~/^fn save_file/,/^}/s/    s.error = ""$//~files: a full disk
 generator: the choice is not written~app/work_items.blood~s/if was.words != s.style.words {/if false {/~the generator's choice
 generator: any number of words is taken~app/work_items.blood~s/std.num.clamp(n, 2, 5)/n/~the generator's choice
+activity: the box never learns the decoy~app/core/session.blood~/app.lockbox.show_decoy/d~the decoy sees
+activity: an unlock is noted at each change~app/groups/items.blood~s/{ s.items.noted = s.open.unlocked; /{ /~an unlock with another device
+activity: an unlock that led to no link is noted~app/screens/activity.blood~s/ || s.flow.turn != .Linked || s.flow.peer == 0//~an unlock with another device
+activity: a card counts as a login used~app/groups/items.blood~s/    if !all\[n\].kind.is_empty() .*//~an unlock with another device

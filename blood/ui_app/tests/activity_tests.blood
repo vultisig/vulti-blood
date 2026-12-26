@@ -1,0 +1,80 @@
+/// Group B's part of the activity: what the decoy may see of it, with whom an unlock was, and a login that was copied
+/// while the vault was locked. The box itself: d_fill_tests.
+namespace app.activity_tests
+
+const T0: u64 = 1766700000
+
+fn found(site: str, user: str, pass: str) -> app.quick.Found { app.quick.Found { site: site.clone(), username: user.clone(), password: pass.clone() } }
+fn kinds(o: app.session.Open) -> str { let all: Vec<str> = []; for e in o.contents.activity { all.push("${e.kind}:${e.site}") }; std.text.join(all, ",") }
+
+test "the decoy sees the lookups of logins it shows, and no other; the open vault sees all" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let o = app.keep_tests.open("blood test one")?
+        let i = app.keep_tests.host_at(o, "amber.example")
+        let e = o.contents.entries[i].clone()
+        let (blob, made_at) = if o.contents.decoy is .Some(d) { (d.vault.clone(), d.created_at) } else { assert false; return }
+        // Amber is shown in the decoy, as "Show in decoy" writes it.
+        let b = std.bytes.Bytes.new()
+        mac.wire.put_bytes(mut b, blob)
+        b.push_u32_le(1)
+        mac.wire.put_text(mut b, e.id)
+        b.push_u64_le(made_at)
+        b.push_u64_le(T0 + 20)
+        b.push_byte(0)
+        b.push_u32_le(0)
+        let r = app.call.checked(16384, |mut out| mac.activity.vb_mac_decoy_entry(b, mut out))?
+        let x = mac.wire.In.new(r.view_of()[1..])
+        let rec = x.entry() ?? { assert false; return }
+        app.lockbox.ensure()
+        o.save(rec, T0 + 20)?
+        let v = app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(blob, mut out))?
+        let session = app.call.made(|mut out| mac.activity.vb_mac_unlocked_vault_open_decoy(o.unlocked, v, mut out))?
+        app.fill.note("get", "amber.example", [found("amber.example", "ada@mail.example", app.keep_tests.SECRET)], T0 + 50)
+        app.fill.note("get", "copper.example", [found("copper.example", "bob", "other pass 99")], T0 + 60)
+        let seen = app.lockbox.read(session, 1) ?? { assert false; return }
+        let t = std.text.from_utf8_lossy(seen)
+        assert t.contains("amber.example") && !t.contains("copper.example")
+        assert app.lockbox.take(mut o, T0 + 100) && kinds(o) == "get:copper.example,get:amber.example"
+        app.call.end(session)
+        app.call.end(v)
+        o.end()
+    }
+}
+
+test "an unlock with another device is noted with its name, once; one by a key alone is not; a copy of what Get found is" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        assert w.s.items.noted == w.s.open.unlocked && w.s.open.contents.activity.is_empty()
+        // Another device is known, but the link never came to stand.
+        w.s.flow.peer = 7
+        app.note_unlock(mut w.s)
+        assert w.s.open.contents.activity.is_empty()
+        w.s.items.noted = 0
+        w.s.flow.turn = .Linked
+        w.s.flow.peer = 7
+        w.s.fill()
+        w.s.fill()
+        let n: u64 = 0
+        for t in w.s.todo { if t is .Items { work: .NoteUnlock } { n += 1 } }
+        assert n == 1
+        let todo = move std.mem.replace(mut w.s.todo, [])
+        app.note_unlock(mut w.s)
+        assert w.s.open.contents.activity.len() == 1 && w.s.open.contents.activity[0].kind == "unlock" && w.s.open.contents.activity[0].name == w.s.device_name(w.s.open.stored, 7)
+        w.s.flow.turn = .None
+        w.s.flow.peer = 0
+        // Copied while locked: by site and username; of a card nothing.
+        w.s.todo = []
+        w.s.got = .Some([found("same1.example", "ada", app.items_tests.SHARED)])
+        app.items.copied_found(mut w.s)
+        assert w.s.todo.len() == 1 && (w.s.todo[0] is .Items { work: .Used { .. } })
+        w.s.todo = []
+        w.s.got = .Some([app.quick.Found { site: "a card", username: "", password: "", kind: "card" }])
+        app.items.copied_found(mut w.s)
+        assert w.s.todo.is_empty()
+        w.s.close()
+    }
+}

@@ -28,6 +28,12 @@ fn App.event_line(s: App, e: app.session.Event) -> str {
     if e.in_decoy { s.words.with("In the decoy vault: {0}", [line]) } else { line }
 }
 
+/// An unlock with another device is in the activity with its name (UnlockedDevice.swift 134-138); one by a key alone is not.
+fn note_unlock(mut s: App) needs { app.device.Disk, key_shares.Vc } {
+    if !s.open.there() || s.flow.turn != .Linked || s.flow.peer == 0 { return }
+    if app.shares.note(mut s.open, [app.shares.Done { kind: "unlock", name: s.device_name(s.open.stored, s.flow.peer) }], s.now) { s.fill() }
+}
+
 /// The name of a device of this vault.
 fn App.device_by_id(s: App, id: u8) -> str {
     for d in s.open.contents.devices { if d.id == id { return d.name.clone() } }

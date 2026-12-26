@@ -24,9 +24,9 @@
 
 | | |
 |---|---|
-| Our tests | 59 of 59: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 16, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5 |
+| Our tests | 61 of 61: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 16, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5, `tests/activity_tests.blood` 2 |
 | All fast tests of the app | all, by `push.sh`, on what was pushed |
-| Broken copies, `tests/items_broken.sh` | 84 of 84 caught: 73 on toolkit `99d90ee5`, the 11 of the generator, the photos and of a refused save on `feb62262`. One more was dropped: a sheet too wide for the window, which the shared sheet now prevents by itself |
+| Broken copies, `tests/items_broken.sh` | 87 of 87 caught: 72 on toolkit `99d90ee5`, 4 of the activity on `76892265`, the 11 of the generator, the photos and of a refused save on `feb62262`. One more was dropped: a sheet too wide for the window, which the shared sheet now prevents by itself |
 | `words.py` | none of ours is in no table |
 
 Three broken copies of the items were missed at first; the tests now look for what they break.
@@ -47,8 +47,7 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 | 97 | 821-831 | built; the question says what goes |
 | 98 | `photosRow` 442-474, the page 745-759, `ScanPhotos` and `saveItem` in ItemScan.swift 113-175 | **in part:** the scanned photo is kept, four at most, made plain, sealed in "Scans", taken off, and deleted with its item. Not yet: the pictures themselves (a tile shows the sign the Swift shows until a photo is read) and the gallery; a tile opens the photo's page |
 
-- **A key of several lines is in the toolkit's secret store**, up to 1 MiB: edited in its secret editor, copied by its guarded copy (session A, 4f7bd595), and shown on its page out of the store, in an editor whose
-  changes are dropped. It is not in the tree nor in any text of ours that is not wiped. Two differences: a revealed key is not read out by a screen reader (the Swift's is), and that the clipboard is cleared is proven by the toolkit's own tests, not on a Mac here.
+- **A key of several lines is in the toolkit's secret store**, up to 1 MiB: edited in its secret editor, copied by its guarded copy (session A, 4f7bd595), and shown on its page out of the store (`secret_lines`). It is not in the tree nor in any text of ours that is not wiped. Revealed, a screen reader reads it out, as in the Swift. That the clipboard is cleared is proven by the toolkit's own tests, not on a Mac here.
 - **Three things differ from the version before:** a stored private key is hidden in the form until asked for (it was shown at once); a date that is no day cannot be saved, unless it was stored so; a name that an older version gave a card goes at the next save, as in the Swift.
 - One small difference from the Swift: it hides a new key as soon as the first letter is typed. Here only a key that was there when the form opened is hidden.
 - "Show in decoy", "Shared" and the last use are not on the page yet: groups C and D have those models.
@@ -117,8 +116,10 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 ## Activity (212), VaultViews.swift 2033-2053
 
 - The page shows the last 100 events, the core's lines and a member's asks (LoginAsks.swift 644-656), each with its device and time.
-- **In part:** what is done in this app is not written into the activity yet, nor what was done while locked (`ActivityBox`). Times are in UTC until the system's time zone is joined.
-- It opens by `.Items { msg: .Page { page: .Activity } }`. Its row belongs in Settings (group D).
+- **What is done while locked** is group D's (`core/lockbox.blood`): the box, always of one size and sealed to the vault, and what an unlock takes out of it. Added here: a copy of what Get found, which goes to Recent; an unlock with another
+  device, with its name; and the decoy's part. The decoy has as many records as the vault and sees only the lookups of logins it shows (VaultOps.swift 40-75). A save takes 1 ms longer for it (12 against 11, 300 logins).
+- **In part:** not written yet, for want of their screens or in other groups: a locked add or edit, a code given while locked, a device added, "Decoy now shows N logins"; `app.lockbox.record` and `app.shares.note` are there for them.
+  The locked home does not yet put a login first that was copied since the lock. Times are in UTC until the system's time zone is joined.
 
 ## Passwords (72-74), VaultViews.swift 1240-1500
 

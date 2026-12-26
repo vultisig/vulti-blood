@@ -110,6 +110,10 @@ pub enum Do {
     OpenSite { id: str }
     SaveFile { id: str }
     LookAtFile
+    /// A login that Get found while locked was copied: for Recent, at the next unlock.
+    Used { site: str, username: str }
+    /// With whom this unlock was, for the activity.
+    NoteUnlock
 }
 
 /// What the explorer shows, as the core said it when something last changed.
@@ -177,6 +181,8 @@ pub struct State {
     look_left: bool = true
     /// The generator's choice as it is kept on this Mac, once read.
     style_read: bool = false
+    /// The session whose unlock has been noted.
+    noted: u64 = 0
     style: genpass.PasswordStyle = genpass.PasswordStyle {}
     /// Its question (`App.unask`).
     look_ask: u64 = 0
@@ -235,6 +241,8 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         }
         .SaveFile { id } => app.file_edited(mut s, id)?,
         .LookAtFile => app.look_at_file(mut s),
+        .Used { site, username } => { let _ = app.lockbox.record(app.lockbox.USED, site, username, [], s.now) }
+        .NoteUnlock => app.note_unlock(mut s),
     }
 }
 
@@ -330,8 +338,17 @@ pub fn drop_answer(move a: Answer) {
 /// The vault was opened, or its entries changed.
 pub fn filled(mut s: app.App) {
     app.lay_out_files(mut s)
+    if s.open.there() && s.items.noted != s.open.unlocked { s.items.noted = s.open.unlocked; if s.flow.peer != 0 { s.todo.push(.Items { work: .NoteUnlock }) } }
     app.ask_report(mut s)
     if s.file_page().is_some() { s.todo.push(.Items { work: .LookAtFile }) }
+}
+
+/// A copy of what Get found while locked (`QuickTier.used`): noted for the vault, by its site and username.
+pub fn copied_found(mut s: app.App) {
+    let .Some(n) = s.found() else { return }
+    let .Some(all) = s.got else { return }
+    if !all[n].kind.is_empty() || all[n].file.is_some() { return }
+    s.todo.push(.Items { work: .Used { site: all[n].site.clone(), username: all[n].username.clone() } })
 }
 
 /// A sheet closed, by Cancel or done: what was typed in ours goes.
