@@ -130,6 +130,12 @@ fn lower(s: str) -> str {
 
 pub fn zero(k: [u8; 32]) -> bool { std.crypto.ct_eq_fixed(k, [0u8; 32]) }
 
+/// An address outside: `192.0.2.7:41641` or `[2001:db8::7]:41641`.
+pub fn outside_text(e: disco.End) -> str {
+    let b = e.ip
+    if std.bytes.eq(b[0..12], [0u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff]) { "${b[12]}.${b[13]}.${b[14]}.${b[15]}:${e.port}" } else { end_text((b, e.port)) }
+}
+
 /// `[fd7a:...]:47823`.
 pub fn end_text(e: ([u8; 16], u16)) -> str { "[${std.sys.format_ipv6(e.0)}]:${e.1}" }
 

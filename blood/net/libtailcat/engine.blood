@@ -124,7 +124,7 @@ fn look(mut s: State, ask: Ask, data: [u8], now: u64) -> Option<Answer> needs { 
         .Up => match s.node[0].state() {
             .Up => .Some(Answer {}),
             .NoAnswer => no(timed_out()),
-            _ => .None,
+            _ => if s.node[0].usable() { .Some(Answer {}) } else { .None },
         },
         .Dial(port) => match s.node[0].connect(port, now) {
             .Some(id) => .Some(Answer { n: put_item(mut s, port, .Some(id)) }),
@@ -423,12 +423,14 @@ pub fn serve(p: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, std
         (s.area.clone(), s.closed)
     })
     if shut || area.nodes.len() == 0 { return }
+    let air = Air { fd: open_air(mut poller), left: [], port: 0, looked: 0, ends: [], servers: [] }
+    defer close_air(move air, mut poller)
     let k: u64 = 0
     while !is_closed(p) {
         let node = area.nodes[k % area.nodes.len()].clone()
         let up = false
         try {
-            let l = dial(p, mut poller, node)?
+            let l = dial(p, mut poller, node, mut air)?
             defer drop(move l, mut poller)
             // To a relay on another port than HTTPS's, the name has it.
             let name = if node.derp_port == 0 || node.derp_port == 443 { node.host.clone() } else { "${node.host}:${node.derp_port}" }
@@ -438,7 +440,9 @@ pub fn serve(p: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, std
                 s.node[0].lost(now)
                 let _ = try s.node[0].rejoin(name, now, mut s.tx)
             })
-            up = pass(p, mut poller, mut l)?
+            air.servers = stun_servers(node)
+            air.looked = 0
+            up = pass(p, mut poller, mut l, mut air)?
         } catch { _ => {} }
         if is_closed(p) { break }
         // Another relay of the region, if this one never let us in.
@@ -449,19 +453,164 @@ pub fn serve(p: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, std
             wake(mut s.flags)
             s.node[0].rejoin_at()
         })
-        nap(p, mut poller, at ?? now + 1000)
+        nap(p, mut poller, at ?? now + 1000, mut air)
     }
 }
 
 fn is_closed(p: std.sync.Shared<std.sync.Mutex<State>>) -> bool { p.with_mutex({ mut s => s.closed }) }
 
-fn nap(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, until: u64) needs { std.sys.Poll, std.sys.Clock } {
+fn nap(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, until: u64, mut air: Air) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
     while !is_closed(p) {
+        let next = without_relay(p, mut poller, mut air)
         let now = millis()
         if now >= until { return }
         let events: Vec<std.sys.PollEvent> = []
-        if try { std.sys.Poll.wait(mut poller, mut events, .Some((until - now) * 1_000_000))?; false } catch { _ => true } { return }
+        if try { std.sys.Poll.wait(mut poller, mut events, .Some((if next < now { 0 } else if next < until { next - now } else { until - now }) * 1_000_000))?; false } catch { _ => true } { return }
     }
+}
+
+/// While there is no relay: what the direct paths have to do. When next.
+fn without_relay(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut air: Air) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+    let now = millis()
+    let wall = std.sys.Clock.wall()
+    let _ = look_at_network(p, mut air, now)
+    let heard = hear_air(air, mut std.bytes.Bytes.new())
+    let next = p.with_mutex({ mut s =>
+        if s.closed { return now }
+        for d in heard { s.node[0].datagram(d.to, d.data, now, wall, mut s.tx) }
+        s.node[0].poll(now, wall, mut s.tx)
+        if air.left.len() == 0 { air.left = s.node[0].outgoing() }
+        wake(mut s.flags)
+        s.node[0].next() ?? now + 1000
+    })
+    let _ = flush_air(p, mut poller, mut air)
+    next
+}
+
+/// The socket for direct paths, if there is one.
+linear struct Air {
+    fd: Option<std.os.Fd>,
+    /// What the network did not take yet.
+    left: Vec<tailcat.Datagram>,
+    port: u16,
+    /// When this machine's addresses were last looked at, and what they were.
+    looked: u64,
+    ends: Vec<disco.End>,
+    servers: Vec<disco.End>,
+}
+
+/// How often to look whether the network is another one. Go hears it from the system, which upstream's std does not offer.
+const LOOK_EVERY: u64 = 5_000
+
+fn open_air(mut poller: std.sys.Poller) -> Option<std.os.Fd> needs { std.sys.Net, std.sys.Poll, std.sys.Env } {
+    // Tailscale's own name for it: everything through the relay.
+    if std.sys.Env.var("TS_DEBUG_NEVER_DIRECT_UDP") is .Some(v) { if v == "1" || v == "true" { return .None } }
+    let fd = std.sys.bind_udp(std.sys.SocketAddr.unspecified(0)) catch { _ => return .None }
+    let ok = try {
+        std.sys.Net.set_nonblocking(fd, true)?
+        std.sys.Poll.register_fd(mut poller, fd.borrow(), std.sys.Token { raw: 3 }, std.sys.Interest.of(.Readable))?
+        true
+    } catch { _ => false }
+    if ok { return .Some(fd) }
+    std.sys.Net.close_quiet(move fd)
+    .None
+}
+
+fn close_air(move a: Air, mut poller: std.sys.Poller) needs { std.sys.Net, std.sys.Poll } {
+    let Air { fd, .. } = move a
+    match move fd {
+        .Some(f) => {
+            let _ = try std.sys.Poll.deregister_fd(mut poller, f.borrow())
+            std.sys.Net.close_quiet(move f)
+        },
+        .None => {},
+    }
+}
+
+/// Who answers STUN: the relay, by IPv4, unless its map says that it does not.
+fn stun_servers(n: tcaddr.Node) -> Vec<disco.End> needs { std.sys.Dns } {
+    let out: Vec<disco.End> = []
+    if n.stun_port < 0 || n.stun_port > 65535 { return out }
+    let port = if n.stun_port == 0 { 3478u16 } else { n.stun_port.to_u16() }
+    for a in places(n) { if a is .V4 { ip, .. } { out.push(end_of(ip, port)) } }
+    out
+}
+
+fn end_of(ip: std.sys.Ipv4Addr, port: u16) -> disco.End {
+    let o = ip.octets()
+    disco.v4(o[0], o[1], o[2], o[3], port)
+}
+
+/// This machine's own addresses with the socket's port: loopback only if there is no other, as in Go. IPv4 alone: upstream's std
+/// does not tell the others.
+fn own_ends(port: u16) -> Vec<disco.End> needs { std.sys.Net } {
+    let all = std.sys.Net.local_addrs() catch { _ => return [] }
+    let out: Vec<disco.End> = []
+    let loop_: Vec<disco.End> = []
+    for a in all { if a.octets()[0] == 127 { loop_.push(end_of(a, port)) } else { out.push(end_of(a, port)) } }
+    if out.len() > 0 { out } else { loop_ }
+}
+
+/// Tells the node where this machine is, first and whenever that changes. True if it changed: then the connection to the relay is
+/// of the old network, and nobody else would say so for minutes.
+fn look_at_network(p: std.sync.Shared<std.sync.Mutex<State>>, mut a: Air, now: u64) -> bool needs { std.sys.Net, std.sys.Random } {
+    if a.looked > 0 && now < a.looked + LOOK_EVERY { return false }
+    let first = a.looked == 0
+    a.looked = now
+    if a.port == 0 { if a.fd is .Some(f) { a.port = std.sys.Net.local_port(f) catch { _ => 0 } } }
+    let ends = own_ends(a.port)
+    let changed = ends != a.ends && a.ends.len() > 0
+    if ends == a.ends && !first { return false }
+    a.ends = ends.clone()
+    let servers = a.servers.clone()
+    if a.port > 0 { p.with_mutex({ mut s => if !s.closed { s.node[0].local(ends, servers, now, mut s.tx) } }) }
+    changed
+}
+
+/// Sends what the network takes. The addresses the system would not send to.
+fn send_air(mut a: Air) -> Vec<disco.End> needs { std.sys.Net } {
+    let bad: Vec<disco.End> = []
+    let sent: u64 = 0
+    if a.fd is .Some(f) {
+        for d in a.left {
+            let to = std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_octets([d.to.ip[12], d.to.ip[13], d.to.ip[14], d.to.ip[15]]), d.to.port)
+            let full = false
+            let _ = std.sys.Net.send_to(f, to, d.data) catch { std.sys.IoError { kind, .. } => {
+                if kind is .WouldBlock { full = true } else if !bad.contains(d.to) { bad.push(d.to) }
+                0u64
+            } }
+            if full { break }
+            sent = sent + 1
+        }
+    }
+    if sent == a.left.len() { a.left = [] } else if sent > 0 { a.left = a.left[sent..].to_vec() }
+    bad
+}
+
+/// Sends what there is, and asks to be woken for more of either kind. False if the system does not do that.
+fn flush_air(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut a: Air) -> bool needs { std.sys.Net, std.sys.Poll } {
+    let bad = send_air(mut a)
+    if bad.len() > 0 { p.with_mutex({ mut s => if !s.closed { for e in bad { s.node[0].no_way(e) } } }) }
+    let .Some(f) = a.fd else { return true }
+    let wants = if a.left.len() > 0 { std.sys.Interest.of(.Readable).with(.Writable) } else { std.sys.Interest.of(.Readable) }
+    try { std.sys.Poll.modify_fd(mut poller, f.borrow(), std.sys.Token { raw: 3 }, wants)?; true } catch { _ => false }
+}
+
+/// What came by UDP.
+fn hear_air(a: Air, mut buf: std.bytes.Bytes) -> Vec<tailcat.Datagram> needs { std.sys.Net } {
+    let got: Vec<tailcat.Datagram> = []
+    if a.fd is .Some(f) {
+        for _ in 0..128u64 {
+            buf.clear()
+            let i = std.sys.Net.recv_from(f, mut buf, 65535) catch { std.sys.IoError { kind, .. } => {
+                if kind is .WouldBlock { break }
+                // Linux and macOS tell here that an earlier datagram did not arrive.
+                continue
+            } }
+            if i.addr is .V4 { ip, port } { got.push(tailcat.Datagram { to: end_of(ip, port), data: buf.view_of().to_vec() }) }
+        }
+    }
+    got
 }
 
 /// The connection to a relay, TLS on it.
@@ -499,7 +648,7 @@ fn places(n: tcaddr.Node) -> Vec<std.sys.SocketAddr> needs { std.sys.Dns } {
     try { std.sys.SocketAddr.from_dns(texts, port)? } catch { std.Malformed { .. } => [] }
 }
 
-fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n: tcaddr.Node) -> Line
+fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n: tcaddr.Node, mut air: Air) -> Line
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Env, std.sys.Fs } fails { Lost } {
     if n.derp_port < 0 || n.derp_port > 65535 { fail Lost {} }
     let seed: [u8; 32] = [0; 32]
@@ -514,7 +663,7 @@ fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n
     let wire = std.bytes.Bytes.new()
     for a in places(n) {
         if is_closed(p) { break }
-        if connected(p, mut poller, a) is .Some(fd) {
+        if connected(p, mut poller, a, mut air) is .Some(fd) {
             let _ = try c.start(mut wire)
             return Line { fd, cover: c, wire }
         }
@@ -523,7 +672,7 @@ fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n
     fail Lost {}
 }
 
-fn connected(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, a: std.sys.SocketAddr) -> Option<std.os.Fd> needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
+fn connected(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, a: std.sys.SocketAddr, mut air: Air) -> Option<std.os.Fd> needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
     let started = std.sys.Net.connect_start(a) catch { _ => return .None }
     let (fd, wait) = match move started { .Connected { fd } => (fd, false), .InProgress { fd } => (fd, true) }
     let until = millis() + DIAL_MS
@@ -531,8 +680,9 @@ fn connected(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poll
         std.sys.Poll.register_fd(mut poller, fd.borrow(), std.sys.Token { raw: 1 }, if wait { std.sys.Interest.of(.Writable) } else { std.sys.Interest.of(.Readable) })?
         let done = !wait
         while !done && !is_closed(p) && millis() < until {
+            let next = std.num.min(without_relay(p, mut poller, mut air), until)
             let events: Vec<std.sys.PollEvent> = []
-            let _ = std.sys.Poll.wait(mut poller, mut events, .Some((until - std.num.min(millis(), until)) * 1_000_000))?
+            let _ = std.sys.Poll.wait(mut poller, mut events, .Some((next - std.num.min(millis(), next)) * 1_000_000))?
             for e in events { if e.token.raw == 1 { done = true } }
         }
         if done && wait { std.sys.Net.connect_finish(fd)? }
@@ -545,13 +695,17 @@ fn connected(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poll
 }
 
 /// Carries on until the connection breaks or the peer is closed. Whether the relay ever let us in.
-fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut l: Line) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Lost } {
+fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut l: Line, mut air: Air) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Lost } {
     let rx = std.bytes.Bytes.with_capacity(PIECE)
     let plain = std.bytes.Bytes.new()
     let tx = std.bytes.Bytes.new()
     let up = false
+    let buf = std.bytes.Bytes.with_capacity(65_535)
     while true {
         let now = millis()
+        // Joined again at once, on the new network.
+        if look_at_network(p, mut air, now) { return true }
+        let heard = hear_air(air, mut buf)
         let wall = std.sys.Clock.wall()
         let ready = l.cover.ready()
         // The node looks at how much waits to know when to hold back, so it is taken only as it can go out.
@@ -560,6 +714,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
             if s.closed {
                 // What was written goes out if the network takes it at once.
                 s.node[0].poll(now, wall, mut s.tx)
+                air.left = s.node[0].outgoing()
                 if ready { while s.tx.len() > 0 && l.wire.len() < 4 * PIECE {
                     let k = std.num.min(s.tx.len(), PIECE)
                     let _ = try l.cover.send(s.tx.view_of()[..k], mut l.wire)
@@ -567,7 +722,9 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
                 } }
                 (Option<u64>.None, true)
             } else {
+                for d in heard { s.node[0].datagram(d.to, d.data, now, wall, mut s.tx) }
                 if plain.len() > 0 { s.node[0].receive(plain, now, wall, mut s.tx) } else { s.node[0].poll(now, wall, mut s.tx) }
+                if air.left.len() == 0 { air.left = s.node[0].outgoing() }
                 if take { std.mem.swap(mut tx, mut s.tx) }
                 wake(mut s.flags)
                 let st = s.node[0].state()
@@ -576,6 +733,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
             }
         })
         plain.clear()
+        if !flush_air(p, mut poller, mut air) { fail Lost {} }
         if stop {
             if l.wire.len() > 0 { let _ = try std.sys.Net.send_from(l.fd, l.wire, 0) }
             return up
@@ -599,7 +757,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
         let interest = if full { std.sys.Interest.of(.Readable).with(.Writable) } else { std.sys.Interest.of(.Readable) }
         std.sys.Poll.modify_fd(mut poller, l.fd.borrow(), std.sys.Token { raw: 1 }, interest) catch { _ => fail Lost {} }
         let at = millis()
-        let until = next ?? at + 1000
+        let until = std.num.min(next ?? at + 1000, air.looked + LOOK_EVERY)
         let events: Vec<std.sys.PollEvent> = []
         let _ = std.sys.Poll.wait(mut poller, mut events, .Some(if more || until <= at { 0 } else { (until - at) * 1_000_000 })) catch { _ => fail Lost {} }
         for _ in 0..16u64 {

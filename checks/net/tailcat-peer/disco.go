@@ -7,6 +7,7 @@ import (
 
 	"go4.org/mem"
 	"tailscale.com/disco"
+	"tailscale.com/net/stun"
 	"tailscale.com/types/key"
 )
 
@@ -45,4 +46,5 @@ func discoVectors() {
 		p = append(p, from.Shared(to).Seal(m.m.AppendMarshal(nil))...)
 		fmt.Printf("%s\t%s\n", m.name, hex.EncodeToString(p))
 	}
+	fmt.Printf("stun request\t%x\nstun answer 4\t%x\nstun answer 6\t%x\n", stun.Request(tx), stun.Response(tx, v4), stun.Response(tx, v6))
 }

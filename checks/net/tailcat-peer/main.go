@@ -42,12 +42,16 @@ func check(err error) {
 	}
 }
 
-// loopbackOnly stops the program unless loopback is the only interface.
+// loopbackOnly stops the program unless loopback is the only interface, or the others are those of ../libtailcat/netlab.py, whose
+// addresses are nobody's (RFC 5737).
 func loopbackOnly() {
 	ifs, err := net.Interfaces()
 	check(err)
 	for _, i := range ifs {
 		if i.Flags&net.FlagLoopback == 0 {
+			if as, err := i.Addrs(); err == nil && len(as) > 0 && strings.HasPrefix(as[0].String(), "198.51.100.") {
+				continue
+			}
 			check(fmt.Errorf("interface %s exists: run under ./loopback.sh", i.Name))
 		}
 	}

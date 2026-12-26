@@ -18,7 +18,7 @@ App: the Mac app calls it.
 | `tc_server_listen`, `tc_listener_accept` | yes | done for TCP; UDP fails (TC_FAILURE) |
 | `tc_client_dial` | yes | done for TCP; UDP fails. **Differs**: an address without its relay's details fails; the app's addresses have them |
 | `tc_conn_read`, `tc_conn_write` | yes | done |
-| `tc_client_disco_ping` | yes | **differs**: `endpoint` is always empty, as there are no direct paths yet. A real disco ping through the relay, answered by Go's servers and ours |
+| `tc_client_disco_ping` | yes | done: the direct address, or the relay |
 | `tc_conn_close_write`, `tc_abi_version` | Android | done |
 | `tc_conn_readable`, `tc_client_ping`, `tc_server_allow_client`, `tc_drain` | no | done |
 | `tc_address_resolve` | no | **differs**: only for an address that has its relay's details; no map is fetched |
@@ -26,7 +26,7 @@ App: the Mac app calls it.
 
 None is missing.
 
-A Go client's `tc_client_disco_ping` to a Blood server is answered, so an app of today shows its route: the relay. The `error` texts of a broken connection are shorter than Go's (no addresses in them). Closing a client or server while its thread asks DNS waits for DNS; relays whose map gives an IPv4 address, as tailcat's do, are not looked up.
+A Go client's `tc_client_disco_ping` to a Blood server is answered, so an app of today shows its route. The `error` texts of a broken connection are shorter than Go's (no addresses in them). Closing a client or server while its thread asks DNS waits for DNS; relays whose map gives an IPv4 address, as tailcat's do, are not looked up.
 
 If the library itself fails (a trap), the call gives TC_FAILURE and "internal tailcat failure", as Go's does for a panic; memory is lost then, and that client or server is of no more use.
 
@@ -35,7 +35,7 @@ If the library itself fails (a trap), the call gives TC_FAILURE and "internal ta
 | Check | Result |
 |---|---|
 | `same.py`: the same 494 calls to both libraries with nobody to answer: configurations, addresses, handles of every kind with tokens of every kind, NULL, waits that end by time, cancel and close. Status and text compared, addresses byte for byte | 494 of 494 the same |
-| `live.sh`: server and client by either library, over TLS through Tailscale's own DERP server on 127.0.0.1: dial, info, 1 and 16 MiB both ways (SHA-256), 16 connections at once, half-close, cancel, a closed listener, refused ports, drain | Blood-Blood, Go-Blood, Blood-Go, Go-Go: all as expected, disco pings among them |
+| `live.sh`: server and client by either library, over TLS through Tailscale's own DERP server on 127.0.0.1: dial, info, 1 and 16 MiB both ways (SHA-256), 16 connections at once, half-close, cancel, a closed listener, refused ports, drain | Blood-Blood, Go-Blood, Blood-Go, Go-Go: all as expected, with direct paths and again with the relay alone; two homes behind routers: `direct.md` |
 | a server that turns a client away, then allows it: 10 s to TC_TIMEOUT, then the same client gets in | as Go, each way |
 | `live.sh ... again`: 60 rounds of server, client, connection, then closing the peers alone | threads and descriptors unchanged, memory +0.4 MB |
 | 100000 listeners whose servers alone are closed | no handle left |
@@ -54,9 +54,9 @@ The 16 functions the app calls, linked into an empty C program, unused parts dro
 | | static library | adds to the program | program, gzip |
 |---|---|---|---|
 | Go tailcat v0.8.0 (the app's build tags) | 23.4 MB | 19.4 MB | 7.1 MB |
-| Blood | 6.0 MB | **2.0 MB** | 1.0 MB |
+| Blood | 6.2 MB | **2.1 MB** | 1.0 MB |
 
-Not like for like: Go's has direct paths, UDP and a garbage-collected runtime. Blood's runtime and `tls` are in the 2.0 MB; the first of them may be shared with the core's library if both are built as one.
+Not like for like: Go's has UDP, IPv6 outside, port mapping and a garbage-collected runtime. Blood's runtime and `tls` are in the 2.1 MB; the first of them may be shared with the core's library if both are built as one.
 
 ## Features, as the app uses them
 
@@ -68,7 +68,8 @@ Not like for like: Go's has direct paths, UDP and a garbage-collected runtime. B
 | relay lost, joined again | yes | same | |
 | another relay of the region if one fails | yes | same | |
 | nearest relay | the app's own code | same | |
-| direct paths, networks changing | yes | **missing** | next: a session stays on the relay |
+| direct paths by IPv4, through routers, networks changing | yes | same | `direct.md` |
+| direct paths by IPv6; port mapping on the router | yes | **missing** | the relay carries where only these would do |
 | SACK, CUBIC | yes | **missing** | after that; slower where packets are lost |
 | UDP, exit nodes, hybrid mode, WebSocket to the relay | yes | missing | the app does not use them |
 | `InsecureForTests` relays | yes | refused | on purpose |

@@ -355,13 +355,14 @@ fn client_ping(h: u64, token: u64) -> Got needs { std.sys.Clock, Thread, std.sys
     Got { n: far(c, false)? / 1_000_000 }
 }
 
-/// There is no direct path here, so the way is always the relay's.
+/// `endpoint` is the direct address the server is reached at; the relay is named without one, as in Go.
 fn client_disco_ping(h: u64, token: u64) -> Got needs { std.sys.Clock, Thread, std.sys.Random } fails { Bad } {
     let c = begin(h, token, [.Client])?
     defer c.done()
     let ns = far(c, true)?
-    let r = c.p.with_mutex({ mut s => s.area.clone() })
-    Got { text: "{\"derp_region_code\":${js(r.code)},\"derp_region_id\":${r.id},\"endpoint\":\"\",\"latency\":${ns.to_f64() / 1e9}}" }
+    let (r, end) = c.p.with_mutex({ mut s => (s.area.clone(), s.node[0].direct()) })
+    let (code, id, at) = if end is .Some(e) { ("", 0i64, outside_text(e)) } else { (r.code.clone(), r.id, "") }
+    Got { text: "{\"derp_region_code\":${js(code)},\"derp_region_id\":$id,\"endpoint\":${js(at)},\"latency\":${ns.to_f64() / 1e9}}" }
 }
 
 fn listener_accept(h: u64, token: u64) -> Got needs { std.sys.Clock, std.sys.Random } fails { Bad } {

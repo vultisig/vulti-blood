@@ -1,0 +1,62 @@
+// STUN as Tailscale speaks it (net/stun): a binding request that relays answer with the address they saw it come from.
+namespace disco
+
+const COOKIE: [u8; 4] = [0x21, 0x12, 0xa4, 0x42]
+
+/// A request with the number `tx`, which is random.
+pub fn stun_request(tx: [u8; 12]) -> Vec<u8> {
+    let b: Vec<u8> = [0, 1, 0, 20]
+    b.push_bytes(COOKIE)
+    b.push_bytes(tx)
+    // SOFTWARE, by which Tailscale's servers know one of theirs.
+    b.push_bytes([0x80u8, 0x22, 0, 8])
+    b.push_bytes(std.bytes.of_str("tailnode"))
+    let f = std.hash.crc32(b) ^ 0x5354554e
+    b.push_bytes([0x80u8, 0x28, 0, 4])
+    b.push_u32_be(f)
+    b
+}
+
+/// Neither disco nor WireGuard looks like it.
+pub fn is_stun(b: [u8]) -> bool { b.len() >= 20 && b[0] & 0xc0 == 0 && std.bytes.eq(b[4..8], COOKIE) }
+
+/// The number of the request answered, and the address it came from.
+pub fn stun_answer(b: [u8]) -> Option<([u8; 12], End)> {
+    if !is_stun(b) || b[0] != 1 || b[1] != 1 { return .None }
+    let tx: [u8; 12] = [0; 12]
+    let _ = std.slice.copy_bytes(mut tx, b[8..20])
+    let n = std.bytes.load_u16_be(b, 2).to_u64()
+    if n > b.len() - 20 { return .None }
+    let end = 20 + n
+    let at: u64 = 20
+    let plain: Option<End> = .None
+    let best: Option<End> = .None
+    while at < end {
+        if end - at < 4 { return .None }
+        let kind = std.bytes.load_u16_be(b, at)
+        let len = std.bytes.load_u16_be(b, at + 2).to_u64()
+        at = at + 4
+        if (len + 3) / 4 * 4 > end - at { return .None }
+        // XOR-MAPPED-ADDRESS, by its number and by one some servers use; else MAPPED-ADDRESS.
+        if kind == 0x0020 || kind == 0x8020 {
+            let .Some(e) = mapped(b[at..at + len], b[4..20]) else { return .None }
+            best = .Some(e)
+        } else if kind == 0x0001 {
+            let .Some(e) = mapped(b[at..at + len], [0u8; 16]) else { return .None }
+            plain = .Some(e)
+        }
+        at = at + (len + 3) / 4 * 4
+    }
+    let .Some(e) = (if best is .Some(_) { best } else { plain }) else { return .None }
+    .Some((tx, e))
+}
+
+/// `mask` is what the address is told under: the cookie and the request's number, or nothing.
+fn mapped(a: [u8], mask: [u8]) -> Option<End> {
+    if a.len() < 4 { return .None }
+    let n: u64 = if a[1] == 1 { 4 } else if a[1] == 2 { 16 } else { return .None }
+    if a.len() < 4 + n { return .None }
+    let e = v4(0, 0, 0, 0, std.bytes.load_u16_be(a, 2) ^ std.bytes.load_u16_be(mask, 0))
+    for i in 0..n { e.ip[16 - n + i] = a[4 + i] ^ mask[i] }
+    .Some(e)
+}

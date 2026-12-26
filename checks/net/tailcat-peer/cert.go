@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// relayCert makes a root and an ordinary certificate for 127.0.0.1 below it, new each run. httptest's own is a CA used
+// relayCert makes a root and an ordinary certificate for relayIP below it, new each run. httptest's own is a CA used
 // as a leaf, which Go takes and Blood's TLS does not.
 func relayCert() (rootPEM string, conf *tls.Config) {
 	now := time.Now()
@@ -28,7 +28,7 @@ func relayCert() (rootPEM string, conf *tls.Config) {
 	rootDER, err := x509.CreateCertificate(rand.Reader, root, root, &ca.PublicKey, ca)
 	check(err)
 	own := &x509.Certificate{SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "relay test"}, NotBefore: now.Add(-time.Hour), NotAfter: now.Add(24 * time.Hour),
-		IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1)}, KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true}
+		IPAddresses: []net.IP{net.ParseIP(relayIP)}, KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true}
 	ownDER, err := x509.CreateCertificate(rand.Reader, own, root, &leaf.PublicKey, ca)
 	check(err)
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: rootDER})),
