@@ -353,6 +353,12 @@ final class VBFrame {
         for x in v { try item(x) }
     }
 
+    /// In whatever order the dictionary has: the other side sorts.
+    func map<K, V>(_ v: [K: V], _ item: (K, V) throws -> Void) throws {
+        try length(v.count)
+        for (k, x) in v { try item(k, x) }
+    }
+
     func optional<T>(_ v: T?, _ item: (T) throws -> Void) throws {
         u8(v == nil ? 0 : 1)
         if let v { try item(v) }
@@ -413,6 +419,19 @@ struct VBReader {
         var v: [T] = []
         v.reserveCapacity(n)
         for _ in 0..<n { v.append(try item(&self)) }
+        return v
+    }
+
+    /// A key that is there twice is malformed.
+    mutating func map<K: Hashable, V>(_ key: (inout VBReader) throws -> K, _ item: (inout VBReader) throws -> V) throws -> [K: V] {
+        let n = Int(try u32())
+        guard n <= remaining else { throw VBMalformed() }
+        var v: [K: V] = [:]
+        v.reserveCapacity(n)
+        for _ in 0..<n {
+            let k = try key(&self)
+            guard v.updateValue(try item(&self), forKey: k) == nil else { throw VBMalformed() }
+        }
         return v
     }
 

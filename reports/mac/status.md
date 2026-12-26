@@ -2,8 +2,54 @@
 
 **An experiment. Nothing ships, no cryptographer has read the code that joins the ports, and no Swift was ever compiled.** Linux x86-64 only. Rust `3f6bfc16`.
 
-**Plan steps 0, 2 and 4 are done.** One Blood library of 184 exports (`mac/blood-ffi`) answers 167 of the app's 294 calls (`coverage.md`'s list): each compared with vulti-ffi on two seeds and two back ends, 0 wrong,
-0 traps, and each caught when it is broken on purpose. Nothing here has run on a Mac.
+**The goal (decision 27): the first Mac build, the app's screens over Blood with no Rust core linked.** One Blood library (`mac/blood-ffi`) answers the calls; one generated Swift file
+(`mac/swift/DropIn/vulti_ffi.swift`) takes the place of UniFFI's, so that no other Swift file changes. Each call is compared with vulti-ffi on two seeds and two back ends: 0 wrong, 0 traps, and caught when it is broken on purpose.
+
+## For the Mac session
+
+**Take now:** `mac/swift/drop-in.sh <a worktree of vulti at 3f6bfc16>`, then build with `ARCHS=arm64 VULTI_RUST=YES`. The script says at its top what it changes. Compile errors in `mac/swift/App/Core.swift` or `App/binding.py` are the likely ones: mend them
+there, not in `DropIn/`, and run `mac/swift/generate.sh`; or send me the errors. Calls that are not in Blood yet compile, and stop the app with their name when made (`blood: not here yet: ...`): the table below.
+
+- **Another Blood than 0.0.22** (the fork): `VB_BLOOD=<what blood --version says> mac/swift/drop-in.sh ...`. All results here are of 0.0.22. Run first: `cc -I<out> mac/blood-ffi/test.c <out>/libvulti_blood.a -o t`, with cases made on Linux or by
+  `mac/differential` (Rust, offline: `cargo build --release --locked`); it prints counts only.
+- **`VULTI_RUST=YES` matters for all three measurements:** in Release it is NO, and the app then answers sites, the list and imports with Swift code of its own. The size baseline was taken with NO.
+- **iroh: nothing to stub.** All its Swift is behind `#if canImport(CVultiNet)`; the script removes the library and its folders from `project.yml` and the Xcode project. What the app loses: dialing by both ways at once (tailcat alone remains), the `vn` part
+  in the addresses it gives out (one inside another device's address is passed over), Settings' toggle and counts of the trial. A device that is reached by iroh alone is not reached.
+- **Not built:** Intel, iPhone, Watch. The other Mac targets that link the core (`VultiMacAutoFill`, `VultiHarness`) use the same two files.
+- **Python 3.11** or later for `bindgen/vbgen`.
+- Swift links the library statically: it needs no other library of Blood's. Runtime names have the prefix `vulti_blood_`.
+- **On trouble:** `log stream --predicate 'subsystem == "vulti.blood"'` shows the names of calls that failed. A trap in a call that the Rust cannot refuse ends the app, as a panic does with UniFFI.
+
+## The 294 calls
+<!-- calls -->
+**167 of 294 done, 127 in progress, none not started.**
+
+| Feature | | Done | In progress |
+|---|---|---|---|
+| Unlock | 10 of 10 | KeyShare: fromBytes, deviceId, epoch, members, partialUnlock, publicShares, toBytes, vaultPublicKey; Vault: unlock, unlockChallenge | - |
+| Vault session, decoy, activity | 4 of 23 | Vault: fromBytes, sealEntry, toBytes; createVaultUnlocked | ActivityBox: init, fromBytes, record, toBytes; UnlockedVault: addActivity, createDecoy, keepDecoyActivity, mirror, openActivityBox, openDecoy, reconcile, resolve, sealEntry, setActivityDecoy; activityBoxSize, activityEvent, activityLine, activityMaxShown, decoyEntry |
+| List model | 1 of 8 | titleLetter | EntryIndex: init, factors, passkeys, pick, site, view; entryIndex |
+| Items and edits | 28 of 28 | cleanAltHosts, cleanLabel, entryUsage, idFromBarcode, idFromPrintedText, idFromText, itemKinds, itemPhotoLabel, itemPhotos, itemSearchText, itemTitle, itemWithPhotos, labelMenu, loginLabelName, loginLabels, normalizeLoginUrl, openSiteUrl, pendingPassword, recentEntry, secondFactorLabel, secondFactorMethods, usageLine, usesEntry, wifiFromQr, wifiQr, withNoteLine, withPasswordHistory, newLogin | - |
+| Import, export, backup | 14 of 16 | LoginImport: counts, listed, toSave, wipe; backupHeaderLength, backupPreambleLength, isCodeTransfer, loginsCsv, parseCodeExport, parseCodeTransfer, planCodeImport, importNotIn, planImportRows, planPasswordImport | UnlockedVault: backupHeader, openBackup |
+| Password generator | 3 of 3 | defaultPasswordStyle, generatePassword, passwordStrength | - |
+| Password health | 3 of 3 | breachPrefixes, changePasswordUrl, passwordHealth | - |
+| One-time codes | 5 of 6 | parseOtpauth, totpCode, totpFixedValue, totpFromSecret, totpJoin | UnlockedVault: codePieces |
+| Passkeys | 0 of 6 | - | QuickStore: passkeys; passkeyAssert, passkeyCreate, passkeyFolds, passkeyIdentities, passkeyRegister |
+| Pairing and sync | 0 of 40 | - | SecureSession: open, peerIdentity, seal; SessionInitiator: init, finish, qr; SessionResponder: init, complete, response; VaultLog: init, fromBytes, add, apply, count, deltaFor, deltaPartsFor, deltaPartsForSketch, fingerprint, sketch, summary, toBytes, version; deltaChanges, deviceEntry, newPqIdentitySeed, openDevicePackage, openUnsyncedNote, ownIdentity, packDelta, packSummary, qrLink, qrWithTailcat, qrWithVault, readOffer, sealDevicePackage, sealUnsyncedNote, sketchFingerprint, splitQr, unpackSync, unseenDevices |
+| Sharing | 0 of 18 | - | UnlockedVault: acceptedIdOf, memberSaveAllowed; acceptedEntryId, acceptedSaveId, memberShare, openSharePackage, sealSharePackage, setMemberShare, shareKinds, shareMemberSaves, shareOwnChoice, shareStatusEntry, shareableKinds, sharedBlobs, sharedDigest, sharedEntry, sharedLogins, sharedIds |
+| Co-signers | 13 of 13 | UnlockedVault: cosignProof, cosignProofOk, cosignerPieces; cosignUnlock, cosignerFirstId, cosignerLastId, enrollCosigner, enrollPart, newEnrollSeed, nextCosignerId, openEnrollPart, sealEnrollPart, shareWithCosigner | - |
+| Emergency key | 23 of 23 | EmergencyKey: open, epoch, isHidden, isKeyOf, shareFor; HiddenPicture: init, decoy, fromBytes, bytes, seal; KeyShare: hasEmergencyKey, withSealedKey; decoyEmergencyCode, decoyEmergencyKey, emergencyDecoySealed, emergencyDeviceId, emergencyMembers, isEmergencyKey, minPassphraseLength, restoreUnlock, sealEmergencyCode, sealEmergencyKey, spareKeyId | - |
+| SSH | 23 of 23 | KeyShare: hasSigningRoot, sshNewKey, sshSealedShare; SshShare: cosign, deviceId, sign; SshSignSession: commitment, finish; sshAgentBodyLength, sshAgentFailure, sshAgentIdentities, sshAgentRequest, sshAgentSignature, sshAuthorizedKey, sshDescribe, sshDeviceKey, sshDeviceSignature, sshFingerprint, sshKeyBlob, sshKeyIdField, sshOpenShare, sshSignerField, sshSignerTwo | - |
+| Quick access (locked) | 0 of 18 | - | QuickKeyMemo: init, open, clear, count, seal; QuickStore: init, fromBytes, rebuild, rebuildRanked, rebuildWith, find, findWithFiles, get, toBytes, upsert, upsertEdit; changedSince, quickFindInEntriesRanked |
+| Sites | 7 of 7 | normalizeHost, siteClean, siteLabels, siteLookup, siteOfLogin, siteToStore, siteWithoutWww | - |
+| Pictures | 5 of 5 | EmergencyKey: fromPicture; HiddenPicture: hide; emergencyGalleryCount, emergencyGalleryPicture, emergencyGalleryStyle | - |
+| Files | 13 of 18 | fileBlobId, folderPath, isFileBlobId, maxBlobSize, maxFileSize, openFile, sealFile, fileSize, fileType, folderMoved, folderNamed, foldersInOrder, foldersInside | EntryIndex: countIn, filesFound, filesIn, folders, moved |
+| Agent tools: ask-first grants | 0 of 4 | - | grantItem, memberLogins, runningGrants, sealLoginGrant |
+| Setup, reshare, add device | 15 of 15 | KeyShare: isOneDevice; ReshareSession: init, dealing, shareFor; SetupSession: init, oneDevice, twoDevices, dealing, finalize, members, shareFor; addDeviceFinalize, emergencyFinalize, newKeysFinalize, reshareFinalize | - |
+| Vault names and slots | 0 of 7 | - | VaultSlot: decoy, derive, open, seal, tag; decoyVaultSlot, normalizeVaultName |
+<!-- end -->
+
+## Proof, by group
 
 | Group | Exports | Cases, two seeds, one back end | Broken copies | Report |
 |---|---|---|---|---|
@@ -36,11 +82,5 @@ All at `3f6bfc16` and pushed: totp, psl, health, usage, login_page, password_imp
   `KeyShare.release` of `blood/shares`, which leaves a copy of the signing root in freed memory (`step4/key.md`; worked round here).
 - Speed (decision 13): being measured, no tuning.
 
-## Swift
-`mac/swift`: the typed calls, the bridge under the app's own names, objects, and `BloodKeys.swift`, the seven classes that hold key shares. **That last one cannot be switched on yet**: `Vault` and `UnlockedVault` take key shares too, and
-Blood has 8 of the 23 methods of theirs that the app calls.
-
-## Next
-1. A Mac: compile it, `Tests/`, then `first-pass.md`'s list "Needs a Mac".
-2. Step 3, sites and passkeys (needs nothing new), and step 5, quick access and vault names.
-3. Step 6, the vault session with pairing, sync and the list. `reconcile` is some 450 lines that exist only in vulti-ffi. `EntryIndex` with its `Rows::of` belongs here too (`older/list_model.md`).
+## In work
+Six groups at once: the vault's log and reconcile; activity, decoy and backup; pairing and packages; sharing and grants; quick store, passkeys and vault names; the list. Then the parity table (`parity.md`) and the speed table (`speed.md`).

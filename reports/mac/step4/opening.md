@@ -34,7 +34,7 @@ In a first trial 16 answers of `objectEnd` were counted wrong: random bytes the 
 Partials are read first, then the public shares, as in the Rust. `createVaultUnlocked` and `restoreUnlock` take what they need out of the shares and keys and give them back **before** the vault's keys are made; `unlock` lends only
 the public `Vault`. So a trap in the long part strands no share. A trap in `cosignerPieces` or the two proofs strands the session: `m`, `k` and every key made of them stay in memory, unwiped, till the process ends.
 
-`restoreUnlock` may be given one key twice, as in the Rust: the library lends it once. **The Swift must do the same**, as its lock is not one that the same thread can take twice, and must take two locks in one order.
+`restoreUnlock` may be given one key twice, as in the Rust: the library lends it once. The Swift does the same: its lock is not one that a thread can take twice.
 
 When there are no slots left (65,536) a call that makes two or four objects ends the ones it had made.
 
@@ -58,4 +58,4 @@ Not looked for: the key that wraps `m` (`x·R` and `k` hashed) and the shares' p
 3. The app must end the session at lock. In Swift that is when the last reference goes, or `close`.
 
 ## Swift
-`VbMac.swift` has the ten calls. **The app's classes `Vault` and `UnlockedVault` are not written:** the app calls 15 more methods of them that Blood does not have yet, and half of a class cannot be replaced (`BloodKeys.swift` says why).
+`mac/swift/DropIn/vulti_ffi.swift` has the classes `Vault` and `UnlockedVault` with these calls; their other methods come with step 6. `BloodObject.held` takes the locks in one order and one object once.

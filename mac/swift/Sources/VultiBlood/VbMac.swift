@@ -344,25 +344,14 @@ public enum VBMac {
         }
     }
 
-    /// One of `Item.fields`: an app has them as a dictionary.
-    public struct ItemField: Equatable, Hashable, Sendable {
-        public var key: String
-        public var value: String
-
-        public init(key: String, value: String) {
-            self.key = key
-            self.value = value
-        }
-    }
-
     /// Holds what the user put in it.
     public struct Item: Equatable, Hashable, Sendable {
         public var kind: String
         public var title: String
-        public var fields: [ItemField]
+        public var fields: [String: String]
         public var folder: String
 
-        public init(kind: String, title: String, fields: [ItemField], folder: String) {
+        public init(kind: String, title: String, fields: [String: String], folder: String) {
             self.kind = kind
             self.title = title
             self.fields = fields
@@ -500,8 +489,7 @@ public enum VBMac {
         case new
     }
 
-    /// vulti-ffi's `ItemField`: that name is taken here by one of `Item.fields`.
-    public struct FormField: Equatable, Hashable, Sendable {
+    public struct ItemField: Equatable, Hashable, Sendable {
         public var key: String
         public var label: String
         public var secret: Bool
@@ -525,12 +513,12 @@ public enum VBMac {
         public var kind: String
         public var name: String
         public var plural: String
-        public var fields: [FormField]
+        public var fields: [ItemField]
         public var group: String
         public var titled: Bool
         public var types: [String]
 
-        public init(kind: String, name: String, plural: String, fields: [FormField], group: String, titled: Bool, types: [String]) {
+        public init(kind: String, name: String, plural: String, fields: [ItemField], group: String, titled: Bool, types: [String]) {
             self.kind = kind
             self.name = name
             self.plural = plural
@@ -614,18 +602,6 @@ public enum VBMac {
         public init(host: String, username: String) {
             self.host = host
             self.username = username
-        }
-    }
-
-    /// SECRET. One item of a `sharesForMe`: the device that dealt it, and what its `shareFor`
-    /// gave. A device at most once.
-    public struct PrivateShare: Equatable, Hashable, Sendable {
-        public var device: UInt8
-        public var share: Data
-
-        public init(device: UInt8, share: Data) {
-            self.device = device
-            self.share = share
         }
     }
 
@@ -2936,11 +2912,11 @@ public enum VBMac {
     }
 
     /// A new `KeyShare`.
-    public static func setupSessionFinalize(session: UInt64, dealings: [Data], sharesForMe: [PrivateShare]) throws -> UInt64 {
+    public static func setupSessionFinalize(session: UInt64, dealings: [Data], sharesForMe: [UInt8: Data]) throws -> UInt64 {
         let vbIn0 = VBFrame()
         try vbIn0.list(dealings) { vbX0 in try vbIn0.bytes(vbX0) }
         let vbIn1 = VBFrame()
-        try vbIn1.list(sharesForMe) { vbX0 in try vbX0.write(to: vbIn1) }
+        try vbIn1.map(sharesForMe) { vbK0, vbX0 in vbIn1.u8(vbK0); try vbIn1.bytes(vbX0) }
         return try vbSlice(vbIn0) { vbP0, vbN0 in
             try vbSlice(vbIn1) { vbP1, vbN1 in
                 try library.require("vb_mac_setup_session_finalize") {
@@ -3005,11 +2981,11 @@ public enum VBMac {
     }
 
     /// A new `KeyShare`, of members 1, 2 and 3.
-    public static func reshareFinalize(deviceId: UInt8, oldPublicShares: Data, participants: Data, dealings: [Data], sharesForMe: [PrivateShare]) throws -> UInt64 {
+    public static func reshareFinalize(deviceId: UInt8, oldPublicShares: Data, participants: Data, dealings: [Data], sharesForMe: [UInt8: Data]) throws -> UInt64 {
         let vbIn2 = VBFrame()
         try vbIn2.list(dealings) { vbX0 in try vbIn2.bytes(vbX0) }
         let vbIn3 = VBFrame()
-        try vbIn3.list(sharesForMe) { vbX0 in try vbX0.write(to: vbIn3) }
+        try vbIn3.map(sharesForMe) { vbK0, vbX0 in vbIn3.u8(vbK0); try vbIn3.bytes(vbX0) }
         return try vbSlice(oldPublicShares) { vbP0, vbN0 in
             try vbSlice(participants) { vbP1, vbN1 in
                 try vbSlice(vbIn2) { vbP2, vbN2 in
@@ -3032,11 +3008,11 @@ public enum VBMac {
     }
 
     /// A new `KeyShare`, of members 1, 4 and 5.
-    public static func newKeysFinalize(deviceId: UInt8, oldPublicShares: Data, participants: Data, dealings: [Data], sharesForMe: [PrivateShare]) throws -> UInt64 {
+    public static func newKeysFinalize(deviceId: UInt8, oldPublicShares: Data, participants: Data, dealings: [Data], sharesForMe: [UInt8: Data]) throws -> UInt64 {
         let vbIn2 = VBFrame()
         try vbIn2.list(dealings) { vbX0 in try vbIn2.bytes(vbX0) }
         let vbIn3 = VBFrame()
-        try vbIn3.list(sharesForMe) { vbX0 in try vbX0.write(to: vbIn3) }
+        try vbIn3.map(sharesForMe) { vbK0, vbX0 in vbIn3.u8(vbK0); try vbIn3.bytes(vbX0) }
         return try vbSlice(oldPublicShares) { vbP0, vbN0 in
             try vbSlice(participants) { vbP1, vbN1 in
                 try vbSlice(vbIn2) { vbP2, vbN2 in
@@ -3059,11 +3035,11 @@ public enum VBMac {
     }
 
     /// A new `KeyShare`, of members 1, 2 and 4.
-    public static func addDeviceFinalize(deviceId: UInt8, oldPublicShares: Data, participants: Data, dealings: [Data], sharesForMe: [PrivateShare]) throws -> UInt64 {
+    public static func addDeviceFinalize(deviceId: UInt8, oldPublicShares: Data, participants: Data, dealings: [Data], sharesForMe: [UInt8: Data]) throws -> UInt64 {
         let vbIn2 = VBFrame()
         try vbIn2.list(dealings) { vbX0 in try vbIn2.bytes(vbX0) }
         let vbIn3 = VBFrame()
-        try vbIn3.list(sharesForMe) { vbX0 in try vbX0.write(to: vbIn3) }
+        try vbIn3.map(sharesForMe) { vbK0, vbX0 in vbIn3.u8(vbK0); try vbIn3.bytes(vbX0) }
         return try vbSlice(oldPublicShares) { vbP0, vbN0 in
             try vbSlice(participants) { vbP1, vbN1 in
                 try vbSlice(vbIn2) { vbP2, vbN2 in
@@ -3086,11 +3062,11 @@ public enum VBMac {
     }
 
     /// A new `KeyShare`, of the participants and the emergency key.
-    public static func emergencyFinalize(deviceId: UInt8, oldPublicShares: Data, participants: Data, dealings: [Data], sharesForMe: [PrivateShare]) throws -> UInt64 {
+    public static func emergencyFinalize(deviceId: UInt8, oldPublicShares: Data, participants: Data, dealings: [Data], sharesForMe: [UInt8: Data]) throws -> UInt64 {
         let vbIn2 = VBFrame()
         try vbIn2.list(dealings) { vbX0 in try vbIn2.bytes(vbX0) }
         let vbIn3 = VBFrame()
-        try vbIn3.list(sharesForMe) { vbX0 in try vbX0.write(to: vbIn3) }
+        try vbIn3.map(sharesForMe) { vbK0, vbX0 in vbIn3.u8(vbK0); try vbIn3.bytes(vbX0) }
         return try vbSlice(oldPublicShares) { vbP0, vbN0 in
             try vbSlice(participants) { vbP1, vbN1 in
                 try vbSlice(vbIn2) { vbP2, vbN2 in
@@ -3441,26 +3417,12 @@ extension VBMac.PastPassword {
     }
 }
 
-extension VBMac.ItemField {
-    init(from r: inout VBReader) throws {
-        self.init(
-            key: try r.string(),
-            value: try r.string()
-        )
-    }
-
-    func write(to vbW: VBFrame) throws {
-        try vbW.string(key)
-        try vbW.string(value)
-    }
-}
-
 extension VBMac.Item {
     init(from r: inout VBReader) throws {
         self.init(
             kind: try r.string(),
             title: try r.string(),
-            fields: try r.list { try VBMac.ItemField(from: &$0) },
+            fields: try r.map({ try $0.string() }, { try $0.string() }),
             folder: try r.string()
         )
     }
@@ -3468,7 +3430,7 @@ extension VBMac.Item {
     func write(to vbW: VBFrame) throws {
         try vbW.string(kind)
         try vbW.string(title)
-        try vbW.list(fields) { vbX0 in try vbX0.write(to: vbW) }
+        try vbW.map(fields) { vbK0, vbX0 in try vbW.string(vbK0); try vbW.string(vbX0) }
         try vbW.string(folder)
     }
 }
@@ -3606,7 +3568,7 @@ extension VBMac.PendingPassword {
     }
 }
 
-extension VBMac.FormField {
+extension VBMac.ItemField {
     init(from r: inout VBReader) throws {
         self.init(
             key: try r.string(),
@@ -3626,7 +3588,7 @@ extension VBMac.ItemKind {
             kind: try r.string(),
             name: try r.string(),
             plural: try r.string(),
-            fields: try r.list { try VBMac.FormField(from: &$0) },
+            fields: try r.list { try VBMac.ItemField(from: &$0) },
             group: try r.string(),
             titled: try r.bool(),
             types: try r.list { try $0.string() }
@@ -3695,13 +3657,6 @@ extension VBMac.ListedLogin {
             host: try r.string(),
             username: try r.string()
         )
-    }
-}
-
-extension VBMac.PrivateShare {
-    func write(to vbW: VBFrame) throws {
-        vbW.u8(device)
-        try vbW.bytes(share)
     }
 }
 #endif

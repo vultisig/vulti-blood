@@ -1,9 +1,8 @@
 # Typed items, IDs and Wi-Fi codes read from a photo, the gallery of an
 # emergency key (items.blood). `Item` is in 2-entry.toml.
 
-[types.FormField]
+[types.ItemField]
 kind = "record"
-doc = "vulti-ffi's `ItemField`: that name is taken here by one of `Item.fields`."
 fields = [
   { name = "key", type = "string" }, { name = "label", type = "string" }, { name = "secret", type = "bool" },
   { name = "multiline", type = "bool" }, { name = "hint", type = "string" }, { name = "choices", type = "list<string>" },
@@ -14,7 +13,7 @@ fields = [
 kind = "record"
 fields = [
   { name = "kind", type = "string" }, { name = "name", type = "string" }, { name = "plural", type = "string" },
-  { name = "fields", type = "list<FormField>" }, { name = "group", type = "string" }, { name = "titled", type = "bool" },
+  { name = "fields", type = "list<ItemField>" }, { name = "group", type = "string" }, { name = "titled", type = "bool" },
   { name = "types", type = "list<string>" },
 ]
 

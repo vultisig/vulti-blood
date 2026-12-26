@@ -21,16 +21,11 @@ fields = [
 kind = "record"
 fields = [{ name = "password", type = "string" }, { name = "replaced_at", type = "u64" }]
 
-[types.ItemField]
-kind = "record"
-doc = "One of `Item.fields`: an app has them as a dictionary."
-fields = [{ name = "key", type = "string" }, { name = "value", type = "string" }]
-
 [types.Item]
 kind = "record"
 doc = "Holds what the user put in it."
 fields = [
-  { name = "kind", type = "string" }, { name = "title", type = "string" }, { name = "fields", type = "list<ItemField>" },
+  { name = "kind", type = "string" }, { name = "title", type = "string" }, { name = "fields", type = "map<string, string>" },
   { name = "folder", type = "string" },
 ]
 
