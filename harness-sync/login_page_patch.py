@@ -26,7 +26,8 @@ swap("fn url_host(host: str) -> Option<str> {\n    if !sync.login_page.quick_hos
 swap("    if ends_in_number(host) { return ipv4(host) }\n",
      "    if sync.vault.sites.ends_in_number(host) { return .Some(sync.vault.sites.show_ipv4(sync.vault.sites.ipv4(host)?)) }\n")
 # Its own ends_in_number, ipv4 and number: from the first to the end of the last.
-a = src.index("fn ends_in_number(host: str) -> bool {")
+# The comments before the first go with it: a doc comment of nothing does not parse.
+a = src.index("// `ends_in_number`, `ipv4` and `number` are from sites.rs")
 b = src.index("fn number(s: str) -> Option<u64> {")
 b = src.index("\n}\n", b) + 3
 # The doc comments before `ipv4` and `number` go with them.
