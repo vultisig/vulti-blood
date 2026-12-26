@@ -1,0 +1,10 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+waitfile	$M/signed/partner/x/pair.png	240
+drop	$M/signed/partner/x/pair.png
+wait	emergencyformtrue,unlocked,finished,failed	60
+sleep	1
+state
+tree
+sleep	600
+end
