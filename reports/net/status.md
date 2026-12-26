@@ -16,9 +16,10 @@
 
 1. The residue scan and the reading of the machine code for the new cryptographic code, where those reports say it was not done.
 2. TLS to the relay (upstream's `pkg/tls`), choosing a relay, joining again: without these no real relay can be used.
-3. The agent (`blood/helpers/agent_net`, frozen): mDNS and tailcat in place of its stand-ins.
-4. SACK, if long or reordering paths matter (`tcp6.md`).
-5. The same on the moved fork: `vultisig/blood`, branch `vulti/all-0.0.23`, `0236ff9a`, source only. Not built here yet.
+3. The relay-key crash in tailcat: qualified for the owner in `relay-key-crash.md` (DoS, upstream already fixed, the app's pin and tailcat `main` not yet). Nothing filed.
+4. The agent (`blood/helpers/agent_net`, frozen): mDNS and tailcat in place of its stand-ins.
+5. SACK, if long or reordering paths matter (`tcp6.md`).
+6. The same on the moved fork: `vultisig/blood`, branch `vulti/all-0.0.23`, `0236ff9a`, source only. Not built here yet.
 
 ## Speed
 

@@ -109,8 +109,9 @@ one; only the harness and its seam changed between.
 
 1. **A relay can probably crash an app that uses tailcat.** RAN: `derp.NewClient` panics (in `SealTo`) when the greeting names a zero key, 178 of 178 times.
    READ: magicsock connects in goroutines of its own, and `libtailcat`'s `recover` (cmd/libtailcat/main.go:29) covers only the calling one. INFERRED:
-   the whole process ends. Whoever writes an address picks the relay, so a scanned code would do. Not tried through `libtailcat.so`. Worth a report
-   upstream; Blood refuses such a relay.
+   the whole process ends. Whoever writes an address picks the relay, so a scanned code would do. Not tried through `libtailcat.so`. **Qualified in `relay-key-crash.md`**: driven at runtime on loopback it ends the whole process (an unrecovered magicsock goroutine); reachable through a
+   scanned or relayed address that names the attacker's relay; denial of service only, no secret exposed. Upstream Tailscale has fixed the root cause (2026-12-11);
+   the app's pinned tailcat, and tailcat's `main` today, are both still before it. Blood refuses such a relay.
 2. The request says `User-Agent: Go-http-client/1.1`, since the bytes were to be Tailscale's. It is not true of us; leaving it out would be as valid.
 3. `nacl` could refuse all points of low order (std has the check). It would differ from Go only towards a relay or peer that cheats.
 
