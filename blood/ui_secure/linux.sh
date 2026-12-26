@@ -3,6 +3,7 @@
 #   linux.sh trap    a Blood program that traps, ends or is killed after a copy leaves an empty
 #                    clipboard (a file stands for it); without the guard the copy stays
 #   linux.sh probe   checks the probe and compiles it for macos-arm64, up to Apple's compiler
+#   linux.sh ax      the accessibility bridge with a shown secret, over a stand-in for AppKit (needs GCC's libobjc)
 #   linux.sh cost    size of a small stripped program and time a key, with a plain and a secure field
 #   linux.sh broken  wrong copies of the toolkit, which its tests must notice (some minutes)
 # BLOOD_SRC is a clone of vultisig/blood at vulti/ui-secure; the first `blood` in PATH is the fork.
@@ -42,6 +43,14 @@ cost)
         echo "$p: $(wc -c < "$work/$p") bytes stripped"
         for i in 1 2 3; do echo "   $(COST_TIME=1 "$work/$p")"; done
     done ;;
+ax)
+    fake=$here/../../mac/ui-probes/a11y src=$BLOOD_SRC/pkg/ui/mac gcc=$(dirname "$(gcc -print-file-name=libobjc.so)")
+    mkdir "$work/inc"; ln -s "$gcc/include/objc" "$work/inc/objc"
+    f="-fobjc-runtime=objfw -fconstant-string-class=NSConstantString -I$fake/fake -I$src -I$work/inc -std=gnu2x -g -w"
+    python3 "$fake/mrc.py" "$src/a11y_mac.m" > "$work/a11y.m"
+    for m in "$work/a11y.m" "$fake/fake/fake.m" "$here/ax_secret.m"; do clang $f -c "$m" -o "$work/$(basename "$m" .m).o"; done
+    clang "$work/fake.o" "$work/a11y.o" "$work/ax_secret.o" -L"$gcc" -lobjc -lm -Wl,--wrap=__objc_exec_class,--wrap=free -o "$work/ax"
+    "$work/ax" ;;
 broken) exec "$here/broken.sh" ;;
-*) sed -n '2,9p' "$0"; exit 2 ;;
+*) sed -n '2,10p' "$0"; exit 2 ;;
 esac

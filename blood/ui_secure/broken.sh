@@ -28,5 +28,9 @@ broke secret-in-tree      pkg/ui/view.blood 's/let dots = secret_filler\(len\)/l
 broke copies-the-dots     $F 's/    if f\.secret is \.Some\(_\) \{ return \.None \}\n//' $T
 broke composes            $F 's/    if f\.secret is \.Some\(_\) \{ return w\.eph\.clear_preedit\(\) \}\n//' $T
 broke not-secure          $F 's/shown\.ime_cursor\.active = ui\.IME_SECURE/shown.ime_cursor.active = 1u32/' $T
+broke text-to-input-method $F 's/if f\.secret is \.None \&\& !is_secure_node\(decl, f\.node\) \{/if true {/' $T
+broke not-described       pkg/ui/view.blood 's/    v\.describe_secure_field\(label\)\n    if reveal/    if reveal/' $T
+broke measured-in-order   pkg/ui/view.blood 's/(    let one: \[u8; 1\] = \[32u8\]\n)    for c in 32u8\.\.127u8 \{[^\n]*\n/$1/' $T
+broke revealed-as-one-run pkg/ui/gpu/encode.blood 's/push_revealed\(decl, i\.to_u32\(\), al_enum, tr\.w \/ zoom, wide_field, zoom, shown_run, mut fb\)/false/' $T
 broke stale-change        $S 's/rev != b\.cells\[i\]\.line\.rev/rev > b.cells[i].line.rev/' $T
 [ $bad = 0 ] && echo "all noticed" || exit 1

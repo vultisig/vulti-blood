@@ -1,8 +1,8 @@
 # For the Mac agent: secure field, shown secrets, concealed copies (topic secure)
 
-Blood's toolkit on the branch `vulti/ui-secure` of vultisig/blood; `vulti/ui-all` is merged into it. **Nothing here has run on a Mac.** On Linux the
-Blood side compiles for arm64 macOS; of the Objective-C, `secret_mac.h` alone passed clang's syntax check against hand-made declarations, and `shell_mac.m`
-and `a11y_mac.m` were compared with the version before by the errors that a missing SDK gives.
+Blood's toolkit on the branch `vulti/ui-secure` of vultisig/blood; `vulti/ui-all` and `vulti/ui-a11y` are merged into it. **Nothing here has run on a Mac.** On Linux the
+Blood side compiles for arm64 macOS. Of the Objective-C, `a11y_mac.m` ran over a stand-in for AppKit, `secret_mac.h` passed clang's syntax check against hand-made
+declarations, and `shell_mac.m` was compared with the version before by the errors that a missing SDK gives.
 
 **Safe to run:** the probe opens one window, takes the front for about 40 seconds and types into itself. It makes its own random test text, copies only to a pasteboard of its own
 name, and uses no network, vault or keychain. While its secure field has the focus, no other program sees the keyboard; that ends with the probe.
@@ -41,7 +41,8 @@ U.S. keyboard layout for the accent line. It must end with **`all passed`**. Wha
 | concealed, transient, marked; gone after its time; something copied since is left alone | the pasteboard |
 | after the trap: no copy, secure input off, no guard left | the clean-up does not depend on the program |
 
-If "one copy" gives more than 9 pieces, or UTF-16 is not 0, that is a finding, not an error of the script: send the number. The picture is `target/ui-secure/shown.png`.
+If "one copy" gives more than 9 pieces, or UTF-16 is not 0, that is a finding, not an error of the script: send the number. The pictures are
+`target/ui-secure/shown.png` and `revealed.png`: in the second the caret must stand where the text ends, and no character may be cut or overlap.
 
 Size: `strip -x target/ui-secure/uisec` and give it.
 
@@ -52,7 +53,7 @@ Size: `strip -x target/ui-secure/uisec` and give it.
 1. Type with a real keyboard, hold a key down, use Option for accents. Nothing but dots may appear, and no accent panel.
 2. Choose a Japanese or Chinese input method, then type in the password field: Latin letters, no candidate window. In Name beside it the method works as before.
 3. Switch to another program while the password field has the focus, and type there: it must work.
-4. VoiceOver (Cmd+F5): the field is a "secure text field" named Password. With Show on, only "Your password" is read; after "Let it be read out", the text.
+4. VoiceOver (Cmd+F5): the field is a "secure text field" named Password, with no content and no number of characters. With Show on, only "Your password" is read; after "Let it be read out", the text.
 5. Paste into the field. macOS may ask whether the probe may read the pasteboard: say if it does, and with which macOS.
 6. Copy, then look in a clipboard manager if there is one: it must not be listed. `look` too uses the private pasteboard; for the real one start
    `target/ui-secure/uisec` by itself, and copy only the test word.
@@ -63,4 +64,4 @@ Size: `strip -x target/ui-secure/uisec` and give it.
 - The system's own copies cannot be wiped: the key event, the pasteboard server's copy, single glyphs in the text caches, a string that VoiceOver asked for.
 - Memory is wiped, not locked. It can be written to the swap file, which macOS encrypts.
 - Within the few milliseconds between a click into the field and the next frame, a key still takes the ordinary way, input method included. It arrives as a secret all the same.
-- A revealed password is shown in a box of its own, not inside the field.
+- A revealed field sets its characters one by one, so it has no kerning; the Swift's text field has. The two pictures show how much that is.

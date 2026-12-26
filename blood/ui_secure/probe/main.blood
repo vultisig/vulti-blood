@@ -1,10 +1,11 @@
-/// See package.blood. Buttons for a person, Cmd+1 to Cmd+6 for the script.
+/// See package.blood. Buttons for a person, Cmd+1 to Cmd+7 for the script.
 namespace uisec
 
 pub enum Msg {
     Name { change: ui.FieldChange }
     Pw { change: ui.FieldChange }
     Show
+    Reveal
     Speak
     Copy
     Forget
@@ -17,6 +18,7 @@ pub struct App {
     pw: ui.SecretText
     name: ui.TextField = ui.TextField {}
     show: bool = false
+    reveal: bool = false
     speak: bool = false
     locks: u64 = 0u64
     empty: Vec<u8> = []
@@ -40,14 +42,16 @@ pub fn draw(s: App, mut v: ui.View<Msg>) {
     v.key(chord(52u32), cmd, Msg.Lock)
     v.key(chord(53u32), cmd, Msg.Trap)
     v.key(chord(54u32), cmd, Msg.Speak)
+    v.key(chord(55u32), cmd, Msg.Reveal)
     let pad = v.style(ui.Style { pad: ui.Insets { left: 20.0, top: 44.0, right: 20.0, bottom: 20.0 } })
     v.col("page", ui.Box { style: pad, gap: 10.0, h: .Fill }) { mut v =>
         v.text_field("name", "Name", s.name, ui.FieldSpec {}, |move c| Msg.Name { change: move c })
-        v.secret_field("pw", "Password", s.pw, ui.FieldSpec {}, |move c| Msg.Pw { change: move c })
+        v.secret_field("pw", "Password", s.pw, s.reveal, ui.FieldSpec {}, |move c| Msg.Pw { change: move c })
         // Lengths only.
         v.label("holds ${s.pw.count()} characters, ${s.pw.len()} bytes, locked ${s.locks} times")
         if s.show { v.secret_text("shown", "Your password", s.pw, ui.SecretTextSpec { per_row: 16u64, spoken: s.speak }) }
         v.row("one", ui.Box { gap: 8.0 }) { mut v =>
+            v.button("reveal", if s.reveal { "Dots" } else { "Reveal" }, Msg.Reveal)
             v.button("show", if s.show { "Hide" } else { "Show" }, Msg.Show)
             v.button("copy", "Copy for 4 seconds", Msg.Copy)
             v.button("forget", "Clear the copy", Msg.Forget)
@@ -65,12 +69,14 @@ pub fn on(mut s: App, move msg: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
         .Name { change } => { let _ = s.name.apply_change(change) }
         .Pw { change } => { let _ = s.pw.apply_change(change) }
         .Show => s.show = !s.show
+        .Reveal => s.reveal = !s.reveal
         .Speak => s.speak = !s.speak
         .Copy => c.copy_secret(s.pw, COPY_MS)
         .Forget => c.forget_copied()
         .Lock => {
             s.store.wipe_all()
             s.show = false
+            s.reveal = false
             s.locks += 1u64
             c.forget_copied()
         }

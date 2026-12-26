@@ -68,6 +68,14 @@ check() {
     do_ scan; want "shown: still the one copy" 'UTF-8 9, UTF-16 0' "$(last)"
     do_ cmd 1; do_ scan; want "hidden: still the one copy" 'UTF-8 9, UTF-16 0' "$(last)"
 
+    "$out/ax" "$pid" focus:AXSecureTextField >/dev/null; sleep 0.5; do_ cmd 7
+    "$out/ax" "$pid" "shot:$out/revealed.png" >/dev/null 2>&1 || true
+    do_ state; want "revealed in the field: secure input stays on" 'input ON' "$(last)"
+    want "revealed: still a secure field" 'AXSecureTextField.*Password' "$(tree)"
+    do_ scan; want "revealed: still the one copy" 'UTF-8 9, UTF-16 0' "$(last)"
+    do_ type x; holds "typing goes on while revealed" 17 17
+    do_ delete; do_ cmd 7; do_ scan; want "dots again: still the one copy" 'UTF-8 9, UTF-16 0' "$(last)"
+
     do_ cmd 2; b=$("$out/look" board $board)
     want "the copy is there, whole" 'board: 16 characters' "$b"
     want "it is concealed, transient and marked" 'ConcealedType.*TransientType.*MARK' "$b"
