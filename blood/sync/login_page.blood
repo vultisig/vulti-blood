@@ -296,6 +296,11 @@ fn url_host(host: str) -> Option<str> needs { sync.vault.sites.Psl } {
     .Some(host.clone())
 }
 
+// `ends_in_number`, `ipv4` and `number` are from sites.rs (`ipv4_number`).
+
+/// Whether browsers take `host` (lowercase, no trailing dot) for an IPv4
+/// address or for nothing at all: the WHATWG URL standard's "ends in a
+/// number" check.
 
 /// Rust's `str::find` of a string.
 fn find(s: str, needle: str) -> Option<u64> {
