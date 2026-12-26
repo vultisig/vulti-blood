@@ -24,7 +24,7 @@ screen.** An assessment for an experiment: nothing ships, no cryptographer has r
 | `ui_scout/native_in_blood` | real AppKit controls inside a window that Blood draws: secure field, menu bar, right-click, status item, concealed clipboard | 371 Blood, 275 Objective-C, 33 tests | all five worked, driven by a script | checks; 2 of 2 windowless tests pass |
 | `ui_scout/native_shell` | the opposite: AppKit in Swift over two Blood libraries | 156 Swift, and drivers | ran | not run (Swift) |
 | `ui_scout/imports`, `rust_core` | Blood modules as packages; the Rust core called from Blood | 20, 29 | ran | not run |
-| `ui_proto` | five Vulti screens (unlock, list, detail, generator, health) on the ported modules, synthetic vault | 1,591 Blood, 314 Objective-C, 106 tests | ran | **does not check:** it calls `health.Lists`, which today's `blood/health` no longer has. Its tests were not run |
+| `ui_proto` | five Vulti screens (unlock, list, detail, generator, health) on the ported modules, synthetic vault | 1,591 Blood, 314 Objective-C, 106 tests | ran | **does not check:** it calls `health.Lists`, which `blood/health` has in no commit of this repository. `list_model` has since been rewritten too (8cb3786f); pinning the modules with `VB_REV=921d90db`, from before that, stops at the same `health.Lists`. Its tests were not run |
 
 - To check them I put copies in a workspace beside upstream's `pkg/ui` and left out their lock files, which pin 0.0.22. The Objective-C was not compiled.
 - **Open since then:** no person tried VoiceOver, Japanese input or a real clipboard; about 400 MB of memory while a one-time code ticks, unexplained; 88 lines of `ui`'s main loop are copied.
