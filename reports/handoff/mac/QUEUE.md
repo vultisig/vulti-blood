@@ -235,8 +235,12 @@ anywhere.
 24. **Render again: are the three losses closed?** (decision 40). After
     the two system dialogs are gone (if they are not, run it anyway and
     say so). `reports/handoff/mac/ui/render.md`, section 5b, about 25
-    minutes: blood `vulti/ui-render` at `e6f49289` (before), `12a497d9`
-    (after; it is `ce42c891` with `vulti/ui-all` `89f942cf` merged in) and Swift in turn. None of the mends has run on a Mac; the
+    minutes: blood `vulti/ui-render` at `e6f49289` (before), `04693cfb`
+    (after; `12a497d9` if you have begun on it. New in it: a waiting
+    spinner is turned by macOS itself, the app draws no frame: scene
+    `spin`; expect CPU near 0 and memory as at rest; look by eye at place,
+    size, colour, direction, and for a jump or a double arc when it is
+    handed over or taken back) and Swift in turn. None of the mends has run on a Mac; the
     forecasts are: hand-over to the display 24.4 ms (was 32.1, Swift
     24.5); window server in `type` 7 to 10 % (was 40, Swift 7); `ring` CPU
     4 to 5 % and window server 17 % (were 9.2 and 39; Swift 6.1 and 27).
