@@ -8,7 +8,6 @@ fn App.item_begins(mut s: App) {
     let .Some(k) = item.kind(kinds, kind) else { return }
     if !k.types.is_empty() { s.items.kind_type = k.types[0].clone() }
     if s.entry(id) is .Some(i) { if s.open.contents.entries[i].item is .Some(it) { if it.fields.get_cloned("type") is .Some(t) { s.items.kind_type = t } } }
-    s.lend_lines()
     let .Some(i) = s.entry(id) else { return }
     let .Some(it) = s.open.contents.entries[i].item else { return }
     for f in 0..k.fields.len() {
@@ -16,29 +15,9 @@ fn App.item_begins(mut s: App) {
         if at >= TYPED { break }
         let was = it.fields.get_cloned(k.fields[f].key) ?? ""
         defer std.text.zeroize(mut was)
-        if k.fields[f].multiline { let _ = s.typed[at].set(was) }
         if k.fields[f].secret && k.fields[f].multiline && !was.is_empty() { s.items.covered.push(at) }
     }
     app.system.ssh_begins(mut s)
-}
-
-/// A key has lines and may be long; the toolkit's block of a secret text takes 1,024 bytes
-/// and drops the line breaks. So fields of several lines are kept as the notes are, in a
-/// buffer that is wiped. The blocks go back when the form closes.
-fn App.lend_lines(mut s: App) {
-    return_blocks(mut s)
-    let .Item { kind, .. } = s.sheet else { return }
-    let kinds = item.KINDS
-    let .Some(k) = item.kind(kinds, kind) else { return }
-    for f in 0..k.fields.len() {
-        let at = ITEM + f
-        if at >= TYPED || !k.fields[f].multiline { continue }
-        if s.typed[at].cell is .Some(c) { s.typed[at].wipe(); s.items.lent.push((at, c)); s.typed[at] = app.typed.Typed.new() }
-    }
-}
-
-fn return_blocks(mut s: App) {
-    for l in std.mem.replace(mut s.items.lent, []) { if l.0 < TYPED { s.typed[l.0].wipe(); s.typed[l.0].cell = .Some(l.1) } }
 }
 
 /// A secret key's tab: its type, or the SSH key's own form. The title and the notes stay.
@@ -51,7 +30,6 @@ fn pick_tab(mut s: App, name: str) {
         s.items.covered = []
         let same = id.clone()
         s.sheet = .Item { id: same, kind: next.clone() }
-        s.lend_lines()
     }
     if next == item.SECRET { s.items.kind_type = name.clone() }
 }

@@ -3,7 +3,7 @@
 Package {
     name: "vulti_app"
     entry: "app.main"
-    caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler]
+    caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net]
     deps: [
         Dep { name: "ui", allow_ffi: true }
         Dep { name: "ui.app", allow_ffi: true }
@@ -11,6 +11,8 @@ Package {
         Dep { name: "image" }
         Dep { name: "ui_shell", allow_ffi: true }
         Dep { name: "xchacha", allow_ffi: true }
+        Dep { name: "libtailcat", caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
+        Dep { name: "bonjour", caps: [.Net, .Clock, .Random, .Stdio, .Env], allow_ffi: true }
     ]
     ffi: Ffi { symbols: ["vc_*", "getentropy", "sin", "cos", "pow", "exp", "expf", "cosf", "logf", "powf", "hypotf"] }
 }

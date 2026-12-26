@@ -247,7 +247,7 @@ fn every(n: u64) -> Vec<app.Msg> {
         .Name { change: ui.FieldChange { operation: .Commit, selection: ui.FieldSelection { anchor: n, caret: n }, text: "é" } }, .Go
         .Ask { sheet: .Rename { path: odd.clone() } }, .Go, .Ask { sheet: .AskFolder { path: odd.clone() } }, .Go, .Ask { sheet: .AskPasskey { id: "none" } }, .Go
         .Ask { sheet: .Move { id: "none" } }, .Go, .MoveTo { id: "none", folder: odd.clone() }, .Page { page: .Same }, .Page { page: .Weak }, .Page { page: .With { id: "none" } }, .Page { page: .Activity }
-        .Retire { id: "none" }, .ChangeOn { id: "none" }, .Tab { name: "none" }, .Tab { name: "SSH key" }, .Date { at: n }, .Turn { at: n, part: (n % 256).to_u8(), up: true }, .NoDate { at: n }, .ToEdit { at: n }, .ShowLines { key: "none" }, .CopyLines { id: "none", key: "none" }, .Ask { sheet: .WifiCode { id: "none" } }, .Go
+        .Retire { id: "none" }, .ChangeOn { id: "none" }, .Tab { name: "none" }, .Tab { name: "SSH key" }, .Date { at: n }, .Turn { at: n, part: (n % 256).to_u8(), up: true }, .NoDate { at: n }, .ToEdit { at: n }, .ShowLines { key: "none" }, .Ask { sheet: .WifiCode { id: "none" } }, .Go
         .Files { on: false }, .Folder { path: "" }
     ]
     let out: Vec<app.Msg> = []
@@ -466,14 +466,13 @@ test "a key of several lines, or longer than a secret block, is whole after an e
         w.s.open.save_all([made("0c03", "secret", "Server", [("secret", long.clone()), ("passphrase", wide.clone())])], T0 + 6)?
         w.s.fill()
         w.send(.Open { id: "0c03" })
-        // Whole and marked secret is all this shows: that it is cleared after a minute, or when
-        // the app ends, is NOT proven, for it goes past the toolkit's guard.
+        // By the toolkit's guarded copy, whole: cleared after a minute, or when the app ends.
         assert w.press("Copy private key or mnemonic") == ""
-        w.settle()
-        assert std.sync.Shared.with_mutex<app.device.Paper, bool>(b.paper, |mut p: app.device.Paper| -> bool { p.text == long && p.secret })
+        assert (w.s.clip ?? { assert false; return }).with_bytes(|x: [u8]| -> bool { std.bytes.eq(x, long) }) ?? false
+        assert w.s.copied == "0c03/secret"
         assert w.press("Edit") == "" && w.s.typed[app.ITEM + 1].text() == long
-        // Its buffer is its own, so it can be edited, not only cleared.
-        assert !w.s.typed[app.ITEM + 1].is_held() && w.s.typed[app.ITEM + 2].is_held()
+        // The toolkit's store holds both, so both can be edited.
+        assert !w.s.typed[app.ITEM + 1].is_held() && !w.s.typed[app.ITEM + 2].is_held()
         app.screens_tests.write(mut w, "Title", "Renamed")
         assert w.press("Save") == ""
         w.settle()
@@ -485,8 +484,6 @@ test "a key of several lines, or longer than a secret block, is whole after an e
         // What is typed in place of it is saved.
         w.send(.Cancel)
         assert w.press("Edit") == ""
-        // It cannot be edited, only cleared.
-        assert w.press("Clear passphrase") == ""
         app.screens_tests.write(mut w, "Passphrase", "another one")
         assert w.press("Save") == ""
         w.settle()

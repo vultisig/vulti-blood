@@ -89,13 +89,14 @@ fn lines_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: 
             app.look.say(mut v, "label", label, app.look.BODY, ui.FACE_REGULAR, c.text)
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             if hidden { app.look.icon(mut v, "eye", s.t(if open { "Hide" } else { "Reveal" }), if open { "eye.slash" } else { "eye" }, c.primary, .Items { msg: .ShowLines { key: key.clone() } }) }
-            app.look.icon(mut v, "copy", s.words.with("Copy {0}", [app.b.inline(s.words, label)]), if s.copied == "$id/$key" { "checkmark" } else { "doc.on.doc" }, c.primary, .Items { msg: .CopyLines { id: id.clone(), key: key.clone() } })
+            app.look.icon(mut v, "copy", s.words.with("Copy {0}", [app.b.inline(s.words, label)]), if s.copied == "$id/$key" { "checkmark" } else { "doc.on.doc" }, c.primary, .Copy { id: id.clone(), key: key.clone() })
         }
         if hidden && !open { app.look.say(mut v, "value", "••••••••••", app.look.BODY, ui.FACE_MONO, c.soft); return }
         let text = if open { value.clone() } else { first_lines(value, 3) }
         v.text_box("value", text, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.SMALL, ui.FACE_MONO), color: .Some(c.soft) }))
         std.text.zeroize(mut text)
     }
+    if s.unfit == key { v.col("unfit-$key", ui.Box {}) { mut v => app.look.wrap(mut v, "why", s.t(UNFIT), app.look.SMALL, c.error) } }
 }
 
 fn first_lines(t: str, most: u64) -> str {

@@ -111,4 +111,4 @@ blood/ui_app/pair.sh $OUT <that folder> <new>     # two devices: 185 good
 - "Compiled for macos-arm64" is the most that can be said here. Your Mac steps go to the coordinator.
 - Blood keeps some 90 MB of cache for every workspace folder it has seen. A script that makes many sets `BLOOD_CACHE_DIR` inside its own folder and removes it at the end (`broken.sh`).
 - A test counts its own group's jobs, not `s.jobs.len()`: the others start theirs.
-- Push: your files by name, never `git add -A`; `git fetch`, rebase, check again, push. Never by force.
+- Push: your files by name, never `git add -A`; commit, then `push.sh <a workspace of its own>`: it rebases, builds, runs the fast tests and pushes only what is green. Never by force.

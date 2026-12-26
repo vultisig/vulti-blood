@@ -5,8 +5,8 @@
 // gets a text of its own (`text`). The notes are longer than such a block and need several lines:
 // STAND-IN, a buffer that only takes text at its end.
 //
-// Nothing is ever cut or left out: a stored value that the toolkit's block does not give back
-// byte for byte (over 1,024 bytes, line breaks, control characters) is held beside it, whole.
+// Nothing is ever cut or left out: the toolkit's store keeps every byte of up to 1 MiB, and a
+// stored value that it refuses is held beside it, whole.
 // Such a field is read and saved as it is; it cannot be edited, only cleared.
 namespace app.typed
 
@@ -63,7 +63,7 @@ pub fn Typed.push(mut t: Typed, text: str) -> bool {
         defer std.text.zeroize(mut was)
         let x = vault.text.own("$was$text")
         defer std.text.zeroize(mut x)
-        if !c.set(x) { return false }
+        if !took(c, x) { return false }
         t.all = false
         return true
     }
@@ -102,7 +102,7 @@ pub fn Typed.back(mut t: Typed) {
         let at = x.len()
         while at > 0 { at -= 1; if x.byte(at) & 0xC0 != 0x80 { break } }
         // Part of what the cell held: it fits. Were it refused, nothing would change.
-        if c.set(x[0..at]) { }
+        try { c.set(x[0..at])? } catch { _ => () }
         return
     }
     while t.b.len() > 0 {
@@ -126,10 +126,12 @@ pub fn Typed.set(mut t: Typed, text: str) -> bool {
     !t.held
 }
 
-/// Puts `text` in `c` and says whether it lies there as it is. `ui.SecretText.set` refuses what is
-/// too long and leaves out line breaks and control characters without a word. False: `c` is empty.
+/// Whether the store took it. If not, what was there is there still.
+fn took(c: ui.SecretText, text: str) -> bool { try { c.set(text)?; true } catch { _ => false } }
+
+/// Puts `text` in `c` and says whether it lies there as it is. False: `c` is empty.
 pub fn holds(c: ui.SecretText, text: str) -> bool {
-    if c.set(text) && (c.with_bytes(|b: [u8]| -> bool { std.bytes.eq(b, text) }) ?? false) { return true }
+    if took(c, text) && (c.with_bytes(|b: [u8]| -> bool { std.bytes.eq(b, text) }) ?? false) { return true }
     c.clear()
     false
 }

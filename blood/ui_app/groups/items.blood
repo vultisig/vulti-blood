@@ -56,7 +56,6 @@ pub enum Msg {
     ToEdit { at: u64 }
     /// Reveal and Copy of a value of several lines.
     ShowLines { key: str }
-    CopyLines { id: str, key: str }
     // Files.
     PickFile
     EditFile
@@ -107,7 +106,6 @@ pub enum Do {
     Retire { id: str }
     Delete { id: str }
     OpenSite { id: str }
-    CopyLines { id: str, key: str }
     SaveFile { id: str }
     LookAtFile
 }
@@ -144,8 +142,6 @@ pub struct State {
     kind_type: str = ""
     /// Fields of several lines whose secret was there when the form opened: hidden until asked for.
     covered: Vec<u64> = []
-    /// The toolkit's blocks of the fields that do without: of several lines.
-    lent: Vec<(u64, ui.SecretText)> = []
     codes: app.CodesIn = app.CodesIn {}
     /// A picture is chosen and read for the form; what is said of it; and which form it is.
     scanning: bool = false
@@ -198,12 +194,6 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .Turn { at, part, up } => app.turn_date(mut s, at, part, up),
         .NoDate { at } => if app.date_field(s, at) { s.typed[at].wipe(); s.items.date = .None },
         .ShowLines { key } => { let hide = s.reveal == key; s.hide(); if !hide { s.reveal = key } }
-        .CopyLines { id, key } => {
-            s.copied = "$id/$key"
-            s.copies += 1
-            c.after(std.time.Duration { ns: 2000000000 }, .CopiedOver { n: s.copies })
-            s.todo.push(.Items { work: .CopyLines { id, key } })
-        }
         .PickFile => { s.menu = 0; app.pick_file(mut s) }
         .EditFile => app.edit_file(mut s),
         .OpenFile => app.look_file(mut s),
@@ -227,14 +217,6 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
             let .Some(i) = s.entry(id) else { return }
             let .Some(url) = app.site_url(s.open.contents.entries[i]) else { return }
             if !app.host.Host.now(.Site { url }).yes() { fail app.failed() }
-        }
-        // STAND-IN: the toolkit's guarded copy takes 1,024 bytes and drops line breaks, which
-        // breaks a key. Until it takes lines, such a value goes by the old service, as a secret.
-        .CopyLines { id, key } => {
-            let .Some(i) = s.entry(id) else { return }
-            let t = s.value(s.open.contents.entries[i], key)
-            defer std.text.zeroize(mut t)
-            app.device.Board.copy(t, true)
         }
         .SaveFile { id } => app.file_edited(mut s, id)?,
         .LookAtFile => app.look_at_file(mut s),
@@ -341,7 +323,6 @@ pub fn close_form(mut s: app.App) {
     s.items.scan_turn += 1
     s.items.covered = []
     s.items.codes.wipe()
-    app.return_blocks(mut s)
     s.items.date = .None
     s.items.draft.zeroize()
     s.items.draft = []

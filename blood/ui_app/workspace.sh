@@ -9,27 +9,23 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 # The toolkit's commit. Session A moves it; the std store must be built from the same one.
-PIN=12810856bff2859e2c7580a2b8893a5677541328
+PIN=99d90ee5f9b54463947cd9521c1fe8eb9e68367b
 : "${BLOOD_SRC:?a clone of vultisig/blood at vulti/ui-all}"
 : "${BLOOD_STD_STORE:?the store of its own std: blood build --std-store <folder>, in BLOOD_SRC}"
 to=${1:?the folder to make}; shift
 root=$(git -C "$here" rev-parse --show-toplevel)
 rev=$(git -C "$root" rev-parse "${VB_REV:-HEAD}")
 mkdir -p "$to"; to=$(cd "$to" && pwd)
-rm -rf "$to/pkg" "$to/app" "$to/ports" "$to/shell" "$to/xchacha"
+rm -rf "$to/pkg" "$to/app" "$to/ports" "$to/shell" "$to/blood"
 mkdir -p "$to/ports" "$to/app/mac"
-git -C "$BLOOD_SRC" archive "${UI_REV:-$PIN}" pkg/abi pkg/ui pkg/verify pkg/image pkg/objc | tar -xf - -C "$to"
+git -C "$BLOOD_SRC" archive "${UI_REV:-$PIN}" pkg/abi pkg/ui pkg/verify pkg/image pkg/objc pkg/cbor | tar -xf - -C "$to"
 # The same ports as mac/blood-ffi/build.sh.
 modules="genpass totp usage health psl sites item idscan list_model password_import login_page
     shares seal unlock cosign emergency sshroot code_import csv picture_key vault sync actlog behind quick pairing passkey share device"
 files="blob/blob blob/cryp xchacha/xchacha vaults/vaults vaults/text vaults/tables vaults/cryp vaults/base32"
 git -C "$root" archive "$rev" $(for m in $modules; do echo "blood/$m"; done; for f in $files; do echo "blood/$f.blood"; done) | tar -xf - -C "$to/ports"
 find "$to/ports" \( -name '*_tests.blood' -o -name package.blood -o -name 'seam*.blood' -o -name '*_seam.blood' \) -exec rm {} +
-# A package of its own: the device link (libtailcat) needs the same file, and one program holds a namespace once.
-git -C "$root" archive --prefix=xchacha/ "$rev:blood/xchacha" | tar -xf - -C "$to"
 python3 "$root/mac/blood-ffi/gather.py" "$to/ports/blood" "$to/app"
-cmp -s "$to/app/xchacha/xchacha.blood" "$to/xchacha/xchacha.blood" || { echo "workspace: the core's xchacha is not blood/xchacha's" >&2; exit 1; }
-rm -r "$to/app/xchacha"
 cp "$root"/mac/blood-ffi/*.blood "$to/app/mac/"
 python3 "$here/direct.py" "$to/app/mac"
 (cd "$here" && find . -name '*.blood' | tar -cf - -T -) | tar -xf - -C "$to/app"
@@ -45,10 +41,21 @@ for f in Path(sys.argv[1]).glob("*.blood"):
     n = re.sub(r'(?m)^(?<!@target\(os: "macos"\)\n)@c_fn\(', '@target(os: "macos")\n@c_fn(', t)
     if n != t: f.write_text(n)
 P
+# The network (reports/net/for-the-app.md): packages of their own. `xchacha` is one of them, and the core uses that one: two of a
+# name in one workspace are refused.
+net="tls secure relaymap tcaddr nacl disco derp wireguard tcp6 tailcat libtailcat bonjour"
+rm -rf "$to/blood"
+git -C "$root" archive "$rev" blood/xchacha blood/mlkem $(for n in $net; do echo "blood/net/$n"; done) | tar -xf - -C "$to"
+# Their calls for C and for the harnesses are not wanted here: with the toolkit in the program each would be a root of it, and ask for C.
+find "$to/blood" -name '*.blood' -exec sed -i.was '/^@export(/d' {} + ; find "$to/blood" -name '*.was' -exec rm {} +
+cmp "$to/app/xchacha/xchacha.blood" "$to/blood/xchacha/xchacha.blood"
+rm -rf "$to/app/xchacha"
+# Upstream's `cbor` from beside the toolkit, the same files, so that nothing is fetched and no lock is needed.
+sed -i.was 's/name: "cbor", source: .Blood/name: "cbor"/' "$to/blood/net/tcaddr/package.blood"; rm "$to/blood/net/tcaddr/package.blood.was"
 # The rules of the agent's tools, without the seam of their harness.
 for h in agent; do
     mkdir -p "$to/app/$h"
     (cd "$here/../helpers/$h" && ls *.blood | grep -v -e seam -e _tests -e '^package' | xargs tar -cf -) | tar -xf - -C "$to/app/$h"
 done
 for p in "$@"; do patch -s -d "$to/app" -p1 < "$p"; done
-echo 'Workspace { members: ["pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "shell/ui_shell", "xchacha", "app"] }' > "$to/workspace.blood"
+echo 'Workspace { members: ["pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "pkg/cbor", "shell/ui_shell", "blood/xchacha", "blood/mlkem", "blood/net/*", "app"] }' > "$to/workspace.blood"

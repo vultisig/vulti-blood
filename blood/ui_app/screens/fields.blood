@@ -6,6 +6,7 @@ namespace app
 /// The secure field tells a screen reader dots alone, and its messages carry dots, also while the eye shows the text.
 fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, lines: bool, masks: bool, c: app.look.Ink) {
     let t = s.typed[at]
+    if lines && masks && !t.is_held() { if t.cell is .Some(cell) { key_lines(s, mut v, at, prompt, cell, c); return } }
     let open = lines || !masks || t.shown
     let st = v.style(ui.Style {
         bg: .Some(c.high), radius: if h > 50.0 && !lines { h / 2.0 } else { 8.0 }, border_w: 1.0
@@ -68,6 +69,15 @@ fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, 
         }
     }
     if !secure { v.describe(0, prompt) }
+}
+
+/// A key of several lines. It is shown, so a stored one waits behind "Reveal to edit". At most 12 lines, then it scrolls.
+fn key_lines(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, cell: ui.SecretText, c: app.look.Ink) {
+    if cell.is_empty() { app.look.say(mut v, "name$at", prompt, app.look.SMALL, ui.FACE_REGULAR, c.soft); v.decorative() }
+    v.scroll("t$at", ui.Box { h: .Hug, max_h: 12.0 * app.look.BODY * 1.3 + 16.0 }) { mut v =>
+        let st = v.style(ui.Style { bg: .Some(c.high), radius: 8.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.xy(10.0, 8.0), color: .Some(c.text) })
+        v.secret_editor("in", prompt, cell, ui.SecretEditorSpec { width: s.wide(460.0) - 40.0, style: st, font: ui.Font.sized(app.look.BODY, ui.FACE_MONO) }) { move change => .Secret { at, change: move change } }
+    }
 }
 
 /// A plain field, in a form.
