@@ -54,8 +54,8 @@ code then has another; only a device that dials by a Tailscale address would not
 
 `way(sid)`: "local", "direct" or "relay", at most 0.25 s old; "" before there is a connection. **Both sides know it**, from their own path to the other device, and nobody is asked.
 Tailscale's library tells only the side that dialed, so the Swift app has that side say it in its pings (`Connection.swift:251, 276`; docs/APP-PROTOCOL.md, "How a link goes"). For a Swift
-device that accepted, the Blood app therefore still has to **add `"direct": true` or `false` to each `ping` it sends as the guest, unless the way is "local", and send one at once when it
-changes**. What such a ping says to us can be passed over.
+device that accepted, the Blood app therefore has to **add `"direct": true` or `false` to each `ping` it sends as the guest, unless the way is "local", and send one at once when it
+changes** (it does since `99f1747d`). What such a ping says to us can be passed over.
 
 RAN: each way, asked at both ends; one host with a direct guest and a relayed one at the same time; a direct path whose network is taken away in the middle of a session (by the relay
 after 0.2 s, no frame lost) and given back.
