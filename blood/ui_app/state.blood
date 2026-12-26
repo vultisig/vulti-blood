@@ -558,7 +558,7 @@ pub fn App.phrase_problem(s: App) -> Option<app.keys.Problem> {
 pub fn App.can_save(s: App) -> bool {
     match s.sheet {
         .Login { .. } => !s.fields[SITE].value.trim().is_empty() || !s.typed[NOTES].is_empty()
-        .Item { .. } => { for i in ITEM..TYPED { if !s.typed[i].is_empty() { return true } }; !s.typed[NOTES].is_empty() }
+        .Item { .. } => s.item_can_save(),
         .SetupKey => !s.typed[KEY].is_empty()
         .AskVault => s.fields[WORD].value == "DELETE"
         _ => true
@@ -703,7 +703,7 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .MenuClosed => s.menu = 0,
 
         .Add => { s.menu = 0; if s.open.there() { s.close_form(); s.sheet = .Login { id: "" } } }
-        .AddItem { kind } => { s.menu = 0; if s.open.there() { s.close_form(); s.sheet = .Item { id: "", kind } } }
+        .AddItem { kind } => { s.menu = 0; if s.open.there() { s.close_form(); s.sheet = .Item { id: "", kind }; s.item_begins() } }
         .EditEntry => edit(mut s),
         .Generate => s.todo.push(.Generate),
         .Style { style } => { s.style = style; s.todo.push(.Generate) }
@@ -821,6 +821,7 @@ fn edit(mut s: App) {
         }
         s.fields[SITE].set(it.title)
         s.sheet = .Item { id: e.id.clone(), kind: it.kind.clone() }
+        s.item_begins()
         return
     }
     // The full login address when there is one: Site is where the login is.

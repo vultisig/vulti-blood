@@ -202,7 +202,7 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                         menu_item(mut v, KIND_NAMES[k], "${s.t(KIND_NAMES[k])} (${s.shown.counts[k]})", s.kind.to_u64() == k, c, .Kind { kind: k.to_u8() })
                     }
                 } else if s.menu == MENU_CHOICE {
-                    menu_item(mut v, "none", s.t("None"), s.typed[s.choosing].is_empty(), c, .Chosen { value: "" })
+                    menu_item(mut v, "none", "—", s.typed[s.choosing].is_empty(), c, .Chosen { value: "" })
                     if s.sheet is .Item { kind, .. } {
                         let kinds = item.KINDS
                         if item.kind(kinds, kind) is .Some(k) && s.choosing >= ITEM && s.choosing - ITEM < k.fields.len() {

@@ -153,7 +153,7 @@ fn draw_sheet(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         },
         .AskDelete { id } => sheet(mut v, 380.0, c) { mut v =>
             let name = if s.entry(id) is .Some(i) { let e = s.open.contents.entries[i]; if e.item is .Some(it) { app.listing.item_title(it, s.words).0 } else { e.host.clone() } } else { "" }
-            app.look.guide(mut v, s.words.with("Delete {0}?", [name]), "", c)
+            app.look.guide(mut v, s.words.with("Delete {0}?", [name]), s.delete_hint(id), c)
             sheet_buttons(s, mut v, "Delete", .Danger, true, c, .Delete)
         },
         .AskVault => sheet(mut v, 420.0, c) { mut v =>

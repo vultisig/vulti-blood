@@ -230,7 +230,7 @@ test "adding: nothing to save at first; a card's own fields, its network a menu"
             w.send(.Cancel)
             w.send(.AddItem { kind: "card" })
             let t = seen(mut w)
-            assert has(t, "AXGroup Bank or issuer") && has(t, "AXStaticText Network") && has(t, "AXButton None") && w.fields().len() == 7
+            assert has(t, "AXGroup Bank or issuer") && has(t, "AXStaticText Network") && has(t, "AXButton —") && w.fields().len() == 7
             // The setup key's sheet lies over the login's, and goes back to it.
             w.send(.Cancel)
             w.send(.Add)
