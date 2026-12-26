@@ -1,0 +1,200 @@
+// A file of the vault: its page and its form (FileViews.swift), and what they do.
+namespace app
+
+/// The file whose page is on: its row, and what the entry says of it.
+fn App.file_page(s: App) -> Option<u64> {
+    let i = s.page_entry()?
+    if s.open.contents.entries[i].file.is_some() { .Some(i) } else { .None }
+}
+
+/// The form of a file (`FileForm`): the label, and the notes. `id`: the file it changes, "" for a new one.
+fn draw_file_form(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
+    let (name, size) = if s.entry(id) is .Some(i) { if s.open.contents.entries[i].file is .Some(f) { (f.name.clone(), f.size) } else { return } } else { (s.items.picked.clone(), s.items.picked_size) }
+    // FileViews.swift:53
+    sheet(mut v, s.wide(380.0), c) { mut v =>
+        v.col("rows", ui.Box { gap: 8.0 }) { mut v =>
+            let st = v.style(ui.Style { pad: ui.Insets.xy(10.0, 7.0), radius: 8.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
+            v.text_field("label", s.t("Label"), s.items.name, ui.FieldSpec { style: st }) { move change => .Items { msg: .Name { change: move change } } }
+            let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.wide(380.0) - 140.0)
+            plain_row(mut v, "file", s.t("File"), short, c)
+            plain_row(mut v, "size", s.t("Size"), s.file_size(size), c)
+            secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c)
+        }
+        sheet_buttons(s, mut v, "Save", .Link, s.items_ready(), c, .Items { msg: .Go })
+    }
+}
+
+/// `FileDetail`.
+fn draw_file(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, f: vault.entry.FileRef, c: app.look.Ink) {
+    let here = s.items.here == f.blob
+    over(s, mut v, f.label, c, { mut v => say_button(s, mut v, "edit", "Edit", .Link, true, c, .Items { msg: .EditFile }) }) { mut v =>
+        app.look.section(mut v, "head", "", c) { mut v =>
+            if here && !s.items.peek.is_empty() && s.items.peek_of == f.blob { file_peek(s, mut v, f, c) }
+            v.row("label", ui.Box { min_h: 38.0, align: .Center }) { mut v => v.text_box("t", f.label, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_BOLD), color: .Some(c.text) })) }
+            plain_row(mut v, "file", s.t("File"), app.look.fit(mut v, f.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(120.0)), c)
+            plain_row(mut v, "size", s.t("Size"), s.file_size(f.size), c)
+        }
+        if !e.notes.is_empty() { app.look.section(mut v, "notes", "", c) { mut v => app.look.wrap(mut v, "n", e.notes, app.look.BODY, c.text) } }
+        if e.created_at > 0 { app.look.section(mut v, "use", "", c) { mut v => app.look.wrap(mut v, "added", s.words.with("Added {0}", [s.words.day(e.created_at)]), app.look.BODY, c.soft) } }
+        app.look.section(mut v, "where", "", c) { mut v =>
+            if here { plain_row(mut v, "here", s.t("On this device"), "", c) }
+            else {
+                plain_row(mut v, "away", s.t("Not on this device yet"), "", c)
+                app.look.wrap(mut v, "how", s.t("Unlock with a device that has it"), app.look.CALLOUT, c.soft)
+            }
+        }
+        app.look.section(mut v, "do", "", c) { mut v =>
+            v.row("open", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }) { mut v => say_button(s, mut v, "b", "Open", .Link, here && !s.items.busy, c, .Items { msg: .OpenFile }) }
+            v.row("export", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }) { mut v => say_button(s, mut v, "b", "Export", .Link, here && !s.items.busy, c, .Items { msg: .Export }) }
+            if s.items.no_preview { plain_row(mut v, "none", s.t("No preview. Use Export"), "", c) }
+        }
+        app.look.section(mut v, "end", "", c) { mut v => v.row("delete", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }) { mut v => say_button(s, mut v, "b", "Delete", .Danger, true, c, .AskDelete) } }
+    }
+}
+
+/// The line height, and the width of a character, of `.caption.monospaced()`: 10 points.
+const PEEK_PT: f32 = 10.0
+const PEEK_LINE: f32 = 13.0
+
+/// `FilePeek` of a text: its first lines, and "Click to open" under them.
+fn file_peek(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, c: app.look.Ink) {
+    // One more line than are read: the ellipsis' (FileViews.swift:273).
+    let lines = app.b.wrapped(s.items.peek, (s.room(24.0) / (PEEK_PT * 0.602)).to_u64(), app.b.PEEK_LINES + 1)
+    let tall = lines.len().to_f32() * PEEK_LINE + 24.0
+    v.stack("peek", ui.Box { h: .Fixed { pt: tall + 6.0 + 14.0 } }) { mut v =>
+        let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+        v.button_box("do", s.words.with("Preview of {0}", [if f.label.is_empty() { f.name.clone() } else { f.label.clone() }]), .Fill, .Fill, st, .Items { msg: .OpenFile })
+        v.col("face", ui.Box { h: .Fill, gap: 6.0, align: .Center }) { mut v =>
+            // FileViews.swift:273-276
+            v.col("text", ui.Box { style: v.style(ui.Style { bg: .Some(c.surface), radius: 8.0, pad: ui.Insets.all(12.0) }), w: .Fill, h: .Fixed { pt: tall } }) { mut v =>
+                for n in 0..lines.len() {
+                    v.row_ix(n, ui.Box { h: .Fixed { pt: PEEK_LINE } }) { mut v =>
+                        app.look.say(mut v, "t", lines[n], PEEK_PT, ui.FACE_MONO, c.text)
+                        v.decorative()
+                    }
+                }
+            }
+            app.look.say(mut v, "hint", s.t("Click to open"), 10.0, ui.FACE_REGULAR, c.soft)
+            v.decorative()
+        }
+    }
+}
+
+// ------------------------------------------------------------- what they do
+
+/// The panel for a file to add (`AppModel.pickedFile`), and its form.
+fn pick_file(mut s: App) needs { app.device.Panels } fails { app.call.Fault } {
+    if !s.open.there() || s.items.busy { return }
+    match move app.device.Panels.choose("file", blob.MAX_FILE) {
+        .Cancelled => (),
+        .TooLarge => fail app.call.Fault { tag: app.call.OTHER, why: s.t("Too large. 16 MB at most") },
+        .Unread => fail app.sharing.unwritten(),
+        .File { file } => {
+            let f = file
+            s.close_form()
+            s.items.picked = f.name.clone()
+            s.items.picked_size = f.bytes.len()
+            s.items.draft = move f.bytes
+            s.items.name.set(app.b.default_label(f.name))
+            s.sheet = .Items { sheet: .File { id: "" } }
+        }
+    }
+}
+
+fn edit_file(mut s: App) {
+    let .Some(i) = s.file_page() else { return }
+    let e = s.open.contents.entries[i].clone()
+    defer e.wipe()
+    let .Some(f) = e.file else { return }
+    s.close_form()
+    s.items.name.set(f.label)
+    s.typed[NOTES].set(e.notes)
+    s.sheet = .Items { sheet: .File { id: e.id.clone() } }
+}
+
+/// The form's Save. A new file is sealed beside the window; the form waits, and keeps what was typed.
+fn save_file(mut s: App, id: str) {
+    if !id.is_empty() { s.todo.push(.Items { work: .SaveFile { id: id.clone() } }); return }
+    s.items.busy = true
+    s.error = ""
+    let folder = if s.items.files { s.items.folder.clone() } else { "" }
+    let _ = s.start(.Vault, .Items { job: .SealFile { data: move std.mem.replace(mut s.items.draft, []), name: s.items.picked.clone(), label: s.items.name.value.trim().clone(), notes: s.typed[NOTES].text(), folder } })
+}
+
+/// `VaultFiles.edited`: the label and the notes, nothing else.
+fn file_edited(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let .Some(i) = s.entry(id) else { fail app.call.Fault { tag: app.call.OTHER, why: s.t("Deleted") } }
+    let e = s.open.contents.entries[i].clone()
+    defer e.wipe()
+    let .Some(f) = std.mem.replace(mut e.file, .None) else { return }
+    let g = f
+    let label = s.items.name.value.trim()
+    if !label.is_empty() { g.label = label.clone() }
+    e.file = .Some(g)
+    std.text.zeroize(mut e.notes)
+    e.notes = s.typed[NOTES].text()
+    s.open.save(e, s.now)?
+    s.close_form()
+    s.fill()
+}
+
+/// The blob is in the store: now its entry. Refused, the form is as it was and the blob goes.
+fn file_sealed(mut s: App, move data: Vec<u8>, move file: vault.entry.FileRef, move notes: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let blob_id = file.blob.clone()
+    let e = vault.entry.Entry { notes, file: .Some(move file), created_at: s.now, updated_at: s.now }
+    defer e.wipe()
+    s.items.busy = false
+    let went: Result<(), app.call.Fault> = try { e.id = new_id()?; s.open.save(e, s.now)? }
+    if went is .Err(f) {
+        app.blobs.remove(blob_id)
+        file_back(mut s, move data)
+        fail f
+    }
+    let d = move data
+    d.zeroize()
+    if s.waits_for_file() { s.close_form() }
+    s.path = [.Entry { id: e.id.clone() }]
+    s.fill()
+}
+
+/// The form of the file that a job had: open, and nothing else picked since.
+fn App.waits_for_file(s: App) -> bool { s.sheet == (Sheet.Items { sheet: .File { id: "" } }) && s.items.draft.is_empty() }
+
+/// Its bytes go back to the form, or away when it was closed.
+fn file_back(mut s: App, move data: Vec<u8>) {
+    let d = move data
+    if s.waits_for_file() { s.items.draft = move d } else { d.zeroize() }
+}
+
+/// What the page shows of the file itself, once it is on: whether it is here, and its first lines.
+fn look_at_file(mut s: App) needs { app.device.Disk } {
+    let .Some(i) = s.file_page() else { return }
+    let .Some(f) = s.open.contents.entries[i].file else { return }
+    let id = f.blob.clone()
+    let kind = app.b.peek_of(f.name, f.mime)
+    let ref_ = f.clone()
+    s.items.here = if app.blobs.has(id) { id.clone() } else { "" }
+    if s.items.here.is_empty() || kind != .Text || s.items.peek_of == id { std.text.zeroize(mut ref_.key); return }
+    s.items.peek_of = id
+    let _ = s.start(.Vault, .Items { job: .PeekFile { file: move ref_ } })
+}
+
+/// Export: opened beside the window, then the panel that asks where.
+fn export_file(mut s: App) {
+    let .Some(i) = s.file_page() else { return }
+    let .Some(f) = s.open.contents.entries[i].file else { return }
+    if s.items.busy || s.items.here != f.blob { return }
+    let g = f.clone()
+    s.items.busy = true
+    s.error = ""
+    let _ = s.start(.Vault, .Items { job: .ExportFile { file: move g } })
+}
+
+/// The page was left: what was read of the file goes.
+fn leave_file(mut s: App) {
+    std.text.zeroize(mut s.items.peek)
+    s.items.peek = ""
+    s.items.peek_of = ""
+    s.items.here = ""
+    s.items.no_preview = false
+}

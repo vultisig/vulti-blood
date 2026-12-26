@@ -364,7 +364,7 @@ fn folds(index: u64) -> Vec<(u64, u64)> fails { app.call.Fault } {
 
 /// Whether the sheet's button may be pressed.
 fn App.items_ready(s: App) -> bool {
-    if s.sheet is .Items { sheet } { return match sheet { .NewFolder { .. } => !s.items.name.value.trim().is_empty(), .Rename { .. } => !s.items.name.value.trim().is_empty(), .Move { .. } => false, .WifiCode { .. } => false, _ => true } }
+    if s.sheet is .Items { sheet } { return match sheet { .NewFolder { .. } => !s.items.name.value.trim().is_empty(), .Rename { .. } => !s.items.name.value.trim().is_empty(), .Move { .. } => false, .WifiCode { .. } => false, .File { .. } => !s.items.busy && !s.items.name.value.trim().is_empty(), _ => true } }
     false
 }
 
@@ -385,6 +385,8 @@ fn items_go(mut s: App) {
         // Its files and folders move up one level.
         .AskFolder { path } => { let up = app.b.parent(path); s.todo.push(.Items { work: .Move { from: path, to: up } }) }
         .AskPasskey { id } => s.todo.push(.Items { work: .Delete { id } }),
+        // The form stays until the file is in the vault.
+        .File { id } => { save_file(mut s, id); return }
         .Move { .. } => return,
         .WifiCode { .. } => return,
     }

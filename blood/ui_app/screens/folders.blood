@@ -136,8 +136,9 @@ fn draw_move_to(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
     }
 }
 
-/// The + menu of the Files side (`VaultList.addMenu`): New Folder now; New Note, File
+/// The + menu of the Files side (`VaultList.addMenu`): File and New Folder now; New Note
 /// and Choose from Photos come with their screens.
 fn files_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    menu_item(mut v, "file", s.t("File"), false, c, .Items { msg: .PickFile })
     menu_item(mut v, "folder", s.t("New Folder"), false, c, .Items { msg: .Ask { sheet: .NewFolder { inside: s.items.folder.clone() } } })
 }

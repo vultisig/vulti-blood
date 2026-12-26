@@ -378,6 +378,60 @@ fn extension(name: str) -> str {
     if i == 0 { "" } else { name[i + 1..].lower() }
 }
 
+/// What a file's name says it is, "" for one not known here. STAND-IN for the system's own
+/// table (`UTType.preferredMIMEType`, AppModel.swift:2488): the kinds a vault is likely to hold.
+const MIMES: [(str, str); 30] = [
+    ("pdf", "application/pdf"), ("txt", "text/plain"), ("md", "text/markdown"), ("csv", "text/csv"), ("json", "application/json"), ("xml", "application/xml")
+    ("html", "text/html"), ("rtf", "text/rtf"), ("jpg", "image/jpeg"), ("jpeg", "image/jpeg"), ("png", "image/png"), ("gif", "image/gif"), ("heic", "image/heic")
+    ("heif", "image/heif"), ("webp", "image/webp"), ("tif", "image/tiff"), ("tiff", "image/tiff"), ("bmp", "image/bmp"), ("svg", "image/svg+xml"), ("zip", "application/zip")
+    ("doc", "application/msword"), ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"), ("xls", "application/vnd.ms-excel")
+    ("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), ("ppt", "application/vnd.ms-powerpoint")
+    ("pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"), ("mp3", "audio/mpeg"), ("mp4", "video/mp4"), ("mov", "video/quicktime"), ("wav", "audio/vnd.wave")
+]
+pub fn mime_of(name: str) -> str {
+    let x = extension(name)
+    for m in MIMES { if m.0 == x { return m.1.clone() } }
+    ""
+}
+
+/// `text` in rows of at most `width` characters, broken at a space where there is one: at
+/// most `most` rows, the last with an ellipsis when something is left.
+pub fn wrapped(text: str, width: u64, most: u64) -> Vec<str> {
+    let w = std.num.max(width, 4)
+    let out: Vec<str> = []
+    for line in text.split("\n") {
+        // Where the row begins, how many characters it has, and after which space it may end.
+        let (from, n, space) = (0u64, 0u64, 0u64)
+        let k: u64 = 0
+        while k < line.len() {
+            let next = k + 1
+            while next < line.len() && line.byte(next) & 0xC0 == 0x80 { next += 1 }
+            if n == w {
+                let to = if space > from { space } else { k }
+                if out.len() == most { return cut(move out, w) }
+                out.push(line[from..to].trim_end().clone())
+                from = to
+                n = chars_in(line[from..k])
+            }
+            if line.byte(k) == ' ' { space = next }
+            n += 1
+            k = next
+        }
+        if out.len() == most { return cut(move out, w) }
+        out.push(line[from..].clone())
+    }
+    out
+}
+
+fn cut(move rows: Vec<str>, w: u64) -> Vec<str> {
+    let r = rows
+    if r.is_empty() { return r }
+    let last = r[r.len() - 1].clone()
+    if chars_in(last) >= w { let end = last.len() - 1; while end > 0 && last.byte(end) & 0xC0 == 0x80 { end -= 1 }; last = last[0..end].clone() }
+    r[r.len() - 1] = if last.ends_with("…") { last } else { "$last…" }
+    r
+}
+
 @derive(Copy, Eq) pub enum Peek { None, Image, Pdf, Text }
 
 /// `Photos.isImage`.

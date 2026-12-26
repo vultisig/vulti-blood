@@ -24,6 +24,8 @@ namespace app.items
     AskPasskey { id: str }
     /// Move to: the folders a file or note may go in (`MoveToMenu`).
     Move { id: str }
+    /// A file that was picked (""), or the label and notes of one (`FileForm`).
+    File { id: str }
     /// A network's join code (`WifiQRSheet`).
     WifiCode { id: str }
 }
@@ -53,14 +55,33 @@ pub enum Msg {
     /// Reveal and Copy of a value of several lines.
     ShowLines { key: str }
     CopyLines { id: str, key: str }
+    // Files.
+    PickFile
+    EditFile
+    OpenFile
+    Export
 }
 
 /// Work beside the window, with copies alone. SECRET.
 pub enum Job {
     /// `passwordHealth` of the logins, with the uses of each device; `of`: the entries' number.
     Report { of: u64, now: u64, logins: Vec<health.vault.Entry>, used: Vec<(u8, str)> }
+    /// A new file into the blob store.
+    SealFile { data: Vec<u8>, name: str, label: str, notes: str, folder: str }
+    PeekFile { file: vault.entry.FileRef }
+    ExportFile { file: vault.entry.FileRef }
 }
-pub enum Answer { Report { of: u64, report: health.Report, same: Vec<Vec<str>> } }
+/// SECRET, but for the report.
+pub enum Answer {
+    Report { of: u64, report: health.Report, same: Vec<Vec<str>> }
+    FileSealed { data: Vec<u8>, file: vault.entry.FileRef, notes: str }
+    /// Not sealed: the file goes back to its form.
+    FileNot { data: Vec<u8>, fault: app.call.Fault }
+    Peek { blob: str, text: str }
+    /// A file opened, to be saved where the person says.
+    FileOut { name: str, data: Vec<u8> }
+    NotOut { fault: app.call.Fault }
+}
 
 /// A screen in place of the home or the list: the group has none.
 @derive(Eq) pub enum Screen { Nothing }
@@ -74,6 +95,9 @@ pub enum Do {
     Delete { id: str }
     OpenSite { id: str }
     CopyLines { id: str, key: str }
+    PickFile
+    SaveFile { id: str }
+    LookAtFile
 }
 
 /// What the explorer shows, as the core said it when something last changed.
@@ -114,6 +138,18 @@ pub struct State {
     unread: Vec<u64> = []
     /// The date field that is open.
     date: Option<u64> = .None
+    /// The file that was picked, until it is saved. SECRET.
+    draft: Vec<u8> = []
+    picked: str = ""
+    picked_size: u64 = 0
+    /// A file is being sealed, or opened to be saved.
+    busy: bool = false
+    /// The blob of the file whose page is on, when this device holds it.
+    here: str = ""
+    /// The first lines of a text file, and the blob they are of. SECRET.
+    peek: str = ""
+    peek_of: str = ""
+    no_preview: bool = false
 }
 
 /// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.
@@ -148,6 +184,11 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
             c.after(std.time.Duration { ns: 2000000000 }, .CopiedOver { n: s.copies })
             s.todo.push(.Items { work: .CopyLines { id, key } })
         }
+        .PickFile => { s.menu = 0; s.todo.push(.Items { work: .PickFile }) }
+        .EditFile => app.edit_file(mut s),
+        // STAND-IN: Quick Look is the shell's (show.blood), which is not joined yet; until then this says what is so.
+        .OpenFile => if s.file_page().is_some() { s.items.no_preview = true },
+        .Export => app.export_file(mut s),
         .ToEdit { at } => s.items.covered.retain { x => x != at },
     }
 }
@@ -169,6 +210,9 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
             defer std.text.zeroize(mut t)
             app.device.Board.copy(t, true)
         }
+        .PickFile => app.pick_file(mut s)?,
+        .SaveFile { id } => app.file_edited(mut s, id)?,
+        .LookAtFile => app.look_at_file(mut s),
     }
 }
 
@@ -182,6 +226,27 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
             let same = app.b.groups(r, all)
             .Report { of, report: move r, same }
         }
+        .SealFile { data, name, label, notes, folder } => {
+            let got: Result<vault.entry.FileRef, app.call.Fault> = try app.blobs.seal(data, name, app.b.mime_of(name))
+            match move got {
+                .Ok(f) => { let g = f; g.label = if label.is_empty() { app.b.default_label(name) } else { label }; g.folder = folder; .FileSealed { data: move data, file: move g, notes: move notes } }
+                .Err(e) => { let n = move notes; std.text.zeroize(mut n); .FileNot { data: move data, fault: e } }
+            }
+        }
+        .PeekFile { file } => {
+            let f = move file
+            defer std.text.zeroize(mut f.key)
+            // One that cannot be read shows no preview, as in the Swift app.
+            let d = try { app.blobs.open(f)? } catch { _ => return .Peek { blob: f.blob.clone(), text: "" } }
+            defer d.zeroize()
+            .Peek { blob: f.blob.clone(), text: app.b.head_of(d) }
+        }
+        .ExportFile { file } => {
+            let f = move file
+            defer std.text.zeroize(mut f.key)
+            let d = try { app.blobs.open(f)? } catch { e => return .NotOut { fault: e } }
+            .FileOut { name: app.b.safe_name(f.name), data: move d }
+        }
     }
 }
 
@@ -193,17 +258,39 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
             s.items.report_of = of
             s.health = .Some(move report)
         }
+        .FileSealed { data, file, notes } => app.file_sealed(mut s, move data, move file, move notes)?,
+        .FileNot { data, fault } => { s.items.busy = false; app.file_back(mut s, move data); fail fault }
+        .Peek { blob, text } => {
+            let t = move text
+            if s.items.peek_of == blob { std.text.zeroize(mut s.items.peek); s.items.peek = t } else { std.text.zeroize(mut t) }
+        }
+        .FileOut { name, data } => {
+            let d = move data
+            defer d.zeroize()
+            s.items.busy = false
+            if app.device.Panels.save_as(name, d) is .Failed { fail app.sharing.unwritten() }
+        }
+        .NotOut { fault } => { s.items.busy = false; fail fault }
     }
     app.ask_report(mut s)
 }
 
 /// The answer of one nobody waits for any more: secrets wiped, the core's objects ended.
-pub fn drop_answer(move a: Answer) { match move a { .Report { .. } => () } }
+pub fn drop_answer(move a: Answer) {
+    match move a {
+        .Report { .. } | .NotOut { .. } => (),
+        .FileSealed { data, file, notes } => { let (d, f, n) = (move data, move file, move notes); d.zeroize(); std.text.zeroize(mut f.key); std.text.zeroize(mut n) }
+        .FileNot { data, .. } => { let d = move data; d.zeroize() }
+        .Peek { text, .. } => { let t = move text; std.text.zeroize(mut t) }
+        .FileOut { data, .. } => { let d = move data; d.zeroize() }
+    }
+}
 
 /// The vault was opened, or its entries changed.
 pub fn filled(mut s: app.App) {
     app.lay_out_files(mut s)
     app.ask_report(mut s)
+    if s.file_page().is_some() { s.todo.push(.Items { work: .LookAtFile }) }
 }
 
 /// A sheet closed, by Cancel or done: what was typed in ours goes.
@@ -215,11 +302,17 @@ pub fn close_form(mut s: app.App) {
     s.items.unread = []
     app.return_blocks(mut s)
     s.items.date = .None
+    s.items.draft.zeroize()
+    s.items.draft = []
+    s.items.picked = ""
+    s.items.picked_size = 0
 }
 
 /// Lock, Delete vault, the end of the app.
 pub fn close(mut s: app.App) {
     std.text.zeroize(mut s.items.name.value)
+    s.items.draft.zeroize()
+    app.leave_file(mut s)
     s.items = State {}
 }
 
@@ -239,6 +332,7 @@ pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink
         .AskFolder { path } => app.draw_ask_folder(s, mut v, path, c)
         .AskPasskey { id } => app.draw_ask_passkey(s, mut v, id, c)
         .Move { id } => app.draw_move_to(s, mut v, id, c)
+        .File { id } => app.draw_file_form(s, mut v, id, c)
         .WifiCode { id } => app.draw_wifi_code(s, mut v, id, c)
     }
 }

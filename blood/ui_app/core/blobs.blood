@@ -1,0 +1,48 @@
+// The blob store (BlobStore.swift): one folder `blobs`, each file of the vault
+// encrypted under its own key, named by its blob id. The key is in the entry.
+// Ids also come from other devices and are used as file names: nothing here
+// touches a file whose name is not one.
+namespace app.blobs
+
+pub fn is_id(id: str) -> bool { (try { app.call.flag(|mut out| mac.files.vb_mac_is_file_blob_id(id, mut out))? } catch { _ => 0 }) == 1 }
+
+pub fn has(id: str) -> bool needs { app.device.Disk } { is_id(id) && app.device.Disk.names("blobs").contains(id) }
+pub fn read(id: str) -> Option<Vec<u8>> needs { app.device.Disk } { if is_id(id) { app.device.Disk.read("blobs/$id") } else { .None } }
+pub fn remove(id: str) needs { app.device.Disk } { if is_id(id) { app.device.Disk.remove("blobs/$id") } }
+
+/// `FileError`, in the words of the Swift app.
+pub const TOO_LARGE: str = "Too large. 16 MB at most"
+pub const NOT_HERE: str = "Not on this device yet"
+pub fn not_here() -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: NOT_HERE } }
+pub fn too_large() -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: TOO_LARGE } }
+
+/// `VaultFiles.seal`: the blob into the store, and what the entry says of it but its label and
+/// folder. SECRET: `key`. The blob is written before there is an entry, as there.
+pub fn seal(data: [u8], name: str, mime: str) -> vault.entry.FileRef needs { app.device.Disk, std.sys.Random } fails { app.call.Fault } {
+    if data.len() > blob.MAX_FILE { fail too_large() }
+    let b = app.call.checked(data.len() + 512, |mut out| mac.files.vb_mac_seal_file(data, mut out))?
+    // The key is in it.
+    defer b.zeroize()
+    let i = mac.wire.In.new(b.view_of()[1..])
+    let broken = app.call.Fault { tag: app.call.BROKEN, why: "blob" }
+    let sealed = i.bytes() ?? { fail broken.clone() }
+    let id = i.text() ?? { fail broken.clone() }
+    let key = i.secret() ?? { fail broken }
+    if !is_id(id) || !app.device.Disk.write("blobs/$id", sealed) { std.text.zeroize(mut key); fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
+    vault.entry.FileRef { label: "", name: name.clone(), mime: mime.clone(), size: data.len(), blob: id, key, folder: "" }
+}
+
+/// `VaultFiles.open`: the file itself. SECRET: the caller wipes it.
+pub fn open(f: vault.entry.FileRef) -> Vec<u8> needs { app.device.Disk } fails { app.call.Fault } {
+    let sealed = read(f.blob) ?? { fail not_here() }
+    let b = std.bytes.Bytes.with_capacity(256 + f.label.len() + f.name.len() + f.mime.len() + f.folder.len())
+    defer b.zeroize()
+    mac.wire.put_text(mut b, f.label)
+    mac.wire.put_text(mut b, f.name)
+    mac.wire.put_text(mut b, f.mime)
+    b.push_u64_le(f.size)
+    mac.wire.put_text(mut b, f.blob)
+    mac.wire.put_text(mut b, f.key)
+    mac.wire.put_text(mut b, f.folder)
+    app.call.bytes(sealed.len() + 64, |mut out| mac.files.vb_mac_open_file(b, sealed, mut out))?
+}
