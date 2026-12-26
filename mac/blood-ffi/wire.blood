@@ -151,7 +151,12 @@ pub fn In.item(mut i: In) -> Option<vault.entry.Item> {
         let value = i.secret()?
         if !value.is_empty() { fields.insert(key, value) }
     }
-    .Some(vault.entry.Item { kind, title, fields, folder: blob.folder_path(i.text()?) })
+    let typed = i.secret()?
+    let path = blob.folder_path(typed)
+    let folder = vault.text.own(path)
+    std.text.zeroize(mut path)
+    std.text.zeroize(mut typed)
+    .Some(vault.entry.Item { kind, title, fields, folder })
 }
 
 // ------------------------------------------------------------------ writing

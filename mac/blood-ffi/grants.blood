@@ -185,7 +185,7 @@ fn shared_secrets(s: mac.sharing.State, all: [vault.entry.Entry]) -> Vec<u64> {
     out
 }
 
-fn title_of(e: vault.entry.Entry) -> str { match e.item { .Some(it) => it.title.clone(), .None => "" } }
+fn title_of(e: vault.entry.Entry) -> str { match e.item { .Some(it) => vault.text.own(it.title), .None => "" } }
 /// Lent, as it may be a secret.
 fn field_of(e: vault.entry.Entry, key: str) -> view str from { e } {
     let .Some(it) = e.item else { return "" }
@@ -1098,7 +1098,7 @@ fn login_into(mut e: vault.entry.Entry, v: key_shares.sjson.Val) -> Option<u8> {
     if given_one(m[8]) is .Some(x) { item_into(mut e, x)? }
     if title is .Some(t) {
         e.wipe_item()
-        e.item = .Some(vault.entry.Item { kind: "note", title: t.clone(), fields: std.BTreeMap.new(), folder: "" })
+        e.item = .Some(vault.entry.Item { kind: "note", title: vault.text.own(t), fields: std.BTreeMap.new(), folder: "" })
     }
     if given_one(m[9]) is .Some(x) {
         let f = x.fields(["label", "name", "mime", "size", "blob", "key"])?
