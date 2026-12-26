@@ -61,16 +61,28 @@ fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         v.on_key(.Enter, ui.Mods {}, .Get) // RootView.swift:786
         // RootView.swift:783, 802: + under Get, in its shape, gone while Get is in use.
         v.col("do", ui.Box { w: .Hug, gap: 10.0 }) { mut v =>
-            say_button(s, mut v, "b", "Get", .Get, s.got.is_none() && !s.fields[GET].value.trim().is_empty(), c, .Get)
+            if s.is_running("get") { getting(s, mut v, c) }
+            else { say_button(s, mut v, "b", "Get", .Get, s.got.is_none() && !s.fields[GET].value.trim().is_empty(), c, .Get) }
             if s.fields[GET].value.is_empty() { plus(s, mut v, c) }
         }
         if s.fields[GET].value.is_empty() { v.row("help", ui.Box { w: .Hug, h: .Fixed { pt: 60.0 }, align: .Center }) { mut v => app.system.help_button(s, mut v, .WhileLocked, c) } }
     }
 }
 
+/// Get while it looks: a spinner in place of the word (RootView.swift:775 to 787).
+fn getting(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let st = v.style(ui.Style { corners: .Capsule, bg: .Some(c.primary.with_alpha(0.4)) })
+    v.row("busy", ui.Box { style: st, w: .Fixed { pt: get_width(s, mut v) }, h: .Fixed { pt: 60.0 }, align: .Center, justify: .Center }) { mut v => ui.kit.spinner(mut v, "s", 16.0, c.on_primary); v.decorative() }
+    v.describe(ui.DISABLED, s.t("Getting"))
+    v.describe_role(.Button)
+}
+
+/// Get's, and that of what stands in its place or under it.
+fn get_width(s: App, mut v: ui.View<Msg>) -> f32 { std.num.max(96.0, v.measure_text(s.t("Get"), ui.Font.sized(15.0, ui.FACE_SEMIBOLD)) + 52.0) }
+
 /// `PlusStyle`: Get's size and shape.
 fn plus(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    let w = std.num.max(96.0, v.measure_text(s.t("Get"), ui.Font.sized(15.0, ui.FACE_SEMIBOLD)) + 52.0)
+    let w = get_width(s, mut v)
     v.stack("plus", ui.Box.fixed(w, 60.0)) { mut v =>
         let st = v.style(ui.Style { corners: .Capsule, bg: .Some(c.primary), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.over_srgb(c.primary, c.on_primary, 0.08)), pressed_bg: .Some(ui.Color.over_srgb(c.primary, c.on_primary, 0.16)) })
         v.button_box("do", s.t("Add"), .Fill, .Fill, st, .Menu { which: MENU_ADD })

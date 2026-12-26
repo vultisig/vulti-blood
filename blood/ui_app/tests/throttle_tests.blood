@@ -115,29 +115,29 @@ layer Counted(b: std.sync.Shared<std.sync.Mutex<Bench>>, keys: std.sync.Shared<s
 }
 
 test "throttle: the sixth miss in a row is refused, and the person is not asked" {
-    provide { std.sys.Host, std.os.Libc, key_shares.Os, key_shares.System } {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         let d = app.items_tests.bench()?
         defer d.end()
         let b = std.sync.Shared.new_mutex<Bench>(Bench { items: std.Map.new() })
         defer std.sync.Shared.release_mutex<Bench>(move b)
-        provide { Mine(b), app.device.Memory(d.files), Counted(b, d.keys) } {
+        provide { Mine(b), app.device.Memory(d.files), Counted(b, d.keys), app.device.Scrap(d.paper), app.link.Wire(d.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } { provide { app.Inline(d.waiting) } {
             let s = app.App.new(app.words.Words.english())
             s.has_main = true
             s.screen = .Locked
             for i in 0..5 {
                 s.fields[app.GET].set("nothing$i.example")
-                s.look_up()?
+                s.todo.push(.Get); app.work(mut s)
                 assert s.got.is_some()
             }
             s.fields[app.GET].set("nothing6.example")
-            s.look_up()?
+            s.todo.push(.Get); app.work(mut s)
             assert s.error == "Too many tries. Wait 10 minutes." && s.got.is_none()
             assert s.screen == .Locked && s.fields[app.GET].value == "nothing6.example"
             assert std.sync.Shared.with_mutex<Bench, u64>(b, |mut x: Bench| -> u64 { x.checks }) == 5
             // What is no site costs nothing.
             s.fields[app.GET].set("  ")
-            s.look_up()?
+            s.todo.push(.Get); app.work(mut s)
             s.close()
-        }
+        } }
     }
 }

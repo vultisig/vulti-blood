@@ -229,3 +229,33 @@ test "the locked home's forms need a vault here, and nothing else of it does whi
     w.send(.EditEntry)
     assert w.s.sheet == .None && !w.s.items.files
 }
+
+test "Get runs beside the window: it says so, is asked once, counts, and what came too late is not shown" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (w, o) = home()?
+        o.end()
+        provide { Later(b.waiting) } {
+            assert w.type_into("Site, App or File", "amber.example") == ""
+            w.send(.Get)
+            w.send(.Get)
+            app.work(mut w.s)
+            assert w.s.is_running("get") && w.s.running.len() == 1 && has(seen(mut w), "AXButton Getting (disabled)") && fits(mut w)
+        }
+        // Another site is typed before the answer.
+        w.s.fields[app.GET].set("copper.example")
+        provide { app.Inline(b.waiting) } { w.settle() }
+        assert w.s.got.is_none() && w.s.asked.is_empty() && !w.s.is_running("get")
+        provide { app.Inline(b.waiting) } { w.send(.Get); w.settle() }
+        let .Some(all) = w.s.got else { assert false; return }
+        assert all.len() == 1 && all[0].username == "bob"
+        // No to the check: nothing is shown, and it can be asked again.
+        w.send(.Done)
+        yes(b.keys, false)
+        assert w.type_into("Site, App or File", "amber.example") == ""
+        provide { app.Inline(b.waiting) } { w.send(.Get); w.settle() }
+        assert w.s.got.is_none() && w.s.screen == .Locked && has(seen(mut w), "AXButton Get")
+        w.s.close()
+    }
+}

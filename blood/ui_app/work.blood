@@ -90,8 +90,9 @@ fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys } {
     } catch { e => s.error = s.said(e) }
 }
 
-/// Get: the limit on lookups, the user check, then one lookup (`QuickTier.findWithFiles`).
-fn App.look_up(mut s: App) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } fails { app.call.Fault } {
+/// Get: the limit on lookups, then the user check and one lookup beside the window (`QuickTier.findWithFiles`).
+fn App.look_up(mut s: App) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+    if s.is_running("get") { return }
     let site = s.fields[GET].value.trim().clone()
     let q = app.quick.query(site)
     s.drop_found()
@@ -103,14 +104,20 @@ fn App.look_up(mut s: App) needs { app.device.Disk, app.device.Keys, app.host.Ho
         s.error = app.throttle.said(s.words, wait)
         return
     }
-    if !app.device.Keys.person(s.words.with("Get {0}", [q.clone()])) { return }
-    // What another device brought meanwhile comes first.
-    let _ = app.brought.refresh()
-    let all = app.quick.find(q)?
+    let reason = s.words.with("Get {0}", [q.clone()])
+    // `.App`: it lands wherever the person has gone, and is counted.
+    let _ = s.start(.App, .Get { site, q, reason, now: s.now })
+}
+
+/// Its answer. None: the person said no. One that is not waited for any more is counted, and wiped.
+fn App.got_it(mut s: App, site: str, move got: Option<Vec<app.quick.Found>>) needs { app.host.Host } {
+    let .Some(found) = move got else { return }
+    let all = move found
     app.throttle.record(!all.is_empty())
-    app.fill.note("get", q, all, s.now)
+    if !s.at_locked_home() || s.fields[GET].value.trim() != site { app.quick.wipe(mut all); return }
+    s.drop_found()
     s.got = .Some(move all)
-    s.asked = site
+    s.asked = site.clone()
 }
 
 /// What a found login's copy button takes. The caller wipes it.
@@ -218,7 +225,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
         .OpenSite { id } => app.items.work(mut s, .OpenSite { id })?,
         .Lock => s.lock(),
         .Health => ask_report(mut s),
-        .Get => s.look_up()?,
+        .Get => s.look_up(),
         .AddDevice => s.add_device()?,
         .ShowCode => s.show_code()?,
         .SavedElsewhere => s.key_is_kept()?,
