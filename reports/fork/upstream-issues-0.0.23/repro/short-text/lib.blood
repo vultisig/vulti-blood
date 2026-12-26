@@ -1,0 +1,29 @@
+namespace repro
+
+struct Rec { text: str, n: u64 }
+
+/// A text in a block of its own.
+fn own(s: str) -> str {
+    let out = std.text.with_capacity(s.len() + 1)
+    out.push(s)
+    out
+}
+
+/// Fills a list record by record, then wipes every text in it with `zeroize`.
+/// `clone` 1: each text is a `.clone()` of one that has a block of its own.
+@export("keep")
+pub fn keep(bytes: [u8], clone: u64) -> u64 {
+    let s = try { std.bytes.to_str(bytes)? } catch { _ => return 0 }
+    let list: Vec<Rec> = []
+    for i in 0..100 {
+        let one = Rec { text: own(s), n: i }
+        if clone == 1 {
+            list.push(one.clone())
+        } else {
+            list.push(Rec { text: own(one.text), n: i })
+        }
+        std.text.zeroize(mut one.text)
+    }
+    for r in mut list { std.text.zeroize(mut r.text) }
+    list.len()
+}
