@@ -17,6 +17,7 @@ layer Watched(soft: view app.device.Soft, person: std.sync.Shared<std.sync.Mutex
     fn identity_key() -> Vec<u8> { [] }
     fn sign(message: [u8]) -> Vec<u8> { soft.signed(message) }
     fn seed() -> Vec<u8> { soft.seed.clone() }
+    fn enclave() -> bool { false }
 }
 
 fn lay(d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, message: str) -> u64 { app.doors.lay(d, .Browser, true, std.bytes.Bytes.from_vec(std.bytes.of_str(message))) }
