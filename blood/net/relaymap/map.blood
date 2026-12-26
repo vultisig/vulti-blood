@@ -1,0 +1,73 @@
+// The relay map: a tailcfg.DERPMap in JSON, as https://tailcat.dev/derpmap.json has it.
+namespace relaymap
+
+/// The app's file has 4 regions, Tailscale's general one 27.
+const MAX_REGIONS: u64 = 1000
+const MAX_NODES: u64 = 100
+
+/// Not a relay map.
+@derive(Eq, Show, Copy)
+pub struct BadMap {}
+
+/// The regions to choose from, by their numbers: not those marked `Avoid`, nor those without a relay that has a name. What an
+/// address can hold of each is kept, as tailcat does it (wireRegionOf): nodes for STUN alone are left out.
+pub fn parse(json: [u8]) -> Vec<tcaddr.Region> fails { BadMap } {
+    try { regions(json)? } catch { std.json.Bad { .. } => fail BadMap {}, e => fail e }
+}
+
+fn regions(json: [u8]) -> Vec<tcaddr.Region> fails { BadMap, std.json.Bad } {
+    let all = std.json.Cursor.new(json)
+    let end = all
+    end.skip_value()?
+    if !end.at_end() { fail BadMap {} }
+    let out: Vec<tcaddr.Region> = []
+    let .Some(list) = all.opt_field("Regions")? else { fail BadMap {} }
+    let seen: u64 = 0
+    while list.next_field()? is .Some(f) {
+        seen = seen + 1
+        if seen > MAX_REGIONS { fail BadMap {} }
+        if f.value.kind()? is .Null { continue }
+        let r = one(f.value)?
+        if f.value.bool_or("Avoid", false)? || r.nodes.len() == 0 { continue }
+        let at = out.len()
+        while at > 0 && out[at - 1].id > r.id { at = at - 1 }
+        let _ = try out.insert(at, r)
+    }
+    out
+}
+
+fn one(c: std.json.Cursor) -> tcaddr.Region fails { BadMap, std.json.Bad } {
+    let r = tcaddr.Region { id: c.i64_or("RegionID", 0)?, code: c.str_or("RegionCode", "")?, name: c.str_or("RegionName", "")? }
+    // tailcat's server refuses a region without a number.
+    if r.id == 0 { return r }
+    let .Some(nodes) = c.opt_field("Nodes")? else { return r }
+    let seen: u64 = 0
+    while nodes.next_elem()? is .Some(n) {
+        seen = seen + 1
+        if seen > MAX_NODES { fail BadMap {} }
+        if n.kind()? is .Null || n.bool_or("STUNOnly", false)? { continue }
+        let host = n.str_or("HostName", "")?
+        if host.is_empty() { continue }
+        r.nodes.push(tcaddr.Node {
+            name: n.str_or("Name", "")?, region_id: n.i64_or("RegionID", 0)?, host, cert: n.str_or("CertName", "")?,
+            v4: n.str_or("IPv4", "")?, v6: n.str_or("IPv6", "")?,
+            stun_port: n.i64_or("STUNPort", 0)?, derp_port: n.i64_or("DERPPort", 0)?, insecure: n.bool_or("InsecureForTests", false)?,
+        })
+    }
+    r
+}
+
+/// The quickest: `times` beside the regions, none where nobody answered. The first of two as quick.
+pub fn nearest(times: [Option<u64>]) -> Option<u64> {
+    let best: Option<u64> = .None
+    let least: u64 = std.u64.MAX
+    for i in 0..times.len() {
+        if times[i] is .Some(t) {
+            if best is .None || t < least {
+                best = .Some(i)
+                least = t
+            }
+        }
+    }
+    best
+}

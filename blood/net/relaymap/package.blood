@@ -1,0 +1,8 @@
+/// EXPERIMENT (reports/net/relaymap.md): which relay to use, from the map tailcat publishes, chosen
+/// as the Vulti apps choose. Not shipped.
+Package {
+    name: "relaymap"
+    version: "0.1.0"
+    caps: []
+    deps: [Dep { name: "tcaddr", source: .Path { path: "../tcaddr" }, caps: [], allow_ffi: true }]
+}

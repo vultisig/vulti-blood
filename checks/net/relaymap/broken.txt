@@ -1,0 +1,14 @@
+caught   0 regions to be avoided offered: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
+caught   1 a region without a relay offered: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
+caught   2 a node for STUN alone taken for a relay: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
+caught   3 regions in the file's order: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
+caught   4 anything after the map: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
+caught   5 the last of two as quick: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
+caught   6 the request that opens the connection counted: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
+caught   7 the last time and not the better: listed=0 picked=6 executed=6 passed=5 failed=1 skipped=0 refused=0
+caught   8 any status taken for an answer: listed=0 picked=5 executed=5 passed=3 failed=2 skipped=0 refused=0
+caught   9 two lengths: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
+caught  10 a body without a limit: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
+caught  11 a head without a limit: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
+caught  12 more than the answer: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
+13 of 13 caught

@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""A forwarder on 127.0.0.1 that cuts every connection through it after EVERY ms: dropper.py TARGET_PORT EVERY PORT_FILE"""
+"""A forwarder on 127.0.0.1 that cuts every connection through it after EVERY ms (0: never), and holds each piece DELAY ms:
+dropper.py TARGET_PORT EVERY PORT_FILE [DELAY]"""
 import os, socket, sys, threading, time
 target, every, name = int(sys.argv[1]), int(sys.argv[2]) / 1000, sys.argv[3]
+delay = int(sys.argv[4]) / 1000 if len(sys.argv) > 4 else 0
 live, lock, cuts = [], threading.Lock(), 0
 
 def pump(a, b):
     try:
-        while (d := a.recv(65536)): b.sendall(d)
+        while (d := a.recv(65536)):
+            if delay: time.sleep(delay)
+            b.sendall(d)
     except OSError: pass
     for s in (a, b):
         try: s.shutdown(socket.SHUT_RDWR)
@@ -23,7 +27,7 @@ def cutter():
 
 l = socket.create_server(("127.0.0.1", 0))
 open(name + ".new", "w").write(str(l.getsockname()[1])); os.rename(name + ".new", name)
-threading.Thread(target=cutter, daemon=True).start()
+if every: threading.Thread(target=cutter, daemon=True).start()
 while True:
     a, _ = l.accept()
     b = socket.create_connection(("127.0.0.1", target))

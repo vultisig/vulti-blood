@@ -1,0 +1,113 @@
+// How far a relay is, as the apps measure it (Tailcat.relayMs, Tailcat.nearestRelay): the time of a GET /derp/probe on a TLS
+// connection that is already open, the better of two. The first request, which warms the connection up, is not counted. The
+// caller has the connection, brings what comes and the time, and gives up after 4 seconds without an answer.
+namespace relaymap
+
+/// The apps' patience with each request.
+pub const PATIENCE_MS: u64 = 4_000
+const ASK: u64 = 3
+const MAX_HEAD: u64 = 16_384
+const MAX_BODY: u64 = 65_536
+
+pub struct Probe {
+    host: str,
+    asked: u64,
+    asked_at: u64,
+    best: Option<u64>,
+    over: bool,
+    part: std.bytes.Bytes,
+    /// Of the answer's body, once its head was read.
+    body: Option<u64>,
+}
+
+/// `host` with `:port` when that is not 443. It must be a name that a relay map or address may hold: `secure` checks it.
+pub fn Probe.new(host: str) -> Probe {
+    Probe { host: host.clone(), asked: 0, asked_at: 0, best: .None, over: false, part: std.bytes.Bytes.new(), body: .None }
+}
+
+/// The connection is open: the first request.
+pub fn Probe.start(mut p: Probe, now: u64, mut tx: std.bytes.Bytes) { if p.asked == 0 { ask(mut p, now, mut tx) } }
+
+fn ask(mut p: Probe, now: u64, mut tx: std.bytes.Bytes) {
+    tx.push_str("GET /derp/probe HTTP/1.1\r\nHost: ")
+    tx.push_str(p.host)
+    tx.push_str("\r\nUser-Agent: Go-http-client/1.1\r\n\r\n")
+    p.asked = p.asked + 1
+    p.asked_at = now
+}
+
+/// Nothing more to ask or wait for.
+pub fn Probe.done(p: Probe) -> bool { p.over }
+
+/// How long it took, in the units of `now`; none if the relay did not answer as one does.
+pub fn Probe.time(p: Probe) -> Option<u64> { p.best }
+
+/// The connection broke, or patience ran out. What was measured before counts.
+pub fn Probe.give_up(mut p: Probe) { p.over = true }
+
+/// Takes what came, cut anywhere.
+pub fn Probe.receive(mut p: Probe, data: [u8], now: u64, mut tx: std.bytes.Bytes) {
+    if p.over || p.asked == 0 { return }
+    p.part.push_bytes(data)
+    if p.body is .None {
+        let end = std.bytes.find(p.part.view_of(), 0, p.part.len(), "\r\n\r\n")
+        if end == p.part.len() {
+            if end > MAX_HEAD { p.over = true }
+            return
+        }
+        let n = length(p.part.view_of()[..end + 2])
+        if n is .None {
+            p.over = true
+            return
+        }
+        p.body = n
+        p.part.consume(end + 4)
+    }
+    let want = p.body ?? 0
+    if p.part.len() < want { return }
+    // More than was asked for: this is no longer an answer to one request.
+    if p.part.len() > want {
+        p.over = true
+        return
+    }
+    p.part.clear()
+    p.body = .None
+    if p.asked > 1 {
+        let took = now.saturating_sub(p.asked_at)
+        p.best = .Some(std.num.min(p.best ?? took, took))
+    }
+    if p.asked == ASK { p.over = true } else { ask(mut p, now, mut tx) }
+}
+
+/// How long the body is, if the answer is 200 and says so.
+fn length(head: [u8]) -> Option<u64> {
+    if head.len() < 13 || !std.bytes.eq(head[..9], "HTTP/1.1 ") || !std.bytes.eq(head[9..12], "200") || (head[12] != ' ' && head[12] != '\r') { return .None }
+    let found: Option<u64> = .None
+    let at = std.bytes.find(head, 0, head.len(), "\r\n") + 2
+    while at < head.len() {
+        let end = std.bytes.find(head, at, head.len(), "\r\n")
+        let line = head[at..end]
+        let colon = std.bytes.find(line, 0, line.len(), ":")
+        if named(line[..colon], "content-length") {
+            if found.is_some() || colon == line.len() { return .None }
+            let n: u64 = 0
+            let digits: u64 = 0
+            for b in line[colon + 1..] {
+                if b == ' ' || b == '\t' { continue }
+                if b < '0' || b > '9' || digits > 6 { return .None }
+                n = n * 10 + (b - '0').to_u64()
+                digits = digits + 1
+            }
+            if digits == 0 || n > MAX_BODY { return .None }
+            found = .Some(n)
+        }
+        at = end + 2
+    }
+    found
+}
+
+fn named(name: [u8], lower: str) -> bool {
+    if name.len() != lower.len() { return false }
+    for i in 0..name.len() { if (if name[i] >= 'A' && name[i] <= 'Z' { name[i] + 32 } else { name[i] }) != lower.byte(i) { return false } }
+    true
+}

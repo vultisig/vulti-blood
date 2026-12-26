@@ -1,0 +1,94 @@
+namespace relaymap.relaymap_tests
+
+/// https://tailcat.dev/derpmap.json on 2026-12-26.
+const REAL: str = "{\"Regions\":{\"301\":{\"RegionID\":301,\"RegionCode\":\"nyc\",\"RegionName\":\"New York City\",\"Latitude\":40.7128,\"Longitude\":-74.006,\"Nodes\":[{\"Name\":\"301a\",\"RegionID\":301,\"HostName\":\"tc301a.ipn.dev\",\"IPv4\":\"199.38.181.166\",\"IPv6\":\"2607:f740:f::26b\",\"CanPort80\":true}]},\"302\":{\"RegionID\":302,\"RegionCode\":\"sfo\",\"RegionName\":\"San Francisco\",\"Latitude\":37.7775,\"Longitude\":-122.416389,\"Nodes\":[{\"Name\":\"302a\",\"RegionID\":302,\"HostName\":\"tc302a.ipn.dev\",\"IPv4\":\"208.111.39.38\",\"IPv6\":\"2607:f740:0:3f::720\",\"CanPort80\":true}]},\"303\":{\"RegionID\":303,\"RegionCode\":\"fra\",\"RegionName\":\"Frankfurt\",\"Latitude\":50.1109,\"Longitude\":8.6821,\"Nodes\":[{\"Name\":\"303a\",\"RegionID\":303,\"HostName\":\"tc303a.ipn.dev\",\"IPv4\":\"185.178.202.197\",\"IPv6\":\"2a00:dd80:20::207\",\"CanPort80\":true}]},\"304\":{\"RegionID\":304,\"RegionCode\":\"tok\",\"RegionName\":\"Tokyo\",\"Latitude\":35.6764,\"Longitude\":139.65,\"Nodes\":[{\"Name\":\"304a\",\"RegionID\":304,\"HostName\":\"tc304a.ipn.dev\",\"IPv4\":\"172.238.7.124\",\"IPv6\":\"2600:3c18::2000:31ff:fe29:e8e8\",\"CanPort80\":true}]}}}"
+
+fn codes(json: str) -> str {
+    let out = ""
+    try { for r in relaymap.parse(json)? { out.push("${r.id}${r.code}/${r.nodes.len()} ") } } catch { e => { out = "$e" } }
+    out
+}
+
+test "the map the apps download" {
+    assert codes(REAL) == "301nyc/1 302sfo/1 303fra/1 304tok/1 "
+    let r = relaymap.parse(REAL)?
+    let n = r[2].nodes[0]
+    assert r[2].name == "Frankfurt" && n.host == "tc303a.ipn.dev" && n.name == "303a" && n.region_id == 303 && !n.insecure
+    assert n.derp_port == 0 && n.stun_port == 0 && n.cert == ""
+    // It goes into an address and comes back.
+    let a = tcaddr.Address { server: [1; 32], disco: [2; 32], psk: [3; 32], regions: [r[2].clone()], region_id: 0 }
+    let b = tcaddr.decode(tcaddr.encode(a))?
+    assert b.regions[0].nodes[0].host == "tc303a.ipn.dev"
+    // tailcat leaves the number out of an address (Encode), and counts from 1 when it reads one.
+    assert b.regions[0].id == 1
+}
+
+test "regions and nodes that cannot be used" {
+    assert codes("{\"Regions\":{\"9\":{\"RegionID\":9,\"RegionCode\":\"i\",\"Nodes\":[{\"HostName\":\"a\"}]},\"2\":{\"RegionID\":2,\"RegionCode\":\"b\",\"Nodes\":[{\"HostName\":\"b\"},{\"HostName\":\"s\",\"STUNOnly\":true},{\"IPv4\":\"1.2.3.4\"},null]}}}") == "2b/1 9i/1 "
+    assert codes("{\"Regions\":{\"1\":{\"RegionID\":1,\"Avoid\":true,\"Nodes\":[{\"HostName\":\"a\"}]},\"3\":{\"RegionID\":3},\"4\":null,\"5\":{\"Nodes\":[{\"HostName\":\"a\"}]}}}") == ""
+    for bad in ["", "{}", "[]", "null", "{\"Regions\":7}", "{\"Regions\":{\"1\":{\"RegionID\":\"1\"}}}", "{\"Regions\":{}} x", "{\"Regions\":{\"1\":{\"RegionID\":1,\"Nodes\":[7]}}}"] { assert codes(bad) == "BadMap { }" || codes(bad) == "BadMap {}" || codes(bad) == "BadMap" }
+}
+
+test "the quickest, and the first of two" {
+    assert relaymap.nearest([.Some(30), .None, .Some(7), .Some(7)]) == .Some(2)
+    assert relaymap.nearest([.None, .None]) == .None && relaymap.nearest([]) == .None
+    assert relaymap.nearest([.None, .Some(std.u64.MAX)]) == .Some(1)
+}
+
+const OK: str = "HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\nDate: Sat, 26 Dec 2026 09:00:00 GMT\r\nContent-Length: 0\r\n\r\n"
+
+/// Answers after 500, 40, 30, `cut` bytes at a time. How it ended.
+fn asked(answers: [str], cut: u64) -> str {
+    let p = relaymap.Probe.new("relay.example")
+    let tx = std.bytes.Bytes.new()
+    let now: u64 = 1000
+    p.start(now, mut tx)
+    let n: u64 = 0
+    for a in answers {
+        if !std.bytes.eq(tx, "GET /derp/probe HTTP/1.1\r\nHost: relay.example\r\nUser-Agent: Go-http-client/1.1\r\n\r\n") { return "asked something else" }
+        tx.clear()
+        now = now + [500u64, 40, 30, 1][n]
+        n = n + 1
+        let at: u64 = 0
+        while at < a.len() {
+            let end = std.num.min(at + cut, a.len())
+            p.receive(std.bytes.of_str(a)[at..end], now, mut tx)
+            at = end
+        }
+        if p.done() { return "done after $n: ${p.time()}" }
+    }
+    p.give_up()
+    "gave up: ${p.time()}"
+}
+
+test "three requests, the first not counted, the better of two" {
+    for cut in [1u64, 7, 1000] {
+        assert asked([OK, OK, OK], cut) == "done after 3: ${Option.Some(30u64)}"
+        assert asked([OK, "HTTP/1.1 200 OK\r\ncontent-length:  5\r\n\r\nhello", OK], cut) == "done after 3: ${Option.Some(30u64)}"
+    }
+    // What was measured before a failure counts.
+    assert asked([OK, OK], 1000) == "gave up: ${Option.Some(40u64)}"
+    assert asked([OK, OK, "HTTP/1.1 503 No\r\nContent-Length: 0\r\n\r\n"], 1000) == "done after 3: ${Option.Some(40u64)}"
+    assert asked([OK], 1000) == "gave up: ${Option<u64>.None}"
+}
+
+test "answers that are none" {
+    let none = "done after 1: ${Option<u64>.None}"
+    for a in [
+        "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n", "HTTP/1.1 2000 OK\r\nContent-Length: 0\r\n\r\n", "SSH-2.0-x\r\n\r\n", "\r\n\r\n",
+        "HTTP/1.1 200 OK\r\n\r\n", "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nContent-Length: 0\r\n\r\n", "HTTP/1.1 200 OK\r\nContent-Length: -1\r\n\r\n",
+        "HTTP/1.1 200 OK\r\nContent-Length:\r\n\r\n", "HTTP/1.1 200 OK\r\nContent-Length: 99999999999999999999999\r\n\r\n", "HTTP/1.1 200 OK\r\nContent-Length: 70000\r\n\r\n",
+        "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\nmore",
+    ] { assert asked([a.clone()], 1000) == none }
+    assert std.text.starts_with(asked(["HTTP/1.1 200 OK\r\nx: ${std.text.repeat("y", 20_000)}"], 1000), "done after 1")
+}
+
+test "the better of two, also when it is the first" {
+    let p = relaymap.Probe.new("relay.example")
+    let tx = std.bytes.Bytes.new()
+    p.start(0, mut tx)
+    p.receive(OK, 500, mut tx)
+    p.receive(OK, 530, mut tx)
+    p.receive(OK, 580, mut tx)
+    assert p.done() && p.time() == .Some(30)
+}

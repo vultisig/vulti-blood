@@ -5,6 +5,7 @@
 //                                       address in FILE, SIZE bytes each way, by the relay at PORT
 //   tailcat hold FILE PORT SECONDS      one connection, a line a second, each to come back: long enough
 //                                       and the tunnel's keys are renewed under it
+//   tailcat choose MAP ROOTS              measures the relays of a map, all of them on 127.0.0.1 over TLS, and names the nearest
 //   tailcat shake PORT COUNT ROOTS       COUNT connections with a TLS handshake each and nothing after, timed
 //   tailcat serve FILE PORT SECONDS     writes its address to FILE; both ports send back what comes
 // Each may end with ROOTS [HOST]: then TLS, the relay's certificate checked against the PEM file ROOTS for
@@ -27,6 +28,8 @@ pub fn main() -> u8 {
                 dial(a[1], std.num.parse_u64(a[2])?.to_u16(), std.num.parse_u64(a[3])?, std.num.parse_u64(a[4])?, roots, host)?
             } else if a.len() >= 4 && a.len() <= 6 && a[0] == "hold" {
                 hold(a[1], std.num.parse_u64(a[2])?.to_u16(), std.num.parse_u64(a[3])?, roots, host)?
+            } else if a.len() == 3 && a[0] == "choose" {
+                choose(a[1], a[2])?
             } else if a.len() == 4 && a[0] == "shake" {
                 shake(std.num.parse_u64(a[1])?.to_u16(), std.num.parse_u64(a[2])?, a[3])?
             } else if a.len() >= 4 && a.len() <= 6 && a[0] == "serve" {
@@ -272,6 +275,53 @@ fn dial(file: str, port: u16, size: u64, times: u64, roots: str, host: str)
     let end = millis() + 100
     while millis() < end { turn(mut l, mut n, end)? }
     say("done; to the relay ${l.sent} bytes, from it ${l.received}, joined again ${l.again} times")
+}
+
+fn choose(map: str, roots: str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.os.Errno, std.Malformed, Oops } {
+    let regions = relaymap.parse(std.sys.Fs.read_text(map)?) catch { _ => fail Oops { why: "not a relay map" } }
+    let times: Vec<Option<u64>> = []
+    // One after the other; the apps ask all at once.
+    for r in regions {
+        let p = relaymap.Probe.new("${r.nodes[0].host}:${r.nodes[0].derp_port}")
+        try { measure(mut p, r.nodes[0], roots)? } catch { std.sys.IoError { .. } | Oops { .. } => p.give_up(), std.os.Errno { code } => fail std.os.Errno { code } }
+        say("region ${r.id}: ${p.time()} us")
+        times.push(p.time())
+    }
+    if relaymap.nearest(times) is .Some(i) { say("nearest: ${regions[i].id}") } else { say("nearest: none") }
+}
+
+fn measure(mut p: relaymap.Probe, r: tcaddr.Node, roots: str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Fs } fails { std.sys.IoError, std.os.Errno, Oops } {
+    let l = open(r.derp_port.to_u16())?
+    defer shut(move l)
+    cover(mut l, roots, r.host)?
+    let limit = millis() + relaymap.PATIENCE_MS
+    while !p.done() {
+        if l.cover[0].ready() {
+            p.start(std.sys.Clock.now() / 1000, mut l.tx)
+            if l.tx.len() > 0 {
+                try { l.cover[0].send(l.tx, mut l.wire)? } catch { e => fail Oops { why: "TLS: $e" } }
+                l.tx.clear()
+                limit = millis() + relaymap.PATIENCE_MS
+            }
+        }
+        while l.wire.len() > 0 {
+            let k = std.sys.Net.send_from(l.fd, l.wire, 0)?
+            l.wire.consume(k)
+        }
+        let now = millis()
+        if now >= limit { fail Oops { why: "no answer" } }
+        let events: Vec<std.sys.PollEvent> = []
+        let _ = std.sys.Poll.wait(mut l.poller, mut events, .Some((limit - now) * 1_000_000))?
+        l.rx.clear()
+        if std.sys.Net.recv_upto(l.fd, mut l.rx, 65536)? == 0 { fail Oops { why: "closed" } }
+        l.plain.clear()
+        try { l.cover[0].receive(l.rx, mut l.plain, mut l.wire)? } catch { e => fail Oops { why: "TLS: $e" } }
+        p.receive(l.plain, std.sys.Clock.now() / 1000, mut l.tx)
+        if l.tx.len() > 0 {
+            try { l.cover[0].send(l.tx, mut l.wire)? } catch { e => fail Oops { why: "TLS: $e" } }
+            l.tx.clear()
+        }
+    }
 }
 
 fn shake(port: u16, times: u64, roots: str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.os.Errno, Oops } {
