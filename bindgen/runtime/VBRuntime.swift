@@ -79,8 +79,9 @@ private final class VBThread {
 
 /// The library behind one module's C functions.
 final class VBLibrary: @unchecked Sendable {
-    /// A thread's output buffer at first; it doubles on VB_TOO_SMALL.
-    static let firstCapacity = 64 * 1024
+    /// A thread's output buffer at first; four times as much on VB_TOO_SMALL, when the call is made again.
+    /// Memory that is never written is never taken, so a generous first size costs nothing.
+    static let firstCapacity = 1 << 20
     /// Past this a callee that keeps asking for more is wrong.
     static let maxCapacity = 1 << 30
     /// A buffer that grew past this is given back after the call.
@@ -219,7 +220,7 @@ final class VBLibrary: @unchecked Sendable {
             if n == -1 { return nil }
             guard n == -2 else { throw VBError.malformedResult(function: function) }
             guard t.capacity < Self.maxCapacity else { throw VBError.resultTooLarge(function: function) }
-            t.resize(to: t.capacity * 2)
+            t.resize(to: t.capacity * 4)
         }
     }
 

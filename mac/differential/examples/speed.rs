@@ -69,6 +69,18 @@ fn list(all: &[Vec<u8>]) -> Vec<u8> { all.iter().fold(F::default().u32(all.len()
 
 struct Table { only: Option<String>, over: Vec<String> }
 impl Table {
+    /// As `row`, of something that needs what `made` makes, each time anew and not timed: the end of an object.
+    fn after<R, L>(&mut self, name: &str, mut rust_made: impl FnMut() -> R, mut rust: impl FnMut(R), mut blood_made: impl FnMut() -> L, mut blood: impl FnMut(L)) {
+        if self.only.as_ref().is_some_and(|o| !name.contains(o.as_str())) { return; }
+        fn run<T>(made: &mut impl FnMut() -> T, f: &mut impl FnMut(T)) -> f64 { let x = made(); let t = Instant::now(); f(x); t.elapsed().as_secs_f64() * 1e6 }
+        let (mut r, mut l) = (vec![], vec![]);
+        let t = Instant::now();
+        while r.len() < 5 || r.len() < 201 && t.elapsed().as_secs() < 4 { r.push(run(&mut rust_made, &mut rust)); l.push(run(&mut blood_made, &mut blood)); }
+        r.sort_by(f64::total_cmp); l.sort_by(f64::total_cmp);
+        let (r, l) = (r[r.len() / 2], l[l.len() / 2]);
+        println!("| {name} | {r:.2} | {l:.2} | {:.2} |", l / r);
+        if l > r { self.over.push(format!("{name} {:.2}", l / r)); }
+    }
     fn row(&mut self, name: &str, rust: &mut dyn FnMut(), blood: &mut dyn FnMut()) {
         if self.only.as_ref().is_some_and(|o| !name.contains(o.as_str())) { return; }
         fn run(f: &mut dyn FnMut(), n: u32) -> f64 { let t = Instant::now(); for _ in 0..n { f(); } t.elapsed().as_secs_f64() * 1e6 / n as f64 }
@@ -203,6 +215,8 @@ fn main() {
             &mut || { let u = b("vault_unlock").number(&[&public, &pf], &[v]); b("unlocked_vault_reconcile").raw(&[], &[u, v, bl, NOW]); end(u); });
         let (ru, bu) = (made.vault.unlock(public.clone(), parts.clone()).unwrap(), b("vault_unlock").number(&[&public, &pf], &[v]));
         t.row(&format!("reconcile again, nothing new, {n} logins"), &mut || { black_box(ru.reconcile(&made.vault, &rl, NOW).unwrap()); }, &mut || { b("unlocked_vault_reconcile").raw(&[], &[bu, v, bl, NOW]); });
+        t.after(&format!("lock: the end of a session that has read {n} logins"), || { let u = made.vault.unlock(public.clone(), parts.clone()).unwrap(); u.reconcile(&made.vault, &rl, NOW).unwrap(); u }, drop,
+            || { let u = b("vault_unlock").number(&[&public, &pf], &[v]); b("unlocked_vault_reconcile").raw(&[], &[u, v, bl, NOW]); u }, end);
         t.row(&format!("VaultLog.fromBytes, {n} logins"), &mut || { black_box(VaultLog::from_bytes(lb.clone()).unwrap()); }, &mut || end(b("vault_log_from_bytes").number(&[&lb], &[])));
         t.row(&format!("VaultLog.toBytes, {n} logins"), &mut || { black_box(rl.to_bytes().unwrap()); }, &mut || { b("vault_log_to_bytes").raw(&[], &[bl]); });
         t.row(&format!("VaultLog.summary, {n} logins"), &mut || { black_box(rl.summary().unwrap()); }, &mut || { b("vault_log_summary").raw(&[], &[bl]); });
@@ -223,6 +237,19 @@ fn main() {
             let af = list_cases::ask_frame(&ask());
             t.row(&format!("EntryIndex.view, {what}, {n} logins"), &mut || { black_box(ri.view(ask(), None)); }, &mut || { b("entry_index_view").raw(&[&af], &[bi, 0]); });
         }
+        for word in ["a", "mail", "amber"] {
+            let ask = |q: &str| IndexAsk { query: q.into(), sort: IndexSort::Name, kind: IndexKind::All, factor: None, pill: None, used: HashMap::new() };
+            let (other, af) = (list_cases::ask_frame(&ask("zq")), list_cases::ask_frame(&ask(word)));
+            t.after(&format!("EntryIndex.view, \"{word}\" typed, {n} logins"), || { ri.view(ask("zq"), None); }, |_| { black_box(ri.view(ask(word), None)); },
+                || { b("entry_index_view").raw(&[&other], &[bi, 0]); }, |_| { b("entry_index_view").raw(&[&af], &[bi, 0]); });
+        }
+        t.after(&format!("lock: the end of an EntryIndex, {n} logins"), || EntryIndex::new(Wiped(all.clone()), HashMap::new()), drop, || b("entry_index_new").number(&[&frame, &[0; 4]], &[]), end);
+        let plain = list_cases::ask_frame(&IndexAsk { query: String::new(), sort: IndexSort::Name, kind: IndexKind::All, factor: None, pill: None, used: HashMap::new() });
+        let letter: Vec<&Entry> = all.iter().filter(|e| e.host.starts_with('m')).collect();
+        t.row(&format!("open one letter: a view and siteLabels of its {} rows, {n} logins", letter.len()), &mut || {
+            black_box(ri.view(IndexAsk { query: String::new(), sort: IndexSort::Name, kind: IndexKind::All, factor: None, pill: None, used: HashMap::new() }, None));
+            for e in &letter { black_box(site_labels(e.host.clone())); }
+        }, &mut || { b("entry_index_view").raw(&[&plain], &[bi, 0]); for e in &letter { b("site_labels").raw(&[e.host.as_bytes()], &[]); } });
         end(bi);
 
         let key = vulti_core::quick::SoftwareDeviceKey::from_bytes([7; 32]).unwrap();
@@ -245,6 +272,8 @@ fn main() {
         t.row(&format!("QuickStore.get, {n} logins"), &mut || { black_box(rq.get(known.clone(), host.clone()).unwrap()); }, &mut || { b("quick_store_get_begin").raw(&[host.as_bytes()], &[]); b("quick_store_get_finish").raw(&[host.as_bytes(), &one], &[bq]); });
         t.row(&format!("QuickStore.find, {n} logins"), &mut || { black_box(rq.find(known.clone(), "bank".into()).unwrap()); }, &mut || { b("quick_store_find_begin").raw(&[b"bank"], &[]); b("quick_store_find_finish").raw(&[b"bank", &word], &[bq]); });
         t.row(&format!("QuickStore.toBytes, {n} logins"), &mut || { black_box(rq.to_bytes().unwrap()); }, &mut || { b("quick_store_to_bytes").raw(&[], &[bq]); });
+        t.after(&format!("lock: QuickKeyMemo.clear, {n} logins"), || { let m = QuickKeyMemo::new(); QuickStore::rebuild_with(known.clone(), m.clone(), all.clone(), 20).unwrap(); m }, |m| m.clear(),
+            || { let m = b("quick_key_memo_new").number(&[], &[]); let w = begin(m); end(b("quick_rebuild_finish").number(&[&sites], &[w])); end(w); m }, |m| { b("quick_key_memo_clear").raw(&[], &[m]); });
         end(bq); end(bm);
     }
 

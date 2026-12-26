@@ -124,6 +124,12 @@ priv fn selected(mut c: Conn, news: bool, now: u64) {
         c.dups = c.dups + 1
         c.work = true
     }
+    if news && c.recovering && held(c, c.mark, c.max) > 2 * c.mss {
+        // What was sent after the last of the repairs is there, and what is still missing is not: lost once more. Nothing
+        // in RFC 6675 sees that, and only the timeout would help.
+        c.high = c.una
+        c.again = true
+    }
     // Not for what a timeout sent again.
     if c.recovering || c.sacked.len() == 0 || before(c.una, c.recover) { return }
     if c.dups < 3 && !before(c.una, lost_to(c)) { return }
@@ -195,6 +201,7 @@ priv fn again(mut c: Conn, l: Limits, now: u64, from: u32, end: u32, mut to: Vec
     let sent = send(mut c, l, now, at, std.num.min(n, c.out.len - std.num.min(at, c.out.len)), mut to)
     let after = plus(from, sent)
     if before(c.nxt, after) { c.nxt = after }
+    c.mark = c.max
     arm(mut c, l, now)
     sent
 }

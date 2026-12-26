@@ -80,7 +80,7 @@ Two counts: UniFFI's file has **333** calls, and `binding.py` counts those: **30
 
 The other two exports are `interfaceVersion` and `objectEnd`.
 
-**The whole again on one library of all exports** (own back end sha256 `3aa04d7fdfb2b365`, clang `a018e6c1ff967bfa`): 23 parts, two seeds, both back ends: 7,099,960 cases, 1,408,992 damaged arguments, 0 wrong, 0 traps. The memory search over it: nothing left behind, both back ends.
+**The whole again on one library of all exports, over the ports of `9c1ec7dd`** (own back end sha256 `511ea1b50fe5a13c`, clang `b0e72787c7891414`): 24 parts, two seeds, both back ends: 7,109,670 cases, 1,409,898 damaged arguments, 0 wrong, 0 traps. The memory search over it: nothing left behind, both back ends.
 
 ## Secrets
 Objects are `std.hot` handles (decision 22): Swift has a number. `mac/blood-ffi/residue.sh` looks through the whole memory of the process for known secrets after each kind of call, each refusal and each end, on both back ends:

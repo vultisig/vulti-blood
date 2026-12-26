@@ -33,12 +33,12 @@ Where the seal of 1280 bytes goes: upstream's own ChaCha20-Poly1305 takes 757 ns
 
 | Pairing (who dials) | seconds, 3 runs | vs tailcat↔tailcat |
 |---|---|---|
-| tailcat to tailcat (baseline) | 4.7, 5.2, 4.0 | 1.00 |
-| tailcat dials Blood (Blood is the server) | 3.1, 3.5, 3.5 | 0.74 |
-| Blood dials tailcat (Blood is the client) | 3.2, 3.4, 3.1 | 0.68 |
-| Blood to Blood | 1.2, 1.0, 1.8 | 0.26 |
+| tailcat to tailcat (baseline) | 4.7, 5.9, 4.8 | 1.00 |
+| tailcat dials Blood (Blood is the server) | 4.2, 3.1, 3.7 | 0.72 |
+| Blood dials tailcat (Blood is the client) | 3.6, 3.1, 3.3 | 0.65 |
+| Blood to Blood | 1.1, 1.0, 1.3 | 0.23 |
 
-Faster than tailcat↔tailcat in every pairing. The relay (Go) is the same in all four, so what differs is the two ends; a single machine shares the cores between both ends and the relay, so these are rough.
+These are with SACK and CUBIC (libllvm; clang much the same). Faster than tailcat↔tailcat in every pairing. The relay (Go) is the same in all four, so what differs is the two ends; a single machine shares the cores between both ends and the relay, so these are rough.
 
 3 iroh relay, 8 iroh's QUIC: not started, so no rows. An earlier version of the joined program stood still in about 1 of 8 of these runs; that is mended (`tailcat.md`).
 

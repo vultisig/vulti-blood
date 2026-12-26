@@ -316,7 +316,7 @@ priv fn data(mut c: Conn, l: Limits, s: Segment, bytes: [u8], fin: bool, now: u6
     // Out of order, or a hole filled: at once, one for each (RFC 5681 section 4.2).
     if at > 0 || held || (d.len() == 0 && !c.peer_fin) {
         send_ack(mut c, l, mut to)
-    } else if c.unacked >= 2 * c.longest && c.unacked > 0 && !c.peer_fin {
+    } else if c.unacked * 10 >= 19 * c.longest && c.unacked > 0 && !c.peer_fin {
         send_ack(mut c, l, mut to)
     } else if c.ack_at == NEVER && !c.ack_now {
         c.ack_at = now + ACK_DELAY

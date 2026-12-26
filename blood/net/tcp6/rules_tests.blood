@@ -1153,3 +1153,58 @@ test "the clock begins again with what is sent again" {
     assert said(mut t) == ". 1001 1 1000"
     assert wait(mut t) == 200
 }
+
+test "ranges go with data too" {
+    let t = answered([2, 4, 0x04, 0xc4, 1, 1, 4, 2])?
+    give(mut t, 1001, 1, ACK, 60000, bytes(1000))
+    let _ = ranges(mut t)
+    assert write(mut t, 3000) == 3000
+    // The option takes 12 of the 1220.
+    let out = t.s.poll(t.now)
+    let at: u64 = 1
+    for p in out {
+        let .Some(g) = tcp6.parse(p, PEER) else { assert false; return }
+        assert p.len() <= 1280 && g.count == 1 && g.blocks[0] == t.theirs + 1001 && g.seq == t.ours + at.to_u32()
+        at = at + g.to - g.from
+    }
+    assert out.len() == 3 && at == 3001 && out[0].len() == 1280
+    // The hole full: none any more, and whole segments.
+    give(mut t, 1, 3001, ACK, 60000, bytes(1000))
+    let _ = said(mut t)
+    assert write(mut t, 1220) == 1220
+    assert said(mut t) == ". 3001 2001 1220"
+}
+
+test "sent again, and lost again" {
+    let t = selective(20000)?
+    has(mut t, 1001, [2001, 5001])
+    assert said(mut t) == ". 1001 1 1000"
+    has(mut t, 1001, [2001, 8001])
+    let _ = said(mut t)
+    // All that was out before it, and some of what followed: not yet enough.
+    has(mut t, 1001, [2001, 11001])
+    let more = said(mut t)
+    assert more.split(",").len() >= 3 && !more.contains(" 1001 1")
+    has(mut t, 1001, [2001, 13001])
+    assert !said(mut t).contains(". 1001 1")
+    // More than two segments from after the repair.
+    has(mut t, 1001, [2001, 14001])
+    assert said(mut t).starts_with(". 1001 1 1000")
+    // Once for that.
+    has(mut t, 1001, [2001, 14001])
+    assert said(mut t) == ""
+}
+
+test "a repair is not lost because what went before it came" {
+    let t = selective(20000)?
+    has(mut t, 1001, [2001, 5001])
+    assert said(mut t) == ". 1001 1 1000"
+    has(mut t, 1001, [2001, 8001])
+    has(mut t, 8001, [9001, 11001])
+    assert said(mut t).contains(". 11001 1 1000, . 12001 1 1000, . 13001 1 1000")
+    // Now 8001 is lost too, and goes again after 13001.
+    has(mut t, 8001, [9001, 12001])
+    assert said(mut t).starts_with(". 8001 1 1000")
+    has(mut t, 8001, [9001, 14001])
+    assert !said(mut t).contains(". 8001 1")
+}

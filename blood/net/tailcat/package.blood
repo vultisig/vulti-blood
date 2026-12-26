@@ -4,6 +4,7 @@
 Package {
     name: "tailcat"
     version: "0.1.0"
+    entry: "tailcat.tool.main"
     // .Net, .Env, .Fs, .Stdio, .Clock: tool.blood alone.
     caps: [.Random, .Net, .Env, .Fs, .Stdio, .Clock]
     deps: [
