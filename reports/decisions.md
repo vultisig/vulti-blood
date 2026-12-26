@@ -234,3 +234,19 @@ strength of this message.
       missing, or different, with the reason).
     Nothing ships; test vaults only; no cryptographer has read it. Work
     that does not serve this build waits.
+
+28. **Owner, 2026-12-26**: "you can make our repo public, once you check
+    the only contributor has been you and vulti-admin". Checked over all
+    17 branches and 998 commits: every author is vulti-admin; committers
+    are vulti-admin and two machine identities (Claude, GitHub); trailers
+    name only Claude models. The coordinator then said that the
+    repository holds the private fixes and reviews of holes in versions
+    26.6 to 26.8; the owner: "its fine, vulti is not in production yet".
+    So `vultisig/vulti-blood` is made public as it is, `vulti-wip/`
+    branches included. This ends "agent-tools work goes ONLY to
+    vulti-blood ... until I say so" as a secrecy rule; where each branch
+    is pushed does not change without the owner's word (no pushes of
+    `vulti-wip/` work to `vultisig/vulti`, no pull requests). Before the
+    change: no token found on any branch; private-key markers only in
+    test vectors and the SSH-key item's own format strings; no personal
+    address on main or in any commit message.
