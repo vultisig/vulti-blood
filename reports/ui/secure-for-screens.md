@@ -80,7 +80,20 @@ v.secret_editor("key", tr("Private key"), s.key, ui.SecretEditorSpec { width: 44
 v.secret_text("shown", tr("Password"), s.pw, ui.SecretTextSpec { per_row: 0u64 })
 ```
 
-Monospaced; the Swift's `CopyRow` is too. Hidden, draw ten dots with `v.text`, as the Swift does: the true number would tell the length. `spoken: true` lets a screen
+With line breaks, such as a revealed key on an item's page:
+
+```blood
+v.scroll("box", ui.Box { w: .Fill, h: .Fixed { pt: 200.0 } }) { mut v =>
+    v.secret_lines("key", tr("Private key"), s.key, ui.SecretEditorSpec { width: 440.0, style }, true)
+}
+```
+
+It sets the text as `secret_editor` does, from the store, and takes no focus and no keys. The last argument is `spoken`: `true` on the item's page only (row 4 of `visual-differences.md`, proposed, not decided).
+
+**The height.** The editor and `secret_lines` tell other programs the height of the part in view, not the whole. That hides the number of lines only where the scroll is full: a text shorter than
+its box still shows it. And give them a scroll of their own: the position of whatever stands below them in the same scroll tells their full height.
+
+Of one line (`secret_text`): monospaced; the Swift's `CopyRow` is too. Hidden, draw ten dots with `v.text`, as the Swift does: the true number would tell the length. `spoken: true` lets a screen
 reader read it. Not selectable; the Swift's is.
 
 ## Ask, compare, hand to the core

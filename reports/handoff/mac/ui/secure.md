@@ -63,6 +63,7 @@ Size: `strip -x target/ui-secure/uisec` and give it.
 2. Choose a Japanese or Chinese input method, then type in the password field: Latin letters, no candidate window. In Name beside it the method works as before.
 3. Switch to another program while the password field has the focus, and type there: it must work.
 4. VoiceOver (Cmd+F5): the field is a "secure text field" named Password, with no content and no number of characters. With Show on, only "Your password" is read; after "Let it be read out", the text.
+   The same with "Several lines" on: "Your password, in lines", and its line breaks.
 5. Paste into the field. macOS may ask whether the probe may read the pasteboard: say if it does, and with which macOS.
 6. Copy, then look in a clipboard manager if there is one: it must not be listed. `look` too uses the private pasteboard; for the real one start
    `target/ui-secure/uisec` by itself, and copy only the test word.

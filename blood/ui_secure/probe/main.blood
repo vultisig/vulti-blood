@@ -53,7 +53,8 @@ pub fn draw(s: App, mut v: ui.View<Msg>) {
         else { v.secret_field("pw", "Password", s.pw, s.reveal, ui.FieldSpec {}, |move c| Msg.Pw { change: move c }) }
         // Lengths only.
         v.label("holds ${s.pw.count()} characters, ${s.pw.len()} bytes, locked ${s.locks} times")
-        if s.show { v.secret_text("shown", "Your password", s.pw, ui.SecretTextSpec { per_row: 16u64, spoken: s.speak }) }
+        if s.show && s.lines { v.secret_lines("read", "Your password, in lines", s.pw, ui.SecretEditorSpec { width: 300.0 }, s.speak) }
+        else if s.show { v.secret_text("shown", "Your password", s.pw, ui.SecretTextSpec { per_row: 16u64, spoken: s.speak }) }
         v.row("one", ui.Box { gap: 8.0 }) { mut v =>
             v.button("reveal", if s.reveal { "Dots" } else { "Reveal" }, Msg.Reveal)
             v.button("show", if s.show { "Hide" } else { "Show" }, Msg.Show)
