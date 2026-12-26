@@ -21,3 +21,6 @@ Report, and how to run each: `reports/net/libtailcat.md`. On a Mac: `reports/net
 | `tc.py` | the header by ctypes |
 
 PEER is `checks/net/tailcat-peer` built. Go's library: tailcat v0.8.0, `go build -buildmode=c-shared` (`c-archive` for `size.sh`) of `./cmd/libtailcat` with its `build-tags.txt`.
+
+`often.py` fails now and then by one transfer over its "one in 20", and a rerun passes. Counted on 2026-12-26, 14 runs each, taken in turn, 2,800 transfers: 21
+waited for a timeout of TCP's, with the library of the commit before `libtailcat.Trust` 28, with Go's own 734.
