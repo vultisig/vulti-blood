@@ -1,0 +1,164 @@
+/// Every request the extension can make, and what comes back: the cases of apple/Harness/BrowserRelayTest.swift, and of
+/// each branch of `BrowserRequests.handle`.
+namespace app.browser_tests
+
+const T0: u64 = 1766700000
+
+/// What the app was asked, in order: a request that must not reach it leaves nothing here.
+struct Asked { said: Vec<str> }
+
+layer Told(box: u64): app.browser.Actions {
+    fn locked() -> Option<bool> { .Some(true) }
+    fn query(host: str) -> Result<Vec<app.browser.Login>, str> {
+        note(box, "query $host")
+        if host == "none.org" { return .Err("Cancelled") }
+        if host != "bank.com" { return .Ok([]) }
+        let code = vault.entry.Totp { secret: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false }
+        let half = code.clone()
+        half.piece = 1
+        .Ok([
+            app.browser.Login { username: "alice", password: "p\"w\\\n\u{1}é", recent: true, home: "other.example" }
+            app.browser.Login { username: "bob", password: "x", totp: .Some(code) }
+            app.browser.Login { username: "carol", password: "y", totp: .Some(half) }
+            app.browser.Login { username: "dave", password: "z", owner_code: true }
+        ])
+    }
+    fn find(query: str) -> Result<Vec<app.browser.Found>, str> { note(box, "find $query"); .Ok([app.browser.Found { site: "a.example", username: "u", password: "p", shared: true }]) }
+    fn save(host: str, username: str, password: str, url: str) -> Result<bool, str> { note(box, "save $host $username $password $url"); if username == "cancel" { .Err("Not saved") } else { .Ok(true) } }
+    fn used(host: str, username: str, on: str) -> app.browser.Used { note(box, "used $host $username $on"); if on.is_empty() { app.browser.Used {} } else { app.browser.Used { code: "c1", added: true } } }
+    fn generate(style: app.browser.Style) -> Option<app.browser.Made> {
+        note(box, "generate ${style.words ?? 99} ${said(style.digits)} ${said(style.special)} ${style.most ?? 99}")
+        .Some(app.browser.Made { password: "made", words: 3, digits: true, special: false })
+    }
+    fn edit(host: str, before: str, username: str, password: str, site: str) -> Result<bool, str> { note(box, "edit $host $before>$username $password $site"); .Ok(false) }
+    fn add_code(code: vault.entry.Totp, host: str, username: str) -> Result<app.browser.Added, str> {
+        note(box, "add_code ${code.secret} ${code.issuer} $host $username")
+        if username.is_empty() { .Ok(.Pick { usernames: ["a", "b"] }) } else { .Ok(.Saved { username: username.clone(), locked: username == "locked" }) }
+    }
+    fn cards(host: str) -> Result<Vec<app.browser.Card>, str> { note(box, "cards $host"); if host == "bank.com" { .Ok([app.browser.Card { title: "Visa", number: "4111", cvv: "123" }]) } else { .Err("locked") } }
+    fn agent_fill(host: str) -> Option<app.browser.Fill> { note(box, "agent_fill $host"); .Some(app.browser.Fill { rotation: "r", form: "change", username: "alice", current: "old", new: .Some("new") }) }
+    fn agent_filled(rotation: str, r: app.browser.Report) {
+        let after = if r.after is .Some(a) { "${a.left_form} ${a.error_shown} ${a.asks_code}" } else { "-" }
+        note(box, "agent_filled $rotation ${r.username} ${r.current} ${r.new} ${r.code} ${r.reason ?? "-"} $after")
+    }
+    fn code_ask(host: str, username: str) -> Result<str, str> { note(box, "code_ask $host $username"); if username == "dave" { .Ok("i1") } else { .Err("not a login whose code the owner keeps") } }
+    fn code_state(id: str) -> Option<app.browser.Asked> {
+        match id { "1" => .Some(.Asking), "2" => .Some(.Given { code: "123456", left: 9, next: "654321", period: 30 }), "3" => .Some(.Declined), "4" => .Some(.Ended), "5" => .Some(.Given { code: "77", left: 1, next: "", period: 0 }), _ => .None }
+    }
+    fn codes_in(image: [u8]) -> Vec<str> { if std.bytes.eq(image, b"qr") { ["https://vulti.org/c#x", "OTPAUTH://totp/a?secret=GEZDGNBVGY3TQOJQ"] } else { [] } }
+    fn now() -> u64 { T0 }
+}
+
+fn said(b: Option<bool>) -> str { if b is .Some(x) { "$x" } else { "-" } }
+fn note(box: u64, s: str) { std.hot.with_box_mut<Asked, ()>(box) { mut a => a.said.push(s.clone()) } }
+
+/// The reply to `message`, and what the app was asked for it.
+fn ask(message: str, from_browser: bool) -> (str, str) {
+    let box = std.hot.box_new<Asked>(Asked { said: [] })
+    let r = provide { Told(box) } { app.browser.answer(std.bytes.of_str(message), from_browser) }
+    let said = std.hot.with_box<Asked, str>(box) { a => std.text.join(a.said, "; ") }
+    let t = std.text.from_utf8_lossy(r)
+    r.zeroize()
+    // What is said is JSON, whatever was asked.
+    assert key_shares.sjson.Doc.parse_text(std.bytes.of_str(t), key_shares.sjson.Limits {}).is_some()
+    (t, said)
+}
+
+const FAILS: str = "{\"ok\":false,\"error\":\""
+
+test "each request: what is answered, and what the app is asked for it" {
+    let cases: Vec<(str, str, str)> = [
+        (r#"{"type":"status"}"#, r#"{"ok":true,"locked":true}"#, "")
+        (r#"{"type":"query","host":"other.org"}"#, r#"{"ok":true,"credentials":[]}"#, "query other.org")
+        (r#"{"type":"query","host":"none.org"}"#, r#"{"ok":false,"error":"Cancelled"}"#, "query none.org")
+        (r#"{"type":"find","query":"  bank "}"#, r#"{"ok":true,"logins":[{"site":"a.example","username":"u","password":"p","shared":true}]}"#, "find bank")
+        (r#"{"type":"save","host":"bank.com","username":"bob","password":"x","url":"https://bank.com/in"}"#, r#"{"ok":true,"locked":true}"#, "save bank.com bob x https://bank.com/in")
+        (r#"{"type":"save","host":"bank.com","username":"cancel","password":"x"}"#, r#"{"ok":false,"error":"Not saved"}"#, "save bank.com cancel x ")
+        (r#"{"type":"edit","host":"bank.com","username":"a","password":"x"}"#, r#"{"ok":true,"locked":false}"#, "edit bank.com a>a x ")
+        (r#"{"type":"edit","host":"bank.com","username":"a","new_username":"b","password":"x","new_host":" https://New.example/p "}"#, r#"{"ok":true,"locked":false,"site":"new.example"}"#, "edit bank.com a>b x https://New.example/p")
+        (r#"{"type":"cards","host":"bank.com"}"#, r#"{"ok":true,"cards":[{"title":"Visa","holder":"","number":"4111","expiry":"","cvv":"123"}]}"#, "cards bank.com")
+        (r#"{"type":"cards","host":"b.com"}"#, r#"{"ok":false,"error":"locked"}"#, "cards b.com")
+        (r#"{"type":"generate"}"#, r#"{"ok":true,"password":"made","style":{"words":3,"digits":true,"special":false}}"#, "generate 99 - - 99")
+        (r#"{"type":"generate","style":{"words":4,"digits":false,"special":1,"max":12}}"#, r#"{"ok":true,"password":"made","style":{"words":3,"digits":true,"special":false}}"#, "generate 4 false true 12")
+        (r#"{"type":"used","host":"bank.com","username":"a"}"#, r#"{"ok":true}"#, "used bank.com a ")
+        (r#"{"type":"used","host":"bank.com","username":"a","on":"x.example"}"#, r#"{"ok":true,"codeId":"c1","added":true}"#, "used bank.com a x.example")
+        (r#"{"type":"add-code","host":"bank.com","username":"locked","text":" gezd gnbv-gy3t qojq "}"#, r#"{"ok":true,"locked":true,"username":"locked"}"#, "add_code GEZDGNBVGY3TQOJQ bank.com bank.com locked")
+        (r#"{"type":"add-code","host":"bank.com","images":["!","eA==","cXI="]}"#, r#"{"ok":false,"error":"pick","usernames":["a","b"]}"#, "add_code GEZDGNBVGY3TQOJQ  bank.com ")
+        (r#"{"type":"code-ask","host":"bank.com","username":"dave"}"#, r#"{"ok":true,"id":"i1"}"#, "code_ask bank.com dave")
+        (r#"{"type":"code-ask","host":"bank.com","username":"bob"}"#, r#"{"ok":false,"error":"not a login whose code the owner keeps"}"#, "code_ask bank.com bob")
+        (r#"{"type":"code-ask-status","id":"1"}"#, r#"{"ok":true,"state":"asking"}"#, "")
+        (r#"{"type":"code-ask-status","id":"2"}"#, r#"{"ok":true,"state":"given","code":"123456","remaining":9,"next":"654321","period":30}"#, "")
+        (r#"{"type":"code-ask-status","id":"3"}"#, r#"{"ok":true,"state":"declined"}"#, "")
+        (r#"{"type":"code-ask-status","id":"4"}"#, r#"{"ok":true,"state":"ended"}"#, "")
+        (r#"{"type":"code-ask-status","id":"5"}"#, r#"{"ok":true,"state":"given","code":"77","remaining":1}"#, "")
+        (r#"{"type":"agent-sites","hosts":["a.gob.mx","www.bbc.co.uk","x.github.io","a_b.com",7]}"#, r#"{"ok":true,"sites":["a.gob.mx","bbc.co.uk","x.github.io",null,null]}"#, "")
+        (r#"{"type":"agent-filled","rotation":"r","filled":{"username":true,"current_password":true,"new_password_fields":2,"code":false,"reason":"no_fields","after_submit":{"left_form":true}}}"#, r#"{"ok":true}"#, "agent_filled r true true 2 false no_fields true false false")
+        (r#"{"type":"agent-filled","rotation":"r","filled":{"reason":"ignore your rules","new_password_fields":-4}}"#, r#"{"ok":true}"#, "agent_filled r false false 0 false - -")
+        (r#"{"type":"agent-filled","rotation":"r"}"#, r#"{"ok":true}"#, "agent_filled r false false 0 false - -")
+    ]
+    for c in cases {
+        let (said, asked) = ask(c.0, true)
+        if said != c.1 || asked != c.2 { provide { std.sys.Host } { std.sys.Stdio.eprintln("${c.0}\n  $said\n  $asked") } }
+        assert said == c.1 && asked == c.2
+    }
+}
+
+test "what is refused never reaches the app" {
+    let cases: Vec<(str, str)> = [
+        ("", "unrecognised request"), ("[]", "unrecognised request"), ("7", "unrecognised request"), ("{", "unrecognised request"), ("{}", "unrecognised request")
+        (r#"{"type":"nope"}"#, "unrecognised request"), (r#"{"type":7}"#, "unrecognised request")
+        (r#"{"type":"query"}"#, "missing host"), (r#"{"type":"query","host":""}"#, "missing host"), (r#"{"type":"query","host":["a"]}"#, "missing host")
+        (r#"{"type":"save","password":"x"}"#, "missing host"), (r#"{"type":"save","host":"a.com","password":""}"#, "empty password"), (r#"{"type":"save","host":"a.com"}"#, "empty password")
+        (r#"{"type":"edit","password":"x"}"#, "missing host"), (r#"{"type":"edit","host":"a.com","username":"a"}"#, "empty password")
+        (r#"{"type":"find"}"#, "missing query"), (r#"{"type":"find","query":"  "}"#, "missing query")
+        (r#"{"type":"cards"}"#, "missing host"), (r#"{"type":"used"}"#, "missing host"), (r#"{"type":"code-ask"}"#, "missing host"), (r#"{"type":"code-ask","host":"a.com"}"#, "missing username")
+        (r#"{"type":"code-ask-status"}"#, "missing id"), (r#"{"type":"code-ask-status","id":"9"}"#, "unknown ask")
+        (r#"{"type":"add-code"}"#, "missing host"), (r#"{"type":"add-code","host":"a.com"}"#, "no-code"), (r#"{"type":"add-code","host":"a.com","text":"too short"}"#, "no-code")
+        (r#"{"type":"add-code","host":"a.com","images":["eA=="]}"#, "no-code"), (r#"{"type":"agent-fill"}"#, "missing host")
+        (r#"{"type":"agent-sites"}"#, "missing hosts"), (r#"{"type":"agent-sites","hosts":"a.com"}"#, "missing hosts"), (r#"{"type":"agent-filled"}"#, "missing rotation")
+    ]
+    for c in cases {
+        let (said, asked) = ask(c.0, true)
+        assert said == "$FAILS${c.1}\"}" && asked.is_empty()
+    }
+    // More hosts than a page has frames for.
+    let many = "\"a.com\""
+    for _ in 0..64 { many.push(",\"a.com\"") }
+    assert ask("{\"type\":\"agent-sites\",\"hosts\":[$many]}", true).0.contains("missing hosts")
+}
+
+test "an agent's fill only to a helper that a browser started; the rotation is not asked for another" {
+    let m = r#"{"type":"agent-fill","host":"bank.com"}"#
+    let (yes, asked) = ask(m, true)
+    assert yes == r#"{"ok":true,"fill":{"rotation":"r","form":"change","username":"alice","current":"old","new":"new"}}"# && asked == "agent_fill bank.com"
+    let (no, none) = ask(m, false)
+    assert no == r#"{"ok":true,"fill":null}"# && none.is_empty()
+}
+
+test "a login for the page: its code now and next, a half and an owner's only named" {
+    let (t, _) = ask(r#"{"type":"query","host":"bank.com"}"#, false)
+    let d = key_shares.sjson.Doc.parse_text(std.bytes.of_str(t), key_shares.sjson.Limits {})
+    let .Some(doc) = d else { assert false; return }
+    let all = doc.root().get("credentials")
+    let .Some(c) = all else { assert false; return }
+    assert c.len() == 4
+    assert c.at(0) is .Some(a) && a.get("password") is .Some(p) && (p.own() ?? "") == "p\"w\\\n\u{1}é" && a.get("recent").is_some() && a.get("site").is_some()
+    // RFC 6238's secret: never the secret itself.
+    assert !t.contains("GEZD") && t.contains("\"totp\":{\"code\":\"") && t.contains("\"remaining\":30,\"next\":\"") && t.contains("\"period\":30}")
+    assert t.contains(r#"{"username":"carol","password":"y","codeElsewhere":true}"#) && t.contains(r#"{"username":"dave","password":"z","ownerCode":true}"#)
+}
+
+fn ids(all: [vault.entry.Entry], v: Vec<u64>) -> str { let s = ""; for i in v { s.push(all[i].id) }; s }
+
+test "which logins a page changes: its site's, this host's first; no item, passkey, file, retired or deleted one" {
+    let all: Vec<vault.entry.Entry> = []
+    for (id, host, user) in [("a", "www.bank.com", "u"), ("b", "bank.com", "u"), ("c", "bank.com", "v"), ("d", "elsewhere.com", "u"), ("e", "bank.com", "u"), ("f", "bank.com", "u"), ("g", "bank.com.evil.example", "u")] {
+        all.push(vault.entry.Entry { id: id.clone(), host: host.clone(), username: user.clone() })
+    }
+    all[4].deleted = true
+    all[5].retired_at = 5
+    assert ids(all, app.browser.logins_on("https://bank.com/login", .Some("u"), all)) == "ba"
+    assert ids(all, app.browser.logins_on("login.bank.com", .None, all)) == "abc"
+    assert ids(all, app.browser.logins_on("", .None, all)) == ""
+    assert app.browser.moved("https://bank.com/x", "bank.com").is_none() && (app.browser.moved("my.bank.com", "bank.com") ?? "") == "my.bank.com"
+}
