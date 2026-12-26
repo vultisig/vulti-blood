@@ -47,7 +47,7 @@ for name in "$@"; do
         short_cloned) edit entry.blood '    let out = std.text.with_capacity(s.len() + 1)
     out.push(s)
     out
-' '    s.clone()
+' '    std.text.concat(s, "")
 ' ;;
         title_cloned) edit build.blood 'return quick.entry.own(named)' 'return named.to_owned()' ;;
         none) ;;
