@@ -154,6 +154,24 @@ bots: the vault does not keep the grant~app/screens/d_bots.blood~s/if g is .Some
 bots: a changed password does not reach the bot~app/core/bots.blood~s/if y.0 == id \&\& std.bytes.eq(y.1, digest)/if y.0 == id/~a bot asks: the person
 bots: any grant answers for a 2FA code~app/core/bots.blood~s/g.member == member \&\& g.change \&\& g.until/g.member == member \&\& g.until/~a change grant answers
 bots: a code for longer than 8 hours~app/core/bots.blood~s/ \&\& now < g.at + CHANGE_CODES//~a change grant answers
+fill: another site's login is filled at once~app/core/fill.blood~s/ \&\& g.of_site \&\& !g.similar$/ \&\& g.of_site/~AutoFill: a site's one
+fill: what was typed is filled at once~app/core/fill.blood~s/ \&\& g.of_site \&\& !g.similar$/ \&\& !g.similar/~AutoFill: a site's one
+fill: a site's logins without a check~app/core/fill.blood~s/^            if !app.device.Keys.person(words.with("Get {0}", \[host.clone()\])) { return }$//~AutoFill: a check that
+fill: a passkey made without a check~app/core/fill.blood~s/^            if !app.device.Keys.person(words.with("Save a passkey for .*$//~AutoFill: a check that
+fill: a passkey is used unasked where a password would do~app/core/fill.blood~s/^        else if f.keys.len() == 1/        if f.keys.len() == 1/~AutoFill: a passkey made
+fill: a passkey for any site~app/core/fill.blood~s/vb_mac_quick_store_passkeys_finish(s, rp_id, ids/vb_mac_quick_store_passkeys_finish(s, rp_id, app.call.list([])/~AutoFill: a passkey made
+fill: a passkey the account has is made again~app/core/fill.blood~s/^                if g.exists { return }$/                g.exists = false/~AutoFill: a passkey made
+fill: a passkey that the vault never hears of~app/core/fill.blood~s/^            let _ = app.inbox.add(e, .*$//~AutoFill: a passkey made
+fill: no limit on lookups~app/core/fill.blood~s/^    if wait > 0 {$/    if false {/~AutoFill: too many
+fill: no limit on the browser's lookups~app/screens/d_work.blood~s/^        if wait > 0 {$/        if false {/~AutoFill: the browser
+fill: a miss is not counted~app/core/fill.blood~s/^    app.throttle.record(.*$//~AutoFill: too many
+fill: a spent code is filled~app/core/fill.blood~s/if c.until > now + MARGIN/if c.until > now/~AutoFill: a code's field
+fill: another's code is taken~app/core/fill.blood~s/if (text(x, "id") ?? "") != id { continue }//~AutoFill: a code's field
+fill: pieces pile up~app/core/fill.blood~s/^const MOST_CODES: u64 = 10/const MOST_CODES: u64 = 100/~AutoFill: a code's field
+fill: an owner's code is offered~app/core/fill.blood~s/^        if t.fixed || (t.secret.is_empty() \&\& t.piece == 0) { continue }$//~AutoFill: what the system
+fill: the panel's foot is pushed out~app/screens/d_fill.blood~s/v.scroll("body", ui.Box { h: .Fill, gap: 10.0 })/v.col("body", ui.Box { gap: 10.0 })/~AutoFill: its panel
+locked activity: a filled login is not in Recent~app/core/lockbox.blood~s/if use_of(mut o, e) { changed = true }/changed = changed/~AutoFill: a site's one
+locked activity: it shows the kinds nobody should see~app/core/lockbox.blood~s/if e.kind == ALT_SITE {/if e.kind == "none" {/~AutoFill: a site's one
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

@@ -1,0 +1,391 @@
+/// Vulti's AutoFill, in its own process beside a locked app: what it finds, what it fills and only after which check, the codes that
+/// need another device, passkeys made and used, and what the next unlock knows of it (apple/Harness/FillTest.swift, and the
+/// rules of apple/MacAutoFill by reading).
+namespace app.d_fill_tests
+
+const T0: u64 = 1766700000
+const SECRET: str = "Test-1!amber lamp"
+const HASH: [u8; 32] = [7; 32]
+
+fn totp(piece: u8) -> vault.entry.Totp { vault.entry.Totp { secret: "JBSWY3DPEHPK3PXP", issuer: "Otp \"x\"", account: "", digits: 6, period: 30, algorithm: .Sha1, piece, alone: false, fixed: false } }
+
+/// The vault of `d_work_tests`, with a code that is whole on each device and one that needs two; its store written; then locked.
+fn stocked() -> (app.App, u64) needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let s = app.d_work_tests.opened()?
+    for (site, alone) in [("otp.example", true), ("half.example", false)] {
+        let e = app.core_tests.login(site, "ann", "$site pass", "", T0 + 3)?
+        let t = totp(0)
+        t.alone = alone
+        e.totp = .Some(t)
+        s.open.save(e, T0 + 6)?
+    }
+    let w = app.quick.work_of(s.open, s.memo)
+    defer w.wipe()
+    // As the Swift app's store has them: this device's half of a code that needs two (UnlockedDevice.swift 162).
+    let halves = app.call.checked(65536, |mut out| mac.activity.vb_mac_unlocked_vault_code_pieces(s.open.unlocked, w.entries, 1, mut out))?
+    w.entries.zeroize()
+    w.entries = std.bytes.Bytes.new()
+    w.entries.push_bytes(halves.view_of()[1..])
+    app.quick.rebuild(w)?
+    app.lockbox.ensure()
+    // Its keys, for the next unlock.
+    let u = std.mem.replace(mut s.open.unlocked, 0)
+    s.close()
+    (s, u)
+}
+
+/// Runs what `f` waits for, and lands it.
+fn go(mut f: app.fill.Flow, now: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } {
+    for _ in 0..4 {
+        app.fill.turn(mut f, now)
+        let .Some(t) = move std.mem.replace(mut f.task, .None) else { return }
+        app.fill.land(mut f, app.fill.run(move t, app.words.Words.english(), now), now)
+    }
+}
+fn does(mut f: app.fill.Flow, move m: app.fill.Msg, now: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } { app.fill.on(mut f, move m, now); go(mut f, now) }
+fn asks(move a: app.fill.Ask, now: u64) -> app.fill.Flow needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } { let f = app.fill.Flow.open(move a, app.words.Words.english()); go(mut f, now); f }
+
+/// What goes back to the system, in a line; "-": nothing yet.
+fn ended(f: app.fill.Flow) -> str {
+    let .Some(e) = f.end else { return "-" }
+    match e {
+        .Cancel => "cancel", .NoLogin => "no login", .Failed => "failed", .Exists => "exists"
+        .Password { username, password } => "$username $password", .Code { code } => "code $code"
+        .SignedIn { credential_id, .. } => "signed in ${credential_id.len()}", .Saved { credential_id, .. } => "saved ${credential_id.len()}"
+    }
+}
+fn list(f: app.fill.Flow) -> str { let .Some(all) = f.found else { return "-" }; let out: Vec<str> = []; for l in all { out.push("${l.username}@${l.site}") }; std.text.join(out, ", ") }
+fn typed(mut f: app.fill.Flow, q: str, now: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } { f.typed.set(q.clone()); does(mut f, .Search, now) }
+/// Whether the panel says `t`.
+fn sees(f: app.fill.Flow, t: str) -> bool { for n in tree(f, app.fill.WIDE, app.fill.HIGH).0 { if n.contains(t) { return true } }; false }
+
+/// The panel's texts, and the buttons and fields that lie outside of it.
+fn tree(f: app.fill.Flow, w: f32, h: f32) -> (Vec<str>, Vec<str>) {
+    let scene = ui.Scene.open<app.fill.Msg>(2048, w, h)
+    let shell = ui.FakeShell {}
+    scene.invalidate()
+    let _ = scene.step_with(f, mut shell, ui.OutlineText {}, app.fill.draw)
+    let nodes: Vec<ui.engine.A11yNode> = []
+    let gone: Vec<u64> = []
+    let bytes: Vec<u8> = []
+    let _ = scene.a11y.pack_full(mut nodes, mut gone, mut bytes)
+    let (texts, out): (Vec<str>, Vec<str>) = ([], [])
+    for n in nodes {
+        let a = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
+        let b = std.text.from_utf8_slice(bytes[n.value_at.to_u64()..(n.value_at + n.value_len).to_u64()]) ?? ""
+        let t = if a.is_empty() || a == b { b.clone() } else if b.is_empty() { a.clone() } else { "$a $b" }
+        let r = scene.rect_of(ui.Id { bits: n.id }) ?? continue
+        if (n.role == 7 || n.role == 8 || n.role == 9) && (r.x < -0.5 || r.x + r.w > w + 0.5) { out.push("$t at ${r.x} ${r.w}") }
+        if (t == "Cancel" || t == "Save") && (r.y < 0.0 || r.y + r.h > h) { out.push("$t at ${r.y}") }
+        texts.push(t)
+    }
+    (texts, out)
+}
+
+@derive(Copy, Eq) enum Scene { Logins, Codes, Passkeys, Limit, Browser, Refused }
+
+fn play(which: Scene) needs { std.sys.Stdio, std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    let person = std.sync.Shared.new_mutex<app.d_work_tests.Person>(app.d_work_tests.Person { says: true, asked: [] })
+    defer std.sync.Shared.release_mutex<app.d_work_tests.Person>(move person)
+    let b = std.sync.Shared.new_mutex<app.throttle_tests.Bench>(app.throttle_tests.Bench { items: std.Map.new(), boot: 1000.0 })
+    defer std.sync.Shared.release_mutex<app.throttle_tests.Bench>(move b)
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+    defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    let wire = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+    provide { app.throttle_tests.Mine(b), app.Inline(waiting), app.device.Memory(files), app.d_work_tests.Watched(k, person), app.device.Scrap(paper), app.link.Wire(wire, "Mac"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 200) } {
+        let why = try { let (s, u) = stocked()?; let _ = app.d_work_tests.asked(person); match which { .Logins => logins(person, u)?, .Codes => { app.call.end(u); codes(person)? }, .Passkeys => passkeys(person, u)?, .Limit => limit(person, b, u)?, .Browser => {
+            let d = app.doors.desk()
+            assert app.system.open_front(mut s, d)
+            let done = try { browser(mut s, d, person, u)?; "" } catch { e => "${e.tag} ${e.why}" }
+            app.system.close_front(mut s)
+            app.doors.end(move d)
+            assert done == ""
+        }, .Refused => { app.call.end(u); refused(person)? } }; s.close(); "" } catch { e => "${e.tag} ${e.why}" }
+        std.sys.Stdio.eprintln("why: $why")
+        assert why == ""
+    }
+}
+
+/// The vault opened again: what AutoFill left is in it.
+fn unlocked(u: u64, now: u64) -> app.session.Open needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let f = app.stored.find("blood test one")?
+    let .Some(v) = move f.vault else { fail app.call.Fault { tag: 200, why: "no vault" } }
+    let o = app.keys.enter(move v, u, now)?
+    let _ = app.inbox.take(mut o, now)?
+    let _ = app.lockbox.take(mut o, now)
+    o
+}
+fn events(o: app.session.Open) -> str { let out: Vec<str> = []; for e in o.contents.activity { out.push("${e.kind} ${e.site}") }; std.slice.sort_by(mut out, |a, b| std.text.cmp(a, b)); std.text.join(out, "; ") }
+
+fn logins(person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>, u: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    // One login saved for the site the system names: one check, and it is filled.
+    let f = asks(.Login { site: "https://www.elsewhere.example/login?x=1" }, T0 + 200)
+    assert ended(f) == "eve eve pass 1" && app.d_work_tests.asked(person) == "Get elsewhere.example"
+    f.wipe()
+    // Two: the person picks.
+    let f = asks(.Login { site: "bank.com" }, T0 + 201)
+    assert ended(f) == "-" && list(f) == "ada@bank.com, bob@bank.com" && !f.similar && app.d_work_tests.asked(person) == "Get bank.com"
+    assert sees(f, "ada, bank.com") && !sees(f, "other pass 99") && !sees(f, SECRET)
+    does(mut f, .Pick { i: 9 }, T0 + 201)
+    assert ended(f) == "-"
+    does(mut f, .Pick { i: 1 }, T0 + 201)
+    assert ended(f) == "bob other pass 99"
+    // After its end nothing more is taken.
+    does(mut f, .Pick { i: 0 }, T0 + 201)
+    assert ended(f) == "bob other pass 99"
+    f.wipe()
+    // None of this site, one of a like name: shown with a warning and never filled at once.
+    let f = asks(.Login { site: "elsewhere.org" }, T0 + 202)
+    assert ended(f) == "-" && f.similar && list(f) == "eve@elsewhere.example"
+    assert sees(f, "Saved for other sites named like elsewhere.org. Check this page really is that site before you fill.")
+    does(mut f, .Pick { i: 0 }, T0 + 202)
+    assert ended(f) == "eve eve pass 1"
+    f.wipe()
+    // What the person types is theirs to pick, one or not.
+    let f = asks(.Login { site: "" }, T0 + 203)
+    assert ended(f) == "-" && !f.busy && list(f) == "-" && sees(f, "Site or name, e.g. northbank")
+    let _ = app.d_work_tests.asked(person)
+    typed(mut f, "elsewhere", T0 + 203)
+    assert ended(f) == "-" && list(f) == "eve@elsewhere.example" && !f.similar && app.d_work_tests.asked(person) == "Get elsewhere"
+    typed(mut f, "none.example", T0 + 203)
+    assert sees(f, "None found. Try the site's name, e.g. northbank.")
+    // What is no site asks nobody.
+    let _ = app.d_work_tests.asked(person)
+    typed(mut f, "a b", T0 + 203)
+    assert app.d_work_tests.asked(person) == "" && list(f) == ""
+    does(mut f, .Cancel, T0 + 203)
+    assert ended(f) == "cancel"
+    // The next unlock: Recent, the page's site at the login that was filled there, and the lookups in the activity.
+    let o = unlocked(u, T0 + 300)?
+    defer o.end()
+    for e in o.contents.entries {
+        if e.username == "eve" { assert e.alt_hosts.contains("elsewhere.org") && (o.stored.recent.lookup(e.id) ?? 0) == T0 + 202 }
+        if e.username == "bob" { assert e.alt_hosts.is_empty() && (o.stored.recent.lookup(e.id) ?? 0) == T0 + 201 }
+    }
+    let t = events(o)
+    assert t.contains("fill elsewhere.example") && t.contains("fill bank.com") && t.contains("get elsewhere") && t.contains("get_none") && !t.contains("used") && !t.contains("alt_site")
+    // Read once more, nothing is there twice.
+    let n = o.contents.activity.len()
+    let _ = app.lockbox.take(mut o, T0 + 301)
+    assert o.contents.activity.len() == n
+}
+
+fn back(more: str, who: str, at: u64) -> bool needs { app.device.Disk } { app.device.Disk.write("main/codes-in.json", std.bytes.of_str("{\"v\":1,\"codes\":[{\"id\":\"$who\",\"until\":$at$more}]}")) }
+
+fn codes(person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    // A code's field: the code of now. A login without one is not offered.
+    let f = asks(.Code { site: "otp.example" }, T0 + 200)
+    let now = app.code_now(totp(0), T0 + 200)
+    assert now is .Some(_)
+    if now is .Some(c) { assert ended(f) == "code ${c.text}" }
+    let f = asks(.Code { site: "bank.com" }, T0 + 200)
+    assert ended(f) == "-" && list(f) == "" && sees(f, "No one-time code found. Try the site's name, e.g. northbank.")
+    // Half of one: the app is left this half, and the sheet waits.
+    let _ = app.d_work_tests.asked(person)
+    let f = asks(.Code { site: "half.example" }, T0 + 210)
+    assert ended(f) == "-" && f.waits() && app.d_work_tests.asked(person) == "Get half.example"
+    assert sees(f, "Send the code from your other device") && sees(f, "half.example · ann") && sees(f, "Waiting for the code…")
+    let id = if f.waiting is .Some(w) { w.id.clone() } else { "" }
+    let kept = std.text.from_utf8_lossy(app.device.Disk.read(app.fill.CODES_OUT) ?? [])
+    assert kept.starts_with("{\"v\":1,\"codes\":[{\"id\":\"$id\",\"host\":\"half.example\",\"username\":\"ann\",\"totp\":{\"secret\":\"") && kept.ends_with("\",\"piece\":1,\"issuer\":\"Otp \\\"x\\\"\",\"account\":\"\",\"digits\":6,\"period\":30,\"algorithm\":\"SHA1\"},\"at\":${T0 + 210},\"back\":true}]}") && !kept.contains("JBSWY3DPEHPK3PXP")
+    // Another's answer, and one that is spent, are none.
+    assert back(",\"code\":\"111111\"", "another", T0 + 240)
+    go(mut f, T0 + 211)
+    assert ended(f) == "-"
+    assert back(",\"code\":\"111111\",\"next\":\"222222\"", id, T0 + 214)
+    go(mut f, T0 + 211)
+    // Three seconds are too few to fill it: the next one.
+    assert ended(f) == "code 222222"
+    let f = asks(.Code { site: "half.example" }, T0 + 220)
+    go(mut f, T0 + 341)
+    assert sees(f, "No code came. Open Vulti on your other device, press Show code there and type it in.") && f.waits()
+    let id = if f.waiting is .Some(w) { w.id.clone() } else { "" }
+    assert back(",\"code\":\"\",\"declined\":true", id, T0 + 341)
+    go(mut f, T0 + 342)
+    assert ended(f) == "-" && !f.waits() && sees(f, "Declined on your other device.")
+    // Ten at the most, none older than ten minutes; the app takes them once.
+    for i in 0..12 { let g = asks(.Code { site: "half.example" }, T0 + 400 + i); g.wipe() }
+    assert app.fill.pieces_left(T0 + 411).len() == 10 && app.fill.pieces_left(T0 + 1008).len() == 3
+    assert app.fill.take_pieces(T0 + 411).len() == 10 && app.fill.take_pieces(T0 + 411).is_empty()
+    // A password's field of the same login: filled, and its half is left all the same, with nobody waiting.
+    let f = asks(.Login { site: "half.example" }, T0 + 500)
+    assert ended(f) == "ann half.example pass"
+    let left = app.fill.take_pieces(T0 + 500)
+    assert left.len() == 1 && !std.text.from_utf8_lossy(left[0]).contains("back")
+}
+
+fn ask(excluded: Vec<Vec<u8>>) -> app.fill.Ask { .Save { rp_id: "shop.example", user_name: "jo", user_handle: [1, 2, 3], hash: HASH.to_vec(), excluded: excluded.clone() } }
+fn sign(rp: str, allow: Vec<Vec<u8>>, site: Option<str>) -> app.fill.Ask { .SignIn { rp_id: rp.clone(), allow: allow.clone(), hash: HASH.to_vec(), site: site.clone() } }
+/// The answer to a sign-in: this passkey's, for its site.
+fn signed(f: app.fill.Flow, id: Vec<u8>) -> bool {
+    let .Some(e) = f.end else { return false }
+    let .SignedIn { credential_id, user_handle, data, signature } = e else { return false }
+    credential_id == id && user_handle == [1, 2, 3] && std.bytes.eq(data[0..32], std.crypto.sha256(std.bytes.of_str("shop.example"))) && signature.len() > 60
+}
+
+fn passkeys(person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>, u: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let f = asks(ask([]), T0 + 200)
+    // Nobody is asked before Save is pressed.
+    assert ended(f) == "-" && !f.busy && app.d_work_tests.asked(person) == "" && sees(f, "Save a passkey") && sees(f, "shop.example") && sees(f, "jo")
+    does(mut f, .Save, T0 + 200)
+    assert app.d_work_tests.asked(person) == "Save a passkey for shop.example"
+    let .Some(e) = f.end else { assert false; return }
+    let .Saved { credential_id, attestation, listed } = e else { assert false; return }
+    assert !credential_id.is_empty() && !attestation.is_empty() && listed.user_name == "jo" && listed.rp_id == "shop.example" && listed.credential_id == credential_id
+    // The account has it: not made twice.
+    let g = asks(ask([credential_id.clone()]), T0 + 201)
+    does(mut g, .Save, T0 + 201)
+    assert ended(g) == "exists"
+    let _ = app.d_work_tests.asked(person)
+    // It signs in at once here, for exactly its site and only if the page takes it.
+    let g = asks(sign("shop.example", [], .None), T0 + 202)
+    assert app.d_work_tests.asked(person) == "Sign in to shop.example"
+    assert signed(g, credential_id)
+    for rp in ["shop.org", "shop.example"] {
+        let allow: Vec<Vec<u8>> = if rp == "shop.org" { [] } else { [[9, 9]] }
+        let g = asks(sign(rp, allow, .None), T0 + 203)
+        assert ended(g) == "-" && sees(g, "No passkey for $rp in Vulti.")
+    }
+    // A page that takes a password too: both are listed, and the passkey is not used unasked.
+    let g = asks(sign("shop.example", [], .Some("shop.example")), T0 + 204)
+    assert ended(g) == "-" && g.keys.len() == 1 && list(g).contains("ada@shop.example") && sees(g, "Passkey · shop.example") && sees(g, "Password · shop.example") && sees(g, "Search")
+    does(mut g, .PickKey { i: 5 }, T0 + 204)
+    assert ended(g) == "-"
+    does(mut g, .PickKey { i: 0 }, T0 + 204)
+    assert ended(g).starts_with("signed in ")
+    // No passkey and one login: that one.
+    let g = asks(sign("elsewhere.example", [], .Some("elsewhere.example")), T0 + 205)
+    assert ended(g) == "eve eve pass 1"
+    let g = asks(sign("none.example", [], .Some("bank.com")), T0 + 206)
+    assert ended(g) == "-" && list(g) == "ada@bank.com, bob@bank.com"
+    does(mut g, .UsePassword, T0 + 206)
+    assert g.ask is .Login { .. } && list(g) == "ada@bank.com, bob@bank.com" && ended(g) == "-"
+    // It joins the vault at the next unlock, and is what the system lists.
+    let o = unlocked(u, T0 + 300)?
+    defer o.end()
+    let keys = app.fill.listed_keys(o.contents.entries)
+    assert keys == [listed.clone()]
+    assert app.fill.listed_codes(o.contents.entries, []) == [("half.example", "ann"), ("otp.example", "ann")]
+    assert events(o).contains("passkey shop.example")
+}
+
+/// The browser's lookups beside the locked app are counted with these and written down for the vault as they are.
+fn browser(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>, u: u64) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    s.now = T0 + 200
+    assert app.d_work_tests.ask(mut s, d, r#"{"type":"query","host":"bank.com"}"#)?.contains("other pass 99") && app.d_work_tests.ask(mut s, d, r#"{"type":"find","query":"elsewhere"}"#)?.contains("eve")
+    assert app.d_work_tests.ask(mut s, d, r#"{"type":"used","host":"bank.com","username":"bob","on":"pay.bank.org"}"#)?.contains("\"added\":true")
+    for i in 0..5 { let _ = app.d_work_tests.ask(mut s, d, "{\"type\":\"query\",\"host\":\"none$i.example\"}")? }
+    let _ = app.d_work_tests.asked(person)
+    let t = app.d_work_tests.ask(mut s, d, r#"{"type":"query","host":"bank.com"}"#)?
+    assert t.contains("Too many tries. Wait 10 minutes.") && !t.contains("pass") && app.d_work_tests.asked(person) == ""
+    let f = asks(.Login { site: "bank.com" }, T0 + 200)
+    assert sees(f, "Too many tries. Wait 10 minutes.") && app.d_work_tests.asked(person) == ""
+    // The next unlock: read beside the window, once the unlock's own work is over.
+    let f = app.stored.find("blood test one")?
+    let .Some(v) = move f.vault else { fail app.call.Fault { tag: 200, why: "no vault" } }
+    s.open = app.keys.enter(move v, u, T0 + 300)?
+    s.now = T0 + 300
+    app.d_work_tests.go_on(mut s)?
+    assert events(s.open) == "" && app.system.box_waits(s)
+    s.now = T0 + 305
+    app.d_work_tests.go_on(mut s)?
+    assert !app.system.box_waits(s)
+    let e = events(s.open)
+    assert e.contains("fill bank.com") && e.contains("get elsewhere") && e.contains("get_none") && e.contains("get_refused")
+    for x in s.open.contents.entries { if x.username == "bob" { assert (s.open.stored.recent.lookup(x.id) ?? 0) == T0 + 200 && x.alt_hosts.contains("bank.org") } }
+}
+
+/// Five lookups that find nothing, and the sixth is refused before anybody is asked.
+fn limit(person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>, b: std.sync.Shared<std.sync.Mutex<app.throttle_tests.Bench>>, u: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let f = asks(.Login { site: "" }, T0 + 200)
+    for i in 0..5 { typed(mut f, "none$i.example", T0 + 200) }
+    let _ = app.d_work_tests.asked(person)
+    typed(mut f, "bank.com", T0 + 200)
+    assert app.d_work_tests.asked(person) == "" && !f.busy && sees(f, "Too many tries. Wait 10 minutes.") && !sees(f, "ada, bank.com")
+    let g = asks(.Login { site: "elsewhere.example" }, T0 + 200)
+    assert ended(g) == "-" && app.d_work_tests.asked(person) == ""
+    app.throttle_tests.to(b, 1600.0)
+    typed(mut f, "bank.com", T0 + 800)
+    assert list(f) == "ada@bank.com, bob@bank.com" && f.blocked.is_empty()
+    let o = unlocked(u, T0 + 900)?
+    defer o.end()
+    let t = events(o)
+    assert t.contains("get_refused") && !t.contains("get_refused ; get_refused")
+}
+
+fn refused(person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    person.with_mutex { mut p => p.says = false }
+    let f = asks(.Login { site: "elsewhere.example" }, T0 + 200)
+    // The check was cancelled: nothing is filled or shown, and Get may be pressed again.
+    assert ended(f) == "-" && list(f) == "-" && !f.busy && f.blocked.is_empty()
+    let g = asks(.SignIn { rp_id: "shop.example", allow: [], hash: HASH.to_vec(), site: .None }, T0 + 200)
+    assert ended(g) == "-" && sees(g, "Sign in with Touch ID")
+    let store = app.device.Disk.read(app.quick.STORE)
+    let h = asks(.Save { rp_id: "shop.example", user_name: "", user_handle: [1], hash: HASH.to_vec(), excluded: [] }, T0 + 200)
+    does(mut h, .Save, T0 + 200)
+    assert ended(h) == "-" && !h.busy && app.inbox.waiting() == 0 && app.device.Disk.read(app.quick.STORE) == store
+    person.with_mutex { mut p => p.says = true }
+    does(mut f, .Search, T0 + 201)
+    assert list(f) == "eve@elsewhere.example"
+    // Another answer than the one that is waited for changes nothing.
+    app.fill.land(mut f, app.fill.Got { asked: true, of_site: true }, T0 + 201)
+    assert list(f) == "eve@elsewhere.example"
+    // No vault here.
+    app.device.Disk.remove(app.quick.STORE)
+    let n = asks(.Login { site: "bank.com" }, T0 + 200)
+    assert ended(n) == "-" && sees(n, "No vault on this device. Open Vulti and set one up first.") && !sees(n, "Get")
+    app.device.Disk.remove(app.stored.MAIN)
+    let h = asks(.Save { rp_id: "shop.example", user_name: "", user_handle: [1], hash: HASH.to_vec(), excluded: [] }, T0 + 200)
+    let _ = app.d_work_tests.asked(person)
+    does(mut h, .Save, T0 + 200)
+    assert ended(h) == "-" && sees(h, "No vault on this device.") && app.d_work_tests.asked(person) == ""
+}
+
+test "AutoFill: a site's one login after one check; several, a like name and what was typed are the person's to pick" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Logins)? } }
+test "AutoFill: a code's field, and half a code that another device sends" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Codes)? } }
+test "AutoFill: a passkey made while locked, used at once, and in the vault at the next unlock" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Passkeys)? } }
+test "AutoFill: too many lookups are refused before the person is asked" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Limit)? } }
+test "AutoFill: the browser's lookups beside a locked app count with its own, and the next unlock knows them" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Browser)? } }
+test "AutoFill: a check that was cancelled fills, shows and writes nothing; no vault" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Refused)? } }
+
+fn coded(host: str, user: str, t: vault.entry.Totp) -> vault.entry.Entry { vault.entry.Entry { id: "$host$user", host: host.clone(), username: user.clone(), password: "p", quick: true, totp: .Some(t.clone()) } }
+
+test "AutoFill: what the system lists for the fields of codes" {
+    let fixed = totp(0)
+    fixed.fixed = true
+    let owner = totp(0)
+    owner.secret = ""
+        let all = [coded("a.example", "x", totp(0)), coded("a.example", "y", totp(1)), coded("b.example", "", totp(0)), coded("c.example", "z", fixed), coded("d.example", "z", owner), coded("a.example", "x", totp(0))]
+    assert app.fill.listed_codes(all, []) == [("a.example", "a.example"), ("b.example", "b.example")]
+    assert app.fill.listed_codes(all, [("a.example", "y")]) == [("a.example", "y"), ("b.example", "b.example")] && app.fill.listed_codes(all, [("a.example", "gone")])[0].1 == "a.example"
+}
+
+test "AutoFill: its panel, 380 by 320 and smaller: nothing beside it, its buttons always there" {
+    let wrong: Vec<str> = []
+    let long = "a-rather-long-name-of-somebody.with.a.lot.of.words@a-rather-long-name-of-a-site.example"
+    for (w, h) in [(380.0f32, 320.0f32), (330.0, 260.0), (480.0, 400.0)] {
+        for n in 0..6 {
+            let ask: app.fill.Ask = match n { 0 => .Login { site: long.clone() }, 1 => .Code { site: long.clone() }, 2 => .SignIn { rp_id: long.clone(), allow: [], hash: [], site: .Some(long.clone()) }, 3 => .Save { rp_id: long.clone(), user_name: long.clone(), user_handle: [], hash: [], excluded: [] }, _ => .Login { site: long.clone() } }
+            let f = app.fill.Flow.open(move ask, app.words.Words.english())
+            f.ready = n != 5
+            f.similar = true
+            f.asked = long.clone()
+            f.blocked = "Too many tries. Wait 10 minutes."
+            f.failed = f.blocked.clone()
+            let all: Vec<app.quick.Found> = []
+            for i in 0..40 { all.push(app.quick.Found { site: "$i$long", username: "$i$long", password: "p", recent: i < 3 }) }
+            f.found = .Some(all)
+            if n == 4 { f.waiting = .Some(app.fill.Waiting { site: long.clone(), username: long.clone(), id: "", since: 0, late: true }) }
+            let (texts, out) = tree(f, w, h)
+            if !out.is_empty() { wrong.push("$w, $n: ${std.text.join(out, ", ")}") }
+            if !texts.contains("Cancel") { wrong.push("$w, $n: no Cancel") }
+        }
+    }
+    assert std.text.join(wrong, "\n") == ""
+}

@@ -96,8 +96,7 @@ fn App.look_up(mut s: App) needs { app.device.Disk, app.device.Keys, app.host.Ho
     if q.is_empty() { s.asked = site; s.got = .Some([]); return }
     let wait = app.throttle.check()
     if wait > 0 {
-        // Its line in the activity waits for the locked vault's box (`SharedContainer.recordActivity`).
-        let _ = app.throttle.should_log_refusal()
+        if app.throttle.should_log_refusal() { let _ = app.lockbox.record("get_refused", "", "", [], s.now) }
         // The alert, and the home as it was (AppModel.swift:2244).
         s.error = app.throttle.said(s.words, wait)
         return
@@ -107,6 +106,7 @@ fn App.look_up(mut s: App) needs { app.device.Disk, app.device.Keys, app.host.Ho
     let _ = app.brought.refresh()
     let all = app.quick.find(q)?
     app.throttle.record(!all.is_empty())
+    app.fill.note("get", q, all, s.now)
     s.got = .Some(move all)
     s.asked = site
 }

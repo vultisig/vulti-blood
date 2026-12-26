@@ -314,7 +314,7 @@ fn device_name(s: app.App, name: str) -> str { if name == OTHER { s.t(OTHER) } e
 /// Sign once, Allow for 15 minutes, Decline; closing the sheet is Decline.
 @derive(Copy, Eq) pub enum How { Once, Allow, Decline }
 
-fn answer_ssh(mut s: app.App, how: How) needs { app.device.Disk } {
+fn answer_ssh(mut s: app.App, how: How) needs { app.device.Disk, app.host.Host, key_shares.Vc, std.sys.Random } {
     let .Some(ask) = std.mem.replace(mut s.system.ssh.shown, .None) else { return }
     if how == .Decline || s.now >= ask.at + ASK_FOR { decline(mut s, ask.id); return }
     s.system.ssh.last += 1

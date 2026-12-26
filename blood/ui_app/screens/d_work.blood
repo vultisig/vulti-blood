@@ -50,20 +50,48 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device
         }
     }
     agent_turn(mut s)
+    box_turn(mut s)
     bots_turn(mut s)
     start_look(mut s)
 }
 
 fn fail_with(why: str) -> app.browser.Answer { .Failed { why: why.clone() } }
 
+/// How long after an unlock its locked activity is read: the unlock's own work is over by then.
+const BOX_AFTER: u64 = 5
+
+/// What the locked device and AutoFill left for the vault: read beside the window after each unlock, and after a lookup here.
+fn box_turn(mut s: app.App) {
+    if !s.open.there() { s.system.boxed = 0; s.system.box_at = 0; return }
+    if s.system.boxed == s.open.unlocked { return }
+    if s.system.box_at == 0 { s.system.box_at = s.now + BOX_AFTER }
+    if s.now < s.system.box_at { return }
+    s.system.boxed = s.open.unlocked
+    let _ = s.start(.Vault, .System { job: .Box { unlocked: s.open.unlocked, device: s.open.stored.device } })
+}
+/// A look a second until then (`shell`), and none after.
+fn box_waits(s: app.App) -> bool { s.open.there() && s.system.boxed != s.open.unlocked }
+
 /// One user check at a time: a program that speaks through the helper can ask for many, and each holds a job's thread.
-fn start_look(mut s: app.App) needs { app.device.Disk } {
+fn start_look(mut s: app.App) needs { app.device.Disk, app.host.Host, key_shares.Vc, std.sys.Random } {
     if s.system.looking != 0 { return }
     if start_bot(mut s) { return }
     if start_ssh(mut s, if s.system.held.is_empty() { .None } else { .Some(s.system.held[0].n) }) || s.system.held.is_empty() { return }
     let h = s.system.held[0]
+    // A lookup, not a check alone, is one of those that are counted (`QuickTier.allowed`): refused before the person is asked.
+    if h.look.what != .Ask {
+        let wait = app.throttle.check()
+        if wait > 0 {
+            if app.throttle.should_log_refusal() { let _ = app.lockbox.record("get_refused", "", "", [], s.now); s.system.boxed = 0 }
+            let why = app.throttle.said(s.words, wait)
+            let n = h.n
+            s.system.looking = n
+            looked(mut s, n, app.browse.Seen {}, why)
+            return
+        }
+    }
     s.system.looking = h.n
-    let _ = s.start(.App, .System { job: .Look { n: h.n, look: app.browse.Look { what: h.look.what, query: h.look.query.clone(), reason: h.look.reason.clone() } } })
+    let _ = s.start(.App, .System { job: .Look { n: h.n, look: app.browse.Look { what: h.look.what, query: h.look.query.clone(), reason: h.look.reason.clone() }, now: s.now } })
 }
 
 /// `Sites.lookupHost`.
@@ -175,7 +203,7 @@ fn names_on(s: app.App, at: str, username: str) -> Vec<str> {
 }
 
 /// The person was asked, and what the store had. The vault may have been locked or changed meanwhile: it is looked at anew.
-pub fn looked(mut s: app.App, n: u64, move seen: app.browse.Seen, why: str) needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+pub fn looked(mut s: app.App, n: u64, move seen: app.browse.Seen, why: str) needs { app.device.Disk, app.host.Host, key_shares.Vc, std.sys.Random } {
     let x = seen
     defer x.wipe()
     if s.system.looking == n { s.system.looking = 0 }
@@ -184,6 +212,8 @@ pub fn looked(mut s: app.App, n: u64, move seen: app.browse.Seen, why: str) need
     let .Some(i) = at else { return }
     let h = try { s.system.held.remove(i)? } catch { std.NotFound { .. } => return }
     defer h.want.wipe()
+    // What failed or was cancelled counts as neither.
+    if why.is_empty() && x.yes && h.look.what != .Ask { app.throttle.record(!x.logins.is_empty() || !x.found.is_empty()); s.system.boxed = 0 }
     let a = if !why.is_empty() { fail_with(why) } else if !x.yes { fail_with("Cancelled") } else {
         try { settled(mut s, h.want, mut x)? } catch { e => fail_with(if e.why.is_empty() { "Failed" } else { e.why }) }
     }
@@ -275,7 +305,12 @@ fn keep(mut s: app.App, e: vault.entry.Entry) needs { app.device.Disk, key_share
 /// A login that was filled: noted for Recent, and the page's site joins its alternate sites when it was found for
 /// another one (`browserUsed`, `VaultOps.addAltSite`). Only the open vault: a locked one has nowhere to note it yet.
 fn used(mut s: app.App, host: str, username: str, on: str) -> app.browser.Answer needs { app.device.Disk, key_shares.Vc } {
-    if !s.open.there() { return .Used { code: "", added: false } }
+    if !s.open.there() {
+        // For the next unlock (`QuickTier.used`, `usedOn`).
+        let l = app.quick.Found { site: home(s, host, username), username: username.clone(), password: "" }
+        let added = app.fill.note_use(l, if on.is_empty() { l.site.clone() } else { on.clone() }, s.now)
+        return .Used { code: "", added }
+    }
     let at = home(s, host, username)
     let ids: Vec<str> = []
     for i in app.browser.logins_on(at, .Some(username.clone()), s.open.contents.entries) { ids.push(s.open.contents.entries[i].id.clone()) }

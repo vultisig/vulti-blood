@@ -1,0 +1,140 @@
+// The activity of a locked device (docs/SPEC.md 6.19): `SharedContainer.recordActivity` and `VaultSession.keepActivity`
+// (apple/Shared/Core/SharedContainer.swift 88 to 121, VaultSession.swift 158 to 230). What is looked up, filled and saved while
+// the vault is locked is sealed to it in a box that is always the same size (main/activity.bin); the next unlock reads it.
+//
+// Three kinds of event are never shown: "used" puts a login in Recent, and "alt_site" gives it an alternate site.
+namespace app.lockbox
+
+pub const BOX: str = "main/activity.bin"
+pub const USED: str = "used"
+pub const ALT_SITE: str = "alt_site"
+
+/// The box as it is, or a new one. The caller ends it.
+fn load() -> u64 needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    if app.device.Disk.read(BOX) is .Some(b) {
+        // One that cannot be read is a new one.
+        let h = app.call.made(|mut out| mac.activity.vb_mac_activity_box_from_bytes(b, mut out)) ?? 0
+        if h != 0 { return h }
+    }
+    app.call.made(|mut out| mac.activity.vb_mac_activity_box_new(mut out))?
+}
+
+fn store(h: u64) needs { app.device.Disk } fails { app.call.Fault } {
+    let b = app.call.plain(65536, |mut out| mac.activity.vb_mac_activity_box_to_bytes(h, mut out))?
+    if !app.device.Disk.write(BOX, b) { fail app.call.Fault { tag: app.call.OTHER, why: "activity" } }
+}
+
+/// There from the start, so that its being there says nothing. A tenth of a second: on another thread.
+pub fn ensure() needs { app.device.Disk, key_shares.Vc } {
+    if !app.stored.has_main() || app.device.Disk.read(BOX).is_some() { return }
+    try { let h = load()?; defer app.call.end(h); store(h)? } catch { _ => () }
+}
+
+/// Records an event for the main vault. `found`: the logins a lookup returned, as site, username, password: they decide
+/// whether the decoy vault may show it. It never fails what it records, and does nothing where there is no vault.
+pub fn record(kind: str, site: str, name: str, found: [(str, str, str)], now: u64) -> bool needs { app.device.Disk, key_shares.Vc } {
+    let v = app.device.Disk.read(app.stored.MAIN) ?? { return false }
+    let f = std.bytes.Bytes.with_capacity(room(found))
+    defer f.zeroize()
+    f.push_u32_le(found.len().to_u32())
+    for x in found { mac.wire.put_text(mut f, x.0); mac.wire.put_text(mut f, x.1); mac.wire.put_text(mut f, x.2) }
+    try {
+        let vault = app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(v, mut out))?
+        defer app.call.end(vault)
+        let h = load()?
+        defer app.call.end(h)
+        let _ = app.call.checked(256, |mut out| mac.activity.vb_mac_activity_box_record(h, vault, std.bytes.of_str(kind), std.bytes.of_str(site), std.bytes.of_str(name), f, now, mut out))?
+        store(h)?
+        true
+    } catch { _ => false }
+}
+fn room(found: [(str, str, str)]) -> u64 { let n: u64 = 4; for x in found { n += 12 + x.0.len() + x.1.len() + x.2.len() }; n }
+
+/// `Sites.ofLogin`
+fn site_of(host: str) -> Option<str> { provide { mac.files.List } { sites.rules.site_of_login(host) } }
+
+/// At an unlock, and whenever the box changed: what the session `unlocked` can read of it, for `put`. Every cell is tried, a
+/// tenth of a second in all: on another thread. The box stays as it is, so that a real and a decoy unlock leave it the same.
+pub fn read(unlocked: u64, device: u8) -> Option<std.bytes.Bytes> needs { app.device.Disk, key_shares.Vc } {
+    if app.device.Disk.read(BOX).is_none() { return .None }
+    try {
+        let h = load()?
+        defer app.call.end(h)
+        .Some(app.call.answer(65536, |mut out| mac.activity.vb_mac_unlocked_vault_open_activity_box(unlocked, h, device.to_u64(), mut out))?)
+    } catch { _ => .None }
+}
+
+/// The two at once.
+pub fn take(mut o: app.session.Open, now: u64) -> bool needs { app.device.Disk, key_shares.Vc } {
+    if !o.there() { return false }
+    let .Some(b) = read(o.unlocked, o.stored.device) else { return false }
+    defer b.zeroize()
+    put(mut o, b, now)
+}
+
+/// What was read goes into the open vault; an event is kept once. True: the vault or its Recent changed.
+pub fn put(mut o: app.session.Open, b: [u8], now: u64) -> bool needs { app.device.Disk, key_shares.Vc } {
+    if !o.there() { return false }
+    try {
+        let r = mac.wire.In.new(b)
+        let n = r.u32() ?? 0
+        let (rest, kept) = (std.bytes.Bytes.new(), 0u32)
+        let changed = false
+        for _ in 0..n {
+            let e = app.session.Event { id: r.text() ?? { return changed }, at: r.u64() ?? 0, device: r.byte() ?? 0, kind: r.text() ?? "", site: r.text() ?? "", name: r.text() ?? "", count: r.u32() ?? 0, in_decoy: r.flag() ?? false }
+            if e.kind == ALT_SITE { if add_site(mut o, e, now)? { changed = true } }
+            else if e.kind == USED { if use_of(mut o, e) { changed = true } }
+            else {
+                mac.wire.put_text(mut rest, e.id)
+                rest.push_u64_le(e.at)
+                rest.push_byte(e.device)
+                for t in [e.kind, e.site, e.name] { mac.wire.put_text(mut rest, t) }
+                rest.push_u32_le(e.count)
+                mac.wire.put_flag(mut rest, e.in_decoy)
+                kept += 1
+            }
+        }
+        if kept == 0 { return changed }
+        let f = std.bytes.Bytes.with_capacity(4 + rest.len())
+        f.push_u32_le(kept)
+        f.push_bytes(rest)
+        let a = app.call.checked(256, |mut out| mac.activity.vb_mac_unlocked_vault_add_activity(o.unlocked, o.stored.vault, o.stored.log, o.stored.device.to_u64(), f, now, mut out))?
+        if a.len() < 2 || a.byte(1) == 0 { return changed }
+        o.reconcile(now)?
+        true
+    } catch { _ => false }
+}
+
+/// A login used while locked: every live one of that site with the username goes into Recent, at its latest use.
+fn use_of(mut o: app.session.Open, e: app.session.Event) -> bool {
+    let key = site_of(e.site) ?? { return false }
+    let ids: Vec<str> = []
+    for x in o.contents.entries {
+        if x.deleted || x.retired_at != 0 || x.username != e.name || x.password.is_empty() || (site_of(x.host) ?? "") != key { continue }
+        if (o.stored.recent.lookup(x.id) ?? 0) < e.at { ids.push(x.id.clone()) }
+    }
+    for id in ids { o.note_used(id, e.at) }
+    !ids.is_empty()
+}
+
+/// A login filled on a site it is not saved for: that site becomes one of its alternate sites (docs/SPEC.md 6.32).
+fn add_site(mut o: app.session.Open, e: app.session.Event, now: u64) -> bool needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let at = e.site.find(" ") ?? { return false }
+    let (home, alt) = (e.site[0..at].clone(), e.site[at + 1..].clone())
+    if alt.is_empty() || alt.contains(" ") { return false }
+    let any = false
+    for i in app.browser.logins_on(home, .Some(e.name.clone()), o.contents.entries) {
+        let id = o.contents.entries[i].id.clone()
+        let k = o.at(id) ?? continue
+        let x = o.contents.entries[k].clone()
+        defer x.wipe()
+        let with = x.alt_hosts.clone()
+        with.push(alt.clone())
+        let clean = provide { mac.files.List } { sites.rules.clean_alt_hosts(x.host, with) }
+        if clean == x.alt_hosts { continue }
+        x.alt_hosts = clean
+        o.save(x, now)?
+        any = true
+    }
+    any
+}

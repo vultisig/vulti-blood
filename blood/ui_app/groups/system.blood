@@ -43,6 +43,10 @@ pub struct State {
     /// Docs, Privacy, Terms and the version (screens/d_docs.blood); the browsers here (screens/d_browsers.blood).
     about: About = About {}
     browsers: Browsers = Browsers {}
+    /// The vault whose locked activity was read (`app.lockbox`), by its number in the core.
+    boxed: u64 = 0
+    /// When it is to be read. 0: that is not known yet.
+    box_at: u64 = 0
     /// Bots that ask for logins (screens/d_bots.blood).
     bots: Bots = Bots {}
 }
@@ -105,12 +109,14 @@ pub enum Do { Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, S
 /// Work beside the window. It has all it needs in itself, and never the app's state.
 pub enum Job {
     /// The person's yes to a helper's ask, and what the locked store has for it.
-    Look { n: u64, look: app.browse.Look }
+    Look { n: u64, look: app.browse.Look, now: u64 }
     Ssh { job: SshJob }
     /// The check before a bot gets what was ticked.
     Bot { n: u64, reason: str }
+    /// The activity of the locked device.
+    Box { unlocked: u64, device: u8 }
 }
-pub enum Answer { Looked { n: u64, seen: app.browse.Seen, why: str }, Ssh { answer: SshAnswer }, Bot { n: u64, yes: bool } }
+pub enum Answer { Looked { n: u64, seen: app.browse.Seen, why: str }, Ssh { answer: SshAnswer }, Bot { n: u64, yes: bool }, Box { events: std.bytes.Bytes } }
 
 pub fn Screen.kind(s: Screen) -> str { match s { .Nothing => "nothing" } }
 
@@ -188,14 +194,15 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
     match move j {
         // A refusal is an answer: the helper waits for one.
         .Ssh { job } => .Ssh { answer: run_ssh(move job) }
+        .Box { unlocked, device } => { app.lockbox.ensure(); .Box { events: app.lockbox.read(unlocked, device) ?? std.bytes.Bytes.new() } }
         .Bot { n, reason } => .Bot { n, yes: app.device.Keys.person(reason) }
-        .Look { n, look } => match move try app.browse.look(look) { .Ok(seen) => .Looked { n, seen, why: "" }, .Err(e) => .Looked { n, seen: app.browse.Seen {}, why: if e.why.is_empty() { "Failed" } else { e.why } } }
+        .Look { n, look, now } => match move try app.browse.look(look, now) { .Ok(seen) => .Looked { n, seen, why: "" }, .Err(e) => .Looked { n, seen: app.browse.Seen {}, why: if e.why.is_empty() { "Failed" } else { e.why } } }
     }
 }
 /// The answer of a job that is still wanted.
-pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { match move a { .Looked { n, seen, why } => looked(mut s, n, move seen, why), .Ssh { answer } => land_ssh(mut s, answer), .Bot { n, yes } => land_bot(mut s, n, yes)? } }
+pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { match move a { .Looked { n, seen, why } => looked(mut s, n, move seen, why), .Ssh { answer } => land_ssh(mut s, answer), .Bot { n, yes } => land_bot(mut s, n, yes)?, .Box { events } => { let b = events; let now = s.now; if !b.is_empty() && app.lockbox.put(mut s.open, b, now) { s.fill() }; b.zeroize() } } }
 /// The answer of one nobody waits for any more: secrets wiped, the core's objects ended.
-pub fn drop_answer(move a: Answer) { match move a { .Looked { seen, .. } => { let x = move seen; x.wipe() }, .Ssh { answer } => drop_ssh(answer), .Bot { .. } => () } }
+pub fn drop_answer(move a: Answer) { match move a { .Looked { seen, .. } => { let x = move seen; x.wipe() }, .Ssh { answer } => drop_ssh(answer), .Bot { .. } => (), .Box { events } => { let b = events; b.zeroize() } } }
 
 /// The vault was opened, or its entries changed.
 pub fn filled(mut _s: app.App) { }
@@ -219,7 +226,10 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
 // What the main window gives each group (main.blood): each turn, and where the system tells something.
 
 /// Declares what is the group's of the window: menus, drops, timers.
-pub fn shell<Win>(s: app.App, mut sh: ui.app.Shell<Win, app.Msg>) { draw_status(s, mut sh, .Sys { ev: .Reopen { visible: false } }, .Quit) }
+pub fn shell<Win>(s: app.App, mut sh: ui.app.Shell<Win, app.Msg>) {
+    draw_status(s, mut sh, .Sys { ev: .Reopen { visible: false } }, .Quit)
+    if box_waits(s) { sh.every("activity", std.time.Duration { ns: 1000000000 }, .Tick) }
+}
 /// What the system told: a file opened, a link, a drop. A link or a path is not for a log.
 pub fn heard_system(mut _s: app.App, _ev: ui.SystemEvent, mut _c: ui.Cmds<app.Msg>) { }
 /// After the turn's work, with the window itself: pictures go in here.

@@ -1,0 +1,154 @@
+// What Vulti's AutoFill shows (apple/MacAutoFill/CredentialProviderViewController.swift 185 to 608): a panel of 380 by 320 with a
+// margin of 16 that the system puts over the page. A login's or a code's list; "Save a passkey"; "Sign in to"; and the wait for a
+// code that another device sends. Escape is Cancel everywhere; Return is Save on the passkey's alone, as in the Swift app.
+namespace app.fill
+
+pub const WIDE: f32 = 380.0
+pub const HIGH: f32 = 320.0
+
+pub fn draw(f: Flow, mut v: ui.View<Msg>) {
+    let c = app.look.ink(f.dark)
+    let st = v.style(ui.Style { bg: .Some(c.surface), pad: ui.Insets.all(16.0) })
+    v.col("panel", ui.Box { style: st, w: .Fill, h: .Fill, gap: 12.0 }) { mut v =>
+        v.key(.Escape, ui.Mods {}, .Cancel)
+        if f.waiting is .Some(w) { draw_wait(f, mut v, w, c) }
+        else { match f.ask { .Save { rp_id, user_name, .. } => draw_save(f, mut v, rp_id, user_name, c), .SignIn { rp_id, site, .. } => draw_sign_in(f, mut v, rp_id, site, c), _ => draw_list(f, mut v, c) } }
+    }
+}
+
+fn head(mut v: ui.View<Msg>, sign: str, text: str, c: app.look.Ink) {
+    v.row("head", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        app.look.symbol(mut v, "s", sign, app.look.BODY, c.primary)
+        v.text_box("t", text, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), color: .Some(c.text) }))
+        v.describe_heading()
+    }
+}
+
+/// The panel's foot, at its right; `more` before it at its left.
+@inline
+fn foot(f: Flow, mut v: ui.View<Msg>, c: app.look.Ink, more: |mut ui.View<Msg>| -> ()) {
+    v.row("foot", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        more(mut v)
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        app.look.button(mut v, "cancel", f.words.t("Cancel"), .Link, true, c, .Cancel)
+    }
+}
+
+/// `FillLabel.title`: the username; of a code without one the account or the issuer out of its QR code.
+fn label(f: Flow, l: app.quick.Found, codes: bool) -> str {
+    if !l.username.is_empty() { return l.username.clone() }
+    if codes { if l.totp is .Some(t) { return if !t.account.is_empty() { t.account.clone() } else if !t.issuer.is_empty() { t.issuer.clone() } else { f.words.t("One-time code") } } }
+    "—"
+}
+
+/// Two lines that are pressed as one.
+fn row(mut v: ui.View<Msg>, i: u64, one: str, two: str, sign: str, c: app.look.Ink, move msg: Msg) {
+    v.stack_ix(i, ui.Box { h: .Fixed { pt: 40.0 } }) { mut v =>
+        let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+        v.button_box("do", if sign.is_empty() { "$one, $two" } else { "$one, $two, $sign" }, .Fill, .Fill, st, move msg)
+        v.col("face", ui.Box { h: .Fill, justify: .Center, pad: ui.Insets.xy(8.0, 0.0) }) { mut v =>
+            v.decorative()
+            v.row("one", ui.Box { gap: 6.0, align: .Center }) { mut v =>
+                app.look.say(mut v, "t", app.look.fit(mut v, one, app.look.font(app.look.BODY, ui.FACE_REGULAR), 290.0), app.look.BODY, ui.FACE_REGULAR, c.text)
+                if !sign.is_empty() { app.look.symbol(mut v, "r", "clock.arrow.circlepath", app.look.SMALL, c.primary) }
+            }
+            app.look.say(mut v, "two", app.look.fit(mut v, two, app.look.font(app.look.SMALL, ui.FACE_REGULAR), 310.0), app.look.SMALL, ui.FACE_REGULAR, c.soft)
+        }
+    }
+}
+
+fn busy(f: Flow, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if f.busy { ui.kit.spinner(mut v, "busy", 16.0, c.soft) }
+    if !f.blocked.is_empty() { app.look.wrap(mut v, "blocked", f.blocked, app.look.BODY, c.review) }
+}
+
+fn draw_list(f: Flow, mut v: ui.View<Msg>, c: app.look.Ink) {
+    head(mut v, "shield.lefthalf.filled", "Vulti", c)
+    v.scroll("body", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
+        if !f.ready { app.look.wrap(mut v, "none", f.words.t(NO_VAULT), app.look.BODY, c.soft); return }
+        v.row("ask", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            v.key(.Enter, ui.Mods {}, .Search)
+            let st = v.style(ui.Style { pad: ui.Insets.xy(8.0, 5.0), radius: 6.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
+            v.text_field("site", f.words.t("Site or name, e.g. northbank"), f.typed, ui.FieldSpec { style: st }) { move change => .Type { change: move change } }
+            app.look.button(mut v, "get", f.words.t("Get"), .Link, !f.busy && !f.typed.value.is_empty(), c, .Search)
+        }
+        busy(f, mut v, c)
+        let .Some(all) = f.found else { return }
+        if all.is_empty() { app.look.wrap(mut v, "nothing", f.words.t(if f.codes() { "No one-time code found. Try the site's name, e.g. northbank." } else { "None found. Try the site's name, e.g. northbank." }), app.look.BODY, c.soft); return }
+        if f.similar { app.look.wrap(mut v, "similar", f.words.with("Saved for other sites named like {0}. Check this page really is that site before you fill.", [f.asked.clone()]), app.look.SMALL, c.review) }
+        // Recent as a group of its own where there are others too.
+        let recent: u64 = 0
+        for l in all { if l.recent { recent += 1 } }
+        let groups = recent > 0 && recent < all.len()
+        v.col("rows", ui.Box {}) { mut v =>
+            for i in 0..all.len() {
+                if groups && i == 0 { app.look.say(mut v, "recent", f.words.t("Recent"), app.look.SMALL, ui.FACE_SEMIBOLD, c.soft); v.describe_heading() }
+                if groups && i == recent { app.look.say(mut v, "all", f.words.t("All"), app.look.SMALL, ui.FACE_SEMIBOLD, c.soft); v.describe_heading() }
+                row(mut v, i, label(f, all[i], f.codes()), all[i].site, if all[i].recent { f.words.t("Recent") } else { "" }, c, .Pick { i })
+            }
+        }
+    }
+    foot(f, mut v, c) { _v => () }
+}
+
+fn draw_sign_in(f: Flow, mut v: ui.View<Msg>, rp_id: str, site: Option<str>, c: app.look.Ink) {
+    head(mut v, "person.badge.key.fill", f.words.with("Sign in to {0}", [rp_id.clone()]), c)
+    let logins = if f.found is .Some(all) { all.len() } else { 0 }
+    v.scroll("body", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
+        if !f.ready { app.look.wrap(mut v, "none", f.words.t(NO_VAULT), app.look.BODY, c.soft); return }
+        busy(f, mut v, c)
+        let .Some(all) = f.found else {
+            if !f.busy { app.look.button(mut v, "in", f.words.t("Sign in with Touch ID"), .Link, true, c, .SignIn) }
+            return
+        }
+        if f.keys.is_empty() && all.is_empty() { app.look.wrap(mut v, "nothing", f.words.with(if site.is_none() { "No passkey for {0} in Vulti." } else { "No passkey or password for {0} in Vulti." }, [rp_id.clone()]), app.look.BODY, c.soft); return }
+        v.col("keys", ui.Box {}) { mut v =>
+            for i in 0..f.keys.len() { row(mut v, i, if f.keys[i].user_name.is_empty() { f.words.t("Passkey") } else { f.keys[i].user_name.clone() }, f.words.with("Passkey · {0}", [rp_id.clone()]), "", c, .PickKey { i }) }
+        }
+        v.col("rows", ui.Box {}) { mut v =>
+            for i in 0..all.len() { row(mut v, i, label(f, all[i], false), f.words.with("Password · {0}", [all[i].site.clone()]), "", c, .Pick { i }) }
+        }
+    }
+    foot(f, mut v, c) { mut v => if site.is_some() { app.look.button(mut v, "other", f.words.t(if logins == 0 { "Use a password instead" } else { "Search" }), .Link, true, c, .UsePassword) } }
+}
+
+fn draw_save(f: Flow, mut v: ui.View<Msg>, rp_id: str, user_name: str, c: app.look.Ink) {
+    head(mut v, "person.badge.key.fill", f.words.t("Save a passkey"), c)
+    v.scroll("body", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
+        for (k, name, value) in [("site", "Site", rp_id.clone()), ("account", "Account", if user_name.is_empty() { "—" } else { user_name.clone() })] {
+            v.row(k, ui.Box { gap: 10.0 }) { mut v =>
+                app.look.say(mut v, "l", f.words.t(name), app.look.BODY, ui.FACE_REGULAR, c.text)
+                app.look.wrap(mut v, "v", value, app.look.BODY, c.soft)
+            }
+        }
+        app.look.wrap(mut v, "what", f.words.with("You sign in to {0} with Touch ID, no password. The passkey joins your vault at its next unlock and works on your other devices then.", [rp_id.clone()]), app.look.SMALL, c.soft)
+        if !f.failed.is_empty() { app.look.wrap(mut v, "failed", f.failed, app.look.BODY, c.error) }
+    }
+    if !f.busy { v.key(.Enter, ui.Mods {}, .Save) }
+    v.row("foot", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        app.look.button(mut v, "cancel", f.words.t("Cancel"), .Link, true, c, .Cancel)
+        app.look.button(mut v, "save", f.words.t("Save"), .Link, !f.busy, c, .Save)
+    }
+}
+
+/// The code is on its way: nothing to type here.
+fn draw_wait(f: Flow, mut v: ui.View<Msg>, w: Waiting, c: app.look.Ink) {
+    v.col("head", ui.Box { gap: 4.0 }) { mut v =>
+        v.text_box("t", f.words.t("Send the code from your other device"), .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.TITLE, ui.FACE_SEMIBOLD), color: .Some(c.text) }))
+        v.describe_heading()
+        app.look.wrap(mut v, "who", if w.username.is_empty() { w.site.clone() } else { "${w.site} · ${w.username}" }, app.look.CALLOUT, c.soft)
+    }
+    v.scroll("body", ui.Box { h: .Fill, gap: 8.0 }) { mut v =>
+        for (k, sign, text) in [("1", "1.circle", "Asked. On your other device, press Share."), ("2", "2.circle", "The code is filled in here.")] {
+            v.row(k, ui.Box { gap: 6.0, align: .Center }) { mut v =>
+                app.look.symbol(mut v, "s", sign, app.look.CALLOUT, c.text)
+                app.look.wrap(mut v, "t", f.words.t(text), app.look.CALLOUT, c.text)
+            }
+        }
+        if w.declined { app.look.wrap(mut v, "no", f.words.t("Declined on your other device."), app.look.CALLOUT, c.review) }
+        else if w.late || w.id.is_empty() { app.look.wrap(mut v, "late", f.words.t("No code came. Open Vulti on your other device, press Show code there and type it in."), app.look.CALLOUT, c.review) }
+        else { app.look.wrap(mut v, "wait", f.words.t("Waiting for the code…"), app.look.CALLOUT, c.soft) }
+    }
+    foot(f, mut v, c) { _v => () }
+}

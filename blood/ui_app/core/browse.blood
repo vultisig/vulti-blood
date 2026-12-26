@@ -23,20 +23,29 @@ pub fn Seen.wipe(mut s: Seen) {
 }
 
 /// On a job's thread: the person is asked here.
-pub fn look(l: Look) -> Seen needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+pub fn look(l: Look, now: u64) -> Seen needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     if !app.device.Keys.person(l.reason) { return Seen {} }
     let s = Seen { yes: true }
     match l.what {
         .Ask => ()
-        .Site => s.logins = logins(l.query)?
+        .Site => { s.logins = logins(l.query)?; noted(l.query, s.logins, now) }
         .Any => {
             let all = app.quick.find(l.query)?
             defer app.quick.wipe(mut all)
+            app.fill.note("get", l.query, all, now)
             // Logins alone: no file, card or item, and never a code.
             for f in all { if f.file.is_none() && f.kind.is_empty() { s.found.push(app.browser.Found { site: f.site.clone(), username: f.username.clone(), password: f.password.clone() }) } }
         }
     }
     s
+}
+
+/// The lookup in the locked activity, as "fill" (`QuickTier.get`).
+fn noted(host: str, found: [app.browser.Login], now: u64) needs { app.device.Disk, key_shares.Vc } {
+    let all: Vec<app.quick.Found> = []
+    for x in found { all.push(app.quick.Found { site: host.clone(), username: x.username.clone(), password: x.password.clone() }) }
+    app.fill.note("fill", host, all, now)
+    app.quick.wipe(mut all)
 }
 
 /// `QuickStore.get` of one site: its logins and those that have it as an alternate site; Recent first.

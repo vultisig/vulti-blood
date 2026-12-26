@@ -1,0 +1,603 @@
+// What Vulti's AutoFill does when the system asks for a login, a 2FA code or a passkey: `CredentialProviderViewController`
+// (apple/MacAutoFill), `QuickTier.fill`, `find`, `passkeys`, `signIn` and `createPasskey`, and `PasskeyList`
+// (apple/Shared/Core). It runs in the extension's own process, beside the app, over the same files and the same device key; it
+// opens no vault. The app's screens over it are screens/d_fill.blood; what starts it is the shell's.
+//
+//     let f = app.fill.Flow.open(ask, words, now)      the system asks
+//     app.fill.on(mut f, msg, now)                     what the person does
+//     app.fill.turn(mut f, now)                        after each, and every 400 ms while `f.waits()`
+//     app.fill.run(task)                               `f.task`, on another thread: the person is asked in it
+//     app.fill.land(mut f, answer, now)                its answer
+//     f.end                                            what goes back to the system, once: take it, and wipe it
+//
+// Every fill is after a check of its own. A login of another site is never filled at once, and a passkey never unasked.
+namespace app.fill
+
+pub enum Ask {
+    /// A password's field, on this site; "": the system named none.
+    Login { site: str }
+    /// A code's field: only logins that have one.
+    Code { site: str }
+    /// `site`: the page takes a password as well. `allow`: the only passkeys it takes, or none: any.
+    SignIn { rp_id: str, allow: Vec<Vec<u8>>, hash: Vec<u8>, site: Option<str> }
+    /// The page wants a new passkey. `excluded`: the account has these.
+    Save { rp_id: str, user_name: str, user_handle: Vec<u8>, hash: Vec<u8>, excluded: Vec<Vec<u8>> }
+}
+
+/// What goes back. SECRET.
+pub enum End {
+    /// The person's no. `NoLogin`: there is no code after all. `Exists`: the account has one of this device's passkeys.
+    Cancel, NoLogin, Failed, Exists
+    Password { username: str, password: str }
+    Code { code: str }
+    SignedIn { credential_id: Vec<u8>, user_handle: Vec<u8>, data: Vec<u8>, signature: Vec<u8> }
+    /// `listed`: what the system lists for it from now on.
+    Saved { credential_id: Vec<u8>, attestation: Vec<u8>, listed: Key }
+}
+pub fn End.wipe(mut e: End) { if e is .Password { password, .. } { let p = password.clone(); std.text.zeroize(mut p) }; e = .Cancel }
+
+/// A login picked whose code needs another device. `id`: the piece's, for the app; "": none was left.
+pub struct Waiting { site: str, username: str, id: str, since: u64, late: bool = false, declined: bool = false }
+
+/// For another thread. `Site`: AutoFill's own lookup of the site the system named; `Typed`: what the person looks for.
+pub enum Task {
+    Site { site: str }
+    Typed { query: str }
+    Keys { rp_id: str, allow: Vec<Vec<u8>> }
+    Both { rp_id: str, allow: Vec<Vec<u8>>, site: str }
+    Make { rp_id: str, user_name: str, user_handle: Vec<u8>, excluded: Vec<Vec<u8>> }
+}
+/// SECRET. `asked`: the person said yes, and it ran.
+pub struct Got {
+    asked: bool = false, found: Vec<app.quick.Found> = [], similar: bool = false, keys: Vec<vault.entry.Passkey> = []
+    made: Option<vault.entry.Passkey> = .None, exists: bool = false, why: str = ""
+    /// It is the answer to what the system asked, not to what was typed.
+    of_site: bool = false
+}
+pub fn Got.wipe(mut g: Got) {
+    app.quick.wipe(mut g.found)
+    wipe_keys(mut g.keys)
+    if std.mem.replace(mut g.made, .None) is .Some(k) { let x = k; x.private_key.zeroize() }
+    g = Got {}
+}
+fn wipe_keys(mut all: Vec<vault.entry.Passkey>) { for k in mut all { k.private_key.zeroize() }; all = [] }
+
+pub struct Flow {
+    ask: Ask
+    words: app.words.Words
+    dark: bool = false
+    typed: ui.TextField = ui.TextField {}
+    /// There is a vault here with something to look in.
+    ready: bool = false
+    /// The site the system asked about.
+    asked: str = ""
+    busy: bool = false
+    /// Too many tries; a save that did not work.
+    blocked: str = ""
+    failed: str = ""
+    /// SECRET. None: nothing was looked up yet.
+    found: Option<Vec<app.quick.Found>> = .None
+    /// They are other sites' of a like name.
+    similar: bool = false
+    keys: Vec<vault.entry.Passkey> = []
+    waiting: Option<Waiting> = .None
+    task: Option<Task> = .None
+    end: Option<End> = .None
+    /// The first lookup, which nobody has to press for, was started.
+    begun: bool = false
+}
+
+pub enum Msg { Type { change: ui.FieldChange }, Search, Pick { i: u64 }, PickKey { i: u64 }, SignIn, UsePassword, Save, Cancel }
+
+pub fn Flow.open(move ask: Ask, move words: app.words.Words) -> Flow {
+    // The system names a site or an address (`Sites.clean`).
+    let a: Ask = match move ask { .Login { site } => .Login { site: sites.clean(site) }, .Code { site } => .Code { site: sites.clean(site) }, .SignIn { rp_id, allow, hash, site } => .SignIn { rp_id, allow, hash, site: if site is .Some(x) { Option.Some(sites.clean(x)) } else { Option<str>.None } }, other => move other }
+    let f = Flow { ask: move a, words: move words }
+    if !(f.ask is .Save { .. }) { let s = f.page(); f.typed.set(s) }
+    f
+}
+pub fn Flow.wipe(mut f: Flow) {
+    f.drop_found()
+    if std.mem.replace(mut f.end, .None) is .Some(e) { let x = e; x.wipe() }
+    f.task = .None
+}
+fn Flow.drop_found(mut f: Flow) { if std.mem.replace(mut f.found, .None) is .Some(all) { let x = all; app.quick.wipe(mut x) }; wipe_keys(mut f.keys); f.similar = false }
+fn Flow.codes(f: Flow) -> bool { f.ask is .Code { .. } }
+/// The site of the page the ask is for.
+fn Flow.page(f: Flow) -> str { match f.ask { .Login { site } => site.clone(), .Code { site } => site.clone(), .SignIn { site, .. } => site.clone() ?? "", .Save { rp_id, .. } => rp_id.clone() } }
+/// A code is awaited: the loop looks often.
+pub fn Flow.waits(f: Flow) -> bool { if f.waiting is .Some(w) { !w.declined && !w.id.is_empty() } else { false } }
+
+// ------------------------------------------------------------- the person
+
+/// How long the sheet waits for a code before it says how to go on by hand.
+const WAIT_FOR: u64 = 120
+
+pub fn on(mut f: Flow, move m: Msg, now: u64) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+    if f.end.is_some() { return }
+    match move m {
+        .Cancel => f.end = .Some(.Cancel)
+        .Type { change } => { let _ = f.typed.apply_change(change) }
+        .Search => {
+            if f.busy || !f.ready || f.typed.value.is_empty() { return }
+            let q = f.typed.value.clone()
+            f.begin(.Typed { query: q }, now)
+        }
+        .Pick { i } => f.pick(i, now)
+        .PickKey { i } => if i < f.keys.len() { let k = f.keys[i].clone(); f.sign(k); }
+        .SignIn => f.look_up(now)
+        // From a sign-in to the page's passwords.
+        .UsePassword => if f.ask is .SignIn { site, .. } {
+            let at = site.clone() ?? { return }
+            f.drop_found()
+            f.typed.set(at.clone())
+            f.ask = .Login { site: at }
+            f.asked = ""
+            f.begun = false
+            turn(mut f, now)
+        }
+        .Save => if f.ask is .Save { rp_id, user_name, user_handle, excluded, .. } {
+            if f.busy { return }
+            f.failed = ""
+            if !f.ready || !app.stored.has_main() { f.failed = f.words.t(NO_VAULT); return }
+            let t: Task = .Make { rp_id: rp_id.clone(), user_name: user_name.clone(), user_handle: user_handle.clone(), excluded: excluded.clone() }
+            f.busy = true
+            f.task = .Some(move t)
+        }
+    }
+}
+pub const NO_VAULT: str = "No vault on this device. Open Vulti and set one up first."
+
+/// Straight to the check for what the system asked about; and what came for a code that is awaited.
+pub fn turn(mut f: Flow, now: u64) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+    if f.end.is_some() { return }
+    if !f.begun {
+        f.begun = true
+        f.ready = app.device.Disk.read(app.quick.STORE).is_some()
+        if f.ready { match f.ask {
+            .Login { site } => { f.asked = site.clone(); if !f.asked.is_empty() { let s = f.asked.clone(); f.begin(.Site { site: s }, now) } }
+            .Code { site } => { f.asked = site.clone(); if !f.asked.is_empty() { let s = f.asked.clone(); f.begin(.Site { site: s }, now) } }
+            .SignIn { .. } => f.look_up(now)
+            .Save { .. } => ()
+        } }
+    }
+    let .Some(w) = f.waiting else { return }
+    if w.id.is_empty() || w.declined { return }
+    let x = Waiting { site: w.site.clone(), username: w.username.clone(), id: w.id.clone(), since: w.since, late: now >= w.since + WAIT_FOR + 1 }
+    if code_in(w.id, now) is .Some(c) {
+        if c.declined { x.declined = true }
+        else if c.usable(now) is .Some(code) { f.end = .Some(.Code { code }) }
+    }
+    f.waiting = .Some(x)
+}
+
+fn Flow.look_up(mut f: Flow, now: u64) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+    if f.busy || !f.ready { return }
+    if f.ask is .SignIn { rp_id, allow, site, .. } {
+        let t: Task = if site is .Some(at) { .Both { rp_id: rp_id.clone(), allow: allow.clone(), site: at.clone() } } else { .Keys { rp_id: rp_id.clone(), allow: allow.clone() } }
+        f.begin(move t, now)
+    }
+}
+
+/// A lookup, when there is one left: who may pass the check here is not to try site after site.
+fn Flow.begin(mut f: Flow, move t: Task, now: u64) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+    f.blocked = ""
+    let wait = app.throttle.check()
+    if wait > 0 {
+        if app.throttle.should_log_refusal() { let _ = app.lockbox.record("get_refused", "", "", [], now) }
+        f.blocked = app.throttle.said(f.words, wait)
+        return
+    }
+    f.busy = true
+    f.task = .Some(move t)
+}
+
+fn Flow.pick(mut f: Flow, i: u64, now: u64) needs { app.device.Disk, key_shares.Vc } {
+    let l = if f.found is .Some(all) { if i < all.len() { all[i].clone() } else { return } } else { return }
+    defer l.wipe()
+    let half = if l.totp is .Some(t) { t.piece != 0 } else { false }
+    let _ = note_use(l, f.page(), now)
+    let id = if half { leave_piece(l, f.codes(), now) } else { "" }
+    if !f.codes() { f.end = .Some(.Password { username: l.username.clone(), password: vault.text.own(l.password) }); return }
+    // This device has one half of the code: the app sends it, and the other device sends the code back.
+    if half { f.waiting = .Some(Waiting { site: l.site.clone(), username: l.username.clone(), id, since: now }); return }
+    // Reckoned now and never before: as fresh as it can be.
+    let code = if l.totp is .Some(t) { if app.code_now(t, now) is .Some(c) { c.text.clone() } else { "" } } else { "" }
+    f.end = .Some(if code.is_empty() { End.NoLogin } else { End.Code { code } })
+}
+
+/// Recent, and the page's site for a login that is saved for another: noted for the next unlock. True: such a site was.
+pub fn note_use(l: app.quick.Found, page: str, now: u64) -> bool needs { app.device.Disk, key_shares.Vc } {
+    let host = app.browse.site(l.site) ?? { return false }
+    let _ = app.lockbox.record(app.lockbox.USED, host, l.username, [], now)
+    let at = page_home(l.site, page) ?? { return false }
+    app.lockbox.record(app.lockbox.ALT_SITE, at, l.username, [], now)
+}
+/// "home page" when the login's site is not the page's (`usedOn`).
+fn page_home(site: str, page: str) -> Option<str> {
+    let home = provide { mac.files.List } { sites.rules.site_of_login(app.browse.site(site) ?? site.clone()) }?
+    let p = app.browse.site(page) ?? page.clone()
+    let alt = provide { mac.files.List } { try { Option.Some(sites.rules.normalize_host(p)?) } catch { _ => Option<str>.None } }?
+    if home == alt { .None } else { .Some("$home $alt") }
+}
+
+fn Flow.sign(mut f: Flow, move k: vault.entry.Passkey) {
+    let key = move k
+    defer key.private_key.zeroize()
+    let .SignIn { hash, .. } = f.ask else { return }
+    f.end = .Some(assertion(key, hash) ?? End.Failed)
+}
+
+fn key_frame(k: vault.entry.Passkey) -> std.bytes.Bytes { let b = std.bytes.Bytes.with_capacity(mac.passkeys.room_of(k)); mac.passkeys.put_passkey(mut b, k); b }
+
+fn assertion(k: vault.entry.Passkey, hash: [u8]) -> End fails { app.call.Fault } {
+    let b = key_frame(k)
+    defer b.zeroize()
+    let r = app.call.checked(4096, |mut out| mac.passkeys.vb_mac_passkey_assert(b, hash, mut out))?
+    let i = mac.wire.In.new(r.view_of()[1..])
+    let (.Some(credential_id), .Some(user_handle), .Some(data), .Some(signature)) = (i.bytes(), i.bytes(), i.bytes(), i.bytes()) else { fail app.call.Fault { tag: app.call.BROKEN, why: "passkey" } }
+    .SignedIn { credential_id, user_handle, data, signature }
+}
+fn registration(k: vault.entry.Passkey, hash: [u8]) -> End fails { app.call.Fault } {
+    let b = key_frame(k)
+    defer b.zeroize()
+    let r = app.call.checked(4096, |mut out| mac.passkeys.vb_mac_passkey_register(b, hash, mut out))?
+    let i = mac.wire.In.new(r.view_of()[1..])
+    let (.Some(credential_id), .Some(attestation)) = (i.bytes(), i.bytes()) else { fail app.call.Fault { tag: app.call.BROKEN, why: "passkey" } }
+    .Saved { credential_id, attestation, listed: Key { rp_id: k.rp_id.clone(), credential_id: k.credential_id.clone(), user_handle: k.user_handle.clone(), user_name: k.user_name.clone() } }
+}
+
+// ------------------------------------------------------- on another thread
+
+/// One check for each, and then what it is for. What fails says so in `why`.
+pub fn run(move t: Task, words: app.words.Words, now: u64) -> Got needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    let g = Got {}
+    let failed: Option<app.call.Fault> = try { do_task(mut g, move t, words, now)?; .None } catch { e => .Some(e) }
+    if failed is .Some(e) { g.wipe(); g.asked = true; g.why = if e.why.is_empty() { words.t("Failed") } else { e.why.clone() } }
+    g
+}
+
+fn do_task(mut g: Got, move t: Task, words: app.words.Words, now: u64) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    match move t {
+        .Site { site } => {
+            g.of_site = true
+            let host = app.browse.site(site) ?? { g.asked = true; return }
+            if !app.device.Keys.person(words.with("Get {0}", [host.clone()])) { return }
+            g.asked = true
+            // A bare name is a name's lookup already: nothing is for that very site.
+            if host.contains(".") || host.contains(":") { g.found = find(host)? }
+            if g.found.is_empty() {
+                if sites.rules.site_name(host) is .Some(name) {
+                    for l in move find(name)? { if l.site != host { g.found.push(l) } else { let x = l; x.wipe() } }
+                    g.similar = true
+                }
+            }
+            note("fill", host, g.found, now)
+        }
+        .Typed { query } => {
+            let host = app.browse.site(query) ?? { g.asked = true; return }
+            if !app.device.Keys.person(words.with("Get {0}", [host.clone()])) { return }
+            g.asked = true
+            g.found = find(host)?
+            note("get", host, g.found, now)
+        }
+        .Keys { rp_id, allow } => {
+            if app.browse.site(rp_id).is_none() { fail app.call.Fault { tag: app.call.OTHER, why: words.t("Not a site") } }
+            if !app.device.Keys.person(words.with("Sign in to {0}", [rp_id.clone()])) { return }
+            g.asked = true
+            g.keys = passkeys(rp_id, allow)?
+            let _ = if g.keys.is_empty() { app.lockbox.record("get_none", "", "", [], now) } else { app.lockbox.record("passkey", rp_id, "", [], now) }
+        }
+        .Both { rp_id, allow, site } => {
+            if app.browse.site(rp_id).is_none() { fail app.call.Fault { tag: app.call.OTHER, why: words.t("Not a site") } }
+            if !app.device.Keys.person(words.with("Sign in to {0}", [rp_id.clone()])) { return }
+            g.asked = true
+            g.keys = passkeys(rp_id, allow)?
+            // The page's site, and the passkey's where that is another: the browser has checked that the page may use it.
+            let hosts: Vec<str> = []
+            for h in [site.clone(), rp_id.clone()] { if app.browse.site(h) is .Some(x) { if (x.contains(".") || x.contains(":")) && !hosts.contains(x) { hosts.push(x) } } }
+            for h in hosts {
+                for l in move find(h)? {
+                    let had = false
+                    for x in g.found { if x.site == l.site && x.username == l.username { had = true } }
+                    if had { let x = l; x.wipe() } else { g.found.push(l) }
+                }
+            }
+            recent_first(mut g.found)
+            if !g.found.is_empty() { note("fill", hosts[0], g.found, now) }
+            if !g.keys.is_empty() { let _ = app.lockbox.record("passkey", rp_id, "", [], now) } else if g.found.is_empty() { let _ = app.lockbox.record("get_none", "", "", [], now) }
+        }
+        .Make { rp_id, user_name, user_handle, excluded } => {
+            let r = app.call.checked(1024 + user_name.len(), |mut out| mac.passkeys.vb_mac_passkey_create(rp_id, user_handle, user_name, "", now, mut out))?
+            defer r.zeroize()
+            let i = mac.wire.In.new(r.view_of()[1..])
+            let k = i.passkey() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "passkey" } }
+            defer k.private_key.zeroize()
+            let host = app.browse.site(k.rp_id) ?? { fail app.call.Fault { tag: app.call.OTHER, why: words.t("Not a site") } }
+            if !app.device.Keys.person(words.with("Save a passkey for {0}", [k.rp_id.clone()])) { return }
+            g.asked = true
+            if !excluded.is_empty() {
+                let had = passkeys(k.rp_id, excluded)?
+                g.exists = !had.is_empty()
+                wipe_keys(mut had)
+                if g.exists { return }
+            }
+            // First where the next unlock finds it, then in this device's store, where it is of use at once.
+            let e = vault.entry.Entry { id: new_id()?, host: k.rp_id.clone(), username: k.user_name.clone(), quick: true, created_at: now, updated_at: now, passkey: .Some(k.clone()) }
+            defer e.wipe()
+            let _ = app.inbox.add(e, app.device.Keys.public(), now)?
+            put_in_store(host, k)?
+            g.made = .Some(k.clone())
+        }
+    }
+}
+
+/// `VaultOps.newId`: 16 random bytes in small hex digits, as the core's new login has them.
+fn new_id() -> str needs { key_shares.Vc } fails { app.call.Fault } {
+    let b: [u8; 16] = [0; 16]
+    try { key_shares.fill_bytes(mut b)? } catch { _ => { fail app.call.Fault { tag: app.call.BROKEN, why: "random" } } }
+    std.enc.hex_str(b)
+}
+
+fn note(kind: str, site: str, found: [app.quick.Found], now: u64) needs { app.device.Disk, key_shares.Vc } {
+    let all: Vec<(str, str, str)> = []
+    for l in found { all.push((l.site.clone(), l.username.clone(), l.password.clone())) }
+    let _ = if all.is_empty() { app.lockbox.record("get_none", "", "", [], now) } else { app.lockbox.record(kind, site, "", all, now) }
+    for x in mut all { std.text.zeroize(mut x.2) }
+}
+
+fn store() -> u64 needs { app.device.Disk } fails { app.call.Fault } {
+    let b = app.device.Disk.read(app.quick.STORE) ?? { return app.call.made(|mut out| mac.quick.vb_mac_quick_store_new(mut out))? }
+    app.call.made(|mut out| mac.quick.vb_mac_quick_store_from_bytes(b, mut out))?
+}
+
+/// The logins of a site, or of every site of a name; Recent first. No file, card or item.
+fn find(q: str) -> Vec<app.quick.Found> needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    let s = store()?
+    defer app.call.end(s)
+    let p = app.call.checked(256, |mut out| mac.quick.vb_mac_quick_store_find_begin(q, mut out))?
+    let a = app.quick.answers(p.view_of()[1..])?
+    defer a.zeroize()
+    let r = app.call.checked(16384, |mut out| mac.quick.vb_mac_quick_store_find_finish(s, q, a, mut out))?
+    defer r.zeroize()
+    let i = mac.wire.In.new(r.view_of()[1..])
+    let out: Vec<app.quick.Found> = []
+    for _ in 0..i.count(30) ?? 0 {
+        let l = app.quick.read(mut i) ?? { app.quick.wipe(mut out); fail app.call.Fault { tag: app.call.BROKEN, why: "found" } }
+        if l.file.is_none() && l.kind.is_empty() { out.push(l) } else { let x = l; x.wipe() }
+    }
+    recent_first(mut out)
+    out
+}
+fn recent_first(mut all: Vec<app.quick.Found>) {
+    let (first, rest): (Vec<app.quick.Found>, Vec<app.quick.Found>) = ([], [])
+    for l in move std.mem.replace(mut all, []) { if l.recent { first.push(l) } else { rest.push(l) } }
+    for l in move rest { first.push(l) }
+    all = first
+}
+
+fn passkeys(rp_id: str, allow: [Vec<u8>]) -> Vec<vault.entry.Passkey> needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    let s = store()?
+    defer app.call.end(s)
+    let p = app.call.checked(256, |mut out| mac.quick.vb_mac_quick_store_passkeys_begin(rp_id, mut out))?
+    let a = app.quick.answers(p.view_of()[1..])?
+    defer a.zeroize()
+    let ids = app.call.list(allow)
+    let r = app.call.checked(16384, |mut out| mac.quick.vb_mac_quick_store_passkeys_finish(s, rp_id, ids, a, mut out))?
+    defer r.zeroize()
+    let i = mac.wire.In.new(r.view_of()[1..])
+    let out: Vec<vault.entry.Passkey> = []
+    for _ in 0..i.count(32) ?? 0 { out.push(i.passkey() ?? { wipe_keys(mut out); fail app.call.Fault { tag: app.call.BROKEN, why: "passkeys" } }) }
+    out
+}
+
+fn put_in_store(host: str, k: vault.entry.Passkey) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let c = std.bytes.Bytes.with_capacity(64 + mac.passkeys.room_of(k) + k.user_name.len())
+    defer c.zeroize()
+    mac.wire.put_text(mut c, k.user_name)
+    mac.wire.put_text(mut c, "")
+    mac.wire.put_flag(mut c, false)
+    mac.wire.put_text(mut c, "")
+    mac.wire.put_flag(mut c, true)
+    mac.passkeys.put_passkey(mut c, k)
+    mac.wire.put_flag(mut c, false)
+    mac.wire.put_text(mut c, "")
+    let s = store()?
+    defer app.call.end(s)
+    let w = app.call.made(|mut out| mac.quick.vb_mac_quick_store_upsert_begin(s, host, c, mut out))?
+    defer app.call.end(w)
+    let p = app.call.checked(1024, |mut out| mac.quick.vb_mac_quick_save_points(w, mut out))?
+    let a = app.quick.answers(p.view_of()[1..])?
+    defer a.zeroize()
+    let _ = app.call.checked(256, |mut out| mac.quick.vb_mac_quick_save_finish(w, a, mut out))?
+    let b = app.call.bytes(65536, |mut out| mac.quick.vb_mac_quick_store_to_bytes(s, mut out))?
+    if !app.device.Disk.write(app.quick.STORE, b) { fail app.call.Fault { tag: app.call.OTHER, why: "not written" } }
+}
+
+/// The answer of `f`'s task.
+pub fn land(mut f: Flow, move got: Got, now: u64) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+    let g = move got
+    defer g.wipe()
+    if !f.busy || f.end.is_some() { return }
+    f.busy = false
+    let looks = !(f.ask is .Save { .. })
+    if !g.why.is_empty() { if !looks { f.failed = g.why.clone() }; return }
+    if !g.asked { return }
+    if !looks {
+        if g.exists { f.end = .Some(.Exists); return }
+        let .Save { hash, .. } = f.ask else { return }
+        if g.made is .Some(k) { f.end = .Some(registration(k, hash) ?? End.Failed) }
+        return
+    }
+    app.throttle.record(!g.found.is_empty() || !g.keys.is_empty())
+    f.drop_found()
+    if f.ask is .SignIn { site, .. } {
+        f.keys = std.mem.replace(mut g.keys, [])
+        f.found = .Some(std.mem.replace(mut g.found, []))
+        let n = if f.found is .Some(all) { all.len() } else { 0 }
+        // Of a page that takes a password too a passkey is never used at once: the person passed over the one the system had.
+        if site.is_some() { if f.keys.is_empty() && n == 1 { f.pick(0, now) } }
+        else if f.keys.len() == 1 { let k = f.keys[0].clone(); f.sign(k) }
+        return
+    }
+    let all: Vec<app.quick.Found> = []
+    let coded = f.codes()
+    for l in move std.mem.replace(mut g.found, []) { if !coded || has_code(l) { all.push(l) } else { let x = l; x.wipe() } }
+    f.similar = g.similar && !all.is_empty()
+    let one = all.len() == 1 && g.of_site && !g.similar
+    f.found = .Some(all)
+    // The one login saved for the very site the system named. Another site's, and what was typed, is the person's to pick.
+    if one { f.pick(0, now) }
+}
+
+/// A code, whole or this device's half of one; not that an owner keeps it, and no card's number.
+pub fn has_code(l: app.quick.Found) -> bool { if l.totp is .Some(t) { !(t.secret.is_empty() && t.piece == 0) && !l.owner_code } else { false } }
+
+// ----------------------------------------- codes that need another device
+
+const CODES_OUT: str = "main/codes-out.json"
+const CODES_IN: str = "main/codes-in.json"
+const MOST_CODES: u64 = 10
+/// `CodePieces.keepFor`
+const KEEP_FOR: u64 = 600
+
+/// This device's half of a code, left for the app to send to the vault's other devices: `SharedContainer.addedCodesOut`.
+/// `back`: a sheet waits for the code. Its id; "": it was not left.
+fn leave_piece(l: app.quick.Found, back: bool, now: u64) -> str needs { app.device.Disk, key_shares.Vc } {
+    let t = l.totp ?? { return "" }
+    if t.piece == 0 { return "" }
+    let id = app.ssh.uuid()
+    if id.is_empty() { return "" }
+    let host = if t.fixed { l.site.clone() } else { (provide { mac.files.List } { sites.rules.site_of_login(sites.clean(l.site)) }) ?? l.site.clone() }
+    let b = std.bytes.Bytes.new()
+    defer b.zeroize()
+    b.push_str("{\"id\":\"$id\",\"host\":")
+    std.json.push_str(mut b, host)
+    b.push_str(",\"username\":")
+    std.json.push_str(mut b, l.username)
+    b.push_str(",\"totp\":{\"secret\":")
+    std.json.push_str(mut b, t.secret)
+    b.push_str(",\"piece\":${t.piece},\"issuer\":")
+    std.json.push_str(mut b, t.issuer)
+    b.push_str(",\"account\":")
+    std.json.push_str(mut b, t.account)
+    b.push_str(",\"digits\":${t.digits},\"period\":${t.period},\"algorithm\":\"${match t.algorithm { .Sha1 => "SHA1", .Sha256 => "SHA256", .Sha512 => "SHA512" }}\"")
+    if t.fixed { b.push_str(",\"fixed\":true") }
+    b.push_str("},\"at\":$now")
+    if back && !t.fixed { b.push_str(",\"back\":true") }
+    b.push_str("}")
+    let all = pieces_left(now)
+    defer wipe_all(mut all)
+    let whole = std.bytes.Bytes.new()
+    defer whole.zeroize()
+    whole.push_str("{\"v\":1,\"codes\":[")
+    for i in std.u64.saturating_sub(all.len() + 1, MOST_CODES)..all.len() { whole.push_bytes(all[i]); whole.push_byte(',') }
+    whole.push_bytes(b)
+    whole.push_str("]}")
+    if app.device.Disk.write(CODES_OUT, whole) { id } else { "" }
+}
+fn wipe_all(mut all: Vec<Vec<u8>>) { for x in mut all { x.zeroize() } }
+
+/// What was left in the last ten minutes, the oldest first, each as its JSON. SECRET: wipe it.
+fn pieces_left(now: u64) -> Vec<Vec<u8>> needs { app.device.Disk } {
+    let out: Vec<Vec<u8>> = []
+    let b = app.device.Disk.read(CODES_OUT) ?? { return out }
+    defer b.zeroize()
+    let d = key_shares.sjson.Doc.parse_text(b, key_shares.sjson.Limits {}) ?? { return out }
+    let list = d.root().get("codes") ?? { return out }
+    if !list.is_array() { return out }
+    let it = list.elems()
+    while it.next(list) is .Some(x) {
+        let at = seconds(x, "at") ?? continue
+        if now < at + KEEP_FOR && at < now + 60 { out.push(x.raw().to_vec()) }
+    }
+    out
+}
+
+/// For the app, at its start and when it comes to the front: the pieces the extension left, which go from the disk.
+pub fn take_pieces(now: u64) -> Vec<Vec<u8>> needs { app.device.Disk } {
+    let all = pieces_left(now)
+    app.device.Disk.remove(CODES_OUT)
+    all
+}
+
+fn seconds(v: key_shares.sjson.Val, key: str) -> Option<u64> {
+    let x = v.get(key)?
+    if !x.is_number() { return .None }
+    let f = x.as_f64()?
+    .Some(if !(f > 0.0) { 0 } else if f > 1e12 { 1000000000000 } else { f.to_u64() })
+}
+
+/// A code that came back for a piece (`CodeIn`): spent within a minute. `until`: when `code` ends and `next` begins.
+pub struct CodeIn { code: str, next: str, until: u64, declined: bool }
+const MARGIN: u64 = 3
+const PERIOD: u64 = 30
+/// The code to fill now: this one while it has more than three seconds left, then the next; none once both are spent.
+pub fn CodeIn.usable(c: CodeIn, now: u64) -> Option<str> {
+    if c.declined { return .None }
+    if c.until > now + MARGIN { return .Some(c.code.clone()) }
+    if !c.next.is_empty() && c.until + PERIOD > now + MARGIN { return .Some(c.next.clone()) }
+    .None
+}
+fn code_in(id: str, now: u64) -> Option<CodeIn> needs { app.device.Disk } {
+    let b = app.device.Disk.read(CODES_IN)?
+    let d = key_shares.sjson.Doc.parse_text(b, key_shares.sjson.Limits {})?
+    let list = d.root().get("codes")?
+    if !list.is_array() { return .None }
+    let it = list.elems()
+    while it.next(list) is .Some(x) {
+        if (text(x, "id") ?? "") != id { continue }
+        let c = CodeIn { code: text(x, "code") ?? "", next: text(x, "next") ?? "", until: seconds(x, "until") ?? 0, declined: if x.get("declined") is .Some(v) { v.as_bool() == .Some(true) } else { false } }
+        if (c.declined || (c.code.char_count() >= 6 && c.code.char_count() <= 8)) && now < c.until + 60 { return .Some(c) }
+    }
+    .None
+}
+fn text(v: key_shares.sjson.Val, key: str) -> Option<str> { let x = v.get(key)?; if x.is_str() { x.own() } else { .None } }
+
+// -------------------------------------------------- what the system lists
+
+/// A passkey as the system lists it: never its key.
+@derive(Eq) pub struct Key { rp_id: str, credential_id: Vec<u8>, user_handle: Vec<u8>, user_name: str }
+
+/// After a rebuild from the open vault: the passkeys the system is to list, all of them (`passkeyIdentities`).
+pub fn listed_keys(entries: [vault.entry.Entry]) -> Vec<Key> {
+    let f = app.shares.entries_frame(entries)
+    defer f.zeroize()
+    let out: Vec<Key> = []
+    let b = app.call.answer(16384, |mut out| mac.passkeys.vb_mac_passkey_identities(f, mut out)) ?? { return out }
+    let i = mac.wire.In.new(b)
+    for _ in 0..i.count(16) ?? 0 {
+        let k = Key { rp_id: i.text() ?? { return out }, credential_id: i.bytes() ?? { return out }, user_handle: i.bytes() ?? { return out }, user_name: i.text() ?? { return out } }
+        out.push(k)
+    }
+    out
+}
+
+/// And for the fields of codes: one line for each site that has a login with a code (`codeLogins`, `codeLabels`). A site's
+/// only one by its username; of several the one last signed in with there (`picked`: site and label, as the system lists it
+/// now), else the site itself.
+pub fn listed_codes(entries: [vault.entry.Entry], picked: [(str, str)]) -> Vec<(str, str)> {
+    let logins: Vec<(str, str)> = []
+    for e in entries {
+        if !e.quick || e.deleted || e.host.is_empty() { continue }
+        let t = e.totp ?? continue
+        if t.fixed || (t.secret.is_empty() && t.piece == 0) { continue }
+        let host = sites.clean(e.host)
+        if host.is_empty() { continue }
+        let had = false
+        for l in logins { if l.0 == host && l.1 == e.username { had = true } }
+        if !had { logins.push((host, e.username.clone())) }
+    }
+    let hosts: std.BTreeSet<str> = std.BTreeSet.new()
+    for l in logins { let _ = hosts.insert(l.0.clone()) }
+    let out: Vec<(str, str)> = []
+    hosts.for_each { host =>
+        let labels: Vec<str> = []
+        for l in logins { if l.0 == host { labels.push(if l.1.is_empty() { host.clone() } else { l.1.clone() }) } }
+        let label = host.clone()
+        if labels.len() == 1 { label = labels[0].clone() }
+        else { for p in picked { if p.0 == host && labels.contains(p.1) { label = p.1.clone() } } }
+        out.push((host.clone(), label))
+    }
+    out
+}
