@@ -41,6 +41,34 @@ a question is not left at Cancel~app/jobs.blood~s/if a.ticket != 0 { s.left_asks
 an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { rest(); return true }/.Busy => return false,/~an object in use
 Lock ends nothing that a job may use~app/jobs.blood~s/^    if !(s.old.opens.is_empty.*$//~Lock while a job
 a cancelled job's answer lands~app/jobs.blood~s/if !wanted { drop_answer(move answer); continue }//~opened beside
+an agent's fill to a helper no browser started~app/screens/d_browser.blood~s/"agent-fill" => if from_browser {/"agent-fill" => if true {/~an agent's fill only
+a stranger at the door~shell/ui_shell/door.blood~s/if d.check.allows(raw) {/if true {/~a stranger is closed unread
+a check that was refused counts as yes~app/screens/d_work.blood~s/else if !x.yes { fail_with("Cancelled") }/else if false { fail_with("Cancelled") }/~a check that is refused
+no check is asked~app/core/browse.blood~s/if !app.device.Keys.person(l.reason) { return Seen {} }//~each after one check
+two checks at once~app/screens/d_work.blood~s/if s.system.looking != 0 || s.system.held.is_empty()/if s.system.held.is_empty()/~one check at a time
+a save after the lock~app/screens/d_work.blood~s/if !open { return fail_with("Not saved") }//~a lock while the person
+a card's PIN is told~app/screens/d_browser.blood~s/cvv: it.fields.get_cloned("cvv")/cvv: it.fields.get_cloned("pin")/~each after one check
+a passkey, item or retired login is edited~app/screens/d_browser.blood~s/if e.deleted || e.retired_at != 0 || e.file.is_some() || e.item.is_some() || e.passkey.is_some() { continue }//~which logins a page changes
+a page of a look-alike host~app/screens/d_browser.blood~s/if (sites.rules.site_of_login(at) ?? "") != key { continue }/if !at.contains(key) { continue }/~which logins a page changes
+the code's secret goes out~app/screens/d_browser.blood~s/o.text("code", c.text)/o.text("code", t.secret)/~a login for the page
+a second frame before the answer~app/screens/d_sockets.blood~s/let rests = lines\[i\].ask != 0 \&\& lines\[i\].out.is_empty()/let rests = false/; s/if l.ask != 0 { return .Open }//~the second is read only after
+a frame of any length~app/screens/d_sockets.blood~s/if all > 4 + MOST { return .Gone }//~what is no frame
+a page's text as a reason~app/screens/d_browser.blood~s/if why == k { r.reason/if !why.is_empty() { r.reason/~each request
+the sheet comes up without end~app/screens/d_agent.blood~s/^const MOST_CLOSED: u64 = 3/const MOST_CLOSED: u64 = 300/~after three sheets
+a forward window for a question counts as the person's~app/screens/d_agent.blood~s/if s.system.asking.is_none() { s.system.closed.times = 0 }/s.system.closed.times = 0/~after three sheets
+Allow works at once~app/screens/d_agent.blood~s/^const MOMENT: u64 = 2/const MOMENT: u64 = 0/~an agent asks for access
+a login that is not on the sheet is ticked~app/screens/d_agent.blood~s/for l in all { if l.0 == id { if s.system/for l in all { if true { if s.system/~an agent asks for access
+closing the sheet is no answer~app/screens/d_agent.blood~s/if a.since != 0 \&\& !mine { answer_agent(mut s, .None) }//~after three sheets
+a full history takes one more~app/core/agent_host.blood~s/^    n > HISTORY$/    false/~a full history
+the lock is not told~app/groups/system.blood~s/s.system.lapsed = true;//~a lock while the access sheet
+the access has no end~app/screens/d_agent.blood~s/if s.now \* 1000 >= g.until_ms/if false/~a full history
+a question over another sheet~app/screens/d_agent.blood~s/if a.since == 0 \&\& s.sheet == .None \&\& /if a.since == 0 \&\& /~a question waits
+the agent's save drops the rest of the login~app/core/agent_host.blood~s/let e = l.entry(a\[1\]) ?? { return no("failed") }/let e = vault.entry.Entry { id: a[1].clone() }/~an agent sorts logins
+the person's no is a yes~app/screens/d_agent.blood~s/if w.0 == 1 { "1" } else { "0" }/if true { "1" } else { "0" }/~a password goes to a site
+more is shown as at risk before the report~app/screens/d_agent.blood~s/\&\& says_risk(s.system.messages\[0\].1) { break }/\&\& false { break }/~a question waits
+the agent is told a login's password as its notes~app/core/agent_host.blood~s/for t in \[e.id, e.host, e.username, e.notes, e.label\] { word(mut b, t) }/for t in [e.id.clone(), e.host.clone(), e.username.clone(), e.password.clone(), e.label.clone()] { word(mut b, t) }/~an agent asks for access
+an agent's access is not said~app/screens/list.blood~s/^        app.system.draw_banner(s, mut v, c)$//~way to stop it
+the agent's door takes the browser's helper~app/screens/d_sockets.blood~s|programs/vulti-mcp|programs/vulti-native-host|~helpers' places
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"
