@@ -131,3 +131,12 @@ strength of this message.
     of what it still carries that upstream lacks. Fetching the newer
     upstream compiler is covered. Still no contact with upstream and
     nothing posted.
+
+21. **Owner, 2026-12-26:** a session builds a Blood networking package
+    (`blood/net/`) that speaks Bonjour, tailcat and iroh, using upstream as
+    much as possible. Allowed downloads for it: the source of libngtcp2
+    (1.16 or later) and OpenSSL (3.5 or later), to build upstream's
+    `pkg/quic` ("Yes"). Taken by the coordinator as already within the
+    rules: the jmdns jar the desktop app's Gradle files pin; tailcat at the
+    app's pinned commit with the Go modules its go.sum pins. Loopback only;
+    no public relay, tailnet or third-party server.
