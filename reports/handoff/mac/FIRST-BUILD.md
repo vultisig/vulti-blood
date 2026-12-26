@@ -101,3 +101,21 @@ Test vaults only. The private branch never goes to `vultisig/vulti`.
   locating it under aarch64 emulation. Wanted from the Mac: the same
   residue scan on the **Blood** passkey port on arm64 (both back ends),
   with the same test: offsets, lengths, yes or no; never the bytes.
+
+## Update, 11:15 UTC: iOS (decision 29); after attempt 2, not before
+
+`reports/net/ios-roots.md` has the commands. Nothing of it has run on a
+Mac, a simulator or a phone.
+
+1. **For the upstream issue (draft 11):** `checks/net/tls/roots-probe/run.sh
+   SCRATCH` in an iOS simulator, with upstream's 0.0.23, and with `host`
+   as the second argument as the control. Record the exact error text
+   (expected: ENOSYS "macos keychain") in
+   `reports/handoff/mac/ios-roots-probe.md`. Also look in the iOS SDK
+   headers: `SecTrustSettingsCopyCertificates` absent,
+   `SecTrustEvaluateWithError` present; quote the availability lines.
+2. **The shim on macOS:** `judge-mac.sh` puts Apple's verdict beside
+   Blood's roots on the same relay. Compile
+   `blood/net/libtailcat/apple/ChainJudge.swift` (never compiled).
+3. Note for the parity table: the wait primitive needs iOS 17.4; the
+   app's floor is 17.0.
