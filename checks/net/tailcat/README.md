@@ -10,6 +10,7 @@ Report: `reports/net/tailcat.md`. On PATH: `blood` 0.0.23 (`. reports/fork/upstr
     checks/net/tailcat/speed.sh TOOL PEER SCRATCH 67108864 1   # on a quiet machine: `reports/net/speed.md`
     checks/net/tailcat/tls.sh TOOL PEER SCRATCH            # the same over TLS, about 1 minute; speed-tls.sh for its speed
     checks/net/tailcat/rejoin.sh TOOL PEER SCRATCH         # the relay's connections cut every 700 ms; about 20 s
+    checks/net/tailcat/public.sh TOOL PEER SCRATCH         # through two PUBLIC relays: rarely, and only as it is
     checks/net/tailcat/choose.sh TOOL PEER SCRATCH         # the nearest of four relays; about 5 s
     checks/net/secure/broken.py SCRATCH; checks/net/relaymap/broken.py SCRATCH
     checks/net/tailcat/broken.py SCRATCH                   # about 5 minutes

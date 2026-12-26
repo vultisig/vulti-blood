@@ -48,7 +48,7 @@ directions, exact counts, both back ends, broken copies that must be caught, and
 | WireGuard tunnel (IKpsk2), both roles, key renewal | **HAVE** (`wireguard.md`) | 1,200 | wireguard-go inside the real tailcat |
 | Inner TCP over IPv6, loss recovery (NewReno) | **HAVE** (`tcp6.md`) | 1,700 | the real gVisor as tailcat runs it |
 | Give up a silent/unreachable relay | **HAVE** (`tailcat.md`) | — | made relay in-test |
-| **TLS to the relay** (X.509, SNI, cert check) | **HAVE** on loopback (`tls.md`); X25519MLKEM768 missing | 170 on upstream's `tls` | the real tailcat and DERP server over TLS; **public** relay still to come |
+| **TLS to the relay** (X.509, SNI, cert check) | **HAVE** on loopback (`tls.md`); X25519MLKEM768 missing | 170 on upstream's `tls` | the real tailcat and DERP server over TLS, and once through a **public** relay |
 | **Relay map: measure + choose a region** | **HAVE** on loopback (`relaymap.md`); fetching it is the caller's | 200 | the map the app downloads; Tailscale's relay behind two delays |
 | **Rejoin: relay gone** | **HAVE** (`tailcat.md`); another relay of the region is the caller's to name | 100 | the real tailcat and DERP server, connections cut each 700 ms |
 | **WebSocket upgrade** (where plain upgrade fails) | **MISSING** | 150 | a relay that only offers WebSocket |
@@ -108,9 +108,8 @@ them under `tailscale.com`:
 | 303 Frankfurt | `tc303a.ipn.dev` |
 | 304 Tokyo | `tc304a.ipn.dev` |
 
-**Needed: `tc301a.ipn.dev` and `tc303a.ipn.dev`**, two so that a choice between regions is a real one. Tailscale's general map (27 regions) is not used by the app and not needed.
-Everything this environment sends goes through an HTTPS proxy. Whether that passes DERP's HTTP upgrade, and shows the relay's own certificate, is **not known**; if not, the public run
-needs another machine. UDP (STUN, direct paths) cannot be expected to leave here at all. Test keys only, one small transfer, nothing malformed.
+`tc301a.ipn.dev` and `tc303a.ipn.dev` are allowed since 2026-12-26 (owner), and **the public run is done** (`tls.md`): this environment's proxy passes DERP's upgrade and the relay's own certificate.
+Tailscale's general map is not used by the app. UDP (STUN, direct paths) cannot be expected to leave here at all.
 
 ## What a two-network run needs (stage 3, for the owner)
 

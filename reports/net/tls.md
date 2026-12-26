@@ -6,7 +6,11 @@ here, READ = read in source.
 ## Answer
 
 **Blood and the real tailcat v0.8.0 work with each other over TLS through Tailscale's own DERP server** on 127.0.0.1, each as client and as server, with the relay's certificate checked by both.
-The TLS is upstream's `tls` (Blood, "early pre-alpha and unaudited"); new here are 170 lines that carry it without a socket. **No public relay was tried.**
+The TLS is upstream's `tls` (Blood, "early pre-alpha and unaudited"); new here are 170 lines that carry it without a socket.
+
+**Through a public relay too** (RAN once, 2026-12-26, libllvm, `checks/net/tailcat/public.sh`, test keys): over tailcat's `tc301a.ipn.dev`, its Let's Encrypt certificate checked against this system's roots, Blood dialled the real
+server (up after 2.2 s, 100 kB each way in 0.7 s) and the real client dialled Blood (up after 0.3 s, 100 kB each way, SHA-256 equal). Of `tc301a` (32 ms) and `tc303a` (115 ms) Blood chose the nearer. The way out is this
+environment's HTTPS proxy, which passes the TLS unread: the relay's own certificate came through.
 
 | `checks/net/tailcat/tls.sh` (RAN, each back end) | |
 |---|---|
@@ -45,7 +49,7 @@ Blood to Blood 1.2 to 1.4 (4). **Two of the 22 other runs of "tailcat dials Bloo
 
 ## Not covered
 
-- Public relays, their certificates and the system's root list; macOS, iOS, Android.
+- More than one run and one direction each through a public relay, and large transfers there (not wanted: politeness); macOS, iOS, Android.
 - Constant time and residue: **not checked**, neither here nor in upstream's `tls`. The seed is wiped by the caller; the channel's keys by upstream's `close`.
 - WebSocket. Choosing a relay and joining again: the rest of stage 1.
 

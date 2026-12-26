@@ -70,6 +70,7 @@ func main() {
 	plain := fs.Bool("plain", false, "DERP over plain HTTP through the counting tap, in place of TLS")
 	refuse := fs.Bool("refuse-derp", false, "the relay refuses Upgrade: DERP, so clients use WebSocket")
 	file := fs.String("file", "", "serve: write the address and region here (0600); dial: read them")
+	region := fs.String("region", "", "serve: a tailcfg.DERPRegion in JSON to use in place of the own relay")
 	legacyMSS := fs.Int("mss", 1220, "mini: MSS option to send (0: no options)")
 	if len(os.Args) > 2 {
 		fs.Parse(os.Args[2:])
@@ -96,7 +97,7 @@ func main() {
 	case "selftest":
 		selftest(*size, *plain, *refuse)
 	case "serve":
-		serve(*file, *plain, *refuse)
+		serve(*file, *plain, *refuse, *region)
 	case "dial":
 		b, err := os.ReadFile(*file)
 		check(err)
@@ -243,13 +244,20 @@ func selftest(size int, plain, refuse bool) {
 	r.Close()
 }
 
-func serve(file string, plain, refuse bool) {
+func serve(file string, plain, refuse bool, other string) {
 	if file == "" {
 		check(errors.New("serve needs -file"))
 	}
 	r := startRelay(refuse)
-	s := newServer(r.regionFor(plain))
-	v := served{string(s.TailcatAddr()), r.regionFor(plain), portOf(r.tls.Listener.Addr()), portOf(r.plain.Listener.Addr()), r.stun.LocalAddr().(*net.UDPAddr).Port,
+	reg := r.regionFor(plain)
+	if other != "" {
+		b, err := os.ReadFile(other)
+		check(err)
+		reg = new(tailcfg.DERPRegion)
+		check(json.Unmarshal(b, reg))
+	}
+	s := newServer(reg)
+	v := served{string(s.TailcatAddr()), reg, portOf(r.tls.Listener.Addr()), portOf(r.plain.Listener.Addr()), r.stun.LocalAddr().(*net.UDPAddr).Port,
 		r.root}
 	b, _ := json.MarshalIndent(v, "", " ")
 	check(os.WriteFile(file, append(b, '\n'), 0600))

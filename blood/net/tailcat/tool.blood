@@ -70,6 +70,9 @@ linear struct Line {
     again: u64,
 }
 
+/// What the relay is asked for: a public one is reached through a way to it at PORT here, and knows itself by HOST alone.
+fn name_of(host: str, port: u16) -> str { if host == "127.0.0.1" || host.is_empty() { "127.0.0.1:$port" } else { host.clone() } }
+
 /// Puts TLS on it, if there are ROOTS.
 fn cover(mut l: Line, roots: str, host: str) needs { std.sys.Fs, std.sys.Random, std.sys.Clock } fails { std.sys.IoError, std.os.Errno, Oops } {
     l.roots = roots.clone()
@@ -148,7 +151,7 @@ fn turn(mut l: Line, mut n: tailcat.Node, until: u64) needs { std.sys.Net, std.s
             let host = old.host.clone()
             shut(move old)
             cover(mut l, roots, host)?
-            n.rejoin("127.0.0.1:$port", millis(), mut l.tx) catch { e => fail Oops { why: "$e" } }
+            n.rejoin(name_of(l.host, port), millis(), mut l.tx) catch { e => fail Oops { why: "$e" } }
         } catch {
             std.sys.IoError { .. } => n.lost(millis()),
             Oops { why: w } => fail Oops { why: w },
@@ -229,7 +232,7 @@ fn dial(file: str, port: u16, size: u64, times: u64, roots: str, host: str)
     let l = open(port)?
     defer shut(move l)
     cover(mut l, roots, host)?
-    let n = try { tailcat.Node.client(a, key, "127.0.0.1:$port", millis())? } catch { e => fail Oops { why: "$e" } }
+    let n = try { tailcat.Node.client(a, key, name_of(host, port), millis())? } catch { e => fail Oops { why: "$e" } }
     defer n.close()
     let began = millis()
     n.start(mut l.tx)
@@ -282,7 +285,7 @@ fn choose(map: str, roots: str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
     let times: Vec<Option<u64>> = []
     // One after the other; the apps ask all at once.
     for r in regions {
-        let p = relaymap.Probe.new("${r.nodes[0].host}:${r.nodes[0].derp_port}")
+        let p = relaymap.Probe.new(name_of(r.nodes[0].host, r.nodes[0].derp_port.to_u16()))
         try { measure(mut p, r.nodes[0], roots)? } catch { std.sys.IoError { .. } | Oops { .. } => p.give_up(), std.os.Errno { code } => fail std.os.Errno { code } }
         say("region ${r.id}: ${p.time()} us")
         times.push(p.time())
@@ -356,7 +359,7 @@ fn hold(file: str, port: u16, seconds: u64, roots: str, host: str)
     let l = open(port)?
     defer shut(move l)
     cover(mut l, roots, host)?
-    let n = try { tailcat.Node.client(a, key, "127.0.0.1:$port", millis())? } catch { e => fail Oops { why: "$e" } }
+    let n = try { tailcat.Node.client(a, key, name_of(host, port), millis())? } catch { e => fail Oops { why: "$e" } }
     defer n.close()
     let began = millis()
     n.start(mut l.tx)
@@ -391,12 +394,12 @@ fn serve(file: str, port: u16, seconds: u64, roots: str, host: str)
     let l = open(port)?
     defer shut(move l)
     cover(mut l, roots, host)?
-    let n = try { tailcat.Node.server(key, psk, "127.0.0.1:$port", millis())? } catch { e => fail Oops { why: "$e" } }
+    let n = try { tailcat.Node.server(key, psk, name_of(host, port), millis())? } catch { e => fail Oops { why: "$e" } }
     defer n.close()
     let end = millis() + seconds * 1000
     n.start(mut l.tx)
     while !(n.state() is .Up) { turn(mut l, mut n, end)? }
-    let relay = tcaddr.Node { host: "127.0.0.1", v4: "127.0.0.1", v6: "none", stun_port: -1, derp_port: port.to_i64(), insecure: roots.is_empty() }
+    let relay = tcaddr.Node { host: host.clone(), v4: "127.0.0.1", v6: "none", stun_port: -1, derp_port: port.to_i64(), insecure: roots.is_empty() }
     let a = tcaddr.Address { server: n.public_key(), disco: n.disco_key(), psk, regions: [tcaddr.Region { nodes: [relay] }], region_id: 0 }
     defer a.wipe()
     let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(file), .Truncate, 0o600)?

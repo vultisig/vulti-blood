@@ -16,5 +16,7 @@ request to warm it up, then the better of two `GET /derp/probe`. No socket in th
 - An address does not keep the region's number: tailcat writes 0 and counts from 1 when it reads (READ, and the same here).
 - An answer needs a `Content-Length`, at most 64 KiB; Tailscale's relay gives one. A chunked answer would count as none.
 
-**Not covered:** a public relay; name lookup; fetching the map (the caller's, over HTTPS); asking all regions at once, which the apps do; keeping a relay and leaving a slow one, which is the apps' own code. **Speed: not measured.**
+**Two public relays** were measured once: `tls.md`.
+
+**Not covered:** name lookup; fetching the map (the caller's, over HTTPS); asking all regions at once, which the apps do; keeping a relay and leaving a slow one, which is the apps' own code. **Speed: not measured.**
 It runs once an hour at most and waits for the network, not for the processor.
