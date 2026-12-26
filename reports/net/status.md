@@ -13,14 +13,14 @@
 | TLS to the relay, relay choice, rejoin | parity stage 1, not started | `plan.md` |
 | SACK and CUBIC (from gVisor) | parity stage 2, not started | `plan.md`, `tcp6.md` |
 | direct paths, moving between networks | parity stage 3, needs the owner's Mac for two networks | `plan.md` |
-| iroh relay, then iroh QUIC | parity stage 4, last | `plan.md`, `iroh-wire.md` |
+| iroh relay, then iroh QUIC | **parked** (owner, 2026-12-26): focus is tailcat relay and direct parity | `plan.md`, `iroh-wire.md` |
 
 ## Next (parity, decision 25 — `plan.md` has the full table and the per-stage proof)
 
 1. **Stage 1**: TLS to the relay (upstream `pkg/tls` X.509 under the DERP client), fetch the relay map and choose a region, rejoin on drop/`Gone`/`Restarting`. Loopback against our own TLS relay, then one public-relay run. **Blocked for the public run on allowing `tailcat.dev` and `controlplane.tailscale.com` / `*.tailscale.com`** (403 here now); the loopback part is not blocked.
 2. **Stage 2**: SACK and CUBIC ported from gVisor (closes the up-to-5x gap in `tcp6.md`).
 3. **Stage 3**: direct paths and moving between networks, from magicsock/disco; a real two-network run needs the owner's Mac + a cloud session (listed in `plan.md`).
-4. **Stage 4**: iroh relay, then iroh QUIC (on upstream's C `pkg/quic` first, then Blood).
+4. iroh is **parked** (owner, 2026-12-26).
 
 Also owed: the `std.crypto.x25519` stack-residue reproducer on upstream dev (decision 16). The relay-key crash is qualified (`relay-key-crash.md`), nothing filed. The agent's stand-ins (`blood/helpers/agent_net`, frozen) and the moved fork remain for later.
 

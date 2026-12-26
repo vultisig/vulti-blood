@@ -63,7 +63,7 @@ cause (2026-12-11); the app's pinned tailcat, and tailcat's own `main` today, ar
   wgengine/magicsock, net/udprelay, derp: reject low-order 25519 keys"): `recvServerKey` and the peer/relay paths now reject low-order keys (the zero key
   included) with an error before `SealTo`. The change was prompted by `golang.org/x/crypto` v0.60.0 making `nacl/box` panic on such keys rather than
   returning zeros.
-- **tailcat's own `main` is still before the fix.** Current `main` (`3f67a54`, 2026-11-16) pins `tailscale.com …20261208232642` (`8610e7cc`, 2026-12-08),
+- **tailcat's own `main` is still before the fix.** Current `main` (`99a15762`, 2026-12-24) pins `tailscale.com …20261208232642` (`8610e7cc`, 2026-12-08),
   which is not an ancestor of the 2026-12-11 fix (checked with `git merge-base`). So tailcat has to bump its `tailscale.com` dependency past `c896e0c2`
   before a `libtailcat` built from it is safe.
 

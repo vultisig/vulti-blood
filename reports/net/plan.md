@@ -12,6 +12,12 @@ a public server (those stay on loopback against our own copy). Nothing ships; th
 Stages 1–6 of the old subset plan are done and work against the real peers on loopback (`tailcat.md`, and the per-part reports). This document is now the
 **parity** plan: what is still missing to match the originals, in the owner's order.
 
+**Owner, 2026-12-26: skip iroh for now; focus on tailcat parity (relay and direct).** iroh's part — its relay and especially QUIC (a 6,000–10,500-line
+protocol-and-TLS stack in Blood, raw public keys and the post-quantum group, the least-reviewed piece) — is **parked**; the app keeps Rust iroh. tailcat
+reaches every shipped device (every app has it; apps from before iroh have only it), so tailcat parity is what removes the feature regression everywhere.
+The work is now **relay parity** (TLS to the relay, relay-map choice, rejoin; SACK and CUBIC) and **direct parity** (disco/STUN/UDP direct paths, moving
+between networks). The iroh table below is kept as the record of what parking it leaves undone.
+
 ## What the app uses (unchanged)
 
 | | Bonjour | tailcat | iroh |
@@ -83,9 +89,9 @@ gVisor's. ~1,200 lines. This closes the "up to 5× slower where SACK helps" gap 
 re-STUN / endpoint-change path for a network change. Loopback and network namespaces first (a single host can show disco and path upgrade on two
 namespaces). A true two-network run needs **the owner's Mac and a cloud session on another network** — listed below. ~2,000–3,000 lines.
 
-**Stage 4 — iroh: relay, then QUIC.** First the iroh relay client (WebSocket/challenge/frames), proven against iroh-relay's client and then a public n0
-relay. Then QUIC: begin on upstream's C `pkg/quic` wrapper to get iroh talking at all (raw Ed25519 keys, X25519MLKEM768, the two ALPNs), measure it, then
-port to Blood. Say what each costs. QUIC in Blood is the largest piece and carries unreviewed TLS; it is last by the owner's order.
+**iroh (relay, then QUIC) — PARKED (owner, 2026-12-26).** Not worked now. When it resumes: the iroh relay client first (WebSocket/challenge/frames,
+proven against iroh-relay's client then a public n0 relay), then QUIC begun on upstream's C `pkg/quic` wrapper (raw Ed25519 keys, X25519MLKEM768, the two
+ALPNs) and ported to Blood after. The app keeps Rust iroh meanwhile; nothing regresses, because every device also has tailcat.
 
 **Still owed (decision 16):** a minimal standalone reproducer of the `std.crypto.x25519` shared-secret stack residue on upstream's dev branch, and a report
 draft for the owner to review and send privately. Leaves out any key-recovery demonstration; cites the literature. Not posted by this session.
