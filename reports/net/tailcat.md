@@ -24,7 +24,7 @@ Ran with `checks/net/tailcat/live.sh` on the mended code, each back end by itsel
 - **The tunnel's keys were renewed under the held connections** (the 140 s holds cross the renewal at 120 s, each way, on each back end; the relay's handshake count shows the extra handshake). An earlier 260 s hold from Blood to the real server passed two renewals (260 of 260).
   WireGuard refuses keys older than 180 s, so the held connection living on is itself the proof.
 - `blood test`: 18 of 18 (release), with a relay and a clock made in the test: 5% and 20% of packets lost, another pre-shared key, nobody there, a silent relay, 3,000 strangers, 20,000 packets of noise.
-- Broken copies of the joining code: 31 of 31 caught (`checks/net/tailcat/broken.txt`). Five of them no longer fitted the code after direct paths came in, so for that time the number was an old one; mended and run again with SACK in. The program of these checks (`tool.blood`) did not build any more either, for want of a line `entry:` in its package; mended, and `tls.sh`, `rejoin.sh`, `choose.sh` and `live.sh` run again on both back ends. The first ever run caught 5 of 11, among the missed one that let a client use another's inner address; the code was right and the tests were too weak, so they were mended, and the later ones cover the silent relay joining again and what the drop-in library asks of a node (two of those got through at first and have tests now).
+- Broken copies of the joining code: 33 of 33 caught (`checks/net/tailcat/broken.txt`). Five of them no longer fitted the code after direct paths came in, so for that time the number was an old one; mended and run again with SACK in. The program of these checks (`tool.blood`) did not build any more either, for want of a line `entry:` in its package; mended, and `tls.sh`, `rejoin.sh`, `choose.sh` and `live.sh` run again on both back ends. The first ever run caught 5 of 11, among the missed one that let a client use another's inner address; the code was right and the tests were too weak, so they were mended, and the later ones cover the silent relay joining again and what the drop-in library asks of a node (two of those got through at first and have tests now).
 
 ## What the speed test found
 
@@ -54,7 +54,7 @@ The program from before fails the first at the first cut.
 | | tailcat | here |
 |---|---|---|
 | Direct paths | disco, STUN, UDP | none: such packets are dropped, and the other side stays on the relay |
-| Clients of a server | kept for ever | at most 64. One who only said hello gives way after 5 s, one who was in after 5 minutes of silence |
+| Clients of a server | kept for ever | at most 256. When they are taken, one who only said hello gives way after 5 s, one without a connection after 30 s of silence, one with one after 5 minutes |
 | Its own network addresses | told to anyone who says hello | never told |
 | TCP | gVisor: CUBIC, SACK | CUBIC, SACK (`tcp6.md`) |
 

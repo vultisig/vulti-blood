@@ -346,7 +346,7 @@ fn far(c: Call, by_disco: bool) -> u64 needs { std.sys.Clock, std.sys.Random, Th
             return nanos() - asked
         } catch { e => if !(e.code == TIMEOUT && limit < end && nanos() >= limit && !(spent(c.t).is_some())) { fail e } }
     }
-    fail timed_out()
+    fail late(c.p)
 }
 
 fn client_ping(h: u64, token: u64) -> Got needs { std.sys.Clock, Thread, std.sys.Random } fails { Bad } {

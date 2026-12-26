@@ -11,6 +11,8 @@ Report, and how to run each: `reports/net/libtailcat.md`. On a Mac: `reports/net
 | `homes.sh`, `homes.py`, `netlab.py` | two devices in two homes behind routers, all in namespaces of this machine (root, Linux): `homes.sh REAL.so BLOOD.so PEER SCRATCH nat\|hard\|noudp\|open SERVER CLIENT`, about 1 minute |
 | `broken.py` | broken copies, which those must catch; three at a time take about 5 minutes |
 | `roots.py`, `kept.py` | how long the system's roots take, and that keeping them weakens nothing but for 5 minutes |
+| `refused.py`, `often.py` | a relay that is not trusted, beside Go; a new client for each of 200 dials: `live.sh ... refused`, `... often` |
+| `test-roots.sh` | a library for tests with a relay of one's own (`build.sh ... --test-roots`) cannot be linked by mistake |
 | `far.py` | the relay far away: `live.sh ... far DELAY_MS KB PAIR` |
 | `judge.py` | the app's judge of certificates, a stand-in: `live.sh ... judge LIKE_IOS.so`, that one built with `CFLAGS=-DTC_NO_SYSTEM_ROOTS` |
 | `judge-mac.sh`, `judge-mac.swift` | Apple's own, on a Mac; never compiled |

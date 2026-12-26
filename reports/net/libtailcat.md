@@ -34,6 +34,16 @@ The system's roots are kept for 5 minutes for the whole process, as reading them
 0.5 s for Go with Go, but 0.6 to 8.3 s with Blood in the pair, much differing from run to run. The relay keeps 32 packets for a client and then drops the oldest (`queue_head` in its own counter): 6 to 31 a run,
 and 20 for Go with Go too. Go mends many holes in one round trip (SACK); ours one a round trip. In the simulator without that queue the same transfers take 0.3 to 1.1 s. **With SACK and CUBIC (now in) as Go with Go: 0.65 to 0.82 s in the middle, against 0.65, and now and then 2 s in both** (`tcp6.md`). Not measured on the public relay.
 
+**A relay that is not trusted.** Go is silent about it too (RAN, `live.sh ... refused`): `tc_server_start` succeeds, the address is there, every wait ends in TC_TIMEOUT, "context deadline exceeded"; it writes one line to stderr. Ours gives the
+same statuses at the same times, writes one line as well, and says why where an app can see it: the `error` text of whatever waited in vain has the reason after "context deadline exceeded: ", and a server's `tc_info` has one field more while it lasts, `relay_error`.
+The app logs those texts for a dial as it is; for its server it would have to ask `tc_info` some seconds after the start. The reasons: no root certificates from this system (macOS in a sandbox without `com.apple.SecurityServer`; never kept, asked again at the next try);
+a certificate that is not trusted, for another host, or out of its time; no judge, or its no (iOS); a relay whose details ask for `CertName` or `InsecureForTests`. A relay that cannot be reached is told as Go does, without more.
+**Go does one thing more: where the system's roots do not do, it tries Let's Encrypt's, which are built into it** (its line says so: "failed both system roots & Let's Encrypt root validation"). Ours has none built in, as decided for iOS (decision 29). So where the system gives no roots, Go may still reach a relay and ours does not.
+
+**Many clients.** The app makes a new client for each dial. A server of ours had 64 places and kept each for 5 minutes of silence, so after 64 dials in that time nobody got in (RAN, `live.sh ... often`; Go keeps all for ever). Now 256, and when they are taken one without an open connection gives way after 30 s of silence.
+
+**The Mac's 594 ms against 405** (1,000 logins, relay only): its library (fb6d7c4b) had the first SACK, which told ranges in bare ACKs only, and so waited out timeouts of 200 ms (`tcp6.md`). RAN here with that very commit: 6 of 40 transfers of 300 kB each way at once did. With the library of now 3 of 180 did, and over all sizes 9 of 600; Go, in the same test, 7 of 60 in one size and one dial that failed. Not yet timed again on the Mac.
+
 If the library itself fails (a trap), the call gives TC_FAILURE and "internal tailcat failure", as Go's does for a panic; memory is lost then, and that client or server is of no more use.
 
 ## What ran (Linux x86-64, both back ends unless said)
@@ -48,6 +58,9 @@ If the library itself fails (a trap), the call gives TC_FAILURE and "internal ta
 | CPU while 3 s of waiting | under 0.2 ms |
 | every call from threads of 256 KiB of stack (macOS gives 512) | passes |
 | `live.sh ... kept`: the system's roots are read once and kept for 5 minutes; a refused certificate has them read again at once | passes; also with a build that keeps them 1 s, and it fails with a build that ignores refusals |
+| `live.sh ... refused`: six relays, trusted and not, to both libraries | the statuses are Go's, and the reason is told |
+| `live.sh ... often`: 200 new clients, one after the other | all get in |
+| `test-roots.sh`: a library built with `--test-roots` | does not link without `allow-test-roots.o`; a release has neither |
 | `broken.py`: the first 17 broken copies of the library and an unbroken one (built-in back end) | 17 caught, the unbroken one passes. The first run missed 3: two of the tests were too weak, one said FAILED and ended with success; mended |
 
 The first run of the live test found one real fault (the thread slept until its next timer if the node spoke while TLS was finishing) and two smaller ones (a second call had only what was left of the first one's 10 s; a relay lost after a server did not answer was never joined again). All mended, each with a test.

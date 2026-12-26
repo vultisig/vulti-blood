@@ -455,6 +455,12 @@ pub fn Stack.count(s: Stack, sending: bool) -> u64 {
     n
 }
 
+/// Whether there is a connection with this address that is not over.
+pub fn Stack.talks(s: Stack, with: [u8; 16]) -> bool {
+    for i in 0..s.live.len() { if s.live[i] && !(s.conns[i].phase is .Dead | .TimeWait) && s.conns[i].peer == with { return true } }
+    false
+}
+
 /// Bytes the buffers hold, used or not: for tests of the bounds.
 pub fn Stack.memory(s: Stack) -> u64 {
     let n: u64 = 0

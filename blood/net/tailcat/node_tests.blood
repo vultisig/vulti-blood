@@ -372,15 +372,68 @@ test "the keys and the inner address are tailcat's" {
     }
 }
 
-test "with every place taken by one who is in, a stranger waits" {
+/// A server with all places taken by clients who are in, heard last at 1000. Their keys: `nth`.
+fn full() -> tailcat.Node needs { std.sys.Random } fails { tailcat.Error } {
+    let s = tailcat.Node.server([0x11; 32], PSK, "relay.example", 0)?
+    s.state = .Up
+    s.listen(tailcat.QR_PORT)
+    let tx = std.bytes.Bytes.new()
+    for i in 0..tailcat.MAX_PEERS { tailcat.packet(mut s, nth(i), hello([1; 32]), 1000, wall(1000), mut tx) }
+    for i in 0..s.peers.len() { s.peers[i].known = true }
+    s
+}
+
+fn nth(i: u64) -> [u8; 32] {
+    let k: [u8; 32] = [7; 32]
+    k[0] = (i % 251).to_u8() + 1
+    k[1] = (i / 251).to_u8() + 1
+    k
+}
+
+/// A connection with it begins.
+fn begins(mut s: tailcat.Node, i: u64, now: u64) { let _ = s.stack.connect(tailcat.inner_address(nth(i)), 5000, now) }
+
+test "with every place taken, one without a connection gives way, and only then one who has" {
     provide { std.sys.Random.Live } {
-        let s = tailcat.Node.server([0x11; 32], PSK, "relay.example", 0)?
+        let s = full()?
         defer s.close()
-        s.state = .Up
-        let tx = std.bytes.Bytes.new()
-        for i in 0..tailcat.MAX_PEERS { tailcat.packet(mut s, [i.to_u8() + 1; 32], hello([1; 32]), 1000, wall(1000), mut tx) }
         assert s.peer_count() == tailcat.MAX_PEERS
-        for i in 0..s.peers.len() { s.peers[i].known = true }
+        let tx = std.bytes.Bytes.new()
+        // All but the sixth have a connection, and the first was silent longest.
+        for i in 0..tailcat.MAX_PEERS { if i != 5 { begins(mut s, i, 1000) } }
+        s.peers[0].heard = 500
+        let late: [u8; 32] = [200; 32]
+        tailcat.packet(mut s, late, hello(late), 30_999, wall(30_999), mut tx)
+        assert tailcat.by_key(s, late) is .None && tailcat.by_key(s, nth(5)) is .Some(_)
+        tailcat.packet(mut s, late, hello(late), 31_000, wall(31_000), mut tx)
+        assert tailcat.by_key(s, late) is .Some(_) && tailcat.by_key(s, nth(5)) is .None && tailcat.by_key(s, nth(0)) is .Some(_)
+        // Now that one is a stranger, and gives way first.
+        let later: [u8; 32] = [201; 32]
+        tailcat.packet(mut s, later, hello(later), 36_000, wall(36_000), mut tx)
+        assert tailcat.by_key(s, later) is .Some(_) && tailcat.by_key(s, late) is .None && tailcat.by_key(s, nth(0)) is .Some(_)
+        assert s.peer_count() == tailcat.MAX_PEERS
+    }
+}
+
+test "silent for long, all of them: still the one without a connection" {
+    provide { std.sys.Random.Live } {
+        let s = full()?
+        defer s.close()
+        let tx = std.bytes.Bytes.new()
+        for i in 0..tailcat.MAX_PEERS { if i != 5 { begins(mut s, i, 1000) } }
+        s.peers[5].heard = 2000
+        let late: [u8; 32] = [200; 32]
+        tailcat.packet(mut s, late, hello(late), 400_000, wall(400_000), mut tx)
+        assert tailcat.by_key(s, late) is .Some(_) && tailcat.by_key(s, nth(5)) is .None
+    }
+}
+
+test "with every place taken by one who has a connection, a stranger waits" {
+    provide { std.sys.Random.Live } {
+        let s = full()?
+        defer s.close()
+        let tx = std.bytes.Bytes.new()
+        for i in 0..tailcat.MAX_PEERS { begins(mut s, i, 1000) }
         let late: [u8; 32] = [200; 32]
         tailcat.packet(mut s, late, hello(late), 200_000, wall(200_000), mut tx)
         assert tailcat.by_key(s, late) is .None

@@ -13,15 +13,17 @@
 | TLS to the relay | parity stage 1, first part: **done on loopback**, with the real tailcat both ways | `tls.md` |
 | Joining the relay again | **done**: transfers with the real tailcat live through it | `tailcat.md` |
 | Relay choice | **done on loopback**, as the apps choose | `relaymap.md` |
-| **Drop-in library**: libtailcat's C interface over it (first Mac build, decision 27) | **works on Linux** with the Go library both ways, and **on a Mac** at 2c7fcf52 (relay only) | `libtailcat.md` |
+| **Drop-in library**: libtailcat's C interface over it (first Mac build, decision 27) | **works on Linux** with the Go library both ways, and **on a Mac**, in the app too, at fb6d7c4b | `libtailcat.md` |
 | The relay's certificate on iOS (decision 29): judged by Apple through the app | the gate **works on Linux** with a stand-in judge; the Swift is not compiled, nothing has run on iOS | `ios-roots.md` |
 | SACK and CUBIC (from gVisor) | **work**, both back ends beside gVisor; packets that change order still slower | `tcp6.md` |
-| Direct paths, moving between networks | **work on Linux** with the real tailcat, also between two homes behind routers made here; IPv4 alone; never between real networks, nor on a Mac | `direct.md` |
+| Direct paths, moving between networks | **work on Linux** with the real tailcat, also between two homes behind routers made here; IPv4 alone; on one Mac; never between real networks | `direct.md` |
 | iroh relay, then iroh QUIC | **parked** (owner, 2026-12-26): focus is tailcat relay and direct parity | `plan.md`, `iroh-wire.md` |
 
 ## For the Mac session
 
-**The Mac has run this** (`reports/handoff/mac/tailcat-drop-in.md`, at 2c7fcf52): 494 of 494, all four pairs through a public relay, the app builds with it. That was before direct paths, the judge for iOS, the kept roots, and SACK and CUBIC: **none of these has run on a Mac yet.** To do again: `build.sh`, `mac.sh`, and new `python3 $V/checks/net/libtailcat/roots.py /tmp/tc-mac/libtailcat.dylib` (was 105 ms at each connection; wanted: the first so, the others under 1 ms).
+**The Mac has run** the library at 2c7fcf52 (`tailcat-drop-in.md`) and at fb6d7c4b inside the app (`first-build-attempt-3.md`): 494 of 494, direct paths on one Mac, roots 110 ms once and then 0.12. **Not yet on a Mac:** the finished SACK, a relay's trouble told, 256 clients, `--test-roots`, `judge-mac.sh`, iOS.
+To do again: `build.sh`, `mac.sh`, and the first sync of 1,000 logins by the relay (was 594 ms against Go's 405; expected level). For a relay of one's own on the Mac, without changing a line: `build.sh HEADERS OUT --test-roots`, then `SSL_CERT_FILE=root.pem`, and link `OUT/allow-test-roots.o` beside the library.
+That library does not link without the object, so an app cannot get it by mistake; `tc_build_info` says `"test_roots":true`.
 
 What the first Mac build needs from here: one static library in the place of Go's. No Swift changes. Wants `blood` 0.0.23 on PATH (upstream's or the fork), Xcode's tools, Python 3, the network once for upstream's `cbor` (by hash). V is this repository, A the worktree of vulti with `scripts/build-tailcat.sh apple` and `host` run for the baseline.
 

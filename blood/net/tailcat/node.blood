@@ -30,10 +30,11 @@ const BACK_OFF: u64 = 10
 const BACK_OFF_MOST: u64 = 5_000
 
 /// The clients a server keeps. tailcat forgets none (reports/net/plan.md).
-pub const MAX_PEERS: u64 = 64
-/// A place is taken from one who only said hello this long ago, or was last
-/// heard inside the tunnel this long ago.
+pub const MAX_PEERS: u64 = 256
+/// With all places taken, one is taken from who only said hello this long ago; else from who has no connection open and was
+/// last heard inside the tunnel this long ago (an app makes a new client for each dial); else from who has.
 const STRANGER_FOR: u64 = 5_000
+const IDLE_FOR: u64 = 30_000
 const SILENT_FOR: u64 = 300_000
 
 /// With more than this not yet sent to the relay, packets are dropped, as a
@@ -712,18 +713,17 @@ fn tunnel(mine: [u8], peer: [u8; 32], psk: [u8]) -> Option<wireguard.Tunnel> {
     try { .Some(wireguard.Tunnel.new(a, peer, b)?) } catch { wireguard.BadKey { .. } => .None }
 }
 
-/// Who gives up a place: the stranger heard longest ago, else the client
-/// silent longest.
+/// Who gives up a place: strangers first, then clients without a connection, then the others; of each the one silent longest.
 fn least(n: Node, now: u64) -> Option<u64> {
     let best: Option<u64> = .None
+    let rank: u64 = 3
     for i in 0..n.peers.len() {
-        let limit = if n.peers[i].known { SILENT_FOR } else { STRANGER_FOR }
-        if n.peers[i].heard + limit > now { continue }
-        if best is .Some(b) {
-            if n.peers[i].known && !n.peers[b].known { continue }
-            if n.peers[i].known == n.peers[b].known && n.peers[i].heard >= n.peers[b].heard { continue }
-        }
+        let r: u64 = if !n.peers[i].known { 0 } else if !n.stack.talks(n.peers[i].inner) { 1 } else { 2 }
+        let limit = if r == 0 { STRANGER_FOR } else if r == 1 { IDLE_FOR } else { SILENT_FOR }
+        if n.peers[i].heard + limit > now || r > rank { continue }
+        if best is .Some(b) { if r == rank && n.peers[i].heard >= n.peers[b].heard { continue } }
         best = .Some(i)
+        rank = r
     }
     best
 }

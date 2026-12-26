@@ -8,7 +8,9 @@ HERE = pathlib.Path(__file__).resolve().parent
 COPIES = [
     ("if x.len() >= 40 && std.bytes.eq(x[8..24], n.peers[i].inner) { n.stack.receive(x, now) }", "n.stack.receive(x, now)", "a client may speak for another inside"),
     ("if n.peers.len() >= MAX_PEERS {", "if false {", "clients without end"),
-    ("let limit = if n.peers[i].known { SILENT_FOR } else { STRANGER_FOR }", "let limit = 0u64", "a stranger takes the place of one who is in"),
+    ("let limit = if r == 0 { STRANGER_FOR } else if r == 1 { IDLE_FOR } else { SILENT_FOR }", "let limit = 0u64", "a stranger takes the place of one who is in"),
+    ("else if !n.stack.talks(n.peers[i].inner) { 1 } else { 2 }", "else { 2 }", "clients that are done keep their places"),
+    (" || r > rank { continue }", " { continue }", "one with a connection gives way before one without"),
     ("if now >= n.began + HELLO_FOR {", "if false {", "a client that never gives up"),
     ("n.hello_at = now + HELLO_EVERY", "n.hello_at = std.u64.MAX", "one hello only"),
     ("if d.len() < HELLO_LEN ||", "if false ||", "a short hello read past its end"),

@@ -29,6 +29,10 @@ COPIES = [
     ("engine.blood", "if a == 0 && now < l.until", "if a == 0", "a judge waited for without end", "judge"),
     ("engine.blood", "Judge.begin(b, std.bytes.of_str(l.host))", "Judge.begin(b, \"localhost\")", "the judge asked for another host", "judge"),
     ("engine.blood", "if e is .BadCertificate { forget_roots(Kept.swap(0)) }", "", "old roots kept though they refuse a relay", "kept"),
+    ("engine.blood", "if e is .BadCertificate { fail Lost { why: REFUSED } }", "", "a relay that is refused says nothing", "refused"),
+    ("engine.blood", "    if store.len() == 0 { fail Lost { why: NO_ROOTS } }\n", "", "no roots at all taken for a bad certificate", "refused"),
+    ("engine.blood", "if b.code == TIMEOUT { fail late(p) }", "", "why a call waited in vain not told", "refused"),
+    ("engine.blood", "if !s.trouble.is_empty() { s.trouble = \"\" }", "", "the trouble told when it is over", "refused"),
     ("engine.blood", "millis() < v.at + ROOTS_MS", "true", "roots kept for ever", "kept short"),
 ]
 h, real, peer, scratch = [pathlib.Path(x).resolve() for x in sys.argv[1:5]]
@@ -73,7 +77,7 @@ for i in only:
         del os.environ["CFLAGS"]
         assert ok, (i, why)
         subprocess.run(["cc", "-shared", "-o", ios, "-Wl,--whole-archive", d / "ios/libtailcat.a", "-Wl,--no-whole-archive", "-pthread", "-lm"], check=True)
-    for b in [by] if by else ["same", "blood-blood", "again", "kept", "judge"]:
+    for b in [by] if by else ["same", "blood-blood", "again", "kept", "refused", "judge"]:
         if b == "same":
             ok, note = run([c / "../tailcat-peer/loopback.sh", "python3", c / "same.py", real, so], d / "run.txt")
         else:

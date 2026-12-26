@@ -11,6 +11,7 @@
 
 #include "tailcat.h"
 #include "tailcat_judge.h"
+#include <stdio.h>
 #ifdef __APPLE__
 #include <TargetConditionals.h>
 #endif
@@ -83,6 +84,19 @@ uint64_t tcb_roots(void) { return atomic_load(&kept); }
 uint64_t tcb_roots_swap(uint64_t h) { return atomic_exchange(&kept, h); }
 int32_t tcb_roots_reading(void) { return !atomic_flag_test_and_set(&reading); }
 void tcb_roots_read(void) { atomic_flag_clear(&reading); }
+
+/* A build for tests (build.sh --test-roots) trusts the file SSL_CERT_FILE names, so that a relay on this machine can be one's own. It
+ * wants a symbol that only allow-test-roots.o has, so that an app links with it only if it is told to: a release by mistake does not. */
+#ifdef TC_TEST_ROOTS
+extern const int tailcat_built_for_tests_link_allow_test_roots_o_or_use_the_release_build;
+int32_t tcb_roots_from_env(void) { return tailcat_built_for_tests_link_allow_test_roots_o_or_use_the_release_build; }
+#define TESTS ",\"test_roots\":true"
+#else
+int32_t tcb_roots_from_env(void) { return 0; }
+#define TESTS ""
+#endif
+
+void tcb_say(const uint8_t *what, size_t n) { fprintf(stderr, "tailcat: %.*s\n", (int)n, (const char *)what); }
 
 /* ---- who judges a relay's certificates (tailcat_judge.h) */
 
@@ -235,7 +249,7 @@ void tc_free(void *p) { free(p); }
 int32_t tc_build_info(char **out, char **error) {
     if (!out) return invalid(error);
     if (error) *error = NULL;
-    *out = copy("{\"abi_version\":1,\"go\":null}");
+    *out = copy("{\"abi_version\":1,\"go\":null" TESTS "}");
     return *out ? TC_OK : TC_FAILURE;
 }
 
