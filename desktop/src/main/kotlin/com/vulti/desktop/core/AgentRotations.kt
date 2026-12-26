@@ -237,7 +237,8 @@ class AgentRotations(
                 is AgentStep.Save -> changing(s) { v -> v.save(step.entry, read.firstOrNull { it.id == step.entry.id }); AgentAnswer.Done }
                 is AgentStep.Resolve -> changing(s) { v ->
                     v.contents.pending.firstOrNull { it.record == step.record }
-                        ?.let { p -> v.resolve(p, step.keepFor?.let { SaveResolution.Update(it) } ?: SaveResolution.Reject) }
+                        ?.let { p -> v.resolve(p, step.keepFor?.let { SaveResolution.Update(it) } ?: SaveResolution.Reject,
+                            read.firstOrNull { it.id == step.keepFor }) }
                     AgentAnswer.Done
                 }
                 is AgentStep.Reply, is AgentStep.Fill, is AgentStep.NoFill, is AgentStep.Done -> return step

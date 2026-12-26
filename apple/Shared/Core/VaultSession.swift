@@ -584,12 +584,7 @@ actor VaultSession {
     /// as it was read, and would undo what the user or a sync has changed
     /// since. Nothing else runs in here between the two.
     @discardableResult func save(_ entry: Entry, over read: Entry? = nil) throws -> VaultContents {
-        if let read {
-            // What a link took and has not settled, from a copy of the log as in `open`.
-            let now = takenFrom == nil ? contents
-                : try unlocked.reconcile(vault: stored.vault, log: try VaultLog.fromBytes(bytes: try stored.log.toBytes()), now: VaultOps.now())
-            guard now.entries.first(where: { $0.id == read.id }) == read else { throw ChangedMeanwhile() }
-        }
+        if let read { try stillAs(read) }
         try keepsWaiting(entry)
         return try mutate { try VaultOps.save(entry, $0, $1, store: $2) }
     }
@@ -613,7 +608,17 @@ actor VaultSession {
         try mutate { try VaultOps.delete(entry, $0, $1, store: $2) }
     }
 
-    @discardableResult func resolve(_ p: PendingSave, _ r: SaveResolution) throws -> VaultContents {
+    /// Whether the vault still has `read` as it was read.
+    private func stillAs(_ read: Entry) throws {
+        // What a link took and has not settled, from a copy of the log as in `open`.
+        let now = takenFrom == nil ? contents
+            : try unlocked.reconcile(vault: stored.vault, log: try VaultLog.fromBytes(bytes: try stored.log.toBytes()), now: VaultOps.now())
+        guard now.entries.first(where: { $0.id == read.id }) == read else { throw ChangedMeanwhile() }
+    }
+
+    /// `over`: only if that login is still what the vault has.
+    @discardableResult func resolve(_ p: PendingSave, _ r: SaveResolution, over read: Entry? = nil) throws -> VaultContents {
+        if let read { try stillAs(read) }
         // A kept Edit can change the username.
         if case .update(let id) = r, p.editOf != nil, p.item == nil, !p.retire, var e = contents.entries.first(where: { $0.id == id }) {
             (e.host, e.username) = (p.host, p.username)

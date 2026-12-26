@@ -684,8 +684,9 @@ class VaultSession(
         return contents
     }
 
-    fun resolve(pending: PendingSave, resolution: SaveResolution) {
+    fun resolve(pending: PendingSave, resolution: SaveResolution, read: Entry? = null) {
         mutate {
+            read?.let(::stillAs)
             // A kept Edit can change the username.
             if (resolution is SaveResolution.Update && pending.editOf != null && pending.item == null && !pending.retire)
                 contents.entries.firstOrNull { it.id == resolution.entryId }?.let { keepsWaiting(it.copy(host = pending.host, username = pending.username), but = pending.record) }

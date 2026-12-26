@@ -2966,28 +2966,19 @@ agent, so a commit proves nothing: the login's history (6.15, the last 10) is
 all there is of the password the site has. So an agent changes one login's
 password at most 3 times in one access (a commit, or a save it keeps with
 another password than the login's; what the user does in Review does not
-count). And it makes no change that would push out of the history a password
-the login has had since the user gave the access, the one it had then
-included, whoever made the others. After either, `vulti_start_rotation`, a
-commit and a keep are refused; a new password that waits stays in Review, for
-the user. Another access gives three more changes. It is refused rather than
-cleared of the agent's own entries, as one of those may be what the site took.
+count). And it makes no change that would push any password out of the history:
+one with ten earlier passwords is not changed by an agent. After either,
+`vulti_start_rotation`, a commit and a keep are refused; a new password that
+waits stays in Review, for the user, who can keep it there or change the
+password themselves: what that pushes out is their choice. Another access gives
+three more changes, but no more room.
 
-The history does not say who set an entry, and its dates do not say what came
-after what: a merge writes them anew. So at the access Vulti remembers which
-passwords each allowed login's history has, and an agent's change may push out
-only one of those. Over accesses it counts the passwords agents gave the login:
-an access without one of the user's own since the last keeps what the first
-remembered, and after ten only the user can change it. That the user did is
-seen by the login having another password than the last an agent gave it, or,
-once that is wiped, by its history having new entries above the same ones: the
-dates tell only whether it is the same list. One in another order, as after a
-merge, is not taken for the user's. What
-is remembered is in memory only, not stored or logged, and wiped at a lock and
-at the end of the access, as a rotation's passwords are; the number stays. After
-a lock or a restart, until another access, a change that would push anything out
-is refused. After a restart the number is lost, and it does not count changes
-made on another device.
+The history does not say who set an entry, so none is cleared to make room, an
+agent's own neither: it may be what the site took. It is looked at as it is at
+each change, with what a merge has put in, and a change is made only to the
+login as it was looked at. Nothing is remembered of it, so a lock, a restart or
+another device makes no difference. (A merge of two devices' changes keeps the
+ten newest, whoever made them, as ever: 6.34.)
 
 **The extension's side.** The content script tells the background worker
 when the number of password fields in the top frame changes; the worker

@@ -127,12 +127,11 @@ actor AgentRotationsBefore {
     /// How many earlier passwords a login keeps (`PASSWORD_HISTORY`, vault.rs).
     static let history = 10
     private static let changedEnough = "This login's password was changed \(mostChanges) times in this access already, the most there can be: each change moves the earlier ones on in its history, which is not endless. A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again."
-    private static let historyFull = "This login has had so many passwords since the user gave you access that one more would push one of them out of its history, and it may be the one the site has. (After a lock Vulti cannot tell them from earlier ones, and refuses too.) A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again."
+    private static let historyFull = "This login's history is full: one more password would push the oldest out of it, and that may be one the user set, or the one the site has. So an agent does not change this password now. A new password that waits stays in Review, where the user can settle it. Tell the user which login: they settle it there, or change the password themselves."
     private static let nameTaken = "Another login you have access to has this username on this site already. With both the same, Vulti can take one for a copy of the other and delete it, so nothing is changed. Tell the user which two."
     private static let codeWaits = "An edit that waits in Review holds a 2FA setup key for this login, and the site may have it. With another site or username Vulti would not know which login it is for, and of two such keys it would drop one. Keep it with vulti_settle_pending if it is the only one and the login has no code; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that."
     private static let notDone = "Vulti does not make this change to the login, and nothing is changed. It does not say more: it can be one of several reasons, such as how often you have tried. Tell the user what you wanted to change, and go on without it."
     private static let newWaits = "An agent's new password for this login waits in Review, and the site may have taken it. With another site or username Vulti would not know which login it is for, and would drop it. If the site showed that it took it, keep it with vulti_settle_pending; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that."
-    private static let historyYours = "You have changed this login's password so often since the user last did that one more would push theirs out of its history, and it may be the one the site has. A new password that waits stays in Review, where the user can settle it. Tell them which login: only they can change it now. Once they have, ask for access again."
 
     private let session: @Sendable () async -> VaultSession?
     private let approve: @Sendable (AgentAsk) async -> AgentChoice?
@@ -155,39 +154,6 @@ actor AgentRotationsBefore {
     /// was made for. They outlive the rotation (a lock, the end of the
     /// access), so that no other login can be made to look like theirs.
     private(set) var madeFor: [String: String] = [:]
-    /// The passwords in each allowed login's history when the user gave the
-    /// access, or the first of those since they set its password: an agent's
-    /// change pushes out no other. Not there after a lock.
-    private var past: [String: Set<String>] = [:]
-    /// How many passwords agents gave a login since the user last did, over
-    /// several accesses, and the last of them: with another one there, the
-    /// user has set theirs. That one is gone after a lock or the end of the
-    /// access, as a rotation's passwords are; then it is the one the login has
-    /// at the next look.
-    private var changedBy: [String: ByAgents] = [:]
-
-    /// `dates`: those of its history when `last` was last seen there.
-    private struct ByAgents {
-        var count: Int
-        var last: String?
-        var dates: [UInt64]?
-
-        /// Whether `e` was given another password since, and nothing else
-        /// happened to it: those dates are there under new ones. Not when they
-        /// are in another way, as after a merge, which can come of an agent's
-        /// password too. They tell only whether it is the same list as before.
-        func setSince(_ e: Entry) -> Bool {
-            guard let was = dates else { return false }
-            let now = AgentRotationsBefore.dates(of: e)
-            // With two of one second there is no telling which are new.
-            guard now.count > 1, Set(now).count == now.count else { return false }
-            return (1..<now.count).contains { new in
-                now.count == min(AgentRotationsBefore.history, was.count + new) && was.starts(with: now[new...])
-            }
-        }
-    }
-
-    private static func dates(of e: Entry) -> [UInt64] { e.passwordHistory.map(\.replacedAt) }
     /// The user is being asked: one question on the screen at a time.
     private var asking = false
     /// How often the vault locked. A lock wipes the passwords here, and none a
@@ -235,7 +201,6 @@ actor AgentRotationsBefore {
         let minutes = min(max(choice.minutes, 1), Self.maxMinutes)
         let picked = choice.ids.intersection(all.map(\.id))
         // As the user saw them: before the question, not after it.
-        keepPast(entries.filter { picked.contains($0.id) }, after)
         var logins: [String: AgentAllowed] = [:]
         for e in entries where picked.contains(e.id) { logins[e.id] = allow(e, after: after.first { $0.id == e.id && !$0.deleted }) }
         // The rotations of the logins picked again go on. The others end, and
@@ -265,7 +230,6 @@ actor AgentRotationsBefore {
         grant = nil
         rotations = [:]
         made = []
-        forgetPasswords()
         changed(nil)
         if let s { for record in away { await throwAway(record, in: s) } }
     }
@@ -281,7 +245,6 @@ actor AgentRotationsBefore {
             rotations[id]?.current = ""
             rotations[id]?.new = ""
         }
-        forgetPasswords()
     }
 
     private static func alternateSites(_ e: Entry) -> Set<String> {
@@ -368,78 +331,26 @@ actor AgentRotationsBefore {
                             known: Self.sites(of: e), at: Self.sites(of: e))
     }
 
-    /// The password that leaves `e`'s history when it is given `new` (nil: one
+    /// Whether a password leaves `e`'s history when it is given `new` (nil: one
     /// it never had). Said by the passwords themselves: a merge dates and
     /// sorts the history anew.
-    private static func pushedOut(_ e: Entry, _ new: String?) -> String? {
-        var kept: [String] = []
-        for p in [e.password] + e.passwordHistory.map(\.password) where !p.isEmpty && p != new && !kept.contains(p) { kept.append(p) }
-        return kept.count > history ? kept[history] : nil
+    private static func isFull(_ e: Entry, _ new: String?) -> Bool {
+        Set(([e.password] + e.passwordHistory.map(\.password)).filter { !$0.isEmpty && $0 != new }).count > history
     }
 
-    /// An agent gives login `id` the password `new`: counted before the wait,
-    /// so that no other call takes the same place. What there was, for `undo`.
-    private func passwordChanges(_ id: String, _ new: String) -> String? {
-        let was = changedBy[id]
-        changedBy[id] = ByAgents(count: (was?.count ?? 0) + 1, last: new, dates: nil)
-        update(id) { $0.changed += 1 }
-        return was?.last
-    }
-
-    /// It was not saved.
-    private func undo(_ id: String, _ was: String?) {
-        update(id) { $0.changed -= 1 }
-        guard let c = changedBy[id] else { return }
-        // Not back after a lock.
-        changedBy[id] = c.count > 1 ? ByAgents(count: c.count - 1, last: c.last == nil ? nil : was, dates: nil) : nil
-    }
-
-    /// How login `id`'s history looks with the agent's password in it. Not
-    /// after a lock.
-    private func seenChanged(_ id: String, _ entries: [Entry]) {
-        guard let last = changedBy[id]?.last, let e = entries.first(where: { $0.id == id && $0.password == last }) else { return }
-        changedBy[id]?.dates = Self.dates(of: e)
-    }
-
-    /// How many passwords agents have given `e`, as it is now, since the user
-    /// last did.
-    private func byAgents(_ e: Entry) -> Int {
-        guard let c = changedBy[e.id] else { return 0 }
-        if c.last.map({ $0 != e.password }) ?? c.setSince(e) { changedBy[e.id] = nil; return 0 }
-        changedBy[e.id] = ByAgents(count: c.count, last: e.password, dates: Self.dates(of: e))
-        return c.count
-    }
-
-    /// A new access to these logins, as the user saw them and as they are now.
-    private func keepPast(_ seen: [Entry], _ now: [Entry]) {
-        var next: [String: Set<String>] = [:]
-        for e in seen {
-            let agents = byAgents(now.first { $0.id == e.id && !$0.deleted } ?? e) > 0
-            next[e.id] = (agents ? past[e.id] : nil) ?? Set(e.passwordHistory.map(\.password))
-        }
-        past = next
-        for id in changedBy.keys where next[id] == nil { changedBy[id]?.last = nil }
-    }
-
-    /// No password is kept that no page is to get.
-    private func forgetPasswords() {
-        past = [:]
-        for id in changedBy.keys { changedBy[id]?.last = nil }
-    }
-
-    /// Whether an agent may change `e`'s password once more in this access.
-    /// Its history is all there is of the password the site has, if it took
-    /// none of the new ones; and it may have taken any of them.
     private func stillUnlocked(_ seen: Int) throws {
         guard locks == seen else { throw AgentFailure(Self.lockedText) }
     }
 
+    /// Whether an agent may change `e`'s password once more in this access.
+    /// Its history is all there is of the password the site has, if it took
+    /// none of the new ones, and it does not say who set which: no agent's
+    /// change pushes any out.
     private func mayChange(_ e: Entry, _ new: String?, _ seen: Int) throws {
         try stillUnlocked(seen)
         guard let a = grant?.logins[e.id] else { throw AgentFailure("That login is not one the user allowed.") }
         guard a.changed < Self.mostChanges else { throw AgentFailure(Self.changedEnough) }
-        guard byAgents(e) < Self.history else { throw AgentFailure(Self.historyYours) }
-        if let out = Self.pushedOut(e, new), past[e.id]?.contains(out) != true { throw AgentFailure(Self.historyFull) }
+        guard !Self.isFull(e, new) else { throw AgentFailure(Self.historyFull) }
     }
 
     /// The new entry is there and the login is as it was: called again as if
@@ -1218,12 +1129,12 @@ actor AgentRotationsBefore {
         if changes, let e { try mayChange(e, p.password, seen) }
         // An edit may name another site.
         if keep, p.editOf != nil { remember(login) }
-        let was = changes ? passwordChanges(login, p.password) : nil
+        // Counted before the wait, so that no other call takes the same place.
+        if changes { update(login) { $0.changed += 1 } }
         do {
-            let after = try await s.resolve(p, keep ? .update(entryId: login) : .reject)
-            if changes { seenChanged(login, after.entries) }
+            try await s.resolve(p, keep ? .update(entryId: login) : .reject, over: changes ? e : nil)
         } catch {
-            if changes { undo(login, was) }
+            if changes { update(login) { $0.changed -= 1 } }
             throw error
         }
         madeFor[pendingId] = nil
@@ -1385,10 +1296,10 @@ actor AgentRotationsBefore {
         }
         guard r.changeFilled || kept else { throw AgentFailure("The site's change form was never filled with this new password, so the site still has the old one. Arm a \"change\" fill and fill the change form first, or abort.") }
         let now = await s.contents
-        if now.pending.contains(where: { $0.record == r.record }), let e = now.entries.first(where: { $0.id == r.entryId && !$0.deleted }) {
-            try mayChange(e, r.new, seen)
-        }
-        try await settle(id, .update(entryId: r.entryId), in: s)
+        let waits = now.pending.contains { $0.record == r.record }
+        let e = waits ? now.entries.first { $0.id == r.entryId && !$0.deleted } : nil
+        if let e { try mayChange(e, r.new, seen) }
+        try await settle(id, .update(entryId: r.entryId), in: s, over: e)
         return try rotation(id)
     }
 
@@ -1413,17 +1324,18 @@ actor AgentRotationsBefore {
     /// Resolves the rotation's pending save. Already settled (by the user,
     /// or on another device): commit holds if the login now has the new
     /// password, abort if it does not. One to abort is ended already, and is
-    /// as it was started when its save could not be thrown away.
-    private func settle(_ id: String, _ how: SaveResolution, in s: VaultSession) async throws {
+    /// as it was started when its save could not be thrown away. `read`: the
+    /// login as it was looked at.
+    private func settle(_ id: String, _ how: SaveResolution, in s: VaultSession, over read: Entry? = nil) async throws {
         guard var r = rotations[id] else { return }
         let commit = how != .reject
         if let p = await s.contents.pending.first(where: { $0.record == r.record }) {
-            let was = commit ? passwordChanges(r.entryId, r.new) : nil
+            // Counted before the wait, so that no other call takes the same place.
+            if commit { update(r.entryId) { $0.changed += 1 } }
             do {
-                let after = try await s.resolve(p, how)
-                if commit { seenChanged(r.entryId, after.entries) }
+                try await s.resolve(p, how, over: read)
             } catch {
-                if commit { undo(r.entryId, was) } else { rotations[id]?.state = .started }
+                if commit { update(r.entryId) { $0.changed -= 1 } } else { rotations[id]?.state = .started }
                 throw error
             }
             madeFor[r.record] = nil

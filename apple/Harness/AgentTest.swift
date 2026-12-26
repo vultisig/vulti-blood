@@ -872,27 +872,28 @@ enum AgentTest {
         }
         let full = await d.call("vulti_start_rotation", ["login_id": shop.id]).refused
         let still = await lost([then])
-        check(full.contains("so many passwords") && still == 0, "the one it had at the access stays")
-        // Several accesses do not add up either: the user sets one, and four times three are ten.
-        guard let e = await d.now(shop) else { return }
-        var mine = e
-        mine.password = "the user's"
-        mine.updatedAt = e.updatedAt + 1
-        _ = try await d.w.session?.save(withPasswordHistory(previous: e, edited: mine, now: UInt64(d.w.now.timeIntervalSince1970) + 60))
+        check(full.contains("history is full") && still == 0, "a full history: refused, and nothing leaves it")
+        await d.access()
+        let again = await d.call("vulti_settle_pending", keep).refused
+        check(again.contains("history is full"), "nor in another access, by keeping what waits")
+        // Several accesses do not add up either.
+        let bank = EntryList.new(site: "bank.example", username: "me", password: "password1")
+        let b = try await Desk([bank])
         var made = 0
         for _ in 0..<5 {
-            await d.access()
+            await b.access()
             for _ in 0..<3 {
-                guard let id = await d.call("vulti_start_rotation", ["login_id": shop.id]).out?["rotation_id"] as? String else { continue }
-                await d.arm(["rotation_id": id], "change")
-                _ = await d.agent.fill(host: "shop.example")
-                await d.agent.filled(id, AgentFillReport(current: true, new: 2))
-                _ = await d.call("vulti_commit_rotation", ["rotation_id": id])
+                guard let id = await b.call("vulti_start_rotation", ["login_id": bank.id]).out?["rotation_id"] as? String else { continue }
+                await b.arm(["rotation_id": id], "change")
+                _ = await b.agent.fill(host: "bank.example")
+                await b.agent.filled(id, AgentFillReport(current: true, new: 2))
+                _ = await b.call("vulti_commit_rotation", ["rotation_id": id])
                 made += 1
             }
         }
-        let users = await lost(["the user's"])
-        check(made == 10 && users == 0, "over five accesses the user's own stays (\(made) changes)")
+        let e = await b.now(bank)
+        check(made == 10 && e?.passwordHistory.contains { $0.password == "password1" } == true, "over five accesses the user's own stays (\(made) changes)")
+        await b.agent.end()
         await d.agent.end()
     }
 
@@ -923,15 +924,7 @@ enum AgentTest {
         }
         check(lost == 0, "eight notes and a label at once: all are kept (\(lost) of 20 rounds not)")
         var undone = 0
-        for n in 1...15 {
-            // Three changes an access, and ten since the user's own.
-            if n % 5 == 0 {
-                let e = await now()
-                var mine = e
-                mine.password = "mine-\(n)"
-                mine.updatedAt = e.updatedAt + 1
-                _ = try await session.save(withPasswordHistory(previous: e, edited: mine, now: UInt64(Date().timeIntervalSince1970)))
-            }
+        for n in 1...9 {
             let before = await now().password
             _ = await tool(agent, "vulti_request_access", ["reason": "x"])
             let rot = await tool(agent, "vulti_start_rotation", ["login_id": id]).out?["rotation_id"] as? String ?? ""
@@ -958,7 +951,7 @@ enum AgentTest {
         other.yield()
         let refused = await ask.refused
         check(listed.refused.hasPrefix("No access yet") && refused == "The user did not allow it.", "a question on the screen holds up nobody else")
-        check(undone == 0, "notes at a commit: the password the site took stays (\(undone) of 15 not)")
+        check(undone == 0, "notes at a commit: the password the site took stays (\(undone) of 9 not)")
     }
 
     static func run() async throws {

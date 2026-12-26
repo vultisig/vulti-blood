@@ -78,8 +78,7 @@ const NAME_TAKEN: &str = "Another login you have access to has this username on 
 const CODE_WAITS: &str = "An edit that waits in Review holds a 2FA setup key for this login, and the site may have it. With another site or username Vulti would not know which login it is for, and of two such keys it would drop one. Keep it with vulti_settle_pending if it is the only one and the login has no code; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that.";
 const NOT_DONE: &str = "Vulti does not make this change to the login, and nothing is changed. It does not say more: it can be one of several reasons, such as how often you have tried. Tell the user what you wanted to change, and go on without it.";
 const NEW_WAITS: &str = "An agent's new password for this login waits in Review, and the site may have taken it. With another site or username Vulti would not know which login it is for, and would drop it. If the site showed that it took it, keep it with vulti_settle_pending; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that.";
-const HISTORY_FULL: &str = "This login has had so many passwords since the user gave you access that one more would push one of them out of its history, and it may be the one the site has. (After a lock Vulti cannot tell them from earlier ones, and refuses too.) A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again.";
-const HISTORY_YOURS: &str = "You have changed this login's password so often since the user last did that one more would push theirs out of its history, and it may be the one the site has. A new password that waits stays in Review, where the user can settle it. Tell them which login: only they can change it now. Once they have, ask for access again.";
+const HISTORY_FULL: &str = "This login's history is full: one more password would push the oldest out of it, and that may be one the user set, or the one the site has. So an agent does not change this password now. A new password that waits stays in Review, where the user can settle it. Tell the user which login: they settle it there, or change the password themselves.";
 const NO_ACCESS: &str = "No access yet: call vulti_request_access first.";
 const NOT_ALLOWED: &str = "That login is not one the user allowed.";
 const NO_LOGIN: &str = "No such login.";
@@ -659,44 +658,14 @@ fn sites_of(e: &Entry) -> impl Iterator<Item = String> + '_ {
     site_of_login(&e.host).into_iter().chain(alternate)
 }
 
-/// The passwords in `e`'s history.
-fn past(e: &Entry) -> Vec<Secret> {
-    let past = e.password_history.iter();
-    past.map(|p| Zeroizing::new(p.password.clone())).collect()
-}
-
-/// When each password of `e`'s history was replaced: what tells after a lock,
-/// with no password kept, whether it is the same list as before.
-fn dates(e: &Entry) -> Vec<u64> {
-    e.password_history.iter().map(|p| p.replaced_at).collect()
-}
-
-/// Whether `e` was given another password since its history had the dates
-/// `was`, and nothing else happened to it: those are there under new ones. Not
-/// when they are in another way, as after a merge, which can come of an
-/// agent's password too.
-fn set_since(was: &[u64], e: &Entry) -> bool {
-    let now = dates(e);
-    // With two of one second there is no telling which are new.
-    let distinct = now.iter().collect::<BTreeSet<_>>().len() == now.len();
-    distinct
-        && (1..now.len()).any(|new| {
-            now.len() == PASSWORD_HISTORY.min(was.len() + new) && was.starts_with(&now[new..])
-        })
-}
-
-/// The password that leaves `e`'s history when it is given `new` (`None`: one
+/// Whether a password leaves `e`'s history when it is given `new` (`None`: one
 /// it never had). Said by the passwords themselves: a merge dates and sorts
 /// the history anew.
-fn pushed_out<'a>(e: &'a Entry, new: Option<&str>) -> Option<&'a str> {
+fn is_full(e: &Entry, new: Option<&str>) -> bool {
     let past = e.password_history.iter().map(|p| &*p.password);
-    let mut kept: Vec<&str> = Vec::new();
-    for p in std::iter::once(&*e.password).chain(past) {
-        if !p.is_empty() && Some(p) != new && !kept.contains(&p) {
-            kept.push(p);
-        }
-    }
-    kept.get(PASSWORD_HISTORY).copied()
+    let all = std::iter::once(&*e.password).chain(past);
+    let kept: BTreeSet<&str> = all.filter(|p| !p.is_empty() && Some(*p) != new).collect();
+    kept.len() > PASSWORD_HISTORY
 }
 
 /// What the user allowed: these logins, until then, in this vault.
@@ -710,18 +679,6 @@ struct Grant {
     /// same vault takes it on. It ends with the app: what the tools remember
     /// of it is not kept.
     session: u64,
-}
-
-/// Passwords agents gave a login since the user last did, over several accesses.
-#[derive(Default)]
-struct Changed {
-    count: u32,
-    /// The last of them: with another one there, the user has set theirs. Gone
-    /// after a lock or the end of the access, as a rotation's passwords are;
-    /// then it is the one the login has at the next look.
-    last: Option<Secret>,
-    /// The dates of its history when `last` was last seen there.
-    dates: Option<Vec<u64>>,
 }
 
 #[derive(Default)]
@@ -741,11 +698,6 @@ struct Held {
     /// was made for. They outlive the rotation (a lock, the end of the
     /// access), so that no other login can be made to look like theirs.
     made_for: BTreeMap<String, String>,
-    /// The passwords in each allowed login's history when the user gave the
-    /// access, or the first of those since they set its password: an agent's
-    /// change pushes out no other. Not there after a lock.
-    past: BTreeMap<String, Vec<Secret>>,
-    changed_by: BTreeMap<String, Changed>,
     /// How many accesses were given.
     grants: u64,
     /// How often the vault locked.
@@ -827,54 +779,6 @@ impl Held {
                     self.moved.remove(id);
                 }
             }
-        }
-    }
-
-    /// How many passwords agents have given `e` since the user last did. `now`:
-    /// `e` is as it is now, with no change under way.
-    fn by_agents(&mut self, e: &Entry, now: bool) -> u32 {
-        let Some(c) = self.changed_by.get_mut(&e.id) else {
-            return 0;
-        };
-        if !now {
-            return c.count;
-        }
-        let users = match &c.last {
-            Some(last) => **last != e.password,
-            None => c.dates.as_deref().is_some_and(|was| set_since(was, e)),
-        };
-        if users {
-            self.changed_by.remove(&e.id);
-            return 0;
-        }
-        c.last = Some(Zeroizing::new(e.password.clone()));
-        c.dates = Some(dates(e));
-        c.count
-    }
-
-    /// A new access to these logins, as the user saw them (`seen`) and as they
-    /// are now.
-    fn keep_past(&mut self, seen: &[&Entry], after: &Vault, now: bool) {
-        let mut past_of = BTreeMap::new();
-        for e in seen {
-            let first = self.past.remove(&e.id);
-            let agents = self.by_agents(after.entry(&e.id).unwrap_or(e), now) > 0;
-            let first = first.filter(|_| agents).unwrap_or_else(|| past(e));
-            past_of.insert(e.id.clone(), first);
-        }
-        self.past = past_of;
-        for (id, c) in &mut self.changed_by {
-            if !self.past.contains_key(id) {
-                c.last = None;
-            }
-        }
-    }
-
-    /// No password is kept that no page is to get.
-    fn forget_passwords(&mut self) {
-        self.past.clear();
-        for c in self.changed_by.values_mut() {
-            c.last = None;
         }
     }
 
@@ -1053,7 +957,6 @@ impl AgentTools {
             r.current.zeroize();
             r.new.zeroize();
         }
-        held.forget_passwords();
         held.locks += 1;
     }
 
@@ -1224,13 +1127,8 @@ impl Run {
     /// A step that changes a login. Not while another is at one; nor, for one
     /// made `from_read`, once a login has changed since this call read it.
     /// `password_of`: the login whose password it changes, which counts.
-    async fn change(
-        &self,
-        step: Step,
-        from_read: bool,
-        password_of: Option<(&str, &Secret)>,
-    ) -> Done<()> {
-        let (changing, was) = {
+    async fn change(&self, step: Step, from_read: bool, password_of: Option<&str>) -> Done<()> {
+        let changing = {
             let mut held = self.held();
             if password_of.is_some() {
                 self.still_unlocked(&held)?;
@@ -1241,52 +1139,30 @@ impl Run {
             }
             held.changing += 1;
             held.changes += 1;
-            let was = password_of.and_then(|(id, new)| {
-                if let Some(a) = held.allowed_mut(id) {
-                    a.changed += 1;
-                }
-                let c = held.changed_by.entry(id.to_owned()).or_default();
-                c.count += 1;
-                c.dates = None;
-                c.last.replace(new.clone())
-            });
+            if let Some(a) = password_of.and_then(|id| held.allowed_mut(id)) {
+                a.changed += 1;
+            }
             // Its own change is no reason to refuse its next.
             self.read_at.store(read_at + 2, Relaxed);
-            (Changing(self.tools.clone()), was)
+            Changing(self.tools.clone())
         };
         let done = self.done(step).await;
-        if let (Err(_), Some((id, _))) = (&done, password_of) {
-            let mut held = self.held();
-            if let Some(a) = held.allowed_mut(id) {
+        if let (Err(_), Some(id)) = (&done, password_of) {
+            if let Some(a) = self.held().allowed_mut(id) {
                 a.changed = a.changed.saturating_sub(1);
             }
-            if let Some(c) = held.changed_by.get_mut(id) {
-                c.count = c.count.saturating_sub(1);
-                // Not back after a lock.
-                c.last = c.last.take().and(was);
-            }
-            held.changed_by.retain(|_, c| c.count > 0);
         }
         drop(changing);
-        if let (Ok(()), Some((id, _))) = (&done, password_of) {
-            // How its history looks with that one in it.
-            if let Some(v) = self.read().await {
-                let mut held = self.held();
-                let now = held.changing == 0 && held.changes == self.read_at.load(Relaxed);
-                if self.still_unlocked(&held).is_ok() {
-                    v.entry(id).map(|e| held.by_agents(e, now));
-                }
-            }
-        }
         done
     }
 
     /// Whether an agent may change `e`'s password once more in this access.
     /// Its history is all there is of the password the site has, if it took
-    /// none of the new ones; and it may have taken any of them.
+    /// none of the new ones, and it does not say who set which: no agent's
+    /// change pushes any out.
     /// `new`: the password, when it is made already.
     fn may_change(&self, e: &Entry, new: Option<&str>) -> Done<()> {
-        let mut held = self.held();
+        let held = self.held();
         self.still_unlocked(&held)?;
         let Some(a) = held.allowed(&e.id) else {
             return refuse(NOT_ALLOWED);
@@ -1294,13 +1170,7 @@ impl Run {
         if a.changed >= MOST_CHANGES {
             return refuse(changed_enough());
         }
-        let now = held.changing == 0 && held.changes == self.read_at.load(Relaxed);
-        if held.by_agents(e, now) as usize >= PASSWORD_HISTORY {
-            return refuse(HISTORY_YOURS);
-        }
-        let past = held.past.get(&e.id);
-        let free = |p: &str| past.is_some_and(|past| past.iter().any(|q| **q == p));
-        if pushed_out(e, new).is_some_and(|p| !free(p)) {
+        if is_full(e, new) {
             return refuse(HISTORY_FULL);
         }
         Ok(())
@@ -1394,7 +1264,6 @@ impl Run {
             held.grant = None;
             held.rotations.clear();
             held.made.clear();
-            held.forget_passwords();
             held.changed = true;
             away
         };
@@ -1458,8 +1327,6 @@ impl Run {
             held.grants += 1;
             // As the user saw them: before the question, not after it.
             let logins: Vec<_> = allowed.iter().filter_map(|l| v.entry(&l.id)).collect();
-            let now = held.changing == 0 && held.changes == self.read_at.load(Relaxed);
-            held.keep_past(&logins, &after, now);
             let logins: BTreeMap<_, _> = logins
                 .into_iter()
                 .map(|e| (e.id.clone(), held.allow(e, after.entry(&e.id))))
@@ -2507,7 +2374,7 @@ impl Run {
                 record: record.clone(),
                 keep_for: commit.then(|| login.clone()),
             };
-            let password_of = commit.then_some((&*login, &new));
+            let password_of = commit.then_some(&*login);
             if let Err(why) = self.change(step, commit, password_of).await {
                 if !commit {
                     end(State::Started);
@@ -2664,7 +2531,7 @@ impl Run {
             record: record.to_owned(),
             keep_for: keep.then(|| login.clone()),
         };
-        let password_of = changes.map(|e| (&*e.id, &p.password));
+        let password_of = changes.map(|e| &*e.id);
         self.change(step, password_of.is_some(), password_of)
             .await?;
         self.held().made_for.remove(record);
@@ -2981,38 +2848,6 @@ mod tests {
         assert_eq!(open(&tools), (true, true));
     }
 
-    /// So does it what is kept of the logins' histories, and the end of the
-    /// access too: a number is left.
-    #[test]
-    fn a_lock_and_the_end_wipe_the_passwords_of_the_history() {
-        for end in [false, true] {
-            let (tools, now) = (AgentTools::new("1"), 1_700_000_000_000);
-            tool(&tools, "vulti_request_access", now);
-            let changed = |last: &str| Changed {
-                count: 2,
-                last: Some(Zeroizing::new(last.into())),
-                dates: None,
-            };
-            tools
-                .held()
-                .changed_by
-                .insert("shop".into(), changed("new"));
-            assert!(tools.held().past.contains_key("shop"));
-            if end {
-                let (mut call, mut answer) = (tools.end(), Answer::Done);
-                while let Step::Read = call.next(answer, now) {
-                    answer = vault();
-                }
-            } else {
-                tools.locked();
-            }
-            let held = tools.held();
-            assert!(held.past.is_empty());
-            let c = &held.changed_by["shop"];
-            assert_eq!((c.count, c.last.is_none()), (2, true));
-        }
-    }
-
     fn with_history() -> Answer {
         let Answer::Vault(mut v) = vault() else {
             unreachable!()
@@ -3027,9 +2862,7 @@ mod tests {
     fn holds(tools: &AgentTools) -> bool {
         let held = tools.held();
         let full = |r: &Rotation| !r.new.is_empty() || !r.current.is_empty();
-        !held.past.is_empty()
-            || held.changed_by.values().any(|c| c.last.is_some())
-            || held.rotations.iter().any(full)
+        held.rotations.iter().any(full)
     }
 
     /// The vault is read for a tool, it locks, and the tool goes on with what
@@ -3062,13 +2895,6 @@ mod tests {
         for name in ["vulti_check_signin", "vulti_start_rotation"] {
             let tools = AgentTools::new("1");
             tool(&tools, "vulti_request_access", now);
-            // An agent changed it before: the one it gave is remembered.
-            let one = Changed {
-                count: 1,
-                last: None,
-                dates: None,
-            };
-            tools.held().changed_by.insert("shop".into(), one);
             let mut call = asked(&tools, name);
             call.next(Answer::Done, now);
             tools.locked();

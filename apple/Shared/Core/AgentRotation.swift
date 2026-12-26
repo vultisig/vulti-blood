@@ -402,9 +402,10 @@ actor AgentRotations {
                 let was = read.first { $0.id == entry.id }
                 answer = await Self.changing(vault) { try await $0.save(entry, over: was); return .done }
             case .resolve(let record, let keepFor):
+                let was = read.first { $0.id == keepFor }
                 answer = await Self.changing(vault) { v in
                     if let p = await v.contents.pending.first(where: { $0.record == record }) {
-                        try await v.resolve(p, keepFor.map { .update(entryId: $0) } ?? .reject)
+                        try await v.resolve(p, keepFor.map { .update(entryId: $0) } ?? .reject, over: was)
                     }
                     return .done
                 }

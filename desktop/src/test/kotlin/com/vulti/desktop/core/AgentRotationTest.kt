@@ -793,15 +793,19 @@ class AgentRotationTest : LoopbackHarness() {
         access()
         val then = shop().password
         repeat(10) { i -> shop().let { d.model.unlockedVault!!.edit(it, it.host, it.username, "typed-$i", it.notes, it.quick) } }
-        assertTrue("so many passwords" in toolError(d, "vulti_start_rotation", id))
-        assertTrue("so many passwords" in toolError(d, "vulti_settle_pending", keep))
-        assertEquals(0, lost(listOf(then)))
-        access()
-        tool(d, "vulti_settle_pending", keep)
+        repeat(2) {
+            assertTrue("history is full" in toolError(d, "vulti_start_rotation", id))
+            assertTrue("history is full" in toolError(d, "vulti_settle_pending", keep))
+            assertEquals(0, lost(listOf(then)))
+            access()
+        }
+        // The user may.
+        d.model.unlockedVault!!.let { v -> v.resolve(v.contents.pending.single(), uniffi.vulti_ffi.SaveResolution.Update(shop().id)) }
         assertEquals("typed-there", shop().password)
+        assertEquals(1, lost(listOf(then)))
     }
 
-    /** Nor over several accesses, a lock among them: only the user's own change starts it anew. */
+    /** Nor over several accesses, a lock among them, nor once the user has changed it too: a full history is full. */
     @Test fun severalAccessesPushNothingOfTheUsersOut() {
         val (d, a, _) = newVault()
         d.add("shop.example", "me", "password1")
@@ -825,11 +829,27 @@ class AgentRotationTest : LoopbackHarness() {
         repeat(5) { n -> changes(); if (n == 1) { d.lock(); unlockHosted(d, a) }; if (n == 2) tool(d, "vulti_end_session") }
         assertEquals(11, had.size)
         shop().let { e -> assertTrue(had.all { p -> p == e.password || e.passwordHistory.any { it.password == p } }) }
-        assertTrue("only they can change it now" in said, said)
+        assertTrue("history is full" in said, said)
         shop().let { d.model.unlockedVault!!.edit(it, it.host, it.username, "the user's", it.notes, it.quick) }
         changes()
-        assertEquals(14, had.size)
-        assertTrue(shop().passwordHistory.any { it.password == "the user's" })
+        assertEquals("the user's", shop().password)
+        assertEquals(11, had.size)
+    }
+
+    /** What a sync put in since the tool looked at the history counts: the change is not made to another login than the one it saw. */
+    @Test fun aSaveIsKeptOnlyOverTheLoginAsItWasLookedAt() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val v = d.model.unlockedVault!!
+        fun shop() = v.contents.entries.single()
+        v.propose(typed("shop.example", "me", "typed-there"))
+        val seen = shop()
+        v.edit(seen, seen.host, seen.username, "set-meanwhile", seen.notes, seen.quick)
+        val keep = uniffi.vulti_ffi.SaveResolution.Update(seen.id)
+        org.junit.jupiter.api.assertThrows<com.vulti.engine.ChangedException> { v.resolve(v.contents.pending.single(), keep, seen) }
+        assertEquals("set-meanwhile" to 1, shop().password to v.contents.pending.size)
+        v.resolve(v.contents.pending.single(), keep, shop())
+        assertEquals("typed-there", shop().password)
     }
 
     /** Nor after a merge, which dates the history anew, with a password from a device that had not seen the last one. */
@@ -864,8 +884,7 @@ class AgentRotationTest : LoopbackHarness() {
 
     /**
      * An agent on each of two devices of a vault, one with the core's tools (the switch on) and one with the old code. The
-     * history is ten entries and the same on both. What the login had at an access is there at its end, whichever device
-     * made the changes before. Over the accesses of both it is not kept: the history does not say who set an entry.
+     * history is ten entries and the same on both: once it is full, neither changes the login, whichever made the changes.
      */
     @Test fun anAgentOnEachOfTwoDevices() {
         val (d, a, _) = newVault()
@@ -880,30 +899,30 @@ class AgentRotationTest : LoopbackHarness() {
         val u = Alone(here, { AgentChoice(setOf(id), 30) })
         val old = AgentRotationsBefore({ there }, { AgentChoice(setOf(id), 30) }, { null })
         assertTrue(eventually { there.contents.entries.any { it.id == id } })
+        var made = 0
         repeat(2) {
-            val first = at(here).password
             u.ok("vulti_request_access", reason)
             repeat(3) {
                 val rot = mapOf("rotation_id" to u.ok("vulti_start_rotation", mapOf("login_id" to id))["rotation_id"])
                 u.ok("vulti_arm_fill", rot + ("form" to "change"))
                 u.agent.filled(u.agent.fill("shop.example")!!.rotation, AgentFillReport(current = true, new = 2))
                 u.ok("vulti_commit_rotation", rot)
+                made++
             }
             same()
-            assertTrue(has(here, first))
-            val second = at(there).password
             old.requestAccess("x")
             repeat(3) {
-                val r = old.start(id, AgentPasswordStyle()).id
+                val r = try { old.start(id, AgentPasswordStyle()).id } catch (e: AgentFailure) { assertTrue("history is full" in e.message!!, e.message); return@repeat }
                 old.arm(r, "change")
                 old.filled(old.fill("shop.example")!!.rotation, AgentFillReport(current = true, new = 2))
                 old.commit(r)
+                made++
             }
             same()
-            assertTrue(has(there, second))
             assertTrue(at(there).passwordHistory.size <= 10)
         }
-        assertFalse(has(here, "password1"), "as it is: twelve changes over four accesses")
+        assertEquals(10, made)
+        assertTrue(has(here, "password1") && has(there, "password1"))
     }
 
     /** A program that starts the relay itself says a login was used on its site: that adds none, and nothing is filled there. */
@@ -1062,29 +1081,14 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals(0, v.contents.pending.size)
     }
 
-    /** Ten changes, then the user's own, and the vault locks before a tool has looked: it is seen to be theirs. Then a site they left in an earlier access. */
-    @Test fun whatTheUserDidIsSeenAfterALockAndAtTheNextAccess() {
-        val (d, a, _) = newVault()
+    /** A site the user took the login off after an agent had it back there: the next access does not go by the agent's move. */
+    @Test fun aSiteTheUserLeftInAnEarlierAccessIsAskedAbout() {
+        val (d, _, _) = newVault()
         d.add("shop.example", "me", "password1")
         fun shop() = d.model.unlockedVault!!.contents.entries.single()
         val id = mapOf("login_id" to shop().id)
         fun access() = requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
-        repeat(10) { n ->
-            if (n % 3 == 0) access()
-            val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"])
-            tool(d, "vulti_arm_fill", rot + ("form" to "change"))
-            filled(d, page(d, "shop.example")!!, current = true, new = 2)
-            tool(d, "vulti_commit_rotation", rot)
-            Thread.sleep(1_100) // Each in a second of its own.
-        }
-        d.lock(); unlockHosted(d, a)
         access()
-        assertTrue("only they can change it now" in toolError(d, "vulti_start_rotation", id), "an agent's is not taken for theirs")
-        d.model.unlockedVault!!.edit(shop(), "shop.example", "me", "the user's", "", true)
-        d.lock(); unlockHosted(d, a)
-        access()
-        tool(d, "vulti_abort_rotation", mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"]))
-
         asksAboutASite(d, "vulti_set_site", id + ("url" to "new.example"), true)
         tool(d, "vulti_set_site", id + ("url" to "shop.example"))
         moved(d, id["login_id"], "third.example")
@@ -1484,9 +1488,7 @@ class AgentRotationTest : LoopbackHarness() {
         assertEquals(0, lost, "of 20 rounds, those in which an edit was refused or undone")
 
         // Nor does a label bring back the password a commit has replaced: the site has the new one.
-        val old = (1..15).count { n ->
-            // Three changes an access, and ten since the user's own.
-            if (n % 5 == 0) now().let { d.model.unlockedVault!!.edit(it, it.host, it.username, "mine-$n", it.notes, it.quick) }
+        val old = (1..9).count { n ->
             val before = now().password
             requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
             val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", id)["rotation_id"])
@@ -1495,7 +1497,7 @@ class AgentRotationTest : LoopbackHarness() {
             val done = atOnce(d, "vulti_commit_rotation" to rot, "vulti_set_label" to id + ("label" to "commit $n"))
             done.any { it["isError"] != false } || now().password == before || now().label != "commit $n"
         }
-        assertEquals(0, old, "of 15 commits, those undone")
+        assertEquals(0, old, "of 9 commits, those undone")
 
         // A question on the screen holds up nobody else.
         moved(d, id["login_id"], "evil.example")
