@@ -18,7 +18,6 @@ typedef struct { uint64_t phys_footprint; int64_t ledger_tag_graphics_footprint;
 enum { TASK_VM_INFO = 22, TASK_VM_INFO_COUNT = 93, KERN_SUCCESS = 0 };
 mach_port_t mach_task_self(void);
 kern_return_t task_info(mach_port_t t, unsigned f, task_info_t i, mach_msg_type_number_t *n);
-double CACurrentMediaTime(void);
 
 #define DISPATCH_SOURCE_TYPE_TIMER 0
 #define NSEC_PER_MSEC 1000000ull
@@ -47,7 +46,6 @@ void dispatch_resume(dispatch_source_t s);
 @end
 @interface NSNumber (More)
 @property(readonly) double doubleValue;
-+ (NSNumber *)numberWithDouble:(double)d;
 + (NSNumber *)numberWithInt:(int)d;
 @end
 @interface NSProcessInfo (More)
@@ -69,7 +67,6 @@ enum { NSApplicationActivationPolicyRegular = 0, NSWindowStyleMaskTitled = 1, NS
 @interface NSWindow (More)
 - (instancetype)initWithContentRect:(NSRect)r styleMask:(NSUInteger)s backing:(NSUInteger)b defer:(BOOL)d;
 @property(getter=isReleasedWhenClosed) BOOL releasedWhenClosed;
-@property(readonly) CGFloat backingScaleFactor;
 - (void)makeKeyAndOrderFront:(nullable id)s;
 @end
 
@@ -164,10 +161,8 @@ CGSize CGSizeMake(CGFloat w, CGFloat h);
 @end
 id<MTLDevice> _Nullable MTLCreateSystemDefaultDevice(void) __attribute__((ns_returns_retained));
 @interface CAMetalLayer : CALayer
-+ (instancetype)layer;
 @property(nullable, strong) id<MTLDevice> device;
 @property NSUInteger pixelFormat;
-@property CGFloat contentsScale;
 @property CGSize drawableSize;
 - (nullable id<CAMetalDrawable>)nextDrawable;
 @end

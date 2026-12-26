@@ -4,6 +4,9 @@
 #pragma once
 #include <pthread.h>
 #include <math.h>
+#ifndef M_PI // strict C leaves it out, Apple's headers do not
+#define M_PI 3.14159265358979323846
+#endif
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -89,6 +92,7 @@ typedef struct { unsigned long state; id __unsafe_unretained _Nullable *_Nullabl
 @interface NSNumber : NSObject <NSCopying>
 + (NSNumber *)numberWithUnsignedInt:(unsigned)v;
 + (NSNumber *)numberWithBool:(BOOL)v;
++ (NSNumber *)numberWithDouble:(double)v;
 @property(readonly) unsigned unsignedIntValue;
 @end
 @interface NSMutableSet<T> : NSObject <NSFastEnumeration>
@@ -209,6 +213,42 @@ typedef enum : NSInteger { NSControlStateValueOff = 0, NSControlStateValueOn = 1
 @property BOOL masksToBounds;
 @property CGFloat cornerRadius;
 @end
+typedef struct CGPath *CGMutablePathRef; typedef const struct CGPath *CGPathRef;
+typedef struct CGColor *CGColorRef; typedef struct CGColorSpace *CGColorSpaceRef; typedef const struct __CFString *CFStringRef;
+extern const CFStringRef kCGColorSpaceLinearSRGB;
+CGMutablePathRef CGPathCreateMutable(void);
+void CGPathAddArc(CGMutablePathRef p, const void *_Nullable m, CGFloat x, CGFloat y, CGFloat r, CGFloat a, CGFloat b, bool clockwise);
+void CGPathRelease(CGPathRef _Nullable p);
+CGColorSpaceRef _Nullable CGColorSpaceCreateWithName(CFStringRef n);
+void CGColorSpaceRelease(CGColorSpaceRef _Nullable s);
+CGColorRef _Nullable CGColorCreate(CGColorSpaceRef _Nullable s, const CGFloat *c);
+void CGColorRelease(CGColorRef _Nullable c);
+double CACurrentMediaTime(void);
+@interface CAAnimation : NSObject
+@property double duration, beginTime;
+@property float repeatCount;
+@property(getter=isRemovedOnCompletion) BOOL removedOnCompletion;
+@end
+@interface CABasicAnimation : CAAnimation
++ (instancetype)animationWithKeyPath:(nullable NSString *)k;
+@property(nullable, strong) id fromValue, toValue;
+@end
+@interface CALayer ()
++ (instancetype)layer;
+@property NSRect frame;
+@property CGFloat contentsScale;
+- (BOOL)contentsAreFlipped;
+- (double)convertTime:(double)t fromLayer:(nullable CALayer *)l;
+- (void)addSublayer:(CALayer *)l;
+- (void)addAnimation:(CAAnimation *)a forKey:(nullable NSString *)k;
+@end
+extern NSString *const kCALineCapRound;
+@interface CAShapeLayer : CALayer
+@property(nullable) CGPathRef path;
+@property(nullable) CGColorRef fillColor, strokeColor;
+@property CGFloat lineWidth;
+@property(copy) NSString *lineCap;
+@end
 @interface CATransaction : NSObject
 + (void)begin;
 + (void)commit;
@@ -260,6 +300,7 @@ enum { NSAlignAllEdgesNearest = 0xF0000 };
 @property(readonly) NSPoint mouseLocationOutsideOfEventStream;
 - (BOOL)makeFirstResponder:(nullable NSResponder *)r;
 @property(readonly) NSRect frame;
+@property(readonly) CGFloat backingScaleFactor;
 - (NSRect)contentRectForFrameRect:(NSRect)r;
 - (BOOL)setFrameUsingName:(NSString *)n;
 - (BOOL)setFrameAutosaveName:(NSString *)n;
