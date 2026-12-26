@@ -122,9 +122,9 @@ targets:
         # apple), linked from its slice directly: as a framework dependency its
         # module.modulemap and VultiFFI's would both be copied to include/.
         # Not in the extensions, which build without it (canImport).
-        LIBRARY_SEARCH_PATHS: $(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64
-        SWIFT_INCLUDE_PATHS: $(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers
-        OTHER_LDFLAGS: $(inherited) -ltailcat_macos
+        LIBRARY_SEARCH_PATHS: $(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64 $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos
+        SWIFT_INCLUDE_PATHS: $(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos/Headers
+        OTHER_LDFLAGS: $(inherited) -ltailcat_macos -lvulti_net
         PRODUCT_NAME: Vulti Blood
         PRODUCT_MODULE_NAME: Vulti
         # The containing app needs the AutoFill entitlement too, or System
@@ -589,9 +589,9 @@ targets:
         PRODUCT_NAME: VultiHarness
         PRODUCT_BUNDLE_IDENTIFIER: org.vulti.harness
         # tailcat: as for the Mac app.
-        LIBRARY_SEARCH_PATHS: $(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64
-        SWIFT_INCLUDE_PATHS: $(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers
-        OTHER_LDFLAGS: $(inherited) -ltailcat_macos
+        LIBRARY_SEARCH_PATHS: $(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64 $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos
+        SWIFT_INCLUDE_PATHS: $(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos/Headers
+        OTHER_LDFLAGS: $(inherited) -ltailcat_macos -lvulti_net
         DEVELOPMENT_TEAM: ""   # signed to run locally, whatever Local.xcconfig says
         CODE_SIGN_STYLE: Automatic
 

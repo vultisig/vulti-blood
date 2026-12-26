@@ -2972,12 +2972,12 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64";
-				OTHER_LDFLAGS = "$(inherited) -ltailcat_macos";
+				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64 $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos";
+				OTHER_LDFLAGS = "$(inherited) -ltailcat_macos -lvulti_net";
 				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.harness;
 				PRODUCT_NAME = VultiHarness;
 				SDKROOT = macosx;
-				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers";
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos/Headers";
 			};
 			name = Release;
 		};
@@ -3106,13 +3106,13 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64";
-				OTHER_LDFLAGS = "$(inherited) -ltailcat_macos";
+				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64 $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos";
+				OTHER_LDFLAGS = "$(inherited) -ltailcat_macos -lvulti_net";
 				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood;
 				PRODUCT_MODULE_NAME = Vulti;
 				PRODUCT_NAME = "Vulti Blood";
 				SDKROOT = macosx;
-				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers";
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos/Headers";
 			};
 			name = Debug;
 		};
@@ -3155,13 +3155,13 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64";
-				OTHER_LDFLAGS = "$(inherited) -ltailcat_macos";
+				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64 $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos";
+				OTHER_LDFLAGS = "$(inherited) -ltailcat_macos -lvulti_net";
 				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood;
 				PRODUCT_MODULE_NAME = Vulti;
 				PRODUCT_NAME = "Vulti Blood";
 				SDKROOT = macosx;
-				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers";
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos/Headers";
 			};
 			name = Release;
 		};
@@ -3266,12 +3266,12 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64";
-				OTHER_LDFLAGS = "$(inherited) -ltailcat_macos";
+				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64 $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos";
+				OTHER_LDFLAGS = "$(inherited) -ltailcat_macos -lvulti_net";
 				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.harness;
 				PRODUCT_NAME = VultiHarness;
 				SDKROOT = macosx;
-				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers";
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos/Headers";
 			};
 			name = Debug;
 		};
