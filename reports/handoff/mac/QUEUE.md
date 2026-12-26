@@ -161,8 +161,8 @@ anywhere.
 18. **Toolkit, render: smooth frames** (decision 40: the Blood screens must
     be faster and smoother than the Swift, measured).
     `reports/handoff/mac/ui/render.md`, steps 1 to 4 and 6; blood
-    `vulti/ui-render` at `e6f49289` (it holds all of `vulti/ui-all`
-    `71c08a0f`; an earlier commit, if begun: finish the Swift numbers, then
+    `vulti/ui-render` at `23b2ee81` (`e6f49289` if begun; it holds all of `vulti/ui-all`
+    `99d90ee5`; an earlier commit, if begun: finish the Swift numbers, then
     move). Also type 300 letters as fast as the keyboard repeats into a
     plain and a secret field, paced and unpaced, and the same into the
     Swift's field: a frame per letter (about 2.5 s at 120 Hz) is the
