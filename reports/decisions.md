@@ -174,3 +174,13 @@ strength of this message.
     security findings, or any person goes into a public issue. A fault
     that upstream's security policy says to report privately is reported
     that way or held for the owner.
+
+24. **Owner, 2026-12-26**, on the two compiler items held because
+    upstream's SECURITY.md routes them privately (a wipe call deleted in
+    release builds; masks turned into branches): "I'm happy for you to post
+    them as public issues. But be vague about actual exploit paths." So
+    they go as public issues, worded as hardening gaps: what the compiler
+    does, a minimal reproducer of the behaviour, what is expected. No
+    exploit path, no attack recipe, no measurement of what could be
+    recovered, nothing about the app. The coordinator told the owner that
+    this departs from upstream's stated private channel.
