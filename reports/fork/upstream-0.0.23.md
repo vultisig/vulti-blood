@@ -10,7 +10,7 @@ Nothing was sent upstream. Scripts, raw output and corrections to them: `upstrea
 | 1. Get and build 0.0.23 | done |
 | 2. Gap list | done |
 | 3. Move the fork | pushed: `vulti/all-0.0.23` at 0236ff9a. Its own test files pass but for what plain 0.0.23 fails too. **The compiler's whole suite is running on it**, not finished |
-| 4. Ports | stock 0.0.23: 7 primitives on both back ends and 15 ports above them on the built-in one, 0 mismatches. The fork, those ports on clang, broken copies, speed, residue, constant time, arm64: **not run** |
+| 4. Ports | stock 0.0.23: 7 primitives on both back ends, 16 ports above them on the built-in one, 0 mismatches; the primitives' constant-time check, stack search and broken copies pass. Running: the fork, the 16 on clang, their broken copies. **Not run:** speed, arm64, the older helpers |
 | 5. Adopting upstream's own | done: `upstream-0.0.23/adopting.md`, and the Swift generator in `upstream-0.0.23/blood-swift.md` |
 
 ## Answer so far
@@ -126,7 +126,8 @@ Both back ends give the same counts; library sums are SHA-256, first 16 digits.
 | keys | 197,446,439 | 0 | 22 | `d6b9453659a8eb97` | `38aad56338e6b45d` |
 
 `keys` ran with `reports/crypto/linux-keys-harness.patch` on a scratch copy of its harness; without it the harness does not link on Linux.
-NIST ACVP: ML-KEM-768 167 of 167, ML-DSA-65 235 of 235 (210 do not apply, as before), built-in back end only. Broken copies were not run yet.
+NIST ACVP: ML-KEM-768 167 of 167, ML-DSA-65 235 of 235 (210 do not apply, as before), built-in back end only. Constant time, leftovers on the stack and the
+broken copies of the primitives: `upstream-0.0.23/constant-time.md`.
 
 The ports above them, built-in back end only so far (sources of main as of this morning, before today's added wipes):
 
@@ -147,5 +148,6 @@ The ports above them, built-in back end only so far (sources of main as of this 
 | actlog | 2,476,151 | 0 | 16 | `1b67e7867edaf55f` |
 | emergency | 7,987,129 | 0 | 9 | `725916cafad2d196` |
 | vault | 3,082,831 | 0 | 15 | `480bc88a8c356496` |
+| sync | 3,153,050 | 0 | 12 | `1a7edd716262e33b` |
 
-`sync` is running. The machine's disk filled twice, with this work's own caches: the runs it stopped are not counted above and were or are being repeated.
+The machine's disk filled twice, with this work's own caches: the runs it stopped are not counted above and were or are being repeated.
