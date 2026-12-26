@@ -13,7 +13,7 @@ fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
 layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host.Host {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
         match move job {
-            .Open { most, .. } => 10 + most
+            .Open { ask, most } => 10 + 2 * most + (if ask.kind == .Codes { 1 } else { 0 })
             .Save { name, bytes } => {
                 let b = move bytes
                 defer b.zeroize()
@@ -25,7 +25,7 @@ layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host
     fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> {
         if ticket == 2 { return .Some(.Saved { path: "" }) }
         if ticket == 3 { return .Some(.Cancelled) }
-        match move provide { app.filer.Drawer(files) } { app.device.Panels.choose("file", ticket - 10) } {
+        match move provide { app.filer.Drawer(files) } { app.device.Panels.choose(if ticket % 2 == 1 { "codes" } else { "file" }, (ticket - 10) / 2) } {
             .File { file } => { let f = move file; .Some(.File { path: "/made/up/${f.name}", bytes: move f.bytes }) }
             .Cancelled => .Some(.Cancelled)
             .TooLarge => .Some(.TooLarge { path: "" })
@@ -201,10 +201,28 @@ test "files: an edit changes the label and the notes alone; a delete asks by its
         w.settle()
         let e = of(w.s, "Number one") ?? { assert false; return }
         assert w.s.sheet == .None && e.id == was.id && e.notes == "two\nlines" && e.created_at == was.created_at && of(w.s, "one").is_none()
-        let (f, g) = (was.file ?? { assert false; return }, e.file ?? { assert false; return })
+        let (f, g) = (was.file.clone() ?? { assert false; return }, e.file.clone() ?? { assert false; return })
         assert f.blob == g.blob && f.key == g.key && f.name == g.name && f.size == g.size && f.mime == g.mime && f.folder == g.folder
         assert app.device.Disk.read("blobs/${g.blob}").is_some()
-        assert w.press("Delete") == ""
+        // A label of two lines, which another device may write, and long notes: saved untouched, both are as they were.
+        let odd = e.clone()
+        let h = g.clone()
+        h.label = "Two\nlines"
+        odd.file = .Some(move h)
+        odd.notes = std.text.repeat("tab\tline\r\n", 300)
+        w.s.open.save(odd, T0 + 200)?
+        w.s.fill()
+        w.settle()
+        assert w.press("Edit") == "" && w.press("Save") == ""
+        w.settle()
+        let same = of(w.s, "Two\nlines") ?? { assert false; return }
+        assert same.notes == odd.notes && w.press("Edit") == ""
+        app.screens_tests.write(mut w, "Label", "Number one")
+        assert w.press("Save") == ""
+        w.settle()
+        assert of(w.s, "Number one").is_some()
+        // Not pressed: under so many notes the button is out of view.
+        w.send(.AskDelete)
         assert has(seen(mut w), "AXHeading Delete Number one?") && seen(mut w).contains("Deletes it from all your devices")
         w.send(.Delete)
         w.settle()

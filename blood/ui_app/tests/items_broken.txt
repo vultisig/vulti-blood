@@ -45,3 +45,12 @@ files: a reader is told the text~app/screens/files.blood~/app.look.say(mut v, "t
 files: pressed twice, saved twice~app/work_items.blood~s/.File { .. } => !s.items.busy \&\& /.File { .. } => /~files: Cancel or Lock
 files: the site is not opened~app/groups/items.blood~s/if !app.host.Host.now(.Site { url }).yes() { fail app.failed() }/let _ = url/~Change password on site opens
 files: a refused Save stays busy~app/screens/files.blood~/^fn file_out/,/^}/s/    s.items.busy = false//~files: Export writes
+files: a stored label is made one line~app/screens/files.blood~s/ \&\& s.items.name.value != as_filled.value//~files: an edit changes the label
+codes: a secret goes to a reader~app/screens/import_codes.blood~s/app.look.fit(mut v, t.account, body, (wide - 40.0) \* 0.5)/t.secret/~import codes: from the menu
+codes: the choice is not heard~app/screens/import_codes.blood~s/.Choose { .. } => s.chosen(i) ?? ""/.Choose { .. } => ""/~import codes: from the menu
+codes: two on one login~app/screens/import_codes.blood~s/if e.id == to { twice = true }/if e.id == "x" { twice = true }/~import codes: one nobody placed
+codes: any login may be chosen~app/screens/import_codes.blood~/ids.contains(id) { return }/d~import codes: one nobody placed
+codes: a late answer is taken~app/screens/import_codes.blood~s/if turn != s.items.codes.turn || /if /~import codes: Cancel and Lock
+codes: a refusal stays busy~app/screens/import_codes.blood~/^fn codes_read/,/^}/s/    s.items.codes.busy = false//~import codes: a file that is none
+codes: Cancel keeps the codes~app/groups/items.blood~s/    s.items.codes.wipe()$//~import codes: Cancel and Lock
+codes: a code there already is added again~app/screens/import_codes.blood~s/            .There => continue/            .There => ""/~import codes: from the menu

@@ -26,6 +26,8 @@ namespace app.items
     Move { id: str }
     /// A file that was picked (""), or the label and notes of one (`FileForm`).
     File { id: str }
+    /// Codes from an authenticator app's export (`CodeImportSheet`).
+    ImportCodes
     /// A network's join code (`WifiQRSheet`).
     WifiCode { id: str }
 }
@@ -60,6 +62,10 @@ pub enum Msg {
     EditFile
     OpenFile
     Export
+    // Codes from a file.
+    PickCodes
+    OpenPlace { at: u64 }
+    PlaceCode { at: u64, id: str }
 }
 
 /// Work beside the window, with copies alone. SECRET.
@@ -70,6 +76,9 @@ pub enum Job {
     SealFile { data: Vec<u8>, name: str, label: str, notes: str, folder: str }
     PeekFile { file: vault.entry.FileRef }
     ExportFile { file: vault.entry.FileRef }
+    /// `there`: the vault's entries, framed.
+    ReadCodes { turn: u64, data: Vec<u8>, there: std.bytes.Bytes }
+    PlaceCodes { turn: u64, codes: Vec<vault.entry.Totp>, there: std.bytes.Bytes }
 }
 /// SECRET, but for the report.
 pub enum Answer {
@@ -81,6 +90,8 @@ pub enum Answer {
     /// A file opened, to be saved where the person says.
     FileOut { name: str, data: Vec<u8> }
     NotOut { fault: app.call.Fault }
+    CodesRead { turn: u64, codes: Vec<vault.entry.Totp>, skipped: Vec<app.Skipped>, plan: Vec<app.Place>, fault: Option<app.call.Fault> }
+    CodesPlaced { turn: u64, plan: Vec<app.Place>, fault: Option<app.call.Fault> }
 }
 
 /// A screen in place of the home or the list: the group has none.
@@ -133,8 +144,7 @@ pub struct State {
     covered: Vec<u64> = []
     /// The toolkit's blocks of the fields that do without: of several lines.
     lent: Vec<(u64, ui.SecretText)> = []
-    /// Fields whose stored value is not in the form whole: a save leaves them as stored.
-    unread: Vec<u64> = []
+    codes: app.CodesIn = app.CodesIn {}
     /// The date field that is open.
     date: Option<u64> = .None
     /// The file that was picked, until it is saved. SECRET.
@@ -190,6 +200,9 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         // STAND-IN: Quick Look is the shell's (show.blood), which is not joined yet; until then this says what is so.
         .OpenFile => if s.file_page().is_some() { s.items.no_preview = true },
         .Export => app.export_file(mut s),
+        .PickCodes => app.pick_codes(mut s),
+        .OpenPlace { at } => s.items.codes.open = if s.items.codes.open == .Some(at) { .None } else { .Some(at) },
+        .PlaceCode { at, id } => app.choose_place(mut s, at, id),
         .ToEdit { at } => s.items.covered.retain { x => x != at },
     }
 }
@@ -250,6 +263,21 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
             let d = try { app.blobs.open(f)? } catch { e => return .NotOut { fault: e } }
             .FileOut { name: app.b.safe_name(f.name), data: move d }
         }
+        .ReadCodes { turn, data, there } => {
+            let (d, t) = (move data, move there)
+            defer d.zeroize()
+            defer t.zeroize()
+            let (codes, skipped) = try { app.read_codes(d)? } catch { e => return .CodesRead { turn, codes: [], skipped: [], plan: [], fault: .Some(e) } }
+            let plan = try { app.plan_codes(t, codes)? } catch { e => { app.wipe_codes(mut codes); return .CodesRead { turn, codes: [], skipped: [], plan: [], fault: .Some(e) } } }
+            .CodesRead { turn, codes: move codes, skipped: move skipped, plan: move plan, fault: .None }
+        }
+        .PlaceCodes { turn, codes, there } => {
+            let (c, t) = (move codes, move there)
+            defer app.wipe_codes(mut c)
+            defer t.zeroize()
+            let plan = try { app.plan_codes(t, c)? } catch { e => return .CodesPlaced { turn, plan: [], fault: .Some(e) } }
+            .CodesPlaced { turn, plan: move plan, fault: .None }
+        }
     }
 }
 
@@ -271,6 +299,8 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
             app.save_out(mut s, move name, move data)
         }
         .NotOut { fault } => { s.items.busy = false; fail fault }
+        .CodesRead { turn, codes, skipped, plan, fault } => app.codes_read(mut s, turn, move codes, move skipped, move plan, fault)?,
+        .CodesPlaced { turn, plan, fault } => app.save_codes(mut s, turn, move plan, fault)?,
     }
     app.ask_report(mut s)
 }
@@ -278,7 +308,8 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
 /// The answer of one nobody waits for any more: secrets wiped, the core's objects ended.
 pub fn drop_answer(move a: Answer) {
     match move a {
-        .Report { .. } | .NotOut { .. } => (),
+        .Report { .. } | .NotOut { .. } | .CodesPlaced { .. } => (),
+        .CodesRead { codes, .. } => { let c = move codes; app.wipe_codes(mut c) }
         .FileSealed { data, file, notes } => { let (d, f, n) = (move data, move file, move notes); d.zeroize(); std.text.zeroize(mut f.key); std.text.zeroize(mut n) }
         .FileNot { data, .. } => { let d = move data; d.zeroize() }
         .Peek { text, .. } => { let t = move text; std.text.zeroize(mut t) }
@@ -299,7 +330,7 @@ pub fn close_form(mut s: app.App) {
     s.items.taken = false
     s.items.kind_type = ""
     s.items.covered = []
-    s.items.unread = []
+    s.items.codes.wipe()
     app.return_blocks(mut s)
     s.items.date = .None
     s.items.draft.zeroize()
@@ -312,6 +343,7 @@ pub fn close_form(mut s: app.App) {
 pub fn close(mut s: app.App) {
     std.text.zeroize(mut s.items.name.value)
     s.items.draft.zeroize()
+    s.items.codes.wipe()
     app.leave_file(mut s)
     s.items = State {}
 }
@@ -333,6 +365,7 @@ pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink
         .AskPasskey { id } => app.draw_ask_passkey(s, mut v, id, c)
         .Move { id } => app.draw_move_to(s, mut v, id, c)
         .File { id } => app.draw_file_form(s, mut v, id, c)
+        .ImportCodes => app.draw_import_codes(s, mut v, c)
         .WifiCode { id } => app.draw_wifi_code(s, mut v, id, c)
     }
 }
@@ -346,9 +379,11 @@ pub enum Wanted {
     File
     /// Export's panel.
     Saved
+    /// An export of codes.
+    Codes
 }
 
 /// The answer to it. Its bytes are this function's to wipe.
 pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    match w { .Nothing => app.host.wipe(move a), .File => app.file_picked(mut s, move a)?, .Saved => app.file_out(mut s, move a)? }
+    match w { .Nothing => app.host.wipe(move a), .File => app.file_picked(mut s, move a)?, .Saved => app.file_out(mut s, move a)?, .Codes => app.codes_picked(mut s, move a)? }
 }

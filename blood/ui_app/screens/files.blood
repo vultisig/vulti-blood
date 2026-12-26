@@ -118,7 +118,7 @@ fn edit_file(mut s: App) {
     let .Some(f) = e.file else { return }
     s.close_form()
     s.items.name.set(f.label)
-    s.typed[NOTES].set(e.notes)
+    let _ = s.typed[NOTES].set(e.notes)
     s.sheet = .Items { sheet: .File { id: e.id.clone() } }
 }
 
@@ -139,7 +139,10 @@ fn file_edited(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fai
     let .Some(f) = std.mem.replace(mut e.file, .None) else { return }
     let g = f
     let label = s.items.name.value.trim()
-    if !label.is_empty() { g.label = label.clone() }
+    // The field makes one line of a stored label: one that was not touched stays as it is stored.
+    let as_filled = ui.TextField {}
+    as_filled.set(g.label)
+    if !label.is_empty() && s.items.name.value != as_filled.value { g.label = label.clone() }
     e.file = .Some(g)
     std.text.zeroize(mut e.notes)
     e.notes = s.typed[NOTES].text()

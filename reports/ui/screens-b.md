@@ -8,31 +8,30 @@
 | Section | Rows | Built | In part | Not begun |
 |---|---|---|---|---|
 | Passwords and generator | 72-74 | 2 | 1 | 0 |
-| One-time codes | 75-85 | 3 | 1 | 7 |
+| One-time codes | 75-85 | 4 | 1 | 6 |
 | Passkeys | 86-88 | 1 | 0 | 2, another program (the AutoFill extension) |
 | Cards, IDs, Wi-Fi, secrets | 89-98 | 4 | 3 | 3 |
 | Files, pictures, notes | 99-111 | 3 | 2 | 8 |
 | Folders | 112-114 | 2 | 1 | 0 |
 | Health report | 208-211 | 3 | 0 | 1 |
 | Activity | 212 | 0 | 1 | 0 |
-| **All** | **48** | **18** | **9** | **21** |
+| **All** | **48** | **19** | **9** | **20** |
 
 "Built": it works in the tests below. It does not say that it looks as the Swift does; see "Looks".
-8 of the 18 were built by the first screens session (72, 73, 75, 77, 78, 89, 97 and 208). Rows 89, 97 and 208 are made anew here. So are 95 and 96, which are in part: Copy of a key, below.
+8 of the 19 were built by the first screens session (72, 73, 75, 77, 78, 89, 97 and 208). Rows 89, 97 and 208 are made anew here. So are 95 and 96, which are in part: Copy of a key, below.
 
 ## What was run
 
 | | |
 |---|---|
-| Our tests | 36 of 36: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 14, `tests/files_tests.blood` 11 |
-| All fast tests of the app | 114 of 114, on the toolkit at `8a542c6b` (the pin of `workspace.sh`) |
-| Broken copies, `tests/items_broken.sh` | 47 of 47 caught: 18 of the files, and the 29 before them, which ran just before the files were added |
+| Our tests | 41 of 41: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 14, `tests/files_tests.blood` 11, `tests/import_codes_tests.blood` 5 |
+| All fast tests of the app | 132 of 132, on the toolkit at `8a542c6b` (the pin of `workspace.sh`) |
+| Broken copies, `tests/items_broken.sh` | 47 of 47 caught before the codes and the newest change of main; a rerun of all is under way |
 | `words.py` | none of ours is in no table |
 
 Three broken copies of the items were missed at first; the tests now look for what they break.
 `walk.sh`: 487 good, 3 not (New Note, Activity in Settings, and one that was known). `pair.sh`: 185 good, 0 not.
 The two tests with the tag `slow` pass, but the picture key's takes longer than its limit of 90 seconds here.
-They were not run again after the files were added.
 
 ## Cards, IDs, Wi-Fi and secrets (89-98), ItemViews.swift
 
@@ -55,6 +54,12 @@ They were not run again after the files were added.
 - **Three things differ from the version before:** a stored private key is hidden in the form until asked for (it was shown at once); a date that is no day cannot be saved, unless it was stored so; a name that an older version gave a card goes at the next save, as in the Swift.
 - One small difference from the Swift: it hides a new key as soon as the first letter is typed. Here only a key that was there when the form opened is hidden.
 - "Show in decoy", "Shared" and the last use are not on the page yet: groups C and D have those models.
+
+## Codes from a file (85), ImportViews.swift 111-256
+
+- Built, on a stand-in for the panel: an Aegis or 2FAS export or a text file of otpauth:// links is read and placed beside the window; a code that fits several logins is asked; all are saved at once.
+- At Import the codes are placed anew, as the vault may have changed. Two codes put on one login by hand: the second makes a new login (the Swift saves the second over the first).
+- STAND-INS: the logins to choose from open under the row (a pop-up menu in the Swift), and "Scan codes" is not there until the camera is (84). The sheet draws 300 codes at most and imports all.
 
 ## Files (99-103), FileViews.swift and BlobStore.swift
 
