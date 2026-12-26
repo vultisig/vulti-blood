@@ -196,11 +196,14 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         v.rect("away", ui.Box.fill())
         v.on_click(.MenuClosed)
         v.decorative()
-        v.col("place", ui.Box { h: .Fill, align: .End, pad: ui.Insets { left: 0.0, top: 48.0, right: 16.0, bottom: 0.0 } }) { mut v =>
+        // STAND-IN: the system's own menu opens at the button. On the locked home that is the + under Get.
+        let home = !s.open.there() && s.menu == MENU_ADD
+        v.col("place", ui.Box { h: .Fill, align: if home { ui.Align.Center } else { ui.Align.End }, justify: if home { ui.Justify.Center } else { ui.Justify.Start }, pad: if home { ui.Insets.all(16.0) } else { ui.Insets { left: 0.0, top: 48.0, right: 16.0, bottom: 0.0 } } }) { mut v =>
             let st = v.style(ui.Style { overlay: true, bg: .Some(c.card), radius: 10.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(6.0) })
             v.col("items", ui.Box { style: st, w: .Fixed { pt: 240.0 } }) { mut v =>
                 v.key(.Escape, ui.Mods {}, .MenuClosed)
-                if s.menu == MENU_ADD && s.items.files { files_menu(s, mut v, c) }
+                if s.menu == MENU_ADD && !s.open.there() { locked_menu(s, mut v, c) }
+                else if s.menu == MENU_ADD && s.items.files { files_menu(s, mut v, c) }
                 else if s.menu == MENU_ADD {
                     menu_item(mut v, "login", s.t("Login"), false, c, .Add)
                     for k in item.KINDS {

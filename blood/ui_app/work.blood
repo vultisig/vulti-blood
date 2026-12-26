@@ -12,6 +12,7 @@ fn App.said(s: App, e: app.call.Fault) -> str {
         "wrong passphrase" => return s.t("Wrong passphrase")
         "no key in this picture" => return s.t("This picture doesn't open a vault")
         "this picture can't hold a key" => return s.t("This picture can't hold the key. Try another, or pick one below")
+        "Not a site" => return s.t("Not a site")
         "unknown device" => return s.t("Not one of your devices")
         "Connection closed" => return s.t("Connection lost")
         _ => ()
@@ -67,7 +68,8 @@ fn App.trouble(mut s: App, e: app.call.Fault) {
     if s.flow.on() && s.flow.turn != .Linked { s.leave() }
     // On the check the screen says why and stays; elsewhere the run ends.
     if s.screen is .CheckKey { .. } { s.check_error = why; s.screen = .CheckKey { code: false } }
-    else if s.open.there() { s.error = why }
+    // The locked home stays, and the form over it with what was typed.
+    else if s.open.there() || s.at_locked_home() { s.error = why }
     else { s.fail(why) }
 }
 
@@ -349,6 +351,7 @@ fn opened(mut s: App, move o: app.session.Open, share: u64) {
 /// What `EntryForm.save` makes of the fields.
 fn save_login(mut s: App) needs { app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let .Login { id } = s.sheet else { return }
+    if !s.open.there() { keep_login(mut s)?; return }
     let site = s.fields[SITE].value.clone()
     let user = s.fields[USER].value.clone()
     let password = s.typed[PASSWORD].text()

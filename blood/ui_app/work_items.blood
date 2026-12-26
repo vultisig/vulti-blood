@@ -87,6 +87,8 @@ fn blank(s: App, at: u64) -> bool {
 /// fields this version does not know.
 fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let .Item { id, kind } = s.sheet else { return }
+    // Save pressed twice in one turn.
+    if s.items.busy || s.keeping() { return }
     let kinds = item.KINDS
     let .Some(k) = item.kind(kinds, kind) else { return }
     // New photos are sealed first, beside the window; `photos_sealed` comes back here with them.
@@ -120,6 +122,7 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
     e.item = .Some(it)
     std.text.zeroize(mut e.notes)
     e.notes = s.typed[NOTES].text()
+    if !s.open.there() { s.keep_locked(e.clone(), std.mem.replace(mut s.items.sealed, [])); return }
     let went: Result<(), app.call.Fault> = if s.items.sealed.is_empty() && s.items.photos_gone.is_empty() { try s.open.save(e, s.now) } else { try save_with_photos(mut s, e.clone()) }
     if went is .Err(f) { now_an_edit(mut s, e.id); fail f }
     s.open.note_used(e.id, s.now)
@@ -352,7 +355,7 @@ fn folds(index: u64) -> Vec<(u64, u64)> fails { app.call.Fault } {
 
 /// Whether the sheet's button may be pressed.
 fn App.items_ready(s: App) -> bool {
-    if s.sheet is .Items { sheet } { return match sheet { .NewFolder { .. } => !s.items.name.value.trim().is_empty(), .Rename { .. } => !s.items.name.value.trim().is_empty(), .Move { .. } => false, .WifiCode { .. } => false, .ImportCodes => !s.items.codes.busy && s.items.codes.done.is_none() && !s.items.codes.codes.is_empty(), .File { .. } => !s.items.busy && !s.items.name.value.trim().is_empty(), _ => true } }
+    if s.sheet is .Items { sheet } { return match sheet { .NewFolder { .. } => !s.items.name.value.trim().is_empty(), .Rename { .. } => !s.items.name.value.trim().is_empty(), .Move { .. } => false, .WifiCode { .. } => false, .ImportCodes => !s.items.codes.busy && s.items.codes.done.is_none() && !s.items.codes.codes.is_empty(), .File { .. } => !s.items.busy && !s.keeping() && !s.items.name.value.trim().is_empty(), _ => true } }
     false
 }
 

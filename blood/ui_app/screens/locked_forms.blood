@@ -1,0 +1,143 @@
+// The forms on the locked home: + with its kinds, Add under "None found", and Edit on a login that Get found
+// (RootView.swift 744 to 1110, `EntryForm.locked` and `ItemForm.locked`, AppModel.swift 2332 to 2370, 2866 to 2885,
+// 3042 to 3075). What is saved waits for the next unlock (core/locked.blood). The forms are the open vault's, less what
+// needs it: no label, no Quick access, no code, no alternate sites; an Edit stays on its site.
+//
+// Not here: "Save to", the logins that somebody shared (`Membership`), with the rest of that.
+namespace app
+
+/// At rest, or with a form over it: the home whose vault is locked.
+fn App.at_locked_home(s: App) -> bool { !s.open.there() && s.screen == .Locked && s.has_main }
+
+/// A form is over the locked home. What it saves waits in the inbox.
+pub fn App.form_locked(s: App) -> bool { s.at_locked_home() && ((s.sheet is .Login { .. }) || (s.sheet is .Item { .. }) || s.sheet == (Sheet.Items { sheet: .File { id: "" } })) }
+
+/// `lockedEdit`
+fn App.edits_found(s: App) -> bool { s.was.is_some() && !s.open.there() }
+
+fn App.keeping(s: App) -> bool { s.is_running("keep") }
+
+/// + and "None found": a login's form, there with the site that was asked for.
+fn add_locked(mut s: App) {
+    if !s.at_locked_home() || s.sheet != .None { return }
+    let none = if s.got is .Some(all) { all.is_empty() } else { false }
+    s.close_form()
+    s.error = ""
+    if none { s.fields[SITE].set(if app.quick.bare(s.asked) { "${app.quick.cleaned(s.asked)}.com" } else { s.asked.clone() }) }
+    s.sheet = .Login { id: "" }
+}
+
+fn add_item_locked(mut s: App, kind: str) {
+    if !s.at_locked_home() || s.sheet != .None { return }
+    s.close_form()
+    s.error = ""
+    s.sheet = .Item { id: "", kind: kind.clone() }
+    s.item_begins()
+}
+
+/// Whether the card of what was found has an Edit: a login with more than its code.
+fn can_edit(f: app.quick.Found) -> bool { f.kind.is_empty() && f.file.is_none() && !(f.username.is_empty() && f.password.is_empty()) }
+
+fn edit_found(mut s: App) {
+    if !s.at_locked_home() || s.sheet != .None { return }
+    let .Some(n) = s.found() else { return }
+    let .Some(all) = s.got else { return }
+    if !can_edit(all[n]) { return }
+    let f = all[n].clone()
+    s.close_form()
+    s.error = ""
+    s.fields[SITE].set(f.site)
+    s.fields[USER].set(f.username)
+    let _ = s.typed[PASSWORD].set(f.password)
+    let _ = s.typed[NOTES].set(f.notes)
+    s.was = .Some(move f)
+    s.sheet = .Login { id: "" }
+}
+
+/// What an Edit changes, by the names the vault knows (`changes`): none, and there is nothing to save.
+fn App.edits(s: App) -> Vec<str> {
+    let out: Vec<str> = []
+    let .Some(f) = s.was else { return out }
+    if !same_text(s, PASSWORD, f.password) { out.push("password") }
+    if !s.untouched(USER, f.username) { out.push("username") }
+    if !same_text(s, NOTES, f.notes) { out.push("notes") }
+    out
+}
+
+fn same_text(s: App, at: u64, was: str) -> bool {
+    let t = s.typed[at].text()
+    defer std.text.zeroize(mut t)
+    t == was
+}
+
+/// `EntryForm.canSave` of a locked form: a site and a password.
+fn App.locked_can_save(s: App) -> bool {
+    if s.keeping() || s.typed[PASSWORD].is_empty() { return false }
+    if s.edits_found() { !s.edits().is_empty() } else { !s.fields[SITE].value.trim().is_empty() }
+}
+
+/// The login's form, Save.
+fn keep_login(mut s: App) needs { std.sys.Random } fails { app.call.Fault } {
+    // Save pressed twice in one turn.
+    if s.keeping() { return }
+    let password = s.typed[PASSWORD].text()
+    defer std.text.zeroize(mut password)
+    let notes = s.typed[NOTES].text()
+    defer std.text.zeroize(mut notes)
+    let edit = s.edits_found()
+    let site = s.fields[SITE].value.clone()
+    let user = s.fields[USER].value.clone()
+    let code = std.bytes.Bytes.with_capacity(512)
+    defer code.zeroize()
+    if s.was is .Some(f) && edit {
+        site = f.site.clone()
+        if s.untouched(USER, f.username) { user = f.username.clone() }
+        mac.wire.put_flag(mut code, f.totp.is_some())
+        if f.totp is .Some(t) { mac.wire.put_totp(mut code, t) }
+    } else { mac.wire.put_flag(mut code, false) }
+    let r = app.call.answer(4096 + 2 * (password.len() + notes.len()), |mut out| mac.imports.vb_mac_new_login(site, user, password, notes, 1, code, if edit { "" } else { site }, s.now, mut out))?
+    defer r.zeroize()
+    let i = mac.wire.In.new(r)
+    let e = i.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "entry" } }
+    if s.was is .Some(f) && edit {
+        // It names the login it changes, by its username before; and only what it changes is taken, when it is approved.
+        e.edit_of = .Some(f.username.clone())
+        e.changes = s.edits()
+        e.keeps_password = !e.changes.contains("password")
+    }
+    s.keep_locked(move e, [])
+}
+
+/// Beside the window: the person is asked there. The form stays until it is saved.
+fn App.keep_locked(mut s: App, move e: vault.entry.Entry, move photos: Vec<vault.entry.FileRef>) {
+    let x = move e
+    s.error = ""
+    let why = app.locked.reason(x, s.words)
+    let edit = x.edit_of.is_some()
+    // `.App`: it is saved whatever is on the screen by then, and what waits is counted again.
+    let _ = s.start(.App, .Keep { turn: s.items.scan_turn, edit, save: app.locked.Save { e: move x, photos: move photos, reason: why, now: s.now } })
+}
+
+/// It waits in the inbox, or the person said no: the form is as it was.
+fn kept_locked(mut s: App, turn: u64, edit: bool, yes: bool) {
+    if !yes { return }
+    if s.open.there() { return }
+    s.notice = s.t(if edit { "Saved. Approve it at next unlock." } else { "Saved. Joins the vault at next unlock." })
+    if turn != s.items.scan_turn { return }
+    s.close_form()
+    // What was found is out of date.
+    if edit { s.drop_found(); s.fields[GET] = ui.TextField {} }
+}
+
+/// The + under Get, and its menu's kinds: the likeliest first (RootView.swift 801 to 820).
+fn locked_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    menu_item(mut v, "login", s.t("Login"), false, c, .Add)
+    for k in [item.NOTE, item.CARD] { kind_item(s, mut v, k, c) }
+    menu_item(mut v, "file", s.t("File"), false, c, .Items { msg: .PickFile })
+    for k in item.KINDS { if k.group == k.kind && k.kind != item.NOTE && k.kind != item.CARD { kind_item(s, mut v, k.kind, c) } }
+}
+
+fn kind_item(s: App, mut v: ui.View<Msg>, kind: str, c: app.look.Ink) {
+    let kinds = item.KINDS
+    if item.kind(kinds, kind) is .Some(k) { menu_item(mut v, kind, s.t(k.name), false, c, .AddItem { kind: kind.clone() }) }
+}

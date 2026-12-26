@@ -1,0 +1,102 @@
+// What is saved while the vault is locked: a login, an item with its photos, a file (`QuickTier.lockedAdd`,
+// `lockedAddItem`, `lockedAddFile`, QuickTier.swift 507 to 697). One user check, then it waits sealed in the inbox
+// (core/inbox.blood) for the next unlock. A login also goes into the quick store, where Get finds it at once.
+namespace app.locked
+
+/// SECRET: `wipe` it. A file's entry, and each of `photos`, names a blob that is in the store already.
+pub struct Save { e: vault.entry.Entry, photos: Vec<vault.entry.FileRef> = [], reason: str, now: u64 }
+
+pub fn Save.wipe(mut w: Save) {
+    w.e.wipe()
+    for f in mut w.photos { std.text.zeroize(mut f.key) }
+}
+
+/// The reason the person is asked with: "Add name.example", as the Swift says it for a change too.
+pub fn reason(e: vault.entry.Entry, words: app.words.Words) -> str {
+    let name = if e.file is .Some(f) { f.name.clone() } else if e.item is .Some(it) { app.inbox.title_of(it) } else { app.browse.site(e.host) ?? e.host.clone() }
+    words.with("Add {0}", [name])
+}
+
+/// On a job's thread. False: the person said no. Then, and when it fails, nothing of it is kept, nor its blobs.
+pub fn keep(mut w: Save) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let queued = false
+    let r: Result<bool, app.call.Fault> = try kept(mut w, mut queued)
+    // What an entry in the inbox names stays: the next unlock wants it.
+    let yes = match r { .Ok(y) => y, .Err(_) => false }
+    if !queued && !yes {
+        if w.e.file is .Some(f) { app.blobs.remove(f.blob) }
+        for f in w.photos { app.blobs.remove(f.blob) }
+    }
+    r?
+}
+
+fn kept(mut w: Save, mut queued: bool) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let login = w.e.item.is_none() && w.e.file.is_none()
+    let host = if login { app.browse.site(w.e.host) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "Not a site" } } } else { "" }
+    if !app.device.Keys.person(w.reason) { return false }
+    // The key's part before anything is written: refused, nothing is. A store that cannot be read or grown holds no save up.
+    let store: Option<Vec<u8>> = if login { try { .Some(with_login(host, w.e)?) } catch { e => { if e.tag == 7 { fail e }; .None } } } else { .None }
+    let to = app.device.Keys.public()
+    if !w.photos.is_empty() { photos_first(mut w, to, mut queued)? }
+    let _ = app.inbox.add(w.e, to, w.now)?
+    queued = true
+    if store is .Some(b) { let _ = app.device.Disk.write(app.quick.STORE, b) }
+    // A file's is not recorded (QuickTier.swift:600).
+    if w.e.file.is_none() {
+        let site = if w.e.item is .Some(it) { app.inbox.title_of(it) } else { host }
+        let _ = app.lockbox.record(if w.e.edit_of.is_some() { "edit" } else { "add" }, site, "", [], w.now)
+    }
+    true
+}
+
+/// Each photo as a file in "Scans", and the item lists them by the ids they will have in the vault.
+fn photos_first(mut w: Save, to: [u8], mut queued: bool) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let .Some(it) = w.e.item else { return }
+    let b = std.bytes.Bytes.with_capacity(mac.wire.room_of_item(it))
+    defer b.zeroize()
+    mac.wire.put_item(mut b, it)
+    let label = std.text.from_utf8_slice(app.call.plain(1024, |mut out| mac.items.vb_mac_item_photo_label(b, mut out))?) ?? ""
+    let ids: Vec<str> = []
+    for f in w.photos {
+        let g = f.clone()
+        g.label = label.clone()
+        g.folder = "Scans"
+        let p = vault.entry.Entry { id: app.fill.new_id()?, created_at: w.now, updated_at: w.now, file: .Some(move g) }
+        defer p.wipe()
+        ids.push(app.inbox.add(p, to, w.now)?)
+        queued = true
+    }
+    let list = std.bytes.Bytes.new()
+    mac.wire.put_texts(mut list, ids)
+    let r = app.call.answer(4096 + 2 * b.len(), |mut out| mac.items.vb_mac_item_with_photos(b, list, mut out))?
+    defer r.zeroize()
+    let i = mac.wire.In.new(r)
+    w.e.item = .Some(i.item() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "item" } })
+}
+
+/// The quick store with this login in it, or in the place of the one it changes (`upsert`, `upsertEdit`): not written yet.
+fn with_login(host: str, e: vault.entry.Entry) -> Vec<u8> needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let room = 256 + e.username.len() + e.password.len() + e.notes.len()
+    if e.totp is .Some(t) { room += t.secret.len() + t.issuer.len() + t.account.len() }
+    let c = std.bytes.Bytes.with_capacity(room)
+    defer c.zeroize()
+    mac.wire.put_text(mut c, e.username)
+    mac.wire.put_text(mut c, e.password)
+    mac.wire.put_flag(mut c, e.totp.is_some())
+    if e.totp is .Some(t) { mac.wire.put_totp(mut c, t) }
+    mac.wire.put_text(mut c, e.notes)
+    // No passkey, not of Recent, and no home of its own.
+    mac.wire.put_flag(mut c, false)
+    mac.wire.put_flag(mut c, false)
+    mac.wire.put_text(mut c, "")
+    let s = app.fill.store()?
+    defer app.call.end(s)
+    let w = if e.edit_of is .Some(was) { app.call.made(|mut out| mac.quick.vb_mac_quick_store_upsert_edit_begin(s, host, was, c, mut out))? }
+        else { app.call.made(|mut out| mac.quick.vb_mac_quick_store_upsert_begin(s, host, c, mut out))? }
+    defer app.call.end(w)
+    let p = app.call.checked(1024, |mut out| mac.quick.vb_mac_quick_save_points(w, mut out))?
+    let a = app.quick.answers(p.view_of()[1..])?
+    defer a.zeroize()
+    let _ = app.call.checked(256, |mut out| mac.quick.vb_mac_quick_save_finish(w, a, mut out))?
+    app.call.bytes(65536, |mut out| mac.quick.vb_mac_quick_store_to_bytes(s, mut out))?
+}

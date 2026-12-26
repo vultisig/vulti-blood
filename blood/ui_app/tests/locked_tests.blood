@@ -1,0 +1,231 @@
+/// What is saved on the locked home (screens/locked_forms.blood, core/locked.blood): each kind by its form, one user
+/// check each, in the inbox until the next unlock; and what is refused leaves the form as it was, and nothing behind.
+namespace app.locked_tests
+
+const T0: u64 = 1766700000
+const PASS: str = "Test-1!amber lamp"
+const SAVED: str = "AXStaticText Saved. Joins the vault at next unlock."
+
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn fits(mut w: app.walk.Walk) -> bool needs { std.sys.Stdio } { let t = app.layout.everywhere(mut w); if !t.is_empty() { std.sys.Stdio.eprintln(t) }; t.is_empty() }
+fn waits() -> u64 needs { app.device.Disk } { app.inbox.waiting() }
+fn yes(k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, on: bool) { std.sync.Shared.with_mutex<app.device.Soft, ()>(k, |mut s: app.device.Soft| { s.yes = on }) }
+
+/// The home of a vault that is locked and has its quick store; and the vault, as the next unlock opens it.
+fn home() -> (app.walk.Walk, app.session.Open) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let o = app.keep_tests.open("blood test one")?
+    let m = app.quick.memo(o.unlocked)?
+    let q = app.quick.work_of(o, m)
+    app.quick.rebuild(q)?
+    q.wipe()
+    app.call.end(m)
+    let s = app.App.new(app.words.Words.english())
+    s.now = T0 + 100
+    s.load()
+    (app.screens_tests.walk(move s), move o)
+}
+
+/// Jobs are taken and none is done yet: `app.Inline` with the same list does them.
+layer Later(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>): app.Worker {
+    fn start(id: u64, move job: app.Job) { std.sync.Shared.with_mutex<Vec<(u64, app.Job)>, ()>(waiting, |mut w: Vec<(u64, app.Job)>| w.push((id, move job))) }
+    fn take() -> Option<(u64, app.Answer)> { .None }
+}
+
+fn login_of(o: app.session.Open, host: str) -> Option<vault.entry.Entry> { for e in o.contents.entries { if e.host == host && !e.deleted { return .Some(e.clone()) } }; .None }
+fn item_of(o: app.session.Open, kind: str) -> Option<vault.entry.Entry> { for e in o.contents.entries { if e.item is .Some(it) { if it.kind == kind { return .Some(e.clone()) } } }; .None }
+fn files_of(o: app.session.Open) -> Vec<vault.entry.Entry> { let out: Vec<vault.entry.Entry> = []; for e in o.contents.entries { if e.file.is_some() { out.push(e.clone()) } }; out }
+
+test "a login added while locked: Get finds it at once, and the next unlock has it; no is no, and the form stays" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (w, o) = home()?
+        w.settle()
+        assert fits(mut w) && w.press("Add") == ""
+        let m = seen(mut w)
+        for k in ["Login", "Secure note", "Card", "File", "ID", "Wi-Fi", "Secret key"] { assert has(m, "AXMenuItem $k") }
+        assert fits(mut w)
+        w.send(.Escape)
+        assert w.s.menu == 0 && w.press("Add") == "" && w.press("Login") == ""
+        let t = seen(mut w)
+        for gone in ["Label", "Quick access", "Alternate sites", "Scan QR code", "Enter setup key", "Approve at next unlock."] { assert !t.contains(gone) }
+        assert has(t, "AXButton Save (disabled)") && fits(mut w)
+        assert w.type_into("Site", "https://www.elm.example/login") == ""
+        // A site alone is not enough: a locked login has a password.
+        assert has(seen(mut w), "AXButton Save (disabled)")
+        assert w.type_into("Username", "ada") == "" && w.type_into("Password", PASS) == ""
+        yes(b.keys, false)
+        assert w.press("Save") == ""
+        w.settle()
+        assert w.s.form_locked() && w.s.typed[app.PASSWORD].count() == PASS.len() && w.s.error.is_empty() && waits() == 0 && w.s.notice.is_empty()
+        yes(b.keys, true)
+        assert w.press("Save") == ""
+        // While it is being saved it is not saved again.
+        w.send(.Save)
+        w.settle()
+        assert w.s.sheet == .None && w.s.typed[app.PASSWORD].is_empty() && waits() == 1 && w.s.sharing.unsynced == 1
+        assert has(seen(mut w), SAVED) && fits(mut w)
+        assert w.type_into("Site, App or File", "elm.example") == ""
+        w.send(.Get)
+        w.settle()
+        let .Some(all) = w.s.got else { assert false; return }
+        assert all.len() == 1 && all[0].username == "ada" && all[0].password == PASS && w.s.notice.is_empty()
+        w.send(.Done)
+        assert app.inbox.take(mut o, T0 + 200)? == 1 && waits() == 0
+        let e = login_of(o, "elm.example") ?? { assert false; return }
+        assert e.username == "ada" && e.password == PASS && e.quick
+        // The activity says so after the unlock.
+        assert app.lockbox.take(mut o, T0 + 200)
+        let told = false
+        for a in o.contents.activity { if a.kind == "add" && a.site == "elm.example" { told = true } }
+        assert told
+        o.end()
+    }
+}
+
+test "None found: Add starts with the site; what is no site is refused with the form as it was" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (w, o) = home()?
+        assert w.type_into("Site, App or File", "birch") == ""
+        w.send(.Get)
+        w.settle()
+        assert has(seen(mut w), "AXHeading None found") && fits(mut w) && w.press("Add") == ""
+        assert w.s.fields[app.SITE].value == "birch.com" && w.s.fields[app.GET].value == "birch"
+        // Cancel leaves the search as it was.
+        w.send(.Cancel)
+        assert w.s.fields[app.GET].value == "birch" && w.s.got.is_some() && w.press("Add") == ""
+        w.s.fields[app.SITE].set("not a site")
+        assert w.type_into("Password", PASS) == "" && w.press("Save") == ""
+        w.settle()
+        assert w.s.error == "Not a site" && w.s.form_locked() && has(seen(mut w), "AXStaticText Not a site") && waits() == 0 && w.s.typed[app.PASSWORD].count() == PASS.len()
+        // A full disk: told, nothing kept, and the store as it was.
+        w.s.fields[app.SITE].set("birch.example")
+        let before = app.device.Disk.read(app.quick.STORE)
+        assert w.press("Save") == ""
+        provide { app.screens_tests.Full(b.files) } { provide { app.Inline(b.waiting) } { w.settle() } }
+        assert w.s.form_locked() && !w.s.error.is_empty() && waits() == 0 && app.device.Disk.read(app.quick.STORE) == before
+        assert w.press("Save") == ""
+        w.settle()
+        assert w.s.sheet == .None && waits() == 1
+        o.end()
+    }
+}
+
+test "Edit of a found login: its site stays, only what changed is taken, and it waits to be approved" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (w, o) = home()?
+        assert w.type_into("Site, App or File", "amber.example") == ""
+        w.send(.Get)
+        w.settle()
+        assert w.press("Edit") == ""
+        let t = seen(mut w)
+        assert has(t, "AXHeading Edit") && has(t, "AXStaticText Approve at next unlock.") && has(t, "AXButton Save (disabled)") && !has(t, "AXTextField Site") && fits(mut w)
+        // Two lines of notes are there whole, and count as no change.
+        assert w.s.edits().is_empty()
+        w.s.fields[app.USER].set("ada2@mail.example")
+        assert w.s.edits() == ["username"] && w.press("Save") == ""
+        w.settle()
+        assert w.s.sheet == .None && w.s.was.is_none() && w.s.got.is_none() && w.s.fields[app.GET].value.is_empty() && has(seen(mut w), "AXStaticText Saved. Approve it at next unlock.")
+        // Get has it here in place of the old one.
+        assert w.type_into("Site, App or File", "amber.example") == ""
+        w.send(.Get)
+        w.settle()
+        let .Some(all) = w.s.got else { assert false; return }
+        assert all.len() == 1 && all[0].username == "ada2@mail.example" && all[0].notes == "two\nlines"
+        w.s.close()
+        // The vault holds it back, with its own password kept.
+        assert app.inbox.take(mut o, T0 + 200)? == 1 && o.contents.pending.len() == 1
+        let p = o.contents.pending[0]
+        assert p.edit && p.keeps_password && p.username == "ada2@mail.example" && p.matches.len() == 1
+        let e = login_of(o, "amber.example") ?? { assert false; return }
+        assert e.username == "ada@mail.example"
+        o.end()
+    }
+}
+
+test "an item, a card with its photo and a file, each while locked: all are in the vault after the next unlock" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (w, o) = home()?
+        assert w.press("Add") == "" && w.press("Secure note") == ""
+        assert w.type_into("Title", "Shed") == ""
+        let _ = w.s.typed[app.NOTES].set("the code\nof the shed")
+        assert fits(mut w) && w.press("Save") == ""
+        w.settle()
+        assert w.s.sheet == .None && waits() == 1 && has(seen(mut w), SAVED)
+
+        assert w.press("Add") == "" && w.press("Secret key") == "" && fits(mut w) && w.press("SSH key") == ""
+        // No key is made here.
+        assert !seen(mut w).contains("New key on this Mac")
+        w.send(.Cancel)
+
+        // No to the check: the photo that was sealed for it goes, and the form keeps it.
+        assert w.press("Add") == "" && w.press("Card") == ""
+        app.photos_tests.scan(mut w, 1)
+        assert w.s.items.photos.len() == 1
+        let _ = w.s.typed[app.ITEM].set("Ada")
+        yes(b.keys, false)
+        assert w.press("Save") == ""
+        w.settle()
+        assert w.s.form_locked() && w.s.items.photos.len() == 1 && app.device.Disk.names("blobs").len() == 0 && waits() == 1
+        yes(b.keys, true)
+        assert w.press("Save") == ""
+        w.settle()
+        assert w.s.sheet == .None && w.s.items.photos.is_empty() && app.device.Disk.names("blobs").len() == 1 && waits() == 3
+
+        app.files_tests.lay("plan.txt", std.bytes.of_str("a plan"))
+        yes(b.keys, false)
+        assert w.press("Add") == "" && w.press("File") == ""
+        w.settle()
+        assert w.s.items.picked == "plan.txt" && fits(mut w) && w.press("Save") == ""
+        w.settle()
+        assert w.s.form_locked() && w.s.items.draft.len() == 6 && app.device.Disk.names("blobs").len() == 1 && waits() == 3
+        yes(b.keys, true)
+        assert w.press("Save") == ""
+        w.settle()
+        assert w.s.sheet == .None && w.s.items.draft.is_empty() && app.device.Disk.names("blobs").len() == 2 && waits() == 4
+
+        // Closed while it is being saved: it is saved, and the next form is left alone.
+        assert w.press("Add") == "" && w.press("Wi-Fi") == ""
+        let _ = w.s.typed[app.ITEM].set("Home net")
+        assert w.press("Save") == ""
+        provide { Later(b.waiting) } { app.work(mut w.s) }
+        assert w.s.keeping() && has(seen(mut w), "AXButton Save (disabled)")
+        w.send(.Cancel)
+        assert w.press("Add") == "" && w.press("Login") == "" && w.type_into("Username", "typed") == ""
+        w.settle()
+        assert waits() == 5 && w.s.form_locked() && w.s.fields[app.USER].value == "typed"
+        w.s.close()
+
+        assert app.inbox.take(mut o, T0 + 200)? == 5
+        let n = item_of(o, item.NOTE) ?? { assert false; return }
+        assert n.notes == "the code\nof the shed" && item_of(o, item.WIFI).is_some()
+        let c = item_of(o, item.CARD) ?? { assert false; return }
+        let .Some(it) = c.item else { assert false; return }
+        let ids = app.photo_ids(it)
+        let all = files_of(o)
+        assert ids.len() == 1 && all.len() == 2
+        for e in all {
+            let .Some(f) = e.file else { assert false; return }
+            if f.folder == "Scans" { assert e.id == ids[0] && app.blobs.open(f)?.len() == 5 } else { assert f.name == "plan.txt" && std.bytes.eq(app.blobs.open(f)?, std.bytes.of_str("a plan")) }
+        }
+        o.end()
+    }
+}
+
+test "the locked home's forms need a vault here, and nothing else of it does while it is locked" {
+    let w = app.screens_tests.at(.Locked)
+    for m in [app.Msg.Add, .AddItem { kind: item.CARD }, .Items { msg: .PickFile }, .EditEntry] { w.send(m.clone()) }
+    assert w.s.sheet == .None && w.s.asks.is_empty() && !has(seen(mut w), "AXPopUpButton Add")
+    w.s.has_main = true
+    w.send(.Items { msg: .Ask { sheet: .ImportCodes } })
+    w.send(.Items { msg: .Files { on: true } })
+    w.send(.EditEntry)
+    assert w.s.sheet == .None && !w.s.items.files
+}

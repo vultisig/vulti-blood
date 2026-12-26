@@ -85,7 +85,7 @@ fn file_peek(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, c: app.look.In
 
 /// The panel for a file to add (`AppModel.pickedFile`). One at a time.
 fn pick_file(mut s: App) {
-    if !s.open.there() || s.items.busy || s.items.picking { return }
+    if !(s.open.there() || s.at_locked_home()) || s.sheet != .None || s.items.busy || s.items.picking { return }
     s.items.picking = true
     s.ask(.Vault, .Open { ask: ui_shell.panel.Ask {}, most: blob.MAX_FILE }, .Items { wanted: .File })
 }
@@ -93,6 +93,8 @@ fn pick_file(mut s: App) {
 /// What the panel gave, and its form.
 fn file_picked(mut s: App, move a: ui_shell.jobs.Answer) needs { app.host.Host } fails { app.call.Fault } {
     s.items.picking = false
+    // Another screen by now, or another form.
+    if !(s.open.there() || s.at_locked_home()) || s.sheet != .None { app.host.wipe(move a); return }
     match move a {
         .File { path, bytes } => {
             let name = app.filer.last(path)
@@ -158,6 +160,13 @@ fn file_sealed(mut s: App, move data: Vec<u8>, move file: vault.entry.FileRef, m
     let e = vault.entry.Entry { notes, file: .Some(move file), created_at: s.now, updated_at: s.now }
     defer e.wipe()
     s.items.busy = false
+    if !s.open.there() {
+        // Closed meanwhile: it is as if nothing was picked.
+        if !s.waits_for_file() { let d = move data; d.zeroize(); app.blobs.remove(blob_id); return }
+        s.items.draft = move data
+        s.keep_locked(e.clone(), [])
+        return
+    }
     try { e.id = new_id()? } catch { f => { app.blobs.remove(blob_id); file_back(mut s, move data); fail f } }
     let went: Result<(), app.call.Fault> = try s.open.save(e, s.now)
     if went is .Err(f) {

@@ -184,7 +184,8 @@ pub struct State {
 
 /// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.
 pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
-    if !s.open.there() { return }
+    // On the locked home: its forms, and what opens one (screens/locked_forms.blood).
+    if !s.open.there() && !(s.form_locked() && ((msg is .Tab { .. }) || (msg is .Date { .. }) || (msg is .Turn { .. }) || (msg is .NoDate { .. }) || (msg is .Scan { .. }) || (msg is .DropPhoto { .. }) || (msg is .Name { .. }) || msg is .Go)) && !(msg is .PickFile) { return }
     match move msg {
         .Files { on } => { s.items.files = on; s.fields[app.SEARCH].set(""); s.anew() }
         .Folder { path } => if path.is_empty() || s.items.tree.all.contains(path) { s.items.folder = path; s.fill() },

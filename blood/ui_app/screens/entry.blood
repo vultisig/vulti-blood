@@ -147,6 +147,7 @@ fn draw_sheet(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         .Sharing { sheet } => app.sharing.draw_sheet(s, mut v, sheet, c),
         .System { sheet } => app.system.draw_sheet(s, mut v, sheet, c),
         .Login { id } => sheet(mut v, 460.0, c) { mut v =>
+            if s.edits_found() { app.look.guide(mut v, s.t("Edit"), "", c) }
             v.scroll("rows", ui.Box { h: .Hug, max_h: rows_high(s), gap: 8.0 }) { mut v => login_rows(s, mut v, !id.is_empty(), c) }
             sheet_buttons(s, mut v, "Save", .Link, s.can_save(), c, .Save)
         },
@@ -176,7 +177,8 @@ fn draw_sheet(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 
 fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
-    plain(s, mut v, SITE, s.t("Site"), c)
+    let locked = !s.open.there()
+    if s.edits_found() { plain_row(mut v, "site", s.t("Site"), s.fields[SITE].value, c) } else { plain(s, mut v, SITE, s.t("Site"), c) }
     plain(s, mut v, USER, s.t("Username"), c)
     secret(s, mut v, PASSWORD, s.t("Password"), "", 34.0, false, true, c)
     v.row("make", ui.Box { gap: 8.0 }) { mut v => say_button(s, mut v, "go", if s.generated { "Generate another" } else { "Generate password" }, .Link, true, c, .Generate); v.describe_help(s.t("Generate password")) }
@@ -193,6 +195,7 @@ fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
         app.look.wrap(mut v, "strength", "${app.b.ready(s.words, genpass.strength_line(s.style))} ${s.t("Turn off what a site does not allow; add a word to make up for it.")}", app.look.SMALL, c.soft)
     }
     secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c)
+    if locked { if s.edits_found() { app.look.wrap(mut v, "later", s.t("Approve at next unlock."), app.look.SMALL, c.soft) }; return }
     if editing { plain(s, mut v, ALTERNATE, s.t("Alternate sites"), c) }
     v.row("label", ui.Box { h: .Fixed { pt: 30.0 }, align: .Center }) { mut v =>
         app.look.say(mut v, "t", s.t("Label"), app.look.BODY, ui.FACE_REGULAR, c.text)
@@ -233,7 +236,11 @@ fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if s.screen != .Unlocked {
             if s.screen != .Locked { v.key(.Escape, ui.Mods {}, .Done) }
             draw_way_in(s, mut v, c)
-            if s.screen == .Locked { draw_sheet(s, mut v, c) }
+            if s.screen == .Locked {
+                if s.menu != 0 || s.form_locked() { v.key(.Escape, ui.Mods {}, .Escape) }
+                draw_sheet(s, mut v, c)
+                draw_menu(s, mut v, c)
+            }
             return
         }
         v.key(.Char { ch: 102 }, ui.Mods { cmd: true }, .Find)

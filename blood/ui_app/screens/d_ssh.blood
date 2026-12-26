@@ -514,7 +514,8 @@ pub fn draw_ssh_form(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) -> bo
         }
         return true
     }
-    if !id.is_empty() { return false }
+    // A locked form makes no key (ItemViews.swift:190).
+    if !id.is_empty() || !s.open.there() { return false }
     app.titled(mut v, "here", "", s.t("Made in this Mac and never leaves it: Touch ID each time ssh or git uses it. Or paste a key below to keep it in the vault."), c) { mut v =>
         app.do_row(s, mut v, "make", "touchid", s.t("New key on this Mac"), app.look.BODY, c, .System { msg: .SshNew { two: false } })
     }
