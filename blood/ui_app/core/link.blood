@@ -95,7 +95,7 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
     }
     // A test puts "address" there ("wait": not known yet), and "over.<sid>"; it reads "dial.<sid>" and "keep.<name>".
     fn address() -> Option<str> {
-        let b = std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get("address") })
+        let b = std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { if f.get("address.$called") is .Some(own) { .Some(own) } else { f.get("address") } })
         let t = if b is .Some(x) { std.text.from_utf8_slice(x) ?? "" } else { "" }
         if t == "wait" { .None } else { .Some(t) }
     }

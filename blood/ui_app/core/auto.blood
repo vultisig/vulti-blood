@@ -6,7 +6,7 @@
 // nothing waits: `turn` runs once in every round. What fails ends that session, and nothing is shown of it.
 //
 // Not here yet: a member (Sharing), what one locked device passes on of a third (`asks`, `relay`, `uses`), the activity
-// boxes, a code's pieces, the devices' addresses (`tc`, `tcs`), and two queues: what a person waits for goes in its order.
+// boxes, a code's pieces, and two queues: what a person waits for goes in its order.
 namespace app.auto
 
 pub const SYNC: u8 = 5
@@ -190,7 +190,13 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
     if s.sharing.auto.held_open != now_open { s.sharing.auto.held_open = now_open; s.sharing.auto.held = .None; s.sharing.auto.round += 1 }
     let there = !busy(s) && s.has_main && own(s).is_some()
     s.sharing.auto.on = there
-    app.link.Link.auto(there, there, s.sharing.auto.round, false, [])
+    let dial: Vec<(u8, str)> = []
+    if there {
+        let b = if now_open { app.addresses.of_vault(s.open.stored) } else { app.addresses.beside() }
+        let me = if own(s) is .Some(o) { o.me } else { 0 }
+        for t in b.tcs { if t.0 != me && !has_session(s, t.0) { dial.push((t.0, t.1.clone())) } }
+    }
+    app.link.Link.auto(there, there, s.sharing.auto.round, false, dial)
     while app.link.Link.met() is .Some(m) {
         // One that comes while a code is on the screen is let go: it is in no list of sessions.
         if there { s.sharing.auto.runs.push(begin(s, m.0, m.1, m.2)) }
@@ -332,7 +338,7 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
 }
 
 /// The session becomes a link, which has its channel from here on.
-fn link(mut s: app.App, mut r: Run) needs { app.link.Link } {
+fn link(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } {
     app.call.end(r.half)
     r.half = 0
     r.linked = true
@@ -342,7 +348,7 @@ fn link(mut s: app.App, mut r: Run) needs { app.link.Link } {
 fn none(mut r: Run) needs { app.link.Link } { try { r.ch.send(app.link.message("sync_none"))? } catch { app.call.Fault { .. } => () }; over(mut r) }
 
 /// The guest says which vault it is of, and whether it is open (`serve`).
-fn said_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+fn said_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if m.t() != "sync_hello" { return }
     let .Some(o) = own(s) else { over(mut r); return }
     let id = id_of(o, r.pin)
@@ -352,6 +358,7 @@ fn said_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
     if !s.open.there() && (its_open || id == 0 || its != id.to_u64()) { none(mut r); return }
     if id == 0 || its != id.to_u64() { over(mut r); return }
     r.peer = id
+    app.addresses.heard(mut s, id, m)?
     if its_open {
         if s.linked_to(id) { over(mut r); return }
         link(mut s, mut r)
@@ -372,6 +379,7 @@ fn yielded(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys,
     h.num("device", o.me.to_u64())
     h.raw("unlocked", std.bytes.of_str(if r.open { "true" } else { "false" }))
     h.text("member", "")
+    app.addresses.say(s, mut h, r.peer)
     r.ch.send(move h)?
     if r.open { r.step = .First; r.until = s.now + STEP_IN; return }
     device_hello(mut s, mut r)?
@@ -407,6 +415,7 @@ fn message(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, 
             if s.open.note_synced(r.peer, name, s.now)? { s.fill() }
         }
         "inbox" => if r.role != .Serving {
+            if !r.both_locked { app.addresses.heard(mut s, r.peer, m)? }
             r.both_locked = true
             take_inbox(mut s, mut r, m)?
         }
@@ -620,6 +629,7 @@ fn push(mut s: app.App, mut r: Run, first: bool, answer: bool) needs { app.devic
         s.sharing.auto.packages.push((r.peer, seq, h.clone()))
     }
     if r.took > 0 { m.num("took", r.took) }
+    if first { app.addresses.say(s, mut m, r.peer) }
     if news is .Some(n) {
         m.num("news", n.0)
         let sealed: Vec<str> = []
@@ -696,7 +706,8 @@ fn own_ask(mut m: app.link.Out, k: app.link.In) {
 fn own_sum(k: app.link.In) -> str { "${app.beside.number(k, "seen")} ${k.texts("mine").len()}" }
 
 /// The open device's answer: the saves it took are in the vault, and what Get needs waits here for the next Get.
-fn answer_came(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+fn answer_came(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    app.addresses.heard(mut s, r.peer, m)?
     // One that names an earlier batch was on its way before this one came there: the batch waits for its own.
     let late = m.has("took") && app.beside.number(m, "took") < r.batches
     let had = if late { Option<Vec<(str, str)>>.None } else { std.mem.replace(mut r.batch, .None) }
@@ -792,7 +803,7 @@ fn copies(mut s: app.App, mut r: Run, m: app.link.In) -> Vec<str> needs { app.de
 }
 
 /// What the other locked device does not have yet of the saves and of what is in the vault (`next`).
-fn send_inbox(_s: app.App, mut r: Run, always: bool) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link } fails { app.call.Fault } {
+fn send_inbox(s: app.App, mut r: Run, always: bool) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link } fails { app.call.Fault } {
     let new: Vec<app.inbox.Carried> = []
     for c in app.inbox.carried() { if !r.known.contains(c.hash) { new.push(c.clone()) } }
     let all = app.inbox.one_message(new)
@@ -804,6 +815,7 @@ fn send_inbox(_s: app.App, mut r: Run, always: bool) -> bool needs { app.device.
     let m = app.link.message("inbox")
     app.inbox.fields(mut m, all, done, app.device.Keys.public())
     m.text("name", app.link.Link.name())
+    if always { app.addresses.say(s, mut m, r.peer) }
     if sum != r.said_own { own_ask(mut m, k); r.said_own = sum }
     for c in all { r.known.insert(c.hash.clone()) }
     for d in done { r.known_done.insert(d.clone()) }

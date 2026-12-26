@@ -58,8 +58,8 @@ pub fn note_main(s: app.stored.Stored, now: u64) needs { app.device.Disk } {
     for i in 0..s.roster.len() { if i > 0 { b.push_byte(',') }; b.push_str("\"${s.roster[i].0}\":\"${std.enc.base64_str(s.roster[i].1, .Standard)}\"") }
     b.push_byte('}')
     m.set("roster", b.into_vec())
-    // The addresses the vault has. Those learned while it was locked come with the layer that dials them.
-    for k in ["tcs", "tcs_at"] { for o in s.others { if o.0 == k { m.set(k, std.bytes.of_str(o.1)) } } }
+    // The vault's addresses. (Those learned while it was locked are in it since the unlock.)
+    for k in ["tcs", "tcs_at"] { for o in s.others { if o.0 == k && o.1 != "{}" { m.set(k, std.bytes.of_str(o.1)) } } }
     m.set_num("seen", now)
     if kept() is .Some(old) {
         for k in ["have", "from", "members", "codeLogins", "cosigners", "cosign_parts", "cosign_codes", "cosign_used"] { if old.raw(k) is .Some(v) { m.set(k, v) } }

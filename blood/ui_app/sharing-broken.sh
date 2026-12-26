@@ -126,6 +126,11 @@ auto: how it goes is not said~app/core/link.blood~s/if way == "direct" .. way ==
 auto: it is said again and again~app/core/link.blood~s/^    told = way$/    told = ""/~how it goes is said
 auto: a stranger is looked at again~app/core/auto.blood~s/{ r.again = .None; over(mut r); return }/{ over(mut r); return }/~nobody else
 auto: the same name after a lock~app/core/auto.blood~s/; s.sharing.auto.round += 1 }/ }/~how it goes is said
+addresses: an old one undoes a newer one~app/core/addresses.blood~s/ \&\& h <= b.stamp(t.0)) { continue }/ \&\& false) { continue }/~addresses: a newer one wins
+addresses: its own is kept as another's~app/core/addresses.blood~s/if r.0 == t.0 \&\& r.0 != mine {/if r.0 == t.0 {/~addresses: a newer one wins
+addresses: not passed on~app/core/addresses.blood~s/^    if tcs != "{}" { m.raw("tcs", std.bytes.of_str(tcs)) }$//~where the devices are
+addresses: learned while locked, lost at the unlock~app/core/keys.blood~s/^    app.addresses.take_locked(mut o.stored)$//~where the devices are
+addresses: one it has a session with is dialled~app/core/auto.blood~s/if t.0 != me \&\& !has_session(s, t.0) {/if t.0 != me {/~where the devices are
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

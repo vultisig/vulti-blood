@@ -36,6 +36,10 @@ pub struct Flow {
     spoke: Mark = Mark {}
     /// How the link goes, as the other device was told last.
     told_way: str = ""
+    /// A link of automatic sync, this side its host: the first summary says this device's address and those it knows.
+    says_where: bool = false
+    /// The address the other device said in an unlock.
+    where_: str = ""
     /// The core's initiator or responder.
     half: u64 = 0
     /// The vault an unlock is of, and the new device's while it is made.
@@ -287,9 +291,10 @@ fn App.keep_link(mut s: App) needs { app.link.Link } {
 }
 
 /// Two open devices of one vault found each other (automatic sync): the session goes on as a link, beside those there are.
-fn App.attach(mut s: App, move ch: app.link.Channel, peer: u8, pin: [u8]) needs { app.link.Link } {
+fn App.attach(mut s: App, move ch: app.link.Channel, peer: u8, pin: [u8]) needs { app.device.Disk, app.link.Link } {
     let was = std.mem.replace(mut s.flow, Flow { stored: app.stored.Stored.empty(), turn: .Linked, ch: move ch, peer, pin: pin.to_vec() })
     s.flow.told = s.log_version()
+    s.flow.says_where = s.flow.ch.host
     try { s.send_summary()? } catch { app.call.Fault { .. } => s.flow.end() }
     if was.on() { let new = std.mem.replace(mut s.flow, move was); if new.on() { s.sharing.links.push(move new) } }
     s.version_up()
@@ -429,6 +434,7 @@ fn App.request(mut s: App) needs { app.link.Link } fails { app.call.Fault } {
     r.bytes("challenge", c)
     r.text("name", app.link.Link.name())
     r.num("epoch", s.flow.stored.epoch()?.to_u64())
+    if app.link.Link.address() is .Some(w) { if app.addresses.is_address(w) { r.text("tc", w) } }
     s.flow.ch.send(move r)?
     s.screen = .Working { title: s.t("Approve on your other device") }
     s.flow.turn = .Partial
@@ -453,6 +459,8 @@ fn App.approve(mut s: App, m: app.link.In) needs { app.link.Link, key_shares.Vc 
     let a = app.link.message("partial")
     a.bytes("partial", s.flow.mine)
     a.text("name", app.link.Link.name())
+    if app.link.Link.address() is .Some(w) { if app.addresses.is_address(w) { a.text("tc", w) } }
+    s.flow.where_ = m.maybe("tc") ?? ""
     s.flow.ch.send(move a)?
     s.flow.turn = .Theirs
 }
@@ -472,6 +480,7 @@ fn App.named(mut s: App, name: str) {
 fn App.let_in(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let theirs = m.bytes("partial")?
     defer theirs.zeroize()
+    s.flow.where_ = m.maybe("tc") ?? ""
     s.named(app.link.clean(m.maybe("name") ?? ""))
     s.flow.mine = part_of(s.flow.stored, s.flow.stored.share)?
     let went: Result<u64, app.call.Fault> = try { open_both(s.flow.stored, s.flow.stored.share, s.flow.mine, theirs)? }
@@ -508,6 +517,8 @@ fn App.opened_by_other(mut s: App, u: u64) needs { app.device.Disk, app.link.Lin
     if s.flow.old == 0 { try { st.confirmed(.Some([s.flow.peer]))? } catch { app.call.Fault { .. } => () } }
     app.call.end(s.flow.old)
     s.flow.old = 0
+    let w = std.mem.replace(mut s.flow.where_, "")
+    if !st.decoy { app.addresses.learned(mut st, s.flow.peer, w, s.now) }
     s.open = app.keys.enter(move st, u, s.now)?
     s.by_key = false
     s.has_main = s.has_main || !s.open.stored.decoy
@@ -549,10 +560,11 @@ pub fn App.say_bye(mut s: App) needs { app.link.Link } {
 
 fn App.log_version(s: App) -> u64 { try { let b = app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_version(s.open.stored.log, mut out))?; if b.len() >= 8 { std.bytes.load_u64_le(b, b.len() - 8) } else { 0 } } catch { _ => 0 } }
 
-fn App.send_summary(mut s: App) needs { app.link.Link } fails { app.call.Fault } {
+fn App.send_summary(mut s: App) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
     let b = app.call.bytes(16384, |mut out| mac.log.vb_mac_vault_log_summary(s.open.stored.log, mut out))?
     let m = app.link.message("summary")
     m.bytes("summary", b)
+    if std.mem.replace(mut s.flow.says_where, false) { app.addresses.say(s, mut m, s.flow.peer) }
     s.flow.ch.send(move m)?
 }
 
@@ -573,6 +585,7 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
     s.synced_at = s.now
     if t == "changed" { s.send_summary()? }
     else if t == "summary" {
+        if m.has("tc") || m.has("tcs") { app.addresses.heard(mut s, s.flow.peer, m)? }
         for p in parts_for(s.open.stored.log, m.bytes("summary")?)? {
             let d = app.link.message("delta")
             d.bytes("delta", p)

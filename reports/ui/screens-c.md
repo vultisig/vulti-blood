@@ -28,27 +28,28 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 A session is a state machine of its own (`app.auto.Run`), one step for each message, looked at once in every round. Records from another device join the open vault, or lie beside it
 (`main/inbox.log`) until the next unlock. `Link` has four calls for it, `auto`, `met`, `done` and `tried`, in the shape agreed with networking; nothing answers them but the tests' stand-in, so **no real connection exists yet**.
 
-Not there, in the order I would build it: the connections themselves (port 47824, `auto=1`, dialling); the addresses (`tc`, `tcs`); what one locked device passes on of a third (`asks`, `relay`, `uses`);
+Not there, in the order I would build it: the connections themselves (port 47824, `auto=1`, dialling: networking's); what one locked device passes on of a third (`asks`, `relay`, `uses`);
 the activity boxes; SSH asks over these sessions, and with them the two queues; members (with Sharing). A member's save that a locked Swift device brings is carried on, not taken in and not lost.
+**The devices' addresses** (`core/addresses`) go with an unlock by a code and with a session's first message, are passed on, and the newest wins. A setup and Add device do not say them yet: the first
+unlock or session after them does. This device does not say since when it has its own (`tc_at`), which the Swift app reads as "now".
 A session leaves out what is not built: a Swift device reads each of these as "not said".
 
 ## Checks
 
 | | |
 |---|---|
-| App tests, all groups | 179 of 179, and the 5 slow ones, on `5a85b78a` |
+| App tests, all groups | 255 of 255 fast, with this change; the 6 slow ones on `5c8e7405`: 5, and the sixth over its 90 s beside other work, twice well alone (89 and 98 s); its limit is 180 s now |
 | Three devices as three programs (`trio.sh`): made on three, two and a third, renamed; an unlock after each | 169 lines, 0 wrong |
 | `walk.sh`, `pair.sh` | 487 good and the 3 known; 185 of 185 |
 | Broken copies (`sharing-broken.sh`) | 61 of 61 caught, the whole list on `5a85b78a`. Two full runs that day found three lines that no test noticed: a banner too low, since the lines over the list scroll now (it has a test of its own); a limit of a sheet's width that `sheet` keeps itself (removed); and a second Lock in one turn, which cannot fail any more since Lock goes on when its last write is refused (281fc47f; removed) |
 | Layout | nothing clipped and nothing over anything at six window sizes, text 0.75 to 1.6. Frames were **not** compared with the Swift app's pictures |
 | Inbox and reminder | 4 tests, at the four window sizes and three zooms; 17 of 17 broken copies caught; two more screens in the screen reader's sweep, no fault |
-| Automatic sync | 11 tests (`auto_tests`, `beside_tests`): two and three devices in one program, each with its own disk and keys; strangers, another vault, silence, noise, a full disk, files whole and in pieces; 36 of 36 broken copies caught |
+| Automatic sync | 13 tests (`auto_tests`, `beside_tests`): two and three devices in one program, each with its own disk and keys; strangers, another vault, silence, noise, a full disk, files whole and in pieces; 41 of 41 broken copies caught |
 
 **The messages** are the Swift app's by reading: each `send` and `next` of Setup.swift, AddDevice.swift, EmergencyKey.swift and Unlock.swift, line by line. **No Swift device has answered one yet.** `reports/handoff/mac/ui/screens-c.md` asks the Mac for a record of what the Swift engines send, and `blood/ui_app/scripts/wire` lays this app's beside it.
 
 ## Known gaps
 
-- `tc` and `tcs` (the devices' addresses) are neither sent nor read; those a vault has are kept.
 - The window looks every 100 ms while it waits (row 9 of `reports/net/for-the-app.md`).
 - SSH asks between two devices go over a link alone. **A Swift device passes over them there:** it takes them over automatic sync's sessions (AutoSync.swift:3201); they are not sent over ours yet.
 - The activity record `device_added` is not written.
