@@ -7,9 +7,9 @@
 
 ## For the Mac session
 
-**Take now: all of the app's calls are in.** `mac/swift/drop-in.sh <a worktree of vulti at 3f6bfc16>`, then build with `ARCHS=arm64 VULTI_RUST=YES`. The first attempt (`../handoff/mac/first-build-attempt-1.md`, 184 exports) compiled with one error, mended here;
-**the Swift for the calls since then was not compiled.** Errors are likeliest in `mac/swift/App/Core.swift` (from `Asked` on, and everything after `openSharePackage`) or `App/binding.py`: mend them there, not in `DropIn/`, and run `mac/swift/generate.sh`
-(`VULTI_FFI_SWIFT=<UniFFI's file>` where the clone is not beside this one); or send me the errors. 25 calls of UniFFI's file that no app code makes are not there; one of them would stop the app and write its name to the log.
+**The app runs on it** (`../handoff/mac/first-build-attempt-2.md`, 329 exports): vault made, saved, locked, unlocked, a login added, the list, a second device paired, both in step; no trap, nothing wrong. 161 of its 221 features were not tried yet.
+Its two mends are in: the fork's compiler refused `status_of` in `sharing.blood` (their patch), and one line of `Core.swift`. **`drop-in.sh` needs no patch any more.** UniFFI's file: `VULTI_FFI_SWIFT`, or its path to `generate.sh`.
+A mend of the Swift goes into `mac/swift/App/`, not `DropIn/`; then run `generate.sh`. 25 calls of UniFFI's file that no app code makes are not there; one of them would stop the app and write its name to the log.
 
 - **The fork** is taken as it is: `. fork/env.sh`, then the script (the caller's `PATH` comes first now, no `HOME` of its own is needed); it prints which Blood it uses. macOS 14.4 is set for the library and the app. All results here are of 0.0.22. Run first: `cc -I<out> mac/blood-ffi/test.c <out>/libvulti_blood.a -o t`, with cases made on Linux or by
   `mac/differential` (Rust, offline: `cargo build --release --locked`); it prints counts only.
@@ -97,8 +97,8 @@ All at `3f6bfc16` and pushed: totp, psl, health, usage, login_page, password_imp
 - Speed (decision 13): `speed.md`, no tuning.
 
 ## On the Mac (`../handoff/mac/blood-core-mac.md`, arm64, the first 184 exports)
-5,938,146 cases, 0 wrong, both back ends; every broken copy caught; nothing left in memory; Blood's Swift beside the Rust's: 455 checks right. Its two edits for macOS and its stale lines of `broken/` are taken over here. The other 145 exports were not tested there yet.
+5,938,146 cases, 0 wrong, both back ends; every broken copy caught; nothing left in memory; Blood's Swift beside the Rust's: 455 checks right. Its two edits for macOS and its stale lines of `broken/` are taken over here. The other 145 exports were not compared there yet; the app uses many of them (attempt 2).
 
 ## In work
 Speed is measured: `speed.md` (49 of 60 calls as fast as the Rust or faster; slower by over 5%: 10). Waiting: the push of the ports' last wipes, and `vulti-wip/short-texts` (the short passwords); after each the library is built and everything run again,
-and `mac/blood-ffi` copies its secret texts with the ports' new `twin()` and `own()`. Then compile errors from the Mac.
+and `mac/blood-ffi` copies its secret texts with the ports' new `twin()` and `own()`.
