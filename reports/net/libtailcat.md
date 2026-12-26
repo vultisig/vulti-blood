@@ -24,7 +24,7 @@ App: the Mac app calls it.
 | `tc_address_resolve` | no | **differs**: only for an address that has its relay's details; no map is fetched |
 | `tc_build_info` | no | **differs**: `"go":null` |
 
-None is missing.
+None is missing. One more, in a header of its own, is for iOS: `tc_set_chain_judge` (`ios-roots.md`).
 
 A Go client's `tc_client_disco_ping` to a Blood server is answered, so an app of today shows its route. The `error` texts of a broken connection are shorter than Go's (no addresses in them). Closing a client or server while its thread asks DNS waits for DNS; relays whose map gives an IPv4 address, as tailcat's do, are not looked up.
 
@@ -41,7 +41,7 @@ If the library itself fails (a trap), the call gives TC_FAILURE and "internal ta
 | 100000 listeners whose servers alone are closed | no handle left |
 | CPU while 3 s of waiting | under 0.2 ms |
 | every call from threads of 256 KiB of stack (macOS gives 512) | passes |
-| `broken.py`: 17 broken copies of the library and an unbroken one (built-in back end) | 17 caught, the unbroken one passes. The first run missed 3: two of the tests were too weak, one said FAILED and ended with success; mended |
+| `broken.py`: the first 17 broken copies of the library and an unbroken one (built-in back end) | 17 caught, the unbroken one passes. The first run missed 3: two of the tests were too weak, one said FAILED and ended with success; mended |
 
 The first run of the live test found one real fault (the thread slept until its next timer if the node spoke while TLS was finishing) and two smaller ones (a second call had only what was left of the first one's 10 s; a relay lost after a server did not answer was never joined again). All mended, each with a test.
 

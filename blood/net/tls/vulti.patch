@@ -1,0 +1,150 @@
+--- a/handshake/wire.blood
++++ b/handshake/wire.blood
+@@ -532,7 +532,8 @@
+     if certs.len() == 0 { fail RuleBroken { rule: Rule.Decode } }
+     let leaf_span: std.bytes.Span = certs[0]
+     let verified_res: Result<Verified, CertRejected> = std.sync.Shared.with<TrustStore, Result<Verified, CertRejected>>(fl.cfg.roots, |roots: TrustStore| -> Result<Verified, CertRejected> {
+-        try { Result<Verified, CertRejected>.Ok { value: verify_server_chain(roots, msg, certs, fl.cfg.server_name, fl.now)? } }
++        // VULTI PATCH: `ClientConfig.judged_outside`.
++        try { Result<Verified, CertRejected>.Ok { value: if fl.cfg.judged_outside { read_server_leaf(msg, certs, fl.cfg.server_name, fl.now)? } else { verify_server_chain(roots, msg, certs, fl.cfg.server_name, fl.now)? } } }
+         catch { err => Result<Verified, CertRejected>.Err { error: err } }
+     })
+     let verified: Verified = match verified_res {
+@@ -540,6 +541,7 @@
+         .Err(error) => fail error
+     }
+     if !x509_key_in_bounds(verified.leaf.key, leaf_span.len.to_u64()) { fail RuleBroken { rule: Rule.InternalError } }
++    if fl.cfg.judged_outside { for c in certs { fl.chain.push(std.slice.to_vec(span_bytes(msg, c))) } }
+     fl.transcript.update(msg)
+     (leaf_span, verified.leaf.key, verified.leaf.not_after, verified.chain_len)
+ }
+@@ -604,7 +606,7 @@
+         .None => Option.None
+     }
+     fl.alpn = Option.None
+-    PeerInfo { suite: fl.suite, group: fl.group, scheme, alpn, chain_len: leaf.chain_len, not_after: leaf.not_after }
++    PeerInfo { suite: fl.suite, group: fl.group, scheme, alpn, chain_len: leaf.chain_len, not_after: leaf.not_after, unjudged: std.mem.replace(mut fl.chain, []) }
+ }
+ 
+ /// Takes one whole message of the server's flight and moves `wait` on: the one place the
+--- a/handshake.blood
++++ b/handshake.blood
+@@ -58,6 +58,8 @@
+     priv write: HalfConn
+     /// Protected handshake content that is not yet a whole message.
+     priv inbox: std.bytes.Bytes
++    /// VULTI PATCH: `PeerInfo.unjudged`.
++    priv chain: Vec<Vec<u8>> = []
+     /// Index into `cfg.alpn` for the ALPN protocol EncryptedExtensions chose.
+     priv alpn: Option<u64>
+     /// Whether the server sent a CertificateRequest (§4.3.2), answered with an empty Certificate
+@@ -792,9 +794,9 @@
+ priv fn hs_established(move state: TrafficState) -> Session { Session { guard: SessionGuard.open(), state } }
+ 
+ priv fn hs_config(move cfg: ClientConfig) -> ClientHandshakeConfig {
+-    let ClientConfig { server_name, roots, alpn, sig_schemes } = cfg
++    let ClientConfig { server_name, roots, alpn, sig_schemes, judged_outside } = cfg
+     ClientHandshakeConfig {
+-        server_name, roots: std.sync.Shared.new<TrustStore>(move roots), alpn, sig_schemes,
++        server_name, roots: std.sync.Shared.new<TrustStore>(move roots), alpn, sig_schemes, judged_outside,
+     }
+ }
+ 
+@@ -804,6 +806,7 @@
+         roots: std.sync.Shared.share<TrustStore>(cfg.roots),
+         alpn: cfg.alpn.clone(),
+         sig_schemes: cfg.sig_schemes.clone(),
++        judged_outside: cfg.judged_outside,
+     }
+ }
+ 
+@@ -826,13 +829,12 @@
+     move alpn: Vec<str>,
+     move sig_schemes: Vec<SigScheme>,
+ ) -> Client {
+-    Client { cfg: ClientHandshakeConfig { server_name, roots, alpn, sig_schemes } }
++    Client { cfg: ClientHandshakeConfig { server_name, roots, alpn, sig_schemes, judged_outside: false } }
+ }
+ 
+ /// Takes ownership of a reusable client configuration without cloning its trust store.
+ pub fn Client.from_config(move config: ClientConfig) -> Client {
+-    let ClientConfig { server_name, roots, alpn, sig_schemes } = config
+-    Client.from_shared(server_name, std.sync.Shared.new<TrustStore>(move roots), alpn, sig_schemes)
++    Client { cfg: hs_config(move config) }
+ }
+ 
+ /// Starts a handshake that shares this client's trust store. The client remains usable for more
+--- a/package.blood
++++ b/package.blood
+@@ -1,3 +1,5 @@
++/// VULTI: a copy of upstream's `pkg/tls` at v0.0.23 without its tests, with one patch (vulti.patch; reports/net/ios-roots.md).
++///
+ /// EARLY PRE-ALPHA and UNAUDITED. Do not use in production.
+ /// APIs will change.
+ ///
+@@ -8,10 +10,4 @@
+ Package {
+     name: "tls"
+     caps: [.Fs]
+-    test_caps: [.Fs, .Net, .Process, .Env, .Stdio, .Tty, .Clock, .Random, .Scheduler]
+-    test_deps: [Dep { name: "verify" }]
+-    batches: [
+-        Batch { name: "tls", include: ["pkg/tls/*.blood"], exclude: ["pkg/tls/*_tests.blood"] }
+-        Batch { name: "tests", marks: [.Test, .Leaf], include: ["pkg/tls/*_tests.blood"] }
+-    ]
+ }
+--- a/types.blood
++++ b/types.blood
+@@ -951,6 +951,10 @@
+     /// Signature schemes offered in `signature_algorithms`, most preferred first; empty offers
+     /// `SIG_SCHEMES` in order.
+     pub sig_schemes: Vec<SigScheme> = []
++    /// VULTI PATCH: no path to `roots` is looked for. The leaf is still held against its name, its time and
++    /// its use, and has to sign the handshake; `PeerInfo.unjudged` then has the chain, and THE CALLER HAS TO
++    /// have it judged before it uses the session for anything.
++    pub judged_outside: bool = false
+ }
+ 
+ /// The per-handshake client configuration. Roots are shared; the other fields are cloned when a
+@@ -960,6 +964,7 @@
+     priv roots: std.sync.Shared<TrustStore>
+     priv alpn: Vec<str>
+     priv sig_schemes: Vec<SigScheme>
++    priv judged_outside: bool
+ }
+ 
+ /// A reusable client configuration. Each handshake shares its trust store instead of copying
+@@ -993,6 +998,9 @@
+     pub chain_len: u8
+     /// The leaf's notAfter, in Unix seconds.
+     pub not_after: i64
++    /// VULTI PATCH: with `ClientConfig.judged_outside`, the certificates as the server sent them, its own first,
++    /// which nobody has judged yet. Else none.
++    pub unjudged: Vec<Vec<u8>> = []
+ }
+ 
+ /// 32 secret bytes: an (EC)DHE shared secret on its way into the key schedule. Linear, so it is
+--- a/x509/verify.blood
++++ b/x509/verify.blood
+@@ -447,6 +447,21 @@
+     Verified { leaf, chain_len: path.len().to_u8() }
+ }
+ 
++/// VULTI PATCH: what `verify_server_chain` asks of the leaf by itself, and nothing of who signed it: that is for the caller
++/// to have judged (`ClientConfig.judged_outside`).
++priv fn read_server_leaf(src: [u8], certs: Vec<std.bytes.Span>, name: ServerName, now: std.time.Timestamp) -> Verified fails { CertRejected } {
++    if certs.is_empty() { fail CertRejected { fault: CertError.BadEncoding, depth: 0 } }
++    if certs[0].off.to_u64() + certs[0].len.to_u64() > src.len {
++        fail CertRejected { fault: CertError.BadEncoding, depth: 0 }
++    }
++    let leaf_der: [u8] = span_bytes(src, certs[0])
++    let leaf: Cert = Cert.parse(leaf_der)?
++    if x509_leaf_fault(leaf, x509_seconds(now)) is .Some(fault) { fail CertRejected { fault, depth: 0 } }
++    let covered: bool = try { x509_covers(leaf, leaf_der, name)? } catch { BadDer { .. } => fail CertRejected { fault: CertError.BadEncoding, depth: 0 } }
++    if !covered { fail CertRejected { fault: CertError.NameMismatch, depth: 0 } }
++    Verified { leaf, chain_len: certs.len().to_u8() }
++}
++
+ /// A certificate on the path being built: where it sits in the bytes the server sent, and what
+ /// it parsed to. Its ranges are ranges of its own bytes.
+ @derive(Copy)

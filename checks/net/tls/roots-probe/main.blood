@@ -1,0 +1,16 @@
+/// The system's trust store, or why there is none.
+namespace rootsprobe
+
+pub fn main() {
+    provide { std.sys.Host } {
+        let said = try { "${tls.TrustStore.system()?.len()} roots" } catch { e => "$e" }
+        let _ = try std.sys.Stdio.write_out("$said\n")
+    }
+}
+
+/// For a program in C, as on iOS, where Blood makes libraries alone: writes what `main` would say. Its length.
+@export("roots_probe")
+pub fn roots_probe(mut out: [u8]) -> u64 {
+    let said = provide { std.sys.TlsRoots.Live } { try { "${tls.TrustStore.system()?.len()} roots" } catch { e => "$e" } }
+    std.slice.copy_bytes(mut out, std.bytes.of_str(said))
+}

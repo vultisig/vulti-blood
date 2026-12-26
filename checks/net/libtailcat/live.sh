@@ -1,5 +1,5 @@
 #!/bin/sh
-# live.sh REAL.so BLOOD.so PEER SCRATCH [PAIR ...]: live.py in a namespace with loopback alone, with a relay of its own; with `again`, again.py.
+# live.sh REAL.so BLOOD.so PEER SCRATCH [PAIR ...]: live.py in a namespace with loopback alone, with a relay of its own; with `again`, again.py; with `judge BLOOD_LIKE_IOS.so`, judge.py.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 if [ "${VN_INSIDE:-}" != 1 ]; then VN_INSIDE=1 exec "$here/../tailcat-peer/loopback.sh" "$0" "$@"; fi
@@ -11,6 +11,6 @@ i=0; while [ ! -s real.json ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); don
 python3 -I -c 'import json; open("root.pem", "w").write(json.load(open("real.json"))["derp_tls_cert"])'
 [ "${LIGHT:-}" = 1 ] && python3 -I -c 'import json; json.dump({"RegionID": 900, "RegionCode": "test", "Nodes": [{"Name": "900a", "RegionID": 900, "HostName": "127.0.0.1", "IPv4": "127.0.0.1", "IPv6": "none", "STUNPort": -1, "DERPPort": json.load(open("real.json"))["derp_tls_port"]}]}, open("real.json.x", "w"))' && mv real.json.x real.json
 export SSL_CERT_FILE=$PWD/root.pem
-if [ "${1:-}" = again ]; then timeout 90 python3 "$here/again.py" "$blood" real.json; else timeout 90 python3 "$here/live.py" "$real" "$blood" real.json "$@"; fi; r=$?
+if [ "${1:-}" = again ]; then timeout 90 python3 "$here/again.py" "$blood" real.json; elif [ "${1:-}" = judge ]; then timeout 110 python3 "$here/judge.py" "$blood" "$2" real.json; else timeout 90 python3 "$here/live.py" "$real" "$blood" real.json "$@"; fi; r=$?
 exec 3>&-; wait $server
 exit $r

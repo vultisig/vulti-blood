@@ -5,6 +5,20 @@ namespace libtailcat
 
 /// tailcat's patience with a server that does not answer (Client.ping).
 const ANSWER_NS: u64 = 10_000_000_000
+/// Who judges a relay's certificates, if it is not Blood by the system's roots (tailcat_judge.h, tc.c).
+pub extern service Judge {
+    /// 0: Blood. 1: the app's judge. 2: nobody, and so every relay is refused.
+    fn mode() -> i32 = "tcb_judge_mode"
+    /// Shows it a chain and a host, on a thread of its own; 0 if that cannot be done.
+    fn begin(chain: [u8], host: [u8]) -> u64 = "tcb_judge_begin"
+    /// 1: yes. 0: not yet. Else no.
+    fn answer(q: u64) -> i32 = "tcb_judge_answer"
+    fn end(q: u64) = "tcb_judge_end"
+}
+
+/// How long it may take: less than the node waits for a relay to let it in.
+const JUDGE_MS: u64 = 8_000
+
 /// Until a relay's TCP connection stands. After it the node counts (10 s to be let in).
 const DIAL_MS: u64 = 5_000
 const PIECE: u64 = 65_536
@@ -414,7 +428,7 @@ pub fn bury(move s: State) {
 
 // ---- the thread
 
-pub fn serve(p: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Env, std.sys.Fs } {
+pub fn serve(p: std.sync.Shared<std.sync.Mutex<State>>) needs { Judge, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Env, std.sys.Fs } {
     let poller = std.sys.Poll.open() catch { _ => return }
     defer { let _ = try std.sys.Poll.close(mut poller) }
     let waker = poller.waker(std.sys.Token { raw: 2 }) catch { _ => return }
@@ -614,14 +628,23 @@ fn hear_air(a: Air, mut buf: std.bytes.Bytes) -> Vec<tailcat.Datagram> needs { s
 }
 
 /// The connection to a relay, TLS on it.
-linear struct Line { fd: std.os.Fd, cover: secure.Channel, wire: std.bytes.Bytes }
+linear struct Line {
+    fd: std.os.Fd,
+    cover: secure.Channel,
+    wire: std.bytes.Bytes,
+    host: str,
+    /// What the app's judge was asked, 0 for nothing, and until when it may answer.
+    question: u64,
+    until: u64,
+}
 
 /// It could not be made, or broke.
 @derive(Copy)
 struct Lost {}
 
-fn drop(move l: Line, mut poller: std.sys.Poller) needs { std.sys.Net, std.sys.Poll } {
-    let Line { fd, cover, .. } = move l
+fn drop(move l: Line, mut poller: std.sys.Poller) needs { std.sys.Net, std.sys.Poll, Judge } {
+    let Line { fd, cover, question, .. } = move l
+    if question != 0 { Judge.end(question) }
     let bye = std.bytes.Bytes.new()
     cover.close(mut bye)
     if bye.len() > 0 { let _ = try std.sys.Net.send_from(fd, bye, 0) }
@@ -649,7 +672,7 @@ fn places(n: tcaddr.Node) -> Vec<std.sys.SocketAddr> needs { std.sys.Dns } {
 }
 
 fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n: tcaddr.Node, mut air: Air) -> Line
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Env, std.sys.Fs } fails { Lost } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Env, std.sys.Fs, Judge } fails { Lost } {
     if n.derp_port < 0 || n.derp_port > 65535 { fail Lost {} }
     let seed: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut seed)
@@ -658,14 +681,19 @@ fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n
         let _ = std.slice.copy_bytes(mut seed, r)
         std.Vec.zeroize(mut r)
     } catch { _ => fail Lost {} }
-    let store = roots()?
-    let c = secure.Channel.new(n.host, n.cert, n.insecure, move store, seed, std.sys.Clock.wall()) catch { _ => fail Lost {} }
+    let who = Judge.mode()
+    let c = if who == 0 {
+        let store = roots()?
+        secure.Channel.new(n.host, n.cert, n.insecure, move store, seed, std.sys.Clock.wall()) catch { _ => fail Lost {} }
+    } else if who == 1 {
+        secure.Channel.judged(n.host, n.cert, n.insecure, seed, std.sys.Clock.wall()) catch { _ => fail Lost {} }
+    } else { fail Lost {} }
     let wire = std.bytes.Bytes.new()
     for a in places(n) {
         if is_closed(p) { break }
         if connected(p, mut poller, a, mut air) is .Some(fd) {
             let _ = try c.start(mut wire)
-            return Line { fd, cover: c, wire }
+            return Line { fd, cover: c, wire, host: n.host.clone(), question: 0, until: 0 }
         }
     }
     c.close(mut wire)
@@ -694,8 +722,28 @@ fn connected(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poll
     .None
 }
 
+/// While the app's judge has the relay's chain: false if it is refused, else when to look again, 0 if there is nothing to wait
+/// for.
+fn judged(mut l: Line, mut plain: std.bytes.Bytes, now: u64) -> Option<u64> needs { Judge } {
+    let .Some(chain) = l.cover.question() else { return .Some(0) }
+    if l.question == 0 {
+        let b: Vec<u8> = []
+        for c in chain {
+            b.push_u32_be(c.len().to_u32())
+            b.push_bytes(c)
+        }
+        l.question = Judge.begin(b, std.bytes.of_str(l.host))
+        if l.question == 0 { return .None }
+        l.until = now + JUDGE_MS
+    }
+    let a = Judge.answer(l.question)
+    if a == 0 && now < l.until { return .Some(now + 20) }
+    let yes = a == 1 && now < l.until
+    if try { l.cover.verdict(yes, mut plain, mut l.wire)?; true } catch { _ => false } { .Some(0) } else { .None }
+}
+
 /// Carries on until the connection breaks or the peer is closed. Whether the relay ever let us in.
-fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut l: Line, mut air: Air) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Lost } {
+fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut l: Line, mut air: Air) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, Judge } fails { Lost } {
     let rx = std.bytes.Bytes.with_capacity(PIECE)
     let plain = std.bytes.Bytes.new()
     let tx = std.bytes.Bytes.new()
@@ -706,6 +754,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
         // Joined again at once, on the new network.
         if look_at_network(p, mut air, now) { return true }
         let heard = hear_air(air, mut buf)
+        let .Some(look) = judged(mut l, mut plain, now) else { return up }
         let wall = std.sys.Clock.wall()
         let ready = l.cover.ready()
         // The node looks at how much waits to know when to hold back, so it is taken only as it can go out.
@@ -758,6 +807,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
         std.sys.Poll.modify_fd(mut poller, l.fd.borrow(), std.sys.Token { raw: 1 }, interest) catch { _ => fail Lost {} }
         let at = millis()
         let until = std.num.min(next ?? at + 1000, air.looked + LOOK_EVERY)
+        if look > 0 { until = std.num.min(until, look) }
         let events: Vec<std.sys.PollEvent> = []
         let _ = std.sys.Poll.wait(mut poller, mut events, .Some(if more || until <= at { 0 } else { (until - at) * 1_000_000 })) catch { _ => fail Lost {} }
         for _ in 0..16u64 {

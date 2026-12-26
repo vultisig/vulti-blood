@@ -34,7 +34,7 @@ environment's HTTPS proxy, which passes the TLS unread: the relay's own certific
 | `CertName`: another name than the host's, or `sha256-raw:` | supported | refused. The map the app uses has neither |
 | A CA's certificate used as the server's own | taken | refused by upstream's `tls`. Go's `httptest` has such a one, so the test relay makes its own |
 | Fast start (the relay's key in its certificate) | saves a round trip | not used; a relay answers either way |
-| Roots | the system's, and Let's Encrypt's built in | the caller's |
+| Roots | the system's, and Let's Encrypt's built in | the caller's; on iOS the system judges the chain (`ios-roots.md`) |
 
 ## Speed (RAN, quiet machine)
 
@@ -55,4 +55,4 @@ Blood to Blood 1.2 to 1.4 (4). **Two of the 22 other runs of "tailcat dials Bloo
 
 ## Run
 
-`checks/net/tailcat/README.md`. `tls` is upstream's package at v0.0.23, by `package.lock`; how to get it offline: `status.md`.
+`checks/net/tailcat/README.md`. `tls` is upstream's package at v0.0.23; since decision 29 a copy with a patch for iOS, `blood/net/tls` (`ios-roots.md`). Without a judge the patched parts are not used.

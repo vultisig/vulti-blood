@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deliberately broken copies of blood/net/secure/channel.blood, each of which
+"""Deliberately broken copies of blood/net/secure/channel.blood and of our patch to blood/net/tls, each of which
 the package's own tests must catch: broken.py SCRATCH [NUMBER ...]."""
 import os, pathlib, shutil, subprocess, sys
 
@@ -9,19 +9,26 @@ COPIES = [
     ("tls.ServerName.parse(host)?", "tls.ServerName.parse(\"example.test\")?", "the certificate checked for another host"),
     ("        if what is .NeedMore { return }\n", "        if !(what is .PeerClosed) { return }\n", "one record taken of many"),
     ("        if what is .PeerClosed {", "        if false {", "a goodbye not noticed"),
-    ("            put(mut c, move other)\n            fail .NotReady", "            put(mut c, move other)", "data given up before the handshake"),
+    ("            put(mut c, move other)\n            fail .NotReady\n        },\n    }\n}\n\nfn end", "            put(mut c, move other)\n        },\n    }\n}\n\nfn end", "data given up before the handshake"),
     ("        .Cert { .. } => .BadCertificate,", "", "a bad certificate told as something else"),
+    ("                    put(mut c, .Judging {", "                    wire.push_bytes(out)\n                    put(mut c, .Judging {", "our last word said before the chain is judged"),
+    ("            put(mut c, move other)\n            fail .NotReady\n        },\n    }\n    // What", "            put(mut c, move other)\n        },\n    }\n    // What", "a verdict nobody asked for taken"),
+    ("            if !yes {", "            if false {", "a no taken for a yes"),
+    ("        if c.rx.len() > MAX_EARLY {", "        if false {", "early data without end"),
+    ("server_name, roots, judged_outside: outside }", "server_name, roots, judged_outside: true }", "nobody judges where the roots should"),
+    ("tls/x509/verify.blood", "    if x509_leaf_fault(leaf, x509_seconds(now)) is .Some(fault) { fail CertRejected { fault, depth: 0 } }\n    let covered", "    let covered", "a certificate out of its time shown to the judge"),
+    ("tls/x509/verify.blood", "    if !covered { fail CertRejected { fault: CertError.NameMismatch, depth: 0 } }\n    Verified { leaf, chain_len: certs", "    Verified { leaf, chain_len: certs", "another host's certificate shown to the judge"),
 ]
 scratch = pathlib.Path(sys.argv[1]).resolve()
 only = [int(x) for x in sys.argv[2:]] or range(len(COPIES))
 ok = 0
 for i in only:
-    old, new, why = COPIES[i]
+    file, old, new, why = COPIES[i] if len(COPIES[i]) == 4 else ("secure/channel.blood", *COPIES[i])
     d = scratch / f"b{i}"
     shutil.rmtree(d, ignore_errors=True)
     (d / "ws").mkdir(parents=True)
     subprocess.run([HERE / "../tailcat/stage.sh", d / "ws"], check=True)
-    f = d / "ws/blood/net/secure/channel.blood"
+    f = d / "ws/blood/net" / file
     s = f.read_text()
     assert s.count(old) == 1, (i, why, s.count(old))
     f.write_text(s.replace(old, new))

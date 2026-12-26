@@ -5,10 +5,15 @@
  * tcb_* answer a status and one more: 0 means that the call trapped.
  */
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "tailcat.h"
+#include "tailcat_judge.h"
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 
 typedef struct { uint64_t n, text; } reply; /* api.blood's `out` */
 #define OUT(r) (uint64_t *)&(r), 2
@@ -68,6 +73,98 @@ void tcb_thread_join(uint64_t at) {
     pthread_join(t->id, NULL);
     free(t);
 }
+
+/* ---- who judges a relay's certificates (tailcat_judge.h) */
+
+/* iOS and its relatives, or a build that is to behave like them (the tests). */
+#if (defined(__APPLE__) && TARGET_OS_IPHONE) || defined(TC_NO_SYSTEM_ROOTS)
+#define NO_ROOTS 1
+#else
+#define NO_ROOTS 0
+#endif
+
+static _Atomic(tc_chain_judge) the_judge;
+/* Judges that have not returned: a system that hangs must not cost a thread for every try. */
+static atomic_int judging;
+#define MOST_JUDGING 8
+
+int32_t tc_set_chain_judge(tc_chain_judge judge) {
+    atomic_store(&the_judge, judge);
+    return TC_OK;
+}
+
+/* 0: the system's roots, by Blood. 1: the judge. 2: nobody, so refuse. */
+int32_t tcb_judge_mode(void) { return atomic_load(&the_judge) ? 1 : NO_ROOTS ? 2 : 0; }
+
+typedef struct {
+    atomic_int refs, answer; /* answer: 0 none yet, 1 yes, 2 no */
+    tc_chain_judge judge;
+    size_t count;
+    const uint8_t **certificates;
+    size_t *lengths;
+    uint8_t *bytes;
+    char *host;
+} question;
+
+static void drop(question *q) {
+    if (atomic_fetch_sub(&q->refs, 1) != 1) return;
+    free(q->certificates); free(q->lengths); free(q->bytes); free(q->host); free(q);
+}
+
+static void *ask(void *at) {
+    question *q = at;
+    int32_t yes = q->judge(q->certificates, q->lengths, q->count, q->host);
+    atomic_store(&q->answer, yes == 1 ? 1 : 2);
+    atomic_fetch_sub(&judging, 1);
+    drop(q);
+    return NULL;
+}
+
+/* `chain`: each certificate with its length before it, 4 bytes big-endian. 0 if it cannot be asked. */
+uint64_t tcb_judge_begin(const uint8_t *chain, size_t len, const uint8_t *host, size_t host_len) {
+    size_t n = 0, at = 0, k = 0;
+    for (; at < len; n++) {
+        if (len - at < 4) return 0;
+        size_t l = (size_t)chain[at] << 24 | (size_t)chain[at + 1] << 16 | (size_t)chain[at + 2] << 8 | chain[at + 3];
+        if (l == 0 || l > len - at - 4) return 0;
+        at += 4 + l;
+    }
+    if (!n || !host_len || memchr(host, 0, host_len)) return 0;
+    question *q = calloc(1, sizeof *q);
+    if (!q) return 0;
+    atomic_init(&q->refs, 1);
+    atomic_init(&q->answer, 0);
+    q->judge = atomic_load(&the_judge);
+    q->count = n;
+    q->certificates = calloc(n, sizeof *q->certificates);
+    q->lengths = calloc(n, sizeof *q->lengths);
+    q->bytes = malloc(len);
+    q->host = calloc(host_len + 1, 1);
+    if (!q->judge || !q->certificates || !q->lengths || !q->bytes || !q->host) { drop(q); return 0; }
+    memcpy(q->bytes, chain, len);
+    memcpy(q->host, host, host_len);
+    for (at = 0; k < n; k++) {
+        q->lengths[k] = (size_t)chain[at] << 24 | (size_t)chain[at + 1] << 16 | (size_t)chain[at + 2] << 8 | chain[at + 3];
+        q->certificates[k] = q->bytes + at + 4;
+        at += 4 + q->lengths[k];
+    }
+    if (atomic_fetch_add(&judging, 1) >= MOST_JUDGING) { atomic_fetch_sub(&judging, 1); drop(q); return 0; }
+    atomic_store(&q->refs, 2);
+    pthread_t id;
+    pthread_attr_t a;
+    pthread_attr_init(&a);
+    pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
+    pthread_attr_setstacksize(&a, 1 << 20);
+    int bad = pthread_create(&id, &a, ask, q);
+    pthread_attr_destroy(&a);
+    if (bad) { atomic_fetch_sub(&judging, 1); drop(q); drop(q); return 0; }
+    return (uint64_t)(uintptr_t)q;
+}
+
+int32_t tcb_judge_answer(uint64_t at) { return atomic_load(&((question *)(uintptr_t)at)->answer); }
+
+/* Whatever it says later is heard by nobody. */
+void tcb_judge_end(uint64_t at) { drop((question *)(uintptr_t)at); }
 
 /* ---- answers */
 

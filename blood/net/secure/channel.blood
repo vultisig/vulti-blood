@@ -22,20 +22,61 @@ pub enum Error {
 
 linear enum Phase {
     Shaking { hs: tls.TlsHandshake }
+    /// All of the handshake is checked but who signed the certificate. `last` is our own last word, not sent before that is known.
+    Judging { session: tls.Session, chain: Vec<Vec<u8>>, last: std.bytes.Bytes }
     Open { session: tls.Session }
     Over
 }
 
+/// What may come while the chain is judged.
+const MAX_EARLY: u64 = 65_536
+
 /// One connection. Linear: end it with `close`, which wipes its keys.
-pub linear struct Channel { phase: Phase, rx: std.bytes.Bytes }
+pub linear struct Channel { phase: Phase, rx: std.bytes.Bytes, outside: bool }
 
 /// For the relay `host`; `cert` and `insecure` as the map or address has them. `seed`: 32 new random
 /// bytes, for this connection alone; the caller wipes its copy.
 pub fn Channel.new(host: str, cert: str, insecure: bool, move roots: tls.TrustStore, seed: [u8; 32], now: std.time.Timestamp) -> Channel fails { Error } {
+    make(host, cert, insecure, move roots, false, seed, now)?
+}
+
+/// The same where the system does not tell its roots (iOS), but judges a chain it is shown: once the handshake is through,
+/// `question` has the server's chain and `ready` stays false, nothing is sent or read, until `verdict`. What Blood can check
+/// it still does: the certificate's name, time and use, and that the server has its key.
+pub fn Channel.judged(host: str, cert: str, insecure: bool, seed: [u8; 32], now: std.time.Timestamp) -> Channel fails { Error } {
+    make(host, cert, insecure, tls.TrustStore.new(), true, seed, now)?
+}
+
+fn make(host: str, cert: str, insecure: bool, move roots: tls.TrustStore, outside: bool, seed: [u8; 32], now: std.time.Timestamp) -> Channel fails { Error } {
     if insecure || (!cert.is_empty() && cert != host) { fail .NotSupported }
     let server_name = try { tls.ServerName.parse(host)? } catch { tls.BadServerName { .. } => fail Error.BadHost }
-    let hs = tls.TlsHandshake.client(tls.ClientConfig { server_name, roots }, seed, now)
-    Channel { phase: .Shaking { hs }, rx: std.bytes.Bytes.new() }
+    let hs = tls.TlsHandshake.client(tls.ClientConfig { server_name, roots, judged_outside: outside }, seed, now)
+    Channel { phase: .Shaking { hs }, rx: std.bytes.Bytes.new(), outside }
+}
+
+/// The certificates that wait for a verdict, as the server sent them, its own first.
+pub fn Channel.question(c: Channel) -> Option<Vec<Vec<u8>>> {
+    match c.phase { .Judging { chain, .. } => .Some(chain.clone()), _ => .None }
+}
+
+/// Whether the system trusts the chain in `question` for this connection's host. Counts once, for this connection alone.
+pub fn Channel.verdict(mut c: Channel, yes: bool, mut plain: std.bytes.Bytes, mut wire: std.bytes.Bytes) fails { Error } {
+    match std.mem.replace(mut c.phase, Phase.Over) {
+        .Judging { session, last, .. } => {
+            if !yes {
+                session.abort()
+                fail .BadCertificate
+            }
+            wire.push_bytes(last)
+            put(mut c, .Open { session })
+        },
+        other => {
+            put(mut c, move other)
+            fail .NotReady
+        },
+    }
+    // What came meanwhile.
+    c.receive([], mut plain, mut wire)?
 }
 
 pub fn Channel.ready(c: Channel) -> bool { c.phase is .Open { .. } }
@@ -54,6 +95,14 @@ pub fn Channel.receive(mut c: Channel, data: [u8], mut plain: std.bytes.Bytes, m
         shake(mut c, mut wire)?
         if !c.ready() { return }
     }
+    if c.phase is .Judging { .. } {
+        // Not looked at. A relay has nothing to say before it heard from us but a few words.
+        if c.rx.len() > MAX_EARLY {
+            end(mut c, mut wire)
+            fail .Broken
+        }
+        return
+    }
     while true {
         let what = opened(mut c, mut plain, mut wire)?
         if what is .NeedMore { return }
@@ -67,10 +116,26 @@ pub fn Channel.receive(mut c: Channel, data: [u8], mut plain: std.bytes.Bytes, m
 fn shake(mut c: Channel, mut wire: std.bytes.Bytes) fails { Error } {
     match std.mem.replace(mut c.phase, Phase.Over) {
         .Shaking { hs } => {
-            let p = try { hs.step(mut c.rx, mut wire)? } catch { e => fail said(e) }
+            let out = std.bytes.Bytes.new()
+            let p = try { hs.step(mut c.rx, mut out)? } catch { e => {
+                wire.push_bytes(out)
+                fail said(e)
+            } }
             match move p {
-                .NeedMore { hs: next } => put(mut c, .Shaking { hs: next }),
-                .Established { session, .. } => put(mut c, .Open { session }),
+                .NeedMore { hs: next } => {
+                    wire.push_bytes(out)
+                    put(mut c, .Shaking { hs: next })
+                },
+                .Established { session, peer } => if c.outside {
+                    if peer.unjudged.len() == 0 {
+                        session.abort()
+                        fail .BadCertificate
+                    }
+                    put(mut c, .Judging { session, chain: peer.unjudged.clone(), last: out })
+                } else {
+                    wire.push_bytes(out)
+                    put(mut c, .Open { session })
+                },
             }
         },
         other => put(mut c, move other),
@@ -81,6 +146,7 @@ fn shake(mut c: Channel, mut wire: std.bytes.Bytes) fails { Error } {
 fn put(mut c: Channel, move p: Phase) {
     match std.mem.replace(mut c.phase, move p) {
         .Shaking { hs } => { let _ = hs.abort() },
+        .Judging { session, .. } => session.abort(),
         .Open { session } => session.abort(),
         .Over => {},
     }
@@ -133,6 +199,8 @@ pub fn Channel.send(mut c: Channel, plain: [u8], mut wire: std.bytes.Bytes) fail
 fn end(mut c: Channel, mut wire: std.bytes.Bytes) {
     match std.mem.replace(mut c.phase, Phase.Over) {
         .Shaking { hs } => { let _ = hs.abort() },
+        // Its keys were never used, and are not now.
+        .Judging { session, .. } => session.abort(),
         .Open { session } => session.close_notify(mut wire),
         .Over => {},
     }
@@ -144,6 +212,7 @@ pub fn Channel.close(move c: Channel, mut wire: std.bytes.Bytes) {
     let Channel { phase, .. } = move c
     match move phase {
         .Shaking { hs } => { let _ = hs.abort() },
+        .Judging { session, .. } => session.abort(),
         .Open { session } => session.abort(),
         .Over => {},
     }
