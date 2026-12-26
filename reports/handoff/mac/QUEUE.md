@@ -256,6 +256,17 @@ anywhere.
     with its mend. Change no setting. If macOS asks whether the program may
     use the local network, that is the owner's: "Needs the owner"; the run
     with that permission refused is the owner's to do, not yours.
+26. **The Blood screens' window on a Mac, first time** (decisions 37 to
+    41). `reports/handoff/mac/ui/screens.md`, SECTION 6 ONLY (sections 1 to
+    5 are older), main at `225b5f86` or later, toolkit `vulti/ui-all` at
+    the commit entry 19 names: 11 rows: the remembered frame, appearance,
+    menus, close, Quit, Reopen, the idle lock, sleep with the times of
+    lock and sleep (the vault must be locked BEFORE the Mac sleeps),
+    processor time at rest. It was compiled for macos-arm64 in the cloud
+    (268 pieces) but never linked or run: expect link errors first and
+    report each with its mend. The bundle needs CFBundleLocalizations.
+    Test vaults only, under the experiment's own bundle id; the real app
+    is not touched. Rows that need a person go to "Needs the owner".
 
 ## Done
 
