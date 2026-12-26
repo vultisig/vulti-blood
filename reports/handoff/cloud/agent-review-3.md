@@ -1,3 +1,118 @@
+**Verdict on `6d59c64` (2026-12-26): fit to merge privately for integration; not fit to ship yet. Both HIGH findings are closed. Open: the cure for finding 5 lets an agent find out which sites the user has logins on (A), and four older or left-over holes (B to E).**
+
+# Part two, 2026-12-26: the delta `3f9efa1..6d59c64`
+
+Reviewed commit: `6d59c64`, still the tip when I finished. Same limits: Linux, **all Swift read, not run**. Part one, on `3f9efa1`, is below unchanged.
+
+## My first findings, attacked again (switch on and off, the same on both)
+
+| | At `6d59c64` |
+|---|---|
+| 1 HIGH, a program adds its site | **Closed**, also with the real `vulti-relay`, locked, and over accesses. A hostile page cannot send it: the extension sends `on` only for a press in its own popup (`background.js`, read). Sites added before are still filled: B |
+| 2 HIGH, a rename drops the site's password | **Closed for every tool.** Open when the user does it: C |
+| 3, the 2FA key discarded | Closed. It can still be written over: D |
+| 4, relaunch | Closed: the access ends with the app (FFI and Swift read; the branch's FFI test) |
+| 5, a rename deletes another login | Closed for every tool. The cure opens A, and its words send the user into the same fold |
+| 6, decision 14 | Way back and names: closed in an access, with a gap (F). History: see "The history" |
+| 7, sheet without end | Open, not decided |
+| 8, merges and ties | Closed: passwords are compared, not dates. My merge test and the delete session's tie are in the branch and pass |
+
+## New findings
+
+### A. MEDIUM, new in this round. The agent learns which sites the user has logins on
+**Where:** core `may_rename`, called in `set_site` before the question; Kotlin off `mayRename`; Swift off `mayRename`.
+
+"Another login in the vault has this username on this site already" is said of **any** login, allowed or not. `vulti_set_site` checks it before it asks the user. So an agent with one allowed login tries sites: the ones the user has are told, silently.
+
+- A site the user does *not* have would bring up a question. That is avoided by asking for access on a second connection first: while the sheet is up no question shows and none is counted. Run: 200 sites, 1 found, **0 questions**.
+- After three refused questions it works too, for good: "taken" is still said first.
+- `vulti_set_username` tells the usernames on the login's own site, with no limit.
+
+**Reproduce:** `r3_a_move_tells_of_sites_not_allowed`, `..._after_the_last_question`, `r3_a_name_taken_...`; desktop `rev3dATakenNameTellsOfLoginsNotAllowed`.
+**Direction:** look only after the user's yes to a move. For a login that was not allowed, refuse in words that fit other reasons too, and count it like a question. Some of it stays for usernames on the login's own site; a limit of a few tries is enough there.
+
+### B. MEDIUM. A site added before the fix is still filled, and the sheet does not name it
+Finding 1 is in released apps, so vaults may have such sites. They count as the user's own, and the access sheet shows only the login's main site. No question.
+**Reproduce:** `rev3dASiteAddedBefore`, `r3_an_alternate_site_is_on_the_sheet`. **Direction:** list a login's alternate sites on the sheet.
+
+### C. MEDIUM. The user renames or moves a login by hand, and the password that waits is dropped without a word
+The coordinator's question. **Yes, it is in `release-26.8`**, run there and at `6d59c64`, on and off.
+
+- **How bad:** the same loss as finding 2. If the site took the agent's password, it is nowhere in Vulti, on any device, and the user has to reset it at the site. It needs an agent's save waiting in Review, and the user changing that login's username or site before settling it. That is not far-fetched: a wrong username is a reason why an agent stops half way and tells the user.
+- A **browser's** save is not lost this way: it becomes a login of its own.
+- **The tools now send the user there.** The refusal for a taken name says "they can do it themselves in Vulti". The engine then does to the user what it was kept from doing to the agent: the other login is deleted (`agent_review_3.rs`, still failing, as it is the engine).
+- **Can an agent now wedge a login for the user?** No. The user's own forms have no new check. An agent's waiting save blocks only tools, until the user settles it.
+
+**Reproduce:** `rev3dTheUsersRename`, `rev3dTheUsersMove`; `r3_a_rename_*`.
+**Direction:** in the Edit form, settle or warn first when an agent's save waits. Or let the engine keep an agent's save with no login in Review instead of dropping it; an older device would still drop it. And take those words out of the refusal.
+
+### D. MEDIUM-LOW. The agent writes an old 2FA key over the new one
+Two setup keys saved while locked wait as two Edits. The agent keeps the newer, then the older. The key the site has is then nowhere: a 2FA code has no history. In `release-26.8` too (run). I expect the same when the user has set a newer key by hand since; not run.
+**Reproduce:** `rev3dAnOldCodeKeptOverTheNewOne`. **Direction:** an agent does not keep an Edit that changes a code the login has.
+
+### E. LOW. A lock that comes in the middle of a call leaves passwords in memory
+**Where:** core `keep_past` and `by_agents` (new), `check_signin` (older). The vault is read for a tool, it locks, and the tool goes on with what was read. The remembered passwords are then filled in again after the wipe, and stay until the next lock or end. The window is as long as one read of the vault.
+**Reproduce:** `r3_a_lock_under_a_call_leaves_no_password` (unit test). **Direction:** `locked()` raises a number, and nothing is remembered from a read made before it.
+
+### F. LOW, together
+- **"Only they can change it now" is not true after a lock.** After ten changes, if the user sets a password once the vault has been locked, the app does not see that it was the user, and the agent stays refused until the app restarts. Safe, but wrong (`r3_the_users_change_after_a_lock_is_seen`).
+- **A site the user left in an earlier access:** if an agent had moved the login away and back before, the next access lets a tool move it there again unasked (`r3_a_site_the_user_left_in_an_earlier_access`).
+- By `rev3dARenameKeepsAWaitingCode`: when an agent renames a login whose 2FA key waits, the key becomes a second login by itself, without the user's Review. Nothing is lost.
+
+## The passwords kept in memory
+
+| Path | Wiped? |
+|---|---|
+| Lock; End; `vulti_end_session` | yes (tests; both noticed when taken out) |
+| Time runs out | only at the next call, page question, lock or End: the app has no timer. The same as for rotations |
+| A change that fails | yes, and not put back after a lock |
+| A panic | dropped, so wiped, as the stack unwinds; what is in the shared state stays until the next lock |
+| A crash, or swap | no: they can be in a dump or in swap, like the rest of the open vault |
+| Lock in the middle of a call | **no**: E |
+
+They reach no log, no `Debug` and no FFI type (read). The old Kotlin and Swift can only let go of them.
+
+## The history
+
+6,000 random sessions, 106,538 steps of the agent, 26,641 merges, with ties, locks, ends and new accesses:
+
+- **One the login has had since the access, with no lock between: never lost.**
+- **The last one the user set: lost 25 times.** It takes a conflict with another device that puts entries below the agent's, then an end or a lock, a new access, and up to ten changes in all. The count of ten does not see what a merge puts in.
+- **An earlier one of the user's: lost easily.** Ten changes over four accesses, with an End between. That matters when the site has the one before (a new one was kept and never got there, what `password_index` is for). Decision 14 says "before any the user set"; the code keeps the last one only. **For the owner.** (`r3_an_earlier_password_of_the_users_over_accesses`, `r3_no_mix_with_merges_pushes_one_out`)
+- **Over a restart or another device** nothing has changed: four accesses with one restart, the 11th change. SPEC says so.
+
+## What was run
+
+| | Result |
+|---|---|
+| core `agent_tools` with mine | 87 passed, **9 failed, all mine: A (3), B, F (2), 7, the history (2)** |
+| core unit tests | 4 passed, 1 failed: E |
+| engine, `agent_review_3.rs` | 2 failed: C |
+| desktop, three agent classes, off and on | 88 tests each: the branch's 67 pass; of my 21, **5 failed: A, B, C (2), D** |
+| `release-26.8`, 4 tests | 3 failed: C (2), D |
+| this round's checks taken out, core | 14 of 17 noticed. The other three are doubled by another check, or only refuse sooner |
+
+In the first run five more of mine "failed" because the tool now refuses. They take a refusal as held since; the numbers are from after that.
+F and the history are shown in the core; the old Kotlin has the same logic (read).
+
+**Not run:** any Swift; a real browser or page; Windows; Android; the full suites; clippy; the harness. The old Kotlin's new checks were not taken out one by one.
+
+## For the owner
+
+1. C and D are in released apps, as 1, 2, 3 and 5 are.
+2. The history: is the user's last password enough, or every one they set?
+3. Finding 7, the pause after declined sheets, is still open.
+
+## Needs a Mac
+
+1. All of this round's Swift: compile, then `--agent`, on and off.
+2. A and C as Swift tests. The Kotlin ones carry over.
+3. Relaunch with an access: none may be left, and the old `agent-grant` item is gone.
+
+Patches for this part: `core-6d59c64.patch`, `desktop-6d59c64.patch` and, with both parts, `desktop-release-26.8.patch`. A failing `r3_*` or `rev3*` is an open hole.
+
+---
+
 **Verdict: fit to merge privately for integration, with findings 1 to 5 recorded as blockers; not fit to ship. With no question about the site, a login's password can still be filled on an attacker's site (1), and an agent can still destroy the only copy of a password a site has (2).**
 
 # Third review of the agent tools: `align-agent` at `3f9efa1`

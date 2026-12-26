@@ -1,8 +1,8 @@
 diff --git a/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt b/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
-index 0268dbb..9effa83 100644
+index 0268dbb..ff3c7d3 100644
 --- a/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
 +++ b/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
-@@ -461,4 +461,170 @@ class AgentRotationTest : LoopbackHarness() {
+@@ -461,4 +461,224 @@ class AgentRotationTest : LoopbackHarness() {
          assertNull(d.await("the banner is gone") { it.agentGrant == null }.agentGrant)
          lockBoth(d, a)
      }
@@ -171,5 +171,59 @@ index 0268dbb..9effa83 100644
 +        val id = mapOf("login_id" to login(d.state.entries, "shop.example")!!.id)
 +        repeat(4) { n -> requestAccess(d, ::ids); repeat(if (n == 3) 2 else 3) { change(d, id) } }
 +        assertTrue(somewhere(d, "password1"), "the only password the user set is gone after four accesses, three changes each")
++    }
++
++    // ------------------- third review, second part: 6d59c64 -------------------
++
++    /** An agent's password the site took waits in Review; the USER renames or moves the login in the Edit form. No word of it, and it is gone. */
++    private fun usersOwn(name: String, change: (com.vulti.engine.VaultSession, uniffi.vulti_ffi.Entry) -> Unit) {
++        val (d, _, _) = newVault()
++        d.add("shop.example", "me", "password1")
++        requestAccess(d, ::ids)
++        val id = login(d.state.entries, "shop.example")!!.id
++        val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to id))["rotation_id"])
++        tool(d, "vulti_arm_fill", rot + ("form" to "change"))
++        val f = page(d, "shop.example")!!
++        filled(d, f, current = true, new = 2)
++        tool(d, "vulti_abort_rotation", rot)
++        val v = d.model.unlockedVault!!
++        change(v, v.contents.entries.first { it.id == id })
++        println("REV3D the user's $name: still held ${somewhere(d, f["new"] as String)}")
++        assertTrue(somewhere(d, f["new"] as String), "the user's $name dropped the password the site has")
++    }
++    @Test fun rev3dTheUsersRename() = usersOwn("rename") { v, e -> v.edit(e, e.host, "me@new.example", e.password, e.notes, e.quick) }
++    @Test fun rev3dTheUsersMove() = usersOwn("move") { v, e -> v.edit(e, "new.example", e.username, e.password, e.notes, e.quick) }
++
++    /** A browser's save that waits, the same: it becomes a login of its own, so nothing is lost. */
++    @Test fun rev3dTheUsersRenameWithABrowsersSave() {
++        val (d, _, _) = newVault()
++        d.add("shop.example", "me", "password1")
++        val v = d.model.unlockedVault!!
++        v.propose(uniffi.vulti_ffi.Entry(com.vulti.engine.newEntryId(), "shop.example", "me", "typed-there", "", true, 1_700_000_000uL, 1_700_000_000uL, false))
++        v.contents.entries.first { it.host == "shop.example" }.let { v.edit(it, it.host, "me2", it.password, it.notes, it.quick) }
++        assertTrue(somewhere(d, "typed-there"))
++    }
++
++    /** Two setup keys saved while locked, the site has the second: the agent keeps the second, then the first over it. */
++    @Test fun rev3dAnOldCodeKeptOverTheNewOne() {
++        val (d, a, _) = newVault()
++        d.add("shop.example", "me", "password1")
++        fun code(key: String) {
++            d.lock()
++            assertEquals(true, BrowserRequests.handle(mapOf("type" to "add-code", "host" to "shop.example", "username" to "me", "text" to key), d.model.browserActions, fromBrowser = true)["ok"])
++            Thread.sleep(1_100)
++            unlockHosted(d, a)
++        }
++        code("JBSWY3DPEHPK3PXPJBSWY3DP"); code("KRSXG5CTMVRXEZLUKRSXG5CT")
++        d.await("both in Review") { s -> s.pending.size == 2 }
++        requestAccess(d, ::ids)
++        fun held() = d.model.unlockedVault!!.contents.let { c -> c.pending.size to c.entries.first { it.host == "shop.example" }.totp?.secret }
++        val saves = d.model.unlockedVault!!.contents.pending.sortedByDescending { it.savedAt }
++        for (p in saves) {
++            val r = mcp(d, "tools/call", mapOf("name" to "vulti_settle_pending", "arguments" to mapOf("pending_id" to p.record, "action" to "keep")))
++            println("REV3D code kept: ${r["isError"] == false}, waiting ${held().first}")
++        }
++        val now = held()
++        assertTrue(now.first > 0 || now.second == "KRSXG5CTMVRXEZLUKRSXG5CT", "the key the site has now was written over, and is nowhere")
 +    }
  }
