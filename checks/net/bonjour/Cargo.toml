@@ -1,0 +1,19 @@
+# EXPERIMENT (reports/net/): blood/net/bonjour against simple-dns, the DNS
+# parser iroh brings (crates/vulti-net/Cargo.lock of vultisig/vulti pins both
+# crates below at these versions). A crate of its own, outside the repo's
+# workspace.
+[package]
+name = "vn-bonjour"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+simple-dns = "=0.13.1"
+bitflags = "=2.13.2"
+
+[profile.release]
+opt-level = 3
+lto = true

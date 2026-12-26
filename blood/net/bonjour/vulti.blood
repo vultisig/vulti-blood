@@ -1,0 +1,35 @@
+// What Vulti's apps advertise and look for (docs/APP-PROTOCOL.md of
+// vultisig/vulti at 3f6bfc16, "Roles and transport" and "Automatic sync").
+namespace bonjour.vulti
+
+pub const SERVICE: str = "_vulti._tcp"
+
+/// The TXT record of an automatic-sync host, and nothing else in it.
+pub fn auto_txt() -> Vec<u8> { b"\x06auto=1".to_vec() }
+
+/// An automatic-sync host's name: 16 lowercase hex characters (`isAutoName`
+/// in Mdns.kt, NsdHubFinder.kt and HostLocator.swift).
+pub fn is_auto_name(name: [u8]) -> bool {
+    if name.len() != 16 { return false }
+    for c in name { if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') { return false } }
+    true
+}
+
+/// TXT `auto=1` (`isAuto`).
+pub fn is_auto(txt: [u8]) -> bool {
+    if bonjour.dns.txt_value(txt, "auto") is .Some(v) { std.bytes.eq(v, "1") } else { false }
+}
+
+/// A host automatic sync connects to (Mdns.kt, NsdAutoSync.kt).
+pub fn is_sync_host(f: bonjour.browser.Found) -> bool { is_auto_name(f.instance) && is_auto(f.txt) }
+
+/// A host that may be showing the code that was scanned (NsdHubFinder.kt).
+pub fn is_code_host(f: bonjour.browser.Found) -> bool { !is_auto_name(f.instance) && !is_auto(f.txt) }
+
+/// Where to connect: IPv4 first, since a link-local IPv6 address needs a
+/// scope that is not always known (`addressOf`).
+pub fn address(f: bonjour.browser.Found) -> Option<std.sys.SocketAddr> {
+    if f.v4.len() > 0 { return .Some(std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_octets(f.v4[0]), f.port)) }
+    if f.v6.len() > 0 { return .Some(std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets(f.v6[0]), f.port)) }
+    .None
+}

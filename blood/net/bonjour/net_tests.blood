@@ -1,0 +1,255 @@
+// The two state machines against each other over a network made here, with a
+// clock made here. Every packet goes to every device, its sender too, as
+// multicast does.
+namespace bonjour.net_tests
+
+struct Net {
+    now: u64,
+    hosts: Vec<bonjour.responder.Responder>,
+    lookers: Vec<bonjour.browser.Browser>,
+    events: Vec<bonjour.browser.Event>,
+    sent: u64,
+    /// Drop every this many packets; 0 none.
+    drop: u64,
+}
+
+fn want<T>(move o: Option<T>) -> T fails { std.Malformed } { if move o is .Some(x) { x } else { fail std.Malformed { at: 0 } } }
+
+fn net() -> Net { Net { now: 1_000_000, hosts: [], lookers: [], events: [], sent: 0, drop: 0 } }
+
+fn from() -> std.sys.SocketAddr { std.sys.SocketAddr.localhost(5353) }
+
+fn host(name: str, on: str, port: u16, auto: bool, ip: u8, now: u64, random: u64) -> bonjour.responder.Responder fails { std.Malformed } {
+    let ad = bonjour.responder.Advert {
+        instance: name.clone(), service: "_vulti._tcp", host: on.clone(), port,
+        txt: if auto { bonjour.vulti.auto_txt() } else { [] }, v4: [[10, 0, 0, ip]], v6: [],
+    }
+    let r = want(bonjour.responder.Responder.new(move ad, now, random))?
+    r
+}
+
+fn deliver(mut n: Net, bytes: [u8]) {
+    n.sent = n.sent + 1
+    if n.drop != 0 && n.sent % n.drop == 0 { return }
+    for h in mut n.hosts { h.receive(bytes, from(), n.now, n.sent * 37) }
+    for l in mut n.lookers { l.receive(bytes, from(), n.now) }
+}
+
+fn run(mut n: Net, ms: u64) {
+    let end = n.now + ms
+    while n.now < end {
+        let out: Vec<Vec<u8>> = []
+        for h in mut n.hosts { for o in move h.poll(n.now) { out.push(o.bytes) } }
+        for l in mut n.lookers { for m in move l.poll(n.now, mut n.events) { out.push(m) } }
+        for b in out { deliver(mut n, b) }
+        n.now = n.now + 5
+    }
+}
+
+fn found(n: Net) -> Vec<str> {
+    let out: Vec<str> = []
+    for e in n.events {
+        match e {
+            .Found { it } => {
+                let at = if bonjour.vulti.address(it) is .Some(a) { "$a" } else { "-" }
+                let name = std.text.from_utf8_lossy(it.instance)
+                out.push("+ $name $at")
+            },
+            .Lost { instance } => out.push("- ${std.text.from_utf8_lossy(instance)}"),
+        }
+    }
+    out
+}
+
+fn browser(now: u64) -> bonjour.browser.Browser fails { std.Malformed } {
+    let b = want(bonjour.browser.Browser.new("_vulti._tcp", now, 0))?
+    b
+}
+
+test "a host is found, with its kind, and its goodbye is heard" {
+    let n = net()
+    n.hosts.push(host("0123456789abcdef", "one", 47001, true, 1, n.now, 3)?)
+    n.lookers.push(browser(n.now)?)
+    run(mut n, 5000)
+    assert found(n) == ["+ 0123456789abcdef 10.0.0.1:47001"]
+    if n.events[0] is .Found { it } {
+        assert bonjour.vulti.is_sync_host(it)
+        assert !bonjour.vulti.is_code_host(it)
+    }
+    for o in move n.hosts[0].stop() { deliver(mut n, o.bytes) }
+    run(mut n, 2000)
+    assert found(n) == ["+ 0123456789abcdef 10.0.0.1:47001", "- 0123456789abcdef"]
+}
+
+test "a name with dots and accents, and no TXT" {
+    let n = net()
+    n.hosts.push(host("My. Téléphone", "one", 47823, false, 1, n.now, 3)?)
+    n.lookers.push(browser(n.now)?)
+    run(mut n, 5000)
+    assert found(n) == ["+ My. Téléphone 10.0.0.1:47823"]
+    if n.events[0] is .Found { it } {
+        assert it.txt == [0]
+        assert bonjour.vulti.is_code_host(it)
+    }
+}
+
+test "one who comes later finds a host that is up, by asking" {
+    let n = net()
+    n.hosts.push(host("dev@mbp", "one", 1, false, 1, n.now, 3)?)
+    run(mut n, 60_000)
+    let before = n.sent
+    // Quiet when nobody asks.
+    run(mut n, 60_000)
+    assert n.sent == before
+    n.lookers.push(browser(n.now)?)
+    run(mut n, 1000)
+    assert found(n) == ["+ dev@mbp 10.0.0.1:1"]
+}
+
+test "a taken name is given up, and the next one used" {
+    let n = net()
+    n.hosts.push(host("dev@mbp", "one", 1, false, 1, n.now, 3)?)
+    run(mut n, 4000)
+    n.hosts.push(host("dev@mbp", "one", 2, false, 2, n.now, 3)?)
+    n.lookers.push(browser(n.now)?)
+    run(mut n, 8000)
+    assert n.hosts[0].label() == "dev@mbp"
+    assert n.hosts[1].label() == "dev@mbp (2)"
+    let f = found(n)
+    f.sort()
+    assert f == ["+ dev@mbp (2) 10.0.0.2:2", "+ dev@mbp 10.0.0.1:1"]
+}
+
+test "two who start at the same moment end with two names" {
+    for random in [0u64, 3, 100, 249] {
+        let n = net()
+        n.hosts.push(host("dev@mbp", "one", 1, false, 1, n.now, random)?)
+        n.hosts.push(host("dev@mbp", "two", 2, false, 2, n.now, 3)?)
+        run(mut n, 12_000)
+        assert n.hosts[0].phase() is .Up
+        assert n.hosts[1].phase() is .Up
+        assert n.hosts[0].label() != n.hosts[1].label()
+    }
+}
+
+test "a host whose goodbye was lost is gone when its time runs out" {
+    let n = net()
+    n.hosts.push(host("dev@mbp", "one", 1, false, 1, n.now, 3)?)
+    n.lookers.push(browser(n.now)?)
+    run(mut n, 5000)
+    let _ = n.hosts.pop()?
+    run(mut n, 125_000)
+    assert found(n) == ["+ dev@mbp 10.0.0.1:1", "- dev@mbp"]
+}
+
+test "a host that stays is never lost, by asking again before its time" {
+    let n = net()
+    n.hosts.push(host("dev@mbp", "one", 1, false, 1, n.now, 3)?)
+    n.lookers.push(browser(n.now)?)
+    run(mut n, 600_000)
+    assert found(n) == ["+ dev@mbp 10.0.0.1:1"]
+}
+
+test "one packet in three lost: found all the same" {
+    let n = net()
+    n.drop = 3
+    for i in 0..5u64 { n.hosts.push(host("host $i", "h$i", 1, false, i.to_u8(), n.now, i * 40)?) }
+    n.lookers.push(browser(n.now)?)
+    run(mut n, 60_000)
+    let names = found(n)
+    for i in 0..5u64 {
+        let want = "+ host $i 10.0.0.$i:1"
+        assert names.contains(want)
+    }
+}
+
+test "a changed address is told" {
+    let n = net()
+    n.hosts.push(host("dev@mbp", "one", 1, false, 1, n.now, 3)?)
+    n.lookers.push(browser(n.now)?)
+    run(mut n, 5000)
+    // The same device on another network: it says goodbye and comes back.
+    for o in move n.hosts[0].stop() { deliver(mut n, o.bytes) }
+    n.hosts[0] = host("dev@mbp", "one", 1, false, 9, n.now, 3)?
+    run(mut n, 5000)
+    let f = found(n)
+    assert f[f.len() - 1] == "+ dev@mbp 10.0.0.9:1"
+}
+
+test "a plain DNS client is answered alone, with its number and short times" {
+    let n = net()
+    n.hosts.push(host("dev@mbp", "one", 1, false, 1, n.now, 3)?)
+    run(mut n, 4000)
+    let q = bonjour.dns.Message.new(0)
+    q.id = 77
+    let name = want(bonjour.dns.from_dotted("_vulti._tcp.local"))?
+    q.questions = [bonjour.dns.Question { name, kind: bonjour.dns.PTR, class: bonjour.dns.IN, unicast: false }]
+    let to = std.sys.SocketAddr.localhost(40000)
+    n.hosts[0].receive(bonjour.dns.encode(q), to, n.now, 0)
+    let out = n.hosts[0].poll(n.now)
+    assert out.len() == 1
+    assert out[0].to is .Some(_)
+    let m = bonjour.dns.decode(out[0].bytes)?
+    assert m.id == 77
+    assert m.questions.len() == 1
+    assert m.answers.len() == 1
+    assert m.answers[0].ttl == 10
+    assert !m.additionals[0].flush
+}
+
+test "what the asker knows is not said again" {
+    let n = net()
+    n.hosts.push(host("dev@mbp", "one", 1, false, 1, n.now, 3)?)
+    run(mut n, 4000)
+    let q = bonjour.dns.Message.new(0)
+    let name = want(bonjour.dns.from_dotted("_vulti._tcp.local"))?
+    let mine = want(bonjour.dns.prepend("DEV@mbp", name))?
+    q.questions = [bonjour.dns.Question { name: name.clone(), kind: bonjour.dns.PTR, class: bonjour.dns.IN, unicast: false }]
+    let known = bonjour.dns.Record { name, kind: bonjour.dns.PTR, class: bonjour.dns.IN, flush: false, ttl: 2250, data: bonjour.dns.Data.Ptr { name: mine } }
+    q.answers = [known]
+    n.hosts[0].receive(bonjour.dns.encode(q), from(), n.now, 0)
+    assert n.hosts[0].next() is .None
+    // Half its time gone: said again.
+    q.answers[0].ttl = 2249
+    n.hosts[0].receive(bonjour.dns.encode(q), from(), n.now, 0)
+    assert n.hosts[0].next() is .Some(_)
+}
+
+test "answers from another port than 5353 are not believed" {
+    let n = net()
+    n.hosts.push(host("dev@mbp", "one", 1, false, 1, n.now, 3)?)
+    let b = browser(n.now)?
+    let events: Vec<bonjour.browser.Event> = []
+    for _ in 0..1000u64 {
+        for o in move n.hosts[0].poll(n.now) { b.receive(o.bytes, std.sys.SocketAddr.localhost(5354), n.now) }
+        let _ = b.poll(n.now, mut events)
+        n.now = n.now + 5
+    }
+    assert events.len() == 0
+}
+
+test "a name whose end repeats its start is written, not looked for past the end" {
+    let name = want(bonjour.dns.from_dotted("a.a.a"))?
+    let m = bonjour.dns.Message.new(0)
+    m.questions = [bonjour.dns.Question { name: name.clone(), kind: 12, class: 1, unicast: false }]
+    let back = bonjour.dns.decode(bonjour.dns.encode(m))?
+    assert back.questions[0].name == name
+}
+
+test "of an instance known by name only, the rest is asked for, again and again" {
+    let b = browser(1_000_000)?
+    let events: Vec<bonjour.browser.Event> = []
+    let name = want(bonjour.dns.from_dotted("_vulti._tcp.local"))?
+    let mine = want(bonjour.dns.prepend("dev@mbp", name))?
+    let m = bonjour.dns.Message.new(bonjour.dns.RESPONSE)
+    m.answers = [bonjour.dns.Record { name, kind: bonjour.dns.PTR, class: bonjour.dns.IN, flush: false, ttl: 4500, data: bonjour.dns.Data.Ptr { name: mine.clone() } }]
+    b.receive(bonjour.dns.encode(m), from(), 1_000_000)
+    for at in [1_000_000u64, 1_001_000, 1_003_000, 1_007_000] {
+        let out = b.poll(at, mut events)
+        assert out.len() == 1
+        let kinds: Vec<u16> = []
+        for q in bonjour.dns.decode(out[0])?.questions { if q.name == mine { kinds.push(q.kind) } }
+        assert kinds == [bonjour.dns.TXT, bonjour.dns.SRV]
+    }
+    assert events.len() == 0
+}

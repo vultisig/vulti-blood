@@ -1,0 +1,10 @@
+/// EXPERIMENT (reports/net/plan.md): Bonjour, that is multicast DNS (RFC 6762) and DNS service
+/// discovery (RFC 6763), as Vulti's apps use it: `_vulti._tcp`, TXT `auto=1`. Not shipped.
+Package {
+    name: "bonjour"
+    version: "0.1.0"
+    // .Env, .Stdio, .Random: tool.blood alone.
+    caps: [.Net, .Clock, .Env, .Stdio, .Random]
+    // vn_*: the calls of ../../../checks/net/bonjour. The rest: `std.os.set_option`.
+    ffi: Ffi { symbols: ["vn_*"] }
+}

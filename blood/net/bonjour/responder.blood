@@ -1,0 +1,531 @@
+// The side that is found: one service instance on one host name, answered
+// for as RFC 6762 sections 6 to 10 say. No sockets and no clock in here: the
+// caller brings packets, the time in milliseconds and a random number, and
+// sends what `poll` gives it.
+namespace bonjour.responder
+
+
+/// Seconds others may keep a record: those that name a host 120, the rest
+/// 75 minutes (RFC 6762 section 10).
+const HOST_TTL: u32 = 120
+const OTHER_TTL: u32 = 4500
+/// The port of multicast DNS. A question from any other is from a plain DNS
+/// client, answered on its own ("legacy", section 6.7).
+pub const PORT: u16 = 5353
+/// What a message may hold and still go out in one piece on an Ethernet.
+pub const MAX_MESSAGE: u64 = 1440
+
+/// A message to send: to everyone when `to` is `None`.
+pub struct Out { to: Option<std.sys.SocketAddr>, bytes: Vec<u8> }
+
+/// What is advertised.
+pub struct Advert {
+    /// The name people see, in UTF-8: 1 to 63 bytes, dots allowed.
+    instance: str,
+    /// `_vulti._tcp`.
+    service: str,
+    /// The host's own name, without `.local`.
+    host: str,
+    port: u16,
+    /// The TXT record's strings, each after its length; nothing for none.
+    txt: Vec<u8>,
+    v4: Vec<[u8; 4]>,
+    v6: Vec<[u8; 16]>,
+}
+
+@derive(Eq, Copy)
+pub enum Phase {
+    /// Asking whether the names are free: `sent` of the 3 questions are out.
+    Probing { sent: u64 },
+    /// Telling everyone: `sent` of the 2 announcements are out.
+    Announcing { sent: u64 },
+    Up,
+    /// Said goodbye.
+    Down,
+}
+
+struct Pending { due: u64, answers: Vec<bonjour.dns.Record>, extra: Vec<bonjour.dns.Record>, asker: std.sys.SocketAddr }
+
+pub struct Responder {
+    ad: Advert,
+    /// How many times each name was taken: "Name (2)", "host-2".
+    instance_no: u64,
+    host_no: u64,
+    label: str,
+    type_name: Vec<u8>,
+    name: Vec<u8>,
+    host_name: Vec<u8>,
+    phase: Phase,
+    /// When the phase's next message is due.
+    due: u64,
+    /// When everything was last said to everyone.
+    said: u64,
+    pending: Vec<Pending>,
+    ready: Vec<Out>,
+}
+
+/// `None` when a name does not fit in DNS. `random` spreads out devices that
+/// start together (section 8.1); it is no secret.
+pub fn Responder.new(move ad: Advert, now: u64, random: u64) -> Option<Responder> {
+    let .Some(local) = bonjour.dns.from_dotted("local") else { return .None }
+    let .Some(service) = bonjour.dns.from_dotted(ad.service) else { return .None }
+    // The labels of the service, then `local`.
+    let type_name = service[0..service.len() - 1].to_vec()
+    type_name.push_bytes(local)
+    let r = Responder {
+        ad, instance_no: 1, host_no: 1, label: "", type_name, name: [], host_name: [],
+        phase: Phase.Probing { sent: 0 }, due: now + random % 250, said: 0, pending: [], ready: [],
+    }
+    if !rename(mut r) { return .None }
+    .Some(r)
+}
+
+/// The names for the numbers as they are now. A long name gives way to its
+/// number, at a character's edge.
+fn rename(mut r: Responder) -> bool {
+    r.label = numbered(r.ad.instance, r.instance_no, " (", ")")
+    let host = numbered(r.ad.host, r.host_no, "-", "")
+    let .Some(name) = bonjour.dns.prepend(r.label, r.type_name) else { return false }
+    let .Some(local) = bonjour.dns.from_dotted("local") else { return false }
+    let .Some(host_name) = bonjour.dns.prepend(host, local) else { return false }
+    r.name = name
+    r.host_name = host_name
+    true
+}
+
+fn numbered(s: str, no: u64, before: str, after: str) -> str {
+    if no < 2 { return s.clone() }
+    let tail = "$before$no$after"
+    let keep = s.floor_char_boundary(std.num.min(s.len(), 63 - tail.len()))
+    let out = s[0..keep].clone()
+    out.push(tail)
+    out
+}
+
+/// The instance name in use, which a conflict may have changed.
+pub fn Responder.label(r: Responder) -> view str { r.label }
+
+pub fn Responder.phase(r: Responder) -> Phase { r.phase }
+
+// ---- its records
+
+fn record(name: [u8], kind: u16, flush: bool, ttl: u32, move data: bonjour.dns.Data) -> bonjour.dns.Record {
+    bonjour.dns.Record { name: name.to_vec(), kind, class: bonjour.dns.IN, flush, ttl, data }
+}
+
+fn ptr(r: Responder) -> bonjour.dns.Record { record(r.type_name, bonjour.dns.PTR, false, OTHER_TTL, bonjour.dns.Data.Ptr { name: r.name.clone() }) }
+
+fn srv(r: Responder) -> bonjour.dns.Record {
+    record(r.name, bonjour.dns.SRV, true, HOST_TTL, bonjour.dns.Data.Srv { priority: 0, weight: 0, port: r.ad.port, target: r.host_name.clone() })
+}
+
+fn txt(r: Responder) -> bonjour.dns.Record {
+    let strings = r.ad.txt.clone()
+    if strings.len() == 0 { strings.push_byte(0) }
+    record(r.name, bonjour.dns.TXT, true, OTHER_TTL, bonjour.dns.Data.Txt { strings })
+}
+
+fn addresses(r: Responder, kind: u16, mut into: Vec<bonjour.dns.Record>) {
+    if kind == bonjour.dns.A || kind == bonjour.dns.ANY {
+        for ip in r.ad.v4 { into.push(record(r.host_name, bonjour.dns.A, true, HOST_TTL, bonjour.dns.Data.A { ip })) }
+    }
+    if kind == bonjour.dns.AAAA || kind == bonjour.dns.ANY {
+        for ip in r.ad.v6 { into.push(record(r.host_name, bonjour.dns.AAAA, true, HOST_TTL, bonjour.dns.Data.Aaaa { ip })) }
+    }
+}
+
+/// "Of this name there are only these types" (section 6.1).
+fn nsec(name: [u8], kinds: [u16], ttl: u32) -> bonjour.dns.Record {
+    let bits: [u8; 32] = [0; 32]
+    let last: u64 = 0
+    for k in kinds {
+        let i = (k / 8).to_u64()
+        bits[i] = bits[i] | (128u8 >> (k % 8).to_u8())
+        last = std.num.max(last, i)
+    }
+    let types: Vec<u8> = [0, (last + 1).to_u8()]
+    types.push_bytes(bits[0..last + 1])
+    record(name, bonjour.dns.NSEC, true, ttl, bonjour.dns.Data.Nsec { next: name.to_vec(), types })
+}
+
+fn host_nsec(r: Responder) -> bonjour.dns.Record {
+    let kinds: Vec<u16> = []
+    if r.ad.v4.len() > 0 { kinds.push(bonjour.dns.A) }
+    if r.ad.v6.len() > 0 { kinds.push(bonjour.dns.AAAA) }
+    nsec(r.host_name, kinds, HOST_TTL)
+}
+
+fn all(r: Responder) -> Vec<bonjour.dns.Record> {
+    let out: Vec<bonjour.dns.Record> = [ptr(r), srv(r), txt(r)]
+    addresses(r, bonjour.dns.ANY, mut out)
+    out
+}
+
+// ---- time
+
+/// When `poll` next has something to do; `None` once it is down.
+pub fn Responder.next(r: Responder) -> Option<u64> {
+    if r.ready.len() > 0 { return .Some(0) }
+    let at: Option<u64> = match r.phase {
+        .Up | .Down => .None,
+        .Probing { .. } | .Announcing { .. } => .Some(r.due),
+    }
+    for p in r.pending {
+        at = .Some(if at is .Some(t) { std.num.min(t, p.due) } else { p.due })
+    }
+    at
+}
+
+/// What is to be sent now.
+pub fn Responder.poll(mut r: Responder, now: u64) -> Vec<Out> {
+    let out = std.mem.replace(mut r.ready, [])
+    match r.phase {
+        .Probing { sent } => if now >= r.due {
+            if sent < 3 {
+                out.push(Out { to: .None, bytes: probe(r) })
+                r.phase = Phase.Probing { sent: sent + 1 }
+                r.due = now + 250
+            } else {
+                // Nobody objected.
+                r.phase = Phase.Announcing { sent: 0 }
+                announce(mut r, now, mut out)
+            }
+        },
+        .Announcing { .. } => if now >= r.due { announce(mut r, now, mut out) },
+        .Up | .Down => {},
+    }
+    flush(mut r, now, mut out)
+    out
+}
+
+fn announce(mut r: Responder, now: u64, mut out: Vec<Out>) {
+    let m = answer_message()
+    m.answers = all(r)
+    out.push(Out { to: .None, bytes: bonjour.dns.encode(m) })
+    r.said = now
+    let sent = if r.phase is .Announcing { sent } { sent + 1 } else { 1 }
+    r.phase = if sent < 2 { Phase.Announcing { sent } } else { Phase.Up }
+    r.due = now + 1000
+}
+
+fn answer_message() -> bonjour.dns.Message {
+    bonjour.dns.Message.new(bonjour.dns.RESPONSE | bonjour.dns.AUTHORITATIVE)
+}
+
+/// "Is anyone called this?", with what this device means to say of the names
+/// (section 8.1 and 8.2).
+fn probe(r: Responder) -> Vec<u8> {
+    let m = bonjour.dns.Message.new(0)
+    m.questions = [
+        bonjour.dns.Question { name: r.name.clone(), kind: bonjour.dns.ANY, class: bonjour.dns.IN, unicast: true },
+        bonjour.dns.Question { name: r.host_name.clone(), kind: bonjour.dns.ANY, class: bonjour.dns.IN, unicast: true },
+    ]
+    m.authorities = mine(r)
+    // Not yet this device's to flush with.
+    for a in mut m.authorities { a.flush = false }
+    bonjour.dns.encode(m)
+}
+
+/// The records under names that are this device's alone.
+fn mine(r: Responder) -> Vec<bonjour.dns.Record> {
+    let out: Vec<bonjour.dns.Record> = [srv(r), txt(r)]
+    addresses(r, bonjour.dns.ANY, mut out)
+    out
+}
+
+/// The answers to everyone that are due, in one message where they fit.
+fn flush(mut r: Responder, now: u64, mut out: Vec<Out>) {
+    let answers: Vec<bonjour.dns.Record> = []
+    let extra: Vec<bonjour.dns.Record> = []
+    let later: Vec<Pending> = []
+    for p in move std.mem.replace(mut r.pending, []) {
+        if p.due > now {
+            later.push(p)
+            continue
+        }
+        let Pending { answers: a, extra: e, .. } = move p
+        for x in move a { add(mut answers, x) }
+        for x in move e { add(mut extra, x) }
+    }
+    r.pending = later
+    if answers.len() == 0 { return }
+    let m = answer_message()
+    m.additionals = without(move extra, answers)
+    m.answers = answers
+    r.said = now
+    out.push(Out { to: .None, bytes: fitted(move m) })
+}
+
+/// The message, without the records nobody asked for if it would be too long.
+fn fitted(move m: bonjour.dns.Message) -> Vec<u8> {
+    let bytes = bonjour.dns.encode(m)
+    if bytes.len() <= MAX_MESSAGE { return bytes }
+    m.additionals = []
+    bonjour.dns.encode(m)
+}
+
+fn same(a: bonjour.dns.Record, b: bonjour.dns.Record) -> bool {
+    a.kind == b.kind && a.class == b.class && bonjour.dns.same_name(a.name, b.name) && same_data(a.data, b.data)
+}
+
+/// The same data, names in it compared as names are.
+pub fn same_data(a: bonjour.dns.Data, b: bonjour.dns.Data) -> bool {
+    match (a, b) {
+        (.Ptr { name: x }, .Ptr { name: y }) => bonjour.dns.same_name(x, y),
+        (.Srv { priority: p, weight: w, port: o, target: t }, .Srv { priority: p2, weight: w2, port: o2, target: t2 }) =>
+            p == p2 && w == w2 && o == o2 && bonjour.dns.same_name(t, t2),
+        _ => a == b,
+    }
+}
+
+fn add(mut into: Vec<bonjour.dns.Record>, move x: bonjour.dns.Record) {
+    for y in into { if same(x, y) { return } }
+    into.push(x)
+}
+
+fn without(move from: Vec<bonjour.dns.Record>, these: [bonjour.dns.Record]) -> Vec<bonjour.dns.Record> {
+    let out: Vec<bonjour.dns.Record> = []
+    for x in move from {
+        let there = false
+        for y in these { if same(x, y) { there = true } }
+        if !there { out.push(x) }
+    }
+    out
+}
+
+// ---- what comes in
+
+/// Takes a packet from `from`. What does not make sense is passed over.
+pub fn Responder.receive(mut r: Responder, packet: [u8], from: std.sys.SocketAddr, now: u64, random: u64) {
+    if r.phase is .Down { return }
+    let m = try { bonjour.dns.decode(packet)? } catch { std.Malformed { .. } => return }
+    if m.flags & bonjour.dns.OPCODE != 0 { return }
+    if m.is_response() {
+        // Answers come from the port of multicast DNS, or are not believed
+        // (section 6).
+        if from.port() == PORT { conflicts(mut r, m, now, random) }
+        return
+    }
+    if r.phase is .Probing { .. } {
+        contest(mut r, m, now)
+        return
+    }
+    answer(mut r, m, from, now, random)
+}
+
+/// Someone says something else of a name that is this device's.
+fn conflicts(mut r: Responder, m: bonjour.dns.Message, now: u64, random: u64) {
+    let instance = false
+    let host = false
+    for list in [m.answers.view_of(), m.additionals.view_of()] {
+        for x in list {
+            if x.class != bonjour.dns.IN || x.ttl == 0 { continue }
+            let is_name = bonjour.dns.same_name(x.name, r.name) && (x.kind == bonjour.dns.SRV || x.kind == bonjour.dns.TXT)
+            let is_host = bonjour.dns.same_name(x.name, r.host_name) && (x.kind == bonjour.dns.A || x.kind == bonjour.dns.AAAA)
+            if !is_name && !is_host { continue }
+            let known = false
+            for y in mine(r) { if same(x, y) { known = true } }
+            if known { continue }
+            if is_name { instance = true } else { host = true }
+        }
+    }
+    if !instance && !host { return }
+    if r.phase is .Probing { .. } {
+        // The name is taken: the next one.
+        if instance { r.instance_no = r.instance_no + 1 }
+        if host { r.host_no = r.host_no + 1 }
+        let _ = rename(mut r)
+        r.due = now + random % 250
+    } else {
+        // It was this device's: ask again, and see who answers (section 9).
+        r.due = now
+    }
+    r.phase = Phase.Probing { sent: 0 }
+    r.pending = []
+}
+
+/// Two devices asking for the same name at once: the one whose records sort
+/// later has it, the other asks again in a second (section 8.2). A probe of
+/// this device's own that comes back is equal, and nothing happens.
+fn contest(mut r: Responder, m: bonjour.dns.Message, now: u64) {
+    if loses(r, m, r.name) || loses(r, m, r.host_name) {
+        r.phase = Phase.Probing { sent: 0 }
+        r.due = now + 1000
+    }
+}
+
+fn loses(r: Responder, m: bonjour.dns.Message, name: [u8]) -> bool {
+    let asked = false
+    for q in m.questions { if bonjour.dns.same_name(q.name, name) { asked = true } }
+    if !asked { return false }
+    let theirs: Vec<Vec<u8>> = []
+    for x in m.authorities { if bonjour.dns.same_name(x.name, name) { theirs.push(sort_key(x)) } }
+    if theirs.len() == 0 { return false }
+    let ours: Vec<Vec<u8>> = []
+    for x in mine(r) { if bonjour.dns.same_name(x.name, name) { ours.push(sort_key(x)) } }
+    theirs.sort_by({ (a: Vec<u8>, b: Vec<u8>) -> std.Ordering => std.bytes.cmp(a, b) })
+    ours.sort_by({ (a: Vec<u8>, b: Vec<u8>) -> std.Ordering => std.bytes.cmp(a, b) })
+    for i in 0..std.num.min(ours.len(), theirs.len()) {
+        match std.bytes.cmp(ours[i], theirs[i]) {
+            .Less => return true,
+            .Greater => return false,
+            .Equal => {},
+        }
+    }
+    ours.len() < theirs.len()
+}
+
+/// Class, type, then the data as it is uncompressed.
+fn sort_key(x: bonjour.dns.Record) -> Vec<u8> {
+    let out: Vec<u8> = []
+    out.push_u16_be(x.class)
+    out.push_u16_be(x.kind)
+    match x.data {
+        .A { ip } => out.push_bytes(ip),
+        .Aaaa { ip } => out.push_bytes(ip),
+        .Ptr { name } => out.push_bytes(name),
+        .Srv { priority, weight, port, target } => {
+            out.push_u16_be(priority)
+            out.push_u16_be(weight)
+            out.push_u16_be(port)
+            out.push_bytes(target)
+        },
+        .Txt { strings } => out.push_bytes(strings),
+        .Nsec { next, types } => {
+            out.push_bytes(next)
+            out.push_bytes(types)
+        },
+        .Raw { bytes } => out.push_bytes(bytes),
+    }
+    out
+}
+
+/// The question everyone answers with the service types they have (RFC 6763
+/// section 9).
+fn is_types_question(name: [u8]) -> bool {
+    let .Some(n) = bonjour.dns.from_dotted("_services._dns-sd._udp.local") else { return false }
+    bonjour.dns.same_name(name, n)
+}
+
+fn answer(mut r: Responder, m: bonjour.dns.Message, from: std.sys.SocketAddr, now: u64, random: u64) {
+    // More of what an asker already knows, after a question too long for one
+    // message: take it off what is waiting.
+    if m.questions.len() == 0 {
+        for p in mut r.pending {
+            if p.asker == from { p.answers = unknown(move std.mem.replace(mut p.answers, []), m.answers) }
+        }
+        return
+    }
+    let legacy = from.port() != PORT
+    let everyone: Vec<bonjour.dns.Record> = []
+    let alone: Vec<bonjour.dns.Record> = []
+    let shared = false
+    let recent = r.said + HOST_TTL.to_u64() * 250 > now
+    for q in m.questions {
+        if q.class != bonjour.dns.IN && q.class != bonjour.dns.CLASS_ANY { continue }
+        let found: Vec<bonjour.dns.Record> = []
+        if bonjour.dns.same_name(q.name, r.type_name) {
+            if q.kind == bonjour.dns.PTR || q.kind == bonjour.dns.ANY {
+                found.push(ptr(r))
+                shared = true
+            }
+        } else if bonjour.dns.same_name(q.name, r.name) {
+            if q.kind == bonjour.dns.SRV || q.kind == bonjour.dns.ANY { found.push(srv(r)) }
+            if q.kind == bonjour.dns.TXT || q.kind == bonjour.dns.ANY { found.push(txt(r)) }
+            if found.len() == 0 { found.push(nsec(r.name, [bonjour.dns.TXT, bonjour.dns.SRV], HOST_TTL)) }
+        } else if bonjour.dns.same_name(q.name, r.host_name) {
+            addresses(r, q.kind, mut found)
+            if found.len() == 0 { found.push(host_nsec(r)) }
+        } else if is_types_question(q.name) && (q.kind == bonjour.dns.PTR || q.kind == bonjour.dns.ANY) {
+            found.push(record(q.name, bonjour.dns.PTR, false, OTHER_TTL, bonjour.dns.Data.Ptr { name: r.type_name.clone() }))
+            shared = true
+        }
+        // One who asks to be answered alone is, unless everyone has not
+        // heard it for a quarter of its time (section 5.4).
+        for x in move found { if legacy || (q.unicast && recent) { add(mut alone, x) } else { add(mut everyone, x) } }
+    }
+    alone = unknown(move alone, m.answers)
+    everyone = unknown(move everyone, m.answers)
+    if alone.len() > 0 {
+        let reply = answer_message()
+        reply.additionals = without(extras(r, alone), alone)
+        reply.answers = alone
+        if legacy { plain(mut reply, m) }
+        r.ready.push(Out { to: .Some(from), bytes: fitted(move reply) })
+    }
+    if everyone.len() == 0 { return }
+    let due = if m.flags & bonjour.dns.TRUNCATED != 0 {
+        // The rest of what the asker knows is still to come.
+        now + 400 + random % 100
+    } else if shared {
+        // Others may answer this too: not all at the same moment.
+        now + 20 + random % 100
+    } else {
+        now
+    }
+    // A record goes to everyone at most once a second; one that defends a
+    // name against a probe, four times.
+    let pause: u64 = if m.authorities.len() > 0 { 250 } else { 1000 }
+    let extra = without(extras(r, everyone), everyone)
+    r.pending.push(Pending { due: std.num.max(due, r.said + pause), answers: everyone, extra, asker: from })
+}
+
+/// For a plain DNS client: its number and question back, times it will not
+/// keep for long, and no flush bit, which it does not know.
+fn plain(mut reply: bonjour.dns.Message, m: bonjour.dns.Message) {
+    reply.id = m.id
+    reply.questions = m.questions.clone()
+    for q in mut reply.questions { q.unicast = false }
+    for x in mut reply.answers {
+        x.ttl = std.num.min(x.ttl, 10)
+        x.flush = false
+    }
+    for x in mut reply.additionals {
+        x.ttl = std.num.min(x.ttl, 10)
+        x.flush = false
+    }
+}
+
+/// What one who asked this asks next (RFC 6763 section 12).
+fn extras(r: Responder, answers: [bonjour.dns.Record]) -> Vec<bonjour.dns.Record> {
+    let out: Vec<bonjour.dns.Record> = []
+    for x in answers {
+        if x.kind == bonjour.dns.PTR && bonjour.dns.same_name(x.name, r.type_name) {
+            add(mut out, srv(r))
+            add(mut out, txt(r))
+        }
+    }
+    let has_srv = out.len() > 0
+    for x in answers { if x.kind == bonjour.dns.SRV { has_srv = true } }
+    if has_srv {
+        addresses(r, bonjour.dns.ANY, mut out)
+        out.push(host_nsec(r))
+    }
+    out
+}
+
+/// What the asker does not already know for at least half its time yet
+/// (section 7.1).
+fn unknown(move from: Vec<bonjour.dns.Record>, known: [bonjour.dns.Record]) -> Vec<bonjour.dns.Record> {
+    let out: Vec<bonjour.dns.Record> = []
+    for x in move from {
+        let has = false
+        for k in known { if k.ttl >= x.ttl / 2 && same(x, k) { has = true } }
+        if !has { out.push(x) }
+    }
+    out
+}
+
+/// The end: everyone forgets the instance at once. The host's addresses are
+/// left to run out, as another service may still use them.
+pub fn Responder.stop(mut r: Responder) -> Vec<Out> {
+    let told = r.phase is .Up | .Announcing { .. }
+    r.phase = Phase.Down
+    r.pending = []
+    r.ready = []
+    if !told { return [] }
+    let m = answer_message()
+    m.answers = [ptr(r), srv(r), txt(r)]
+    for x in mut m.answers { x.ttl = 0 }
+    [Out { to: .None, bytes: bonjour.dns.encode(m) }]
+}

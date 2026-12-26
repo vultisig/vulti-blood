@@ -1,0 +1,75 @@
+// The C functions of the harness (../../../checks/net/bonjour): the codec,
+// by itself. The state machines are run as programs and in Blood's tests.
+namespace bonjour.seam
+
+fn put(b: [u8], mut out: [u8]) -> i64 {
+    if b.len() > out.len() { return -2 }
+    std.slice.copy_bytes(mut out, b).to_i64()
+}
+
+/// Reads a message and writes what was read, in a form the harness makes of
+/// the reference's reading too. Its length; -1 for a message refused, -2
+/// for too little room.
+@export("vn_dns_dump")
+pub fn vn_dns_dump(d: [u8], mut out: [u8]) -> i64 {
+    let m = try { bonjour.dns.decode(d)? } catch { std.Malformed { .. } => return -1 }
+    let b = std.bytes.Bytes.with_capacity(d.len() * 4)
+    b.push_u16_be(m.id)
+    b.push_u16_be(m.flags)
+    b.push_u16_be(m.questions.len().to_u16())
+    for q in m.questions {
+        text(mut b, q.name)
+        b.push_u16_be(q.kind)
+        b.push_u16_be(q.class)
+        b.push_byte(if q.unicast { 1 } else { 0 })
+    }
+    records(mut b, m.answers)
+    records(mut b, m.authorities)
+    records(mut b, m.additionals)
+    put(b, mut out)
+}
+
+fn text(mut b: std.bytes.Bytes, s: [u8]) {
+    b.push_u32_be(s.len().to_u32())
+    b.push_bytes(s)
+}
+
+fn records(mut b: std.bytes.Bytes, rs: [bonjour.dns.Record]) {
+    b.push_u16_be(rs.len().to_u16())
+    for r in rs {
+        text(mut b, r.name)
+        b.push_u16_be(r.kind)
+        b.push_u16_be(r.class)
+        b.push_byte(if r.flush { 1 } else { 0 })
+        b.push_u32_be(r.ttl)
+        match r.data {
+            .A { ip } => { b.push_byte(1); text(mut b, ip) },
+            .Aaaa { ip } => { b.push_byte(2); text(mut b, ip) },
+            .Ptr { name } => { b.push_byte(3); text(mut b, name) },
+            .Srv { priority, weight, port, target } => {
+                b.push_byte(4)
+                b.push_u16_be(priority)
+                b.push_u16_be(weight)
+                b.push_u16_be(port)
+                text(mut b, target)
+            },
+            .Txt { strings } => { b.push_byte(5); text(mut b, strings) },
+            .Nsec { next, types } => { b.push_byte(6); text(mut b, next); text(mut b, types) },
+            .Raw { bytes } => { b.push_byte(0); text(mut b, bytes) },
+        }
+    }
+}
+
+/// Reads a message and writes it again. Its length, or as above.
+@export("vn_dns_recode")
+pub fn vn_dns_recode(d: [u8], mut out: [u8]) -> i64 {
+    let m = try { bonjour.dns.decode(d)? } catch { std.Malformed { .. } => return -1 }
+    put(bonjour.dns.encode(m), mut out)
+}
+
+/// Reads a message and answers how many records it has, or -1: for timing.
+@export("vn_dns_read")
+pub fn vn_dns_read(d: [u8]) -> i64 {
+    let m = try { bonjour.dns.decode(d)? } catch { std.Malformed { .. } => return -1 }
+    (m.answers.len() + m.authorities.len() + m.additionals.len()).to_i64()
+}

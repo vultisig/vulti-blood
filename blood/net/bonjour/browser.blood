@@ -1,0 +1,302 @@
+// The side that looks: every instance of one service type, with its host,
+// port, TXT record and addresses, as they come and go (RFC 6762 sections 5.2,
+// 7.1 and 10, RFC 6763 sections 4 to 6). No sockets and no clock in here, as
+// in responder.blood.
+namespace bonjour.browser
+
+/// An instance whose every part is known.
+@derive(Eq)
+pub struct Found {
+    /// Its name as shown: one label, any bytes.
+    instance: Vec<u8>,
+    host: Vec<u8>,
+    port: u16,
+    txt: Vec<u8>,
+    v4: Vec<[u8; 4]>,
+    v6: Vec<[u8; 16]>,
+}
+
+pub enum Event {
+    /// New, or something about it changed.
+    Found { it: Found },
+    Lost { instance: Vec<u8> },
+}
+
+struct Entry { x: bonjour.dns.Record, got: u64, until: u64, asked: u64 }
+
+/// What has been asked for and not come yet.
+struct Asked { name: Vec<u8>, kind: u16, due: u64, wait: u64 }
+
+pub struct Browser {
+    type_name: Vec<u8>,
+    cache: Vec<Entry>,
+    asked: Vec<Asked>,
+    /// When everyone is next asked, and how long after that again.
+    due: u64,
+    wait: u64,
+    first: bool,
+    told: Vec<Found>,
+}
+
+/// More records than this are not kept: whoever is on the network could
+/// otherwise fill the memory of all who browse.
+pub const MAX_RECORDS: u64 = 1024
+/// How seldom everyone is asked again in the end.
+const MAX_WAIT: u64 = 3_600_000
+
+/// Browses `service` (`_vulti._tcp`). `None` when it is no name.
+pub fn Browser.new(service: str, now: u64, random: u64) -> Option<Browser> {
+    let .Some(n) = bonjour.dns.from_dotted("$service.local") else { return .None }
+    // The first question waits 20 to 120 ms, so devices that start together
+    // do not all ask at once (section 5.2).
+    .Some(Browser { type_name: n, cache: [], asked: [], due: now + 20 + random % 100, wait: 1000, first: true, told: [] })
+}
+
+/// When `poll` next has something to do.
+pub fn Browser.next(b: Browser) -> u64 {
+    let at = b.due
+    for a in b.asked { at = std.num.min(at, a.due) }
+    for e in b.cache { at = std.num.min(at, std.num.min(e.until, refresh_at(e))) }
+    at
+}
+
+/// A record in use is asked for again at 80, 85, 90 and 95 of a hundred
+/// parts of its time.
+fn refresh_at(e: Entry) -> u64 {
+    if e.asked > 3 { return std.u64.MAX }
+    let life = e.until - e.got
+    e.got + life / 100 * (80 + 5 * e.asked)
+}
+
+/// Whether the name is an instance of the type browsed.
+fn is_instance(b: Browser, name: [u8]) -> bool {
+    bonjour.dns.same_name(bonjour.dns.parent(name), b.type_name) && name.len() > b.type_name.len()
+}
+
+/// Takes a packet from `from`.
+pub fn Browser.receive(mut b: Browser, packet: [u8], from: std.sys.SocketAddr, now: u64) {
+    if from.port() != bonjour.responder.PORT { return }
+    let m = try { bonjour.dns.decode(packet)? } catch { std.Malformed { .. } => return }
+    if m.flags & bonjour.dns.OPCODE != 0 || !m.is_response() { return }
+    let bonjour.dns.Message { answers, additionals, .. } = move m
+    // Hosts are of use only when an instance names them, which the same
+    // message may do later: names first, addresses after.
+    let hosts: Vec<bonjour.dns.Record> = []
+    let lists: Vec<Vec<bonjour.dns.Record>> = [answers, additionals]
+    for list in move lists {
+        for x in move list {
+            if x.class != bonjour.dns.IN { continue }
+            match x.data {
+                .Ptr { name } => if bonjour.dns.same_name(x.name, b.type_name) && is_instance(b, name) { keep(mut b, x, now) },
+                .Srv { .. } | .Txt { .. } => if is_instance(b, x.name) { keep(mut b, x, now) },
+                .A { .. } | .Aaaa { .. } => hosts.push(x),
+                .Nsec { .. } | .Raw { .. } => {},
+            }
+        }
+    }
+    for x in move hosts { if is_host(b, x.name) { keep(mut b, x, now) } }
+}
+
+fn is_host(b: Browser, name: [u8]) -> bool {
+    for e in b.cache {
+        if e.x.data is .Srv { target, .. } { if bonjour.dns.same_name(target, name) { return true } }
+    }
+    false
+}
+
+fn keep(mut b: Browser, move x: bonjour.dns.Record, now: u64) {
+    let life = x.ttl.to_u64() * 1000
+    if x.flush {
+        // The sender says all there is of this name and type: what came more
+        // than a second ago goes in a second (section 10.2).
+        for e in mut b.cache {
+            if e.x.kind == x.kind && bonjour.dns.same_name(e.x.name, x.name) && e.got + 1000 < now {
+                e.until = std.num.min(e.until, now + 1000)
+                e.asked = 4
+            }
+        }
+    }
+    for e in mut b.cache {
+        if e.x.kind != x.kind || !bonjour.dns.same_name(e.x.name, x.name) || !bonjour.responder.same_data(e.x.data, x.data) { continue }
+        if life == 0 {
+            // Goodbye: a second's grace, in case another has it still.
+            e.until = std.num.min(e.until, now + 1000)
+            e.asked = 4
+        } else {
+            e.got = now
+            e.until = now + life
+            e.asked = 0
+        }
+        return
+    }
+    if life == 0 || b.cache.len() >= MAX_RECORDS { return }
+    b.cache.push(Entry { x, got: now, until: now + life, asked: 0 })
+}
+
+/// Messages to send now, all to everyone; what became of the instances goes
+/// into `events`.
+pub fn Browser.poll(mut b: Browser, now: u64, mut events: Vec<Event>) -> Vec<Vec<u8>> {
+    b.cache.retain { e => e.until > now }
+    let found = resolved(b)
+    tell(mut b, found, mut events)
+    let questions: Vec<bonjour.dns.Question> = []
+    if now >= b.due {
+        // The first asks to be answered alone, sparing everyone else what
+        // they know (section 5.4).
+        questions.push(question(b.type_name, bonjour.dns.PTR, b.first))
+        b.first = false
+        b.due = now + b.wait
+        b.wait = std.num.min(b.wait * 2, MAX_WAIT)
+    }
+    for e in mut b.cache {
+        if now < refresh_at(e) { continue }
+        while now >= refresh_at(e) { e.asked = e.asked + 1 }
+        ask(mut questions, e.x.name, e.x.kind)
+    }
+    missing(mut b, now, mut questions)
+    if questions.len() == 0 { return [] }
+    let m = bonjour.dns.Message.new(0)
+    // What is known already, for those who have nothing to add (section 7.1).
+    for q in questions {
+        if q.kind != bonjour.dns.PTR { continue }
+        for e in b.cache {
+            if e.x.kind == bonjour.dns.PTR && e.until - now > (e.until - e.got) / 2 {
+                let x = e.x.clone()
+                x.ttl = ((e.until - now) / 1000).to_u32()
+                m.answers.push(x)
+            }
+        }
+    }
+    m.questions = questions
+    split(move m)
+}
+
+/// A question, and what is known in as many messages as it takes, all but
+/// the last marked as having more to come (section 7.2).
+fn split(move m: bonjour.dns.Message) -> Vec<Vec<u8>> {
+    let one = bonjour.dns.encode(m)
+    if one.len() <= bonjour.responder.MAX_MESSAGE { return [one] }
+    let bonjour.dns.Message { questions, answers, .. } = move m
+    let out: Vec<Vec<u8>> = []
+    let part = bonjour.dns.Message.new(0)
+    part.questions = questions
+    for x in move answers {
+        part.answers.push(x)
+        if part.answers.len() % 8 != 0 || bonjour.dns.encode(part).len() < 900 { continue }
+        part.flags = bonjour.dns.TRUNCATED
+        out.push(bonjour.dns.encode(part))
+        part = bonjour.dns.Message.new(0)
+    }
+    if part.answers.len() + part.questions.len() == 0 {
+        // Nothing is left for the last: it says so itself.
+        if out.len() > 0 {
+            let last = out.len() - 1
+            out[last][2] = 0
+        }
+    } else {
+        out.push(bonjour.dns.encode(part))
+    }
+    out
+}
+
+fn question(name: [u8], kind: u16, unicast: bool) -> bonjour.dns.Question {
+    bonjour.dns.Question { name: name.to_vec(), kind, class: bonjour.dns.IN, unicast }
+}
+
+fn ask(mut into: Vec<bonjour.dns.Question>, name: [u8], kind: u16) {
+    for q in into { if q.kind == kind && bonjour.dns.same_name(q.name, name) { return } }
+    into.push(question(name, kind, false))
+}
+
+/// What an instance still lacks: asked for at once, then after 1, 2, 4
+/// seconds and so on, for as long as the instance is there.
+fn missing(mut b: Browser, now: u64, mut questions: Vec<bonjour.dns.Question>) {
+    let want: Vec<bonjour.dns.Question> = []
+    for e in b.cache {
+        let .Ptr { name } = e.x.data else { continue }
+        let srv = first(b, name, bonjour.dns.SRV)
+        if first(b, name, bonjour.dns.TXT) is .None { ask(mut want, name, bonjour.dns.TXT) }
+        let .Some(i) = srv else {
+            ask(mut want, name, bonjour.dns.SRV)
+            continue
+        }
+        let .Srv { target, .. } = b.cache[i].x.data else { continue }
+        if first(b, target, bonjour.dns.A) is .None && first(b, target, bonjour.dns.AAAA) is .None {
+            ask(mut want, target, bonjour.dns.A)
+            ask(mut want, target, bonjour.dns.AAAA)
+        }
+    }
+    let next: Vec<Asked> = []
+    for q in move want {
+        let due = now
+        let wait: u64 = 1000
+        for a in b.asked {
+            if a.kind == q.kind && bonjour.dns.same_name(a.name, q.name) {
+                due = a.due
+                wait = a.wait
+            }
+        }
+        if now >= due {
+            ask(mut questions, q.name, q.kind)
+            due = now + wait
+            wait = std.num.min(wait * 2, MAX_WAIT)
+        }
+        next.push(Asked { name: q.name, kind: q.kind, due, wait })
+    }
+    b.asked = next
+}
+
+/// The newest record of a name and type.
+fn first(b: Browser, name: [u8], kind: u16) -> Option<u64> {
+    let best: Option<u64> = .None
+    for i in 0..b.cache.len() {
+        let e = b.cache[i]
+        if e.x.kind != kind || !bonjour.dns.same_name(e.x.name, name) { continue }
+        if best is .Some(j) { if b.cache[j].got >= e.got { continue } }
+        best = .Some(i)
+    }
+    best
+}
+
+fn resolved(b: Browser) -> Vec<Found> {
+    let out: Vec<Found> = []
+    for e in b.cache {
+        let .Ptr { name } = e.x.data else { continue }
+        let .Some(s) = first(b, name, bonjour.dns.SRV) else { continue }
+        let .Some(t) = first(b, name, bonjour.dns.TXT) else { continue }
+        let .Srv { target, port, .. } = b.cache[s].x.data else { continue }
+        let .Txt { strings } = b.cache[t].x.data else { continue }
+        let v4: Vec<[u8; 4]> = []
+        let v6: Vec<[u8; 16]> = []
+        for a in b.cache {
+            if !bonjour.dns.same_name(a.x.name, target) { continue }
+            match a.x.data {
+                .A { ip } => v4.push(ip),
+                .Aaaa { ip } => v6.push(ip),
+                _ => {},
+            }
+        }
+        if v4.len() + v6.len() == 0 { continue }
+        // In one order, so the same addresses are never news.
+        v4.sort_by({ (x: [u8; 4], y: [u8; 4]) -> std.Ordering => std.bytes.cmp(x, y) })
+        v6.sort_by({ (x: [u8; 16], y: [u8; 16]) -> std.Ordering => std.bytes.cmp(x, y) })
+        out.push(Found { instance: bonjour.dns.first_label(name).to_vec(), host: target.clone(), port, txt: strings.clone(), v4, v6 })
+    }
+    out
+}
+
+fn find(list: [Found], instance: [u8]) -> Option<u64> {
+    for i in 0..list.len() { if bonjour.dns.same_name(list[i].instance, instance) { return .Some(i) } }
+    .None
+}
+
+fn tell(mut b: Browser, now: [Found], mut events: Vec<Event>) {
+    for old in b.told {
+        if find(now, old.instance) is .None { events.push(Event.Lost { instance: old.instance.clone() }) }
+    }
+    for new in now {
+        if find(b.told, new.instance) is .Some(i) { if b.told[i] == new { continue } }
+        events.push(Event.Found { it: new.clone() })
+    }
+    b.told = now.to_vec()
+}

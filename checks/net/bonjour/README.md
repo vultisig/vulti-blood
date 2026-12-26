@@ -1,0 +1,9 @@
+# Checks of blood/net/bonjour
+
+`blood` 0.0.23 on PATH first: `. reports/fork/upstream-0.0.23/use.sh 23rel`. Report: `reports/net/bonjour.md`.
+
+- `run.sh SCRATCH [ROUNDS]`: messages against simple-dns 0.13.1, both back ends. About 30 s.
+- `live.sh BONJOUR JMDNS.jar SCRATCH`: against JmDNS over 127.0.0.1. About 14 s. BONJOUR is
+  `cd blood/net/bonjour && blood build bonjour.tool.main --release -o BONJOUR`.
+- `broken.py SCRATCH`: 24 broken copies, each of which must be caught. About 4 minutes. Last run: `broken.txt`.
+- `cd blood/net/bonjour && blood test .`: the state machines against each other.

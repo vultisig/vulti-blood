@@ -1,0 +1,54 @@
+// The sockets under it: one IPv4 multicast socket on one interface, as the
+// desktop app's responder has (Mdns.kt binds JmDNS to one address).
+namespace bonjour.live
+
+/// `<netinet/in.h>`: IPPROTO_IP's options, which std has no names for.
+const IPPROTO_IP: i32 = 0
+const IP_MULTICAST_IF: i32 = match std.os.target() { .Linux => 32, .MacOs | .Windows | .Wasm => 9 }
+const IP_MULTICAST_TTL: i32 = match std.os.target() { .Linux => 33, .MacOs | .Windows | .Wasm => 10 }
+
+const GROUP: std.sys.Ipv4Addr = std.sys.Ipv4Addr { addr: 0xE000_00FB }
+
+/// Opens the socket of multicast DNS on the interface with address `on`,
+/// beside any other program's.
+pub fn open(on: std.sys.Ipv4Addr) -> std.os.Fd needs { std.sys.Net, std.os.Libc } fails { std.sys.IoError } {
+    let fd = std.sys.Net.socket(.V4, .Datagram)?
+    let failed: Option<std.sys.IoError> = try {
+        set_up(fd, on)?
+        Option.None
+    } catch { e => Option.Some(e) }
+    if failed is .Some(e) {
+        std.sys.Net.close_quiet(move fd)
+        fail e
+    }
+    fd
+}
+
+fn set_up(fd: std.os.Fd, on: std.sys.Ipv4Addr) needs { std.sys.Net, std.os.Libc } fails { std.sys.IoError } {
+    try {
+        // Before `bind`, which std's own `bind` does not offer (reports/net).
+        std.os.set_option(fd, std.os.SOL_SOCKET, std.os.SO_REUSEADDR, 1)?
+        std.os.set_option(fd, std.os.SOL_SOCKET, std.os.SO_REUSEPORT, 1)?
+        // An `in_addr`: the four bytes in their order, passed as the `int`
+        // that has them so in memory.
+        std.os.set_option(fd, IPPROTO_IP, IP_MULTICAST_IF, std.os.htonl(on.bits()).cast_signed())?
+        std.os.set_option(fd, IPPROTO_IP, IP_MULTICAST_TTL, 255)?
+    } catch { std.os.Errno { code } => fail std.sys.io_of(code, "multicast") }
+    std.sys.Net.bind(fd, std.sys.SocketAddr.unspecified(bonjour.responder.PORT))?
+    std.sys.Net.join_multicast_v4(fd, GROUP, on)?
+    std.sys.Net.set_nonblocking(fd, true)?
+}
+
+pub fn send(fd: std.os.Fd, o: bonjour.responder.Out) needs { std.sys.Net } {
+    let to = o.to ?? std.sys.SocketAddr.v4(GROUP, bonjour.responder.PORT)
+    // A packet that cannot go now is a lost packet, as on any network.
+    let _ = try std.sys.Net.send_to(fd, to, o.bytes)
+}
+
+/// The next packet waiting, into `into`; `None` when there is none.
+pub fn receive(fd: std.os.Fd, mut into: std.bytes.Bytes) -> Option<std.sys.SocketAddr> needs { std.sys.Net } {
+    into.clear()
+    try { .Some(std.sys.Net.recv_from(fd, mut into, 9000)?.addr) } catch { std.sys.IoError { .. } => .None }
+}
+
+pub fn millis() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
