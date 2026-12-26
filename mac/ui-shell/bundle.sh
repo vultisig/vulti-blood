@@ -7,7 +7,8 @@
 #     --id ID              org.vulti.blood
 #     --version V --build N   26.6 and 1
 #     --helper FILE        a program for Contents/MacOS (vulti-mcp, vulti-native-host); may be given again
-#     --words FOLDER       i18n/words, --core FILE i18n/core.json, --extension FOLDER the browser extension
+#     --words FOLDER       i18n/words, --core FILE i18n/core.json
+#     --extension FOLDER   the browser extension of vultisig/vulti: the copy gets the experiment's own key, name and host
 #     --icon FILE.icns
 #     --plugin X.appex     a finished extension for Contents/PlugIns, signed already with its own entitlements; again
 #     --team TEAM          243DQ8379V: the prefix of the app and keychain groups
@@ -34,6 +35,7 @@ while [ $# -gt 0 ]; do
     esac
     shift 2
 done
+here=$(cd "$(dirname "$0")" && pwd)
 [ -f "$exe" ] || die "--exe: no such program"
 [ -n "$out" ] || die "--out is needed"
 # The experiment's identity only (reports/handoff/mac/APP-IDENTITY.md).
@@ -55,7 +57,7 @@ c="$app/Contents"; mkdir -p "$c/MacOS" "$c/Resources"
 cp "$exe" "$c/MacOS/$bin"; chmod 755 "$c/MacOS/$bin"
 [ -z "$words" ] || cp -R "$words" "$c/Resources/words"
 [ -z "$core" ] || cp "$core" "$c/Resources/core.json"
-[ -z "$extension" ] || cp -R "$extension" "$c/Resources/BrowserExtension"
+[ -z "$extension" ] || python3 "$here/extension/own.py" make "$extension" "$c/Resources/BrowserExtension"
 iconkey=
 if [ -n "$icon" ]; then cp "$icon" "$c/Resources/AppIcon.icns"; iconkey="<key>CFBundleIconFile</key><string>AppIcon</string>"; fi
 while read -r h; do cp "$h" "$c/MacOS/"; chmod 755 "$c/MacOS/$(basename "$h")"; done < "$lists/helpers"
@@ -116,6 +118,9 @@ ent="$out/$name.entitlements"
     echo '</dict></plist>'
 } > "$ent"
 [ -z "$profile" ] || cp "$profile" "$c/embedded.provisionprofile"
+
+# Before anything is signed, and on any machine: a bundle that has the real app's host or extension in it does not stay.
+python3 "$here/extension/own.py" check "$app" || { rm -rf "$app"; die "taken away again"; }
 
 if [ $dosign = 0 ]; then echo "made, not signed: $app"; exit 0; fi
 
