@@ -7,8 +7,9 @@ cryptographer has read any of it. RAN on Linux x86-64 with upstream's Blood 0.0.
 
 - **The Blood app adds a device, unlocks by another one, and sets up, extends and renames a vault of three over real connections**, with nothing changed above its link:
   `pair.sh` 185 of 185 and `trio.sh` 169 of 169 lines, in each of four rounds: the local network alone, tailcat by the relay, tailcat by any path, both at once.
-- What is missing for the app is in **`road/app.patch`**: the layer, the packages, and how `main` opens and closes it. C's files, so not changed here.
-- Beside it: automatic sync (port 47824), addresses of a tailnet (`addrs`), a word on how a session goes ("local", "direct", "relay"). Not begun.
+- The app has it since main `5c8e7405`, with the bell since `99f1747d`. **One small patch is left**, for files of others: `road/auto.patch` (automatic sync, last section).
+- **Automatic sync's connections are there too**: with `auto.patch` a locked Blood app finds an open one by itself and syncs, no code scanned: on the local network, through the relay and by direct paths, 26 of 26 lines each.
+- Beside it: addresses of a tailnet (`addrs`). Not begun.
 
 ## The calls
 
@@ -59,6 +60,30 @@ changes**. What such a ping says to us can be passed over.
 RAN: each way, asked at both ends; one host with a direct guest and a relayed one at the same time; a direct path whose network is taken away in the middle of a session (by the relay
 after 0.2 s, no frame lost) and given back.
 
+## Automatic sync
+
+Port 47824 inside tailcat, any port on the local network (`AutoSync.swift`, `docs/APP-PROTOCOL.md`). The host speaks first there, so nobody can name the session before it begins: the
+road makes a name up, and `send`, `next`, `over`, `way` and `keep` take it as any other.
+
+| Call, never waiting | |
+|---|---|
+| `auto(host, guest, round, hurry, dial)` | what this device does now; the same words again change nothing. `host`: announced under 16 hex characters with `auto=1`, a new name for each `round`. `guest`: seeks hosts, and dials `dial`: (device, tailcat address, SECRET), those without a session |
+| `met()` | a connection that is there, once: its name, whether this side hosts, the device that was dialled or 0. After it, `keep` has to have it |
+| `done(sid, again)` | a guest is done with a host: look again after so many seconds, or, with `None`, not before it appears anew |
+| `tried(id)` | "trying", "no answer" or "" |
+
+| Times | |
+|---|---|
+| Dials after 1 s if the local network is on, else at once; then every 60 s, with `hurry` every 5; each 10 s | the 5 s are ours, so that `hurry` may stay true |
+| The host's first frame within 10 s | |
+| A host again after 5 s if nothing came from it, else 30 s, or as `done` says | |
+| Let go if `met` did not give it out within 10 s; 32 at once | ours |
+| None of it while a code is on screen | |
+
+**The engine's to know, not the road's:** which device it is, whether a session to it is there already, which of two is left. A connection says nothing about who made it.
+
+The app gives `dial` from the addresses the devices tell each other (`core/addresses.blood`, since `2aaadbf0`), so its automatic sync goes over tailcat too.
+
 ## The thread
 
 One thread does it all, and one more has tailcat's server; each tailcat connection has two (`road/way.blood`). It looks every 5 ms while something moves, every 20 while a code is on
@@ -67,17 +92,17 @@ screen, every 40 with quiet sessions, every 100 with none.
 **The bell.** `Road.open_ringing` in place of `open` calls `road.Bell.ring(Options.bell)` from the road's thread whenever there is something to look at: a frame, an end, a way that
 changed, an address or an identity that is there, and the end of the 4 s an address is waited for. It may ring once for several things and never by itself. `road.Bell.Pipe` writes a byte to
 the file with that number, which is what `ui_shell`'s bell waits on. As there: be quiet first, then look, until nothing more is there. RAN: a caller that sleeps until the bell and
-looks only then gets `hello`, `finish`, 20 frames (within 42 ms each, also after two quiet seconds) and the end; 4 s without anything are silent. For the app: `road/bell.patch`, over
-`app.patch`: the bell is made in `main` before the road, and `Bell.raw` gives its number. Built for Linux and compiled for a Mac; no window has waited on it.
+looks only then gets `hello`, `finish`, 20 frames (within 42 ms each, also after two quiet seconds) and the end; 4 s without anything are silent. The app does so since `99f1747d`; no window has
+waited on it.
 
 ## Ran
 
 | | |
 |---|---|
-| `checks/net/road/road.py`, both back ends | 92 of 92, 13 of 13 parts |
+| `checks/net/road/road.py`, both back ends | 121 of 121, 16 of 16 parts |
 | of it: with Tailscale's own library | its client to the road, the road to its server |
-| Broken copies, `broken.py` | 32 of 32 caught, an unbroken one not |
-| The app, `checks/net/road/app.sh` | `l`, `tr`, `t`, `lt`: 354 of 354 lines each, 0 failed. With both ways switched off 55 lines of `pair.sh` fail, so it was the network |
+| Broken copies, `broken.py` | 44 of 44 caught, an unbroken one not |
+| The app, `checks/net/road/app.sh` | `l`, `tr`, `t`, `lt`: 354 of 354 lines each, 0 failed, and automatic sync 26 of 26 each (main `2aaadbf0` and `auto.patch`). With both ways switched off 55 lines of `pair.sh` fail, so it was the network |
 
 Found by these and mended: a `dial` right after a `keep` that did not know it was dropped (0 of 8, now 8 of 8); at the end of the program tailcat's server went before the last frames did.
 
@@ -87,11 +112,13 @@ for it. 9 of 9 rounds of `tr` since.
 **Not run:** a Mac, `nearby_apple` under it, two machines, a relay far away, a Swift app on the other side, sleep, a network that changes during a session, days of use. Nobody has
 looked for secrets left in its memory: frames are sealed but for the plain ones, the address and identity are wiped where this code holds them, the copies below it are not checked.
 
-## For whoever joins it to the app
+## For whoever has the app's files
 
-`road/app.patch` applies to main at d17a0e2e: the packages (`package.blood`, `workspace.sh`), `core/link.blood` (the layer, `app.link.Real`), `main.blood` (the road opened and closed; `VULTI_NET=lt` takes the network, without it
-the folder), and `open_road.blood`, which picks the Bonjour: Blood's own in `core/`, macOS's in `on_mac/`. In `main` the identity lies in the test
-folder; C's `net_identity` takes that place: `read` before `open_road`, `keep` in each round when `identity()` gives a text. Its check of the text fits the form above.
+**`road/auto.patch`** applies to main at `2aaadbf0`:
+- `core/link.blood`: `Real.auto`, `met`, `done` and `tried` call the road, in place of the stand-ins.
+- `walk.blood`: `sleep` and `until` went on only while `waits()`, which does not count that automatic sync is on, so a script's `sleep 14` was over at once. The window does not need it: the road's bell wakes it when a connection is there.
+- `main.blood`: `VULTI_KIND` and `VULTI_PORT`, for tests beside the experiment's Swift app (`_vultiblood._tcp`, 47833).
 
-With the patch: the app's tests 232 of 232, `walk.sh` as without it, and **the Mac's half compiles here** (`VB_FOR=macos`, `--target macos-arm64 --emit ir`), with Apple's Bonjour under the
-road. Not linked, not run.
+With it: the app's tests 267 of 267, and the Mac's half compiles here (not linked, not run).
+
+The Mac's run of all this: `road/mac.md`, with `checks/net/road/app-mac.sh`.

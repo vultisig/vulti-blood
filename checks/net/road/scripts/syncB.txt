@@ -1,0 +1,15 @@
+wait	locked	8
+waitfile	/x/sync.png	30
+drop	/x/sync.png
+wait	unlocked	20
+expect	Linked to Mac A	3
+sleep	1
+press	Lock
+wait	locked	5
+sleep	6
+press	Inbox
+sleep	1
+state
+tree
+expect	Synced	5
+end

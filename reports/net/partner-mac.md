@@ -2,6 +2,8 @@
 
 2026-12-26, for the Mac's queue. READ, not run: there is no Mac here.
 
+**Since main `5c8e7405` the Blood app speaks to the network: for the Blood app beside the Swift one see `road/mac.md`.** This page is for two Swift apps.
+
 ## Answer
 
 - **`partner.sh` is in the repository**: `reports/handoff/mac/first-build-probe-3/partner/`, since `0266af83`. It is the partner to use.

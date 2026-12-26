@@ -13,6 +13,10 @@ for w in "$@"; do
     # shellcheck disable=SC2016
     LIGHT=1 "$here/../libtailcat/live.sh" "$go" "$go" "$peer" "$out/$w/relay" with sh -c '
         export VULTI_NET=$1 VULTI_AREA=$PWD/real.json VULTI_ROOTS=$PWD/root.pem
-        r=0; sh "$2/pair.sh" "$3" "$4" "$5/pair" || r=1; [ ! -f "$2/trio.sh" ] || sh "$2/trio.sh" "$3" "$5/trio" || r=1; exit $r' - "$w" "$ui" "$app" "$base" "$out/$w" || bad=1
+        r=0; sh "$2/pair.sh" "$3" "$4" "$5/pair" || r=1; [ ! -f "$2/trio.sh" ] || sh "$2/trio.sh" "$3" "$5/trio" || r=1
+        # Then a device that locks: it finds the open one by itself (automatic sync), without a code.
+        export VULTI_XFER=$5/pair/a; for x in A B; do VULTI_NAME="Mac $x" timeout 60 "$3" walk "$5/pair/$(echo $x | tr AB ab)" "$6/sync$x.txt" >"$5/sync$x.log" 2>&1 & done; wait
+            echo "automatic sync: $(cat "$5"/sync?.log | grep -c "^ok  ") lines went well, $(cat "$5"/sync?.log | grep -c "^FAIL") did not"; ! grep -h "^FAIL" "$5"/sync?.log || r=1
+        exit $r' - "$w" "$ui" "$app" "$base" "$out/$w" "$here/scripts" || bad=1
 done
 exit $bad
