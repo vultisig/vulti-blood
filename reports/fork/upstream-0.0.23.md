@@ -11,7 +11,7 @@ Nothing was sent upstream. Scripts, raw output and corrections to them: `upstrea
 | 2. Gap list | done |
 | 3. Move the fork | pushed: `vulti/all-0.0.23` at 0236ff9a. Its own test files pass but for what plain 0.0.23 fails too. **The compiler's whole suite is running on it**, not finished |
 | 4. Ports | stock 0.0.23: 7 primitives on both back ends and 15 ports above them on the built-in one, 0 mismatches. The fork, those ports on clang, broken copies, speed, residue, constant time, arm64: **not run** |
-| 5. Adopting upstream's own | Swift generator: `upstream-0.0.23/blood-swift.md`. The rest: not written |
+| 5. Adopting upstream's own | done: `upstream-0.0.23/adopting.md`, and the Swift generator in `upstream-0.0.23/blood-swift.md` |
 
 ## Answer so far
 
