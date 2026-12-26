@@ -2,7 +2,7 @@
 
 For the groups A to D. What the Swift app gives: `reports/ui/a11y-app-spec.md`. The toolkit's calls: `reports/ui/a11y.md`.
 
-**118 faults on 70 screens** of main at 68c6269a: A 83, B 24, C 6, D 5. Most are few causes many times: the seven rows under "Mend these first" are 89 of them.
+**116 faults on 70 screens** of main at f0b63dd2: A 83, B 22, C 6, D 5. Most are few causes many times: the seven rows under "Mend these first" are 89 of them.
 **No hidden password, card number, one-time setup key or vault name is told, by text or by length, where it is typed in the secure field or masked.** The one exception is the first row.
 
 ```sh

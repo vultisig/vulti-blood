@@ -193,6 +193,13 @@ fn look(name: str) -> (str, Vec<str>) needs { key_shares.Vc, std.sys.Random, std
     }
 }
 
+test "upwards: in one column and one scroll area alone; a name with {} in it" {
+    let at: fn(f32, f32, u64) -> app.a11y.Seen = { x, y, pane => app.a11y.Seen { id: 1, up: 0, pane, role: 7, flags: 0, label: "", value: "", help: "", tag: "", x, y, w: 50.0, h: 20.0 } }
+    assert app.a11y.upwards(at(0.0, 100.0, 0), at(10.0, 50.0, 0)) && !app.a11y.upwards(at(0.0, 50.0, 0), at(10.0, 100.0, 0))
+    assert !app.a11y.upwards(at(0.0, 100.0, 0), at(60.0, 50.0, 0)) && !app.a11y.upwards(at(0.0, 100.0, 7), at(10.0, 50.0, 0))
+    assert app.a11y.like("All, 202", "All, {}") && !app.a11y.like("All", "All, {}") && app.a11y.like("Step 1 of 3, Mac A", "Step {} of {}, Mac A") && !app.a11y.like("Step 1 of 3", "Step {} of {}, Mac A")
+}
+
 // In parts: the runner gives a test thirty seconds.
 const PART: u64 = 10
 test "screens as a screen reader and the Tab key have them, part 1 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(0)?.is_empty() } }

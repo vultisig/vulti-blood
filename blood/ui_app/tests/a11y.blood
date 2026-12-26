@@ -19,7 +19,7 @@
 namespace app.a11y
 
 pub struct Seen {
-    id: u64, up: u64, deep: u64 = 0, role: u8, flags: u8, actions: u16 = 0
+    id: u64, up: u64, deep: u64 = 0, pane: u64 = 0, role: u8, flags: u8, actions: u16 = 0
     label: str, value: str, help: str, tag: str
     x: f32, y: f32, w: f32, h: f32
 }
@@ -36,14 +36,18 @@ fn now(w: app.walk.Walk) -> Vec<Seen> {
     let b: Vec<u8> = []
     let _ = w.scene.a11y.pack_full(mut nodes, mut gone, mut b)
     let depth: std.Map<u64, u64> = std.Map.new()
+    // The scroll area or list each is in, itself for one of these.
+    let panes: std.Map<u64, u64> = std.Map.new()
     let out: Vec<Seen> = []
     for n in nodes {
         let deep: u64 = if depth.lookup(n.parent) is .Some(d) { d + 1 } else { 0 }
         depth.insert(n.id, deep)
+        let pane = panes.lookup(n.parent) ?? 0
+        panes.insert(n.id, if n.role == 2 || n.role == 3 { n.id } else { pane })
         // In the window: the node's own numbers are from its parent's corner.
         let r = w.scene.rect_of(ui.Id { bits: n.id }) ?? ui.Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
         out.push(Seen {
-            id: n.id, up: n.parent, deep, role: n.role, flags: n.flags, actions: n.actions
+            id: n.id, up: n.parent, deep, pane, role: n.role, flags: n.flags, actions: n.actions
             label: cut_out(b, n.label_at, n.label_len), value: cut_out(b, n.value_at, n.value_len)
             help: cut_out(b, n.help_at, n.help_len), tag: cut_out(b, n.tag_at, n.tag_len), x: r.x, y: r.y, w: r.w, h: r.h
         })
@@ -119,6 +123,9 @@ pub fn stops(mut w: app.walk.Walk) -> (Vec<u64>, bool) {
     (out, false)
 }
 
+/// Whether `b` lies over `a` in one column.
+fn upwards(a: Seen, b: Seen) -> bool { b.pane == a.pane && b.y + b.h <= a.y && b.x < a.x + a.w && a.x < b.x + b.w }
+
 fn place(all: Vec<Seen>, id: u64) -> u64 { for i in 0..all.len() { if all[i].id == id { return i } }; all.len() }
 
 /// What is wrong with the screen as it is. `secrets`: what is typed, stored or shown in it.
@@ -155,8 +162,9 @@ pub fn faults(mut w: app.walk.Walk, secrets: Vec<str>) -> Vec<str> {
         if !all[i].works() { out.push("role: Tab stops at ${all[i].short()}, which is nothing to press or type into") }
         if last is .Some(p) {
             if i < p { out.push("order: Tab goes back from ${all[p].short()} to ${all[i].short()}") }
-            // Under one another in one column, and yet upwards.
-            else if all[i].y + all[i].h <= all[p].y && all[i].x < all[p].x + all[p].w && all[p].x < all[i].x + all[i].w { out.push("order: Tab goes up from ${all[p].short()} to ${all[i].short()}") }
+            // Under one another in one column, and yet upwards. What scrolls has its place as if nothing cut it off, so only with what
+            // scrolls with it.
+            else if upwards(all[p], all[i]) { out.push("order: Tab goes up from ${all[p].short()} to ${all[i].short()}") }
         }
         last = .Some(i)
     }
