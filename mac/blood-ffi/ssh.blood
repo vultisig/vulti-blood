@@ -1,0 +1,698 @@
+// vulti-ffi's SSH calls (lib.rs): the keys two devices sign with together, over
+// blood/sshroot and `seal_kept` of blood/seal, and the agent's formats.
+//
+// Two kinds of object (held.blood), and a third that no caller has the number of:
+//  - `Share`, vulti-ffi's `SshShare`: a share of the signing root alone.
+//  - `Session`, its `SshSignSession`: public things, and the number of a
+//  - `Once`: the nonces of ONE signature and the share they sign with. `take`
+//    is the only way to them: it ends the `Once` and wipes its slot, and then
+//    gives them. So `finish` has them once, whatever comes after: a refusal, a
+//    trap, a second call, two calls at the same time.
+//
+// Nothing is worked out while an object is lent: the root's share is copied out
+// first, so a trap in a port does not lose the object. What the copies leave on
+// the stack `scrub` writes over: every export with a secret is a function of its
+// own under it.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.ssh
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const OK: u8 = 0
+const MALFORMED: u8 = 1
+const OTHER: u8 = 3
+const DEVICE_KEY: u8 = 7
+
+/// ssh_open_share's most.
+const MOST_SEALED: u64 = 16384
+/// u8 0, the length, and `ed25519_signature`'s 83 bytes: longer than any refusal.
+const SIGNATURE_ROOM: u64 = 88
+/// The same and `{"v3":{"c":"..","s":".."}}` of 64 and 32 bytes.
+const COSIGNED_ROOM: u64 = 219
+/// u8 0, a key id and a public key blob with their lengths.
+const NEW_KEY_ROOM: u64 = 76
+
+/// One, in a list, so that lending or ending the object moves an address and
+/// copies no secret onto the stack.
+pub linear struct Share { priv root: Vec<key_shares.sed.KeyShare> }
+
+fn Share.of(move root: key_shares.sed.KeyShare) -> Share {
+    let one = Vec.new_linear<key_shares.sed.KeyShare>()
+    one.push_linear(move root)
+    Share { root: move one }
+}
+
+/// Wiped where it lies, before the list lets go of it.
+pub fn Share.release(move s: Share) {
+    for i in 0..s.root.len() { s.root[i].blank() }
+    let Share { root } = move s
+    Vec.drain_with(move root) { move r => r.release() }
+}
+
+pub linear struct Once { root: sshroot.root.RootShare, nonces: sshroot.root.Nonces }
+
+fn Once.release(move o: Once) {
+    let Once { root, nonces } = move o
+    nonces.discard()
+    root.wipe()
+}
+
+pub linear struct Session { once: u64, key_id: [u8; 16], commitment: [u8; 64] }
+
+pub fn Session.release(move s: Session) {
+    let Session { once, key_id: _, commitment: _ } = move s
+    // `object_end` calls this, which has no `scrub` of its own.
+    let _ = scrub(end_once(once))
+}
+
+@inline(never)
+fn end_once(once: u64) -> i32 { if mac.held.end<Once>(once, |move o| o.release()) { 1 } else { 0 } }
+
+/// What lib.rs itself refuses with, besides the core's errors.
+@derive(Copy) enum Bad { Json, Hex, NoRoot }
+
+fn bad(b: Bad, mut out: [u8]) -> i32 {
+    match b {
+        .Json => mac.key.refused(MALFORMED, mac.key.BAD_JSON, mut out),
+        .Hex => mac.key.refused(MALFORMED, "bad hex", mut out),
+        .NoRoot => mac.key.refused(OTHER, "this vault's devices have not made their signing key yet", mut out),
+    }
+}
+
+/// `VultiError` of the core's error, with error.rs's words.
+fn failed(e: sshroot.Error, mut out: [u8]) -> i32 {
+    match e {
+        .BadDeviceId => mac.key.refused(OTHER, "device id must be non-zero and unique", mut out),
+        .BadPoint => mac.key.refused(MALFORMED, "invalid curve point", mut out),
+        .NotEnoughDevices { .. } => mac.key.tag(5, mut out),
+        .Malformed => mac.key.refused(MALFORMED, "sealed data is malformed", mut out),
+        .Decrypt => mac.key.refused(OTHER, "decryption failed", mut out),
+        .NotSignable => mac.key.refused(OTHER, "that is not an SSH sign-in or signature Vulti signs", mut out),
+        .SignFailed => mac.key.refused(OTHER, "the devices could not make the signature together", mut out),
+        .BadSshKey => mac.key.refused(OTHER, "invalid SSH key", mut out),
+    }
+}
+
+fn seal_failed(e: seal.Error, mut out: [u8]) -> i32 {
+    match e {
+        .BadPoint => failed(.BadPoint, mut out),
+        .Malformed => failed(.Malformed, mut out),
+        .Decrypt => failed(.Decrypt, mut out),
+        .DeviceKey => mac.key.refused(DEVICE_KEY, "shared secret must be 32 bytes", mut out),
+        .Room => TOO_SMALL,
+        // The Rust panics; the others these calls do not give.
+        _ => NONE,
+    }
+}
+
+/// Writes over the stack that the call before it used, and gives `n` back. 32 KiB:
+/// the deepest of them goes 28 (test.c, with this made small); to be measured again
+/// after a change.
+@inline(never)
+fn scrub(n: i32) -> i32 {
+    let a: [u64; 4096] = [0; 4096]
+    std.mem.volatile_zero_slice(mut a)
+    n + a[4095].black_box().to_i32()
+}
+
+fn put_bytes(mut b: std.bytes.Bytes, x: [u8]) {
+    b.push_u32_le(x.len().to_u32())
+    b.push_bytes(x)
+}
+
+/// Bytes with their length, after u8 0 when the call can be refused.
+fn give(x: [u8], mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.with_capacity(x.len() + 4)
+    put_bytes(mut b, x)
+    mac.wire.put(b, mut out)
+}
+
+fn give_ok(x: [u8], mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.with_capacity(x.len() + 5)
+    b.push_byte(OK)
+    put_bytes(mut b, x)
+    mac.wire.put(b, mut out)
+}
+
+fn text(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+// ------------------------------------------------------------ random bytes
+
+/// Fills `b` from the system, or says it did not.
+fn draw(mut b: [u8]) -> bool needs { key_shares.Os } {
+    provide { key_shares.System } {
+        try { key_shares.fill_bytes(mut b)?; true } catch { _ => false }
+    }
+}
+
+/// The same source for blood/seal.
+layer SealRandom: seal.Vc needs { key_shares.Os } {
+    fn entropy(mut buf: [u8]) -> i32 { key_shares.Os.getentropy(mut buf) }
+}
+
+/// The device key, which has answered already.
+layer Answered(x: [u8]): seal.Device {
+    fn ecdh(_peer: [u8], mut to: [u8]) -> i32 {
+        if x.len() != 32 { return 1 }
+        let _ = std.slice.copy_bytes(mut to, x)
+        0
+    }
+}
+
+// ----------------------------------------------- the root, by its parts
+
+fn members(p: key_shares.sed.Points) -> Vec<sshroot.root.Member> {
+    let ids = p.keys()
+    let all: Vec<sshroot.root.Member> = Vec.with_capacity(ids.len())
+    for i in 0..ids.len() {
+        if p.get(ids[i]) is .Some(at) {
+            let point: [u8; 32] = [0; 32]
+            key_shares.ced.encode(at, mut point)
+            all.push(sshroot.root.Member { id: ids[i], point })
+        }
+    }
+    all
+}
+
+/// The two types hold the same: reading the one checked what the other checks.
+fn public_of(p: key_shares.sed.PublicShares) -> Option<sshroot.root.PublicShares> {
+    let group: [u8; 32] = [0; 32]
+    key_shares.ced.encode(p.group_public, mut group)
+    try { .Some(sshroot.root.PublicShares.new(p.epoch, p.threshold, group, members(p.verification_shares), members(p.cosigners))?) } catch { _ => .None }
+}
+
+@inline(never)
+fn share_of(k: key_shares.sed.KeyShare) -> Option<sshroot.root.RootShare> {
+    let .Some(public) = public_of(k.public) else { return .None }
+    let secret: [u8; 32] = [0; 32]
+    let s = k.secret_scalar()
+    s.to_bytes(mut secret)
+    s.wipe()
+    let made: Option<sshroot.root.RootShare> = try { .Some(sshroot.root.RootShare.new(k.id, secret, move public)?) } catch { _ => .None }
+    std.mem.volatile_zero(mut secret)
+    move made
+}
+
+/// What a call finds under a number: no object; a key share without a root; the
+/// root's share or its public part.
+enum Public { Closed, NoRoot, Here { p: sshroot.root.PublicShares } }
+linear enum Root { Closed, NoRoot, Here { share: sshroot.root.RootShare } }
+
+fn public_there(move p: Option<Option<sshroot.root.PublicShares>>) -> Public {
+    match move p { .None => .Closed, .Some(q) => match move q { .None => .NoRoot, .Some(x) => .Here { p: move x } } }
+}
+
+fn root_there(move r: Option<Option<sshroot.root.RootShare>>) -> Root {
+    match move r { .None => .Closed, .Some(q) => match move q { .None => .NoRoot, .Some(x) => .Here { share: move x } } }
+}
+
+fn public_of_key(h: u64) -> Public {
+    public_there(std.hot.try_with_box<mac.key.Key, Option<sshroot.root.PublicShares>>(h, |k| if k.share.has_root() { public_of(k.share.root().public) } else { .None }))
+}
+
+fn public_of_share(h: u64) -> Public {
+    public_there(std.hot.try_with_box<Share, Option<sshroot.root.PublicShares>>(h, |s| public_of(s.root[0].public)))
+}
+
+fn root_of_key(h: u64) -> Root {
+    root_there(std.hot.try_with_box<mac.key.Key, Option<sshroot.root.RootShare>>(h, |k| if k.share.has_root() { share_of(k.share.root()) } else { .None }))
+}
+
+fn root_of_share(h: u64) -> Root {
+    root_there(std.hot.try_with_box<Share, Option<sshroot.root.RootShare>>(h, |s| share_of(s.root[0])))
+}
+
+// ------------------------------------------------------- what they share
+
+fn public_key(move from: Public, key_id: [u8], mut out: [u8]) -> i32 {
+    match move from {
+        .Closed => mac.held.CLOSED,
+        .NoRoot => bad(.NoRoot, mut out),
+        .Here { p } => try { give_ok(sshroot.ssh.ed25519_blob(sshroot.root.public_key(p, key_id)?), mut out) } catch { e => failed(e, mut out) },
+    }
+}
+
+/// `sign_with`: nonces are drawn, and lie in a `Once`; the number of a `Session`.
+@inline(never)
+fn sign(move from: Root, key_id: [u8], mut out: [u8]) -> i32 needs { key_shares.Os } {
+    match move from {
+        .Closed => mac.held.CLOSED,
+        .NoRoot => bad(.NoRoot, mut out),
+        .Here { share } => {
+            let refusal: Option<sshroot.Error> = try { share.may_sign(key_id)?; .None } catch { e => .Some(e) }
+            if refusal is .Some(e) {
+                share.wipe()
+                return failed(e, mut out)
+            }
+            let random: [u8; 64] = [0; 64]
+            defer std.mem.volatile_zero(mut random)
+            if !draw(mut random) {
+                share.wipe()
+                return NONE
+            }
+            let commitment: [u8; 64] = [0; 64]
+            let nonces = try { sshroot.root.commit(share, key_id, random, mut commitment)? } catch { e => {
+                share.wipe()
+                return failed(e, mut out)
+            } }
+            // `commit` took an id of 16 bytes.
+            let id: [u8; 16] = [0; 16]
+            let _ = std.slice.copy_bytes(mut id, key_id)
+            let at: [u8; 9] = [0; 9]
+            let held = mac.held.hold<Once>(Once { root: move share, nonces: move nonces }, |move o| o.release(), mut at)
+            if held != mac.held.MADE.to_i32() { return held }
+            mac.held.hold<Session>(Session { once: std.bytes.load_u64_le(at, 1), key_id: id, commitment }, |move s| s.release(), mut out)
+        },
+    }
+}
+
+/// `data` as something the key `key_id` of the root may sign.
+fn signable(public: sshroot.root.PublicShares, key_id: [u8], data: [u8]) -> sshroot.ssh.Signable fails { sshroot.Error } {
+    sshroot.ssh.Signable.parse(data, sshroot.ssh.ed25519_blob(sshroot.root.public_key(public, key_id)?))?
+}
+
+/// `cosign_with`. The random bytes are drawn where the core draws them: after
+/// the checks that come before its `commit`. `.None`: there were none.
+@inline(never)
+fn cosigned(share: sshroot.root.RootShare, key_id: [u8], data: [u8], asker: u8, commitment: [u8]) -> Option<sshroot.root.Cosigned> needs { key_shares.Os } fails { sshroot.Error } {
+    let message = signable(share.public(), key_id, data)?
+    if asker == share.id() { fail .BadDeviceId }
+    share.may_sign(key_id)?
+    let random: [u8; 64] = [0; 64]
+    defer std.mem.volatile_zero(mut random)
+    if !draw(mut random) { return .None }
+    .Some(sshroot.root.cosign(share, key_id, message, asker, commitment, random)?)
+}
+
+fn cosign(move from: Root, key_id: [u8], data: [u8], asker: u64, commitment: [u8], mut out: [u8]) -> i32 needs { key_shares.Os } {
+    match move from {
+        .Closed => mac.held.CLOSED,
+        .NoRoot => bad(.NoRoot, mut out),
+        .Here { share } => {
+            let n = try {
+                if cosigned(share, key_id, data, asker.to_u8(), commitment)? is .Some(made) {
+                    let b = std.bytes.Bytes.with_capacity(COSIGNED_ROOM)
+                    b.push_str("{\"v3\":{\"c\":\"")
+                    key_shares.json.put_hex(made.commitment, 'a', mut b)
+                    b.push_str("\",\"s\":\"")
+                    key_shares.json.put_hex(made.share, 'a', mut b)
+                    b.push_str("\"}}")
+                    give_ok(b, mut out)
+                } else { NONE }
+            } catch { e => failed(e, mut out) }
+            share.wipe()
+            n
+        },
+    }
+}
+
+/// lib.rs `unhex`. As `u8::from_str_radix` reads two letters, "+f" is 15.
+fn unhex(t: str) -> Vec<u8> fails { Bad } {
+    let x: [u8] = t
+    if x.len() % 2 != 0 { fail .Hex }
+    let all: Vec<u8> = Vec.with_capacity(x.len() / 2)
+    for i in 0..x.len() / 2 {
+        let high: u8 = if x[2 * i] == '+' { 0 } else { digit(x[2 * i])? }
+        all.push(high * 16 + digit(x[2 * i + 1])?)
+    }
+    all
+}
+
+fn digit(c: u8) -> u8 fails { Bad } {
+    if c >= '0' && c <= '9' { return c - '0' }
+    if c >= 'a' && c <= 'f' { return c - 'a' + 10 }
+    if c >= 'A' && c <= 'F' { return c - 'A' + 10 }
+    fail .Hex
+}
+
+/// `AnyCosigned`: the texts of the co-signer's commitment and share.
+fn read_cosigned(blob: [u8]) -> (str, str) fails { Bad } {
+    let .Some(doc) = key_shares.sjson.Doc.parse(blob, key_shares.sjson.Limits {}) else { fail .Json }
+    let both: Option<(str, str)> = try {
+        let m = key_shares.json.fields(doc.root(), ["v3"], 1)?
+        let f = key_shares.json.fields(key_shares.json.must(m[0])?, ["c", "s"], 2)?
+        let c = key_shares.json.must(f[0])?.own()
+        let s = key_shares.json.must(f[1])?.own()
+        match (move c, move s) { (.Some(x), .Some(y)) => .Some((move x, move y)), _ => .None }
+    } catch { _ => .None }
+    let .Some(texts) = move both else { fail .Json }
+    texts
+}
+
+// --------------------------------------------------------------- KeyShare
+
+@export("vb_mac_key_share_ssh_new_key")
+pub fn vb_mac_key_share_ssh_new_key(h: u64, mut out: [u8]) -> i32 needs { key_shares.Os } {
+    if out.len() < NEW_KEY_ROOM { return TOO_SMALL }
+    scrub(new_key(h, mut out))
+}
+
+@inline(never)
+fn new_key(h: u64, mut out: [u8]) -> i32 needs { key_shares.Os } {
+    let from = public_of_key(h)
+    if from is .Closed { return mac.held.CLOSED }
+    // Drawn before the root is asked for, as in the Rust.
+    let id: [u8; 16] = [0; 16]
+    if !draw(mut id) { return NONE }
+    match move from {
+        .Closed => mac.held.CLOSED,
+        .NoRoot => bad(.NoRoot, mut out),
+        .Here { p } => try {
+            let key = sshroot.root.public_key(p, id)?
+            let b = std.bytes.Bytes.with_capacity(NEW_KEY_ROOM)
+            b.push_byte(OK)
+            put_bytes(mut b, id)
+            put_bytes(mut b, sshroot.ssh.ed25519_blob(key))
+            mac.wire.put(b, mut out)
+        } catch { e => failed(e, mut out) },
+    }
+}
+
+@export("vb_mac_key_share_ssh_public_key")
+pub fn vb_mac_key_share_ssh_public_key(h: u64, key_id: [u8], mut out: [u8]) -> i32 { scrub(key_public_key(h, key_id, mut out)) }
+
+@inline(never)
+fn key_public_key(h: u64, key_id: [u8], mut out: [u8]) -> i32 { public_key(public_of_key(h), key_id, mut out) }
+
+@export("vb_mac_key_share_ssh_sealed_share")
+pub fn vb_mac_key_share_ssh_sealed_share(h: u64, device_key: [u8], mut out: [u8]) -> i32 needs { key_shares.Os } { scrub(sealed_share(h, device_key, mut out)) }
+
+@inline(never)
+fn sealed_share(h: u64, device_key: [u8], mut out: [u8]) -> i32 needs { key_shares.Os } {
+    let to = try { seal.PublicKey.from_bytes(device_key)? } catch { _ => return mac.key.refused(MALFORMED, "bad device key", mut out) }
+    let plain = std.bytes.Bytes.new()
+    let there = std.hot.try_with_box<mac.key.Key, bool>(h, |k| {
+        if k.share.has_root() {
+            // Room for all of it at once: it never moves.
+            plain = std.bytes.Bytes.with_capacity(k.share.root().json_room())
+            k.share.root().put_json(mut plain)
+        }
+        k.share.has_root()
+    })
+    defer plain.zeroize()
+    let .Some(has) = there else { return mac.held.CLOSED }
+    if !has { return bad(.NoRoot, mut out) }
+    let n = plain.len() + seal.OVERHEAD
+    if out.len() < 5 + n { return TOO_SMALL }
+    let refusal: Option<seal.Error> = provide { SealRandom } {
+        try { let _ = seal.seal_kept(to, plain, mut out[5..5 + n])?; .None } catch { e => .Some(e) }
+    }
+    if refusal is .Some(e) { return seal_failed(e, mut out) }
+    out[0] = OK
+    std.bytes.store_u32_le_slice(mut out, 1, n.to_u32())
+    (5 + n).to_i32()
+}
+
+@export("vb_mac_key_share_ssh_sign")
+pub fn vb_mac_key_share_ssh_sign(h: u64, key_id: [u8], mut out: [u8]) -> i32 needs { key_shares.Os } {
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    scrub(key_sign(h, key_id, mut out))
+}
+
+@inline(never)
+fn key_sign(h: u64, key_id: [u8], mut out: [u8]) -> i32 needs { key_shares.Os } { sign(root_of_key(h), key_id, mut out) }
+
+@export("vb_mac_key_share_ssh_cosign")
+pub fn vb_mac_key_share_ssh_cosign(h: u64, key_id: [u8], data: [u8], asker: u64, commitment: [u8], mut out: [u8]) -> i32 needs { key_shares.Os } {
+    if asker > 255 { return NONE }
+    if out.len() < COSIGNED_ROOM { return TOO_SMALL }
+    scrub(key_cosign(h, key_id, data, asker, commitment, mut out))
+}
+
+@inline(never)
+fn key_cosign(h: u64, key_id: [u8], data: [u8], asker: u64, commitment: [u8], mut out: [u8]) -> i32 needs { key_shares.Os } {
+    cosign(root_of_key(h), key_id, data, asker, commitment, mut out)
+}
+
+// --------------------------------------------------------------- SshShare
+
+/// `ssh_open_share`, up to the device key: the point to send it, X9.63.
+@export("vb_mac_ssh_open_share_begin")
+pub fn vb_mac_ssh_open_share_begin(own_key: [u8], sealed: [u8], mut out: [u8]) -> i32 {
+    if openable(own_key, sealed, mut out) is .Err(n) { return n }
+    let peer: [u8; 65] = [0; 65]
+    try { seal.ephemeral_of(sealed)?.put_long(mut peer) } catch { e => return seal_failed(e, mut out) }
+    give_ok(peer, mut out)
+}
+
+/// The rest, with the device key's answer `shared`; a new `Share`. The checks are made
+/// again: nothing says that the caller gives the same bytes.
+@export("vb_mac_ssh_open_share_finish")
+pub fn vb_mac_ssh_open_share_finish(own_key: [u8], sealed: [u8], shared: [u8], mut out: [u8]) -> i32 {
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    scrub(open_share(own_key, sealed, shared, mut out))
+}
+
+fn openable(own_key: [u8], sealed: [u8], mut out: [u8]) -> Result<seal.PublicKey, i32> {
+    let own = try { seal.PublicKey.from_bytes(own_key)? } catch { _ => return .Err(mac.key.refused(MALFORMED, "bad device key", mut out)) }
+    if sealed.len() > MOST_SEALED { return .Err(mac.key.refused(MALFORMED, "signing share too large", mut out)) }
+    .Ok(own)
+}
+
+@inline(never)
+fn open_share(own_key: [u8], sealed: [u8], shared: [u8], mut out: [u8]) -> i32 {
+    let own = match openable(own_key, sealed, mut out) { .Ok(k) => k, .Err(n) => return n }
+    let room = if sealed.len() > seal.OVERHEAD { sealed.len() - seal.OVERHEAD } else { 0 }
+    let plain: Vec<u8> = Vec.with_capacity(room)
+    for _ in 0..room { plain.push(0) }
+    defer std.mem.volatile_zero(mut plain)
+    let n: Result<u64, seal.Error> = provide { Answered(shared) } { try seal.open_kept(own, sealed, mut plain) }
+    match n {
+        .Err(e) => seal_failed(e, mut out),
+        .Ok(len) => {
+            let root = try { key_shares.sed.KeyShare.from_json(plain[..len])? } catch { _ => return bad(.Json, mut out) }
+            mac.held.hold<Share>(move Share.of(move root), |move s| s.release(), mut out)
+        },
+    }
+}
+
+@export("vb_mac_ssh_share_device_id")
+pub fn vb_mac_ssh_share_device_id(h: u64, mut out: [u8]) -> i32 { scrub(share_device_id(h, mut out)) }
+
+@inline(never)
+fn share_device_id(h: u64, mut out: [u8]) -> i32 {
+    let .Some(id) = std.hot.try_with_box<Share, u8>(h, |s| s.root[0].id) else { return mac.held.CLOSED }
+    mac.key.tag(id, mut out)
+}
+
+@export("vb_mac_ssh_share_epoch")
+pub fn vb_mac_ssh_share_epoch(h: u64, mut out: [u8]) -> i32 { scrub(share_epoch(h, mut out)) }
+
+@inline(never)
+fn share_epoch(h: u64, mut out: [u8]) -> i32 {
+    let .Some(epoch) = std.hot.try_with_box<Share, u32>(h, |s| s.root[0].public.epoch) else { return mac.held.CLOSED }
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(epoch)
+    mac.wire.put(b, mut out)
+}
+
+@export("vb_mac_ssh_share_public_key")
+pub fn vb_mac_ssh_share_public_key(h: u64, key_id: [u8], mut out: [u8]) -> i32 { scrub(share_public_key(h, key_id, mut out)) }
+
+@inline(never)
+fn share_public_key(h: u64, key_id: [u8], mut out: [u8]) -> i32 { public_key(public_of_share(h), key_id, mut out) }
+
+@export("vb_mac_ssh_share_sign")
+pub fn vb_mac_ssh_share_sign(h: u64, key_id: [u8], mut out: [u8]) -> i32 needs { key_shares.Os } {
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    scrub(share_sign(h, key_id, mut out))
+}
+
+@inline(never)
+fn share_sign(h: u64, key_id: [u8], mut out: [u8]) -> i32 needs { key_shares.Os } { sign(root_of_share(h), key_id, mut out) }
+
+@export("vb_mac_ssh_share_cosign")
+pub fn vb_mac_ssh_share_cosign(h: u64, key_id: [u8], data: [u8], asker: u64, commitment: [u8], mut out: [u8]) -> i32 needs { key_shares.Os } {
+    if asker > 255 { return NONE }
+    if out.len() < COSIGNED_ROOM { return TOO_SMALL }
+    scrub(share_cosign(h, key_id, data, asker, commitment, mut out))
+}
+
+@inline(never)
+fn share_cosign(h: u64, key_id: [u8], data: [u8], asker: u64, commitment: [u8], mut out: [u8]) -> i32 needs { key_shares.Os } {
+    cosign(root_of_share(h), key_id, data, asker, commitment, mut out)
+}
+
+// --------------------------------------------------------- SshSignSession
+
+@export("vb_mac_ssh_sign_session_commitment")
+pub fn vb_mac_ssh_sign_session_commitment(h: u64, mut out: [u8]) -> i32 {
+    let .Some(c) = std.hot.try_with_box<Session, [u8; 64]>(h, |s| s.commitment) else { return mac.held.CLOSED }
+    give(c, mut out)
+}
+
+/// The nonces and their share, out of the library's keeping: the number names
+/// nothing from here on, and its slot is wiped. One caller gets them.
+fn take(once: u64) -> Option<Once> {
+    match std.hot.try_box_lease<Once>(once, std.hot.box_key<Once>()) {
+        .Claimed { value } => {
+            let (lease, o) = move value
+            std.hot.box_retire_wipe(move lease)
+            .Some(move o)
+        },
+        .Invalid => .None,
+        .Busy => .None,
+    }
+}
+
+/// Signs ONCE: the nonces are taken before anything of the answer is looked at,
+/// as the Rust's `take()` does. Only too small a room is said before that, and
+/// then they stay as they are.
+@export("vb_mac_ssh_sign_session_finish")
+pub fn vb_mac_ssh_sign_session_finish(h: u64, data: [u8], cosigner: u64, answer: [u8], mut out: [u8]) -> i32 {
+    if cosigner > 255 { return NONE }
+    if out.len() < SIGNATURE_ROOM { return TOO_SMALL }
+    scrub(finish(h, data, cosigner.to_u8(), answer, mut out))
+}
+
+@inline(never)
+fn finish(h: u64, data: [u8], cosigner: u8, answer: [u8], mut out: [u8]) -> i32 {
+    let there = std.hot.try_with_box<Session, (u64, [u8; 16], [u8; 64])>(h, |s| (s.once, s.key_id, s.commitment))
+    let .Some((once, key_id, commitment)) = there else { return mac.held.CLOSED }
+    let taken = take(once)
+    let .Some(o) = move taken else { return failed(.SignFailed, mut out) }
+    let Once { root, nonces } = move o
+    let n = try { give_ok(sshroot.ssh.ed25519_signature(signed(root, key_id, commitment, data, cosigner, answer, move nonces)?), mut out) } catch {
+        Bad.Json => bad(.Json, mut out),
+        Bad.Hex => bad(.Hex, mut out),
+        Bad.NoRoot => bad(.NoRoot, mut out),
+        e => failed(e, mut out),
+    }
+    root.wipe()
+    n
+}
+
+/// What can fail before the nonces are needed, in the Rust's order.
+struct Asked { message: sshroot.ssh.Signable, commitments: sshroot.root.Parts, share: str }
+
+fn asked(root: sshroot.root.RootShare, key_id: [u8], commitment: [u8], data: [u8], cosigner: u8, answer: [u8]) -> Asked fails { sshroot.Error, Bad } {
+    let (c, s) = read_cosigned(answer)?
+    let message = signable(root.public(), key_id, data)?
+    let commitments = sshroot.root.Parts.new()
+    commitments.insert(root.id(), commitment)
+    commitments.insert(cosigner, unhex(c)?)
+    Asked { message: move message, commitments: move commitments, share: move s }
+}
+
+@inline(never)
+fn signed(root: sshroot.root.RootShare, key_id: [u8], commitment: [u8], data: [u8], cosigner: u8, answer: [u8], move nonces: sshroot.root.Nonces) -> [u8; 64] fails { sshroot.Error, Bad } {
+    let a = try { asked(root, key_id, commitment, data, cosigner, answer)? } catch { e => {
+        nonces.discard()
+        fail e
+    } }
+    let mine = sshroot.root.sign_share(root, key_id, a.message, a.commitments, move nonces)?
+    let shares = sshroot.root.Parts.new()
+    shares.insert(root.id(), mine)
+    shares.insert(cosigner, unhex(a.share)?)
+    sshroot.root.aggregate(root.public(), key_id, a.message, a.commitments, shares)?
+}
+
+// --------------------------------------------------- formats: nothing secret
+
+/// `SshRequest`: 0 a sign-in, 1 a signature.
+@export("vb_mac_ssh_describe")
+pub fn vb_mac_ssh_describe(data: [u8], key: [u8], mut out: [u8]) -> i32 {
+    try {
+        let s = sshroot.ssh.Signable.parse(data, key)?
+        let b = std.bytes.Bytes.new()
+        b.push_byte(OK)
+        match s.what() {
+            .Login { user, host_key } => {
+                b.push_byte(0)
+                mac.wire.put_text(mut b, user)
+                mac.wire.put_flag(mut b, host_key.is_some())
+                if host_key is .Some(k) { put_bytes(mut b, k) }
+            },
+            .Signature { name } => {
+                b.push_byte(1)
+                mac.wire.put_text(mut b, name)
+            },
+        }
+        mac.wire.put(b, mut out)
+    } catch { e => failed(e, mut out) }
+}
+
+@export("vb_mac_ssh_device_key")
+pub fn vb_mac_ssh_device_key(x963: [u8], mut out: [u8]) -> i32 {
+    try { give_ok(sshroot.ssh.ecdsa_p256_blob(x963)?, mut out) } catch { e => failed(e, mut out) }
+}
+
+@export("vb_mac_ssh_device_signature")
+pub fn vb_mac_ssh_device_signature(der: [u8], mut out: [u8]) -> i32 {
+    try { give_ok(sshroot.ssh.ecdsa_p256_signature(der)?, mut out) } catch { e => failed(e, mut out) }
+}
+
+@export("vb_mac_ssh_authorized_key")
+pub fn vb_mac_ssh_authorized_key(blob: [u8], comment: [u8], mut out: [u8]) -> i32 {
+    let .Some(said) = text(comment) else { return NONE }
+    try { give_ok(sshroot.ssh.authorized_key(blob, said)?, mut out) } catch { e => failed(e, mut out) }
+}
+
+@export("vb_mac_ssh_key_blob")
+pub fn vb_mac_ssh_key_blob(line: [u8], mut out: [u8]) -> i32 {
+    let .Some(said) = text(line) else { return NONE }
+    try { give_ok(sshroot.ssh.authorized_key_blob(said)?, mut out) } catch { e => failed(e, mut out) }
+}
+
+@export("vb_mac_ssh_fingerprint")
+pub fn vb_mac_ssh_fingerprint(blob: [u8], mut out: [u8]) -> i32 { give(sshroot.ssh.fingerprint(blob), mut out) }
+
+@export("vb_mac_ssh_key_id_field")
+pub fn vb_mac_ssh_key_id_field(mut out: [u8]) -> i32 { give(sshroot.ssh.KEY_ID, mut out) }
+
+@export("vb_mac_ssh_signer_field")
+pub fn vb_mac_ssh_signer_field(mut out: [u8]) -> i32 { give(sshroot.ssh.SIGNER, mut out) }
+
+@export("vb_mac_ssh_signer_two")
+pub fn vb_mac_ssh_signer_two(mut out: [u8]) -> i32 { give(sshroot.ssh.SIGNER_TWO, mut out) }
+
+/// An optional: u8 0, or u8 1 and the length.
+@export("vb_mac_ssh_agent_body_length")
+pub fn vb_mac_ssh_agent_body_length(header: [u8], mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    let n = sshroot.ssh.agent_body_length(header)
+    mac.wire.put_flag(mut b, n.is_some())
+    if n is .Some(x) { b.push_u32_le(x) }
+    mac.wire.put(b, mut out)
+}
+
+/// `SshAgentRequest`: 0 list, 1 sign, 2 anything else.
+@export("vb_mac_ssh_agent_request")
+pub fn vb_mac_ssh_agent_request(body: [u8], mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    match sshroot.ssh.agent_request(body) {
+        .Identities => b.push_byte(0),
+        .Sign { ask } => {
+            b.push_byte(1)
+            put_bytes(mut b, ask.key())
+            put_bytes(mut b, ask.data())
+        },
+        .Other => b.push_byte(2),
+    }
+    mac.wire.put(b, mut out)
+}
+
+@export("vb_mac_ssh_agent_identities")
+pub fn vb_mac_ssh_agent_identities(keys: [u8], mut out: [u8]) -> i32 {
+    let i = mac.wire.In.new(keys)
+    let .Some(n) = i.count(8) else { return NONE }
+    let all: Vec<sshroot.ssh.Identity> = Vec.with_capacity(n)
+    for _ in 0..n {
+        let .Some(blob) = i.bytes() else { return NONE }
+        let .Some(comment) = i.text() else { return NONE }
+        let b = std.bytes.Bytes.with_capacity(blob.len())
+        b.push_bytes(blob)
+        all.push(sshroot.ssh.Identity { blob: move b, comment: move comment })
+    }
+    if !i.done() { return NONE }
+    give(sshroot.ssh.agent_identities(all), mut out)
+}
+
+@export("vb_mac_ssh_agent_signature")
+pub fn vb_mac_ssh_agent_signature(signature: [u8], mut out: [u8]) -> i32 { give(sshroot.ssh.agent_signature(signature), mut out) }
+
+@export("vb_mac_ssh_agent_failure")
+pub fn vb_mac_ssh_agent_failure(mut out: [u8]) -> i32 { give(sshroot.ssh.agent_failure(), mut out) }

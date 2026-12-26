@@ -9,6 +9,8 @@ pub fn vb_mac_object_end(h: u64, mut out: [u8]) -> i32 {
     if out.len() < 1 { return -2 }
     let ended = mac.held.end<mac.imports.Import>(h, |move i| i.release())
         || mac.held.end<mac.key.Key>(h, |move k| k.release())
+        || mac.held.end<mac.ssh.Session>(h, |move s| s.release())
+        || mac.held.end<mac.ssh.Share>(h, |move s| s.release())
     if !ended { return mac.held.CLOSED }
     out[0] = 1
     1

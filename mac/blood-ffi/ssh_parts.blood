@@ -1,0 +1,6 @@
+// Adds to the vault key's sharing (blood/shares, which is not edited), whose
+// fields are private to its namespace: only the way to one.
+namespace key_shares.s384
+
+/// Its share of the signing root, lent.
+pub fn KeyShare.root(k: KeyShare) -> view key_shares.sed.KeyShare requires k.has_root() { k.sign[0] }

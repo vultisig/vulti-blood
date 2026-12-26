@@ -1,0 +1,13 @@
+// Adds to the signing root (blood/sshroot, which is not edited), whose checks
+// are private to its namespace. The core makes a member's package of a key
+// before it draws a random byte; `commit` and `cosign` here are given theirs. So
+// the package's checks, in its order, for before the bytes are drawn.
+namespace sshroot.root
+
+/// What `commit` would refuse. All of it is public.
+pub fn RootShare.may_sign(share: RootShare, key_id: [u8]) fails { sshroot.Error } {
+    let t = tweak(share.public.group_public, key_id)?
+    let _ = ident(share.id)?
+    let _ = verifying_share(share.public, share.id, t)?
+    let _ = moved(share.public.group, t)?
+}

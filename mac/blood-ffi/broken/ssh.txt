@@ -1,0 +1,38 @@
+# As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
+key_share_ssh_new_key|mac/ssh.blood|s/    if from is .Closed { return mac.held.CLOSED }/    if from is .NoRoot { return bad(.NoRoot, mut out) }/
+key_share_ssh_public_key|mac/ssh.blood|s/^fn key_public_key(.*/fn key_public_key(h: u64, key_id: [u8], mut out: [u8]) -> i32 { public_key(public_of_key(h), key_id[..std.num.min(key_id.len(), 16)], mut out) }/
+key_share_ssh_sealed_share|mac/ssh.blood|s/if !has { return bad(.NoRoot, mut out) }/if !has { return failed(.Malformed, mut out) }/
+key_share_ssh_sealed_share|seal/kept.blood|s/ssh-root\/v1/ssh-root\/v2/
+# The bytes are drawn before the checks.
+key_share_ssh_sign|mac/ssh.blood|s/share.may_sign(key_id)?; .None/let _ = sshroot.root.public_key(share.public(), key_id)?; .None/
+key_share_ssh_cosign|mac/ssh.blood|s/if asker == share.id() { fail .BadDeviceId }//
+key_share_ssh_cosign|mac/ssh.blood|s/put_hex(made.share, 'a', mut b)/put_hex(made.share, 'A', mut b)/
+ssh_open_share_begin|mac/ssh.blood|s/MOST_SEALED: u64 = 16384/MOST_SEALED: u64 = 16383/
+ssh_open_share_finish|mac/ssh.blood|s/if x.len() != 32 { return 1 }/if x.len() < 32 { return 1 }/; s/copy_bytes(mut to, x)/copy_bytes(mut to, x[..32])/
+ssh_share_device_id|mac/ssh.blood|s/|s| s.root\[0\].id)/|s| s.root[0].id - 1)/
+ssh_share_epoch|mac/ssh.blood|s/|s| s.root\[0\].public.epoch)/|s| s.root[0].public.epoch \& 1)/
+ssh_share_public_key|mac/ssh.blood|s/|s| public_of(s.root\[0\].public)))/|_s| .None))/
+ssh_share_sign|mac/ssh.blood|s/|s| share_of(s.root\[0\])/|_s| .None/
+ssh_share_cosign|mac/ssh.blood|s/^fn share_cosign(\(.*\)/fn share_cosign(\1\n    if asker == 9 { return failed(.BadDeviceId, mut out) }/
+ssh_sign_session_commitment|mac/ssh.blood|s/|s| s.commitment)/|_s| [0; 64])/
+# Nonces that stay after a finish: the next one is no more refused.
+ssh_sign_session_finish|mac/ssh.blood|s/^    let taken = take(once)/    if read_cosigned_fails(answer) { return bad(.Json, mut out) }\n    let taken = take(once)/; s/^fn take(once/fn read_cosigned_fails(b: [u8]) -> bool { try { let _ = read_cosigned(b)?; false } catch { _ => true } }\n\nfn take(once/
+ssh_sign_session_finish|mac/ssh.blood|s/if x\[2 \* i\] == '+' { 0 } else { digit(x\[2 \* i\])? }/digit(x[2 * i])?/
+ssh_sign_session_finish|mac/ssh.blood|s/shares.insert(cosigner, unhex(a.share)?)/shares.insert(2, unhex(a.share)?)/
+ssh_describe|mac/ssh.blood|s/mac.wire.put_flag(mut b, host_key.is_some())/mac.wire.put_flag(mut b, true)/
+ssh_device_key|mac/ssh.blood|s/ecdsa_p256_blob(x963)?, mut out/ecdsa_p256_blob(x963)?.view_of()[1..], mut out/
+ssh_device_signature|sshroot/ssh.blood|s/if start < bytes.len() \&\& bytes\[start\] >= 0x80/if false/
+ssh_authorized_key|sshroot/ssh.blood|s/if printable(b) {/if true {/
+ssh_key_blob|sshroot/ssh.blood|s/if !std.bytes.eq(bytes\[k0..k1\], kind.name())/if false/
+ssh_fingerprint|sshroot/ssh.blood|s/put_base64(mut out, hash, false)/put_base64(mut out, hash, true)/
+ssh_key_id_field|mac/ssh.blood|s/give(sshroot.ssh.KEY_ID/give("keyid"/
+ssh_signer_field|mac/ssh.blood|s/give(sshroot.ssh.SIGNER,/give("signers",/
+ssh_signer_two|mac/ssh.blood|s/give(sshroot.ssh.SIGNER_TWO/give("2"/
+ssh_agent_body_length|sshroot/ssh.blood|s/n >= 1 \&\& n.to_u64() <= AGENT_MAX_BODY/n.to_u64() <= AGENT_MAX_BODY/
+ssh_agent_request|sshroot/ssh.blood|s/if r.u32_be().is_none() || !r.is_empty()/if r.u32_be().is_none()/
+ssh_agent_identities|sshroot/ssh.blood|s/put(mut body, clean_comment(k.comment))/put(mut body, k.comment)/
+ssh_agent_signature|sshroot/ssh.blood|s/AGENT_SIGN_RESPONSE: u8 = 14/AGENT_SIGN_RESPONSE: u8 = 13/
+ssh_agent_failure|sshroot/ssh.blood|s/AGENT_FAILURE: u8 = 5/AGENT_FAILURE: u8 = 6/
+# An end that does not end.
+object_end|mac/objects.blood|s/|| mac.held.end<mac.ssh.Session>.*/|| false/
+object_end|mac/objects.blood|s/|| mac.held.end<mac.ssh.Share>.*/|| false/

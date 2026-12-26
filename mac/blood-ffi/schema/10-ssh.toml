@@ -1,0 +1,187 @@
+# SSH keys that two devices sign with together (ssh.blood), and what the SSH
+# agent speaks. `SshShare` and `SshSignSession` are objects (held.blood): end
+# each with `objectEnd`.
+
+[types.SshKey]
+kind = "record"
+fields = [{ name = "key_id", type = "bytes" }, { name = "public_key", type = "bytes" }]
+
+[types.SshRequest]
+kind = "variant"
+cases = [
+  { name = "login", tag = 0, fields = [{ name = "user", type = "string" }, { name = "host_key", type = "optional<bytes>" }] },
+  { name = "signature", tag = 1, fields = [{ name = "namespace", type = "string" }] },
+]
+
+[types.SshAgentRequest]
+kind = "variant"
+cases = [
+  { name = "identities", tag = 0 },
+  { name = "sign", tag = 1, fields = [{ name = "key", type = "bytes" }, { name = "data", type = "bytes" }] },
+  { name = "other", tag = 2 },
+]
+
+[types.SshIdentity]
+kind = "record"
+fields = [{ name = "blob", type = "bytes" }, { name = "comment", type = "string" }]
+
+[[functions]]
+name = "key_share_ssh_new_key"
+doc = "A random key id is drawn."
+params = [{ name = "share", type = "u64", c_name = "key" }]
+result = "SshKey"
+throws = "MacError"
+
+[[functions]]
+name = "key_share_ssh_public_key"
+params = [{ name = "share", type = "u64", c_name = "key" }, { name = "key_id", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "key_share_ssh_sealed_share"
+doc = "The signing root's share, sealed to the device's own key."
+params = [{ name = "share", type = "u64", c_name = "key" }, { name = "device_key", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "key_share_ssh_sign"
+doc = "The number of a new `SshSignSession`."
+params = [{ name = "share", type = "u64", c_name = "key" }, { name = "key_id", type = "bytes" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "key_share_ssh_cosign"
+doc = "ONLY after authenticating the asking device and showing the user what `sshDescribe` says."
+params = [{ name = "share", type = "u64", c_name = "key" }, { name = "key_id", type = "bytes" }, { name = "data", type = "bytes" }, { name = "asker", type = "u8" }, { name = "commitment", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "ssh_open_share_begin"
+doc = "The point to give the device key, X9.63: `sshOpenShareFinish` takes its answer."
+params = [{ name = "own_key", type = "bytes" }, { name = "sealed", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "ssh_open_share_finish"
+doc = "The number of a new `SshShare`. `shared` is the device key's answer: SECRET."
+params = [{ name = "own_key", type = "bytes" }, { name = "sealed", type = "bytes" }, { name = "shared", type = "bytes" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "ssh_share_device_id"
+params = [{ name = "share", type = "u64" }]
+result = "u8"
+
+[[functions]]
+name = "ssh_share_epoch"
+params = [{ name = "share", type = "u64" }]
+result = "u32"
+
+[[functions]]
+name = "ssh_share_public_key"
+params = [{ name = "share", type = "u64" }, { name = "key_id", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "ssh_share_sign"
+doc = "The number of a new `SshSignSession`."
+params = [{ name = "share", type = "u64" }, { name = "key_id", type = "bytes" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "ssh_share_cosign"
+doc = "As `keyShareSshCosign`, with its ONLY."
+params = [{ name = "share", type = "u64" }, { name = "key_id", type = "bytes" }, { name = "data", type = "bytes" }, { name = "asker", type = "u8" }, { name = "commitment", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "ssh_sign_session_commitment"
+params = [{ name = "session", type = "u64" }]
+result = "bytes"
+
+[[functions]]
+name = "ssh_sign_session_finish"
+doc = "Signs once: any call uses the session up, one that fails too."
+params = [{ name = "session", type = "u64" }, { name = "data", type = "bytes" }, { name = "cosigner", type = "u8" }, { name = "cosigned", type = "bytes", c_name = "answer" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "ssh_describe"
+params = [{ name = "data", type = "bytes" }, { name = "key", type = "bytes" }]
+result = "SshRequest"
+throws = "MacError"
+
+[[functions]]
+name = "ssh_device_key"
+params = [{ name = "x963", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "ssh_device_signature"
+params = [{ name = "der", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "ssh_authorized_key"
+params = [{ name = "blob", type = "bytes" }, { name = "comment", type = "string" }]
+result = "string"
+throws = "MacError"
+
+[[functions]]
+name = "ssh_key_blob"
+params = [{ name = "line", type = "string" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "ssh_fingerprint"
+params = [{ name = "blob", type = "bytes" }]
+result = "string"
+
+[[functions]]
+name = "ssh_key_id_field"
+result = "string"
+
+[[functions]]
+name = "ssh_signer_field"
+result = "string"
+
+[[functions]]
+name = "ssh_signer_two"
+result = "string"
+
+[[functions]]
+name = "ssh_agent_body_length"
+params = [{ name = "header", type = "bytes" }]
+result = "optional<u32>"
+
+[[functions]]
+name = "ssh_agent_request"
+params = [{ name = "body", type = "bytes" }]
+result = "SshAgentRequest"
+
+[[functions]]
+name = "ssh_agent_identities"
+params = [{ name = "keys", type = "list<SshIdentity>" }]
+result = "bytes"
+
+[[functions]]
+name = "ssh_agent_signature"
+params = [{ name = "signature", type = "bytes" }]
+result = "bytes"
+
+[[functions]]
+name = "ssh_agent_failure"
+result = "bytes"

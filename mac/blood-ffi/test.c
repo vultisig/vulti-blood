@@ -99,7 +99,7 @@ static int run(void) {
             a[w] = copy; given = random; given_len = rl;
             int32_t s = FN[op].call(a, n, x, out, ROOM);
             if (makes && s == 9 && !out[0]) { uint64_t h = number(out + 1); if (vb_mac_object_end(h, out, ROOM) != 1) bad = 1, wrong[op]++; }
-            damaged[op]++; upset[op] += !(s > 0 || s == VB_NONE) || vulti_blood_last_trap_code();
+            damaged[op]++; upset[op] += !(s > 0 || s == VB_NONE || (s == -3 && want == -3)) || vulti_blood_last_trap_code();
         }
     }
     vulti_blood_thread_leave();
