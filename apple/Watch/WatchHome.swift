@@ -3,7 +3,7 @@
 // Nothing scrolls, so nothing is ever half off the screen.
 import SwiftUI
 
-private let gold = Color(red: 0xE9 / 255, green: 0xC0 / 255, blue: 0x88 / 255)
+private let gold = Color(red: 0xFF / 255, green: 0x6B / 255, blue: 0x70 / 255)   // Vulti Blood: red
 
 struct WatchHome: View {
     @ObservedObject var model: WatchModel

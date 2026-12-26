@@ -1,10 +1,11 @@
-// Draws the Vulti logo (a cream shield with a keyhole on Vulti gold) and
+// Draws the Vulti logo (a white shield with a keyhole on Vulti Blood's red) and
 // writes every icon the apps use:
 //   apple/Mac/Assets.xcassets/AppIcon.appiconset     macOS, 16-1024
 //   apple/Phone/Assets.xcassets/AppIcon.appiconset   iOS, 1024 (opaque)
 //   apple/Watch/Assets.xcassets/AppIcon.appiconset   watchOS, 1024 (opaque)
 //   extension/icons/icon-{16,32,48,128}.png          browser extension
-//   site/logo.png                                    landing page, 512 (as macOS)
+//   desktop/**/vulti.png                             Windows and Linux, 512 (as macOS; then make-ico.sh)
+// The landing page's logo is the released apps' and stays gold: not written here.
 // Android uses the same shapes as vector drawables (res/drawable/ic_launcher_*.xml).
 //
 //   swift scripts/make-icons.swift            (from the repo root)
@@ -16,16 +17,16 @@ import UniformTypeIdentifiers
 
 let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
 
-// Brand colours: Vulti gold, from the apps' palette (Android ui/Theme.kt,
+// Brand colours: Vulti Blood's red, from the apps' palette (Android ui/Theme.kt,
 // apple/Shared/UI/Common.swift Palette).
 func rgb(_ v: UInt32) -> CGColor {
     CGColor(srgbRed: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255,
             blue: CGFloat(v & 0xFF) / 255, alpha: 1)
 }
-let goldTop = rgb(0xF0C180)    // the palette's seed
-let goldBottom = rgb(0x7D581D) // primary (light)
-let cream = rgb(0xFFF8F2)      // onPrimary (light)
-let brown = rgb(0x563B0F)      // onPrimary (dark): the keyhole
+let redTop = rgb(0xFF5A5F)
+let redBottom = rgb(0x8E0A1E)
+let cream = rgb(0xFFF7F7)      // onPrimary (light)
+let dark = rgb(0x4A0510)       // the keyhole
 
 /// (x, y) of the 100 x 100 design, placed in `r`.
 func point(_ x: CGFloat, _ y: CGFloat, in r: CGRect) -> CGPoint {
@@ -63,7 +64,7 @@ func keyholePath(in r: CGRect) -> CGPath {
 enum Style {
     case fullBleed      // iOS: square, opaque; the system rounds it
     case macSquircle    // macOS: rounded square with margin and shadow
-    case badge          // browser toolbar: gold shield alone, transparent
+    case badge          // browser toolbar: red shield alone, transparent
 }
 
 func render(_ size: Int, _ style: Style) -> CGImage {
@@ -75,7 +76,7 @@ func render(_ size: Int, _ style: Style) -> CGImage {
     // Draw with y down, like the 100 x 100 design.
     ctx.translateBy(x: 0, y: s)
     ctx.scaleBy(x: 1, y: -1)
-    let gradient = CGGradient(colorsSpace: nil, colors: [goldTop, goldBottom] as CFArray, locations: [0, 1])!
+    let gradient = CGGradient(colorsSpace: nil, colors: [redTop, redBottom] as CFArray, locations: [0, 1])!
 
     switch style {
     case .fullBleed, .macSquircle:
@@ -88,7 +89,7 @@ func render(_ size: Int, _ style: Style) -> CGImage {
             ctx.setShadow(offset: CGSize(width: 0, height: -s * 0.01), blur: s * 0.02,
                           color: CGColor(gray: 0, alpha: 0.3))
             ctx.addPath(shape)
-            ctx.setFillColor(goldBottom)
+            ctx.setFillColor(redBottom)
             ctx.fillPath()
             ctx.restoreGState()
             ctx.addPath(shape)
@@ -101,7 +102,7 @@ func render(_ size: Int, _ style: Style) -> CGImage {
         ctx.setFillColor(cream)
         ctx.fillPath()
         ctx.addPath(keyholePath(in: shield))
-        ctx.setFillColor(brown)
+        ctx.setFillColor(dark)
         ctx.fillPath()
 
     case .badge:
@@ -165,6 +166,8 @@ for size in [16, 32, 48, 128] {
     try write(render(size, .badge), "extension/icons/icon-\(size).png")
 }
 
-// The landing page's logo and favicon.
-try write(render(512, .macSquircle), "site/logo.png")
+// The desktop apps.
+for file in ["desktop/src/main/resources/icon/vulti.png", "desktop/packaging/linux/vulti.png"] {
+    try write(render(512, .macSquircle), file)
+}
 print("icons written")

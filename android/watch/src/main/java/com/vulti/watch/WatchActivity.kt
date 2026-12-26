@@ -29,12 +29,12 @@ import androidx.compose.ui.unit.sp
 import com.vulti.engine.shownDevice
 import com.vulti.engine.tr
 
-private val Gold = Color(0xFFE9C088)
-private val OnGold = Color(0xFF563B0F)
-private val Ink = Color(0xFFF3E3D1)
-private val Soft = Color(0xFFB7A998)
-private val Raised = Color(0xFF2D2419)
-private val Bad = Color(0xFFF97758)
+private val Gold = Color(0xFFFF6B70)
+private val OnGold = Color(0xFF3D0007)
+private val Ink = Color(0xFFEFD5D7)
+private val Soft = Color(0xFFB39C9E)
+private val Raised = Color(0xFF2C1A1B)
+private val Bad = Color(0xFFF0A0F5)
 
 class WatchActivity : ComponentActivity() {
     private lateinit var model: WatchModel

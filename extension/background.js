@@ -198,7 +198,7 @@ async function getPending(tabId, host) {
 // browser drops a tab's badge whenever the tab loads a page, so it is put
 // back for each page of the site while the login waits.
 function showPendingBadge(tabId) {
-  chrome.action.setBadgeBackgroundColor({ color: "#7d581d" });
+  chrome.action.setBadgeBackgroundColor({ color: "#b3122a" });
   chrome.action.setBadgeText({ tabId, text: "+" }).catch(() => {});
 }
 

@@ -281,25 +281,26 @@ extension View {
 // MARK: palette
 
 /// Vulti's colours, the same roles and values as the Android app
-/// (android/.../ui/Theme.kt): Material 3 in warm amber, light and dark.
+/// (android/.../ui/Theme.kt): Vulti Blood's red in place of amber, light and dark.
+/// Errors are magenta and the decoy label slate blue, so neither reads as the brand's red.
 enum Palette {
-    static let primary = Color(light: 0x7D581D, dark: 0xE9C088)
-    static let onPrimary = Color(light: 0xFFF8F2, dark: 0x563B0F)
-    static let primaryContainer = Color(light: 0xFFCC85, dark: 0x6A4D20)
-    static let onPrimaryContainer = Color(light: 0x644206, dark: 0xFFDEB4)
-    static let surface = Color(light: 0xFFF8F4, dark: 0x120D08)
-    static let onSurface = Color(light: 0x3A3125, dark: 0xF3E3D1)
-    static let onSurfaceVariant = Color(light: 0x695D4F, dark: 0xB7A998)
-    static let outlineVariant = Color(light: 0xBEB09F, dark: 0x514639)
-    static let surfaceContainer = Color(light: 0xFAECDD, dark: 0x1F1810)
-    static let surfaceContainerHigh = Color(light: 0xF5E6D6, dark: 0x261E15)
-    static let error = Color(light: 0xA73B21, dark: 0xF97758)
+    static let primary = Color(light: 0xB3122A, dark: 0xFF6B70)
+    static let onPrimary = Color(light: 0xFFF7F7, dark: 0x3D0007)
+    static let primaryContainer = Color(light: 0xFFB3B3, dark: 0x7A1020)
+    static let onPrimaryContainer = Color(light: 0x5F0A17, dark: 0xFFDAD9)
+    static let surface = Color(light: 0xFEF5F6, dark: 0x120809)
+    static let onSurface = Color(light: 0x392628, dark: 0xEFD5D7)
+    static let onSurfaceVariant = Color(light: 0x665254, dark: 0xB39C9E)
+    static let outlineVariant = Color(light: 0xBAA3A5, dark: 0x503A3C)
+    static let surfaceContainer = Color(light: 0xF6E1E2, dark: 0x1E1112)
+    static let surfaceContainerHigh = Color(light: 0xF1DADC, dark: 0x251617)
+    static let error = Color(light: 0x8B1D8F, dark: 0xF0A0F5)
     /// Pending saves: the amber "needs a look" colour, as on Android.
     static let review = Color(light: 0x9A5B00, dark: 0xFFB951)
     /// The "shared" row label: green, others get it (as on Android).
     static let shared = Color(light: 0x1E8E3E, dark: 0x6DD58C)
-    /// The "decoy" row label: a muted red (as on Android).
-    static let decoy = Color(light: 0xB3404A, dark: 0xFF8A95)
+    /// The "decoy" row label: slate blue (as on Android).
+    static let decoy = Color(light: 0x4A5F8C, dark: 0xA8BCE8)
 }
 
 extension Color {
@@ -326,7 +327,7 @@ extension Color {
 }
 
 extension View {
-    /// The whole app's look: gold tint on a warm background. No app-wide
+    /// The whole app's look: red tint on a rosy background (Vulti Blood). No app-wide
     /// foreground style: it would turn every plain button's gold to black.
     /// Menus read from the top down: iOS otherwise turns one that opens
     /// upward over, with its first item at the bottom.
