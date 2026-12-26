@@ -2,8 +2,9 @@
 //!
 //!     vb-mac-cases <seed> <scale> [part ...] > cases        (blood-ffi/test.c reads them)
 //!
-//! Parts: slice, entries, files, items, folders, imports, key, codes, ssh, sessions, emergency, cosign, pictures, opening, pairing, slots, passkeys, quick, sharing, list, hold; none named: all.
+//! Parts: slice, entries, files, items, folders, imports, key, codes, ssh, sessions, emergency, cosign, pictures, opening, pairing, slots, passkeys, quick, sharing, list, hold, log, reconcile, activity; none named: all.
 
+mod activity;
 mod codes;
 mod common;
 mod cosign;
@@ -15,10 +16,12 @@ mod imports;
 mod items;
 mod key;
 mod list;
+mod log;
 mod opening;
 mod pairing;
 mod passkeys;
 mod quick;
+mod reconcile;
 mod sessions;
 mod sharing;
 mod slice;
@@ -34,7 +37,7 @@ fn main() {
     let parts = &args[args.len().min(2)..];
     // The standard library's hash maps take a seed of their own, once.
     let _ = std::collections::HashMap::<u8, u8>::new();
-    for (n, (name, cases)) in [("slice", slice::cases as fn(&mut Rng, u64)), ("entries", entries::cases), ("files", files::cases), ("items", items::cases), ("folders", folders::cases), ("imports", imports::cases), ("key", key::cases), ("codes", codes::cases), ("ssh", ssh::cases), ("sessions", sessions::cases), ("emergency", emergency::cases), ("cosign", cosign::cases), ("pictures", emergency::pictures), ("opening", opening::cases), ("pairing", pairing::cases), ("slots", slots::cases), ("passkeys", passkeys::cases), ("quick", quick::cases), ("sharing", sharing::cases), ("list", list::cases), ("hold", list::hold)].into_iter().enumerate() {
+    for (n, (name, cases)) in [("slice", slice::cases as fn(&mut Rng, u64)), ("entries", entries::cases), ("files", files::cases), ("items", items::cases), ("folders", folders::cases), ("imports", imports::cases), ("key", key::cases), ("codes", codes::cases), ("ssh", ssh::cases), ("sessions", sessions::cases), ("emergency", emergency::cases), ("cosign", cosign::cases), ("pictures", emergency::pictures), ("opening", opening::cases), ("pairing", pairing::cases), ("slots", slots::cases), ("passkeys", passkeys::cases), ("quick", quick::cases), ("sharing", sharing::cases), ("list", list::cases), ("hold", list::hold), ("log", log::cases), ("reconcile", reconcile::cases), ("activity", activity::cases)].into_iter().enumerate() {
         // `hold` asks an export of the tests' own (build.sh --with for-tests/list_hold): only when it is named.
         if parts.is_empty() && name == "hold" || !parts.is_empty() && !parts.iter().any(|p| p == name) { continue; }
         // Each part the same whatever else runs.

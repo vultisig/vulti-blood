@@ -42,6 +42,17 @@ static unsigned long cases[OPS], wrong[OPS], small[OPS], none[OPS], damaged[OPS]
 #define PLACE(v) ((v) >> 8 == 0x0B1EC70B1EC70B)
 static uint64_t objects[256];
 static uint64_t number(const uint8_t *p) { uint64_t v; memcpy(&v, p, 8); return v; }
+/* `VaultContents.list`, an answer's last field: the case names a place, with another mark when the Rust gave
+ * a number it had not given before. Then no object has this one; else it is that place's. */
+#define NEW_PLACE(v) ((v) >> 8 == 0x0B1EC70B1EC70C)
+static int lists(int op, const uint8_t *a, int32_t n) { return !strcmp(FN[op].name, "unlocked_vault_reconcile") && n > 9 && !*a; }
+static int same_list(uint64_t want, uint64_t got) {
+    if (PLACE(want)) return got == objects[want & 255];
+    if (!NEW_PLACE(want) || !got) return 0;
+    for (int i = 0; i < 256; i++) if (objects[i] == got) return 0;
+    objects[want & 255] = got;
+    return 1;
+}
 /* How many objects the answer names: u8 0, then their places and what else it says, or the places at its end. `at`: from the
  * front when positive, from the end when not. */
 static int made(const uint8_t *a, int32_t n, int32_t *at) {
@@ -85,8 +96,9 @@ static int run(void) {
         cases[op]++;
         given = random; given_len = rl; asked = over = 0;
         int32_t got = FN[op].call(a, n, x, out, ROOM);
-        int32_t from; int makes = made(r.p, want, &from); if (from < 0) from += want;
-        int bad = got != want || (want > 0 && (memcmp(out, r.p, makes ? from : want) || (makes && memcmp(out + from + 8 * makes, r.p + from + 8 * makes, want - from - 8 * makes))));
+        int32_t from = 1; int list = lists(op, r.p, want), makes = list ? 0 : made(r.p, want, &from); if (from < 0) from += want;
+        int bad = got != want || (want > 0 && (memcmp(out, r.p, list ? want - 8 : makes ? from : want) || (makes && memcmp(out + from + 8 * makes, r.p + from + 8 * makes, want - from - 8 * makes))));
+        if (list && !bad) bad = !same_list(number(r.p + want - 8), number(out + want - 8));
         for (int i = 0; i < makes && !bad; i++) { objects[r.p[from + 8 * i]] = number(out + from + 8 * i); bad = !number(out + from + 8 * i); }
         /* The random bytes the Rust took, all of them and in their order. */
         /* generate_password draws a block ahead and uses it in the Rust's order: it alone may ask for more. */

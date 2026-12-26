@@ -1,0 +1,30 @@
+# As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
+vault_log_new|mac/log.blood|s/hold(move sync.VaultLog {}, mut out)/hold(move sync.VaultLog { mended: true }, mut out[0..8])/
+vault_log_from_bytes|mac/log.blood|s/hold(move l, mut out), .None => no_json(mut out) }/hold(move l, mut out), .None => hold(move sync.VaultLog {}, mut out) }/
+vault_log_to_bytes|mac/log.blood|s/|l, mut b| l.write_json(mut b))/|l, mut b| { l.write_json(mut b); b.push_byte(10) })/
+vault_log_count|mac/log.blood|s/|l| l.len())/|l| l.version())/
+vault_log_version|mac/log.blood|s/u64>(h, |l| l.version()), mut out)/u64>(h, |l| l.len()), mut out)/
+vault_log_add|mac/log.blood|s/    mac.key.tag(1, mut out)/    mac.key.tag(0, mut out)/
+# Not added: seen in what the log says next.
+vault_log_to_bytes|mac/log.blood|s/{ let _ = l.add(sealed); true }/{ let _ = l; true }/
+vault_log_summary|mac/log.blood|s/|l, mut b| l.summary().write_json(mut b))/|l, mut b| l.write_json(mut b))/
+vault_log_delta_for|mac/log.blood|s/l.delta_for(theirs).write_json/l.delta_for(l.summary()).write_json/
+vault_log_delta_for|mac/log.blood|s/{ mac.held.CLOSED } else { no_json(mut out) }$/{ mac.held.CLOSED } else { failed(.Vault { e: .Malformed }, mut out) }/
+vault_log_delta_parts_for|mac/log.blood|s/sync.Delta.split(move d, max)/sync.Delta.split(move d, max + 1)/
+vault_log_delta_parts_for_sketch|mac/log.blood|s/l.delta_for_sketch(theirs))/l.delta_for(sync.Summary {}))/
+vault_log_sketch|mac/log.blood|s/fill_bytes(mut salt)?/fill_bytes(mut salt[0..15])?/
+vault_log_fingerprint|mac/log.blood|s/.Some(f) => bytes(f, mut out)/.Some(f) => bytes(f[0..31], mut out)/
+vault_log_apply|mac/log.blood|s/mut out, 5, a.records_retired/mut out, 5, a.records_added/
+vault_log_apply|mac/log.blood|s/mac.key.peer(0, "a record/mac.key.peer(1, "a record/
+vault_log_apply|mac/log.blood|s/            if bad { return no_json(mut out) }//
+pack_summary|mac/log.blood|s/    bytes(summary, mut out)/    bytes(summary[(summary.len() \/ 2)..], mut out)/
+pack_delta|mac/log.blood|s/    bytes(delta, mut out)/    bytes(delta[(delta.len() \/ 2)..], mut out)/
+unpack_sync|mac/log.blood|s/first == sync.PACKED_DELTA {$/first == sync.PACKED_DELTA + 9 {/
+delta_changes|mac/log.blood|s/d.records.len() + d.retired.len()/d.records.len()/
+delta_changes|mac/log.blood|s/if first == sync.PACKED_DELTA { try/if first == sync.PACKED_SUMMARY { try/
+sketch_fingerprint|mac/log.blood|s/good(s.fingerprint(), mut out)/bytes(s.fingerprint(), mut out)/
+unseen_devices|mac/log.blood|s/behind.unseen_devices(move all, me, roster, now)/behind.unseen_devices(move all, 0, roster, now)/
+unseen_devices|mac/log.blood|s/if me > 255 { return NONE }/let me = me \& 255/
+device_entry|mac/log.blood|s/if seen == n {/if seen >= n + 1 {/
+device_entry|mac/log.blood|s/if watermark == 0 { "" }/if watermark == 1 { "" }/
+object_end|mac/objects.blood|s/|| mac.held.end<sync.VaultLog>.*/|| false/

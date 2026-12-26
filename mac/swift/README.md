@@ -1,6 +1,6 @@
 # The Swift side of the Mac app's Blood library
 
-**WRITTEN AND READ ONLY, NEVER COMPILED.** The machine this was made on has no Swift compiler. An experiment; nothing ships.
+**Written on a machine without a Swift compiler.** The drop-in with 184 exports compiled and linked on a Mac (`reports/handoff/mac/first-build-attempt-1.md`); what came after was not compiled till a file there says so. `Package.swift` and its tests never were. An experiment; nothing ships.
 
 | | |
 |---|---|

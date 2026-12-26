@@ -207,7 +207,7 @@ def whole(name, s, guarded):
 
 print(f"""// The Mac app's core, answered by the Blood library. In the place of UniFFI's file of
 // this name. Written by mac/swift/App/binding.py: do not edit. AN EXPERIMENT: no
-// cryptographer has read it, nothing ships. NEVER COMPILED as this is written.
+// cryptographer has read it, nothing ships. Compiled on a Mac at 184 exports (reports/handoff/mac/first-build-attempt-1.md); what is newer is not, till that file says so.
 //
 // {len(done) - len(lacking)} of its {len(done)} calls are Blood's.{' Not yet: a call of one stops the app with its name: ' + ', '.join(lacking) + '.' if lacking else ''}
 // swiftlint:disable all

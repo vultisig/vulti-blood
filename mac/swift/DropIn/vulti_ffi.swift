@@ -1,8 +1,8 @@
 // The Mac app's core, answered by the Blood library. In the place of UniFFI's file of
 // this name. Written by mac/swift/App/binding.py: do not edit. AN EXPERIMENT: no
-// cryptographer has read it, nothing ships. NEVER COMPILED as this is written.
+// cryptographer has read it, nothing ships. Compiled on a Mac at 184 exports (reports/handoff/mac/first-build-attempt-1.md); what is newer is not, till that file says so.
 //
-// 284 of its 333 calls are Blood's. Not yet: a call of one stops the app with its name: QuickKeyMemo.copy, QuickStore.addDecoys, QuickStore.count, QuickStore.put, SecureSession.confirmationCode, SecureSession.purpose, UnlockedVault.mirror, UnlockedVault.openEntry, UnlockedVault.reconcile, UnlockedVault.resolve, UnlockedVault.sealEntry, Vault.create, VaultLog.init, VaultLog.add, VaultLog.apply, VaultLog.count, VaultLog.deltaFor, VaultLog.deltaPartsFor, VaultLog.deltaPartsForSketch, VaultLog.fingerprint, VaultLog.sketch, VaultLog.summary, VaultLog.toBytes, VaultLog.version, VaultLog.fromBytes, activityBoxCells, base64url, codeFromLink, defaultVaultName, deltaChanges, deviceEntry, editFields, packDelta, packSummary, passkeyAaguid, passkeyClientDataJson, passwordBits, quickFindInEntries, quickKeyOperations, rosterFingerprint, sketchFingerprint, unpackSync, openLoginGrant, unrecordedDevices, unseenDevices, healthOldAfterDays, siteFromText, siteQuery, siteTypedHost.
+// 308 of its 333 calls are Blood's. Not yet: a call of one stops the app with its name: QuickKeyMemo.copy, QuickStore.addDecoys, QuickStore.count, QuickStore.put, SecureSession.confirmationCode, SecureSession.purpose, UnlockedVault.openEntry, Vault.create, activityBoxCells, base64url, codeFromLink, defaultVaultName, editFields, passkeyAaguid, passkeyClientDataJson, passwordBits, quickFindInEntries, quickKeyOperations, rosterFingerprint, openLoginGrant, unrecordedDevices, healthOldAfterDays, siteFromText, siteQuery, siteTypedHost.
 // swiftlint:disable all
 import Foundation
 import os
@@ -14,7 +14,7 @@ import vulti_ffiFFI
 
 // What is by hand of the file that takes UniFFI's place (binding.py): errors, the
 // objects the library holds, and the calls whose parameters are not Blood's one to one.
-// WRITTEN AND READ ONLY, NEVER COMPILED (../README.md).
+// Written without a Swift compiler; what a Mac has compiled of it: reports/handoff/mac/.
 
 // MARK: errors
 
@@ -158,7 +158,10 @@ private struct Asked {
 }
 
 /// A call that Blood does not have yet.
-func missing(_ name: StaticString) -> Never { fatalError("blood: not here yet: \(name)") }
+func missing(_ name: StaticString) -> Never {
+    Blood.log.fault("not here yet: \(String(describing: name), privacy: .public)")
+    fatalError("blood: not here yet: \(name)")
+}
 
 // MARK: objects
 
@@ -459,7 +462,9 @@ public typealias Credential = VBMac.Credential
 public typealias DecoyActivity = VBMac.DecoyActivity
 public typealias DecoySlot = VBMac.DecoySlot
 public typealias DecoyState = VBMac.DecoyState
+public typealias DeviceBehind = VBMac.DeviceBehind
 public typealias DevicePackage = VBMac.DevicePackage
+public typealias DeviceSeen = VBMac.DeviceSeen
 public typealias DeviceUses = VBMac.DeviceUses
 public typealias Entry = VBMac.Entry
 public typealias EntryUsage = VBMac.EntryUsage
@@ -497,6 +502,7 @@ public typealias PasskeyRegistration = VBMac.PasskeyRegistration
 public typealias PasswordHealth = VBMac.PasswordHealth
 public typealias PasswordStyle = VBMac.PasswordStyle
 public typealias PastPassword = VBMac.PastPassword
+public typealias PendingSave = VBMac.PendingSave
 public typealias RecentUse = VBMac.RecentUse
 public typealias ScannedQr = VBMac.ScannedQr
 public typealias SealedFile = VBMac.SealedFile
@@ -510,10 +516,12 @@ public typealias SiteLabels = VBMac.SiteLabels
 public typealias SkippedCode = VBMac.SkippedCode
 public typealias SshIdentity = VBMac.SshIdentity
 public typealias SshKey = VBMac.SshKey
+public typealias SyncResult = VBMac.SyncResult
 public typealias Totp = VBMac.Totp
 public typealias TotpCode = VBMac.TotpCode
 public typealias UnsyncedNote = VBMac.UnsyncedNote
 public typealias UsageRecord = VBMac.UsageRecord
+public typealias VaultContents = VBMac.VaultContents
 public typealias CodePlacement = VBMac.CodePlacement
 public typealias CodeSkipReason = VBMac.CodeSkipReason
 public typealias IndexFactor = VBMac.IndexFactor
@@ -521,40 +529,11 @@ public typealias IndexKind = VBMac.IndexKind
 public typealias IndexPill = VBMac.IndexPill
 public typealias IndexSort = VBMac.IndexSort
 public typealias PendingPassword = VBMac.PendingPassword
+public typealias SaveResolution = VBMac.SaveResolution
 public typealias SessionPurpose = VBMac.SessionPurpose
 public typealias SshAgentRequest = VBMac.SshAgentRequest
 public typealias SshRequest = VBMac.SshRequest
 public typealias TotpAlgorithm = VBMac.TotpAlgorithm
-
-public struct DeviceBehind: Equatable, Hashable {
-    public var id: UInt8
-    public var name: String
-    public var lastSeen: UInt64
-    public var missing: UInt32
-    public var oldestMissing: UInt64
-    public var unknown: Bool
-    public init(id: UInt8, name: String, lastSeen: UInt64, missing: UInt32, oldestMissing: UInt64, unknown: Bool = false) {
-        self.id = id
-        self.name = name
-        self.lastSeen = lastSeen
-        self.missing = missing
-        self.oldestMissing = oldestMissing
-        self.unknown = unknown
-    }
-}
-
-public struct DeviceSeen: Equatable, Hashable {
-    public var id: UInt8
-    public var name: String
-    public var syncedAt: UInt64
-    public var watermark: UInt64
-    public init(id: UInt8, name: String, syncedAt: UInt64, watermark: UInt64 = UInt64(0)) {
-        self.id = id
-        self.name = name
-        self.syncedAt = syncedAt
-        self.watermark = watermark
-    }
-}
 
 public struct InitiatorResult {
     public var finishMessage: Data
@@ -593,41 +572,6 @@ public struct OpenedBackup {
 
 private func made(_ v: VBMac.OpenedBackup) -> OpenedBackup { OpenedBackup(createdAt: v.createdAt, withFiles: v.withFiles, blobs: v.blobs, log: VaultLog(number: v.log)) }
 
-public struct PendingSave: Equatable, Hashable {
-    public var record: String
-    public var host: String
-    public var username: String
-    public var password: String
-    public var notes: String
-    public var editOf: String?
-    public var secondFactor: SecondFactor?
-    public var keepsPassword: Bool
-    public var savedAt: UInt64
-    public var matches: [String]
-    public var retire: Bool
-    public var changes: [String]
-    public var noteLine: String
-    public var item: Item?
-    public var agentChange: Bool
-    public init(record: String, host: String, username: String, password: String, notes: String, editOf: String?, secondFactor: SecondFactor?, keepsPassword: Bool, savedAt: UInt64, matches: [String], retire: Bool = false, changes: [String] = [], noteLine: String = "", item: Item? = nil, agentChange: Bool = false) {
-        self.record = record
-        self.host = host
-        self.username = username
-        self.password = password
-        self.notes = notes
-        self.editOf = editOf
-        self.secondFactor = secondFactor
-        self.keepsPassword = keepsPassword
-        self.savedAt = savedAt
-        self.matches = matches
-        self.retire = retire
-        self.changes = changes
-        self.noteLine = noteLine
-        self.item = item
-        self.agentChange = agentChange
-    }
-}
-
 public struct RestoredPair {
     public var key: KeyShare
     public var spare: KeyShare
@@ -642,60 +586,6 @@ public struct RestoredPair {
 }
 
 private func made(_ v: VBMac.RestoredPair) -> RestoredPair { RestoredPair(key: KeyShare(number: v.key), spare: KeyShare(number: v.spare), vault: Vault(number: v.vault), unlocked: UnlockedVault(number: v.unlocked)) }
-
-public struct SyncResult: Equatable, Hashable {
-    public var recordsAdded: UInt32
-    public var recordsRetired: UInt32
-    public init(recordsAdded: UInt32, recordsRetired: UInt32) {
-        self.recordsAdded = recordsAdded
-        self.recordsRetired = recordsRetired
-    }
-}
-
-public struct VaultContents: Equatable, Hashable {
-    public var entries: [Entry]
-    public var pending: [PendingSave]
-    public var accepted: UInt32
-    public var dropped: UInt32
-    public var decoy: DecoyState?
-    public var devices: [DeviceSeen]
-    public var watermark: UInt64
-    public var behind: [DeviceBehind]
-    public var recent: [RecentUse]
-    public var lastUsed: [RecentUse]
-    public var usage: [UsageRecord]
-    public var shared: SharedState?
-    public var shareStatus: [ShareStatus]
-    public var activity: [ActivityEvent]
-    public var blobs: [String]
-    public var goneBlobs: [String]
-    public var list: UInt64
-    public init(entries: [Entry], pending: [PendingSave], accepted: UInt32, dropped: UInt32, decoy: DecoyState? = nil, devices: [DeviceSeen] = [], watermark: UInt64 = UInt64(0), behind: [DeviceBehind] = [], recent: [RecentUse] = [], lastUsed: [RecentUse] = [], usage: [UsageRecord] = [], shared: SharedState? = nil, shareStatus: [ShareStatus] = [], activity: [ActivityEvent] = [], blobs: [String] = [], goneBlobs: [String] = [], list: UInt64 = UInt64(0)) {
-        self.entries = entries
-        self.pending = pending
-        self.accepted = accepted
-        self.dropped = dropped
-        self.decoy = decoy
-        self.devices = devices
-        self.watermark = watermark
-        self.behind = behind
-        self.recent = recent
-        self.lastUsed = lastUsed
-        self.usage = usage
-        self.shared = shared
-        self.shareStatus = shareStatus
-        self.activity = activity
-        self.blobs = blobs
-        self.goneBlobs = goneBlobs
-        self.list = list
-    }
-}
-
-public enum SaveResolution: Equatable, Hashable {
-    case update(entryId: String)
-    case addAsNew
-    case reject
-}
 
 public final class ActivityBox: @unchecked Sendable {
     let object: BloodObject
@@ -1173,7 +1063,7 @@ public final class UnlockedVault: @unchecked Sendable {
     }
 
     public func mirror(vault: Vault, log: VaultLog, wanted: [Entry], now: UInt64) throws -> Bool {
-        missing("UnlockedVault.mirror")
+        try Blood.call("UnlockedVault.mirror") { try BloodObject.held([object, vault.object, log.object]) { n in try VBMac.unlockedVaultMirror(unlocked: n[0], vault: n[1], log: n[2], wanted: wanted, now: now) } }
     }
 
     public func openActivityBox(activityBox: ActivityBox, device: UInt8) -> [ActivityEvent] {
@@ -1193,15 +1083,15 @@ public final class UnlockedVault: @unchecked Sendable {
     }
 
     public func reconcile(vault: Vault, log: VaultLog, now: UInt64) throws -> VaultContents {
-        missing("UnlockedVault.reconcile")
+        try Blood.call("UnlockedVault.reconcile") { try BloodObject.held([object, vault.object, log.object]) { n in try VBMac.unlockedVaultReconcile(unlocked: n[0], vault: n[1], log: n[2], now: now) } }
     }
 
     public func resolve(vault: Vault, log: VaultLog, record: String, resolution: SaveResolution, now: UInt64) throws {
-        missing("UnlockedVault.resolve")
+        _ = try Blood.call("UnlockedVault.resolve") { try BloodObject.held([object, vault.object, log.object]) { n in try VBMac.unlockedVaultResolve(unlocked: n[0], vault: n[1], log: n[2], record: record, resolution: resolution, now: now) } }
     }
 
     public func sealEntry(vault: Vault, entry: Entry) throws -> Data {
-        missing("UnlockedVault.sealEntry")
+        try Blood.call("UnlockedVault.sealEntry") { try BloodObject.held([object, vault.object]) { n in try VBMac.unlockedVaultSealEntry(unlocked: n[0], vault: n[1], entry: entry) } }
     }
 
     public func setActivityDecoy(activityBox: ActivityBox, decoy: Vault, wanted: [Entry]) throws -> Bool {
@@ -1259,57 +1149,55 @@ public final class VaultLog: @unchecked Sendable {
     init(number: UInt64) { object = BloodObject(number, kind: "VaultLog") }
 
     public convenience init() {
-        self.init(missing: "VaultLog.init")
+        self.init(number: Blood.must("VaultLog.init") { try VBMac.vaultLogNew() })
     }
 
-    private init(missing name: StaticString) { missing(name) }
-
     public func add(sealed: Data) {
-        missing("VaultLog.add")
+        _ = Blood.must("VaultLog.add") { try BloodObject.held([object]) { n in try VBMac.vaultLogAdd(log: n[0], sealed: sealed) } }
     }
 
     public func apply(vault: Vault, delta: Data) throws -> SyncResult {
-        missing("VaultLog.apply")
+        try Blood.call("VaultLog.apply") { try BloodObject.held([object, vault.object]) { n in try VBMac.vaultLogApply(log: n[0], vault: n[1], delta: delta) } }
     }
 
     public func count() -> UInt64 {
-        missing("VaultLog.count")
+        Blood.must("VaultLog.count") { try BloodObject.held([object]) { n in try VBMac.vaultLogCount(log: n[0]) } }
     }
 
     public func deltaFor(theirSummary: Data) throws -> Data {
-        missing("VaultLog.deltaFor")
+        try Blood.call("VaultLog.deltaFor") { try BloodObject.held([object]) { n in try VBMac.vaultLogDeltaFor(log: n[0], theirSummary: theirSummary) } }
     }
 
     public func deltaPartsFor(theirSummary: Data, maxBytes: UInt64) throws -> [Data] {
-        missing("VaultLog.deltaPartsFor")
+        try Blood.call("VaultLog.deltaPartsFor") { try BloodObject.held([object]) { n in try VBMac.vaultLogDeltaPartsFor(log: n[0], theirSummary: theirSummary, maxBytes: maxBytes) } }
     }
 
     public func deltaPartsForSketch(sketch: Data, maxBytes: UInt64) throws -> [Data] {
-        missing("VaultLog.deltaPartsForSketch")
+        try Blood.call("VaultLog.deltaPartsForSketch") { try BloodObject.held([object]) { n in try VBMac.vaultLogDeltaPartsForSketch(log: n[0], sketch: sketch, maxBytes: maxBytes) } }
     }
 
     public func fingerprint() -> Data {
-        missing("VaultLog.fingerprint")
+        Blood.must("VaultLog.fingerprint") { try BloodObject.held([object]) { n in try VBMac.vaultLogFingerprint(log: n[0]) } }
     }
 
     public func sketch() -> Data {
-        missing("VaultLog.sketch")
+        Blood.must("VaultLog.sketch") { try BloodObject.held([object]) { n in try VBMac.vaultLogSketch(log: n[0]) } }
     }
 
     public func summary() throws -> Data {
-        missing("VaultLog.summary")
+        try Blood.call("VaultLog.summary") { try BloodObject.held([object]) { n in try VBMac.vaultLogSummary(log: n[0]) } }
     }
 
     public func toBytes() throws -> Data {
-        missing("VaultLog.toBytes")
+        try Blood.call("VaultLog.toBytes") { try BloodObject.held([object]) { n in try VBMac.vaultLogToBytes(log: n[0]) } }
     }
 
     public func version() -> UInt64 {
-        missing("VaultLog.version")
+        Blood.must("VaultLog.version") { try BloodObject.held([object]) { n in try VBMac.vaultLogVersion(log: n[0]) } }
     }
 
     public static func fromBytes(bytes: Data) throws -> VaultLog {
-        missing("VaultLog.fromBytes")
+        try VaultLog(number: Blood.call("VaultLog.fromBytes") { try VBMac.vaultLogFromBytes(bytes: bytes) })
     }
 }
 
@@ -1421,11 +1309,11 @@ public func defaultVaultName() -> String {
 }
 
 public func deltaChanges(delta: Data) -> UInt32 {
-    missing("deltaChanges")
+    Blood.must("deltaChanges") { try VBMac.deltaChanges(delta: delta) }
 }
 
 public func deviceEntry(seen: DeviceSeen) -> Entry {
-    missing("deviceEntry")
+    Blood.must("deviceEntry") { try VBMac.deviceEntry(seen: seen) }
 }
 
 public func editFields() -> [String] {
@@ -1581,11 +1469,11 @@ public func openSiteUrl(host: String, loginUrl: String?) -> String? {
 }
 
 public func packDelta(delta: Data) -> Data {
-    missing("packDelta")
+    Blood.must("packDelta") { try VBMac.packDelta(delta: delta) }
 }
 
 public func packSummary(summary: Data) -> Data {
-    missing("packSummary")
+    Blood.must("packSummary") { try VBMac.packSummary(summary: summary) }
 }
 
 public func parseCodeExport(data: Data) throws -> ImportedCodes {
@@ -1757,7 +1645,7 @@ public func sharedLogins(state: SharedState, entries: [Entry]) -> [Entry] {
 }
 
 public func sketchFingerprint(sketch: Data) throws -> Data {
-    missing("sketchFingerprint")
+    try Blood.call("sketchFingerprint") { try VBMac.sketchFingerprint(sketch: sketch) }
 }
 
 public func spareKeyId() -> UInt8 {
@@ -1841,7 +1729,7 @@ public func totpJoin(mine: Totp, theirs: Totp) throws -> Totp {
 }
 
 public func unpackSync(bytes: Data) throws -> Data {
-    missing("unpackSync")
+    try Blood.call("unpackSync") { try VBMac.unpackSync(bytes: bytes) }
 }
 
 public func usesEntry(device: UInt8, usage: [UsageRecord], own: [RecentUse], at: UInt64) -> Entry? {
@@ -1893,7 +1781,7 @@ public func unrecordedDevices(devices: [DeviceSeen], roster: Data) -> Data {
 }
 
 public func unseenDevices(behind: [DeviceBehind], me: UInt8, roster: Data, now: UInt64) -> [DeviceBehind] {
-    missing("unseenDevices")
+    Blood.must("unseenDevices") { try VBMac.unseenDevices(behind: behind, me: me, roster: roster, now: now) }
 }
 
 public func cosignUnlock(share: KeyShare, challenge: Data, allowed: [Data]) throws -> Data {
@@ -2328,6 +2216,133 @@ public enum VBMac {
         public init(entryId: String, piece: Totp) {
             self.entryId = entryId
             self.piece = piece
+        }
+    }
+
+    public struct DeviceSeen: Equatable, Hashable, Sendable {
+        public var id: UInt8
+        public var name: String
+        public var syncedAt: UInt64
+        public var watermark: UInt64
+
+        public init(id: UInt8, name: String, syncedAt: UInt64, watermark: UInt64 = UInt64(0)) {
+            self.id = id
+            self.name = name
+            self.syncedAt = syncedAt
+            self.watermark = watermark
+        }
+    }
+
+    public struct DeviceBehind: Equatable, Hashable, Sendable {
+        public var id: UInt8
+        public var name: String
+        public var lastSeen: UInt64
+        public var missing: UInt32
+        public var oldestMissing: UInt64
+        public var unknown: Bool
+
+        public init(id: UInt8, name: String, lastSeen: UInt64, missing: UInt32, oldestMissing: UInt64, unknown: Bool = false) {
+            self.id = id
+            self.name = name
+            self.lastSeen = lastSeen
+            self.missing = missing
+            self.oldestMissing = oldestMissing
+            self.unknown = unknown
+        }
+    }
+
+    public struct SyncResult: Equatable, Hashable, Sendable {
+        public var recordsAdded: UInt32
+        public var recordsRetired: UInt32
+
+        public init(recordsAdded: UInt32, recordsRetired: UInt32) {
+            self.recordsAdded = recordsAdded
+            self.recordsRetired = recordsRetired
+        }
+    }
+
+    /// A locked save that waits for the user. Holds a password.
+    public struct PendingSave: Equatable, Hashable, Sendable {
+        /// For `unlockedVaultResolve`.
+        public var record: String
+        public var host: String
+        public var username: String
+        public var password: String
+        public var notes: String
+        public var editOf: String?
+        public var secondFactor: SecondFactor?
+        public var keepsPassword: Bool
+        public var savedAt: UInt64
+        public var matches: [String]
+        public var retire: Bool
+        public var changes: [String]
+        public var noteLine: String
+        public var item: Item?
+        public var agentChange: Bool
+
+        public init(record: String, host: String, username: String, password: String, notes: String, editOf: String?, secondFactor: SecondFactor?, keepsPassword: Bool, savedAt: UInt64, matches: [String], retire: Bool = false, changes: [String] = [], noteLine: String = "", item: Item? = nil, agentChange: Bool = false) {
+            self.record = record
+            self.host = host
+            self.username = username
+            self.password = password
+            self.notes = notes
+            self.editOf = editOf
+            self.secondFactor = secondFactor
+            self.keepsPassword = keepsPassword
+            self.savedAt = savedAt
+            self.matches = matches
+            self.retire = retire
+            self.changes = changes
+            self.noteLine = noteLine
+            self.item = item
+            self.agentChange = agentChange
+        }
+    }
+
+    public enum SaveResolution: Equatable, Hashable, Sendable {
+        case update(entryId: String)
+        case addAsNew
+        case reject
+    }
+
+    /// Holds the vault's entries.
+    public struct VaultContents: Equatable, Hashable, Sendable {
+        public var entries: [Entry]
+        public var pending: [PendingSave]
+        public var accepted: UInt32
+        public var dropped: UInt32
+        public var decoy: DecoyState?
+        public var devices: [DeviceSeen]
+        public var watermark: UInt64
+        public var behind: [DeviceBehind]
+        public var recent: [RecentUse]
+        public var lastUsed: [RecentUse]
+        public var usage: [UsageRecord]
+        public var shared: SharedState?
+        public var shareStatus: [ShareStatus]
+        public var activity: [ActivityEvent]
+        public var blobs: [String]
+        public var goneBlobs: [String]
+        public var list: UInt64
+
+        public init(entries: [Entry], pending: [PendingSave], accepted: UInt32, dropped: UInt32, decoy: DecoyState? = nil, devices: [DeviceSeen] = [], watermark: UInt64 = UInt64(0), behind: [DeviceBehind] = [], recent: [RecentUse] = [], lastUsed: [RecentUse] = [], usage: [UsageRecord] = [], shared: SharedState? = nil, shareStatus: [ShareStatus] = [], activity: [ActivityEvent] = [], blobs: [String] = [], goneBlobs: [String] = [], list: UInt64 = UInt64(0)) {
+            self.entries = entries
+            self.pending = pending
+            self.accepted = accepted
+            self.dropped = dropped
+            self.decoy = decoy
+            self.devices = devices
+            self.watermark = watermark
+            self.behind = behind
+            self.recent = recent
+            self.lastUsed = lastUsed
+            self.usage = usage
+            self.shared = shared
+            self.shareStatus = shareStatus
+            self.activity = activity
+            self.blobs = blobs
+            self.goneBlobs = goneBlobs
+            self.list = list
         }
     }
 
@@ -4654,6 +4669,334 @@ public enum VBMac {
                 } read: { r in
                     try r.bool()
                 }
+            }
+        }
+    }
+
+    /// The number of a new `VaultLog`: end it with `objectEnd`.
+    public static func vaultLogNew() throws -> UInt64 {
+        return try library.require("vb_mac_vault_log_new") {
+            vb_mac_vault_log_new($0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.u64()
+        }
+    }
+
+    /// The number of a new `VaultLog`: end it with `objectEnd`.
+    public static func vaultLogFromBytes(bytes: Data) throws -> UInt64 {
+        return try vbSlice(bytes) { vbP0, vbN0 in
+            try library.require("vb_mac_vault_log_from_bytes") {
+                vb_mac_vault_log_from_bytes(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    public static func vaultLogToBytes(log: UInt64) throws -> Data {
+        return try library.require("vb_mac_vault_log_to_bytes") {
+            vb_mac_vault_log_to_bytes(log, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.bytes()
+        }
+    }
+
+    public static func vaultLogCount(log: UInt64) throws -> UInt64 {
+        return try library.require("vb_mac_vault_log_count") {
+            vb_mac_vault_log_count(log, $0, $1)
+        } read: { r in
+            try r.u64()
+        }
+    }
+
+    public static func vaultLogVersion(log: UInt64) throws -> UInt64 {
+        return try library.require("vb_mac_vault_log_version") {
+            vb_mac_vault_log_version(log, $0, $1)
+        } read: { r in
+            try r.u64()
+        }
+    }
+
+    /// Always true: nothing says whether the record was there or retired.
+    public static func vaultLogAdd(log: UInt64, sealed: Data) throws -> Bool {
+        return try vbSlice(sealed) { vbP0, vbN0 in
+            try library.require("vb_mac_vault_log_add") {
+                vb_mac_vault_log_add(log, vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.bool()
+            }
+        }
+    }
+
+    public static func vaultLogApply(log: UInt64, vault: UInt64, delta: Data) throws -> SyncResult {
+        return try vbSlice(delta) { vbP0, vbN0 in
+            try library.require("vb_mac_vault_log_apply") {
+                vb_mac_vault_log_apply(log, vault, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try SyncResult(from: &r)
+            }
+        }
+    }
+
+    public static func vaultLogSummary(log: UInt64) throws -> Data {
+        return try library.require("vb_mac_vault_log_summary") {
+            vb_mac_vault_log_summary(log, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.bytes()
+        }
+    }
+
+    public static func vaultLogDeltaFor(log: UInt64, theirSummary: Data) throws -> Data {
+        return try vbSlice(theirSummary) { vbP0, vbN0 in
+            try library.require("vb_mac_vault_log_delta_for") {
+                vb_mac_vault_log_delta_for(log, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    public static func vaultLogDeltaPartsFor(log: UInt64, theirSummary: Data, maxBytes: UInt64) throws -> [Data] {
+        return try vbSlice(theirSummary) { vbP0, vbN0 in
+            try library.require("vb_mac_vault_log_delta_parts_for") {
+                vb_mac_vault_log_delta_parts_for(log, vbP0, vbN0, maxBytes, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.list { try $0.bytes() }
+            }
+        }
+    }
+
+    public static func vaultLogDeltaPartsForSketch(log: UInt64, sketch: Data, maxBytes: UInt64) throws -> [Data] {
+        return try vbSlice(sketch) { vbP0, vbN0 in
+            try library.require("vb_mac_vault_log_delta_parts_for_sketch") {
+                vb_mac_vault_log_delta_parts_for_sketch(log, vbP0, vbN0, maxBytes, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.list { try $0.bytes() }
+            }
+        }
+    }
+
+    /// Another one each time: its salt is random.
+    public static func vaultLogSketch(log: UInt64) throws -> Data {
+        return try library.require("vb_mac_vault_log_sketch") {
+            vb_mac_vault_log_sketch(log, $0, $1)
+        } read: { r in
+            try r.bytes()
+        }
+    }
+
+    public static func vaultLogFingerprint(log: UInt64) throws -> Data {
+        return try library.require("vb_mac_vault_log_fingerprint") {
+            vb_mac_vault_log_fingerprint(log, $0, $1)
+        } read: { r in
+            try r.bytes()
+        }
+    }
+
+    public static func packSummary(summary: Data) throws -> Data {
+        return try vbSlice(summary) { vbP0, vbN0 in
+            try library.require("vb_mac_pack_summary", room: vbN0) {
+                vb_mac_pack_summary(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.bytes()
+            }
+        }
+    }
+
+    public static func packDelta(delta: Data) throws -> Data {
+        return try vbSlice(delta) { vbP0, vbN0 in
+            try library.require("vb_mac_pack_delta", room: vbN0) {
+                vb_mac_pack_delta(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.bytes()
+            }
+        }
+    }
+
+    public static func unpackSync(bytes: Data) throws -> Data {
+        return try vbSlice(bytes) { vbP0, vbN0 in
+            try library.require("vb_mac_unpack_sync") {
+                vb_mac_unpack_sync(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    public static func deltaChanges(delta: Data) throws -> UInt32 {
+        return try vbSlice(delta) { vbP0, vbN0 in
+            try library.require("vb_mac_delta_changes") {
+                vb_mac_delta_changes(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.u32()
+            }
+        }
+    }
+
+    public static func sketchFingerprint(sketch: Data) throws -> Data {
+        return try vbSlice(sketch) { vbP0, vbN0 in
+            try library.require("vb_mac_sketch_fingerprint") {
+                vb_mac_sketch_fingerprint(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    public static func unseenDevices(behind: [DeviceBehind], me: UInt8, roster: Data, now: UInt64) throws -> [DeviceBehind] {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(behind) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try vbSlice(roster) { vbP1, vbN1 in
+                try library.require("vb_mac_unseen_devices") {
+                    vb_mac_unseen_devices(vbP0, vbN0, UInt64(me), vbP1, vbN1, now, $0, $1)
+                } read: { r in
+                    try r.list { try DeviceBehind(from: &$0) }
+                }
+            }
+        }
+    }
+
+    public static func deviceEntry(seen: DeviceSeen) throws -> Entry {
+        let vbIn0 = VBFrame()
+        try seen.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_device_entry") {
+                vb_mac_device_entry(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try Entry(from: &r)
+            }
+        }
+    }
+
+    public static func unlockedVaultSealEntry(unlocked: UInt64, vault: UInt64, entry: Entry) throws -> Data {
+        let vbIn0 = VBFrame()
+        try entry.write(to: vbIn0)
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_unlocked_vault_seal_entry") {
+                vb_mac_unlocked_vault_seal_entry(unlocked, vault, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    /// SECRET. The log is changed: persist it.
+    public static func unlockedVaultReconcile(unlocked: UInt64, vault: UInt64, log: UInt64, now: UInt64) throws -> VaultContents {
+        return try library.require("vb_mac_unlocked_vault_reconcile") {
+            vb_mac_unlocked_vault_reconcile(unlocked, vault, log, now, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try VaultContents(from: &r)
+        }
+    }
+
+    public static func unlockedVaultResolve(unlocked: UInt64, vault: UInt64, log: UInt64, record: String, resolution: SaveResolution, now: UInt64) throws -> Data {
+        let vbIn1 = VBFrame()
+        try resolution.write(to: vbIn1)
+        return try vbSlice(record) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_unlocked_vault_resolve") {
+                    vb_mac_unlocked_vault_resolve(unlocked, vault, log, vbP0, vbN0, vbP1, vbN1, now, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.restBytes()
+                }
+            }
+        }
+    }
+
+    /// On the decoy vault's session. True: the log changed, persist it.
+    public static func unlockedVaultMirror(unlocked: UInt64, vault: UInt64, log: UInt64, wanted: [Entry], now: UInt64) throws -> Bool {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(wanted) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_unlocked_vault_mirror") {
+                vb_mac_unlocked_vault_mirror(unlocked, vault, log, vbP0, vbN0, now, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bool()
             }
         }
     }
@@ -8022,6 +8365,115 @@ extension VBMac.CosignerPiece {
     }
 }
 
+extension VBMac.DeviceSeen {
+    init(from r: inout VBReader) throws {
+        self.init(
+            id: try r.u8(),
+            name: try r.string(),
+            syncedAt: try r.u64(),
+            watermark: try r.u64()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        vbW.u8(id)
+        try vbW.string(name)
+        vbW.u64(syncedAt)
+        vbW.u64(watermark)
+    }
+}
+
+extension VBMac.DeviceBehind {
+    init(from r: inout VBReader) throws {
+        self.init(
+            id: try r.u8(),
+            name: try r.string(),
+            lastSeen: try r.u64(),
+            missing: try r.u32(),
+            oldestMissing: try r.u64(),
+            unknown: try r.bool()
+        )
+    }
+
+    func write(to vbW: VBFrame) throws {
+        vbW.u8(id)
+        try vbW.string(name)
+        vbW.u64(lastSeen)
+        vbW.u32(missing)
+        vbW.u64(oldestMissing)
+        vbW.bool(unknown)
+    }
+}
+
+extension VBMac.SyncResult {
+    init(from r: inout VBReader) throws {
+        self.init(
+            recordsAdded: try r.u32(),
+            recordsRetired: try r.u32()
+        )
+    }
+}
+
+extension VBMac.PendingSave {
+    init(from r: inout VBReader) throws {
+        self.init(
+            record: try r.string(),
+            host: try r.string(),
+            username: try r.string(),
+            password: try r.string(),
+            notes: try r.string(),
+            editOf: try r.optional { try $0.string() },
+            secondFactor: try r.optional { try VBMac.SecondFactor(from: &$0) },
+            keepsPassword: try r.bool(),
+            savedAt: try r.u64(),
+            matches: try r.list { try $0.string() },
+            retire: try r.bool(),
+            changes: try r.list { try $0.string() },
+            noteLine: try r.string(),
+            item: try r.optional { try VBMac.Item(from: &$0) },
+            agentChange: try r.bool()
+        )
+    }
+}
+
+extension VBMac.SaveResolution {
+    func write(to vbW: VBFrame) throws {
+        switch self {
+        case .update(let vbV0):
+            vbW.u8(0)
+            try vbW.string(vbV0)
+        case .addAsNew:
+            vbW.u8(1)
+        case .reject:
+            vbW.u8(2)
+        }
+    }
+}
+
+extension VBMac.VaultContents {
+    init(from r: inout VBReader) throws {
+        self.init(
+            entries: try r.list { try VBMac.Entry(from: &$0) },
+            pending: try r.list { try VBMac.PendingSave(from: &$0) },
+            accepted: try r.u32(),
+            dropped: try r.u32(),
+            decoy: try r.optional { try VBMac.DecoyState(from: &$0) },
+            devices: try r.list { try VBMac.DeviceSeen(from: &$0) },
+            watermark: try r.u64(),
+            behind: try r.list { try VBMac.DeviceBehind(from: &$0) },
+            recent: try r.list { try VBMac.RecentUse(from: &$0) },
+            lastUsed: try r.list { try VBMac.RecentUse(from: &$0) },
+            usage: try r.list { try VBMac.UsageRecord(from: &$0) },
+            shared: try r.optional { try VBMac.SharedState(from: &$0) },
+            shareStatus: try r.list { try VBMac.ShareStatus(from: &$0) },
+            activity: try r.list { try VBMac.ActivityEvent(from: &$0) },
+            blobs: try r.list { try $0.string() },
+            goneBlobs: try r.list { try $0.string() },
+            list: try r.u64()
+        )
+    }
+}
+
 extension VBMac.ActivityEvent {
     init(from r: inout VBReader) throws {
         self.init(
@@ -8057,6 +8509,17 @@ extension VBMac.ActivityLogin {
 }
 
 extension VBMac.DecoyState {
+    init(from r: inout VBReader) throws {
+        self.init(
+            vault: try r.bytes(),
+            ids: try r.list { try $0.string() },
+            createdAt: try r.u64(),
+            updatedAt: try r.u64(),
+            retired: try r.bool(),
+            shown: try r.list { try $0.string() }
+        )
+    }
+
     func write(to vbW: VBFrame) throws {
         try vbW.bytes(vault)
         try vbW.list(ids) { vbX0 in try vbW.string(vbX0) }
@@ -8280,6 +8743,17 @@ extension VBMac.SharedState {
 }
 
 extension VBMac.MemberStatus {
+    init(from r: inout VBReader) throws {
+        self.init(
+            member: try r.string(),
+            lastSeen: try r.u64(),
+            synced: try r.string(),
+            sent: try r.string(),
+            sentSeq: try r.u64(),
+            syncedVersion: try r.u64()
+        )
+    }
+
     func write(to vbW: VBFrame) throws {
         try vbW.string(member)
         vbW.u64(lastSeen)
@@ -8291,6 +8765,15 @@ extension VBMac.MemberStatus {
 }
 
 extension VBMac.ShareStatus {
+    init(from r: inout VBReader) throws {
+        self.init(
+            device: try r.u8(),
+            members: try r.list { try VBMac.MemberStatus(from: &$0) },
+            createdAt: try r.u64(),
+            updatedAt: try r.u64()
+        )
+    }
+
     func write(to vbW: VBFrame) throws {
         vbW.u8(device)
         try vbW.list(members) { vbX0 in try vbX0.write(to: vbW) }
@@ -8851,6 +9334,13 @@ extension VBMac.IndexMove {
 }
 
 extension VBMac.UsageRecord {
+    init(from r: inout VBReader) throws {
+        self.init(
+            device: try r.u8(),
+            notes: try r.string()
+        )
+    }
+
     func write(to vbW: VBFrame) throws {
         vbW.u8(device)
         try vbW.string(notes)
@@ -8858,6 +9348,13 @@ extension VBMac.UsageRecord {
 }
 
 extension VBMac.RecentUse {
+    init(from r: inout VBReader) throws {
+        self.init(
+            id: try r.string(),
+            usedAt: try r.u64()
+        )
+    }
+
     func write(to vbW: VBFrame) throws {
         try vbW.string(id)
         vbW.u64(usedAt)

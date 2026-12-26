@@ -1,6 +1,6 @@
 // What is by hand of the file that takes UniFFI's place (binding.py): errors, the
 // objects the library holds, and the calls whose parameters are not Blood's one to one.
-// WRITTEN AND READ ONLY, NEVER COMPILED (../README.md).
+// Written without a Swift compiler; what a Mac has compiled of it: reports/handoff/mac/.
 
 // MARK: errors
 
@@ -144,7 +144,10 @@ private struct Asked {
 }
 
 /// A call that Blood does not have yet.
-func missing(_ name: StaticString) -> Never { fatalError("blood: not here yet: \(name)") }
+func missing(_ name: StaticString) -> Never {
+    Blood.log.fault("not here yet: \(String(describing: name), privacy: .public)")
+    fatalError("blood: not here yet: \(name)")
+}
 
 // MARK: objects
 

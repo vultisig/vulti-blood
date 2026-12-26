@@ -346,6 +346,87 @@ int32_t vb_mac_unlocked_vault_cosign_proof_ok(uint64_t unlocked,
                                               size_t proof_len, uint8_t *out,
                                               size_t out_cap);
 
+int32_t vb_mac_vault_log_new(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_log_from_bytes(const uint8_t *blob, size_t blob_len,
+                                    uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_log_to_bytes(uint64_t h, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_log_count(uint64_t h, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_log_version(uint64_t h, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_log_add(uint64_t h, const uint8_t *sealed,
+                             size_t sealed_len, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_log_apply(uint64_t h, uint64_t vault, const uint8_t *delta,
+                               size_t delta_len, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_log_summary(uint64_t h, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_log_delta_for(uint64_t h, const uint8_t *their_summary,
+                                   size_t their_summary_len, uint8_t *out,
+                                   size_t out_cap);
+
+int32_t vb_mac_vault_log_delta_parts_for(uint64_t h,
+                                         const uint8_t *their_summary,
+                                         size_t their_summary_len,
+                                         uint64_t max_bytes, uint8_t *out,
+                                         size_t out_cap);
+
+int32_t vb_mac_vault_log_delta_parts_for_sketch(uint64_t h,
+                                                const uint8_t *sketch,
+                                                size_t sketch_len,
+                                                uint64_t max_bytes,
+                                                uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_log_sketch(uint64_t h, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_log_fingerprint(uint64_t h, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_pack_summary(const uint8_t *summary, size_t summary_len,
+                            uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_pack_delta(const uint8_t *delta, size_t delta_len, uint8_t *out,
+                          size_t out_cap);
+
+int32_t vb_mac_unpack_sync(const uint8_t *data, size_t data_len, uint8_t *out,
+                           size_t out_cap);
+
+int32_t vb_mac_delta_changes(const uint8_t *delta, size_t delta_len,
+                             uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_sketch_fingerprint(const uint8_t *sketch, size_t sketch_len,
+                                  uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_unseen_devices(const uint8_t *behind, size_t behind_len,
+                              uint64_t me, const uint8_t *roster,
+                              size_t roster_len, uint64_t now, uint8_t *out,
+                              size_t out_cap);
+
+int32_t vb_mac_device_entry(const uint8_t *seen, size_t seen_len, uint8_t *out,
+                            size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_seal_entry(uint64_t h, uint64_t vault,
+                                         const uint8_t *entry, size_t entry_len,
+                                         uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_reconcile(uint64_t h, uint64_t vault,
+                                        uint64_t log, uint64_t now,
+                                        uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_resolve(uint64_t h, uint64_t vault, uint64_t log,
+                                      const uint8_t *record, size_t record_len,
+                                      const uint8_t *resolution,
+                                      size_t resolution_len, uint64_t now,
+                                      uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_mirror(uint64_t h, uint64_t vault, uint64_t log,
+                                     const uint8_t *wanted, size_t wanted_len,
+                                     uint64_t now, uint8_t *out,
+                                     size_t out_cap);
+
 int32_t vb_mac_activity_box_size(uint8_t *out, size_t out_cap);
 
 int32_t vb_mac_activity_max_shown(uint8_t *out, size_t out_cap);
