@@ -1,3 +1,60 @@
+**Verdict on `00e9cef`, `vulti-wip/align-agent-round3` (2026-12-26): fit to merge privately. In the core and the Kotlin I know of nothing left that should stop a release; what does is that no Swift of this branch has been compiled or run, and that the owner has points to decide. No HIGH.**
+
+# Part four, 2026-12-26: a short delta, `238cb8f..00e9cef`
+
+Reviewed commit: `00e9cef`, still the tip when I finished. Linux, **Swift read, not run**. Parts one to three are below, unchanged.
+
+## G and I
+
+| | At `00e9cef`, on and off |
+|---|---|
+| G, a tool's rename with two keys waiting | **Closed:** refused, both keys stay |
+| G, the user's rename | **Closed:** refused with a message, both stay |
+| I, two logins alike | **Closed as asked:** neither is renamed while a password waits for one. See J |
+
+## The cure for G, attacked
+
+- **An Edit without a key that renames, kept while two keys wait:** refused to the agent and to the user. Both keys stay.
+- **`vulti_retire` with two keys waiting:** both stay. **Delete** goes through and takes both keys along, as SPEC says now.
+- **Can the user be wedged? No.** An agent cannot make an Edit with a key, so it cannot start this block. It ends when the user settles the keys: one discarded, one kept, and then the waiting rename went through too (run).
+- By reading: an Edit from a released version can name its site in the old way (`okta.com` for `acme.okta.com`). It is then taken for a move and held up by any other key that waits. Discarding the other one ends it.
+
+## What is left
+
+### J. LOW. Of two logins alike, "The site took it" can be the wrong one
+Review's button gives the password to the first login that matches, not to the one it was made for: wrong in 3 of 4 tries with the switch off, 2 of 4 on. Nothing is lost, as the other login's own password goes to its history. But the login the site changed keeps its old one, and the user can no longer rename one of the two to tell them apart first. The app knows the right login for as long as it runs (`made_for`). `rev3fTwoAlikeAndTheButton`.
+
+### K. LOW. Two keys that come after a rename still become one
+The same loss as G, without any tool. The newer key stays, the older one is nowhere:
+- the user renames the login while locked, and then saves two keys under the new name (`rev3fTwoCodesAfterALockedRename`, run, on and off);
+- two keys saved on a device that has not heard of a rename (`r3f_two_codes_that_come_after_a_rename`, engine).
+
+The newer key is usually the right one, so this is rare. Like H, only the engine can close it: `accepted_together` would keep the other key in Review.
+
+H, the endless sheet (7), the three tries at a username (A) and the history are as in part three.
+
+## Nothing reopened
+
+All my tests that held at `238cb8f` hold here: the relay, the rename, move and discard tests, the other-login test, alternate sites, the wedge, the 4,000 sessions for fills, and the lock under a call.
+
+## What was run
+
+| | Result |
+|---|---|
+| core `agent_tools` with mine | 105 passed, 4 failed: the same four as in part three |
+| engine, `agent_review_3.rs` | 4 failed: C (2) and H as before, and K |
+| desktop, three agent classes, on | 106 tests: the branch's 77 pass; of my 29, 2 failed: J, K |
+| the same, off | the same two of mine, and **one of the branch's, once**: below |
+| checks taken out, core | 3 of 3 noticed, with the one that was not in part three |
+
+**The one failure:** `anAgentsEditDoesNotUndoTheUsersOwn`, switch off: "vulti_move_secret ==> expected: \<true\> but was: \<false\>", at its last step, where a sync arrives in the middle of a tool. It ran beside other builds. I repeated it 15 times alone and 15 times under load: 0 failures. My reading is that another update of the vault set off the test's own trigger too early, so the tool read the login after the sync and was right to go on. I have not proved that. This delta changes nothing on that path. The test should be made to wait for its own event.
+
+**Not run:** any Swift; a real browser; Windows; Android's screens; the full suites; clippy; the harness.
+
+Patches: `core-00e9cef.patch`, `desktop-00e9cef.patch`.
+
+---
+
 **Verdict on `238cb8f`, `vulti-wip/align-agent-round3` (2026-12-26): fit to merge privately. Not fit to ship yet: one cure has a way round it (G, medium), and none of the Swift has been compiled. No HIGH.**
 
 # Part three, 2026-12-26: round three, `6d59c64..238cb8f`
