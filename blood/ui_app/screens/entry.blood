@@ -131,6 +131,7 @@ fn rows_high(s: App) -> f32 { std.num.max(s.h - 112.0 - (if s.error.is_empty() {
 fn sheet_buttons(s: App, mut v: ui.View<Msg>, go: str, face: app.look.Face, on: bool, c: app.look.Ink, move msg: Msg) {
     // What went wrong, where the person is: a save that was refused leaves the form as it is.
     if !s.error.is_empty() { app.look.wrap(mut v, "error", s.error, app.look.CALLOUT, c.error) }
+    if on && face != .Danger { v.key(.Enter, ui.Mods {}, msg.clone()) } // `.confirmationAction`
     v.row("buttons", ui.Box { gap: 12.0 }) { mut v =>
         say_button(s, mut v, "cancel", "Cancel", .Link, true, c, .Cancel)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
@@ -177,7 +178,7 @@ fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
     plain(s, mut v, SITE, s.t("Site"), c)
     plain(s, mut v, USER, s.t("Username"), c)
     secret(s, mut v, PASSWORD, s.t("Password"), "", 34.0, false, true, c)
-    v.row("make", ui.Box { gap: 8.0 }) { mut v => say_button(s, mut v, "go", if s.generated { "Generate another" } else { "Generate password" }, .Link, true, c, .Generate) }
+    v.row("make", ui.Box { gap: 8.0 }) { mut v => say_button(s, mut v, "go", if s.generated { "Generate another" } else { "Generate password" }, .Link, true, c, .Generate); v.describe_help(s.t("Generate password")) }
     if s.generated {
         let n = s.style.words
         v.row("words", ui.Box { h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
@@ -196,6 +197,7 @@ fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
         app.look.say(mut v, "t", s.t("Label"), app.look.BODY, ui.FACE_REGULAR, c.text)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         app.look.button(mut v, "pick", app.listing.label_name(s.label, list_model.LABEL, s.words), .Link, true, c, .Menu { which: MENU_LABEL })
+        v.describe_role(.PopUpButton); v.describe_name("${s.t("Label")}, ${app.listing.label_name(s.label, list_model.LABEL, s.words)}")
     }
     toggle(s, mut v, "quick", s.t("Quick access"), s.quick, .Quick)
     if s.totp is .Some(t) {

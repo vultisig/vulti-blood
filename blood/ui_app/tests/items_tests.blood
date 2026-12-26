@@ -170,7 +170,7 @@ test "folders: in and out, a new one, a name that is taken, renamed with what is
         assert has(u, "AXHeading Taxes") && (has(u, "AXButton 2025, 1 items") || has(u, "AXButton 2025, 1 item")) && has(u, "AXButton Trip, Secure note") && has(u, "AXButton Back to Files")
         // New Folder here: a name that is there already is refused, and said so.
         assert w.press("Add") == "" && !has(seen(mut w), "AXButton Login") && w.press("New Folder") == ""
-        assert w.s.sheet == (app.Sheet.Items { sheet: .NewFolder { inside: "Taxes" } }) && has(seen(mut w), "AXStaticText Create (disabled)")
+        assert w.s.sheet == (app.Sheet.Items { sheet: .NewFolder { inside: "Taxes" } }) && has(seen(mut w), "AXButton Create (disabled)")
         app.screens_tests.write(mut w, "Folder name", "2025")
         assert w.press("Create") == "" && seen(mut w).contains("There is already a folder with that name here.")
         app.screens_tests.write(mut w, "Folder name", "2026/01")
@@ -371,19 +371,19 @@ test "an ID's dates: from today, turned, typed; one that is none is not saved, b
         let w = opened()?
         w.send(.AddItem { kind: "identity" })
         let t = seen(mut w)
-        assert has(t, "AXButton Add date of birth") && has(t, "AXButton Add expires") && has(t, "AXStaticText Save (disabled)")
+        assert has(t, "AXButton Add date of birth") && has(t, "AXButton Add expires") && has(t, "AXButton Save (disabled)")
         assert w.press("Add date of birth") == ""
         let u = seen(mut w)
         assert has(u, "AXButton Date of birth, 25 Dec 2025") && has(u, "AXButton 25 −") && has(u, "AXButton 2025 +") && has(u, "AXButton Clear date of birth")
         assert w.press("Dec +") == "" && has(seen(mut w), "AXButton Date of birth, 25 Jan 2025")
         app.screens_tests.write(mut w, "Date of birth", "1990-02-30")
-        assert has(seen(mut w), "AXStaticText Save (disabled)")
+        assert has(seen(mut w), "AXButton Save (disabled)")
         app.screens_tests.write(mut w, "Date of birth", "1990-02-28")
         assert has(seen(mut w), "AXButton Save") && w.press("Save") == ""
         w.settle()
         assert w.s.sheet == .None && w.s.path.len() == 1 && has(seen(mut w), "AXStaticText 28 Feb 1990")
         // Emptied, and nothing is left to save.
-        assert w.press("Edit") == "" && seen(mut w).contains("Clear date of birth") && w.press("Clear date of birth") == "" && has(seen(mut w), "AXStaticText Save (disabled)")
+        assert w.press("Edit") == "" && seen(mut w).contains("Clear date of birth") && w.press("Clear date of birth") == "" && has(seen(mut w), "AXButton Save (disabled)")
         w.send(.Cancel)
         w.s.path = []
         w.s.open.save_all([made("0c02", "identity", "", [("name", "Ada Test"), ("expires", "31/08/2019")])], T0 + 6)?

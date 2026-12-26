@@ -196,6 +196,8 @@ fn look(name: str) -> (str, Vec<str>) needs { key_shares.Vc, std.sys.Random, std
         let w = app.walk.Walk.new(full(if name.starts_with("a long list") { 200 } else { 0 })?, "")
         w.settle()
         let why = bring(mut w, name)
+        // Some are set as `work` sets them: the window's turn after it.
+        w.send(.Now { at: w.s.now })
         let tree = app.a11y.text(app.a11y.read(mut w))
         let found: Vec<str> = if why.is_empty() { wrong(mut w, name) } else { ["not shown: $why"] }
         w.s.close()

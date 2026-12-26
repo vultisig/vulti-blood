@@ -106,7 +106,7 @@ test "the page: a backup, a restore of it, a file that is none, and the folder t
         assert has(x, "AXHeading Backup and export") && has(x, "AXStaticText No backup yet") && has(x, "AXButton Back up automatically…") && !x.contains("Include files")
         assert t.w.press("Save encrypted backup…") == ""
         // While it is under way nothing else starts.
-        assert has(seen(mut t.w), "AXStaticText Restore from backup… (disabled)")
+        assert has(seen(mut t.w), "AXButton Restore from backup… (disabled)")
         t.turn(100)
         let u = seen(mut t.w)
         assert has(u, "AXStaticText Backup saved as Vulti backup 2025-12-25.vultibackup.") && has(u, "AXStaticText Last backup 25 Dec 2025")

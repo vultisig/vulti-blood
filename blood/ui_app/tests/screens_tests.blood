@@ -69,11 +69,11 @@ test "add a vault: a setup, the name twice, and never the name in the tree" {
     assert has(t, "AXHeading Choose your setup") && has(t, "AXButton This computer and two phones. Recommended. Any two of them open the vault")
     assert w.press("This computer, a picture key") == ""
     let u = seen(mut w)
-    assert has(u, "AXHeading Add vault") && has(u, "AXStaticText Create vault (disabled)") && has(u, "AXStaticText This name can't be recovered")
+    assert has(u, "AXHeading Add vault") && has(u, "AXButton Create vault (disabled)") && has(u, "AXStaticText This name can't be recovered")
     write(mut w, "Vault name", "blood test one")
     write(mut w, "Vault name again", "blood test two")
     let x = seen(mut w)
-    assert has(x, "AXStaticText Names don't match") && has(x, "AXStaticText Create vault (disabled)") && !x.contains("blood test")
+    assert has(x, "AXStaticText Names don't match") && has(x, "AXButton Create vault (disabled)") && !x.contains("blood test")
     write(mut w, "Vault name again", " Blood  TEST one")
     let y = seen(mut w)
     assert has(y, "AXButton Create vault") && !y.contains("lood")
@@ -96,7 +96,7 @@ test "the code's passphrase: long enough, not the vault's name, twice the same" 
     write(mut w, "Passphrase", "test phrase nine lamps")
     write(mut w, "Repeat passphrase", "test phrase nine lamp")
     let t = seen(mut w)
-    assert has(t, "AXStaticText The two are not the same") && has(t, "AXStaticText Make code (disabled)") && !t.contains("nine")
+    assert has(t, "AXStaticText The two are not the same") && has(t, "AXButton Make code (disabled)") && !t.contains("nine")
     write(mut w, "Repeat passphrase", "test phrase nine lamps")
     assert w.press("Make code") == "" && w.s.todo.len() == 1
 }
@@ -123,13 +123,13 @@ test "the key screens: the code, the pictures, the checks in their order" {
 
 test "a key that was read asks for the vault's name, a code for its passphrase too; a failure says why" {
     let t = seen(mut at(.EmergencyOpen { code: false }))
-    assert has(t, "AXHeading Emergency key") && !t.contains("Passphrase") && has(t, "AXStaticText Open (disabled)")
+    assert has(t, "AXHeading Emergency key") && !t.contains("Passphrase") && has(t, "AXButton Open (disabled)")
     let u = seen(mut at(.EmergencyOpen { code: true }))
     assert u.contains("Passphrase") && u.contains("Vault name")
     let f = seen(mut at(.Failed { why: "No key in this picture" }))
     assert has(f, "AXHeading No key in this picture") && has(f, "AXButton Done")
     let b = seen(mut at(.KeepBackup))
-    assert has(b, "AXHeading Back up your vault") && has(b, "AXStaticText Back up automatically… (disabled)") && has(b, "AXButton Not now")
+    assert has(b, "AXHeading Back up your vault") && has(b, "AXButton Back up automatically… (disabled)") && has(b, "AXButton Not now")
 }
 
 /// `body` over an open vault of `n` made logins and three more, in memory.
@@ -155,7 +155,7 @@ test "the list: recent, letters, one row for a site's logins; search, sort, and 
             assert has(seen(mut w), "AXStaticText None found")
             w.send(.Escape)
             assert w.s.shown.rows.len() == 3
-            assert w.press("Sort") == "" && has(seen(mut w), "AXButton Username") && w.press("Username") == ""
+            assert w.press("Sort") == "" && has(seen(mut w), "AXMenuItem Username") && w.press("Username") == ""
             let u = seen(mut w)
             assert has(u, "AXButton ada@mail.example, 1") && has(u, "AXButton No username, 1")
             // A group folds.
@@ -223,8 +223,8 @@ test "adding: nothing to save at first; a card's own fields, its network a menu"
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
     provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         with_vault(0) { mut w =>
-            assert w.press("Add") == "" && has(seen(mut w), "AXButton Login") && w.press("Login") == ""
-            assert has(seen(mut w), "AXStaticText Save (disabled)")
+            assert w.press("Add") == "" && has(seen(mut w), "AXMenuItem Login") && w.press("Login") == ""
+            assert has(seen(mut w), "AXButton Save (disabled)")
             write(mut w, "#0", "new.example")
             assert has(seen(mut w), "AXButton Save")
             w.send(.Cancel)
@@ -254,7 +254,7 @@ test "settings: Delete vault only when DELETE is typed" {
         with_vault(0) { mut w =>
             assert w.press("Settings") == "" && has(seen(mut w), "AXStaticText blood test one") && w.press("Delete vault") == ""
             write(mut w, "Type DELETE", "delete")
-            assert has(seen(mut w), "AXStaticText Delete vault (disabled)")
+            assert has(seen(mut w), "AXButton Delete vault (disabled)")
             write(mut w, "Type DELETE", "DELETE")
             assert has(seen(mut w), "AXButton Delete vault")
         }
@@ -292,7 +292,7 @@ test "Get while locked: one login's card, masked; several as rows; none, and wha
         s.has_main = true
         s.main_one = true
         let w = walk(move s)
-        assert has(seen(mut w), "AXTextField Site, App or File") && has(seen(mut w), "AXStaticText Get (disabled)")
+        assert has(seen(mut w), "AXTextField Site, App or File") && has(seen(mut w), "AXButton Get (disabled)")
         write(mut w, "#0", "amber.example")
         w.s.asked = "amber.example"
         w.s.got = .Some(move all)

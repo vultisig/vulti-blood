@@ -19,6 +19,8 @@ fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, 
             if t.cell is .Some(cell) {
                 let inner = v.style(ui.Style { color: .Some(c.text), font: ui.Font.sized(pt, ui.FACE_MONO) })
                 v.secret_field("in", prompt, cell, t.shown, ui.FieldSpec { style: inner }) { move change => .Secret { at, change: move change } }
+                // Here, since a key comes to the field that has the focus and not to what is round it.
+                v.on_key(.Enter, ui.Mods {}, .Next { at }) // `.onSubmit`: RootView.swift:715, 718
             }
             app.look.icon(mut v, "eye", s.t(if t.shown { "Hide" } else if h > 50.0 { "Show" } else { "Reveal" }), if t.shown { "eye.slash" } else { "eye" }, c.soft, .Eye { at })
             return
@@ -32,9 +34,12 @@ fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, 
         }
         if t.is_empty() {
             app.look.say(mut v, "prompt", prompt, pt, ui.FACE_REGULAR, c.soft)
+            v.decorative()
         } else if open {
             let x = t.text()
             if lines { app.look.wrap(mut v, "text", x, pt, c.text) } else { app.look.say(mut v, "text", x, pt, if at == PASSWORD { ui.FACE_MONO } else { ui.FACE_REGULAR }, c.text) }
+            // The field says it, as its value.
+            if !masks { v.decorative() }
             std.text.zeroize(mut x)
         } else {
             let dots = ""
@@ -68,7 +73,12 @@ fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, 
             _ => ui.Reply.Pass
         }
     }
-    if !secure { v.describe(0, prompt) }
+    // `TextField`, `TextEditor`: a field by its prompt, with what is in it if that shows anyway.
+    if !secure {
+        v.describe_role(.TextField)
+        v.describe_name(prompt)
+        if !masks { let x = t.text(); v.describe(0, x); std.text.zeroize(mut x) }
+    }
 }
 
 /// A key of several lines. It is shown, so a stored one waits behind "Reveal to edit". At most 12 lines, then it scrolls.

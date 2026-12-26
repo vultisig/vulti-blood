@@ -10,3 +10,12 @@ Escape does not close a sheet~app/screens/entry.blood~s/^            v.key(.Esca
 a device's step is not said as one~app/screens/joining.blood~/^ *v.describe(0, /d~screens as a screen reader
 a screen of the list is never looked at~app/tests/a11y_tests.blood~s/^const PART: u64 = .*/const PART: u64 = 10/~each screen of the list
 what is asked is of a screen that is not there~app/tests/a11y_spec.blood~s/screen: "Activity"/screen: "Activities"/~each screen of the list
+a button that is off is plain text~app/screens/look.blood~/^        v.describe_role(.Button)$/d~part 1 of 7
+a menu's button is a plain one~app/screens/look.blood~s/if !(role is .Button) { v.describe_role(role) }//~part 3 of 7
+a menu's item is a plain button~app/screens/list.blood~/^    v.describe_role(.MenuItem)$/d~part 4 of 7
+the cursor is in no field~app/state.blood~s/if here != 0 { c.focus(s.field_id(at)) }//~part 1 of 7
+the cursor goes back to the first field each turn~app/state.blood~s/if here != s.begun {/if here != 0 {/~the cursor is put
+Return does not save~app/screens/entry.blood~/`.confirmationAction`$/d~part 4 of 7
+Return deletes~app/screens/entry.blood~s/if on \&\& face != .Danger {/if on {/~Return: Save
+a group does not say that it folds~app/screens/list.blood~s/^        v.describe_help(help)$//~part 3 of 7
+Return in a secure field does nothing~app/screens/fields.blood~/^                v.on_key(.Enter, ui.Mods {}, .Next/d~the cursor is put

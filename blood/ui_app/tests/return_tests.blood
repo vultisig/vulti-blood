@@ -1,0 +1,78 @@
+/// Return and the cursor, as the Swift has them (reports/ui/a11y-app-spec.md, "The keyboard").
+namespace app.return_tests
+
+fn enter(mut w: app.walk.Walk) { w.scene.input_with(mut w.s, .Key { key: .Enter }, app.draw, app.walk.on) }
+fn on_field(w: app.walk.Walk, at: u64) -> bool { w.scene.focused() == w.s.field_id(at) }
+
+test "the cursor is put in a screen's first field once, and not taken from the second" {
+    let s = app.App.new(app.words.Words.english())
+    s.screen = .Locked
+    let w = app.walk.Walk.new(move s, "")
+    assert w.press("Add vault") == "" && w.scene.focused().is_none()
+    assert w.press("This computer and two phones") == ""
+    w.draw()
+    assert on_field(w, app.NAME)
+    enter(mut w)
+    w.draw()
+    assert on_field(w, app.AGAIN)
+    // Another turn, and one that comes by itself.
+    w.send(.Now { at: 1 })
+    assert w.type_into("Vault name again", "x") == "" && on_field(w, app.AGAIN)
+    // Left and come back to: again.
+    assert w.press("Back") == "" && w.press("This computer and two phones") == ""
+    w.draw()
+    assert on_field(w, app.NAME)
+}
+
+test "Return: Save from a form's field, but a line in notes; nothing while Save is off; never a Delete" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+            let w = app.items_tests.opened()?
+            let had = w.s.open.contents.entries.len()
+            w.send(.Add)
+            w.draw()
+            enter(mut w)
+            assert w.s.todo.is_empty() && w.s.sheet == (app.Sheet.Login { id: "" })
+            assert w.type_into("Site", "return.example") == "" && w.type_into("Notes", "one") == ""
+            enter(mut w)
+            assert w.s.typed[app.NOTES].text() == "one\n" && w.s.todo.is_empty()
+            assert w.type_into("Password", "Test-7!return") == ""
+            enter(mut w)
+            assert w.s.todo.len() == 1
+            w.settle()
+            assert w.s.sheet == .None && w.s.open.contents.entries.len() == had + 1
+            // A question that deletes has no default button.
+            w.send(.Open { id: w.s.open.contents.entries[had].id.clone() })
+            assert w.press("Delete") == ""
+            w.resize(w.width, w.height)
+            enter(mut w)
+            assert (w.s.sheet is .AskDelete { .. }) && w.s.todo.is_empty()
+            w.send(.Cancel)
+            // Rename vault: the second field, then its button, which is off.
+            w.s.path = [.Sharing { page: .Rename }]
+            w.send(.Now { at: 1766700100 })
+            w.draw()
+            assert on_field(w, app.NAME)
+            enter(mut w)
+            w.draw()
+            assert on_field(w, app.AGAIN)
+            enter(mut w)
+            assert w.s.todo.is_empty()
+            assert w.type_into("New name", "blood test two") == "" && w.type_into("New name again", "blood test two") == ""
+            enter(mut w)
+            assert w.s.todo.len() == 1
+            w.s.todo = []
+            w.s.close()
+            // The Get field gets.
+            w.s.screen = .Locked
+            w.s.has_main = true
+            w.s.path = []
+            assert w.type_into("Site, App or File", "return.example") == ""
+            enter(mut w)
+            assert w.s.todo.len() == 1
+            w.s.todo = []
+        }
+    }
+}

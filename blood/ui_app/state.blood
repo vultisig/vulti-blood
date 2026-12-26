@@ -249,6 +249,8 @@ pub struct App {
     h: f32 = 700.0
 
     screen: Screen = .Loading
+    /// The screen the cursor was last put in the first field of.
+    begun: u8 = 0
     has_main: bool = false
     main_one: bool = false
     open: app.session.Open
@@ -677,6 +679,22 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     if !(msg is .Now { .. } || msg is .Tick || msg is .LookIdle || msg is .Rang || msg is .Size { .. } || msg is .CopiedOver { .. } || msg is .Sys { .. }) { s.touched_at = s.now }
     turned(mut s, move msg, mut c)
     s.fit_list()
+    // `.onAppear { focused = true }`
+    let (here, at) = s.first_field()
+    if here != s.begun { s.begun = here; if here != 0 { c.focus(s.field_id(at)) } }
+}
+
+/// The screen that begins with the cursor in a field, by a number, and the field: RootView.swift:732,
+/// EmergencyViews.swift:53, 628, 742, VaultViews.swift:2099. 0: no such screen.
+fn App.first_field(s: App) -> (u8, u64) {
+    match s.screen {
+        .VaultName { create } => if !create { (1, NAME) } else if s.devices != 0 { (2, NAME) } else { (0, 0) }
+        .EmergencyForm => (3, PHRASE)
+        .CheckKey { code: true } => (4, PHRASE)
+        .EmergencyOpen { code } => if code { (5, PHRASE) } else { (6, NAME) }
+        .Unlocked => if s.sheet == .None && s.path.len() > 0 && s.path[s.path.len() - 1] == (Page.Sharing { page: .Rename }) { (7, NAME) } else { (0, 0) }
+        _ => (0, 0)
+    }
 }
 
 /// The list is as high as what came or went over it leaves.
@@ -909,9 +927,20 @@ fn next(mut s: App, at: u64, mut c: ui.Cmds<Msg>) {
     if at == NAME && s.screen == (Screen.VaultName { create: true }) { c.focus(s.field_id(AGAIN)) }
     else if at == PHRASE && s.screen == .EmergencyForm { c.focus(s.field_id(PHRASE_AGAIN)) }
     else if at == PHRASE && (s.screen is .EmergencyOpen(_)) { c.focus(s.field_id(NAME)) }
+    // VaultViews.swift:2075, 2077
+    else if s.screen == .Unlocked && at == NAME { c.focus(s.field_id(AGAIN)) }
+    else if s.screen == .Unlocked && at == AGAIN { turned(mut s, .Sharing { msg: .Rename }, mut c) }
     else if at == NOTES { let _ = s.typed[NOTES].push("\n") }
     else if at == KEY { s.todo.push(.AddKey) }
     else if at <= PHRASE_AGAIN { submit(mut s, mut c) }
+    // In a form Return is Save's (`.confirmationAction`), but where a field has lines.
+    else if (s.sheet is .Login { .. }) || ((s.sheet is .Item { .. }) && !s.many_lines(at)) { turned(mut s, .Save, mut c) }
+}
+
+fn App.many_lines(s: App, at: u64) -> bool {
+    let .Item { kind, .. } = s.sheet else { return false }
+    let kinds = item.KINDS
+    if item.kind(kinds, kind) is .Some(k) { at >= ITEM && at - ITEM < k.fields.len() && k.fields[at - ITEM].multiline } else { false }
 }
 
 /// The screen's one button.

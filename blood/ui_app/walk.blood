@@ -75,11 +75,14 @@ pub fn Walk.frame(w: Walk, text: str) -> Option<Node> {
     .None
 }
 
+/// What is pressed: button, switch, radio button, link, check box, tab, menu item, pop-up button.
+fn pressed(role: u8) -> bool { role == 7 || role == 9 || role == 12 || role == 64 || role == 65 || role == 66 || role == 69 || role == 73 }
+
 /// Buttons and fields that lie partly outside the window's width, each by its text.
 pub fn Walk.outside(w: Walk) -> Vec<str> {
     let out: Vec<str> = []
     for n in w.tree() {
-        if (n.role == 8 || pressed(n.role)) && n.w > 0.0 && (n.x < -0.5 || n.x + n.w > w.width + 0.5) { out.push("${n.text}") }
+        if (pressed(n.role) || n.role == 8 || n.role == 72) && n.w > 0.0 && (n.x < -0.5 || n.x + n.w > w.width + 0.5) { out.push("${n.text}") }
     }
     out
 }
@@ -96,15 +99,14 @@ pub fn Walk.settle(mut w: Walk) needs { app.device.Disk, app.device.Keys, app.de
         w.draw()
         if w.s.todo.is_empty() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
         app.work(mut w.s)
+        // As the window does after it (`main.window`).
+        w.send(.Now { at: w.s.now })
     }
 }
 
 pub fn Walk.send(mut w: Walk, move m: app.Msg) { ui.dispatch_with(mut w.scene, mut w.s, move m, app.draw, on) }
 
 fn low(s: str) -> str { list_model.text.key(s) }
-
-/// A button, a check box, a radio button, a menu item, a pop-up button.
-fn pressed(role: u8) -> bool { role == 7 || role == 9 || role == 12 || role == 69 || role == 73 }
 
 /// The element whose text has it: the button of that name, else a button, else anything of it.
 fn Walk.find(w: Walk, text: str) -> Option<Node> {

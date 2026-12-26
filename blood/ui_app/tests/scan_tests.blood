@@ -40,7 +40,7 @@ test "a setup code from a picture: into the login's form, with its site and name
         assert seen(mut w).contains("That QR isn't a one-time-code setup code.") && w.s.totp.is_none()
         show("code", "OTPAUTH://totp/Lamp:ada?secret=$ONE&issuer=Lamp")
         assert w.press("Scan QR code") == ""
-        assert w.s.items.scanning && has(seen(mut w), "AXStaticText Scan QR code (disabled)")
+        assert w.s.items.scanning && has(seen(mut w), "AXButton Scan QR code (disabled)")
         w.settle()
         let .Some(t) = w.s.totp else { assert false; return }
         assert t.secret == ONE && w.s.fields[app.SITE].value == "Lamp" && w.s.fields[app.USER].value == "ada" && !seen(mut w).contains(ONE)

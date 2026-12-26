@@ -96,7 +96,7 @@ test "files: added from the panel into the folder that is open, sealed in the st
         let t = seen(mut w)
         assert w.s.items.name.value == "Letter to ada" && t.contains("Letter to ada.txt") && t.contains("45 B")
         app.screens_tests.write(mut w, "Label", "  ")
-        assert has(seen(mut w), "AXStaticText Save (disabled)")
+        assert has(seen(mut w), "AXButton Save (disabled)")
         app.screens_tests.write(mut w, "Label", "A letter")
         app.screens_tests.write(mut w, "Notes", "from the lamp")
         assert w.press("Save") == ""
@@ -168,7 +168,7 @@ test "files: Export writes what was added, byte for byte, under a safe name; clo
         app.device.Disk.remove("files/odd name.bin")
         assert w.press("Export") == ""
         // While it is opened neither may be pressed again.
-        assert w.s.items.busy && has(seen(mut w), "AXStaticText Export (disabled)") && has(seen(mut w), "AXStaticText Open (disabled)")
+        assert w.s.items.busy && has(seen(mut w), "AXButton Export (disabled)") && has(seen(mut w), "AXButton Open (disabled)")
         w.settle()
         assert !w.s.items.busy && (app.device.Disk.read("files/odd name.bin") ?? []) == body
         // The panel closed: nothing is said. Not written: it is.
@@ -204,7 +204,7 @@ test "files: one that is not on this device says so, offers nothing, and does on
         w.settle()
         let t = seen(mut w)
         assert has(t, "AXHeading Passport") && t.contains("Not on this device yet") && t.contains("Unlock with a device that has it") && !t.contains("On this device")
-        assert has(t, "AXStaticText Export (disabled)") && has(t, "AXStaticText Open (disabled)") && has(t, "AXButton Delete")
+        assert has(t, "AXButton Export (disabled)") && has(t, "AXButton Open (disabled)") && has(t, "AXButton Delete")
         w.send(.Items { msg: .Export })
         assert !w.s.items.busy
         assert app.device.Disk.write("blobs/${std.text.repeat("ab", 32)}", [1, 2, 3])

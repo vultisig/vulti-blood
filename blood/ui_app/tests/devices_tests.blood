@@ -118,7 +118,7 @@ test "a new name, on one device: the vault opens by it alone, and nothing else o
         t.w.send(.Settings)
         assert t.w.press("Edit") == ""
         let x = seen(mut t.w)
-        assert has(x, "AXHeading Rename vault") && has(x, "AXStaticText Rename (disabled)") && x.contains("It is the only way in and cannot be recovered.") && !x.contains("Needs ")
+        assert has(x, "AXHeading Rename vault") && has(x, "AXButton Rename (disabled)") && x.contains("It is the only way in and cannot be recovered.") && !x.contains("Needs ")
         assert app.layout.everywhere(mut t.w) == ""
         assert t.w.type_into("New name", "taken") == "" && t.w.type_into("New name again", "tak") == ""
         assert has(seen(mut t.w), "AXStaticText The two names are not the same")

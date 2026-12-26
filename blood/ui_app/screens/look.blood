@@ -119,17 +119,25 @@ pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, face: Face, on: bo
     else {
         v.text_box(key, label, wide, .Fixed { pt: h }, st)
         v.describe(ui.DISABLED, "")
+        // Off it stays a button, as a SwiftUI `Button` that is `.disabled`.
+        v.describe_role(.Button)
     }
 }
 
 /// A symbol to press, with the name a screen reader says.
-pub fn icon<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, move msg: Msg) {
+pub fn icon<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, move msg: Msg) { icon_as(mut v, key, name, sign, color, .Button, move msg) }
+
+/// A symbol that opens a menu (`Menu`): a pop-up button.
+pub fn menu_icon<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, move msg: Msg) { icon_as(mut v, key, name, sign, color, .PopUpButton, move msg) }
+
+fn icon_as<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, role: ui.engine.Role, move msg: Msg) {
     v.stack(key, ui.Box.fixed(28.0, 28.0)) { mut v =>
         let st = v.style(ui.Style {
             radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear())
             hover_bg: .Some(color.with_alpha(0.12)), pressed_bg: .Some(color.with_alpha(0.2))
         })
         v.button_box("do", name, .Fill, .Fill, st, move msg)
+        if !(role is .Button) { v.describe_role(role) }
         v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
             v.decorative()
             symbol(mut v, "icon", sign, 14.0, color)
@@ -169,6 +177,7 @@ pub fn ring<Msg>(mut v: ui.View<Msg>, left: u32, period: u32, said: str, c: Ink)
         }
     }
     v.describe(0, said)
+    v.describe_role(.Label)
 }
 
 /// A code, dark on a white card in both looks: a rectangle for each run of
