@@ -85,8 +85,15 @@ anywhere.
     system font sizes, the accent colour and the appearance settings in
     force. The states that need a person go to "Needs the owner".
 
-Not yet: do NOT build the Blood core from `19439e48`; an entry will say
-when its proof is through.
+13. **The Blood core may now be built**: from main at `607f8696` or later,
+    with the fork (short passwords no longer stay after a lock; proven on
+    Linux: 7,109,670 cases, 0 wrong, 0 traps, memory search clean).
+    `mac/swift/drop-in.sh --keep-iroh <checkout>` after
+    `mac/iroh-shim/build.sh` replaces `link.patch`; the option has never
+    run on a Mac. Rebuild the signed app on it (core, tailcat at main,
+    iroh), then: the memory search for a short test password after a lock
+    on the Mac (the differential's own, `mac/differential/`), the timing
+    table again beside attempt 3's, and stripped sizes.
 
 ## Done
 
