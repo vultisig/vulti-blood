@@ -100,11 +100,27 @@ Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
 - **5. iroh back**: `iroh-back.md` and `iroh-back/`, commit `e6484872`; branch `vulti-wip/first-mac-build-iroh` on vulti-blood
   (`ae85e951`). Probe builds: 0 failed steps, 0 traps. App 40,910,629 B. `build.sh` exits 1 and `same-names.sh` reads 1,454
   of 37,241 names on the Mac; `nm --no-llvm-bc` mends both (`iroh-back/shim-nm.diff`). 15 starts, 19 dials to iroh's relays.
+- **1. Shell probes again**: `ui/shell-mac-2.md`, in this push. Fork compiler; the vault core not built; nothing new
+  registered with Apple. With three mends in scratch (diffs in the report): `ui_shell` tests 21 of 21, `ui_keys` 18 of 18,
+  `ui_ext` 3 of 3, the seven commands 7 of 7, broken copies 49 of 49 caught, caller checks 5 of 5 right. Refused delete:
+  "no (-25244)", never "yes". Device keys both ways: yes (Blood opens the Swift's identity, quick key and SSH key; the Swift
+  opens Blood's identity and quick key; Blood makes no SSH key, so that way is untested). `DeviceKeys.swift` compiled first
+  time. Quick key's move with the profile: yes; from the login keychain the old key stays (-25244) and the probe says so.
+  Section 7: helper let in, stranger not. Extensions build, sign and are listed; not switched on. Faults on main: the socket
+  path in `blood/ui_shell/door_tests.blood` is too long for macOS (errno 63; 19 of 21 without the mend);
+  `mac/ui-shell/keys/build.sh` tests before it builds the Swift library; `broken-copies.sh` never builds that library on a
+  Mac (20 of 49 do not compile). `shell.md` section 6: `--helper vulti-real-keys` signs under another identifier and makes
+  macOS ask for the keychain password; the report has the command to use instead. Keychain: 86 items before and after.
 
-Running: 1 (shell probes again) and 6 (Instruments samples, with attempt 4's app steps; the Blood core is the existing
+Running: 6 (Instruments samples, with attempt 4's app steps; the Blood core is the existing
 archive, nothing built from `19439e48` or later).
 
 ## Needs the owner
+
+- **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
+  follows. The programs that asked have ended.
+- **`open-touch`** (entry 1, `ui/shell-mac-2.md`): once with a touch, once with Cancel: does one touch cover the quick key and
+  the SSH key.
 
 - **AutoFill** (entry 2): Vulti Blood switched on in System Settings, then a fill of the test login in Safari and in one app.
   Browsers are read-only to the Mac agent's screen tools.
