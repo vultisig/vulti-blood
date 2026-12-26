@@ -1,0 +1,18 @@
+== ios/BloodViewController.m ios17.4
+== mac/metal_mac.m ios17.4
+pkg/ui/mac/metal_mac.m:6754:39: error: property 'presentedTime' not found on object of type 'id<MTLDrawable>  _Nonnull __strong'
+ 6754 |                 CFTimeInterval at = d.presentedTime;
+      |                                       ^
+pkg/ui/mac/metal_mac.m:6753:23: error: no known instance method for selector 'addPresentedHandler:'
+ 6753 |             [drawable addPresentedHandler:^(id<MTLDrawable> _Nonnull d) {
+      |                       ^~~~~~~~~~~~~~~~~~~
+2 errors generated.
+== ios/BloodViewController.m ios18.0
+== mac/metal_mac.m ios18.0
+pkg/ui/mac/metal_mac.m:6754:39: error: property 'presentedTime' not found on object of type 'id<MTLDrawable>  _Nonnull __strong'
+ 6754 |                 CFTimeInterval at = d.presentedTime;
+      |                                       ^
+pkg/ui/mac/metal_mac.m:6753:23: error: no known instance method for selector 'addPresentedHandler:'
+ 6753 |             [drawable addPresentedHandler:^(id<MTLDrawable> _Nonnull d) {
+      |                       ^~~~~~~~~~~~~~~~~~~
+2 errors generated.

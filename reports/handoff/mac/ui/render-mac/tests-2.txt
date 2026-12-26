@@ -1,0 +1,2 @@
+ok listed=0 picked=89 executed=89 passed=89 failed=0 skipped=0 refused=0
+blood test pkg/ui/app pkg/ui/window_host_tests.blood     37.31s user 6.94s system 347% cpu 12.747 total

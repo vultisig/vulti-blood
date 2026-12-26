@@ -1,0 +1,18 @@
+diff --git a/pkg/ui/mac/metal_mac.m b/pkg/ui/mac/metal_mac.m
+index 71aabb4de..792bd6b57 100644
+--- a/pkg/ui/mac/metal_mac.m
++++ b/pkg/ui/mac/metal_mac.m
+@@ -6749,11 +6749,13 @@ uint64_t ui_metal_render_frame(
+         const uint64_t frame_seq = m->frame_seq;
+         m->frame_seq = 0u;
+         if (times) {
++#if !TARGET_OS_SIMULATOR // the simulator's Metal has no present times
+             // presentedTime is 0 for a drawable that was replaced before the display took it.
+             [drawable addPresentedHandler:^(id<MTLDrawable> _Nonnull d) {
+                 CFTimeInterval at = d.presentedTime;
+                 [times frame:frame_seq shown:at > 0.0 ? (uint64_t)llround(at * 1e9) : UINT64_MAX];
+             }];
++#endif
+         }
+         [cb addCompletedHandler:^(id<MTLCommandBuffer> _Nonnull done) {
+             if (done.status != MTLCommandBufferStatusCompleted) {

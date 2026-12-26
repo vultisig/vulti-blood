@@ -1,0 +1,12 @@
+seq 114 shown step 58.3 clock step 8.3 update 50.0 submit 0.5 shown-minus-clock 66.7
+seq 115 shown step 16.7 clock step 50.9 update 0.0 submit 0.3 shown-minus-clock 32.4
+seq 229 shown step 41.7 clock step 8.3 update 50.0 submit 0.2 shown-minus-clock 66.7
+seq 230 shown step 8.3 clock step 51.6 update 0.0 submit 0.0 shown-minus-clock 23.4
+seq 231 shown step 8.3 clock step 6.7 update 0.0 submit 0.9 shown-minus-clock 25.0
+seq 344 shown step 50.0 clock step 8.3 update 50.0 submit 0.2 shown-minus-clock 66.7
+seq 345 shown step 8.3 clock step 50.4 update 0.0 submit 0.0 shown-minus-clock 24.6
+seq 459 shown step 50.0 clock step 8.3 update 50.0 submit 0.4 shown-minus-clock 66.7
+seq 460 shown step 8.3 clock step 50.9 update 0.0 submit 0.0 shown-minus-clock 24.1
+seq 574 shown step 50.0 clock step 8.3 update 50.0 submit 0.2 shown-minus-clock 66.7
+seq 575 shown step 8.3 clock step 50.4 update 0.0 submit 0.0 shown-minus-clock 24.6
+shown-minus-clock median 25.00 ms

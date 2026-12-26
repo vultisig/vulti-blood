@@ -1,0 +1,27 @@
+22:44:46 before blood.txt run 1 | load: 2.38 3.29 3.29 | locked=0 | AC Power 80% | idle=3661s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 60s
+22:45:47 after  blood.txt run 1 | load: 2.67 3.22 3.26 | locked=0 | AC Power 80% | idle=3722s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+22:45:52 before blood.txt run 2 | load: 2.46 3.16 3.24 | locked=0 | AC Power 80% | idle=3727s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 61s
+22:46:54 after  blood.txt run 2 | load: 2.79 3.12 3.22 | locked=0 | AC Power 80% | idle=3789s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+22:46:59 before blood.txt run 3 | load: 2.56 3.07 3.20 | locked=0 | AC Power 80% | idle=3794s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 60s
+22:47:59 after  blood.txt run 3 | load: 2.84 3.08 3.20 | locked=0 | AC Power 80% | idle=3855s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+22:48:05 before blood-at-once.txt run 1 | load: 2.69 3.05 3.18 | locked=0 | AC Power 80% | idle=3860s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 61s
+22:49:06 after  blood-at-once.txt run 1 | load: 2.73 2.99 3.15 | locked=0 | AC Power 80% | idle=3922s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+22:49:12 before blood-at-once.txt run 2 | load: 2.75 2.99 3.15 | locked=0 | AC Power 80% | idle=3927s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 60s
+22:50:12 after  blood-at-once.txt run 2 | load: 2.75 2.94 3.12 | locked=0 | AC Power 80% | idle=3988s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+22:50:17 before blood-at-once.txt run 3 | load: 2.77 2.94 3.12 | locked=0 | AC Power 80% | idle=3993s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 61s
+22:51:19 after  blood-at-once.txt run 3 | load: 3.40 3.08 3.16 | locked=0 | AC Power 80% | idle=4055s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+22:51:24 before swift.txt run 1 | load: 3.13 3.03 3.14 | locked=0 | AC Power 80% | idle=4060s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 54s
+22:52:19 after  swift.txt run 1 | load: 4.07 3.31 3.24 | locked=0 | AC Power 80% | idle=4115s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+22:52:24 before swift.txt run 2 | load: 3.90 3.29 3.23 | locked=0 | AC Power 80% | idle=4120s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 54s
+22:53:19 after  swift.txt run 2 | load: 3.37 3.24 3.21 | locked=0 | AC Power 80% | idle=4174s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+22:53:24 before swift.txt run 3 | load: 3.34 3.23 3.21 | locked=0 | AC Power 80% | idle=4179s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 54s
+22:54:19 after  swift.txt run 3 | load: 3.03 3.24 3.21 | locked=0 | AC Power 80% | idle=4234s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 

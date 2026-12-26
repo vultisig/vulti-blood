@@ -1,0 +1,11 @@
+23:41:29
+23:41  up 2 days, 17:08, 2 users, load averages: 3.07 4.16 6.11
+time before:   0:00.16
+89836  sysprobe 0.0  1     0.0   00:00.15
+89836  sysprobe 0.0  1     0.0   00:00.15
+89836  sysprobe 0.0  1     0.0   00:00.15
+89836  sysprobe 0.0  1     0.0   00:00.15
+89836  sysprobe 0.0  1     0.0   00:00.15
+89836  sysprobe 0.0  1     0.0   00:00.15
+89836  sysprobe 0.0  1     0.0   00:00.16
+time after:   0:00.16

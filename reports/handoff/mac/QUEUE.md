@@ -242,13 +242,35 @@ Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
   map: iroh 6,597,496, Rust std 371,715. Of the rows that name iroh, 10 were tried in whole or part (214 works); the others
   go with entry 13's build.
 
-Next: 18, then 11 to 17. Was running: 6 (Instruments samples, with attempt 4's app steps; the Blood core is the existing
-archive, nothing built from `19439e48` or later).
+- **18. Render, smooth frames**: `ui/render-mac.md` and `ui/render-mac/`, in this push. Steps 1 to 4 and 6; step 3's
+  recording of the real apps not run. Toolkit `be42cf28` unmended, upstream Blood 0.0.23 built here, 120 Hz built-in
+  display. clang on macOS: 0 errors, also `SwiftFrames.swift`. iOS simulator: 2 errors in `metal_mac.m` (no
+  `addPresentedHandler:`, no `presentedTime` there), mended by `#if !TARGET_OS_SIMULATOR` (`render-mac/metal_mac.diff`).
+  Tests 39 of 40 as written, 40 of 40 mended; 89 of 89. Late frames in `push`, three runs: Blood 0 0 0, Swift 7 8 8.
+  `resize`: Blood a little ahead, not settled. `list1000`, `list10000`, `ring`, `type`, `solid`, `glass`: level at 120 Hz.
+  `busy`: both stall five times; Blood then draws one frame at the old clock and jumps about 50 ms. Pacing: `submit` in
+  `wheel1000` 0.83 ms median and 1.09 p99, 7.89 and 8.30 with `--at-once`; on the display no difference, judder 0 both
+  ways. Blood loses: hand-over to display 32.1 ms against Swift's 24.5 from the start of its commit; CPU in `ring` 9.2 %
+  against 6.1 %, window server 39 % against 27 %; window server in `type` 40 % against 7 % (the scene asks for a message
+  every refresh). Blood ahead: CPU in `list1000` 11.6 % against 17.8 % (one run); glass costs 0.23 ms GPU over solid; at
+  rest 0.0 % CPU. Faults for the toolkit: the stale frame after a slow `update`; the recorder counts every `resize` frame
+  as lost; the system probe on main uses `ui.idle_ms`, which this branch lacks (probe of `2c4a7765` used). Weak points:
+  Instruments' hitch table hardly sees Blood's Metal frames (judged by the display's swap list instead); two system
+  dialogs lay over part of both windows throughout, more of Blood's, so latency and window-server figures want a run
+  without them; load 2.4 to 4.1, higher in some Instruments rounds. Step 6: SwiftUI's default animation measures as
+  `Spring { duration: 0.5, bounce: 0 }`; snappy's bounce is 0.15; several `NSGlassEffectView`s can share one container.
+
+Next: 20, 19, 14, 13, 15, 11 with 16, 17, 12. Was running: 18.
 
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
   follows. The programs that asked have ended.
+- **Two system dialogs on screen** (seen during entry 18): the keychain password window above, and "claude would like to
+  access data from other apps". Neither was touched. Once both are gone, entry 18's latency and window-server figures
+  are taken again (about 15 minutes, no person needed).
+- **Render step 5** (`ui/render.md`), by eye and hand: dragging the window edge, trackpad feel, sharp text after a slide,
+  Reduce transparency, the Swift app's own glass beside Blood's.
 - **`open-touch`** (entry 1, `ui/shell-mac-2.md`): once with a touch, once with Cancel: does one touch cover the quick key and
   the SSH key.
 
