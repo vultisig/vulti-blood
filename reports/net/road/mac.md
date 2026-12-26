@@ -25,7 +25,7 @@ What each part shows:
 
 **If the second part fails where the first did not**, it is the wire between the two apps and worth more than the pass: say at which script line, and what each screen showed.
 
-**Known before it runs:** the Blood app does not send `direct` in its pings yet, so the Swift app may say "relay" or nothing about how the link goes; no script looks at that. The Swift
+**Known before it runs:** no script looks at how the link goes ("local", "direct"). The Swift
 app's scripts have `expect` lines written for the Blood app's words ("Linked to", "Synced"): a `FAIL` on such a line alone can be a difference of words; compare with the `tree` above it.
 
 Both parts leave the real app alone: other Bonjour types (`_vbroad._tcp`, `_vultiblood._tcp`) and ports (47853, 47833).
