@@ -48,7 +48,7 @@ test "two threads take every job, answer each once and end when there are no mor
     }
 }
 
-fn rang(b: ui_shell.bell.Bell) -> bool needs { std.os.Libc } {
+pub fn rang(b: ui_shell.bell.Bell) -> bool needs { std.os.Libc } {
     let p = std.os.poll_batch(b.fd(), std.os.POLLIN)
     (std.os.Libc.poll(mut p, std.ffi.CNfds.from_u64(1), 0) ?? 0) > 0
 }
@@ -233,6 +233,20 @@ fn asked_of(table: std.sync.Shared<std.sync.Mutex<app.host.Table>>) -> str {
 }
 
 fn locks(mut s: app.App, idle: u64) -> bool { s.todo = []; s.check_idle(idle); let yes = s.todo.len() == 1 && s.todo[0] is .Lock; s.todo = []; yes }
+
+test "a window with a bell does not look for what rings: the helpers' door; without one it does" {
+    let s = app.App.new(app.words.Words.english())
+    let idle = !s.polls()
+    s.system.front = 1
+    assert idle && s.polls() && s.waits()
+    s.belled = true
+    assert !s.polls()
+    // What rang is looked at once.
+    let c = ui.Cmds.new<app.Msg>()
+    app.on(mut s, .Rang, mut c)
+    assert s.rang
+    s.system.front = 0
+}
 
 test "the idle lock: after 15 minutes, 25 while somebody is asked, and not in the middle of a run or of a grant's time" {
     assert !app.autolock.due(900000, false, false) && app.autolock.due(900001, false, false)

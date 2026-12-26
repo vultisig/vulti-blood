@@ -73,6 +73,7 @@ fn Line.hear(mut l: Line, d: std.sync.Shared<std.sync.Mutex<Table>>) -> State ne
     l.input = std.bytes.Bytes.with_capacity(4)
     let (from, browser, name) = (l.from, l.caller.browser(), l.caller.name())
     l.ask = lay_for(d, from, browser, name, move message)
+    ui_shell.bell.ring(d.with_mutex { mut t => t.bell })
     .Open
 }
 

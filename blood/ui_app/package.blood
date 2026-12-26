@@ -14,5 +14,5 @@ Package {
         Dep { name: "libtailcat", caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
         Dep { name: "bonjour", caps: [.Net, .Clock, .Random, .Stdio, .Env], allow_ffi: true }
     ]
-    ffi: Ffi { symbols: ["vc_*", "getentropy", "clock_gettime_nsec_np", "sin", "cos", "pow", "exp", "expf", "cosf", "logf", "powf", "hypotf"] }
+    ffi: Ffi { symbols: ["vc_*", "getentropy", "clock_gettime_nsec_np", "vulti_app_doors", "sin", "cos", "pow", "exp", "expf", "cosf", "logf", "powf", "hypotf"] }
 }

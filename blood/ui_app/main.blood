@@ -86,7 +86,7 @@ fn App.ticks(s: App) -> bool {
 }
 
 /// The window on this thread, and the jobs on others until it closes.
-fn beside(folder: str) -> u8 needs { std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn beside(folder: str) -> u8 needs { std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let jobs = std.sync.Channel.new<(u64, Job)>(0)
     let answers = std.sync.Channel.new<(u64, Answer)>(0)
     let code: u8 = 0
@@ -135,7 +135,7 @@ fn menus(s: App, mut sh: ui.app.Shell<Win, Msg>) {
 }
 
 /// The main window and the menus. STAND-IN: images still come from `Panels` too.
-fn window(bell: Option<ui_shell.bell.Bell>) -> u8 needs { app.notices.Notices, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<std.sync.Mutex<app.doors.Table>>>, support: str) -> u8 needs { app.notices.Notices, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let r = ui.app.Runner.open<Win, Msg>()
     defer r.close()
     let s = App.new(words())
@@ -143,6 +143,13 @@ fn window(bell: Option<ui_shell.bell.Bell>) -> u8 needs { app.notices.Notices, s
     if std.sys.Env.var("VULTI_DARK").is_some() { s.dark = true }
     // It ends by Quit, or when the window closes and the SSH agent is off (`Msg.MainClosed`).
     r.set_quit_policy(.Explicit)
+    s.belled = bell.is_some()
+    if front is .Some(d) {
+        app.doors.rings(d, bell)
+        // Without room for it no helper is heard; the app goes on, as the Swift's when a socket cannot be opened.
+        let _ = app.system.open_front(mut s, d)
+        app.system.ssh_at(mut s, "$support/ssh-agent.sock")
+    }
     s.load()
     while r.next(mut s, { s, mut sh =>
         if s.window {
@@ -180,7 +187,7 @@ fn window(bell: Option<ui_shell.bell.Bell>) -> u8 needs { app.notices.Notices, s
             // Where the system cannot say, from the last message a person's doing sent.
             s.check_idle(ui.idle_ms() ?? (s.now - std.num.min(s.touched_at, s.now)) * 1000)
         }
-        if !s.todo.is_empty() { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
+        if !s.todo.is_empty() || std.mem.replace(mut s.rang, false) { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
         else if s.waits() { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
         else if s.ticks() && app.device.Now.seconds() != s.now { let _ = r.send(mut s, .Main, .Now { at: app.device.Now.seconds() }, on) }
         let _ = r.with_window(.Main) { mut w => app.items.window(mut s, mut w); app.sharing.window(mut s, mut w); app.system.window(mut s, mut w) }
@@ -191,6 +198,7 @@ fn window(bell: Option<ui_shell.bell.Bell>) -> u8 needs { app.notices.Notices, s
     if s.open.there() { s.todo = [.Lock]; work(mut s) }
     app.system.end_agents(mut s)
     app.system.end_ssh(mut s)
+    app.system.close_front(mut s)
     s.end_app()
     0
 }

@@ -19,12 +19,17 @@ pub struct Table {
     done: Vec<(u64, std.bytes.Bytes)>
     closed: bool
     waker: Option<std.sys.Waker>
+    /// Rung for each ask that lies here, so that the window need not look.
+    bell: Option<ui_shell.bell.Bell> = .None
     /// Where the SSH agent's socket is to be; "": the agent is off.
     ssh: str = ""
 }
 
 /// What the sockets' thread and the app share (`d` below). Everything in it is wiped as it goes. `end` it after `run`.
 pub fn desk() -> std.sync.Shared<std.sync.Mutex<Table>> { std.sync.Shared.new_mutex<Table>(Table { next: 1, asks: [], done: [], closed: false, waker: .None }) }
+
+/// Before `run`.
+pub fn rings(d: std.sync.Shared<std.sync.Mutex<Table>>, bell: Option<ui_shell.bell.Bell>) { d.with_mutex { mut t => t.bell = bell } }
 
 fn blank() -> std.bytes.Bytes { std.bytes.Bytes.new() }
 

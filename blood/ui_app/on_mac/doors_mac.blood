@@ -1,0 +1,36 @@
+// The thread of the helpers' sockets on a Mac. It is one of macOS's own, with its services made here: who is on a socket is
+// asked of macOS's code check, which may not run on a task of Blood's. Compiled, not run: it needs a Mac.
+namespace app.doors_mac
+
+@target(os: "macos")
+pub shareable extern service Entry { @c_symbol("vulti_app_doors") priv fn doors_fn() -> std.ffi.CFn<fn(u64) -> ()> }
+
+/// `table`: a share of the table, in a box of its own; the thread lets go of both.
+struct Post { table: u64, places: Vec<app.doors.Place>, ended: ui_shell.wait.Semaphore }
+
+/// Opens the doors and serves them until `app.doors.stop(d)`; what is signalled when that is done. None: there is no
+/// room for it, and no helper is heard.
+pub fn serve(d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, move places: Vec<app.doors.Place>) -> Option<ui_shell.wait.Semaphore> needs { Entry, ui_shell.wait.Dispatch } {
+    let .Some(ended) = ui_shell.wait.Semaphore.new() else { return .None }
+    let table = match move std.hot.try_box_new_shared<std.sync.Shared<std.sync.Mutex<app.doors.Table>>>(move d.share()) {
+        .Ok(h) => h
+        .Err(back) => { std.sync.Shared.release_mutex_with<app.doors.Table>(move back) { move t => app.doors.drop_table(move t) }; return .None }
+    }
+    ui_shell.wait.beside(std.hot.box_new_shared<Post>(Post { table, places: move places, ended }), Entry.doors_fn())
+    .Some(ended)
+}
+
+@target(os: "macos")
+@c_fn("vulti_app_doors")
+pub fn run(word: u64) {
+    provide { std.Unsafe } { provide {
+        objc.Runtime, objc.ClassRuntime, objc.DarwinAutoreleasePool, std.sys.Host, std.os.Libc, ui_shell.cf.Sys, ui_shell.wait.Dispatch
+        ui_shell.peer.Sys, ui_shell.peer.Files, ui_shell.account_door.Sys, ui_shell.asker.Sys
+        ui_shell.peer.Code.Live, ui_shell.account_door.Account.Live, ui_shell.asker.Processes.Live
+    } {
+        let .Some(p) = std.hot.try_box_into_inner<Post>(word) else { return }
+        let _ = std.hot.with_box<std.sync.Shared<std.sync.Mutex<app.doors.Table>>, bool>(p.table) { d => app.doors.run(d, p.places) }
+        let _ = mac.held.end<std.sync.Shared<std.sync.Mutex<app.doors.Table>>>(p.table) { move d => std.sync.Shared.release_mutex_with<app.doors.Table>(move d) { move t => app.doors.drop_table(move t) } }
+        p.ended.signal()
+    } }
+}

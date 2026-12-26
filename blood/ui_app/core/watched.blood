@@ -2,4 +2,4 @@
 // anything. A Mac's workspace has on_mac/watched.blood in its place (workspace.sh): Blood would have Linux link its calls.
 namespace app
 
-fn watched(bell: Option<ui_shell.bell.Bell>, _folder: str) -> u8 needs { std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } { provide { app.notices.Silent } { window(bell) } }
+fn watched(bell: Option<ui_shell.bell.Bell>, _folder: str) -> u8 needs { std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } { provide { app.notices.Silent } { window(bell, .None, "") } }
