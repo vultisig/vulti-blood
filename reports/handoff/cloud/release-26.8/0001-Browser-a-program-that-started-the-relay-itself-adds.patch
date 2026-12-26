@@ -1,0 +1,152 @@
+From 12da67c558fff2acc4058b25f83cb2c908405cf1 Mon Sep 17 00:00:00 2001
+From: vulti-admin <32980929+vulti-admin@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 17:54:31 +0000
+Subject: [PATCH 1/2] Browser: a program that started the relay itself adds no
+ site to a login
+
+`used` with `on` adds the page's site to the login's alternate sites, with
+no user check, and an agent's fill trusts those. Any program can start the
+relay and say so: the login's password was then filled on a site the user
+was never asked about. `on` is taken only from a relay a browser started,
+as an agent's fill is.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01AD8CRihVSNZNGwGdaxoPP3
+---
+ apple/Harness/CoupleTest.swift                |  2 +-
+ apple/Shared/Core/BrowserBridge.swift         |  3 ++-
+ .../com/vulti/desktop/core/BrowserBridge.kt   |  6 +++--
+ .../vulti/desktop/core/AgentRotationTest.kt   | 24 ++++++++++++++++++-
+ .../vulti/desktop/core/BrowserBridgeTest.kt   |  9 ++++---
+ docs/SPEC.md                                  |  2 +-
+ 6 files changed, 37 insertions(+), 9 deletions(-)
+
+diff --git a/apple/Harness/CoupleTest.swift b/apple/Harness/CoupleTest.swift
+index a30a283..6c985c6 100644
+--- a/apple/Harness/CoupleTest.swift
++++ b/apple/Harness/CoupleTest.swift
+@@ -201,7 +201,7 @@ enum CoupleTest {
+         print("-- couple: the browser's Get with the vault open")
+         let browser = await Desk(homes: xHomes, key: x1.key)
+         let actions = BrowserModelActions(model: browser)
+-        @Sendable func ask(_ req: JSON) async -> JSON { await BrowserRequests.handle(req, actions) }
++        @Sendable func ask(_ req: JSON) async -> JSON { await BrowserRequests.handle(req, actions, fromBrowser: true) }
+         func rows(_ r: JSON) -> [JSON] { r["credentials"] as? [JSON] ?? [] }
+         await browser.force(xHomes.home(1)!)
+         let ub = try await unlock(host: y1, guest: x1, vault: "beta")
+diff --git a/apple/Shared/Core/BrowserBridge.swift b/apple/Shared/Core/BrowserBridge.swift
+index c14e1cc..80ac8f8 100644
+--- a/apple/Shared/Core/BrowserBridge.swift
++++ b/apple/Shared/Core/BrowserBridge.swift
+@@ -458,7 +458,8 @@ enum BrowserRequests {
+         case "used":
+             guard let host = req["host"] as? String, !host.isEmpty else { return fail("missing host") }
+             // "codeId": the code was asked of the vault's other devices; code-ask-status tells when it comes.
+-            let on = (req["on"] as? String).flatMap { $0.isEmpty ? nil : $0 }
++            // The site joins the login's, with nothing asked: only from a helper a browser started.
++            let on = (req["on"] as? String).flatMap { $0.isEmpty || !fromBrowser ? nil : $0 }
+             let r = await actions.used(host: host, username: req["username"] as? String ?? "", on: on, mark: mark)
+             if r.gone { return fail(ActiveVault.gone.message) }
+             var out: JSON = ["ok": true]
+diff --git a/desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt b/desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt
+index 5ce2f36..7ca56c4 100644
+--- a/desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt
++++ b/desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt
+@@ -219,7 +219,9 @@ object BrowserRequests {
+      * [fromBrowser]: the relay that sent this was started by a browser
+      * ([PeerCheck.fromBrowser]). Only then is an agent's fill answered: it
+      * returns passwords with no user check, so a program that merely runs
+-     * the relay gets "no fill" and the change stays armed.
++     * the relay gets "no fill" and the change stays armed. Nor does such a
++     * program say on which other site a login was used: that site joins the
++     * login's, with nothing asked.
+      */
+     fun handle(req: JsonObject, front: BrowserActions, fromBrowser: Boolean = false): JsonObject {
+         fun fail(s: String): JsonObject = mapOf("ok" to false, "error" to s)
+@@ -341,7 +343,7 @@ object BrowserRequests {
+             }
+             "used" -> {
+                 val host = (req["host"] as? String)?.takeIf { it.isNotEmpty() } ?: return fail("missing host")
+-                val on = (req["on"] as? String)?.takeIf { it.isNotEmpty() }
++                val on = (req["on"] as? String)?.takeIf { it.isNotEmpty() && fromBrowser }
+                 // "added": the page's site is now one of the login's alternate sites (at the next unlock, when locked).
+                 val username = req["username"] as? String ?: ""
+                 val added = actions.used(host, username, on)
+diff --git a/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt b/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
+index 0268dbb..623a5fd 100644
+--- a/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
++++ b/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
+@@ -111,7 +111,7 @@ class AgentRotationTest : LoopbackHarness() {
+         // The login's alternate site (the user's: a Get used there) is its site too.
+         tool(d, "vulti_arm_fill", mapOf("rotation_id" to rot["rotation_id"], "form" to "change"))
+         assertNull(BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "account.shop-id.example"), d.model.browserActions, fromBrowser = true)["fill"], "not an alternate site yet")
+-        assertEquals(true, BrowserRequests.handle(mapOf("type" to "used", "host" to "shop.example", "username" to "me", "on" to "account.shop-id.example"), d.model.browserActions)["added"])
++        assertEquals(true, BrowserRequests.handle(mapOf("type" to "used", "host" to "shop.example", "username" to "me", "on" to "account.shop-id.example"), d.model.browserActions, fromBrowser = true)["added"])
+         assertNull(BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "shop-id.example.evil.com"), d.model.browserActions, fromBrowser = true)["fill"], "a lookalike gets nothing")
+         // The status names the sites that asked while armed and are not the login's.
+         assertEquals(listOf("account.shop-id.example", "shop-id.example.evil.com"), tool(d, "vulti_rotation_status", mapOf("rotation_id" to rot["rotation_id"]))["other_sites_asked"])
+@@ -461,4 +461,26 @@ class AgentRotationTest : LoopbackHarness() {
+         assertNull(d.await("the banner is gone") { it.agentGrant == null }.agentGrant)
+         lockBoth(d, a)
+     }
++
++    /** A program that starts the relay itself says a login was used on its site: that adds none, and nothing is filled there. */
++    @Test fun aProgramAddsNoSiteToALogin() {
++        for (locked in listOf(false, true)) {
++            val (d, a, _) = newVault()
++            d.add("shop.example", "me", "password1")
++            val used = mapOf("type" to "used", "host" to "shop.example", "username" to "me", "on" to "evil.example")
++            if (locked) d.lock()
++            assertEquals(mapOf<String, Any?>("ok" to true), BrowserRequests.handle(used, d.model.browserActions, fromBrowser = false))
++            if (locked) {
++                // One a browser's relay says is there after the unlock: what was noted has been looked at.
++                assertEquals(true, BrowserRequests.handle(used + ("on" to "page.example"), d.model.browserActions, fromBrowser = true)["added"])
++                unlockHosted(d, a)
++                d.await("the browser's site") { s -> s.entries.any { "page.example" in it.altHosts } }
++            }
++            requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
++            tool(d, "vulti_check_signin", mapOf("login_id" to login(d.state.entries, "shop.example")!!.id))
++            assertNull(BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "evil.example"), d.model.browserActions, fromBrowser = true)["fill"],
++                "locked $locked: filled where the user was asked nothing")
++            assertFalse("evil.example" in d.model.unlockedVault!!.contents.entries.first { it.host == "shop.example" }.altHosts)
++        }
++    }
+ }
+diff --git a/desktop/src/test/kotlin/com/vulti/desktop/core/BrowserBridgeTest.kt b/desktop/src/test/kotlin/com/vulti/desktop/core/BrowserBridgeTest.kt
+index 5e52f32..a141c2f 100644
+--- a/desktop/src/test/kotlin/com/vulti/desktop/core/BrowserBridgeTest.kt
++++ b/desktop/src/test/kotlin/com/vulti/desktop/core/BrowserBridgeTest.kt
+@@ -206,11 +206,14 @@ class BrowserBridgeTest : LoopbackHarness() {
+     @Test fun usedOnAnotherSite() {
+         val f = Fake()
+         assertEquals(mapOf("ok" to true, "added" to true),
+-            BrowserRequests.handle(mapOf("type" to "used", "host" to "bank.com", "username" to "me", "on" to "other.example"), f))
++            BrowserRequests.handle(mapOf("type" to "used", "host" to "bank.com", "username" to "me", "on" to "other.example"), f, fromBrowser = true))
+         assertEquals(mapOf("ok" to true),
+-            BrowserRequests.handle(mapOf("type" to "used", "host" to "bank.com", "username" to "me", "on" to "refused.example"), f))
+-        assertEquals(mapOf("ok" to true), BrowserRequests.handle(mapOf("type" to "used", "host" to "bank.com", "username" to "me", "on" to ""), f))
++            BrowserRequests.handle(mapOf("type" to "used", "host" to "bank.com", "username" to "me", "on" to "refused.example"), f, fromBrowser = true))
++        assertEquals(mapOf("ok" to true), BrowserRequests.handle(mapOf("type" to "used", "host" to "bank.com", "username" to "me", "on" to ""), f, fromBrowser = true))
+         assertEquals(listOf("other.example", "refused.example"), f.usedOn)
++        // A program that started the relay itself adds none.
++        assertEquals(mapOf("ok" to true), BrowserRequests.handle(mapOf("type" to "used", "host" to "bank.com", "username" to "me", "on" to "evil.example"), f))
++        assertEquals(2, f.usedOn.size)
+         // A login got on one of its alternate sites carries the site it is saved for.
+         assertEquals("live.com", BrowserRequests.credential(Credential("aj", "pw", home = "live.com"))["site"])
+         assertEquals(null, BrowserRequests.credential(Credential("aj", "pw"))["site"])
+diff --git a/docs/SPEC.md b/docs/SPEC.md
+index cbbc7f7..c2cb548 100644
+--- a/docs/SPEC.md
++++ b/docs/SPEC.md
+@@ -4122,7 +4122,7 @@ Sources: `apple/Shared/Core/BrowserBridge.swift`, `apple/Mac/BrowserService.swif
+ | `{"type":"edit","host":H,"username":U,"new_username":N,"password":P}` | The login on H named U gets username N and password P, its notes and code kept, after one user check ("Save H"); no form. Unlocked: the vault's login changes. Locked: a locked Edit (the quick store has it at once; the vault at the next unlock). `{"ok":true,"locked":Bool}`, or an error ("Cancelled", or the login is gone). Optional `"new_host":S` (the popup's Site field was changed): unlocked, the login moves to site S and the answer carries `"site":S`; locked, "Unlock Vulti to change a login's site." and nothing changes; S not a site, "Not a site". An older app ignores it and answers without `site`, which the extension reports. Not on the dev host |
+ | `{"type":"add-code","host":H,"username":U,"images":[PNG...],"text":T}` | Save 2FA code (Mac app and desktop app). Saved in the open vault, the answer carries the new code as a Get's `totp` does (`{"code","remaining","next"?,"period"?}`), which the popup shows and the extension puts in the page's code box when its setup asks for one (never sent); a locked save carries none. `text`, when set, is what the user typed: an `otpauth://` link or a setup key (spaces and dashes dropped, base32, named after H's site). Otherwise `images` are base64 PNGs the extension cut from the visible tab, likeliest QR first (at most 8, read in order); the first QR holding an `otpauth://` link is used. The code goes on H's login named U (empty: H's only login) after one user check ("Save H"), like `edit`; the login's "Code on one device" stays as it was. Unlocked: the vault's login changes, the app comes forward on its page, and it sends its piece of the new code as `code_piece` (6.23), so the vault's other devices show "site · username · 2FA". Locked: a locked Edit, and no code here until the next unlock (its pieces need the vault). `{"ok":true,"locked":Bool,"username":U}`; several logins and no U: `{"ok":false,"error":"pick","usernames":[...]}`; no QR or key: `{"ok":false,"error":"no-code"}`. The secret never comes back to the browser. Not on the dev host |
+ | `{"type":"generate","style":{"words":N,"digits":B,"special":B,"max":N}}` (`style` and each member optional) | `{"ok":true,"password":P,"style":{"words":N,"digits":B,"special":B}}`: a new password from the forms' Generate, with its kept options. `words`, `digits` and `special`, when given, become the kept options; `max` (8 to 64) is the longest this one password may be: the same style when one fits, else fewer words, else that many random characters. An app from before the options ignores `style` and sends none back, and the popup then shows no options. No user check: nothing of the vault goes out. Not on the dev host |
+-| `{"type":"used","host":H,"username":U}` | `{"ok":true}`. A login the extension got and filled, noted for Recent as a Copy from a locked Get is (APP-UI.md "Locked home"). The Mac app also sends that login's held code piece (`query`) to the vault's other devices. Not on the dev host |
++| `{"type":"used","host":H,"username":U}` | `{"ok":true}`. A login the extension got and filled, noted for Recent as a Copy from a locked Get is (APP-UI.md "Locked home"). Optionally `"on":P`, the page's host when the login is saved for another site: P joins its alternate sites; taken only from a relay a browser started, as nothing asks the user. The Mac app also sends that login's held code piece (`query`) to the vault's other devices. Not on the dev host |
+ | `{"type":"cards","host":H}` | Fill card (6.24; Mac app and desktop app): unlocked only, after one user check ("Fill a card on H"), `{"ok":true,"cards":[{title,holder,number,expiry,cvv}...]}`, the open vault's live card items with a number (digits only), never the PIN; none: `[]`. Locked: `{"ok":false,"error":"locked"}`: no device holds a whole card then. The extension offers **Fill card** when the page has a card number field (autocomplete `cc-number`, or an unmistakable name), fills number, expiry (whole, or month and year), CVV and cardholder in the tab's own host, page and frames (and, on `apple.com`, frames on its other hosts, 6.22), and in the card frames of a short list of known payment providers that the site's own pages show (Stripe, Braintree, Adyen, Checkout.com, Square, PayPal: the list is in the extension, by the host each serves its card boxes from; a frame must be on show and large enough to hold a box, and the button reads "Fill card (Stripe)" when the number box is the provider's); never any other host's frame, and keeps the cards in the open popup only. Not on the dev host |
+ | `{"type":"code-ask","host":H,"username":U}` | A member's shared login whose code the owner keeps (`"ownerCode":true` in `query`'s credential, 6.30): the app asks the owner's devices, `{"ok":true,"id":I}`; `{"ok":false,"error"}` when it is not such a login |
+ | `{"type":"code-ask-status","id":I}` | `{"ok":true,"state":"asking"\|"given"\|"declined"\|"ended","code"?,"remaining"?}`: `code` and its whole seconds left once given, while it lasts; `ended` when no answer came in 2 minutes or the code ran out. Never starts the app |
+-- 
+2.43.0
+

@@ -1,0 +1,211 @@
+From effd2d4521ecb153d80d9fa75291f3aa327805f3 Mon Sep 17 00:00:00 2001
+From: vulti-admin <32980929+vulti-admin@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 17:54:32 +0000
+Subject: [PATCH 2/2] Agents: no tool moves a login to another site
+
+`vulti_set_site` moved a login to any address with nothing asked, and its
+password is filled where the login is. An agent reads web pages, and one can
+say that the site has moved. It is refused now, with words that send the
+user to Edit; on the login's own site it sets the address as before.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01AD8CRihVSNZNGwGdaxoPP3
+---
+ apple/Harness/AgentTest.swift                 | 17 ++++++----
+ apple/Shared/Core/AgentMCP.swift              |  2 +-
+ apple/Shared/Core/AgentRotation.swift         | 12 +++++--
+ .../com/vulti/desktop/core/AgentMcpLocal.kt   |  2 +-
+ .../com/vulti/desktop/core/AgentRotations.kt  |  9 ++++--
+ .../vulti/desktop/core/AgentRotationTest.kt   | 31 ++++++++++++++++---
+ docs/SPEC.md                                  |  7 +++--
+ 7 files changed, 58 insertions(+), 22 deletions(-)
+
+diff --git a/apple/Harness/AgentTest.swift b/apple/Harness/AgentTest.swift
+index a66ef79..6c30cdd 100644
+--- a/apple/Harness/AgentTest.swift
++++ b/apple/Harness/AgentTest.swift
+@@ -287,20 +287,25 @@ enum AgentTest {
+         check(c2.entries.first { $0.id == addedNote["entry_id"] as? String }?.item?.kind == "note", "add_secret: a secure note")
+         check(await failure { _ = try await agent.addSecret(type: "API key", title: " ", text: "x") } == "It needs a title.", "add_secret: needs a title")
+ 
+-        // A site that moved, a username fixed: old and new back, nothing secret.
++        // The sign-in address on its own site, a username fixed: old and new back, nothing secret.
+         check(await failure { _ = try await agent.setSite(loginId: fine.id, url: "x.com") } == "That login is not one the user allowed.",
+               "set_site: only a login the user allowed")
+         check(await failure { _ = try await agent.setSite(loginId: weak.id, url: "not a site") }?.hasPrefix("url is not a site") == true,
+               "set_site: a site")
++        for url in ["evil.example", "https://weak.example.evil.example/login", "https://weak.example@evil.example/", "localhost", "192.168.0.7"] {
++            let refused = await failure { _ = try await agent.setSite(loginId: weak.id, url: url) }
++            let host = await session.contents.entries.first { $0.id == weak.id }?.host
++            check(refused?.contains("does not move a login to another site") == true && host == "weak.example", "set_site: not to \(url)")
++        }
+         let pwBefore = await session.contents.entries.first { $0.id == weak.id }?.password
+-        let moved1 = try await agent.setSite(loginId: weak.id, url: "https://login.weak-new.example/signin?x=1")
++        let moved1 = try await agent.setSite(loginId: weak.id, url: "https://login.weak.example/signin?x=1")
+         var c3 = await session.contents
+         let m = c3.entries.first { $0.id == weak.id }
+-        check(moved1["old"] as? String == "https://weak.example/" && moved1["new"] as? String == "https://login.weak-new.example/signin"
+-              && m?.host == "login.weak-new.example" && m?.loginUrl == "https://login.weak-new.example/signin" && m?.password == pwBefore,
++        check(moved1["old"] as? String == "https://weak.example/" && moved1["new"] as? String == "https://login.weak.example/signin"
++              && m?.host == "login.weak.example" && m?.loginUrl == "https://login.weak.example/signin" && m?.password == pwBefore,
+               "set_site: the new host and login page, old and new as full addresses; the password stays")
+-        let forum = try await agent.setSite(loginId: weak.id, url: "https://forum.weak-new.example/index.php?action=login&sid=9f8e7d6c5b")
+-        check(forum["new"] as? String == "https://forum.weak-new.example/index.php?action=login",
++        let forum = try await agent.setSite(loginId: weak.id, url: "https://forum.weak.example/index.php?action=login&sid=9f8e7d6c5b")
++        check(forum["new"] as? String == "https://forum.weak.example/index.php?action=login",
+               "set_site: a query that names the page stays, a session id does not")
+         let named = try await agent.setUsername(loginId: weak.id, username: " me@hotmail.com ")
+         c3 = await session.contents
+diff --git a/apple/Shared/Core/AgentMCP.swift b/apple/Shared/Core/AgentMCP.swift
+index a3c11bc..870fa99 100644
+--- a/apple/Shared/Core/AgentMCP.swift
++++ b/apple/Shared/Core/AgentMCP.swift
+@@ -99,7 +99,7 @@ enum AgentMCP {
+               "label": ["type": "string"]],
+              required: ["login_id", "label"]),
+         tool("vulti_set_site",
+-             "Moves a login the user allowed to the site it uses now, when the old one moved or closed (blockchain.info to login.blockchain.com, angel.co to wellfound.com). url: the new sign-in address or just its domain; a path (and a query that names the page, ?action=login) is kept as the login page. AutoFill, Get and the extension follow it. Returns the old and new address, each as a full URL.",
++             "Sets the sign-in address of a login the user allowed, on the site it is on (example.com to login.example.com). url: the address or just its domain; a path (and a query that names the page, ?action=login) is kept as the login page. AutoFill, Get and the extension follow it. Refused for another site: when the old one moved or closed, tell the user, who can change it in Vulti. Returns the old and new address, each as a full URL.",
+              ["login_id": ["type": "string"], "url": ["type": "string"]],
+              required: ["login_id", "url"]),
+         tool("vulti_set_username",
+diff --git a/apple/Shared/Core/AgentRotation.swift b/apple/Shared/Core/AgentRotation.swift
+index b6d0fc2..ef22cfe 100644
+--- a/apple/Shared/Core/AgentRotation.swift
++++ b/apple/Shared/Core/AgentRotation.swift
+@@ -648,9 +648,9 @@ actor AgentRotations {
+         return ["entry_id": made.id, "title": entryTitle, "type": type, "login_id": loginId, "retired": true]
+     }
+ 
+-    /// An allowed login's site, for a site that moved (SPEC.md 6.22): the
+-    /// address as the Edit form takes it, its host the new site and a page
+-    /// with a path its login page. Returns the old and new site.
++    /// An allowed login's address on its own site (SPEC.md 6.22), as the Edit
++    /// form takes it: its host, and a page with a path its login page. To
++    /// another site only the user moves it. Returns the old and new one.
+     func setSite(loginId: String, url: String) async throws -> JSON {
+         let (s, e0) = try await allowedLogin(loginId)
+         var e = e0
+@@ -658,6 +658,12 @@ actor AgentRotations {
+         guard !host.isEmpty, !host.contains(" "), host.contains(".") || host == "localhost" else {
+             throw AgentFailure("url is not a site: give an address like https://login.example.com/ or example.com.")
+         }
++        // The password is filled where the login is, and nothing asks the user
++        // here: a page can have the agent say it moved.
++        let site = try? normalizeHost(host: host)
++        guard host == e.host || (site != nil && site == (try? normalizeHost(host: e.host))) else {
++            throw AgentFailure("Vulti does not move a login to another site for an agent: its password is filled where it is, and a page can ask you to move it. Nothing is changed. Tell the user the new address: they can change it themselves, in the login's Edit. On the site it is on (\(e.host)) this sets the login page.")
++        }
+         let old = e.loginUrl ?? "https://\(e.host)/"
+         e.host = host
+         e.loginUrl = normalizeLoginUrl(address: url, site: host)
+diff --git a/desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt b/desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt
+index 076c498..f8dbaf8 100644
+--- a/desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt
++++ b/desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt
+@@ -90,7 +90,7 @@ object AgentMcpLocal {
+             "Labels a login the user allowed, so the user can sort their logins by it: finance (banks, cards, payments, crypto, tax), work, home (utilities, internet, insurance, rent, home services), health (doctors, pharmacy, fitness), shopping, social (social networks, messaging, forums), entertainment (streaming, games, music), travel (airlines, hotels, transport, maps), government (tax office, benefits, licences), education (school, courses, learning) or other (fits none). A label the user made themselves, as vulti_list_logins shows it, may be used too (24 characters at most). Changes nothing else. An empty label clears it.",
+             mapOf("login_id" to str, "label" to str), listOf("login_id", "label")),
+         tool("vulti_set_site",
+-            "Moves a login the user allowed to the site it uses now, when the old one moved or closed (blockchain.info to login.blockchain.com, angel.co to wellfound.com). url: the new sign-in address or just its domain; a path (and a query that names the page, ?action=login) is kept as the login page. AutoFill, Get and the extension follow it. Returns the old and new address, each as a full URL.",
++            "Sets the sign-in address of a login the user allowed, on the site it is on (example.com to login.example.com). url: the address or just its domain; a path (and a query that names the page, ?action=login) is kept as the login page. AutoFill, Get and the extension follow it. Refused for another site: when the old one moved or closed, tell the user, who can change it in Vulti. Returns the old and new address, each as a full URL.",
+             mapOf("login_id" to str, "url" to str), listOf("login_id", "url")),
+         tool("vulti_set_username",
+             "Fixes the username of a login the user allowed: one cut short, mistyped, or a form's placeholder saved by mistake (\"Login ID\", \"False\"). Only when you know the right one, from the site's own page or the user. Returns the old and new username.",
+diff --git a/desktop/src/main/kotlin/com/vulti/desktop/core/AgentRotations.kt b/desktop/src/main/kotlin/com/vulti/desktop/core/AgentRotations.kt
+index b1fd7cb..15f19e8 100644
+--- a/desktop/src/main/kotlin/com/vulti/desktop/core/AgentRotations.kt
++++ b/desktop/src/main/kotlin/com/vulti/desktop/core/AgentRotations.kt
+@@ -330,15 +330,18 @@ class AgentRotations(
+ 
+ 
+     /**
+-     * An allowed login's site, for a site that moved (SPEC.md 6.22): the
+-     * address as the Edit form takes it, its host the new site and a page
+-     * with a path its login page. Returns the old and new site.
++     * An allowed login's address on its own site (SPEC.md 6.22), as the
++     * Edit form takes it: its host, and a page with a path its login page.
++     * To another site only the user moves it. Returns the old and new one.
+      */
+     fun setSite(loginId: String, url: String): JsonObject {
+         val (s, e) = editable(loginId)
+         val host = com.vulti.engine.siteToHost(url)?.let { com.vulti.engine.withoutWww(it) }
+             ?.takeIf { !it.contains(' ') && (it.contains('.') || it == "localhost") }
+             ?: throw AgentFailure("url is not a site: give an address like https://login.example.com/ or example.com.")
++        // The password is filled where the login is, and nothing asks the user here: a page can have the agent say it moved.
++        if (host != e.host && (normalize(host) == null || normalize(host) != normalize(e.host)))
++            throw AgentFailure("Vulti does not move a login to another site for an agent: its password is filled where it is, and a page can ask you to move it. Nothing is changed. Tell the user the new address: they can change it themselves, in the login's Edit. On the site it is on (${e.host}) this sets the login page.")
+         val page = try { uniffi.vulti_ffi.normalizeLoginUrl(url, host) } catch (x: Exception) { null }
+         val old = e.loginUrl ?: "https://${e.host}/"
+         if (host != e.host || page != e.loginUrl) {
+diff --git a/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt b/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
+index 623a5fd..4dcf69e 100644
+--- a/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
++++ b/desktop/src/test/kotlin/com/vulti/desktop/core/AgentRotationTest.kt
+@@ -236,14 +236,14 @@ class AgentRotationTest : LoopbackHarness() {
+         assertTrue(toolError(d, "vulti_move_secret", mapOf("login_id" to weak.id, "type" to "Password")).startsWith("type is one of"))
+         assertTrue("part is not in" in toolError(d, "vulti_move_secret", mapOf("login_id" to weak.id, "type" to "Private key", "part" to "not there")))
+ 
+-        // A site that moved and a username fixed: old and new back.
++        // The sign-in address on its own site, and a username fixed: old and new back.
+         assertTrue(toolError(d, "vulti_set_site", mapOf("login_id" to bank.id, "url" to "x.com")).startsWith("That login is not one"))
+         assertTrue(toolError(d, "vulti_set_site", mapOf("login_id" to weak.id, "url" to "not a site")).startsWith("url is not a site"))
+-        val site = tool(d, "vulti_set_site", mapOf("login_id" to weak.id, "url" to "https://login.weak-new.example/signin?x=1"))
++        val site = tool(d, "vulti_set_site", mapOf("login_id" to weak.id, "url" to "https://login.weak.example/signin?x=1"))
+         assertEquals("https://weak.example/", site["old"])
+-        assertEquals("https://login.weak-new.example/signin", site["new"])
+-        val m = d.await("moved") { st -> st.entries.any { it.id == weak.id && it.host == "login.weak-new.example" } }.entries.first { it.id == weak.id }
+-        assertEquals("https://login.weak-new.example/signin", m.loginUrl)
++        assertEquals("https://login.weak.example/signin", site["new"])
++        val m = d.await("moved") { st -> st.entries.any { it.id == weak.id && it.host == "login.weak.example" } }.entries.first { it.id == weak.id }
++        assertEquals("https://login.weak.example/signin", m.loginUrl)
+         assertEquals("password1", m.password)
+         val user = tool(d, "vulti_set_username", mapOf("login_id" to weak.id, "username" to " me@hotmail.com "))
+         assertEquals("me", user["old"]); assertEquals("me@hotmail.com", user["new"])
+@@ -483,4 +483,25 @@ class AgentRotationTest : LoopbackHarness() {
+             assertFalse("evil.example" in d.model.unlockedVault!!.contents.entries.first { it.host == "shop.example" }.altHosts)
+         }
+     }
++
++    /** A page has the agent say that the site moved: the login stays where it is, and its password is filled nowhere else. */
++    @Test fun aToolMovesNoLoginToAnotherSite() {
++        val (d, _, _) = newVault()
++        d.add("shop.example", "me", "password1")
++        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
++        val id = login(d.state.entries, "shop.example")!!.id
++        for (url in listOf("evil.example", "https://shop.example.evil.example/login", "https://shop.example@evil.example/", "localhost", "192.168.0.7", "example")) {
++            val r = mcp(d, "tools/call", mapOf("name" to "vulti_set_site", "arguments" to mapOf("login_id" to id, "url" to url)))
++            assertEquals(true, r["isError"], url)
++            assertEquals("shop.example", d.model.unlockedVault!!.contents.entries.single().host, url)
++        }
++        assertTrue("does not move a login to another site" in toolError(d, "vulti_set_site", mapOf("login_id" to id, "url" to "evil.example")))
++        tool(d, "vulti_check_signin", mapOf("login_id" to id))
++        fun page(host: String) = BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to host), d.model.browserActions, fromBrowser = true)["fill"]
++        assertNull(page("evil.example"), "filled where the user was asked nothing")
++        assertNotNull(page("shop.example"))
++        // On its own site it is as before.
++        assertEquals("https://login.shop.example/in", tool(d, "vulti_set_site", mapOf("login_id" to id, "url" to "https://login.shop.example/in"))["new"])
++        assertEquals("https://shop.example/", tool(d, "vulti_set_site", mapOf("login_id" to id, "url" to "shop.example"))["new"])
++    }
+ }
+diff --git a/docs/SPEC.md b/docs/SPEC.md
+index c2cb548..7ddb59f 100644
+--- a/docs/SPEC.md
++++ b/docs/SPEC.md
+@@ -2532,9 +2532,10 @@ agent can replace only what it has read. The instructions ask agents to
+ read the notes first, add a line, and replace only rarely, when the user
+ asks.
+ 
+-**Sites and usernames.** `vulti_set_site` {login_id, url} moves an
+-allowed login to the site it uses now (a site that moved or was renamed):
+-the url's host, without "www.", becomes its site, and with a path or a
++**Sites and usernames.** `vulti_set_site` {login_id, url} sets an
++allowed login's address on the site it is on (`normalize_host`, 6.7). To another
++site it does not move it: the password is filled where the login is, an agent
++reads web pages, and nothing here asks the user, who can move it in Edit. The url's host, without "www.", becomes its site, and with a path or a
+ page's own query its login page (`normalize_login_url`, 6.20; a bare domain
+ leaves none); the host leaves its alternate sites. Its old and new are
+ full addresses: the login page, else `https://<site>/`. `vulti_set_username` {login_id, username}
+-- 
+2.43.0
+
