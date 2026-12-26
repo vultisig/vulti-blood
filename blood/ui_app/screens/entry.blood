@@ -113,19 +113,24 @@ fn draw_site(s: App, mut v: ui.View<Msg>, name: str, c: app.look.Ink) {
 @inline
 fn sheet(mut v: ui.View<Msg>, w: f32, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
     let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
-    v.col("sheet", ui.Box { style: dim, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+    // As wide as it asks for or the window is; higher than the window, it scrolls.
+    v.stack("sheet", ui.Box { style: dim, w: .Fill, h: .Fill }) { mut v => scroll_middle(mut v, "in", 0.0, 16.0) { mut v =>
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(20.0) })
-        v.col("panel", ui.Box { style: st, w: .Fixed { pt: w }, gap: 14.0 }) { mut v =>
+        v.col("panel", ui.Box { style: st, max_w: w, gap: 14.0 }) { mut v =>
             v.describe_dialog()
             v.key(.Escape, ui.Mods {}, .Cancel)
             body(mut v)
         }
-    }
+    } }
 }
+
+/// What a form's fields may take of the window, so that its buttons are always in view: they
+/// scroll, the buttons do not. 32 round the panel, 40 in it, 14 between, 26 the buttons, and what went wrong.
+fn rows_high(s: App) -> f32 { std.num.max(s.h - 112.0 - (if s.error.is_empty() { 0.0 } else { s.error_high() + 14.0 }), 80.0) }
 
 fn sheet_buttons(s: App, mut v: ui.View<Msg>, go: str, face: app.look.Face, on: bool, c: app.look.Ink, move msg: Msg) {
     // What went wrong, where the person is: a save that was refused leaves the form as it is.
-    if !s.error.is_empty() { app.look.say(mut v, "error", s.error, app.look.CALLOUT, ui.FACE_MEDIUM, c.error) }
+    if !s.error.is_empty() { app.look.wrap(mut v, "error", s.error, app.look.CALLOUT, c.error) }
     v.row("buttons", ui.Box { gap: 12.0 }) { mut v =>
         say_button(s, mut v, "cancel", "Cancel", .Link, true, c, .Cancel)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
@@ -140,16 +145,16 @@ fn draw_sheet(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         .Sharing { sheet } => app.sharing.draw_sheet(s, mut v, sheet, c),
         .System { sheet } => app.system.draw_sheet(s, mut v, sheet, c),
         .Login { id } => sheet(mut v, 460.0, c) { mut v =>
-            v.col("rows", ui.Box { gap: 8.0 }) { mut v => login_rows(s, mut v, !id.is_empty(), c) }
+            v.scroll("rows", ui.Box { h: .Hug, max_h: rows_high(s), gap: 8.0 }) { mut v => login_rows(s, mut v, !id.is_empty(), c) }
             sheet_buttons(s, mut v, "Save", .Link, s.can_save(), c, .Save)
         },
         .Item { kind, .. } => sheet(mut v, 460.0, c) { mut v =>
-            v.col("rows", ui.Box { gap: 8.0 }) { mut v => item_rows(s, mut v, kind, c) }
+            v.scroll("rows", ui.Box { h: .Hug, max_h: rows_high(s), gap: 8.0 }) { mut v => item_rows(s, mut v, kind, c) }
             sheet_buttons(s, mut v, "Save", .Link, s.can_save(), c, .Save)
         },
         .SetupKey => sheet(mut v, 400.0, c) { mut v =>
             app.look.guide(mut v, s.t("Enter setup key"), "", c)
-            v.col("rows", ui.Box { gap: 8.0 }) { mut v =>
+            v.scroll("rows", ui.Box { h: .Hug, max_h: rows_high(s), gap: 8.0 }) { mut v =>
                 secret(s, mut v, KEY, s.t("Setup key"), "", 34.0, false, true, c)
                 if !s.code_error.is_empty() { app.look.say(mut v, "why", s.code_error, app.look.SMALL, ui.FACE_REGULAR, c.error) }
             }
@@ -162,7 +167,7 @@ fn draw_sheet(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         },
         .AskVault => sheet(mut v, 420.0, c) { mut v =>
             app.look.guide(mut v, s.t("Delete vault"), "", c)
-            v.col("rows", ui.Box { gap: 8.0 }) { mut v => plain(s, mut v, WORD, s.t("Type DELETE"), c) }
+            v.scroll("rows", ui.Box { h: .Hug, max_h: rows_high(s), gap: 8.0 }) { mut v => plain(s, mut v, WORD, s.t("Type DELETE"), c) }
             sheet_buttons(s, mut v, "Delete vault", .Danger, s.can_save(), c, .DeleteVault)
         },
     }

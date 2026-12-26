@@ -397,11 +397,65 @@ test "nothing to press or type into is cut off at the sides, at any size" {
             let w = at(screen.clone())
             w.s.has_main = true
             w.resize(size.0, size.1)
-            let out = w.outside()
-            if !out.is_empty() { wrong.push("${size.0} by ${size.1}, ${w.s.screen.kind()}: ${std.text.join(out, ", ")}") }
+            let out = app.layout.wrong(w)
+            if !out.is_empty() { wrong.push("${size.0} by ${size.1}, ${w.s.screen.kind()}: $out") }
         }
     }
     assert std.text.join(wrong, "\n") == ""
+}
+
+test "an open vault's pages and forms at every window and zoom: nothing over the edge, over another, or out of reach" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        with_vault(60) { mut w =>
+            let wrong: Vec<str> = []
+            let id = ""
+            for e in w.s.open.contents.entries { if e.username == "ada@mail.example" { id = e.id.clone() } }
+            let states: [(str, app.Msg); 13] = [
+                ("the list", .Tick), ("a login", .Open { id: id.clone() }), ("its form", .EditEntry), ("its setup key", .ToSetupKey), ("its end", .AskDelete)
+                ("a card", .Open { id: "00c0ffee" }), ("its form", .EditEntry), ("a new login", .Add), ("a new card", .AddItem { kind: "card" }), ("a new identity", .AddItem { kind: "identity" })
+                ("health", .Health), ("settings", .Settings), ("the vault's end", .AskVault)
+            ]
+            for state in states {
+                w.send(.Cancel)
+                if !(state.1 is .EditEntry) && !(state.1 is .ToSetupKey) && !(state.1 is .AskDelete) { w.s.path = [] }
+                if state.1 is .ToSetupKey { w.send(.EditEntry) }
+                w.send(state.1.clone())
+                w.s.todo = []
+                let out = app.layout.everywhere(mut w)
+                if !out.is_empty() { wrong.push("${state.0}: $out") }
+            }
+            assert std.text.join(wrong, "\n") == ""
+        }
+    }
+}
+
+fn part(w: app.walk.Walk, path: [str]) -> ui.Rect {
+    let id = ui.key("root")
+    for p in path { id = id.child(p) }
+    w.scene.rect_of(id) ?? ui.Rect { x: -1.0, y: -1.0, w: -1.0, h: -1.0 }
+}
+
+test "a screen's column, and a sheet, lie in the middle of the window; where they are higher, from its top" {
+    let p = at(.EmergencyForm)
+    let l = at(.Unlocked)
+    l.s.open.version = 1
+    for (x, y) in app.layout.windows() {
+        app.layout.size(mut p, x, y)
+        for k in ["badge", "guide", "fields", "buttons"] {
+            let r = part(p, ["page", "mid", k.clone()])
+            assert r.w > 0.0 && std.f32.abs(r.x + r.w / 2.0 - x / 2.0) < 0.6
+        }
+        let (a, b) = (part(p, ["page", "mid", "badge"]), part(p, ["page", "mid", "buttons"]))
+        assert a.y >= 23.9
+        if b.y + b.h < y - 24.6 { assert std.f32.abs(a.y - (y - b.y - b.h)) < 0.6 }
+        l.s.sheet = .AskVault
+        app.layout.size(mut l, x, y)
+        let r = part(l, ["sheet", "in", "mid", "panel"])
+        assert r.w > 0.0 && std.f32.abs(r.x + r.w / 2.0 - x / 2.0) < 0.6 && std.f32.abs(r.y + r.h / 2.0 - y / 2.0) < 0.6
+    }
 }
 
 /// A disk that is full: it reads, and writes nothing.

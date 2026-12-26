@@ -9,14 +9,14 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 # The toolkit's commit. Session A moves it; the std store must be built from the same one.
-PIN=8a542c6b6ead6a4fff5b17d0c06004b9a2edb19a
+PIN=12810856bff2859e2c7580a2b8893a5677541328
 : "${BLOOD_SRC:?a clone of vultisig/blood at vulti/ui-all}"
 : "${BLOOD_STD_STORE:?the store of its own std: blood build --std-store <folder>, in BLOOD_SRC}"
 to=${1:?the folder to make}; shift
 root=$(git -C "$here" rev-parse --show-toplevel)
 rev=$(git -C "$root" rev-parse "${VB_REV:-HEAD}")
 mkdir -p "$to"; to=$(cd "$to" && pwd)
-rm -rf "$to/pkg" "$to/app" "$to/ports" "$to/shell"
+rm -rf "$to/pkg" "$to/app" "$to/ports" "$to/shell" "$to/xchacha"
 mkdir -p "$to/ports" "$to/app/mac"
 git -C "$BLOOD_SRC" archive "${UI_REV:-$PIN}" pkg/abi pkg/ui pkg/verify pkg/image pkg/objc | tar -xf - -C "$to"
 # The same ports as mac/blood-ffi/build.sh.
@@ -25,7 +25,11 @@ modules="genpass totp usage health psl sites item idscan list_model password_imp
 files="blob/blob blob/cryp xchacha/xchacha vaults/vaults vaults/text vaults/tables vaults/cryp vaults/base32"
 git -C "$root" archive "$rev" $(for m in $modules; do echo "blood/$m"; done; for f in $files; do echo "blood/$f.blood"; done) | tar -xf - -C "$to/ports"
 find "$to/ports" \( -name '*_tests.blood' -o -name package.blood -o -name 'seam*.blood' -o -name '*_seam.blood' \) -exec rm {} +
+# A package of its own: the device link (libtailcat) needs the same file, and one program holds a namespace once.
+git -C "$root" archive --prefix=xchacha/ "$rev:blood/xchacha" | tar -xf - -C "$to"
 python3 "$root/mac/blood-ffi/gather.py" "$to/ports/blood" "$to/app"
+cmp -s "$to/app/xchacha/xchacha.blood" "$to/xchacha/xchacha.blood" || { echo "workspace: the core's xchacha is not blood/xchacha's" >&2; exit 1; }
+rm -r "$to/app/xchacha"
 cp "$root"/mac/blood-ffi/*.blood "$to/app/mac/"
 python3 "$here/direct.py" "$to/app/mac"
 (cd "$here" && find . -name '*.blood' | tar -cf - -T -) | tar -xf - -C "$to/app"
@@ -47,4 +51,4 @@ for h in agent ssh_agent; do
     (cd "$here/../helpers/$h" && ls *.blood | grep -v -e seam -e _tests -e '^package' | xargs tar -cf -) | tar -xf - -C "$to/app/$h"
 done
 for p in "$@"; do patch -s -d "$to/app" -p1 < "$p"; done
-echo 'Workspace { members: ["pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "shell/ui_shell", "app"] }' > "$to/workspace.blood"
+echo 'Workspace { members: ["pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "shell/ui_shell", "xchacha", "app"] }' > "$to/workspace.blood"

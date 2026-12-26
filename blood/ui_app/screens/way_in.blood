@@ -2,10 +2,20 @@
 // EmergencyViews.swift). Each is a column in the middle of the window.
 namespace app
 
+/// What is in the middle of the window, and scrolls where it is higher than that. A scroll area
+/// itself puts what it holds at its top left: the column in it, `mid`, is as high as the window at least.
+@inline
+fn scroll_middle(mut v: ui.View<Msg>, key: str, gap: f32, pad: f32, body: |mut ui.View<Msg>| -> ()) {
+    let high = v.vp().h
+    v.scroll(key, ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.col("mid", ui.Box { min_h: high, gap, align: .Center, justify: .Center, pad: ui.Insets.all(pad) }) { mut v => body(mut v) }
+    }
+}
+
 /// `page`: a column in the middle. The secret fields lie in `fields` in it (`App.field_id`).
 @inline
 fn page(mut v: ui.View<Msg>, gap: f32, body: |mut ui.View<Msg>| -> ()) {
-    v.col("page", ui.Box { w: .Fill, h: .Fill, gap, align: .Center, justify: .Center, pad: ui.Insets.all(24.0) }) { mut v => body(mut v) }
+    scroll_middle(mut v, "page", gap, 24.0) { mut v => body(mut v) }
 }
 
 fn say_button(s: App, mut v: ui.View<Msg>, key: str, en: str, face: app.look.Face, on: bool, c: app.look.Ink, move msg: Msg) {
@@ -46,7 +56,7 @@ fn draw_get(s: App, mut v: ui.View<Msg>, _on: bool, c: app.look.Ink) {
     v.col("page", ui.Box { w: .Fill, h: .Fill, gap: 16.0, align: .Center, pad: ui.Insets { left: 16.0, top: 72.0, right: 16.0, bottom: 24.0 } }) { mut v =>
         get_field(s, mut v, c)
         if s.got is .Some(all) {
-            v.scroll("found", ui.Box { h: .Fill, gap: 12.0, align: .Center }) { mut v =>
+            v.scroll("found", ui.Box { h: .Fill }) { mut v => v.col("mid", ui.Box { gap: 12.0, align: .Center }) { mut v =>
                 if all.is_empty() {
                     app.look.guide(mut v, s.t("None found"), if app.quick.bare(s.asked) { s.words.with("Try the full site, e.g. {0}", ["${app.quick.cleaned(s.asked)}.com"]) } else { "" }, c)
                 } else if s.found() is .Some(n) {
@@ -57,7 +67,7 @@ fn draw_get(s: App, mut v: ui.View<Msg>, _on: bool, c: app.look.Ink) {
                         for i in 0..all.len() { found_row(s, mut v, i, all[i], c) }
                     } }
                 }
-            }
+            } }
         }
     }
 }
@@ -227,7 +237,7 @@ fn draw_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 
 fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    v.col("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.scroll("in", ui.Box { h: .Fill, gap: 16.0, align: .Center, pad: ui.Insets.xy(24.0, 40.0) }) { mut v =>
+    v.col("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.scroll("in", ui.Box { h: .Fill }) { mut v => v.col("mid", ui.Box { gap: 16.0, align: .Center, pad: ui.Insets.xy(24.0, 40.0) }) { mut v =>
         let made = s.picture.is_some()
         app.look.guide(mut v, s.t("Your picture key"), if s.hiding { "" } else if made { s.t("Your spare, for when the QR code is lost") } else { s.t("Choose a picture to hide it in") }, c)
         if s.hiding {
@@ -262,7 +272,7 @@ fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 }
             }
         }
-    } }
+    } } }
 }
 
 fn draw_check(s: App, mut v: ui.View<Msg>, code: bool, c: app.look.Ink) {

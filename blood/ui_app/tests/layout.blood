@@ -48,11 +48,18 @@ pub fn wrong(w: app.walk.Walk) -> str {
         if r.x < -slack || r.x + r.w > across + slack { return "outside, ${r.x} to ${r.x + r.w} of $across: $text" }
         let up = n.parent
         let steps: u64 = 0
+        let scrolls = false
         while at.lookup(up) is .Some(p) && steps < 64 {
-            if nodes[p].role == 2 || nodes[p].role == 3 { if w.scene.rect_of(ui.Id { bits: up }) is .Some(by) { r = cut(r, by) } }
+            if nodes[p].role == 2 || nodes[p].role == 3 { scrolls = true; if w.scene.rect_of(ui.Id { bits: up }) is .Some(by) {
+                // Above its start nobody can scroll. (A list lays the heading it pins above itself.)
+                if nodes[p].role == 2 && w.scene.scroll_of(ui.Id { bits: up }) == 0.0 && r.y < by.y - slack { return "over the start, ${r.y} of ${by.y}: $text" }
+                r = cut(r, by)
+            } }
             up = nodes[p].parent
             steps += 1
         }
+        // What nobody can scroll to must be there at once.
+        if !scrolls && (r.y < -slack || r.y + r.h > w.scene.vp().h + slack) { return "outside, ${r.y} to ${r.y + r.h} of ${w.scene.vp().h} down: $text" }
         if r.w <= slack || r.h <= slack { continue }
         for o in all {
             let over = cut(r, o.r)

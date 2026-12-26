@@ -447,11 +447,18 @@ fn agent_panel(mut v: ui.View<app.Msg>, w: f32, h: ui.Sizing, c: app.look.Ink, b
 }
 
 /// Over the list while an agent has access (AgentViews.swift:104-124).
+/// How high it is, over the list.
+pub fn over_list(s: app.App) -> f32 {
+    let g = s.system.grant ?? { return 0.0 }
+    app.lines_high(agent_line(s, g.count, g.until_ms), s.w - 130.0, app.look.BODY) + 16.0
+}
+fn agent_line(s: app.App, n: u64, until_ms: u64) -> str { s.words.count(n, "An agent may change {0} passwords until {1}.", [clock(until_ms / 1000)]) }
+
 pub fn draw_banner(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let g = s.system.grant ?? { return }
-    v.row("agent", ui.Box { gap: 10.0, align: .Center, pad: ui.Insets.xy(20.0, 8.0) }) { mut v =>
+    v.row("agent", ui.Box { h: .Fixed { pt: over_list(s) }, gap: 10.0, align: .Center, pad: ui.Insets.xy(20.0, 8.0) }) { mut v =>
         app.look.symbol(mut v, "s", "wand.and.stars", app.look.BODY, c.review)
-        app.look.wrap(mut v, "t", s.words.count(g.count, "An agent may change {0} passwords until {1}.", [clock(g.until_ms / 1000)]), app.look.BODY, c.review)
+        app.look.wrap(mut v, "t", agent_line(s, g.count, g.until_ms), app.look.BODY, c.review)
         app.look.button(mut v, "end", s.t("End"), .Link, true, c, .System { msg: .EndAgent })
     }
 }

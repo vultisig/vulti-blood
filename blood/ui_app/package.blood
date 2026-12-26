@@ -10,6 +10,7 @@ Package {
         Dep { name: "ui.tokens" }
         Dep { name: "image" }
         Dep { name: "ui_shell", allow_ffi: true }
+        Dep { name: "xchacha", allow_ffi: true }
     ]
     ffi: Ffi { symbols: ["vc_*", "getentropy", "sin", "cos", "pow", "exp", "expf", "cosf", "logf", "powf", "hypotf"] }
 }

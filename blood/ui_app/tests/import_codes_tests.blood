@@ -165,7 +165,7 @@ test "import codes: the sheet at every size; its messages with any number are no
                 if full { give(mut w, many); assert w.s.items.codes.codes.len() == 40 }
                 let _ = seen(mut w)
                 assert w.outside().is_empty()
-                let panel = app.items_tests.frame(w, ["sheet", "panel"])
+                let panel = app.items_tests.frame(w, ["sheet", "in", "mid", "panel"])
                 assert panel.x >= 0.0 && panel.x + panel.w <= ww && panel.y >= 0.0 && panel.y + panel.h <= hh
             }
             for n in [0u64, 1, 39, 40, 1 << 40] {

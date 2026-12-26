@@ -31,10 +31,17 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             say_button(s, mut v, "health", "Password health", .Link, true, c, .Health)
             mode_switch(s, mut v, c)
         }
-        if !s.error.is_empty() { app.look.say(mut v, "error", s.error, app.look.CALLOUT, ui.FACE_MEDIUM, c.error) }
-        if s.open.stored.key_unchecked is .Some(_) && !s.by_key { app.look.warning(mut v, "unsaved", s.t("Your emergency key is not saved. With two devices it is the only way back if one is lost."), c) }
-        app.sharing.draw_over_list(s, mut v, c)
-        app.system.draw_banner(s, mut v, c)
+        let over = s.over_list()
+        if over > 0.0 { v.scroll("over", ui.Box { h: .Fixed { pt: over } }) { mut v =>
+            if !s.error.is_empty() {
+                v.row("error", ui.Box { h: .Fixed { pt: s.error_high() }, pad: ui.Insets.xy(20.0, 4.0) }) { mut v => app.look.wrap(mut v, "why", s.error, app.look.CALLOUT, c.error) }
+            }
+            if s.key_unsaved() {
+                v.row("unsaved", ui.Box { h: .Fixed { pt: s.unsaved_high() }, align: .Center, justify: .Center, pad: ui.Insets.xy(16.0, 4.0) }) { mut v => app.look.warning(mut v, "in", s.t(UNSAVED), c) }
+            }
+            app.sharing.draw_over_list(s, mut v, c)
+            app.system.draw_banner(s, mut v, c)
+        } }
         if s.items.files { explorer(s, mut v, c) }
         else if s.lines.is_empty() {
             v.col("none", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>

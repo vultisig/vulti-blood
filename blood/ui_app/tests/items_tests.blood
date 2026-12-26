@@ -307,7 +307,7 @@ test "at every size of the window: nothing over the edge, the column at most 640
             assert rows.w > 0.0 && rows.w <= 640.1 && rows.x >= 19.9 && rows.x + rows.w <= ww - 19.9
             w.send(.Items { msg: .Ask { sheet: .Rename { path: "Taxes" } } })
             let _ = seen(mut w)
-            let panel = frame(w, ["sheet", "panel"])
+            let panel = frame(w, ["sheet", "in", "mid", "panel"])
             assert !(w.outside().len() > 0) && panel.w == std.num.min(360.0, ww - 32.0) && std.f32.abs(panel.x - (ww - panel.w) / 2.0) < 0.6 && panel.y >= 0.0 && panel.y + panel.h <= hh
             w.s.close()
         }
@@ -445,7 +445,7 @@ test "an edit keeps what we do not know and drops an old name; a network shows i
             w.resize(size.0, size.1)
             let t = seen(mut w)
             assert has(t, "AXHeading Test net") && has(t, "AXButton Done") && !t.contains("made up") && !t.contains("WIFI:") && w.outside().is_empty()
-            let panel = frame(w, ["sheet", "panel"])
+            let panel = frame(w, ["sheet", "in", "mid", "panel"])
             assert panel.x >= 0.0 && panel.x + panel.w <= size.0 && panel.y >= 0.0 && panel.y + panel.h <= size.1
         }
         let j = w.s.entry("0c05") ?? { assert false; return }

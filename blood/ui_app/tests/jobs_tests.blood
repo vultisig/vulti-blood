@@ -54,6 +54,12 @@ fn asked(h: u64, n: u64) -> u64 {
     refused
 }
 
+/// How many calls on it went well before the first that was refused.
+fn answered(h: u64) -> u64 {
+    for n in 0..5000000 { if asked(h, 1) != 0 { return n } }
+    5000000
+}
+
 test "an object in use by one thread is waited for by another: none of 60,000 calls is refused" {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let h = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
@@ -69,13 +75,15 @@ test "an object in use by one thread is waited for by another: none of 60,000 ca
         // Ended while another thread asks it without pause: it is ended all the same, and what comes after is refused.
         let left: u64 = 0
         scope {
-            let one = fork { asked(h, 20000) }
-            try { std.tasks.sleep(std.time.Duration { ns: 2000000 })? } catch { std.tasks.Cancelled { .. } => () }
+            let one = fork { answered(h) }
+            // Until the other one has asked (the object is in use, seen from here) or it is over.
+            let seen = false
+            for _ in 0..2000000 { if mac.patient.state(h) == .Busy { seen = true; break } }
             app.call.end(h)
-            assert mac.patient.state(h) == .Gone
+            assert seen && mac.patient.state(h) == .Gone
             left = std.tasks.Task.join_ok(move one)
         }
-        assert left > 0 && left < 20000
+        assert left > 0 && left < 5000000
     }
 }
 

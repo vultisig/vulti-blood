@@ -323,6 +323,8 @@ pub struct App {
     /// The key of the value that could not be shown or copied whole.
     unfit: str = ""
     copied: str = ""
+    /// What `list` was laid out for.
+    list_high: f32 = 0.0
     copies: u64 = 0
     health: Option<health.Report> = .None
 
@@ -492,7 +494,23 @@ fn App.height_of(s: App, l: app.listing.Line) -> f32 {
     }
 }
 
-pub fn App.list_height(s: App) -> f32 { std.num.max(s.h - TOP - FOOT - app.sharing.over_list(s), ROW) }
+/// Between what is over the list and the foot.
+pub fn App.list_height(s: App) -> f32 { std.num.max(s.h - TOP - FOOT - s.over_list(), ROW) }
+
+/// How high the lines over the list are together. They scroll where three rows of the list would not be left.
+pub fn App.over_list(s: App) -> f32 {
+    let h = app.sharing.over_list(s) + app.system.over_list(s)
+    if !s.error.is_empty() { h += s.error_high() }
+    if s.key_unsaved() { h += s.unsaved_high() }
+    std.num.min(h, std.num.max(s.h - TOP - FOOT - 3.0 * ROW, ROW))
+}
+const UNSAVED: str = "Your emergency key is not saved. With two devices it is the only way back if one is lost."
+fn App.key_unsaved(s: App) -> bool { s.open.stored.key_unchecked.is_some() && !s.by_key }
+fn App.error_high(s: App) -> f32 { lines_high(s.error, s.w - 40.0, app.look.CALLOUT) + 8.0 }
+fn App.unsaved_high(s: App) -> f32 { lines_high(s.t(UNSAVED), std.num.min(s.w - 32.0, 400.0) - 60.0, app.look.CALLOUT) + 32.0 }
+/// `text` over as many lines as it may need, from a character's usual width: the list's place
+/// must be known before anything is measured.
+fn lines_high(text: str, room: f32, pt: f32) -> f32 { ((text.len().to_f32() * pt * 0.51 / std.num.max(room, 60.0)).to_u64() + 1).to_f32() * pt * 1.45 }
 
 /// The list for the vault, search, sort and kind as they are now.
 pub fn App.fill(mut s: App) {
@@ -523,7 +541,8 @@ fn App.lay_out(mut s: App) {
         heights.push(ui.engine.units(s.height_of(l)))
         heads.push(l is .Head { .. })
     }
-    s.list = ui.VList.from(std.num.max(s.lines.len(), 1), 0, heights, heads, s.list_height(), 96.0)
+    s.list_high = s.list_height()
+    s.list = ui.VList.from(std.num.max(s.lines.len(), 1), 0, heights, heads, s.list_high, 96.0)
     let _ = s.list.scroll_to(at)
     s.version += 1
 }
@@ -615,7 +634,7 @@ pub fn code_now(t: vault.entry.Totp, now: u64) -> Option<Code> {
 
 /// Where a secret field lies: every page and every sheet has its fields in one place.
 pub fn App.field_id(s: App, at: u64) -> ui.Id {
-    let from = if s.sheet == .None { ui.key("root").child("page").child("fields") } else { ui.key("root").child("sheet").child("panel").child("rows") }
+    let from = if s.sheet == .None { ui.key("root").child("page").child("mid").child("fields") } else { ui.key("root").child("sheet").child("in").child("mid").child("panel").child("rows") }
     let f = from.child("t$at")
     if at < TYPED && s.secure_now(at) { f.child("in") } else { f }
 }
@@ -637,6 +656,18 @@ const COPIED_FOR: i64 = 2
 const SECRET_FOR: u64 = 60000
 
 pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
+    turned(mut s, move msg, mut c)
+    s.fit_list()
+}
+
+/// The list is as high as what came or went over it leaves.
+fn App.fit_list(mut s: App) {
+    if !s.open.there() { return }
+    let h = s.list_height()
+    if h != s.list_high { s.lay_out() }
+}
+
+fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     match move msg {
         .AskCreate => { if s.has_main || s.open.there() { return }; s.stop(); s.screen = .VaultName { create: true } }
         .AskUnlock => {

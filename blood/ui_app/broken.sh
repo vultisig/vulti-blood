@@ -47,6 +47,9 @@ whole: a long paste is dropped in silence~app/core/typed.blood~s/if !c.set(x) { 
 whole: a username is saved from its field~app/work.blood~s/if !s.untouched(USER, before.username) {/if true {/~a login, opened in its form
 whole: other sites are cleaned unasked~app/work.blood~s/if e.host != before.host || .*{ e.alt/if true { e.alt/~a login, opened in its form
 whole: a title is saved from its field~app/work_items.blood~s/else if !s.untouched(SITE, it.title) {/else {/~every kind of item, every
+layout: a setup screen lies at the top left~app/screens/way_in.blood~s/min_h: high, gap, align: .Center/min_h: high, gap, align: .Start/~a screen's column, and a sheet
+layout: Save scrolls out of view~app/screens/entry.blood~s/max_h: rows_high(s), gap/gap/~a login, opened in its form
+layout: what is over the list is not counted~app/state.blood~s/s.h - TOP - FOOT - s.over_list(), ROW/s.h - TOP - FOOT, ROW/~an open vault's pages
 a question is not left at Cancel~app/jobs.blood~s/if a.ticket != 0 { s.left_asks.push(a.ticket) }/if a.ticket != 0 { }/~what the system is asked
 an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { rest(); return true }/.Busy => return false,/~an object in use
 Lock ends nothing that a job may use~app/jobs.blood~s/^    if !(s.old.opens.is_empty.*$//~Lock while a job
@@ -86,7 +89,7 @@ n=0
 while IFS= read -r line; do echo "$line" >> "$to/part$((n % 3))"; n=$((n + 1)); done < "$to/list"
 one() {
     k=$1; ws=$to/ws$k; rm -rf "$ws"; mkdir -p "$ws"
-    cp -R "$from/pkg" "$from/app" "$from/shell" "$from/workspace.blood" "$ws/"
+    for part in "$from"/*; do case $part in */ports) ;; *) cp -R "$part" "$ws/";; esac; done
     while IFS='~' read -r what file how test; do
         cp "$ws/$file" "$to/keep$k"
         sed "$how" "$to/keep$k" > "$ws/$file"

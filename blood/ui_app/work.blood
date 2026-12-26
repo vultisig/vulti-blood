@@ -55,6 +55,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     s.keep_quick()
     app.sharing.tend(mut s)
     s.tell()
+    s.fit_list()
 }
 
 /// What failed, where the person sees it.

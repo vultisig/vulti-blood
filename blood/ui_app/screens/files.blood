@@ -12,7 +12,7 @@ fn draw_file_form(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
     let (name, size) = if s.entry(id) is .Some(i) { if s.open.contents.entries[i].file is .Some(f) { (f.name.clone(), f.size) } else { return } } else { (s.items.picked.clone(), s.items.picked_size) }
     // FileViews.swift:53
     sheet(mut v, s.wide(380.0), c) { mut v =>
-        v.col("rows", ui.Box { gap: 8.0 }) { mut v =>
+        v.scroll("rows", ui.Box { h: .Hug, max_h: rows_high(s) - 40.0, gap: 8.0 }) { mut v =>
             let st = v.style(ui.Style { pad: ui.Insets.xy(10.0, 7.0), radius: 8.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
             v.text_field("label", s.t("Label"), s.items.name, ui.FieldSpec { style: st }) { move change => .Items { msg: .Name { change: move change } } }
             let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.wide(380.0) - 140.0)

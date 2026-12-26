@@ -48,7 +48,9 @@ pub fn Walk.tree(w: Walk) -> Vec<Node> {
         let a = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
         let b = std.text.from_utf8_slice(bytes[n.value_at.to_u64()..(n.value_at + n.value_len).to_u64()]) ?? ""
         let text = if a.is_empty() || a == b { b } else if b.is_empty() { a } else { "$a / $b" }
-        out.push(Node { id: n.id, role: n.role, flags: n.flags, text, x: n.x, y: n.y, w: n.w, h: n.h })
+        // The node has its place in its parent; this is the one in the window.
+        let r = w.scene.rect_of(ui.Id { bits: n.id }) ?? ui.Rect { x: n.x, y: n.y, w: n.w, h: n.h }
+        out.push(Node { id: n.id, role: n.role, flags: n.flags, text, x: r.x, y: r.y, w: r.w, h: r.h })
     }
     out
 }
