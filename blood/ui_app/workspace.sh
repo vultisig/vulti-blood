@@ -26,13 +26,18 @@ python3 "$root/mac/blood-ffi/gather.py" "$to/ports/blood" "$to/app"
 cp "$root"/mac/blood-ffi/*.blood "$to/app/mac/"
 python3 "$here/direct.py" "$to/app/mac"
 (cd "$here" && find . -name '*.blood' | tar -cf - -T -) | tar -xf - -C "$to/app"
-# The Mac's services: a package of its own, with the helpers' door in it. Its camera's callback is a root of any
-# program that has the package, and is for a Mac alone.
+# The Mac's services: a package of its own, with the helpers' door in it. What macOS calls back in it (`@c_fn`) is a
+# root of any program that has the package: here each is said to be for a Mac alone, or nothing builds on Linux.
 mkdir -p "$to/shell"
 cp -R "$here/../ui_shell" "$to/shell/"
-grep -q 'target(os: "macos")' "$to/shell/ui_shell/camera.blood" || sed -i.was 's/^@c_fn("ui_shell_frame")/@target(os: "macos")\
-&/' "$to/shell/ui_shell/camera.blood"
-rm -f "$to/shell/ui_shell/camera.blood.was"
+python3 - "$to/shell/ui_shell" <<'P'
+import re, sys
+from pathlib import Path
+for f in Path(sys.argv[1]).glob("*.blood"):
+    t = f.read_text()
+    n = re.sub(r'(?m)^(?<!@target\(os: "macos"\)\n)@c_fn\(', '@target(os: "macos")\n@c_fn(', t)
+    if n != t: f.write_text(n)
+P
 # The rules of the agent's tools and of the SSH agent, without the seams of their harnesses.
 for h in agent ssh_agent; do
     mkdir -p "$to/app/$h"
