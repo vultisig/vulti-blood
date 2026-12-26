@@ -1,9 +1,8 @@
-NOT READY: the cause is being tested; the line in double brackets is to be filled in.
-
 (A comment for issue 789, in place of 01-view-escapes-regression.md. Choose one, not both.)
 
-The change for this issue seems to have a side effect: code that 0.0.22 accepts is refused with `view_escapes` since. The program below returns nothing borrowed;
-`count` gives a `u64`. 0.0.22 accepts it; 0.0.23 (f3fc22cb) and dev at 76481469 refuse it, on Linux x86_64. [[CAUSE: pending]]
+The change for this issue has a side effect: code that 0.0.22 accepts is refused with `view_escapes` since. The program below returns nothing borrowed;
+`count` gives a `u64`. 0.0.22 accepts it; 0.0.23 (f3fc22cb) and dev at 76481469 refuse it, on Linux x86_64. 
+It starts with 5f749a02 (#868): its parent accepts the program, the commit refuses it, and 6807d242 (#5236) did not take that part back.
 `Doc { src: Vec<u8> }` in place of `[u8]`, or the loop body in its own function, makes it accepted.
 
 ```blood

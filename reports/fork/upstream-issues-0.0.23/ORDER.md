@@ -2,7 +2,7 @@
 
 **First batch**, most use to them first:
 
-1. **01** false refusal, a regression from 0.0.22. Small, certain, theirs to want.
+1. **01** false refusal, a regression from 0.0.22. Small, certain, theirs to want. As a comment on 789, not a new issue.
 2. **02** wipe call dropped. A documented guarantee not kept, with the cause named.
 3. **03** `BLOOD_RELEASE_CC` ignored for a cdylib. Small and certain.
 4. **05** optimized listing for libraries.

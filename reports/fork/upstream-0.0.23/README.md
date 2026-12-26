@@ -19,7 +19,8 @@ Nothing here ships. The report will be `../upstream-0.0.23.md`; it is not writte
 `service_said` return owned data only. Shown by declaring both `from {}` (borrows nothing): with the patch above in
 place 0.0.23 accepts that declaration, and it refuses the same one on a function that does lend. The declaration
 alone does not lift the refusal; the patch does. On 0.0.22 the patched copy also passes its 22 tests.
-Likely cause, by reading and not by bisection: upstream 5f749a02 (#868, in 0.0.23 and in the fork's base).
+Cause, shown on a 30-line case by building the compiler before and at it: upstream 5f749a02 (#868, in 0.0.23 and in the fork's base). See
+`../upstream-issues-0.0.23/repro/issue-789/`.
 
 ## Corrections to the probes
 

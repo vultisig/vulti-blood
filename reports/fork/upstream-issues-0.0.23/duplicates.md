@@ -5,7 +5,7 @@ commit. **Whoever posts must search open and closed issues first**, with the wor
 
 | Draft | Closest in git history | Proposal | Search for |
 |---|---|---|---|
-| 01 | **#5039**, closed by 6807d242; #789 (one case put off to 0.0.24); #868 | Read #5039 and #789 first. If one is open and covers an indexed place, comment there with the reproducer. Else a new issue that names #5039 | `view_escapes` match index loop regression |
+| 01 | **#789, open**: caused by its change, 5f749a02 (#868), shown by building before and at it; a different fault, as 789 asks for more to be accepted and 01 is code no longer accepted (`repro/issue-789/`). #5039, closed: the same class, partly reverted | The short comment on 789 (`01-comment-for-789.md`). A new issue only if they would rather have one: `01-view-escapes-regression.md` | done by the posting session |
 | 02 | none. `volatile_zero` appears in 6 commits, on other things | new | `volatile_zero`, dead store, wipe dropped |
 | 03 | none. #6375 (5a80415f) is near: LTO refused with a driver that is not clang | new | `BLOOD_RELEASE_CC` cdylib, libllvm |
 | 04 | none on this. Generator fixes: #5484, #5843, #6016, #6209, #6317, #6829 | new | blood-swift retry, twice, buffer |

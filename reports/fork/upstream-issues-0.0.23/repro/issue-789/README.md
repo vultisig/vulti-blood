@@ -6,5 +6,10 @@ The two shapes upstream's open issue 789 names, against draft 01 (`blood check`,
 | `call.blood`: the view comes from a called function | refused | refused | refused |
 | `../view-escapes` (draft 01) | accepted | refused | refused |
 
-So 01 is another fault: code that 0.0.22 took is refused since. Whether the change made for 789 (5f749a02) causes it is being tested by building the compiler
-before and at that commit.
+So 01 is another fault: code that 0.0.22 took is refused since. The change made for 789 causes it. Two compilers built from upstream's history, `--dev`, with 0.0.22:
+
+| | parent of 5f749a02 (2c387521) | 5f749a02 (#868) |
+|---|---|---|
+| `indexed.blood` | refused | accepted |
+| `call.blood` | refused | accepted; refused again since 6807d242 |
+| draft 01 | **accepted** | **refused** |
