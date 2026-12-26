@@ -1,0 +1,359 @@
+// One end of tailcat v0.8.0 as Vulti uses it, through a relay alone
+// (reports/net/tailcat-wire.md): DERP carries a hello ("meow") and then
+// WireGuard, WireGuard carries IPv6, and that carries TCP. No sockets and no
+// clock in here: the caller has the connection to the relay, brings what came
+// from it and the time, and sends what is put into `tx`.
+//
+// Left out: every direct path (disco, STUN, UDP). Such packets are dropped,
+// which the other side takes for a network that does not let them through.
+namespace tailcat
+
+/// tailcat's ports for Vulti's two kinds of connection.
+pub const QR_PORT: u16 = 47823
+pub const SYNC_PORT: u16 = 47824
+
+/// "meow", a type: 1 the hello, 2 the answer.
+const MEOW: [u8; 4] = ['m', 'e', 'o', 'w']
+const HELLO_LEN: u64 = 69
+const HELLO_EVERY: u64 = 1000
+/// tailcat's own patience (Client.Ping).
+const HELLO_FOR: u64 = 10_000
+
+/// The clients a server keeps. tailcat forgets none (reports/net/plan.md).
+pub const MAX_PEERS: u64 = 64
+/// A place is taken from one who only said hello this long ago, or was last
+/// heard inside the tunnel this long ago.
+const STRANGER_FOR: u64 = 5_000
+const SILENT_FOR: u64 = 300_000
+
+/// With more than this not yet sent to the relay, packets are dropped, as a
+/// full network does: TCP inside sends them again, and slows down.
+const MAX_WAITING: u64 = 262_144
+
+@derive(Eq, Show, Copy)
+pub enum State {
+    /// The relay has not let us in yet.
+    Joining,
+    /// A client: the server has not answered.
+    Calling,
+    /// `connect` or `accept` may be used.
+    Up,
+    /// The server did not answer within 10 seconds.
+    NoAnswer,
+    /// The relay refused, or broke the rules. Of no more use.
+    Failed,
+}
+
+@derive(Eq, Show, Copy)
+pub enum Error {
+    /// The address names no relay to use.
+    NoRelay,
+    /// Keys no tunnel can be made with.
+    BadKey,
+    /// The relay's name cannot be used.
+    BadRelay,
+    /// The system gave no random bytes.
+    NoRandom,
+}
+
+/// Someone on the other side of the tunnel.
+linear struct Peer {
+    key: [u8; 32],
+    /// Its address in the tunnel, which follows from the key.
+    inner: [u8; 16],
+    tunnel: wireguard.Tunnel,
+    /// When it last said hello or, once `known`, something inside the tunnel.
+    heard: u64,
+    /// It has the pre-shared key: a packet of its came out of the tunnel.
+    known: bool,
+}
+
+pub linear struct Node {
+    relay: derp.Client,
+    private: std.crypto.Secret<[u8; 32]>,
+    psk: std.crypto.Secret<[u8; 32]>,
+    public: [u8; 32],
+    disco: [u8; 32],
+    /// A client's only peer is the server, from the start.
+    server: bool,
+    peers: Vec<Peer>,
+    stack: tcp6.Stack,
+    state: State,
+    hello_at: u64,
+    began: u64,
+}
+
+/// The address a key has inside: tailcat's prefix and the key's first ten
+/// bytes (tcAddrForKey).
+pub fn inner_address(key: [u8; 32]) -> [u8; 16] {
+    let a: [u8; 16] = [0; 16]
+    let _ = std.slice.copy_bytes(mut a, [0xfd, 0x7a, 0x11, 0x5c, 0xa1, 0xe0])
+    let _ = std.slice.copy_bytes(mut a[6..], key[0..10])
+    a
+}
+
+/// The public half of the key for finding paths, which tailcat derives from
+/// the node's (discoPrivateForNode). Only ever announced here.
+pub fn disco_public(private: [u8; 32]) -> [u8; 32] {
+    let k = std.crypto.hmac_sha256(private, "github.com/tailscale/tailcat disco key v1")
+    defer std.mem.volatile_zero(mut k)
+    std.crypto.x25519_public(k)
+}
+
+fn kept(k: [u8; 32]) -> std.crypto.Secret<[u8; 32]> {
+    std.crypto.Secret.init_with<[u8; 32]>([0u8; 32], |mut to: [u8; 32]| { let _ = std.slice.copy_bytes(mut to, k) })
+}
+
+/// A new node key, clamped as tailcat's are. The caller wipes it.
+pub fn new_key() -> [u8; 32] needs { std.sys.Random } fails { std.os.Errno } {
+    let k: [u8; 32] = [0; 32]
+    let r = std.sys.Random.bytes(32)?
+    let _ = std.slice.copy_bytes(mut k, r)
+    std.Vec.zeroize(mut r)
+    k[0] = k[0] & 248
+    k[31] = k[31] & 127 | 64
+    k
+}
+
+fn make(private: [u8; 32], psk: [u8; 32], relay_host: str, server: bool, o: tcp6.Options, now: u64) -> Node needs { std.sys.Random } fails { Error } {
+    let nonce: [u8; 24] = [0; 24]
+    try { let _ = std.slice.copy_bytes(mut nonce, std.sys.Random.bytes(24)?) } catch { std.os.Errno { .. } => fail Error.NoRandom }
+    let public = std.crypto.x25519_public(private)
+    let stack = try { tcp6.Stack.new(inner_address(public), o)? } catch { std.os.Errno { .. } => fail Error.NoRandom }
+    let relay = try { derp.Client.new(relay_host, private, if server { "tailcat-server" } else { "tailcat-client" }, nonce)? } catch {
+        derp.Error.BadKey => fail Error.BadKey,
+        _ => fail Error.BadRelay,
+    }
+    Node {
+        relay, private: kept(private), psk: kept(psk), public, disco: disco_public(private), server, peers: Vec.new_linear<Peer>(), stack,
+        state: State.Joining, hello_at: 0, began: now,
+    }
+}
+
+/// A client of the server at `a`, with a key of its own, `private`: the apps
+/// make a new one for each. `relay_host` is what the relay is asked for.
+pub fn Node.client(a: tcaddr.Address, private: [u8; 32], relay_host: str, now: u64) -> Node needs { std.sys.Random } fails { Error } {
+    let t = try { wireguard.Tunnel.new(private, a.server, a.psk)? } catch { wireguard.BadKey { .. } => fail Error.BadKey }
+    let n = try { make(private, a.psk, relay_host, false, tcp6.Options {}, now)? } catch {
+        e => {
+            t.wipe()
+            fail e
+        },
+    }
+    n.peers.push_linear(Peer { key: a.server, inner: inner_address(a.server), tunnel: t, heard: now, known: false })
+    n
+}
+
+/// A server with the key `private` and the pre-shared key `psk`, kept from
+/// run to run, for anyone who has its address.
+pub fn Node.server(private: [u8; 32], psk: [u8; 32], relay_host: str, now: u64) -> Node needs { std.sys.Random } fails { Error } {
+    let n = make(private, psk, relay_host, true, tcp6.Options { connections: 256, backlog: 32 }, now)?
+    n.stack.listen(QR_PORT)
+    n.stack.listen(SYNC_PORT)
+    n
+}
+
+/// Ends it; every key is wiped. The socket is the caller's to close.
+pub fn Node.close(move n: Node) {
+    let Node { relay, private, psk, peers, stack, .. } = move n
+    relay.close()
+    private.wipe()
+    psk.wipe()
+    Vec.drain_with(move peers) { move p =>
+        let Peer { tunnel, .. } = move p
+        tunnel.wipe()
+    }
+    stack.close()
+}
+
+pub fn Node.state(n: Node) -> State { n.state }
+pub fn Node.public_key(n: Node) -> [u8; 32] { n.public }
+pub fn Node.disco_key(n: Node) -> [u8; 32] { n.disco }
+/// How many clients a server has.
+pub fn Node.peer_count(n: Node) -> u64 { n.peers.len() }
+
+/// The relay's connection is open: what to say first.
+pub fn Node.start(mut n: Node, mut tx: std.bytes.Bytes) { n.relay.start(mut tx) }
+
+/// Takes what came from the relay, cut anywhere.
+pub fn Node.receive(mut n: Node, data: [u8], now: u64, wall: std.time.Timestamp, mut tx: std.bytes.Bytes) needs { std.sys.Random } {
+    if n.state is .Failed { return }
+    let events: Vec<derp.Event> = []
+    try { n.relay.receive(data, mut tx, mut events)? } catch { e => {
+        // Whichever it was, the connection is over.
+        let _: derp.Error = e
+        n.state = .Failed
+        return
+    } }
+    for e in events {
+        match e {
+            .Ready { .. } => if n.state is .Joining {
+                n.state = if n.server { .Up } else { .Calling }
+                n.began = now
+                n.hello_at = now
+            },
+            .Packet { from, data: d } => packet(mut n, from, d, now, wall, mut tx),
+            // Of no use to a client: the server may come back within its 10 seconds.
+            .Gone { .. } | .Pong { .. } | .Health { .. } | .Restarting { .. } => {},
+        }
+    }
+    n.poll(now, wall, mut tx)
+}
+
+fn is_meow(d: [u8], kind: u8) -> bool { d.len() >= 5 && std.bytes.eq(d[0..4], MEOW) && d[4] == kind }
+
+fn packet(mut n: Node, from: [u8; 32], d: [u8], now: u64, wall: std.time.Timestamp, mut tx: std.bytes.Bytes) needs { std.sys.Random } {
+    if n.server && is_meow(d, 1) {
+        // The key inside is not looked at, as in tailcat: the relay says who
+        // it is from. A disco key of zeros is no hello there.
+        if d.len() < HELLO_LEN || std.bytes.eq(d[37..69], [0u8; 32]) { return }
+        if welcome(mut n, from, now) { put(mut n, from, [MEOW[0], MEOW[1], MEOW[2], MEOW[3], 2], mut tx) }
+        return
+    }
+    let .Some(i) = by_key(n, from) else { return }
+    if is_meow(d, 2) {
+        if n.state is .Calling { n.state = .Up }
+        return
+    }
+    let out: Vec<Vec<u8>> = []
+    let inner: Vec<Vec<u8>> = []
+    n.peers[i].tunnel.receive(d, now, wall, mut out, mut inner)
+    for x in out { put(mut n, from, x, mut tx) }
+    for x in inner {
+        n.peers[i].known = true
+        n.peers[i].heard = now
+        // From its own address to ours, and nothing else (AllowedIPs).
+        if x.len() >= 40 && std.bytes.eq(x[8..24], n.peers[i].inner) { n.stack.receive(x, now) }
+    }
+}
+
+fn by_key(n: Node, key: [u8; 32]) -> Option<u64> {
+    for i in 0..n.peers.len() { if n.peers[i].key == key { return .Some(i) } }
+    .None
+}
+
+fn by_inner(n: Node, a: [u8]) -> Option<u64> {
+    for i in 0..n.peers.len() { if std.bytes.eq(n.peers[i].inner, a) { return .Some(i) } }
+    .None
+}
+
+/// Whether the server has a place for this client, a new one or not.
+fn welcome(mut n: Node, from: [u8; 32], now: u64) -> bool {
+    if by_key(n, from) is .Some(i) {
+        if !n.peers[i].known { n.peers[i].heard = now }
+        return true
+    }
+    let place: Option<u64> = .None
+    if n.peers.len() >= MAX_PEERS {
+        place = least(n, now)
+        if place is .None { return false }
+    }
+    let made: Option<wireguard.Tunnel> = n.private.with_bytes { mine => n.psk.with_bytes { psk => tunnel(mine, from, psk) } }
+    let .Some(t) = made else { return false }
+    let p = Peer { key: from, inner: inner_address(from), tunnel: t, heard: now, known: false }
+    if place is .Some(i) {
+        let Peer { tunnel: old, .. } = std.mem.replace(mut n.peers.items[i], move p)
+        old.wipe()
+    } else {
+        n.peers.push_linear(p)
+    }
+    true
+}
+
+fn tunnel(mine: [u8], peer: [u8; 32], psk: [u8]) -> Option<wireguard.Tunnel> {
+    let a: [u8; 32] = [0; 32]
+    let b: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut a)
+    defer std.mem.volatile_zero(mut b)
+    let _ = std.slice.copy_bytes(mut a, mine)
+    let _ = std.slice.copy_bytes(mut b, psk)
+    try { .Some(wireguard.Tunnel.new(a, peer, b)?) } catch { wireguard.BadKey { .. } => .None }
+}
+
+/// Who gives up a place: the stranger heard longest ago, else the client
+/// silent longest.
+fn least(n: Node, now: u64) -> Option<u64> {
+    let best: Option<u64> = .None
+    for i in 0..n.peers.len() {
+        let limit = if n.peers[i].known { SILENT_FOR } else { STRANGER_FOR }
+        if n.peers[i].heard + limit > now { continue }
+        if best is .Some(b) {
+            if n.peers[i].known && !n.peers[b].known { continue }
+            if n.peers[i].known == n.peers[b].known && n.peers[i].heard >= n.peers[b].heard { continue }
+        }
+        best = .Some(i)
+    }
+    best
+}
+
+fn put(mut n: Node, to: [u8; 32], d: [u8], mut tx: std.bytes.Bytes) {
+    if tx.len() + d.len() > MAX_WAITING { return }
+    try { n.relay.send(to, d, mut tx)? } catch { derp.Error.NotReady | derp.Error.TooLong => {}, e => {
+        let _: derp.Error = e
+        n.state = .Failed
+    } }
+}
+
+/// When `poll` wants to be called next.
+pub fn Node.next(n: Node) -> Option<u64> {
+    if n.state is .Failed | .NoAnswer { return .None }
+    let at = std.u64.MAX
+    if n.state is .Calling { at = n.hello_at }
+    if n.state is .Up { if n.stack.next() is .Some(t) { at = std.num.min(at, t) } }
+    for p in n.peers { if p.tunnel.next() is .Some(t) { at = std.num.min(at, t) } }
+    if at == std.u64.MAX { .None } else { .Some(at) }
+}
+
+/// Does what is due, and sends what was written: call it after `write` and
+/// the like, and at `next`.
+pub fn Node.poll(mut n: Node, now: u64, wall: std.time.Timestamp, mut tx: std.bytes.Bytes) needs { std.sys.Random } {
+    if n.state is .Calling && now >= n.hello_at {
+        if now >= n.began + HELLO_FOR {
+            n.state = .NoAnswer
+            return
+        }
+        let hello = MEOW.to_vec()
+        hello.push_byte(1)
+        hello.push_bytes(n.public)
+        hello.push_bytes(n.disco)
+        let to = n.peers[0].key
+        put(mut n, to, hello, mut tx)
+        n.hello_at = now + HELLO_EVERY
+    }
+    if !(n.state is .Up) { return }
+    let out: Vec<Vec<u8>> = []
+    for i in 0..n.peers.len() {
+        out.clear()
+        n.peers[i].tunnel.poll(now, wall, mut out)
+        let to = n.peers[i].key
+        for d in out { put(mut n, to, d, mut tx) }
+    }
+    for x in n.stack.poll(now) {
+        let .Some(i) = by_inner(n, x[24..40]) else { continue }
+        out.clear()
+        let _ = n.peers[i].tunnel.send(x, now, wall, mut out)
+        let to = n.peers[i].key
+        for d in out { put(mut n, to, d, mut tx) }
+    }
+}
+
+// ---- connections, once `Up`
+
+/// A client's connection to a port of the server.
+pub fn Node.connect(mut n: Node, port: u16, now: u64) -> Option<tcp6.Id> {
+    if n.server || !(n.state is .Up) { return .None }
+    let to = n.peers[0].inner
+    .Some(n.stack.connect(to, port, now))
+}
+
+/// The next connection a client made to a server's port.
+pub fn Node.accept(mut n: Node, port: u16) -> Option<tcp6.Id> { n.stack.accept(port) }
+
+pub fn Node.connection(n: Node, c: tcp6.Id) -> tcp6.State { n.stack.state(c) }
+pub fn Node.write(mut n: Node, c: tcp6.Id, data: [u8]) -> u64 { n.stack.write(c, data) }
+/// How much `write` would take.
+pub fn Node.room(n: Node, c: tcp6.Id) -> u64 { n.stack.writable(c) }
+pub fn Node.read(mut n: Node, c: tcp6.Id, mut into: std.bytes.Bytes, max: u64) -> u64 { n.stack.read(c, mut into, max) }
+pub fn Node.unsent(n: Node, c: tcp6.Id) -> u64 { n.stack.unsent(c) }
+pub fn Node.close_write(mut n: Node, c: tcp6.Id) { n.stack.close_write(c) }
+pub fn Node.release(mut n: Node, c: tcp6.Id) { n.stack.release(c) }

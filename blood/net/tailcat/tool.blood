@@ -1,0 +1,251 @@
+// A program for trying it, over a plain connection to a relay on 127.0.0.1:
+// what checks/net/tailcat runs. Test keys, new each time; an address holds a
+// secret, so it goes to a file and is not printed.
+//   tailcat dial FILE PORT SIZE COUNT   COUNT connections one after the other to the server of the
+//                                       address in FILE, SIZE bytes each way, by the relay at PORT
+//   tailcat hold FILE PORT SECONDS      one connection, a line a second, each to come back: long enough
+//                                       and the tunnel's keys are renewed under it
+//   tailcat serve FILE PORT SECONDS     writes its address to FILE; both ports send back what comes
+namespace tailcat.tool
+
+fn say(s: str) needs { std.sys.Stdio } { let _ = try std.sys.Stdio.write_out("$s\n") }
+
+@derive(Show)
+struct Oops { why: str }
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let a = std.os.args()
+        try {
+            if a.len() == 5 && a[0] == "dial" {
+                dial(a[1], std.num.parse_u64(a[2])?.to_u16(), std.num.parse_u64(a[3])?, std.num.parse_u64(a[4])?)?
+            } else if a.len() == 4 && a[0] == "hold" {
+                hold(a[1], std.num.parse_u64(a[2])?.to_u16(), std.num.parse_u64(a[3])?)?
+            } else if a.len() == 4 && a[0] == "serve" {
+                serve(a[1], std.num.parse_u64(a[2])?.to_u16(), std.num.parse_u64(a[3])?)?
+            } else {
+                std.sys.Stdio.eprintln("tailcat dial FILE PORT SIZE COUNT | hold FILE PORT SECONDS | serve FILE PORT SECONDS")
+                return 2
+            }
+            0
+        } catch {
+            Oops { why } => { say("failed: $why"); 1 },
+            std.sys.IoError { path, kind } => { say("failed: $path: $kind"); 1 },
+            std.os.Errno { .. } => { say("failed: no random bytes"); 1 },
+            std.Malformed { .. } | std.Overflow { .. } => { say("failed: not a number or text"); 2 },
+        }
+    }
+}
+
+fn millis() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
+
+/// The connection to the relay, and what waits to go into it.
+linear struct Line { fd: std.os.Fd, poller: std.sys.Poller, tx: std.bytes.Bytes, rx: std.bytes.Bytes, sent: u64, received: u64 }
+
+fn open(port: u16) -> Line needs { std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
+    let fd = std.sys.Net.connect(std.sys.SocketAddr.localhost(port), .None)?
+    let failed: Option<std.sys.IoError> = .None
+    let p = std.sys.Poll.open() catch { e => {
+        std.sys.Net.close_quiet(move fd)
+        fail e
+    } }
+    try {
+        std.sys.Net.set_nonblocking(fd, true)?
+        std.sys.Poll.register_fd(mut p, fd.borrow(), std.sys.Token { raw: 1 }, std.sys.Interest.of(.Readable))?
+    } catch { e => { failed = .Some(e) } }
+    if failed is .Some(e) {
+        std.sys.Net.close_quiet(move fd)
+        fail e
+    }
+    Line { fd, poller: p, tx: std.bytes.Bytes.new(), rx: std.bytes.Bytes.with_capacity(65536), sent: 0, received: 0 }
+}
+
+fn shut(move l: Line) needs { std.sys.Net, std.sys.Poll } {
+    let Line { fd, poller, .. } = move l
+    let _ = try std.sys.Poll.close(mut poller)
+    std.sys.Net.close_quiet(move fd)
+}
+
+/// One turn: sends what waits, sleeps until something comes or is due, and
+/// takes what came.
+fn turn(mut l: Line, mut n: tailcat.Node, until: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { std.sys.IoError, Oops } {
+    n.poll(millis(), std.sys.Clock.wall(), mut l.tx)
+    let full = false
+    while l.tx.len() > 0 && !full {
+        try {
+            let k = std.sys.Net.send_from(l.fd, l.tx, 0)?
+            l.tx.consume(k)
+            l.sent = l.sent + k
+        } catch { std.sys.IoError { path, kind } => if kind is .WouldBlock { full = true } else { fail std.sys.IoError { path, kind } } }
+    }
+    let interest = if full { std.sys.Interest.of(.Readable).with(.Writable) } else { std.sys.Interest.of(.Readable) }
+    std.sys.Poll.modify_fd(mut l.poller, l.fd.borrow(), std.sys.Token { raw: 1 }, interest)?
+    let now = millis()
+    let at = std.num.min(n.next() ?? until, until)
+    let events: Vec<std.sys.PollEvent> = []
+    let _ = std.sys.Poll.wait(mut l.poller, mut events, .Some(if at > now { (at - now) * 1_000_000 } else { 0 }))?
+    // Bounded, so that what is due is not left waiting.
+    for _ in 0..16u64 {
+        l.rx.clear()
+        let got: Option<u64> = try { Option.Some(std.sys.Net.recv_upto(l.fd, mut l.rx, 65536)?) } catch {
+            std.sys.IoError { path, kind } => if kind is .WouldBlock { Option<u64>.None } else { fail std.sys.IoError { path, kind } },
+        }
+        let .Some(k) = got else { break }
+        if k == 0 { fail Oops { why: "the relay closed the connection" } }
+        l.received = l.received + k
+        n.receive(l.rx, millis(), std.sys.Clock.wall(), mut l.tx)
+        if l.tx.len() > 0 { break }
+    }
+    if n.state() is .Failed { fail Oops { why: "the relay refused or broke the rules" } }
+    if n.state() is .NoAnswer { fail Oops { why: "the server did not answer" } }
+}
+
+const PIECE: u64 = 16384
+
+fn dial(file: str, port: u16, size: u64, times: u64)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.os.Errno, std.Malformed, Oops } {
+    let text = std.sys.Fs.read_text(file)?
+    let a = try { tcaddr.decode(text.trim())? } catch { e => fail Oops { why: "address: $e" } }
+    defer a.wipe()
+    let key = tailcat.new_key()?
+    defer std.mem.volatile_zero(mut key)
+    let l = open(port)?
+    defer shut(move l)
+    let n = try { tailcat.Node.client(a, key, "127.0.0.1:$port", millis())? } catch { e => fail Oops { why: "$e" } }
+    defer n.close()
+    let began = millis()
+    n.start(mut l.tx)
+    while !(n.state() is .Up) { turn(mut l, mut n, began + 20_000)? }
+    say("up after ${millis() - began} ms")
+    for round in 0..times {
+        let start = millis()
+        let to = if round % 2 == 0 { tailcat.QR_PORT } else { tailcat.SYNC_PORT }
+        let .Some(c) = n.connect(to, start) else { fail Oops { why: "not up" } }
+        let out = std.rand.stream_bytes(round + 1, size)
+        let sent: u64 = 0
+        let hash = std.crypto.Sha256.new()
+        let got: u64 = 0
+        let shut_write = false
+        let into = std.bytes.Bytes.new()
+        while true {
+            while sent < size {
+                let k = n.write(c, out[sent..std.num.min(sent + PIECE, size)])
+                if k == 0 { break }
+                sent = sent + k
+            }
+            if sent == size && !shut_write {
+                n.close_write(c)
+                shut_write = true
+            }
+            into.clear()
+            while n.read(c, mut into, PIECE) > 0 {}
+            hash.update(into)
+            got = got + into.len()
+            let state = n.connection(c)
+            if state is .PeerFinished | .Closed && into.len() == 0 { break }
+            if state is .Reset | .Refused | .TimedOut | .NoPort | .Gone { fail Oops { why: "connection $round: $state after $got bytes" } }
+            if millis() > start + 90_000 { fail Oops { why: "connection $round: $got of $size bytes back in 90 s" } }
+            // With something read there may be no more to wait for.
+            turn(mut l, mut n, if into.len() > 0 { 0 } else { start + 90_000 })?
+        }
+        let same = std.crypto.sha256(out) == hash.finish()
+        n.release(c)
+        if got != size || !same { fail Oops { why: "connection $round: $got of $size bytes back, the same: $same" } }
+        if times <= 4 || round == times - 1 { say("connection $round port $to: $size bytes each way, the same, in ${millis() - start} ms") }
+    }
+    // Lets the last of it go out.
+    let end = millis() + 100
+    while millis() < end { turn(mut l, mut n, end)? }
+    say("done; to the relay ${l.sent} bytes, from it ${l.received}")
+}
+
+fn hold(file: str, port: u16, seconds: u64)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.os.Errno, std.Malformed, Oops } {
+    let text = std.sys.Fs.read_text(file)?
+    let a = try { tcaddr.decode(text.trim())? } catch { e => fail Oops { why: "address: $e" } }
+    defer a.wipe()
+    let key = tailcat.new_key()?
+    defer std.mem.volatile_zero(mut key)
+    let l = open(port)?
+    defer shut(move l)
+    let n = try { tailcat.Node.client(a, key, "127.0.0.1:$port", millis())? } catch { e => fail Oops { why: "$e" } }
+    defer n.close()
+    let began = millis()
+    n.start(mut l.tx)
+    while !(n.state() is .Up) { turn(mut l, mut n, began + 20_000)? }
+    let .Some(c) = n.connect(tailcat.SYNC_PORT, millis()) else { fail Oops { why: "not up" } }
+    let slowest: u64 = 0
+    for i in 0..seconds {
+        let line = "line $i of a long connection"
+        let sent = millis()
+        let _ = n.write(c, line)
+        let b = std.bytes.Bytes.new()
+        while b.len() < line.len() {
+            turn(mut l, mut n, sent + 5000)?
+            let _ = n.read(c, mut b, 1000)
+            if millis() >= sent + 5000 { fail Oops { why: "line $i did not come back in 5 s; the connection is ${n.connection(c)}" } }
+        }
+        if !std.bytes.eq(b, line) { fail Oops { why: "line $i came back as another" } }
+        slowest = std.num.max(slowest, millis() - sent)
+        while millis() < sent + 1000 { turn(mut l, mut n, sent + 1000)? }
+    }
+    say("held for $seconds s: $seconds lines back, the slowest after $slowest ms")
+}
+
+struct Echo { c: tcp6.Id, port: u16, held: std.bytes.Bytes, total: u64, ended: bool }
+
+fn serve(file: str, port: u16, seconds: u64)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.os.Errno, Oops } {
+    let key = tailcat.new_key()?
+    defer std.mem.volatile_zero(mut key)
+    let psk = tailcat.new_key()?
+    defer std.mem.volatile_zero(mut psk)
+    let l = open(port)?
+    defer shut(move l)
+    let n = try { tailcat.Node.server(key, psk, "127.0.0.1:$port", millis())? } catch { e => fail Oops { why: "$e" } }
+    defer n.close()
+    let end = millis() + seconds * 1000
+    n.start(mut l.tx)
+    while !(n.state() is .Up) { turn(mut l, mut n, end)? }
+    let relay = tcaddr.Node { host: "127.0.0.1", v4: "127.0.0.1", v6: "none", stun_port: -1, derp_port: port.to_i64(), insecure: true }
+    let a = tcaddr.Address { server: n.public_key(), disco: n.disco_key(), psk, regions: [tcaddr.Region { nodes: [relay] }], region_id: 0 }
+    defer a.wipe()
+    let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(file), .Truncate, 0o600)?
+    defer std.sys.Fs.close_quiet(move fd)
+    std.sys.Fs.write_all(fd, tcaddr.encode(a))?
+    say("serving")
+    let open: Vec<Echo> = []
+    let done: u64 = 0
+    let bytes: u64 = 0
+    while millis() < end {
+        for p in [tailcat.QR_PORT, tailcat.SYNC_PORT] {
+            while n.accept(p) is .Some(c) { open.push(Echo { c, port: p, held: std.bytes.Bytes.new(), total: 0, ended: false }) }
+        }
+        for e in mut open {
+            while true {
+                if e.held.len() == 0 && n.read(e.c, mut e.held, PIECE) == 0 { break }
+                let k = n.write(e.c, e.held)
+                e.total = e.total + k
+                e.held.consume(k)
+                if e.held.len() > 0 { break }
+            }
+            let state = n.connection(e.c)
+            // All read and all of it sent back: finished.
+            if !(state is .Open | .Connecting) && e.held.len() == 0 && !e.ended {
+                if state is .PeerFinished && n.read(e.c, mut e.held, PIECE) > 0 { continue }
+                e.ended = true
+                n.release(e.c)
+            }
+        }
+        for e in open {
+            if e.ended {
+                done = done + 1
+                bytes = bytes + e.total
+                if e.total > 100_000 { say("port ${e.port}: sent back ${e.total} bytes") }
+            }
+        }
+        open.retain { e => !e.ended }
+        turn(mut l, mut n, end)?
+    }
+    say("done; $done connections, $bytes bytes sent back, ${n.peer_count()} clients")
+}

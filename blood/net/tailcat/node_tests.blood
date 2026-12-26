@@ -1,0 +1,363 @@
+// Nodes against each other through a relay made here, with a clock made here.
+// The real tailcat and the real relay are in checks/net/tailcat.
+namespace tailcat.node_tests
+
+/// Published test bytes, no one's key.
+const RELAY_KEY: [u8; 32] = [0x77; 32]
+
+/// What the relay has of one node: what it said and was not taken yet, and
+/// what waits to be brought to it.
+struct Wire { up: std.bytes.Bytes, down: std.bytes.Bytes, joined: bool, key: [u8; 32] }
+
+struct Hub {
+    now: u64,
+    wires: Vec<Wire>,
+    /// Drop this many in a hundred packets.
+    loss: u64,
+    dice: std.rand.Rng,
+    carried: u64,
+    /// Packets to a key that is not here.
+    lost: u64,
+}
+
+fn hub(loss: u64) -> Hub { Hub { now: 1_000_000, wires: [], loss, dice: std.rand.seeded(loss + 1), carried: 0, lost: 0 } }
+
+fn wall(now: u64) -> std.time.Timestamp { std.time.Timestamp { ns: (1_790_000_000_000 + now.to_i64()) * 1_000_000 } }
+
+fn frame(mut to: std.bytes.Bytes, kind: u8, a: [u8], b: [u8]) {
+    to.push_byte(kind)
+    to.push_u32_be((a.len() + b.len()).to_u32())
+    to.push_bytes(a)
+    to.push_bytes(b)
+}
+
+/// Brings a packet to whoever has the key, as if `from` had sent it.
+fn deliver(mut h: Hub, from: [u8; 32], to: [u8; 32], data: [u8]) {
+    for w in mut h.wires {
+        if w.joined && w.key == to {
+            frame(mut w.down, 5, from, data)
+            return
+        }
+    }
+    h.lost = h.lost + 1
+}
+
+/// The relay's side of what node `i` said.
+fn relay(mut h: Hub, i: u64) fails { std.Malformed, std.NotFound } {
+    if !h.wires[i].joined && h.wires[i].up.len() > 0 && h.wires[i].up.byte(0) == 'G' {
+        let all = h.wires[i].up.view_of().to_vec()
+        let at = std.bytes.find(all, 0, all.len(), "\r\n\r\n")
+        if at == all.len() { return }
+        h.wires[i].up.consume(at + 4)
+        h.wires[i].down.push_str("HTTP/1.1 101 Switching Protocols\r\nUpgrade: DERP\r\nConnection: Upgrade\r\n\r\n")
+        frame(mut h.wires[i].down, 1, [0x44, 0x45, 0x52, 0x50, 0xf0, 0x9f, 0x94, 0x91], std.crypto.x25519_public(RELAY_KEY))
+    }
+    while h.wires[i].up.len() >= 5 {
+        let b = h.wires[i].up.view_of()
+        let n = std.bytes.load_u32_be(b, 1).to_u64()
+        if b.len() < 5 + n { return }
+        let kind = b[0]
+        let body = b[5..5 + n].to_vec()
+        h.wires[i].up.consume(5 + n)
+        let key: [u8; 32] = [0; 32]
+        if body.len() >= 32 { let _ = std.slice.copy_bytes(mut key, body[0..32]) }
+        if kind == 2 {
+            h.wires[i].key = key
+            h.wires[i].joined = true
+            let shared = nacl.shared(RELAY_KEY, key) ?? [0u8; 32]
+            let nonce: [u8; 24] = [9; 24]
+            frame(mut h.wires[i].down, 3, nonce, nacl.seal(shared, nonce, "{\"version\":2}"))
+        } else if kind == 4 {
+            h.carried = h.carried + 1
+            if h.dice.below(100) < h.loss { continue }
+            let from = h.wires[i].key
+            deliver(mut h, from, key, body[32..])
+        }
+    }
+}
+
+/// Lets node `i` and the relay talk until neither has more to say now.
+fn pump(mut h: Hub, i: u64, mut n: tailcat.Node) needs { std.sys.Random } fails { std.Malformed, std.NotFound } {
+    n.poll(h.now, wall(h.now), mut h.wires[i].up)
+    relay(mut h, i)?
+    if h.wires[i].down.len() > 0 {
+        let d = std.mem.replace(mut h.wires[i].down, std.bytes.Bytes.new())
+        n.receive(d, h.now, wall(h.now), mut h.wires[i].up)
+        relay(mut h, i)?
+    }
+}
+
+fn enter(mut h: Hub, mut n: tailcat.Node) -> u64 {
+    h.wires.push(Wire { up: std.bytes.Bytes.new(), down: std.bytes.Bytes.new(), joined: false, key: [0; 32] })
+    let i = h.wires.len() - 1
+    n.start(mut h.wires[i].up)
+    i
+}
+
+const PSK: [u8; 32] = [0x22; 32]
+
+fn address_of(s: tailcat.Node, psk: [u8; 32]) -> tcaddr.Address {
+    tcaddr.Address { server: s.public_key(), disco: s.disco_key(), psk, regions: [tcaddr.Region { nodes: [tcaddr.Node { host: "relay.example" }] }], region_id: 0 }
+}
+
+/// Lets time pass, both nodes talking, the server sending back all it gets.
+fn run(mut h: Hub, mut s: tailcat.Node, mut c: tailcat.Node, ms: u64, mut echo: Vec<tcp6.Id>) needs { std.sys.Random } fails { std.Malformed, std.NotFound } {
+    let end = h.now + ms
+    while h.now < end {
+        while s.accept(tailcat.QR_PORT) is .Some(x) { echo.push(x) }
+        for x in echo {
+            let room = s.room(x)
+            let b = std.bytes.Bytes.new()
+            if room > 0 && s.read(x, mut b, room) > 0 { let _ = s.write(x, b) }
+            if s.connection(x) is .PeerFinished && b.len() == 0 { s.close_write(x) }
+        }
+        pump(mut h, 0, mut s)?
+        pump(mut h, 1, mut c)?
+        h.now = h.now + 5
+    }
+}
+
+fn two(mut h: Hub, theirs: [u8; 32]) -> (tailcat.Node, tailcat.Node) needs { std.sys.Random } fails { tailcat.Error } {
+    let s = tailcat.Node.server([0x11; 32], PSK, "relay.example", h.now)?
+    let a = address_of(s, theirs)
+    let c = tailcat.Node.client(a, [0x33; 32], "relay.example", h.now) catch { e => {
+        s.close()
+        fail e
+    } }
+    let _ = enter(mut h, mut s)
+    let _ = enter(mut h, mut c)
+    (s, c)
+}
+
+fn echoed(loss: u64, size: u64) -> bool needs { std.sys.Random } fails { std.Malformed, std.NotFound, tailcat.Error } {
+    let h = hub(loss)
+    let (s, c) = two(mut h, PSK)?
+    defer s.close()
+    defer c.close()
+    let echo: Vec<tcp6.Id> = []
+    while !(c.state() is .Up) {
+        if c.state() is .NoAnswer | .Failed { return false }
+        run(mut h, mut s, mut c, 50, mut echo)?
+    }
+    let .Some(x) = c.connect(tailcat.QR_PORT, h.now) else { return false }
+    let out = std.rand.stream_bytes(7, size)
+    let sent: u64 = 0
+    let back = std.bytes.Bytes.new()
+    for _ in 0..40_000u64 {
+        if sent < size { sent = sent + c.write(x, out[sent..]) }
+        if sent == size { c.close_write(x) }
+        let _ = c.read(x, mut back, 1 << 20)
+        if c.connection(x) is .PeerFinished | .Closed && back.len() == size { break }
+        run(mut h, mut s, mut c, 5, mut echo)?
+    }
+    std.bytes.eq(back, out)
+}
+
+test "what is sent comes back" { provide { std.sys.Random.Live } { assert echoed(0, 300_000)? } }
+
+test "and with one packet in twenty lost" { provide { std.sys.Random.Live } { assert echoed(5, 300_000)? } }
+
+test "and with one in five lost" { provide { std.sys.Random.Live } { assert echoed(20, 60_000)? } }
+
+test "another pre-shared key: the hello is answered, the tunnel never opens" {
+    provide { std.sys.Random.Live } {
+        let h = hub(0)
+        let (s, c) = two(mut h, [0x23; 32])?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        run(mut h, mut s, mut c, 100, mut echo)?
+        assert c.state() is .Up
+        let .Some(x) = c.connect(tailcat.QR_PORT, h.now) else { return }
+        run(mut h, mut s, mut c, 30_000, mut echo)?
+        assert c.connection(x) is .Connecting
+        assert echo.len() == 0
+    }
+}
+
+test "nobody there: no answer after 10 seconds" {
+    provide { std.sys.Random.Live } {
+        let h = hub(100)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        run(mut h, mut s, mut c, 9_900, mut echo)?
+        assert c.state() is .Calling
+        run(mut h, mut s, mut c, 300, mut echo)?
+        assert c.state() is .NoAnswer
+        assert c.next() is .None
+    }
+}
+
+fn hello(key: [u8; 32]) -> Vec<u8> {
+    let b: Vec<u8> = ['m', 'e', 'o', 'w', 1]
+    b.push_bytes(key)
+    b.push_bytes([5u8; 32])
+    b
+}
+
+test "strangers fill no more than the places there are, and keep nobody out who is in" {
+    provide { std.sys.Random.Live } {
+        let h = hub(0)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        run(mut h, mut s, mut c, 100, mut echo)?
+        let .Some(x) = c.connect(tailcat.QR_PORT, h.now) else { return }
+        run(mut h, mut s, mut c, 200, mut echo)?
+        assert c.connection(x) is .Open
+        let to = s.public_key()
+        let dice = std.rand.seeded(3)
+        for i in 0..3000u64 {
+            let k: [u8; 32] = [0; 32]
+            let _ = std.slice.copy_bytes(mut k, std.rand.stream_bytes(dice.next(), 32))
+            deliver(mut h, k, to, hello(k))
+            if i % 10 == 9 { run(mut h, mut s, mut c, 100, mut echo)? }
+        }
+        assert s.peer_count() == tailcat.MAX_PEERS
+        let _ = c.write(x, "still here")
+        run(mut h, mut s, mut c, 200, mut echo)?
+        let b = std.bytes.Bytes.new()
+        let _ = c.read(x, mut b, 100)
+        assert std.bytes.eq(b, "still here")
+    }
+}
+
+/// A client with the right key and pre-shared key that sends inner packets
+/// from the address `as_`: whether the server's TCP took any of it.
+fn heard(as_: [u8; 16], mine: [u8; 32]) -> bool needs { std.sys.Random } fails { std.Malformed, std.NotFound, tailcat.Error, wireguard.BadKey, std.os.Errno } {
+    let h = hub(0)
+    let s = tailcat.Node.server([0x11; 32], PSK, "relay.example", h.now)?
+    defer s.close()
+    let _ = enter(mut h, mut s)
+    pump(mut h, 0, mut s)?
+    pump(mut h, 0, mut s)?
+    let me = std.crypto.x25519_public(mine)
+    h.wires.push(Wire { up: std.bytes.Bytes.new(), down: std.bytes.Bytes.new(), joined: true, key: me })
+    deliver(mut h, me, s.public_key(), hello(me))
+    let t = wireguard.Tunnel.new(mine, s.public_key(), PSK)?
+    defer t.wipe()
+    let stack = tcp6.Stack.new(as_, tcp6.Options {})?
+    let _ = stack.connect(tailcat.inner_address(s.public_key()), tailcat.QR_PORT, h.now)
+    let got: Vec<Vec<u8>> = []
+    for _ in 0..200u64 {
+        pump(mut h, 0, mut s)?
+        let out: Vec<Vec<u8>> = []
+        for p in stack.poll(h.now) { let _ = t.send(p, h.now, wall(h.now), mut out) }
+        // What the relay has for us: frames, each 5 bytes, the key, the packet.
+        let d = std.mem.replace(mut h.wires[1].down, std.bytes.Bytes.new())
+        let at: u64 = 0
+        while at < d.len() {
+            let n = std.bytes.load_u32_be(d, at + 1).to_u64()
+            t.receive(d.view_range(at + 37, at + 5 + n), h.now, wall(h.now), mut out, mut got)
+            at = at + 5 + n
+        }
+        t.poll(h.now, wall(h.now), mut out)
+        for x in out { deliver(mut h, me, s.public_key(), x) }
+        h.now = h.now + 5
+    }
+    stack.close()
+    // An answer that came back; or one that went to someone else, which TCP will want to repeat.
+    got.len() > 0 || s.stack.next() is .Some(_)
+}
+
+test "inside the tunnel a client speaks for itself alone" {
+    provide { std.sys.Random.Live } {
+        let mine: [u8; 32] = [0x44; 32]
+        assert heard(tailcat.inner_address(std.crypto.x25519_public(mine)), mine)?
+        assert !heard(tailcat.inner_address(std.crypto.x25519_public([0x45; 32])), mine)?
+    }
+}
+
+test "noise from anyone does no harm" {
+    provide { std.sys.Random.Live } {
+        let h = hub(0)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        run(mut h, mut s, mut c, 100, mut echo)?
+        let dice = std.rand.seeded(11)
+        let (sk, ck) = (s.public_key(), c.public_key())
+        for i in 0..20_000u64 {
+            let d = std.rand.stream_bytes(dice.next(), dice.below(200))
+            // Half of them begin as something that is looked at.
+            if d.len() > 5 && i % 2 == 0 {
+                if i % 4 == 0 { let _ = std.slice.copy_bytes(mut d[0..5], ['m', 'e', 'o', 'w', (i / 4 % 3).to_u8()]) } else { let _ = std.slice.copy_bytes(mut d[0..4], [(i / 4 % 5).to_u8(), 0, 0, 0]) }
+            }
+            if i % 3 == 0 { deliver(mut h, sk, ck, d) } else if i % 3 == 1 { deliver(mut h, ck, sk, d) } else { deliver(mut h, [7; 32], sk, d) }
+            if i % 50 == 0 { run(mut h, mut s, mut c, 5, mut echo)? }
+        }
+        let .Some(x) = c.connect(tailcat.QR_PORT, h.now) else { return }
+        run(mut h, mut s, mut c, 7000, mut echo)?
+        assert c.connection(x) is .Open
+    }
+}
+
+test "a relay that breaks the rules ends it" {
+    provide { std.sys.Random.Live } {
+        let n = tailcat.Node.server([0x11; 32], PSK, "relay.example", 0)?
+        defer n.close()
+        let tx = std.bytes.Bytes.new()
+        n.start(mut tx)
+        n.receive("HTTP/1.1 403 Forbidden\r\n\r\n", 0, wall(0), mut tx)
+        assert n.state() is .Failed
+        assert n.next() is .None
+    }
+}
+
+/// tailcat's own for the private key 0x11, 32 times, clamped (`tailcat-peer vectors`): the server's key and disco key.
+const VECTOR: str = "tcpGFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFygaFhToGjYWhuZGVycDdhLmV4YW1wbGVhNGkxOTIuMC4yLjdhNmsyMDAxOmRiODo6Nw"
+
+test "the keys and the inner address are tailcat's" {
+    provide { std.sys.Random.Live } {
+        let k: [u8; 32] = [0x11; 32]
+        k[0] = 0x10
+        k[31] = 0x51
+        let a = tcaddr.decode(VECTOR)?
+        assert std.crypto.x25519_public(k) == a.server
+        assert tailcat.disco_public(k) == a.disco
+        assert tailcat.inner_address(a.server) == [0xfd, 0x7a, 0x11, 0x5c, 0xa1, 0xe0, 0x7b, 0x4e, 0x90, 0x9b, 0xbe, 0x7f, 0xfe, 0x44, 0xc4, 0x65]
+        for _ in 0..64u64 {
+            let n = tailcat.new_key()?
+            assert n[0] & 7 == 0
+            assert n[31] & 0xC0 == 0x40
+        }
+    }
+}
+
+test "with every place taken by one who is in, a stranger waits" {
+    provide { std.sys.Random.Live } {
+        let s = tailcat.Node.server([0x11; 32], PSK, "relay.example", 0)?
+        defer s.close()
+        s.state = .Up
+        let tx = std.bytes.Bytes.new()
+        for i in 0..tailcat.MAX_PEERS { tailcat.packet(mut s, [i.to_u8() + 1; 32], hello([1; 32]), 1000, wall(1000), mut tx) }
+        assert s.peer_count() == tailcat.MAX_PEERS
+        for i in 0..s.peers.len() { s.peers[i].known = true }
+        let late: [u8; 32] = [200; 32]
+        tailcat.packet(mut s, late, hello(late), 200_000, wall(200_000), mut tx)
+        assert tailcat.by_key(s, late) is .None
+        // Five minutes without a word, and the place is free.
+        tailcat.packet(mut s, late, hello(late), 301_001, wall(301_001), mut tx)
+        assert tailcat.by_key(s, late) is .Some(_)
+        assert s.peer_count() == tailcat.MAX_PEERS
+    }
+}
+
+test "a relay that takes nothing makes no pile" {
+    provide { std.sys.Random.Live } {
+        let h = hub(0)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        run(mut h, mut s, mut c, 100, mut echo)?
+        let tx = std.bytes.Bytes.new()
+        for _ in 0..100u64 { tailcat.put(mut c, s.public_key(), std.rand.stream_bytes(1, 60_000), mut tx) }
+        assert tx.len() > 100_000
+        assert tx.len() < 270_000
+    }
+}

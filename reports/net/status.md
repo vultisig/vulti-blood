@@ -14,7 +14,7 @@
 
 ## Next
 
-1. The joined program: its last run on the finished parts.
+1. Limits of time in the joined program for a silent relay (`tailcat.md`, "Not covered").
 2. The residue scan and the reading of the machine code for the new cryptographic code, where those reports say it was not done.
 3. TLS to the relay (upstream's `pkg/tls`), choosing a relay, joining again: without these no real relay can be used.
 4. The agent (`blood/helpers/agent_net`, frozen): mDNS and tailcat in place of its stand-ins.

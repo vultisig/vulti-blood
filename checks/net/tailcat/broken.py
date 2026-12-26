@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Deliberately broken copies of blood/net/tailcat/node.blood, each of which
+the package's own tests must catch: broken.py SCRATCH [NUMBER ...]. The parts beneath have
+copies of their own (checks/net/{tcaddr,derp,wireguard,tcp6})."""
+import os, pathlib, shutil, subprocess, sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+COPIES = [
+    ("if x.len() >= 40 && std.bytes.eq(x[8..24], n.peers[i].inner) { n.stack.receive(x, now) }", "n.stack.receive(x, now)", "a client may speak for another inside"),
+    ("if n.peers.len() >= MAX_PEERS {", "if false {", "clients without end"),
+    ("let limit = if n.peers[i].known { SILENT_FOR } else { STRANGER_FOR }", "let limit = 0u64", "a stranger takes the place of one who is in"),
+    ("if now >= n.began + HELLO_FOR {", "if false {", "a client that never gives up"),
+    ("n.hello_at = now + HELLO_EVERY", "n.hello_at = std.u64.MAX", "one hello only"),
+    ("if d.len() < HELLO_LEN ||", "if false ||", "a short hello read past its end"),
+    ("k[31] = k[31] & 127 | 64", "k[31] = k[31]", "keys not clamped"),
+    ("\"github.com/tailscale/tailcat disco key v1\"", "\"github.com/tailscale/tailcat disco key v2\"", "another disco key"),
+    ("key[0..10]", "key[1..11]", "another inner address"),
+    ("n.state = .Failed\n        return", "return", "a relay's fault not noticed"),
+    ("if tx.len() + d.len() > MAX_WAITING { return }", "", "what waits for the relay grows without end"),
+]
+scratch = pathlib.Path(sys.argv[1]).resolve()
+only = [int(x) for x in sys.argv[2:]] or range(len(COPIES))
+ok = 0
+for i in only:
+    old, new, why = COPIES[i]
+    d = scratch / f"b{i}"
+    shutil.rmtree(d, ignore_errors=True)
+    (d / "ws").mkdir(parents=True)
+    subprocess.run([HERE / "stage.sh", d / "ws"], check=True)
+    f = d / "ws/blood/net/tailcat/node.blood"
+    s = f.read_text()
+    assert s.count(old) == 1, (i, why, s.count(old))
+    f.write_text(s.replace(old, new))
+    env = dict(os.environ, BLOOD_CACHE_DIR=str(scratch / "cache"))
+    (scratch / "cache").mkdir(exist_ok=True)
+    try:
+        r = subprocess.run(["blood", "--db", str(d / "db"), "test", "--release", "blood/net/tailcat"], cwd=d / "ws", env=env, capture_output=True, text=True, timeout=120)
+        last = [l for l in (r.stdout + r.stderr).splitlines() if "failed=" in l][-1:]
+        caught = bool(last) and r.returncode != 0 and "refused=0" in last[0] and "failed=0" not in last[0]
+        note = last[0] if last else (r.stdout + r.stderr)[-300:]
+    except subprocess.TimeoutExpired:
+        caught, note = True, "never ends (120 s; the right one takes 10)"
+    ok += caught
+    print(f"{'caught' if caught else 'NOT CAUGHT'}  {i:2} {why}: {note}", flush=True)
+print(f"{ok} of {len(only)} caught")
+sys.exit(ok != len(only))
