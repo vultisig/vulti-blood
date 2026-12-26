@@ -1,0 +1,90 @@
+# For the Mac agent: smooth frames and glass (topic render)
+
+Toolkit: vultisig/blood `vulti/ui-render` at `be42cf28` (holds `vulti/ui-all` at `c41212e9`). Written without a Mac: **expect compile errors**
+in `pkg/ui/mac/metal_mac.m` (class `UiFrameTimes`, the present and completion handlers), in `shell_mac.m` and in `SwiftFrames.swift`.
+
+**The question:** is Blood faster and smoother than SwiftUI on this Mac, and did the changes help?
+
+**Safe to run:** two programs that open a window of their own with made-up rows. No vault, network, keychain or clipboard, no system setting changed.
+They write only the files named below. They take the front: leave mouse and keyboard alone, close other work, plug the Mac in.
+
+## 1. Does Apple's compiler take it?
+
+```sh
+git clone --branch vulti/ui-render https://github.com/vultisig/blood ~/blood-render && cd ~/blood-render
+for f in shell_mac metal_mac; do xcrun clang -std=c23 -fobjc-arc -Wall -Wextra -Werror -fsyntax-only pkg/ui/mac/$f.m; done   # must print nothing
+blood test pkg/ui/mac_display_link_tests.blood pkg/ui/mac_smoke_tests.blood pkg/ui/mac_shell_tests.blood pkg/ui/system_host_tests.blood
+blood test pkg/ui/app pkg/ui/window_host_tests.blood pkg/ui/session/pacing_tests.blood pkg/ui/inspect/frames_tests.blood pkg/ui/blur_region_tests.blood
+```
+
+Send the full text of any error, with the smallest mend that compiles. `mac_smoke_tests` also covers the changed blur: "frost" must stay ok.
+
+## 2. The numbers
+
+```sh
+cd <vulti-blood>
+mac/ui-probes/render/build.sh ~/blood-render /tmp/render && cd /tmp/render
+system_profiler SPDisplaysDataType | grep -iE 'resolution|refresh|hertz|main'      # which display, how many Hz
+for i in 1 2 3; do ./ui-frames all; done            | tee blood.txt          # each run about 1 minute
+for i in 1 2 3; do ./ui-frames --at-once all; done  | tee blood-at-once.txt  # the behaviour before
+for i in 1 2 3; do ./swift-frames all; done         | tee swift.txt
+```
+
+Do it on the built-in 120 Hz display if there is one; say so if not. Each block is `name median p99 longest` in milliseconds.
+
+| Look at | Good | If not |
+|---|---|---|
+| first line says `(display)` | the present times arrive | `(handed over)`: the handlers do not fire; send the output |
+| `interval` in `list1000`, `list10000`, `push`, `ring` | median 8.3 at 120 Hz, p99 the same, `over-16.7ms` 0 | send `blood.txt` and step 4 |
+| `judder` | p99 under 0.5 | pacing or sampling is wrong |
+| `submit` p99 with and without `--at-once`, above all `wheel1000` | much lower without | cause 1 of the report is not real: say so |
+| `latency` | not higher than with `--at-once` | pacing costs response |
+| `update` in `busy` | 50 once a second, and one or two long intervals a second | expected; compare with Swift's `busy` |
+| `glass` against `solid`: `gpu` and `interval` | under 1 ms more | glass stays off |
+
+**What the Swift program cannot see:** its times are those of its main thread's display link, not of the display. A frame the window server shows late is
+invisible in it. So also run step 3 before saying who is smoother.
+
+## 3. The same judge for both: Instruments
+
+```sh
+xcrun xctrace list templates | grep -i -E 'hitch|animation|core animation|metal'
+for p in ui-frames swift-frames; do
+  xcrun xctrace record --template 'Animation Hitches' --time-limit 20s --output $p.trace --launch -- /tmp/render/$p list1000 push
+done
+xcrun xctrace export --input ui-frames.trace --toc        # then export the hitch table by its xpath, for both
+```
+
+The template's name and whether it supports macOS programs are from memory. If it is not there, use "Metal System Trace" and compare the
+display's "Surface" track by eye, or "Time Profiler" for the main thread, and say which.
+
+**The real apps:** the Swift experiment app with the 5,000-row test vault: record the same template while the list is scrolled by a script for 10 seconds and one entry is
+opened and closed five times. For a Blood screen, start it with `BLOOD_UI_FRAMES=/tmp/x.csv`, quit with Cmd+Q, then `./ui-frames --read /tmp/x.csv`.
+
+## 4. CPU, wake-ups and energy
+
+```sh
+./ui-frames --seconds 30 ring & sleep 5; top -l 5 -s 2 -pid $! -stats pid,cpu,idlew,power; wait     # the same with swift-frames
+```
+
+At rest: open `ui-smoke` or any `ui.app` program with two windows, touch nothing for a minute: CPU 0.0 and next to no idle wake-ups.
+
+## 5. To look at (a script for the window, a person's eye for the rest)
+
+1. Drag the window's edge while `./ui-frames --seconds 60 list1000` runs: the rows follow the width. Blank space below while it grows is expected, filled when released.
+2. Scroll by trackpad: even, no lag behind the fingers compared with `--at-once`.
+3. After a slide ends, the text must be sharp at once.
+4. `./ui-frames --seconds 30 glass` beside `./swift-frames --seconds 30 glass`: a picture of each. What differs: rim, blur, brightness, tint over light and dark rows?
+5. System Settings, Reduce transparency: does the Swift program's material turn solid? The benchmark ignores it on purpose; `ui.Backdrops` is what follows it.
+6. In the Swift experiment app: do the toolbar and sheets have Apple's glass by themselves on this system? A picture of the vault list and one sheet.
+
+## 6. Two facts to read for me
+
+- `print(SwiftUI.Animation.default, Animation.snappy(duration: 0.2), Animation.easeOut(duration: 0.2))` in a small Swift program: the default's and snappy's real numbers.
+- `grep -n -A30 'NSGlassEffectView' $(xcrun --show-sdk-path)/System/Library/Frameworks/AppKit.framework/Headers/NSGlassEffectView.h`: the public properties and
+  whether several can share one container.
+
+## Report
+
+`reports/handoff/mac/ui/render-mac.md`, with the text files under `render-mac/`: the display and its Hz, the three runs' tables, what compiled only after a mend, and a plain
+answer to the question at the top. A case where Swift is better is the most useful result.

@@ -1,0 +1,151 @@
+# Smooth frames, motion and glass in Blood's `ui` (topic render)
+
+2026-12-26. Toolkit: vultisig/blood `vulti/ui-render` at `be42cf28`, from `vulti/ui-all` at `c41212e9`.
+**No Mac here: no Objective-C was compiled and nothing was seen on a display.** So it is not shown yet that
+Blood is smoother than Swift. The Mac steps that decide it are in `reports/handoff/mac/ui/render.md`.
+
+## Outcome
+
+- **The work before the display is small.** 0.07 ms a frame for a list of 10,000 rows, 0.1 ms for a sliding page, no heap
+  allocation once warm (one core of a 2.1 GHz Xeon, no window). At 120 Hz a frame has 8.3 ms.
+- **So lost frames, if any, come from the hand-over to the display.** Reading found six causes there; five are changed.
+- **A recorder and a benchmark exist**, with a SwiftUI twin.
+- **Motion:** the app's springs were there; its easing curves and scaled entrances were missing and are added.
+- **Glass:** the toolkit already draws one on the Mac. Added: one switch, the system's settings, a cheaper blur.
+
+## 1. How a frame is made on the Mac, and where one is lost
+
+Lines are of `c41212e9`, under `pkg/ui/`.
+
+| Step | Where |
+|---|---|
+| One thread does it all: AppKit's events, the app's `update` and `draw`, layout, encoding, the wait for a drawable | `app/runner.blood:2708` on, `mac/shell_mac.m:3078` |
+| `CADisplayLink` of the window, 80 to 120 Hz, on the main run loop; paused when nothing moves | `mac/shell_mac.m:2693`, `:944` |
+| A tick is queued with its target time, and motion is sampled at that time | `mac/shell_mac.m:2213`, `:408` |
+| Three drawables, three frames in flight; the drawable is asked for as late as possible | `mac/metal_mac.m:5362`, `:6446` |
+| Every frame draws the whole window again. No damage tracking | `mac/metal_mac.m:5613` on |
+| Shaped lines and glyphs are cached; new glyphs are rationed over several frames | `mac/metal_mac.m:1030`, `:2653` |
+| Lists: only visible rows are declared (`VList`), but every scroll step runs `draw` | `slab/fenwick.blood:231`, `view.blood:742` |
+
+| # | Cause | Changed? |
+|---|---|---|
+| 1 | Input is presented at once and the tick presents too, so a refresh can get two frames. The third drawable runs out and `nextDrawable` blocks the only thread | **yes** |
+| 2 | A frame for input is sampled at "now", one for a tick at its target; a late tick falls back to "now". Motion steps unevenly though no frame is late | **yes** |
+| 3 | A window showing a list was not redrawn while its edge was dragged or a menu was open (`window/shell.blood:471`). The vault is such a window | **yes, in part** |
+| 4 | A slow `update` stops all motion until it returns | no, see below |
+| 5 | Two open windows woke the program every 16 ms at rest (`app/runner.blood:1244`) | **yes** |
+| 6 | Switching the display link off drew the whole window once more | **yes** |
+
+## 2. What changed
+
+- **One frame for each refresh** (`session/pacing.blood`, macOS, `ui.app` only). While the link runs, work waits for the next tick,
+  at most 35 ms. The first frame after rest is presented at once, so a click does not wait. During a scroll the link runs on for
+  100 ms after each frame.
+- **Even sampling.** A late frame is sampled at the next refresh that has not passed.
+- **Lists in a live resize** are laid out at each size and drawn anew at the end. Rows beyond those already realized stay blank until then.
+- **`Shell.each_frame(msg)`** gives `update` one message a refresh; `Shell.frame` ran the loop as fast as it could.
+
+Before and after, as far as Linux can tell:
+
+| | Before | After | What it is |
+|---|---:|---:|---|
+| Thread blocked waiting for a drawable, 2 s | over 100 ms | 0 | a model of a 120 Hz display with three drawables, input every 7 ms; a test, not a measurement |
+| Largest uneven step in the same model | over 1 ms | 0 | the same |
+| Longest sleep with two windows at rest | 16 ms | 60 s | from the runner's own wait |
+| Texels blurred for a 180 x 36 capsule, 860 x 660 window | 851,400 | under 85,140 | computed; the test's limit |
+
+**On the Mac the same program gives before and after:** `ui-frames --at-once` against `ui-frames`.
+
+**Not done**
+
+- **Slow callbacks (4).** Motion would need its own thread, and AppKit calls would have to be sent back. SwiftUI's main thread has the
+  same limit for most of its motion. The app should keep anything over some 4 ms off the UI thread; the recorder's `update` column shows it.
+- **Real redraws of a list during a drag (3).** `draw` cannot be called from inside AppKit's own loop. It needs a second stack or thread.
+- **Damage tracking.** The CPU side costs 0.07 ms; whether the GPU side matters is for the Mac to say.
+- `ui.run` is not paced and still wakes every 16 ms. The app uses `ui.app`.
+
+## 3. The recorder
+
+`BLOOD_UI_FRAMES=<file>` before any `ui` program; `ui-frames --read <file>` sums it up. For each frame: time in input and `update`,
+`draw`, layout, encoding, hand-over; allocations; on macOS also when the display showed it and the GPU's time.
+
+- Counted: gaps while something moves, and gaps up to 50 ms while a hand scrolls. A pause is not a slow frame.
+- "Over 8.3" means over 8.833 ms and "over 16.7" over 17.167 ms: refreshes are 8.333 ms apart and time stamps vary.
+- `judder` is how far a step of the motion was from the step on the display.
+- Off it costs a branch for each hook. **A stripped Linux program grows by 11 KB** for everything on this branch (`ui.checklist`, 931,760 to 942,416 bytes).
+- It writes times only: no text, no field contents.
+
+Windowless on Linux, `ui-frames --windowless`, milliseconds of work a frame (median, 99th percentile, longest).
+**Not the Mac:** fixed-width text, no glyphs, no GPU; "interval" means nothing there.
+
+| Scene | Work | Scene | Work |
+|---|---|---|---|
+| list, 1,000 rows | 0.069 0.127 0.212 | typing | 0.061 0.075 0.075 |
+| list, 10,000 rows | 0.066 0.113 0.131 | resize | 0.058 0.098 0.115 |
+| wheel, 1,000 rows | 0.072 0.126 0.169 | ring | 0.002 0.003 0.017 |
+| page slides over the list | 0.099 0.151 0.234 | list under glass | 0.070 0.120 0.148 |
+
+The Linux window could not be run: its GPU library and headers are not installed here, and I downloaded nothing for it.
+
+## 4. Motion
+
+Blood's `Spring { duration, bounce }` is mapped as SwiftUI's, by the toolkit's own note (`motion/motion.blood`): `smooth(d)` is `{d, 0}`, `spring(response r, dampingFraction z)`
+is `{r, 1 - z}`. A target changed midway keeps position and speed (tested at 39 moments for three of the app's curves).
+
+The app's curves, `apple/Shared/UI` at 3f6bfc16:
+
+| Swift | Where | Blood |
+|---|---|---|
+| `.smooth` 0.15, 0.2, 0.25, 0.3, 0.32 | RootView 33, 117, 634, 928 to 933, 982, 2147; VaultViews 748, 880, 1560 | `Spring { duration, bounce: 0.0 }` |
+| `.spring(response: 0.4, dampingFraction: 0.55)` | RootView 653, 664 | `Spring { duration: 0.4, bounce: 0.45 }` |
+| `.snappy(duration: 0.2)` | VaultViews 2403; InboxViews 32, 103 | `Spring { duration: 0.2, bounce: 0.15 }`; 0.15 is from memory |
+| `.easeOut` 0.06, 0.18, 0.2, 0.25 | Common 408; RootView 1256, 1315, 2138 | **new:** `ui.motion.eased(.Out, 0.2)` |
+| `.easeInOut` 0.4, 0.7 | RootView 609, 2195 | **new:** `.InOut` |
+| `.linear` 0.25, the code's ring once a second | VaultViews 1689 | **new:** `.Linear` |
+| `withAnimation {}` with no curve | PhotoViews 498, 591; HealthViews 267; ItemViews 411, 423; EmergencyViews 421 | the system's default, a spring; its numbers are for the Mac to read |
+| insertion `.scale(0.97)`, `.scale(0.96)`, `.scale` | RootView 19, 646, 772, 855, 2200; InboxViews 28 | **new:** `Style.enter_scale` |
+| `.offset(y:)`, `.opacity` | RootView 855, 868, 924 | `enter_dy`, `fade_enter`, `fade_exit` |
+
+- The Béziers of the three easings are Core Animation's, from memory. Leaving nodes fade but do not shrink or slide: a gap.
+- `.contentTransition(.symbolEffect(.replace))` (HealthViews 271) has no counterpart.
+
+## 5. Glass
+
+**What the Swift app has:** no `glassEffect`, no `NSVisualEffectView`. `.ultraThinMaterial` six times in `Shared/UI` (ImportViews 287; RootView 201, 359;
+ItemViews 636; EmergencyViews 415, 448) and once in the iPhone scanner; `.regularMaterial` once (VaultViews 853). **Those small surfaces are parity; the rest is bonus.**
+Whether macOS gives the app's own bars and sheets glass by itself is for the Mac agent to look at.
+
+| | Apple's, a hosted system view | Blood's own, in the renderer |
+|---|---|---|
+| State | behind the whole window: in upstream (`Window.set_glass`). For one surface: not built | in upstream: live blur of the page, bent at the rim, sheen, highlights |
+| Look | the real one | an imitation. The tint does not adapt to what is behind it |
+| What it can blur | what lies behind it. Blood's page is one Metal layer, so glass over a list needs the page and what is on the glass in two layers | the page under any overlay, up to 8 surfaces |
+| Reduced transparency, contrast | by itself | now handled in one place |
+| Other systems | macOS only | macOS; elsewhere a dense tint |
+| Cost | not measured | not measured on a GPU; the blur is now the size of the surface |
+| What it would still take | two layers kept in step with a native view for each surface; the overlay layer for hosted views is a start | tint that adapts: a shader change, and the compiled shader library can only be rebuilt on a Mac |
+
+**Built: Blood's own,** the cheaper. `ui.Backdrops` is the one switch: `glass: false` gives the materials the Swift app has, `true` glass everywhere, and reduced
+transparency makes every surface solid. A screen names a surface `.Solid`, `.Thin` or `.Regular`. The tints (0.55 and 0.72) are guesses until compared with the reference pictures.
+
+I recommend leaving glass off until the comparison with Swift is won, then judging it by the `glass` scene against `solid`.
+
+## 6. The memory question
+
+My reading does not explain the 184 MB outside Metal's count. The renderer's textures, buffers and three drawables are all counted by Metal.
+`reports/handoff/mac/ui/system.md`, step 4, stays the way to find out.
+
+## 7. Checks
+
+- **`pkg/ui`, whole: 2,018 of 2,019.** The one failure, "C23 embeds the shader sources", needs clang 19 or later (`#embed`) and fails on the base too. The tests ask for a program named
+  `clang-23`; I gave them clang 18 under that name. Without it the base fails 32 here, all for that reason.
+- **Broken copies: 28 of 28 caught** (`mac/ui-probes/render/broken.py`), six of them run on the last commit, the others one or two commits before it. One was missed at first, and its test was mended.
+- `system_mac.inc` type-checks against the system session's hand-written stubs. `metal_mac.m` and `shell_mac.m` were not compiled at all.
+- Three pins on the size of `Style` were raised from 456 to 464 bytes for the new fields.
+- `SwiftFrames.swift` was never compiled.
+
+## 8. For the merge
+
+- **The event loop changed:** `app/runner.blood` (`advance_step`, `compute_wait_ms`, `present_slot`, `poll_and_begin_route`), macOS only. `Runner.set_paced(false)` gives the old behaviour.
+- New keys in `ui_system.h`: 10, 11, 19, 20. New present flag: 0x20.
+- Upstream dev (`edc62cdc`) has none of this; it removed `ui.Metrics`, which I did not use. Drafts: `reports/fork/upstream-issues-ui/render-1` to `render-4`.

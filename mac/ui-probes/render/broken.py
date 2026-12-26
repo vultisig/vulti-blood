@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Breaks a copy of pkg/ui in one place at a time and expects the tests to notice.
+broken.py <worktree of vultisig/blood at vulti/ui-render, changed and put back>... [-- name...]
+With several worktrees the cases are shared out among them and run at the same time."""
+import subprocess, sys, pathlib, threading, queue
+args = sys.argv[1:]; cut = args.index("--") if "--" in args else len(args)
+roots = [pathlib.Path(a) for a in args[:cut]]; only = args[cut + 1:]
+F, P, R, W = "pkg/ui/inspect/frames_tests.blood", "pkg/ui/session/pacing_tests.blood", "pkg/ui/app/runner_internal_tests.blood", "pkg/ui/window_host_tests.blood"
+E, O, B, S, H = "pkg/ui/motion/ease_tests.blood", "pkg/ui/opt_in_motion_tests.blood", "pkg/ui/backdrop_tests.blood", "pkg/ui/blur_region_tests.blood", "pkg/ui/system_host_tests.blood"
+CASES = [ # name, file, old, new, tests that must fail
+ ("recorder: a pause counted as a late frame", "pkg/ui/inspect/frames.blood", "                .Rest => false\n", "                .Rest => true\n", F),
+ ("recorder: a hand at rest counted", "pkg/ui/inspect/frames.blood", ".Input => gap <= ui.FRAME_INPUT_PAUSE", ".Input => true", F),
+ ("recorder: lost frames not counted", "pkg/ui/inspect/frames.blood", "            out.lost += 1u64\n", "", F),
+ ("recorder: waiting charged to the last phase", "pkg/ui/inspect/frames.blood", "    if l.on { switch_phase(mut l, .None) }", "    if l.on { () }", F),
+ ("recorder: ring read from the wrong end", "pkg/ui/inspect/frames.blood", "l.kept[(l.total + i) % n]", "l.kept[i]", F),
+ ("pacing: input presented between ticks", "pkg/ui/session/pacing.blood", "    link_on && !p.due && p.heard_ns", "    link_on && false && p.heard_ns", P),
+ ("pacing: work kept for ever without a tick", "pkg/ui/session/pacing.blood", " && now_ns < p.heard_ns + ui.PACE_HOLD_NS\n", "\n", P),
+ ("pacing: late frames sampled at the clock", "pkg/ui/session/pacing.blood", "    p.tick_ns + missed * p.refresh_ns\n", "    let _ = missed\n    now_ns\n", P),
+ ("pacing: a wavering tick thrown away", "pkg/ui/session/pacing.blood", "clock_ns - target_ns < p.refresh_ns / 2u64 { clock_ns }", "clock_ns - target_ns < 0u64 { clock_ns }", P),
+ ("runner: held work presented", "pkg/ui/app/runner.blood", "        if slot_holds(r.live[ix], pace) {\n", "        if false && slot_holds(r.live[ix], pace) {\n", R),
+ ("runner: held work spins the loop", "pkg/ui/app/runner.blood", "            if !slot_holds(r.live[i], pace) { return 0u64 }\n", "            return 0u64\n", R),
+ ("runner: ticks not noted", "pkg/ui/app/runner.blood", "                    r.live[ix].pace.tick(ev.t_ns, now)\n", "", R),
+ ("runner: each_frame sent at every turn", "pkg/ui/app/runner.blood", "    if !ticked && r.each_ns != 0u64", "    if false && r.each_ns != 0u64", R),
+ ("runner: two windows still wake at rest", "pkg/ui/app/runner.blood", "r.live.len() > 1u64 && !r.shared_wake && cap", "r.live.len() > 1u64 && cap", R),
+ ("window: stopping the link draws a frame", "pkg/ui/window/shell.blood", "    if link_only { extra_flags = extra_flags | ui.PRESENT_LINK_ONLY }\n", "    let _ = link_only\n", W),
+ ("window: text left between pixels", "pkg/ui/window/shell.blood", "eff_kind is ui.engine.FrameKind.Idle && !unsettled", "eff_kind is ui.engine.FrameKind.Idle", W),
+ ("window: a list not placed in a live resize", "pkg/ui/window/shell.blood", "        && !w.measure_host_changed(sh.host_text())", "        && !w.slab.v.reads_viewport && !w.measure_host_changed(sh.host_text())", W),
+ ("window: a list not drawn anew after it", "pkg/ui/window/shell.blood", "    if resized && w.slab.v.reads_viewport {", "    if false && resized {", W),
+ ("ease: slow end where the start should be", "pkg/ui/motion/motion.blood", "        .Out => (0.0f32, 0.58f32)", "        .Out => (0.42f32, 1.0f32)", E),
+ ("ease: jumps when turned round", "pkg/ui/motion/spring.blood", "finite_pose(safe_target + x * (1.0 - y),", "finite_pose(safe_target + x * (1.0 - y) * 0.9,", E),
+ ("enter_scale: starts at full size", "pkg/ui/slab/motion.blood", "x: style.scale * es, v: 0.0", "x: style.scale, v: 0.0", O),
+ ("backdrops: see-through though less is asked", "pkg/ui/backdrop.blood", "    if b.look.reduce_transparency { return 1.0 }\n", "", B),
+ ("backdrops: contrast ignored under glass", "pkg/ui/backdrop.blood", "    if !b.glass || !b.blurs || edge { return seen }", "    if !b.glass || !b.blurs { return seen }", B),
+ ("blur: region too small for the last pass", "pkg/ui/ui_clips.h", "UI_BLUR_STEPS[p] * UI_BLUR_TAPS + 1.0f", "UI_BLUR_STEPS[p] * 2.0f + 1.0f", S),
+ ("C: the report's path comes from anywhere", "pkg/ui/ui_system.h", "    return path && path[0] ? path : NULL;", "    return path && path[0] ? path : \"/tmp/ui-frames\";", H),
+ ("C: a frame's numbers read backwards", "pkg/ui/ui_system.h", "(uint64_t)data[at + i] << (8u * (i % 8u))", "(uint64_t)data[at + i] << (8u * (7u - i % 8u))", H),
+ ("report: a lost frame read as shown", "pkg/ui/examples/frames.blood", "shown_ns: n[5u64]", "shown_ns: n[4u64]", "pkg/ui/examples/frames_tests.blood"),
+ ("C: a second report replaces the first", "pkg/ui/ui_system.h", "begun ? \"ab\" : \"wb\"", "\"wb\"", H),
+]
+todo = queue.Queue(); picked = [c for c in CASES if not only or c[0] in only]
+for c in picked: todo.put(c)
+missed = []; lock = threading.Lock()
+def work(root):
+    while True:
+        try: name, file, old, new, tests = todo.get_nowait()
+        except queue.Empty: return
+        p = root / file; text = p.read_text()
+        if text.count(old) != 1:
+            with lock: missed.append(name); print(f"STALE   {name}: found {text.count(old)} times", flush=True)
+            continue
+        p.write_text(text.replace(old, new))
+        try: r = subprocess.run(["blood", "test", tests], cwd=root, capture_output=True, text=True)
+        finally: p.write_text(text)
+        out = r.stdout + r.stderr; line = ([l for l in out.splitlines() if "listed=" in l] or ["no result"])[-1]
+        caught = r.returncode != 0 and "failed=0" not in line and "refused=0" in line
+        with lock:
+            if not caught: missed.append(name)
+            print(f"{'caught ' if caught else 'MISSED '} {name}: {line}", flush=True)
+threads = [threading.Thread(target=work, args=(r,)) for r in roots]
+[t.start() for t in threads]; [t.join() for t in threads]
+print(f"{len(picked)} broken copies, {len(missed)} not caught"); sys.exit(bool(missed))
