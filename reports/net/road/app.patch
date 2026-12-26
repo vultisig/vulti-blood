@@ -34,7 +34,7 @@ index 0000000..263c254
 +    provide { here.Here } { road.Road.open(move o)? }
 +}
 diff --git a/blood/ui_app/main.blood b/blood/ui_app/main.blood
-index 5a4ab2e..5b498ae 100644
+index 5a4ab2e..e46698a 100644
 --- a/blood/ui_app/main.blood
 +++ b/blood/ui_app/main.blood
 @@ -224,12 +224,33 @@ pub fn main() -> u8 {
@@ -70,7 +70,7 @@ index 5a4ab2e..5b498ae 100644
      }
  }
 +
-+fn go(walks: bool, folder: str, scripts: [str], given: u64) -> u8 needs { std.Unsafe, app.device.Board, app.device.Disk, app.device.Keys, app.device.Now, app.device.Panels, app.device.Pictures, app.host.Host, app.link.Link, key_shares.Vc, picture.Libm, picture.Libmf, std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, ui.WindowHost } {
++fn go(walks: bool, folder: str, scripts: [str], given: u64) -> u8 needs { std.Unsafe, std.sys.Poll, app.device.Board, app.device.Disk, app.device.Keys, app.device.Now, app.device.Panels, app.device.Pictures, app.host.Host, app.link.Link, key_shares.Vc, picture.Libm, picture.Libmf, std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, ui.WindowHost } {
 +    if walks {
 +        let waiting = std.sync.Shared.new_mutex<Vec<(u64, Job)>>([])
 +        defer std.sync.Shared.release_mutex<Vec<(u64, Job)>>(move waiting)

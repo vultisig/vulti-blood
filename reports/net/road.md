@@ -88,5 +88,5 @@ looked for secrets left in its memory: frames are sealed but for the plain ones,
 the folder), and `open_road.blood`, which picks the Bonjour: Blood's own in `core/`, macOS's in `on_mac/`. In `main` the identity lies in the test
 folder; C's `net_identity` takes that place: `read` before `open_road`, `keep` in each round when `identity()` gives a text. Its check of the text fits the form above.
 
-With the patch: the app's tests 216 of 216, `walk.sh` as without it, and **the Mac's half compiles here** (`VB_FOR=macos`, `--target macos-arm64 --emit ir`), with Apple's Bonjour under the
+With the patch: the app's tests 232 of 232, `walk.sh` as without it, and **the Mac's half compiles here** (`VB_FOR=macos`, `--target macos-arm64 --emit ir`), with Apple's Bonjour under the
 road. Not linked, not run.
