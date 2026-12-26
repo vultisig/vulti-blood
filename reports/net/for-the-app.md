@@ -35,7 +35,7 @@ offered, so a Swift device sends the JSON form; `Link` is used on the main threa
 
 | | What is missing | Proposal |
 |---|---|---|
-| **1 Building** (RAN) | The core's own `xchacha` and the package `xchacha`, which `libtailcat` needs, are one namespace: 16 times `duplicate_definition`, nothing builds | In `workspace.sh` leave `xchacha/xchacha` out of `files`, take the package `blood/xchacha` as a member and a `Dep`: the file is the same byte for byte. **RAN**: the whole core, its 329 functions, `libtailcat` and `bonjour` in one program. Not tried: with `ui`, `ui_shell` and the fork's std, which are not here. The app's `caps` need `.Net` too |
+| **1 Building** (RAN) | Two packages' worth of `xchacha` in one workspace are refused; with the toolkit in the program, `libtailcat`'s calls for C are linked too and ask for its C half; `cbor` wants a lock | `for-the-app/workspace.patch`, for `workspace.sh` and `package.blood`: see "In one program with the app" |
 | **2 The way there** | `Link` never hears whom to dial: `answer_code` reads the code and its name from `split_qr` and leaves the third field, the address | `Link.dial(sid, address)` before the `hello`; empty: Bonjour alone |
 | **3 The host's address** | `App.offer` and `pair.offer` make the code with `vb_mac_qr_with_vault` | `Link.address()`, and `vb_mac_qr_with_tailcat` when there is one. The app waits up to 4 s for it, without holding the window: a step of its own before the code shows |
 | **4 Which sessions are there** | Nothing tells `Link` that a code is on screen, nor that a run ended (`Channel.end` has no `Link`). So it cannot know when to advertise, which `hello` to take, or when to hang up | One call at the end of `work`: `Link.keep(all)`, the `sid`s still in use and which of them wait for a `hello`. What is not in it is hung up, after what was sent has gone. No other signature changes |
@@ -48,6 +48,17 @@ offered, so a Swift device sends the JSON form; `Link` is used on the main threa
 | Later | `tc` and `tcs` are neither sent nor read; those a vault already has are kept (`stored.blood`). Without them scanning a code still works, since the code has the address; automatic sync does not | with automatic sync |
 
 Rows 1 to 6 are needed for the first connection, 7 for a link that lasts. The layer's `needs` are the long list under "Dependencies", and `main` provides it.
+
+### In one program with the app
+
+`for-the-app/workspace.patch` (17 lines more, 3 fewer; nothing in the core or the packages changes). RAN on Linux with vultisig/blood at both pins, `8a542c6b` and `a867a941`, each with its own std:
+
+- The whole core, `ui`, `ui_shell`, `libtailcat`, `bonjour` and that std build into one program, with the package `blood/xchacha` in place of the core's copy. `workspace.sh` compares the two and stops if they ever differ. Nothing is fetched.
+- That program ran the network's checks beside Tailscale's library: `direct.py` 33 of 33. For this it had `checks/net/direct` in it, which the patch does not bring.
+- The app's own checks, the same with the patch as without: tests 105 of 105 (the patch alone), `walk.sh` 487 lines good and the same 3 not (the program above). `pair.sh` 185 of 185 with the program above; not run without.
+- Size: 8.06 MB without, 9.57 MB with the network used.
+- **Only a build shows the second fault**: `blood check` passes without the third part of the patch, and the link fails.
+- macOS: not built here, with or without the patch: the toolkit's C files want Apple's headers.
 
 ## The calls
 
