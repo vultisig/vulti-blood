@@ -110,7 +110,7 @@ fn field_name(kind: str, key: str) -> str {
 fn draw_code_for(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink) {
     page(mut v, 24.0) { mut v =>
         app.look.guide(mut v, s.t(title), "", c)
-        app.look.code(mut v, s.flow.qr, s.t("Vulti code"), 280.0, c)
+        code_or_wait(s, mut v, s.flow.qr, c)
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
     }
 }

@@ -11,7 +11,7 @@ pub fn draw_add_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         app.look.guide(mut v, s.t(if a.keyed { "Scan with the new device" } else if a.sides.len() < 2 { "Scan with your other device" } else { "Now scan with the new device" }), "", c)
         let qr = a.code()
         defer std.text.zeroize(mut qr)
-        if !qr.is_empty() { app.look.code(mut v, qr, s.t("Vulti code"), s.code_side(), c) }
+        code_or_wait(s, mut v, qr, c)
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
     } }
 }

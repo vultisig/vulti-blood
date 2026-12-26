@@ -7,8 +7,7 @@
 // Each side is one step for each message: `poll` takes what has come. A step
 // that is not the one waited for ends the run.
 //
-// Not here: a device whose key changed (`Repin`), files over the link, sketches,
-// pings and time limits.
+// Not here: a device whose key changed (`Repin`), files over the link, sketches.
 namespace app
 
 @derive(Copy, Eq) pub enum Turn {
@@ -23,11 +22,18 @@ namespace app
     Linked
 }
 
+@derive(Copy) pub struct Mark { at: u64 = 0, count: u64 = 0 }
+
 pub struct Flow {
     turn: Turn = .None
     ch: app.link.Channel = app.link.Channel {}
     /// The code to show. SECRET until it was answered.
     qr: str = ""
+    /// The code while this device's address is waited for (`app.pair.Side.dress`).
+    bare: str = ""
+    /// When a frame last came and went, and how many had: the link's `ping` and its end.
+    heard: Mark = Mark {}
+    spoke: Mark = Mark {}
     /// The core's initiator or responder.
     half: u64 = 0
     /// The vault an unlock is of, and the new device's while it is made.
@@ -49,6 +55,7 @@ pub fn Flow.on(f: Flow) -> bool { f.turn != .None }
 pub fn Flow.end(mut f: Flow) {
     f.ch.end()
     std.text.zeroize(mut f.qr)
+    std.text.zeroize(mut f.bare)
     f.stored.end()
     f.mine.zeroize()
     app.call.end(f.half)
@@ -71,16 +78,54 @@ pub fn App.hang_up(mut s: App, why: str) needs { app.link.Link } {
 // ------------------------------------------------------------- the handshake
 
 /// Shows a code (`HostServer.offer`): `purpose` is the core's number of it.
-fn App.offer(mut s: App, purpose: u8, name: str) needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+fn App.offer(mut s: App, purpose: u8) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let p: [u8] = [purpose]
     let key = app.device.Keys.identity_key()
     s.flow.half = app.call.made(|mut out| mac.pairing.vb_mac_session_initiator_new(p, key, mut out))?
     let bare = app.call.plain(1024, |mut out| mac.pairing.vb_mac_session_initiator_qr(s.flow.half, mut out))?
     defer bare.zeroize()
     let o = offer_of(std.text.from_utf8_slice(bare) ?? "")?
-    s.flow.qr = app.call.text(2048, |mut out| mac.pairing.vb_mac_qr_with_vault(bare, name, mut out))?
+    s.flow.bare = std.text.from_utf8_slice(bare) ?? ""
     s.flow.ch = app.link.Channel { sid: std.enc.hex_str(o.sid), host: true }
     s.flow.turn = .Hello
+    let _ = s.dress_flow()?
+}
+
+fn App.dress_flow(mut s: App) -> bool needs { app.link.Link } fails { app.call.Fault } {
+    if s.flow.bare.is_empty() { return false }
+    s.flow.qr = app.pair.code_of(s.flow.bare, s.flow.stored.name)?
+    if s.flow.qr.is_empty() { return false }
+    std.text.zeroize(mut s.flow.bare)
+    s.flow.bare = ""
+    true
+}
+
+/// The codes that waited for this device's address (`HostServer`, 4 s at most).
+pub fn App.dress(mut s: App) needs { app.link.Link } {
+    let done: Result<bool, app.call.Fault> = try {
+        let new = s.dress_flow()?
+        for x in mut s.sharing.setup.sides { if x.1.dress()? { new = true } }
+        for x in mut s.sharing.adding.sides { if x.dress()? { new = true } }
+        for x in mut s.sharing.renaming.sides { if x.dress()? { new = true } }
+        new
+    }
+    match done { .Ok(new) => if new { s.version += 1 }, .Err(e) => { let why = s.said(e); s.stop(); s.fail(why) } }
+}
+
+fn one_session(mut all: Vec<(str, bool)>, c: app.link.Channel) { if c.there() { all.push((c.sid.clone(), c.host && c.session == 0)) } }
+
+/// Every session in use, and whether its other side is still to come.
+pub fn App.sessions(s: App) -> Vec<(str, bool)> {
+    let all: Vec<(str, bool)> = []
+    one_session(mut all, s.flow.ch)
+    for f in s.left { one_session(mut all, f.ch) }
+    for x in s.sharing.setup.sides { one_session(mut all, x.1.ch) }
+    for r in s.sharing.left { for x in r.sides { one_session(mut all, x.1.ch) } }
+    for x in s.sharing.adding.sides { one_session(mut all, x.ch) }
+    for r in s.sharing.finishing { for x in r.sides { one_session(mut all, x.ch) } }
+    for x in s.sharing.renaming.sides { one_session(mut all, x.ch) }
+    for r in s.sharing.unrenamed { for x in r.sides { one_session(mut all, x.ch) } }
+    all
 }
 
 struct Offer { purpose: u8, pin: Vec<u8>, sid: Vec<u8> }
@@ -156,7 +201,7 @@ fn App.finish(mut s: App, m: app.link.In) needs { app.link.Link } fails { app.ca
 // ----------------------------------------------------------------- starting
 
 /// Unlock, of a vault with another device: this one shows the code (`showCode`).
-fn App.show_code(mut s: App) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+fn App.show_code(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let name = s.typed[NAME].text()
     defer std.text.zeroize(mut name)
     let n = app.keys.normal(name) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "invalid vault name" } }
@@ -171,7 +216,7 @@ fn App.show_code(mut s: App) needs { app.device.Disk, app.device.Keys, key_share
         return
     }
     s.flow.stored = v
-    s.offer(2, n)?
+    s.offer(app.pair.UNLOCK)?
     s.screen = .Hosting
 }
 
@@ -181,8 +226,9 @@ fn App.answer_code(mut s: App, text: str) needs { app.device.Disk, app.device.Ke
     let b = try { app.call.checked(4096, |mut out| mac.pairing.vb_mac_split_qr(text, mut out))? } catch { _ => { fail bad } }
     defer b.zeroize()
     let i = mac.wire.In.new(b.view_of()[1..])
-    let (.Some(qr), .Some(name)) = (i.secret(), i.text()) else { fail bad }
+    let (.Some(qr), .Some(name), .Some(route)) = (i.secret(), i.text(), i.secret()) else { fail bad }
     defer std.text.zeroize(mut qr)
+    defer std.text.zeroize(mut route)
     let o = offer_of(qr)?
     if o.purpose == app.pair.PAIR {
         // A setup of a new vault: this device must have none of that name.
@@ -190,6 +236,7 @@ fn App.answer_code(mut s: App, text: str) needs { app.device.Disk, app.device.Ke
         if !app.device.Keys.person(s.words.with("Add vault {0}?", [name.clone()])) { s.rest(); return }
         let f = app.stored.find(name)?
         if move f.vault is .Some(v) { let had = v; had.end(); fail app.call.Fault { tag: app.call.OTHER, why: s.t("Already set up") } }
+        app.link.Link.dial(std.enc.hex_str(o.sid), route)
         s.join_setup(qr, name, f.slot, f.decoy_slot)?
         return
     }
@@ -197,6 +244,8 @@ fn App.answer_code(mut s: App, text: str) needs { app.device.Disk, app.device.Ke
     s.stop()
     if !app.device.Keys.person(s.words.with(if o.purpose == app.pair.ADD { "Add this device to {0}?" } else { "Unlock {0}?" }, [name.clone()])) { s.rest(); return }
     let f = app.stored.find(name)?
+    // Whoever does not go on with it is not in `sessions` at the end of the round, and it is hung up.
+    app.link.Link.dial(std.enc.hex_str(o.sid), route)
     if o.purpose == app.pair.ADD { s.join_vault(qr, o.pin, name, move f)?; return }
     if move f.vault is .Some(v) { s.flow.stored = v } else {
         app.call.end(f.slot)
@@ -218,13 +267,28 @@ pub fn App.device_name(s: App, v: app.stored.Stored, id: u8) -> str {
 
 // ----------------------------------------------------------------- the steps
 
+/// Link.swift:16-18: seconds without sending until a `ping`, and without hearing until the link is lost.
+pub const PING_AFTER: u64 = 20
+pub const LOST_AFTER: u64 = 50
+
+/// The open link's time: says that this device is still there, and notices when the other is not.
+fn App.keep_link(mut s: App) needs { app.link.Link } {
+    if s.flow.turn != .Linked { return }
+    if s.flow.heard.at == 0 || s.flow.heard.count != s.flow.ch.got { s.flow.heard = Mark { at: s.now, count: s.flow.ch.got } }
+    if s.flow.spoke.at == 0 || s.flow.spoke.count != s.flow.ch.sent { s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } }
+    if s.now >= s.flow.heard.at + LOST_AFTER { s.flow.end(); s.version_up(); return }
+    if s.now >= s.flow.spoke.at + PING_AFTER {
+        try { s.flow.ch.send(app.link.message("ping"))?; s.flow.spoke = Mark { at: s.now, count: s.flow.ch.sent } } catch { _ => { s.flow.end(); s.version_up() } }
+    }
+}
+
 /// Takes what has come from the other device.
 pub fn App.poll(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
     while s.flow.on() {
         let went: Result<bool, app.call.Fault> = try s.step()
         match went {
             .Ok(true) => (),
-            .Ok(false) => return,
+            .Ok(false) => { s.keep_link(); return }
             .Err(e) => {
                 let apart = e.tag == STALE || e.why == "Other device: $OUT_OF_STEP"
                 let why = if apart && s.flow.peer != 0 { s.words.with("{0} and this device are out of step: one missed the last key change. Unlock with another of your devices, then bring the one left out back with Add device", [s.device_name(s.flow.stored, s.flow.peer)]) } else { s.said(e) }

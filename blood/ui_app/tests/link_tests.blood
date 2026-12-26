@@ -1,0 +1,159 @@
+/// What the way to another device is told and asked, whatever it is: over the wire in memory.
+namespace app.link_tests
+
+const T0: u64 = 1766700000
+const NAME: str = "blood test three"
+const AT: str = "tc-test-address-not-real"
+
+
+fn files() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new()) }
+fn put(w: std.sync.Shared<std.sync.Mutex<app.device.Files>>, name: str, text: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(w, |mut f: app.device.Files| f.set(name, std.bytes.of_str(text))) }
+fn read(w: std.sync.Shared<std.sync.Mutex<app.device.Files>>, name: str) -> str { std.text.from_utf8_lossy(std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(w, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(name) }) ?? []) }
+
+/// What a code says of its host's address.
+fn route(code: str) -> str fails { app.call.Fault } {
+    let b = app.call.checked(4096, |mut out| mac.pairing.vb_mac_split_qr(code, mut out))?
+    let i = mac.wire.In.new(b.view_of()[1..])
+    let _ = i.secret()
+    let _ = i.text()
+    i.text() ?? "none"
+}
+
+test "a code waits for this device's address and has it; the other device seeks that one; what is left is hung up" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        put(wire, "address", "wait")
+        a.create("This computer and two phones", wire)
+        assert a.kind() == "setup2" && a.w.s.shown_code() == "" && !a.seen().contains("Vulti code") && a.w.s.waits()
+        assert app.setup_screens_tests.say(app.layout.everywhere(mut a.w))
+        put(wire, "address", AT)
+        a.turn(wire)
+        assert a.seen().contains("AXGroup Vulti code") && route(a.w.s.shown_code())? == AT
+        let sid = a.w.s.sharing.setup.sides[0].1.ch.sid.clone()
+        assert read(wire, "keep.Mac A") == "$sid waits\n"
+        // 4 s went by with none: a code without it, and the guest looks near by alone.
+        b.scan(a.w.s.shown_code(), wire)
+        assert read(wire, "dial.$sid") == AT && read(wire, "keep.Phone B") == "$sid on\n"
+        put(wire, "address", "")
+        for _ in 0..3 { a.turn(wire); b.turn(wire) }
+        assert route(a.w.s.shown_code())? == "" && read(wire, "keep.Mac A").contains("$sid on\n") && read(wire, "keep.Mac A").contains(" waits\n")
+        c.scan(a.w.s.shown_code(), wire)
+        for _ in 0..12 { a.turn(wire); b.turn(wire); c.turn(wire) }
+        for k in [a.kind(), b.kind(), c.kind()] { assert k == "unlocked" }
+        for n in ["Mac A", "Phone B", "Phone C"] { assert read(wire, "keep.$n") == "" }
+
+        // An unlock and an Add device wait for it the same.
+        for _ in 0..1 { app.adding_tests.lock(mut a, wire); app.adding_tests.lock(mut b, wire) }
+        put(wire, "address", "wait")
+        a.w.send(.AskUnlock)
+        assert a.w.type_into("Vault name", NAME) == ""
+        a.w.send(.Submit)
+        a.turn(wire)
+        assert a.kind() == "hosting" && a.w.s.shown_code() == ""
+        put(wire, "address", AT)
+        a.turn(wire)
+        assert route(a.w.s.shown_code())? == AT
+        // Cancel: the session is no more among those in use.
+        assert a.w.press("Cancel") == ""
+        a.turn(wire)
+        assert read(wire, "keep.Mac A") == ""
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "a connection that is over ends the wait, but not before what had come is taken" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        a.create("This computer, a phone", wire)
+        let sid = a.w.s.sharing.setup.sides[0].1.ch.sid.clone()
+        // The host cannot be reached.
+        b.scan(a.w.s.shown_code(), wire)
+        assert b.kind() == "working"
+        put(wire, "over.$sid", "x")
+        b.turn(wire)
+        assert b.kind() == "failed" && b.seen().contains("AXHeading Connection lost") && !b.w.s.waits()
+        // The host had its `hello`: that is taken, and then it is over there too.
+        a.turn(wire)
+        assert a.kind() == "failed" && a.seen().contains("AXHeading Connection lost")
+        assert a.w.s.has_main == false && b.w.s.has_main == false
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "a link says every 20 s that it is there, and is lost after 50 s in which nothing came" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        app.adding_tests.vault_of(mut a, mut b, mut c, 2, wire)
+        for _ in 0..1 { app.adding_tests.lock(mut a, wire); app.adding_tests.lock(mut b, wire) }
+        assert app.adding_tests.unlock(mut a, mut b, wire) == "unlocked unlocked"
+        for _ in 0..3 { a.turn(wire); b.turn(wire) }
+        let sent = a.w.s.flow.ch.sent
+        a.now = T0 + 19
+        a.turn(wire)
+        assert a.w.s.flow.ch.sent == sent
+        a.now = T0 + 20
+        a.turn(wire)
+        a.turn(wire)
+        assert a.w.s.flow.ch.sent == sent + 1
+        // B hears it, answers with its own in time, and both go on past the 50 s.
+        for t in [20u64, 40, 60, 80] { a.now = T0 + t; b.now = T0 + t; a.turn(wire); b.turn(wire); a.turn(wire) }
+        assert a.w.s.flow.turn == .Linked && b.w.s.flow.turn == .Linked && a.kind() == "unlocked"
+        // B is gone without a word.
+        a.now = T0 + 129
+        a.turn(wire)
+        assert a.w.s.flow.turn == .Linked
+        a.now = T0 + 130
+        a.turn(wire)
+        assert !a.w.s.flow.on() && a.kind() == "unlocked" && a.w.s.open.there() && read(wire, "keep.Mac A") == ""
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "a message of a newer app is passed over, inside and outside; one that is known and out of turn still ends a run" {
+    provide { std.sys.Host, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (k, j) = (app.core_tests.soft_of(1)?, app.core_tests.soft_of(2)?)
+        let host = provide { app.device.Software(k), app.link.Wire(wire, "A") } { app.pair.offer(app.pair.PAIR, NAME)? }
+        let bare = app.call.text(2048, |mut out| mac.pairing.vb_mac_split_qr(host.qr, mut out))?
+        let guest = provide { app.device.Software(j), app.link.Wire(wire, "B") } { app.pair.dial(bare, app.pair.allowed(.None))? }
+        provide { app.device.Software(k), app.link.Wire(wire, "A") } {
+            let came = host.ch.next()?
+            let .Some(m) = move came else { assert false; return }
+            host.hello(m, app.pair.allowed(.None))?
+            // In the clear, from a newer app; then sealed.
+            host.ch.send_open(app.link.message("weather"))?
+            host.ch.send(app.link.message("weather"))?
+            host.ch.send(app.link.message("ping"))?
+            host.ch.send(app.link.message("roster"))?
+        }
+        provide { app.device.Software(j), app.link.Wire(wire, "B") } {
+            let came = guest.ch.next()?
+            let .Some(m) = move came else { assert false; return }
+            guest.finish(m)?
+            let next = guest.ch.next()?
+            let .Some(r) = move next else { assert false; return }
+            assert r.t() == "roster" && guest.ch.got == 5
+            assert guest.ch.next()?.is_none()
+        }
+        host.end()
+        guest.end()
+        // `roster` where `assigned` is waited for.
+        let s = app.setup.Setup { step: .Assigned }
+        let m = app.link.read(std.bytes.of_str("{\"t\":\"roster\"}"))?
+        assert try { s.assigned(m)?; "" } catch { e => e.why.clone() } == "Unexpected: roster"
+        s.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

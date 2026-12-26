@@ -9,6 +9,9 @@ pub struct Side {
     /// The core's initiator or responder.
     half: u64 = 0
     qr: str = ""
+    /// The code without this device's address, while that is waited for, and the vault's name in it.
+    bare: str = ""
+    name: str = ""
     /// The other device's identity, once the session is open.
     pin: Vec<u8> = []
 }
@@ -19,6 +22,8 @@ pub fn Side.end(mut s: Side) {
     s.ch.end()
     app.call.end(s.half)
     std.text.zeroize(mut s.qr)
+    std.text.zeroize(mut s.bare)
+    std.text.zeroize(mut s.name)
     s = Side {}
 }
 
@@ -99,14 +104,36 @@ pub fn responder(qr: str, who: [u8]) -> (u64, Vec<u8>) needs { app.device.Keys, 
 
 pub fn complete(half: u64, finish: [u8]) -> u64 needs { key_shares.Vc } fails { app.call.Fault } { app.call.made(|mut out| mac.pairing.vb_mac_session_responder_complete(half, finish, mut out))? }
 
+/// The code to show (`HostServer.qrText`), "" while this device's address is on its way. It names the vault, so
+/// that the other device finds its own copy, and says where this one is, when that is known.
+pub fn code_of(bare: str, name: str) -> str needs { app.link.Link } fails { app.call.Fault } {
+    let .Some(a) = app.link.Link.address() else { return "" }
+    let address = a
+    defer std.text.zeroize(mut address)
+    if address.is_empty() { return app.call.text(2048, |mut out| mac.pairing.vb_mac_qr_with_vault(bare, name, mut out))? }
+    app.call.text(4096, |mut out| mac.pairing.vb_mac_qr_with_tailcat(bare, name, address, mut out))?
+}
+
+/// Makes the code once this device's address is known, or will not be. True: it is there now, and was not before.
+pub fn Side.dress(mut s: Side) -> bool needs { app.link.Link } fails { app.call.Fault } {
+    if s.bare.is_empty() { return false }
+    s.qr = code_of(s.bare, s.name)?
+    if s.qr.is_empty() { return false }
+    std.text.zeroize(mut s.bare)
+    s.bare = ""
+    true
+}
+
 /// Shows a code of the vault `name`.
-pub fn offer(purpose: u8, name: str) -> Side needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+pub fn offer(purpose: u8, name: str) -> Side needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let (half, bare) = initiator(purpose)?
     defer std.text.zeroize(mut bare)
     let s = Side { half }
     errdefer s.end()
     let o = offer_of(bare)?
-    s.qr = app.call.text(2048, |mut out| mac.pairing.vb_mac_qr_with_vault(bare, name, mut out))?
+    s.bare = vault.text.own(bare)
+    s.name = vault.text.own(name)
+    let _ = s.dress()?
     s.ch = app.link.Channel { sid: std.enc.hex_str(o.sid), host: true }
     s
 }

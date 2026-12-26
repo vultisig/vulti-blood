@@ -10,6 +10,16 @@ pub service Link {
     fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool;
     /// Frame `n` of the other side, once.
     fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>>;
+    /// This device's address on the relay, for a code. None while it is still on its way
+    /// (`Tailcat.hostWait`, 4 s, is the layer's to count); "" when a code goes out without one. SECRET.
+    fn address() -> Option<str>;
+    /// A code was scanned: the way to its host is sought, before the `hello`. `address`: the code's, or "" .
+    fn dial(sid: str, address: str);
+    /// No frame of the other side will come any more, but for those already here.
+    fn over(sid: str) -> bool;
+    /// The sessions still in use, after each round; true: its `hello` is waited for. Any other is hung up,
+    /// once what was sent has gone.
+    fn keep(all: [(str, bool)]);
 }
 
 /// STAND-IN: a folder both devices see, a file for each frame. Two programs on
@@ -25,6 +35,11 @@ pub layer Shelf(move root: str, move called: str): Link needs { std.sys.Fs, std.
         try { std.os.unlink(path)? } catch { _ => () }
         .Some(b)
     }
+    // Both see the folder: there is nothing to seek, and nobody goes away.
+    fn address() -> Option<str> { .Some("") }
+    fn dial(sid: str, address: str) { let _ = sid.len() + address.len() }
+    fn over(sid: str) -> bool { sid.is_empty() }
+    fn keep(all: [(str, bool)]) { let _ = all.len() }
 }
 
 /// STAND-IN for the tests: the same in memory, two devices in one program.
@@ -36,6 +51,19 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
     }
     fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
         std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.take(at(sid, !host, n)) })
+    }
+    // A test puts "address" there ("wait": not known yet), and "over.<sid>"; it reads "dial.<sid>" and "keep.<name>".
+    fn address() -> Option<str> {
+        let b = std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get("address") })
+        let t = if b is .Some(x) { std.text.from_utf8_slice(x) ?? "" } else { "" }
+        if t == "wait" { .None } else { .Some(t) }
+    }
+    fn dial(sid: str, address: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("dial.$sid", std.bytes.of_str(address))) }
+    fn over(sid: str) -> bool { std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { f.get("over.$sid").is_some() }) }
+    fn keep(all: [(str, bool)]) {
+        let t = ""
+        for x in all { t.push("${x.0} ${if x.1 { "waits" } else { "on" }}\n") }
+        std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("keep.$called", std.bytes.of_str(t)))
     }
 }
 
@@ -231,22 +259,41 @@ pub fn Channel.send(mut c: Channel, move o: Out) needs { Link } fails { app.call
     c.send_open(move f)?
 }
 
-/// The next message, opened; none when none has come. What the other side
-/// refuses with, and a message nobody sealed, is a failure.
+/// The messages of the protocol that this app knows, or has to refuse. One of another name comes from
+/// a newer app and is passed over (docs/APP-PROTOCOL.md); so is `ping`, which says only that it came.
+const KNOWN: [str; 38] = ["error", "confirmed", "assigned", "roster", "relay", "peer", "peer_offer", "peer_response", "peer_finish", "dealing",
+    "dealings", "share", "ready", "vault", "log", "saved", "done", "add_request", "add_ready", "add_commit", "rename_request", "rename_ready",
+    "rename_commit", "renamed", "rename_done", "unlock_request", "partial", "denied", "summary", "delta", "changed", "bye",
+    "emergency_request", "emergency_ready", "emergency_commit", "cosign_request", "hello", "finish"]
+
+fn is_known(t: str) -> bool { for k in KNOWN { if k == t { return true } }; false }
+
+/// The next message, opened; none when none has come. What the other side refuses with is a failure,
+/// and so is a connection that is over with nothing left to take. An outer frame that is no `s` is
+/// passed over (Connection.swift:256).
 pub fn Channel.next(mut c: Channel) -> Option<In> needs { Link } fails { app.call.Fault } {
-    let .Some(f) = Link.next(c.sid, c.host, c.got) else { return .None }
-    c.got += 1
-    let m = read(f)?
-    let t = m.t()
-    if t == "error" { fail app.call.Fault { tag: app.call.OTHER, why: "Other device: ${m.maybe("reason") ?? ""}" } }
-    if c.session == 0 { return .Some(move m) }
-    if t != "s" { fail bad("not sealed") }
-    let sealed = m.bytes("c")?
-    let plain = app.call.bytes(64 + sealed.len(), |mut out| mac.pairing.vb_mac_secure_session_open(c.session, sealed, mut out))?
-    defer plain.zeroize()
-    let inner = read(plain)?
-    if inner.t() == "error" { fail app.call.Fault { tag: app.call.OTHER, why: "Other device: ${inner.maybe("reason") ?? ""}" } }
-    .Some(move inner)
+    loop {
+        let got = Link.next(c.sid, c.host, c.got)
+        if got.is_none() {
+            if !Link.over(c.sid) { return .None }
+            // It may have come between the two looks.
+            got = Link.next(c.sid, c.host, c.got)
+        }
+        let .Some(f) = move got else { fail closed() }
+        c.got += 1
+        let m = read(f)?
+        let t = m.t()
+        if t == "error" { fail app.call.Fault { tag: app.call.OTHER, why: "Other device: ${m.maybe("reason") ?? ""}" } }
+        if c.session == 0 { if t == "hello" || t == "finish" { return .Some(move m) }; continue }
+        if t != "s" { continue }
+        let sealed = m.bytes("c")?
+        let plain = app.call.bytes(64 + sealed.len(), |mut out| mac.pairing.vb_mac_secure_session_open(c.session, sealed, mut out))?
+        defer plain.zeroize()
+        let inner = read(plain)?
+        if inner.t() == "error" { fail app.call.Fault { tag: app.call.OTHER, why: "Other device: ${inner.maybe("reason") ?? ""}" } }
+        if is_known(inner.t()) { return .Some(move inner) }
+        inner.wipe()
+    }
 }
 
 /// The other device's identity, 2,017 bytes.

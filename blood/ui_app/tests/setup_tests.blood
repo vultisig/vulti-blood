@@ -29,7 +29,9 @@ fn Dev.go(mut d: Dev, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) n
 }
 
 fn Dev.host(mut d: Dev, two: bool) needs { key_shares.Vc } fails { app.call.Fault } {
-    provide { app.device.Memory(d.f), app.device.Software(d.k) } {
+    let quiet = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move quiet)
+    provide { app.device.Memory(d.f), app.device.Software(d.k), app.link.Wire(quiet, d.name.clone()) } {
         let f = app.stored.find(NAME)?
         assert f.vault.is_none()
         d.s = app.setup.host(NAME, f.slot, f.decoy_slot, two, d.name)?

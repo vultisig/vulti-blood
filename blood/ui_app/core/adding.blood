@@ -232,7 +232,7 @@ fn Adding.open(mut a: Adding) needs { key_shares.Vc } {
 // ------------------------------------------------------------------- the host
 
 /// The other device that has the vault scans first. `stored` is the run's from here on.
-pub fn host(move stored: app.stored.Stored, decoy: [u8], called: str) -> Adding needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+pub fn host(move stored: app.stored.Stored, decoy: [u8], called: str) -> Adding needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let a = Adding { role: .Host, step: .First, stored: move stored, decoy: decoy.to_vec(), called: called.clone(), host_called: called.clone() }
     errdefer a.end()
     a.me = a.stored.device
@@ -244,7 +244,7 @@ pub fn host(move stored: app.stored.Stored, decoy: [u8], called: str) -> Adding 
 }
 
 /// A vault opened with an emergency key, `key`: only the new device scans. Both are the run's from here on.
-pub fn host_with_key(move stored: app.stored.Stored, key: u64, decoy: [u8], called: str) -> Adding needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+pub fn host_with_key(move stored: app.stored.Stored, key: u64, decoy: [u8], called: str) -> Adding needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let a = Adding { role: .Keyed, step: .Second, stored: move stored, key, keyed: true, decoy: decoy.to_vec(), called: called.clone(), host_called: called.clone() }
     errdefer a.end()
     a.me = a.stored.device

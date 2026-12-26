@@ -73,7 +73,7 @@ pub fn Renaming.join(r: Renaming) -> app.joining.Join {
 pub fn Renaming.code(r: Renaming) -> str { if r.step != .Code || r.sides.is_empty() { "" } else { r.sides[r.sides.len() - 1].qr.clone() } }
 
 /// `stored` and `slot`, free for the vault's new name `name`, are the run's from here on.
-pub fn host(move stored: app.stored.Stored, name: str, slot: u64, called: str) -> Renaming needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+pub fn host(move stored: app.stored.Stored, name: str, slot: u64, called: str) -> Renaming needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let r = Renaming { step: .Code, stored: move stored, name: vault.text.own(name), slot, called: called.clone() }
     errdefer r.end()
     r.with(r.stored.device, called)

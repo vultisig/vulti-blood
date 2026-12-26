@@ -455,6 +455,8 @@ pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
     s.poll_setup()
     s.poll_adding()
     s.poll_renaming()
+    s.dress()
+    app.link.Link.keep(s.sessions())
     if !s.open.there() { return }
     if s.sharing.own_name.is_empty() {
         // Once for each unlock.

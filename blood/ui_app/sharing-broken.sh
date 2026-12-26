@@ -54,6 +54,14 @@ rename: the old name stays~app/core/devices.blood~s/^    app.device.Disk.remove(
 rename: the same device twice~app/core/renaming.blood~s/if app.pair.same(r.sides\[i\].pin, r.sides\[at\].pin) {/if false {/~a rename cut short
 rename: what was saved meanwhile is lost~app/core/renaming.blood~s/^    r.stored.end()$//; s/^    r.stored = move fresh$/    fresh.end()/~three devices rename
 rename: a copy of its own is another vault~app/core/devices.blood~s/^    app.stored.blob_of_vault(v.vault)? == app.stored.blob_of_vault(s.vault)?$/    false/~a rename cut short
+link: a code goes out before the address is known~app/core/pair.blood~s/let .Some(a) = app.link.Link.address() else { return "" }/let a = app.link.Link.address() ?? ""/~a code waits
+link: the address in a code is dropped~app/flow.blood~s/app.link.Link.dial(std.enc.hex_str(o.sid), route)/app.link.Link.dial(std.enc.hex_str(o.sid), "")/~a code waits
+link: a session that was left stays~app/flow.blood~s/^    if c.there() { all.push/    if true { all.push/; s/{ if c.there() { all.push((c.sid.clone(), c.host \&\& c.session == 0)) } }/{ all.push((c.sid.clone(), c.host \&\& c.session == 0)) }/~a code waits
+link: nobody notices that it is over~app/core/link.blood~s/if !Link.over(c.sid) { return .None }/return .None/~a connection that is over
+link: no ping~app/flow.blood~s/PING_AFTER: u64 = 20/PING_AFTER: u64 = 2000/~a link says every
+link: a silent one stays~app/flow.blood~s/LOST_AFTER: u64 = 50/LOST_AFTER: u64 = 5000/~a link says every
+link: a newer message ends it~app/core/link.blood~s/if is_known(inner.t()) { return .Some(move inner) }/return .Some(move inner)/~a message of a newer app
+link: a plain one of a newer app ends it~app/core/link.blood~s/if t != "s" { continue }/if t != "s" { fail bad("not sealed") }/~a message of a newer app
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

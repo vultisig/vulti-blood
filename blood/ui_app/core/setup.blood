@@ -124,7 +124,7 @@ fn finalize(h: u64, dealings: [(u8, Vec<u8>)], pieces: [(u8, Vec<u8>)]) -> u64 f
 
 /// A new vault `name` on `devices` devices: the first code is on. The slots are the
 /// setup's from here on, also when it fails.
-pub fn host(name: str, slot: u64, decoy_slot: u64, two: bool, called: str) -> Setup needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+pub fn host(name: str, slot: u64, decoy_slot: u64, two: bool, called: str) -> Setup needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let s = Setup { host: true, two, me: 1, name: name.clone(), slot, decoy_slot, called: called.clone() }
     errdefer s.end()
     let id: [u8; 16] = [0; 16]
@@ -137,7 +137,7 @@ pub fn host(name: str, slot: u64, decoy_slot: u64, two: bool, called: str) -> Se
     s
 }
 
-fn Setup.show(mut s: Setup, n: u8) needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+fn Setup.show(mut s: Setup, n: u8) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     s.sides.push((n, app.pair.offer(app.pair.PAIR, s.name)?))
     s.step = .Code { n }
 }
