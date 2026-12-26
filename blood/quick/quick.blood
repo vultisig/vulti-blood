@@ -260,6 +260,41 @@ fn wipe_file_ref(mut f: Option<quick.entry.FileRef>) {
     f = .None
 }
 
+// Copies: each text that is wiped in the end in a block of its own, never
+// `.clone()` (entry.blood, "copying").
+
+fn twin_totp(t: Option<quick.entry.Totp>) -> Option<quick.entry.Totp> {
+    match t { .Some(x) => .Some(x.twin()), .None => .None }
+}
+
+pub fn Credential.twin(c: Credential) -> Credential {
+    Credential {
+        username: quick.entry.own(c.username), password: quick.entry.own(c.password), totp: twin_totp(c.totp),
+        notes: quick.entry.own(c.notes), passkey: c.passkey.clone(), recent: c.recent, home: c.home.clone(),
+    }
+}
+
+fn QuickCard.twin(c: QuickCard) -> QuickCard {
+    QuickCard { holder: quick.entry.own(c.holder), number: quick.entry.own(c.number), expiry: quick.entry.own(c.expiry) }
+}
+
+fn QuickItem.twin(i: QuickItem) -> QuickItem {
+    let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
+    i.fields.for_each { k, v => fields.insert(k.clone(), quick.entry.own(v)) }
+    QuickItem { kind: i.kind.clone(), fields }
+}
+
+fn NamedCred.twin(c: NamedCred) -> NamedCred {
+    NamedCred {
+        host: c.host.clone(), username: quick.entry.own(c.username), password: quick.entry.own(c.password),
+        totp: twin_totp(c.totp), file: c.file.clone(), notes: quick.entry.own(c.notes), recent: c.recent,
+        card: match c.card { .Some(x) => .Some(x.twin()), .None => .None },
+        item: match c.item { .Some(x) => .Some(x.twin()), .None => .None },
+        id: c.id.clone(),
+        file_ref: match c.file_ref { .Some(f) => .Some(f.twin()), .None => .None },
+    }
+}
+
 /// quick.rs's `wipe`: the name, the password, the notes, the code's secret,
 /// and the passkey's key.
 pub fn Credential.wipe(mut c: Credential) {
@@ -315,7 +350,7 @@ fn may_hold(t: Option<quick.entry.Totp>) -> bool {
 
 /// `quick_code`: a copy of the code if a quick store may hold it.
 fn quick_code(t: Option<quick.entry.Totp>) -> Option<quick.entry.Totp> {
-    if may_hold(t) { t.clone() } else { .None }
+    if may_hold(t) { twin_totp(t) } else { .None }
 }
 
 /// Take out a code a quick store may not hold.
@@ -333,10 +368,10 @@ fn NamedCred.is_login(c: NamedCred) -> bool { c.file.is_none() && c.card.is_none
 fn NamedCred.login(host: str, c: Credential) -> NamedCred {
     NamedCred {
         host: host.clone(),
-        username: c.username.clone(),
-        password: c.password.clone(),
-        totp: c.totp.clone(),
-        notes: c.notes.clone(),
+        username: quick.entry.own(c.username),
+        password: quick.entry.own(c.password),
+        totp: twin_totp(c.totp),
+        notes: quick.entry.own(c.notes),
         recent: c.recent,
     }
 }
@@ -344,9 +379,9 @@ fn NamedCred.login(host: str, c: Credential) -> NamedCred {
 /// Put `cred`'s password and code in the place of these, which are wiped.
 fn set_secret(mut password: str, mut totp: Option<quick.entry.Totp>, cred: Credential) {
     std.text.zeroize(mut password)
-    password = cred.password.clone()
+    password = quick.entry.own(cred.password)
     wipe_totp(mut totp)
-    totp = cred.totp.clone()
+    totp = twin_totp(cred.totp)
 }
 
 /// A row of a name slot, as what is found. The row is left empty.
@@ -1116,9 +1151,9 @@ fn Store.save(mut s: Store, host: str, replacing: str, move cred: Credential, wh
         match at {
             .Some(i) => {
                 creds[i].wipe()
-                creds[i] = cred.clone()
+                creds[i] = cred.twin()
             },
-            .None => creds.push(cred.clone()),
+            .None => creds.push(cred.twin()),
         }
         s.write_creds(slot, creds, mut rng)?
         if !in_name_slot(cred) { return }
@@ -1132,12 +1167,12 @@ fn Store.save(mut s: Store, host: str, replacing: str, move cred: Credential, wh
         .Some(i) => {
             if whole {
                 creds[i].wipe()
-                creds[i] = cred.clone()
+                creds[i] = cred.twin()
             } else {
                 set_secret(mut creds[i].password, mut creds[i].totp, cred)
             }
         },
-        .None => creds.push(cred.clone()),
+        .None => creds.push(cred.twin()),
     }
     s.write_creds(slot, creds, mut rng)?
     s.save_name(h, replacing, cred, whole, mut rng)?
@@ -1157,11 +1192,11 @@ fn Store.save_name(mut s: Store, host: str, replacing: str, cred: Credential, wh
     }
     match at {
         .Some(i) => {
-            if whole { named[i].username = cred.username.clone() }
+            if whole { named[i].username = quick.entry.own(cred.username) }
             set_secret(mut named[i].password, mut named[i].totp, cred)
             if whole {
                 std.text.zeroize(mut named[i].notes)
-                named[i].notes = cred.notes.clone()
+                named[i].notes = quick.entry.own(cred.notes)
             }
         },
         .None => named.push(NamedCred.login(h, cred)),

@@ -309,7 +309,7 @@ fn reconcile_with(mut u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic
         // (One dated at the end of time takes no newer version.)
         let .Some(i) = w.by_id.get_cloned(r.0) else { continue }
         if w.live[i].updated_at == END { continue }
-        let e = w.live[i].clone()
+        let e = w.live[i].twin()
         defer e.wipe()
         e.label = r.1.clone()
         e.updated_at = later(now, e.updated_at)
@@ -366,7 +366,7 @@ fn merge_rivals(u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic, mut 
         let merged = if deleted is .Some(at) {
             let after: Vec<sync.vault.entry.Entry> = []
             defer wipe_all(mut after)
-            for e in w.rivals[i] { if e.updated_at > at { after.push(e.clone()) } }
+            for e in w.rivals[i] { if e.updated_at > at { after.push(e.twin()) } }
             sync.vault.merge.merge_versions(w.winners[i].entry, after)
         } else {
             sync.vault.merge.merge_versions(w.winners[i].entry, w.rivals[i])
@@ -742,7 +742,7 @@ fn fold_early_logins(u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic,
         if w.live[c].updated_at == END { continue }
         let changes = held_only_by(w.live[c], w.live[t])
         if !changes.is_empty() {
-            let edit = w.live[c].clone()
+            let edit = w.live[c].twin()
             defer edit.wipe()
             edit.id = fold_edit_id(w.live[c].id, w.live[c].updated_at)
             edit.edit_of = .Some(w.live[t].username.clone())
@@ -845,7 +845,7 @@ fn join(u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic, mut log: Vau
     defer wipe_all(mut logins)
     let newest: u64 = 0
     for i in at {
-        logins.push(w.live[i].clone())
+        logins.push(w.live[i].twin())
         newest = std.num.max(newest, w.live[i].updated_at)
     }
     // Always the one a released version would keep.
@@ -950,7 +950,7 @@ fn updated(w: Work, p: sync.vault.entry.Entry, id: str, now: u64) -> Option<sync
     let current = w.winners[i].entry
     if current.updated_at == END { fail MALFORMED }
     if current.deleted { fail .NoSuchRecord }
-    let e = current.clone()
+    let e = current.twin()
     e.updated_at = later(now, current.updated_at)
     if is_retire(p) {
         // Retired, as the user's Retire does: nothing else changes.
@@ -975,7 +975,7 @@ fn updated(w: Work, p: sync.vault.entry.Entry, id: str, now: u64) -> Option<sync
     // A code it sets goes in whole, as a new login's does.
     if c.totp {
         e.wipe_totp()
-        e.totp = p.totp.clone()
+        e.totp = match p.totp { .Some(t) => .Some(t.twin()), .None => .None }
     }
     if c.second_factor { e.second_factor = p.second_factor.clone() }
     if c.label { if sync.vault.clean_label(p.label) is .Some(l) { e.label = l.clone() } }
@@ -985,7 +985,7 @@ fn updated(w: Work, p: sync.vault.entry.Entry, id: str, now: u64) -> Option<sync
             let old = std.mem.replace(mut e.item, .None)
             if move old is .Some(x) {
                 let item = move x
-                item.title = t.to_owned()
+                item.title = sync.vault.entry.own(t)
                 e.item = .Some(move item)
             }
         }

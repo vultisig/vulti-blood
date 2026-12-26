@@ -37,14 +37,6 @@ fn leaks(cases: &[&str]) -> Vec<String> {
                 continue;
             }
             for (name, n) in found {
-                // Known, not the core's: a copy of an item holds a text of up to 23 bytes in
-                // itself, and a move of it leaves the bytes behind
-                // (reports/crypto/wipes-and-resync.md, "Known").
-                let copied = ["many", "combine", "stamped", "versions"].contains(&case);
-                if name == "item_field_name" && length == "16" && copied {
-                    assert!(n > 0, "{case}: the copies are gone: take this exception out");
-                    continue;
-                }
                 if n != 0 {
                     left.push(format!("{case}, {length} letters, {name}: {n} places"));
                 }

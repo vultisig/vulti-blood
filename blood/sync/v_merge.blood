@@ -75,12 +75,12 @@ fn take(mut to: sync.vault.entry.Entry, from: sync.vault.entry.Entry, field: u64
     match field {
         0 => { to.host = from.host.clone() },
         1 => { to.username = from.username.clone() },
-        2 => { replace(mut to.password, from.password.clone()) },
-        3 => { replace(mut to.notes, from.notes.clone()) },
+        2 => { replace(mut to.password, sync.vault.entry.own(from.password)) },
+        3 => { replace(mut to.notes, sync.vault.entry.own(from.notes)) },
         4 => { to.quick = from.quick },
         5 => {
             to.wipe_totp()
-            to.totp = from.totp.clone()
+            to.totp = match from.totp { .Some(t) => .Some(t.twin()), .None => .None }
         },
         6 => {
             to.wipe_passkey()
@@ -88,11 +88,11 @@ fn take(mut to: sync.vault.entry.Entry, from: sync.vault.entry.Entry, field: u64
         },
         7 => {
             to.wipe_item()
-            to.item = from.item.clone()
+            to.item = match from.item { .Some(i) => .Some(i.twin()), .None => .None }
         },
         8 => {
             to.wipe_file()
-            to.file = from.file.clone()
+            to.file = match from.file { .Some(f) => .Some(f.twin()), .None => .None }
         },
         9 => { to.login_url = from.login_url.clone() },
         10 => { to.retired_at = from.retired_at },
@@ -172,7 +172,7 @@ pub fn compact(move e: sync.vault.entry.Entry) -> sync.vault.entry.Entry {
 /// `previous` says. A new entry changed everything at once; a deletion
 /// marker keeps no stamps (it beats what is older, whole).
 pub fn stamped(entry: sync.vault.entry.Entry, previous: Option<sync.vault.entry.Entry>) -> sync.vault.entry.Entry {
-    let out = entry.clone()
+    let out = entry.twin()
     out.stamps.clear()
     // An activity record is one device's own, written by it alone, and
     // padded to one length: it needs no stamps, and must not grow by them.
@@ -266,6 +266,15 @@ fn passkeys(a: sync.vault.entry.Passkey, b: sync.vault.entry.Passkey) -> std.Ord
 /// each by its key and then its value.
 fn maps(a: std.BTreeMap<str, str>, b: std.BTreeMap<str, str>) -> std.Ordering {
     let (x, y) = (a.keys_cloned(), b.keys_cloned())
+    let o = by_names(a, x, b, y)
+    // Rust compares the names where they are.
+    for k in mut x { std.text.zeroize(mut k) }
+    for k in mut y { std.text.zeroize(mut k) }
+    o
+}
+
+/// `maps`, given the keys of each.
+fn by_names(a: std.BTreeMap<str, str>, x: [str], b: std.BTreeMap<str, str>, y: [str]) -> std.Ordering {
     for i in 0..std.num.min(x.len(), y.len()) {
         let key = std.text.cmp(x[i], y[i])
         if key != .Equal { return key }
@@ -380,7 +389,7 @@ fn take_newest(mut to: sync.vault.entry.Entry, versions: [view sync.vault.entry.
     // Room for them all: a list that grows leaves short passwords behind.
     let history: Vec<sync.vault.entry.PastPassword> = Vec.with_capacity(past.len())
     for p in past {
-        history.push(sync.vault.entry.PastPassword { password: p.text(versions).to_owned(), replaced_at: p.at })
+        history.push(sync.vault.entry.PastPassword { password: sync.vault.entry.own(p.text(versions)), replaced_at: p.at })
     }
     to.wipe_history()
     to.password_history = history
@@ -396,7 +405,7 @@ fn take_newest(mut to: sync.vault.entry.Entry, versions: [view sync.vault.entry.
 /// that say no more than `e`. Two versions with one normal form are the
 /// same to every merge.
 pub fn normal(e: sync.vault.entry.Entry) -> sync.vault.entry.Entry {
-    let out = e.clone()
+    let out = e.twin()
     if e.deleted { return out }
     // Its own fields are the newest there are, and its date is what
     // `compact` goes by.
@@ -560,7 +569,7 @@ pub fn merge_versions(newest: sync.vault.entry.Entry, others: [sync.vault.entry.
         )
     }
     if has_all { return .None }
-    let merged = newest.clone()
+    let merged = newest.twin()
     take_newest(mut merged, versions, times, std.u64.MAX)
     merged.created_at = created_at
     .Some(merged)
@@ -570,9 +579,9 @@ pub fn merge_versions(newest: sync.vault.entry.Entry, others: [sync.vault.entry.
 fn both_notes(a: str, b: str) -> str {
     // The shorter in the longer: the other way round there is no room.
     if a.len() >= b.len() && (if a.len() == b.len() { a == b } else { a.contains(b) }) {
-        a.clone()
+        sync.vault.entry.own(a)
     } else if b.len() > a.len() && b.contains(a) {
-        b.clone()
+        sync.vault.entry.own(b)
     } else {
         // As long as it gets, so that it never moves and leaves a copy.
         let both = std.text.with_capacity(a.len() + 2 + b.len())
@@ -619,7 +628,7 @@ pub fn combine(logins: [sync.vault.entry.Entry]) -> Option<sync.vault.entry.Entr
     // secret is copied yet.
     let times = times_of(sorted)
     let alt_hosts = sync.vault.sites.clean_alt_hosts(sorted[newest_change(sorted, times, 0)].host, alt)
-    let merged = keep.to_owned()
+    let merged = keep.twin()
     take_newest(mut merged, sorted, times, std.u64.MAX)
     let notes = ""
     for e in sorted {

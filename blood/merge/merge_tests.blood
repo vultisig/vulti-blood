@@ -216,7 +216,7 @@ test "wiping leaves nothing secret in the entry" {
         rp_id: "a", credential_id: [1], user_handle: [], user_name: "", user_display_name: "",
         private_key: [7, 7], created_at: 0,
     })
-    let copy = e.clone()
+    let copy = e.twin()
     e.wipe()
     assert e == merge.entry.Entry { id: "a", host: "bank.com", username: "alice", quick: true, created_at: 1, updated_at: 10 }
     // A copy is its own.

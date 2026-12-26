@@ -1060,7 +1060,7 @@ pub fn logins_of(entries: [actlog.entry.Entry]) -> Vec<Login> {
     let out: Vec<Login> = []
     for e in entries {
         if e.deleted || e.file.is_some() || e.password.is_empty() { continue }
-        out.push(Login { site: e.host.clone(), username: e.username.clone(), password: e.password.clone() })
+        out.push(Login { site: e.host.clone(), username: e.username.clone(), password: actlog.entry.own(e.password) })
     }
     out
 }
