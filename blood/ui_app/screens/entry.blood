@@ -202,7 +202,7 @@ fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
         code_row(s, mut v, "", t, c)
         toggle(s, mut v, "alone", s.t("Code on one device"), t.alone, .Alone)
         say_button(s, mut v, "nocode", "Remove code", .Danger, true, c, .NoCode)
-    } else { say_button(s, mut v, "setup", "Enter setup key", .Link, true, c, .ToSetupKey) }
+    } else { scan_row(s, mut v, .Setup, "", c); say_button(s, mut v, "setup", "Enter setup key", .Link, true, c, .ToSetupKey) }
 }
 
 // ------------------------------------------------------------------ all
