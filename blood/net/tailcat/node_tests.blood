@@ -402,3 +402,135 @@ test "a relay that takes nothing makes no pile" {
         assert tx.len() < 270_000
     }
 }
+
+/// The relay drops node `i`, half a frame on its way each way.
+fn cut(mut h: Hub, i: u64, mut n: tailcat.Node) needs { std.sys.Random } {
+    h.wires[i].up.clear()
+    h.wires[i].down.clear()
+    h.wires[i].joined = false
+    n.lost(h.now)
+}
+
+/// Joins again when it is time.
+fn mend(mut h: Hub, i: u64, mut n: tailcat.Node) needs { std.sys.Random } fails { tailcat.Error } {
+    if n.rejoin_at() is .Some(t) { if t <= h.now { n.rejoin("other.example", h.now, mut h.wires[i].up)? } }
+}
+
+/// `size` bytes there and back, the relay dropping one side or the other every `every` ms. How often it did, or 0 if the bytes
+/// did not come back.
+fn echoed_with_cuts(size: u64, every: u64) -> u64 needs { std.sys.Random } fails { std.Malformed, std.NotFound, tailcat.Error } {
+    let h = hub(0)
+    let (s, c) = two(mut h, PSK)?
+    defer s.close()
+    defer c.close()
+    let echo: Vec<tcp6.Id> = []
+    run(mut h, mut s, mut c, 100, mut echo)?
+    let .Some(x) = c.connect(tailcat.QR_PORT, h.now) else { return 0 }
+    let out = std.rand.stream_bytes(8, size)
+    let sent: u64 = 0
+    let cuts: u64 = 0
+    let next = h.now + every
+    let back = std.bytes.Bytes.new()
+    for _ in 0..60_000u64 {
+        if sent < size { sent = sent + c.write(x, out[sent..]) }
+        if sent == size { c.close_write(x) }
+        let _ = c.read(x, mut back, 20_000)
+        if c.connection(x) is .PeerFinished | .Closed && back.len() == size { break }
+        if h.now >= next {
+            if cuts % 2 == 0 { cut(mut h, 0, mut s) } else { cut(mut h, 1, mut c) }
+            cuts = cuts + 1
+            next = h.now + every
+        }
+        mend(mut h, 0, mut s)?
+        mend(mut h, 1, mut c)?
+        run(mut h, mut s, mut c, 5, mut echo)?
+    }
+    if std.bytes.eq(back, out) { cuts } else { 0 }
+}
+
+test "a transfer lives through a relay that drops both sides again and again" {
+    provide { std.sys.Random.Live } { assert echoed_with_cuts(2_000_000, 200)? >= 5 }
+}
+
+test "joining again waits longer each time, and starts afresh once in" {
+    provide { std.sys.Random.Live } {
+        let h = hub(0)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        run(mut h, mut s, mut c, 100, mut echo)?
+        assert s.state() is .Up && s.rejoin_at() is .None
+        for k in 1..40u64 {
+            s.lost(h.now)
+            assert s.state() is .Failed && s.next() is .None
+            let .Some(t) = s.rejoin_at() else { assert false; return }
+            let d = std.num.min(k * k * 10, 5000)
+            assert t - h.now >= d / 2 && t - h.now <= d * 3 / 2
+            // Told twice, counted once.
+            s.lost(h.now + 1)
+            assert s.rejoin_at() == .Some(t)
+            h.now = t
+            let tx = std.bytes.Bytes.new()
+            tx.push_str("left from before")
+            s.rejoin("relay.example", h.now, mut tx)?
+            assert s.state() is .Rejoining && std.bytes.eq(tx.view_of()[..39], "GET /derp HTTP/1.1\r\nHost: relay.example")
+            // Not let in for 10 seconds.
+            if k == 39 {
+                assert s.next() == .Some(h.now + 10_000)
+                h.now = h.now + 10_000
+                s.poll(h.now, wall(h.now), mut tx)
+                assert s.state() is .RelaySilent && s.rejoin_at().is_some()
+            }
+        }
+        cut(mut h, 0, mut s)
+        h.now = h.now + 10_000
+        mend(mut h, 0, mut s)?
+        run(mut h, mut s, mut c, 100, mut echo)?
+        assert s.state() is .Up
+        cut(mut h, 0, mut s)
+        let .Some(t) = s.rejoin_at() else { assert false; return }
+        assert t - h.now <= 15
+    }
+}
+
+test "a client cut off before the server answered goes on calling" {
+    provide { std.sys.Random.Live } {
+        let h = hub(0)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        c.lost(h.now)
+        assert c.state() is .Failed
+        h.wires[1].up.clear()
+        h.now = h.now + 100
+        mend(mut h, 1, mut c)?
+        assert c.state() is .Rejoining && c.connect(tailcat.QR_PORT, h.now) is .None
+        run(mut h, mut s, mut c, 100, mut echo)?
+        assert c.state() is .Up
+    }
+}
+
+test "a client that was up is up again without calling, and until then only the relay's limit wakes it" {
+    provide { std.sys.Random.Live } {
+        let h = hub(0)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let echo: Vec<tcp6.Id> = []
+        run(mut h, mut s, mut c, 100, mut echo)?
+        let .Some(x) = c.connect(tailcat.QR_PORT, h.now) else { assert false; return }
+        run(mut h, mut s, mut c, 100, mut echo)?
+        let _ = c.write(x, "something for the tunnel's clock")
+        run(mut h, mut s, mut c, 20, mut echo)?
+        // The server is gone, so nobody would answer a call.
+        cut(mut h, 0, mut s)
+        cut(mut h, 1, mut c)
+        h.now = h.now + 100
+        mend(mut h, 1, mut c)?
+        assert c.state() is .Rejoining && c.next() == .Some(h.now + 10_000)
+        for _ in 0..5u64 { pump(mut h, 1, mut c)? }
+        assert c.state() is .Up
+    }
+}

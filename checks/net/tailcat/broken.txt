@@ -1,12 +1,23 @@
-caught   0 a client may speak for another inside: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
-caught   1 clients without end: listed=0 picked=12 executed=12 passed=10 failed=2 skipped=0 refused=0
-caught   2 a stranger takes the place of one who is in: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
-caught   3 a client that never gives up: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
-caught   4 one hello only: listed=0 picked=12 executed=12 passed=10 failed=2 skipped=0 refused=0
-caught   5 a short hello read past its end: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
-caught   6 keys not clamped: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
-caught   7 another disco key: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
-caught   8 another inner address: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
-caught   9 a relay's fault not noticed: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
-caught  10 what waits for the relay grows without end: listed=0 picked=12 executed=12 passed=11 failed=1 skipped=0 refused=0
-11 of 11 caught
+caught   0 a client may speak for another inside: listed=0 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0
+caught   1 clients without end: listed=0 picked=18 executed=18 passed=16 failed=2 skipped=0 refused=0
+caught   2 a stranger takes the place of one who is in: listed=0 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0
+caught   3 a client that never gives up: listed=0 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0
+caught   4 one hello only: listed=0 picked=18 executed=18 passed=16 failed=2 skipped=0 refused=0
+caught   5 a short hello read past its end: listed=0 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0
+caught   6 keys not clamped: listed=0 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0
+caught   7 another disco key: listed=0 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0
+caught   8 another inner address: listed=0 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0
+caught   9 a relay's fault not noticed: listed=0 picked=17 executed=17 passed=16 failed=1 skipped=0 refused=0
+caught  10 what waits for the relay grows without end: listed=0 picked=18 executed=18 passed=16 failed=2 skipped=0 refused=0
+caught  11 a silent relay waited for without end: listed=0 picked=18 executed=18 passed=15 failed=3 skipped=0 refused=0
+caught  12 a relay given up between two keepalives: listed=0 picked=18 executed=18 passed=15 failed=3 skipped=0 refused=0
+caught  13 what was left for the old connection sent on the new: listed=0 picked=17 executed=17 passed=16 failed=1 skipped=0 refused=0
+caught  14 a client that was in calls again after joining again: listed=0 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0
+caught  15 the waits go on growing after a success: listed=0 picked=17 executed=17 passed=15 failed=2 skipped=0 refused=0
+caught  16 waits without a limit: listed=0 picked=17 executed=17 passed=16 failed=1 skipped=0 refused=0
+caught  17 one failure told twice counted twice: listed=0 picked=17 executed=17 passed=16 failed=1 skipped=0 refused=0
+caught  18 tunnel timers wake a node that cannot serve them: listed=0 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0
+caught  19 a relay that does not let us in again waited for 2 minutes: listed=0 picked=17 executed=17 passed=16 failed=1 skipped=0 refused=0
+caught  20 a relay that speaks taken for silent: listed=0 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0
+caught  21 nobody wakes for a silent relay: listed=0 picked=18 executed=18 passed=14 failed=4 skipped=0 refused=0
+22 of 22 caught

@@ -23,6 +23,10 @@ const HELLO_FOR: u64 = 10_000
 /// at all (derp, Recv). A relay says something every minute.
 const JOIN_FOR: u64 = 10_000
 const RELAY_FOR: u64 = 120_000
+/// How long to wait before joining again: the failures in a row squared times this, up to the most, and that by half or by
+/// half more (Tailscale's util/backoff, with magicsock's limit).
+const BACK_OFF: u64 = 10
+const BACK_OFF_MOST: u64 = 5_000
 
 /// The clients a server keeps. tailcat forgets none (reports/net/plan.md).
 pub const MAX_PEERS: u64 = 64
@@ -45,10 +49,12 @@ pub enum State {
     Up,
     /// The server did not answer within 10 seconds.
     NoAnswer,
-    /// The relay refused, or broke the rules. Of no more use.
+    /// The relay refused, broke the rules, or (`lost`) is gone: `rejoin`.
     Failed,
-    /// The relay did not let us in within 10 seconds of the start, or said nothing for 2 minutes. Of no more use.
+    /// The relay did not let us in within 10 seconds of the start, or said nothing for 2 minutes: `rejoin`.
     RelaySilent,
+    /// `rejoin` was called, and the relay has not let us in yet. The tunnels and what they carry stand still.
+    Rejoining,
 }
 
 @derive(Eq, Show, Copy)
@@ -90,6 +96,13 @@ pub linear struct Node {
     began: u64,
     /// When the relay last said anything.
     relay_heard: u64,
+    /// The last time anyone told.
+    clock: u64,
+    /// What to go on with once the relay lets us in.
+    resume: State,
+    /// Failures in a row, and when to try again after the last.
+    failures: u64,
+    again_at: u64,
 }
 
 /// The address a key has inside: tailcat's prefix and the key's first ten
@@ -135,7 +148,7 @@ fn make(private: [u8; 32], psk: [u8; 32], relay_host: str, server: bool, o: tcp6
     }
     Node {
         relay, private: kept(private), psk: kept(psk), public, disco: disco_public(private), server, peers: Vec.new_linear<Peer>(), stack,
-        state: State.Joining, hello_at: 0, began: now, relay_heard: now,
+        state: State.Joining, hello_at: 0, began: now, relay_heard: now, clock: now, resume: if server { .Up } else { .Calling }, failures: 0, again_at: 0,
     }
 }
 
@@ -181,24 +194,74 @@ pub fn Node.disco_key(n: Node) -> [u8; 32] { n.disco }
 /// How many clients a server has.
 pub fn Node.peer_count(n: Node) -> u64 { n.peers.len() }
 
+/// Notes that the relay is of no more use, and when to try again.
+fn broke(mut n: Node, why: State) needs { std.sys.Random } {
+    if n.state is .Failed | .RelaySilent | .NoAnswer { return }
+    if n.state is .Up { n.resume = .Up }
+    n.state = why
+    n.failures = n.failures + 1
+    let f = std.num.min(n.failures, 1000)
+    let wait = std.num.min(f * f * BACK_OFF, BACK_OFF_MOST)
+    let dice = try { std.bytes.load_u32_be(std.sys.Random.bytes(4)?, 0).to_u64() % 1000 } catch { std.os.Errno { .. } => 500 }
+    n.again_at = n.clock + wait * (500 + dice) / 1000
+}
+
+/// The connection to the relay is closed, or could not be made.
+pub fn Node.lost(mut n: Node, now: u64) needs { std.sys.Random } {
+    n.clock = now
+    broke(mut n, .Failed)
+}
+
+/// After `Failed` or `RelaySilent`: when to open a new connection to the relay and call `rejoin`.
+pub fn Node.rejoin_at(n: Node) -> Option<u64> { if n.state is .Failed | .RelaySilent { .Some(n.again_at) } else { .None } }
+
+/// A new connection to the relay is open, to the same one or another of its region (`relay_host`): what to say first. What
+/// was in `tx` belonged to the old one and is thrown away. The tunnels, their keys and the connections in them live on.
+pub fn Node.rejoin(mut n: Node, relay_host: str, now: u64, mut tx: std.bytes.Bytes) needs { std.sys.Random } fails { Error } {
+    if !(n.state is .Failed | .RelaySilent) { return }
+    let nonce: [u8; 24] = [0; 24]
+    try { let _ = std.slice.copy_bytes(mut nonce, std.sys.Random.bytes(24)?) } catch { std.os.Errno { .. } => fail Error.NoRandom }
+    let app = if n.server { "tailcat-server" } else { "tailcat-client" }
+    let made: Result<derp.Client, derp.Error> = n.private.with_bytes { mine => again(mine, relay_host, app, nonce) }
+    match move made {
+        .Ok(c) => std.mem.replace(mut n.relay, move c).close(),
+        .Err(_) => fail Error.BadRelay,
+    }
+    tx.clear()
+    n.relay.start(mut tx)
+    n.state = .Rejoining
+    n.clock = now
+    n.began = now
+    n.relay_heard = now
+}
+
+fn again(mine: [u8], host: str, app: str, nonce: [u8; 24]) -> Result<derp.Client, derp.Error> {
+    let k: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut k)
+    let _ = std.slice.copy_bytes(mut k, mine)
+    try { .Ok(derp.Client.new(host, k, app, nonce)?) } catch { e => .Err(e) }
+}
+
 /// The relay's connection is open: what to say first.
 pub fn Node.start(mut n: Node, mut tx: std.bytes.Bytes) { n.relay.start(mut tx) }
 
 /// Takes what came from the relay, cut anywhere.
 pub fn Node.receive(mut n: Node, data: [u8], now: u64, wall: std.time.Timestamp, mut tx: std.bytes.Bytes) needs { std.sys.Random } {
     if n.state is .Failed | .RelaySilent { return }
+    n.clock = now
     if data.len() > 0 { n.relay_heard = now }
     let events: Vec<derp.Event> = []
     try { n.relay.receive(data, mut tx, mut events)? } catch { e => {
         // Whichever it was, the connection is over.
         let _: derp.Error = e
-        n.state = .Failed
+        broke(mut n, .Failed)
         return
     } }
     for e in events {
         match e {
-            .Ready { .. } => if n.state is .Joining {
-                n.state = if n.server { .Up } else { .Calling }
+            .Ready { .. } => if n.state is .Joining | .Rejoining {
+                n.state = n.resume
+                n.failures = 0
                 n.began = now
                 n.hello_at = now
             },
@@ -296,23 +359,24 @@ fn least(n: Node, now: u64) -> Option<u64> {
     best
 }
 
-fn put(mut n: Node, to: [u8; 32], d: [u8], mut tx: std.bytes.Bytes) {
+fn put(mut n: Node, to: [u8; 32], d: [u8], mut tx: std.bytes.Bytes) needs { std.sys.Random } {
     if tx.len() + d.len() > MAX_WAITING { return }
     try { n.relay.send(to, d, mut tx)? } catch { derp.Error.NotReady | derp.Error.TooLong => {}, e => {
         let _: derp.Error = e
-        n.state = .Failed
+        broke(mut n, .Failed)
     } }
 }
 
 /// When the relay has been silent for too long.
-fn relay_limit(n: Node) -> u64 { if n.state is .Joining { n.began + JOIN_FOR } else { n.relay_heard + RELAY_FOR } }
+fn relay_limit(n: Node) -> u64 { if n.state is .Joining | .Rejoining { n.began + JOIN_FOR } else { n.relay_heard + RELAY_FOR } }
 
 /// When `poll` wants to be called next.
 pub fn Node.next(n: Node) -> Option<u64> {
     if n.state is .Failed | .NoAnswer | .RelaySilent { return .None }
     let at = relay_limit(n)
     if n.state is .Calling { at = n.hello_at }
-    if n.state is .Up { if n.stack.next() is .Some(t) { at = std.num.min(at, t) } }
+    if !(n.state is .Up) { return .Some(at) }
+    if n.stack.next() is .Some(t) { at = std.num.min(at, t) }
     for p in n.peers { if p.tunnel.next() is .Some(t) { at = std.num.min(at, t) } }
     .Some(at)
 }
@@ -321,8 +385,9 @@ pub fn Node.next(n: Node) -> Option<u64> {
 /// the like, and at `next`.
 pub fn Node.poll(mut n: Node, now: u64, wall: std.time.Timestamp, mut tx: std.bytes.Bytes) needs { std.sys.Random } {
     if n.state is .Failed | .NoAnswer | .RelaySilent { return }
+    n.clock = now
     if now >= relay_limit(n) {
-        n.state = .RelaySilent
+        broke(mut n, .RelaySilent)
         return
     }
     if n.state is .Calling && now >= n.hello_at {
