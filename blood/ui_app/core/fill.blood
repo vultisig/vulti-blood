@@ -391,6 +391,23 @@ fn passkeys(rp_id: str, allow: [Vec<u8>]) -> Vec<vault.entry.Passkey> needs { ap
     out
 }
 
+/// A login into the store `s`, in place of the one named `was` when there is one, and the store written.
+pub fn put_in(s: u64, host: str, was: Option<str>, move l: app.browse.Whole) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let w = l
+    defer w.wipe()
+    let c = std.bytes.Bytes.with_capacity(256 + w.username.len() + w.password.len() + w.notes.len() + (if w.totp is .Some(t) { t.secret.len() + t.issuer.len() + t.account.len() } else { 0 }))
+    defer c.zeroize()
+    mac.wire.put_text(mut c, w.username)
+    mac.wire.put_text(mut c, w.password)
+    mac.wire.put_flag(mut c, w.totp.is_some())
+    if w.totp is .Some(t) { mac.wire.put_totp(mut c, t) }
+    mac.wire.put_text(mut c, w.notes)
+    mac.wire.put_flag(mut c, false)
+    mac.wire.put_flag(mut c, false)
+    mac.wire.put_text(mut c, "")
+    upsert(s, host, was, c)?
+}
+
 fn put_in_store(host: str, k: vault.entry.Passkey) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let c = std.bytes.Bytes.with_capacity(64 + mac.passkeys.room_of(k) + k.user_name.len())
     defer c.zeroize()
@@ -404,7 +421,11 @@ fn put_in_store(host: str, k: vault.entry.Passkey) needs { app.device.Disk, app.
     mac.wire.put_text(mut c, "")
     let s = store()?
     defer app.call.end(s)
-    let w = app.call.made(|mut out| mac.quick.vb_mac_quick_store_upsert_begin(s, host, c, mut out))?
+    upsert(s, host, .None, c)?
+}
+
+fn upsert(s: u64, host: str, was: Option<str>, c: [u8]) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let w = if was is .Some(name) { app.call.made(|mut out| mac.quick.vb_mac_quick_store_upsert_edit_begin(s, host, name, c, mut out))? } else { app.call.made(|mut out| mac.quick.vb_mac_quick_store_upsert_begin(s, host, c, mut out))? }
     defer app.call.end(w)
     let p = app.call.checked(1024, |mut out| mac.quick.vb_mac_quick_save_points(w, mut out))?
     let a = app.quick.answers(p.view_of()[1..])?

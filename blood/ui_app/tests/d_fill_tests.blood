@@ -82,9 +82,9 @@ fn tree(f: app.fill.Flow, w: f32, h: f32) -> (Vec<str>, Vec<str>) {
     (texts, out)
 }
 
-@derive(Copy, Eq) enum Scene { Logins, Codes, Passkeys, Limit, Browser, Refused }
+@derive(Copy, Eq) enum Scene { Logins, Codes, Passkeys, Limit, Browser, Saves, Refused }
 
-fn play(which: Scene) needs { std.sys.Stdio, std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+fn play(which: Scene) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
@@ -99,15 +99,14 @@ fn play(which: Scene) needs { std.sys.Stdio, std.sys.Fs, std.os.Libc, key_shares
     let wire = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
     provide { app.throttle_tests.Mine(b), app.Inline(waiting), app.device.Memory(files), app.d_work_tests.Watched(k, person), app.device.Scrap(paper), app.link.Wire(wire, "Mac"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 200) } {
-        let why = try { let (s, u) = stocked()?; let _ = app.d_work_tests.asked(person); match which { .Logins => logins(person, u)?, .Codes => { app.call.end(u); codes(person)? }, .Passkeys => passkeys(person, u)?, .Limit => limit(person, b, u)?, .Browser => {
+        let why = try { let (s, u) = stocked()?; let _ = app.d_work_tests.asked(person); match which { .Logins => logins(person, u)?, .Codes => { app.call.end(u); codes(person)? }, .Passkeys => passkeys(person, u)?, .Limit => limit(person, b, u)?, .Browser | .Saves => {
             let d = app.doors.desk()
             assert app.system.open_front(mut s, d)
-            let done = try { browser(mut s, d, person, u)?; "" } catch { e => "${e.tag} ${e.why}" }
+            let done = try { if which == .Saves { saves(mut s, d, person, u)? } else { browser(mut s, d, person, u)? }; "" } catch { e => "${e.tag} ${e.why}" }
             app.system.close_front(mut s)
             app.doors.end(move d)
             assert done == ""
         }, .Refused => { app.call.end(u); refused(person)? } }; s.close(); "" } catch { e => "${e.tag} ${e.why}" }
-        std.sys.Stdio.eprintln("why: $why")
         assert why == ""
     }
 }
@@ -301,6 +300,55 @@ fn browser(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, 
     for x in s.open.contents.entries { if x.username == "bob" { assert (s.open.stored.recent.lookup(x.id) ?? 0) == T0 + 200 && x.alt_hosts.contains("bank.org") } }
 }
 
+/// What the browser saves while the app is locked waits for the vault, and Get finds it here at once.
+fn saves(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>, u: u64) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    s.now = T0 + 200
+    // Cancelled: nothing is kept, here or for the vault.
+    let store = app.device.Disk.read(app.quick.STORE)
+    person.with_mutex { mut p => p.says = false }
+    for m in [r#"{"type":"save","host":"new.example","username":"kim","password":"Made-up-1"}"#, r#"{"type":"edit","host":"bank.com","username":"bob","new_username":"bob","password":"Made-up-2"}"#] { assert app.d_work_tests.ask(mut s, d, m)?.contains("Cancelled") }
+    assert app.inbox.waiting() == 0 && app.device.Disk.read(app.quick.STORE) == store
+    person.with_mutex { mut p => p.says = true }
+    let _ = app.d_work_tests.asked(person)
+
+    let a = app.d_work_tests.ask(mut s, d, r#"{"type":"save","host":"www.new.example","username":"kim","password":"Made-up-1","url":"https://www.new.example/join?x=1"}"#)?
+    assert a.contains("\"ok\":true") && a.contains("\"locked\":true") && app.d_work_tests.asked(person) == "Add new.example" && app.inbox.waiting() == 1
+    assert app.d_work_tests.ask(mut s, d, r#"{"type":"query","host":"new.example"}"#)?.contains("\"password\":\"Made-up-1\"")
+    assert app.d_work_tests.ask(mut s, d, r#"{"type":"save","host":"new.example","username":"kim","password":""}"#)?.contains("\"ok\":false")
+
+    let _ = app.d_work_tests.asked(person)
+    let b = app.d_work_tests.ask(mut s, d, r#"{"type":"edit","host":"bank.com","username":"bob","new_username":"robert","password":"Made-up-2"}"#)?
+    assert b.contains("\"locked\":true") && app.d_work_tests.asked(person) == "Save bank.com" && app.inbox.waiting() == 2
+    let q = app.d_work_tests.ask(mut s, d, r#"{"type":"query","host":"bank.com"}"#)?
+    assert q.contains("\"username\":\"robert\",\"password\":\"Made-up-2\"") && !q.contains("bob") && q.contains(SECRET)
+    assert app.d_work_tests.ask(mut s, d, r#"{"type":"edit","host":"bank.com","username":"nobody","new_username":"x","password":"Made-up-3"}"#)?.contains("This login is no longer saved for this site.")
+    let _ = app.d_work_tests.asked(person)
+    assert app.d_work_tests.ask(mut s, d, r#"{"type":"edit","host":"bank.com","username":"ada","new_username":"ada","password":"Made-up-3","new_host":"other.example"}"#)?.contains("Unlock Vulti to change a login's site.") && app.d_work_tests.asked(person) == ""
+
+    // A code: which login, when there are several; then on that one.
+    let c = app.d_work_tests.ask(mut s, d, r#"{"type":"add-code","host":"bank.com","text":"JBSWY3DPEHPK3PXP"}"#)?
+    assert c.contains("ada") && c.contains("robert") && app.inbox.waiting() == 2
+    let c = app.d_work_tests.ask(mut s, d, r#"{"type":"add-code","host":"bank.com","username":"ada","text":"JBSWY3DPEHPK3PXP"}"#)?
+    assert c.contains("\"locked\":true") && !c.contains("JBSWY") && app.inbox.waiting() == 3
+    assert app.d_work_tests.ask(mut s, d, r#"{"type":"add-code","host":"none.example","text":"JBSWY3DPEHPK3PXP"}"#)?.contains("No login for none.example in Vulti. Add it first, then save its 2FA code.")
+    // Nothing secret lies on the disk.
+    for n in app.device.Disk.names(app.inbox.FOLDER) { let t = std.text.from_utf8_lossy(app.device.Disk.read("${app.inbox.FOLDER}/$n") ?? []); for x in ["Made-up", "JBSWY", "robert", "new.example"] { assert !t.contains(x) } }
+
+    // The next unlock: the new login is in the vault; what changes one waits for the person, each with what it changes alone.
+    let o = unlocked(u, T0 + 300)?
+    defer o.end()
+    let (kim, bob, ada) = (false, false, false)
+    for e in o.contents.entries {
+        if e.host == "new.example" && !e.deleted { kim = e.username == "kim" && e.password == "Made-up-1" && e.login_url == .Some("https://www.new.example/join") }
+        if e.host == "bank.com" { assert e.password == SECRET || e.password == "other pass 99" }
+    }
+    assert o.contents.pending.len() == 2
+    for p in o.contents.pending {
+        if p.password == "Made-up-2" { bob = p.edit && !p.keeps_password && p.matches.len() == 1 } else { ada = p.edit && p.keeps_password && p.username == "ada" && p.matches.len() == 1 }
+    }
+    assert kim && bob && ada && events(o).contains("add new.example") && events(o).contains("edit bank.com")
+}
+
 /// Five lookups that find nothing, and the sixth is refused before anybody is asked.
 fn limit(person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>, b: std.sync.Shared<std.sync.Mutex<app.throttle_tests.Bench>>, u: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let f = asks(.Login { site: "" }, T0 + 200)
@@ -352,6 +400,7 @@ test "AutoFill: a code's field, and half a code that another device sends" { pro
 test "AutoFill: a passkey made while locked, used at once, and in the vault at the next unlock" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Passkeys)? } }
 test "AutoFill: too many lookups are refused before the person is asked" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Limit)? } }
 test "AutoFill: the browser's lookups beside a locked app count with its own, and the next unlock knows them" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Browser)? } }
+test "the browser saves, edits and adds a code beside a locked app: for the next unlock, and in Get at once" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Saves)? } }
 test "AutoFill: a check that was cancelled fills, shows and writes nothing; no vault" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Refused)? } }
 
 fn coded(host: str, user: str, t: vault.entry.Totp) -> vault.entry.Entry { vault.entry.Entry { id: "$host$user", host: host.clone(), username: user.clone(), password: "p", quick: true, totp: .Some(t.clone()) } }

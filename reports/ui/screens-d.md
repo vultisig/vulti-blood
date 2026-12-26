@@ -9,7 +9,7 @@ ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are
 |---|---|
 | 175-181 SSH agent | built: the setting and its lines, the agent's socket, keys made on this device and for two devices, a program's request with one check, another device's ask (Sign once, Allow for 15 minutes, Decline), the banner, the menu bar item. The asks between two devices wait for a way that carries them (below) |
 | 182, 192, 194 Browser steps, Safari, AutoFill's switch | built: the steps for each browser, the extension's two folders and its host files, Safari's state, the way to the system's AutoFill settings |
-| 183-188, 190, 191 The browser's requests | built, open and locked, but for a save, an edit and a code while locked: those say "Unlock Vulti first" (`core/inbox` is there since then and is not joined yet) |
+| 183-188, 190, 191 The browser's requests | built, open and locked. A save, an edit and a code while locked go into `core/inbox` for the next unlock, and Get finds them here at once |
 | 189 A 2FA code in the page | built for a code this device has whole, or joins from the open vault. Missing: the ask to the other device and to an owner; they need the way between devices |
 | 193 Only Vulti's own helpers | built, over the shell's door |
 | 195-197 AutoFill | the Blood side is built: `core/fill` (lookup, codes, a code from another device, passkeys made and used, what the system lists) and its panel `screens/d_fill`. Missing: the Objective-C class that starts it (`mac/ui-shell/extensions/AutoFill.m` shows a made-up login), and the system's list of passkeys and codes, which wants a case in `app.host` |
@@ -50,10 +50,10 @@ Each is drawn at six window sizes; no button or field leaves the window. **Frame
 
 | | |
 |---|---|
-| Tests of the group | 66 of 66 |
-| All groups' | 244 of 244, 5 of them slow, 2026-12-26 22:55 UTC |
+| Tests of the group | 67 of 67 |
+| All groups' | 259 of 259, 6 of them slow, 2026-12-26 23:10 UTC. One of the slow ones, a restored backup, needs 95 s on this machine and its limit is 90: it ran with a longer one. Main without this work needs as long |
 | The helpers as real programs (`helpers-check.py`): agent, browser, an SSH client, and strangers, against the app's side on Linux | all well; OpenSSL verifies the SSH signature. With the caller's check broken, four of them fail |
-| Broken copies | browser and agents 28 of 28, SSH 15 of 15, settings and help 9 of 9, bots 20 of 20, AutoFill and the locked activity 18 of 18 |
+| Broken copies | browser and agents 28 of 28, SSH 15 of 15, settings and help 9 of 9, bots 20 of 20, AutoFill and the locked activity 18 of 18, saves while locked 5 of 5 |
 
 A grant that the app seals for a bot is opened in the test with the bot's key by the core's own code. **No vulti-agent has opened one.**
 

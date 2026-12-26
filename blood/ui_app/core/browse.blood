@@ -1,20 +1,35 @@
 // The browser's requests, done: `AppModel.browserGet` and its neighbours (apple/Mac/BrowserService.swift 243 to 441).
 // First what waits for the person, on a job's thread: `Look`. Then what the open vault has to do with it, on the app's.
 //
-// Not here yet: a save, an edit or a code while the vault is locked, which needs the inbox of locked saves; a half of a
-// code sent to the vault's other devices; an owner's code asked for. Each says so in `LOCKED_LATER`'s place.
+// Not here yet: a half of a code sent to the vault's other devices; an owner's code asked for.
 namespace app.browse
 
-/// STAND-IN: the inbox of locked saves is not in the app yet.
-pub const LOCKED_LATER: str = "Unlock Vulti first"
-
 /// A user check, and what the locked store has after it. It has copies, never the state.
-pub struct Look { what: What, query: str, reason: str }
-/// `Site`: the logins of one site, for its page. `Any`: what the popup's search finds. `Ask`: the check alone.
-@derive(Copy, Eq) pub enum What { Site, Any, Ask }
+pub struct Look { what: What, query: str, reason: str, put: Option<Put> = .None }
+pub fn Look.wipe(mut l: Look) { if std.mem.replace(mut l.put, .None) is .Some(p) { let x = p; x.wipe() } }
+/// `Site`: the logins of one site, for its page. `Any`: what the popup's search finds. `Ask`: the check alone. `Put`: a save
+/// while the vault is locked, after its check.
+@derive(Copy, Eq) pub enum What { Site, Any, Ask, Put }
+
+/// A new login; a login's username and password; a login's code (`QuickTier.lockedAdd`, `browserEdit`, `browserAddCode`). SECRET.
+pub enum Put {
+    Add { site: str, username: str, password: str }
+    Edit { site: str, before: str, username: str, password: str }
+    Code { site: str, username: str, code: vault.entry.Totp }
+}
+pub fn Put.wipe(mut p: Put) {
+    match p {
+        .Add { password, .. } => { let x = password; std.text.zeroize(mut x) }
+        .Edit { password, .. } => { let x = password; std.text.zeroize(mut x) }
+        .Code { code, .. } => { let x = code; std.text.zeroize(mut x.secret) }
+    }
+    p = .Add { site: "", username: "", password: "" }
+}
+/// What came of it. `Gone`: there is no such login here. `Pick`: several, by their usernames.
+pub enum Came { Not, Saved, Gone, Pick { usernames: Vec<str> }, Code { username: str } }
 
 /// SECRET.
-pub struct Seen { logins: Vec<app.browser.Login> = [], found: Vec<app.browser.Found> = [], yes: bool = false }
+pub struct Seen { logins: Vec<app.browser.Login> = [], found: Vec<app.browser.Found> = [], yes: bool = false, came: Came = .Not }
 
 pub fn Seen.wipe(mut s: Seen) {
     for l in mut s.logins { l.wipe() }
@@ -23,11 +38,12 @@ pub fn Seen.wipe(mut s: Seen) {
 }
 
 /// On a job's thread: the person is asked here.
-pub fn look(l: Look, now: u64) -> Seen needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+pub fn look(l: Look, now: u64) -> Seen needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     if !app.device.Keys.person(l.reason) { return Seen {} }
     let s = Seen { yes: true }
     match l.what {
         .Ask => ()
+        .Put => if l.put is .Some(p) { s.came = put(p, now)? }
         .Site => { s.logins = logins(l.query)?; noted(l.query, s.logins, now) }
         .Any => {
             let all = app.quick.find(l.query)?
@@ -73,6 +89,118 @@ fn logins(host: str) -> Vec<app.browser.Login> needs { app.device.Disk, app.devi
     }
     for l in move rest { recent.push(l) }
     recent
+}
+
+/// A login of the store with all it has there. SECRET.
+struct Whole { username: str, password: str, notes: str, totp: Option<vault.entry.Totp> = .None, passkey: bool = false }
+fn Whole.wipe(mut w: Whole) {
+    std.text.zeroize(mut w.password)
+    std.text.zeroize(mut w.notes)
+    if std.mem.replace(mut w.totp, .None) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) }
+}
+fn whole(mut i: mac.wire.In) -> Option<Whole> {
+    let w = Whole { username: i.secret()?, password: i.secret()?, notes: "" }
+    if i.flag()? { w.totp = .Some(i.totp()?) }
+    w.notes = i.secret()?
+    if i.flag()? { w.passkey = true; let k = i.passkey()?; k.private_key.zeroize() }
+    let _ = i.flag()?
+    let _ = i.text()?
+    .Some(w)
+}
+
+/// The password logins of a site in the store `s`; no passkey, which has one username on many sites.
+fn on_site(s: u64, host: str) -> Vec<Whole> needs { app.device.Keys } fails { app.call.Fault } {
+    let p = app.call.checked(256, |mut out| mac.quick.vb_mac_quick_store_get_begin(host, mut out))?
+    let a = app.quick.answers(p.view_of()[1..])?
+    defer a.zeroize()
+    let r = app.call.checked(16384, |mut out| mac.quick.vb_mac_quick_store_get_finish(s, host, a, mut out))?
+    defer r.zeroize()
+    let i = mac.wire.In.new(r.view_of()[1..])
+    let out: Vec<Whole> = []
+    for _ in 0..i.count(20) ?? 0 {
+        let w = whole(mut i) ?? { for x in mut out { x.wipe() }; fail app.call.Fault { tag: app.call.BROKEN, why: "logins" } }
+        if w.passkey { let x = w; x.wipe() } else { out.push(w) }
+    }
+    out
+}
+
+/// After the check. First into the inbox, which the next unlock takes; then into this device's store, where Get finds it at once.
+/// An edit says what it changes and no more: approving it keeps the rest of the login, which may be newer (docs/SPEC.md 6.20).
+fn put(p: Put, now: u64) -> Came needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let s = app.fill.store()?
+    defer app.call.end(s)
+    match p {
+        .Add { site: page, username, password } => {
+            let e = new_login(page, page, username, password, "", .None, now)?
+            defer e.wipe()
+            let host = site(e.host) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "Not a site" } }
+            let _ = app.inbox.add(e, app.device.Keys.public(), now)?
+            app.fill.put_in(s, host, .None, Whole { username: e.username.clone(), password: password.clone(), notes: "" })?
+            let _ = app.lockbox.record("add", host, "", [], now)
+            .Saved
+        }
+        .Edit { site: at, before, username, password } => {
+            let host = site(at) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "Not a site" } }
+            let all = on_site(s, host)?
+            defer wipe_wholes(mut all)
+            for was in all {
+                if was.username != before { continue }
+                let e = new_login(host, "", username, password, was.notes, was.totp, now)?
+                defer e.wipe()
+                e.edit_of = .Some(before.clone())
+                // As this device had it: approving keeps the login's own, which may be newer.
+                e.keeps_password = password == was.password
+                e.changes = []
+                if password != was.password { e.changes.push("password") }
+                if username != before { e.changes.push("username") }
+                if e.changes.is_empty() { e.changes = ["password"] }
+                let _ = app.inbox.add(e, app.device.Keys.public(), now)?
+                app.fill.put_in(s, host, .Some(before.clone()), Whole { username: username.clone(), password: password.clone(), notes: vault.text.own(was.notes), totp: was.totp.clone() })?
+                let _ = app.lockbox.record("edit", host, "", [], now)
+                return .Saved
+            }
+            .Gone
+        }
+        .Code { site: at, username, code } => {
+            let host = site(at) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "Not a site" } }
+            let all = on_site(s, host)?
+            defer wipe_wholes(mut all)
+            let (first, names): (Option<u64>, Vec<str>) = (.None, [])
+            for i in 0..all.len() {
+                if !username.is_empty() && all[i].username != username { continue }
+                if first.is_none() { first = .Some(i) }
+                if !names.contains(all[i].username) { names.push(all[i].username.clone()) }
+            }
+            let .Some(k) = first else { return .Gone }
+            if names.len() > 1 { return .Pick { usernames: names } }
+            let t = code.clone()
+            defer std.text.zeroize(mut t.secret)
+            t.alone = if all[k].totp is .Some(had) { had.alone } else { false }
+            let e = new_login(host, "", all[k].username, all[k].password, all[k].notes, .Some(t.clone()), now)?
+            defer e.wipe()
+            e.edit_of = .Some(all[k].username.clone())
+            e.keeps_password = true
+            e.changes = ["totp"]
+            let _ = app.inbox.add(e, app.device.Keys.public(), now)?
+            // A whole code is kept here only where it is kept on one device; a half of it needs the open vault.
+            app.fill.put_in(s, host, .Some(all[k].username.clone()), Whole { username: all[k].username.clone(), password: vault.text.own(all[k].password), notes: vault.text.own(all[k].notes), totp: if t.alone { .Some(t.clone()) } else { .None } })?
+            let _ = app.lockbox.record("edit", host, "", [], now)
+            .Code { username: all[k].username.clone() }
+        }
+    }
+}
+fn wipe_wholes(mut all: Vec<Whole>) { for w in mut all { w.wipe() } }
+
+/// `EntryList.new`
+fn new_login(at: str, page: str, username: str, password: str, notes: str, code: Option<vault.entry.Totp>, now: u64) -> vault.entry.Entry needs { std.sys.Random } fails { app.call.Fault } {
+    let c = std.bytes.Bytes.with_capacity(128 + (if code is .Some(t) { t.secret.len() + t.issuer.len() + t.account.len() } else { 0 }))
+    defer c.zeroize()
+    mac.wire.put_flag(mut c, code.is_some())
+    if code is .Some(t) { mac.wire.put_totp(mut c, t) }
+    let r = app.call.answer(4096 + 2 * (password.len() + notes.len()), |mut out| mac.imports.vb_mac_new_login(at, username, password, notes, 1, c, page, now, mut out))?
+    defer r.zeroize()
+    let i = mac.wire.In.new(r)
+    i.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "entry" } }
 }
 
 /// A login of the store, and whether it is a passkey.

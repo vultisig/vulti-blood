@@ -172,6 +172,11 @@ fill: an owner's code is offered~app/core/fill.blood~s/^        if t.fixed || (t
 fill: the panel's foot is pushed out~app/screens/d_fill.blood~s/v.scroll("body", ui.Box { h: .Fill, gap: 10.0 })/v.col("body", ui.Box { gap: 10.0 })/~AutoFill: its panel
 locked activity: a filled login is not in Recent~app/core/lockbox.blood~s/if use_of(mut o, e) { changed = true }/changed = changed/~AutoFill: a site's one
 locked activity: it shows the kinds nobody should see~app/core/lockbox.blood~s/if e.kind == ALT_SITE {/if e.kind == "none" {/~AutoFill: a site's one
+saves: a save beside a locked app without a check~app/core/browse.blood~s/^    if !app.device.Keys.person(l.reason) { return Seen {} }$//~the browser saves, edits
+saves: an edit that does not reach the vault~app/core/browse.blood~s/^                let _ = app.inbox.add(e, app.device.Keys.public(), now)?$//~the browser saves, edits
+saves: a code is no change of its login~app/core/browse.blood~s/^            e.edit_of = .Some(all\[k\].username.clone())$//~the browser saves, edits
+saves: a code goes on whichever login is first~app/core/browse.blood~s/if names.len() > 1 { return .Pick/if false { return .Pick/~the browser saves, edits
+saves: Get does not know the edit~app/core/browse.blood~s/^                app.fill.put_in(s, host, .Some(before.clone()).*$//~the browser saves, edits
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

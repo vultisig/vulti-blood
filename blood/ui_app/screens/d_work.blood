@@ -79,7 +79,8 @@ fn start_look(mut s: app.App) needs { app.device.Disk, app.host.Host, key_shares
     if start_ssh(mut s, if s.system.held.is_empty() { .None } else { .Some(s.system.held[0].n) }) || s.system.held.is_empty() { return }
     let h = s.system.held[0]
     // A lookup, not a check alone, is one of those that are counted (`QuickTier.allowed`): refused before the person is asked.
-    if h.look.what != .Ask {
+    let counted = match h.look.what { .Ask => false, .Put => if h.look.put is .Some(p) { !(p is .Add { .. }) } else { false }, _ => true }
+    if counted {
         let wait = app.throttle.check()
         if wait > 0 {
             if app.throttle.should_log_refusal() { let _ = app.lockbox.record("get_refused", "", "", [], s.now); s.system.boxed = 0 }
@@ -91,7 +92,7 @@ fn start_look(mut s: app.App) needs { app.device.Disk, app.host.Host, key_shares
         }
     }
     s.system.looking = h.n
-    let _ = s.start(.App, .System { job: .Look { n: h.n, look: app.browse.Look { what: h.look.what, query: h.look.query.clone(), reason: h.look.reason.clone() }, now: s.now } })
+    let _ = s.start(.App, .System { job: .Look { n: h.n, look: app.browse.Look { what: h.look.what, query: h.look.query.clone(), reason: h.look.reason.clone(), put: h.look.put.clone() }, now: s.now } })
 }
 
 /// `Sites.lookupHost`.
@@ -121,27 +122,36 @@ fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.bro
             if q.is_empty() { return .Err(fail_with("Not a site")) }
             .Ok(app.browse.Look { what: .Any, query: q.clone(), reason: s.words.with("Get {0}", [q]) })
         }
-        .Save { host, .. } => {
+        .Save { host, username, password, url } => {
             if !has { return .Err(fail_with("No vault")) }
             if s.screen != .Locked && s.screen != .Unlocked { return .Err(fail_with("Vulti is busy")) }
+            if password.is_empty() { return .Err(fail_with("Not a site")) }
             let h = site(host) ?? { return .Err(fail_with("Not a site")) }
-            if !open { return .Err(fail_with(app.browse.LOCKED_LATER)) }
+            // The page it was saved on is the login's Site, as the Add form has it.
+            if !open { return .Ok(putting(s.words.with("Add {0}", [h]), .Add { site: login_page.normalize_login_url(url, sites.clean(host)) ?? host.clone(), username: username.clone(), password: password.clone() })) }
             .Ok(ask(s.words.with("Save {0}", [h])))
         }
-        .Edit { host, before, site: to, .. } => {
+        .Edit { host, before, username, password, site: to } => {
             if !s.has_main { return .Err(fail_with("No vault")) }
             let at = home(s, host, before)
             if !to.is_empty() {
                 if site(to).is_none() { return .Err(fail_with("Not a site")) }
                 if !open && app.browser.moved(to, at).is_some() { return .Err(fail_with("Unlock Vulti to change a login's site.")) }
             }
-            if !open { return .Err(fail_with(app.browse.LOCKED_LATER)) }
+            if !open {
+                let h = site(at) ?? { return .Err(fail_with("Not a site")) }
+                if password.is_empty() { return .Err(fail_with("Not a site")) }
+                return .Ok(putting(s.words.with("Save {0}", [h]), .Edit { site: at, before: before.clone(), username: username.clone(), password: password.clone() }))
+            }
             if app.browser.logins_on(at, .Some(before.clone()), s.open.contents.entries).is_empty() { return .Err(fail_with("This login is no longer in the vault.")) }
             .Ok(ask(s.words.with("Save {0}", [site(at) ?? at.clone()])))
         }
-        .AddCode { host, username, .. } => {
+        .AddCode { host, username, code } => {
             if !s.has_main { return .Err(fail_with("No vault")) }
-            if !open { return .Err(fail_with(app.browse.LOCKED_LATER)) }
+            if !open {
+                let h = site(host) ?? { return .Err(fail_with("Not a site")) }
+                return .Ok(putting(s.words.with("Save {0}", [h]), .Code { site: host.clone(), username: username.clone(), code: code.clone() }))
+            }
             let at = home(s, host, username)
             let h = site(at) ?? at.clone()
             let names = names_on(s, at, username)
@@ -185,6 +195,9 @@ fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.bro
 /// The check alone.
 fn ask(reason: str) -> app.browse.Look { app.browse.Look { what: .Ask, query: "", reason: reason.clone() } }
 
+/// A check, and then a save beside the locked vault. SECRET.
+fn putting(reason: str, move p: app.browse.Put) -> app.browse.Look { app.browse.Look { what: .Put, query: "", reason: reason.clone(), put: .Some(p) } }
+
 fn begin(mut s: app.App, n: u64, move w: app.browser.Want) needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
     let want = w
     match move weigh(mut s, want) {
@@ -211,9 +224,9 @@ pub fn looked(mut s: app.App, n: u64, move seen: app.browse.Seen, why: str) need
     for i in 0..s.system.held.len() { if s.system.held[i].n == n { at = .Some(i) } }
     let .Some(i) = at else { return }
     let h = try { s.system.held.remove(i)? } catch { std.NotFound { .. } => return }
-    defer h.want.wipe()
+    defer { h.want.wipe(); h.look.wipe() }
     // What failed or was cancelled counts as neither.
-    if why.is_empty() && x.yes && h.look.what != .Ask { app.throttle.record(!x.logins.is_empty() || !x.found.is_empty()); s.system.boxed = 0 }
+    if why.is_empty() && x.yes && (h.look.what == .Site || h.look.what == .Any) { app.throttle.record(!x.logins.is_empty() || !x.found.is_empty()); s.system.boxed = 0 }
     let a = if !why.is_empty() { fail_with(why) } else if !x.yes { fail_with("Cancelled") } else {
         try { settled(mut s, h.want, mut x)? } catch { e => fail_with(if e.why.is_empty() { "Failed" } else { e.why }) }
     }
@@ -222,6 +235,17 @@ pub fn looked(mut s: app.App, n: u64, move seen: app.browse.Seen, why: str) need
 
 fn settled(mut s: app.App, w: app.browser.Want, mut seen: app.browse.Seen) -> app.browser.Answer needs { app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let open = s.open.there()
+    // Saved beside the locked vault, which the next unlock takes.
+    if !(seen.came is .Not) {
+        if !(seen.came is .Gone) && !(seen.came is .Pick { .. }) { s.todo.push(.Sharing { work: .Unsynced }); s.system.boxed = 0 }
+        let host = match w { .Save { host, .. } => host.clone(), .Edit { host, .. } => host.clone(), .AddCode { host, username, .. } => home(s, host, username), _ => "" }
+        return match seen.came {
+            .Pick { usernames } => .Pick { usernames: usernames.clone() }
+            .Code { username } => .CodeAdded { username: username.clone(), locked: true, code: .None, now: s.now }
+            .Gone => fail_with(if w is .AddCode { .. } { "No login for ${site(host) ?? host} in Vulti. Add it first, then save its 2FA code." } else { "This login is no longer saved for this site." })
+            _ => .Saved { locked: true, site: "" }
+        }
+    }
     match w {
         .Query { host } => {
             let all = std.mem.replace(mut seen.logins, [])
