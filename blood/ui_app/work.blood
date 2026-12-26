@@ -43,6 +43,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
         }
     }
     s.poll()
+    app.system.turn(mut s)
     s.hand_out()
     s.gather()
     for f in move std.mem.replace(mut s.left, []) {
@@ -66,7 +67,7 @@ fn App.trouble(mut s: App, e: app.call.Fault) {
 }
 
 /// Whether something may come without a key pressed: the loop looks often then.
-pub fn App.waits(s: App) -> bool { s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || app.sharing.waits(s) }
+pub fn App.waits(s: App) -> bool { s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
 /// After a change of the main vault: what Get finds is written again, beside the
 /// window. One at a time: a change made meanwhile is taken by the next.
