@@ -5,7 +5,19 @@
 namespace app.session
 
 /// A locked save that waits for the user.
-pub struct Pending { record: str, host: str, username: str }
+pub struct Pending {
+    record: str, host: str, username: str
+    /// SECRET.
+    password: str = ""
+    /// It edits a login (not a password alone), and may leave the password as it is.
+    edit: bool = false, keeps_password: bool = false
+    saved_at: u64 = 0
+    /// The logins it is for.
+    matches: Vec<str> = []
+    retire: bool = false
+    /// An agent's new password, which the site may not have.
+    agent_change: bool = false
+}
 
 pub struct Seen { id: u8, name: str, synced_at: u64, watermark: u64 }
 
@@ -37,28 +49,30 @@ pub struct Contents {
 
 pub fn Contents.wipe(mut c: Contents) {
     mac.wire.wipe_all(mut c.entries)
-    for p in mut c.pending { std.text.zeroize(mut p.host); std.text.zeroize(mut p.username) }
+    for p in mut c.pending { std.text.zeroize(mut p.password); std.text.zeroize(mut p.host); std.text.zeroize(mut p.username) }
     for a in mut c.activity { std.text.zeroize(mut a.site); std.text.zeroize(mut a.name) }
     c = Contents {}
 }
 
 fn read_pending(mut i: mac.wire.In) -> Option<Pending> {
     let p = Pending { record: i.text()?, host: i.text()?, username: i.text()? }
-    for _ in 0..2 { let t = i.text()?; std.text.zeroize(mut t) }
-    let _ = i.optional_text()?
+    p.password = i.secret()?
+    let notes = i.secret()?
+    std.text.zeroize(mut notes)
+    p.edit = i.optional_text()?.is_some()
     if i.flag()? { let _ = i.text()?; let _ = i.text()? }
-    let _ = i.flag()?
-    let _ = i.u64()?
+    p.keeps_password = i.flag()?
+    p.saved_at = i.u64()?
+    p.matches = i.texts()?
+    p.retire = i.flag()?
     let _ = i.texts()?
-    let _ = i.flag()?
-    let _ = i.texts()?
-    let line = i.text()?
+    let line = i.secret()?
     std.text.zeroize(mut line)
     if i.flag()? {
         let it = i.item()?
         it.fields.clear()
     }
-    let _ = i.flag()?
+    p.agent_change = i.flag()?
     .Some(p)
 }
 
@@ -263,6 +277,25 @@ pub fn Open.save_all(mut o: Open, all: [vault.entry.Entry], now: u64) needs { ap
         let record = sealed(o.unlocked, o.stored.vault, e)?
         add(o.stored.log, record)?
     }
+    o.reconcile(now)?
+    o.keep_decoy(now)?
+}
+
+/// A new password held as a locked save is, though the vault is open: for a login that is there it waits in the log, and
+/// on every device, until it is settled (`VaultSession.propose`).
+pub fn Open.propose(mut o: Open, e: vault.entry.Entry, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let f = frame(e)
+    defer f.zeroize()
+    let record = app.call.bytes(8192 + 2 * f.len(), |mut out| mac.opening.vb_mac_vault_seal_entry(o.stored.vault, f, mut out))?
+    add(o.stored.log, record)?
+    o.reconcile(now)?
+}
+
+/// Settles a save that waits: as the password (and what else it changes) of the entry `keep`, or thrown away (`VaultOps.resolve`).
+pub fn Open.resolve(mut o: Open, record: str, keep: Option<str>, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let how = std.bytes.Bytes.new()
+    if keep is .Some(id) { how.push_byte(0); mac.wire.put_text(mut how, id) } else { how.push_byte(2) }
+    let _ = app.call.checked(256, |mut out| mac.reconcile.vb_mac_unlocked_vault_resolve(o.unlocked, o.stored.vault, o.stored.log, record, how, now, mut out))?
     o.reconcile(now)?
     o.keep_decoy(now)?
 }
