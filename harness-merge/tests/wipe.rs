@@ -50,7 +50,7 @@ fn leaks(cases: &[&str]) -> Vec<String> {
 /// in a frame (blood/merge/HARDENING.md, "Wiping").
 #[test]
 fn blood_leaves_no_secret_in_memory() {
-    let left = leaks(&["control", "entry", "refused", "refused_late", "small", "stamp", "compact", "stamped", "versions", "many", "combine"]);
+    let left = leaks(&["control", "entry", "refused", "refused_late", "small", "stamp", "compact", "stamped", "versions", "many", "tied", "combine"]);
     assert!(left.is_empty(), "secrets left in memory:\n{}", left.join("\n"));
 }
 
