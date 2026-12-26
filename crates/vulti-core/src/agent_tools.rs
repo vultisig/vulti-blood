@@ -75,9 +75,9 @@ const LOCKED: &str = "Vulti is locked. The user needs to unlock it (with a secon
 const MEANWHILE: &str =
     "The vault was changed meanwhile, so this change was not made. Call this again.";
 const NAME_TAKEN: &str = "Another login you have access to has this username on this site already. With both the same, Vulti can take one for a copy of the other and delete it, so nothing is changed. Tell the user which two.";
-const CODE_WAITS: &str = "An edit that waits in Review holds a 2FA setup key for this login, and the site may have it. With another site or username Vulti would not know which login it is for, and of two such keys it would drop one. Keep it with vulti_settle_pending if it is the only one and the login has no code; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that.";
+const CODE_WAITS: &str = "An edit that waits in Review holds a 2FA setup key for this login, and the site may have it. With another site or username Vulti would not know which login it is for, and the user's other devices may drop one of two such keys. Keep it with vulti_settle_pending if it is the only one and the login has no code; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that.";
 const NOT_DONE: &str = "Vulti does not make this change to the login, and nothing is changed. It does not say more: it can be one of several reasons, such as how often you have tried. Tell the user what you wanted to change, and go on without it.";
-const NEW_WAITS: &str = "An agent's new password for this login waits in Review, and the site may have taken it. With another site or username Vulti would not know which login it is for, and would drop it. If the site showed that it took it, keep it with vulti_settle_pending; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that.";
+const NEW_WAITS: &str = "An agent's new password for this login waits in Review, and the site may have taken it. With another site or username Vulti would not know which login it is for, and the user's other devices may drop it. If the site showed that it took it, keep it with vulti_settle_pending; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that.";
 const HISTORY_FULL: &str = "This login's history is full: one more password would push the oldest out of it, and that may be one the user set, or the one the site has. So an agent does not change this password now. A new password that waits stays in Review, where the user can settle it. Tell the user which login: they settle it there, or change the password themselves.";
 const ASKED_ENOUGH: &str = "The user has closed Vulti's access question three times in a row, so it is not shown again until they open Vulti's own window, or for ten minutes. Do not keep asking: tell the user that you need access, and to open Vulti first if they want to give it.";
 const NO_ACCESS: &str = "No access yet: call vulti_request_access first.";
@@ -1558,9 +1558,10 @@ impl Run {
     }
 
     /// Whether `e` may get this site and username: its new password that an
-    /// agent made is found by those it has, and dropped when no login has them.
-    /// So is an edit with a 2FA setup key: of two with no login one key is
-    /// left. `but`: not the edit that is being kept.
+    /// agent made is found by those it has, and with no login to go to it waits
+    /// on without one, or is dropped by a device with an older version. So is an
+    /// edit with a 2FA setup key: with no login it becomes one. `but`: not the
+    /// edit that is being kept.
     fn none_waits(
         &self,
         v: &Vault,

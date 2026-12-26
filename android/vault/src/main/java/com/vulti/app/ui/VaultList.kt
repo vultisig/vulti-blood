@@ -96,6 +96,7 @@ import com.vulti.engine.listView
 import com.vulti.engine.shownSorts
 import com.vulti.engine.retiredTag
 import com.vulti.engine.RETIRED_NOTE
+import com.vulti.engine.siteTookIt
 import com.vulti.engine.updateTarget
 import java.text.DateFormat
 import java.util.Date
@@ -859,9 +860,7 @@ internal fun PendingList(pending: List<PendingSave>, entries: List<Entry>, a: Ac
                             // A member agent's Retire: retired as the user's Retire does (SPEC.md 6.28).
                             // Colour by meaning: the one filled button applies it (gold Update, amber
                             // Retire), Keep both is neutral, Discard red, Keep it green.
-                            if (p.agentChange) updateTarget(p.matches)?.let { target ->
-                                OutlinedButton(onClick = { a.resolve(p, SaveResolution.Update(target)) }) { Text(tr("The site took it")) }
-                            }
+                            if (p.agentChange) OutlinedButton(onClick = { a.resolve(p, siteTookIt(p)) }) { Text(tr("The site took it")) }
                             updateTarget(p.matches)?.takeIf { !p.agentChange }?.let { target ->
                                 ReviewFilled(if (p.retire) tr("Retire") else tr("Update"), if (p.retire) reviewAmber else MaterialTheme.colorScheme.primary) {
                                     a.resolve(p, SaveResolution.Update(target))

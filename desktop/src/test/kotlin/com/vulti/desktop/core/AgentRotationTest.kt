@@ -1325,6 +1325,63 @@ class AgentRotationTest : LoopbackHarness() {
         v.edit(first(), "shop.example", "me2", first().password, "", true)
     }
 
+    /**
+     * The phone renames the login before it has an agent's new password for it: the password waits in Review with no login,
+     * on both. The agent may still keep it for the login it was made for, while the app knows that; the user makes it one.
+     */
+    @Test fun aRenameElsewhereDropsNoPassword() {
+        for (byAgent in listOf(true, false)) {
+            val (d, a, b) = newVault()
+            d.add("shop.example", "me", "password1")
+            d.lock(); unlockHosted(d, a)
+            val away = a.vault!!
+            d.lock(); unlockHosted(d, b)
+            fun shop() = d.model.unlockedVault!!.contents.entries.single { it.password == "password1" }
+            requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+            val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to shop().id))["rotation_id"])
+            tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+            val new = page(d, "shop.example").also { filled(d, it!!, current = true, new = 2) }!!["new"]
+            tool(d, "vulti_abort_rotation", rot)
+            Thread.sleep(1_100)
+            away.contents.entries.single().let { away.edit(it, it.host, "me2", it.password, it.notes, it.quick) }
+            d.lock(); unlockHosted(d, a)
+            val v = d.model.unlockedVault!!
+            assertTrue(eventually { v.contents.entries.any { it.username == "me2" } }, "the rename is here")
+            assertTrue(eventually { v.contents.pending.singleOrNull()?.let { it.password == new && it.matches.isEmpty() } == true },
+                "the password the site has is nowhere: ${v.contents.pending.size} waiting")
+            val p = v.contents.pending.single()
+            if (byAgent) {
+                tool(d, "vulti_settle_pending", mapOf("pending_id" to p.record, "action" to "keep", "site_took_it" to true))
+                assertEquals(listOf("me2" to new), v.contents.entries.map { it.username to it.password })
+            } else {
+                assertEquals(uniffi.vulti_ffi.SaveResolution.AddAsNew, com.vulti.engine.siteTookIt(p))
+                d.model.resolve(p, com.vulti.engine.siteTookIt(p))
+                assertTrue(eventually { v.contents.pending.isEmpty() })
+                assertEquals(setOf("me2" to "password1", "me" to new), v.contents.entries.map { it.username to it.password }.toSet())
+            }
+        }
+    }
+
+    /** Renamed while locked, and then two setup keys saved under the new name: one of them the site has, and both are there. */
+    @Test fun twoCodesAfterALockedRenameBothStay() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.lock()
+        fun locked(m: JsonObject) = assertEquals(true, BrowserRequests.handle(m, d.model.browserActions, fromBrowser = true)["ok"])
+        locked(mapOf("type" to "edit", "host" to "shop.example", "username" to "me", "new_username" to "me2", "password" to "password1"))
+        for (key in listOf("JBSWY3DPEHPK3PXPJBSWY3DP", "KRSXG5CTMVRXEZLUKRSXG5CT"))
+            locked(mapOf("type" to "add-code", "host" to "shop.example", "username" to "me2", "text" to key))
+        unlockHosted(d, a)
+        val v = d.model.unlockedVault!!
+        fun codes() = v.contents.pending.count { "totp" in it.changes } to v.contents.entries.count { it.totp != null }
+        assertTrue(eventually { codes() == 1 to 1 }, "one of the keys is nowhere: ${codes()}")
+        val first = v.contents.entries.single { it.totp != null }
+        // The other device writes the same save, and one of the two records stays: not settled at first, perhaps.
+        assertTrue(eventually { runCatching { v.contents.pending.single { "totp" in it.changes }.let { p -> v.resolve(p, uniffi.vulti_ffi.SaveResolution.Update(p.matches.single())) } }.isSuccess })
+        val now = v.contents.entries.single { it.id == first.id }.totp!!.secret
+        assertEquals(setOf("JBSWY3DPEHPK3PXPJBSWY3DP", "KRSXG5CTMVRXEZLUKRSXG5CT"), setOf(first.totp!!.secret, now), "the one kept is the other one")
+    }
+
     /** Of two logins alike, Review's button gives the password to the one it was made for, over a lock too. */
     @Test fun ofTwoAlikeReviewKnowsWhoseThePasswordIs() {
         for (locked in listOf(false, true)) {

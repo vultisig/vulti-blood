@@ -1527,8 +1527,10 @@ struct PendingList: View {
                         // Colour by meaning: the one filled button applies it (gold Update, amber
                         // Retire), Keep both is neutral, Discard red, Keep it green.
                         HStack(spacing: 8) {
-                            if let match = model.target(p), p.agentChange {
-                                Button(tr("The site took it")) { model.resolve(p, .update(entryId: match)) }
+                            if p.agentChange {
+                                // A login of its own when none has its site and username any more
+                                // (renamed on another device before the save had reached it).
+                                Button(tr("The site took it")) { model.resolve(p, model.target(p).map { .update(entryId: $0) } ?? .addAsNew) }
                                     .buttonStyle(.bordered)
                                     .tint(Palette.onSurfaceVariant)
                             }

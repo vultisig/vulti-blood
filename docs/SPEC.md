@@ -695,7 +695,15 @@ coded:
      the other proposals of the group set that the newest did not (a
      password it did not change, notes, a 2FA code, a second factor, a
      label) goes in too, the last to set each, and their other passwords go
-     into the history, so none is lost. Over a deleted entry with that id, `updated_at` is `max(now,
+     into the history, so none is lost. A 2FA code has no history: every other
+     whole code of the group waits as a locked Edit of the new login that sets
+     only the code. So does one that two devices each gave the login apart, when
+     their versions meet (told by `created_at`, which versions of one entry
+     share otherwise). An agent's save (`agent_change`, 6.22) is never a login:
+     it is returned as a pending save with no matching entries, unless its login
+     was deleted, no earlier than the save's date, which drops it as it does an
+     Edit. (Versions from before this rule drop it, and all codes but the
+     newest.) Over a deleted entry with that id, `updated_at` is `max(now,
      deleted + 1)`. Should a live entry for another login already have that
      id (one renamed since), and for anything that is not a login (a passkey,
      item, file or note Edit), the id is derived from the proposal's record
@@ -713,7 +721,8 @@ coded:
    - A login taken in this way while the login it was for had not reached
      the device yet (its id is the accepted-login id above), once another
      live entry for that site and username is here that was created no later
-     than it: it is deleted, and what it holds that the other does not
+     than it, and had that site and username by then (as its change times say,
+     6.34; one renamed like it since is another login, and both stay): it is deleted, and what it holds that the other does not
      (password, notes, code, second factor, label) is written back as a
      locked Edit of that login (6.34). One created later is a login of its
      own (Keep both), and both stay.
@@ -2762,7 +2771,8 @@ fixes a cut-short, mistyped or placeholder username (one line, at most
 once; both are refused while a rotation of the login is open, which would
 save the old site and username back, and while a new password an agent made
 for the login waits in Review: the engine finds its login by site and
-username, and drops an agent's save that no login has them of. So are the other
+username, and an agent's save that no login has them of waits on with none to go
+to, or is dropped by a device with an older version. So are the other
 ways a tool has to change them: `vulti_move_secret` out of the username
 without `retire`, and keeping an Edit that names another. Nor does any of these
 give a login the site and username of another one, allowed or not: the engine
@@ -2938,22 +2948,26 @@ Three more agent tools, all within the grant:
   entry.
 
 An Edit with a 2FA setup key that waits holds its login's site and username in
-the same way: with no login, two such Edits become one new login, with the newer
-key alone. The user's own forms are held to both: while such a save waits
+the same way: with no login, such Edits become a new login, the older keys
+waiting for it, or gone on a device with an older version. The user's own forms are held to both: while such a save waits
 for a login, changing either (Edit,
 the popup's Edit, another Edit kept in Review) is refused, with words that say to
 settle that save first. Nothing else is: the notes, the password or the label
 change as before. Of two logins alike the save is offered for
-both, so neither changes. Two ways are left to lose such a save: another device
-that has not got it yet, or has a version from before this rule, renames the
-login; and the login is deleted, which always goes through.
+both, so neither changes. Another device that has not got the save yet can still
+rename the login. The save is kept all the same (6.6 step 3): an agent's
+password waits in Review with no login, and "The site took it" makes it a login of
+its own. A device with a version from before that rule still drops it, on every
+device. And the login can be deleted, which always goes through and takes the
+save along.
 
 The rotation's save carries `agent_change` (an Entry field, sealed with
 it, so every device sees it). No saved login carries the flag, and a
-flagged save for a login that is not there is dropped, never added as a
-new login. On every device, Review (6.6) shows a flagged save with "An agent's new password that the site has not been seen to take.
+flagged save for a login that is not there is never added as a new login by
+itself. On every device, Review (6.6) shows a flagged save with "An agent's new password that the site has not been seen to take.
 Keep it only if you saw the site accept it; otherwise the site still has
-the old one." and offers Discard and "The site took it" (Update), never
+the old one." and offers Discard and "The site took it" (Update, or `AddAsNew`
+when no login matches), never
 Update or Keep both. Of two logins with one site and username, "The site took it" is
 for the one it was made for, on the device whose agent made it and for as long
 as the app runs there; else for the first. A rotation whose new

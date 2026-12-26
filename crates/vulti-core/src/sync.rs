@@ -39,7 +39,7 @@ use rand_core::CryptoRng;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 /// What a record is sealed under (`crate::vault`).
 const ENTRY_AAD: &[u8] = b"vulti/entry/v1";
@@ -637,7 +637,8 @@ pub struct PendingSave {
     pub note_line: String,
     /// When the saving device says it was saved (not trusted for ordering).
     pub saved_at: u64,
-    /// Ids of the existing entries for the same site and username.
+    /// Ids of the existing entries for the same site and username. None for
+    /// an agent's new password whose login has been renamed or moved since.
     pub matches: Vec<String>,
     /// A member's Retire of the login (an agent's, SPEC.md 6.28): Update
     /// retires the matched entry and changes nothing else.
@@ -1400,6 +1401,100 @@ fn accepted_together(id: String, saves: &[Version], now: u64) -> Entry {
     one
 }
 
+/// The locked save `p` as it waits for the user, for the logins `matches`.
+fn pending(p: &mut Version, matches: Vec<String>) -> PendingSave {
+    let (c, retire) = (edit_changes(&p.entry), is_retire(&p.entry));
+    let is_note = note_edit(&p.entry).is_some();
+    let e = &mut p.entry;
+    let mut note_line = std::mem::take(&mut e.note_line);
+    if !c.note_line {
+        note_line.zeroize();
+    }
+    PendingSave {
+        host: std::mem::take(&mut e.host),
+        username: std::mem::take(&mut e.username),
+        password: std::mem::take(&mut e.password),
+        notes: std::mem::take(&mut e.notes),
+        second_factor: e.second_factor.take().filter(|_| c.second_factor),
+        keeps_password: e.edit_of.is_some() && !c.password,
+        changes: c,
+        note_line,
+        edit_of: e.edit_of.take(),
+        saved_at: e.updated_at,
+        matches,
+        retire,
+        item: if is_note { e.item.take() } else { None },
+        agent_change: e.agent_change,
+        record: std::mem::take(&mut p.record),
+    }
+}
+
+/// The Edit of login `one` that sets its 2FA code to `code`, saved `at`: how a
+/// key that lost its place waits for the user. One of two keys works on the
+/// site, nobody but them knows which, and a code has no history.
+fn code_edit(one: &Entry, code: &crate::totp::Totp, id: String, at: u64) -> Entry {
+    Entry {
+        id,
+        host: one.host.clone(),
+        username: one.username.clone(),
+        password: one.password.clone(),
+        edit_of: Some(one.username.clone()),
+        keeps_password: true,
+        changes: vec!["totp".into()],
+        totp: Some(code.clone()),
+        quick: one.quick,
+        created_at: at,
+        updated_at: at,
+        ..Entry::default()
+    }
+}
+
+/// The 2FA codes of `saves` ([`accepted_together`]) other than the one their
+/// login gets, each as an Edit of it. Every device makes the same ones, so they
+/// are one save. The newest of two with one secret.
+fn other_codes(one: &Entry, saves: &[Version]) -> Vec<Entry> {
+    let mut known: BTreeSet<&str> = one.totp.iter().map(|t| t.secret.as_str()).collect();
+    let mut out = Vec::new();
+    for v in saves.iter().rev() {
+        let e = &v.entry;
+        let sets = e.edit_of.is_none() || edit_changes(e).totp;
+        let code = e.totp.as_ref().filter(|t| sets && t.piece == 0);
+        if let Some(code) = code.filter(|c| known.insert(&c.secret)) {
+            out.push(code_edit(one, code, e.id.clone(), e.updated_at));
+        }
+    }
+    out
+}
+
+/// The same for a login that two devices took in apart, each from a save of
+/// its own ([`accepted_login_id`]), when their versions meet and `one` is made
+/// of them: the codes it does not have. Two made of one version are no such: a
+/// code that one of them lacks was changed there, by the user. They tell apart
+/// by when the login was first saved.
+fn codes_apart(one: &Entry, versions: &[&Entry]) -> Vec<Entry> {
+    fn secret(e: &Entry) -> Option<&str> {
+        e.totp.as_ref().map(|t| t.secret.as_str())
+    }
+    let mut known: BTreeSet<Option<&str>> = [secret(one)].into();
+    let from: BTreeSet<u64> = versions
+        .iter()
+        .filter(|v| secret(v) == secret(one))
+        .map(|v| v.created_at)
+        .collect();
+    let mut out = Vec::new();
+    for v in versions {
+        let Some(code) = v.totp.as_ref().filter(|t| t.piece == 0) else {
+            continue;
+        };
+        if !one.deleted && !from.contains(&v.created_at) && known.insert(secret(v)) {
+            let at = crate::merge::stamp(v, "totp");
+            let id = accepted_id(&format!("code:{}:{at}", one.id));
+            out.push(code_edit(one, code, id, at));
+        }
+    }
+    out
+}
+
 /// The id of the locked Edit that the early copy `copy` leaves when its
 /// version dated `at` is folded into its login.
 fn fold_edit_id(copy: &str, at: u64) -> String {
@@ -1419,6 +1514,14 @@ fn released_key(entry: &Entry) -> Option<(String, String)> {
 /// whatever its dates and password.
 fn released_copy(entry: &Entry) -> bool {
     released_key(entry).is_some_and(|k| accepted_login_id(&k) == entry.id)
+}
+
+/// Whether `login` got the site or the username it has after `at`: a save made
+/// then under them was not meant for it. As far as its change times say (none
+/// from a version before them).
+fn named_since(login: &Entry, at: u64) -> bool {
+    let changed = |f: &str| crate::merge::stamp(login, f) > at;
+    !login.stamps.is_empty() && (changed("host") || changed("username"))
 }
 
 /// Which of several entries for one login stays when they become one: the
@@ -1615,8 +1718,9 @@ impl UnlockedVault {
     /// as it would have had it come in order. A login never changes here
     /// without the user's say.
     ///
-    /// The login was there before the save that was meant for it. One made
-    /// later is another login, which the user may have chosen to keep beside
+    /// The login was there before the save that was meant for it, under the
+    /// same name. One renamed like it since ([`named_since`]) or made later is
+    /// another login, which the user may have chosen to keep beside
     /// the first ([`Resolution::AddAsNew`]): both stay.
     fn fold_early_logins(
         &self,
@@ -1655,6 +1759,7 @@ impl UnlockedVault {
             let others = ids.iter().filter(|&&i| i != early);
             let Some(&login) = others
                 .filter(|&&i| released_site(&live[i].host) == site)
+                .filter(|&&i| !named_since(&live[i], live[early].created_at))
                 .max_by(|&&a, &&b| {
                     (live[a].updated_at, std::cmp::Reverse(&live[a].id))
                         .cmp(&(live[b].updated_at, std::cmp::Reverse(&live[b].id)))
@@ -1856,7 +1961,7 @@ impl UnlockedVault {
         log.mend(vault);
         let Scan {
             mut winners,
-            proposals,
+            mut proposals,
             mut drop,
             invalid,
             rivals,
@@ -1894,7 +1999,18 @@ impl UnlockedVault {
             let after = others.0.iter();
             let after = after.filter(|e| deleted.is_none_or(|at| e.updated_at > at));
             let after = Passing(after.cloned().collect());
-            if let Some(merged) = crate::merge::merge_versions(&newest.entry, &after.0) {
+            let merged = crate::merge::merge_versions(&newest.entry, &after.0);
+            let one = merged.as_ref().unwrap_or(&newest.entry);
+            let versions: Vec<&Entry> = std::iter::once(&newest.entry).chain(&after.0).collect();
+            for edit in codes_apart(one, &versions) {
+                let sealed = vault.seal_entry(&edit, rng)?;
+                log.add(&sealed);
+                proposals.push(Version {
+                    record: record_id(&sealed),
+                    entry: edit,
+                });
+            }
+            if let Some(merged) = merged {
                 // Dated by the versions, not by when it is read: every
                 // device that merges them writes the same entry.
                 let entry = Entry {
@@ -2013,10 +2129,10 @@ impl UnlockedVault {
                 at.map(|&i| &live[i]).collect()
             };
             if matches.is_empty() {
-                // A Retire of a login that is not there has nothing to do,
-                // nor an agent's new password for it: never a login of its own.
-                // Nor has an Edit no newer than the deletion of its login: a
-                // locked change is no stronger than an unlocked one.
+                // A Retire of a login that is not there has nothing to do.
+                // Nor has an Edit no newer than the deletion of its login, or
+                // an agent's new password for it: a locked change is no
+                // stronger than an unlocked one.
                 // But one that a fold made of an early copy is not for the
                 // copy, whose deletion is the fold's own: only that of the
                 // login itself takes it along.
@@ -2030,12 +2146,21 @@ impl UnlockedVault {
                             all.map(|d| d.updated_at).max()
                         }),
                     };
-                    e.edit_of.is_some() && gone.is_some_and(|at| e.updated_at <= at)
+                    (e.edit_of.is_some() || e.agent_change)
+                        && gone.is_some_and(|at| e.updated_at <= at)
                 };
                 let (retires, rest): (Vec<Version>, Vec<Version>) = group
                     .into_iter()
-                    .partition(|v| is_retire(&v.entry) || v.entry.agent_change || went(v));
+                    .partition(|v| is_retire(&v.entry) || went(v));
                 drop.extend(retires.iter().map(|v| v.record.clone()));
+                // An agent's new password for a login that has another name or
+                // site by now (renamed on a device that did not have it yet)
+                // is never a login of its own, but the site may have it: it
+                // waits for the user, with no login to go to.
+                let (agents, rest): (Vec<Version>, Vec<Version>) =
+                    rest.into_iter().partition(|v| v.entry.agent_change);
+                out.pending
+                    .extend(agents.into_iter().map(|mut v| pending(&mut v, Vec::new())));
                 group = rest;
                 if group.is_empty() {
                     continue;
@@ -2089,6 +2214,15 @@ impl UnlockedVault {
                 };
                 let entry = self.write(vault, log, &entry, rng)?;
                 out.accepted += 1;
+                for edit in other_codes(&entry, &group) {
+                    let sealed = vault.seal_entry(&edit, rng)?;
+                    log.add(&sealed);
+                    let mut v = Version {
+                        record: record_id(&sealed),
+                        entry: edit,
+                    };
+                    out.pending.push(pending(&mut v, vec![entry.id.clone()]));
+                }
                 drop.extend(group.iter().map(|v| v.record.clone()));
                 if let Some(k) = login_key(&entry) {
                     by_login.entry(k).or_default().push(live.len());
@@ -2103,6 +2237,7 @@ impl UnlockedVault {
             // every device drops the same ones.
             group.sort_by(|a, b| b.record.cmp(&a.record));
             let mut seen: BTreeSet<String> = BTreeSet::new();
+            let mut codes: Vec<Zeroizing<String>> = Vec::new();
             for mut p in group {
                 let mut same = serde_json::to_string(&p.entry).map_err(|_| Error::Malformed)?;
                 let what = hex::encode(Sha256::digest(&same));
@@ -2148,32 +2283,15 @@ impl UnlockedVault {
                     }
                     !changes(e)
                 };
-                if matches.iter().any(same) {
+                // Two that set the same 2FA code and no more are one too.
+                let only_code = c.names() == ["totp"];
+                let code = p.entry.totp.as_ref().filter(|_| only_code);
+                let again = code.is_some_and(|t| codes.iter().any(|c| **c == t.secret));
+                codes.extend(code.map(|t| Zeroizing::new(t.secret.clone())));
+                if again || matches.iter().any(same) {
                     drop.push(p.record.clone());
                 } else {
-                    let is_note = note_edit(&p.entry).is_some();
-                    let e = &mut p.entry;
-                    let mut note_line = std::mem::take(&mut e.note_line);
-                    if !c.note_line {
-                        note_line.zeroize();
-                    }
-                    out.pending.push(PendingSave {
-                        host: std::mem::take(&mut e.host),
-                        username: std::mem::take(&mut e.username),
-                        password: std::mem::take(&mut e.password),
-                        notes: std::mem::take(&mut e.notes),
-                        second_factor: e.second_factor.take().filter(|_| c.second_factor),
-                        keeps_password: e.edit_of.is_some() && !c.password,
-                        changes: c,
-                        note_line,
-                        edit_of: e.edit_of.take(),
-                        saved_at: e.updated_at,
-                        matches: ids.clone(),
-                        retire,
-                        item: if is_note { e.item.take() } else { None },
-                        agent_change: e.agent_change,
-                        record: std::mem::take(&mut p.record),
-                    });
+                    out.pending.push(pending(&mut p, ids.clone()));
                 }
             }
         }

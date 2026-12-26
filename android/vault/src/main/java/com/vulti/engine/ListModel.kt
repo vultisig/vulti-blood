@@ -187,6 +187,13 @@ fun pendingTitle(n: Int): String = trn(n, "{0} saved logins to review")
 /** The entry a pending save's "Update" applies to: the first match. */
 fun updateTarget(matches: List<String>): String? = matches.firstOrNull()
 
+/**
+ * "The site took it", for an agent's new password: the login's, or a login of its own when none has its site and username
+ * any more (renamed on another device before the save had reached it).
+ */
+fun siteTookIt(p: uniffi.vulti_ffi.PendingSave): uniffi.vulti_ffi.SaveResolution =
+    updateTarget(p.matches)?.let { uniffi.vulti_ffi.SaveResolution.Update(it) } ?: uniffi.vulti_ffi.SaveResolution.AddAsNew
+
 // ------------------------------------------------------------- long lists
 // APP-UI.md "Long lists": Recent, letter sections, one row per site and the
 // letter tiles, with sort Name, no search and the pill on the whole vault.

@@ -105,6 +105,7 @@ import com.vulti.engine.LabelChoices
 import com.vulti.engine.recentOf
 import com.vulti.engine.recentFirst
 import com.vulti.engine.sections
+import com.vulti.engine.siteTookIt
 import com.vulti.engine.updateTarget
 import com.vulti.engine.shownSorts
 import com.vulti.engine.retiredTag
@@ -1287,10 +1288,8 @@ fun PendingList(state: UiState, a: DesktopActions) {
                             // A member agent's Retire: retired as the user's Retire does (SPEC.md 6.28).
                             // Colour by meaning: the one filled button applies it (gold Update, amber
                             // Retire), Keep both is neutral, Discard red, Keep it green.
-                            if (p.agentChange) updateTarget(p.matches)?.let { target ->
-                                androidx.compose.material3.OutlinedButton(onClick = { a.resolve(p, SaveResolution.Update(target)) },
-                                    modifier = Modifier.testTag("site-took-it")) { Text(tr("The site took it")) }
-                            }
+                            if (p.agentChange) androidx.compose.material3.OutlinedButton(onClick = { a.resolve(p, siteTookIt(p)) },
+                                modifier = Modifier.testTag("site-took-it")) { Text(tr("The site took it")) }
                             updateTarget(p.matches)?.takeIf { !p.agentChange }?.let { target ->
                                 androidx.compose.material3.Button(onClick = { a.resolve(p, SaveResolution.Update(target)) },
                                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
