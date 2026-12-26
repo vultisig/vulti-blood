@@ -511,7 +511,7 @@ No stored or synced format, no FFI surface and no cryptography changed.
 | C, the user's own rename | `23a4310` | desktop: `theUsersOwnRenameDoesNotLoseWhatWaits` (the engine and the app; not in the core) | on and off failed | 54, 54 passed |
 | G, a rename with two keys waiting | `567b87d` | `a_login_whose_code_waits_is_not_renamed`; `aLoginWhoseCodesWaitIsNotRenamed` | core, on and off failed | in the suites below |
 | I, two logins alike | `00e9cef` | desktop: `ofTwoAlikeNeitherIsRenamedWhileAPasswordWaits` | on and off failed | in the suites below |
-| J, Review's button for one of two alike | `23bf363` | desktop: `ofTwoAlikeReviewKnowsWhoseThePasswordIs`, the reviewer's | on and off failed | in the suites below |
+| J, Review's button for one of two alike | `23bf363` | desktop: `ofTwoAlikeReviewKnowsWhoseThePasswordIs` (after the reviewer's, which reads another list: see the fifth round) | on and off failed | in the suites below |
 
 `21277da`, `238cb8f`, `93aed33` and `0b73f71` are tests only.
 
@@ -603,3 +603,97 @@ The reviewer's list in part three has the order to do them in, with `vulti_set_s
 5. B, C and D are in released apps; each fix there is small.
 6. Open: a device that is older or not in step, and a delete, still drop such a save; the history over a restart or another device needs a mark.
 7. **Nothing in Swift was compiled or run.** One new text needs a native check in ten languages.
+
+---
+
+# Fifth round, 2026-12-26: the owner's decisions (34), on `vulti-wip/align-agent-round4`
+
+A new branch from `23bf363`; the older ones were not moved. **Where this section and an earlier one differ, this one holds**: the history, H, K, the endless sheet and the delete.
+**Nothing in Swift was compiled or run here.** No stored or synced format, no FFI surface, no cryptography and no dependency changed.
+
+| Point | Commit | Tests | Before | After |
+|---|---|---|---|---|
+| 1. History | `e65520d` | core: `an_agent_pushes_no_password_out…`, `an_earlier_password_of_the_users…` and `no_step_of_an_agent_among_merges…` (the reviewer's two), three more; desktop: `anAgentPushes…`, `severalAccesses…`, `anAgentOnEachOfTwoDevices`, `aSaveIsKeptOnlyOver…` | core 6 failed; on and off 4 failed | pass |
+| 2. The access sheet | `7a38b1e` | core: `an_access_sheet_that_was_not_shown_is_told`; desktop: `theAccessSheetDoesNotComeUpWithoutEnd`, `openingTheWindowLets…` | the new calls do not exist there: with the count taken out, both failed, on and off | pass |
+| 3. H and K | `4b06587` | engine: `renames.rs` (7), `convergence.rs` `what_waits_for_a_login_outlives_its_renames`; desktop: `aRenameElsewhereDropsNoPassword`, `twoCodesAfterALockedRenameBothStay` | engine 6 of 6 failed (the seventh came later); on and off 2 of 2 failed | pass |
+| 4. The delete line | `dd7f64f` | desktop UI: `deleteNamesWhatWaitsForTheLogin` | failed | passes |
+| Mac (a), a new unlock taken for the old | `dbfcd17` | the harness's own check, now 20 more times over; desktop: `eachUnlockEndsTheRotationsFromBeforeIt` | failed on the Mac 14 of 14 (its report); Kotlin and core were right | Swift: not run. on and off pass |
+| Mac (b), 9 changes for 10 | in `e65520d` | the harness's check, rewritten for the new rule | | not run |
+
+## What was done
+
+- **1. History.** An agent's change pushes **nothing** out of a login's history. With ten earlier passwords there, starting, committing and keeping are refused, and the user is sent to settle it in Review or change the password themselves.
+  This is stricter than the decision, which lets an agent's entry go. I wrote that first: the tools must then hold the agents' passwords in memory to tell them, which is over at a lock, an end or a restart. And it gains next to nothing, as the user's older entries are always the first to go.
+  The strict rule needs no memory, is the same after a lock, a restart or on another device, sees what a merge put in, and is 174 lines less in the core. The change is made only to the login as it was looked at, so a sync in between counts.
+  *The reviewer's 6,000 sessions:* 106,538 steps of an agent, 26,641 merges: 0 lost. Before: 25 times the user's last, 23,410 times an older one.
+  *What the user notices:* a login with ten earlier passwords is not rotated by an agent any more. *What stays:* a merge of two devices' changes keeps the ten newest, whoever made them, as ever.
+- **2. The sheet.** After three closed in a row it does not come up, and the tool says why, until the user opens Vulti's window or ten minutes pass. A window that the app brought forward itself does not count.
+  **Counted for all programs together**, not one by one: a program can start another to ask for it, and the app cannot tell them apart. So a rude one holds up a good one too, until the user opens the window. In memory, nothing stored.
+  The app counts, one place for on and off, as the core does not know of the window (that would have been a new FFI call). So the reviewer's core test `r3_the_access_sheet_without_end` still fails: its stand-in for the app shows every sheet it is given. The desktop test has the same hundred asks.
+  Starting Vulti a second time counts as opening the window, and a program can do that.
+- **3. H.** An agent's password whose login has another name by now waits in Review with no login, on every device. "The site took it" makes it a login of its own; the agent may keep it for the login it was made for, while the app knows that. Only the deletion of the login takes it along.
+- **3. K.** Of several 2FA keys that find no login the newest is the new login's, and each other one waits as an edit that sets only the key. **Also when two devices each took one in and meet later**: the same loss by another way, which my random test found.
+- **3. The reviewer's fourth engine test** (`r3_a_rename_deletes_another_login`): a login renamed like another is no longer folded into it. It is told by the change times the entries already have. All four pass.
+- **An older version still drops both**, and that reaches every device; SPEC says so.
+- **4. Delete.** The question names a password, a key or both, for what goes with that login alone. Not a password that a browser saved: that becomes a login of its own. Three texts in ten languages, **machine-made: they need a native check.**
+- **Mac (a).** The Swift of the switch-off path knew an unlock by the session's address, and the next session can get the same. It uses the session's own number now, as the core does. The Kotlin holds on to the session it compares with, so it cannot happen there.
+- **Mac (b).** The number 10 did not fit a history that a date ahead had sorted anew. The check now uses a login of its own with no such date, and wants 10 changes and the user's password still there.
+
+**Correction to the fourth round:** the test for J there is not the reviewer's as it stands. Theirs reads the vault's list, where the order is unchanged, so it **fails at `23bf363` though the button is right**. The branch's `ofTwoAlikeReviewKnowsWhoseThePasswordIs` reads the list the app shows, as the button does.
+
+## Found on the way, not changed
+
+- **An edit made right after a merge claims every field.** The change times of a login that a reconcile has just written are not known to that session until the next one (`UnlockedVault::stamped`). An edit made before that dates all its fields as new, and can win over a newer change from another device. In released versions too. Small to cure, but it touches every merge.
+- **One in about 700 random sessions still loses a waiting key**, and by the same way a password: two devices each take a save in as a login of its own, one folds its copy into the login that came, and that deletion takes the other device's older copy along. Older than this work; not what K was. The branch's test runs 60 seeds and says so.
+- `backupNotNow` in `AppModel.swift` compares an object's address too, like (a). Harmless as I read it: "Not now" could hold for the next unlock.
+
+## Suites at the tip, `dd7f64f`
+
+| Suite | Result |
+|---|---|
+| `cargo fmt --check`, `clippy -D warnings` | clean |
+| Rust workspace, dev | 852 passed, 2 failed (the two of `protocol_wipes.rs` that fail in dev at the base too), 15 ignored |
+| Rust workspace, `--release` | 861 passed, 0 failed, 8 ignored |
+| convergence (the long one), native, Kotlin bindings compared | exit 0; bindings unchanged |
+| desktop, off and on | 482 and 482, 0 failed, 0 skipped |
+| Android unit tests, off and on | 39 and 39, 0 failed |
+| engine, off and on | 1494, 107, 112 checks passed, each |
+| `i18n.py check` | 10 languages complete |
+
+**Not run:** any Swift; the differential harness, which stays at `6d59c64` and would have to learn the new rules; the checks were not taken out one by one this time; a real browser; Windows; Android's screens.
+
+## `release-26.8`: prepared, applied to no branch
+
+In `reports/handoff/cloud/release-26.8/`, for `git am` on `1eb3931`, in this order:
+
+| Patch | What | Kotlin, desktop |
+|---|---|---|
+| `0001-…adds-no-site…` | `on` is taken only from a relay a browser started | 2 tests failed before, pass after |
+| `0002-…moves-a-login…` | `vulti_set_site` refuses another site and sends the user to Edit; on the login's own site it works as before | 1 test failed before, passes after |
+
+Kotlin and Swift, each with tests. **The Swift is not compiled.** Alternate sites that such a program added before stay in the vault and are still filled there (B). These two do not cure the other findings.
+
+## Needs a Mac
+
+```
+W=<a clean worktree of vulti-wip/align-agent-round4>; cd vulti-blood/harness-agent-tools/suites
+bash core.sh $W /tmp/core
+VB_IOS=<bindings/ios with CTailcat and CVultiNet> bash apple.sh $W /tmp/ap-off off      # the typechecks first
+VB_IOS=... bash apple.sh $W /tmp/ap-on on
+bash real.sh $W /tmp/real-off off && bash real.sh $W /tmp/real-on on                    # builds /tmp/real-*/harness
+for i in 1 2 3 4 5; do /tmp/real-off/harness --agent; /tmp/real-on/harness --agent; done
+```
+
+- **Swift touched:** `AgentRotationBefore.swift`, `AgentRotation.swift`, `VaultSession.swift`, `EntryList.swift`, `VaultViews.swift`, `SharingModel.swift`, and `AgentTest.swift`.
+- **New or changed checks in `--agent`:** "and the next unlock drops the unfilled one" and "each time of 20"; "a full history: refused…", "nor in another access…", "over five accesses…"; the section "the access sheet does not come up without end"; "the delete question names what waits for that login".
+- **By hand:** close the access sheet three times, ask again, open the window, ask again; delete a login with an agent's password waiting; in Review, "The site took it" for a password with no login.
+- For the 26.8 patches: apply them in a scratch worktree, then `--agent` and `--couple`.
+
+### Summary of the fifth round
+
+1. Tip: `vulti-wip/align-agent-round4` at `dd7f64f`, from `23bf363`.
+2. No agent's change pushes any password out of a history. A login with ten earlier ones is the user's to change.
+3. A password or 2FA key that waits is not lost by a rename any more, on devices with this version. A delete names what goes with it.
+4. The access sheet stops after three.
+5. The Mac's failing check has a cure that was not compiled.
+6. **For the owner:** the strict history rule, and one count for all programs, are my choices within the decision.
