@@ -400,8 +400,7 @@ From `7dd0fcf`, same branch, fast-forward. Findings are numbered as in `agent-re
 
 ## Checks taken out
 
-Being run: 43 of the core's 118 so far, 36 noticed. Of the seven not noticed, three were gaps in the tests and have one now, on the new branch (a change that was not made, over accesses; a password that is in the history already; a save made for a login the user has renamed). The other four change nothing when taken out: another
-check says the same, or the history never has a password twice.
+Core: 106 of 118 noticed. Three of the other twelve have a test since, on the round-3 branch. The rest cannot be reached any more, or another check says the same. Old Kotlin: 18 of 28; what is missing is in the fourth round.
 
 ## Differential
 
@@ -493,3 +492,107 @@ The owner has since decided to have it fixed; I took the first, as it loses noth
 6. Four of these are in released apps; the fixes for a release branch are small, and 1 comes first.
 7. Still open here: a restart or a second device over four accesses, which needs a mark in the synced format; and what the delta review found, which is on the new branch.
 8. **Nothing in Swift was compiled or run.**
+
+
+---
+
+# Fourth round, 2026-12-26: what the review of `6d59c64` found, on `vulti-wip/align-agent-round3`
+
+A new branch from `6d59c64`; `align-agent` was not moved. Findings are lettered as in `agent-review-3.md`, parts two and three. B, C and D by decision 18; G and I came with the review of `238cb8f`, J and K with that of `00e9cef` (part four). **Nothing in Swift was compiled or run.**
+No stored or synced format, no FFI surface and no cryptography changed.
+
+| Finding | Commit | Test (core; desktop) | Before: core, on, off | After: core, on, off |
+|---|---|---|---|---|
+| A, told of other logins | `968af36` | `a_move_tells_nothing_of_other_logins…`, `an_agent_does_not_try_names…`, `a_login_is_not_made_like_another`; `anAgentIsToldNothingOfOtherLogins`, `aLoginIsNotMadeLikeAnother` | core 3 failed, on and off 2 failed | 86, 48, 48 passed |
+| E, a lock under a call | `808fee8` | `a_lock_under_a_call_leaves_no_password` (unit); `aLockUnderACallLeavesNoPassword` | all three failed | 86, 49, 49 passed |
+| F, after a lock, and a site left earlier | `de06787` | `the_users_password_is_seen_after_a_lock`, `a_site_the_user_left_in_an_earlier_access…`; `whatTheUserDidIsSeen…` | core 2 failed, on and off failed | 88, 50, 50 passed |
+| B, alternate sites | `07dc8d1` | `an_alternate_site_is_asked_about…`, `a_moved_logins_alternate_sites…`; `anAlternateSiteIsAskedAbout…`, `theAccessSheetListsAlternateSites` | core 2 failed; on and off 3 failed, with the new and empty field added to the parent so that the tests compile | 88, 52, 52 passed |
+| D, two 2FA keys | `4d470fd` | `an_agent_does_not_choose_between_two_codes`; `anAgentDoesNotChooseBetweenTwoCodes` | on and off failed; the core's test does not compile there (a new field) | 89, 53, 53 passed |
+| C, the user's own rename | `23a4310` | desktop: `theUsersOwnRenameDoesNotLoseWhatWaits` (the engine and the app; not in the core) | on and off failed | 54, 54 passed |
+| G, a rename with two keys waiting | `567b87d` | `a_login_whose_code_waits_is_not_renamed`; `aLoginWhoseCodesWaitIsNotRenamed` | core, on and off failed | in the suites below |
+| I, two logins alike | `00e9cef` | desktop: `ofTwoAlikeNeitherIsRenamedWhileAPasswordWaits` | on and off failed | in the suites below |
+| J, Review's button for one of two alike | `23bf363` | desktop: `ofTwoAlikeReviewKnowsWhoseThePasswordIs`, the reviewer's | on and off failed | in the suites below |
+
+`21277da`, `238cb8f`, `93aed33` and `0b73f71` are tests only.
+
+## What was done
+
+- **A.** For a move the user is asked first. Of a login outside the access the agent is not told: the refusal has the same words as one for a name too many. An agent gives a login another username at most 3 times in an access. A move that a yes cannot make counts as a question.
+  Of a login *in* the access it is told, as it can see it anyway. The words no longer send the user to do it by hand.
+  *What stays:* three guesses a login and access at the names on that login's own site, and one bit for each yes to a move.
+- **E.** Locks are counted. What a call read before a lock is not remembered after it, and the agent is told that Vulti is locked. The desktop app wipes once more when the vault can no longer be read.
+- **F.** After a lock the user's own new password is seen by the login's history having new entries above the same ones. Dates are used only to tell whether it is the same list, never for what came first; one that a merge has put in another way, or with two of one second, is not taken for the user's,
+  and then the agent stays refused as before. And a login that is back where the user had it no longer counts as moved by an agent, so a site the user takes it off later is asked about.
+- **The time running out:** the review took from the core alone that nothing is wiped until the next call. Both apps look every few seconds (`checkIdle`, `DesktopModel.kt` and `AppModel.swift`) and end the access, which wipes. So there was nothing to code; `anAccessWhoseTimeIsOverHoldsNothing` holds it on the desktop.
+- **B.** The vault does not say who added an alternate site, so every one is asked about before its first fill or a move there, once in each access. A page there gets nothing until then, and the login's own site is filled meanwhile. The access sheet lists a login's alternate sites. *What changes for the user:* one more question in an access for each such site the agent
+  comes to, and `vulti_rotation_status` names it under `needs_confirmation`.
+- **D.** An agent does not keep an Edit that sets a 2FA code when the login has one, or when another such Edit waits for it. Both stay in Review.
+- **C.** While an agent's new password waits for a login, and no other login has its site and username, changing either is refused with a message: in Edit, in the browser popup's Edit, and for an Edit kept in Review; on Windows, Linux and Android, and on the Mac and iPhone as read. Notes, password and label change as before.
+  I took this and not "the save follows the login": a sync cut short would drop the moved save on every device. *What stays:* a device with an older version can still rename, a device that has not got the save yet can too (H), and deleting the login drops it. See "For the owner".
+  The text is new, in ten languages, **machine-made: it needs a native check.**
+- **G.** An Edit that waits with a 2FA key holds its login's site and username like an agent's password, for the tools and in the same three places of the apps. The Edit being kept is not held up by itself. Only Edits with a key do this: were it every Edit, two that each rename would block each other. Without a login, the others become a login of their own
+  with all passwords in its history, as before; of two that change the notes, the newer notes are the ones kept.
+- **I, two alike.** A password that waits is offered for both of two identical logins. Neither is renamed until it is settled.
+- **J.** Of two identical logins, "The site took it" gives the password to the login it was made for. The app knows which as long as it runs; nothing is stored. After a restart, or on another device, it is the first match again, as before.
+- **The test that failed once, `anAgentsEditDoesNotUndoTheUsersOwn`:** the test's fault, not the product's. Its trigger fired on the first vault event of any kind. With two more events before it the same failure comes every time, on and off, and in that run the tools did right: the user's new password stayed, and the key was moved. It now waits for its own event (`0b73f71`), as does another test that read the screen too early.
+
+## Checks taken out
+
+**Core: 27 of this round's 28 noticed**, eight of them only since the three commits of tests. The one that is not (`set_since` also compares how long the list is) only refuses more often when it is there.
+At `6d59c64`, the third round: 106 of 118; of the twelve, three have a test since `21277da`. The others cannot be reached any more (another access while a question is up, a move off or to no site), or another check or the wording doubles them.
+**Old Kotlin:** not run for this round yet. At `6d59c64`, the third round: 18 of 28 noticed, by the tests of the agent tools alone. Not noticed: the new password being in the history already; the end of an access and a lock forgetting the remembered passwords, and the first one remembered staying; five parts of the rename rule (by its name, by its rotation, like it already, a move after its question, a passkey); and that only the user discards an Edit. The core has tests for most of these rules; the switch-off copy is not held to them by a test.
+
+## Suites at the tip, `23bf363`
+
+| Suite | Result |
+|---|---|
+| `cargo fmt --check`, `clippy -D warnings` | clean |
+| Rust workspace, dev | 845 passed, 2 failed (the two of `protocol_wipes.rs` that fail at the base too), 15 ignored |
+| convergence, native, Kotlin bindings smoke | exit 0 |
+| desktop, switch off | 475, 0 failed, 0 skipped |
+| desktop, switch on | 475, 0 failed, 0 skipped |
+| Android unit tests, off and on | 39 and 39, 0 failed |
+| engine, off and on | 1494, 107, 112 checks passed, each |
+
+**Not run:** `--release`, the differential harness (it stays at `6d59c64` for the delete session; its vault and monitor would have to learn B first), any Swift.
+
+## For the owner: what a fix on a release branch would be
+
+Read at `release-26.8` (`1eb3931`). Nothing was written there.
+
+| | Kotlin | Swift | Size |
+|---|---|---|---|
+| B | `AgentRotations.kt`: that branch has no question about sites at all. The smallest cure: in `fill`, only the login's own site (drop `altHosts` in `onSite`), and `alternateSites` on the sheet | `AgentRotation.swift`, the same place | a few lines each, and one line on each sheet. An agent then never fills on an alternate site, until the question is there |
+| C | `VaultSession.edit`, `save` and `resolve`: `keepsAgentSaves`, as on this branch, with the message in `DesktopModel` and `Controller` | `VaultSession.save`, `saveAll`, `resolve`, and `FailureText` | about 15 lines each and one text. It holds for the agent's `vulti_set_username` and `vulti_set_site` too, so it closes finding 2 with it |
+| D | `settlePending`: the same check on `changes` and `totp` | the same | four lines each |
+
+G is in the released apps too, and J: Review takes the first match there. G's cure is the same check as C, with `"totp" in changes` next to `agentChange`. A, E and F are of this branch's own code.
+
+The reviewer's list in part three has the order to do them in, with `vulti_set_site`, which asks nothing at all there, next to the first. I agree with it.
+
+**Open, with what each cure costs:**
+
+| | Cure | Cost |
+|---|---|---|
+| H: another device that has not got the save yet renames the login, and the save is dropped on every device | The engine keeps an agent's save that has no login in Review | A change of the engine's rule, with its own tests; no new field. Until every device of a vault has it, an older one still drops the save. Review has to show a save for a login that is not there |
+| K: two 2FA keys saved under a name the login got meanwhile (renamed while locked, or on a device not heard from yet) become one: the newer stays, the older is nowhere | The engine (`accepted_together`) keeps the other key in Review | As for H: a change of the engine's rule with its own tests, no new field, and until every device of a vault has it, an older one still drops the key. H and K are best done together |
+| Deleting a login drops the password that waits for it, without a word | A line in the delete question when one waits; or the engine's rule of H | One text in ten languages, on every app. The password is still gone, but the user has been told. With H's rule it would stay in Review |
+| An agent that begins a rotation again each time the user discards one holds a rename off | End the access: the rename goes through at once. Or let only a password that a page had block it | The engine does not know whether a page had it: that would be a new field on the save. I left it |
+
+**Still the owner's:** is the last password the user set enough, or every one they set (the review's "The history")? The code keeps the last. Every one needs the mark in the synced format, as in the third round, 2. And the pause after declined access sheets (finding 7).
+
+## Needs a Mac
+
+1. Compile, then `--agent`, on and off. New in `AgentTest.swift`: "an alternate site from before the access waits for the user too, and the sheet lists it". **A, C, D, E, F, G, I and J have no Swift test**; the Kotlin ones carry over.
+2. By hand: rename a login in Edit while an agent's password for it waits; the message shows and the form stays. The same in the popup, and for an Edit in Review.
+3. By hand: the access sheet with a login that has alternate sites.
+
+### Summary of the fourth round
+
+1. Tip: `vulti-wip/align-agent-round3` at `23bf363`, from `6d59c64`. A to G, I and J are done, one commit each; what the tools decide is in the core, the old Kotlin and the old Swift alike, C and J are in the engine and the apps.
+2. An agent is not told of logins outside its access, but for a few guesses that are counted.
+3. No site is filled that the user has not allowed in this access, other than the login's own.
+4. The user can no longer lose, by a rename, a password a site may have; and an agent cannot choose between two 2FA keys.
+5. B, C and D are in released apps; each fix there is small.
+6. Open: a device that is older or not in step, and a delete, still drop such a save; the history over a restart or another device needs a mark.
+7. **Nothing in Swift was compiled or run.** One new text needs a native check in ten languages.

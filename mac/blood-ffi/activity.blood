@@ -1,0 +1,741 @@
+// Activity, the decoy vault and backups: vulti-ffi's `ActivityBox`,
+// `activity_event`, `activity_line`, `decoy_entry` and what an open session does
+// for them (lib.rs), over blood/actlog, blood/vault and blood/sync. The port
+// names what it leaves to its caller; that is done here, in the Rust's order
+// (activity.rs, backup.rs).
+//
+// The box is an object: blood/actlog's own. It holds nothing secret: its cells
+// are sealed and its marks lie in the file as they are.
+//
+// What draws random bytes or changes an object asks for its room first. What is
+// secret is wiped here on every path; the stack is overwritten after each call.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.activity
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const OK: u8 = 0
+const MALFORMED: u8 = 1
+const OTHER: u8 = 3
+/// What such a call asks for: the longest refusal is under 90.
+const ANY: u64 = 128
+/// The longest event `activity_event` gives: an id of 16, a kind of 32, two texts of 96.
+const LONGEST: u64 = 270
+
+/// What vulti-ffi's `VultiError` is for an error of blood/sync, with error.rs's words.
+pub fn failed(e: sync.Error, mut out: [u8]) -> i32 {
+    match e {
+        .BadRetirement => mac.key.peer(0, "a record removal was not signed by an unlocked session of this vault", mut out),
+        .NoSuchRecord => mac.key.tag(4, mut out),
+        .Vault { e } => mac.opening.refusal(e, mut out),
+    }
+}
+
+fn no_backup(e: actlog.Error, mut out: [u8]) -> i32 {
+    match e {
+        .NotBackup => mac.key.refused(OTHER, "this file is not a Vulti backup", mut out),
+        .BackupVersion => mac.key.refused(OTHER, "this backup is from a version of Vulti this one can't read", mut out),
+        .Malformed => mac.opening.refusal(.Malformed, mut out),
+        .Decrypt => mac.opening.refusal(.Decrypt, mut out),
+        .OtherVault => mac.opening.refusal(.OtherVault, mut out),
+    }
+}
+
+/// u8 0, or the refusal.
+fn done(r: Result<(), sync.Error>, mut out: [u8]) -> i32 { match r { .Ok(_) => mac.key.tag(OK, mut out), .Err(e) => failed(e, mut out) } }
+
+/// u8 0 and a bool, for which there is room; or the refusal.
+fn whether(r: Result<bool, sync.Error>, mut out: [u8]) -> i32 {
+    match r {
+        .Ok(yes) => {
+            out[0] = OK
+            out[1] = if yes { 1 } else { 0 }
+            2
+        },
+        .Err(e) => failed(e, mut out),
+    }
+}
+
+/// A copy of a `Vault`, which holds no secret: it is lent no longer than that, so that one vault may be given twice.
+fn public_vault(h: u64) -> Option<vault.VaultPublic> { std.hot.try_with_box<vault.VaultPublic, vault.VaultPublic>(h, |v| v.clone()) }
+
+// ------------------------------------------------------------------ events
+
+fn In_event(mut i: mac.wire.In) -> Option<actlog.activity.Event> {
+    .Some(actlog.activity.Event {
+        id: i.text()?, at: i.u64()?, device: i.byte()?, kind: i.text()?, site: i.text()?, name: i.text()?, count: i.u32()?, in_decoy: i.flag()?,
+    })
+}
+
+fn read_events(b: [u8]) -> Option<Vec<actlog.activity.Event>> {
+    let r = mac.wire.In.new(b)
+    // An event with nothing in it takes 30 bytes.
+    let n = r.count(30)?
+    let all: Vec<actlog.activity.Event> = Vec.with_capacity(n)
+    for _ in 0..n { all.push(In_event(mut r)?) }
+    if r.done() { .Some(all) } else { .None }
+}
+
+fn put_event(mut b: std.bytes.Bytes, e: actlog.activity.Event) {
+    mac.wire.put_text(mut b, e.id)
+    b.push_u64_le(e.at)
+    b.push_byte(e.device)
+    mac.wire.put_text(mut b, e.kind)
+    mac.wire.put_text(mut b, e.site)
+    mac.wire.put_text(mut b, e.name)
+    b.push_u32_le(e.count)
+    mac.wire.put_flag(mut b, e.in_decoy)
+}
+
+/// Where someone was is not for others.
+fn wipe_events(mut all: Vec<actlog.activity.Event>) {
+    for e in mut all { wipe_event(mut e) }
+}
+
+fn wipe_event(mut e: actlog.activity.Event) {
+    std.text.zeroize(mut e.site)
+    std.text.zeroize(mut e.name)
+}
+
+fn wipe_logins(mut all: Vec<actlog.activity.Login>) {
+    for l in mut all {
+        std.text.zeroize(mut l.site)
+        l.wipe()
+    }
+}
+
+/// A text that is an argument by itself.
+fn text(b: [u8]) -> Option<str> { try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None } }
+
+@export("vb_mac_activity_box_size")
+pub fn vb_mac_activity_box_size(mut out: [u8]) -> i32 {
+    if out.len() < 8 { return TOO_SMALL }
+    std.bytes.store_u64_le_slice(mut out, 0, actlog.activity.BOX_SIZE)
+    8
+}
+
+@export("vb_mac_activity_max_shown")
+pub fn vb_mac_activity_max_shown(mut out: [u8]) -> i32 {
+    if out.len() < 4 { return TOO_SMALL }
+    std.bytes.store_u32_le_slice(mut out, 0, actlog.activity.MAX_SHOWN.to_u32())
+    4
+}
+
+@export("vb_mac_activity_event")
+pub fn vb_mac_activity_event(kind: [u8], site: [u8], name: [u8], count: u64, at: u64, mut out: [u8]) -> i32 {
+    provide { key_shares.System } { activity_event_(kind, site, name, count, at, mut out) }
+}
+
+fn activity_event_(kind: [u8], site: [u8], name: [u8], count: u64, at: u64, mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    let .Some(k) = text(kind) else { return NONE }
+    let .Some(s) = text(site) else { return NONE }
+    let .Some(n) = text(name) else { return NONE }
+    if count > 4294967295 { return NONE }
+    if out.len() < LONGEST { return TOO_SMALL }
+    let id: [u8; 8] = [0; 8]
+    try { key_shares.fill_bytes(mut id)? } catch { _ => return NONE }
+    let b = std.bytes.Bytes.with_capacity(LONGEST)
+    put_event(mut b, actlog.activity.Event.new(k, s, n, count.to_u32(), at, id))
+    mac.wire.put(b, mut out)
+}
+
+@export("vb_mac_activity_line")
+pub fn vb_mac_activity_line(event: [u8], mut out: [u8]) -> i32 {
+    let r = mac.wire.In.new(event)
+    let .Some(e) = In_event(mut r) else { return NONE }
+    if !r.done() { return NONE }
+    let line = e.line()
+    let b = std.bytes.Bytes.with_capacity(line.len() + 4)
+    mac.wire.put_text(mut b, line)
+    mac.wire.put(b, mut out)
+}
+
+/// `decoy_entry`: of a `DecoyState` the vault, the ids, the dates and `retired`; not `shown`.
+@export("vb_mac_decoy_entry")
+pub fn vb_mac_decoy_entry(state: [u8], mut out: [u8]) -> i32 {
+    let r = mac.wire.In.new(state)
+    let .Some(e) = decoy_note(mut r) else { return NONE }
+    defer e.wipe()
+    if !r.done() { return NONE }
+    let b = std.bytes.Bytes.with_capacity(mac.wire.room_of(e) + 1)
+    defer b.zeroize()
+    b.push_byte(OK)
+    mac.wire.put_entry(mut b, e)
+    mac.wire.put(b, mut out)
+}
+
+/// serde_json's text of lib.rs's `DecoyNote`: `retired` only when it is off.
+fn decoy_note(mut r: mac.wire.In) -> Option<vault.entry.Entry> {
+    let blob = r.bytes()?
+    let ids = r.texts()?
+    let e = vault.entry.Entry {}
+    e.created_at = r.u64()?
+    e.updated_at = r.u64()?
+    let retired = r.flag()?
+    let _ = r.texts()?
+    let b = std.bytes.Bytes.with_capacity(2 * blob.len() + 64)
+    b.push_str("{\"vault\":\"")
+    b.push_str(std.enc.hex_str(blob))
+    b.push_str("\",\"ids\":[")
+    for i in 0..ids.len() {
+        if i > 0 { b.push_byte(',') }
+        std.json.push_str(mut b, ids[i])
+    }
+    b.push_str(if retired { "]}" } else { "],\"retired\":false}" })
+    e.id = "vulti-decoy"
+    e.notes = text(b)?
+    .Some(e)
+}
+
+// ----------------------------------------------------------------- the box
+
+/// `HybridSecret::random(rng).public()`: a key nobody holds.
+fn random_key() -> vault.seal3.HybridPublic needs { key_shares.Vc } fails { vault.seal3.Error } {
+    let k = vault.seal3.HybridSecret.random()?
+    let p = k.public()
+    k.release()
+    p
+}
+
+fn hold_box(move x: actlog.activity.ActivityBox, mut out: [u8]) -> i32 { mac.held.hold<actlog.activity.ActivityBox>(move x, |move x| { let _ = move x }, mut out) }
+
+/// `ActivityBox::new`: a box of filler.
+@export("vb_mac_activity_box_new")
+pub fn vb_mac_activity_box_new(mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    // `None` only without random bytes, where the Rust panics.
+    let made = provide { key_shares.System } { try { Option.Some(filler_box()?) } catch { _ => .None } }
+    match move made { .Some(x) => hold_box(move x, mut out), .None => NONE }
+}
+
+@inline(never)
+fn filler_box() -> actlog.activity.ActivityBox needs { key_shares.Vc } fails { vault.seal3.Error, key_shares.Error } {
+    let random = std.Vec.zeroed_u8(actlog.activity.SALT + actlog.activity.MARKS * 32)
+    // The salt, then the marks, as the Rust draws them.
+    key_shares.fill_bytes(mut random[0..actlog.activity.SALT])?
+    for i in 0..actlog.activity.MARKS { key_shares.fill_bytes(mut random[(actlog.activity.SALT + i * 32)..(actlog.activity.SALT + i * 32 + 32)])? }
+    let filler = random_key()?
+    // What `pad` makes of nothing.
+    let nothing = std.Vec.zeroed_u8(actlog.activity.PLAIN)
+    let cells = std.Vec.zeroed_u8(actlog.activity.BOX_CELLS * 2 * actlog.activity.HALF)
+    for i in 0..(2 * actlog.activity.BOX_CELLS) {
+        let _ = vault.seal3.seal(filler, nothing, actlog.activity.AAD, mut cells[(i * actlog.activity.HALF)..((i + 1) * actlog.activity.HALF)])?
+    }
+    let decoy: [u8; 1233] = [0; 1233]
+    random_key()?.to_bytes(mut decoy)
+    actlog.activity.ActivityBox.assemble(random, cells, decoy)
+}
+
+@export("vb_mac_activity_box_from_bytes")
+pub fn vb_mac_activity_box_from_bytes(blob: [u8], mut out: [u8]) -> i32 {
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    match move try actlog.activity.ActivityBox.from_bytes(blob) {
+        .Ok(x) => hold_box(move x, mut out),
+        .Err(e) => no_backup(e, mut out),
+    }
+}
+
+/// The bytes with their length.
+@export("vb_mac_activity_box_to_bytes")
+pub fn vb_mac_activity_box_to_bytes(h: u64, mut out: [u8]) -> i32 {
+    let there = std.hot.try_with_box<actlog.activity.ActivityBox, std.bytes.Bytes>(h, |x| x.to_bytes())
+    let .Some(b) = there else { return mac.held.CLOSED }
+    if out.len() < 4 + b.len() { return TOO_SMALL }
+    std.bytes.store_u32_le_slice(mut out, 0, b.len().to_u32())
+    let _ = std.slice.copy_bytes(mut out[4..], b)
+    4 + b.len().to_i32()
+}
+
+/// `ActivityBox.record`. Of a found login its site, username and password are all that is asked.
+@export("vb_mac_activity_box_record")
+pub fn vb_mac_activity_box_record(h: u64, vault: u64, kind: [u8], site: [u8], name: [u8], found: [u8], now: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { mac.entries.List, key_shares.System } { record_(h, vault, kind, site, name, found, now, mut out) }
+}
+
+@inline(never)
+fn record_(h: u64, main: u64, kind: [u8], site: [u8], name: [u8], found: [u8], now: u64, mut out: [u8]) -> i32 needs { vault.sites.Psl, key_shares.Vc } {
+    let .Some(k) = text(kind) else { return NONE }
+    let .Some(s) = text(site) else { return NONE }
+    let .Some(n) = text(name) else { return NONE }
+    defer {
+        std.text.zeroize(mut s)
+        std.text.zeroize(mut n)
+    }
+    let r = mac.wire.In.new(found)
+    // Three texts, 4 bytes each at the least.
+    let .Some(count) = r.count(12) else { return NONE }
+    let logins: Vec<actlog.activity.Login> = Vec.with_capacity(count)
+    defer wipe_logins(mut logins)
+    for _ in 0..count {
+        let .Some(at) = r.text() else { return NONE }
+        let .Some(username) = r.text() else { return NONE }
+        let .Some(password) = r.text() else { return NONE }
+        logins.push(actlog.activity.Login { site: if at.is_empty() { s.clone() } else { at }, username, password })
+    }
+    if !r.done() { return NONE }
+    if out.len() < ANY { return TOO_SMALL }
+    let .Some(v) = public_vault(main) else { return mac.held.CLOSED }
+    let key: [u8; 1233] = [0; 1233]
+    let there = std.hot.try_with_box<actlog.activity.ActivityBox, bool>(h, |x| { let _ = std.slice.copy_bytes(mut key, x.decoy_key()); true })
+    if there.is_none() { return mac.held.CLOSED }
+
+    let id: [u8; 8] = [0; 8]
+    try { key_shares.fill_bytes(mut id)? } catch { _ => return NONE }
+    let event = actlog.activity.Event.new(k, s, n, 0, now, id)
+    defer wipe_event(mut event)
+    let plan = std.hot.try_with_box<actlog.activity.ActivityBox, actlog.activity.Sealing>(h, |x| x.record_plan(event, logins))
+    let .Some(p) = move plan else { return mac.held.CLOSED }
+    let halves = move p
+    defer {
+        halves.real.zeroize()
+        halves.decoy.zeroize()
+    }
+    let cell = std.Vec.zeroed_u8(2 * actlog.activity.HALF)
+    match try new_cell(v, key, halves, mut cell) {
+        .Ok(_) => {},
+        .Err(e) => return mac.opening.refusal(e, mut out),
+    }
+    // Lent again only for this, so that a trap while sealing leaves the box as it was.
+    let there = std.hot.try_with_box_mut<actlog.activity.ActivityBox, bool>(h, |mut x| { x.push_cell(cell); true })
+    if there.is_none() { mac.held.CLOSED } else { mac.key.tag(OK, mut out) }
+}
+
+/// The two halves of a cell. The decoy's key is read first, and drawn if the box has none.
+fn new_cell(v: vault.VaultPublic, key: [u8], p: actlog.activity.Sealing, mut cell: [u8]) needs { key_shares.Vc } fails { vault.Error } {
+    let given: Option<vault.seal3.HybridPublic> = try { .Some(vault.seal3.HybridPublic.from_bytes(key)?) } catch { _ => .None }
+    let decoy = match given {
+        .Some(k) => k,
+        .None => try { random_key()? } catch { _ => { fail .NoRandom } },
+    }
+    let real = v.entry_key()?
+    try {
+        let _ = vault.seal3.seal(real, p.real, actlog.activity.AAD, mut cell[0..actlog.activity.HALF])?
+        let _ = vault.seal3.seal(decoy, p.decoy, actlog.activity.AAD, mut cell[actlog.activity.HALF..(2 * actlog.activity.HALF)])?
+    } catch { _ => { fail .NoRandom } }
+}
+
+/// `open_activity_box`: what this session can read, the oldest first.
+@export("vb_mac_unlocked_vault_open_activity_box")
+pub fn vb_mac_unlocked_vault_open_activity_box(h: u64, box: u64, device: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    open_box_(h, box, device, mut out)
+}
+
+@inline(never)
+fn open_box_(h: u64, box: u64, device: u64, mut out: [u8]) -> i32 {
+    if device > 255 { return NONE }
+    let all: Vec<actlog.activity.Event> = Vec.with_capacity(actlog.activity.BOX_CELLS)
+    defer wipe_events(mut all)
+    let there = std.hot.try_with_box<mac.session.Unlocked, bool>(h, |u|
+        std.hot.try_with_box<actlog.activity.ActivityBox, bool>(box, |x| { read_box(u.session, x, device.to_u8(), mut all); true }).is_some())
+    if there != .Some(true) { return mac.held.CLOSED }
+    let room: u64 = 4
+    for e in all { room = room + 30 + e.id.len() + e.kind.len() + e.site.len() + e.name.len() }
+    let b = std.bytes.Bytes.with_capacity(room)
+    defer b.zeroize()
+    b.push_u32_le(all.len().to_u32())
+    for e in all { put_event(mut b, e) }
+    mac.wire.put(b, mut out)
+}
+
+/// `ActivityBox::open`: of each cell the first half that opens, if either does.
+fn read_box(u: vault.UnlockedVault, x: actlog.activity.ActivityBox, device: u8, mut all: Vec<actlog.activity.Event>) {
+    for cell in 0..actlog.activity.BOX_CELLS {
+        for half in 0u64..2 {
+            let plain: Option<Vec<u8>> = try { .Some(u.open_sealed(x.half(cell, half), actlog.activity.AAD)?) } catch { _ => .None }
+            let .Some(p) = move plain else { continue }
+            let bytes = move p
+            if actlog.activity.opened(bytes, device) is .Some(e) { all.push(e) }
+            bytes.zeroize()
+            break
+        }
+    }
+}
+
+/// `set_activity_decoy`.
+@export("vb_mac_unlocked_vault_set_activity_decoy")
+pub fn vb_mac_unlocked_vault_set_activity_decoy(h: u64, box: u64, decoy: u64, wanted: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { mac.entries.List } { set_decoy_(h, box, decoy, wanted, mut out) }
+}
+
+@inline(never)
+fn set_decoy_(h: u64, box: u64, decoy: u64, wanted: [u8], mut out: [u8]) -> i32 needs { vault.sites.Psl } {
+    let .Some(all) = entries(wanted) else { return NONE }
+    defer mac.wire.wipe_all(mut all)
+    if out.len() < ANY { return TOO_SMALL }
+    let .Some(v) = public_vault(decoy) else { return mac.held.CLOSED }
+    let logins = actlog.activity.logins_of(all)
+    defer wipe_logins(mut logins)
+    let said: Result<bool, vault.Error> = .Err(.Malformed)
+    let there = std.hot.try_with_box<mac.session.Unlocked, bool>(h, |u|
+        std.hot.try_with_box_mut<actlog.activity.ActivityBox, bool>(box, |mut x| { said = try set_box(u.session, mut x, v, logins); true }).is_some())
+    if there != .Some(true) { return mac.held.CLOSED }
+    match said { .Ok(changed) => whether(.Ok(changed), mut out), .Err(e) => mac.opening.refusal(e, mut out) }
+}
+
+/// `ActivityBox::set_decoy`: only for this vault's decoy.
+fn set_box(u: vault.UnlockedVault, mut x: actlog.activity.ActivityBox, decoy: vault.VaultPublic, logins: [actlog.activity.Login]) -> bool
+    needs { vault.sites.Psl } fails { vault.Error }
+{
+    let d = u.open_decoy(decoy)?
+    d.release()
+    let seed = u.derived_key("vulti/activity/fill/v1")
+    defer std.mem.volatile_zero(mut seed)
+    let key: [u8; 1233] = [0; 1233]
+    decoy.entry_key()?.to_bytes(mut key)
+    x.set_decoy_with(seed, key, logins)
+}
+
+/// A frame of entries, which the caller wipes.
+fn entries(frame: [u8]) -> Option<Vec<vault.entry.Entry>> {
+    let i = mac.wire.In.new(frame)
+    let all = i.entries()?
+    if i.done() { return .Some(all) }
+    mac.wire.wipe_all(mut all)
+    .None
+}
+
+// --------------------------------------------------------------- the decoy
+
+/// `create_decoy`: a new `Vault`.
+@export("vb_mac_unlocked_vault_create_decoy")
+pub fn vb_mac_unlocked_vault_create_decoy(h: u64, share: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { create_decoy_(h, share, mut out) }
+}
+
+@inline(never)
+fn create_decoy_(h: u64, share: u64, mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    if out.len() < ANY { return TOO_SMALL }
+    let .Some(group) = std.hot.try_with_box<mac.key.Key, key_shares.c384.Public>(share, |s| s.share.public.group_public) else { return mac.held.CLOSED }
+    match move std.hot.try_with_box<mac.session.Unlocked, Result<vault.VaultPublic, vault.Error>>(h, |u| try u.session.create_decoy(group)) {
+        .Some(.Ok(v)) => mac.held.hold<vault.VaultPublic>(move v, |move v| { let _ = move v }, mut out),
+        .Some(.Err(e)) => mac.opening.refusal(e, mut out),
+        .None => mac.held.CLOSED,
+    }
+}
+
+/// `open_decoy`: a new `UnlockedVault`.
+@export("vb_mac_unlocked_vault_open_decoy")
+pub fn vb_mac_unlocked_vault_open_decoy(h: u64, decoy: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    open_decoy_(h, decoy, mut out)
+}
+
+@inline(never)
+fn open_decoy_(h: u64, decoy: u64, mut out: [u8]) -> i32 {
+    if out.len() < ANY { return TOO_SMALL }
+    let .Some(v) = public_vault(decoy) else { return mac.held.CLOSED }
+    match move std.hot.try_with_box<mac.session.Unlocked, Result<vault.UnlockedVault, vault.Error>>(h, |u| try u.session.open_decoy(v)) {
+        .Some(.Ok(d)) => mac.session.hold(move d, mut out),
+        .Some(.Err(e)) => mac.opening.refusal(e, mut out),
+        .None => mac.held.CLOSED,
+    }
+}
+
+/// `code_pieces`. SECRET: u8 0 and the entries.
+@export("vb_mac_unlocked_vault_code_pieces")
+pub fn vb_mac_unlocked_vault_code_pieces(h: u64, entries: [u8], me: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    code_pieces_(h, entries, me, mut out)
+}
+
+@inline(never)
+fn code_pieces_(h: u64, given: [u8], me: u64, mut out: [u8]) -> i32 {
+    if me > 255 { return NONE }
+    let .Some(all) = entries(given) else { return NONE }
+    defer mac.wire.wipe_all(mut all)
+    match move std.hot.try_with_box<mac.session.Unlocked, Result<Vec<vault.entry.Entry>, vault.Error>>(h, |u| try u.session.code_pieces(all, me.to_u8())) {
+        .None => mac.held.CLOSED,
+        .Some(.Err(e)) => mac.opening.refusal(e, mut out),
+        .Some(.Ok(list)) => {
+            let pieces = move list
+            defer mac.wire.wipe_all(mut pieces)
+            let room: u64 = 5
+            for e in pieces { room = room + mac.wire.room_of(e) }
+            let b = std.bytes.Bytes.with_capacity(room)
+            defer b.zeroize()
+            b.push_byte(OK)
+            b.push_u32_le(pieces.len().to_u32())
+            for e in pieces { mac.wire.put_entry(mut b, e) }
+            mac.wire.put(b, mut out)
+        },
+    }
+}
+
+// ------------------------------------------- the activity records in the log
+
+/// `Vault.to_bytes()`: what a session remembers a vault by.
+pub fn key_of(v: vault.VaultPublic) -> Vec<u8> {
+    let b = std.bytes.Bytes.with_capacity(8192)
+    v.write_json(mut b)
+    b.view_of().to_vec()
+}
+
+fn place_of(u: mac.session.Unlocked, key: [u8]) -> Option<u64> {
+    for i in 0..u.activity.len() { if std.bytes.eq(u.activity[i].vault, key) { return .Some(i) } }
+    .None
+}
+
+/// lib.rs `remember`: keeps the activity records among a vault's reconciled
+/// entries, and says where. For `reconcile` too, which is not here.
+pub fn remember(mut u: mac.session.Unlocked, v: vault.VaultPublic, all: [vault.entry.Entry]) -> u64 {
+    let kept: Vec<vault.entry.Entry> = []
+    for e in all { if actlog.activity.is_record(e.id) { kept.push(e.clone()) } }
+    let key = key_of(v)
+    if place_of(u, key) is .Some(i) {
+        mac.wire.wipe_all(mut u.activity[i].entries)
+        u.activity[i].entries = move kept
+        return i
+    }
+    u.activity.push(mac.session.Remembered { vault: move key, entries: move kept })
+    u.activity.len() - 1
+}
+
+/// lib.rs `activity_records`: where a vault's records as of its last reconcile
+/// are, or by reconciling now when there was none.
+fn activity_records(mut u: mac.session.Unlocked, v: vault.VaultPublic, mut log: sync.VaultLog, now: u64) -> u64 needs { vault.sites.Psl, key_shares.Vc } fails { sync.Error } {
+    if place_of(u, key_of(v)) is .Some(i) { return i }
+    let got = sync.reconcile(mut u.session, v, mut log, now)?
+    defer got.wipe()
+    remember(mut u, v, got.entries)
+}
+
+/// lib.rs `wrote`: a record just written replaces the one there was, and goes last.
+fn wrote(mut u: mac.session.Unlocked, i: u64, move entry: vault.entry.Entry) {
+    let old = std.mem.replace(mut u.activity[i].entries, Vec.with_capacity(u.activity[i].entries.len() + 1))
+    for e in mut old {
+        if e.id == entry.id { e.wipe() } else { u.activity[i].entries.push(std.mem.replace(mut e, vault.entry.Entry {})) }
+    }
+    u.activity[i].entries.push(move entry)
+}
+
+/// `log.add(&unlocked.seal_entry(vault, &entry, rng)?)`.
+fn save(u: vault.UnlockedVault, v: vault.VaultPublic, mut log: sync.VaultLog, entry: vault.entry.Entry) needs { key_shares.Vc } fails { sync.Error } {
+    let sealed = try { u.seal_entry(v, entry)? } catch { e => { fail .Vault { e } } }
+    let _ = log.add(sealed)
+}
+
+/// `add_activity`.
+@export("vb_mac_unlocked_vault_add_activity")
+pub fn vb_mac_unlocked_vault_add_activity(h: u64, vault: u64, log: u64, device: u64, events: [u8], now: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { mac.entries.List, key_shares.System } { add_activity_(h, vault, log, device, events, now, mut out) }
+}
+
+@inline(never)
+fn add_activity_(h: u64, main: u64, log: u64, device: u64, events: [u8], now: u64, mut out: [u8]) -> i32 needs { vault.sites.Psl, key_shares.Vc } {
+    if device > 255 { return NONE }
+    let .Some(new) = read_events(events) else { return NONE }
+    defer wipe_events(mut new)
+    if out.len() < ANY { return TOO_SMALL }
+    let .Some(v) = public_vault(main) else { return mac.held.CLOSED }
+    let said: Result<bool, sync.Error> = .Ok(false)
+    let there = std.hot.try_with_box_mut<mac.session.Unlocked, bool>(h, |mut u|
+        std.hot.try_with_box_mut<sync.VaultLog, bool>(log, |mut l| { said = try add(mut u, v, mut l, device.to_u8(), new, now); true }).is_some())
+    if there != .Some(true) { return mac.held.CLOSED }
+    whether(said, mut out)
+}
+
+fn add(mut u: mac.session.Unlocked, v: vault.VaultPublic, mut log: sync.VaultLog, device: u8, events: [actlog.activity.Event], now: u64) -> bool
+    needs { vault.sites.Psl, key_shares.Vc } fails { sync.Error }
+{
+    let i = activity_records(mut u, v, mut log, now)?
+    let plan = actlog.activity.add_plan(u.activity[i].entries, device, events, now)
+    let .Some(e) = move plan else { return false }
+    let entry = move e
+    errdefer entry.wipe()
+    save(u.session, v, mut log, entry)?
+    wrote(mut u, i, move entry)
+    true
+}
+
+/// `keep_decoy_activity`: u8 0, whether the decoy's log changed, whether the real one did.
+@export("vb_mac_unlocked_vault_keep_decoy_activity")
+pub fn vb_mac_unlocked_vault_keep_decoy_activity(h: u64, vault: u64, log: u64, decoy: u64, decoy_log: u64, device: u64, wanted: [u8], now: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { mac.entries.List, key_shares.System } { keep_decoy_(h, vault, log, decoy, decoy_log, device, wanted, now, mut out) }
+}
+
+@inline(never)
+fn keep_decoy_(h: u64, main: u64, log: u64, decoy: u64, decoy_log: u64, device: u64, wanted: [u8], now: u64, mut out: [u8]) -> i32
+    needs { vault.sites.Psl, key_shares.Vc }
+{
+    if device > 255 { return NONE }
+    let .Some(shown) = entries(wanted) else { return NONE }
+    defer mac.wire.wipe_all(mut shown)
+    if out.len() < ANY { return TOO_SMALL }
+    let .Some(v) = public_vault(main) else { return mac.held.CLOSED }
+    let .Some(d) = public_vault(decoy) else { return mac.held.CLOSED }
+    let said: Result<(bool, bool), sync.Error> = .Ok((false, false))
+    let there = std.hot.try_with_box_mut<mac.session.Unlocked, bool>(h, |mut u|
+        std.hot.try_with_box_mut<sync.VaultLog, bool>(log, |mut l|
+            std.hot.try_with_box_mut<sync.VaultLog, bool>(decoy_log, |mut dl| { said = try keep(mut u, v, mut l, d, mut dl, device.to_u8(), shown, now); true }).is_some()) == .Some(true))
+    if there != .Some(true) { return mac.held.CLOSED }
+    match said {
+        .Ok(changed) => {
+            let n = whether(.Ok(changed.0), mut out)
+            out[2] = if changed.1 { 1 } else { 0 }
+            n + 1
+        },
+        .Err(e) => failed(e, mut out),
+    }
+}
+
+fn keep(mut u: mac.session.Unlocked, v: vault.VaultPublic, mut log: sync.VaultLog, decoy: vault.VaultPublic, mut decoy_log: sync.VaultLog, device: u8, wanted: [vault.entry.Entry], now: u64) -> (bool, bool)
+    needs { vault.sites.Psl, key_shares.Vc } fails { sync.Error }
+{
+    let i = activity_records(mut u, v, mut log, now)?
+    let key = u.session.derived_key("vulti/activity/copy/v1")
+    defer std.mem.volatile_zero(mut key)
+    let ds = try { u.session.open_decoy(decoy)? } catch { e => { fail .Vault { e } } }
+    let kept = try keep_in(mut ds, u.activity[i].entries, key, decoy, mut decoy_log, device, wanted, now)
+    ds.release()
+    let plan = (move kept)?
+    defer {
+        mac.wire.wipe_all(mut plan.decoy)
+        wipe_events(mut plan.back)
+    }
+    let decoy_changed = !plan.decoy.is_empty()
+    let real = std.mem.replace(mut plan.real, .None)
+    let .Some(e) = move real else { return (decoy_changed, false) }
+    let entry = move e
+    errdefer entry.wipe()
+    save(u.session, v, mut log, entry)?
+    wrote(mut u, i, move entry)
+    (decoy_changed, true)
+}
+
+/// activity.rs `keep_decoy_with` in the decoy vault's session `ds`; what goes into the real log is given back.
+fn keep_in(mut ds: vault.UnlockedVault, real: [vault.entry.Entry], key: [u8; 32], decoy: vault.VaultPublic, mut decoy_log: sync.VaultLog, device: u8, wanted: [vault.entry.Entry], now: u64) -> actlog.activity.DecoyPlan
+    needs { vault.sites.Psl, key_shares.Vc } fails { sync.Error }
+{
+    let got = sync.reconcile(mut ds, decoy, mut decoy_log, now)?
+    defer got.wipe()
+    let plan = actlog.activity.keep_decoy_plan(key, real, got.entries, device, wanted, now)
+    for e in plan.decoy { save(ds, decoy, mut decoy_log, e)? }
+    if !plan.decoy.is_empty() {
+        let again = sync.reconcile(mut ds, decoy, mut decoy_log, now)?
+        again.wipe()
+    }
+    plan
+}
+
+// ----------------------------------------------------------------- backups
+
+fn read_blobs(b: [u8]) -> Option<Vec<actlog.backup.BackupBlob>> {
+    let r = mac.wire.In.new(b)
+    let n = r.count(12)?
+    let all: Vec<actlog.backup.BackupBlob> = Vec.with_capacity(n)
+    for _ in 0..n { all.push(actlog.backup.BackupBlob { id: r.text()?, size: r.u64()? }) }
+    if r.done() { .Some(all) } else { .None }
+}
+
+fn point_of(p: key_shares.c384.Public) -> actlog.backup.Point {
+    let b: [u8; 97] = [0; 97]
+    mac.key.long_point(p, mut b)
+    actlog.backup.Point { b }
+}
+
+/// `backup_header`: u8 0 and the start of the file. Nothing in it is readable
+/// without the vault's keys but the vault's public part.
+@export("vb_mac_unlocked_vault_backup_header")
+pub fn vb_mac_unlocked_vault_backup_header(h: u64, vault: u64, share: u64, log: u64, blobs: [u8], with_files: u64, now: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { backup_header_(h, vault, share, log, blobs, with_files, now, mut out) }
+}
+
+@inline(never)
+fn backup_header_(h: u64, main: u64, share: u64, log: u64, blobs: [u8], with_files: u64, now: u64, mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    if with_files > 1 { return NONE }
+    let .Some(list) = read_blobs(blobs) else { return NONE }
+    let .Some(v) = public_vault(main) else { return mac.held.CLOSED }
+    let .Some(group) = std.hot.try_with_box<mac.key.Key, key_shares.c384.Public>(share, |s| s.share.public.group_public) else { return mac.held.CLOSED }
+    let .Some(owns) = std.hot.try_with_box<mac.session.Unlocked, bool>(h, |u| u.session.owns(v)) else { return mac.held.CLOSED }
+    // backup.rs `Header`, as serde writes it.
+    let body = std.bytes.Bytes.with_capacity(16384)
+    body.push_str("{\"created_at\":")
+    body.push_u64(now)
+    body.push_str(",\"vault\":")
+    v.write_json(mut body)
+    body.push_str(",\"log\":")
+    if std.hot.try_with_box<sync.VaultLog, bool>(log, |l| { if owns { l.write_json(mut body) }; true }).is_none() { return mac.held.CLOSED }
+    if !owns { return mac.opening.refusal(.OtherVault, mut out) }
+    body.push_str(if with_files == 1 { ",\"with_files\":true,\"blobs\":" } else { ",\"with_files\":false,\"blobs\":" })
+    actlog.backup.put_blobs(mut body, list)
+    body.push_byte('}')
+    let public = std.bytes.Bytes.with_capacity(512)
+    try {
+        actlog.backup.check_blobs(list)?
+        actlog.backup.BackupPublic { p3: point_of(group), wrapped_m: v.wrapped_secret()? }.write_json(mut public)
+    } catch { _ => return mac.opening.refusal(.Malformed, mut out) }
+    // The record around the body: `{"body":"..","auth":".."}`, 21 bytes and the 64 of the tag, where a quote and a backslash take two.
+    let room = 5 + actlog.backup.PREAMBLE_LEN + 4 + public.len() + vault.seal3.OVERHEAD + 85 + body.len()
+    for c in body.view_of() { if c == '"' || c == '\\' { room = room + 1 } }
+    if out.len() < room { return TOO_SMALL }
+    let under = actlog.backup.aad(public)
+    let sealed = match move std.hot.try_with_box<mac.session.Unlocked, Result<Vec<u8>, vault.Error>>(h, |u| try u.session.seal_authored(v, body, under)) {
+        .None => return mac.held.CLOSED,
+        .Some(.Err(e)) => return mac.opening.refusal(e, mut out),
+        .Some(.Ok(s)) => s,
+    }
+    match try actlog.backup.frame(public, sealed) {
+        .Err(e) => no_backup(e, mut out),
+        .Ok(head) => {
+            let b = std.bytes.Bytes.with_capacity(5 + head.len())
+            b.push_byte(OK)
+            b.push_u32_le(head.len().to_u32())
+            b.push_bytes(head)
+            mac.wire.put(b, mut out)
+        },
+    }
+}
+
+/// `open_backup`: u8 0, when it was made, whether it has files, its blobs, and last the number of a new `VaultLog`.
+@export("vb_mac_unlocked_vault_open_backup")
+pub fn vb_mac_unlocked_vault_open_backup(h: u64, vault: u64, head: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    open_backup_(h, vault, head, mut out)
+}
+
+@inline(never)
+fn open_backup_(h: u64, main: u64, head: [u8], mut out: [u8]) -> i32 {
+    let .Some(v) = public_vault(main) else { return mac.held.CLOSED }
+    if std.hot.try_with_box<mac.session.Unlocked, bool>(h, |u| true).is_none() { return mac.held.CLOSED }
+    let end = match try actlog.backup.parts(head) { .Ok(n) => n, .Err(e) => return no_backup(e, mut out) }
+    let under = actlog.backup.aad(head[(actlog.backup.PREAMBLE_LEN + 4)..end])
+    // Whatever is wrong with it, it is "another vault's".
+    let opened = std.hot.try_with_box<mac.session.Unlocked, Option<str>>(h, |u| if !u.session.owns(v) { .None } else { try { .Some(u.session.open_authored(head[end..head.len()], under)?) } catch { _ => .None } })
+    let body = match opened { .None => return mac.held.CLOSED, .Some(.None) => return mac.opening.refusal(.OtherVault, mut out), .Some(.Some(b)) => b }
+    let ours = actlog.backup.VaultPublic { entry3: v.entry3.clone(), wrapped_m: "", retire_ec: point_of(v.retire_ec), retire_pq: v.retire_pq.clone() }
+    match move try actlog.backup.read_header(body, ours) {
+        .Err(e) => no_backup(e, mut out),
+        .Ok(backup) => {
+            let b = std.bytes.Bytes.with_capacity(22 + 76 * backup.blobs.len())
+            b.push_byte(OK)
+            b.push_u64_le(backup.created_at)
+            mac.wire.put_flag(mut b, backup.with_files)
+            b.push_u32_le(backup.blobs.len().to_u32())
+            for x in backup.blobs {
+                mac.wire.put_text(mut b, x.id)
+                b.push_u64_le(x.size)
+            }
+            if out.len() < b.len() + 8 { return TOO_SMALL }
+            let made: [u8; 9] = [0; 9]
+            if mac.held.hold<sync.VaultLog>(move log_of(move backup), |move l| { let _ = move l }, mut made) < 0 { return mac.held.CLOSED }
+            b.push_bytes(made[1..9])
+            mac.wire.put(b, mut out)
+        },
+    }
+}
+
+/// blood/actlog's log as blood/sync's: one struct in two packages.
+fn log_of(move b: actlog.backup.Backup) -> sync.VaultLog {
+    let batches: std.BTreeMap<str, sync.Batch> = std.BTreeMap.new()
+    b.log.batches.for_each { id, x => batches.insert(id.clone(), sync.Batch { ids: x.ids.clone(), ec: x.ec.clone(), pq: x.pq.clone() }) }
+    sync.VaultLog { records: b.log.records, retired: b.log.retired, batches, mended: false }
+}

@@ -346,6 +346,621 @@ int32_t vb_mac_unlocked_vault_cosign_proof_ok(uint64_t unlocked,
                                               size_t proof_len, uint8_t *out,
                                               size_t out_cap);
 
+int32_t vb_mac_vault_log_new(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_log_from_bytes(const uint8_t *blob, size_t blob_len,
+                                    uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_log_to_bytes(uint64_t h, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_log_count(uint64_t h, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_log_version(uint64_t h, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_log_add(uint64_t h, const uint8_t *sealed,
+                             size_t sealed_len, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_log_apply(uint64_t h, uint64_t vault, const uint8_t *delta,
+                               size_t delta_len, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_log_summary(uint64_t h, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_log_delta_for(uint64_t h, const uint8_t *their_summary,
+                                   size_t their_summary_len, uint8_t *out,
+                                   size_t out_cap);
+
+int32_t vb_mac_vault_log_delta_parts_for(uint64_t h,
+                                         const uint8_t *their_summary,
+                                         size_t their_summary_len,
+                                         uint64_t max_bytes, uint8_t *out,
+                                         size_t out_cap);
+
+int32_t vb_mac_vault_log_delta_parts_for_sketch(uint64_t h,
+                                                const uint8_t *sketch,
+                                                size_t sketch_len,
+                                                uint64_t max_bytes,
+                                                uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_log_sketch(uint64_t h, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_log_fingerprint(uint64_t h, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_pack_summary(const uint8_t *summary, size_t summary_len,
+                            uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_pack_delta(const uint8_t *delta, size_t delta_len, uint8_t *out,
+                          size_t out_cap);
+
+int32_t vb_mac_unpack_sync(const uint8_t *data, size_t data_len, uint8_t *out,
+                           size_t out_cap);
+
+int32_t vb_mac_delta_changes(const uint8_t *delta, size_t delta_len,
+                             uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_sketch_fingerprint(const uint8_t *sketch, size_t sketch_len,
+                                  uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_unseen_devices(const uint8_t *behind, size_t behind_len,
+                              uint64_t me, const uint8_t *roster,
+                              size_t roster_len, uint64_t now, uint8_t *out,
+                              size_t out_cap);
+
+int32_t vb_mac_device_entry(const uint8_t *seen, size_t seen_len, uint8_t *out,
+                            size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_seal_entry(uint64_t h, uint64_t vault,
+                                         const uint8_t *entry, size_t entry_len,
+                                         uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_reconcile(uint64_t h, uint64_t vault,
+                                        uint64_t log, uint64_t now,
+                                        uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_resolve(uint64_t h, uint64_t vault, uint64_t log,
+                                      const uint8_t *record, size_t record_len,
+                                      const uint8_t *resolution,
+                                      size_t resolution_len, uint64_t now,
+                                      uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_mirror(uint64_t h, uint64_t vault, uint64_t log,
+                                     const uint8_t *wanted, size_t wanted_len,
+                                     uint64_t now, uint8_t *out,
+                                     size_t out_cap);
+
+int32_t vb_mac_activity_box_size(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_activity_max_shown(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_activity_event(const uint8_t *kind, size_t kind_len,
+                              const uint8_t *site, size_t site_len,
+                              const uint8_t *name, size_t name_len,
+                              uint64_t count, uint64_t at, uint8_t *out,
+                              size_t out_cap);
+
+int32_t vb_mac_activity_line(const uint8_t *event, size_t event_len,
+                             uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_decoy_entry(const uint8_t *state, size_t state_len, uint8_t *out,
+                           size_t out_cap);
+
+int32_t vb_mac_activity_box_new(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_activity_box_from_bytes(const uint8_t *blob, size_t blob_len,
+                                       uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_activity_box_to_bytes(uint64_t box, uint8_t *out,
+                                     size_t out_cap);
+
+int32_t vb_mac_activity_box_record(uint64_t box, uint64_t vault,
+                                   const uint8_t *kind, size_t kind_len,
+                                   const uint8_t *site, size_t site_len,
+                                   const uint8_t *name, size_t name_len,
+                                   const uint8_t *found, size_t found_len,
+                                   uint64_t now, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_open_activity_box(uint64_t unlocked,
+                                                uint64_t activity_box,
+                                                uint64_t device, uint8_t *out,
+                                                size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_set_activity_decoy(uint64_t unlocked,
+                                                 uint64_t activity_box,
+                                                 uint64_t decoy,
+                                                 const uint8_t *wanted,
+                                                 size_t wanted_len,
+                                                 uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_create_decoy(uint64_t unlocked, uint64_t share,
+                                           uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_open_decoy(uint64_t unlocked, uint64_t decoy,
+                                         uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_code_pieces(uint64_t unlocked,
+                                          const uint8_t *entries,
+                                          size_t entries_len, uint64_t me,
+                                          uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_add_activity(uint64_t unlocked, uint64_t vault,
+                                           uint64_t log, uint64_t device,
+                                           const uint8_t *events,
+                                           size_t events_len, uint64_t now,
+                                           uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_keep_decoy_activity(uint64_t unlocked,
+                                                  uint64_t vault, uint64_t log,
+                                                  uint64_t decoy,
+                                                  uint64_t decoy_log,
+                                                  uint64_t device,
+                                                  const uint8_t *wanted,
+                                                  size_t wanted_len,
+                                                  uint64_t now, uint8_t *out,
+                                                  size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_backup_header(uint64_t unlocked, uint64_t vault,
+                                            uint64_t share, uint64_t log,
+                                            const uint8_t *blobs,
+                                            size_t blobs_len,
+                                            uint64_t with_files, uint64_t now,
+                                            uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_open_backup(uint64_t unlocked, uint64_t vault,
+                                          const uint8_t *head, size_t head_len,
+                                          uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_qr_link(const uint8_t *code, size_t code_len, uint8_t *out,
+                       size_t out_cap);
+
+int32_t vb_mac_qr_with_vault(const uint8_t *qr, size_t qr_len,
+                             const uint8_t *vault_name, size_t vault_name_len,
+                             uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_qr_with_tailcat(const uint8_t *qr, size_t qr_len,
+                               const uint8_t *vault_name, size_t vault_name_len,
+                               const uint8_t *tailcat, size_t tailcat_len,
+                               uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_split_qr(const uint8_t *scanned, size_t scanned_len,
+                        uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_read_offer(const uint8_t *qr, size_t qr_len, uint8_t *out,
+                          size_t out_cap);
+
+int32_t vb_mac_seal_device_package(const uint8_t *device_key,
+                                   size_t device_key_len,
+                                   const uint8_t *package, size_t package_len,
+                                   uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_open_device_package_begin(const uint8_t *own_key,
+                                         size_t own_key_len,
+                                         const uint8_t *sealed,
+                                         size_t sealed_len, uint8_t *out,
+                                         size_t out_cap);
+
+int32_t vb_mac_open_device_package_finish(const uint8_t *own_key,
+                                          size_t own_key_len,
+                                          const uint8_t *sealed,
+                                          size_t sealed_len,
+                                          const uint8_t *shared_secret,
+                                          size_t shared_secret_len,
+                                          uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_seal_unsynced_note(const uint8_t *device_key,
+                                  size_t device_key_len, const uint8_t *note,
+                                  size_t note_len, uint8_t *out,
+                                  size_t out_cap);
+
+int32_t vb_mac_open_unsynced_note_begin(const uint8_t *own_key,
+                                        size_t own_key_len,
+                                        const uint8_t *sealed,
+                                        size_t sealed_len, uint8_t *out,
+                                        size_t out_cap);
+
+int32_t vb_mac_open_unsynced_note_finish(const uint8_t *own_key,
+                                         size_t own_key_len,
+                                         const uint8_t *sealed,
+                                         size_t sealed_len,
+                                         const uint8_t *shared_secret,
+                                         size_t shared_secret_len, uint8_t *out,
+                                         size_t out_cap);
+
+int32_t vb_mac_new_pq_identity_seed(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_own_identity(const uint8_t *public_key, size_t public_key_len,
+                            const uint8_t *pq_seed, size_t pq_seed_len,
+                            uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_session_initiator_new(const uint8_t *purpose, size_t purpose_len,
+                                     const uint8_t *public_key,
+                                     size_t public_key_len, uint8_t *out,
+                                     size_t out_cap);
+
+int32_t vb_mac_session_initiator_qr(uint64_t initiator, uint8_t *out,
+                                    size_t out_cap);
+
+int32_t vb_mac_session_initiator_finish_begin(uint64_t initiator,
+                                              const uint8_t *response,
+                                              size_t response_len,
+                                              const uint8_t *allowed_peers,
+                                              size_t allowed_peers_len,
+                                              uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_session_initiator_finish_sign(uint64_t finishing,
+                                             const uint8_t *pq_seed,
+                                             size_t pq_seed_len, uint8_t *out,
+                                             size_t out_cap);
+
+int32_t vb_mac_session_initiator_finish_end(uint64_t finishing,
+                                            const uint8_t *signature,
+                                            size_t signature_len, uint8_t *out,
+                                            size_t out_cap);
+
+int32_t vb_mac_session_responder_new_begin(const uint8_t *qr, size_t qr_len,
+                                           const uint8_t *allowed_peers,
+                                           size_t allowed_peers_len,
+                                           uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_session_responder_new_sign(uint64_t answering,
+                                          const uint8_t *public_key,
+                                          size_t public_key_len,
+                                          const uint8_t *pq_seed,
+                                          size_t pq_seed_len, uint8_t *out,
+                                          size_t out_cap);
+
+int32_t vb_mac_session_responder_new_end(uint64_t answering,
+                                         const uint8_t *signature,
+                                         size_t signature_len, uint8_t *out,
+                                         size_t out_cap);
+
+int32_t vb_mac_session_responder_response(uint64_t responder, uint8_t *out,
+                                          size_t out_cap);
+
+int32_t vb_mac_session_responder_complete(uint64_t responder,
+                                          const uint8_t *finish_message,
+                                          size_t finish_message_len,
+                                          uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_secure_session_peer_identity(uint64_t session, uint8_t *out,
+                                            size_t out_cap);
+
+int32_t vb_mac_secure_session_seal(uint64_t session, const uint8_t *plaintext,
+                                   size_t plaintext_len, uint8_t *out,
+                                   size_t out_cap);
+
+int32_t vb_mac_secure_session_open(uint64_t session, const uint8_t *ciphertext,
+                                   size_t ciphertext_len, uint8_t *out,
+                                   size_t out_cap);
+
+int32_t vb_mac_shared_entry(const uint8_t *state, size_t state_len,
+                            uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_share_status_entry(const uint8_t *status, size_t status_len,
+                                  uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_member_share(const uint8_t *state, size_t state_len,
+                            const uint8_t *member_id, size_t member_id_len,
+                            uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_share_own_choice(const uint8_t *state, size_t state_len,
+                                const uint8_t *member_id, size_t member_id_len,
+                                uint64_t on, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_set_member_share(const uint8_t *state, size_t state_len,
+                                const uint8_t *member_id, size_t member_id_len,
+                                const uint8_t *share, size_t share_len,
+                                uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_share_member_saves(const uint8_t *state, size_t state_len,
+                                  const uint8_t *member_id,
+                                  size_t member_id_len, const uint8_t *accepted,
+                                  size_t accepted_len, uint8_t *out,
+                                  size_t out_cap);
+
+int32_t vb_mac_share_kinds(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_shareable_kinds(const uint8_t *entries, size_t entries_len,
+                               uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_shared_logins(const uint8_t *state, size_t state_len,
+                             const uint8_t *entries, size_t entries_len,
+                             uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_shared_blobs(const uint8_t *state, size_t state_len,
+                            const uint8_t *entries, size_t entries_len,
+                            uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_shared_ids(const uint8_t *state, size_t state_len,
+                          const uint8_t *entries, size_t entries_len,
+                          uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_shared_digest(const uint8_t *state, size_t state_len,
+                             const uint8_t *entries, size_t entries_len,
+                             uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_member_logins(const uint8_t *state, size_t state_len,
+                             const uint8_t *entries, size_t entries_len,
+                             const uint8_t *member_id, size_t member_id_len,
+                             uint64_t now, const uint8_t *ranges,
+                             size_t ranges_len, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_grant_item(const uint8_t *entry, size_t entry_len, uint8_t *out,
+                          size_t out_cap);
+
+int32_t vb_mac_running_grants(const uint8_t *state, size_t state_len,
+                              const uint8_t *entries, size_t entries_len,
+                              const uint8_t *member_id, size_t member_id_len,
+                              uint64_t now, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_seal_login_grant(const uint8_t *member_key,
+                                size_t member_key_len, const uint8_t *grant,
+                                size_t grant_len, uint8_t *out,
+                                size_t out_cap);
+
+int32_t vb_mac_seal_share_package(const uint8_t *member_key,
+                                  size_t member_key_len, const uint8_t *package,
+                                  size_t package_len, uint8_t *out,
+                                  size_t out_cap);
+
+int32_t vb_mac_open_share_package_begin(const uint8_t *own_key,
+                                        size_t own_key_len,
+                                        const uint8_t *sealed,
+                                        size_t sealed_len, uint8_t *out,
+                                        size_t out_cap);
+
+int32_t vb_mac_open_share_package_finish(const uint8_t *own_key,
+                                         size_t own_key_len,
+                                         const uint8_t *sealed,
+                                         size_t sealed_len,
+                                         const uint8_t *shared_secret,
+                                         size_t shared_secret_len, uint8_t *out,
+                                         size_t out_cap);
+
+int32_t vb_mac_accepted_entry_id(const uint8_t *sealed, size_t sealed_len,
+                                 uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_accepted_save_id(const uint8_t *entry, size_t entry_len,
+                                const uint8_t *sealed, size_t sealed_len,
+                                uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_accepted_id_of(uint64_t unlocked,
+                                             const uint8_t *sealed,
+                                             size_t sealed_len, uint8_t *out,
+                                             size_t out_cap);
+
+int32_t vb_mac_unlocked_vault_member_save_allowed(uint64_t unlocked,
+                                                  const uint8_t *sealed,
+                                                  size_t sealed_len,
+                                                  const uint8_t *entries,
+                                                  size_t entries_len,
+                                                  const uint8_t *shared,
+                                                  size_t shared_len,
+                                                  uint8_t *out,
+                                                  size_t out_cap);
+
+int32_t vb_mac_quick_find_in_entries_ranked(const uint8_t *entries,
+                                            size_t entries_len,
+                                            const uint8_t *recent,
+                                            size_t recent_len,
+                                            const uint8_t *query,
+                                            size_t query_len, uint8_t *out,
+                                            size_t out_cap);
+
+int32_t vb_mac_changed_since(const uint8_t *entries, size_t entries_len,
+                             uint64_t seen, const uint8_t *mine,
+                             size_t mine_len, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_quick_store_new(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_quick_store_from_bytes(const uint8_t *blob, size_t blob_len,
+                                      uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_quick_store_to_bytes(uint64_t store, uint8_t *out,
+                                    size_t out_cap);
+
+int32_t vb_mac_quick_store_get_begin(const uint8_t *host, size_t host_len,
+                                     uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_quick_store_get_finish(uint64_t store, const uint8_t *host,
+                                      size_t host_len, const uint8_t *answers,
+                                      size_t answers_len, uint8_t *out,
+                                      size_t out_cap);
+
+int32_t vb_mac_quick_store_find_begin(const uint8_t *query, size_t query_len,
+                                      uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_quick_store_find_finish(uint64_t store, const uint8_t *query,
+                                       size_t query_len, const uint8_t *answers,
+                                       size_t answers_len, uint8_t *out,
+                                       size_t out_cap);
+
+int32_t vb_mac_quick_store_find_with_files_begin(const uint8_t *query,
+                                                 size_t query_len, uint8_t *out,
+                                                 size_t out_cap);
+
+int32_t vb_mac_quick_store_find_with_files_finish(uint64_t store,
+                                                  const uint8_t *query,
+                                                  size_t query_len,
+                                                  const uint8_t *answers,
+                                                  size_t answers_len,
+                                                  uint8_t *out,
+                                                  size_t out_cap);
+
+int32_t vb_mac_quick_store_passkeys_begin(const uint8_t *rp_id,
+                                          size_t rp_id_len, uint8_t *out,
+                                          size_t out_cap);
+
+int32_t vb_mac_quick_store_passkeys_finish(uint64_t store, const uint8_t *rp_id,
+                                           size_t rp_id_len,
+                                           const uint8_t *allow,
+                                           size_t allow_len,
+                                           const uint8_t *answers,
+                                           size_t answers_len, uint8_t *out,
+                                           size_t out_cap);
+
+int32_t vb_mac_quick_store_upsert_begin(uint64_t store, const uint8_t *host,
+                                        size_t host_len,
+                                        const uint8_t *credential,
+                                        size_t credential_len, uint8_t *out,
+                                        size_t out_cap);
+
+int32_t vb_mac_quick_store_upsert_edit_begin(uint64_t store,
+                                             const uint8_t *host,
+                                             size_t host_len,
+                                             const uint8_t *was_username,
+                                             size_t was_username_len,
+                                             const uint8_t *credential,
+                                             size_t credential_len,
+                                             uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_quick_save_points(uint64_t save, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_quick_save_finish(uint64_t save, const uint8_t *answers,
+                                 size_t answers_len, uint8_t *out,
+                                 size_t out_cap);
+
+int32_t vb_mac_quick_store_rebuild_begin(const uint8_t *entries,
+                                         size_t entries_len, uint64_t decoys,
+                                         uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_quick_store_rebuild_with_begin(uint64_t memo,
+                                              const uint8_t *entries,
+                                              size_t entries_len,
+                                              uint64_t decoys, uint8_t *out,
+                                              size_t out_cap);
+
+int32_t vb_mac_quick_store_rebuild_ranked_begin(uint64_t memo,
+                                                const uint8_t *entries,
+                                                size_t entries_len,
+                                                const uint8_t *recent,
+                                                size_t recent_len,
+                                                uint64_t decoys, uint8_t *out,
+                                                size_t out_cap);
+
+int32_t vb_mac_quick_rebuild_points(uint64_t rebuild, uint8_t *out,
+                                    size_t out_cap);
+
+int32_t vb_mac_quick_rebuild_finish(uint64_t rebuild, const uint8_t *answers,
+                                    size_t answers_len, uint8_t *out,
+                                    size_t out_cap);
+
+int32_t vb_mac_quick_key_memo_new(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_quick_key_memo_open(uint64_t unlocked,
+                                   const uint8_t *device_public,
+                                   size_t device_public_len,
+                                   const uint8_t *sealed, size_t sealed_len,
+                                   uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_quick_key_memo_seal(uint64_t memo, uint64_t unlocked,
+                                   const uint8_t *device_public,
+                                   size_t device_public_len, uint8_t *out,
+                                   size_t out_cap);
+
+int32_t vb_mac_quick_key_memo_clear(uint64_t memo, uint8_t *out,
+                                    size_t out_cap);
+
+int32_t vb_mac_quick_key_memo_count(uint64_t memo, uint8_t *out,
+                                    size_t out_cap);
+
+int32_t vb_mac_passkey_create(const uint8_t *rp_id, size_t rp_id_len,
+                              const uint8_t *user_handle,
+                              size_t user_handle_len, const uint8_t *user_name,
+                              size_t user_name_len,
+                              const uint8_t *user_display_name,
+                              size_t user_display_name_len, uint64_t now,
+                              uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_passkey_register(const uint8_t *key, size_t key_len,
+                                const uint8_t *client_data_hash,
+                                size_t client_data_hash_len, uint8_t *out,
+                                size_t out_cap);
+
+int32_t vb_mac_passkey_assert(const uint8_t *key, size_t key_len,
+                              const uint8_t *client_data_hash,
+                              size_t client_data_hash_len, uint8_t *out,
+                              size_t out_cap);
+
+int32_t vb_mac_passkey_folds(const uint8_t *entries, size_t entries_len,
+                             uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_passkey_identities(const uint8_t *entries, size_t entries_len,
+                                  uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_normalize_vault_name(const uint8_t *name, size_t name_len,
+                                    uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_decoy_vault_slot(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_slot_derive_begin(const uint8_t *name, size_t name_len,
+                                       uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_slot_derive_finish(const uint8_t *name, size_t name_len,
+                                        const uint8_t *answers,
+                                        size_t answers_len, uint8_t *out,
+                                        size_t out_cap);
+
+int32_t vb_mac_vault_slot_decoy_begin(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_slot_decoy_finish(const uint8_t *answers,
+                                       size_t answers_len, uint8_t *out,
+                                       size_t out_cap);
+
+int32_t vb_mac_vault_slot_tag(uint64_t slot, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_vault_slot_seal(uint64_t slot, const uint8_t *plaintext,
+                               size_t plaintext_len, uint8_t *out,
+                               size_t out_cap);
+
+int32_t vb_mac_vault_slot_open(uint64_t slot, const uint8_t *sealed,
+                               size_t sealed_len, uint8_t *out,
+                               size_t out_cap);
+
+int32_t vb_mac_entry_index(uint64_t list, const uint8_t *words,
+                           size_t words_len, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_entry_index_new(const uint8_t *entries, size_t entries_len,
+                               const uint8_t *words, size_t words_len,
+                               uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_entry_index_count(uint64_t index, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_entry_index_pick(uint64_t index, const uint8_t *ids,
+                                size_t ids_len, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_entry_index_passkeys(uint64_t index, uint8_t *out,
+                                    size_t out_cap);
+
+int32_t vb_mac_entry_index_view(uint64_t index, const uint8_t *ask,
+                                size_t ask_len, uint64_t only, uint8_t *out,
+                                size_t out_cap);
+
+int32_t vb_mac_entry_index_factors(uint64_t index, uint64_t only, uint8_t *out,
+                                   size_t out_cap);
+
+int32_t vb_mac_entry_index_site(uint64_t index, const uint8_t *host,
+                                size_t host_len, const uint8_t *used,
+                                size_t used_len, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_entry_index_folders(uint64_t index, const uint8_t *extra,
+                                   size_t extra_len, uint8_t *out,
+                                   size_t out_cap);
+
+int32_t vb_mac_entry_index_files_in(uint64_t index, const uint8_t *folder,
+                                    size_t folder_len, uint8_t *out,
+                                    size_t out_cap);
+
+int32_t vb_mac_entry_index_count_in(uint64_t index, const uint8_t *folder,
+                                    size_t folder_len, uint8_t *out,
+                                    size_t out_cap);
+
+int32_t vb_mac_entry_index_files_found(uint64_t index, const uint8_t *query,
+                                       size_t query_len, uint8_t *out,
+                                       size_t out_cap);
+
+int32_t vb_mac_entry_index_moved(uint64_t index, const uint8_t *from,
+                                 size_t from_len, const uint8_t *to,
+                                 size_t to_len, uint8_t *out, size_t out_cap);
+
 int32_t vb_mac_login_labels(uint8_t *out, size_t out_cap);
 
 int32_t vb_mac_login_label_name(const uint8_t *label, size_t label_len,

@@ -1,0 +1,1083 @@
+// vulti-ffi's pairing calls (lib.rs): the QR texts, a device's identity, the
+// sealed device packages and unsynced notes, and the three objects of a
+// handshake, over blood/pairing, pqid, vaults, share, device and seal.
+//
+// The device's keys stay with the app, so a call that asks them is several here.
+// What the Rust does before it asks, between two asks and after the last is one
+// call each; what lies between is an object, `Finishing` or `Answering`, used
+// up as the Rust uses up what it `take`s: also when a check fails. The app ends
+// it whatever happens, and with that wipes it when a key refuses.
+//
+// The device's ECDSA signature is the end of each signed message, and nothing
+// else is made of it. So blood/pairing runs with an `Identity` that keeps the
+// message it is to sign and signs with no bytes, and the last call puts the
+// device's signature behind. `finish` is run twice up to its checks: once to
+// know that the seed may be asked for, once with it.
+//
+// What is used once lies in a slot of its own, whose number only the object has:
+// taking it out ends the slot, which is wiped (held.blood).
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.pairing
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const OK: u8 = 0
+const MALFORMED: u8 = 1
+const OTHER: u8 = 3
+const DEVICE_KEY: u8 = 7
+/// What a call asks for before it changes or draws anything, when what it makes
+/// is short: the longest refusal is under 70.
+const ANY: u64 = 128
+
+fn malformed(mut out: [u8]) -> i32 { mac.key.refused(MALFORMED, "sealed data is malformed", mut out) }
+fn bad_point(mut out: [u8]) -> i32 { mac.key.refused(MALFORMED, "invalid curve point", mut out) }
+fn undecrypted(mut out: [u8]) -> i32 { mac.key.refused(OTHER, "decryption failed", mut out) }
+
+fn text(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+/// Bytes with their length, written where they go.
+fn give(x: [u8], mut out: [u8]) -> i32 {
+    if out.len() < 4 + x.len() { return TOO_SMALL }
+    std.bytes.store_u32_le_slice(mut out, 0, x.len().to_u32())
+    let _ = std.slice.copy_bytes(mut out[4..], x)
+    4 + x.len().to_i32()
+}
+
+/// The same after u8 0.
+fn good(x: [u8], mut out: [u8]) -> i32 {
+    if out.len() < 5 + x.len() { return TOO_SMALL }
+    out[0] = OK
+    give(x, mut out[1..]) + 1
+}
+
+// ---------------------------------------------------------------- QR texts
+//
+// A code has the offer's secret in it: every text here is wiped.
+
+@export("vb_mac_qr_link")
+pub fn vb_mac_qr_link(code: [u8], mut out: [u8]) -> i32 {
+    let .Some(t) = text(code) else { return NONE }
+    defer std.text.zeroize(mut t)
+    let link = pairing.qr_link(t)
+    defer std.text.zeroize(mut link)
+    give(link, mut out)
+}
+
+fn of_vaults(e: vaults.cryp.Error, mut out: [u8]) -> i32 {
+    match e {
+        .BadVaultName => mac.key.refused(OTHER, "invalid vault name", mut out),
+        .Malformed => malformed(mut out),
+        // Never of these three functions.
+        _ => NONE,
+    }
+}
+
+/// `route`: a tailcat address, or none for `qr_with_vault`.
+fn named(qr: [u8], vault_name: [u8], route: Option<str>, mut out: [u8]) -> i32 {
+    let .Some(q) = text(qr) else { return NONE }
+    defer std.text.zeroize(mut q)
+    let .Some(name) = text(vault_name) else { return NONE }
+    let made = match route {
+        .Some(r) => try vaults.qr_with_route(q, name, r),
+        .None => try vaults.qr_with_vault(q, name),
+    }
+    match move made {
+        .Ok(t) => {
+            let all = move t
+            defer std.text.zeroize(mut all)
+            good(all, mut out)
+        },
+        .Err(e) => of_vaults(e, mut out),
+    }
+}
+
+@export("vb_mac_qr_with_vault")
+pub fn vb_mac_qr_with_vault(qr: [u8], vault_name: [u8], mut out: [u8]) -> i32 { named(qr, vault_name, .None, mut out) }
+
+@export("vb_mac_qr_with_tailcat")
+pub fn vb_mac_qr_with_tailcat(qr: [u8], vault_name: [u8], tailcat: [u8], mut out: [u8]) -> i32 {
+    let .Some(route) = text(tailcat) else { return NONE }
+    named(qr, vault_name, .Some(route), mut out)
+}
+
+/// u8 0, the code, the vault's name, the tailcat address or an empty text.
+@export("vb_mac_split_qr")
+pub fn vb_mac_split_qr(scanned: [u8], mut out: [u8]) -> i32 {
+    let .Some(t) = text(scanned) else { return NONE }
+    defer std.text.zeroize(mut t)
+    match move try vaults.split_qr_route(t) {
+        .Ok(got) => {
+            let s = move got
+            let route = s.route.clone() ?? ""
+            let b = std.bytes.Bytes.with_capacity(13 + s.offer.len() + s.name.len() + route.len())
+            defer b.zeroize()
+            b.push_byte(OK)
+            mac.wire.put_text(mut b, s.offer)
+            std.text.zeroize(mut s.offer)
+            mac.wire.put_text(mut b, s.name)
+            mac.wire.put_text(mut b, route)
+            mac.wire.put(b, mut out)
+        },
+        .Err(e) => of_vaults(e, mut out),
+    }
+}
+
+/// u8 0, u8 the purpose, the P-256 key (X9.63), the session's id.
+@export("vb_mac_read_offer")
+pub fn vb_mac_read_offer(qr: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    read_offer_(qr, mut out)
+}
+
+@inline(never)
+fn read_offer_(qr: [u8], mut out: [u8]) -> i32 {
+    let .Some(t) = text(qr) else { return NONE }
+    defer std.text.zeroize(mut t)
+    match move try pairing.Offer.from_qr(t) {
+        .Ok(o) => {
+            let b = std.bytes.Bytes.with_capacity(128)
+            b.push_byte(OK)
+            b.push_byte(o.purpose.to_u8())
+            mac.wire.put_bytes(mut b, key_shares.c256.long(o.identity))
+            mac.wire.put_bytes(mut b, o.session_id)
+            o.release()
+            mac.wire.put(b, mut out)
+        },
+        .Err(e) => failed(e, mut out),
+    }
+}
+
+// ----------------------------------------- what is sealed to a device's key
+
+const PACKAGE_AAD: str = "vulti/device-package/v1"
+const NOTE_AAD: str = "vulti/share/v1"
+/// `MAX_DEVICE_PACKAGE`.
+const MAX_PACKAGE: u64 = 524288
+
+layer SealVc: seal.Vc needs { key_shares.Vc } {
+    fn entropy(mut buf: [u8]) -> i32 { key_shares.Vc.entropy(mut buf) }
+}
+
+/// The device's key, which has answered already.
+layer Answer(x: [u8]): seal.Device {
+    fn ecdh(_peer: [u8], mut to: [u8]) -> i32 {
+        if x.len() != 32 { return -1 }
+        let _ = std.slice.copy_bytes(mut to, x)
+        0
+    }
+}
+
+fn device_key(b: [u8]) -> Option<seal.PublicKey> { try { .Some(seal.PublicKey.from_bytes(b)?) } catch { _ => .None } }
+fn no_device_key(mut out: [u8]) -> i32 { mac.key.refused(MALFORMED, "bad device key", mut out) }
+
+fn of_seal(e: seal.Error, mut out: [u8]) -> i32 {
+    match e {
+        .BadPoint => bad_point(mut out),
+        .Malformed => malformed(mut out),
+        .Decrypt => undecrypted(mut out),
+        // The one way `Answer` fails.
+        .DeviceKey => mac.key.refused(DEVICE_KEY, "shared secret must be 32 bytes", mut out),
+        // The Rust panics, or never comes here.
+        .BadDeviceId | .BadThreshold | .BadScalar | .Room | .NoRandom => NONE,
+    }
+}
+
+/// u8 0 and `plain` sealed, made in `out`; the room is asked for before anything is drawn.
+fn sealed_to(key: seal.PublicKey, plain: [u8], aad: str, mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    let n = plain.len() + seal.OVERHEAD
+    if out.len() < std.num.max(5 + n, ANY) { return TOO_SMALL }
+    let r = provide { SealVc } { try seal.seal(key, plain, aad, mut out[5..5 + n]) }
+    match r {
+        .Ok(_) => {
+            out[0] = OK
+            std.bytes.store_u32_le_slice(mut out, 1, n.to_u32())
+            (5 + n).to_i32()
+        },
+        .Err(e) => of_seal(e, mut out),
+    }
+}
+
+/// Whether it is longer than any package can be: refused before the key is asked.
+fn is_too_large(sealed: [u8]) -> bool { sealed.len() > MAX_PACKAGE + seal.OVERHEAD }
+fn too_large(mut out: [u8]) -> i32 { mac.key.refused(MALFORMED, "device package too large", mut out) }
+
+/// The point the device's key is asked for: u8 0 and its 65 bytes (X9.63).
+fn point_of(sealed: [u8], mut out: [u8]) -> i32 {
+    try {
+        let long: [u8; 65] = [0; 65]
+        seal.ephemeral_of(sealed)?.put_long(mut long)
+        good(long, mut out)
+    } catch { e => of_seal(e, mut out) }
+}
+
+/// Room for what was sealed, which the caller wipes.
+fn room_for(sealed: [u8]) -> std.bytes.Bytes { std.bytes.Bytes.zeroed(sealed.len() - std.num.min(sealed.len(), seal.OVERHEAD)) }
+
+/// What was sealed, into `plain`: how many bytes.
+fn open(own: seal.PublicKey, sealed: [u8], aad: str, x: [u8], mut plain: std.bytes.Bytes) -> u64 fails { seal.Error } {
+    let room = plain.len()
+    provide { Answer(x) } { seal.open_with_device(own, sealed, aad, mut plain.slice_mut(0, room))? }
+}
+
+// ---------------------------------------------------------- device packages
+
+/// A copy in a block of its own however short it is: wiping it wipes all there is.
+fn own(s: str) -> str {
+    let b = std.bytes.Bytes.with_capacity(s.len() + 1)
+    b.push_str(s)
+    b.into_str() ?? ""
+}
+
+/// What blood/device looks at of an entry, as its own type. Not the alternate
+/// sites: the view would keep them, and `DeviceEntryNote` has no place for them.
+fn entry_of(e: vault.entry.Entry) -> device.entry.Entry {
+    let d = device.entry.Entry {}
+    d.host = e.host.clone()
+    d.username = e.username.clone()
+    d.password = own(e.password)
+    d.notes = own(e.notes)
+    d.quick = e.quick
+    d.deleted = e.deleted
+    d.retired_at = e.retired_at
+    if e.file is .Some(f) {
+        d.file = .Some(device.entry.FileRef { label: f.label.clone(), name: f.name.clone(), mime: "", size: 0, blob: "", key: "", folder: "" })
+    }
+    if e.totp is .Some(t) {
+        d.totp = .Some(device.entry.Totp {
+            secret: own(t.secret), issuer: t.issuer.clone(), account: t.account.clone(), digits: t.digits, period: t.period,
+            algorithm: match t.algorithm { .Sha1 => .Sha1, .Sha256 => .Sha256, .Sha512 => .Sha512 },
+            piece: t.piece, alone: t.alone, fixed: t.fixed,
+        })
+    }
+    if e.passkey is .Some(p) {
+        d.passkey = .Some(device.entry.Passkey {
+            rp_id: p.rp_id.clone(), credential_id: p.credential_id.clone(), user_handle: p.user_handle.clone(), user_name: p.user_name.clone(),
+            user_display_name: p.user_display_name.clone(), private_key: p.private_key.view_of().to_vec(), created_at: p.created_at,
+        })
+    }
+    if e.item is .Some(i) {
+        let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
+        i.fields.for_each { k, v => fields.insert(k.clone(), own(v)) }
+        d.item = .Some(device.entry.Item { kind: i.kind.clone(), title: i.title.clone(), fields: move fields, folder: "" })
+    }
+    d
+}
+
+/// `DeviceEntryNote`'s JSON: a text that is empty and an option that is none are left out.
+fn put_member(mut b: std.bytes.Bytes, lead: str, s: str) {
+    if s.is_empty() { return }
+    b.push_str(lead)
+    std.json.push_str(mut b, s)
+}
+
+fn put_note(mut b: std.bytes.Bytes, e: device.entry.Entry, recent: bool) {
+    b.push_str(if e.quick { "{\"quick\":true" } else { "{\"quick\":false" })
+    put_member(mut b, ",\"host\":", e.host)
+    put_member(mut b, ",\"username\":", e.username)
+    put_member(mut b, ",\"password\":", e.password)
+    put_member(mut b, ",\"notes\":", e.notes)
+    if e.totp is .Some(t) {
+        b.push_str(",\"totp\":")
+        t.write_json(mut b)
+    }
+    if e.passkey is .Some(p) {
+        b.push_str(",\"passkey\":")
+        p.write_json(mut b)
+    }
+    if e.file is .Some(f) {
+        b.push_str(",\"file\":{\"label\":")
+        std.json.push_str(mut b, f.label)
+        b.push_str(",\"name\":")
+        std.json.push_str(mut b, f.name)
+        b.push_byte('}')
+    }
+    if e.item is .Some(i) {
+        b.push_str(",\"card\":")
+        i.write_json(mut b)
+    }
+    if recent && e.file.is_none() { b.push_str(",\"recent\":true") }
+    b.push_byte('}')
+}
+
+/// `DevicePackageNote`'s JSON, which the caller wipes; `.None`: a site the view does not know, which none is.
+fn package_json(mark: str, seq: u64, all: [vault.entry.Entry], recent: [str]) -> Option<std.bytes.Bytes> {
+    let marked: std.BTreeMap<str, bool> = std.BTreeMap.new()
+    for id in recent { marked.insert(id.clone(), true) }
+    // Room for the longest there can be, so that it never moves and leaves a copy.
+    let room = 128 + 6 * mark.len()
+    for e in all { room = room + 6 * mac.wire.room_of(e) }
+    let b = std.bytes.Bytes.with_capacity(room)
+    b.push_str("{\"v\":1,\"mark\":")
+    std.json.push_str(mut b, mark)
+    b.push_str(",\"seq\":")
+    b.push_u64(seq)
+    b.push_str(",\"entries\":[")
+    let first = true
+    for e in all {
+        // One at a time: the view drops ids.
+        let one = [entry_of(e)]
+        let seen = try device.quick_view(one, [])
+        for x in mut one { x.wipe() }
+        let .Ok(view) = move seen else {
+            b.zeroize()
+            return .None
+        }
+        let kept = move view
+        for k in kept {
+            if !first { b.push_byte(',') }
+            first = false
+            put_note(mut b, k, marked.get_cloned(e.id).is_some())
+        }
+        for k in mut kept { k.wipe() }
+    }
+    b.push_str("]}")
+    .Some(b)
+}
+
+/// u8 0 and the package sealed.
+@export("vb_mac_seal_device_package")
+pub fn vb_mac_seal_device_package(device_key: [u8], package: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { seal_device_package_(device_key, package, mut out) }
+}
+
+@inline(never)
+fn seal_device_package_(key: [u8], package: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    let r = mac.wire.In.new(package)
+    let .Some(mark) = r.text() else { return NONE }
+    let .Some(seq) = r.u64() else { return NONE }
+    let .Some(all) = r.entries() else { return NONE }
+    defer mac.wire.wipe_all(mut all)
+    let .Some(recent) = r.texts() else { return NONE }
+    if !r.done() { return NONE }
+    let .Some(to) = device_key(key) else { return no_device_key(mut out) }
+    let .Some(plain) = package_json(mark, seq, all, recent) else { return NONE }
+    defer plain.zeroize()
+    if plain.len() > MAX_PACKAGE { return mac.key.refused(OTHER, "too many logins for one device package", mut out) }
+    sealed_to(to, plain, PACKAGE_AAD, mut out)
+}
+
+@export("vb_mac_open_device_package_begin")
+pub fn vb_mac_open_device_package_begin(own_key: [u8], sealed: [u8], mut out: [u8]) -> i32 {
+    if device_key(own_key).is_none() { return no_device_key(mut out) }
+    if is_too_large(sealed) { return too_large(mut out) }
+    point_of(sealed, mut out)
+}
+
+/// The rest, with what the device's key gave for the point. SECRET: u8 0, the
+/// mark, u64 the sequence, the entries, the ids of the recent ones.
+@export("vb_mac_open_device_package_finish")
+pub fn vb_mac_open_device_package_finish(own_key: [u8], sealed: [u8], shared_secret: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    open_device_package_finish_(own_key, sealed, shared_secret, mut out)
+}
+
+@inline(never)
+fn open_device_package_finish_(own_key: [u8], sealed: [u8], x: [u8], mut out: [u8]) -> i32 {
+    let .Some(own) = device_key(own_key) else { return no_device_key(mut out) }
+    if is_too_large(sealed) { return too_large(mut out) }
+    let plain = room_for(sealed)
+    defer plain.zeroize()
+    match try open(own, sealed, PACKAGE_AAD, x, mut plain) { .Ok(n) => read_package(plain.view_of()[..n], mut out), .Err(e) => of_seal(e, mut out) }
+}
+
+/// A note read: its entry, and whether it was in the sender's Recent.
+struct Kept { entry: vault.entry.Entry, recent: bool }
+
+fn wipe_kept(mut all: Vec<Kept>) { for k in mut all { k.entry.wipe() } }
+
+fn read_package(plain: [u8], mut out: [u8]) -> i32 {
+    let all: Vec<Kept> = []
+    defer wipe_kept(mut all)
+    let .Some((v, mark, seq)) = package_of(plain, mut all) else { return mac.key.refused(MALFORMED, mac.key.BAD_JSON, mut out) }
+    if v != 1 { return mac.key.refused(MALFORMED, "unknown device package", mut out) }
+    let room = 32 + mark.len()
+    for k in all { room = room + 64 + mac.wire.room_of(k.entry) }
+    let b = std.bytes.Bytes.with_capacity(room)
+    defer b.zeroize()
+    b.push_byte(OK)
+    mac.wire.put_text(mut b, mark)
+    b.push_u64_le(seq)
+    b.push_u32_le(all.len().to_u32())
+    let recent: Vec<str> = []
+    for i in 0..all.len() {
+        if all[i].recent {
+            all[i].entry.id = "recent-$i"
+            recent.push(all[i].entry.id.clone())
+        }
+        // A code that is the marker stays one: `ownerCode` is not set here.
+        mac.wire.put_entry_as(mut b, all[i].entry, false)
+    }
+    mac.wire.put_texts(mut b, recent)
+    mac.wire.put(b, mut out)
+}
+
+const PACKAGE: [str; 4] = ["v", "mark", "seq", "entries"]
+const ENTRY: [str; 10] = ["quick", "host", "username", "password", "notes", "totp", "passkey", "file", "card", "recent"]
+const FILE: [str; 2] = ["label", "name"]
+
+/// `v`, `mark` and `seq`; the entries into `all`, also those before one that is refused.
+fn package_of(plain: [u8], mut all: Vec<Kept>) -> Option<(u64, str, u64)> {
+    let doc = key_shares.sjson.Doc.parse(plain, key_shares.sjson.Limits {})?
+    let m = doc.root().fields(PACKAGE)?
+    let v = m[0]?.as_u64()?
+    if v > 255 { return .None }
+    let mark = m[1]?.own()?
+    let seq = m[2]?.as_u64()?
+    let list = m[3]?
+    if !list.is_array() { return .None }
+    all.reserve(list.len())
+    let it = list.elems()
+    while it.next(list) is .Some(n) {
+        all.push(Kept { entry: vault.entry.Entry {}, recent: false })
+        let at = all.len() - 1
+        all[at].recent = read_note(n, mut all[at].entry)?
+    }
+    .Some((v, mark, seq))
+}
+
+/// Whether it is marked recent.
+fn read_note(n: key_shares.sjson.Val, mut e: vault.entry.Entry) -> Option<bool> {
+    let m = n.fields(ENTRY)?
+    e.quick = flag(m[0])?
+    e.host = text_or_empty(m[1])?
+    e.username = text_or_empty(m[2])?
+    e.password = text_or_empty(m[3])?
+    e.notes = text_or_empty(m[4])?
+    if given(m[5]) is .Some(v) { e.totp = .Some(vault.entry.Totp.from_json(v)?) }
+    if given(m[6]) is .Some(v) { e.passkey = .Some(vault.entry.Passkey.from_json(v)?) }
+    if given(m[7]) is .Some(v) {
+        let f = v.fields(FILE)?
+        e.file = .Some(vault.entry.FileRef { label: f[0]?.own()?, name: f[1]?.own()?, mime: "", size: 0, blob: "", key: "", folder: "" })
+    }
+    if given(m[8]) is .Some(v) { e.item = .Some(vault.entry.Item.from_json(v)?) }
+    flag(m[9])
+}
+
+fn flag(o: Option<key_shares.sjson.Val>) -> Option<bool> { match o { .Some(n) => n.as_bool(), .None => .Some(false) } }
+fn text_or_empty(o: Option<key_shares.sjson.Val>) -> Option<str> { match o { .Some(n) => n.own(), .None => .Some("") } }
+
+/// An optional member: `null` is none.
+fn given(o: Option<key_shares.sjson.Val>) -> Option<key_shares.sjson.Val> from { o } {
+    match o { .Some(n) => if n.is_null() { .None } else { .Some(n) }, .None => .None }
+}
+
+// ---------------------------------------------------------- unsynced notes
+
+/// `note`: site, username, kind, u64 at, by. u8 0 and the note sealed.
+@export("vb_mac_seal_unsynced_note")
+pub fn vb_mac_seal_unsynced_note(device_key: [u8], note: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { seal_unsynced_note_(device_key, note, mut out) }
+}
+
+@inline(never)
+fn seal_unsynced_note_(key: [u8], note: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    let n = share.UnsyncedNote { site: "", username: "", kind: "", at: 0, by: "" }
+    defer n.wipe()
+    if note_into(note, mut n).is_none() { return NONE }
+    let .Some(to) = device_key(key) else { return no_device_key(mut out) }
+    let plain = n.plain()
+    defer plain.zeroize()
+    sealed_to(to, plain, NOTE_AAD, mut out)
+}
+
+fn note_into(frame: [u8], mut n: share.UnsyncedNote) -> Option<()> {
+    let r = mac.wire.In.new(frame)
+    n.site = r.text()?
+    n.username = r.text()?
+    n.kind = r.text()?
+    n.at = r.u64()?
+    n.by = r.text()?
+    if r.done() { .Some(()) } else { .None }
+}
+
+@export("vb_mac_open_unsynced_note_begin")
+pub fn vb_mac_open_unsynced_note_begin(own_key: [u8], sealed: [u8], mut out: [u8]) -> i32 {
+    if device_key(own_key).is_none() { return no_device_key(mut out) }
+    point_of(sealed, mut out)
+}
+
+/// The rest, with what the device's key gave for the point: u8 0 and the note.
+@export("vb_mac_open_unsynced_note_finish")
+pub fn vb_mac_open_unsynced_note_finish(own_key: [u8], sealed: [u8], shared_secret: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    open_unsynced_note_finish_(own_key, sealed, shared_secret, mut out)
+}
+
+@inline(never)
+fn open_unsynced_note_finish_(own_key: [u8], sealed: [u8], x: [u8], mut out: [u8]) -> i32 {
+    let .Some(own) = device_key(own_key) else { return no_device_key(mut out) }
+    let plain = room_for(sealed)
+    defer plain.zeroize()
+    match try open(own, sealed, NOTE_AAD, x, mut plain) { .Ok(n) => read_unsynced(plain.view_of()[..n], mut out), .Err(e) => of_seal(e, mut out) }
+}
+
+fn read_unsynced(plain: [u8], mut out: [u8]) -> i32 {
+    let .Some(got) = move share.UnsyncedNote.parse(plain) else { return malformed(mut out) }
+    let n = move got
+    defer n.wipe()
+    let b = std.bytes.Bytes.with_capacity(25 + n.site.len() + n.username.len() + n.kind.len() + n.by.len())
+    defer b.zeroize()
+    b.push_byte(OK)
+    mac.wire.put_text(mut b, n.site)
+    mac.wire.put_text(mut b, n.username)
+    mac.wire.put_text(mut b, n.kind)
+    b.push_u64_le(n.at)
+    mac.wire.put_text(mut b, n.by)
+    mac.wire.put(b, mut out)
+}
+
+// ------------------------------------------------------ the device's own keys
+
+/// What an `Identity` answers when it is asked too early, is given a seed that
+/// is not 32 bytes, or a key too long to be one.
+const ASKED: i32 = -10
+const NO_SEED: i32 = -11
+const NO_KEY: i32 = -12
+
+/// What vulti-ffi's `VultiError` is for an error of the port, with error.rs's words.
+fn failed(e: pairing.Error, mut out: [u8]) -> i32 {
+    match e {
+        .BadPoint => bad_point(mut out),
+        .Malformed => malformed(mut out),
+        .HandshakeFailed => mac.key.tag(9, mut out),
+        .UnknownDevice => mac.key.tag(8, mut out),
+        .Decrypt => undecrypted(mut out),
+        .DeviceKey => mac.key.refused(DEVICE_KEY, "ML-DSA signing failed", mut out),
+        .Identity { code } => if code == NO_SEED { malformed(mut out) } else if code == NO_KEY { bad_point(mut out) } else { NONE },
+        // The Rust panics.
+        .NoRandom => NONE,
+    }
+}
+
+/// DST, the role, the transcript's hash.
+const MESSAGE: u64 = 60
+
+/// What the device is to sign. Not secret.
+@derive(Copy) struct Said { b: [u8; 60], n: u64 }
+
+/// The device's keys as the app gave them. What is to be signed is kept, and
+/// signed with no bytes: the device does it after.
+layer Given(key: [u8], seed: [u8], said: std.sync.Shared<std.sync.Mutex<Said>>): pairing.Identity {
+    fn public_key(mut out: [u8]) -> i32 {
+        if key.len() > out.len() { return NO_KEY }
+        std.slice.copy_bytes(mut out, key).to_i32()
+    }
+    fn sign(message: [u8], mut _out: [u8]) -> i32 {
+        std.sync.Shared.with_mutex<Said, i32>(said, |mut s: Said| -> i32 {
+            s.n = message.len()
+            if s.n != MESSAGE { return NONE }
+            let _ = std.slice.copy_bytes(mut s.b, message)
+            0
+        })
+    }
+    fn pq_seed(mut to: [u8]) -> i32 {
+        if seed.len() != to.len() { return NO_SEED }
+        let _ = std.slice.copy_bytes(mut to, seed)
+        0
+    }
+}
+
+fn unsaid() -> std.sync.Shared<std.sync.Mutex<Said>> { std.sync.Shared.new_mutex<Said>(Said { b: [0; 60], n: 0 }) }
+
+/// What was to be signed, and the end of its keeping.
+fn message_of(move said: std.sync.Shared<std.sync.Mutex<Said>>) -> [u8; 60] {
+    let b = std.sync.Shared.with_mutex<Said, [u8; 60]>(said, |mut s: Said| -> [u8; 60] { s.b })
+    std.sync.Shared.release_mutex<Said>(move said)
+    b
+}
+
+/// The device's keys before the app was asked for them.
+layer Unasked: pairing.Identity {
+    fn public_key(mut _out: [u8]) -> i32 { ASKED }
+    fn sign(_message: [u8], mut _out: [u8]) -> i32 { ASKED }
+    fn pq_seed(mut _seed: [u8]) -> i32 { ASKED }
+}
+
+/// Whether the port stopped where it first asked `Unasked`.
+fn stopped(e: pairing.Error) -> bool { match e { .Identity { code } => code == ASKED, _ => false } }
+
+/// `identity_bytes`: the P-256 key (X9.63), then the ML-DSA key.
+const IDENTITY: u64 = 2017
+
+fn put_identity(ec: key_shares.c256.Public, pq: vault.pqid.PqPublic, mut to: [u8; 2017]) {
+    let _ = std.slice.copy_bytes(mut to[0..65], key_shares.c256.long(ec))
+    let _ = std.slice.copy_bytes(mut to[65..2017], pq.bytes)
+}
+
+/// SECRET: 32 random bytes.
+@export("vb_mac_new_pq_identity_seed")
+pub fn vb_mac_new_pq_identity_seed(mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { new_pq_identity_seed_(mut out) }
+}
+
+@inline(never)
+fn new_pq_identity_seed_(mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    if out.len() < 36 { return TOO_SMALL }
+    let b: [u8; 32] = [0; 32]
+    try { key_shares.fill_bytes(mut b)? } catch { _ => return NONE }
+    let k = vault.pqid.PqIdentity.generate(mut b)
+    let n = give(k.seed(), mut out)
+    k.release()
+    n
+}
+
+/// `own_identity`, with what the provider gave: u8 0 and 2017 bytes.
+@export("vb_mac_own_identity")
+pub fn vb_mac_own_identity(public_key: [u8], pq_seed: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    own_identity_(public_key, pq_seed, mut out)
+}
+
+@inline(never)
+fn own_identity_(key: [u8], seed: [u8], mut out: [u8]) -> i32 {
+    let said = unsaid()
+    let r = provide { Given(key, seed, said) } { try pairing.Pin.from_identity() }
+    let _ = message_of(move said)
+    match move r {
+        .Ok(p) => {
+            let long: [u8; 2017] = [0; 2017]
+            put_identity(p.ec, p.pq, mut long)
+            good(long, mut out)
+        },
+        .Err(e) => failed(e, mut out),
+    }
+}
+
+/// `allowedPeers`: none, or a list of identities as they were handed over.
+struct Peers { given: bool, all: Vec<Vec<u8>> }
+
+fn peers_of(frame: [u8]) -> Option<Peers> {
+    let r = mac.wire.In.new(frame)
+    let p = Peers { given: r.flag()?, all: [] }
+    if p.given {
+        let n = r.count(4)?
+        p.all.reserve(n)
+        for _ in 0..n { p.all.push(r.bytes()?) }
+    }
+    if r.done() { .Some(p) } else { .None }
+}
+
+/// `parse_identity` of each; `.None`: one is none.
+fn pins_of(p: Peers) -> Option<Vec<pairing.Pin>> {
+    let out: Vec<pairing.Pin> = Vec.with_capacity(p.all.len())
+    for b in p.all {
+        if b.len() != IDENTITY { return .None }
+        try { out.push(pairing.Pin { ec: key_shares.c256.decode(b[0..65])?, pq: vault.pqid.PqPublic.from_bytes(b[65..2017])? }) } catch { _ => return .None }
+    }
+    .Some(out)
+}
+
+fn no_identity(mut out: [u8]) -> i32 { mac.key.refused(MALFORMED, "bad identity key", mut out) }
+fn consumed(mut out: [u8]) -> i32 { mac.key.refused(OTHER, "this handshake step was already used", mut out) }
+
+// ------------------------------------------------- slots for what is used once
+
+/// The number of a slot with `v` in it, or 0 when there is none left: `v` is then wiped.
+fn slot<T: std.Portable + std.Storable + ?Discard>(move v: T, wipe: |move T|) -> u64 {
+    let b: [u8; 9] = [0; 9]
+    if mac.held.hold<T>(move v, wipe, mut b) < 0 { 0 } else { std.bytes.load_u64_le(b, 1) }
+}
+
+fn end_initiator(n: u64) { let _ = mac.held.end<pairing.Initiator>(n, |move i| i.release()) }
+fn end_offer(n: u64) { let _ = mac.held.end<pairing.Offer>(n, |move o| o.release()) }
+fn end_responder(n: u64) { let _ = mac.held.end<pairing.Responder>(n, |move r| r.release()) }
+fn end_session(n: u64) { let _ = mac.held.end<pairing.Session>(n, |move s| s.release()) }
+
+// ----------------------------------------------- the device that shows the QR
+
+/// A finish message before the device's signature.
+const SIGNED: u64 = pairing.CT_LEN + 1952 + pairing.TAG_LEN + 3309
+
+/// `SessionInitiator`. The QR's text stays after `finish`, as in the Rust.
+pub linear struct Initiator { qr: str, once: u64 }
+
+pub fn Initiator.release(move i: Initiator) {
+    let Initiator { qr, once } = move i
+    std.text.zeroize(mut qr)
+    end_initiator(once)
+}
+
+/// `finish` between its calls. `once`: the initiator, till the seed is there.
+/// `session`: what it opened, till the device has signed `message`'s end.
+pub linear struct Finishing { once: u64, response: Vec<u8>, peers: Peers, message: Vec<u8>, session: u64 }
+
+pub fn Finishing.release(move f: Finishing) {
+    end_initiator(f.once)
+    end_session(f.session)
+    let Finishing { .. } = move f
+}
+
+/// `SessionInitiator.init`, with the device's public key.
+@export("vb_mac_session_initiator_new")
+pub fn vb_mac_session_initiator_new(purpose: [u8], public_key: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { initiator_new_(purpose, public_key, mut out) }
+}
+
+@inline(never)
+fn initiator_new_(purpose: [u8], key: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    if purpose.len() != 1 { return NONE }
+    let p = try { pairing.Purpose.from_u8(purpose[0])? } catch { _ => return NONE }
+    if out.len() < ANY { return TOO_SMALL }
+    let said = unsaid()
+    let r = provide { Given(key, [], said) } { try pairing.Initiator.new(p) }
+    let _ = message_of(move said)
+    match move r {
+        .Ok(i) => {
+            let qr = i.offer.to_qr()
+            let once = slot<pairing.Initiator>(move i, |move i| i.release())
+            if once == 0 {
+                std.text.zeroize(mut qr)
+                return mac.held.CLOSED
+            }
+            mac.held.hold<Initiator>(Initiator { qr: move qr, once }, |move i| i.release(), mut out)
+        },
+        .Err(e) => failed(e, mut out),
+    }
+}
+
+/// SECRET: the text to show.
+@export("vb_mac_session_initiator_qr")
+pub fn vb_mac_session_initiator_qr(h: u64, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.with_capacity(256)
+    defer b.zeroize()
+    let there = std.hot.try_with_box<Initiator, bool>(h, |i| { mac.wire.put_text(mut b, i.qr); true })
+    if there.is_none() { mac.held.CLOSED } else { mac.wire.put(b, mut out) }
+}
+
+/// `finish` up to where the device's ML-DSA seed is asked for: all of the
+/// response is checked. The initiator is used up here, whatever the answer; not
+/// when an allowed peer does not read. u8 0 and the number of a `Finishing`.
+@export("vb_mac_session_initiator_finish_begin")
+pub fn vb_mac_session_initiator_finish_begin(h: u64, response: [u8], allowed_peers: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { finish_begin_(h, response, allowed_peers, mut out) }
+}
+
+@inline(never)
+fn finish_begin_(h: u64, response: [u8], allowed_peers: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    let .Some(peers) = peers_of(allowed_peers) else { return NONE }
+    if out.len() < ANY { return TOO_SMALL }
+    let .Some(pins) = pins_of(peers) else { return if there<Initiator>(h) { no_identity(mut out) } else { mac.held.CLOSED } }
+    let .Some(once) = std.hot.try_with_box_mut<Initiator, u64>(h, |mut i| { let n = i.once; i.once = 0; n }) else { return mac.held.CLOSED }
+    if once == 0 { return consumed(mut out) }
+    let e: pairing.Error = .Malformed
+    let _ = std.hot.try_with_box<pairing.Initiator, bool>(once, |i| {
+        e = provide { Unasked } { if peers.given { i.checked(response, .Some(pins)) } else { i.checked(response, .None) } }
+        true
+    })
+    // The seed was asked for: the response is believed.
+    if stopped(e) {
+        let f = Finishing { once, response: response.to_vec(), peers: move peers, message: [], session: 0 }
+        return mac.held.hold<Finishing>(move f, |move f| f.release(), mut out)
+    }
+    end_initiator(once)
+    failed(e, mut out)
+}
+
+fn there<T: std.Portable + std.Storable + ?Discard>(h: u64) -> bool { std.hot.try_with_box<T, bool>(h, |_x| true).is_some() }
+
+/// `finish` with the seed, up to where the device signs: u8 0 and the message.
+@export("vb_mac_session_initiator_finish_sign")
+pub fn vb_mac_session_initiator_finish_sign(h: u64, pq_seed: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { finish_sign_(h, pq_seed, mut out) }
+}
+
+@inline(never)
+fn finish_sign_(h: u64, seed: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    if out.len() < ANY { return TOO_SMALL }
+    let response: Vec<u8> = []
+    let peers = Peers { given: false, all: [] }
+    let .Some(once) = std.hot.try_with_box_mut<Finishing, u64>(h, |mut f| {
+        let n = f.once
+        f.once = 0
+        response = std.mem.replace(mut f.response, move [])
+        peers = std.mem.replace(mut f.peers, Peers { given: false, all: [] })
+        n
+    }) else { return mac.held.CLOSED }
+    if once == 0 { return consumed(mut out) }
+    // They read when they were given.
+    let pins = pins_of(peers) ?? []
+    let said = unsaid()
+    let refusal: Option<pairing.Error> = .None
+    let message: Vec<u8> = []
+    let session: u64 = 0
+    let _ = mac.held.end<pairing.Initiator>(once, |move i| {
+        let r = provide { Given([], seed, said) } {
+            if peers.given { try pairing.Initiator.finish(move i, response, .Some(pins)) } else { try pairing.Initiator.finish(move i, response, .None) }
+        }
+        match move r {
+            .Ok(x) => {
+                let (m, s) = move x
+                message = move m
+                session = slot<pairing.Session>(move s, |move s| s.release())
+            },
+            .Err(e) => { refusal = .Some(e) },
+        }
+    })
+    let to_sign = message_of(move said)
+    if refusal is .Some(e) { return failed(e, mut out) }
+    if session == 0 { return mac.held.CLOSED }
+    let kept = std.hot.try_with_box_mut<Finishing, bool>(h, |mut f| {
+        f.message = move message
+        f.session = session
+        true
+    })
+    if kept.is_none() {
+        end_session(session)
+        return mac.held.CLOSED
+    }
+    good(to_sign, mut out)
+}
+
+/// The end of `finish`, with the device's signature: u8 0, the number of a new
+/// `SecureSession`, and the message for the other device.
+@export("vb_mac_session_initiator_finish_end")
+pub fn vb_mac_session_initiator_finish_end(h: u64, signature: [u8], mut out: [u8]) -> i32 {
+    // The room first: the session is given away once.
+    let n = SIGNED + signature.len()
+    if out.len() < 13 + n { return TOO_SMALL }
+    let message: Vec<u8> = []
+    let .Some(session) = std.hot.try_with_box_mut<Finishing, u64>(h, |mut f| {
+        let s = f.session
+        f.session = 0
+        message = std.mem.replace(mut f.message, move [])
+        s
+    }) else { return mac.held.CLOSED }
+    if session == 0 { return consumed(mut out) }
+    out[0] = OK
+    std.bytes.store_u64_le_slice(mut out, 1, session)
+    std.bytes.store_u32_le_slice(mut out, 9, n.to_u32())
+    let _ = std.slice.copy_bytes(mut out[13..], message)
+    let _ = std.slice.copy_bytes(mut out[13 + SIGNED..], signature)
+    (13 + n).to_i32()
+}
+
+// --------------------------------------------- the device that scanned the QR
+
+/// `SessionResponder.init` between its calls. `offer`: what was scanned, till
+/// the device's key and seed are there; `once`: who waits for the finish, till
+/// the device has signed `message`'s end.
+pub linear struct Answering { offer: u64, peers: Peers, message: Vec<u8>, once: u64 }
+
+pub fn Answering.release(move a: Answering) {
+    end_offer(a.offer)
+    end_responder(a.once)
+    let Answering { .. } = move a
+}
+
+/// `SessionResponder`. Its answer stays after `complete`, as in the Rust.
+pub linear struct Responder { response: Vec<u8>, once: u64 }
+
+pub fn Responder.release(move r: Responder) {
+    end_responder(r.once)
+    let Responder { .. } = move r
+}
+
+/// `SessionResponder.init` up to where the device's public key is asked for: the
+/// QR and the pins. u8 0 and the number of an `Answering`.
+@export("vb_mac_session_responder_new_begin")
+pub fn vb_mac_session_responder_new_begin(qr: [u8], allowed_peers: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { responder_begin_(qr, allowed_peers, mut out) }
+}
+
+@inline(never)
+fn responder_begin_(qr: [u8], allowed_peers: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    let .Some(t) = text(qr) else { return NONE }
+    defer std.text.zeroize(mut t)
+    let .Some(peers) = peers_of(allowed_peers) else { return NONE }
+    if out.len() < ANY { return TOO_SMALL }
+    match move try pairing.Offer.from_qr(t) {
+        .Err(e) => failed(e, mut out),
+        .Ok(o) => {
+            let .Some(pins) = pins_of(peers) else {
+                o.release()
+                return no_identity(mut out)
+            }
+            let e = provide { Unasked } { if peers.given { refusal_of(o, .Some(pins)) } else { refusal_of(o, .None) } }
+            if !stopped(e) {
+                o.release()
+                return failed(e, mut out)
+            }
+            let offer = slot<pairing.Offer>(move o, |move o| o.release())
+            if offer == 0 { return mac.held.CLOSED }
+            mac.held.hold<Answering>(Answering { offer, peers: move peers, message: [], once: 0 }, |move a| a.release(), mut out)
+        },
+    }
+}
+
+/// Where `respond` stops with an `Identity` that answers nothing.
+fn refusal_of(o: pairing.Offer, allowed: Option<[pairing.Pin]>) -> pairing.Error needs { key_shares.Vc, pairing.Identity } {
+    match move try pairing.Responder.respond(o, allowed) {
+        .Err(e) => e,
+        .Ok(x) => {
+            let (_, r) = move x
+            r.release()
+            .Malformed
+        },
+    }
+}
+
+/// `init` with the device's key and seed, up to where it signs: u8 0 and the message.
+@export("vb_mac_session_responder_new_sign")
+pub fn vb_mac_session_responder_new_sign(h: u64, public_key: [u8], pq_seed: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { responder_sign_(h, public_key, pq_seed, mut out) }
+}
+
+@inline(never)
+fn responder_sign_(h: u64, key: [u8], seed: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    if out.len() < ANY { return TOO_SMALL }
+    let peers = Peers { given: false, all: [] }
+    let .Some(offer) = std.hot.try_with_box_mut<Answering, u64>(h, |mut a| {
+        let n = a.offer
+        a.offer = 0
+        peers = std.mem.replace(mut a.peers, Peers { given: false, all: [] })
+        n
+    }) else { return mac.held.CLOSED }
+    if offer == 0 { return consumed(mut out) }
+    let pins = pins_of(peers) ?? []
+    let said = unsaid()
+    let refusal: Option<pairing.Error> = .None
+    let message: Vec<u8> = []
+    let once: u64 = 0
+    let _ = mac.held.end<pairing.Offer>(offer, |move o| {
+        let r = provide { Given(key, seed, said) } {
+            if peers.given { try pairing.Responder.respond(o, .Some(pins)) } else { try pairing.Responder.respond(o, .None) }
+        }
+        o.release()
+        match move r {
+            .Ok(x) => {
+                let (m, w) = move x
+                message = move m
+                once = slot<pairing.Responder>(move w, |move w| w.release())
+            },
+            .Err(e) => { refusal = .Some(e) },
+        }
+    })
+    let to_sign = message_of(move said)
+    if refusal is .Some(e) { return failed(e, mut out) }
+    if once == 0 { return mac.held.CLOSED }
+    let kept = std.hot.try_with_box_mut<Answering, bool>(h, |mut a| {
+        a.message = move message
+        a.once = once
+        true
+    })
+    if kept.is_none() {
+        end_responder(once)
+        return mac.held.CLOSED
+    }
+    good(to_sign, mut out)
+}
+
+/// The end of `init`, with the device's signature: u8 0 and the number of a new `SessionResponder`.
+@export("vb_mac_session_responder_new_end")
+pub fn vb_mac_session_responder_new_end(h: u64, signature: [u8], mut out: [u8]) -> i32 {
+    if out.len() < ANY { return TOO_SMALL }
+    let message: Vec<u8> = []
+    let .Some(once) = std.hot.try_with_box_mut<Answering, u64>(h, |mut a| {
+        let n = a.once
+        a.once = 0
+        message = std.mem.replace(mut a.message, move [])
+        n
+    }) else { return mac.held.CLOSED }
+    if once == 0 { return consumed(mut out) }
+    let whole = std.bytes.Bytes.with_capacity(message.len() + signature.len())
+    whole.push_bytes(message)
+    whole.push_bytes(signature)
+    mac.held.hold<Responder>(Responder { response: whole.into_vec(), once }, |move r| r.release(), mut out)
+}
+
+/// What to send to the device that shows the QR.
+@export("vb_mac_session_responder_response")
+pub fn vb_mac_session_responder_response(h: u64, mut out: [u8]) -> i32 {
+    let b: Vec<u8> = []
+    let there = std.hot.try_with_box<Responder, bool>(h, |r| { b = r.response.view_of().to_vec(); true })
+    if there.is_none() { mac.held.CLOSED } else { give(b, mut out) }
+}
+
+/// `complete`: the responder is used up, whatever the answer. The number of a new `SecureSession`.
+@export("vb_mac_session_responder_complete")
+pub fn vb_mac_session_responder_complete(h: u64, finish_message: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    complete_(h, finish_message, mut out)
+}
+
+@inline(never)
+fn complete_(h: u64, finish_message: [u8], mut out: [u8]) -> i32 {
+    if out.len() < ANY { return TOO_SMALL }
+    let .Some(once) = std.hot.try_with_box_mut<Responder, u64>(h, |mut r| { let n = r.once; r.once = 0; n }) else { return mac.held.CLOSED }
+    if once == 0 { return consumed(mut out) }
+    let refusal: Option<pairing.Error> = .None
+    let session: u64 = 0
+    let _ = mac.held.end<pairing.Responder>(once, |move r| {
+        match move try pairing.Responder.complete(move r, finish_message) {
+            .Ok(s) => { session = slot<pairing.Session>(move s, |move s| s.release()) },
+            .Err(e) => { refusal = .Some(e) },
+        }
+    })
+    if refusal is .Some(e) { return failed(e, mut out) }
+    if session == 0 { return mac.held.CLOSED }
+    out[0] = OK
+    std.bytes.store_u64_le_slice(mut out, 1, session)
+    mac.held.MADE.to_i32()
+}
+
+// ------------------------------------------------------------- `SecureSession`
+//
+// The object is blood/pairing's `Session` itself.
+
+@export("vb_mac_secure_session_peer_identity")
+pub fn vb_mac_secure_session_peer_identity(h: u64, mut out: [u8]) -> i32 {
+    let long: [u8; 2017] = [0; 2017]
+    let there = std.hot.try_with_box<pairing.Session, bool>(h, |s| { put_identity(s.peer, s.peer_pq, mut long); true })
+    if there.is_none() { mac.held.CLOSED } else { give(long, mut out) }
+}
+
+/// u8 0 and the ciphertext. The room is asked for before the counter moves: a
+/// call that is told "too small" is made again, and no nonce is used twice.
+@export("vb_mac_secure_session_seal")
+pub fn vb_mac_secure_session_seal(h: u64, plaintext: [u8], mut out: [u8]) -> i32 {
+    if out.len() < std.num.max(21 + plaintext.len(), ANY) { return TOO_SMALL }
+    defer unlock.cover_stack()
+    secure_session_seal_(h, plaintext, mut out)
+}
+
+@inline(never)
+fn secure_session_seal_(h: u64, plaintext: [u8], mut out: [u8]) -> i32 {
+    match move std.hot.try_with_box_mut<pairing.Session, Result<Vec<u8>, pairing.Error>>(h, |mut s| try s.seal(plaintext)) {
+        .None => mac.held.CLOSED,
+        .Some(.Ok(b)) => good(b, mut out),
+        .Some(.Err(e)) => failed(e, mut out),
+    }
+}
+
+/// u8 0 and the plaintext. The room is asked for before the counter moves; it
+/// moves only when the message opens.
+@export("vb_mac_secure_session_open")
+pub fn vb_mac_secure_session_open(h: u64, ciphertext: [u8], mut out: [u8]) -> i32 {
+    if out.len() < std.num.max(5 + ciphertext.len(), ANY) { return TOO_SMALL }
+    defer unlock.cover_stack()
+    secure_session_open_(h, ciphertext, mut out)
+}
+
+@inline(never)
+fn secure_session_open_(h: u64, ciphertext: [u8], mut out: [u8]) -> i32 {
+    match move std.hot.try_with_box_mut<pairing.Session, Result<Vec<u8>, pairing.Error>>(h, |mut s| try s.open(ciphertext)) {
+        .None => mac.held.CLOSED,
+        .Some(.Ok(b)) => {
+            let plain = move b
+            defer plain.zeroize()
+            good(plain, mut out)
+        },
+        .Some(.Err(e)) => failed(e, mut out),
+    }
+}

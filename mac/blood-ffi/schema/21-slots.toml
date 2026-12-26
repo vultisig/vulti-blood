@@ -1,0 +1,71 @@
+# Vault slots (slots.blood), and what the calls share that ask the device's key.
+# `slot` is the number of a `VaultSlot`, which holds the key of a vault's blob.
+
+[types.KeyAnswers]
+kind = "record"
+doc = "SECRET. What the device's key said to the points of a `_begin`, in their order: ask it for one after the other and stop at the first it refuses. Give this to the `_finish` also when it refused, or none was asked for."
+fields = [
+  { name = "answers", type = "list<bytes>" },
+  { name = "refused", type = "optional<string>", doc = "The `reason` of the `VultiError.DeviceKey` that the key threw, if it did." },
+]
+
+[types.DecoySlot]
+kind = "record"
+fields = [{ name = "tag", type = "string" }, { name = "blob", type = "bytes" }]
+
+[[functions]]
+name = "normalize_vault_name"
+params = [{ name = "name", type = "string" }]
+result = "string"
+throws = "MacError"
+
+[[functions]]
+name = "decoy_vault_slot"
+result = "DecoySlot"
+
+[[functions]]
+name = "vault_slot_derive_begin"
+doc = "The points (X9.63) to ask the device's key for: one."
+params = [{ name = "name", type = "string" }]
+result = "list<bytes>"
+throws = "MacError"
+
+[[functions]]
+name = "vault_slot_derive_finish"
+doc = "The number of a new `VaultSlot`: end it with `objectEnd`."
+params = [{ name = "name", type = "string" }, { name = "key", type = "KeyAnswers", c_name = "answers" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "vault_slot_decoy_begin"
+doc = "The points (X9.63) to ask the device's key for: one."
+result = "list<bytes>"
+throws = "MacError"
+
+[[functions]]
+name = "vault_slot_decoy_finish"
+doc = "The number of a new `VaultSlot`: end it with `objectEnd`."
+params = [{ name = "key", type = "KeyAnswers", c_name = "answers" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "vault_slot_tag"
+params = [{ name = "slot", type = "u64" }]
+result = "string"
+
+[[functions]]
+name = "vault_slot_seal"
+params = [{ name = "slot", type = "u64" }, { name = "plaintext", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+room = "plaintext"
+
+[[functions]]
+name = "vault_slot_open"
+doc = "SECRET."
+params = [{ name = "slot", type = "u64" }, { name = "blob", type = "bytes", c_name = "sealed" }]
+result = "bytes"
+throws = "MacError"
+room = "blob"

@@ -106,11 +106,7 @@ def pair(name, sl, cl, port):
     ok(f"{name}: 16 connections at once", out == [True] * 16)
     a, b = cl.number("client_ping", c, cl.token(5)), cl.text("client_disco_ping", c, cl.token(5))
     d = json.loads(b[1]) if b[0] == OK else {}
-    if sl is not cl and name.startswith("blood"):
-        # Known (reports/net/libtailcat.md): Blood does not answer a disco ping yet.
-        ok(f"{name}: ping; the disco ping goes unanswered, as yet", a[0] == OK and b[0] == TIMEOUT)
-    else:
-        ok(f"{name}: pings", a[0] == OK and sorted(d) == ["derp_region_code", "derp_region_id", "endpoint", "latency"] and 0 < d["latency"] < 1, f"{a[1]} ms, {b[1]}")
+    ok(f"{name}: pings", a[0] == OK and sorted(d) == ["derp_region_code", "derp_region_id", "endpoint", "latency"] and 0 < d["latency"] < 1, f"{a[1]} ms, {b[1]}")
     r = cl.handle("client_dial", c, cl.token(5), 9, 1)
     ok(f"{name}: a port nobody listens to", r[0] == FAILURE and "refused" in r[1], r[1])
 
@@ -145,6 +141,28 @@ def pair(name, sl, cl, port):
     began = time.monotonic()
     ok(f"{name}: drain, closes", cl.plain("drain", c, cl.token(8))[0] in (OK, TIMEOUT) and cl.close(c)[0] == OK and sl.close(s)[0] == OK and sl.close(g)[0] == CLOSED,
        f"{time.monotonic() - began:.1f} s")
+
+
+def route(name, sl, cl, port):
+    """How long until the direct path is there, and what it carries."""
+    s, address = server(sl, port)
+    ln = U64(need(sl.handle("server_listen", s, NONE, 47823, 1)))
+    threading.Thread(target=echoes, args=(sl, ln), daemon=True).start()
+    c = U64(need(cl.handle("client_new", J({"address": address}))))
+    h = need(cl.handle("client_dial", c, cl.token(15), 47823, 1))
+    began, at = time.monotonic(), ""
+    while time.monotonic() - began < 8 and not at:
+        r = cl.text("client_disco_ping", c, cl.token(2))
+        at = json.loads(r[1])["endpoint"] if r[0] == OK else ""
+        there_and_back(cl, h, 1000)
+        time.sleep(0.02)
+    ok(f"{name}: a direct path", at != "", f"{at} after {time.monotonic() - began:.2f} s")
+    took = there_and_back(cl, h, 32 << 20)
+    ok(f"{name}: 32 MiB there and back", took, took and f"{(64 << 20) * 8 / took / 1e6:.0f} Mbit/s, both ways together")
+    # Kept over a pause, and longer than a path is trusted without an answer.
+    time.sleep(8)
+    ok(f"{name}: still there after 8 s", there_and_back(cl, h, 1000) and json.loads(need(cl.text("client_disco_ping", c, cl.token(2))))["endpoint"] == at)
+    ok(f"{name}: close", cl.close(c)[0] == OK and sl.close(s)[0] == OK)
 
 
 def light(name, sl, cl, port):
@@ -195,6 +213,8 @@ if __name__ == "__main__":
             a, b = p.split("-")
             if "derp_tls_port" not in relay:
                 light(f"{a} serves, {b} dials", libs[a], libs[b], port)
+            elif a.startswith("direct:"):
+                route(f"{a[7:]} serves, {b} dials", libs[a[7:]], libs[b], port)
             elif a == "alone":
                 alone(b, libs[b], port, libs["go" if b == "blood" else "blood"])
             else:

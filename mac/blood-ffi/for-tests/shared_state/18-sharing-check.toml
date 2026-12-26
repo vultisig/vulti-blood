@@ -1,0 +1,7 @@
+# For the test alone (sharing_check.blood): to go when `unlockedVaultReconcile` is there.
+
+[[functions]]
+name = "shared_state_of"
+params = [{ name = "versions", type = "list<Entry>" }, { name = "status", type = "list<Entry>" }, { name = "now", type = "u64" }]
+result = "SharedState"
+none = "nil"

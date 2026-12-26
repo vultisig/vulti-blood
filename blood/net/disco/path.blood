@@ -1,0 +1,253 @@
+// The way to one peer, as Tailscale finds and keeps it (wgengine/magicsock/endpoint.go at the version tailcat v0.8.0 pins): which of
+// its addresses to try, which to use, and until when to believe in it. Times are milliseconds of a clock that only goes on.
+//
+// Left out: Tailscale's UDP relays, probing the path's size and how long a router remembers it, and peers without disco.
+namespace disco
+
+/// A path is used alone this long after the peer last answered on it.
+const TRUST: u64 = 6_500
+const PING_EVERY: u64 = 5_000
+const PING_FOR: u64 = 5_000
+const BEAT: u64 = 3_000
+/// After this long without anything sent, the path is left alone.
+const ACTIVE_FOR: u64 = 45_000
+const UPGRADE: u64 = 60_000
+const GOOD_ENOUGH: u64 = 5
+/// The addresses of one peer. Go keeps more if they are all in use.
+const MAX_KNOWN: u64 = 100
+const MAX_SENT: u64 = 400
+
+/// One address of the peer.
+@derive(Copy)
+struct Known {
+    end: End,
+    pinged: Option<u64>,
+    /// It pinged us from here, with this number.
+    heard: Option<u64>,
+    heard_tx: [u8; 12],
+    /// It said that it may be reached here, last.
+    called: bool,
+    /// Its packets may come from here.
+    source: bool,
+}
+
+@derive(Copy)
+struct Sent { tx: [u8; 12], to: End, at: u64 }
+
+/// The addresses to ping now, and whether to call the peer through the relay as well.
+pub struct Todo { pub pings: Vec<End> = [], pub call: bool = false }
+
+pub struct Path {
+    known: Vec<Known>,
+    sent: Vec<Sent>,
+    best: Option<(End, u64)>,
+    trusted: u64,
+    tried: Option<u64>,
+    /// When something was last sent to the peer; pings are not that.
+    used: Option<u64>,
+    beat: Option<u64>,
+}
+
+pub fn Path.new() -> Path { Path { known: [], sent: [], best: .None, trusted: 0, tried: .None, used: .None, beat: .None } }
+
+fn index(p: Path, e: End) -> Option<u64> { p.known.find_index { k => k.end == e } }
+
+/// Where the next packet goes: an address, and whether through the relay as well or alone.
+pub fn Path.route(p: Path, now: u64) -> (Option<End>, bool) {
+    match p.best { .Some((e, _)) => (.Some(e), now > p.trusted), .None => (.None, true) }
+}
+
+/// The address in use, if it is believed in now.
+pub fn Path.direct(p: Path, now: u64) -> Option<End> {
+    let (e, both) = p.route(now)
+    if both { .None } else { e }
+}
+
+/// Something is about to be sent to the peer.
+pub fn Path.use(mut p: Path, now: u64) -> Todo {
+    let t = if p.direct(now) is .None { all(mut p, now, true) } else { Todo {} }
+    p.used = .Some(now)
+    if p.beat is .None { p.beat = .Some(now + BEAT) }
+    t
+}
+
+/// Pings to every address, each at most every five seconds.
+fn all(mut p: Path, now: u64, call: bool) -> Todo {
+    p.tried = .Some(now)
+    prune(mut p, now)
+    let t = Todo {}
+    for k in p.known { if (k.pinged ?? 0) + PING_EVERY <= now || k.pinged is .None { t.pings.push(k.end) } }
+    t.call = call && t.pings.len() > 0
+    t
+}
+
+/// Drops the addresses it only once pinged from.
+fn prune(mut p: Path, now: u64) {
+    let gone: Vec<End> = []
+    for k in p.known { if !k.called && (k.heard ?? 0) + ACTIVE_FOR < now { gone.push(k.end) } }
+    for e in gone { drop(mut p, e) }
+}
+
+fn drop(mut p: Path, e: End) {
+    p.known.retain { k => k.end != e }
+    if p.best is .Some((b, _)) { if b == e { p.best = .None } }
+}
+
+/// A ping with the number `tx` went to `to`.
+pub fn Path.pinged(mut p: Path, tx: [u8; 12], to: End, now: u64) {
+    if index(p, to) is .Some(i) { p.known[i].pinged = .Some(now) }
+    p.asked(tx, to, now)
+}
+
+/// Every address there is, for a ping someone asked for: that waits for no interval, and takes no other ping's turn (`asked`).
+pub fn Path.everywhere(p: Path) -> Vec<End> {
+    let all: Vec<End> = []
+    for k in p.known { all.push(k.end) }
+    all
+}
+
+/// A ping someone asked for went to `to`.
+pub fn Path.asked(mut p: Path, tx: [u8; 12], to: End, now: u64) { if p.sent.len() < MAX_SENT { p.sent.push(Sent { tx, to, at: now }) } }
+
+/// Does what is due: forgets pings nobody answered, and keeps a path alive that is in use.
+pub fn Path.poll(mut p: Path, now: u64) -> Todo {
+    let late = false
+    for s in p.sent {
+        if s.at + PING_FOR <= now {
+            late = true
+            if p.best is .Some((b, _)) { if b == s.to && now > p.trusted {
+                p.best = .None
+                p.trusted = 0
+            } }
+        }
+    }
+    if late { p.sent.retain { s => s.at + PING_FOR > now } }
+    let t = Todo {}
+    let .Some(at) = p.beat else { return t }
+    if at > now { return t }
+    p.beat = .None
+    if (p.used ?? 0) + ACTIVE_FOR < now { return t }
+    let first: Option<End> = .None
+    if p.best is .Some((b, _)) {
+        first = .Some(b)
+        t.pings.push(b)
+    }
+    if wants_more(p, now) {
+        // The best is not pinged twice.
+        if first is .Some(b) { if index(p, b) is .Some(i) { p.known[i].pinged = .Some(now) } }
+        let more = all(mut p, now, true)
+        for e in more.pings { t.pings.push(e) }
+        t.call = more.call
+    }
+    p.beat = .Some(now + BEAT)
+    t
+}
+
+fn wants_more(p: Path, now: u64) -> bool {
+    let .Some((_, latency)) = p.best else { return true }
+    let .Some(last) = p.tried else { return true }
+    now > p.trusted || (latency > GOOD_ENOUGH && last + UPGRADE <= now)
+}
+
+/// When `poll` has something to do.
+pub fn Path.next(p: Path) -> Option<u64> {
+    let at = p.beat
+    if p.sent.len() > 0 {
+        let s = p.sent[0].at + PING_FOR
+        at = .Some(if at is .Some(b) { std.num.min(b, s) } else { s })
+    }
+    at
+}
+
+/// The peer pinged us from `from`, in a box of its own. False if it is the same ping again, which is not answered.
+pub fn Path.ping(mut p: Path, tx: [u8; 12], from: End, now: u64) -> bool {
+    if index(p, from) is .Some(i) {
+        p.known[i].source = true
+        if p.known[i].heard_tx == tx { return false }
+        p.known[i].heard_tx = tx
+        // One the peer told of stays by that alone.
+        if !p.known[i].called || p.known[i].heard.is_some() { p.known[i].heard = .Some(now) }
+        return true
+    }
+    if p.known.len() >= MAX_KNOWN { prune(mut p, now) }
+    if p.known.len() < MAX_KNOWN { p.known.push(Known { end: from, pinged: .None, heard: .Some(now), heard_tx: tx, called: false, source: true }) }
+    true
+}
+
+/// It answered a ping, from `from`. Whether the number was one of ours.
+pub fn Path.pong(mut p: Path, tx: [u8; 12], from: End, now: u64) -> bool {
+    let .Some(k) = p.sent.find_index { s => s.tx == tx } else { return false }
+    let s = p.sent[k]
+    p.sent.retain { x => x.tx != tx }
+    if index(p, s.to) is .None { return true }
+    if index(p, from) is .Some(i) { p.known[i].source = true }
+    let latency = now - s.at
+    let is = false
+    match p.best {
+        .Some((b, was)) => if b == s.to { is = true } else if now > p.trusted || better(s.to, latency, b, was) { is = true },
+        .None => { is = true },
+    }
+    if is {
+        p.best = .Some((s.to, latency))
+        p.trusted = now + TRUST
+    }
+    true
+}
+
+/// It called through the relay: these are its addresses now, and it has just tried ours.
+pub fn Path.called(mut p: Path, ends: Vec<End>, now: u64) -> Todo {
+    let gone: Vec<End> = []
+    for k in p.known { if k.called && !ends.contains(k.end) { gone.push(k.end) } }
+    for e in gone { drop(mut p, e) }
+    for e in ends {
+        // Go does not try these either: they need the name of an interface.
+        if is_v6(e) && e.ip[0] == 0xfe && e.ip[1] & 0xc0 == 0x80 { continue }
+        if index(p, e) is .Some(i) { p.known[i].called = true } else if p.known.len() < MAX_KNOWN {
+            p.known.push(Known { end: e, pinged: .None, heard: .None, heard_tx: [0; 12], called: true, source: false })
+        }
+    }
+    for k in mut p.known { k.pinged = .None }
+    all(mut p, now, false)
+}
+
+/// The system would not send there.
+pub fn Path.failed(mut p: Path, to: End) {
+    if p.best is .Some((b, _)) { if b == to {
+        p.best = .None
+        p.trusted = 0
+    } }
+    if index(p, to) is .Some(i) { p.known[i].pinged = .None }
+}
+
+/// Our own network changed: nothing of what worked is believed.
+pub fn Path.moved(mut p: Path) {
+    p.best = .None
+    p.trusted = 0
+    for k in mut p.known { k.pinged = .None }
+}
+
+/// Whether the peer has shown that this address is its own.
+pub fn Path.owns(p: Path, from: End) -> bool { if index(p, from) is .Some(i) { p.known[i].source } else { false } }
+
+/// Whether anything was sent in the last 45 seconds.
+pub fn Path.active(p: Path, now: u64) -> bool { if p.used is .Some(t) { t + ACTIVE_FOR >= now } else { false } }
+
+fn is_v6(e: End) -> bool { !std.bytes.eq(e.ip[0..12], [0u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff]) }
+
+fn boost(e: End) -> u64 {
+    let (a, b) = (e.ip[12], e.ip[13])
+    if is_v6(e) {
+        let own = e.ip == [0u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+        return 10 + (if own { 50u64 } else if e.ip[0] == 0xfe && e.ip[1] & 0xc0 == 0x80 { 30 } else if e.ip[0] & 0xfe == 0xfc { 20 } else { 0 })
+    }
+    if a == 127 { 50 } else if a == 169 && b == 254 { 30 } else if a == 10 || (a == 172 && b & 0xf0 == 16) || (a == 192 && b == 168) { 20 } else { 0 }
+}
+
+/// Whether to leave `b` for `a` (betterAddr): a point for each percent it is quicker, some for the kind of address, and more
+/// than one of them.
+pub fn better(a: End, a_ms: u64, b: End, b_ms: u64) -> bool {
+    let (x, y) = (boost(a), boost(b))
+    if a_ms > b_ms { y = y + 100 - b_ms * 100 / a_ms } else if b_ms > 0 { x = x + 100 - a_ms * 100 / b_ms }
+    if x <= 1 && y == 0 { return false }
+    x > y
+}

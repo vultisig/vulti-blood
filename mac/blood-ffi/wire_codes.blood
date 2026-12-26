@@ -1,0 +1,62 @@
+// Entries of a frame with what blood/vault's entry has no place for: `In.entry`
+// makes one field of vulti-ffi's `totp` and `owner_code`, as its `From` does,
+// and the calls of grants.blood ask for each. Adds to wire.blood's namespace.
+namespace mac.wire
+
+/// As `In.entries`, and for each entry whether its frame has a code (bit 0) and
+/// `owner_code` (bit 1).
+pub fn In.entries_codes(mut i: In, mut codes: Vec<u8>) -> Option<Vec<vault.entry.Entry>> {
+    let n = i.count(71)?
+    codes = Vec.with_capacity(n)
+    let all: Vec<vault.entry.Entry> = Vec.with_capacity(n)
+    for _ in 0..n {
+        let from = i.r.pos()
+        codes.push_byte(codes_at(i.r.view_of(), from) ?? 0)
+        let .Some(e) = i.entry() else { wipe_all(mut all); return .None }
+        all.push(move e)
+    }
+    .Some(all)
+}
+
+fn skip_texts(mut r: std.bytes.Reader, n: u32) -> Option<()> {
+    for _ in 0..n {
+        let len = r.u32_le()?
+        r.skip(len.to_u64())?
+    }
+    .Some(())
+}
+
+/// The two flags of the entry at `from`, looked for as `entry_into` reads.
+fn codes_at(b: [u8], from: u64) -> Option<u8> {
+    let r = std.bytes.Reader.new(b)
+    r.seek(from)?
+    skip_texts(mut r, 5)?
+    r.skip(18)?
+    if r.u8()? == 1 {
+        skip_texts(mut r, 3)?
+        r.skip(8)?
+        skip_texts(mut r, 3)?
+    }
+    let code = r.u8()?
+    if code == 1 {
+        skip_texts(mut r, 3)?
+        r.skip(9)?
+    }
+    if r.u8()? == 1 {
+        skip_texts(mut r, 6)?
+        r.skip(8)?
+    }
+    if r.u8()? == 1 { skip_texts(mut r, 1)? }
+    for _ in 0..r.u32_le()? {
+        skip_texts(mut r, 1)?
+        r.skip(8)?
+    }
+    if r.u8()? == 1 {
+        skip_texts(mut r, 2)?
+        let fields = r.u32_le()?
+        for _ in 0..fields { skip_texts(mut r, 2)? }
+        skip_texts(mut r, 1)?
+    }
+    if r.u8()? == 1 { skip_texts(mut r, 1)? }
+    .Some(code | (r.u8()? << 1))
+}

@@ -1,6 +1,6 @@
 // What is by hand of the file that takes UniFFI's place (binding.py): errors, the
 // objects the library holds, and the calls whose parameters are not Blood's one to one.
-// WRITTEN AND READ ONLY, NEVER COMPILED (../README.md).
+// Written without a Swift compiler; what a Mac has compiled of it: reports/handoff/mac/.
 
 // MARK: errors
 
@@ -118,8 +118,36 @@ enum Blood {
     }
 }
 
+/// What the device's key says to the points a `…Begin` gives, one after the other, till it refuses.
+/// The `…Finish` is called also then: it does with the store or the memo what the core does.
+private struct Asked {
+    private(set) var answers = VBMac.KeyAnswers(answers: [], refused: nil)
+    private var reason: String?
+
+    init(_ key: DeviceKeyProvider, _ points: [Data]) {
+        for p in points {
+            do { answers.answers.append(try key.ecdh(peerPublicKey: p)) } catch {
+                let text = (error as? VultiError)?.coreText ?? "device key: \(error)"
+                reason = text
+                answers.refused = text.hasPrefix("device key: ") ? String(text.dropFirst(12)) : text
+                return
+            }
+        }
+    }
+
+    /// The key's own words, for an error that is about it.
+    func finish<T>(_ name: StaticString, _ body: (VBMac.KeyAnswers) throws -> T) throws -> T {
+        do { return try Blood.call(name) { try body(answers) } } catch VultiError.DeviceKey(let was) {
+            throw VultiError.DeviceKey(reason: reason ?? was)
+        }
+    }
+}
+
 /// A call that Blood does not have yet.
-func missing(_ name: StaticString) -> Never { fatalError("blood: not here yet: \(name)") }
+func missing(_ name: StaticString) -> Never {
+    Blood.log.fault("not here yet: \(String(describing: name), privacy: .public)")
+    fatalError("blood: not here yet: \(name)")
+}
 
 // MARK: objects
 
@@ -186,6 +214,32 @@ public func idFromText(lines: [String]) -> Item? {
     Blood.must("idFromText") { try VBMac.idFromText(lines: lines, now: UInt64(max(0, Date().timeIntervalSince1970))) }
 }
 
+extension ActivityBox {
+    /// Of what was found only what is looked at goes over.
+    public func record(vault: Vault, kind: String, site: String, name: String, found: [FoundLogin], now: UInt64) throws {
+        _ = try Blood.call("ActivityBox.record") {
+            try BloodObject.held([object, vault.object]) { n in
+                try VBMac.activityBoxRecord(box: n[0], vault: n[1], kind: kind, site: site, name: name,
+                                            found: found.map { .init(site: $0.site, username: $0.username, password: $0.password) }, now: now)
+            }
+        }
+    }
+}
+
+extension EntryIndex {
+    public func factors(only: IndexPick?) -> [IndexFactorChoice] {
+        Blood.must("EntryIndex.factors") {
+            try BloodObject.held([object] + (only.map { [$0.object] } ?? [])) { n in try VBMac.entryIndexFactors(index: n[0], only: n.count > 1 ? n[1] : 0) }
+        }
+    }
+
+    public func view(ask: IndexAsk, only: IndexPick?) -> IndexView {
+        Blood.must("EntryIndex.view") {
+            try BloodObject.held([object] + (only.map { [$0.object] } ?? [])) { n in try VBMac.entryIndexView(index: n[0], ask: ask, only: n.count > 1 ? n[1] : 0) }
+        }
+    }
+}
+
 /// Only what decides goes over: no notes, no name.
 public func pendingPassword(save: PendingSave, current: Entry) -> PendingPassword {
     Blood.must("pendingPassword") {
@@ -212,4 +266,143 @@ public func sshOpenShare(key: DeviceKeyProvider, ownKey: Data, sealed: Data) thr
     let point = try Blood.call("sshOpenShare") { try VBMac.sshOpenShareBegin(ownKey: ownKey, sealed: sealed) }
     let shared = try Blood.asked { try key.ecdh(peerPublicKey: point) }
     return try SshShare(number: Blood.call("sshOpenShare") { try VBMac.sshOpenShareFinish(ownKey: ownKey, sealed: sealed, shared: shared) })
+}
+
+public func openSharePackage(key: DeviceKeyProvider, ownKey: Data, sealed: Data) throws -> SharePackage {
+    let point = try Blood.call("openSharePackage") { try VBMac.openSharePackageBegin(ownKey: ownKey, sealed: sealed) }
+    let shared = try Blood.asked { try key.ecdh(peerPublicKey: point) }
+    return try Blood.call("openSharePackage") { try VBMac.openSharePackageFinish(ownKey: ownKey, sealed: sealed, sharedSecret: shared) }
+}
+
+public func openDevicePackage(key: DeviceKeyProvider, ownKey: Data, sealed: Data) throws -> DevicePackage {
+    let point = try Blood.call("openDevicePackage") { try VBMac.openDevicePackageBegin(ownKey: ownKey, sealed: sealed) }
+    let shared = try Blood.asked { try key.ecdh(peerPublicKey: point) }
+    return try Blood.call("openDevicePackage") { try VBMac.openDevicePackageFinish(ownKey: ownKey, sealed: sealed, sharedSecret: shared) }
+}
+
+public func openUnsyncedNote(key: DeviceKeyProvider, ownKey: Data, sealed: Data) throws -> UnsyncedNote {
+    let point = try Blood.call("openUnsyncedNote") { try VBMac.openUnsyncedNoteBegin(ownKey: ownKey, sealed: sealed) }
+    let shared = try Blood.asked { try key.ecdh(peerPublicKey: point) }
+    return try Blood.call("openUnsyncedNote") { try VBMac.openUnsyncedNoteFinish(ownKey: ownKey, sealed: sealed, sharedSecret: shared) }
+}
+
+extension VaultSlot {
+    public static func decoy(key: DeviceKeyProvider) throws -> VaultSlot {
+        let asked = Asked(key, try Blood.call("VaultSlot.decoy") { try VBMac.vaultSlotDecoyBegin() })
+        return try VaultSlot(number: asked.finish("VaultSlot.decoy") { try VBMac.vaultSlotDecoyFinish(key: $0) })
+    }
+
+    public static func derive(key: DeviceKeyProvider, name: String) throws -> VaultSlot {
+        let asked = Asked(key, try Blood.call("VaultSlot.derive") { try VBMac.vaultSlotDeriveBegin(name: name) })
+        return try VaultSlot(number: asked.finish("VaultSlot.derive") { try VBMac.vaultSlotDeriveFinish(name: name, key: $0) })
+    }
+}
+
+extension QuickStore {
+    public func get(key: DeviceKeyProvider, host: String) throws -> [Credential] {
+        let asked = Asked(key, try Blood.call("QuickStore.get") { try VBMac.quickStoreGetBegin(host: host) })
+        return try asked.finish("QuickStore.get") { a in try BloodObject.held([object]) { n in try VBMac.quickStoreGetFinish(store: n[0], host: host, key: a) } }
+    }
+
+    public func find(key: DeviceKeyProvider, query: String) throws -> [FoundLogin] {
+        let asked = Asked(key, try Blood.call("QuickStore.find") { try VBMac.quickStoreFindBegin(query: query) })
+        return try asked.finish("QuickStore.find") { a in try BloodObject.held([object]) { n in try VBMac.quickStoreFindFinish(store: n[0], query: query, key: a) } }
+    }
+
+    public func findWithFiles(key: DeviceKeyProvider, query: String) throws -> [FoundLogin] {
+        let asked = Asked(key, try Blood.call("QuickStore.findWithFiles") { try VBMac.quickStoreFindWithFilesBegin(query: query) })
+        return try asked.finish("QuickStore.findWithFiles") { a in
+            try BloodObject.held([object]) { n in try VBMac.quickStoreFindWithFilesFinish(store: n[0], query: query, key: a) }
+        }
+    }
+
+    public func passkeys(key: DeviceKeyProvider, rpId: String, allow: [Data]) throws -> [Passkey] {
+        let asked = Asked(key, try Blood.call("QuickStore.passkeys") { try VBMac.quickStorePasskeysBegin(rpId: rpId) })
+        return try asked.finish("QuickStore.passkeys") { a in
+            try BloodObject.held([object]) { n in try VBMac.quickStorePasskeysFinish(store: n[0], rpId: rpId, allow: allow, key: a) }
+        }
+    }
+
+    public func upsert(key: DeviceKeyProvider, host: String, credential: Credential) throws {
+        try save(key, "QuickStore.upsert") { try VBMac.quickStoreUpsertBegin(store: $0, host: host, credential: credential) }
+    }
+
+    public func upsertEdit(key: DeviceKeyProvider, host: String, wasUsername: String, credential: Credential) throws {
+        try save(key, "QuickStore.upsertEdit") { try VBMac.quickStoreUpsertEditBegin(store: $0, host: host, wasUsername: wasUsername, credential: credential) }
+    }
+
+    /// The key is asked while nothing is lent: a person may take their time.
+    private func save(_ key: DeviceKeyProvider, _ name: StaticString, _ begin: (UInt64) throws -> UInt64) throws {
+        let save = BloodObject(try Blood.call(name) { try BloodObject.held([object]) { n in try begin(n[0]) } }, kind: "save")
+        defer { save.close() }
+        let asked = Asked(key, try Blood.call(name) { try BloodObject.held([save]) { n in try VBMac.quickSavePoints(save: n[0]) } })
+        _ = try asked.finish(name) { a in try BloodObject.held([save, object]) { n in try VBMac.quickSaveFinish(save: n[0], key: a) } }
+    }
+
+    public static func rebuild(key: DeviceKeyProvider, entries: [Entry], decoys: UInt32) throws -> QuickStore {
+        try rebuilt(key, "QuickStore.rebuild", []) { _ in try VBMac.quickStoreRebuildBegin(entries: entries, decoys: decoys) }
+    }
+
+    public static func rebuildWith(key: DeviceKeyProvider, memo: QuickKeyMemo, entries: [Entry], decoys: UInt32) throws -> QuickStore {
+        try rebuilt(key, "QuickStore.rebuildWith", [memo.object]) { n in try VBMac.quickStoreRebuildWithBegin(memo: n[0], entries: entries, decoys: decoys) }
+    }
+
+    public static func rebuildRanked(key: DeviceKeyProvider, memo: QuickKeyMemo, entries: [Entry], recent: [String], decoys: UInt32) throws -> QuickStore {
+        try rebuilt(key, "QuickStore.rebuildRanked", [memo.object]) { n in
+            try VBMac.quickStoreRebuildRankedBegin(memo: n[0], entries: entries, recent: recent, decoys: decoys)
+        }
+    }
+
+    private static func rebuilt(_ key: DeviceKeyProvider, _ name: StaticString, _ memo: [BloodObject], _ begin: ([UInt64]) throws -> UInt64) throws -> QuickStore {
+        let rebuild = BloodObject(try Blood.call(name) { try BloodObject.held(memo, begin) }, kind: "rebuild")
+        defer { rebuild.close() }
+        let asked = Asked(key, try Blood.call(name) { try BloodObject.held([rebuild]) { n in try VBMac.quickRebuildPoints(rebuild: n[0]) } })
+        return try QuickStore(number: asked.finish(name) { a in try BloodObject.held([rebuild] + memo) { n in try VBMac.quickRebuildFinish(rebuild: n[0], key: a) } })
+    }
+}
+
+// MARK: pairing: the identity's keys between the steps
+
+public func ownIdentity(identity: IdentityKeyProvider) throws -> Data {
+    let point = try identity.publicKey(), seed = try identity.pqSeed()
+    return try Blood.call("ownIdentity") { try VBMac.ownIdentity(publicKey: point, pqSeed: seed) }
+}
+
+public final class SessionInitiator: @unchecked Sendable {
+    let object: BloodObject
+    private let identity: IdentityKeyProvider
+
+    public init(purpose: SessionPurpose, identity: IdentityKeyProvider) throws {
+        let point = try identity.publicKey()
+        object = BloodObject(try Blood.call("SessionInitiator.init") { try VBMac.sessionInitiatorNew(purpose: purpose, publicKey: point) }, kind: "SessionInitiator")
+        self.identity = identity
+    }
+
+    public func qr() -> String {
+        Blood.must("SessionInitiator.qr") { try BloodObject.held([object]) { n in try VBMac.sessionInitiatorQr(initiator: n[0]) } }
+    }
+
+    public func finish(response: Data, allowedPeers: [Data]?) throws -> InitiatorResult {
+        let step = BloodObject(try Blood.call("SessionInitiator.finish") {
+            try BloodObject.held([object]) { n in try VBMac.sessionInitiatorFinishBegin(initiator: n[0], response: response, allowedPeers: allowedPeers) }
+        }, kind: "finishing")
+        defer { step.close() }
+        let seed = try identity.pqSeed()
+        let message = try Blood.call("SessionInitiator.finish") { try BloodObject.held([step]) { n in try VBMac.sessionInitiatorFinishSign(finishing: n[0], pqSeed: seed) } }
+        let signature = try identity.sign(message: message)
+        return made(try Blood.call("SessionInitiator.finish") { try BloodObject.held([step]) { n in try VBMac.sessionInitiatorFinishEnd(finishing: n[0], signature: signature) } })
+    }
+}
+
+extension SessionResponder {
+    public convenience init(qr: String, identity: IdentityKeyProvider, allowedPeers: [Data]?) throws {
+        let step = BloodObject(try Blood.call("SessionResponder.init") { try VBMac.sessionResponderNewBegin(qr: qr, allowedPeers: allowedPeers) }, kind: "answering")
+        defer { step.close() }
+        let point = try identity.publicKey(), seed = try identity.pqSeed()
+        let message = try Blood.call("SessionResponder.init") {
+            try BloodObject.held([step]) { n in try VBMac.sessionResponderNewSign(answering: n[0], publicKey: point, pqSeed: seed) }
+        }
+        let signature = try identity.sign(message: message)
+        try self.init(number: Blood.call("SessionResponder.init") { try BloodObject.held([step]) { n in try VBMac.sessionResponderNewEnd(answering: n[0], signature: signature) } })
+    }
 }

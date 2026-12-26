@@ -16,13 +16,17 @@ pub linear struct Unlocked {
     session: vault.UnlockedVault
     activity: Vec<Remembered>
     seen: Vec<Seen>
+    /// What the list reads of each vault: `VaultContents.list` is a number of it.
+    lists: mac.list.Lists
 }
 
-pub fn Unlocked.of(move session: vault.UnlockedVault) -> Unlocked { Unlocked { session: move session, activity: [], seen: [] } }
+pub fn Unlocked.of(move session: vault.UnlockedVault) -> Unlocked { Unlocked { session: move session, activity: [], seen: [], lists: mac.list.Lists.none() } }
 
 pub fn Unlocked.release(move u: Unlocked) {
     for r in mut u.activity { mac.wire.wipe_all(mut r.entries) }
-    let Unlocked { session, .. } = move u
+    let Unlocked { session, lists, .. } = move u
+    // Its indexes, which an app may not have let go of, are emptied with it.
+    lists.release()
     session.release()
 }
 

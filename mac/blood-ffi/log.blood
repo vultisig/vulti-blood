@@ -1,0 +1,321 @@
+// vulti-ffi's `VaultLog` and the messages of a sync (lib.rs), over blood/sync,
+// and what is said of the vault's devices (behind.rs), over blood/behind.
+//
+// The object is blood/sync's `VaultLog` as it is: ciphertext, hashes and
+// signatures. NOTHING here is secret, so nothing is wiped. The Rust has a lock
+// around it; here the app's class has one.
+//
+// A call that changes the log asks for the room of any answer first.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.log
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const OK: u8 = 0
+const MALFORMED: u8 = 1
+/// The longest refusal is under 100.
+const ANY: u64 = 128
+
+/// What vulti-ffi's `VultiError` is for an error of blood/sync, with error.rs's words.
+pub fn failed(e: sync.Error, mut out: [u8]) -> i32 {
+    match e {
+        .BadRetirement => mac.key.peer(0, "a record removal was not signed by an unlocked session of this vault", mut out),
+        .NoSuchRecord => mac.key.tag(4, mut out),
+        .Vault { e } => mac.opening.failed(e, mut out),
+    }
+}
+
+fn no_json(mut out: [u8]) -> i32 { mac.key.refused(MALFORMED, mac.key.BAD_JSON, mut out) }
+
+/// Bytes with their length.
+fn bytes(b: [u8], mut out: [u8]) -> i32 {
+    if out.len() < 4 + b.len() || b.len() > 2147483000 { return TOO_SMALL }
+    std.bytes.store_u32_le_slice(mut out, 0, b.len().to_u32())
+    let _ = std.slice.copy_bytes(mut out[4..], b)
+    4 + b.len().to_i32()
+}
+
+/// u8 0 and bytes with their length.
+fn good(b: [u8], mut out: [u8]) -> i32 {
+    if out.len() < 5 + b.len() || b.len() > 2147483000 { return TOO_SMALL }
+    out[0] = OK
+    std.bytes.store_u32_le_slice(mut out, 1, b.len().to_u32())
+    let _ = std.slice.copy_bytes(mut out[5..], b)
+    5 + b.len().to_i32()
+}
+
+/// A new object of the log.
+fn hold(move log: sync.VaultLog, mut out: [u8]) -> i32 {
+    mac.held.hold<sync.VaultLog>(move log, |move l| { let _ = move l }, mut out)
+}
+
+// ---------------------------------------------------------------- the log
+
+@export("vb_mac_vault_log_new")
+pub fn vb_mac_vault_log_new(mut out: [u8]) -> i32 {
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    hold(move sync.VaultLog {}, mut out)
+}
+
+@export("vb_mac_vault_log_from_bytes")
+pub fn vb_mac_vault_log_from_bytes(blob: [u8], mut out: [u8]) -> i32 {
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    let log = sync.VaultLog.parse(blob)
+    match move log { .Some(l) => hold(move l, mut out), .None => no_json(mut out) }
+}
+
+/// What `body` writes of a log, as u8 0 and bytes.
+fn told(h: u64, mut out: [u8], body: |sync.VaultLog, mut std.bytes.Bytes|) -> i32 {
+    let b = std.bytes.Bytes.new()
+    if std.hot.try_with_box<sync.VaultLog, bool>(h, |l| { body(l, mut b); true }).is_none() { return mac.held.CLOSED }
+    good(b.view_of(), mut out)
+}
+
+@export("vb_mac_vault_log_to_bytes")
+pub fn vb_mac_vault_log_to_bytes(h: u64, mut out: [u8]) -> i32 { told(h, mut out, |l, mut b| l.write_json(mut b)) }
+
+fn number(there: Option<u64>, mut out: [u8]) -> i32 {
+    let .Some(n) = there else { return mac.held.CLOSED }
+    if out.len() < 8 { return TOO_SMALL }
+    std.bytes.store_u64_le_slice(mut out, 0, n)
+    8
+}
+
+@export("vb_mac_vault_log_count")
+pub fn vb_mac_vault_log_count(h: u64, mut out: [u8]) -> i32 { number(std.hot.try_with_box<sync.VaultLog, u64>(h, |l| l.len()), mut out) }
+
+@export("vb_mac_vault_log_version")
+pub fn vb_mac_vault_log_version(h: u64, mut out: [u8]) -> i32 { number(std.hot.try_with_box<sync.VaultLog, u64>(h, |l| l.version()), mut out) }
+
+/// Always u8 1: the Rust does not say whether the record was retired already.
+@export("vb_mac_vault_log_add")
+pub fn vb_mac_vault_log_add(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
+    if out.len() < 1 { return TOO_SMALL }
+    if std.hot.try_with_box_mut<sync.VaultLog, bool>(h, |mut l| { let _ = l.add(sealed); true }).is_none() { return mac.held.CLOSED }
+    mac.key.tag(1, mut out)
+}
+
+@export("vb_mac_vault_log_summary")
+pub fn vb_mac_vault_log_summary(h: u64, mut out: [u8]) -> i32 { told(h, mut out, |l, mut b| l.summary().write_json(mut b)) }
+
+@export("vb_mac_vault_log_delta_for")
+pub fn vb_mac_vault_log_delta_for(h: u64, their_summary: [u8], mut out: [u8]) -> i32 {
+    let s = sync.Summary.parse(their_summary)
+    let .Some(theirs) = move s else { return no_json_of(h, mut out) }
+    told(h, mut out, |l, mut b| l.delta_for(theirs).write_json(mut b))
+}
+
+/// A refusal, or `CLOSED` when `h` is no log.
+fn no_json_of(h: u64, mut out: [u8]) -> i32 {
+    if std.hot.try_with_box<sync.VaultLog, bool>(h, |_| true).is_none() { mac.held.CLOSED } else { no_json(mut out) }
+}
+
+/// u8 0 and the parts of `d`, each as JSON.
+fn put_parts(move d: sync.Delta, max: u64, mut out: [u8]) -> i32 {
+    let parts = sync.Delta.split(move d, max)
+    let b = std.bytes.Bytes.new()
+    b.push_byte(OK)
+    b.push_u32_le(parts.len().to_u32())
+    for p in parts {
+        let at = b.len()
+        b.push_u32_le(0)
+        p.write_json(mut b)
+        b.put_u32_le(at, (b.len() - at - 4).to_u32())
+    }
+    mac.wire.put(b, mut out)
+}
+
+@export("vb_mac_vault_log_delta_parts_for")
+pub fn vb_mac_vault_log_delta_parts_for(h: u64, their_summary: [u8], max_bytes: u64, mut out: [u8]) -> i32 {
+    let s = sync.Summary.parse(their_summary)
+    let .Some(theirs) = move s else { return no_json_of(h, mut out) }
+    let there = std.hot.try_with_box<sync.VaultLog, sync.Delta>(h, |l| l.delta_for(theirs))
+    let .Some(d) = move there else { return mac.held.CLOSED }
+    put_parts(move d, max_bytes, mut out)
+}
+
+@export("vb_mac_vault_log_delta_parts_for_sketch")
+pub fn vb_mac_vault_log_delta_parts_for_sketch(h: u64, sketch: [u8], max_bytes: u64, mut out: [u8]) -> i32 {
+    match move try sync.Sketch.unpack(sketch) {
+        .Err(e) => if std.hot.try_with_box<sync.VaultLog, bool>(h, |_| true).is_none() { mac.held.CLOSED } else { failed(e, mut out) },
+        .Ok(theirs) => {
+            let there = std.hot.try_with_box<sync.VaultLog, sync.Delta>(h, |l| l.delta_for_sketch(theirs))
+            let .Some(d) = move there else { return mac.held.CLOSED }
+            put_parts(move d, max_bytes, mut out)
+        },
+    }
+}
+
+/// The most a sketch of `n` items takes: 13 bits each, and as many bits more
+/// as the gaps have quotients, which add up to less than `n`.
+fn sketch_room(n: u64) -> u64 { 64 + 14 * n / 8 }
+
+/// A new sketch, with a new random salt (16 bytes drawn).
+@export("vb_mac_vault_log_sketch")
+pub fn vb_mac_vault_log_sketch(h: u64, mut out: [u8]) -> i32 {
+    let .Some(n) = std.hot.try_with_box<sync.VaultLog, u64>(h, |l| l.version()) else { return mac.held.CLOSED }
+    if out.len() < sketch_room(n) { return TOO_SMALL }
+    let salt: [u8; 16] = [0; 16]
+    let drawn = provide { key_shares.System } { try { key_shares.fill_bytes(mut salt)?; true } catch { _ => false } }
+    if !drawn { return NONE }
+    let there = std.hot.try_with_box<sync.VaultLog, Vec<u8>>(h, |l| l.sketch(salt).pack())
+    let .Some(s) = move there else { return mac.held.CLOSED }
+    bytes(s, mut out)
+}
+
+@export("vb_mac_vault_log_fingerprint")
+pub fn vb_mac_vault_log_fingerprint(h: u64, mut out: [u8]) -> i32 {
+    match std.hot.try_with_box<sync.VaultLog, [u8; 32]>(h, |l| l.fingerprint()) { .Some(f) => bytes(f, mut out), .None => mac.held.CLOSED }
+}
+
+/// u8 0 and the two counts.
+@export("vb_mac_vault_log_apply")
+pub fn vb_mac_vault_log_apply(h: u64, vault: u64, delta: [u8], mut out: [u8]) -> i32 {
+    if out.len() < ANY { return TOO_SMALL }
+    let read = sync.Delta.parse(delta)
+    let bad = read.is_none()
+    let d = move read ?? sync.Delta {}
+    // A delta that does not read has nothing: the log stays as it is.
+    let there = std.hot.try_with_box<vault.VaultPublic, Option<Result<sync.Applied, sync.Error>>>(vault, |v| {
+        std.hot.try_with_box_mut<sync.VaultLog, Result<sync.Applied, sync.Error>>(h, |mut l| if bad { .Ok(sync.Applied {}) } else { try l.apply(v, d) })
+    })
+    match there {
+        .None => mac.held.CLOSED,
+        .Some(.None) => mac.held.CLOSED,
+        .Some(.Some(r)) => {
+            if bad { return no_json(mut out) }
+            match r {
+                .Err(e) => failed(e, mut out),
+                .Ok(a) => {
+                    out[0] = OK
+                    std.bytes.store_u32_le_slice(mut out, 1, a.records_added.to_u32())
+                    std.bytes.store_u32_le_slice(mut out, 5, a.records_retired.to_u32())
+                    9
+                },
+            }
+        },
+    }
+}
+
+// ------------------------------------------------------------ the messages
+
+/// lib.rs `pack_summary`: what cannot be packed comes back as it is.
+@export("vb_mac_pack_summary")
+pub fn vb_mac_pack_summary(summary: [u8], mut out: [u8]) -> i32 {
+    let s = sync.Summary.parse(summary)
+    if move s is .Some(x) { if x.pack() is .Some(p) { return bytes(p, mut out) } }
+    bytes(summary, mut out)
+}
+
+@export("vb_mac_pack_delta")
+pub fn vb_mac_pack_delta(delta: [u8], mut out: [u8]) -> i32 {
+    let d = sync.Delta.parse(delta)
+    if move d is .Some(x) { if x.pack() is .Some(p) { return bytes(p, mut out) } }
+    bytes(delta, mut out)
+}
+
+@export("vb_mac_sketch_fingerprint")
+pub fn vb_mac_sketch_fingerprint(sketch: [u8], mut out: [u8]) -> i32 {
+    match move try sync.Sketch.unpack(sketch) { .Ok(s) => good(s.fingerprint(), mut out), .Err(e) => failed(e, mut out) }
+}
+
+/// lib.rs `unpack_sync`.
+@export("vb_mac_unpack_sync")
+pub fn vb_mac_unpack_sync(data: [u8], mut out: [u8]) -> i32 {
+    let first: u8 = if data.len() == 0 { 0 } else { data[0] }
+    let b = std.bytes.Bytes.new()
+    if first == sync.PACKED_SUMMARY {
+        match move try sync.Summary.unpack(data) { .Ok(s) => s.write_json(mut b), .Err(e) => return failed(e, mut out) }
+    } else if first == sync.PACKED_DELTA {
+        match move try sync.Delta.unpack(data) { .Ok(d) => d.write_json(mut b), .Err(e) => return failed(e, mut out) }
+    } else {
+        return good(data, mut out)
+    }
+    good(b.view_of(), mut out)
+}
+
+/// lib.rs `delta_changes`: the records and retirements in a delta. A packed
+/// one is not written as JSON to be read again: it counts the same. A packed
+/// summary's `retired` is a list, which no delta has: 0.
+@export("vb_mac_delta_changes")
+pub fn vb_mac_delta_changes(delta: [u8], mut out: [u8]) -> i32 {
+    if out.len() < 4 { return TOO_SMALL }
+    let first: u8 = if delta.len() == 0 { 0 } else { delta[0] }
+    let read: Option<sync.Delta> = if first == sync.PACKED_DELTA { try { .Some(sync.Delta.unpack(delta)?) } catch { _ => .None } } else { sync.Delta.parse(delta) }
+    let n: u64 = 0
+    if move read is .Some(d) { n = d.records.len() + d.retired.len() }
+    std.bytes.store_u32_le_slice(mut out, 0, n.to_u32())
+    4
+}
+
+// ------------------------------------------------------------- the devices
+
+pub fn put_behind(mut b: std.bytes.Bytes, all: [behind.DeviceBehind]) {
+    b.push_u32_le(all.len().to_u32())
+    for d in all {
+        b.push_byte(d.id)
+        mac.wire.put_text(mut b, d.name)
+        b.push_u64_le(d.last_seen)
+        b.push_u32_le(d.missing)
+        b.push_u64_le(d.oldest_missing)
+        mac.wire.put_flag(mut b, d.unknown)
+    }
+}
+
+fn behind_of(frame: [u8]) -> Option<Vec<behind.DeviceBehind>> {
+    let i = mac.wire.In.new(frame)
+    let n = i.count(26)?
+    let all: Vec<behind.DeviceBehind> = Vec.with_capacity(n)
+    for _ in 0..n {
+        all.push(behind.DeviceBehind { id: i.byte()?, name: i.text()?, last_seen: i.u64()?, missing: i.u32()?, oldest_missing: i.u64()?, unknown: i.flag()? })
+    }
+    if i.done() { .Some(all) } else { .None }
+}
+
+/// behind.rs `unseen_devices`.
+@export("vb_mac_unseen_devices")
+pub fn vb_mac_unseen_devices(behind: [u8], me: u64, roster: [u8], now: u64, mut out: [u8]) -> i32 {
+    if me > 255 { return NONE }
+    let read = behind_of(behind)
+    let .Some(all) = move read else { return NONE }
+    let b = std.bytes.Bytes.new()
+    put_behind(mut b, unseen(move all, me.to_u8(), roster, now))
+    mac.wire.put(b, mut out)
+}
+
+/// (The export's parameter has the port's name.)
+fn unseen(move all: Vec<behind.DeviceBehind>, me: u8, roster: [u8], now: u64) -> Vec<behind.DeviceBehind> { behind.unseen_devices(move all, me, roster, now) }
+
+/// The most characters of a name that a device's record keeps.
+const NAME: u64 = 64
+
+/// lib.rs `device_entry`.
+@export("vb_mac_device_entry")
+pub fn vb_mac_device_entry(seen: [u8], mut out: [u8]) -> i32 {
+    let i = mac.wire.In.new(seen)
+    let .Some(id) = i.byte() else { return NONE }
+    let .Some(name) = i.text() else { return NONE }
+    let .Some(synced_at) = i.u64() else { return NONE }
+    let .Some(watermark) = i.u64() else { return NONE }
+    if !i.done() { return NONE }
+    let e = vault.entry.Entry {
+        id: "vulti-device-$id", username: first_chars(name, NAME), notes: if watermark == 0 { "" } else { "{\"w\":$watermark}" }
+        created_at: synced_at, updated_at: synced_at
+    }
+    let b = std.bytes.Bytes.new()
+    mac.wire.put_entry(mut b, e)
+    mac.wire.put(b, mut out)
+}
+
+/// `chars().take(n)`.
+fn first_chars(s: str, n: u64) -> str {
+    let b: [u8] = s
+    let seen: u64 = 0
+    for i in 0..b.len() {
+        if b[i] & 192 == 128 { continue }
+        if seen == n { return s[0..i].clone() }
+        seen = seen + 1
+    }
+    s.clone()
+}

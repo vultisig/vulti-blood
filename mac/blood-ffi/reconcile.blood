@@ -1,0 +1,671 @@
+// What an open vault does with its log: vulti-ffi's `UnlockedVault.seal_entry`,
+// `reconcile`, `resolve` and `mirror` (lib.rs), over blood/sync, blood/behind,
+// blood/actlog, sharing.blood and list.blood. The app's own records in the vault
+// (ids `vulti-..`) are read here, as vulti-ffi reads them, and are no entries.
+//
+// Room. `reconcile` changes the log, so it must not find out at its end that
+// the caller's buffer is too small. It asks for `room_for` first: the most its
+// answer can take, from the entries that the log's records hold. For that every
+// record that was not opened yet is opened, which the reconcile would do next: the
+// session keeps it, as the Rust's does, and nothing else is changed or drawn.
+//
+// Three objects are lent at once, always in the order session, vault, log. A
+// trap then loses the session (its keys and the entries it has read are not
+// wiped) and the log; the vault too.
+//
+// SECRET: entries and saves. Texts of up to 23 bytes lie in the entry itself, so
+// none is moved without wiping where it was, and the stack is overwritten at the end.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.reconcile
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const OK: u8 = 0
+/// The longest refusal is under 100.
+const ANY: u64 = 128
+
+const DECOY_ENTRY_ID: str = "vulti-decoy"
+const DEVICE_ENTRY_PREFIX: str = "vulti-device-"
+const RECENT_ENTRY_PREFIX: str = "vulti-recent-"
+const USES_ENTRY_PREFIX: str = "vulti-uses-"
+/// How many entries the merged Recent lists at most.
+const RECENT_KEPT: u64 = 20
+/// At most this many entries made in the same second count as added on their
+/// own, a use for Recent; more is an import.
+const ADDED_ALONE_MAX: u64 = 5
+
+/// `id.strip_prefix(prefix)?.parse::<u8>().ok()`.
+fn number_after(id: str, prefix: str) -> Option<u8> {
+    if !id.starts_with(prefix) { return .None }
+    behind.parse_u8(std.bytes.of_str(id)[prefix.len()..])
+}
+
+fn device_of(id: str) -> Option<u8> { number_after(id, DEVICE_ENTRY_PREFIX) }
+
+/// `Vault.to_bytes()`: what a session's memories are kept by. None: no vault.
+fn key_of(vault: u64) -> Option<Vec<u8>> {
+    let text = std.bytes.Bytes.new()
+    if std.hot.try_with_box<vault.VaultPublic, bool>(vault, |v| { v.write_json(mut text); true }).is_none() { return .None }
+    .Some(text.view_of().to_vec())
+}
+
+// ----------------------------------------------------------------- sealing
+
+/// `seal_entry`: an authenticated version. A device's sync record goes past the
+/// one the last reconcile read.
+@export("vb_mac_unlocked_vault_seal_entry")
+pub fn vb_mac_unlocked_vault_seal_entry(h: u64, vault: u64, entry: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { seal_entry_(h, vault, entry, mut out) }
+}
+
+@inline(never)
+fn seal_entry_(h: u64, vault: u64, entry: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    let r = mac.wire.In.new(entry)
+    let .Some(e) = r.entry() else { return NONE }
+    defer e.wipe()
+    if !r.done() { return NONE }
+    let of_device = device_of(e.id).is_some() && !e.deleted
+    let key: Vec<u8> = []
+    if of_device {
+        let k = key_of(vault)
+        let .Some(x) = move k else { return mac.held.CLOSED }
+        key = x
+    }
+    let small = false
+    let sealed: Result<Vec<u8>, vault.Error> = .Err(.Malformed)
+    let there = std.hot.try_with_box<mac.session.Unlocked, bool>(h, |u| {
+        std.hot.try_with_box<vault.VaultPublic, bool>(vault, |v| {
+            if of_device { if u.held(key, e.id) is .Some(at) { over(mut e, at) } }
+            let s = u.session.stamped(e)
+            defer s.wipe()
+            if out.len() < mac.opening.most(s) { small = true } else { sealed = try u.session.seal_exact(v, s) }
+            true
+        }).is_some()
+    })
+    if !(there ?? false) { return mac.held.CLOSED }
+    if small { return TOO_SMALL }
+    match sealed { .Ok(s) => mac.opening.good(s, mut out), .Err(x) => mac.opening.failed(x, mut out) }
+}
+
+/// The date the last reconcile of the vault read of sync record `id`.
+fn mac.session.Unlocked.held(u: mac.session.Unlocked, vault: [u8], id: str) -> Option<u64> {
+    for s in u.seen { if s.vault == vault { return s.at.get_cloned(id) } }
+    .None
+}
+
+/// behind.rs `written_over`, of an entry.
+fn over(mut e: vault.entry.Entry, held: u64) {
+    let w = behind.written_over(e.updated_at, e.notes, held)
+    e.updated_at = w.updated_at
+    e.notes = w.notes.clone()
+}
+
+// ----------------------------------------------------------------- resolve
+
+/// `resolve`: u8 0.
+@export("vb_mac_unlocked_vault_resolve")
+pub fn vb_mac_unlocked_vault_resolve(h: u64, vault: u64, log: u64, record: [u8], resolution: [u8], now: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { mac.entries.List, key_shares.System } { resolve_(h, vault, log, record, resolution, now, mut out) }
+}
+
+@inline(never)
+fn resolve_(h: u64, vault: u64, log: u64, record: [u8], resolution: [u8], now: u64, mut out: [u8]) -> i32 needs { vault.sites.Psl, key_shares.Vc } {
+    let .Some(which) = mac.sharing.text_in(record) else { return NONE }
+    let i = mac.wire.In.new(resolution)
+    let how: sync.Resolution = match i.byte() {
+        .Some(0) => { let .Some(t) = i.text() else { return NONE }; .Update { entry_id: t } },
+        .Some(1) => .AddAsNew,
+        .Some(2) => .Reject,
+        _ => return NONE,
+    }
+    if !i.done() { return NONE }
+    if out.len() < ANY { return TOO_SMALL }
+    let done: Result<(), sync.Error> = .Ok(())
+    let there = std.hot.try_with_box_mut<mac.session.Unlocked, bool>(h, |mut u| {
+        std.hot.try_with_box<vault.VaultPublic, bool>(vault, |v| {
+            std.hot.try_with_box_mut<sync.VaultLog, bool>(log, |mut l| {
+                done = try sync.resolve(mut u.session, v, mut l, which, how, now)
+                true
+            }) ?? false
+        }) ?? false
+    })
+    if !(there ?? false) { return mac.held.CLOSED }
+    match done { .Ok(_) => mac.key.tag(OK, mut out), .Err(e) => mac.log.failed(e, mut out) }
+}
+
+// ------------------------------------------------------- how long an answer is
+
+/// What the entry of one record can add to the answer, matches aside: itself or
+/// a save, its places in Recent and in what the decoy shows; and of a record of
+/// the app's own what is read of its notes. A member of the sharing record takes
+/// 13 bytes there at least and some 300 in the answer, read and written again.
+fn room_of(e: vault.entry.Entry) -> u64 {
+    let n = mac.wire.room_of(e) + 256 + 3 * e.id.len()
+    if e.id.starts_with("vulti-") { n + 2 * e.username.len() + 32 * e.notes.len() } else { n }
+}
+
+/// The username of the login a save is for.
+fn user_of(e: vault.entry.Entry) -> view str from { e } { if e.edit_of is .Some(t) { t } else { e.username } }
+
+struct Counted {
+    room: u64 = 8192
+    /// How long the ids of all entries of a username are, each with its length. A save waits with
+    /// the ids of the entries of its login.
+    ids: std.Map<str, u64> = std.Map.new()
+    /// The usernames the saves are for.
+    saves: Vec<str> = []
+}
+
+fn Counted.add(mut c: Counted, e: vault.entry.Entry, authenticated: bool) {
+    c.room = c.room + room_of(e)
+    c.ids.update_or_insert_str(e.username, || 0u64, |mut n| { n = n + 68 + e.id.len() })
+    if !authenticated {
+        let user = user_of(e)
+        // It can become an entry itself.
+        c.ids.update_or_insert_str(user, || 0u64, |mut n| { n = n + 68 })
+        c.saves.push(user.to_owned())
+    }
+}
+
+/// The most the answer of a reconcile of `log` takes. Opens what was not opened yet.
+fn room_for(mut u: vault.UnlockedVault, log: sync.VaultLog) -> u64 {
+    let c = Counted {}
+    log.records.for_each { id, blob =>
+        if u.known(id) is .Some(i) {
+            c.add(u.known_entry(i), u.known_authenticated(i))
+        } else if sync.unhex(blob) is .Some(sealed) {
+            let opened = try u.open_record_cached(sealed)
+            if move opened is .Ok(x) {
+                let (entry, authenticated) = move x
+                c.add(entry, authenticated)
+                entry.wipe()
+            }
+        }
+    }
+    for user in c.saves { c.room = c.room + (c.ids.get_cloned_str(user) ?? 0) }
+    c.room
+}
+
+// --------------------------------------------------------------- reconcile
+
+/// `reconcile`: u8 0 and the `VaultContents`. SECRET.
+@export("vb_mac_unlocked_vault_reconcile")
+pub fn vb_mac_unlocked_vault_reconcile(h: u64, vault: u64, log: u64, now: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { mac.sharing.Shared, mac.entries.List, key_shares.System } { reconcile_(h, vault, log, now, mut out) }
+}
+
+@inline(never)
+fn reconcile_(h: u64, vault: u64, log: u64, now: u64, mut out: [u8]) -> i32 needs { sync.Merging, vault.sites.Psl, key_shares.Vc } {
+    let k = key_of(vault)
+    let .Some(key) = move k else { return mac.held.CLOSED }
+    let asks = std.hot.try_with_box_mut<mac.session.Unlocked, Option<u64>>(h, |mut u| std.hot.try_with_box<sync.VaultLog, u64>(log, |l| room_for(mut u.session, l)))
+    let .Some(.Some(room)) = asks else { return mac.held.CLOSED }
+    if out.len() < room { return TOO_SMALL }
+    let got: Result<sync.Reconciled, sync.Error> = .Err(.NoSuchRecord)
+    let there = std.hot.try_with_box_mut<mac.session.Unlocked, bool>(h, |mut u| {
+        std.hot.try_with_box<vault.VaultPublic, bool>(vault, |v| {
+            std.hot.try_with_box_mut<sync.VaultLog, bool>(log, |mut l| {
+                got = try sync.reconcile_merging(mut u.session, v, mut l, now)
+                // What the session remembers of it, for the calls about activity and for `seal_entry`.
+                if got is .Ok(r) {
+                    let _ = mac.activity.remember(mut u, v, r.entries)
+                    u.saw(key, r.entries)
+                }
+                true
+            }) ?? false
+        }) ?? false
+    })
+    if !(there ?? false) { return mac.held.CLOSED }
+    match move got {
+        .Err(e) => mac.log.failed(e, mut out),
+        .Ok(x) => {
+            let r = move x
+            defer r.wipe()
+            contents(h, key, mut r, now, mut out)
+        },
+    }
+}
+
+/// The dates of the devices' sync records.
+fn mac.session.Unlocked.saw(mut u: mac.session.Unlocked, vault: [u8], entries: [vault.entry.Entry]) {
+    let at: std.BTreeMap<str, u64> = std.BTreeMap.new()
+    for e in entries { if device_of(e.id).is_some() { at.insert(e.id.clone(), e.updated_at) } }
+    for i in 0..u.seen.len() {
+        if u.seen[i].vault == vault {
+            u.seen[i].at = move at
+            return
+        }
+    }
+    u.seen.push(mac.session.Seen { vault: vault.to_vec(), at: move at })
+}
+
+/// What an entry of the vault is.
+@derive(Copy, Eq) enum Kind { Entry, Decoy, Device { id: u8 }, Recent, Uses { id: u8 }, Activity, Shared, Status }
+
+/// The decoy's and the sharing record are the first of their id; any other is an entry.
+fn kinds_of(entries: [vault.entry.Entry]) -> Vec<Kind> {
+    let (decoy, shared) = (false, false)
+    let out: Vec<Kind> = Vec.with_capacity(entries.len())
+    for e in entries {
+        let k: Kind = .Entry
+        if e.id.starts_with("vulti-") {
+            if !decoy && e.id == DECOY_ENTRY_ID {
+                decoy = true
+                k = .Decoy
+            } else if !shared && e.id == mac.sharing.SHARED_ENTRY_ID {
+                shared = true
+                k = .Shared
+            } else if device_of(e.id) is .Some(id) {
+                k = .Device { id }
+            } else if number_after(e.id, RECENT_ENTRY_PREFIX).is_some() {
+                k = .Recent
+            } else if number_after(e.id, USES_ENTRY_PREFIX) is .Some(id) {
+                k = .Uses { id }
+            } else if actlog.activity.is_record(e.id) {
+                k = .Activity
+            } else if mac.sharing.status_device(e.id).is_some() {
+                k = .Status
+            }
+        }
+        out.push(k)
+    }
+    out
+}
+
+/// The end of `UnlockedVault::reconcile`: the app's records read and taken out,
+/// and all of it written.
+@inline(never)
+fn contents(h: u64, key: [u8], mut r: sync.Reconciled, now: u64, mut out: [u8]) -> i32 {
+    let kinds = kinds_of(r.entries)
+    // All that follows the entries and the saves, none of it secret but names and sites.
+    let rest = std.bytes.Bytes.new()
+    rest.push_u32_le(r.accepted.to_u32())
+    rest.push_u32_le(r.dropped.to_u32())
+    put_decoy(mut rest, r.entries, kinds)
+
+    let records: Vec<behind.SeenRecord> = []
+    let used: std.Map<str, u64> = std.Map.new()
+    let usage = std.bytes.Bytes.new()
+    let usages: u32 = 0
+    let statuses: Vec<mac.sharing.Status> = []
+    for i in 0..kinds.len() {
+        let e = r.entries[i]
+        match kinds[i] {
+            .Device { id } => records.push(behind.SeenRecord { id, name: e.username.clone(), updated_at: e.updated_at, notes: e.notes.clone() }),
+            .Recent => for u in uses_in(e.notes) { raise(mut used, u.0, u.1) },
+            .Uses { id } => {
+                usages = usages + 1
+                usage.push_byte(id)
+                mac.wire.put_text(mut usage, e.notes)
+            },
+            .Status => {
+                let s = mac.sharing.status_of(e)
+                if move s is .Some(x) { statuses.push(x) }
+            },
+            _ => {},
+        }
+    }
+    statuses.sort_by { a, b => a.device.cmp(b.device) }
+    let shared: Option<mac.sharing.State> = .None
+    for i in 0..kinds.len() { if kinds[i] == .Shared { shared = mac.sharing.state_of(r.entries[i], statuses) } }
+    let events = actlog.activity.events_of(r.entries)
+
+    let n = keep_entries(mut r.entries, kinds)
+    let entries = r.entries.view_of()[0..n]
+    // What each device has (SPEC.md 6.36): the vault's changes newer than its watermark, a
+    // deletion being one. Bookkeeping records are not changes.
+    let changes: Vec<u64> = Vec.with_capacity(n + r.deleted.len())
+    for e in entries { if !e.id.starts_with("vulti-") { changes.push(e.updated_at) } }
+    r.deleted.for_each { id, at => if !id.starts_with("vulti-") { changes.push(at) } }
+    let watermark: u64 = 0
+    for t in changes { watermark = std.num.max(watermark, t) }
+    let seen = behind.read_records(records, watermark, now)
+    rest.push_u32_le(seen.len().to_u32())
+    for s in seen {
+        rest.push_byte(s.device.id)
+        mac.wire.put_text(mut rest, s.device.name)
+        rest.push_u64_le(s.device.synced_at)
+        rest.push_u64_le(s.device.watermark)
+    }
+    rest.push_u64_le(watermark)
+    mac.log.put_behind(mut rest, behind.of_devices(seen, changes))
+    put_recent(mut rest, entries, mut used)
+    rest.push_u32_le(usages)
+    rest.push_bytes(usage)
+    mac.wire.put_flag(mut rest, shared.is_some())
+    if shared is .Some(s) { mac.sharing.put_state(mut rest, s) }
+    rest.push_u32_le(statuses.len().to_u32())
+    for s in statuses { mac.sharing.put_status(mut rest, s) }
+    rest.push_u32_le(events.len().to_u32())
+    for e in events { put_event(mut rest, e) }
+    mac.wire.put_texts(mut rest, r.blobs)
+    mac.wire.put_texts(mut rest, r.gone_blobs)
+    rest.push_u64_le(list_number(h, key, entries))
+
+    let room = 16 + rest.len()
+    for e in entries { room = room + mac.wire.room_of(e) }
+    for p in r.pending { room = room + room_of_save(p) }
+    // At its full size, so that it leaves no copy by growing.
+    let b = std.bytes.Bytes.with_capacity(room)
+    defer b.zeroize()
+    b.push_byte(OK)
+    b.push_u32_le(n.to_u32())
+    for e in entries { mac.wire.put_entry(mut b, e) }
+    b.push_u32_le(r.pending.len().to_u32())
+    for p in r.pending { put_save(mut b, p) }
+    b.push_bytes(rest)
+    // Past `room_for` only with what no session writes (reports/mac/step6/log.md).
+    mac.wire.put(b, mut out)
+}
+
+/// The entries that are entries first, in their order; what else there was is
+/// wiped. How many.
+fn keep_entries(mut all: Vec<vault.entry.Entry>, kinds: [Kind]) -> u64 {
+    let to: u64 = 0
+    for i in 0..kinds.len() {
+        if kinds[i] != .Entry {
+            all[i].wipe()
+            continue
+        }
+        // An empty one takes its place, over all of it.
+        if to != i { all[to] = std.mem.replace(mut all[i], vault.entry.Entry {}) }
+        to = to + 1
+    }
+    to
+}
+
+/// `Lists::hold`: the number of what the list reads of these entries (list.blood).
+fn list_number(h: u64, key: [u8], entries: [vault.entry.Entry]) -> u64 {
+    let rows = mac.list.Rows.of(entries)
+    let n = std.hot.try_with_box_mut<mac.session.Unlocked, u64>(h, |mut u| u.lists.hold(key, mut rows))
+    if n.is_none() { rows.wipe() }
+    n ?? 0
+}
+
+// --------------------------------------------------------- the app's records
+
+const DECOY_NOTE: [str; 3] = ["vault", "ids", "retired"]
+
+/// `DecoyNote`.
+struct DecoyNote { vault: Vec<u8>, ids: Vec<str>, retired: bool }
+
+fn DecoyNote.read(notes: str) -> Option<DecoyNote> {
+    let doc = key_shares.sjson.Doc.parse(notes, key_shares.sjson.Limits {})?
+    let m = doc.root().fields(DECOY_NOTE)?
+    .Some(DecoyNote { vault: mac.sharing.hex_of(m[0]?)?, ids: mac.sharing.texts_of(m[1]?)?, retired: match m[2] { .Some(v) => v.as_bool()?, .None => true } })
+}
+
+/// Whether it is among the entries when the decoy's note is read.
+fn left(k: Kind) -> bool { k == .Entry || k == .Shared || k == .Status }
+
+/// `VaultContents.decoy`.
+fn put_decoy(mut b: std.bytes.Bytes, entries: [vault.entry.Entry], kinds: [Kind]) {
+    let at: Option<u64> = .None
+    for i in 0..kinds.len() { if kinds[i] == .Decoy { at = .Some(i) } }
+    let .Some(i) = at else { b.push_byte(0); return }
+    let read = DecoyNote.read(entries[i].notes)
+    let .Some(note) = move read else { b.push_byte(0); return }
+    // (The sharing records are entries still, here.)
+    let live: std.Map<str, bool> = std.Map.with_capacity(entries.len())
+    for j in 0..kinds.len() { if left(kinds[j]) { live.insert(entries[j].id.clone(), true) } }
+    note.ids.retain { id => live.contains_str(id) }
+    let shown = note.ids.clone()
+    if note.retired {
+        // "Use retired logins as decoy": every retired login shows too.
+        let named: std.Map<str, bool> = std.Map.new()
+        for id in note.ids { named.insert(id.clone(), true) }
+        for j in 0..kinds.len() {
+            let e = entries[j]
+            if left(kinds[j]) && e.retired_at != 0 && !e.deleted && e.file.is_none() && !named.contains_str(e.id) { shown.push(e.id.clone()) }
+        }
+    }
+    b.push_byte(1)
+    b.push_u32_le(note.vault.len().to_u32())
+    b.push_bytes(note.vault)
+    mac.wire.put_texts(mut b, note.ids)
+    b.push_u64_le(entries[i].created_at)
+    b.push_u64_le(entries[i].updated_at)
+    mac.wire.put_flag(mut b, note.retired)
+    mac.wire.put_texts(mut b, shown)
+}
+
+/// `Vec<(String, u64)>`, or nothing.
+fn uses_in(notes: str) -> Vec<(str, u64)> { read_uses(notes) ?? [] }
+
+fn read_uses(notes: str) -> Option<Vec<(str, u64)>> {
+    let doc = key_shares.sjson.Doc.parse(notes, key_shares.sjson.Limits {})?
+    let root = doc.root()
+    if !root.is_array() { return .None }
+    let out: Vec<(str, u64)> = Vec.with_capacity(root.len())
+    let it = root.elems()
+    while it.next(root) is .Some(p) {
+        if !p.is_array() || p.len() != 2 { return .None }
+        out.push((p.at(0)?.own()?, p.at(1)?.as_u64()?))
+    }
+    .Some(out)
+}
+
+/// The later of what it has for `id` and `at`.
+fn raise(mut used: std.Map<str, u64>, id: str, at: u64) {
+    let _ = used.update_or_insert_str(id, || at, |mut t| { t = std.num.max(t, at) })
+}
+
+/// `recent` and `last_used`: each live entry's last use or change, newest first.
+fn put_recent(mut b: std.bytes.Bytes, entries: [vault.entry.Entry], mut used: std.Map<str, u64>) {
+    let live: std.Map<str, bool> = std.Map.with_capacity(entries.len())
+    for e in entries { if !e.deleted && e.retired_at == 0 { live.insert(e.id.clone(), true) } }
+    // A change is a use too (docs/APP-UI.md "Recent"), wherever it was made: an edit at the time
+    // it was made, and an entry added on its own. Entries added together, as an import adds
+    // them, share their creation second: those count only once edited.
+    let born: std.Map<u64, u64> = std.Map.new()
+    for e in entries { if live.contains_str(e.id) { let _ = born.update_or_insert(e.created_at, || 1, |mut n| { n = n + 1 }) } }
+    for e in entries {
+        if !live.contains_str(e.id) { continue }
+        let changed = if e.updated_at > e.created_at { e.updated_at } else if (born.get_cloned(e.created_at) ?? 0) <= ADDED_ALONE_MAX { e.created_at } else { continue }
+        if changed == 0 { continue }
+        raise(mut used, e.id, changed)
+    }
+    let (ids, times) = (used.keys_view(), used.values_view())
+    let order: Vec<u64> = Vec.with_capacity(ids.len())
+    for i in 0..ids.len() { if live.contains_str(ids[i]) { order.push(i) } }
+    order.sort_by { (x: u64, y: u64) -> std.Ordering => match times[y].cmp(times[x]) { .Equal => std.text.cmp(ids[x], ids[y]), o => o } }
+    for most in [RECENT_KEPT, order.len()] {
+        let n = std.num.min(most, order.len())
+        b.push_u32_le(n.to_u32())
+        for i in order.view_of()[0..n] {
+            mac.wire.put_text(mut b, ids[i])
+            b.push_u64_le(times[i])
+        }
+    }
+}
+
+fn put_event(mut b: std.bytes.Bytes, e: actlog.activity.Event) {
+    mac.wire.put_text(mut b, e.id)
+    b.push_u64_le(e.at)
+    b.push_byte(e.device)
+    mac.wire.put_text(mut b, e.kind)
+    mac.wire.put_text(mut b, e.site)
+    mac.wire.put_text(mut b, e.name)
+    b.push_u32_le(e.count)
+    mac.wire.put_flag(mut b, e.in_decoy)
+}
+
+// -------------------------------------------------------------- the saves
+
+fn room_of_save(p: sync.PendingSave) -> u64 {
+    let n = 256 + p.record.len() + p.host.len() + p.username.len() + p.password.len() + p.notes.len() + p.note_line.len()
+    if p.edit_of is .Some(t) { n = n + t.len() }
+    if p.second_factor is .Some(s) { n = n + 8 + s.method.len() + s.detail.len() }
+    for m in p.matches { n = n + 4 + m.len() }
+    if p.item is .Some(i) { n = n + mac.wire.room_of_item(i) }
+    n
+}
+
+fn put_save(mut b: std.bytes.Bytes, p: sync.PendingSave) {
+    mac.wire.put_text(mut b, p.record)
+    mac.wire.put_text(mut b, p.host)
+    mac.wire.put_text(mut b, p.username)
+    mac.wire.put_text(mut b, p.password)
+    mac.wire.put_text(mut b, p.notes)
+    mac.wire.put_optional(mut b, p.edit_of)
+    mac.wire.put_flag(mut b, p.second_factor.is_some())
+    if p.second_factor is .Some(s) {
+        mac.wire.put_text(mut b, s.method)
+        mac.wire.put_text(mut b, s.detail)
+    }
+    mac.wire.put_flag(mut b, p.keeps_password)
+    b.push_u64_le(p.saved_at)
+    mac.wire.put_texts(mut b, p.matches)
+    mac.wire.put_flag(mut b, p.retire)
+    mac.wire.put_texts(mut b, p.changes.names())
+    mac.wire.put_text(mut b, p.note_line)
+    mac.wire.put_flag(mut b, p.item.is_some())
+    if p.item is .Some(i) { mac.wire.put_item(mut b, i) }
+    mac.wire.put_flag(mut b, p.agent_change)
+}
+
+// ------------------------------------------------------------------ mirror
+
+/// `mirror`: u8 0 and whether the log changed.
+@export("vb_mac_unlocked_vault_mirror")
+pub fn vb_mac_unlocked_vault_mirror(h: u64, vault: u64, log: u64, wanted: [u8], now: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { mac.entries.List, key_shares.System } { mirror_(h, vault, log, wanted, now, mut out) }
+}
+
+@inline(never)
+fn mirror_(h: u64, vault: u64, log: u64, wanted: [u8], now: u64, mut out: [u8]) -> i32 needs { vault.sites.Psl, key_shares.Vc } {
+    let i = mac.wire.In.new(wanted)
+    let .Some(all) = i.entries() else { return NONE }
+    defer mac.wire.wipe_all(mut all)
+    if !i.done() { return NONE }
+    if out.len() < ANY { return TOO_SMALL }
+    let changed: Result<bool, sync.Error> = .Ok(false)
+    let there = std.hot.try_with_box_mut<mac.session.Unlocked, bool>(h, |mut u| {
+        std.hot.try_with_box<vault.VaultPublic, bool>(vault, |v| {
+            std.hot.try_with_box_mut<sync.VaultLog, bool>(log, |mut l| {
+                changed = try mirrored(mut u.session, v, mut l, all, now)
+                true
+            }) ?? false
+        }) ?? false
+    })
+    if !(there ?? false) { return mac.held.CLOSED }
+    match changed {
+        .Err(e) => mac.log.failed(e, mut out),
+        .Ok(c) => {
+            out[0] = OK
+            out[1] = if c { 1 } else { 0 }
+            2
+        },
+    }
+}
+
+/// The Rust's `+` in a release build: past the last date it starts again at 0.
+@overflow(wrap)
+fn plus(a: u64, b: u64) -> u64 { a + b }
+
+/// Whether `w` is a login or an item that the decoy is to have.
+fn copied(w: vault.entry.Entry) -> bool { !w.deleted && w.file.is_none() }
+
+fn mirrored(mut u: vault.UnlockedVault, v: vault.VaultPublic, mut l: sync.VaultLog, wanted: [vault.entry.Entry], now: u64) -> bool
+    needs { vault.sites.Psl, key_shares.Vc } fails { sync.Error }
+{
+    let changed = false
+    let copies: std.Map<str, bool> = std.Map.new()
+    for w in wanted { if copied(w) { copies.insert(w.id.clone(), true) } }
+    // Later passes repair a re-added entry that tied with, or lost to, its own
+    // earlier deletion marker (lib.rs says why the fourth always wins).
+    for pass in 0..4u64 {
+        let got = sync.reconcile_copies(mut u, v, mut l, plus(now, pass))?
+        defer got.wipe()
+        let writes: Vec<vault.entry.Entry> = []
+        defer mac.wire.wipe_all(mut writes)
+        plan(got.entries, wanted, copies, plus(now, pass), mut writes)
+        if writes.is_empty() { break }
+        for e in writes {
+            let sealed = try { u.seal_entry(v, e)? } catch { x => { fail .Vault { e: x } } }
+            let _ = l.add(sealed)
+        }
+        changed = true
+    }
+    if changed {
+        let last = sync.reconcile_copies(mut u, v, mut l, plus(now, 4))?
+        last.wipe()
+    }
+    changed
+}
+
+/// What one pass of `mirror` writes, for the decoy that holds `held`.
+fn plan(held: [vault.entry.Entry], wanted: [vault.entry.Entry], copies: std.Map<str, bool>, now: u64, mut writes: Vec<vault.entry.Entry>) {
+    // The decoy vault's own decoy record is not a copy of anything and is left
+    // alone, and its activity records are kept by `keep_decoy_activity`.
+    let have: Vec<u64> = Vec.with_capacity(held.len())
+    let at: std.Map<str, u64> = std.Map.with_capacity(held.len())
+    for i in 0..held.len() {
+        let id = held[i].id
+        if id == DECOY_ENTRY_ID || id == mac.sharing.SHARED_ENTRY_ID || mac.sharing.status_device(id).is_some() || actlog.activity.is_record(id) { continue }
+        have.push(i)
+        if !at.contains_str(id) { at.insert(id.clone(), i) }
+    }
+    // Device records: the decoy shows the same devices and sync times as the
+    // real vault. Only ever moved forward, but for a time that a wrong clock
+    // left ahead, and never deleted here.
+    for w in wanted {
+        if device_of(w.id).is_none() { continue }
+        let old = at.get_cloned_str(w.id)
+        if old is .Some(i) {
+            let had = behind.synced_at(held[i].updated_at, behind.seen_note(held[i].notes))
+            let new = behind.synced_at(w.updated_at, behind.seen_note(w.notes))
+            if !(had < new || (had != new && behind.ahead(had, now)) || held[i].username != w.username) { continue }
+        }
+        let e = w.clone()
+        if old is .Some(i) { over(mut e, held[i].updated_at) }
+        e.wipe_history()
+        writes.push(move e)
+    }
+    for w in wanted {
+        if !copied(w) || device_of(w.id).is_some() { continue }
+        let e = copy_of(w)
+        let had: u64 = 0
+        if at.get_cloned_str(w.id) is .Some(i) {
+            let o = held[i]
+            // (With the code and the passkey the Rust does not compare.)
+            if o.host == e.host && o.username == e.username && o.password == e.password && o.notes == e.notes && o.item == e.item
+                && o.login_url == e.login_url && o.password_history.is_empty() {
+                e.wipe()
+                continue
+            }
+            had = plus(o.updated_at, 1)
+        }
+        e.updated_at = std.num.max(now, had)
+        writes.push(move e)
+    }
+    for i in have {
+        let e = held[i]
+        if device_of(e.id).is_some() || copies.contains_str(e.id) { continue }
+        writes.push(vault.entry.Entry { id: e.id.clone(), created_at: e.created_at, updated_at: std.num.max(now, plus(e.updated_at, 1)), deleted: true, file: e.file.clone() })
+    }
+}
+
+/// `w` as the decoy has it. Never a password history: not the real vault's, and
+/// not one of the decoy's own either, which would be the real vault's earlier
+/// passwords. Files are not copied, so neither is an item's link to its photos.
+fn copy_of(w: vault.entry.Entry) -> vault.entry.Entry {
+    let e = vault.entry.Entry {
+        id: w.id.clone(), host: w.host.clone(), username: w.username.clone(), password: vault.text.own(w.password), notes: vault.text.own(w.notes)
+        login_url: w.login_url.clone(), created_at: w.created_at, passkey: w.passkey.clone(), item: w.item.clone()
+    }
+    // (That the owner has the code is not copied.)
+    if w.totp is .Some(t) { if !mac.wire.is_owner_marker(t) { e.totp = .Some(t.clone()) } }
+    let item = std.mem.replace(mut e.item, .None)
+    if move item is .Some(x) {
+        let i = move x
+        let _ = i.fields.remove("photos")
+        e.item = .Some(move i)
+    }
+    e
+}

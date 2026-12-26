@@ -1,0 +1,18 @@
+// Adds to blood/pairing, which is not edited: its `finish` without the using up.
+// No logic.
+//
+// EXPERIMENT. Nothing ships.
+namespace pairing
+
+/// Where `finish` stops with this `Identity`; the initiator stays the caller's.
+/// `.Malformed` when it does not stop, which an `Identity` that refuses rules out.
+pub fn Initiator.checked(i: Initiator, response: [u8], allowed: Option<[Pin]>) -> Error needs { key_shares.Vc, Identity } {
+    match move try i.finished(response, allowed) {
+        .Err(e) => e,
+        .Ok(x) => {
+            let (_, s) = move x
+            s.release()
+            .Malformed
+        },
+    }
+}

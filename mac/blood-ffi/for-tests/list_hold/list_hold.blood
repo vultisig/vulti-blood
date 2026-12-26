@@ -1,0 +1,24 @@
+// For the tests of list.blood alone (build.sh --with list_hold): what
+// `UnlockedVault.reconcile` does with its entries, `Lists.hold`, by itself.
+namespace mac.list_hold
+
+/// `sum`: of the bytes of both, each multiplied by its place. test.c asks with damaged arguments too,
+/// and a list held of those would be the last one. u8 1 when the list's number is `last`, else u8 0 and the number.
+@export("vb_mac_test_list_hold")
+pub fn vb_mac_test_list_hold(unlocked: u64, vault: [u8], entries: [u8], last: u64, sum: u64, mut out: [u8]) -> i32 {
+    if out.len() < 9 { return -2 }
+    let had: u64 = 0
+    for b in [vault, entries] { for k in 0..b.len() { had = had.wrapping_add(b[k].to_u64() * (k + 1)) } }
+    if had != sum { return -1 }
+    let i = mac.wire.In.new(entries)
+    let .Some(all) = i.entries() else { return -1 }
+    defer mac.wire.wipe_all(mut all)
+    if !i.done() { return -1 }
+    let rows = mac.list.Rows.of(all)
+    let got = std.hot.try_with_box_mut<mac.session.Unlocked, u64>(unlocked, |mut u| u.lists.hold(vault, mut rows))
+    let .Some(n) = got else { rows.wipe(); return mac.held.CLOSED }
+    out[0] = if n == last { 1 } else { 0 }
+    if n == last { return 1 }
+    std.bytes.store_u64_le_slice(mut out, 1, n)
+    9
+}

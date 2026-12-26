@@ -1,0 +1,32 @@
+# As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
+# A device's record goes past the one that was read; what the reconcile read is kept for it.
+unlocked_vault_seal_entry|mac/reconcile.blood|s/{ over(mut e, at) }/{ let _ = at }/
+unlocked_vault_seal_entry|mac/reconcile.blood|s/^                    u.saw(key, r.entries)$//
+unlocked_vault_seal_entry|mac/reconcile.blood|s/let s = u.session.stamped(e)$/let s = e.clone()/
+unlocked_vault_seal_entry|mac/reconcile.blood|s/if out.len() < mac.opening.most(s) {/if false {/
+unlocked_vault_reconcile|mac/reconcile.blood|s/RECENT_KEPT: u64 = 20/RECENT_KEPT: u64 = 19/
+unlocked_vault_reconcile|mac/reconcile.blood|s/ADDED_ALONE_MAX: u64 = 5/ADDED_ALONE_MAX: u64 = 6/
+unlocked_vault_reconcile|mac/reconcile.blood|s/ || k == .Shared || k == .Status }/ }/
+unlocked_vault_reconcile|mac/reconcile.blood|s/v.as_bool()?, .None => true/v.as_bool()?, .None => false/
+unlocked_vault_reconcile|mac/reconcile.blood|s/ \&\& !named.contains_str(e.id)//
+unlocked_vault_reconcile|mac/reconcile.blood|s/^    statuses.sort_by.*//
+unlocked_vault_reconcile|mac/reconcile.blood|s/^    for e in entries { if !e.id.starts_with("vulti-") { changes.push(e.updated_at) } }/    for e in entries { changes.push(e.updated_at) }/
+unlocked_vault_reconcile|mac/reconcile.blood|s/^    r.deleted.for_each .*//
+unlocked_vault_reconcile|mac/reconcile.blood|s/ || p.len() != 2 / /
+unlocked_vault_reconcile|mac/reconcile.blood|s/.Uses { id } => {$/.Uses { id } => { if id == 1 { continue }/
+unlocked_vault_reconcile|mac/reconcile.blood|s/put_flag(mut b, p.retire)/put_flag(mut b, p.keeps_password)/
+unlocked_vault_reconcile|mac/reconcile.blood|s/|mut u| u.lists.hold(key, mut rows))/|mut u| { let x = u.lists.hold([0], mut rows); u.lists.hold([1], mut mac.list.Rows.none()); x })/
+unlocked_vault_reconcile|mac/reconcile.blood|s/kinds\[i\] == .Shared { shared = mac.sharing.state_of(r.entries\[i\], statuses)/kinds[i] == .Shared { shared = mac.sharing.state_of(r.entries[i], [])/
+unlocked_vault_reconcile|mac/reconcile.blood|s/actlog.activity.events_of(r.entries)/actlog.activity.events_of([])/
+unlocked_vault_reconcile|mac/reconcile.blood|s/        if to != i {/        if false {/
+unlocked_vault_resolve|mac/reconcile.blood|s/.Some(1) => .AddAsNew,/.Some(1) => .Reject,/
+vault_log_to_bytes|mac/reconcile.blood|s/mut l, which, how, now)/mut l, which, how, now + 1)/
+unlocked_vault_resolve|mac/reconcile.blood|s/^    if !i.done() { return NONE }$//
+unlocked_vault_mirror|mac/reconcile.blood|s/for pass in 0..4u64/for pass in 0..1u64/
+unlocked_vault_mirror|mac/reconcile.blood|s/ || (had != new \&\& behind.ahead(had, now))//
+unlocked_vault_mirror|mac/reconcile.blood|s/ \&\& o.password_history.is_empty()//
+unlocked_vault_mirror|mac/reconcile.blood|s/let _ = i.fields.remove("photos")//
+unlocked_vault_mirror|mac/reconcile.blood|s/ || mac.sharing.status_device(id).is_some()//
+unlocked_vault_mirror|mac/reconcile.blood|s/ || device_of(w.id).is_some() { continue }/ { continue }/
+unlocked_vault_mirror|mac/reconcile.blood|s/if !mac.wire.is_owner_marker(t) {/if true {/
+vault_log_to_bytes|mac/reconcile.blood|s/deleted: true, file: e.file.clone() })/deleted: true })/

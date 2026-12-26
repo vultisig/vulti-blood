@@ -1,0 +1,70 @@
+# As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
+# The merge of a sharing record's versions: each part's tie, and what a grant's end does.
+shared_state_of|mac/sharing.blood|s/later(t.at, !t.on, o.at, !o.on)/later(t.at, t.on, o.at, o.on)/
+shared_state_of|mac/sharing.blood|s/later(other.on_at, !other.on, o.on_at, !o.on)/other.on_at > o.on_at/
+shared_state_of|mac/sharing.blood|s/later(other.on_at, other.on, a.on_at, a.on)/later(other.on_at, !other.on, a.on_at, !a.on)/
+shared_state_of|mac/sharing.blood|s/later(other.codes_at, other.codes_off, n.codes_at, n.codes_off)/other.codes_at > n.codes_at/
+shared_state_of|mac/sharing.blood|s/later(other.all_at, !other.all, n.all_at, !n.all)/other.all_at > n.all_at/
+shared_state_of|mac/sharing.blood|s/n.members\[i\].ask.end_grants(latest)/n.members[i].ask.end_grants(0)/
+shared_state_of|mac/sharing.blood|s/if o.ended || !g.ended { return }/if o.ended || g.ended { return }/
+shared_state_of|mac/sharing.blood|s/std.bytes.cmp(a.m.key, b.m.key) == .Greater/false/
+shared_state_of|mac/sharing.blood|s/    kept.m.take_status(ours.m)/    /
+shared_state_of|mac/sharing.blood|s/if merged == ours { return .None }//
+shared_state_of|mac/sharing.blood|s/if at != 0 \&\& (created_at == 0/if (created_at == 0/
+shared_state_of|mac/sharing.blood|s/s.last_seen > seen/s.last_seen < seen/
+shared_state_of|mac/sharing.blood|s/if s\[2 \* i\] == '+' { 0 }/if s[2 * i] == '-' { 0 }/
+shared_state_of|mac/sharing.blood|s/.Some(at) => m.at > at, .None => true/.Some(at) => m.at >= at, .None => true/
+shared_entry|mac/sharing.blood|s/one_more(base.latest())/base.latest()/
+shared_entry|mac/sharing.blood|s/new.at = n.members\[k\].at }/}/
+shared_entry|mac/sharing.blood|s/new.m.agent = new.m.agent || n.members\[k\].m.agent/let _ = k/
+shared_entry|mac/sharing.blood|s/a.end_grants(at)/a.end_grants(0)/
+share_status_entry|mac/sharing.blood|s/,\\"sent_seq\\":\\", s.members/,\\"seq\\":\\", s.members/;s/{\\"member\\":\\", s.members/{\\"id\\":\\", s.members/;s/{\\"members\\":\[/{\\"m\\":[/
+member_share|mac/sharing.blood|s/if s.members\[i\].own \&\& s.members\[i\].id == id/if s.members[i].id == id/
+share_own_choice|mac/sharing.blood|s/if on == 1 { s.choose(/if on == 0 { s.choose(/
+set_member_share|mac/sharing.blood|s/        s.members\[i\].own = true/        /
+share_member_saves|mac/sharing.blood|s/if !s.members\[k\].own_all { add/if true { add/
+share_member_saves|mac/sharing.blood|s/if there.insert(ids\[i\].clone()) { to.push/if true { to.push/
+# What goes to members.
+share_kinds|mac/grants.blood|s/name = item.KINDS\[i\].name.clone(); //
+shareable_kinds|mac/grants.blood|s/f.folder.starts_with("Scans\/")/f.folder.starts_with("Scans")/
+shareable_kinds|mac/grants.blood|s/if all\[i\].deleted { continue }$/ /
+shareable_kinds|mac/grants.blood|s/let rest: view str = field/let rest: view str = vault.text.before(field, ',')/
+shared_logins|quick/build.blood|s/let keep: \[str; 3\] = \["cardholder", "number", "expiry"\]/let keep: [str; 4] = ["cardholder", "number", "expiry", "cvv"]/
+shared_logins|quick/build.blood|s/\["public_key", "key_id", "signer"\]/["public_key", "key_id", "signer", "private_key"]/
+shared_logins|quick/build.blood|s/return .Some(\["ssid", "password"\])/return .Some(["ssid", "password", "security"])/
+shared_logins|mac/grants.blood|s/key: f.key.clone(), folder: "",/key: f.key.clone(), folder: f.folder.clone(),/
+shared_logins|mac/grants.blood|s/notes: if it.kind == "note" { e.notes.clone() } else { "" }, item/notes: e.notes.clone(), item/
+shared_logins|mac/grants.blood|s/totp: if code { .Some(owner_marker()) } else { .None }/totp: if e.totp.is_some() { .Some(owner_marker()) } else { .None }/
+shared_logins|mac/grants.blood|s/alt_hosts: e.alt_hosts.clone(), agent_change/alt_hosts: e.alt_hosts.clone(), login_url: e.login_url.clone(), agent_change/
+shared_logins|mac/grants.blood|s/if from.all\[i\].retired_at != 0 { continue }/ /
+shared_logins|mac/grants.blood|s/    if e.password.is_empty() { .None } else { .Some("login") }/    .Some("login")/
+shared_blobs|mac/grants.blood|s/if given\[i\].file is .Some(f) { let _ = blobs.insert(f.blob/if given[i].file is .Some(f) { let _ = blobs.insert(f.key/
+shared_ids|mac/grants.blood|s/ || ids.contains(all\[i\].id) { let _ = out.insert/ { let _ = out.insert/
+shared_digest|mac/grants.blood|s/    part(mut h, code)/    /
+shared_digest|mac/grants.blood|s/part(mut h, field_of(from.all\[i\], "type"))/part(mut h, field_of(from.all[i], "secret"))/
+member_logins|mac/grants.blood|s/ \&\& !open.contains(shared\[i\].id))/)/
+member_logins|mac/grants.blood|s/if h.reused > 1 {/if h.reused > 2 {/
+member_logins|mac/grants.blood|s/same.count\[k\] > 1 \&\&/same.count[k] > 0 \&\&/
+member_logins|mac/grants.blood|s/if first.len() == MAX_ASK_FIRST { break }/ /
+grant_item|mac/grants.blood|s/if k == 8 { return field_of(e, "passphrase") }/ /
+grant_item|mac/grants.blood|s/e.retired_at != 0 || e.file/e.file/
+running_grants|mac/grants.blood|s/m.grants\[g\].until <= now/m.grants[g].until < now/
+running_grants|mac/grants.blood|s/(m.ask \&\& !open.contains(e.id))/m.ask/
+running_grants|mac/grants.blood|s/if m.grants\[g\].ended || /if /
+seal_login_grant|mac/grants.blood|s/if n == 0 || n > MAX_ASK_LOGINS/if n == 0 || n >= MAX_ASK_LOGINS/
+seal_login_grant|mac/grants.blood|s/if j < 5 || /if j < 4 || /
+seal_share_package|mac/grants.blood|s/if b.len() <= MAX_SHARE_PACKAGE/if b.len() < MAX_SHARE_PACKAGE/
+seal_share_package|mac/grants.blood|s/if titled \&\& without == 2 { continue }/ /
+seal_share_package|mac/grants.blood|s/if !has(keys, h) { keys.push(h) }/keys.push(h)/
+seal_share_package|mac/grants.blood|s/if code \& 2 == 2 { b.push_str/if false { b.push_str/
+open_share_package_begin|mac/grants.blood|s/put_long(mut long) }/put_long(mut long); long[64] = long[64] ^ 1 }/
+open_share_package_finish|mac/grants.blood|s/if p.v != 1 {/if p.v == 0 {/
+open_share_package_finish|mac/grants.blood|s/blob.is_blob_id(f.blob)/true/
+open_share_package_finish|mac/grants.blood|s/if vault.VaultPublic.parse(p.vault).is_none() {/if false {/
+open_share_package_finish|mac/grants.blood|s/mac.wire.put_flag(mut b, code \& 2 == 2)/mac.wire.put_flag(mut b, code == 2)/
+accepted_entry_id|mac/grants.blood|s/out_text(sync.accepted_entry_id(sealed), mut out) }/out_text(sync.accepted_entry_id(sealed)[1..].clone(), mut out) }/
+accepted_save_id|mac/grants.blood|s/    out_text(provide { mac.entries.List } { sync.accepted_save_id(e, sealed) }, mut out)$/    out_text(sync.accepted_entry_id(sealed), mut out)/
+unlocked_vault_accepted_id_of|mac/grants.blood|s/            out_text(provide { mac.entries.List } { sync.accepted_save_id(e, sealed) }, mut out)/            out_text(sync.accepted_entry_id(sealed), mut out)/
+unlocked_vault_member_save_allowed|mac/grants.blood|s/if save.file.is_some() || save.item.is_some() { return false }/if save.file.is_some() { return false }/
+unlocked_vault_member_save_allowed|mac/grants.blood|s/if h == site \&\& !has(s.ids, all\[i\].id) { return false }/ /
+unlocked_vault_member_save_allowed|mac/grants.blood|s/ \&\& !has(s.kinds, "note") { return false }/ { return false }/

@@ -1,0 +1,1042 @@
+// What a vault shares and with whom: vulti-ffi's `SharedNote` (the sharing
+// record's notes and the merge of its versions), `SharedState`, each device's
+// `ShareStatus`, and the calls that change them (lib.rs, "sharing"). What
+// goes to members, packages and grants are in grants.blood.
+//
+// Nothing here is a secret that opens anything: names, ids, dates, members'
+// public keys. The Rust wipes none of it and nor does this.
+//
+// For `reconcile` (lib.rs `UnlockedVault::reconcile`): the layer `Shared`,
+// `state_of`, `status_of`, `put_state`, `put_status`.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.sharing
+
+const NONE: i32 = -1
+
+pub const SHARED_ENTRY_ID: str = "vulti-shared"
+/// `vulti-share-status-<device id>`: one owner device's record of its members' status.
+pub const SHARE_STATUS_PREFIX: str = "vulti-share-status-"
+
+// --------------------------------------------------------------- the types
+
+/// `MemberGrant`: which entries, never what is in them.
+@derive(Eq) pub struct Grant {
+    id: str
+    ids: Vec<str>
+    keys: u32
+    purpose: str
+    at: u64
+    until: u64
+    ended: bool
+}
+
+/// `SharedMember`.
+@derive(Eq) pub struct Member {
+    id: str = ""
+    name: str = ""
+    kind: str = ""
+    key: Vec<u8> = []
+    identity: Vec<u8> = []
+    uid: u32 = 0
+    added_at: u64 = 0
+    last_seen: u64 = 0
+    synced: str = ""
+    sent: str = ""
+    sent_seq: u64 = 0
+    synced_version: u64 = 0
+    own: bool = false
+    own_all: bool = false
+    own_ids: Vec<str> = []
+    own_kinds: Vec<str> = []
+    agent: bool = false
+    ask: bool = false
+    open_ids: Vec<str> = []
+    grants: Vec<Grant> = []
+}
+
+/// `SharedState`.
+@derive(Eq) pub struct State {
+    all: bool = false
+    ids: Vec<str> = []
+    members: Vec<Member> = []
+    created_at: u64 = 0
+    updated_at: u64 = 0
+    base: str = ""
+    codes: bool = true
+    kinds: Vec<str> = []
+}
+
+/// `MemberStatus`.
+@derive(Eq) pub struct Seen {
+    member: str
+    last_seen: u64
+    synced: str
+    sent: str
+    sent_seq: u64
+    synced_version: u64
+}
+
+/// `ShareStatus`.
+@derive(Eq) pub struct Status { device: u8, members: Vec<Seen>, created_at: u64, updated_at: u64 }
+
+@derive(Copy, Eq) struct Mark { on: bool, at: u64 }
+
+@derive(Eq) struct Own {
+    on: bool = false
+    on_at: u64 = 0
+    all: bool = false
+    all_at: u64 = 0
+    marks: std.BTreeMap<str, Mark> = std.BTreeMap.new()
+    kinds: std.BTreeMap<str, Mark> = std.BTreeMap.new()
+}
+
+@derive(Eq) struct Ask {
+    on: bool = false
+    on_at: u64 = 0
+    open: std.BTreeMap<str, Mark> = std.BTreeMap.new()
+    grants: std.BTreeMap<str, Grant> = std.BTreeMap.new()
+}
+
+/// `MemberNote`: of `m` its own choice, Ask first and grants are not used,
+/// they are in `own` and `ask`.
+@derive(Eq) struct Kept { m: Member, at: u64 = 0, own: Own = Own {}, ask: Ask = Ask {} }
+
+/// `SharedNote`.
+@derive(Eq) struct Note {
+    all: bool = false
+    ids: Vec<str> = []
+    members: Vec<Kept> = []
+    all_at: u64 = 0
+    codes_off: bool = false
+    codes_at: u64 = 0
+    marks: std.BTreeMap<str, Mark> = std.BTreeMap.new()
+    gone: std.BTreeMap<str, u64> = std.BTreeMap.new()
+    kinds: std.BTreeMap<str, Mark> = std.BTreeMap.new()
+}
+
+// --------------------------------------------------------------- the marks
+
+pub fn set_of(all: [str]) -> std.BTreeSet<str> {
+    let s: std.BTreeSet<str> = std.BTreeSet.new()
+    for i in 0..all.len() { let _ = s.insert(all[i].clone()) }
+    s
+}
+
+fn is_on(marks: std.BTreeMap<str, Mark>, key: str) -> bool {
+    match marks.get_cloned(key) { .Some(m) => m.on, .None => false }
+}
+
+/// `marks` made to say `want` is on and nothing else is, each change timed `at`.
+fn set_marks(mut marks: std.BTreeMap<str, Mark>, want: [str], at: u64) {
+    let wanted = set_of(want)
+    let off: Vec<str> = []
+    marks.for_each { k, m => if m.on && !wanted.contains(k) { off.push(k.clone()) } }
+    for k in move off { marks.insert(k, Mark { on: false, at }) }
+    for i in 0..want.len() { if !is_on(marks, want[i]) { marks.insert(want[i].clone(), Mark { on: true, at }) } }
+}
+
+/// For each key the later mark, whichever side it is on. A tie goes to off.
+fn join_marks(mut ours: std.BTreeMap<str, Mark>, theirs: std.BTreeMap<str, Mark>) {
+    theirs.for_each { k, t =>
+        let takes = match ours.get_cloned(k) { .Some(o) => later(t.at, !t.on, o.at, !o.on), .None => true }
+        if takes { ours.insert(k.clone(), t) }
+    }
+}
+
+/// `(a, x) > (b, y)`.
+fn later(a: u64, x: bool, b: u64, y: bool) -> bool { a > b || (a == b && x && !y) }
+
+/// The keys whose mark is on, sorted.
+fn marked_on(marks: std.BTreeMap<str, Mark>) -> Vec<str> {
+    let out: Vec<str> = []
+    marks.for_each { k, m => if m.on { out.push(k.clone()) } }
+    out
+}
+
+fn latest_of(marks: std.BTreeMap<str, Mark>, than: u64) -> u64 {
+    let at = than
+    marks.for_each { _, m => at = std.num.max(at, m.at) }
+    at
+}
+
+// ------------------------------------------- a member's own choice, Ask first
+
+fn Own.latest(o: Own) -> u64 { latest_of(o.marks, latest_of(o.kinds, std.num.max(o.on_at, o.all_at))) }
+
+/// `o` with what `m`'s own fields changed, each change timed `at`.
+fn Own.change(mut o: Own, m: Member, at: u64) {
+    if m.own != o.on {
+        o.on = m.own
+        o.on_at = at
+    }
+    if m.own_all != o.all {
+        o.all = m.own_all
+        o.all_at = at
+    }
+    set_marks(mut o.marks, m.own_ids, at)
+    set_marks(mut o.kinds, m.own_kinds, at)
+}
+
+/// Part by part, the later change. Ties go to not shared (and to no own choice).
+fn Own.join(mut o: Own, other: Own) {
+    if later(other.on_at, !other.on, o.on_at, !o.on) {
+        o.on = other.on
+        o.on_at = other.on_at
+    }
+    if later(other.all_at, !other.all, o.all_at, !o.all) {
+        o.all = other.all
+        o.all_at = other.all_at
+    }
+    join_marks(mut o.marks, other.marks)
+    join_marks(mut o.kinds, other.kinds)
+}
+
+fn Ask.latest(a: Ask) -> u64 {
+    let at = latest_of(a.open, a.on_at)
+    a.grants.for_each { _, g => if g.at > at { at = g.at } }
+    at
+}
+
+fn Ask.change(mut a: Ask, m: Member, at: u64) {
+    if m.ask != a.on {
+        a.on = m.ask
+        a.on_at = at
+    }
+    set_marks(mut a.open, m.open_ids, at)
+    for i in 0..m.grants.len() { a.take_grant(m.grants[i]) }
+    a.end_grants(at)
+}
+
+/// Those past their end go.
+fn Ask.end_grants(mut a: Ask, at: u64) {
+    let over: Vec<str> = []
+    a.grants.for_each { k, g => if g.until <= at { over.push(k.clone()) } }
+    for k in over { let _ = a.grants.remove(k) }
+}
+
+/// A new grant, or the end of one: once ended it stays ended.
+fn Ask.take_grant(mut a: Ask, g: Grant) {
+    if a.grants.get_view(g.id) is .Some(o) {
+        if o.ended || !g.ended { return }
+        let ours: Grant = o.to_owned()
+        ours.ended = true
+        a.grants.insert(g.id.clone(), move ours)
+        return
+    }
+    a.grants.insert(g.id.clone(), g.clone())
+}
+
+/// Part by part, the later change. A tie goes to Ask first, and to not always
+/// available. An ended grant is ended.
+fn Ask.join(mut a: Ask, other: Ask) {
+    if later(other.on_at, other.on, a.on_at, a.on) {
+        a.on = other.on
+        a.on_at = other.on_at
+    }
+    join_marks(mut a.open, other.open)
+    other.grants.for_each { _, g => a.take_grant(g) }
+}
+
+// ---------------------------------------------------------------- the note
+
+/// The note of a sharing record; none if it does not parse. A record from
+/// before the parts were timed reads as all of them at time 0.
+fn Note.read(notes: str) -> Option<Note> {
+    let doc = key_shares.sjson.Doc.parse(notes, key_shares.sjson.Limits {})?
+    let n = Note.of_json(doc.root())?
+    for i in 0..n.ids.len() { if !n.marks.contains(n.ids[i]) { n.marks.insert(n.ids[i].clone(), Mark { on: true, at: 0 }) } }
+    n.settle()
+    .Some(n)
+}
+
+/// `ids` and `members` made to agree with `marks` and `gone`.
+fn Note.settle(mut n: Note) {
+    let ids: Vec<str> = []
+    let there: std.BTreeSet<str> = std.BTreeSet.new()
+    for id in move std.mem.take(mut n.ids) { if is_on(n.marks, id) && there.insert(id.clone()) { ids.push(id) } }
+    n.marks.for_each { k, m => if m.on && !there.contains(k) { ids.push(k.clone()) } }
+    n.ids = ids
+    let all = std.mem.replace(mut n.members, [])
+    for m in move all {
+        let stays = match n.gone.get_cloned(m.m.id) { .Some(at) => m.at > at, .None => true }
+        if stays { n.members.push(move m) }
+    }
+}
+
+/// The latest time any part changed.
+fn Note.latest(n: Note) -> u64 {
+    let at = latest_of(n.marks, latest_of(n.kinds, std.num.max(n.all_at, n.codes_at)))
+    n.gone.for_each { _, g => at = std.num.max(at, g) }
+    for i in 0..n.members.len() {
+        at = std.num.max(at, n.members[i].at)
+        at = std.num.max(at, n.members[i].own.latest())
+        at = std.num.max(at, n.members[i].ask.latest())
+    }
+    at
+}
+
+fn Note.place(n: Note, id: str) -> Option<u64> {
+    for i in 0..n.members.len() { if n.members[i].m.id == id { return .Some(i) } }
+    .None
+}
+
+/// `n` with what `state` changed, each change timed `at`.
+fn Note.change(mut n: Note, state: State, at: u64) {
+    if state.all != n.all {
+        n.all = state.all
+        n.all_at = at
+    }
+    if state.codes == n.codes_off {
+        n.codes_off = !state.codes
+        n.codes_at = at
+    }
+    set_marks(mut n.marks, state.ids, at)
+    n.ids = state.ids.clone()
+    set_marks(mut n.kinds, state.kinds, at)
+    for i in 0..n.members.len() {
+        if state.place(n.members[i].m.id).is_none() { n.gone.insert(n.members[i].m.id.clone(), at) }
+    }
+    let members: Vec<Kept> = Vec.with_capacity(state.members.len())
+    for i in 0..state.members.len() {
+        let new = Kept { m: bare(state.members[i]), at }
+        if n.place(state.members[i].id) is .Some(k) {
+            new.own = n.members[k].own.clone()
+            new.ask = n.members[k].ask.clone()
+            // Once a bot, always: it is what the member said when it joined.
+            new.m.agent = new.m.agent || n.members[k].m.agent
+            // Unchanged: its old time. A new key or name is a change made
+            // now, so it wins over another device's copy of the member.
+            if n.members[k].m.key == new.m.key && n.members[k].m.name == new.m.name { new.at = n.members[k].at }
+        }
+        new.own.change(state.members[i], at)
+        new.ask.change(state.members[i], at)
+        members.push(move new)
+    }
+    n.members = members
+    n.settle()
+}
+
+/// Both versions in one: for each part the later change, whichever version it
+/// is in. Ties go to not shared, so every device agrees.
+fn Note.join(mut n: Note, other: Note) {
+    if later(other.all_at, !other.all, n.all_at, !n.all) {
+        n.all = other.all
+        n.all_at = other.all_at
+    }
+    if later(other.codes_at, other.codes_off, n.codes_at, n.codes_off) {
+        n.codes_off = other.codes_off
+        n.codes_at = other.codes_at
+    }
+    join_marks(mut n.marks, other.marks)
+    join_marks(mut n.kinds, other.kinds)
+    other.gone.for_each { k, at => n.gone.insert(k.clone(), std.num.max(at, n.gone.get_cloned(k) ?? 0)) }
+    for i in 0..other.members.len() {
+        match n.place(other.members[i].m.id) {
+            .None => n.members.push(other.members[i].clone()),
+            .Some(k) => {
+                let kept = joined(n.members[k], other.members[i])
+                n.members[k] = move kept
+            },
+        }
+    }
+    // A grant past its end is not brought back by an older copy.
+    let latest = n.latest()
+    for i in 0..n.members.len() { n.members[i].ask.end_grants(latest) }
+    n.settle()
+    n.sort()
+}
+
+fn joined(ours: Kept, theirs: Kept) -> Kept {
+    let kept = if newer(theirs, ours) { theirs.clone() } else { ours.clone() }
+    kept.m.take_status(ours.m)
+    kept.m.take_status(theirs.m)
+    kept.own = ours.own.clone()
+    kept.own.join(theirs.own)
+    kept.ask = ours.ask.clone()
+    kept.ask.join(theirs.ask)
+    kept.m.agent = ours.m.agent || theirs.m.agent
+    kept
+}
+
+/// `(at, name, key)`, later.
+fn newer(a: Kept, b: Kept) -> bool {
+    if a.at != b.at { return a.at > b.at }
+    match std.text.cmp(a.m.name, b.m.name) {
+        .Greater => true,
+        .Less => false,
+        .Equal => std.bytes.cmp(a.m.key, b.m.key) == .Greater,
+    }
+}
+
+/// Of two copies of a member's status in the record, the further along is kept.
+fn Member.take_status(mut m: Member, other: Member) {
+    m.last_seen = std.num.max(m.last_seen, other.last_seen)
+    if further(other.synced_version, other.synced, m.synced_version, m.synced) {
+        m.synced_version = other.synced_version
+        m.synced = other.synced.clone()
+    }
+    if further(other.sent_seq, other.sent, m.sent_seq, m.sent) {
+        m.sent_seq = other.sent_seq
+        m.sent = other.sent.clone()
+    }
+}
+
+/// `(a, x) > (b, y)`.
+fn further(a: u64, x: str, b: u64, y: str) -> bool { a > b || (a == b && std.text.cmp(x, y) == .Greater) }
+
+/// One order for `ids` and `members`, so equal notes compare equal.
+fn Note.sort(mut n: Note) {
+    n.ids.sort_by { a, b => std.text.cmp(a, b) }
+    n.members.sort_by { (a: Kept, b: Kept) -> std.Ordering =>
+        match a.m.added_at.cmp(b.m.added_at) { .Equal => std.text.cmp(a.m.id, b.m.id), o => o }
+    }
+}
+
+/// `m` without what a note keeps apart (`impl From<SharedMember> for MemberNote`).
+fn bare(m: Member) -> Member {
+    let b = m.clone()
+    b.own = false
+    b.own_all = false
+    b.own_ids = []
+    b.own_kinds = []
+    b.ask = false
+    b.open_ids = []
+    b.grants = []
+    b
+}
+
+/// `impl From<MemberNote> for SharedMember`.
+fn Kept.member(k: Kept) -> Member {
+    let m = k.m.clone()
+    m.ask = k.ask.on
+    m.open_ids = marked_on(k.ask.open)
+    m.grants = []
+    k.ask.grants.for_each { _, g => m.grants.push(g.clone()) }
+    m.own = k.own.on
+    m.own_all = k.own.all
+    m.own_ids = marked_on(k.own.marks)
+    m.own_kinds = marked_on(k.own.kinds)
+    m
+}
+
+// ----------------------------------------------------------- for reconcile
+
+/// `reconcile`'s merge of the sharing record's versions: for
+/// `sync.reconcile_merging`.
+pub layer Shared: sync.Merging {
+    fn id() -> Option<str> { .Some(SHARED_ENTRY_ID.clone()) }
+    fn merge(newest: vault.entry.Entry, others: [vault.entry.Entry]) -> Option<vault.entry.Entry> { merge_shared(newest, others) }
+}
+
+/// lib.rs `merge_shared`.
+pub fn merge_shared(newest: vault.entry.Entry, others: [vault.entry.Entry]) -> Option<vault.entry.Entry> {
+    let ours = Note.read(newest.notes)?
+    let merged = ours.clone()
+    let created_at = newest.created_at
+    for i in 0..others.len() {
+        let read = Note.read(others[i].notes)
+        let .Some(theirs) = move read else { continue }
+        merged.join(theirs)
+        let at = others[i].created_at
+        if at != 0 && (created_at == 0 || at < created_at) { created_at = at }
+    }
+    merged.sort()
+    ours.sort()
+    if merged == ours { return .None }
+    let e = newest.clone()
+    std.text.zeroize(mut e.notes)
+    e.notes = merged.json()
+    e.created_at = created_at
+    .Some(e)
+}
+
+/// The device whose record of its members' status has the entry id `id`, as
+/// Rust's `parse::<u8>` reads it.
+pub fn status_device(id: str) -> Option<u8> {
+    if !id.starts_with(SHARE_STATUS_PREFIX) { return .None }
+    let s: [u8] = id
+    let at = SHARE_STATUS_PREFIX.len()
+    if at < s.len() && s[at] == '+' { at = at + 1 }
+    if at == s.len() { return .None }
+    let n: u32 = 0
+    for i in at..s.len() {
+        if s[i] < '0' || s[i] > '9' { return .None }
+        n = n * 10 + (s[i] - '0').to_u32()
+        if n > 255 { return .None }
+    }
+    .Some(n.to_u8())
+}
+
+/// The status record in `e`; none when it is none or does not read.
+pub fn status_of(e: vault.entry.Entry) -> Option<Status> {
+    let device = status_device(e.id)?
+    let doc = key_shares.sjson.Doc.parse(e.notes, key_shares.sjson.Limits {})?
+    let m = doc.root().fields(["members"])?
+    let members: Vec<Seen> = []
+    if m[0] is .Some(list) {
+        if !list.is_array() { return .None }
+        let it = list.elems()
+        while it.next(list) is .Some(v) { members.push(seen_of(v)?) }
+    }
+    .Some(Status { device, members, created_at: e.created_at, updated_at: e.updated_at })
+}
+
+/// The state in the sharing record `e`, with what every device recorded of
+/// each member (`all`, by device id); none when it does not read.
+pub fn state_of(e: vault.entry.Entry, all: [Status]) -> Option<State> {
+    let n = Note.read(e.notes)?
+    let members: Vec<Member> = Vec.with_capacity(n.members.len())
+    for i in 0..n.members.len() {
+        let m = n.members[i].member()
+        merge_status(mut m, all)
+        members.push(move m)
+    }
+    .Some(State {
+        all: n.all, ids: n.ids.clone(), members, created_at: e.created_at, updated_at: e.updated_at, base: n.json(), codes: !n.codes_off,
+        kinds: marked_on(n.kinds),
+    })
+}
+
+/// lib.rs `merge_status`: the latest `last_seen`; the `synced` of the highest
+/// `synced_version`, then of the latest `last_seen`; the `sent` of the highest
+/// `sent_seq`; between equal ones, the record written last. The sharing
+/// record's own values lose every tie.
+fn merge_status(mut m: Member, all: [Status]) {
+    let (seen, synced_at, sent_at): (u64, u64, u64) = (m.last_seen, 0, 0)
+    for d in 0..all.len() {
+        let at = all[d].updated_at
+        for i in 0..all[d].members.len() {
+            let s: view Seen = all[d].members[i]
+            if s.member != m.id { continue }
+            m.last_seen = std.num.max(m.last_seen, s.last_seen)
+            let first = if s.synced_version != m.synced_version { s.synced_version > m.synced_version }
+                else if s.last_seen != seen { s.last_seen > seen }
+                else { further(at, s.synced, synced_at, m.synced) }
+            if first {
+                m.synced_version = s.synced_version
+                m.synced = s.synced.clone()
+                seen = s.last_seen
+                synced_at = at
+            }
+            if if s.sent_seq != m.sent_seq { s.sent_seq > m.sent_seq } else { further(at, s.sent, sent_at, m.sent) } {
+                m.sent_seq = s.sent_seq
+                m.sent = s.sent.clone()
+                sent_at = at
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------- the JSON, read
+
+fn or_text(v: Option<key_shares.sjson.Val>) -> Option<str> { match v { .Some(x) => x.own(), .None => .Some("") } }
+fn or_u64(v: Option<key_shares.sjson.Val>) -> Option<u64> { match v { .Some(x) => x.as_u64(), .None => .Some(0) } }
+fn or_u32(v: Option<key_shares.sjson.Val>) -> Option<u32> {
+    let n = or_u64(v)?
+    if n > 4294967295 { .None } else { .Some(n.to_u32()) }
+}
+fn or_flag(v: Option<key_shares.sjson.Val>) -> Option<bool> { match v { .Some(x) => x.as_bool(), .None => .Some(false) } }
+fn or_texts(v: Option<key_shares.sjson.Val>) -> Option<Vec<str>> { match v { .Some(x) => texts_of(x), .None => .Some([]) } }
+
+fn texts_of(v: key_shares.sjson.Val) -> Option<Vec<str>> {
+    if !v.is_array() { return .None }
+    let all: Vec<str> = Vec.with_capacity(v.len())
+    let it = v.elems()
+    while it.next(v) is .Some(x) { all.push(x.own()?) }
+    .Some(all)
+}
+
+/// A `HashMap` or `BTreeMap` of marks; of a key given twice the last.
+fn marks_of(v: Option<key_shares.sjson.Val>) -> Option<std.BTreeMap<str, Mark>> {
+    let all: std.BTreeMap<str, Mark> = std.BTreeMap.new()
+    let .Some(x) = v else { return .Some(all) }
+    if !x.is_map() { return .None }
+    let it = x.members()
+    while it.next(x) is .Some(m) {
+        let f = m.value.fields(["on", "at"])?
+        all.insert(m.name.own()?, Mark { on: f[0]?.as_bool()?, at: f[1]?.as_u64()? })
+    }
+    .Some(all)
+}
+
+/// lib.rs `parse_hex`: two digits a byte, and as `from_str_radix` takes them:
+/// a plus and one digit too.
+pub fn hex_of(v: key_shares.sjson.Val) -> Option<Vec<u8>> {
+    let s = v.own()?
+    unhex(s)
+}
+
+pub fn unhex(s: [u8]) -> Option<Vec<u8>> {
+    if s.len() % 2 != 0 { return .None }
+    let out: Vec<u8> = Vec.with_capacity(s.len() / 2)
+    for i in 0..s.len() / 2 {
+        let high: u8 = if s[2 * i] == '+' { 0 } else { std.enc.hex_nibble(s[2 * i])? }
+        out.push_byte(16 * high + std.enc.hex_nibble(s[2 * i + 1])?)
+    }
+    .Some(out)
+}
+
+fn or_hex(v: Option<key_shares.sjson.Val>) -> Option<Vec<u8>> { match v { .Some(x) => hex_of(x), .None => .Some([]) } }
+
+const GRANT: [str; 7] = ["id", "ids", "keys", "purpose", "at", "until", "ended"]
+
+fn Grant.of_json(v: key_shares.sjson.Val) -> Option<Grant> {
+    let m = v.fields(GRANT)?
+    .Some(Grant { id: m[0]?.own()?, ids: texts_of(m[1]?)?, keys: or_u32(m[2])?, purpose: m[3]?.own()?, at: m[4]?.as_u64()?, until: m[5]?.as_u64()?, ended: or_flag(m[6])? })
+}
+
+const OWN: [str; 6] = ["on", "on_at", "all", "all_at", "marks", "kinds"]
+
+fn Own.of_json(v: key_shares.sjson.Val) -> Option<Own> {
+    let m = v.fields(OWN)?
+    .Some(Own { on: or_flag(m[0])?, on_at: or_u64(m[1])?, all: or_flag(m[2])?, all_at: or_u64(m[3])?, marks: marks_of(m[4])?, kinds: marks_of(m[5])? })
+}
+
+const ASK: [str; 4] = ["on", "on_at", "open", "grants"]
+
+fn Ask.of_json(v: key_shares.sjson.Val) -> Option<Ask> {
+    let m = v.fields(ASK)?
+    let a = Ask { on: or_flag(m[0])?, on_at: or_u64(m[1])?, open: marks_of(m[2])? }
+    if m[3] is .Some(x) {
+        if !x.is_map() { return .None }
+        let it = x.members()
+        while it.next(x) is .Some(g) { a.grants.insert(g.name.own()?, Grant.of_json(g.value)?) }
+    }
+    .Some(a)
+}
+
+const MEMBER: [str; 16] = [
+    "id", "name", "kind", "key", "identity", "uid", "added_at", "last_seen", "synced", "sent", "sent_seq", "synced_version", "at", "own", "agent", "ask",
+]
+
+fn Kept.of_json(v: key_shares.sjson.Val) -> Option<Kept> {
+    let m = v.fields(MEMBER)?
+    .Some(Kept {
+        m: Member {
+            id: m[0]?.own()?, name: m[1]?.own()?, kind: m[2]?.own()?, key: hex_of(m[3]?)?, identity: or_hex(m[4])?, uid: or_u32(m[5])?,
+            added_at: or_u64(m[6])?, last_seen: or_u64(m[7])?, synced: or_text(m[8])?, sent: or_text(m[9])?, sent_seq: or_u64(m[10])?,
+            synced_version: or_u64(m[11])?, agent: or_flag(m[14])?,
+        },
+        at: or_u64(m[12])?,
+        own: match m[13] { .Some(x) => Own.of_json(x)?, .None => Own {} },
+        ask: match m[15] { .Some(x) => Ask.of_json(x)?, .None => Ask {} },
+    })
+}
+
+const NOTE: [str; 9] = ["all", "ids", "members", "all_at", "codes_off", "codes_at", "marks", "gone", "kinds"]
+
+fn Note.of_json(v: key_shares.sjson.Val) -> Option<Note> {
+    let m = v.fields(NOTE)?
+    let n = Note {
+        all: or_flag(m[0])?, ids: or_texts(m[1])?, all_at: or_u64(m[3])?, codes_off: or_flag(m[4])?, codes_at: or_u64(m[5])?,
+        marks: marks_of(m[6])?, kinds: marks_of(m[8])?,
+    }
+    if m[2] is .Some(list) {
+        if !list.is_array() { return .None }
+        let it = list.elems()
+        while it.next(list) is .Some(x) { n.members.push(Kept.of_json(x)?) }
+    }
+    if m[7] is .Some(x) {
+        if !x.is_map() { return .None }
+        let it = x.members()
+        while it.next(x) is .Some(g) { n.gone.insert(g.name.own()?, g.value.as_u64()?) }
+    }
+    .Some(n)
+}
+
+const SEEN: [str; 6] = ["member", "last_seen", "synced", "sent", "sent_seq", "synced_version"]
+
+fn seen_of(v: key_shares.sjson.Val) -> Option<Seen> {
+    let m = v.fields(SEEN)?
+    .Some(Seen { member: m[0]?.own()?, last_seen: or_u64(m[1])?, synced: or_text(m[2])?, sent: or_text(m[3])?, sent_seq: or_u64(m[4])?, synced_version: or_u64(m[5])? })
+}
+
+// ------------------------------------------------------- the JSON, written
+
+fn text(mut b: std.bytes.Bytes, lead: str, s: str) { b.push_str(lead); std.json.push_str(mut b, s) }
+fn number(mut b: std.bytes.Bytes, lead: str, n: u64) { b.push_str(lead); b.push_u64(n) }
+fn flag(mut b: std.bytes.Bytes, lead: str, on: bool) { b.push_str(lead); b.push_str(if on { "true" } else { "false" }) }
+
+fn texts(mut b: std.bytes.Bytes, lead: str, all: [str]) {
+    b.push_str(lead)
+    b.push_byte('[')
+    for i in 0..all.len() {
+        if i > 0 { b.push_byte(',') }
+        std.json.push_str(mut b, all[i])
+    }
+    b.push_byte(']')
+}
+
+pub fn put_hex(mut b: std.bytes.Bytes, x: [u8]) {
+    b.push_byte('"')
+    for i in 0..x.len() {
+        b.push_byte(std.enc.hex_digit_lower((x[i] >> 4).to_u64()))
+        b.push_byte(std.enc.hex_digit_lower((x[i] & 15).to_u64()))
+    }
+    b.push_byte('"')
+}
+
+fn marks(mut b: std.bytes.Bytes, lead: str, all: std.BTreeMap<str, Mark>) {
+    b.push_str(lead)
+    b.push_byte('{')
+    let first = true
+    all.for_each { k, m =>
+        if !first { b.push_byte(',') }
+        first = false
+        std.json.push_str(mut b, k)
+        flag(mut b, ":{\"on\":", m.on)
+        number(mut b, ",\"at\":", m.at)
+        b.push_byte('}')
+    }
+    b.push_byte('}')
+}
+
+fn Grant.write(g: Grant, mut b: std.bytes.Bytes) {
+    text(mut b, "{\"id\":", g.id)
+    texts(mut b, ",\"ids\":", g.ids)
+    number(mut b, ",\"keys\":", g.keys.to_u64())
+    text(mut b, ",\"purpose\":", g.purpose)
+    number(mut b, ",\"at\":", g.at)
+    number(mut b, ",\"until\":", g.until)
+    flag(mut b, ",\"ended\":", g.ended)
+    b.push_byte('}')
+}
+
+fn Own.write(o: Own, mut b: std.bytes.Bytes) {
+    flag(mut b, "{\"on\":", o.on)
+    number(mut b, ",\"on_at\":", o.on_at)
+    flag(mut b, ",\"all\":", o.all)
+    number(mut b, ",\"all_at\":", o.all_at)
+    marks(mut b, ",\"marks\":", o.marks)
+    marks(mut b, ",\"kinds\":", o.kinds)
+    b.push_byte('}')
+}
+
+fn Ask.write(a: Ask, mut b: std.bytes.Bytes) {
+    flag(mut b, "{\"on\":", a.on)
+    number(mut b, ",\"on_at\":", a.on_at)
+    marks(mut b, ",\"open\":", a.open)
+    if !a.grants.is_empty() {
+        let first = true
+        b.push_str(",\"grants\":{")
+        a.grants.for_each { k, g =>
+            if !first { b.push_byte(',') }
+            first = false
+            std.json.push_str(mut b, k)
+            b.push_byte(':')
+            g.write(mut b)
+        }
+        b.push_byte('}')
+    }
+    b.push_byte('}')
+}
+
+fn Kept.write(k: Kept, mut b: std.bytes.Bytes) {
+    text(mut b, "{\"id\":", k.m.id)
+    text(mut b, ",\"name\":", k.m.name)
+    text(mut b, ",\"kind\":", k.m.kind)
+    b.push_str(",\"key\":")
+    put_hex(mut b, k.m.key)
+    b.push_str(",\"identity\":")
+    put_hex(mut b, k.m.identity)
+    number(mut b, ",\"uid\":", k.m.uid.to_u64())
+    number(mut b, ",\"added_at\":", k.m.added_at)
+    number(mut b, ",\"last_seen\":", k.m.last_seen)
+    text(mut b, ",\"synced\":", k.m.synced)
+    text(mut b, ",\"sent\":", k.m.sent)
+    number(mut b, ",\"sent_seq\":", k.m.sent_seq)
+    if k.m.synced_version != 0 { number(mut b, ",\"synced_version\":", k.m.synced_version) }
+    number(mut b, ",\"at\":", k.at)
+    if k.own != (Own {}) {
+        b.push_str(",\"own\":")
+        k.own.write(mut b)
+    }
+    if k.m.agent { b.push_str(",\"agent\":true") }
+    if k.ask != (Ask {}) {
+        b.push_str(",\"ask\":")
+        k.ask.write(mut b)
+    }
+    b.push_byte('}')
+}
+
+fn Note.json(n: Note) -> str {
+    let b = std.bytes.Bytes.new()
+    flag(mut b, "{\"all\":", n.all)
+    texts(mut b, ",\"ids\":", n.ids)
+    b.push_str(",\"members\":[")
+    for i in 0..n.members.len() {
+        if i > 0 { b.push_byte(',') }
+        n.members[i].write(mut b)
+    }
+    number(mut b, "],\"all_at\":", n.all_at)
+    flag(mut b, ",\"codes_off\":", n.codes_off)
+    number(mut b, ",\"codes_at\":", n.codes_at)
+    marks(mut b, ",\"marks\":", n.marks)
+    b.push_str(",\"gone\":{")
+    let first = true
+    n.gone.for_each { k, at =>
+        if !first { b.push_byte(',') }
+        first = false
+        std.json.push_str(mut b, k)
+        number(mut b, ":", at)
+    }
+    b.push_byte('}')
+    if !n.kinds.is_empty() { marks(mut b, ",\"kinds\":", n.kinds) }
+    b.push_byte('}')
+    whole(move b)
+}
+
+/// All that is written is UTF-8.
+fn whole(move b: std.bytes.Bytes) -> str { try { move b.into_str()? } catch { std.Malformed { .. } => "" } }
+
+// ---------------------------------------------------------------- frames
+
+fn grant_in(mut i: mac.wire.In) -> Option<Grant> {
+    .Some(Grant { id: i.text()?, ids: i.texts()?, keys: i.u32()?, purpose: i.text()?, at: i.u64()?, until: i.u64()?, ended: i.flag()? })
+}
+
+fn member_in(mut i: mac.wire.In) -> Option<Member> {
+    let m = Member {
+        id: i.text()?, name: i.text()?, kind: i.text()?, key: i.bytes()?, identity: i.bytes()?, uid: i.u32()?, added_at: i.u64()?, last_seen: i.u64()?,
+        synced: i.text()?, sent: i.text()?, sent_seq: i.u64()?, synced_version: i.u64()?, own: i.flag()?, own_all: i.flag()?, own_ids: i.texts()?,
+        own_kinds: i.texts()?, agent: i.flag()?, ask: i.flag()?, open_ids: i.texts()?,
+    }
+    let n = i.count(33)?
+    m.grants = Vec.with_capacity(n)
+    for _ in 0..n { m.grants.push(grant_in(mut i)?) }
+    .Some(m)
+}
+
+/// A `SharedState`.
+pub fn state_in(mut i: mac.wire.In) -> Option<State> {
+    let s = State { all: i.flag()?, ids: i.texts()? }
+    let n = i.count(84)?
+    s.members = Vec.with_capacity(n)
+    for _ in 0..n { s.members.push(member_in(mut i)?) }
+    s.created_at = i.u64()?
+    s.updated_at = i.u64()?
+    s.base = i.text()?
+    s.codes = i.flag()?
+    s.kinds = i.texts()?
+    .Some(s)
+}
+
+/// One that is the whole frame.
+pub fn state_whole(b: [u8]) -> Option<State> {
+    let i = mac.wire.In.new(b)
+    let s = state_in(mut i)?
+    if i.done() { .Some(s) } else { .None }
+}
+
+fn put_blob(mut b: std.bytes.Bytes, x: [u8]) {
+    b.push_u32_le(x.len().to_u32())
+    b.push_bytes(x)
+}
+
+pub fn put_state(mut b: std.bytes.Bytes, s: State) {
+    mac.wire.put_flag(mut b, s.all)
+    mac.wire.put_texts(mut b, s.ids)
+    b.push_u32_le(s.members.len().to_u32())
+    for k in 0..s.members.len() {
+        let m: view Member = s.members[k]
+        mac.wire.put_text(mut b, m.id)
+        mac.wire.put_text(mut b, m.name)
+        mac.wire.put_text(mut b, m.kind)
+        put_blob(mut b, m.key)
+        put_blob(mut b, m.identity)
+        b.push_u32_le(m.uid)
+        b.push_u64_le(m.added_at)
+        b.push_u64_le(m.last_seen)
+        mac.wire.put_text(mut b, m.synced)
+        mac.wire.put_text(mut b, m.sent)
+        b.push_u64_le(m.sent_seq)
+        b.push_u64_le(m.synced_version)
+        mac.wire.put_flag(mut b, m.own)
+        mac.wire.put_flag(mut b, m.own_all)
+        mac.wire.put_texts(mut b, m.own_ids)
+        mac.wire.put_texts(mut b, m.own_kinds)
+        mac.wire.put_flag(mut b, m.agent)
+        mac.wire.put_flag(mut b, m.ask)
+        mac.wire.put_texts(mut b, m.open_ids)
+        b.push_u32_le(m.grants.len().to_u32())
+        for j in 0..m.grants.len() {
+            let g: view Grant = m.grants[j]
+            mac.wire.put_text(mut b, g.id)
+            mac.wire.put_texts(mut b, g.ids)
+            b.push_u32_le(g.keys)
+            mac.wire.put_text(mut b, g.purpose)
+            b.push_u64_le(g.at)
+            b.push_u64_le(g.until)
+            mac.wire.put_flag(mut b, g.ended)
+        }
+    }
+    b.push_u64_le(s.created_at)
+    b.push_u64_le(s.updated_at)
+    mac.wire.put_text(mut b, s.base)
+    mac.wire.put_flag(mut b, s.codes)
+    mac.wire.put_texts(mut b, s.kinds)
+}
+
+fn status_in(mut i: mac.wire.In) -> Option<Status> {
+    let s = Status { device: i.byte()?, members: [], created_at: 0, updated_at: 0 }
+    let n = i.count(36)?
+    s.members = Vec.with_capacity(n)
+    for _ in 0..n {
+        s.members.push(Seen { member: i.text()?, last_seen: i.u64()?, synced: i.text()?, sent: i.text()?, sent_seq: i.u64()?, synced_version: i.u64()? })
+    }
+    s.created_at = i.u64()?
+    s.updated_at = i.u64()?
+    .Some(s)
+}
+
+pub fn put_status(mut b: std.bytes.Bytes, s: Status) {
+    b.push_byte(s.device)
+    b.push_u32_le(s.members.len().to_u32())
+    for k in 0..s.members.len() {
+        let m: view Seen = s.members[k]
+        mac.wire.put_text(mut b, m.member)
+        b.push_u64_le(m.last_seen)
+        mac.wire.put_text(mut b, m.synced)
+        mac.wire.put_text(mut b, m.sent)
+        b.push_u64_le(m.sent_seq)
+        b.push_u64_le(m.synced_version)
+    }
+    b.push_u64_le(s.created_at)
+    b.push_u64_le(s.updated_at)
+}
+
+fn out_state(s: State, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    put_state(mut b, s)
+    mac.wire.put(b, mut out)
+}
+
+fn out_record(move id: str, move notes: str, created_at: u64, updated_at: u64, mut out: [u8]) -> i32 {
+    let e = vault.entry.Entry { id, notes, created_at, updated_at }
+    let b = std.bytes.Bytes.with_capacity(mac.wire.room_of(e))
+    mac.wire.put_entry(mut b, e)
+    mac.wire.put(b, mut out)
+}
+
+pub fn text_in(b: [u8]) -> Option<str> { try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None } }
+
+// --------------------------------------------------------------- the calls
+
+/// The record that stores `state` in the vault. (The Rust's error is one that
+/// serde_json never gives here.)
+@export("vb_mac_shared_entry")
+pub fn vb_mac_shared_entry(state: [u8], mut out: [u8]) -> i32 {
+    let .Some(s) = state_whole(state) else { return NONE }
+    let read = Note.read(s.base)
+    let base = move read ?? Note {}
+    let at = std.num.max(s.updated_at, one_more(base.latest()))
+    base.change(s, at)
+    out_record(SHARED_ENTRY_ID.clone(), base.json(), s.created_at, at, mut out)
+}
+
+/// As the released Rust, built without overflow checks: 0 after the last.
+@overflow(wrap)
+fn one_more(n: u64) -> u64 { n + 1 }
+
+/// The record that stores `status` in the vault.
+@export("vb_mac_share_status_entry")
+pub fn vb_mac_share_status_entry(status: [u8], mut out: [u8]) -> i32 {
+    let i = mac.wire.In.new(status)
+    let .Some(s) = status_in(mut i) else { return NONE }
+    if !i.done() { return NONE }
+    let b = std.bytes.Bytes.new()
+    b.push_str("{\"members\":[")
+    for k in 0..s.members.len() {
+        if k > 0 { b.push_byte(',') }
+        text(mut b, "{\"member\":", s.members[k].member)
+        number(mut b, ",\"last_seen\":", s.members[k].last_seen)
+        text(mut b, ",\"synced\":", s.members[k].synced)
+        text(mut b, ",\"sent\":", s.members[k].sent)
+        number(mut b, ",\"sent_seq\":", s.members[k].sent_seq)
+        number(mut b, ",\"synced_version\":", s.members[k].synced_version)
+        b.push_byte('}')
+    }
+    b.push_str("]}")
+    out_record("$SHARE_STATUS_PREFIX${s.device}", whole(move b), s.created_at, s.updated_at, mut out)
+}
+
+pub fn State.place(s: State, id: str) -> Option<u64> {
+    for i in 0..s.members.len() { if s.members[i].id == id { return .Some(i) } }
+    .None
+}
+
+/// The first member `id` with a choice of its own.
+fn State.chooser(s: State, id: str) -> Option<u64> {
+    for i in 0..s.members.len() { if s.members[i].own && s.members[i].id == id { return .Some(i) } }
+    .None
+}
+
+/// lib.rs `member_share`: `s` with its `all`, `ids` and `kinds` replaced by
+/// the member's own choice when it has one.
+pub fn State.for_member(mut s: State, id: str) {
+    let .Some(i) = s.chooser(id) else { return }
+    s.all = s.members[i].own_all
+    s.ids = s.members[i].own_ids.clone()
+    s.kinds = s.members[i].own_kinds.clone()
+}
+
+@export("vb_mac_member_share")
+pub fn vb_mac_member_share(state: [u8], member_id: [u8], mut out: [u8]) -> i32 {
+    let .Some(s) = state_whole(state) else { return NONE }
+    let .Some(id) = text_in(member_id) else { return NONE }
+    s.for_member(id)
+    out_state(s, mut out)
+}
+
+@export("vb_mac_share_own_choice")
+pub fn vb_mac_share_own_choice(state: [u8], member_id: [u8], on: u64, mut out: [u8]) -> i32 {
+    if on > 1 { return NONE }
+    let .Some(s) = state_whole(state) else { return NONE }
+    let .Some(id) = text_in(member_id) else { return NONE }
+    if s.place(id) is .Some(i) {
+        if s.members[i].own != (on == 1) {
+            s.members[i].own = on == 1
+            if on == 1 { s.choose(i, s.all, s.ids.clone(), s.kinds.clone()) }
+        }
+    }
+    out_state(s, mut out)
+}
+
+fn State.choose(mut s: State, i: u64, all: bool, move ids: Vec<str>, move kinds: Vec<str>) {
+    s.members[i].own_all = all
+    s.members[i].own_ids = ids
+    s.members[i].own_kinds = kinds
+}
+
+/// Of `share` its `all`, `ids` and `kinds`.
+@export("vb_mac_set_member_share")
+pub fn vb_mac_set_member_share(state: [u8], member_id: [u8], share: [u8], mut out: [u8]) -> i32 {
+    let .Some(s) = state_whole(state) else { return NONE }
+    let .Some(id) = text_in(member_id) else { return NONE }
+    let .Some(t) = state_whole(share) else { return NONE }
+    if s.place(id) is .Some(i) {
+        s.members[i].own = true
+        s.choose(i, t.all, t.ids.clone(), t.kinds.clone())
+    }
+    out_state(s, mut out)
+}
+
+@export("vb_mac_share_member_saves")
+pub fn vb_mac_share_member_saves(state: [u8], member_id: [u8], accepted: [u8], mut out: [u8]) -> i32 {
+    let .Some(s) = state_whole(state) else { return NONE }
+    let .Some(id) = text_in(member_id) else { return NONE }
+    let i = mac.wire.In.new(accepted)
+    let .Some(ids) = i.texts() else { return NONE }
+    if !i.done() { return NONE }
+    match s.chooser(id) {
+        .Some(k) => { if !s.members[k].own_all { add(mut s.members[k].own_ids, ids) } },
+        .None => { if !s.all { add(mut s.ids, ids) } },
+    }
+    out_state(s, mut out)
+}
+
+fn add(mut to: Vec<str>, ids: [str]) {
+    let there = set_of(to)
+    for i in 0..ids.len() { if there.insert(ids[i].clone()) { to.push(ids[i].clone()) } }
+}

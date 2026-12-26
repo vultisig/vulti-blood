@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -22,7 +23,15 @@ import (
 	"tailscale.com/types/logger"
 )
 
-// relay is a DERP server and STUN server, on 127.0.0.1 only.
+// relayIP is where the relay listens: this machine alone, or an address of a namespace's (../libtailcat/netlab.py).
+var relayIP = func() string {
+	if ip := os.Getenv("VN_RELAY_IP"); ip != "" {
+		return ip
+	}
+	return "127.0.0.1"
+}()
+
+// relay is a DERP server and STUN server, on relayIP only.
 type relay struct {
 	d         *derpserver.Server
 	tls       *httptest.Server
@@ -61,6 +70,12 @@ func startRelay(refuseDERP bool) *relay {
 	})
 	quiet := log.New(io.Discard, "", 0)
 	r.tls = httptest.NewUnstartedServer(h) // httptest listens on 127.0.0.1
+	if relayIP != "127.0.0.1" {
+		r.tls.Listener.Close()
+		var err error
+		r.tls.Listener, err = net.Listen("tcp4", relayIP+":0")
+		check(err)
+	}
 	r.tls.Config.ErrorLog = quiet
 	r.tls.Config.TLSNextProto = noH2
 	r.root, r.tls.TLS = relayCert()
@@ -72,7 +87,7 @@ func startRelay(refuseDERP bool) *relay {
 	r.tap, err = net.Listen("tcp4", "127.0.0.1:0")
 	check(err)
 	go r.runTap()
-	r.stun, err = net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	r.stun, err = net.ListenUDP("udp4", &net.UDPAddr{IP: net.ParseIP(relayIP)})
 	check(err)
 	go func() {
 		buf := make([]byte, 2048)
@@ -92,7 +107,7 @@ func startRelay(refuseDERP bool) *relay {
 
 func (r *relay) region(port int) *tailcfg.DERPRegion {
 	return &tailcfg.DERPRegion{RegionID: 1, RegionCode: "local", Nodes: []*tailcfg.DERPNode{{
-		Name: "local", RegionID: 1, HostName: "127.0.0.1", IPv4: "127.0.0.1", IPv6: "none",
+		Name: "local", RegionID: 1, HostName: relayIP, IPv4: relayIP, IPv6: "none",
 		DERPPort: port, STUNPort: r.stun.LocalAddr().(*net.UDPAddr).Port, InsecureForTests: true,
 	}}}
 }

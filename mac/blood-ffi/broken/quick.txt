@@ -1,0 +1,44 @@
+# As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
+quick_find_in_entries_ranked|mac/quick_calls.blood|s/let owner = if f.totp is .Some(t) { t.secret.is_empty() \&\& t.piece == 0 }/let owner = if f.totp is .Some(t) { t.secret.is_empty() \&\& false }/
+quick_find_in_entries_ranked|mac/quick_calls.blood|s/quick.find_in_entries_ranked(all, marked, q)/quick.find_in_entries_ranked(all, [], q)/
+changed_since|mac/quick_calls.blood|s/ \&\& e.retired_at == 0 \&\& e.updated_at > seen/ \&\& e.updated_at > seen/
+changed_since|mac/quick_calls.blood|s/e.updated_at > seen/e.updated_at >= seen/
+quick_store_new|mac/quick_calls.blood|s/    hold_store(quick.Store.new(), mut out)/    if out.len() > 9 { out[9] = 0; return NONE } else { hold_store(quick.Store.new(), mut out) }/
+quick_store_from_bytes|mac/quick_calls.blood|s/mac.key.refused(MALFORMED, mac.key.BAD_JSON, mut out)/mac.key.refused(MALFORMED, "sealed data is malformed", mut out)/
+quick_store_to_bytes|mac/quick_calls.blood|s/        s.write_json(mut b)/        s.write_json(mut b); b.push_byte(' ')/
+quick_store_get_begin|mac/quick_calls.blood|s/fn vb_mac_quick_store_get_begin(host: \[u8\], mut out: \[u8\]) -> i32 { look_begin(.Get, host/fn vb_mac_quick_store_get_begin(host: [u8], mut out: [u8]) -> i32 { look_begin(.Files, host/
+quick_store_find_begin|mac/quick_calls.blood|s/look_begin(.Find, query/look_begin(.Get, query/
+quick_store_find_with_files_begin|mac/quick_calls.blood|s/look_begin(.Files, query/look_begin(.Find, query/
+quick_store_passkeys_begin|mac/quick_calls.blood|s/look_begin(.Passkeys, rp_id/look_begin(.Get, rp_id/
+# A passkey alone given to password fill; Recent's mark lost.
+quick_store_get_finish|mac/quick_calls.blood|s/if c.password.is_empty() \&\& c.totp.is_none() { continue }//;s/if !c.password.is_empty() || c.totp.is_some() { n += 1 }/n += 1/
+quick_store_get_finish|mac/quick_calls.blood|s/        mac.wire.put_flag(mut b, c.recent)/        mac.wire.put_flag(mut b, false)/
+quick_store_find_finish|mac/quick_calls.blood|s/look_finish(h, .Find, query/look_finish(h, .Files, query/
+quick_store_find_with_files_finish|mac/quick_calls.blood|s/look_finish(h, .Files, query/look_finish(h, .Find, query/
+quick_store_passkeys_finish|mac/quick_calls.blood|s/look_finish(h, .Passkeys, rp_id, ids/look_finish(h, .Passkeys, rp_id, []/
+# The key asked once for two answers; a store written though the key refused; an edit as an add.
+quick_save_points|mac/quick_calls.blood|s/    if !c.password.is_empty() { b.password = "-" }//
+quick_save_finish|mac/quick_calls.blood|s/let n = 24 \* std.num.min(std.num.min(asked, a.good.len() \/ 32), 2)/let n = 24 * std.num.min(asked, 2)/
+quick_store_to_bytes|mac/quick_calls.blood|s/        .Some(name) => s.upsert_edit(host, name, move c, mut rng)?,/        .Some(_) => s.upsert(host, move c, mut rng)?,/
+quick_save_finish|mac/quick_calls.blood|s/    s.done = true$/    s.done = false/
+quick_store_upsert_begin|mac/quick_calls.blood|s/save_begin(h, host, .None, credential, mut out)/save_begin(h, "x.com", .None, credential, mut out)/
+quick_store_upsert_edit_begin|mac/quick_calls.blood|s/save_begin(h, host, .Some(was), credential, mut out)/save_begin(h, "x.com", .Some(was), credential, mut out)/
+# A rebuild: the memo not asked, not trimmed, trimmed after a refusal, given nothing after one.
+quick_rebuild_points|mac/quick_calls.blood|s/let at = r.memo.find(peer)/let at: Option<u64> = if false { r.memo.find(peer) } else { .None }/
+quick_key_memo_count|mac/quick_calls.blood|s/    if got < missing {/    if true {/
+quick_key_memo_count|mac/quick_calls.blood|s/    if got < missing {/    if false {/
+quick_key_memo_count|mac/quick_calls.blood|s/if w.known\[i\] || next >= got { continue }/if w.known[i] || got < missing { continue }/
+quick_rebuild_points|mac/quick_calls.blood|s/if 2 + (m.points\[at + 64\] \& 1) == peer\[0\]/if peer[0] == 2/
+quick_rebuild_finish|mac/quick_calls.blood|s/    if got == missing {/    if got + 1 >= missing {/
+quick_store_rebuild_begin|mac/quick_calls.blood|s/(slots + decoys + 15) \/ 16 \* 16 - slots/decoys/
+quick_store_rebuild_with_begin|mac/quick_calls.blood|s/rebuild_begin(memo, entries, \[\], decoys, mut out)/rebuild_begin(memo, entries, [], decoys + 1, mut out)/
+quick_store_to_bytes|mac/quick_calls.blood|s/rebuild_begin(memo, entries, recent, decoys, mut out)/rebuild_begin(memo, entries, [], decoys, mut out)/
+quick_store_rebuild_ranked_begin|mac/quick_calls.blood|s/    if recent.len() == 0 { return NONE }/    if recent.len() != 4 { return NONE }/
+# The memo on disk: another label, the points not in order, any device's key taken, a clear that clears nothing.
+quick_key_memo_seal|mac/quick_calls.blood|s/const MEMO_LABEL: str = "quick-key-memo"/const MEMO_LABEL: str = "quick-memo"/
+quick_key_memo_seal|mac/quick_calls.blood|s/plain.push_u32_be(device_public/plain.push_u32_le(device_public/
+quick_key_memo_count|mac/quick_calls.blood|s/if !std.bytes.eq(r.take(n)?, device_public) || /let _ = r.take(n)?; if /
+quick_key_memo_count|mac/quick_calls.blood|s/|mut m| { m.wipe(); true }/|mut m| { let _ = m.len(); true }/
+quick_key_memo_open|mac/quick_calls.blood|s/.Some(.None) => hold_memo(Memo.empty(), mut out)/.Some(.None) => NONE/
+quick_key_memo_new|mac/quick_calls.blood|s/    hold_memo(Memo.empty(), mut out)$/    if out.len() > 9 { return NONE } else { hold_memo(Memo.empty(), mut out) }/
+quick_key_memo_clear|mac/quick_calls.blood|s/    out\[0\] = 1$/    out[0] = 0/

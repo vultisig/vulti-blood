@@ -1,16 +1,17 @@
 # The Mac app on the Blood core: where it stands
 
-**An experiment. Nothing ships, no cryptographer has read the code that joins the ports, and no Swift was ever compiled.** Linux x86-64 only. Rust `3f6bfc16`.
+**An experiment. Nothing ships, and no cryptographer has read the code that joins the ports.** All results here are of Linux x86-64; the Mac's are in `../handoff/mac/`. Rust `3f6bfc16`.
 
 **The goal (decision 27): the first Mac build, the app's screens over Blood with no Rust core linked.** One Blood library (`mac/blood-ffi`) answers the calls; one generated Swift file
 (`mac/swift/DropIn/vulti_ffi.swift`) takes the place of UniFFI's, so that no other Swift file changes. Each call is compared with vulti-ffi on two seeds and two back ends: 0 wrong, 0 traps, and caught when it is broken on purpose.
 
 ## For the Mac session
 
-**Take now:** `mac/swift/drop-in.sh <a worktree of vulti at 3f6bfc16>`, then build with `ARCHS=arm64 VULTI_RUST=YES`. The script says at its top what it changes. Compile errors in `mac/swift/App/Core.swift` or `App/binding.py` are the likely ones: mend them
-there, not in `DropIn/`, and run `mac/swift/generate.sh`; or send me the errors. Calls that are not in Blood yet compile, and stop the app with their name when made (`blood: not here yet: ...`): the table below.
+**Take now: all of the app's calls are in.** `mac/swift/drop-in.sh <a worktree of vulti at 3f6bfc16>`, then build with `ARCHS=arm64 VULTI_RUST=YES`. The first attempt (`../handoff/mac/first-build-attempt-1.md`, 184 exports) compiled with one error, mended here;
+**the Swift for the calls since then was not compiled.** Errors are likeliest in `mac/swift/App/Core.swift` (from `Asked` on, and everything after `openSharePackage`) or `App/binding.py`: mend them there, not in `DropIn/`, and run `mac/swift/generate.sh`
+(`VULTI_FFI_SWIFT=<UniFFI's file>` where the clone is not beside this one); or send me the errors. 25 calls of UniFFI's file that no app code makes are not there; one of them would stop the app and write its name to the log.
 
-- **The fork** is taken as it is: `. fork/env.sh`, then the script; it prints which Blood it uses. macOS 14.4 is set for the library and the app. All results here are of 0.0.22. Run first: `cc -I<out> mac/blood-ffi/test.c <out>/libvulti_blood.a -o t`, with cases made on Linux or by
+- **The fork** is taken as it is: `. fork/env.sh`, then the script (the caller's `PATH` comes first now, no `HOME` of its own is needed); it prints which Blood it uses. macOS 14.4 is set for the library and the app. All results here are of 0.0.22. Run first: `cc -I<out> mac/blood-ffi/test.c <out>/libvulti_blood.a -o t`, with cases made on Linux or by
   `mac/differential` (Rust, offline: `cargo build --release --locked`); it prints counts only.
 - **`VULTI_RUST=YES` matters for all three measurements:** in Release it is NO, and the app then answers sites, the list and imports with Swift code of its own. The size baseline was taken with NO.
 - **The app's own identity** (`handoff/mac/APP-IDENTITY.md`) is the private branch's: the script changes none of it, and ends with the lines that still name the real app. While there are any, do not launch.
@@ -23,31 +24,31 @@ there, not in `DropIn/`, and run `mac/swift/generate.sh`; or send me the errors.
 
 ## The 294 calls
 <!-- calls -->
-**167 of 294 done, 127 in progress, none not started.**
+**294 of 294 done, 0 in progress, none not started.**
 
 | Feature | | Done | In progress |
 |---|---|---|---|
 | Unlock | 10 of 10 | KeyShare: fromBytes, deviceId, epoch, members, partialUnlock, publicShares, toBytes, vaultPublicKey; Vault: unlock, unlockChallenge | - |
-| Vault session, decoy, activity | 4 of 23 | Vault: fromBytes, sealEntry, toBytes; createVaultUnlocked | ActivityBox: init, fromBytes, record, toBytes; UnlockedVault: addActivity, createDecoy, keepDecoyActivity, mirror, openActivityBox, openDecoy, reconcile, resolve, sealEntry, setActivityDecoy; activityBoxSize, activityEvent, activityLine, activityMaxShown, decoyEntry |
-| List model | 1 of 8 | titleLetter | EntryIndex: init, factors, passkeys, pick, site, view; entryIndex |
+| Vault session, decoy, activity | 23 of 23 | ActivityBox: init, fromBytes, record, toBytes; UnlockedVault: addActivity, createDecoy, keepDecoyActivity, mirror, openActivityBox, openDecoy, reconcile, resolve, sealEntry, setActivityDecoy; Vault: fromBytes, sealEntry, toBytes; activityBoxSize, activityEvent, activityLine, activityMaxShown, createVaultUnlocked, decoyEntry | - |
+| List model | 8 of 8 | EntryIndex: init, factors, passkeys, pick, site, view; entryIndex, titleLetter | - |
 | Items and edits | 28 of 28 | cleanAltHosts, cleanLabel, entryUsage, idFromBarcode, idFromPrintedText, idFromText, itemKinds, itemPhotoLabel, itemPhotos, itemSearchText, itemTitle, itemWithPhotos, labelMenu, loginLabelName, loginLabels, normalizeLoginUrl, openSiteUrl, pendingPassword, recentEntry, secondFactorLabel, secondFactorMethods, usageLine, usesEntry, wifiFromQr, wifiQr, withNoteLine, withPasswordHistory, newLogin | - |
-| Import, export, backup | 14 of 16 | LoginImport: counts, listed, toSave, wipe; backupHeaderLength, backupPreambleLength, isCodeTransfer, loginsCsv, parseCodeExport, parseCodeTransfer, planCodeImport, importNotIn, planImportRows, planPasswordImport | UnlockedVault: backupHeader, openBackup |
+| Import, export, backup | 16 of 16 | LoginImport: counts, listed, toSave, wipe; UnlockedVault: backupHeader, openBackup; backupHeaderLength, backupPreambleLength, isCodeTransfer, loginsCsv, parseCodeExport, parseCodeTransfer, planCodeImport, importNotIn, planImportRows, planPasswordImport | - |
 | Password generator | 3 of 3 | defaultPasswordStyle, generatePassword, passwordStrength | - |
 | Password health | 3 of 3 | breachPrefixes, changePasswordUrl, passwordHealth | - |
-| One-time codes | 5 of 6 | parseOtpauth, totpCode, totpFixedValue, totpFromSecret, totpJoin | UnlockedVault: codePieces |
-| Passkeys | 0 of 6 | - | QuickStore: passkeys; passkeyAssert, passkeyCreate, passkeyFolds, passkeyIdentities, passkeyRegister |
-| Pairing and sync | 0 of 40 | - | SecureSession: open, peerIdentity, seal; SessionInitiator: init, finish, qr; SessionResponder: init, complete, response; VaultLog: init, fromBytes, add, apply, count, deltaFor, deltaPartsFor, deltaPartsForSketch, fingerprint, sketch, summary, toBytes, version; deltaChanges, deviceEntry, newPqIdentitySeed, openDevicePackage, openUnsyncedNote, ownIdentity, packDelta, packSummary, qrLink, qrWithTailcat, qrWithVault, readOffer, sealDevicePackage, sealUnsyncedNote, sketchFingerprint, splitQr, unpackSync, unseenDevices |
-| Sharing | 0 of 18 | - | UnlockedVault: acceptedIdOf, memberSaveAllowed; acceptedEntryId, acceptedSaveId, memberShare, openSharePackage, sealSharePackage, setMemberShare, shareKinds, shareMemberSaves, shareOwnChoice, shareStatusEntry, shareableKinds, sharedBlobs, sharedDigest, sharedEntry, sharedLogins, sharedIds |
+| One-time codes | 6 of 6 | UnlockedVault: codePieces; parseOtpauth, totpCode, totpFixedValue, totpFromSecret, totpJoin | - |
+| Passkeys | 6 of 6 | QuickStore: passkeys; passkeyAssert, passkeyCreate, passkeyFolds, passkeyIdentities, passkeyRegister | - |
+| Pairing and sync | 40 of 40 | SecureSession: open, peerIdentity, seal; SessionInitiator: init, finish, qr; SessionResponder: init, complete, response; VaultLog: init, fromBytes, add, apply, count, deltaFor, deltaPartsFor, deltaPartsForSketch, fingerprint, sketch, summary, toBytes, version; deltaChanges, deviceEntry, newPqIdentitySeed, openDevicePackage, openUnsyncedNote, ownIdentity, packDelta, packSummary, qrLink, qrWithTailcat, qrWithVault, readOffer, sealDevicePackage, sealUnsyncedNote, sketchFingerprint, splitQr, unpackSync, unseenDevices | - |
+| Sharing | 18 of 18 | UnlockedVault: acceptedIdOf, memberSaveAllowed; acceptedEntryId, acceptedSaveId, memberShare, openSharePackage, sealSharePackage, setMemberShare, shareKinds, shareMemberSaves, shareOwnChoice, shareStatusEntry, shareableKinds, sharedBlobs, sharedDigest, sharedEntry, sharedLogins, sharedIds | - |
 | Co-signers | 13 of 13 | UnlockedVault: cosignProof, cosignProofOk, cosignerPieces; cosignUnlock, cosignerFirstId, cosignerLastId, enrollCosigner, enrollPart, newEnrollSeed, nextCosignerId, openEnrollPart, sealEnrollPart, shareWithCosigner | - |
 | Emergency key | 23 of 23 | EmergencyKey: open, epoch, isHidden, isKeyOf, shareFor; HiddenPicture: init, decoy, fromBytes, bytes, seal; KeyShare: hasEmergencyKey, withSealedKey; decoyEmergencyCode, decoyEmergencyKey, emergencyDecoySealed, emergencyDeviceId, emergencyMembers, isEmergencyKey, minPassphraseLength, restoreUnlock, sealEmergencyCode, sealEmergencyKey, spareKeyId | - |
 | SSH | 23 of 23 | KeyShare: hasSigningRoot, sshNewKey, sshSealedShare; SshShare: cosign, deviceId, sign; SshSignSession: commitment, finish; sshAgentBodyLength, sshAgentFailure, sshAgentIdentities, sshAgentRequest, sshAgentSignature, sshAuthorizedKey, sshDescribe, sshDeviceKey, sshDeviceSignature, sshFingerprint, sshKeyBlob, sshKeyIdField, sshOpenShare, sshSignerField, sshSignerTwo | - |
-| Quick access (locked) | 0 of 18 | - | QuickKeyMemo: init, open, clear, count, seal; QuickStore: init, fromBytes, rebuild, rebuildRanked, rebuildWith, find, findWithFiles, get, toBytes, upsert, upsertEdit; changedSince, quickFindInEntriesRanked |
+| Quick access (locked) | 18 of 18 | QuickKeyMemo: init, open, clear, count, seal; QuickStore: init, fromBytes, rebuild, rebuildRanked, rebuildWith, find, findWithFiles, get, toBytes, upsert, upsertEdit; changedSince, quickFindInEntriesRanked | - |
 | Sites | 7 of 7 | normalizeHost, siteClean, siteLabels, siteLookup, siteOfLogin, siteToStore, siteWithoutWww | - |
 | Pictures | 5 of 5 | EmergencyKey: fromPicture; HiddenPicture: hide; emergencyGalleryCount, emergencyGalleryPicture, emergencyGalleryStyle | - |
-| Files | 13 of 18 | fileBlobId, folderPath, isFileBlobId, maxBlobSize, maxFileSize, openFile, sealFile, fileSize, fileType, folderMoved, folderNamed, foldersInOrder, foldersInside | EntryIndex: countIn, filesFound, filesIn, folders, moved |
-| Agent tools: ask-first grants | 0 of 4 | - | grantItem, memberLogins, runningGrants, sealLoginGrant |
+| Files | 18 of 18 | EntryIndex: countIn, filesFound, filesIn, folders, moved; fileBlobId, folderPath, isFileBlobId, maxBlobSize, maxFileSize, openFile, sealFile, fileSize, fileType, folderMoved, folderNamed, foldersInOrder, foldersInside | - |
+| Agent tools: ask-first grants | 4 of 4 | grantItem, memberLogins, runningGrants, sealLoginGrant | - |
 | Setup, reshare, add device | 15 of 15 | KeyShare: isOneDevice; ReshareSession: init, dealing, shareFor; SetupSession: init, oneDevice, twoDevices, dealing, finalize, members, shareFor; addDeviceFinalize, emergencyFinalize, newKeysFinalize, reshareFinalize | - |
-| Vault names and slots | 0 of 7 | - | VaultSlot: decoy, derive, open, seal, tag; decoyVaultSlot, normalizeVaultName |
+| Vault names and slots | 7 of 7 | VaultSlot: decoy, derive, open, seal, tag; decoyVaultSlot, normalizeVaultName | - |
 <!-- end -->
 
 ## Proof, by group
@@ -67,6 +68,13 @@ there, not in `DropIn/`, and run `mac/swift/generate.sh`; or send me the errors.
 | emergency: codes and pictures | 22 | 120,227 and 3,368 | 33 of 33 | `step4/emergency.md` |
 | cosign: co-signers | 16 | 205,589 | 20 of 20 | `step4/cosign.md` |
 | opening: a vault made, opened, restored | 10 | 50,155 | 20 of 20 | `step4/opening.md` |
+| pairing: QR, sessions of two devices, packages | 26 | 83,559 | 36 of 36 | `step6/pairing.md` |
+| slots, passkeys, quick: the locked store, names | 41 | 142,090 | 60 of 60 | `step6/quick.md` |
+| sharing and grants | 23 | 134,219 | running; first 38 caught | `step6/sharing.md` |
+| list: `EntryIndex` | 13 | 51,136 and 12,631 | running; first 4 caught | to come |
+| activity, the decoy vault, backups | 18 | 33,694 | 32 of 32 | `step6/activity.md` |
+| log: the vault's log, what a sync sends | 20 | 83,152 | running | to come |
+| reconcile: reconcile, resolve, mirror, seal | 4 | 0 wrong on two seeds before the merge; running again now | running | to come |
 
 The other two exports are `interfaceVersion` and `objectEnd`.
 
@@ -84,4 +92,4 @@ All at `3f6bfc16` and pushed: totp, psl, health, usage, login_page, password_imp
 - Speed (decision 13): being measured, no tuning.
 
 ## In work
-Six groups at once: the vault's log and reconcile; activity, decoy and backup; pairing and packages; sharing and grants; quick store, passkeys and vault names; the list. Then the parity table (`parity.md`) and the speed table (`speed.md`).
+Broken copies of sharing, the list, the log and reconcile; the speed table (`speed.md`); then the whole again over the ports with their last wipes.

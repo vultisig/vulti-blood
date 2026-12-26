@@ -1,0 +1,14 @@
+# As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
+normalize_vault_name|mac/slots.blood|s/match normal(n) { .Some(it) => good(it, mut out)/match normal(n) { .Some(it) => good(n, mut out)/
+decoy_vault_slot|mac/slots.blood|s/3 + more % 6/3 + more % 5/
+decoy_vault_slot|mac/slots.blood|s/    let more = random_u32()?/    let more = kind/
+vault_slot_derive_begin|mac/slots.blood|s/match normal(n) { .Some(it) => slot_point(it, mut out)/match normal(n) { .Some(it) => slot_point(n, mut out)/
+vault_slot_decoy_begin|mac/slots.blood|s/const DECOY_INPUT: \[u8\] = b"\\x00decoy"/const DECOY_INPUT: [u8] = b"decoy"/
+vault_slot_derive_finish|mac/slots.blood|s/if z.len() != 32 { a.odd = true }/if z.len() < 32 { a.odd = true }/;s/if !a.odd { for b in z { a.good.push(b) } }/if !a.odd { for i in 0..32 { a.good.push(z[i]) } }/
+vault_slot_derive_finish|mac/slots.blood|s/"device key: $r"/"$r"/
+vault_slot_decoy_finish|mac/slots.blood|s/    if a.odd { return mac.key.refused/    if a.odd \&\& a.refused.is_some() { return mac.key.refused/
+vault_slot_tag|mac/slots.blood|s/const KEY_INFO: str = "vulti\/vault-slot\/key\/v1"/const KEY_INFO: str = "vulti\/vault-slot\/tag\/v1"/;s/|s| { tag = s.tag; true }/|s| { tag = s.tag; tag[0] = '0'; true }/
+vault_slot_seal|mac/slots.blood|s/xchacha.seal(key, nonce, tag, padded/xchacha.seal(key, nonce, tag[..32], padded/
+vault_slot_seal|mac/slots.blood|s/(plaintext.len() + 4 + BUCKET - 1)/(plaintext.len() + 4 + BUCKET)/
+vault_slot_open|mac/slots.blood|s/    if sealed.len() < OVER { return mac.key.refused(MALFORMED/    if sealed.len() < 24 { return mac.key.refused(MALFORMED/;s/    let room = sealed.len() - OVER/    let room = std.num.max(sealed.len(), OVER) - OVER/
+vault_slot_open|mac/slots.blood|s/if r.take(len.to_u64()) is .Some(plain)/if r.take(std.num.min(len.to_u64(), r.remaining())) is .Some(plain)/

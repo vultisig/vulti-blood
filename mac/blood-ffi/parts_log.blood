@@ -1,0 +1,10 @@
+// What reconcile.blood needs of blood/vault beside its own functions: a look at
+// what a session has read already, which only its namespace may. No logic.
+//
+// EXPERIMENT. Nothing ships.
+namespace vault
+
+/// Where the session keeps the opened record of this name, if it does.
+pub fn UnlockedVault.known(u: UnlockedVault, record: str) -> Option<u64> { u.opened.get_cloned(record) }
+pub fn UnlockedVault.known_entry(u: UnlockedVault, place: u64) -> view vault.entry.Entry from { u } { u.kept[place].entry }
+pub fn UnlockedVault.known_authenticated(u: UnlockedVault, place: u64) -> bool { u.kept[place].authenticated }

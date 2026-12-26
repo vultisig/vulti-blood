@@ -1,0 +1,13 @@
+// The file mac/blood-ffi adds to blood/quick's namespace, as parts_vault.blood does to blood/vault's.
+namespace quick
+
+/// How many slots `Store.rebuild_ranked` writes for `entries`, before its decoys: one for each site and one for
+/// each name that has rows. So the caller knows how many random bytes it takes, and how many points it asks at most.
+pub fn rebuilt_slots(entries: [vault.entry.Entry]) -> u64 needs { vault.sites.Psl } {
+    let none: Vec<str> = []
+    let g = group(entries, none)
+    let n = g.by_host.len()
+    for r in g.by_name { if !r.rows.is_empty() { n += 1 } }
+    g.wipe()
+    n
+}

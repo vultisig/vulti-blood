@@ -14,8 +14,8 @@
 | Joining the relay again | **done**: transfers with the real tailcat live through it | `tailcat.md` |
 | Relay choice | **done on loopback**, as the apps choose | `relaymap.md` |
 | **Drop-in library**: libtailcat's C interface over it (first Mac build, decision 27) | **works on Linux** with the Go library both ways, through a relay; never run on a Mac | `libtailcat.md` |
-| SACK and CUBIC (from gVisor) | after direct paths (coordinator, decision 27), not started | `plan.md`, `tcp6.md` |
-| direct paths, moving between networks | **next**; the last proof needs the owner's Mac for two networks | `plan.md` |
+| SACK and CUBIC (from gVisor) | **next**, not started | `plan.md`, `tcp6.md` |
+| Direct paths, moving between networks | **work on Linux** with the real tailcat, also between two homes behind routers made here; IPv4 alone; never between real networks, nor on a Mac | `direct.md` |
 | iroh relay, then iroh QUIC | **parked** (owner, 2026-12-26): focus is tailcat relay and direct parity | `plan.md`, `iroh-wire.md` |
 
 ## For the Mac session
@@ -42,6 +42,7 @@ cp $H/libtailcat_macos.a /tmp/libtailcat_macos.go.a && cp /tmp/tc-blood/libtailc
 | waiting | `os_sync_wait_on_address` (14.4 and later) | a call that never returns, or fails at start on 14.0 to 14.3 |
 | the relay's certificate | the keychain's trust settings, by `std.sys.TlsRoots`; no framework to link. Read at every connection to the relay: **time it** | every dial ends in TC_TIMEOUT |
 | random, clock | `std.sys.Random`, `std.sys.Clock` | |
+| direct paths | `getifaddrs` and an unconnected UDP socket, by `std.sys.Net`. macOS 15 asks the user before an app may talk to the local network | `endpoint` stays empty in `live.py`; set `TS_DEBUG_NEVER_DIRECT_UDP=1` to rule them out |
 | a sleeping Mac | the clock may stand still; the relay is then joined again late | no sync for a while after waking |
 | stacks | the thread asks for 8 MiB itself; the calls run on the app's threads, 512 KiB there. On Linux all of `live.py` passes from threads of 256 KiB | a crash inside a call |
 | two Blood libraries in one app | runtime names under `tcbrt_` here, `vulti_blood_` there | duplicate symbols |
@@ -50,7 +51,7 @@ cp $H/libtailcat_macos.a /tmp/libtailcat_macos.go.a && cp /tmp/tc-blood/libtailc
 
 1. **Stage 1**: TLS to the relay (upstream `pkg/tls` X.509 under the DERP client), fetch the relay map and choose a region, rejoin on drop/`Gone`/`Restarting`. Loopback against our own TLS relay, then one public-relay run. **All of it is done**, once also through a public relay: `tls.md`, `tailcat.md`, `relaymap.md`. Upstream's `tls` resolves offline once the package mirror under `/opt/blood23/use/23rel/v1/pkgs/git` holds all of v0.0.23: fetch it there from a full clone with `--refetch --no-filter`, and unset `remote.origin.promisor` and `partialclonefilter`.
 2. **Stage 2**: SACK and CUBIC ported from gVisor (closes the up-to-5x gap in `tcp6.md`).
-3. **Stage 3**: direct paths and moving between networks, from magicsock/disco; a real two-network run needs the owner's Mac + a cloud session (listed in `plan.md`).
+3. **Stage 3**: direct paths and moving between networks: **done here** (`direct.md`); a real two-network run needs the owner's Mac + a cloud session (listed in `plan.md`).
 4. iroh is **parked** (owner, 2026-12-26).
 
 Also owed: the `std.crypto.x25519` stack-residue reproducer on upstream dev (decision 16). The relay-key crash is qualified (`relay-key-crash.md`), nothing filed. The agent's stand-ins (`blood/helpers/agent_net`, frozen) and the moved fork remain for later.

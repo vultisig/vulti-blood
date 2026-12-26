@@ -1,0 +1,367 @@
+// vulti-ffi's `VaultSlot`, `decoy_vault_slot` and `normalize_vault_name`
+// (lib.rs), over blood/vaults' names, blood/quick's `blind_slot` and
+// blood/xchacha. And what every call shares that asks the device's key.
+//
+// blood/vaults has the slot itself over a service of Vulti's Rust cryptography
+// (`extern`: no layer can stand in for it), so its sealing, opening and decoy
+// are written here step by step as in vaults.rs, as files.blood does for files.
+//
+// THE DEVICE'S KEY stays with the app. A call that asks it is two:
+//  - `_begin` gives the points it is to be asked for, in the Rust's order, once
+//    for each time the Rust asks;
+//  - `_finish` takes `KeyAnswers`: the answers as far as there are any, and,
+//    when the key refused, what it said. It does what the Rust does with a key
+//    that answers so: also when it refuses in the middle.
+// The points come of the port's own code, run with a key that writes down what
+// it is asked (`Asking`): no order is written twice.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.slots
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const OK: u8 = 0
+const MALFORMED: u8 = 1
+const OTHER: u8 = 3
+const DEVICE_KEY: u8 = 7
+
+pub fn text(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+/// u8 0 and bytes with their length.
+pub fn good(x: [u8], mut out: [u8]) -> i32 {
+    if out.len() < 5 + x.len() { return TOO_SMALL }
+    out[0] = OK
+    std.bytes.store_u32_le_slice(mut out, 1, x.len().to_u32())
+    let _ = std.slice.copy_bytes(mut out[5..], x)
+    5 + x.len().to_i32()
+}
+
+// ------------------------------------------------------- the device's key
+
+const POINT: u64 = 33
+
+pub struct Peers { points: Vec<u8> }
+
+pub fn asking() -> std.sync.Shared<std.sync.Mutex<Peers>> { std.sync.Shared.new_mutex<Peers>(Peers { points: [] }) }
+
+/// What was asked, 33 bytes a point.
+pub fn all_asked(move state: std.sync.Shared<std.sync.Mutex<Peers>>) -> Vec<u8> {
+    let points = std.sync.Shared.with_mutex<Peers, Vec<u8>>(state, |mut p: Peers| -> Vec<u8> { std.mem.take(mut p.points) })
+    std.sync.Shared.release_mutex<Peers>(move state)
+    points
+}
+
+/// What stands for the answer where there is none yet: another for each point.
+pub fn stand_in(peer: [u8], mut to: [u8]) { let _ = std.slice.copy_bytes(mut to, std.crypto.sha256(peer)) }
+
+/// Writes down the points. What is made with its answers is thrown away.
+pub layer Asking(state: std.sync.Shared<std.sync.Mutex<Peers>>): quick.DeviceKey {
+    fn ecdh(peer: [u8], mut to: [u8]) fails { quick.Error } {
+        std.sync.Shared.with_mutex<Peers, ()>(state, |mut p: Peers| { for b in peer { p.points.push(b) } })
+        stand_in(peer, mut to)
+    }
+}
+
+/// A point as the app's key takes it: X9.63, 65 bytes. False when it is none.
+pub fn long(short: [u8], mut to: [u8; 65]) -> bool {
+    try { let _ = key_shares.p256.encode(key_shares.p256.decode_key(short)?, false, mut to)?; true } catch { _ => false }
+}
+
+/// u8 0 and a list of points.
+pub fn put_points(points: [u8], mut out: [u8]) -> i32 {
+    let n = points.len() / POINT
+    let b = std.bytes.Bytes.with_capacity(5 + 69 * n)
+    b.push_byte(OK)
+    b.push_u32_le(n.to_u32())
+    for i in 0..n {
+        let p: [u8; 65] = [0; 65]
+        if !long(points[(POINT * i)..(POINT * (i + 1))], mut p) { return NONE }
+        b.push_u32_le(65)
+        b.push_bytes(p)
+    }
+    mac.wire.put(b, mut out)
+}
+
+/// `KeyAnswers`. SECRET: `wipe` it.
+pub struct Answers {
+    /// Those of 32 bytes, up to the first that is not.
+    good: Vec<u8>
+    /// One of another length was after them.
+    odd: bool
+    /// `reason` of the error the key threw.
+    refused: Option<str>
+}
+
+pub fn Answers.wipe(mut a: Answers) { a.good.zeroize() }
+
+pub fn Answers.read(frame: [u8]) -> Option<Answers> {
+    let r = std.bytes.Reader.new(frame)
+    let n = r.u32_le()?.to_u64()
+    if n > r.remaining() / 4 { return .None }
+    // At its full size, so that it leaves no copy by growing.
+    let a = Answers { good: Vec.with_capacity(32 * n), odd: false, refused: .None }
+    if a.read_rest(n, mut r).is_some() { return .Some(a) }
+    a.wipe()
+    .None
+}
+
+fn Answers.read_rest(mut a: Answers, n: u64, mut r: std.bytes.Reader) -> Option<()> {
+    for _ in 0..n {
+        let len = r.u32_le()?
+        let z = r.take(len.to_u64())?
+        if z.len() != 32 { a.odd = true }
+        if !a.odd { for b in z { a.good.push(b) } }
+    }
+    match r.u8()? {
+        0 => {},
+        1 => {
+            let len = r.u32_le()?
+            a.refused = .Some(text(r.take(len.to_u64())?)?)
+        },
+        _ => return .None,
+    }
+    if r.is_empty() { .Some(()) } else { .None }
+}
+
+/// Room for any refusal.
+pub fn Answers.room(a: Answers) -> u64 { 128 + (match a.refused { .Some(r) => r.len(), .None => 0 }) }
+
+/// What the Rust says where the answers end: `Adapter::ecdh`. Of fewer than
+/// were asked for, and no word why: no answer at all.
+pub fn Answers.ended(a: Answers, mut out: [u8]) -> i32 {
+    if a.odd { return mac.key.refused(DEVICE_KEY, "shared secret must be 32 bytes", mut out) }
+    match a.refused { .Some(r) => mac.key.refused(DEVICE_KEY, "device key: $r", mut out), .None => NONE }
+}
+
+@derive(Copy) pub struct Next { at: u64 }
+
+pub fn first_turn() -> std.sync.Shared<std.sync.Mutex<Next>> { std.sync.Shared.new_mutex<Next>(Next { at: 0 }) }
+pub fn last_turn(move t: std.sync.Shared<std.sync.Mutex<Next>>) { std.sync.Shared.release_mutex<Next>(move t) }
+
+/// The device's key, which has answered already: the answers in their order,
+/// and after them it refuses.
+pub layer Told(answers: [u8], state: std.sync.Shared<std.sync.Mutex<Next>>): quick.DeviceKey {
+    fn ecdh(peer: [u8], mut to: [u8]) fails { quick.Error } {
+        let at = std.sync.Shared.with_mutex<Next, u64>(state, |mut n: Next| -> u64 { n.at = n.at + 1; n.at - 1 })
+        if answers.len() / 32 <= at { fail .DeviceKey }
+        let _ = std.slice.copy_bytes(mut to, answers[(32 * at)..(32 * at + 32)])
+    }
+}
+
+/// What vulti-ffi's `VultiError` is for an error of blood/quick, with error.rs's words.
+pub fn failed(e: quick.Error, a: Answers, mut out: [u8]) -> i32 {
+    match e {
+        .DeviceKey => a.ended(mut out),
+        _ => failed_without(e, mut out),
+    }
+}
+
+/// Of a call that has asked no key yet.
+pub fn failed_without(e: quick.Error, mut out: [u8]) -> i32 {
+    match e {
+        .Malformed => mac.key.refused(MALFORMED, "sealed data is malformed", mut out),
+        .Decrypt => mac.key.refused(OTHER, "decryption failed", mut out),
+        .BadPoint => mac.key.refused(MALFORMED, "invalid curve point", mut out),
+        .BadHost => mac.key.refused(OTHER, "invalid host name", mut out),
+        .BadPasskey => mac.key.refused(MALFORMED, "invalid passkey request", mut out),
+        // Not the Rust's, or handled above.
+        .DeviceKey => NONE,
+        .Random => NONE,
+    }
+}
+
+// --------------------------------------------------------------- the slot
+
+const H2C_DST: str = "vulti/vault-slot/v1/P256_XMD:SHA-256_SSWU_RO_"
+const TAG_INFO: str = "vulti/vault-slot/tag/v1"
+const KEY_INFO: str = "vulti/vault-slot/key/v1"
+const DECOY_INPUT: [u8] = b"\x00decoy"
+const BUCKET: u64 = 4096
+const OVER: u64 = xchacha.OVERHEAD
+const TAG: u64 = 64
+
+/// `VaultSlot`: SECRET, the key of a vault's blob.
+pub linear struct Slot { tag: [u8; 64], key: [u8; 32] }
+
+pub fn Slot.release(move s: Slot) {
+    let Slot { tag, key } = move s
+    std.mem.volatile_zero(mut tag)
+    std.mem.volatile_zero(mut key)
+}
+
+fn bad_name(mut out: [u8]) -> i32 { mac.key.refused(OTHER, "invalid vault name", mut out) }
+
+fn normal(name: str) -> Option<str> {
+    try { .Some(vaults.normalize_vault_name(name)?) } catch { _ => .None }
+}
+
+@export("vb_mac_normalize_vault_name")
+pub fn vb_mac_normalize_vault_name(name: [u8], mut out: [u8]) -> i32 {
+    let .Some(n) = text(name) else { return NONE }
+    match normal(n) { .Some(it) => good(it, mut out), .None => bad_name(mut out) }
+}
+
+/// The point a slot is derived from.
+fn slot_point(input: [u8], mut out: [u8]) -> i32 {
+    let state = asking()
+    let tag: [u8; 64] = [0; 64]
+    let key: [u8; 32] = [0; 32]
+    let e: Option<quick.Error> = provide { Asking(state) } {
+        try { quick.blind_slot(input, H2C_DST, TAG_INFO, KEY_INFO, .BadHost, mut tag, mut key)?; .None } catch { e => .Some(e) }
+    }
+    let points = all_asked(move state)
+    if e is .Some(x) { return failed_without(x, mut out) }
+    put_points(points, mut out)
+}
+
+@inline(never)
+fn slot_from(input: [u8], answers: Answers, mut out: [u8]) -> i32 {
+    let state = first_turn()
+    let tag: [u8; 64] = [0; 64]
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    let e: Option<quick.Error> = provide { Told(answers.good, state) } {
+        try { quick.blind_slot(input, H2C_DST, TAG_INFO, KEY_INFO, .BadHost, mut tag, mut key)?; .None } catch { e => .Some(e) }
+    }
+    last_turn(move state)
+    if e is .Some(x) { return failed(x, answers, mut out) }
+    mac.held.hold<Slot>(move Slot { tag, key }, |move s| s.release(), mut out)
+}
+
+@export("vb_mac_vault_slot_derive_begin")
+pub fn vb_mac_vault_slot_derive_begin(name: [u8], mut out: [u8]) -> i32 {
+    let .Some(n) = text(name) else { return NONE }
+    match normal(n) { .Some(it) => slot_point(it, mut out), .None => bad_name(mut out) }
+}
+
+/// A new `VaultSlot`.
+@export("vb_mac_vault_slot_derive_finish")
+pub fn vb_mac_vault_slot_derive_finish(name: [u8], answers: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    let .Some(n) = text(name) else { return NONE }
+    let .Some(a) = Answers.read(answers) else { return NONE }
+    defer a.wipe()
+    if out.len() < a.room() { return TOO_SMALL }
+    match normal(n) { .Some(it) => slot_from(it, a, mut out), .None => bad_name(mut out) }
+}
+
+@export("vb_mac_vault_slot_decoy_begin")
+pub fn vb_mac_vault_slot_decoy_begin(mut out: [u8]) -> i32 { slot_point(DECOY_INPUT, mut out) }
+
+@export("vb_mac_vault_slot_decoy_finish")
+pub fn vb_mac_vault_slot_decoy_finish(answers: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    let .Some(a) = Answers.read(answers) else { return NONE }
+    defer a.wipe()
+    if out.len() < a.room() { return TOO_SMALL }
+    slot_from(DECOY_INPUT, a, mut out)
+}
+
+/// 64 hex digits, with their length.
+@export("vb_mac_vault_slot_tag")
+pub fn vb_mac_vault_slot_tag(h: u64, mut out: [u8]) -> i32 {
+    let tag: [u8; 64] = [0; 64]
+    let there = std.hot.try_with_box<Slot, bool>(h, |s| { tag = s.tag; true })
+    if there.is_none() { return mac.held.CLOSED }
+    if out.len() < 4 + TAG { return TOO_SMALL }
+    std.bytes.store_u32_le_slice(mut out, 0, 64)
+    let _ = std.slice.copy_bytes(mut out[4..], tag)
+    68
+}
+
+/// `VaultSlot::seal`: u8 0 and the nonce and what is sealed, padded to 4 KiB.
+@export("vb_mac_vault_slot_seal")
+pub fn vb_mac_vault_slot_seal(h: u64, plaintext: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { slot_seal_(h, plaintext, mut out) }
+}
+
+@inline(never)
+fn slot_seal_(h: u64, plaintext: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    let tag: [u8; 64] = [0; 64]
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    let there = std.hot.try_with_box<Slot, bool>(h, |s| { tag = s.tag; key = s.key; true })
+    if there.is_none() { return mac.held.CLOSED }
+    // Longer than a u32 can say: the Rust's refusal, before it draws.
+    if plaintext.len() > 4294967295 { return mac.key.refused(MALFORMED, "sealed data is malformed", mut out) }
+    let n = (plaintext.len() + 4 + BUCKET - 1) / BUCKET * BUCKET
+    let all = 5 + OVER + n
+    if out.len() < all { return TOO_SMALL }
+    if all > 2147483647 { return NONE }
+    let padded = std.bytes.Bytes.with_capacity(n)
+    defer padded.zeroize()
+    padded.push_u32_be(plaintext.len().to_u32())
+    padded.push_bytes(plaintext)
+    padded.resize(n, 0)
+    let nonce: [u8; 24] = [0; 24]
+    try { key_shares.fill_bytes(mut nonce)? } catch { _ => return NONE }
+    let sealed = try { let _ = xchacha.seal(key, nonce, tag, padded, mut out[5..all])?; true } catch { _ => false }
+    if !sealed { return mac.key.refused(MALFORMED, "sealed data is malformed", mut out) }
+    out[0] = OK
+    std.bytes.store_u32_le_slice(mut out, 1, (OVER + n).to_u32())
+    all.to_i32()
+}
+
+/// `VaultSlot::open`. SECRET: u8 0 and what was sealed.
+@export("vb_mac_vault_slot_open")
+pub fn vb_mac_vault_slot_open(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    slot_open_(h, sealed, mut out)
+}
+
+@inline(never)
+fn slot_open_(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
+    let tag: [u8; 64] = [0; 64]
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    let there = std.hot.try_with_box<Slot, bool>(h, |s| { tag = s.tag; key = s.key; true })
+    if there.is_none() { return mac.held.CLOSED }
+    if sealed.len() < OVER { return mac.key.refused(MALFORMED, "sealed data is malformed", mut out) }
+    let room = sealed.len() - OVER
+    let padded = std.bytes.Bytes.zeroed(room)
+    defer padded.zeroize()
+    let opened = try { let _ = xchacha.open(key, tag, sealed, mut padded.slice_mut(0, room))?; true } catch { _ => false }
+    if !opened { return mac.key.refused(OTHER, "decryption failed", mut out) }
+    let r = std.bytes.Reader.new(padded.view_of())
+    if r.u32_be() is .Some(len) {
+        if r.take(len.to_u64()) is .Some(plain) { return good(plain, mut out) }
+    }
+    mac.key.refused(MALFORMED, "sealed data is malformed", mut out)
+}
+
+const MOST_BUCKETS: u64 = 32
+
+/// `vaults::decoy`: a tag and a blob, all of it random. Room is asked for the
+/// longest there is, before anything is drawn.
+@export("vb_mac_decoy_vault_slot")
+pub fn vb_mac_decoy_vault_slot(mut out: [u8]) -> i32 {
+    if out.len() < 8 + TAG + MOST_BUCKETS * BUCKET + OVER { return TOO_SMALL }
+    provide { key_shares.System } { try { decoy_slot(mut out)? } catch { _ => NONE } }
+}
+
+fn decoy_slot(mut out: [u8]) -> i32 needs { key_shares.Vc } fails { key_shares.Error } {
+    let tag: [u8; 32] = [0; 32]
+    key_shares.fill_bytes(mut tag)?
+    let kind = random_u32()? % 8
+    let more = random_u32()?
+    let buckets = if kind <= 3 { 1 + more % 2 } else if kind <= 6 { 3 + more % 6 } else { 9 + more % 24 }
+    let n = buckets.to_u64() * BUCKET + OVER
+    std.bytes.store_u32_le_slice(mut out, 0, 64)
+    for i in 0..32 {
+        out[4 + 2 * i] = std.enc.hex_digit_lower((tag[i] >> 4).to_u64())
+        out[5 + 2 * i] = std.enc.hex_digit_lower((tag[i] & 15).to_u64())
+    }
+    std.bytes.store_u32_le_slice(mut out, 68, n.to_u32())
+    key_shares.fill_bytes(mut out[72..(72 + n)])?
+    (72 + n).to_i32()
+}
+
+/// `next_u32` of the Rust's source: four bytes, the lowest first.
+fn random_u32() -> u32 needs { key_shares.Vc } fails { key_shares.Error } {
+    let b: [u8; 4] = [0; 4]
+    key_shares.fill_bytes(mut b)?
+    std.bytes.load_u32_le(b, 0)
+}

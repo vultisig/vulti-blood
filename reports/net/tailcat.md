@@ -24,7 +24,7 @@ Ran with `checks/net/tailcat/live.sh` on the mended code, each back end by itsel
 - **The tunnel's keys were renewed under the held connections** (the 140 s holds cross the renewal at 120 s, each way, on each back end; the relay's handshake count shows the extra handshake). An earlier 260 s hold from Blood to the real server passed two renewals (260 of 260).
   WireGuard refuses keys older than 180 s, so the held connection living on is itself the proof.
 - `blood test`: 18 of 18 (release), with a relay and a clock made in the test: 5% and 20% of packets lost, another pre-shared key, nobody there, a silent relay, 3,000 strangers, 20,000 packets of noise.
-- Broken copies of the joining code: 27 of 27 caught (`checks/net/tailcat/broken.txt`). The first ever run caught 5 of 11, among the missed one that let a client use another's inner address; the code was right and the tests were too weak, so they were mended, and the later ones cover the silent relay joining again and what the drop-in library asks of a node (two of those got through at first and have tests now).
+- Broken copies of the joining code: 31 of 31 caught (`checks/net/tailcat/broken.txt`). The first ever run caught 5 of 11, among the missed one that let a client use another's inner address; the code was right and the tests were too weak, so they were mended, and the later ones cover the silent relay joining again and what the drop-in library asks of a node (two of those got through at first and have tests now).
 
 ## What the speed test found
 
@@ -74,4 +74,4 @@ None of these changes what goes over the wire in a way the other side must know.
 
 `checks/net/tailcat/README.md`.
 
-2026-12-26, for the drop-in library: `Node.server` listens on no port until told (`listen`, `unlisten`); `call_again`, `ping`, `allow`, `busy`, `ends` are new; a relay lost after the server did not answer is joined again. 23 tests. When the server stopped listening by itself, the test against a client that speaks for another inside passed without testing anything; its broken copy showed it, and the test listens now.
+2026-12-26, for the drop-in library: `Node.server` listens on no port until told (`listen`, `unlisten`); `call_again`, `ping`, `allow`, `busy`, `ends` are new; a relay lost after the server did not answer is joined again. 25 tests. When the server stopped listening by itself, the test against a client that speaks for another inside passed without testing anything; its broken copy showed it, and the test listens now.

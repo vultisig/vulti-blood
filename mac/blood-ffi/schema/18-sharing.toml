@@ -1,0 +1,227 @@
+# What a vault shares and with whom (sharing.blood), and what goes to its members
+# (grants.blood). `unlocked` is the number of an `UnlockedVault`.
+# `openSharePackage` is two calls: the device's key is asked between them.
+
+[types.MemberGrant]
+kind = "record"
+fields = [
+  { name = "id", type = "string" }, { name = "ids", type = "list<string>" }, { name = "keys", type = "u32" }, { name = "purpose", type = "string" },
+  { name = "at", type = "u64" }, { name = "until", type = "u64" }, { name = "ended", type = "bool" },
+]
+
+[types.SharedMember]
+kind = "record"
+fields = [
+  { name = "id", type = "string" }, { name = "name", type = "string" }, { name = "kind", type = "string" }, { name = "key", type = "bytes" },
+  { name = "identity", type = "bytes" }, { name = "uid", type = "u32" }, { name = "added_at", type = "u64" }, { name = "last_seen", type = "u64" },
+  { name = "synced", type = "string" }, { name = "sent", type = "string" }, { name = "sent_seq", type = "u64" },
+  { name = "synced_version", type = "u64" }, { name = "own", type = "bool" }, { name = "own_all", type = "bool" },
+  { name = "own_ids", type = "list<string>" }, { name = "own_kinds", type = "list<string>" }, { name = "agent", type = "bool" },
+  { name = "ask", type = "bool" }, { name = "open_ids", type = "list<string>" }, { name = "grants", type = "list<MemberGrant>" },
+]
+
+[types.SharedState]
+kind = "record"
+fields = [
+  { name = "all", type = "bool" }, { name = "ids", type = "list<string>" }, { name = "members", type = "list<SharedMember>" },
+  { name = "created_at", type = "u64" }, { name = "updated_at", type = "u64" }, { name = "base", type = "string" },
+  { name = "codes", type = "bool" }, { name = "kinds", type = "list<string>" },
+]
+
+[types.MemberStatus]
+kind = "record"
+fields = [
+  { name = "member", type = "string" }, { name = "last_seen", type = "u64" }, { name = "synced", type = "string" },
+  { name = "sent", type = "string" }, { name = "sent_seq", type = "u64" }, { name = "synced_version", type = "u64" },
+]
+
+[types.ShareStatus]
+kind = "record"
+fields = [
+  { name = "device", type = "u8" }, { name = "members", type = "list<MemberStatus>" }, { name = "created_at", type = "u64" },
+  { name = "updated_at", type = "u64" },
+]
+
+[[functions]]
+name = "shared_entry"
+params = [{ name = "state", type = "SharedState" }]
+result = "Entry"
+
+[[functions]]
+name = "share_status_entry"
+params = [{ name = "status", type = "ShareStatus" }]
+result = "Entry"
+
+[[functions]]
+name = "member_share"
+params = [{ name = "state", type = "SharedState" }, { name = "member_id", type = "string" }]
+result = "SharedState"
+
+[[functions]]
+name = "share_own_choice"
+params = [{ name = "state", type = "SharedState" }, { name = "member_id", type = "string" }, { name = "on", type = "bool" }]
+result = "SharedState"
+
+[[functions]]
+name = "set_member_share"
+params = [{ name = "state", type = "SharedState" }, { name = "member_id", type = "string" }, { name = "share", type = "SharedState" }]
+result = "SharedState"
+
+[[functions]]
+name = "share_member_saves"
+params = [{ name = "state", type = "SharedState" }, { name = "member_id", type = "string" }, { name = "accepted", type = "list<string>" }]
+result = "SharedState"
+
+[types.ShareKind]
+kind = "record"
+fields = [{ name = "kind", type = "string" }, { name = "name", type = "string" }, { name = "plural", type = "string" }]
+
+[types.AskHealth]
+kind = "record"
+fields = [
+  { name = "why", type = "list<string>" }, { name = "reused", type = "u32" }, { name = "group", type = "u32" }, { name = "weak", type = "string" },
+  { name = "changed", type = "u64" },
+]
+
+[types.AskFirstLogin]
+kind = "record"
+fields = [
+  { name = "id", type = "string" }, { name = "host", type = "string" }, { name = "username", type = "string" }, { name = "owner_code", type = "bool" },
+  { name = "health", type = "optional<AskHealth>" }, { name = "kind", type = "string" }, { name = "title", type = "string" },
+  { name = "key_type", type = "string" },
+]
+
+[types.MemberLogins]
+kind = "record"
+doc = "Holds secrets."
+fields = [{ name = "logins", type = "list<Entry>" }, { name = "ask_first", type = "list<AskFirstLogin>" }]
+
+[types.GrantLogin]
+kind = "record"
+doc = "Holds secrets."
+fields = [
+  { name = "id", type = "string" }, { name = "host", type = "string" }, { name = "username", type = "string" }, { name = "password", type = "string" },
+  { name = "notes", type = "string" }, { name = "kind", type = "string" }, { name = "title", type = "string" }, { name = "key_type", type = "string" },
+  { name = "passphrase", type = "string" }, { name = "public", type = "string" },
+]
+
+[types.LoginGrant]
+kind = "record"
+doc = "Holds secrets."
+fields = [
+  { name = "id", type = "string" }, { name = "member", type = "string" }, { name = "until", type = "u64" }, { name = "purpose", type = "string" },
+  { name = "logins", type = "list<GrantLogin>" },
+]
+
+[types.SharePackage]
+kind = "record"
+doc = "Holds secrets."
+fields = [
+  { name = "vault", type = "bytes" }, { name = "roster", type = "map<u8, bytes>" }, { name = "from", type = "string" },
+  { name = "member", type = "string" }, { name = "seq", type = "u64" }, { name = "logins", type = "list<Entry>" }, { name = "version", type = "u64" },
+  { name = "note_keys", type = "list<bytes>" }, { name = "ask_first", type = "list<AskFirstLogin>" },
+]
+
+[[functions]]
+name = "share_kinds"
+result = "list<ShareKind>"
+
+[[functions]]
+name = "shareable_kinds"
+params = [{ name = "entries", type = "list<Entry>" }]
+result = "map<string, string>"
+
+[[functions]]
+name = "shared_logins"
+doc = "SECRET."
+params = [{ name = "state", type = "SharedState" }, { name = "entries", type = "list<Entry>" }]
+result = "list<Entry>"
+
+[[functions]]
+name = "shared_blobs"
+params = [{ name = "state", type = "SharedState" }, { name = "entries", type = "list<Entry>" }]
+result = "list<string>"
+
+[[functions]]
+name = "shared_ids"
+params = [{ name = "state", type = "SharedState" }, { name = "entries", type = "list<Entry>" }]
+result = "list<string>"
+
+[[functions]]
+name = "shared_digest"
+params = [{ name = "state", type = "SharedState" }, { name = "entries", type = "list<Entry>" }]
+result = "string"
+
+[[functions]]
+name = "member_logins"
+doc = "SECRET."
+params = [
+  { name = "state", type = "SharedState" }, { name = "entries", type = "list<Entry>" }, { name = "member_id", type = "string" },
+  { name = "now", type = "u64" }, { name = "ranges", type = "map<string, string>" },
+]
+result = "MemberLogins"
+
+[[functions]]
+name = "grant_item"
+doc = "SECRET. nil: it cannot be granted."
+params = [{ name = "entry", type = "Entry" }]
+result = "GrantLogin"
+none = "nil"
+
+[[functions]]
+name = "running_grants"
+doc = "SECRET."
+params = [
+  { name = "state", type = "SharedState" }, { name = "entries", type = "list<Entry>" }, { name = "member_id", type = "string" },
+  { name = "now", type = "u64" },
+]
+result = "list<LoginGrant>"
+
+[[functions]]
+name = "seal_login_grant"
+params = [{ name = "member_key", type = "bytes" }, { name = "grant", type = "LoginGrant" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "seal_share_package"
+params = [{ name = "member_key", type = "bytes" }, { name = "package", type = "SharePackage" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "open_share_package_begin"
+doc = "The point to give the device's key (X9.63)."
+params = [{ name = "own_key", type = "bytes" }, { name = "sealed", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "open_share_package_finish"
+doc = "SECRET. `sharedSecret` is what the device's key gave for `openSharePackageBegin`'s point."
+params = [{ name = "own_key", type = "bytes" }, { name = "sealed", type = "bytes" }, { name = "shared_secret", type = "bytes" }]
+result = "SharePackage"
+throws = "MacError"
+
+[[functions]]
+name = "accepted_entry_id"
+params = [{ name = "sealed", type = "bytes" }]
+result = "string"
+
+[[functions]]
+name = "accepted_save_id"
+params = [{ name = "entry", type = "Entry" }, { name = "sealed", type = "bytes" }]
+result = "string"
+
+[[functions]]
+name = "unlocked_vault_accepted_id_of"
+params = [{ name = "unlocked", type = "u64" }, { name = "sealed", type = "bytes" }]
+result = "string"
+
+[[functions]]
+name = "unlocked_vault_member_save_allowed"
+params = [
+  { name = "unlocked", type = "u64" }, { name = "sealed", type = "bytes" }, { name = "entries", type = "list<Entry>" },
+  { name = "shared", type = "SharedState" },
+]
+result = "bool"

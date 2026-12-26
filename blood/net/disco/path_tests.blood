@@ -1,0 +1,180 @@
+// STUN against packets Tailscale's code made (`tailcat-peer disco`), and the way to a peer, step by step; which address is
+// better is Tailscale's own table (TestBetterAddr), what it has of path sizes and relays left out.
+namespace disco.path_tests
+
+const TX: [u8; 12] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+const V4: disco.End = disco.End { ip: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 192, 0, 2, 7], port: 41641 }
+const V6: disco.End = disco.End { ip: [0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7], port: 3478 }
+
+fn unhex(s: str) -> Vec<u8> { std.enc.hex_decode_vec(s) ?? [] }
+
+test "STUN: the request is Tailscale's to the byte, its answers are read" {
+    assert disco.stun_request(TX) == unhex("000100142112a4420102030405060708090a0b0c802200087461696c6e6f646580280004b32c370f")
+    let four = unhex("0101000c2112a4420102030405060708090a0b0c00200008000183bbe112a645")
+    assert disco.stun_answer(four) == .Some((TX, V4))
+    assert disco.stun_answer(unhex("010100182112a4420102030405060708090a0b0c0020001400022c840113a9fa0102030405060708090a0b0b")) == .Some((TX, V6))
+    assert disco.stun_answer(disco.stun_request(TX)) is .None && disco.is_stun(disco.stun_request(TX))
+    for i in 0..four.len() { assert disco.stun_answer(four[0..i]) is .None }
+    // More after it does no harm, as in Go.
+    let more = four.clone()
+    more.push_bytes([1u8, 2, 3])
+    assert disco.stun_answer(more) == .Some((TX, V4))
+    // The older attribute, without a mask, and only if the other is not there.
+    let old: Vec<u8> = [1, 1, 0, 12, 0x21, 0x12, 0xa4, 0x42]
+    old.push_bytes(TX)
+    old.push_bytes([0u8, 1, 0, 8, 0, 1, 0xa2, 0xa9, 192, 0, 2, 7])
+    assert disco.stun_answer(old) == .Some((TX, V4))
+    // Both: the masked one, which routers do not rewrite, whichever comes first.
+    for first in [false, true] {
+        let both: Vec<u8> = [1, 1, 0, 24, 0x21, 0x12, 0xa4, 0x42]
+        both.push_bytes(TX)
+        if first { both.push_bytes([0u8, 1, 0, 8, 0, 1, 0, 9, 10, 0, 0, 1]) }
+        both.push_bytes(four[20..32])
+        if !first { both.push_bytes([0u8, 1, 0, 8, 0, 1, 0, 9, 10, 0, 0, 1]) }
+        assert disco.stun_answer(both) == .Some((TX, V4))
+    }
+    // A length that is not there, and a family that is none.
+    old[23] = 9
+    assert disco.stun_answer(old) is .None
+    old[23] = 8
+    old[25] = 3
+    assert disco.stun_answer(old) is .None
+}
+
+fn six(a: u8, b: u8, last: u8) -> disco.End {
+    let e = V6
+    e.ip = [a, b, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, last]
+    e
+}
+
+test "which address is better" {
+    let one = disco.v4(1, 2, 3, 4, 555)
+    let two = disco.v4(5, 6, 7, 8, 999)
+    let own = disco.v4(10, 0, 0, 2, 123)
+    let v6 = six(0x20, 0x01, 5)
+    let home = disco.v4(192, 168, 0, 1, 555)
+    let table: Vec<(disco.End, u64, disco.End, u64, bool)> = [
+        (one, 5, two, 10, true), (one, 100, two, 100, false), (one, 100, two, 101, false), (one, 100, two, 103, true), (one, 0, two, 0, false),
+        (own, 100, one, 91, true), (one, 91, own, 100, false), (own, 100, one, 30, false), (one, 30, own, 100, true),
+        (v6, 100, one, 91, true), (one, 91, v6, 100, false), (v6, 100, one, 30, false), (one, 30, v6, 100, true),
+        (home, 100, v6, 101, true), (v6, 101, home, 100, false),
+        (six(0xfe, 0x80, 1), 101, six(0xfd, 0x89, 1), 100, true), (six(0xfe, 0x80, 1), 101, six(0, 0, 1), 100, false),
+        // Not in Tailscale's table: the borders of what is private.
+        (disco.v4(172, 16, 0, 1, 1), 100, one, 100, true), (disco.v4(172, 32, 0, 1, 1), 100, one, 100, false), (disco.v4(172, 15, 0, 1, 1), 100, one, 100, false),
+        (disco.v4(169, 254, 0, 1, 1), 100, own, 100, true), (disco.v4(127, 0, 0, 1, 1), 100, disco.v4(169, 254, 0, 1, 1), 100, true),
+    ]
+    for (a, x, b, y, want) in table {
+        assert disco.better(a, x, b, y) == want
+        assert !(want && disco.better(b, y, a, x))
+    }
+}
+
+/// Sends what is to be sent, with numbers from `n` on.
+fn go(mut p: disco.Path, t: disco.Todo, n: u8, now: u64) {
+    let k = n
+    for e in t.pings {
+        p.pinged([k; 12], e, now)
+        k = k + 1
+    }
+}
+
+test "the relay, then both, then direct alone; without answers back again" {
+    let p = disco.Path.new()
+    let a = disco.v4(192, 0, 2, 1, 1)
+    let b = disco.v4(192, 0, 2, 2, 2)
+    // Nothing known: nothing to try, and nobody to call.
+    let t = p.use(1000)
+    assert t.pings.len() == 0 && !t.call && p.route(1000) == (Option<disco.End>.None, true) && p.next() == .Some(4000)
+    let t = p.called([a, b, six(0xfe, 0x80, 1)], 1100)
+    assert t.pings == [a, b] && !t.call
+    go(mut p, t, 1, 1100)
+    // Each at most every five seconds, however much is sent.
+    let u = p.use(1200)
+    assert u.pings.len() == 0 && !u.call
+    // Called again: at once again.
+    let t = p.called([a, b], 1300)
+    assert t.pings == [a, b]
+    go(mut p, t, 3, 1300)
+    assert !p.pong([9; 12], a, 1310) && p.direct(1310) is .None && !p.owns(a)
+    assert p.pong([3; 12], a, 1340) && p.direct(1340) == .Some(a) && p.owns(a) && !p.owns(b)
+    // An answer counts once.
+    assert !p.pong([3; 12], a, 1340)
+    // Slower is not better; quicker by enough is.
+    assert p.pong([4; 12], b, 1390) && p.direct(1390) == .Some(a)
+    assert p.pong([2; 12], b, 1391) && p.direct(1391) == .Some(a)
+    p.pinged([5; 12], b, 1400)
+    assert p.pong([5; 12], b, 1410) && p.direct(1410) == .Some(b)
+    // Trusted for 6.5 s: then the relay as well.
+    assert p.route(7910) == (Option<disco.End>.Some(b), false) && p.route(7911) == (Option<disco.End>.Some(b), true)
+    // Every 3 s while something was sent: the best is pinged, and all when it is not trusted.
+    let t = p.poll(4000)
+    assert t.pings == [b] && !t.call
+    go(mut p, t, 20, 4000)
+    assert p.poll(4001).pings.len() == 0 && p.next() == .Some(6100)
+    let t = p.poll(8000)
+    // `a` was last tried long ago.
+    assert t.pings == [b, a] && t.call
+    go(mut p, t, 30, 8000)
+    assert p.direct(8000) is .None && p.route(8000).0 == .Some(b)
+    // No answer in five seconds and no trust: the relay alone.
+    let _ = p.poll(13_000)
+    assert p.route(13_000) == (Option<disco.End>.None, true)
+}
+
+test "an idle path is left alone, and tried again with the next packet" {
+    let p = disco.Path.new()
+    let a = disco.v4(192, 0, 2, 1, 1)
+    go(mut p, p.called([a], 1000), 1, 1000)
+    let _ = p.use(1000)
+    assert p.pong([1; 12], a, 1002)
+    let at: u64 = 4000
+    let pings: u64 = 0
+    while at < 60_000 {
+        let t = p.poll(at)
+        for e in t.pings {
+            pings = pings + 1
+            p.pinged([7; 12], e, at)
+            assert p.pong([7; 12], e, at + 2)
+        }
+        at = at + 100
+    }
+    // Every 3 s until 45 s after the last use.
+    assert pings == 15 && p.next() is .None && !p.active(60_000) && p.direct(60_000) is .None
+    let t = p.use(60_000)
+    assert t.pings == [a] && t.call && p.route(60_000) == (Option<disco.End>.Some(a), true)
+}
+
+test "pings teach where a peer is, and are forgotten" {
+    let p = disco.Path.new()
+    let a = disco.v4(192, 0, 2, 1, 1)
+    assert p.ping([1; 12], a, 1000) && p.owns(a)
+    // The same again, by another way or repeated, is not answered.
+    assert !p.ping([1; 12], a, 1000) && p.ping([2; 12], a, 1001)
+    let t = p.use(1001)
+    assert t.pings == [a] && t.call
+    // Not heard from for 45 s.
+    assert p.use(46_100).pings.len() == 0 && !p.owns(a)
+    // One the peer told of stays until it tells of others.
+    let _ = p.called([a], 50_000)
+    assert p.ping([3; 12], a, 50_000) && p.use(200_000).pings == [a]
+    let _ = p.called([V4], 200_000)
+    assert !p.owns(a) && p.use(210_000).pings == [V4]
+    // Not without end.
+    for i in 0..300u64 { let _ = p.ping([4; 12], disco.v4(10, 1, (i / 256).to_u8(), (i % 256).to_u8(), 1), 210_000) }
+    assert p.use(220_000).pings.len() == 100
+}
+
+test "a change of network, and an address the system refuses" {
+    let p = disco.Path.new()
+    let a = disco.v4(192, 0, 2, 1, 1)
+    go(mut p, p.called([a], 1000), 1, 1000)
+    assert p.pong([1; 12], a, 1002) && p.direct(1002) == .Some(a)
+    p.moved()
+    assert p.route(1003) == (Option<disco.End>.None, true) && p.use(1003).pings == [a]
+    p.pinged([2; 12], a, 1003)
+    assert p.pong([2; 12], a, 1004)
+    p.failed(V4)
+    assert p.direct(1005) == .Some(a)
+    p.failed(a)
+    assert p.route(1005) == (Option<disco.End>.None, true)
+}

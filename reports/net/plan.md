@@ -54,9 +54,9 @@ directions, exact counts, both back ends, broken copies that must be caught, and
 | **WebSocket upgrade** (where plain upgrade fails) | **MISSING** | 150 | a relay that only offers WebSocket |
 | **SACK** (receiver blocks + sender RACK/SACK recovery) | **MISSING** | 900 | gVisor with SACK; reordering and loss |
 | **CUBIC** (the congestion control gVisor runs) | **MISSING** | 300 | gVisor on the same bad networks, goodput beside it |
-| **Direct paths**: disco, STUN, UDP, path choice | **MISSING** | 1,500–2,500 | the real tailcat; two networks (owner's Mac) |
-| **Moving between networks**: re-STUN, endpoint change | **MISSING** | 400 | the real tailcat as the network changes |
-| disco ping (`tc_client_disco_ping`) | **MISSING** (part of direct paths) | — | the real tailcat |
+| **Direct paths**: disco, STUN, UDP, path choice | **HAVE** for IPv4 (`direct.md`) | 1,500–2,500 | the real tailcat; two networks (owner's Mac) |
+| **Moving between networks**: re-STUN, endpoint change | **HAVE** (`direct.md`) | 400 | the real tailcat as the network changes |
+| disco ping (`tc_client_disco_ping`) | **HAVE** | — | the real tailcat |
 
 ### iroh
 

@@ -1,0 +1,206 @@
+// vulti-ffi's functions about passkeys (lib.rs, "passkeys") over blood/passkey
+// and blood/psl. The random bytes are the system's.
+//
+// A passkey's private key is in the caller's frame, in the `Passkey` read of it,
+// which is wiped, and on the stack that ran, which is overwritten.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.passkeys
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const OK: u8 = 0
+const MALFORMED: u8 = 1
+/// Room for any refusal.
+const ANY: u64 = 128
+
+fn failed(e: passkey.Error, mut out: [u8]) -> i32 {
+    match e {
+        .BadPasskey => mac.key.refused(MALFORMED, "invalid passkey request", mut out),
+        .Malformed => mac.key.refused(MALFORMED, "sealed data is malformed", mut out),
+        // The Rust panics.
+        .NoRandom => NONE,
+    }
+}
+
+layer Drawn: passkey.Rng needs { key_shares.Vc } {
+    fn fill(mut buf: [u8]) -> i32 { try { key_shares.fill_bytes(mut buf)?; 0 } catch { _ => -1 } }
+}
+
+pub fn put_bytes(mut b: std.bytes.Bytes, v: [u8]) {
+    b.push_u32_le(v.len().to_u32())
+    b.push_bytes(v)
+}
+
+pub fn put_passkey(mut b: std.bytes.Bytes, p: vault.entry.Passkey) {
+    mac.wire.put_text(mut b, p.rp_id)
+    put_bytes(mut b, p.credential_id)
+    put_bytes(mut b, p.user_handle)
+    mac.wire.put_text(mut b, p.user_name)
+    mac.wire.put_text(mut b, p.user_display_name)
+    put_bytes(mut b, p.private_key)
+    b.push_u64_le(p.created_at)
+}
+
+/// Room for `put_passkey`, so that the buffer does not grow and leave a key behind.
+pub fn room_of(p: vault.entry.Passkey) -> u64 {
+    32 + p.rp_id.len() + p.credential_id.len() + p.user_handle.len() + p.user_name.len() + p.user_display_name.len() + p.private_key.len()
+}
+
+/// `passkey_create`. SECRET: u8 0 and the new passkey.
+@export("vb_mac_passkey_create")
+pub fn vb_mac_passkey_create(rp_id: [u8], user_handle: [u8], user_name: [u8], user_display_name: [u8], now: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System, Drawn } { create_(rp_id, user_handle, user_name, user_display_name, now, mut out) }
+}
+
+@inline(never)
+fn create_(rp_id: [u8], user_handle: [u8], user_name: [u8], user_display_name: [u8], now: u64, mut out: [u8]) -> i32 needs { passkey.Rng } {
+    let (.Some(rp), .Some(name), .Some(shown)) = (mac.slots.text(rp_id), mac.slots.text(user_name), mac.slots.text(user_display_name)) else { return NONE }
+    // The most there can be: the texts are only cut.
+    if out.len() < ANY + rp_id.len() + user_handle.len() + user_name.len() + user_display_name.len() { return TOO_SMALL }
+    match move try passkey.create(rp, user_handle, name, shown, now) {
+        .Err(e) => failed(e, mut out),
+        .Ok(made) => {
+            let p = move made
+            defer passkey.wipe(mut p)
+            let b = std.bytes.Bytes.with_capacity(1 + room_of(p))
+            defer b.zeroize()
+            b.push_byte(OK)
+            put_passkey(mut b, p)
+            mac.wire.put(b, mut out)
+        },
+    }
+}
+
+/// A passkey that is all there is in a frame; the caller wipes it.
+fn passkey_of(frame: [u8]) -> Option<vault.entry.Passkey> {
+    let i = mac.wire.In.new(frame)
+    let p = i.passkey()?
+    if i.done() { return .Some(p) }
+    passkey.wipe(mut p)
+    .None
+}
+
+@export("vb_mac_passkey_register")
+pub fn vb_mac_passkey_register(key: [u8], client_data_hash: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    register_(key, client_data_hash, mut out)
+}
+
+@inline(never)
+fn register_(key: [u8], client_data_hash: [u8], mut out: [u8]) -> i32 {
+    let .Some(p) = passkey_of(key) else { return NONE }
+    defer passkey.wipe(mut p)
+    match try passkey.register(p, client_data_hash) {
+        .Err(e) => failed(e, mut out),
+        .Ok(r) => {
+            let b = std.bytes.Bytes.new()
+            b.push_byte(OK)
+            put_bytes(mut b, r.credential_id)
+            put_bytes(mut b, r.attestation_object)
+            put_bytes(mut b, r.authenticator_data)
+            put_bytes(mut b, r.public_key_cose)
+            put_bytes(mut b, r.public_key_spki)
+            mac.wire.put(b, mut out)
+        },
+    }
+}
+
+@export("vb_mac_passkey_assert")
+pub fn vb_mac_passkey_assert(key: [u8], client_data_hash: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    assert_(key, client_data_hash, mut out)
+}
+
+@inline(never)
+fn assert_(key: [u8], client_data_hash: [u8], mut out: [u8]) -> i32 {
+    let .Some(p) = passkey_of(key) else { return NONE }
+    defer passkey.wipe(mut p)
+    match try passkey.assert(p, client_data_hash) {
+        .Err(e) => failed(e, mut out),
+        .Ok(a) => {
+            let b = std.bytes.Bytes.new()
+            b.push_byte(OK)
+            put_bytes(mut b, a.credential_id)
+            put_bytes(mut b, a.user_handle)
+            put_bytes(mut b, a.authenticator_data)
+            put_bytes(mut b, a.signature)
+            mac.wire.put(b, mut out)
+        },
+    }
+}
+
+fn entries_of(frame: [u8]) -> Option<Vec<vault.entry.Entry>> {
+    let i = mac.wire.In.new(frame)
+    let all = i.entries()?
+    if i.done() { return .Some(all) }
+    mac.wire.wipe_all(mut all)
+    .None
+}
+
+/// What the port asks the Public Suffix List for: a name trimmed, in small
+/// letters, without the dot at its end.
+fn cleaned(host: str) -> str {
+    let t = passkey.sites.trim(host)
+    let end = if t.ends_with(".") { t.len() - 1 } else { t.len() }
+    passkey.sites.lowercase(t[..end])
+}
+
+fn know(mut known: Vec<passkey.sites.Domain>, name: str) {
+    let domain = mac.wire.domain(name) ?? ""
+    known.push(passkey.sites.Domain { name: name.clone(), domain: move domain })
+}
+
+@export("vb_mac_passkey_folds")
+pub fn vb_mac_passkey_folds(entries: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    folds_(entries, mut out)
+}
+
+@inline(never)
+fn folds_(entries: [u8], mut out: [u8]) -> i32 {
+    let .Some(all) = entries_of(entries) else { return NONE }
+    defer mac.wire.wipe_all(mut all)
+    // In the order the port looks them up: the logins' sites, then the passkeys'.
+    let known: Vec<passkey.sites.Domain> = Vec.with_capacity(all.len())
+    for e in all {
+        if e.passkey.is_some() || e.password.is_empty() { continue }
+        // `site_of_login` drops every dot at the end first.
+        let t = passkey.sites.trim(e.host)
+        let to = t.len()
+        while to > 0 && t.byte(to - 1) == '.' { to = to - 1 }
+        know(mut known, cleaned(t[..to]))
+    }
+    for e in all { if e.passkey is .Some(p) { know(mut known, cleaned(p.rp_id)) } }
+    let folds = try { passkey.folds(all, known)? } catch { passkey.sites.UnknownDomain { .. } => return NONE }
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(folds.len().to_u32())
+    for f in folds {
+        mac.wire.put_text(mut b, f.passkey)
+        mac.wire.put_text(mut b, f.login)
+    }
+    mac.wire.put(b, mut out)
+}
+
+@export("vb_mac_passkey_identities")
+pub fn vb_mac_passkey_identities(entries: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    identities_(entries, mut out)
+}
+
+@inline(never)
+fn identities_(entries: [u8], mut out: [u8]) -> i32 {
+    let .Some(all) = entries_of(entries) else { return NONE }
+    defer mac.wire.wipe_all(mut all)
+    let found = passkey.identities(all)
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(found.len().to_u32())
+    for i in found {
+        mac.wire.put_text(mut b, i.rp_id)
+        put_bytes(mut b, i.credential_id)
+        put_bytes(mut b, i.user_handle)
+        mac.wire.put_text(mut b, i.user_name)
+    }
+    mac.wire.put(b, mut out)
+}

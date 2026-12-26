@@ -1,0 +1,194 @@
+# This device's copy of the vault and what a sync sends of it (log.blood), and
+# what an open vault does with it (reconcile.blood). `log`, `vault` and
+# `unlocked` are numbers of objects (held.blood). Nothing in a `VaultLog` is secret.
+
+[types.DeviceSeen]
+kind = "record"
+fields = [{ name = "id", type = "u8" }, { name = "name", type = "string" }, { name = "synced_at", type = "u64" }, { name = "watermark", type = "u64" }]
+
+[types.DeviceBehind]
+kind = "record"
+fields = [
+  { name = "id", type = "u8" }, { name = "name", type = "string" }, { name = "last_seen", type = "u64" },
+  { name = "missing", type = "u32" }, { name = "oldest_missing", type = "u64" }, { name = "unknown", type = "bool" },
+]
+
+[types.SyncResult]
+kind = "record"
+fields = [{ name = "records_added", type = "u32" }, { name = "records_retired", type = "u32" }]
+
+[[functions]]
+name = "vault_log_new"
+doc = "The number of a new `VaultLog`: end it with `objectEnd`."
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "vault_log_from_bytes"
+doc = "The number of a new `VaultLog`: end it with `objectEnd`."
+params = [{ name = "bytes", type = "bytes", c_name = "blob" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "vault_log_to_bytes"
+params = [{ name = "log", type = "u64", c_name = "h" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "vault_log_count"
+params = [{ name = "log", type = "u64", c_name = "h" }]
+result = "u64"
+
+[[functions]]
+name = "vault_log_version"
+params = [{ name = "log", type = "u64", c_name = "h" }]
+result = "u64"
+
+[[functions]]
+name = "vault_log_add"
+doc = "Always true: nothing says whether the record was there or retired."
+params = [{ name = "log", type = "u64", c_name = "h" }, { name = "sealed", type = "bytes" }]
+result = "bool"
+
+[[functions]]
+name = "vault_log_apply"
+params = [{ name = "log", type = "u64", c_name = "h" }, { name = "vault", type = "u64" }, { name = "delta", type = "bytes" }]
+result = "SyncResult"
+throws = "MacError"
+
+[[functions]]
+name = "vault_log_summary"
+params = [{ name = "log", type = "u64", c_name = "h" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "vault_log_delta_for"
+params = [{ name = "log", type = "u64", c_name = "h" }, { name = "their_summary", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "vault_log_delta_parts_for"
+params = [{ name = "log", type = "u64", c_name = "h" }, { name = "their_summary", type = "bytes" }, { name = "max_bytes", type = "u64" }]
+result = "list<bytes>"
+throws = "MacError"
+
+[[functions]]
+name = "vault_log_delta_parts_for_sketch"
+params = [{ name = "log", type = "u64", c_name = "h" }, { name = "sketch", type = "bytes" }, { name = "max_bytes", type = "u64" }]
+result = "list<bytes>"
+throws = "MacError"
+
+[[functions]]
+name = "vault_log_sketch"
+doc = "Another one each time: its salt is random."
+params = [{ name = "log", type = "u64", c_name = "h" }]
+result = "bytes"
+
+[[functions]]
+name = "vault_log_fingerprint"
+params = [{ name = "log", type = "u64", c_name = "h" }]
+result = "bytes"
+
+[[functions]]
+name = "pack_summary"
+params = [{ name = "summary", type = "bytes" }]
+result = "bytes"
+room = "summary"
+
+[[functions]]
+name = "pack_delta"
+params = [{ name = "delta", type = "bytes" }]
+result = "bytes"
+room = "delta"
+
+[[functions]]
+name = "unpack_sync"
+params = [{ name = "bytes", type = "bytes", c_name = "data" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "delta_changes"
+params = [{ name = "delta", type = "bytes" }]
+result = "u32"
+
+[[functions]]
+name = "sketch_fingerprint"
+params = [{ name = "sketch", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "unseen_devices"
+params = [{ name = "behind", type = "list<DeviceBehind>" }, { name = "me", type = "u8" }, { name = "roster", type = "bytes" }, { name = "now", type = "u64" }]
+result = "list<DeviceBehind>"
+
+[[functions]]
+name = "device_entry"
+params = [{ name = "seen", type = "DeviceSeen" }]
+result = "Entry"
+
+# ----------------------------------------------- an open vault and its log
+
+[types.PendingSave]
+kind = "record"
+doc = "A locked save that waits for the user. Holds a password."
+fields = [
+  { name = "record", type = "string", doc = "For `unlockedVaultResolve`." }, { name = "host", type = "string" }, { name = "username", type = "string" },
+  { name = "password", type = "string" }, { name = "notes", type = "string" }, { name = "edit_of", type = "optional<string>" },
+  { name = "second_factor", type = "optional<SecondFactor>" }, { name = "keeps_password", type = "bool" }, { name = "saved_at", type = "u64" },
+  { name = "matches", type = "list<string>" }, { name = "retire", type = "bool" }, { name = "changes", type = "list<string>" },
+  { name = "note_line", type = "string" }, { name = "item", type = "optional<Item>" }, { name = "agent_change", type = "bool" },
+]
+
+[types.SaveResolution]
+kind = "variant"
+cases = [{ name = "update", tag = 0, fields = [{ name = "entry_id", type = "string" }] }, { name = "add_as_new", tag = 1 }, { name = "reject", tag = 2 }]
+
+[types.VaultContents]
+kind = "record"
+doc = "Holds the vault's entries."
+fields = [
+  { name = "entries", type = "list<Entry>" }, { name = "pending", type = "list<PendingSave>" }, { name = "accepted", type = "u32" },
+  { name = "dropped", type = "u32" }, { name = "decoy", type = "optional<DecoyState>" }, { name = "devices", type = "list<DeviceSeen>" },
+  { name = "watermark", type = "u64" }, { name = "behind", type = "list<DeviceBehind>" }, { name = "recent", type = "list<RecentUse>" },
+  { name = "last_used", type = "list<RecentUse>" }, { name = "usage", type = "list<UsageRecord>" }, { name = "shared", type = "optional<SharedState>" },
+  { name = "share_status", type = "list<ShareStatus>" }, { name = "activity", type = "list<ActivityEvent>" }, { name = "blobs", type = "list<string>" },
+  { name = "gone_blobs", type = "list<string>" }, { name = "list", type = "u64" },
+]
+
+[[functions]]
+name = "unlocked_vault_seal_entry"
+params = [{ name = "unlocked", type = "u64", c_name = "h" }, { name = "vault", type = "u64" }, { name = "entry", type = "Entry" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "unlocked_vault_reconcile"
+doc = "SECRET. The log is changed: persist it."
+params = [{ name = "unlocked", type = "u64", c_name = "h" }, { name = "vault", type = "u64" }, { name = "log", type = "u64" }, { name = "now", type = "u64" }]
+result = "VaultContents"
+throws = "MacError"
+
+[[functions]]
+name = "unlocked_vault_resolve"
+params = [
+  { name = "unlocked", type = "u64", c_name = "h" }, { name = "vault", type = "u64" }, { name = "log", type = "u64" }, { name = "record", type = "string" },
+  { name = "resolution", type = "SaveResolution" }, { name = "now", type = "u64" },
+]
+result = "rest<bytes>"                 # Nothing: it is empty.
+throws = "MacError"
+
+[[functions]]
+name = "unlocked_vault_mirror"
+doc = "On the decoy vault's session. True: the log changed, persist it."
+params = [
+  { name = "unlocked", type = "u64", c_name = "h" }, { name = "vault", type = "u64" }, { name = "log", type = "u64" }, { name = "wanted", type = "list<Entry>" },
+  { name = "now", type = "u64" },
+]
+result = "bool"
+throws = "MacError"

@@ -1,0 +1,109 @@
+// Tailscale's disco messages (disco/disco.go at the version tailcat v0.8.0 pins): `TS` and a speech bubble, the sender's public
+// key, a nonce, and a NaCl box. No sockets, no clock, no random bytes: the caller brings the nonce.
+namespace disco
+
+const MAGIC: [u8; 6] = [0x54, 0x53, 0xf0, 0x9f, 0x92, 0xac]
+/// The mark, the sender's key and the nonce.
+const HEAD: u64 = 62
+/// Ends one message can name: what fits a packet of Tailscale's least size anywhere (1280). Go has no limit.
+const MAX_ENDS: u64 = 64
+
+/// An address and port of the network outside; IPv4 as `::ffff:a.b.c.d`.
+@derive(Copy, Eq, Show)
+pub struct End { pub ip: [u8; 16], pub port: u16 }
+
+pub fn v4(a: u8, b: u8, c: u8, d: u8, port: u16) -> End { End { ip: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, a, b, c, d], port } }
+
+@derive(Eq, Show)
+pub enum Message {
+    /// `node` is who the sender says it is, in WireGuard's terms; zeros if it does not. Zero bytes after it probe the path's size.
+    Ping { tx: [u8; 12], node: [u8; 32] },
+    /// `from` is where the ping came from, as the other side saw it.
+    Pong { tx: [u8; 12], from: End },
+    /// Through the relay alone: where the sender may be reached, and that it has just tried.
+    CallMeMaybe { ends: Vec<End> },
+}
+
+/// Whose it says it is, if it looks like a disco message at all. WireGuard's packets never do.
+pub fn sender(p: [u8]) -> Option<[u8; 32]> {
+    if p.len() < HEAD || !std.bytes.eq(p[0..6], MAGIC) { return .None }
+    let k: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut k, p[6..38])
+    .Some(k)
+}
+
+/// The key two nodes have for these messages. None for a public key that no node has. Secret: the caller wipes it.
+pub fn shared(private: [u8; 32], public: [u8; 32]) -> Option<[u8; 32]> { nacl.shared(private, public) }
+
+fn put_end(mut b: Vec<u8>, e: End) {
+    b.push_bytes(e.ip)
+    b.push_u16_be(e.port)
+}
+
+fn get_end(b: [u8]) -> End {
+    let e = End { ip: [0; 16], port: std.bytes.load_u16_be(b, 16) }
+    let _ = std.slice.copy_bytes(mut e.ip, b[0..16])
+    e
+}
+
+/// `me` is the sender's public key; `nonce` is random and used once. A ping gets `padding` zeros at its end.
+pub fn seal(key: [u8; 32], me: [u8; 32], nonce: [u8; 24], m: Message, padding: u64 = 0) -> Vec<u8> {
+    let b: Vec<u8> = []
+    match m {
+        .Ping { tx, node } => {
+            b.push_bytes([1u8, 0])
+            b.push_bytes(tx)
+            if node != [0u8; 32] { b.push_bytes(node) }
+            for _ in 0..padding { b.push_byte(0) }
+        },
+        .Pong { tx, from } => {
+            b.push_bytes([2u8, 0])
+            b.push_bytes(tx)
+            put_end(mut b, from)
+        },
+        .CallMeMaybe { ends } => {
+            b.push_bytes([3u8, 0])
+            for e in ends { put_end(mut b, e) }
+        },
+    }
+    let out = MAGIC.to_vec()
+    out.push_bytes(me)
+    out.push_bytes(nonce)
+    out.push_bytes(nacl.seal(key, nonce, b))
+    out
+}
+
+/// None if it is not for this key, or is a message of a kind not known here: Go drops both without a word.
+pub fn open(key: [u8; 32], p: [u8]) -> Option<Message> {
+    if sender(p) is .None { return .None }
+    let nonce: [u8; 24] = [0; 24]
+    let _ = std.slice.copy_bytes(mut nonce, p[38..HEAD])
+    let .Some(b) = nacl.open(key, nonce, p[HEAD..]) else { return .None }
+    parse(b)
+}
+
+fn parse(b: [u8]) -> Option<Message> {
+    if b.len() < 2 { return .None }
+    let d = b[2..]
+    if b[0] == 1 {
+        if d.len() < 12 { return .None }
+        let tx: [u8; 12] = [0; 12]
+        let node: [u8; 32] = [0; 32]
+        let _ = std.slice.copy_bytes(mut tx, d[0..12])
+        if d.len() >= 44 { let _ = std.slice.copy_bytes(mut node, d[12..44]) }
+        return .Some(Message.Ping { tx, node })
+    }
+    if b[0] == 2 {
+        if d.len() < 30 { return .None }
+        let tx: [u8; 12] = [0; 12]
+        let _ = std.slice.copy_bytes(mut tx, d[0..12])
+        return .Some(Message.Pong { tx, from: get_end(d[12..30]) })
+    }
+    if b[0] == 3 {
+        let ends: Vec<End> = []
+        // As in Go: one that is not whole, or of another version, names nothing.
+        if b[1] == 0 && d.len() % 18 == 0 { for i in 0..std.num.min(d.len() / 18, MAX_ENDS) { ends.push(get_end(d[18 * i..18 * i + 18])) } }
+        return .Some(Message.CallMeMaybe { ends })
+    }
+    .None
+}

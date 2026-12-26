@@ -1,0 +1,37 @@
+# As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
+activity_box_size|mac/activity.blood|s/activity.BOX_SIZE)$/activity.BOX_SIZE + 1)/
+activity_max_shown|mac/activity.blood|s/MAX_SHOWN.to_u32()/BOX_CELLS.to_u32()/
+activity_event|mac/activity.blood|s/Event.new(k, s, n, count/Event.new(k, n, s, count/
+activity_line|mac/activity.blood|s/let line = e.line()/let line = e.kind/
+decoy_entry|mac/activity.blood|s/if retired { "\]}"/if !retired { "]}"/
+decoy_entry|mac/activity.blood|s/e.updated_at = r.u64()?/e.updated_at = r.u64()?; e.created_at = e.updated_at/
+activity_box_new|mac/activity.blood|s/random_key()?.to_bytes(mut decoy)/filler.to_bytes(mut decoy)/
+activity_box_from_bytes|mac/activity.blood|s/Err(e) => no_backup(e, mut out)/Err(_) => no_backup(.Decrypt, mut out)/
+activity_box_to_bytes|mac/activity.blood|s/4 + b.len().to_i32()/3 + b.len().to_i32()/
+# What is sealed into the box shows when its bytes are asked: a found login without a site is the one asked
+# for; the decoy is told only what it may show; the cell goes in; the filler of the marks.
+activity_box_to_bytes|mac/activity.blood|s/if at.is_empty() { s.clone() } else { at }/at/
+activity_box_to_bytes|mac/activity.blood|s/seal(decoy, p.decoy,/seal(decoy, p.real,/
+activity_box_to_bytes|mac/activity.blood|s/x.push_cell(cell); true/true/
+unlocked_vault_open_activity_box|mac/activity.blood|s/x.half(cell, half)/x.half(cell, 1 - half)/
+unlocked_vault_open_activity_box|mac/activity.blood|s/^            break$//
+unlocked_vault_set_activity_decoy|mac/activity.blood|s/^    let d = u.open_decoy(decoy)?$//;s/^    d.release()$//
+activity_box_to_bytes|mac/activity.blood|s,activity/fill/v1,activity/copy/v1,
+# blood/vault's session.blood: gather.py keeps blood/sync's copy of it.
+unlocked_vault_create_decoy|sync/v_session.blood|s/if !u.keys.knows_k() { fail .Malformed }/if u.keys.knows_k() { fail .Malformed }/
+unlocked_vault_open_decoy|sync/v_session.blood|s/UnlockedVault.checked(u.decoy_keys()?, decoy)?/UnlockedVault.from_keys(u.decoy_keys()?)/
+unlocked_vault_code_pieces|mac/activity.blood|s/code_pieces(all, me.to_u8())/code_pieces(all, 1)/
+# What a session remembers: that it is used, and that what it wrote goes in.
+unlocked_vault_add_activity|mac/activity.blood|s/if place_of(u, key_of(v)) is .Some(i) { return i }//
+unlocked_vault_add_activity|mac/activity.blood|s/wrote(mut u, i, move entry)/entry.wipe()/
+unlocked_vault_add_activity|mac/activity.blood|s/.Vault { e } => mac.opening.refusal(e, mut out)/.Vault { .. } => mac.key.tag(4, mut out)/
+unlocked_vault_keep_decoy_activity|mac/activity.blood|s/if !plan.decoy.is_empty() {/if false {/
+unlocked_vault_keep_decoy_activity|mac/activity.blood|s/changed.1 {/changed.0 {/
+unlocked_vault_keep_decoy_activity|mac/activity.blood|s,activity/copy/v1,activity/copy/v2,
+unlocked_vault_backup_header|mac/activity.blood|s/if !owns { return/if false { return/
+unlocked_vault_backup_header|mac/activity.blood|s/+ 85 + body/+ 84 + body/
+unlocked_vault_open_backup|mac/activity.blood|s/if !u.session.owns(v) { .None }/if false { .None }/
+vault_log_to_bytes|mac/activity.blood|s/retired: b.log.retired, batches,/retired: b.log.retired, batches: std.BTreeMap.new(),/
+object_end|mac/objects.blood|s/|| mac.held.end<actlog.activity.ActivityBox>.*/|| false/
+activity_box_record|mac/activity.blood|s/.None => try { random_key()? }/.None => try { let _ = random_key()?; random_key()? }/
+unlocked_vault_open_backup|mac/activity.blood|s/put_flag(mut b, backup.with_files)/put_flag(mut b, true)/

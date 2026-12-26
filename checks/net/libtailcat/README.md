@@ -8,6 +8,7 @@ Report, and how to run each: `reports/net/libtailcat.md`. On a Mac: `reports/net
 | `mac.sh` | on a Mac: build, compare, and one small run through a public relay |
 | `same.py` | the same calls to Go's library and ours, nobody answering |
 | `live.sh`, `live.py`, `again.py` | servers and clients by either library, through a relay here (root, Linux) |
+| `homes.sh`, `homes.py`, `netlab.py` | two devices in two homes behind routers, all in namespaces of this machine (root, Linux): `homes.sh REAL.so BLOOD.so PEER SCRATCH nat\|hard\|noudp\|open SERVER CLIENT`, about 1 minute |
 | `broken.py` | broken copies, which those must catch; three at a time take about 5 minutes |
 | `size.sh`, `size.c` | what each library adds to a program |
 | `tc.py` | the header by ctypes |

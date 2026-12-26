@@ -1,0 +1,333 @@
+// Direct paths between two nodes over a network made here: each behind a router of its own that lets in only answers, or both
+// on one local network, or without UDP. The real ones are in checks/net/libtailcat.
+namespace tailcat.direct_tests
+
+
+const PSK: [u8; 32] = [0x22; 32]
+
+/// One side: its own address, and the one its router gives it.
+struct Side { own: disco.End, seen: disco.End, holes: Vec<disco.End> }
+
+struct Air {
+    a: Side,
+    b: Side,
+    stun: disco.End,
+    /// Both reach each other's own address.
+    lan: bool = false,
+    /// But STUN goes through.
+    blocked: bool = false,
+    /// STUN does not answer.
+    deaf: bool = false,
+    asked: u64 = 0,
+    /// Datagrams the first side sent to the other, let through or not.
+    tried: u64 = 0,
+    carried: u64 = 0,
+}
+
+fn air() -> Air {
+    Air {
+        a: Side { own: disco.v4(10, 0, 0, 1, 1111), seen: disco.v4(198, 51, 100, 1, 5001), holes: [] },
+        b: Side { own: disco.v4(10, 0, 0, 2, 2222), seen: disco.v4(198, 51, 100, 2, 5002), holes: [] },
+        stun: disco.v4(192, 0, 2, 53, 3478),
+    }
+}
+
+fn answer(q: [u8], e: disco.End) -> Vec<u8> {
+    let b: Vec<u8> = [1, 1, 0, 12, 0x21, 0x12, 0xa4, 0x42]
+    b.push_bytes(q[8..20])
+    b.push_bytes([0u8, 1, 0, 8, 0, 1])
+    b.push_u16_be(e.port)
+    b.push_bytes(e.ip[12..16])
+    b
+}
+
+/// Brings what `from` sent: to STUN, whose answers go back, or to `to` if the routers let it.
+fn blow(mut w: Air, first: bool, mut from: tailcat.Node, mut to: tailcat.Node, mut h: tailcat.node_tests.Hub, i: u64, j: u64) needs { std.sys.Random } {
+    let (mine, theirs) = if first { (w.a.clone(), w.b.clone()) } else { (w.b.clone(), w.a.clone()) }
+    for d in from.outgoing() {
+        if d.to == w.stun {
+            w.asked = w.asked + 1
+            if !w.deaf { from.datagram(w.stun, answer(d.data, mine.seen), h.now, tailcat.node_tests.wall(h.now), mut h.wires[i].up) }
+            continue
+        }
+        if first { w.tried = w.tried + 1 }
+        if w.blocked { continue }
+        if first { w.a.holes.push(d.to) } else { w.b.holes.push(d.to) }
+        if w.lan && d.to == theirs.own {
+            w.carried = w.carried + d.data.len()
+            to.datagram(mine.own, d.data, h.now, tailcat.node_tests.wall(h.now), mut h.wires[j].up)
+        } else if d.to == theirs.seen && theirs.holes.contains(mine.seen) {
+            w.carried = w.carried + d.data.len()
+            to.datagram(mine.seen, d.data, h.now, tailcat.node_tests.wall(h.now), mut h.wires[j].up)
+        }
+    }
+}
+
+fn go(mut h: tailcat.node_tests.Hub, mut w: Air, mut s: tailcat.Node, mut c: tailcat.Node, ms: u64) needs { std.sys.Random } fails { std.Malformed, std.NotFound } {
+    let end = h.now + ms
+    while h.now < end {
+        tailcat.node_tests.pump(mut h, 0, mut s)?
+        tailcat.node_tests.pump(mut h, 1, mut c)?
+        blow(mut w, true, mut s, mut c, mut h, 0, 1)
+        blow(mut w, false, mut c, mut s, mut h, 1, 0)
+        h.now = h.now + 5
+    }
+}
+
+/// Both told of their sockets.
+fn start(mut h: tailcat.node_tests.Hub, w: Air, mut s: tailcat.Node, mut c: tailcat.Node) needs { std.sys.Random } {
+    s.local([w.a.own], [w.stun], h.now, mut h.wires[0].up)
+    c.local([w.b.own], [w.stun], h.now, mut h.wires[1].up)
+}
+
+/// Sends 200 kB from the client to the server: the bytes that went through the air.
+fn send(mut h: tailcat.node_tests.Hub, mut w: Air, mut s: tailcat.Node, mut c: tailcat.Node) -> u64 needs { std.sys.Random } fails { std.Malformed, std.NotFound } {
+    let before = w.carried
+    let .Some(x) = c.connect(tailcat.QR_PORT, h.now) else { return 0 }
+    let data: Vec<u8> = Vec.filled<u8>(200_000, 7)
+    let k = c.write(x, data)
+    let got = std.bytes.Bytes.new()
+    let end = h.now + 20_000
+    let y: Option<tcp6.Id> = .None
+    while got.len() < k && h.now < end {
+        go(mut h, mut w, mut s, mut c, 5)?
+        if y is .None { y = s.accept(tailcat.QR_PORT) }
+        if y is .Some(e) { let _ = s.read(e, mut got, 1_000_000) }
+    }
+    assert k == 200_000 && got.view_of() == data
+    c.release(x)
+    if y is .Some(e) { s.release(e) }
+    w.carried - before
+}
+
+test "through two routers: STUN, the call through the relay, and the data goes direct" {
+    provide { std.sys.Random.Live } {
+        let h = tailcat.node_tests.hub(0)
+        let w = air()
+        let (s, c) = tailcat.node_tests.two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        start(mut h, w, mut s, mut c)
+        go(mut h, mut w, mut s, mut c, 200)?
+        assert c.state() is .Up && tailcat.own_ends(s) == [w.a.seen, w.a.own]
+        // The call tells of both addresses, the outer one first; the first pings open the routers.
+        let _ = send(mut h, mut w, mut s, mut c)?
+        go(mut h, mut w, mut s, mut c, 5_500)?
+        assert send(mut h, mut w, mut s, mut c)? > 200_000
+        assert c.direct() == .Some(w.a.seen) && s.direct() == .Some(w.b.seen)
+        let n = h.carried
+        let _ = send(mut h, mut w, mut s, mut c)?
+        // The relay is left alone.
+        assert h.carried == n
+        let before = c.pongs()
+        c.disco_ping(mut h.wires[1].up)
+        go(mut h, mut w, mut s, mut c, 50)?
+        assert c.pongs() == before + 1 && h.carried == n
+    }
+}
+
+test "a ping that is asked for finds the way without waiting for the next try" {
+    provide { std.sys.Random.Live } {
+        let h = tailcat.node_tests.hub(0)
+        let w = air()
+        let (s, c) = tailcat.node_tests.two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        start(mut h, w, mut s, mut c)
+        // Both call at the same moment, so the first pings meet closed routers.
+        go(mut h, mut w, mut s, mut c, 200)?
+        assert c.direct() is .None
+        for _ in 0..3u64 {
+            c.disco_ping(mut h.wires[1].up)
+            go(mut h, mut w, mut s, mut c, 50)?
+        }
+        assert c.direct() == .Some(w.a.seen) && c.pongs() == 3
+    }
+}
+
+test "on one local network the near address is used" {
+    provide { std.sys.Random.Live } {
+        let h = tailcat.node_tests.hub(0)
+        let w = air()
+        w.lan = true
+        // STUN does not matter there: without an answer the calls go out all the same.
+        w.deaf = true
+        let (s, c) = tailcat.node_tests.two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        start(mut h, w, mut s, mut c)
+        go(mut h, mut w, mut s, mut c, 1_500)?
+        let _ = send(mut h, mut w, mut s, mut c)?
+        assert c.direct() == .Some(w.a.own) && s.direct() == .Some(w.b.own)
+        assert w.asked == 8
+    }
+}
+
+test "without UDP the relay carries all; when a direct path dies it takes over" {
+    provide { std.sys.Random.Live } {
+        let h = tailcat.node_tests.hub(0)
+        let w = air()
+        w.blocked = true
+        let (s, c) = tailcat.node_tests.two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        start(mut h, w, mut s, mut c)
+        go(mut h, mut w, mut s, mut c, 1_500)?
+        assert send(mut h, mut w, mut s, mut c)? == 0 && c.direct() is .None
+        w.blocked = false
+        w.lan = true
+        go(mut h, mut w, mut s, mut c, 6_000)?
+        let _ = send(mut h, mut w, mut s, mut c)?
+        go(mut h, mut w, mut s, mut c, 100)?
+        assert c.direct() == .Some(w.a.own)
+        w.blocked = true
+        let at = h.now
+        // While it is still trusted, packets are lost; then both ways are used.
+        assert send(mut h, mut w, mut s, mut c)? == 0
+        assert h.now - at < 15_000 && c.direct() is .None
+    }
+}
+
+test "another network: what worked is not believed, and the peer hears the new address" {
+    provide { std.sys.Random.Live } {
+        let h = tailcat.node_tests.hub(0)
+        let w = air()
+        w.lan = true
+        let (s, c) = tailcat.node_tests.two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        start(mut h, w, mut s, mut c)
+        go(mut h, mut w, mut s, mut c, 500)?
+        let _ = send(mut h, mut w, mut s, mut c)?
+        go(mut h, mut w, mut s, mut c, 100)?
+        assert s.direct() == .Some(w.b.own)
+        w.b.own = disco.v4(10, 9, 9, 9, 999)
+        w.b.seen = disco.v4(198, 51, 100, 9, 5009)
+        c.local([w.b.own], [w.stun], h.now, mut h.wires[1].up)
+        assert c.direct() is .None
+        go(mut h, mut w, mut s, mut c, 300)?
+        let _ = send(mut h, mut w, mut s, mut c)?
+        go(mut h, mut w, mut s, mut c, 7_000)?
+        let _ = send(mut h, mut w, mut s, mut c)?
+        assert s.direct() == .Some(w.b.own) && c.direct() == .Some(w.a.own)
+    }
+}
+
+test "STUN is asked again while the path is used, not when it is idle" {
+    provide { std.sys.Random.Live } {
+        let h = tailcat.node_tests.hub(0)
+        let w = air()
+        w.lan = true
+        let (s, c) = tailcat.node_tests.two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        start(mut h, w, mut s, mut c)
+        go(mut h, mut w, mut s, mut c, 500)?
+        let first = w.asked
+        assert first == 2
+        for _ in 0..12u64 {
+            let _ = send(mut h, mut w, mut s, mut c)?
+            go(mut h, mut w, mut s, mut c, 5_000)?
+        }
+        let used = w.asked
+        assert used >= first + 4 && used <= first + 6
+        go(mut h, mut w, mut s, mut c, 70_000)?
+        let idle = w.asked
+        go(mut h, mut w, mut s, mut c, 60_000)?
+        assert w.asked == idle
+    }
+}
+
+test "strangers' datagrams do nothing" {
+    provide { std.sys.Random.Live } {
+        let h = tailcat.node_tests.hub(0)
+        let w = air()
+        w.blocked = true
+        w.deaf = true
+        let (s, c) = tailcat.node_tests.two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        start(mut h, w, mut s, mut c)
+        let evil = disco.v4(203, 0, 113, 9, 9)
+        // An answer to a question, but not from whom it was asked, and one to no question.
+        for d in s.outgoing() { s.datagram(evil, answer(d.data, evil), h.now, tailcat.node_tests.wall(h.now), mut h.wires[0].up) }
+        s.datagram(w.stun, answer(disco.stun_request([1; 12]), evil), h.now, tailcat.node_tests.wall(h.now), mut h.wires[0].up)
+        assert tailcat.own_ends(s) == [w.a.own]
+        go(mut h, mut w, mut s, mut c, 1_500)?
+        let _ = send(mut h, mut w, mut s, mut c)?
+        assert tailcat.own_ends(s) == [w.a.own]
+        let _ = s.outgoing()
+        let key = disco.shared([3; 32], s.disco_key()) ?? [0u8; 32]
+        let me = std.crypto.x25519_public([3u8; 32])
+        s.datagram(evil, disco.seal(key, me, [1; 24], disco.Message.Ping { tx: [1; 12], node: c.public_key() }), h.now, tailcat.node_tests.wall(h.now), mut h.wires[0].up)
+        // By the client's name, but not in its box; and a call, which only the relay brings.
+        s.datagram(evil, disco.seal(key, c.disco_key(), [1; 24], disco.Message.Ping { tx: [1; 12], node: c.public_key() }), h.now, tailcat.node_tests.wall(h.now), mut h.wires[0].up)
+        let theirs = std.crypto.hmac_sha256([0x11u8; 32], "github.com/tailscale/tailcat disco key v1")
+        let real = disco.shared(theirs, c.disco_key()) ?? [0u8; 32]
+        c.datagram(evil, disco.seal(real, s.disco_key(), [1; 24], disco.Message.CallMeMaybe { ends: [evil] }), h.now, tailcat.node_tests.wall(h.now), mut h.wires[1].up)
+        for d in s.outgoing() { assert d.to != evil }
+        for d in c.outgoing() { assert d.to != evil }
+        // The same ping that did reach it, once more: answered once.
+        let ping = disco.seal(real, c.disco_key(), [2; 24], disco.Message.Ping { tx: [5; 12], node: c.public_key() })
+        s.datagram(w.b.seen, ping, h.now, tailcat.node_tests.wall(h.now), mut h.wires[0].up)
+        s.datagram(w.b.seen, ping, h.now, tailcat.node_tests.wall(h.now), mut h.wires[0].up)
+        let pongs: u64 = 0
+        for d in s.outgoing() { if disco.open(real, d.data) == .Some(disco.Message.Pong { tx: [5; 12], from: w.b.seen }) { pongs = pongs + 1 } }
+        assert pongs == 1
+    }
+}
+
+test "the relay goes away: a direct path carries on, and takes new connections; without one all stands still" {
+    provide { std.sys.Random.Live } {
+        let h = tailcat.node_tests.hub(0)
+        let w = air()
+        w.lan = true
+        let (s, c) = tailcat.node_tests.two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        start(mut h, w, mut s, mut c)
+        go(mut h, mut w, mut s, mut c, 500)?
+        let _ = send(mut h, mut w, mut s, mut c)?
+        go(mut h, mut w, mut s, mut c, 100)?
+        assert c.direct() == .Some(w.a.own)
+        c.lost(h.now)
+        s.lost(h.now)
+        let n = h.carried
+        assert c.usable() && s.usable()
+        // Longer than a path is trusted without an answer.
+        for _ in 0..5u64 {
+            assert send(mut h, mut w, mut s, mut c)? > 200_000
+            go(mut h, mut w, mut s, mut c, 3_000)?
+        }
+        assert h.carried == n && c.state() is .Failed && c.usable()
+        w.blocked = true
+        go(mut h, mut w, mut s, mut c, 8_000)?
+        assert !c.usable() && c.connect(tailcat.QR_PORT, h.now) is .None && c.next() is .None
+        assert c.outgoing().len() == 0
+    }
+}
+
+test "the peer hears of new addresses, though nothing goes between the two" {
+    provide { std.sys.Random.Live } {
+        let h = tailcat.node_tests.hub(0)
+        let w = air()
+        w.blocked = true
+        let (s, c) = tailcat.node_tests.two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        start(mut h, w, mut s, mut c)
+        go(mut h, mut w, mut s, mut c, 500)?
+        assert s.peers[0].path.everywhere() == [w.b.seen, w.b.own] && c.peers[0].path.everywhere() == [w.a.seen, w.a.own]
+        w.b.own = disco.v4(10, 9, 9, 9, 999)
+        w.b.seen = disco.v4(198, 51, 100, 9, 5009)
+        c.local([w.b.own], [w.stun], h.now, mut h.wires[1].up)
+        go(mut h, mut w, mut s, mut c, 100)?
+        assert s.peers[0].path.everywhere() == [w.b.seen, w.b.own]
+        // Long after: a ping that is asked for has STUN asked first, then the peer called, who tries at once.
+        go(mut h, mut w, mut s, mut c, 70_000)?
+        let (tried, asked) = (w.tried, w.asked)
+        c.disco_ping(mut h.wires[1].up)
+        go(mut h, mut w, mut s, mut c, 100)?
+        assert w.asked == asked + 1 && w.tried == tried + 2
+    }
+}
