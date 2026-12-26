@@ -1,6 +1,6 @@
 # For the Mac agent: smooth frames and glass (topic render)
 
-Toolkit: vultisig/blood `vulti/ui-render` at `04693cfb` (holds `vulti/ui-all` at `89f942cf`); for the second run go to 5b. Written without a Mac: **expect compile errors**
+Toolkit: vultisig/blood `vulti/ui-render` at `5f311d57` (holds `vulti/ui-all` at `89f942cf`); for the second run go to 5b. Written without a Mac: **expect compile errors**
 in `pkg/ui/mac/metal_mac.m` (class `UiFrameTimes`, the present and completion handlers), in `shell_mac.m` and in `SwiftFrames.swift`.
 
 **The question:** is Blood faster and smoother than SwiftUI on this Mac, and did the changes help?
@@ -94,7 +94,7 @@ Build `e6f49289` (before) and the commit above (after) into two folders with `bu
 3. CPU as in step 4 for `ring`, `type`, `list1000` and the new `spin`, three times each, with the window server's. `spin` after the change: the app near 0 %, `frames` about one a second,
    and `vmmap -summary` ten seconds in should read as at rest (49 MB before), not 355.
    **Look at the spinner** (new: `sys_spin_view` in `system_mac.inc`, never compiled by Apple): same place, size, colour and direction (clockwise) as with `e6f49289`; no jump, gap or double arc
-   in the first tenth of a second, when a page slides in with it, or when a menu opens over it; still there after the window was hidden and shown.
+   in the first tenth of a second, when a page slides in with it, or when a menu opens over it; still there after the window was hidden and shown; right size and place after a zoom, sharp after a move between a 1x and a 2x display (no such display: say so).
 4. **Is every picture right?** The risk of the change is a frame wrongly held back. In `ui-smoke` and the checklist: type in a field, hover rows, open a menu, switch light and dark, resize,
    move the window to a display with another scale, let file icons and pictures load late, hide and show the window. Anything stale: say which, and try with `if (sig != 0u &&` in `metal_mac.m` made `if (false &&`.
 5. **Memory:** not here; queue entry 23 (`mac/ui-probes/system/parts.sh`) does it.

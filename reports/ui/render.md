@@ -2,8 +2,8 @@
 
 2026-12-26. Toolkit: vultisig/blood `vulti/ui-render` at `be42cf28`, from `vulti/ui-all` at `c41212e9`.
 Since then merged with `vulti/ui-all` at `dff512b0` (accessibility, secure fields): `cbc360bc`, `pkg/ui` 2,061 of 2,062, the same one failure.
-Now at `04693cfb`, with `vulti/ui-all` at `89f942cf`: sections 2a (typing) and 2b (after the first Mac run).
-`pkg/ui` 2,107 of 2,108 (the same one), 52 of 52 broken copies caught.
+Now at `5f311d57`, with `vulti/ui-all` at `89f942cf`: sections 2a (typing) and 2b (after the first Mac run).
+`pkg/ui` 2,108 of 2,109 (the same one), 58 of 58 broken copies caught.
 The numbers in sections 1 to 3 are from before the merges.
 **The first Mac run (`be42cf28`): smoother than SwiftUI in one scene, level in six, a refresh later to the display.** What was done about the losses
 is in 2b and has not run on a Mac. The steps for that are in `reports/handoff/mac/ui/render.md`, 5b.
@@ -124,7 +124,7 @@ What was lost there, why, and what is done. **None of the mends has run on a Mac
 - **Fast motion still sends the whole window:** a list or a slide changes most of it anyway, and there Blood's window-server load was the lower one (39 against 46 %).
 - **A spinner** (unlocking, syncing) sent the whole window 120 times a second and kept the memory of a drawing window for as long as the app waits. macOS now turns it by itself: an arc in
   a small layer of its own (`window/spins.blood`, `UI_SYS_SPINS`), and the app draws no frame at all. Only when every moving stroke of the page is such a spinner, whole, with nothing over
-  it, and where it was in the frame before; else Blood draws it as until now, at the same angle. In the model: 0 frames in place of 36 in 0.3 s. A second Metal layer the size of the change
+  it, and where it was in the frame before; else Blood draws it as until now, at the same angle. What counts as over it is asked the safe way round: everything but a box known to be empty. The views are made again when the zoom or the display changes. In the model: 0 frames in place of 36 in 0.3 s. A second Metal layer the size of the change
   would have kept the app awake and the memory in use. Not in a picture the app takes of itself. Other small fast motion of an app's own still sends the whole window; Vulti has none.
 - **Memory:** even with the 141 MB gone, a window that draws with Metal holds some 200 MB meanwhile. AppKit and SwiftUI do not, as the window server draws for them. Fewer
   frames mean less often, not less.
