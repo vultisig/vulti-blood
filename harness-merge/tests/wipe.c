@@ -14,9 +14,9 @@
 typedef int32_t (*one_fn)(const uint8_t *, size_t, uint8_t *, size_t);
 typedef int32_t (*two_fn)(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t);
 
-enum { PASSWORD, OLDER, NOTES, NOTE_LINE, CODE, PAST, FIELD, FILE_KEY, PASSKEY, PASSKEY_HEX, KINDS };
+enum { PASSWORD, OLDER, NOTES, NOTE_LINE, CODE, PAST, FIELD, FILE_KEY, PASSKEY, PASSKEY_HEX, ITEM_TITLE, ITEM_NAME, KINDS };
 static const char *NAMES[KINDS] = {"password", "older_password", "notes", "note_line", "totp_secret",
-                                   "past_password", "item_field", "file_key", "passkey_key", "passkey_hex"};
+                                   "past_password", "item_field", "file_key", "passkey_key", "passkey_hex", "item_title", "item_field_name"};
 
 #define CAP (1 << 16)
 static uint8_t in[CAP], second[CAP], out[CAP], kept[128];
@@ -38,7 +38,7 @@ static char *put_secret(char *at, int kind) {
     return at + 2 * length;
 }
 
-/* `text` at `at`, each '@' and its digit standing for that kind's secret. */
+/* `text` at `at`, each '@' and its digit (then ':' and ';') standing for that kind's secret. */
 static size_t fill(uint8_t *to, const char *text) {
     char *at = (char *)to;
     for (const char *t = text; *t; t++) {
@@ -56,7 +56,7 @@ static size_t fill(uint8_t *to, const char *text) {
     "\"passkey\":{\"rp_id\":\"shop.com\",\"credential_id\":\"01\",\"user_handle\":\"02\",\"user_name\":\"bob\"," \
     "\"private_key\":\"@8\",\"created_at\":1},"                                                       \
     "\"password_history\":[{\"password\":\"@5\",\"replaced_at\":4}],"                                 \
-    "\"item\":{\"kind\":\"card\",\"fields\":{\"number\":\"@6\"}},\"note_line\":\"@3\"}"
+    "\"item\":{\"kind\":\"card\",\"title\":\"@:\",\"fields\":{\"@;\":\"1\",\"number\":\"@6\"}},\"note_line\":\"@3\"}"
 #define OLDER_ENTRY                                                                                \
     "{\"id\":\"a\",\"host\":\"shop.com\",\"username\":\"bob\",\"password\":\"@1\",\"notes\":\"\"," \
     "\"quick\":false,\"created_at\":5,\"updated_at\":10}"
