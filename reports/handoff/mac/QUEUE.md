@@ -85,6 +85,12 @@ anywhere.
     a picture; no revealed password, even a test one. Also record the
     system font sizes, the accent colour and the appearance settings in
     force. The states that need a person go to "Needs the owner".
+    Wanted first (the screens being drawn now): the list with logins, a
+    login open, the health page, a login with health lines, the Files side
+    with folders, New Folder, Settings, Backup and export, Add device.
+    For each, also measure in points and write beside the picture: row
+    heights, section insets, the side bar's width (the system sets these
+    and the Swift source gives no numbers).
 
 13. **The Blood core may now be built**: from main at `607f8696` or later,
     with the fork (short passwords no longer stay after a lock; proven on
@@ -128,7 +134,8 @@ anywhere.
     trap, a crash and a kill. Expect Objective-C compile errors first. Use
     a made-up test secret only. The seven points for a person go to "Needs
     the owner".
-17. **Shell, the second round** (main at `1e4e7820` or later): section 9
+17. **Shell, the second round** (main at `92c18d1c` or later; `1e4e7820`
+    itself is superseded): section 9
     of `reports/handoff/mac/ui/shell.md`, after a rebuild by its section 1.
     `apple` first: it looks up 47 Apple methods written from memory; a
     missing one would crash the app where it is called, so list every one
@@ -136,7 +143,8 @@ anywhere.
     no person (Trash, kept folder, pixels, QR in an image, card and ID
     text, dates and names, Safari's extension state, `words` against the
     small Swift program line by line). The panels, the reminder, Touch ID
-    and the Photos picker go to "Needs the owner".
+    and the Photos picker go to "Needs the owner". Also the new probe
+    `account-door` (shell.md, just before section 8): the SSH agent's door.
 
 ## Done
 
