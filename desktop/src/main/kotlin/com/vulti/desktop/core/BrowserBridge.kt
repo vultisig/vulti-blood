@@ -206,6 +206,7 @@ object BrowserRequests {
      * returns passwords with no user check, so a program that merely runs
      * the relay gets "no fill" and the change stays armed. Nor does such a
      * program say what was filled: Vulti keeps or drops a new password by it.
+     * Nor on which other site a login was used: that site joins the login's.
      */
     fun handle(req: JsonObject, actions: BrowserActions, fromBrowser: Boolean = false): JsonObject {
         fun fail(s: String): JsonObject = mapOf("ok" to false, "error" to s)
@@ -310,7 +311,7 @@ object BrowserRequests {
             }
             "used" -> {
                 val host = (req["host"] as? String)?.takeIf { it.isNotEmpty() } ?: return fail("missing host")
-                val on = (req["on"] as? String)?.takeIf { it.isNotEmpty() }
+                val on = (req["on"] as? String)?.takeIf { it.isNotEmpty() && fromBrowser }
                 // "added": the page's site is now one of the login's alternate sites (at the next unlock, when locked).
                 val username = req["username"] as? String ?: ""
                 val added = actions.used(host, username, on)

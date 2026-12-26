@@ -873,6 +873,47 @@ class AgentRotationTest : LoopbackHarness() {
         assertFalse(has(here, "password1"), "as it is: twelve changes over four accesses")
     }
 
+    /** A program that starts the relay itself says a login was used on its site: that adds none, and nothing is filled there. */
+    @Test fun aProgramAddsNoSiteToALogin() {
+        for (locked in listOf(false, true)) {
+            val (d, a, _) = newVault()
+            d.add("shop.example", "me", "password1")
+            val used = mapOf("type" to "used", "host" to "shop.example", "username" to "me", "on" to "evil.example")
+            if (locked) d.lock()
+            assertEquals(mapOf<String, Any?>("ok" to true), BrowserRequests.handle(used, d.model.browserActions, fromBrowser = false))
+            if (locked) {
+                // One a browser's relay says is there after the unlock: what was noted has been looked at.
+                assertEquals(true, BrowserRequests.handle(used + ("on" to "page.example"), d.model.browserActions, fromBrowser = true)["added"])
+                unlockHosted(d, a)
+                assertTrue(eventually { "page.example" in d.model.unlockedVault!!.contents.entries.single().altHosts })
+            }
+            requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+            tool(d, "vulti_check_signin", mapOf("login_id" to login(d.state.entries, "shop.example")!!.id))
+            assertNull(page(d, "evil.example"), "locked $locked: filled where the user was asked nothing")
+            assertFalse("evil.example" in d.model.unlockedVault!!.contents.entries.single().altHosts)
+        }
+    }
+
+    /** The same with the real relay, started by this process, no browser, over the app's socket and its check of who connects. */
+    @Test fun theRelayOfNoBrowserAddsNoSite() {
+        val relay = java.nio.file.Path.of("../target/debug/vulti-relay")
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("os.name") == "Linux" && java.nio.file.Files.exists(relay))
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val run = java.nio.file.Files.createTempDirectory("vulti-relay")
+        val socket = java.nio.file.Files.createDirectory(run.resolve("vulti")).resolve("browser.sock")
+        val uid = (java.nio.file.Files.getAttribute(run, "unix:uid") as Int).toLong()
+        BrowserBridge(socket, PeerCheck(uid, relay.toRealPath()), d.model.browserActions).use { bridge ->
+            bridge.start()
+            val p = ProcessBuilder(relay.toRealPath().toString()).also { it.environment()["XDG_RUNTIME_DIR"] = run.toString() }.start()
+            try {
+                NativeFrame.write(p.outputStream, Json.write(mapOf("type" to "used", "host" to "shop.example", "username" to "me", "on" to "evil.example")).toByteArray())
+                assertEquals(mapOf<String, Any?>("ok" to true), Json.parseObject(String(NativeFrame.read(p.inputStream)!!)))
+            } finally { p.destroy() }
+        }
+        assertEquals(emptyList<String>(), d.model.unlockedVault!!.contents.entries.single().altHosts)
+    }
+
     /** A page gets the passwords while the same rotation is armed again, or its status asked for: Vulti still knows that one did. */
     @Test fun aFillWhileArmedAgainIsNotForgotten() {
         for (tool in listOf("vulti_arm_fill", "vulti_rotation_status")) {
@@ -1157,7 +1198,7 @@ class AgentRotationTest : LoopbackHarness() {
         // The login's alternate site (the user's: a Get used there) is its site too.
         tool(d, "vulti_arm_fill", mapOf("rotation_id" to rot["rotation_id"], "form" to "change"))
         assertNull(BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "account.shop-id.example"), d.model.browserActions, fromBrowser = true)["fill"], "not an alternate site yet")
-        assertEquals(true, BrowserRequests.handle(mapOf("type" to "used", "host" to "shop.example", "username" to "me", "on" to "account.shop-id.example"), d.model.browserActions)["added"])
+        assertEquals(true, BrowserRequests.handle(mapOf("type" to "used", "host" to "shop.example", "username" to "me", "on" to "account.shop-id.example"), d.model.browserActions, fromBrowser = true)["added"])
         assertNull(BrowserRequests.handle(mapOf("type" to "agent-fill", "host" to "shop-id.example.evil.com"), d.model.browserActions, fromBrowser = true)["fill"], "a lookalike gets nothing")
         // The status names the sites that asked while armed and are not the login's.
         assertEquals(listOf("account.shop-id.example", "shop-id.example.evil.com"), tool(d, "vulti_rotation_status", mapOf("rotation_id" to rot["rotation_id"]))["other_sites_asked"])

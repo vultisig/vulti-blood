@@ -271,7 +271,8 @@ enum BrowserRequests {
     /// `fromBrowser`: the helper that carries this request was started by a
     /// browser (`PeerCheck.startedByBrowser`). An agent's fill is answered
     /// only then: it is the one request that returns passwords with no user
-    /// check, and any program can start the helper and speak through it.
+    /// check, and any program can start the helper and speak through it. Nor
+    /// does such a program add the site it names to a login (`used`).
     static func handle(_ req: JSON, _ actions: BrowserActions, fromBrowser: Bool = false) async -> JSON {
         func fail(_ s: String) -> JSON { ["ok": false, "error": s] }
         switch req["type"] as? String {
@@ -350,7 +351,7 @@ enum BrowserRequests {
         case "used":
             guard let host = req["host"] as? String, !host.isEmpty else { return fail("missing host") }
             // "codeId": the code was asked of the vault's other devices; code-ask-status tells when it comes.
-            let on = (req["on"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            let on = (req["on"] as? String).flatMap { $0.isEmpty || !fromBrowser ? nil : $0 }
             let r = await actions.used(host: host, username: req["username"] as? String ?? "", on: on)
             var out: JSON = ["ok": true]
             if let id = r.codeId { out["codeId"] = id }
