@@ -338,3 +338,56 @@ The harness's `rev` in `harness-agent-tools/Cargo.toml` must be the core of the 
 ## Needs a Mac
 
 The same list, on `8b53620`.
+
+---
+
+# r4, 2026-12-26: on `align-agent` `6d59c64`
+
+`vulti-wip/align-agent-delete-r4` at `dd5e5c6` = `6d59c64` and one commit, `8b53620` made again on it. **No Swift was compiled.**
+
+## Answer
+
+still running
+
+## Conflicts
+
+The deletion won each, but for one where neither side of r3 fitted.
+
+| Conflict | Taken | Why |
+|---|---|---|
+| the four `Before` files | deleted | next table |
+| `AgentRotation.swift`, `AgentAllowed` | **the whole struct is gone** | with `6d59c64` nothing of an access is kept, so the wrapper has no use for it; only the old code had |
+| `AgentRotation.swift`, end of `init` | `6d59c64`'s: what an earlier version kept is deleted | the deletion's side would have **brought back** the access kept over a relaunch, which `6d59c64` took out on purpose |
+
+| Fix that touched the old code | Core's test |
+|---|---|
+| `3f8c620`, `b650f1a` the history, over accesses and by its passwords | `several_accesses_push_nothing_of_the_users_out`, `two_changes_in_one_second_do_not_push_one_out`, `a_merge_does_not_make_the_count_wrong`, `every_mix_of_changes_keeps_what_there_was_since_the_access` |
+| `cc201f3` back to a site the user left | `a_tool_asks_before_it_goes_back_where_the_user_left` and two more |
+| `70b5772` a name an agent gave | `a_name_an_agent_gave_is_not_the_users_later`, `a_name_cut_by_a_tool_is_not_the_users_later` |
+| `76ee0cf` not renamed while a password waits | `a_login_whose_new_password_waits_is_not_renamed`, `a_login_whose_new_password_comes_to_wait_is_not_moved` |
+| `7326ded` no edit is the agent's to discard | `only_the_user_discards_what_a_page_may_have_had`, changed with it |
+| `b37f933` not another's site and username | `a_login_is_not_made_like_another` |
+| `6d59c64` the access ends with the app | `an_access_ends_with_the_app`, in `vulti-ffi` |
+
+`954da99` is in `BrowserBridge` of both apps and stays. The defect found at r3 is fixed by `b650f1a`: `anAgentPushesNoPasswordOutOfTheHistory` passes.
+
+**A test that merged without a conflict and would not have compiled:** `anAgentOnEachOfTwoDevices` had the core on one device and the old code on the other. It has the core on both now, which is what two updated
+devices have. The mixed pair, a device with a released app beside an updated one, is tested only on `align-agent`.
+
+`delete-check.sh`: 14 files, +57 -3,268; nothing in the core, bindings, engine or its test; no old name left; the Xcode project whole.
+
+## Suites
+
+still running
+
+## Kotlin differential
+
+still running
+
+## Again on another tip
+
+As under "For r4", with `dd5e5c6` in place of `8b53620`.
+
+## Needs a Mac
+
+The same list, on `dd5e5c6`.
