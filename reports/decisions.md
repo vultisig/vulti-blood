@@ -110,3 +110,14 @@ strength of this message.
     failing test first, in the core and the old Swift and Kotlin, taking the
     cure that loses nothing and asks the user. `vulti-wip/align-agent` stays
     at 6d59c64 for the delete rebase and the step-4 merge.
+
+19. **Coordinator, 2026-12-26, under the owner's "Just get it done" and
+    "Start the UI work for Mac"; the owner may reverse it.** The freeze of
+    decision 15 is lifted for ONE purpose: bringing the older ports
+    (`totp`, `health`, `usage`, `login_page`, `code_import`,
+    `password_import`, `list_model`; `picture`, `picture_key` checked) to
+    what the Rust does at 3f6bfc16, with their harnesses moved to that
+    commit. No speed work, no other change. The ports of this cloud run stay
+    frozen. For the Mac experiment: arm64 only. The way objects are kept
+    (key shares as bytes in Swift's memory) is NOT built for the unlock step
+    until the owner and a cryptographer have seen it.

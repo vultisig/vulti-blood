@@ -11,9 +11,20 @@ any of it.**
 
 ## Verdict
 
-- **Does the port do what the Rust does?** Yes, wherever it was compared:
-  0 mismatches in every final differential run against vulti-core 3f6bfc16,
-  and every harness was shown able to fail on deliberately broken copies.
+- **Does the port do what the Rust does?** For the modules of this cloud
+  run (the cryptographic ones and sync): yes, 0 mismatches in every final
+  differential run against vulti-core 3f6bfc16, and every harness was shown
+  able to fail on deliberately broken copies.
+  **CORRECTION, 2026-12-26:** for the OLDER ports this sentence was wrong as
+  first written. Their harnesses compare with older Rust commits, not
+  3f6bfc16, so their 0 mismatches say nothing about what the Rust changed
+  since. Shown by running (`reports/mac/first-pass.md`, "Older ports"):
+  through 12 exports over `genpass`, `totp`, `usage` and `health`, 15,818 of
+  2,077,674 cases differ from vulti-ffi at 3f6bfc16, in 3 functions (`totp`
+  takes a Steam link the Rust refuses; `health` gives a link for hosts the
+  Rust refuses and words one time differently). By reading only:
+  `password_import`, `list_model`, `login_page` and `code_import` are behind
+  too; `picture` and `picture_key` name no commit and were not checked.
 - **Is it as fast?** Yes on the built-in LLVM back end, which is the one the
   owner chose to judge by, with the exceptions listed under "Over the bar".
   The primitives are 2 to 7 times faster than the Rust crates.
