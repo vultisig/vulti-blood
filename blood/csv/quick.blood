@@ -1,6 +1,7 @@
-// From vulti-core's quick.rs: only whether `normalize_host` takes a host,
-// which is all login_page.rs's `parse` asks. What it gives (the registrable
-// domain, from the public suffix list) is not used there and not here.
+// From vulti-core's sites.rs: only whether `normalize_host` takes a host,
+// which is all login_page.rs's `url_host` asks (what it gives, the
+// registrable domain from the public suffix list, is not used there and not
+// here), `ends_in_number` and `ipv4`; and `url_host` itself.
 namespace csv.quick
 
 /// Whether Rust's `normalize_host(h)` is `Ok`, for an `h` already trimmed,
@@ -27,8 +28,99 @@ pub fn is_host(h: str) -> bool {
 }
 
 /// Rust's `parse::<IpAddr>()` is `Ok`.
-fn is_ip(s: str) -> bool {
-    let v4 = try { let _ = std.sys.Ipv4Addr.parse(s)?; true } catch { std.Malformed { .. } => false }
-    if v4 { return true }
+fn is_ip(s: str) -> bool { is_ipv4(s) || is_ipv6(s) }
+
+fn is_ipv4(s: str) -> bool {
+    try { let _ = std.sys.Ipv4Addr.parse(s)?; true } catch { std.Malformed { .. } => false }
+}
+
+pub fn is_ipv6(s: str) -> bool {
     try { let _ = std.sys.Ipv6Addr.parse(s)?; true } catch { std.Malformed { .. } => false }
+}
+
+/// login_page.rs's `url_host`: `host` as an address holds it, an IPv6 address
+/// in brackets, an IPv4 one without, in its usual form. `.None` for what is
+/// not a host name or an IP address. `host` as for [`is_host`].
+pub fn url_host(host: str) -> Option<str> {
+    if !is_host(host) { return .None }
+    let bare: view str = host
+    if host.len() >= 2 && host.starts_with("[") && host.ends_with("]") { bare = host[1..host.len() - 1] }
+    if is_ipv4(bare) { return .Some(bare.to_owned()) }
+    if is_ipv6(bare) { return .Some("[$bare]") }
+    // A name never ends in a number: browsers read such a host as an IPv4
+    // address, or refuse it.
+    if ends_in_number(host) { return .Some(show_ipv4(ipv4(host)?)) }
+    .Some(host.clone())
+}
+
+// The rest as blood/sites/rules.blood has it (vulti-core's sites.rs).
+
+/// Whether browsers take `host` (lowercase, no trailing dot) for an IPv4
+/// address or for nothing at all: the WHATWG URL standard's "ends in a
+/// number" check.
+pub fn ends_in_number(host: str) -> bool {
+    let b: [u8] = host
+    let from = b.len()
+    while from > 0 && b[from - 1] != '.' { from = from - 1 }
+    let last = b[from..b.len()]
+    if last.len() == 0 { return false }
+    let digits = true
+    for c in last { if c < '0' || c > '9' { digits = false } }
+    digits || ipv4_number(last).is_some()
+}
+
+/// The WHATWG IPv4 parser: one to four numbers, the last of them filling
+/// the bytes that are left.
+fn ipv4(host: str) -> Option<u32> {
+    let b: [u8] = host
+    // The numbers before the last, in their places, and how many.
+    let front: u64 = 0
+    let v: u64 = 0
+    let small = true
+    let from: u64 = 0
+    for i in 0..b.len() {
+        if b[i] == '.' {
+            let n = ipv4_number(b[from..i])?
+            if n > 255 || front >= 3 { small = false } else { v = v | (n << (24 - 8 * front)) }
+            front = front + 1
+            from = i + 1
+        }
+    }
+    let last = ipv4_number(b[from..b.len()])?
+    // 1 << (32 - 8 * front), front at most 3.
+    if !small || front > 3 || last >= (4294967296u64 >> (8 * front)) { return .None }
+    v = v | last
+    if v > 4294967295 { return .None }
+    .Some(v.to_u32())
+}
+
+/// One number of an IPv4 address: hex after `0x` (`0x` alone is 0), octal
+/// after `0`, otherwise decimal. One too large for 64 bits is too large.
+@overflow(wrap)
+fn ipv4_number(s: [u8]) -> Option<u64> {
+    let from: u64 = 0
+    let radix: u64 = 10
+    if s.len() >= 2 && s[0] == '0' && s[1] == 'x' {
+        from = 2
+        radix = 16
+    } else if s.len() >= 2 && s[0] == '0' {
+        from = 1
+        radix = 8
+    } else if s.len() == 0 {
+        return .None
+    }
+    let n: u64 = 0
+    for i in from..s.len() {
+        // `char::to_digit`: either case of a letter.
+        let d = std.enc.hex_nibble(s[i])?.to_u64()
+        if d >= radix { return .None }
+        let max: u64 = 18446744073709551615
+        n = if n > max / radix { max } else { n * radix }
+        n = if n > max - d { max } else { n + d }
+    }
+    .Some(n)
+}
+
+fn show_ipv4(v: u32) -> str {
+    "${v / 16777216}.${v / 65536 % 256}.${v / 256 % 256}.${v % 256}"
 }

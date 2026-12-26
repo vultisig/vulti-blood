@@ -3,6 +3,7 @@
 
 use vb_csv::{blood::Blood, gen, seam_c::CSeam, Csv, Direct, OPS};
 use vb_kit::{Rng, Tally};
+use vulti_core::vault::Entry;
 
 fn env(name: &str, or: u64) -> u64 {
     std::env::var(name).ok().map_or(or, |v| v.parse().unwrap())
@@ -65,5 +66,30 @@ fn damaged_documents() {
         );
     }
     println!("damaged: {taken} taken\n{}", t.report());
+    t.assert_clean();
+}
+
+/// Login pages whose host is an address, or nearly one, and long ones: two in
+/// each export, `VB_DIFF_CASES` exports.
+#[test]
+fn login_pages() {
+    let Some(blood) = Blood::load() else { return };
+    let mut r = Rng::new(env("VB_DIFF_SEED", 1) ^ 0x4057);
+    let (mut t, mut opened) = (Tally::new(), 0);
+    for i in 0..env("VB_DIFF_CASES", 5000) as usize {
+        let long = if r.chance(1, 20) { gen::long_page(&mut r) } else { gen::host_page(&mut r) };
+        let docs: Vec<Vec<u8>> = [long, gen::host_page(&mut r)]
+            .into_iter()
+            .map(|p| Entry { id: "a".into(), host: "site".into(), password: "p".into(), login_url: Some(p), ..Entry::default() })
+            .map(|e| serde_json::to_vec(&e).unwrap())
+            .collect();
+        let input = vb_csv::frame(&docs);
+        let want = Direct.export_logins(&input).0;
+        let text = String::from_utf8_lossy(want.as_deref().unwrap()).into_owned();
+        opened += 2 - text.matches("\"https://site\"").count();
+        let (got, trap) = blood.export_logins(&input);
+        t.case("export_logins", i, want.as_deref(), got.as_deref(), trap.as_ref());
+    }
+    println!("login pages: {opened} of twice as many are opened\n{}", t.report());
     t.assert_clean();
 }

@@ -29,3 +29,7 @@
 One broken copy (`five-numbers`) was missed at first because it changed nothing; it was replaced.
 
 **Not checked.** No timing. The parts of login_page.rs for addresses a user gives (`kept_path`, `page_name`) are not in this port: the export reads stored pages only. **OWNER:** nothing.
+
+## Run again by the lead
+
+Seed 79, on both back ends, every test of the harness: 0 mismatches, 0 traps.

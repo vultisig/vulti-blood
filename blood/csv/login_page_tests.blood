@@ -42,9 +42,18 @@ test "nothing else is taken" {
         "//example.com/login",
     ]
     for bad in all { assert o(bad) == "none" }
-    // As in Rust: `mailto:jo` reads as credentials, dropped, before a typed
-    // host (Rust's own test passes there only because the host is the site).
-    assert o("mailto:jo@example.com") == "https://example.com/"
-    let long = "a".repeat(MAX_LEN)
-    assert o("https://example.com/$long") == "none"
+    for bad in ["mailto:jo@example.com", "jo@example.com", "sip:jo@example.com/x"] { assert o(bad) == "none" }
+    let long = "a".repeat(MAX_LEN - 12)
+    assert o("https://example.com/$long") == "https://example.com/$long"
+    assert o("https://example.com/a$long") == "none"
+}
+
+test "the host is one a browser takes" {
+    assert o("https://10.0.0.01/x") == "https://10.0.0.1/x"
+    assert o("https://127.1/") == "https://127.0.0.1/" && o("https://0x7f.1/") == "https://127.0.0.1/"
+    assert o("https://163/") == "https://0.0.0.163/"
+    for bad in ["https://256.1.1.1/", "https://nas.01/", "https://a.0xfffffffff/", "https://1.2.3.4.5/"] { assert o(bad) == "none" }
+    assert o("https://[10.0.0.1]/") == "https://10.0.0.1/"
+    assert o("https://2001:db8::1/x") == "https://[2001:db8::1]/x"
+    assert o("https://::1:80/") == "https://[::1]:80/"
 }

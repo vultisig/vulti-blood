@@ -68,7 +68,6 @@ such a sign; all come back exactly.
 - **Stack and registers** are not wiped on purpose, in either language. The
   scans found nothing there, which is no promise: builds of the same code have
   differed.
-- **`mailto:`**: the copy of login_page here still reads
-  `mailto:jo@example.com` as a site, as this branch's Rust does. Branch
-  `harden-login_page` fixes it; after the merge, take over its Blood port here,
-  change the test that pins the old answer, and make the vectors again.
+- **`mailto:`**: done. `login_page.blood` and `quick.blood` are at vulti-core
+  3f6bfc16 since 2026-12-26 (reports/mac/older/csv.md): `mailto:jo@example.com`
+  is no site, and a host that is a number is read as browsers read it.

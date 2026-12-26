@@ -1,0 +1,84 @@
+email-is-a-site
+login_page.blood
+    if typed_bare && find(authority, "@").is_some() { return .None }
+    let _ = typed_bare
+
+eight-bytes-more-not-taken
+login_page.blood
+s.len() > MAX_LEN + 8 {
+s.len() > MAX_LEN {
+
+nine-bytes-more
+login_page.blood
+s.len() > MAX_LEN + 8 {
+s.len() > MAX_LEN + 9 {
+
+bare-ipv6-is-host-and-port
+login_page.blood
+if !csv.quick.is_ipv6(hostport[0..i]) && csv.quick.is_ipv6(hostport) { hostport.len() } else { i }
+i
+
+bare-ipv6-never-has-a-port
+login_page.blood
+if !csv.quick.is_ipv6(hostport[0..i]) && csv.quick.is_ipv6(hostport)
+if csv.quick.is_ipv6(hostport)
+
+ipv6-without-brackets
+quick.blood
+    if is_ipv6(bare) { return .Some("[$bare]") }
+    if is_ipv6(bare) { return .Some(bare.to_owned()) }
+
+ipv4-keeps-brackets
+quick.blood
+    if is_ipv4(bare) { return .Some(bare.to_owned()) }
+    if is_ipv4(bare) { return .Some(host.clone()) }
+
+numbers-are-names
+quick.blood
+    if ends_in_number(host) { return .Some(show_ipv4(ipv4(host)?)) }
+    let _ = ends_in_number(host)
+
+hex-is-no-number
+quick.blood
+    digits || ipv4_number(last).is_some()
+    digits
+
+octal-is-decimal
+quick.blood
+        radix = 8
+        radix = 10
+
+no-part-of-255
+quick.blood
+if n > 255 || front >= 3 { small = false }
+if n > 254 || front >= 3 { small = false }
+
+quote-not-doubled
+csv.blood
+            out.push(b[from..i + 1])\n            out.push_byte('"')
+            out.push(b[from..i + 1])
+
+nul-kept
+csv.blood
+            out.push("\u{fffd}")
+            out.push("\u{0}")
+
+a-short-secret-works
+csv.blood
+!t.fixed && n >= 2
+!t.fixed && n >= 1
+
+nine-digits
+csv.blood
+std.num.clamp(t.digits, 6, 8)
+std.num.clamp(t.digits, 6, 9)
+
+passkeys-not-counted
+csv.blood
+            if e.passkey { passkeys_left_out = passkeys_left_out + 1 }
+            let _ = passkeys_left_out
+
+retired-page-query-kept
+login_page.blood
+among(PAGE_KEYS, kv[0..i]) && plain(kv[i + 1..])
+among(PAGE_KEYS, kv[0..i])

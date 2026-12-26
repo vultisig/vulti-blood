@@ -4,7 +4,8 @@
 // csv.rs calls `open_url("", login_url)`. With an empty host its fallback,
 // health.rs's `change_password_url`, always gives none, so `open_url` here
 // takes no host and the fallback is left out. What it makes on the way is
-// wiped here, which the pinned Rust does not do.
+// wiped here, which the pinned Rust does not do. The address comes from the
+// vault, so this is `parse` for `Source::Stored` alone.
 namespace csv.login_page
 
 /// Longest address looked at.
@@ -109,7 +110,9 @@ fn parse(address: str) -> Option<Parts> {
     let s = trim(address)
     // Printable ASCII only, as browsers hand addresses over (punycode,
     // percent-encoding). A backslash is read as a slash by browsers.
-    if s.is_empty() || s.len() > MAX_LEN { return .None }
+    // Released versions counted an address typed without a scheme before they
+    // added it: 8 bytes more.
+    if s.is_empty() || s.len() > MAX_LEN + 8 { return .None }
     for i in 0..s.len() {
         let b = s.byte(i)
         if b < '!' || b > '~' || b == '\\' { return .None }
@@ -130,6 +133,9 @@ fn parse(address: str) -> Option<Parts> {
     let end = authority_end(rest)
     let authority: view str = rest[0..end]
     let after: view str = rest[end..]
+    // Without a scheme, "mailto:jo@example.com" is not a host with
+    // credentials, and "jo@example.com" is an email address.
+    if typed_bare && find(authority, "@").is_some() { return .None }
     // Credentials in the address are dropped.
     let hostport: view str = match rfind(authority, "@") {
         .Some(i) => authority[i + 1..],
@@ -138,18 +144,25 @@ fn parse(address: str) -> Option<Parts> {
     let cut = if hostport.starts_with("[") {
         find(hostport, "]")? + 1
     } else {
-        rfind(hostport, ":") ?? hostport.len()
+        // An IPv6 address without its brackets: the last part is a port when
+        // what is before it is a whole address.
+        match rfind(hostport, ":") {
+            .Some(i) => if !csv.quick.is_ipv6(hostport[0..i]) && csv.quick.is_ipv6(hostport) { hostport.len() } else { i },
+            .None => hostport.len(),
+        }
     }
     let port = read_port(hostport[cut..])?
     let stop = cut
     while stop > 0 && hostport.byte(stop - 1) == '.' { stop = stop - 1 }
     // Copied first: the checker refuses a view here (`view_escapes`).
     let named = hostport[0..stop].clone()
-    let host = std.text.ascii_lower_str(named)
+    let lower = std.text.ascii_lower_str(named)
     std.text.zeroize(mut named)
-    if !csv.quick.is_host(host) { return .None }
-    // Without a scheme, "tel:123" or "mailto:x" must not read as a host.
-    if typed_bare && !host.contains(".") && !host.starts_with("[") { return .None }
+    // Nor must "tel:123" or "login" read as a host.
+    if typed_bare && !lower.contains(".") && !lower.starts_with("[") { return .None }
+    let found = csv.quick.url_host(lower)
+    std.text.zeroize(mut lower)
+    let host = found?
     let hash = find(after, "#") ?? after.len()
     let mark = find(after, "?") ?? after.len()
     let path: view str = after[0..std.num.min(mark, hash)]

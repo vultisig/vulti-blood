@@ -313,6 +313,19 @@ pub fn cases() -> Vec<Case> {
         add(format!("broken frame {i}"), gen::broken_frame(&mut r));
     }
     add("everyday 3000".into(), gen::everyday(3000));
+    // What login_page.rs reads otherwise since 3a7e3be2.
+    let with = |p: String| framed(&[Entry { login_url: Some(p), ..one("a.com", "u", "p", "") }]);
+    for (i, p) in gen::HOST_PAGES.iter().enumerate() {
+        add(format!("host page {i}"), with(p.to_string()));
+    }
+    for n in 2047..2059 {
+        for start in ["https://example.com/", "example.com/"] {
+            add(format!("a page of {n} bytes, {start}"), with(format!("{start}{}", "a".repeat(n - start.len()))));
+        }
+    }
+    for i in 0..200 {
+        add(format!("random host page {i}"), with(gen::host_page(&mut r)));
+    }
     all
 }
 

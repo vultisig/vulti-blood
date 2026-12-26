@@ -178,6 +178,86 @@ pub const PAGES: &[&str] = &[
     "data:text/html,<p>",
 ];
 
+/// Login pages that login_page.rs reads otherwise than at 3a7e3be2.
+pub const HOST_PAGES: &[&str] = &[
+    "https://10.0.0.01/x",
+    "https://127.1/",
+    "https://127.1./",
+    "https://127.1:8443/",
+    "http://0x7f.0.0.1/login",
+    "https://0X7F.1/",
+    "https://163/",
+    "https://0x/",
+    "https://4294967295/",
+    "https://4294967296/",
+    "https://1.2.3.4.5/",
+    "https://1.2.65535/",
+    "https://1.2.65536/",
+    "https://1.18446744073709551616/",
+    "https://nas.01/",
+    "https://nas.09/",
+    "https://a.0xfffffffff/",
+    "https://a.0xg/",
+    "https://08.1/",
+    "127.1/x",
+    "163",
+    "https://[10.0.0.1]:80/",
+    "https://[10.0.0.01]/",
+    "https://2001:db8::1/x",
+    "https://2001:db8::1:443/x",
+    "https://2001:DB8:0:0:1:0:0:1/x",
+    "https://1:2:3:4:5:6:7:8/",
+    "https://1:2:3:4:5:6:7:8:90/",
+    "https://::/",
+    "https://::ffff:1.2.3.4/",
+    "https://jo@::1/",
+    "2001:db8::1/x",
+    "::ffff:1.2.3.4/x",
+    "https://[2001:DB8::1]./x",
+    "jo@example.com",
+    "jo:pw@example.com/login",
+    "example.com/a@b",
+    "example.com?p=@",
+    "MAILTO:jo@example.com?subject=x",
+    "sip:jo@example.com",
+];
+
+/// A page of [`HOST_PAGES`], or a host that is nearly a number.
+pub fn host_page(r: &mut Rng) -> String {
+    if r.chance(1, 5) {
+        return r.pick(HOST_PAGES).to_string();
+    }
+    let mut host = String::new();
+    if r.chance(1, 6) {
+        host = ip6(r);
+    } else {
+        for i in 0..r.range(1, 5) {
+            if i > 0 {
+                host.push('.');
+            }
+            host.push_str(&match r.below(12) {
+                0 => r.pick(&["a", "nas", "0xg", "08", "1a", "-1"]).to_string(),
+                1 => format!("0{:o}", r.below(300)),
+                2 => format!("0x{:x}", r.below(300)),
+                3 => format!("0X{:X}", r.below(300)),
+                4 => r.below(1 << 34).to_string(),
+                5 => (r.below(3) + (1 << (8 * r.range(1, 4))) - 1).to_string(),
+                6 => r.pick(&["0x", "0", "00", "0xfffffffff", "18446744073709551616", "18446744073709551615"]).to_string(),
+                _ => r.below(256).to_string(),
+            });
+        }
+    }
+    let start = r.pick(&["https://", "https://", "https://", "http://", "", "jo@", "https://jo@", "https://["]);
+    let end = r.pick(&["", "", "/", "/x", ":80", ":8443/", "./", "]/", "/a@b", "?a@b"]);
+    format!("{start}{host}{end}")
+}
+
+/// An address about as long as the longest that is looked at.
+pub fn long_page(r: &mut Rng) -> String {
+    let start = r.pick(&["https://example.com/", "example.com/", " https://example.com/", "https://example.com?a=b&"]);
+    format!("{start}{}", "a".repeat(2040 - start.len() + r.below(24) as usize))
+}
+
 /// A field: plain, awkward, or random text with awkward ends.
 pub fn field(r: &mut Rng) -> String {
     match r.below(10) {
@@ -411,12 +491,11 @@ pub fn entry(r: &mut Rng) -> Entry {
         });
     }
     if r.chance(1, 15) {
-        e.item = Some(Item {
-            kind: "card".into(),
-            title: field(r),
-            fields: [("number".to_string(), field(r))].into(),
-            ..Default::default()
-        });
+        let mut item = Item::default();
+        item.kind = "card".into();
+        item.title = field(r);
+        item.fields = [("number".to_string(), field(r))].into();
+        e.item = Some(item);
     }
     if r.chance(1, 10) {
         e.retired_at = 5;
