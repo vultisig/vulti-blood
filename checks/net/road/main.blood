@@ -2,6 +2,7 @@
 //   road NAME KIND PORT IDENTITY_FILE AREA_FILE ROOTS WAYS     WAYS: letters, l the local network, t tailcat, r by the relay alone
 // AREA_FILE has a region in JSON, or the address of a relay map to choose by.
 //   keep SID:1 SID:0 ...    dial SID [ADDRESS_FILE]    send SID h|g N SIZE | send SID h|g N =TEXT    next SID h|g N MS    over SID MS
+//   bell MS     waits for the bell and for nothing else: what a window does that sleeps
 //   way SID local|direct|relay MS
 //   address MS FILE    identity FILE    name    end
 // A frame is told by its length and whether it is what `send` makes; one of up to 300 bytes that is not, by its text.
@@ -20,18 +21,21 @@ pub fn main() -> u8 {
             name: a[0].clone(), kind: a[1].clone(), port: (std.num.parse_u64(a[2]) catch { _ => 0 }).to_u16(), identity: text(a[3]), area: if text(a[4]).starts_with("https://") { "" } else { text(a[4]).trim().clone() }, map: if text(a[4]).starts_with("https://") { text(a[4]).trim().clone() } else { "" },
             roots: a[5].clone(), local: a[6].contains("l"), tailcat: a[6].contains("t"), relay_only: a[6].contains("r"),
         }
-        provide { here.Here } { work(move o) }
+        let (hears, rings) = try { let p = std.os.unix_pair_nonblocking()?; let (x, y) = move p; (std.os.into_raw(move x), std.os.into_raw(move y)) } catch { _ => return 1 }
+        o.bell = rings
+        provide { here.Here, road.Bell.Pipe } { work(move o, hears) }
     }
 }
 
-fn work(move o: road.Options) -> u8 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.sys.Stdio, libtailcat.Trust, nearby.Nearby } {
-    let r = road.Road.open(move o) catch { _ => { say("not opened"); return 1 } }
+fn work(move o: road.Options, hears: i32) -> u8 needs { std.os.Libc, road.Bell, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.sys.Stdio, libtailcat.Trust, nearby.Nearby } {
+    let r = road.Road.open_ringing(move o) catch { _ => { say("not opened"); return 1 } }
     say("open")
     let buffer = std.bytes.Bytes.new()
     loop {
         let .Some(line) = next_line(mut buffer) else { break }
         let w = line.trim().split(" ")
         if w[0] == "end" { break }
+        if w[0] == "bell" { say(rang(hears, std.num.parse_u64(w[1]) catch { _ => 0 })); continue }
         say(one(r, w, line) catch { _ => "not a line" })
     }
     let t0 = ms()
@@ -121,4 +125,20 @@ fn next_line(mut b: std.bytes.Bytes) -> Option<str> needs { std.sys.Stdio } {
         let n = std.sys.Stdio.read_in(mut b) catch { _ => 0 }
         if n == 0 { return .None }
     }
+}
+
+fn rang(hears: i32, limit: u64) -> str needs { std.sys.Poll, std.sys.Clock, std.os.Libc } {
+    let t0 = ms()
+    let there = try {
+        let p = std.sys.Poll.open()?
+        std.sys.Poll.register(mut p, hears, std.sys.Token { raw: 1 }, std.sys.Interest.of(.Readable))?
+        let events: Vec<std.sys.PollEvent> = []
+        let n = std.sys.Poll.wait(mut p, mut events, .Some(limit * 1_000_000))?
+        std.sys.Poll.close(mut p)?
+        n > 0
+    } catch { _ => false }
+    if !there { return "silent" }
+    let room: [u8; 256] = [0; 256]
+    while (try std.os.Libc.read(hears, mut room)) is .Ok(n) { if n <= 0 { break } }
+    "rang ${ms() - t0}"
 }

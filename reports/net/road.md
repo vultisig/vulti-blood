@@ -62,16 +62,21 @@ after 0.2 s, no frame lost) and given back.
 ## The thread
 
 One thread does it all, and one more has tailcat's server; each tailcat connection has two (`road/way.blood`). It looks every 5 ms while something moves, every 20 while a code is on
-screen, every 40 with quiet sessions, every 100 with none. **A frame that comes is not told to the window**, which looks by itself. `ui_shell` has a
-bell now that a window waits on; the road can ring it through a small service once the two sessions agree on one.
+screen, every 40 with quiet sessions, every 100 with none. 
+
+**The bell.** `Road.open_ringing` in place of `open` calls `road.Bell.ring(Options.bell)` from the road's thread whenever there is something to look at: a frame, an end, a way that
+changed, an address or an identity that is there, and the end of the 4 s an address is waited for. It may ring once for several things and never by itself. `road.Bell.Pipe` writes a byte to
+the file with that number, which is what `ui_shell`'s bell waits on. As there: be quiet first, then look, until nothing more is there. RAN: a caller that sleeps until the bell and
+looks only then gets `hello`, `finish`, 20 frames (within 42 ms each, also after two quiet seconds) and the end; 4 s without anything are silent. For the app: `road/bell.patch`, over
+`app.patch`: the bell is made in `main` before the road, and `Bell.raw` gives its number. Built for Linux and compiled for a Mac; no window has waited on it.
 
 ## Ran
 
 | | |
 |---|---|
-| `checks/net/road/road.py`, both back ends | 81 of 81, 12 of 12 parts |
+| `checks/net/road/road.py`, both back ends | 92 of 92, 13 of 13 parts |
 | of it: with Tailscale's own library | its client to the road, the road to its server |
-| Broken copies, `broken.py` | 27 of 27 caught, an unbroken one not |
+| Broken copies, `broken.py` | 32 of 32 caught, an unbroken one not |
 | The app, `checks/net/road/app.sh` | `l`, `tr`, `t`, `lt`: 354 of 354 lines each, 0 failed. With both ways switched off 55 lines of `pair.sh` fail, so it was the network |
 
 Found by these and mended: a `dial` right after a `keep` that did not know it was dropped (0 of 8, now 8 of 8); at the end of the program tailcat's server went before the last frames did.

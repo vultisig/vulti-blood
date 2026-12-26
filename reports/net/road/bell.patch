@@ -1,0 +1,93 @@
+diff --git a/blood/ui_app/core/open_road.blood b/blood/ui_app/core/open_road.blood
+index 263c254..524ca76 100644
+--- a/blood/ui_app/core/open_road.blood
++++ b/blood/ui_app/core/open_road.blood
+@@ -2,5 +2,5 @@
+ namespace app
+ 
+ pub fn open_road(move o: road.Options) -> road.Road needs { std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } fails { libtailcat.Bad } {
+-    provide { here.Here } { road.Road.open(move o)? }
++    provide { here.Here, road.Bell.Pipe } { road.Road.open_ringing(move o)? }
+ }
+diff --git a/blood/ui_app/main.blood b/blood/ui_app/main.blood
+index e46698a..fe2bfee 100644
+--- a/blood/ui_app/main.blood
++++ b/blood/ui_app/main.blood
+@@ -86,12 +86,12 @@ fn App.ticks(s: App) -> bool {
+ }
+ 
+ /// The window on this thread, and the jobs on others until it closes.
+-fn beside(folder: str) -> u8 needs { std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
++fn beside(folder: str, bell: Option<ui_shell.bell.Bell>) -> u8 needs { std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+     let jobs = std.sync.Channel.new<(u64, Job)>(0)
+     let answers = std.sync.Channel.new<(u64, Answer)>(0)
+     let code: u8 = 0
+     // None: too many files are open. Then it is asked again and again, as `App.waits` says.
+-    let bell = ui_shell.bell.Bell.new()
++
+     scope {
+         // A job asks nothing of the system: that is the window's thread's (`App.ask`, `Host.now`).
+         let one = fork { provide { app.host.Quiet } { serve(jobs, answers, bell) } }
+@@ -225,20 +225,21 @@ pub fn main() -> u8 {
+         let scripts = a[2..].to_vec()
+         let walks = a[0] == "walk"
+         provide { app.device.Folder(folder.clone()), app.device.Guarded(keys), app.device.Scrap(paper), app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), table) } {
++            let bell = ui_shell.bell.Bell.new()
+             let called = std.sys.Env.var("VULTI_NAME") ?? "This device"
+             // By the network only when asked: the walks have the folder. VULTI_NET: letters as in checks/net/road, or "lt" for all there is.
+-            let .Some(ways) = std.sys.Env.var("VULTI_NET") else { return provide { app.link.Shelf(std.sys.Env.var("VULTI_LINK") ?? "$folder/link", called) } { provide { std.Unsafe } { go(walks, folder, scripts, a.len()) } } }
++            let .Some(ways) = std.sys.Env.var("VULTI_NET") else { return provide { app.link.Shelf(std.sys.Env.var("VULTI_LINK") ?? "$folder/link", called) } { provide { std.Unsafe } { go(walks, folder, scripts, a.len(), bell) } } }
+             let kept = "$folder/tailcat.identity"
+             provide { std.sys.Threads.Live, libtailcat.Trust.System } {
+                 let way = provide { std.Unsafe } { open_road(road.Options {
+-                    name: called, local: ways.contains("l"), tailcat: ways.contains("t"), relay_only: ways.contains("r"),
++                    name: called, bell: if bell is .Some(b) { b.raw() } else { -1 }, local: ways.contains("l"), tailcat: ways.contains("t"), relay_only: ways.contains("r"),
+                     // STAND-IN for the secure store: the test folder's own file.
+                     identity: std.sys.Fs.read_text(kept) catch { _ => "" },
+                     area: if std.sys.Env.var("VULTI_AREA") is .Some(f) { std.sys.Fs.read_text(f) catch { _ => "" } } else { "" }, roots: std.sys.Env.var("VULTI_ROOTS") ?? "",
+                 }) catch { _ => { say("no network"); return 5 } } }
+                 // A script saves a code the moment its screen is there, sooner than any person: the address has to be known by then.
+                 if walks { for _ in 0..400u64 { if way.address() is .Some(_) { break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) } }
+-                let code = provide { app.link.Real(way) } { provide { std.Unsafe } { go(walks, folder, scripts, a.len()) } }
++                let code = provide { app.link.Real(way) } { provide { std.Unsafe } { go(walks, folder, scripts, a.len(), bell) } }
+                 if way.identity() is .Some(i) { let _ = try std.sys.Fs.write(kept, std.bytes.of_str(i)) }
+                 way.close()
+                 code
+@@ -247,10 +248,10 @@ pub fn main() -> u8 {
+     }
+ }
+ 
+-fn go(walks: bool, folder: str, scripts: [str], given: u64) -> u8 needs { std.Unsafe, std.sys.Poll, app.device.Board, app.device.Disk, app.device.Keys, app.device.Now, app.device.Panels, app.device.Pictures, app.host.Host, app.link.Link, key_shares.Vc, picture.Libm, picture.Libmf, std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, ui.WindowHost } {
++fn go(walks: bool, folder: str, scripts: [str], given: u64, bell: Option<ui_shell.bell.Bell>) -> u8 needs { std.Unsafe, std.sys.Poll, app.device.Board, app.device.Disk, app.device.Keys, app.device.Now, app.device.Panels, app.device.Pictures, app.host.Host, app.link.Link, key_shares.Vc, picture.Libm, picture.Libmf, std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, ui.WindowHost } {
+     if walks {
+         let waiting = std.sync.Shared.new_mutex<Vec<(u64, Job)>>([])
+         defer std.sync.Shared.release_mutex<Vec<(u64, Job)>>(move waiting)
+         provide { app.Inline(waiting) } { walk(folder, scripts) }
+-    } else if given == 2 { beside(folder) } else { 2 }
++    } else if given == 2 { beside(folder, bell) } else { 2 }
+ }
+diff --git a/blood/ui_app/on_mac/open_road.blood b/blood/ui_app/on_mac/open_road.blood
+index 794faae..ff46dbe 100644
+--- a/blood/ui_app/on_mac/open_road.blood
++++ b/blood/ui_app/on_mac/open_road.blood
+@@ -2,5 +2,5 @@
+ namespace app
+ 
+ pub fn open_road(move o: road.Options) -> road.Road needs { std.Unsafe, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, std.os.Libc, libtailcat.Trust } fails { libtailcat.Bad } {
+-    provide { nearby_apple.Calls, nearby_apple.Sd.Live, nearby_apple.System } { road.Road.open(move o)? }
++    provide { nearby_apple.Calls, nearby_apple.Sd.Live, nearby_apple.System, road.Bell.Pipe } { road.Road.open_ringing(move o)? }
+ }
+diff --git a/blood/ui_shell/bell.blood b/blood/ui_shell/bell.blood
+index 705337f..a122487 100644
+--- a/blood/ui_shell/bell.blood
++++ b/blood/ui_shell/bell.blood
+@@ -18,6 +18,9 @@ pub fn Bell.new() -> Option<Bell> needs { std.os.Libc } {
+ /// For the window to wait on, and for nothing else.
+ pub fn Bell.fd(b: Bell) -> i32 { b.hears }
+ 
++/// For a thread that has only a number (road.Options.bell): what a byte is written to.
++pub fn Bell.raw(b: Bell) -> i32 { b.rings }
++
+ /// From any thread. It never waits: a pipe that is full rings already.
+ pub fn Bell.ring(b: Bell) needs { std.os.Libc } { let _ = try std.os.Libc.write(b.rings, [1u8]) }
+ 

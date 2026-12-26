@@ -204,6 +204,58 @@ def changes():
     h.end(), g.end()
 
 
+def rings():
+    """A window that sleeps until the bell, and looks only then."""
+    for w in ("l", "tr"):
+        h, g = Road(w), Road(w, "Phone")
+
+        def woken(x, ms=5000):
+            return x(f"bell {ms}").startswith("rang")
+
+        def after(x, line, want):
+            """Sleeps, wakes, looks: until the answer is there or nothing rings any more."""
+            for _ in range(20):
+                if not woken(x):
+                    return False
+                if x(line).startswith(want):
+                    return True
+            return False
+
+        first = h("address 0 " + h.address_file)
+        ok(f"the address is there: it rings ({w})", first == "address 210" or after(h, "address 0 " + h.address_file, "address") if "t" in w else first == "address 0", first)
+        h("keep 5501:1")
+        g(f"dial 5501 {h.address_file if 't' in w else ''}"), g(f"send 5501 g 0 ={hello('5501')}")
+        a = after(h, "next 5501 h 0 0", "frame")
+        h(f"send 5501 h 0 ={FINISH}")
+        ok("  hello and finish", a and after(g, "next 5501 g 0 0", "frame"))
+        time.sleep(1)
+        h("bell 0"), g("bell 0")
+        ok("  nothing comes: silent for 4 s, at both", h("bell 4000") == "silent" and g("bell 0") == "silent")
+        slow = 0
+        good = True
+        for i in range(1, 21):
+            time.sleep(0.15 if i % 5 else 2.2)  # also after it has gone quiet
+            t0 = time.monotonic()
+            h(f"send 5501 h {i} 500")
+            good = good and after(g, f"next 5501 g {i} 0", "frame 500 right")
+            slow = max(slow, time.monotonic() - t0)
+        ok("  20 frames wake it, each soon", good and slow < 0.3, f"{slow * 1000:.0f} ms at most")
+        h("keep")
+        ok("  and the end", after(g, "over 5501 0", "over"))
+        h.end(), g.end()
+    # The wait for an address that does not come is over: it rings once more, so that the code can be shown.
+    # (Whoever has the map takes the call and says nothing, which the library bears for 5 s.)
+    mute = socket.create_server(("127.0.0.9", 443))
+    open("nowhere.json", "w").write("https://127.0.0.9/none")
+    h = Road("t", area="nowhere.json")
+    began = time.monotonic()
+    a = h("address 0 x")
+    while not a.startswith("address") and h("bell 8000").startswith("rang"):
+        a = h("address 0 x")
+    ok("no address: it rings when the wait for it is over", a == "address 0" and 3.9 < time.monotonic() - began < 4.5, f"{a} {time.monotonic() - began:.1f} s")
+    h.end(), mute.close()
+
+
 def refused():
     h, g = Road("t"), Road("t", "Phone")
     h.address()
@@ -426,7 +478,7 @@ def quits():
         g.end()
 
 
-todo = dict(hasty=hasty, ways=ways, two_hosts=two_hosts, apart=apart, changes=changes, refused=refused, nobody=nobody, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
+todo = dict(hasty=hasty, ways=ways, two_hosts=two_hosts, apart=apart, changes=changes, rings=rings, refused=refused, nobody=nobody, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
 for name, f in todo.items():
     part(name, f)
 for i in range(1, Road.n + 1):
