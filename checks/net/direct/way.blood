@@ -1,0 +1,189 @@
+// Frames to and from another device over tailcat, for a program whose main thread must never wait: the pattern that
+// reports/net/for-the-app.md describes. The program has two queues for each connection; two threads do the waiting.
+namespace way
+
+/// docs/APP-PROTOCOL.md: four bytes of length, big-endian, and at most this.
+pub const MAX_FRAME: u64 = 1 << 20
+
+pub enum Event {
+    /// The way is there.
+    Open,
+    Frame { bytes: Vec<u8> },
+    /// It is over, and nothing comes after this. `why`: a status of libtailcat's, EOF when the other side ended it.
+    Over { why: i32 },
+}
+
+/// What ends the waiting: the token while it dials, then the connection.
+struct Stop { token: u64, conn: u64, asked: bool, now: bool }
+
+pub linear struct Way {
+    events: std.sync.Channel<Event>,
+    out: std.sync.Channel<Vec<u8>>,
+    stop: std.sync.Shared<std.sync.Mutex<Stop>>,
+    runner: Vec<std.sys.Thread<()>>,
+}
+
+/// What the threads get.
+linear struct Ends { net: libtailcat.Net, events: std.sync.Sink<Event>, out: std.sync.Receiver<Vec<u8>>, shut: std.sync.Sink<Vec<u8>>, stop: std.sync.Shared<std.sync.Mutex<Stop>>, address: str, port: u16 }
+
+/// Dials; `Open` or `Over` comes later. SECRET: the address.
+pub fn Way.call(net: libtailcat.Net, address: str, port: u16) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } { begun(net, address, port, 0) }
+
+/// The same over a connection that was accepted. It is this way's to close.
+pub fn Way.answer(net: libtailcat.Net, conn: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } { begun(net, "", 0, conn) }
+
+fn begun(net: libtailcat.Net, address: str, port: u16, conn: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } {
+    let events = std.sync.Channel.new<Event>(0)
+    let out = std.sync.Channel.new<Vec<u8>>(0)
+    let stop = std.sync.Shared.new_mutex<Stop>(Stop { token: 0, conn, asked: false, now: false })
+    let runner = Vec.new_linear<std.sys.Thread<()>>()
+    let e = Ends { net, events: events.sink(), out: out.with_receiver({ r => r.share() }), shut: out.sink(), stop: stop.share(), address: address.clone(), port }
+    match move std.sys.Thread.spawn(move e, std.sys.Thread.Options { name: .Some("way") }, { move e => run(move e) }) {
+        .Ok(t) => runner.push_linear(t),
+        .Err(bad) => {
+            let std.sys.Thread.SpawnError { arg, .. } = move bad
+            let _ = arg.events.try_send(.Over { why: libtailcat.FAILURE })
+            arg.gone()
+        },
+    }
+    Way { events, out, stop, runner }
+}
+
+/// Never waits. False once it is over.
+pub fn Way.send(w: Way, move frame: Vec<u8>) -> bool { w.out.try_send(move frame) is .Ok(_) }
+
+/// Never waits: for each turn of the program's loop.
+pub fn Way.next(w: Way) -> Option<Event> { match move w.events.try_recv() { .Ok(e) => .Some(move e), .Err(_) => .None } }
+
+/// Never waits. What was given to `send` still goes out unless `now`; `Over` comes when it is done.
+pub fn Way.hang_up(w: Way, net: libtailcat.Net, now: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } {
+    w.out.close()
+    let (token, conn) = w.stop.with_mutex({ mut s =>
+        s.asked = true
+        s.now = s.now || now
+        (s.token, s.conn)
+    })
+    if token != 0 { net.cancel(token) }
+    if now && conn != 0 { net.end(conn) }
+}
+
+/// Whether `close` would not wait.
+pub fn Way.done(w: Way) -> bool {
+    for t in w.runner { if !t.is_finished() { return false } }
+    true
+}
+
+/// After `hang_up`, best once `done`: waits for the thread, and wipes what nobody took.
+pub fn Way.close(move w: Way) {
+    let Way { events, out, stop, runner } = move w
+    Vec.drain_with(move runner) { move t => std.sys.Thread.join(move t) }
+    events.close_drain({ move e => if e is .Frame { bytes } { let b = bytes.clone(); b.zeroize() } })
+    out.close_drain({ move b => { let x = move b; x.zeroize() } })
+    stop.release_mutex()
+}
+
+// ---- on threads
+
+fn Ends.gone(move e: Ends) {
+    let Ends { events, out, shut, stop, address, .. } = move e
+    std.text.zeroize(mut address)
+    events.release()
+    out.release()
+    shut.release()
+    stop.release_mutex()
+}
+
+fn run(move e: Ends) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } {
+    let client: u64 = 0
+    let why = try {
+        let conn = e.stop.with_mutex({ mut s => s.conn })
+        if conn == 0 {
+            client = e.net.client(e.address)?
+            // The app's patience with a scanned code; 10 s for a known device.
+            let token = e.net.token(25_000)?
+            let asked = e.stop.with_mutex({ mut s =>
+                s.token = token
+                s.asked
+            })
+            defer {
+                e.stop.with_mutex({ mut s => s.token = 0 })
+                e.net.end(token)
+            }
+            if asked { fail libtailcat.cancelled() }
+            conn = e.net.dial(client, e.port, token)?
+            // Hung up at once just as the dial succeeded: nobody else knows this connection.
+            let late = e.stop.with_mutex({ mut s =>
+                s.conn = conn
+                s.now
+            })
+            if late { fail libtailcat.cancelled() }
+        }
+        let _ = e.events.try_send(.Open)
+        talk(e, conn)
+    } catch { b => b.code }
+    let conn = e.stop.with_mutex({ mut s => std.mem.replace(mut s.conn, 0) })
+    if conn != 0 { e.net.end(conn) }
+    if client != 0 { e.net.end(client) }
+    let _ = e.events.try_send(.Over { why })
+    e.gone()
+}
+
+/// Reads until the end, while another thread writes. Why it ended.
+fn talk(e: Ends, conn: u64) -> i32 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } {
+    let writer = match move std.sys.Thread.spawn((e.net, e.out.share(), conn), std.sys.Thread.Options { name: .Some("way-out") }, { move a =>
+        let (net, out, c) = move a
+        write_all(net, out, c)
+        out.release()
+        }) {
+        .Ok(t) => t,
+        .Err(bad) => {
+            let std.sys.Thread.SpawnError { arg, .. } = move bad
+            let (_, out, _) = move arg
+            out.release()
+                    return libtailcat.FAILURE
+        },
+    }
+    let why = try { read_all(e, conn)? } catch { b => b.code }
+    e.shut.close()
+    // Whatever still waits in a write returns.
+    e.net.end(conn)
+    std.sys.Thread.join(move writer)
+    why
+}
+
+fn read_all(e: Ends, conn: u64) -> i32 needs { std.sys.Clock, std.sys.Random } fails { libtailcat.Bad } {
+    while true {
+        let head: [u8; 4] = [0; 4]
+        fill(e.net, conn, mut head)?
+        let n = std.bytes.load_u32_be(head, 0).to_u64()
+        if n > MAX_FRAME { return libtailcat.FAILURE }
+        let b: Vec<u8> = Vec.filled<u8>(n, 0)
+        fill(e.net, conn, mut b)?
+        if e.events.try_send(.Frame { bytes: move b }) is .Err(_) { return libtailcat.CLOSED }
+    }
+    libtailcat.OK
+}
+
+fn fill(net: libtailcat.Net, conn: u64, mut into: [u8]) needs { std.sys.Clock, std.sys.Random } fails { libtailcat.Bad } {
+    let at: u64 = 0
+    while at < into.len() { at = at + net.read(conn, 0, mut into[at..])? }
+}
+
+/// Until the queue is closed and empty, or nothing can be written.
+fn write_all(net: libtailcat.Net, out: std.sync.Receiver<Vec<u8>>, conn: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } {
+    while true {
+        let b = out.recv() catch { _ => break }
+        let whole: Vec<u8> = Vec.with_capacity(4 + b.len())
+        whole.push_u32_be(b.len().to_u32())
+        whole.push_bytes(b)
+        b.zeroize()
+        let good = whole.len() <= 4 + MAX_FRAME && try { net.write(conn, 0, whole)?; true } catch { _ => false }
+        whole.zeroize()
+        if !good {
+            // Of no use for reading either.
+            net.end(conn)
+            return
+        }
+    }
+    let _ = try net.finish(conn)
+}

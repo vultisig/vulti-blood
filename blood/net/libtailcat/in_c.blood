@@ -1,0 +1,51 @@
+// The library's services by tc.c, for the C interface. A program in Blood has others: direct.blood.
+namespace libtailcat
+
+/// tailcat_judge.h.
+shareable extern service JudgeC {
+    fn mode() -> i32 = "tcb_judge_mode"
+    fn begin(chain: [u8], host: [u8]) -> u64 = "tcb_judge_begin"
+    fn answer(q: u64) -> i32 = "tcb_judge_answer"
+    fn end(q: u64) = "tcb_judge_end"
+    fn say(what: [u8]) = "tcb_say"
+}
+
+layer InC.Judge: Judge needs { JudgeC } {
+    fn mode() -> i32 { JudgeC.mode() }
+    fn begin(chain: [u8], host: [u8]) -> u64 { JudgeC.begin(chain, host) }
+    fn answer(q: u64) -> i32 { JudgeC.answer(q) }
+    fn end(q: u64) { JudgeC.end(q) }
+    fn say(what: [u8]) { JudgeC.say(what) }
+}
+
+extern service KeptC {
+    fn roots() -> u64 = "tcb_roots"
+    fn swap(h: u64) -> u64 = "tcb_roots_swap"
+    fn reading() -> i32 = "tcb_roots_reading"
+    fn read() = "tcb_roots_read"
+    fn from_env() -> i32 = "tcb_roots_from_env"
+}
+
+/// `from_env` is 1 in a build for tests alone, where SSL_CERT_FILE counts on every system (build.sh --test-roots).
+layer InC.Kept: Kept needs { KeptC, std.sys.Env } {
+    fn roots() -> u64 { KeptC.roots() }
+    fn swap(h: u64) -> u64 { KeptC.swap(h) }
+    fn reading() -> i32 { KeptC.reading() }
+    fn read() { KeptC.read() }
+    fn file() -> str { if std.os.target() is .Linux || KeptC.from_env() == 1 { std.sys.Env.var("SSL_CERT_FILE") ?? "" } else { "" } }
+    /// Tailscale's own name for it.
+    fn relay_only() -> bool { if std.sys.Env.var("TS_DEBUG_NEVER_DIRECT_UDP") is .Some(v) { v == "1" || v == "true" } else { false } }
+}
+
+/// What a thread runs has to be an export, and only C may call one: `tcb_work`.
+shareable extern service ThreadC {
+    fn begin(h: u64) -> u64 = "tcb_thread_begin"
+    fn join(t: u64) = "tcb_thread_join"
+    fn leave(t: u64) = "tcb_thread_leave"
+}
+
+layer InC.Thread: Thread needs { ThreadC } {
+    fn begin(h: u64) -> u64 { ThreadC.begin(h) }
+    fn join(t: u64) { ThreadC.join(t) }
+    fn leave(t: u64, _common: u64) { ThreadC.leave(t) }
+}

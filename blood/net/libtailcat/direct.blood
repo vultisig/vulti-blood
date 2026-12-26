@@ -1,0 +1,260 @@
+// The same calls for a program in Blood, with no C in between or beside: threads by std, and what tc.c keeps for the whole program
+// (the roots that were read) in a value the program holds. How to use it: reports/net/for-the-app.md.
+namespace libtailcat
+
+/// What all clients and servers of a program share.
+linear struct Common {
+    roots: u64,
+    reading: bool,
+    options: Options,
+    /// Threads nobody waits for: joined once they are done, as std has no other way.
+    left: Vec<std.sys.Thread<()>>,
+}
+
+pub struct Options {
+    /// For tests with a relay of one's own: a PEM file to trust instead of the system's roots. Empty: the system's.
+    pub roots: str = "",
+    /// No direct paths: everything through the relay.
+    pub relay_only: bool = false,
+}
+
+/// Make one, copy it to whatever thread needs it, and close it after the last client and server. It is a number: of no more use
+/// once closed, and then every call is refused.
+@derive(Copy)
+pub struct Net { n: u64 }
+
+const NET_KEY: std.hot.BoxKey<std.sync.Shared<std.sync.Mutex<Common>>> = std.hot.box_key<std.sync.Shared<std.sync.Mutex<Common>>>()
+
+pub fn Net.new(o: Options) -> Net fails { Bad } {
+    let all = std.sync.Shared.new_mutex<Common>(Common { roots: 0, reading: false, options: o.clone(), left: Vec.new_linear<std.sys.Thread<()>>() })
+    match std.hot.try_box_new_shared<std.sync.Shared<std.sync.Mutex<Common>>>(move all) {
+        .Ok(n) => Net { n },
+        .Err(back) => {
+            back.release_mutex_with({ move c => { let Common { left, .. } = move c; Vec.drain_with(move left) { move t => std.sys.Thread.join(move t) } } })
+            fail failure("too many handles")
+        },
+    }
+}
+
+/// The last call. Waits for threads that are still in a name lookup.
+pub fn Net.close(n: Net) needs { std.sys.Clock } {
+    let .Some(all) = shared_of(n.n, true) else { return }
+    let left = all.with_mutex({ mut c => std.mem.replace(mut c.left, Vec.new_linear<std.sys.Thread<()>>()) })
+    Vec.drain_with(move left) { move t => std.sys.Thread.join(move t) }
+    let_go_of(move all)
+}
+
+/// Another reference to it, or to `retire` it the one it had.
+fn shared_of(n: u64, retire: bool) -> Option<std.sync.Shared<std.sync.Mutex<Common>>> needs { std.sys.Clock } {
+    let turn: u64 = 0
+    while n != 0 {
+        match std.hot.try_box_lease<std.sync.Shared<std.sync.Mutex<Common>>>(n, NET_KEY) {
+            .Claimed { value: pair } => {
+                let (lease, v) = move pair
+                if retire {
+                    std.hot.box_retire(move lease)
+                    return .Some(move v)
+                }
+                let copy = v.share()
+                std.hot.box_restore(move lease, move v)
+                return .Some(move copy)
+            },
+            .Invalid => break,
+            .Busy => {
+                again(turn)
+                turn = turn + 1
+            },
+        }
+    }
+    .None
+}
+
+fn let_go_of(move c: std.sync.Shared<std.sync.Mutex<Common>>) needs { std.sys.Clock } {
+    // Runs for the last reference alone.
+    c.release_mutex_with({ move x =>
+        let Common { roots, left, .. } = move x
+        forget_roots(roots)
+        Vec.drain_with(move left) { move t => std.sys.Thread.join(move t) }
+    })
+}
+
+fn sweep(mut c: Common) {
+    let old = std.mem.replace(mut c.left, Vec.new_linear<std.sys.Thread<()>>())
+    Vec.drain_with(move old) { move t => if t.is_finished() { std.sys.Thread.join(move t) } else { c.left.push_linear(t) } }
+}
+
+/// Marks a client or server as this Net's, for its thread.
+fn belongs(h: u64, common: u64) needs { std.sys.Clock } {
+    match find(h, false) catch { _ => return } {
+        .Peer { p, .. } => {
+            p.with_mutex({ mut s => s.common = common })
+            drop_peer(move p)
+        },
+        other => end(move other),
+    }
+}
+
+layer Held(common: u64): Kept needs { std.sys.Clock } {
+    fn roots() -> u64 {
+        let .Some(all) = shared_of(common, false) else { return 0 }
+        let r = all.with_mutex({ mut c => c.roots })
+        let_go_of(move all)
+        r
+    }
+    fn swap(h: u64) -> u64 {
+        let .Some(all) = shared_of(common, false) else { return h }
+        let r = all.with_mutex({ mut c => std.mem.replace(mut c.roots, h) })
+        let_go_of(move all)
+        r
+    }
+    fn reading() -> i32 {
+        let .Some(all) = shared_of(common, false) else { return 1 }
+        let r = all.with_mutex({ mut c => if c.reading { 0i32 } else { c.reading = true; 1i32 } })
+        let_go_of(move all)
+        r
+    }
+    fn read() {
+        let .Some(all) = shared_of(common, false) else { return }
+        let r = all.with_mutex({ mut c => c.reading = false })
+        let_go_of(move all)
+        r
+    }
+    fn file() -> str {
+        let .Some(all) = shared_of(common, false) else { return "" }
+        let r = all.with_mutex({ mut c => c.options.roots.clone() })
+        let_go_of(move all)
+        r
+    }
+    fn relay_only() -> bool {
+        let .Some(all) = shared_of(common, false) else { return false }
+        let r = all.with_mutex({ mut c => c.options.relay_only })
+        let_go_of(move all)
+        r
+    }
+}
+
+/// By the system's roots, on macOS and Linux.
+layer Plain: Judge {
+    fn mode() -> i32 { if std.os.target() is .Linux | .MacOs { 0 } else { 2 } }
+    fn begin(_chain: [u8], _host: [u8]) -> u64 { 0 }
+    fn answer(_q: u64) -> i32 { 2 }
+    fn end(_q: u64) {}
+    fn say(_what: [u8]) {}
+}
+
+/// A thread of std's for each client and server, and for each relay measured.
+layer Native: Thread needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } {
+    fn begin(h: u64) -> u64 {
+        match move std.sys.Thread.spawn(h, std.sys.Thread.Options { name: .Some("tailcat") }, { move n => beside(n) }) {
+            .Ok(t) => match std.hot.try_box_new_shared<std.sys.Thread<()>>(move t) { .Ok(n) => n, .Err(back) => { std.sys.Thread.join(move back); 0 } },
+            .Err(e) => 0,
+        }
+    }
+    fn join(t: u64) { if std.hot.try_box_into_inner<std.sys.Thread<()>>(t) is .Some(x) { std.sys.Thread.join(move x) } }
+    fn leave(t: u64, common: u64) {
+        let .Some(x) = std.hot.try_box_into_inner<std.sys.Thread<()>>(t) else { return }
+        match move shared_of(common, false) {
+            .Some(all) => {
+                all.with_mutex({ mut c =>
+                    sweep(mut c)
+                    c.left.push_linear(x)
+                })
+                let_go_of(move all)
+            },
+            .None => std.sys.Thread.join(move x),
+        }
+    }
+}
+
+fn beside(h: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs } {
+    let .Some(v) = std.hot.try_box_into_inner<Handle>(h) else { return }
+    match move v {
+        .Peer { p, .. } => {
+            let common = p.with_mutex({ mut s => s.common })
+            provide { Plain, Held(common) } { serve(p) }
+            drop_peer(move p)
+        },
+        .Errand { b, i } => {
+            let common = b.with_mutex({ mut s => s.common })
+            provide { Plain, Held(common) } { run_errand(b, i) }
+            drop_board(move b)
+        },
+        other => end(move other),
+    }
+}
+
+// ---- the calls. A number is what the C interface calls a handle: any thread may use it, a closed one is refused, and it may be
+// closed while others wait on it. `token`: 0, or how long and whether at all to wait.
+
+/// A key and a pre-shared key, as `{"preshared_key":...,"private_key":...,"public_key":...}`. SECRET: wipe it.
+pub fn Net.keys(_n: Net) -> str needs { std.sys.Random } fails { Bad } { key_generate()?.text }
+
+/// `ms` from now. `cancel` ends whatever waits with it; `end` it too.
+pub fn Net.token(n: Net, ms: u64) -> u64 needs { std.sys.Clock } fails { Bad } {
+    let t = token((std.num.min(ms, 1_000_000_000) * 1_000_000).cast_signed())
+    t.with_mutex({ mut x => x.common = n.n })
+    kept(put(Handle.Token { t }))?.n
+}
+pub fn Net.cancel(_n: Net, token: u64) needs { std.sys.Clock } { let _ = try token_cancel(token) }
+
+/// A server that is not started, by tc_server_new's configuration with a region in it. SECRET: `json` has the keys.
+pub fn Net.server(n: Net, json: str) -> u64 needs { std.sys.Clock, std.sys.Random } fails { Bad } {
+    let h = server_new(json)?.n
+    belongs(h, n.n)
+    h
+}
+/// Does not wait for the relay.
+pub fn Net.start(n: Net, server: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } fails { Bad } {
+    provide { Native } { let _ = server_start(server, 0)? }
+}
+/// A server on the relay the app's rules choose, started, and which and why (tailcat_nearest.h). Blocks for seconds.
+pub fn Net.nearest(n: Net, json: str, kept: str, token: u64) -> (u64, str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } fails { Bad } {
+    provide { Native, Plain } {
+        // The token tells its threads whose they are.
+        let own = if token == 0 { n.token(1_000_000)? } else { token }
+        defer { if token == 0 { let _ = try close_any(own) } }
+        let g = start_nearest(json, kept, own)?
+        (g.n, g.text)
+    }
+}
+pub fn Net.listen(n: Net, server: u64, port: u16) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } fails { Bad } {
+    provide { Native } { server_listen(server, 0, port, 1)?.n }
+}
+/// Blocks until someone calls.
+pub fn Net.accept(_n: Net, listener: u64, token: u64) -> u64 needs { std.sys.Clock, std.sys.Random } fails { Bad } { listener_accept(listener, token)?.n }
+
+/// A client of the server at `address`, with a key of its own. SECRET: the address.
+pub fn Net.client(n: Net, address: str) -> u64 needs { std.sys.Clock, std.sys.Random } fails { Bad } {
+    let json = "{\"address\":${js(address)}}"
+    defer std.text.zeroize(mut json)
+    let h = client_new(json)?.n
+    belongs(h, n.n)
+    h
+}
+/// Blocks: seven round trips to the relay at first.
+pub fn Net.dial(n: Net, client: u64, port: u16, token: u64) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } fails { Bad } {
+    provide { Native } { client_dial(client, token, port, 1)?.n }
+}
+
+/// At least one byte, and how many. Blocks. The other side's end is `Bad` with `EOF`.
+pub fn Net.read(_n: Net, conn: u64, token: u64, mut into: [u8]) -> u64 needs { std.sys.Clock, std.sys.Random } fails { Bad } { conn_read(conn, token, mut into)?.n }
+/// All of it. Blocks while the other side does not read.
+pub fn Net.write(_n: Net, conn: u64, token: u64, data: [u8]) needs { std.sys.Clock, std.sys.Random } fails { Bad } {
+    let sent: [u64; 1] = [0]
+    let _ = conn_write(conn, token, data, mut sent)?
+}
+/// Nothing more will be written; what was still goes, and reading goes on.
+pub fn Net.finish(_n: Net, conn: u64) needs { std.sys.Clock, std.sys.Random } fails { Bad } { let _ = conn_close_write(conn, 0)? }
+
+/// tc_info's JSON: a server's `address` (SECRET) and `relay_error`.
+pub fn Net.info(_n: Net, h: u64) -> str needs { std.sys.Clock } fails { Bad } { info(h, 0)?.text }
+/// How the client reaches its server now: tc_client_disco_ping's JSON, `endpoint` empty for the relay. Blocks for a round trip.
+pub fn Net.route(n: Net, client: u64, token: u64) -> str needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } fails { Bad } {
+    provide { Native } { client_disco_ping(client, token)?.text }
+}
+
+/// Closes any of them; what waits on it returns, `Bad` with `CLOSED`. A server's and a client's go with everything of theirs, wipe
+/// their keys, and wait for their thread: a moment, or a name lookup.
+pub fn Net.end(n: Net, h: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads } {
+    provide { Native } { let _ = try close_any(h) }
+}

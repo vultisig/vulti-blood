@@ -6,29 +6,31 @@ namespace libtailcat
 /// tailcat's patience with a server that does not answer (Client.ping).
 const ANSWER_NS: u64 = 10_000_000_000
 /// Who judges a relay's certificates, if it is not Blood by the system's roots (tailcat_judge.h, tc.c).
-pub extern service Judge {
+pub shareable service Judge {
     /// 0: Blood. 1: the app's judge. 2: nobody, and so every relay is refused.
-    fn mode() -> i32 = "tcb_judge_mode"
+    fn mode() -> i32
     /// Shows it a chain and a host, on a thread of its own; 0 if that cannot be done.
-    fn begin(chain: [u8], host: [u8]) -> u64 = "tcb_judge_begin"
+    fn begin(chain: [u8], host: [u8]) -> u64
     /// 1: yes. 0: not yet. Else no.
-    fn answer(q: u64) -> i32 = "tcb_judge_answer"
-    fn end(q: u64) = "tcb_judge_end"
+    fn answer(q: u64) -> i32
+    fn end(q: u64)
     /// A line for whoever reads the program's stderr.
-    fn say(what: [u8]) = "tcb_say"
+    fn say(what: [u8])
 }
 
 /// The system's roots, once read: a number of std.hot's, kept in C as Blood has no variable of the whole program.
-pub extern service Kept {
+pub service Kept {
     /// 0: none.
-    fn roots() -> u64 = "tcb_roots"
+    fn roots() -> u64
     /// Puts another in its place, and gives the one that was there.
-    fn swap(h: u64) -> u64 = "tcb_roots_swap"
+    fn swap(h: u64) -> u64
     /// True for the one who is to read them; `read` when that is done.
-    fn reading() -> i32 = "tcb_roots_reading"
-    fn read() = "tcb_roots_read"
-    /// 1 in a build for tests alone, where SSL_CERT_FILE counts on every system (build.sh --test-roots).
-    fn from_env() -> i32 = "tcb_roots_from_env"
+    fn reading() -> i32
+    fn read()
+    /// A file with the roots, instead of the system's, or nothing: SSL_CERT_FILE, where that counts.
+    fn file() -> str
+    /// No direct paths: everything through the relay.
+    fn relay_only() -> bool
 }
 
 /// Reading them takes 0.1 s on a Mac. Go does not on a Mac, where it asks the system at each connection, and keeps them for good
@@ -44,14 +46,14 @@ const JUDGE_MS: u64 = 8_000
 const DIAL_MS: u64 = 5_000
 const PIECE: u64 = 65_536
 
-/// A thread of the system's, made in C (tc.c): what it runs has to be an export, and only C may call one.
-pub extern service Thread {
-    /// Runs `tcb_work(h)` on a new thread; 0 if there is none.
-    fn begin(h: u64) -> u64 = "tcb_thread_begin"
+/// A thread of its own for what is boxed in `h` (api.blood's Handle).
+pub shareable service Thread {
+    /// Runs it; 0 if there is no thread.
+    fn begin(h: u64) -> u64
     /// Waits for its end.
-    fn join(t: u64) = "tcb_thread_join"
+    fn join(t: u64)
     /// Lets it end by itself.
-    fn leave(t: u64) = "tcb_thread_leave"
+    fn leave(t: u64, common: u64)
 }
 
 /// A listener or a connection that has a handle.
@@ -69,6 +71,8 @@ struct Item {
 }
 
 pub linear struct State {
+    /// direct.blood's Net, 0 for the C interface.
+    common: u64,
     node: Vec<tailcat.Node>,
     /// What the node has to say to the relay, until the thread takes it.
     tx: std.bytes.Bytes,
@@ -96,7 +100,7 @@ pub fn peer(move n: tailcat.Node, area: tcaddr.Region, address: str) -> std.sync
     let node = Vec.new_linear<tailcat.Node>()
     node.push_linear(n)
     std.sync.Shared.new_mutex<State>(State {
-        node, tx: std.bytes.Bytes.new(), area: area.clone(), started: false, closed: false, inside: 0, items: [], serial: 0,
+        common: 0,        node, tx: std.bytes.Bytes.new(), area: area.clone(), started: false, closed: false, inside: 0, items: [], serial: 0,
         flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>(), wakers: [], thread: 0, address: address.clone(), trouble: "",
     })
 }
@@ -458,7 +462,7 @@ pub fn bury(move s: State) {
 
 // ---- the thread
 
-pub fn serve(p: std.sync.Shared<std.sync.Mutex<State>>) needs { Judge, Kept, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Env, std.sys.Fs } {
+pub fn serve(p: std.sync.Shared<std.sync.Mutex<State>>) needs { Judge, Kept, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs } {
     let poller = std.sys.Poll.open() catch { _ => return }
     defer { let _ = try std.sys.Poll.close(mut poller) }
     let waker = poller.waker(std.sys.Token { raw: 2 }) catch { _ => return }
@@ -546,9 +550,8 @@ linear struct Air {
 /// How often to look whether the network is another one. Go hears it from the system, which upstream's std does not offer.
 const LOOK_EVERY: u64 = 5_000
 
-fn open_air(mut poller: std.sys.Poller) -> Option<std.os.Fd> needs { std.sys.Net, std.sys.Poll, std.sys.Env } {
-    // Tailscale's own name for it: everything through the relay.
-    if std.sys.Env.var("TS_DEBUG_NEVER_DIRECT_UDP") is .Some(v) { if v == "1" || v == "true" { return .None } }
+fn open_air(mut poller: std.sys.Poller) -> Option<std.os.Fd> needs { std.sys.Net, std.sys.Poll, Kept } {
+    if Kept.relay_only() { return .None }
     let fd = std.sys.bind_udp(std.sys.SocketAddr.unspecified(0)) catch { _ => return .None }
     let ok = try {
         std.sys.Net.set_nonblocking(fd, true)?
@@ -709,10 +712,9 @@ fn drop(move l: Line, mut poller: std.sys.Poller) needs { std.sys.Net, std.sys.P
 }
 
 /// The roots to check a relay with: the system's and Let's Encrypt's. False beside them if the system gave none.
-fn roots() -> (std.sync.Shared<tls.TrustStore>, bool) needs { std.sys.TlsRoots, std.sys.Env, std.sys.Fs, std.sys.Clock, Kept } {
+fn roots() -> (std.sync.Shared<tls.TrustStore>, bool) needs { std.sys.TlsRoots, std.sys.Fs, std.sys.Clock, Kept } {
     // As Go does it on Linux. On macOS it asks the system alone.
-    let file = ""
-    if std.os.target() is .Linux || Kept.from_env() == 1 { file = std.sys.Env.var("SSL_CERT_FILE") ?? "" }
+    let file = Kept.file()
     if kept_roots(file) is .Some(r) { return (r, true) }
     // One reads, the others wait for it, but not for ever.
     let mine = Kept.reading() == 1
@@ -796,7 +798,7 @@ fn places(n: tcaddr.Node) -> Vec<std.sys.SocketAddr> needs { std.sys.Dns } {
 fn not_done(e: secure.Error) -> Lost { if e is .NotSupported { Lost { why: NOT_DONE } } else { Lost {} } }
 
 /// TLS to a relay, not begun, by whoever judges certificates here; false beside it if the system gave no roots.
-fn covered(host: str, cert: str, insecure: bool) -> (secure.Channel, bool) needs { std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Env, std.sys.Fs, Judge, Kept } fails { Lost } {
+fn covered(host: str, cert: str, insecure: bool) -> (secure.Channel, bool) needs { std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Fs, Judge, Kept } fails { Lost } {
     let seed: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut seed)
     try {
@@ -817,7 +819,7 @@ fn covered(host: str, cert: str, insecure: bool) -> (secure.Channel, bool) needs
 }
 
 fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n: tcaddr.Node, mut air: Air) -> Line
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Env, std.sys.Fs, Judge, Kept } fails { Lost } {
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, Judge, Kept } fails { Lost } {
     if n.derp_port < 0 || n.derp_port > 65535 { fail Lost {} }
     let (c, given) = covered(n.host, n.cert, n.insecure)?
     let wire = std.bytes.Bytes.new()

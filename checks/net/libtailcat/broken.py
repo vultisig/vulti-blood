@@ -47,7 +47,7 @@ COPIES = [
     ("nearest.blood", "std.mem.replace(mut s.list, [])", "s.list.clone()", "threads that go on after a cancel", "nearest"),
     ("nearest.blood", "if all || no.is_some() { break }", "if all { break }", "a token not heeded", "nearest"),
     ("nearest.blood", "if Judge.mode() == 0 { MOST_AT_ONCE } else { MOST_JUDGED }", "64", "more questions than the judge takes", "nearest judged"),
-    ("nearest.blood", "    for (_, id) in threads { Thread.leave(id) }\n", "    let _ = threads\n", "threads never let go", "nearest"),
+    ("nearest.blood", "    for (_, id) in threads { Thread.leave(id, common) }\n", "    let _ = threads\n", "threads never let go", "nearest"),
     ("tc.c", "    if (s == TC_OK) *out = r.n; else", "    if (s != TC_OK)", "the server not handed out", "nearest"),
 ]
 h, real, peer, scratch = [pathlib.Path(x).resolve() for x in sys.argv[1:5]]

@@ -27,7 +27,7 @@ struct Errand {
 }
 
 /// `list` is empty once nobody waits any more.
-pub linear struct Board { list: Vec<Errand>, flags: Vec<std.sync.Shared<std.sync.WaitFlag>> }
+pub linear struct Board { common: u64, list: Vec<Errand>, flags: Vec<std.sync.Shared<std.sync.WaitFlag>> }
 
 pub fn drop_board(move b: std.sync.Shared<std.sync.Mutex<Board>>) {
     b.release_mutex_with({ move x =>
@@ -38,7 +38,8 @@ pub fn drop_board(move b: std.sync.Shared<std.sync.Mutex<Board>>) {
 
 /// Runs them all and gives them back with what they brought.
 fn send_out(move list: Vec<Errand>, t: Option<std.sync.Shared<std.sync.Mutex<Token>>>, most: u64) -> Vec<Errand> needs { std.sys.Clock, Thread } fails { Bad } {
-    let b = std.sync.Shared.new_mutex<Board>(Board { list, flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>() })
+    let common = if t is .Some(k) { k.with_mutex({ mut x => x.common }) } else { 0u64 }
+    let b = std.sync.Shared.new_mutex<Board>(Board { common, list, flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>() })
     let threads: Vec<(u64, u64)> = []
     let barred: Option<Bad> = .None
     while true {
@@ -65,7 +66,7 @@ fn send_out(move list: Vec<Errand>, t: Option<std.sync.Shared<std.sync.Mutex<Tok
         if all || no.is_some() { break }
     }
     // Nobody who is still in a name lookup is waited for.
-    for (_, id) in threads { Thread.leave(id) }
+    for (_, id) in threads { Thread.leave(id, common) }
     let back = b.with_mutex({ mut s => std.mem.replace(mut s.list, []) })
     drop_board(move b)
     if barred is .Some(x) { fail x.clone() }
@@ -107,7 +108,7 @@ fn give_up_at(e: Errand, begun: u64) -> u64 { std.num.min(e.moved + e.patience, 
 
 // ---- on a thread of its own
 
-pub fn run_errand(b: std.sync.Shared<std.sync.Mutex<Board>>, i: u64) needs { Judge, Kept, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Env, std.sys.Fs } {
+pub fn run_errand(b: std.sync.Shared<std.sync.Mutex<Board>>, i: u64) needs { Judge, Kept, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs } {
     let what = b.with_mutex({ mut s => if i >= s.list.len() { Option<(tcaddr.Node, str)>.None } else { Option<(tcaddr.Node, str)>.Some((s.list[i].node.clone(), s.list[i].path.clone())) } })
     if what is .Some((node, path)) {
         let p = relaymap.Probe.new(node.host)
@@ -139,7 +140,7 @@ fn patience(b: std.sync.Shared<std.sync.Mutex<Board>>, i: u64, moved: bool) -> O
 }
 
 fn travel(b: std.sync.Shared<std.sync.Mutex<Board>>, i: u64, node: tcaddr.Node, map: bool, mut p: relaymap.Probe, mut f: relaymap.Fetch)
-    needs { Judge, Kept, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Env, std.sys.Fs } fails { Lost } {
+    needs { Judge, Kept, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs } fails { Lost } {
     let poller = std.sys.Poll.open() catch { _ => fail Lost {} }
     defer { let _ = try std.sys.Poll.close(mut poller) }
     let (c, given) = covered(node.host, "", false)?
@@ -257,11 +258,12 @@ fn read_map(url: str, t: Option<std.sync.Shared<std.sync.Mutex<Token>>>) -> Vec<
 }
 
 /// A server on this region that has started, or why not.
-fn try_on(json: str, area: str) -> u64 needs { std.sys.Clock, std.sys.Random, Thread } fails { Bad } {
+fn try_on(json: str, area: str, common: u64) -> u64 needs { std.sys.Clock, std.sys.Random, Thread } fails { Bad } {
     let c = config(json, true)?
     defer c.wipe()
     c.area = .Some(relaymap.region_of(std.bytes.of_str(area)) catch { _ => fail invalid("invalid configuration") })
     let h = server_made(mut c)?.n
+    belongs(h, common)
     let _ = server_start(h, 0) catch { e => {
         let _ = try close_any(h)
         fail e
@@ -356,7 +358,7 @@ fn choose(json: str, url: str, k: Kept_, t: Option<std.sync.Shared<std.sync.Mute
                 let got: Option<u64> = .None
                 try {
                     used = match pick { .Kept => k.area.clone() ?? "", .Near => map[near].raw.clone(), .Any => any_of(mut map, url, t)? }
-                    if !used.is_empty() { got = .Some(try_on(json, used)?) }
+                    if !used.is_empty() { got = .Some(try_on(json, used, if t is .Some(k) { k.with_mutex({ mut x => x.common }) } else { 0u64 })?) }
                 } catch { e => {
                     why_not = e.clone()
                     if e.code == CANCELLED || e.code == TIMEOUT { fail e }
@@ -388,4 +390,4 @@ fn any_of(mut map: Vec<relaymap.Candidate>, url: str, t: Option<std.sync.Shared<
 }
 
 @export("tcb_server_start_nearest")
-pub fn c_server_start_nearest(json: [u8], kept: [u8], token: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live, Thread, Judge } { answer(mut out, try { .Ok(start_nearest(text_of(json)?, text_of(kept)?, token)?) } catch { e => .Err(e) }) } }
+pub fn c_server_start_nearest(json: [u8], kept: [u8], token: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live, ThreadC, InC.Thread, JudgeC, InC.Judge } { answer(mut out, try { .Ok(start_nearest(text_of(json)?, text_of(kept)?, token)?) } catch { e => .Err(e) }) } }

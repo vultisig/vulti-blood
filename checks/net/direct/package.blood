@@ -1,0 +1,8 @@
+/// The worked example of reports/net/for-the-app.md, and its test (run.sh). Not shipped.
+Package {
+    name: "way"
+    version: "0.1.0"
+    entry: "way.main"
+    caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler]
+    deps: [Dep { name: "libtailcat", source: .Path { path: "../../../blood/net/libtailcat" }, caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }]
+}
