@@ -5,7 +5,10 @@
 //                                       address in FILE, SIZE bytes each way, by the relay at PORT
 //   tailcat hold FILE PORT SECONDS      one connection, a line a second, each to come back: long enough
 //                                       and the tunnel's keys are renewed under it
+//   tailcat shake PORT COUNT ROOTS       COUNT connections with a TLS handshake each and nothing after, timed
 //   tailcat serve FILE PORT SECONDS     writes its address to FILE; both ports send back what comes
+// Each may end with ROOTS [HOST]: then TLS, the relay's certificate checked against the PEM file ROOTS for
+// HOST, 127.0.0.1 if left out. The connection goes to PORT here in any case.
 namespace tailcat.tool
 
 fn say(s: str) needs { std.sys.Stdio } { let _ = try std.sys.Stdio.write_out("$s\n") }
@@ -17,14 +20,19 @@ pub fn main() -> u8 {
     provide { std.sys.Host } {
         let a = std.os.args()
         try {
-            if a.len() == 5 && a[0] == "dial" {
-                dial(a[1], std.num.parse_u64(a[2])?.to_u16(), std.num.parse_u64(a[3])?, std.num.parse_u64(a[4])?)?
-            } else if a.len() == 4 && a[0] == "hold" {
-                hold(a[1], std.num.parse_u64(a[2])?.to_u16(), std.num.parse_u64(a[3])?)?
-            } else if a.len() == 4 && a[0] == "serve" {
-                serve(a[1], std.num.parse_u64(a[2])?.to_u16(), std.num.parse_u64(a[3])?)?
+            let own: u64 = if a.len() > 0 && a[0] == "dial" { 5 } else { 4 }
+            let roots = if a.len() > own { a[own].clone() } else { "" }
+            let host = if a.len() > own + 1 { a[own + 1].clone() } else { "127.0.0.1" }
+            if a.len() >= 5 && a.len() <= 7 && a[0] == "dial" {
+                dial(a[1], std.num.parse_u64(a[2])?.to_u16(), std.num.parse_u64(a[3])?, std.num.parse_u64(a[4])?, roots, host)?
+            } else if a.len() >= 4 && a.len() <= 6 && a[0] == "hold" {
+                hold(a[1], std.num.parse_u64(a[2])?.to_u16(), std.num.parse_u64(a[3])?, roots, host)?
+            } else if a.len() == 4 && a[0] == "shake" {
+                shake(std.num.parse_u64(a[1])?.to_u16(), std.num.parse_u64(a[2])?, a[3])?
+            } else if a.len() >= 4 && a.len() <= 6 && a[0] == "serve" {
+                serve(a[1], std.num.parse_u64(a[2])?.to_u16(), std.num.parse_u64(a[3])?, roots, host)?
             } else {
-                std.sys.Stdio.eprintln("tailcat dial FILE PORT SIZE COUNT | hold FILE PORT SECONDS | serve FILE PORT SECONDS")
+                std.sys.Stdio.eprintln("tailcat dial FILE PORT SIZE COUNT | hold FILE PORT SECONDS | serve FILE PORT SECONDS  [ROOTS [HOST]]")
                 return 2
             }
             0
@@ -40,7 +48,36 @@ pub fn main() -> u8 {
 fn millis() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
 
 /// The connection to the relay, and what waits to go into it.
-linear struct Line { fd: std.os.Fd, poller: std.sys.Poller, tx: std.bytes.Bytes, rx: std.bytes.Bytes, sent: u64, received: u64 }
+/// `cover` is empty, or the TLS between `tx` and `wire`.
+linear struct Line {
+    fd: std.os.Fd,
+    poller: std.sys.Poller,
+    cover: Vec<secure.Channel>,
+    tx: std.bytes.Bytes,
+    wire: std.bytes.Bytes,
+    rx: std.bytes.Bytes,
+    plain: std.bytes.Bytes,
+    sent: u64,
+    received: u64,
+}
+
+/// Puts TLS on it, if there are ROOTS.
+fn cover(mut l: Line, roots: str, host: str) needs { std.sys.Fs, std.sys.Random, std.sys.Clock } fails { std.sys.IoError, std.os.Errno, Oops } {
+    if roots.is_empty() { return }
+    let pem = try { std.sys.Fs.read_text(roots)? } catch { std.sys.IoError { path, kind } => fail std.sys.IoError { path, kind }, std.Malformed { .. } => fail Oops { why: "TLS: the roots are no text" } }
+    let seed: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut seed)
+    let r = std.sys.Random.bytes(32)?
+    let _ = std.slice.copy_bytes(mut seed, r)
+    std.Vec.zeroize(mut r)
+    let store = try { tls.TrustStore.from_pem(pem)? } catch { e => {
+        let _: tls.Error = e
+        fail Oops { why: "TLS: no roots in the file" }
+    } }
+    let c = try { secure.Channel.new(host, "", false, move store, seed, std.sys.Clock.wall())? } catch { e => fail Oops { why: "TLS: $e" } }
+    l.cover.push_linear(c)
+    try { l.cover[0].start(mut l.wire)? } catch { e => fail Oops { why: "TLS: $e" } }
+}
 
 fn open(port: u16) -> Line needs { std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
     let fd = std.sys.Net.connect(std.sys.SocketAddr.localhost(port), .None)?
@@ -57,11 +94,19 @@ fn open(port: u16) -> Line needs { std.sys.Net, std.sys.Poll } fails { std.sys.I
         std.sys.Net.close_quiet(move fd)
         fail e
     }
-    Line { fd, poller: p, tx: std.bytes.Bytes.new(), rx: std.bytes.Bytes.with_capacity(65536), sent: 0, received: 0 }
+    Line {
+        fd, poller: p, cover: Vec.new_linear<secure.Channel>(), tx: std.bytes.Bytes.new(), wire: std.bytes.Bytes.new(),
+        rx: std.bytes.Bytes.with_capacity(65536), plain: std.bytes.Bytes.new(), sent: 0, received: 0,
+    }
 }
 
 fn shut(move l: Line) needs { std.sys.Net, std.sys.Poll } {
-    let Line { fd, poller, .. } = move l
+    let Line { fd, poller, cover, .. } = move l
+    Vec.drain_with(move cover) { move c =>
+        let bye = std.bytes.Bytes.new()
+        c.close(mut bye)
+        if bye.len() > 0 { let _ = try std.sys.Net.send_from(fd, bye, 0) }
+    }
     let _ = try std.sys.Poll.close(mut poller)
     std.sys.Net.close_quiet(move fd)
 }
@@ -71,11 +116,26 @@ fn shut(move l: Line) needs { std.sys.Net, std.sys.Poll } {
 fn turn(mut l: Line, mut n: tailcat.Node, until: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { std.sys.IoError, Oops } {
     n.poll(millis(), std.sys.Clock.wall(), mut l.tx)
     let full = false
-    while l.tx.len() > 0 && !full {
+    while !full {
+        // Not all of it at once: the node looks at what waits in `tx` to know when to hold back.
+        if l.cover.len() > 0 {
+            if l.wire.len() == 0 && l.tx.len() > 0 && l.cover[0].ready() {
+                let k = std.num.min(l.tx.len(), 65536)
+                try { l.cover[0].send(l.tx.view_of()[..k], mut l.wire)? } catch { e => fail Oops { why: "TLS: $e" } }
+                l.tx.consume(k)
+            }
+            if l.wire.len() == 0 { break }
+        } else if l.tx.len() == 0 { break }
         try {
-            let k = std.sys.Net.send_from(l.fd, l.tx, 0)?
-            l.tx.consume(k)
-            l.sent = l.sent + k
+            if l.cover.len() > 0 {
+                let k = std.sys.Net.send_from(l.fd, l.wire, 0)?
+                l.wire.consume(k)
+                l.sent = l.sent + k
+            } else {
+                let k = std.sys.Net.send_from(l.fd, l.tx, 0)?
+                l.tx.consume(k)
+                l.sent = l.sent + k
+            }
         } catch { std.sys.IoError { path, kind } => if kind is .WouldBlock { full = true } else { fail std.sys.IoError { path, kind } } }
     }
     let interest = if full { std.sys.Interest.of(.Readable).with(.Writable) } else { std.sys.Interest.of(.Readable) }
@@ -93,8 +153,18 @@ fn turn(mut l: Line, mut n: tailcat.Node, until: u64) needs { std.sys.Net, std.s
         let .Some(k) = got else { break }
         if k == 0 { fail Oops { why: "the relay closed the connection" } }
         l.received = l.received + k
-        n.receive(l.rx, millis(), std.sys.Clock.wall(), mut l.tx)
-        if l.tx.len() > 0 { break }
+        if l.cover.len() > 0 {
+            l.plain.clear()
+            try { l.cover[0].receive(l.rx, mut l.plain, mut l.wire)? } catch { e => {
+                // What is left may say why.
+                let _ = try std.sys.Net.send_from(l.fd, l.wire, 0)
+                fail Oops { why: "TLS: $e" }
+            } }
+            if l.plain.len() > 0 { n.receive(l.plain, millis(), std.sys.Clock.wall(), mut l.tx) }
+        } else {
+            n.receive(l.rx, millis(), std.sys.Clock.wall(), mut l.tx)
+        }
+        if l.tx.len() > 0 || l.wire.len() > 0 { break }
     }
     if n.state() is .Failed { fail Oops { why: "the relay refused or broke the rules" } }
     if n.state() is .RelaySilent { fail Oops { why: "the relay is silent" } }
@@ -103,7 +173,7 @@ fn turn(mut l: Line, mut n: tailcat.Node, until: u64) needs { std.sys.Net, std.s
 
 const PIECE: u64 = 16384
 
-fn dial(file: str, port: u16, size: u64, times: u64)
+fn dial(file: str, port: u16, size: u64, times: u64, roots: str, host: str)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.os.Errno, std.Malformed, Oops } {
     let text = std.sys.Fs.read_text(file)?
     let a = try { tcaddr.decode(text.trim())? } catch { e => fail Oops { why: "address: $e" } }
@@ -112,6 +182,7 @@ fn dial(file: str, port: u16, size: u64, times: u64)
     defer std.mem.volatile_zero(mut key)
     let l = open(port)?
     defer shut(move l)
+    cover(mut l, roots, host)?
     let n = try { tailcat.Node.client(a, key, "127.0.0.1:$port", millis())? } catch { e => fail Oops { why: "$e" } }
     defer n.close()
     let began = millis()
@@ -160,7 +231,29 @@ fn dial(file: str, port: u16, size: u64, times: u64)
     say("done; to the relay ${l.sent} bytes, from it ${l.received}")
 }
 
-fn hold(file: str, port: u16, seconds: u64)
+fn shake(port: u16, times: u64, roots: str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.os.Errno, Oops } {
+    let start = std.sys.Clock.now()
+    for _ in 0..times {
+        let l = open(port)?
+        defer shut(move l)
+        cover(mut l, roots, "127.0.0.1")?
+        while !l.cover[0].ready() {
+            while l.wire.len() > 0 {
+                let k = std.sys.Net.send_from(l.fd, l.wire, 0)?
+                l.wire.consume(k)
+            }
+            let events: Vec<std.sys.PollEvent> = []
+            let _ = std.sys.Poll.wait(mut l.poller, mut events, .Some(5_000_000_000))?
+            l.rx.clear()
+            if std.sys.Net.recv_upto(l.fd, mut l.rx, 65536)? == 0 { fail Oops { why: "the relay closed the connection" } }
+            try { l.cover[0].receive(l.rx, mut l.plain, mut l.wire)? } catch { e => fail Oops { why: "TLS: $e" } }
+        }
+        let _ = std.sys.Net.send_from(l.fd, l.wire, 0)?
+    }
+    say("$times handshakes, ${(std.sys.Clock.now() - start) / times / 1000} us each")
+}
+
+fn hold(file: str, port: u16, seconds: u64, roots: str, host: str)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.os.Errno, std.Malformed, Oops } {
     let text = std.sys.Fs.read_text(file)?
     let a = try { tcaddr.decode(text.trim())? } catch { e => fail Oops { why: "address: $e" } }
@@ -169,6 +262,7 @@ fn hold(file: str, port: u16, seconds: u64)
     defer std.mem.volatile_zero(mut key)
     let l = open(port)?
     defer shut(move l)
+    cover(mut l, roots, host)?
     let n = try { tailcat.Node.client(a, key, "127.0.0.1:$port", millis())? } catch { e => fail Oops { why: "$e" } }
     defer n.close()
     let began = millis()
@@ -195,7 +289,7 @@ fn hold(file: str, port: u16, seconds: u64)
 
 struct Echo { c: tcp6.Id, port: u16, held: std.bytes.Bytes, total: u64, ended: bool }
 
-fn serve(file: str, port: u16, seconds: u64)
+fn serve(file: str, port: u16, seconds: u64, roots: str, host: str)
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.os.Errno, Oops } {
     let key = tailcat.new_key()?
     defer std.mem.volatile_zero(mut key)
@@ -203,12 +297,13 @@ fn serve(file: str, port: u16, seconds: u64)
     defer std.mem.volatile_zero(mut psk)
     let l = open(port)?
     defer shut(move l)
+    cover(mut l, roots, host)?
     let n = try { tailcat.Node.server(key, psk, "127.0.0.1:$port", millis())? } catch { e => fail Oops { why: "$e" } }
     defer n.close()
     let end = millis() + seconds * 1000
     n.start(mut l.tx)
     while !(n.state() is .Up) { turn(mut l, mut n, end)? }
-    let relay = tcaddr.Node { host: "127.0.0.1", v4: "127.0.0.1", v6: "none", stun_port: -1, derp_port: port.to_i64(), insecure: true }
+    let relay = tcaddr.Node { host: "127.0.0.1", v4: "127.0.0.1", v6: "none", stun_port: -1, derp_port: port.to_i64(), insecure: roots.is_empty() }
     let a = tcaddr.Address { server: n.public_key(), disco: n.disco_key(), psk, regions: [tcaddr.Region { nodes: [relay] }], region_id: 0 }
     defer a.wipe()
     let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(file), .Truncate, 0o600)?

@@ -1,0 +1,9 @@
+/// EXPERIMENT (reports/net/tls.md): the TLS between a client and a DERP relay, without a socket,
+/// on upstream's `tls` ("early pre-alpha and unaudited"). Not shipped.
+Package {
+    name: "secure"
+    version: "0.1.0"
+    // Asked for by `tls`, for the system's roots. Nothing here opens a file.
+    caps: [.Fs]
+    deps: [Dep { name: "tls", source: .Blood, caps: [.Fs] }]
+}

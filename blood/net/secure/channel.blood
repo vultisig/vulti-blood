@@ -1,0 +1,150 @@
+// What Tailscale's derphttp.Client does with crypto/tls (tlsClient, tlsServerName): TLS to the host the
+// relay map names, its certificate checked against the roots. TLS 1.3 only, as upstream's `tls` is.
+// No socket, clock or randomness in here: `wire` is what goes to the relay, `plain` what it said.
+namespace secure
+
+@derive(Eq, Show, Copy)
+pub enum Error {
+    /// No host name or address a certificate could be for.
+    BadHost,
+    /// The node asks for what upstream's `tls` cannot do: another name in the certificate than the
+    /// host's, a certificate known by its hash, or no check at all. None is in the map the app uses.
+    NotSupported,
+    /// The certificate is not one for this host from these roots, now.
+    BadCertificate,
+    /// The other side sent an alert, or broke the protocol.
+    Broken,
+    /// `send` before `ready`.
+    NotReady,
+    /// Over: closed by the relay, or failed before.
+    Dead,
+}
+
+linear enum Phase {
+    Shaking { hs: tls.TlsHandshake }
+    Open { session: tls.Session }
+    Over
+}
+
+/// One connection. Linear: end it with `close`, which wipes its keys.
+pub linear struct Channel { phase: Phase, rx: std.bytes.Bytes }
+
+/// For the relay `host`; `cert` and `insecure` as the map or address has them. `seed`: 32 new random
+/// bytes, for this connection alone; the caller wipes its copy.
+pub fn Channel.new(host: str, cert: str, insecure: bool, move roots: tls.TrustStore, seed: [u8; 32], now: std.time.Timestamp) -> Channel fails { Error } {
+    if insecure || (!cert.is_empty() && cert != host) { fail .NotSupported }
+    let server_name = try { tls.ServerName.parse(host)? } catch { tls.BadServerName { .. } => fail Error.BadHost }
+    let hs = tls.TlsHandshake.client(tls.ClientConfig { server_name, roots }, seed, now)
+    Channel { phase: .Shaking { hs }, rx: std.bytes.Bytes.new() }
+}
+
+pub fn Channel.ready(c: Channel) -> bool { c.phase is .Open { .. } }
+
+/// The first words. Once, when the connection to the relay is open.
+pub fn Channel.start(mut c: Channel, mut wire: std.bytes.Bytes) fails { Error } {
+    let none = std.bytes.Bytes.new()
+    c.receive([], mut none, mut wire)?
+}
+
+/// Takes what came, cut anywhere. Send what is in `wire` also after a failure: it can hold an alert.
+pub fn Channel.receive(mut c: Channel, data: [u8], mut plain: std.bytes.Bytes, mut wire: std.bytes.Bytes) fails { Error } {
+    if c.phase is .Over { fail .Dead }
+    c.rx.push_bytes(data)
+    if c.phase is .Shaking { .. } {
+        shake(mut c, mut wire)?
+        if !c.ready() { return }
+    }
+    while true {
+        let what = opened(mut c, mut plain, mut wire)?
+        if what is .NeedMore { return }
+        if what is .PeerClosed {
+            end(mut c, mut wire)
+            fail .Dead
+        }
+    }
+}
+
+fn shake(mut c: Channel, mut wire: std.bytes.Bytes) fails { Error } {
+    match std.mem.replace(mut c.phase, Phase.Over) {
+        .Shaking { hs } => {
+            let p = try { hs.step(mut c.rx, mut wire)? } catch { e => fail said(e) }
+            match move p {
+                .NeedMore { hs: next } => put(mut c, .Shaking { hs: next }),
+                .Established { session, .. } => put(mut c, .Open { session }),
+            }
+        },
+        other => put(mut c, move other),
+    }
+}
+
+/// `phase` is `Over` whenever this is called, so nothing linear is lost.
+fn put(mut c: Channel, move p: Phase) {
+    match std.mem.replace(mut c.phase, move p) {
+        .Shaking { hs } => { let _ = hs.abort() },
+        .Open { session } => session.abort(),
+        .Over => {},
+    }
+}
+
+fn opened(mut c: Channel, mut plain: std.bytes.Bytes, mut wire: std.bytes.Bytes) -> tls.Opened fails { Error } {
+    match std.mem.replace(mut c.phase, Phase.Over) {
+        .Open { session } => {
+            let what = try { session.open(mut c.rx, mut plain, mut wire)? } catch { e => {
+                session.abort()
+                fail said(e)
+            } }
+            put(mut c, .Open { session })
+            what
+        },
+        other => {
+            put(mut c, move other)
+            .NeedMore
+        },
+    }
+}
+
+fn said(e: tls.Error) -> Error {
+    match e {
+        .Cert { .. } => .BadCertificate,
+        _ => .Broken,
+    }
+}
+
+/// Puts `plain` into `wire`, in as many records as it takes.
+pub fn Channel.send(mut c: Channel, plain: [u8], mut wire: std.bytes.Bytes) fails { Error } {
+    if c.phase is .Over { fail .Dead }
+    if plain.len() == 0 { return }
+    wire.reserve(tls.sealed_len(plain.len()))
+    match std.mem.replace(mut c.phase, Phase.Over) {
+        .Open { session } => {
+            if session.seal(plain, mut wire) is .Err(_) {
+                session.abort()
+                fail .Dead
+            }
+            put(mut c, .Open { session })
+        },
+        other => {
+            put(mut c, move other)
+            fail .NotReady
+        },
+    }
+}
+
+fn end(mut c: Channel, mut wire: std.bytes.Bytes) {
+    match std.mem.replace(mut c.phase, Phase.Over) {
+        .Shaking { hs } => { let _ = hs.abort() },
+        .Open { session } => session.close_notify(mut wire),
+        .Over => {},
+    }
+}
+
+/// Says goodbye into `wire` if there is someone to say it to, and wipes the keys.
+pub fn Channel.close(move c: Channel, mut wire: std.bytes.Bytes) {
+    end(mut c, mut wire)
+    let Channel { phase, .. } = move c
+    match move phase {
+        .Shaking { hs } => { let _ = hs.abort() },
+        .Open { session } => session.abort(),
+        .Over => {},
+    }
+}

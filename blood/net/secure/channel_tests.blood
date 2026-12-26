@@ -1,0 +1,170 @@
+// Against upstream's TLS server, all in memory. The certificates and the key are upstream's published
+// test ones (pkg/tls/io/stream_tests.blood), no one's.
+namespace secure.channel_tests
+
+const LEAF: str = "308201443081f7a00302010202146445f627b57a94948f3c64131e6e214494fef625300506032b6570301e311c301a06035504030c13426c6f6f6420544c53205465737420526f6f74301e170d3236313231303034353330325a170d3336313230373034353330325a30173115301306035504030c0c6578616d706c652e74657374302a300506032b65700321009da9a7e9e477a5c0f9dda42ba089c15e3c37b6d9fda81bf09f1aa0c904a2c073a34e304c30170603551d110410300e820c6578616d706c652e74657374300c0603551d130101ff04023000300e0603551d0f0101ff04040302078030130603551d25040c300a06082b06010505070301300506032b6570034100d0ca78eaf02afe051646863b2688b30a07a7f6f2eca414957ada67647d2260bea69e1ebbe157661ca9ee736e763d033e3cb9b9db3e589c14c8e47c54714b530a"
+const ROOT: str = "3082013f3081f2a003020102021462cd07d49c852b7668efda18059855616aa4603d300506032b6570301e311c301a06035504030c13426c6f6f6420544c53205465737420526f6f74301e170d3236313231303034353330325a170d3336313230373034353330325a301e311c301a06035504030c13426c6f6f6420544c53205465737420526f6f74302a300506032b657003210058c62fda4dfd055e3c2e597f4d5c9c6358c2eb6662cd0d73780363301e285f9aa3423040301d0603551d0e04160414076157fd2fba4741d3bb0cc313d07d5c6c430b4b300f0603551d130101ff040530030101ff300e0603551d0f0101ff040403020106300506032b65700341009bdf2f5288f5744bd3286f127905bed991649367463a4c28f7fb678aedd9bcfc786a69fbcffe4c786514a66b0145b191b19e6642e3830e57f5be43ab44421a0c"
+const KEY: str = "fe342124635834258ddf04d2975d9b352672b8546cfa440f384eedfa1ea9c19a"
+const NOW: i64 = 1_800_000_000
+
+fn hex(s: str) -> Vec<u8> { std.text.from_hex(s) ?? [] }
+fn at(s: i64) -> std.time.Timestamp { std.time.Timestamp { ns: s * 1_000_000_000 } }
+
+fn roots() -> tls.TrustStore fails { tls.CertRejected } {
+    let r = tls.TrustStore.new()
+    r.insert_der(hex(ROOT))?
+    r
+}
+
+fn server() -> tls.TlsServer fails { tls.ServerConfigError } {
+    let raw = hex(KEY)
+    let key = tls.ServerKey.ed25519(tls.array32(raw))
+    tls.TlsServer.from_config(tls.ServerConfig {
+        identities: [tls.ServerIdentity { chain: [hex(LEAF)], key, names: ["example.test"] }], fallback: .Some(0),
+    })?
+}
+
+linear enum Server {
+    Shaking { hs: tls.ServerHandshake }
+    Open { session: tls.Session }
+    Gone
+}
+
+fn set(mut s: Server, move to: Server) {
+    match std.mem.replace(mut s, move to) {
+        .Shaking { hs } => { let _ = hs.abort() },
+        .Open { session } => session.abort(),
+        .Gone => {},
+    }
+}
+
+/// The handshake, `cut` bytes at a time from the server. What the client made of it, and whether the server was satisfied.
+fn meet(host: str, move r: tls.TrustStore, now: i64, cut: u64) -> str fails { secure.Error, tls.ServerConfigError } {
+    let c = secure.Channel.new(host, "", false, move r, [7; 32], at(now))?
+    let up = std.bytes.Bytes.new()
+    let down = std.bytes.Bytes.new()
+    let plain = std.bytes.Bytes.new()
+    let out = "never ready"
+    let s = try { server()? } catch { e => {
+        c.close(mut up)
+        fail e
+    } }
+    defer s.close()
+    let early = try { c.send("too early", mut up)?; "sent" } catch { e => "$e" }
+    try { c.start(mut up)? } catch { e => { out = "$e" } }
+    let peer: Server = .Shaking { hs: s.handshake([9; 32]) }
+    for _ in 0..6u64 {
+        match std.mem.replace(mut peer, Server.Gone) {
+            .Shaking { hs } => {
+                try {
+                    match hs.step(mut up, mut down)? {
+                        .NeedMore { hs: next } => set(mut peer, .Shaking { hs: next }),
+                        .Established { session, .. } => set(mut peer, .Open { session }),
+                    }
+                } catch { e => {
+                    let _: tls.Error = e
+                    out.push(", the server refused")
+                } }
+            },
+            other => set(mut peer, move other),
+        }
+        while down.len() > 0 {
+            let n = std.num.min(cut, down.len())
+            let part = down.view_of()[..n].to_vec()
+            down.consume(n)
+            try { c.receive(part, mut plain, mut up)? } catch { e => {
+                out = "$e"
+                down.clear()
+            } }
+        }
+    }
+    match move peer {
+        .Shaking { hs } => { let _ = hs.abort() },
+        .Open { session } => if c.ready() { out = talk(mut c, move session, cut) } else { session.abort() },
+        .Gone => {},
+    }
+    c.close(mut up)
+    if early != "Error.NotReady" { out = "early: $early" }
+    out
+}
+
+/// 100,000 bytes each way, then the server says goodbye.
+fn talk(mut c: secure.Channel, move x: tls.Session, cut: u64) -> str {
+    let big = std.rand.stream_bytes(5, 100_000)
+    let up = std.bytes.Bytes.new()
+    let down = std.bytes.Bytes.new()
+    let got = std.bytes.Bytes.new()
+    let why = "talked"
+    try { c.send(big, mut up)? } catch { e => { why = "send: $e" } }
+    while true {
+        let o = try { x.open(mut up, mut got, mut down)? } catch { e => {
+            let _: tls.Error = e
+            why = "the server could not read"
+            tls.Opened.NeedMore
+        } }
+        if o is .NeedMore { break }
+    }
+    if !std.bytes.eq(got, big) { why = "other bytes at the server" }
+    down.reserve(tls.sealed_len(big.len()))
+    if x.seal(big, mut down) is .Err(_) { why = "the server could not write" }
+    let back = std.bytes.Bytes.new()
+    while down.len() > 0 {
+        let n = std.num.min(cut, down.len())
+        let part = down.view_of()[..n].to_vec()
+        down.consume(n)
+        try { c.receive(part, mut back, mut up)? } catch { e => { why = "receive: $e" } }
+    }
+    if !std.bytes.eq(back, big) { why = "other bytes at the client" }
+    x.close_notify(mut down)
+    let last = try { c.receive(down, mut back, mut up)?; "alive" } catch { e => "$e" }
+    let after = try { c.send("more", mut up)?; "sent" } catch { e => "$e" }
+    if last != "Error.Dead" || after != "Error.Dead" { why = "after goodbye: $last, $after" }
+    why
+}
+
+test "a relay with a good certificate, cut in all ways" {
+    for cut in [1u64, 5, 1000, 1_000_000] { assert meet("example.test", roots()?, NOW, cut)? == "talked" }
+}
+
+test "a certificate for another host, from nobody known, or out of its time" {
+    assert std.text.starts_with(meet("other.test", roots()?, NOW, 1000)?, "Error.BadCertificate")
+    assert std.text.starts_with(meet("example.test", tls.TrustStore.new(), NOW, 1000)?, "Error.BadCertificate")
+    assert std.text.starts_with(meet("example.test", roots()?, NOW + 20 * 365 * 86400, 1000)?, "Error.BadCertificate")
+    assert std.text.starts_with(meet("127.0.0.1", roots()?, NOW, 1000)?, "Error.BadCertificate")
+}
+
+fn made(host: str, cert: str, insecure: bool) -> str {
+    try {
+        let c = secure.Channel.new(host, cert, insecure, tls.TrustStore.new(), [1; 32], at(NOW))?
+        let w = std.bytes.Bytes.new()
+        c.close(mut w)
+        "made"
+    } catch { e => "$e" }
+}
+
+test "what a node may ask for" {
+    assert made("a.example", "", false) == "made" && made("a.example", "a.example", false) == "made"
+    assert made("a.example", "", true) == "Error.NotSupported"
+    assert made("a.example", "b.example", false) == "Error.NotSupported"
+    assert made("a.example", "sha256-raw:00", false) == "Error.NotSupported"
+    assert made("", "", false) == "Error.BadHost" && made("a b", "", false) == "Error.BadHost"
+}
+
+test "noise in place of a server" {
+    for k in 0..200u64 {
+        let c = secure.Channel.new("example.test", "", false, tls.TrustStore.new(), [k.to_u8(); 32], at(NOW))?
+        let w = std.bytes.Bytes.new()
+        let p = std.bytes.Bytes.new()
+        let bad = false
+        try {
+            c.start(mut w)?
+            c.receive(std.rand.stream_bytes(k, 3000), mut p, mut w)?
+        } catch { e => {
+            let _: secure.Error = e
+            bad = true
+        } }
+        let r = c.ready()
+        c.close(mut w)
+        assert bad && !r && p.len() == 0
+    }
+}

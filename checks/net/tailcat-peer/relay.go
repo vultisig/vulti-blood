@@ -26,6 +26,7 @@ import (
 type relay struct {
 	d         *derpserver.Server
 	tls       *httptest.Server
+	root      string
 	plain     *httptest.Server
 	tap       net.Listener // plaintext proxy to plain that counts frames
 	stun      *net.UDPConn
@@ -62,6 +63,7 @@ func startRelay(refuseDERP bool) *relay {
 	r.tls = httptest.NewUnstartedServer(h) // httptest listens on 127.0.0.1
 	r.tls.Config.ErrorLog = quiet
 	r.tls.Config.TLSNextProto = noH2
+	r.root, r.tls.TLS = relayCert()
 	r.tls.StartTLS()
 	r.plain = httptest.NewUnstartedServer(h)
 	r.plain.Config.ErrorLog = quiet

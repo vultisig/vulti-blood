@@ -8,6 +8,8 @@ Report: `reports/net/tailcat.md`. On PATH: `blood` 0.0.23 (`. reports/fork/upstr
     checks/net/tailcat/live.sh TOOL PEER SCRATCH           # needs root; about 1.5 minutes. HOLD=260 in front: 6 minutes, renews the keys twice
     REPEAT=40 checks/net/tailcat/live.sh ...               # 40 transfers of 64 MiB each way of dialling, not 3
     checks/net/tailcat/speed.sh TOOL PEER SCRATCH 67108864 1   # on a quiet machine: `reports/net/speed.md`
+    checks/net/tailcat/tls.sh TOOL PEER SCRATCH            # the same over TLS, about 1 minute; speed-tls.sh for its speed
+    checks/net/secure/broken.py SCRATCH
     checks/net/tailcat/broken.py SCRATCH                   # about 2 minutes
 
 PEER is `checks/net/tailcat-peer` built; its README says how.

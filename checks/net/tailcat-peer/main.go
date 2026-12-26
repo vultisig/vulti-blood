@@ -12,6 +12,7 @@ import (
 	crand "crypto/rand"
 	"crypto/sha256"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -105,6 +106,8 @@ func main() {
 		defer c.Close()
 		check(echoOnce(c, qrPort, *size))
 		path(c)
+	case "shake":
+		shake(*file, *size)
 	case "hold":
 		b, err := os.ReadFile(*file)
 		check(err)
@@ -125,6 +128,28 @@ func main() {
 	default:
 		fmt.Fprintln(os.Stderr, "usage: tailcat-peer vectors|parse|selftest|serve|dial|hold|miniclient|miniserver|hostile|stranger [flags]")
 		os.Exit(2)
+	}
+}
+
+// shake makes n connections to serve's relay with a TLS handshake each and nothing after, and times them.
+func shake(file string, n int) {
+	b, err := os.ReadFile(file)
+	check(err)
+	var s served
+	check(json.Unmarshal(b, &s))
+	roots := x509.NewCertPool()
+	roots.AppendCertsFromPEM([]byte(s.Cert))
+	// As Go does it of itself, with X25519MLKEM768, and with X25519 alone as Blood.
+	for _, groups := range [][]tls.CurveID{nil, {tls.X25519}} {
+		t0 := time.Now()
+		var used tls.CurveID
+		for range n {
+			c, err := tls.Dial("tcp4", fmt.Sprintf("127.0.0.1:%d", s.TLS), &tls.Config{RootCAs: roots, ServerName: "127.0.0.1", CurvePreferences: groups})
+			check(err)
+			used = c.ConnectionState().CurveID
+			c.Close()
+		}
+		fmt.Printf("%d handshakes with %v, %d us each\n", n, used, time.Since(t0).Microseconds()/int64(n))
 	}
 }
 
@@ -164,6 +189,7 @@ type served struct {
 	TLS     int                 `json:"derp_tls_port"`
 	Plain   int                 `json:"derp_plain_port"`
 	STUN    int                 `json:"stun_port"`
+	Cert    string              `json:"derp_tls_cert"` // PEM, the root to check the relay by
 }
 
 func newServer(region *tailcfg.DERPRegion) *tailcat.Server {
@@ -223,7 +249,8 @@ func serve(file string, plain, refuse bool) {
 	}
 	r := startRelay(refuse)
 	s := newServer(r.regionFor(plain))
-	v := served{string(s.TailcatAddr()), r.regionFor(plain), portOf(r.tls.Listener.Addr()), portOf(r.plain.Listener.Addr()), r.stun.LocalAddr().(*net.UDPAddr).Port}
+	v := served{string(s.TailcatAddr()), r.regionFor(plain), portOf(r.tls.Listener.Addr()), portOf(r.plain.Listener.Addr()), r.stun.LocalAddr().(*net.UDPAddr).Port,
+		r.root}
 	b, _ := json.MarshalIndent(v, "", " ")
 	check(os.WriteFile(file, append(b, '\n'), 0600))
 	fmt.Println("serving; the address is in", file, "- ends when stdin does")

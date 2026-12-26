@@ -48,7 +48,7 @@ directions, exact counts, both back ends, broken copies that must be caught, and
 | WireGuard tunnel (IKpsk2), both roles, key renewal | **HAVE** (`wireguard.md`) | 1,200 | wireguard-go inside the real tailcat |
 | Inner TCP over IPv6, loss recovery (NewReno) | **HAVE** (`tcp6.md`) | 1,700 | the real gVisor as tailcat runs it |
 | Give up a silent/unreachable relay | **HAVE** (`tailcat.md`) | — | made relay in-test |
-| **TLS to the relay** (X.509, SNI, cert check) | **MISSING** | 200 (pkg/tls has the X.509 client) | a real relay over TLS; then a **public** relay |
+| **TLS to the relay** (X.509, SNI, cert check) | **HAVE** on loopback (`tls.md`); X25519MLKEM768 missing | 170 on upstream's `tls` | the real tailcat and DERP server over TLS; **public** relay still to come |
 | **Relay map: fetch + measure + choose a region** | **MISSING** | 300 | the map the app downloads; one chosen relay reached |
 | **Rejoin: relay changed, gone, or restarting** | **MISSING** | 200 | relay drop/`Restarting` from a real/made relay |
 | **WebSocket upgrade** (where plain upgrade fails) | **MISSING** | 150 | a relay that only offers WebSocket |

@@ -1,0 +1,7 @@
+caught   0 a node that asks for no check, taken as if it had not: listed=0 picked=4 executed=4 passed=3 failed=1 skipped=0 refused=0
+caught   1 the certificate checked for another host: listed=0 picked=4 executed=4 passed=2 failed=2 skipped=0 refused=0
+caught   2 one record taken of many: listed=0 picked=4 executed=4 passed=3 failed=1 skipped=0 refused=0
+caught   3 a goodbye not noticed: listed=0 picked=4 executed=4 passed=3 failed=1 skipped=0 refused=0
+caught   4 data given up before the handshake: listed=0 picked=4 executed=4 passed=2 failed=2 skipped=0 refused=0
+caught   5 a bad certificate told as something else: listed=0 picked=4 executed=4 passed=3 failed=1 skipped=0 refused=0
+6 of 6 caught
