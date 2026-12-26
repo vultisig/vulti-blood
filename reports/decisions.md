@@ -339,3 +339,13 @@ strength of this message.
     So the existing keys are opened by a small Swift file, unchanged key
     handling; Blood calls it. Security's own keys are not used for
     existing vaults.
+
+37. **2026-12-26, the owner**: "ok keep pushing / get UI gaps closed,
+    then port the entire mac app to blood (hybrid) with shims". So after
+    the toolkit gaps (decision 35) the whole Mac app, all 221 rows of
+    `reports/handoff/mac/baseline-features.md`, is ported to Blood
+    screens, not only the first-vault path. "Hybrid with shims": native
+    code stays only as small shims where Blood cannot do it (decision 36's
+    Swift file for existing Secure Enclave keys, the extensions' principal
+    classes, what the shell session lists). Still an experiment under its
+    own name and ids; nothing ships; the Swift app stays as the reference.
