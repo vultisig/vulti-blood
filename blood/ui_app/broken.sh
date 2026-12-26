@@ -33,6 +33,7 @@ a frame that was changed is taken~app/core/link.blood~s/let plain = app.call.byt
 the code tells its text~app/screens/way_in.blood~s/app.look.code(mut v, s.flow.qr, s.t(\"Vulti code\"), 280.0, c)/app.look.code(mut v, s.flow.qr, s.flow.qr, 280.0, c)/~a code for another
 Get shows the password~app/screens/way_in.blood~s/f.password, true, c)/f.password, false, c)/~Get while locked
 what Get found stays~app/state.blood~s/if at == GET .*$//~Get while locked
+a cancelled job's answer lands~app/jobs.blood~s/if !wanted { drop_answer(move answer); continue }//~opened beside
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

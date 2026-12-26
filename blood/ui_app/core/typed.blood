@@ -32,7 +32,8 @@ pub fn Typed.wipe(mut t: Typed) {
 }
 
 /// A copy: the caller wipes it.
-pub fn Typed.text(t: Typed) -> str { std.text.from_utf8_slice(t.b) ?? "" }
+/// In a block of its own, however short: a short text would stay behind at each move.
+pub fn Typed.text(t: Typed) -> str { vault.text.own(std.text.from_utf8_slice(t.b) ?? "") }
 
 pub fn Typed.push(mut t: Typed, text: str) {
     if t.all { t.clear() }

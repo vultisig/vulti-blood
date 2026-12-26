@@ -39,12 +39,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     for todo in move std.mem.replace(mut s.todo, []) {
         let done: Result<(), app.call.Fault> = try one(mut s, move todo)
         if done is .Err(e) {
-            let why = s.said(e)
-            if s.flow.on() && s.flow.turn != .Linked { s.leave() }
-            // On the check the screen says why and stays; elsewhere the run ends.
-            if s.screen is .CheckKey { .. } { s.check_error = why; s.screen = .CheckKey { code: false } }
-            else if s.open.there() { s.error = why }
-            else { s.fail(why) }
+            s.trouble(e)
         }
     }
     s.poll()
@@ -57,6 +52,16 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     }
     s.keep_quick()
     s.tell()
+}
+
+/// What failed, where the person sees it.
+fn App.trouble(mut s: App, e: app.call.Fault) {
+    let why = s.said(e)
+    if s.flow.on() && s.flow.turn != .Linked { s.leave() }
+    // On the check the screen says why and stays; elsewhere the run ends.
+    if s.screen is .CheckKey { .. } { s.check_error = why; s.screen = .CheckKey { code: false } }
+    else if s.open.there() { s.error = why }
+    else { s.fail(why) }
 }
 
 /// Whether something may come without a key pressed: the loop looks often then.
@@ -95,21 +100,12 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
         .Create => create(mut s)?,
         .MakeCode => {
             let p = s.typed[PHRASE].text()
-            defer std.text.zeroize(mut p)
-            s.code = if s.step == .Setup { app.call.text(1024, |mut out| mac.emergency.vb_mac_seal_emergency_key(s.setup_key, p, s.open.stored.name, mut out))? } else { s.alone.seal_code(p)? }
-            s.typed[PHRASE].wipe()
-            s.typed[PHRASE_AGAIN].wipe()
-            s.screen = .EmergencyKey
+            let _ = if s.step == .Setup { s.start(.Run, .Seal { share: s.setup_key, spare: [], passphrase: p, name: s.open.stored.name.clone() }) }
+                else { s.start(.Run, .Seal { share: s.alone.code, spare: s.alone.sealed_spare.clone(), passphrase: p, name: s.alone.stored.name.clone() }) }
         }
         .Hide { picture } => { let _ = s.start(.Run, .Hide { key: s.alone.picture, gallery: picture }) }
         .Image { bytes } => image(mut s, bytes)?,
-        .CheckCode => {
-            let p = s.typed[PHRASE].text()
-            defer std.text.zeroize(mut p)
-            let key = app.keys.open_code(s.scanned, p)?
-            s.typed[PHRASE].wipe()
-            checked(mut s, key, false)?
-        }
+        .CheckCode => { let _ = s.start(.Run, .Unseal { text: s.scanned.clone(), passphrase: s.typed[PHRASE].text() }) }
         .Commit => commit(mut s)?,
         .SaveKey => {
             let code = s.screen == .EmergencyKey
@@ -239,10 +235,14 @@ fn image(mut s: App, bytes: [u8]) needs { app.device.Disk, app.device.Keys, app.
         return
     }
     let .Some(p) = app.device.Pictures.pixels(bytes) else { fail app.call.Fault { tag: app.call.OTHER, why: "no key in this picture" } }
-    let x = p
-    defer x.rgba.zeroize()
-    let key = app.keys.find(x)?
-    if checking { checked(mut s, key, true)?; return }
+    let _ = s.start(.Run, .Find { picture: p })
+    // On the check its screen stays (`is_running`); elsewhere the picture is what is waited for.
+    if !checking { s.screen = .Working { title: "" } }
+}
+
+/// A key was read, from a code or out of a picture.
+fn key_read(mut s: App, key: u64, picture: bool) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    if s.screen is .CheckKey { .. } { s.typed[PHRASE].wipe(); checked(mut s, key, picture)?; return }
     app.call.end(s.key)
     s.key = key
     s.screen = .EmergencyOpen { code: false }
@@ -278,31 +278,17 @@ fn checked(mut s: App, key: u64, picture: bool) needs { app.device.Disk, key_sha
     s.todo.push(.Commit)
 }
 
-fn open_vault(mut s: App) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
-    let key = std.mem.replace(mut s.key, 0)
-    if key == 0 {
-        let p = s.typed[PHRASE].text()
-        defer std.text.zeroize(mut p)
-        key = app.keys.open_code(s.scanned, p)?
-    }
-    defer app.call.end(key)
+fn open_vault(mut s: App) fails { app.call.Fault } {
     let name = s.typed[NAME].text()
     defer std.text.zeroize(mut name)
     let n = app.keys.normal(name) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "invalid vault name" } }
-    defer std.text.zeroize(mut n)
-    if !app.device.Keys.person(s.words.with("Open {0}?", [n.clone()])) { s.stop(); s.rest(); return }
-    let f = app.stored.find(n)?
-    let .Some(v) = move f.vault else {
-        app.call.end(f.slot)
-        app.call.end(f.decoy_slot)
-        s.stop()
-        s.screen = .RestoreOffer
-        return
-    }
-    let st = v
-    let (u, share) = try { app.keys.unlock_with(st, key)? } catch { e => { st.end(); fail e } }
+    let reason = s.words.with("Open {0}?", [n.clone()])
+    let _ = s.start(.Run, .Open { key: std.mem.replace(mut s.key, 0), text: s.scanned.clone(), passphrase: s.typed[PHRASE].text(), name: n, reason, now: s.now })
+}
+
+fn opened(mut s: App, move o: app.session.Open, share: u64) {
     s.stop()
-    s.open = try { app.keys.enter(move st, u, s.now)? } catch { e => { app.call.end(share); fail e } }
+    s.open = move o
     app.call.end(s.key_share)
     s.key_share = share
     s.by_key = true

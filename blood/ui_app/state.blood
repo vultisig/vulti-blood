@@ -509,6 +509,8 @@ fn App.anew(mut s: App) {
 
 /// Whether the screen's button may be pressed.
 pub fn App.ready(s: App) -> bool {
+    // Its work is under way.
+    if s.is_running("seal") || s.is_running("key") { return false }
     match s.screen {
         .VaultName { create } => s.name_ok(NAME) && (!create || s.names_same())
         .EmergencyForm => s.phrase_problem().is_none() && s.typed[PHRASE].same(s.typed[PHRASE_AGAIN])

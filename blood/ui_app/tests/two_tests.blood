@@ -24,7 +24,7 @@ fn do(mut s: app.App, move m: app.Msg) {
 }
 
 /// The two devices, and what is between them.
-struct Two { a: app.App, b: app.App, da: std.sync.Shared<std.sync.Mutex<app.device.Files>>, db: std.sync.Shared<std.sync.Mutex<app.device.Files>>, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, ka: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, kb: std.sync.Shared<std.sync.Mutex<app.device.Soft>> }
+struct Two { code: str, a: app.App, b: app.App, da: std.sync.Shared<std.sync.Mutex<app.device.Files>>, db: std.sync.Shared<std.sync.Mutex<app.device.Files>>, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, ka: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, kb: std.sync.Shared<std.sync.Mutex<app.device.Soft>> }
 
 fn Two.both(mut t: Two, times: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     for _ in 0..times {
@@ -35,12 +35,13 @@ fn Two.both(mut t: Two, times: u64) needs { key_shares.Vc, std.sys.Random, std.t
 
 /// Device A has a vault on one device with a login; B has nothing.
 fn two() -> Two needs { key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
-    let t = Two { a: app.App.new(app.words.Words.english()), b: app.App.new(app.words.Words.english()), da: files(), db: files(), wire: files(), ka: key_of(1)?, kb: key_of(2)? }
+    let t = Two { code: "", a: app.App.new(app.words.Words.english()), b: app.App.new(app.words.Words.english()), da: files(), db: files(), wire: files(), ka: key_of(1)?, kb: key_of(2)? }
     errdefer Two.end(move t)
     provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } {
         t.a.now = T0
         let f = app.stored.find(NAME)?
         t.a.alone = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+        t.code = t.a.alone.seal_code(PHRASE)?
         app.commit(mut t.a)?
         t.a.open.save_all([app.core_tests.login("amber.example", "ada", "Test-1!amber lamp", "", T0 + 1)?], T0 + 2)?
         t.a.fill()
@@ -209,6 +210,32 @@ test "a run that is left, broken or answered by a stranger leaves the vault as i
         c.close()
         std.sync.Shared.release_mutex<app.device.Files>(move dc)
         std.sync.Shared.release_mutex<app.device.Soft>(move kc)
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.why}"); assert false } } }
+}
+
+test "opened beside the window: the vault lands; one that was cancelled meanwhile is let go, and a wrong passphrase says so" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = two()?
+        do(mut t.a, .Lock)
+        turn(mut t.a, t.da, t.ka, t.wire, "Mac A")
+        assert !t.a.open.there()
+        // Cancel while it opens: the answer comes, and nobody waits for it.
+        t.a.screen = .Working { title: "" }
+        let _ = t.a.start(.Run, .Open { key: 0, text: t.code.clone(), passphrase: PHRASE.clone(), name: NAME.clone(), reason: "", now: T0 + 60 })
+        do(mut t.a, .Done)
+        turn(mut t.a, t.da, t.ka, t.wire, "Mac A")
+        assert t.a.screen == .Locked && !t.a.open.there() && t.a.key_share == 0 && t.a.running.is_empty()
+        t.a.screen = .Working { title: "" }
+        let _ = t.a.start(.Run, .Open { key: 0, text: t.code.clone(), passphrase: "another phrase here", name: NAME.clone(), reason: "", now: T0 + 60 })
+        turn(mut t.a, t.da, t.ka, t.wire, "Mac A")
+        assert t.a.screen == (app.Screen.Failed { why: "Wrong passphrase" }) && !t.a.open.there()
+        do(mut t.a, .Done)
+        t.a.screen = .Working { title: "" }
+        let _ = t.a.start(.Run, .Open { key: 0, text: t.code.clone(), passphrase: PHRASE.clone(), name: NAME.clone(), reason: "", now: T0 + 60 })
+        assert t.a.is_running("open") && t.a.waits()
+        turn(mut t.a, t.da, t.ka, t.wire, "Mac A")
+        assert t.a.screen == .Unlocked && t.a.open.contents.entries.len() == 1 && t.a.key_share != 0 && t.a.by_key
         t.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.why}"); assert false } } }
 }
