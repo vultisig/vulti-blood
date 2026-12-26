@@ -331,3 +331,11 @@ strength of this message.
     and start the app's screens in Blood (`reports/handoff/ui/BRIEF.md`).
     The Swift app over the Blood libraries stays as the working build
     until the Blood screens can replace it.
+
+36. **2026-12-26, the owner**, asked whether the all-Blood Mac app keeps
+    a few lines of Swift so that today's Secure Enclave keys (stored in
+    CryptoKit's own form) keep working, or makes new keys and asks for
+    enrolment again: "yes that's fine (keeping a bit of swift around)".
+    So the existing keys are opened by a small Swift file, unchanged key
+    handling; Blood calls it. Security's own keys are not used for
+    existing vaults.
