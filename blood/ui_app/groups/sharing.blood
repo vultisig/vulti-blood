@@ -2,42 +2,453 @@
 // This file is that session's own. The shared files already call each function
 // here (`Sharing` in state.blood, work.blood, jobs.blood and screens/entry.blood), so a
 // state, a message, a page, a sheet, a screen or a job of the group is added here alone.
-// `Nothing` is a place holder: it may go once there is another case.
+//
+// A job of this group uses no object of the open vault: one that is in use by a
+// thread is refused to the others, and a save at that moment would fail. It gets
+// bytes, or objects that are its own until its answer has landed.
 namespace app.sharing
 
-/// What the group keeps, for as long as the app runs. `close` wipes what is the vault's.
-pub struct State { version: u64 = 0 }
+/// A vault on one device being brought back here (`RestoreRead`): what is known before it opens. SECRET.
+pub struct Restoring {
+    name: str = ""
+    /// The key the name was typed for (the core's `EmergencyKey`), 0 while the job has it; and whether it was the picture.
+    first: u64 = 0
+    first_picture: bool = false
+    /// The backup, once it was chosen and its head read.
+    file: Vec<u8> = []
+}
 
-@derive(Eq) pub enum Page { Nothing }
-@derive(Eq) pub enum Sheet { Nothing }
+pub fn Restoring.end(mut r: Restoring) {
+    std.text.zeroize(mut r.name)
+    app.call.end(r.first)
+    r = Restoring {}
+}
+
+/// What the group keeps, for as long as the app runs. `close` wipes what is the vault's.
+pub struct State {
+    /// Something of these pages is under way: their buttons wait.
+    busy: bool = false
+    // Backup and export.
+    with_files: bool = true
+    file_count: u64 = 0
+    file_bytes: u64 = 0
+    /// The one line under the page's buttons.
+    said: str = ""
+    /// The CSV that was saved: its name and place.
+    csv: Option<(str, str)> = .None
+    not_now: bool = false
+    auto_failed: bool = false
+    /// Automatic backup: when it writes, after a change; and whether it is writing.
+    auto_at: Option<u64> = .None
+    auto_on: bool = false
+    // Import.
+    plan: Option<app.bring.Plan> = .None
+    imported: Option<u64> = .None
+    file_gone: bool = false
+    // Restore on a new device.
+    restoring: Option<Restoring> = .None
+    /// The backup whose files come once the restored vault is saved.
+    after: Vec<u8> = []
+    // Devices.
+    /// What this device calls itself, and whether its keys are in the Secure Enclave.
+    own_name: str = ""
+    enclave: bool = false
+    /// Until when "Still have it?" stays away, by device.
+    lost_kept: Vec<(u8, u64)> = []
+}
+
+@derive(Eq) pub enum Page {
+    /// Settings, Backup and export.
+    Backup
+    Rename
+}
+@derive(Eq) pub enum Sheet {
+    /// "Export every password in plain text?"
+    AskCsv
+    /// "CSV saved": to the Trash, or kept.
+    CsvSaved
+    /// Import passwords: what will be added.
+    Import
+}
 /// A screen in place of the home or the list. `kind` is the name the Swift app gives it.
 @derive(Eq) pub enum Screen { Nothing }
-pub enum Msg { Nothing }
+
+pub enum Msg {
+    Page { page: Page }
+    // Backup and export.
+    WithFiles
+    Backup
+    Restore
+    AskCsv
+    Csv
+    TrashCsv
+    KeepCsv
+    AutoFolder
+    AutoStop
+    NotNow
+    // Import.
+    PickImport
+    Import
+    TrashImport
+    // No vault here: its backup is chosen, or left.
+    RestoreFile
+    RestoreCancel
+    // Devices.
+    StillHave { id: u8 }
+    Replace { id: u8 }
+    Rename
+}
+
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { Nothing }
+pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename }
+
 /// Work beside the window. It has all it needs in itself, and never the app's state.
-pub enum Job { Nothing }
-pub enum Answer { Nothing }
+pub enum Job {
+    /// The files of a backup are read. `auto`: automatic backup's.
+    Read { ids: Vec<str>, auto: bool }
+    Count { entries: Vec<(str, u64)> }
+    /// SECRET.
+    Csv { entries: std.bytes.Bytes }
+    /// SECRET. The file, and the vault's own logins to tell the new ones by.
+    Plan { name: str, path: str, data: Vec<u8>, there: std.bytes.Bytes, now: u64 }
+    /// The files of a restored backup.
+    Files { file: Vec<u8>, rest: app.backup.Rest, said: str }
+    /// SECRET. A vault brought back and given new keys: `first` and `other` are the job's until its answer.
+    Renew { restoring: Restoring, other: u64, now: u64 }
+}
+
+pub enum Answer {
+    Read { read: app.backup.Read, auto: bool }
+    Counted { n: u64, size: u64 }
+    Csv { data: Vec<u8> }
+    Planned { plan: app.bring.Plan }
+    Files { n: u64, cut: bool, said: str }
+    Renewed { alone: app.keys.Alone, file: Vec<u8> }
+    /// Refused: the restore as it was, to try again.
+    NotRenewed { restoring: Restoring, fault: app.call.Fault }
+    Failed { fault: app.call.Fault }
+}
 
 pub fn Screen.kind(s: Screen) -> str { match s { .Nothing => "nothing" } }
 
-/// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.
-pub fn on(mut _s: app.App, move m: Msg, mut _c: ui.Cmds<app.Msg>) { match move m { .Nothing => () } }
+/// Something of these pages begins: one thing at a time.
+fn begin(mut s: app.App, move d: Do) {
+    if s.sharing.busy || !s.open.there() { return }
+    s.sharing.busy = true
+    s.todo.push(.Sharing { work: d })
+}
 
-pub fn work(mut _s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { match move d { .Nothing => () } }
+/// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.
+pub fn on(mut s: app.App, move m: Msg, mut _c: ui.Cmds<app.Msg>) {
+    if !s.open.there() {
+        match move m {
+            .RestoreFile => if s.screen == .RestoreOffer && s.sharing.restoring.is_some() && !s.sharing.busy { s.sharing.busy = true; s.todo.push(.Sharing { work: .RestoreFile }) },
+            .RestoreCancel => if s.sharing.restoring.is_some() { s.stop(); s.rest() },
+            _ => (),
+        }
+        return
+    }
+    match move m {
+        .Page { page } => {
+            // From Settings: that page stays under this one.
+            s.path.push(.Sharing { page: page.clone() })
+            if page == .Backup { s.sharing.said = ""; begin(mut s, .Count) }
+            if page == .Rename { s.error = ""; for at in [app.NAME, app.AGAIN] { s.typed[at].wipe() } }
+        }
+        .WithFiles => s.sharing.with_files = !s.sharing.with_files,
+        .Backup => { s.sharing.said = ""; begin(mut s, .Backup) }
+        .Restore => begin(mut s, .Restore),
+        .AskCsv => if !s.sharing.busy { s.sheet = .Sharing { sheet: .AskCsv } },
+        .Csv => if s.sheet == (app.Sheet.Sharing { sheet: .AskCsv }) { s.sheet = .None; s.sharing.said = ""; begin(mut s, .Csv) },
+        .TrashCsv => if s.sharing.csv.is_some() { begin(mut s, .TrashCsv) },
+        .KeepCsv => { keep_csv(mut s); if s.sheet == (app.Sheet.Sharing { sheet: .CsvSaved }) { s.sheet = .None } }
+        .AutoFolder => begin(mut s, .AutoFolder),
+        .AutoStop => begin(mut s, .AutoStop),
+        .NotNow => { s.sharing.not_now = true; s.lay_out() }
+        .PickImport => { s.menu = 0; begin(mut s, .PickImport) }
+        .Import => if s.sharing.plan is .Some(p) { if p.count > 0 && s.sharing.imported.is_none() { begin(mut s, .Import) } },
+        .TrashImport => if s.sharing.plan.is_some() && s.sharing.imported.is_some() && !s.sharing.file_gone { begin(mut s, .TrashImport) },
+        .RestoreFile | .RestoreCancel => (),
+        .StillHave { id } => begin(mut s, .StillHave { id }),
+        // The run of three devices is not here yet: Add device takes a lost one's place there.
+        .Replace { .. } => (),
+        .Rename => if s.path.contains(.Sharing { page: .Rename }) && s.name_ok(app.NAME) && s.names_same() { begin(mut s, .Rename) },
+    }
+}
+
+fn keep_csv(mut s: app.App) {
+    if std.mem.replace(mut s.sharing.csv, .None) is .Some(f) { s.sharing.said = s.words.with("Delete {0} when you are done with it.", [f.0]) }
+}
+
+/// Escape, Cancel or Done on a sheet of the group. False: the sheet stays.
+pub fn cancelled(mut s: app.App, t: Sheet) -> bool {
+    match t {
+        // While it is saving the sheet stays (`interactiveDismissDisabled`).
+        .Import => { if s.sharing.busy { return false }; drop_plan(mut s) }
+        .CsvSaved => { if s.sharing.busy { return false }; keep_csv(mut s) }
+        .AskCsv => (),
+    }
+    true
+}
+
+fn drop_plan(mut s: app.App) {
+    if move std.mem.replace(mut s.sharing.plan, .None) is .Some(p) { let x = p; x.end() }
+    s.sharing.imported = .None
+    s.sharing.file_gone = false
+}
+
+pub fn unwritten() -> app.call.Fault { app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
+
+pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    // Ends here, unless a job is started that ends it when its answer lands.
+    s.sharing.busy = false
+    if d is .RestoreFile { s.restore_file(); return }
+    if !s.open.there() { return }
+    s.error = ""
+    let done: Result<bool, app.call.Fault> = try one(mut s, move d)
+    match done { .Ok(more) => s.sharing.busy = more, .Err(e) => s.error = s.backup_said(e) }
+}
+
+/// Whether a job goes on with it.
+fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.Keys, app.device.Board, app.device.Panels, key_shares.Vc } fails { app.call.Fault } {
+    match move d {
+        .Count => {
+            let _ = s.start(.Vault, .Sharing { job: .Count { entries: app.backup.blobs(s.open.contents.entries) } })
+            return true
+        }
+        .Backup => {
+            let ids = if s.sharing.with_files { app.backup.ids(s.open.contents.entries) } else { [] }
+            let _ = s.start(.Vault, .Sharing { job: .Read { ids, auto: false } })
+            return true
+        }
+        .Restore => match move app.device.Panels.choose("backup", BACKUP_MOST) {
+            .Cancelled => (),
+            .TooLarge => fail app.call.Fault { tag: app.call.OTHER, why: app.backup.NOT_BACKUP },
+            .Unread => fail unwritten(),
+            .File { file } => { let f = file; return s.restore_from(move f.bytes)? }
+        },
+        .Csv => {
+            let _ = s.start(.Vault, .Sharing { job: .Csv { entries: app.backup.framed(s.open.contents.entries) } })
+            return true
+        }
+        .TrashCsv => {
+            let .Some(f) = std.mem.replace(mut s.sharing.csv, .None) else { return false }
+            if s.sheet == (app.Sheet.Sharing { sheet: .CsvSaved }) { s.sheet = .None }
+            if app.device.Panels.trash(f.1) { s.sharing.said = "${s.t("The CSV is gone.")} ${s.t("Empty the Trash too.")}" }
+            else { s.sharing.said = s.words.with("Delete {0} when you are done with it.", [f.0]); fail unwritten() }
+        }
+        .AutoFolder => {
+            if !s.alone_here() { return false }
+            let .Some(folder) = app.device.Panels.folder() else { return false }
+            let k = app.backup.kept(s.open.stored)
+            k.auto = .Some(app.backup.Auto { folder, file: app.backup.auto_name()? })
+            app.backup.keep(mut s.open.stored, k)
+            s.open.stored.save()?
+            s.sharing.auto_failed = false
+            s.sharing.auto_at = .Some(s.now)
+        }
+        .AutoStop => {
+            let k = app.backup.kept(s.open.stored)
+            k.auto = .None
+            app.backup.keep(mut s.open.stored, k)
+            s.open.stored.save()?
+            s.sharing.auto_failed = false
+            s.sharing.auto_at = .None
+            s.lay_out()
+        }
+        .PickImport => match move app.device.Panels.choose("csv", app.bring.MOST) {
+            .Cancelled => (),
+            .TooLarge => fail app.bring.too_large(),
+            .Unread => fail unwritten(),
+            .File { file } => {
+                let f = file
+                let _ = s.start(.Vault, .Sharing { job: .Plan { name: f.name.clone(), path: f.path.clone(), data: move f.bytes, there: app.backup.framed(s.open.contents.entries), now: s.now } })
+                return true
+            }
+        },
+        .Import => {
+            let .Some(p) = std.mem.replace(mut s.sharing.plan, .None) else { return false }
+            let plan = p
+            let r: Result<u64, app.call.Fault> = try plan.save(mut s.open, s.now)
+            match move r {
+                .Ok(n) => { plan.end(); s.sharing.plan = .Some(move plan); s.sharing.imported = .Some(n); s.fill() }
+                // The sheet stays as it was, to try again.
+                .Err(e) => { s.sharing.plan = .Some(move plan); fail e }
+            }
+        }
+        .TrashImport => if s.sharing.plan is .Some(p) { let gone = app.device.Panels.trash(p.path); s.sharing.file_gone = gone; if !gone { fail unwritten() } },
+        .RestoreFile => (),
+        .StillHave { id } => {
+            // Only a device of this vault, whatever the message says.
+            let there = false
+            for r in s.open.stored.roster { if r.0 == id { there = true } }
+            if !there { return false }
+            app.devices.keep(id, s.now + app.devices.KEEP_FOR)?
+            s.sharing.lost_kept = app.devices.kept()
+            s.lay_out()
+        }
+        .Rename => {
+            if s.open.stored.one_device() { s.rename_alone()?; return false }
+            fail app.call.Fault { tag: app.call.OTHER, why: "Renaming a vault on several devices is not built yet" }
+        }
+    }
+    false
+}
+
+/// A backup is read whole: the vault's log and its files of 16 MB each. Larger than this is none of ours.
+pub const BACKUP_MOST: u64 = 1 << 32
 
 /// On a thread of its own.
-pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { match move j { .Nothing => .Nothing } }
+pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    // A fault is this group's to tell: the others' are the shared line over the list.
+    let r: Result<Answer, app.call.Fault> = try run_(move j)
+    match move r { .Ok(a) => a, .Err(e) => .Failed { fault: e } }
+}
+
+fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    match move j {
+        .Read { ids, auto } => .Read { read: app.backup.read(ids), auto }
+        .Count { entries } => { let (n, size) = app.backup.held(entries); .Counted { n, size } }
+        .Csv { entries } => {
+            let b = move entries
+            defer b.zeroize()
+            .Csv { data: app.backup.csv(b)? }
+        }
+        .Plan { name, path, data, there, now } => {
+            let (d, t) = (move data, move there)
+            defer d.zeroize()
+            defer t.zeroize()
+            .Planned { plan: app.bring.plan(name, path, d, t, now)? }
+        }
+        .Files { file, rest, said } => { let (n, cut) = app.backup.files_in(file, rest)?; .Files { n, cut, said } }
+        .Renew { restoring, other, now } => {
+            let r = move restoring
+            defer app.call.end(other)
+            let made: Result<app.keys.Alone, app.call.Fault> = try app.renew.restore(r.file, r.first, other, r.name, now)
+            match move made {
+                .Ok(alone) => { let file = std.mem.replace(mut r.file, []); r.end(); .Renewed { alone: move alone, file } }
+                .Err(fault) => .NotRenewed { restoring: move r, fault }
+            }
+        }
+    }
+}
+
 /// The answer of a job that is still wanted.
-pub fn land(mut _s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { match move a { .Nothing => () } }
+pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let auto = a is .Read { auto: true, .. }
+    if !auto { s.sharing.busy = false }
+    let done: Result<(), app.call.Fault> = try landed(mut s, move a)
+    if done is .Err(e) { s.error = s.backup_said(e) }
+}
+
+fn landed(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Panels, key_shares.Vc } fails { app.call.Fault } {
+    match move a {
+        .Counted { n, size } => { s.sharing.file_count = n; s.sharing.file_bytes = size }
+        .Read { read, auto } => if auto { s.write_auto(move read) } else { s.save_backup(move read)? },
+        .Csv { data } => {
+            let b = move data
+            defer b.zeroize()
+            match app.device.Panels.save_as(app.backup.csv_name(s.now), b) {
+                .File { name, path } => { s.sharing.csv = .Some((name, path)); s.sheet = .Sharing { sheet: .CsvSaved } }
+                .Failed => fail unwritten(),
+                .Cancelled => (),
+            }
+        }
+        .Planned { plan } => {
+            drop_plan(mut s)
+            s.sharing.plan = .Some(move plan)
+            s.sheet = .Sharing { sheet: .Import }
+        }
+        .Files { n, cut, said } => {
+            s.sharing.said = if n > 0 { said.replace(FILES, " ${s.words.count(n, "{0} files restored.", [])}") } else { said.replace(FILES, "") }
+            let (_, size) = (n, 0u64)
+            let _ = size
+            begin(mut s, .Count)
+            if cut { fail app.call.Fault { tag: app.call.OTHER, why: app.backup.CUT_SHORT } }
+        }
+        .Renewed { alone, file } => s.renewed(move alone, move file),
+        .NotRenewed { restoring, fault } => {
+            s.sharing.restoring = .Some(move restoring)
+            s.check_error = s.restore_said(fault)
+            s.screen = .CheckKey { code: false }
+        }
+        .Failed { fault } => fail fault,
+    }
+}
+
+/// Where the line on a restored backup's files goes, between the two others.
+pub const FILES: str = "\u{1}"
+
 /// The answer of one nobody waits for any more: secrets wiped, the core's objects ended.
-pub fn drop_answer(move a: Answer) { match move a { .Nothing => () } }
+pub fn drop_answer(move a: Answer) {
+    match move a {
+        .Csv { data } => { let b = move data; b.zeroize() }
+        .Planned { plan } => { let p = move plan; p.end() }
+        .Renewed { alone, .. } => { let x = move alone; x.end() }
+        .NotRenewed { restoring, .. } => { let r = move restoring; r.end() }
+        .Read { .. } | .Counted { .. } | .Files { .. } | .Failed { .. } => (),
+    }
+}
 
-/// The vault was opened, or its entries changed.
-pub fn filled(mut _s: app.App) { }
+/// The vault was opened, or its entries changed: automatic backup waits a moment, so that a run of changes is one write.
+pub fn filled(mut s: app.App) {
+    if !s.alone_here() || s.sharing.auto_on { return }
+    let k = app.backup.kept(s.open.stored)
+    if k.auto.is_some() && (s.sharing.auto_failed || app.backup.changed(k, s.open.contents.entries)) { s.sharing.auto_at = .Some(s.now + AUTO_AFTER) }
+}
+/// `autoBackupIfChanged`
+pub const AUTO_AFTER: u64 = 3
+
 /// Lock, Delete vault, the end of the app.
-pub fn close(mut s: app.App) { s.sharing = State {} }
+pub fn close(mut s: app.App) {
+    drop_plan(mut s)
+    if move std.mem.replace(mut s.sharing.restoring, .None) is .Some(r) { let x = r; x.end() }
+    s.sharing = State {}
+}
 
-pub fn draw_page(_s: app.App, mut _v: ui.View<app.Msg>, _p: Page, _c: app.look.Ink) { }
-pub fn draw_sheet(_s: app.App, mut _v: ui.View<app.Msg>, _t: Sheet, _c: app.look.Ink) { }
+/// Back to the home screen (`App.stop`): a restore that is left goes. One whose vault
+/// was just saved still has its files to bring.
+pub fn stopped(mut s: app.App) {
+    if move std.mem.replace(mut s.sharing.restoring, .None) is .Some(r) { let x = r; x.end() }
+    if !s.open.there() { s.sharing.after = []; s.sharing.busy = false }
+}
+
+/// What the group does by itself, after each round of work.
+pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.device.Panels, key_shares.Vc } {
+    if !s.open.there() { return }
+    if s.sharing.own_name.is_empty() {
+        // Once for each unlock.
+        s.sharing.own_name = app.link.Link.name()
+        s.sharing.enclave = app.device.Keys.enclave()
+        s.sharing.lost_kept = app.devices.kept()
+        s.lay_out()
+        s.version += 1
+    }
+    s.after_restore()
+    if s.sharing.auto_at is .Some(at) {
+        if s.now >= at && !s.sharing.auto_on {
+            s.sharing.auto_at = .None
+            s.sharing.auto_on = true
+            let _ = s.start(.Vault, .Sharing { job: .Read { ids: app.backup.ids(s.open.contents.entries), auto: true } })
+        }
+    }
+}
+
+/// Whether the loop has to come back by itself.
+pub fn waits(s: app.App) -> bool { s.sharing.auto_at.is_some() }
+
+pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Backup => app.draw_backup(s, mut v, c), .Rename => app.draw_rename(s, mut v, c) } }
+pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) {
+    match t { .AskCsv => app.draw_ask_csv(s, mut v, c), .CsvSaved => app.draw_csv_saved(s, mut v, c), .Import => if s.sharing.plan is .Some(p) { app.draw_import(s, mut v, p, c) } }
+}
 pub fn draw_screen(_s: app.App, mut _v: ui.View<app.Msg>, _t: Screen, _c: app.look.Ink) { }
+
+/// The group's rows in Settings.
+pub fn settings(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    app.settings_devices(s, mut v, c)
+    app.settings_backup(s, mut v, c)
+}
+
+/// The lines over the list, and how high they are.
+pub fn draw_over_list(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { app.draw_banners(s, mut v, c) }
+pub fn over_list(s: app.App) -> f32 { s.banners_height() }

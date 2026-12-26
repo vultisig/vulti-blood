@@ -1,0 +1,100 @@
+// Settings' rows about the vault's devices (VaultViews.swift 1866-1937), "Still have
+// it?" (LostDeviceViews.swift), and Rename vault (VaultViews.swift `RenameVaultView`).
+namespace app
+
+/// The open vault's devices, by id.
+pub fn App.device_rows(s: App) -> Vec<app.devices.Row> { app.devices.rows(s.open.stored, s.open.contents, s.sharing.own_name, s.words) }
+
+/// Those not seen for a month, less those the person said they still have. The decoy
+/// shows them too: no screen may tell the two apart.
+pub fn App.lost_devices(s: App) -> Vec<app.devices.Row> {
+    if !s.open.there() || s.open.stored.one_device() { return [] }
+    app.devices.lost(s.device_rows(), s.sharing.lost_kept, s.open.stored.device, s.now)
+}
+
+fn App.lost_line(s: App, d: app.devices.Row) -> str { s.words.with("{0} hasn't synced in a month. Still have it?", [d.name.clone()]) }
+
+/// `LostDeviceCard`
+fn lost_card(s: App, mut v: ui.View<Msg>, d: app.devices.Row, c: app.look.Ink) {
+    v.col("lost${d.id}", ui.Box { gap: 10.0, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
+        v.row("why", ui.Box { gap: 8.0 }) { mut v =>
+            app.look.symbol(mut v, "s", "exclamationmark.arrow.triangle.2.circlepath", 13.0, c.review)
+            app.look.wrap(mut v, "t", s.lost_line(d), app.look.BODY, c.review)
+        }
+        v.row("do", ui.Box { gap: 16.0 }) { mut v =>
+            say_button(s, mut v, "replace", "Replace device", .Link, true, c, .Sharing { msg: .Replace { id: d.id } })
+            say_button(s, mut v, "have", "I still have it", .Link, !s.sharing.busy, c, .Sharing { msg: .StillHave { id: d.id } })
+        }
+    }
+}
+
+pub fn settings_devices(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let lost = s.lost_devices()
+    app.look.section(mut v, "devices", s.t("This vault"), c) { mut v =>
+        v.row("name", ui.Box { h: .Fixed { pt: 38.0 }, gap: 10.0, align: .Center }) { mut v =>
+            app.look.say(mut v, "label", s.t("Name"), app.look.BODY, ui.FACE_REGULAR, c.text)
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            app.look.say(mut v, "value", app.look.fit(mut v, s.open.stored.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), std.num.min(s.w - 40.0, 640.0) - 150.0), app.look.BODY, ui.FACE_REGULAR, c.soft)
+            say_button(s, mut v, "edit", "Edit", .Link, true, c, .Sharing { msg: .Page { page: .Rename } })
+        }
+        for d in s.device_rows() {
+            let when = if d.this { s.t("This device") } else if d.synced_at is .Some(at) { s.words.with("Synced {0}", [app.devices.ago(s.words, at, s.now)]) } else { s.t("Not synced yet") }
+            v.row("d${d.id}", ui.Box { min_h: 38.0, gap: 10.0, align: .Center }) { mut v =>
+                app.look.say(mut v, "label", app.look.fit(mut v, d.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), std.num.min(s.w - 40.0, 640.0) - 190.0), app.look.BODY, ui.FACE_REGULAR, c.text)
+                v.decorative()
+                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+                app.look.say(mut v, "value", when, app.look.BODY, ui.FACE_REGULAR, c.soft)
+                v.decorative()
+            }
+            v.describe(0, "${d.name}, $when")
+            for l in lost { if l.id == d.id { lost_card(s, mut v, l, c) } }
+        }
+        plain_row(mut v, "keys", s.t("Key storage"), s.t(if s.sharing.enclave { "Secure Enclave" } else { "Software" }), c)
+    }
+    app.look.section(mut v, "add", "", c) { mut v => row_button(s, mut v, "device", "Add device", .Link, s.can_add_device(), c, .AddDevice) }
+    footer(mut v, "adds", s.t(if s.open.stored.one_device() { "Adds a second device. Needs only the new one. Your code and key stop working." }
+        else if s.open.stored.roster.len() == 2 { "Adds a third device. Needs your other device and the new one. Your emergency key stops working." }
+        else { "Replaces a lost device. Needs your other device and the new one. The lost device can no longer unlock the vault." }), c)
+}
+
+/// What `App.add_device` can do as it is now.
+fn App.can_add_device(s: App) -> bool { s.open.there() && s.key_share != 0 && !s.flow.on() }
+
+// ----------------------------------------------------------------- rename
+
+pub fn draw_rename(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let ready = s.name_ok(NAME) && s.names_same()
+    page(mut v, 28.0) { mut v =>
+        app.look.badge(mut v, "pencil", c)
+        app.look.guide(mut v, s.t("Rename vault"), if s.open.stored.one_device() { "" } else { s.t(if s.open.stored.roster.len() == 2 { "Needs your other device" } else { "Needs both other devices" }) }, c)
+        v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v =>
+            secret(s, mut v, NAME, s.t("New name"), "key", 60.0, false, true, c)
+            secret(s, mut v, AGAIN, s.t("New name again"), "key", 60.0, false, true, c)
+            if !s.typed[AGAIN].is_empty() && !s.names_same() { app.look.hint(mut v, "slip", s.t("The two names are not the same"), c) }
+            app.look.warning(mut v, "warn", s.t("Do not forget the new name. It is the only way in and cannot be recovered."), c)
+        }
+        if !s.error.is_empty() { app.look.hint(mut v, "why", s.error, c) }
+        v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            say_button(s, mut v, "go", "Rename", .Primary, ready && !s.sharing.busy, c, .Sharing { msg: .Rename })
+            say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Up)
+        }
+    }
+}
+
+/// A vault on this device alone takes its new name here, with no other device: the
+/// approval, the new slot, and it locks (`renameVault`).
+fn App.rename_alone(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, key_shares.Vc } fails { app.call.Fault } {
+    let typed = s.typed[NAME].text()
+    defer std.text.zeroize(mut typed)
+    let name = app.keys.normal(typed) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "invalid vault name" } }
+    defer std.text.zeroize(mut name)
+    if !app.device.Keys.person(s.t("Rename vault")) { return }
+    let slot = app.devices.free_slot(s.open.stored, name)?
+    defer app.call.end(slot)
+    // What was opened here goes with the vault, as at Lock.
+    s.open.stored.save()?
+    app.devices.move_to(s.open.stored, slot)?
+    s.close()
+    app.device.Board.clear()
+    s.screen = .Finished { title: s.t("Renamed"), hint: s.words.with("Unlock with {0} from now on", [name.clone()]) }
+}

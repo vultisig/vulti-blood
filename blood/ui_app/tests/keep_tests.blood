@@ -50,7 +50,7 @@ test "a backup: made, opened into the same vault, brings back what was lost and 
         let o = open("blood test one")?
         let here = with_file(mut o, "a file's words", true)?
         let _ = with_file(mut o, "not on this device", false)?
-        assert app.backup.files(o.contents.entries) == (1u64, 14u64)
+        assert app.backup.held(app.backup.blobs(o.contents.entries)) == (1u64, 14u64)
         // The slot as it is now: a device that lost all that follows.
         let made = app.backup.make(o, true, T0 + 10)?
         assert made.files == 1 && made.missing == 1
@@ -163,9 +163,9 @@ test "the CSV: written, read back into another vault, and nothing twice" {
         let text = provide { app.device.Memory(files) } {
             let o = open("blood test one")?
             let _ = with_file(mut o, "not in a CSV", true)?
-            let c = app.backup.csv(o.contents.entries)?
+            let c = app.backup.csv(app.backup.framed(o.contents.entries))?
             // Its own vault has all of it already.
-            let p = app.bring.plan("x.csv", "files/x.csv", c, o.contents.entries, T0 + 9)?
+            let p = app.bring.plan("x.csv", "files/x.csv", c, app.backup.framed(o.contents.entries), T0 + 9)?
             assert p.count == 0 && p.duplicates == 2
             p.end()
             o.end()
@@ -180,7 +180,7 @@ test "the CSV: written, read back into another vault, and nothing twice" {
             // The second row twice, and one that is empty.
             let csv = std.text.from_utf8_slice(text) ?? ""
             let more = "$csv,https://copper.example,bob,other pass 99,,\r\n,,,,,\r\n"
-            let p = app.bring.plan("Passwords.csv", "files/Passwords.csv", std.bytes.of_str(more), o.contents.entries, T0 + 9)?
+            let p = app.bring.plan("Passwords.csv", "files/Passwords.csv", std.bytes.of_str(more), app.backup.framed(o.contents.entries), T0 + 9)?
             assert p.count == 2 && p.repeated == 1 && p.unusable == 1 && p.duplicates == 0 && !p.no_passwords
             assert p.listed == [("amber.example", "ada@mail.example"), ("copper.example", "bob")]
             // One of them reaches the vault while the sheet is open: it is not saved again.
@@ -191,9 +191,9 @@ test "the CSV: written, read back into another vault, and nothing twice" {
             assert o.contents.entries.len() == 2
             let e = o.contents.entries[host_at(o, "amber.example")].clone()
             assert e.password == SECRET && e.notes == "two\nlines" && e.updated_at >= T0 + 11
-            assert try { let _ = app.bring.plan("a", "a", [0xFF, 0xFE, 0x00], [], T0)?; "" } catch { e => why(e) } == "That file is not a text CSV."
-            assert try { let _ = app.bring.plan("a", "a", std.bytes.of_str("one,two\r\n1,2\r\n"), [], T0)?; "" } catch { e => why(e) } == "That CSV has no URL, Username or Password column."
-            assert try { let _ = app.bring.plan("a", "a", std.bytes.of_str("URL,Username,Password\r\n"), [], T0)?; "" } catch { e => why(e) } == "That CSV has no logins in it."
+            assert try { let _ = app.bring.plan("a", "a", [0xFF, 0xFE, 0x00], app.backup.framed([]), T0)?; "" } catch { e => why(e) } == "That file is not a text CSV."
+            assert try { let _ = app.bring.plan("a", "a", std.bytes.of_str("one,two\r\n1,2\r\n"), app.backup.framed([]), T0)?; "" } catch { e => why(e) } == "That CSV has no URL, Username or Password column."
+            assert try { let _ = app.bring.plan("a", "a", std.bytes.of_str("URL,Username,Password\r\n"), app.backup.framed([]), T0)?; "" } catch { e => why(e) } == "That CSV has no logins in it."
             o.end()
         }
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }

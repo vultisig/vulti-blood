@@ -46,10 +46,9 @@ fn refused(tag: u8) -> str {
 
 pub fn too_large() -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: refused(4) } }
 
-pub fn plan(name: str, path: str, data: [u8], entries: [vault.entry.Entry], now: u64) -> Plan needs { std.sys.Random } fails { app.call.Fault } {
+/// `there`: the vault's own entries, `app.backup.framed`.
+pub fn plan(name: str, path: str, data: [u8], there: [u8], now: u64) -> Plan needs { std.sys.Random } fails { app.call.Fault } {
     if data.len() > MOST { fail too_large() }
-    let there = app.backup.framed(entries)
-    defer there.zeroize()
     let a = app.call.answer(256, |mut out| mac.imports.vb_mac_plan_password_import(data, there, now, mut out))?
     if a.is_empty() { fail app.call.Fault { tag: app.call.BROKEN, why: "import" } }
     if a.byte(0) != 0 { fail app.call.Fault { tag: app.call.OTHER, why: refused(a.byte(0)) } }

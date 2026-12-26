@@ -1,0 +1,311 @@
+/// The pages of backup and import with no window: pressed as a screen reader
+/// would, the work done over panels in memory.
+namespace app.backup_tests
+
+const T0: u64 = 1766700000
+
+fn files() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new()) }
+
+fn put(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, name: str, text: str) {
+    std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set(name, std.bytes.of_str(text)))
+}
+fn get(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, name: str) -> Option<Vec<u8>> {
+    std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(name) })
+}
+fn drop(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, name: str) {
+    std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { let _ = f.take(name) })
+}
+
+/// A vault on one device with three entries, on its list, its files and its panels.
+pub struct Stage { w: app.walk.Walk, f: std.sync.Shared<std.sync.Mutex<app.device.Files>>, k: std.sync.Shared<std.sync.Mutex<app.device.Soft>> }
+
+pub fn stage() -> Stage needs { key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let k = app.core_tests.soft()?
+    let f = files()
+    errdefer std.sync.Shared.release_mutex<app.device.Files>(move f)
+    let s = provide { app.device.Memory(f), app.device.Software(k) } { app.screens_tests.full(0)? }
+    Stage { w: app.screens_tests.walk(move s), f: move f, k: std.sync.Shared.new_mutex<app.device.Soft>(move k) }
+}
+
+pub fn Stage.end(move t: Stage) {
+    let x = move t
+    x.w.s.close()
+    let Stage { f, k, .. } = move x
+    std.sync.Shared.release_mutex<app.device.Files>(move f)
+    std.sync.Shared.release_mutex<app.device.Soft>(move k)
+}
+
+/// Does what is left to do, at `T0 + at`, jobs and all.
+pub fn Stage.turn(mut t: Stage, at: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+    defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    provide { app.Inline(waiting), app.device.Memory(t.f), app.device.Guarded(t.k), app.device.Scrap(paper), app.link.Wire(t.f, "Mac A"), app.device.Png, app.filer.Drawer(t.f), app.device.Fixed(T0 + at) } {
+        // Until nothing is left: a job's answer may ask for more.
+        for _ in 0..8 {
+            app.work(mut t.w.s)
+            if t.w.s.todo.is_empty() && t.w.s.jobs.is_empty() && t.w.s.running.is_empty() { return }
+        }
+        assert false
+    }
+}
+
+/// A login saved on this device `at`.
+pub fn Stage.save(mut t: Stage, site: str, at: u64) needs { key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    provide { app.device.Memory(t.f) } { t.w.s.open.save(app.core_tests.login(site, "x", "Test-3!other", "", T0 + at)?, T0 + at)? }
+    t.w.s.now = T0 + at
+    t.w.s.fill()
+}
+
+pub fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+pub fn has(tree: str, line: str) -> bool { app.screens_tests.has(tree, line) }
+
+test "the list asks for a backup; Back up saves one, and it asks no more" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = stage()?
+        assert has(seen(mut t.w), "AXStaticText No backup yet. Your keys don't hold your passwords; a backup does.")
+        // Closed by the person: nothing said, still asked.
+        put(t.f, "panel/closed", "")
+        assert t.w.press("Back up") == ""
+        t.turn(100)
+        assert t.w.s.error.is_empty() && has(seen(mut t.w), "AXButton Back up") && !t.w.s.sharing.busy
+        drop(t.f, "panel/closed")
+        put(t.f, "panel/broken", "")
+        assert t.w.press("Back up") == ""
+        t.turn(100)
+        assert t.w.s.error == "Failed" && has(seen(mut t.w), "AXButton Back up")
+        drop(t.f, "panel/broken")
+        assert t.w.press("Back up") == ""
+        t.turn(100)
+        let x = seen(mut t.w)
+        assert t.w.s.error.is_empty() && !x.contains("No backup yet") && !has(x, "AXButton Back up")
+        assert get(t.f, "files/Vulti backup 2025-12-25.vultibackup").is_some()
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "Not now hides the line until the next unlock" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = stage()?
+        let short = t.w.s.list_height()
+        assert t.w.press("Not now") == "" && !seen(mut t.w).contains("No backup yet") && t.w.s.list_height() > short
+        // What was put off belongs to this unlock.
+        t.w.s.close()
+        assert !t.w.s.sharing.not_now
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "the page: a backup, a restore of it, a file that is none, and the folder that is written after each change" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = stage()?
+        assert t.w.press("Settings") == "" && t.w.press("Backup and export") == ""
+        t.turn(100)
+        let x = seen(mut t.w)
+        assert has(x, "AXHeading Backup and export") && has(x, "AXStaticText No backup yet") && has(x, "AXButton Back up automatically…") && !x.contains("Include files")
+        assert t.w.press("Save encrypted backup…") == ""
+        // While it is under way nothing else starts.
+        assert has(seen(mut t.w), "AXStaticText Restore from backup… (disabled)")
+        t.turn(100)
+        let u = seen(mut t.w)
+        assert has(u, "AXStaticText Backup saved as Vulti backup 2025-12-25.vultibackup.") && has(u, "AXStaticText Last backup 25 Dec 2025")
+        put(t.f, "panel/backup", "Vulti backup 2025-12-25.vultibackup")
+        assert t.w.press("Restore from backup…") == ""
+        t.turn(101)
+        assert has(seen(mut t.w), "AXStaticText Backup of 25 Dec 2025, 22:01: nothing was missing. This backup has no files.")
+        put(t.f, "files/other.txt", "no backup at all, but long enough to look at")
+        put(t.f, "panel/backup", "other.txt")
+        assert t.w.press("Restore from backup…") == ""
+        t.turn(102)
+        assert has(seen(mut t.w), "AXStaticText This file is not a Vulti backup.")
+
+        // Automatic: at once, then 3 seconds after a change, over the last one.
+        put(t.f, "panel/folder", "kept/My backups")
+        assert t.w.press("Back up automatically…") == ""
+        t.turn(110)
+        let a = seen(mut t.w)
+        assert a.contains("Backs up to “My backups” after every change, replacing the last backup.") && has(a, "AXButton Stop automatic backup") && has(a, "AXStaticText Last backup 25 Dec 2025, 22:01")
+        let name = if app.backup.kept(t.w.s.open.stored).auto is .Some(a) { a.file.clone() } else { "" }
+        let first = get(t.f, "kept/My backups/$name") ?? []
+        assert first.len() > 100
+        t.save("elm.example", 200)?
+        t.turn(200)
+        assert t.w.s.waits() && get(t.f, "kept/My backups/$name") == .Some(first.clone())
+        t.turn(203)
+        assert !app.sharing.waits(t.w.s) && (get(t.f, "kept/My backups/$name") ?? []) != first
+        // A write that fails is said here and on the list, and tried again after the next change.
+        put(t.f, "panel/broken", "")
+        t.save("fir.example", 300)?
+        t.turn(300)
+        t.turn(304)
+        assert has(seen(mut t.w), "AXStaticText Automatic backup failed. Choose the folder again.")
+        t.w.send(.Up)
+        t.w.send(.Up)
+        assert seen(mut t.w).contains("Choose the folder again in Settings, or save a backup here.")
+        drop(t.f, "panel/broken")
+        t.w.send(.Settings)
+        assert t.w.press("Backup and export") == ""
+        t.turn(305)
+        assert t.w.press("Stop automatic backup") == ""
+        t.turn(306)
+        assert has(seen(mut t.w), "AXButton Back up automatically…") && !seen(mut t.w).contains("Automatic backup failed")
+        assert get(t.f, "kept/My backups/$name").is_some()
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "the CSV: asked first, saved, then to the Trash or kept" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = stage()?
+        t.w.send(.Settings)
+        assert t.w.press("Backup and export") == ""
+        t.turn(100)
+        assert t.w.press("Export passwords as CSV…") == ""
+        let x = seen(mut t.w)
+        assert has(x, "AXHeading Export every password in plain text?") && has(x, "AXButton Export CSV")
+        // Nothing is written before the person says so.
+        t.w.send(.Escape)
+        t.turn(100)
+        let name = "files/Vulti passwords 2025-12-25.csv"
+        assert get(t.f, name).is_none() && t.w.s.sheet == .None
+        t.w.send(.Sharing { msg: .Csv })
+        assert t.w.s.todo.is_empty()
+        assert t.w.press("Export passwords as CSV…") == "" && t.w.press("Export CSV") == ""
+        t.turn(100)
+        assert has(seen(mut t.w), "AXHeading CSV saved") && std.text.from_utf8_lossy(get(t.f, name) ?? []).contains(app.screens_tests.SECRET)
+        assert t.w.press("Move CSV to Trash") == ""
+        t.turn(100)
+        assert get(t.f, name).is_none() && has(seen(mut t.w), "AXStaticText The CSV is gone. Empty the Trash too.")
+        // Kept: it says so once more. A Trash that refuses is told.
+        assert t.w.press("Export passwords as CSV…") == "" && t.w.press("Export CSV") == ""
+        t.turn(100)
+        assert t.w.press("Keep") == "" && has(seen(mut t.w), "AXStaticText Delete Vulti passwords 2025-12-25.csv when you are done with it.")
+        assert t.w.press("Export passwords as CSV…") == "" && t.w.press("Export CSV") == ""
+        t.turn(100)
+        put(t.f, "panel/broken", "")
+        assert t.w.press("Move CSV to Trash") == ""
+        t.turn(100)
+        assert get(t.f, name).is_some() && t.w.s.error == "Failed" && t.w.s.sharing.said.starts_with("Delete Vulti passwords")
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "import: the sheet's counts, no password told, saved once, the file to the Trash" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = stage()?
+        put(t.f, "files/Passwords.csv", "Title,URL,Username,Password,Notes,OTPAuth\r\nElm,https://elm.example/in,eve,Fresh-7 word,,\r\nElm,https://elm.example/in,eve,Fresh-7 word,,\r\nA,https://amber.example,bob,other pass 99,,\r\n,,,,,\r\n")
+        put(t.f, "panel/csv", "Passwords.csv")
+        assert t.w.press("Add") == "" && t.w.press("Import Passwords…") == ""
+        t.turn(100)
+        let x = seen(mut t.w)
+        assert has(x, "AXHeading Import passwords") && has(x, "AXStaticText 1 logins") && has(x, "AXStaticText Already in Vulti") && has(x, "AXStaticText Repeated in the file") && has(x, "AXStaticText Empty rows skipped")
+        assert has(x, "AXStaticText elm.example") && has(x, "AXStaticText eve") && !x.contains("Fresh-7")
+        let n = t.w.s.open.contents.entries.len()
+        assert t.w.press("Import") == ""
+        t.turn(100)
+        assert t.w.s.open.contents.entries.len() == n + 1 && has(seen(mut t.w), "AXStaticText Imported 1 logins")
+        assert t.w.press("Move CSV to Trash") == ""
+        t.turn(100)
+        assert has(seen(mut t.w), "AXStaticText Moved to the Trash") && get(t.f, "files/Passwords.csv").is_none()
+        assert t.w.press("Done") == "" && t.w.s.sheet == .None && t.w.s.sharing.plan.is_none()
+        // Left without importing: nothing is saved, and the core holds none of it.
+        put(t.f, "files/Passwords.csv", "URL,Username\r\noak.example,x\r\n")
+        t.w.send(.Sharing { msg: .PickImport })
+        t.turn(100)
+        assert has(seen(mut t.w), "AXStaticText No row of this file has a password. If it should have them, export it again.")
+        let held = if t.w.s.sharing.plan is .Some(p) { p.made } else { 0 }
+        assert held != 0
+        t.w.send(.Cancel)
+        assert t.w.s.open.contents.entries.len() == n + 1 && t.w.s.sharing.plan.is_none()
+        assert try { let _ = app.call.answer(256, |mut out| mac.imports.vb_mac_login_import_counts(held, mut out))?; false } catch { _ => true }
+        // Files that are none.
+        put(t.f, "files/Passwords.csv", "one,two\r\n1,2\r\n")
+        t.w.send(.Sharing { msg: .PickImport })
+        t.turn(100)
+        assert t.w.s.sheet == .None && t.w.s.error == "That CSV has no URL, Username or Password column."
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "sizes as macOS says them" {
+    for (n, t) in [(0u64, "Zero KB"), (1, "1 byte"), (14, "14 bytes"), (999, "999 bytes"), (1000, "1 KB"), (1499, "1 KB"), (1500, "2 KB"), (999499, "999 KB"), (999500, "1 MB"), (12345678, "12.3 MB"), (12000000, "12 MB"), (1050000000, "1.05 GB"), (1500000000, "1.5 GB")] { assert app.file_size(n) == t }
+    assert app.file_size(std.u64.MAX).ends_with(" TB")
+    assert app.sentence("this file is not a Vulti backup", "en") == "This file is not a Vulti backup." && app.sentence("é.", "ja") == "é。" && app.sentence("", "en") == ""
+}
+
+fn say_and(t: str) -> bool needs { std.sys.Stdio } { if !t.is_empty() { std.sys.Stdio.eprintln(t) }; t.is_empty() }
+
+test "nothing clipped, nothing over another, in any window and at any zoom" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = stage()?
+        assert say_and(app.layout.everywhere(mut t.w))
+        t.w.send(.Settings)
+        t.w.send(.Sharing { msg: .Page { page: .Backup } })
+        t.turn(100)
+        t.w.s.sharing.file_count = 1234
+        t.w.s.sharing.file_bytes = 987654321
+        t.w.s.sharing.said = "Backup saved as Vulti backup 2025-12-25.vultibackup. 12 files are not on this device yet and not in the backup."
+        assert say_and(app.layout.everywhere(mut t.w))
+        // With the folder on, and failed: its longest.
+        put(t.f, "panel/folder", "kept/A folder with quite a long name of its own, in Documents")
+        t.w.send(.Sharing { msg: .AutoFolder })
+        t.turn(100)
+        t.w.s.sharing.auto_failed = true
+        assert say_and(app.layout.everywhere(mut t.w))
+        // The page is as wide as its rows, in the middle, at most 640 (`over`).
+        app.layout.size(mut t.w, 1900.0, 800.0)
+        let .Some(r) = app.layout.place(t.w, "Restore from backup…") else { assert false; return }
+        assert r.x >= 630.0 && r.x < 660.0
+        t.w.s.sharing.csv = .Some(("Vulti passwords 2025-12-25.csv", "x"))
+        for sheet in [app.sharing.Sheet.AskCsv, app.sharing.Sheet.CsvSaved] {
+            t.w.s.sheet = .Sharing { sheet }
+            assert say_and(app.layout.everywhere(mut t.w))
+        }
+        let csv = "URL,Username,Password\r\n"
+        for i in 0..230 { csv.push("https://a-rather-long-name-of-a-site-number-$i.example,somebody.with.a.long.name.$i@mail.example,pw $i\r\n") }
+        put(t.f, "files/Passwords.csv", csv)
+        put(t.f, "panel/csv", "Passwords.csv")
+        t.w.send(.Sharing { msg: .PickImport })
+        t.turn(100)
+        assert t.w.s.sheet == (app.Sheet.Sharing { sheet: .Import }) && say_and(app.layout.everywhere(mut t.w))
+        t.w.s.sharing.imported = .Some(230)
+        assert say_and(app.layout.everywhere(mut t.w))
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+fn every() -> Vec<app.sharing.Msg> {
+    [.Page { page: .Backup }, .WithFiles, .Backup, .Restore, .AskCsv, .Csv, .TrashCsv, .KeepCsv, .AutoFolder, .AutoStop, .NotNow, .PickImport, .Import, .TrashImport]
+}
+
+test "no message of these pages, whatever is on, open or not, is a trap; and closed, nothing is left to do" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = stage()?
+        put(t.f, "files/b.csv", "URL,Username,Password\r\noak.example,x,y\r\n")
+        // Each after each other one, with no work and with all of it done; the panels give a file that suits one of them alone.
+        for kind in ["panel/csv", "panel/backup", "panel/folder"] { put(t.f, kind, "b.csv") }
+        let n: u64 = 0
+        for i in 0..every().len() {
+            for j in 0..every().len() {
+                let (a, b) = (every(), every())
+                t.w.send(.Sharing { msg: move a[i].clone() })
+                if n % 2 == 0 { t.turn(200 + n) }
+                t.w.send(.Sharing { msg: move b[j].clone() })
+                t.w.draw()
+                t.turn(200 + n)
+                n += 1
+            }
+            t.w.s.path = []
+            t.w.send(.Cancel)
+        }
+        assert n == 196
+        for size in [0u64, 1, std.u64.MAX] { t.w.s.sharing.file_count = size; t.w.s.sharing.file_bytes = size; t.w.s.path = [.Sharing { page: .Backup }]; t.w.draw() }
+        t.w.s.close()
+        t.w.s.rest()
+        let todo = t.w.s.todo.len()
+        for m in every() { t.w.send(.Sharing { msg: move m.clone() }); t.w.draw() }
+        assert t.w.s.todo.len() == todo && t.w.s.path.is_empty() && t.w.s.sheet == .None
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

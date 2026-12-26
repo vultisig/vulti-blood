@@ -125,7 +125,7 @@ fn is_blob(id: str) -> bool { (try { app.call.flag(|mut out| mac.files.vb_mac_is
 fn blob(id: str) -> Option<Vec<u8>> needs { app.device.Disk } { if is_blob(id) { app.device.Disk.read("blobs/$id") } else { .None } }
 
 /// The blobs of the vault's live files, each once, with the file's own size (`VaultContents.blobs`).
-fn blobs(entries: [vault.entry.Entry]) -> Vec<(str, u64)> {
+pub fn blobs(entries: [vault.entry.Entry]) -> Vec<(str, u64)> {
     let out: Vec<(str, u64)> = []
     let seen: std.Set<str> = std.Set.new()
     for e in entries {
@@ -135,10 +135,10 @@ fn blobs(entries: [vault.entry.Entry]) -> Vec<(str, u64)> {
     out
 }
 
-/// The files a backup would hold: how many, and their size (`backupFiles`).
-pub fn files(entries: [vault.entry.Entry]) -> (u64, u64) needs { app.device.Disk } {
+/// The files a backup would hold: how many of `blobs`' are here, and their size (`backupFiles`).
+pub fn held(blobs: [(str, u64)]) -> (u64, u64) needs { app.device.Disk } {
     let (n, size) = (0u64, 0u64)
-    for b in blobs(entries) {
+    for b in blobs {
         if blob(b.0).is_none() { continue }
         n += 1
         // The size is another device's word.
@@ -152,23 +152,35 @@ pub fn files(entries: [vault.entry.Entry]) -> (u64, u64) needs { app.device.Disk
 /// `missing`: files of the vault that are not on this device, so not in it.
 pub struct Made { data: Vec<u8>, files: u64, missing: u64 }
 
-pub fn make(o: app.session.Open, with_files: bool, now: u64) -> Made needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let held: Vec<(str, Vec<u8>)> = []
-    let missing: u64 = 0
+/// The blobs a backup takes, read from this device's files: no object of the core's is
+/// used, so this is a job's. `missing`: how many are not here.
+pub struct Read { blobs: Vec<(str, Vec<u8>)> = [], missing: u64 = 0 }
+
+pub fn ids(entries: [vault.entry.Entry]) -> Vec<str> { let out: Vec<str> = []; for b in blobs(entries) { out.push(b.0.clone()) }; out }
+
+pub fn read(ids: [str]) -> Read needs { app.device.Disk } {
+    let r = Read {}
+    for id in ids { if blob(id) is .Some(x) { r.blobs.push((id.clone(), x)) } else { r.missing += 1 } }
+    r
+}
+
+/// The backup of the open vault as it is now, with those blobs.
+pub fn seal(o: app.session.Open, move r: Read, with_files: bool, now: u64) -> Made needs { key_shares.Vc } fails { app.call.Fault } {
+    let held = move r
     let size: u64 = 0
-    if with_files {
-        for b in blobs(o.contents.entries) {
-            if blob(b.0) is .Some(x) { size += x.len(); held.push((b.0.clone(), x)) } else { missing += 1 }
-        }
-    }
     let list = std.bytes.Bytes.new()
-    list.push_u32_le(held.len().to_u32())
-    for i in 0..held.len() { mac.wire.put_text(mut list, held[i].0); list.push_u64_le(held[i].1.len()) }
+    list.push_u32_le(held.blobs.len().to_u32())
+    for i in 0..held.blobs.len() { size += held.blobs[i].1.len(); mac.wire.put_text(mut list, held.blobs[i].0); list.push_u64_le(held.blobs[i].1.len()) }
     let head = app.call.bytes(65536, |mut out| mac.activity.vb_mac_unlocked_vault_backup_header(o.unlocked, o.stored.vault, o.stored.share, o.stored.log, list, if with_files { 1 } else { 0 }, now, mut out))?
     let data = std.bytes.Bytes.with_capacity(head.len() + size)
     data.push_bytes(head)
-    for i in 0..held.len() { data.push_bytes(held[i].1) }
-    Made { data: std.bytes.Bytes.into_vec(move data), files: held.len(), missing }
+    for i in 0..held.blobs.len() { data.push_bytes(held.blobs[i].1) }
+    Made { data: std.bytes.Bytes.into_vec(move data), files: held.blobs.len(), missing: held.missing }
+}
+
+/// Both in one: the tests' way.
+pub fn make(o: app.session.Open, with_files: bool, now: u64) -> Made needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    seal(o, if with_files { read(ids(o.contents.entries)) } else { Read {} }, with_files, now)?
 }
 
 /// How long the head of a backup is, its preamble with it. Refuses what is none.
@@ -190,52 +202,84 @@ pub fn head(file: [u8]) -> Vec<u8> fails { app.call.Fault } { file[0..head_lengt
 /// What a restore did. `cut`: its files are damaged or missing; its logins are in.
 pub struct Restored { created_at: u64, with_files: bool, added: u64, files: u64 = 0, cut: bool = false }
 
-/// Merges the backup into the open vault as another device's changes are: nothing
-/// newer is undone. Another vault's changes nothing and is refused.
-pub fn restore(mut o: app.session.Open, file: [u8], now: u64) -> Restored needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let end = head_length(file)?
-    let b = app.call.checked(65536, |mut out| mac.activity.vb_mac_unlocked_vault_open_backup(o.unlocked, o.stored.vault, file[0..end], mut out))?
+/// What a backup's head says, and its log: the caller ends `log`.
+struct Opened { created_at: u64, with_files: bool, blobs: Vec<(str, u64)>, log: u64 }
+
+fn opened(unlocked: u64, vault: u64, head: [u8]) -> Opened fails { app.call.Fault } {
+    let b = app.call.checked(65536, |mut out| mac.activity.vb_mac_unlocked_vault_open_backup(unlocked, vault, head, mut out))?
     defer b.zeroize()
     if b.len() < 9 { fail app.call.Fault { tag: app.call.BROKEN, why: "backup" } }
     let log = std.bytes.load_u64_le(b, b.len() - 8)
-    defer app.call.end(log)
+    errdefer app.call.end(log)
     let i = mac.wire.In.new(b.view_of()[1..])
     let (.Some(created_at), .Some(with_files), .Some(n)) = (i.u64(), i.flag(), i.count(12)) else { fail app.call.Fault { tag: app.call.BROKEN, why: "backup" } }
-    let list: Vec<(str, u64)> = []
+    let blobs: Vec<(str, u64)> = []
     for _ in 0..n {
         let (.Some(id), .Some(size)) = (i.text(), i.u64()) else { fail app.call.Fault { tag: app.call.BROKEN, why: "backup" } }
-        list.push((id, size))
+        blobs.push((id, size))
     }
+    Opened { created_at, with_files, blobs, log }
+}
+
+/// The log of a backup of this vault: the caller ends it.
+pub fn log_of(unlocked: u64, vault: u64, head: [u8]) -> u64 fails { app.call.Fault } { opened(unlocked, vault, head)?.log }
+
+/// What `from` has that `log` lacks goes into it, as another device's changes do.
+pub fn merge(log: u64, vault: u64, from: u64) fails { app.call.Fault } {
+    let mine = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_summary(log, mut out))?
+    let delta = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_delta_for(from, mine, mut out))?
+    let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(log, vault, delta, mut out))?
+}
+
+/// Merges the backup into the open vault as another device's changes are: nothing
+/// newer is undone. Another vault's changes nothing and is refused. The files that
+/// follow are `files_in`'s, which wants this answer's `rest`.
+pub fn merge_in(mut o: app.session.Open, file: [u8], now: u64) -> (Restored, Rest) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let end = head_length(file)?
+    let b = opened(o.unlocked, o.stored.vault, file[0..end])?
+    defer app.call.end(b.log)
     let had: std.Set<str> = std.Set.new()
     for e in o.contents.entries { let _ = had.insert(e.id.clone()) }
-    let mine = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_summary(o.stored.log, mut out))?
-    let delta = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_delta_for(log, mine, mut out))?
-    let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(o.stored.log, o.stored.vault, delta, mut out))?
+    merge(o.stored.log, o.stored.vault, b.log)?
     o.reconcile(now)?
     o.keep_decoy(now)?
-    let r = Restored { created_at, with_files, added: 0 }
+    let r = Restored { created_at: b.created_at, with_files: b.with_files, added: 0 }
     for e in o.contents.entries { if !had.contains(e.id) { r.added += 1 } }
-    let wanted = blobs(o.contents.entries)
-    let at = end
-    for x in list {
-        if x.1 > file.len() - at { r.cut = true; return r }
+    (r, Rest { at: end, blobs: b.blobs.clone(), wanted: ids(o.contents.entries) })
+}
+
+/// Where a backup's blobs begin, which they are, and which the vault still wants.
+pub struct Rest { at: u64, blobs: Vec<(str, u64)>, wanted: Vec<str> }
+
+/// Keeps each blob that is the one its id names, is wanted and is not here yet: how
+/// many, and whether the file was cut short or changed. A job's: it uses no object.
+pub fn files_in(file: [u8], rest: Rest) -> (u64, bool) needs { app.device.Disk } fails { app.call.Fault } {
+    let (at, n) = (rest.at, 0u64)
+    if at > file.len() { return (0, true) }
+    for x in rest.blobs {
+        if x.1 > file.len() - at { return (n, true) }
         let data = file[at..at + x.1]
         at += x.1
         let id = app.call.plain(256, |mut out| mac.files.vb_mac_file_blob_id(data, mut out))?
-        if (std.text.from_utf8_slice(id) ?? "") != x.0 || !is_blob(x.0) { r.cut = true; return r }
-        let want = false
-        for w in wanted { if w.0 == x.0 { want = true } }
-        if !want || blob(x.0).is_some() { continue }
+        if (std.text.from_utf8_slice(id) ?? "") != x.0 || !is_blob(x.0) { return (n, true) }
+        if !rest.wanted.contains(x.0) || blob(x.0).is_some() { continue }
         if !app.device.Disk.write("blobs/${x.0}", data) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
-        r.files += 1
+        n += 1
     }
+    (n, false)
+}
+
+/// Both in one: the tests' way.
+pub fn restore(mut o: app.session.Open, file: [u8], now: u64) -> Restored needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let (r, rest) = merge_in(mut o, file, now)?
+    let (n, cut) = files_in(file, rest)?
+    r.files = n
+    r.cut = cut
     r
 }
 
-/// SECRET: every password is readable in it. The caller wipes it.
-pub fn csv(entries: [vault.entry.Entry]) -> Vec<u8> fails { app.call.Fault } {
-    let b = framed(entries)
-    defer b.zeroize()
+/// The CSV of `framed` entries. SECRET: every password is readable in it. The caller wipes it.
+pub fn csv(b: [u8]) -> Vec<u8> fails { app.call.Fault } {
     app.call.plain(4096 + 2 * b.len(), |mut out| mac.codes.vb_mac_logins_csv(b, mut out))?
 }
 

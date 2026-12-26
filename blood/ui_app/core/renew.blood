@@ -1,0 +1,116 @@
+// New keys for a vault on one device (EmergencyKey.swift, `OneDeviceKeys` and
+// `RestoreOnNewDevice`): two of its three shares, both held here, deal to this
+// device, a new code and a new picture key, all at a new epoch. Nothing is saved:
+// what comes out is a vault as `app.keys.alone` makes one, for the same key
+// screens and checks, and `Alone.commit` writes it once both are read back.
+namespace app.renew
+
+/// This device's new share, the new code's, and the picture's with share 5 sealed under it. SECRET.
+pub struct Made { share: u64 = 0, code: u64 = 0, picture: u64 = 0, sealed_spare: Vec<u8> = [] }
+
+pub fn Made.end(mut m: Made) {
+    for h in [m.share, m.code, m.picture] { app.call.end(h) }
+    m = Made {}
+}
+
+/// `OneDeviceKeys.reshare`, of the shares `a` and `b`, which stay the caller's.
+pub fn reshare(a: u64, b: u64) -> Made needs { key_shares.Vc } fails { app.call.Fault } {
+    let x = app.call.flag(|mut out| mac.key.vb_mac_key_share_device_id(a, mut out))?
+    let y = app.call.flag(|mut out| mac.key.vb_mac_key_share_device_id(b, mut out))?
+    if x == y { fail app.call.Fault { tag: app.call.OTHER, why: "same share" } }
+    let both: [u8] = [std.num.min(x, y), std.num.max(x, y)]
+    let one = app.call.made(|mut out| mac.sessions.vb_mac_reshare_session_new(a, both, mut out))?
+    defer app.call.end(one)
+    let two = app.call.made(|mut out| mac.sessions.vb_mac_reshare_session_new(b, both, mut out))?
+    defer app.call.end(two)
+    // In the order of the participants' ids.
+    let (first, second) = if x < y { (one, two) } else { (two, one) }
+    let dealings: Vec<Vec<u8>> = []
+    for s in [first, second] { dealings.push(app.call.bytes(8192, |mut out| mac.sessions.vb_mac_reshare_session_dealing(s, mut out))?) }
+    let all = app.call.list(dealings)
+    let old = app.call.bytes(8192, |mut out| mac.key.vb_mac_key_share_public_shares(a, mut out))?
+    let key = app.keys.public_key(a)?
+    let m = Made {}
+    errdefer m.end()
+    let bare = finalize(1, old, both, all, first, second)?
+    defer app.call.end(bare)
+    m.code = finalize(emergency.EMERGENCY_ID, old, both, all, first, second)?
+    let spare = finalize(emergency.SPARE_ID, old, both, all, first, second)?
+    defer app.call.end(spare)
+    for h in [bare, m.code, spare] { if app.keys.public_key(h)? != key { fail app.call.Fault { tag: app.call.OTHER, why: "vault key" } } }
+    m.picture = app.call.made(|mut out| mac.emergency.vb_mac_hidden_picture_new(mut out))?
+    m.sealed_spare = app.call.bytes(1024, |mut out| mac.emergency.vb_mac_hidden_picture_seal(m.picture, spare, mut out))?
+    m.share = app.call.made(|mut out| mac.key.vb_mac_key_share_with_sealed_key(bare, m.sealed_spare, mut out))?
+    m
+}
+
+fn finalize(me: u8, old: [u8], both: [u8], dealings: [u8], first: u64, second: u64) -> u64 needs { key_shares.Vc } fails { app.call.Fault } {
+    let b = std.bytes.Bytes.with_capacity(4096)
+    defer b.zeroize()
+    b.push_u32_le(2)
+    for i in 0..2 {
+        let from = if i == 0 { first } else { second }
+        let part = app.call.bytes(1024, |mut out| mac.sessions.vb_mac_reshare_session_share_for(from, me.to_u64(), mut out))?
+        b.push_byte(both[i])
+        mac.wire.put_bytes(mut b, part)
+        part.zeroize()
+    }
+    app.call.made(|mut out| mac.sessions.vb_mac_new_keys_finalize(me.to_u64(), old, both, dealings, b, mut out))?
+}
+
+fn broken(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.BROKEN, why: why.clone() } }
+
+/// `RestoreOnNewDevice.prepare`: the vault in the backup's `head`, opened with its
+/// code and its picture key (`a` and `b`, in either order, the caller's), and given
+/// new ones. The slots are the vault's from here on, also when it fails.
+pub fn from_backup(head: [u8], a: u64, b: u64, name: str, slot: u64, decoy_slot: u64, now: u64) -> app.keys.Alone needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let v = app.keys.Alone.none()
+    errdefer v.end()
+    v.stored.name = name.clone()
+    v.stored.slot = slot
+    v.stored.decoy_slot = decoy_slot
+    v.stored.device = 1
+    v.stored.roster = [(1, app.device.Keys.identity())]
+    let r = app.call.checked(256, |mut out| mac.opening.vb_mac_restore_unlock(head, a, b, mut out))?
+    if r.len() != 33 { fail broken("no numbers") }
+    let (key, spare) = (std.bytes.load_u64_le(r, 1), std.bytes.load_u64_le(r, 9))
+    defer app.call.end(key)
+    defer app.call.end(spare)
+    v.stored.vault = std.bytes.load_u64_le(r, 17)
+    v.unlocked = std.bytes.load_u64_le(r, 25)
+    let made = reshare(key, spare)?
+    v.stored.share = made.share
+    v.code = made.code
+    v.picture = made.picture
+    v.sealed_spare = made.sealed_spare.clone()
+
+    let held = app.backup.log_of(v.unlocked, v.stored.vault, head)?
+    defer app.call.end(held)
+    v.stored.log = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
+    app.backup.merge(v.stored.log, v.stored.vault, held)?
+    // The decoy vault: the one the backup names, which starts empty here; a new one if it names none.
+    let c = app.session.Contents {}
+    defer c.wipe()
+    let b = app.call.checked(65536, |mut out| mac.reconcile.vb_mac_unlocked_vault_reconcile(v.unlocked, v.stored.vault, v.stored.log, now, mut out))?
+    defer b.zeroize()
+    if app.session.read_contents(b.view_of()[1..], mut c).is_none() { fail broken("contents") }
+    // The answer's list (`c.list`) is the session's own: it goes with it.
+    if c.decoy is .Some(d) { v.decoy = app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(d.vault, mut out))? }
+    else {
+        v.decoy = app.call.made(|mut out| mac.activity.vb_mac_unlocked_vault_create_decoy(v.unlocked, v.stored.share, mut out))?
+        let e = app.session.decoy_record(app.stored.blob_of_vault(v.decoy)?, now)?
+        app.session.add(v.stored.log, app.session.sealed(v.unlocked, v.stored.vault, e)?)?
+    }
+    v
+}
+
+/// Restore: `file` is the whole backup. Refused where a vault of that name is on this device already.
+pub fn restore(file: [u8], a: u64, b: u64, name: str, now: u64) -> app.keys.Alone needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let f = app.stored.find(name)?
+    if move f.vault is .Some(v) {
+        let had = v
+        had.end()
+        fail app.call.Fault { tag: app.call.OTHER, why: "A vault with this name is already on this device" }
+    }
+    from_backup(app.backup.head(file)?, a, b, name, f.slot, f.decoy_slot, now)?
+}

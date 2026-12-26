@@ -1,0 +1,151 @@
+// The vault's devices as Settings lists them (AppModel.swift 3197-3212), the ones
+// not seen for a month (LostDeviceViews.swift), and the vault under another name
+// on this device (Unlock.swift `RenameHost.checkFree` and `alone`, Storage.swift
+// `copy` and `dropOld`).
+namespace app.devices
+
+@derive(Eq) pub struct Row { id: u8, name: str, synced_at: Option<u64>, this: bool }
+
+/// By id. `own`: what this device calls itself. The names are other devices' words.
+pub fn rows(s: app.stored.Stored, c: app.session.Contents, own: str, w: app.words.Words) -> Vec<Row> {
+    let out: Vec<Row> = []
+    for r in s.roster {
+        let (name, at): (str, Option<u64>) = ("", .None)
+        for d in c.devices { if d.id == r.0 { name = d.name.clone(); at = .Some(d.synced_at) } }
+        if name.is_empty() { for n in s.names { if n.0 == r.0 { name = n.1.clone() } } }
+        if name.is_empty() && r.0 == s.device { name = own.clone() }
+        if name.is_empty() { name = w.with("Device {0}", ["${r.0}"]) }
+        out.push(Row { id: r.0, name, synced_at: at, this: r.0 == s.device })
+    }
+    std.slice.sort_by(mut out, |a, b| a.id.cmp(b.id))
+    out
+}
+
+// ------------------------------------------------------- not seen for a month
+
+/// Beside the main vault: until when each device's "Still have it?" stays away, on this device alone.
+pub const KEPT: str = "main/lost-kept.json"
+/// `lostKeepFor`
+pub const KEEP_FOR: u64 = 30 * 86400
+
+pub fn kept() -> Vec<(u8, u64)> needs { app.device.Disk } { if app.device.Disk.read(KEPT) is .Some(b) { read_kept(b) ?? [] } else { [] } }
+
+/// `{"v":1,"until":{"2":1766700000}}`; what is not that is as none.
+fn read_kept(b: [u8]) -> Option<Vec<(u8, u64)>> {
+    let d = key_shares.sjson.Doc.parse_text(b, key_shares.sjson.Limits {})?
+    let r = d.root()
+    if r.get("v")?.as_u64()? != 1 { return .None }
+    let until = r.get("until")?
+    if !until.is_object() { return .None }
+    let out: Vec<(u8, u64)> = []
+    let it = until.members()
+    while it.next(until) is .Some(m) {
+        let id = try { std.num.parse_u64(m.name.own() ?? "")? } catch { _ => continue }
+        let .Some(at) = m.value.as_u64() else { continue }
+        if id < 256 { out.push((id.to_u8(), at)) }
+    }
+    .Some(out)
+}
+
+/// "I still have it", until `until`.
+pub fn keep(id: u8, until: u64) needs { app.device.Disk } fails { app.call.Fault } {
+    let all = kept()
+    all.retain { k => k.0 != id }
+    all.push((id, until))
+    std.slice.sort_by(mut all, |a, b| a.0.cmp(b.0))
+    let b = std.bytes.Bytes.new()
+    b.push_str("{\"until\":{")
+    for i in 0..all.len() { b.push_str("${if i > 0 { "," } else { "" }}\"${all[i].0}\":${all[i].1}") }
+    b.push_str("},\"v\":1}")
+    if !app.device.Disk.write(KEPT, b) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
+}
+
+/// The devices of `rows` to ask about: the core says which have not synced for a month.
+/// None in a vault on this device alone.
+pub fn lost(rows: [Row], kept: [(u8, u64)], me: u8, now: u64) -> Vec<Row> {
+    if rows.len() < 2 { return [] }
+    let b = std.bytes.Bytes.new()
+    let n: u32 = 0
+    for r in rows { if r.synced_at.is_some() { n += 1 } }
+    b.push_u32_le(n)
+    let roster: Vec<u8> = []
+    for r in rows {
+        roster.push(r.id)
+        let .Some(at) = r.synced_at else { continue }
+        b.push_byte(r.id)
+        mac.wire.put_text(mut b, r.name)
+        b.push_u64_le(at)
+        // How much it misses is not asked here.
+        b.push_u32_le(0)
+        b.push_u64_le(0)
+        mac.wire.put_flag(mut b, false)
+    }
+    let a = try { app.call.answer(4096, |mut out| mac.log.vb_mac_unseen_devices(b, me.to_u64(), roster, now, mut out))? } catch { _ => return [] }
+    let i = mac.wire.In.new(a)
+    let out: Vec<Row> = []
+    for _ in 0..i.count(26) ?? 0 {
+        let .Some(id) = i.byte() else { break }
+        let _ = i.text()
+        let _ = i.u64()
+        let _ = i.u32()
+        let _ = i.u64()
+        let _ = i.flag()
+        let hidden = false
+        for k in kept { if k.0 == id && k.1 > now { hidden = true } }
+        if hidden { continue }
+        for r in rows { if r.id == id { out.push(r.clone()) } }
+    }
+    out
+}
+
+fn many(n: u64, one: str) -> str { if n == 1 { "1 $one ago" } else { "$n ${one}s ago" } }
+
+/// How long ago, as Settings says it ("2 hours ago", "yesterday"): never in the
+/// future, since another device's clock may be ahead. In a language but English the
+/// day itself, until the system's own way with dates is joined (`Words.day`).
+pub fn ago(w: app.words.Words, at: u64, now: u64) -> str {
+    if w.language != "en" { return w.day(at) }
+    let s = if now > at { now - at } else { 0 }
+    if s == 0 { return "now" }
+    if s < 60 { return many(s, "second") }
+    if s < 3600 { return many(s / 60, "minute") }
+    if s < 86400 { return many(s / 3600, "hour") }
+    let d = s / 86400
+    if d == 1 { return "yesterday" }
+    if d < 7 { return many(d, "day") }
+    if d < 14 { return "last week" }
+    if d < 30 { return many(d / 7, "week") }
+    if d < 60 { return "last month" }
+    if d < 365 { return many(d / 30, "month") }
+    if d < 730 { "last year" } else { many(d / 365, "year") }
+}
+
+// ------------------------------------------------------------ another name
+
+/// The vault of the typed name `name` is on this device already: its slot is not free
+/// (`RenameError.nameInUse`).
+pub const IN_USE: str = "Not renamed: another vault here has that name"
+
+fn same_slot(a: u64, b: u64) -> bool fails { app.call.Fault } {
+    app.call.plain(256, |mut out| mac.slots.vb_mac_vault_slot_tag(a, mut out))? == app.call.plain(256, |mut out| mac.slots.vb_mac_vault_slot_tag(b, mut out))?
+}
+
+/// The slot `name` would have here, free for `s` to go to. The caller ends it.
+/// In the decoy vault nothing is written, so nothing is in the way.
+pub fn free_slot(s: app.stored.Stored, name: str) -> u64 needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    let slot = app.stored.slot_for(name)?
+    errdefer app.call.end(slot)
+    if !s.decoy && !same_slot(slot, s.slot)? && app.device.Disk.read(app.stored.file_of(slot)?).is_some() { fail app.call.Fault { tag: app.call.OTHER, why: IN_USE } }
+    slot
+}
+
+/// The vault into the slot of its new name, then the old one goes. Cut short between
+/// the two it is there under both names, never under none. `slot` stays the caller's.
+pub fn move_to(s: app.stored.Stored, slot: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    if s.decoy || same_slot(slot, s.slot)? { return }
+    s.save_in(slot)?
+    let to = app.stored.file_of(slot)?
+    if app.device.Disk.read(to).is_none() { return }
+    app.device.Disk.remove(app.stored.file_of(s.slot)?)
+    app.stored.level()
+}

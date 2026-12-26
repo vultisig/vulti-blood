@@ -1,0 +1,207 @@
+/// A vault on one device brought back on another, from its backup, its code and its picture key.
+namespace app.restore_tests
+
+const T0: u64 = 1766700000
+const NAME: str = "blood test one"
+const PHRASE: str = "test phrase nine lamps"
+
+fn files() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new()) }
+
+/// What the person kept of a vault that is lost: its backup, its code and its picture's key.
+struct Kept { backup: Vec<u8>, code: str, key: u64, picture: u64, image: app.keys.Pixels, blob: str }
+
+/// `whole`: with its picture; else 0.
+fn lost(n: u8, name: str, whole: bool) -> Kept needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(n)?
+    let f = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move f)
+    provide { app.device.Memory(f), app.device.Software(k) } {
+        let at = app.stored.find(name)?
+        let a = app.keys.alone(name, at.slot, at.decoy_slot, T0)?
+        let code = a.seal_code(PHRASE)?
+        let key = app.keys.open_code(code, PHRASE)?
+        // About a minute: the one slow step of these tests.
+        let image = if whole { app.keys.hide(a.picture, app.keys.gallery(2, 512)?)? } else { app.keys.Pixels {} }
+        let picture = if whole { app.keys.find(image)? } else { 0 }
+        let o = a.commit(T0)?
+        a.end()
+        o.save_all([app.core_tests.login("amber.example", "ada", "Test-1!amber lamp", "", T0 + 1)?, app.core_tests.login("copper.example", "bob", "other pass 99", "", T0 + 2)?], T0 + 3)?
+        let blob = app.keep_tests.with_file(mut o, "a file's words", true)?
+        let m = app.backup.make(o, true, T0 + 10)?
+        o.end()
+        Kept { backup: m.data, code, key, picture, image: move image, blob }
+    }
+}
+
+fn Kept.end(k: Kept) { app.call.end(k.key); app.call.end(k.picture) }
+
+/// Restored by the engine: its logins, its file, a new code and key; the old ones open it no more.
+fn by_the_engine(had: Kept) needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(2)?
+    let f = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move f)
+    provide { app.device.Memory(f), app.device.Software(k) } {
+        let head = app.backup.head(had.backup)?
+        // Either order.
+        for turned in [false, true] {
+            let at = app.stored.find(NAME)?
+            assert at.vault.is_none()
+            let (one, two) = if turned { (had.picture, had.key) } else { (had.key, had.picture) }
+            let a = app.renew.from_backup(head, one, two, NAME, at.slot, at.decoy_slot, T0 + 20)?
+            // Nothing is written before the new keys are checked.
+            assert app.device.Disk.names("slots").is_empty() && !app.stored.has_main()
+            assert a.stored.device == 1 && a.stored.roster.len() == 1 && a.stored.roster[0].1 == app.device.Keys.identity() && a.stored.one_device()
+            if !turned { a.end(); continue }
+            let (code, picture) = (app.keys.open_code(a.seal_code("another phrase of mine")?, "another phrase of mine")?, app.keys.find(app.keys.hide(a.picture, app.keys.gallery(3, 512)?)?)?)
+            for old in [had.key, had.picture] { assert !app.keys.fits(old, a.stored.share) }
+            for new in [code, picture] { assert app.keys.fits(new, a.stored.share) }
+            let o = a.commit(T0 + 21)?
+            a.end()
+            assert o.contents.entries.len() == 3
+            let r = app.backup.restore(mut o, had.backup, T0 + 22)?
+            assert r.added == 0 && r.files == 1 && app.device.Disk.read("blobs/${had.blob}").is_some()
+            o.end()
+            // Opened again from the disk with each new key; the decoy's with any other name.
+            for new in [code, picture] {
+                let g = app.stored.find(NAME)?
+                let .Some(v) = move g.vault else { assert false; return }
+                let (u, share) = app.keys.unlock_with(v, new)?
+                let p = app.keys.enter(move v, u, T0 + 30)?
+                assert p.contents.entries.len() == 3 && !p.stored.decoy
+                app.call.end(share)
+                p.end()
+            }
+            let d = app.stored.find("some other name")?
+            let .Some(dv) = move d.vault else { assert false; return }
+            let (du, ds) = app.keys.unlock_with(dv, code)?
+            let q = app.keys.enter(move dv, du, T0 + 31)?
+            assert q.stored.decoy && q.contents.entries.is_empty()
+            app.call.end(ds)
+            q.end()
+            for h in [code, picture] { app.call.end(h) }
+        }
+        // The same key twice, or a key of another vault, opens nothing.
+        let other = lost(3, "another vault", false)?
+        for (a, b) in [(had.key, had.key), (other.key, had.picture)] {
+            let at = app.stored.find("fresh name")?
+            // (The decoy answers for a name that is not here.)
+            if move at.vault is .Some(v) { let x = v; x.end() }
+            let slot = app.stored.slot_for("fresh name")?
+            let decoy = app.stored.slot_of_decoy()?
+            assert try { let x = app.renew.from_backup(head, a, b, "fresh name", slot, decoy, T0 + 40)?; x.end(); false } catch { _ => true }
+        }
+        other.end()
+    }
+}
+
+fn put(t: app.backup_tests.Stage, name: str, bytes: [u8]) { std.sync.Shared.with_mutex<app.device.Files, ()>(t.f, |mut f: app.device.Files| f.set(name, bytes)) }
+
+/// A device with no vault that has read `key` and is asked for the vault's name.
+fn fresh(n: u8, key: u64) -> app.backup_tests.Stage fails { app.call.Fault } {
+    let k = app.core_tests.soft_of(n)?
+    let s = app.App.new(app.words.Words.english())
+    s.screen = .EmergencyOpen { code: false }
+    s.key = key
+    app.backup_tests.Stage { w: app.screens_tests.walk(move s), f: files(), k: std.sync.Shared.new_mutex<app.device.Soft>(move k) }
+}
+
+/// The same by the screens: no vault here, a backup, the other key; then a first vault's keys, and the list.
+fn by_the_screens(had: Kept) needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let other = lost(3, "another vault", false)?
+    let t = fresh(4, app.keys.find(had.image)?)?
+    assert t.w.type_into("Vault name", NAME) == "" && t.w.press("Open") == ""
+    t.turn(100)
+    let x = app.backup_tests.seen(mut t.w)
+    assert t.w.s.screen == .RestoreOffer && x.contains("AXHeading No vault here") && x.contains("Restore it from a backup and your other key") && x.contains("AXButton Choose backup") && x.contains("AXButton Cancel")
+    assert app.layout.everywhere(mut t.w) == ""
+    // Closed, then a file that is no backup.
+    assert t.w.press("Choose backup") == ""
+    t.turn(100)
+    assert t.w.s.screen == .RestoreOffer && t.w.s.check_error.is_empty()
+    put(t, "files/x", std.bytes.of_str("no backup, whatever it is called"))
+    put(t, "panel/backup", std.bytes.of_str("x"))
+    assert t.w.press("Choose backup") == ""
+    t.turn(100)
+    assert app.backup_tests.seen(mut t.w).contains("AXStaticText This file is not a Vulti backup\n") && app.layout.everywhere(mut t.w) == ""
+    // Another vault's backup: told once the other key is there.
+    put(t, "files/x", other.backup)
+    assert t.w.press("Choose backup") == ""
+    t.turn(100)
+    let y = app.backup_tests.seen(mut t.w)
+    assert t.w.s.screen == (app.Screen.CheckKey { code: false }) && y.contains("AXHeading Your QR code") && y.contains("AXButton Cancel") && t.w.s.check_error.is_empty()
+    // The picture again: it wants the code.
+    provide { app.device.Memory(t.f), app.device.Guarded(t.k) } {
+        assert try { t.w.s.restore_with(0, true)?; "" } catch { e => e.why } == "That's the same key. Use your QR code"
+    }
+    scan(mut t, had.code)
+    assert t.w.s.screen == (app.Screen.CheckKey { code: true }) && app.layout.everywhere(mut t.w) == ""
+    assert t.w.type_into("Passphrase", PHRASE) == "" && t.w.press("Check") == ""
+    t.turn(100)
+    assert t.w.s.screen == (app.Screen.CheckKey { code: false }) && !t.w.s.check_error.is_empty() && !t.w.s.has_main
+    // Its own, after all.
+    t.w.s.screen = .RestoreOffer
+    put(t, "files/x", had.backup)
+    assert t.w.press("Choose backup") == ""
+    t.turn(101)
+    scan(mut t, had.code)
+    assert t.w.type_into("Passphrase", "a wrong phrase altogether") == "" && t.w.press("Check") == ""
+    t.turn(101)
+    assert t.w.s.check_error == "Wrong passphrase"
+    scan(mut t, had.code)
+    assert t.w.type_into("Passphrase", PHRASE) == "" && t.w.press("Check") == ""
+    t.turn(101)
+    assert t.w.s.screen == .EmergencyForm && t.w.s.step == .Code && t.w.s.alone.there() && t.w.s.sharing.restoring.is_none() && !t.w.s.has_main
+    // Both keys are read back (the first vault's own tests): the vault is written.
+    t.w.s.todo.push(.Commit)
+    t.turn(102)
+    assert t.w.s.screen == .Unlocked && t.w.s.has_main && t.w.s.open.contents.entries.len() == 3 && t.w.s.sharing.after.is_empty()
+    assert provide { app.device.Memory(t.f) } { app.device.Disk.read("blobs/${had.blob}").is_some() }
+    assert t.w.s.key_share != 0
+    t.end()
+    other.end()
+}
+
+@tag("slow") @timeout(ms: 300000)
+test "a vault restored from its backup, its code and its picture, by the engine and by the screens" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let had = lost(1, NAME, true)?
+        by_the_screens(had)?
+        by_the_engine(had)?
+        had.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+fn scan(mut t: app.backup_tests.Stage, code: str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    t.w.send(.Image { bytes: app.device.code_png(code) ?? [] })
+    t.turn(100)
+}
+
+test "a restore that is left forgets the key, the name and the backup" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let had = lost(1, NAME, false)?
+        let t = fresh(2, 0)?
+        // The code came first: scanned, its passphrase and the vault's name typed.
+        t.w.s.scanned = had.code.clone()
+        t.w.s.screen = .EmergencyOpen { code: true }
+        assert t.w.type_into("Passphrase", PHRASE) == ""
+        assert t.w.type_into("Vault name", NAME) == "" && t.w.press("Open") == ""
+        t.turn(100)
+        put(t, "files/x", had.backup)
+        put(t, "panel/backup", std.bytes.of_str("x"))
+        assert t.w.press("Choose backup") == ""
+        t.turn(100)
+        assert app.backup_tests.seen(mut t.w).contains("AXHeading Your picture key")
+        let held = if t.w.s.sharing.restoring is .Some(r) { r.first } else { 0 }
+        assert held != 0 && t.w.press("Cancel") == ""
+        assert t.w.s.screen == .Locked && t.w.s.sharing.restoring.is_none() && t.w.s.sharing.after.is_empty()
+        // The key's object is gone from the core, and the backup's bytes from here.
+        assert !mac.objects.ended(held)
+        // At the new keys' screens too: nothing was saved, and nothing is left.
+        t.w.s.sharing.after = [1, 2, 3]
+        t.w.s.screen = .EmergencyForm
+        t.w.send(.Done)
+        assert t.w.s.sharing.after.is_empty() && !t.w.s.has_main
+        t.end()
+        app.call.end(had.key)
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

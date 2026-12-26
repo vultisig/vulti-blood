@@ -1,0 +1,126 @@
+// A vault on one device brought back on a new one, from its backup and both its
+// keys (EmergencyModel.swift 875-985, `RestoreOfferView` and `CheckKeyView` of
+// EmergencyViews.swift, docs/SPEC.md 6.27). The first key was read and its vault's
+// name typed, and no such vault is here. Then: the backup, the other key, the
+// approval; the vault opens in memory and gets a new code and key, whose screens
+// and checks are a first vault's; saved only once both are read back.
+namespace app
+
+fn App.offer_restore(mut s: App, move name: str, key: u64, picture: bool) {
+    s.sharing.restoring = .Some(app.sharing.Restoring { name, first: key, first_picture: picture })
+    s.check_error = ""
+    s.screen = .RestoreOffer
+}
+
+/// `RestoreOnNewDevice.describe`
+fn App.restore_said(s: App, e: app.call.Fault) -> str {
+    if e.tag == app.call.OTHER && e.why.starts_with("this backup is from another vault") { return s.t("This backup isn't from this vault") }
+    if e.tag == app.call.MALFORMED || e.why == app.backup.NOT_BACKUP { return s.t("This file is not a Vulti backup") }
+    if e.tag == app.call.OTHER && !e.why.is_empty() {
+        // `Words.capital`: the sentence without its full stop.
+        let t = sentence(s.t(e.why), "en")
+        return if t.is_empty() { t } else { t[0..t.len() - 1].clone() }
+    }
+    s.said(e)
+}
+
+/// Choose backup: its head is read, so that a file that is none is told at once.
+fn App.restore_file(mut s: App) needs { app.device.Panels } {
+    if s.screen != .RestoreOffer || s.sharing.restoring.is_none() { return }
+    s.check_error = ""
+    let got: Result<Vec<u8>, app.call.Fault> = try {
+        match move app.device.Panels.choose("backup", app.sharing.BACKUP_MOST) {
+            .Cancelled => return,
+            .TooLarge => fail app.call.Fault { tag: app.call.OTHER, why: app.backup.NOT_BACKUP },
+            .Unread => fail app.call.Fault { tag: app.call.BROKEN, why: "" },
+            .File { file } => { let _ = app.backup.head(file.bytes)?; file.bytes.clone() }
+        }
+    }
+    match move got {
+        .Err(e) => s.check_error = s.restore_said(e),
+        .Ok(b) => {
+            let .Some(r) = std.mem.replace(mut s.sharing.restoring, .None) else { return }
+            let x = r
+            x.file = b
+            s.sharing.restoring = .Some(move x)
+            s.screen = .CheckKey { code: false }
+        }
+    }
+    s.version += 1
+}
+
+/// The other key is read (`restoreWith`): it is this function's from here on. What
+/// fails is said on the check, to try again.
+fn App.restore_with(mut s: App, key: u64, picture: bool) needs { app.device.Keys } fails { app.call.Fault } {
+    let other = key
+    defer app.call.end(other)
+    let .Some(r) = s.sharing.restoring else { return }
+    if picture == r.first_picture {
+        fail app.call.Fault { tag: app.call.OTHER, why: s.t(if picture { "That's the same key. Use your QR code" } else { "That's the same code. Use your picture key" }) }
+    }
+    s.screen = .CheckKey { code: false }
+    s.check_error = ""
+    if !app.device.Keys.person(s.words.with("Restore {0}?", [r.name.clone()])) { return }
+    let .Some(mine) = std.mem.replace(mut s.sharing.restoring, .None) else { return }
+    let given = other
+    other = 0
+    s.sharing.busy = true
+    s.screen = .Working { title: s.t("Restoring") }
+    let _ = s.start(.Run, .Sharing { job: .Renew { restoring: move mine, other: given, now: s.now } })
+}
+
+/// The vault is open in memory, with a new code and key: a first vault's key screens follow.
+fn App.renewed(mut s: App, move alone: app.keys.Alone, move file: Vec<u8>) {
+    s.stop()
+    s.sharing.after = file
+    s.alone = move alone
+    s.step = .Code
+    s.screen = .EmergencyForm
+}
+
+/// The restored vault is saved and open: the backup's files, then the list, not the first vault's questions.
+fn App.after_restore(mut s: App) needs { app.device.Disk, key_shares.Vc } {
+    if s.sharing.after.is_empty() { return }
+    let file = std.mem.replace(mut s.sharing.after, [])
+    s.screen = .Unlocked
+    s.sharing.busy = try { s.restore_from(move file)? } catch { e => { s.error = s.backup_said(e); false } }
+    s.version += 1
+}
+
+fn why_not(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if s.check_error.is_empty() { return }
+    v.row("why", ui.Box { w: .Hug, gap: 6.0, align: .Center }) { mut v =>
+        app.look.symbol(mut v, "s", "xmark.circle.fill", 12.0, c.error)
+        v.text_box("t", s.check_error, .Hug, .Hug, v.style(ui.Style { font: app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM), color: .Some(c.error) }))
+    }
+}
+
+fn draw_restore(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    page(mut v, 28.0) { mut v =>
+        app.look.badge(mut v, "externaldrive.badge.timemachine", c)
+        app.look.guide(mut v, s.t("No vault here"), s.t("Restore it from a backup and your other key"), c)
+        why_not(s, mut v, c)
+        v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            say_button(s, mut v, "go", "Choose backup", .Primary, !s.sharing.busy, c, .Sharing { msg: .RestoreFile })
+            say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Sharing { msg: .RestoreCancel })
+        }
+    }
+}
+
+/// `CheckKeyView`, while it reads the restored vault's other key.
+fn draw_other_key(s: App, mut v: ui.View<Msg>, r: app.sharing.Restoring, code: bool, c: app.look.Ink) {
+    let picture = !r.first_picture
+    page(mut v, 24.0) { mut v =>
+        app.look.badge(mut v, "checkmark.shield", c)
+        app.look.guide(mut v, s.t(if picture { "Your picture key" } else { "Your QR code" }), s.t(if code { "Enter its passphrase" } else if picture { "Choose or drop its image" } else { "Scan the QR you saved, or choose its image" }), c)
+        why_not(s, mut v, c)
+        if code {
+            v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v => secret(s, mut v, PHRASE, s.t("Passphrase"), "lock", 60.0, false, true, c) }
+            say_button(s, mut v, "go", "Check", .Primary, s.ready(), c, .Submit)
+        } else {
+            // The camera and the panel for pictures wait, as on the first vault's checks: an image is dropped.
+            say_button(s, mut v, "choose", "Choose image", .Primary, false, c, .Done)
+        }
+        say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Sharing { msg: .RestoreCancel })
+    }
+}

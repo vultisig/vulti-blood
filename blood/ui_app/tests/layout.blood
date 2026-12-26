@@ -1,0 +1,84 @@
+/// Whether a screen lies well, for the tests of these pages: what a screen reader
+/// is told of (texts, buttons, fields, switches) is inside the window from side to
+/// side, has a size, and nothing lies over anything else. What lies under a sheet
+/// is not told, so it is not looked at.
+///
+/// The app's zoom is a window of another size in points: 1.6 on a window 460
+/// points wide leaves 287.
+namespace app.layout
+
+/// The windows: the smallest (VultiMacApp.swift:38), the first size, a tall and a wide one.
+pub fn windows() -> Vec<(f32, f32)> { [(460.0, 600.0), (1000.0, 700.0), (500.0, 1300.0), (1900.0, 800.0)] }
+pub fn zooms() -> Vec<f32> { [1.0, 0.75, 1.6] }
+
+pub fn size(mut w: app.walk.Walk, across: f32, down: f32) {
+    w.s.w = across
+    w.s.h = down
+    if w.s.open.there() { w.s.lay_out() }
+    w.scene = ui.Scene.open<app.Msg>(4096, across, down)
+    w.draw()
+}
+
+struct Lies { text: str, r: ui.Rect }
+
+fn cut(r: ui.Rect, by: ui.Rect) -> ui.Rect {
+    let (x, y) = (std.num.max(r.x, by.x), std.num.max(r.y, by.y))
+    ui.Rect { x, y, w: std.num.min(r.x + r.w, by.x + by.w) - x, h: std.num.min(r.y + r.h, by.y + by.h) - y }
+}
+
+/// Of `w` as it was drawn last: "" or the first thing that is wrong. What a list or
+/// a scroll area cuts off at its edge counts as far as it is seen.
+pub fn wrong(w: app.walk.Walk) -> str {
+    let (across, slack) = (w.scene.vp().w, 0.6f32)
+    let nodes: Vec<ui.engine.A11yNode> = []
+    let gone: Vec<u64> = []
+    let bytes: Vec<u8> = []
+    let _ = w.scene.a11y.pack_full(mut nodes, mut gone, mut bytes)
+    let at: std.Map<u64, u64> = std.Map.new()
+    for i in 0..nodes.len() { at.insert(nodes[i].id, i) }
+    let all: Vec<Lies> = []
+    for n in nodes {
+        // Groups, lists and scroll areas hold others.
+        if n.role < 5 || n.role > 9 { continue }
+        let label = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
+        let text = if label.is_empty() { std.text.from_utf8_slice(bytes[n.value_at.to_u64()..(n.value_at + n.value_len).to_u64()]) ?? "" } else { label }
+        if text.is_empty() { continue }
+        let .Some(r) = w.scene.rect_of(ui.Id { bits: n.id }) else { return "no place: $text" }
+        if r.w < 1.0 || r.h < 1.0 { return "no size: $text" }
+        if r.x < -slack || r.x + r.w > across + slack { return "outside, ${r.x} to ${r.x + r.w} of $across: $text" }
+        let up = n.parent
+        let steps: u64 = 0
+        while at.lookup(up) is .Some(p) && steps < 64 {
+            if nodes[p].role == 2 || nodes[p].role == 3 { if w.scene.rect_of(ui.Id { bits: up }) is .Some(by) { r = cut(r, by) } }
+            up = nodes[p].parent
+            steps += 1
+        }
+        if r.w <= slack || r.h <= slack { continue }
+        for o in all {
+            let over = cut(r, o.r)
+            if over.w > slack && over.h > slack { return "'$text' lies over '${o.text}' by ${over.w} and ${over.h}" }
+        }
+        all.push(Lies { text, r })
+    }
+    if all.is_empty() { "nothing is there" } else { "" }
+}
+
+/// At every window and zoom: "" or what is wrong and where.
+pub fn everywhere(mut w: app.walk.Walk) -> str {
+    let found = ""
+    for (x, y) in windows() {
+        for z in zooms() {
+            size(mut w, x / z, y / z)
+            let t = wrong(w)
+            if !t.is_empty() && found.is_empty() { found = "$x by $y at $z: $t" }
+        }
+    }
+    size(mut w, 1000.0, 700.0)
+    found
+}
+
+/// Where the element of that text lies.
+pub fn place(w: app.walk.Walk, text: str) -> Option<ui.Rect> {
+    for n in w.tree() { if n.text == text { return w.scene.rect_of(ui.Id { bits: n.id }) } }
+    .None
+}

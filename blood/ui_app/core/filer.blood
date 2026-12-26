@@ -1,10 +1,10 @@
 // The file panels, the Trash and a folder kept across launches, as one small
 // service: `.fileImporter`, `.fileExporter`, `FileManager.trashItem` and the
 // folder's bookmark in BackupViews.swift, ImportViews.swift and Backup.swift.
-// On the Mac the `shell` session's panels take the stand-ins' place.
-//
-// Every call may wait for the person: it is made from work, never from a draw
-// or an input callback.
+// What `app.device.Panels` answers with, and its two stand-ins: on a disk (the
+// functions `Tray` calls) and in memory. On the Mac the `shell` session's panels
+// take their place. Every call may wait for the person: it is made from work,
+// never from a draw or an input callback.
 namespace app.filer
 
 /// A file the person chose. `bytes` may be a secret (a CSV): the caller wipes it.
@@ -27,70 +27,56 @@ pub enum Saved {
     File { name: str, path: str }
 }
 
-pub service Filer {
-    /// One file of `kind` ("csv", "backup"), read whole when it is at most `most` bytes long.
-    fn choose(kind: str, most: u64) -> Chosen;
-    /// Save as: `name` is what the panel proposes.
-    fn save(name: str, bytes: [u8]) -> Saved;
-    /// To the Trash. False: it is where it was, and the person is told.
-    fn trash(path: str) -> bool;
-    /// A folder to keep: what finds it again after a restart (a bookmark on the Mac).
-    fn folder() -> Option<Vec<u8>>;
-    /// The last part of its name; none when it is not there any more.
-    fn folder_name(kept: [u8]) -> Option<str>;
-    /// Writes `name` in it, over the last one, which stays whole until the new one is.
-    fn write_in(kept: [u8], name: str, bytes: [u8]) -> bool;
-}
-
 /// The last part of a path.
 pub fn last(path: str) -> str {
     let all = path.split("/")
     all[all.len() - 1].clone()
 }
 
-/// STAND-IN on a disk: what lies in `<root>/open/<kind>` is what the panel gives,
-/// what is saved lies in `<root>/saved`, the Trash is `<root>/trash`, and the folder
-/// that is chosen is `<root>/kept`.
-pub layer Desk(move root: str): Filer needs { std.sys.Fs, std.os.Libc } {
-    fn choose(kind: str, most: u64) -> Chosen {
-        let all = try { std.sys.Fs.list("$root/open/$kind")? } catch { _ => return .Cancelled }
-        if all.is_empty() { return .Cancelled }
-        let path = "$root/open/$kind/${all[0].name}"
-        let b = try { std.sys.Fs.read(path)? } catch { _ => return .Unread }
-        if b.len() > most { b.zeroize(); return .TooLarge }
-        .File { file: Picked { name: all[0].name.clone(), path, bytes: b } }
-    }
-    fn save(name: str, bytes: [u8]) -> Saved {
-        try { std.sys.Fs.make_dir_all("$root/saved")?; std.os.save_atomic("$root/saved/$name", bytes)? } catch { _ => return .Failed }
-        .File { name: name.clone(), path: "$root/saved/$name" }
-    }
-    fn trash(path: str) -> bool {
-        try {
-            let b = std.sys.Fs.read(path)?
-            defer b.zeroize()
-            std.sys.Fs.make_dir_all("$root/trash")?
-            std.os.save_atomic("$root/trash/${last(path)}", b)?
-            std.os.unlink(path)?
-            true
-        } catch { _ => false }
-    }
-    fn folder() -> Option<Vec<u8>> {
-        try { std.sys.Fs.make_dir_all("$root/kept")?; .Some(std.bytes.of_str("$root/kept")) } catch { _ => .None }
-    }
-    fn folder_name(kept: [u8]) -> Option<str> {
-        let path = std.text.from_utf8_slice(kept) ?? { return .None }
-        if try { std.sys.Fs.exists(path)? } catch { _ => false } { .Some(last(path)) } else { .None }
-    }
-    fn write_in(kept: [u8], name: str, bytes: [u8]) -> bool {
-        let path = std.text.from_utf8_slice(kept) ?? { return false }
-        try { std.os.save_atomic("$path/$name", bytes)?; true } catch { _ => false }
-    }
+// STAND-IN on a disk: what lies in `<root>/open/<kind>` is what the panel gives,
+// what is saved lies in `<root>/saved`, the Trash is `<root>/trash`, and the folder
+// that is chosen is `<root>/kept`.
+
+pub fn choose(root: str, kind: str, most: u64) -> Chosen needs { std.sys.Fs } {
+    let all = try { std.sys.Fs.list("$root/open/$kind")? } catch { _ => return .Cancelled }
+    if all.is_empty() { return .Cancelled }
+    let path = "$root/open/$kind/${all[0].name}"
+    let b = try { std.sys.Fs.read(path)? } catch { _ => return .Unread }
+    if b.len() > most { b.zeroize(); return .TooLarge }
+    .File { file: Picked { name: all[0].name.clone(), path, bytes: b } }
+}
+
+pub fn save_as(root: str, name: str, bytes: [u8]) -> Saved needs { std.sys.Fs, std.os.Libc } {
+    try { std.sys.Fs.make_dir_all("$root/saved")?; std.os.save_atomic("$root/saved/$name", bytes)? } catch { _ => return .Failed }
+    .File { name: name.clone(), path: "$root/saved/$name" }
+}
+
+pub fn trash(root: str, path: str) -> bool needs { std.sys.Fs, std.os.Libc } {
+    try {
+        let b = std.sys.Fs.read(path)?
+        defer b.zeroize()
+        std.sys.Fs.make_dir_all("$root/trash")?
+        std.os.save_atomic("$root/trash/${last(path)}", b)?
+        std.os.unlink(path)?
+        true
+    } catch { _ => false }
+}
+
+pub fn folder(root: str) -> Option<Vec<u8>> needs { std.sys.Fs } {
+    try { std.sys.Fs.make_dir_all("$root/kept")?; .Some(std.bytes.of_str("$root/kept")) } catch { _ => .None }
+}
+
+pub fn write_in(kept: [u8], name: str, bytes: [u8]) -> bool needs { std.os.Libc } {
+    let path = std.text.from_utf8_slice(kept) ?? { return false }
+    try { std.os.save_atomic("$path/$name", bytes)?; true } catch { _ => false }
 }
 
 /// STAND-IN for the tests, in memory: `panel/<kind>` holds the name of the file the
 /// panel gives, which lies under `files/`. With `panel/broken` there, nothing is
 /// written and nothing goes to the Trash.
-pub layer Drawer(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): Filer {
+pub layer Drawer(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device.Panels {
+    fn save(name: str, bytes: [u8]) -> bool { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("saved/$name", bytes)); true }
+    fn dropped() -> Option<Vec<u8>> { .None }
     fn choose(kind: str, most: u64) -> Chosen {
         std.sync.Shared.with_mutex<app.device.Files, Chosen>(files, |mut f: app.device.Files| -> Chosen {
             let .Some(n) = f.get("panel/$kind") else { return .Cancelled }
@@ -100,7 +86,7 @@ pub layer Drawer(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): File
             .File { file: Picked { name: name.clone(), path: "files/$name", bytes: b } }
         })
     }
-    fn save(name: str, bytes: [u8]) -> Saved {
+    fn save_as(name: str, bytes: [u8]) -> Saved {
         std.sync.Shared.with_mutex<app.device.Files, Saved>(files, |mut f: app.device.Files| -> Saved {
             if f.get("panel/broken").is_some() { return .Failed }
             if f.get("panel/closed").is_some() { return .Cancelled }
@@ -114,7 +100,6 @@ pub layer Drawer(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): File
     fn folder() -> Option<Vec<u8>> {
         std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get("panel/folder") })
     }
-    fn folder_name(kept: [u8]) -> Option<str> { .Some(last(std.text.from_utf8_slice(kept) ?? "")) }
     fn write_in(kept: [u8], name: str, bytes: [u8]) -> bool {
         std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool {
             if f.get("panel/broken").is_some() { return false }
