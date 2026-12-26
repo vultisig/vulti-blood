@@ -103,6 +103,10 @@ pub linear struct Node {
     /// Failures in a row, and when to try again after the last.
     failures: u64,
     again_at: u64,
+    answered: Option<u64>,
+    answers: u64,
+    /// Who may say hello to a server; anyone while there is none.
+    welcome: Vec<[u8; 32]>,
 }
 
 /// The address a key has inside: tailcat's prefix and the key's first ten
@@ -148,7 +152,7 @@ fn make(private: [u8; 32], psk: [u8; 32], relay_host: str, server: bool, o: tcp6
     }
     Node {
         relay, private: kept(private), psk: kept(psk), public, disco: disco_public(private), server, peers: Vec.new_linear<Peer>(), stack,
-        state: State.Joining, hello_at: 0, began: now, relay_heard: now, clock: now, resume: if server { .Up } else { .Calling }, failures: 0, again_at: 0,
+        state: State.Joining, hello_at: 0, began: now, relay_heard: now, clock: now, resume: if server { .Up } else { .Calling }, failures: 0, again_at: 0, answered: .None, answers: 0, welcome: [],
     }
 }
 
@@ -169,10 +173,42 @@ pub fn Node.client(a: tcaddr.Address, private: [u8; 32], relay_host: str, now: u
 /// A server with the key `private` and the pre-shared key `psk`, kept from
 /// run to run, for anyone who has its address.
 pub fn Node.server(private: [u8; 32], psk: [u8; 32], relay_host: str, now: u64) -> Node needs { std.sys.Random } fails { Error } {
-    let n = make(private, psk, relay_host, true, tcp6.Options { connections: 256, backlog: 32 }, now)?
-    n.stack.listen(QR_PORT)
-    n.stack.listen(SYNC_PORT)
-    n
+    make(private, psk, relay_host, true, tcp6.Options { connections: 256, backlog: 32 }, now)?
+}
+
+/// Takes connections to `port` from now on; before, and after `unlisten`, they are refused.
+pub fn Node.listen(mut n: Node, port: u16) { n.stack.listen(port) }
+pub fn Node.unlisten(mut n: Node, port: u16) { n.stack.unlisten(port) }
+
+/// Calls the server for another 10 seconds, after `NoAnswer` or while the first are not over.
+pub fn Node.call_again(mut n: Node, now: u64) {
+    if n.state is .Calling { n.began = now }
+    if !(n.state is .NoAnswer) { return }
+    n.state = .Calling
+    n.began = now
+    n.hello_at = now
+    n.relay_heard = now
+}
+
+/// A client's hello, to hear how far the server is (tailcat's Client.Ping): the answer moves `answered_at`.
+pub fn Node.ping(mut n: Node, mut tx: std.bytes.Bytes) needs { std.sys.Random } { if !n.server && n.state is .Up { hello(mut n, mut tx) } }
+
+/// How often the server has answered.
+pub fn Node.answers(n: Node) -> u64 { n.answers }
+
+/// From the first of these on, a server answers only the clients named. Those it already has stay.
+pub fn Node.allow(mut n: Node, key: [u8; 32]) { if !n.welcome.contains(key) { n.welcome.push(key) } }
+
+/// When the server last answered a hello.
+pub fn Node.answered_at(n: Node) -> Option<u64> { n.answered }
+
+fn hello(mut n: Node, mut tx: std.bytes.Bytes) needs { std.sys.Random } {
+    let m = MEOW.to_vec()
+    m.push_byte(1)
+    m.push_bytes(n.public)
+    m.push_bytes(n.disco)
+    let to = n.peers[0].key
+    put(mut n, to, m, mut tx)
 }
 
 /// Ends it; every key is wiped. The socket is the caller's to close.
@@ -196,7 +232,7 @@ pub fn Node.peer_count(n: Node) -> u64 { n.peers.len() }
 
 /// Notes that the relay is of no more use, and when to try again.
 fn broke(mut n: Node, why: State) needs { std.sys.Random } {
-    if n.state is .Failed | .RelaySilent | .NoAnswer { return }
+    if n.state is .Failed | .RelaySilent { return }
     if n.state is .Up { n.resume = .Up }
     n.state = why
     n.failures = n.failures + 1
@@ -280,11 +316,14 @@ fn packet(mut n: Node, from: [u8; 32], d: [u8], now: u64, wall: std.time.Timesta
         // The key inside is not looked at, as in tailcat: the relay says who
         // it is from. A disco key of zeros is no hello there.
         if d.len() < HELLO_LEN || std.bytes.eq(d[37..69], [0u8; 32]) { return }
+        if n.welcome.len() > 0 && !n.welcome.contains(from) { return }
         if welcome(mut n, from, now) { put(mut n, from, [MEOW[0], MEOW[1], MEOW[2], MEOW[3], 2], mut tx) }
         return
     }
     let .Some(i) = by_key(n, from) else { return }
     if is_meow(d, 2) {
+        n.answered = .Some(now)
+        n.answers = n.answers + 1
         if n.state is .Calling { n.state = .Up }
         return
     }
@@ -395,12 +434,7 @@ pub fn Node.poll(mut n: Node, now: u64, wall: std.time.Timestamp, mut tx: std.by
             n.state = .NoAnswer
             return
         }
-        let hello = MEOW.to_vec()
-        hello.push_byte(1)
-        hello.push_bytes(n.public)
-        hello.push_bytes(n.disco)
-        let to = n.peers[0].key
-        put(mut n, to, hello, mut tx)
+        hello(mut n, mut tx)
         n.hello_at = now + HELLO_EVERY
     }
     if !(n.state is .Up) { return }
@@ -432,6 +466,13 @@ pub fn Node.connect(mut n: Node, port: u16, now: u64) -> Option<tcp6.Id> {
 /// The next connection a client made to a server's port.
 pub fn Node.accept(mut n: Node, port: u16) -> Option<tcp6.Id> { n.stack.accept(port) }
 
+/// This end of a connection, and the other.
+pub fn Node.ends(n: Node, c: tcp6.Id) -> Option<(([u8; 16], u16), ([u8; 16], u16))> {
+    let .Some(p) = n.stack.local_port(c) else { return .None }
+    let .Some(far) = n.stack.peer(c) else { return .None }
+    .Some(((inner_address(n.public), p), far))
+}
+
 pub fn Node.connection(n: Node, c: tcp6.Id) -> tcp6.State { n.stack.state(c) }
 pub fn Node.write(mut n: Node, c: tcp6.Id, data: [u8]) -> u64 { n.stack.write(c, data) }
 /// How much `write` would take.
@@ -440,3 +481,8 @@ pub fn Node.read(mut n: Node, c: tcp6.Id, mut into: std.bytes.Bytes, max: u64) -
 pub fn Node.unsent(n: Node, c: tcp6.Id) -> u64 { n.stack.unsent(c) }
 pub fn Node.close_write(mut n: Node, c: tcp6.Id) { n.stack.close_write(c) }
 pub fn Node.release(mut n: Node, c: tcp6.Id) { n.stack.release(c) }
+/// How much `read` would give.
+pub fn Node.readable(n: Node, c: tcp6.Id) -> u64 { n.stack.readable(c) }
+/// Connections that keep an end of it from being closed without harm (tailcat's DrainTCP): a client's that are not
+/// acknowledged to the end, all of a server's that are not over.
+pub fn Node.busy(n: Node) -> u64 { n.stack.count(!n.server) }

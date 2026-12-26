@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Deliberately broken copies of blood/net/libtailcat, each of which same.py, live.py or again.py must catch:
+broken.py FOLDER_OF_TAILCAT_H REAL.so PEER SCRATCH [NUMBER ...]. About 40 s each; 99 is an unbroken copy, which none may."""
+import pathlib, re, shutil, subprocess, sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+TOP = HERE.parents[2]
+COPIES = [
+    ("tc.c", "if ((!buffer && capacity) || ", "if (", "NULL handed on", "same"),
+    ("tc.c", "*out = s == TC_CLOSED || (", "*out = (", "a closed handle is not readable", "same"),
+    ("text.blood", "if !end.at_end() { fail", "if false { fail", "more after the configuration", "same"),
+    ("text.blood", "if zero(c.key) {", "if false {", "a key that is none", "same"),
+    ("text.blood", 'hexed("discokey:", a.disco)', 'hexed("discokey:", a.server)', "the wrong key told", "same"),
+    ("wait.blood", "        k.cancelled = true\n        wake(mut k.flags)\n", "        k.cancelled = true\n", "a cancelled call goes on waiting", "blood-blood"),
+    ("wait.blood", "else if now >= until { .Some(timed_out()) }", "else if false { .Some(timed_out()) }", "a deadline ignored", "same"),
+    ("api.blood", "    let ok = match find(h, true)? {", "    let ok = match find(h, false)? {", "a handle lives on after its close", "same"),
+    ("api.blood", "end(find(x, true) catch { _ => continue })", "let _ = x", "handles left when their peer is closed", "again"),
+    ("api.blood", "        if want.any({ k => k is .NoToken }) {", "        if false {", "refused in another order", "same"),
+    ("api.blood", "    defer wrote(c.p, c.serial)\n", "", "the right to write kept", "blood-blood"),
+    ("engine.blood", "        nudge(s)\n        f\n", "        f\n", "a close that waits for the relay's next word", "again"),
+    ("engine.blood", "(ready && p.with_mutex", "(take && p.with_mutex", "nothing is said until a timer runs out", "again"),
+    ("engine.blood", "    if t != 0 { Thread.join(t) }\n", "", "threads left", "again"),
+    ("engine.blood", "s.node[0].unlisten(port)", "let _ = port", "a closed listener goes on listening", "blood-blood"),
+    ("engine.blood", "if s.items[i].conn is .Some(id) { s.node[0].release(id) }", "if s.items[i].conn is .Some(id) { let _ = id }", "a closed connection is not closed", "blood-blood"),
+    ("engine.blood", ".PeerFinished | .Closed => no(Bad", ".PeerFinished => .None, .Closed => no(Bad", "the peer's end not told", "blood-blood"),
+]
+h, real, peer, scratch = [pathlib.Path(x).resolve() for x in sys.argv[1:5]]
+only = [int(x) for x in sys.argv[5:]] or range(len(COPIES))
+
+
+def run(cmd, log):
+    try:
+        r = subprocess.run([str(x) for x in cmd], capture_output=True, text=True, timeout=150)
+    except subprocess.TimeoutExpired:
+        return False, "never ends"
+    log.write_text(r.stdout + r.stderr)
+    bad = [l for l in (r.stdout + r.stderr).splitlines() if re.match("DIFFERS|FAILED|[A-Za-z]*Error", l)]
+    return r.returncode == 0, bad[0] if bad else ""
+
+
+good = 0
+for i in only:
+    file, old, new, why, by = COPIES[i] if i < 99 else ("tc.c", "", "", "not broken", "")
+    d = scratch / f"b{i}"
+    shutil.rmtree(d, ignore_errors=True)
+    for p in ("blood/net", "blood/xchacha", "checks/net/tailcat", "checks/net/libtailcat", "checks/net/tailcat-peer"):
+        shutil.copytree(TOP / p, d / p, ignore=shutil.ignore_patterns(".blood", "target"))
+    if old:
+        f = d / "blood/net/libtailcat" / file
+        s = f.read_text()
+        assert s.count(old) == 1, (i, why, s.count(old))
+        f.write_text(s.replace(old, new))
+    c = d / "checks/net/libtailcat"
+    ok, note = run([c / "build.sh", h, d / "out"], d / "build.txt")
+    assert ok, (i, why, (d / "build.txt").read_text()[-800:])
+    so = d / "out/libtailcat.so"
+    subprocess.run(["cc", "-shared", "-o", so, "-Wl,--whole-archive", d / "out/libtailcat.a", "-Wl,--no-whole-archive", "-pthread", "-lm"], check=True)
+    for b in [by] if by else ["same", "blood-blood", "again"]:
+        if b == "same":
+            ok, note = run([c / "../tailcat-peer/loopback.sh", "python3", c / "same.py", real, so], d / "run.txt")
+        else:
+            ok, note = run([c / "live.sh", real, so, peer, d / "run", b], d / "run.txt")
+        if not ok:
+            break
+    fine = ok != bool(by)
+    good += fine
+    print(f"{('NOT CAUGHT', 'caught')[not ok] if by else ('CAUGHT', 'as it should')[ok]}  {i:2} {why}: {note[:150]}", flush=True)
+    shutil.rmtree(d / "out", ignore_errors=True)
+print(f"{good} of {len(only)} as they should")
+sys.exit(good != len(only))

@@ -1,0 +1,15 @@
+# Checks of blood/net/libtailcat
+
+Report, and how to run each: `reports/net/libtailcat.md`. On a Mac: `reports/net/status.md`, "For the Mac session".
+
+| | |
+|---|---|
+| `build.sh` | the static library, from any place that has `blood` 0.0.23 |
+| `mac.sh` | on a Mac: build, compare, and one small run through a public relay |
+| `same.py` | the same calls to Go's library and ours, nobody answering |
+| `live.sh`, `live.py`, `again.py` | servers and clients by either library, through a relay here (root, Linux) |
+| `broken.py` | broken copies, which those must catch; three at a time take about 5 minutes |
+| `size.sh`, `size.c` | what each library adds to a program |
+| `tc.py` | the header by ctypes |
+
+PEER is `checks/net/tailcat-peer` built. Go's library: tailcat v0.8.0, `go build -buildmode=c-shared` (`c-archive` for `size.sh`) of `./cmd/libtailcat` with its `build-tags.txt`.

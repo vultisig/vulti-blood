@@ -1,0 +1,16 @@
+/// EXPERIMENT (reports/net/libtailcat.md): the C interface of Tailscale's libtailcat (tailcat.h, ABI 1)
+/// over the tailcat in Blood. Not shipped, and read by no cryptographer.
+Package {
+    name: "libtailcat"
+    version: "0.1.0"
+    caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler]
+    ffi: Ffi { symbols: ["tcb_*"] }
+    deps: [
+        Dep { name: "tailcat", source: .Path { path: "../tailcat" }, caps: [.Random, .Net, .Env, .Fs, .Stdio, .Clock], allow_ffi: true }
+        Dep { name: "secure", source: .Path { path: "../secure" }, caps: [.Fs] }
+        Dep { name: "relaymap", source: .Path { path: "../relaymap" }, caps: [], allow_ffi: true }
+        Dep { name: "tcaddr", source: .Path { path: "../tcaddr" }, caps: [], allow_ffi: true }
+        Dep { name: "tcp6", source: .Path { path: "../tcp6" }, caps: [.Random, .Env, .Stdio], allow_ffi: true }
+        Dep { name: "tls", source: .Blood, caps: [.Fs] }
+    ]
+}

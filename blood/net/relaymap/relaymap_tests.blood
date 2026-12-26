@@ -92,3 +92,11 @@ test "the better of two, also when it is the first" {
     p.receive(OK, 580, mut tx)
     assert p.done() && p.time() == .Some(30)
 }
+
+test "a region by itself" {
+    let r = relaymap.region_of(b"{\"RegionID\":7,\"RegionCode\":\"x\",\"Nodes\":[{\"HostName\":\"a.example\",\"DERPPort\":8443},{\"HostName\":\"b.example\",\"STUNOnly\":true}]}")?
+    assert r.id == 7 && r.code == "x" && r.nodes.len() == 1 && r.nodes[0].host == "a.example" && r.nodes[0].derp_port == 8443
+    for bad in ["", "3", "{} {}", "{\"RegionID\":\"7\"}"] {
+        assert try { let _ = relaymap.region_of(std.bytes.of_str(bad))?; false } catch { relaymap.BadMap { .. } => true }
+    }
+}

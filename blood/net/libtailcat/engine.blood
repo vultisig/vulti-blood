@@ -1,0 +1,617 @@
+// One client or server: a node (../tailcat), which knows nothing of sockets, and the thread that has its connection to the relay.
+// The node is only touched under the lock; TLS, name lookup and the socket are the thread's alone.
+namespace libtailcat
+
+
+/// tailcat's patience with a server that does not answer (Client.ping).
+const ANSWER_NS: u64 = 10_000_000_000
+/// Until a relay's TCP connection stands. After it the node counts (10 s to be let in).
+const DIAL_MS: u64 = 5_000
+const PIECE: u64 = 65_536
+
+/// A thread of the system's, made in C (tc.c): what it runs has to be an export, and only C may call one.
+pub extern service Thread {
+    /// Runs `tcb_work(h)` on a new thread; 0 if there is none.
+    fn begin(h: u64) -> u64 = "tcb_thread_begin"
+    /// Waits for its end.
+    fn join(t: u64) = "tcb_thread_join"
+}
+
+/// A listener or a connection that has a handle.
+struct Item {
+    serial: u64,
+    handle: u64,
+    port: u16,
+    conn: Option<tcp6.Id>,
+    /// A connection's, this one first.
+    ends: (([u8; 16], u16), ([u8; 16], u16)),
+    /// Calls inside, and whether one of them writes: one at a time.
+    inside: u64,
+    writing: bool,
+    closed: bool,
+}
+
+pub linear struct State {
+    node: Vec<tailcat.Node>,
+    /// What the node has to say to the relay, until the thread takes it.
+    tx: std.bytes.Bytes,
+    area: tcaddr.Region,
+    started: bool,
+    closed: bool,
+    /// Calls that are inside: `close` waits for them.
+    inside: u64,
+    items: Vec<Item>,
+    serial: u64,
+    flags: Vec<std.sync.Shared<std.sync.WaitFlag>>,
+    wakers: Vec<std.sys.Waker>,
+    /// 0: none.
+    thread: u64,
+    /// A server's address. Secret.
+    address: str,
+}
+
+pub fn millis() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
+
+pub fn peer(move n: tailcat.Node, area: tcaddr.Region, address: str) -> std.sync.Shared<std.sync.Mutex<State>> {
+    let node = Vec.new_linear<tailcat.Node>()
+    node.push_linear(n)
+    std.sync.Shared.new_mutex<State>(State {
+        node, tx: std.bytes.Bytes.new(), area: area.clone(), started: false, closed: false, inside: 0, items: [], serial: 0,
+        flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>(), wakers: [], thread: 0, address: address.clone(),
+    })
+}
+
+/// Tells the thread that there is something to do.
+pub fn nudge(s: State) { for w in s.wakers { w.wake() } }
+
+/// The same, if there is by now.
+fn due(s: State, now: u64) { if s.tx.len() > 0 || (s.node[0].next() ?? NEVER) <= now { nudge(s) } }
+
+/// Starts the thread, once.
+pub fn start(p: std.sync.Shared<std.sync.Mutex<State>>) needs { Thread } fails { Bad } {
+    let first = p.with_mutex({ mut s =>
+        let f = !s.started && !s.closed
+        s.started = true
+        f
+    })
+    if !first { return }
+    let h = put(Handle.Peer { p: p.share(), server: false })
+    let t = if h == 0 { 0u64 } else { Thread.begin(h) }
+    if t == 0 {
+        p.with_mutex({ mut s => s.started = false })
+        if h != 0 { if std.hot.try_box_into_inner<Handle>(h) is .Some(x) { end(move x) } }
+        fail failure("no thread")
+    }
+    p.with_mutex({ mut s => s.thread = t })
+}
+
+/// A reference to it is of no more use.
+pub fn drop_peer(move p: std.sync.Shared<std.sync.Mutex<State>>) { p.release_mutex_with({ move s => bury(move s) }) }
+
+// ---- what a call waits for
+
+@derive(Copy)
+pub enum Ask {
+    /// The relay has let us in; for a client, the server has answered.
+    Up,
+    /// A connection to this port begins, and then stands.
+    Dial(u16),
+    Stand(u64),
+    /// Someone called this listener.
+    Accept(u64),
+    /// At most so much.
+    Read(u64, u64),
+    /// The right to write, one at a time.
+    Turn(u64),
+    Write(u64),
+    /// More answers than these.
+    Pong(u64),
+    /// No connection is under way any more.
+    Quiet,
+}
+
+pub struct Answer { n: u64 = 0, bytes: std.bytes.Bytes = std.bytes.Bytes.new(), bad: Option<Bad> = .None }
+
+fn item(s: State, serial: u64) -> Option<u64> { s.items.find_index { x => x.serial == serial } }
+
+fn no(move b: Bad) -> Option<Answer> { .Some(Answer { bad: .Some(b) }) }
+
+/// Asked under the lock: the answer, if there is one by now.
+fn look(mut s: State, ask: Ask, data: [u8], now: u64) -> Option<Answer> needs { std.sys.Random } {
+    match ask {
+        .Up => match s.node[0].state() {
+            .Up => .Some(Answer {}),
+            .NoAnswer => no(timed_out()),
+            _ => .None,
+        },
+        .Dial(port) => match s.node[0].connect(port, now) {
+            .Some(id) => .Some(Answer { n: put_item(mut s, port, .Some(id)) }),
+            .None => .None,
+        },
+        .Accept(serial) => {
+            let .Some(i) = item(s, serial) else { return no(interrupted()) }
+            if s.items[i].closed { return no(interrupted()) }
+            let port = s.items[i].port
+            match s.node[0].accept(port) {
+                .Some(id) => .Some(Answer { n: put_item(mut s, port, .Some(id)) }),
+                .None => .None,
+            }
+        },
+        .Pong(before) => if s.node[0].answers() > before { .Some(Answer {}) } else { .None },
+        .Quiet => if s.node[0].busy() == 0 { .Some(Answer {}) } else { .None },
+        .Stand(serial) | .Read(serial, _) | .Turn(serial) | .Write(serial) => {
+            let .Some(i) = item(s, serial) else { return no(interrupted()) }
+            if s.items[i].closed { return no(interrupted()) }
+            let .Some(id) = s.items[i].conn else { return no(wrong_kind()) }
+            let st = s.node[0].connection(id)
+            if ask is .Turn(_) {
+                if s.items[i].writing { return .None }
+                s.items[i].writing = true
+                return .Some(Answer {})
+            }
+            if ask is .Read(_, max) {
+                let a = Answer {}
+                a.n = s.node[0].read(id, mut a.bytes, max)
+                if a.n > 0 { return .Some(a) }
+                return match st {
+                    .Connecting | .Open => .None,
+                    .PeerFinished | .Closed => no(Bad { code: EOF, text: "EOF" }),
+                    _ => no(ended("read", st)),
+                }
+            }
+            if ask is .Write(_) {
+                if !(st is .Connecting | .Open | .PeerFinished) { return no(ended("write", st)) }
+                let k = s.node[0].write(id, data)
+                return if k > 0 { .Some(Answer { n: k }) } else { .None }
+            }
+            match st {
+                .Connecting => .None,
+                .Open | .PeerFinished => .Some(Answer {}),
+                _ => no(ended("connect", st)),
+            }
+        },
+    }
+}
+
+fn ended(what: str, s: tcp6.State) -> Bad {
+    let why = match s {
+        .Reset => "connection reset by peer",
+        .Refused => "connection was refused",
+        .TimedOut => "operation timed out",
+        .NoPort => "no port is free",
+        .Closed => "endpoint is closed for send",
+        _ => "the connection is gone",
+    }
+    failure("$what tcp: $why")
+}
+
+/// Waits until `look` has an answer: it is asked at once and then whenever something changed. `limit` is a time.
+pub fn wait(p: std.sync.Shared<std.sync.Mutex<State>>, t: Option<std.sync.Shared<std.sync.Mutex<Token>>>, limit: u64, ask: Ask, data: [u8]) -> Answer needs { std.sys.Clock, std.sys.Random } fails { Bad } {
+    while true {
+        let f = flag()
+        let (until, barred) = allowed(t, f)
+        let now = millis()
+        let got: Option<Answer> = if barred is .Some(b) { no(b.clone()) } else { p.with_mutex({ mut s =>
+            if s.closed { no(interrupted()) } else {
+                let r = look(mut s, ask, data, now)
+                if r is .None { add(mut s.flags, f.share()) }
+                due(s, now)
+                r
+            }
+        }) }
+        if got is .None {
+            let n = nanos()
+            let end = if until < limit { until } else { limit }
+            if end > n { let _ = f.with({ g => g.wait_timeout(end - n) }) }
+            if limit < until && nanos() >= limit { got = no(timed_out()) }
+        }
+        // Set or not, nobody needs it any more: the lists drop it.
+        f.with({ g => g.notify_all() })
+        f.release()
+        if got is .Some(a) {
+            if a.bad is .Some(b) { fail b.clone() }
+            return a.clone()
+        }
+    }
+    fail interrupted()
+}
+
+// ---- listeners and connections
+
+fn put_item(mut s: State, port: u16, conn: Option<tcp6.Id>) -> u64 {
+    s.serial = s.serial + 1
+    let none: ([u8; 16], u16) = ([0; 16], 0)
+    let ends = (none, none)
+    if conn is .Some(id) { ends = s.node[0].ends(id) ?? ends }
+    s.items.push(Item { serial: s.serial, handle: 0, port, conn, ends, inside: 0, writing: false, closed: false })
+    s.serial
+}
+
+/// A server takes connections to `port` from now on, or to one nobody has yet if it is 0.
+pub fn listen(p: std.sync.Shared<std.sync.Mutex<State>>, port: u16) -> u64 needs { std.sys.Random } fails { Bad } {
+    let dice = try { std.bytes.load_u32_be(std.sys.Random.bytes(4)?, 0).to_u64() } catch { std.os.Errno { .. } => fail failure("no random bytes") }
+    let got = p.with_mutex({ mut s =>
+        let n = port
+        // Of the 16384 that are for this, there is one.
+        let i: u64 = 0
+        while n == 0 && i < 16384 {
+            let k = (49152 + (dice + i) % 16384).to_u16()
+            if !listens(s, k) { n = k }
+            i = i + 1
+        }
+        if s.closed || n == 0 || listens(s, n) { 0u64 } else {
+            s.node[0].listen(n)
+            put_item(mut s, n, .None)
+        }
+    })
+    if got == 0 { fail failure("listen tcp :$port: port is in use") }
+    got
+}
+
+fn listens(s: State, port: u16) -> bool { s.items.any { x => x.conn is .None && x.port == port && !x.closed } }
+
+pub fn named(p: std.sync.Shared<std.sync.Mutex<State>>, serial: u64, handle: u64) -> bool {
+    p.with_mutex({ mut s =>
+        if item(s, serial) is .Some(i) {
+            s.items[i].handle = handle
+            !s.closed && !s.items[i].closed
+        } else { false }
+    })
+}
+
+/// Goes in, if it is open; `serial` is 0 for the peer itself. Each needs a `leave`.
+pub fn enter(p: std.sync.Shared<std.sync.Mutex<State>>, serial: u64) -> bool {
+    p.with_mutex({ mut s =>
+        let i = if serial == 0 { Option<u64>.None } else { item(s, serial) }
+        if s.closed || (serial > 0 && i is .None) { return false }
+        if i is .Some(k) {
+            if s.items[k].closed { return false }
+            s.items[k].inside = s.items[k].inside + 1
+        }
+        s.inside = s.inside + 1
+        true
+    })
+}
+
+pub fn leave(p: std.sync.Shared<std.sync.Mutex<State>>, serial: u64) {
+    p.with_mutex({ mut s =>
+        s.inside = s.inside - 1
+        let ends = s.closed
+        if serial > 0 { if item(s, serial) is .Some(k) {
+            s.items[k].inside = s.items[k].inside - 1
+            ends = ends || s.items[k].closed
+        } }
+        if ends { wake(mut s.flags) }
+    })
+}
+
+/// Another may write now.
+pub fn wrote(p: std.sync.Shared<std.sync.Mutex<State>>, serial: u64) {
+    p.with_mutex({ mut s =>
+        if item(s, serial) is .Some(i) { s.items[i].writing = false }
+        wake(mut s.flags)
+    })
+}
+
+/// Nothing more will be written to it.
+pub fn finish(p: std.sync.Shared<std.sync.Mutex<State>>, serial: u64, now: u64) {
+    p.with_mutex({ mut s =>
+        if item(s, serial) is .Some(i) { if s.items[i].conn is .Some(id) { s.node[0].close_write(id) } }
+        due(s, now)
+    })
+}
+
+/// Whether a read would not wait.
+pub fn ready(p: std.sync.Shared<std.sync.Mutex<State>>, serial: u64) -> bool {
+    p.with_mutex({ mut s =>
+        let .Some(i) = item(s, serial) else { return false }
+        let .Some(id) = s.items[i].conn else { return false }
+        s.node[0].readable(id) > 0 || !(s.node[0].connection(id) is .Connecting | .Open)
+    })
+}
+
+/// What tc_info tells; nothing of a server that was not started.
+pub fn told(p: std.sync.Shared<std.sync.Mutex<State>>, serial: u64, server: bool) -> str {
+    p.with_mutex({ mut s =>
+        let me = s.node[0].public_key()
+        let here = tailcat.inner_address(me)
+        if serial == 0 {
+            if !server { return "{\"public_key\":\"${hexed("nodekey:", me)}\"}" }
+            if !s.started { return "" }
+            return "{\"address\":${js(s.address)},\"local_address\":\"${std.sys.format_ipv6(here)}\",\"public_key\":\"${hexed("nodekey:", me)}\"}"
+        }
+        let .Some(i) = item(s, serial) else { return "" }
+        let a = end_text((here, s.items[i].port))
+        match s.items[i].conn {
+            .None => "{\"local_address\":\"$a\",\"network\":1}",
+            .Some(_) => "{\"local_address\":\"${end_text(s.items[i].ends.0)}\",\"network\":1,\"remote_address\":\"${end_text(s.items[i].ends.1)}\"}",
+        }
+    })
+}
+
+/// Ends one of them: what was written still goes out, calls inside return. False if it was closed before.
+pub fn close_item(p: std.sync.Shared<std.sync.Mutex<State>>, serial: u64) -> bool needs { std.sys.Clock } {
+    let now = millis()
+    let first = p.with_mutex({ mut s =>
+        let i = item(s, serial) ?? std.u64.MAX
+        if s.closed || i == std.u64.MAX { return false }
+        if s.items[i].closed { return false }
+        s.items[i].closed = true
+        if s.items[i].conn is .Some(id) { s.node[0].release(id) } else {
+            let port = s.items[i].port
+            s.node[0].unlisten(port)
+        }
+        wake(mut s.flags)
+        due(s, now)
+        true
+    })
+    if !first { return false }
+    empties(p, serial)
+    p.with_mutex({ mut s => s.items.retain { x => x.serial != serial } })
+    true
+}
+
+/// Waits until no call is inside.
+fn empties(p: std.sync.Shared<std.sync.Mutex<State>>, serial: u64) {
+    while true {
+        let f = flag()
+        let left = p.with_mutex({ mut s =>
+            let n = s.inside
+            if serial > 0 { n = if item(s, serial) is .Some(i) { s.items[i].inside } else { 0 } }
+            if n > 0 { add(mut s.flags, f.share()) }
+            n
+        })
+        if left > 0 { let _ = f.with({ g => g.wait_timeout(1_000_000_000) }) }
+        f.with({ g => g.notify_all() })
+        f.release()
+        if left == 0 { return }
+    }
+}
+
+/// Ends it all: calls inside return, the thread is gone, the keys are wiped. The handles its listeners and connections had;
+/// none if it was closed before.
+pub fn close(p: std.sync.Shared<std.sync.Mutex<State>>) -> Option<Vec<u64>> needs { Thread } {
+    let first = p.with_mutex({ mut s =>
+        let f = !s.closed
+        s.closed = true
+        wake(mut s.flags)
+        nudge(s)
+        f
+    })
+    if !first { return .None }
+    empties(p, 0)
+    let t = p.with_mutex({ mut s => std.mem.replace(mut s.thread, 0) })
+    if t != 0 { Thread.join(t) }
+    p.with_mutex({ mut s =>
+        empty(mut s)
+        let all: Vec<u64> = []
+        for x in s.items { if x.handle != 0 { all.push(x.handle) } }
+        s.items = []
+        Option<Vec<u64>>.Some(all)
+    })
+}
+
+fn empty(mut s: State) {
+    let nodes = std.mem.replace(mut s.node, Vec.new_linear<tailcat.Node>())
+    Vec.drain_with(move nodes) { move n => n.close() }
+    let a = std.bytes.of_str(std.mem.replace(mut s.address, ""))
+    std.Vec.zeroize(mut a)
+    let w = std.mem.replace(mut s.wakers, [])
+    for x in move w { x.release() }
+}
+
+/// The last reference is gone.
+pub fn bury(move s: State) {
+    empty(mut s)
+    let State { node, flags, wakers, .. } = move s
+    Vec.drain_with(move wakers) { move w => w.release() }
+    Vec.drain_with(move node) { move n => n.close() }
+    Vec.drain_with(move flags) { move f => f.release() }
+}
+
+// ---- the thread
+
+pub fn serve(p: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Env, std.sys.Fs } {
+    let poller = std.sys.Poll.open() catch { _ => return }
+    defer { let _ = try std.sys.Poll.close(mut poller) }
+    let waker = poller.waker(std.sys.Token { raw: 2 }) catch { _ => return }
+    let (area, shut) = p.with_mutex({ mut s =>
+        s.wakers.push(waker)
+        (s.area.clone(), s.closed)
+    })
+    if shut || area.nodes.len() == 0 { return }
+    let k: u64 = 0
+    while !is_closed(p) {
+        let node = area.nodes[k % area.nodes.len()].clone()
+        let up = false
+        try {
+            let l = dial(p, mut poller, node)?
+            defer drop(move l, mut poller)
+            // To a relay on another port than HTTPS's, the name has it.
+            let name = if node.derp_port == 0 || node.derp_port == 443 { node.host.clone() } else { "${node.host}:${node.derp_port}" }
+            let now = millis()
+            p.with_mutex({ mut s =>
+                // The first time too: it may be long since the node was made, and its patience with the relay starts here.
+                s.node[0].lost(now)
+                let _ = try s.node[0].rejoin(name, now, mut s.tx)
+            })
+            up = pass(p, mut poller, mut l)?
+        } catch { _ => {} }
+        if is_closed(p) { break }
+        // Another relay of the region, if this one never let us in.
+        if !up { k = k + 1 }
+        let now = millis()
+        let at = p.with_mutex({ mut s =>
+            s.node[0].lost(now)
+            wake(mut s.flags)
+            s.node[0].rejoin_at()
+        })
+        nap(p, mut poller, at ?? now + 1000)
+    }
+}
+
+fn is_closed(p: std.sync.Shared<std.sync.Mutex<State>>) -> bool { p.with_mutex({ mut s => s.closed }) }
+
+fn nap(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, until: u64) needs { std.sys.Poll, std.sys.Clock } {
+    while !is_closed(p) {
+        let now = millis()
+        if now >= until { return }
+        let events: Vec<std.sys.PollEvent> = []
+        if try { std.sys.Poll.wait(mut poller, mut events, .Some((until - now) * 1_000_000))?; false } catch { _ => true } { return }
+    }
+}
+
+/// The connection to a relay, TLS on it.
+linear struct Line { fd: std.os.Fd, cover: secure.Channel, wire: std.bytes.Bytes }
+
+/// It could not be made, or broke.
+@derive(Copy)
+struct Lost {}
+
+fn drop(move l: Line, mut poller: std.sys.Poller) needs { std.sys.Net, std.sys.Poll } {
+    let Line { fd, cover, .. } = move l
+    let bye = std.bytes.Bytes.new()
+    cover.close(mut bye)
+    if bye.len() > 0 { let _ = try std.sys.Net.send_from(fd, bye, 0) }
+    let _ = try std.sys.Poll.deregister_fd(mut poller, fd.borrow())
+    std.sys.Net.close_quiet(move fd)
+}
+
+fn roots() -> tls.TrustStore needs { std.sys.TlsRoots, std.sys.Env, std.sys.Fs } fails { Lost } {
+    // As Go does it on Linux. On macOS and iOS it asks the system alone.
+    if std.os.target() is .Linux {
+        if std.sys.Env.var("SSL_CERT_FILE") is .Some(f) {
+            if !f.is_empty() { return try { tls.TrustStore.from_pem(std.bytes.of_str(std.sys.Fs.read_text(f)?))? } catch { _ => fail Lost {} } }
+        }
+    }
+    try { tls.TrustStore.system()? } catch { _ => fail Lost {} }
+}
+
+/// Where a relay may be: its IPv4 address, then its IPv6 one, as the map has them, or what the name says.
+fn places(n: tcaddr.Node) -> Vec<std.sys.SocketAddr> needs { std.sys.Dns } {
+    let port = if n.derp_port == 0 { 443u16 } else { n.derp_port.to_u16() }
+    let texts: Vec<str> = []
+    for t in [n.v4.clone(), n.v6.clone()] { if !t.is_empty() && t != "none" { texts.push(t.clone()) } }
+    if texts.len() == 0 { texts = try { std.sys.Dns.resolve(n.host)? } catch { _ => [] } }
+    try { std.sys.SocketAddr.from_dns(texts, port)? } catch { std.Malformed { .. } => [] }
+}
+
+fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n: tcaddr.Node) -> Line
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Env, std.sys.Fs } fails { Lost } {
+    if n.derp_port < 0 || n.derp_port > 65535 { fail Lost {} }
+    let seed: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut seed)
+    try {
+        let r = std.sys.Random.bytes(32)?
+        let _ = std.slice.copy_bytes(mut seed, r)
+        std.Vec.zeroize(mut r)
+    } catch { _ => fail Lost {} }
+    let store = roots()?
+    let c = secure.Channel.new(n.host, n.cert, n.insecure, move store, seed, std.sys.Clock.wall()) catch { _ => fail Lost {} }
+    let wire = std.bytes.Bytes.new()
+    for a in places(n) {
+        if is_closed(p) { break }
+        if connected(p, mut poller, a) is .Some(fd) {
+            let _ = try c.start(mut wire)
+            return Line { fd, cover: c, wire }
+        }
+    }
+    c.close(mut wire)
+    fail Lost {}
+}
+
+fn connected(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, a: std.sys.SocketAddr) -> Option<std.os.Fd> needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
+    let started = std.sys.Net.connect_start(a) catch { _ => return .None }
+    let (fd, wait) = match move started { .Connected { fd } => (fd, false), .InProgress { fd } => (fd, true) }
+    let until = millis() + DIAL_MS
+    let ok = try {
+        std.sys.Poll.register_fd(mut poller, fd.borrow(), std.sys.Token { raw: 1 }, if wait { std.sys.Interest.of(.Writable) } else { std.sys.Interest.of(.Readable) })?
+        let done = !wait
+        while !done && !is_closed(p) && millis() < until {
+            let events: Vec<std.sys.PollEvent> = []
+            let _ = std.sys.Poll.wait(mut poller, mut events, .Some((until - std.num.min(millis(), until)) * 1_000_000))?
+            for e in events { if e.token.raw == 1 { done = true } }
+        }
+        if done && wait { std.sys.Net.connect_finish(fd)? }
+        done
+    } catch { std.sys.IoError { .. } => false }
+    if ok { return .Some(fd) }
+    let _ = try std.sys.Poll.deregister_fd(mut poller, fd.borrow())
+    std.sys.Net.close_quiet(move fd)
+    .None
+}
+
+/// Carries on until the connection breaks or the peer is closed. Whether the relay ever let us in.
+fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut l: Line) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } fails { Lost } {
+    let rx = std.bytes.Bytes.with_capacity(PIECE)
+    let plain = std.bytes.Bytes.new()
+    let tx = std.bytes.Bytes.new()
+    let up = false
+    while true {
+        let now = millis()
+        let wall = std.sys.Clock.wall()
+        let ready = l.cover.ready()
+        // The node looks at how much waits to know when to hold back, so it is taken only as it can go out.
+        let take = ready && tx.len() == 0 && l.wire.len() == 0
+        let (next, stop) = p.with_mutex({ mut s =>
+            if s.closed {
+                // What was written goes out if the network takes it at once.
+                s.node[0].poll(now, wall, mut s.tx)
+                if ready { while s.tx.len() > 0 && l.wire.len() < 4 * PIECE {
+                    let k = std.num.min(s.tx.len(), PIECE)
+                    let _ = try l.cover.send(s.tx.view_of()[..k], mut l.wire)
+                    s.tx.consume(k)
+                } }
+                (Option<u64>.None, true)
+            } else {
+                if plain.len() > 0 { s.node[0].receive(plain, now, wall, mut s.tx) } else { s.node[0].poll(now, wall, mut s.tx) }
+                if take { std.mem.swap(mut tx, mut s.tx) }
+                wake(mut s.flags)
+                let st = s.node[0].state()
+                if !(st is .Joining | .Rejoining | .Failed | .RelaySilent) { up = true }
+                (s.node[0].next(), st is .Failed | .RelaySilent)
+            }
+        })
+        plain.clear()
+        if stop {
+            if l.wire.len() > 0 { let _ = try std.sys.Net.send_from(l.fd, l.wire, 0) }
+            return up
+        }
+        while ready && tx.len() > 0 && l.wire.len() < PIECE {
+            let k = std.num.min(tx.len(), PIECE)
+            l.cover.send(tx.view_of()[..k], mut l.wire) catch { _ => fail Lost {} }
+            tx.consume(k)
+        }
+        let full = false
+        while l.wire.len() > 0 && !full {
+            let k = std.sys.Net.send_from(l.fd, l.wire, 0) catch { std.sys.IoError { kind, .. } => {
+                if !(kind is .WouldBlock) { fail Lost {} }
+                full = true
+                0
+            } }
+            l.wire.consume(k)
+        }
+        // More waited than one piece, or it had to wait for the cover's own words: at once again.
+        let more = !full && (tx.len() > 0 || (ready && p.with_mutex({ mut s => s.tx.len() > 0 })))
+        let interest = if full { std.sys.Interest.of(.Readable).with(.Writable) } else { std.sys.Interest.of(.Readable) }
+        std.sys.Poll.modify_fd(mut poller, l.fd.borrow(), std.sys.Token { raw: 1 }, interest) catch { _ => fail Lost {} }
+        let at = millis()
+        let until = next ?? at + 1000
+        let events: Vec<std.sys.PollEvent> = []
+        let _ = std.sys.Poll.wait(mut poller, mut events, .Some(if more || until <= at { 0 } else { (until - at) * 1_000_000 })) catch { _ => fail Lost {} }
+        for _ in 0..16u64 {
+            rx.clear()
+            let k = std.sys.Net.recv_upto(l.fd, mut rx, PIECE) catch { std.sys.IoError { kind, .. } => {
+                if !(kind is .WouldBlock) { fail Lost {} }
+                break
+            } }
+            if k == 0 { return up }
+            l.cover.receive(rx, mut plain, mut l.wire) catch { _ => {
+                let _ = try std.sys.Net.send_from(l.fd, l.wire, 0)
+                return up
+            } }
+            if l.wire.len() > 0 || plain.len() >= 4 * PIECE { break }
+        }
+    }
+    up
+}

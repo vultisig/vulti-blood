@@ -1,0 +1,164 @@
+// The texts of the interface: keys, configurations, and what is told in JSON, as the Go library has them (internal/capi).
+namespace libtailcat
+
+pub const OK: i32 = 0
+pub const INVALID: i32 = 1
+pub const CLOSED: i32 = 2
+pub const TIMEOUT: i32 = 3
+pub const CANCELLED: i32 = 4
+pub const FAILURE: i32 = 5
+pub const EOF: i32 = 6
+
+/// Why a call did not do it. The text never holds what was given: that can be a secret.
+@derive(Eq, Show)
+pub struct Bad { pub code: i32, pub text: str }
+
+pub fn invalid(what: str) -> Bad { Bad { code: INVALID, text: if what.is_empty() { "invalid argument" } else { "invalid argument: $what" } } }
+pub fn closed() -> Bad { Bad { code: CLOSED, text: "invalid or closed tailcat handle" } }
+/// Closed while a call was inside.
+pub fn interrupted() -> Bad { Bad { code: CLOSED, text: "use of closed network connection" } }
+pub fn wrong_kind() -> Bad { Bad { code: INVALID, text: "incorrect tailcat handle type" } }
+pub fn timed_out() -> Bad { Bad { code: TIMEOUT, text: "context deadline exceeded" } }
+pub fn cancelled() -> Bad { Bad { code: CANCELLED, text: "context canceled" } }
+pub fn failure(what: str) -> Bad { Bad { code: FAILURE, text: what.clone() } }
+
+/// `prefix` and 64 hex digits. The caller wipes it if it is secret.
+pub fn key(text: str, prefix: str) -> Option<[u8; 32]> {
+    if text.len() != prefix.len() + 64 || !std.text.starts_with(text, prefix) { return .None }
+    let k: [u8; 32] = [0; 32]
+    let bad = false
+    for i in 0..32u64 {
+        let h = digit(text.byte(prefix.len() + 2 * i))
+        let l = digit(text.byte(prefix.len() + 2 * i + 1))
+        if h > 15 || l > 15 { bad = true } else { k[i] = h * 16 + l }
+    }
+    if bad {
+        std.mem.volatile_zero(mut k)
+        return .None
+    }
+    .Some(k)
+}
+
+fn digit(b: u8) -> u8 {
+    if b >= '0' && b <= '9' { b - '0' } else if b >= 'a' && b <= 'f' { b - 'a' + 10 } else if b >= 'A' && b <= 'F' { b - 'A' + 10 } else { 255 }
+}
+
+pub fn hexed(prefix: str, k: [u8]) -> str { "$prefix${std.enc.hex_str(k)}" }
+
+pub fn js(s: str) -> str { std.json.encode<str>(s.clone()) }
+
+/// A client's or a server's configuration. `key` and `psk` are zeros if none was given.
+pub struct Config {
+    pub address: str = "",
+    pub key: [u8; 32] = [0; 32],
+    pub psk: [u8; 32] = [0; 32],
+    pub area: Option<tcaddr.Region> = .None,
+    pub region_id: i64 = 0,
+    pub map_url: str = "",
+    pub allowed: Vec<[u8; 32]> = [],
+}
+
+pub fn Config.wipe(mut c: Config) {
+    std.mem.volatile_zero(mut c.key)
+    std.mem.volatile_zero(mut c.psk)
+}
+
+pub fn config(json: str, server: bool) -> Config fails { Bad } {
+    let c = Config {}
+    let bad: Option<Bad> = .None
+    try { fields(mut c, std.bytes.of_str(json), server)? } catch { std.json.Bad { .. } => { bad = .Some(invalid("invalid configuration")) }, e => { bad = .Some(e) } }
+    if bad is .Some(e) {
+        c.wipe()
+        fail e.clone()
+    }
+    c
+}
+
+fn fields(mut c: Config, json: [u8], server: bool) fails { Bad, std.json.Bad } {
+    let all = std.json.Cursor.new(json)
+    let end = all
+    end.skip_value()?
+    if !end.at_end() { fail invalid("trailing configuration data") }
+    if all.kind()? is .Null { return }
+    while all.next_field()? is .Some(f) {
+        let name = f.key_str()?
+        let low = lower(name)
+        let known = low == "key" || low == "derp_map_url" || (if server { low == "preshared_key" || low == "region" || low == "region_id" || low == "allowed_clients" || low == "udp_idle_timeout" } else { low == "address" })
+        if !known { fail invalid("json: unknown field ${js(name)}") }
+        if f.value.kind()? is .Null { continue }
+        if low == "address" {
+            c.address = f.value.as_str()?
+        } else if low == "derp_map_url" {
+            c.map_url = f.value.as_str()?
+        } else if low == "key" {
+            let t = f.value.as_str()?
+            if !t.is_empty() {
+                c.key = key(t, "privkey:") ?? [0u8; 32]
+                if zero(c.key) { fail invalid("invalid private key") }
+            }
+        } else if low == "preshared_key" {
+            let t = f.value.as_str()?
+            if !t.is_empty() {
+                c.psk = key(t, "psk:") ?? [0u8; 32]
+                if zero(c.psk) { fail invalid("invalid pre-shared key") }
+            }
+        } else if low == "region" {
+            c.area = .Some(try { relaymap.region_of(f.value.raw()?)? } catch { relaymap.BadMap { .. } => fail invalid("invalid configuration"), std.json.Bad { at, field, expected, found } => fail std.json.Bad { at, field, expected, found } })
+        } else if low == "region_id" {
+            c.region_id = f.value.as_i64()?
+        } else if low == "udp_idle_timeout" {
+            let t = f.value.as_f64()?
+            // More would not be a time.Duration.
+            if !(t >= 0.0 && t < 9223372036.854775807) { fail invalid("invalid UDP idle timeout") }
+        } else {
+            let list = f.value
+            while list.next_elem()? is .Some(item) {
+                let e = item
+                let k = key(e.as_str()?, "nodekey:")
+                if k is .None || zero(k ?? [0u8; 32]) { fail invalid("invalid allowed client key") }
+                c.allowed.push(k ?? [0u8; 32])
+            }
+        }
+    }
+}
+
+fn lower(s: str) -> str {
+    let b = std.bytes.of_str(s)
+    for i in 0..b.len() { if b[i] >= 'A' && b[i] <= 'Z' { b[i] = b[i] + 32 } }
+    std.bytes.to_str(b) ?? ""
+}
+
+pub fn zero(k: [u8; 32]) -> bool { std.crypto.ct_eq_fixed(k, [0u8; 32]) }
+
+/// `[fd7a:...]:47823`.
+pub fn end_text(e: ([u8; 16], u16)) -> str { "[${std.sys.format_ipv6(e.0)}]:${e.1}" }
+
+pub fn region_text(r: tcaddr.Region) -> str {
+    let nodes = ""
+    for n in r.nodes {
+        if nodes.len() > 0 { nodes.push(",") }
+        nodes.push("{\"Name\":${js(n.name)},\"RegionID\":${n.region_id},\"HostName\":${js(n.host)}")
+        if !n.cert.is_empty() { nodes.push(",\"CertName\":${js(n.cert)}") }
+        if !n.v4.is_empty() { nodes.push(",\"IPv4\":${js(n.v4)}") }
+        if !n.v6.is_empty() { nodes.push(",\"IPv6\":${js(n.v6)}") }
+        if n.stun_port != 0 { nodes.push(",\"STUNPort\":${n.stun_port}") }
+        if n.derp_port != 0 { nodes.push(",\"DERPPort\":${n.derp_port}") }
+        if n.insecure { nodes.push(",\"InsecureForTests\":true") }
+        nodes.push("}")
+    }
+    let list = if r.nodes.len() == 0 { "null" } else { "[$nodes]" }
+    "{\"RegionID\":${r.id},\"RegionCode\":${js(r.code)},\"RegionName\":${js(r.name)},\"Nodes\":$list}"
+}
+
+/// What an address says, without its pre-shared key.
+pub fn address_text(address: str) -> str fails { Bad } {
+    let a = try { tcaddr.decode(address)? } catch { _ => fail invalid("invalid tailcat address") }
+    defer a.wipe()
+    let regions = ""
+    for r in a.regions {
+        if regions.len() > 0 { regions.push(",") }
+        regions.push(region_text(r))
+    }
+    let list = if a.regions.len() == 0 { "null" } else { "[$regions]" }
+    "{\"disco_public_key\":${js(hexed("discokey:", a.disco))},\"has_preshared_key\":${!zero(a.psk)},\"public_key\":${js(hexed("nodekey:", a.server))},\"region_id\":${a.region_id},\"regions\":$list}"
+}

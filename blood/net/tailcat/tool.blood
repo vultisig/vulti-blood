@@ -397,6 +397,8 @@ fn serve(file: str, port: u16, seconds: u64, roots: str, host: str)
     let n = try { tailcat.Node.server(key, psk, name_of(host, port), millis())? } catch { e => fail Oops { why: "$e" } }
     defer n.close()
     let end = millis() + seconds * 1000
+    n.listen(tailcat.QR_PORT)
+    n.listen(tailcat.SYNC_PORT)
     n.start(mut l.tx)
     while !(n.state() is .Up) { turn(mut l, mut n, end)? }
     let relay = tcaddr.Node { host: host.clone(), v4: "127.0.0.1", v6: "none", stun_port: -1, derp_port: port.to_i64(), insecure: roots.is_empty() }

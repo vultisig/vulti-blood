@@ -13,9 +13,38 @@
 | TLS to the relay | parity stage 1, first part: **done on loopback**, with the real tailcat both ways | `tls.md` |
 | Joining the relay again | **done**: transfers with the real tailcat live through it | `tailcat.md` |
 | Relay choice | **done on loopback**, as the apps choose | `relaymap.md` |
-| SACK and CUBIC (from gVisor) | parity stage 2, not started | `plan.md`, `tcp6.md` |
-| direct paths, moving between networks | parity stage 3, needs the owner's Mac for two networks | `plan.md` |
+| **Drop-in library**: libtailcat's C interface over it (first Mac build, decision 27) | **works on Linux** with the Go library both ways, through a relay; never run on a Mac | `libtailcat.md` |
+| SACK and CUBIC (from gVisor) | after direct paths (coordinator, decision 27), not started | `plan.md`, `tcp6.md` |
+| direct paths, moving between networks | **next**; the last proof needs the owner's Mac for two networks | `plan.md` |
 | iroh relay, then iroh QUIC | **parked** (owner, 2026-12-26): focus is tailcat relay and direct parity | `plan.md`, `iroh-wire.md` |
+
+## For the Mac session
+
+What the first Mac build needs from here: one static library in the place of Go's. No Swift changes. Wants `blood` 0.0.23 on PATH (upstream's or the fork), Xcode's tools, Python 3, the network once for upstream's two packages (by hash). V is this repository, A the worktree of vulti with `scripts/build-tailcat.sh apple` and `host` run for the baseline.
+
+```sh
+H=$A/bindings/ios/CTailcat.xcframework/macos-arm64_x86_64
+$V/checks/net/libtailcat/build.sh $H/Headers /tmp/tc-blood                                    # "build: 24 functions, ... bytes"
+$V/checks/net/libtailcat/mac.sh $H/Headers $A/target/tailcat/lib/libtailcat.dylib /tmp/tc-mac  # wants "494 of 494", then "all as expected"
+$V/checks/net/libtailcat/size.sh $H/Headers $H/libtailcat_macos.a /tmp/tc-blood/libtailcat.a /tmp/tc-size   # the size table, arm64
+cp $H/libtailcat_macos.a /tmp/libtailcat_macos.go.a && cp /tmp/tc-blood/libtailcat.a $H/libtailcat_macos.a  # then build the app, ARCHS=arm64
+```
+
+- `size.sh` with Go's archive wants `LDLIBS="-framework CoreFoundation -framework Security -framework IOKit -lresolv"` or what the app's `project.yml` gives it; ours should need none of them.
+- `mac.sh` sends 100 kB twice for each of four pairs through one public relay, with keys of its own: once or twice, not in a loop.
+- iOS is not for this build: upstream has no system roots there.
+
+**Not checked, as there is no Mac here.** All of it goes through upstream's `std`, no line of ours asks for Linux but one, which reads `SSL_CERT_FILE` there as Go does. The Blood part compiles for `macos-arm64` here, up to `ld -r`, which only Apple's linker does. To look at first if it fails:
+
+| | On macOS it is | Shows as |
+|---|---|---|
+| sockets, waking the thread | `kqueue`, by `std.sys.Poll` | dials that hang or a close that takes a second |
+| waiting | `os_sync_wait_on_address` (14.4 and later) | a call that never returns, or fails at start on 14.0 to 14.3 |
+| the relay's certificate | the keychain's trust settings, by `std.sys.TlsRoots`; no framework to link. Read at every connection to the relay: **time it** | every dial ends in TC_TIMEOUT |
+| random, clock | `std.sys.Random`, `std.sys.Clock` | |
+| a sleeping Mac | the clock may stand still; the relay is then joined again late | no sync for a while after waking |
+| stacks | the thread asks for 8 MiB itself; the calls run on the app's threads, 512 KiB there. On Linux all of `live.py` passes from threads of 256 KiB | a crash inside a call |
+| two Blood libraries in one app | runtime names under `tcbrt_` here, `vulti_blood_` there | duplicate symbols |
 
 ## Next (parity, decision 25 — `plan.md` has the full table and the per-stage proof)
 
