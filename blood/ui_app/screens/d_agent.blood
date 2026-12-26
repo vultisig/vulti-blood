@@ -278,6 +278,9 @@ pub fn may_answer(s: app.App) -> bool { if s.system.asking is .Some(a) { a.since
 /// An access that is in force, or being asked for, keeps the vault from locking for idle time (AppModel.swift 2178).
 pub fn keeps_open(s: app.App) -> bool { s.system.grant.is_some() || s.system.asking.is_some() || s.system.ssh.shown.is_some() }
 
+/// Somebody waits for an answer here: it holds the idle lock off, but not for ever.
+pub fn asked(s: app.App) -> bool { s.system.asking.is_some() || s.system.ssh.shown.is_some() }
+
 /// The banner's End.
 fn end_access(mut s: app.App) needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
     let t = with_desk(mut s, .End)

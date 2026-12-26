@@ -74,8 +74,12 @@ fn codes(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
 
 @derive(Copy, Eq) pub enum Win { Main }
 
-/// Whether a one-time code is on screen, which ticks.
+/// Whether a one-time code is on screen, which ticks. While none is, nothing is drawn that nobody asked for.
 fn App.ticks(s: App) -> bool {
+    if !s.open.there() {
+        let .Some(n) = s.found() else { return false }
+        return if s.got is .Some(all) { all[n].totp.is_some() } else { false }
+    }
     if s.sheet is .Login { .. } && s.totp.is_some() { return true }
     if s.page_entry() is .Some(i) { s.open.contents.entries[i].totp.is_some() } else { false }
 }
@@ -98,32 +102,84 @@ fn beside() -> u8 needs { ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs,
     code
 }
 
-/// STAND-IN for the bundle's window, menus and drop target: one window, the
-/// images from `Panels`. Dark or light by VULTI_DARK until `system` tells it.
+/// The menu bar: the Mac's usual one, with no New (VultiMacApp.swift:52). The roles bring their keys.
+/// The titles that no table has are English until the owner has them translated.
+fn menus(s: App, mut sh: ui.app.Shell<Win, Msg>) {
+    sh.menu_bar()
+    sh.submenu("Vulti")
+    for r in [(ui.MenuRole.About, "About Vulti"), (.Services, "Services"), (.Hide, "Hide Vulti"), (.HideOthers, "Hide Others"), (.ShowAll, "Show All"), (.Quit, "Quit Vulti")] {
+        if r.0 == .Services || r.0 == .Hide || r.0 == .Quit { sh.separator() }
+        sh.role(r.0, s.t(r.1))
+    }
+    sh.end_menu()
+    sh.submenu(s.t("File"))
+    sh.role(.CloseWindow, s.t("Close"))
+    sh.end_menu()
+    sh.submenu(s.t("Edit"))
+    for r in [(ui.MenuRole.Undo, "Undo"), (.Redo, "Redo"), (.Cut, "Cut"), (.Copy, "Copy"), (.Paste, "Paste"), (.SelectAll, "Select All")] {
+        if r.0 == .Cut { sh.separator() }
+        sh.role(r.0, s.t(r.1))
+    }
+    sh.end_menu()
+    sh.submenu(s.t("Window"))
+    for r in [(ui.MenuRole.Minimize, "Minimize"), (.Zoom, "Zoom"), (.FullScreen, "Enter Full Screen"), (.BringAllToFront, "Bring All to Front")] {
+        if r.0 == .BringAllToFront { sh.separator() }
+        sh.role(r.0, s.t(r.1))
+    }
+    sh.end_menu()
+}
+
+/// The main window and the menus. STAND-IN: images still come from `Panels` too.
 fn window() -> u8 needs { ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let r = ui.app.Runner.open<Win, Msg>()
     defer r.close()
     let s = App.new(words())
-    s.dark = std.sys.Env.var("VULTI_DARK").is_some()
+    if ui.system_appearance() is .Some(look) { s.dark = look.dark; s.still = look.reduce_motion }
+    if std.sys.Env.var("VULTI_DARK").is_some() { s.dark = true }
+    // It ends by Quit, or when the window closes and the SSH agent is off (`Msg.MainClosed`).
+    r.set_quit_policy(.Explicit)
     s.load()
     while r.next(mut s, { s, mut sh =>
-        sh.window_with(Win.Main, "Vulti Blood (test vaults)", ui.app.WindowSpec {
-            kind: .Standard { initial_size: ui.app.Size.new(1000.0, 700.0), min: .Some(ui.app.Size.new(560.0, 480.0)) }
-            theme: app.look.theme(s.dark), capacity: 4096, screen_share_private: true
-        })
-        sh.on_change { info => .Size { info } }
-        // Codes tick, and a dropped image is looked for, once a second.
-        sh.every("second", std.time.Duration { ns: 1000000000 }, .Tick)
+        if s.window {
+            // VultiMacApp.swift:38; the first size is the system's choice there.
+            sh.window_with(Win.Main, "Vulti", ui.app.WindowSpec {
+                kind: .Standard { initial_size: ui.app.Size.new(640.0, 760.0), min: .Some(ui.app.Size.new(460.0, 600.0)) }
+                theme: app.look.theme(s.dark), motion: if s.still { .Reduced } else { .Full }, capacity: 4096, screen_share_private: true
+            })
+            sh.remember_frame("main")
+            sh.on_change { info => .Size { info } }
+            sh.on_close(.MainClosed)
+        }
+        sh.on_quit(.Quit)
+        sh.on_system { ev => .Sys { ev: ev.clone() } }
+        menus(s, mut sh)
+        app.items.shell(s, mut sh)
+        app.sharing.shell(s, mut sh)
+        app.system.shell(s, mut sh)
+        // Nothing wakes a window in which nothing moves: codes tick once a second, and an open vault
+        // looks now and then whether anybody is there.
+        if s.window && s.ticks() { sh.every("second", std.time.Duration { ns: 1000000000 }, .Tick) }
+        if s.open.there() { sh.every("idle", std.time.Duration { ns: app.autolock.LOOK.to_i64() * 1000000000 }, .LookIdle) }
         // STAND-IN: the link is looked at, not waited on.
         if s.waits() { sh.every("link", std.time.Duration { ns: if s.running.is_empty() { 100000000 } else { 15000000 } }, .Tick) }
-    }, { _id, s, mut v => draw(s, mut v) }, on) {
+    }, { _id, s, mut v => draw(s, mut v) }, { mut s, move m, mut c => s.now = app.device.Now.seconds(); on(mut s, move m, mut c) }) {
         // A host that opens no window would be asked again for ever.
         if r.has_open_error(.Main) { s.end_app(); say("no window could be opened"); return 3 }
         if app.device.Panels.dropped() is .Some(b) { let _ = r.send(mut s, .Main, .Image { bytes: b }, on) }
+        if s.look_idle {
+            // Where the system cannot say, from the last message a person's doing sent.
+            s.check_idle(ui.idle_ms() ?? (s.now - std.num.min(s.touched_at, s.now)) * 1000)
+        }
         if !s.todo.is_empty() { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
         else if s.waits() { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
         else if s.ticks() && app.device.Now.seconds() != s.now { let _ = r.send(mut s, .Main, .Now { at: app.device.Now.seconds() }, on) }
+        let _ = r.with_window(.Main) { mut w => app.items.window(mut s, mut w); app.sharing.window(mut s, mut w); app.system.window(mut s, mut w) }
+        // Pictures that wait in the toolkit are the vault's.
+        if s.forget_pictures { s.forget_pictures = false; ui.forget_pictures() }
     }
+    if s.open.there() { s.todo = [.Lock]; work(mut s) }
+    app.system.end_agents(mut s)
+    app.system.end_ssh(mut s)
     s.end_app()
     0
 }

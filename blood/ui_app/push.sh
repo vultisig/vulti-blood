@@ -14,12 +14,13 @@ tested=
 for _ in 1 2 3 4 5; do
     git -C "$root" fetch -q origin main || { echo "push: no answer from GitHub" >&2; exit 1; }
     git -C "$root" rebase origin/main || { echo "push: a conflict to mend" >&2; exit 1; }
-    # Only reports came since the last test: that test stands.
-    if [ -n "$tested" ] && ! git -C "$root" diff --name-only "$tested" HEAD | grep -qv '^reports/'; then git -C "$root" push origin HEAD:main && exit 0; continue; fi
     rm -rf "$ws"; "$here/workspace.sh" "$ws"
+    # Most of what lands on main is not in the program. The same files as were tested: that test stands.
+    now=$(cd "$ws" && find . -type f | LC_ALL=C sort | xargs sha256sum | sha256sum)
+    if [ "$now" = "$tested" ]; then echo "push: the files are those that were tested"; git -C "$root" push origin HEAD:main && exit 0; continue; fi
     (cd "$ws" && blood build app.main -o "$ws/built") || { echo "push: it does not build; nothing is pushed" >&2; exit 1; }
     (cd "$ws" && blood test app --skip-tag slow < /dev/null) || { echo "push: not all green; nothing is pushed" >&2; exit 1; }
-    tested=$(git -C "$root" rev-parse HEAD)
+    tested=$now
     git -C "$root" push origin HEAD:main && exit 0
     echo "push: main has moved; again"
 done

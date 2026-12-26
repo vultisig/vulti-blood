@@ -495,6 +495,7 @@ pub fn App.tell(mut s: App) needs { app.link.Link } {
 
 fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let t = m.t()
+    s.synced_at = s.now
     if t == "changed" { s.send_summary()? }
     else if t == "summary" {
         for p in parts_for(s.open.stored.log, m.bytes("summary")?)? {

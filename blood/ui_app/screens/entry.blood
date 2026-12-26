@@ -233,8 +233,6 @@ fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             return
         }
         v.key(.Char { ch: 102 }, ui.Mods { cmd: true }, .Find)
-        v.key(.Char { ch: 108 }, ui.Mods { cmd: true }, .Lock)
-        v.key(.Char { ch: 110 }, ui.Mods { cmd: true }, .Add)
         v.key(.Escape, ui.Mods {}, .Escape)
         if s.path.is_empty() { draw_list(s, mut v, c) }
         else {

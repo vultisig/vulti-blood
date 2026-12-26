@@ -50,6 +50,13 @@ layout: Save scrolls out of view~app/screens/entry.blood~s/max_h: rows_high(s), 
 layout: what is over the list is not counted~app/state.blood~s/s.h - TOP - FOOT - s.over_list(), ROW/s.h - TOP - FOOT, ROW/~an open vault's pages
 beside a job: the vault is read once~app/core/session.blood~s/^const AGAIN: u64 = 200/const AGAIN: u64 = 1/~a hundred saves beside
 beside a job: a change that is not read is not written~app/core/session.blood~s/^const AGAIN: u64 = 200/const AGAIN: u64 = 1/; s/^    o.stored.save()?$/    if failed.is_none() { o.stored.save()? }/~a hundred saves beside
+idle: the vault never locks by itself~app/core/autolock.blood~s/!flow \&\& idle > .*$/false }/~the idle lock
+idle: an ask holds it open for ever~app/core/autolock.blood~s/if ask { AFTER + ASK }/if ask { idle }/~the idle lock
+idle: a grant does not hold it off~app/state.blood~s/ || s.system.grant.is_some() { return }$/ { return }/~the idle lock
+idle: the tick counts as somebody~app/state.blood~s/msg is .Tick || //~the idle lock
+a full disk holds the vault open~app/work.blood~s/try { s.open.stored.save()? } catch { _ => () }/s.open.stored.save()?/~the window closes
+closing the window leaves it open~app/state.blood~s/if s.open.there() { s.todo.push(.Lock) }$//~the window closes
+closing the window ends the agent~app/state.blood~s/if !app.system.stays(s) { c.quit() }/c.quit()/~the window closes
 a question is not left at Cancel~app/jobs.blood~s/if a.ticket != 0 { s.left_asks.push(a.ticket) }/if a.ticket != 0 { }/~what the system is asked
 an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { rest(); return true }/.Busy => return false,/~an object in use
 Lock ends nothing that a job may use~app/jobs.blood~s/^    if !(s.old.opens.is_empty.*$//~Lock while a job

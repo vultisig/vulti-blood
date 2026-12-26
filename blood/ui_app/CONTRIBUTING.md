@@ -112,3 +112,11 @@ blood/ui_app/pair.sh $OUT <that folder> <new>     # two devices: 185 good
 - Blood keeps some 90 MB of cache for every workspace folder it has seen. A script that makes many sets `BLOOD_CACHE_DIR` inside its own folder and removes it at the end (`broken.sh`).
 - A test counts its own group's jobs, not `s.jobs.len()`: the others start theirs.
 - Push: your files by name, never `git add -A`; commit, then `push.sh <a workspace of its own>`: it rebases, builds, runs the fast tests and pushes only what is green. Never by force.
+
+## The window
+
+Each group's file in `groups/` has three functions that `main.blood` calls for the main window; put what is yours there and leave `main.blood` alone.
+
+- `shell(s, mut sh)`: each turn, to declare drops, menus, a status item or a timer. No timer while nothing moves: it wakes the whole window.
+- `heard_system(mut s, ev, mut c)`: what the system told (`Msg.Sys`): a file, a link, the end of a drag. A link may hold a secret: no log, no description.
+- `window(mut s, mut w)`: after the turn's work, with the `ui.Window` itself, for `w.upload_image`. It is called often: do something only when something is new.

@@ -167,8 +167,9 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
         .Lock => {
             // Asked for twice in one turn: it is locked.
             if !s.open.there() { return }
-            // Recent goes with the vault's last write.
-            s.open.stored.save()?
+            // Recent goes with the vault's last write. Changes are on the disk since they were made, so
+            // a disk that refuses this one does not hold the vault open.
+            try { s.open.stored.save()? } catch { _ => () }
             // A copied password stays its 60 seconds, as in the Swift app.
             s.close()
             s.rest()

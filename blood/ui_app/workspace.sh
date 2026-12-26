@@ -9,7 +9,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 # The toolkit's commit. Session A moves it; the std store must be built from the same one.
-PIN=99d90ee5f9b54463947cd9521c1fe8eb9e68367b
+PIN=feb62262accf2e547854d8f962b4ed52be3469f8
 : "${BLOOD_SRC:?a clone of vultisig/blood at vulti/ui-all}"
 : "${BLOOD_STD_STORE:?the store of its own std: blood build --std-store <folder>, in BLOOD_SRC}"
 to=${1:?the folder to make}; shift
@@ -43,7 +43,7 @@ for f in Path(sys.argv[1]).glob("*.blood"):
 P
 # The network (reports/net/for-the-app.md): packages of their own. `xchacha` is one of them, and the core uses that one: two of a
 # name in one workspace are refused.
-net="tls secure relaymap tcaddr nacl disco derp wireguard tcp6 tailcat libtailcat bonjour"
+net="tls secure relaymap tcaddr nacl disco derp wireguard tcp6 tailcat libtailcat bonjour nearby"
 rm -rf "$to/blood"
 git -C "$root" archive "$rev" blood/xchacha blood/mlkem $(for n in $net; do echo "blood/net/$n"; done) | tar -xf - -C "$to"
 # Their calls for C and for the harnesses are not wanted here: with the toolkit in the program each would be a root of it, and ask for C.

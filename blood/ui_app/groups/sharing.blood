@@ -508,3 +508,12 @@ pub enum Wanted { Nothing }
 pub fn heard(mut _s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match move w { .Nothing => app.host.wipe(move a) }
 }
+
+// What the main window gives each group (main.blood): each turn, and where the system tells something.
+
+/// Declares what is the group's of the window: menus, drops, timers.
+pub fn shell<Win>(_s: app.App, mut _sh: ui.app.Shell<Win, app.Msg>) {  }
+/// What the system told: a file opened, a link, a drop. A link or a path is not for a log.
+pub fn heard_system(mut _s: app.App, _ev: ui.SystemEvent, mut _c: ui.Cmds<app.Msg>) { }
+/// After the turn's work, with the window itself: pictures go in here.
+pub fn window(mut _s: app.App, mut _w: ui.Window) needs { ui.WindowHost } { }

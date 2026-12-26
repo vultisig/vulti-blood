@@ -1,0 +1,16 @@
+// When an unlocked vault locks by itself: the same rule on every device (apple/Shared/UI/AutoLock.swift).
+namespace app.autolock
+
+/// Idle this long, in milliseconds, an unlocked vault locks. No setting.
+pub const AFTER: u64 = 900000
+
+/// How much longer than that an ask on screen holds it off, whoever asks and however often: the
+/// next one must not keep an unattended vault open for ever.
+pub const ASK: u64 = 600000
+
+/// How often the window looks, in seconds, while the vault is open.
+pub const LOOK: u64 = 30
+
+/// Whether a vault idle for `idle` milliseconds locks now. `flow`: in the middle of something with
+/// another device; `ask`: another device, a member or a bot waits for an answer here.
+pub fn due(idle: u64, flow: bool, ask: bool) -> bool { !flow && idle > (if ask { AFTER + ASK } else { AFTER }) }

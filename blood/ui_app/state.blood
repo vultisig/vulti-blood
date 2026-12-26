@@ -175,6 +175,9 @@ pub enum Msg {
     Reveal { key: str }
     Copy { id: str, key: str }
     CopiedOver { n: u64 }
+    /// The window's: time to look whether anybody is there; closed; the app is to end; what the system tells.
+    LookIdle, MainClosed, Quit
+    Sys { ev: ui.SystemEvent }
     Retire { on: bool }
     AskDelete
     Delete
@@ -323,6 +326,17 @@ pub struct App {
     /// The key of the value that could not be shown or copied whole.
     unfit: str = ""
     copied: str = ""
+    /// The main window is declared.
+    window: bool = true
+    /// The system asks for less motion.
+    still: bool = false
+    /// The window is to ask how long nobody has touched anything.
+    look_idle: bool = false
+    touched_at: u64 = 0
+    /// The vault was locked: the toolkit is to forget the pictures it holds.
+    forget_pictures: bool = false
+    /// When the vault last moved data with another device: idle time counts from there at the earliest.
+    synced_at: u64 = 0
     /// What `list` was laid out for.
     list_high: f32 = 0.0
     copies: u64 = 0
@@ -408,6 +422,7 @@ pub fn App.clear_fields(mut s: App) {
 
 /// The vault is closed: `Lock` and the end of the app.
 pub fn App.close(mut s: App) {
+    s.forget_pictures = true
     s.stop()
     s.close_form()
     if s.flow.on() { s.leave() }
@@ -656,6 +671,8 @@ const COPIED_FOR: i64 = 2
 const SECRET_FOR: u64 = 60000
 
 pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
+    // What nobody did does not count as being there.
+    if !(msg is .Now { .. } || msg is .Tick || msg is .LookIdle || msg is .Size { .. } || msg is .CopiedOver { .. } || msg is .Sys { .. }) { s.touched_at = s.now }
     turned(mut s, move msg, mut c)
     s.fit_list()
 }
@@ -810,6 +827,24 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
 
         .Now { at } => s.now = at,
         .Tick => (),
+        .LookIdle => s.look_idle = s.open.there(),
+        // The main window closes: it locks, and the app goes on only for the SSH agent (VultiMacApp.swift:42, 129).
+        .MainClosed => {
+            s.window = false
+            if s.open.there() { s.todo.push(.Lock) }
+            if !app.system.stays(s) { c.quit() }
+        }
+        .Quit => c.quit(),
+        .Sys { ev } => {
+            match ev {
+                .Appearance { look } => { s.dark = look.dark; s.still = look.reduce_motion; s.version += 1 }
+                .Reopen { .. } => s.window = true,
+                _ => ()
+            }
+            app.items.heard_system(mut s, ev, mut c)
+            app.sharing.heard_system(mut s, ev, mut c)
+            app.system.heard_system(mut s, ev, mut c)
+        }
         .Look { dark } => { s.dark = dark; s.version += 1 }
         .Size { info } => {
             if info.w < 1.0 || info.h < 1.0 { return }
@@ -837,6 +872,18 @@ fn App.untouched(s: App, at: u64, stored: str) -> bool {
     f.set(stored)
     f.value == s.fields[at].value
 }
+
+/// Nobody has touched anything for `idle` milliseconds: locks when it is time (`AppModel.checkIdle`).
+/// An agent's grant holds it off until it ends; an ask only ten minutes more.
+pub fn App.check_idle(mut s: App, idle: u64) {
+    s.look_idle = false
+    if !s.open.there() || s.system.grant.is_some() { return }
+    let since = std.num.min(idle, (s.now - std.num.min(s.synced_at, s.now)) * 1000)
+    if app.autolock.due(since, s.in_flow(), app.system.asked(s)) { s.todo.push(.Lock) }
+}
+
+/// A pair, a share or a sync that is not over: it ends by itself.
+fn App.in_flow(s: App) -> bool { (s.flow.on() && s.flow.turn != .Linked) || s.sharing.setup.on() || s.sharing.adding.on() || s.sharing.renaming.on() }
 
 /// Nothing is revealed any more.
 pub fn App.hide(mut s: App) { leave_file(mut s); s.reveal = ""; s.unfit = ""; if s.seen is .Some(cell) { cell.clear() } }

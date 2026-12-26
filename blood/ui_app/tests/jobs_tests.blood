@@ -208,3 +208,68 @@ test "what the system is asked: the answer comes once, Cancel leaves a run's, Lo
 fn asked_of(table: std.sync.Shared<std.sync.Mutex<app.host.Table>>) -> str {
     std.sync.Shared.with_mutex<app.host.Table, str>(table, |mut t: app.host.Table| -> str { let x = std.text.join(t.asked, " "); t.asked = []; x })
 }
+
+fn locks(mut s: app.App, idle: u64) -> bool { s.todo = []; s.check_idle(idle); let yes = s.todo.len() == 1 && s.todo[0] is .Lock; s.todo = []; yes }
+
+test "the idle lock: after 15 minutes, 25 while somebody is asked, and not in the middle of a run or of a grant's time" {
+    assert !app.autolock.due(900000, false, false) && app.autolock.due(900001, false, false)
+    assert !app.autolock.due(1500000, false, true) && app.autolock.due(1500001, false, true)
+    assert !app.autolock.due(99999999, true, false) && !app.autolock.due(99999999, true, true) && !app.autolock.due(0, false, false)
+    provide { std.sys.Host, std.tasks.PoolTasks, key_shares.Os, key_shares.System } {
+        let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+        let keys = std.sync.Shared.new_mutex<app.device.Soft>(app.core_tests.soft()?)
+        defer std.sync.Shared.release_mutex<app.device.Soft>(move keys)
+        provide { app.device.Memory(files), app.device.Guarded(keys) } {
+            let s = app.screens_tests.full(0)?
+            assert !locks(mut s, 900000) && locks(mut s, 900001)
+            // A sync that moved data ten minutes ago: idle time counts from there.
+            s.synced_at = s.now - 600
+            assert !locks(mut s, 5000000)
+            s.synced_at = s.now - 901
+            assert locks(mut s, 5000000)
+            s.flow.turn = .Partial
+            assert !locks(mut s, 5000000)
+            s.flow.turn = .None
+            // An agent's access holds it off until it ends.
+            s.system.grant = .Some(app.system.Grant { count: 1, until_ms: (s.now + 60) * 1000 })
+            assert !locks(mut s, 5000000)
+            s.system.grant = .None
+            assert locks(mut s, 5000000)
+            // What nobody did is not somebody being there; a press is.
+            let c = ui.Cmds.new<app.Msg>()
+            s.touched_at = 7
+            for m in [app.Msg.Tick, .Now { at: s.now }, .LookIdle, .CopiedOver { n: 0 }] { app.on(mut s, m.clone(), mut c) }
+            assert s.touched_at == 7 && s.look_idle
+            app.on(mut s, .Menu { which: 0 }, mut c)
+            assert s.touched_at == s.now
+            // Locked: nothing to lock.
+            s.close()
+            assert !locks(mut s, 5000000)
+        }
+    }
+}
+
+test "the window closes: the vault locks and the app ends, but for the SSH agent; a disk that refuses does not hold it open" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+            for agent in [false, true] {
+                let s = app.screens_tests.full(0)?
+                s.system.ssh.on = agent
+                let c = ui.Cmds.new<app.Msg>()
+                app.on(mut s, .MainClosed, mut c)
+                let quits = false
+                loop { let e = c.pop() ?? break; if e is .Quit { quits = true } }
+                assert quits == !agent && !s.window
+                provide { app.screens_tests.Full(b.files) } { app.work(mut s) }
+                assert !s.open.there() && s.screen == .Locked
+                // A click on the Dock's picture brings it back, locked.
+                app.on(mut s, .Sys { ev: .Reopen { visible: false } }, mut c)
+                assert s.window && !s.open.there()
+                s.end_app()
+            }
+        }
+    }
+}
