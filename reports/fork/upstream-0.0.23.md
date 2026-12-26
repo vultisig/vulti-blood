@@ -9,7 +9,7 @@ Nothing was sent upstream. Scripts, raw output and corrections to them: `upstrea
 |---|---|
 | 1. Get and build 0.0.23 | done |
 | 2. Gap list | done |
-| 3. Move the fork | merged and built, probes pass. **Its tests and the compiler's suite have not been run; not pushed** |
+| 3. Move the fork | pushed: `vulti/all-0.0.23` at 0236ff9a. Its own test files pass but for what plain 0.0.23 fails too. **The compiler's whole suite has not been run on it** |
 | 4. Ports | stock 0.0.23, built-in back end: 7 primitives, 0 mismatches. clang, the fork, the other ports, speed, residue, constant time, arm64: **not run** |
 | 5. Adopting upstream's own | Swift generator: `upstream-0.0.23/blood-swift.md`. The rest: not written |
 
@@ -94,7 +94,20 @@ The eight issue drafts' subjects:
 ## The move
 
 One real clash: upstream's system-call gate and our trap-wipe lock had both taken bytes 452 to 456 of the runtime's root block. Ours is now at 436,
-free in v0.0.23 and dev. Git would have let either text win and the two share a word. The other 99 files merged by themselves.
+free in v0.0.23 and dev. Git would have let either text win and the two share a word. The other files merged by themselves.
+
+**The branch** is upstream v0.0.23 and ten commits, one for each feature, without the old branches' work-in-progress history. Its files are
+those of the merge that was built and probed (tree d59afabf), but for one comment and the tests below. The commits were not built one by one.
+Nothing of ours was dropped: no patch is covered by v0.0.23.
+
+**Its tests.** The 29 test files the fork changes, by the 0.0.23 compiler: 984 passed, 45 failed. The failures were compared by name with plain v0.0.23:
+
+- one was ours, an old expectation, now corrected;
+- the other 44 fail there as well, nearly all for want of clang 23, so they say nothing of the fork.
+
+The six old expectations left on b15c6dbe (`cloud-status.md`) are corrected and pass. The digest was not just replaced: with the one zero byte
+of the `@scrub` flag taken out, the bytes give upstream's old digest. `llvm_unit_tests` and `emit_bir_tests` still have 18 and 5
+failures; the 18 are upstream's by name, the 5 are clang 23 or missing sanitizer libraries.
 
 ## The ports on stock 0.0.23 (built-in back end)
 
