@@ -5,7 +5,7 @@ import os, pathlib, shutil, subprocess, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 TOP = HERE.parents[2]
-R, P = "blood/net/road/road.blood", "blood/net/road/pipe.blood"
+R, P, A = "blood/net/road/road.blood", "blood/net/road/pipe.blood", "blood/net/road/auto.blood"
 COPIES = [
     (R, "        s.wanted.push((sid.clone(), false))\n", "", "a dial lost to the keep before it", "hasty"),
     (R, "s.sessions[i].waits = false\n", "", "a code good twice", "two_hosts"),
@@ -18,12 +18,12 @@ COPIES = [
     (R, "    if token != 0 { net.cancel(token) }\n    // A second", "    if token != 0 { net.cancel(token) }\n    if listener != 0 { net.end(listener) }\n    // A second", "tailcat's server ended before the last frames are out", "quits"),
     (R, "        s.sessions[k].over = true\n", "", "a search that ends without a word", "nobody"),
     (R, "if s.sessions[k].refusal.len() > 0 {", "if false {", "a refusal kept from the caller", "refused"),
-    (R, "if h.pipe.over { x.over = true }", "", "a lost connection not told", "dies"),
+    (R, "                x.over = true\n            } else if x.looked", "            } else if x.looked", "a lost connection not told", "dies"),
     (R, "for p in [port, 0u16] {", "for p in [port] {", "no other port when it is taken", "strangers"),
     (R, "if s.failed || now >= s.asked + HOST_WAIT {", "if false {", "a code that waits for an address for ever", "keeps"),
     (R, "            s.fresh = true\n", "", "a new identity not told", "keeps"),
     (R, "    if hosts { host(mut s, now) } else { stop_hosting(mut s) }", "    if hosts || s.tcp.len() > 0 { host(mut s, now) }", "listens on with no code on screen", "strangers"),
-    (R, "s.sessions[k].got.push_back(f.clone())\n                    s.sessions[k].joined = true", "s.sessions[k].joined = true", "the finish not handed on", "ways"),
+    (R, "s.sessions[k].got.push_back(f.clone())\n                    s.news = true\n", "s.news = true\n", "the finish not handed on", "ways"),
     ("blood/net/tailcat/node.blood", "if p.inner == inner { return", "if true { return", "the first guest's path told for all", "apart"),
     (P, 'if w.is_direct(net) { "direct" } else { "relay" }', '"relay"', "always by the relay", "apart"),
     (R, "|| now >= x.looked + 250 {", "{", "the way looked at only once", "changes"),
@@ -32,6 +32,18 @@ COPIES = [
     (R, "                s.moved = now\n                s.news = true\n", "                s.moved = now\n", "a frame does not ring", "rings"),
     (R, "                if !x.over { s.news = true }\n", "", "the end does not ring", "rings"),
     (R, "        s.late = true\n        s.news = true\n", "        s.late = true\n", "an address that does not come does not ring", "rings"),
+    (A, "&& !s.auto.names.contains(f.instance)", "", "connects to itself", "sync_near"),
+    (A, "if x.said == 1 { std.u64.MAX } else", "if x.said == 1 { now } else", "a host the caller is done with, again", "sync_near"),
+    (A, "now + x.again }", "now + RECHECK }", "the caller's time for it not kept", "sync_near"),
+    (A, "x.got.len() > 0 { now + RECHECK }", "x.got.len() > 0 { now }", "a host looked at again at once", "sync_near"),
+    (A, "        stop_auto(mut s, now)\n        s.auto.next_round", "        s.auto.next_round", "a new round under the old name", "sync_near"),
+    (A, "if s.auto.host { came", "if true { came", "takes connections by tailcat without hosting", "sync_far"),
+    (A, "if !s.o.tailcat || s.auto.dials[i].busy ||", "if !s.o.tailcat ||", "a second connection beside the first", "sync_far"),
+    (A, "d.busy = false; d.state = 2; s.news = true", "d.busy = false; d.state = 0; s.news = true", "no answer, not told", "sync_far"),
+    (A, "now + if s.o.local { HEAD_START } else { 0 }", "now", "the local network without its start", "sync_both"),
+    (A, "if shows || count(s)", "if count(s)", "let in while a code is on screen", "sync_both"),
+    (A, "if x.first_by != 0 && now >= x.first_by ||", "if", "a host that says nothing for ever", "sync_both"),
+    (R, "        if is_auto(f.instance) { continue }\n", "", "a scanned code sought at a host of automatic sync", "sync_near"),
     (R, "return x.over && x.got.len() == 0", "return x.over", "over while frames still wait", "strangers"),
     (P, "if n > MAX_FRAME { return false }", "", "a frame of any length", "strangers"),
     (P, "if p.over || frame.len() > MAX_FRAME { return false }", "if p.over { return false }", "sends a frame too long", "ways"),

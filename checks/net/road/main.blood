@@ -2,6 +2,7 @@
 //   road NAME KIND PORT IDENTITY_FILE AREA_FILE ROOTS WAYS     WAYS: letters, l the local network, t tailcat, r by the relay alone
 // AREA_FILE has a region in JSON, or the address of a relay map to choose by.
 //   keep SID:1 SID:0 ...    dial SID [ADDRESS_FILE]    send SID h|g N SIZE | send SID h|g N =TEXT    next SID h|g N MS    over SID MS
+//   auto HOST GUEST ROUND HURRY [ID:ADDRESS_FILE ...]    met MS    done SID SECONDS|never    tried ID WANTED MS
 //   bell MS     waits for the bell and for nothing else: what a window does that sleeps
 //   way SID local|direct|relay MS
 //   address MS FILE    identity FILE    name    end
@@ -69,6 +70,29 @@ fn one(r: road.Road, w: [str], line: str) -> str needs { std.sys.Net, std.sys.Po
                 return "frame ${f.len()} ${if right { "right" } else if f.len() <= 300 { std.text.from_utf8_lossy(f) } else { "WRONG" }}"
             }
             if ms() >= end { return "nothing" }
+            pause()
+        }
+    }
+    if w[0] == "auto" {
+        let dial: Vec<(u8, str)> = []
+        for i in 5..w.len() { let p = w[i].split(":"); dial.push((std.num.parse_u64(p[0])?.to_u8(), text(p[1]).trim().clone())) }
+        r.auto(w[1] == "1", w[2] == "1", std.num.parse_u64(w[3])?, w[4] == "1", dial)
+        return "auto"
+    }
+    if w[0] == "met" {
+        let end = ms() + std.num.parse_u64(w[1])?
+        loop {
+            if r.met() is .Some(m) { return "met ${m.0} ${if m.1 { "host" } else { "guest" }} ${m.2}" }
+            if ms() >= end { return "nobody" }
+            pause()
+        }
+    }
+    if w[0] == "done" { r.done(sid, if w[2] == "never" { .None } else { .Some(std.num.parse_u64(w[2])?) }); return "done" }
+    if w[0] == "tried" {
+        let end = ms() + std.num.parse_u64(w[3])?
+        loop {
+            let now = r.tried(std.num.parse_u64(w[1])?.to_u8())
+            if now == w[2] || w[2] == "-" && now.is_empty() || ms() >= end { return "tried $now" }
             pause()
         }
     }

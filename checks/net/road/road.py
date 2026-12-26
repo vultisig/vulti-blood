@@ -256,6 +256,128 @@ def rings():
     h.end(), mute.close()
 
 
+OFFER = '{"t":"offer","qr":"x"}'
+
+
+def pair(host, guest, ms=8000):
+    """Both are told of one connection: their names for it, and the id the guest dialed."""
+    g = guest(f"met {ms}").split()
+    h = host("met 3000").split() if g[0] == "met" else ["nobody"]
+    if g[0] != "met" or h[0] != "met":
+        return None, None, f"{h} {g}"
+    host(f"keep {h[1]}:0"), guest(f"keep {g[1]}:0")
+    return h[1], g[1], f"{h[2]} {g[2]} {g[3]}"
+
+
+def sync_near():
+    """Automatic sync on the local network."""
+    a, b = Road("l"), Road("l", "Phone")
+    a("auto 1 1 1 0"), b("auto 0 1 1 0")
+    began = time.monotonic()
+    x, y, how = pair(a, b)
+    ok("a host is found and connected to, and neither has to name it", how == "host guest 0" and x != y, f"{how} after {time.monotonic() - began:.1f} s")
+    a(f"send {x} h 0 ={OFFER}")
+    ok("  the host speaks first", b(f"next {y} g 0 3000").endswith(OFFER))
+    b(f"send {y} g 0 ={hello(y)}")
+    ok("  the guest answers, and frames go both ways", a(f"next {x} h 0 3000").endswith(hello(y)) and all(p(f"send {s} {w} 1 70000") == "sent" for p, s, w in ((a, x, "h"), (b, y, "g")))
+       and all(p(f"next {s} {w} 1 3000") == "frame 70000 right" for p, s, w in ((a, x, "h"), (b, y, "g"))) and b(f"way {y} local 1000") == "way local")
+    ok("  one connection for each time it is seen, and none to itself", b("met 4000") == "nobody" and a("met 0") == "nobody")
+    b(f"done {y} 2"), b("keep")
+    ok("  the host is told of the end", a(f"over {x} 3000") == "over")
+    a("keep")
+    began = time.monotonic()
+    x, y, how = pair(a, b)
+    ok("  done, again after 2 s: again after 2 s", how == "host guest 0" and 1.7 < time.monotonic() - began < 3.5, f"{time.monotonic() - began:.1f} s")
+    b(f"done {y} never"), b("keep"), a("keep")
+    ok("  done, not again: not again", b("met 7000") == "nobody")
+    a("auto 1 1 2 0")
+    x, y, how = pair(a, b)
+    ok("  another round of the host's: another name, so it is new", how == "host guest 0", how)
+    b("keep"), a("keep")
+    began = time.monotonic()
+    x, y, how = pair(a, b, 12000)
+    ok("  nothing had come from it: again after 5 s", how == "host guest 0" and 4.5 < time.monotonic() - began < 7, f"{time.monotonic() - began:.1f} s")
+    a(f"send {x} h 0 ={OFFER}"), b(f"next {y} g 0 3000")
+    a("keep")
+    ok("  the host ends it: the guest is told", b(f"over {y} 3000") == "over")
+    b("keep")
+    ok("  something had: not again for a while", b("met 8000") == "nobody")
+    # One who scanned a code does not take it for a host of codes.
+    q = Road("l", "Scanner")
+    q("dial 4401"), q(f"send 4401 g 0 ={hello('4401')}")
+    ok("  a scanned code is not looked for there", a("met 4000") == "nobody" and q("next 4401 g 0 0") == "nothing")
+    a("auto 0 0 3 0"), b("auto 0 1 2 0")
+    ok("  no host any more: nobody", b("met 5000") == "nobody")
+    ok("  all close", [r.end()[0] for r in (a, b, q)] == [0, 0, 0])
+
+
+def sync_far():
+    """And by tailcat."""
+    a, b = Road("t"), Road("t", "Phone")
+    a.address(), b.address()
+    a("auto 1 1 1 0")
+    began = time.monotonic()
+    b(f"auto 0 1 1 0 2:{a.address_file}")
+    x, y, how = pair(a, b)
+    ok("a device's address is dialled", how == "host guest 2", f"{how} after {time.monotonic() - began:.1f} s")
+    a(f"send {x} h 0 ={OFFER}")
+    ok("  the host speaks first; it goes direct", b(f"next {y} g 0 3000").endswith(OFFER) and b(f"way {y} direct 8000") == "way direct" and b("tried 2 - 0") == "tried")
+    ok("  no second one beside it, asked to hurry or not", (b(f"auto 0 1 1 1 2:{a.address_file}"), b("met 6000"))[1] == "nobody")
+    b("keep"), a("keep")
+    x, y, how = pair(a, b, 6000)
+    ok("  ended, and in a hurry: soon again", how == "host guest 2", how)
+    b(f"auto 0 1 1 0 2:{a.address_file}"), b("keep"), a("keep")
+    ok("  without hurry: not before the minute", b("met 7000") == "nobody")
+    # Left out of the list while it is dialled: a session came another way.
+    a("auto 0 0 2 0")
+    b(f"auto 0 1 2 1 2:{a.address_file}")
+    ok("  a device that does not host: closed at once", (lambda m: m == "nobody" or b(f"over {m.split()[1]} 3000") == "over")(b("met 4000")))
+    b("keep")
+    gone = Road("t")
+    gone.address(), gone.p.kill()
+    began = time.monotonic()
+    b(f"auto 0 1 3 1 3:{gone.address_file}")
+    said = b("tried 3 trying 3000"), b("tried 3 no 0")
+    time.sleep(11)
+    ok("a device that is not there: trying, then no answer after 10 s", said[0] == "tried trying" and b("tried 3 x 0") == "tried no answer", str(said))
+    b(f"auto 0 1 4 1 3:{gone.address_file}"), b("tried 3 trying 3000"), b("auto 0 1 4 1")
+    ok("  no longer to be dialled: nothing is said of it", b("tried 3 - 1000") == "tried")
+    ok("  all close", a.end()[0] == 0 and b.end()[0] == 0)
+
+
+def sync_both():
+    """The local network has a second's start; a code on screen comes first; what says nothing goes."""
+    a, b = Road("lt"), Road("lt", "Phone")
+    a.address(), b.address()
+    a("auto 1 0 1 0")
+    time.sleep(3)
+    b(f"auto 0 1 1 0 2:{a.address_file}")
+    x, y, how = pair(a, b)
+    ok("both ways there: the local network first", how == "host guest 0" and b(f"way {y} local 500") == "way local", how)
+    x2, y2, how = pair(a, b, 3000)
+    ok("  then tailcat, unless the caller leaves the device out", how == "host guest 2", how)
+    b("auto 0 0 2 0"), a("keep"), b("keep")
+    # Nothing is sent: the guest waits 10 s for the offer, the host 15 for its answer.
+    a("auto 1 0 2 0")
+    c = Road("l", "Tablet")
+    c("auto 0 1 1 0")
+    x, y, how = pair(a, c)
+    began = time.monotonic()
+    ok("a host that says nothing: over after 10 s", c(f"over {y} 14000") == "over" and 9 < time.monotonic() - began < 11.5, f"{time.monotonic() - began:.1f} s")
+    c("auto 0 0 2 0"), c("keep")
+    a("keep")
+    # A code on the host's screen.
+    d = Road("l", "Other")
+    a("keep 3301:1")
+    d("auto 0 1 1 0")
+    m = d("met 5000").split()
+    ok("a code on the host's screen: nobody is let in", a("met 1000") == "nobody" and (m[0] == "nobody" or d(f"over {m[1]} 3000") == "over"))
+    d("keep"), a("keep")
+    x, y, how = pair(a, d, 12000)
+    ok("  the code gone: soon again", how == "host guest 0", how)
+    ok("  all close", [r.end()[0] for r in (a, b, c, d)] == [0, 0, 0, 0])
+
+
 def refused():
     h, g = Road("t"), Road("t", "Phone")
     h.address()
@@ -478,7 +600,7 @@ def quits():
         g.end()
 
 
-todo = dict(hasty=hasty, ways=ways, two_hosts=two_hosts, apart=apart, changes=changes, rings=rings, refused=refused, nobody=nobody, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
+todo = dict(hasty=hasty, ways=ways, two_hosts=two_hosts, apart=apart, changes=changes, rings=rings, sync_near=sync_near, sync_far=sync_far, sync_both=sync_both, refused=refused, nobody=nobody, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
 for name, f in todo.items():
     part(name, f)
 for i in range(1, Road.n + 1):

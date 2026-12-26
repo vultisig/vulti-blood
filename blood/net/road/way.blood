@@ -24,20 +24,23 @@ pub linear struct Way {
 }
 
 /// What the threads get.
-linear struct Ends { net: libtailcat.Net, events: std.sync.Sink<Event>, out: std.sync.Receiver<Vec<u8>>, shut: std.sync.Sink<Vec<u8>>, stop: std.sync.Shared<std.sync.Mutex<Stop>>, address: str, port: u16 }
+linear struct Ends { net: libtailcat.Net, events: std.sync.Sink<Event>, out: std.sync.Receiver<Vec<u8>>, shut: std.sync.Sink<Vec<u8>>, stop: std.sync.Shared<std.sync.Mutex<Stop>>, address: str, port: u16, limit: u64 }
 
 /// Dials; `Open` or `Over` comes later. SECRET: the address.
-pub fn Way.call(net: libtailcat.Net, address: str, port: u16) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } { begun(net, address, port, 0) }
+pub fn Way.call(net: libtailcat.Net, address: str, port: u16) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } { begun(net, address, port, 0, 25_000) }
+
+/// The same with less patience: given up after `limit` ms.
+pub fn Way.call_within(net: libtailcat.Net, address: str, port: u16, limit: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } { begun(net, address, port, 0, limit) }
 
 /// The same over a connection that was accepted. It is this way's to close.
-pub fn Way.answer(net: libtailcat.Net, conn: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } { begun(net, "", 0, conn) }
+pub fn Way.answer(net: libtailcat.Net, conn: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } { begun(net, "", 0, conn, 0) }
 
-fn begun(net: libtailcat.Net, address: str, port: u16, conn: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+fn begun(net: libtailcat.Net, address: str, port: u16, conn: u64, limit: u64) -> Way needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
     let events = std.sync.Channel.new<Event>(0)
     let out = std.sync.Channel.new<Vec<u8>>(0)
     let stop = std.sync.Shared.new_mutex<Stop>(Stop { token: 0, conn, asked: false, now: false })
     let runner = Vec.new_linear<std.sys.Thread<()>>()
-    let e = Ends { net, events: events.sink(), out: out.with_receiver({ r => r.share() }), shut: out.sink(), stop: stop.share(), address: address.clone(), port }
+    let e = Ends { net, events: events.sink(), out: out.with_receiver({ r => r.share() }), shut: out.sink(), stop: stop.share(), address: address.clone(), port, limit }
     match move std.sys.Thread.spawn(move e, std.sys.Thread.Options { name: .Some("way") }, { move e => run(move e) }) {
         .Ok(t) => runner.push_linear(t),
         .Err(bad) => {
@@ -105,8 +108,8 @@ fn run(move e: Ends) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.R
         let conn = e.stop.with_mutex({ mut s => s.conn })
         if conn == 0 {
             client = e.net.client(e.address)?
-            // The app's patience with a scanned code; 10 s for a known device.
-            let token = e.net.token(25_000)?
+            // 25 s is the app's patience with a scanned code; 10 s for a known device.
+            let token = e.net.token(e.limit)?
             let asked = e.stop.with_mutex({ mut s =>
                 s.token = token
                 s.asked
