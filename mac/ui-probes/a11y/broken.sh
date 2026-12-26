@@ -77,7 +77,13 @@ if [ "$kind" != objc ]; then
     try "Tab stops at a disabled control" $r 'if !r.enabled || r.target.window' 'if r.target.window' "$reach" "$hit"
     try "a box that is no stop is one" pkg/ui/step.blood '        if id != w.eph.focus && ui.engine.is_no_tab_stop(w.slab.v.decl, id) { continue }
 ' '' "$reach" "$hit"
-    try "a secret's height tells its lines" $a 'if is_secure { secure_area(shown.clip[i], area) } else { area }' 'area' "$ime" "$hit"
+    try "Tab stops at a secret that is only shown" pkg/ui/view.blood '    v.no_tab_stop()
+}
+
+fn secret_editor_declare' '}
+
+fn secret_editor_declare' "$ime" "$hit"
+    try "a secret's height tells its lines" $a 'if rows is .Some((row_h, vh)) { a11y_part_in_view(shown.clip[i], area, row_h, vh) } else { area }' 'area' "$ime" "$hit"
     try "a secret field's caret is told on" pkg/ui/window/core.blood 'was.active == 1u32 && now.active == 1u32 &&' '' "$ime" "$hit"
     try "a pressable row has no name" $a 'role is .Button | .ListItem | .Link' 'role is .Button | .Link' "$reach" "$hit"
     try "a list scrolls one row short" $r 'l.scroll_to(end.saturating_sub(l.view))' 'l.scroll_to(top.saturating_sub(l.view))' "$reach" "$hit"
