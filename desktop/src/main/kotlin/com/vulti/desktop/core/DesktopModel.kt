@@ -586,7 +586,7 @@ class DesktopModel(
             unlocked = v != null,
             entries = entries,
             list = list,
-            pending = contents.pending,
+            pending = contents.pending.map(::forItsLogin),
             ready = v?.ready ?: true,
             linkedTo = links.firstOrNull { it.linked }?.let { linkName(v, it) },
             linkedBy = links.firstOrNull { it.linked }?.route,
@@ -845,6 +845,13 @@ class DesktopModel(
 
     /** Starts a new flow; returns its id. */
     private fun begin(): Int { stopFlow(); return flow }
+
+    /** Review's button is for the first login a save matches: of two alike, an agent's new password is for the one it was made for. */
+    private fun forItsLogin(p: PendingSave): PendingSave {
+        if (!p.agentChange || p.matches.size < 2) return p
+        val login = agent.madeFor(p.record)?.takeIf { it in p.matches } ?: return p
+        return p.copy(matches = listOf(login) + (p.matches - login))
+    }
 
     /** Why a login's site or username is not changed yet. */
     private fun saveWaits() = tr("A new password or 2FA key for this login still waits for your review, and the site may already have it. Keep or discard it first, then change the site or username.")

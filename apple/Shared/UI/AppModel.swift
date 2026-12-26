@@ -465,6 +465,8 @@ final class AppModel: ObservableObject {
     @Published var agentGrant: AgentGrantShown?
     /// The agent's rotations (AgentService). A lock pauses its grant.
     var agent: AgentRotations?
+    /// The login each agent's password that waits was made for, by record.
+    @Published var agentMadeFor: [String: String] = [:]
 
     struct AgentGrantShown: Equatable {
         let until: Date
@@ -2431,6 +2433,15 @@ final class AppModel: ObservableObject {
         Task {
             do { try await device.delete(e) } catch { self.error = FailureText.describe(error) }
         }
+    }
+
+    /// The login Review's button is for: the first a save matches, and of two
+    /// alike the one an agent's password was made for.
+    func target(_ p: PendingSave) -> String? {
+        #if os(macOS)
+        if p.agentChange, let id = agentMadeFor[p.record], p.matches.contains(id) { return id }
+        #endif
+        return p.matches.first
     }
 
     func resolve(_ p: PendingSave, _ r: SaveResolution) {

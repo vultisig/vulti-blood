@@ -1527,7 +1527,7 @@ struct PendingList: View {
                         // Colour by meaning: the one filled button applies it (gold Update, amber
                         // Retire), Keep both is neutral, Discard red, Keep it green.
                         HStack(spacing: 8) {
-                            if let match = p.matches.first, p.agentChange {
+                            if let match = model.target(p), p.agentChange {
                                 Button(tr("The site took it")) { model.resolve(p, .update(entryId: match)) }
                                     .buttonStyle(.bordered)
                                     .tint(Palette.onSurfaceVariant)
@@ -1575,7 +1575,7 @@ struct PendingList: View {
     }
 
     private func changes(_ p: PendingSave) -> [String] {
-        let current = model.contents.entries.first { $0.id == p.matches.first }
+        let current = model.contents.entries.first { $0.id == model.target(p) }
         // A member's Edit of a shared secure note (SPEC.md 6.11): its new title and text.
         if let item = p.item {
             let sets = Set(p.changes)

@@ -271,6 +271,8 @@ actor AgentRotations {
     /// Told when the grant starts or ends (the app's banner).
     private let changed: @Sendable (Grant?) -> Void
     private let tools: AgentTools
+    /// See `madeFor()`, as the core's replies say. No password.
+    private var made: [String: String] = [:]
     private let turns: Turns
     private let before: AgentRotationsBefore?
 
@@ -294,6 +296,20 @@ actor AgentRotations {
             : AgentRotationsBefore(session: session, approve: approve, confirm: confirm, clock: clock,
                                    changed: { g in changed(g.map { Grant(ids: $0.ids, until: $0.until) }) })
         keep?.delete(Self.keptAccount)
+    }
+
+    /// The login each new password that waits was made for, by record: of two
+    /// alike, Review gives the password to that one. For as long as the app
+    /// runs.
+    func madeFor() async -> [String: String] {
+        guard let before else { return made }
+        return await before.madeFor
+    }
+
+    /// The login a tool's reply is about; nil when it refused.
+    private static func login(ofReply frame: Data) -> String? {
+        guard let r = (try? Wire.parse(frame))?["result"] as? JSON, r["isError"] as? Bool == false else { return nil }
+        return (r["structuredContent"] as? JSON)?["login_id"] as? String
     }
 
     var grant: Grant? {
@@ -348,6 +364,8 @@ actor AgentRotations {
     /// Takes the core's steps until the call's end, which it returns.
     private func run(_ call: AgentCall) async -> AgentStep {
         var vault: VaultSession?
+        // The record of a new password this call has the vault hold.
+        var waits: String?
         var answer = AgentAnswer.done
         // The logins as the core was given them: an edit is saved only over
         // what it was made from.
@@ -355,6 +373,7 @@ actor AgentRotations {
         while true {
             if case .vault(_, _, let entries, _) = answer { read = entries }
             let step = call.next(answer: answer, now: Self.millis(clock()))
+            if let waits, case .reply(let frame) = step, let login = Self.login(ofReply: frame) { made[waits] = login }
             tell()
             switch step {
             case .read:
@@ -376,6 +395,9 @@ actor AgentRotations {
                 answer = (try? style.generate()).map { .password(password: $0) } ?? .failed
             case .propose(let entry):
                 answer = await Self.changing(vault) { Self.read($0, try await $0.propose(entry)) }
+                if case .vault(_, _, _, let pending) = answer {
+                    waits = pending.first { $0.agentChange && $0.password == entry.password }?.record
+                }
             case .save(let entry):
                 let was = read.first { $0.id == entry.id }
                 answer = await Self.changing(vault) { try await $0.save(entry, over: was); return .done }

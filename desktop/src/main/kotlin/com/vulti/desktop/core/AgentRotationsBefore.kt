@@ -457,6 +457,9 @@ class AgentRotationsBefore(
         if (runCatching { s.resolve(p, SaveResolution.Reject) }.isSuccess) settled(record)
     }
 
+    /** The login the save [record] was made for, if the app knows. */
+    fun madeFor(record: String): String? = synchronized(lock) { madeFor[record] }
+
     private fun settled(record: String) = synchronized(lock) { madeFor.remove(record) }
 
     /** Ends [login]'s sign-in checks. Of those that are over, the last one alone is kept, for its status. Under [lock]. */

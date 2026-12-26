@@ -2950,7 +2950,9 @@ flagged save for a login that is not there is dropped, never added as a
 new login. On every device, Review (6.6) shows a flagged save with "An agent's new password that the site has not been seen to take.
 Keep it only if you saw the site accept it; otherwise the site still has
 the old one." and offers Discard and "The site took it" (Update), never
-Update or Keep both. A rotation whose new
+Update or Keep both. Of two logins with one site and username, "The site took it" is
+for the one it was made for, on the device whose agent made it and for as long
+as the app runs there; else for the first. A rotation whose new
 password never went into a change form (a `change` fill that filled a new
 field) is discarded (`Reject`) when the grant ends (End,
 `vulti_end_session`, its time, another vault), when the vault locks, and

@@ -1272,6 +1272,32 @@ class AgentRotationTest : LoopbackHarness() {
         v.edit(first(), "shop.example", "me2", first().password, "", true)
     }
 
+    /** Of two logins alike, Review's button gives the password to the one it was made for, over a lock too. */
+    @Test fun ofTwoAlikeReviewKnowsWhoseThePasswordIs() {
+        for (locked in listOf(false, true)) {
+            val (d, a, _) = newVault()
+            d.add("shop.example", "me", "password1")
+            val v = d.model.unlockedVault!!
+            v.add("shop.example", "me", "password2", "")
+            // The one a save does not name first.
+            v.propose(typed("shop.example", "me", "typed-there"))
+            val its = v.contents.pending.single().let { p -> v.resolve(p, uniffi.vulti_ffi.SaveResolution.Reject); p.matches[1] }
+            requestAccess(d) { setOf(its) }
+            val rot = mapOf("rotation_id" to tool(d, "vulti_start_rotation", mapOf("login_id" to its))["rotation_id"])
+            tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+            val new = page(d, "shop.example").also { filled(d, it!!, current = true, new = 2) }!!["new"]
+            tool(d, "vulti_abort_rotation", rot)
+            if (locked) { d.lock(); unlockHosted(d, a) }
+            // As the button does, once the screen is up to date.
+            assertTrue(eventually { d.state.pending.singleOrNull()?.takeIf { it.agentChange }?.let { com.vulti.engine.updateTarget(it.matches) } == its },
+                "locked $locked: Review's button is for the other login")
+            val shown = d.state.pending.single()
+            d.model.resolve(shown, uniffi.vulti_ffi.SaveResolution.Update(com.vulti.engine.updateTarget(shown.matches)!!))
+            assertTrue(eventually { d.model.unlockedVault!!.contents.pending.isEmpty() })
+            assertEquals(new, d.model.unlockedVault!!.contents.entries.first { it.id == its }.password, "locked $locked: the login it was made for")
+        }
+    }
+
     /** A page gets the passwords while the same rotation is armed again, or its status asked for: Vulti still knows that one did. */
     @Test fun aFillWhileArmedAgainIsNotForgotten() {
         for (tool in listOf("vulti_arm_fill", "vulti_rotation_status")) {

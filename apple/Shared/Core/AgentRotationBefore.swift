@@ -154,7 +154,7 @@ actor AgentRotationsBefore {
     /// Pending saves that hold a rotation's new password, and the login each
     /// was made for. They outlive the rotation (a lock, the end of the
     /// access), so that no other login can be made to look like theirs.
-    private var madeFor: [String: String] = [:]
+    private(set) var madeFor: [String: String] = [:]
     /// The passwords in each allowed login's history when the user gave the
     /// access, or the first of those since they set its password: an agent's
     /// change pushes out no other. Not there after a lock.
@@ -1078,6 +1078,8 @@ actor AgentRotationsBefore {
         }
         rotations[r.id] = r
         madeFor[r.record] = loginId
+        // Review learns whose the save is.
+        changed(grant)
         return r
     }
 
