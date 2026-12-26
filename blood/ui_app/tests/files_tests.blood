@@ -19,6 +19,8 @@ layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host
             .Look { path } => { provide { app.device.Memory(files) } { assert app.device.Disk.write("asked/look", std.bytes.of_str(path)) }; 7 }
             .Code { image } => { let b = move image; b.zeroize(); 5 }
             .Read { image, .. } => { let b = move image; b.zeroize(); 6 }
+            // Made plain: what the test laid beside it as such, else No.
+            .Photo { image, .. } => { let b = move image; b.zeroize(); 8 }
             .Save { name, bytes } => {
                 let b = move bytes
                 defer b.zeroize()
@@ -37,6 +39,7 @@ layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host
             return if b.is_empty() { .Some(.Failed) } else { .Some(.Yes) }
         }
         if ticket == 5 { return match beside(files, "picture/code") { .Some(b) => .Some(.Bytes { bytes: b }), .None => .Some(.No) } }
+        if ticket == 8 { return match beside(files, "picture/plain") { .Some(b) => .Some(.Bytes { bytes: b }), .None => .Some(.No) } }
         if ticket == 6 {
             let barcode: Option<str> = if beside(files, "picture/barcode") is .Some(b) { Option<str>.Some(std.text.from_utf8_lossy(b)) } else { Option<str>.None }
             let lines: Vec<str> = []
@@ -407,7 +410,7 @@ test "the decrypted copy on a disk: in a folder of ours alone, one at a time, un
     }
 }
 
-test "files: a full disk, for the blob or for the vault: it is said, the form keeps all of it, and no blob is left" {
+test "files: a full disk, for the blob or for the vault: it is said, the form keeps all of it, and another try makes no second file" {
     let b = app.items_tests.bench()?
     defer b.end()
     provide { Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
@@ -422,13 +425,19 @@ test "files: a full disk, for the blob or for the vault: it is said, the form ke
             provide { Only(b.files, part.clone()) } {
                 provide { app.Inline(b.waiting) } { w.settle() }
             }
-            assert w.s.sheet == (app.Sheet.Items { sheet: .File { id: "" } }) && !w.s.items.busy && w.s.items.draft == std.bytes.of_str(BODY)
+            assert w.s.sheet is .Items { .. } && !w.s.items.busy && w.s.items.name.value == "one"
+            // The blob refused: nothing is left of it. The vault alone: the open vault has the entry, which names it.
+            let left: u64 = if part == "none" { 0 } else { 1 }
+            assert w.s.items.draft == (if left == 0 { std.bytes.of_str(BODY) } else { [] })
             let note = w.s.typed[app.NOTES].text()
-            assert !w.s.error.is_empty() && note == "kept" && app.device.Disk.names("blobs").len() == n && seen(mut w).contains(w.s.error)
-            // With room again the same form saves.
+            assert !w.s.error.is_empty() && note == "kept" && app.device.Disk.names("blobs").len() == n + left && seen(mut w).contains(w.s.error)
+            // With room again the same form saves: one file, and it opens.
             w.send(.Items { msg: .Go })
             w.settle()
             assert of(w.s, "one").is_some() && w.s.error.is_empty() && app.device.Disk.names("blobs").len() == n + 1
+            let many: u64 = 0
+            for e in w.s.open.contents.entries { if e.file is .Some(f) { if f.label == "one" && !e.deleted { many += 1; assert app.blobs.open(f)? == std.bytes.of_str(BODY) } } }
+            assert many == 1
             w.s.close()
         }
     }

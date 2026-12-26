@@ -188,7 +188,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             s.open.save(e, s.now)?
             s.fill()
         }
-        .Delete { id } => { let key = app.system.ssh_here(s, id); s.open.delete(id, s.now)?; app.system.ssh_gone(mut s, key); s.fill() }
+        .Delete { id } => { let key = app.system.ssh_here(s, id); delete_entry(mut s, id)?; app.system.ssh_gone(mut s, key); s.fill() }
         .DeleteVault => {
             // Both slots' files go and filler takes their places (`VaultStore.delete`).
             s.open.stored.remove()?

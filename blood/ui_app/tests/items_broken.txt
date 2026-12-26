@@ -33,7 +33,6 @@ files: an edit loses the key~app/screens/files.blood~s/    e.file = .Some(g)/   
 files: the question names no file~app/screens/entry.blood~s/ else if e.file is .Some(f) { f.label.clone() }//~files: an edit changes the label
 files: what was read stays after Back~app/state.blood~s/{ leave_file(mut s); s.reveal/{ s.reveal/~files: added from the panel
 files: the folder is forgotten~app/screens/files.blood~s/let folder = if s.items.files .*/let folder = ""/~files: added from the panel
-files: a refused save leaves its blob~app/screens/files.blood~/app.blobs.remove(blob_id)/d~files: a full disk
 files: a refused save loses the file~app/screens/files.blood~s/if s.waits_for_file() { s.items.draft = move d } else { d.zeroize() }/d.zeroize()/~files: a full disk
 files: Export twice at once~app/screens/files.blood~s/here \&\& !s.items.busy/here/~files: Export writes
 files: a refused Export stays busy~app/groups/items.blood~s/.NotOut { fault } => { s.items.busy = false; /.NotOut { fault } => { /~files: Export writes
@@ -73,3 +72,12 @@ keys: Return does nothing~app/screens/rows.blood~s/{ if on { v.key(/{ if on \&\&
 keys: Return on the network's code does nothing~app/screens/items.blood~/return_key(mut v, true, .Cancel)/d~Return saves an item
 items: a revealed key can be typed into~app/screens/items.blood~s/{ move _change => .Tick }/{ move change => { let _ = cell.apply_change(change); .Tick } }/~an item's page: a card
 items: a revealed key is in the tree~app/screens/items.blood~s/^        if hidden {$/        if hidden \&\& value.is_empty() {/~an item's page: a card
+photos: a fifth is kept~app/screens/photos.blood~s/PHOTOS_MOST: u64 = 4/PHOTOS_MOST: u64 = 9/~a card's photos: kept though
+photos: one taken off stays in the vault~app/screens/photos.blood~/for id in s.items.photos_gone { if s.entry/d~a card's photos: kept though
+photos: the card leaves its photos behind~app/screens/photos.blood~s/if photos.is_empty() { s.open.delete/if true { s.open.delete/~a card's photos: kept though
+photos: Save does not wait for one being made plain~app/work_items.blood~s/if s.items.cleaning || s.items.busy { return false }//~a card's photos: Cancel while
+photos: Cancel leaves the blobs~app/screens/photos.blood~s/{ wipe_photos(mut p); forget_sealed(mut f); return }/{ wipe_photos(mut p); return }/~a card's photos: Cancel while
+photos: one not here yet is forgotten~app/screens/photos.blood~s/ids.retain { id => !s.items.photos_gone.contains(id) }/ids.retain { id => s.entry(id).is_some() }/~a card's photos: one whose entry
+photos: another try makes a second card~app/work_items.blood~s/{ now_an_edit(mut s, e.id); fail f }/{ fail f }/~a card's photos: a full disk
+files: another try makes a second file~app/screens/files.blood~s/if s.entry(e.id).is_some() {/if false {/~files: a full disk
+files: an old refusal stays after a save~app/screens/files.blood~/^fn save_file/,/^}/s/    s.error = ""$//~files: a full disk

@@ -58,6 +58,8 @@ fn turn_date(mut s: App, at: u64, part: u8, up: bool) {
 /// `Items.canSave`, and no date that is none: one that was stored so may stay.
 fn App.item_can_save(s: App) -> bool {
     let .Item { id, kind } = s.sheet else { return false }
+    // A photo of it is being made plain, or sealed.
+    if s.items.cleaning || s.items.busy { return false }
     let kinds = item.KINDS
     let .Some(k) = item.kind(kinds, kind) else { return false }
     let any = (k.titled && !s.fields[SITE].value.trim().is_empty()) || !blank(s, NOTES)
@@ -87,6 +89,12 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
     let .Item { id, kind } = s.sheet else { return }
     let kinds = item.KINDS
     let .Some(k) = item.kind(kinds, kind) else { return }
+    // New photos are sealed first, beside the window; `photos_sealed` comes back here with them.
+    if !s.items.photos.is_empty() && s.items.sealed.is_empty() {
+        s.items.busy = true
+        let _ = s.start(.Vault, .Items { job: .SealPhotos { turn: s.items.scan_turn, photos: move std.mem.replace(mut s.items.photos, []), now: s.now } })
+        return
+    }
     let e = vault.entry.Entry {}
     defer e.wipe()
     if s.entry(id) is .Some(i) { e = s.open.contents.entries[i].clone() }
@@ -112,7 +120,8 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
     e.item = .Some(it)
     std.text.zeroize(mut e.notes)
     e.notes = s.typed[NOTES].text()
-    s.open.save(e, s.now)?
+    let went: Result<(), app.call.Fault> = if s.items.sealed.is_empty() && s.items.photos_gone.is_empty() { try s.open.save(e, s.now) } else { try save_with_photos(mut s, e.clone()) }
+    if went is .Err(f) { now_an_edit(mut s, e.id); fail f }
     s.open.note_used(e.id, s.now)
     let at = e.id.clone()
     s.close_form()

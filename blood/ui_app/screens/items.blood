@@ -52,6 +52,7 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
                 }
             }
         }
+        photo_row(s, mut v, it, c)
         // Fields this version does not know: masked, since it cannot tell whether they are secret.
         let other: Vec<str> = []
         it.fields.for_each { key: str, x: str =>
@@ -135,6 +136,7 @@ fn item_rows(s: App, mut v: ui.View<Msg>, kind: str, c: app.look.Ink) {
     if kind == item.CARD { scan_row(s, mut v, .Card, "", c) }
     if kind == item.IDENTITY { scan_row(s, mut v, .Id, "", c) }
     if kind == item.WIFI { scan_row(s, mut v, .Wifi, s.t("The code another phone shows to share its Wi-Fi, or the one on a router."), c) }
+    if keeps_photos(kind) { photo_form(s, mut v, c) }
     let tabs = s.item_tabs()
     if !tabs.is_empty() && !app.system.ssh_signs(s) {
         let back = v.style(ui.Style { bg: .Some(c.card), radius: 7.0, pad: ui.Insets.all(2.0) })

@@ -221,11 +221,10 @@ pub fn Open.save(mut o: Open, e: vault.entry.Entry, now: u64) needs { app.device
     o.keep_decoy(now)?
 }
 
-/// `VaultOps.deletionMarker`: the id and the dates stay, nothing that can be read.
-pub fn Open.delete(mut o: Open, id: str, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let .Some(i) = o.at(id) else { return }
-    let e = o.contents.entries[i].clone()
-    defer e.wipe()
+/// `VaultOps.deletionMarker`: the id and the dates stay, nothing that can be read. A file's stays, so
+/// that every device learns which blob to drop. The caller wipes it.
+pub fn marker(of: vault.entry.Entry) -> vault.entry.Entry {
+    let e = of.clone()
     e.deleted = true
     e.item = .None
     for t in [0u8, 1, 2, 3] {
@@ -236,6 +235,13 @@ pub fn Open.delete(mut o: Open, id: str, now: u64) needs { app.device.Disk, key_
     e.password = ""
     e.notes = ""
     e.quick = false
+    e
+}
+
+pub fn Open.delete(mut o: Open, id: str, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let .Some(i) = o.at(id) else { return }
+    let e = marker(o.contents.entries[i])
+    defer e.wipe()
     o.save(e, now)?
 }
 

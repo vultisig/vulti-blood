@@ -10,12 +10,12 @@
 | Passwords and generator | 72-74 | 2 | 1 | 0 |
 | One-time codes | 75-85 | 4 | 3 | 4 |
 | Passkeys | 86-88 | 1 | 0 | 2, another program (the AutoFill extension) |
-| Cards, IDs, Wi-Fi, secrets | 89-98 | 8 | 1 | 1 |
+| Cards, IDs, Wi-Fi, secrets | 89-98 | 8 | 2 | 0 |
 | Files, pictures, notes | 99-111 | 3 | 2 | 8 |
 | Folders | 112-114 | 2 | 1 | 0 |
 | Health report | 208-211 | 3 | 0 | 1 |
 | Activity | 212 | 0 | 1 | 0 |
-| **All** | **48** | **23** | **9** | **16** |
+| **All** | **48** | **23** | **10** | **15** |
 
 "Built": it works in the tests below. It does not say that it looks as the Swift does; see "Looks".
 10 of the 23 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
@@ -24,9 +24,9 @@
 
 | | |
 |---|---|
-| Our tests | 53 of 53: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 16, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 6 |
-| All fast tests of the app | 192 of 192 on the pushed 2c60f80c, toolkit `feb62262` |
-| Broken copies, `tests/items_broken.sh` | 74 of 74 caught, on toolkit `99d90ee5`. One more was dropped: a sheet too wide for the window, which the shared sheet now prevents by itself |
+| Our tests | 58 of 58: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 16, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 6, `tests/photos_tests.blood` 5 |
+| All fast tests of the app | 199 of 199, toolkit `feb62262` |
+| Broken copies, `tests/items_broken.sh` | 82 of 82 caught: 73 on toolkit `99d90ee5`, the 9 of the photos and of a refused save on `feb62262`. One more was dropped: a sheet too wide for the window, which the shared sheet now prevents by itself |
 | `words.py` | none of ours is in no table |
 
 Three broken copies of the items were missed at first; the tests now look for what they break.
@@ -38,14 +38,14 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 | Row | Swift | Here |
 |---|---|---|
 | 89 | `ItemForm` 93-615 | built; the network is told by the number unless chosen, "—" is none |
-| 90, 92 | `scan`, `read` and what they fill in 476-539, CardScan.swift, ItemScan.swift 54-109 | built, on a stand-in for the panel and for what the Mac reads in a photo: the number, name and expiry of a card; an ID by its barcode, its lines for machines or its print. The photo is not kept with the item yet (98) |
+| 90, 92 | `scan`, `read` and what they fill in 476-539, CardScan.swift, ItemScan.swift 54-109 | built, on a stand-in for the panel and for what the Mac reads in a photo: the number, name and expiry of a card; an ID by its barcode, its lines for machines or its print. The photo is kept with the item (98) |
 | 91 | `dateRow` 404-441 | built with a STAND-IN for the Mac's date field: typed, or turned by day, month and year; it begins at today |
 | 93 | `WifiScanSheet` 620-669, `scannedWifi` 541-552 | **in part:** from a chosen picture of the code; not with the camera |
 | 94 | `WifiQRSheet` 956-981 | built. A reader is told the network's name, never the code |
 | 95 | tabs 289-308, "Reveal to edit" 376 | built; SSH key as a third tab. Making an SSH key in the Mac or for two devices is group D's |
 | 96 | `ItemDetail` 687-833, `ItemValueRow` 897-952, card numbers 889-895 | built: numbers in groups, dates as they are read, unknown fields masked |
 | 97 | 821-831 | built; the question says what goes |
-| 98 | `photosRow` from 444, `ScanPhotos` in ItemScan.swift | not yet: needs the blob store and images in a window |
+| 98 | `photosRow` 442-474, the page 745-759, `ScanPhotos` and `saveItem` in ItemScan.swift 113-175 | **in part:** the scanned photo is kept, four at most, made plain, sealed in "Scans", taken off, and deleted with its item. Not yet: the pictures themselves (a tile shows the sign the Swift shows until a photo is read) and the gallery; a tile opens the photo's page |
 
 - **A key of several lines is in the toolkit's secret store**, up to 1 MiB: edited in its secret editor, copied by its guarded copy (session A, 4f7bd595), and shown on its page out of the store, in an editor whose
   changes are dropped. It is not in the tree nor in any text of ours that is not wiped. Two differences: a revealed key is not read out by a screen reader (the Swift's is), and that the clipboard is cleared is proven by the toolkit's own tests, not on a Mac here.
@@ -76,7 +76,8 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 | 103 | `FileForm` 11-87, `edited` in BlobStore.swift, Delete 144-170 | built: the label and the notes change and nothing else; a deleted file's blob leaves this device (VaultOps.swift 106) |
 
 - What was picked, the opened file and its first lines are wiped at Cancel, Back and Lock. **The lines of the preview are drawn as plain text**, as in the Swift: the toolkit's own buffers of a drawn text are not wiped.
-- A save that is refused keeps the form with the file and leaves no blob; the Swift leaves the blob. A file that is locked away while it is sealed can leave one blob that nothing names, as in the Swift.
+- **A save the disk refuses is in the open vault already** (its log has the entry). The form then goes on as an edit of that entry, for files, items and their photos, so that another try makes no second one and no blob goes that an entry names. The Swift makes a second one.
+- A file that is locked away while it is sealed can leave one blob that nothing names, as in the Swift.
 - **The decrypted copy for Quick Look** lies in a folder of ours alone (0700) in the app's temporary folder. It goes when Quick Look closes, at Lock, at the app's end, and at the first turn after a start.
   One that cannot be deleted is told and tried again. It is written on the drawing thread (16 MB at most), so that none can be written after a Lock. Back does not close Quick Look, as it does in the Swift.
   The Mac's layer needs two lines: `app.host.Now.LookCopy` and `LookGone`, over `app.looks` with `NSTemporaryDirectory`.

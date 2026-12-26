@@ -61,6 +61,7 @@ pub enum Msg {
     Export
     // Codes from a file.
     Scan { what: app.Scan }
+    DropPhoto { at: u64 }
     PickCodes
     OpenPlace { at: u64 }
     PlaceCode { at: u64, id: str }
@@ -73,6 +74,8 @@ pub enum Job {
     /// A new file into the blob store.
     SealFile { data: Vec<u8>, name: str, label: str, notes: str, folder: str }
     PeekFile { file: vault.entry.FileRef }
+    /// The new photos of a card or an ID.
+    SealPhotos { turn: u64, photos: Vec<Vec<u8>>, now: u64 }
     /// For Export, or for Quick Look.
     ExportFile { file: vault.entry.FileRef, look: bool }
     /// `there`: the vault's entries, framed.
@@ -86,6 +89,7 @@ pub enum Answer {
     /// Not sealed: the file goes back to its form.
     FileNot { data: Vec<u8>, fault: app.call.Fault }
     Peek { blob: str, text: str }
+    PhotosSealed { turn: u64, photos: Vec<Vec<u8>>, files: Vec<vault.entry.FileRef>, fault: Option<app.call.Fault> }
     /// A file opened, to be saved where the person says.
     FileOut { name: str, data: Vec<u8>, look: bool, of: str }
     NotOut { fault: app.call.Fault }
@@ -145,6 +149,13 @@ pub struct State {
     scanning: bool = false
     scan_note: str = ""
     scan_turn: u64 = 0
+    /// The form's new photos, made plain; one is being made so; the stored ones taken off; those sealed for a save. SECRET.
+    photos: Vec<Vec<u8>> = []
+    cleaning: bool = false
+    photos_gone: Vec<str> = []
+    sealed: Vec<vault.entry.FileRef> = []
+    /// They have reached the vault's log.
+    logged: bool = false
     /// The date field that is open.
     date: Option<u64> = .None
     /// The file that was picked, until it is saved. SECRET.
@@ -196,6 +207,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .OpenFile => app.look_file(mut s),
         .Export => app.export_file(mut s),
         .Scan { what } => app.scan(mut s, what),
+        .DropPhoto { at } => app.drop_photo(mut s, at),
         .PickCodes => app.pick_codes(mut s),
         .OpenPlace { at } => s.items.codes.open = if s.items.codes.open == .Some(at) { .None } else { .Some(at) },
         .PlaceCode { at, id } => app.choose_place(mut s, at, id),
@@ -209,7 +221,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .Move { from, to } => app.move_folder(mut s, from, to)?,
         .Place { id, folder } => app.place(mut s, id, folder)?,
         .Retire { id } => app.retire(mut s, id)?,
-        .Delete { id } => { s.open.delete(id, s.now)?; s.fill() }
+        .Delete { id } => { app.delete_entry(mut s, id)?; s.fill() }
         .OpenSite { id } => {
             let .Some(i) = s.entry(id) else { return }
             let .Some(url) = app.site_url(s.open.contents.entries[i]) else { return }
@@ -236,6 +248,10 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
                 .Ok(f) => { let g = f; g.label = if label.is_empty() { app.b.default_label(name) } else { label }; g.folder = folder; .FileSealed { data: move data, file: move g, notes: move notes } }
                 .Err(e) => { let n = move notes; std.text.zeroize(mut n); .FileNot { data: move data, fault: e } }
             }
+        }
+        .SealPhotos { turn, photos, now } => {
+            let r: Result<Vec<vault.entry.FileRef>, app.call.Fault> = try app.seal_photos(photos, now)
+            match move r { .Ok(files) => .PhotosSealed { turn, photos: move photos, files: move files, fault: .None }, .Err(e) => .PhotosSealed { turn, photos: move photos, files: [], fault: .Some(e) } }
         }
         .PeekFile { file } => {
             let f = move file
@@ -279,6 +295,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
         }
         .FileSealed { data, file, notes } => app.file_sealed(mut s, move data, move file, move notes)?,
         .FileNot { data, fault } => { s.items.busy = false; app.file_back(mut s, move data); fail fault }
+        .PhotosSealed { turn, photos, files, fault } => app.photos_sealed(mut s, turn, move photos, move files, fault)?,
         .Peek { blob, text } => {
             let t = move text
             if s.items.peek_of == blob { std.text.zeroize(mut s.items.peek); s.items.peek = t } else { std.text.zeroize(mut t) }
@@ -298,6 +315,7 @@ pub fn drop_answer(move a: Answer) {
         .CodesRead { codes, .. } => { let c = move codes; app.wipe_codes(mut c) }
         .FileSealed { data, file, notes } => { let (d, f, n) = (move data, move file, move notes); d.zeroize(); std.text.zeroize(mut f.key); std.text.zeroize(mut n) }
         .FileNot { data, .. } => { let d = move data; d.zeroize() }
+        .PhotosSealed { photos, files, .. } => { let (p, f) = (move photos, move files); app.wipe_photos(mut p); for x in mut f { std.text.zeroize(mut x.key) } }
         .Peek { text, .. } => { let t = move text; std.text.zeroize(mut t) }
         .FileOut { data, .. } => { let d = move data; d.zeroize() }
     }
@@ -317,6 +335,12 @@ pub fn close_form(mut s: app.App) {
     s.items.kind_type = ""
     s.items.scanning = false
     s.items.scan_note = ""
+    app.wipe_photos(mut s.items.photos)
+    s.items.cleaning = false
+    s.items.photos_gone = []
+    for f in mut s.items.sealed { std.text.zeroize(mut f.key) }
+    s.items.sealed = []
+    s.items.logged = false
     s.items.scan_turn += 1
     s.items.covered = []
     s.items.codes.wipe()
@@ -332,6 +356,7 @@ pub fn close(mut s: app.App) {
     std.text.zeroize(mut s.items.name.value)
     s.items.draft.zeroize()
     s.items.codes.wipe()
+    app.wipe_photos(mut s.items.photos)
     app.leave_file(mut s)
     // Whatever is still asked is of a vault that is gone.
     let turn = s.items.scan_turn + 1
@@ -375,11 +400,12 @@ pub enum Wanted {
     /// A picture to read, and what the system read in it.
     Picture { what: app.Scan, turn: u64 }
     Scanned { what: app.Scan, turn: u64 }
+    Kept { turn: u64 }
 }
 
 /// The answer to it. Its bytes are this function's to wipe.
 pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    match w { .Nothing => app.host.wipe(move a), .File => app.file_picked(mut s, move a)?, .Saved => app.file_out(mut s, move a)?, .Looked => app.looked(mut s, move a)?, .Codes => app.codes_picked(mut s, move a)?, .Picture { what, turn } => app.picture_chosen(mut s, what, turn, move a), .Scanned { what, turn } => app.scanned(mut s, what, turn, move a) }
+    match w { .Nothing => app.host.wipe(move a), .File => app.file_picked(mut s, move a)?, .Saved => app.file_out(mut s, move a)?, .Looked => app.looked(mut s, move a)?, .Codes => app.codes_picked(mut s, move a)?, .Picture { what, turn } => app.picture_chosen(mut s, what, turn, move a), .Scanned { what, turn } => app.scanned(mut s, what, turn, move a), .Kept { turn } => app.photo_kept(mut s, turn, move a)? }
 }
 
 // What the main window gives each group (main.blood): each turn, and where the system tells something.

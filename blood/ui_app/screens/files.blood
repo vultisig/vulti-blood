@@ -125,9 +125,9 @@ fn edit_file(mut s: App) {
 
 /// The form's Save. A new file is sealed beside the window; the form waits, and keeps what was typed.
 fn save_file(mut s: App, id: str) {
+    s.error = ""
     if !id.is_empty() { s.todo.push(.Items { work: .SaveFile { id: id.clone() } }); return }
     s.items.busy = true
-    s.error = ""
     let folder = if s.items.files { s.items.folder.clone() } else { "" }
     let _ = s.start(.Vault, .Items { job: .SealFile { data: move std.mem.replace(mut s.items.draft, []), name: s.items.picked.clone(), label: s.items.name.value.trim().clone(), notes: s.typed[NOTES].text(), folder } })
 }
@@ -152,16 +152,22 @@ fn file_edited(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fai
     s.fill()
 }
 
-/// The blob is in the store: now its entry. Refused, the form is as it was and the blob goes.
+/// The blob is in the store: now its entry. Refused, the form is as it was, for another try.
 fn file_sealed(mut s: App, move data: Vec<u8>, move file: vault.entry.FileRef, move notes: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let blob_id = file.blob.clone()
     let e = vault.entry.Entry { notes, file: .Some(move file), created_at: s.now, updated_at: s.now }
     defer e.wipe()
     s.items.busy = false
-    let went: Result<(), app.call.Fault> = try { e.id = new_id()?; s.open.save(e, s.now)? }
+    try { e.id = new_id()? } catch { f => { app.blobs.remove(blob_id); file_back(mut s, move data); fail f } }
+    let went: Result<(), app.call.Fault> = try s.open.save(e, s.now)
     if went is .Err(f) {
-        app.blobs.remove(blob_id)
-        file_back(mut s, move data)
+        // It is in the vault's log, written to the disk or not, and names the blob, which stays. The form
+        // goes on as an edit of it, so that another try makes no second one.
+        if s.entry(e.id).is_some() {
+            let d = move data
+            d.zeroize()
+            if s.waits_for_file() { s.sheet = .Items { sheet: .File { id: e.id.clone() } } }
+        } else { file_back(mut s, move data) }
         fail f
     }
     let d = move data
