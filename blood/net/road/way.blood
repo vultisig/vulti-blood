@@ -67,6 +67,12 @@ pub fn Way.hang_up(w: Way, net: libtailcat.Net, now: bool) needs { std.sys.Net, 
     if now && conn != 0 { net.end(conn) }
 }
 
+/// Whether it goes straight to the other device now; never waits.
+pub fn Way.is_direct(w: Way, net: libtailcat.Net) -> bool needs { std.sys.Clock } {
+    let conn = w.stop.with_mutex({ mut s => s.conn })
+    conn != 0 && net.is_direct(conn)
+}
+
 /// Whether `close` would not wait.
 pub fn Way.done(w: Way) -> bool {
     for t in w.runner { if !t.is_finished() { return false } }

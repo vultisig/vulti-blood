@@ -69,8 +69,10 @@ struct Session {
     dial_at: u64,
     /// What a way was refused with.
     refusal: Vec<u8>,
-    /// It has its connection.
+    /// It has its connection, and that goes this way, as of `looked`.
     joined: bool,
+    way: str,
+    looked: u64,
     got: std.VecDeque<Vec<u8>>,
     taken: u64,
     over: bool,
@@ -248,6 +250,14 @@ pub fn Road.over(r: Road, sid: str) -> bool {
     })
 }
 
+/// How the session goes now: "local", "direct" or "relay"; "" while it has no connection. It can change between the last two.
+pub fn Road.way(r: Road, sid: str) -> str {
+    r.all.with_mutex({ mut s =>
+        for x in s.sessions { if x.sid == sid { return x.way.clone() } }
+        ""
+    })
+}
+
 /// The sessions still in use; true: a code whose `hello` is waited for. Any other is hung up, once what was sent has gone.
 pub fn Road.keep(r: Road, all: [(str, bool)]) needs { std.sys.Clock } {
     let now = ms()
@@ -302,7 +312,7 @@ fn settle(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
 fn session(id: u64, sid: str, host: bool, now: u64) -> Session {
     Session {
         id, sid: sid.clone(), host, waits: host, hello: [], address: "", began: now, spots: [], dial_at: 0, refusal: [],
-        joined: false, got: std.VecDeque.new<Vec<u8>>(), taken: 0, over: false,
+        joined: false, way: "", looked: 0, got: std.VecDeque.new<Vec<u8>>(), taken: 0, over: false,
     }
 }
 
@@ -568,7 +578,10 @@ fn turn(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
             let had = x.got.len()
             // What the caller does not take is left with the sender.
             h.pipe.step(mut x.got, 64)
-            if h.pipe.over { x.over = true }
+            if h.pipe.over { x.over = true } else if x.looked == 0 || now >= x.looked + 250 {
+                x.way = h.pipe.route(s.net)
+                x.looked = now
+            }
             if x.got.len() != had { s.moved = now }
         }
         s.held.push_linear(move h)

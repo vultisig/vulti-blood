@@ -66,7 +66,11 @@ pub fn Pipe.dial(at: std.sys.SocketAddr) -> Option<Pipe> needs { std.sys.Net, st
     }
 }
 
-pub fn Pipe.is_tailcat(p: Pipe) -> bool { p.cat.len() > 0 }
+/// "local", or over tailcat "direct" or "relay" (Connection.swift `routeName`).
+pub fn Pipe.route(p: Pipe, net: libtailcat.Net) -> str needs { std.sys.Clock } {
+    for w in p.cat { return if w.is_direct(net) { "direct" } else { "relay" } }
+    "local"
+}
 
 /// False when it is over, was ended, or the frame is too long.
 pub fn Pipe.send(mut p: Pipe, frame: [u8]) -> bool needs { std.sys.Net } {

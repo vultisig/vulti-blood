@@ -539,6 +539,12 @@ pub fn Node.no_way(mut n: Node, to: disco.End) { for i in 0..n.peers.len() { n.p
 /// The direct address a peer is reached at now: a client's server, a server's first client.
 pub fn Node.direct(n: Node) -> Option<disco.End> { if n.peers.len() > 0 { n.peers[0].path.direct(n.clock) } else { .None } }
 
+/// Whether the peer with this address inside is reached directly now, on either side.
+pub fn Node.is_direct(n: Node, inner: [u8; 16]) -> bool {
+    for p in n.peers { if p.inner == inner { return p.path.direct(n.clock) is .Some(_) } }
+    false
+}
+
 /// Takes a datagram.
 pub fn Node.datagram(mut n: Node, from: disco.End, d: [u8], now: u64, wall: std.time.Timestamp, mut tx: std.bytes.Bytes) needs { std.sys.Random } {
     if !n.own.on { return }

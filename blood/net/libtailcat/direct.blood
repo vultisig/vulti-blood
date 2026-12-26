@@ -371,6 +371,19 @@ pub fn Net.route(n: Net, client: u64, token: u64) -> str needs { std.sys.Net, st
     provide { Native } { client_disco_ping(client, token)?.text }
 }
 
+/// Whether what this side sends on the connection goes straight to the other device now, not by the relay. Waits for nothing and asks
+/// nobody; both sides can ask (Tailscale's library tells only the one that dialed).
+pub fn Net.is_direct(_n: Net, conn: u64) -> bool needs { std.sys.Clock } {
+    let c = begin(conn, 0, [.Conn]) catch { _ => return false }
+    let r = c.p.with_mutex({ mut s =>
+        let direct = false
+        for i in s.items { if i.serial == c.serial { for n in s.node { direct = n.is_direct(i.ends.1.0) } } }
+        direct
+    })
+    c.done()
+    r
+}
+
 /// Closes any of them; what waits on it returns, `Bad` with `CLOSED`. A server's and a client's go with everything of theirs, wipe
 /// their keys, and wait for their thread: a moment, or a name lookup.
 pub fn Net.end(n: Net, h: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, Trust } {

@@ -1,6 +1,7 @@
 // The calls of `road.Road` as lines on standard input, one answer line for each: what road.py works it by.
 //   road NAME KIND PORT IDENTITY_FILE AREA_FILE ROOTS WAYS     WAYS: letters, l the local network, t tailcat, r by the relay alone
 //   keep SID:1 SID:0 ...    dial SID [ADDRESS_FILE]    send SID h|g N SIZE | send SID h|g N =TEXT    next SID h|g N MS    over SID MS
+//   way SID local|direct|relay MS
 //   address MS FILE    identity FILE    name    end
 // A frame is told by its length and whether it is what `send` makes; one of up to 300 bytes that is not, by its text.
 namespace road_check.main
@@ -63,6 +64,15 @@ fn one(r: road.Road, w: [str], line: str) -> str needs { std.sys.Net, std.sys.Po
                 return "frame ${f.len()} ${if right { "right" } else if f.len() <= 300 { std.text.from_utf8_lossy(f) } else { "WRONG" }}"
             }
             if ms() >= end { return "nothing" }
+            pause()
+        }
+    }
+    if w[0] == "way" {
+        // `way SID WANTED MS`: until it is so.
+        let end = ms() + std.num.parse_u64(w[3])?
+        loop {
+            let now = r.way(sid)
+            if now == w[2] || ms() >= end { return "way $now" }
             pause()
         }
     }

@@ -104,6 +104,9 @@ def ways():
         took, why = met(h, g, "aa01", h.address_file if with_address else "")
         ok(f"{name}: together", took is not None and low <= took < high and a.startswith("address") and (a != "address 0") == ("t" in hw), f"{why} after {took and round(took, 2)} s, {a}")
         ok("  frames both ways, up to 1 MiB", took is not None and talk(h, g, "aa01"))
+        want = "local" if "local" in name else "direct" if "r" not in hw else "relay"
+        said = [x(f"way aa01 {want} 10000") for x in (h, g)]
+        ok(f"  it goes {want}, say both", said == [f"way {want}"] * 2 and h("way aa99 x 0") == "way", str(said))
         ok("  one byte more than 1 MiB is not taken", h(f"send aa01 h 9 {(1 << 20) + 1}") == "refused")
         ok("  neither is over", h("over aa01 0") == "not over" and g("over aa01 0") == "not over")
         # What was sent still goes when the session is dropped right after.
@@ -148,6 +151,21 @@ def hasty():
         good += met(h, g, "9901", h.address_file, 6000)[0] is not None
         h.end(), g.end()
     ok("a dial right after a keep that does not know it", good == 8, f"{good} of 8")
+
+
+def apart():
+    """One host, two guests, one of them without direct paths: the host knows which is which."""
+    h, a, b = Road("t"), Road("tr", "By the relay"), Road("t", "Direct")
+    h.address()
+    h("keep 7701:1 7702:1")
+    good = met(h, a, "7701", h.address_file)[0] is not None and met(h, b, "7702", h.address_file)[0] is not None
+    good = good and talk(h, b, "7702", (5000,)) and talk(h, a, "7701", (5000,))
+    said = [x(f"way {s} {w} 10000") for x, s, w in ((h, "7702", "direct"), (b, "7702", "direct"), (a, "7701", "relay"), (h, "7701", "relay"))]
+    ok("two guests, one direct and one by the relay, and the host says so of each", good and said == ["way direct"] * 2 + ["way relay"] * 2, str(said))
+    # Quiet for a while: nothing is said of it but what is so.
+    time.sleep(8)
+    ok("  8 s of silence do not change it", (h("way 7702 direct 0"), h("way 7701 relay 0")) == ("way direct", "way relay"))
+    h.end(), a.end(), b.end()
 
 
 def refused():
@@ -358,7 +376,7 @@ def quits():
         g.end()
 
 
-todo = dict(hasty=hasty, ways=ways, two_hosts=two_hosts, refused=refused, nobody=nobody, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
+todo = dict(hasty=hasty, ways=ways, two_hosts=two_hosts, apart=apart, refused=refused, nobody=nobody, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
 for name, f in todo.items():
     part(name, f)
 for i in range(1, Road.n + 1):
