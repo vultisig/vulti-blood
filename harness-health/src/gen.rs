@@ -1,8 +1,9 @@
 //! Cases for the seam: made-up vaults, replies, records and hosts.
 
-use crate::Call;
+use crate::{reference, Call};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
 use vb_kit::{Frame, Rng};
 use vulti_core::blob::FileRef;
 use vulti_core::totp::Totp;
@@ -1010,6 +1011,195 @@ pub fn small_case(r: &mut Rng, longest: u64) -> Call {
     }
 }
 
+/// Hosts and use records read otherwise since d623a180, and guessing times
+/// that round up to the next unit ([`near_unit`]).
+pub fn changed_case(r: &mut Rng) -> Call {
+    match r.below(3) {
+        0 => Call::new("change_password_url", vec![number_host(r).into_bytes()], 0),
+        1 => {
+            let e = Entry {
+                id: "e".into(),
+                password: near_unit(r),
+                updated_at: NOW,
+                ..Entry::default()
+            };
+            let mut f = Frame::new();
+            f.count(1).str(&serde_json::to_string(&e).unwrap());
+            let none = Frame::new().count(0).clone().into_vec();
+            Call::new("analyze", vec![f.into_vec(), none], NOW)
+        }
+        _ => usage_case(r),
+    }
+}
+
+/// A host whose last label is, or is nearly, a number: around 2^8, 2^32 and
+/// 2^64, in decimal, octal and hex.
+fn number_host(r: &mut Rng) -> String {
+    let number = |r: &mut Rng| {
+        let big: u128 = 1 << *r.pick(&[8, 16, 24, 32, 32, 33, 36, 64, 64, 65, 100]);
+        let n = if r.chance(1, 4) {
+            r.below(256) as u128
+        } else {
+            big - 2 + r.below(4) as u128
+        };
+        let zeros = "0".repeat(*r.pick(&[0, 0, 0, 1, 20]));
+        match r.below(5) {
+            0 => format!("{n}"),
+            1 => format!("0{zeros}{n:o}"),
+            2 => format!("0X{zeros}{n:X}"),
+            3 => format!(
+                "{}{n}{}",
+                r.pick(&["0x", "0", ""]),
+                r.pick(&["g", "-", "8", "x"])
+            ),
+            _ => format!("0x{zeros}{n:x}"),
+        }
+    };
+    let mut parts: Vec<String> = (0..r.below(5))
+        .map(|_| match r.below(4) {
+            0 => r.pick(&["a", "bank", "xn--p1ai"]).to_string(),
+            1 => number(r),
+            _ => r.below(256).to_string(),
+        })
+        .collect();
+    parts.push(number(r));
+    format!(
+        "{}{}{}",
+        parts.join("."),
+        r.pick(&["", "", "", ":8443", ":443", ".:81"]),
+        r.pick(&["", "", ".", ".."])
+    )
+}
+
+/// A password whose guessing time is within two seconds of a minute or a
+/// minute of an hour: one of those among the first 60,000 of a stream of its
+/// own (looked for once: each has to be scored).
+fn near_unit(r: &mut Rng) -> String {
+    static NEAR: OnceLock<Vec<String>> = OnceLock::new();
+    let near = NEAR.get_or_init(|| {
+        let mut r = Rng::new(0x3600);
+        let mut all = Vec::new();
+        for _ in 0..60_000 {
+            let p = password(&mut r, 12);
+            let secs = reference::exp2(reference::estimate_bits(&p, &[])) / 2.0 / 1e5;
+            if (58.0..62.0).contains(&secs) || (3_540.0..3_660.0).contains(&secs) {
+                all.push(p);
+            }
+        }
+        all
+    });
+    r.pick(near).clone()
+}
+
+/// A number, or what stands for one in a damaged record.
+fn odd_number(r: &mut Rng, good: u64) -> String {
+    match r.below(3) {
+        0 => r
+            .pick(&[
+                "-1",
+                "-0",
+                "0",
+                "1.5",
+                "1.0",
+                "1e3",
+                "\"3\"",
+                "null",
+                "true",
+                "[]",
+                "{}",
+                "[1]",
+                "4294967295",
+                "4294967296",
+                "4294967301",
+                "18446744073709551615",
+                "18446744073709551616",
+                "1e300",
+            ])
+            .to_string(),
+        1 => (good + (1 << 32)).to_string(),
+        _ => good.to_string(),
+    }
+}
+
+/// Old logins with use records damaged in their parts, or from a clock that
+/// was ahead, or with no day to start from.
+pub fn usage_case(r: &mut Rng) -> Call {
+    let now = match r.below(8) {
+        0 => now(r),
+        // Around the last day there is.
+        1 => ((1u64 << 32) - 2 + r.below(4)) * DAY + r.below(DAY),
+        _ => NOW + r.below(2 * DAY),
+    };
+    let today = now / DAY;
+    let mut f = Frame::new();
+    let ids = ["a", "b", "c", "d"];
+    f.count(ids.len() as u32);
+    for id in ids {
+        let e = Entry {
+            id: id.into(),
+            password: "x7#Kp9!vQ2$m".into(),
+            created_at: now.saturating_sub(900 * DAY),
+            updated_at: time(r, now).min(now).saturating_sub(100 * DAY),
+            ..Entry::default()
+        };
+        f.str(&serde_json::to_string(&e).unwrap());
+    }
+    let n = r.range(1, 4);
+    let mut devices = Frame::new();
+    devices.count(n as u32);
+    for _ in 0..n {
+        let since = match r.below(6) {
+            0 => String::new(),
+            1 | 2 => {
+                let odd = odd_number(r, today.saturating_sub(400));
+                format!(r#""since":{odd},"#)
+            }
+            _ => format!(
+                r#""since":{},"#,
+                today.saturating_sub(*r.pick(&[1, 180, 400])).min(u32::MAX as u64)
+            ),
+        };
+        let uses: Vec<String> = (0..r.range(1, 6))
+            .map(|_| {
+                let id = r.pick(&ids).to_string();
+                if r.chance(1, 8) {
+                    let odd = *r.pick(&["7", "[]", "null", "\"x\"", "{}", "[[]]", "{\"0\":1}"]);
+                    return format!(r#""{id}":{odd}"#);
+                }
+                let last = match r.below(5) {
+                    // Around an hour ahead, and far ahead.
+                    0 => (now.saturating_add(3_598 + r.below(4))).to_string(),
+                    1 => now.saturating_add(r.below(400 * DAY)).to_string(),
+                    2 => odd_number(r, now),
+                    _ => time(r, now).to_string(),
+                };
+                let mut text = format!(r#""{id}":[{last}"#);
+                for _ in 0..r.below(10) {
+                    // A day and its count in turn, one of them alone at times.
+                    let good = if r.chance(1, 2) {
+                        today.saturating_sub(r.below(100))
+                    } else {
+                        r.below(9)
+                    };
+                    text += &format!(",{}", odd_number(r, good));
+                }
+                for _ in 0..r.below(3) {
+                    let d = today.saturating_sub(r.below(95));
+                    text += &format!(",{d},{},{d},{}", r.below(9), odd_number(r, 2));
+                }
+                text + "]"
+            })
+            .collect();
+        devices.str(&format!(r#"{{"v":1,{since}"u":{{{}}}}}"#, uses.join(",")));
+    }
+    let none = Frame::new().count(0).clone().into_vec();
+    Call::new(
+        "analyze_with_usage",
+        vec![f.into_vec(), none, devices.into_vec()],
+        now,
+    )
+}
+
 /// Replies around the MiB that is read, a line cut there: too long for the
 /// vectors.
 pub fn long_replies() -> Vec<Call> {
@@ -1196,6 +1386,40 @@ pub fn cases() -> Vec<Call> {
     for _ in 0..30 {
         out.push(vault_case(&mut r, "analyze", 40, 400));
         out.push(vault_case(&mut r, "breach_prefixes", 40, 400));
+    }
+    // What changed since d623a180.
+    for h in [
+        "a.0xfffffffff",
+        "a.0x100000000",
+        "a.0xffffffff",
+        "a.0xffffffffffffffffff",
+        "a.040000000000",
+        "a.0877777777777777777777777777",
+        "a.4294967296",
+        "0xfffffffff",
+        "1.0x10000000000000001",
+        "a.0xfffffffffg",
+        "a.0xfffffffff:8443",
+        "1.2.3.4.0",
+    ] {
+        out.push(Call::new("change_password_url", vec![h.into()], 0));
+    }
+    let mut r = Rng::new(0x3f6b);
+    for _ in 0..240 {
+        out.push(changed_case(&mut r));
+    }
+    // Two common words that the generator does not have: not its shape.
+    for p in ["JenniferLiverpool", "LetmeinSuperman", "LiverpoolLetmein!"] {
+        let e = Entry {
+            id: "e".into(),
+            password: p.into(),
+            updated_at: NOW,
+            ..Entry::default()
+        };
+        let mut f = Frame::new();
+        f.count(1).str(&serde_json::to_string(&e).unwrap());
+        let none = Frame::new().count(0).clone().into_vec();
+        out.push(Call::new("analyze", vec![f.into_vec(), none], NOW));
     }
     out
 }

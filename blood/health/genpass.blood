@@ -56,51 +56,76 @@ pub fn crack_times(style: PasswordStyle) -> CrackTimes {
     CrackTimes { proper_secs: half / PROPER_GUESSES_PER_SEC }
 }
 
+/// `f64::powi`, which std does not have: repeated squaring, as the
+/// compiler runtime Rust calls does it.
+fn powi(x: f64, n: i32) -> f64 {
+    let a = x
+    let b = n
+    let r: f64 = 1.0
+    while b != 0 {
+        if b % 2 != 0 { r = r * a }
+        b = b / 2
+        if b != 0 { a = a * a }
+    }
+    if n < 0 { 1.0 / r } else { r }
+}
+
 const MIN: f64 = 60.0
 const HOUR: f64 = 3600.0
 const DAY: f64 = 86400.0
 const YEAR: f64 = 365.25 * DAY
 const MONTH: f64 = YEAR / 12.0
 
-fn unit(of: f64, one: str) -> str {
-    let n = std.num.max(std.f64.round(of), 1.0).to_u64()
-    if n == 1 { "1 $one" } else { "$n ${one}s" }
-}
+/// A unit, the next one, and how many of it are a whole next one.
+struct Unit { size: f64, next: f64, full: f64, one: str }
 
 /// A rough length of time, to two figures: "10 hours", "3 months",
-/// "11,000 years", "4.8 million years".
+/// "11,000 years", "4.8 million years". Rounded first, then given the unit
+/// it rounded to: 59.6 seconds are "1 minute". What is under a second, or no
+/// length of time at all (negative, NaN), is "under a second": the caller
+/// shows it as strength, so a doubt never reads as strong. From 10^12 years
+/// on, infinity included, it is "more than a trillion years"; just under,
+/// "990 billion years" is the most it says.
 pub fn human_duration(secs: f64) -> str {
-    if secs < 1.0 { return "under a second" }
-    if secs < MIN { return unit(secs, "second") }
-    if secs < HOUR { return unit(secs / MIN, "minute") }
-    if secs < DAY { return unit(secs / HOUR, "hour") }
-    if secs < MONTH { return unit(secs / DAY, "day") }
-    if secs < YEAR { return unit(secs / MONTH, "month") }
+    if std.f64.is_nan(secs) || secs < 1.0 { return "under a second" }
+    let units = [
+        Unit { size: 1.0, next: MIN, full: 60.0, one: "second" }
+        Unit { size: MIN, next: HOUR, full: 60.0, one: "minute" }
+        Unit { size: HOUR, next: DAY, full: 24.0, one: "hour" }
+        Unit { size: DAY, next: MONTH, full: 31.0, one: "day" }
+        Unit { size: MONTH, next: YEAR, full: 12.0, one: "month" }
+    ]
+    for u in units {
+        let n = std.f64.round(secs / u.size)
+        if secs < u.next && n < u.full {
+            return if n == 1.0 { "1 ${u.one}" } else { "${n.to_u64()} ${u.one}s" }
+        }
+    }
     let years = secs / YEAR
-    if years >= 1.0e12 { return "more than a trillion years" }
+    if years >= 1e12 { return "more than a trillion years" }
     // Two significant figures.
-    let mag: f64 = 1.0
-    while years / mag >= 100.0 { mag = mag * 10.0 }
-    let y = std.f64.round(years / mag) * mag
-    if y >= 1.0e9 { return large(y / 1.0e9, "billion") }
-    if y >= 1.0e6 { return large(y / 1.0e6, "million") }
+    let mag = std.f64.max(powi(10.0, std.f64.floor(std.f64.log10(years)).to_i32() - 1), 1.0)
+    let y = std.f64.min(std.f64.round(years / mag) * mag, 990e9)
+    if y >= 1e9 { return "${scaled(y / 1e9)} billion years" }
+    if y >= 1e6 { return "${scaled(y / 1e6)} million years" }
     let y = y.to_u64()
     if y == 1 { return "1 year" }
-    let digits = "$y"
-    let out: str = ""
-    for i in 0..digits.len() {
-        if i > 0 && (digits.len() - i) % 3 == 0 { out.push(",") }
-        out.push(digits[i..i + 1])
-    }
-    "$out years"
+    if y < 1000 { return "$y years" }
+    // Under a million: one comma.
+    let n = if y >= 100000 { 3u64 } else if y >= 10000 { 2 } else { 1 }
+    let out: [u8; 13] = [0, 0, 0, ',', 0, 0, 0, ' ', 'y', 'e', 'a', 'r', 's']
+    out[0] = '0' + (y / 100000).to_u8()
+    out[1] = '0' + (y / 10000 % 10).to_u8()
+    out[2] = '0' + (y / 1000 % 10).to_u8()
+    out[4] = '0' + (y / 100 % 10).to_u8()
+    out[5] = '0' + (y / 10 % 10).to_u8()
+    out[6] = '0' + (y % 10).to_u8()
+    try { std.bytes.to_str_ascii(out[3 - n..])? } catch { std.Malformed { .. } => "" }
 }
 
-fn large(v: f64, name: str) -> str {
-    let n = if v < 10.0 {
-        let s = std.text.fmt_f64_fixed_ties_even(v, 1)
-        if s.ends_with(".0") { s[0..s.len() - 2].clone() } else { s }
-    } else {
-        std.text.fmt_f64_fixed(std.f64.round(v), 0)
-    }
-    "$n $name years"
+/// A count of millions or billions: one decimal under ten ("4.8", "4").
+fn scaled(v: f64) -> str {
+    if v >= 10.0 { return "${std.f64.round(v).to_u64()}" }
+    let s = std.text.fmt_f64_fixed_ties_even(v, 1)
+    if s.ends_with(".0") { s[..s.len() - 2].clone() } else { s }
 }

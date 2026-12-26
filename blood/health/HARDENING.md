@@ -3,7 +3,7 @@
 Reference: branch `harden-health` of Vulti, from 336499a to d623a18
 (`crates/vulti-core/src/health.rs`, `src/words/common.txt`,
 `tests/health_memory.rs`, docs/SPEC.md 6.14 and 6.28, docs/APP-UI.md). The
-harness is pinned to d623a18. Tests are in `health::tests` unless another file
+harness was pinned to d623a18; it is at 3f6bfc16 now (reports/mac/older/health.md). Tests are in `health::tests` unless another file
 is named; Blood's twins are in health_tests.blood.
 
 Nothing here is stored or synced: the report is worked out on each device each
@@ -52,7 +52,5 @@ neither. `usage.blood` still uses `Doc`: it reads times and counts, no secret.
 - `sha1` 0.10 has no wiping: the last block of a password may stay on the
   stack in the Rust. The next major version of the crate can wipe. Blood's
   `std.crypto.sha1` wipes its own.
-- Once `harden-login_page` is merged, `url_host`, `ipv4` and `number` are in
-  two files; keep one.
-- Once `harden-genpass` is merged, "60 minutes" in a weak line becomes "1
-  hour": mirror it in genpass.blood and regenerate the vectors.
+- `url_host`, `ipv4` and `number` are one in the Rust (login_page.rs and
+  sites.rs), and still a copy here.

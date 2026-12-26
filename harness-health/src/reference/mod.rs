@@ -64,7 +64,7 @@ const fn log2(n: u32) -> u64 {
 }
 
 /// 2 to the power of `bits`.
-fn exp2(bits: u64) -> f64 {
+pub fn exp2(bits: u64) -> f64 {
     // The series of e^x, x under 0.7: the 18th term is below the last place.
     let x = (bits % BIT) as f64 / BIT as f64 * std::f64::consts::LN_2;
     let (mut sum, mut term) = (1.0, 1.0);

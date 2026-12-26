@@ -52,7 +52,11 @@ test "every ASCII character is where the keyboards have it" {
 test "crack time wording" {
     assert genpass.human_duration(0.2) == "under a second"
     assert genpass.human_duration(1.0) == "1 second"
+    assert genpass.human_duration(59.4) == "59 seconds"
+    assert genpass.human_duration(59.6) == "1 minute"
     assert genpass.human_duration(90.0) == "2 minutes"
+    assert genpass.human_duration(3569.0) == "59 minutes"
+    assert genpass.human_duration(3571.0) == "1 hour"
     assert genpass.human_duration(36000.0) == "10 hours"
     assert genpass.human_duration(86400.0 * 45.0) == "1 month"
     assert genpass.human_duration(86400.0 * 400.0) == "1 year"
@@ -60,6 +64,37 @@ test "crack time wording" {
     assert genpass.human_duration(86400.0 * 365.25 * 4790000.0) == "4.8 million years"
     assert genpass.human_duration(86400.0 * 365.25 * 23.0e9) == "23 billion years"
     assert genpass.human_duration(1.0e30) == "more than a trillion years"
+}
+
+/// The summary of one record of `a` at `now`: its recent uses, its last use
+/// and since when.
+fn summary_of(notes: str, now: u64) -> (u32, u64, u64) {
+    let .Some(r) = usage.Record.parse(notes) else { return (9999, 9999, 9999) }
+    let s = usage.summary([r], now)
+    (s.recent.get_cloned("a") ?? 9998, s.last_used.get_cloned("a") ?? 9998, s.since ?? 9998)
+}
+
+test "a damaged number in a use record is left out and nothing else" {
+    let now: u64 = 20000 * 86400
+    let never: u64 = 4294967295 * 86400
+    assert summary_of(r#"{"v":1,"since":5,"u":{"a":[7,20000,2,4294987296,7,19999,4294967297,19998,3]}}"#, now) == (5, 7, 432000)
+    assert summary_of(r#"{"v":1,"since":5,"u":{"a":[-3,19990,1.5,19991,-1,"x",9,19993,4,19994]}}"#, now) == (4, 0, 432000)
+    assert summary_of(r#"{"v":1,"since":4294967301,"u":{"a":[7,20000,1],"b":7,"c":[]}}"#, now) == (1, 7, never)
+    assert summary_of(r#"{"v":1,"u":{"a":[7,20000,1]}}"#, now) == (1, 7, never)
+    // Written twice, the last counts, even when it is no list.
+    assert summary_of(r#"{"v":1,"since":0,"u":{"a":[7,20000,1],"a":[8,20000,2]}}"#, now) == (2, 8, 0)
+    assert summary_of(r#"{"v":1,"since":0,"u":{"a":[7,20000,1],"a":0}}"#, now) == (9998, 9998, 0)
+    let none: Vec<str> = ["", "[]", r#"{"v":2,"since":1,"u":{}}"#, r#"{"v":1,"since":1}"#, r#"{"v":1,"since":1,"u":[]}"#]
+    for notes in none { assert usage.Record.parse(notes).is_none() }
+}
+
+test "a last use from the future is none" {
+    let now: u64 = 20000 * 86400
+    assert summary_of("{\"v\":1,\"since\":0,\"u\":{\"a\":[${now + 3600},20000,1]}}", now) == (1, now + 3600, 0)
+    assert summary_of("{\"v\":1,\"since\":0,\"u\":{\"a\":[${now + 3601},20000,1]}}", now) == (1, 0, 0)
+    // A time past the last day is on the last day.
+    let far: u64 = 4294967297 * 86400
+    assert summary_of(r#"{"v":1,"since":0,"u":{"a":[7,4294967295,3,1,5]}}"#, far) == (3, 7, 0)
 }
 
 test "an entry is read as serde reads it" {

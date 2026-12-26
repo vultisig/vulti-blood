@@ -97,3 +97,78 @@ empty-counts-as-checked
 health.blood
 !e.file && !e.password.is_empty()
 !e.file
+
+long-number-is-a-name
+health.blood
+if n > 4294967295 { n = 4294967296 }
+if n > 4294967295 { return .None }
+
+sixty-seconds
+genpass.blood
+secs < u.next && n < u.full
+secs < u.next
+
+unit-by-round-only
+genpass.blood
+std.f64.round(secs / u.size)
+std.f64.floor(secs / u.size)
+
+under-a-second-later
+genpass.blood
+secs < 1.0 {
+secs < 2.0 {
+
+damaged-pair-ends-the-entry
+usage.blood
+let .Some(day) = small(d) else { continue }
+let .Some(day) = small(d) else { break }
+
+damaged-count-ends-the-entry
+usage.blood
+let .Some(count) = small(c) else { continue }
+let .Some(count) = small(c) else { break }
+
+damaged-last-drops-the-entry
+usage.blood
+it.next(a)?.as_u64() ?? 0
+it.next(a)?.as_u64()?
+
+large-numbers-cut
+usage.blood
+if x > 4294967295 { .None } else { .Some(x.to_u32()) }
+.Some(x.to_u32())
+
+no-since-no-record
+usage.blood
+        .None => NO_DAY,\n
+        .None => return .None,\n
+
+damaged-since-is-early
+usage.blood
+small(n) ?? NO_DAY
+small(n) ?? 0
+
+repeated-id-counts-twice
+usage.blood
+if !last { continue }
+if !last && n == 0 { continue }
+
+damaged-repeat-ignored
+usage.blood
+at.insert(f.key_str(), n)
+if f.value.is_array() { at.insert(f.key_str(), n) }
+
+future-last-use-counts
+usage.blood
+if u.last <= ahead { u.last } else { 0 }
+u.last
+
+no-slack
+usage.blood
+if u.last <= ahead {
+if u.last <= now {
+
+days-wrap
+usage.blood
+if d > 4294967295 { NO_DAY } else { d.to_u32() }
+d.to_u32()

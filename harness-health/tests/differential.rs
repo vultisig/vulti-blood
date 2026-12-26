@@ -56,6 +56,7 @@ fn blood_agrees_with_the_reference() {
     for i in 0..env("VB_DIFF_CASES", 5_000) as usize {
         run(i, &gen::entry_case(&mut r));
         run(i, &gen::small_case(&mut r, 2_600));
+        run(i, &gen::changed_case(&mut r));
     }
     println!("Blood against the reference, seed {seed}, {vaults} vaults ({none} cases with no result):\n{}", tally.report());
     println!("  reused, weak, no code, old, breached, unused, checked, at risk: {found:?}");

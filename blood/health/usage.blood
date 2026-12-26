@@ -6,69 +6,89 @@ namespace health.usage
 pub const RECENT_DAYS: u32 = 90
 /// Unused: no use or edit for this long, once the history is this old.
 pub const UNUSED_AFTER_SECS: u64 = 180 * 86400
+/// A clock may be this far ahead: a time later than now by more is from the
+/// future, and a last use from the future is no last use.
+const CLOCK_SLACK_SECS: u64 = 3600
+/// A `since` that could not be read: no day at all, later than any.
+const NO_DAY: u32 = 4294967295
 
 @derive(Copy) pub struct Cell { day: u32, count: u32 }
 
 /// One entry in a record: its last use counted (Unix seconds) and its days.
-/// Not sorted by day, as usage.rs has them: a sum does not need it.
+/// Not sorted by day, nor each day once, as usage.rs has them: a sum, which
+/// saturates either way, does not need it.
 pub struct Use { id: str, last: u64, days: Vec<Cell> }
 
 /// One device's record.
 pub struct Record {
-    /// The day this device started counting.
+    /// The day this device started counting; `NO_DAY` when unreadable.
     since: u32
     /// Each id once.
     uses: Vec<Use>
 }
 
+/// The Unix day of a time; a time past the last day there is, that last day.
 fn day(t: u64) -> u32 {
-    (t / 86400).to_u32()
+    let d = t / 86400
+    if d > 4294967295 { NO_DAY } else { d.to_u32() }
 }
 
-/// A record's notes; `.None` for anything else.
+/// A day or a count as a record holds it: a whole number up to 2^32 - 1.
+fn small(n: std.json.DocNode) -> Option<u32> {
+    let x = n.as_u64()?
+    if x > 4294967295 { .None } else { .Some(x.to_u32()) }
+}
+
+/// A record's notes; `.None` for anything else (not version 1, or no
+/// uses). What is damaged inside it is left out and the rest read: an
+/// entry that is not a list, a (day, count) pair that is not two whole
+/// numbers up to 2^32 - 1; a last use that is not a time reads as none
+/// (0), and a `since` that is not a day as `NO_DAY`.
 pub fn Record.parse(notes: str) -> Option<Record> {
     let options = std.json.ParseOptions { max_depth: 127, surrogates: .Reject }
     let doc = try { std.json.Doc.parse_with(notes, options)? } catch { std.json.Bad { .. } => return .None }
     let v = doc.root()
     if !numbers_fit(v) { return .None }
     if v.get("v")?.as_u64()? != 1 { return .None }
-    let since = v.get("since")?.as_u64()?.to_u32()
+    let since = match v.get("since") {
+        .Some(n) => small(n) ?? NO_DAY,
+        .None => NO_DAY,
+    }
     let u = v.get("u")?
     if !u.is_object() { return .None }
-    let uses: Vec<Use> = Vec.with_capacity(u.len())
-    // Where each id is in `uses`: an id written twice counts as last written.
+    // An id written twice counts as last written, even when that is damaged:
+    // where each id is last.
     let at: std.BTreeMap<str, u64> = std.BTreeMap.new()
-    // One that is wrong does not matter when a later one replaces it.
-    let bad: Vec<bool> = Vec.with_capacity(u.len())
+    let n: u64 = 0
+    let it = u.fields()
+    while it.next(u) is .Some(f) {
+        at.insert(f.key_str(), n)
+        n = n + 1
+    }
+    let uses: Vec<Use> = Vec.with_capacity(u.len())
+    n = 0
     let it = u.fields()
     while it.next(u) is .Some(f) {
         let id = f.key_str()
-        let one = days_of(f.value)
-        let wrong = one.is_none()
-        let (last, days) = one.unwrap_or((0, []))
-        let new = Use { id: id.clone(), last, days }
-        if at.get_cloned(id) is .Some(i) {
-            uses[i] = new
-            bad[i] = wrong
-        } else {
-            at.insert(id, uses.len())
-            uses.push(new)
-            bad.push(wrong)
-        }
+        let last = at.get_cloned(id) == .Some(n)
+        n = n + 1
+        if !last { continue }
+        if days_of(f.value) is .Some(one) { uses.push(Use { id, last: one.0, days: one.1 }) }
     }
-    if bad.contains(true) { return .None }
     .Some(Record { since, uses })
 }
 
+/// One entry's last use and days; `.None` for one that is not a list with a
+/// first item.
 fn days_of(a: std.json.DocNode) -> Option<(u64, Vec<Cell>)> {
     if !a.is_array() { return .None }
     let it = a.elems()
-    let last = it.next(a)?.as_u64()?
+    let last = it.next(a)?.as_u64() ?? 0
     let days: Vec<Cell> = Vec.with_capacity(a.len() / 2)
     while it.next(a) is .Some(d) {
         let .Some(c) = it.next(a) else { break }
-        let day = d.as_u64()?.to_u32()
-        let count = c.as_u64()?.to_u32()
+        let .Some(day) = small(d) else { continue }
+        let .Some(count) = small(c) else { continue }
         if count > 0 { days.push(Cell { day, count }) }
     }
     .Some((last, days))
@@ -103,6 +123,7 @@ pub fn Summary.new() -> Summary {
 /// Every device's record (which device does not matter here), at `now`.
 pub fn summary(records: [Record], now: u64) -> Summary {
     let today = day(now)
+    let ahead = std.u64.saturating_add(now, CLOCK_SLACK_SECS)
     let s = Summary.new()
     for r in records {
         let start = r.since.to_u64() * 86400
@@ -111,7 +132,8 @@ pub fn summary(records: [Record], now: u64) -> Summary {
             .None => .Some(start),
         }
         for u in r.uses {
-            let last = std.num.max(s.last_used.get_cloned(u.id) ?? 0, u.last)
+            // A last use from the future is none.
+            let last = std.num.max(s.last_used.get_cloned(u.id) ?? 0, if u.last <= ahead { u.last } else { 0 })
             s.last_used.insert(u.id.clone(), last)
             // As entry_usage counts them: saturating, a far day being the future.
             let n: u32 = 0
