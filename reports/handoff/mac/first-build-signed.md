@@ -212,3 +212,17 @@ five Mach-O files hold none of `org.vulti.app`, `org.vulti.mac`,
 test vault made with the profile-less build still opens under this
 signature is not shown yet: its key items were written without the shared
 group. Next: unlock by name (the owner types the name).
+
+## Added 2026-12-26, about 21:12: the profile build opens the vault made by the profile-less build
+
+| Step | Who | Result |
+|---|---|---|
+| Lock screen > Unlock > Choose your key > Files > `Blood test vault one picture.png` | lead | the vault opens, "Opened with your key", `test.com` in the list. Under 6 s. No name was asked for: on this screen Unlock is by picture key, with "Lost your key? Use your code" below |
+| Open `test.com` > Edit > a line in Notes > Save | lead | the login shows a Notes section with the line |
+
+So the keys the profile-less build wrote are read by the build with the
+profile and the shared group. No trap, no wrong result.
+
+Not done yet: AutoFill fill in Safari and in one app (the owner switches it
+on in System Settings), a second device (`partner.sh` is not in the repo:
+`find` gives nothing by that name), SSH key and agent, camera, browsers.
