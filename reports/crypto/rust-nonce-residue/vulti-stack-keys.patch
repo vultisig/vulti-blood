@@ -1,0 +1,369 @@
+From 1ac72119c8a829fbd49656c114c0ae1ada6fbb23 Mon Sep 17 00:00:00 2001
+From: vulti-admin <32980929+vulti-admin@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 11:58:06 +0000
+Subject: [PATCH 1/2] Passkey: making one, and its public key, leave no key on
+ the stack
+
+The key is a plain value in the p256 crate: making it, and loading it to
+answer a registration, left pieces of it on the stack; its public key alone
+left the whole key in the ARM builds. Both now run in seal3::off_the_stack.
+The random bytes are drawn in the same order: same keys, same answers, same
+format.
+
+Without this both tests fail in dev on x86-64, and in dev and release on
+64-bit ARM (Linux, emulated); in release on x86-64 one does.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ crates/vulti-core/src/passkey.rs    | 14 +++--
+ crates/vulti-core/tests/key_wipe.rs | 92 +++++++++++++++++++++++++++++
+ 2 files changed, 101 insertions(+), 5 deletions(-)
+ create mode 100644 crates/vulti-core/tests/key_wipe.rs
+
+diff --git a/crates/vulti-core/src/passkey.rs b/crates/vulti-core/src/passkey.rs
+index aac90eb..ae45920 100644
+--- a/crates/vulti-core/src/passkey.rs
++++ b/crates/vulti-core/src/passkey.rs
+@@ -156,12 +156,16 @@ impl Passkey {
+         if user_handle.is_empty() || user_handle.len() > MAX_USER_HANDLE {
+             return Err(Error::BadPasskey);
+         }
+-        let key = SigningKey::generate_from_rng(rng);
++        // The key is a plain value in the crate: each move leaves a copy.
++        let private_key = crate::seal3::off_the_stack(|| {
++            let key = SigningKey::generate_from_rng(rng);
++            let mut scalar = key.to_bytes();
++            let private_key = scalar.to_vec();
++            scalar.as_mut_slice().zeroize();
++            private_key
++        });
+         let mut credential_id = vec![0u8; CREDENTIAL_ID_LEN];
+         rng.fill_bytes(&mut credential_id);
+-        let mut scalar = key.to_bytes();
+-        let private_key = scalar.to_vec();
+-        scalar.as_mut_slice().zeroize();
+         Ok(Self {
+             rp_id,
+             credential_id,
+@@ -178,7 +182,7 @@ impl Passkey {
+     }
+ 
+     fn public_point(&self) -> Result<p256::Sec1Point> {
+-        Ok(self.signing_key()?.verifying_key().to_sec1_point(false))
++        crate::seal3::off_the_stack(|| Ok(self.signing_key()?.verifying_key().to_sec1_point(false)))
+     }
+ 
+     /// The public key as a COSE_Key: EC2, ES256, P-256, x, y (canonical
+diff --git a/crates/vulti-core/tests/key_wipe.rs b/crates/vulti-core/tests/key_wipe.rs
+new file mode 100644
+index 0000000..e65d07a
+--- /dev/null
++++ b/crates/vulti-core/tests/key_wipe.rs
+@@ -0,0 +1,92 @@
++//! What the calls that load a long-term key leave of it on the stack below
++//! their caller: no piece of a passkey's key. Read back as the dead memory it
++//! is, so only on 64-bit x86 and ARM, where it was measured.
++//!
++//! The keys are made on another thread and turned into needles after the call:
++//! done here before it, pieces of the test's own copy could wait in registers,
++//! which the call then saves on the stack.
++#![cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
++
++use std::hint::black_box;
++use vulti_core::passkey::Passkey;
++use vulti_core::rng::OsRng;
++
++const DEPTH: usize = 256 * 1024;
++
++/// The stack from here down, overwritten.
++#[inline(never)]
++fn clear() {
++    black_box(&mut [0u8; DEPTH]);
++}
++
++/// Runs `call` 8 KiB further down: [`copy`]'s own frame hides what is above.
++/// `call` is opaque, or it could be made part of this frame, above the pad.
++#[inline(never)]
++fn deeper(call: &mut dyn FnMut()) {
++    let mut pad = [0u8; 8192];
++    black_box(&mut pad);
++    black_box(call)();
++    black_box(&mut pad);
++}
++
++/// The stack from here down, copied to `to`.
++#[inline(never)]
++fn copy(to: &mut [u8]) {
++    let below = std::mem::MaybeUninit::<[u8; DEPTH]>::uninit();
++    let start = black_box(below.as_ptr().cast::<u8>());
++    for (i, b) in to.iter_mut().enumerate() {
++        *b = unsafe { start.add(i).read_volatile() };
++    }
++}
++
++/// The stack that `call` leaves.
++fn left_by(mut call: impl FnMut()) -> Vec<u8> {
++    let mut stack = vec![0; DEPTH];
++    clear();
++    deeper(&mut call);
++    copy(&mut stack);
++    stack
++}
++
++/// In how many places of `stack` 8 bytes of `key` are, as limbs or as bytes.
++fn pieces(stack: &[u8], key: &[u8]) -> usize {
++    let turned: Vec<u8> = key.iter().rev().copied().collect();
++    let of = |w: &[u8], k: &[u8]| k.contains(&w[0]) && k.windows(8).any(|p| p == w);
++    let is = |w: &&[u8]| of(w, key) || of(w, &turned);
++    stack.windows(8).filter(is).count()
++}
++
++fn elsewhere<T: Send>(f: impl FnOnce() -> T + Send) -> T {
++    std::thread::scope(|s| s.spawn(f).join().unwrap())
++}
++
++fn passkey() -> Passkey {
++    elsewhere(|| Passkey::create("x.com", b"user", "jo", "Jo", 5, &mut OsRng).unwrap())
++}
++
++#[test]
++fn it_would_be_seen() {
++    let stack = left_by(|| {
++        let copy: [u8; 32] = std::array::from_fn(|i| i as u8 + 1);
++        black_box(&copy);
++    });
++    let key: Vec<u8> = (1..33).collect();
++    assert!(pieces(&stack, &key) > 0);
++}
++
++#[test]
++fn a_new_passkey_leaves_no_key() {
++    let mut made = None;
++    let stack = left_by(|| {
++        let p = Passkey::create("x.com", b"user", "jo", "Jo", 5, &mut OsRng);
++        made = Some(p.unwrap());
++    });
++    assert_eq!(pieces(&stack, &made.unwrap().private_key), 0);
++}
++
++#[test]
++fn a_registration_leaves_no_key() {
++    let p = passkey();
++    let stack = left_by(|| drop(black_box(p.register(&[7; 32]).unwrap())));
++    assert_eq!(pieces(&stack, &p.private_key), 0);
++}
+
+From 9e635458ad8e496fe97955163ccab20d9bd3bbc5 Mon Sep 17 00:00:00 2001
+From: vulti-admin <32980929+vulti-admin@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 11:58:06 +0000
+Subject: [PATCH 2/2] SSH signing: this device's share leaves the stack
+
+frost::sign_share and cosign left this device's whole share of the SSH key on
+the stack; commit left pieces of it in some builds. All three run in
+seal3::off_the_stack. sign_share lends its nonces to the part inside: moved,
+they would leave a copy outside its reach. They are dropped as before. Same
+protocol, same signatures.
+
+Without this the tests of sign_share and cosign fail, in dev and in release,
+on x86-64 and on 64-bit ARM (Linux, emulated). The one of commit did not fail
+in any build measured.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ crates/vulti-core/src/frost.rs      |  28 ++++++++
+ crates/vulti-core/tests/key_wipe.rs | 102 +++++++++++++++++++++++++++-
+ 2 files changed, 128 insertions(+), 2 deletions(-)
+
+diff --git a/crates/vulti-core/src/frost.rs b/crates/vulti-core/src/frost.rs
+index 5b7b08c..88c8ded 100644
+--- a/crates/vulti-core/src/frost.rs
++++ b/crates/vulti-core/src/frost.rs
+@@ -27,6 +27,7 @@
+ 
+ use crate::error::{Error, Result};
+ use crate::group::{DeviceId, Ed25519, EdPublic, VaultCurve};
++use crate::seal3::off_the_stack;
+ use crate::sharing::{KeyShare, PublicShares};
+ use crate::ssh::Signable;
+ use curve25519_dalek::{EdwardsPoint, Scalar};
+@@ -194,6 +195,11 @@ pub struct Nonces {
+ /// Round one: this member's nonces for one signature with the key `key_id`,
+ /// and the commitment to send the other signer.
+ pub fn commit(share: &RootShare, key_id: &[u8]) -> Result<(Nonces, Vec<u8>)> {
++    // The share and the nonces are plain values in the crates.
++    off_the_stack(|| commit_with(share, key_id))
++}
++
++fn commit_with(share: &RootShare, key_id: &[u8]) -> Result<(Nonces, Vec<u8>)> {
+     let package = key_package(share, key_id)?;
+     let (inner, commitments) = frost::round1::commit(package.signing_share(), &mut Rng);
+     let nonces = Nonces {
+@@ -258,6 +264,17 @@ pub fn sign_share(
+     message: &Signable,
+     commitments: &BTreeMap<DeviceId, Vec<u8>>,
+     nonces: Nonces,
++) -> Result<Vec<u8>> {
++    // Lent, not moved: a move would leave a copy up here, out of reach.
++    off_the_stack(|| sign_share_with(share, key_id, message, commitments, &nonces))
++}
++
++fn sign_share_with(
++    share: &RootShare,
++    key_id: &[u8],
++    message: &Signable,
++    commitments: &BTreeMap<DeviceId, Vec<u8>>,
++    nonces: &Nonces,
+ ) -> Result<Vec<u8>> {
+     if nonces.key_id != key_id || !commitments.contains_key(&share.id) {
+         return Err(Error::SignFailed);
+@@ -284,6 +301,17 @@ pub fn cosign(
+     message: &Signable,
+     asker: DeviceId,
+     asker_commitment: &[u8],
++) -> Result<Cosigned> {
++    // The nonces pass through its own frame, between the two rounds.
++    off_the_stack(|| cosign_with(share, key_id, message, asker, asker_commitment))
++}
++
++fn cosign_with(
++    share: &RootShare,
++    key_id: &[u8],
++    message: &Signable,
++    asker: DeviceId,
++    asker_commitment: &[u8],
+ ) -> Result<Cosigned> {
+     if asker == share.id {
+         return Err(Error::BadDeviceId);
+diff --git a/crates/vulti-core/tests/key_wipe.rs b/crates/vulti-core/tests/key_wipe.rs
+index e65d07a..5c1a17b 100644
+--- a/crates/vulti-core/tests/key_wipe.rs
++++ b/crates/vulti-core/tests/key_wipe.rs
+@@ -1,17 +1,26 @@
+ //! What the calls that load a long-term key leave of it on the stack below
+-//! their caller: no piece of a passkey's key. Read back as the dead memory it
+-//! is, so only on 64-bit x86 and ARM, where it was measured.
++//! their caller: no piece of a passkey's key, nor of this device's share of an
++//! SSH key. Read back as the dead memory it is, so only on 64-bit x86 and ARM,
++//! where it was measured.
+ //!
+ //! The keys are made on another thread and turned into needles after the call:
+ //! done here before it, pieces of the test's own copy could wait in registers,
+ //! which the call then saves on the stack.
+ #![cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+ 
++use curve25519_dalek::Scalar;
++use sha2::{Digest, Sha512};
++use std::collections::BTreeMap;
+ use std::hint::black_box;
++use vulti_core::frost::{commit, cosign, public_key, sign_share, RootShare};
+ use vulti_core::passkey::Passkey;
+ use vulti_core::rng::OsRng;
++use vulti_core::sharing::{dkg_deal_on, dkg_finalize};
++use vulti_core::ssh::{ed25519_blob, Signable};
++use vulti_core::Ed25519;
+ 
+ const DEPTH: usize = 256 * 1024;
++const KEY: [u8; 16] = [7; 16];
+ 
+ /// The stack from here down, overwritten.
+ #[inline(never)]
+@@ -64,6 +73,57 @@ fn passkey() -> Passkey {
+     elsewhere(|| Passkey::create("x.com", b"user", "jo", "Jo", 5, &mut OsRng).unwrap())
+ }
+ 
++/// The shares of devices 1 and 2, and the scalar of device 1's.
++struct Root {
++    one: RootShare,
++    two: RootShare,
++    secret: Scalar,
++}
++
++fn root() -> Box<Root> {
++    elsewhere(|| {
++        let deal = |d| dkg_deal_on::<Ed25519>(d, 2, b"test", &mut OsRng).unwrap();
++        let dealt = [deal(1), deal(2)];
++        let dealings = [dealt[0].1.clone(), dealt[1].1.clone()];
++        let part = |me| {
++            let mine: BTreeMap<u8, Scalar> = [1, 2]
++                .map(|d| (d, dealt[d as usize - 1].0.share_for(me).unwrap()))
++                .into();
++            let secret = mine[&1] + mine[&2];
++            let share = dkg_finalize(me, 2, &[1, 2], b"test", &dealings, &mine).unwrap();
++            (share, secret)
++        };
++        let ((one, secret), (two, _)) = (part(1), part(2));
++        Box::new(Root { one, two, secret })
++    })
++}
++
++impl Root {
++    /// In how many places pieces of device 1's share are: the root's, and
++    /// that of the key [`KEY`], which is what signs.
++    fn pieces(&self, stack: &[u8]) -> usize {
++        let mut h = Sha512::new();
++        let root = self.one.public.group_public.to_bytes();
++        for p in [&b"vulti/ssh-key/v1"[..], &root, &KEY] {
++            h.update((p.len() as u32).to_be_bytes());
++            h.update(p);
++        }
++        let key = self.secret + Scalar::from_bytes_mod_order_wide(&h.finalize().into());
++        pieces(stack, self.secret.as_bytes()) + pieces(stack, key.as_bytes())
++    }
++
++    /// A git commit's signature, to sign.
++    fn message(&self) -> Signable {
++        let mut d = b"SSHSIG".to_vec();
++        for p in [&b"git"[..], b"", b"sha512", &Sha512::digest(b"tree")] {
++            d.extend((p.len() as u32).to_be_bytes());
++            d.extend(p);
++        }
++        let key = ed25519_blob(&public_key(&self.one.public, &KEY).unwrap());
++        Signable::parse(&d, &key).unwrap()
++    }
++}
++
+ #[test]
+ fn it_would_be_seen() {
+     let stack = left_by(|| {
+@@ -90,3 +150,41 @@ fn a_registration_leaves_no_key() {
+     let stack = left_by(|| drop(black_box(p.register(&[7; 32]).unwrap())));
+     assert_eq!(pieces(&stack, &p.private_key), 0);
+ }
++
++#[test]
++fn a_commitment_leaves_no_share() {
++    let root = root();
++    let stack = left_by(|| drop(black_box(commit(&root.one, &KEY).unwrap())));
++    assert_eq!(root.pieces(&stack), 0);
++}
++
++#[test]
++fn a_signature_share_leaves_no_share() {
++    let root = root();
++    let message = root.message();
++    let (nonces, mine) = elsewhere(|| {
++        let (nonces, mine) = commit(&root.one, &KEY).unwrap();
++        (Box::new(nonces), mine)
++    });
++    let theirs = elsewhere(|| cosign(&root.two, &KEY, &message, 1, &mine).unwrap());
++    let both = BTreeMap::from([(1, mine), (2, theirs.commitment)]);
++    let mut nonces = Some(nonces);
++    let stack = left_by(|| {
++        let nonces = *nonces.take().unwrap();
++        black_box(sign_share(&root.one, &KEY, &message, &both, nonces).unwrap());
++    });
++    assert_eq!(root.pieces(&stack), 0);
++}
++
++#[test]
++fn a_co_signature_leaves_no_share() {
++    let root = root();
++    let message = root.message();
++    let asked = elsewhere(|| commit(&root.two, &KEY).unwrap().1);
++    let stack = left_by(|| {
++        drop(black_box(
++            cosign(&root.one, &KEY, &message, 2, &asked).unwrap(),
++        ))
++    });
++    assert_eq!(root.pieces(&stack), 0);
++}

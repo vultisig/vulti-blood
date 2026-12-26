@@ -217,7 +217,9 @@ The three more are `nonce_wipe.rs`. The two dev failures are the same with and w
 
 ### Other calls that hold a long-term key: three leave pieces
 
-The same with and without the patch, which does not touch them; numbers are of the patched tree. None is whole; every run is 8 bytes or more of the scalar as limbs.
+> **Corrected in section 9:** `sign_share`, `cosign` and, on ARM, `public_key_cose` leave the WHOLE secret. In another build of the same code the pieces below lie elsewhere or are missing.
+
+The same with and without the patch, which does not touch them; numbers are of the patched tree. None of these is whole; every run is 8 bytes or more of the scalar as limbs.
 
 | call | generic ARM | Apple | x86-64 |
 |---|---|---|---|
@@ -263,6 +265,47 @@ where it is not. Please judge whether pieces of 8 to 25 bytes of a P-256 key, or
 - **Run:** ARM Linux under emulation and x86-64 Linux, release; `nonce_wipe.rs` in dev too.
 - **Read:** the machine code of `assert`, `run` and `overwrite` in one Apple-kind build; which calls use the helper.
 - **Not checked:** macOS and iOS themselves, real ARM processors, `sign_share`, `cosign`, `public_key_cose` alone, reshare and DKG, the ML-DSA and ML-KEM keys, pieces under 8 bytes, registers, the heap.
+
+## 9. The second patch: calls that load a key
+
+`rust-nonce-residue/vulti-stack-keys.patch`, two commits, `git am` after `vulti-stack.patch`. Same terms: for review, on no branch. The same helper round `Passkey::create`'s key,
+`Passkey::public_point` (which `register`, `public_key_cose` and `public_key_spki` use), `frost::commit`, `sign_share` and `cosign`. No primitive, nonce, derivation or format changes; the order in which
+random bytes are drawn is the same. One change of shape: `sign_share` lends its nonces to the wrapped part, because a move would leave a copy above the wipe.
+
+Longest run in bytes / places, of 32; LTO release, 20 keys each, `results/fix3-*`. Before is `3f6bfc16`.
+
+| | x86-64 | generic ARM | Apple | after, all three |
+|---|---|---|---|---|
+| `Passkey::create`: the key | 24 / 3 | 24 / 3 | 24 / 2 | nothing |
+| `register` | nothing | nothing | 16 / 1 | nothing |
+| `public_key_cose` | nothing | **whole / 1** | **whole / 1** | nothing |
+| `public_key_spki` | nothing | nothing | 16 / 1 | nothing |
+| `frost::commit`: the share | nothing (25 / 1 in section 8's build) | nothing (8 / 3) | nothing (17 / 4) | nothing |
+| `frost::sign_share` | **whole / 2** | **whole / 2** | **whole / 2** | nothing |
+| `frost::cosign` | **whole / 2** | **whole / 2** | **whole / 2** | nothing |
+
+So one device's whole share of an SSH key stays after each SSH signature. One share alone does not sign. The three calls of the first patch stay clean.
+
+- **Unchanged:** 200 fixed seeds of `create` and `register` give one digest in all six runs, and so do section 7's three. The FROST calls draw from the system, so there is no digest: each run's
+  two shares were combined into a signature, which `aggregate` checks.
+- **Tests**, `tests/key_wipe.rs`, five and a control. With only the first patch: x86-64, 4 fail in dev and 3 in release; both ARM kinds, 4 fail in dev and in release. The one of `commit` never failed. With both: all pass
+  everywhere, dev and release. fmt and clippy clean.
+<!-- SUITES9 -->
+- **PENDING when committed:** the whole suite in release, and the cost in time.
+<!-- /SUITES9 -->
+- **Not run on ARM:** the rest of the suite. **Not looked for:** the FROST nonces themselves; reshare and DKG. macOS and iOS: not run.
+- `cosign` now wipes three times, once of its own and once for each round it calls.
+
+For the Mac, both patches in a scratch tree of `3f6bfc16`:
+
+```
+git am vulti-stack.patch vulti-stack-keys.patch
+cargo test -p vulti-core --test nonce_wipe --test key_wipe        # and again with --release: all pass
+git checkout HEAD~2 -- crates/vulti-core/src      # the second patch's source away, its tests kept
+cargo test -p vulti-core --test key_wipe                          # expected: some fail
+git checkout HEAD -- crates/vulti-core/src
+cargo test -p vulti-core --release                                # the whole suite
+```
 
 ## Run it again
 

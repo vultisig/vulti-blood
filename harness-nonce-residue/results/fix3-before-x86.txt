@@ -1,0 +1,67 @@
+
+vulti-core: Passkey::assert (20 keys, 23 forms looked for, 4383 bytes of stack used)
+    DRBG V, bytes: bytes 0..16 (16 long), 1119 below the call, 20 of 20
+    key, limbs: bytes 0..32 (32 long), 447 below the call, 20 of 20
+    key, limbs: bytes 0..32 (32 long), 759 below the call, 20 of 20
+    key, limbs: bytes 16..24 (8 long), 1631 below the call, 20 of 20
+    key, limbs: bytes 23..32 (9 long), 1640 below the call, 1 of 20
+    key, limbs: bytes 24..32 (8 long), 1639 below the call, 19 of 20
+    nonce, bytes: bytes 0..32 (32 long), 3591 below the call, 20 of 20
+    nonce, limbs: bytes 7..16 (9 long), 2328 below the call, 1 of 20
+    nonce, limbs: bytes 7..16 (9 long), 2456 below the call, 1 of 20
+    nonce, limbs: bytes 8..16 (8 long), 2327 below the call, 19 of 20
+    nonce, limbs: bytes 8..16 (8 long), 2455 below the call, 19 of 20
+    nonce, limbs: bytes 8..32 (24 long), 1439 below the call, 20 of 20
+    nonce, limbs: bytes 16..31 (15 long), 2439 below the call, 20 of 20
+    z+r*key, limbs: bytes 0..8 (8 long), 1655 below the call, 20 of 20
+    z+r*key, limbs: bytes 0..24 (24 long), 1415 below the call, 20 of 20
+
+vulti-core: UnlockedVault::sign_retirement (20 keys, 22 forms looked for, 136951 bytes of stack used)
+    nothing
+
+vulti-core: SoftwareIdentity::sign (20 keys, 23 forms looked for, 3775 bytes of stack used)
+    DRBG V, bytes: bytes 0..16 (16 long), 511 below the call, 20 of 20
+    key, limbs: bytes 16..24 (8 long), 1023 below the call, 20 of 20
+    key, limbs: bytes 24..32 (8 long), 1031 below the call, 20 of 20
+    nonce, bytes: bytes 0..32 (32 long), 2983 below the call, 20 of 20
+    nonce, limbs: bytes 8..16 (8 long), 1719 below the call, 20 of 20
+    nonce, limbs: bytes 8..16 (8 long), 1847 below the call, 20 of 20
+    nonce, limbs: bytes 8..32 (24 long), 831 below the call, 20 of 20
+    nonce, limbs: bytes 16..31 (15 long), 1831 below the call, 20 of 20
+    z+r*key, limbs: bytes 0..8 (8 long), 1047 below the call, 20 of 20
+    z+r*key, limbs: bytes 0..24 (24 long), 807 below the call, 20 of 20
+
+vulti-core: Passkey::create (20 keys, 3 forms looked for, 2367 bytes of stack used)
+    key, limbs: bytes 8..16 (8 long), 1175 below the call, 20 of 20
+    key, limbs: bytes 8..32 (24 long), 679 below the call, 20 of 20
+    key, limbs: bytes 16..24 (8 long), 807 below the call, 20 of 20
+
+vulti-core: Passkey::register (20 keys, 3 forms looked for, 2735 bytes of stack used)
+    nothing
+
+vulti-core: Passkey::public_key_cose (20 keys, 3 forms looked for, 2127 bytes of stack used)
+    nothing
+
+vulti-core: Passkey::public_key_spki (20 keys, 3 forms looked for, 2255 bytes of stack used)
+    nothing
+
+vulti-core: partial_unlock (P-384 share) (20 keys, 3 forms looked for, 99175 bytes of stack used)
+    nothing
+
+vulti-core: frost::commit (SSH, Ed25519 share) (20 keys, 6 forms looked for, 12655 bytes of stack used)
+    nothing
+
+vulti-core: frost::sign_share (20 keys, 6 forms looked for, 14159 bytes of stack used)
+    key share, limbs: bytes 0..32 (32 long), 991 below the call, 20 of 20
+    key share, limbs: bytes 0..32 (32 long), 1783 below the call, 20 of 20
+
+vulti-core: frost::cosign (20 keys, 6 forms looked for, 15311 bytes of stack used)
+    key share, limbs: bytes 0..32 (32 long), 2127 below the call, 20 of 20
+    key share, limbs: bytes 0..32 (32 long), 2919 below the call, 20 of 20
+
+vulti-core: VaultPublic::create (retire key) (20 keys, 3 forms looked for, 111303 bytes of stack used)
+    nothing
+Passkey::assert: 200 seeds, every signature verified; digest of the outputs 4af3f0c3fa74f22bdb6e6d98909dc5b66971f3a18b18d589948bdcff56d760a8
+UnlockedVault::sign_retirement: 200 seeds, every signature verified; digest of the outputs 2d9478429c95a5e21638a61d5fab39f60239004e4a1b66bc0b848717cb0ba6fa
+SoftwareIdentity::sign: 200 seeds, every signature verified; digest of the outputs ad5319b80c3f4ad5558ff3ead6f1bd17e218641729275cf5765d897375830f60
+Passkey::create and register: 200 seeds; digest of the outputs 27414c89d855cd0f530ea11273eae6741f0b0980258cbceb3159c7f6ebc1cb79

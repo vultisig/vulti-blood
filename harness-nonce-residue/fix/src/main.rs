@@ -14,7 +14,8 @@ use std::collections::BTreeMap;
 use std::hint::black_box;
 use std::time::Instant;
 use p384::elliptic_curve::PrimeField;
-use vulti_core::frost::commit;
+use vulti_core::frost::{aggregate, commit, cosign, public_key, sign_share};
+use vulti_core::ssh::{ed25519_blob, Signable};
 use vulti_core::sharing::{dkg_deal_on, dkg_finalize};
 use vulti_core::unlock::partial_unlock;
 use vulti_core::Ed25519;
@@ -210,18 +211,33 @@ macro_rules! member {
     ($curve:ty, $scalar:ty) => {{
         let dealt: Vec<_> = [1, 2].map(|d| dkg_deal_on::<$curve>(d, 2, b"test", &mut OsRng).unwrap()).into();
         let dealings: Vec<_> = dealt.iter().map(|(_, d)| d.clone()).collect();
-        let mine: BTreeMap<u8, $scalar> = dealt.iter().zip([1, 2]).map(|((s, _), d)| (d, s.share_for(1).unwrap())).collect();
-        let share = dkg_finalize::<$curve>(1, 2, &[1, 2], b"test", &dealings, &mine).unwrap();
-        Box::new((share, mine[&1] + mine[&2]))
+        let part = |me: u8| {
+            let mine: BTreeMap<u8, $scalar> = dealt.iter().zip([1, 2]).map(|((s, _), d)| (d, s.share_for(me).unwrap())).collect();
+            (dkg_finalize::<$curve>(me, 2, &[1, 2], b"test", &dealings, &mine).unwrap(), mine[&1] + mine[&2])
+        };
+        let ((share, secret), (other, _)) = (part(1), part(2));
+        Box::new((share, secret, other))
     }};
+}
+
+const KEY: [u8; 16] = [7; 16];
+
+/// The data of a git commit's signature (tests/frost.rs).
+fn git_commit() -> Vec<u8> {
+    let mut d = b"SSHSIG".to_vec();
+    for p in [&b"git"[..], b"", b"sha512", &sha2::Sha512::digest(b"tree 1234\n")] {
+        d.extend((p.len() as u32).to_be_bytes());
+        d.extend(p);
+    }
+    d
 }
 
 fn apart<T: Send>(f: impl FnOnce() -> T + Send) -> T {
     std::thread::scope(|s| s.spawn(f).join().unwrap())
 }
 
-const KEYS: [&str; 5] = [
-    "Passkey::create", "Passkey::register", "partial_unlock (P-384 share)", "frost::commit (SSH, Ed25519 share)", "VaultPublic::create (retire key)",
+const KEYS: [&str; 9] = [
+    "Passkey::create", "Passkey::register", "Passkey::public_key_cose", "Passkey::public_key_spki", "partial_unlock (P-384 share)", "frost::commit (SSH, Ed25519 share)", "frost::sign_share", "frost::cosign", "VaultPublic::create (retire key)",
 ];
 
 fn key_case(path: &str, copy: &mut [u8]) -> Vec<Form> {
@@ -240,6 +256,12 @@ fn key_case(path: &str, copy: &mut [u8]) -> Vec<Form> {
             left_by(&mut || drop(black_box(p.register(&[7; 32]).unwrap())), None, copy);
             of256(&p)
         }
+        "Passkey::public_key_cose" | "Passkey::public_key_spki" => {
+            let p = apart(|| Passkey::create("x.com", b"user", "jo", "Jo", 5, &mut OsRng).unwrap());
+            let cose = path.ends_with("cose");
+            left_by(&mut || drop(black_box(if cose { p.public_key_cose() } else { p.public_key_spki() }.unwrap())), None, copy);
+            of256(&p)
+        }
         "partial_unlock (P-384 share)" => {
             let m = apart(|| member!(p384::NistP384, p384::Scalar));
             let r = apart(|| Box::new(p384::PublicKey::from_secret_scalar(&p384::NonZeroScalar::generate())));
@@ -248,14 +270,40 @@ fn key_case(path: &str, copy: &mut [u8]) -> Vec<Form> {
             assert!(public == *m.0.public.verification_share(1).unwrap(), "not its scalar");
             scalar("share", m.1, 384, true)
         }
-        "frost::commit (SSH, Ed25519 share)" => {
+        "frost::commit (SSH, Ed25519 share)" | "frost::sign_share" | "frost::cosign" => {
             let m = apart(|| member!(Ed25519, curve25519_dalek::Scalar));
-            left_by(&mut || drop(black_box(commit(&m.0, &[7; 16]).unwrap())), None, copy);
+            let (share, other) = (&m.0, &m.2);
+            let key = ed25519_blob(&public_key(&share.public, &KEY).unwrap());
+            let message = Signable::parse(&git_commit(), &key).unwrap();
+            // Both ways, the two shares must make a signature: `aggregate` checks it.
+            let done = |commitments: &BTreeMap<u8, Vec<u8>>, mine: Vec<u8>, theirs: Vec<u8>| {
+                aggregate(&share.public, &KEY, &message, commitments, &BTreeMap::from([(1, mine), (2, theirs)])).unwrap();
+            };
+            match path {
+                "frost::sign_share" => {
+                    let (nonces, mine) = apart(|| { let (n, c) = commit(share, &KEY).unwrap(); (Box::new(n), c) });
+                    let theirs = apart(|| cosign(other, &KEY, &message, 1, &mine).unwrap());
+                    let both = BTreeMap::from([(1, mine), (2, theirs.commitment)]);
+                    let (mut nonces, mut out) = (Some(nonces), None);
+                    left_by(&mut || out = Some(sign_share(share, &KEY, &message, &both, *nonces.take().unwrap()).unwrap()), None, copy);
+                    done(&both, out.unwrap(), theirs.share);
+                }
+                "frost::cosign" => {
+                    let (nonces, asked) = apart(|| { let (n, c) = commit(other, &KEY).unwrap(); (Box::new(n), c) });
+                    let mut out = None;
+                    left_by(&mut || out = Some(cosign(share, &KEY, &message, 2, &asked).unwrap()), None, copy);
+                    let mine = out.unwrap();
+                    let both = BTreeMap::from([(1, mine.commitment), (2, asked)]);
+                    let theirs = sign_share(other, &KEY, &message, &both, *nonces).unwrap();
+                    done(&both, mine.share, theirs);
+                }
+                _ => left_by(&mut || drop(black_box(commit(share, &KEY).unwrap())), None, copy),
+            }
             let public = curve25519_dalek::EdwardsPoint::mul_base(&m.1).compress().to_bytes();
-            assert!(public == m.0.public.verification_share(1).unwrap().to_bytes(), "not its scalar");
-            // frost.rs's tweak: the share of the key `[7; 16]`.
+            assert!(public == share.public.verification_share(1).unwrap().to_bytes(), "not its scalar");
+            // frost.rs's tweak: the share of the key KEY.
             let mut h = sha2::Sha512::new();
-            for p in [&b"vulti/ssh-key/v1"[..], &m.0.public.group_public.to_bytes(), &[7; 16]] {
+            for p in [&b"vulti/ssh-key/v1"[..], &share.public.group_public.to_bytes(), &KEY] {
                 h.update((p.len() as u32).to_be_bytes());
                 h.update(p);
             }
@@ -304,6 +352,23 @@ fn keys() {
     }
 }
 
+/// New passkeys and what `register` answers, for fixed seeds.
+fn passkeys() {
+    let mut all = Sha256::new();
+    for n in 0..200u64 {
+        let mut seed = [0; 32];
+        seed[..8].copy_from_slice(&n.to_be_bytes());
+        let p = Passkey::create("x.com", b"user", "jo", "Jo", 5, &mut Seeded(seed, 0)).unwrap();
+        let r = p.register(&[7; 32]).unwrap();
+        let key = p256::ecdsa::SigningKey::from_slice(&p.private_key).unwrap();
+        assert!(r.public_key_spki.ends_with(key.verifying_key().to_sec1_point(false).as_bytes()), "not its public key");
+        for part in [&p.private_key, &p.credential_id, &r.attestation_object, &r.authenticator_data, &r.public_key_cose, &r.public_key_spki] {
+            all.update(Sha256::digest(part));
+        }
+    }
+    println!("Passkey::create and register: 200 seeds; digest of the outputs {}", hex::encode(all.finalize()));
+}
+
 /// The least of 15 means of 200 calls, in microseconds.
 fn time(f: &mut dyn FnMut()) -> f64 {
     let one = |f: &mut dyn FnMut()| {
@@ -322,13 +387,28 @@ fn times() {
     let (session, ..) = vault(&mut rng);
     // One seed: ML-DSA's number of tries depends on it.
     println!("{} {:.1}", PATHS[1], time(&mut || drop(black_box(session.probe_retirement(MESSAGE, &mut Seeded([2; 32], 0))))));
+    println!("Passkey::create {:.1}", time(&mut || drop(black_box(Passkey::create("x.com", b"user", "jo", "Jo", 5, &mut OsRng)))));
+    println!("Passkey::register {:.1}", time(&mut || drop(black_box(p.register(&[7; 32])))));
+    let m = member!(Ed25519, curve25519_dalek::Scalar);
+    let message = Signable::parse(&git_commit(), &ed25519_blob(&public_key(&m.0.public, &KEY).unwrap())).unwrap();
+    let (_, asked) = commit(&m.2, &KEY).unwrap();
+    println!("frost::commit {:.1}", time(&mut || drop(black_box(commit(&m.0, &KEY)))));
+    println!("frost::cosign {:.1}", time(&mut || drop(black_box(cosign(&m.0, &KEY, &message, 2, &asked)))));
+    println!("commit, then sign_share {:.1}", time(&mut || {
+        let (n, c) = commit(&m.0, &KEY).unwrap();
+        let both = BTreeMap::from([(1, c), (2, asked.clone())]);
+        black_box(sign_share(&m.0, &KEY, &message, &both, n).unwrap());
+    }));
     let id = SoftwareIdentity::generate(&mut rng);
     println!("{} {:.1}", PATHS[2], time(&mut || drop(black_box(id.sign(MESSAGE)))));
 }
 
 fn main() {
     match std::env::args().nth(1).as_deref() {
-        Some("outputs") => outputs(),
+        Some("outputs") => {
+            outputs();
+            passkeys();
+        }
         Some("keys") => keys(),
         Some("time") => times(),
         _ => residue(),
