@@ -7,4 +7,4 @@ a password is told while it is hidden~app/screens/entry.blood~s/let text = if ma
 the secure field is no secure one~app/screens/fields.blood~s/if s.secure_now(at) \&\& masks \&\& !lines {/if false {/~screens as a screen reader
 the tile that is on does not say so~app/screens/list.blood~s/if on { v.describe(ui.SELECTABLE | ui.SELECTED, "") }/if false { () }/~screens as a screen reader
 Escape does not close a sheet~app/screens/entry.blood~s/^            v.key(.Escape, ui.Mods {}, .Cancel)$//~screens as a screen reader
-a device's step is not said as one~app/screens/way_in.blood~s/^            v.describe(0, "${s.words.with("Step {0} of {1}".*$//~screens as a screen reader
+a device's step is not said as one~app/screens/joining.blood~/^ *v.describe(0, /d~screens as a screen reader

@@ -67,7 +67,7 @@ pub const KNOWN: [(str, str); 118] = [
     ("a long list, a letter", "tab: button 'site102.example, user102' is never reached")
     ("a long list, a letter", "tab: button 'site103.example, user103' is never reached")
     ("a menu to add", "swift: menu item 'Login' is a button here [VaultViews 145]")
-    ("a menu to add", "swift: menu item 'Import Codes…' is not there [VaultViews 152]")
+    ("a menu to add", "swift: menu item 'Import Codes…' is a button here [VaultViews 152]")
     ("a menu to add", "swift: menu item 'How to import' is not there [VaultViews 153]")
     ("a menu to sort", "swift: menu item 'Name', selected is a button here [VaultViews 565]")
     ("a menu to show", "swift: menu item 'All{}', selected is a button here [VaultViews 580]")
