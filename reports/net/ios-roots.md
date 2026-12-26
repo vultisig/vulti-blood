@@ -24,7 +24,7 @@ What the library imports there, from the IR upstream's compiler makes for `ios-a
 
 | Used for | Imported | |
 |---|---|---|
-| waiting | `os_sync_wait_on_address`, `..._with_timeout`, `os_sync_wake_by_address_any`, `_all` | public, **from iOS 17.4. The app's floor is 17.0**: on 17.0 to 17.3 it would not start. To be decided |
+| waiting | `os_sync_wait_on_address`, `..._with_timeout`, `os_sync_wake_by_address_any`, `_all` | public, **from iOS 17.4**. The app's floor is 17.0 today; **the owner decided on 2026-12-26 to raise it to 17.4**. Not done yet: `deploymentTarget: iOS` in the app's `apple/project.yml` |
 | sockets | `kqueue`, `kevent64`, `poll`, `sendto`, `recvfrom`, `getifaddrs`, `getaddrinfo` | there on iOS |
 | random | `getentropy` | there on iOS 10 and later. App Store review is known to have refused it as not public; from memory, not looked up: to be checked before anything ships |
 | clock | `clock_gettime`, `clock_gettime_nsec_np` | there |
@@ -86,6 +86,8 @@ The app sees a refusal as it sees any relay that cannot be used: TC_TIMEOUT.
 ## For the Mac agent
 
 V is this repository, H the folder of the app's `tailcat.h`.
+
+The app's iOS floor becomes 17.4 (owner, 2026-12-26): `deploymentTarget: iOS: "17.4"` in `apple/project.yml`, on the private branch, and the project made again.
 
 ```sh
 $V/checks/net/tls/roots-probe/run.sh /tmp/probe host      # "... roots"
