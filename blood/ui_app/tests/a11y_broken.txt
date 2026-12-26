@@ -8,3 +8,5 @@ the secure field is no secure one~app/screens/fields.blood~s/if s.secure_now(at)
 the tile that is on does not say so~app/screens/list.blood~s/if on { v.describe(ui.SELECTABLE | ui.SELECTED, "") }/if false { () }/~screens as a screen reader
 Escape does not close a sheet~app/screens/entry.blood~s/^            v.key(.Escape, ui.Mods {}, .Cancel)$//~screens as a screen reader
 a device's step is not said as one~app/screens/joining.blood~/^ *v.describe(0, /d~screens as a screen reader
+a screen of the list is never looked at~app/tests/a11y_tests.blood~s/^const PART: u64 = .*/const PART: u64 = 10/~each screen of the list
+what is asked is of a screen that is not there~app/tests/a11y_spec.blood~s/screen: "Activity"/screen: "Activities"/~each screen of the list

@@ -2,7 +2,7 @@
 
 For the groups A to D. What the Swift app gives: `reports/ui/a11y-app-spec.md`. The toolkit's calls: `reports/ui/a11y.md`.
 
-**117 faults on 70 screens** of main at c6a2efed: A 83, B 23, C 6, D 5. Most are few causes many times: the seven rows under "Mend these first" are 89 of them.
+**99 faults on 73 screens** of main at b81318eb: A 76, B 16, C 2, D 5. (The table below is of the first run, with 118.) Most are few causes many times: the seven rows under "Mend these first" are 89 of them.
 **No hidden password, card number, one-time setup key or vault name is told, by text or by length, where it is typed in the secure field or masked.** The one exception is the first row.
 
 ```sh
@@ -47,7 +47,7 @@ and one in `bring` (`tests/a11y_tests.blood`), and its names in `tests/a11y_spec
 
 - Seven kinds: no name; no role; read twice; never reached by Tab; Tab out of order; a secret's text or a run of dots that is not one of the Swift's fixed ones; the start, Return and Escape. And 90 lines
   of the Swift's.
-- Nine wrong copies of the screens, each caught (`tests/a11y_broken.sh`).
+- Eleven wrong copies, each caught (`tests/a11y_broken.sh`).
 - **Order:** Tab follows the order of reading on all 70 screens, but for the double stops.
 - **Not looked at:** photos, a file's page, the note editor, the scanner, Inbox, asks for a code: not on main. English alone. What macOS makes of the tree is for the Mac.
 - A secret revealed on purpose is spoken, as in the Swift.

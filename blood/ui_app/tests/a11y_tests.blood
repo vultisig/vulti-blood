@@ -231,6 +231,23 @@ fn about(f: str) -> str {
     f[0..f.find("' ") ?? f.len()].clone()
 }
 
+/// Those that one part looks at: from, and up to.
+fn screens_of(part: u64) -> (u64, u64) { (std.num.min(part * PART, SCREENS.len()), std.num.min((part + 1) * PART, SCREENS.len())) }
+
+fn there(name: str) -> bool { for x in SCREENS { if x.0 == name { return true } }; false }
+
+test "each screen of the list is looked at, once; what is asked of a screen names one of the list" {
+    let next: u64 = 0
+    for part in 0..7u64 { let (from, to) = screens_of(part); assert from == next && to >= from; next = to }
+    assert next == SCREENS.len()
+    let lost: Vec<str> = []
+    for x in app.a11y.SPEC { if !there(x.screen) { lost.push(x.screen.clone()) } }
+    for x in app.a11y.STARTS { if !there(x.0) { lost.push(x.0.clone()) } }
+    for x in app.a11y.DEFAULTS { if !there(x.0) { lost.push(x.0.clone()) } }
+    for x in app.a11y.KNOWN { if !there(x.0) { lost.push(x.0.clone()) } }
+    assert std.text.join(lost, ", ") == ""
+}
+
 fn known(name: str, f: str) -> bool { for k in app.a11y.KNOWN { if k.0 == name && (k.1 == f || (about(k.1) == about(f) && !f.contains("' is not there"))) { return true } }; false }
 
 /// The faults of one part that are not known.
@@ -239,7 +256,8 @@ fn sweep(part: u64) -> Vec<str> needs { key_shares.Vc, std.sys.Random, std.tasks
     let to = std.sys.Env.var("UI_A11Y") ?? ""
     let all = ""
     let (fresh, gone): (Vec<str>, Vec<str>) = ([], [])
-    for i in part * PART..std.num.min((part + 1) * PART, SCREENS.len()) {
+    let (first, end) = screens_of(part)
+    for i in first..end {
         let (name, group, file) = SCREENS[i]
         let (tree, found) = look(name)?
         all.push("== $name  [$group, screens/$file.blood]\n$tree")
