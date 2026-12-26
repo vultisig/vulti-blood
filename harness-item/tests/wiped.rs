@@ -86,6 +86,8 @@ fn blood_leaves_no_secret_behind() {
         ("card", "json", card),
         ("card", "display_title", card),
         ("card", "search_text", card),
+        // Not secrets, but the core wipes the text it joins them in: long enough to grow a few times.
+        ("a title and fields", "search_text", r#"{"kind":"identity","title":"@","fields":{"document":"@","name":"@@@@@@@@@@@@","number":"@","issuer":"@"}}"#),
         ("escaped, read twice", "json", escaped),
         ("escaped", "display_title", escaped),
         ("a repeated key", "json", unordered),
