@@ -3,7 +3,7 @@ Labels: enhancement
 
 **Problem**
 `Secret<T>` wipes its own storage, but copies the compiler makes stay: spills, moved-from values and caller-saved registers. The docs of `std.crypto.Secret` name this ("scalar
-register spills remain controlled by codegen"). Source code cannot reach those copies.
+register spills remain controlled by codegen"). Source code cannot reach those copies. #6531 is a concrete case: it reports key words left in a stack spill slot of the release build after `std.hash.blake3_keyed` returns.
 
 **Proposed behavior**
 A function attribute, for example `@scrub`, under which the function clears the stack it used and the caller-saved registers before it returns, apart from its result. A
