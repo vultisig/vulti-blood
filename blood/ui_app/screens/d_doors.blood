@@ -6,10 +6,11 @@ namespace app.doors
 /// As Chrome's: a length in four bytes, little end first, and at most 1 MiB.
 pub const MOST: u64 = 1 << 20
 
-@derive(Copy, Eq) pub enum From { Browser, Safari, Agent }
+@derive(Copy, Eq) pub enum From { Browser, Safari, Agent, Ssh }
 
 /// A frame that waits for its answer (`answer`, by its number).
-pub struct Ask { pub n: u64, pub from: From, pub from_browser: bool, pub message: std.bytes.Bytes }
+/// `program`: "ssh (git)", what an SSH client calls itself: for the question on screen and nothing else.
+pub struct Ask { pub n: u64, pub from: From, pub from_browser: bool, pub message: std.bytes.Bytes, pub program: str = "" }
 
 pub struct Table {
     next: u64
@@ -18,6 +19,8 @@ pub struct Table {
     done: Vec<(u64, std.bytes.Bytes)>
     closed: bool
     waker: Option<std.sys.Waker>
+    /// Where the SSH agent's socket is to be; "": the agent is off.
+    ssh: str = ""
 }
 
 /// What the sockets' thread and the app share (`d` below). Everything in it is wiped as it goes. `end` it after `run`.
@@ -31,12 +34,14 @@ pub fn take(d: std.sync.Shared<std.sync.Mutex<Table>>) -> Option<Ask> {
 }
 
 /// A frame that came: its number. The app is told at its next look.
-pub fn lay(d: std.sync.Shared<std.sync.Mutex<Table>>, from: From, from_browser: bool, move message: std.bytes.Bytes) -> u64 {
+pub fn lay(d: std.sync.Shared<std.sync.Mutex<Table>>, from: From, from_browser: bool, move message: std.bytes.Bytes) -> u64 { lay_for(d, from, from_browser, "", move message) }
+
+pub fn lay_for(d: std.sync.Shared<std.sync.Mutex<Table>>, from: From, from_browser: bool, program: str, move message: std.bytes.Bytes) -> u64 {
     let m = message
     let n = d.with_mutex { mut t =>
         let k = t.next
         t.next += 1
-        if !t.closed { t.asks.push(Ask { n: k, from, from_browser, message: std.mem.replace(mut m, blank()) }) }
+        if !t.closed { t.asks.push(Ask { n: k, from, from_browser, message: std.mem.replace(mut m, blank()), program: program.clone() }) }
         k
     }
     m.zeroize()
@@ -65,6 +70,11 @@ pub fn answer(d: std.sync.Shared<std.sync.Mutex<Table>>, n: u64, move reply: std
         if t.waker is .Some(w) { w.wake() }
     }
     r.zeroize()
+}
+
+/// Turns the SSH agent's socket on, at `path`, or off with "". Connections that are open go on, as in the Swift.
+pub fn ssh(d: std.sync.Shared<std.sync.Mutex<Table>>, path: str) {
+    d.with_mutex { mut t => t.ssh = path.clone(); if t.waker is .Some(w) { w.wake() } }
 }
 
 /// The app quits, or its vault's owner turned this off: `run` ends, and what lies here is wiped.

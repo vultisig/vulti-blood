@@ -36,6 +36,8 @@ pub struct State {
     grant: Option<Grant> = .None
     /// The vault was locked since the last turn.
     lapsed: bool = false
+    /// The SSH agent (screens/d_ssh.blood).
+    ssh: Ssh = Ssh {}
 }
 
 @derive(Eq) pub enum Page { Nothing }
@@ -52,15 +54,24 @@ pub enum Msg {
     Allow
     AllowSite { yes: bool }
     EndAgent
+    /// Settings, SSH agent; its lines copied.
+    SshAgent { on: bool }
+    SshLines
+    /// A new SSH key on the form that is open: for two devices, or this one's own.
+    SshNew { two: bool }
+    /// To another device that asks this one to sign.
+    SshAnswer { how: How }
+    SshEnd { from: u8, key_id: str }
 }
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { Allow, AllowSite { yes: bool }, EndAgent }
+pub enum Do { Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How } }
 /// Work beside the window. It has all it needs in itself, and never the app's state.
 pub enum Job {
     /// The person's yes to a helper's ask, and what the locked store has for it.
     Look { n: u64, look: app.browse.Look }
+    Ssh { job: SshJob }
 }
-pub enum Answer { Looked { n: u64, seen: app.browse.Seen, why: str } }
+pub enum Answer { Looked { n: u64, seen: app.browse.Seen, why: str }, Ssh { answer: SshAnswer } }
 
 pub fn Screen.kind(s: Screen) -> str { match s { .Nothing => "nothing" } }
 
@@ -74,6 +85,11 @@ pub fn on(mut s: app.App, move m: Msg, mut _c: ui.Cmds<app.Msg>) {
         .Allow => if may_answer(s) && s.system.chosen.len() > 0 { s.todo.push(.System { work: .Allow }) }
         .AllowSite { yes } => if !yes || may_answer(s) { s.todo.push(.System { work: .AllowSite { yes } }) }
         .EndAgent => s.todo.push(.System { work: .EndAgent })
+        .SshAgent { on } => s.todo.push(.System { work: .SshAgent { on } })
+        .SshLines => { s.system.ssh.copied = true; s.todo.push(.CopyPlain { text: config_lines(s) }) }
+        .SshNew { two } => s.todo.push(.System { work: .SshNew { two } })
+        .SshAnswer { how } => if s.system.ssh.shown.is_some() { s.todo.push(.System { work: .SshAnswer { how } }) }
+        .SshEnd { from, key_id } => end_allowed(mut s) { a => a.from == from && app.ssh.hex(a.key_id) == key_id }
     }
 }
 
@@ -94,6 +110,9 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
             answer_agent(mut s, .Some((if yes { 1 } else { 0 }, [])))
         }
         .EndAgent => end_access(mut s)
+        .SshAgent { on } => turn_agent(mut s, on)
+        .SshNew { two } => new_key(mut s, two)?
+        .SshAnswer { how } => answer_ssh(mut s, how)
     }
 }
 
@@ -101,19 +120,20 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
 pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { 
     match move j {
         // A refusal is an answer: the helper waits for one.
+        .Ssh { job } => .Ssh { answer: run_ssh(move job) }
         .Look { n, look } => match move try app.browse.look(look) { .Ok(seen) => .Looked { n, seen, why: "" }, .Err(e) => .Looked { n, seen: app.browse.Seen {}, why: if e.why.is_empty() { "Failed" } else { e.why } } }
     }
 }
 /// The answer of a job that is still wanted.
-pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { match move a { .Looked { n, seen, why } => looked(mut s, n, move seen, why) } }
+pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { match move a { .Looked { n, seen, why } => looked(mut s, n, move seen, why), .Ssh { answer } => land_ssh(mut s, answer) } }
 /// The answer of one nobody waits for any more: secrets wiped, the core's objects ended.
-pub fn drop_answer(move a: Answer) { match move a { .Looked { seen, .. } => { let x = move seen; x.wipe() } } }
+pub fn drop_answer(move a: Answer) { match move a { .Looked { seen, .. } => { let x = move seen; x.wipe() }, .Ssh { answer } => drop_ssh(answer) } }
 
 /// The vault was opened, or its entries changed.
 pub fn filled(mut _s: app.App) { }
 /// Lock, Delete vault, the end of the app.
 /// The doors stay open, and so do the asks that wait at them.
-pub fn close(mut s: app.App) { s.system.homes = []; s.system.lapsed = true; s.system.filter = ui.TextField {} }
+pub fn close(mut s: app.App) { s.system.homes = []; s.system.lapsed = true; s.system.filter = ui.TextField {}; end_all_allowed(mut s) }
 
 pub fn draw_page(_s: app.App, mut _v: ui.View<app.Msg>, _p: Page, _c: app.look.Ink) { }
 pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) { match t { .AgentAccess => draw_access(s, mut v, c), .AgentSite => draw_site(s, mut v, c) } }

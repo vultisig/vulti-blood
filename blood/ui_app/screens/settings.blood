@@ -8,6 +8,7 @@ fn draw_settings(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             say_button(s, mut v, "delete", "Delete vault", .Danger, true, c, .AskVault)
         }
         app.sharing.settings(s, mut v, c)
+        app.system.draw_ssh_settings(s, mut v, c)
     }
 }
 

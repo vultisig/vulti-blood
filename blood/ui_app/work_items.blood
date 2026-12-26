@@ -19,6 +19,7 @@ fn App.item_begins(mut s: App) {
         if k.fields[f].multiline { let _ = s.typed[at].set(was) }
         if k.fields[f].secret && k.fields[f].multiline && !was.is_empty() { s.items.covered.push(at) }
     }
+    app.system.ssh_begins(mut s)
 }
 
 /// A key has lines and may be long; the toolkit's block of a secret text takes 1,024 bytes
@@ -129,6 +130,7 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
     if kind == item.CARD && it.fields.get_cloned("network").is_none() {
         if item.card_network(it.fields.get_cloned("number") ?? "") is .Some(n) { it.fields.insert("network", n) }
     }
+    app.system.ssh_saves(mut s, mut it)
     e.item = .Some(it)
     std.text.zeroize(mut e.notes)
     e.notes = s.typed[NOTES].text()

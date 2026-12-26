@@ -276,7 +276,7 @@ pub fn agent_turn(mut s: app.App) needs { app.device.Disk, key_shares.Vc, std.sy
 pub fn may_answer(s: app.App) -> bool { if s.system.asking is .Some(a) { a.since != 0 && s.now >= a.since + MOMENT } else { false } }
 
 /// An access that is in force, or being asked for, keeps the vault from locking for idle time (AppModel.swift 2178).
-pub fn keeps_open(s: app.App) -> bool { s.system.grant.is_some() || s.system.asking.is_some() }
+pub fn keeps_open(s: app.App) -> bool { s.system.grant.is_some() || s.system.asking.is_some() || s.system.ssh.shown.is_some() }
 
 /// The banner's End.
 fn end_access(mut s: app.App) needs { app.device.Disk, key_shares.Vc, std.sys.Random } {

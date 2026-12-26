@@ -16,6 +16,16 @@ layer Known(seen: std.sync.Shared<std.sync.Mutex<Seen>>): ui_shell.peer.Code {
     fn own_team() -> Option<str> { .Some("TEAM1") }
 }
 
+/// Whose program is on a socket, asked of the system; what it calls itself is made up.
+pub layer Mine: ui_shell.account_door.Account needs { std.os.Libc } {
+    fn of(fd: std.os.Fd) -> Option<u32> { match try std.os.unix_peer(fd) { .Ok(p) => .Some(p.uid()), .Err(_) => .None } }
+    fn mine() -> u32 { std.os.current_euid() ?? 0 }
+}
+pub layer Git: ui_shell.asker.Processes {
+    fn on(fd: i32) -> Option<i32> { .Some(70) }
+    fn about(pid: i32) -> Option<(str, i32)> { if pid == 70 { .Some(("ssh", 60)) } else { .Some(("git", 1)) } }
+}
+
 /// The helper's end: whole frames, and it waits.
 fn tell(fd: std.os.Fd, s: str) -> bool needs { std.os.Libc } {
     let b = std.bytes.Bytes.new()
@@ -70,7 +80,7 @@ fn served(lets: Vec<bool>, body: |str, std.sync.Shared<std.sync.Mutex<app.doors.
     let well = false
     let places = [app.doors.Place { from: .Browser, path: path.clone(), executable: "/exe", identifier: "org.vulti.blood.native-host" }]
     scope {
-        let t = fork { provide { Known(seen) } { app.doors.run(d, places) } }
+        let t = fork { provide { Known(seen), Mine, Git } { app.doors.run(d, places) } }
         for _ in 0..2000 { if try { std.sys.Fs.exists(path)? } catch { _ => true } { break }; std.sys.Clock.sleep(std.time.Duration { ns: 1000000 }) }
         body(path, d)
         app.doors.stop(d)
@@ -160,6 +170,62 @@ test "what is no frame ends its connection alone; a reply of any size arrives wh
             app.doors.answer(d, w.n, of("here"))
             assert told(c) == "here"
             std.os.close_quiet(move a)
+            std.os.close_quiet(move c)
+        }?
+    }
+}
+
+/// Whether the socket is there, or gone, within a while.
+fn here(at: str, yes: bool) -> bool needs { std.sys.Fs, std.sys.Clock } {
+    for _ in 0..2000 {
+        if (try { std.sys.Fs.exists(at)? } catch { _ => !yes }) == yes { return true }
+        std.sys.Clock.sleep(std.time.Duration { ns: 1000000 })
+    }
+    false
+}
+
+/// As ssh does: the length with its big end first.
+fn ask_ssh(fd: std.os.Fd, body: [u8]) -> bool needs { std.os.Libc } {
+    let b = std.bytes.Bytes.new()
+    b.push_u32_be(body.len().to_u32())
+    b.push_bytes(body)
+    try { std.os.send_all(fd, b)?; true } catch { std.os.Errno { .. } => false }
+}
+
+test "the SSH agent's socket comes and goes; any program of this account is let in there, with the name it gives itself" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks } {
+        served([]) { path, d =>
+            let at = "$path.ssh"
+            assert here(at, false)
+            app.doors.ssh(d, at)
+            assert here(at, true)
+            let c = knock(at)
+            assert ask_ssh(c, [11])
+            let a = next(d)
+            assert a.from == .Ssh && a.program == "ssh (git)" && !a.from_browser && std.bytes.eq(a.message, [11])
+            // The answer is a whole frame of the agent's: nothing is put before it.
+            app.doors.answer(d, a.n, sshroot.ssh.agent_identities([]))
+            let r = take(c, 9) ?? of("")
+            assert std.bytes.eq(r, [0, 0, 0, 5, 12, 0, 0, 0, 0])
+            // A request with nothing in it, or a longer one than ssh's own, ends its connection alone.
+            for n in [0u32, 262145] {
+                let x = knock(at)
+                let b = std.bytes.Bytes.new()
+                b.push_u32_be(n)
+                assert try { std.os.send_all(x, b)?; true } catch { std.os.Errno { .. } => false }
+                assert told(x) == "(gone)"
+                std.os.close_quiet(move x)
+            }
+            // Turned off, the socket goes; whoever is connected goes on.
+            app.doors.ssh(d, "")
+            assert here(at, false)
+            assert ask_ssh(c, [7, 7])
+            let z = next(d)
+            assert z.message.len() == 2
+            app.doors.answer(d, z.n, sshroot.ssh.agent_failure())
+            assert std.bytes.eq(take(c, 5) ?? of(""), [0, 0, 0, 1, 5])
+            app.doors.ssh(d, at)
+            assert here(at, true)
             std.os.close_quiet(move c)
         }?
     }

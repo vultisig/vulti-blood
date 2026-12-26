@@ -82,6 +82,21 @@ more is shown as at risk before the report~app/screens/d_agent.blood~s/\&\& says
 the agent is told a login's password as its notes~app/core/agent_host.blood~s/for t in \[e.id, e.host, e.username, e.notes, e.label\] { word(mut b, t) }/for t in [e.id.clone(), e.host.clone(), e.username.clone(), e.password.clone(), e.label.clone()] { word(mut b, t) }/~an agent asks for access
 an agent's access is not said~app/screens/list.blood~s/^        app.system.draw_banner(s, mut v, c)$//~way to stop it
 the agent's door takes the browser's helper~app/screens/d_sockets.blood~s|programs/vulti-mcp|programs/vulti-native-host|~helpers' places
+an SSH signature with nobody asked~app/screens/d_ssh.blood~s/if !app.device.Keys.person(reason) { return .Signed { n, signature: \[\] } }//~a key made on this Mac
+another device's signature with nobody asked~app/screens/d_ssh.blood~/let no: SshAnswer = .Cosigned/,+1s/if !app.device.Keys.person(reason) { return no }//~two devices sign together
+the asker's person is not asked~app/screens/d_ssh.blood~/let no: SshAnswer = .Begun/,+1s/if !app.device.Keys.person(reason) { return no }//~two devices sign together
+Sign once allows 15 minutes~app/screens/d_ssh.blood~s/keep: how == .Allow/keep: true/~two devices sign together
+an allowance outlives the lock~app/groups/system.blood~s/; end_all_allowed(mut s) }/ }/~allowed for 15 minutes
+an allowance has no end~app/screens/d_ssh.blood~s/a.until <= now/false/~allowed for 15 minutes
+an allowance for one device is for all~app/screens/d_ssh.blood~s/a.from != ask.from ||//~allowed for 15 minutes
+an ask is answered too late~app/screens/d_ssh.blood~s/ || s.now >= ask.at + ASK_FOR//~two devices sign together
+an ask waits for ever~app/screens/d_ssh.blood~s/if s.now >= w.at + ASK_FOR { late/if false { late/~two devices sign together
+an ask sent again shows again~app/screens/d_ssh.blood~s/if x.0 == id { return .None }//~an ask that is not whole
+two asks for one key~app/screens/d_ssh.blood~s/if w.key_id == q.key.key_id { out = true }//~two devices sign together
+a key that was not saved stays~app/screens/d_ssh.blood~s/if m.here { s.system.ssh.drop.push(m.blob) } }$/}/~a key made on this Mac:
+a deleted item's key stays~app/screens/d_ssh.blood~s/if blob is .Some(b) { s.system.ssh.drop.push(b.clone()) }//~a key made on this Mac goes
+another device's key is offered~app/core/ssh.blood~s/if !two \&\& signer != device_signer(me) { continue }//~a key made on this Mac goes
+ssh's length is read little end first~app/screens/d_sockets.blood~s/if from != .Ssh { return 4 + std/if true { return 4 + std/~SSH agent's socket
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

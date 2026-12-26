@@ -63,6 +63,7 @@ fn do_row(s: App, mut v: ui.View<Msg>, key: str, sign: str, label: str, size: f3
 fn App.delete_hint(s: App, id: str) -> str {
     let .Some(i) = s.entry(id) else { return "" }
     let e = s.open.contents.entries[i]
+    if app.system.ssh_here(s, id).is_some() { return s.t("Deletes it from all your devices, and the key from this Mac. Nothing signs with it again.") }
     if e.item is .Some(it) { return s.t(if it.fields.get_cloned("photos").is_some() { "Deletes it and its photos from all your devices" } else { "Deletes it from all your devices" }) }
     if e.file.is_some() { return s.t("Deletes it from all your devices") }
     if e.passkey.is_none() && s.has_passkey(i) { s.t("Its passkey stays in the vault as its own entry.") } else { "" }

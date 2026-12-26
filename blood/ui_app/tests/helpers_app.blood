@@ -1,7 +1,7 @@
 // The app's side of the helpers' sockets with no window, and a made-up vault in memory: for the real programs
 // vulti-native-host and vulti-mcp to talk to on Linux (helpers-check.py). No part of the app.
 //
-//   helpers-app FOLDER          sockets browser.sock and agent.sock in FOLDER, for FOLDER/bin/vulti-native-host and
+//   helpers-app FOLDER          sockets browser.sock, agent.sock and ssh.sock (the SSH agent's) in FOLDER, the first two for FOLDER/bin/vulti-native-host and
 //                               FOLDER/bin/vulti-mcp alone; until its input ends
 //
 // The person at the checks says yes. On an agent's access sheet they untick what is ticked, tick bank.com's "ada" and press Allow after a moment.
@@ -29,9 +29,15 @@ layer ByPath(box: u64): ui_shell.peer.Code needs { std.os.Libc, std.sys.Fs } {
 }
 
 /// Serves until `over`.
-fn work(d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, over: std.sync.Shared<std.sync.Mutex<bool>>) needs { std.sys.Fs, std.os.Libc, std.sys.Clock, std.sys.Stdio, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+fn work(folder: str, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, over: std.sync.Shared<std.sync.Mutex<bool>>) needs { std.sys.Fs, std.os.Libc, std.sys.Clock, std.sys.Stdio, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     let s = app.d_work_tests.opened()?
     if !app.system.open_front(mut s, d) { fail app.call.Fault { tag: app.call.BROKEN, why: "no room" } }
+    // The SSH agent is on, with a key made on this Mac in the form.
+    s.system.ssh.known = true
+    s.system.ssh.on = true
+    app.system.ssh_at(mut s, "$folder/ssh.sock")
+    let k = ui.Cmds.new<app.Msg>()
+    for m in [app.Msg.AddItem { kind: "ssh" }, app.Msg.System { msg: .SshNew { two: false } }, app.Msg.Save] { app.on(mut s, m.clone(), mut k); app.work(mut s) }
     let _ = try std.sys.Stdio.write_out("ready\n")
     while !(over.with_mutex { mut o => o }) {
         app.work(mut s)
@@ -45,6 +51,7 @@ fn work(d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, over: std.sync.Shar
     }
     s.close()
     app.system.end_agents(mut s)
+    app.system.end_ssh(mut s)
     app.system.close_front(mut s)
 }
 
@@ -69,7 +76,7 @@ pub fn main() -> u8 {
             scope {
                 let sockets = fork {
                     let box = std.hot.box_new<Caller>(Caller { program: .None })
-                    let ok = provide { ByPath(box) } { app.doors.run(d, places) }
+                    let ok = provide { ByPath(box), app.doors_tests.Mine, app.doors_tests.Git } { app.doors.run(d, places) }
                     let _ = std.hot.box_take<Caller>(box)
                     ok
                 }
@@ -79,7 +86,7 @@ pub fn main() -> u8 {
                     while (try { std.sys.Stdio.read_in(mut b)? } catch { _ => 0 }) > 0 { b.clear() }
                     over.with_mutex { mut o => o = true }
                 }
-                well = try { work(d, over)?; true } catch { e => { std.sys.Stdio.eprintln("${e.tag} ${e.why}"); false } }
+                well = try { work(folder, d, over)?; true } catch { e => { std.sys.Stdio.eprintln("${e.tag} ${e.why}"); false } }
                 std.tasks.Task.join_ok(move stop)
                 app.doors.stop(d)
                 well = std.tasks.Task.join_ok(move sockets) && well

@@ -7,8 +7,30 @@ namespace app.doors
 /// More connections than this are not let in: each browser has one, and each agent.
 const MOST_OPEN: u64 = 64
 
+/// Who is on a connection: one of the app's own helpers, or, on the SSH agent's socket alone, any program of this account
+/// (`ui_shell.account_door`), as with ssh-agent.
+linear enum Guest { Helper { caller: ui_shell.door.Caller }, Program { program: ui_shell.account_door.AnyProgram } }
+
+/// Told to the poller: `wants` anew where it was not watched, or changed where it was; none, and it is watched no more.
+fn Guest.watch(g: Guest, mut p: std.sys.Poller, token: std.sys.Token, was: bool, wants: Option<std.sys.Interest>) -> bool needs { std.os.Libc, std.sys.Poll } {
+    match g { .Helper { caller } => watch(caller.lend(), mut p, token, was, wants), .Program { program } => watch(program.lend(), mut p, token, was, wants) }
+}
+fn watch(fd: std.os.Fd, mut p: std.sys.Poller, token: std.sys.Token, was: bool, wants: Option<std.sys.Interest>) -> bool needs { std.os.Libc, std.sys.Poll } {
+    try {
+        if wants is .Some(w) { if was { std.sys.Poll.modify_fd(mut p, fd.borrow(), token, w)? } else { std.sys.Poll.register_fd(mut p, fd.borrow(), token, w)? } }
+        else { std.sys.Poll.deregister_fd(mut p, fd.borrow())? }
+        true
+    } catch { _ => false }
+}
+fn Guest.read(g: Guest, mut to: std.bytes.Bytes, most: u64) -> u64 needs { std.os.Libc } fails { std.os.Errno } { match g { .Helper { caller } => to.read_from_fd_upto(caller.lend(), most)?, .Program { program } => to.read_from_fd_upto(program.lend(), most)? } }
+fn Guest.send(g: Guest, b: [u8]) -> u64 needs { std.os.Libc } fails { std.os.Errno } { match g { .Helper { caller } => std.os.send(caller.lend(), b)?, .Program { program } => std.os.send(program.lend(), b)? } }
+fn Guest.never_wait(g: Guest) needs { std.os.Libc } fails { std.os.Errno } { match g { .Helper { caller } => std.os.set_nonblocking(caller.lend())?, .Program { program } => std.os.set_nonblocking(program.lend())? } }
+fn Guest.close(move g: Guest) needs { std.os.Libc } { match move g { .Helper { caller } => caller.close(), .Program { program } => program.close() } }
+fn Guest.browser(g: Guest) -> bool { match g { .Helper { caller } => caller.from_browser, .Program { .. } => false } }
+fn Guest.name(g: Guest) -> str { match g { .Helper { .. } => "", .Program { program } => program.claimed_name.clone() } }
+
 /// One connection. `ask` is 0 while a frame is read, or its number while the answer is waited for or written.
-linear struct Line { caller: ui_shell.door.Caller, token: u64, from: From, input: std.bytes.Bytes, ask: u64, out: std.bytes.Bytes, sent: u64, watched: bool }
+linear struct Line { caller: Guest, token: u64, from: From, input: std.bytes.Bytes, ask: u64, out: std.bytes.Bytes, sent: u64, watched: bool }
 
 @derive(Copy, Eq) enum State { Open, Gone }
 
@@ -19,18 +41,25 @@ fn Line.end(move l: Line) needs { std.os.Libc } {
     caller.close()
 }
 
-/// How long the frame in `b` is, its length with it; none until that is there.
-fn wanted(b: [u8]) -> u64 { if b.len() < 4 { 4 } else { 4 + std.bytes.load_u32_le(b, 0).to_u64() } }
+/// How long the frame in `b` is, its length with it; none until that is there. ssh has its length big end first.
+fn wanted(b: [u8], from: From) -> u64 {
+    if b.len() < 4 { return 4 }
+    if from != .Ssh { return 4 + std.bytes.load_u32_le(b, 0).to_u64() }
+    let r = std.bytes.Reader.new(b)
+    4 + (r.u32_be() ?? 0).to_u64()
+}
+/// The Swift's `sshAgentBodyLength`: one byte at least, and no more than the core reads.
+fn allowed(n: u64, from: From) -> bool { if from == .Ssh { n >= 1 && n <= sshroot.ssh.AGENT_MAX_BODY } else { n <= MOST } }
 
 /// Reads what is there. A frame that is whole becomes an ask.
 fn Line.hear(mut l: Line, d: std.sync.Shared<std.sync.Mutex<Table>>) -> State needs { std.os.Libc } {
     // An ask is out: what comes meanwhile stays in the socket.
     if l.ask != 0 { return .Open }
-    let want = wanted(l.input)
-    let n = try { l.input.read_from_fd_upto(l.caller.lend(), want - l.input.len())? } catch { e => { if e.code == std.os.EAGAIN || e.code == std.os.EINTR { return .Open }; 0 } }
+    let want = wanted(l.input, l.from)
+    let n = try { l.caller.read(mut l.input, want - l.input.len())? } catch { e => { if e.code == std.os.EAGAIN || e.code == std.os.EINTR { return .Open }; 0 } }
     if n == 0 { return .Gone }
-    let all = wanted(l.input)
-    if all > 4 + MOST { return .Gone }
+    let all = wanted(l.input, l.from)
+    if l.input.len() >= 4 && !allowed(all - 4, l.from) { return .Gone }
     if l.input.len() == 4 && all > 4 {
         // Its full room at once, so that a secret in it is not left behind by growing.
         let b = std.bytes.Bytes.with_capacity(all + 1)
@@ -42,15 +71,15 @@ fn Line.hear(mut l: Line, d: std.sync.Shared<std.sync.Mutex<Table>>) -> State ne
     message.push_bytes(l.input.view_range(4, all))
     l.input.zeroize()
     l.input = std.bytes.Bytes.with_capacity(4)
-    let (from, browser) = (l.from, l.caller.from_browser)
-    l.ask = lay(d, from, browser, move message)
+    let (from, browser, name) = (l.from, l.caller.browser(), l.caller.name())
+    l.ask = lay_for(d, from, browser, name, move message)
     .Open
 }
 
 /// Writes what is left of the reply.
 fn Line.tell(mut l: Line) -> State needs { std.os.Libc } {
     while l.sent < l.out.len() {
-        let n = try { std.os.send(l.caller.lend(), l.out.view_range(l.sent, l.out.len()))? } catch { e => { if e.code == std.os.EAGAIN || e.code == std.os.EINTR { return .Open }; return .Gone } }
+        let n = try { l.caller.send(l.out.view_range(l.sent, l.out.len()))? } catch { e => { if e.code == std.os.EAGAIN || e.code == std.os.EINTR { return .Open }; return .Gone } }
         l.sent += n
     }
     l.out.zeroize()
@@ -64,7 +93,8 @@ fn Line.tell(mut l: Line) -> State needs { std.os.Libc } {
 fn Line.reply(mut l: Line, body: [u8]) -> State needs { std.os.Libc } {
     if body.len() > MOST { return .Gone }
     let b = std.bytes.Bytes.with_capacity(4 + body.len())
-    b.push_u32_le(body.len().to_u32())
+    // The SSH agent's answers are whole frames already (`sshAgentIdentities` and the others).
+    if l.from != .Ssh { b.push_u32_le(body.len().to_u32()) }
     b.push_bytes(body)
     l.out = b
     l.sent = 0
@@ -75,6 +105,7 @@ const WAKE: u64 = 0
 /// Doors have the numbers from here, connections those from `FIRST`.
 const DOOR: u64 = 1
 const FIRST: u64 = 100
+const SSH_DOOR: u64 = 99
 
 /// A socket, and the one helper that may come in there: its program in the app's bundle, and its identifier.
 pub struct Place { pub from: From, pub path: str, pub executable: str, pub identifier: str }
@@ -91,22 +122,22 @@ pub fn places(home: str, programs: str) -> Vec<Place> {
 }
 
 /// Opens the doors and serves them until `stop`: on a thread of its own, since it waits. A door that cannot be
-/// opened is left out, as the Swift does. False: none is open, or the system took the poller away; then no helper is
-/// heard any more.
-pub fn run(d: std.sync.Shared<std.sync.Mutex<Table>>, places: [Place]) -> bool needs { std.os.Libc, std.sys.Fs, std.sys.Poll, ui_shell.peer.Code } {
+/// opened is left out, as the Swift does. The SSH agent's comes and goes as `ssh` says. False: the system took the poller
+/// away; then nobody is heard any more.
+pub fn run(d: std.sync.Shared<std.sync.Mutex<Table>>, places: [Place]) -> bool needs { std.os.Libc, std.sys.Fs, std.sys.Poll, ui_shell.peer.Code, ui_shell.account_door.Account, ui_shell.asker.Processes } {
     let doors = Vec.new_linear<Entrance>()
     for p in places {
         let made = try ui_shell.door.open(p.path, ui_shell.peer.Check.bundled(p.executable, p.identifier))
         if move made is .Ok(x) { doors.push_linear(Entrance { from: p.from, door: move x }) }
     }
-    let well = doors.len() > 0 && listen(d, doors)
+    let well = listen(d, doors)
     std.Vec.drain_with(move doors) { move e => let Entrance { door, .. } = move e; door.close() }
     well
 }
 
 linear struct Entrance { from: From, door: ui_shell.door.Door }
 
-fn listen(d: std.sync.Shared<std.sync.Mutex<Table>>, doors: Vec<Entrance>) -> bool needs { std.os.Libc, std.sys.Poll, ui_shell.peer.Code } {
+fn listen(d: std.sync.Shared<std.sync.Mutex<Table>>, doors: Vec<Entrance>) -> bool needs { std.os.Libc, std.sys.Fs, std.sys.Poll, ui_shell.peer.Code, ui_shell.account_door.Account, ui_shell.asker.Processes } {
     let poller = std.sys.Poll.open() catch { _ => return false }
     defer { let _ = try std.sys.Poll.close(mut poller) }
     let waker = poller.waker(std.sys.Token { raw: WAKE }) catch { _ => return false }
@@ -120,8 +151,12 @@ fn listen(d: std.sync.Shared<std.sync.Mutex<Table>>, doors: Vec<Entrance>) -> bo
     let lines = Vec.new_linear<Line>()
     let next: u64 = FIRST
     let well = true
+    let ssh = Vec.new_linear<ui_shell.account_door.AccountDoor>()
+    let ssh_at = ""
     let events: Vec<std.sys.PollEvent> = []
     while !d.with_mutex({ mut t => t.closed }) {
+        let wants = d.with_mutex { mut t => t.ssh.clone() }
+        if wants != ssh_at { ssh_at = wants; move_ssh(mut ssh, ssh_at, mut poller) }
         events.clear()
         let waited = try { std.sys.Poll.wait(mut poller, mut events, .None)?; true } catch { _ => false }
         if !waited { well = false; break }
@@ -129,14 +164,14 @@ fn listen(d: std.sync.Shared<std.sync.Mutex<Table>>, doors: Vec<Entrance>) -> bo
             let k = e.token.raw
             if k == WAKE { continue }
             if k < FIRST {
-                if k - DOOR >= doors.len() { continue }
-                let came = try { doors[k - DOOR].door.one()? } catch { std.os.Errno { .. } => Option<ui_shell.door.Caller>.None }
+                let from = if k != SSH_DOOR && k - DOOR < doors.len() { doors[k - DOOR].from } else { From.Ssh }
+                let came = if from == .Ssh { program_at(ssh) } else { helper_at(doors[k - DOOR].door) }
                 let .Some(caller) = move came else { continue }
                 if lines.len() >= MOST_OPEN { caller.close(); continue }
-                let ready = try { std.os.set_nonblocking(caller.lend())?; true } catch { std.os.Errno { .. } => false }
-                ready = ready && (try { std.sys.Poll.register_fd(mut poller, caller.lend().borrow(), std.sys.Token { raw: next }, std.sys.Interest.of(.Readable))?; true } catch { _ => false })
+                let ready = try { caller.never_wait()?; true } catch { std.os.Errno { .. } => false }
+                ready = ready && caller.watch(mut poller, std.sys.Token { raw: next }, false, .Some(std.sys.Interest.of(.Readable)))
                 if !ready { caller.close(); continue }
-                lines.push_linear(Line { caller: move caller, token: next, from: doors[k - DOOR].from, input: std.bytes.Bytes.with_capacity(4), ask: 0, out: blank(), sent: 0, watched: true })
+                lines.push_linear(Line { caller: move caller, token: next, from, input: std.bytes.Bytes.with_capacity(4), ask: 0, out: blank(), sent: 0, watched: true })
                 next += 1
                 continue
             }
@@ -158,7 +193,29 @@ fn listen(d: std.sync.Shared<std.sync.Mutex<Table>>, doors: Vec<Entrance>) -> bo
         }
     }
     std.Vec.drain_with(move lines) { move l => Line.end(move l) }
+    std.Vec.drain_with(move ssh) { move x => x.close() }
     well
+}
+
+/// Opens the SSH agent's socket at `path`, after closing the one that was there; "": none.
+fn move_ssh(mut all: Vec<ui_shell.account_door.AccountDoor>, path: str, mut poller: std.sys.Poller) needs { std.os.Libc, std.sys.Fs, std.sys.Poll } {
+    while move std.Vec.try_remove(mut all, 0) is .Some(x) {
+        let _ = try std.sys.Poll.deregister_fd(mut poller, x.lend().borrow())
+        x.close()
+    }
+    if path.is_empty() { return }
+    let made = try ui_shell.account_door.open(path)
+    let .Ok(x) = move made else { return }
+    let ok = try { std.sys.Poll.register_fd(mut poller, x.lend().borrow(), std.sys.Token { raw: SSH_DOOR }, std.sys.Interest.of(.Readable))?; true } catch { _ => false }
+    if ok { all.push_linear(move x) } else { x.close() }
+}
+
+fn helper_at(d: ui_shell.door.Door) -> Option<Guest> needs { std.os.Libc, ui_shell.peer.Code } {
+    match move try d.one() { .Ok(c) => match move c { .Some(caller) => .Some(.Helper { caller: move caller }), .None => .None }, .Err(_) => .None }
+}
+fn program_at(all: Vec<ui_shell.account_door.AccountDoor>) -> Option<Guest> needs { std.os.Libc, ui_shell.account_door.Account, ui_shell.asker.Processes } {
+    if all.len() == 0 { return .None }
+    match move try all[0].one() { .Ok(c) => match move c { .Some(program) => .Some(.Program { program: move program }), .None => .None }, .Err(_) => .None }
 }
 
 fn place(lines: Vec<Line>, token: u64) -> Option<u64> {
@@ -173,16 +230,11 @@ fn settle(mut lines: Vec<Line>, i: u64, st: State, mut poller: std.sys.Poller) n
         let rests = lines[i].ask != 0 && lines[i].out.is_empty()
         if rests && !lines[i].watched { return }
         let wants = std.sys.Interest.of(if lines[i].out.is_empty() { .Readable } else { .Writable })
-        let ok = try {
-            let fd = lines[i].caller.lend().borrow()
-            if rests { std.sys.Poll.deregister_fd(mut poller, fd)? }
-            else if lines[i].watched { std.sys.Poll.modify_fd(mut poller, fd, token, wants)? }
-            else { std.sys.Poll.register_fd(mut poller, fd, token, wants)? }
-            true
-        } catch { _ => false }
+        let was = lines[i].watched
+        let ok = lines[i].caller.watch(mut poller, token, was, if rests { Option<std.sys.Interest>.None } else { .Some(wants) })
         lines[i].watched = ok && !rests
         if ok { return }
     }
-    if lines[i].watched { let _ = try std.sys.Poll.deregister_fd(mut poller, lines[i].caller.lend().borrow()) }
+    if lines[i].watched { let _ = lines[i].caller.watch(mut poller, token, true, .None) }
     if move std.Vec.try_remove(mut lines, i) is .Some(l) { Line.end(move l) }
 }

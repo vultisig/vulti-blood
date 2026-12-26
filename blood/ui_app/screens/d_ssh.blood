@@ -1,0 +1,604 @@
+// The SSH agent: `SshAgentService`, `SshAgent.reply` and `SshAsks` (apple/Mac/SshAgentService.swift,
+// apple/Shared/Core/SshAgent.swift, SshAsks.swift), and what the person sees of them (RootView.swift 1737 to 1799,
+// VaultViews.swift 2112 to 2143, ItemViews.swift 189 to 210, 310 to 345 and 671 to 685).
+//
+// Any program of this account may ask here, as with ssh-agent. So it gets the public keys, and a signature only of what the
+// core reads as an SSH sign-in with that key or an SSH signature, each after one user check that says what and for whom.
+// The vault need not be open, and nothing here opens it. The name a program gives itself is shown and decides nothing.
+namespace app.system
+
+/// How long an ask waits for another device, and how long "Allow for 15 minutes" lasts.
+const ASK_FOR: u64 = 60
+const ALLOW_FOR: u64 = 900
+const SETTING: str = "sshAgent"
+
+/// A program's request to sign, in the order it came. `n`: the door's number.
+pub struct Signing { n: u64, key: app.ssh.Listed, what: app.ssh.What, program: str, data: Vec<u8> }
+
+/// An ask that is out to this vault's other devices. `session`: the nonces, in the core.
+pub struct Waiting { n: u64, id: str, key_id: Vec<u8>, at: u64, session: u64, data: Vec<u8>, message: Vec<u8> }
+
+/// Another device's ask, checked (`SshAsks.Incoming`).
+pub struct Incoming { id: str, key: app.ssh.Listed, what: app.ssh.What, from: u8, device: str, program: str, at: u64, data: Vec<u8>, commitment: Vec<u8> }
+
+/// The person pressed Sign once or Allow: the check comes next. `n`: not one of the door's numbers.
+pub struct Answering { n: u64, ask: Incoming, keep: bool }
+
+/// "Allow for 15 minutes" in force, for one key and one device. `share`: the opened share, in the core.
+pub struct Allowed { key_id: Vec<u8>, from: u8, key_name: str, device: str, until: u64, till: str, share: u64 }
+
+/// A key made on the item form that is open, and not saved.
+pub struct Made { signer: str, key_id: str, blob: Vec<u8>, here: bool }
+
+pub struct Ssh {
+    /// The setting, once it was read, and where the socket goes.
+    known: bool = false
+    on: bool = false
+    path: str = ""
+    copied: bool = false
+    queue: Vec<Signing> = []
+    waiting: Vec<Waiting> = []
+    /// On the screen now.
+    shown: Option<Incoming> = .None
+    answering: Vec<Answering> = []
+    /// Asks seen in the last minute: one that is sent again shows nothing.
+    seen: Vec<(str, u64)> = []
+    allowed: Vec<Allowed> = []
+    /// Messages for this vault's other devices, whole JSON (docs/APP-PROTOCOL.md, "SSH asks").
+    out: Vec<Vec<u8>> = []
+    /// The version of the vault the agent's list is of, and that a device without a vault has none.
+    of: u64 = 0
+    none: bool = false
+    /// Whether two of the vault's devices can sign together; whether that needs a new emergency key first.
+    can_two: bool = false
+    needs_change: bool = false
+    made: Option<Made> = .None
+    /// Keys of this device that are wanted no more.
+    drop: Vec<Vec<u8>> = []
+    last: u64 = 0
+}
+
+/// Numbers of our own, apart from the door's.
+const OWN: u64 = 1 << 62
+
+// ------------------------------------------------------------- a program asks
+
+fn ssh_asked(mut s: app.App, n: u64, program: str, body: [u8]) needs { app.device.Disk } {
+    match sshroot.ssh.agent_request(body) {
+        .Identities => {
+            let all: Vec<sshroot.ssh.Identity> = []
+            for k in app.ssh.load() { all.push(sshroot.ssh.Identity { blob: std.bytes.Bytes.from_vec(k.blob.clone()), comment: k.name.clone() }) }
+            give(s, n, sshroot.ssh.agent_identities(all))
+        }
+        .Sign { ask } => {
+            for k in app.ssh.load() {
+                if !std.bytes.eq(k.blob, ask.key()) { continue }
+                if app.ssh.describe(ask.data(), ask.key()) is .Some(what) { s.system.ssh.queue.push(Signing { n, key: k.clone(), what, program: program.clone(), data: ask.data().to_vec() }); return }
+                break
+            }
+            refuse_ssh(s, n)
+        }
+        .Other => refuse_ssh(s, n)
+    }
+}
+
+fn refuse_ssh(s: app.App, n: u64) { give(s, n, sshroot.ssh.agent_failure()) }
+
+pub enum SshJob {
+    /// With a key in this device's hardware.
+    Device { n: u64, reason: str, blob: Vec<u8>, data: Vec<u8> }
+    /// The first half of a signature of two devices. `me`: this device in the vault, 0 if that is not known.
+    Begin { n: u64, reason: str, key_id: Vec<u8>, me: u8 }
+    /// The other device's part. `keep`: the opened share comes back.
+    Cosign { n: u64, reason: str, key_id: Vec<u8>, data: Vec<u8>, from: u8, commitment: Vec<u8>, keep: bool }
+}
+pub enum SshAnswer {
+    /// An SSH signature. Empty: a no, for whatever reason.
+    Signed { n: u64, signature: Vec<u8> }
+    /// 0: a no.
+    Begun { n: u64, session: u64, commitment: Vec<u8>, me: u8 }
+    /// An empty part: a no.
+    Cosigned { n: u64, part: Vec<u8>, me: u8, share: u64 }
+}
+
+/// One user check, and what it is for. On a thread of its own. What fails is a no: the program or the device waits for one.
+fn run_ssh(move j: SshJob) -> SshAnswer needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    match move j {
+        .Device { n, reason, blob, data } => {
+            if !app.device.Keys.person(reason) { return .Signed { n, signature: [] } }
+            let der = app.device.Keys.ssh_sign(blob, data)
+            .Signed { n, signature: if der.is_empty() { [] } else { app.ssh.device_signature(der) ?? [] } }
+        }
+        .Begin { n, reason, key_id, me } => {
+            let no: SshAnswer = .Begun { n, session: 0, commitment: [], me: 0 }
+            if !app.device.Keys.person(reason) { return no }
+            let share = try { app.ssh.open_share()? } catch { _ => return no }
+            defer app.call.end(share)
+            let own = app.ssh.device_of(share)
+            if own == 0 || (me != 0 && me != own) { return no }
+            try { let (session, commitment) = app.ssh.begin_signing(share, key_id)?; .Begun { n, session, commitment, me: own } } catch { _ => no }
+        }
+        .Cosign { n, reason, key_id, data, from, commitment, keep } => {
+            let no: SshAnswer = .Cosigned { n, part: [], me: 0, share: 0 }
+            if !app.device.Keys.person(reason) { return no }
+            let share = try { app.ssh.open_share()? } catch { _ => return no }
+            let part = try { app.ssh.cosign(share, key_id, data, from, commitment)? } catch { _ => [] }
+            let me = app.ssh.device_of(share)
+            if part.is_empty() || !keep { app.call.end(share); share = 0 }
+            .Cosigned { n, part, me, share }
+        }
+    }
+}
+
+/// One nobody waits for: the app has ended.
+fn drop_ssh(a: SshAnswer) { match a { .Begun { session, .. } => app.call.end(session), .Cosigned { share, .. } => app.call.end(share), .Signed { .. } => () } }
+
+/// This device in the vault, open or not. 0: not known.
+fn my_number(s: app.App) -> u8 needs { app.device.Disk } { if s.open.there() { s.open.stored.device } else { app.ssh.me() } }
+
+/// The check that is to come next, if one of these has waited longest: the person at the sheet first, then the programs in
+/// their order, `before` being the number of the browser's first. True: it was started.
+fn start_ssh(mut s: app.App, before: Option<u64>) -> bool needs { app.device.Disk } {
+    if !s.system.ssh.answering.is_empty() {
+        let a = s.system.ssh.answering[0]
+        let reason = a.ask.what.reason(s.words, a.ask.key.name, device_name(s, a.ask.device))
+        ssh_check(mut s, a.n, .Cosign { n: a.n, reason, key_id: a.ask.key.key_id.clone(), data: a.ask.data.clone(), from: a.ask.from, commitment: a.ask.commitment.clone(), keep: a.keep })
+        return true
+    }
+    while !s.system.ssh.queue.is_empty() {
+        let q = s.system.ssh.queue[0]
+        if before is .Some(b) { if b < q.n { return false } }
+        let reason = q.what.reason(s.words, q.key.name, s.t(q.program))
+        if !q.key.two() {
+            ssh_check(mut s, q.n, .Device { n: q.n, reason, blob: q.key.blob.clone(), data: q.data.clone() })
+            return true
+        }
+        // One ask at a time for each key, and none that another device would not read.
+        let out = q.data.len() > app.ssh.MOST_DATA
+        for w in s.system.ssh.waiting { if w.key_id == q.key.key_id { out = true } }
+        if out { let n = q.n; refuse_ssh(s, n); s.system.ssh.queue.retain { x => x.n != n }; continue }
+        let me = my_number(s)
+        ssh_check(mut s, q.n, .Begin { n: q.n, reason, key_id: q.key.key_id.clone(), me })
+        return true
+    }
+    false
+}
+
+fn ssh_check(mut s: app.App, n: u64, move job: SshJob) { s.system.looking = n; let _ = s.start(.App, .System { job: .Ssh { job: move job } }) }
+
+fn land_ssh(mut s: app.App, a: SshAnswer) needs { app.device.Disk, app.link.Link, app.host.Host, key_shares.Vc } {
+    match a {
+        .Signed { n, signature } => {
+            if s.system.looking == n { s.system.looking = 0 }
+            s.system.ssh.queue.retain { q => q.n != n }
+            if signature.is_empty() { refuse_ssh(s, n) } else { give(s, n, sshroot.ssh.agent_signature(signature)) }
+        }
+        .Begun { n, session, commitment, me } => {
+            if s.system.looking == n { s.system.looking = 0 }
+            let at = s.system.ssh.queue.len()
+            for i in 0..s.system.ssh.queue.len() { if s.system.ssh.queue[i].n == n { at = i } }
+            let q = try { s.system.ssh.queue.remove(at)? } catch { _ => { app.call.end(session); return } }
+            let id = app.ssh.uuid()
+            if session == 0 || id.is_empty() { app.call.end(session); refuse_ssh(s, n); return }
+            let o = app.link.message("ssh_ask")
+            o.text("id", id)
+            o.text("key_id", app.ssh.hex(q.key.key_id))
+            o.bytes("data", q.data)
+            o.bytes("commitment", commitment)
+            o.num("from", me.to_u64())
+            o.text("name", app.link.Link.name())
+            o.text("program", app.link.clean(q.program))
+            let m = whole(move o)
+            send(mut s, m)
+            s.system.ssh.waiting.push(Waiting { n, id, key_id: q.key.key_id.clone(), at: s.now, session, data: q.data.clone(), message: m })
+        }
+        .Cosigned { n, part, me, share } => {
+            if s.system.looking == n { s.system.looking = 0 }
+            let at = s.system.ssh.answering.len()
+            for i in 0..s.system.ssh.answering.len() { if s.system.ssh.answering[i].n == n { at = i } }
+            let a = try { s.system.ssh.answering.remove(at)? } catch { _ => { app.call.end(share); return } }
+            if part.is_empty() { decline(mut s, a.ask.id); return }
+            answered(mut s, a.ask.id, me, part)
+            if share == 0 { return }
+            end_allowed(mut s) { x => x.from == a.ask.from && x.key_id == a.ask.key.key_id }
+            let until = s.now + ALLOW_FOR
+            s.system.ssh.allowed.push(Allowed { key_id: a.ask.key.key_id.clone(), from: a.ask.from, key_name: a.ask.key.name.clone(), device: a.ask.device.clone(), until, till: app.host.Host.now(.Time { at: until.to_i64() }).text(), share })
+        }
+    }
+}
+
+// ----------------------------------------------------- between two devices
+
+fn whole(move o: app.link.Out) -> Vec<u8> { let m = move o; m.b.push_byte('}'); m.b.view_of().to_vec() }
+
+/// STAND-IN's end: nobody fetches these until the ways to this vault's devices are there (`take_ssh`), so that few are kept.
+fn send(mut s: app.App, m: [u8]) { if s.system.ssh.out.len() >= 64 { s.system.ssh.out = [] }; s.system.ssh.out.push(m.to_vec()) }
+
+/// For the ways to the other devices of this vault, locked or open; never to a member's: what is to be sent to every one of
+/// them now. Whole JSON messages.
+pub fn take_ssh(mut s: app.App) -> Vec<Vec<u8>> { std.mem.replace(mut s.system.ssh.out, []) }
+
+/// The asks that still wait, for a way that has just opened (`openAsks`).
+pub fn open_ssh_asks(s: app.App) -> Vec<Vec<u8>> {
+    let out: Vec<Vec<u8>> = []
+    for w in s.system.ssh.waiting { if s.now < w.at + ASK_FOR { out.push(w.message.clone()) } }
+    out
+}
+
+fn answered(mut s: app.App, id: str, me: u8, part: [u8]) {
+    let o = app.link.message("ssh_signed")
+    o.text("id", id)
+    o.num("device", me.to_u64())
+    o.bytes("answer", part)
+    send(mut s, whole(move o))
+}
+fn decline(mut s: app.App, id: str) needs { app.device.Disk } {
+    let o = app.link.message("ssh_declined")
+    o.text("id", id)
+    o.num("device", my_number(s).to_u64())
+    send(mut s, whole(move o))
+}
+
+/// Ends the wait of the ask `id`, once: with the other device's part, or with none.
+fn settle_ssh(mut s: app.App, id: str, part: Option<(u8, Vec<u8>)>) {
+    let at = s.system.ssh.waiting.len()
+    for i in 0..s.system.ssh.waiting.len() { if s.system.ssh.waiting[i].id == id { at = i } }
+    let w = try { s.system.ssh.waiting.remove(at)? } catch { _ => return }
+    // Every device that shows it puts it away.
+    let o = app.link.message("ssh_done")
+    o.text("id", id)
+    send(mut s, whole(move o))
+    // The core checks the signature before it gives it: a wrong part ends the ask and nothing more.
+    let signature = if part is .Some((device, answer)) { app.ssh.finish_signing(w.session, w.data, device, answer) ?? [] } else { [] }
+    app.call.end(w.session)
+    if signature.is_empty() { refuse_ssh(s, w.n) } else { give(s, w.n, sshroot.ssh.agent_signature(signature)) }
+}
+
+/// A message that came over a way between two devices of this vault, opened already. False: not one of these.
+pub fn heard_ssh(mut s: app.App, m: app.link.In) -> bool needs { app.device.Disk, key_shares.Vc } {
+    let t = m.t()
+    if t == "ssh_ask" { let _ = came(mut s, m); return true }
+    if t != "ssh_signed" && t != "ssh_declined" && t != "ssh_done" { return false }
+    let .Some(id) = m.maybe("id") else { return true }
+    if t == "ssh_signed" {
+        let device = m.num("device") ?? 0
+        let part = m.bytes("answer") ?? []
+        if device >= 1 && device <= 255 && m.has("answer") && part.len() <= 1024 { settle_ssh(mut s, id, .Some((device.to_u8(), part))) }
+    } else if t == "ssh_declined" { settle_ssh(mut s, id, .None) }
+    else {
+        let mine = if s.system.ssh.shown is .Some(a) { a.id == id } else { false }
+        if mine { s.system.ssh.shown = .None }
+    }
+    true
+}
+
+/// `SshAsks.received`: anything malformed, for a key this device does not sign with, or that is no SSH request is dropped
+/// with no answer.
+fn came(mut s: app.App, m: app.link.In) -> Option<()> needs { app.device.Disk, key_shares.Vc } {
+    let id = m.maybe("id")?
+    if id.is_empty() || id.char_count() > 64 { return .None }
+    let key_id = app.ssh.unhex(m.maybe("key_id")?)?
+    let data = try { m.bytes("data")? } catch { _ => return .None }
+    let commitment = try { m.bytes("commitment")? } catch { _ => return .None }
+    let from = m.num("from") ?? 0
+    if key_id.len() != 16 || data.len() > app.ssh.MOST_DATA || commitment.len() > 256 || from < 1 || from > 255 { return .None }
+    let key: Option<app.ssh.Listed> = .None
+    for k in app.ssh.load() { if key.is_none() && k.two() && k.key_id == key_id { key = .Some(k.clone()) } }
+    let k = key?
+    let what = app.ssh.describe(data, k.blob)?
+    let now = s.now
+    s.system.ssh.seen.retain { x => now < x.1 + ASK_FOR }
+    for x in s.system.ssh.seen { if x.0 == id { return .None } }
+    s.system.ssh.seen.push((id.clone(), now))
+    let name = app.link.clean(m.maybe("name") ?? "")
+    let program = app.link.clean(m.maybe("program") ?? "")
+    let ask = Incoming { id, key: k, what, from: from.to_u8(), device: if name.is_empty() { OTHER.clone() } else { name }, program: if program.is_empty() { ui_shell.asker.SOME_PROGRAM.clone() } else { program }, at: now, data, commitment }
+    drop_old(mut s)
+    // Under an allowance: answered with no press and no check.
+    for a in s.system.ssh.allowed {
+        if a.from != ask.from || a.key_id != ask.key.key_id { continue }
+        let part = app.ssh.cosign(a.share, ask.key.key_id, ask.data, ask.from, ask.commitment) ?? []
+        let me = app.ssh.device_of(a.share)
+        if part.is_empty() { decline(mut s, ask.id) } else { answered(mut s, ask.id, me, part) }
+        return .Some(())
+    }
+    // One at a time on the screen; another that comes meanwhile runs out at its device.
+    if s.system.ssh.shown.is_none() { s.system.ssh.shown = .Some(ask) }
+    .Some(())
+}
+
+/// `DeviceNames.fallback`: kept and sent in English.
+const OTHER: str = "Other device"
+fn device_name(s: app.App, name: str) -> str { if name == OTHER { s.t(OTHER) } else { name.clone() } }
+
+/// Sign once, Allow for 15 minutes, Decline; closing the sheet is Decline.
+@derive(Copy, Eq) pub enum How { Once, Allow, Decline }
+
+fn answer_ssh(mut s: app.App, how: How) needs { app.device.Disk } {
+    let .Some(ask) = std.mem.replace(mut s.system.ssh.shown, .None) else { return }
+    if how == .Decline || s.now >= ask.at + ASK_FOR { decline(mut s, ask.id); return }
+    s.system.ssh.last += 1
+    let n = OWN + s.system.ssh.last
+    s.system.ssh.answering.push(Answering { n, ask, keep: how == .Allow })
+    start_look(mut s)
+}
+
+// --------------------------------------------------------------- allowances
+
+/// Ends those that `which` says, with the shares they hold.
+@inline
+fn end_allowed(mut s: app.App, which: |Allowed| -> bool) {
+    let ended: Vec<u64> = []
+    s.system.ssh.allowed.retain { a => let goes = which(a); if goes { ended.push(a.share) }; !goes }
+    for h in ended { app.call.end(h) }
+}
+fn drop_old(mut s: app.App) { let now = s.now; end_allowed(mut s) { a => a.until <= now } }
+/// Lock: "Allow for 15 minutes" ends with the session it was given in.
+fn end_all_allowed(mut s: app.App) { end_allowed(mut s) { _a => true } }
+
+// --------------------------------------------------------------- every turn
+
+fn ssh_waits(s: app.App) -> bool { !s.system.ssh.waiting.is_empty() || !s.system.ssh.allowed.is_empty() || !s.system.ssh.drop.is_empty() || (s.system.ssh.made.is_some() && !(s.sheet is .Item { .. })) }
+
+fn ssh_turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } {
+    if !s.system.ssh.known {
+        s.system.ssh.known = true
+        s.system.ssh.on = app.host.Host.now(.Flag { key: SETTING.clone() }).yes()
+        ssh_door(s)
+    }
+    keep_ssh(mut s)
+    drop_old(mut s)
+    let late: Vec<str> = []
+    for w in s.system.ssh.waiting { if s.now >= w.at + ASK_FOR { late.push(w.id.clone()) } }
+    for id in late { settle_ssh(mut s, id, .None) }
+    // The form was closed, and its key is in no item: it is not kept.
+    if s.system.ssh.made.is_some() && !(s.sheet is .Item { .. }) {
+        if std.mem.replace(mut s.system.ssh.made, .None) is .Some(m) { if m.here { s.system.ssh.drop.push(m.blob) } }
+    }
+    for blob in std.mem.replace(mut s.system.ssh.drop, []) { let _ = app.device.Keys.ssh_drop(blob) }
+}
+
+/// The agent's list and this device's share, whenever the main vault changed; and gone with it.
+fn keep_ssh(mut s: app.App) needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    if !s.open.there() {
+        if s.has_main { s.system.ssh.none = false } else if !s.system.ssh.none { s.system.ssh.none = true; app.ssh.clear() }
+        return
+    }
+    if s.system.ssh.of == s.open.version { return }
+    s.system.ssh.of = s.open.version
+    let several = !s.open.stored.one_device() && !s.open.stored.decoy
+    let root = app.ssh.has_root(s.open.stored.share)
+    s.system.ssh.can_two = several && root
+    s.system.ssh.needs_change = several && !root
+    if s.open.stored.decoy || !s.has_main { return }
+    // Not written: tried again with the next change. The list that is there stays.
+    if !app.ssh.keep(s.open) { s.system.ssh.of = 0 }
+}
+
+fn ssh_door(s: app.App) { if s.system.front != 0 { std.hot.with_box<std.sync.Shared<std.sync.Mutex<app.doors.Table>>, ()>(s.system.front) { d => app.doors.ssh(d, if s.system.ssh.on { s.system.ssh.path } else { "" }) } } }
+
+/// Where the socket goes when the agent is on; with `open_front`, once.
+pub fn ssh_at(mut s: app.App, path: str) { s.system.ssh.path = path.clone(); ssh_door(s) }
+
+/// Settings, SSH agent. With it on the app opens at login (`SshAgentSetting.openAtLogin`).
+fn turn_agent(mut s: app.App, on: bool) needs { app.host.Host } {
+    // Refused: the switch stays where it was.
+    if !app.host.Host.now(.SetFlag { key: SETTING.clone(), on }).yes() { return }
+    s.system.ssh.on = on
+    s.system.ssh.copied = false
+    let _ = app.host.Host.now(.OpenAtLogin { on })
+    ssh_door(s)
+}
+
+/// The app ends.
+pub fn end_ssh(mut s: app.App) {
+    end_all_allowed(mut s)
+    for w in s.system.ssh.waiting { app.call.end(w.session) }
+    s.system.ssh = Ssh {}
+}
+
+// ------------------------------------------------------------- the item form
+
+/// Where the form that is open has the field `key`.
+fn field_at(kind: str, key: str) -> Option<u64> {
+    let kinds = item.KINDS
+    let k = item.kind(kinds, kind)?
+    for f in 0..k.fields.len() { if k.fields[f].key == key { return .Some(app.ITEM + f) } }
+    .None
+}
+
+/// Who signs with the key of the form that is open, as its `signer` field has it; "": a pasted key, or none.
+fn form_signer(s: app.App) -> str {
+    let .Item { id, kind } = s.sheet else { return "" }
+    if kind != item.SSH { return "" }
+    if s.system.ssh.made is .Some(m) { return m.signer.clone() }
+    let i = s.entry(id) ?? { return "" }
+    let it = s.open.contents.entries[i].item ?? { return "" }
+    it.fields.get_cloned(sshroot.ssh.SIGNER) ?? ""
+}
+pub fn ssh_signs(s: app.App) -> bool { !form_signer(s).is_empty() }
+
+/// The first two words of a public key's line, and what comes after them: its name.
+fn parts(line: str) -> (str, str) {
+    let (words, at): (u64, u64) = (0, 0)
+    while at < line.len() && words < 2 {
+        while at < line.len() && line.byte(at) == ' ' { at += 1 }
+        while at < line.len() && line.byte(at) != ' ' { at += 1 }
+        words += 1
+    }
+    (line[0..at].trim().clone(), line[at..].trim().clone())
+}
+
+/// The line of the form: the key, and the name as it is typed.
+fn form_line(s: app.App) -> str {
+    let at = field_at(item.SSH, "public_key") ?? { return "" }
+    let (key, _) = parts(s.typed[at].text())
+    let name = s.fields[app.SITE].value.replace("\n", " ")
+    if name.is_empty() { key } else { "$key $name" }
+}
+
+/// The form of an item opened: the name of a key that Vulti signs with is typed, not its line.
+pub fn ssh_begins(mut s: app.App) {
+    if !ssh_signs(s) { return }
+    if field_at(item.SSH, "public_key") is .Some(at) { let (_, name) = parts(s.typed[at].text()); s.fields[app.SITE].set(name) }
+}
+
+/// What Save puts in the item beside the form's fields. The key is the item's from here on.
+pub fn ssh_saves(mut s: app.App, mut it: vault.entry.Item) {
+    if it.kind != item.SSH || !ssh_signs(s) { return }
+    it.fields.insert("public_key", form_line(s))
+    let .Some(m) = std.mem.replace(mut s.system.ssh.made, .None) else { return }
+    it.fields.insert(sshroot.ssh.SIGNER.clone(), m.signer.clone())
+    if !m.key_id.is_empty() { it.fields.insert(sshroot.ssh.KEY_ID.clone(), m.key_id.clone()) }
+}
+
+/// "New key on this Mac" and "New key for two devices" (`newSshDeviceKey`, `newSshCoSignedKey`).
+fn new_key(mut s: app.App, two: bool) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let .Item { id, kind } = s.sheet else { return }
+    if kind != item.SSH || !id.is_empty() || !s.open.there() || s.system.ssh.made.is_some() { return }
+    let m = if two {
+        if !s.system.ssh.can_two { return }
+        let (key_id, blob) = app.ssh.new_key_of_two(s.open.stored.share)?
+        Made { signer: sshroot.ssh.SIGNER_TWO.clone(), key_id: app.ssh.hex(key_id), blob, here: false }
+    } else {
+        if s.open.stored.device == 0 { return }
+        let blob = app.device.Keys.ssh_make()
+        if blob.is_empty() { fail app.call.Fault { tag: 7, why: "device key" } }
+        Made { signer: app.ssh.device_signer(s.open.stored.device), key_id: "", blob, here: true }
+    }
+    // Never the vault's name: a public key's comment is public.
+    let name = if two { "vulti" } else { app.link.Link.name() }
+    let line = app.ssh.line_of(m.blob, name)
+    let at = field_at(item.SSH, "public_key")
+    if line.is_none() || at.is_none() { if m.here { s.system.ssh.drop.push(m.blob) }; fail app.call.Fault { tag: 7, why: "device key" } }
+    for i in app.ITEM..app.TYPED { s.typed[i].wipe() }
+    s.typed[at ?? 0].set(line ?? "")
+    s.fields[app.SITE].set(parts(line ?? "").1)
+    s.system.ssh.made = .Some(m)
+}
+
+/// The key of an item that is in this device's hardware: it goes with the item. Asked before the item is deleted.
+pub fn ssh_here(s: app.App, id: str) -> Option<Vec<u8>> {
+    let i = s.entry(id)?
+    let it = s.open.contents.entries[i].item?
+    if it.kind != item.SSH || !signs_here(s, it) { return .None }
+    app.ssh.blob_of(it.fields.get_cloned("public_key")?)
+}
+/// After it is.
+pub fn ssh_gone(mut s: app.App, blob: Option<Vec<u8>>) { if blob is .Some(b) { s.system.ssh.drop.push(b.clone()) } }
+
+fn signs_here(s: app.App, it: vault.entry.Item) -> bool { s.open.stored.device != 0 && (it.fields.get_cloned(sshroot.ssh.SIGNER) ?? "") == app.ssh.device_signer(s.open.stored.device) }
+
+/// `SshKeyText.signer`; "" for a pasted key.
+pub fn ssh_says(s: app.App, it: vault.entry.Item) -> str { if it.kind != item.SSH { return "" }; signer_text(s, it.fields.get_cloned(sshroot.ssh.SIGNER) ?? "") }
+fn signer_text(s: app.App, signer: str) -> str {
+    if signer.is_empty() { return "" }
+    if signer == sshroot.ssh.SIGNER_TWO { return s.t("Signs with two of your devices together. No device holds the whole key.") }
+    if signer == app.ssh.device_signer(s.open.stored.device) { return s.t("The key is in this Mac and never leaves it. Touch ID each time ssh or git uses it.") }
+    s.t("The key is in another of your devices and never leaves it. Only that device signs with it.")
+}
+
+/// The form of an SSH key: true when it is one that Vulti signs with, which has a name and nothing to paste. For a new one,
+/// the two ways to make it stand over the fields to paste one in.
+pub fn draw_ssh_form(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) -> bool {
+    let .Item { id, kind } = s.sheet else { return false }
+    if kind != item.SSH { return false }
+    let signer = form_signer(s)
+    if !signer.is_empty() {
+        app.titled(mut v, "signed", "", signer_text(s, signer), c) { mut v =>
+            app.plain(s, mut v, app.SITE, s.t("Name"), c)
+            v.col("public", ui.Box { gap: 4.0, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
+                app.look.say(mut v, "t", s.t("Public key"), app.look.SMALL, ui.FACE_REGULAR, c.soft)
+                v.text_box("line", form_line(s), .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.SMALL, ui.FACE_MONO), color: .Some(c.text) }))
+            }
+        }
+        return true
+    }
+    if !id.is_empty() { return false }
+    app.titled(mut v, "here", "", s.t("Made in this Mac and never leaves it: Touch ID each time ssh or git uses it. Or paste a key below to keep it in the vault."), c) { mut v =>
+        app.do_row(s, mut v, "make", "touchid", s.t("New key on this Mac"), app.look.BODY, c, .System { msg: .SshNew { two: false } })
+    }
+    if s.system.ssh.can_two {
+        app.titled(mut v, "two", "", s.t("No device holds this key: two of your devices sign with it together, and each asks you first."), c) { mut v =>
+            app.do_row(s, mut v, "make", "key.horizontal", s.t("New key for two devices"), app.look.BODY, c, .System { msg: .SshNew { two: true } })
+        }
+    } else if s.system.ssh.needs_change { app.look.wrap(mut v, "change", s.t("To make a key that two devices sign with together, make a new emergency key first (Settings, Backup and export)."), app.look.SMALL, c.soft) }
+    false
+}
+
+// ------------------------------------------------------------------ screens
+
+/// The lines for ~/.ssh/config. Vulti does not edit that file.
+fn config_lines(s: app.App) -> str { "Host *\n  IdentityAgent \"${s.system.ssh.path}\"" }
+
+/// Settings, SSH agent (VaultViews.swift 2115 to 2143).
+pub fn draw_ssh_settings(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    app.look.section(mut v, "ssh", s.t("SSH agent"), c) { mut v =>
+        app.toggle(s, mut v, "on", s.t("SSH agent"), s.system.ssh.on, .System { msg: .SshAgent { on: !s.system.ssh.on } })
+        app.look.wrap(mut v, "what", s.t("ssh and git sign with your SSH keys through Vulti. Vulti stays in the menu bar and opens at login."), app.look.SMALL, c.soft)
+        if !s.system.ssh.on { return }
+        v.col("config", ui.Box { gap: 6.0, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
+            app.look.say(mut v, "t", s.t("Add to ~/.ssh/config"), app.look.SMALL, ui.FACE_REGULAR, c.soft)
+            v.text_box("lines", config_lines(s), .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.SMALL, ui.FACE_MONO), color: .Some(c.text) }))
+            app.look.icon(mut v, "copy", s.t(if s.system.ssh.copied { "Copied" } else { "Copy" }), if s.system.ssh.copied { "checkmark" } else { "doc.on.doc" }, c.primary, .System { msg: .SshLines })
+        }
+    }
+}
+
+/// Another device asks this one to sign (`SshAskSheet`, RootView.swift 1740 to 1783): over any screen, locked or not. 400
+/// wide, 32 at the sides, 36 over and 28 under it. Return is no yes, as in the Swift.
+pub fn draw_ssh_ask(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    let a = s.system.ssh.shown ?? { return }
+    let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
+    v.col("sshask", ui.Box { style: dim, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+        let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets { left: 32.0, top: 36.0, right: 32.0, bottom: 28.0 } })
+        v.col("panel", ui.Box { style: st, w: .Fixed { pt: std.num.min(400.0, s.w - 24.0) }, gap: 28.0 }) { mut v =>
+            v.describe_dialog()
+            v.key(.Escape, ui.Mods {}, .System { msg: .SshAnswer { how: .Decline } })
+            v.col("what", ui.Box { gap: 6.0, align: .Center }) { mut v =>
+                app.look.middle(mut v, "line", short(a.what.line(s.words), 300), app.look.TITLE, ui.FACE_SEMIBOLD, c.primary)
+                v.describe_heading()
+                app.look.middle(mut v, "key", s.words.with("SSH key “{0}”", [short(a.key.name, 200)]), app.look.BODY, ui.FACE_SEMIBOLD, c.soft)
+                app.look.middle(mut v, "who", s.words.with("Asked by {0} on {1}", [s.t(a.program), device_name(s, a.device)]), app.look.CALLOUT, ui.FACE_REGULAR, c.soft)
+                if a.what is .Login { host, .. } { if !host.is_empty() { app.look.middle(mut v, "host", s.words.with("Server key {0}", [sshroot.ssh.fingerprint(host)]), app.look.SMALL, ui.FACE_MONO, c.soft) } }
+            }
+            v.col("buttons", ui.Box { gap: 14.0 }) { mut v =>
+                app.look.button(mut v, "once", s.t("Sign once"), .Primary, true, c, .System { msg: .SshAnswer { how: .Once } })
+                app.look.button(mut v, "allow", s.t("Allow for 15 minutes"), .Secondary, true, c, .System { msg: .SshAnswer { how: .Allow } })
+                app.look.button(mut v, "no", s.t("Decline"), .Secondary, true, c, .System { msg: .SshAnswer { how: .Decline } })
+            }
+        }
+    }
+}
+
+/// Whether every screen has that foot now.
+pub fn has_foot(s: app.App) -> bool { !s.system.ssh.allowed.is_empty() }
+
+/// While "Allow for 15 minutes" is in force: at the foot of every screen (`SshAllowanceBanner`, RootView.swift 54 to 63).
+pub fn draw_allowed(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    if s.system.ssh.allowed.is_empty() { return }
+    let st = v.style(ui.Style { bg: .Some(c.high) })
+    v.col("sshallowed", ui.Box { style: st, w: .Fill, gap: 8.0, pad: ui.Insets.xy(16.0, 10.0) }) { mut v =>
+        for i in 0..s.system.ssh.allowed.len() {
+            let a = s.system.ssh.allowed[i]
+            v.row_ix(i, ui.Box { gap: 10.0, align: .Center }) { mut v =>
+                app.look.symbol(mut v, "s", "key.horizontal", app.look.BODY, c.review)
+                app.look.wrap(mut v, "t", s.words.with("{0} may sign with “{1}” until {2}.", [device_name(s, a.device), short(a.key_name, 120), a.till.clone()]), app.look.BODY, c.review)
+                app.look.button(mut v, "end", s.t("End"), .Link, true, c, .System { msg: .SshEnd { from: a.from, key_id: app.ssh.hex(a.key_id) } })
+            }
+        }
+    }
+}
+
+/// While the agent is on: Vulti in the menu bar, window open or not (VultiMacApp.swift 64 to 82). `open` brings the window
+/// back, `quit` ends the app; both are the window's own.
+pub fn draw_status<Win>(s: app.App, mut sh: ui.app.Shell<Win, app.Msg>, move open: app.Msg, move quit: app.Msg) {
+    if !s.system.ssh.on { return }
+    sh.status_item("key.horizontal", "Vulti")
+    sh.item_with(s.t("SSH agent is on"), ui.MenuItem { enabled: false }, .Tick)
+    sh.item(s.t("Open Vulti"), move open)
+    sh.separator()
+    sh.item(s.t("Quit Vulti"), move quit)
+}
+/// Whether the app goes on when its window closes (VultiMacApp.swift 129); the vault locks all the same.
+pub fn stays(s: app.App) -> bool { s.system.ssh.on }

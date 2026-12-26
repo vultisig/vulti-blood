@@ -1,0 +1,198 @@
+// The SSH keys Vulti signs with: `SshKeyList`, `SshAsk` and the core's half of `QuickTier.sshShare`
+// (apple/Shared/Core/SshAgent.swift, SshAsks.swift, QuickTier.swift 183 to 212; docs/SPEC.md 6.31).
+//
+// Two files beside the quick store, both as the Swift writes them: `ssh-keys.json`, public keys alone, which the agent lists
+// with nobody asked and the vault locked; and `ssh-root.bin`, this device's share of the signing root sealed to its quick
+// key. Nothing is signed but what the core says is an SSH sign-in with that very key or an SSH signature.
+namespace app.ssh
+
+const LIST: str = "ssh-keys.json"
+const ROOT: str = "ssh-root.bin"
+/// STAND-IN for the roster's own word (`mainRoster()?.device`): this device's number, for a "no" said while locked.
+const ME: str = "ssh-device"
+
+/// The most bytes another device may ask to have signed.
+pub const MOST_DATA: u64 = 16384
+
+/// A key the agent offers (`SshListedKey`). `key_id`: a key of two devices; empty for one in a device's hardware.
+pub struct Listed { pub blob: Vec<u8>, pub name: str, pub signer: str, pub key_id: Vec<u8> }
+
+pub fn Listed.two(k: Listed) -> bool { k.signer == sshroot.ssh.SIGNER_TWO }
+pub fn device_signer(id: u8) -> str { "device:$id" }
+
+/// The blob on a public key's line, or none.
+pub fn blob_of(line: str) -> Option<Vec<u8>> { try { .Some(sshroot.ssh.authorized_key_blob(line)?.view_of().to_vec()) } catch { _ => .None } }
+/// The line for a blob.
+pub fn line_of(blob: [u8], comment: str) -> Option<str> { try { .Some(sshroot.ssh.authorized_key(blob, comment)?) } catch { _ => .None } }
+
+pub fn hex(b: [u8]) -> str {
+    let digits = "0123456789abcdef"
+    let o = std.bytes.Bytes.with_capacity(2 * b.len())
+    for x in b { o.push_byte(digits.byte((x / 16).to_u64())); o.push_byte(digits.byte((x % 16).to_u64())) }
+    (std.text.from_utf8_slice(o.view_of()) ?? "").clone()
+}
+pub fn unhex(t: str) -> Option<Vec<u8>> {
+    if t.len() % 2 != 0 { return .None }
+    let out: Vec<u8> = Vec.with_capacity(t.len() / 2)
+    for i in 0..t.len() / 2 { out.push(nibble(t.byte(2 * i))? * 16 + nibble(t.byte(2 * i + 1))?) }
+    .Some(out)
+}
+fn nibble(c: u8) -> Option<u8> { if c >= '0' && c <= '9' { .Some(c - '0') } else if c >= 'a' && c <= 'f' { .Some(c - 'a' + 10) } else if c >= 'A' && c <= 'F' { .Some(c - 'A' + 10) } else { .None } }
+
+/// `SshKeyList.keys`: the keys among the entries that Vulti signs with on the device `me`. A pasted key has no signer and
+/// is left out, and so is another device's.
+pub fn keys_in(entries: [vault.entry.Entry], me: u8) -> Vec<Listed> {
+    let out: Vec<Listed> = []
+    for e in entries {
+        if e.deleted { continue }
+        let it = e.item ?? continue
+        if it.kind != item.SSH { continue }
+        let signer = it.fields.get_cloned(sshroot.ssh.SIGNER) ?? continue
+        let two = signer == sshroot.ssh.SIGNER_TWO
+        if !two && signer != device_signer(me) { continue }
+        let blob = blob_of(it.fields.get_cloned("public_key") ?? "") ?? continue
+        let key_id = unhex(it.fields.get_cloned(sshroot.ssh.KEY_ID) ?? "") ?? []
+        if two && key_id.len() != 16 { continue }
+        let b = std.bytes.Bytes.with_capacity(mac.wire.room_of_item(it))
+        mac.wire.put_item(mut b, it)
+        let name = try { std.text.from_utf8_slice(app.call.plain(1024, |mut out| mac.items.vb_mac_item_title(b, mut out))?)?.clone() } catch { _ => "" }
+        b.zeroize()
+        out.push(Listed { blob, name: if name.is_empty() { "SSH key" } else { name }, signer, key_id })
+    }
+    out
+}
+
+/// As Swift's `JSONEncoder` has it: bytes in base64, and no `keyId` where there is none.
+pub fn encode(all: [Listed]) -> Vec<u8> {
+    let b = std.bytes.Bytes.new()
+    b.push_byte('[')
+    for i in 0..all.len() {
+        if i > 0 { b.push_byte(',') }
+        b.push_str("{\"blob\":\"${std.enc.base64_str(all[i].blob, .Standard)}\",\"name\":")
+        std.json.push_str(mut b, all[i].name)
+        b.push_str(",\"signer\":")
+        std.json.push_str(mut b, all[i].signer)
+        if !all[i].key_id.is_empty() { b.push_str(",\"keyId\":\"${std.enc.base64_str(all[i].key_id, .Standard)}\"") }
+        b.push_byte('}')
+    }
+    b.push_byte(']')
+    b.view_of().to_vec()
+}
+
+/// None of them if one does not read, as `JSONDecoder`.
+pub fn decode(b: [u8]) -> Vec<Listed> { all_of(b) ?? [] }
+
+fn all_of(b: [u8]) -> Option<Vec<Listed>> {
+    let d = key_shares.sjson.Doc.parse_text(b, key_shares.sjson.Limits {})?
+    let r = d.root()
+    if !r.is_array() { return .None }
+    let out: Vec<Listed> = []
+    let it = r.elems()
+    while it.next(r) is .Some(x) {
+        if !x.is_object() { return .None }
+        let blob = un64(x.get("blob")?.own()?)?
+        let key_id: Vec<u8> = match x.get("keyId") { .Some(k) => if std.bytes.eq(k.raw(), std.bytes.of_str("null")) { [] } else { un64(k.own()?)? }, .None => [] }
+        out.push(Listed { blob, name: x.get("name")?.own()?, signer: x.get("signer")?.own()?, key_id })
+    }
+    .Some(out)
+}
+fn un64(t: str) -> Option<Vec<u8>> { try { .Some(std.enc.base64_decode_vec(t, .Standard)?) } catch { std.Malformed { .. } => .None } }
+
+pub fn load() -> Vec<Listed> needs { app.device.Disk } { decode(app.device.Disk.read(LIST) ?? []) }
+/// This device has no main vault any more.
+pub fn clear() needs { app.device.Disk } { app.device.Disk.remove(LIST); app.device.Disk.remove(ROOT); app.device.Disk.remove(ME) }
+pub fn me() -> u8 needs { app.device.Disk } { let n = std.num.parse_u64(std.text.from_utf8_slice(app.device.Disk.read(ME) ?? []) ?? "") ?? 0; if n > 255 { 0 } else { n.to_u8() } }
+
+/// The list, and the share (`QuickTier.keepSshShare`), after the main vault was opened or changed. A vault with no signing
+/// root leaves no share behind. False: not written.
+pub fn keep(o: app.session.Open) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    let me = o.stored.device
+    let ok = app.device.Disk.write(LIST, encode(keys_in(o.contents.entries, me))) && app.device.Disk.write(ME, std.bytes.of_str("$me"))
+    let share = o.stored.share
+    let sealed = if has_root(share) { try { app.call.bytes(4096, |mut out| mac.ssh.vb_mac_key_share_ssh_sealed_share(share, app.device.Keys.public(), mut out))? } catch { _ => [] } } else { Vec<u8>.new() }
+    if sealed.is_empty() { app.device.Disk.remove(ROOT); return ok }
+    app.device.Disk.write(ROOT, sealed) && ok
+}
+
+/// "New key for two devices" (`sshNewKey`): its id and its blob. Nothing of it is on any device but the item.
+pub fn new_key_of_two(share: u64) -> (Vec<u8>, Vec<u8>) needs { key_shares.Vc } fails { app.call.Fault } {
+    let b = app.call.checked(256, |mut out| mac.ssh.vb_mac_key_share_ssh_new_key(share, mut out))?
+    let i = mac.wire.In.new(b.view_of()[1..])
+    let r: Option<(Vec<u8>, Vec<u8>)> = match (i.bytes(), i.bytes()) { (.Some(id), .Some(blob)) => .Some((id, blob)), _ => .None }
+    r ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "ssh key" } }
+}
+
+/// The asker's half: the nonces, in the core under a number, and what the other device is told of them.
+pub fn begin_signing(share: u64, key_id: [u8]) -> (u64, Vec<u8>) needs { key_shares.Vc } fails { app.call.Fault } {
+    let h = app.call.made(|mut out| mac.ssh.vb_mac_ssh_share_sign(share, key_id, mut out))?
+    let c = try { app.call.plain(128, |mut out| mac.ssh.vb_mac_ssh_sign_session_commitment(h, mut out))? } catch { e => { app.call.end(h); fail e } }
+    (h, c)
+}
+/// The SSH signature, checked by the core. It takes the nonces: once. `h` stays the caller's to end.
+pub fn finish_signing(h: u64, data: [u8], cosigner: u8, answer: [u8]) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(256, |mut out| mac.ssh.vb_mac_ssh_sign_session_finish(h, data, cosigner.to_u64(), answer, mut out))? }
+/// The other device's whole part.
+pub fn cosign(share: u64, key_id: [u8], data: [u8], asker: u8, commitment: [u8]) -> Vec<u8> needs { key_shares.Vc } fails { app.call.Fault } { app.call.bytes(1024, |mut out| mac.ssh.vb_mac_ssh_share_cosign(share, key_id, data, asker.to_u64(), commitment, mut out))? }
+/// The SSH signature of a device's own key, from its DER.
+pub fn device_signature(der: [u8]) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(256, |mut out| mac.ssh.vb_mac_ssh_device_signature(der, mut out))? }
+
+pub fn has_root(share: u64) -> bool { share != 0 && (try { app.call.flag(|mut out| mac.key.vb_mac_key_share_has_signing_root(share, mut out))? } catch { _ => 0 }) == 1 }
+
+/// The kept share, opened: one use of the key, after the user check. End it with `app.call.end`.
+pub fn open_share() -> u64 needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    let .Some(sealed) = app.device.Disk.read(ROOT) else { fail app.call.Fault { tag: app.call.OTHER, why: "no signing share on this device" } }
+    let own = app.device.Keys.public()
+    let peer = app.call.bytes(128, |mut out| mac.ssh.vb_mac_ssh_open_share_begin(own, sealed, mut out))?
+    let x: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut x)
+    if !app.device.Keys.ecdh(peer, mut x) { fail app.call.Fault { tag: 7, why: "device key" } }
+    app.call.made(|mut out| mac.ssh.vb_mac_ssh_open_share_finish(own, sealed, x, mut out))?
+}
+pub fn device_of(share: u64) -> u8 { try { app.call.flag(|mut out| mac.ssh.vb_mac_ssh_share_device_id(share, mut out))? } catch { _ => 0 } }
+
+/// What is to be signed (`SshRequest`), as the core read it out of the bytes.
+pub enum What { Login { user: str, host: Vec<u8> }, Signature { name: str } }
+
+/// None: no request an SSH key may sign, or not with this key.
+pub fn describe(data: [u8], key: [u8]) -> Option<What> {
+    try {
+        let s = sshroot.ssh.Signable.parse(data, key)?
+        match s.what() {
+            .Login { user, host_key } => .Some(.Login { user: user.clone(), host: if host_key is .Some(k) { k.view_of().to_vec() } else { [] } })
+            .Signature { name } => .Some(.Signature { name: name.clone() })
+        }
+    } catch { _ => .None }
+}
+
+/// `SshAsk.whatLine`, a title.
+pub fn What.line(x: What, w: app.words.Words) -> str {
+    match x {
+        .Login { user, .. } => w.with("Sign in as {0}", [user.clone()])
+        .Signature { name } => if name == "git" { w.t("Sign a git commit") } else if name == "file" { w.t("Sign a file") } else { w.with("Sign ({0})", [name.clone()]) }
+    }
+}
+
+/// `SshAsk.reason`: "Vulti is trying to <reason>." `who`: a program, or a device.
+pub fn What.reason(x: What, w: app.words.Words, key: str, who: str) -> str {
+    match x {
+        .Login { user, .. } => w.with("sign in as {0} with the SSH key “{1}”, for {2}", [user.clone(), key.clone(), who.clone()])
+        .Signature { name } => {
+            if name == "git" { w.with("sign a git commit with the SSH key “{0}”, for {1}", [key.clone(), who.clone()]) }
+            else if name == "file" { w.with("sign a file with the SSH key “{0}”, for {1}", [key.clone(), who.clone()]) }
+            else { w.with("sign ({0}) with the SSH key “{1}”, for {2}", [name.clone(), key.clone(), who.clone()]) }
+        }
+    }
+}
+
+/// `UUID().uuidString`. Empty: no random bytes.
+pub fn uuid() -> str needs { key_shares.Vc } {
+    let b: [u8; 16] = [0; 16]
+    try { key_shares.fill_bytes(mut b)? } catch { _ => return "" }
+    b[6] = b[6] % 16 + 0x40
+    b[8] = b[8] % 64 + 0x80
+    let o = std.bytes.Bytes.with_capacity(36)
+    for i in 0..16 {
+        if i == 4 || i == 6 || i == 8 || i == 10 { o.push_byte('-') }
+        for n in [b[i] / 16, b[i] % 16] { o.push_byte(if n < 10 { '0' + n } else { 'A' + n - 10 }) }
+    }
+    (std.text.from_utf8_slice(o.view_of()) ?? "").clone()
+}

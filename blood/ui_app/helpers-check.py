@@ -120,9 +120,40 @@ check(not any("amber" in x or "other pass" in x for x in heard), "no answer to t
 shutil.copy(out / "bin/vulti-mcp", out / "other/vulti-mcp")
 b = subprocess.run([out / "other/vulti-mcp"], input='{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n', capture_output=True, text=True, env=env, timeout=60)
 check("vulti_request_access" not in b.stdout, "a copy of vulti-mcp elsewhere gets nothing")
+
+# The SSH agent, as ssh speaks to it: any program of this account may, and gets a signature of what is SSH.
+def text(b): return struct.pack(">I", len(b)) + b
+def cut(b):
+    n = struct.unpack(">I", b[:4])[0]; return b[4:4 + n], b[4 + n:]
+class Ssh:
+    def __init__(self):
+        self.k = socket.socket(socket.AF_UNIX); self.k.connect(str(link / "ssh.sock")); self.k.settimeout(10)
+    def ask(self, body):
+        self.k.sendall(text(body)); n = struct.unpack(">I", self.all(4))[0]; return self.all(n)
+    def all(self, n):
+        b = b""
+        while len(b) < n:
+            x = self.k.recv(n - len(b)); assert x, "closed"; b += x
+        return b
+for _ in range(200):
+    if (out / "ssh.sock").exists(): break
+    time.sleep(0.01)
+check(mode(out / "ssh.sock") == "0o600", "the SSH agent's socket is this account's alone")
+g = Ssh(); r = g.ask(b"\x0b"); kind, count = r[0], struct.unpack(">I", r[1:5])[0]; key, rest = cut(r[5:]); name, _ = cut(rest)
+check(kind == 12 and count == 1 and cut(key)[0] == b"ecdsa-sha2-nistp256" and name == b"Mac", "its one key is listed")
+data = text(os.urandom(32)) + b"\x32" + text(b"git") + text(b"ssh-connection") + text(b"publickey") + b"\x01" + text(b"ecdsa-sha2-nistp256") + text(key)
+r = g.ask(b"\x0d" + text(key) + text(data) + bytes(4)); kind, sig = cut(cut(r[1:])[0]); R, rest = cut(cut(sig)[0]); s_, _ = cut(rest)
+point = key[-65:]
+(out / "key.der").write_bytes(bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d030107034200") + point)
+der = b"\x02" + bytes([len(R)]) + R + b"\x02" + bytes([len(s_)]) + s_; (out / "sig").write_bytes(b"\x30" + bytes([len(der)]) + der); (out / "data").write_bytes(data)
+v = subprocess.run(["openssl", "dgst", "-sha256", "-verify", out / "key.der", "-keyform", "DER", "-signature", out / "sig", out / "data"], capture_output=True, text=True)
+check(r[0] == 14 and v.returncode == 0, "a sign-in is signed, and OpenSSL says so")
+check(g.ask(b"\x0d" + text(key) + text(b"rm -rf /") + bytes(4)) == b"\x05", "what is no SSH request is not")
+check(g.ask(b"\x11" + os.urandom(400)) == b"\x05", "a key that ssh-add sends is refused")
+g.k.close()
 a.p.stdin.close(); a.p.wait(5); h.end()
 app.stdin.close(); check(app.wait(20) == 0, "the app's side ends in order")
-check(not (out / "browser.sock").exists() and not (out / "agent.sock").exists(), "and takes its sockets with it")
+check(not (out / "browser.sock").exists() and not (out / "agent.sock").exists() and not (out / "ssh.sock").exists(), "and takes its sockets with it")
 shutil.rmtree(short)
 print("all well" if not bad else f"{bad} wrong")
 sys.exit(bad > 0)

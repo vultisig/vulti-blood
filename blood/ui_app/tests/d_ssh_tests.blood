@@ -1,0 +1,582 @@
+/// The SSH agent against programs and against another device: two devices of one vault in one program, each with its own
+/// files, keys and person at the check. What a program sends is as ssh sends it; what goes between the devices is what the
+/// Swift app would read.
+namespace app.d_ssh_tests
+
+const T0: u64 = 1766700000
+
+struct Person { says: bool, asked: Vec<str> }
+
+layer Asked(soft: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, person: std.sync.Shared<std.sync.Mutex<Person>>): app.device.Keys {
+    fn person(reason: str) -> bool { person.with_mutex { mut p => p.asked.push(reason.clone()); p.says } }
+    fn ecdh(peer: [u8], mut out: [u8]) -> bool { provide { app.device.Guarded(soft) } { app.device.Keys.ecdh(peer, mut out) } }
+    fn identity() -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.identity() } }
+    fn public() -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.public() } }
+    fn identity_key() -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.identity_key() } }
+    fn sign(message: [u8]) -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.sign(message) } }
+    fn seed() -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.seed() } }
+    fn enclave() -> bool { false }
+    fn ssh_make() -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.ssh_make() } }
+    fn ssh_sign(blob: [u8], message: [u8]) -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.ssh_sign(blob, message) } }
+    fn ssh_drop(blob: [u8]) -> bool { provide { app.device.Guarded(soft) } { app.device.Keys.ssh_drop(blob) } }
+}
+
+/// One device: the app, and what is its alone.
+struct Side { s: app.App, disk: std.sync.Shared<std.sync.Mutex<app.device.Files>>, keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, person: std.sync.Shared<std.sync.Mutex<Person>>, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, name: str }
+
+fn Side.of(move s: app.App, disk: std.sync.Shared<std.sync.Mutex<app.device.Files>>, keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, name: str) -> Side {
+    let x = Side { s: move s, disk: disk.share(), keys: keys.share(), person: std.sync.Shared.new_mutex<Person>(Person { says: true, asked: [] }), d: app.doors.desk(), name: name.clone() }
+    assert app.system.open_front(mut x.s, x.d)
+    app.system.ssh_at(mut x.s, "/tmp/agent.sock")
+    x
+}
+fn Side.end(move x: Side) {
+    let y = move x
+    y.s.close()
+    app.system.end_ssh(mut y.s)
+    app.system.close_front(mut y.s)
+    let Side { disk, keys, person, d, .. } = move y
+    app.doors.end(move d)
+    std.sync.Shared.release_mutex<Person>(move person)
+    std.sync.Shared.release_mutex<app.device.Files>(move disk)
+    std.sync.Shared.release_mutex<app.device.Soft>(move keys)
+}
+
+/// Whatever is to be done on this device at `at`, to its end.
+fn Side.go(mut x: Side, at: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+    defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    let wire = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+    provide { app.host.Quiet, app.Inline(waiting), app.device.Memory(x.disk), Asked(x.keys, x.person), app.device.Scrap(paper), app.link.Wire(wire, x.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(at) } { for _ in 0..3 { app.work(mut x.s) } }
+}
+fn Side.does(mut x: Side, at: u64, move m: app.Msg) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let c = ui.Cmds.new<app.Msg>()
+    app.on(mut x.s, move m, mut c)
+    x.go(at)
+}
+fn Side.was_asked(x: Side) -> str { x.person.with_mutex { mut p => let t = std.text.join(p.asked, "; "); p.asked = []; t } }
+fn Side.says(x: Side, yes: bool) { x.person.with_mutex { mut p => p.says = yes } }
+fn Side.keys_kept(x: Side) -> u64 { std.sync.Shared.with_mutex<app.device.Soft, u64>(x.keys, |mut k: app.device.Soft| -> u64 { k.ssh.len() }) }
+
+/// What one device has to say, told to the other.
+fn carry(mut from: Side, mut to: Side) -> str needs { key_shares.Vc } {
+    let told: Vec<str> = []
+    provide { app.device.Memory(to.disk) } {
+        for m in app.system.take_ssh(mut from.s) {
+            let i = app.link.read(m) ?? continue
+            told.push(i.t())
+            assert app.system.heard_ssh(mut to.s, i)
+        }
+    }
+    std.text.join(told, " ")
+}
+
+// -------------------------------------------------------------- as ssh asks
+
+fn text(mut b: std.bytes.Bytes, t: [u8]) { b.push_u32_be(t.len().to_u32()); b.push_bytes(t) }
+
+/// The bytes of a sign-in as `user` (RFC 4252 7); with a server's key, OpenSSH's form that is bound to it.
+fn sign_in(user: str, key: [u8], host: [u8]) -> Vec<u8> {
+    let b = std.bytes.Bytes.new()
+    text(mut b, [7u8; 32])
+    b.push_byte(50)
+    text(mut b, std.bytes.of_str(user))
+    text(mut b, std.bytes.of_str("ssh-connection"))
+    text(mut b, std.bytes.of_str(if host.is_empty() { "publickey" } else { "publickey-hostbound-v00@openssh.com" }))
+    b.push_byte(1)
+    let n = std.bytes.load_u32_be(key, 0).to_u64()
+    text(mut b, key[4..4 + n])
+    text(mut b, key)
+    if !host.is_empty() { text(mut b, host) }
+    b.view_of().to_vec()
+}
+fn signature_of(what: str) -> Vec<u8> {
+    let b = std.bytes.Bytes.new()
+    b.push_str("SSHSIG")
+    text(mut b, std.bytes.of_str(what))
+    text(mut b, [])
+    text(mut b, std.bytes.of_str("sha512"))
+    text(mut b, [9u8; 64])
+    b.view_of().to_vec()
+}
+fn to_sign(key: [u8], data: [u8]) -> Vec<u8> {
+    let b = std.bytes.Bytes.new()
+    b.push_byte(13)
+    text(mut b, key)
+    text(mut b, data)
+    b.push_u32_be(0)
+    b.view_of().to_vec()
+}
+fn Side.lay(x: Side, body: [u8]) -> u64 { app.doors.lay_for(x.d, .Ssh, false, "ssh (git)", std.bytes.Bytes.from_vec(body.to_vec())) }
+/// "-": no answer yet; "no": a refusal; else the signature's bytes in hex, of its kind.
+fn Side.told(x: Side, n: u64) -> str {
+    let b = app.doors.answer_of(x.d, n) ?? { return "-" }
+    if std.bytes.eq(b, [0, 0, 0, 1, 5]) { return "no" }
+    let r = std.bytes.Reader.new(b)
+    let whole = (r.u32_be() ?? 0).to_u64() + 4 == b.len()
+    if !whole || r.u8() != .Some(14) { return "?" }
+    let _ = r.u32_be()
+    let kind = std.text.from_utf8_lossy(r.take((r.u32_be() ?? 0).to_u64()) ?? [])
+    let s = r.take((r.u32_be() ?? 0).to_u64()) ?? []
+    "$kind ${app.ssh.hex(s)}"
+}
+
+fn Side.list(mut x: Side) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let n = x.lay([11])
+    x.go(T0 + 60)
+    let b = app.doors.answer_of(x.d, n) ?? { return "-" }
+    let r = std.bytes.Reader.new(b)
+    let _ = r.u32_be()
+    if r.u8() != .Some(12) { return "?" }
+    let out: Vec<str> = []
+    for _ in 0..(r.u32_be() ?? 0) { let _ = r.take((r.u32_be() ?? 0).to_u64()); out.push(std.text.from_utf8_lossy(r.take((r.u32_be() ?? 0).to_u64()) ?? []) ) }
+    std.text.join(out, ", ")
+}
+
+/// Whether the tree has a node whose text has `t` in it.
+fn Side.sees(mut x: Side, t: str) -> bool {
+    let w = app.walk.Walk.new(std.mem.replace(mut x.s, app.App.new(app.words.Words.english())), "")
+    w.draw()
+    let found = false
+    for n in w.tree() { if n.text.contains(t) { found = true } }
+    x.s = w.s
+    found
+}
+
+/// The two devices of `two_tests`, both open.
+fn both(n: u8) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let t = app.two_tests.two()?
+    t.add()
+    assert app.two_tests.added(t.a) && app.two_tests.added(t.b)
+    let none = app.App.new(app.words.Words.english())
+    let none_too = app.App.new(app.words.Words.english())
+    let a = Side.of(std.mem.replace(mut t.a, move none), t.da, t.ka, "Mac A")
+    let b = Side.of(std.mem.replace(mut t.b, move none_too), t.db, t.kb, "Mac B")
+    for i in 0..2 {
+        if i == 0 { a.does(T0 + 60, .Done); a.s.screen = .Unlocked; a.s.rest() } else { b.does(T0 + 60, .Done); b.s.screen = .Unlocked; b.s.rest() }
+    }
+    match n { 1 => scene1(mut a, mut b), 2 => scene2(mut a, mut b), 3 => scene3(mut a, mut b), 4 => scene4(mut a, mut b), _ => scene5(mut a, mut b) }
+    a.end()
+    b.end()
+    t.end()
+}
+
+fn new_form(mut x: Side, two: bool) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    x.does(T0 + 60, .AddItem { kind: "ssh" })
+    x.does(T0 + 60, .System { msg: .SshNew { two } })
+}
+
+fn ssh_items(s: app.App) -> Vec<vault.entry.Entry> { let out: Vec<vault.entry.Entry> = []; for e in s.open.contents.entries { if !e.deleted { if e.item is .Some(it) { if it.kind == "ssh" { out.push(e.clone()) } } } }; out }
+
+fn scene1(mut a: Side, mut b: Side) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    assert a.list() == ""
+    // Made on the form, and not saved: it is not kept.
+    new_form(mut a, false)
+    assert a.keys_kept() == 1 && app.system.ssh_signs(a.s) && a.s.fields[app.SITE].value == "Mac A"
+    assert a.sees("The key is in this Mac and never leaves it. Touch ID each time ssh or git uses it.") && !a.sees("Private key")
+    a.does(T0 + 60, .Cancel)
+    assert a.keys_kept() == 0 && ssh_items(a.s).is_empty()
+    // Made, given a name, and saved.
+    new_form(mut a, false)
+    a.s.fields[app.SITE].set("Work laptop")
+    a.does(T0 + 60, .Save)
+    let all = ssh_items(a.s)
+    assert all.len() == 1 && a.keys_kept() == 1 && a.s.sheet == .None
+    let it = all[0].item ?? { return }
+    let line = it.fields.get_cloned("public_key") ?? ""
+    assert line.starts_with("ecdsa-sha2-nistp256 AAAA") && line.ends_with(" Work laptop") && it.fields.get_cloned("signer") == .Some("device:1") && it.fields.get_cloned("private_key").is_none()
+    assert a.list() == "Work laptop" && a.was_asked() == ""
+    let key = app.ssh.blob_of(line) ?? []
+
+    let data = sign_in("git", key, [])
+    let n = a.lay(to_sign(key, data))
+    a.go(T0 + 60)
+    assert a.was_asked() == "sign in as git with the SSH key “Work laptop”, for ssh (git)"
+    let r = a.told(n)
+    assert r.starts_with("ecdsa-sha2-nistp256 ")
+    // r and s, each with its length, are a signature of those bytes by that key.
+    let s = std.bytes.Reader.new(app.ssh.unhex(r[20..]) ?? [])
+    let rs: [u8; 64] = [0; 64]
+    for i in 0..2 { let x = s.take((s.u32_be() ?? 0).to_u64()) ?? []; for j in 0..32 { if j < x.len() { rs[32 * i + 31 - j] = x[x.len() - 1 - j] } } }
+    assert key_shares.p256.verify(key[key.len() - 65..], data, rs) ?? false
+    // A commit, a file, another use: each says what it is.
+    for (what, says) in [("git", "sign a git commit with the SSH key “Work laptop”, for ssh (git)"), ("file", "sign a file with the SSH key “Work laptop”, for ssh (git)"), ("tag", "sign (tag) with the SSH key “Work laptop”, for ssh (git)")] {
+        let m = a.lay(to_sign(key, signature_of(what)))
+        a.go(T0 + 60)
+        assert a.was_asked() == says && a.told(m).starts_with("ecdsa")
+    }
+    // No.
+    a.says(false)
+    let m = a.lay(to_sign(key, data))
+    a.go(T0 + 60)
+    assert a.told(m) == "no" && a.was_asked() != ""
+    a.says(true)
+    // What is no SSH request, or for another key, or no request at all, is refused with nobody asked.
+    let other = app.ssh.blob_of("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f x") ?? []
+    assert other.len() == 51
+    let trail = data.clone()
+    trail.push(0)
+    for body in [to_sign(key, std.bytes.of_str("anything else")), to_sign(key, trail), to_sign(key, sign_in("git", other, [])), to_sign(other, sign_in("git", other, [])), [17u8, 1, 2], [13u8], [11u8, 0], to_sign(key, [])] {
+        let k = a.lay(body)
+        a.go(T0 + 60)
+        assert a.told(k) == "no"
+    }
+    assert a.was_asked() == ""
+    // Locked: the same key, the same check.
+    a.does(T0 + 60, .Lock)
+    assert !a.s.open.there() && a.list() == "Work laptop"
+    let l = a.lay(to_sign(key, data))
+    a.go(T0 + 60)
+    assert a.told(l).starts_with("ecdsa") && a.was_asked() == "sign in as git with the SSH key “Work laptop”, for ssh (git)"
+}
+
+test "a key made on this Mac: listed with nobody asked, signs what is SSH after one check that says so, and goes with its item" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { both(1)? }
+}
+
+fn scene2(mut a: Side, mut b: Side) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    new_form(mut a, false)
+    a.does(T0 + 60, .Save)
+    let e = ssh_items(a.s)[0].clone()
+    // The other device has the item, and says whose key it is; it does not offer it.
+    provide { app.device.Memory(b.disk) } { b.s.open.save(e, T0 + 61) ?? () }
+    b.s.fill()
+    b.s.path = [.Entry { id: e.id.clone() }]
+    b.go(T0 + 62)
+    assert b.list() == "" && b.sees("The key is in another of your devices and never leaves it. Only that device signs with it.")
+    assert app.system.ssh_here(b.s, e.id).is_none()
+    // Pasted: kept in the vault, and none of the agent's.
+    a.does(T0 + 60, .AddItem { kind: "ssh" })
+    assert a.sees("New key on this Mac") && a.sees("New key for two devices") && a.sees("Private key")
+    a.s.typed[app.ITEM + 1].set("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f pasted")
+    a.does(T0 + 60, .Save)
+    assert ssh_items(a.s).len() == 2 && a.list() == "Mac A"
+    // Deleted: the key goes too.
+    a.s.path = [.Entry { id: e.id.clone() }]
+    assert a.keys_kept() == 1
+    a.does(T0 + 60, .AskDelete)
+    assert a.sees("Deletes it from all your devices, and the key from this Mac. Nothing signs with it again.")
+    a.does(T0 + 60, .Delete)
+    assert a.keys_kept() == 0 && a.list() == ""
+    // No vault: no list, and no share.
+    a.does(T0 + 60, .DeleteVault)
+}
+
+test "a key made on this Mac goes with its item; another device's and a pasted one are not offered" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { both(2)? }
+}
+
+/// A key for two devices, made on A and known to B.
+fn key_of_two(mut a: Side, mut b: Side) -> Vec<u8> needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    new_form(mut a, true)
+    assert a.sees("Signs with two of your devices together. No device holds the whole key.") && a.keys_kept() == 0
+    a.does(T0 + 60, .Save)
+    let e = ssh_items(a.s)[0].clone()
+    provide { app.device.Memory(b.disk) } { b.s.open.save(e, T0 + 61) ?? () }
+    b.go(T0 + 61)
+    assert a.list() == "vulti" && b.list() == "vulti"
+    let line = if e.item is .Some(it) { it.fields.get_cloned("public_key") ?? "" } else { "" }
+    app.ssh.blob_of(line) ?? []
+}
+
+/// Whether the ask's answer is an Ed25519 signature. The core has checked it already.
+fn good(t: str) -> bool { t.starts_with("ssh-ed25519 ") && t.len() == 12 + 128 }
+
+fn scene3(mut a: Side, mut b: Side) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let key = key_of_two(mut a, mut b)
+    a.does(T0 + 62, .Lock)
+    b.does(T0 + 62, .Lock)
+    assert a.s.screen == .Locked && b.s.screen == .Locked
+    let host = app.ssh.blob_of("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f x") ?? []
+    let n = a.lay(to_sign(key, sign_in("git", key, host)))
+    a.go(T0 + 63)
+    assert a.was_asked() == "sign in as git with the SSH key “vulti”, for ssh (git)" && a.told(n) == "-"
+    // While it is out another for the same key is refused, with nobody asked.
+    let again = a.lay(to_sign(key, signature_of("git")))
+    a.go(T0 + 63)
+    assert a.told(again) == "no" && a.was_asked() == ""
+    assert carry(mut a, mut b) == "ssh_ask"
+    assert b.sees("Sign in as git") && b.sees("SSH key “vulti”") && b.sees("Asked by ssh (git) on Mac A") && b.sees("Server key SHA256:")
+    assert b.was_asked() == "" && app.system.keeps_open(b.s)
+    b.does(T0 + 64, .System { msg: .SshAnswer { how: .Once } })
+    assert b.was_asked() == "sign in as git with the SSH key “vulti”, for Mac A" && !b.sees("Sign once")
+    assert carry(mut b, mut a) == "ssh_signed"
+    assert good(a.told(n)) && carry(mut a, mut b) == "ssh_done"
+    assert b.s.system.ssh.allowed.is_empty()
+
+    // Declined there; the person there said no at the check; no at this one; a wrong answer: each is a no, and ends.
+    for how in 0..4 {
+        let m = a.lay(to_sign(key, signature_of("git")))
+        if how == 2 { a.says(false) }
+        a.go(T0 + 70)
+        if how == 2 { a.says(true); assert a.told(m) == "no" && carry(mut a, mut b) == ""; continue }
+        assert carry(mut a, mut b) == "ssh_ask" && b.sees("Sign a git commit")
+        if how == 1 { b.says(false) }
+        if how == 3 {
+            let id = if b.s.system.ssh.shown is .Some(x) { x.id.clone() } else { "" }
+            let o = app.link.message("ssh_signed")
+            o.text("id", id)
+            o.num("device", 2)
+            o.bytes("answer", std.bytes.of_str(r#"{"v3":{"c":"${"ab".repeat(64)}","s":"${"01".repeat(32)}"}}"#))
+            let bytes = app.system.whole(move o)
+            provide { app.device.Memory(a.disk) } { assert app.system.heard_ssh(mut a.s, app.link.read(bytes) ?? app.link.In {}) }
+            assert a.told(m) == "no" && carry(mut a, mut b) == "ssh_done" && !b.sees("Sign once")
+            continue
+        }
+        b.does(T0 + 71, if how == 0 { .System { msg: .SshAnswer { how: .Decline } } } else { .System { msg: .SshAnswer { how: .Once } } })
+        assert (b.was_asked() == "") == (how == 0)
+        assert carry(mut b, mut a) == "ssh_declined" && a.told(m) == "no" && carry(mut a, mut b) == "ssh_done"
+        b.says(true)
+    }
+    // Nobody answers: a minute, and it is over on both.
+    let m = a.lay(to_sign(key, signature_of("git")))
+    a.go(T0 + 100)
+    assert carry(mut a, mut b) == "ssh_ask" && app.system.open_ssh_asks(a.s).len() == 1
+    a.go(T0 + 159)
+    assert a.told(m) == "-"
+    a.go(T0 + 160)
+    assert a.told(m) == "no" && app.system.open_ssh_asks(a.s).is_empty() && carry(mut a, mut b) == "ssh_done" && !b.sees("Sign once")
+    // Too late is a no, with no check.
+    let l = a.lay(to_sign(key, signature_of("git")))
+    a.go(T0 + 200)
+    assert carry(mut a, mut b) == "ssh_ask"
+    let _ = b.was_asked()
+    b.does(T0 + 260, .System { msg: .SshAnswer { how: .Allow } })
+    assert b.was_asked() == "" && b.s.system.ssh.allowed.is_empty() && carry(mut b, mut a) == "ssh_declined" && a.told(l) == "no"
+}
+
+test "two devices sign together, both locked: each asks its person once, and neither signs alone" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { both(3)? }
+}
+
+fn scene4(mut a: Side, mut b: Side) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let key = key_of_two(mut a, mut b)
+    for how in 0..3 {
+        let at = T0 + 1000 * (1 + how)
+        let n = a.lay(to_sign(key, signature_of("git")))
+        a.go(at)
+        b.go(at)
+        let _ = carry(mut a, mut b)
+        b.does(at, .System { msg: .SshAnswer { how: .Allow } })
+        assert b.was_asked() == "sign a git commit with the SSH key “vulti”, for Mac A"
+        assert carry(mut b, mut a) == "ssh_signed" && good(a.told(n))
+        let _ = carry(mut a, mut b)
+        assert b.s.system.ssh.allowed.len() == 1 && b.sees("Mac A may sign with “vulti” until")
+        // The next is answered with no press and no check.
+        let m = a.lay(to_sign(key, sign_in("git", key, [])))
+        a.go(at + 899)
+        b.go(at + 899)
+        assert carry(mut a, mut b) == "ssh_ask" && !b.sees("Sign once") && b.was_asked() == ""
+        assert carry(mut b, mut a) == "ssh_signed" && good(a.told(m))
+        let _ = carry(mut a, mut b)
+        // Another device's ask for the same key is asked about.
+        let ask = app.link.message("ssh_ask")
+        ask.text("id", "other $how")
+        ask.text("key_id", app.ssh.hex(b.s.system.ssh.allowed[0].key_id))
+        ask.bytes("data", signature_of("git"))
+        ask.bytes("commitment", [1u8; 64])
+        ask.num("from", 3)
+        let bytes = app.system.whole(move ask)
+        provide { app.device.Memory(b.disk) } { let _ = app.system.heard_ssh(mut b.s, app.link.read(bytes) ?? app.link.In {}) }
+        assert b.sees("Asked by a program on Other device")
+        b.does(at + 899, .System { msg: .SshAnswer { how: .Decline } })
+        let _ = app.system.take_ssh(mut b.s)
+        if how == 0 { b.go(at + 900) } else if how == 1 { b.does(at + 899, .System { msg: .SshEnd { from: 1, key_id: app.ssh.hex(b.s.system.ssh.allowed[0].key_id) } }) } else { b.does(at + 899, .Lock) }
+        assert b.s.system.ssh.allowed.is_empty() && !b.sees("may sign with")
+        let l = a.lay(to_sign(key, signature_of("git")))
+        a.go(at + 901)
+        assert carry(mut a, mut b) == "ssh_ask" && b.sees("Sign once")
+        b.does(at + 901, .System { msg: .SshAnswer { how: .Decline } })
+        let _ = carry(mut b, mut a)
+        assert a.told(l) == "no"
+        let _ = carry(mut a, mut b)
+    }
+}
+
+test "allowed for 15 minutes: that key for that device alone, said on the screen, until the time, End or a lock" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { both(4)? }
+}
+
+fn scene5(mut a: Side, mut b: Side) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let key = key_of_two(mut a, mut b)
+    let id = app.ssh.hex(provide { app.device.Memory(b.disk) } { app.ssh.load()[0].key_id.clone() })
+    let data = std.enc.base64_str(signature_of("git"), .Standard)
+    let big = std.enc.base64_str(std.Vec.zeroed_u8(16385), .Standard)
+    let c = std.enc.base64_str([1u8; 64], .Standard)
+    let whole = "\"id\":\"x\",\"key_id\":\"$id\",\"data\":\"$data\",\"commitment\":\"$c\",\"from\":1"
+    let wrong: Vec<str> = []
+    for (what, ask) in [
+        ("no id", whole.replace("\"id\":\"x\",", "")), ("an empty id", whole.replace("\"id\":\"x\"", "\"id\":\"\"")), ("a long id", whole.replace("\"id\":\"x\"", "\"id\":\"${"x".repeat(65)}\""))
+        ("an id that is a number", whole.replace("\"id\":\"x\"", "\"id\":7")), ("another key", whole.replace(id, "00".repeat(16))), ("a short key id", whole.replace(id, id[2..].clone())), ("no hex", whole.replace(id, "zz".repeat(16)))
+        ("no data", whole.replace(data, "")), ("no request", whole.replace(data, "AAAA")), ("too much data", whole.replace(data, big)), ("no base64", whole.replace(data, "!!!"))
+        ("a long commitment", whole.replace(c, std.enc.base64_str([1u8; 257], .Standard))), ("no commitment", whole.replace("\"commitment\":\"$c\",", ""))
+        ("device 0", whole.replace("\"from\":1", "\"from\":0")), ("device 256", whole.replace("\"from\":1", "\"from\":256")), ("device -1", whole.replace("\"from\":1", "\"from\":-1")), ("no device", whole.replace(",\"from\":1", ""))
+    ] {
+        let m = std.bytes.of_str("{\"t\":\"ssh_ask\",$ask}")
+        provide { app.device.Memory(b.disk) } { if (try app.link.read(m)) is .Ok(i) { if !app.system.heard_ssh(mut b.s, i) { wrong.push(what.clone()) } } }
+        if b.s.system.ssh.shown.is_some() || !app.system.take_ssh(mut b.s).is_empty() { wrong.push(what.clone()); b.s.system.ssh.shown = .None }
+    }
+    assert std.text.join(wrong, ", ") == ""
+    // The whole one is shown; sent again after Decline, it is not.
+    let m = std.bytes.of_str("{\"t\":\"ssh_ask\",$whole}")
+    provide { app.device.Memory(b.disk) } { assert app.system.heard_ssh(mut b.s, app.link.read(m) ?? app.link.In {}) }
+    assert b.s.system.ssh.shown.is_some()
+    b.does(b.s.now, .System { msg: .SshAnswer { how: .Decline } })
+    provide { app.device.Memory(b.disk) } { assert app.system.heard_ssh(mut b.s, app.link.read(m) ?? app.link.In {}) }
+    assert b.s.system.ssh.shown.is_none()
+    // Another message is not one of these.
+    provide { app.device.Memory(b.disk) } { assert !app.system.heard_ssh(mut b.s, app.link.read(std.bytes.of_str(r#"{"t":"code_piece"}"#)) ?? app.link.In {}) }
+    assert key.len() == 51
+}
+
+test "an ask that is not whole, for a key that is not ours, or no SSH request is dropped with no answer; one sent twice shows once" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { both(5)? }
+}
+
+test "the agent's list is the Swift's file, both ways" {
+    let all = [
+        app.ssh.Listed { blob: [1, 2, 3], name: "Work \"laptop\" / é", signer: "device:2", key_id: [] }
+        app.ssh.Listed { blob: [255, 254], name: "vulti", signer: "two", key_id: [7u8; 16].to_vec() }
+    ]
+    let t = std.text.from_utf8_lossy(app.ssh.encode(all))
+    assert t.contains("\"signer\":\"device:2\"}") && t.contains("\"keyId\":\"BwcHBwcHBwcHBwcHBwcHBw==\"")
+    let back = app.ssh.decode(std.bytes.of_str(t))
+    assert back.len() == 2 && back[0].name == all[0].name && back[0].key_id.is_empty() && back[1].key_id == all[1].key_id && back[1].blob == [255, 254]
+    // As JSONEncoder writes it: its slashes escaped, its keys in any order.
+    let swift = app.ssh.decode(std.bytes.of_str(r#"[{"signer":"two","keyId":"BwcHBwcHBwcHBwcHBwcHBw==","blob":"\/\/4=","name":"a\/b"}]"#))
+    assert swift.len() == 1 && swift[0].blob == [255, 254] && swift[0].name == "a/b" && swift[0].two()
+    for t in ["", "{}", "[1]", r#"[{"blob":"AQ==","name":"x"}]"#, r#"[{"blob":"?","name":"x","signer":"two"}]"#, r#"[{"blob":7,"name":"x","signer":"two"}]"#] { assert app.ssh.decode(std.bytes.of_str(t)).is_empty() }
+}
+
+/// The place of the control `t`, in the window.
+fn place(w: app.walk.Walk, t: str) -> ui.Rect {
+    for n in w.tree() { if n.text == t { if w.scene.rect_of(ui.Id { bits: n.id }) is .Some(r) { return r } } }
+    ui.Rect { x: -1.0, y: -1.0, w: 0.0, h: 0.0 }
+}
+
+test "the ask, the foot, the settings and the form at every size of the window: whole, and the Swift's sizes where there is room" {
+    let wrong: Vec<str> = []
+    for size in app.walk.SIZES {
+        let room = "${size.0} by ${size.1}"
+        for locked in [true, false] {
+            let s = app.App.new(app.words.Words.english())
+            s.screen = if locked { .Locked } else { .Unlocked }
+            s.now = 100
+            s.has_main = true
+            let key = app.ssh.Listed { blob: [], name: "a rather long name of a key that somebody gave it, longer than its line", signer: "two", key_id: [1] }
+            s.system.ssh.shown = .Some(app.system.Incoming { id: "x", key, what: .Login { user: "a-user-with-a-very-long-name-that-goes-on-and-on-and-on", host: [1, 2, 3] }, from: 2, device: "somebody@a-computer-with-a-long-name", program: "ssh (git)", at: 100, data: [], commitment: [] })
+            let w = app.walk.Walk.new(move s, "")
+            w.resize(size.0, size.1)
+            w.draw()
+            let out = app.d_agent_tests.cut_off(w)
+            if !out.is_empty() { wrong.push("$room ask: $out") }
+            // RootView.swift:1774-1779: 400 wide, 28 under the last button, which are all as wide.
+            let (once, no) = (place(w, "Sign once"), place(w, "Decline"))
+            if once.w < 200.0 || once.w != no.w || once.y >= place(w, "Allow for 15 minutes").y { wrong.push("$room buttons ${once.w} ${no.w}") }
+            // Nothing under it is pressed, and Return is no yes.
+            w.send(.Submit)
+            assert w.s.system.ssh.shown.is_some() && w.s.todo.is_empty()
+            assert w.press("Decline") == ""
+            assert w.s.todo.len() == 1
+            w.s.todo = []
+            w.s.system.ssh.shown = .None
+
+            for i in 0..2 { w.s.system.ssh.allowed.push(app.system.Allowed { key_id: [(i + 1).to_u8(); 16].to_vec(), from: 2, key_name: "a rather long name of a key, longer than its line has room for", device: "somebody@a-computer", until: 1000, till: "20:05", share: 0 }) }
+            w.draw()
+            let cut = app.d_agent_tests.cut_off(w)
+            if !cut.is_empty() { wrong.push("$room foot: $cut") }
+            let end = place(w, "End")
+            if end.y < size.1 / 2.0 || end.x < size.0 / 2.0 { wrong.push("$room: End at ${end.x},${end.y}") }
+            assert w.press("End") == ""
+            assert w.s.system.ssh.allowed.len() == 1
+        }
+        let s = app.App.new(app.words.Words.english())
+        s.screen = .Unlocked
+        s.system.ssh.on = true
+        s.system.ssh.path = "/Users/a-rather-long-name/Library/Application Support/Vulti Blood/ssh-agent.sock"
+        s.path = [.Settings]
+        let w = app.walk.Walk.new(move s, "")
+        w.resize(size.0, size.1)
+        w.draw()
+        let lines = false
+        for n in w.tree() {
+            if n.text == "Host *\n  IdentityAgent \"/Users/a-rather-long-name/Library/Application Support/Vulti Blood/ssh-agent.sock\"" { lines = true }
+            if n.text == "SSH agent" || n.text == "Copy" { if w.scene.rect_of(ui.Id { bits: n.id }) is .Some(r) { if r.x < 0.0 || r.x + r.w > size.0 { wrong.push("$room settings: ${n.text}") } } }
+        }
+        if !lines { wrong.push("$room: no lines") }
+        // Further down than a small window shows, it is scrolled to: here the message is enough.
+        if size.1 < 1000.0 { w.send(.System { msg: .SshLines }) } else { assert w.press("Copy") == "" }
+        if w.s.todo.len() == 1 { assert w.s.todo[0] is .CopyPlain { text } && text == app.system.config_lines(w.s) } else { wrong.push("nothing copied") }
+        w.s.todo = []
+        w.s.path = []
+        w.s.system.ssh.can_two = true
+        w.s.sheet = .Item { id: "", kind: "ssh" }
+        for made in [false, true] {
+            if made { w.s.system.ssh.made = .Some(app.system.Made { signer: "two", key_id: "", blob: [], here: false }) }
+            w.draw()
+            let form = app.d_agent_tests.cut_off(w)
+            if !form.is_empty() { wrong.push("$room form $made: $form") }
+        }
+    }
+    assert std.text.join(wrong, "\n") == ""
+}
+
+test "the menu bar has Vulti while the agent is on, and only then; the switch is where the setting is" {
+    let s = app.App.new(app.words.Words.english())
+    for on in [false, true] {
+        s.system.ssh.on = on
+        let sh = ui.app.Shell.new<app.Win, app.Msg>()
+        app.system.draw_status(s, mut sh, .Lock, .Done)
+        let t = std.text.from_utf8_lossy(sh.system.status.bytes)
+        assert app.system.stays(s) == on
+        assert (sh.system.status.msgs.len() == 3) == on && (t.contains("key.horizontal") && t.contains("SSH agent is on") && t.contains("Open Vulti") && t.contains("Quit Vulti")) == on
+    }
+    // Kept on this Mac, and read again at the next start; a system that refuses leaves the switch where it was.
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("ssh")?
+        defer dir.close_quiet()
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+        provide { app.host.Desk(dir.path().clone(), table) } {
+            s.system.ssh.on = false
+            for on in [true, true, false, false, true] {
+                app.system.turn_agent(mut s, on)
+                assert s.system.ssh.on == on && app.host.Host.now(.Flag { key: "sshAgent" }).yes() == on
+            }
+        }
+        provide { app.host.Quiet } { app.system.turn_agent(mut s, false) }
+        assert s.system.ssh.on
+    }
+}
+
+test "no message of the group is a trap, on any screen, with any sheet, with nothing there" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        for state in 0..6 {
+            let s = app.App.new(app.words.Words.english())
+            if state >= 1 { s.screen = .Unlocked }
+            if state == 2 { s.sheet = .System { sheet: .AgentAccess } }
+            if state == 3 { s.sheet = .Item { id: "", kind: "ssh" } }
+            if state == 4 { s.sheet = .Item { id: "gone", kind: "ssh" }; s.path = [.Settings] }
+            if state == 5 { s.sheet = .Item { id: "", kind: "no such kind" }; s.system.minutes = 0 }
+            let (disk, keys) = (app.two_tests.files(), app.two_tests.key_of(1)?)
+            let x = Side.of(move s, disk, keys, "Mac")
+            let odd = (1.0e30 * 1.0e30) - (1.0e30 * 1.0e30)
+            for m in [
+                app.system.Msg.Tick { what: .One { id: "none" } }, .Tick { what: .AtRisk }, .Tick { what: .All }, .Tick { what: .None }, .Scroll { by: 1.0e30 }, .Scroll { by: -1.0e30 }, .Scroll { by: odd }, .Minutes { n: 0 }, .Minutes { n: 1 << 63 }
+                .Allow, .AllowSite { yes: true }, .AllowSite { yes: false }, .EndAgent, .SshLines, .SshNew { two: false }, .SshNew { two: true }, .SshAnswer { how: .Once }, .SshAnswer { how: .Allow }, .SshAnswer { how: .Decline }
+                .SshEnd { from: 255, key_id: "" }, .SshAgent { on: true }, .SshAgent { on: false }
+            ] {
+                x.does(T0, .System { msg: m.clone() })
+                let _ = x.sees("anything")
+            }
+            let kept = x.keys_kept()
+            x.end()
+            std.sync.Shared.release_mutex<app.device.Files>(move disk)
+            std.sync.Shared.release_mutex<app.device.Soft>(move keys)
+            assert kept == 0
+        }
+    }
+}

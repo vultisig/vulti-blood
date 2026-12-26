@@ -210,6 +210,17 @@ fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
 pub fn draw(s: App, mut v: ui.View<Msg>) {
     let c = app.look.ink(s.dark)
     v.stack("root", ui.Box { style: v.style(ui.Style { bg: .Some(c.surface), color: .Some(c.text) }), w: .Fill, h: .Fill }) { mut v =>
+        if app.system.has_foot(s) {
+            v.col("foot", ui.Box.fill()) { mut v =>
+                v.stack("over", ui.Box { w: .Fill, h: .Fill }) { mut v => draw_all(s, mut v, c) }
+                app.system.draw_allowed(s, mut v, c)
+            }
+        } else { draw_all(s, mut v, c) }
+        app.system.draw_ssh_ask(s, mut v, c)
+    }
+}
+
+fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         match s.screen {
             .Items { screen } => { app.items.draw_screen(s, mut v, screen, c); return }
             .Sharing { screen } => { app.sharing.draw_screen(s, mut v, screen, c); return }
@@ -239,5 +250,4 @@ pub fn draw(s: App, mut v: ui.View<Msg>) {
         }
         draw_sheet(s, mut v, c)
         draw_menu(s, mut v, c)
-    }
 }
