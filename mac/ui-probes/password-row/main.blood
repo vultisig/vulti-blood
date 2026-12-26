@@ -1,0 +1,257 @@
+/// The password row of Vulti's login form, drawn with AppKit's own controls and no Swift or Objective-C file: a secure field,
+/// Generate, a strength line, Copy. An experiment (reports/mac/ui-assessment.md). Synthetic data only: it opens no vault, no
+/// keychain, no network, and never the real clipboard.
+namespace uiprobe
+
+/// Any Objective-C object. AppKit keeps what is on the screen; the program ends with the window.
+@derive(Copy)
+@repr(transparent) pub struct Obj { priv raw: u64 }
+
+const UTF8: u64 = 4
+const ROOM: u64 = 256
+
+/// Every message this program sends. The names are listed again in package.blood.
+extern service Kit {
+    @objc_class("NSApplication") fn c_app() -> objc.ObjcClass
+    @objc_class("NSWindow") fn c_window() -> objc.ObjcClass
+    @objc_class("NSButton") fn c_button() -> objc.ObjcClass
+    @objc_class("NSTextField") fn c_label() -> objc.ObjcClass
+    @objc_class("NSSecureTextField") fn c_secure() -> objc.ObjcClass
+    @objc_class("NSString") fn c_string() -> objc.ObjcClass
+    @objc_class("NSPasteboard") fn c_board() -> objc.ObjcClass
+    @objc_class("NSObject") fn c_object() -> objc.ObjcClass
+
+    @objc("alloc") fn alloc(c: objc.ObjcClass) -> Obj
+    @objc("new") fn make(c: objc.ObjcClass) -> Obj
+    @objc("release") fn release(o: Obj)
+    @objc("sharedApplication") fn app(c: objc.ObjcClass) -> Obj
+    @objc("setActivationPolicy:") fn policy(o: Obj, how: i64) -> bool
+    @objc("activateIgnoringOtherApps:") fn activate(o: Obj, yes: bool)
+    @objc("setDelegate:") fn set_delegate(o: Obj, d: Obj)
+    @objc("run") fn run(o: Obj)
+    @objc("terminate:") fn terminate(o: Obj, sender: Obj)
+
+    @objc("initWithContentRect:styleMask:backing:defer:") fn window(o: Obj, move r: objc.CgRect, style: u64, backing: u64, wait: bool) -> Obj
+    @objc("setTitle:") fn set_title(o: Obj, s: Obj)
+    @objc("contentView") fn content(o: Obj) -> Obj
+    @objc("center") fn center(o: Obj)
+    @objc("makeKeyAndOrderFront:") fn front(o: Obj, sender: Obj)
+    @objc("makeFirstResponder:") fn focus(o: Obj, view: Obj) -> bool
+
+    @objc("addSubview:") fn add(o: Obj, child: Obj)
+    @objc("initWithFrame:") fn frame(o: Obj, move r: objc.CgRect) -> Obj
+    @objc("setFrame:") fn set_frame(o: Obj, move r: objc.CgRect)
+    @objc("buttonWithTitle:target:action:") fn button(c: objc.ObjcClass, title: Obj, target: Obj, action: objc.ObjcSel) -> Obj
+    @objc("labelWithString:") fn label(c: objc.ObjcClass, s: Obj) -> Obj
+    @objc("setAccessibilityLabel:") fn say(o: Obj, s: Obj)
+    @objc("accessibilitySubrole") fn subrole(o: Obj) -> Option<Obj>
+    @objc("stringValue") fn value(o: Obj) -> Obj
+    @objc("setStringValue:") fn set_value(o: Obj, s: Obj)
+
+    @objc("initWithBytes:length:encoding:") fn text(o: Obj, @ptr b: [u8], n: u64, how: u64) -> Option<Obj>
+    @objc("lengthOfBytesUsingEncoding:") fn bytes_in(o: Obj, how: u64) -> u64
+    @objc("getCString:maxLength:encoding:") fn read(o: Obj, @ptr mut b: [u8], room: u64, how: u64) -> bool
+
+    @objc("pasteboardWithUniqueName") fn private_board(c: objc.ObjcClass) -> Obj
+    @objc("clearContents") fn clear(o: Obj) -> i64
+    @objc("setString:forType:") fn put(o: Obj, s: Obj, kind: Obj) -> bool
+    @objc("stringForType:") fn get(o: Obj, kind: Obj) -> Option<Obj>
+    @objc("releaseGlobally") fn drop_board(o: Obj)
+
+    @objc("performSelector:withObject:afterDelay:") fn later(o: Obj, what: objc.ObjcSel, arg: Option<Obj>, seconds: f64)
+
+    fn secure_input() -> bool = "IsSecureEventInputEnabled"
+
+    @c_symbol("uiprobe_generate") fn on_generate() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>
+    @c_symbol("uiprobe_copy") fn on_copy() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>
+    @c_symbol("uiprobe_check") fn on_check() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>
+    @c_symbol("uiprobe_last") fn on_last() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> bool>
+}
+
+/// What the callbacks need, behind a handle in the target object's own field.
+struct Screen { app: Obj, window: Obj, field: Obj, strength: Obj, board: Obj }
+
+/// An NSString of these bytes. AppKit's copy of a password starts here and nothing can wipe it.
+fn ns(b: [u8]) -> Obj needs { Kit } {
+    match Kit.text(Kit.alloc(Kit.c_string()), b, b.len(), UTF8) {
+        .Some(o) => o
+        .None => Kit.make(Kit.c_string())
+    }
+}
+
+/// The same of a text that is no secret.
+fn words(s: str) -> Obj needs { Kit } {
+    let b = std.bytes.of_str(s)
+    ns(b.view_of())
+}
+
+/// Runs `f` with the screen that `this` belongs to. A callback that comes while another holds it is dropped.
+@inline
+fn with_screen(this: std.ffi.Ptr<u8>, f: |Screen| -> ()) needs { objc.ClassRuntime, std.Unsafe } {
+    objc.with_receiver<()>(this) { id =>
+        if objc.object_class<objc.AnyObj>(id) is .Some(cls) && objc.class_ivar(cls, "_screen") is .Some(iv) {
+            let box = objc.ivar_get<u64, objc.AnyObj>(id, iv)
+            if std.hot.try_box_take<Screen>(box) is .Some(s) {
+                f(s)
+                std.hot.box_put<Screen>(box, move s)
+            }
+        }
+    }
+}
+
+fn generate(s: Screen) needs { Kit, std.sys.Random } {
+    let style = genpass.PasswordStyle {}
+    let made = try { Option.Some(genpass.generate_password_system(style)?) } catch { genpass.Malformed { .. } | std.os.Errno { .. } => .None }
+    if move made is .Some(p) {
+        let text = ns(p.bytes())
+        p.wipe()
+        Kit.set_value(s.field, text)
+        Kit.release(text)
+        let line = words(genpass.strength_line(style))
+        Kit.set_value(s.strength, line)
+        Kit.release(line)
+    }
+}
+
+/// The field's text to a pasteboard of this program's own, marked as Vulti marks a secret.
+fn copy(s: Screen) needs { Kit } {
+    let plain = words("public.utf8-plain-text")
+    let concealed = words("org.nspasteboard.ConcealedType")
+    let empty = words("")
+    let _ = Kit.clear(s.board)
+    let _ = Kit.put(s.board, Kit.value(s.field), plain)
+    let _ = Kit.put(s.board, empty, concealed)
+    Kit.release(plain)
+    Kit.release(concealed)
+    Kit.release(empty)
+}
+
+/// The field's text in a buffer of Blood's, wiped before this returns. The answer is its length only.
+fn taken(s: Screen) -> u64 needs { Kit } {
+    let text = Kit.value(s.field)
+    let n = Kit.bytes_in(text, UTF8)
+    if n == 0 || n >= ROOM { return 0 }
+    let into: [u8; 256] = [0; 256]
+    let ok = Kit.read(text, mut into, ROOM, UTF8)
+    std.mem.volatile_zero(mut into)
+    if ok { n } else { 0 }
+}
+
+@c_fn("uiprobe_generate")
+pub fn hear_generate(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _sender: u64) {
+    provide { std.Unsafe, std.sys.Random.Live } { provide { Kit, objc.ClassRuntime } { with_screen(this) { s => generate(s) } } }
+}
+
+@c_fn("uiprobe_copy")
+pub fn hear_copy(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _sender: u64) {
+    provide { std.Unsafe } { provide { Kit, objc.ClassRuntime } { with_screen(this) { s => copy(s) } } }
+}
+
+/// The program works its own screen and says what it saw: lengths and yes or no, never a password.
+@c_fn("uiprobe_check")
+pub fn hear_check(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _sender: u64) {
+    provide { std.Unsafe, std.sys.Random.Live } {
+        provide { Kit, objc.ClassRuntime, std.sys.SystemStdio } {
+            with_screen(this) { s =>
+                let focused = Kit.focus(s.window, s.field)
+                std.sys.Stdio.eprintln("focus: ${focused}, secure input on: ${Kit.secure_input()}")
+                generate(s)
+                std.sys.Stdio.eprintln("bytes from the field: ${taken(s)}")
+                copy(s)
+                let plain = words("public.utf8-plain-text")
+                let held = if Kit.get(s.board, plain) is .Some(o) { Kit.bytes_in(o, UTF8) } else { 0 }
+                std.sys.Stdio.eprintln("bytes on the private pasteboard: ${held}")
+                let _ = Kit.clear(s.board)
+                let left = Kit.get(s.board, plain) is .Some(_)
+                Kit.release(plain)
+                std.sys.Stdio.eprintln("still there after clearing: ${left}")
+                let role = if Kit.subrole(s.field) is .Some(r) { Kit.bytes_in(r, UTF8) } else { 0 }
+                std.sys.Stdio.eprintln("subrole length (AXSecureTextField is 17): ${role}")
+                Kit.drop_board(s.board)
+                Kit.terminate(s.app, s.app)
+            }
+        }
+    }
+}
+
+@c_fn("uiprobe_last")
+pub fn hear_last(_this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _app: u64) -> bool { true }
+
+fn sel(name: std.ffi.CStr) -> objc.ObjcSel needs { objc.Runtime } { objc.Runtime.sel_register(name) }
+
+fn done(r: Result<(), objc.ClassError>) { assert r is .Ok(_) }
+
+/// The class whose methods the buttons call. A second one of its name cannot be made: the program runs once in its process.
+fn target_class() -> objc.ObjcClass needs { Kit, objc.Runtime, objc.ClassRuntime, std.Unsafe } {
+    match objc.allocate_class(Kit.c_object(), "UiProbeTarget") {
+        .Ok(b) => filled(move b)
+        .Err(_) => {
+            assert false
+            Kit.c_object()
+        }
+    }
+}
+
+fn filled(move b: objc.ClassBuilder) -> objc.ObjcClass needs { Kit, objc.Runtime, objc.ClassRuntime, std.Unsafe } {
+    done(objc.add_ivar(mut b, "_screen", 8, 8, objc.ENC_U64))
+    act(mut b, c"generate:", Kit.on_generate())
+    act(mut b, c"copyIt:", Kit.on_copy())
+    act(mut b, c"check:", Kit.on_check())
+    if objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> bool>(Kit.on_last()) is .Some(imp) {
+        done(objc.add_method(mut b, sel(c"applicationShouldTerminateAfterLastWindowClosed:"), imp, "B@:@"))
+    }
+    objc.register_class(move b)
+}
+
+fn act(mut b: objc.ClassBuilder, name: std.ffi.CStr, call: std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>) needs { objc.Runtime, objc.ClassRuntime, std.Unsafe } {
+    if objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>(call) is .Some(imp) { done(objc.add_method(mut b, sel(name), imp, "v@:@")) }
+}
+
+fn named(o: Obj, name: str) needs { Kit } {
+    let s = words(name)
+    Kit.say(o, s)
+    Kit.release(s)
+}
+
+pub fn main() needs { std.sys.Env } {
+    let check = std.sys.Env.arg(1) == .Some("check")
+    provide { std.Unsafe } {
+        provide { Kit, objc.Runtime, objc.ClassRuntime } {
+            provide { objc.DarwinAutoreleasePool } {
+                objc.with_autorelease_pool() {
+                    let app = Kit.app(Kit.c_app())
+                    let _ = Kit.policy(app, 0)
+                    let target = Kit.make(target_class())
+                    let window = Kit.window(Kit.alloc(Kit.c_window()), objc.CgRect.new(0.0, 0.0, 460.0, 120.0), 3, 2, false)
+                    let page = Kit.content(window)
+                    let field = Kit.frame(Kit.alloc(Kit.c_secure()), objc.CgRect.new(20.0, 70.0, 240.0, 24.0))
+                    named(field, "Password")
+                    let title = words("Prototype: synthetic data")
+                    Kit.set_title(window, title)
+                    let strength = Kit.label(Kit.c_label(), title)
+                    Kit.set_frame(strength, objc.CgRect.new(20.0, 30.0, 420.0, 20.0))
+                    let make = Kit.button(Kit.c_button(), words("Generate"), target, sel(c"generate:"))
+                    Kit.set_frame(make, objc.CgRect.new(270.0, 66.0, 90.0, 32.0))
+                    let take = Kit.button(Kit.c_button(), words("Copy"), target, sel(c"copyIt:"))
+                    Kit.set_frame(take, objc.CgRect.new(365.0, 66.0, 75.0, 32.0))
+                    for v in [field, strength, make, take] { Kit.add(page, v) }
+
+                    let screen = Screen { app, window, field, strength, board: Kit.private_board(Kit.c_board()) }
+                    let held = std.ffi.Ptr.from_raw<u8>(target.raw)
+                    let box = std.hot.box_new<Screen>(screen)
+                    objc.with_receiver<()>(held) { id =>
+                        if objc.object_class<objc.AnyObj>(id) is .Some(cls) && objc.class_ivar(cls, "_screen") is .Some(iv) {
+                            objc.ivar_set<u64, objc.AnyObj>(id, iv, box)
+                        }
+                    }
+                    Kit.set_delegate(app, target)
+                    Kit.center(window)
+                    Kit.front(window, app)
+                    Kit.activate(app, true)
+                    if check { Kit.later(target, sel(c"check:"), .None, 1.0) }
+                    Kit.run(app)
+                }
+            }
+        }
+    }
+}

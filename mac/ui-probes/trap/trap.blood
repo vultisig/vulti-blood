@@ -1,0 +1,37 @@
+/// What a trap inside a callback does to the program around it. loop.c stands for AppKit's event loop: it calls back three times.
+/// Runs on Linux and on a Mac. The second callback divides by zero while a `defer` is waiting.
+namespace uitrap
+
+extern service Loop {
+    fn run(times: u32, f: std.ffi.CFn<fn(u32) -> ()>) -> u32 = "uitrap_run"
+    fn note(what: u32) = "uitrap_note"
+    @c_symbol("uitrap_event") fn event() -> std.ffi.CFn<fn(u32) -> ()>
+}
+
+fn zero_at_two(n: u32) -> u32 { if n == 2 { 0 } else { 1 } }
+
+@c_fn("uitrap_event")
+pub fn on_event(n: u32) {
+    provide { Loop } {
+        Loop.note(100 + n)
+        defer Loop.note(200 + n)
+        let left = 10 / zero_at_two(n)
+        Loop.note(300 + left)
+    }
+}
+
+/// The loop inside a library, as a Swift program would start it.
+@export("uitrap_start")
+pub fn start() -> u32 { provide { Loop } { Loop.run(4, Loop.event()) } }
+
+/// One event handed to Blood by a loop that belongs to the host, as in a Swift shell.
+@export("uitrap_one")
+pub fn one(n: u32) -> u32 {
+    provide { Loop } {
+        Loop.note(100 + n)
+        defer Loop.note(200 + n)
+        10 / zero_at_two(n)
+    }
+}
+
+pub fn main() { provide { Loop } { let _ = Loop.run(4, Loop.event()) } }

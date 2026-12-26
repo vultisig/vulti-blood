@@ -1,0 +1,58 @@
+// An AppKit screen in Blood alone, over upstream's pkg/objc. ../build.sh puts it beside that package and blood/genpass.
+Package {
+    name: "uiprobe"
+    entry: "uiprobe.main"
+    caps: [.Random, .Env, .Stdio]
+    deps: [Dep { name: "objc", allow_ffi: true }]
+    ffi: Ffi {
+        symbols: [
+            "IsSecureEventInputEnabled"
+            "NSApplication"
+            "NSButton"
+            "NSObject"
+            "NSPasteboard"
+            "NSSecureTextField"
+            "NSString"
+            "NSTextField"
+            "NSWindow"
+            "accessibilitySubrole"
+            "activateIgnoringOtherApps:"
+            "addSubview:"
+            "alloc"
+            "buttonWithTitle:target:action:"
+            "center"
+            "clearContents"
+            "contentView"
+            "getCString:maxLength:encoding:"
+            "initWithBytes:length:encoding:"
+            "initWithContentRect:styleMask:backing:defer:"
+            "initWithFrame:"
+            "labelWithString:"
+            "lengthOfBytesUsingEncoding:"
+            "makeFirstResponder:"
+            "makeKeyAndOrderFront:"
+            "new"
+            "pasteboardWithUniqueName"
+            "performSelector:withObject:afterDelay:"
+            "release"
+            "releaseGlobally"
+            "run"
+            "setAccessibilityLabel:"
+            "setActivationPolicy:"
+            "setDelegate:"
+            "setFrame:"
+            "setString:forType:"
+            "setStringValue:"
+            "setTitle:"
+            "sharedApplication"
+            "stringForType:"
+            "stringValue"
+            "terminate:"
+            "uiprobe_check"
+            "uiprobe_copy"
+            "uiprobe_generate"
+            "uiprobe_last"
+        ]
+        macos: Link { frameworks: ["AppKit", "Carbon"] }
+    }
+}
