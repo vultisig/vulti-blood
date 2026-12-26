@@ -10,16 +10,19 @@
 | 5 WireGuard | **done**, works with the real wireguard-go both ways; sealing 1280 bytes up to 5% slower, so not accepted yet | `wireguard.md` |
 | 6 TCP over IPv6 | **done**, works with gVisor set up as tailcat has it, both ways; no SACK, so up to 5 times slower than gVisor where packets change order | `tcp6.md` |
 | 4 to 6 joined | **works with the real tailcat, both ways**; a stall in long transfers was found by the speed test and mended | `tailcat.md` |
-| 3 iroh relay, 8 iroh QUIC, 9 and 10 direct paths | not started; iroh is last (decision 22) | `iroh-wire.md` |
+| TLS to the relay, relay choice, rejoin | parity stage 1, not started | `plan.md` |
+| SACK and CUBIC (from gVisor) | parity stage 2, not started | `plan.md`, `tcp6.md` |
+| direct paths, moving between networks | parity stage 3, needs the owner's Mac for two networks | `plan.md` |
+| iroh relay, then iroh QUIC | parity stage 4, last | `plan.md`, `iroh-wire.md` |
 
-## Next
+## Next (parity, decision 25 — `plan.md` has the full table and the per-stage proof)
 
-1. The residue scan and the reading of the machine code for the new cryptographic code, where those reports say it was not done.
-2. TLS to the relay (upstream's `pkg/tls`), choosing a relay, joining again: without these no real relay can be used.
-3. The relay-key crash in tailcat: qualified for the owner in `relay-key-crash.md` (DoS, upstream already fixed, the app's pin and tailcat `main` not yet). Nothing filed.
-4. The agent (`blood/helpers/agent_net`, frozen): mDNS and tailcat in place of its stand-ins.
-5. SACK, if long or reordering paths matter (`tcp6.md`).
-6. The same on the moved fork: `vultisig/blood`, branch `vulti/all-0.0.23`, `0236ff9a`, source only. Not built here yet.
+1. **Stage 1**: TLS to the relay (upstream `pkg/tls` X.509 under the DERP client), fetch the relay map and choose a region, rejoin on drop/`Gone`/`Restarting`. Loopback against our own TLS relay, then one public-relay run. **Blocked for the public run on allowing `tailcat.dev` and `controlplane.tailscale.com` / `*.tailscale.com`** (403 here now); the loopback part is not blocked.
+2. **Stage 2**: SACK and CUBIC ported from gVisor (closes the up-to-5x gap in `tcp6.md`).
+3. **Stage 3**: direct paths and moving between networks, from magicsock/disco; a real two-network run needs the owner's Mac + a cloud session (listed in `plan.md`).
+4. **Stage 4**: iroh relay, then iroh QUIC (on upstream's C `pkg/quic` first, then Blood).
+
+Also owed: the `std.crypto.x25519` stack-residue reproducer on upstream dev (decision 16). The relay-key crash is qualified (`relay-key-crash.md`), nothing filed. The agent's stand-ins (`blood/helpers/agent_net`, frozen) and the moved fork remain for later.
 
 ## Speed
 
