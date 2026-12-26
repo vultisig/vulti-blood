@@ -8,7 +8,7 @@ set -e
 touch posted.tsv
 for f in $(grep -v '^#' READY); do
   if grep -q "^$f	" posted.tsv; then echo "already posted: $f"; continue; fi
-  tail -n +3 "../$f.md" | sed '1{/^$/d}' > "/tmp/issue-body-$$.md"
+  tail -n +3 "../$f.md" | sed '1{/^$/d;}' > "/tmp/issue-body-$$.md"
   on=$(sed -n '1s/^Comment-on: //p' "../$f.md")
   if [ -n "$on" ]; then
     # A comment on an existing issue: line 2 must say it is cleared.
