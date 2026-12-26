@@ -158,6 +158,8 @@ typedef NSInteger NSAccessibilityPriorityLevel;
 #define NSAccessibilityFocusedUIElementChangedNotification @"AXFocusedUIElementChanged"
 NSString *NSAccessibilityRoleDescription(NSString *role, NSString *subrole);
 NSString *NSAccessibilityActionDescription(NSString *action);
+NSArray *NSAccessibilityUnignoredChildren(NSArray *a);
+extern id g_view_parent;
 void NSAccessibilityPostNotification(id element, NSString *name);
 void NSAccessibilityPostNotificationWithUserInfo(id element, NSString *name, NSDictionary *info);
 extern unsigned g_posted;  // notifications so far
@@ -169,6 +171,7 @@ extern unsigned g_posted;  // notifications so far
 @end
 @interface NSView : NSObject { NSWindow *_window; }
 @property (nonatomic, retain) NSWindow *window;
+- (void)setAccessibilityParent:(id)p;
 @property (readonly) NSRect visibleRect;
 - (NSRect)visibleRect;
 - (NSRect)convertRect:(NSRect)r toView:(NSView *)v;
