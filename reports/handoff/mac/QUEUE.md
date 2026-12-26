@@ -66,7 +66,8 @@ anywhere.
     without your three lines and rerun `sysprobe check`.
 11. **Toolkit, accessibility part**: `reports/handoff/mac/ui/a11y.md`
     parts 1 and 2 only (they need no person), vultisig/blood
-    `vulti/ui-a11y` at `5480e506`, probe in `mac/ui-probes/a11y/`. Expect
+    `vulti/ui-a11y` at `7b05d1b8` or later (NOT `5480e506`, which has a
+    known fault and does not build with today's vulti-blood main), probe in `mac/ui-probes/a11y/`. Expect
     compile errors: no Objective-C there and not `ax.swift` either has met
     Apple's headers. Answer its two questions: does VoiceOver's scroll
     request arrive as it expects (as far as the accessibility API shows
