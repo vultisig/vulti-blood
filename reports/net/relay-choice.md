@@ -62,9 +62,9 @@ The map and the relays are checked as every relay is: by the system's roots, or 
 |---|---|
 | `blood test blood/net/relaymap` | 16 of 16: the table of cases (199, 200, 201 ms; exactly two thirds and one less, at 201, 300, 301, 4000 ms), starts that fail in every order, regions, map answers |
 | `checks/net/relaymap/swift.py`: **the Swift's own lines** beside the Blood, both back ends | 22,800 of 22,800 the same. How far that goes: there is no Swift here, so the 20 lines of `startTailcatServer` are taken out of the file and turned into Python line by line, by a table that stops at any line it does not know. Conditions, order and the 200 are the Swift's; what measuring and starting give is made up. Rules 1 to 6, not 7 to 9 |
-| `live.sh ... nearest`, both back ends: relays of 1 to 260 ms and a map server on 127.0.0.x, and Tailscale's own relay | 50 of 50: each `why`, who was asked how often (3 requests, 1 connection), relays and maps that say nothing, are gone, or have another's certificate; tokens; a Go and a Blood client through the relay chosen; no thread or descriptor left after 40 |
+| `live.sh ... nearest`, both back ends: relays of 1 to 260 ms and a map server on 127.0.0.x, and Tailscale's own relay | 52 of 52: each `why`, who was asked how often (3 requests, 1 connection), relays and maps that say nothing, are gone, or have another's certificate; tokens; a Go and a Blood client through the relay chosen; no thread or descriptor left after 40, none after a cancel |
 | the same built as for iOS, with a judge | 3 of 3 |
-| Broken copies | `checks/net/relaymap/broken.py` 36 of 36 (`broken.txt`; one got through at first, a test was mended), `checks/net/libtailcat/broken.py` 28 to 42: being run |
+| Broken copies | `checks/net/relaymap/broken.py` 36 of 36 (`broken.txt`; one got through at first, a test was mended), `checks/net/libtailcat/broken.py` 15 of 15 (28 to 42), and the 28 older ones; an unbroken copy passes. At first a hang of the test itself counted as a finding for some; mended, all run again |
 
 Rules 7 to 9 are compared by reading and by the live test, not with the app's code.
 
