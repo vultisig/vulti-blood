@@ -1,0 +1,34 @@
+ok   wait locked    [locked]
+ok   axout AXEnhancedUserInterface    [locked]
+ok   press Unlock    [keyopen]
+ok   wait keyopen    [keyopen]
+ok   sleep 0.3    [keyopen]
+ok   drop picture.png    [emergencyopen]
+ok   wait emergencyopen    [emergencyopen]
+ok   sleep 0.4    [emergencyopen]
+ok   type Vault name    [emergencyopen]
+ok   press Open    [unlocked]
+ok   wait unlocked    [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   rows   amber.example|ada@mail.example, login.bridge.example|bob  | query ""  [unlocked]
+ok   state   screen unlocked, hasMain true, entries 2, error -, checkError -  [unlocked]
+ok   nav settings    [unlocked]
+ok   sleep 0.8    [unlocked]
+ok   press Delete vault    [unlocked]
+ok   sleep 0.8    [unlocked]
+ok   tree   
+    AXHeading Delete vault
+    AXTextField Type DELETE
+    AXButton Cancel
+    AXStaticText Delete vault (disabled)  [unlocked]
+ok   type Type DELETE    [unlocked]
+ok   press Delete vault    [locked]
+ok   sleep 1.5    [locked]
+ok   state   screen locked, hasMain false, entries 0, error -, checkError -  [locked]
+ok   tree   
+    AXHeading VULTI
+    AXStaticText A private vault for passwords, files and 2FA codes
+    AXButton Scan
+    AXButton Add vault  [locked]
+ok   end     [locked]
+

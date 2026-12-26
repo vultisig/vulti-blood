@@ -1,0 +1,17 @@
+wait	locked	8
+waitfile	/x/again.png	30
+drop	/x/again.png
+wait	unlocked	20
+expect	Linked to Mac A	3
+compare	birch.example	bea	Birch pass 3	
+sleep	1
+press	Lock
+wait	locked	5
+# Without the other device the name alone opens nothing: a code, and Cancel.
+press	Unlock
+type	Vault name	blood test one
+press	Unlock
+wait	hosting	5
+press	Cancel
+wait	locked	3
+state

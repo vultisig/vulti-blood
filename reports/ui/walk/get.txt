@@ -1,0 +1,52 @@
+ok   wait locked    [locked]
+ok   axout AXEnhancedUserInterface    [locked]
+ok   sleep 0.5    [locked]
+ok   type #0    [locked]
+ok   press Get    [locked]
+ok   sleep 1    [locked]
+ok   tree   
+    AXTextField Site, App or File / amber.example
+    AXStaticText Get (disabled)
+    AXHeading amber.example
+    AXStaticText Username
+    AXStaticText ada@mail.example
+    AXButton Copy username
+    AXStaticText Password
+    AXStaticText ••••••••••
+    AXButton Reveal
+    AXButton Copy password
+    AXStaticText Notes
+    AXStaticText first note é ✓
+    AXButton Copy notes  [locked]
+ok   shot 50-get    [locked]
+ok   type #0    [locked]
+ok   press Get    [locked]
+ok   sleep 1    [locked]
+ok   tree   
+    AXTextField Site, App or File / nothere.example
+    AXStaticText Get (disabled)
+    AXHeading None found  [locked]
+ok   type #0    [locked]
+ok   press Get    [locked]
+ok   sleep 1    [locked]
+ok   tree   
+    AXTextField Site, App or File / Test Bank
+    AXStaticText Get (disabled)
+    AXHeading None found
+    AXStaticText Try the full site, e.g. test bank.com  [locked]
+ok   type #0    [locked]
+ok   press Get    [locked]
+ok   sleep 1    [locked]
+ok   tree   
+    AXTextField Site, App or File / reuse
+    AXStaticText Get (disabled)
+    AXHeading reuse.example
+    AXStaticText Username
+    AXStaticText carl
+    AXButton Copy username
+    AXStaticText Password
+    AXStaticText ••••••••••
+    AXButton Reveal
+    AXButton Copy password  [locked]
+ok   end     [locked]
+

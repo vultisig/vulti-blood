@@ -1,0 +1,18 @@
+wait	locked	8
+press	Unlock
+drop	picture.png
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+addmany	10000	login
+press	All
+wheel
+wheel
+type	Search	a
+type	Search	login99
+nav	query:
+press	Password health
+nav	back
+press	Lock
+wait	locked	5
+end

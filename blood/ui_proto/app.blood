@@ -150,8 +150,9 @@ pub fn App.unlock(mut s: App, size: u64) {
         (list_model.CARDS, "Cards", "creditcard"), (list_model.CARDS + 1, "IDs", "person.text.rectangle"),
         (list_model.CARDS + 2, "Wi-Fi", "wifi"), (list_model.CARDS + 3, "Notes", "note.text"),
     ]
+    let counts = s.view(list_model.ALL, "")
     for (filter, name, symbol) in move kinds {
-        let n = s.rows(filter, "").len()
+        let n = counts.counts[filter.to_u64()]
         s.kinds.push((filter, move name, move symbol, n))
     }
     s.folders = []
@@ -187,62 +188,81 @@ fn App.forget_made(mut s: App) {
     s.made = ""
 }
 
-fn App.rows(s: App, filter: u8, query: str) -> Vec<u64> {
-    list_model.visible(s.vault.rows, list_model.Ask {
-        query: query.clone(), sort: if s.sort == LATELY { list_model.NAME } else { s.sort }, filter
-        factor: list_model.Factor { way: list_model.ANY, key: "", shown: "" }, only: .None
-    })
+/// What the core's list shows. `LATELY` is this prototype's own sort.
+fn App.view(s: App, kind: u8, query: str) -> list_model.View {
+    let used: Vec<list_model.Used> = []
+    s.vault.used.for_each { (id: str, at: u64) -> () => used.push(list_model.Used { id: id.clone(), at }) }
+    list_model.view(s.vault.rows, [], list_model.Ask {
+        query: query.clone(), sort: if s.sort == LATELY { list_model.NAME } else { s.sort }, kind, factor: .None, pill: list_model.NO_PILL, used
+    }, .None)
 }
 
 /// The lines for the side, sort and search as they are now.
 pub fn App.fill(mut s: App) {
-    let v = s.vault.rows
-    let query = s.query.value.clone()
-    let rows = s.rows(if s.side is .Kind(f) { f } else { list_model.ALL }, query)
+    let v = s.view(if s.side is .Kind(f) { f } else { list_model.ALL }, s.query.value)
+    let keep: Vec<bool> = Vec.filled(s.vault.rows.len(), true)
     match s.side {
         .Folder(at) => {
-            let there: std.Set<u64> = std.Set.new()
-            for i in list_model.file_tree.files_in(v, s.folders[at].0) { let _ = there.insert(i) }
-            rows.retain { i => there.contains(i) }
+            keep = Vec.filled(s.vault.rows.len(), false)
+            for i in list_model.file_tree.files_in(s.vault.rows, s.folders[at].0) { keep[i] = true }
         }
-        .Label(at) => rows.retain { i => v[i].label == s.labels[at].0 },
-        .Recent => rows = list_model.recent(v, rows, s.vault.used),
+        .Label(at) => { for i in 0..s.vault.rows.len() { keep[i] = s.vault.rows[i].label == s.labels[at].0 } }
         _ => (),
     }
     let lines: Vec<Line> = []
-    let plain = s.sort == list_model.NAME && !(s.side is .Recent)
-    if plain && query.is_empty() {
-        for sec in list_model.sections(v, rows) {
+    let found: u64 = 0
+    let all = !(s.side is .Folder(_)) && !(s.side is .Label(_))
+    if s.side is .Recent {
+        for row in v.recent { lines.push(s.under(row)) }
+        found = v.recent.len()
+    } else if s.sort == LATELY {
+        // What was opened last, then the rest as they are.
+        for row in v.recent { if keep[row] { lines.push(s.under(row)); keep[row] = false } }
+        for row in v.rows { if keep[row] { lines.push(s.under(row)) } }
+        found = lines.len()
+    } else if v.long && all {
+        let at: u64 = 0
+        let site: u64 = 0
+        for sec in v.sections {
             lines.push(.Head { text: std.text.from_utf8_slice([sec.letter][0..1]) ?? "#" })
-            for r in sec.rows {
-                match r {
-                    .One(row) => lines.push(under(v[row], row)),
+            for line in at..at + sec.lines {
+                if site < v.sites.len() && v.sites[site].line == line {
                     // The app has one row for a site with several logins, that opens a page of them.
-                    .Site { rows: more, .. } => for row in more { lines.push(under(v[row], row)) },
-                }
+                    for row in v.sites[site].logins { lines.push(s.under(row)) }
+                    site += 1
+                } else { lines.push(s.under(v.lines[line])) }
             }
+            at += sec.lines
         }
+        found = v.rows.len()
     } else if s.sort == list_model.USERNAME {
-        for g in list_model.username_groups(v, rows) {
-            lines.push(.Head { text: if g.heading.is_empty() { "No username" } else { g.heading.clone() } })
-            for row in g.rows { lines.push(under(v[row], row)) }
+        let at: u64 = 0
+        for g in v.groups {
+            let head = false
+            for i in at..at + g.count {
+                if !keep[v.rows[i]] { continue }
+                if !head { lines.push(.Head { text: if g.name.is_empty() { "No username" } else { g.name.clone() } }); head = true }
+                lines.push(s.under(v.rows[i]))
+                found += 1
+            }
+            at += g.count
         }
     } else {
-        let order = if s.sort == LATELY || plain { list_model.recent_first(rows, list_model.recent(v, rows, s.vault.used)) } else { rows.clone() }
-        for row in order { lines.push(under(v[row], row)) }
+        for row in v.rows { if keep[row] { lines.push(s.under(row)) } }
+        found = lines.len()
     }
-    s.found = rows.len()
+    s.found = found
     s.list = list_of(lines, std.num.max(s.h - TOP, ROW))
     s.lines = move lines
     s.picked = .None
     s.version += 1
 }
 
-fn under(e: list_model.Entry, row: u64) -> Line {
-    let more = if e.item is .Some(i) {
-        let kinds = item.KINDS
-        if item.kind(kinds, i.kind) is .Some(k) { k.name.clone() } else { "" }
-    } else { e.username.clone() }
+fn App.under(s: App, row: u64) -> Line {
+    let kinds = item.KINDS
+    let more = if s.vault.rows[row].item.is_some() {
+        if item.kind(kinds, s.vault.kept[row].kind) is .Some(k) { k.name.clone() } else { "" }
+    } else { s.vault.rows[row].username.clone() }
     .Row { row, more }
 }
 
@@ -268,17 +288,18 @@ fn App.open_row(mut s: App, row: u64) {
     s.reveal = ""
     s.status = ""
     s.strength = strength(s.vault.kept[row].password)
-    s.vault.used = list_model.noting(s.vault.used, s.vault.rows[row].id, s.now)
+    s.vault.used = list_model.used.noting(s.vault.used, s.vault.rows[row].id, s.now)
 }
 
 /// What `health` makes of a password: its weak line, or how long it holds
 /// (as `genpass` says it of one it makes).
 fn strength(password: str) -> str {
     if password.is_empty() { return "" }
-    let lists = health.Lists.new()
-    if health.weak_line(password, [], lists) is .Some(w) { return "Weak. $w" }
-    let bits = health.estimate_bits(password, [], lists)
-    let d = genpass.human_duration(std.f64.pow(2.0, bits.to_f64() - 1.0) / genpass.PROPER_GUESSES_PER_SEC)
+    // In 2^-20ths of a bit since `health` counts in whole numbers.
+    let bits = health.estimate_bits(password, []).to_f64() / 1048576.0
+    let secs = std.f64.pow(2.0, bits - 1.0) / genpass.PROPER_GUESSES_PER_SEC
+    let d = genpass.human_duration(secs)
+    if secs < health.WEAK_BELOW_SECS { return "Weak. Guessing it takes ${if d.starts_with("under") { "" } else { "about " }}$d." }
     if d.starts_with("under") || d.starts_with("more than") { "Takes $d to guess." } else { "Takes about $d to guess." }
 }
 

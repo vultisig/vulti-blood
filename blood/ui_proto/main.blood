@@ -33,7 +33,7 @@ fn menus(host: u64) needs { Shim } {
 /// The context menu of a row, and the message each of its items is.
 fn context(s: App, row: u64) -> str {
     let e = s.vault.rows[row]
-    if !e.is_login() { return "${CONTEXT + 4}|Open|" }
+    if !e.login() { return "${CONTEXT + 4}|Open|" }
     let out = "${CONTEXT}|Copy username|\n${CONTEXT + 1}|Copy password|"
     if e.totp { out.push("\n${CONTEXT + 2}|Copy code|") }
     out.push("\n-\n${CONTEXT + 3}|Open site|")
@@ -95,7 +95,7 @@ pub fn main() -> u8 {
                 })
                 sh.on_change { info => .Size { info } }
                 if s.open && s.apart is .Some(row) {
-                    sh.window_with(Win.Entry, s.vault.rows[row].title, ui.app.WindowSpec {
+                    sh.window_with(Win.Entry, s.vault.kept[row].title, ui.app.WindowSpec {
                         kind: .Standard { initial_size: ui.app.Size.new(460.0, 440.0), min: .Some(ui.app.Size.new(380.0, 240.0)) }, theme
                     })
                     sh.on_close(.ApartClosed)
@@ -189,7 +189,7 @@ fn generate(mut s: App) needs { std.sys.Random } {
     let made = try { Option.Some(genpass.generate_password_system(s.style)?) } catch { _ => .None }
     if move made is .Some(secret) {
         // To be drawn it has to be a text of the toolkit's; this one is wiped.
-        s.made = std.text.from_utf8_slice(secret.expose_bytes()) ?? ""
+        s.made = std.text.from_utf8_slice(secret.bytes()) ?? ""
         secret.wipe()
     }
 }

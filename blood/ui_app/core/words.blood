@@ -1,0 +1,97 @@
+// The app's text in the person's language, as Words.swift: the same files,
+// i18n/words/*.json, by the English text as it stands in the code. "Back||of a
+// card" is one English word with two meanings: what follows || is never shown.
+namespace app.words
+
+pub const LANGUAGES: [str; 11] = ["en", "de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt-BR", "zh-Hans"]
+
+pub struct Words {
+    language: str = "en"
+    one: std.Map<str, str>
+    /// By the text, a bar and the plural's form.
+    many: std.Map<str, str>
+}
+
+pub fn Words.english() -> Words { Words { one: std.Map.new(), many: std.Map.new() } }
+
+/// The table in `json`, over English where it lacks a text. None: not a table.
+pub fn Words.read(language: str, json: [u8]) -> Option<Words> {
+    let doc = key_shares.sjson.Doc.parse_text(json, key_shares.sjson.Limits {})?
+    let r = doc.root()
+    if !r.is_object() { return .None }
+    let w = Words { language: language.clone(), one: std.Map.new(), many: std.Map.new() }
+    let it = r.members()
+    while it.next(r) is .Some(m) {
+        let en = m.name.own()?
+        if m.value.is_object() {
+            let forms = m.value.members()
+            while forms.next(m.value) is .Some(f) { w.many.insert("$en|${f.name.own()?}", f.value.own()?) }
+        } else if m.value.own() is .Some(t) { w.one.insert(en, t) }
+    }
+    .Some(w)
+}
+
+fn plain(en: str) -> view str { en[0..en.find("||") ?? en.len()] }
+
+pub fn Words.t(w: Words, en: str) -> str {
+    if w.one.get_view(en) is .Some(t) { if !t.is_empty() { return t.to_owned() } }
+    plain(en).clone()
+}
+
+/// {0}, {1} filled in, in one pass: a value that holds "{1}" itself stays as it is.
+fn put(text: str, values: [str]) -> str {
+    let b = std.bytes.Bytes.with_capacity(text.len() + 32)
+    let t: [u8] = text
+    let i: u64 = 0
+    while i < t.len() {
+        if t[i] == '{' && i + 2 < t.len() && t[i + 2] == '}' && t[i + 1] >= '0' && (t[i + 1] - '0').to_u64() < values.len() {
+            b.push_str(values[(t[i + 1] - '0').to_u64()])
+            i += 3
+        } else {
+            b.push_byte(t[i])
+            i += 1
+        }
+    }
+    let out = b.to_str() ?? ""
+    b.zeroize()
+    out
+}
+
+pub fn Words.with(w: Words, en: str, values: [str]) -> str { put(w.t(en), values) }
+
+/// The plural form for whole numbers (CLDR), as Words.swift has them.
+fn form(language: str, n: u64) -> str {
+    match language {
+        "ja" | "ko" | "zh-Hans" => "other",
+        "fr" | "pt-BR" => if n < 2 { "one" } else { "other" },
+        "pl" => if n == 1 { "one" } else if n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) { "few" } else { "many" },
+        _ => if n == 1 { "one" } else { "other" },
+    }
+}
+
+/// A count: {0} is `n`, {1} on are `values`.
+pub fn Words.count(w: Words, n: u64, en: str, values: [str]) -> str {
+    let all: Vec<str> = ["$n"]
+    for i in 0..values.len() { all.push(values[i].clone()) }
+    let t = w.many.get_view("$en|${form(w.language, n)}")
+    put(if t is .Some(x) { x } else { plain(en) }, all)
+}
+
+const MONTHS: [str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+/// A day: "3 Mar 2026", or 2026-03-03 where the language is another. In UTC: the
+/// system's own way with dates, and its time zone, wait for the `shell` session.
+pub fn Words.day(w: Words, seconds: u64) -> str {
+    // Howard Hinnant's days to a civil date, from 0000-03-01.
+    let z = seconds / 86400 + 719468
+    let era = z / 146097
+    let doe = z % 146097
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    let mp = (5 * doy + 2) / 153
+    let d = doy - (153 * mp + 2) / 5 + 1
+    let m = if mp < 10 { mp + 3 } else { mp - 9 }
+    let y = yoe + era * 400 + (if m <= 2 { 1 } else { 0 })
+    if w.language == "en" { return "$d ${MONTHS[m - 1]} $y" }
+    "$y-${if m < 10 { "0" } else { "" }}$m-${if d < 10 { "0" } else { "" }}$d"
+}

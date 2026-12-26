@@ -1,0 +1,220 @@
+// The vault's list: the bar with Lock and the menus, search, and the lines in
+// view (VaultViews.swift, `VaultList`).
+namespace app
+
+const SORTS: [(u8, str); 5] = [(0, "Name"), (1, "Newest"), (2, "Recently changed"), (3, "Label"), (4, "Username")]
+const KIND_NAMES: [str; 9] = ["Passwords", "Files", "2FA", "Cards", "IDs", "Wi-Fi", "Notes", "Secret keys", "All"]
+
+fn item_symbol(kind: str) -> str {
+    match kind { "card" => "creditcard", "identity" => "person.text.rectangle", "wifi" => "wifi", "note" => "note.text", "ssh" => "terminal", "secret" => "key.horizontal", _ => "square.text.square" }
+}
+
+@overflow(wrap)
+fn mix(a: u64, b: u64) -> u64 { (a ^ b) * 1099511628211 + (a >> 29) }
+
+fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    v.col("list", ui.Box.fill()) { mut v =>
+        // Clear of the window's own buttons, which are over what is drawn.
+        v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: 8.0, align: .Center, pad: ui.Insets { left: 84.0, top: 8.0, right: 16.0, bottom: 0.0 } }) { mut v =>
+            say_button(s, mut v, "lock", "Lock", .Link, true, c, .Lock)
+            app.look.say(mut v, "name", "Vulti", 15.0, ui.FACE_SEMIBOLD, c.text)
+            v.describe_heading()
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            app.look.icon(mut v, "sort", s.t("Sort"), "arrow.up.arrow.down", c.primary, .Menu { which: MENU_SORT })
+            if s.shown.filter && s.sort != list_model.RETIRED { app.look.icon(mut v, "kind", s.t("Show"), "line.3.horizontal.decrease.circle", c.primary, .Menu { which: MENU_KIND }) }
+            app.look.icon(mut v, "settings", s.t("Settings"), "gearshape", c.primary, .Settings)
+            app.look.icon(mut v, "add", s.t("Add"), "plus.circle.fill", c.primary, .Menu { which: MENU_ADD })
+        }
+        v.row("bar", ui.Box { h: .Fixed { pt: TOP - 52.0 }, gap: 10.0, align: .Center, pad: ui.Insets.xy(16.0, 8.0) }) { mut v =>
+            let st = v.style(ui.Style { pad: ui.Insets.xy(12.0, 7.0), radius: 8.0, focus_for: search_id(), bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line.with_alpha(0.5)) })
+            v.text_field("q", s.t("Search"), s.fields[SEARCH], ui.FieldSpec { style: st }) { move change => .Edit { at: SEARCH, change: move change } }
+            say_button(s, mut v, "health", "Password health", .Link, true, c, .Health)
+        }
+        if !s.error.is_empty() { app.look.say(mut v, "error", s.error, app.look.CALLOUT, ui.FACE_MEDIUM, c.error) }
+        if s.open.stored.key_unchecked is .Some(_) && !s.by_key { app.look.warning(mut v, "unsaved", s.t("Your emergency key is not saved. With two devices it is the only way back if one is lost."), c) }
+        if s.lines.is_empty() {
+            v.col("none", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                app.look.say(mut v, "t", s.t(if s.open.contents.entries.is_empty() { "Nothing here yet" } else { "None found" }), app.look.BODY, ui.FACE_REGULAR, c.soft)
+            }
+        } else { draw_lines(s, mut v, c) }
+        v.row("foot", ui.Box { style: v.style(ui.Style { bg: .Some(c.card) }), h: .Fixed { pt: FOOT }, gap: 8.0, align: .Center, justify: .Center }) { mut v =>
+            if s.by_key {
+                app.look.symbol(mut v, "key", "key.fill", 11.0, c.soft)
+                app.look.say(mut v, "with", s.t("Opened with your key"), app.look.SMALL, ui.FACE_REGULAR, c.soft)
+                if s.key_share != 0 && !s.flow.on() { say_button(s, mut v, "device", "Add device", .Link, true, c, .AddDevice) }
+            } else {
+                let to = if s.flow.turn == .Linked { s.words.with("Linked to {0}", [s.device_name(s.open.stored, s.flow.peer)]) } else { s.t("Not linked") }
+                app.look.say(mut v, "with", to, app.look.SMALL, ui.FACE_REGULAR, c.soft)
+            }
+        }
+    }
+}
+
+fn draw_lines(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let at = s.list.shown()
+    let h = s.list_height()
+    let rev = mix(mix(mix(s.version, s.list.offset().to_u64()), if s.dark { 1 } else { 0 }), mix(s.w.to_u64(), s.h.to_u64()))
+    v.col_rev("lines", rev, ui.Box { h: .Fixed { pt: h } }) { mut v =>
+        v.list("rows", ui.Box { h: .Fixed { pt: h } }, at) { mut v =>
+            for i in at.first..std.num.min(at.end, s.lines.len()) { draw_line(s, mut v, i, c) }
+            if at.sticky is .Some(p) && p.row < s.lines.len() {
+                if s.lines[p.row] is .Head { text, count } {
+                    v.row("pin", ui.Box { style: v.style(ui.Style { pad: ui.Insets.xy(20.0, 0.0), bg: .Some(c.surface) }), h: .Fixed { pt: HEAD }, align: .Center }) { mut v =>
+                        v.decorative()
+                        app.look.say(mut v, "t", if count > 0 { "$text  $count" } else { text.clone() }, app.look.CALLOUT, ui.FACE_SEMIBOLD, c.soft)
+                        v.decorative()
+                    }
+                }
+            }
+        }
+    }
+    v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.Wheel { dy }), _ => ui.Reply.Pass } }
+}
+
+/// A row that can be pressed: what a reader says of it, and what it does. The
+/// wheel is passed on by the row itself (blood/ui_proto/wheel_tests.blood).
+@inline
+fn pressed_row(mut v: ui.View<Msg>, i: u64, said: str, h: f32, c: app.look.Ink, move msg: Msg, body: |mut ui.View<Msg>| -> ()) {
+    v.stack_ix(i, ui.Box { h: .Fixed { pt: h } }) { mut v =>
+        let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+        v.button_box("do", said, .Fill, .Fill, st, move msg)
+        v.row("face", ui.Box { h: .Fill, gap: 10.0, align: .Center, pad: ui.Insets.xy(20.0, 0.0) }) { mut v => body(mut v) }
+    }
+    v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.Wheel { dy }), _ => ui.Reply.Pass } }
+}
+
+fn two_lines(mut v: ui.View<Msg>, one: str, two: str, room: f32, c: app.look.Ink) {
+    v.col("text", ui.Box { gap: 2.0 }) { mut v =>
+        let a = app.look.fit(mut v, one, app.look.font(app.look.BODY, ui.FACE_REGULAR), room)
+        app.look.say(mut v, "one", a, app.look.BODY, ui.FACE_REGULAR, c.text)
+        v.decorative()
+        let b = app.look.fit(mut v, two, app.look.font(app.look.SMALL, ui.FACE_REGULAR), room)
+        app.look.say(mut v, "two", b, app.look.SMALL, ui.FACE_REGULAR, c.soft)
+        v.decorative()
+    }
+}
+
+fn draw_line(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
+    match s.lines[i] {
+        .Head { text, count } => v.row_ix(i, ui.Box { h: .Fixed { pt: HEAD }, align: .Center, pad: ui.Insets.xy(20.0, 0.0) }) { mut v =>
+            app.look.say(mut v, "t", if count > 0 { "$text  $count" } else { text.clone() }, app.look.CALLOUT, ui.FACE_SEMIBOLD, c.soft)
+            v.describe_heading()
+        },
+        .Group { key, name, count, folded } => pressed_row(mut v, i, "$name, $count", HEAD, c, .Fold { key: key.clone() }) { mut v =>
+            app.look.symbol(mut v, "chevron", if folded { "chevron.right" } else { "chevron.down" }, 10.0, c.soft)
+            app.look.say(mut v, "t", "$name  $count", app.look.CALLOUT, ui.FACE_SEMIBOLD, c.soft)
+            v.decorative()
+        },
+        .Tiles => draw_tiles(s, mut v, i, c),
+        .Entry { row, recent } => draw_entry_row(s, mut v, i, row, recent, c),
+        .Site { name, logins } => {
+            let n = s.words.count(logins.len(), "{0} accounts", [])
+            pressed_row(mut v, i, "$name, $n", ROW, c, .Site { name: name.clone() }) { mut v => two_lines(mut v, name, n, s.w - 80.0, c) }
+        },
+        .More { left } => {
+            let t = if left > app.listing.FLAT_MORE { s.words.with("Show {0} more of {1}", ["${app.listing.FLAT_MORE}", "$left"]) } else { s.words.with("Show {0} more", ["$left"]) }
+            pressed_row(mut v, i, t, ROW, c, .More) { mut v => app.look.say(mut v, "t", t, app.look.BODY, ui.FACE_MEDIUM, c.primary); v.decorative() }
+        },
+        .Note { text } => v.row_ix(i, ui.Box { h: .Fixed { pt: 40.0 }, pad: ui.Insets.xy(20.0, 6.0) }) { mut v => app.look.wrap(mut v, "t", text, app.look.SMALL, c.soft) },
+    }
+}
+
+/// The long list's letters: every letter at once, then each with its count.
+fn draw_tiles(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
+    let across = s.tiles_across()
+    let n = s.shown.letters.len() + 1
+    v.col_ix(i, ui.Box { h: .Fixed { pt: s.height_of(s.lines[i]) }, gap: 8.0, pad: ui.Insets.xy(16.0, 6.0) }) { mut v =>
+        for r in 0..(n + across - 1) / across {
+            v.row_ix(r, ui.Box { h: .Fixed { pt: TILE - 8.0 }, gap: 8.0 }) { mut v =>
+                for k in r * across..std.num.min(n, (r + 1) * across) {
+                    let letter = if k == 0 { app.listing.EVERY } else { s.shown.letters[k - 1..k] }
+                    let count: u64 = 0
+                    if k == 0 { for x in s.shown.letter_lines { count += x.to_u64() } } else { count = s.shown.letter_lines[k - 1].to_u64() }
+                    let on = s.letter == letter
+                    let name = if k == 0 { s.t("All") } else if letter == "#" { s.t("Other") } else { letter.clone() }
+                    let st = v.style(ui.Style { radius: 10.0, bg: .Some(if on { c.primary } else { c.card }), hover_bg: .Some(c.high), color: .Some(ui.Color.clear()) })
+                    v.stack_ix(k, ui.Box { w: .Fixed { pt: TILE - 8.0 }, h: .Fill }) { mut v =>
+                        v.button_box("do", "$name, $count", .Fill, .Fill, st, .Letter { letter: letter.clone() })
+                        if on { v.describe(ui.SELECTABLE | ui.SELECTED, "") }
+                        v.col("face", ui.Box { h: .Fill, gap: 2.0, align: .Center, justify: .Center }) { mut v =>
+                            let ink = if on { c.on_primary } else { c.primary }
+                            app.look.say(mut v, "l", if k == 0 { name } else { letter.clone() }, 15.0, ui.FACE_SEMIBOLD, ink)
+                            v.decorative()
+                            app.look.say(mut v, "n", "$count", 10.0, ui.FACE_TABULAR_MONO, if on { ink } else { c.soft })
+                            v.decorative()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn App.is_decoy(s: App, id: str) -> bool { if s.open.contents.decoy is .Some(d) { d.shown.contains(id) } else { false } }
+
+fn draw_entry_row(s: App, mut v: ui.View<Msg>, i: u64, row: u64, recent: bool, c: app.look.Ink) {
+    if row >= s.open.contents.entries.len() { return }
+    let e = s.open.contents.entries[row]
+    let (one, two) = if e.item is .Some(it) { app.listing.item_title(it, s.words) } else if e.file is .Some(f) { (f.label.clone(), f.name.clone()) } else { (app.listing.site_name(e.host), e.username.clone()) }
+    let said = "$one, $two"
+    if recent { said.push(", ${s.t("Recent")}") }
+    if s.is_decoy(e.id) { said.push(", ${s.t("decoy")}") }
+    if e.retired_at != 0 { said.push(", ${s.words.with("Retired {0}", [s.words.day(e.retired_at)])}") }
+    pressed_row(mut v, i, said, ROW, c, .Open { id: e.id.clone() }) { mut v =>
+        if e.item is .Some(it) { app.look.symbol(mut v, "sign", item_symbol(it.kind), 14.0, c.soft) } else if e.file.is_some() { app.look.symbol(mut v, "sign", "doc", 14.0, c.soft) }
+        two_lines(mut v, one, two, s.w - 240.0, c)
+        if recent { app.look.symbol(mut v, "recent", "clock.arrow.circlepath", 11.0, c.primary) }
+        if e.passkey.is_some() { app.look.symbol(mut v, "passkey", "person.badge.key.fill", 12.0, c.soft) }
+        if s.is_decoy(e.id) { app.look.say(mut v, "decoy", s.t("decoy"), app.look.SMALL, ui.FACE_REGULAR, c.review); v.decorative() }
+    }
+}
+
+/// The menus the app draws itself: STAND-IN for the `system` session's native ones.
+fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if s.menu == 0 { return }
+    let shade = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.clear()) })
+    v.stack("menu", ui.Box { style: shade, w: .Fill, h: .Fill }) { mut v =>
+        v.rect("away", ui.Box.fill())
+        v.on_click(.MenuClosed)
+        v.decorative()
+        v.col("place", ui.Box { h: .Fill, align: .End, pad: ui.Insets { left: 0.0, top: 48.0, right: 16.0, bottom: 0.0 } }) { mut v =>
+            let st = v.style(ui.Style { overlay: true, bg: .Some(c.card), radius: 10.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(6.0) })
+            v.col("items", ui.Box { style: st, w: .Fixed { pt: 240.0 } }) { mut v =>
+                v.key(.Escape, ui.Mods {}, .MenuClosed)
+                if s.menu == MENU_ADD {
+                    menu_item(mut v, "login", s.t("Login"), false, c, .Add)
+                    for k in item.KINDS {
+                        // Notes are on the Files side, which has its own editor.
+                        if k.group == k.kind && k.kind != item.NOTE && k.kind != item.SECRET { menu_item(mut v, k.kind, s.t(k.name), false, c, .AddItem { kind: k.kind.clone() }) }
+                    }
+                } else if s.menu == MENU_SORT {
+                    for (by, name) in SORTS { menu_item(mut v, name, s.t(name), s.sort == by, c, .Sort { by }) }
+                    if s.shown.retired || s.sort == list_model.RETIRED { menu_item(mut v, "retired", s.t("Retired"), s.sort == list_model.RETIRED, c, .Sort { by: list_model.RETIRED }) }
+                } else if s.menu == MENU_KIND {
+                    for k in 0..KIND_NAMES.len() {
+                        if k >= s.shown.counts.len() { break }
+                        if k > 2 && k < 8 && !s.shown.held[k] && s.kind.to_u64() != k { continue }
+                        menu_item(mut v, KIND_NAMES[k], "${s.t(KIND_NAMES[k])} (${s.shown.counts[k]})", s.kind.to_u64() == k, c, .Kind { kind: k.to_u8() })
+                    }
+                } else if s.menu == MENU_CHOICE {
+                    menu_item(mut v, "none", s.t("None"), s.typed[s.choosing].is_empty(), c, .Chosen { value: "" })
+                    if s.sheet is .Item { kind, .. } {
+                        let kinds = item.KINDS
+                        if item.kind(kinds, kind) is .Some(k) && s.choosing >= ITEM && s.choosing - ITEM < k.fields.len() {
+                            for x in k.fields[s.choosing - ITEM].choices { menu_item(mut v, x, s.t(x), false, c, .Chosen { value: x.clone() }) }
+                        }
+                    }
+                } else if s.menu == MENU_LABEL {
+                    menu_item(mut v, "none", s.t("No label"), s.label.is_empty(), c, .Label { label: "" })
+                    for l in vault.LABELS { menu_item(mut v, l, app.listing.label_name(l, list_model.LABEL, s.words), s.label == l, c, .Label { label: l.clone() }) }
+                }
+            }
+        }
+    }
+}
+
+fn menu_item(mut v: ui.View<Msg>, key: str, name: str, on: bool, c: app.look.Ink, move msg: Msg) {
+    let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.14)), color: .Some(if on { c.primary } else { c.text }), pad: ui.Insets.xy(10.0, 6.0) })
+    v.button_box(key, name, .Fill, .Fixed { pt: 28.0 }, st, move msg)
+    if on { v.describe(ui.SELECTABLE | ui.SELECTED, "") }
+}

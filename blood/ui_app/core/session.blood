@@ -1,0 +1,233 @@
+// An open vault: VaultSession.swift and VaultOps.swift, as far as the first
+// vault's screens need them. Every change goes the same way: sealed, added to
+// the log, reconciled, and the vault written; what the screens show is what the
+// reconcile answers.
+namespace app.session
+
+/// A locked save that waits for the user.
+pub struct Pending { record: str, host: str, username: str }
+
+pub struct Seen { id: u8, name: str, synced_at: u64, watermark: u64 }
+
+/// `DecoyState`.
+pub struct Decoy { vault: Vec<u8>, ids: Vec<str>, created_at: u64, updated_at: u64, retired: bool, shown: Vec<str> }
+
+/// `VaultContents`. SECRET: `wipe` it.
+pub struct Contents {
+    entries: Vec<vault.entry.Entry> = []
+    pending: Vec<Pending> = []
+    decoy: Option<Decoy> = .None
+    devices: Vec<Seen> = []
+    recent: Vec<(str, u64)> = []
+    /// The core's list of these entries.
+    list: u64 = 0
+}
+
+pub fn Contents.wipe(mut c: Contents) {
+    mac.wire.wipe_all(mut c.entries)
+    for p in mut c.pending { std.text.zeroize(mut p.host); std.text.zeroize(mut p.username) }
+    c = Contents {}
+}
+
+fn read_pending(mut i: mac.wire.In) -> Option<Pending> {
+    let p = Pending { record: i.text()?, host: i.text()?, username: i.text()? }
+    for _ in 0..2 { let t = i.text()?; std.text.zeroize(mut t) }
+    let _ = i.optional_text()?
+    if i.flag()? { let _ = i.text()?; let _ = i.text()? }
+    let _ = i.flag()?
+    let _ = i.u64()?
+    let _ = i.texts()?
+    let _ = i.flag()?
+    let _ = i.texts()?
+    let line = i.text()?
+    std.text.zeroize(mut line)
+    if i.flag()? {
+        let it = i.item()?
+        it.fields.clear()
+    }
+    let _ = i.flag()?
+    .Some(p)
+}
+
+fn read_contents(b: [u8], mut c: Contents) -> Option<()> {
+    let i = mac.wire.In.new(b)
+    c.entries = i.entries()?
+    let n = i.count(40)?
+    for _ in 0..n { c.pending.push(read_pending(mut i)?) }
+    let _ = i.u32()?
+    let _ = i.u32()?
+    if i.flag()? {
+        c.decoy = .Some(Decoy { vault: i.bytes()?, ids: i.texts()?, created_at: i.u64()?, updated_at: i.u64()?, retired: i.flag()?, shown: i.texts()? })
+    }
+    let d = i.count(21)?
+    for _ in 0..d { c.devices.push(Seen { id: i.byte()?, name: i.text()?, synced_at: i.u64()?, watermark: i.u64()? }) }
+    let _ = i.u64()?
+    let behind = i.count(26)?
+    for _ in 0..behind {
+        let _ = i.byte()?
+        let _ = i.text()?
+        let _ = i.u64()?
+        let _ = i.u32()?
+        let _ = i.u64()?
+        let _ = i.flag()?
+    }
+    let r = i.count(12)?
+    for _ in 0..r { c.recent.push((i.text()?, i.u64()?)) }
+    // The number of the list is the last of it.
+    if b.len() < 8 { return .None }
+    c.list = std.bytes.load_u64_le(b, b.len() - 8)
+    .Some(())
+}
+
+pub struct Open {
+    stored: app.stored.Stored
+    /// SECRET: the vault's keys, in the core.
+    unlocked: u64 = 0
+    contents: Contents = Contents {}
+    /// Goes up with every change of `contents`.
+    version: u64 = 0
+    /// The list of `contents`: an index of the core's.
+    index: u64 = 0
+}
+
+pub fn Open.none() -> Open { Open { stored: app.stored.Stored.empty() } }
+pub fn Open.there(o: Open) -> bool { o.unlocked != 0 }
+
+/// Lock: every key and entry wiped.
+pub fn Open.end(mut o: Open) {
+    app.call.end(o.index)
+    app.call.end(o.unlocked)
+    o.contents.wipe()
+    o.stored.end()
+    let v = o.version + 1
+    o = Open.none()
+    o.version = v
+}
+
+fn frame(e: vault.entry.Entry) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.with_capacity(mac.wire.room_of(e))
+    mac.wire.put_entry(mut b, e)
+    b
+}
+
+fn sealed(unlocked: u64, v: u64, e: vault.entry.Entry) -> Vec<u8> needs { key_shares.Vc } fails { app.call.Fault } {
+    let f = frame(e)
+    defer f.zeroize()
+    app.call.bytes(8192 + 2 * f.len(), |mut out| mac.reconcile.vb_mac_unlocked_vault_seal_entry(unlocked, v, f, mut out))?
+}
+
+pub fn add(log: u64, record: [u8]) fails { app.call.Fault } { let _ = app.call.flag(|mut out| mac.log.vb_mac_vault_log_add(log, record, mut out))? }
+
+/// Reads the vault again and puts what it shows in `o`.
+pub fn Open.reconcile(mut o: Open, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let b = app.call.checked(65536, |mut out| mac.reconcile.vb_mac_unlocked_vault_reconcile(o.unlocked, o.stored.vault, o.stored.log, now, mut out))?
+    defer b.zeroize()
+    let c = Contents {}
+    if read_contents(b.view_of()[1..], mut c).is_none() {
+        c.wipe()
+        fail app.call.Fault { tag: app.call.BROKEN, why: "contents" }
+    }
+    // The new list first: the old index goes only once there is another.
+    let words: [u8] = [0, 0, 0, 0]
+    let index = try { app.call.made(|mut out| mac.list.vb_mac_entry_index(c.list, words, mut out))? } catch { e => { c.wipe(); fail e } }
+    app.call.end(o.index)
+    o.index = index
+    o.contents.wipe()
+    o.contents = move c
+    o.version += 1
+    o.stored.save()?
+}
+
+/// Saves `e` as a change made at `now` (`VaultOps.save`), and what shows of it in the decoy.
+pub fn Open.save(mut o: Open, e: vault.entry.Entry, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let x = e.clone()
+    defer x.wipe()
+    x.updated_at = std.num.max(now, e.updated_at + 1)
+    let record = sealed(o.unlocked, o.stored.vault, x)?
+    add(o.stored.log, record)?
+    o.reconcile(now)?
+    o.keep_decoy(now)?
+}
+
+/// `VaultOps.deletionMarker`: the id and the dates stay, nothing that can be read.
+pub fn Open.delete(mut o: Open, id: str, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let .Some(i) = o.at(id) else { return }
+    let e = o.contents.entries[i].clone()
+    defer e.wipe()
+    e.deleted = true
+    e.item = .None
+    for t in [0u8, 1, 2, 3] {
+        match t { 0 => std.text.zeroize(mut e.host), 1 => std.text.zeroize(mut e.username), 2 => std.text.zeroize(mut e.password), _ => std.text.zeroize(mut e.notes) }
+    }
+    e.host = ""
+    e.username = ""
+    e.password = ""
+    e.notes = ""
+    e.quick = false
+    o.save(e, now)?
+}
+
+pub fn Open.at(o: Open, id: str) -> Option<u64> {
+    for i in 0..o.contents.entries.len() { if o.contents.entries[i].id == id { return .Some(i) } }
+    .None
+}
+
+/// `decoyEntry` of a decoy that shows nothing yet.
+pub fn decoy_record(blob: [u8], now: u64) -> vault.entry.Entry fails { app.call.Fault } {
+    let b = std.bytes.Bytes.new()
+    mac.wire.put_bytes(mut b, blob)
+    b.push_u32_le(0)
+    b.push_u64_le(now)
+    b.push_u64_le(now)
+    b.push_byte(1)
+    b.push_u32_le(0)
+    let r = app.call.checked(16384, |mut out| mac.activity.vb_mac_decoy_entry(b, mut out))?
+    let i = mac.wire.In.new(r.view_of()[1..])
+    i.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "decoy" } }
+}
+
+/// The decoy vault made to hold what it may show (`DecoyOps.keep`): it is written
+/// whenever something changed. Its activity record is not kept yet.
+pub fn Open.keep_decoy(mut o: Open, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    if o.stored.decoy || o.stored.decoy_slot == 0 { return }
+    let .Some(state) = o.contents.decoy else { return }
+    let v = app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(state.vault, mut out))?
+    defer app.call.end(v)
+    let session = app.call.made(|mut out| mac.activity.vb_mac_unlocked_vault_open_decoy(o.unlocked, v, mut out))?
+    defer app.call.end(session)
+    let held = app.stored.decoy_of(o.stored, v)?
+    let d = move held
+    defer d.end_keeping_vault()
+    let wanted: u32 = 0
+    let room: u64 = 4
+    for e in o.contents.entries { if state.shown.contains(e.id) { room += mac.wire.room_of(e) } }
+    let b = std.bytes.Bytes.with_capacity(room)
+    defer b.zeroize()
+    for e in o.contents.entries { if state.shown.contains(e.id) && !e.deleted && e.file.is_none() { wanted += 1 } }
+    b.push_u32_le(wanted)
+    for e in o.contents.entries {
+        if !state.shown.contains(e.id) || e.deleted || e.file.is_some() { continue }
+        let x = e.clone()
+        x.retired_at = 0
+        mac.wire.put_entry(mut b, x)
+        x.wipe()
+    }
+    let m = app.call.checked(65536, |mut out| mac.reconcile.vb_mac_unlocked_vault_mirror(session, v, d.log, b, now, mut out))?
+    if m.len() > 1 && m.byte(1) == 1 { d.save()? }
+}
+
+/// The record of when an entry was opened here (`noteUsed`).
+pub fn Open.note_used(mut o: Open, id: str, now: u64) {
+    o.stored.recent = list_model.used.noting(o.stored.recent, id, now)
+    o.version += 1
+}
+
+/// Many new entries at once (`VaultOps.saveAll`): sealed one by one, read and written once.
+pub fn Open.save_all(mut o: Open, all: [vault.entry.Entry], now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    for e in all {
+        let record = sealed(o.unlocked, o.stored.vault, e)?
+        add(o.stored.log, record)?
+    }
+    o.reconcile(now)?
+    o.keep_decoy(now)?
+}

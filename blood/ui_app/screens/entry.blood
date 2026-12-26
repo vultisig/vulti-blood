@@ -1,0 +1,302 @@
+// Pages over the list, and the sheets: a login's detail and form, an item's, a
+// site's logins, health, settings (VaultViews.swift, ItemViews.swift, HealthViews.swift).
+namespace app
+
+/// A page over the list: its name, and the way back.
+@inline
+fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui.View<Msg>| -> (), body: |mut ui.View<Msg>| -> ()) {
+    v.col("over", ui.Box.fill()) { mut v =>
+        v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: 8.0, align: .Center, pad: ui.Insets { left: 84.0, top: 8.0, right: 16.0, bottom: 0.0 } }) { mut v =>
+            app.look.icon(mut v, "back", s.t("Back"), "chevron.left", c.primary, .Up)
+            let short = app.look.fit(mut v, title, app.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(s.w - 360.0, 80.0))
+            app.look.say(mut v, "name", short, 15.0, ui.FACE_SEMIBOLD, c.text)
+            v.describe_heading()
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            tools(mut v)
+        }
+        let side = std.num.max((s.w - 640.0) / 2.0, 20.0)
+        v.scroll("in", ui.Box { h: .Fill, gap: 16.0, pad: ui.Insets { left: side, top: 12.0, right: side, bottom: 24.0 } }) { mut v => body(mut v) }
+    }
+}
+
+/// `CopyRow`: a value with a copy icon; a secret one is masked until revealed.
+fn copy_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: str, hidden: bool, c: app.look.Ink) {
+    v.row(key, ui.Box { h: .Fixed { pt: 38.0 }, gap: 10.0, align: .Center }) { mut v =>
+        app.look.say(mut v, "label", label, app.look.BODY, ui.FACE_REGULAR, c.text)
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        let masked = hidden && s.reveal != key
+        let face = if hidden { ui.FACE_MONO } else { ui.FACE_REGULAR }
+        let room = std.num.min(s.w - 40.0, 640.0) - 230.0
+        let text = if masked { "••••••••••" } else { app.look.fit(mut v, value, app.look.font(app.look.BODY, face), room) }
+        app.look.say(mut v, "value", text, app.look.BODY, face, c.soft)
+        std.text.zeroize(mut text)
+        if hidden { app.look.icon(mut v, "eye", s.t(if masked { "Reveal" } else { "Hide" }), if masked { "eye" } else { "eye.slash" }, c.primary, .Reveal { key: key.clone() }) }
+        let done = s.copied == "$id/$key"
+        app.look.icon(mut v, "copy", s.words.with("Copy {0}", [if s.words.language == "de" { label.clone() } else { list_model.text.key(label) }]), if done { "checkmark" } else { "doc.on.doc" }, c.primary, .Copy { id: id.clone(), key: key.clone() })
+    }
+}
+
+fn plain_row(mut v: ui.View<Msg>, key: str, label: str, value: str, c: app.look.Ink) {
+    v.row(key, ui.Box { min_h: 38.0, gap: 10.0, align: .Center }) { mut v =>
+        app.look.say(mut v, "label", label, app.look.BODY, ui.FACE_REGULAR, c.text)
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        app.look.say(mut v, "value", value, app.look.BODY, ui.FACE_REGULAR, c.soft)
+    }
+}
+
+/// "123 456"; another length as it is.
+fn grouped(code: str) -> str { if code.len() != 6 && code.len() != 8 { code.clone() } else { "${code[0..code.len() / 2]} ${code[code.len() / 2..]}" } }
+
+fn code_row(s: App, mut v: ui.View<Msg>, id: str, t: vault.entry.Totp, c: app.look.Ink) {
+    v.row("code", ui.Box { h: .Fixed { pt: 44.0 }, gap: 12.0, align: .Center }) { mut v =>
+        app.look.say(mut v, "label", s.t("One-time code"), app.look.BODY, ui.FACE_REGULAR, c.text)
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        if code_now(t, s.now) is .Some(k) {
+            app.look.say(mut v, "value", grouped(k.text), 15.0, ui.FACE_TABULAR_MONO, c.text)
+            app.look.ring(mut v, k.left, k.period, s.words.count(k.left.to_u64(), "{0} seconds left", []), c)
+            if !id.is_empty() { app.look.icon(mut v, "copy", s.t("Copy code"), "doc.on.doc", c.primary, .Copy { id: id.clone(), key: "code" }) }
+        } else { app.look.say(mut v, "value", s.t("Invalid code"), app.look.BODY, ui.FACE_REGULAR, c.error) }
+    }
+}
+
+fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
+    let e = s.open.contents.entries[i]
+    if e.item is .Some(it) { draw_item(s, mut v, e, it, c); return }
+    over(s, mut v, app.listing.site_name(e.host), c, { mut v =>
+        if e.passkey.is_none() { say_button(s, mut v, "edit", "Edit", .Link, true, c, .EditEntry) }
+    }) { mut v =>
+        if e.retired_at > 0 {
+            app.look.section(mut v, "retired", "", c) { mut v =>
+                plain_row(mut v, "when", s.words.with("Retired {0}", [s.words.day(e.retired_at)]), "", c)
+                say_button(s, mut v, "restore", "Restore", .Link, true, c, .Retire { on: false })
+            }
+        }
+        if !(e.username.is_empty() && e.password.is_empty()) {
+            app.look.section(mut v, "login", "", c) { mut v =>
+                copy_row(s, mut v, e.id, "username", s.t("Username"), e.username, false, c)
+                app.look.rule(mut v, "r", c)
+                copy_row(s, mut v, e.id, "password", s.t("Password"), e.password, true, c)
+            }
+        }
+        if e.totp is .Some(t) { app.look.section(mut v, "totp", "", c) { mut v => code_row(s, mut v, e.id, t, c) } }
+        if e.second_factor is .Some(f) { app.look.section(mut v, "factor", "", c) { mut v => plain_row(mut v, "f", s.t("Other two-factor"), f.detail, c) } }
+        app.look.section(mut v, "label", "", c) { mut v => plain_row(mut v, "l", s.t("Label"), app.listing.label_name(e.label, list_model.LABEL, s.words), c) }
+        app.look.section(mut v, "use", "", c) { mut v => plain_row(mut v, "added", s.words.with("Added {0}", [s.words.day(e.created_at)]), "", c) }
+        let page = if e.login_url is .Some(u) { login_page.normalize_login_url(u, e.host) } else { Option<str>.None }
+        if page.is_some() || !e.alt_hosts.is_empty() {
+            app.look.section(mut v, "site", "", c) { mut v =>
+                if page is .Some(p) { plain_row(mut v, "page", s.t("Login page"), p, c) }
+                if !e.alt_hosts.is_empty() { plain_row(mut v, "alt", s.t("Alternate sites"), std.text.join(e.alt_hosts, ", "), c) }
+            }
+        }
+        if !e.notes.is_empty() { app.look.section(mut v, "notes", s.t("Notes"), c) { mut v => app.look.wrap(mut v, "n", e.notes, app.look.BODY, c.text) } }
+        if !e.password_history.is_empty() {
+            app.look.section(mut v, "history", s.words.with("Password history ({0})", ["${e.password_history.len()}"]), c) { mut v =>
+                for n in 0..e.password_history.len() {
+                    copy_row(s, mut v, e.id, "past:$n", s.words.with("Replaced {0}", [s.words.day(e.password_history[n].replaced_at)]), e.password_history[n].password, true, c)
+                }
+            }
+        }
+        v.row("end", ui.Box { gap: 16.0 }) { mut v =>
+            if e.retired_at == 0 && e.passkey.is_none() { say_button(s, mut v, "retire", "Retire", .Link, true, c, .Retire { on: true }) }
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            say_button(s, mut v, "delete", "Delete", .Danger, true, c, .AskDelete)
+        }
+    }
+}
+
+fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.Item, c: app.look.Ink) {
+    let (title, name) = app.listing.item_title(it, s.words)
+    over(s, mut v, title, c, { mut v => say_button(s, mut v, "edit", "Edit", .Link, it.kind != item.NOTE, c, .EditEntry) }) { mut v =>
+        app.look.section(mut v, "kind", name, c) { mut v =>
+            let kinds = item.KINDS
+            if item.kind(kinds, it.kind) is .Some(k) {
+                for f in k.fields {
+                    let x = it.fields.get_cloned(f.key) ?? ""
+                    if !x.is_empty() { copy_row(s, mut v, e.id, f.key, s.t(f.label), x, f.secret, c) }
+                    std.text.zeroize(mut x)
+                }
+            }
+        }
+        if !e.notes.is_empty() { app.look.section(mut v, "notes", s.t("Notes"), c) { mut v => app.look.wrap(mut v, "n", e.notes, app.look.BODY, c.text) } }
+        say_button(s, mut v, "delete", "Delete", .Danger, true, c, .AskDelete)
+    }
+}
+
+fn draw_site(s: App, mut v: ui.View<Msg>, name: str, c: app.look.Ink) {
+    over(s, mut v, name, c, { _v => () }) { mut v =>
+        app.look.section(mut v, "logins", "", c) { mut v =>
+            // As the core has them now: a login that went is gone from here too.
+            for g in s.shown.sites {
+                if g.1 != name { continue }
+                for r in g.2 { draw_entry_row(s, mut v, r.to_u64(), r.to_u64(), false, c) }
+            }
+        }
+    }
+}
+
+fn draw_health(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    over(s, mut v, s.t("Password health"), c, { _v => () }) { mut v =>
+        let .Some(r) = s.health else { return }
+        app.look.section(mut v, "sum", "", c) { mut v =>
+            plain_row(mut v, "reused", s.t("Reused"), "${r.reused}", c)
+            app.look.rule(mut v, "r1", c)
+            plain_row(mut v, "weak", s.t("Weak"), "${r.weak}", c)
+        }
+        app.look.section(mut v, "logins", "", c) { mut v =>
+            for h in r.logins {
+                let .Some(i) = s.entry(h.id) else { continue }
+                let e = s.open.contents.entries[i]
+                let why: Vec<str> = []
+                if h.reused > 0 { why.push(s.words.count(h.reused.to_u64() - 1, "Also used on {0} other logins", [])) }
+                if h.weak is .Some(w) { why.push(s.t("Weak")); let _ = w }
+                if h.old { why.push(s.t("Unchanged for over a year")) }
+                if why.is_empty() { continue }
+                let (one, two) = (app.listing.site_name(e.host), "${e.username} · ${std.text.join(why, " · ")}")
+                pressed_row(mut v, i, "$one, $two", ROW, c, .Open { id: e.id.clone() }) { mut v => two_lines(mut v, one, two, 560.0, c) }
+            }
+        }
+    }
+}
+
+fn draw_settings(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    over(s, mut v, s.t("Settings"), c, { _v => () }) { mut v =>
+        app.look.section(mut v, "vault", s.t("Vault"), c) { mut v =>
+            plain_row(mut v, "name", s.t("Vault name"), s.open.stored.name, c)
+            say_button(s, mut v, "delete", "Delete vault", .Danger, true, c, .AskVault)
+        }
+    }
+}
+
+// ----------------------------------------------------------------- sheets
+
+@inline
+fn sheet(mut v: ui.View<Msg>, w: f32, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
+    let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
+    v.col("sheet", ui.Box { style: dim, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+        let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(20.0) })
+        v.col("panel", ui.Box { style: st, w: .Fixed { pt: w }, gap: 14.0 }) { mut v =>
+            v.describe_dialog()
+            v.key(.Escape, ui.Mods {}, .Cancel)
+            body(mut v)
+        }
+    }
+}
+
+fn sheet_buttons(s: App, mut v: ui.View<Msg>, go: str, face: app.look.Face, on: bool, c: app.look.Ink, move msg: Msg) {
+    v.row("buttons", ui.Box { gap: 12.0 }) { mut v =>
+        say_button(s, mut v, "cancel", "Cancel", .Link, true, c, .Cancel)
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        say_button(s, mut v, "go", go, face, on, c, move msg)
+    }
+}
+
+fn draw_sheet(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    match s.sheet {
+        .None => (),
+        .Login { id } => sheet(mut v, 460.0, c) { mut v =>
+            v.col("rows", ui.Box { gap: 8.0 }) { mut v => login_rows(s, mut v, !id.is_empty(), c) }
+            sheet_buttons(s, mut v, "Save", .Link, s.can_save(), c, .Save)
+        },
+        .Item { kind, .. } => sheet(mut v, 460.0, c) { mut v =>
+            v.col("rows", ui.Box { gap: 8.0 }) { mut v => item_rows(s, mut v, kind, c) }
+            sheet_buttons(s, mut v, "Save", .Link, s.can_save(), c, .Save)
+        },
+        .SetupKey => sheet(mut v, 400.0, c) { mut v =>
+            app.look.guide(mut v, s.t("Enter setup key"), "", c)
+            v.col("rows", ui.Box { gap: 8.0 }) { mut v =>
+                secret(s, mut v, KEY, s.t("Setup key"), "", 34.0, false, true, c)
+                if !s.code_error.is_empty() { app.look.say(mut v, "why", s.code_error, app.look.SMALL, ui.FACE_REGULAR, c.error) }
+            }
+            sheet_buttons(s, mut v, "Add", .Link, s.can_save(), c, .AddKey)
+        },
+        .AskDelete { id } => sheet(mut v, 380.0, c) { mut v =>
+            let name = if s.entry(id) is .Some(i) { let e = s.open.contents.entries[i]; if e.item is .Some(it) { app.listing.item_title(it, s.words).0 } else { e.host.clone() } } else { "" }
+            app.look.guide(mut v, s.words.with("Delete {0}?", [name]), "", c)
+            sheet_buttons(s, mut v, "Delete", .Danger, true, c, .Delete)
+        },
+        .AskVault => sheet(mut v, 420.0, c) { mut v =>
+            app.look.guide(mut v, s.t("Delete vault"), "", c)
+            v.col("rows", ui.Box { gap: 8.0 }) { mut v => plain(s, mut v, WORD, s.t("Type DELETE"), c) }
+            sheet_buttons(s, mut v, "Delete vault", .Danger, s.can_save(), c, .DeleteVault)
+        },
+    }
+}
+
+fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
+    plain(s, mut v, SITE, s.t("Site"), c)
+    plain(s, mut v, USER, s.t("Username"), c)
+    secret(s, mut v, PASSWORD, s.t("Password"), "", 34.0, false, true, c)
+    v.row("make", ui.Box { gap: 8.0 }) { mut v => say_button(s, mut v, "go", if s.generated { "Generate another" } else { "Generate password" }, .Link, true, c, .Generate) }
+    if s.generated {
+        let n = s.style.words
+        v.row("words", ui.Box { h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
+            app.look.say(mut v, "t", s.words.count(n.to_u64(), "{0} words", []), app.look.BODY, ui.FACE_REGULAR, c.text)
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            app.look.icon(mut v, "less", "−", "minus", c.primary, .Style { style: genpass.PasswordStyle { words: std.num.max(n - 1, 2), ..s.style } })
+            app.look.icon(mut v, "more", "+", "plus", c.primary, .Style { style: genpass.PasswordStyle { words: std.num.min(n + 1, 5), ..s.style } })
+        }
+        toggle(s, mut v, "digits", s.t("Numbers"), s.style.digits, .Style { style: genpass.PasswordStyle { digits: !s.style.digits, ..s.style } })
+        toggle(s, mut v, "special", s.t("Special character"), s.style.special, .Style { style: genpass.PasswordStyle { special: !s.style.special, ..s.style } })
+        app.look.wrap(mut v, "strength", "${genpass.strength_line(s.style)} ${s.t("Turn off what a site does not allow; add a word to make up for it.")}", app.look.SMALL, c.soft)
+    }
+    secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c)
+    if editing { plain(s, mut v, ALTERNATE, s.t("Alternate sites"), c) }
+    v.row("label", ui.Box { h: .Fixed { pt: 30.0 }, align: .Center }) { mut v =>
+        app.look.say(mut v, "t", s.t("Label"), app.look.BODY, ui.FACE_REGULAR, c.text)
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        app.look.button(mut v, "pick", app.listing.label_name(s.label, list_model.LABEL, s.words), .Link, true, c, .Menu { which: MENU_LABEL })
+    }
+    toggle(s, mut v, "quick", s.t("Quick access"), s.quick, .Quick)
+    if s.totp is .Some(t) {
+        code_row(s, mut v, "", t, c)
+        toggle(s, mut v, "alone", s.t("Code on one device"), t.alone, .Alone)
+        say_button(s, mut v, "nocode", "Remove code", .Danger, true, c, .NoCode)
+    } else { say_button(s, mut v, "setup", "Enter setup key", .Link, true, c, .ToSetupKey) }
+}
+
+fn item_rows(s: App, mut v: ui.View<Msg>, kind: str, c: app.look.Ink) {
+    let kinds = item.KINDS
+    let .Some(k) = item.kind(kinds, kind) else { return }
+    if k.titled { plain(s, mut v, SITE, s.t("Title"), c) }
+    for f in 0..k.fields.len() {
+        if ITEM + f >= TYPED { continue }
+        if k.fields[f].choices.is_empty() { secret(s, mut v, ITEM + f, s.t(k.fields[f].label), "", 34.0, k.fields[f].multiline, k.fields[f].secret, c); continue }
+        // One of a few: a menu.
+        v.row("choice$f", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }) { mut v =>
+            app.look.say(mut v, "t", s.t(k.fields[f].label), app.look.BODY, ui.FACE_REGULAR, c.text)
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            let x = s.typed[ITEM + f].text()
+            app.look.button(mut v, "pick", if x.is_empty() { s.t("None") } else { x }, .Link, true, c, .Choose { at: ITEM + f })
+        }
+    }
+    secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c)
+}
+
+// ------------------------------------------------------------------ all
+
+pub fn draw(s: App, mut v: ui.View<Msg>) {
+    let c = app.look.ink(s.dark)
+    v.stack("root", ui.Box { style: v.style(ui.Style { bg: .Some(c.surface), color: .Some(c.text) }), w: .Fill, h: .Fill }) { mut v =>
+        if s.screen != .Unlocked {
+            if s.screen != .Locked { v.key(.Escape, ui.Mods {}, .Done) }
+            draw_way_in(s, mut v, c)
+            return
+        }
+        v.key(.Char { ch: 102 }, ui.Mods { cmd: true }, .Find)
+        v.key(.Char { ch: 108 }, ui.Mods { cmd: true }, .Lock)
+        v.key(.Char { ch: 110 }, ui.Mods { cmd: true }, .Add)
+        v.key(.Escape, ui.Mods {}, .Escape)
+        if s.path.is_empty() { draw_list(s, mut v, c) }
+        else {
+            match s.path[s.path.len() - 1] {
+                .Entry { id } => if s.entry(id) is .Some(i) { draw_detail(s, mut v, i, c) } else { over(s, mut v, s.t("Deleted"), c, { _v => () }) { _v => () } },
+                .Site { name } => draw_site(s, mut v, name, c),
+                .Settings => draw_settings(s, mut v, c),
+                .Health => draw_health(s, mut v, c),
+            }
+        }
+        draw_sheet(s, mut v, c)
+        draw_menu(s, mut v, c)
+    }
+}

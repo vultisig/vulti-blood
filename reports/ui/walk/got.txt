@@ -1,0 +1,29 @@
+ok   wait locked    [locked]
+ok   type #0    [locked]
+ok   press Get    [locked]
+ok   expect Copy password    [locked]
+ok   expectnot amber lamp    [locked]
+ok   type #0    [locked]
+ok   press Get    [locked]
+ok   expect None found    [locked]
+ok   type #0    [locked]
+ok   press Get    [locked]
+ok   expect Copy number    [locked]
+ok   type #0    [locked]
+ok   press Get    [locked]
+ok   expect amber.example    [locked]
+ok   tree   
+    AXTextField Site, App or File / amber
+    AXStaticText Get (disabled)
+    AXHeading amber.example
+    AXStaticText Username
+    AXStaticText ada@mail.example
+    AXButton Copy username
+    AXStaticText Password
+    AXStaticText ••••••••••
+    AXButton Reveal
+    AXButton Copy password
+    AXStaticText Notes
+    AXStaticText first note é ✓
+    AXButton Copy notes  [locked]
+

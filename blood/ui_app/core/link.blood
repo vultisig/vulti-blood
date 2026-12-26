@@ -1,0 +1,238 @@
+// The way to another device: frames of JSON as Wire.swift and Connection.swift
+// have them (docs/APP-PROTOCOL.md v3), sealed by the core's session. The
+// transport is a service: Bonjour and tailcat take the stand-in's place later.
+namespace app.link
+
+pub service Link {
+    /// What this device calls itself to the others.
+    fn name() -> str;
+    /// Sends frame `n`, from 0, of one side of the session `sid`.
+    fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool;
+    /// Frame `n` of the other side, once.
+    fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>>;
+}
+
+/// STAND-IN: a folder both devices see, a file for each frame. Two programs on
+/// one computer talk by it, and what lies in it is as sealed as on a network.
+pub layer Shelf(move root: str, move called: str): Link needs { std.sys.Fs, std.os.Libc } {
+    fn name() -> str { called.clone() }
+    fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool {
+        try { std.sys.Fs.make_dir_all(root)?; std.os.save_atomic("$root/${at(sid, host, n)}", frame)?; true } catch { _ => false }
+    }
+    fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
+        let path = "$root/${at(sid, !host, n)}"
+        let b = try { std.sys.Fs.read(path)? } catch { _ => return .None }
+        try { std.os.unlink(path)? } catch { _ => () }
+        .Some(b)
+    }
+}
+
+/// STAND-IN for the tests: the same in memory, two devices in one program.
+pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move called: str): Link {
+    fn name() -> str { called.clone() }
+    fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool {
+        std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set(at(sid, host, n), frame))
+        true
+    }
+    fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
+        std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.take(at(sid, !host, n)) })
+    }
+}
+
+fn at(sid: str, host: bool, n: u64) -> str { "$sid.${if host { "host" } else { "guest" }}.$n" }
+
+// ------------------------------------------------------------- messages
+
+fn bad(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.MALFORMED, why: "Malformed message: $why" } }
+
+/// A message being written. It may hold a secret: `done` hands it on, to be wiped.
+pub struct Out { b: std.bytes.Bytes }
+
+pub fn message(t: str) -> Out {
+    let o = Out { b: std.bytes.Bytes.with_capacity(16384) }
+    o.b.push_byte('{')
+    o.text("t", t)
+    o
+}
+
+fn Out.key(mut o: Out, k: str) {
+    if o.b.len() > 1 { o.b.push_byte(',') }
+    std.json.push_str(mut o.b, k)
+    o.b.push_byte(':')
+}
+
+/// Room without a copy left behind: what was there is moved and wiped.
+fn Out.room(mut o: Out, more: u64) {
+    if o.b.len() + more <= o.b.cap() { return }
+    let b = std.bytes.Bytes.with_capacity(2 * (o.b.len() + more))
+    b.push_bytes(o.b.view_of())
+    o.b.zeroize()
+    o.b = b
+}
+
+pub fn Out.text(mut o: Out, k: str, v: str) { o.room(16 + k.len() + 6 * v.len()); o.key(k); std.json.push_str(mut o.b, v) }
+pub fn Out.num(mut o: Out, k: str, v: u64) { o.room(40 + k.len()); o.key(k); o.b.push_u64(v) }
+pub fn Out.yes(mut o: Out, k: str) { o.room(16 + k.len()); o.key(k); o.b.push_str("true") }
+pub fn Out.bytes(mut o: Out, k: str, v: [u8]) {
+    o.room(24 + k.len() + 2 * v.len())
+    o.key(k)
+    let t = std.enc.base64_str(v, .Standard)
+    o.b.push_byte('"')
+    o.b.push_str(t)
+    o.b.push_byte('"')
+    std.text.zeroize(mut t)
+}
+/// `{"1":"<b64>",...}`
+pub fn Out.map(mut o: Out, k: str, all: [(u8, Vec<u8>)]) {
+    let n = 24 + k.len()
+    for p in all { n += 16 + 2 * p.1.len() }
+    o.room(n)
+    o.key(k)
+    o.b.push_byte('{')
+    for i in 0..all.len() {
+        if i > 0 { o.b.push_byte(',') }
+        o.b.push_str("\"${all[i].0}\":\"${std.enc.base64_str(all[i].1, .Standard)}\"")
+    }
+    o.b.push_byte('}')
+}
+pub fn Out.names(mut o: Out, k: str, all: [(u8, str)]) {
+    let n = 24 + k.len()
+    for p in all { n += 16 + 6 * p.1.len() }
+    o.room(n)
+    o.key(k)
+    o.b.push_byte('{')
+    for i in 0..all.len() {
+        if i > 0 { o.b.push_byte(',') }
+        o.b.push_str("\"${all[i].0}\":")
+        std.json.push_str(mut o.b, all[i].1)
+    }
+    o.b.push_byte('}')
+}
+
+/// A message that came: its fields, each as its JSON. It may hold a secret: `wipe` it.
+pub struct In { fields: Vec<(str, Vec<u8>)> = [] }
+
+pub fn In.wipe(mut m: In) { for f in mut m.fields { f.1.zeroize() }; m.fields = [] }
+
+pub fn read(b: [u8]) -> In fails { app.call.Fault } {
+    let .Some(d) = key_shares.sjson.Doc.parse_text(b, key_shares.sjson.Limits {}) else { fail bad("not JSON") }
+    let r = d.root()
+    if !r.is_object() { fail bad("not an object") }
+    let m = In {}
+    let it = r.members()
+    while it.next(r) is .Some(x) { m.fields.push((x.name.own() ?? "", x.value.raw().to_vec())) }
+    m
+}
+
+fn In.at(m: In, k: str) -> Option<u64> { for i in 0..m.fields.len() { if m.fields[i].0 == k { return .Some(i) } }; .None }
+
+pub fn In.has(m: In, k: str) -> bool { m.at(k).is_some() }
+pub fn In.t(m: In) -> str { m.maybe("t") ?? "" }
+/// A text field. The caller wipes a secret one.
+pub fn In.maybe(m: In, k: str) -> Option<str> {
+    let i = m.at(k)?
+    let d = key_shares.sjson.Doc.parse_text(m.fields[i].1, key_shares.sjson.Limits {})?
+    d.root().own()
+}
+pub fn In.yes(m: In, k: str) -> bool { if m.at(k) is .Some(i) { std.bytes.eq(m.fields[i].1, std.bytes.of_str("true")) } else { false } }
+pub fn In.num(m: In, k: str) -> u64 fails { app.call.Fault } {
+    let .Some(i) = m.at(k) else { fail bad(k) }
+    try { std.num.parse_u64(std.text.from_utf8_slice(m.fields[i].1)?)? } catch { _ => { fail bad(k) } }
+}
+/// The caller wipes a secret one.
+pub fn In.bytes(m: In, k: str) -> Vec<u8> fails { app.call.Fault } {
+    let .Some(t) = m.maybe(k) else { fail bad(k) }
+    defer std.text.zeroize(mut t)
+    try { std.enc.base64_decode_vec(t, .Standard)? } catch { std.Malformed { .. } => { fail bad(k) } }
+}
+/// `{"1":"...",...}`: ids 1 to 255, each once, in order.
+fn In.by_id(m: In, k: str) -> Option<Vec<(u8, str)>> {
+    let i = m.at(k)?
+    let d = key_shares.sjson.Doc.parse_text(m.fields[i].1, key_shares.sjson.Limits {})?
+    let v = d.root()
+    if !v.is_object() { return .None }
+    let out: Vec<(u8, str)> = []
+    let it = v.members()
+    while it.next(v) is .Some(x) {
+        let id = std.num.parse_u64(x.name.own() ?? "") ?? 0
+        if id == 0 || id > 255 { return .None }
+        for o in out { if o.0.to_u64() == id { return .None } }
+        out.push((id.to_u8(), x.value.own()?))
+    }
+    std.slice.sort_by(mut out, |a, b| a.0.cmp(b.0))
+    .Some(out)
+}
+pub fn In.map(m: In, k: str) -> Vec<(u8, Vec<u8>)> fails { app.call.Fault } {
+    let .Some(all) = m.by_id(k) else { fail bad(k) }
+    let out: Vec<(u8, Vec<u8>)> = []
+    for p in all { out.push((p.0, try { std.enc.base64_decode_vec(p.1, .Standard)? } catch { std.Malformed { .. } => { fail bad(k) } })) }
+    out
+}
+
+/// Received names: trimmed, 64 characters at most, ids 1 to 3 alone.
+pub fn In.names(m: In, k: str) -> Vec<(u8, str)> {
+    let out: Vec<(u8, str)> = []
+    for p in m.by_id(k) ?? [] {
+        let n = clean(p.1)
+        if p.0 <= 3 && !n.is_empty() { out.push((p.0, n)) }
+    }
+    out
+}
+
+/// `DeviceNames.clean`, or "".
+pub fn clean(name: str) -> str {
+    let t = name.trim()
+    let (at, n) = (0u64, 0u64)
+    while at < t.len() && n < 64 { at += std.text.decode_char(t, at).len; n += 1 }
+    t[0..std.num.min(at, t.len())].clone()
+}
+
+// -------------------------------------------------------------- the channel
+
+/// One side of a session. `session`: the core's, 0 until both sides have shown their keys.
+pub struct Channel { sid: str = "", host: bool = false, session: u64 = 0, sent: u64 = 0, got: u64 = 0 }
+
+pub fn Channel.there(c: Channel) -> bool { !c.sid.is_empty() }
+pub fn Channel.end(mut c: Channel) { app.call.end(c.session); c = Channel {} }
+
+/// A frame as it is: `hello`, `finish` and `error` alone.
+pub fn Channel.send_open(mut c: Channel, move o: Out) needs { Link } fails { app.call.Fault } {
+    let m = move o
+    m.b.push_byte('}')
+    defer m.b.zeroize()
+    if !Link.send(c.sid, c.host, c.sent, m.b) { fail closed() }
+    c.sent += 1
+}
+
+fn closed() -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: "Connection closed" } }
+
+pub fn Channel.send(mut c: Channel, move o: Out) needs { Link } fails { app.call.Fault } {
+    let m = move o
+    m.b.push_byte('}')
+    defer m.b.zeroize()
+    let sealed = app.call.bytes(64 + m.b.len(), |mut out| mac.pairing.vb_mac_secure_session_seal(c.session, m.b, mut out))?
+    let f = message("s")
+    f.bytes("c", sealed)
+    c.send_open(move f)?
+}
+
+/// The next message, opened; none when none has come. What the other side
+/// refuses with, and a message nobody sealed, is a failure.
+pub fn Channel.next(mut c: Channel) -> Option<In> needs { Link } fails { app.call.Fault } {
+    let .Some(f) = Link.next(c.sid, c.host, c.got) else { return .None }
+    c.got += 1
+    let m = read(f)?
+    let t = m.t()
+    if t == "error" { fail app.call.Fault { tag: app.call.OTHER, why: "Other device: ${m.maybe("reason") ?? ""}" } }
+    if c.session == 0 { return .Some(move m) }
+    if t != "s" { fail bad("not sealed") }
+    let sealed = m.bytes("c")?
+    let plain = app.call.bytes(64 + sealed.len(), |mut out| mac.pairing.vb_mac_secure_session_open(c.session, sealed, mut out))?
+    defer plain.zeroize()
+    let inner = read(plain)?
+    if inner.t() == "error" { fail app.call.Fault { tag: app.call.OTHER, why: "Other device: ${inner.maybe("reason") ?? ""}" } }
+    .Some(move inner)
+}
+
+/// The other device's identity, 2,017 bytes.
+pub fn Channel.peer(c: Channel) -> Vec<u8> fails { app.call.Fault } { app.call.plain(4096, |mut out| mac.pairing.vb_mac_secure_session_peer_identity(c.session, mut out))? }

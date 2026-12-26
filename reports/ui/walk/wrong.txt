@@ -1,0 +1,13 @@
+ok   wait locked    [locked]
+ok   axout AXEnhancedUserInterface    [locked]
+ok   press Unlock    [keyopen]
+ok   wait keyopen    [keyopen]
+ok   sleep 0.3    [keyopen]
+ok   drop 42-totp.png    [failed]
+ok   sleep 3    [failed]
+ok   state   screen failed, hasMain true, entries 0, error -, checkError -  [failed]
+ok   tree   
+    AXHeading This picture doesn't open a vault
+    AXButton Done  [failed]
+ok   end     [failed]
+

@@ -1,0 +1,388 @@
+/// Every screen with no window: a state goes in, and what a screen reader is
+/// told comes out (`app.walk.Walk.tree`). The vault is made by the core, in memory.
+namespace app.screens_tests
+
+const T0: u64 = 1766700000
+const SECRET: str = "Test-1!amber lamp"
+
+/// The tree as lines: "AXButton Lock".
+fn seen(mut w: app.walk.Walk) -> str {
+    w.draw()
+    let out = "\n"
+    for n in w.tree() { if !n.text.is_empty() { out.push("${app.walk.role_name(n.role)} ${n.text}${if n.flags & ui.DISABLED != 0 { " (disabled)" } else { "" }}\n") } }
+    out
+}
+
+fn has(tree: str, line: str) -> bool { tree.contains("\n$line\n") }
+
+fn walk(move s: app.App) -> app.walk.Walk { app.walk.Walk.new(move s, "") }
+fn at(move screen: app.Screen) -> app.walk.Walk {
+    let s = app.App.new(app.words.Words.english())
+    s.screen = screen
+    walk(move s)
+}
+
+fn write(mut w: app.walk.Walk, name: str, text: str) { assert w.type_into(name, text) == "" }
+
+/// An open vault with logins and a card, all of a test's own.
+fn full(n: u64) -> app.App needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let s = app.App.new(app.words.Words.english())
+    s.now = T0 + 100
+    let f = app.stored.find("blood test one")?
+    s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
+    app.commit(mut s)?
+    let all: Vec<vault.entry.Entry> = []
+    all.push(app.core_tests.login("amber.example", "ada@mail.example", SECRET, "first note é ✓", T0 + 1)?)
+    all.push(app.core_tests.login("amber.example", "bob", "other pass 99", "", T0 + 2)?)
+    let card = vault.entry.Entry { id: "00c0ffee", created_at: T0, updated_at: T0 + 3 }
+    let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
+    fields.insert("issuer", "Test Bank")
+    fields.insert("number", "4111111111111111")
+    fields.insert("cvv", "123")
+    card.item = .Some(vault.entry.Item { kind: "card", title: "", fields, folder: "" })
+    all.push(card)
+    for i in 0..n { all.push(app.core_tests.login("site$i.example", "user$i", "Many-$i!pass", "", T0 + 4)?) }
+    s.open.save_all(all, T0 + 5)?
+    s.fill()
+    s.screen = .Unlocked
+    s
+}
+
+test "home: with no vault Scan and Add vault; with one Unlock, and no Add vault" {
+    let t = seen(mut at(.Locked))
+    assert has(t, "AXHeading VULTI") && has(t, "AXButton Scan") && has(t, "AXButton Add vault") && !has(t, "AXButton Unlock")
+    let w = at(.Locked)
+    w.s.has_main = true
+    w.s.main_one = true
+    let u = seen(mut w)
+    assert has(u, "AXButton Unlock") && has(u, "AXStaticText Needs your key") && !has(u, "AXButton Add vault")
+    // Unlock of a one-device vault asks for its key, not its name.
+    assert w.press("Unlock") == "" && w.s.screen == .KeyOpen
+    assert has(seen(mut w), "AXHeading Open with your key")
+}
+
+test "add a vault: a setup, the name twice, and never the name in the tree" {
+    let w = at(.VaultName { create: true })
+    let t = seen(mut w)
+    assert has(t, "AXHeading Choose your setup") && has(t, "AXButton This computer and two phones. Recommended. Any two of them open the vault")
+    assert w.press("This computer, a picture key") == ""
+    let u = seen(mut w)
+    assert has(u, "AXHeading Add vault") && has(u, "AXStaticText Create vault (disabled)") && has(u, "AXStaticText This name can't be recovered")
+    write(mut w, "Vault name", "blood test one")
+    write(mut w, "Vault name again", "blood test two")
+    let x = seen(mut w)
+    assert has(x, "AXStaticText Names don't match") && has(x, "AXStaticText Create vault (disabled)") && !x.contains("blood test")
+    write(mut w, "Vault name again", " Blood  TEST one")
+    let y = seen(mut w)
+    assert has(y, "AXButton Create vault") && !y.contains("lood")
+    // The eye shows it (the last of the two), on the screen alone.
+    assert w.press("Show") == ""
+    assert w.s.typed[app.AGAIN].shown && !w.s.typed[app.NAME].shown
+    // Back forgets the second typing and asks for the setup again.
+    assert w.press("Back") == "" && w.s.typed[app.AGAIN].is_empty() && w.s.devices == 0
+}
+
+test "the code's passphrase: long enough, not the vault's name, twice the same" {
+    let w = at(.EmergencyForm)
+    w.s.alone.stored.name = "blood test one"
+    w.s.step = .Code
+    let _ = seen(mut w)
+    write(mut w, "Passphrase", "short")
+    assert has(seen(mut w), "AXStaticText At least ${app.keys.least_passphrase()} characters")
+    write(mut w, "Passphrase", "Blood test ONE")
+    assert has(seen(mut w), "AXStaticText Use something other than the vault's name")
+    write(mut w, "Passphrase", "test phrase nine lamps")
+    write(mut w, "Repeat passphrase", "test phrase nine lamp")
+    let t = seen(mut w)
+    assert has(t, "AXStaticText The two are not the same") && has(t, "AXStaticText Make code (disabled)") && !t.contains("nine")
+    write(mut w, "Repeat passphrase", "test phrase nine lamps")
+    assert w.press("Make code") == "" && w.s.todo.len() == 1
+}
+
+test "the key screens: the code, the pictures, the checks in their order" {
+    let w = at(.EmergencyKey)
+    w.s.step = .Code
+    w.s.code = "VULTIK1:00ff"
+    let t = seen(mut w)
+    assert has(t, "AXGroup Vulti code") && !t.contains("VULTIK1") && has(t, "AXButton Next") && has(t, "AXButton Save to Files")
+    assert w.press("Next") == "" && w.s.screen == .EmergencyPicture
+    let u = seen(mut w)
+    assert has(u, "AXHeading Your picture key") && has(u, "AXButton Dunes picture 3") && !has(u, "AXButton Check both")
+    // Without a picture there is nothing to check.
+    w.send(.ToCheck)
+    assert w.s.screen == .EmergencyPicture
+    w.s.picture = .Some(app.keys.Pixels {})
+    assert has(seen(mut w), "AXButton Check both") && w.press("Check both") == "" && w.s.screen == (app.Screen.CheckKey { code: false })
+    assert has(seen(mut w), "AXHeading Check your QR code")
+    // Leaving forgets the code and the picture.
+    w.send(.Done)
+    assert w.s.screen == .Locked && w.s.code.is_empty() && w.s.picture.is_none() && w.s.step == .None
+}
+
+test "a key that was read asks for the vault's name, a code for its passphrase too; a failure says why" {
+    let t = seen(mut at(.EmergencyOpen { code: false }))
+    assert has(t, "AXHeading Emergency key") && !t.contains("Passphrase") && has(t, "AXStaticText Open (disabled)")
+    let u = seen(mut at(.EmergencyOpen { code: true }))
+    assert u.contains("Passphrase") && u.contains("Vault name")
+    let f = seen(mut at(.Failed { why: "No key in this picture" }))
+    assert has(f, "AXHeading No key in this picture") && has(f, "AXButton Done")
+    let b = seen(mut at(.KeepBackup))
+    assert has(b, "AXHeading Back up your vault") && has(b, "AXStaticText Back up automatically… (disabled)") && has(b, "AXButton Not now")
+}
+
+/// `body` over an open vault of `n` made logins and three more, in memory.
+fn with_vault(n: u64, body: |mut app.walk.Walk| -> ()) needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.sys.Stdio } {
+    let s = try { full(n)? } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false; return } }
+    let w = walk(move s)
+    let _ = seen(mut w)
+    body(mut w)
+    w.s.close()
+}
+
+test "the list: recent, letters, one row for a site's logins; search, sort, and no password" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        with_vault(0) { mut w =>
+            let t = seen(mut w)
+            assert has(t, "AXHeading A") && has(t, "AXButton amber.example, 2 accounts") && t.contains("AXButton Test Bank Visa") && !t.contains(SECRET) && !t.contains("4111111")
+            write(mut w, "Search", "ada")
+            assert w.rows() == "amber.example|ada@mail.example  | query \"ada\""
+            write(mut w, "Search", "zzz")
+            assert has(seen(mut w), "AXStaticText None found")
+            w.send(.Escape)
+            assert w.s.shown.rows.len() == 3
+            assert w.press("Sort") == "" && has(seen(mut w), "AXButton Username") && w.press("Username") == ""
+            let u = seen(mut w)
+            assert has(u, "AXButton ada@mail.example, 1") && has(u, "AXButton No username, 1")
+            // A group folds.
+            assert w.press("bob, 1") == "" && !has(seen(mut w), "AXButton amber.example, bob")
+        }
+    }
+}
+
+test "a long list: letters as tiles, only what is in view drawn, a letter opened, fifty rows of a search" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        with_vault(200) { mut w =>
+            let t = seen(mut w)
+            assert t.contains("AXButton All, 202") && t.contains("AXButton S, 200") && !t.contains("site100")
+            assert w.press("S, 200") == ""
+            let u = seen(mut w)
+            assert u.contains("AXButton site0.example, user0") && w.scene.node_count() < 600
+            let before = w.s.list.offset()
+            w.scene.input_with(mut w.s, .Wheel { x: 400.0, y: 400.0, dy: 900.0 }, app.draw, app.walk.on)
+            assert w.s.list.offset() > before
+            write(mut w, "Search", "site")
+            w.send(.Wheel { dy: 100000.0 })
+            assert seen(mut w).contains("AXButton Show 100 more of 150")
+        }
+    }
+}
+
+test "a login's page masks its password until it is revealed; Edit fills the form, which says none of it" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        with_vault(0) { mut w =>
+            let id = ""
+            for e in w.s.open.contents.entries { if e.username == "ada@mail.example" { id = e.id.clone() } }
+            w.send(.Open { id })
+            let t = seen(mut w)
+            assert has(t, "AXHeading amber.example") && has(t, "AXStaticText ada@mail.example") && !t.contains(SECRET) && has(t, "AXStaticText first note é ✓")
+            assert w.press("Reveal") == "" && has(seen(mut w), "AXStaticText $SECRET")
+            assert w.press("Hide") == "" && !seen(mut w).contains(SECRET)
+            assert w.press("Copy password") == "" && w.s.todo.len() == 1
+            w.s.todo = []
+            assert w.press("Edit") == ""
+            let u = seen(mut w)
+            assert u.contains("AXTextField Site") && has(u, "AXGroup Password") && !u.contains(SECRET) && has(u, "AXButton Save")
+            // The page under the sheet is not told.
+            assert !has(u, "AXButton Copy username")
+            w.send(.Cancel)
+            assert w.s.typed[app.PASSWORD].is_empty() && w.s.sheet == .None
+            assert w.press("Delete") == "" && has(seen(mut w), "AXHeading Delete amber.example?") && w.press("Cancel") == ""
+            assert w.s.open.contents.entries.len() == 3
+        }
+    }
+}
+
+test "adding: nothing to save at first; a card's own fields, its network a menu" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        with_vault(0) { mut w =>
+            assert w.press("Add") == "" && has(seen(mut w), "AXButton Login") && w.press("Login") == ""
+            assert has(seen(mut w), "AXStaticText Save (disabled)")
+            write(mut w, "#0", "new.example")
+            assert has(seen(mut w), "AXButton Save")
+            w.send(.Cancel)
+            w.send(.AddItem { kind: "card" })
+            let t = seen(mut w)
+            assert has(t, "AXGroup Bank or issuer") && has(t, "AXStaticText Network") && has(t, "AXButton None") && w.fields().len() == 7
+            // The setup key's sheet lies over the login's, and goes back to it.
+            w.send(.Cancel)
+            w.send(.Add)
+            write(mut w, "#0", "kept.example")
+            assert w.press("Enter setup key") == "" && has(seen(mut w), "AXHeading Enter setup key") && w.press("Cancel") == ""
+            assert w.s.fields[app.SITE].value == "kept.example"
+            // Locked, all of it is gone.
+            w.s.close()
+            w.s.rest()
+            assert w.s.open.contents.entries.is_empty() && w.s.lines.is_empty() && w.s.fields[app.SITE].value.is_empty()
+            assert has(seen(mut w), "AXHeading VULTI")
+        }
+    }
+}
+
+test "settings: Delete vault only when DELETE is typed" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        with_vault(0) { mut w =>
+            assert w.press("Settings") == "" && has(seen(mut w), "AXStaticText blood test one") && w.press("Delete vault") == ""
+            write(mut w, "Type DELETE", "delete")
+            assert has(seen(mut w), "AXStaticText Delete vault (disabled)")
+            write(mut w, "Type DELETE", "DELETE")
+            assert has(seen(mut w), "AXButton Delete vault")
+        }
+    }
+}
+
+test "another language: its words, its plurals, and English where it has none" {
+    let json = "{\"Lock\":\"Sperren\",\"Scan\":\"Scannen\",\"{0} accounts\":{\"one\":\"{0} Konto\",\"other\":\"{0} Konten\"}}"
+    let w = app.words.Words.read("de", std.bytes.of_str(json)) ?? app.words.Words.english()
+    assert w.t("Lock") == "Sperren" && w.t("Settings") == "Settings" && w.t("Back||of a card") == "Back"
+    assert w.count(1, "{0} accounts", []) == "1 Konto" && w.count(2, "{0} accounts", []) == "2 Konten"
+    assert w.with("{0} and {1}", ["{1}", "b"]) == "{1} and b" && w.day(1766700000) == "2025-12-25" && app.words.Words.english().day(1766700000) == "25 Dec 2025"
+    let s = app.App.new(move w)
+    s.screen = .Locked
+    assert has(seen(mut walk(move s)), "AXButton Scannen")
+}
+
+test "Get while locked: one login's card, masked; several as rows; none, and what to try" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        let s = full(0)?
+        s.memo = app.quick.memo(s.open.unlocked)?
+        app.quick.rebuild(s.open, s.memo)?
+        // The store on the disk has nothing of a login in the clear.
+        let store = app.device.Disk.read("quick.bin") ?? []
+        assert store.len() > 100
+        for t in ["amber", "ada@mail", SECRET, "Test Bank"] { assert !std.text.from_utf8_lossy(store).contains(t) }
+        // A site with two logins: rows with no password; the one that is picked is a card.
+        let all = app.quick.find(app.quick.query("https://www.amber.example/login"))?
+        assert all.len() == 2
+        s.close()
+        s.screen = .Locked
+        s.has_main = true
+        s.main_one = true
+        let w = walk(move s)
+        assert has(seen(mut w), "AXTextField Site, App or File") && has(seen(mut w), "AXStaticText Get (disabled)")
+        write(mut w, "#0", "amber.example")
+        w.s.asked = "amber.example"
+        w.s.got = .Some(move all)
+        let t = seen(mut w)
+        assert has(t, "AXButton ada@mail.example, amber.example") && has(t, "AXButton bob, amber.example") && !t.contains(SECRET) && !has(t, "AXButton Unlock")
+        assert w.press("ada@mail.example") == ""
+        let u = seen(mut w)
+        assert has(u, "AXHeading amber.example") && has(u, "AXButton Copy username") && has(u, "AXButton Copy password") && has(u, "AXButton 2 logins") && !u.contains(SECRET)
+        assert w.press("Reveal") == "" && seen(mut w).contains(SECRET)
+        // Another site typed: what was found is gone.
+        write(mut w, "#0", "nothere")
+        assert w.s.got.is_none() && !seen(mut w).contains(SECRET)
+        w.s.asked = "nothere"
+        w.s.got = .Some(app.quick.find("nothere")?)
+        let n = seen(mut w)
+        assert has(n, "AXHeading None found") && n.contains("Try the full site, e.g. nothere.com")
+        // An item by its title.
+        let c = app.quick.find(app.quick.query("bank"))?
+        assert c.len() == 1 && c[0].kind == "card"
+        app.quick.wipe(mut c)
+    }
+}
+
+test "a code for another device: who has joined, and the code itself is not told" {
+    let w = at(.ShowQR)
+    w.s.flow.adding = true
+    w.s.flow.turn = .Hello
+    w.s.flow.joined = [(1, "Mac A")]
+    w.s.flow.qr = "https://vulti.org/c#VULTI1:secret"
+    let t = seen(mut w)
+    assert has(t, "AXHeading Scan with the new device") && t.contains("Vulti code") && !t.contains("secret")
+    assert t.contains("Step 1 of 2, Mac A, Joined") && t.contains("Step 2 of 2, New device, Waiting to join")
+    let u = seen(mut at(.Hosting))
+    assert has(u, "AXHeading Scan with your other device") && has(u, "AXButton Cancel")
+    // The new emergency key's form: no way past it but making it, or saying where it is.
+    let e = at(.EmergencyForm)
+    e.s.step = .Setup
+    let f = seen(mut e)
+    assert has(f, "AXHeading Make an emergency code") && has(f, "AXButton Saved on my other device") && !has(f, "AXButton Cancel")
+}
+
+/// Every message, those with a number once with each of `n`.
+fn every(n: u64) -> Vec<app.Msg> {
+    [
+        .AskCreate, .AskUnlock, .Scan, .Setup { devices: (n % 256).to_u8() }, .Submit, .Get, .Pick { n }, .NotPicked, .AddDevice, .SavedElsewhere
+        .Back, .ToPicture, .Hide { picture: n }, .ToCheck, .SaveKey, .NotNow, .Image { bytes: [1, 2, 3] }
+        .Type { at: n, text: "é" }, .Erase { at: n }, .All { at: n }, .Eye { at: n }, .Next { at: n }
+        .Edit { at: n, change: ui.FieldChange { operation: .Commit, selection: ui.FieldSelection { anchor: n, caret: n }, text: "x" } }
+        .Sort { by: (n % 256).to_u8() }, .Kind { kind: (n % 256).to_u8() }, .Letter { letter: "Q" }, .Fold { key: "no such thing" }, .More
+        .Wheel { dy: 100000000.0 }, .Wheel { dy: -100000000.0 }, .Open { id: "no such thing" }, .Site { name: "no such thing" }, .Settings, .Health, .Up, .Up, .Find, .Escape
+        .Menu { which: (n % 256).to_u8() }, .MenuClosed, .Add, .Label { label: "no such thing" }, .Choose { at: n }, .Chosen { value: "no such thing" }, .Generate, .Quick, .Alone
+        .ToSetupKey, .AddKey, .NoCode, .Save, .Cancel, .AddItem { kind: "no such thing" }, .Save, .EditEntry, .Cancel, .Reveal { key: "no such thing" }, .Copy { id: "no such thing", key: "no such thing" }
+        .Copy { id: "", key: "past:$n" }, .CopiedOver { n }, .Retire { on: true }, .AskDelete, .Delete, .OpenSite, .AskVault, .DeleteVault, .Backed, .Now { at: n }, .Tick
+        .Look { dark: true }, .Size { info: ui.WindowInfo { w: 1.5, h: 1.5 } }, .Done
+    ]
+}
+
+test "no message, in any screen, with any number, is a trap" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        let screens: Vec<app.Screen> = [
+            .Loading, .Locked, .VaultName { create: true }, .VaultName { create: false }, .NoSuchVault, .Working { title: "" }, .Scanning, .KeyOpen
+            .EmergencyOpen { code: true }, .EmergencyForm, .EmergencyKey, .EmergencyPicture, .CheckKey { code: true }, .KeepBackup, .SecondDevice
+            .RestoreOffer, .Failed { why: "" }, .Finished { title: "", hint: "" }, .ShowQR, .Hosting
+        ]
+        let sent: u64 = 0
+        for screen in screens {
+            for n in [0u64, 7, 255, 18446744073709551615] {
+                let w = at(screen.clone())
+                for m in every(n) {
+                    w.s.screen = screen.clone()
+                    w.send(move m.clone())
+                    w.draw()
+                    w.s.todo = []
+                    sent += 1
+                }
+                w.s.close()
+            }
+        }
+        // And on a vault that is open, on its list, a login's page and a card's.
+        with_vault(3) { mut w =>
+            for page in ["", w.s.open.contents.entries[0].id.clone(), "00c0ffee"] {
+                for n in [0u64, 7, 255, 18446744073709551615] {
+                    for m in every(n) {
+                        w.s.screen = .Unlocked
+                        if w.s.path.is_empty() && !page.is_empty() { w.s.path = [.Entry { id: page.clone() }] }
+                        w.send(move m.clone())
+                        w.draw()
+                        w.s.todo = []
+                        sent += 1
+                    }
+                }
+            }
+        }
+        assert sent > 6000
+    }
+}

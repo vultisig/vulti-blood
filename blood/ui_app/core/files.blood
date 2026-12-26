@@ -1,0 +1,35 @@
+// STAND-IN for ImageIO and Core Image: images as PNG files, by upstream's `image`.
+namespace app.device
+
+pub layer Png: Pictures {
+    fn code_in(bytes: [u8]) -> Option<str> {
+        let p = png_pixels(bytes)?
+        defer p.rgba.zeroize()
+        let q = app.qr.found(p)?
+        let t = app.qr.decode(q)?
+        defer t.zeroize()
+        let link = std.text.from_utf8_slice(t) ?? ""
+        // A Vulti code is drawn under its vulti.org link (`codeFromLink`).
+        .Some(pairing.unlink_qr(link).to_owned())
+    }
+    fn pixels(bytes: [u8]) -> Option<app.keys.Pixels> { png_pixels(bytes) }
+}
+
+fn png_pixels(bytes: [u8]) -> Option<app.keys.Pixels> {
+    let i = try { image.decode(bytes, image.Caps.default())? } catch { _ => return .None }
+    .Some(app.keys.Pixels { width: i.w.to_u64(), height: i.h.to_u64(), rgba: move i.pixels })
+}
+
+/// The code as a file to keep, as Save image makes it: under its vulti.org link.
+pub fn code_png(text: str) -> Option<Vec<u8>> {
+    let link = pairing.qr_link(text)
+    defer std.text.zeroize(mut link)
+    let q = app.qr.encode(link)?
+    png_of(q.pixels(8))
+}
+
+pub fn png_of(p: app.keys.Pixels) -> Option<Vec<u8>> {
+    let i = image.Image { w: p.width.to_u32(), h: p.height.to_u32(), pixels: p.rgba.clone() }
+    defer i.pixels.zeroize()
+    try { .Some(image.png_encode(i)?) } catch { _ => .None }
+}

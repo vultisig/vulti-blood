@@ -1,0 +1,156 @@
+ok   wait locked    [locked]
+ok   axout AXEnhancedUserInterface    [locked]
+ok   press Unlock    [keyopen]
+ok   wait keyopen    [keyopen]
+ok   sleep 0.3    [keyopen]
+ok   drop picture.png    [emergencyopen]
+ok   wait emergencyopen    [emergencyopen]
+ok   sleep 0.4    [emergencyopen]
+ok   type Vault name    [emergencyopen]
+ok   press Open    [unlocked]
+ok   wait unlocked    [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   nav item:card    [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   type #0    [unlocked]
+ok   type #1    [unlocked]
+ok   type #2    [unlocked]
+ok   type #3    [unlocked]
+ok   type #4    [unlocked]
+ok   press Save    [unlocked]
+ok   sleep 0.8    [unlocked]
+ok   nav item:wifi    [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   type #0    [unlocked]
+ok   type #1    [unlocked]
+ok   press Save    [unlocked]
+ok   sleep 0.8    [unlocked]
+ok   nav add    [unlocked]
+ok   sleep 0.7    [unlocked]
+ok   type #0    [unlocked]
+ok   type #1    [unlocked]
+ok   type #2    [unlocked]
+ok   press Enter setup key    [unlocked]
+ok   sleep 0.5    [unlocked]
+ok   type #0    [unlocked]
+ok   press Add    [unlocked]
+ok   sleep 0.5    [unlocked]
+ok   press Save    [unlocked]
+ok   sleep 0.8    [unlocked]
+ok   rows   amber.example|ada@mail.example, login.bridge.example|bob, reuse.example|carl, item:Test Bank Visa •• 1111, item:TestNet  | query ""  [unlocked]
+ok   openentry reuse.example    [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   tree   
+    AXButton Back
+    AXHeading reuse.example
+    AXButton Edit
+    AXStaticText Username
+    AXStaticText carl
+    AXButton Copy username
+    AXStaticText Password
+    AXStaticText ••••••••••
+    AXButton Reveal
+    AXButton Copy password
+    AXStaticText One-time code
+    AXStaticText 468 337
+    AXGroup 16 seconds left
+    AXButton Copy code
+    AXStaticText Label
+    AXStaticText No label
+    AXStaticText Added 26 Dec 2026
+    AXButton Retire
+    AXButton Delete  [unlocked]
+ok   shot 42-totp    [unlocked]
+ok   nav back    [unlocked]
+ok   sleep 0.4    [unlocked]
+FAIL nav newnote  no such page here  [unlocked]
+ok   sleep 0.8    [unlocked]
+ok   tree   
+    AXButton Lock
+    AXHeading Vulti
+    AXButton Sort
+    AXButton Show
+    AXButton Settings
+    AXButton Add
+    AXTextField Search
+    AXButton Password health
+    AXHeading Recent
+    AXButton reuse.example, carl
+    AXButton Test Bank Visa •• 1111, Card
+    AXButton TestNet, Wi-Fi
+    AXButton amber.example, ada@mail.example
+    AXButton bridge.example, bob
+    AXHeading A
+    AXButton amber.example, ada@mail.example
+    AXHeading B
+    AXButton bridge.example, bob
+    AXHeading R
+    AXButton reuse.example, carl
+    AXHeading T
+    AXButton Test Bank Visa •• 1111, Card
+    AXButton TestNet, Wi-Fi
+    AXStaticText Opened with your key
+    AXButton Add device  [unlocked]
+ok   nav back    [unlocked]
+ok   sleep 0.4    [unlocked]
+ok   rows   amber.example|ada@mail.example, login.bridge.example|bob, reuse.example|carl, item:Test Bank Visa •• 1111, item:TestNet  | query ""  [unlocked]
+ok   nav query:4111    [unlocked]
+ok   sleep 0.3    [unlocked]
+ok   rows     | query "4111"  [unlocked]
+ok   nav query:    [unlocked]
+ok   press Password health    [unlocked]
+ok   sleep 1.5    [unlocked]
+ok   tree   
+    AXButton Back
+    AXHeading Password health
+    AXStaticText Reused
+    AXStaticText 2
+    AXStaticText Weak
+    AXStaticText 0
+    AXButton amber.example, ada@mail.example · Also used on 1 other logins
+    AXButton reuse.example, carl · Also used on 1 other logins  [unlocked]
+ok   nav back    [unlocked]
+ok   openentry login.bridge.example    [unlocked]
+ok   sleep 0.4    [unlocked]
+ok   press Retire    [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   tree   
+    AXButton Lock
+    AXHeading Vulti
+    AXButton Sort
+    AXButton Show
+    AXButton Settings
+    AXButton Add
+    AXTextField Search
+    AXButton Password health
+    AXHeading Recent
+    AXButton reuse.example, carl
+    AXButton Test Bank Visa •• 1111, Card
+    AXButton TestNet, Wi-Fi
+    AXButton amber.example, ada@mail.example
+    AXHeading A
+    AXButton amber.example, ada@mail.example
+    AXHeading R
+    AXButton reuse.example, carl
+    AXHeading T
+    AXButton Test Bank Visa •• 1111, Card
+    AXButton TestNet, Wi-Fi
+    AXStaticText Opened with your key
+    AXButton Add device  [unlocked]
+ok   nav back    [unlocked]
+ok   sleep 0.4    [unlocked]
+ok   rows   amber.example|ada@mail.example, reuse.example|carl, item:Test Bank Visa •• 1111, item:TestNet  | query ""  [unlocked]
+ok   nav settings    [unlocked]
+ok   sleep 0.8    [unlocked]
+FAIL press Activity  not there  [unlocked]
+ok   sleep 0.8    [unlocked]
+ok   tree   
+    AXButton Back
+    AXHeading Settings
+    AXHeading Vault
+    AXStaticText Vault name
+    AXStaticText blood test one
+    AXButton Delete vault  [unlocked]
+ok   shot 41-activity    [unlocked]
+ok   end     [unlocked]
+

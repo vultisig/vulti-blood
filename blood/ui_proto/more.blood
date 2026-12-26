@@ -76,7 +76,7 @@ pub fn draw(id: Win, s: App, mut v: ui.View<Msg>) {
         let size = v.vp()
         v.col("apart", ui.Box { style: st, w: .Fill, h: .Fill, pad: ui.Insets { left: 0.0, top: 34.0, right: 0.0, bottom: 0.0 } }) { mut v =>
             if s.open && s.apart is .Some(row) {
-                proto.look.say(mut v, "title", s.vault.rows[row].title, 15.0, ui.FACE_SEMIBOLD, c.text)
+                proto.look.say(mut v, "title", s.vault.kept[row].title, 15.0, ui.FACE_SEMIBOLD, c.text)
                 draw_fields(s, mut v, c, row, size.w)
             }
         }

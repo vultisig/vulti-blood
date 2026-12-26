@@ -1,0 +1,64 @@
+// The fields. A plain one is `ui`'s own; a secret one, and the notes, are the
+// stand-in of core/typed.blood: a box that takes keys itself.
+namespace app
+
+/// A secret field, or notes (`lines`). It says its name and, when it is hidden,
+/// only how much is in it (`masks`): never the text, which would stay in `ui`'s
+/// accessibility buffers. Shown by the eye, it is drawn, and so in `ui`'s text buffers.
+fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, lines: bool, masks: bool, c: app.look.Ink) {
+    let t = s.typed[at]
+    let open = lines || !masks || t.shown
+    let st = v.style(ui.Style {
+        bg: .Some(c.high), radius: if h > 50.0 && !lines { h / 2.0 } else { 8.0 }, border_w: 1.0
+        border: .Some(c.line), pressed_border: .Some(c.primary), pad: ui.Insets.xy(if h > 50.0 && !lines { 18.0 } else { 10.0 }, if lines { 8.0 } else { 0.0 })
+    })
+    v.row("t$at", ui.Box { style: st, h: if lines { ui.Sizing.Hug } else { ui.Sizing.Fixed { pt: h } }, min_h: h, gap: 10.0, align: if lines { ui.Align.Start } else { ui.Align.Center } }) { mut v =>
+        if !sign.is_empty() { app.look.symbol(mut v, "sign", sign, 15.0, c.soft) }
+        let pt = if h > 50.0 && !lines { 15.0 } else { app.look.BODY }
+        if t.is_empty() {
+            app.look.say(mut v, "prompt", prompt, pt, ui.FACE_REGULAR, c.soft)
+        } else if open {
+            let x = t.text()
+            if lines { app.look.wrap(mut v, "text", x, pt, c.text) } else { app.look.say(mut v, "text", x, pt, if at == PASSWORD { ui.FACE_MONO } else { ui.FACE_REGULAR }, c.text) }
+            std.text.zeroize(mut x)
+        } else {
+            let dots = ""
+            for _ in 0..std.num.min(t.count(), 40) { dots.push("•") }
+            app.look.say(mut v, "text", dots, pt, ui.FACE_REGULAR, c.text)
+        }
+        // The caret stands after the text: it is all this field can edit.
+        v.rect("caret", ui.Box { style: v.style(ui.Style { bg: .Some(c.primary.with_alpha(0.7)) }), w: .Fixed { pt: 1.5 }, h: .Fixed { pt: pt * 1.3 } })
+        v.decorative()
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        if masks && !lines { app.look.icon(mut v, "eye", s.t(if t.shown { "Hide" } else if h > 50.0 { "Show" } else { "Reveal" }), if t.shown { "eye.slash" } else { "eye" }, c.soft, .Eye { at }) }
+    }
+    v.on_input { move e =>
+        match move e.kind {
+            .Text { text } => ui.Reply.Send(.Type { at, text: text.clone() })
+            .Key { key, .. } => match key {
+                .Space => if e.mods.cmd || e.mods.ctrl { ui.Reply.Pass } else { ui.Reply.Send(.Type { at, text: " " }) }
+                .Backspace => ui.Reply.Send(.Erase { at })
+                .Enter => ui.Reply.Send(.Next { at })
+                .Char { ch: 97 } => if e.mods.cmd { ui.Reply.Send(.All { at }) } else { ui.Reply.Pass }
+                _ => ui.Reply.Pass
+            }
+            .Down { button: .Left, .. } => ui.Reply.Take
+            _ => ui.Reply.Pass
+        }
+    }
+    v.describe(0, prompt)
+}
+
+/// A plain field, in a form.
+fn plain(s: App, mut v: ui.View<Msg>, at: u64, label: str, c: app.look.Ink) {
+    let st = v.style(ui.Style {
+        pad: ui.Insets.xy(10.0, 7.0), radius: 8.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line)
+        font: app.look.font(app.look.BODY, ui.FACE_REGULAR)
+    })
+    v.text_field("f$at", label, s.fields[at], ui.FieldSpec { style: st }) { move change => .Edit { at, change: move change } }
+}
+
+/// A switch, in a form.
+fn toggle(s: App, mut v: ui.View<Msg>, key: str, label: str, on: bool, move msg: Msg) {
+    ui.kit.switch_compact(mut v, key, label, on, move msg, app.look.theme(s.dark))
+}

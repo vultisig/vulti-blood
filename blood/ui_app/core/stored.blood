@@ -1,0 +1,421 @@
+// A vault as this device keeps it: Storage.swift's `StoredVault` and the part of
+// `VaultStore` that finds, reads and writes it. The slot's form is the Swift
+// app's, field by field, so either app reads what the other wrote.
+//
+// Not here yet, and kept as they were read when a vault is written again:
+// `addrs`, `tcs`, `tcs_at`, `backup` and `prev` (the network's, the backup's).
+// Not done: giving the slots' files one time (`level`), which `Disk` has no call for.
+namespace app.stored
+
+/// A vault that was read or made. It has numbers of the core's objects: `end` it.
+pub struct Stored {
+    name: str = ""
+    slot: u64 = 0
+    /// Of a real vault: its decoy's slot on this device.
+    decoy_slot: u64 = 0
+    device: u8 = 0
+    roster: Vec<(u8, Vec<u8>)> = []
+    vault: u64 = 0
+    /// SECRET: this device's key share.
+    share: u64 = 0
+    log: u64 = 0
+    names: Vec<(u8, str)> = []
+    decoy: bool = false
+    /// The epoch at which the code (`key`) and the picture key (`spare`) are not checked yet.
+    key_unchecked: Option<u32> = .None
+    spare_unchecked: Option<u32> = .None
+    recent: std.Map<str, u64>
+    /// Fields of the slot this app does not read: name and JSON.
+    others: Vec<(str, str)> = []
+}
+
+pub fn Stored.empty() -> Stored { Stored { recent: std.Map.new() } }
+
+pub fn Stored.end(mut s: Stored) {
+    for h in [s.slot, s.decoy_slot, s.vault, s.share, s.log] { app.call.end(h) }
+    std.text.zeroize(mut s.name)
+    s = Stored.empty()
+}
+
+pub fn Stored.epoch(s: Stored) -> u32 fails { app.call.Fault } { app.call.u32(|mut out| mac.key.vb_mac_key_share_epoch(s.share, mut out))? }
+pub fn Stored.one_device(s: Stored) -> bool { (try { app.call.flag(|mut out| mac.key.vb_mac_key_share_is_one_device(s.share, mut out))? } catch { _ => 0 }) == 1 }
+
+pub fn blob_of_vault(h: u64) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(8192, |mut out| mac.opening.vb_mac_vault_to_bytes(h, mut out))? }
+
+fn b64(x: [u8]) -> str { std.enc.base64_str(x, .Standard) }
+fn un64(s: str) -> Option<Vec<u8>> { try { .Some(std.enc.base64_decode_vec(s, .Standard)?) } catch { std.Malformed { .. } => .None } }
+
+fn bad() -> app.call.Fault { app.call.Fault { tag: app.call.MALFORMED, why: "the slot does not read" } }
+
+// ------------------------------------------------------------------ slots
+
+/// One answer of the device's key, as the core takes them (`KeyAnswers`).
+fn told(points: [u8], mut to: std.bytes.Bytes) needs { app.device.Keys } fails { app.call.Fault } {
+    // u32 1, u32 65 and the point.
+    if points.len() != 73 { fail bad() }
+    let x: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut x)
+    if !app.device.Keys.ecdh(points[8..], mut x) { fail app.call.Fault { tag: 7, why: "device key" } }
+    to.push_u32_le(1)
+    to.push_u32_le(32)
+    to.push_bytes(x)
+    to.push_byte(0)
+}
+
+/// `VaultSlot.derive`: where a vault of this name is, or would be, here.
+pub fn slot_for(name: str) -> u64 needs { app.device.Keys } fails { app.call.Fault } {
+    let points = app.call.checked(256, |mut out| mac.slots.vb_mac_vault_slot_derive_begin(name, mut out))?
+    let a = std.bytes.Bytes.with_capacity(64)
+    defer a.zeroize()
+    told(points.view_of()[1..], mut a)?
+    app.call.made(|mut out| mac.slots.vb_mac_vault_slot_derive_finish(name, a, mut out))?
+}
+
+pub fn slot_of_decoy() -> u64 needs { app.device.Keys } fails { app.call.Fault } {
+    let points = app.call.checked(256, |mut out| mac.slots.vb_mac_vault_slot_decoy_begin(mut out))?
+    let a = std.bytes.Bytes.with_capacity(64)
+    defer a.zeroize()
+    told(points.view_of()[1..], mut a)?
+    app.call.made(|mut out| mac.slots.vb_mac_vault_slot_decoy_finish(a, mut out))?
+}
+
+fn file_of(slot: u64) -> str fails { app.call.Fault } {
+    let tag = app.call.plain(256, |mut out| mac.slots.vb_mac_vault_slot_tag(slot, mut out))?
+    "slots/${std.text.from_utf8_slice(tag) ?? ""}"
+}
+
+/// The first slot brings five to eleven others of filler, so that their number says nothing.
+fn prepare() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    if app.device.Disk.names("slots").len() > 0 { return }
+    let n: [u8; 1] = [0]
+    try { key_shares.fill_bytes(mut n)? } catch { _ => { fail bad() } }
+    for _ in 0..5 + (n[0] % 7).to_u64() { filler()? }
+}
+
+fn filler() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let b = app.call.answer(8 + 64 + 33 * 4096, |mut out| mac.slots.vb_mac_decoy_vault_slot(mut out))?
+    let r = mac.wire.In.new(b)
+    let .Some(tag) = r.text() else { fail bad() }
+    let .Some(blob) = r.bytes() else { fail bad() }
+    if !app.device.Disk.write("slots/$tag", blob) { fail unwritten() }
+}
+
+fn unwritten() -> app.call.Fault { app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
+
+/// Every slot's file written again, in an order that says nothing.
+fn level() needs { app.device.Disk, key_shares.Vc } {
+    let files = app.device.Disk.names("slots")
+    let at = files.len()
+    while at > 1 {
+        let r: [u8; 4] = [0; 4]
+        try { key_shares.fill_bytes(mut r)? } catch { _ => return }
+        let j = std.bytes.load_u32_le(r, 0).to_u64() % at
+        at -= 1
+        if j != at { let t = files[j].clone(); files[j] = files[at].clone(); files[at] = t }
+    }
+    for f in files { if app.device.Disk.read("slots/$f") is .Some(b) { let _ = app.device.Disk.write("slots/$f", b) } }
+}
+
+// ---------------------------------------------------------------- reading
+
+/// What a slot holds, opened. SECRET.
+fn opened(slot: u64) -> Option<Vec<u8>> needs { app.device.Disk } fails { app.call.Fault } {
+    let .Some(blob) = app.device.Disk.read(file_of(slot)?) else { return .None }
+    .Some(app.call.bytes(blob.len() + 64, |mut out| mac.slots.vb_mac_vault_slot_open(slot, blob, mut out))?)
+}
+
+fn text_at(d: key_shares.sjson.Doc, key: str) -> Option<str> { d.root().get(key)?.own() }
+
+fn bytes_at(d: key_shares.sjson.Doc, key: str) -> Vec<u8> fails { app.call.Fault } {
+    let .Some(t) = text_at(d, key) else { fail bad() }
+    defer std.text.zeroize(mut t)
+    un64(t) ?? { fail bad() }
+}
+
+fn number_at(d: key_shares.sjson.Doc, key: str) -> Option<u32> {
+    let n = d.root().get(key)?.as_u64()?
+    if n > 4294967295 { .None } else { .Some(n.to_u32()) }
+}
+
+/// The vault in `slot`, or none. `slot` stays the caller's until there is one.
+fn load(slot: u64, name: str) -> Option<Stored> needs { app.device.Disk } fails { app.call.Fault } {
+    let .Some(plain) = opened(slot)? else { return .None }
+    defer plain.zeroize()
+    let .Some(d) = key_shares.sjson.Doc.parse_text(plain, key_shares.sjson.Limits {}) else { fail bad() }
+    let s = Stored.empty()
+    errdefer s.end()
+    let share = bytes_at(d, "share")?
+    defer share.zeroize()
+    s.share = app.call.made(|mut out| mac.key.vb_mac_key_share_from_bytes(share, mut out))?
+    s.device = app.call.flag(|mut out| mac.key.vb_mac_key_share_device_id(s.share, mut out))?
+    let v = bytes_at(d, "vault")?
+    s.vault = app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(v, mut out))?
+    let l = bytes_at(d, "log")?
+    s.log = app.call.made(|mut out| mac.log.vb_mac_vault_log_from_bytes(l, mut out))?
+    s.name = name.clone()
+    read_roster(d, mut s)?
+    s.key_unchecked = number_at(d, "key_unchecked")
+    s.spare_unchecked = number_at(d, "spare_unchecked")
+    if d.root().get("recent") is .Some(r) {
+        let it = r.members()
+        while it.next(r) is .Some(m) { if m.name.own() is .Some(id) { if m.value.as_u64() is .Some(at) { s.recent.insert(id, at) } } }
+    }
+    for k in ["addrs", "tcs", "tcs_at", "backup", "prev"] {
+        if d.root().get(k) is .Some(v) { s.others.push((k.clone(), std.text.from_utf8_slice(v.raw()) ?? "null")) }
+    }
+    s.slot = slot
+    .Some(move s)
+}
+
+fn read_roster(d: key_shares.sjson.Doc, mut s: Stored) fails { app.call.Fault } {
+    let .Some(r) = d.root().get("roster") else { fail bad() }
+    let it = r.members()
+    while it.next(r) is .Some(m) {
+        let id = std.num.parse_u64(m.name.own() ?? "") ?? 0
+        let .Some(t) = m.value.own() else { fail bad() }
+        let .Some(pin) = un64(t) else { fail bad() }
+        if id == 0 || id > 255 { fail bad() }
+        s.roster.push((id.to_u8(), pin))
+    }
+    if d.root().get("names") is .Some(n) {
+        let it = n.members()
+        while it.next(n) is .Some(m) {
+            let id = std.num.parse_u64(m.name.own() ?? "") ?? 0
+            if id > 0 && id < 256 { s.names.push((id.to_u8(), m.value.own() ?? "")) }
+        }
+    }
+}
+
+/// What a typed name opens here: the vault of that name, or else the decoy, or
+/// nothing on a device with none. Two uses of the device's key, always.
+pub struct Found { slot: u64, decoy_slot: u64, vault: Option<Stored> }
+
+pub fn find(name: str) -> Found needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    let slot = slot_for(name)?
+    errdefer app.call.end(slot)
+    let decoy_slot = slot_of_decoy()?
+    errdefer app.call.end(decoy_slot)
+    let real = load(slot, name)?
+    if move real is .Some(r) {
+        let v = move r
+        v.decoy_slot = decoy_slot
+        return Found { slot, decoy_slot, vault: .Some(move v) }
+    }
+    let other = load(decoy_slot, name)?
+    if move other is .Some(r) {
+        let v = move r
+        v.decoy = true
+        // The empty slot of the name is not needed any more.
+        app.call.end(slot)
+        return Found { slot: 0, decoy_slot, vault: .Some(move v) }
+    }
+    Found { slot, decoy_slot, vault: .None }
+}
+
+// ---------------------------------------------------------------- writing
+
+fn field(mut b: std.bytes.Bytes, key: str) {
+    if b.len() > 1 { b.push_byte(',') }
+    std.json.push_str(mut b, key)
+    b.push_byte(':')
+}
+
+fn put(mut b: std.bytes.Bytes, key: str, value: [u8]) {
+    field(mut b, key)
+    b.push_byte('"')
+    let t = b64(value)
+    b.push_str(t)
+    std.text.zeroize(mut t)
+    b.push_byte('"')
+}
+
+/// The slot's share, when that is the same vault's at a later key change than
+/// `s`'s: `s` is a copy from before it, and must not put the older one back.
+fn newer_in_slot(s: Stored) -> Option<Stored> needs { app.device.Disk } fails { app.call.Fault } {
+    let held = load(s.slot, s.name)?
+    let .Some(h) = move held else { return .None }
+    let there = move h
+    // The slot's number is `s`'s own.
+    there.slot = 0
+    let later = there.epoch()? > s.epoch()? && blob_of_vault(there.vault)? == blob_of_vault(s.vault)?
+    if later { return .Some(move there) }
+    there.end()
+    .None
+}
+
+/// Writes the whole vault into its slot (`VaultStore.save`).
+pub fn Stored.save(s: Stored) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    prepare()?
+    let newer = newer_in_slot(s)?
+    if move newer is .Some(n) {
+        let at = move n
+        defer at.end()
+        at.write(s)?
+    } else { s.write(s)? }
+    level()
+}
+
+/// `keys` has the share, the roster and what goes with them; `s` the rest.
+fn Stored.write(keys: Stored, s: Stored) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let share = app.call.bytes(4096, |mut out| mac.key.vb_mac_key_share_to_bytes(keys.share, mut out))?
+    defer share.zeroize()
+    let vault = blob_of_vault(s.vault)?
+    let log = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))?
+    let room: u64 = 4096 + 2 * (share.len() + vault.len() + log.len()) + 64 * s.recent.len()
+    for r in keys.roster { room += 16 + 2 * r.1.len() }
+    for n in keys.names { room += 32 + 6 * n.1.len() }
+    for o in keys.others { room += 16 + o.1.len() }
+    // At its full size, so that it leaves no copy by growing.
+    let b = std.bytes.Bytes.with_capacity(room)
+    defer b.zeroize()
+    b.push_byte('{')
+    field(mut b, "v")
+    b.push_byte('1')
+    put(mut b, "share", share)
+    put(mut b, "vault", vault)
+    put(mut b, "log", log)
+    field(mut b, "roster")
+    b.push_byte('{')
+    for i in 0..keys.roster.len() {
+        if i > 0 { b.push_byte(',') }
+        b.push_str("\"${keys.roster[i].0}\":\"${b64(keys.roster[i].1)}\"")
+    }
+    b.push_byte('}')
+    field(mut b, "names")
+    b.push_byte('{')
+    for i in 0..keys.names.len() {
+        if i > 0 { b.push_byte(',') }
+        b.push_str("\"${keys.names[i].0}\":")
+        std.json.push_str(mut b, keys.names[i].1)
+    }
+    b.push_byte('}')
+    let epoch = keys.epoch()?
+    if !s.decoy {
+        if keys.key_unchecked is .Some(e) && e == epoch { field(mut b, "key_unchecked"); b.push_u64(e.to_u64()) }
+        if keys.spare_unchecked is .Some(e) && e == epoch { field(mut b, "spare_unchecked"); b.push_u64(e.to_u64()) }
+    }
+    if s.recent.len() > 0 {
+        field(mut b, "recent")
+        b.push_byte('{')
+        let first = true
+        s.recent.for_each { (id: str, at: u64) -> () =>
+            if !first { b.push_byte(',') }
+            first = false
+            std.json.push_str(mut b, id)
+            b.push_byte(':')
+            b.push_u64(at)
+        }
+        b.push_byte('}')
+    }
+    // The network's fields are always there, as the Swift writes them.
+    for k in ["addrs", "tcs"] {
+        let has = false
+        for o in keys.others { if o.0 == k { has = true } }
+        if !has { field(mut b, k); b.push_str("{}") }
+    }
+    for o in keys.others { field(mut b, o.0); b.push_str(o.1) }
+    b.push_byte('}')
+    let sealed = app.call.bytes(b.len() + 8192, |mut out| mac.slots.vb_mac_vault_slot_seal(s.slot, b, mut out))?
+    if !app.device.Disk.write(file_of(s.slot)?, sealed) { fail unwritten() }
+}
+
+/// A key change that made a vault on one device one on two (`VaultStore.reshared`):
+/// the new share, which is `s`'s from here on, and the new device, in the vault's slot
+/// and in its decoy's. What belonged to the devices before goes.
+pub fn Stored.reshared(mut s: Stored, share: u64, id: u8, pin: [u8], name: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let held = load(s.decoy_slot, s.name)?
+    s.take(share, id, pin, name)
+    s.key_unchecked = .Some(s.epoch()?)
+    s.save()?
+    if move held is .Some(h) {
+        let d = move h
+        defer d.end_keeping_slot()
+        d.decoy = true
+        let b = app.call.bytes(4096, |mut out| mac.key.vb_mac_key_share_to_bytes(share, mut out))?
+        defer b.zeroize()
+        let copy = app.call.made(|mut out| mac.key.vb_mac_key_share_from_bytes(b, mut out))?
+        d.take(copy, id, pin, name)
+        d.save()?
+    }
+}
+
+fn Stored.take(mut s: Stored, share: u64, id: u8, pin: [u8], name: str) {
+    app.call.end(s.share)
+    s.share = share
+    s.roster.retain { r => r.0 != id }
+    s.roster.push((id, pin.to_vec()))
+    s.names.retain { n => n.0 != id }
+    if !name.is_empty() { s.names.push((id, name.clone())) }
+    s.others.retain { o => o.0 != "prev" }
+    s.key_unchecked = .None
+    s.spare_unchecked = .None
+}
+
+fn Stored.end_keeping_slot(mut s: Stored) { s.slot = 0; s.end() }
+
+/// The main vault's public file: this device has a vault, and which.
+pub const MAIN: str = "main/vault.bin"
+/// Beside it: whether it is on this device alone (the roster's length).
+pub const ROSTER: str = "main/roster.count"
+
+pub fn has_main() -> bool needs { app.device.Disk } { app.device.Disk.read(MAIN).is_some() }
+pub fn main_one_device() -> bool needs { app.device.Disk } {
+    match app.device.Disk.read(ROSTER) { .Some(b) => b.len() == 1 && b[0] == '1', .None => false }
+}
+
+pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fault } {
+    if s.decoy { return }
+    let ok = app.device.Disk.write(MAIN, blob_of_vault(s.vault)?) && app.device.Disk.write(ROSTER, std.bytes.of_str("${s.roster.len()}"))
+    if !ok { fail unwritten() }
+}
+
+/// The decoy vault of `real` as it is stored here, or a new and empty copy of it.
+/// Its vault is `v`, the caller's: end it by `end_keeping_vault`.
+pub fn decoy_of(real: Stored, v: u64) -> Stored needs { app.device.Disk } fails { app.call.Fault } {
+    let held = load(real.decoy_slot, real.name)?
+    if move held is .Some(h) {
+        let d = move h
+        if blob_of_vault(d.vault)? == blob_of_vault(v)? {
+            app.call.end(d.vault)
+            d.vault = v
+            d.decoy = true
+            return d
+        }
+        d.slot = 0
+        d.end()
+    }
+    let d = Stored.empty()
+    errdefer d.end_keeping_vault()
+    d.name = real.name.clone()
+    d.slot = real.decoy_slot
+    d.device = real.device
+    d.roster = real.roster.clone()
+    d.names = real.names.clone()
+    d.vault = v
+    let share = app.call.bytes(4096, |mut out| mac.key.vb_mac_key_share_to_bytes(real.share, mut out))?
+    defer share.zeroize()
+    d.share = app.call.made(|mut out| mac.key.vb_mac_key_share_from_bytes(share, mut out))?
+    d.log = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
+    d.decoy = true
+    d
+}
+
+/// Ends all but the slot and the vault, which are another's.
+pub fn Stored.end_keeping_vault(mut s: Stored) {
+    s.slot = 0
+    s.vault = 0
+    s.end()
+}
+
+/// Delete vault: its slot and its decoy's go, and a filler takes each one's place,
+/// so that their number stays the same.
+pub fn Stored.remove(s: Stored) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    app.device.Disk.remove(MAIN)
+    app.device.Disk.remove(ROSTER)
+    for h in [s.slot, s.decoy_slot] {
+        if h == 0 { continue }
+        app.device.Disk.remove(file_of(h)?)
+        filler()?
+    }
+    level()
+}

@@ -1,0 +1,201 @@
+// The Swift app's `Palette` and the pieces its screens are made of (Common.swift).
+// `ui.kit`'s own are in its blue: it takes a light or a dark theme and no colours.
+namespace app.look
+
+@derive(Copy) pub struct Ink {
+    primary: ui.Color, on_primary: ui.Color, container: ui.Color, on_container: ui.Color
+    surface: ui.Color, text: ui.Color, soft: ui.Color, line: ui.Color
+    card: ui.Color, high: ui.Color, error: ui.Color, review: ui.Color, green: ui.Color
+}
+
+fn rgb(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
+
+pub fn ink(dark: bool) -> Ink {
+    if dark {
+        Ink {
+            primary: rgb(0xE9C088), on_primary: rgb(0x563B0F), container: rgb(0x6A4D20), on_container: rgb(0xFFDEB4)
+            surface: rgb(0x120D08), text: rgb(0xF3E3D1), soft: rgb(0xB7A998), line: rgb(0x514639)
+            card: rgb(0x1F1810), high: rgb(0x261E15), error: rgb(0xF97758), review: rgb(0xFFB951), green: rgb(0x6DD58C)
+        }
+    } else {
+        Ink {
+            primary: rgb(0x7D581D), on_primary: rgb(0xFFF8F2), container: rgb(0xFFCC85), on_container: rgb(0x644206)
+            surface: rgb(0xFFF8F4), text: rgb(0x3A3125), soft: rgb(0x695D4F), line: rgb(0xBEB09F)
+            card: rgb(0xFAECDD), high: rgb(0xF5E6D6), error: rgb(0xA73B21), review: rgb(0x9A5B00), green: rgb(0x1E8E3E)
+        }
+    }
+}
+
+pub fn theme(dark: bool) -> ui.tokens.Theme { if dark { .Dark } else { .Light } }
+
+pub const BODY: f32 = 13.0
+pub const CALLOUT: f32 = 12.0
+pub const SMALL: f32 = 11.0
+pub const TITLE: f32 = 17.0
+
+pub fn font(pt: f32, face: u8) -> ui.Font { ui.Font.sized(pt, face) }
+
+/// `text` cut to `width` with an ellipsis: `View.text` has none of its own.
+pub fn fit<Msg>(mut v: ui.View<Msg>, text: str, f: ui.Font, width: f32) -> str {
+    let all = v.measure_text(text, f)
+    if all <= width || text.is_empty() { return text.clone() }
+    let keep = (text.len().to_f32() * (std.num.max(width - 12.0, 0.0)) / all).to_u64()
+    for _ in 0..4 {
+        let at = text.floor_char_boundary(std.num.min(keep, text.len()))
+        let cut = "${text[0..at].trim()}…"
+        if at == 0 || v.measure_text(cut, f) <= width { return cut }
+        keep = keep * 9 / 10
+    }
+    "…"
+}
+
+pub fn say<Msg>(mut v: ui.View<Msg>, key: str, text: str, pt: f32, face: u8, color: ui.Color) {
+    v.text(key, text, v.style(ui.Style { font: font(pt, face), color: .Some(color) }))
+}
+
+/// Text that wraps in the width it is given.
+pub fn wrap<Msg>(mut v: ui.View<Msg>, key: str, text: str, pt: f32, color: ui.Color) {
+    v.text_box(key, text, .Fill, .Hug, v.style(ui.Style { font: font(pt, ui.FACE_REGULAR), color: .Some(color) }))
+}
+
+fn middle<Msg>(mut v: ui.View<Msg>, key: str, text: str, pt: f32, face: u8, color: ui.Color) {
+    v.text_box(key, text, .Fill, .Hug, v.style(ui.Style { font: ui.Font.aligned(pt, face, .Center), color: .Some(color) }))
+}
+
+pub fn symbol<Msg>(mut v: ui.View<Msg>, key: str, name: str, pt: f32, color: ui.Color) {
+    v.system_symbol(key, name, pt * 1.3, pt, 0u8, ui.IconTint.Color { color })
+    v.decorative()
+}
+
+/// `Guide`: one line saying what to do now, and a smaller one of help.
+pub fn guide<Msg>(mut v: ui.View<Msg>, title: str, hint: str, c: Ink) {
+    v.col("guide", ui.Box { gap: 6.0, max_w: 520.0 }) { mut v =>
+        if !title.is_empty() {
+            middle(mut v, "title", title, TITLE, ui.FACE_SEMIBOLD, c.text)
+            v.describe_heading()
+        }
+        if !hint.is_empty() { middle(mut v, "hint", hint, CALLOUT, ui.FACE_REGULAR, c.soft) }
+    }
+}
+
+pub fn hint<Msg>(mut v: ui.View<Msg>, key: str, text: str, c: Ink) { middle(mut v, key, text, CALLOUT, ui.FACE_REGULAR, c.soft) }
+
+/// `Badge`: what the screen is about, at a glance.
+pub fn badge<Msg>(mut v: ui.View<Msg>, name: str, c: Ink) {
+    let st = v.style(ui.Style { corners: .Circle, bg: .Some(c.container) })
+    v.row("badge", ui.Box { style: st, w: .Fixed { pt: 84.0 }, h: .Fixed { pt: 84.0 }, align: .Center, justify: .Center }) { mut v =>
+        symbol(mut v, "s", name, 34.0, c.on_container)
+    }
+}
+
+/// `Warning`: a line that must be read.
+pub fn warning<Msg>(mut v: ui.View<Msg>, key: str, text: str, c: Ink) {
+    let st = v.style(ui.Style { bg: .Some(c.review.with_alpha(0.12)), radius: 16.0, pad: ui.Insets.xy(16.0, 12.0) })
+    v.row(key, ui.Box { style: st, gap: 8.0, max_w: 400.0 }) { mut v =>
+        symbol(mut v, "s", "exclamationmark.triangle.fill", 13.0, c.review)
+        wrap(mut v, "t", text, CALLOUT, c.review)
+    }
+}
+
+/// How a button looks.
+@derive(Copy, Eq) pub enum Face { Primary, Secondary, Quiet, Word, Link, Danger }
+
+pub const WIDE: f32 = 240.0
+
+/// A button by its words. One that may not be pressed says so and has no message.
+pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, face: Face, on: bool, c: Ink, move msg: Msg) {
+    let (w, h, pt): (f32, f32, f32) = match face { .Primary => (WIDE, 56.0, 15.0), .Secondary => (WIDE, 56.0, 15.0), .Quiet => (WIDE, 44.0, BODY), .Word => (130.0, 44.0, 15.0), _ => (0.0, 26.0, BODY) }
+    let (bg, fg) = match face { .Primary => (c.primary, c.on_primary), .Danger => (ui.Color.clear(), c.error), _ => (ui.Color.clear(), c.primary) }
+    let st = v.style(ui.Style {
+        corners: .Capsule, font: ui.Font.aligned(pt, if face == .Primary { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM }, .Center)
+        color: .Some(fg), bg: .Some(bg), opacity: if on { 1.0 } else { 0.4 }
+        hover_bg: .Some(if face == .Primary { ui.Color.over_srgb(bg, fg, 0.08) } else { c.primary.with_alpha(0.1) })
+        pressed_bg: .Some(if face == .Primary { ui.Color.over_srgb(bg, fg, 0.16) } else { c.primary.with_alpha(0.2) })
+        // A button's label is drawn from the top of its padding, not in its middle.
+        pad: ui.Insets.xy(8.0, (h - pt * 1.2) / 2.0)
+    })
+    let wide: ui.Sizing = if w > 0.0 { .Fixed { pt: w } } else { .Hug }
+    if on { v.button_box(key, label, wide, .Fixed { pt: h }, st, move msg) }
+    else {
+        v.text_box(key, label, wide, .Fixed { pt: h }, st)
+        v.describe(ui.DISABLED, "")
+    }
+}
+
+/// A symbol to press, with the name a screen reader says.
+pub fn icon<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, move msg: Msg) {
+    v.stack(key, ui.Box.fixed(28.0, 28.0)) { mut v =>
+        let st = v.style(ui.Style {
+            radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear())
+            hover_bg: .Some(color.with_alpha(0.12)), pressed_bg: .Some(color.with_alpha(0.2))
+        })
+        v.button_box("do", name, .Fill, .Fill, st, move msg)
+        v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.decorative()
+            symbol(mut v, "icon", sign, 14.0, color)
+        }
+    }
+}
+
+/// A box of rows, as a section of the app's grouped form.
+@inline
+pub fn section<Msg>(mut v: ui.View<Msg>, key: str, title: str, c: Ink, body: |mut ui.View<Msg>| -> ()) {
+    v.col(key, ui.Box { gap: 6.0 }) { mut v =>
+        if !title.is_empty() { say(mut v, "title", title, BODY, ui.FACE_SEMIBOLD, c.text); v.describe_heading() }
+        let st = v.style(ui.Style { bg: .Some(c.high), radius: 10.0, pad: ui.Insets.xy(12.0, 2.0) })
+        v.col("rows", ui.Box { style: st }) { mut v => body(mut v) }
+    }
+}
+
+pub fn rule<Msg>(mut v: ui.View<Msg>, key: str, c: Ink) {
+    v.rect(key, ui.Box { style: v.style(ui.Style { bg: .Some(c.line.with_alpha(0.5)) }), h: .Fixed { pt: 1.0 } })
+    v.decorative()
+}
+
+/// The seconds left as a ring, red for the last five (`CountdownRing`).
+pub fn ring<Msg>(mut v: ui.View<Msg>, left: u32, period: u32, said: str, c: Ink) {
+    v.stack("ring", ui.Box.fixed(30.0, 30.0)) { mut v =>
+        v.canvas_static("arc", ui.Size { w: 30.0, h: 30.0 }) { mut g =>
+            let at = ui.canvas.Pt.new(15.0, 15.0)
+            let up: f32 = -1.5707964
+            let turn: f32 = 6.2831855
+            g.arc(at, 13.0, up, up + turn, ui.canvas.StrokeStyle { width: 3.0, ..ui.canvas.StrokeStyle.plain(c.line) })
+            let ink = if left <= 5 { c.error } else { c.primary }
+            g.arc(at, 13.0, up, up + turn * left.to_f32() / std.num.max(period, 1).to_f32(), ui.canvas.StrokeStyle { width: 3.0, ..ui.canvas.StrokeStyle.plain(ink) })
+        }
+        v.row("in", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.decorative()
+            say(mut v, "left", "$left", 10.0, ui.FACE_TABULAR_MONO, c.soft)
+        }
+    }
+    v.describe(0, said)
+}
+
+/// A code, dark on a white card in both looks: a rectangle for each run of
+/// modules. (The Swift draws round dots with the shield in the middle.)
+pub fn code<Msg>(mut v: ui.View<Msg>, text: str, said: str, side: f32, c: Ink) {
+    let link = pairing.qr_link(text)
+    defer std.text.zeroize(mut link)
+    let made = app.qr.encode(link)
+    let .Some(q) = made else { return }
+    let card = v.style(ui.Style { bg: .Some(rgb(0xFFFFFF)), radius: 20.0, border_w: 1.0, border: .Some(c.primary.with_alpha(0.35)), pad: ui.Insets.all(18.0) })
+    v.col("code", ui.Box { style: card, w: .Fixed { pt: side + 36.0 }, h: .Fixed { pt: side + 36.0 } }) { mut v =>
+        let dark = v.style(ui.Style { bg: .Some(rgb(0x1F1810)) })
+        let u = side / q.n.to_f32()
+        for y in 0..q.n {
+            v.row_ix(y, ui.Box { h: .Fixed { pt: u } }) { mut v =>
+                v.decorative()
+                let x: u64 = 0
+                while x < q.n {
+                    let on = q.at(x, y)
+                    let to = x
+                    while to < q.n && q.at(to, y) == on { to += 1 }
+                    let w: ui.Sizing = .Fixed { pt: u * (to - x).to_f32() }
+                    if on { v.rect("m$x", ui.Box { style: dark, w, h: .Fill }) } else { v.spacer("m$x", w, .Fill) }
+                    x = to
+                }
+            }
+        }
+    }
+    v.describe(0, said)
+}

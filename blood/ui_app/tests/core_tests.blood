@@ -1,0 +1,143 @@
+/// The engine without a screen: a vault made, saved, opened with each of its keys.
+namespace app.core_tests
+
+const NAME: str = "blood test one"
+const PHRASE: str = "test phrase nine lamps"
+pub const T0: u64 = 1766700000
+
+pub fn soft() -> app.device.Soft fails { app.call.Fault } { soft_of(1)? }
+
+/// A device of its own for each `n`.
+pub fn soft_of(n: u8) -> app.device.Soft fails { app.call.Fault } {
+    let d: [u8; 32] = [n; 32]
+    for i in 0..31 { d[i + 1] = (i + 2).to_u8() }
+    let ec: [u8; 32] = [n + 40; 32]
+    let seed: [u8; 32] = [n + 90; 32]
+    app.device.Soft.of(d, ec, seed)?
+}
+
+pub fn login(site: str, user: str, password: str, notes: str, now: u64) -> vault.entry.Entry needs { std.sys.Random } fails { app.call.Fault } {
+    let b = app.call.answer(4096, |mut out| mac.imports.vb_mac_new_login(site, user, password, notes, 1, [0], site, now, mut out))?
+    defer b.zeroize()
+    let i = mac.wire.In.new(b)
+    i.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "login" } }
+}
+
+test "made, saved, locked, opened with the picture's key and with the code" {
+    let s = soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(s) } { try {
+        assert !app.stored.has_main()
+        let name = app.keys.normal("  Blood  Test ONE") ?? ""
+        assert name == NAME
+        let f = app.stored.find(name)?
+        assert f.vault.is_none()
+        let a = app.keys.alone(name, f.slot, f.decoy_slot, T0)?
+        // Nothing is written before both keys are checked.
+        assert app.device.Disk.names("slots").is_empty() && !app.stored.has_main()
+        let text = a.seal_code(PHRASE)?
+        assert app.keys.is_code(text)
+        let code = app.keys.open_code(text, PHRASE)?
+        assert (try { app.keys.open_code(text, "another phrase here")?; "" } catch { e => e.why }) == "wrong passphrase"
+        assert app.keys.fits(code, a.stored.share)
+        let o = a.commit(T0)?
+        a.end()
+        assert app.stored.has_main() && app.stored.main_one_device()
+        assert app.device.Disk.names("slots").len() >= 7
+        let e = login("www.amber.example", "ada@mail.example", "Test-1!amber lamp", "first note é ✓", T0 + 5)?
+        o.save(e, T0 + 5)?
+        assert o.contents.entries.len() == 1 && o.contents.entries[0].host == "amber.example"
+        o.end()
+
+        let g = app.stored.find(NAME)?
+        let .Some(v) = move g.vault else { assert false; return }
+        assert !v.decoy && v.name == NAME
+        let (u, share) = app.keys.unlock_with(v, code)?
+        let p = app.keys.enter(move v, u, T0 + 9)?
+        assert p.contents.entries.len() == 1 && p.contents.entries[0].password == "Test-1!amber lamp" && p.contents.entries[0].notes == "first note é ✓"
+        app.call.end(share)
+        p.end()
+
+        // Any other name opens the decoy, which is empty.
+        let h = app.stored.find("some other name")?
+        let .Some(d) = move h.vault else { assert false; return }
+        assert d.decoy
+        let (du, ds) = app.keys.unlock_with(d, code)?
+        let dp = app.keys.enter(move d, du, T0 + 12)?
+        assert dp.contents.entries.is_empty()
+        app.call.end(ds)
+        app.call.end(code)
+        dp.end()
+    } catch {
+        app.call.Fault { tag, why } => { std.sys.Stdio.eprintln("refused: $tag $why"); assert false }
+    } }
+}
+
+@tag("slow") @timeout(ms: 90000)
+test "the picture's key is hidden, found again and opens; another picture holds none" {
+    let s = soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.sys.Host, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(s) } { try {
+        let f = app.stored.find(NAME)?
+        let a = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+        let plain = app.keys.gallery(2, 1024)?
+        assert plain.rgba.len() == 4 * 1024 * 1024 && app.keys.gallery_count() > 10
+        assert (try { app.keys.find(plain)?; "" } catch { e => e.why }) == "no key in this picture"
+        let p = app.keys.hide(a.picture, plain)?
+        let key = app.keys.find(p)?
+        assert app.keys.fits(key, a.stored.share)
+        let o = a.commit(T0)?
+        a.end()
+        o.end()
+        let g = app.stored.find(NAME)?
+        let .Some(v) = move g.vault else { assert false; return }
+        let (u, share) = app.keys.unlock_with(v, key)?
+        let q = app.keys.enter(move v, u, T0 + 9)?
+        assert q.contents.entries.is_empty() && q.contents.decoy.is_some()
+        app.call.end(share)
+        app.call.end(key)
+        q.end()
+    } catch {
+        app.call.Fault { tag, why } => { std.sys.Stdio.eprintln("refused: $tag $why"); assert false }
+    } }
+}
+
+test "the check bytes are the standard's (ISO/IEC 18004's example as many tutorials give it)" {
+    let d: [u8; 16] = [32, 91, 11, 120, 209, 114, 220, 77, 67, 64, 236, 17, 236, 17, 236, 17]
+    assert app.qr.checks(d, 10) == [196, 35, 39, 119, 235, 215, 231, 226, 93, 23]
+}
+
+test "a code is read back from its image, of every length up to a key's, and not when a module is wrong" {
+    let text = ""
+    for n in 1..700 {
+        text.push_char(std.text.Char(33 + (n * 7 % 90).to_u32()))
+        if n % 23 != 0 { continue }
+        let .Some(q) = app.qr.encode(text) else { assert false; return }
+        assert (app.qr.decode(q) ?? []) == std.bytes.of_str(text)
+        let .Some(p) = app.device.png_of(q.pixels(3)) else { assert false; return }
+        let .Some(x) = app.device.png_pixels(p) else { assert false; return }
+        let .Some(r) = app.qr.found(x) else { assert false; return }
+        assert r.dark == q.dark
+        let at = 12 * q.n + 12
+        q.dark[at] = !q.dark[at]
+        assert app.qr.decode(q).is_none()
+    }
+}
+
+test "a code of another encoder is read, and made again the same" {
+    // npm's qrcode-terminal, level Q; qr-check.sh compares many more.
+    let bits = "111111100011001001010101101111111100000100001100111011110001000001101110101011010010011011001011101101110100010000101101100101011101101110101100011110111100101011101100000101011101010010110001000001111111101010101010101010101111111000000000101011011100111000000000010010101111101010010110110110100101100000100100100110001010001111000100101011110011001111010001010111101011100101011110101101000010001101110011011000111000101011010001100001100110000010110010100000111110101101110011110000011110110010111001110101100111100111111000001110100010111110101111001011010111010011111010010001111000001111011101111000011011001001010101010110010010101001011010011101100000111000101000010000010011101111001100011000100111100111000110000110001101101111101101001011010110010000001001011110111100110001111001111011110110110001011110111111011000000001000001011100000100010101111111100010011011001110101011010100000100010101011011100100010000101110101110001010101000111111000101110100010110111110011101110010101110100100011011110000011111100100000101111110100111101100001000111111100101011111001101101001001"
+    let q = app.qr.Code { n: 33, dark: [] }
+    for i in 0..bits.len() { q.dark.push(bits.byte(i) == '1') }
+    let text = "https://vulti.org/c#VULTIK1:00ffab"
+    assert (app.qr.decode(q) ?? []) == std.bytes.of_str(text)
+    let .Some(r) = app.qr.encode_with(text, app.qr.mask_of(q)) else { assert false; return }
+    assert r.dark == q.dark
+    // Every mask is read back as itself.
+    for m in 0..8 {
+        let .Some(x) = app.qr.encode_with(text, .Some(m)) else { assert false; return }
+        assert app.qr.mask_of(x) == .Some(m) && (app.qr.decode(x) ?? []) == std.bytes.of_str(text)
+    }
+}

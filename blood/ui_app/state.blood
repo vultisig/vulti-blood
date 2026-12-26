@@ -1,0 +1,753 @@
+// What the app knows, and what each message does to it: AppModel.swift and
+// EmergencyModel.swift for the first vault's path. Nothing here reads a file, a
+// key or a clock: what needs the device is put on `todo`, and work.blood does it.
+//
+// STAND-IN for a trap's clean-up: in a program that is all Blood a trap ends the
+// process and no `defer` runs. So no message here indexes with a number that
+// came from outside without looking first (`App.row`, `App.entry`), and what is
+// secret outside this process (the clipboard) is `app.device.Board`'s to clear.
+namespace app
+
+/// `AppModel.Screen`, those the first vault's path meets.
+@derive(Eq) pub enum Screen {
+    Loading
+    Locked
+    VaultName { create: bool }
+    NoSuchVault
+    Working { title: str }
+    Scanning
+    KeyOpen
+    /// A key was read: its passphrase (of a code) and the vault's name.
+    EmergencyOpen { code: bool }
+    EmergencyForm
+    EmergencyKey
+    EmergencyPicture
+    CheckKey { code: bool }
+    KeepBackup
+    SecondDevice
+    RestoreOffer
+    Unlocked
+    Failed { why: str }
+    Finished { title: str, hint: str }
+    /// This device's code: for a new device, and for an unlock.
+    ShowQR
+    Hosting
+}
+
+/// The name the Swift app gives the same screen (`AppModel.Screen.kind`).
+pub fn Screen.kind(s: Screen) -> str {
+    match s {
+        .Loading => "loading", .Locked => "locked", .VaultName { create } => "name$create", .NoSuchVault => "nosuch"
+        .Working { .. } => "working", .Scanning => "scanning", .KeyOpen => "keyopen", .EmergencyOpen { .. } => "emergencyopen"
+        .EmergencyForm => "emergencyformtrue", .EmergencyKey => "emergencykey", .EmergencyPicture => "emergencypicture"
+        .CheckKey { .. } => "checkkey", .KeepBackup => "keepbackup", .SecondDevice => "seconddevice", .RestoreOffer => "restoreoffer"
+        .Unlocked => "unlocked", .Failed { .. } => "failed", .Finished { .. } => "finished", .ShowQR => "showqr", .Hosting => "hosting"
+    }
+}
+
+/// One-device setup: which of its key screens is on (`OneKeyStep`).
+@derive(Copy, Eq) pub enum Step {
+    None, Code, Picture, CheckCode, CheckPicture
+    /// A vault on two devices: its new emergency key, as a code.
+    Setup
+}
+
+/// A page over the list.
+@derive(Eq) pub enum Page { Entry { id: str }, Site { name: str }, Settings, Health }
+
+@derive(Eq) pub enum Sheet {
+    None
+    /// Add ("") or Edit a login.
+    Login { id: str }
+    /// Add or Edit an item of a kind.
+    Item { id: str, kind: str }
+    SetupKey
+    AskDelete { id: str }
+    AskVault
+}
+
+// The secret fields, and the notes, whose lines `ui`'s own field would lose.
+pub const NAME: u64 = 0
+pub const AGAIN: u64 = 1
+pub const PHRASE: u64 = 2
+pub const PHRASE_AGAIN: u64 = 3
+pub const PASSWORD: u64 = 4
+pub const NOTES: u64 = 5
+pub const KEY: u64 = 6
+/// An item's fields, from here on.
+pub const ITEM: u64 = 7
+pub const TYPED: u64 = 7 + 12
+
+// The other fields.
+pub const SITE: u64 = 0
+pub const USER: u64 = 1
+pub const SEARCH: u64 = 2
+pub const ALTERNATE: u64 = 3
+pub const LABEL: u64 = 4
+pub const WORD: u64 = 5
+pub const GET: u64 = 6
+pub const FIELDS: u64 = 7
+
+pub enum Msg {
+    // The way in.
+    AskCreate
+    AskUnlock
+    Scan
+    Setup { devices: u8 }
+    Submit
+    /// The locked home's lookup, and one of several logins it found.
+    Get
+    Pick { n: u64 }
+    NotPicked
+    AddDevice
+    /// The new emergency key was kept on the other device.
+    SavedElsewhere
+    Done
+    Back
+    // The keys.
+    ToPicture
+    Hide { picture: u64 }
+    ToCheck
+    /// The code's or the picture's image, to keep.
+    SaveKey
+    NotNow
+    /// An image was dropped or chosen.
+    Image { bytes: Vec<u8> }
+    // Fields.
+    Type { at: u64, text: str }
+    Erase { at: u64 }
+    All { at: u64 }
+    Eye { at: u64 }
+    Next { at: u64 }
+    Edit { at: u64, change: ui.FieldChange }
+    // The list.
+    Sort { by: u8 }
+    Kind { kind: u8 }
+    Letter { letter: str }
+    Fold { key: str }
+    More
+    Wheel { dy: f32 }
+    Open { id: str }
+    Site { name: str }
+    Settings
+    Health
+    Up
+    Find
+    Escape
+    // Menus the app draws.
+    Menu { which: u8 }
+    MenuClosed
+    // Forms.
+    Add
+    AddItem { kind: str }
+    EditEntry
+    Generate
+    Style { style: genpass.PasswordStyle }
+    Quick
+    Alone
+    ToSetupKey
+    AddKey
+    NoCode
+    Label { label: str }
+    /// A field that is one of a few: its menu, and what was picked.
+    Choose { at: u64 }
+    Chosen { value: str }
+    Save
+    Cancel
+    // The detail.
+    Reveal { key: str }
+    Copy { id: str, key: str }
+    CopiedOver { n: u64 }
+    Retire { on: bool }
+    AskDelete
+    Delete
+    OpenSite
+    AskVault
+    DeleteVault
+    Lock
+    Backed
+    // From the loop.
+    Now { at: u64 }
+    /// Nothing: the loop looks at the clock and the panels.
+    Tick
+    Look { dark: bool }
+    Size { info: ui.WindowInfo }
+}
+
+/// What needs the device, the core's slow calls or the clock: done after the turn.
+pub enum Do {
+    /// A vault of this name is looked for, to make it (or to say it is there).
+    Create
+    /// The code's text is made under the passphrase.
+    MakeCode
+    Hide { picture: u64 }
+    Image { bytes: Vec<u8> }
+    /// The passphrase of a scanned code, on the check.
+    CheckCode
+    Commit
+    SaveKey
+    /// The name (and passphrase) of a key that was read: open.
+    OpenVault
+    SaveLogin
+    SaveItem
+    Retire { id: str, on: bool }
+    Delete { id: str }
+    DeleteVault
+    Copy { id: str, key: str }
+    Generate
+    AddKey
+    OpenSite { id: str }
+    /// Recent is written when the vault locks.
+    Lock
+    Health
+    Get
+    AddDevice
+    ShowCode
+    SavedElsewhere
+    CopyFound { key: str }
+}
+
+pub const MENU_ADD: u8 = 1
+pub const MENU_SORT: u8 = 2
+pub const MENU_KIND: u8 = 3
+pub const MENU_LABEL: u8 = 4
+pub const MENU_CHOICE: u8 = 5
+
+pub struct App {
+    words: app.words.Words
+    dark: bool = false
+    now: u64 = 0
+    w: f32 = 1000.0
+    h: f32 = 700.0
+
+    screen: Screen = .Loading
+    has_main: bool = false
+    main_one: bool = false
+    open: app.session.Open
+    error: str = ""
+
+    // Setup and the keys.
+    devices: u8 = 0
+    alone: app.keys.Alone
+    step: Step = .None
+    /// The code's text, shown as a QR code. It opens the vault with its passphrase.
+    code: str = ""
+    /// The picture with the key in it. SECRET: whoever has it has the key.
+    picture: Option<app.keys.Pixels> = .None
+    hiding: bool = false
+    picture_error: str = ""
+    check_error: str = ""
+    /// A code that was scanned and waits for its passphrase.
+    scanned: str = ""
+    /// A key read out of a picture, waiting for the vault's name.
+    key: u64 = 0
+    /// Opened with a key: its share, which Add device needs.
+    key_share: u64 = 0
+    /// How the open vault was opened.
+    by_key: bool = false
+    /// The new emergency key, while its screens are on.
+    setup_key: u64 = 0
+    /// The run, or the link, with another device.
+    flow: Flow
+    /// Runs that were left: the other side is told.
+    left: Vec<Flow> = []
+
+    /// What Get found, and what was asked. SECRET.
+    got: Option<Vec<app.quick.Found>> = .None
+    asked: str = ""
+    picked: Option<u64> = .None
+    /// The device key's answers, for the quick store.
+    memo: u64 = 0
+    /// The version of the vault the quick store is of.
+    quick_of: u64 = 0
+
+    typed: Vec<app.typed.Typed> = []
+    fields: Vec<ui.TextField> = []
+
+    // The list.
+    sort: u8 = list_model.NAME
+    kind: u8 = list_model.ALL
+    letter: str = ""
+    flat: u64 = app.listing.FLAT_FIRST
+    folded: Vec<str> = []
+    shown: app.listing.Shown = app.listing.Shown {}
+    lines: Vec<app.listing.Line> = []
+    list: ui.VList
+    version: u64 = 0
+    path: Vec<Page> = []
+    menu: u8 = 0
+    /// The field whose choices the menu shows.
+    choosing: u64 = 0
+
+    // The form.
+    sheet: Sheet = .None
+    /// The setup key's sheet lies over this form.
+    under: Sheet = .None
+    quick: bool = true
+    label: str = ""
+    totp: Option<vault.entry.Totp> = .None
+    code_error: str = ""
+    generated: bool = false
+    style: genpass.PasswordStyle = genpass.PasswordStyle {}
+
+    // The detail.
+    reveal: str = ""
+    copied: str = ""
+    copies: u64 = 0
+    health: Option<health.Report> = .None
+
+    todo: Vec<Do> = []
+}
+
+fn no_list() -> ui.VList { ui.VList.from(1, 0, [], [], 100.0, 0.0) }
+
+pub fn App.new(move words: app.words.Words) -> App {
+    let s = App { words: move words, open: app.session.Open.none(), alone: app.keys.Alone.none(), flow: Flow.new(), list: no_list() }
+    for _ in 0..TYPED { s.typed.push(app.typed.Typed.new()) }
+    for _ in 0..FIELDS { s.fields.push(ui.TextField {}) }
+    s
+}
+
+pub fn App.t(s: App, en: str) -> str { s.words.t(en) }
+
+/// Back to the home screen: every key that is not a saved vault's, wiped.
+pub fn App.stop(mut s: App) {
+    s.alone.end()
+    s.step = .None
+    std.text.zeroize(mut s.code)
+    s.code = ""
+    s.drop_picture()
+    s.hiding = false
+    s.picture_error = ""
+    s.check_error = ""
+    std.text.zeroize(mut s.scanned)
+    s.scanned = ""
+    app.call.end(s.key)
+    s.key = 0
+    s.devices = 0
+    app.call.end(s.setup_key)
+    s.setup_key = 0
+    s.drop_found()
+    // A link of an open vault stays; a run that is left is told so (`work`).
+    if s.flow.on() && s.flow.turn != .Linked { s.leave() }
+    s.clear_fields()
+}
+
+fn App.leave(mut s: App) {
+    let f = std.mem.replace(mut s.flow, Flow.new())
+    s.left.push(move f)
+}
+
+pub fn App.drop_found(mut s: App) {
+    if move std.mem.replace(mut s.got, .None) is .Some(all) { let x = move all; app.quick.wipe(mut x) }
+    s.asked = ""
+    s.picked = .None
+}
+
+pub fn App.drop_picture(mut s: App) {
+    let p = std.mem.replace(mut s.picture, .None)
+    if move p is .Some(x) { let q = move x; q.rgba.zeroize() }
+}
+
+pub fn App.clear_fields(mut s: App) {
+    for t in mut s.typed { t.wipe() }
+    for i in 0..s.fields.len() { if i != SEARCH { s.fields[i] = ui.TextField {} } }
+}
+
+/// The vault is closed: `Lock` and the end of the app.
+pub fn App.close(mut s: App) {
+    s.stop()
+    s.close_form()
+    if s.flow.on() { s.leave() }
+    s.open.end()
+    app.call.end(s.memo)
+    s.memo = 0
+    s.quick_of = 0
+    s.by_key = false
+    app.call.end(s.key_share)
+    s.key_share = 0
+    s.fields[SEARCH] = ui.TextField {}
+    s.shown = app.listing.Shown {}
+    s.lines = []
+    s.list = no_list()
+    s.path = []
+    s.menu = 0
+    s.letter = ""
+    s.sort = list_model.NAME
+    s.kind = list_model.ALL
+    s.flat = app.listing.FLAT_FIRST
+    s.reveal = ""
+    s.copied = ""
+    s.health = .None
+    s.error = ""
+    s.version += 1
+}
+
+pub fn App.rest(mut s: App) { s.screen = if s.open.there() { .Unlocked } else { .Locked } }
+
+pub fn App.fail(mut s: App, why: str) {
+    s.stop()
+    s.screen = .Failed { why: why.clone() }
+}
+
+fn App.close_form(mut s: App) {
+    if std.mem.replace(mut s.totp, .None) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) }
+    s.sheet = .None
+    s.under = .None
+    s.quick = true
+    s.label = ""
+    s.code_error = ""
+    s.generated = false
+    s.clear_fields()
+}
+
+// ------------------------------------------------------------- the entries
+
+pub fn App.entry(s: App, id: str) -> Option<u64> { s.open.at(id) }
+
+/// The page's entry, if it is there still.
+pub fn App.page_entry(s: App) -> Option<u64> {
+    if s.path.is_empty() { return .None }
+    match s.path[s.path.len() - 1] { .Entry { id } => s.entry(id), _ => .None }
+}
+
+pub const ROW: f32 = 46.0
+pub const HEAD: f32 = 32.0
+/// Above the list: the bar with Lock and the menus, and the search.
+pub const TOP: f32 = 108.0
+/// Under it: how the vault was opened, and Add device.
+pub const FOOT: f32 = 34.0
+pub const TILE: f32 = 60.0
+
+/// How many letter tiles stand beside one another.
+pub fn App.tiles_across(s: App) -> u64 { std.num.max((s.w - 32.0) / TILE, 1.0).to_u64() }
+
+fn App.height_of(s: App, l: app.listing.Line) -> f32 {
+    match l {
+        .Head { .. } => HEAD, .Group { .. } => HEAD, .Note { .. } => 40.0
+        .Tiles => ((s.shown.letters.len() + 1 + s.tiles_across() - 1) / s.tiles_across()).to_f32() * TILE + 12.0
+        _ => ROW
+    }
+}
+
+pub fn App.list_height(s: App) -> f32 { std.num.max(s.h - TOP - FOOT, ROW) }
+
+/// The list for the vault, search, sort and kind as they are now.
+pub fn App.fill(mut s: App) {
+    if !s.open.there() { return }
+    let query = s.fields[SEARCH].value.clone()
+    s.shown = try { app.listing.ask(s.open.index, query, s.sort, s.kind, s.used())? } catch { _ => app.listing.Shown {} }
+    s.lay_out()
+    std.text.zeroize(mut query)
+}
+
+/// When entries were opened: here, and on the vault's other devices.
+fn App.used(s: App) -> std.Map<str, u64> {
+    let m = s.open.stored.recent.clone()
+    for u in s.open.contents.recent { if (m.lookup(u.0) ?? 0) < u.1 { m.insert(u.0.clone(), u.1) } }
+    m
+}
+
+fn App.lay_out(mut s: App) {
+    let at = s.list.offset()
+    let ask = app.listing.Ask { sort: s.sort, searching: !s.fields[SEARCH].value.is_empty(), letter: s.letter.clone(), flat: s.flat, folded: s.folded.clone() }
+    s.lines = app.listing.lines(s.shown, ask, s.words)
+    let heights: Vec<i64> = Vec.with_capacity(s.lines.len())
+    let heads: Vec<bool> = Vec.with_capacity(s.lines.len())
+    for l in s.lines {
+        heights.push(ui.engine.units(s.height_of(l)))
+        heads.push(l is .Head { .. })
+    }
+    s.list = ui.VList.from(std.num.max(s.lines.len(), 1), 0, heights, heads, s.list_height(), 96.0)
+    let _ = s.list.scroll_to(at)
+    s.version += 1
+}
+
+/// Another search, sort or kind: from the first rows again.
+fn App.anew(mut s: App) {
+    s.flat = app.listing.FLAT_FIRST
+    let _ = s.list.scroll_to(0)
+    s.fill()
+}
+
+// ------------------------------------------------------------------ fields
+
+/// Whether the screen's button may be pressed.
+pub fn App.ready(s: App) -> bool {
+    match s.screen {
+        .VaultName { create } => s.name_ok(NAME) && (!create || s.names_same())
+        .EmergencyForm => s.phrase_problem().is_none() && s.typed[PHRASE].same(s.typed[PHRASE_AGAIN])
+        .CheckKey { code } => code && !s.typed[PHRASE].is_empty()
+        .EmergencyOpen { code } => s.name_ok(NAME) && (!code || !s.typed[PHRASE].is_empty())
+        _ => true
+    }
+}
+
+pub fn App.name_ok(s: App, at: u64) -> bool {
+    let t = s.typed[at].text()
+    defer std.text.zeroize(mut t)
+    let n = app.keys.normal(t)
+    if n is .Some(x) { let y = x; std.text.zeroize(mut y); true } else { false }
+}
+
+pub fn App.names_same(s: App) -> bool {
+    let a = s.typed[NAME].text()
+    defer std.text.zeroize(mut a)
+    let b = s.typed[AGAIN].text()
+    defer std.text.zeroize(mut b)
+    app.keys.same_name(a, b)
+}
+
+pub fn App.phrase_problem(s: App) -> Option<app.keys.Problem> {
+    let p = s.typed[PHRASE].text()
+    defer std.text.zeroize(mut p)
+    app.keys.problem(p, if s.step == .Setup { s.open.stored.name } else { s.alone.stored.name })
+}
+
+/// Whether the form's Save may be pressed (`EntryForm.canSave`).
+pub fn App.can_save(s: App) -> bool {
+    match s.sheet {
+        .Login { .. } => !s.fields[SITE].value.trim().is_empty() || !s.typed[NOTES].is_empty()
+        .Item { .. } => { for i in ITEM..TYPED { if !s.typed[i].is_empty() { return true } }; !s.typed[NOTES].is_empty() }
+        .SetupKey => !s.typed[KEY].is_empty()
+        .AskVault => s.fields[WORD].value == "DELETE"
+        _ => true
+    }
+}
+
+/// Every entry's own field by the name the detail gives it. The caller wipes it.
+pub fn App.value(s: App, e: vault.entry.Entry, key: str) -> str {
+    if key == "username" { return e.username.clone() }
+    if key == "password" { return e.password.clone() }
+    if key == "site" { return e.host.clone() }
+    if key == "code" {
+        let .Some(t) = e.totp else { return "" }
+        return if code_now(t, s.now) is .Some(c) { c.text } else { "" }
+    }
+    if key.starts_with("past:") {
+        let n = std.num.parse_u64(key[5..]) ?? 0
+        return if n < e.password_history.len() { e.password_history[n].password.clone() } else { "" }
+    }
+    if e.item is .Some(it) { return it.fields.get_cloned(key) ?? "" }
+    ""
+}
+
+pub struct Code { text: str, period: u32, left: u32 }
+
+pub fn code_now(t: vault.entry.Totp, now: u64) -> Option<Code> {
+    let b = std.bytes.Bytes.with_capacity(64 + t.secret.len() + t.issuer.len() + t.account.len())
+    defer b.zeroize()
+    mac.wire.put_totp(mut b, t)
+    let r = try { app.call.checked(256, |mut out| mac.vb_mac_totp_code(b, now, mut out))? } catch { _ => return .None }
+    defer r.zeroize()
+    let i = mac.wire.In.new(r.view_of()[1..])
+    .Some(Code { text: i.text()?, period: i.u32()?, left: i.u32()? })
+}
+
+// --------------------------------------------------------------- messages
+
+/// Where a secret field lies: every page and every sheet has its fields in one place.
+pub fn App.field_id(s: App, at: u64) -> ui.Id {
+    let from = if s.sheet == .None { ui.key("root").child("page").child("fields") } else { ui.key("root").child("sheet").child("panel").child("rows") }
+    from.child("t$at")
+}
+
+/// Seconds the copy mark stays.
+const COPIED_FOR: i64 = 2
+
+pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
+    match move msg {
+        .AskCreate => { if s.has_main || s.open.there() { return }; s.stop(); s.screen = .VaultName { create: true } }
+        .AskUnlock => {
+            if s.open.there() { return }
+            s.stop()
+            // A one-device vault opens with its key, the picture.
+            s.screen = if s.main_one { .KeyOpen } else { .VaultName { create: false } }
+        }
+        .Scan => { let keep = s.step; if keep != .None { return }; s.stop(); s.screen = .Scanning }
+        .Setup { devices } => s.devices = devices,
+        .Submit => submit(mut s, mut c),
+        .Done => { s.stop(); s.fields[GET] = ui.TextField {}; s.rest() }
+        .Get => { if s.screen == .Locked && s.has_main && s.got.is_none() && !s.fields[GET].value.trim().is_empty() { s.todo.push(.Get) } }
+        .Pick { n } => { s.reveal = ""; s.picked = .Some(n) }
+        .NotPicked => { s.reveal = ""; s.picked = .None }
+        .AddDevice => if s.open.there() && s.key_share != 0 && !s.flow.on() { s.path = []; s.todo.push(.AddDevice) },
+        .SavedElsewhere => if s.step == .Setup { s.todo.push(.SavedElsewhere) },
+        .Back => { s.devices = 0; s.typed[AGAIN].wipe() }
+
+        .ToPicture => if s.step == .Code && s.screen == .EmergencyKey { s.step = .Picture; s.screen = .EmergencyPicture },
+        .Hide { picture } => if s.screen == .EmergencyPicture && !s.hiding { s.hiding = true; s.picture_error = ""; s.todo.push(.Hide { picture }) },
+        .ToCheck => if s.step == .Picture && s.picture.is_some() { s.step = .CheckCode; s.check_error = ""; s.screen = .CheckKey { code: false } }
+            else if s.step == .Setup && s.screen == .EmergencyKey { s.check_error = ""; s.screen = .CheckKey { code: false } },
+        .SaveKey => if s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some()) { s.todo.push(.SaveKey) },
+        .NotNow => { if s.screen == .KeepBackup { s.screen = .SecondDevice } else if s.screen == .SecondDevice { s.screen = .Unlocked } }
+        .Backed => (),
+        .Image { bytes } => {
+            if s.screen is .Scanning || s.screen is .KeyOpen || s.screen is .CheckKey { .. } || s.screen == .Locked {
+                s.check_error = ""
+                s.todo.push(.Image { bytes })
+            }
+        }
+
+        .Type { at, text } => {
+            if at < TYPED { s.typed[at].push(text) }
+            let t = text
+            std.text.zeroize(mut t)
+        }
+        .Erase { at } => if at < TYPED { s.typed[at].back() },
+        .All { at } => if at < TYPED { s.typed[at].all = true },
+        .Eye { at } => if at < TYPED { s.typed[at].shown = !s.typed[at].shown; c.focus(s.field_id(at)) },
+        .Next { at } => next(mut s, at, mut c),
+        .Edit { at, change } => {
+            if at >= FIELDS { return }
+            if s.fields[at].apply_change(change) is .Changed {
+                if at == SEARCH { s.anew() }
+                if at == GET && s.fields[GET].value.trim() != s.asked { s.drop_found() }
+            }
+        }
+
+        .Sort { by } => { s.menu = 0; if by <= list_model.RETIRED { s.sort = by; s.anew() } }
+        .Kind { kind } => { s.menu = 0; if kind <= list_model.ALL { s.kind = kind; s.anew() } }
+        .Letter { letter } => { s.letter = if s.letter == letter { "" } else { letter }; s.lay_out() }
+        .Fold { key } => {
+            if s.folded.contains(key) { s.folded.retain { k => k != key } } else { s.folded.push(key) }
+            s.lay_out()
+        }
+        .More => { s.flat += app.listing.FLAT_MORE; s.lay_out() }
+        .Wheel { dy } => { let _ = s.list.scroll_by(dy) }
+        .Open { id } => {
+            if s.entry(id).is_none() { return }
+            s.open.note_used(id, s.now)
+            s.reveal = ""
+            s.path.push(.Entry { id })
+            s.fill()
+        }
+        .Site { name } => { s.path.push(.Site { name }) }
+        .Settings => { s.path = [.Settings] }
+        .Health => { s.path = [.Health]; s.todo.push(.Health) }
+        .Up => { s.up() }
+        .Find => { s.path = []; c.focus(search_id()) }
+        .Escape => {
+            if s.menu != 0 { s.menu = 0 }
+            else if s.sheet != .None { cancel(mut s) }
+            else if !s.path.is_empty() { s.up() }
+            else if !s.fields[SEARCH].value.is_empty() { s.fields[SEARCH].set(""); s.anew() }
+        }
+
+        .Menu { which } => s.menu = if s.menu == which { 0 } else { which },
+        .MenuClosed => s.menu = 0,
+
+        .Add => { s.menu = 0; if s.open.there() { s.close_form(); s.sheet = .Login { id: "" } } }
+        .AddItem { kind } => { s.menu = 0; if s.open.there() { s.close_form(); s.sheet = .Item { id: "", kind } } }
+        .EditEntry => edit(mut s),
+        .Generate => s.todo.push(.Generate),
+        .Style { style } => { s.style = style; s.todo.push(.Generate) }
+        .Quick => s.quick = !s.quick,
+        .Alone => { let t = std.mem.replace(mut s.totp, .None); if move t is .Some(x) { let y = x; y.alone = !y.alone; s.totp = .Some(y) } }
+        .ToSetupKey => { s.code_error = ""; s.typed[KEY].wipe(); s.under = std.mem.replace(mut s.sheet, .SetupKey) }
+        .AddKey => if s.sheet == .SetupKey { s.todo.push(.AddKey) },
+        .NoCode => { if std.mem.replace(mut s.totp, .None) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
+        .Label { label } => { s.menu = 0; s.label = label }
+        .Choose { at } => if at < TYPED { s.choosing = at; s.menu = MENU_CHOICE },
+        .Chosen { value } => { s.menu = 0; if s.choosing < TYPED { s.typed[s.choosing].set(value) } }
+        .Save => {
+            if !s.can_save() { return }
+            match s.sheet { .Login { .. } => s.todo.push(.SaveLogin), .Item { .. } => s.todo.push(.SaveItem), _ => () }
+        }
+        .Cancel => cancel(mut s),
+
+        .Reveal { key } => s.reveal = if s.reveal == key { "" } else { key },
+        .Copy { id, key } => {
+            if id.is_empty() { s.todo.push(.CopyFound { key: key.clone() }) }
+            s.copied = "$id/$key"
+            s.copies += 1
+            c.after(std.time.Duration { ns: COPIED_FOR * 1000000000 }, .CopiedOver { n: s.copies })
+            if !id.is_empty() { s.todo.push(.Copy { id, key }) }
+        }
+        .CopiedOver { n } => if n == s.copies { s.copied = "" },
+        .Retire { on } => { if s.page_entry() is .Some(i) { s.todo.push(.Retire { id: s.open.contents.entries[i].id.clone(), on }); if on { s.up() } } }
+        .AskDelete => { if s.page_entry() is .Some(i) { s.sheet = .AskDelete { id: s.open.contents.entries[i].id.clone() } } }
+        .Delete => { if s.sheet is .AskDelete { id } { let i = id.clone(); s.todo.push(.Delete { id: i }); s.sheet = .None; s.up() } }
+        .OpenSite => { if s.page_entry() is .Some(i) { s.todo.push(.OpenSite { id: s.open.contents.entries[i].id.clone() }) } }
+        .AskVault => { s.fields[WORD] = ui.TextField {}; s.sheet = .AskVault }
+        .DeleteVault => if s.sheet == .AskVault && s.can_save() { s.todo.push(.DeleteVault) },
+        .Lock => if s.open.there() { s.todo.push(.Lock) },
+
+        .Now { at } => s.now = at,
+        .Tick => (),
+        .Look { dark } => { s.dark = dark; s.version += 1 }
+        .Size { info } => {
+            if info.w < 1.0 || info.h < 1.0 { return }
+            s.w = info.w
+            s.h = info.h
+            if s.open.there() { s.lay_out() }
+        }
+    }
+}
+
+pub fn search_id() -> ui.Id { ui.key("root").child("list").child("bar").child("q") }
+
+fn App.up(mut s: App) {
+    if !s.path.is_empty() { s.path.truncate(s.path.len() - 1) }
+    s.reveal = ""
+}
+
+fn cancel(mut s: App) {
+    if s.sheet == .SetupKey {
+        s.typed[KEY].wipe()
+        s.sheet = std.mem.replace(mut s.under, .None)
+    } else { s.close_form() }
+}
+
+/// Return in a field: the next one, or the screen's button.
+fn next(mut s: App, at: u64, mut c: ui.Cmds<Msg>) {
+    if at == NAME && s.screen == (Screen.VaultName { create: true }) { c.focus(s.field_id(AGAIN)) }
+    else if at == PHRASE && s.screen == .EmergencyForm { c.focus(s.field_id(PHRASE_AGAIN)) }
+    else if at == PHRASE && (s.screen is .EmergencyOpen(_)) { c.focus(s.field_id(NAME)) }
+    else if at == NOTES { s.typed[NOTES].push("\n") }
+    else if at == KEY { s.todo.push(.AddKey) }
+    else if at <= PHRASE_AGAIN { submit(mut s, mut c) }
+}
+
+/// The screen's one button.
+fn submit(mut s: App, mut _c: ui.Cmds<Msg>) {
+    if !s.ready() { return }
+    match s.screen {
+        .VaultName { create } => {
+            if create { s.screen = .Working { title: s.t("Creating vault") }; s.todo.push(.Create) }
+            else { s.screen = .Working { title: "" }; s.todo.push(.ShowCode) }
+        }
+        .EmergencyForm => if s.step == .Code || s.step == .Setup { s.todo.push(.MakeCode) },
+        .CheckKey { .. } => s.todo.push(.CheckCode),
+        .EmergencyOpen { .. } => { s.screen = .Working { title: "" }; s.todo.push(.OpenVault) }
+        _ => ()
+    }
+}
+
+/// Edit, of the page's entry.
+fn edit(mut s: App) {
+    let .Some(i) = s.page_entry() else { return }
+    let e = s.open.contents.entries[i].clone()
+    defer e.wipe()
+    s.close_form()
+    s.typed[NOTES].set(e.notes)
+    if e.item is .Some(it) {
+        let kinds = item.KINDS
+        if item.kind(kinds, it.kind) is .Some(k) {
+            for f in 0..k.fields.len() { if ITEM + f < TYPED { s.typed[ITEM + f].set(it.fields.get_cloned(k.fields[f].key) ?? "") } }
+        }
+        s.fields[SITE].set(it.title)
+        s.sheet = .Item { id: e.id.clone(), kind: it.kind.clone() }
+        return
+    }
+    // The full login address when there is one: Site is where the login is.
+    let page = if e.login_url is .Some(u) { login_page.normalize_login_url(u, e.host) } else { Option<str>.None }
+    s.fields[SITE].set(page ?? e.host.clone())
+    s.fields[USER].set(e.username)
+    s.typed[PASSWORD].set(e.password)
+    s.fields[ALTERNATE].set(std.text.join(e.alt_hosts, ", "))
+    s.quick = e.quick
+    s.label = e.label.clone()
+    s.totp = e.totp.clone()
+    s.sheet = .Login { id: e.id.clone() }
+}

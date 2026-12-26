@@ -1,0 +1,17 @@
+# get.txt only shows what Get answers; this says what must be there.
+wait	locked	8
+type	#0	https://www.amber.example/login
+press	Get
+expect	Copy password	3
+expectnot	amber lamp
+type	#0	nothere.example
+press	Get
+expect	None found	3
+# By a word of its title, as the core has it: "Test Bank" alone is none.
+type	#0	bank
+press	Get
+expect	Copy number	3
+type	#0	amber
+press	Get
+expect	amber.example	3
+tree

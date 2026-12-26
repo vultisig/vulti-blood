@@ -2,15 +2,16 @@
 // the prototype of reports/phase-5/prototype.md. It has no file, network or
 // environment capability: only random bytes (the password generator), the time
 // (codes) and standard output (what the tests read).
-// modules/ is copied from git HEAD by run.sh and is not kept here.
+// modules/ is copied from git HEAD by modules.sh, which also makes the workspace
+// with upstream's `ui` beside it; it is not kept here.
 Package {
     name: "proto"
     entry: "proto.main"
     caps: [.Random, .Clock, .Stdio]
     deps: [
-        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
-        Dep { name: "ui.app", source: .Blood, allow_ffi: true }
-        Dep { name: "ui.tokens", source: .Blood }
+        Dep { name: "ui", allow_ffi: true }
+        Dep { name: "ui.app", allow_ffi: true }
+        Dep { name: "ui.tokens" }
     ]
     ffi: Ffi {
         symbols: ["up_*"]

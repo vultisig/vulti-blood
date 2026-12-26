@@ -9,8 +9,10 @@ pub const SIZE: u64 = 5000
 pub const EPOCH: u64 = 1766500000
 const DAY: u64 = 86400
 
-/// One entry's secrets, beside its row.
+/// One entry's secrets, and what the list's rows do not carry, beside its row.
 pub struct Kept {
+    title: str = ""
+    notes: str = ""
     password: str = ""
     code: Option<totp.Totp> = .None
     kind: str = ""
@@ -18,13 +20,15 @@ pub struct Kept {
 }
 
 fn Kept.wipe(mut k: Kept) {
+    std.text.zeroize(mut k.title)
+    std.text.zeroize(mut k.notes)
     std.text.zeroize(mut k.password)
     if std.mem.replace(mut k.code, .None) is .Some(t) { t.zeroize() }
     for e in mut k.fields.entries { e.wipe() }
 }
 
 pub struct Vault {
-    rows: Vec<list_model.Entry> = []
+    rows: Vec<list_model.Row> = []
     kept: Vec<Kept> = []
     used: std.Map<str, u64>
 }
@@ -34,10 +38,7 @@ pub fn Vault.empty() -> Vault { Vault { used: std.Map.new() } }
 /// Everything secret overwritten, then everything gone.
 pub fn Vault.wipe(mut v: Vault) {
     for k in mut v.kept { k.wipe() }
-    for r in mut v.rows {
-        std.text.zeroize(mut r.notes)
-        std.text.zeroize(mut r.username)
-    }
+    list_model.wipe_rows(mut v.rows)
     v.kept = []
     v.rows = []
     v.used = std.Map.new()
@@ -105,7 +106,7 @@ fn digits(mut d: Dice, n: u64) -> str {
     s
 }
 
-fn login(mut d: Dice, i: u64) -> (list_model.Entry, Kept) {
+fn login(mut d: Dice, i: u64) -> (list_model.Row, Kept) {
     // A few hundred sites have more than one login.
     let site = "${d.pick(FIRST)}${d.pick(SECOND)}"
     if d.of(3) > 0 { site = "$site${1 + d.of(60)}" }
@@ -115,19 +116,19 @@ fn login(mut d: Dice, i: u64) -> (list_model.Entry, Kept) {
     let user = if d.of(4) == 0 { who } else { "$who@${d.pick(FIRST)}mail.example" }
     let has_code = d.of(5) == 0
     let made = EPOCH - d.of(900) * DAY
-    let e = list_model.Entry {
-        id: "e$i", host, username: user, notes: d.pick(NOTES), label: d.pick(LABELS)
+    let notes = d.pick(NOTES)
+    let e = list_model.Row {
+        id: "e$i", host, root: .Some(root.clone()), username: user, label: d.pick(LABELS)
         created: made, updated: made + d.of((EPOCH - made) / DAY + 1) * DAY
-        password: true, totp: has_code
+        has_password: true, totp: has_code
     }
-    e.named(root)
     let code: Option<totp.Totp> = if has_code {
         try { .Some(totp.Totp.from_secret(d.pick(KEYS), root, e.username)?) } catch { _ => .None }
     } else { .None }
-    (move e, Kept { password: password(mut d), code: move code })
+    (move e, Kept { title: root, notes, password: password(mut d), code: move code })
 }
 
-fn thing(mut d: Dice, i: u64) -> (list_model.Entry, Kept) {
+fn thing(mut d: Dice, i: u64) -> (list_model.Row, Kept) {
     let f = item.Fields {}
     let title = ""
     let folder = ""
@@ -173,18 +174,18 @@ fn thing(mut d: Dice, i: u64) -> (list_model.Entry, Kept) {
     it.folder = folder.clone()
     it.fields = move f
     let shown = it.display_title()
+    let word = shown != title && kind != item.IDENTITY && kind != item.WIFI
     let search = it.search_text()
     let kinds = item.KINDS
     let group = if item.kind(kinds, kind) is .Some(k) { k.group.clone() } else { kind.clone() }
     let made = EPOCH - d.of(900) * DAY
     let fields = std.mem.replace(mut it.fields, item.Fields {})
     it.wipe()
-    let e = list_model.Entry {
-        id: "e$i", notes, created: made, updated: made
-        item: .Some(list_model.Item { kind: kind.clone(), group, title, shown, folder, search })
+    let e = list_model.Row {
+        id: "e$i", created: made, updated: made
+        item: .Some(list_model.Item { group, note: kind == item.NOTE, title, shown: shown.clone(), word, folder, text: search, notes: notes.clone() })
     }
-    e.named("")
-    (move e, Kept { kind: kind.clone(), fields: move fields })
+    (move e, Kept { title: shown, notes, kind: kind.clone(), fields: move fields })
 }
 
 pub fn synthetic(size: u64) -> Vault {
@@ -196,7 +197,7 @@ pub fn synthetic(size: u64) -> Vault {
         v.kept.push(move kept)
     }
     // Opened lately, as the app keeps it: by id, with when.
-    for n in 0..list_model.RECENT_KEPT {
+    for n in 0..list_model.used.RECENT_KEPT {
         if size > 0 { v.used.insert("e${d.of(size)}", EPOCH - n * 3600) }
     }
     v
@@ -208,7 +209,7 @@ pub fn Vault.health(v: Vault, now: u64) -> health.Report {
     let list: Vec<health.vault.Entry> = []
     for i in 0..v.rows.len() {
         let e = v.rows[i]
-        if !e.is_login() { continue }
+        if !e.login() { continue }
         list.push(health.vault.Entry {
             id: e.id.clone(), host: e.host.clone(), username: e.username.clone(), password: v.kept[i].password.clone()
             created_at: e.created, updated_at: e.updated, deleted: false, retired_at: 0, file: false

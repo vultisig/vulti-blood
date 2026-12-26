@@ -1,0 +1,172 @@
+// The list as a screen shows it: the core's index asked, and its answer made
+// into lines of known height (HeldList.swift, `VaultList.passwordRows`).
+namespace app.listing
+
+/// `IndexView`.
+pub struct Shown {
+    rows: Vec<u32> = []
+    recent: Vec<u32> = []
+    long: bool = false
+    letters: str = ""
+    letter_lines: Vec<u32> = []
+    lines: Vec<u32> = []
+    /// Of each site with several logins: its line, its name, its logins.
+    sites: Vec<(u32, str, Vec<u32>)> = []
+    groups: Vec<(str, str, u32)> = []
+    counts: Vec<u32> = []
+    held: Vec<bool> = []
+    /// There is more than one kind to choose from.
+    filter: bool = false
+    kind: u8 = 8
+    retired: bool = false
+}
+
+fn rows_of(mut i: mac.wire.In) -> Option<Vec<u32>> {
+    let b = i.bytes()?
+    let out: Vec<u32> = Vec.with_capacity(b.len() / 4)
+    for k in 0..b.len() / 4 { out.push(std.bytes.load_u32_le(b, 4 * k)) }
+    .Some(out)
+}
+
+fn read(b: [u8]) -> Option<Shown> {
+    let i = mac.wire.In.new(b)
+    let s = Shown { rows: rows_of(mut i)?, recent: rows_of(mut i)?, long: i.flag()?, letters: i.text()? }
+    for _ in 0..i.count(4)? { s.letter_lines.push(i.u32()?) }
+    s.lines = rows_of(mut i)?
+    for _ in 0..i.count(12)? { s.sites.push((i.u32()?, i.text()?, rows_of(mut i)?)) }
+    for _ in 0..i.count(12)? { s.groups.push((i.text()?, i.text()?, i.u32()?)) }
+    for _ in 0..i.count(4)? { s.counts.push(i.u32()?) }
+    for _ in 0..i.count(1)? { s.held.push(i.flag()?) }
+    s.filter = i.flag()?
+    s.kind = i.byte()?
+    s.retired = i.flag()?
+    .Some(s)
+}
+
+/// What the list shows for a search, a sort and a kind. `used`: when entries were opened here.
+pub fn ask(index: u64, query: str, sort: u8, kind: u8, used: std.Map<str, u64>) -> Shown fails { app.call.Fault } {
+    let q = std.bytes.Bytes.with_capacity(64 + query.len() + 80 * used.len())
+    defer q.zeroize()
+    mac.wire.put_text(mut q, query)
+    q.push_byte(sort)
+    q.push_byte(kind)
+    q.push_byte(0)
+    // The Passwords side with its first segment.
+    q.push_byte(1)
+    q.push_byte(0)
+    q.push_u32_le(used.len().to_u32())
+    used.for_each { (id: str, at: u64) -> () => mac.wire.put_text(mut q, id); q.push_u64_le(at) }
+    let b = app.call.answer(65536, |mut out| mac.list.vb_mac_entry_index_view(index, q, 0, mut out))?
+    defer b.zeroize()
+    read(b) ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "list" } }
+}
+
+pub enum Line {
+    Head { text: str, count: u64 }
+    /// A group that folds: its key.
+    Group { key: str, name: str, count: u64, folded: bool }
+    Tiles
+    Entry { row: u64, recent: bool }
+    Site { name: str, logins: Vec<u64> }
+    More { left: u64 }
+    Note { text: str }
+}
+
+/// The long list's letters are tiles from this many lines on (`EntryList.indexFrom`).
+pub const TILES_FROM: u64 = 40
+pub const FLAT_FIRST: u64 = 50
+pub const FLAT_MORE: u64 = 100
+/// The letter that is every letter.
+pub const EVERY: str = "All"
+
+pub struct Ask { sort: u8, searching: bool, letter: str, flat: u64, folded: Vec<str> }
+
+/// The lines, in the order the Swift's list has them.
+pub fn lines(s: Shown, a: Ask, w: app.words.Words) -> Vec<Line> {
+    let out: Vec<Line> = []
+    if s.long {
+        if !s.recent.is_empty() {
+            out.push(.Head { text: w.t("Recent"), count: 0 })
+            for r in s.recent { out.push(.Entry { row: r.to_u64(), recent: false }) }
+        }
+        let tiles = s.lines.len() >= TILES_FROM
+        if tiles { out.push(.Tiles) }
+        let at: u64 = 0
+        let site: u64 = 0
+        for k in 0..s.letter_lines.len() {
+            let letter = s.letters[k..k + 1]
+            let n = s.letter_lines[k].to_u64()
+            let open = !tiles || a.letter == EVERY || a.letter == letter
+            if open { out.push(.Head { text: letter.clone(), count: 0 }) }
+            for l in at..at + n {
+                if site < s.sites.len() && s.sites[site].0.to_u64() == l {
+                    if open {
+                        let all: Vec<u64> = []
+                        for r in s.sites[site].2 { all.push(r.to_u64()) }
+                        out.push(.Site { name: s.sites[site].1.clone(), logins: all })
+                    }
+                    site += 1
+                } else if open { out.push(.Entry { row: s.lines[l].to_u64(), recent: false }) }
+            }
+            at += n
+        }
+        return out
+    }
+    let first = std.num.min(s.rows.len(), a.flat)
+    let recent: std.Set<u32> = std.Set.new()
+    for r in s.recent { let _ = recent.insert(r) }
+    if a.sort == list_model.LABEL || a.sort == list_model.USERNAME {
+        let at: u64 = 0
+        for g in s.groups {
+            if at >= first { break }
+            let n = g.2.to_u64()
+            let folded = a.folded.contains(g.0)
+            let name = if !g.1.is_empty() { label_name(g.1, a.sort, w) } else if a.sort == list_model.LABEL { w.t("No label") } else { w.t("No username") }
+            out.push(.Group { key: g.0.clone(), name, count: n, folded })
+            if !folded { for i in at..std.num.min(at + n, first) { out.push(.Entry { row: s.rows[i].to_u64(), recent: recent.contains(s.rows[i]) }) } }
+            at += n
+        }
+    } else if a.sort == list_model.RETIRED {
+        out.push(.Head { text: w.t("Retired"), count: s.rows.len() })
+        for i in 0..first { out.push(.Entry { row: s.rows[i].to_u64(), recent: false }) }
+        out.push(.Note { text: w.t("Retired logins stay out of the list, Get and AutoFill. Open one to restore it.") })
+    } else {
+        let any = false
+        for i in 0..first {
+            if !recent.contains(s.rows[i]) { continue }
+            if !any { out.push(.Head { text: w.t("Recent"), count: 0 }); any = true }
+            out.push(.Entry { row: s.rows[i].to_u64(), recent: true })
+        }
+        if any && recent.len() < s.rows.len() { out.push(.Head { text: w.t("All"), count: 0 }) }
+        for i in 0..first { if !recent.contains(s.rows[i]) { out.push(.Entry { row: s.rows[i].to_u64(), recent: false }) } }
+    }
+    if s.rows.len() > first { out.push(.More { left: s.rows.len() - first }) }
+    out
+}
+
+/// A built-in label by its name, in the person's language; one of their own as it is.
+pub fn label_name(label: str, sort: u8, w: app.words.Words) -> str {
+    if sort != list_model.LABEL { return label.clone() }
+    let en = try { let v = app.call.plain(256, |mut out| mac.entries.vb_mac_login_label_name(label, mut out))?; std.text.from_utf8_slice(v)? } catch { _ => label.clone() }
+    w.t(en)
+}
+
+/// How a login's site is shown: `foreflight.com` for `beta.foreflight.com`.
+pub fn site_name(host: str) -> str {
+    if host.is_empty() { return "—" }
+    let v = try { app.call.plain(512, |mut out| mac.files.vb_mac_site_of_login(host, mut out))? } catch { _ => [] }
+    // What has no site is shown as it is, without a leading `www.`.
+    if v.is_empty() { v = try { app.call.plain(512, |mut out| mac.files.vb_mac_site_without_www(host, mut out))? } catch { _ => std.bytes.of_str(host) } }
+    std.text.from_utf8_slice(v) ?? ""
+}
+
+/// An item's title and the name of its kind.
+pub fn item_title(it: vault.entry.Item, w: app.words.Words) -> (str, str) {
+    let b = std.bytes.Bytes.with_capacity(mac.wire.room_of_item(it))
+    defer b.zeroize()
+    mac.wire.put_item(mut b, it)
+    let t = try { let v = app.call.plain(1024, |mut out| mac.items.vb_mac_item_title(b, mut out))?; std.text.from_utf8_slice(v)? } catch { _ => "" }
+    let kinds = item.KINDS
+    let name = if item.kind(kinds, it.kind) is .Some(k) { w.t(k.name) } else { w.t("Item") }
+    (if t.is_empty() { name.clone() } else { w.t(t) }, name)
+}

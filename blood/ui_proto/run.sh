@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds, drives and shows the prototype of reports/phase-5/prototype.md.
 # No network, no files of Vulti's, and a pasteboard of its own.
-#   run.sh build          takes the modules from git HEAD, checks, tests, builds
+#   BLOOD_SRC=<clone of github.com/anomalyco/blood at v0.0.23> run.sh build
+#                         takes the modules from git HEAD, checks, tests, builds
 #   run.sh drive SCREEN   starts it, works it, and stops it, in under 30 s:
 #                         unlock list keys entry kinds copy menus more look time memory idle
 #   run.sh look           opens it for a person, for ten minutes at most
@@ -11,20 +12,19 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 out=${UP_OUT:-/private/tmp/vulti_proto}
-PATH="$HOME/.blood/bin:$PATH"
+PATH="$PATH:$HOME/.blood/bin"   # whoever has 0.0.23 first in PATH gets it
 export PATH BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 GIT_ALLOW_PROTOCOL=file GIT_NO_LAZY_FETCH=1
 mkdir -p "$out"
 
 build() {
-    cd "$here"
-    ./modules.sh
-    # The same locked packages as ui_probe, copied: nothing is fetched.
-    [ -d .blood/pkgs ] || { mkdir -p .blood; cp -R ../ui_scout/ui_probe/.blood/pkgs .blood/pkgs; }
-    cmp ../ui_scout/ui_probe/package.lock package.lock
-    blood check
-    blood test
+    : "${BLOOD_SRC:?a clone of github.com/anomalyco/blood at v0.0.23}"
+    case "$(blood --version)" in "blood 0.0.23 "*) ;; *) echo "build: needs blood 0.0.23" >&2; exit 1 ;; esac
+    "$here/modules.sh" "$out/ws"
+    cd "$out/ws"
+    blood check proto
+    blood test proto
     blood build proto.main --release -o "$out/proto"
-    swiftc -O -j1 ../ui_scout/native_in_blood/ax.swift -o "$out/ax"
+    swiftc -O -j1 "$here/../ui_scout/native_in_blood/ax.swift" -o "$out/ax"
 }
 
 pid=

@@ -1,0 +1,454 @@
+// What a turn put on `todo`: the parts of AppModel.swift and EmergencyModel.swift
+// that use the device, the store or the core's slow calls. All of it runs on the
+// thread that draws, after the frame that says it is under way: stretching a
+// passphrase takes a good part of a second and hiding a key in a picture some
+// seconds, and the window does not answer meanwhile (the Swift app does both
+// beside it: reports/ui/screens-plan.md).
+namespace app
+
+/// The words of a refusal as the Swift app says them (`FailureText.describe`).
+fn App.said(s: App, e: app.call.Fault) -> str {
+    match e.why {
+        "wrong passphrase" => return s.t("Wrong passphrase")
+        "no key in this picture" => return s.t("This picture doesn't open a vault")
+        "this picture can't hold a key" => return s.t("This picture can't hold the key. Try another, or pick one below")
+        "unknown device" => return s.t("Not one of your devices")
+        "Connection closed" => return s.t("Connection lost")
+        _ => ()
+    }
+    if e.why.starts_with("Other device: ") { return s.t("The other device stopped") }
+    match e.tag {
+        10 => s.t("Keys out of step: a device missed the last key change. Unlock with your other devices.")
+        9 => s.t("Could not connect securely")
+        8 => s.t("Not one of your devices")
+        5 => s.t("Needs another of your devices")
+        _ => if e.why.is_empty() { s.t("Failed") } else { e.why.clone() }
+    }
+}
+
+/// At launch.
+pub fn App.load(mut s: App) needs { app.device.Disk } {
+    s.has_main = app.stored.has_main()
+    s.main_one = app.stored.main_one_device()
+    s.rest()
+}
+
+/// Everything a turn left to do, and what has come from another device.
+pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    s.now = app.device.Now.seconds()
+    for todo in move std.mem.replace(mut s.todo, []) {
+        let done: Result<(), app.call.Fault> = try one(mut s, move todo)
+        if done is .Err(e) {
+            let why = s.said(e)
+            if s.flow.on() && s.flow.turn != .Linked { s.leave() }
+            // On the check the screen says why and stays; elsewhere the run ends.
+            if s.screen is .CheckKey { .. } { s.check_error = why; s.screen = .CheckKey { code: false } }
+            else if s.open.there() { s.error = why }
+            else { s.fail(why) }
+        }
+    }
+    s.poll()
+    for f in move std.mem.replace(mut s.left, []) {
+        let was = std.mem.replace(mut s.flow, move f)
+        s.hang_up(if s.flow.turn == .Linked { "bye" } else { "cancelled" })
+        s.flow = was
+    }
+    s.keep_quick()
+    s.tell()
+}
+
+/// Whether something may come without a key pressed: the loop looks often then.
+pub fn App.waits(s: App) -> bool { s.flow.on() || !s.left.is_empty() }
+
+/// After a change of the main vault: what Get finds is written again.
+fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    if !s.open.there() || s.open.stored.decoy || s.quick_of == s.open.version { return }
+    s.quick_of = s.open.version
+    try {
+        if s.memo == 0 { s.memo = app.quick.memo(s.open.unlocked)? }
+        app.quick.rebuild(s.open, s.memo)?
+    } catch { e => s.error = s.said(e) }
+}
+
+/// Get: the user check, then one lookup.
+fn App.look_up(mut s: App) needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    let site = s.fields[GET].value.trim().clone()
+    let q = app.quick.query(site)
+    s.drop_found()
+    if q.is_empty() { s.asked = site; s.got = .Some([]); return }
+    if !app.device.Keys.person(s.words.with("Get {0}", [q.clone()])) { return }
+    s.got = .Some(app.quick.find(q)?)
+    s.asked = site
+}
+
+/// The one login on the locked home.
+pub fn App.found(s: App) -> Option<u64> {
+    if s.got is .Some(all) { if all.len() == 1 { return .Some(0) }; if s.picked is .Some(n) { if n < all.len() { return .Some(n) } } }
+    .None
+}
+
+fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    match move todo {
+        .Create => create(mut s)?,
+        .MakeCode => {
+            let p = s.typed[PHRASE].text()
+            defer std.text.zeroize(mut p)
+            s.code = if s.step == .Setup { app.call.text(1024, |mut out| mac.emergency.vb_mac_seal_emergency_key(s.setup_key, p, s.open.stored.name, mut out))? } else { s.alone.seal_code(p)? }
+            s.typed[PHRASE].wipe()
+            s.typed[PHRASE_AGAIN].wipe()
+            s.screen = .EmergencyKey
+        }
+        .Hide { picture } => {
+            s.hiding = false
+            s.drop_picture()
+            let made = try {
+                let p = app.keys.gallery(picture, GALLERY_SIDE)?
+                app.keys.hide(s.alone.picture, p)?
+            } catch { e => { s.picture_error = s.said(e); return } }
+            s.picture = .Some(move made)
+        }
+        .Image { bytes } => image(mut s, bytes)?,
+        .CheckCode => {
+            let p = s.typed[PHRASE].text()
+            defer std.text.zeroize(mut p)
+            let key = app.keys.open_code(s.scanned, p)?
+            s.typed[PHRASE].wipe()
+            checked(mut s, key, false)?
+        }
+        .Commit => commit(mut s)?,
+        .SaveKey => {
+            let code = s.screen == .EmergencyKey
+            let png = if code { app.device.code_png(s.code) } else if s.picture is .Some(p) { app.device.png_of(p) } else { Option<Vec<u8>>.None }
+            let .Some(b) = png else { return }
+            let bytes = b
+            defer bytes.zeroize()
+            s.picture_error = if app.device.Panels.save(if code { "Emergency code.png" } else { "Emergency key.png" }, bytes) { "" } else { "Not saved" }
+        }
+        .OpenVault => open_vault(mut s)?,
+        .SaveLogin => save_login(mut s)?,
+        .SaveItem => save_item(mut s)?,
+        .Retire { id, on } => {
+            let .Some(i) = s.entry(id) else { return }
+            let e = s.open.contents.entries[i].clone()
+            defer e.wipe()
+            e.retired_at = if on { s.now } else { 0 }
+            s.open.save(e, s.now)?
+            s.fill()
+        }
+        .Delete { id } => { s.open.delete(id, s.now)?; s.fill() }
+        .DeleteVault => {
+            // Both slots' files go and filler takes their places (`VaultStore.delete`).
+            s.open.stored.remove()?
+            s.close()
+            app.quick.erase()
+            s.has_main = false
+            s.main_one = false
+            s.rest()
+        }
+        .Copy { id, key } => {
+            let .Some(i) = s.entry(id) else { return }
+            let t = s.value(s.open.contents.entries[i], key)
+            defer std.text.zeroize(mut t)
+            app.device.Board.copy(t, key != "username" && key != "site")
+        }
+        .Generate => {
+            let b = app.call.checked(256, |mut out| mac.vb_mac_generate_password(s.style.words.to_u64(), if s.style.digits { 1 } else { 0 }, if s.style.special { 1 } else { 0 }, mut out))?
+            defer b.zeroize()
+            let i = mac.wire.In.new(b.view_of()[1..])
+            let t = i.text() ?? ""
+            defer std.text.zeroize(mut t)
+            s.typed[PASSWORD].set(t)
+            s.typed[PASSWORD].shown = true
+            s.generated = true
+        }
+        .AddKey => add_key(mut s),
+        .OpenSite { id: _ } => (),
+        .Lock => {
+            // Recent goes with the vault's last write.
+            s.open.stored.save()?
+            s.close()
+            app.device.Board.clear()
+            s.rest()
+        }
+        .Health => s.health = .Some(health_of(s)),
+        .Get => s.look_up()?,
+        .CopyFound { key } => {
+            let .Some(n) = s.found() else { return }
+            if s.got is .Some(all) {
+                let t = if key == "username" { all[n].username.clone() } else if key == "password" { all[n].password.clone() } else if key == "notes" { all[n].notes.clone() } else { "" }
+                for f in all[n].fields { if f.0 == key { t = f.1.clone() } }
+                if key == "code" { if all[n].totp is .Some(k) { if code_now(k, s.now) is .Some(x) { t = x.text } } }
+                app.device.Board.copy(t, key != "username" && key != "notes")
+                std.text.zeroize(mut t)
+            }
+        }
+        .AddDevice => s.add_device()?,
+        .ShowCode => s.show_code()?,
+        .SavedElsewhere => s.key_is_kept()?,
+    }
+}
+
+/// The long side a gallery's picture is made at (`KeyGallery.side`).
+pub const GALLERY_SIDE: u64 = 2048
+
+fn create(mut s: App) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let name = s.typed[NAME].text()
+    defer std.text.zeroize(mut name)
+    let n = app.keys.normal(name) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "invalid vault name" } }
+    defer std.text.zeroize(mut n)
+    if s.devices != 1 { fail app.call.Fault { tag: app.call.OTHER, why: "A vault on several devices is not built yet" } }
+    if !app.device.Keys.person(s.t("Add vault")) { s.stop(); s.rest(); return }
+    let f = app.stored.find(n)?
+    if move f.vault is .Some(v) {
+        let had = v
+        had.end()
+        fail app.call.Fault { tag: app.call.OTHER, why: s.t("This device already has a vault") }
+    }
+    s.alone = app.keys.alone(n, f.slot, f.decoy_slot, s.now)?
+    s.clear_fields()
+    s.step = .Code
+    s.screen = .EmergencyForm
+}
+
+/// Both keys are read back: the vault is written, and opens.
+fn commit(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let o = s.alone.commit(s.now)?
+    s.open = move o
+    app.call.end(s.key_share)
+    s.key_share = std.mem.replace(mut s.alone.code, 0)
+    s.stop()
+    s.has_main = true
+    s.main_one = true
+    s.by_key = true
+    s.fill()
+    s.screen = .KeepBackup
+}
+
+/// An image: a code in it, or a picture key (`scanImage`).
+fn image(mut s: App, bytes: [u8]) needs { app.device.Disk, app.device.Keys, app.link.Link, app.device.Pictures, app.device.Panels, std.tasks.Tasks, picture.Libm, key_shares.Vc } fails { app.call.Fault } {
+    let checking = s.screen is .CheckKey { .. }
+    if app.device.Pictures.code_in(bytes) is .Some(t) {
+        let text = t
+        if !app.keys.is_code(text) {
+            if checking { std.text.zeroize(mut text); s.check_error = s.t("That isn't this vault's key"); return }
+            defer std.text.zeroize(mut text)
+            s.answer_code(text)?
+            return
+        }
+        std.text.zeroize(mut s.scanned)
+        s.scanned = text
+        s.screen = if checking { .CheckKey { code: true } } else { .EmergencyOpen { code: true } }
+        return
+    }
+    let .Some(p) = app.device.Pictures.pixels(bytes) else { fail app.call.Fault { tag: app.call.OTHER, why: "no key in this picture" } }
+    let x = p
+    defer x.rgba.zeroize()
+    let key = app.keys.find(x)?
+    if checking { checked(mut s, key, true)?; return }
+    app.call.end(s.key)
+    s.key = key
+    s.screen = .EmergencyOpen { code: false }
+}
+
+/// The new emergency key is checked, or kept on the other device: the vault says so no more.
+fn App.key_is_kept(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    s.open.stored.key_unchecked = .None
+    s.open.stored.save()?
+    s.stop()
+    s.screen = .Unlocked
+}
+
+/// The key read back must be the one asked for: the code, then the picture (`passOneDeviceCheck`).
+fn checked(mut s: App, key: u64, picture: bool) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    defer app.call.end(key)
+    if s.step == .Setup {
+        if picture || !app.keys.fits(key, s.open.stored.share) { fail app.call.Fault { tag: app.call.OTHER, why: s.t("That isn't this vault's key") } }
+        s.key_is_kept()?
+        return
+    }
+    if !app.keys.fits(key, s.alone.stored.share) { fail app.call.Fault { tag: app.call.OTHER, why: s.t("That isn't this vault's key") } }
+    if picture != (s.step == .CheckPicture) {
+        fail app.call.Fault { tag: app.call.OTHER, why: s.t(if picture { "That's your picture key. Check your QR code here." } else { "That's your QR code. Check your picture key here." }) }
+    }
+    s.check_error = ""
+    if !picture {
+        s.step = .CheckPicture
+        s.screen = .CheckKey { code: false }
+        return
+    }
+    s.screen = .Working { title: s.t("Creating vault") }
+    s.todo.push(.Commit)
+}
+
+fn open_vault(mut s: App) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let key = std.mem.replace(mut s.key, 0)
+    if key == 0 {
+        let p = s.typed[PHRASE].text()
+        defer std.text.zeroize(mut p)
+        key = app.keys.open_code(s.scanned, p)?
+    }
+    defer app.call.end(key)
+    let name = s.typed[NAME].text()
+    defer std.text.zeroize(mut name)
+    let n = app.keys.normal(name) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "invalid vault name" } }
+    defer std.text.zeroize(mut n)
+    if !app.device.Keys.person(s.words.with("Open {0}?", [n.clone()])) { s.stop(); s.rest(); return }
+    let f = app.stored.find(n)?
+    let .Some(v) = move f.vault else {
+        app.call.end(f.slot)
+        app.call.end(f.decoy_slot)
+        s.stop()
+        s.screen = .RestoreOffer
+        return
+    }
+    let st = v
+    let (u, share) = try { app.keys.unlock_with(st, key)? } catch { e => { st.end(); fail e } }
+    s.stop()
+    s.open = try { app.keys.enter(move st, u, s.now)? } catch { e => { app.call.end(share); fail e } }
+    app.call.end(s.key_share)
+    s.key_share = share
+    s.by_key = true
+    s.has_main = true
+    s.fill()
+    s.screen = .Unlocked
+}
+
+// ------------------------------------------------------------------ forms
+
+/// What `EntryForm.save` makes of the fields.
+fn save_login(mut s: App) needs { app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let .Login { id } = s.sheet else { return }
+    let site = s.fields[SITE].value.clone()
+    let user = s.fields[USER].value.clone()
+    let password = s.typed[PASSWORD].text()
+    defer std.text.zeroize(mut password)
+    let notes = s.typed[NOTES].text()
+    defer std.text.zeroize(mut notes)
+    let e = vault.entry.Entry {}
+    defer e.wipe()
+    if s.entry(id) is .Some(i) {
+        // An edit keeps the id, the dates and what the form does not show.
+        let before = s.open.contents.entries[i].clone()
+        defer before.wipe()
+        e = before.clone()
+        e.host = std.text.from_utf8_slice(app.call.plain(1024, |mut out| mac.files.vb_mac_site_clean(site, mut out))?) ?? ""
+        e.login_url = login_page.normalize_login_url(site, e.host)
+        e.username = user.trim().clone()
+        std.text.zeroize(mut e.password)
+        e.password = password.clone()
+        std.text.zeroize(mut e.notes)
+        e.notes = notes.clone()
+        e.quick = s.quick
+        e.totp = s.totp.clone()
+        e.alt_hosts = alternates(s.fields[ALTERNATE].value, e.host)
+        let (a, b) = (app.session.frame(before), app.session.frame(e))
+        defer a.zeroize()
+        defer b.zeroize()
+        let r = app.call.answer(4096 + 2 * b.len(), |mut out| mac.entries.vb_mac_with_password_history(a, b, s.now, mut out))?
+        defer r.zeroize()
+        let it = mac.wire.In.new(r)
+        e.wipe()
+        e = it.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "entry" } }
+    } else {
+        if !id.is_empty() { fail app.call.Fault { tag: app.call.OTHER, why: s.t("Deleted") } }
+        let code = std.bytes.Bytes.with_capacity(512)
+        defer code.zeroize()
+        mac.wire.put_flag(mut code, s.totp.is_some())
+        if s.totp is .Some(t) { mac.wire.put_totp(mut code, t) }
+        let r = app.call.answer(4096 + 2 * (password.len() + notes.len()), |mut out| mac.imports.vb_mac_new_login(site, user, password, notes, if s.quick { 1 } else { 0 }, code, site, s.now, mut out))?
+        defer r.zeroize()
+        let it = mac.wire.In.new(r)
+        e = it.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "entry" } }
+    }
+    e.label = s.label.clone()
+    s.open.save(e, s.now)?
+    s.open.note_used(e.id, s.now)
+    s.close_form()
+    s.fill()
+}
+
+/// Alternate sites as typed, commas between: cleaned, without the login's own.
+fn alternates(typed: str, host: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for part in typed.split(",") {
+        let v = try { app.call.plain(1024, |mut o| mac.files.vb_mac_site_clean(part.trim(), mut o))? } catch { _ => continue }
+        let t = std.text.from_utf8_slice(v) ?? ""
+        if !t.is_empty() && t != host && !out.contains(t) { out.push(t) }
+    }
+    out
+}
+
+fn new_id() -> str needs { key_shares.Vc } fails { app.call.Fault } {
+    let b: [u8; 16] = [0; 16]
+    try { key_shares.fill_bytes(mut b)? } catch { _ => { fail app.call.Fault { tag: app.call.BROKEN, why: "no random bytes" } } }
+    std.enc.hex_str(b)
+}
+
+fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let .Item { id, kind } = s.sheet else { return }
+    let e = vault.entry.Entry {}
+    defer e.wipe()
+    if s.entry(id) is .Some(i) { e = s.open.contents.entries[i].clone() }
+    else {
+        if !id.is_empty() { fail app.call.Fault { tag: app.call.OTHER, why: s.t("Deleted") } }
+        e.id = new_id()?
+        e.created_at = s.now
+    }
+    let it = if e.item is .Some(had) { had.clone() } else { vault.entry.Item { kind: kind.clone(), title: "", fields: std.BTreeMap.new(), folder: "" } }
+    it.title = s.fields[SITE].value.trim().clone()
+    let kinds = item.KINDS
+    if item.kind(kinds, kind) is .Some(k) {
+        for f in 0..k.fields.len() {
+            if ITEM + f >= TYPED { break }
+            let v = s.typed[ITEM + f].text()
+            if v.is_empty() { let _ = it.fields.remove(k.fields[f].key) } else { it.fields.insert(k.fields[f].key.clone(), v) }
+        }
+    }
+    // The network of a card is told by its number, unless it was chosen.
+    if kind == item.CARD && it.fields.get_cloned("network").is_none() {
+        if item.card_network(it.fields.get_cloned("number") ?? "") is .Some(n) { it.fields.insert("network", n) }
+    }
+    e.item = .Some(it)
+    std.text.zeroize(mut e.notes)
+    e.notes = s.typed[NOTES].text()
+    s.open.save(e, s.now)?
+    s.open.note_used(e.id, s.now)
+    let at = e.id.clone()
+    s.close_form()
+    s.fill()
+    // After Save the list shows the item and opens its detail.
+    if s.path.is_empty() { s.path = [.Entry { id: at }] }
+}
+
+/// The setup key's sheet, Add: a key or an otpauth link (`TotpInput.parse`).
+fn add_key(mut s: App) {
+    let t = s.typed[KEY].text()
+    defer std.text.zeroize(mut t)
+    let r = try {
+        if t.trim().starts_with("otpauth") { app.call.checked(512, |mut out| mac.vb_mac_parse_otpauth(t.trim(), mut out))? }
+        else { app.call.checked(512, |mut out| mac.vb_mac_totp_from_secret(t, s.fields[SITE].value, s.fields[USER].value, mut out))? }
+    } catch { _ => { s.code_error = s.t("That isn't a setup key."); return } }
+    defer r.zeroize()
+    let i = mac.wire.In.new(r.view_of()[1..])
+    let .Some(x) = i.totp() else { return }
+    s.totp = .Some(x)
+    s.code_error = ""
+    s.typed[KEY].wipe()
+    s.sheet = std.mem.replace(mut s.under, .None)
+}
+
+/// `passwordHealth` of the vault, with no breach lists: they come over the network.
+fn health_of(s: App) -> health.Report {
+    let list: Vec<health.vault.Entry> = Vec.with_capacity(s.open.contents.entries.len())
+    for e in s.open.contents.entries {
+        list.push(health.vault.Entry {
+            id: e.id.clone(), host: e.host.clone(), username: e.username.clone(), password: e.password.clone()
+            created_at: e.created_at, updated_at: e.updated_at, deleted: e.deleted, retired_at: e.retired_at, file: e.file.is_some()
+            totp: e.totp.is_some(), second_factor: e.second_factor.is_some()
+            replaced_at: if e.password_history.is_empty() { .None } else { .Some(e.password_history[0].replaced_at) }
+        })
+    }
+    let r = health.analyze(list, s.now, std.BTreeMap.new())
+    for e in mut list { std.text.zeroize(mut e.password); std.text.zeroize(mut e.username) }
+    r
+}

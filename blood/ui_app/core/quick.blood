@@ -1,0 +1,156 @@
+// Get while locked (QuickTier.swift): the logins of the main vault, each site's
+// under this device's key alone. The store has no secret in the clear; what a
+// lookup answers has, and is the caller's to wipe.
+//
+// Not here: the store of the decoy (Get held), logins shared with this device,
+// the limit on lookups (`GetThrottle`) and their record in the activity.
+namespace app.quick
+
+const STORE: str = "quick.bin"
+/// The key's answers so far, sealed under the vault's keys: a rebuild asks only for new sites.
+const MEMO: str = "quick-memo.bin"
+
+/// `FoundLogin`. SECRET.
+pub struct Found {
+    site: str, username: str, password: str, totp: Option<vault.entry.Totp> = .None
+    file: Option<str> = .None, notes: str = "", recent: bool = false, owner_code: bool = false
+    /// A card's or an item's own fields: name and value.
+    kind: str = "", fields: Vec<(str, str)> = []
+}
+
+pub fn Found.wipe(mut f: Found) {
+    std.text.zeroize(mut f.username)
+    std.text.zeroize(mut f.password)
+    std.text.zeroize(mut f.notes)
+    if std.mem.replace(mut f.totp, .None) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) }
+    for p in mut f.fields { std.text.zeroize(mut p.1) }
+}
+
+pub fn wipe(mut all: Vec<Found>) { for f in mut all { f.wipe() }; all = [] }
+
+fn read(mut i: mac.wire.In) -> Option<Found> {
+    let f = Found { site: i.text()?, username: i.text()?, password: i.secret()? }
+    if i.flag()? { f.totp = .Some(i.totp()?) }
+    f.file = i.optional_text()?
+    f.notes = i.secret()?
+    let _ = i.flag()?
+    f.recent = i.flag()?
+    f.owner_code = i.flag()?
+    if i.flag()? {
+        f.kind = "card"
+        f.fields = [("holder", i.text()?), ("number", i.secret()?), ("expiry", i.text()?)]
+    }
+    if i.flag()? {
+        f.kind = i.text()?
+        let n = i.count(8)?
+        for _ in 0..n { f.fields.push((i.text()?, i.secret()?)) }
+    }
+    let _ = i.text()?
+    if i.flag()? { let _ = i.file()? }
+    .Some(f)
+}
+
+/// The key's answers to `points` (a list), as `KeyAnswers`.
+fn answers(points: [u8]) -> std.bytes.Bytes needs { app.device.Keys } fails { app.call.Fault } {
+    let i = mac.wire.In.new(points)
+    let n = i.count(4) ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "points" } }
+    let b = std.bytes.Bytes.with_capacity(8 + 36 * n)
+    errdefer b.zeroize()
+    b.push_u32_le(n.to_u32())
+    for _ in 0..n {
+        let p = i.bytes() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "points" } }
+        let x: [u8; 32] = [0; 32]
+        defer std.mem.volatile_zero(mut x)
+        if !app.device.Keys.ecdh(p, mut x) { fail app.call.Fault { tag: 7, why: "device key" } }
+        b.push_u32_le(32)
+        b.push_bytes(x)
+    }
+    b.push_byte(0)
+    b
+}
+
+/// The memo kept from the last time this vault was open, or an empty one.
+pub fn memo(unlocked: u64) -> u64 needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    if app.device.Disk.read(MEMO) is .Some(b) {
+        let kept = try { app.call.made(|mut out| mac.quick.vb_mac_quick_key_memo_open(unlocked, app.device.Keys.public(), b, mut out))? } catch { _ => 0 }
+        if kept != 0 { return kept }
+    }
+    app.call.made(|mut out| mac.quick.vb_mac_quick_key_memo_new(mut out))?
+}
+
+/// Writes the store for the open main vault (`QuickTier.rebuild`): one use of the key for each new site.
+pub fn rebuild(o: app.session.Open, memo: u64) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    if o.stored.decoy { return }
+    let room: u64 = 4
+    for e in o.contents.entries { room += mac.wire.room_of(e) }
+    let entries = std.bytes.Bytes.with_capacity(room)
+    defer entries.zeroize()
+    entries.push_u32_le(o.contents.entries.len().to_u32())
+    for e in o.contents.entries { mac.wire.put_entry(mut entries, e) }
+    let ids: Vec<str> = []
+    o.stored.recent.for_each { (id: str, _at: u64) -> () => ids.push(id.clone()) }
+    let recent = std.bytes.Bytes.new()
+    mac.wire.put_texts(mut recent, ids)
+    // Filler up to the next sixteen, so that the store's size does not tell how many
+    // sites there are: they are counted by a rebuild with an empty memo, not finished.
+    let none = app.call.made(|mut out| mac.quick.vb_mac_quick_key_memo_new(mut out))?
+    defer app.call.end(none)
+    let count = app.call.made(|mut out| mac.quick.vb_mac_quick_store_rebuild_ranked_begin(none, entries, recent, 0, mut out))?
+    defer app.call.end(count)
+    let sites = std.bytes.load_u32_le(points_of(count)?, 0).to_u64()
+    let r = app.call.made(|mut out| mac.quick.vb_mac_quick_store_rebuild_ranked_begin(memo, entries, recent, 16 - sites % 16, mut out))?
+    defer app.call.end(r)
+    let a = answers(points_of(r)?)?
+    defer a.zeroize()
+    let store = app.call.made(|mut out| mac.quick.vb_mac_quick_rebuild_finish(r, a, mut out))?
+    defer app.call.end(store)
+    let b = app.call.bytes(65536, |mut out| mac.quick.vb_mac_quick_store_to_bytes(store, mut out))?
+    let kept = app.call.plain(65536, |mut out| mac.quick.vb_mac_quick_key_memo_seal(memo, o.unlocked, app.device.Keys.public(), mut out))?
+    if !(app.device.Disk.write(STORE, b) && app.device.Disk.write(MEMO, kept)) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
+}
+
+fn points_of(r: u64) -> Vec<u8> fails { app.call.Fault } {
+    let b = app.call.checked(65536, |mut out| mac.quick.vb_mac_quick_rebuild_points(r, mut out))?
+    if b.len() < 5 { fail app.call.Fault { tag: app.call.BROKEN, why: "points" } }
+    b.view_of()[1..].to_vec()
+}
+
+pub fn erase() needs { app.device.Disk } { app.device.Disk.remove(STORE); app.device.Disk.remove(MEMO) }
+
+/// A name with no dot in it: any site of that name (`Sites.isBareName`).
+pub fn bare(site: str) -> bool { let c = cleaned(site); !c.is_empty() && !c.contains(".") && !c.contains(":") }
+
+pub fn cleaned(site: str) -> str {
+    let v = try { app.call.plain(1024, |mut out| mac.files.vb_mac_site_clean(site, mut out))? } catch { _ => [] }
+    std.text.from_utf8_slice(v) ?? ""
+}
+
+/// What a lookup is for, or "": nothing to look for.
+pub fn query(site: str) -> str {
+    if bare(site) { return cleaned(site) }
+    // No answer: it is no site.
+    let v = try { app.call.plain(1024, |mut out| mac.files.vb_mac_site_lookup(site, mut out))? } catch { _ => return "" }
+    std.text.from_utf8_slice(v) ?? ""
+}
+
+/// `findWithFiles`, after the user check: one use of the key.
+pub fn find(q: str) -> Vec<Found> needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    let .Some(b) = app.device.Disk.read(STORE) else { return [] }
+    let store = app.call.made(|mut out| mac.quick.vb_mac_quick_store_from_bytes(b, mut out))?
+    defer app.call.end(store)
+    let p = app.call.checked(256, |mut out| mac.quick.vb_mac_quick_store_find_with_files_begin(q, mut out))?
+    let a = answers(p.view_of()[1..])?
+    defer a.zeroize()
+    let r = app.call.checked(16384, |mut out| mac.quick.vb_mac_quick_store_find_with_files_finish(store, q, a, mut out))?
+    defer r.zeroize()
+    let i = mac.wire.In.new(r.view_of()[1..])
+    let n = i.count(30) ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "found" } }
+    let all: Vec<Found> = Vec.with_capacity(n)
+    for _ in 0..n { all.push(read(mut i) ?? { wipe(mut all); fail app.call.Fault { tag: app.call.BROKEN, why: "found" } }) }
+    // Recent first, else as they came.
+    let out: Vec<Found> = Vec.with_capacity(n)
+    let rest: Vec<Found> = []
+    for f in move all { if f.recent { out.push(f) } else { rest.push(f) } }
+    for f in move rest { out.push(f) }
+    out
+}

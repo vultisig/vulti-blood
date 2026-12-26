@@ -72,9 +72,9 @@ fn draw_fields(s: App, mut v: ui.View<Msg>, c: proto.look.Ink, row: u64, room: f
     let pad = v.style(ui.Style { pad: ui.Insets { left: (room - width) / 2.0, top: 12.0, right: (room - width) / 2.0, bottom: 20.0 } })
     v.scroll("fields", ui.Box { style: pad, h: .Fill, gap: 16.0 }) { mut v =>
         v.col_rev("top", rev, ui.Box { gap: 16.0 }) { mut v =>
-            if e.item is .Some(it) {
+            if e.item.is_some() {
                 let kinds = item.KINDS
-                if item.kind(kinds, it.kind) is .Some(kind) && kind.fields.len() > 0 {
+                if item.kind(kinds, k.kind) is .Some(kind) && kind.fields.len() > 0 {
                     proto.look.section(mut v, "kind", kind.name, c) { mut v =>
                         for i in 0..kind.fields.len() {
                             let f = kind.fields[i]
@@ -104,8 +104,8 @@ fn draw_fields(s: App, mut v: ui.View<Msg>, c: proto.look.Ink, row: u64, room: f
                     field_row(s, mut v, c, row, "site", "Site", url, false, most)
                 }
             }
-            if !e.notes.is_empty() {
-                proto.look.section(mut v, "notes", "Notes", c) { mut v => notes(mut v, e.notes, c) }
+            if !k.notes.is_empty() {
+                proto.look.section(mut v, "notes", "Notes", c) { mut v => notes(mut v, k.notes, c) }
             }
             if !e.label.is_empty() { proto.look.say(mut v, "label", "Label: ${e.label}", proto.look.SMALL, ui.FACE_REGULAR, c.soft) }
         }
@@ -130,7 +130,7 @@ pub fn field_of(k: proto.vault.Kept, key: str) -> view str from { k } {
 
 fn draw_entry(s: App, mut v: ui.View<Msg>, c: proto.look.Ink, row: u64) {
     let e = s.vault.rows[row]
-    title_bar(s, mut v, c, if e.title.is_empty() { "—" } else { e.title }, true) { mut v =>
+    title_bar(s, mut v, c, if s.vault.kept[row].title.is_empty() { "—" } else { s.vault.kept[row].title }, true) { mut v =>
         if !e.host.is_empty() { proto.look.icon(mut v, "open", "Open site", "safari", c.primary, .Site { row }) }
         proto.look.icon(mut v, "apart", "Open in a window", "macwindow.on.rectangle", c.primary, .Apart { row })
     }

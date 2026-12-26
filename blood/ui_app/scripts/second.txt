@@ -1,0 +1,14 @@
+wait	locked	8
+drop	/x/picture.png
+wait	emergencyopen	20
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+nav	add
+type	#0	birch.example
+type	#1	bea
+type	#2	Birch pass 3
+press	Save
+waitentries	2	8
+press	Lock
+wait	locked	5

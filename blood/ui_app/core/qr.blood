@@ -1,0 +1,351 @@
+// QR codes: the Swift app has Core Image make and read them. Here one is made
+// (byte mode, error correction Q, any version), and read back from a clean image
+// of its own kind alone: upright, whole, no noise. A photo or the camera needs
+// the Mac's reader (`app.device.Pictures`).
+// ISO/IEC 18004. The sums are over GF(256) with 0x11D; nothing here is secret work.
+namespace app.qr
+
+pub struct Code { n: u64, dark: Vec<bool> }
+pub fn Code.at(q: Code, x: u64, y: u64) -> bool { q.dark[y * q.n + x] }
+
+/// Of level Q, by version from 1: check bytes a block, and blocks.
+const CHECKS: [u8; 40] = [13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30, 28, 30, 30, 30, 30, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30]
+const BLOCKS: [u8; 40] = [1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20, 23, 23, 25, 27, 29, 34, 34, 35, 38, 40, 43, 45, 48, 51, 53, 56, 59, 62, 65, 68]
+
+/// Modules that hold data and checks.
+fn raw_modules(v: u64) -> u64 {
+    let r = (16 * v + 128) * v + 64
+    if v >= 2 {
+        let a = v / 7 + 2
+        r -= (25 * a - 10) * a - 55
+        if v >= 7 { r -= 36 }
+    }
+    r
+}
+
+fn mul(a: u8, b: u8) -> u8 {
+    let z: u32 = 0
+    for i in 0..8 {
+        z = (z << 1) ^ ((z >> 7) * 0x11D)
+        z = z ^ (((b.to_u32() >> (7 - i).to_u32()) & 1) * a.to_u32())
+    }
+    (z & 255).to_u8()
+}
+
+fn divisor(n: u64) -> Vec<u8> {
+    let d: Vec<u8> = Vec.filled(n, 0)
+    d[n - 1] = 1
+    let root: u8 = 1
+    for _ in 0..n {
+        for j in 0..n {
+            d[j] = mul(d[j], root)
+            if j + 1 < n { d[j] = d[j] ^ d[j + 1] }
+        }
+        root = mul(root, 2)
+    }
+    d
+}
+
+pub fn checks(data: [u8], n: u64) -> Vec<u8> {
+    let d = divisor(n)
+    let r: Vec<u8> = Vec.filled(n, 0)
+    for b in data {
+        let f = b ^ r[0]
+        for j in 0..n - 1 { r[j] = r[j + 1] }
+        r[n - 1] = 0
+        for j in 0..n { r[j] = r[j] ^ mul(d[j], f) }
+    }
+    r
+}
+
+/// Where the small squares' middles are, along each side.
+fn middles(v: u64) -> Vec<u64> {
+    if v == 1 { return [] }
+    let k = v / 7 + 2
+    let step = if v == 32 { 26 } else { (v * 4 + k * 2 + 1) / (k * 2 - 2) * 2 }
+    let out: Vec<u64> = Vec.filled(k, 6)
+    for i in 1..k { out[i] = v * 4 + 10 - (k - 1 - i) * step }
+    out
+}
+
+struct Grid { n: u64, dark: Vec<bool>, fixed: Vec<bool> }
+fn Grid.set(mut g: Grid, x: u64, y: u64, on: bool) {
+    g.dark[y * g.n + x] = on
+    g.fixed[y * g.n + x] = true
+}
+
+fn far(a: u64, b: u64) -> u64 { if a > b { a - b } else { b - a } }
+
+/// All but the data: the corner squares, the small ones, the timing and the room for the format.
+fn blank(v: u64) -> Grid {
+    let n = v * 4 + 17
+    let g = Grid { n, dark: Vec.filled(n * n, false), fixed: Vec.filled(n * n, false) }
+    for i in 0..n { g.set(6, i, i % 2 == 0); g.set(i, 6, i % 2 == 0) }
+    for c in [(3u64, 3u64), (n - 4, 3), (3, n - 4)] {
+        for y in 0..n {
+            for x in 0..n {
+                let d = std.num.max(far(x, c.0), far(y, c.1))
+                if d <= 4 { g.set(x, y, d != 2 && d != 4) }
+            }
+        }
+    }
+    let m = middles(v)
+    for i in 0..m.len() {
+        for j in 0..m.len() {
+            if (i == 0 && j == 0) || (i == 0 && j == m.len() - 1) || (i == m.len() - 1 && j == 0) { continue }
+            for y in 0..5 { for x in 0..5 { g.set(m[i] + x - 2, m[j] + y - 2, std.num.max(far(x, 2), far(y, 2)) != 1) } }
+        }
+    }
+    format(mut g, 0)
+    if v >= 7 {
+        let r = v
+        for _ in 0..12 { r = (r << 1) ^ ((r >> 11) * 0x1F25) }
+        let bits = v << 12 | r
+        for i in 0..18 {
+            let on = (bits >> i.to_u32()) & 1 == 1
+            g.set(n - 11 + i % 3, i / 3, on)
+            g.set(i / 3, n - 11 + i % 3, on)
+        }
+    }
+    g
+}
+
+fn format_bits(mask: u64) -> u64 {
+    // Level Q is 3.
+    let data = 3 << 3 | mask
+    let r = data
+    for _ in 0..10 { r = (r << 1) ^ ((r >> 9) * 0x537) }
+    (data << 10 | r) ^ 0x5412
+}
+
+fn format(mut g: Grid, mask: u64) {
+    let bits = format_bits(mask)
+    let n = g.n
+    for i in 0..15 {
+        let on = (bits >> i.to_u32()) & 1 == 1
+        if i < 6 { g.set(8, i, on) } else if i < 8 { g.set(8, i + 1, on) } else if i == 8 { g.set(7, 8, on) } else { g.set(14 - i, 8, on) }
+        if i < 8 { g.set(n - 1 - i, 8, on) } else { g.set(8, n - 15 + i, on) }
+    }
+    g.set(8, n - 8, true)
+}
+
+fn masked(mask: u64, x: u64, y: u64) -> bool {
+    match mask {
+        0 => (x + y) % 2 == 0, 1 => y % 2 == 0, 2 => x % 3 == 0, 3 => (x + y) % 3 == 0
+        4 => (x / 3 + y / 2) % 2 == 0, 5 => x * y % 2 + x * y % 3 == 0, 6 => (x * y % 2 + x * y % 3) % 2 == 0, _ => ((x + y) % 2 + x * y % 3) % 2 == 0
+    }
+}
+
+/// The places of the data's bits, in their order.
+fn path(g: Grid) -> Vec<(u64, u64)> {
+    let out: Vec<(u64, u64)> = Vec.with_capacity(g.n * g.n)
+    let right = g.n - 1
+    loop {
+        if right == 6 { right = 5 }
+        for k in 0..g.n {
+            for j in 0..2 {
+                let x = right - j
+                let up = (right + 1) & 2 == 0
+                let y = if up { g.n - 1 - k } else { k }
+                if !g.fixed[y * g.n + x] { out.push((x, y)) }
+            }
+        }
+        if right < 3 { break }
+        right -= 2
+    }
+    out
+}
+
+/// How a grid looks to a reader: less is better.
+fn penalty(g: Grid) -> u64 {
+    let n = g.n
+    let sum: u64 = 0
+    for way in 0..2 {
+        for a in 0..n {
+            let run: u64 = 0
+            let was = false
+            // The last eleven modules, for a corner square's look-alike.
+            let bits: u64 = 0
+            for b in 0..n {
+                let on = if way == 0 { g.dark[a * n + b] } else { g.dark[b * n + a] }
+                if b > 0 && on == was { run += 1 } else { run = 1 }
+                if run == 5 { sum += 3 } else if run > 5 { sum += 1 }
+                was = on
+                bits = (bits << 1 | (if on { 1 } else { 0 })) & 0x7FF
+                if b >= 10 && (bits == 0x5D0 || bits == 0x05D) { sum += 40 }
+            }
+        }
+    }
+    let dark: u64 = 0
+    for y in 0..n {
+        for x in 0..n {
+            let on = g.dark[y * n + x]
+            if on { dark += 1 }
+            if x + 1 < n && y + 1 < n && g.dark[y * n + x + 1] == on && g.dark[(y + 1) * n + x] == on && g.dark[(y + 1) * n + x + 1] == on { sum += 3 }
+        }
+    }
+    sum + far(dark * 20, n * n * 10) / (n * n) * 10
+}
+
+/// The code of `text`, or none: longer than a code can hold.
+pub fn encode(text: [u8]) -> Option<Code> { encode_with(text, .None) }
+
+/// `only`: with this mask, whatever another would look like.
+pub fn encode_with(text: [u8], only: Option<u64>) -> Option<Code> {
+    let v: u64 = 1
+    let room: u64 = 0
+    loop {
+        if v > 40 { return .None }
+        room = raw_modules(v) / 8 - CHECKS[v - 1].to_u64() * BLOCKS[v - 1].to_u64()
+        if (if v < 10 { 2u64 } else { 3u64 }) + text.len() <= room { break }
+        v += 1
+    }
+    // Four bits of mode, the length, the bytes, and filler.
+    let data = std.bytes.Bytes.with_capacity(room + 4)
+    let hold: u64 = 4
+    let had: u32 = 4
+    let count: u32 = if v < 10 { 8 } else { 16 }
+    hold = hold << count | text.len()
+    had += count
+    while had >= 8 { had -= 8; data.push_byte((hold >> had & 255).to_u8()) }
+    for b in text {
+        hold = (hold & 15) << 8 | b.to_u64()
+        data.push_byte((hold >> 4 & 255).to_u8())
+    }
+    if data.len() < room { data.push_byte(((hold & 15) << 4).to_u8()) }
+    let pad: u8 = 0xEC
+    while data.len() < room { data.push_byte(pad); pad = pad ^ 0xEC ^ 0x11 }
+
+    let all = interleaved(data, v)
+    let g = blank(v)
+    let places = path(g)
+    let best: Option<Grid> = .None
+    let least = std.u64.MAX
+    for mask in 0..8 {
+        if only is .Some(m) && m != mask { continue }
+        let t = Grid { n: g.n, dark: g.dark.clone(), fixed: g.fixed.clone() }
+        for i in 0..places.len() {
+            let (x, y) = places[i]
+            let on = i / 8 < all.len() && (all[i / 8] >> (7 - i % 8).to_u8()) & 1 == 1
+            t.dark[y * t.n + x] = on != masked(mask, x, y)
+        }
+        format(mut t, mask)
+        let p = penalty(t)
+        if p < least { least = p; best = .Some(t) }
+    }
+    data.zeroize()
+    match best { .Some(b) => .Some(Code { n: b.n, dark: b.dark.clone() }), .None => .None }
+}
+
+/// How the bytes are cut: how many short blocks, and a short one's data.
+fn cut(v: u64) -> (u64, u64, u64, u64) {
+    let blocks = BLOCKS[v - 1].to_u64()
+    let ecc = CHECKS[v - 1].to_u64()
+    let raw = raw_modules(v) / 8
+    (blocks, blocks - raw % blocks, raw / blocks - ecc, ecc)
+}
+
+fn interleaved(data: [u8], v: u64) -> Vec<u8> {
+    let (blocks, short, len, ecc) = cut(v)
+    let parts: Vec<Vec<u8>> = []
+    let sums: Vec<Vec<u8>> = []
+    let at: u64 = 0
+    for b in 0..blocks {
+        let n = len + (if b < short { 0 } else { 1 })
+        parts.push(data[at..at + n].to_vec())
+        sums.push(checks(data[at..at + n], ecc))
+        at += n
+    }
+    let out: Vec<u8> = []
+    for i in 0..len + 1 { for b in 0..blocks { if i < parts[b].len() { out.push(parts[b][i]) } } }
+    for i in 0..ecc { for b in 0..blocks { out.push(sums[b][i]) } }
+    out
+}
+
+/// Its mask, by its format bits.
+pub fn mask_of(q: Code) -> Option<u64> {
+    let bits: u64 = 0
+    for i in 0..15 {
+        let on = if i < 6 { q.at(8, i) } else if i < 8 { q.at(8, i + 1) } else if i == 8 { q.at(7, 8) } else { q.at(14 - i, 8) }
+        if on { bits |= 1u64 << i.to_u32() }
+    }
+    for m in 0..8 { if format_bits(m) == bits { return .Some(m) } }
+    .None
+}
+
+/// The text of a clean code. None: no code, or one that is damaged (nothing is mended).
+pub fn decode(q: Code) -> Option<Vec<u8>> {
+    if q.n < 21 || q.n > 177 || q.n % 4 != 1 || q.dark.len() != q.n * q.n { return .None }
+    let v = (q.n - 17) / 4
+    let m = mask_of(q)?
+    let places = path(blank(v))
+    let all: Vec<u8> = Vec.filled(raw_modules(v) / 8, 0)
+    for i in 0..places.len() {
+        let (x, y) = places[i]
+        if i / 8 < all.len() && q.at(x, y) != masked(m, x, y) { all[i / 8] = all[i / 8] | (1u8 << (7 - i % 8).to_u8()) }
+    }
+    let (blocks, short, len, ecc) = cut(v)
+    let data: Vec<Vec<u8>> = []
+    for b in 0..blocks { data.push(Vec.with_capacity(len + 1)); let _ = b }
+    let at: u64 = 0
+    for i in 0..len + 1 { for b in 0..blocks { if i < len || b >= short { data[b].push(all[at]); at += 1 } } }
+    let flat: Vec<u8> = []
+    for b in 0..blocks {
+        let want = checks(data[b], ecc)
+        for i in 0..ecc { if all[at + i * blocks + b] != want[i] { return .None } }
+        for c in data[b] { flat.push(c) }
+    }
+    if flat[0] >> 4 != 4 { return .None }
+    let wide: u64 = if v < 10 { 1 } else { 2 }
+    let n: u64 = 0
+    for i in 0..wide { n = n << 8 | nibbles(flat, i).to_u64() }
+    if n + wide + 1 > flat.len() { return .None }
+    let out: Vec<u8> = Vec.with_capacity(n)
+    for i in 0..n { out.push(nibbles(flat, wide + i)) }
+    .Some(out)
+}
+
+/// The byte that starts four bits into byte `i`.
+fn nibbles(b: [u8], i: u64) -> u8 { (b[i] & 15) << 4 | b[i + 1] >> 4 }
+
+/// The code as pixels, `scale` a module and a border of four, dark on white.
+pub fn Code.pixels(q: Code, scale: u64) -> app.keys.Pixels {
+    let side = (q.n + 8) * scale
+    let rgba: Vec<u8> = Vec.filled(4 * side * side, 255)
+    for y in 0..q.n * scale {
+        for x in 0..q.n * scale {
+            if !q.at(x / scale, y / scale) { continue }
+            let at = 4 * ((y + 4 * scale) * side + x + 4 * scale)
+            for k in 0..3 { rgba[at + k] = 0 }
+        }
+    }
+    app.keys.Pixels { rgba, width: side, height: side }
+}
+
+fn app.keys.Pixels.ink(p: app.keys.Pixels, x: u64, y: u64) -> bool {
+    let at = 4 * (y * p.width + x)
+    p.rgba[at] < 128 && p.rgba[at + 3] > 127
+}
+
+/// The code that a clean image is, or none.
+pub fn found(p: app.keys.Pixels) -> Option<Code> {
+    let (w, h) = (p.width, p.height)
+    if w == 0 || h == 0 || p.rgba.len() != 4 * w * h { return .None }
+    let (l, t, r, b) = (w, h, 0u64, 0u64)
+    for y in 0..h {
+        for x in 0..w {
+            if p.ink(x, y) { l = std.num.min(l, x); t = std.num.min(t, y); r = std.num.max(r, x + 1); b = std.num.max(b, y + 1) }
+        }
+    }
+    if r <= l || r - l != b - t { return .None }
+    // The corner square's upper edge is seven modules long.
+    let run: u64 = 0
+    while l + run < r && p.ink(l + run, t) { run += 1 }
+    if run % 7 != 0 || run == 0 { return .None }
+    let u = run / 7
+    if (r - l) % u != 0 { return .None }
+    let n = (r - l) / u
+    let q = Code { n, dark: Vec.with_capacity(n * n) }
+    for y in 0..n { for x in 0..n { q.dark.push(p.ink(l + x * u + u / 2, t + y * u + u / 2)) } }
+    .Some(q)
+}

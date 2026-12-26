@@ -1,0 +1,287 @@
+// Works the app by a script of lines, with no window: the Mac agent's own script
+// files (reports/handoff/mac/first-build-probe-2 and -3), read as its Probe.swift
+// reads them. What is pressed and typed into is found in the accessibility tree,
+// as a screen reader would, and goes in as `ui`'s own input. What `nav` and
+// `drop` do there by a hook goes in as a message here.
+//
+// Test data only. Field contents and the names of keys' files are never said.
+namespace app.walk
+
+struct Node { id: u64, role: u8, flags: u8, text: str }
+
+/// What a role is called on the Mac, so that two runs can be read side by side.
+fn role_name(r: u8) -> str {
+    match r { 1 => "AXGrid", 2 => "AXScrollArea", 3 => "AXList", 4 => "AXRow", 5 => "AXHeading", 6 => "AXStaticText", 7 => "AXButton", 8 => "AXTextField", 9 => "AXCheckBox", 10 => "AXSheet", _ => "AXGroup" }
+}
+
+pub struct Walk {
+    s: app.App
+    scene: ui.Scene<app.Msg>
+    shell: ui.FakeShell = ui.FakeShell {}
+    /// Where a script's files are: only a path's last part counts.
+    dir: str
+    failed: bool = false
+    done: bool = false
+    /// Says how long each line took, from this many milliseconds on.
+    times: bool = false
+    least: i64 = 50
+}
+
+pub fn Walk.new(move s: app.App, dir: str) -> Walk {
+    Walk { s: move s, scene: ui.Scene.open<app.Msg>(4096, 1000.0, 700.0), dir: dir.clone() }
+}
+
+fn on(mut s: app.App, move m: app.Msg, move c: ui.Cmds<app.Msg>) -> ui.Cmds<app.Msg> {
+    app.on(mut s, move m, mut c)
+    c
+}
+
+pub fn Walk.tree(w: Walk) -> Vec<Node> {
+    let nodes: Vec<ui.engine.A11yNode> = []
+    let gone: Vec<u64> = []
+    let bytes: Vec<u8> = []
+    let _ = w.scene.a11y.pack_full(mut nodes, mut gone, mut bytes)
+    let out: Vec<Node> = []
+    for n in nodes {
+        let a = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
+        let b = std.text.from_utf8_slice(bytes[n.value_at.to_u64()..(n.value_at + n.value_len).to_u64()]) ?? ""
+        let text = if a.is_empty() || a == b { b } else if b.is_empty() { a } else { "$a / $b" }
+        out.push(Node { id: n.id, role: n.role, flags: n.flags, text })
+    }
+    out
+}
+
+/// Draws, so that the tree is of the state as it is.
+pub fn Walk.draw(mut w: Walk) {
+    w.scene.invalidate()
+    let _ = w.scene.step_with(w.s, mut w.shell, ui.OutlineText {}, app.draw)
+}
+
+/// Draws, and does what the last turn asked for, until nothing is left to do.
+pub fn Walk.settle(mut w: Walk) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    for _ in 0..16 {
+        w.draw()
+        if w.s.todo.is_empty() { return }
+        app.work(mut w.s)
+    }
+}
+
+pub fn Walk.send(mut w: Walk, move m: app.Msg) { ui.dispatch_with(mut w.scene, mut w.s, move m, app.draw, on) }
+
+fn low(s: str) -> str { list_model.text.key(s) }
+
+/// The element whose text has it: the button of that name, else a button, else anything of it.
+fn Walk.find(w: Walk, text: str) -> Option<Node> {
+    let all = w.tree()
+    let want = low(text)
+    let (exact, button, any): (Option<u64>, Option<u64>, Option<u64>) = (.None, .None, .None)
+    for i in 0..all.len() {
+        if !low(all[i].text).contains(want) { continue }
+        let b = all[i].role == 7 || all[i].role == 9
+        if b && all[i].text == text { exact = .Some(i) }
+        if b && button.is_none() { button = .Some(i) }
+        any = .Some(i)
+    }
+    let i = exact ?? button ?? any ?? { return .None }
+    .Some(Node { id: all[i].id, role: all[i].role, flags: all[i].flags, text: all[i].text.clone() })
+}
+
+/// The fields, in the order they are read. The stand-in for a secret one is a group with a name.
+fn Walk.fields(w: Walk) -> Vec<Node> {
+    let ours: Vec<u64> = []
+    for at in 0..app.TYPED { ours.push(w.s.field_id(at).bits) }
+    let out: Vec<Node> = []
+    for n in w.tree() { if n.role == 8 || ours.contains(n.id) { out.push(Node { id: n.id, role: n.role, flags: n.flags, text: n.text.clone() }) } }
+    out
+}
+
+pub fn Walk.press(mut w: Walk, text: str) -> str {
+    w.draw()
+    let .Some(n) = w.find(text) else { return "not there" }
+    if n.flags & ui.DISABLED != 0 { return "disabled" }
+    w.scene.input_with(mut w.s, .Activate { id: ui.Id { bits: n.id } }, app.draw, on)
+    ""
+}
+
+pub fn Walk.type_into(mut w: Walk, name: str, text: str) -> str {
+    w.draw()
+    let all = w.fields()
+    let at: Option<u64> = .None
+    if name.starts_with("#") {
+        let n = std.num.parse_u64(name[1..]) ?? 99
+        if n < all.len() { at = .Some(n) }
+    } else {
+        for i in 0..all.len() { if all[i].text == name || (at.is_none() && all[i].text.starts_with("$name / ")) { at = .Some(i); break } }
+    }
+    let .Some(i) = at else {
+        let there: Vec<str> = []
+        for f in all { there.push(f.text.clone()) }
+        return "no field; there are: ${std.text.join(there, ", ")}"
+    }
+    let id = ui.Id { bits: all[i].id }
+    w.scene.input_with(mut w.s, .Focus { id }, app.draw, on)
+    if w.scene.focused() != id { return "no focus" }
+    // Everything that is there is replaced, a character at a time, as keys do it.
+    w.scene.input_with(mut w.s, .Key { key: .Char { ch: 97 }, mods: ui.Mods { cmd: true } }, app.draw, on)
+    let k: u64 = 0
+    while k < text.len() {
+        let d = std.text.decode_char(text, k)
+        if text[k..k + d.len] == " " { w.scene.input_with(mut w.s, .Key { key: .Space }, app.draw, on) }
+        else { w.scene.input_with(mut w.s, .Commit { text: text[k..k + d.len].clone() }, app.draw, on) }
+        k += d.len
+    }
+    ""
+}
+
+fn last(path: str) -> str {
+    let all = path.split("/")
+    all[all.len() - 1].clone()
+}
+
+/// The rows as the list has them, all of them and not only those in view.
+pub fn Walk.rows(w: Walk) -> str {
+    let out: Vec<str> = []
+    for r in w.s.shown.rows {
+        let e = w.s.open.contents.entries[r.to_u64()]
+        out.push(if e.item is .Some(it) { "item:${app.listing.item_title(it, w.s.words).0}" } else { "${e.host}|${e.username}" })
+    }
+    "${std.text.join(out, ", ")}  | query \"${w.s.fields[app.SEARCH].value}\""
+}
+
+fn Walk.nav(mut w: Walk, to: str) -> str {
+    if to == "add" { w.send(.Add) }
+    else if to == "back" { w.send(.Up) }
+    else if to == "settings" { w.send(.Settings) }
+    else if to.starts_with("item:") { w.send(.AddItem { kind: to[5..].clone() }) }
+    else if to.starts_with("query:") {
+        w.s.path = []
+        w.s.fields[app.SEARCH].set(to[6..])
+        w.s.anew()
+    }
+    else if to == "sort:recent" { w.send(.Sort { by: list_model.CHANGED }) }
+    else { return "no such page here" }
+    ""
+}
+
+/// One line of a script: whether it went well, and what is said of it.
+fn part(a: [str], i: u64) -> str { if i < a.len() { a[i].clone() } else { "" } }
+
+pub fn Walk.line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.sys.Clock } {
+    let a = raw.split("\t")
+    w.settle()
+    match a[0] {
+        // Another device may be at work: what a script waits for has happened, or comes by the link.
+        "wait" => { w.until(part(a, 2), |s| { for k in part(a, 1).split(",") { if k == s.screen.kind() { return true } }; false }); for k in part(a, 1).split(",") { if k == w.s.screen.kind() { return (true, "") } }; (false, if w.s.screen is .Failed { why } { "failed screen: $why" } else { "" }) }
+        "waitentries" => { w.until(part(a, 2), |s| "${s.open.contents.entries.len()}" == part(a, 1)); let n = w.s.open.contents.entries.len(); ("$n" == part(a, 1), "$n entries") }
+        "waitentry" => {
+            w.until(part(a, 3), |s| has_login(s, part(a, 1), part(a, 2)))
+            (has_login(w.s, part(a, 1), part(a, 2)), "")
+        }
+        "waitfile" => {
+            let path = "${w.dir}/${last(part(a, 1))}"
+            let at: u64 = 0
+            while at < 1000 { if (try { std.sys.Fs.read(path)?; true } catch { _ => false }) { std.sys.Clock.sleep(std.time.Duration { ns: 50000000 }); return (true, "") }; std.sys.Clock.sleep(std.time.Duration { ns: 30000000 }); at += 1 }
+            (false, "")
+        }
+        "waitpicture" => (w.s.picture.is_some(), w.s.picture_error.clone())
+        "sleep" => { if w.s.waits() { w.until(part(a, 1), |_s| false) }; (true, "") }
+        "axout" | "ax" | "waitquick" | "shot" => (true, "")
+        "press" | "click" => { let why = w.press(part(a, 1)); w.settle(); (why.is_empty(), why) }
+        "type" => {
+            let why = w.type_into(part(a, 1), part(a, 2))
+            w.settle()
+            (why.is_empty(), why)
+        }
+        "savekey" => {
+            let png = if w.s.screen == .EmergencyKey { app.device.code_png(w.s.code) } else if !w.s.flow.qr.is_empty() { app.device.code_png(w.s.flow.qr) } else if w.s.picture is .Some(p) { app.device.png_of(p) } else { Option<Vec<u8>>.None }
+            let .Some(b) = png else { return (false, "nothing to save") }
+            let n = b.len()
+            let ok = try { std.sys.Fs.write("${w.dir}/${last(part(a, 1))}", b)?; true } catch { _ => false }
+            (ok, if ok { "saved" } else { "$n bytes not written" })
+        }
+        "drop" => {
+            let b = try { std.sys.Fs.read("${w.dir}/${last(part(a, 1))}")? } catch { _ => return (false, "no file") }
+            w.send(.Image { bytes: b })
+            w.settle()
+            (true, "")
+        }
+        // addmany COUNT PREFIX: one save of that many made logins.
+        "addmany" => {
+            let all: Vec<vault.entry.Entry> = []
+            for i in 0..std.num.parse_u64(part(a, 1)) ?? 1 {
+                let b = try { app.call.answer(1024, |mut out| mac.imports.vb_mac_new_login("${part(a, 2)}$i.example", "user$i", "Test-$i!many", "", 1, [0], "", w.s.now, mut out))? } catch { e => return (false, e.why) }
+                let r = mac.wire.In.new(b)
+                if r.entry() is .Some(e) { all.push(e) }
+            }
+            let done = try { w.s.open.save_all(all, w.s.now)?; "" } catch { e => "refused: ${e.why}" }
+            w.s.fill()
+            w.settle()
+            (done.is_empty(), if done.is_empty() { "${all.len()} logins" } else { done })
+        }
+        // A list redrawn, as a wheel's step does it.
+        "wheel" => { w.send(.Wheel { dy: 400.0 }); w.settle(); (true, "${w.scene.node_count()} nodes") }
+        "nav" => { let why = w.nav(part(a, 1)); w.settle(); (why.is_empty(), why) }
+        "openentry" => {
+            let id = ""
+            for e in w.s.open.contents.entries { if e.host == part(a, 1) { id = e.id.clone() } }
+            if id.is_empty() { return (false, "no such entry") }
+            w.s.path = []
+            w.send(.Open { id })
+            w.settle()
+            (true, "")
+        }
+        "rows" => (true, w.rows())
+        "compare" => {
+            for e in w.s.open.contents.entries {
+                if e.host != part(a, 1) || e.username != part(a, 2) { continue }
+                let ok = e.password == part(a, 3) && e.notes == part(a, 4)
+                return (ok, if ok { "site, username, password, notes as typed" } else { "differs" })
+            }
+            (false, "no such entry among ${w.s.open.contents.entries.len()}")
+        }
+        "state" => (true, "screen ${w.s.screen.kind()}, hasMain ${w.s.has_main}, entries ${w.s.open.contents.entries.len()}, error ${if w.s.error.is_empty() { "-" } else { w.s.error.clone() }}, checkError ${if w.s.check_error.is_empty() { "-" } else { w.s.check_error.clone() }}")
+        "expect" => (w.find(part(a, 1)).is_some(), "")
+        "expectnot" => (w.find(part(a, 1)).is_none(), "")
+        "tree" => {
+            let out = ""
+            for n in w.tree() { if !n.text.is_empty() { out.push("\n    ${role_name(n.role)} ${n.text}${if n.flags & ui.DISABLED != 0 { " (disabled)" } else { "" }}") } }
+            (true, out)
+        }
+        "end" => { w.done = true; (true, "") }
+        _ => (false, "unknown")
+    }
+}
+
+fn has_login(s: app.App, host: str, password: str) -> bool {
+    for e in s.open.contents.entries { if e.host == host && e.password == password { return true } }
+    false
+}
+
+/// Looks at the link until `done`, for so many seconds; not at all when nothing can come.
+fn Walk.until(mut w: Walk, seconds: str, done: |app.App| -> bool) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Clock } {
+    let most = (std.num.parse_f64(seconds) ?? 1.0) * 1000000000.0
+    let from = std.sys.Clock.wall()
+    while !done(w.s) && w.s.waits() && (std.sys.Clock.wall().ns - from.ns).to_f64() < most {
+        std.sys.Clock.sleep(std.time.Duration { ns: 5000000 })
+        app.work(mut w.s)
+        w.settle()
+    }
+}
+
+/// The whole script; each line said as the Mac's probe says it, but for its times.
+pub fn Walk.run(mut w: Walk, script: str) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.sys.Clock } {
+    let out = ""
+    for raw in script.lines() {
+        if raw.is_empty() || raw.starts_with("#") || w.done { continue }
+        let a = raw.split("\t")
+        let from = std.sys.Clock.wall()
+        let (ok, said) = w.line(raw)
+        let ms = (std.sys.Clock.wall().ns - from.ns) / 1000000
+        // Only what a person would notice.
+        let slow = if w.times && ms >= w.least { "  $ms ms" } else { "" }
+        let what = if a.len() > 1 { last(a[1]) } else { "" }
+        out.push("${if ok { "ok  " } else { "FAIL" }} ${a[0]} $what  $said  [${w.s.screen.kind()}]$slow\n")
+        if !ok { w.failed = true }
+    }
+    out
+}

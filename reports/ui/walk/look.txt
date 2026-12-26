@@ -1,0 +1,149 @@
+ok   wait locked    [locked]
+ok   axout AXEnhancedUserInterface    [locked]
+ok   press Unlock    [keyopen]
+ok   wait keyopen    [keyopen]
+ok   sleep 0.3    [keyopen]
+ok   drop picture.png    [emergencyopen]
+ok   wait emergencyopen    [emergencyopen]
+ok   sleep 0.4    [emergencyopen]
+ok   type Vault name    [emergencyopen]
+ok   press Open    [unlocked]
+ok   wait unlocked    [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   nav sort:recent    [unlocked]
+ok   tree   
+    AXButton Lock
+    AXHeading Vulti
+    AXButton Sort
+    AXButton Show
+    AXButton Settings
+    AXButton Add
+    AXTextField Search
+    AXButton Password health
+    AXHeading Recent
+    AXButton renamed.example, carl2, Recent
+    AXButton Test Bank Visa •• 1111, Card, Recent
+    AXButton TestNet, Wi-Fi, Recent
+    AXStaticText Opened with your key
+    AXButton Add device  [unlocked]
+ok   nav query:bridge    [unlocked]
+ok   sleep 0.3    [unlocked]
+ok   rows     | query "bridge"  [unlocked]
+ok   nav query:zzz    [unlocked]
+ok   sleep 0.3    [unlocked]
+ok   tree   
+    AXButton Lock
+    AXHeading Vulti
+    AXButton Sort
+    AXButton Show
+    AXButton Settings
+    AXButton Add
+    AXTextField Search / zzz
+    AXButton Password health
+    AXStaticText None found
+    AXStaticText Opened with your key
+    AXButton Add device  [unlocked]
+ok   nav query:    [unlocked]
+ok   nav item:card    [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   tree   
+    AXGroup Bank or issuer
+    AXStaticText Bank or issuer
+    AXStaticText Network
+    AXButton None
+    AXGroup Cardholder
+    AXStaticText Cardholder
+    AXGroup Number
+    AXStaticText Number
+    AXButton Reveal
+    AXGroup Expiry
+    AXStaticText Expiry
+    AXGroup CVV
+    AXStaticText CVV
+    AXButton Reveal
+    AXGroup PIN
+    AXStaticText PIN
+    AXButton Reveal
+    AXGroup Notes
+    AXStaticText Notes
+    AXButton Cancel
+    AXStaticText Save (disabled)  [unlocked]
+ok   press Cancel    [unlocked]
+ok   sleep 0.4    [unlocked]
+ok   nav item:identity    [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   tree   
+    AXGroup Kind
+    AXStaticText Kind
+    AXGroup Name
+    AXStaticText Name
+    AXGroup Date of birth
+    AXStaticText Date of birth
+    AXGroup Number
+    AXStaticText Number
+    AXGroup Issuer or country
+    AXStaticText Issuer or country
+    AXGroup Issued
+    AXStaticText Issued
+    AXGroup Expires
+    AXStaticText Expires
+    AXGroup Notes
+    AXStaticText Notes
+    AXButton Cancel
+    AXStaticText Save (disabled)  [unlocked]
+ok   press Cancel    [unlocked]
+ok   sleep 0.4    [unlocked]
+ok   nav item:wifi    [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   tree   
+    AXGroup Network name
+    AXStaticText Network name
+    AXGroup Password
+    AXStaticText Password
+    AXButton Reveal
+    AXGroup Notes
+    AXStaticText Notes
+    AXButton Cancel
+    AXStaticText Save (disabled)  [unlocked]
+ok   press Cancel    [unlocked]
+ok   sleep 0.4    [unlocked]
+ok   nav item:secret    [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   tree   
+    AXTextField Title
+    AXGroup Public key or address
+    AXStaticText Public key or address
+    AXGroup Private key or mnemonic
+    AXStaticText Private key or mnemonic
+    AXGroup Passphrase
+    AXStaticText Passphrase
+    AXButton Reveal
+    AXGroup Notes
+    AXStaticText Notes
+    AXButton Cancel
+    AXStaticText Save (disabled)  [unlocked]
+ok   press Cancel    [unlocked]
+ok   sleep 0.4    [unlocked]
+ok   press Password health    [unlocked]
+ok   sleep 1.5    [unlocked]
+ok   tree   
+    AXButton Back
+    AXHeading Password health
+    AXStaticText Reused
+    AXStaticText 0
+    AXStaticText Weak
+    AXStaticText 0  [unlocked]
+ok   nav back    [unlocked]
+ok   sleep 0.4    [unlocked]
+ok   nav settings    [unlocked]
+ok   sleep 0.8    [unlocked]
+ok   tree   
+    AXButton Back
+    AXHeading Settings
+    AXHeading Vault
+    AXStaticText Vault name
+    AXStaticText blood test one
+    AXButton Delete vault  [unlocked]
+ok   shot 40-settings    [unlocked]
+ok   end     [unlocked]
+

@@ -1,0 +1,18 @@
+ok   wait locked    [locked]
+ok   axout AXEnhancedUserInterface    [locked]
+ok   sleep 0.4    [locked]
+ok   tree   
+    AXHeading VULTI
+    AXStaticText A private vault for passwords, files and 2FA codes
+    AXButton Scan
+    AXButton Add vault  [locked]
+FAIL press Unlock  not there  [locked]
+ok   sleep 0.6    [locked]
+ok   state   screen locked, hasMain false, entries 0, error -, checkError -  [locked]
+ok   tree   
+    AXHeading VULTI
+    AXStaticText A private vault for passwords, files and 2FA codes
+    AXButton Scan
+    AXButton Add vault  [locked]
+ok   end     [locked]
+

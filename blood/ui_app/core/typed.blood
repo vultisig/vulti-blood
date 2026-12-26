@@ -1,0 +1,72 @@
+// STAND-IN for the `secure` session's field: what is typed into a secret field,
+// in a buffer that is wiped. It is a plain one: text at the end, backspace, all
+// of it replaced after select-all; no caret, no selection, no input method.
+// `ui` hands typed text over in texts of its own (`InputEvent`, `Msg`), which
+// this app cannot wipe; and there is no secure keyboard input. Both are that
+// session's to give. The screens use `Typed` and `app.look.secret` alone.
+namespace app.typed
+
+pub struct Typed {
+    priv b: Vec<u8> = []
+    /// The eye is open.
+    shown: bool = false
+    /// The next text takes the place of what is there.
+    all: bool = false
+}
+
+pub fn Typed.new() -> Typed { Typed {} }
+
+const LEAST: u64 = 256
+
+pub fn Typed.is_empty(t: Typed) -> bool { t.b.is_empty() }
+/// Characters.
+pub fn Typed.count(t: Typed) -> u64 {
+    let n: u64 = 0
+    for c in t.b { if c & 0xC0 != 0x80 { n += 1 } }
+    n
+}
+
+pub fn Typed.wipe(mut t: Typed) {
+    t.b.zeroize()
+    t = Typed {}
+}
+
+/// A copy: the caller wipes it.
+pub fn Typed.text(t: Typed) -> str { std.text.from_utf8_slice(t.b) ?? "" }
+
+pub fn Typed.push(mut t: Typed, text: str) {
+    if t.all { t.clear() }
+    let add: [u8] = text
+    if t.b.len() + add.len() > t.b.cap() || t.b.cap() == 0 {
+        // Moved by hand, so that the old block is wiped.
+        let more: Vec<u8> = Vec.with_capacity(std.num.max(LEAST, 2 * (t.b.len() + add.len())))
+        for c in t.b { more.push(c) }
+        t.b.zeroize()
+        t.b = move more
+    }
+    for c in add { t.b.push(c) }
+}
+
+pub fn Typed.clear(mut t: Typed) {
+    for i in 0..t.b.len() { t.b[i] = 0 }
+    t.b.truncate(0)
+    t.all = false
+}
+
+pub fn Typed.back(mut t: Typed) {
+    if t.all { t.clear(); return }
+    while t.b.len() > 0 {
+        let last = t.b[t.b.len() - 1]
+        t.b[t.b.len() - 1] = 0
+        t.b.truncate(t.b.len() - 1)
+        if last & 0xC0 != 0x80 { break }
+    }
+}
+
+pub fn Typed.set(mut t: Typed, text: str) {
+    t.clear()
+    t.push(text)
+}
+
+/// Whether both are the same.
+pub fn Typed.same(a: Typed, b: Typed) -> bool { std.bytes.eq(a.b, b.b) }

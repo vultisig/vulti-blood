@@ -1,0 +1,121 @@
+ok   wait locked    [locked]
+ok   axout AXEnhancedUserInterface    [locked]
+ok   shot 01-home    [locked]
+ok   press Add vault    [nametrue]
+ok   wait nametrue    [nametrue]
+ok   sleep 0.4    [nametrue]
+ok   shot 02-setup    [nametrue]
+ok   press This computer, a picture key    [nametrue]
+ok   sleep 0.4    [nametrue]
+ok   type Vault name    [nametrue]
+ok   type Vault name again    [nametrue]
+ok   shot 03-name    [nametrue]
+ok   press Create vault    [emergencyformtrue]
+ok   wait emergencyformtrue    [emergencyformtrue]
+ok   sleep 0.4    [emergencyformtrue]
+ok   type Passphrase    [emergencyformtrue]
+ok   type Repeat passphrase    [emergencyformtrue]
+ok   shot 04-code    [emergencyformtrue]
+ok   press Make code    [emergencykey]
+ok   wait emergencykey    [emergencykey]
+ok   sleep 0.4    [emergencykey]
+ok   savekey code.png  saved  [emergencykey]
+ok   shot 05-code    [emergencykey]
+ok   press Next    [emergencypicture]
+ok   wait emergencypicture    [emergencypicture]
+ok   sleep 1.5    [emergencypicture]
+ok   shot 06-gallery    [emergencypicture]
+ok   tree   
+    AXHeading Your picture key
+    AXStaticText Choose a picture to hide it in
+    AXStaticText Or pick one
+    AXButton Mountain lake picture 1
+    AXButton Coast picture 2
+    AXButton Dunes picture 3
+    AXButton Meadow picture 4
+    AXButton Autumn leaves picture 5
+    AXButton Pebbles picture 6
+    AXButton Lagoon picture 7
+    AXButton Blossom picture 8
+    AXButton Farmland picture 9
+    AXButton Canyon picture 10
+    AXButton Lavender picture 11
+    AXButton Forest picture 12
+    AXButton Mountain lake picture 13
+    AXButton Coast picture 14
+    AXButton Dunes picture 15
+    AXButton Meadow picture 16
+    AXButton Autumn leaves picture 17
+    AXButton Pebbles picture 18
+    AXButton Lagoon picture 19
+    AXButton Blossom picture 20
+    AXButton Farmland picture 21
+    AXButton Canyon picture 22
+    AXButton Tulips picture 23
+    AXButton Forest picture 24
+    AXButton Mountain lake picture 25
+    AXButton Coast picture 26
+    AXButton Dunes picture 27
+    AXButton Meadow picture 28
+    AXButton Autumn leaves picture 29
+    AXButton Pebbles picture 30
+    AXButton Lagoon picture 31
+    AXButton Blossom picture 32
+    AXButton Farmland picture 33
+    AXButton Canyon picture 34
+    AXButton Vineyard picture 35
+    AXButton Forest picture 36
+    AXButton Mountain lake picture 37
+    AXButton Coast picture 38
+    AXButton Dunes picture 39
+    AXButton Meadow picture 40
+    AXButton Autumn leaves picture 41
+    AXButton Pebbles picture 42
+    AXButton Lagoon picture 43
+    AXButton Blossom picture 44
+    AXButton Farmland picture 45
+    AXButton Canyon picture 46
+    AXButton Tea picture 47
+    AXButton Forest picture 48  [emergencypicture]
+ok   press picture 3    [emergencypicture]
+ok   waitpicture 30    [emergencypicture]
+ok   sleep 0.4    [emergencypicture]
+ok   savekey picture.png  saved  [emergencypicture]
+ok   shot 07-picture    [emergencypicture]
+ok   press Check both    [checkkey]
+ok   wait checkkey    [checkkey]
+ok   sleep 0.4    [checkkey]
+ok   tree   
+    AXHeading Check your QR code
+    AXStaticText Scan the QR you saved, or choose its image
+    AXStaticText Choose image (disabled)  [checkkey]
+ok   drop code.png    [checkkey]
+ok   sleep 0.6    [checkkey]
+ok   type Passphrase    [checkkey]
+ok   press Check    [checkkey]
+ok   sleep 1    [checkkey]
+ok   state   screen checkkey, hasMain false, entries 0, error -, checkError -  [checkkey]
+ok   shot 08-checkpicture    [checkkey]
+ok   drop picture.png    [keepbackup]
+ok   wait keepbackup    [keepbackup]
+ok   shot 09-backup    [keepbackup]
+ok   press Not now    [seconddevice]
+ok   wait seconddevice    [seconddevice]
+ok   press Not now    [unlocked]
+ok   wait unlocked    [unlocked]
+ok   sleep 0.8    [unlocked]
+ok   state   screen unlocked, hasMain true, entries 0, error -, checkError -  [unlocked]
+ok   tree   
+    AXButton Lock
+    AXHeading Vulti
+    AXButton Sort
+    AXButton Settings
+    AXButton Add
+    AXTextField Search
+    AXButton Password health
+    AXStaticText Nothing here yet
+    AXStaticText Opened with your key
+    AXButton Add device  [unlocked]
+ok   shot 10-empty-list    [unlocked]
+ok   end     [unlocked]
+

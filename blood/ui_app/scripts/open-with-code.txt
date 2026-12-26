@@ -1,0 +1,24 @@
+wait	locked	8
+press	Unlock
+wait	keyopen	3
+press	Lost your key
+wait	scanning	3
+drop	code.png
+wait	emergencyopen	3
+type	Passphrase	not the phrase
+type	Vault name	blood test one
+press	Open
+wait	failed	5
+expect	Wrong passphrase
+press	Done
+press	Scan
+drop	code.png
+type	Passphrase	test phrase nine lamps
+type	Vault name	Blood  Test ONE
+press	Open
+wait	unlocked	10
+state
+tree
+press	Lock
+wait	locked	3
+end

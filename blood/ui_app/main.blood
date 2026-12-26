@@ -1,0 +1,135 @@
+// The app. Until the `shell`, `secure` and `system` sessions' work is in, it has
+// stand-ins for the Mac's services and is for TEST VAULTS ALONE: its keys lie in
+// a file of the folder it is given, and it opens no other.
+//
+//   vulti-ui walk FOLDER SCRIPT...   works the app by the scripts, with no window
+//   vulti-ui window FOLDER           opens it in a window
+//   vulti-ui plain FILE              writes a picture that holds no key
+//   vulti-ui qr FILE                 reads codes another program made (qr-check.sh)
+namespace app
+
+fn say(text: str) needs { std.sys.Stdio } { try { std.sys.Stdio.write_out("$text\n")? } catch { _ => () } }
+
+/// The folder's own software keys: made when there are none.
+fn soft(folder: str) -> app.device.Soft needs { std.sys.Fs, key_shares.Vc } fails { app.call.Fault } {
+    let at = "$folder/test-key"
+    let d: [u8; 96] = [0; 96]
+    defer std.mem.volatile_zero(mut d)
+    let had = try { std.sys.Fs.read(at)? } catch { _ => [] }
+    if had.len() == 96 { for i in 0..96 { d[i] = had[i] } }
+    else {
+        try { key_shares.fill_bytes(mut d)? } catch { _ => { fail app.call.Fault { tag: app.call.BROKEN, why: "no random bytes" } } }
+        // Below the group's order, whatever was drawn.
+        d[0] = d[0] & 0x7F
+        d[32] = d[32] & 0x7F
+        try { std.sys.Fs.make_dir_all(folder)?; std.sys.Fs.write(at, d.to_vec())? } catch { _ => { fail app.call.Fault { tag: app.call.BROKEN, why: "the folder is not there" } } }
+    }
+    let q: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut q)
+    for i in 0..32 { q[i] = d[i] }
+    app.device.Soft.of(q, d[32..64], d[64..96])?
+}
+
+fn words() -> app.words.Words needs { std.sys.Fs, std.sys.Env } {
+    let folder = std.sys.Env.var("VULTI_WORDS") ?? "words"
+    let language = std.sys.Env.var("VULTI_LANGUAGE") ?? "en"
+    let json = try { std.sys.Fs.read("$folder/$language.json")? } catch { _ => return app.words.Words.english() }
+    app.words.Words.read(language, json) ?? app.words.Words.english()
+}
+
+fn walk(folder: str, scripts: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Clock } {
+    let bad = false
+    for path in scripts {
+        // Each script is a launch of its own.
+        let text = try { std.sys.Fs.read_text(path)? } catch { _ => { say("no script $path"); return 5 } }
+        let s = App.new(words())
+        s.load()
+        let w = app.walk.Walk.new(move s, std.sys.Env.var("VULTI_XFER") ?? folder)
+        w.times = std.sys.Env.var("VULTI_TIMES").is_some()
+        say("== $path")
+        say(w.run(text))
+        w.s.close()
+        if w.failed { bad = true }
+    }
+    if bad { 6 } else { 0 }
+}
+
+/// Lines of a side and its modules, 0 and 1: each is read, and made again with its mask.
+fn codes(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    let text = try { std.sys.Fs.read_text(path)? } catch { _ => return 5 }
+    let (good, bad) = (0u64, 0u64)
+    for line in text.lines() {
+        let p = line.split(" ")
+        if p.len() != 2 { continue }
+        let q = app.qr.Code { n: std.num.parse_u64(p[0]) ?? 0, dark: [] }
+        for i in 0..p[1].len() { q.dark.push(p[1].byte(i) == '1') }
+        let same = if app.qr.decode(q) is .Some(t) {
+            if app.qr.encode_with(t, app.qr.mask_of(q)) is .Some(r) { r.dark == q.dark } else { false }
+        } else { false }
+        if same { good += 1 } else { bad += 1 }
+    }
+    say("$good codes read and made the same, $bad not")
+    if bad == 0 && good > 0 { 0 } else { 1 }
+}
+
+@derive(Copy, Eq) pub enum Win { Main }
+
+/// Whether a one-time code is on screen, which ticks.
+fn App.ticks(s: App) -> bool {
+    if s.sheet is .Login { .. } && s.totp.is_some() { return true }
+    if s.page_entry() is .Some(i) { s.open.contents.entries[i].totp.is_some() } else { false }
+}
+
+/// STAND-IN for the bundle's window, menus and drop target: one window, the
+/// images from `Panels`. Dark or light by VULTI_DARK until `system` tells it.
+fn window() -> u8 needs { ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let r = ui.app.Runner.open<Win, Msg>()
+    defer r.close()
+    let s = App.new(words())
+    s.dark = std.sys.Env.var("VULTI_DARK").is_some()
+    s.load()
+    while r.next(mut s, { s, mut sh =>
+        sh.window_with(Win.Main, "Vulti Blood (test vaults)", ui.app.WindowSpec {
+            kind: .Standard { initial_size: ui.app.Size.new(1000.0, 700.0), min: .Some(ui.app.Size.new(560.0, 480.0)) }
+            theme: app.look.theme(s.dark), capacity: 4096, screen_share_private: true
+        })
+        sh.on_change { info => .Size { info } }
+        // Codes tick, and a dropped image is looked for, once a second.
+        sh.every("second", std.time.Duration { ns: 1000000000 }, .Tick)
+        // STAND-IN: the link is looked at, not waited on.
+        if s.waits() { sh.every("link", std.time.Duration { ns: 100000000 }, .Tick) }
+    }, { _id, s, mut v => draw(s, mut v) }, on) {
+        // A host that opens no window would be asked again for ever.
+        if r.has_open_error(.Main) { s.close(); say("no window could be opened"); return 3 }
+        if app.device.Panels.dropped() is .Some(b) { let _ = r.send(mut s, .Main, .Image { bytes: b }, on) }
+        if !s.todo.is_empty() { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
+        else if s.waits() { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
+        else if s.ticks() && app.device.Now.seconds() != s.now { let _ = r.send(mut s, .Main, .Now { at: app.device.Now.seconds() }, on) }
+    }
+    s.close()
+    app.device.Board.clear()
+    0
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let a = std.os.args()
+        if a.len() == 2 && a[0] == "plain" {
+            let p = try { app.keys.gallery(1, 512)? } catch { _ => return 5 }
+            let .Some(b) = app.device.png_of(p) else { return 5 }
+            return try { std.sys.Fs.write(a[1], b)?; 0 } catch { _ => 5 }
+        }
+        if a.len() == 2 && a[0] == "qr" { return codes(a[1]) }
+        if a.len() < 2 { say("vulti-ui walk FOLDER SCRIPT... | window FOLDER | plain FILE"); return 2 }
+        let k = try { soft(a[1])? } catch { e => { say(e.why); return 5 } }
+        defer k.key.wipe()
+        let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+        defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+        let folder = a[1].clone()
+        let scripts = a[2..].to_vec()
+        let walks = a[0] == "walk"
+        provide { app.device.Folder(folder.clone()), app.device.Software(k), app.device.Scrap(paper), app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, app.link.Shelf(std.sys.Env.var("VULTI_LINK") ?? "$folder/link", std.sys.Env.var("VULTI_NAME") ?? "This device") } {
+            if walks { walk(folder, scripts) } else if a.len() == 2 { window() } else { 2 }
+        }
+    }
+}

@@ -1,0 +1,215 @@
+// The keys of a vault on one device (Setup.swift's `SetupHost.prepareAlone` and
+// `commit`, EmergencyKey.swift): it is made here with its code and its picture
+// key, saved only once both are read back, and opened with either.
+namespace app.keys
+
+/// A one-device vault made and not saved. SECRET: `end` it.
+pub struct Alone {
+    stored: app.stored.Stored
+    unlocked: u64 = 0
+    /// The code's share (id 4).
+    code: u64 = 0
+    /// The picture's key, and share 5 sealed under it.
+    picture: u64 = 0
+    sealed_spare: Vec<u8> = []
+    decoy: u64 = 0
+}
+
+pub fn Alone.none() -> Alone { Alone { stored: app.stored.Stored.empty() } }
+pub fn Alone.there(a: Alone) -> bool { a.unlocked != 0 }
+
+pub fn Alone.end(mut a: Alone) {
+    for h in [a.unlocked, a.code, a.picture, a.decoy] { app.call.end(h) }
+    a.stored.end()
+    a = Alone.none()
+}
+
+const HOST: u64 = 1
+
+/// Makes the vault `name` for the empty `slot`. The slots are the vault's from
+/// here on, also when it fails. `now` is the vault's birth.
+pub fn alone(name: str, slot: u64, decoy_slot: u64, now: u64) -> Alone needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let a = Alone.none()
+    errdefer a.end()
+    a.stored.name = name.clone()
+    a.stored.slot = slot
+    a.stored.decoy_slot = decoy_slot
+    a.stored.device = HOST.to_u8()
+    a.stored.roster = [(HOST.to_u8(), app.device.Keys.identity())]
+
+    let ids: [u64; 3] = [HOST, emergency.EMERGENCY_ID.to_u64(), emergency.SPARE_ID.to_u64()]
+    let context: [u8; 16] = [0; 16]
+    try { key_shares.fill_bytes(mut context)? } catch { _ => { fail app.call.Fault { tag: app.call.BROKEN, why: "no random bytes" } } }
+    let sessions: Vec<u64> = []
+    defer end_all(sessions)
+    let dealings: Vec<Vec<u8>> = []
+    for id in ids {
+        sessions.push(app.call.made(|mut out| mac.sessions.vb_mac_setup_session_one_device(id, context, mut out))?)
+        let s = sessions[sessions.len() - 1]
+        dealings.push(app.call.bytes(8192, |mut out| mac.sessions.vb_mac_setup_session_dealing(s, mut out))?)
+    }
+    let all = app.call.list(dealings)
+    a.stored.share = share_of(HOST, 0, ids, sessions, all)?
+    a.code = share_of(ids[1], 1, ids, sessions, all)?
+    let spare = share_of(ids[2], 2, ids, sessions, all)?
+    defer app.call.end(spare)
+    let key = public_key(a.stored.share)?
+    if public_key(a.code)? != key || public_key(spare)? != key { fail app.call.Fault { tag: app.call.OTHER, why: "vault key" } }
+
+    a.picture = app.call.made(|mut out| mac.emergency.vb_mac_hidden_picture_new(mut out))?
+    a.sealed_spare = app.call.bytes(1024, |mut out| mac.emergency.vb_mac_hidden_picture_seal(a.picture, spare, mut out))?
+    let with = app.call.made(|mut out| mac.key.vb_mac_key_share_with_sealed_key(a.stored.share, a.sealed_spare, mut out))?
+    app.call.end(a.stored.share)
+    a.stored.share = with
+
+    let (v, u) = app.call.made_two(|mut out| mac.opening.vb_mac_create_vault_unlocked(a.stored.share, mut out))?
+    a.stored.vault = v
+    a.unlocked = u
+    a.decoy = app.call.made(|mut out| mac.activity.vb_mac_unlocked_vault_create_decoy(u, a.stored.share, mut out))?
+    a.stored.log = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
+    let e = app.session.decoy_record(app.stored.blob_of_vault(a.decoy)?, now)?
+    app.session.add(a.stored.log, app.session.sealed(u, v, e)?)?
+    a
+}
+
+fn end_all(all: [u64]) { for h in all { app.call.end(h) } }
+pub fn wipe_all(mut all: Vec<Vec<u8>>) { for p in mut all { p.zeroize() } }
+
+pub fn public_key(share: u64) -> Vec<u8> fails { app.call.Fault } { app.call.plain(256, |mut out| mac.key.vb_mac_key_share_vault_public_key(share, mut out))? }
+
+/// The share of member `me`, whose session is `at`, from what all three deal.
+fn share_of(me: u64, at: u64, ids: [u64], sessions: [u64], dealings: [u8]) -> u64 fails { app.call.Fault } {
+    let b = std.bytes.Bytes.with_capacity(4096)
+    defer b.zeroize()
+    b.push_u32_le(ids.len().to_u32())
+    for i in 0..ids.len() {
+        let part = app.call.bytes(1024, |mut out| mac.sessions.vb_mac_setup_session_share_for(sessions[i], me, mut out))?
+        b.push_byte(ids[i].to_u8())
+        mac.wire.put_bytes(mut b, part)
+        part.zeroize()
+    }
+    app.call.made(|mut out| mac.sessions.vb_mac_setup_session_finalize(sessions[at], dealings, b, mut out))?
+}
+
+/// Both keys were read back: the vault and its decoy are written, and it opens.
+pub fn Alone.commit(mut a: Alone, now: u64) -> app.session.Open needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    a.stored.save()?
+    let d = app.stored.decoy_of(a.stored, a.decoy)?
+    defer d.end_keeping_vault()
+    d.save()?
+    a.stored.set_main()?
+    let o = app.session.Open { stored: std.mem.replace(mut a.stored, app.stored.Stored.empty()), unlocked: a.unlocked }
+    a.unlocked = 0
+    errdefer o.end()
+    o.reconcile(now)?
+    o
+}
+
+// --------------------------------------------------------------- the code
+
+pub fn least_passphrase() -> u64 { emergency.MIN_PASSPHRASE }
+
+/// Why `passphrase` cannot protect the code of the vault `name`.
+@derive(Copy, Eq) pub enum Problem { Short, Name }
+
+pub fn problem(passphrase: str, name: str) -> Option<Problem> {
+    let n: u64 = 0
+    let b: [u8] = emergency.trim(passphrase)
+    for c in b { if c & 0xC0 != 0x80 { n += 1 } }
+    if n < emergency.MIN_PASSPHRASE { return .Some(.Short) }
+    if same_name(passphrase, name) { return .Some(.Name) }
+    .None
+}
+
+/// `normalizeVaultName`, or none: not a name.
+pub fn normal(name: str) -> Option<str> { try { .Some(app.call.text(512, |mut out| mac.slots.vb_mac_normalize_vault_name(name, mut out))?) } catch { _ => .None } }
+
+pub fn same_name(a: str, b: str) -> bool {
+    let .Some(x) = normal(a) else { return false }
+    defer std.text.zeroize(mut x)
+    let .Some(y) = normal(b) else { return false }
+    defer std.text.zeroize(mut y)
+    x == y
+}
+
+/// The code's text, under the passphrase. SECRET as far as the passphrase is weak. Slow on purpose.
+pub fn Alone.seal_code(a: Alone, passphrase: str) -> str needs { key_shares.Vc } fails { app.call.Fault } {
+    app.call.text(1024, |mut out| mac.emergency.vb_mac_seal_emergency_code(a.code, a.sealed_spare, passphrase, a.stored.name, mut out))?
+}
+
+pub fn is_code(text: str) -> bool { (try { app.call.flag(|mut out| mac.emergency.vb_mac_is_emergency_key(text, mut out))? } catch { _ => 0 }) == 1 }
+
+/// An opened key: end it with `app.call.end`. Slow on purpose.
+pub fn open_code(text: str, passphrase: str) -> u64 fails { app.call.Fault } { app.call.made(|mut out| mac.emergency.vb_mac_emergency_key_open(text, passphrase, mut out))? }
+
+// ------------------------------------------------------------ the picture
+
+/// A picture: RGBA.
+pub struct Pixels { rgba: Vec<u8> = [], width: u64 = 0, height: u64 = 0 }
+
+pub fn gallery_count() -> u64 { (try { app.call.u32(|mut out| mac.items.vb_mac_emergency_gallery_count(mut out))? } catch { _ => 0 }).to_u64() }
+
+/// The gallery's picture `i`, `side` by `side`.
+pub fn gallery(i: u64, side: u64) -> Pixels needs { std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let b = app.call.answer(4 * side * side + 16, |mut out| mac.items.vb_mac_emergency_gallery_picture(i, side, side, mut out))?
+    Pixels { rgba: std.bytes.Bytes.into_vec(move b), width: side, height: side }
+}
+
+pub fn gallery_style(i: u64) -> str {
+    let v = try { app.call.plain(256, |mut out| mac.items.vb_mac_emergency_gallery_style(i, mut out))? } catch { _ => [] }
+    std.text.from_utf8_slice(v) ?? ""
+}
+
+/// `picture`'s key hidden in `p`: whoever has the answer has the key. Seconds.
+pub fn hide(picture: u64, p: Pixels) -> Pixels needs { std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let b = app.call.checked(4 * 2048 * 2048 + 64, |mut out| mac.emergency.vb_mac_hidden_picture_hide(picture, p.rgba, p.width, p.height, mut out))?
+    defer b.zeroize()
+    let i = mac.wire.In.new(b.view_of()[1..])
+    let (.Some(rgba), .Some(w), .Some(h)) = (i.bytes(), i.u32(), i.u32()) else { fail app.call.Fault { tag: app.call.BROKEN, why: "picture" } }
+    Pixels { rgba, width: w.to_u64(), height: h.to_u64() }
+}
+
+/// The key in a picture. About a second.
+pub fn find(p: Pixels) -> u64 needs { std.tasks.Tasks, picture.Libm } fails { app.call.Fault } {
+    app.call.made(|mut out| mac.emergency.vb_mac_emergency_key_from_picture(p.rgba, p.width, p.height, mut out))?
+}
+
+// ------------------------------------------------------------ with a key
+
+/// Whether `key` is one of `share`'s vault (`EmergencyCheck.verify`).
+pub fn fits(key: u64, share: u64) -> bool {
+    try {
+        app.call.end(app.call.made(|mut out| mac.emergency.vb_mac_emergency_key_share_for(key, share, mut out))?)
+        true
+    } catch { _ => false }
+}
+
+pub fn partial(share: u64, challenge: [u8]) -> Vec<u8> needs { key_shares.Vc } fails { app.call.Fault } {
+    app.call.bytes(4096, |mut out| mac.sessions.vb_mac_key_share_partial_unlock(share, challenge, mut out))?
+}
+
+/// Opens `s` with this device's share and `key`: the vault's keys, and the
+/// key's share, which Add device needs. The device alone.
+pub fn unlock_with(s: app.stored.Stored, key: u64) -> (u64, u64) needs { key_shares.Vc } fails { app.call.Fault } {
+    let share = app.call.made(|mut out| mac.emergency.vb_mac_emergency_key_share_for(key, s.share, mut out))?
+    errdefer app.call.end(share)
+    let challenge = app.call.bytes(256, |mut out| mac.opening.vb_mac_vault_unlock_challenge(s.vault, mut out))?
+    let parts: Vec<Vec<u8>> = [partial(s.share, challenge)?]
+    defer wipe_all(mut parts)
+    parts.push(partial(share, challenge)?)
+    let all = app.call.list(parts)
+    defer all.zeroize()
+    let public = app.call.bytes(8192, |mut out| mac.key.vb_mac_key_share_public_shares(s.share, mut out))?
+    let u = app.call.made(|mut out| mac.opening.vb_mac_vault_unlock(s.vault, public, all, mut out))?
+    (u, share)
+}
+
+/// `enterUnlocked` for a vault that was locked here.
+pub fn enter(move s: app.stored.Stored, unlocked: u64, now: u64) -> app.session.Open needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let o = app.session.Open { stored: move s, unlocked }
+    errdefer o.end()
+    o.stored.set_main()?
+    o.reconcile(now)?
+    o.keep_decoy(now)?
+    o
+}

@@ -102,15 +102,15 @@ fn entry_row(s: App, mut v: ui.View<Msg>, i: u64, row: u64, more: str, room: f32
     let bg = if picked { c.primary.with_alpha(0.2) } else { ui.Color.clear() }
     let st = v.style(ui.Style { radius: 8.0, bg: .Some(bg), hover_bg: .Some(c.primary.with_alpha(0.08)), pad: ui.Insets.xy(20.0, 0.0) })
     v.row_ix(i, ui.Box { style: st, h: .Fixed { pt: ROW }, gap: 10.0, align: .Center }) { mut v =>
-        if e.item is .Some(it) {
+        if e.item.is_some() {
             v.row("icon", ui.Box { w: .Fixed { pt: 26.0 }, h: .Fixed { pt: 26.0 }, align: .Center, justify: .Center }) { mut v =>
-                v.system_symbol("s", symbol_of(it.kind), 22.0, 14.0, 0u8, ui.IconTint.Color { color: c.primary })
+                v.system_symbol("s", symbol_of(s.vault.kept[row].kind), 22.0, 14.0, 0u8, ui.IconTint.Color { color: c.primary })
             }
         } else {
-            proto.look.monogram(mut v, e.title, c)
+            proto.look.monogram(mut v, s.vault.kept[row].title, c)
         }
         v.col("text", ui.Box { gap: 2.0 }) { mut v =>
-            let title = proto.look.fit(mut v, if e.title.is_empty() { "—" } else { e.title }, proto.look.font(proto.look.BODY, ui.FACE_REGULAR), room)
+            let title = proto.look.fit(mut v, if s.vault.kept[row].title.is_empty() { "—" } else { s.vault.kept[row].title }, proto.look.font(proto.look.BODY, ui.FACE_REGULAR), room)
             proto.look.say(mut v, "title", title, proto.look.BODY, ui.FACE_REGULAR, c.text)
             let sub = proto.look.fit(mut v, more, proto.look.font(proto.look.SMALL, ui.FACE_REGULAR), room)
             proto.look.say(mut v, "sub", sub, proto.look.SMALL, ui.FACE_REGULAR, c.soft)
@@ -120,7 +120,7 @@ fn entry_row(s: App, mut v: ui.View<Msg>, i: u64, row: u64, more: str, room: f32
     v.on_click(.Open { row })
     // A row is read by this: `ui` makes no name for it out of its texts.
     let code = if e.totp { ", one-time code" } else { "" }
-    v.describe(if picked { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "${e.title}, $more$code")
+    v.describe(if picked { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "${s.vault.kept[row].title}, $more$code")
     v.on_input { move ev =>
         match ev.kind {
             .Down { button: .Right, .. } => ui.Reply.Send(.Right { row, x: ev.rect.x + ev.x, y: ev.rect.y + ev.y }),

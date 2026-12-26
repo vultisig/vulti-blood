@@ -1,0 +1,8 @@
+# After Add device the key from before opens nothing.
+wait	locked	8
+drop	/x/picture.png
+wait	emergencyopen	20
+type	Vault name	blood test one
+press	Open
+wait	failed	10
+tree

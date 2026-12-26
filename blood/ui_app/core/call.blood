@@ -1,0 +1,121 @@
+// The core's functions (mac/blood-ffi/*.blood) called from Blood: they write
+// into a buffer of the caller's and give its length, -2 for "more room". Here
+// the room is made and the answer read. No C is between.
+//
+// An answer may hold a secret: every buffer is wiped before it is let go, and
+// what is handed on is the caller's to wipe.
+namespace app.call
+
+/// A call the core refused. `tag` is vulti-ffi's `VultiError` (schema/1-slice.toml).
+pub struct Fault { tag: u8, why: str }
+
+pub const MALFORMED: u8 = 1
+pub const OTHER: u8 = 3
+pub const STALE: u8 = 10
+/// Not the core's: an object that is no more, a bad frame, no room.
+pub const BROKEN: u8 = 200
+
+const MOST: u64 = 1 << 30
+
+fn broken(why: str) -> Fault { Fault { tag: BROKEN, why: why.clone() } }
+
+/// The answer as it is, in a buffer that is asked for again while it is too small.
+pub fn answer(room: u64, f: |mut [u8]| -> i32) -> std.bytes.Bytes fails { Fault } {
+    let n = std.num.max(room, 256)
+    loop {
+        let b = std.bytes.Bytes.zeroed(n)
+        let got = f(mut b.slice_mut(0, n))
+        if got >= 0 {
+            // What a longer answer before it left is not there: the buffer is new.
+            b.truncate(got.to_u64())
+            return b
+        }
+        b.zeroize()
+        if got != -2 { fail broken(if got == -3 { "closed" } else { "no answer" }) }
+        if n >= MOST { fail broken("no room") }
+        n = n * 4
+    }
+}
+
+/// An answer that begins with u8 0; a refusal is the `Fault`.
+pub fn checked(room: u64, f: |mut [u8]| -> i32) -> std.bytes.Bytes fails { Fault } {
+    let b = answer(room, f)?
+    if b.len() > 0 && b.byte(0) == 0 { return b }
+    defer b.zeroize()
+    if b.is_empty() { fail broken("empty") }
+    let r = mac.wire.In.new(b.view_of()[1..])
+    let tag = b.byte(0)
+    if tag == 6 { let _ = r.byte() }
+    let why = if tag == 1 || tag == 3 || tag == 6 || tag == 7 { r.text() ?? "" } else { "" }
+    fail Fault { tag, why }
+}
+
+/// The number of a new object. End it with `end`.
+pub fn made(f: |mut [u8]| -> i32) -> u64 fails { Fault } {
+    let b = checked(256, f)?
+    if b.len() != 9 { fail broken("no number") }
+    std.bytes.load_u64_le(b, 1)
+}
+
+/// Two numbers.
+pub fn made_two(f: |mut [u8]| -> i32) -> (u64, u64) fails { Fault } {
+    let b = checked(256, f)?
+    if b.len() != 17 { fail broken("no numbers") }
+    (std.bytes.load_u64_le(b, 1), std.bytes.load_u64_le(b, 9))
+}
+
+fn held(b: [u8]) -> Vec<u8> fails { Fault } {
+    let r = mac.wire.In.new(b)
+    r.bytes() ?? { fail broken("no bytes") }
+}
+
+/// u8 0, a length and bytes. The caller wipes a secret one.
+pub fn bytes(room: u64, f: |mut [u8]| -> i32) -> Vec<u8> fails { Fault } {
+    let b = checked(room, f)?
+    defer b.zeroize()
+    held(b.view_of()[1..])?
+}
+
+/// A length and bytes, of a call that is never refused.
+pub fn plain(room: u64, f: |mut [u8]| -> i32) -> Vec<u8> fails { Fault } {
+    let b = answer(room, f)?
+    defer b.zeroize()
+    held(b.view_of())?
+}
+
+pub fn text(room: u64, f: |mut [u8]| -> i32) -> str fails { Fault } {
+    let v = bytes(room, f)?
+    defer v.zeroize()
+    try { std.text.from_utf8_slice(v)? } catch { std.Malformed { .. } => { fail broken("no text") } }
+}
+
+/// One byte.
+pub fn flag(f: |mut [u8]| -> i32) -> u8 fails { Fault } {
+    let b = answer(256, f)?
+    if b.is_empty() { fail broken("empty") }
+    b.byte(0)
+}
+
+pub fn u32(f: |mut [u8]| -> i32) -> u32 fails { Fault } {
+    let b = answer(256, f)?
+    if b.len() < 4 { fail broken("no number") }
+    std.bytes.load_u32_le(b, 0)
+}
+
+/// Ends an object of any kind; what it held is wiped. 0 is none.
+pub fn end(h: u64) {
+    if h == 0 { return }
+    let out: [u8; 1] = [0]
+    let _ = mac.objects.vb_mac_object_end(h, mut out)
+}
+
+/// A list of bytes, as a call takes one.
+pub fn list(all: [Vec<u8>]) -> std.bytes.Bytes {
+    let n: u64 = 4
+    for i in 0..all.len() { n += 4 + all[i].len() }
+    // At its full size, so that it leaves no copy by growing.
+    let b = std.bytes.Bytes.with_capacity(n)
+    b.push_u32_le(all.len().to_u32())
+    for i in 0..all.len() { mac.wire.put_bytes(mut b, all[i]) }
+    b
+}

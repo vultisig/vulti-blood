@@ -1,0 +1,15 @@
+wait	locked	8
+press	Unlock
+drop	picture.png
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+waitentries	10000	5
+nav	add
+type	#0	one.example
+type	#1	x
+type	#2	One-1!more
+press	Save
+waitentries	10001	5
+press	Lock
+end

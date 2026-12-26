@@ -1,0 +1,118 @@
+ok   wait locked    [locked]
+ok   axout AXEnhancedUserInterface    [locked]
+ok   sleep 0.3    [locked]
+ok   state   screen locked, hasMain true, entries 0, error -, checkError -  [locked]
+ok   tree   
+    AXHeading VULTI
+    AXStaticText A private vault for passwords, files and 2FA codes
+    AXTextField Site, App or File
+    AXStaticText Get (disabled)
+    AXButton Unlock
+    AXButton Scan
+    AXStaticText Needs your key  [locked]
+ok   shot 11-locked-home    [locked]
+ok   press Unlock    [keyopen]
+ok   wait keyopen    [keyopen]
+ok   sleep 0.3    [keyopen]
+ok   shot 12-keyopen    [keyopen]
+ok   drop picture.png    [emergencyopen]
+ok   wait emergencyopen    [emergencyopen]
+ok   sleep 0.4    [emergencyopen]
+ok   type Vault name    [emergencyopen]
+ok   press Open    [unlocked]
+ok   wait unlocked    [unlocked]
+ok   sleep 0.5    [unlocked]
+ok   nav add    [unlocked]
+ok   sleep 0.8    [unlocked]
+ok   tree   
+    AXTextField Site
+    AXTextField Username
+    AXGroup Password
+    AXStaticText Password
+    AXButton Reveal
+    AXButton Generate password
+    AXGroup Notes
+    AXStaticText Notes
+    AXStaticText Label
+    AXButton No label
+    AXCheckBox Quick access
+    AXButton Enter setup key
+    AXButton Cancel
+    AXStaticText Save (disabled)  [unlocked]
+ok   type #0    [unlocked]
+ok   type #1    [unlocked]
+ok   type #2    [unlocked]
+ok   type #3    [unlocked]
+ok   shot 13-form    [unlocked]
+ok   press Save    [unlocked]
+ok   waitentries 1  1 entries  [unlocked]
+ok   waitquick 10    [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   rows   amber.example|ada@mail.example  | query ""  [unlocked]
+ok   compare amber.example  site, username, password, notes as typed  [unlocked]
+ok   tree   
+    AXButton Lock
+    AXHeading Vulti
+    AXButton Sort
+    AXButton Settings
+    AXButton Add
+    AXTextField Search
+    AXButton Password health
+    AXHeading Recent
+    AXButton amber.example, ada@mail.example
+    AXHeading A
+    AXButton amber.example, ada@mail.example
+    AXStaticText Opened with your key
+    AXButton Add device  [unlocked]
+ok   shot 14-list    [unlocked]
+ok   nav add    [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   type #0    [unlocked]
+ok   type #1    [unlocked]
+ok   press Generate password    [unlocked]
+ok   sleep 0.3    [unlocked]
+ok   shot 15-generated    [unlocked]
+ok   press Save    [unlocked]
+ok   waitentries 2  2 entries  [unlocked]
+ok   waitquick 10    [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   rows   amber.example|ada@mail.example, login.bridge.example|bob  | query ""  [unlocked]
+ok   openentry amber.example    [unlocked]
+ok   tree   
+    AXButton Back
+    AXHeading amber.example
+    AXButton Edit
+    AXStaticText Username
+    AXStaticText ada@mail.example
+    AXButton Copy username
+    AXStaticText Password
+    AXStaticText ••••••••••
+    AXButton Reveal
+    AXButton Copy password
+    AXStaticText Label
+    AXStaticText No label
+    AXStaticText Added 26 Dec 2026
+    AXStaticText Login page
+    AXStaticText https://www.amber.example/
+    AXHeading Notes
+    AXStaticText first note é ✓
+    AXButton Retire
+    AXButton Delete  [unlocked]
+ok   shot 16-detail    [unlocked]
+ok   nav back    [unlocked]
+ok   sleep 0.4    [unlocked]
+ok   press Lock    [locked]
+ok   wait locked    [locked]
+ok   sleep 0.6    [locked]
+ok   state   screen locked, hasMain true, entries 0, error -, checkError -  [locked]
+ok   tree   
+    AXHeading VULTI
+    AXStaticText A private vault for passwords, files and 2FA codes
+    AXTextField Site, App or File
+    AXStaticText Get (disabled)
+    AXButton Unlock
+    AXButton Scan
+    AXStaticText Needs your key  [locked]
+ok   shot 17-locked    [locked]
+ok   end     [locked]
+

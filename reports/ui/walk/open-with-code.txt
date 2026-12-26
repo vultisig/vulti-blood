@@ -1,0 +1,35 @@
+ok   wait locked    [locked]
+ok   press Unlock    [keyopen]
+ok   wait keyopen    [keyopen]
+ok   press Lost your key    [scanning]
+ok   wait scanning    [scanning]
+ok   drop code.png    [emergencyopen]
+ok   wait emergencyopen    [emergencyopen]
+ok   type Passphrase    [emergencyopen]
+ok   type Vault name    [emergencyopen]
+ok   press Open    [failed]
+ok   wait failed    [failed]
+ok   expect Wrong passphrase    [failed]
+ok   press Done    [locked]
+ok   press Scan    [scanning]
+ok   drop code.png    [emergencyopen]
+ok   type Passphrase    [emergencyopen]
+ok   type Vault name    [emergencyopen]
+ok   press Open    [unlocked]
+ok   wait unlocked    [unlocked]
+ok   state   screen unlocked, hasMain true, entries 0, error -, checkError -  [unlocked]
+ok   tree   
+    AXButton Lock
+    AXHeading Vulti
+    AXButton Sort
+    AXButton Settings
+    AXButton Add
+    AXTextField Search
+    AXButton Password health
+    AXStaticText Nothing here yet
+    AXStaticText Opened with your key
+    AXButton Add device  [unlocked]
+ok   press Lock    [locked]
+ok   wait locked    [locked]
+ok   end     [locked]
+

@@ -1,0 +1,158 @@
+// What the app needs of the Mac, as small services, each with a plain stand-in
+// for Linux and the tests. The `shell`, `secure` and `system` sessions' own take
+// their place later (reports/ui/screens-plan.md): the screens do not change.
+namespace app.device
+
+/// The app's folder. A name is `slots/<tag>`, `main/vault.bin` and the like.
+pub service Disk {
+    fn read(name: str) -> Option<Vec<u8>>;
+    /// Whole, or as it was.
+    fn write(name: str, bytes: [u8]) -> bool;
+    fn remove(name: str);
+    fn names(folder: str) -> Vec<str>;
+}
+
+/// This device's keys. On the Mac: the Secure Enclave's, behind Touch ID.
+pub service Keys {
+    /// The user check. False: it was cancelled.
+    fn person(reason: str) -> bool;
+    /// The x-coordinate of the quick key times `peer` (X9.63), after `person`.
+    fn ecdh(peer: [u8], mut out: [u8]) -> bool;
+    /// `ownIdentity`: this device's identity, 2,017 bytes; not secret.
+    fn identity() -> Vec<u8>;
+    /// The quick key's public point (X9.63).
+    fn public() -> Vec<u8>;
+    /// The identity's P-256 public point, its signature (DER), and its ML-DSA seed, the caller's to wipe.
+    fn identity_key() -> Vec<u8>;
+    fn sign(message: [u8]) -> Vec<u8>;
+    fn seed() -> Vec<u8>;
+}
+
+/// The clipboard for a secret: concealed, this Mac only, and gone after a time.
+pub service Board {
+    fn copy(text: str, secret: bool);
+    fn clear();
+}
+
+pub service Now { fn seconds() -> u64; }
+
+// ------------------------------------------------------------- stand-ins
+
+/// Files under `root`, each written beside its place and moved in.
+pub layer Folder(move root: str): Disk needs { std.sys.Fs, std.os.Libc } {
+    fn read(name: str) -> Option<Vec<u8>> { try { .Some(std.sys.Fs.read("$root/$name")?) } catch { _ => .None } }
+    fn write(name: str, bytes: [u8]) -> bool {
+        try {
+            std.sys.Fs.make_dir_all(std.path.parent("$root/$name")?)?
+            std.os.save_atomic("$root/$name", bytes)?
+            true
+        } catch { _ => false }
+    }
+    fn remove(name: str) { try { std.os.unlink("$root/$name")? } catch { _ => () } }
+    fn names(folder: str) -> Vec<str> {
+        let out: Vec<str> = []
+        try { for e in std.sys.Fs.list("$root/$folder")? { out.push(e.name.clone()) } } catch { _ => () }
+        out.sort()
+        out
+    }
+}
+
+/// Files in memory: a test's device.
+pub struct Files { priv at: std.OrderedMap<str, Vec<u8>> }
+pub fn Files.new() -> Files { Files { at: std.OrderedMap.new() } }
+pub fn Files.set(mut f: Files, name: str, bytes: [u8]) { f.at.insert(name.clone(), bytes.to_vec()) }
+pub fn Files.take(mut f: Files, name: str) -> Option<Vec<u8>> { let b = f.at.get_cloned(name); let _ = f.at.remove(name); b }
+pub fn Files.get(f: Files, name: str) -> Option<Vec<u8>> { f.at.get_cloned(name) }
+
+pub layer Memory(files: std.sync.Shared<std.sync.Mutex<Files>>): Disk {
+    fn read(name: str) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<Files, Option<Vec<u8>>>(files, |mut f: Files| -> Option<Vec<u8>> { f.get(name) }) }
+    fn write(name: str, bytes: [u8]) -> bool {
+        std.sync.Shared.with_mutex<Files, ()>(files, |mut f: Files| { f.at.insert(name.clone(), bytes.to_vec()) })
+        true
+    }
+    fn remove(name: str) { std.sync.Shared.with_mutex<Files, ()>(files, |mut f: Files| { let _ = f.at.remove(name) }) }
+    fn names(folder: str) -> Vec<str> {
+        std.sync.Shared.with_mutex<Files, Vec<str>>(files, |mut f: Files| -> Vec<str> {
+            let out: Vec<str> = []
+            f.at.for_each { (k: str, _v: Vec<u8>) -> () => if k.starts_with("$folder/") { out.push(k[folder.len() + 1..].clone()) } }
+            out
+        })
+    }
+}
+
+/// A key in memory and nobody asked: for tests and Linux ALONE. `yes`: what the user check says.
+pub struct Soft { key: quick.SoftwareDeviceKey, public: Vec<u8>, identity: Vec<u8>, ec: Vec<u8>, seed: Vec<u8>, yes: bool }
+
+/// From 32 bytes of each: the quick key, the identity's P-256 key and its ML-DSA seed.
+pub fn Soft.of(quick_key: [u8; 32], ec: [u8], seed: [u8]) -> Soft fails { app.call.Fault } {
+    let k = try { quick.SoftwareDeviceKey.from_bytes(quick_key)? } catch { _ => { fail app.call.Fault { tag: app.call.BROKEN, why: "key" } } }
+    let key: [u8; 65] = [0; 65]
+    try { let _ = k.public_key(false, mut key)? } catch { _ => { fail app.call.Fault { tag: app.call.BROKEN, why: "key" } } }
+    let own = point_of(ec)?
+    let identity = app.call.bytes(4096, |mut out| mac.pairing.vb_mac_own_identity(own, seed, mut out))?
+    Soft { key: move k, public: key.to_vec(), identity, ec: ec.to_vec(), seed: seed.to_vec(), yes: true }
+}
+
+fn point_of(ec: [u8]) -> Vec<u8> fails { app.call.Fault } {
+    let b: [u8; 65] = [0; 65]
+    let n = provide { pairing.Software(ec, []) } { pairing.Identity.public_key(mut b) }
+    if n <= 0 { fail app.call.Fault { tag: app.call.BROKEN, why: "key" } }
+    b[0..n.to_u64()].to_vec()
+}
+
+pub layer Software(soft: view Soft): Keys {
+    fn person(_reason: str) -> bool { soft.yes }
+    fn ecdh(peer: [u8], mut out: [u8]) -> bool { try { soft.key.ecdh(peer, mut out)?; true } catch { _ => false } }
+    fn identity() -> Vec<u8> { soft.identity.clone() }
+    fn public() -> Vec<u8> { soft.public.clone() }
+    fn identity_key() -> Vec<u8> { try { point_of(soft.ec)? } catch { _ => [] } }
+    fn sign(message: [u8]) -> Vec<u8> {
+        let b: [u8; 96] = [0; 96]
+        let n = provide { pairing.Software(soft.ec, []) } { pairing.Identity.sign(message, mut b) }
+        if n <= 0 { [] } else { b[0..n.to_u64()].to_vec() }
+    }
+    fn seed() -> Vec<u8> { soft.seed.clone() }
+}
+
+/// A clipboard nobody else sees: what was copied last.
+pub struct Paper { text: str, secret: bool, copies: u64 }
+pub layer Scrap(paper: std.sync.Shared<std.sync.Mutex<Paper>>): Board {
+    fn copy(text: str, secret: bool) {
+        std.sync.Shared.with_mutex<Paper, ()>(paper, |mut p: Paper| {
+            std.text.zeroize(mut p.text)
+            p.text = std.text.from_utf8_slice(text) ?? ""
+            p.secret = secret
+            p.copies += 1
+        })
+    }
+    fn clear() { std.sync.Shared.with_mutex<Paper, ()>(paper, |mut p: Paper| std.text.zeroize(mut p.text)) }
+}
+
+pub layer Fixed(at: u64): Now { fn seconds() -> u64 { at } }
+pub layer Wall: Now needs { std.sys.Clock } { fn seconds() -> u64 { (std.sys.Clock.wall().ns / 1000000000).to_u64() } }
+
+/// Images: what a drop, a file or the camera gives. On the Mac: Core Image and ImageIO.
+pub service Pictures {
+    /// The text of a QR code in the image, if there is one.
+    fn code_in(image: [u8]) -> Option<str>;
+    /// The image's pixels.
+    fn pixels(image: [u8]) -> Option<app.keys.Pixels>;
+}
+
+/// Files the person picks or drops. On the Mac: panels and the window's drop target.
+pub service Panels {
+    /// Save as `name`, where the person says.
+    fn save(name: str, bytes: [u8]) -> bool;
+    /// An image dropped or chosen since the last time.
+    fn dropped() -> Option<Vec<u8>>;
+}
+
+/// STAND-IN: `saved/` in the test folder, and whatever is put there as drop.png.
+pub layer Tray(move root: str): Panels needs { std.sys.Fs, std.os.Libc } {
+    fn save(name: str, bytes: [u8]) -> bool { try { std.sys.Fs.make_dir_all("$root/saved")?; std.os.save_atomic("$root/saved/$name", bytes)?; true } catch { _ => false } }
+    fn dropped() -> Option<Vec<u8>> {
+        let b = try { std.sys.Fs.read("$root/drop.png")? } catch { _ => return .None }
+        try { std.os.unlink("$root/drop.png")? } catch { _ => () }
+        .Some(b)
+    }
+}
