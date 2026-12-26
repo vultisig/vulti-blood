@@ -11,8 +11,33 @@ index f45b5d72..6aac0b87 100644
      let key = key_of(v)
      if place_of(u, key) is .Some(i) {
          mac.wire.wipe_all(mut u.activity[i].entries)
+diff --git a/mac/blood-ffi/broken/reconcile.txt b/mac/blood-ffi/broken/reconcile.txt
+index 04611a5b..228133bd 100644
+--- a/mac/blood-ffi/broken/reconcile.txt
++++ b/mac/blood-ffi/broken/reconcile.txt
+@@ -29,4 +29,4 @@ unlocked_vault_mirror|mac/reconcile.blood|s/let _ = i.fields.remove("photos")//
+ unlocked_vault_mirror|mac/reconcile.blood|s/ || mac.sharing.status_device(id).is_some()//
+ unlocked_vault_mirror|mac/reconcile.blood|s/ || device_of(w.id).is_some() { continue }/ { continue }/
+ vault_log_to_bytes|mac/reconcile.blood|s/if !mac.wire.is_owner_marker(t) {/if true {/
+-vault_log_to_bytes|mac/reconcile.blood|s/deleted: true, file: e.file.clone() })/deleted: true })/
++vault_log_to_bytes|mac/reconcile.blood|s/deleted: true, file: match e.file { .Some(f) => .Some(f.twin()), .None => .None } })/deleted: true })/
+diff --git a/mac/blood-ffi/broken/sharing.txt b/mac/blood-ffi/broken/sharing.txt
+index ac514c59..2c4d94ef 100644
+--- a/mac/blood-ffi/broken/sharing.txt
++++ b/mac/blood-ffi/broken/sharing.txt
+@@ -32,8 +32,8 @@ shareable_kinds|mac/grants.blood|s/let rest: view str = field/let rest: view str
+ shared_logins|quick/build.blood|s/let keep: \[str; 3\] = \["cardholder", "number", "expiry"\]/let keep: [str; 4] = ["cardholder", "number", "expiry", "cvv"]/
+ shared_logins|quick/build.blood|s/\["public_key", "key_id", "signer"\]/["public_key", "key_id", "signer", "private_key"]/
+ shared_logins|quick/build.blood|s/return .Some(\["ssid", "password"\])/return .Some(["ssid", "password", "security"])/
+-shared_logins|mac/grants.blood|s/key: f.key.clone(), folder: "",/key: f.key.clone(), folder: f.folder.clone(),/
+-shared_logins|mac/grants.blood|s/notes: if it.kind == "note" { e.notes.clone() } else { "" }, item/notes: e.notes.clone(), item/
++shared_logins|mac/grants.blood|s/key: vault.text.own(f.key), folder: "",/key: vault.text.own(f.key), folder: f.folder.clone(),/
++shared_logins|mac/grants.blood|s/notes: if it.kind == "note" { vault.text.own(e.notes) } else { "" }, item/notes: e.notes.clone(), item/
+ shared_logins|mac/grants.blood|s/totp: if code { .Some(owner_marker()) } else { .None }/totp: if e.totp.is_some() { .Some(owner_marker()) } else { .None }/
+ shared_logins|mac/grants.blood|s/alt_hosts: e.alt_hosts.clone(), agent_change/alt_hosts: e.alt_hosts.clone(), login_url: e.login_url.clone(), agent_change/
+ shared_logins|mac/grants.blood|s/if from.all\[i\].retired_at != 0 { continue }/ /
 diff --git a/mac/blood-ffi/codes.blood b/mac/blood-ffi/codes.blood
-index 0416e6a4..594b2388 100644
+index 0416e6a4..61ddd002 100644
 --- a/mac/blood-ffi/codes.blood
 +++ b/mac/blood-ffi/codes.blood
 @@ -87,7 +87,7 @@ pub fn vb_mac_parse_code_export(data: [u8], mut out: [u8]) -> i32 { put_codes(tr
@@ -24,12 +49,14 @@ index 0416e6a4..594b2388 100644
          algorithm: match t.algorithm { .Sha1 => .Sha1, .Sha256 => .Sha256, .Sha512 => .Sha512 }
          piece: t.piece, alone: t.alone, fixed: t.fixed
      }
-@@ -157,13 +157,13 @@ pub fn vb_mac_logins_csv(entries_in: [u8], mut out: [u8]) -> i32 {
+@@ -156,14 +156,15 @@ pub fn vb_mac_logins_csv(entries_in: [u8], mut out: [u8]) -> i32 {
+     defer mac.wire.wipe_all(mut all)
      let list: Vec<csv.entry.Entry> = Vec.with_capacity(all.len())
      for k in 0..all.len() {
++        // Taken, not copied: `list` is wiped below.
          let e = csv.entry.Entry {
 -            host: all[k].host.clone(), username: all[k].username.clone(), password: all[k].password.clone(), notes: all[k].notes.clone()
-+            host: all[k].host.clone(), username: all[k].username.clone(), password: vault.text.own(all[k].password), notes: vault.text.own(all[k].notes)
++            host: all[k].host.clone(), username: all[k].username.clone(), password: std.mem.take(mut all[k].password), notes: std.mem.take(mut all[k].notes)
              deleted: all[k].deleted, file: all[k].file.is_some(), totp: .None, passkey: all[k].passkey.is_some(), item: all[k].item.is_some()
              login_url: all[k].login_url.clone()
          }
@@ -338,10 +365,10 @@ index 35737540..da7fae65 100644
      e.notes = merged.json()
      e.created_at = created_at
 diff --git a/mac/blood-ffi/wire.blood b/mac/blood-ffi/wire.blood
-index ce9066b8..e8d03eb2 100644
+index ce9066b8..2c082602 100644
 --- a/mac/blood-ffi/wire.blood
 +++ b/mac/blood-ffi/wire.blood
-@@ -27,6 +27,15 @@ pub fn In.text(mut i: In) -> Option<str> {
+@@ -27,6 +27,17 @@ pub fn In.text(mut i: In) -> Option<str> {
      try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
  }
  
@@ -349,6 +376,8 @@ index ce9066b8..e8d03eb2 100644
 +/// that has it, and each move of that would leave it behind (blood/merge/entry.blood, "copying").
 +pub fn In.secret(mut i: In) -> Option<str> {
 +    let t = i.text()?
++    // A longer one has its block already.
++    if t.len() > 23 { return .Some(t) }
 +    let own = vault.text.own(t)
 +    std.text.zeroize(mut t)
 +    .Some(own)
@@ -357,7 +386,7 @@ index ce9066b8..e8d03eb2 100644
  pub fn In.bytes(mut i: In) -> Option<Vec<u8>> {
      let n = i.r.u32_le()?
      .Some(i.r.take(n.to_u64())?.to_vec())
-@@ -76,8 +85,8 @@ fn In.entry_into(mut i: In, mut e: vault.entry.Entry) -> Option<()> {
+@@ -76,8 +87,8 @@ fn In.entry_into(mut i: In, mut e: vault.entry.Entry) -> Option<()> {
      e.id = i.text()?
      e.host = i.text()?
      e.username = i.text()?
@@ -368,7 +397,7 @@ index ce9066b8..e8d03eb2 100644
      e.quick = i.flag()?
      e.created_at = i.u64()?
      e.updated_at = i.u64()?
-@@ -88,7 +97,7 @@ fn In.entry_into(mut i: In, mut e: vault.entry.Entry) -> Option<()> {
+@@ -88,7 +99,7 @@ fn In.entry_into(mut i: In, mut e: vault.entry.Entry) -> Option<()> {
      e.edit_of = i.optional_text()?
      let past = i.count(12)?
      e.password_history = Vec.with_capacity(past)
@@ -377,7 +406,7 @@ index ce9066b8..e8d03eb2 100644
      if i.flag()? { e.item = .Some(i.item()?) }
      e.login_url = i.optional_text()?
      if i.flag()? && e.totp.is_none() { e.totp = .Some(owner_marker()) }
-@@ -96,7 +105,7 @@ fn In.entry_into(mut i: In, mut e: vault.entry.Entry) -> Option<()> {
+@@ -96,7 +107,7 @@ fn In.entry_into(mut i: In, mut e: vault.entry.Entry) -> Option<()> {
      if i.flag()? { e.second_factor = .Some(vault.entry.SecondFactor { method: i.text()?, detail: i.text()? }) }
      e.keeps_password = i.flag()?
      e.changes = i.texts()?
@@ -386,7 +415,7 @@ index ce9066b8..e8d03eb2 100644
      e.label = i.text()?
      e.alt_hosts = i.texts()?
      e.agent_change = i.flag()?
-@@ -111,12 +120,12 @@ fn owner_marker() -> vault.entry.Totp {
+@@ -111,12 +122,12 @@ fn owner_marker() -> vault.entry.Totp {
  fn is_owner_marker(t: vault.entry.Totp) -> bool { t.secret.is_empty() && t.piece == 0 }
  
  pub fn In.file(mut i: In) -> Option<vault.entry.FileRef> {
@@ -401,7 +430,7 @@ index ce9066b8..e8d03eb2 100644
          algorithm: match i.byte()? { 0 => .Sha1, 1 => .Sha256, 2 => .Sha512, _ => return .None },
          piece: i.byte()?, alone: i.flag()?, fixed: i.flag()?,
      })
-@@ -131,13 +140,13 @@ pub fn In.passkey(mut i: In) -> Option<vault.entry.Passkey> {
+@@ -131,13 +142,13 @@ pub fn In.passkey(mut i: In) -> Option<vault.entry.Passkey> {
  
  /// `impl From<Item> for vulti_core::item::Item`.
  pub fn In.item(mut i: In) -> Option<vault.entry.Item> {

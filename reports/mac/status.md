@@ -90,6 +90,8 @@ Objects are `std.hot` handles (decision 22): Swift has a number. `mac/blood-ffi/
 
 **Open, for a cryptographer:** a trap while an object is lent leaves it in memory, unwiped, until the process ends. Each step 4 report says which calls lend what.
 
+**Waiting for `vulti-wip/short-texts-2` on main:** `step7/short-texts-mac.patch` (secret texts in blocks of their own here too). Both together: 7,109,670 cases, 0 wrong, nothing left in memory, the short password of 150 logins included.
+
 ## The older ports
 All at `3f6bfc16` and pushed: totp, psl, health, usage, login_page, password_import, list_model, code_import, item, csv, merge, picture, picture_gallery, picture_key (`older/`), and each wipe of the Rust's is there or listed.
 - **Listed, not changed,** as the files are copied into frozen packages: three wipes (`older/item.md`, `merge.md`, `picture_key.md`), the stale copies in `blood/vault` and `blood/sync` (`older/stale-copies.md`), and
@@ -100,5 +102,5 @@ All at `3f6bfc16` and pushed: totp, psl, health, usage, login_page, password_imp
 5,938,146 cases, 0 wrong, both back ends; every broken copy caught; nothing left in memory; Blood's Swift beside the Rust's: 455 checks right. Its two edits for macOS and its stale lines of `broken/` are taken over here. The other 145 exports were not compared there yet; the app uses many of them (attempt 2).
 
 ## In work
-Speed is measured: `speed.md` (49 of 60 calls as fast as the Rust or faster; slower by over 5%: 10). Waiting: the push of the ports' last wipes, and `vulti-wip/short-texts` (the short passwords); after each the library is built and everything run again,
+Speed is measured: `speed.md` (69 of 74 rows as fast as the Rust or faster; slower by over 5%: 4). Waiting: the push of the ports' last wipes, and `vulti-wip/short-texts` (the short passwords); after each the library is built and everything run again,
 and `mac/blood-ffi` copies its secret texts with the ports' new `twin()` and `own()`.
