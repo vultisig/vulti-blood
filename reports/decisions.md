@@ -358,3 +358,13 @@ strength of this message.
     only where nothing else can do it (decision 36, and what the shell
     session shows must be native). Decision 20 still holds: upstream's
     own when it has it, and a drafted request upstream for each gap.
+
+39. **2026-12-26, the owner**: "and visual parity with the existing UI. I
+    don't want to see any UI regression, but I can tolerate anything that
+    you think is 'too much effort to replicate, not worth it'". So the
+    Blood screens look and behave as the Swift app's: layout, spacing,
+    type, colour, icons, animation, light and dark. The coordinator may
+    let a difference stand when replicating it costs far more than it is
+    worth; every such difference is listed in
+    `reports/ui/visual-differences.md` with a picture of both and the
+    reason, for the owner to see. A difference not on that list is a fault.

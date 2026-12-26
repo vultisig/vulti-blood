@@ -73,6 +73,17 @@ anywhere.
     without a person), and is there a system text-size setting to read.
     Part 3 (keys through real input methods) is NOT to be run: it waits
     for the owner; list it under "Needs the owner".
+12. **Reference pictures of the Swift app** (decision 39: the Blood
+    screens must look the same). With the signed experiment app built from
+    the Swift screens and a TEST vault holding made-up logins of every
+    kind: one picture of each state and sheet you can reach without a
+    person, light and dark, at the default window size and at the smallest,
+    to `reports/handoff/mac/ui/reference/<state>-<light|dark>.png`, with
+    `manifest.tsv` (state, how reached, window size in points, scale).
+    Window only, no desktop; nothing of the real app or of real accounts in
+    a picture; no revealed password, even a test one. Also record the
+    system font sizes, the accent colour and the appearance settings in
+    force. The states that need a person go to "Needs the owner".
 
 Not yet: do NOT build the Blood core from `19439e48`; an entry will say
 when its proof is through.

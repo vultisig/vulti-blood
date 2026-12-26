@@ -91,3 +91,26 @@ coordinator decides the order of merging into `vulti/ui-all`.
 - The combined toolkit branch is vultisig/blood `vulti/ui-all`.
 - The Mac agent is reached by `reports/handoff/mac/QUEUE.md` only through
   the coordinator: send the coordinator your Mac steps, not the Mac.
+
+## Added 2026-12-26 17:55 UTC: decision 39, visual parity
+
+- The Blood screens look and behave as the Swift app's: layout, spacing,
+  type, colour, icons, animation, light and dark, window sizes. The Swift
+  under `apple/` at 3f6bfc16 is the specification: take sizes, paddings,
+  fonts, corner radii, colours and durations from it by file and line,
+  not by eye.
+- Reference pictures: the Mac agent photographs the Swift experiment app
+  in each state (test vault only), light and dark, under
+  `reports/handoff/mac/ui/reference/<state>-<light|dark>.png` with a
+  manifest (state, window size, scale). Each Blood screen has a script
+  that brings it to the same state at the same window size for a picture
+  on the Mac, and a windowless layout test on Linux that checks the
+  measured frames of its main elements against numbers taken from the
+  Swift.
+- A difference is a fault unless it is in
+  `reports/ui/visual-differences.md`: what differs, both pictures, why
+  replicating it is not worth it, who decided (only the coordinator puts a
+  row there; propose rows to the coordinator, with the cost).
+- A difference that comes from the toolkit (text rendering, a control the
+  system draws, a material or blur, scroll feel) is a toolkit gap first:
+  decision 38 applies before a row in that file does.
