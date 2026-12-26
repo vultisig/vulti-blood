@@ -43,6 +43,8 @@ pub struct Contents {
     /// The files' blobs this vault names, and those it no longer does.
     blobs: Vec<str> = []
     gone_blobs: Vec<str> = []
+    /// Who this vault is shared with, and what they get (`app.shares`). None: it was never shared.
+    shared: Option<mac.sharing.State> = .None
     /// The core's list of these entries.
     list: u64 = 0
 }
@@ -102,7 +104,7 @@ fn read_contents(b: [u8], mut c: Contents) -> Option<()> {
     for _ in 0..r { c.recent.push((i.text()?, i.u64()?)) }
     for _ in 0..i.count(12)? { c.last_used.push((i.text()?, i.u64()?)) }
     for _ in 0..i.count(5)? { c.usage.push((i.byte()?, i.text()?)) }
-    if i.flag()? { let _ = mac.sharing.state_in(mut i)? }
+    if i.flag()? { c.shared = .Some(mac.sharing.state_in(mut i)?) }
     // `ShareStatus`: who has what, which is sharing's to show.
     for _ in 0..i.count(21)? {
         let _ = i.byte()?
