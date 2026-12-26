@@ -73,7 +73,7 @@ Two counts: UniFFI's file has **333** calls, and `binding.py` counts those: **30
 | pairing: QR, sessions of two devices, packages | 26 | 83,559 | 36 of 36 | `step6/pairing.md` |
 | slots, passkeys, quick: the locked store, names | 41 | 142,090 | 60 of 60 | `step6/quick.md` |
 | sharing and grants | 23 | 134,219 | 67 of 67 | `step6/sharing.md` |
-| list: `EntryIndex` | 13 | 407,987 and 97,836 | 38 of 38 | `step6/list.md` |
+| list: `EntryIndex` | 13 | 407,987 and 97,836 | 43 of 43 | `step6/list.md` |
 | activity, the decoy vault, backups | 18 | 33,694 | 32 of 32 | `step6/activity.md` |
 | log: the vault's log, what a sync sends | 20 | 83,152 | 28 of 28 | `step6/log.md` |
 | reconcile: reconcile, resolve, mirror, seal | 4 | 43,935 | 30 of 30 | `step6/log.md` |

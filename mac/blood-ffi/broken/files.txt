@@ -24,3 +24,4 @@ site_labels|sites/sites.blood|s/if c == 0x3C2 { 0x3C3 } else { c }/c/
 backup_preamble_length|actlog/backup.blood|s/PREAMBLE_LEN: u64 = 16/PREAMBLE_LEN: u64 = 15/
 backup_header_length|actlog/backup.blood|s/len < 64 || len > MAX_HEADER/len < 65 || len > MAX_HEADER/
 backup_header_length|actlog/backup.blood|s/len > MAX_HEADER + 4 + MAX_PUBLIC { fail/len >= MAX_HEADER + 4 + MAX_PUBLIC { fail/
+site_labels|mac/files.blood|s/at = text_at(l.name, at, mut out)/at = text_at(l.key, at, mut out)/

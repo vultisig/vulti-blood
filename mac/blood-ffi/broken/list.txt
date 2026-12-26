@@ -32,3 +32,8 @@ entry_index_files_found|mac/list.blood|s/ || ix.rows.has(r.inside(), q) { out.pu
 entry_index_moved|mac/list.blood|s/if new != old { moved.push/if true { moved.push/
 object_end|mac/objects.blood|s/|| mac.list.end_index(h)/|| false/
 object_end|mac/objects.blood|s/|| mac.held.end<mac.list.Pick>.*/|| false/
+entry_index_view|mac/list.blood|s/let differ = all ^ any/let differ: u64 = 255/
+entry_index_view|mac/list.blood|s/under\[(kinds \& 511).to_u64()\] += 1/under[(kinds \& 255).to_u64()] += 1/
+entry_index_view|mac/list.blood|s/held |= kinds/held = kinds/
+entry_index_view|mac/list.blood|s/if searching \&\& !ix.last.rows\[i\] { continue }//
+entry_index_view|mac/list.blood|s/by_number(mut v.rows, v.rows.map(|i| of\[i.to_u64()\].to_u64()))//

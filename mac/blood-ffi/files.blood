@@ -249,12 +249,18 @@ pub fn vb_mac_site_labels(host: [u8], mut out: [u8]) -> i32 {
     let .Some(h) = text(host) else { return NONE }
     defer std.text.zeroize(mut h)
     let l = provide { List } { sites.labels(h) }
-    let b = std.bytes.Bytes.with_capacity(12 + l.shown.len() + l.name.len() + l.key.len())
-    defer b.zeroize()
-    mac.wire.put_text(mut b, l.shown)
-    mac.wire.put_text(mut b, l.name)
-    mac.wire.put_text(mut b, l.key)
-    mac.wire.put(b, mut out)
+    // Straight to the caller: a list asks this for each row.
+    if out.len() < 12 + l.shown.len() + l.name.len() + l.key.len() { return TOO_SMALL }
+    let at = text_at(l.shown, 0, mut out)
+    at = text_at(l.name, at, mut out)
+    text_at(l.key, at, mut out).to_i32()
+}
+
+/// A text with its length at `at`, where there is room; where it ends.
+fn text_at(s: str, at: u64, mut out: [u8]) -> u64 {
+    std.bytes.store_u32_le_slice(mut out, at, s.len().to_u32())
+    let _ = std.slice.copy_bytes(mut out[(at + 4)..], s)
+    at + 4 + s.len()
 }
 
 // -------------------------------------------------- the start of a backup

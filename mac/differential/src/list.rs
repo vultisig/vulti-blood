@@ -73,7 +73,8 @@ fn item(r: &mut Rng, nasty: u64) -> Item {
 fn folder(r: &mut Rng, nasty: u64) -> String { if r.chance(8) { format!("{}/{}", words(r, nasty), words(r, nasty)) } else { r.pick(&FOLDER).to_string() } }
 
 /// When: few times, so that many are alike.
-fn time(r: &mut Rng) -> u64 { match r.below(8) { 0 => u64::MAX, 1 => 0, _ => 100 + r.below(6) } }
+/// Close to each other, or apart in any of the eight bytes: rows are sorted by them byte for byte.
+fn time(r: &mut Rng) -> u64 { match r.below(8) { 0 => u64::MAX, 1 => 0, 2 => r.next(), 3 => r.below(6) << (8 * r.below(8)), _ => 100 + r.below(6) } }
 
 pub fn vault_of(r: &mut Rng, n: u64, nasty: u64, ids: u64) -> Vec<Entry> {
     let mut all: Vec<Entry> = (0..n).map(|_| {

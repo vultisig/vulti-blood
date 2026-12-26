@@ -867,23 +867,29 @@ fn Index.view(mut ix: Index, ask: Ask, only: Option<Vec<bool>>) -> View {
     let searching = !q.is_empty()
     let v = View {}
     let n = ix.len()
+    // How many rows count under each set of filters, and the filters that have any: looked at once a set, not once a row.
+    let under: [u32; 512] = [0; 512]
+    let held: u32 = 0
     for i in 0..n {
         let r = ix.rows.rows[i]
         if r.retired != 0 { v.retired = true }
         if !on_side(r, ask.pill, searching) { continue }
         let kinds = ix.kinds[i]
         if r.retired == 0 {
-            if !r.login() || r.totp { v.filter = true }
-            for k in 0..KINDS { if (kinds >> k.to_u32()) & 1 != 0 { v.held[k] = true } }
+            if !v.filter && (!r.login() || r.totp) { v.filter = true }
+            held |= kinds
         }
-        if ix.listed(i, only) && on_side(r, ask.pill, false) { for k in 0..KINDS { v.counts[k] += (kinds >> k.to_u32()) & 1 } }
+        if ix.listed(i, only) && on_side(r, ask.pill, false) { under[(kinds & 511).to_u64()] += 1 }
     }
+    for k in 0..KINDS { v.held[k] = (held >> k.to_u32()) & 1 != 0 }
+    for s in 0..512 { if under[s] != 0 { for k in 0..KINDS { if (s >> k) & 1 != 0 { v.counts[k] += under[s] } } } }
     v.kind = ask.kind
     if ask.pill != NO_PILL && (ask.kind == FILES || ask.kind == NOTES || !v.filter) { v.kind = ALL }
     if searching { ix.search(q) }
     v.rows = Vec.with_capacity(n)
     for row in ix.by_name {
         let i = row.to_u64()
+        if searching && !ix.last.rows[i] { continue }
         let r = ix.rows.rows[i]
         if ask.sort == RETIRED {
             if r.retired == 0 || (only.is_some() && !ix.listed(i, only)) { continue }
@@ -892,14 +898,14 @@ fn Index.view(mut ix: Index, ask: Ask, only: Option<Vec<bool>>) -> View {
             let shown = if v.kind == CODES && ask.factor is .Some(f) { ix.goes(i, f) } else { ix.is_kind(i, v.kind) }
             if !shown { continue }
         }
-        if (searching && !ix.last.rows[i]) || !on_side(r, ask.pill, searching) { continue }
+        if !on_side(r, ask.pill, searching) { continue }
         v.rows.push(row)
     }
     // Every sort is stable, so Name order stays within one time or group.
     match ask.sort {
-        NEWEST => v.rows.sort_by(|a, b| ix.rows.rows[b.to_u64()].created.cmp(ix.rows.rows[a.to_u64()].created)),
-        CHANGED => v.rows.sort_by(|a, b| ix.rows.rows[b.to_u64()].updated.cmp(ix.rows.rows[a.to_u64()].updated)),
-        RETIRED => v.rows.sort_by(|a, b| ix.rows.rows[b.to_u64()].retired.cmp(ix.rows.rows[a.to_u64()].retired)),
+        NEWEST => by_number(mut v.rows, v.rows.map(|i| LAST ^ ix.rows.rows[i.to_u64()].created)),
+        CHANGED => by_number(mut v.rows, v.rows.map(|i| LAST ^ ix.rows.rows[i.to_u64()].updated)),
+        RETIRED => by_number(mut v.rows, v.rows.map(|i| LAST ^ ix.rows.rows[i.to_u64()].retired)),
         LABEL => group(ix.label_group, mut v),
         USERNAME => group(ix.username_group, mut v),
         _ => {},
@@ -910,8 +916,43 @@ fn Index.view(mut ix: Index, ask: Ask, only: Option<Vec<bool>>) -> View {
     v
 }
 
+const LAST: u64 = 18446744073709551615
+
+/// Sorts `rows` by the number each has in `keys`, the smallest first; those with one number keep their order.
+/// Byte by byte, the last one first, and a byte that all have alike is passed over: `sort_by` calls back for each pair.
+fn by_number(mut rows: Vec<u32>, move keys: Vec<u64>) {
+    let n = rows.len()
+    let all = LAST
+    let any: u64 = 0
+    for k in keys { all = all & k; any = any | k }
+    let differ = all ^ any
+    let keys = move keys
+    let rows_to: Vec<u32> = Vec.filled(n, 0)
+    let keys_to: Vec<u64> = Vec.filled(n, 0)
+    for byte in 0..8 {
+        let by = (8 * byte).to_u32()
+        if (differ >> by) & 255 == 0 { continue }
+        let at: [u64; 256] = [0; 256]
+        for k in keys { at[(k >> by) & 255] += 1 }
+        let sum: u64 = 0
+        for b in 0..256 {
+            let c = at[b]
+            at[b] = sum
+            sum += c
+        }
+        for i in 0..n {
+            let b = (keys[i] >> by) & 255
+            keys_to[at[b]] = keys[i]
+            rows_to[at[b]] = rows[i]
+            at[b] += 1
+        }
+        std.mem.swap(mut keys, mut keys_to)
+        std.mem.swap(mut rows, mut rows_to)
+    }
+}
+
 fn group(of: [u32], mut v: View) {
-    v.rows.sort_by(|a, b| of[a.to_u64()].cmp(of[b.to_u64()]))
+    by_number(mut v.rows, v.rows.map(|i| of[i.to_u64()].to_u64()))
     for p in 0..v.rows.len() {
         if p == 0 || of[v.rows[p].to_u64()] != of[v.rows[p - 1].to_u64()] { v.groups.push(Group { first: v.rows[p], count: 0 }) }
         v.groups[v.groups.len() - 1].count += 1

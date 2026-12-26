@@ -41,10 +41,19 @@ const ROOM: usize = 1 << 26;
 static mut OUT: Vec<u8> = Vec::new();
 #[derive(Clone, Copy)]
 struct B(i32);
-fn b(name: &str) -> B { let n = std::ffi::CString::new(name).unwrap(); let op = unsafe { blood_op(n.as_ptr()) }; assert!(op >= 0, "no {name}"); B(op) }
+/// The library's function of this name. Found once: Swift calls it straight.
+fn b(name: &'static str) -> B {
+    static mut FOUND: [(*const u8, i32); 256] = [(std::ptr::null(), 0); 256];
+    let at = name.as_ptr() as usize % 251;
+    #[allow(static_mut_refs)]
+    unsafe { if FOUND[at].0 != name.as_ptr() { FOUND[at] = (name.as_ptr(), found(name)); } B(FOUND[at].1) }
+}
+fn found(name: &str) -> i32 { let n = std::ffi::CString::new(name).unwrap(); let op = unsafe { blood_op(n.as_ptr()) }; assert!(op >= 0, "no {name}"); op }
 impl B {
     fn raw(self, s: &[&[u8]], x: &[u64]) -> usize {
-        let (a, n): (Vec<_>, Vec<_>) = s.iter().map(|s| (s.as_ptr(), s.len())).unzip();
+        // On the stack: a list made for each call would count as Blood's time.
+        let (mut a, mut n) = ([std::ptr::null(); 6], [0; 6]);
+        for (i, s) in s.iter().enumerate() { a[i] = s.as_ptr(); n[i] = s.len(); }
         #[allow(static_mut_refs)]
         let got = unsafe { blood_call(self.0, a.as_ptr(), n.as_ptr(), x.as_ptr(), OUT.as_mut_ptr(), ROOM) };
         assert!(got > 0, "refused: {got}");
@@ -183,7 +192,8 @@ fn main() {
     // The vault's log, the list and the locked store.
     const NOW: u64 = 1_800_000_000;
     for n in [1_000u64, 10_000] {
-        if t.only.as_ref().is_some_and(|o| !format!("logins, {n} ").contains(o.as_str()) && !o.starts_with("log")) && !["VaultLog", "Index", "Quick", "reconcile"].iter().any(|w| t.only.as_ref().unwrap().contains(w)) { continue; }
+        // A part of a name that ends in "1000 logins" is that size alone; one without "logins" may be of no row here.
+        if t.only.as_ref().is_some_and(|o| o.ends_with(" logins") && !format!(", {n} logins").ends_with(&o[o.rfind(' ').map_or(0, |e| o[..e].rfind(' ').unwrap_or(0))..])) { continue; }
         let all = list_cases::large(n);
         let rl = VaultLog::new();
         for e in &all { rl.add(made.vault.seal_entry(e.clone()).unwrap()); }
@@ -237,6 +247,8 @@ fn main() {
         t.row(&format!("QuickStore.toBytes, {n} logins"), &mut || { black_box(rq.to_bytes().unwrap()); }, &mut || { b("quick_store_to_bytes").raw(&[], &[bq]); });
         end(bq); end(bm);
     }
+
+    if t.only.as_ref().is_some_and(|o| o.ends_with(" logins")) { return; }
 
     // Two devices.
     let (me, you) = (Arc::new(Me(vulti_core::pairing::SoftwareIdentity::generate(&mut vulti_core::rng::OsRng))), Arc::new(Me(vulti_core::pairing::SoftwareIdentity::generate(&mut vulti_core::rng::OsRng))));
