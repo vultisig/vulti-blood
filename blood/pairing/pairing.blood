@@ -465,18 +465,53 @@ fn draw(mut out: [u8]) needs { pairing.shares.Vc } fails { Error } {
     try { pairing.shares.fill_bytes(mut out)? } catch { _ => { fail .NoRandom } }
 }
 
-/// `p384::Scalar::random`, and G times it; the scalar is the caller's to
-/// wipe. `.BadPoint` for zero.
-fn ephemeral_pair() -> (pairing.shares.p384.Scalar, Option<pairing.shares.c384.Public>) needs { pairing.shares.Vc } fails { Error } {
+/// Writes over the stack that the call before it used, and gives 0, which must
+/// be used: the compiler drops the call of a function that only wipes its own
+/// array. Deeper than what is done here with the ephemeral scalar (P-384's
+/// multiplication, 7 to 10 KiB: harness-ct, `vct stack`).
+@inline(never)
+fn cover() -> u64 {
+    let a: [u64; 1536] = [0; 1536]
+    std.mem.volatile_zero_slice(mut a)
+    a[1535].black_box()
+}
+
+/// `p384::Scalar::random` as 48 bytes, big-endian, into `secret`, which the
+/// caller wipes, and G times it; none for zero.
+///
+/// The ephemeral scalar is a `Scalar` only in a frame of its own, and the stack
+/// that used is then written over: a `Scalar` is passed by value, and its copies
+/// stayed there where no wipe reached them (decision 14). Between the calls it is
+/// bytes in a block.
+fn ephemeral_pair(mut secret: [u8]) -> Option<pairing.shares.c384.Public> needs { pairing.shares.Vc } fails { Error } {
+    let r = try ephemeral_frame(mut secret)
+    if cover() != 0 { fail .BadPoint }
+    match r { .Ok(p) => p, .Err(e) => { fail e } }
+}
+
+@inline(never)
+fn ephemeral_frame(mut secret: [u8]) -> Option<pairing.shares.c384.Public> needs { pairing.shares.Vc } fails { Error } {
     let k = try { pairing.shares.c384.random_scalar()? } catch { _ => { fail .NoRandom } }
+    defer k.wipe()
+    k.to_bytes(mut secret)
     let p = try { Option.Some(pairing.shares.c384.public(pairing.shares.c384.times_base(k))?) } catch { _ => .None }
-    (k, p)
+    p
 }
 
 /// x-coordinate of secret × peer on P-384, into `x`, which the caller wipes.
-/// Refuses the identity.
-fn ecdh384(secret: pairing.shares.p384.Scalar, peer: pairing.shares.c384.Public, mut x: [u8]) fails { Error } {
-    let shared = try { pairing.shares.c384.public(pairing.shares.c384.times(pairing.shares.c384.point(peer), secret))? } catch { _ => { fail .BadPoint } }
+/// Refuses the identity. `secret` as `ephemeral_pair` has it.
+fn ecdh384(secret: [u8], peer: pairing.shares.c384.Public, mut x: [u8]) fails { Error } {
+    let bad: Option<Error> = try { ecdh_frame(secret, peer, mut x)?; .None } catch { e => .Some(e) }
+    if cover() != 0 { fail .BadPoint }
+    let .Some(e) = bad else { return }
+    fail e
+}
+
+@inline(never)
+fn ecdh_frame(secret: [u8], peer: pairing.shares.c384.Public, mut x: [u8]) fails { Error } {
+    let k = try { pairing.shares.c384.scalar(secret)? } catch { _ => { fail .BadPoint } }
+    defer k.wipe()
+    let shared = try { pairing.shares.c384.public(pairing.shares.c384.times(pairing.shares.c384.point(peer), k))? } catch { _ => { fail .BadPoint } }
     // The compressed form is the parity of y, then x.
     let b: [u8; 49] = [0; 49]
     pairing.shares.c384.encode(shared, mut b)
@@ -636,27 +671,27 @@ fn sign_both(pq: PqKey, message: [u8], mut out: std.bytes.Bytes) needs { pairing
 }
 
 /// The side that shows the QR. Linear: `finish` takes it, or `release`.
-pub linear struct Initiator { offer: Offer, priv ephemeral: pairing.shares.p384.Scalar }
+pub linear struct Initiator { offer: Offer, priv ephemeral: Vec<u8> }
 
 pub fn Initiator.release(move i: Initiator) {
-    i.ephemeral.wipe()
-    let Initiator { offer, ephemeral: _ } = move i
+    let Initiator { offer, ephemeral } = move i
     offer.release()
+    std.Vec.zeroize(mut ephemeral)
 }
 
 /// Random bytes, in order: the ephemeral scalar (48 at a time), the session
 /// id (16), the secret (16). Then the identity is asked for its key.
 pub fn Initiator.new(purpose: Purpose) -> Initiator needs { pairing.shares.Vc, Identity } fails { Error } {
-    let (k, p) = ephemeral_pair()?
-    defer k.wipe()
-    let .Some(public) = p else { fail .BadPoint }
+    let k: Vec<u8> = std.Vec.zeroed_u8(48)
+    errdefer std.Vec.zeroize(mut k)
+    let .Some(public) = ephemeral_pair(mut k)? else { fail .BadPoint }
     let session_id: [u8; 16] = [0; 16]
     let secret: Vec<u8> = std.Vec.zeroed_u8(16)
     errdefer std.Vec.zeroize(mut secret)
     draw(mut session_id)?
     draw(mut secret)?
     let identity = my_public()?
-    Initiator { offer: Offer { purpose, session_id, identity, ephemeral: public, secret: move secret }, ephemeral: k }
+    Initiator { offer: Offer { purpose, session_id, identity, ephemeral: public, secret: move secret }, ephemeral: move k }
 }
 
 /// Process the responder's reply: the message to send back, and the open
@@ -779,13 +814,13 @@ pub fn Responder.respond(offer: Offer, allowed: Option<[Pin]>) -> (Vec<u8>, Resp
 
 fn respond_as(me: pairing.shares.c256.Public, pq: PqKey, offer: Offer, move pin_pq: Vec<u8>) -> (Vec<u8>, Responder) needs { pairing.shares.Vc, Identity } fails { Error } {
     let my_public = pq.public.clone()
-    let (k, p) = ephemeral_pair()?
-    defer k.wipe()
-    let .Some(eph_public) = p else { fail .BadPoint }
+    let k: [u8; 48] = [0; 48]
+    defer std.mem.volatile_zero(mut k)
+    let .Some(eph_public) = ephemeral_pair(mut k)? else { fail .BadPoint }
     let x: Vec<u8> = std.Vec.zeroed_u8(48)
     let kem_seed: Vec<u8> = std.Vec.zeroed_u8(64)
     let ready = try prepare(k, offer, mut x, mut kem_seed)
-    k.wipe()
+    std.mem.volatile_zero(mut k)
     if ready is .Err(e) {
         std.Vec.zeroize(mut x)
         std.Vec.zeroize(mut kem_seed)
@@ -814,7 +849,7 @@ fn respond_as(me: pairing.shares.c256.Public, pq: PqKey, offer: Offer, move pin_
     (out.into_vec(), move responder)
 }
 
-fn prepare(k: pairing.shares.p384.Scalar, offer: Offer, mut x: [u8], mut kem_seed: [u8]) needs { pairing.shares.Vc } fails { Error } {
+fn prepare(k: [u8], offer: Offer, mut x: [u8], mut kem_seed: [u8]) needs { pairing.shares.Vc } fails { Error } {
     ecdh384(k, offer.ephemeral, mut x)?
     draw(mut kem_seed)?
 }

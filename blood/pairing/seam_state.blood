@@ -31,16 +31,21 @@ fn SoftwareIdentity.put_state(s: SoftwareIdentity, mut b: std.bytes.Bytes) {
 
 fn Initiator.put_state(i: Initiator, mut b: std.bytes.Bytes) {
     put_offer(mut b, i.offer)
-    let k: [u8; 48] = [0; 48]
-    i.ephemeral.to_bytes(mut k)
-    b.push_bytes(k)
-    std.mem.volatile_zero(mut k)
+    b.push_bytes(i.ephemeral)
+}
+
+@inline(never)
+fn is_scalar(s: [u8]) -> bool {
+    try { let k = pairing.shares.c384.scalar(s)?; k.wipe(); true } catch { _ => false }
 }
 
 fn Initiator.of_state(s: [u8]) -> Initiator fails { Error } {
-    let k = try { pairing.shares.c384.scalar(s[116..164])? } catch { _ => { fail .Malformed } }
-    defer k.wipe()
-    Initiator { offer: Offer.from_bytes(s[0..116])?, ephemeral: k }
+    let good = is_scalar(s[116..164])
+    if !good || cover() != 0 { fail .Malformed }
+    let offer = Offer.from_bytes(s[0..116])?
+    let k: Vec<u8> = std.Vec.zeroed_u8(48)
+    let _ = std.slice.copy_bytes(mut k, s[116..164])
+    Initiator { offer: move offer, ephemeral: move k }
 }
 
 fn Responder.put_state(r: Responder, mut b: std.bytes.Bytes) {
