@@ -1,35 +1,44 @@
 /// The notice between the app and its AutoFill extension that a code waits to be sent (`CodesOutWatch`,
-/// apple/Shared/Core/SharedContainer.swift:461 and 580-605). The Swift hears it through CoreFoundation's Darwin centre; this asks the
-/// same system directly whether it came, so nothing of macOS calls into Blood: `came` from the app's own timer, a few times a
-/// second, reads one word of shared memory. A notice says nothing but its name; any program can send it.
+/// apple/Shared/Core/SharedContainer.swift:461 and 580-605). The Swift hears it through CoreFoundation's Darwin centre; this is the same
+/// system underneath, which writes into a pipe of its own: `sh.fd(watch.fd(), msg)`, and then `came`. A notice says nothing but its name;
+/// any program can send it.
 namespace ui_shell.notice
 
 extern service Sys {
-    priv fn register(name: std.ffi.CStr, mut token: i32) -> u32 = "notify_register_check"
-    priv fn check(token: i32, mut came: i32) -> u32 = "notify_check"
+    priv fn register(name: std.ffi.CStr, mut fd: i32, flags: i32, mut token: i32) -> u32 = "notify_register_file_descriptor"
     priv fn cancel(token: i32) -> u32 = "notify_cancel"
     priv fn post(name: std.ffi.CStr) -> u32 = "notify_post"
 }
 
-pub linear struct Watch { priv token: i32 }
+/// `end` closes the pipe: take its number out of `sh.fd` first.
+pub linear struct Watch { priv token: i32, priv hears: i32 }
 
 /// None: macOS would not have it.
 pub fn watch(name: std.ffi.CStr) -> Option<Watch> needs { Sys } {
     let token: i32 = 0
-    if Sys.register(name, mut token) != 0 { return .None }
-    // The first check always says yes.
-    let came: i32 = 0
-    let _ = Sys.check(token, mut came)
-    .Some(Watch { token })
+    let hears: i32 = -1
+    if Sys.register(name, mut hears, 0, mut token) != 0 || hears < 0 { return .None }
+    .Some(Watch { token, hears })
 }
 
-/// Whether one or more came since the last time.
-pub fn Watch.came(w: Watch) -> bool needs { Sys } {
-    let came: i32 = 0
-    Sys.check(w.token, mut came) == 0 && came != 0
+/// For the window to wait on.
+pub fn Watch.fd(w: Watch) -> i32 { w.hears }
+
+/// Whether one or more came since the last time. Does not wait.
+pub fn Watch.came(w: Watch) -> bool needs { std.os.Libc } {
+    let any = false
+    let room: [u8; 256] = [0; 256]
+    // The pipe is macOS's, which would wait: so it is looked at before each reading.
+    for _ in 0..64 {
+        let p = std.os.poll_batch(w.hears, std.os.POLLIN)
+        if (std.os.Libc.poll(mut p, std.ffi.CNfds.from_u64(1), 0) ?? 0) <= 0 { break }
+        if (std.os.Libc.read(w.hears, mut room) ?? 0) <= 0 { break }
+        any = true
+    }
+    any
 }
 pub fn Watch.end(move w: Watch) needs { Sys } {
-    let Watch { token } = w
+    let Watch { token, .. } = w
     let _ = Sys.cancel(token)
 }
 pub fn post(name: std.ffi.CStr) -> bool needs { Sys } { Sys.post(name) == 0 }

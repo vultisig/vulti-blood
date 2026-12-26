@@ -11,6 +11,7 @@ pub shareable extern service Dispatch {
     priv fn semaphore(start: i64) -> Option<Semaphore> = "dispatch_semaphore_create"
     priv fn signal(s: Semaphore) -> i64 = "dispatch_semaphore_signal"
     priv fn wait(s: Semaphore, until: u64) -> i64 = "dispatch_semaphore_wait"
+    priv fn release(s: Semaphore) = "dispatch_release"
     priv fn time(from_: u64, plus: i64) -> u64 = "dispatch_time"
     priv fn queue(name: std.ffi.CStr, kind: Option<Queue>) -> Option<Queue> = "dispatch_queue_create"
     priv fn sync(q: Queue, with_: Option<std.ffi.Ptr<u8>>, f: std.ffi.CFn<fn(Option<std.ffi.Ptr<u8>>) -> ()>) = "dispatch_sync_f"
@@ -32,6 +33,9 @@ pub fn Semaphore.wait(s: Semaphore, millis: u64) -> bool needs { Dispatch } {
 }
 /// Whether it has come already.
 pub fn Semaphore.came(s: Semaphore) -> bool needs { Dispatch } { Dispatch.wait(s, 0) == 0 }
+
+/// A twentieth of a thousandth of a second, for one that waits for another thread's next line. Its semaphore is not kept: nobody signals it.
+pub fn Semaphore.pause(s: Semaphore) needs { Dispatch } { let _ = Dispatch.wait(s, Dispatch.time(0, 50_000)); Dispatch.release(s) }
 
 /// A queue that runs one thing at a time.
 pub fn serial(name: std.ffi.CStr) -> Option<Queue> needs { Dispatch } { Dispatch.queue(name, .None) }

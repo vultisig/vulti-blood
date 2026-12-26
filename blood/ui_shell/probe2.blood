@@ -63,7 +63,7 @@ fn account_door(path: str) needs { std.sys.Stdio, std.sys.Fs, std.os.Libc, ui_sh
 }
 
 /// Jobs that all end in No, for their file and folder are nowhere: that each answer comes, once, by both ways of asking.
-fn many_jobs() needs { std.sys.Stdio, std.tasks.Tasks, ui_shell.jobs.Entry, ui_shell.wait.Dispatch } {
+fn many_jobs() needs { std.sys.Stdio, std.os.Libc, std.tasks.Tasks, ui_shell.jobs.Entry, ui_shell.wait.Dispatch } {
     let asked: Vec<ui_shell.jobs.Ticket> = []
     for i in 0..60 { if ui_shell.jobs.start(.Trash { path: "/vulti-blood-probe/none/$i" }) is .Some(t) { asked.push(t) } }
     say("60 jobs are started", asked.len() == 60)
@@ -79,6 +79,17 @@ fn many_jobs() needs { std.sys.Stdio, std.tasks.Tasks, ui_shell.jobs.Entry, ui_s
         turns += 1
     }
     say("50 were asked for in turns", came == 50)
+    match ui_shell.bell.Bell.new() {
+        .Some(bell) => {
+            let quiet = !rang(bell)
+            let t = ui_shell.jobs.start_with(.Where { bookmark: b"none" }, bell)
+            let p = std.os.poll_batch(bell.fd(), std.os.POLLIN)
+            let woke = (std.os.Libc.poll(mut p, std.ffi.CNfds.from_u64(1), 5000) ?? 0) == 1
+            bell.quiet()
+            say("one with a bell rings it, with its answer there", quiet && woke && (if t is .Some(x) { x.answer() is .Some(_) } else { false }))
+        }
+        .None => say("there is a bell", false)
+    }
     let again = false
     for i in 0..std.num.min(asked.len(), 50) { if asked[i].answer() is .Some(_) { again = true } }
     say("none answers twice", !again)
@@ -196,6 +207,7 @@ fn heard() needs { std.sys.Stdio, ui_shell.notice.Sys, ui_shell.asker.Processes,
     match move ui_shell.notice.watch(c"org.vulti.blood.probe.codes") {
         .Some(w) => {
             say("a notice came before any was sent (must be no)", w.came())
+            say("its pipe has a number", w.fd() > 2)
             say("one is sent", ui_shell.notice.post(c"org.vulti.blood.probe.codes"))
             say("it came", w.came())
             say("it came again (must be no)", w.came())
@@ -245,7 +257,7 @@ fn turn(a: ui_shell.cf.Ref) needs { Look, ui_shell.cf.Sys, objc.AutoreleasePool 
 }
 
 /// A window, and in it what `which` names. The main thread goes on turning and asks for the answer, as the screens will.
-fn windows(which: str, path: str) needs { std.sys.Stdio, Look, ui_shell.iphone.Kit, ui_shell.show.Kit, ui_shell.auth.La, ui_shell.camera.Av, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.jobs.Entry, objc.Runtime, objc.ClassRuntime, objc.AutoreleasePool, std.Unsafe } {
+fn windows(which: str, path: str) needs { std.sys.Stdio, std.sys.Clock, std.os.Libc, ui_shell.lock_on.Notes, ui_shell.lock_on.Io, Look, ui_shell.iphone.Kit, ui_shell.show.Kit, ui_shell.auth.La, ui_shell.camera.Av, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.jobs.Entry, objc.Runtime, objc.ClassRuntime, objc.AutoreleasePool, std.Unsafe } {
     let .Some(a) = Look.app(Look.app_class()) else { say("there is an application", false); return }
     let _ = Look.policy(a, 0)
     Look.launched(a)
@@ -268,11 +280,19 @@ fn windows(which: str, path: str) needs { std.sys.Stdio, Look, ui_shell.iphone.K
     }
     match move job {
         .Some(j) => {
-            let .Some(t) = ui_shell.jobs.start(move j) else { say("the job is started", false); return }
+            let .Some(bell) = ui_shell.bell.Bell.new() else { say("there is a bell", false); return }
+            let .Some(t) = ui_shell.jobs.start_with(move j, bell) else { say("the job is started", false); return }
             let turns: u64 = 0
             loop {
                 match move t.answer() {
-                    .Some(r) => { std.sys.Stdio.eprintln("the answer: ${told(r)}"); r.wipe(); break }
+                    .Some(r) => {
+                        std.sys.Stdio.eprintln("the answer: ${told(r)}")
+                        // It rings a moment after the answer is there.
+                        std.sys.Clock.sleep(std.time.nanos(50_000_000))
+                        say("the bell rang", rang(bell))
+                        r.wipe()
+                        break
+                    }
                     .None => { turn(a); turns += 1 }
                 }
             }
@@ -283,7 +303,27 @@ fn windows(which: str, path: str) needs { std.sys.Stdio, Look, ui_shell.iphone.K
                 say("the share menu is shown", ui_shell.show.share(.Text { text: "vulti test code" }, ui_shell.show.Spot { x: 20.0, y: 20.0, w: 100.0, h: 30.0 }))
                 for _ in 0..200 { turn(a) }
             }
-            "iphone" => match move ui_shell.iphone.open() {
+            // Two minutes, and longer over a sleep: lock the screen, put the Mac to sleep, come back.
+            "locks" => {
+                let .Some(bell) = ui_shell.bell.Bell.new() else { say("there is a bell", false); return }
+                let .Some(watch) = ui_shell.lock_on.watch(bell) else { say("the watch is set up", false); return }
+                say("the watch is set up", true)
+                for _ in 0..2400 {
+                    turn(a)
+                    if !rang(bell) { continue }
+                    bell.quiet()
+                    while watch.next() is .Some(e) {
+                        std.sys.Stdio.eprintln("came: $e, locks: ${if e.locks() { "yes" } else { "no" }}")
+                        if e != .Sleep { continue }
+                        // As if locking took three seconds: a Mac that slept meanwhile has a clock on the wall that went further.
+                        let from_ = std.sys.Clock.wall().ns
+                        std.sys.Clock.sleep(std.time.nanos(3_000_000_000))
+                        say("the Mac was awake until the app was done", std.sys.Clock.wall().ns - from_ < 5_000_000_000)
+                    }
+                }
+                watch.end()
+            }
+            "iphone" => match move ui_shell.iphone.open(.None) {
                 .Some(i) => {
                     say("something was chosen in the menu", i.menu("Import from iPhone or iPad", ui_shell.show.Spot { x: 20.0, y: 20.0, w: 100.0, h: 30.0 }))
                     let came: u64 = 0
@@ -304,7 +344,7 @@ fn windows(which: str, path: str) needs { std.sys.Stdio, Look, ui_shell.iphone.K
                 }
                 .None => say("the job is started", false)
             }
-            _ => std.sys.Stdio.eprintln("windows: one of open, image, folder, save, photos, touch, camera, share, iphone, look FILE, look-lock FILE")
+            _ => std.sys.Stdio.eprintln("windows: one of open, image, folder, save, photos, touch, camera, share, iphone, locks, look FILE, look-lock FILE")
         }
     }
 }

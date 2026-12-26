@@ -1,6 +1,34 @@
 /// When the vault locks by itself: the Mac sleeps, another account is switched to, the screen locks; and, as the Swift's
-/// `watchForLock` (apple/Mac/VultiMacApp.swift), when the app comes to the front. A class made here hears them.
+/// `watchForLock` (apple/Mac/VultiMacApp.swift:173-196), when the app comes to the front.
+///
+/// The Swift locks inside macOS's own notice, so it is done before the Mac sleeps. Here the notice only rings the app's bell, and the
+/// window locks in its next turn. **For sleep that could be after waking, so here the Mac is held awake until the app has dealt with
+/// it** (`IORegisterForSystemPower`; macOS waits 30 seconds at most): the call of `next` after the one that gave `Sleep` lets it go.
 namespace ui_shell.lock_on
+
+@derive(Copy, Eq, Show)
+pub enum Event { Sleep, OtherAccount, ScreenLocked, Front }
+/// Whether the vault locks for it; `Front` is the time to look at the shared folder again.
+pub fn Event.locks(e: Event) -> bool { e != .Front }
+
+/// What came, the oldest first. `held`: what macOS waits to hear before it sleeps, 0 for nothing. `root`: the connection to say it on.
+struct Heard { events: Vec<(Event, i64)>, given: i64, root: u32, bell: ui_shell.bell.Bell }
+
+/// Lets the Mac sleep now.
+service Power { fn allow(held: i64) }
+
+/// The next event; the one before it is dealt with, so if it held the Mac awake it does no longer.
+fn Heard.next(mut h: Heard) -> Option<Event> needs { Power } {
+    if h.given != 0 { Power.allow(h.given); h.given = 0 }
+    if h.events.is_empty() { return .None }
+    let (e, held) = h.events.remove(0) ?? { return .None }
+    h.given = held
+    .Some(e)
+}
+/// Nobody asks any more: nothing may hold the Mac.
+fn Heard.release(mut h: Heard) needs { Power } {
+    while h.next() is .Some(_) {}
+}
 
 extern service Notes {
     @objc_class("NSWorkspace") fn workspace() -> objc.ObjcClass
@@ -10,37 +38,108 @@ extern service Notes {
     @objc("sharedWorkspace") fn shared(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
     @objc("notificationCenter") fn its_center(w: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
     @objc("defaultCenter") fn default(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
-    @objc("new") fn make(c: objc.ObjcClass) -> Option<ui_shell.cf.Own>
     @objc("addObserver:selector:name:object:") fn observe(c: ui_shell.cf.Ref, o: ui_shell.cf.Ref, s: objc.ObjcSel, name: ui_shell.cf.Ref, of: Option<ui_shell.cf.Ref>)
     @objc("removeObserver:") fn forget(c: ui_shell.cf.Ref, o: ui_shell.cf.Ref)
+    @c_symbol("ui_shell_on_account") priv fn account_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>
+    @c_symbol("ui_shell_on_screen") priv fn screen_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>
+    @c_symbol("ui_shell_on_front") priv fn front_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>
+    @c_symbol("ui_shell_on_power") priv fn power_fn() -> std.ffi.CFn<fn(u64, u32, u32, i64) -> ()>
 }
 
-pub linear struct Watch { priv observer: ui_shell.cf.Own }
+extern service Io {
+    priv fn register(word: u64, mut port: u64, f: std.ffi.CFn<fn(u64, u32, u32, i64) -> ()>, mut notifier: u32) -> u32 = "IORegisterForSystemPower"
+    priv fn on_queue(port: u64, q: Option<ui_shell.wait.Queue>) = "IONotificationPortSetDispatchQueue"
+    priv fn forget(mut notifier: u32) -> i32 = "IODeregisterForSystemPower"
+    priv fn close(root: u32) -> i32 = "IOServiceClose"
+    priv fn end_port(port: u64) = "IONotificationPortDestroy"
+    priv fn allow(root: u32, held: i64) -> i32 = "IOAllowPowerChange"
+}
+/// `kIOMessageCanSystemSleep`: may it, for nobody uses it? `kIOMessageSystemWillSleep`: it will.
+const MAY_IT: u32 = 0xE000_0270
+const IT_WILL: u32 = 0xE000_0280
 
-/// `lock` and `front` are the app's, each a `@c_fn` of (self, _cmd, notification), called on the main thread.
-/// On the main thread. None if anything of it could not be set up: then the app must not say that it locks by itself.
-pub fn watch(lock: std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>, front: std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>) -> Option<Watch> needs { Notes, ui_shell.cf.Sys, objc.Runtime, objc.ClassRuntime, std.Unsafe } {
-    let .Ok(b) = objc.allocate_class(Notes.object_class(), "VultiBloodLockWatch") else { return .None }
-    let ok = method(mut b, c"lockNow:", lock)
-    ok = method(mut b, c"cameToFront:", front) && ok
-    if !ok {
-        objc.dispose_class(move b)
-        return .None
+pub linear struct Watch { priv observer: ui_shell.cf.Own, priv box: u64, priv root: u32, priv notifier: u32, priv port: u64, priv queue: ui_shell.wait.Queue }
+
+layer Power.Live(root: u32): Power needs { Io } { fn allow(held: i64) { let _ = Io.allow(root, held) } }
+
+/// The box, from whichever thread; the other holds it for a moment at most. None once the watch has ended.
+fn taken(box: u64) -> Option<Heard> needs { ui_shell.wait.Dispatch } {
+    loop {
+        match move std.hot.try_box_claim<Heard>(box) {
+            .Claimed { value } => return .Some(move value)
+            .Invalid => return .None
+            .Busy => if ui_shell.wait.Semaphore.new() is .Some(s) { s.pause() }
+        }
     }
-    let .Some(o) = Notes.make(objc.register_class(move b)) else { return .None }
-    let all = try attach(o.lend())
-    if all is .Ok(true) { return .Some(Watch { observer: move o }) }
-    // A partial watch would lock on some of them and look whole.
+}
+
+fn came(box: u64, e: Event, held: i64) needs { ui_shell.wait.Dispatch, std.os.Libc } {
+    let .Some(h) = taken(box) else { return }
+    h.events.push((e, held))
+    let bell = h.bell
+    let _ = std.hot.try_box_put<Heard>(box, move h)
+    bell.ring()
+}
+
+@target(os: "macos")
+@c_fn("ui_shell_on_account")
+pub fn on_account(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _note: u64) { provide { std.Unsafe } { provide { objc.Runtime, objc.ClassRuntime, ui_shell.wait.Dispatch, std.os.Libc } { came(ui_shell.show.word_of(this), .OtherAccount, 0) } } }
+@target(os: "macos")
+@c_fn("ui_shell_on_screen")
+pub fn on_screen(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _note: u64) { provide { std.Unsafe } { provide { objc.Runtime, objc.ClassRuntime, ui_shell.wait.Dispatch, std.os.Libc } { came(ui_shell.show.word_of(this), .ScreenLocked, 0) } } }
+@target(os: "macos")
+@c_fn("ui_shell_on_front")
+pub fn on_front(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _note: u64) { provide { std.Unsafe } { provide { objc.Runtime, objc.ClassRuntime, ui_shell.wait.Dispatch, std.os.Libc } { came(ui_shell.show.word_of(this), .Front, 0) } } }
+
+/// On a queue of its own, for macOS waits and the main thread may be busy. It first asks whether it may sleep for want of use, which
+/// is answered at once: another program can still say no, and then nothing has happened.
+@target(os: "macos")
+@c_fn("ui_shell_on_power")
+pub fn on_power(box: u64, _service: u32, what: u32, held: i64) {
+    provide { Io, ui_shell.wait.Dispatch, std.os.Libc } {
+        if what == IT_WILL { came(box, .Sleep, held) }
+        if what == MAY_IT {
+            let .Some(h) = taken(box) else { return }
+            let root = h.root
+            let _ = std.hot.try_box_put<Heard>(box, move h)
+            let _ = Io.allow(root, held)
+        }
+    }
+}
+
+/// Rings `bell` for each event. None if anything of it could not be set up: then the app must not say that it locks by itself.
+pub fn watch(bell: ui_shell.bell.Bell) -> Option<Watch> needs { Notes, Io, ui_shell.show.Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.ClassRuntime, std.Unsafe } {
+    let .Some(queue) = ui_shell.wait.serial(c"vulti.blood.power") else { return .None }
+    let .Some(account) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>(Notes.account_fn()) else { return .None }
+    let .Some(screen) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>(Notes.screen_fn()) else { return .None }
+    let .Some(front) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>(Notes.front_fn()) else { return .None }
+    let box = std.hot.box_new_shared<Heard>(Heard { events: [], given: 0, root: 0, bell })
+    let made = ui_shell.show.helper(Notes.object_class(), "VultiBloodLockWatch", c"VultiBloodLockWatch", [(c"accountLeft:", account, "v@:@"), (c"screenLocked:", screen, "v@:@"), (c"cameToFront:", front, "v@:@")], box)
+    let .Some(o) = move made else { let _ = std.hot.try_box_into_inner<Heard>(box); return .None }
+    let port: u64 = 0
+    let notifier: u32 = 0
+    let root = Io.register(box, mut port, Notes.power_fn(), mut notifier)
+    if root != 0 {
+        std.hot.with_box_mut<Heard, ()>(box) { mut h => h.root = root }
+        // Nothing is told before this.
+        Io.on_queue(port, .Some(queue))
+        if (try attach(o.lend())) is .Ok(true) { return .Some(Watch { observer: move o, box, root, notifier, port, queue }) }
+        // A partial watch would lock on some of them and look whole.
+        still(root, notifier, port, queue)
+    }
     detach(o.lend())
     o.drop()
+    let _ = std.hot.try_box_into_inner<Heard>(box)
     .None
 }
 
-fn method(mut b: objc.ClassBuilder, name: std.ffi.CStr, f: std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>) -> bool needs { objc.Runtime, objc.ClassRuntime, std.Unsafe } {
-    match objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>(f) {
-        .Some(imp) => objc.add_method(mut b, objc.Runtime.sel_register(name), imp, "v@:@") is .Ok(_)
-        .None => false
-    }
+fn still(root: u32, notifier: u32, port: u64, queue: ui_shell.wait.Queue) needs { Io, ui_shell.wait.Dispatch } {
+    let n = notifier
+    let _ = Io.forget(mut n)
+    Io.on_queue(port, .None)
+    queue.drained()
+    Io.end_port(port)
+    let _ = Io.close(root)
 }
 
 fn attach(o: ui_shell.cf.Ref) -> bool needs { Notes, ui_shell.cf.Sys, objc.Runtime } fails { ui_shell.cf.Refused } {
@@ -48,12 +147,10 @@ fn attach(o: ui_shell.cf.Ref) -> bool needs { Notes, ui_shell.cf.Sys, objc.Runti
     let .Some(ws) = Notes.its_center(w) else { return false }
     let .Some(far) = Notes.default(Notes.distributed()) else { return false }
     let .Some(near) = Notes.default(Notes.center()) else { return false }
-    let lock = objc.Runtime.sel_register(c"lockNow:")
-    Notes.observe(ws, o, lock, ui_shell.cf.constant(c"NSWorkspaceWillSleepNotification")?, .None)
-    Notes.observe(ws, o, lock, ui_shell.cf.constant(c"NSWorkspaceSessionDidResignActiveNotification")?, .None)
+    Notes.observe(ws, o, objc.Runtime.sel_register(c"accountLeft:"), ui_shell.cf.constant(c"NSWorkspaceSessionDidResignActiveNotification")?, .None)
     let screen = ui_shell.cf.text("com.apple.screenIsLocked")?
     defer screen.drop()
-    Notes.observe(far, o, lock, screen.lend(), .None)
+    Notes.observe(far, o, objc.Runtime.sel_register(c"screenLocked:"), screen.lend(), .None)
     Notes.observe(near, o, objc.Runtime.sel_register(c"cameToFront:"), ui_shell.cf.constant(c"NSApplicationDidBecomeActiveNotification")?, .None)
     true
 }
@@ -64,8 +161,28 @@ fn detach(o: ui_shell.cf.Ref) needs { Notes } {
     if Notes.default(Notes.center()) is .Some(c) { Notes.forget(c, o) }
 }
 
-pub fn Watch.end(move w: Watch) needs { Notes, ui_shell.cf.Sys } {
-    let Watch { observer } = w
+/// What came; ask until there is none, **each event dealt with before the next call**: that call lets the Mac sleep. When the bell
+/// rang, and at least once in each turn.
+pub fn Watch.next(w: Watch) -> Option<Event> needs { Io, ui_shell.wait.Dispatch } {
+    let .Some(h) = taken(w.box) else { return .None }
+    let e = provide { Power.Live(w.root) } { h.next() }
+    let _ = std.hot.try_box_put<Heard>(w.box, move h)
+    e
+}
+
+pub fn Watch.end(move w: Watch) needs { Notes, Io, ui_shell.cf.Sys, ui_shell.wait.Dispatch } {
+    let Watch { observer, box, root, notifier, port, queue } = w
     detach(observer.lend())
+    let n = notifier
+    let _ = Io.forget(mut n)
+    Io.on_queue(port, .None)
+    queue.drained()
+    if taken(box) is .Some(h) {
+        provide { Power.Live(root) } { h.release() }
+        let _ = std.hot.try_box_put<Heard>(box, move h)
+        let _ = std.hot.try_box_into_inner<Heard>(box)
+    }
+    Io.end_port(port)
+    let _ = Io.close(root)
     observer.drop()
 }

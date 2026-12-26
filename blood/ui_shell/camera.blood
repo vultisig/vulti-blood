@@ -72,7 +72,7 @@ pub extern service Vision {
 }
 
 /// A code as read: `len` bytes of `text`. The passkey sign-in code of a browser is only noted.
-struct Look { text: [u8; 8192], len: u64, passkey: bool, last: f64, came: ui_shell.wait.Semaphore, noted: ui_shell.wait.Semaphore }
+struct Look { text: [u8; 8192], len: u64, passkey: bool, last: f64, came: ui_shell.wait.Semaphore, noted: ui_shell.wait.Semaphore, bell: Option<ui_shell.bell.Bell> }
 
 /// `PasskeyCode.matches`: "FIDO:/" in either case.
 pub fn is_passkey_code(text: [u8]) -> bool {
@@ -136,14 +136,17 @@ pub fn read_file(path: str, mut into: std.bytes.Bytes) -> bool needs { Vision, u
 @target(os: "macos")
 @c_fn("ui_shell_frame")
 pub fn hear_frame(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _output: u64, sample: u64, _connection: u64) {
-    provide { std.Unsafe } { provide { Av, Vision, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.ClassRuntime, objc.DarwinAutoreleasePool } {
+    provide { std.Unsafe } { provide { Av, Vision, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.ClassRuntime, objc.DarwinAutoreleasePool, std.os.Libc } {
         let box: u64 = 0
         objc.with_receiver<()>(this) { id =>
             if objc.object_class<objc.AnyObj>(id) is .Some(cls) && objc.class_ivar(cls, "_look") is .Some(iv) { box = objc.ivar_get<u64, objc.AnyObj>(id, iv) }
         }
         if std.hot.try_box_take<Look>(box) is .Some(k) {
+            let (len, passkey, bell) = (k.len, k.passkey, k.bell)
             one_frame(mut k, sample)
+            let new = k.len != len || k.passkey != passkey
             let _ = std.hot.try_box_put<Look>(box, move k)
+            if new { ui_shell.bell.ring(bell) }
         }
     } }
 }
@@ -217,8 +220,8 @@ fn delegate_class() -> Option<objc.ObjcClass> needs { Av, objc.Runtime, objc.Cla
     }
 }
 
-/// Starts the camera, which must be allowed already. Not on the main thread: starting takes a moment.
-pub fn start() -> Scan needs { Av, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.ClassRuntime, objc.AutoreleasePool, std.Unsafe } fails { NoCamera, ui_shell.cf.Refused } {
+/// Starts the camera, which must be allowed already. `bell` rings when `wait` has something. Not on the main thread: starting takes a moment.
+pub fn start(bell: Option<ui_shell.bell.Bell>) -> Scan needs { Av, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.ClassRuntime, objc.AutoreleasePool, std.Unsafe } fails { NoCamera, ui_shell.cf.Refused } {
     if !allowed() { fail NoCamera.NotAllowed }
     let video = ui_shell.cf.constant(c"AVMediaTypeVideo")?
     let .Some(device) = Av.device(Av.device_class(), video) else { fail NoCamera.NoneFound }
@@ -243,7 +246,7 @@ pub fn start() -> Scan needs { Av, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc
     let .Some(noted) = ui_shell.wait.Semaphore.new() else { fail NoCamera.Failed }
     let .Some(frames) = ui_shell.wait.serial(c"vulti.blood.camera.frames") else { fail NoCamera.Failed }
     if !Av.can_output(session.lend(), output.lend()) { fail NoCamera.Failed }
-    let box = std.hot.box_new_shared<Look>(Look { text: [0; 8192], len: 0, passkey: false, last: 0.0, came, noted })
+    let box = std.hot.box_new_shared<Look>(Look { text: [0; 8192], len: 0, passkey: false, last: 0.0, came, noted, bell })
     let this = std.ffi.Ptr.from_raw<u8>(delegate.lend().raw)
     objc.with_receiver<()>(this) { id =>
         if objc.class_ivar(cls, "_look") is .Some(iv) { objc.ivar_set<u64, objc.AnyObj>(id, iv, box) }

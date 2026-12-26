@@ -1,0 +1,39 @@
+namespace ui_shell.bell
+
+fn waits(b: Bell) -> bool needs { std.os.Libc } {
+    let p = std.os.poll_batch(b.fd(), std.os.POLLIN)
+    (std.os.Libc.poll(mut p, std.ffi.CNfds.from_u64(1), 0) ?? 0) > 0
+}
+
+test "it rings until it is quieted, and says nothing else" { provide { std.os.Libc } {
+    let .Some(b) = Bell.new() else { assert false; return }
+    assert !waits(b)
+    // Quiet already: it does not wait for a ring.
+    b.quiet()
+    b.ring()
+    assert waits(b)
+    ring(.Some(b))
+    ring(.None)
+    let got: [u8; 8] = [9; 8]
+    assert (std.os.Libc.read(b.fd(), mut got) ?? 0) == 2
+    assert got[0] == 1 && got[1] == 1 && !waits(b)
+    b.ring()
+    b.quiet()
+    assert !waits(b)
+} }
+
+test "one that nobody hears does not hold up who rings, and one quiet is enough after any number" { provide { std.os.Libc } {
+    let .Some(b) = Bell.new() else { assert false; return }
+    for _ in 0..300_000 { b.ring() }
+    assert waits(b)
+    b.quiet()
+    assert !waits(b)
+    b.ring()
+    assert waits(b)
+} }
+
+test "it rings from another thread" { provide { std.os.Libc, std.tasks.PoolTasks } {
+    let .Some(b) = Bell.new() else { assert false; return }
+    scope { let t: std.tasks.Task<(), std.tasks.NoError> = fork { b.ring() }; t.join_ok() }
+    assert waits(b)
+} }

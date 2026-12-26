@@ -1,0 +1,37 @@
+namespace ui_shell.lock_on
+
+layer Power.Log(box: u64): Power { fn allow(held: i64) { std.hot.with_box_mut<Vec<i64>, ()>(box) { mut l => l.push(held) } } }
+fn log(box: u64) -> Vec<i64> { std.hot.with_box<Vec<i64>, Vec<i64>>(box) { l => l.clone() } }
+
+test "the Mac sleeps only after the app has dealt with it" { provide { std.os.Libc } {
+    let box = std.hot.box_new<Vec<i64>>([])
+    let none: Vec<i64> = []
+    let .Some(bell) = ui_shell.bell.Bell.new() else { assert false; return }
+    provide { Power.Log(box) } {
+        let h = Heard { events: [(.Front, 0), (.Sleep, 7), (.ScreenLocked, 0), (.Sleep, 8)], given: 0, root: 1, bell }
+        assert h.next() == .Some(.Front)
+        assert h.next() == .Some(.Sleep)
+        // It is still being dealt with.
+        assert log(box) == none
+        assert h.next() == .Some(.ScreenLocked) && log(box) == [7]
+        assert h.next() == .Some(.Sleep) && log(box) == [7]
+        assert h.next() is .None && log(box) == [7, 8]
+        // Once each.
+        assert h.next() is .None && log(box) == [7, 8]
+    }
+} }
+
+test "a watch that ends holds nothing" { provide { std.os.Libc } {
+    let box = std.hot.box_new<Vec<i64>>([])
+    let .Some(bell) = ui_shell.bell.Bell.new() else { assert false; return }
+    provide { Power.Log(box) } {
+        let h = Heard { events: [(.Sleep, 8), (.Front, 0), (.Sleep, 9)], given: 7, root: 1, bell }
+        h.release()
+    }
+    assert log(box) == [7, 8, 9]
+} }
+
+test "what locks" {
+    for e in [Event.Sleep, Event.OtherAccount, Event.ScreenLocked] { assert e.locks() }
+    assert !Event.Front.locks()
+}

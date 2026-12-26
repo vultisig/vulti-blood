@@ -54,7 +54,7 @@ The answers used below:
 
 | What | Swift | Blood |
 |---|---|---|
-| Lock when the Mac sleeps, the screen locks or another account is switched to; look again when the app comes to the front | `Mac/VultiMacApp.swift:173-196` | objc, **built** (`lock_on.blood`) |
+| Lock when the Mac sleeps, the screen locks or another account is switched to; look again when the app comes to the front | `Mac/VultiMacApp.swift:173-196` | objc and C (IOKit, for sleep), **built** (`lock_on.blood`), **new**: by the bell, and the Mac waits for the lock |
 | Lock when idle: any key, click, scroll or move | `VultiMacApp.swift:150-154` | `ui`'s own events may do; else objc |
 | Open at login | `Mac/SshAgentService.swift:21-33` | objc, **built** (`login_item.blood`) |
 | Menu bar item, menus | `VultiMacApp.swift:66, 71-92` | objc; the `system` session's |
@@ -147,6 +147,31 @@ The bytes in an answer may be secret: `Answer.wipe`, or wipe them yourself. It a
 
 **What does not wait** is called directly on the drawing thread: `words` (dates, sizes, names), `open` (sites, settings, browsers, Finder), `show.share`,
 `reminder.reschedule`, `asker.program`, `notice`.
+
+**Instead of asking every 100 ms: one bell** (`bell.blood`), a pipe that the window waits on. It says only that something waits, never what.
+
+```blood
+let bell = ui_shell.bell.Bell.new()                       // once, for the life of the app; a plain value for the state
+sh.fd(bell.fd(), .Rang)                                   // in the shell's declaration, every turn
+// on .Rang, in this order:
+bell.quiet()                                              // first: what comes after it rings again
+while locks.next() is .Some(e) { if e.locks() { lock now } else { look at the shared folder } }
+// then each ticket's answer(), the camera's seen(), the iPhone's photo()
+```
+
+| What rings it | How it gets the bell | What it was |
+|---|---|---|
+| Sleep, another account, a locked screen, the app in front | `lock_on.watch(bell)`, once, on the main thread; `None`: do not say that the vault locks by itself | `Watch.next()`: `Sleep`, `OtherAccount`, `ScreenLocked`, `Front` |
+| A job's answer | `jobs.start_with(job, bell)` | `Ticket.answer()` |
+| A code before the camera | the same, by the job `Camera` | `Running.seen()` |
+| A photo from an iPhone | `iphone.open(.Some(bell))` | `Import.photo()` |
+
+- **Lock inside the loop, before the next `next()`.** macOS is held awake from `Sleep` until that call, 30 seconds at most. The Swift locks inside the notice itself; without this the window's next turn could come after
+  waking, with the vault open all the while. Do not hand the locking to a job there.
+- `notice.watch` has a pipe of macOS's own: `sh.fd(watch.fd(), msg)`, then `came()`.
+- **Doors** (`Door.lend`, `AccountDoor.lend`) are descriptors already, for whoever serves them. **`nearby_apple`** calls back only inside its own `next`, on the link's thread: no bell. If the window must hear of what that thread
+  found, the thread rings the same bell.
+- `app.host.Host.start` for the Mac: `start_with` with the app's one bell. The timer "link" is then only for what the link itself still asks.
 
 **An SSH key on this Mac** (`blood/ui_keys`, over the one Swift file):
 

@@ -13,16 +13,7 @@ extern service Post {
     @objc("notificationCenter") fn its_center(w: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
     @objc("defaultCenter") fn default(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
     @objc("postNotificationName:object:") fn post(c: ui_shell.cf.Ref, name: ui_shell.cf.Ref, of: Option<ui_shell.cf.Ref>)
-    @c_symbol("ui_shell_probe_lock") fn lock_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>
-    @c_symbol("ui_shell_probe_front") fn front_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>
 }
-
-@target(os: "macos")
-@c_fn("ui_shell_probe_lock")
-pub fn heard_lock(_this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _note: u64) { provide { std.sys.SystemStdio } { say("the lock notice arrived", true) } }
-@target(os: "macos")
-@c_fn("ui_shell_probe_front")
-pub fn heard_front(_this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _note: u64) { provide { std.sys.SystemStdio } { say("the came-to-front notice arrived", true) } }
 
 pub fn say(what: str, yes: bool) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("$what: ${if yes { "yes" } else { "no" }}") }
 fn why(what: str, code: i64) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("$what: no ($code)") }
@@ -172,7 +163,7 @@ fn qr(path: str, want: str) needs { std.sys.Stdio, ui_shell.camera.Vision, ui_sh
 
 fn camera() needs { std.sys.Stdio, ui_shell.camera.Av, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.ClassRuntime, objc.BlockRuntime, objc.AutoreleasePool, std.Unsafe } fails { ui_shell.camera.NoCamera, ui_shell.cf.Refused } {
     say("the camera is allowed", ui_shell.camera.ask())
-    let s = ui_shell.camera.start()?
+    let s = ui_shell.camera.start(.None)?
     say("the camera runs: hold up a QR code, 30 seconds", true)
     let view: Option<ui_shell.cf.Own> = try s.preview_view()
     say("a view of the picture is made", view is .Some(_))
@@ -200,14 +191,26 @@ fn login(change: bool) needs { std.sys.Stdio, ui_shell.login_item.Sm } {
     std.sys.Stdio.eprintln("open at login is now: ${ui_shell.login_item.status()}")
 }
 
-fn lock() needs { std.sys.Stdio, Post, ui_shell.lock_on.Notes, ui_shell.cf.Sys, objc.Runtime, objc.ClassRuntime, std.Unsafe } fails { ui_shell.cf.Refused } {
-    let .Some(w) = ui_shell.lock_on.watch(Post.lock_fn(), Post.front_fn()) else { say("the watch is set up", false); return }
+fn lock() needs { std.sys.Stdio, Post, std.os.Libc, ui_shell.lock_on.Notes, ui_shell.lock_on.Io, ui_shell.show.Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.ClassRuntime, std.Unsafe } fails { ui_shell.cf.Refused } {
+    let .Some(bell) = ui_shell.bell.Bell.new() else { say("there is a bell", false); return }
+    let .Some(w) = ui_shell.lock_on.watch(bell) else { say("the watch is set up", false); return }
     defer w.end()
     say("the watch is set up", true)
+    say("something came before anything was sent (must be no)", rang(bell) || w.next() is .Some(_))
     if Post.shared(Post.workspace()) is .Some(ws) {
-        if Post.its_center(ws) is .Some(c) { Post.post(c, ui_shell.cf.constant(c"NSWorkspaceWillSleepNotification")?, .None) }
+        if Post.its_center(ws) is .Some(c) { Post.post(c, ui_shell.cf.constant(c"NSWorkspaceSessionDidResignActiveNotification")?, .None) }
     }
     if Post.default(Post.center()) is .Some(c) { Post.post(c, ui_shell.cf.constant(c"NSApplicationDidBecomeActiveNotification")?, .None) }
+    say("the bell rang", rang(bell))
+    bell.quiet()
+    say("the notice of another account arrived", w.next() == .Some(.OtherAccount))
+    say("the came-to-front notice arrived", w.next() == .Some(.Front))
+    say("there is more (must be no)", w.next() is .Some(_) || rang(bell))
+}
+
+fn rang(b: ui_shell.bell.Bell) -> bool needs { std.os.Libc } {
+    let p = std.os.poll_batch(b.fd(), std.os.POLLIN)
+    (std.os.Libc.poll(mut p, std.ffi.CNfds.from_u64(1), 0) ?? 0) > 0
 }
 
 fn app(want: str) needs { std.sys.Stdio, ui_shell.app.Mac, ui_shell.cf.Sys, objc.AutoreleasePool } {
@@ -287,7 +290,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.os.Libc 
     provide { std.Unsafe } { provide {
         objc.Runtime, objc.ClassRuntime, objc.BlockSys, objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool,
         ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.keychain.Sec, ui_shell.keychain.Items.Live, ui_shell.auth.La, ui_shell.enclave.Sec,
-        ui_shell.camera.Av, ui_shell.camera.Vision, ui_shell.login_item.Sm, ui_shell.lock_on.Notes, Post, ui_shell.extension.Ext, ui_shell.app.Mac, ui_shell.settings.Sys,
+        ui_shell.camera.Av, ui_shell.camera.Vision, ui_shell.login_item.Sm, ui_shell.lock_on.Notes, ui_shell.lock_on.Io, Post, ui_shell.extension.Ext, ui_shell.app.Mac, ui_shell.settings.Sys,
         ui_shell.peer.Sys, ui_shell.peer.Files, ui_shell.peer.Code.Live,
         std.tasks.PoolTasks, std.sys.Clock.Live, Look, ui_shell.iphone.Kit, ui_shell.jobs.Entry, ui_shell.wait.Main, ui_shell.show.Kit, ui_shell.kept.Kit, ui_shell.kept.Files.Live, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.picture.Images.Live,
         ui_shell.words.Cf, ui_shell.words.Words.Live, ui_shell.open.Kit, ui_shell.open.Elsewhere.Live, ui_shell.notice.Sys, ui_shell.account_door.Sys, ui_shell.account_door.Account.Live, ui_shell.asker.Sys, ui_shell.asker.Processes.Live,

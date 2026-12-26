@@ -48,7 +48,7 @@ layer Web.One(ok: bool): ui_shell.fetch.Web {
 layer Person.Nobody(ok: bool, camera: bool, log: u64): Person {
     fn look(path: str, gone: ui_shell.wait.Semaphore) -> bool { std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("look $path") }; ok }
     fn camera_allowed() -> bool { ok }
-    fn camera() -> Option<ui_shell.camera.Running> { std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("camera") }; if camera { .Some(ui_shell.camera.no_camera()) } else { .None } }
+    fn camera(bell: Option<ui_shell.bell.Bell>) -> Option<ui_shell.camera.Running> { std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("camera") }; if camera { .Some(ui_shell.camera.no_camera()) } else { .None } }
     fn camera_stop(c: ui_shell.camera.Running) { std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("stop") } }
     fn touch(reason: str) -> Option<ui_shell.auth.Passing> { .None }
     fn photos(most: u64) -> Option<ui_shell.show.Photos> { if most > 1 { .Some(ui_shell.show.Photos { files: [b"one"], missed: 1 }) } else { .None } }
@@ -62,7 +62,7 @@ fn word(a: Answer) -> str {
     }
 }
 fn said(path: str, ok: bool, log: u64, move job: Job) -> str needs { std.os.Libc, std.sys.Fs } {
-    provide { Person.Nobody(ok, path != "none", log), Panels.One(path.clone()), Files.One(ok, log), Images.One(ok), List.One(ok), Elsewhere.One(if ok { Option.Some(true) } else { Option.None }), Notices.One(ok), Web.One(ok) } { word(done(move job, ui_shell.wait.no_signal())) }
+    provide { Person.Nobody(ok, path != "none", log), Panels.One(path.clone()), Files.One(ok, log), Images.One(ok), List.One(ok), Elsewhere.One(if ok { Option.Some(true) } else { Option.None }), Notices.One(ok), Web.One(ok) } { word(done(move job, ui_shell.wait.no_signal(), .None)) }
 }
 fn a_list() -> Job { .List { passkeys: [], logins: [] } }
 

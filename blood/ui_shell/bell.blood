@@ -1,0 +1,35 @@
+/// How something that happens on another thread wakes the window: a pipe that the window waits on (`sh.fd(bell.fd(), msg)`), with no
+/// thread asked again and again. **What is in the pipe says nothing**, only that something waits: a byte that is always 1. What it is comes from
+/// whoever has it, as plain values: `Ticket.answer`, `Watch.next`, `Running.seen`, `Import.photo`. One bell does for all of them.
+namespace ui_shell.bell
+
+/// It is never closed, so make one for the life of the app: a thread that rings late must not write into a file that has
+/// got its number since.
+@derive(Copy, Eq)
+pub struct Bell { priv hears: i32, priv rings: i32 }
+
+/// None: the program has too many files open.
+pub fn Bell.new() -> Option<Bell> needs { std.os.Libc } {
+    let made = try { std.os.unix_pair_nonblocking()? } catch { std.os.Errno { .. } => return .None }
+    let (a, b) = move made
+    .Some(Bell { hears: std.os.into_raw(move a), rings: std.os.into_raw(move b) })
+}
+
+/// For the window to wait on, and for nothing else.
+pub fn Bell.fd(b: Bell) -> i32 { b.hears }
+
+/// From any thread. It never waits: a pipe that is full rings already.
+pub fn Bell.ring(b: Bell) needs { std.os.Libc } { let _ = try std.os.Libc.write(b.rings, [1u8]) }
+
+/// First thing when it rang, **before** anyone is asked what there is: what comes after this rings again.
+pub fn Bell.quiet(b: Bell) needs { std.os.Libc } {
+    let room: [u8; 256] = [0; 256]
+    loop {
+        match try std.os.Libc.read(b.hears, mut room) {
+            .Ok(n) => if n <= 0 { return }
+            .Err(e) => if e.code != std.os.EINTR { return }
+        }
+    }
+}
+
+pub fn ring(b: Option<Bell>) needs { std.os.Libc } { if b is .Some(x) { x.ring() } }

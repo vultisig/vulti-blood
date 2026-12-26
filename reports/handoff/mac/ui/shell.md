@@ -42,7 +42,7 @@ for w in names keychain enclave extension login lock app settings; do echo "== $
 | `login` | "open at login is now: …" | reads only. For a bare program `NotFound` is likely |
 | `app` | the bundle identifier is "none" and "names the app group: no" (both change in the bundle); Finder yes; "(must be no)": no | which apps run, and Info.plist |
 | `settings` | yes on every line | kept in `~/Library/Preferences/org.vulti.blood.probe.plist`. Afterwards: `defaults delete org.vulti.blood.probe` |
-| `lock` | "the watch is set up", then two notices that arrived | the notices are sent inside the program: your Mac does not sleep |
+| `lock` | yes, but no on the two "(must be no)" lines | the notices of another account and of coming to the front, sent inside the program, ring the bell and are given in order. Your Mac does not sleep |
 
 **A QR code from a picture** (made by the system, with no Swift):
 
@@ -266,9 +266,9 @@ for w in apple jobs files notice others words; do echo "== $w"; $B $w; echo "exi
 | Probe | Must print | It means |
 |---|---|---|
 | `apple` | "all 52 methods are on this Mac: yes" | **Run it first.** A "missing:" line is a name I remembered wrongly: the app would end there. Skip the probe that uses it |
-| `jobs` | four times yes | jobs beside the window: each answer comes once. On Linux it ran 40 times with threads of its own |
+| `jobs` | five times yes | jobs beside the window: each answer comes once. On Linux it ran 40 times with threads of its own |
 | `files` | yes, but no on the three "(must be no)" lines | bookmark, coordinated write, Trash. **One small file named `a` stays in your Trash.** If macOS asks whether the program may use a folder, say which |
-| `notice` | yes, but no on the two "(must be no)" lines | the notice that the AutoFill extension sends |
+| `notice` | (now by a pipe of macOS's) yes, but no on the two "(must be no)" lines | the notice that the AutoFill extension sends |
 | `others` | your browsers; Finder yes; nobody's program no; the extension "unknown" or "no" | reads only |
 | `words` | see below | dates, sizes, numbers |
 
@@ -321,6 +321,7 @@ Cancel ("the answer: cancelled"; for photos "0 photos"; for touch "no"). "The wi
 for w in open image folder save photos touch share; do echo "== $w"; "$A" windows $w; done
 "$A" windows look /etc/hosts            # Quick Look: close it; "the answer: yes" must come only then
 "$A" windows look-lock /etc/hosts       # do nothing: it must close by itself after about three seconds
+"$A" windows locks                      # two minutes, see below
 "$A" windows camera                     # "the answer: the camera runs", and its light goes off again
 "$A" windows iphone                     # needs an iPhone of the same Apple account near by
 "$A" others site; "$A" others reveal    # example.com in your browser; /etc/hosts in Finder
@@ -328,6 +329,10 @@ for w in open image folder save photos touch share; do echo "== $w"; "$A" window
 "$A" others page                        # each browser's extensions page, in that browser
 ```
 
+- `locks`: within its two minutes lock the screen, come back, choose Sleep in the Apple menu, wake the Mac after ten seconds, and switch to another account if there is one. Wanted: "came: ScreenLocked",
+  "came: Sleep", "came: OtherAccount", each "locks: yes", and "came: Front, locks: no" when you click its window; and after Sleep **"the Mac was awake until the app was done: yes"**, though the screen may be
+  dark by then. A no there means that a vault could stay open through a sleep: report it first. The Mac should fall asleep about three seconds later than usual, not thirty.
+- All of them now also say "the bell rang": yes.
 - `open`: only CSV and text files can be chosen. `image`: only pictures, with the line "Choose any photo" and the button "Scan".
 - `save` writes "a test file" where you say; delete it. Say whether the panel is a sheet on the window.
 - `photos`: choose two. It must ask for **no** permission.

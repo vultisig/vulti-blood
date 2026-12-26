@@ -8,6 +8,7 @@
 struct job { void (*f)(void *); void *word; };
 static void *run(void *p) { struct job j = *(struct job *)p; free(p); j.f(j.word); return 0; }
 void *dispatch_semaphore_create(long n) { sem_t *s = malloc(sizeof *s); sem_init(s, 0, n); return s; }
+void dispatch_release(void *s) { sem_destroy(s); free(s); }
 long dispatch_semaphore_signal(void *s) { sem_post(s); return 0; }
 uint64_t dispatch_time(uint64_t from, int64_t plus) { struct timespec t; clock_gettime(CLOCK_REALTIME, &t); return t.tv_sec * 1000000000ull + t.tv_nsec + plus; }
 long dispatch_semaphore_wait(void *s, uint64_t until) {

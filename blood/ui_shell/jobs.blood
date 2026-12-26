@@ -91,12 +91,12 @@ pub service Person {
     fn look(path: str, gone: ui_shell.wait.Semaphore) -> bool
     /// Whether it may be used, asked now if it never was.
     fn camera_allowed() -> bool
-    fn camera() -> Option<ui_shell.camera.Running>
+    fn camera(bell: Option<ui_shell.bell.Bell>) -> Option<ui_shell.camera.Running>
     fn camera_stop(c: ui_shell.camera.Running)
 }
 
 /// The job itself, on whichever thread. `gone`: nobody wants it any more.
-fn done(move job: Job, gone: ui_shell.wait.Semaphore) -> Answer needs { Person, ui_shell.panel.Panels, ui_shell.kept.Files, ui_shell.picture.Images, ui_shell.listed.List, ui_shell.open.Elsewhere, ui_shell.reminder.Notices, ui_shell.fetch.Web, std.sys.Fs, std.os.Libc } {
+fn done(move job: Job, gone: ui_shell.wait.Semaphore, bell: Option<ui_shell.bell.Bell>) -> Answer needs { Person, ui_shell.panel.Panels, ui_shell.kept.Files, ui_shell.picture.Images, ui_shell.listed.List, ui_shell.open.Elsewhere, ui_shell.reminder.Notices, ui_shell.fetch.Web, std.sys.Fs, std.os.Libc } {
     match move job {
         .Open { ask, most } => match move ui_shell.panel.import(ask, most) {
             .File { path, bytes } => .File { path, bytes: move bytes }
@@ -154,7 +154,7 @@ fn done(move job: Job, gone: ui_shell.wait.Semaphore) -> Answer needs { Person, 
             defer pixels.wipe()
             match move ui_shell.picture.jpeg(pixels) { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .No }
         }
-        .Camera => if !Person.camera_allowed() { .No } else { match Person.camera() { .Some(camera) => .Camera { camera }, .None => .Failed } }
+        .Camera => if !Person.camera_allowed() { .No } else { match Person.camera(bell) { .Some(camera) => .Camera { camera }, .None => .Failed } }
         .CameraStop { camera } => { Person.camera_stop(camera); .Yes }
         .Fetch { url, accept, most } => match move ui_shell.fetch.page(url, accept, most, .Some(gone)) { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .Failed }
         .BreachRange { prefix } => match move ui_shell.fetch.breach_range(prefix, .Some(gone)) { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .Failed }
@@ -198,14 +198,19 @@ shareable extern service Entry {
 }
 
 /// The word of a thread: a job and whom to tell. It is taken once.
-struct Post { work: u64, ready: ui_shell.wait.Semaphore, gone: ui_shell.wait.Semaphore }
+struct Post { work: u64, ready: ui_shell.wait.Semaphore, gone: ui_shell.wait.Semaphore, bell: Option<ui_shell.bell.Bell> }
 
 /// None if macOS has no memory for it: the job is not done, and its bytes are wiped.
-pub fn start(move job: Job) -> Option<Ticket> needs { Entry, ui_shell.wait.Dispatch } {
+pub fn start(move job: Job) -> Option<Ticket> needs { Entry, ui_shell.wait.Dispatch } { begin(move job, .None) }
+
+/// The same, and `bell` rings when the answer is there; for `Camera` also whenever a code was seen.
+pub fn start_with(move job: Job, bell: ui_shell.bell.Bell) -> Option<Ticket> needs { Entry, ui_shell.wait.Dispatch } { begin(move job, .Some(bell)) }
+
+fn begin(move job: Job, bell: Option<ui_shell.bell.Bell>) -> Option<Ticket> needs { Entry, ui_shell.wait.Dispatch } {
     let .Some(ready) = ui_shell.wait.Semaphore.new() else { return .None }
     let .Some(gone) = ui_shell.wait.Semaphore.new() else { return .None }
     let work = std.hot.box_new_shared<Work>(Work { job: .Some(move job), answer: .None })
-    ui_shell.wait.beside(std.hot.box_new_shared<Post>(Post { work, ready, gone }), Entry.job_fn())
+    ui_shell.wait.beside(std.hot.box_new_shared<Post>(Post { work, ready, gone, bell }), Entry.job_fn())
     .Some(Ticket { work, ready, gone })
 }
 
@@ -232,7 +237,7 @@ fn given(t: Ticket) -> Answer {
 /// closes it; what comes is wiped. The ticket is worth nothing afterwards.
 pub fn Ticket.leave(t: Ticket) needs { Entry, ui_shell.wait.Dispatch } {
     t.gone.signal()
-    ui_shell.wait.beside(std.hot.box_new_shared<Post>(Post { work: t.work, ready: t.ready, gone: t.gone }), Entry.leave_fn())
+    ui_shell.wait.beside(std.hot.box_new_shared<Post>(Post { work: t.work, ready: t.ready, gone: t.gone, bell: .None }), Entry.leave_fn())
 }
 
 pub layer Person.Live: Person needs { ui_shell.auth.La, ui_shell.camera.Av, ui_shell.show.Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.wait.Main, objc.BlockRuntime, objc.Runtime, objc.ClassRuntime, objc.AutoreleasePool, std.Unsafe } {
@@ -240,8 +245,8 @@ pub layer Person.Live: Person needs { ui_shell.auth.La, ui_shell.camera.Av, ui_s
     fn photos(most: u64) -> Option<ui_shell.show.Photos> { ui_shell.show.photos(most) }
     fn look(path: str, gone: ui_shell.wait.Semaphore) -> bool { ui_shell.show.look_until_closed(path, gone) }
     fn camera_allowed() -> bool { ui_shell.camera.ask() }
-    fn camera() -> Option<ui_shell.camera.Running> {
-        let made: Option<ui_shell.camera.Scan> = try ui_shell.camera.start()
+    fn camera(bell: Option<ui_shell.bell.Bell>) -> Option<ui_shell.camera.Running> {
+        let made: Option<ui_shell.camera.Scan> = try ui_shell.camera.start(bell)
         match move made { .Some(s) => .Some(s.pass()), .None => .None }
     }
     fn camera_stop(c: ui_shell.camera.Running) { c.claim().stop() }
@@ -259,10 +264,12 @@ pub fn run(word: u64) {
         let .Some(p) = std.hot.try_box_into_inner<Post>(word) else { return }
         // Taken out while it is done: whoever holds the ticket waits for the signal, and touches nothing before it.
         if std.hot.try_box_take<Work>(p.work) is .Some(w) {
-            if move std.mem.replace(mut w.job, .None) is .Some(j) { w.answer = .Some(done(move j, p.gone)) }
+            if move std.mem.replace(mut w.job, .None) is .Some(j) { w.answer = .Some(done(move j, p.gone, p.bell)) }
             let _ = std.hot.try_box_put<Work>(p.work, move w)
         }
         p.ready.signal()
+        // After the signal: whoever hears it finds the answer.
+        ui_shell.bell.ring(p.bell)
     } }
 }
 

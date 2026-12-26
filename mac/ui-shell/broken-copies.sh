@@ -118,6 +118,16 @@ one "launchd named as the one that asks" 's/if parent <= 1 { return own }//;s/le
 one "a word beside the name" 's/64u64..96u64/60u64..96u64/'
 file=ui_shell/show.blood
 one "the menu upside down" 's/if from_top { s }/if !from_top { s }/'
+file=ui_shell/bell.blood
+one "a bell that rings on for ever" 's/^            .Ok(n) => if n <= 0 { return }$/            .Ok(_) => return/'
+one "a bell that says something" 's/\[1u8\]/[2u8]/'
+one "a bell that nobody hears" 's/let _ = try std.os.Libc.write(b.rings, \[1u8\])/()/'
+file=ui_shell/lock_on.blood
+one "the Mac let go before the app has locked" 's/^    h.given = held$/    if held != 0 { Power.allow(held) }/'
+one "the Mac never let go" 's/if h.given != 0 { Power.allow(h.given); h.given = 0 }/h.given = 0/'
+one "the Mac held after the end" 's/^    while h.next() is .Some(_) {}$//'
+one "said twice" 's/Power.allow(h.given); h.given = 0 }/Power.allow(h.given) }/;s/^    h.given = held$/    if held != 0 { h.given = held }/'
+one "another account does not lock" 's/{ e != .Front }/{ e != .Front \&\& e != .OtherAccount }/'
 file=ui_shell/fetch.blood
 one "a page asked without https" 's/^    if !is_public(url) { return .None }$//'
 one "a password in an address" 's/^        if b\[i\] == 64 { return false }$//'
