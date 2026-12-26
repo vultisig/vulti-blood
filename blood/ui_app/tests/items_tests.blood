@@ -466,6 +466,8 @@ test "a key of several lines, or longer than a secret block, is whole after an e
         w.s.open.save_all([made("0c03", "secret", "Server", [("secret", long.clone()), ("passphrase", wide.clone())])], T0 + 6)?
         w.s.fill()
         w.send(.Open { id: "0c03" })
+        // Whole and marked secret is all this shows: that it is cleared after a minute, or when
+        // the app ends, is NOT proven, for it goes past the toolkit's guard.
         assert w.press("Copy private key or mnemonic") == ""
         w.settle()
         assert std.sync.Shared.with_mutex<app.device.Paper, bool>(b.paper, |mut p: app.device.Paper| -> bool { p.text == long && p.secret })
