@@ -1,6 +1,6 @@
 # The small rules, moved into the core (wave 2b)
 
-Branch `align-rules`, `1cc7274fd4abbdd5c41238e6a8753982fe565cc6`, from `3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8` (align-core). Deletion of the old
+Branch `align-rules`, `a0d58afa056912c53272370672b460bbfce85e5d`, from `3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8` (align-core). Deletion of the old
 code: `align-rules-delete`, `1f36563d11bc2fc414a758aefb3d77382a2f74cf`, made on `48ca43b` and not yet on the new tip. Both are in `vultisig/vulti`. The rules are behind the switch the earlier steps made
 (`VULTI_RUST`, `-Pvulti.rust=on`): on in Apple Debug, Android debug and the desktop's tests, off in releases. On the deletion branch these six rules
 are the core's whatever the switch says. Linux results at both tips: `reports/handoff/cloud/rules.md`.
@@ -117,17 +117,14 @@ line a user edited by hand is refused by the SSH agent until corrected; the item
 Swift and Kotlin**: 1 `066825b`, 2 `d5d25f9`, 3 `1d052a1`, 4 `85ad723`, 5 `1cc7274`. The Swift was never compiled. "Today" below is
 what the released apps do (read in `v26.6`) until a release has these commits. Tests and counts: `reports/handoff/cloud/rules.md`.
 
-### Open: the CSV export leaves out a login with only a username
+### Decided: the CSV export takes a login with only a username or notes
 
-Since `1d052a1` such a login can be imported, but **the CSV export leaves it out, and does not say so**. Whoever moves to another app by CSV loses it.
-- **Where:** `crates/vulti-core/src/csv.rs`, `is_login`, line 128 (its last condition, line 135), used by the export at line 248, at `1cc7274`. A login needs a
-  site, a password or a code; a username or notes do not count. All the apps export through it, whatever the switch.
-- **Released:** yes. The same condition is in `v26.6`, `v26.7` and `v26.8` (`csv.rs` line 17 in each).
-- **It already matters there:** the released importers take a row with a username and notes but no site, password or code, and the export leaves that out too. With only a
-  username the row was not imported at all, so `1d052a1` adds a case; it did not make the fault.
-- **Run at `1cc7274`:** a row with only `jo`, and one with `jo` and a note, are each imported as one login and exported as the header line alone. The released versions were read, not run.
-
-Not changed. **To decide:** should the export take a login that has only a username or notes? **Recommendation: yes**, so that a file Vulti exports holds every login it imported.
+**Decision 17 (`reports/decisions.md`), coded in `a0d58af`.** Up to `1cc7274`, and in `v26.6`, `v26.7` and `v26.8`, the export left such a login out and did
+not say so, so whoever moved to another app by CSV lost it. A site, a password or a code was needed (`is_login` in `crates/vulti-core/src/csv.rs`).
+- All the apps export through the core, whatever the switch: there is no old Swift or Kotlin version of this rule, and one change serves both paths.
+- Files, typed items, a passkey without a password or code, and the records the app keeps for itself stay out.
+- Released importers read the new rows, except that they skip one with only a username, as they always did. What was run and what was read:
+  `reports/handoff/cloud/rules.md`, section 4b.
 
 ### 1. A second imported code silently replaces the first: do this one first
 
@@ -207,13 +204,14 @@ The full suites, at `1dfbda6` (rules 1 to 3):
 - `--cosigner` failed one check there, "a session that ends while both are in front opens again", then passed 3 of 3 reruns
   (90 checks). Logs of the step before show the same check failing on the base: a test that depends on timing.
 
-## State (2026-12-25, after the Linux run)
+## State (2026-12-26, after the Linux run)
 
 `align-rules`, on `20e0f6b`:
 
 - `9bfbc8c` pins and `1481ce7` codes: what were `7ee144e` and `016e49d` on `align-rules-wip`, same content, messages without "WIP"
 - `48ca43b` clippy: one line of the pins' test
 - `066825b` to `1cc7274`: the owner's five decisions, a commit each
+- `a0d58af`: the CSV export, decision 17
 
 `align-rules-delete`, still on `48ca43b`, a commit a rule: `1f36563` is the last. 26 files, 70 lines added, 805 removed.
 
@@ -250,4 +248,3 @@ typechecks and the Apple harness need a Mac.
 
 1. On a Mac: `reports/handoff/cloud/rules.md`, "Needs a Mac", for `align-rules`.
 2. After that, `align-rules-delete-2` on the new tip: `reports/handoff/cloud/rules.md`, section 5.
-3. The owner: the open question on the CSV export.

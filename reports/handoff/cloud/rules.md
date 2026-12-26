@@ -7,7 +7,7 @@ Rules, comparisons and what users notice: `reports/alignment/rules.md`.
 
 | Branch (`vultisig/vulti`) | Tip | State |
 |---|---|---|
-| `align-rules` | `1cc7274fd4abbdd5c41238e6a8753982fe565cc6` | pushed, fast-forward from `48ca43b`; the owner's five decisions, section 4; **its new Swift was never compiled** |
+| `align-rules` | `a0d58afa056912c53272370672b460bbfce85e5d` | pushed, fast-forward from `1cc7274`; the owner's five decisions, section 4, and the CSV export (decision 17), section 4b; **its new Swift was never compiled** |
 | `align-rules-delete` | `1f36563d11bc2fc414a758aefb3d77382a2f74cf` | six commits on `48ca43b`, so **behind `align-rules` now**: what comes next is in section 5; its Swift was never compiled |
 | `align-rules-wip` | `016e49d` | left as it was; its content is in `align-rules` |
 
@@ -113,18 +113,62 @@ The two debug failures are the `protocol_wipes.rs` pair of section 1; nothing el
 - The random comparison found a fault in the new core code before it was committed: a note of several lines could be "found" across the notes of two vault
   logins. Put right and pinned by a test.
 - The form a 2FA setup link opens still guesses a site, on every platform. Decision 5 is about imports, and there the user sees the site before saving.
-- The CSV export leaves out a login with only a username: `reports/alignment/rules.md`, "For the owner", "Open".
+- The CSV export left out a login with only a username or only notes. Decided since, and coded: section 4b.
 - A repeated row's own login page or subdomain is still dropped. It was not part of the decision.
 - The import list titles a login without a site "Note", so one with only a username too.
 - The old Kotlin and Swift merge gets slow if one login is repeated an enormous number of times; the core's does not.
 - These commits carry `Co-Authored-By: Claude Opus 5.6` and no session link.
 
+## 4b. The CSV export (decision 17)
+
+`a0d58af`, one commit on `1cc7274`: a login with only a username or only notes is exported. 10 files, 80 lines added, 26 removed.
+
+- **There is no old Swift or Kotlin export to change.** In `v26.6`, `v26.7`, `v26.8` and today, both apps export through the core's `logins_csv`, whatever
+  the switch (`loginsCsv()` in `VaultSession.kt`, `loginsCSV()` in `Backup.swift`; read). The one change, `is_login` in `csv.rs`, serves both paths.
+- **Still left out:** files, typed items, deleted entries, and a passkey without a password or code, even with a username or notes; the export counts those passkeys as before.
+- **A guard came with it:** records the app keeps for itself (ids that start with `vulti-`) hold their data in the notes, so the new rule could have written one into the file.
+  The app strips the kinds it knows before this point; the guard is for a kind a newer version adds. It has its own test.
+- A login with no site whose code a CSV cannot carry, but with a username or notes, is now exported without the code. That code is counted as left out, as others are.
+- **Tests seen failing before the fix:** the core's `csv` tests (3 rows where 5 were wanted; none for a username with a note; 3 codes counted where 4 were wanted);
+  `an_export_is_known` in `password_import.rs` (3 known logins, 6 wanted); the desktop's "logins with only a username or notes are exported, and read back", switch on and off
+  (`That CSV has no logins in it.`); the app-record test, before the guard (2, wanted 1).
+- Two older checks said the opposite, that a note alone is not exported: `ContentTests.kt` (engine test, run) and `BackupTest.swift` (**not compiled**). Both reversed.
+
+**Do released versions read the new rows?** A file written by the new core: a normal login, one with only a username, one with a username and a note of several lines,
+one with only a note, and a normal one last.
+
+| Released importer | How checked | Result |
+|---|---|---|
+| Kotlin, `v26.6` and `v26.8` | **run**: their own `PasswordImport.kt`, only the package renamed, with today's core for the code and address calls | 4 of 5 imported unchanged, the last one among them; the row with only a username is skipped and counted as empty |
+| Kotlin, `v26.7` | the file is the same as `v26.8`'s (diff) | |
+| Swift, `v26.6` to `v26.8` | **read, not run** (`v26.7` is the same as `v26.8`) | the same by reading |
+
+So nothing they read before breaks, but a released app still skips a login with only a username; `1d052a1` on this branch is what takes it. A file with nothing else in it gives
+them "That CSV has no logins in it.", as the file with only a header did. The released apps were not built whole: their lock wants `hkdf 0.12.4`, which is not in the cache
+here and which I may not download. The importer was not changed, so files that released versions wrote read as before.
+
+Every suite at `a0d58af`, one at a time, each started at a load under 1.5 (the release run began again on its own, after a time limit of this machine's stopped it as it compiled):
+
+| Suite | `a0d58af` | `1cc7274` |
+|---|---|---|
+| fmt; clippy `-D warnings` | clean; clean | clean; clean |
+| workspace, debug | 773 passed, **2 failed**, 15 ignored | 771, 2, 15 |
+| workspace, `--release` | 782 passed, 0 failed, 8 ignored: 737 and 5 without `picture::hidden`, 45 and 3 of it, run apart | 780, 0, 8 |
+| convergence (`--ignored`) | 1 passed | 1 passed |
+| Kotlin bindings match the core | same file | same file |
+| Android unit tests, on / off | 40 / 40, 0 failed | 40 / 40, 0 failed |
+| engine-test, on: all, retireddecoy, item | 1494, 107, 112 ok | 1494, 107, 112 ok |
+| engine-test, off | 1494, 107, 112 ok | 1494, 107, 112 ok |
+| desktop, on / off | 434 / 434, 0 failed | 433 / 433, 0 failed |
+
+The two debug failures are the `protocol_wipes.rs` pair of section 1.
+
 ## 5. For the next session: `align-rules-delete-2`
 
 **Wait until a Mac has compiled `align-rules`** (the coordinator's decision). Until then `align-rules-delete` stays at `1f36563`, untouched: it stands on `48ca43b`
-and has none of the five fixes. Then:
+and has none of the five fixes, nor the CSV export. Then:
 
-1. A new branch, **`align-rules-delete-2`**, from the tip of `align-rules` (`1cc7274`, or what the Mac's fixes make of it). Never force the old name.
+1. A new branch, **`align-rules-delete-2`**, from the tip of `align-rules` (`a0d58af`, or what the Mac's fixes make of it). Never force the old name.
 2. Correct `harness-rules/tools/del.py`, rule `codes`, before running it. `1cc7274` removed `guess` from `codeImportActions` but not from `codeSite`, so:
    - Kotlin, the `codeImportActions(…, guess = false)` pair (lines 184 and 185): the argument is gone from the tip's text, so take it out of both.
    - Swift, the `codeSite(issuer: issuer, guess: true)` pair (line 193): the tip says `guess: guess`, and `CodeImportBefore.site(issuer, guess: guess)`.
@@ -148,7 +192,7 @@ and has none of the five fixes. Then:
 
 ## Needs a Mac
 
-`VB_IOS` = a `bindings/ios` with CTailcat and CVultiNet; the worktree clean; the screen unlocked. For `align-rules` (`1cc7274`), and later
+`VB_IOS` = a `bindings/ios` with CTailcat and CVultiNet; the worktree clean; the screen unlocked. For `align-rules` (`a0d58af`), and later
 `align-rules-delete-2` (section 5), each in its own worktree `W`:
 
 ```
@@ -163,6 +207,7 @@ bash real.sh $W /tmp/real-off off
 - `align-rules-delete-2`: the typechecks first, **the watch's above all** (`Identity.swift` loses its `#if VULTI_RUST`). None of its Swift was ever compiled. Then the sections
   whose tests the deletion rewrote: `--fill`, `--join-steps`, `--items`, `--card-scan`, `--refresh`, `--import`.
 - `align-rules`: the six typechecks, on and off, first: new Swift in `PasswordImport.swift`, `ImportViews.swift`, `CodeLinkViews.swift` and `ImportTest.swift`. Then
-  `--import` above all, on and off. The unmodified harness has never run on the pins and the codes; the whole run never with the switch on since the first rule.
+  `--import` above all, and `--backup` (its check of a note alone in the CSV was reversed, and `bindings/` changed by a comment and its checksum: build
+  the library first, `core.sh`), on and off. The unmodified harness has never run on the pins and the codes; the whole run never with the switch on since the first rule.
 - The comparison with the old Swift (`harness-rules/build-runners.sh`, `run.sh OUT 200000`), once at `48ca43b`, not at the new tip (section 5): its content was compared before the split only.
 - The Xcode project in Release, once each.
