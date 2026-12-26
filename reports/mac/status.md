@@ -75,10 +75,12 @@ Two counts: UniFFI's file has **333** calls, and `binding.py` counts those: **30
 | sharing and grants | 23 | 134,219 | 67 of 67 | `step6/sharing.md` |
 | list: `EntryIndex` | 13 | 407,987 and 97,836 | 38 of 38 | `step6/list.md` |
 | activity, the decoy vault, backups | 18 | 33,694 | 32 of 32 | `step6/activity.md` |
-| log: the vault's log, what a sync sends | 20 | 83,152 | running | `step6/log.md` |
-| reconcile: reconcile, resolve, mirror, seal | 4 | 43,935 | running; 22 of 22 so far | `step6/log.md` |
+| log: the vault's log, what a sync sends | 20 | 83,152 | 28 of 28 | `step6/log.md` |
+| reconcile: reconcile, resolve, mirror, seal | 4 | 43,935 | 30 of 30 | `step6/log.md` |
 
 The other two exports are `interfaceVersion` and `objectEnd`.
+
+**The whole again on one library of all exports** (own back end sha256 `3aa04d7fdfb2b365`, clang `a018e6c1ff967bfa`): 23 parts, two seeds, both back ends: 7,099,960 cases, 1,408,992 damaged arguments, 0 wrong, 0 traps. The memory search over it: nothing left behind, both back ends.
 
 ## Secrets
 Objects are `std.hot` handles (decision 22): Swift has a number. `mac/blood-ffi/residue.sh` looks through the whole memory of the process for known secrets after each kind of call, each refusal and each end, on both back ends:
@@ -98,4 +100,4 @@ All at `3f6bfc16` and pushed: totp, psl, health, usage, login_page, password_imp
 5,938,146 cases, 0 wrong, both back ends; every broken copy caught; nothing left in memory; Blood's Swift beside the Rust's: 455 checks right. Its two edits for macOS and its stale lines of `broken/` are taken over here. The other 145 exports were not tested there yet.
 
 ## In work
-Broken copies of the log and reconcile; the speed table (`speed.md`); then the whole again over the ports with their last wipes.
+The speed table (`speed.md`); then the whole again over the ports with their last wipes.

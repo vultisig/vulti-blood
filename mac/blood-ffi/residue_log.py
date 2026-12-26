@@ -3,6 +3,8 @@
 entry has that is secret. Made up: nobody's.
 
   residue_log.py > file"""
+import sys
+sys.dont_write_bytecode = True
 from residue_opening import plain
 
 plain("short,password", b"sixteen letters!")              # Lies in the entry itself, not in a block.

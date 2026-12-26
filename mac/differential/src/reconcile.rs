@@ -627,6 +627,47 @@ fn many_batches(r: &mut Rng, v: &V, stranger: &V) {
     }
 }
 
+/// The app's own records together, all whole: what one says of another. Retired logins that the decoy names or not,
+/// members and what each device knows of them, devices whose numbers and texts sort apart.
+fn records_together(r: &mut Rng, v: &V) {
+    let u = v.session(65);
+    let on = On { u: (65, &u), v: (v.at, &v.v) };
+    for _ in 0..40 {
+        let l = VaultLog::new();
+        for i in 0..6u64 { l.add(v.written(&E { id: format!("r{i}"), host: format!("s{i}.com"), username: "al".into(), password: "p".into(), created_at: B, updated_at: B + i, retired_at: r.below(2) * 9, ..E::default() })); }
+        let ids: Vec<String> = (0..6).filter(|_| r.chance(2)).map(|i| format!("r{i}")).collect();
+        l.add(v.written(&decoy_entry(DecoyState { vault: vec![1], ids, created_at: B, updated_at: B, retired: !r.chance(4), shown: vec![] }).unwrap().into()));
+        let mut s = crate::sharing::state(r);
+        s.base = String::new();
+        while s.members.len() < 2 { s.members = crate::sharing::state(r).members; }
+        let who: Vec<String> = s.members.iter().map(|m| m.id.clone()).collect();
+        l.add(v.written(&E { updated_at: B, ..crate::sharing::shared(&s).into() }));
+        for device in [2u8, 10, 100, 3] {
+            if r.chance(4) { continue; }
+            let members = who.iter().map(|m| MemberStatus { member: m.clone(), last_seen: 200 + r.below(9), synced: format!("s{}", r.below(9)), sent: format!("t{}", r.below(9)), sent_seq: 200 + r.below(9), synced_version: 200 + r.below(9) }).collect();
+            l.add(v.written(&share_status_entry(ShareStatus { device, members, created_at: B, updated_at: B + r.below(3) }).unwrap().into()));
+        }
+        log_of(63, &json(&l)).unwrap();
+        let _ = reconcile(on, (63, &l), B + 20);
+        ends(63);
+    }
+    ends(65);
+    // A device whose clock was years ahead, and is right again: the decoy follows it back; not a day ahead.
+    for (far, to) in [(900 * DAY, 5), (DAY, 5), (900 * DAY, 900 * DAY), (5, 900 * DAY)] {
+        let u = v.session(65);
+        let on = On { u: (65, &u), v: (v.at, &v.v) };
+        case("vault_log_new", &[], &[], makes(63));
+        let l = VaultLog::new();
+        for at in [far, to] {
+            let wanted = [device_entry(DeviceSeen { id: 1, name: "Phone".into(), synced_at: B + at, watermark: 7 })];
+            assert!(steady_mirror(v, &l, &wanted, B));
+            let _ = mirror(on, (63, &l), &wanted, B);
+        }
+        let _ = reconcile(on, (63, &l), B);
+        ends(63); ends(65);
+    }
+}
+
 /// Once: thousands of entries, and many devices' rival records, saves for one login, deletions and early copies.
 fn large(r: &mut Rng, v: &V) {
     let u = v.session(70);
@@ -677,6 +718,7 @@ pub fn cases(r: &mut Rng, scale: u64) {
     mirrors(r, &v, scale);
     many_batches(r, &v, &stranger);
     large(r, &v);
+    records_together(r, &v);
     for at in 20..24 { ends(at); }
     print_seen();
 }

@@ -13,17 +13,18 @@ Library: own back end sha256 `117f417493cf6797`, clang `56e2f36a77ef1670`.
 |---|---|---|---|---|---|
 | `log` | 1, both back ends | 41,581 | 7,028 | 0 | 0 |
 | `log` | 2, both back ends | 41,655 | 6,936 | 0 | 0 |
-| `reconcile` | 1, both back ends | 21,720 | 396 | 0 | 0 |
-| `reconcile` | 2, both back ends | 21,372 | 334 | 0 | 0 |
+| `reconcile` | 1, both back ends | 22,060 | 439 | 0 | 0 |
+| `reconcile` | 2, both back ends | 21,733 | 376 | 0 | 0 |
 
-Deepest stack 234 KiB of 512. Broken copies: still running, 22 of 58 done, all 22 caught.
+Deepest stack 234 KiB of 512. Broken copies: 58 of 58 caught, each call at least once: `log` 28 of 28; `reconcile` 24 of 30 at first. One of the six was an edit that changed nothing, one was named for the wrong call (its log was wrong), and four showed
+that the cases lacked something: statuses of members beside a sharing record that has them, devices out of order, retired logins the decoy names, a clock that is put back. With `records_together` added those six, run by themselves, are caught.
 
 - After every call that changes a log the whole log is compared (`toBytes`, `count`, `version`, `fingerprint`, `summary`), after errors too: both sides stop at the same record.
 - **Which cases:** two sessions of one vault with a log each, records of locked and unlocked devices, dates seconds apart, deltas between the two; logins added twice, deleted and edited at once, early copies; every record of the app's own, whole,
-  damaged, twice; damaged vaults, to which nothing can be sealed (reconcile, resolve, seal and mirror then fail in the middle); logs with 31 to 33 signed batches, 3 of 10 of them (seed 1) signed again as one.
+  damaged, twice; damaged vaults, to which nothing can be sealed (reconcile, resolve, seal and mirror then fail in the middle); logs with 31 to 33 signed batches, 5 of 20 of them signed again as one.
 - **Large, once a run:** 6,458 records (5,000 entries, rivals, deletions); then 40 entries and 400 saves of one login, 60 versions of one entry, 256 devices, 300 pieces of junk, 30 versions of the sharing record.
 - What was reached is counted by the case program (`VB_SEEN=1`): each error, each kind of save, each field of `VaultContents` filled and empty. **Not reached:** the random source failing; no free slot; an answer past 2 GB.
-- **Cases left out:** the Rust itself answers differently from run to run where two versions of an entry have one date (OWNER 1). Such calls are found by asking the Rust 16 times, and are not compared (20 calls of seed 1, 24 of seed 2).
+- **Cases left out:** the Rust itself answers differently from run to run where two versions of an entry have one date (OWNER 1). Such calls are found by asking the Rust 16 times, and are not compared (33 of seed 1, 25 of seed 2).
 
 **Speed** (processor time, the machine shared, one run): the first reconcile of the 6,458 records 2.3 s, the Rust 4.8 s; again, all read, 44 ms and 111 ms.
 
