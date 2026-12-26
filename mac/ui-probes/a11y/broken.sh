@@ -86,6 +86,8 @@ fn secret_editor_declare' "$ime" "$hit"
     try "a secret's height tells its lines" $a 'if rows is .Some((row_h, vh)) { a11y_part_in_view(shown.clip[i], area, row_h, vh) } else { area }' 'area' "$ime" "$hit"
     try "a secret field's caret is told on" pkg/ui/window/core.blood 'was.active == 1u32 && now.active == 1u32 &&' '' "$ime" "$hit"
     try "a pressable row has no name" $a 'role is .Button | .ListItem | .Link' 'role is .Button | .Link' "$reach" "$hit"
+    try "a declared text field stays without a role" $a '        8u32 => .Some(.TextField)
+' '' "$reach" "$hit"
     try "a list scrolls one row short" $r 'l.scroll_to(end.saturating_sub(l.view))' 'l.scroll_to(top.saturating_sub(l.view))' "$reach" "$hit"
     try "no room for the focus ring" $r 'REVEAL_MARGIN: f32 = 4.0' 'REVEAL_MARGIN: f32 = 0.0' "$reach" "$hit"
     try "the kit's slider ignores a screen reader" pkg/ui/step.blood 'if slot is .None && act == ui.ACT_INCREMENT { slot = ui.owned_slot(w, id, 0u16, .Some(.Up)) }' '' "$reach" "$hit"
