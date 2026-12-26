@@ -260,8 +260,8 @@ fn entry_of(e: vault.entry.Entry) -> device.entry.Entry {
     }
     if e.item is .Some(i) {
         let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
-        i.fields.for_each { k, v => fields.insert(k.clone(), own(v)) }
-        d.item = .Some(device.entry.Item { kind: i.kind.clone(), title: i.title.clone(), fields: move fields, folder: "" })
+        i.fields.for_each { k, v => fields.insert(own(k), own(v)) }
+        d.item = .Some(device.entry.Item { kind: own(i.kind), title: own(i.title), fields: move fields, folder: "" })
     }
     d
 }

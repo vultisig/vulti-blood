@@ -66,7 +66,7 @@ pub fn In.optional_text(mut i: In) -> Option<Option<str>> {
 pub fn In.entry(mut i: In) -> Option<vault.entry.Entry> {
     let e = vault.entry.Entry {}
     if i.entry_into(mut e).is_some() { return .Some(e) }
-    e.wipe()
+    wipe(mut e)
     .None
 }
 
@@ -81,7 +81,13 @@ pub fn In.entries(mut i: In) -> Option<Vec<vault.entry.Entry>> {
     .Some(all)
 }
 
-pub fn wipe_all(mut all: Vec<vault.entry.Entry>) { for e in mut all { e.wipe() } }
+/// Every text of it, sites and names too, as the Rust's `Zeroize for Entry`; and what that leaves, an item's kind.
+pub fn wipe(mut e: vault.entry.Entry) {
+    vault.zeroize_entry(mut e)
+    e.wipe()
+}
+
+pub fn wipe_all(mut all: Vec<vault.entry.Entry>) { for e in mut all { wipe(mut e) } }
 
 fn In.entry_into(mut i: In, mut e: vault.entry.Entry) -> Option<()> {
     e.id = i.text()?
@@ -151,7 +157,12 @@ pub fn In.item(mut i: In) -> Option<vault.entry.Item> {
         let value = i.secret()?
         if !value.is_empty() { fields.insert(key, value) }
     }
-    .Some(vault.entry.Item { kind, title, fields, folder: blob.folder_path(i.text()?) })
+    let typed = i.secret()?
+    let path = blob.folder_path(typed)
+    let folder = vault.text.own(path)
+    std.text.zeroize(mut path)
+    std.text.zeroize(mut typed)
+    .Some(vault.entry.Item { kind, title, fields, folder })
 }
 
 // ------------------------------------------------------------------ writing

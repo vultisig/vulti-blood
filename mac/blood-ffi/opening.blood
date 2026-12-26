@@ -148,7 +148,7 @@ pub fn vb_mac_vault_seal_entry(h: u64, entry: [u8], mut out: [u8]) -> i32 {
 fn vault_seal_entry_(h: u64, entry: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
     let r = mac.wire.In.new(entry)
     let .Some(e) = r.entry() else { return NONE }
-    defer e.wipe()
+    defer mac.wire.wipe(mut e)
     if !r.done() { return NONE }
     let sealed: Result<Vec<u8>, vault.Error> = .Err(.Malformed)
     let room = most(e)

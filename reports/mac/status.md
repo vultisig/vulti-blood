@@ -91,7 +91,8 @@ Objects are `std.hot` handles (decision 22): Swift has a number. `mac/blood-ffi/
 
 **The search was blind to part of it, and is mended.** The allocator writes over the first 16 bytes of a block that is freed, and many patterns lay in those: with the wiping of entries taken out, the list's search found 1 of 10 texts, now all 10. Every value of 32 bytes or more has a pattern of its last 16 bytes now. What came to light:
 - **Mended:** a passphrase refused because it is the vault's name was left in freed memory, as the name (`emergency.blood`; emergency's cases again, three seeds, both back ends: 361,246, 0 wrong).
-- **Open, names and no secrets:** ids, sites, usernames, labels, second factors' addresses and files' names stay in freed memory after an index or a session ends. The Rust's `Entry::zeroize` overwrites every text; `Entry.wipe` of `blood/vault` only passwords, notes, keys, items. Earlier reports said "nothing left" of the list: that was wrong for these.
+- **Names, no secrets, mended in part:** an entry is wiped whole now when this library is done with it, sites, usernames and labels too, as the Rust's `Entry::zeroize` (`mac.wire.wipe`; before, only passwords, notes, keys, items). An item's kind, title, folder and field names lie in blocks of their own. All 24 parts on it, two seeds, both back ends: 7,110,076 cases, 0 wrong; no secret left in memory.
+  Still found in freed memory: ids, sites, folders and second factors' addresses, from working out a site's labels and from answers about the list, where the Rust leaves copies too; and sites and names of the activity log. A copy of an entry (`twin()`) is the 0.0.23 session's, in work.
 - **Not seen by any search:** a secret of 16 bytes alone in a freed block, and what is left of one of 17 to 31.
 
 **Short passwords after a lock: mended.** Texts of up to 23 bytes were left in freed memory by lists that grew; each secret text has a block of its own now (`../crypto/short-texts.md`), here too.
@@ -108,4 +109,4 @@ All at `3f6bfc16` and pushed: totp, psl, health, usage, login_page, password_imp
 5,938,146 cases, 0 wrong, both back ends; every broken copy caught; nothing left in memory; Blood's Swift beside the Rust's: 455 checks right. Its two edits for macOS and its stale lines of `broken/` are taken over here. The other 145 exports were not compared there yet; the app uses many of them (attempt 2).
 
 ## In work
-Waiting: `step7/quick-rebuild.patch` (`blood/quick`) and `step7/picture-speed.patch` (`blood/picture_key`), reviewed, for the 0.0.23 session to put on main; then all again. Entries wiped whole and item titles in blocks of their own: `vulti-wip/mac-item-titles`, not built yet.
+Waiting: `step7/quick-rebuild.patch` (`blood/quick`) and `step7/picture-speed.patch` (`blood/picture_key`), reviewed, for the 0.0.23 session to put on main; then all again. From `blood/`: names in blocks of their own when an entry is copied.

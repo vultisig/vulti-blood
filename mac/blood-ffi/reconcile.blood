@@ -64,7 +64,7 @@ pub fn vb_mac_unlocked_vault_seal_entry(h: u64, vault: u64, entry: [u8], mut out
 fn seal_entry_(h: u64, vault: u64, entry: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
     let r = mac.wire.In.new(entry)
     let .Some(e) = r.entry() else { return NONE }
-    defer e.wipe()
+    defer mac.wire.wipe(mut e)
     if !r.done() { return NONE }
     let of_device = device_of(e.id).is_some() && !e.deleted
     let key: Vec<u8> = []
@@ -79,7 +79,7 @@ fn seal_entry_(h: u64, vault: u64, entry: [u8], mut out: [u8]) -> i32 needs { ke
         std.hot.try_with_box<vault.VaultPublic, bool>(vault, |v| {
             if of_device { if u.held(key, e.id) is .Some(at) { over(mut e, at) } }
             let s = u.session.stamped(e)
-            defer s.wipe()
+            defer mac.wire.wipe(mut s)
             if out.len() < mac.opening.most(s) { small = true } else { sealed = try u.session.seal_exact(v, s) }
             true
         }).is_some()
@@ -181,7 +181,7 @@ fn room_for(mut u: vault.UnlockedVault, log: sync.VaultLog) -> u64 {
             if move opened is .Ok(x) {
                 let (entry, authenticated) = move x
                 c.add(entry, authenticated)
-                entry.wipe()
+                mac.wire.wipe(mut entry)
             }
         }
     }
@@ -384,7 +384,7 @@ fn keep_entries(mut all: Vec<vault.entry.Entry>, kinds: [Kind]) -> u64 {
     let to: u64 = 0
     for i in 0..kinds.len() {
         if kinds[i] != .Entry {
-            all[i].wipe()
+            mac.wire.wipe(mut all[i])
             continue
         }
         // An empty one takes its place, over all of it.
@@ -645,7 +645,7 @@ fn plan(held: [vault.entry.Entry], wanted: [vault.entry.Entry], copies: std.Map<
             // (With the code and the passkey the Rust does not compare.)
             if o.host == e.host && o.username == e.username && o.password == e.password && o.notes == e.notes && o.item == e.item
                 && o.login_url == e.login_url && o.password_history.is_empty() {
-                e.wipe()
+                mac.wire.wipe(mut e)
                 continue
             }
             had = plus(o.updated_at, 1)

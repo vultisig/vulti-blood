@@ -374,7 +374,7 @@ pub fn vb_mac_new_login(site: [u8], username: [u8], password: [u8], notes: [u8],
     let e = vault.entry.Entry {}
     e.password = p
     e.notes = m
-    defer e.wipe()
+    defer mac.wire.wipe(mut e)
     let i = mac.wire.In.new(code)
     let .Some(has) = i.flag() else { return NONE }
     if has {
