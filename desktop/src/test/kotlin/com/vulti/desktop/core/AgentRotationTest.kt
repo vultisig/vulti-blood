@@ -1032,6 +1032,27 @@ class AgentRotationTest : LoopbackHarness() {
         assertTrue("one of several reasons" in names.last())
     }
 
+    /** The vault locks while a tool reads it: what was read is not remembered after the wipe, and the tool says that it is locked. */
+    @Test fun aLockUnderACallLeavesNoPassword() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        val v = d.model.unlockedVault!!
+        val id = v.contents.entries.single().id
+        lateinit var u: Alone
+        u = Alone(v, { u.meanwhile = { u.agent.locked() }; AgentChoice(setOf(id), 30) })
+        assertTrue("Vulti is locked" in u.no("vulti_request_access", reason))
+        assertNull(u.ids, "no access")
+        u.approve = { AgentChoice(setOf(id), 30) }
+        for (tool in listOf("vulti_check_signin", "vulti_start_rotation")) {
+            u.ok("vulti_request_access", reason)
+            u.meanwhile = { u.agent.locked() }
+            assertTrue("Vulti is locked" in u.no(tool, mapOf("login_id" to id)), tool)
+            assertNull(u.agent.fill("shop.example"), tool)
+            if (!com.vulti.engine.RustCore.agent) assertFalse("password1" in heldTexts(u.agent), tool)
+        }
+        assertEquals(0, v.contents.pending.size)
+    }
+
     /** A page gets the passwords while the same rotation is armed again, or its status asked for: Vulti still knows that one did. */
     @Test fun aFillWhileArmedAgainIsNotForgotten() {
         for (tool in listOf("vulti_arm_fill", "vulti_rotation_status")) {

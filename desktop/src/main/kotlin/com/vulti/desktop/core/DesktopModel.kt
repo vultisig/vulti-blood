@@ -3321,6 +3321,8 @@ class DesktopModel(
         csvSaved = null
         if (revoke) try { platform.deviceKey.revoke() } catch (_: Exception) {}
         vault = null
+        // Once more, now that no call of the agent's can read it.
+        agent.locked()
         link = null
         folderOwner = null
         shareAccounts = emptyList()

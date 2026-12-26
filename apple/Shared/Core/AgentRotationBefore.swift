@@ -166,6 +166,9 @@ actor AgentRotationsBefore {
     private var changedBy: [String: (count: Int, last: String?)] = [:]
     /// The user is being asked: one question on the screen at a time.
     private var asking = false
+    /// How often the vault locked. A lock wipes the passwords here, and none a
+    /// call has read before it is remembered after it.
+    private var locks = 0
     /// A tool is moving a login: where it is, is not yet what the tools know.
     private var moving = false
     /// How many accesses were given.
@@ -201,8 +204,10 @@ actor AgentRotationsBefore {
             throw AgentFailure("The user did not allow it.")
         }
         // The vault may have locked while the user looked.
+        let seen = locks
         guard let now = await session(), now === s else { throw AgentFailure(Self.lockedText) }
         let after = await s.contents.entries
+        try stillUnlocked(seen)
         let minutes = min(max(choice.minutes, 1), Self.maxMinutes)
         let picked = choice.ids.intersection(all.map(\.id))
         // As the user saw them: before the question, not after it.
@@ -245,6 +250,7 @@ actor AgentRotationsBefore {
     /// be thrown away is, at the next unlock, which ends them all; one that
     /// came before this could run has nothing here left to let go of.
     func locked() async {
+        locks += 1
         let unlock = grant?.session
         guard await session() == nil, grant?.session == unlock else { return }
         for id in rotations.keys {
@@ -383,7 +389,12 @@ actor AgentRotationsBefore {
     /// Whether an agent may change `e`'s password once more in this access.
     /// Its history is all there is of the password the site has, if it took
     /// none of the new ones; and it may have taken any of them.
-    private func mayChange(_ e: Entry, _ new: String? = nil) throws {
+    private func stillUnlocked(_ seen: Int) throws {
+        guard locks == seen else { throw AgentFailure(Self.lockedText) }
+    }
+
+    private func mayChange(_ e: Entry, _ new: String?, _ seen: Int) throws {
+        try stillUnlocked(seen)
         guard let a = grant?.logins[e.id] else { throw AgentFailure("That login is not one the user allowed.") }
         guard a.changed < Self.mostChanges else { throw AgentFailure(Self.changedEnough) }
         guard byAgents(e) < Self.history else { throw AgentFailure(Self.historyYours) }
@@ -977,6 +988,7 @@ actor AgentRotationsBefore {
     /// site), up to 4. The fills use that one as the current password.
     func start(loginId: String, style: AgentPasswordStyle, index: Int = 0) async throws -> Rotation {
         guard (0...4).contains(index) else { throw AgentFailure("password_index is 0 to 4.") }
+        let seen = locks
         let (s, g) = try await granted()
         guard g.ids.contains(loginId) else { throw AgentFailure("That login is not one the user allowed.") }
         guard let entry = await s.contents.entries.first(where: { $0.id == loginId && !$0.deleted }),
@@ -985,7 +997,7 @@ actor AgentRotationsBefore {
         let all = [entry.password] + entry.passwordHistory.map(\.password)
         guard index < all.count, !all[index].isEmpty else { throw AgentFailure("This login has no password at that index in its history.") }
         let current = all[index]
-        try mayChange(entry)
+        try mayChange(entry, nil, seen)
         endChecks(loginId)
         for (id, _) in rotations.filter({ $0.value.entryId == loginId && $0.value.holds }) {
             // A form was filled: the site may have the new password already.
@@ -1012,7 +1024,7 @@ actor AgentRotationsBefore {
         r.startedAt = clock()
         // Meanwhile the access may have ended, or another call begun one.
         let still = await session() === s
-        guard still, grant?.number == access, grant?.logins[loginId] != nil,
+        guard still, locks == seen, grant?.number == access, grant?.logins[loginId] != nil,
               !rotations.values.contains(where: { $0.entryId == loginId && $0.holds }) else {
             await throwAway(r.record, in: s)
             throw AgentFailure("The access or the login changed meanwhile; nothing was started. Ask again.")
@@ -1057,10 +1069,13 @@ actor AgentRotationsBefore {
     /// password, nothing to commit: it tells which one the site takes.
     func checkSignin(loginId: String, index: Int, pending: Bool) async throws -> Rotation {
         guard (0...4).contains(index) else { throw AgentFailure("password_index is 0 to 4.") }
+        var seen = locks
         var (entry, password) = try await passwordFor(loginId, index: index, pending: pending)
         if try await confirmSites(loginId, host: entry.host, asked: newSitesAsked(entry)) {
+            seen = locks
             (entry, password) = try await passwordFor(loginId, index: index, pending: pending)
         }
+        try stillUnlocked(seen)
         endChecks(loginId)
         var r = Rotation(id: Wire.hex(Wire.random(8)), entryId: entry.id, host: entry.host, username: entry.username,
                          current: password, new: "", record: "")
@@ -1114,6 +1129,7 @@ actor AgentRotationsBefore {
     /// agent's new password is kept only with `siteTookIt` (the site showed
     /// it took it); an open rotation's is settled by commit or abort.
     func settlePending(_ pendingId: String, keep: Bool, siteTookIt: Bool) async throws -> JSON {
+        let seen = locks
         let (s, _) = try await granted()
         let contents = await s.contents
         guard let p = contents.pending.first(where: { $0.record == pendingId }) else {
@@ -1145,7 +1161,7 @@ actor AgentRotationsBefore {
             try await notTaken(s, e, host: p.host, username: p.username)
         }
         let changes = keep && !p.retire && !p.keepsPassword && e != nil && e?.password != p.password
-        if changes, let e { try mayChange(e, p.password) }
+        if changes, let e { try mayChange(e, p.password, seen) }
         // An edit may name another site.
         if keep, p.editOf != nil { remember(login) }
         let was = changes ? passwordChanges(login, p.password) : nil
@@ -1302,6 +1318,7 @@ actor AgentRotationsBefore {
     }
 
     func commit(_ id: String) async throws -> Rotation {
+        let seen = locks
         let (s, _) = try await granted()
         let r = try rotation(id)
         guard r.open else { throw AgentFailure("That rotation is \(r.state.rawValue).") }
@@ -1314,7 +1331,7 @@ actor AgentRotationsBefore {
         guard r.changeFilled || kept else { throw AgentFailure("The site's change form was never filled with this new password, so the site still has the old one. Arm a \"change\" fill and fill the change form first, or abort.") }
         let now = await s.contents
         if now.pending.contains(where: { $0.record == r.record }), let e = now.entries.first(where: { $0.id == r.entryId && !$0.deleted }) {
-            try mayChange(e, r.new)
+            try mayChange(e, r.new, seen)
         }
         try await settle(id, .update(entryId: r.entryId), in: s)
         return try rotation(id)

@@ -714,6 +714,8 @@ struct Held {
     changed_by: BTreeMap<String, Changed>,
     /// How many accesses were given.
     grants: u64,
+    /// How often the vault locked.
+    locks: u64,
     /// The user is being asked something.
     asking: bool,
     /// Changes of logins begun and ended, and those the app is at.
@@ -949,6 +951,7 @@ impl AgentTools {
             tools: self.clone(),
             port: port.clone(),
             read_at: AtomicU64::new(0),
+            unlocked: AtomicU64::new(0),
         };
         Call {
             work: Some(Box::pin(f(run))),
@@ -1005,6 +1008,7 @@ impl AgentTools {
             r.new.zeroize();
         }
         held.forget_passwords();
+        held.locks += 1;
     }
 
     pub fn access(&self) -> Option<Access> {
@@ -1104,6 +1108,8 @@ struct Run {
     port: Arc<Mutex<Port>>,
     /// `Held::changes` when this call last read the vault.
     read_at: AtomicU64,
+    /// How many locks there were at that.
+    unlocked: AtomicU64,
 }
 
 impl Run {
@@ -1139,11 +1145,24 @@ impl Run {
     }
 
     async fn read(&self) -> Option<Vault> {
-        self.read_at.store(self.held().changes, Relaxed);
+        {
+            let held = self.held();
+            self.read_at.store(held.changes, Relaxed);
+            self.unlocked.store(held.locks, Relaxed);
+        }
         match self.app(Step::Read).await {
             Answer::Vault(v) => Some(v),
             _ => None,
         }
+    }
+
+    /// Whether there was no lock since this call last read the vault: a lock
+    /// has wiped the passwords, and none it read is remembered after it.
+    fn still_unlocked(&self, held: &Held) -> Done<()> {
+        if held.locks != self.unlocked.load(Relaxed) {
+            return refuse(LOCKED);
+        }
+        Ok(())
     }
 
     async fn done(&self, step: Step) -> Done<()> {
@@ -1167,6 +1186,9 @@ impl Run {
     ) -> Done<()> {
         let (changing, was) = {
             let mut held = self.held();
+            if password_of.is_some() {
+                self.still_unlocked(&held)?;
+            }
             let read_at = self.read_at.load(Relaxed);
             if held.changing > 0 || from_read && held.changes != read_at {
                 return refuse(MEANWHILE);
@@ -1208,6 +1230,7 @@ impl Run {
     /// `new`: the password, when it is made already.
     fn may_change(&self, e: &Entry, new: Option<&str>) -> Done<()> {
         let mut held = self.held();
+        self.still_unlocked(&held)?;
         let Some(a) = held.allowed(&e.id) else {
             return refuse(NOT_ALLOWED);
         };
@@ -1373,6 +1396,7 @@ impl Run {
         let until = self.now() + u64::from(minutes) * 60_000;
         let away = {
             let mut held = self.held();
+            self.still_unlocked(&held)?;
             let held = &mut *held;
             held.grants += 1;
             // As the user saw them: before the question, not after it.
@@ -2124,6 +2148,7 @@ impl Run {
         let still = {
             let held = self.held();
             let same = held.grant.as_ref().map(|g| g.number) == access;
+            let same = same && self.still_unlocked(&held).is_ok();
             same && after.session == v.session && held.allowed(id).is_some() && !held.holds(id)
         };
         if !still {
@@ -2222,6 +2247,7 @@ impl Run {
         };
         let out = r.json();
         let mut held = self.held();
+        self.still_unlocked(&held)?;
         held.end_checks(id);
         held.rotations.push(r);
         Ok(out)
@@ -2902,6 +2928,69 @@ mod tests {
             assert!(held.past.is_empty());
             let c = &held.changed_by["shop"];
             assert_eq!((c.count, c.last.is_none()), (2, true));
+        }
+    }
+
+    fn with_history() -> Answer {
+        let Answer::Vault(mut v) = vault() else {
+            unreachable!()
+        };
+        v.entries[0].password_history = vec![crate::vault::PastPassword {
+            password: "earlier".into(),
+            replaced_at: 1,
+        }];
+        Answer::Vault(v)
+    }
+
+    fn holds(tools: &AgentTools) -> bool {
+        let held = tools.held();
+        let full = |r: &Rotation| !r.new.is_empty() || !r.current.is_empty();
+        !held.past.is_empty()
+            || held.changed_by.values().any(|c| c.last.is_some())
+            || held.rotations.iter().any(full)
+    }
+
+    /// The vault is read for a tool, it locks, and the tool goes on with what
+    /// was read: none of it is remembered after the wipe.
+    #[test]
+    fn a_lock_under_a_call_leaves_no_password() {
+        let now = 1_700_000_000_000;
+        let asked = |tools: &AgentTools, name: &str| {
+            let m = format!(
+                r#"{{"id":1,"method":"tools/call","params":{{"name":"{name}","arguments":{{"reason":"x","login_id":"shop"}}}}}}"#
+            );
+            tools.frame(m.as_bytes())
+        };
+        let refused = |step: Step| {
+            let Step::Reply(r) = step else {
+                panic!("a reply");
+            };
+            assert!(String::from_utf8_lossy(&r).contains("Vulti is locked"));
+        };
+        let tools = AgentTools::new("1");
+        let mut call = asked(&tools, "vulti_request_access");
+        call.next(Answer::Done, now);
+        call.next(with_history(), now);
+        let ids = vec!["shop".into()];
+        call.next(Answer::Choice(Some(Choice { ids, minutes: 30 })), now);
+        tools.locked();
+        refused(call.next(with_history(), now));
+        assert!(!holds(&tools) && tools.access().is_none());
+
+        for name in ["vulti_check_signin", "vulti_start_rotation"] {
+            let tools = AgentTools::new("1");
+            tool(&tools, "vulti_request_access", now);
+            // An agent changed it before: the one it gave is remembered.
+            let one = Changed {
+                count: 1,
+                last: None,
+            };
+            tools.held().changed_by.insert("shop".into(), one);
+            let mut call = asked(&tools, name);
+            call.next(Answer::Done, now);
+            tools.locked();
+            refused(call.next(with_history(), now));
+            assert!(!holds(&tools), "{name}");
         }
     }
 }
