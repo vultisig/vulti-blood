@@ -344,11 +344,16 @@ Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
   (graphics)" drawing: blood 311.1, bare Metal 170.1; still: 7.1 and 2.1. The three layer cases equal `blood` in every
   column, IOSurface too: whether those options took effect was not checked.
 
-**Do not load the Blood app's bundled browser extension in any browser yet**
-(cloud, 21:16 UTC): `bundle.sh` copies the extension folder as it is, with
-the real app's key and host name, so it would talk to the real app's
-helper. A mend with the experiment's own key and `com.vulti.blood.host` is
-being made; this line goes when it is on main.
+**Browser extension in the Blood app's bundle** (cloud, 21:18 UTC): do not
+load the extension from any bundle made before main `564b49ed`: those
+copies have the real extension's key and host. If one is loaded in a
+browser already, remove it there, then rebuild; an earlier app may also
+have written the real copy to its "Vulti Extension" folders: the new app
+replaces those at launch and the browser then needs its reload button.
+From `564b49ed` the bundled one is the experiment's own (name "Vulti
+Blood", host `com.vulti.blood.host`), and `bundle.sh` deletes a bundle
+that holds the real app's host or ids. For tests use a browser profile
+WITHOUT the real Vulti extension: both would act on the same pages.
 
 Next: 13, 15, 11 with 16, 17, 12. Was running: 19 and 14.
 
