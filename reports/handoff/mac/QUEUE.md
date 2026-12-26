@@ -267,6 +267,14 @@ anywhere.
     report each with its mend. The bundle needs CFBundleLocalizations.
     Test vaults only, under the experiment's own bundle id; the real app
     is not touched. Rows that need a person go to "Needs the owner".
+27. **Why search is slower on the Mac** (short). `reports/mac/speed.md`:
+    on Linux the search calls take 0.44 of the Rust's time; on the Mac
+    you measured "mail" 2.1 and "a" 1.4 at 10,000. Run
+    `mac/differential/speed.sh <library> typed` (library at main
+    `5bfb6795` or later) and write the ratios. Near 0.44 means the time
+    is in the generated Swift reading the answer; near 2 means the arm64
+    code. Also time the store's rebuild with
+    `reports/mac/step7/quick-rebuild.patch` applied to a scratch copy.
 
 ## Done
 
