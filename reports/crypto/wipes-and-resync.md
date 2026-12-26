@@ -40,8 +40,8 @@ again after its last change with seed 1 at its default size only.
 **Known, and not in this change**
 
 - **Short secret texts (up to 23 bytes) can stay in freed memory** when a copy of an entry is moved: Blood keeps such a text in the copy itself. Found by the Mac session with a password; `merge`'s test finds it with the names of an
-  item's fields, and names it as a known exception. Mended on the branch `vulti-wip/short-texts`, whose runs come next.
-- `merge`: `maps` copies those names to compare two items and does not wipe the copies. Mended on the same branch.
+  item's fields, and names it as a known exception. Mended since: short-texts.md.
+- `merge`: `maps` copies those names to compare two items and does not wipe the copies. Mended with them.
 - `picture_key`: the same wipe as `picture`; its runs are not finished, so it follows by itself.
 - **`device` is left out.** With the newer `quick.blood` 229 of 5,000 cases differ, all in `quick_view`; its harness still compares with Vulti 11be3688, before the host rules of 3f6bfc16. With the wipe
   alone it passes. The harness moves to 3f6bfc16 first.
