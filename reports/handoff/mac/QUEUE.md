@@ -49,8 +49,40 @@ when its proof is through.
 
 ## Done
 
-(the Mac agent writes here)
+Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
+
+- **2. Signed app with profiles** (the part without a person): `first-build-signed.md`, commits `fd1ae86f` and `4a5b4046`.
+  Registered on team 243DQ8379V: app ids `org.vulti.blood` and `org.vulti.blood.autofill` with development profiles, app
+  group and keychain group `243DQ8379V.org.vulti.blood.shared`, the AutoFill capability. `org.vulti.blood.safari` has no
+  profile. Before launch: 5 Mach-O files, 0 names of the real app. The test vault made by the profile-less build opens by
+  picture key; edit, lock, Get from the lock screen (the owner's touch) work. Keychain, service names only:
+  `org.vulti.blood` 3 items, `org.vulti.blood.shared` 2. The AutoFill extension was not in the system's list until
+  `pluginkit -a <appex>` (the app is in a temporary folder); the owner then saw it in System Settings. The rest is under
+  "Needs the owner".
+- **3. Toolkit, system part**: `ui/system-mac.md` and `ui/system-mac/`, commit `05918872`. clang: 25 errors, all in
+  `system_mac.inc` (1 deprecated `validateMenuItem:`, 24 nullability), mended by 3 lines (`system_mac.diff`). Tests 37 of 37
+  and 77 of 77. `sysprobe check`: "24 ok, 0 failed". Links x=1, x=2 and the file arrive. `sysprobe memory`, one run: still
+  232 MB, 367 MB once at 1 tick a second, bare window 305 MB; 184 MB is "owned unmapped (graphics)". Step 5 not run.
+- **4. Tailcat**: `relay-blood-vs-go.md` and `relay-probe/`, commit `151e66dd`. Main at `ec530d78`, unmodified, public relay,
+  2 runs a side. Pairing: Blood 8516 / 7878 ms, Go 7490 / 8592. Read until `tc_client_new` 0 / 0; `tc_client_dial` Blood
+  2886 / 2558, Go 2576 / 3059; first message there and back Blood 1265 / 1198, Go 927 / 1213; the app's own wait 0.
+  "fingerprints differ when quiet": once in the 2 Blood runs, 0 in Go's. About 105 public connections in all (budget 80).
+- **5. iroh back**: `iroh-back.md` and `iroh-back/`, commit `e6484872`; branch `vulti-wip/first-mac-build-iroh` on vulti-blood
+  (`ae85e951`). Probe builds: 0 failed steps, 0 traps. App 40,910,629 B. `build.sh` exits 1 and `same-names.sh` reads 1,454
+  of 37,241 names on the Mac; `nm --no-llvm-bc` mends both (`iroh-back/shim-nm.diff`). 15 starts, 19 dials to iroh's relays.
+
+Running: 1 (shell probes again) and 6 (Instruments samples, with attempt 4's app steps; the Blood core is the existing
+archive, nothing built from `19439e48` or later).
 
 ## Needs the owner
 
-(the Mac agent writes here)
+- **AutoFill** (entry 2): Vulti Blood switched on in System Settings, then a fill of the test login in Safari and in one app.
+  Browsers are read-only to the Mac agent's screen tools.
+- **Second device** (entry 2): `partner.sh` is not in the repo (`find` gives nothing by that name). Needs the cloud session,
+  not the owner.
+- **SSH key and agent, camera, browsers** (entry 2): the "+" menu opens only with the app in front; the camera needs a
+  person holding a code.
+- **Secure fields**: the vault name and a passphrase are typed by a person; the screen tools refuse them.
+- **Shell probes** (`ui/shell-mac.md`): Touch ID with Cancel; the camera allowed and refused; the login item (needs a yes:
+  it turns "open at login" on and off); the two test extensions switched on in Safari and in AutoFill.
+- **System probe** (`ui/system.md` step 5): its eight points with a person.
