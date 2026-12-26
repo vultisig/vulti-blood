@@ -66,7 +66,7 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
             .Remind { oldest, now, body } => { ui_shell.reminder.reschedule(oldest, now, body); .Yes }
             .Flag { key } => yes(ui_shell.settings.Settings {}.yes(key) ?? false)
             .SetFlag { key, on } => yes(ui_shell.settings.Settings {}.set_yes(key, on))
-            .Kept { key } => if ui_shell.settings.Settings {}.whole(key) is .Some(n) { .Text { text: "$n" } } else { .No }
+            .Kept { key } => match (ui_shell.settings.Settings {}).whole(key) { .Some(n) => .Text { text: "$n" }, .None => .No }
             .Keep { key, value } => if value > 9223372036854775807 { .No } else { yes(ui_shell.settings.Settings {}.set_whole(key, value.to_i64())) }
             .Version => {
                 let .Some(short) = ui_shell.app.info("CFBundleShortVersionString") else { return .No }
