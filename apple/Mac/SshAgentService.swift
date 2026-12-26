@@ -4,7 +4,6 @@
 // vault need not be unlocked, and the window need not be open.
 import AppKit
 import Foundation
-import ServiceManagement
 
 /// Settings, SSH agent: on this Mac only, not in the vault.
 enum SshAgentSetting {
@@ -17,17 +16,9 @@ enum SshAgentSetting {
         "Host *\n  IdentityAgent \"\(SshAgentSocket.defaultPath())\""
     }
 
-    /// With the agent on, Vulti opens at login; off, it no longer does.
+    /// Vulti Blood never registers itself to open at login.
     static func openAtLogin(_ on: Bool) {
-        do {
-            if on {
-                if SMAppService.mainApp.status != .enabled { try SMAppService.mainApp.register() }
-            } else if SMAppService.mainApp.status == .enabled {
-                try SMAppService.mainApp.unregister()
-            }
-        } catch {
-            Log.net("ssh agent: open at login: \(error.localizedDescription)")
-        }
+        Log.net("ssh agent: open at login: not in Vulti Blood")
     }
 }
 

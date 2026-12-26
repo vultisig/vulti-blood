@@ -11,24 +11,17 @@ struct VultiMacApp: App {
     /// One copy of Vulti per account: every copy has the same tailcat
     /// address, so a connection for the copy showing a code could reach
     /// another one, which closes it. A second copy brings the first to the
-    /// front and quits, before it makes a model or starts anything. A copy
-    /// from before the app's id changed counts too: it uses the same files.
+    /// front and quits, before it makes a model or starts anything.
+    /// Vulti Blood: only copies of this app count. The real app is not looked
+    /// for or brought forward, and none of its settings are copied.
     init() {
         guard let id = Bundle.main.bundleIdentifier else { return }
         let me = ProcessInfo.processInfo.processIdentifier
-        let others = Set([id, EarlierMacApp.bundleId])
-            .flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0) }
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: id)
             .filter { $0.processIdentifier != me && !$0.isTerminated }
         if let first = others.first {
             first.activate(options: [.activateAllWindows])
             exit(0)
-        }
-        // The first run under the new id: the settings come along, and with
-        // the SSH agent on, Vulti opens at login under this id too.
-        if id != EarlierMacApp.bundleId,
-           EarlierMacApp.carrySettings(UserDefaults.standard.persistentDomain(forName: EarlierMacApp.bundleId), to: .standard),
-           SshAgentSetting.on {
-            SshAgentSetting.openAtLogin(true)
         }
     }
 
