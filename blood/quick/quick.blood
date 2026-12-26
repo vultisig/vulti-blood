@@ -854,6 +854,9 @@ fn unpad(data: [u8]) -> [u8] from { data } fails { Error } {
     priv slots: Vec<Kept> = []
     /// How host slots are keyed: 2, from their name's key answer.
     priv v: u32 = 2
+    /// While a rebuild writes: slots as they come, put in their places by `settle`. Else empty.
+    priv loose: Vec<Kept> = []
+    priv filling: bool = false
 }
 
 pub fn Store.new() -> Store { Store { slots: [], v: V2 } }
@@ -879,7 +882,35 @@ fn Store.find_tag(s: Store, tag: str) -> Result<u64, u64> {
     .Err(lo)
 }
 
+/// From here on slots are kept as they come, until `settle`: each one put in its place would move all behind it.
+fn Store.many(mut s: Store) { s.filling = true }
+
+/// Every slot in its place; of two with one tag the later one, as `insert` leaves it.
+fn Store.settle(mut s: Store) {
+    s.filling = false
+    let new = std.mem.take(mut s.loose)
+    if new.is_empty() { return }
+    // Stable, so the later of two is behind the earlier.
+    new.sort_by(|a, b| std.text.cmp(a.tag, b.tag))
+    let old = std.mem.take(mut s.slots)
+    let all: Vec<Kept> = Vec.with_capacity(old.len() + new.len())
+    let n: u64 = 0
+    for k in 0..old.len() {
+        while n < new.len() && new[n].tag < old[k].tag { put_last(mut all, mut new[n]); n += 1 }
+        put_last(mut all, mut old[k])
+    }
+    while n < new.len() { put_last(mut all, mut new[n]); n += 1 }
+    s.slots = move all
+}
+
+fn put_last(mut all: Vec<Kept>, mut k: Kept) {
+    let x = Kept { tag: std.mem.take(mut k.tag), blob: std.mem.take(mut k.blob) }
+    let n = all.len()
+    if n > 0 && all[n - 1].tag == x.tag { all[n - 1] = move x } else { all.push(move x) }
+}
+
 fn Store.insert(mut s: Store, move tag: str, move blob: str) {
+    if s.filling { s.loose.push(Kept { tag: move tag, blob: move blob }); return }
     match s.find_tag(tag) {
         .Ok(i) => { s.slots[i].blob = move blob },
         .Err(i) => { try { s.slots.insert(i, Kept { tag: move tag, blob: move blob })? } catch { std.NotFound { .. } => {} } },
@@ -887,6 +918,7 @@ fn Store.insert(mut s: Store, move tag: str, move blob: str) {
 }
 
 fn Store.remove(mut s: Store, tag: str) {
+    if s.filling { s.settle(); s.filling = true }
     if s.find_tag(tag) is .Ok(i) { let _ = try s.slots.remove(i) }
 }
 

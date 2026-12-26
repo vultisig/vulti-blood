@@ -289,6 +289,9 @@ fn reopen(u: &(u8, Arc<UnlockedVault>), own: &[u8], s: &[u8], at: u8) -> Memo {
     m
 }
 
+/// "www.bank12.co.uk" -> "bank12".
+fn sites_name(host: &str) -> String { host.split('.').find(|l| !["www", "login"].contains(l)).unwrap_or("").into() }
+
 pub fn cases(r: &mut Rng, scale: u64) {
     // Two open vaults, 31 and 33.
     let mut open = vec![];
@@ -314,6 +317,27 @@ pub fn cases(r: &mut Rng, scale: u64) {
         case("quick_store_passkeys_finish", &[b"example.com", &[0; 4], &a], &[object(40)], None);
     }
 
+    // Hundreds of sites, some of one name: the order of the slots and of a name's rows, and what a later rebuild keeps.
+    for n in 0..scale {
+        let key = device(r);
+        let mut many: Vec<Entry> = crate::list::large(600).into_iter().map(|e| Entry { quick: true, ..e }).collect();
+        for i in (0..600).step_by(7) { let e = many[(i * 5 + 3) % 600].clone(); many[i].alt_hosts = vec![e.host]; }
+        for i in (0..600).step_by(5) { let h = many[i].host.replace(".com", ".org"); many[(i * 3 + 1) % 600].host = h; }
+        let i = r.below(600) as usize;
+        many.rotate_left(i);
+        case("quick_key_operations", &[&F::default().entries(&many).0], &[], Some(F::default().u32(quick_key_operations(many.clone())).0));
+        case("quick_key_memo_new", &[], &[], makes(50));
+        let m = Memo { at: 50, memo: QuickKeyMemo::new() };
+        let recent: Vec<String> = many.iter().step_by(9).map(|e| e.id.clone()).collect();
+        let o = rebuild(r, key, 2, &m, &many, &recent, 16 - n as u32 % 16, &[], 42).unwrap();
+        for i in 0..20 { let q = if i % 2 == 0 { many[i * 11].host.clone() } else { sites_name(&many[i * 13].host) }; o.look(if i % 2 == 0 { 0 } else { 2 }, &q, &[], &[]); }
+        ends(42);
+        // One more, as a save makes it.
+        many.push(login(r, 900));
+        if rebuild(r, key, 2, &m, &many, &recent, 3, &[], 42).is_some() { ends(42); }
+        ends(50);
+    }
+
     for n in 0..70 * scale {
         let key = device(r);
         let most = if n % 20 == 7 { 250 } else { 18 };
@@ -324,6 +348,7 @@ pub fn cases(r: &mut Rng, scale: u64) {
             let q = query(r);
             case("quick_find_in_entries_ranked", &[&frame, &marked, q.as_bytes()], &[], many(quick_find_in_entries_ranked(entries.clone(), recent.clone(), q.clone()), found));
             let seen = if r.chance(3) { when(r) } else { entries.first().map_or(5, |e| e.updated_at.wrapping_sub(r.below(2))) };
+            case("quick_key_operations", &[&frame], &[], Some(F::default().u32(quick_key_operations(entries.clone())).0));
             case("changed_since", &[&frame, &marked], &[seen], Some(F::default().u32(changed_since(entries.clone(), seen, recent.clone())).0));
         }
         let decoys = *r.pick_of(&[0u32, 0, 1, 7, 16, 17]);
@@ -434,6 +459,7 @@ pub fn cases(r: &mut Rng, scale: u64) {
     for bad in [&b""[..], &[1, 0, 0, 0], &[255; 9], &e[..e.len() - 1]] {
         case("quick_find_in_entries_ranked", &[bad, &[0; 4], b"x"], &[], None);
         case("changed_since", &[bad, &[0; 4]], &[0], None);
+        case("quick_key_operations", &[bad], &[], None);
         case("quick_store_rebuild_begin", &[bad], &[0], None);
         case("quick_store_upsert_begin", &[b"x.com", bad], &[object(40)], None);
         case("quick_store_upsert_edit_begin", &[b"x.com", b"u", bad], &[object(40)], None);

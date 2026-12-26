@@ -38,6 +38,12 @@ result = "list<FoundLogin>"
 throws = "MacError"
 
 [[functions]]
+name = "quick_key_operations"
+doc = "How many points a rebuild with an empty memo asks for, without a rebuild."
+params = [{ name = "entries", type = "list<Entry>" }]
+result = "u32"
+
+[[functions]]
 name = "changed_since"
 params = [{ name = "entries", type = "list<Entry>" }, { name = "seen", type = "u64" }, { name = "mine", type = "list<string>" }]
 result = "u32"

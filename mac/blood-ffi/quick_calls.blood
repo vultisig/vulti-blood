@@ -193,6 +193,22 @@ fn find_in_entries_(entries: [u8], recent: [u8], query: [u8], mut out: [u8]) -> 
     }
 }
 
+/// `quick_key_operations`: how many points a rebuild with an empty memo asks for. No point is worked out.
+@export("vb_mac_quick_key_operations")
+pub fn vb_mac_quick_key_operations(entries: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    key_operations_(entries, mut out)
+}
+
+@inline(never)
+fn key_operations_(entries: [u8], mut out: [u8]) -> i32 {
+    let .Some(all) = entries_of(entries) else { return NONE }
+    defer mac.wire.wipe_all(mut all)
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le((provide { List } { quick.key_operations(all) }).to_u32())
+    mac.wire.put(b, mut out)
+}
+
 /// `changed_since`: device.rs's, whose port has a type of its own for an entry.
 @export("vb_mac_changed_since")
 pub fn vb_mac_changed_since(entries: [u8], seen: u64, mine: [u8], mut out: [u8]) -> i32 {

@@ -44,3 +44,7 @@ quick_key_memo_count|mac/quick_calls.blood|s/|mut m| { m.wipe(); true }/|mut m| 
 quick_key_memo_open|mac/quick_calls.blood|s/.Some(.None) => hold_memo(Memo.empty(), mut out)/.Some(.None) => NONE/
 quick_key_memo_new|mac/quick_calls.blood|s/    hold_memo(Memo.empty(), mut out)$/    if out.len() > 9 { return NONE } else { hold_memo(Memo.empty(), mut out) }/
 quick_key_memo_clear|mac/quick_calls.blood|s/    out\[0\] = 1$/    out[0] = 0/
+quick_key_operations|quick/build.blood|s/^    inputs.dedup()$//
+quick_store_to_bytes|quick/quick.blood|s/^    new.sort_by(|a, b| std.text.cmp(a.tag, b.tag))$//
+quick_store_to_bytes|quick/build.blood|s/fn Groups.settle_names(mut g: Groups) { .* }/fn Groups.settle_names(mut g: Groups) { let _ = g.by_name.len() }/
+quick_store_find_finish|quick/build.blood|s/fn Groups.settle_hosts(mut g: Groups) { .* }/fn Groups.settle_hosts(mut g: Groups) { let _ = g.by_host.len() }/

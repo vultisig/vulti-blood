@@ -7,7 +7,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 scratch=$1; shift
-[ $# -gt 0 ] || set -- dst step short_blob whole_code merge_passkey boundary extra_operation slot_key utf8 site_digits site_hex site_capital site_fourth site_group site_hundred site_space site_empty short_cloned title_cloned ecdh_not_cleared
+[ $# -gt 0 ] || set -- dst step short_blob whole_code merge_passkey boundary extra_operation slot_key utf8 site_digits site_hex site_capital site_fourth site_group site_hundred site_space site_empty short_cloned title_cloned ecdh_not_cleared hosts_unsorted names_unsorted slots_unsorted
 export VQ_PERCENT="${VQ_PERCENT:-2}" VQ_DYLIB=0
 edit() { # file, old, new: the old text must be there once
     python3 - "$src/$1" "$2" "$3" <<'PY'
@@ -51,6 +51,13 @@ for name in "$@"; do
 ' ;;
         title_cloned) edit build.blood 'return quick.entry.own(named)' 'return named.to_owned()' ;;
         ecdh_not_cleared) edit p256_point.blood '    if clear_ecdh() != 0 { fail .BadPoint }
+' '' ;;
+        # A rebuild puts things in order once, at the end.
+        hosts_unsorted) edit build.blood '    g.settle_hosts()
+' '' ;;
+        names_unsorted) edit build.blood '    g.settle_names()
+' '' ;;
+        slots_unsorted) edit quick.blood '    new.sort_by(|a, b| std.text.cmp(a.tag, b.tag))
 ' '' ;;
         none) ;;
         *) echo "no such copy: $name" >&2; exit 2 ;;

@@ -66,4 +66,11 @@ fn main() {
         ("SoftwareDeviceKey: public_key, whole", 3, 100), ("SoftwareDeviceKey: ecdh", 4, 100)] {
         row(name, times, &|| { blood::key(what, &k, &peer).unwrap(); }, &|| { rust::key(what, &k, &peer).unwrap(); });
     }
+    // A large vault: what is kept in order must not be put there one by one.
+    let many = list(&mut g, 10_000);
+    let draws = g.bytes(24 * 20_100 + 328 * 40);
+    row("key_operations, 10,000 entries", 1, &|| { blood::call(KEY_OPERATIONS, dev, b"", &many, b"", b"", &draws).unwrap(); },
+        &|| { rust::call(KEY_OPERATIONS, dev, b"", &many, b"", b"", &draws).unwrap(); });
+    row("rebuild, 10,000 logins", 1, &|| { blood::call(REBUILD, dev, b"", &many, b"", &none, &draws).unwrap(); },
+        &|| { rust::call(REBUILD, dev, b"", &many, b"", &none, &draws).unwrap(); });
 }
