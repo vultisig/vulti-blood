@@ -1,0 +1,32 @@
+actlog/activity.blood: let t: str = actlog.sites.trim(site).to_owned()
+merge/merge.blood: e.stamps.for_each { f, s => if s < at { kept.insert(f.clone(), s) } }
+merge/merge.blood: for h in e.alt_hosts { alt.push(h.clone()) }
+merge/merge.blood: let (x, y) = (a.keys_cloned(), b.keys_cloned())
+passkey/passkey.blood: for i in order { out.push(Fold { passkey: found[i].passkey.clone(), login: found[i].login.clone() }) }
+passkey/passkey.blood: user_display_name: passkey.sites.trim(user_display_name).to_owned(),
+passkey/passkey.blood: user_name: passkey.sites.trim(user_name).to_owned(),
+quick/build.blood: for w in words { keys.push(w.clone()) }
+quick/build.blood: if !v.is_empty() { fields.insert(k.clone(), move v) }
+quick/quick.blood: i.fields.for_each { k, v => fields.insert(k.clone(), quick.entry.own(v)) }
+quick/quick.blood: if p.rp_id == rp && allowed { out.push(p.clone()) }
+quick/quick.blood: let cut: str = collapsed[0..to].clone()
+quick/sites.blood: .Some(normalized[0..to].clone())
+sync/log.blood: .None => match log.batches.get_view(b.to_owned()) { .Some(batch) => lists(batch.ids, id), .None => false },
+sync/log.blood: .Some(b) => match delta.batches.get_view(b.to_owned()) {
+sync/log.blood: .Some(v) => match batch_of(v) { .Some(b) => log.batches.contains(b.to_owned()), .None => false },
+sync/log.blood: .Some(v) => match batch_of(v) { .Some(n) => n.to_owned(), .None => continue },
+sync/log.blood: delta.batches.for_each { b, batch => if !log.batches.contains(b) { log.batches.insert(b.clone(), batch.clone()) } }
+sync/log.blood: for id in proven { if log.retired.remove(id) is .Some(v) { kept.insert(id.clone(), v.clone()) } }
+sync/log.blood: if batches.get_view(b.to_owned()) is .Some(batch) {
+sync/log.blood: if batches.get_view(b.to_owned()) is .Some(batch) { part.batches.insert(b.to_owned(), batch.to_owned()) }
+sync/log.blood: let _ = n.all.insert(b.to_owned())
+sync/log.blood: log.batches.for_each { b, _ => if !named.all.contains(b) { unnamed.push(b.clone()) } }
+sync/log.blood: log.batches.for_each { b, batch => if named.all.contains(b) { d.batches.insert(b.clone(), batch.clone()) } }
+sync/reconcile.blood: .None => match proposal_login(v.entry) { .Some(k) => k.clone(), .None => Login { host: "\u{0}$n", user: "" } },
+sync/reconcile.blood: at.for_each { k, i => w.groups.push(Group { key: k.clone(), saves: std.mem.replace(mut found[i], []) }) }
+sync/reconcile.blood: if c.label { if sync.vault.clean_label(p.label) is .Some(l) { e.label = l.clone() } }
+sync/reconcile.blood: if newer { logins.insert(k.clone(), i) }
+sync/reconcile.blood: match to { .Some(k) => { out.push(Group { key: k.clone(), saves: [v] }) }, .None => { g.saves.push(v) } }
+sync/rules.blood: .Some(Login { host, user: match e.edit_of { .Some(u) => u.clone(), .None => e.username.clone() } })
+sync/seam.blood: let how: sync.Resolution = if op == 33 { .Reject } else if op == 34 { .AddAsNew } else { .Update { entry_id: b.clone() } }
+sync/seam.blood: provide { HostMerge(a.clone()) } { sync.reconcile_merging(mut u, v, mut log, now)? }

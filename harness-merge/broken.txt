@@ -147,3 +147,8 @@ a-last-number-too-large
 quick.blood
 last >= (4294967296u64 >> (8 * front))
 last > (4294967296u64 >> (8 * front))
+
+names-compared-not-wiped
+merge.blood
+    for k in mut x { std.text.zeroize(mut k) }\n    for k in mut y { std.text.zeroize(mut k) }
+    // the names of both

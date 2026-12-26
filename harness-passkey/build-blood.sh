@@ -12,6 +12,8 @@ want=$(sed 's/(#[0-9a-f]*, /(/' BLOOD_VERSION)
 have=$(blood --version | sed 's/(#[0-9a-f]*, /(/')
 [ "$want" = "$have" ] || { echo "installed '$have', pinned '$want'" >&2; exit 1; }
 [ -n "${VPK_SRC:-}" ] || harness-passkey/sync-copies.sh --check
+# No secret text copied by `.clone()` (blood/merge/entry.blood, "copying").
+[ -n "${VPK_SRC:-}" ] || python3 -I scripts/check-clones.py merge passkey
 out=${VPK_OUT:-$(pwd)/target/m-passkey/blood}
 src=${VPK_SRC:-$(pwd)/blood/passkey}
 mkdir -p "$out"

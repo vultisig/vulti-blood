@@ -40,10 +40,12 @@ again after its last change with seed 1 at its default size only.
 **Known, and not in this change**
 
 - **Short secret texts (up to 23 bytes) can stay in freed memory** when a copy of an entry is moved: Blood keeps such a text in the copy itself. Found by the Mac session with a password; `merge`'s test finds it with the names of an
-  item's fields, and names it as a known exception. Mended on the branch `vulti-wip/short-texts`, whose runs come next.
-- `merge`: `maps` copies those names to compare two items and does not wipe the copies. Mended on the same branch.
+  item's fields, and names it as a known exception. Mended since: short-texts.md.
+- `merge`: `maps` copies those names to compare two items and does not wipe the copies. Mended with them.
 - `picture_key`: the same wipe as `picture`; its runs are not finished, so it follows by itself.
-- **`device` is left out.** With the newer `quick.blood` 229 of 5,000 cases differ, all in `quick_view`; its harness still compares with Vulti 11be3688, before the host rules of 3f6bfc16. With the wipe
-  alone it passes. The harness moves to 3f6bfc16 first.
+- **`device` followed later the same day.** Its harness compared with Vulti 11be3688, before the host rules of 3f6bfc16; that made 229 of 5,000 cases differ. It compares with 3f6bfc16 now, its vectors are made anew by that Rust
+  (137 of 532 changed, all `quick_view`), and the copies of `entry` and `quick` are up to date, the wipe with them. 100,000 cases for each of two seeds, both back ends, both versions, 7 tests: 0 mismatches. Libraries, clang then
+  built-in: 0.0.22 `8e9b106e7559e35b`, `e01d125a09a6e2bd`; 0.0.23 `8a34e039211f417a`, `e06a7546c8dbdf65`. It had no broken copies; 12 are new, all caught (0.0.22, clang). Item titles, kinds and field names are still cloned in
+  `device.blood`, so short ones can stay in freed memory; passwords, notes, codes and field values are not. Speed was not measured.
 - **Was the Mac library exposed to `device`'s old host rules? By reading, no.** It holds `blood/device` with its own `quick.blood`, but those rules are asked only for a login's alternate sites, and `mac/blood-ffi/pairing_calls.blood`
   (`entry_of`) gives it none. The other host rules in that library are those of `sites`, `vault` and `passkey`.
