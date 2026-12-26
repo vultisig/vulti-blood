@@ -38,7 +38,7 @@ pub struct Params {
 
 pub const DEFAULT: Params = Params { cells: 32, cell_px: 10.0, pilot: 0.3 }
 
-fn check(key: [u8; 16]) -> [u8; 4] {
+fn check(key: [u8]) -> [u8; 4] {
     let h = std.crypto.Sha256.new()
     h.update(b"vulti/emergency/key/check/v2")
     h.update(key)
@@ -62,12 +62,16 @@ pub fn message_bits(key: [u8; 16]) -> Vec<u8> {
 pub fn key_of(bits: [u8]) -> Option<[u8; 16]> {
     if bits.len() != MSG_BITS { return .None }
     let bytes: [u8; 20] = [0; 20]
+    defer std.mem.volatile_zero(mut bytes)
     for i in 0..KEY + CHECK {
         for b in bits[8 * i..8 * i + 8] { bytes[i] = (bytes[i] << 1) | b }
     }
+    // Copied out only once the check holds: the Rust copies it first, and wipes
+    // that one too.
+    if !std.slice.eq(bytes[KEY..], check(bytes[..KEY])) { return .None }
     let key: [u8; 16] = [0; 16]
     let _ = std.slice.copy_bytes(mut key, bytes[..KEY])
-    if std.slice.eq(bytes[KEY..], check(key)) { .Some(key) } else { .None }
+    .Some(key)
 }
 
 /// Zeros in place of `xs`, which show a key. Never inline, so that the

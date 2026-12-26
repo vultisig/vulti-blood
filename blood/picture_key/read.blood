@@ -49,7 +49,7 @@ pub linear struct Reading {
 
 pub fn Reading.wipe(move r: Reading) {
     let Reading { key, snr: _, cell_px: _ } = move r
-    for b in mut key { b = 0 }
+    std.mem.volatile_zero(mut key)
 }
 
 /// The strength of a reading of `key`, 0 when it is of another or none.
@@ -920,6 +920,7 @@ pub fn decode(
         let bits = picture.conv.decode(l)
         defer bits.zeroize()
         let .Some(key) = picture.hidden.key_of(bits) else { continue }
+        defer std.mem.volatile_zero(mut key)
         let coded = picture.conv.encode(bits)
         defer coded.zeroize()
         // Each soft value on its bit's side.

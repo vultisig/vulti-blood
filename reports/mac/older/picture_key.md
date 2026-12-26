@@ -43,4 +43,30 @@ it asks for the same numbers as it did.
 
 ## Run again by the lead
 
-Seed 79, `VB_DIFF_CASES=10`, both back ends: every test but `vectors` (it needs its file written again on a Mac), 0 mismatches, 0 traps.
+Seed 81, both back ends, on libraries built from a clean checkout of main at 861bf4ff, judged by each program's exit code: every test program of the harness passes. (A first rerun with seed 79 was
+read from output that was cut short, and is no evidence.)
+Not run: `vectors`, which needs its file written again on a Mac.
+## Wipes, added later
+
+Lines are the Rust's at 3f6bfc16. Three small ones were missing here, one is missing in a copied file.
+
+| The Rust wipes | In the port | |
+|---|---|---|
+| mod.rs 73 the key's bits | `coded_of`; the caller of `message_bits` | there |
+| **85 the bytes the decoded bits make**, also when the check is wrong | `key_of` | **new** |
+| **89 the key taken from them** | `key_of` takes it out only once the check holds; `decode` wipes its own | **new** |
+| 107 `Marked`: a picture with a key and each damaged one, the grey of a read, and the planes made from it | `hide_with`, `embed_checked_with`, `read`, `read_gray`, `search`, `lattices`, `autocorrelation` | there |
+| 155, 179 the tile, the coded bits | `embed_scrambled` | there |
+| 327, embed.rs 216 a marked picture that is not given back | `hide_with`, `embed_checked_with` | there |
+| read.rs 70 a reading's key | `Reading.wipe`, now with a write the compiler may not leave out | there, **made sure** |
+| 519, 543, 725 a folded tile, its correlation, a patch's | `orientations`, `pilot_at`, `soft_bits`, `locate`, `patch_offset` | there |
+| 901, 926, 929 `equalize`'s correlation, transform and result (as in the Rust, not the transform when there is no pilot) | `equalize`, `soft_bits` | there |
+| 971 and its copy for each scramble; 1011, 1015 the bits, and coded again | `decode` | there |
+| conv.rs 31 the table of the decoder | `decode` in `base/conv.blood` | there |
+| **conv.rs 28, 30 its two rows of sums** | the same | **missing** |
+
+**Missing: `metric` and `next` in `base/conv.blood`.** The file is a copy of `blood/picture/conv.blood`, so it was not changed. Both are arrays on the stack.
+
+**The new ones cannot be shown by a test.** They are of 16 and 20 bytes on the stack. After a hide and a read the stack holds 4 or 5 copies of the key, with them and without: a key given back by value is copied on its way, and Blood cannot wipe a stack. Bits with a wrong check, as the library's first call, leave nothing on either port. So there is no broken copy for them. Off the stack `wipe.rs` finds 0 copies, before and after.
+
+Runs with the change: the harness's tests and the differential at its default size (40 rounds, 3 `hide`) for seeds 1 and 20261226, clang `4aa4ed9ca543091f` and Blood's own back end `aa2bf9d758efdab7`: pass, 0 mismatches; `blood test` 17 of 17. One older broken copy (`check-not-asked`) had to follow the new text of `key_of`: caught. The hashes in the table further up are the port's before this.

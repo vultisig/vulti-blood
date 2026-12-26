@@ -20,8 +20,8 @@ mod.blood
 
 check-not-asked
 mod.blood
-if std.slice.eq(bytes[KEY..], check(key)) { .Some(key) } else { .None }
-.Some(key)
+    if !std.slice.eq(bytes[KEY..], check(bytes[..KEY])) { return .None }
+    let _ = check(bytes[..KEY])
 
 good-shape-refused
 mod.blood
