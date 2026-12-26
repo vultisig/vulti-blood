@@ -1,0 +1,77 @@
+// Rename vault with the vault's other devices (AppModel.swift 3245-3311, 1799-1805,
+// 1841-1849): the vault stays open until all have it under its new name.
+namespace app
+
+/// The approval is given, and `slot` is free: this function's from here on.
+fn App.rename_with_others(mut s: App, name: str, slot: u64) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let given = slot
+    defer app.call.end(given)
+    s.open.stored.save()?
+    let stored = s.held(s.open.stored.name)?
+    let to = given
+    given = 0
+    let r = app.renaming.host(move stored, name, to, app.link.Link.name())?
+    s.stop()
+    s.path = []
+    s.sharing.renaming = move r
+    s.rename_screen()
+}
+
+/// The device whose unlock code was scanned renames the vault: this device takes part.
+fn App.asked_to_rename(mut s: App, m: app.link.In) needs { app.device.Disk, app.device.Keys, app.link.Link } fails { app.call.Fault } {
+    let from = s.flow.peer
+    if who(s.flow.stored, s.flow.pin) != from { fail app.call.Fault { tag: app.call.OTHER, why: "unknown device" } }
+    let stored = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty())
+    let side = app.pair.Side { ch: std.mem.replace(mut s.flow.ch, app.link.Channel {}), pin: s.flow.pin.clone() }
+    s.flow.end()
+    let r = app.renaming.guest(move stored, move side, from, m, app.link.Link.name())?
+    s.sharing.renaming = move r
+    s.rename_screen()
+}
+
+fn App.rename_screen(mut s: App) {
+    let n = s.sharing.renaming.sides.len()
+    s.screen = .Sharing { screen: match s.sharing.renaming.step { .Code | .Ready => .SetupCode { slot: (n + 1).to_u8() }, _ => .Joining { title: "Renaming vault", hint: "" } } }
+}
+
+pub fn App.poll_renaming(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+    for x in mut s.sharing.unrenamed { x.fail_with("cancelled") }
+    s.sharing.unrenamed = []
+    while s.sharing.renaming.on() {
+        let went: Result<bool, app.call.Fault> = try s.rename_step()
+        match went {
+            .Ok(true) => s.version += 1,
+            .Ok(false) => return,
+            .Err(e) => {
+                let why = s.t(s.said(e))
+                let gone = s.sharing.renaming.committed
+                s.sharing.renaming.fail_with("could not go on")
+                // Back to the list, with a line that says why; a device that was locked says it on a screen.
+                if s.open.there() && !gone { s.stop(); s.error = why; s.rest() } else { if s.open.there() { s.close() }; s.fail(why) }
+                return
+            }
+        }
+    }
+}
+
+fn App.rename_step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if s.sharing.renaming.step != .Done {
+        if !s.sharing.renaming.take()? { return false }
+        if s.sharing.renaming.step != .Done { s.rename_screen() }
+        return true
+    }
+    let r = std.mem.replace(mut s.sharing.renaming, app.renaming.none())
+    defer r.end()
+    s.stop()
+    if s.open.there() { s.close() }
+    if r.unlocked == 0 {
+        s.screen = .Finished { title: s.t("Renamed"), hint: s.words.with("Unlock with {0} from now on", [r.name.clone()]) }
+        return true
+    }
+    let u = std.mem.replace(mut r.unlocked, 0)
+    s.open = app.keys.enter(std.mem.replace(mut r.stored, app.stored.Stored.empty()), u, s.now)?
+    s.by_key = false
+    s.fill()
+    s.screen = .Unlocked
+    true
+}

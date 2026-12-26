@@ -258,7 +258,7 @@ fn App.step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, app.li
             want(m, "partial")?
             s.let_in(m)?
         }
-        .Request => if m.t() == "add_request" { s.asked(m)? } else { want(m, "unlock_request")?; s.approve(m)? },
+        .Request => if m.t() == "add_request" { s.asked(m)? } else if m.t() == "rename_request" { s.asked_to_rename(m)? } else { want(m, "unlock_request")?; s.approve(m)? },
         .Theirs => { want(m, "partial")?; s.came_in(m)? }
         .Linked => s.linked(m)?,
     }
@@ -455,6 +455,6 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
 /// The code on screen for another device, "" for none. SECRET until it was answered.
 pub fn App.shown_code(s: App) -> str {
     if !s.flow.qr.is_empty() { return s.flow.qr.clone() }
-    let c = s.sharing.setup.code()
-    if c.is_empty() { s.sharing.adding.code() } else { c }
+    for c in [s.sharing.setup.code(), s.sharing.adding.code(), s.sharing.renaming.code()] { if !c.is_empty() { return c.clone() } }
+    ""
 }

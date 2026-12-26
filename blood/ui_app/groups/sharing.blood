@@ -62,6 +62,9 @@ pub struct State {
     /// `finishing` if it has saved already; else the others are told.
     adding: app.adding.Adding = app.adding.none()
     finishing: Vec<app.adding.Adding> = []
+    /// Rename vault with the vault's other devices, and those runs that were left: the others are told.
+    renaming: app.renaming.Renaming = app.renaming.none()
+    unrenamed: Vec<app.renaming.Renaming> = []
     /// Replace device: the lost one's name, while the emergency key is read (`replacing`).
     replacing: Option<str> = .None
 }
@@ -233,7 +236,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
 }
 
 /// Whether a job goes on with it.
-fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.Keys, app.device.Board, app.device.Panels, key_shares.Vc } fails { app.call.Fault } {
+fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Panels, key_shares.Vc } fails { app.call.Fault } {
     match move d {
         .Count => {
             let _ = s.start(.Vault, .Sharing { job: .Count { entries: app.backup.blobs(s.open.contents.entries) } })
@@ -311,8 +314,7 @@ fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.K
             s.lay_out()
         }
         .Rename => {
-            if s.open.stored.one_device() { s.rename_alone()?; return false }
-            fail app.call.Fault { tag: app.call.OTHER, why: "Renaming a vault on several devices is not built yet" }
+            s.rename()?
         }
     }
     false
@@ -426,11 +428,10 @@ pub const AUTO_AFTER: u64 = 3
 pub fn close(mut s: app.App) {
     drop_plan(mut s)
     if move std.mem.replace(mut s.sharing.restoring, .None) is .Some(r) { let x = r; x.end() }
-    // A setup that is left is told so in the next round: it stays till then.
-    let left = std.mem.replace(mut s.sharing.left, [])
-    let finishing = std.mem.replace(mut s.sharing.finishing, [])
-    if s.sharing.adding.on() { finishing.push(std.mem.replace(mut s.sharing.adding, app.adding.none())) }
-    s.sharing = State { left: move left, finishing: move finishing }
+    // A run that is left is told so, or ends, in the next round: it stays till then.
+    leave(mut s)
+    let (left, finishing, unrenamed) = (std.mem.replace(mut s.sharing.left, []), std.mem.replace(mut s.sharing.finishing, []), std.mem.replace(mut s.sharing.unrenamed, []))
+    s.sharing = State { left: move left, finishing: move finishing, unrenamed: move unrenamed }
 }
 
 /// Back to the home screen (`App.stop`): a restore that is left goes. One whose vault
@@ -438,15 +439,22 @@ pub fn close(mut s: app.App) {
 pub fn stopped(mut s: app.App) {
     if move std.mem.replace(mut s.sharing.restoring, .None) is .Some(r) { let x = r; x.end() }
     if !s.open.there() { s.sharing.after = []; s.sharing.busy = false }
+    leave(mut s)
+    s.sharing.replacing = .None
+}
+
+/// The runs with other devices, off the screen.
+fn leave(mut s: app.App) {
     if s.sharing.setup.on() { s.sharing.left.push(std.mem.replace(mut s.sharing.setup, app.setup.Setup {})) }
     if s.sharing.adding.on() { s.sharing.finishing.push(std.mem.replace(mut s.sharing.adding, app.adding.none())) }
-    s.sharing.replacing = .None
+    if s.sharing.renaming.on() { s.sharing.unrenamed.push(std.mem.replace(mut s.sharing.renaming, app.renaming.none())) }
 }
 
 /// What the group does by itself, after each round of work.
 pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.device.Panels, key_shares.Vc } {
     s.poll_setup()
     s.poll_adding()
+    s.poll_renaming()
     if !s.open.there() { return }
     if s.sharing.own_name.is_empty() {
         // Once for each unlock.
@@ -467,7 +475,7 @@ pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
 }
 
 /// Whether the loop has to come back by itself.
-pub fn waits(s: app.App) -> bool { s.sharing.auto_at.is_some() || s.sharing.setup.on() || !s.sharing.left.is_empty() || s.sharing.adding.on() || !s.sharing.finishing.is_empty() }
+pub fn waits(s: app.App) -> bool { s.sharing.auto_at.is_some() || s.sharing.setup.on() || !s.sharing.left.is_empty() || s.sharing.adding.on() || !s.sharing.finishing.is_empty() || s.sharing.renaming.on() || !s.sharing.unrenamed.is_empty() }
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Backup => app.draw_backup(s, mut v, c), .Rename => app.draw_rename(s, mut v, c) } }
 pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) {

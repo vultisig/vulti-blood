@@ -95,8 +95,8 @@ fn take(t: app.backup_tests.Stage, name: str) needs { key_shares.Vc, std.sys.Std
     provide { app.device.Memory(t.f), app.device.Guarded(t.k) } { try {
         let slot = app.stored.slot_for(name)?
         defer app.call.end(slot)
-        t.w.s.open.stored.save_in(slot)?
-        assert try { t.w.s.open.stored.save_in(slot)?; false } catch { _ => true }
+        app.devices.copy_to(t.w.s.open.stored, slot)?
+        assert try { app.call.end(app.devices.free_slot(t.w.s.open.stored, name)?); false } catch { _ => true }
     } catch { e => told(e) } }
 }
 

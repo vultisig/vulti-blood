@@ -142,10 +142,29 @@ pub fn free_slot(s: app.stored.Stored, name: str) -> u64 needs { app.device.Disk
 /// The vault into the slot of its new name, then the old one goes. Cut short between
 /// the two it is there under both names, never under none. `slot` stays the caller's.
 pub fn move_to(s: app.stored.Stored, slot: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    copy_to(s, slot)?
+    drop_old(s, slot)?
+}
+
+/// `VaultStore.copy`: the slot was looked at before (`free_slot`, `free_for`).
+pub fn copy_to(s: app.stored.Stored, slot: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     if s.decoy || same_slot(slot, s.slot)? { return }
-    s.save_in(slot)?
-    let to = app.stored.file_of(slot)?
-    if app.device.Disk.read(to).is_none() { return }
+    s.write_at(s, slot)?
+}
+
+/// `VaultStore.dropOld`: not before the vault is in its new slot.
+pub fn drop_old(s: app.stored.Stored, slot: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    if s.decoy || same_slot(slot, s.slot)? || app.device.Disk.read(app.stored.file_of(slot)?).is_none() { return }
     app.device.Disk.remove(app.stored.file_of(s.slot)?)
     app.stored.level()
+}
+
+/// Whether `slot`, of the name `name`, has nothing in it but this vault itself, from a rename that was cut short.
+pub fn free_for(s: app.stored.Stored, slot: u64, name: str) -> bool needs { app.device.Disk } fails { app.call.Fault } {
+    if s.decoy || same_slot(slot, s.slot)? { return true }
+    let held = app.stored.load(slot, name)?
+    let .Some(h) = move held else { return true }
+    let v = h
+    defer v.end_keeping_slot()
+    app.stored.blob_of_vault(v.vault)? == app.stored.blob_of_vault(s.vault)?
 }

@@ -81,15 +81,16 @@ pub fn draw_rename(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
 }
 
-/// A vault on this device alone takes its new name here, with no other device: the
-/// approval, the new slot, and it locks (`renameVault`).
-fn App.rename_alone(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, key_shares.Vc } fails { app.call.Fault } {
+/// Rename (`renameVault`): the approval and the new slot; then the vault's other devices,
+/// or in a vault on this device alone it moves here, and locks.
+fn App.rename(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let typed = s.typed[NAME].text()
     defer std.text.zeroize(mut typed)
     let name = app.keys.normal(typed) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "invalid vault name" } }
     defer std.text.zeroize(mut name)
     if !app.device.Keys.person(s.t("Rename vault")) { return }
     let slot = app.devices.free_slot(s.open.stored, name)?
+    if !s.open.stored.one_device() { s.rename_with_others(name, slot)?; return }
     defer app.call.end(slot)
     // What was opened here goes with the vault, as at Lock.
     s.open.stored.save()?

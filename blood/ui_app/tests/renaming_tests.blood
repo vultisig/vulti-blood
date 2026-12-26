@@ -1,0 +1,127 @@
+/// Rename vault with the vault's other devices, by its screens, over one wire.
+namespace app.renaming_tests
+
+const T0: u64 = 1766700000
+const NAME: str = "blood test three"
+const NEW: str = "blood test renamed"
+
+fn files() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new()) }
+
+/// Whether the device has a vault, and not its decoy, under `name`; and how many slots.
+fn under(o: app.setup_screens_tests.One, name: str) -> bool {
+    provide { app.device.Memory(o.f), app.device.Guarded(o.k) } {
+        let f = try { app.stored.find(name)? } catch { _ => return false }
+        if move f.vault is .Some(v) { let x = v; let real = !x.decoy; x.end(); real } else { app.call.end(f.slot); app.call.end(f.decoy_slot); false }
+    }
+}
+fn slots(o: app.setup_screens_tests.One) -> u64 { provide { app.device.Memory(o.f) } { app.device.Disk.names("slots").len() } }
+
+/// Settings, Edit, the new name twice, Rename.
+fn begin(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    o.w.send(.Sharing { msg: .Page { page: .Rename } })
+    assert o.w.type_into("New name", NEW) == "" && o.w.type_into("New name again", NEW) == "" && o.w.press("Rename") == ""
+    o.turn(wire)
+}
+
+test "three devices rename the vault: each scans in turn, all are open under the new name, and the old one opens nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        app.adding_tests.vault_of(mut a, mut b, mut c, 3, wire)
+        let count = slots(a)
+        app.adding_tests.lock(mut b, wire)
+        app.adding_tests.lock(mut c, wire)
+        begin(mut a, wire)
+        let x = a.seen()
+        assert a.kind() == "setup2" && a.w.s.open.there() && x.contains("AXHeading Scan with your second device") && x.contains("Step 2 of 3, Phone B, Waiting to join") && x.contains("Step 3 of 3, Phone C\n") && !x.contains(NEW)
+        assert app.setup_screens_tests.say(app.layout.everywhere(mut a.w))
+        // Whoever comes first; and the same one twice ends it with nothing written.
+        c.scan(a.w.s.shown_code(), wire)
+        for _ in 0..3 { a.turn(wire); c.turn(wire) }
+        let y = c.seen()
+        assert a.kind() == "setup3" && c.kind() == "working" && y.contains("AXHeading Renaming vault") && y.contains("AXStaticText New name: $NEW")
+        assert app.setup_screens_tests.say(app.layout.everywhere(mut c.w))
+        let second = a.w.s.shown_code()
+        assert c.w.press("Cancel") == ""
+        c.turn(wire)
+        a.turn(wire)
+        assert a.kind() == "unlocked" && a.w.s.error == "The other device stopped" && under(a, NAME) && !under(a, NEW) && !under(c, NEW)
+        c.scan(second, wire)
+        for _ in 0..3 { a.turn(wire); c.turn(wire) }
+        c.w.send(.Done)
+        c.w.s.screen = .Locked
+        c.turn(wire)
+
+        begin(mut a, wire)
+        // A login saved while the code is on screen comes along.
+        app.adding_tests.save(mut a, "amber.example", T0 + 5)?
+        b.scan(a.w.s.shown_code(), wire)
+        for _ in 0..3 { a.turn(wire); b.turn(wire) }
+        c.scan(a.w.s.shown_code(), wire)
+        for _ in 0..8 { a.turn(wire); b.turn(wire); c.turn(wire) }
+        for k in [a.kind(), b.kind(), c.kind()] { assert k == "unlocked" }
+        for n in [a.w.s.open.stored.name.clone(), b.w.s.open.stored.name.clone(), c.w.s.open.stored.name.clone()] { assert n == NEW }
+        assert a.w.s.open.contents.entries.len() == 1 && !a.w.s.waits()
+        assert under(a, NEW) && under(b, NEW) && under(c, NEW) && !under(a, NAME) && !under(b, NAME) && !under(c, NAME) && slots(a) == count
+        // What is saved now goes to the new slot, and the vault opens by it.
+        app.adding_tests.save(mut b, "birch.example", T0 + 6)?
+        for _ in 0..1 { app.adding_tests.lock(mut a, wire); app.adding_tests.lock(mut b, wire); app.adding_tests.lock(mut c, wire) }
+        b.w.send(.AskUnlock)
+        assert b.w.type_into("Vault name", NEW) == ""
+        b.w.send(.Submit)
+        b.turn(wire)
+        a.scan(b.w.s.shown_code(), wire)
+        for _ in 0..6 { b.turn(wire); a.turn(wire) }
+        assert a.kind() == "unlocked" && b.kind() == "unlocked" && a.w.s.open.contents.entries.len() == 2 && b.w.s.open.contents.entries.len() == 2
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "a rename cut short leaves the vault under a name that opens it, and can be done again; the same device twice is refused" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        app.adding_tests.vault_of(mut a, mut b, mut c, 2, wire)
+        app.adding_tests.lock(mut b, wire)
+        begin(mut a, wire)
+        b.scan(a.w.s.shown_code(), wire)
+        // B has it under both names, and A goes before it hears.
+        for _ in 0..12 { if b.w.s.sharing.renaming.step == .Last { break }; a.turn(wire); if a.w.s.sharing.renaming.step != .Renamed || b.w.s.sharing.renaming.step == .Commit { b.turn(wire) } }
+        assert b.w.s.sharing.renaming.step == .Last && under(b, NAME) && under(b, NEW) && under(a, NAME) && !under(a, NEW)
+        assert a.w.press("Cancel") == ""
+        a.turn(wire)
+        b.turn(wire)
+        assert a.kind() == "unlocked" && b.kind() == "failed" && under(b, NAME) && under(b, NEW) && under(a, NAME)
+        b.w.send(.Done)
+        // Again, whole: B's copy from before is no other vault.
+        begin(mut a, wire)
+        b.scan(a.w.s.shown_code(), wire)
+        for _ in 0..8 { a.turn(wire); b.turn(wire) }
+        assert a.kind() == "unlocked" && b.kind() == "unlocked" && under(a, NEW) && under(b, NEW) && !under(a, NAME) && !under(b, NAME)
+        a.end()
+        b.end()
+        c.end()
+
+        // Three devices: B scans both codes.
+        let (d, e, f) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        app.adding_tests.vault_of(mut d, mut e, mut f, 3, wire)
+        app.adding_tests.lock(mut e, wire)
+        begin(mut d, wire)
+        e.scan(d.w.s.shown_code(), wire)
+        for _ in 0..3 { d.turn(wire); e.turn(wire) }
+        assert d.kind() == "setup3"
+        // As a second program of the same device would.
+        let bare = app.call.text(2048, |mut out| mac.pairing.vb_mac_split_qr(d.w.s.shown_code(), mut out))?
+        let side = provide { app.device.Guarded(e.k), app.link.Wire(wire, "Phone B") } { app.pair.dial(bare, app.pair.allowed(.None))? }
+        for _ in 0..3 { d.turn(wire); e.turn(wire) }
+        side.end()
+        assert d.kind() == "unlocked" && !d.w.s.error.is_empty() && !d.w.s.sharing.renaming.on() && under(d, NAME) && under(e, NAME) && !under(d, NEW) && !under(e, NEW)
+        d.end()
+        e.end()
+        f.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

@@ -257,13 +257,6 @@ pub fn Stored.save(s: Stored) needs { app.device.Disk, key_shares.Vc } fails { a
     level()
 }
 
-/// The same vault into another slot, which stays the caller's (a new name's: core/devices.blood).
-pub fn Stored.save_in(s: Stored, slot: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let held = opened(slot)?
-    if held is .Some(b) { let x = b; x.zeroize(); fail unwritten() }
-    s.write_at(s, slot)?
-}
-
 /// `keys` has the share, the roster and what goes with them; `s` the rest.
 fn Stored.write(keys: Stored, s: Stored) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } { keys.write_at(s, s.slot)? }
 

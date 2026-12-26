@@ -44,8 +44,9 @@ pub fn draw_steps(s: App, mut v: ui.View<Msg>, j: app.joining.Join, c: app.look.
     }
 }
 
-/// The setup under way as its steps.
+/// The setup, or the rename, under way as its steps.
 fn App.setup_join(s: App) -> app.joining.Join {
+    if s.sharing.renaming.on() { return s.sharing.renaming.join() }
     let p = s.sharing.setup
     app.joining.Join { joined: p.joined.clone(), order: if p.two { [1, 2] } else { [1, 2, 3] }, complete: p.step == .Done }
 }
@@ -58,7 +59,7 @@ pub fn draw_setup_code(s: App, mut v: ui.View<Msg>, slot: u8, c: app.look.Ink) {
     v.scroll("in", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("page", ui.Box { min_h: s.h, gap: 24.0, align: .Center, justify: .Center, pad: ui.Insets.all(24.0) }) { mut v =>
         draw_steps(s, mut v, s.setup_join(), c)
         app.look.guide(mut v, s.t(if slot == 0 { "Scan with your other device" } else if slot == 2 { "Scan with your second device" } else { "Scan with your third device" }), "", c)
-        let qr = s.sharing.setup.code()
+        let qr = s.shown_code()
         defer std.text.zeroize(mut qr)
         if !qr.is_empty() { app.look.code(mut v, qr, s.t("Vulti code"), s.code_side(), c) }
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
@@ -68,8 +69,8 @@ pub fn draw_setup_code(s: App, mut v: ui.View<Msg>, slot: u8, c: app.look.Ink) {
 /// `.working` of a setup, with who has joined.
 pub fn draw_joining(s: App, mut v: ui.View<Msg>, title: str, hint: str, c: app.look.Ink) {
     page(mut v, 24.0) { mut v =>
-        if s.sharing.setup.joined.is_empty() { ui.kit.spinner(mut v, "busy", 32.0, c.primary) } else { draw_steps(s, mut v, s.setup_join(), c) }
-        app.look.guide(mut v, s.t(title), if hint.is_empty() { "" } else { s.t(hint) }, c)
+        if s.setup_join().joined.is_empty() { ui.kit.spinner(mut v, "busy", 32.0, c.primary) } else { draw_steps(s, mut v, s.setup_join(), c) }
+        app.look.guide(mut v, s.t(title), if s.sharing.renaming.step == .Commit || s.sharing.renaming.step == .Last { s.words.with("New name: {0}", [s.sharing.renaming.name.clone()]) } else if hint.is_empty() { "" } else { s.t(hint) }, c)
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
     }
 }

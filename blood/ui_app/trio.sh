@@ -1,6 +1,6 @@
 #!/bin/sh
 # Three devices, as three programs at once, over a folder (app.link.Shelf): a vault made
-# on three devices, or made on two that gets its third; an unlock by any two after it.
+# on three devices, or made on two that gets its third, or renamed; an unlock by any two after it.
 #   trio.sh <vulti-ui> <new folder>
 set -eu
 app=$(cd "$(dirname "$1")" && pwd)/$(basename "$1"); here=$(cd "$(dirname "$0")" && pwd)
@@ -14,8 +14,9 @@ run() {
 }
 run three made & m=$!
 run two added & n=$!
-wait $m; wait $n
+run name renamed & o=$!
+wait $m; wait $n; wait $o
 echo "$(cat log/*.txt | grep -c '^ok  ') lines went well, $(cat log/*.txt | grep -c '^FAIL') did not:"
 grep -H '^FAIL' log/*.txt | sed 's/^log\///' || true
-echo "left on the shelf: $(ls three/link two/link | grep -c '\.' || true) frames"
+echo "left on the shelf: $(ls three/link two/link name/link | grep -c '\.' || true) frames"
 ! grep -l 'blood trap' log/*.txt

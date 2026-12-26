@@ -14,7 +14,7 @@ backup: asked for each day~app/core/backup.blood~s/now - m.at >= REMIND_AFTER/no
 backup: the folder is forgotten~app/core/backup.blood~s/^    k.auto = auto_of(d)$//~when a backup is asked for
 backup: the mark is not kept~app/screens/backup.blood~s/^    k.mark = .Some(app.backup.Mark { at, newest, count })$//~the list asks for a backup
 backup: a panel that was closed counts as saved~app/screens/backup.blood~s/^        .Cancelled => (),$/        .Cancelled => s.backed_up(s.now)?,/~the list asks for a backup
-backup: Not now for good~app/groups/sharing.blood~s/^    s.sharing = State {}$/    s.sharing = State { not_now: s.sharing.not_now }/~Not now hides
+backup: Not now for good~app/groups/sharing.blood~s/s.sharing = State { left: move left,/s.sharing = State { not_now: s.sharing.not_now, left: move left,/~Not now hides
 backup: automatic, with no wait~app/groups/sharing.blood~s/s.now + AUTO_AFTER/s.now/~the page: a backup
 backup: a failure is not said~app/screens/backup.blood~s/catch { app.call.Fault { .. } => true }/catch { app.call.Fault { .. } => false }/~the page: a backup
 csv: written without a word~app/groups/sharing.blood~s/s.sheet = .Sharing { sheet: .AskCsv }/s.sheet = .Sharing { sheet: .AskCsv }; s.todo.push(.Sharing { work: .Csv })/~the CSV: asked first
@@ -48,6 +48,11 @@ adding: nor when it shows the code~app/flow.blood~s/let old = if e.tag == STALE 
 adding: a stranger is not told~app/core/pair.blood~s/^            try { ch.send_open(move m)? } catch { app.call.Fault { .. } => () }$//~a lost device
 adding: one left behind is refused~app/core/adding.blood~s/if app.keys.public_key(a.share)? != app.keys.public_key(a.stored.share)? || app.stored.share_epoch(a.share)? <= a.stored.epoch()? { a.refused = true }/a.refused = true/~a lost device
 replace: a used-up key is said to be another's~app/screens/adding.blood~s/if e.tag == 10 {/if e.tag == 99 {/~Replace device with
+rename: the others write before all are there~app/core/renaming.blood~s/if r.sides.len() + 1 < r.stored.roster.len() {/if false {/~three devices rename
+rename: the old name stays~app/core/devices.blood~s/^    app.device.Disk.remove(app.stored.file_of(s.slot)?)$//~three devices rename
+rename: the same device twice~app/core/renaming.blood~s/if app.pair.same(r.sides\[i\].pin, r.sides\[at\].pin) {/if false {/~a rename cut short
+rename: what was saved meanwhile is lost~app/core/renaming.blood~s/^    r.stored.end()$//; s/^    r.stored = move fresh$/    fresh.end()/~three devices rename
+rename: a copy of its own is another vault~app/core/devices.blood~s/^    app.stored.blob_of_vault(v.vault)? == app.stored.blob_of_vault(s.vault)?$/    false/~a rename cut short
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

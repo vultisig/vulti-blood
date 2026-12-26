@@ -1,0 +1,222 @@
+// Rename vault, on two or three devices (Unlock.swift `RenameHost.run` and
+// `UnlockGuest.answer`; docs/APP-PROTOCOL.md "Renaming the vault"): every other device
+// scans in turn, and only when all are there does any of them write. Each keeps the
+// vault under both names until the host has every answer; then the old slot goes. The
+// key shares stay as they are. The messages are the Swift app's.
+namespace app.renaming
+
+@derive(Copy, Eq) pub enum Step {
+    Off
+    // The host: a code for each of the others, then what each has done.
+    Code, Ready, Renamed
+    // Another device.
+    Commit, Last
+    Done
+}
+
+/// SECRET: the names and what the numbers name. `end` it.
+pub struct Renaming {
+    step: Step = .Off
+    /// The vault under its old name, and at `Done` under its new one.
+    stored: app.stored.Stored
+    name: str = ""
+    slot: u64 = 0
+    called: str = ""
+    sides: Vec<app.pair.Side> = []
+    joined: Vec<(u8, str)> = []
+    heard: u64 = 0
+    /// SECRET: the others' parts of an unlock.
+    theirs: Vec<Vec<u8>> = []
+    /// Written here under the new name.
+    committed: bool = false
+    /// At `Done`: the vault, open; 0 when it is left locked.
+    unlocked: u64 = 0
+}
+
+pub fn none() -> Renaming { Renaming { stored: app.stored.Stored.empty() } }
+pub fn Renaming.on(r: Renaming) -> bool { r.step != .Off }
+
+pub fn Renaming.end(mut r: Renaming) {
+    for x in mut r.sides { x.end() }
+    r.stored.end()
+    app.call.end(r.slot)
+    app.call.end(r.unlocked)
+    app.keys.wipe_all(mut r.theirs)
+    std.text.zeroize(mut r.name)
+    r = none()
+}
+
+pub fn Renaming.fail_with(mut r: Renaming, why: str) needs { app.link.Link } {
+    for x in mut r.sides { x.fail_with(why) }
+    r.end()
+}
+
+fn want(m: app.link.In, t: str) fails { app.call.Fault } { if m.t() != t { fail app.pair.unexpected(m) } }
+
+fn Renaming.with(mut r: Renaming, id: u8, name: str) {
+    r.joined.retain { j => j.0 != id }
+    r.joined.push((id, if name.is_empty() { app.setup.FALLBACK } else { name.clone() }))
+    std.slice.sort_by(mut r.joined, |a, b| a.0.cmp(b.0))
+}
+
+fn name_of(s: app.stored.Stored, id: u8) -> str { for n in s.names { if n.0 == id { return n.1.clone() } }; "" }
+
+/// Every device of the vault, by the names it keeps (`JoinProgress.pairing`).
+pub fn Renaming.join(r: Renaming) -> app.joining.Join {
+    let order: Vec<u8> = []
+    for x in r.stored.roster { order.push(x.0) }
+    std.slice.sort_by(mut order, |a, b| a.cmp(b))
+    app.joining.Join { joined: r.joined.clone(), order, known: r.stored.names.clone() }
+}
+
+/// The code on screen, "" when there is none. SECRET until it was answered.
+pub fn Renaming.code(r: Renaming) -> str { if r.step != .Code || r.sides.is_empty() { "" } else { r.sides[r.sides.len() - 1].qr.clone() } }
+
+/// `stored` and `slot`, free for the vault's new name `name`, are the run's from here on.
+pub fn host(move stored: app.stored.Stored, name: str, slot: u64, called: str) -> Renaming needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let r = Renaming { step: .Code, stored: move stored, name: vault.text.own(name), slot, called: called.clone() }
+    errdefer r.end()
+    r.with(r.stored.device, called)
+    r.sides.push(app.pair.offer(app.pair.UNLOCK, r.stored.name)?)
+    r
+}
+
+fn peers(s: app.stored.Stored) -> std.bytes.Bytes {
+    let all: Vec<Vec<u8>> = []
+    for x in s.roster { if x.0 != s.device { all.push(x.1.clone()) } }
+    app.pair.allowed(.Some(all))
+}
+
+fn challenge(s: app.stored.Stored) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(256, |mut out| mac.opening.vb_mac_vault_unlock_challenge(s.vault, mut out))? }
+
+fn put_part(mut o: app.link.Out, s: app.stored.Stored) needs { key_shares.Vc } {
+    let p = try { app.setup.own_part(s.vault, s.share)? } catch { _ => return }
+    defer p.zeroize()
+    o.bytes("partial", p)
+}
+
+fn Renaming.here(mut r: Renaming, at: u64, m: app.link.In) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    r.sides[at].hello(m, peers(r.stored))?
+    for i in 0..at {
+        if app.pair.same(r.sides[i].pin, r.sides[at].pin) {
+            r.sides[at].fail_with("scan with your other device")
+            fail app.call.Fault { tag: app.call.OTHER, why: "Mismatch: same phone twice" }
+        }
+    }
+    let o = app.link.message("rename_request")
+    o.bytes("challenge", challenge(r.stored)?)
+    o.text("name", r.name)
+    o.text("host", r.called)
+    r.sides[at].ch.send(move o)?
+    r.step = .Ready
+}
+
+fn Renaming.is_ready(mut r: Renaming, at: u64, m: app.link.In) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    want(m, "rename_ready")?
+    for x in r.stored.roster.clone() { if app.pair.same(x.1, r.sides[at].pin) { r.with(x.0, name_of(r.stored, x.0)) } }
+    if r.sides.len() + 1 < r.stored.roster.len() {
+        r.sides.push(app.pair.offer(app.pair.UNLOCK, r.stored.name)?)
+        r.step = .Code
+        return
+    }
+    for x in mut r.sides { x.ch.send(app.link.message("rename_commit"))? }
+    r.step = .Renamed
+}
+
+/// All have the vault under both names: this device moves, says so, and the old slots go.
+fn Renaming.all_renamed(mut r: Renaming) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    // The vault was open while the codes were on screen: what changed meanwhile is in its slot.
+    let f = app.stored.find(r.stored.name)?
+    let .Some(v) = move f.vault else { app.call.end(f.slot); app.call.end(f.decoy_slot); fail app.call.Fault { tag: app.call.OTHER, why: "no vault" } }
+    let fresh = v
+    if fresh.decoy != r.stored.decoy || app.stored.blob_of_vault(fresh.vault)? != app.stored.blob_of_vault(r.stored.vault)? { fresh.end(); fail app.call.Fault { tag: app.call.OTHER, why: "Mismatch: the vault changed" } }
+    r.stored.end()
+    r.stored = move fresh
+    app.devices.copy_to(r.stored, r.slot)?
+    r.committed = true
+    for x in mut r.sides {
+        let d = app.link.message("rename_done")
+        put_part(mut d, r.stored)
+        x.ch.send(move d)?
+    }
+    r.moved()?
+}
+
+/// The old name's slot goes, and the vault opens under the new one.
+fn Renaming.moved(mut r: Renaming) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    app.devices.drop_old(r.stored, r.slot)?
+    if !r.stored.decoy {
+        app.call.end(r.stored.slot)
+        r.stored.slot = std.mem.replace(mut r.slot, 0)
+    }
+    std.text.zeroize(mut r.stored.name)
+    r.stored.name = vault.text.own(r.name)
+    for t in r.theirs {
+        r.unlocked = try { app.setup.open(r.stored.vault, r.stored.share, t)? } catch { _ => 0 }
+        if r.unlocked != 0 { break }
+    }
+    r.step = .Done
+}
+
+/// `rename_request` came where an unlock was expected. The vault and the side are the run's from here on.
+pub fn guest(move stored: app.stored.Stored, move side: app.pair.Side, from: u8, m: app.link.In, called: str) -> Renaming needs { app.device.Disk, app.device.Keys, app.link.Link } fails { app.call.Fault } {
+    let r = Renaming { step: .Commit, stored: move stored, called: called.clone() }
+    r.sides.push(move side)
+    errdefer r.end()
+    if m.bytes("challenge")? != challenge(r.stored)? { fail app.call.Fault { tag: app.call.OTHER, why: "Not your vault" } }
+    let typed = m.maybe("name") ?? { fail app.call.Fault { tag: app.call.MALFORMED, why: "Malformed message: name" } }
+    defer std.text.zeroize(mut typed)
+    r.name = app.keys.normal(typed) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "invalid vault name" } }
+    r.slot = app.stored.slot_for(r.name)?
+    // This vault may be there from a run that was cut short; another one stops it before anyone writes.
+    if !app.devices.free_for(r.stored, r.slot, r.name)? { fail app.call.Fault { tag: app.call.OTHER, why: app.devices.IN_USE } }
+    let host = app.link.clean(m.maybe("host") ?? "")
+    r.with(from, if host.is_empty() { name_of(r.stored, from) } else { host })
+    r.with(r.stored.device, called)
+    r.sides[0].ch.send(app.link.message("rename_ready"))?
+    r
+}
+
+/// Takes what has come, one message. False: none has.
+pub fn Renaming.take(mut r: Renaming) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if r.step == .Done || r.step == .Off { return false }
+    for i in 0..r.sides.len() {
+        let came = r.sides[i].ch.next()?
+        let .Some(got) = move came else { continue }
+        let m = move got
+        defer m.wipe()
+        if r.step != .Renamed && i + 1 < r.sides.len() { fail app.pair.unexpected(m) }
+        match r.step {
+            .Code => r.here(i, m)?,
+            .Ready => r.is_ready(i, m)?,
+            .Renamed => {
+                want(m, "renamed")?
+                if r.heard & (1u64 << i) != 0 { fail app.pair.unexpected(m) }
+                r.heard |= 1u64 << i
+                if m.has("partial") { r.theirs.push(m.bytes("partial")?) }
+                if r.heard == (1u64 << r.sides.len()) - 1 { r.all_renamed()? }
+            }
+            .Commit => {
+                want(m, "rename_commit")?
+                // The others by the names kept here, now that all are there.
+                for x in r.stored.roster.clone() { if !r.has(x.0) { r.with(x.0, name_of(r.stored, x.0)) } }
+                app.devices.copy_to(r.stored, r.slot)?
+                r.committed = true
+                let o = app.link.message("renamed")
+                put_part(mut o, r.stored)
+                r.sides[0].ch.send(move o)?
+                r.step = .Last
+            }
+            _ => {
+                // Without it both names go on opening the vault.
+                want(m, "rename_done")?
+                if m.has("partial") { r.theirs.push(m.bytes("partial")?) }
+                r.moved()?
+            }
+        }
+        return true
+    }
+    false
+}
+
+fn Renaming.has(r: Renaming, id: u8) -> bool { for j in r.joined { if j.0 == id { return true } }; false }
