@@ -213,7 +213,33 @@ static void embedded(void) {
     ui_mac_a11y_destroy(ax);
 }
 
+#ifdef UI_A11Y_FLAG_SECURE
+static void shown_secret(void) {
+    UiMacA11y *ax = ui_mac_a11y_create(NULL, act, NULL);
+    UiA11yNode t[] = {
+        {.id = 1, .role = UI_A11Y_ROLE_LABEL, .flags = UI_A11Y_FLAG_SECURE, PASSWORD},          // not to be spoken
+        {.id = 2, .role = UI_A11Y_ROLE_LABEL, .flags = UI_A11Y_FLAG_SECURE, PASSWORD, HUNTER},  // the app said so
+        {.id = 3, .role = UI_A11Y_ROLE_SECURE_FIELD, .flags = UI_A11Y_FLAG_SECURE, PASSWORD, HUNTER},
+    };
+    CHECK(put(ax, t, 3, NULL, 0));
+    NSArray *r = ui_mac_a11y_shown_roots(ax);
+    NSAccessibilityElement *quiet = r[0], *said = r[1], *field = r[2];
+    CHECK(eq([quiet accessibilityValue], "Password") && ![quiet accessibilityTitle] && [quiet accessibilityNumberOfCharacters] == 0);
+    CHECK(eq([said accessibilityValue], "hunter2") && eq([said accessibilityLabel], "Password"));
+    CHECK(![field accessibilityValue] && [field accessibilityNumberOfCharacters] == 0 && ![field accessibilitySelectedText]);
+    t[1].value_len = 0;
+    CHECK(put(ax, &t[1], 1, NULL, 0) && eq([said accessibilityValue], "Password"));
+    t[1].value_len = 7;
+    uint64_t gone = 2;
+    CHECK(put(ax, &t[1], 1, NULL, 0) && put(ax, NULL, 0, &gone, 1) && !eq([said accessibilityValue], "hunter2"));
+    ui_mac_a11y_destroy(ax);
+}
+#endif
+
 int main(void) {
+#ifdef UI_A11Y_FLAG_SECURE
+    shown_secret();
+#endif
     embedded();
     named();
     CHECK(verify_a11y_headless());

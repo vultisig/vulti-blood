@@ -39,6 +39,18 @@ if [ "$kind" != blood ]; then
     try "an unbuilt row lies one row off" $h '((float)pos - (float)built)' '((float)pos - (float)built + 1.0f)' "$run" "$hit"
     try "a control's own text is read twice" $h 'return owner_named && ui_ax_can_press(owner)' 'return false && owner_named && ui_ax_can_press(owner)' "$run" "$hit"
     try "a selected tab reads as off" $h 'n->role == UI_A11Y_ROLE_TAB ? UI_A11Y_FLAG_SELECTED : ' '' "$run" "$hit"
+    s=pkg/ui/mac/shell_mac.m hit='input method: .* [1-9][0-9]* wrong'
+    try "the input method learns where a secret's caret is" $s '    if (s->ime_cursor.active == UI_IME_SECURE) {
+        *out' '    if (false) {
+        *out' "$run" "$hit"
+    try "the input method learns where a secret field lies" $s '    if (c.active == UI_IME_SECURE) c = (UiImeCursor){ 0 };
+' '' "$run" "$hit"
+    try "the input method reads the text of the field before a secret one" $s 'c->active == UI_IME_SECURE || (' '(' "$run" "$hit"
+    try "an event says which character went into a secret field" $s '    if (shell_takes_secret(s)) {
+        // Not a key' '    if (false) {
+        // Not a key' "$run" "$hit"
+    try "a secret field takes a composition" $s 'if (!s || shell_takes_secret(s)) return;' 'if (!s) return;' "$run" "$hit"
+    try "a composition goes on into a secret field" $s '    if (next.active != 1u) {' '    if (next.active == 0u) {' "$run" "$hit"
 fi
 if [ "$kind" != objc ]; then
     export BLOOD_JOBS=${BLOOD_JOBS:-3}; hit='failed=[1-9]'

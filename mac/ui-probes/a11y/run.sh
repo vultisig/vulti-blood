@@ -4,7 +4,8 @@
 # window with made-up data and closes it. Input methods are not touched (see the document).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); ws=$("$here/ws.sh" "$1" "$2/ws"); out=$(cd "$2" && pwd)
-export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+# The toolkit needs two functions of this branch's own std, so the released compiler's store is not used.
+export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_STD_STORE=0 BLOOD_CACHE_DIR="${BLOOD_CACHE_DIR:-$out/cache}"
 cd "$ws"; blood build a11y_desk.main --release -o "$out/desk"
 swiftc -O -j1 "$here/ax.swift" -o "$out/ax"
 "$out/desk" & pid=$!
