@@ -23,6 +23,8 @@
 - **On trouble:** `log stream --predicate 'subsystem == "vulti.blood"'` shows the names of calls that failed. A trap in a call that the Rust cannot refuse ends the app, as a panic does with UniFFI.
 
 ## The 294 calls
+Two counts: UniFFI's file has **333** calls, and `binding.py` counts those: **308** are Blood's. The app's code makes **294** of them (`coverage.md`), and the table counts these: all are Blood's. The other 14 that are answered came along; the 25 that are not, nobody calls.
+
 <!-- calls -->
 **294 of 294 done, 0 in progress, none not started.**
 
