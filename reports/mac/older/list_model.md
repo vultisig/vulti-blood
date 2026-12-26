@@ -53,7 +53,8 @@ clang `ceabb3d3…6c77dd`, built-in `937b96b5…04be68` (sha256, first and last 
 - `scripts/loc.sh` says both modules port no Rust; `mac/tools/coverage.tsv` names old exports.
 
 - **`blood/ui_proto` uses the old port** and takes its modules from `HEAD` by default. `Entry`, `ANY`, `visible`, `username_groups` and `recent_first` are gone, by name;
-  it could not be compiled here (its packages would be a download). Until it follows: `VB_REV=921d90db blood/ui_proto/modules.sh`.
+  it could not be compiled here (its packages would be a download). The pin `VB_REV=921d90db` does **not** mend it, as the UI session found: it asks `blood/health` for a `Lists` that no commit has
+  (`reports/mac/ui-assessment.md`).
 
 ## Run again by the lead
 Seed 77, which the port's author did not use: 3,741,789 cases on each back end, 0 mismatches, 0 traps, 9 of 9 tests.

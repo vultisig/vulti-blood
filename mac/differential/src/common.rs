@@ -72,11 +72,18 @@ pub type Answer = Option<Vec<u8>>;
 pub fn or_error<T>(r: Result<T, VultiError>, ok: impl Fn(F, &T) -> F) -> Answer {
     Some(match r {
         Ok(v) => ok(F::default().u8(0), &v).0,
+        // serde_json's words have a line and a column, which Blood does not make: any of them is one word here.
+        Err(VultiError::Malformed { reason }) if reason.contains(" at line ") => F::default().u8(1).s("the JSON does not read").0,
         Err(VultiError::Malformed { reason }) => F::default().u8(1).s(&reason).0,
+        Err(VultiError::NotEnoughDevices) => F::default().u8(5).0,
+        Err(VultiError::BadPeer { device, reason }) => F::default().u8(6).u8(device).s(&reason).0,
+        Err(VultiError::DeviceKey { reason }) => F::default().u8(7).s(&reason).0,
+        Err(VultiError::UnknownDevice) => F::default().u8(8).0,
+        Err(VultiError::HandshakeFailed) => F::default().u8(9).0,
+        Err(VultiError::StaleShare) => F::default().u8(10).0,
         Err(VultiError::NeedsSecondDevice) => F::default().u8(2).0,
         Err(VultiError::NotFound) => F::default().u8(4).0,
         Err(VultiError::Other { reason }) => F::default().u8(3).s(&reason).0,
-        Err(e) => panic!("an error the schema does not have: {e}"),
     })
 }
 

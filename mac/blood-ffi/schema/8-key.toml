@@ -1,0 +1,75 @@
+# This device's share of the vault key (key.blood): an object of the
+# library's. `share` is its number (held.blood). SECRET: only `toBytes` gives it out.
+
+[[functions]]
+name = "key_share_from_bytes"
+doc = "The number of a new `KeyShare`: end it with `objectEnd`."
+params = [{ name = "bytes", type = "bytes", c_name = "blob" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "key_share_to_bytes"
+doc = "SECRET."
+params = [{ name = "share", type = "u64", c_name = "key" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "key_share_device_id"
+params = [{ name = "share", type = "u64", c_name = "key" }]
+result = "u8"
+
+[[functions]]
+name = "key_share_epoch"
+params = [{ name = "share", type = "u64", c_name = "key" }]
+result = "u32"
+
+[[functions]]
+name = "key_share_members"
+params = [{ name = "share", type = "u64", c_name = "key" }]
+result = "bytes"
+
+[[functions]]
+name = "key_share_has_emergency_key"
+params = [{ name = "share", type = "u64", c_name = "key" }]
+result = "bool"
+
+[[functions]]
+name = "key_share_is_one_device"
+params = [{ name = "share", type = "u64", c_name = "key" }]
+result = "bool"
+
+[[functions]]
+name = "key_share_sealed_key"
+params = [{ name = "share", type = "u64", c_name = "key" }]
+result = "optional<bytes>"
+
+[[functions]]
+name = "key_share_with_sealed_key"
+doc = "The number of a new `KeyShare`, this one keeping `sealed`."
+params = [{ name = "share", type = "u64", c_name = "key" }, { name = "sealed", type = "bytes" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "key_share_public_shares"
+params = [{ name = "share", type = "u64", c_name = "key" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "key_share_has_signing_root"
+params = [{ name = "share", type = "u64", c_name = "key" }]
+result = "bool"
+
+[[functions]]
+name = "key_share_signing_epoch"
+params = [{ name = "share", type = "u64", c_name = "key" }]
+result = "optional<u32>"
+
+[[functions]]
+name = "key_share_vault_public_key"
+doc = "X9.63, 97 bytes."
+params = [{ name = "share", type = "u64", c_name = "key" }]
+result = "bytes"

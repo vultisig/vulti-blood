@@ -12,6 +12,12 @@ cases = [
   { name = "needs_second_device", tag = 2 },
   { name = "other", tag = 3, fields = [{ name = "reason", type = "string" }] },
   { name = "not_found", tag = 4 },
+  { name = "not_enough_devices", tag = 5 },
+  { name = "bad_peer", tag = 6, fields = [{ name = "device", type = "u8" }, { name = "reason", type = "string" }] },
+  { name = "device_key", tag = 7, fields = [{ name = "reason", type = "string" }] },
+  { name = "unknown_device", tag = 8 },
+  { name = "handshake_failed", tag = 9 },
+  { name = "stale_share", tag = 10 },
 ]
 
 [types.PasswordStyle]

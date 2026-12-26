@@ -47,7 +47,10 @@ static int run(void) {
     uint32_t len, turn = 12345;
     if (!out || !copy || vulti_blood_thread_enter() < 0) return 2;
     if (vb_mac_interface_version(out, ROOM) != 4) { puts("no interface_version"); return 1; }
+    /* The last has no length: without it the case program stopped before its end. */
+    int whole = 0;
     while (fread(&len, 4, 1, stdin) == 1) {
+        if (!len) { whole = 1; break; }
         if (len > room) { free(in); in = malloc(room = len); }
         if (!in || fread(in, 1, len, stdin) != len) cut();
         R r = {in, in + len};
@@ -100,6 +103,7 @@ static int run(void) {
         }
     }
     vulti_blood_thread_leave();
+    if (!whole) { puts("THE CASES STOP SHORT: no result"); return 1; }
     unsigned long all = 0, bad = 0, hurt = 0;
     printf("%-28s %9s %9s %9s %9s %9s %9s\n", "function", "cases", "none", "too small", "damaged", "TRAPPED", "WRONG");
     for (int i = 0; i < OPS; i++) {

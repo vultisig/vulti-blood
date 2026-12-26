@@ -19,7 +19,7 @@ pub const MADE: u64 = 9
 
 /// Puts `v` in a slot and its number in `out`, which has room for it (`MADE`).
 /// `CLOSED` when all 65,536 slots are taken; `v` is then wiped by `wipe`.
-pub fn hold<T: std.Portable + std.Storable>(move v: T, wipe: |mut T|, mut out: [u8]) -> i32 {
+pub fn hold<T: std.Portable + std.Storable + ?Discard>(move v: T, wipe: |move T|, mut out: [u8]) -> i32 {
     match std.hot.try_box_new_shared<T>(move v) {
         .Ok(h) => {
             out[0] = 0
@@ -27,7 +27,7 @@ pub fn hold<T: std.Portable + std.Storable>(move v: T, wipe: |mut T|, mut out: [
             MADE.to_i32()
         },
         .Err(back) => {
-            wipe(mut back)
+            wipe(move back)
             CLOSED
         },
     }
@@ -35,11 +35,11 @@ pub fn hold<T: std.Portable + std.Storable>(move v: T, wipe: |mut T|, mut out: [
 
 /// Ends the object `h`: `wipe` has what it holds, and its slot is wiped after
 /// it. False when it is no object of the kind.
-pub fn end<T: std.Portable + std.Storable>(h: u64, wipe: |mut T|) -> bool {
+pub fn end<T: std.Portable + std.Storable + ?Discard>(h: u64, wipe: |move T|) -> bool {
     match std.hot.try_box_lease<T>(h, std.hot.box_key<T>()) {
         .Claimed { value } => {
             let (lease, v) = move value
-            wipe(mut v)
+            wipe(move v)
             std.hot.box_retire_wipe(move lease)
             true
         },

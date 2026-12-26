@@ -1,0 +1,9 @@
+// Adds to the signing root's sharing (blood/shares, which is not edited), whose
+// fields are private to its namespace: only a wipe, for parts_p384.blood here.
+namespace key_shares.sed
+
+/// The share is gone; the rest stays, and `release` is still owed.
+pub fn KeyShare.blank(mut k: KeyShare) {
+    k.secret.wipe()
+    k.pq.wipe()
+}

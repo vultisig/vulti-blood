@@ -17,6 +17,12 @@ public enum VBMac {
         case needsSecondDevice
         case other(reason: String)
         case notFound
+        case notEnoughDevices
+        case badPeer(device: UInt8, reason: String)
+        case deviceKey(reason: String)
+        case unknownDevice
+        case handshakeFailed
+        case staleShare
     }
 
     public struct PasswordStyle: Equatable, Hashable, Sendable {
@@ -1437,6 +1443,142 @@ public enum VBMac {
             }
         }
     }
+
+    /// The number of a new `KeyShare`: end it with `objectEnd`.
+    public static func keyShareFromBytes(bytes: Data) throws -> UInt64 {
+        return try vbSlice(bytes) { vbP0, vbN0 in
+            try library.require("vb_mac_key_share_from_bytes") {
+                vb_mac_key_share_from_bytes(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    /// SECRET.
+    public static func keyShareToBytes(share: UInt64) throws -> Data {
+        return try library.require("vb_mac_key_share_to_bytes") {
+            vb_mac_key_share_to_bytes(share, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.bytes()
+        }
+    }
+
+    public static func keyShareDeviceId(share: UInt64) throws -> UInt8 {
+        return try library.require("vb_mac_key_share_device_id") {
+            vb_mac_key_share_device_id(share, $0, $1)
+        } read: { r in
+            try r.u8()
+        }
+    }
+
+    public static func keyShareEpoch(share: UInt64) throws -> UInt32 {
+        return try library.require("vb_mac_key_share_epoch") {
+            vb_mac_key_share_epoch(share, $0, $1)
+        } read: { r in
+            try r.u32()
+        }
+    }
+
+    public static func keyShareMembers(share: UInt64) throws -> Data {
+        return try library.require("vb_mac_key_share_members") {
+            vb_mac_key_share_members(share, $0, $1)
+        } read: { r in
+            try r.bytes()
+        }
+    }
+
+    public static func keyShareHasEmergencyKey(share: UInt64) throws -> Bool {
+        return try library.require("vb_mac_key_share_has_emergency_key") {
+            vb_mac_key_share_has_emergency_key(share, $0, $1)
+        } read: { r in
+            try r.bool()
+        }
+    }
+
+    public static func keyShareIsOneDevice(share: UInt64) throws -> Bool {
+        return try library.require("vb_mac_key_share_is_one_device") {
+            vb_mac_key_share_is_one_device(share, $0, $1)
+        } read: { r in
+            try r.bool()
+        }
+    }
+
+    public static func keyShareSealedKey(share: UInt64) throws -> Data? {
+        return try library.require("vb_mac_key_share_sealed_key") {
+            vb_mac_key_share_sealed_key(share, $0, $1)
+        } read: { r in
+            try r.optional { try $0.bytes() }
+        }
+    }
+
+    /// The number of a new `KeyShare`, this one keeping `sealed`.
+    public static func keyShareWithSealedKey(share: UInt64, sealed: Data) throws -> UInt64 {
+        return try vbSlice(sealed) { vbP0, vbN0 in
+            try library.require("vb_mac_key_share_with_sealed_key") {
+                vb_mac_key_share_with_sealed_key(share, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    public static func keySharePublicShares(share: UInt64) throws -> Data {
+        return try library.require("vb_mac_key_share_public_shares") {
+            vb_mac_key_share_public_shares(share, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try r.bytes()
+        }
+    }
+
+    public static func keyShareHasSigningRoot(share: UInt64) throws -> Bool {
+        return try library.require("vb_mac_key_share_has_signing_root") {
+            vb_mac_key_share_has_signing_root(share, $0, $1)
+        } read: { r in
+            try r.bool()
+        }
+    }
+
+    public static func keyShareSigningEpoch(share: UInt64) throws -> UInt32? {
+        return try library.require("vb_mac_key_share_signing_epoch") {
+            vb_mac_key_share_signing_epoch(share, $0, $1)
+        } read: { r in
+            try r.optional { try $0.u32() }
+        }
+    }
+
+    /// X9.63, 97 bytes.
+    public static func keyShareVaultPublicKey(share: UInt64) throws -> Data {
+        return try library.require("vb_mac_key_share_vault_public_key") {
+            vb_mac_key_share_vault_public_key(share, $0, $1)
+        } read: { r in
+            try r.bytes()
+        }
+    }
 }
 
 extension VBMac.MacError {
@@ -1446,6 +1588,12 @@ extension VBMac.MacError {
         case 2: self = .needsSecondDevice
         case 3: self = .other(reason: try r.string())
         case 4: self = .notFound
+        case 5: self = .notEnoughDevices
+        case 6: self = .badPeer(device: try r.u8(), reason: try r.string())
+        case 7: self = .deviceKey(reason: try r.string())
+        case 8: self = .unknownDevice
+        case 9: self = .handshakeFailed
+        case 10: self = .staleShare
         default: throw VBMalformed()
         }
     }

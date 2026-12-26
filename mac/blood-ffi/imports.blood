@@ -141,6 +141,11 @@ pub struct Import {
     entries: Option<Vec<vault.entry.Entry>>
 }
 
+pub fn Import.release(move p: Import) {
+    let p = move p
+    p.wipe()
+}
+
 pub fn Import.wipe(mut p: Import) {
     let old = std.mem.replace(mut p.entries, .None)
     if move old is .Some(all) {
@@ -205,7 +210,7 @@ fn planned(rows: Vec<password_import.ImportRow>, existing: Vec<password_import.L
             t.zeroize()
         }
     }
-    mac.held.hold<Import>(move made, |mut i| i.wipe(), mut out)
+    mac.held.hold<Import>(move made, |move i| i.release(), mut out)
 }
 
 @export("vb_mac_max_password_import")
@@ -349,14 +354,6 @@ pub fn vb_mac_login_import_wipe(h: u64, mut out: [u8]) -> i32 {
     let done = std.hot.try_with_box_mut<Import, bool>(h, |mut p| { p.wipe(); true })
     if done.is_none() { return mac.held.CLOSED }
     out_tag(1, mut out)
-}
-
-/// Ends an object of any kind: u8 1. What it held is wiped.
-@export("vb_mac_object_end")
-pub fn vb_mac_object_end(h: u64, mut out: [u8]) -> i32 {
-    if out.len() < 1 { return TOO_SMALL }
-    if mac.held.end<Import>(h, |mut i| i.wipe()) { return out_tag(1, mut out) }
-    mac.held.CLOSED
 }
 
 @export("vb_mac_import_not_in")

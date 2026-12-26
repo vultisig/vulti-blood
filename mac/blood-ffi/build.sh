@@ -16,7 +16,8 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
 export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-14.0}
-modules="genpass totp usage health psl sites item idscan list_model password_import login_page" out=$root/target/mac target= edit= file= patch= dirty=
+modules="genpass totp usage health psl sites item idscan list_model password_import login_page
+    shares seal unlock cosign emergency sshroot" out=$root/target/mac target= edit= file= patch= dirty=
 while [ $# -gt 0 ]; do case $1 in
     --target) target=$2; shift 2 ;;
     --clang) export BLOOD_RELEASE_CC=clang; shift ;;
@@ -39,23 +40,16 @@ else git -C "$root" archive -o "$out/ports.tar" HEAD $from; fi
 tar -xf "$out/ports.tar" -C "$out/ports"
 pkg=$out/src/vulti_mac
 mkdir -p "$pkg/mac"
-for m in $modules; do
-    mkdir "$pkg/$m"
-    for f in "$out/ports/blood/$m"/*.blood; do
-        case $f in *_tests.blood|*/package.blood|*/seam.blood) ;; *) cp "$f" "$pkg/$m/" ;; esac
-    done
-done
-# Of these, some files alone.
-for f in $files; do
-    mkdir -p "$pkg/${f%/*}"; cp "$out/ports/blood/$f.blood" "$pkg/$f.blood"
-done
+# Tests, packages and the ports' own C functions stay out.
+find "$out/ports" \( -name '*_tests.blood' -o -name package.blood -o -name 'seam*.blood' -o -name '*_seam.blood' \) -exec rm {} +
+python3 "$here/gather.py" "$out/ports/blood" "$pkg"
 cp "$here"/*.blood "$pkg/mac/"
 if [ -n "$edit" ]; then
     cp "$pkg/$file" "$out/before"; sed "$edit" "$out/before" > "$pkg/$file"
     ! cmp -s "$out/before" "$pkg/$file" || { echo "build: the edit changed nothing" >&2; exit 1; }
 fi
 for p in $patch; do patch -s -d "$pkg" -p2 < "$p"; done
-printf 'Package {\n    name: "vulti_mac"\n    version: "0.1.0"\n    caps: [.Random, .Scheduler]\n    ffi: Ffi { symbols: ["vb_mac_*", "vc_*", "sin", "cos", "pow", "exp", "expf", "cosf", "logf", "powf", "hypotf"] }\n}\n' > "$pkg/package.blood"
+printf 'Package {\n    name: "vulti_mac"\n    version: "0.1.0"\n    caps: [.Random, .Scheduler]\n    ffi: Ffi { symbols: ["vb_mac_*", "vc_*", "getentropy", "sin", "cos", "pow", "exp", "expf", "cosf", "logf", "powf", "hypotf"] }\n}\n' > "$pkg/package.blood"
 echo "namespace vulti_mac" > "$pkg/vulti_mac.blood"
 (cd "$pkg" && blood check && blood build vulti_mac --release --emit staticlib ${target:+--target $target} \
     --rt-prefix vulti_blood --emit-header "$out/vulti_blood_raw.h" -o "$out/libvulti_blood.a")

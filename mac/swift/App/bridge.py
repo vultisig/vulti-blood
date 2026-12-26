@@ -14,7 +14,8 @@ from pathlib import Path
 here = Path(__file__).resolve().parent
 BY_HAND = "passwordHealth breachPrefixes pendingPassword usageLine idFromText planPasswordImport planImportRows".split()
 # Methods of an object: BloodObjects.swift has its class.
-SKIP = "interfaceVersion objectEnd loginImportCounts loginImportListed loginImportToSave loginImportWipe".split()
+OBJECTS = "loginImport keyShare setupSession reshareSession sshShare sshSignSession hiddenPicture emergencyKey".split()
+SKIP = ["interfaceVersion", "objectEnd"]
 # Types that differ on purpose: BloodCore.swift converts them.
 FIELDS_DIFFER = {("Item", "fields"): ("[ItemField]", "[String: String]")}
 # The app's name for a type that has another here.
@@ -70,7 +71,7 @@ def types(s):
 blood, core = bare(here / "../Sources/VultiBlood/VbMac.swift"), bare(sys.argv[1])
 bf, cf = functions(blood, "    public static func "), functions(core, "public func ")
 (br, be), (cr, ce) = types(blood), types(core)
-names = [n for n in bf if n not in SKIP + BY_HAND]
+names = [n for n in bf if n not in SKIP + BY_HAND and not re.match(rf"({'|'.join(OBJECTS)})[A-Z]", n)]
 if missing := [n for n in names + BY_HAND if n not in cf]: sys.exit(f"bridge: not in vulti_ffi.swift: {missing}")
 if "--names" in sys.argv: print(" ".join(names + BY_HAND)); sys.exit()
 used = {"toBlood": set(), "toApp": set()}

@@ -55,6 +55,12 @@ extension VultiError {
         case .malformed(let reason): self = .Malformed(reason: reason)
         case .needsSecondDevice: self = .NeedsSecondDevice
         case .notFound: self = .NotFound
+        case .notEnoughDevices: self = .NotEnoughDevices
+        case .badPeer(let device, let reason): self = .BadPeer(device: device, reason: reason)
+        case .deviceKey(let reason): self = .DeviceKey(reason: reason)
+        case .unknownDevice: self = .UnknownDevice
+        case .handshakeFailed: self = .HandshakeFailed
+        case .staleShare: self = .StaleShare
         case .other(let reason): self = .Other(reason: reason)
         }
     }

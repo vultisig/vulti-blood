@@ -269,6 +269,42 @@ int32_t vb_mac_open_site_url(const uint8_t *host, size_t host_len,
                              const uint8_t *login_url, size_t login_url_len,
                              uint8_t *out, size_t out_cap);
 
+int32_t vb_mac_key_share_from_bytes(const uint8_t *blob, size_t blob_len,
+                                    uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_key_share_to_bytes(uint64_t key, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_key_share_device_id(uint64_t key, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_key_share_epoch(uint64_t key, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_key_share_members(uint64_t key, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_key_share_has_emergency_key(uint64_t key, uint8_t *out,
+                                           size_t out_cap);
+
+int32_t vb_mac_key_share_is_one_device(uint64_t key, uint8_t *out,
+                                       size_t out_cap);
+
+int32_t vb_mac_key_share_sealed_key(uint64_t key, uint8_t *out,
+                                    size_t out_cap);
+
+int32_t vb_mac_key_share_with_sealed_key(uint64_t key, const uint8_t *sealed,
+                                         size_t sealed_len, uint8_t *out,
+                                         size_t out_cap);
+
+int32_t vb_mac_key_share_public_shares(uint64_t key, uint8_t *out,
+                                       size_t out_cap);
+
+int32_t vb_mac_key_share_has_signing_root(uint64_t key, uint8_t *out,
+                                          size_t out_cap);
+
+int32_t vb_mac_key_share_signing_epoch(uint64_t key, uint8_t *out,
+                                       size_t out_cap);
+
+int32_t vb_mac_key_share_vault_public_key(uint64_t key, uint8_t *out,
+                                          size_t out_cap);
+
 /* blood build --rt-prefix vulti_blood */
 int32_t vulti_blood_thread_enter(void);
 void vulti_blood_thread_leave(void);

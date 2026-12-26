@@ -1,0 +1,247 @@
+// vulti-ffi's `KeyShare` (lib.rs): this device's share of the vault key, held
+// in the library (held.blood). What needs nothing but the share is here; what
+// is done with one is in the files of those things, by `Key.share`.
+//
+// `{"v3": ..}` is what vulti-ffi wraps each stored or sent form in. A JSON that
+// does not read is refused with `BAD_JSON`: the Rust gives serde_json's words
+// there, with a line and a column, which are not made here.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.key
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const OK: u8 = 0
+const MALFORMED: u8 = 1
+const OTHER: u8 = 3
+pub const BAD_JSON: str = "the JSON does not read"
+
+pub linear struct Key {
+    share: key_shares.s384.KeyShare
+    /// Device 1 of a setup: the `k` it dealt. Only in memory, never in the blob.
+    has_dealt: bool
+    dealt_k: key_shares.p256.Scalar
+}
+
+pub fn Key.of(move share: key_shares.s384.KeyShare) -> Key { Key { share: move share, has_dealt: false, dealt_k: key_shares.p256.Scalar.zero() } }
+
+pub fn Key.release(move k: Key) {
+    k.dealt_k.wipe()
+    k.share.blank_root()
+    let Key { share, .. } = move k
+    share.release()
+}
+
+/// A result that is refused: its tag and words.
+pub fn refused(tag: u8, why: str, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    b.push_byte(tag)
+    mac.wire.put_text(mut b, why)
+    mac.wire.put(b, mut out)
+}
+
+/// What vulti-ffi's `VultiError` is for an error of the sharing port, with
+/// error.rs's words.
+pub fn failed(e: key_shares.Error, mut out: [u8]) -> i32 {
+    match e {
+        .BadDealing { device } => peer(device, "dealing from device $device is invalid", mut out),
+        .BadShare { device } => peer(device, "share from device $device does not match its commitments", mut out),
+        .Missing { device } => peer(device, "missing dealing or share from device $device", mut out),
+        .NotEnoughDevices { .. } => tag(5, mut out),
+        .EpochMismatch => tag(10, mut out),
+        .BadPoint => refused(MALFORMED, "invalid curve point", mut out),
+        .BadDeviceId => refused(OTHER, "device id must be non-zero and unique", mut out),
+        .BadThreshold => refused(OTHER, "invalid threshold or member set", mut out),
+        .GroupKeyChanged => refused(OTHER, "reshare does not preserve the vault key", mut out),
+        .BadScalar => refused(MALFORMED, BAD_JSON, mut out),
+        .BadJson => refused(MALFORMED, BAD_JSON, mut out),
+        .Room => TOO_SMALL,
+        // The Rust panics.
+        .NoRandom => NONE,
+    }
+}
+
+/// `BadPeer`.
+pub fn peer(device: u8, why: str, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    b.push_byte(6)
+    b.push_byte(device)
+    mac.wire.put_text(mut b, why)
+    mac.wire.put(b, mut out)
+}
+
+pub fn tag(t: u8, mut out: [u8]) -> i32 {
+    if out.len() < 1 { return TOO_SMALL }
+    out[0] = t
+    1
+}
+
+/// The share in `{"v3": ..}`. The text is the caller's to wipe.
+pub fn read(text: [u8]) -> Option<key_shares.s384.KeyShare> {
+    let doc = key_shares.sjson.Doc.parse(text, key_shares.sjson.Limits {})?
+    try {
+        let m = key_shares.json.fields(doc.root(), ["v3"], 1)?
+        .Some(key_shares.s384.key_share_of(key_shares.json.must(m[0])?, 2)?)
+    } catch { _ => .None }
+}
+
+/// `{"v3": ..}` of the share: secret, and the caller's to wipe.
+pub fn write(share: key_shares.s384.KeyShare) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.with_capacity(share.json_room() + 8)
+    b.push_str("{\"v3\":")
+    share.put_json(mut b)
+    b.push_byte('}')
+    b
+}
+
+/// A copy of the share, by way of its text.
+pub fn copy_of(share: key_shares.s384.KeyShare) -> Option<key_shares.s384.KeyShare> {
+    let t = write(share)
+    let c = read(t)
+    t.zeroize()
+    move c
+}
+
+/// `{"v3": public, "sign": the signing root's}`: not secret.
+pub fn public_json(share: key_shares.s384.KeyShare) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    b.push_str("{\"v3\":")
+    b.push_bytes(share.public.to_json())
+    if share.has_root() {
+        b.push_str(",\"sign\":")
+        b.push_bytes(share.root_public().to_json())
+    }
+    b.push_byte('}')
+    b
+}
+
+/// What `body` puts in a frame of the share `h`. The frame is in `out` when the
+/// object is lent no more, and wiped: `room` for all of it at once when it holds
+/// secrets.
+fn of_key(h: u64, body: |Key, mut std.bytes.Bytes|, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    let there = std.hot.try_with_box<Key, bool>(h, |k| { body(k, mut b); true })
+    let n = if there.is_none() { mac.held.CLOSED } else { mac.wire.put(b, mut out) }
+    b.zeroize()
+    n
+}
+
+fn put_bytes(mut b: std.bytes.Bytes, x: [u8]) {
+    b.push_u32_le(x.len().to_u32())
+    b.push_bytes(x)
+}
+
+@export("vb_mac_key_share_from_bytes")
+pub fn vb_mac_key_share_from_bytes(blob: [u8], mut out: [u8]) -> i32 {
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    match read(blob) {
+        .Some(s) => mac.held.hold<Key>(move Key.of(move s), |move k| k.release(), mut out),
+        .None => refused(MALFORMED, BAD_JSON, mut out),
+    }
+}
+
+/// SECRET: u8 0 and the blob. (The Rust can fail here only where a share does
+/// not write, which none does.)
+@export("vb_mac_key_share_to_bytes")
+pub fn vb_mac_key_share_to_bytes(h: u64, mut out: [u8]) -> i32 {
+    of_key(h, |k, mut b| {
+        let t = write(k.share)
+        b = std.bytes.Bytes.with_capacity(5 + t.len())
+        b.push_byte(OK)
+        put_bytes(mut b, t)
+        t.zeroize()
+    }, mut out)
+}
+
+@export("vb_mac_key_share_device_id")
+pub fn vb_mac_key_share_device_id(h: u64, mut out: [u8]) -> i32 { of_key(h, |k, mut b| b.push_byte(k.share.id), mut out) }
+
+@export("vb_mac_key_share_epoch")
+pub fn vb_mac_key_share_epoch(h: u64, mut out: [u8]) -> i32 { of_key(h, |k, mut b| b.push_u32_le(k.share.public.epoch), mut out) }
+
+@export("vb_mac_key_share_members")
+pub fn vb_mac_key_share_members(h: u64, mut out: [u8]) -> i32 {
+    of_key(h, |k, mut b| put_bytes(mut b, k.share.public.verification_shares.keys()), mut out)
+}
+
+@export("vb_mac_key_share_has_emergency_key")
+pub fn vb_mac_key_share_has_emergency_key(h: u64, mut out: [u8]) -> i32 {
+    of_key(h, |k, mut b| mac.wire.put_flag(mut b, key_shares.contains(k.share.public.verification_shares.keys(), emergency.EMERGENCY_ID)), mut out)
+}
+
+@export("vb_mac_key_share_is_one_device")
+pub fn vb_mac_key_share_is_one_device(h: u64, mut out: [u8]) -> i32 {
+    of_key(h, |k, mut b| mac.wire.put_flag(mut b, std.bytes.eq(k.share.public.verification_shares.keys(), emergency.ONE_DEVICE_MEMBERS)), mut out)
+}
+
+/// An optional: u8 0, or u8 1 and the bytes.
+@export("vb_mac_key_share_sealed_key")
+pub fn vb_mac_key_share_sealed_key(h: u64, mut out: [u8]) -> i32 {
+    of_key(h, |k, mut b| {
+        mac.wire.put_flag(mut b, k.share.sealed_key.is_some())
+        if k.share.sealed_key is .Some(s) { put_bytes(mut b, s) }
+    }, mut out)
+}
+
+/// A new object: this share keeping `sealed`.
+@export("vb_mac_key_share_with_sealed_key")
+pub fn vb_mac_key_share_with_sealed_key(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    let had = false
+    let dealt = key_shares.p256.Scalar.zero()
+    let text = std.bytes.Bytes.new()
+    let there = std.hot.try_with_box<Key, bool>(h, |k| {
+        text = write(k.share)
+        had = k.has_dealt
+        dealt = k.dealt_k
+        true
+    })
+    defer text.zeroize()
+    defer dealt.wipe()
+    if there.is_none() { return mac.held.CLOSED }
+    match read(text) {
+        .Some(s) => {
+            let share = move s
+            share.sealed_key = .Some(sealed.to_vec())
+            mac.held.hold<Key>(Key { share: move share, has_dealt: had, dealt_k: dealt }, |move k| k.release(), mut out)
+        },
+        .None => NONE,
+    }
+}
+
+@export("vb_mac_key_share_public_shares")
+pub fn vb_mac_key_share_public_shares(h: u64, mut out: [u8]) -> i32 {
+    of_key(h, |k, mut b| {
+        b.push_byte(OK)
+        put_bytes(mut b, public_json(k.share))
+    }, mut out)
+}
+
+@export("vb_mac_key_share_has_signing_root")
+pub fn vb_mac_key_share_has_signing_root(h: u64, mut out: [u8]) -> i32 { of_key(h, |k, mut b| mac.wire.put_flag(mut b, k.share.has_root()), mut out) }
+
+/// An optional: u8 0, or u8 1 and the epoch.
+@export("vb_mac_key_share_signing_epoch")
+pub fn vb_mac_key_share_signing_epoch(h: u64, mut out: [u8]) -> i32 {
+    of_key(h, |k, mut b| {
+        mac.wire.put_flag(mut b, k.share.has_root())
+        if k.share.has_root() { b.push_u32_le(k.share.root_public().epoch) }
+    }, mut out)
+}
+
+/// X9.63: 97 bytes, the point uncompressed.
+@export("vb_mac_key_share_vault_public_key")
+pub fn vb_mac_key_share_vault_public_key(h: u64, mut out: [u8]) -> i32 {
+    of_key(h, |k, mut b| {
+        let long: [u8; 97] = [0; 97]
+        long_point(k.share.public.group_public, mut long)
+        put_bytes(mut b, long)
+    }, mut out)
+}
+
+/// A public key as X9.63 has it.
+pub fn long_point(p: key_shares.c384.Public, mut out: [u8; 97]) {
+    let short: [u8; 49] = [0; 49]
+    key_shares.c384.encode(p, mut short)
+    try { let _ = key_shares.p384.encode(key_shares.p384.decode_key(short)?, false, mut out)? } catch { _ => {} }
+}
