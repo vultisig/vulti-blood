@@ -247,7 +247,7 @@ fn every(n: u64) -> Vec<app.Msg> {
         .Name { change: ui.FieldChange { operation: .Commit, selection: ui.FieldSelection { anchor: n, caret: n }, text: "é" } }, .Go
         .Ask { sheet: .Rename { path: odd.clone() } }, .Go, .Ask { sheet: .AskFolder { path: odd.clone() } }, .Go, .Ask { sheet: .AskPasskey { id: "none" } }, .Go
         .Ask { sheet: .Move { id: "none" } }, .Go, .MoveTo { id: "none", folder: odd.clone() }, .Page { page: .Same }, .Page { page: .Weak }, .Page { page: .With { id: "none" } }, .Page { page: .Activity }
-        .Retire { id: "none" }, .ChangeOn { id: "none" }, .Tab { name: "none" }, .Tab { name: "SSH key" }, .Date { at: n }, .Turn { at: n, part: (n % 256).to_u8(), up: true }, .NoDate { at: n }, .ToEdit { at: n }, .ShowLines { key: "none" }, .Ask { sheet: .WifiCode { id: "none" } }, .Go
+        .Retire { id: "none" }, .ChangeOn { id: "none" }, .Tab { name: "none" }, .Tab { name: "SSH key" }, .Date { at: n }, .Turn { at: n, part: (n % 256).to_u8(), up: true }, .NoDate { at: n }, .ToEdit { at: n }, .Ask { sheet: .WifiCode { id: "none" } }, .Go
         .Files { on: false }, .Folder { path: "" }
     ]
     let out: Vec<app.Msg> = []
@@ -346,7 +346,12 @@ test "an item's page: a card's number in groups once revealed, a date as it is r
         assert has(u, "AXStaticText 28 Feb 1990") && has(u, "AXStaticText no date") && has(u, "AXButton Edit") && !u.contains("Other fields")
         w.send(.Open { id: "0c03" })
         let x = seen(mut w)
-        assert !x.contains("made up") && !x.contains("API key") && w.press("Reveal") == "" && seen(mut w).contains("made up line 1\nline 2")
+        assert !x.contains("made up") && !x.contains("API key") && w.press("Reveal") == ""
+        // Revealed out of the store alone: not in the tree, whole with its lines, and not to be changed.
+        assert !seen(mut w).contains("made up line") && app.screens_tests.holds(w.s.seen, "made up line 1\nline 2")
+        let from = w.tree()
+        for n in from { if n.text.contains("mnemonic") && n.role != 7 && n.role != 6 { w.scene.input_with(mut w.s, .Focus { id: ui.Id { bits: n.id } }, app.draw, app.walk.on); w.scene.input_with(mut w.s, .Commit { text: "x" }, app.draw, app.walk.on) } }
+        assert app.screens_tests.holds(w.s.seen, "made up line 1\nline 2")
         // Delete says what goes.
         assert w.press("Delete") == "" && seen(mut w).contains("Deletes it from all your devices") && w.press("Cancel") == ""
         w.send(.Open { id: id_of(w.s, "same0.example") })

@@ -10,15 +10,15 @@
 | Passwords and generator | 72-74 | 2 | 1 | 0 |
 | One-time codes | 75-85 | 4 | 3 | 4 |
 | Passkeys | 86-88 | 1 | 0 | 2, another program (the AutoFill extension) |
-| Cards, IDs, Wi-Fi, secrets | 89-98 | 6 | 3 | 1 |
+| Cards, IDs, Wi-Fi, secrets | 89-98 | 8 | 1 | 1 |
 | Files, pictures, notes | 99-111 | 3 | 2 | 8 |
 | Folders | 112-114 | 2 | 1 | 0 |
 | Health report | 208-211 | 3 | 0 | 1 |
 | Activity | 212 | 0 | 1 | 0 |
-| **All** | **48** | **21** | **11** | **16** |
+| **All** | **48** | **23** | **9** | **16** |
 
 "Built": it works in the tests below. It does not say that it looks as the Swift does; see "Looks".
-8 of the 21 were built by the first screens session (72, 73, 75, 77, 78, 89, 97 and 208). Rows 89, 97 and 208 are made anew here. So are 95 and 96, which are in part: Copy of a key, below.
+10 of the 23 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
 
 ## What was run
 
@@ -42,15 +42,13 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 | 91 | `dateRow` 404-441 | built with a STAND-IN for the Mac's date field: typed, or turned by day, month and year; it begins at today |
 | 93 | `WifiScanSheet` 620-669, `scannedWifi` 541-552 | **in part:** from a chosen picture of the code; not with the camera |
 | 94 | `WifiQRSheet` 956-981 | built. A reader is told the network's name, never the code |
-| 95 | tabs 289-308, "Reveal to edit" 376 | **in part** (Copy); SSH key as a third tab. Making an SSH key in the Mac or for two devices is group D's |
-| 96 | `ItemDetail` 687-833, `ItemValueRow` 897-952, card numbers 889-895 | **in part** (Copy of a key): numbers in groups, dates as they are read, unknown fields masked |
+| 95 | tabs 289-308, "Reveal to edit" 376 | built; SSH key as a third tab. Making an SSH key in the Mac or for two devices is group D's |
+| 96 | `ItemDetail` 687-833, `ItemValueRow` 897-952, card numbers 889-895 | built: numbers in groups, dates as they are read, unknown fields masked |
 | 97 | 821-831 | built; the question says what goes |
 | 98 | `photosRow` from 444, `ScanPhotos` in ItemScan.swift | not yet: needs the blob store and images in a window |
 
-- **A key is kept out of the toolkit's secret block.** That block holds 1,024 bytes and drops line breaks, so a stored key would have come back broken or empty after an edit.
-  Fields of several lines lie in a buffer of our own that is wiped, and a stored value that does not fit is left as it is stored. The cost: these fields have no caret, no secure keyboard
-  input. **Copy of a key goes past the toolkit's guard: that it is cleared after 60 seconds (Clipboard.swift), or after a crash, is not proven.** It stays so until the toolkit copies
-  a text of any length byte for byte; it cannot go in pieces, since a clipboard holds one text.
+- **A key of several lines is in the toolkit's secret store**, up to 1 MiB: edited in its secret editor, copied by its guarded copy (session A, 4f7bd595), and shown on its page out of the store, in an editor whose
+  changes are dropped. It is not in the tree nor in any text of ours that is not wiped. Two differences: a revealed key is not read out by a screen reader (the Swift's is), and that the clipboard is cleared is proven by the toolkit's own tests, not on a Mac here.
 - **Three things differ from the version before:** a stored private key is hidden in the form until asked for (it was shown at once); a date that is no day cannot be saved, unless it was stored so; a name that an older version gave a card goes at the next save, as in the Swift.
 - One small difference from the Swift: it hides a new key as soon as the first letter is typed. Here only a key that was there when the form opened is hidden.
 - "Show in decoy", "Shared" and the last use are not on the page yet: groups C and D have those models.
@@ -135,7 +133,7 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 ## Screen readers and keys
 
 - Mended: the pop-up button "Network, Visa"; Return for Save, Import and Done; the folders of Move to as menu items; Passwords and Files as radio buttons; a QR code as an image, on every screen.
-- 16 faults are left on our screens (`a11y.sh <ws> faults`). 12 are the shared fields and buttons, session A's (`fields.blood`, `look.button`). One is the text of a key of several lines, which with its two fields waits for the toolkit's editor.
+- 16 faults are left on our screens (`a11y.sh <ws> faults`). All are the shared fields and buttons, session A's (`fields.blood`, `look.button`).
 
 ## Waiting for others
 

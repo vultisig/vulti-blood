@@ -72,3 +72,5 @@ look: the folder is open to others~app/core/looks.blood~s/create_dir_mode(place(
 look: the last copy stays beside the new~app/core/looks.blood~s/    if !clear(root) { return .None }//~the decrypted copy on a disk
 keys: Return does nothing~app/screens/rows.blood~s/{ if on { v.key(/{ if on \&\& false { v.key(/~Return saves an item
 keys: Return on the network's code does nothing~app/screens/items.blood~/return_key(mut v, true, .Cancel)/d~Return saves an item
+items: a revealed key can be typed into~app/screens/items.blood~s/{ move _change => .Tick }/{ move change => { let _ = cell.apply_change(change); .Tick } }/~an item's page: a card
+items: a revealed key is in the tree~app/screens/items.blood~s/^        if hidden {$/        if hidden \&\& value.is_empty() {/~an item's page: a card

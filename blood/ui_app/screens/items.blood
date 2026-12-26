@@ -88,11 +88,17 @@ fn lines_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: 
         v.row("head", ui.Box { h: .Fixed { pt: 28.0 }, gap: 10.0, align: .Center }) { mut v =>
             app.look.say(mut v, "label", label, app.look.BODY, ui.FACE_REGULAR, c.text)
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            if hidden { app.look.icon(mut v, "eye", s.t(if open { "Hide" } else { "Reveal" }), if open { "eye.slash" } else { "eye" }, c.primary, .Items { msg: .ShowLines { key: key.clone() } }) }
+            if hidden { app.look.icon(mut v, "eye", s.t(if open { "Hide" } else { "Reveal" }), if open { "eye.slash" } else { "eye" }, c.primary, .Reveal { key: key.clone() }) }
             app.look.icon(mut v, "copy", s.words.with("Copy {0}", [app.b.inline(s.words, label)]), if s.copied == "$id/$key" { "checkmark" } else { "doc.on.doc" }, c.primary, .Copy { id: id.clone(), key: key.clone() })
         }
         if hidden && !open { app.look.say(mut v, "value", "••••••••••", app.look.BODY, ui.FACE_MONO, c.soft); return }
-        let text = if open { value.clone() } else { first_lines(value, 3) }
+        if hidden {
+            // Drawn out of the toolkit's store and wiped after the frame. The editor lays out its lines;
+            // what is typed into it is dropped, so it can be read and selected, and no more.
+            if s.seen is .Some(cell) { v.secret_editor("value", label, cell, ui.SecretEditorSpec { width: s.room(0.0), font: ui.Font.sized(app.look.SMALL, ui.FACE_MONO), style: v.style(ui.Style { color: .Some(c.soft) }) }) { move _change => .Tick } }
+            return
+        }
+        let text = first_lines(value, 3)
         v.text_box("value", text, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.SMALL, ui.FACE_MONO), color: .Some(c.soft) }))
         std.text.zeroize(mut text)
     }
