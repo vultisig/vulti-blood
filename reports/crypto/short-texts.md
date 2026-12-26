@@ -69,4 +69,26 @@ Over 1.00, and before this change too: `merge`'s reading of a login (1.15 to 1.2
 
 **Not run:** the five ports with clang; `quick-answered.patch`'s own claims of speed (the Mac session measured them); arm64.
 
-**For the owner:** `device`, `share`, `blob` and `vaults` are not under the guard.
+## `device`, and titles in `quick`
+
+The guard had let the names `title`, `kind` and `folder` pass. Without them it showed that `device` and `quick` cloned an item's title and kind. Both use `own` now, for field names too, and the guard covers `device`. A title that `quick` keeps as the name of a row is still
+cloned: Rust does not wipe it there either.
+
+| Search of memory, 0.0.22 | Before | Now |
+|---|---|---|
+| `harness-device/tests/device.rs`, 60 items with one 16 letter title, both back ends | 540 places | 0 |
+| `harness-quick/tests/wipes.rs`, `shared_item`, a card with a 16 letter title, built-in | whole copies on the stack | 0 |
+
+| Port | Runs, 0.0.22 and 0.0.23, 0 mismatches | Library, 0.0.22 | 0.0.23 |
+|---|---|---|---|
+| device | 100,000 cases for each of two seeds, both back ends | clang `812f976a64e3b258`, built-in `f4b72c7a421d15f9` | `263a8273404f4d64`, `57d6f518c0e79d22` |
+| quick | 11,659,183 comparisons, built-in | `0cdc214a9a3778ad` | `8c7306933a714587` |
+
+Broken copies, 0.0.22: `device` 13 of 13, `quick` 19 of 19, and on this code `sync` 126 of 126 (two of them only at 40% of the cases).
+
+Speed of `device`, 0.0.22, built-in, over the Rust's time, two runs: seal 0.92, 0.93; open 0.95; `quick_view` of 200 logins 0.91, 0.92; `changed_since` 0.76, 0.77; **`quick_view` of 200 items 1.11** (a new row; 1.08 to 1.10 before this change).
+`quick` was not timed again; `shared_item` no longer copies the whole item for its title.
+
+**Known: with clang `quick` fails its memory test**, before this change too: part of the ECDH's result, which P-256 leaves on the stack, reaches the heap. A wipe is on `vulti-wip/ecdh-wipe`, its checks running.
+
+**For the owner:** `share`, `blob` and `vaults` are not under the guard.
