@@ -50,17 +50,19 @@ SCALARS = {
     "f64": ("Double", "Double", 8),
 }
 TEXTS = {"string": ("String", "String"), "bytes": ("Data", "ByteArray")}
-GENERICS = ("list", "optional", "optional_fixed", "rest")
+GENERICS = ("list", "optional", "optional_fixed", "rest", "map")
 
 
 class T:
     """A type: a scalar, `string`, `bytes`, a generic with one argument, or
-    a name from the schema's [types]."""
+    a name from the schema's [types]. A map's `arg` is what its keys lead to."""
 
-    def __init__(self, kind, arg=None, name=None):
-        self.kind, self.arg, self.name = kind, arg, name
+    def __init__(self, kind, arg=None, name=None, key=None):
+        self.kind, self.arg, self.name, self.key = kind, arg, name, key
 
     def __str__(self):
+        if self.key:
+            return f"map<{self.key}, {self.arg}>"
         return self.name or (f"{self.kind}<{self.arg}>" if self.arg else self.kind)
 
 
@@ -69,6 +71,11 @@ def parse_type(s, types, where):
     if m:
         if m[1] not in GENERICS:
             fail(f"{where}: no generic type '{m[1]}'")
+        if m[1] == "map":
+            k, _, v = m[2].partition(",")
+            if k.strip() not in ("string", "u8", "u32", "u64") or not v:
+                fail(f"{where}: map<> is of a string or a whole number, and a type")
+            return T("map", parse_type(v.strip(), types, where), key=T(k.strip()))
         arg = parse_type(m[2], types, where)
         if m[1] == "rest" and arg.kind not in TEXTS:
             fail(f"{where}: rest<> is of string or bytes")
@@ -274,7 +281,7 @@ class Module:
         """rest<> has no length: only at the very end of a result."""
         if t.kind == "rest" and not tail:
             fail(f"{where}: rest<> is only for the end of a result")
-        if t.kind in ("list", "optional", "optional_fixed"):
+        if t.kind in ("list", "optional", "optional_fixed", "map"):
             self.check_rest(t.arg, tail and t.kind == "optional", where)
         if t.name:
             n = self.types[t.name]
@@ -436,6 +443,8 @@ def sw_type(t):
         return t.name
     if t.kind == "list":
         return f"[{sw_type(t.arg)}]"
+    if t.key:
+        return f"[{sw_type(t.key)}: {sw_type(t.arg)}]"
     if t.kind in ("optional", "optional_fixed"):
         return sw_type(t.arg) + "?"
     if t.kind == "rest":
@@ -449,6 +458,8 @@ def sw_read(t, r, ns=""):
         return f"{ns}{t.name}(from: &{r})"
     if t.kind == "rest":
         return f"{r}.rest{pascal(t.arg.kind)}()"
+    if t.key:
+        return f"{r}.map({{ try {sw_read(t.key, '$0')} }}, {{ try {sw_read(t.arg, '$0', ns)} }})"
     if t.arg:
         inner = sw_read(t.arg, "$0", ns)
         return f"{r}.{camel(t.kind)} {{ try {inner} }}"
@@ -462,6 +473,9 @@ def sw_write(t, v, w="vbW", depth=0):
         return f"{w}.rest{pascal(t.arg.kind)}({v})"
     if t.kind == "optional_fixed":
         return f"{w}.bool({v} != nil); {w}.{t.arg.kind}({v} ?? {'false' if t.arg.kind == 'bool' else '0'})"
+    if t.key:
+        k, x = f"vbK{depth}", f"vbX{depth}"
+        return f"try {w}.map({v}) {{ {k}, {x} in {sw_write(t.key, k, w)}; {sw_write(t.arg, x, w, depth + 1)} }}"
     if t.arg:
         x = f"vbX{depth}"
         return f"try {w}.{t.kind}({v}) {{ {x} in {sw_write(t.arg, x, w, depth + 1)} }}"
@@ -737,6 +751,8 @@ def kt_name(m, name):
 
 
 def kt_type(m, t):
+    if t.key:
+        fail("map<> is only made for Swift so far")
     if t.name:
         return kt_name(m, t.name)
     if t.kind == "list":

@@ -42,6 +42,7 @@ type that holds itself is an error.
 | `string` | u32 length, UTF-8 | `String` | `String` |
 | `bytes` | u32 length, bytes | `Data` | `ByteArray` |
 | `list<T>` | u32 count, the items | `[T]` | `List<T>` |
+| `map<K, V>` | u32 count, each key and its value, in any order; a key twice is malformed. K is `string`, `u8`, `u32` or `u64` | `[K: V]` | not made yet |
 | `optional<T>` | u8 0; or u8 1, T | `T?` | `T?` |
 | `optional_fixed<S>` | u8 0 or 1, then S either way (S a scalar) | `S?` | `S?` |
 | `rest<string>` `rest<bytes>` | no length: to the end of the result | `String` `Data` | `String` `ByteArray` |
