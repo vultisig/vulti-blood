@@ -98,7 +98,7 @@ fn found_card(s: App, mut v: ui.View<Msg>, f: app.quick.Found, c: app.look.Ink) 
         if f.file is .Some(name) { plain_row(mut v, "file", name, "", c) }
         for p in f.fields {
             let hidden = p.0 == "number" || p.0 == "password" || p.0 == "key"
-            copy_row(s, mut v, "", p.0, s.t(field_name(f.kind, p.0)), p.1, hidden, c)
+            copy_row(s, mut v, "", p.0, s.t(field_name(f.kind, p.0)), p.1, hidden, c, if f.kind == "card" { "•••• ${last_four(p.1)}" } else { "••••••••" })
         }
         if f.kind.is_empty() && f.file.is_none() {
             if !f.username.is_empty() { copy_row(s, mut v, "", "username", s.t("Username"), f.username, false, c) }
@@ -111,6 +111,14 @@ fn found_card(s: App, mut v: ui.View<Msg>, f: app.quick.Found, c: app.look.Ink) 
         }
         if !f.notes.is_empty() { copy_row(s, mut v, "", "notes", s.t("Notes"), f.notes, false, c) }
     }
+}
+
+/// `Items.lastFour`: "" for a number too short to be a card's.
+fn last_four(number: str) -> str {
+    let d = ""
+    defer std.text.zeroize(mut d)
+    for i in 0..number.len() { if number.byte(i) >= '0' && number.byte(i) <= '9' { d.push(number[i..i + 1]) } }
+    if d.len() < 8 { "" } else { d[d.len() - 4..].clone() }
 }
 
 /// What an item's form calls a field.

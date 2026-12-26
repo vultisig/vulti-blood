@@ -24,6 +24,11 @@ test "the cursor is put in a screen's first field once, and not taken from the s
     assert on_field(w, app.NAME)
 }
 
+test "a card's last four: digits alone, and nothing of a short number" {
+    assert app.last_four("4111 1111-1111 1234") == "1234" && app.last_four("12345678") == "5678"
+    assert app.last_four("1234567") == "" && app.last_four("") == "" && app.last_four("é٤٤") == ""
+}
+
 test "Return: Save from a form's field, but a line in notes; nothing while Save is off; never a Delete" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         let b = app.items_tests.bench()?

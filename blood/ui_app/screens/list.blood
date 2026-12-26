@@ -83,6 +83,7 @@ fn draw_lines(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
     }
     v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.Wheel { dy }), .RevealRow { row } => ui.Reply.Send(.RevealRow { row }), _ => ui.Reply.Pass } }
+    v.no_tab_stop()
 }
 
 /// A row that can be pressed: what a reader says of it, and what it does. The
@@ -96,6 +97,7 @@ fn pressed_row(mut v: ui.View<Msg>, i: u64, said: str, help: str, h: f32, c: app
         v.row("face", ui.Box { h: .Fill, gap: 10.0, align: .Center, pad: ui.Insets.xy(20.0, 0.0) }) { mut v => body(mut v) }
     }
     v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.Wheel { dy }), _ => ui.Reply.Pass } }
+    v.no_tab_stop()
 }
 
 fn two_lines(mut v: ui.View<Msg>, one: str, two: str, room: f32, c: app.look.Ink) {

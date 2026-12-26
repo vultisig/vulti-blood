@@ -373,6 +373,7 @@ fn draw_access(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
             }
         }
         v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.System { msg: .Scroll { by: dy } }), _ => ui.Reply.Pass } }
+        v.no_tab_stop()
         v.row("foot", ui.Box { gap: 8.0, align: .Center }) { mut v =>
             app.look.say(mut v, "for", s.t("For"), app.look.BODY, ui.FACE_REGULAR, c.text)
             // STAND-IN for the pop-up button: the three beside one another, a mark before the one that is chosen.

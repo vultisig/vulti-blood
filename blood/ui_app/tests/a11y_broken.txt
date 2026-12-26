@@ -2,12 +2,12 @@
 a button says nothing~app/screens/entry.blood~s/s.t("Back"), "chevron.left"/"", "chevron.left"/~screens as a screen reader
 the bar's name is no heading~app/screens/list.blood~/app.look.say(mut v, "name", "Vulti"/{n;d}~screens as a screen reader
 a row's text is read twice~app/screens/list.blood~/app.look.say(mut v, "one", a/{n;d}~screens as a screen reader
-a hidden password tells its length~app/screens/entry.blood~s/let text = if masked { "••••••••••" }/let text = if masked { std.text.repeat("•", value.len()) }/~screens as a screen reader
-a password is told while it is hidden~app/screens/entry.blood~s/let text = if masked { "••••••••••" }/let text = if masked { value.clone() }/~screens as a screen reader
+a hidden password tells its length~app/screens/entry.blood~s/let text = if masked { mask.clone() }/let text = if masked { std.text.repeat("•", value.len()) }/~screens as a screen reader
+a password is told while it is hidden~app/screens/entry.blood~s/let text = if masked { mask.clone() }/let text = if masked { value.clone() }/~screens as a screen reader
 the secure field is no secure one~app/screens/fields.blood~s/if s.secure_now(at) \&\& masks \&\& !lines {/if false {/~screens as a screen reader
 the tile that is on does not say so~app/screens/list.blood~s/if on { v.describe(ui.SELECTABLE | ui.SELECTED, "") }/if false { () }/~screens as a screen reader
 Escape does not close a sheet~app/screens/entry.blood~s/^            v.key(.Escape, ui.Mods {}, .Cancel)$//~screens as a screen reader
-a device's step is not said as one~app/screens/joining.blood~/^ *v.describe(0, /d~screens as a screen reader
+a device's step is not said as one~app/screens/joining.blood~/^ *v.describe_name(/d~screens as a screen reader
 a screen of the list is never looked at~app/tests/a11y_tests.blood~s/^const PART: u64 = .*/const PART: u64 = 10/~each screen of the list
 what is asked is of a screen that is not there~app/tests/a11y_spec.blood~s/screen: "Activity"/screen: "Activities"/~each screen of the list
 a button that is off is plain text~app/screens/look.blood~/^        v.describe_role(.Button)$/d~part 1 of 7
@@ -19,3 +19,5 @@ Return does not save~app/screens/entry.blood~/`.confirmationAction`$/d~part 4 of
 Return deletes~app/screens/entry.blood~s/if on \&\& face != .Danger {/if on {/~Return: Save
 a group does not say that it folds~app/screens/list.blood~s/^        v.describe_help(help)$//~part 3 of 7
 Return in a secure field does nothing~app/screens/fields.blood~/^                v.on_key(.Enter, ui.Mods {}, .Next/d~the cursor is put
+the card's number is told~app/screens/way_in.blood~s/"•••• ${last_four(p.1)}"/"•••• ${p.1}"/~part 1 of 7
+Tab stops at a secure field's box too~app/screens/fields.blood~/^    if secure { v.no_tab_stop() }$/d~part 1 of 7

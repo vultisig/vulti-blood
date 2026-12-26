@@ -73,6 +73,8 @@ fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, 
             _ => ui.Reply.Pass
         }
     }
+    // The secure field in it is the stop.
+    if secure { v.no_tab_stop() }
     // `TextField`, `TextEditor`: a field by its prompt, with what is in it if that shows anyway.
     if !secure {
         v.describe_role(.TextField)

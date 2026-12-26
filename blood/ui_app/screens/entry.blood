@@ -20,14 +20,14 @@ fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui
 }
 
 /// `CopyRow`: a value with a copy icon; a secret one is masked until revealed.
-fn copy_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: str, hidden: bool, c: app.look.Ink) {
+fn copy_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: str, hidden: bool, c: app.look.Ink, mask: str = "••••••••••") {
     v.row(key, ui.Box { h: .Fixed { pt: 38.0 }, gap: 10.0, align: .Center }) { mut v =>
         app.look.say(mut v, "label", label, app.look.BODY, ui.FACE_REGULAR, c.text)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         let masked = hidden && s.reveal != key
         let face = if hidden { ui.FACE_MONO } else { ui.FACE_REGULAR }
         let room = std.num.min(s.w - 40.0, 640.0) - 230.0
-        let text = if masked { "••••••••••" } else { app.look.fit(mut v, value, app.look.font(app.look.BODY, face), room) }
+        let text = if masked { mask.clone() } else { app.look.fit(mut v, value, app.look.font(app.look.BODY, face), room) }
         // A revealed one is drawn by the toolkit out of its store, and wiped after the frame.
         if hidden && !masked { if s.seen is .Some(cell) { v.secret_text("value", label, cell, ui.SecretTextSpec { style: v.style(ui.Style { color: .Some(c.soft) }), font: ui.Font.sized(app.look.BODY, face), per_row: std.num.max(room / 7.9, 8.0).to_u64(), spoken: true }) } }
         else { app.look.say(mut v, "value", text, app.look.BODY, face, c.soft) }
