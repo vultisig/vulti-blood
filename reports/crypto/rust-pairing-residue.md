@@ -16,6 +16,9 @@
 | | the QR's secret | 1 |
 | | the two session keys | 2 each |
 
+A handshake that stops half way leaves more (added today, three handshakes, built-in back end's program): waiting after the QR is made, the ephemeral scalar and the QR's secret in 4 places each; an answer refused for its tag, the scalar in 4, ECDH x in 1, the QR's secret in 3;
+waiting after the answer is sent, ECDH x in 5, the KEM seed in 10, the QR's secret in 4, K in 1.
+
 First measured in `pairing.md` ("What is left"); measured again today with the same result.
 
 - `Initiator` zeroizes its `ephemeral` when it is dropped. What is found are copies made on the way, which that does not reach. Which statement makes them was not traced.
