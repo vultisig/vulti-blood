@@ -1,0 +1,121 @@
+/// The inbox of locked saves: what lies in it, and what the next unlock makes of it.
+namespace app.inbox_tests
+
+const T0: u64 = 1766700000
+const SECRET: str = "Test-1!amber lamp"
+
+fn files() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new()) }
+
+fn login(site: str, user: str, password: str) -> vault.entry.Entry needs { std.sys.Random } fails { app.call.Fault } { app.core_tests.login(site, user, password, "", T0)? }
+fn at(o: app.session.Open, host: str) -> Option<u64> { for i in 0..o.contents.entries.len() { if o.contents.entries[i].host == host { return .Some(i) } }; .None }
+fn ending(end: str) -> Vec<str> needs { app.device.Disk } { let out: Vec<str> = []; for n in app.device.Disk.names(app.inbox.FOLDER) { if n.ends_with(end) { out.push(n.clone()) } }; out }
+
+/// A disk with no room: it reads and lists, and writes nothing.
+layer NoRoom(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device.Disk {
+    fn read(name: str) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(name) }) }
+    fn write(name: str, bytes: [u8]) -> bool { name.is_empty() && bytes.is_empty() }
+    fn remove(name: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { let _ = f.take(name) }) }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+}
+
+/// The note as the locked home opens it: site, username, kind, time.
+fn opened(name: str) -> (str, str, str, u64) needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    let b = app.device.Disk.read("${app.inbox.FOLDER}/$name") ?? []
+    let own = app.device.Keys.public()
+    let p = app.call.checked(256, |mut out| mac.pairing.vb_mac_open_unsynced_note_begin(own, b, mut out))?
+    let x: [u8; 32] = [0; 32]
+    assert app.device.Keys.ecdh(p.view_of()[p.len() - 65..], mut x)
+    let n = app.call.checked(4096, |mut out| mac.pairing.vb_mac_open_unsynced_note_finish(own, b, x, mut out))?
+    let i = mac.wire.In.new(n.view_of()[1..])
+    (i.text() ?? "", i.text() ?? "", i.text() ?? "", i.u64() ?? 0)
+}
+
+test "a save while locked: sealed, named as the Swift app names it, no secret on the disk; the next unlock has it, once" {
+    let k = app.core_tests.soft()?
+    let disk = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move disk)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(disk), app.device.Software(k) } { try {
+        // No vault here: refused, and nothing is written.
+        assert try { let _ = app.inbox.add(login("amber.example", "ada", SECRET)?, app.device.Keys.public(), T0)?; "" } catch { e => e.why.clone() } == "No vault on this device"
+        assert app.device.Disk.names(app.inbox.FOLDER).is_empty() && app.inbox.waiting() == 0
+
+        let o = app.keep_tests.open("blood test one")?
+        let id = app.inbox.add(login("elm.example", "ada", SECRET)?, app.device.Keys.public(), T0 + 5)?
+        assert id.len() == 32 && app.inbox.waiting() == 1
+        let bin = ending(".bin")
+        assert bin.len() == 1 && bin[0].len() == 40 && bin[0].byte(14) == '4' && ending(".note").len() == 1 && ending(".notes").is_empty()
+        for n in app.device.Disk.names(app.inbox.FOLDER) {
+            let t = std.text.from_utf8_lossy(app.device.Disk.read("${app.inbox.FOLDER}/$n") ?? [])
+            for x in ["elm", "ada", SECRET] { assert !t.contains(x) }
+        }
+        assert opened(ending(".note")[0])? == ("elm.example", "ada", "add", T0 + 5)
+        // A login's own id lies beside it.
+        assert std.text.from_utf8_lossy(app.device.Disk.read("${app.inbox.FOLDER}/${ending(".meta")[0]}") ?? []) == "{\"id\":\"$id\"}"
+
+        // What is not this vault's, or is another member's, stays; what lost its item goes.
+        app.device.Disk.write("${app.inbox.FOLDER}/OTHER.bin", std.bytes.of_str("12345678another vault's"))
+        app.device.Disk.write("${app.inbox.FOLDER}/OTHER.note", std.bytes.of_str("x"))
+        app.device.Disk.write("${app.inbox.FOLDER}/GONE.note", std.bytes.of_str("x"))
+        let _ = app.inbox.add(login("fir.example", "ada", SECRET)?, app.device.Keys.public(), T0 + 6)?
+        for n in ending(".bin") { if n != bin[0] && n != "OTHER.bin" { app.device.Disk.write("${app.inbox.FOLDER}/${n[0..36]}.meta", std.bytes.of_str("{\"member\":\"m1\"}")) } }
+        // The disk is full: it says so, and the files are there for the next time.
+        provide { NoRoom(disk) } {
+            assert try { let _ = app.inbox.take(mut o, T0 + 19)?; false } catch { _ => true }
+            assert try { let _ = app.inbox.add(login("full.example", "ada", SECRET)?, app.device.Keys.public(), T0 + 6)?; false } catch { _ => true }
+        }
+        assert app.inbox.waiting() == 2 && app.inbox.take(mut o, T0 + 20)? == 1
+        let .Some(i) = at(o, "elm.example") else { assert false; return }
+        assert o.contents.entries[i].password == SECRET && o.contents.entries[i].id == id && at(o, "fir.example").is_none()
+        assert ending(".bin").len() == 2 && app.device.Disk.names(app.inbox.FOLDER).contains("OTHER.note") && !app.device.Disk.names(app.inbox.FOLDER).contains("GONE.note")
+        let done = std.text.from_utf8_lossy(app.device.Disk.read(app.inbox.DONE) ?? [])
+        assert done.starts_with("{\"v\":1,\"done\":[\"") && done.len() == 16 + 32 + 3
+        // Again: nothing more. And it is on the disk, not in memory alone.
+        assert app.inbox.take(mut o, T0 + 21)? == 0
+        let f = app.stored.find("blood test one")?
+        let .Some(v) = move f.vault else { assert false; return }
+        let u = std.mem.replace(mut o.unlocked, 0)
+        o.end()
+        let p = app.keys.enter(move v, u, T0 + 30)?
+        assert at(p, "elm.example").is_some()
+        p.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "a new password for a login that is there waits to be settled; the vault's other devices have their own note" {
+    let (k, j) = (app.core_tests.soft_of(1)?, app.core_tests.soft_of(2)?)
+    let disk = files()
+    defer std.sync.Shared.release_mutex<app.device.Files>(move disk)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(disk), app.device.Software(k) } { try {
+        let o = app.keep_tests.open("blood test one")?
+        app.device.Disk.write(app.inbox.PEERS, std.bytes.of_str("{\"v\":1,\"keys\":[\"${std.enc.base64_str(j.public, .Standard)}\",\"no key\"]}"))
+        let e = login("amber.example", "ada@mail.example", "Test-2!newer")?
+        e.edit_of = .Some("ada@mail.example")
+        e.changes = ["password"]
+        let _ = app.inbox.add(e, app.device.Keys.public(), T0 + 5)?
+        let notes = std.text.from_utf8_lossy(app.device.Disk.read("${app.inbox.FOLDER}/${ending(".notes")[0]}") ?? [])
+        assert notes.starts_with("{\"${std.enc.hex_str(std.crypto.sha256(j.public)[0..8])}\":\"") && notes.split("\":\"").len() == 2
+        assert opened(ending(".note")[0])?.2 == "edit"
+        assert app.inbox.take(mut o, T0 + 20)? == 1 && ending("").is_empty()
+        let .Some(i) = at(o, "amber.example") else { assert false; return }
+        assert o.contents.entries[i].password != "Test-2!newer" && o.contents.pending.len() == 1
+        o.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "by the app: saved while locked on one device, in the vault when it is opened again, and told on the list if it could not be" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        app.adding_tests.vault_of(mut a, mut b, mut c, 2, wire)
+        for _ in 0..1 { app.adding_tests.lock(mut a, wire); app.adding_tests.lock(mut b, wire) }
+        provide { app.device.Memory(a.f), app.device.Guarded(a.k) } { let _ = app.inbox.add(login("gorse.example", "ada", SECRET)?, app.device.Keys.public(), T0 + 5)? }
+        assert app.adding_tests.unlock(mut a, mut b, wire) == "unlocked unlocked"
+        for _ in 0..4 { a.turn(wire); b.turn(wire) }
+        assert at(a.w.s.open, "gorse.example").is_some() && at(b.w.s.open, "gorse.example").is_some()
+        assert a.seen().contains("gorse.example") && provide { app.device.Memory(a.f) } { app.inbox.waiting() } == 0
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

@@ -61,6 +61,13 @@ link: no ping~app/flow.blood~s/PING_AFTER: u64 = 20/PING_AFTER: u64 = 2000/~a li
 link: a silent one stays~app/flow.blood~s/LOST_AFTER: u64 = 50/LOST_AFTER: u64 = 5000/~a link says every
 link: a newer message ends it~app/core/link.blood~s/if is_known(inner.t()) { return .Some(move inner) }/return .Some(move inner)/~a message of a newer app
 link: a plain one of a newer app ends it~app/core/link.blood~s/if t != "s" { continue }/if t != "s" { fail bad("not sealed") }/~a message of a newer app
+inbox: the files go though nothing was saved~app/core/inbox.blood~s/^    o.reconcile(now)?$/    try { o.reconcile(now)? } catch { app.call.Fault { .. } => () }/~a save while locked
+inbox: another vault's save is taken~app/core/inbox.blood~s/if b.len() > 8 \&\& b\[0..8\] == mark/if b.len() > 8/~a save while locked
+inbox: a member's joins unasked~app/core/inbox.blood~s/^        if is_members(n) { continue }$//~a save while locked
+inbox: what was taken is not told~app/core/inbox.blood~s/^    add_done(hashes)$//~a save while locked
+inbox: a refused write counts as kept~app/core/inbox.blood~s/if !app.device.Disk.write("$at.bin", item) { fail app.stored.unwritten() }/let _ = app.device.Disk.write("$at.bin", item)/~a save while locked
+inbox: the password is in the note~app/core/inbox.blood~s/{ p.user_name.clone() } else { e.username.clone() }/{ p.user_name.clone() } else { "${e.username}${e.password}" }/~a save while locked
+inbox: the unlock forgets it~app/groups/sharing.blood~s/try app.inbox.take(mut s.open, s.now)/.Ok(0)/~by the app: saved
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

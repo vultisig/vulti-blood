@@ -463,6 +463,9 @@ pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
         s.sharing.own_name = app.link.Link.name()
         s.sharing.enclave = app.device.Keys.enclave()
         s.sharing.lost_kept = app.devices.kept()
+        // What was saved while it was locked joins it now. What does not is there at the next unlock, and is said.
+        let taken: Result<u64, app.call.Fault> = try app.inbox.take(mut s.open, s.now)
+        match taken { .Ok(n) => if n > 0 { s.fill() }, .Err(e) => s.error = s.said(e) }
         s.lay_out()
         s.version += 1
     }
