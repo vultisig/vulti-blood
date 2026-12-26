@@ -92,7 +92,7 @@ A="target/ui-shell/app/Vulti Blood Probe.app/Contents/MacOS/vulti-blood"
 
 - The script ends with five checks, each "yes". It installs and registers nothing, and refuses the real app's id, name and team, an Applications folder, and a folder that is not its own.
 - Start the program by its path, as above: `open` would register it with Launch Services. If that happens: `lsregister -u`.
-- For the real screens, later: `--exe` is their program, without `--name` and `--id`; add `--words`, `--core`, `--icon`, and `--helper` for each of the two programs of `blood/helpers`. **The helpers still have the real app's names in them** (socket folder, host name): they must be moved to the experiment's before that (`APP-IDENTITY.md`).
+- For the real screens, later: `--exe` is their program, without `--name` and `--id`; add `--words`, `--core`, `--icon`, and `--helper` for each of the two programs of `blood/helpers`. **The Blood helpers cannot serve the app yet:** they find a socket only through a test variable (`VULTI_AGENT_SOCKET`, `VULTI_BROWSER_SOCKET`) and refuse to run without it. They need the experiment's own socket path first (`APP-IDENTITY.md`).
 - An icon: `xcrun actool` makes the `.icns` from the app branch's `Assets.xcassets`.
 
 **With a provisioning profile** for `org.vulti.blood.probe` (needs the owner's Apple account in Xcode, still missing in
@@ -121,7 +121,7 @@ needed, and then `lsregister -u` afterwards.
 
 ## 5. What to send back
 
-1. The linker's words, if any, and the stripped size. On Linux the probe's objects are 644,232 bytes against 345,020 for an empty program, before anything is stripped; so at most 300 KB for everything here, the probe's own code included.
+1. The linker's words, if any, and the stripped size. On Linux the probe's objects are about 644 KB against 345 KB for an empty program, before anything is stripped; so at most 300 KB for everything here, the probe's own code included.
 2. Every line that is not what the tables say, with its number.
 3. The answers of `extension`, `cryptokit` and the two cross readings, whatever they are.
 4. `security dump-keychain | grep -c org.vulti.blood.probe` afterwards: 0. It reads attributes only.

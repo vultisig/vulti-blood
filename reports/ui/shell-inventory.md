@@ -62,7 +62,7 @@ The answers used below:
 | Settings (`UserDefaults`) | `HealthModel.swift:47`, `Iroh.swift:41, 135-142`, `HelpViews.swift:115, 156`, others | C (`CFPreferences`), not built |
 | Computer's and account's name | `VultiMacApp.swift:200-204`, `SharingModel.swift:37` | objc (`NSHost`); the account from std |
 | Values from Info.plist | `MacShared.swift:44-47` | C (`CFBundle`), not built; or fixed in the program |
-| Open a web page or the camera's settings, show a file in Finder | `QRScanner.swift:142-147`, `ExtensionInstall.swift:113-118` | std (`ui.desktop`: `open_url`, `reveal_file`; whether it lets the settings link through was not checked) |
+| Open a web page or the camera's settings, show a file in Finder | `QRScanner.swift:142-147`, `ExtensionInstall.swift:113-118` | std for web pages and Finder (`ui.desktop`: `open_url`, `reveal_file`). `open_url` takes only `http`, `https` and `mailto`, so the settings link is one call by objc, not built |
 | Find a browser, open a page in it | `BrowserExtensionViews.swift:39, 52-54` | objc, not built |
 | Vibration | `QRScanner.swift:171` | objc, one line. `Haptics.swift` does nothing on the Mac |
 | Log | `Connection.swift:450-465` | C, through a shim: `os_log` is a macro |
@@ -84,7 +84,7 @@ The answers used below:
 | Safari extension: state, settings page | `BrowserExtensionViews.swift:49, 65` | objc, not built |
 | Passkeys and code logins listed with the system | `PasskeyList.swift:24-121` | objc, not built |
 | Import from Passwords | `CredentialExchange.swift:10-19` | the activity is objc; the import itself **Swift only** |
-| Helper programs `vulti-native-host`, `vulti-mcp` | `NativeHost/`, `MCP/`, `Helpers/` | **already Blood:** `blood/helpers`, compared with the Swift (`reports/helpers.md`) |
+| Helper programs `vulti-native-host`, `vulti-mcp` | `NativeHost/`, `MCP/`, `Helpers/` | **already Blood:** `blood/helpers`, compared with the Swift (`reports/helpers.md`). They run on a test socket only: the app's own path is left out on purpose and has to be added |
 
 ## Network
 
