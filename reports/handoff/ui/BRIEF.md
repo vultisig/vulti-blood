@@ -77,3 +77,17 @@ Three sessions change `pkg/ui`'s Mac side. Keep to your own files where
 you can, say in your first message which files you will touch, and tell
 the coordinator before a change to the event loop or the window: the
 coordinator decides the order of merging into `vulti/ui-all`.
+
+## Added 2026-12-26 17:50 UTC: decisions 36, 37, 38
+
+- The target is the whole Mac app, all 221 rows, as Blood screens.
+- A gap in the toolkit is closed in the fork and used; no screen stays in
+  Swift for want of a toolkit feature. A screens session that meets a gap
+  writes it to the coordinator at once (what, which rows need it), and
+  goes on behind a stand-in.
+- Swift stays only where nothing else can do it: the small file for the
+  existing Secure Enclave keys (`mac/ui-shell/keys/DeviceKeys.swift`), and
+  what the shell session shows must be native.
+- The combined toolkit branch is vultisig/blood `vulti/ui-all`.
+- The Mac agent is reached by `reports/handoff/mac/QUEUE.md` only through
+  the coordinator: send the coordinator your Mac steps, not the Mac.
