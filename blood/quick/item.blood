@@ -487,7 +487,19 @@ fn Item.ssh_name(it: Item) -> str {
 /// Unknown fields are not searched either, since this version cannot
 /// tell whether they are secret. Made for each search: never stored.
 pub fn Item.search_text(it: Item) -> str {
-    let parts = ""
+    // Room for all of it: the text does not move while it grows, which
+    // would leave a copy behind. Wiped once it is lowercased.
+    let room = it.title.len() + 1
+    if kind(KINDS, it.kind) is .Some(k) {
+        room += k.name.len() + 1
+        for f in k.fields {
+            if !f.secret { room += it.field(f.key).len() + 1 }
+        }
+    }
+    // The longest of `network_of`, or a secret key's type.
+    if it.kind == CARD { room += 24 } else if it.kind == SECRET { room += it.field("type").len() + 1 }
+    let parts = std.text.with_capacity(room)
+    defer std.text.zeroize(mut parts)
     push_searched(mut parts, it.title)
     if kind(KINDS, it.kind) is .Some(k) {
         push_searched(mut parts, k.name)
