@@ -2,7 +2,7 @@
 
 2026-12-26. Toolkit: vultisig/blood `vulti/ui-render` at `be42cf28`, from `vulti/ui-all` at `c41212e9`.
 Since then merged with `vulti/ui-all` at `dff512b0` (accessibility, secure fields): `cbc360bc`, `pkg/ui` 2,061 of 2,062, the same one failure.
-Now at `ce42c891`, with `vulti/ui-all` at `feb62262`: sections 2a (typing) and 2b (after the first Mac run).
+Now at `12a497d9`, with `vulti/ui-all` at `89f942cf`: sections 2a (typing) and 2b (after the first Mac run).
 `pkg/ui` 2,103 of 2,104 (the same one), 45 of 45 broken copies caught.
 The numbers in sections 1 to 3 are from before the merges.
 **The first Mac run (`be42cf28`): smoother than SwiftUI in one scene, level in six, a refresh later to the display.** What was done about the losses
@@ -117,7 +117,7 @@ What was lost there, why, and what is done. **None of the mends has run on a Mac
 | Window server 40 % in `type`, Swift 7 | The scene asks for a message each refresh, and each message made a frame, though nothing had changed | Yes, by the code | The host compares each frame with the one shown and does not hand over the same again (`ui_frame_same.h`) | 7 to 10 %: 17 frames a second in place of 120 |
 | `ring`: CPU 9.2 % against 6.1, window server 39 against 27 | The whole window is sent for a ring that moves 3.4 points a second, 0.06 pixel a refresh. SwiftUI sends a layer of 32 points | Yes | `Drift.Fill` moves in eighths of a pixel, so most frames are the one before and are not sent | some 53 frames a second in place of 120: 4 to 5 % and 17 % |
 | After 50 ms in `update` one frame at the old time, then a jump | The clock was read before `update` and not after it | Yes | Read again before the step when 4 ms or more have passed | no judder over 8.3 ms in `busy` |
-| 355 MB while drawing, bare Metal 203, SwiftUI 19 | Driver memory that comes with the first frame and goes five seconds after the last. 170 MB of it any Metal window has. What of Blood's asks for the other 141 is **not known** | No | None yet: `mac/ui-probes/render/memory_parts.m` adds one part at a time to a bare window | - |
+| 355 MB while drawing, bare Metal 203, SwiftUI 19 | Driver memory that comes with the first frame and goes five seconds after the last. 170 MB of it any Metal window has. What of Blood's asks for the other 141 is **not known** | No | None yet: the system topic's probe `mac/ui-probes/system/parts.sh` (queue entry 23) makes the parts one by one | - |
 
 - **Never skipped, so always drawn:** a frame with a shown secret (its text must not be worked into a number that is kept), with a texture bound from outside, with an overlay
   above native views, in a resize, or after an image, face, shader or late glyph changed.
@@ -125,6 +125,9 @@ What was lost there, why, and what is done. **None of the mends has run on a Mac
   A small part that moves fast, such as a spinner, still costs more than SwiftUI's. That would need a second layer the size of the change; not begun.
 - **Memory:** even with the 141 MB gone, a window that draws with Metal holds some 200 MB meanwhile. AppKit and SwiftUI do not, as the window server draws for them. Fewer
   frames mean less often, not less.
+- **At rest, 49 MB against an empty SwiftUI window's 19.** By the Mac's two summaries the 30 MB are: 12.3 the window's own picture, which AppKit has in the window server
+  (not a saving, another account); 7.1 the glyph atlases and what the driver keeps; some 5 more heap; 4 other unmapped memory; 2.3 accelerator buffers. Heap and unmapped were read while drawing.
+  The atlases (2048 x 2048 and 1024 x 1024 from the start) could begin smaller, for some 6 MB. Not done.
 - **The recorder** counted every frame of `resize` as lost: Metal names no time for a frame presented with the window's transaction. Those now have no time, and the hand-over is used.
 - **Curves:** SwiftUI's default measures as `Spring { duration: 0.5, bounce: 0 }`, as assumed.
 

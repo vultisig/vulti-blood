@@ -1,6 +1,6 @@
 # For the Mac agent: smooth frames and glass (topic render)
 
-Toolkit: vultisig/blood `vulti/ui-render` at `ce42c891` (holds `vulti/ui-all` at `feb62262`); for the second run go to 5b. Written without a Mac: **expect compile errors**
+Toolkit: vultisig/blood `vulti/ui-render` at `12a497d9` (holds `vulti/ui-all` at `89f942cf`); for the second run go to 5b. Written without a Mac: **expect compile errors**
 in `pkg/ui/mac/metal_mac.m` (class `UiFrameTimes`, the present and completion handlers), in `shell_mac.m` and in `SwiftFrames.swift`.
 
 **The question:** is Blood faster and smoother than SwiftUI on this Mac, and did the changes help?
@@ -94,7 +94,7 @@ Build `e6f49289` (before) and the commit above (after) into two folders with `bu
 3. CPU as in step 4 for `ring`, `type` and `list1000`, three times each, with the window server's.
 4. **Is every picture right?** The risk of the change is a frame wrongly held back. In `ui-smoke` and the checklist: type in a field, hover rows, open a menu, switch light and dark, resize,
    move the window to a display with another scale, let file icons and pictures load late, hide and show the window. Anything stale: say which, and try with `if (sig != 0u &&` in `metal_mac.m` made `if (false &&`.
-5. **Memory:** `mac/ui-probes/render/memory_parts.m`, command in its head, ten cases of 13 s. The case that jumps from some 200 to 340 MB names the cause. If none does, say so.
+5. **Memory:** not here; queue entry 23 (`mac/ui-probes/system/parts.sh`) does it.
 6. Should `latency` stay at 32: `ui_metal_note_tick`'s neighbour `ui_drain_note` never fired. Print its three arguments for one scene and send them. As a second try set the main layer's `maximumDrawableCount` to 2.
 
 ## 6. Two facts to read for me
