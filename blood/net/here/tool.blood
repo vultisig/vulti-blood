@@ -1,0 +1,39 @@
+// A program for trying it: here NAME PORT SECONDS TYPE. Announces and looks at once, on every address of this device.
+namespace here.tool
+
+fn say(s: str) needs { std.sys.Stdio } { let _ = try std.sys.Stdio.write_out("$s\n") }
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc } {
+        let a = std.os.args()
+        if a.len() != 4 { return 2 }
+        try {
+            let (port, seconds) = (std.num.parse_u64(a[1])?.to_u16(), std.num.parse_u64(a[2])?)
+            provide { here.Here } { run(a[0], port, seconds, a[3]) }
+            0
+        } catch { _ => 2 }
+    }
+}
+
+fn run(name: str, port: u16, seconds: u64, kind: str) needs { nearby.Nearby, std.sys.Clock, std.sys.Stdio } {
+    let (mine, look) = (nearby.Nearby.announce(name, kind, port, []), nearby.Nearby.look(kind))
+    if mine == 0 || look == 0 { say("no handle") }
+    let end = bonjour.live.millis() + seconds * 1000
+    while bonjour.live.millis() < end {
+        for h in [mine, look] {
+            while move nearby.Nearby.next(h) is .Some(e) {
+                match e {
+                    .Up { name: n } => say("up $n"),
+                    .Found { it } => say("found ${std.text.from_utf8_lossy(it.instance)} ${it.at.len()} ${it.at[0]}"),
+                    .Lost { instance } => say("lost ${std.text.from_utf8_lossy(instance)}"),
+                    .Failed { code } => say("failed $code"),
+                }
+            }
+        }
+        std.sys.Clock.sleep(std.time.nanos(20_000_000))
+    }
+    nearby.Nearby.end(mine)
+    nearby.Nearby.end(look)
+    // Neither is anything now.
+    if nearby.Nearby.next(mine) is .Some(_) { say("still there") }
+}

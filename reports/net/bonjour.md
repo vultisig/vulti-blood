@@ -118,14 +118,14 @@ joining the multicast group oneself needs an entitlement Apple grants on request
 
 ### The interface: `nearby.Nearby` (`blood/net/nearby/nearby.blood`)
 
-A package of its own with nothing behind it, so `ui_shell` can take it without the rest. Two layers: `bonjour.here.Here` (done, Linux), and the shell's. Four calls:
+A package of its own with nothing behind it, so `ui_shell` can take it without the rest. Two layers: `here.Here` (done, Linux), and the shell's. Four calls:
 `announce(name, kind, port, txt)`, `look(kind)`, `next(handle)`, `end(handle)`. The rules are in the file; the ones that shape a layer:
 
 - **Nothing waits.** `next` is called at least every 100 ms while a handle is open, always by the one thread that uses it, and that is not the main thread. So
   `DNSServiceProcessResult` can go in there, after a look (`poll` with no wait) whether `DNSServiceRefSockFD` has something, and no thread, run loop or dispatch queue is needed.
   Callbacks then come on that thread, inside `next`.
 - **The layer has no state** and the service is `shareable`, because it is called from a thread the app starts; a layer with state is refused there (`worker_violation`).
-  What belongs to a handle lies behind its number: `std.hot`'s boxes, as in `bonjour/here.blood`, `open_of`.
+  What belongs to a handle lies behind its number: `std.hot`'s boxes, as in `here/here.blood`, `open_of`.
 - `Found` carries **addresses, not a name to resolve later**: browse, resolve and get the addresses belong to the layer. It may come at the first address and again with more.
 
 | `nearby` | `dns_sd.h` (from its header) |
@@ -155,10 +155,10 @@ A package of its own with nothing behind it, so `ui_shell` can take it without t
 | Sleep | nothing to do: the system takes the names back and announces them again. The link's own connections are looked at after waking by the link |
 | The permission | asked by the system at the first call; `NSLocalNetworkUsageDescription` and `NSBonjourServices` with the type in the app's Info.plist (from memory) |
 
-**A probe for it on the Mac** is `checks/net/bonjour/mac.sh`'s other half: Blood's own `bonjour here NAME PORT SECONDS _vbprobe._tcp` beside a small program that does the same over the
+**A probe for it on the Mac** is `checks/net/bonjour/mac.sh`'s other half: Blood's own `here NAME PORT SECONDS _vbprobe._tcp` (`here.tool.main`) beside a small program that does the same over the
 shell's layer. Wanted: each finds the other with an address it can connect to; the same name twice gives "(2)"; an IPv6 address with its scope; `Lost` within 2 s of the end.
 
-**Ran here** with `bonjour.here.Here`: two programs with one name, the second becomes "(2)", found and lost both ways; a device with two networks, one of which gets another
+**Ran here** with `here.Here`: two programs with one name, the second becomes "(2)", found and lost both ways; a device with two networks, one of which gets another
 address after 5 s: announced and found again on the new one.
 
 ## Left out

@@ -1,0 +1,13 @@
+/// EXPERIMENT (reports/net/bonjour.md): `nearby.Nearby` by Blood's own Bonjour, for Linux and for tests. Not shipped.
+Package {
+    name: "here"
+    version: "0.1.0"
+    // .Env, .Stdio: tool.blood alone.
+    caps: [.Net, .Clock, .Random, .Env, .Stdio]
+    // None are called: `std.os.set_option` under bonjour's socket wants the entry.
+    ffi: Ffi { symbols: ["here_*"] }
+    deps: [
+        Dep { name: "nearby", source: .Path { path: "../nearby" }, caps: [.Net] }
+        Dep { name: "bonjour", source: .Path { path: "../bonjour" }, caps: [.Net, .Clock, .Random, .Env, .Stdio], allow_ffi: true }
+    ]
+}

@@ -1,6 +1,6 @@
 // `nearby.Nearby` by Blood's own Bonjour: for Linux, and as the other side in tests beside a system's own. One socket, and one responder or
 // browser, for each IPv4 address of this device; loopback alone if there is no other. All work is done in `next`.
-namespace bonjour.here
+namespace here
 
 /// `tells` or `looks` has one, the other none.
 linear struct Place { fd: std.os.Fd, tells: Vec<bonjour.responder.Responder>, looks: Vec<bonjour.browser.Browser>, there: Vec<Vec<u8>> }
@@ -104,7 +104,7 @@ fn clear(mut x: Open) needs { std.sys.Net } {
 fn jitter() -> u64 needs { std.sys.Random } { try { std.rand.below(1000)? } catch { std.os.Errno { .. } => 0 } }
 
 /// The addresses to be on: those that are not loopback, or loopback if there are none.
-fn here() -> Vec<std.sys.Ipv4Addr> needs { std.sys.Net } {
+fn places_now() -> Vec<std.sys.Ipv4Addr> needs { std.sys.Net } {
     let all = try { std.sys.Net.local_addrs()? } catch { std.sys.IoError { .. } => return [] }
     let out: Vec<std.sys.Ipv4Addr> = []
     let own: Vec<std.sys.Ipv4Addr> = []
@@ -115,7 +115,7 @@ fn here() -> Vec<std.sys.Ipv4Addr> needs { std.sys.Net } {
 /// Opens what the addresses of now want. False when the name or type is none.
 fn settle(mut x: Open, now: u64) -> bool needs { std.sys.Net, std.os.Libc, std.sys.Random } {
     x.looked = now
-    let addresses = here()
+    let addresses = places_now()
     if addresses == x.addresses && x.places.len() > 0 { return true }
     clear(mut x)
     x.addresses = addresses.clone()

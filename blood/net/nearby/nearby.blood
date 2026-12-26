@@ -1,5 +1,5 @@
 // Being found on the local network, and finding others: what the device link needs of Bonjour, and no more. On macOS and iOS a layer over
-// the system's own (`dns_sd.h`, in ui_shell), elsewhere Blood's own (`bonjour.here.Here`). reports/net/bonjour.md, "The interface".
+// the system's own (`dns_sd.h`, in ui_shell), elsewhere Blood's own (`here.Here`). reports/net/bonjour.md, "The interface".
 namespace nearby
 
 pub enum Event {
