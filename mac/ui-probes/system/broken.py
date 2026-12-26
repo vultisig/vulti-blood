@@ -25,6 +25,7 @@ CASES = [ # name, file, old, new, tests that must fail
  ("carry: giving up is not told", "pkg/ui/app/system.blood", "            r.system.next_ev = .Some((r.live[wi].seq, carry_event(ui.engine.DROP_LEAVE, 0i32, 0i32, r.last_now_ns)))\n", "", [A]),
  ("carry: item leaves as a file", "pkg/ui/step.blood", "if w.eph.files_left_item { .ItemLeave }", "if false { .ItemLeave }", [U]),
  ("native view: Blood's caret stays", "pkg/ui/app/system.blood", "                r.live[i].session.scene.eph.caret = .None\n", "", [A]),
+ ("native view: a drag in a field goes on selecting", "pkg/ui/app/system.blood", "                let _ = r.live[i].session.scene.eph.focus_to(ui.Id.none())\n", "", [A]),
  ("native view: the slot's own control loses focus", "pkg/ui/app/system.blood", "let stands = r.system.focus == .Some((host, slot)) && ", "let stands = false && ", [A]),
  ("native view: a secret field keeps the keyboard's secure state", "pkg/ui/app/system.blood", " && r.live[i].sh.core.ime_cursor.active == 0u32\n", "\n", [A]),
  ("quit without a window ignored", "pkg/ui/app/system.blood", ".Quit => { let _ = handle_quit_request(mut r, .App) }", ".Quit => ()", [A]),
