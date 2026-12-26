@@ -1,6 +1,6 @@
 # What the Swift app asks of the desktop, and what the toolkit gives
 
-2026-12-26, for the screen sessions. The Swift: vultisig/vulti 3f6bfc16. The toolkit: vultisig/blood `vulti/ui-system` at b5895fa7. Tested on Linux;
+2026-12-26, for the screen sessions. The Swift: vultisig/vulti 3f6bfc16. The toolkit: vultisig/blood `vulti/ui-system` at 5a7c038b. Tested on Linux;
 the parts marked **new** have not been compiled or run on a Mac yet (`reports/handoff/mac/ui/system.md`). The rest passed `sysprobe check` there.
 
 | Row | The Swift | In Blood | State |
@@ -22,15 +22,17 @@ the parts marked **new** have not been compiled or run on a Mac yet (`reports/ha
 | 210, 109 | Opens the browser | `ui.desktop.open_url` (upstream's; https, http and mailto only) | upstream's, not run by me |
 | 216 | A web view for Help | **not needed:** the Swift draws Help from JSON (`HelpViews.swift` 910 on). A slot would hold a `WKWebView` all the same | there |
 | 23 | Locks after 15 idle minutes | `ui.idle_ms()` on a timer; counts input in native views too | **new** |
+| 17, 133 | An image dropped from a browser (`EmergencyViews.swift` 376) | `sh.accept_pictures()`, `.PicturesOver` for the tint, `.PicturesDropped { pictures }`; read each with `p.with_bytes(..)` in the task that decodes it. Declare `accept_files` too, for a picture file from the Finder | **new**. From Photos: see below |
+| 127 | Drag the emergency picture out (`EmergencyViews.swift` 176 to 205) | when the drag starts: `ui.Picture.from_bytes(png)`, a small copy without the key for `shown`, then `sh.drag_picture(id, "Picture", p, .Some(small))` until `DragEnded`. The ending (.png, .jpeg) follows the bytes | **new** |
+| | Lock while a picture waits | `ui.forget_pictures()` | **new** |
+| 105 | File > Import from iPhone or iPad | the menu item: `sh.role(.ImportFromDevice, title)`; the photo: the shell session's responder (`blood/ui_shell/iphone.blood`), and the toolkit stays out of its way. Use it only after the Mac's `windows iphone` probe has shown that macOS fills the item | **new** |
+
+No picture passes through a temporary file. Blood's one copy is overwritten after use; the system's and the other program's copies are out of reach.
 
 ## Not there
 
 | Row | Missing | How it would be done |
 |---|---|---|
-| 17, 133 | An image dropped from a browser or Photos, which is not a file (`EmergencyViews.swift` 376) | hand the picture's bytes over in memory. It must not go through a temporary file: it can hold the emergency key |
-| 105 | File > Import from iPhone or iPad (`ImportFromDevicesCommands`) | AppKit's own menu item and the same way in for bytes |
-| 127 | Drag the emergency picture out | `sh.drag_file` does it if a file is enough; the Swift offers a PNG in memory |
+| 17, 133 | A drop from a program that only promises a file, probably Photos | AppKit writes such a file into a folder the app names, so it cannot be had in memory alone. Refused for now; the Mac is to show what Photos offers |
 | | One copy of the app at a time (`VultiMacApp.swift` 17 to 33); locking on sleep and screen lock | the shell session's |
 | | Export to another app by the system's exchange (`continue userActivity`) | Swift only, by `reports/mac/ui-assessment.md` |
-
-I can build the first two next; they share their work.

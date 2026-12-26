@@ -4,7 +4,7 @@ Blood's toolkit on the branch `vulti/ui-system` of vultisig/blood. **First Mac r
 after three lines, now in the branch. Open: step 4, rewritten since, and step 5.
 
 **Safe to run:** the probe opens a window of its own, takes the front for some 30 seconds, adds one item to the menu bar while it runs and
-reads `/etc/hosts` by name only. It uses no network, no vault and no keychain, and does not touch the clipboard. It keeps one window frame in its own settings and removes it at the end. It changes no system setting: light and dark are switched
+reads `/etc/hosts` by name only. It uses no network, no vault and no keychain, and does not touch the clipboard. It keeps one window frame in its own settings and removes it at the end. It starts itself once as a second process, which puts a made-up picture on a pasteboard of its own, and writes that picture once into a new temporary folder that it deletes. It changes no system setting: light and dark are switched
 for its own process.
 
 ## 1. Does Apple's compiler take it?
@@ -29,7 +29,9 @@ mac/ui-probes/system/build.sh ~/blood-ui /tmp/sysprobe-out
 /tmp/sysprobe-out/sysprobe check; echo "exit $?"
 ```
 
-It must end with **`36 ok, 0 failed`** (24 before the additions of the evening of 26 December) and exit 0. Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
+It must end with **`42 ok, 0 failed`** (24 in the first run, 36 before pictures; the six new ones say "picture" or "import") and exit 0. Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
+Send the line `pieces of the pictures' mark left in memory` too. It is not judged: Blood's own copies are wiped (searched on Linux), but AppKit's
+`NSData` from the pasteboard is not ours to overwrite. 6 is one whole copy, so the figure says how many AppKit leaves.
 If only "status item" fails, look at the menu bar: finding the item uses a private name of AppKit's that may have changed, so judge it by hand (step 4).
 
 **Links that the system opens** need a bundle:
@@ -98,13 +100,23 @@ Known from Linux: 50,000 frames of this page without a window or GPU stay at 4.2
 6. Scroll the list fast on a trackpad: the text view stays glued to its place. Drag a window edge: page and text view follow without freezing.
 7. Type Japanese in the text view. Turn on VoiceOver: are the menus read in order, and where does the text view come?
 8. Edit, German: all menus change language. Cmd+C and Cmd+V in the Name field still work.
+9. **Pictures in.** Drag a picture from a page in Safari, in Chrome and in Firefox, and a photo from Photos, onto "Drop files here". The first line names format and
+   size. Which programs work, and which format do they give? A program that only promises a file is refused on purpose (AppKit would write it somewhere first); I expect
+   that of Photos and cannot tell from here. The Swift app takes a photo from Photos, so note its answer beside this one.
+10. **Import.** Vault, Import from iPhone: does macOS fill the item? With no responder that takes pictures (the shell session's `windows iphone` probe has one) it may stay
+   empty or grey here; say which.
+11. **Picture out.** Drag "Or a picture" to the desktop: one file `Probe picture.png`, 70,000 bytes, that opens as a 64 by 64 pattern, and nothing else beside it; then into a
+   mail, and into a page that takes a dropped picture. Vault, Search memory: at once after the drop on the desktop, and more than a minute after the others, it should say 0.
 
 ## 6. Checked on Linux, and what is not
 
 - The whole `pkg/ui` suite: 1,983 passed and 1 failed, against 1,967 and the same 1 on the commit before. That one needs clang 19 (`#embed`); the machine has 18.
 - 16 new tests pass; 18 of 18 deliberately broken copies are caught (`mac/ui-probes/system/broken.py`).
 - `mac/ui-probes/system/check-stub.sh <checkout>` is the type-check against the hand-written declarations in `stub-sdk/`.
-- **Known gaps:** no pop-up menu, menus or drops on Linux and Windows. Promised files (dragged from Mail or Photos) are not accepted as drops. A click straight into a
+- **Known gaps:** no pop-up menu, menus or drops on Linux and Windows. Promised files (dragged from Mail, probably Photos) are not accepted as drops. A click straight into a
   native view gives it the keyboard; Blood now hears of it (`NativeFocus`). VoiceOver reads a native view after the page Blood draws (topic a11y).
 - **Secrets:** a link or path waits in memory that is overwritten when Blood takes it. AppKit's own `NSURL` and `NSString` copies, and the `str` the app gets, are not.
   A dragged-out file is plain text where the user drops it.
+- **Pictures:** Blood holds one copy, in memory, overwritten when it is read, dragged out, refused or forgotten, or when its window closes; there is no temporary file. The Linux
+  test searches the whole process for a marked picture after each of these. A picture dragged out leaves the drag pasteboard once a folder has written it, otherwise after a
+  minute. Not covered: AppKit's and the pasteboard server's copies, and what the other program keeps.

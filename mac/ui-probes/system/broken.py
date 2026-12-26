@@ -5,6 +5,7 @@ import subprocess, sys, pathlib
 root = pathlib.Path(sys.argv[1]); only = sys.argv[2:] 
 U, A = "pkg/ui/system_tests.blood", "pkg/ui/app/system_tests.blood"
 H = "pkg/ui/system_host_tests.blood"
+R = "pkg/ui/secret_residue_tests.blood" # searches the memory of the process
 # Not here: dropping input_owner_live in start_files_leave. Nothing changes for the app, since a view
 # that is gone cannot answer; the check only saves a draw.
 CASES = [ # name, file, old, new, tests that must fail
@@ -24,14 +25,29 @@ CASES = [ # name, file, old, new, tests that must fail
  ("carry: giving up is not told", "pkg/ui/app/system.blood", "            r.system.next_ev = .Some((r.live[wi].seq, carry_event(ui.engine.DROP_LEAVE, 0i32, 0i32, r.last_now_ns)))\n", "", [A]),
  ("carry: item leaves as a file", "pkg/ui/step.blood", "if w.eph.files_left_item { .ItemLeave }", "if false { .ItemLeave }", [U]),
  ("native view: Blood's caret stays", "pkg/ui/app/system.blood", "                r.live[i].session.scene.eph.caret = .None\n", "", [A]),
- ("native view: the slot's own control loses focus", "pkg/ui/app/system.blood", "if focused && r.system.focus != .Some((host, slot)) {", "if focused {", [A]),
+ ("native view: the slot's own control loses focus", "pkg/ui/app/system.blood", "let stands = r.system.focus == .Some((host, slot)) && ", "let stands = false && ", [A]),
+ ("native view: a secret field keeps the keyboard's secure state", "pkg/ui/app/system.blood", " && r.live[i].sh.core.ime_cursor.active == 0u32\n", "\n", [A]),
  ("quit without a window ignored", "pkg/ui/app/system.blood", ".Quit => { let _ = handle_quit_request(mut r, .App) }", ".Quit => ()", [A]),
  ("C: any text as a frame name", "pkg/ui/ui_system.h", "            if (!ok) return false;\n", "            (void)ok;\n", [H]),
  ("C: UTF-8 not checked", "pkg/ui/ui_system.h", "if (!sys_utf8_ok(out.ptr, len)) { r->bad = true; return (UiSysStr){ 0 }; }", "", [H]),
- ("C: a path accepted as a file name", "pkg/ui/ui_system.h", "if (memchr(name.ptr, '/', name.len) ||", "if (", [H]),
+ ("C: a path accepted as a file name", "pkg/ui/ui_system.h", "!memchr(name.ptr, '/', name.len) &&", "", [H]),
  ("C: a window reads another's drop", "pkg/ui/ui_system.h", "(at->host != host || at->token != key >> 32)", "(at->token != key >> 32)", [H]),
  ("C: queue without a limit", "pkg/ui/ui_system.h", "g_sys_events.count < UI_SYS_MAX_QUEUED;", "true;", [H]),
- ("C: nothing wiped", "pkg/ui/ui_system.h", "while (len-- > 0u) *p++ = 0u;", "(void)len; (void)p;", [H]),
+ ("C: nothing wiped", "pkg/ui/ui_system.h", "    memset(ptr, 0, len);\n", "    (void)len;\n", [H, R]),
+ ("pictures: the reader's copy not wiped", "pkg/ui/system.blood", "        std.mem.volatile_zero(mut room)\n", "", [R]),
+ ("pictures: the host's copy kept after reading", "pkg/ui/ui_system.h", "        memcpy(out, rec->data, (size_t)size);\n", "        memcpy(out, rec->data, (size_t)size);\n        (void)ui_system_put_picture(0u, rec->data, size);\n", [R]),
+ ("pictures: kept when nothing drags them", "pkg/ui/ui_system.h", "if (token != 0u) ui_system_forget_pictures(0u, token);", "(void)token;", [A, R]),
+ ("pictures: kept when no view took them", "pkg/ui/app/system.blood", "{ p.forget() }\n    r.live", "{ let _ = p }\n    r.live", [A]),
+ ("pictures: kept after the app ends", "pkg/ui/app/system.blood", "    ui.forget_pictures()\n", "", [A]),
+ ("pictures: kept after their window closed", "pkg/ui/ui_system.h", "    ui_system_forget_pictures(host, 0u);\n    sys_lock();", "    sys_lock();", [H]),
+ ("pictures: forgetting one forgets all", "pkg/ui/system.blood", "ui.engine.SYS_PICTURE_FORGET | (p.token.to_u64() << 32u64)", "ui.engine.SYS_PICTURE_FORGET", [U]),
+ ("pictures: offered as files", "pkg/ui/step.blood", "} else if picture {", "} else if false {", [U]),
+ ("pictures: a damaged list read in part", "pkg/ui/system.blood", "let .Some(p) = r.picture(data) else { return [] }", "let .Some(p) = r.picture(data) else { return out }", [U]),
+ ("pictures: the desktop not told of a second kind", "pkg/ui/app/system.blood", "if want != had {", "if (want != 0u8) != (had != 0u8) {", [A]),
+ ("pictures: dragged out under the file message", "pkg/ui/app/system.blood", "sh.system.drag_key = ui.engine.SYS_DRAG_PICTURE", "sh.system.drag_key = ui.engine.SYS_DRAG_FILE", [A]),
+ ("Mac: the view answers for imported pictures", "pkg/ui/mac/system_mac.inc", "@implementation UiMetalView (UiSystem)\n", "@implementation UiMetalView (UiSystem)\n- (id)validRequestorForSendType:(NSString *)s returnType:(NSString *)r { (void)s; (void)r; return self; }\n", [H]),
+ ("C: anything is a picture", "pkg/ui/ui_system.h", "    if (ui_system_picture_kind(data, len) == 0u) return 0u;\n", "", [H]),
+ ("C: pictures without a limit", "pkg/ui/ui_system.h", "while (g_sys_pictures.head && (", "while (false && g_sys_pictures.head && (", [H]),
  ("C: menus nested without end", "pkg/ui/ui_system.h", "&& ++depth > UI_SYS_MENU_DEPTH) return false;", "&& ++depth > 1000u) return false;", [H]),
 ]
 missed = 0

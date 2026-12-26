@@ -29,6 +29,10 @@ pub enum Msg {
     Chip { kind: ui.DragKind }
     ChipOver
     ChipPut { item: str }
+    PictureOver
+    Pictures { pictures: Vec<ui.Picture> }
+    PictureOut
+    Search
 }
 
 pub struct App {
@@ -43,6 +47,7 @@ pub struct App {
     drag: Option<u32> = .None
     drags: u32 = 0u32
     done: Option<(u32, str)> = .None
+    out: Option<ui.Picture> = .None
     name: ui.TextField = ui.TextField {}
     said: str = "Nothing yet"
     ticks: u64 = 0u64
@@ -60,6 +65,10 @@ pub extern service Probe {
     fn tick_ms() -> u64 = "probe_tick_ms"
     /// Memory of this process in KiB: the footprint on a Mac, the resident set on Linux.
     fn memory_kb() -> u64 = "probe_memory_kb"
+    /// Fills in a PNG with a hidden mark behind it and returns its length, also when `out` is too small.
+    fn picture(mut out: [u8]) -> u64 = "probe_picture"
+    /// Pieces of the mark in this process's writable memory; one copy of it is six.
+    fn search() -> u64 = "probe_search"
 }
 
 fn t(s: App, english: str, german: str) -> str { if s.german { german.clone() } else { english.clone() } }
@@ -85,13 +94,16 @@ fn main_window(s: App, mut sh: ui.app.Shell<Win, Msg>) {
     sh.window_with(.Main, "System probe", ui.app.WindowSpec { theme: s.look.theme(), motion: s.look.motion(), ..spec })
     sh.on_close(.MainClosed)
     sh.accept_files()
+    sh.accept_pictures()
     if s.chip { sh.carry("chip") }
     if s.menu is .Some((row, x, y)) {
         sh.popup_menu(x, y, .MenuClosed)
         sh.item(t(s, "Copy login ${row}", "Login ${row} kopieren"), .Copy { row })
         sh.item_with(t(s, "Not now", "Jetzt nicht"), ui.MenuItem { enabled: false }, .Lock)
     }
-    if s.drag is .Some(id) { sh.drag_file(id, "probe note.txt", "public.plain-text") }
+    if s.drag is .Some(id) {
+        if s.out is .Some(p) { sh.drag_picture(id, "Probe picture", p) } else { sh.drag_file(id, "probe note.txt", "public.plain-text") }
+    }
 }
 
 fn menus(s: App, mut sh: ui.app.Shell<Win, Msg>) {
@@ -111,6 +123,8 @@ fn menus(s: App, mut sh: ui.app.Shell<Win, Msg>) {
     sh.end_menu()
     sh.submenu(t(s, "Vault", "Tresor"))
     sh.item_with(t(s, "Lock", "Sperren"), ui.MenuItem { key: "l", symbol: "lock" }, .Lock)
+    sh.role(.ImportFromDevice, t(s, "Import from iPhone", "Vom iPhone importieren"))
+    sh.item(t(s, "Search memory", "Speicher durchsuchen"), .Search)
     sh.end_menu()
     sh.submenu(t(s, "Window", "Fenster"))
     sh.role(.Minimize, t(s, "Minimize", "Minimieren"))
@@ -147,6 +161,8 @@ fn draw(w: Win, s: App, mut v: ui.View<Msg>) {
             match e.kind {
                 .FilesOver => .Send(.Over)
                 .FilesLeave => .Send(.Away)
+                .PicturesOver => .Send(.PictureOver)
+                .PicturesDropped { pictures } => .Send(.Pictures { pictures: pictures.clone() })
                 .FilesDropped { paths } => .Send(.Dropped { paths: paths.clone() })
                 .ItemOver { .. } => .Send(.ChipOver)
                 .ItemDropped { item } => .Send(.ChipPut { item: item.clone() })
@@ -157,6 +173,8 @@ fn draw(w: Win, s: App, mut v: ui.View<Msg>) {
         v.row("grips", ui.Box { w: .Fill, h: .Fixed(40.0), gap: 8.0 }) { mut v =>
             v.col("grip", ui.Box { style: grip, w: .Fill, h: .Fill }) { mut v => v.text("t", "Drag a file out of here", words) }
             v.on_drag { ev => if ev.kind is .Start { .Some(Msg.DragOut) } else { .None } }
+            v.col("picture", ui.Box { style: grip, w: .Fill, h: .Fill }) { mut v => v.text("t", "Or a picture", words) }
+            v.on_drag { ev => if ev.kind is .Start { .Some(Msg.PictureOut) } else { .None } }
             v.col("chip", ui.Box { style: grip, w: .Fixed(100.0), h: .Fill }) { mut v => v.text("t", "Or this up", words) }
             v.on_drag { ev => if ev.kind is .Move { .None } else { .Some(Msg.Chip { kind: ev.kind }) } }
         }
@@ -176,7 +194,7 @@ fn draw(w: Win, s: App, mut v: ui.View<Msg>) {
     }
 }
 
-fn on_event(mut s: App, ev: ui.SystemEvent) needs { Probe } {
+fn on_event(mut s: App, ev: ui.SystemEvent) needs { Probe, ui.WindowHost } {
     match ev {
         .Appearance { look } => {
             s.look = look
@@ -187,11 +205,11 @@ fn on_event(mut s: App, ev: ui.SystemEvent) needs { Probe } {
         .FileWanted { token, path, .. } => { s.done = .Some((token, path.clone())); note("wanted") }
         .NativeFocus { slot, focused } => note("native ${slot} ${focused}")
         .Reopen { visible } => { note("reopen visible=${visible}"); s.main = true }
-        .DragEnded { taken, .. } => { s.drag = .None; note("drag ended taken=${taken}") }
+        .DragEnded { taken, .. } => { s.drag = .None; s.out = .None; note("drag ended taken=${taken}") }
     }
 }
 
-fn update(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) needs { Probe } {
+fn update(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) needs { Probe, ui.WindowHost } {
     match move msg {
         .Lock => { s.said = "Lock"; note("lock") }
         .German => { s.german = !s.german; note("german ${s.german}") }
@@ -204,6 +222,10 @@ fn update(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) needs { Probe } {
         .Away => { s.over = false; note("away") }
         .Dropped { paths } => { s.over = false; s.said = "${paths.len()} dropped"; note("dropped ${paths.len()} ${paths[0u64]}") }
         .DragOut => { s.drags += 1u32; s.drag = .Some(s.drags); note("drag out") }
+        .PictureOver => { if !s.over { note("picture over") }; s.over = true }
+        .Pictures { pictures } => { s.over = false; for p in pictures { read(mut s, p) } }
+        .PictureOut => { note("picture out"); offer(mut s) }
+        .Search => { s.said = "${Probe.search()} pieces of the mark in memory"; note(s.said) }
         .Name { change } => { let _ = s.name.apply_change(change); note("name ${s.name.value.len()}") }
         .Tick => { s.ticks += 1u64; s.every = Probe.tick_ms() }
         .Quit => { note("quit"); c.quit() }
@@ -227,6 +249,23 @@ fn write_wanted(mut s: App) needs { ui.WindowHost, std.sys.Fs } {
         let ok = try { std.sys.write_text(path, "written by the probe\n")?; true } catch { _ => false }
         let _ = ui.finish_file(token, ok)
     }
+}
+
+/// Reads a picture that came in, once.
+fn read(mut s: App, p: ui.Picture) needs { ui.WindowHost, Probe } {
+    let sum = p.with_bytes(|b| { let n = 0u64; for i in 0u64..b.len { n += b[i].to_u64() }; n }) ?? 0u64
+    s.said = "a ${p.kind.extension()} of ${p.len} bytes"
+    note("picture ${p.kind.extension()} ${p.len} ${sum}")
+}
+
+/// Makes the picture that goes out and starts its drag.
+fn offer(mut s: App) needs { ui.WindowHost, Probe } {
+    let none: [u8; 0] = []
+    let bytes: Vec<u8> = Vec.filled(Probe.picture(mut none), 0u8)
+    let _ = Probe.picture(mut bytes)
+    s.out = ui.Picture.from_bytes(bytes)
+    std.mem.volatile_zero(mut bytes)
+    if s.out is .Some(_) { s.drags += 1u32; s.drag = .Some(s.drags) }
 }
 
 /// Layout, paint and encoding of the page for `n` ticks, with no window and no GPU.

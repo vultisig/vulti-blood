@@ -5,6 +5,7 @@
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
 #include <mach/mach.h>
+#include <mach/mach_vm.h>
 #include <stdint.h>
 
 uint64_t blood_mac_surface_attach(uint64_t host, uint32_t slot, void *view);
@@ -20,8 +21,79 @@ static NSTextView *g_native;
 static bool g_last_step;
 static void finish(bool quit);
 
+// ---- pictures: a PNG with 48 marked bytes behind its end, which are nowhere in the clear ----
+
+static const uint8_t HIDDEN[48] = {
+    0, 43, 109, 123, 45, 22, 110, 121, 42, 2, 99, 124, 44, 14, 104, 63, 8, 98, 26, 49, 23, 111, 127, 52,
+    24, 105, 4, 50, 16, 108, 112, 57, 28, 107, 114, 61, 30, 106, 115, 41, 27, 5, 35, 13, 113, 47, 11, 103 };
+#define HIDE 0x5Au
+#define PICTURE_BYTES 70000u
+
+uint64_t probe_picture(uint8_t *out, uint64_t cap) {
+    if (!out || cap < PICTURE_BYTES) return PICTURE_BYTES;
+    @autoreleasepool {
+        NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:64 pixelsHigh:64 bitsPerSample:8 samplesPerPixel:4
+            hasAlpha:YES isPlanar:NO colorSpaceName:NSCalibratedRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+        for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) [rep setColor:((x ^ y) & 8 ? NSColor.systemTealColor : NSColor.whiteColor) atX:x y:y];
+        NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+        memset(out, 0, PICTURE_BYTES);
+        if (png.length > 60000u) return 0;
+        memcpy(out, png.bytes, png.length);
+    }
+    for (int i = 0; i < 48; i++) out[60000 + i] = (uint8_t)(HIDDEN[i] ^ HIDE);
+    return PICTURE_BYTES;
+}
+static NSData *marked(void) {
+    NSMutableData *d = [NSMutableData dataWithLength:PICTURE_BYTES];
+    (void)probe_picture(d.mutableBytes, d.length);
+    return d;
+}
+// How often one of the mark's six pieces of 8 bytes is in writable memory of this process.
+uint64_t probe_search(void) {
+    enum { STEP = 1 << 20 };
+    static uint8_t buf[STEP + 7];
+    const uint64_t mine = (uint64_t)buf, hide = 0x0101010101010101ull * HIDE;
+    uint64_t want[6], found = 0, seen = 0;
+    memcpy(want, HIDDEN, 48);
+    mach_vm_address_t at = 0;
+    for (;;) {
+        mach_vm_size_t size = 0;
+        natural_t depth = 64;
+        vm_region_submap_info_data_64_t info;
+        mach_msg_type_number_t n = VM_REGION_SUBMAP_INFO_COUNT_64;
+        if (mach_vm_region_recurse(mach_task_self(), &at, &size, &depth, (vm_region_recurse_info_t)&info, &n) != KERN_SUCCESS) break;
+        bool look = (info.protection & (VM_PROT_READ | VM_PROT_WRITE)) == (VM_PROT_READ | VM_PROT_WRITE) && info.pages_resident > 0;
+        for (uint64_t p = at; look && p < at + size; p += STEP) {
+            uint64_t len = MIN((uint64_t)STEP + 7, at + size - p);
+            mach_vm_size_t got = 0;
+            if (mach_vm_read_overwrite(mach_task_self(), p, len, mine, &got) != KERN_SUCCESS || got < 8) continue;
+            seen += got;
+            for (uint64_t i = 0; i + 8 <= got; i++) {
+                if (p + i >= mine && p + i < mine + sizeof(buf)) continue;
+                uint64_t v;
+                memcpy(&v, buf + i, 8);
+                v ^= hide;
+                for (int k = 0; k < 6; k++) found += v == want[k];
+            }
+        }
+        at += size;
+    }
+    memset_s(buf, sizeof(buf), 0, sizeof(buf));
+    printf("    searched %.0f MB\n", seen / 1048576.0);
+    return found;
+}
+
+static NSString *option(NSString *name, NSString *otherwise);
+
 uint64_t probe_mode(void) {
     NSArray<NSString *> *args = NSProcessInfo.processInfo.arguments;
+    // Another program's part: puts the picture on a pasteboard of its own and goes.
+    NSString *board = option(@"put", @"");
+    if (board.length > 0) {
+        NSPasteboard *b = [NSPasteboard pasteboardWithName:board];
+        [b clearContents];
+        exit([b setData:marked() forType:NSPasteboardTypePNG] ? 0 : 1);
+    }
     if ([args containsObject:@"check"]) return 1;
     if ([args containsObject:@"frames"]) return 3;
     return [args containsObject:@"window"] ? 2 : 0;
@@ -128,6 +200,59 @@ static FakeDrag *fake(double x, double y) {
     return d;
 }
 
+// A pasteboard another process filled, so that what stays in memory here is from reading alone.
+static NSPasteboard *picture_board(void) {
+    NSString *name = [NSString stringWithFormat:@"sysprobe-%d", getpid()];
+    NSTask *t = [[NSTask alloc] init];
+    t.executableURL = NSBundle.mainBundle.executableURL;
+    t.arguments = @[ [@"put=" stringByAppendingString:name] ];
+    if (![t launchAndReturnError:nil]) return nil;
+    [t waitUntilExit];
+    return t.terminationStatus == 0 ? [NSPasteboard pasteboardWithName:name] : nil;
+}
+static NSString *picture_note(void) {
+    NSData *d = marked();
+    uint64_t sum = 0;
+    for (NSUInteger i = 0; i < d.length; i++) sum += ((const uint8_t *)d.bytes)[i];
+    return [NSString stringWithFormat:@"picture png %u %llu", PICTURE_BYTES, sum];
+}
+static NSUInteger count_notes(NSString *s) {
+    NSUInteger n = 0;
+    for (NSString *x in g_notes) n += [x isEqual:s];
+    return n;
+}
+static NSMenuItem *import_item(NSMenu *m) {
+    for (NSMenuItem *i in m.itemArray) {
+        if ([i.identifier isEqual:NSMenuItemImportFromDeviceIdentifier]) return i;
+        NSMenuItem *in_sub = i.submenu ? import_item(i.submenu) : nil;
+        if (in_sub) return in_sub;
+    }
+    return nil;
+}
+// The toolkit's own provider, as a picture drag puts it on the drag pasteboard.
+static NSFilePromiseProvider *picture_provider(NSData *bytes) {
+    NSObject *promise = [[NSClassFromString(@"UiSysPromise") alloc] init];
+    [promise setValue:@"Probe picture.png" forKey:@"name"];
+    [promise setValue:@YES forKey:@"isPicture"];
+    [promise setValue:bytes forKey:@"picture"];
+    NSFilePromiseProvider *p = [[NSClassFromString(@"UiSysPictureProvider") alloc] initWithFileType:@"public.png" delegate:(id)promise];
+    p.userInfo = promise;
+    return p;
+}
+static bool written_alone(NSData *bytes) {
+    NSURL *dir = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString] isDirectory:YES];
+    NSFileManager *fm = NSFileManager.defaultManager;
+    [fm createDirectoryAtURL:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    NSFilePromiseProvider *p = picture_provider(bytes);
+    NSString *name = [p.delegate filePromiseProvider:p fileNameForType:@"public.png"];
+    NSURL *to = [dir URLByAppendingPathComponent:name];
+    __block bool ok = false;
+    [p.delegate filePromiseProvider:p writePromiseToURL:to completionHandler:^(NSError *e) { ok = e == nil; }];
+    ok = ok && [[NSData dataWithContentsOfURL:to] isEqual:bytes] && [fm contentsOfDirectoryAtPath:dir.path error:nil].count == 1;
+    [fm removeItemAtURL:dir error:nil];
+    return ok;
+}
+
 static NSMutableArray<void (^)(void)> *g_steps;
 static void later(double s, void (^b)(void)) {
     // Common modes: a menu's own loop runs these too.
@@ -192,7 +317,35 @@ static void plan_check(void) {
         }
         choose(item(m, @"From the status item"));
     });
-    step(^{ verdict(@"status item: there, and an item of it reaches the app", noted(@"status")); });
+    static FakeDrag *picture;
+    step(^{
+        verdict(@"status item: there, and an item of it reaches the app", noted(@"status"));
+        picture = fake(100, 150);
+        picture.draggingPasteboard = picture_board();
+        (void)[(id)canvas() draggingEntered:picture];
+    });
+    step(^{
+        verdict(@"a picture that is no file, over a view that takes it: the pointer may say so",
+                [(id)canvas() draggingUpdated:picture] == NSDragOperationCopy && noted(@"picture over") && !noted(@"over"));
+        verdict(@"dropped picture: taken", [(id)canvas() performDragOperation:picture]);
+    });
+    step(^{
+        verdict(@"dropped picture: the app reads every byte", count_notes(picture_note()) == 1);
+        verdict(@"import menu: the system's item is there", import_item(NSApp.mainMenu) != nil);
+        [picture.draggingPasteboard releaseGlobally];
+        picture = nil;
+    });
+    step(^{
+        // Not judged: AppKit's own copies are not Blood's to wipe. 6 is one whole copy.
+        @autoreleasepool { printf("    pieces of the pictures' mark left in memory: %llu\n", probe_search()); }
+        NSData *bytes = marked();
+        verdict(@"picture dragged to a folder: one file, named, every byte, nothing beside it", written_alone(bytes));
+        NSPasteboard *b = [NSPasteboard pasteboardWithUniqueName];
+        [b clearContents];
+        verdict(@"picture dragged to a program: it can take the bytes", [b writeObjects:@[ picture_provider(bytes) ]]
+            && [[b dataForType:NSPasteboardTypePNG] isEqual:bytes]);
+        [b releaseGlobally];
+    });
     step(^{
         // Login 2: the list starts at 44 + three lines + 60 + 40 + 28 and their gaps; ask Blood for the row it hit.
         double y = native_frame().origin.y - 18.0;

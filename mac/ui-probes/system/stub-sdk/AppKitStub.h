@@ -24,6 +24,7 @@ static const NSPoint NSZeroPoint = { 0, 0 };
 static const NSRect NSZeroRect = { { 0, 0 }, { 0, 0 } };
 static inline NSPoint NSMakePoint(CGFloat x, CGFloat y) { return (NSPoint){ x, y }; }
 static inline NSRect NSMakeRect(CGFloat x, CGFloat y, CGFloat w, CGFloat h) { return (NSRect){ { x, y }, { w, h } }; }
+static inline NSSize NSMakeSize(CGFloat w, CGFloat h) { return (NSSize){ w, h }; }
 static inline CGFloat NSMaxY(NSRect r) { return r.origin.y + r.size.height; }
 NSRect NSIntersectionRect(NSRect a, NSRect b);
 BOOL NSEqualRects(NSRect a, NSRect b);
@@ -68,6 +69,12 @@ typedef struct { unsigned long state; id __unsafe_unretained _Nullable *_Nullabl
 @property(readonly) NSUInteger count;
 + (instancetype)arrayWithObjects:(const T _Nonnull [_Nullable])o count:(NSUInteger)n;
 - (BOOL)containsObject:(T)o;
+- (NSArray<T> *)arrayByAddingObject:(T)o;
+- (NSArray<T> *)arrayByAddingObjectsFromArray:(NSArray<T> *)a;
+@end
+@interface NSMutableArray<T> : NSArray<T>
++ (instancetype)array;
+- (void)addObject:(T)o;
 @end
 @interface NSDictionary<__covariant K, __covariant V> : NSObject <NSFastEnumeration>
 @property(readonly, copy) NSArray<K> *allKeys;
@@ -98,6 +105,9 @@ typedef struct { unsigned long state; id __unsafe_unretained _Nullable *_Nullabl
 @property(readonly) NSUInteger length;
 + (instancetype)dataWithBytes:(nullable const void *)b length:(NSUInteger)n;
 - (void)getBytes:(void *)b length:(NSUInteger)n;
+@property(readonly) const void *bytes;
+- (instancetype)initWithBytesNoCopy:(void *)b length:(NSUInteger)n deallocator:(nullable void (^)(void *, NSUInteger))d;
+- (BOOL)writeToURL:(NSURL *)u options:(NSUInteger)o error:(NSError *_Nullable *_Nullable)e;
 @end
 @interface NSURL : NSObject <NSCopying>
 @property(readonly, getter=isFileURL) BOOL fileURL;
@@ -135,6 +145,11 @@ typedef struct dispatch_queue_s *dispatch_queue_t;
 typedef long dispatch_once_t;
 dispatch_queue_t dispatch_get_main_queue(void);
 void dispatch_async(dispatch_queue_t q, dispatch_block_t b);
+typedef unsigned long long dispatch_time_t;
+#define DISPATCH_TIME_NOW 0ull
+#define NSEC_PER_SEC 1000000000ull
+dispatch_time_t dispatch_time(dispatch_time_t t, int64_t d);
+void dispatch_after(dispatch_time_t t, dispatch_queue_t q, dispatch_block_t b);
 void dispatch_once(dispatch_once_t *t, dispatch_block_t b);
 
 typedef enum : NSUInteger {
@@ -143,7 +158,9 @@ typedef enum : NSUInteger {
 } NSEventModifierFlags_;
 typedef NSUInteger NSEventModifierFlags;
 typedef enum : NSUInteger { NSEventTypeLeftMouseDown = 1, NSEventTypeRightMouseDown = 3, NSEventTypeMouseMoved = 5, NSEventTypeLeftMouseDragged = 6, NSEventTypeKeyDown = 10, NSEventTypeScrollWheel = 22, NSEventTypeOtherMouseDown = 25 } NSEventType;
+typedef NSString *NSPasteboardType;
 @interface NSResponder : NSObject
+- (nullable id)validRequestorForSendType:(nullable NSPasteboardType)s returnType:(nullable NSPasteboardType)r;
 @property(readonly) BOOL acceptsFirstResponder;
 @end
 @interface NSEvent : NSObject
@@ -157,12 +174,22 @@ typedef enum : NSUInteger { NSEventTypeLeftMouseDown = 1, NSEventTypeRightMouseD
 @interface NSImage : NSObject
 + (nullable instancetype)imageWithSystemSymbolName:(NSString *)n accessibilityDescription:(nullable NSString *)d;
 @property(getter=isTemplate) BOOL template;
+@property NSSize size;
+- (nullable instancetype)initWithData:(NSData *)d;
++ (NSImage *)imageWithSize:(NSSize)s flipped:(BOOL)f drawingHandler:(BOOL (^)(NSRect))h;
+- (void)drawInRect:(NSRect)r;
 @end
+@interface NSBezierPath : NSObject
++ (NSBezierPath *)bezierPathWithRoundedRect:(NSRect)r xRadius:(CGFloat)x yRadius:(CGFloat)y;
+- (void)addClip;
+@end
+extern NSString *const NSMenuItemImportFromDeviceIdentifier;
 typedef enum : NSInteger { NSControlStateValueOff = 0, NSControlStateValueOn = 1 } NSControlStateValue;
 @interface NSMenuItem : NSObject
 + (NSMenuItem *)separatorItem;
 - (instancetype)initWithTitle:(NSString *)t action:(nullable SEL)a keyEquivalent:(NSString *)k;
 @property(copy) NSString *title, *keyEquivalent;
+@property(nullable, copy) NSString *identifier;
 @property NSEventModifierFlags keyEquivalentModifierMask;
 @property(nullable, weak) id target;
 @property(nullable, strong) id representedObject;
@@ -194,6 +221,7 @@ enum { NSAlignAllEdgesNearest = 0xF0000 };
 @end
 @protocol NSDraggingSource;
 @interface NSDraggingSession : NSObject
+@property(readonly) NSPasteboard *draggingPasteboard;
 @end
 @interface NSDraggingItem : NSObject
 - (instancetype)initWithPasteboardWriter:(id)w;
@@ -211,6 +239,7 @@ enum { NSAlignAllEdgesNearest = 0xF0000 };
 - (NSPoint)convertPoint:(NSPoint)p fromView:(nullable NSView *)v;
 - (NSRect)backingAlignedRect:(NSRect)r options:(unsigned long long)o;
 - (BOOL)isDescendantOf:(NSView *)v;
+- (void)setAccessibilityChildren:(nullable NSArray *)c;
 - (void)addSubview:(NSView *)v;
 - (void)addSubview:(NSView *)v positioned:(NSWindowOrderingMode)m relativeTo:(nullable NSView *)o;
 - (void)removeFromSuperview;
@@ -274,7 +303,18 @@ enum { NSVariableStatusItemLength = -1 };
 typedef enum : NSUInteger { NSDragOperationNone = 0, NSDragOperationCopy = 1 } NSDragOperation;
 typedef enum : NSInteger { NSDraggingContextOutsideApplication = 0 } NSDraggingContext;
 extern NSString *const NSPasteboardTypeFileURL, *const NSPasteboardURLReadingFileURLsOnlyKey;
+@interface NSPasteboardItem : NSObject
+- (nullable NSPasteboardType)availableTypeFromArray:(NSArray<NSPasteboardType> *)t;
+- (nullable NSData *)dataForType:(NSPasteboardType)t;
+@end
+typedef enum : NSUInteger { NSPasteboardWritingPromised = 1 << 9 } NSPasteboardWritingOptions;
+@protocol NSServicesMenuRequestor <NSObject>
+@end
 @interface NSPasteboard : NSObject
+@property(nullable, readonly, copy) NSArray<NSPasteboardItem *> *pasteboardItems;
+@property(readonly) NSInteger changeCount;
+- (NSInteger)clearContents;
+- (nullable NSPasteboardType)availableTypeFromArray:(NSArray<NSPasteboardType> *)t;
 - (nullable NSArray *)readObjectsForClasses:(NSArray<Class> *)c options:(nullable NSDictionary *)o;
 @end
 @protocol NSDraggingInfo <NSObject>
@@ -292,5 +332,9 @@ extern NSString *const NSPasteboardTypeFileURL, *const NSPasteboardURLReadingFil
 @interface NSFilePromiseProvider : NSObject
 - (instancetype)initWithFileType:(NSString *)t delegate:(id<NSFilePromiseProviderDelegate>)d;
 @property(nullable, strong) id userInfo;
+@property(copy) NSString *fileType;
+- (NSArray<NSPasteboardType> *)writableTypesForPasteboard:(NSPasteboard *)b;
+- (NSPasteboardWritingOptions)writingOptionsForType:(NSPasteboardType)t pasteboard:(NSPasteboard *)b;
+- (nullable id)pasteboardPropertyListForType:(NSPasteboardType)t;
 @end
 #pragma clang assume_nonnull end
