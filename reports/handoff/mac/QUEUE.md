@@ -226,6 +226,12 @@ anywhere.
     compiled by Apple's compiler: report each error with its mend. Compare
     first: the probe's own highest graphics figure should be near vmmap's
     311 MB; if not, say so.
+    With it (half a minute, main at `dbca8b7a` or later):
+    `mac/ui-probes/system/menuwords.sh /tmp/sysprobe-out`: a small SwiftUI
+    app named Vulti with the Swift app's commands, started once in each of
+    its 11 languages; it writes every menu title with action and key to
+    `menu-words.tsv`. Commit that file with your report. Its Swift has not
+    met a compiler: report each error with its mend.
 24. **Render again: are the three losses closed?** (decision 40). After
     the two system dialogs are gone (if they are not, run it anyway and
     say so). `reports/handoff/mac/ui/render.md`, section 5b, about 25
