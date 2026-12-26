@@ -7,7 +7,7 @@ use std::cell::{Cell, UnsafeCell};
 mod common;
 
 use vulti_core::cosign::{enroll_part, seal_part};
-use vulti_core::pairing::{Initiator, Offer, Purpose, Responder, SoftwareIdentity};
+use vulti_core::pairing::{Initiator, Offer, Pin, Purpose, Responder, SoftwareIdentity};
 use vulti_core::pq_share::{self, Poly};
 use vulti_core::quick::SoftwareDeviceKey;
 use vulti_core::rng::OsRng;
@@ -72,7 +72,9 @@ fn freed_with<T>(secret: &[u8], run: impl FnOnce() -> T) -> usize {
     SECRET.with(|s| unsafe { (&mut *s.get())[..secret.len()].copy_from_slice(secret) });
     FOUND.with(|f| f.set(0));
     LEN.with(|l| l.set(secret.len()));
-    drop(run());
+    // Opaque to the optimiser: it may drop writes to a block that is about to
+    // be freed, and then a secret in `run`'s result would never be there.
+    drop(std::hint::black_box(run()));
     LEN.with(|l| l.set(0));
     FOUND.with(|f| f.get())
 }
@@ -132,6 +134,34 @@ fn a_handshake_held_on_the_heap_is_wiped_when_dropped() {
     let offer = Box::new(Offer::from_qr(&qr_of(&me)).unwrap());
     let secret = offer.secret;
     assert_eq!(freed_with(&secret, || drop(offer)), 0, "offer");
+}
+
+#[test]
+fn a_handshake_held_on_the_heap_is_wiped_when_finished() {
+    let me = SoftwareIdentity::generate(&mut OsRng);
+    let phone = SoftwareIdentity::generate(&mut OsRng);
+    let init = Box::new(Initiator::new(Purpose::Pair, &me, &mut OsRng).unwrap());
+    let secret = init.offer().secret;
+    let (response, waiting) = Responder::respond(init.offer(), &phone, None, &mut OsRng).unwrap();
+    let waiting = Box::new(waiting);
+    let mut finish = Vec::new();
+    let n = freed_with(&secret, || {
+        finish = init
+            .finish_boxed(&me, &response, None, &mut OsRng)
+            .unwrap()
+            .0;
+    });
+    assert_eq!(n, 0, "initiator");
+    let n = freed_with(&secret, || waiting.complete_boxed(&finish).unwrap());
+    assert_eq!(n, 0, "responder");
+}
+
+#[test]
+fn a_waiting_responder_has_no_unwritten_room_for_a_pin() {
+    // The test above fails only where the stack held a secret just there,
+    // which differs by compiler and profile. This one fails in all of them.
+    use std::mem::size_of;
+    assert!(size_of::<Responder>() < size_of::<Pin>());
 }
 
 fn qr_of(me: &SoftwareIdentity) -> String {
