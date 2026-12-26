@@ -140,3 +140,24 @@ strength of this message.
     rules: the jmdns jar the desktop app's Gradle files pin; tailcat at the
     app's pinned commit with the Go modules its go.sum pins. Loopback only;
     no public relay, tailnet or third-party server.
+
+22. **Owner, 2026-12-26 ("I'll go with your recommendations for
+    everything"), the coordinator's open recommendations at that time:**
+    - Decision 19 stands (older ports reopened to match 3f6bfc16; arm64
+      only for the Mac experiment).
+    - Nonce stack patch: all three commits are kept in the patch for
+      review, the retirement one included though no test fails without it.
+    - Round 3's cure for C (the user's rename or move is stopped with a
+      message while an agent's password waits) is accepted.
+    - Commit trailers already made by sessions naming the model that did
+      the work are left as they are; no history is rewritten.
+    - Our Swift generator (vbgen) is kept until upstream's covers lists,
+      records, callbacks and wiping; upstream's handles (`std.hot`) and
+      packaging are adopted. The stateful Mac calls are built on handles;
+      the trap-strands-a-secret case goes to a cryptographer.
+    - iroh is the last networking step and may stay Rust longest; any
+      change of wire protocol remains the owner's decision.
+    - A session assesses, by reading, a Mac UI written in Blood
+      (`reports/mac/ui-assessment.md`).
+    - The step-4 merge is the cloud finish line for Vulti; round 3 and its
+      review run behind it; a new HIGH stops and goes to the owner.
