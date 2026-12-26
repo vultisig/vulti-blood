@@ -6,7 +6,7 @@ import os, pathlib, shutil, subprocess, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 TOP = HERE.parents[2]
-D, W = "blood/net/libtailcat/direct.blood", "checks/net/direct/way.blood"
+D, W = "blood/net/libtailcat/direct.blood", "blood/net/road/way.blood"
 COPIES = [
     (D, ".System => if std.os.target() is .Linux | .MacOs { 0 } else { 2 },", ".System => 2,", "the system's roots never used", "direct"),
     (D, ".Nobody => 2,", ".Nobody => 0,", "nobody taken for the system", "trust"),

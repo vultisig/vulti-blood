@@ -1,0 +1,11 @@
+/// EXPERIMENT (reports/net/road.md): the way to another device for the app's link: the local network and tailcat, raced as the Swift app
+/// does it. Not shipped.
+Package {
+    name: "road"
+    version: "0.1.0"
+    caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler]
+    deps: [
+        Dep { name: "nearby", source: .Path { path: "../nearby" }, caps: [.Net] }
+        Dep { name: "libtailcat", source: .Path { path: "../libtailcat" }, caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
+    ]
+}

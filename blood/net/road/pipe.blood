@@ -1,0 +1,181 @@
+// One connection that carries frames (docs/APP-PROTOCOL.md, "Frame"): over a TCP socket of the local network, or over tailcat. Nothing in
+// here waits: `step` does what can be done now.
+namespace road.pipe
+
+/// At most this much in one frame.
+pub const MAX_FRAME: u64 = 1 << 20
+
+struct Tcp {
+    /// One while the dial is under way.
+    dialing: Vec<std.sys.Poller>,
+    out: std.bytes.Bytes,
+    into: std.bytes.Bytes,
+    /// Nothing more is to be sent: 1 asked for, 2 told the other side.
+    ended: u8,
+}
+
+/// `fd` or `cat` has one, the other none.
+pub linear struct Pipe {
+    fd: Vec<std.os.Fd>,
+    t: Tcp,
+    cat: Vec<road.way.Way>,
+    pub open: bool,
+    /// Nothing comes any more.
+    pub over: bool,
+}
+
+pub fn Pipe.over_tailcat(move w: road.way.Way) -> Pipe {
+    let cat = Vec.new_linear<road.way.Way>()
+    cat.push_linear(move w)
+    Pipe { fd: Vec.new_linear<std.os.Fd>(), t: tcp([]), cat, open: false, over: false }
+}
+
+fn tcp(move dialing: Vec<std.sys.Poller>) -> Tcp { Tcp { dialing, out: std.bytes.Bytes.new(), into: std.bytes.Bytes.new(), ended: 0 } }
+
+fn over_tcp(move fd: std.os.Fd, move dialing: Vec<std.sys.Poller>) -> Pipe {
+    let own = Vec.new_linear<std.os.Fd>()
+    let open = dialing.len() == 0
+    own.push_linear(move fd)
+    Pipe { fd: own, t: tcp(move dialing), cat: Vec.new_linear<road.way.Way>(), open, over: false }
+}
+
+/// One that was accepted, already not blocking.
+pub fn Pipe.accepted(move fd: std.os.Fd) -> Pipe { over_tcp(move fd, []) }
+
+/// `None` when it fails at once.
+pub fn Pipe.dial(at: std.sys.SocketAddr) -> Option<Pipe> needs { std.sys.Net, std.sys.Poll } {
+    match move try std.sys.Net.connect_start(at) {
+        .Err(_) => .None,
+        .Ok(started) => match move started {
+            .Connected { fd } => .Some(over_tcp(move fd, [])),
+            .InProgress { fd } => {
+                let watch: Option<std.sys.Poller> = try {
+                    let p = std.sys.Poll.open()?
+                    std.sys.Poll.register_fd(mut p, fd.borrow(), std.sys.Token { raw: 1 }, std.sys.Interest.of(.Writable))?
+                    .Some(p)
+                } catch { std.sys.IoError { .. } => .None }
+                match watch {
+                    .Some(p) => .Some(over_tcp(move fd, [p])),
+                    .None => {
+                        std.sys.Net.close_quiet(move fd)
+                        .None
+                    },
+                }
+            },
+        },
+    }
+}
+
+pub fn Pipe.is_tailcat(p: Pipe) -> bool { p.cat.len() > 0 }
+
+/// False when it is over, was ended, or the frame is too long.
+pub fn Pipe.send(mut p: Pipe, frame: [u8]) -> bool needs { std.sys.Net } {
+    if p.over || frame.len() > MAX_FRAME { return false }
+    for w in p.cat { return w.send(frame.to_vec()) }
+    if p.t.ended != 0 { return false }
+    p.t.out.push_u32_be(frame.len().to_u32())
+    p.t.out.push_bytes(frame)
+    if p.t.dialing.len() == 0 { for fd in p.fd { if !push(fd, mut p.t) { p.over = true } } }
+    !p.over
+}
+
+/// Sends what the socket takes. False: the connection is broken.
+fn push(fd: std.os.Fd, mut t: Tcp) -> bool needs { std.sys.Net } {
+    while t.out.len() > 0 {
+        let n = try { std.sys.Net.send_from(fd, t.out, 0)? } catch { std.sys.IoError { kind, .. } => { return kind == .WouldBlock } }
+        if n == 0 { return true }
+        t.out.consume(n)
+    }
+    if t.ended == 1 {
+        t.ended = 2
+        let _ = try std.sys.Net.shutdown_write(fd)
+    }
+    true
+}
+
+/// What can be done now. Frames that came go to the end of `got`, `most` of them at most.
+pub fn Pipe.step(mut p: Pipe, mut got: std.VecDeque<Vec<u8>>, most: u64) needs { std.sys.Net, std.sys.Poll } {
+    let (open, over) = (p.open, p.over)
+    for w in p.cat {
+        while got.len() < most && move w.next() is .Some(e) {
+            match move e {
+                .Open => open = true,
+                .Frame { bytes } => got.push_back(move bytes),
+                .Over { .. } => over = true,
+            }
+        }
+    }
+    for fd in p.fd {
+        if over { break }
+        if p.t.dialing.len() > 0 {
+            match arrived(fd, mut p.t) { 0 => break, 1 => open = true, _ => { over = true; break } }
+        }
+        if !push(fd, mut p.t) { over = true }
+        while !over {
+            if !frames(mut p.t, mut got, most) { over = true; break }
+            if got.len() >= most { break }
+            let n = try { std.sys.Net.recv_upto(fd, mut p.t.into, 65536)? } catch { std.sys.IoError { kind, .. } => {
+                if kind != .WouldBlock { over = true }
+                break
+            } }
+            if n == 0 { over = true }
+        }
+    }
+    p.open = open
+    p.over = over
+}
+
+/// 0 not yet, 1 connected, 2 failed.
+fn arrived(fd: std.os.Fd, mut t: Tcp) -> u8 needs { std.sys.Net, std.sys.Poll } {
+    let ready = false
+    for w in mut t.dialing {
+        let events: Vec<std.sys.PollEvent> = []
+        ready = try { std.sys.Poll.wait(mut w, mut events, .Some(0))? > 0 } catch { std.sys.IoError { .. } => { return 2 } }
+    }
+    if !ready { return 0 }
+    unwatch(mut t)
+    try { std.sys.Net.connect_finish(fd)?; 1 } catch { std.sys.IoError { .. } => 2 }
+}
+
+fn unwatch(mut t: Tcp) needs { std.sys.Poll } {
+    for w in mut t.dialing { let _ = try std.sys.Poll.close(mut w) }
+    t.dialing = []
+}
+
+/// Takes whole frames out of what came. False: that is no frame.
+fn frames(mut t: Tcp, mut got: std.VecDeque<Vec<u8>>, most: u64) -> bool {
+    while got.len() < most && t.into.len() >= 4 {
+        let n = std.bytes.load_u32_be(t.into.view_of(), 0).to_u64()
+        // Longer than allowed, or a raw frame (0x01), which nobody was told that this side reads.
+        if n > MAX_FRAME { return false }
+        if t.into.len() < 4 + n { return true }
+        got.push_back(t.into.view_of()[4..4 + n].to_vec())
+        t.into.consume(4 + n)
+    }
+    true
+}
+
+/// Nothing more to send: what was sent goes out, then the other side is told. `now`: at once, whatever is left.
+pub fn Pipe.hang_up(mut p: Pipe, net: libtailcat.Net, now: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
+    for w in p.cat { w.hang_up(net, now) }
+    for fd in p.fd {
+        if p.t.ended == 0 { p.t.ended = 1 }
+        // Never dialled through: there is nobody to tell.
+        if now || p.t.dialing.len() > 0 || !push(fd, mut p.t) { p.over = true }
+    }
+    if now { p.over = true }
+}
+
+/// After `hang_up`: whether `close` would neither wait nor cut anything off.
+pub fn Pipe.done(p: Pipe) -> bool {
+    for w in p.cat { return w.done() }
+    p.over
+}
+
+pub fn Pipe.close(move p: Pipe) needs { std.sys.Net, std.sys.Poll } {
+    let q = move p
+    unwatch(mut q.t)
+    let Pipe { fd, cat, .. } = move q
+    Vec.drain_with(move cat) { move w => w.close() }
+    Vec.drain_with(move fd) { move f => std.sys.Net.close_quiet(move f) }
+}

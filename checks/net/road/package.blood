@@ -1,0 +1,14 @@
+/// blood/net/road by hand: its calls as lines of input (road.py). Not shipped.
+Package {
+    name: "road_check"
+    version: "0.1.0"
+    entry: "road_check.main"
+    caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler]
+    ffi: Ffi { symbols: ["road_check_*"] }
+    deps: [
+        Dep { name: "road", source: .Path { path: "../../../blood/net/road" }, caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
+        Dep { name: "nearby", source: .Path { path: "../../../blood/net/nearby" }, caps: [.Net] }
+        Dep { name: "here", source: .Path { path: "../../../blood/net/here" }, caps: [.Net, .Clock, .Random, .Env, .Stdio], allow_ffi: true }
+        Dep { name: "libtailcat", source: .Path { path: "../../../blood/net/libtailcat" }, caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
+    ]
+}

@@ -1,6 +1,6 @@
 // Frames to and from another device over tailcat, for a program whose main thread must never wait: the pattern that
 // reports/net/for-the-app.md describes. The program has two queues for each connection; two threads do the waiting.
-namespace way
+namespace road.way
 
 /// docs/APP-PROTOCOL.md: four bytes of length, big-endian, and at most this.
 pub const MAX_FRAME: u64 = 1 << 20

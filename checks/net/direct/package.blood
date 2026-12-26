@@ -4,5 +4,8 @@ Package {
     version: "0.1.0"
     entry: "way.main"
     caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler]
-    deps: [Dep { name: "libtailcat", source: .Path { path: "../../../blood/net/libtailcat" }, caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }]
+    deps: [
+        Dep { name: "road", source: .Path { path: "../../../blood/net/road" }, caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
+        Dep { name: "libtailcat", source: .Path { path: "../../../blood/net/libtailcat" }, caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
+    ]
 }

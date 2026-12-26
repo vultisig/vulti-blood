@@ -1,0 +1,325 @@
+"""blood/net/road between itself, Tailscale's own library and plain sockets: road.py GO.so ROAD RELAY_JSON (../libtailcat/live.sh ... road ROAD).
+A session is played, not sealed: `hello` and `finish` have nothing of the core in them."""
+import pathlib
+import signal
+import socket
+import subprocess
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "../libtailcat"))
+import live
+from live import *
+
+go, road, relay = Lib(sys.argv[1]), sys.argv[2], json.load(open(sys.argv[3]))
+only = os.environ.get("ROAD_ONLY", "")
+roots = os.environ["SSL_CERT_FILE"]
+open("area.json", "w").write(json.dumps(region(relay["derp_tls_port"])))
+KIND = "_vbroad._tcp"
+FINISH = '{"t":"finish","finish":"x"}'
+
+
+class Road:
+    n = 0
+
+    def __init__(self, ways, name="Mac", port=47823, identity="none", area="area.json"):
+        Road.n += 1
+        self.p = subprocess.Popen([road, name, KIND, str(port), identity, area, roots, ways], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(f"err{Road.n}", "wb"), text=True)
+        self.address_file = f"address{Road.n}"
+        assert self.p.stdout.readline() == "open\n"
+
+    def __call__(self, line):
+        self.p.stdin.write(line + "\n")
+        self.p.stdin.flush()
+        return self.p.stdout.readline().strip()
+
+    def address(self, ms=8000):
+        a = self(f"address {ms} {self.address_file}")
+        return a
+
+    def end(self):
+        try:
+            self.p.stdin.write("end\n")
+            self.p.stdin.flush()
+        except BrokenPipeError:
+            pass
+        last = self.p.stdout.read().strip()
+        try:
+            return self.p.wait(15), last
+        except subprocess.TimeoutExpired:
+            self.p.kill()
+            return "hangs", last
+
+
+def hello(sid):
+    return f'{{"t":"hello","sid":"{sid}","response":"x"}}'
+
+
+def met(h, g, sid, address="", ms=30000):
+    """The guest dials, both come together: how long it took, or why not."""
+    began = time.monotonic()
+    g(f"dial {sid} {address}")
+    if g(f"send {sid} g 0 ={hello(sid)}") != "sent":
+        return None, "hello not taken"
+    a = h(f"next {sid} h 0 {ms}")
+    if not a.endswith(hello(sid)):
+        return None, "host: " + a
+    if h(f"send {sid} h 0 ={FINISH}") != "sent":
+        return None, "finish not taken"
+    b = g(f"next {sid} g 0 {ms}")
+    if not b.endswith(FINISH):
+        return None, "guest: " + b
+    return time.monotonic() - began, "together"
+
+
+def talk(h, g, sid, sizes=(100, 70_000, 1 << 20, 301)):
+    """Frames both ways, by both at once."""
+    for i, n in enumerate(sizes, 1):
+        if h(f"send {sid} h {i} {n}") != "sent" or g(f"send {sid} g {i} {n}") != "sent":
+            return False
+    def came(x, w, i, n):
+        r = x(f"next {sid} {w} {i} 20000")
+        return r.startswith(f"frame {n}") and "WRONG" not in r
+
+    return all(came(x, w, i, n) for i, n in enumerate(sizes, 1) for x, w in ((h, "h"), (g, "g")))
+
+
+def part(what, f):
+    if only and what not in only.split(","):
+        return
+    try:
+        f()
+    except Exception as e:
+        ok(f"{what}: came to its end", False, repr(e)[:200])
+
+
+def ways():
+    for name, hw, gw, with_address, low, high in (("the local network alone", "l", "l", False, 0, 4), ("tailcat by the relay", "tr", "tr", True, 0, 3),
+                                                  ("tailcat by any path", "t", "t", True, 0, 3), ("both: the local network first", "lt", "lt", True, 0, 1.5),
+                                                  ("both, the host not on this network", "t", "lt", True, 0.9, 3)):
+        h, g = Road(hw), Road(gw, "Phone")
+        a = h.address()
+        h("keep aa01:1")
+        if name.startswith("both: "):
+            time.sleep(2.5)  # its name is up: as with a code that is on screen for a moment
+        took, why = met(h, g, "aa01", h.address_file if with_address else "")
+        ok(f"{name}: together", took is not None and low <= took < high and a.startswith("address") and (a != "address 0") == ("t" in hw), f"{why} after {took and round(took, 2)} s, {a}")
+        ok("  frames both ways, up to 1 MiB", took is not None and talk(h, g, "aa01"))
+        ok("  one byte more than 1 MiB is not taken", h(f"send aa01 h 9 {(1 << 20) + 1}") == "refused")
+        ok("  neither is over", h("over aa01 0") == "not over" and g("over aa01 0") == "not over")
+        # What was sent still goes when the session is dropped right after.
+        for i in range(5, 9):
+            h(f"send aa01 h {i} 900000")
+        h("keep")
+        got = [g(f"next aa01 g {i} 15000") for i in range(5, 9)]
+        ok("  the last frames arrive though the host has dropped it", all(x.startswith("frame 900000") for x in got) and g("over aa01 5000") == "over", str([x[:12] for x in got]))
+        ok("  both close", h.end()[0] == 0 and g.end()[0] == 0)
+
+
+def two_hosts():
+    """Two devices with codes on one network: the guest asks both, one says no."""
+    a, b, g = Road("l", "One"), Road("l", "One", 47823), Road("l", "Phone")
+    a("keep bb01:1"), b("keep bb02:1")
+    time.sleep(3)
+    took, why = met(b, g, "bb02")
+    ok("two hosts of one name, the second on another port: the right one", took is not None and took < 5, why)
+    # A code is good once.
+    g2 = Road("l", "Tablet")
+    g2("dial bb02"), g2(f"send bb02 g 0 ={hello('bb02')}")
+    ok("  a second guest for the same code has no answer yet", g2("next bb02 g 0 3000") == "nothing" and g2("over bb02 0") == "not over")
+    ok("  and the first goes on", talk(b, g, "bb02", (50,)))
+    # A setup's second code, while the first session is in use.
+    b("keep bb02:0 bb03:1")
+    g3 = Road("l", "Third")
+    took, why = met(b, g3, "bb03")
+    ok("  the next code of the same host", took is not None, why)
+    ok("  both sessions of the host at once", talk(b, g3, "bb03", (5, 60_000)) and b("send bb02 h 2 77") == "sent" and g("next bb02 g 2 5000").startswith("frame 77"))
+    for x in (a, b, g, g2, g3):
+        x.end()
+
+
+def refused():
+    h, g = Road("t"), Road("t", "Phone")
+    h.address()
+    h("keep cc01:1")
+    g(f"dial cc02 {h.address_file}"), g(f"send cc02 g 0 ={hello('cc02')}")
+    ok("a code the host does not have: told so, then over", '"unknown session"' in g("next cc02 g 0 8000") and g("over cc02 3000") == "over")
+    ok("  the host's own code still waits", met(h, g, "cc01", h.address_file)[0] is not None)
+    h.end(), g.end()
+    # Nobody hosts: closed.
+    h, g = Road("t"), Road("t", "Phone")
+    h.address()
+    g(f"dial cc03 {h.address_file}"), g(f"send cc03 g 0 ={hello('cc03')}")
+    ok("a device with no code on screen lets nobody in", g("next cc03 g 0 2000") == "nothing")
+    g("keep")
+    ok("  the guest gives up at once when told", g.end()[1].startswith("closed") and h.end()[0] == 0)
+
+
+def nobody():
+    h = Road("t")
+    h.address()
+    h.p.kill()
+    g, l = Road("lt", "Phone"), Road("l", "Phone")
+    began = time.monotonic()
+    g(f"dial dd01 {h.address_file}"), g(f"send dd01 g 0 ={hello('dd01')}")
+    l("dial dd02"), l(f"send dd02 g 0 ={hello('dd02')}")
+    ok("nobody there: not over after 20 s", g("over dd01 20000") == "not over" and l("over dd02 0") == "not over")
+    r = g("over dd01 15000"), l("over dd02 5000")
+    ok("  but after 30", r == ("over", "over") and 29 < time.monotonic() - began < 33, f"{r} {time.monotonic() - began:.1f} s")
+    ok("  a late frame is not taken", g("send dd01 g 1 5") == "refused" and g("next dd01 g 0 0") == "nothing")
+    g.end(), l.end()
+
+
+def dies():
+    for w in ("l", "t"):
+        h, g = Road(w), Road(w, "Phone")
+        h.address()
+        h("keep ee01:1")
+        took, why = met(h, g, "ee01", h.address_file if w == "t" else "")
+        if w == "l":
+            h.p.send_signal(signal.SIGKILL)
+            ok("a host that dies: the guest is told (local)", took is not None and g("over ee01 5000") == "over", why)
+        else:
+            h("keep")
+            ok("a host that hangs up: the guest is told (tailcat)", took is not None and g("over ee01 5000") == "over", why)
+        g.end(), h.end()
+
+
+def tcp(port, data=b"", wait=2.0):
+    s = socket.create_connection(("127.0.0.1", port), 3)
+    s.settimeout(wait)
+    if data:
+        s.sendall(data)
+    return s
+
+
+def reply(s):
+    try:
+        b = b""
+        while len(b) < 4 or len(b) < 4 + int.from_bytes(b[:4], "big"):
+            c = s.recv(65536)
+            if not c:
+                return "closed" if not b else b
+            b += c
+        return b[4:]
+    except socket.timeout:
+        return "silent"
+    except ConnectionError:
+        return "closed"
+
+
+def frame(t):
+    t = t.encode() if isinstance(t, str) else t
+    return len(t).to_bytes(4, "big") + t
+
+
+def strangers():
+    h = Road("l")
+    h("keep ff01:1")
+    time.sleep(0.5)
+    ok("a stranger's id", b"unknown session" in reply(tcp(47823, frame(hello("ff99")))))
+    ok("  no JSON, no hello, no id: closed without a word", [reply(tcp(47823, frame(x))) for x in ("{", '{"t":"finish","sid":"ff01"}', "", "[1]", b"\xff\xfe")] == ["closed"] * 5)
+    ok("  an empty id is none", b"unknown session" in reply(tcp(47823, frame('{"t":"hello"}'))))
+    ok("  a frame too long, and a raw one", [reply(tcp(47823, x)) for x in (((1 << 20) + 1).to_bytes(4, "big"), b"\x01\x00\x00\x05hello")] == ["closed"] * 2)
+    many = [tcp(47823) for _ in range(40)]
+    time.sleep(0.5)
+    began = time.monotonic()
+    many[0].settimeout(20)
+    ok("  40 that say nothing: closed after 15 s", reply(many[0]) == "closed" and 13 < time.monotonic() - began < 16.5, f"{time.monotonic() - began:.1f} s")
+    s = tcp(47823, wait=8)
+    f = frame(hello("FF01"))
+    for i in range(len(f)):
+        s.sendall(f[i:i + 1])
+        time.sleep(0.002)
+    ok("  the right one after them, a byte at a time, its id in capitals", h("next ff01 h 0 8000").startswith("frame"))
+    h(f"send ff01 h 0 ={FINISH}")
+    ok("  and has its answer", reply(s) == FINISH.encode())
+    # Two frames in one packet, and an end right after them.
+    s.sendall(frame("one") + frame("two"))
+    s.shutdown(socket.SHUT_WR)
+    ok("  frames in one packet with the end behind them", (h("next ff01 h 1 3000"), h("next ff01 h 2 3000"), h("over ff01 3000")) == ("frame 3 one", "frame 3 two", "over"))
+    h("keep")
+    time.sleep(5.6)
+    try:
+        r = reply(tcp(47823))
+    except OSError:
+        r = "nobody"
+    ok("  no code on screen any more: nobody listens", r == "nobody", str(r))
+    h.end()
+    # The port is taken.
+    b = socket.socket()
+    # Not 47823, which the connections just closed still hold for a minute.
+    b.bind(("0.0.0.0", 47900)), b.listen()
+    h, g = Road("l", port=47900), Road("l", "Phone")
+    h("keep ff02:1")
+    ok("the port taken by another program: found on another", met(h, g, "ff02")[0] is not None)
+    b.close(), h.end(), g.end()
+
+
+def goes():
+    """Tailscale's own library on the other side."""
+    h = Road("t")
+    h.address()
+    h("keep a101:1")
+    c = U64(need(go.handle("client_new", J({"address": open(h.address_file).read()}))))
+    d = need(go.handle("client_dial", c, go.token(10), 47823, 1))
+    go.write_all(d, NONE, frame(hello("a101")))
+    a = h("next a101 h 0 5000")
+    h(f"send a101 h 0 ={FINISH}")
+    ok("Go's client to the road", a.endswith(hello("a101")) and go.read_all(d, go.token(5), 4 + len(FINISH))[1] == frame(FINISH))
+    go.close(d), go.close(c), h.end()
+    s, address = server(go, relay["derp_tls_port"])
+    open("go", "w").write(address)
+    ln = U64(need(go.handle("server_listen", s, NONE, 47823, 1)))
+    g = Road("t", "Phone")
+    g("dial a102 go"), g(f"send a102 g 0 ={hello('a102')}")
+    k = need(go.handle("listener_accept", ln, go.token(10)))
+    f = frame(hello("a102"))
+    good = go.read_all(k, go.token(5), len(f))[1] == f
+    go.write_all(k, NONE, frame(FINISH))
+    ok("the road to Go's server", good and g("next a102 g 0 5000").endswith(FINISH))
+    go.close(s), g.end()
+
+
+def keeps():
+    h = Road("t")
+    h.address()
+    first = open(h.address_file).read()
+    a = h("identity id")
+    ok("an identity to keep, once", a.startswith("identity") and h("identity id2") == "nothing new" and os.path.exists("id"), a)
+    h.end()
+    h = Road("t", identity="id")
+    h.address()
+    ok("  the same address from it at the next start, and nothing new", open(h.address_file).read() == first and h("identity id2") == "nothing new")
+    h.end()
+    ok("  its name", (lambda r: (r("name"), r.end())[0])(Road("", "dev's Mac")) == "dev's Mac")
+    began = time.monotonic()
+    open("bad.json", "w").write("{")
+    h = Road("t", area="bad.json")
+    ok("a server that cannot start: a code without an address, soon", h.address() == "address 0" and time.monotonic() - began < 5, f"{time.monotonic() - began:.1f} s")
+    ok("  a session not heard of is not over", h("over 1234 0") == "not over" and h("send 1234 h 0 5") == "refused" and h("next 1234 h 0 0") == "nothing")
+    h.end()
+
+
+def quits():
+    """The program ends right after its last words."""
+    for w in ("l", "tr"):
+        h, g = Road(w), Road(w, "Phone")
+        h.address()
+        h("keep a201:1")
+        met(h, g, "a201", h.address_file if "t" in w else "")
+        for i in range(1, 4):
+            h(f"send a201 h {i} 300000")
+        r, last = h.end()
+        ok(f"the program ends: its last frames arrive ({w})", r == 0 and all(g(f"next a201 g {i} 5000").startswith("frame 300000") for i in range(1, 4)) and g("over a201 5000") == "over", last)
+        g.end()
+
+
+todo = dict(ways=ways, two_hosts=two_hosts, refused=refused, nobody=nobody, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
+for name, f in todo.items():
+    part(name, f)
+for i in range(1, Road.n + 1):
+    t = open(f"err{i}").read()
+    if "trap" in t or "panic" in t:
+        ok(f"no trap in program {i}", False, t[-300:])
+print("all as expected" if live.bad == 0 else f"{live.bad} FAILED", flush=True)
+os._exit(live.bad > 0)

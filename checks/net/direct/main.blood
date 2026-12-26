@@ -88,14 +88,14 @@ fn serve(net: libtailcat.Net, area: str, file: str, seconds: u64) -> u8
         to.release()
         Option<std.sys.Thread<()>>.None
     } }
-    let ways = Vec.new_linear<way.Way>()
+    let ways = Vec.new_linear<road.way.Way>()
     let end = ms() + seconds * 1000
     let slowest: u64 = 0
     let answered: u64 = 0
     while ms() < end {
         let t0 = std.sys.Clock.now()
-        while calls.try_recv() is .Ok(conn) { ways.push_linear(way.Way.answer(net, conn)) }
-        let old = std.mem.replace(mut ways, Vec.new_linear<way.Way>())
+        while calls.try_recv() is .Ok(conn) { ways.push_linear(road.way.Way.answer(net, conn)) }
+        let old = std.mem.replace(mut ways, Vec.new_linear<road.way.Way>())
         Vec.drain_with(move old) { move w =>
             let over = false
             while move w.next() is .Some(e) {
@@ -124,7 +124,7 @@ fn serve(net: libtailcat.Net, area: str, file: str, seconds: u64) -> u8
 fn call(net: libtailcat.Net, address: str, frames: u64, size: u64) -> u8
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, std.sys.Stdio } fails { libtailcat.Bad } {
     let began = ms()
-    let w = way.Way.call(net, address, 47823)
+    let w = road.way.Way.call(net, address, 47823)
     let slowest = std.sys.Clock.now()
     slowest = 0
     let (open, back, good, why) = (0u64, 0u64, true, 0i32)
@@ -160,7 +160,7 @@ fn stop(net: libtailcat.Net, address: str, times: u64) -> u8
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, std.sys.Stdio } fails { libtailcat.Bad } {
     let (longest, over) = (0u64, 0u64)
     for i in 0..times {
-        let w = way.Way.call(net, address, 47823)
+        let w = road.way.Way.call(net, address, 47823)
         std.sys.Clock.sleep(std.time.nanos(i * 500_000))
         let t0 = ms()
         w.hang_up(net, true)
@@ -196,7 +196,7 @@ fn hold(net: libtailcat.Net, address: str, times: u64, wait: u64) -> u8
     needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, std.sys.Stdio } {
     let (longest, opened) = (0u64, 0u64)
     for _ in 0..times {
-        let w = way.Way.call(net, address, 47824)
+        let w = road.way.Way.call(net, address, 47824)
         let up = false
         if wait > 1 { std.sys.Clock.sleep(std.time.nanos((wait - 1) * 1_000_000)) }
         let end = ms() + if wait == 0 { 10_000 } else { 0 }
