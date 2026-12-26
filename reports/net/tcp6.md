@@ -9,7 +9,7 @@ cryptography in it but a keyed hash for sequence numbers.) RAN = seen in a run h
   SHA-256, over clean networks, 1, 5 and 20 % loss, reordering, copies, a relay that keeps 32 packets, delays of 1, 50 and 200 ms, half-close, slow and
   silent readers, and peers that echo with both windows shut. RAN: 56 of 56 networks in each direction, on each back end.
 - **Faster than gVisor on one harness**: 1.6 to 2.0 GB/s against 0.2 (below).
-- **SACK and CUBIC are in** (second stage, below): on relays that drop and on long ways it now takes as long as gVisor with gVisor, within a fifth or better. **Where packets change order it is still up to four times slower.**
+- **SACK and CUBIC are in** (second stage, below): on relays that drop, and over long clean ways, it now takes as long as gVisor with gVisor. **Where packets change order it is still up to four times slower**, and up to twice in short transfers over long ways with some of that.
 - The tests with many seeds found two faults that all the others had passed, and long transfers against the real tailcat a third; all are fixed, and kept as broken copies (below).
 
 ## What it is
@@ -148,7 +148,14 @@ Virtual seconds (RAN, seed 1; the pair's first dials), 1 MiB each way unless sai
 
 Late packets look lost, and each such mistake costs 0.3 of the window. gVisor makes fewer of them, for with data going both ways most of its ACKs do not count for it (READ, `isDupAck`; that this is the reason was not tested). A relay does not change the order; a direct path seldom does.
 
-Broken copies of the new parts and the sweep of seeds: **not finished yet**.
+RAN with this, each back end: 65 of 65 own tests; the 56 networks, 56 of 56 for each of the three pairs with Blood (gVisor with itself 54); 6000 of 6000 seeds; 200,000 packets built the
+same and 423,494 read the same, now with SACK options, 0 mismatches; 8.6 million hostile segments, a third of those that meet a connection with ranges made up, 0 traps after the mending above;
+2000 short connections, 21 edges. Broken copies: 120 of 120 caught (44 of them new, `broken.txt`). The first run let 4 through; tests were added or made tighter for them.
+
+Speed (RAN, quiet machine, 1 GiB, both ends in one process, 3 runs): 1.67 to 1.86 GB/s (libllvm), 1.35 to 1.69 (clang); the first stage in the same minutes 1.58 to 1.91; gVisor 0.23.
+
+Through a real relay 40 ms from each side (`live.sh ... far 40 100 PAIR`, relay only, 12 transfers of 100 kB there and back a pair and back end): median 0.65 to 0.81 s for each pair with Blood, 0.65 for Go with Go;
+the slowest 0.8 to 2.1 s, and 1.9 and 2.1 for Go with Go. Before: up to 8.3 s. The relay drops 97 to 345 packets a run with Blood in the pair and 41 and 53 without: ours come in denser bursts.
 
 ## For the owner
 

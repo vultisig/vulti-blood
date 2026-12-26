@@ -109,7 +109,7 @@ fn run(mut h: Hub, mut s: tailcat.Node, mut c: tailcat.Node, ms: u64, mut echo: 
             let room = s.room(x)
             let b = std.bytes.Bytes.new()
             if room > 0 && s.read(x, mut b, room) > 0 { let _ = s.write(x, b) }
-            if s.connection(x) is .PeerFinished && b.len() == 0 { s.close_write(x) }
+            if s.connection(x) is .PeerFinished && s.readable(x) == 0 { s.close_write(x) }
         }
         pump(mut h, 0, mut s)?
         pump(mut h, 1, mut c)?
@@ -452,7 +452,7 @@ fn echoed_with_cuts(size: u64, every: u64) -> u64 needs { std.sys.Random } fails
 }
 
 test "a transfer lives through a relay that drops both sides again and again" {
-    provide { std.sys.Random.Live } { assert echoed_with_cuts(2_000_000, 200)? >= 5 }
+    provide { std.sys.Random.Live } { assert echoed_with_cuts(12_000_000, 200)? >= 5 }
 }
 
 test "joining again waits longer each time, and starts afresh once in" {

@@ -47,7 +47,7 @@ If nobody calls `disco_ping`, two sides that call each other at the same moment 
 | News of a changed network from the system | looked for every 5 s instead, so each client and server wakes that often: fine on a Mac, not for a phone's battery. A new network that gives the same address is not noticed |
 | A WireGuard packet from an address not known | dropped, Go tries it: the peer's ping makes it known |
 | Path size probing, Tailscale's UDP relays | tailcat has them off, or the app cannot use them |
-| Speed: one packet for each system call, no SACK | `speed.md`; slower than Go where packets are lost |
+| Speed: one packet for each system call | `speed.md` |
 
 ## For the owner
 

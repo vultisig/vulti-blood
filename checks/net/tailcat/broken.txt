@@ -1,32 +1,32 @@
-caught   0 a client may speak for another inside: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
-caught   1 clients without end: listed=0 picked=23 executed=23 passed=21 failed=2 skipped=0 refused=0
-caught   2 a stranger takes the place of one who is in: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
-caught   3 a client that never gives up: listed=0 picked=23 executed=23 passed=20 failed=3 skipped=0 refused=0
-caught   4 one hello only: listed=0 picked=23 executed=23 passed=17 failed=6 skipped=0 refused=0
-caught   5 a short hello read past its end: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
-caught   6 keys not clamped: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
-caught   7 another disco key: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
-caught   8 another inner address: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
-caught   9 a relay's fault not noticed: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
-caught  10 what waits for the relay grows without end: listed=0 picked=23 executed=23 passed=21 failed=2 skipped=0 refused=0
-caught  11 a silent relay waited for without end: listed=0 picked=23 executed=23 passed=20 failed=3 skipped=0 refused=0
-caught  12 a relay given up between two keepalives: listed=0 picked=23 executed=23 passed=17 failed=6 skipped=0 refused=0
-caught  13 what was left for the old connection sent on the new: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
-caught  14 a client that was in calls again after joining again: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
-caught  15 the waits go on growing after a success: listed=0 picked=23 executed=23 passed=21 failed=2 skipped=0 refused=0
-caught  16 waits without a limit: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
-caught  17 one failure told twice counted twice: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
-caught  18 tunnel timers wake a node that cannot serve them: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
-caught  19 a relay that does not let us in again waited for 2 minutes: listed=0 picked=23 executed=23 passed=21 failed=2 skipped=0 refused=0
-caught  20 a relay that speaks taken for silent: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
-caught  21 nobody wakes for a silent relay: listed=0 picked=23 executed=23 passed=19 failed=4 skipped=0 refused=0
-caught  22 a call made again has only what is left of the first: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
-caught  23 a client not named is let in: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
-caught  24 busy taken the wrong way round: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
-caught  25 answers not counted: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
-caught  26 the ends of a connection exchanged: listed=0 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0
-caught  27 a disco message by any key's name: listed=0 picked=25 executed=25 passed=24 failed=1 skipped=0 refused=0
-caught  28 any pong taken for an answer: listed=0 picked=25 executed=25 passed=24 failed=1 skipped=0 refused=0
-caught  29 the wrong place named in a pong: listed=0 picked=25 executed=25 passed=24 failed=1 skipped=0 refused=0
-caught  30 the disco key of a client taken from elsewhere: listed=0 picked=25 executed=25 passed=23 failed=2 skipped=0 refused=0
+caught   0 a client may speak for another inside: listed=0 picked=34 executed=34 passed=33 failed=1 skipped=0 refused=0
+caught   1 clients without end: listed=0 picked=34 executed=34 passed=32 failed=2 skipped=0 refused=0
+caught   2 a stranger takes the place of one who is in: listed=0 picked=34 executed=34 passed=33 failed=1 skipped=0 refused=0
+caught   3 a client that never gives up: listed=0 picked=34 executed=34 passed=31 failed=3 skipped=0 refused=0
+caught   4 one hello only: listed=0 picked=34 executed=34 passed=28 failed=6 skipped=0 refused=0
+caught   5 a short hello read past its end: listed=0 picked=34 executed=34 passed=33 failed=1 skipped=0 refused=0
+caught   6 keys not clamped: listed=0 picked=34 executed=34 passed=33 failed=1 skipped=0 refused=0
+caught   7 another disco key: listed=0 picked=34 executed=34 passed=32 failed=2 skipped=0 refused=0
+caught   8 another inner address: listed=0 picked=34 executed=34 passed=33 failed=1 skipped=0 refused=0
+caught   9 a relay's fault not noticed: listed=0 picked=34 executed=34 passed=33 failed=1 skipped=0 refused=0
+caught  10 what waits for the relay grows without end: listed=0 picked=34 executed=34 passed=33 failed=1 skipped=0 refused=0
+caught  11 a silent relay waited for without end: listed=0 picked=34 executed=34 passed=31 failed=3 skipped=0 refused=0
+caught  12 a relay given up between two keepalives: listed=0 picked=34 executed=34 passed=27 failed=7 skipped=0 refused=0
+caught  13 what was left for the old connection sent on the new: listed=0 picked=34 executed=34 passed=33 failed=1 skipped=0 refused=0
+caught  14 a client that was in calls again after joining again: listed=0 picked=34 executed=34 passed=33 failed=1 skipped=0 refused=0
+caught  15 the waits go on growing after a success: listed=0 picked=34 executed=34 passed=32 failed=2 skipped=0 refused=0
+caught  16 waits without a limit: listed=0 picked=34 executed=34 passed=33 failed=1 skipped=0 refused=0
+caught  17 one failure told twice counted twice: listed=0 picked=34 executed=34 passed=33 failed=1 skipped=0 refused=0
+caught  18 timers wake a node that cannot serve them: listed=0 picked=34 executed=34 passed=32 failed=2 skipped=0 refused=0
+caught  19 a relay that does not let us in again waited for 2 minutes: listed=0 picked=34 executed=34 passed=32 failed=2 skipped=0 refused=0
+caught  20 a relay that speaks taken for silent: listed=0 picked=34 executed=34 passed=33 failed=1 skipped=0 refused=0
+caught  21 nobody wakes for a silent relay: listed=0 picked=34 executed=34 passed=30 failed=4 skipped=0 refused=0
+caught  22 a call made again has only what is left of the first: listed=0 picked=34 executed=34 passed=33 failed=1 skipped=0 refused=0
+caught  23 a client not named is let in: listed=0 picked=34 executed=34 passed=33 failed=1 skipped=0 refused=0
+caught  24 busy taken the wrong way round: listed=0 picked=34 executed=34 passed=33 failed=1 skipped=0 refused=0
+caught  25 answers not counted: listed=0 picked=34 executed=34 passed=33 failed=1 skipped=0 refused=0
+caught  26 the ends of a connection exchanged: listed=0 picked=34 executed=34 passed=33 failed=1 skipped=0 refused=0
+caught  27 a disco message by any key's name: listed=0 picked=34 executed=34 passed=33 failed=1 skipped=0 refused=0
+caught  28 any pong taken for an answer: listed=0 picked=34 executed=34 passed=32 failed=2 skipped=0 refused=0
+caught  29 the wrong place named in a pong: listed=0 picked=34 executed=34 passed=33 failed=1 skipped=0 refused=0
+caught  30 the disco key of a client taken from elsewhere: listed=0 picked=34 executed=34 passed=24 failed=10 skipped=0 refused=0
 31 of 31 caught

@@ -5,7 +5,7 @@ import os, pathlib, shutil, subprocess, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 COPIES = [
-    ("if insecure || (!cert.is_empty() && cert != host) { fail .NotSupported }", "", "a node that asks for no check, taken as if it had not"),
+    ("    if insecure || (!cert.is_empty() && cert != host) {\n", "    if false {\n", "a node that asks for no check, taken as if it had not"),
     ("tls.ServerName.parse(host)?", "tls.ServerName.parse(\"example.test\")?", "the certificate checked for another host"),
     ("        if what is .NeedMore { return }\n", "        if !(what is .PeerClosed) { return }\n", "one record taken of many"),
     ("        if what is .PeerClosed {", "        if false {", "a goodbye not noticed"),
@@ -15,7 +15,7 @@ COPIES = [
     ("            put(mut c, move other)\n            fail .NotReady\n        },\n    }\n    // What", "            put(mut c, move other)\n        },\n    }\n    // What", "a verdict nobody asked for taken"),
     ("            if !yes {", "            if false {", "a no taken for a yes"),
     ("        if c.rx.len() > MAX_EARLY {", "        if false {", "early data without end"),
-    ("server_name, roots, judged_outside: outside }", "server_name, roots, judged_outside: true }", "nobody judges where the roots should"),
+    ("    let hs = if outside {", "    let hs = if true {", "nobody judges where the roots should"),
     ("tls/x509/verify.blood", "    if x509_leaf_fault(leaf, x509_seconds(now)) is .Some(fault) { fail CertRejected { fault, depth: 0 } }\n    let covered", "    let covered", "a certificate out of its time shown to the judge"),
     ("tls/x509/verify.blood", "    if !covered { fail CertRejected { fault: CertError.NameMismatch, depth: 0 } }\n    Verified { leaf, chain_len: certs", "    Verified { leaf, chain_len: certs", "another host's certificate shown to the judge"),
 ]

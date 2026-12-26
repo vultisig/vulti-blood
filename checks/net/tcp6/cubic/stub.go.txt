@@ -49,15 +49,23 @@ func main() {
 	c := &clock{now: time.Second}
 	s := &sender{ep: &endpoint{stack: stk{c}}, SndCwnd: 10, Ssthresh: InitialSsthresh, SndUna: 1, SndNxt: 1}
 	base := 5 + r.IntN(200)
+	if seed%2 == 0 {
+		base = 20 + r.IntN(60)
+	}
 	s.rtt.TCPRTTState.SRTT = time.Duration(base) * time.Millisecond
 	cc := newCubicCC(s)
 	recovering := false
 	for range rows {
 		what, n, dt, rt := 0, 1+r.IntN(4), r.IntN(2+base/4), base+r.IntN(1+base/4)
 		if s.Ssthresh == InitialSsthresh {
-			dt = r.IntN(3)
-			if s.SndCwnd > 60 {
-				rt += base / 2
+			// Odd seeds: round trips grow longer. Even ones: they stay, and ACKs come without a pause.
+			if seed%2 == 0 {
+				dt, rt = r.IntN(2), base
+			} else {
+				dt = r.IntN(3)
+				if s.SndCwnd > 60 {
+					rt += base / 2
+				}
 			}
 		}
 		if recovering {

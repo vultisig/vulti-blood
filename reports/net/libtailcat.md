@@ -32,7 +32,7 @@ The system's roots are kept for 5 minutes for the whole process, as reading them
 
 **Why a Blood client is slow on a far relay** (the Mac's item 2). RAN here with a relay 40 ms away from each side (`live.sh ... far 40 100 PAIR`, relay only): 100 kB there and back
 0.5 s for Go with Go, but 0.6 to 8.3 s with Blood in the pair, much differing from run to run. The relay keeps 32 packets for a client and then drops the oldest (`queue_head` in its own counter): 6 to 31 a run,
-and 20 for Go with Go too. Go mends many holes in one round trip (SACK); ours one a round trip. In the simulator without that queue the same transfers take 0.3 to 1.1 s. So: SACK, which is next. Not measured on the public relay.
+and 20 for Go with Go too. Go mends many holes in one round trip (SACK); ours one a round trip. In the simulator without that queue the same transfers take 0.3 to 1.1 s. **With SACK and CUBIC (now in): 0.65 to 0.81 s in the middle and 2.1 at worst, for Go with Go 0.65 and 2.1** (`tcp6.md`). Not measured on the public relay.
 
 If the library itself fails (a trap), the call gives TC_FAILURE and "internal tailcat failure", as Go's does for a panic; memory is lost then, and that client or server is of no more use.
 
@@ -77,7 +77,7 @@ Not like for like: Go's has UDP, IPv6 outside, port mapping and a garbage-collec
 | nearest relay | the app's own code | same | |
 | direct paths by IPv4, through routers, networks changing | yes | same | `direct.md` |
 | direct paths by IPv6; port mapping on the router | yes | **missing** | the relay carries where only these would do |
-| SACK, CUBIC | yes | **missing** | after that; slower where packets are lost |
+| SACK, CUBIC | yes | yes | `tcp6.md` |
 | UDP, exit nodes, hybrid mode, WebSocket to the relay | yes | missing | the app does not use them |
 | `InsecureForTests` relays | yes | refused | on purpose |
 | macOS roots | system | system, by upstream's `std.sys.TlsRoots` | untried |

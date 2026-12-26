@@ -615,9 +615,9 @@ test "three duplicate ACKs: sent again at once, and NewReno's partial ACKs" {
     // 3000 more arrived, then a hole: that at once.
     give(mut t, 1, 4001, ACK, 60000, [])
     assert said(mut t) == ". 4001 1 1000, . 14001 1 1000"
-    // All of it: back to ssthresh.
+    // All of it: the window is what is out and one more, and not the 11000 it was blown up to.
     give(mut t, 1, 14001, ACK, 60000, [])
-    assert said(mut t).split(",").len() <= 7
+    assert said(mut t) == ". 15001 1 1000"
     assert state(t) == .Open
 }
 
@@ -991,7 +991,7 @@ fn selective(n: u64) -> T fails { std.os.Errno, std.Malformed } {
     let _ = said(mut t)
     has(mut t, 1001, [])
     assert write(mut t, n) == n
-    assert said(mut t).split(",").len() == std.num.min(n / 1000, 10)
+    assert said(mut t).split(",").len() == std.num.clamp(n / 1000, 1, 10)
     t
 }
 
@@ -1049,6 +1049,24 @@ test "all that is lost goes again in one round trip" {
     // All that was out when it began. The window is 7 from here.
     has(mut t, 11001, [])
     assert said(mut t) == ". 16001 1 1000, . 17001 1 1000"
+}
+
+test "the same range again and again is one piece of news" {
+    let t = selective(20000)?
+    has(mut t, 1001, [2001, 3001])
+    assert said(mut t) == ". 11001 1 1000"
+    for _k in 0..5 {
+        has(mut t, 1001, [2001, 3001])
+        assert said(mut t) == ""
+    }
+}
+
+test "only what is missing goes again" {
+    let t = selective(500)?
+    let _ = write(mut t, 4000)
+    let _ = said(mut t)
+    has(mut t, 1001, [1501, 5501])
+    assert said(mut t) == ". 1001 1 500"
 }
 
 test "one segment lost: what is said one by one" {

@@ -44,7 +44,7 @@ environment's HTTPS proxy, which passes the TLS unread: the relay's own certific
 | The same as Go does it of itself, with X25519MLKEM768 | 1236 to 1324 us | does not have it | | no comparison |
 
 64 MiB each way, seconds: tailcat to tailcat 3.3 to 4.9 (12 runs, middle 3.9); tailcat dials Blood 2.3 to 4.1 (12 runs, middle 3.2; without TLS 2.8 to 5.3, middle 3.4); Blood dials tailcat 2.0 to 2.8 (4);
-Blood to Blood 1.2 to 1.4 (4). **Two of the 22 other runs of "tailcat dials Blood" took 6.1 and 9.2 s.** All bytes came. The likely cause is loss at the relay, which Blood mends one hole a round trip for want of SACK
+Blood to Blood 1.2 to 1.4 (4). **Two of the 22 other runs of "tailcat dials Blood" took 6.1 and 9.2 s.** All bytes came. The likely cause is loss at the relay, which Blood mends one hole a round trip for want of SACK (in since then, `tcp6.md`; those runs were not repeated)
 (stage 2); that is not proven.
 
 ## Not covered

@@ -12,6 +12,7 @@ two pipes (`tool.blood`, `serve`), and its packet code is linked through cgo. Fi
 |---|---|
 | `packets` | random segments built and read by both, byte for byte; damaged ones too |
 | `fuzz` | hostile segments into every state (`fuzz.blood`) |
+| `cubic/vectors.sh` | gVisor's own `cubic.go` with windows made at random; rows for `cubic_tests.blood` |
 | `edges` | refusals, breaking off, a peer that vanishes, five idle hours with gVisor's keepalive, small writes |
 | `sweep` | Blood with Blood, 500 seeds each for three buffer sizes and two networks, all virtual (`sim.blood`) |
 | `net` | 56 transfers a pair over bad networks, SHA-256 compared: `b` is Blood, `g` gVisor, the first letter dials. `net SEED bg:loss5` runs some |

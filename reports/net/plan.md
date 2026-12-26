@@ -52,8 +52,8 @@ directions, exact counts, both back ends, broken copies that must be caught, and
 | **Relay map: measure + choose a region** | **HAVE** on loopback (`relaymap.md`); fetching it is the caller's | 200 | the map the app downloads; Tailscale's relay behind two delays |
 | **Rejoin: relay gone** | **HAVE** (`tailcat.md`); another relay of the region is the caller's to name | 100 | the real tailcat and DERP server, connections cut each 700 ms |
 | **WebSocket upgrade** (where plain upgrade fails) | **MISSING** | 150 | a relay that only offers WebSocket |
-| **SACK** (receiver blocks + sender RACK/SACK recovery) | **MISSING** | 900 | gVisor with SACK; reordering and loss |
-| **CUBIC** (the congestion control gVisor runs) | **MISSING** | 300 | gVisor on the same bad networks, goodput beside it |
+| **SACK** (receiver blocks + sender RACK/SACK recovery) | **HAVE** (`tcp6.md`), RACK off as in tailcat | 900 | gVisor with SACK; reordering and loss |
+| **CUBIC** (the congestion control gVisor runs) | **HAVE** (`tcp6.md`) | 300 | gVisor on the same bad networks, goodput beside it |
 | **Direct paths**: disco, STUN, UDP, path choice | **HAVE** for IPv4 (`direct.md`) | 1,500–2,500 | the real tailcat; two networks (owner's Mac) |
 | **Moving between networks**: re-STUN, endpoint change | **HAVE** (`direct.md`) | 400 | the real tailcat as the network changes |
 | disco ping (`tc_client_disco_ping`) | **HAVE** | — | the real tailcat |

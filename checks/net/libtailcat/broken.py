@@ -28,6 +28,8 @@ COPIES = [
     ("engine.blood", "let yes = a == 1 && now < l.until", "let yes = a != 2", "a judge that does not answer taken for a yes", "judge"),
     ("engine.blood", "if a == 0 && now < l.until", "if a == 0", "a judge waited for without end", "judge"),
     ("engine.blood", "Judge.begin(b, std.bytes.of_str(l.host))", "Judge.begin(b, \"localhost\")", "the judge asked for another host", "judge"),
+    ("engine.blood", "if e is .BadCertificate { forget_roots(Kept.swap(0)) }", "", "old roots kept though they refuse a relay", "kept"),
+    ("engine.blood", "millis() < v.at + ROOTS_MS", "true", "roots kept for ever", "kept short"),
 ]
 h, real, peer, scratch = [pathlib.Path(x).resolve() for x in sys.argv[1:5]]
 only = [int(x) for x in sys.argv[5:]] or range(len(COPIES))
@@ -54,7 +56,11 @@ for i in only:
         f = d / "blood/net/libtailcat" / file
         s = f.read_text()
         assert s.count(old) == 1, (i, why, s.count(old))
-        f.write_text(s.replace(old, new))
+        s = s.replace(old, new)
+        if by == "kept short":
+            assert s.count("ROOTS_MS: u64 = 300_000") == 1
+            s = s.replace("ROOTS_MS: u64 = 300_000", "ROOTS_MS: u64 = 1_000")
+        f.write_text(s)
     c = d / "checks/net/libtailcat"
     ok, note = run([c / "build.sh", h, d / "out"], d / "build.txt")
     assert ok, (i, why, (d / "build.txt").read_text()[-800:])
@@ -67,11 +73,11 @@ for i in only:
         del os.environ["CFLAGS"]
         assert ok, (i, why)
         subprocess.run(["cc", "-shared", "-o", ios, "-Wl,--whole-archive", d / "ios/libtailcat.a", "-Wl,--no-whole-archive", "-pthread", "-lm"], check=True)
-    for b in [by] if by else ["same", "blood-blood", "again", "judge"]:
+    for b in [by] if by else ["same", "blood-blood", "again", "kept", "judge"]:
         if b == "same":
             ok, note = run([c / "../tailcat-peer/loopback.sh", "python3", c / "same.py", real, so], d / "run.txt")
         else:
-            ok, note = run([c / "live.sh", real, so, peer, d / "run", b, *([ios] if b == "judge" else [])], d / "run.txt")
+            ok, note = run([c / "live.sh", real, so, peer, d / "run", *b.split(), *([ios] if b == "judge" else [])], d / "run.txt")
         if not ok:
             break
     fine = ok != bool(by)
