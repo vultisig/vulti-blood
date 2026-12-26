@@ -1,6 +1,6 @@
 // Written by mac/swift/App/bridge.py. Do not edit. NEVER COMPILED (../README.md).
 //
-// 67 of vulti-ffi's functions under their own names, answered by Blood; BloodCore.swift says
+// 81 of vulti-ffi's functions under their own names, answered by Blood; BloodCore.swift says
 // what happens when a call fails, and has the functions that are not one to one.
 // The conversions copy every field; a String or Data they make cannot be wiped.
 #if VULTI_BLOOD
@@ -40,6 +40,62 @@ public func totpCode(totp: Totp, unixSeconds: UInt64) throws -> TotpCode {
 
 public func changePasswordUrl(host: String) -> String? {
     BloodCore.answer("changePasswordUrl", { try VBMac.changePasswordUrl(host: host) }, orElse: { rustChangePasswordUrl(host: host) })
+}
+
+public func sshDescribe(data: Data, key: Data) throws -> SshRequest {
+    try BloodCore.answer("sshDescribe", { try toApp(VBMac.sshDescribe(data: data, key: key)) }, else: { try rustSshDescribe(data: data, key: key) })
+}
+
+public func sshDeviceKey(x963: Data) throws -> Data {
+    try BloodCore.answer("sshDeviceKey", { try VBMac.sshDeviceKey(x963: x963) }, else: { try rustSshDeviceKey(x963: x963) })
+}
+
+public func sshDeviceSignature(der: Data) throws -> Data {
+    try BloodCore.answer("sshDeviceSignature", { try VBMac.sshDeviceSignature(der: der) }, else: { try rustSshDeviceSignature(der: der) })
+}
+
+public func sshAuthorizedKey(blob: Data, comment: String) throws -> String {
+    try BloodCore.answer("sshAuthorizedKey", { try VBMac.sshAuthorizedKey(blob: blob, comment: comment) }, else: { try rustSshAuthorizedKey(blob: blob, comment: comment) })
+}
+
+public func sshKeyBlob(line: String) throws -> Data {
+    try BloodCore.answer("sshKeyBlob", { try VBMac.sshKeyBlob(line: line) }, else: { try rustSshKeyBlob(line: line) })
+}
+
+public func sshFingerprint(blob: Data) -> String {
+    BloodCore.answer("sshFingerprint", { try VBMac.sshFingerprint(blob: blob) }, orElse: { rustSshFingerprint(blob: blob) })
+}
+
+public func sshKeyIdField() -> String {
+    BloodCore.answer("sshKeyIdField", { try VBMac.sshKeyIdField() }, orElse: { rustSshKeyIdField() })
+}
+
+public func sshSignerField() -> String {
+    BloodCore.answer("sshSignerField", { try VBMac.sshSignerField() }, orElse: { rustSshSignerField() })
+}
+
+public func sshSignerTwo() -> String {
+    BloodCore.answer("sshSignerTwo", { try VBMac.sshSignerTwo() }, orElse: { rustSshSignerTwo() })
+}
+
+public func sshAgentBodyLength(header: Data) -> UInt32? {
+    BloodCore.answer("sshAgentBodyLength", { try VBMac.sshAgentBodyLength(header: header) }, orElse: { rustSshAgentBodyLength(header: header) })
+}
+
+public func sshAgentRequest(body: Data) -> SshAgentRequest {
+    BloodCore.answer("sshAgentRequest", { try toApp(VBMac.sshAgentRequest(body: body)) }, orElse: { rustSshAgentRequest(body: body) })
+}
+
+public func sshAgentIdentities(keys: [SshIdentity]) -> Data {
+    BloodCore.answer("sshAgentIdentities", { try VBMac.sshAgentIdentities(keys: keys.map { toBlood($0) }) }, orElse: { rustSshAgentIdentities(keys: keys) })
+}
+
+public func sshAgentSignature(signature: Data) -> Data {
+    BloodCore.answer("sshAgentSignature", { try VBMac.sshAgentSignature(signature: signature) }, orElse: { rustSshAgentSignature(signature: signature) })
+}
+
+public func sshAgentFailure() -> Data {
+    BloodCore.answer("sshAgentFailure", { try VBMac.sshAgentFailure() }, orElse: { rustSshAgentFailure() })
 }
 
 public func isCodeTransfer(text: String) -> Bool {
@@ -328,6 +384,11 @@ func toBlood(_ v: SecondFactor) -> VBMac.SecondFactor {
         method: v.method, detail: v.detail)
 }
 
+func toBlood(_ v: SshIdentity) -> VBMac.SshIdentity {
+    VBMac.SshIdentity(
+        blob: v.blob, comment: v.comment)
+}
+
 func toBlood(_ v: Totp) -> VBMac.Totp {
     VBMac.Totp(
         secret: v.secret, issuer: v.issuer, account: v.account, digits: v.digits, period: v.period,
@@ -455,6 +516,21 @@ func toApp(_ v: VBMac.SiteLabels) -> SiteLabels {
 func toApp(_ v: VBMac.SkippedCode) -> SkippedCode {
     SkippedCode(
         issuer: v.issuer, account: v.account, reason: toApp(v.reason))
+}
+
+func toApp(_ v: VBMac.SshAgentRequest) -> SshAgentRequest {
+    switch v {
+    case .identities: .identities
+    case .sign(let key, let data): .sign(key: key, data: data)
+    case .other: .other
+    }
+}
+
+func toApp(_ v: VBMac.SshRequest) -> SshRequest {
+    switch v {
+    case .login(let user, let hostKey): .login(user: user, hostKey: hostKey)
+    case .signature(let namespace): .signature(namespace: namespace)
+    }
 }
 
 func toApp(_ v: VBMac.Totp) -> Totp {

@@ -171,6 +171,37 @@ public enum VBMac {
         }
     }
 
+    public struct SshKey: Equatable, Hashable, Sendable {
+        public var keyId: Data
+        public var publicKey: Data
+
+        public init(keyId: Data, publicKey: Data) {
+            self.keyId = keyId
+            self.publicKey = publicKey
+        }
+    }
+
+    public enum SshRequest: Equatable, Hashable, Sendable {
+        case login(user: String, hostKey: Data?)
+        case signature(namespace: String)
+    }
+
+    public enum SshAgentRequest: Equatable, Hashable, Sendable {
+        case identities
+        case sign(key: Data, data: Data)
+        case other
+    }
+
+    public struct SshIdentity: Equatable, Hashable, Sendable {
+        public var blob: Data
+        public var comment: String
+
+        public init(blob: Data, comment: String) {
+            self.blob = blob
+            self.comment = comment
+        }
+    }
+
     public enum CodeSkipReason: UInt8, CaseIterable, Sendable {
         case counter = 0
         case otherKind = 1
@@ -705,6 +736,397 @@ public enum VBMac {
             } read: { r in
                 try r.string()
             }
+        }
+    }
+
+    /// A random key id is drawn.
+    public static func keyShareSshNewKey(share: UInt64) throws -> SshKey {
+        return try library.require("vb_mac_key_share_ssh_new_key") {
+            vb_mac_key_share_ssh_new_key(share, $0, $1)
+        } read: { r in
+            let tag = try r.u8()
+            if tag != 0 {
+                let error = try MacError(tag: tag, from: &r)
+                try r.finish()
+                throw error
+            }
+            return try SshKey(from: &r)
+        }
+    }
+
+    public static func keyShareSshPublicKey(share: UInt64, keyId: Data) throws -> Data {
+        return try vbSlice(keyId) { vbP0, vbN0 in
+            try library.require("vb_mac_key_share_ssh_public_key") {
+                vb_mac_key_share_ssh_public_key(share, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    /// The signing root's share, sealed to the device's own key.
+    public static func keyShareSshSealedShare(share: UInt64, deviceKey: Data) throws -> Data {
+        return try vbSlice(deviceKey) { vbP0, vbN0 in
+            try library.require("vb_mac_key_share_ssh_sealed_share") {
+                vb_mac_key_share_ssh_sealed_share(share, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    /// The number of a new `SshSignSession`.
+    public static func keyShareSshSign(share: UInt64, keyId: Data) throws -> UInt64 {
+        return try vbSlice(keyId) { vbP0, vbN0 in
+            try library.require("vb_mac_key_share_ssh_sign") {
+                vb_mac_key_share_ssh_sign(share, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    /// ONLY after authenticating the asking device and showing the user what `sshDescribe` says.
+    public static func keyShareSshCosign(share: UInt64, keyId: Data, data: Data, asker: UInt8, commitment: Data) throws -> Data {
+        return try vbSlice(keyId) { vbP0, vbN0 in
+            try vbSlice(data) { vbP1, vbN1 in
+                try vbSlice(commitment) { vbP2, vbN2 in
+                    try library.require("vb_mac_key_share_ssh_cosign") {
+                        vb_mac_key_share_ssh_cosign(share, vbP0, vbN0, vbP1, vbN1, UInt64(asker), vbP2, vbN2, $0, $1)
+                    } read: { r in
+                        let tag = try r.u8()
+                        if tag != 0 {
+                            let error = try MacError(tag: tag, from: &r)
+                            try r.finish()
+                            throw error
+                        }
+                        return try r.bytes()
+                    }
+                }
+            }
+        }
+    }
+
+    /// The point to give the device key, X9.63: `sshOpenShareFinish` takes its answer.
+    public static func sshOpenShareBegin(ownKey: Data, sealed: Data) throws -> Data {
+        return try vbSlice(ownKey) { vbP0, vbN0 in
+            try vbSlice(sealed) { vbP1, vbN1 in
+                try library.require("vb_mac_ssh_open_share_begin") {
+                    vb_mac_ssh_open_share_begin(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.bytes()
+                }
+            }
+        }
+    }
+
+    /// The number of a new `SshShare`. `shared` is the device key's answer: SECRET.
+    public static func sshOpenShareFinish(ownKey: Data, sealed: Data, shared: Data) throws -> UInt64 {
+        return try vbSlice(ownKey) { vbP0, vbN0 in
+            try vbSlice(sealed) { vbP1, vbN1 in
+                try vbSlice(shared) { vbP2, vbN2 in
+                    try library.require("vb_mac_ssh_open_share_finish") {
+                        vb_mac_ssh_open_share_finish(vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, $0, $1)
+                    } read: { r in
+                        let tag = try r.u8()
+                        if tag != 0 {
+                            let error = try MacError(tag: tag, from: &r)
+                            try r.finish()
+                            throw error
+                        }
+                        return try r.u64()
+                    }
+                }
+            }
+        }
+    }
+
+    public static func sshShareDeviceId(share: UInt64) throws -> UInt8 {
+        return try library.require("vb_mac_ssh_share_device_id") {
+            vb_mac_ssh_share_device_id(share, $0, $1)
+        } read: { r in
+            try r.u8()
+        }
+    }
+
+    public static func sshShareEpoch(share: UInt64) throws -> UInt32 {
+        return try library.require("vb_mac_ssh_share_epoch") {
+            vb_mac_ssh_share_epoch(share, $0, $1)
+        } read: { r in
+            try r.u32()
+        }
+    }
+
+    public static func sshSharePublicKey(share: UInt64, keyId: Data) throws -> Data {
+        return try vbSlice(keyId) { vbP0, vbN0 in
+            try library.require("vb_mac_ssh_share_public_key") {
+                vb_mac_ssh_share_public_key(share, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    /// The number of a new `SshSignSession`.
+    public static func sshShareSign(share: UInt64, keyId: Data) throws -> UInt64 {
+        return try vbSlice(keyId) { vbP0, vbN0 in
+            try library.require("vb_mac_ssh_share_sign") {
+                vb_mac_ssh_share_sign(share, vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.u64()
+            }
+        }
+    }
+
+    /// As `keyShareSshCosign`, with its ONLY.
+    public static func sshShareCosign(share: UInt64, keyId: Data, data: Data, asker: UInt8, commitment: Data) throws -> Data {
+        return try vbSlice(keyId) { vbP0, vbN0 in
+            try vbSlice(data) { vbP1, vbN1 in
+                try vbSlice(commitment) { vbP2, vbN2 in
+                    try library.require("vb_mac_ssh_share_cosign") {
+                        vb_mac_ssh_share_cosign(share, vbP0, vbN0, vbP1, vbN1, UInt64(asker), vbP2, vbN2, $0, $1)
+                    } read: { r in
+                        let tag = try r.u8()
+                        if tag != 0 {
+                            let error = try MacError(tag: tag, from: &r)
+                            try r.finish()
+                            throw error
+                        }
+                        return try r.bytes()
+                    }
+                }
+            }
+        }
+    }
+
+    public static func sshSignSessionCommitment(session: UInt64) throws -> Data {
+        return try library.require("vb_mac_ssh_sign_session_commitment") {
+            vb_mac_ssh_sign_session_commitment(session, $0, $1)
+        } read: { r in
+            try r.bytes()
+        }
+    }
+
+    /// Signs once: any call uses the session up, one that fails too.
+    public static func sshSignSessionFinish(session: UInt64, data: Data, cosigner: UInt8, cosigned: Data) throws -> Data {
+        return try vbSlice(data) { vbP0, vbN0 in
+            try vbSlice(cosigned) { vbP1, vbN1 in
+                try library.require("vb_mac_ssh_sign_session_finish") {
+                    vb_mac_ssh_sign_session_finish(session, vbP0, vbN0, UInt64(cosigner), vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.bytes()
+                }
+            }
+        }
+    }
+
+    public static func sshDescribe(data: Data, key: Data) throws -> SshRequest {
+        return try vbSlice(data) { vbP0, vbN0 in
+            try vbSlice(key) { vbP1, vbN1 in
+                try library.require("vb_mac_ssh_describe") {
+                    vb_mac_ssh_describe(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try SshRequest(from: &r)
+                }
+            }
+        }
+    }
+
+    public static func sshDeviceKey(x963: Data) throws -> Data {
+        return try vbSlice(x963) { vbP0, vbN0 in
+            try library.require("vb_mac_ssh_device_key") {
+                vb_mac_ssh_device_key(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    public static func sshDeviceSignature(der: Data) throws -> Data {
+        return try vbSlice(der) { vbP0, vbN0 in
+            try library.require("vb_mac_ssh_device_signature") {
+                vb_mac_ssh_device_signature(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    public static func sshAuthorizedKey(blob: Data, comment: String) throws -> String {
+        return try vbSlice(blob) { vbP0, vbN0 in
+            try vbSlice(comment) { vbP1, vbN1 in
+                try library.require("vb_mac_ssh_authorized_key") {
+                    vb_mac_ssh_authorized_key(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    let tag = try r.u8()
+                    if tag != 0 {
+                        let error = try MacError(tag: tag, from: &r)
+                        try r.finish()
+                        throw error
+                    }
+                    return try r.string()
+                }
+            }
+        }
+    }
+
+    public static func sshKeyBlob(line: String) throws -> Data {
+        return try vbSlice(line) { vbP0, vbN0 in
+            try library.require("vb_mac_ssh_key_blob") {
+                vb_mac_ssh_key_blob(vbP0, vbN0, $0, $1)
+            } read: { r in
+                let tag = try r.u8()
+                if tag != 0 {
+                    let error = try MacError(tag: tag, from: &r)
+                    try r.finish()
+                    throw error
+                }
+                return try r.bytes()
+            }
+        }
+    }
+
+    public static func sshFingerprint(blob: Data) throws -> String {
+        return try vbSlice(blob) { vbP0, vbN0 in
+            try library.require("vb_mac_ssh_fingerprint") {
+                vb_mac_ssh_fingerprint(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func sshKeyIdField() throws -> String {
+        return try library.require("vb_mac_ssh_key_id_field") {
+            vb_mac_ssh_key_id_field($0, $1)
+        } read: { r in
+            try r.string()
+        }
+    }
+
+    public static func sshSignerField() throws -> String {
+        return try library.require("vb_mac_ssh_signer_field") {
+            vb_mac_ssh_signer_field($0, $1)
+        } read: { r in
+            try r.string()
+        }
+    }
+
+    public static func sshSignerTwo() throws -> String {
+        return try library.require("vb_mac_ssh_signer_two") {
+            vb_mac_ssh_signer_two($0, $1)
+        } read: { r in
+            try r.string()
+        }
+    }
+
+    public static func sshAgentBodyLength(header: Data) throws -> UInt32? {
+        return try vbSlice(header) { vbP0, vbN0 in
+            try library.require("vb_mac_ssh_agent_body_length") {
+                vb_mac_ssh_agent_body_length(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.optional { try $0.u32() }
+            }
+        }
+    }
+
+    public static func sshAgentRequest(body: Data) throws -> SshAgentRequest {
+        return try vbSlice(body) { vbP0, vbN0 in
+            try library.require("vb_mac_ssh_agent_request") {
+                vb_mac_ssh_agent_request(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try SshAgentRequest(from: &r)
+            }
+        }
+    }
+
+    public static func sshAgentIdentities(keys: [SshIdentity]) throws -> Data {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(keys) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_ssh_agent_identities") {
+                vb_mac_ssh_agent_identities(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.bytes()
+            }
+        }
+    }
+
+    public static func sshAgentSignature(signature: Data) throws -> Data {
+        return try vbSlice(signature) { vbP0, vbN0 in
+            try library.require("vb_mac_ssh_agent_signature") {
+                vb_mac_ssh_agent_signature(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.bytes()
+            }
+        }
+    }
+
+    public static func sshAgentFailure() throws -> Data {
+        return try library.require("vb_mac_ssh_agent_failure") {
+            vb_mac_ssh_agent_failure($0, $1)
+        } read: { r in
+            try r.bytes()
         }
     }
 
@@ -1823,6 +2245,43 @@ extension VBMac.PasswordHealth {
             checked: try r.u32(),
             atRisk: try r.u32()
         )
+    }
+}
+
+extension VBMac.SshKey {
+    init(from r: inout VBReader) throws {
+        self.init(
+            keyId: try r.bytes(),
+            publicKey: try r.bytes()
+        )
+    }
+}
+
+extension VBMac.SshRequest {
+    init(from r: inout VBReader) throws {
+        switch try r.u8() {
+        case 0: self = .login(user: try r.string(), hostKey: try r.optional { try $0.bytes() })
+        case 1: self = .signature(namespace: try r.string())
+        default: throw VBMalformed()
+        }
+    }
+}
+
+extension VBMac.SshAgentRequest {
+    init(from r: inout VBReader) throws {
+        switch try r.u8() {
+        case 0: self = .identities
+        case 1: self = .sign(key: try r.bytes(), data: try r.bytes())
+        case 2: self = .other
+        default: throw VBMalformed()
+        }
+    }
+}
+
+extension VBMac.SshIdentity {
+    func write(to vbW: VBFrame) throws {
+        try vbW.bytes(blob)
+        try vbW.string(comment)
     }
 }
 

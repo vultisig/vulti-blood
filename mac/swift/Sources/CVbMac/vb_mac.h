@@ -55,6 +55,106 @@ int32_t vb_mac_breach_prefixes(const uint8_t *entries, size_t entries_len,
 int32_t vb_mac_change_password_url(const uint8_t *host, size_t host_len,
                                    uint8_t *out, size_t out_cap);
 
+int32_t vb_mac_key_share_ssh_new_key(uint64_t key, uint8_t *out,
+                                     size_t out_cap);
+
+int32_t vb_mac_key_share_ssh_public_key(uint64_t key, const uint8_t *key_id,
+                                        size_t key_id_len, uint8_t *out,
+                                        size_t out_cap);
+
+int32_t vb_mac_key_share_ssh_sealed_share(uint64_t key,
+                                          const uint8_t *device_key,
+                                          size_t device_key_len, uint8_t *out,
+                                          size_t out_cap);
+
+int32_t vb_mac_key_share_ssh_sign(uint64_t key, const uint8_t *key_id,
+                                  size_t key_id_len, uint8_t *out,
+                                  size_t out_cap);
+
+int32_t vb_mac_key_share_ssh_cosign(uint64_t key, const uint8_t *key_id,
+                                    size_t key_id_len, const uint8_t *data,
+                                    size_t data_len, uint64_t asker,
+                                    const uint8_t *commitment,
+                                    size_t commitment_len, uint8_t *out,
+                                    size_t out_cap);
+
+int32_t vb_mac_ssh_open_share_begin(const uint8_t *own_key, size_t own_key_len,
+                                    const uint8_t *sealed, size_t sealed_len,
+                                    uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_ssh_open_share_finish(const uint8_t *own_key, size_t own_key_len,
+                                     const uint8_t *sealed, size_t sealed_len,
+                                     const uint8_t *shared, size_t shared_len,
+                                     uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_ssh_share_device_id(uint64_t share, uint8_t *out,
+                                   size_t out_cap);
+
+int32_t vb_mac_ssh_share_epoch(uint64_t share, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_ssh_share_public_key(uint64_t share, const uint8_t *key_id,
+                                    size_t key_id_len, uint8_t *out,
+                                    size_t out_cap);
+
+int32_t vb_mac_ssh_share_sign(uint64_t share, const uint8_t *key_id,
+                              size_t key_id_len, uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_ssh_share_cosign(uint64_t share, const uint8_t *key_id,
+                                size_t key_id_len, const uint8_t *data,
+                                size_t data_len, uint64_t asker,
+                                const uint8_t *commitment,
+                                size_t commitment_len, uint8_t *out,
+                                size_t out_cap);
+
+int32_t vb_mac_ssh_sign_session_commitment(uint64_t session, uint8_t *out,
+                                           size_t out_cap);
+
+int32_t vb_mac_ssh_sign_session_finish(uint64_t session, const uint8_t *data,
+                                       size_t data_len, uint64_t cosigner,
+                                       const uint8_t *answer, size_t answer_len,
+                                       uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_ssh_describe(const uint8_t *data, size_t data_len,
+                            const uint8_t *key, size_t key_len, uint8_t *out,
+                            size_t out_cap);
+
+int32_t vb_mac_ssh_device_key(const uint8_t *x963, size_t x963_len,
+                              uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_ssh_device_signature(const uint8_t *der, size_t der_len,
+                                    uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_ssh_authorized_key(const uint8_t *blob, size_t blob_len,
+                                  const uint8_t *comment, size_t comment_len,
+                                  uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_ssh_key_blob(const uint8_t *line, size_t line_len, uint8_t *out,
+                            size_t out_cap);
+
+int32_t vb_mac_ssh_fingerprint(const uint8_t *blob, size_t blob_len,
+                               uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_ssh_key_id_field(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_ssh_signer_field(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_ssh_signer_two(uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_ssh_agent_body_length(const uint8_t *header, size_t header_len,
+                                     uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_ssh_agent_request(const uint8_t *body, size_t body_len,
+                                 uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_ssh_agent_identities(const uint8_t *keys, size_t keys_len,
+                                    uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_ssh_agent_signature(const uint8_t *signature,
+                                   size_t signature_len, uint8_t *out,
+                                   size_t out_cap);
+
+int32_t vb_mac_ssh_agent_failure(uint8_t *out, size_t out_cap);
+
 int32_t vb_mac_is_code_transfer(const uint8_t *said, size_t said_len,
                                 uint8_t *out, size_t out_cap);
 
