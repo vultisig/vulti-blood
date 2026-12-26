@@ -38,7 +38,7 @@ Of the system part the app uses `window_with`, `on_change` and `every`. Most of 
 | 112 | Rename and Delete are icons on the row: a right-click menu | `VaultViews.swift` 816 to 819 |
 | 114 | Move to is a sheet: a `submenu` with the present folder disabled. Dragging: `carry`, `.ItemOver`, `.ItemDropped` | 824 to 836; 840 to 883 |
 | 83 | `SystemEvent.OpenLink` for otpauth. It holds a secret: not in a log, a description or a script's output. One that comes before the vault is open is kept until then | `VultiMacApp.swift` 109 |
-| 91 | The date field: `date_field`, once it is on `vulti/ui-all`. Keep the stand-in where `ui.date_field_size()` is `.None` | `ItemViews.swift` 404 to 440 |
+| 91 | The date field: `date_field`, as soon as it is on `vulti/ui-all`. Keep the stand-in where `ui.date_field_size()` is `.None` | `ItemViews.swift` 404 to 440 |
 | 105 | The photo from an iPhone: the shell's responder, and `role(.ImportFromDevice, ..)` once the Mac has shown that macOS fills the item | `PhotoViews.swift` 49 to 76 |
 | 107 to 110 | The note editor in a slot, `focus_surface` while it is being written in. Its chords belong to that view, not to `v.key` | `NoteEditor.swift` 1391 |
 
