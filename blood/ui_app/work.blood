@@ -87,6 +87,8 @@ fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys } {
     try {
         if s.memo == 0 { s.memo = app.quick.memo(s.open.unlocked)? }
         let _ = s.start(.Vault, .Quick { work: app.quick.work_of(s.open, s.memo) })
+        // And the system's list of passkeys and codes (UnlockedDevice.swift:793).
+        s.ask(.App, app.fill.listing(s.open.contents.entries), .System { wanted: .Nothing })
     } catch { e => s.error = s.said(e) }
 }
 
@@ -206,7 +208,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             if !s.open.stored.decoy { for b in s.open.contents.blobs { app.blobs.remove(b) } }
             let main = s.open.stored.remove()?
             s.close()
-            if main { app.quick.erase() }
+            if main { app.quick.erase(); s.ask(.App, .ListClear, .System { wanted: .Nothing }) }
             s.has_main = app.stored.has_main()
             s.main_one = app.stored.main_one_device()
             s.rest()

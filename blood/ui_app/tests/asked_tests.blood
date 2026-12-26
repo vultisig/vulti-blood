@@ -1,0 +1,69 @@
+/// What the app asks of the system unseen: its list of a vault's passkeys and codes, and the help's file.
+namespace app.asked_tests
+
+const T0: u64 = 1766700000
+
+fn told(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>) -> str {
+    std.sync.Shared.with_mutex<app.host.Table, str>(t, |mut t: app.host.Table| -> str { let all = std.text.join(t.asked, ", "); t.asked = []; all })
+}
+fn says(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>, move a: ui_shell.jobs.Answer) { std.sync.Shared.with_mutex<app.host.Table, ()>(t, |mut t: app.host.Table| t.say.push(move a)) }
+
+test "the system's list is made anew when the store of Get is, once for a change, and emptied with the vault" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        for _ in 0..4 { says(table, .Yes) }
+        let w = app.items_tests.opened()?
+        app.work(mut w.s)
+        w.settle()
+        assert told(table) == "list"
+        w.settle()
+        assert told(table) == ""
+        w.s.open.save(app.core_tests.login("new.example", "ann", "x", "", T0 + 100)?, T0 + 100)?
+        app.work(mut w.s)
+        w.settle()
+        assert told(table) == "list"
+        // Every login of a site goes: which of them a site is offered under is the shell's to say.
+        let e = app.core_tests.login("new.example", "bob", "y", "", T0 + 100)?
+        let all: Vec<vault.entry.Entry> = []
+        for name in ["ann", "bob", "bob", ""] { let x = e.clone(); x.quick = true; x.username = name.clone(); x.totp = .Some(vault.entry.Totp { secret: "JBSWY3DPEHPK3PXP", issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false }); all.push(x) }
+        assert app.fill.listing(all) is .List { passkeys, logins } && passkeys.is_empty() && logins == [ui_shell.listed.Code { site: "new.example", label: "ann" }, ui_shell.listed.Code { site: "new.example", label: "bob" }, ui_shell.listed.Code { site: "new.example", label: "" }]
+        w.s.todo.push(.DeleteVault)
+        app.work(mut w.s)
+        w.settle()
+        assert told(table) == "list clear" && !w.s.open.there()
+        w.s.close()
+    }
+}
+
+fn title(s: app.App) -> str { if s.system.about.doc is .Some(d) { d.privacy.title.clone() } else { "" } }
+
+test "the help's file: the kept one at once, a newer one in its place, and what does not read changes nothing" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let s = app.App.new(app.words.Words.english())
+        // Asked once, however often the page is opened while it is on its way.
+        s.todo = [.System { work: .LoadHelp }, .System { work: .LoadHelp }]
+        app.work(mut s)
+        assert told(table) == "fetch" && s.system.about.loading && !s.system.about.failed
+        app.system.heard(mut s, .Help, .Failed)?
+        assert s.system.about.failed && !s.system.about.loading && title(s) == ""
+        app.system.heard(mut s, .Help, .Bytes { bytes: std.bytes.of_str(app.d_settings_tests.HELP) })?
+        assert !s.system.about.failed && title(s) == "Privacy" && app.help.kept().is_some()
+        app.system.heard(mut s, .Help, .Failed)?
+        app.system.heard(mut s, .Help, .Bytes { bytes: std.bytes.of_str("{}") })?
+        assert !s.system.about.failed && title(s) == "Privacy"
+        app.system.heard(mut s, .Help, .Bytes { bytes: std.bytes.of_str(app.d_settings_tests.HELP.replace("\"title\":\"Privacy\"", "\"title\":\"Newer\"")) })?
+        assert title(s) == "Newer"
+        // The next start has it before anything comes.
+        let next = app.App.new(app.words.Words.english())
+        next.todo = [.System { work: .LoadHelp }]
+        app.work(mut next)
+        assert title(next) == "Newer" && told(table) == "fetch"
+    }
+}

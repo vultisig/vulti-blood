@@ -220,11 +220,12 @@ pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink
 pub fn draw_screen(_s: app.App, mut _v: ui.View<app.Msg>, _t: Screen, _c: app.look.Ink) { }
 
 /// What the group asked the system for (`App.ask`), so that the answer finds its way.
-pub enum Wanted { Nothing, SafariOn }
+pub enum Wanted { Nothing, SafariOn, Help }
 
 /// The answer to it. Its bytes are this function's to wipe.
 pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     if w is .SafariOn { s.system.browsers.safari = if a is .Yes { .Some(true) } else if a is .No { .Some(false) } else { .None } }
+    if w is .Help { if a is .Bytes { bytes } { help_came(mut s, bytes) } else { help_came(mut s, []) } }
     app.host.wipe(move a)
 }
 

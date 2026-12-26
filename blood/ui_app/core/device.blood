@@ -12,6 +12,9 @@ pub service Disk {
     fn names(folder: str) -> Vec<str>;
     /// When it was last written, in Unix seconds; 0 when that is not known, or there is no such file.
     fn changed(name: str) -> u64;
+    /// `f` while nobody else, in this process or another, is in an `alone` of the same `name`: to read a file and write it again. Only this
+    /// waits; `read` and `write` do not. In memory there is nobody else.
+    fn alone(_name: str, f: || -> ()) { f() }
 }
 
 /// This device's keys. On the Mac: the Secure Enclave's, behind Touch ID.
@@ -68,6 +71,14 @@ pub layer Folder(move root: str): Disk needs { std.sys.Fs, std.os.Libc } {
     fn changed(name: str) -> u64 {
         let ns = try { std.sys.Fs.stat("$root/$name")?.modified.ns } catch { _ => return 0 }
         if ns <= 0 { 0 } else { (ns / 1000000000).to_u64() }
+    }
+    /// The lock is a file of its own beside it, `.<name>.lock`, which stays. Where it cannot be made it goes on without, as the Swift app does
+    /// (SharedContainer.swift:517).
+    fn alone(name: str, f: || -> ()) {
+        let _ = try std.sys.Fs.make_dir_all(std.path.parent("$root/$name") ?? root)
+        let held = try std.sys.Fs.lock_path("$root/$name")
+        f()
+        match move held { .Ok(l) => l.release(), .Err(_) => () }
     }
 }
 

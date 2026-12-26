@@ -177,6 +177,15 @@ saves: an edit that does not reach the vault~app/core/browse.blood~s/^          
 saves: a code is no change of its login~app/core/browse.blood~s/^            e.edit_of = .Some(all\[k\].username.clone())$//~the browser saves, edits
 saves: a code goes on whichever login is first~app/core/browse.blood~s/if names.len() > 1 { return .Pick/if false { return .Pick/~the browser saves, edits
 saves: Get does not know the edit~app/core/browse.blood~s/^                app.fill.put_in(s, host, .Some(before.clone()).*$//~the browser saves, edits
+codes out: the app and AutoFill write at once~app/core/device.blood~s/^        let held = try std.sys.Fs.lock_path.*$/        let held: Result<(), ()> = .Err(())/; s/^        match move held .*$/        if held is .Ok(_) { return }/~two that write the codes
+codes out: a piece is added without the lock~app/core/fill.blood~s/^    app.device.Disk.alone(CODES_OUT) { left = add_piece(b, now) }$/    left = add_piece(b, now)/~two that write the codes
+codes out: they are taken without the lock~app/core/fill.blood~s/^    app.device.Disk.alone(CODES_OUT) { all = /    { all = /~two that write the codes
+listed: the system's list is never made~app/work.blood~s/^        s.ask(.App, app.fill.listing.*$//~the system's list is made
+listed: a deleted vault stays listed~app/work.blood~s/; s.ask(.App, .ListClear, .System { wanted: .Nothing }) }/ }/~the system's list is made
+listed: a site's logins are one already~app/core/fill.blood~s/    for l in code_logins(entries) { logins.push/    for l in listed_codes(entries, []) { logins.push/~the system's list is made
+help: it is never fetched~app/screens/d_docs.blood~s/^    s.ask(.App, .Fetch .*$//~the help's file
+help: it is fetched again and again~app/screens/d_docs.blood~s/^    if s.system.about.loading { return }$//~the help's file
+help: a reply that does not read is told over the copy~app/screens/d_docs.blood~s/else if s.system.about.doc.is_none() {/else {/~the help's file
 agents: how long an access was is forgotten~app/screens/d_agent.blood~s/let _ = app.host.Host.now(.Keep { key: KEPT_MINUTES, value: s.system.minutes })/let _ = 0u64/~how long an agent's access
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi

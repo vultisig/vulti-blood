@@ -1,0 +1,52 @@
+/// `main/codes-out.json`, which the app and its AutoFill extension both read and write again: neither loses what the other did meanwhile.
+/// The two are tasks here. The lock is one of open files, so two processes are to it as two tasks are.
+namespace app.alone_tests
+
+const T0: u64 = 1766700000
+const ROUNDS: u64 = 40
+
+fn login(user: str) -> app.quick.Found {
+    app.quick.Found { site: "half.example", username: user.clone(), password: "x", totp: .Some(vault.entry.Totp { secret: "JBSWY3DPEHPK3PXP", issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 1, alone: false, fixed: false }) }
+}
+fn leaves(n: u64, user: str) -> u64 needs { app.device.Disk, key_shares.Vc } {
+    let left: u64 = 0
+    for _ in 0..n { if !app.fill.leave_piece(login(user), true, T0).is_empty() { left += 1 } }
+    left
+}
+
+test "two that write the codes at once lose none, and neither does the app that takes them" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, key_shares.Os, key_shares.System } {
+        let dir = std.r#test.TempDir.with_prefix("codes-out")?
+        defer dir.close_quiet()
+        provide { app.device.Folder(dir.path().clone()) } {
+        // Five of each are ten, the most that are kept.
+        for _ in 0..ROUNDS {
+            let (a, b): (u64, u64) = (0, 0)
+            scope {
+                let one = fork { leaves(5, "ann") }
+                let two = fork { leaves(5, "bob") }
+                a = std.tasks.Task.join_ok(move one)
+                b = std.tasks.Task.join_ok(move two)
+            }
+            assert a == 5 && b == 5
+            let all = app.fill.take_pieces(T0)
+            let ann: u64 = 0
+            for x in all { if std.text.from_utf8_lossy(x).contains("ann") { ann += 1 } }
+            assert all.len() == 10 && ann == 5
+        }
+        // One leaves them while the other takes them.
+        for _ in 0..ROUNDS {
+            let (a, taken): (u64, u64) = (0, 0)
+            scope {
+                let one = fork { leaves(9, "ann") }
+                let two = fork { let n: u64 = 0; for _ in 0..150 { n += app.fill.take_pieces(T0).len() }; n }
+                a = std.tasks.Task.join_ok(move one)
+                taken = std.tasks.Task.join_ok(move two)
+            }
+            assert a == 9
+            assert taken + app.fill.take_pieces(T0).len() == 9
+        }
+        assert app.device.Disk.names("main") == [".codes-out.json.lock"]
+        }
+    }
+}

@@ -507,6 +507,12 @@ fn leave_piece(l: app.quick.Found, back: bool, now: u64) -> str needs { app.devi
     b.push_str("},\"at\":$now")
     if back && !t.fixed { b.push_str(",\"back\":true") }
     b.push_str("}")
+    let left = false
+    app.device.Disk.alone(CODES_OUT) { left = add_piece(b, now) }
+    if left { id } else { "" }
+}
+/// One more in the file, which is read and written again: `alone`, or what the other of app and extension does meanwhile is lost.
+fn add_piece(b: [u8], now: u64) -> bool needs { app.device.Disk } {
     let all = pieces_left(now)
     defer wipe_all(mut all)
     let whole = std.bytes.Bytes.new()
@@ -515,7 +521,7 @@ fn leave_piece(l: app.quick.Found, back: bool, now: u64) -> str needs { app.devi
     for i in std.u64.saturating_sub(all.len() + 1, MOST_CODES)..all.len() { whole.push_bytes(all[i]); whole.push_byte(',') }
     whole.push_bytes(b)
     whole.push_str("]}")
-    if app.device.Disk.write(CODES_OUT, whole) { id } else { "" }
+    app.device.Disk.write(CODES_OUT, whole)
 }
 fn wipe_all(mut all: Vec<Vec<u8>>) { for x in mut all { x.zeroize() } }
 
@@ -537,8 +543,8 @@ fn pieces_left(now: u64) -> Vec<Vec<u8>> needs { app.device.Disk } {
 
 /// For the app, at its start and when it comes to the front: the pieces the extension left, which go from the disk.
 pub fn take_pieces(now: u64) -> Vec<Vec<u8>> needs { app.device.Disk } {
-    let all = pieces_left(now)
-    app.device.Disk.remove(CODES_OUT)
+    let all: Vec<Vec<u8>> = []
+    app.device.Disk.alone(CODES_OUT) { all = pieces_left(now); app.device.Disk.remove(CODES_OUT) }
     all
 }
 
@@ -594,10 +600,8 @@ pub fn listed_keys(entries: [vault.entry.Entry]) -> Vec<Key> {
     out
 }
 
-/// And for the fields of codes: one line for each site that has a login with a code (`codeLogins`, `codeLabels`). A site's
-/// only one by its username; of several the one last signed in with there (`picked`: site and label, as the system lists it
-/// now), else the site itself.
-pub fn listed_codes(entries: [vault.entry.Entry], picked: [(str, str)]) -> Vec<(str, str)> {
+/// Every login with a code, by its site, each once (`codeLogins`).
+fn code_logins(entries: [vault.entry.Entry]) -> Vec<(str, str)> {
     let logins: Vec<(str, str)> = []
     for e in entries {
         if !e.quick || e.deleted || e.host.is_empty() { continue }
@@ -609,6 +613,24 @@ pub fn listed_codes(entries: [vault.entry.Entry], picked: [(str, str)]) -> Vec<(
         for l in logins { if l.0 == host && l.1 == e.username { had = true } }
         if !had { logins.push((host, e.username.clone())) }
     }
+    logins
+}
+
+/// `PasskeyList.replace`: the whole list anew, for `App.ask`. All the logins of a site go: the shell keeps the label that was picked last,
+/// which only the system knows, and gives each site one (`ui_shell.listed.labels`).
+pub fn listing(entries: [vault.entry.Entry]) -> ui_shell.jobs.Job {
+    let passkeys: Vec<ui_shell.listed.Passkey> = []
+    for k in listed_keys(entries) { passkeys.push(ui_shell.listed.Passkey { site: k.rp_id.clone(), user: k.user_name.clone(), id: k.credential_id.clone(), handle: k.user_handle.clone() }) }
+    let logins: Vec<ui_shell.listed.Code> = []
+    for l in code_logins(entries) { logins.push(ui_shell.listed.Code { site: l.0.clone(), label: l.1.clone() }) }
+    .List { passkeys, logins }
+}
+
+/// And for the fields of codes: one line for each site that has a login with a code (`codeLogins`, `codeLabels`). A site's
+/// only one by its username; of several the one last signed in with there (`picked`: site and label, as the system lists it
+/// now), else the site itself.
+pub fn listed_codes(entries: [vault.entry.Entry], picked: [(str, str)]) -> Vec<(str, str)> {
+    let logins = code_logins(entries)
     let hosts: std.BTreeSet<str> = std.BTreeSet.new()
     for l in logins { let _ = hosts.insert(l.0.clone()) }
     let out: Vec<(str, str)> = []

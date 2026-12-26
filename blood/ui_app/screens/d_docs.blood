@@ -11,6 +11,8 @@ pub struct About {
     version: str = "? (?)"
     doc: Option<app.help.Doc> = .None
     failed: bool = false
+    /// The file is asked for, and has not come.
+    loading: bool = false
     /// "How it works" is open.
     tech: bool = false
     /// The help window, and the pages one over the other in it, Docs under them.
@@ -22,13 +24,16 @@ pub struct About {
 /// `HelpStore.load`: the kept copy at once, and a newer one when it comes.
 fn load_help(mut s: app.App) needs { app.device.Disk } {
     if s.system.about.doc.is_none() { s.system.about.doc = app.help.kept() }
+    if s.system.about.loading { return }
+    s.system.about.loading = true
     s.system.about.failed = false
-    // STAND-IN: nothing fetches it yet (a job of the shell's); what comes goes to `help_came`.
-    help_came(mut s, [])
+    // `most` is what `read` still takes. What comes goes to `help_came`.
+    s.ask(.App, .Fetch { url: app.help.FILE, accept: "application/json", most: app.help.MOST - 1 }, .System { wanted: .Help })
 }
 
 /// The file, or nothing. One that does not read leaves the copy there is.
 fn help_came(mut s: app.App, bytes: [u8]) needs { app.device.Disk } {
+    s.system.about.loading = false
     if app.help.read(bytes) is .Some(d) { s.system.about.doc = .Some(d); s.system.about.failed = false; app.help.keep(bytes) }
     else if s.system.about.doc.is_none() { s.system.about.failed = true }
 }
