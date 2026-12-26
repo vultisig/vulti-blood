@@ -50,6 +50,7 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device
         }
     }
     agent_turn(mut s)
+    agent_words(mut s)
     box_turn(mut s)
     bots_turn(mut s)
     start_look(mut s)

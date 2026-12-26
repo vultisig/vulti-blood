@@ -32,8 +32,13 @@ pub struct State {
     rows: Vec<ui.VList> = []
     rows_room: f32 = 0.0
     minutes: u64 = 60
+    /// As they are kept on this Mac. 0: not read yet.
+    minutes_kept: u64 = 0
     closed: Closed = Closed {}
     grant: Option<Grant> = .None
+    /// When it ends, as the system says the hour, and which end that is.
+    till: str = ""
+    till_of: u64 = 0
     /// The vault was locked since the last turn.
     lapsed: bool = false
     /// The SSH agent (screens/d_ssh.blood).

@@ -50,10 +50,10 @@ Each is drawn at six window sizes; no button or field leaves the window. **Frame
 
 | | |
 |---|---|
-| Tests of the group | 67 of 67 |
-| All groups' | 259 of 259, 6 of them slow, 2026-12-26 23:10 UTC. One of the slow ones, a restored backup, needs 95 s on this machine and its limit is 90: it ran with a longer one. Main without this work needs as long |
+| Tests of the group | 68 of 68 |
+| All groups' | 261 of 261, 6 of them slow, 2026-12-26 23:27 UTC. One of the slow ones, a restored backup, needs 95 s on this machine and its limit is 90: it ran with a longer one. Main without this work needs as long |
 | The helpers as real programs (`helpers-check.py`): agent, browser, an SSH client, and strangers, against the app's side on Linux | all well; OpenSSL verifies the SSH signature. With the caller's check broken, four of them fail |
-| Broken copies | browser and agents 28 of 28, SSH 15 of 15, settings and help 9 of 9, bots 20 of 20, AutoFill and the locked activity 18 of 18, saves while locked 5 of 5 |
+| Broken copies | browser and agents 29 of 29, SSH 15 of 15, settings and help 9 of 9, bots 20 of 20, AutoFill and the locked activity 18 of 18, saves while locked 5 of 5 |
 
 A grant that the app seals for a bot is opened in the test with the bot's key by the core's own code. **No vulti-agent has opened one.**
 
@@ -64,7 +64,7 @@ The activity of a locked device is read a few seconds after an unlock, beside th
 
 - AutoFill beside the app: both write `main/codes-out.json` and `main/activity.bin` with no lock between them. The Swift has one for the first. Two writes at the same moment can lose one line.
 - `quick.bin` has no halves of codes that need two devices: `core/quick.work_of` leaves out the core's `code_pieces` (UnlockedDevice.swift 162), so Get and AutoFill do not find such a code yet.
-- The agent's banner says its hour in UTC; how long an agent's access was given last is not kept over a restart; the times are three links and not a pop-up.
+- How long an agent's access lasts is chosen from three links beside one another, not from a pop-up button.
 - The help's file is read from the bundle alone: nothing fetches a newer one.
 - A key the keychain refuses to delete is not told: there is no text for it in the tables.
 - The menus' words in ten languages are from memory. `mac/ui-probes/system/menuwords.sh` has the Mac's.

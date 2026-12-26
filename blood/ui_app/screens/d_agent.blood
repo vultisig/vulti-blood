@@ -457,7 +457,7 @@ pub fn over_list(s: app.App) -> f32 {
     let g = s.system.grant ?? { return 0.0 }
     app.lines_high(agent_line(s, g.count, g.until_ms), s.w - 130.0, app.look.BODY) + 16.0
 }
-fn agent_line(s: app.App, n: u64, until_ms: u64) -> str { s.words.count(n, "An agent may change {0} passwords until {1}.", [clock(until_ms / 1000)]) }
+fn agent_line(s: app.App, n: u64, until_ms: u64) -> str { s.words.count(n, "An agent may change {0} passwords until {1}.", [if s.system.till_of == until_ms && !s.system.till.is_empty() { s.system.till.clone() } else { clock(until_ms / 1000) }]) }
 
 pub fn draw_banner(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let g = s.system.grant ?? { return }
@@ -468,5 +468,24 @@ pub fn draw_banner(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     }
 }
 
-/// STAND-IN: the hour in UTC, until the shell's dates are joined.
+/// `@AppStorage`'s name in the Swift app (AgentViews.swift 11).
+const KEPT_MINUTES: str = "agentGrantMinutes"
+
+/// The end of the access as the system says it, and how long was given last, which the next question begins with.
+fn agent_words(mut s: app.App) needs { app.host.Host } {
+    if s.system.minutes_kept == 0 {
+        let n = std.num.parse_u64(app.host.Host.now(.Kept { key: KEPT_MINUTES }).text()) ?? 0
+        for t in TIMES { if t.0 == n { s.system.minutes = n } }
+        s.system.minutes_kept = s.system.minutes
+    } else if s.system.minutes != s.system.minutes_kept {
+        s.system.minutes_kept = s.system.minutes
+        let _ = app.host.Host.now(.Keep { key: KEPT_MINUTES, value: s.system.minutes })
+    }
+    let end = if s.system.grant is .Some(g) { g.until_ms } else { 0 }
+    if end == s.system.till_of { return }
+    s.system.till_of = end
+    s.system.till = if end == 0 { "" } else { app.host.Host.now(.Time { at: (end / 1000).to_i64() }).text() }
+}
+
+/// The hour in UTC, where the system says none.
 fn clock(at: u64) -> str { let m = at / 60 % 1440; "${m / 60}:${if m % 60 < 10 { "0" } else { "" }}${m % 60}" }

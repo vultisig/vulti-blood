@@ -371,3 +371,43 @@ test "while an agent has access the list says so, with its end and a way to stop
     }
     assert std.text.join(wrong, "\n") == ""
 }
+
+struct Number { n: u64 }
+/// A Mac that has kept a number, says the hour, and nothing else.
+layer Says(kept: std.sync.Shared<std.sync.Mutex<Number>>): app.host.Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 { let j = move job; app.host.spent(move j); 0 }
+    fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
+    fn leave(_ticket: u64) { }
+    fn end(move _a: ui_shell.jobs.Answer) { }
+    fn now(ask: app.host.Now) -> app.host.Said {
+        match ask {
+            .Kept { key } => if key == "agentGrantMinutes" { .Text { text: "${kept.with_mutex { mut x => x.n }}" } } else { .No }
+            .Keep { key, value } => { assert key == "agentGrantMinutes"; kept.with_mutex { mut x => x.n = value }; .Yes }
+            .Time { at } => .Text { text: "the hour of $at" }
+            _ => .No
+        }
+    }
+}
+
+test "how long an agent's access was given last is kept, and its end is said as the system says it" {
+    let kept = std.sync.Shared.new_mutex<Number>(Number { n: 1440 })
+    defer std.sync.Shared.release_mutex<Number>(move kept)
+    provide { Says(kept) } {
+        let s = app.App.new(app.words.Words.english())
+        app.system.agent_words(mut s)
+        assert s.system.minutes == 1440
+        s.system.minutes = 10080
+        app.system.agent_words(mut s)
+        s.system.grant = .Some(app.system.Grant { count: 2, until_ms: 7000 })
+        app.system.agent_words(mut s)
+        assert app.system.agent_line(s, 2, 7000) == "An agent may change 2 passwords until the hour of 7."
+        // A new start has it; a number that is none of the three is not taken.
+        let t = app.App.new(app.words.Words.english())
+        app.system.agent_words(mut t)
+        assert t.system.minutes == 10080
+        kept.with_mutex { mut x => x.n = 7 }
+        let u = app.App.new(app.words.Words.english())
+        app.system.agent_words(mut u)
+        assert u.system.minutes == 60
+    }
+}
