@@ -70,12 +70,12 @@ impl LoginPage for RustRef {
 }
 
 /// What the caller of `of_proposal` passes for the two sites: Vulti's
-/// `normalize_host` of the entry's host and of the login page's host,
-/// empty where there is none.
+/// `site_of_login` of the entry's host and `normalize_host` of the login
+/// page's host, empty where there is none.
 pub fn sites(login_url: &str, host: &str) -> (String, String) {
-    let site = vulti_core::quick::normalize_host(host).unwrap_or_default();
+    let site = vulti_core::sites::site_of_login(host).unwrap_or_default();
     let page = reference::login_page::parse(login_url, reference::login_page::Source::Given)
-        .and_then(|p| vulti_core::quick::normalize_host(&p.host).ok())
+        .and_then(|p| vulti_core::sites::normalize_host(&p.host).ok())
         .unwrap_or_default();
     (site, page)
 }

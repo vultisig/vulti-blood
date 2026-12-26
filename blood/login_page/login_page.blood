@@ -295,6 +295,11 @@ fn url_host(host: str) -> Option<str> {
     .Some(host.clone())
 }
 
+// `ends_in_number`, `ipv4` and `number` are from sites.rs (`ipv4_number`).
+
+/// Whether browsers take `host` (lowercase, no trailing dot) for an IPv4
+/// address or for nothing at all: the WHATWG URL standard's "ends in a
+/// number" check.
 fn ends_in_number(host: str) -> bool {
     let last: view str = match rfind(host, ".") {
         .Some(i) => host[i + 1..],
@@ -302,11 +307,11 @@ fn ends_in_number(host: str) -> bool {
     }
     let digits = true
     for i in 0..last.len() { digits = digits && login_page.text.is_digit(last.byte(i)) }
-    digits || number(last).is_some()
+    !last.is_empty() && (digits || number(last).is_some())
 }
 
-/// An IPv4 address as browsers read one: up to four numbers, the last
-/// filling what is left (`127.1`).
+/// The WHATWG IPv4 parser: one to four numbers, the last of them filling
+/// the bytes that are left.
 fn ipv4(host: str) -> Option<str> {
     let parts = std.text.split_views(host, ".")
     if parts.len() > 4 { return .None }
@@ -326,8 +331,8 @@ fn ipv4(host: str) -> Option<str> {
     .Some("${ip / 16777216}.${ip / 65536 % 256}.${ip / 256 % 256}.${ip % 256}")
 }
 
-/// A part of an IPv4 address: decimal, octal after `0`, hex after `0x`; at
-/// most 32 bits. `s` is lowercase.
+/// One number of an IPv4 address: hex after `0x` (`0x` alone is 0), octal
+/// after `0`, otherwise decimal. One too large for 64 bits is too large.
 fn number(s: str) -> Option<u64> {
     if s.is_empty() { return .None }
     if s == "0x" { return .Some(0) }
@@ -342,8 +347,8 @@ fn number(s: str) -> Option<u64> {
     }
     let n: u64 = 0
     for i in from..s.len() {
-        n = n * radix.to_u64() + login_page.quick_host.digit(s.byte(i), radix)?.to_u64()
-        if n > 4294967295 { return .None }
+        let d = login_page.quick_host.digit(s.byte(i), radix)?.to_u64()
+        n = std.u64.saturating_add(std.u64.saturating_mul(n, radix.to_u64()), d)
     }
     .Some(n)
 }
@@ -519,10 +524,10 @@ fn site_url(host: str) -> Option<str> {
 /// (the same registrable domain). A single locked device can so never point
 /// a login at another site.
 ///
-/// `login_url` and `host` are the entry's. `site` and `page_site` are what
-/// Rust's `normalize_host` gives for `host` and for the login page's host,
-/// `.None` where it fails: it needs the public suffix list, which is not
-/// ported, so the caller passes them.
+/// `login_url` and `host` are the entry's. `site` is what Rust's
+/// `site_of_login` gives for `host`, `page_site` what its `normalize_host`
+/// gives for the login page's host, `.None` where it fails: they need the
+/// public suffix list, which is not ported, so the caller passes them.
 pub fn of_proposal(
     login_url: Option<str>,
     host: str,

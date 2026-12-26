@@ -1,7 +1,8 @@
 # login_page: what the hardening fixed
 
 Reference: Vulti branch `harden-login_page`, from `336499a3` to
-`c9d8299b31a074a004b1d912b62155af2a5b3ee6` (not pushed). The Rust tests are
+`c9d8299b31a074a004b1d912b62155af2a5b3ee6`. The port and its harness are at
+3f6bfc16 now (reports/mac/older/login_page.md). The Rust tests are
 in `crates/vulti-core/src/login_page.rs`; the Blood tests in
 `login_page_tests.blood` have the same names in words.
 

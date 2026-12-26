@@ -41,10 +41,10 @@ int32_t vb_login_page_open(const uint8_t *host, size_t host_len,
  * `login_url` (empty: none) and `host`.
  *
  * It compares registrable domains, which need the public suffix list. That
- * list is not ported, so the caller passes what quick::normalize_host
- * gives, empty where it fails:
- *   `site`       normalize_host(host)
- *   `page_site`  normalize_host(the host of login_url); empty when
+ * list is not ported, so the caller passes what these two of sites.rs
+ * give, empty where they fail:
+ *   `site`       sites::site_of_login(host)
+ *   `page_site`  sites::normalize_host(the host of login_url); empty when
  *                login_url is not an address
  * The Blood port decides with these. The Rust reference runs Vulti's own
  * code, which looks both up itself: it only checks that they are UTF-8. */

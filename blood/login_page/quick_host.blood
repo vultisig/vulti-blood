@@ -1,5 +1,6 @@
-// From vulti-core's quick.rs: only the checks of `normalize_host`, that is
-// whether it gives a host at all.
+// From vulti-core's sites.rs: only the checks of `normalize_host`, that is
+// whether it gives a host at all. (It was in quick.rs, which gives the file
+// its name.)
 //
 // Not here: what it gives. For a name, that is the registrable domain, from
 // the public suffix list (the `psl` crate), which is not ported; whoever
@@ -11,7 +12,9 @@ namespace login_page.quick_host
 
 /// Whether Rust's `normalize_host(host)` is `Ok`.
 pub fn is_host(host: str) -> bool {
-    let h = login_page.text.to_lower(login_page.text.trim_end_dots(login_page.text.trim(host)))
+    // Without the one trailing dot of a full name.
+    let t = login_page.text.trim(host)
+    let h = login_page.text.to_lower(if t.ends_with(".") { t[..t.len() - 1] } else { t })
     // IP literals have no registrable domain and must never go through the
     // suffix list, or 10.0.1.10 and 192.168.1.10 would share a slot.
     let b: [u8] = h

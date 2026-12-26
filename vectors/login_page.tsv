@@ -188,7 +188,7 @@ of_proposal	https://login.127.0.0.1/x	127.0.0.1	127.0.0.1		\x00
 normalize	https://127.1/x	example.com	\x01https://127.0.0.1/x
 normalize	127.1:8443/x	example.com	\x01https://127.0.0.1:8443/x
 open	127.1		\x01https://127.0.0.1/
-of_proposal	https://login.127.1/x	127.1	127.1		\x00
+of_proposal	https://login.127.1/x	127.1	127.0.0.1		\x00
 normalize	https://2130706433/x	example.com	\x01https://127.0.0.1/x
 normalize	2130706433:8443/x	example.com	\x00
 open	2130706433		\x00
@@ -196,23 +196,23 @@ of_proposal	https://login.2130706433/x	2130706433	2130706433		\x00
 normalize	https://0x7f.0.0.1/x	example.com	\x01https://127.0.0.1/x
 normalize	0x7f.0.0.1:8443/x	example.com	\x01https://127.0.0.1:8443/x
 open	0x7f.0.0.1		\x01https://127.0.0.1/
-of_proposal	https://login.0x7f.0.0.1/x	0x7f.0.0.1	0.1		\x00
+of_proposal	https://login.0x7f.0.0.1/x	0x7f.0.0.1	127.0.0.1		\x00
 normalize	https://0177.0.0.1/x	example.com	\x01https://127.0.0.1/x
 normalize	0177.0.0.1:8443/x	example.com	\x01https://127.0.0.1:8443/x
 open	0177.0.0.1		\x01https://127.0.0.1/
-of_proposal	https://login.0177.0.0.1/x	0177.0.0.1	0.1		\x00
+of_proposal	https://login.0177.0.0.1/x	0177.0.0.1	127.0.0.1		\x00
 normalize	https://01.2.3.4/x	example.com	\x01https://1.2.3.4/x
 normalize	01.2.3.4:8443/x	example.com	\x01https://1.2.3.4:8443/x
 open	01.2.3.4		\x01https://1.2.3.4/
-of_proposal	https://login.01.2.3.4/x	01.2.3.4	3.4		\x00
+of_proposal	https://login.01.2.3.4/x	01.2.3.4	1.2.3.4		\x00
 normalize	https://256.256.256.256/x	example.com	\x00
 normalize	256.256.256.256:8443/x	example.com	\x00
 open	256.256.256.256		\x00
-of_proposal	https://login.256.256.256.256/x	256.256.256.256	256.256		\x00
+of_proposal	https://login.256.256.256.256/x	256.256.256.256	256.256.256.256		\x00
 normalize	https://1.2.3.4.5/x	example.com	\x00
 normalize	1.2.3.4.5:8443/x	example.com	\x00
 open	1.2.3.4.5		\x00
-of_proposal	https://login.1.2.3.4.5/x	1.2.3.4.5	4.5		\x00
+of_proposal	https://login.1.2.3.4.5/x	1.2.3.4.5	1.2.3.4.5		\x00
 normalize	https://1.2.3.4./x	example.com	\x01https://1.2.3.4/x
 normalize	1.2.3.4.:8443/x	example.com	\x01https://1.2.3.4:8443/x
 open	1.2.3.4.		\x01https://1.2.3.4/
@@ -1863,8 +1863,8 @@ of_proposal	https://bank.com/in	b\xd0\xb0nk.com		bank.com	\x00
 of_proposal	https://mnchen-3ya.de/in	xn--mnchen-3ya.de	xn--mnchen-3ya.de	mnchen-3ya.de	\x00
 of_proposal	https://192.168.1.10/in	10.0.1.10	10.0.1.10	192.168.1.10	\x00
 of_proposal	https://1.10/in	10.0.1.10	10.0.1.10	1.0.0.10	\x00
-of_proposal	https://10.0.0.01/in	5.5.0.01	0.01	10.0.0.1	\x00
-of_proposal	https://10.0.0.1/in	0.1	0.1	10.0.0.1	\x00
+of_proposal	https://10.0.0.01/in	5.5.0.01	5.5.0.1	10.0.0.1	\x00
+of_proposal	https://10.0.0.1/in	0.1	0.0.0.1	10.0.0.1	\x00
 of_proposal	https://[::ffff:10.0.0.1]/in	10.0.0.1	10.0.0.1	::ffff:10.0.0.1	\x00
 of_proposal	https://bank.com/in			bank.com	\x00
 normalize	https://[::1]/	::1	\x00
@@ -2117,7 +2117,7 @@ of_proposal	\xf4\x90\x80\x80	example.com	example.com	example.com	-
 of_proposal	https://example.com/x	\xf4\x90\x80\x80	example.com	example.com	-
 of_proposal	https://example.com/x	example.com	\xf4\x90\x80\x80	example.com	-
 of_proposal	https://example.com/x	example.com	example.com	\xf4\x90\x80\x80	-
-of_proposal	https://jo@41.105.222.75/1N;\\f:?	www.41.105.222.75	222.75		\x00
+of_proposal	https://jo@41.105.222.75/1N;\\f:?	www.41.105.222.75	www.41.105.222.75		\x00
 normalize	https://::1]/SignIn	www.::1]	\x00
 normalize	http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaqaaaaaaaaaa	www.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaakaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aa	\x01http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaqaaaaaaaaaa/
 of_proposal	http://[1:1.2.3.4::]/users/sign_in	\tw\x7fw.[1			\x00
@@ -2203,7 +2203,7 @@ normalize	https://143.109.158.244/login#top	www.143.109.158.244	\x01https://143.
 of_proposal	https://[1.2.3.4]/pkD7Ku	exawmple.i	exawmple.i	1.2.3.4	\x00
 normalize	HttpS://my-bank.com.br/l/cvx8769k	my-bank.com.br	\x01https://my-bank.com.br/l/cvx8769k
 open	xn--bcher-kva.exampl.xn--p1ai.	://xn--bcher-kva.example.xn--p1ai:80:80/a|b?sign-in	\x01https://xn--bcher-kva.exampl.xn--p1ai/
-of_proposal	http://212.225.0149.253/p5tp55ogo5dp9b%mJ#/2087241114475412594517744?type&logon=&email=bc!+a&act&id	www.212.225.0149.253	0149.253		\x00
+of_proposal	http://212.225.0149.253/p5tp55ogo5dp9b%mJ#/2087241114475412594517744?type&logon=&email=bc!+a&act&id	www.212.225.0149.253	www.212.225.0149.253		\x00
 open	aCCoUnTS.exAmPLE.co.uk	https://@[fe80:F:%1]./SignIn	\x01https://accounts.example.co.uk/
 normalize	http://[@[1.2.3.4::]/x;jsessionid=1A2B/login?auth=30601625076756434321979#/login?a=b	www.[1.2.3.4::]	\x00
 of_proposal	\xe2\x81\xa0http://:@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa::/x;sid=1\xe2\x80\x8a	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa		\x00
@@ -2234,7 +2234,7 @@ of_proposal	\xe2\x80\xb8https:/xn--bcher-kv	xn--bcher-kva.example.co.uk	example.
 normalize	http://[00\x15031::00002]:100000	\r\n[256.1.1.1].	\x00
 open	\xc2\xa0www.[::DF1:E9]..	https://https://[::DF1:E9].:1/0922555748373317893242714593440214867%ih^/WqPaARVsjAoIV0rcEI1SUDrtbVo71L95os7wfABqmjq5	\x00
 normalize	https://accounts.example	accounts.example.de	\x01https://accounts.example/
-of_proposal	127.1/	127.1	127.1	127.0.0.1	\x00
+of_proposal	127.1/	127.1	127.0.0.1	127.0.0.1	\x00
 open	[::ab:e]	www.a1.co.uk.:0443?acTiOn=1_1YbY0_&token=0&login=1a2b&signin=X.-9XaZ-c_Z_.1_-9b_-1cb_.990Y_1.c&controller=@	\x01https://www.a1.co.uk/?acTiOn=1_1YbY0_
 normalize	HttpS://::.?utm_medium&login=**~:=c@*@?=%*!=!@=+=*+%?%~:?a@!&actions&utm_medium&actions=zWRTy5fZAoMGaS2OjvCTQZMeiTH1H4FAaH5l	rouTEr	\x00
 normalize	https://::/{x}?op=a_b.c/d-e&gclid=a==+c+c~c+~!~~=?@%!!@:?!~@b@b~a#top	::	\x00
@@ -2263,18 +2263,18 @@ normalize	ws://www.example.xn--p1ai:80:80/x;sid=1?logon&sign_in=ZY/9X10c.c9/c.9Y
 of_proposal	https://[::ffff:1.2.3.4]./?do=/	[::ffff:1.2.3.4].	::ffff:1.2.3.4		\x00
 normalize	\x00https://[4:11Cc:b6:d3:67Df:fB59:A87::bDf]\xe2\x80\xa8	[4:11Cc:b6:d3:67Df:B5919:A87::bDf]	\x00
 normalize	https://[aF4::0Ee:6:243.38.158.167]/users/sign_in?taS\xe2\x84\xaa=____&module&act=ZZ-aXY9bY90YXZX/_ZX0_acZXYb_-ca&=b2b&email=.#top	[aF4::0Ee:6:243.38.158.167]	\x00
-of_proposal	 230.29.215.142/2C\'6!*\xe2\x80\xaf	www.230.29.215.142	215.142	230.29.215.142	\x00
+of_proposal	 230.29.215.142/2C\'6!*\xe2\x80\xaf	www.230.29.215.142	www.230.29.215.142	230.29.215.142	\x00
 of_proposal	https://:@192.168.1.10/../..	192.168.1.10	192.168.1.10	192.168.1.10	\x01https://192.168.1.10/../..
 normalize	\xe2\x80\xafhttps://accounts.a1.xn--p1ai//x\xc2\xa0	accounts.a1.xn--p1ai	\x01https://accounts.a1.xn--p1ai//x
 normalize	HttpS://aa00:df7d:A:83:6AE8:fa1:EC8/l/1a	accounts.a1.internal	\x00
 open	xn--bcher-kva.example.com	https://xn--bcher-kva.example.com:80/{x}?page=b-ba/91-ZZ/990ZZ9/.01/XcXX0XZb9X&NExt&ac=19Yc-acZcc91-cZcbc_9cccY9_.b1c_/b.1bY/b/0.b1c0c90X_Xacb.1X1_#?	\x01https://xn--bcher-kva.example.com/
-of_proposal	http://1.2.3.4.5./a|b?\xc5\xbftep=GCdASZFQ-1cyAPjGHpLR308oyU9XP&sign-in=_aaba&actions&flow#top	www.1.2.3.4.5.	4.5		\x00
+of_proposal	http://1.2.3.4.5./a|b?\xc5\xbftep=GCdASZFQ-1cyAPjGHpLR308oyU9XP&sign-in=_aaba&actions&flow#top	www.1.2.3.4.5.	www.1.2.3.4.5		\x00
 of_proposal	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.:00080/l/kzy2ryvirxhtmvj4zmfh%3Bx/y?%61ction=0/.1ZaccXba0.a-_c90a.9-X_c/ccYc./&step=bc/0.b1Za1/9Zb-Zc/bb/a.bZ/_YX90YX	www.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.		aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	\x00
 open	[1.2.3.4]	http://[1.2.3.4]/users/sign_in	\x01http://1.2.3.4/users/sign_in
 normalize	\xc3\xa0https:/example.com%00/af\xc3\xa9#a#b\"	www.example.com%00	\x00
 normalize	https://249.64.164.255/?utm_source=60oz1xu47o2bhcnbzcqck8j574y31f80s83d5qqmg7si&task&logon=_acZ._09.b/-0c9aZb.-YZ1/-X10_-10&actions&PHPSESSID	249.64.164.255	\x00
 normalize	http://:@[BF:Ac:3A13:B:346.97.300.100.236.229::]/a/b/?	[BF:Ac:3A13:B:346.97.300.100.236.229::]	\x00
-of_proposal	http://181.80.45.157/a/b/?	ww.181.80.45.157	45.157	181.80.45.157	\x00
+of_proposal	http://181.80.45.157/a/b/?	ww.181.80.45.157	ww.181.80.45.157	181.80.45.157	\x00
 normalize	ftp://01.2.3.4/login?	L\xe4\xb8\xad-	\x00
 normalize	\xe3\x80\x80http:MY-bank	\xe2\x80\xa9www.MY-bank.cOM.br.	\x00
 normalize	HTTP://www.my-bank.com./l/55622623685220793213764447950668981583004%3Bx/y	www.my-bank.com.	\x01http://www.my-bank.com/l/
@@ -2342,7 +2342,7 @@ normalize	http://[256.1.1.1]:+80?controller=9aX/Y_aZ0a-Z1-909/c-0.aX/.0c-Z0cZ&ac
 normalize	[[::1]]:00000/SignIn?sign-in&cmd=&action=9a.XZb1a.YY/--_a.09c1_Y-_.X0a_-b/.//X-b-ca.Y/caY.1Z-b.b1.-ZX	[::142.204.333.348]	\x00
 of_proposal	http://jo@example.com%00/login	example.com%00			\x00
 normalize	\xef\xbb\xbf//jo:s3cret@aaaaaaaaaaaaaaaaaaaeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/a@b:1?mode=*!!!@!?b~:!+b=%+!?c@b::=c:?=a?b%&gcliD=personalbanking&step&secTiOn=?#?\t	aaaaaaaaaaaaaaaa\xceaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaa	-
-of_proposal	223.0208.97.145/l/n0w2DqEQ7j_r?tas\xe2\x84\xaa=x9&account=Y.Z_19/.0YX/ZcX_-XbY_Y-.Y_./Y--&action &next=loginabcdefghijklmno	www.223.0208.97.145	97.145		\x00
+of_proposal	223.0208.97.145/l/n0w2DqEQ7j_r?tas\xe2\x84\xaa=x9&account=Y.Z_19/.0YX/ZcX_-XbY_Y-.Y_./Y--&action &next=loginabcdefghijklmno	www.223.0208.97.145	www.223.0208.97.145		\x00
 open	 www.[::1.2.3].		\x00
 normalize	HTTP://xn--BCher-kVa.ExampLe.cOm:80a/VlSK,T?	www.xn--BCher-kVa.ExampLe.cOm	\x00
 normalize	https://1.2.3.4./a\"b?a=6e7d6ade2c7f244bfc&sign-in&PHPSESSID=ab:!:a+aa%?:*?~+~a*~aa?b@%+*~%b*+~++%%c=c:~a?!+?:*+~!b:~*a?+&section=0	www.1.2.3.4.	\x00
@@ -2377,3 +2377,435 @@ normalize	\xe3\x80\x80127.0.0.1/\xe2\x80\x8b 	127.0.0.1	\x00
 normalize	HTTP://192.168.1.10/caf\xc3\xa9?utm_source=b2b	192.1	\x00
 normalize	https://70:c5ab:0FB0::7E:0e2:fcc:\xd9\xa3/a@b:1	\xe2\x81\x9f7\x860:c5ab	-
 of_proposal	http://AaAaAAaAaAaAaaaaaAaaaaaaaAaaaaaaaaaaaAaaaAaaaAaaaAAaaAaAaAAaaaa.aaaaAaAaaAAAaaaaaAaaaaAaaaaaaaAAaAaaAaaAAAaaaaaaAAaaaAAaaAaaaaA.aAaAAaAaAAaaaAaaaaaaaaaAaAaAaaaaAAAaaAaAaAaaaAaaaAaaAaAaAaAAaaa.aAAaAaaAaaaAaAAaaAAaaaAaaAaaaaaAaaaaAaaaaaaaaAaaaaaaAaa/l/681369520766;a=1	\x1fwww.AaAaAAaAaAaAaaaaaAaaaaaaaAaaaaaaaaaaaAaaaAaaaAaaaAAaaAaAaAAaaaa.aaaaAaAaaAAAaaaaaAaaaaAaaaaaaaAAaAaaAaaAAAaaaaaaAAaaaAAaaAaaaaA.aAaAAaAaAAaaaAaaaaaaaaaAaAaAaaaaAAAaaAaAaAaaaAaaaAaaAaAaAaAAaaa.aAAaAaaAaaaAaAAaaAAaaaAaaAaaaaaAaaaaAaaaaaaaaAaaaaaaAaa.		aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	\x00
+normalize	https://a.0xfffffffff/x	example.com	\x00
+normalize	https://a.0xfffffffff/	a.0xfffffffff	\x00
+open	a.0xfffffffff		\x00
+of_proposal	https://a.0xfffffffff/x	a.0xfffffffff	a.0xfffffffff		\x00
+normalize	https://a.0x100000000/x	example.com	\x00
+normalize	https://a.0x100000000/	a.0x100000000	\x00
+open	a.0x100000000		\x00
+of_proposal	https://a.0x100000000/x	a.0x100000000	a.0x100000000		\x00
+normalize	https://a.0xffffffff/x	example.com	\x00
+normalize	https://a.0xffffffff/	a.0xffffffff	\x00
+open	a.0xffffffff		\x00
+of_proposal	https://a.0xffffffff/x	a.0xffffffff	a.0xffffffff		\x00
+normalize	https://a.0xffffffffffffffff/x	example.com	\x00
+normalize	https://a.0xffffffffffffffff/	a.0xffffffffffffffff	\x00
+open	a.0xffffffffffffffff		\x00
+of_proposal	https://a.0xffffffffffffffff/x	a.0xffffffffffffffff	a.0xffffffffffffffff		\x00
+normalize	https://a.0x10000000000000000/x	example.com	\x00
+normalize	https://a.0x10000000000000000/	a.0x10000000000000000	\x00
+open	a.0x10000000000000000		\x00
+of_proposal	https://a.0x10000000000000000/x	a.0x10000000000000000	a.0x10000000000000000		\x00
+normalize	https://a.0xfffffffffffffffffffffffff/x	example.com	\x00
+normalize	https://a.0xfffffffffffffffffffffffff/	a.0xfffffffffffffffffffffffff	\x00
+open	a.0xfffffffffffffffffffffffff		\x00
+of_proposal	https://a.0xfffffffffffffffffffffffff/x	a.0xfffffffffffffffffffffffff	a.0xfffffffffffffffffffffffff		\x00
+normalize	https://a.040000000000/x	example.com	\x00
+normalize	https://a.040000000000/	a.040000000000	\x00
+open	a.040000000000		\x00
+of_proposal	https://a.040000000000/x	a.040000000000	a.040000000000		\x00
+normalize	https://a.037777777777/x	example.com	\x00
+normalize	https://a.037777777777/	a.037777777777	\x00
+open	a.037777777777		\x00
+of_proposal	https://a.037777777777/x	a.037777777777	a.037777777777		\x00
+normalize	https://a.07777777777777777777777777/x	example.com	\x00
+normalize	https://a.07777777777777777777777777/	a.07777777777777777777777777	\x00
+open	a.07777777777777777777777777		\x00
+of_proposal	https://a.07777777777777777777777777/x	a.07777777777777777777777777	a.07777777777777777777777777		\x00
+normalize	https://a.08777777777777777777777777/x	example.com	\x00
+normalize	https://a.08777777777777777777777777/	a.08777777777777777777777777	\x00
+open	a.08777777777777777777777777		\x00
+of_proposal	https://a.08777777777777777777777777/x	a.08777777777777777777777777	a.08777777777777777777777777		\x00
+normalize	https://a.4294967295/x	example.com	\x00
+normalize	https://a.4294967295/	a.4294967295	\x00
+open	a.4294967295		\x00
+of_proposal	https://a.4294967295/x	a.4294967295	a.4294967295		\x00
+normalize	https://a.4294967296/x	example.com	\x00
+normalize	https://a.4294967296/	a.4294967296	\x00
+open	a.4294967296		\x00
+of_proposal	https://a.4294967296/x	a.4294967296	a.4294967296		\x00
+normalize	https://a.99999999999999999999999/x	example.com	\x00
+normalize	https://a.99999999999999999999999/	a.99999999999999999999999	\x00
+open	a.99999999999999999999999		\x00
+of_proposal	https://a.99999999999999999999999/x	a.99999999999999999999999	a.99999999999999999999999		\x00
+normalize	https://0xfffffffff/x	example.com	\x00
+normalize	https://0xfffffffff/	0xfffffffff	\x00
+open	0xfffffffff		\x00
+of_proposal	https://0xfffffffff/x	0xfffffffff	0xfffffffff		\x00
+normalize	https://0x100000000/x	example.com	\x00
+normalize	https://0x100000000/	0x100000000	\x00
+open	0x100000000		\x00
+of_proposal	https://0x100000000/x	0x100000000	0x100000000		\x00
+normalize	https://040000000000/x	example.com	\x00
+normalize	https://040000000000/	040000000000	\x00
+open	040000000000		\x00
+of_proposal	https://040000000000/x	040000000000	040000000000		\x00
+normalize	https://4294967296/x	example.com	\x00
+normalize	https://4294967296/	4294967296	\x00
+open	4294967296		\x00
+of_proposal	https://4294967296/x	4294967296	4294967296		\x00
+normalize	https://18446744073709551616/x	example.com	\x00
+normalize	https://18446744073709551616/	18446744073709551616	\x00
+open	18446744073709551616		\x00
+of_proposal	https://18446744073709551616/x	18446744073709551616	18446744073709551616		\x00
+normalize	https://1.0xffffff/x	example.com	\x01https://1.255.255.255/x
+normalize	https://1.0xffffff/	1.0xffffff	\x00
+open	1.0xffffff		\x01https://1.255.255.255/
+of_proposal	https://1.0xffffff/x	1.0xffffff	1.255.255.255	1.255.255.255	\x01https://1.255.255.255/x
+normalize	https://1.0x1000000/x	example.com	\x00
+normalize	https://1.0x1000000/	1.0x1000000	\x00
+open	1.0x1000000		\x00
+of_proposal	https://1.0x1000000/x	1.0x1000000	1.0x1000000		\x00
+normalize	https://1.2.0x10000/x	example.com	\x00
+normalize	https://1.2.0x10000/	1.2.0x10000	\x00
+open	1.2.0x10000		\x00
+of_proposal	https://1.2.0x10000/x	1.2.0x10000	1.2.0x10000		\x00
+normalize	https://1.2.3.0x100/x	example.com	\x00
+normalize	https://1.2.3.0x100/	1.2.3.0x100	\x00
+open	1.2.3.0x100		\x00
+of_proposal	https://1.2.3.0x100/x	1.2.3.0x100	1.2.3.0x100		\x00
+normalize	https://1.0x10000000000000001/x	example.com	\x00
+normalize	https://1.0x10000000000000001/	1.0x10000000000000001	\x00
+open	1.0x10000000000000001		\x00
+of_proposal	https://1.0x10000000000000001/x	1.0x10000000000000001	1.0x10000000000000001		\x00
+normalize	https://0x100000001.1/x	example.com	\x00
+normalize	https://0x100000001.1/	0x100000001.1	\x00
+open	0x100000001.1		\x00
+of_proposal	https://0x100000001.1/x	0x100000001.1	0x100000001.1		\x00
+normalize	https://1.2.3.4.0xfffffffff/x	example.com	\x00
+normalize	https://1.2.3.4.0xfffffffff/	1.2.3.4.0xfffffffff	\x00
+open	1.2.3.4.0xfffffffff		\x00
+of_proposal	https://1.2.3.4.0xfffffffff/x	1.2.3.4.0xfffffffff	1.2.3.4.0xfffffffff		\x00
+normalize	https://1.2.3.4.0/x	example.com	\x00
+normalize	https://1.2.3.4.0/	1.2.3.4.0	\x00
+open	1.2.3.4.0		\x00
+of_proposal	https://1.2.3.4.0/x	1.2.3.4.0	1.2.3.4.0		\x00
+normalize	https://0.0.0.0.0/x	example.com	\x00
+normalize	https://0.0.0.0.0/	0.0.0.0.0	\x00
+open	0.0.0.0.0		\x00
+of_proposal	https://0.0.0.0.0/x	0.0.0.0.0	0.0.0.0.0		\x00
+normalize	https://a.0xfffffffffg/x	example.com	\x01https://a.0xfffffffffg/x
+normalize	https://a.0xfffffffffg/	a.0xfffffffffg	\x00
+open	a.0xfffffffffg		\x01https://a.0xfffffffffg/
+of_proposal	https://a.0xfffffffffg/x	a.0xfffffffffg	a.0xfffffffffg	a.0xfffffffffg	\x01https://a.0xfffffffffg/x
+normalize	https://a.0xfffffffff.com/x	example.com	\x01https://a.0xfffffffff.com/x
+normalize	https://a.0xfffffffff.com/	a.0xfffffffff.com	\x00
+open	a.0xfffffffff.com		\x01https://a.0xfffffffff.com/
+of_proposal	https://a.0xfffffffff.com/x	a.0xfffffffff.com	0xfffffffff.com	0xfffffffff.com	\x01https://a.0xfffffffff.com/x
+normalize	https://a.0x/x	example.com	\x00
+normalize	https://a.0x/	a.0x	\x00
+open	a.0x		\x00
+of_proposal	https://a.0x/x	a.0x	a.0x		\x00
+normalize	https://1.0x/x	example.com	\x01https://1.0.0.0/x
+normalize	https://1.0x/	1.0x	\x00
+open	1.0x		\x01https://1.0.0.0/
+of_proposal	https://1.0x/x	1.0x	1.0.0.0	1.0.0.0	\x01https://1.0.0.0/x
+normalize	https://a.0x0000000000000000000000001/x	example.com	\x00
+normalize	https://a.0x0000000000000000000000001/	a.0x0000000000000000000000001	\x00
+open	a.0x0000000000000000000000001		\x00
+of_proposal	https://a.0x0000000000000000000000001/x	a.0x0000000000000000000000001	a.0x0000000000000000000000001		\x00
+normalize	https://a.1fffffffff/x	example.com	\x01https://a.1fffffffff/x
+normalize	https://a.1fffffffff/	a.1fffffffff	\x00
+open	a.1fffffffff		\x01https://a.1fffffffff/
+of_proposal	https://a.1fffffffff/x	a.1fffffffff	a.1fffffffff	a.1fffffffff	\x01https://a.1fffffffff/x
+normalize	https://xn--a.0xfffffffff/x	example.com	\x00
+normalize	https://xn--a.0xfffffffff/	xn--a.0xfffffffff	\x00
+open	xn--a.0xfffffffff		\x00
+of_proposal	https://xn--a.0xfffffffff/x	xn--a.0xfffffffff	xn--a.0xfffffffff		\x00
+normalize	https://1::2:80./x	example.com	\x00
+normalize	https://1::2:80./	1::2:80.	\x00
+open	1::2:80.		\x01https://[1::2:80]/
+of_proposal	https://1::2:80/x	1::2:80.	1::2:80	1::2	\x00
+normalize	https://1::2:80../x	example.com	\x00
+normalize	https://1::2:80../	1::2:80..	\x00
+open	1::2:80..		\x01https://[1::2:80]/
+of_proposal	https://1::2:80/x	1::2:80..	1::2:80	1::2	\x00
+normalize	https://::1./x	example.com	\x00
+normalize	https://::1./	::1.	\x00
+open	::1.		\x01https://[::1]/
+of_proposal	https://::1/x	::1.	::1	::1	\x01https://[::1]/x
+normalize	https://[1::2]:80./x	example.com	\x00
+normalize	https://[1::2]:80./	[1::2]:80.	\x00
+open	[1::2]:80.		\x01https://[1::2]:80/
+of_proposal	https://[1::2]:80/x	[1::2]:80.		1::2	\x00
+normalize	https://1::2.:80/x	example.com	\x01https://[1::2]:80/x
+normalize	https://1::2.:80/	1::2.:80	\x01https://[1::2]:80/
+open	1::2.:80		\x01https://[1::2]:80/
+of_proposal	https://1::2.:80/x	1::2.:80		1::2	\x00
+normalize	https://1::2:80.:81/x	example.com	\x01https://[1::2:80]:81/x
+normalize	https://1::2:80.:81/	1::2:80.:81	\x01https://[1::2:80]:81/
+open	1::2:80.:81		\x01https://[1::2:80]:81/
+of_proposal	https://1::2:80.:81/x	1::2:80.:81		1::2:80	\x00
+normalize	https://a.com:8443./x	example.com	\x00
+normalize	https://a.com:8443./	a.com:8443.	\x00
+open	a.com:8443.		\x01https://a.com:8443/
+of_proposal	https://a.com:8443/x	a.com:8443.		a.com	\x00
+normalize	https://a.com.:8443./x	example.com	\x00
+normalize	https://a.com.:8443./	a.com.:8443.	\x00
+open	a.com.:8443.		\x01https://a.com:8443/
+of_proposal	https://a.com.:8443/x	a.com.:8443.		a.com	\x00
+normalize	https://a.com:8443/x	example.com	\x01https://a.com:8443/x
+normalize	https://a.com:8443/	a.com:8443	\x01https://a.com:8443/
+open	a.com:8443		\x01https://a.com:8443/
+of_proposal	https://a.com:8443/x	a.com:8443		a.com	\x00
+normalize	https://a.com:08443/x	example.com	\x01https://a.com:8443/x
+normalize	https://a.com:08443/	a.com:08443	\x01https://a.com:8443/
+open	a.com:08443		\x01https://a.com:8443/
+of_proposal	https://a.com:08443/x	a.com:08443		a.com	\x00
+normalize	https://a.com:/x	example.com	\x00
+normalize	https://a.com:/	a.com:	\x00
+open	a.com:		\x00
+of_proposal	https://a.com:/x	a.com:			\x00
+normalize	https://a.com:./x	example.com	\x00
+normalize	https://a.com:./	a.com:.	\x00
+open	a.com:.		\x00
+of_proposal	https://a.com:/x	a.com:.			\x00
+normalize	https://a.com../x	example.com	\x01https://a.com/x
+normalize	https://a.com../	a.com..	\x00
+open	a.com..		\x01https://a.com/
+of_proposal	https://a.com/x	a.com..	a.com	a.com	\x01https://a.com/x
+normalize	https://a.com.../x	example.com	\x01https://a.com/x
+normalize	https://a.com.../	a.com...	\x00
+open	a.com...		\x01https://a.com/
+of_proposal	https://a.com/x	a.com...	a.com	a.com	\x01https://a.com/x
+normalize	https://a.com. ./x	example.com	\x00
+normalize	https://a.com. ./	a.com. .	\x00
+open	a.com. .		\x00
+of_proposal	https://a.com/x	a.com. .	a.com	a.com	\x01https://a.com/x
+normalize	https://a.com.. /x	example.com	\x00
+normalize	https://a.com.. /	a.com.. 	\x00
+open	a.com.. 		\x01https://a.com/
+of_proposal	https://a.com/x	a.com.. 	a.com	a.com	\x01https://a.com/x
+normalize	https:// a.com./x	example.com	\x00
+normalize	https:// a.com./	 a.com.	\x00
+open	 a.com.		\x01https://a.com/
+of_proposal	https:// a.com/x	 a.com.	a.com		\x00
+normalize	https://1.2.3.4../x	example.com	\x01https://1.2.3.4/x
+normalize	https://1.2.3.4../	1.2.3.4..	\x00
+open	1.2.3.4..		\x01https://1.2.3.4/
+of_proposal	https://1.2.3.4/x	1.2.3.4..	1.2.3.4	1.2.3.4	\x01https://1.2.3.4/x
+normalize	https://127.1../x	example.com	\x01https://127.0.0.1/x
+normalize	https://127.1../	127.1..	\x00
+open	127.1..		\x01https://127.0.0.1/
+of_proposal	https://127.1/x	127.1..	127.0.0.1	127.0.0.1	\x01https://127.0.0.1/x
+normalize	https://[::1]../x	example.com	\x00
+normalize	https://[::1]../	[::1]..	\x00
+open	[::1]..		\x01https://[::1]/
+of_proposal	https://[::1]/x	[::1]..	::1	::1	\x01https://[::1]/x
+normalize	https://../x	example.com	\x00
+normalize	https://../	..	\x00
+open	..		\x00
+of_proposal	https:///x	..			\x00
+normalize	https://. ./x	example.com	\x00
+normalize	https://. ./	. .	\x00
+open	. .		\x00
+of_proposal	https:///x	. .			\x00
+normalize	https://localhost../x	example.com	\x01https://localhost/x
+normalize	https://localhost../	localhost..	\x00
+open	localhost..		\x00
+of_proposal	https://localhost/x	localhost..	localhost	localhost	\x01https://localhost/x
+normalize	https://256.1.1.1../x	example.com	\x00
+normalize	https://256.1.1.1../	256.1.1.1..	\x00
+open	256.1.1.1..		\x00
+of_proposal	https://256.1.1.1/x	256.1.1.1..	256.1.1.1		\x00
+of_proposal	https://:::0/x	:::0.			\x00
+normalize	https://xn--p1ai.0x65537x. /	xn--p1ai.0x65537x. 	\x00
+normalize	https://-.8589934592/x	-.8589934592	\x00
+open	LoGin.eU.EXAMplE.IntErnal.	http://a.0xfffffffff.com: 80../x	\x01https://login.eu.example.internal/
+of_proposal	https://1.2.3.4.0:443/x	1.2.3.4.0:443..			\x00
+open	0xFFFE.00177776.0126.77.077777777776. .		\x00
+of_proposal	https://-.0x00000000000000000000F4/x	-.0x00000000000000000000F4	-.0x00000000000000000000f4		\x00
+open	02000000000000000000001.71.0x0FFFFFFFFFFFFFFFFFFFFFFFFE.229.235.		\x00
+open	149.87g.5	http://0x000000000000000000005d.194.96.0x101. /x	\x00
+open	0x4B.		\x00
+open	0x0FFFFFFFFFFFFFFFFFFFFFFFFF.002000000000000000000001. .		\x00
+open	a.com.0xFFFFFFFFFFFFFFFE	http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:99999. /x	\x00
+open	xn--a.0xfffffffff		\x00
+open	bd5:d28d:::443:1	http://xn--p1ai.0x0000000000000000000035./x	\x00
+open	a.1fffffffff. .		\x00
+of_proposal	https://84.0xffffffffffffffff.17/x	84.0xffffffffffffffff.17.	84.0xffffffffffffffff.17		\x00
+open	-.0x10000000000000001. .	http://18446744073709551616../x	\x00
+open	[::1.		\x00
+open	a.0xfffffffffg		\x01https://a.0xfffffffffg/
+open	155.0xfffe.0x100000000.67:65536..	http://0x85899345928.170/x	\x00
+open	CBb:fc:33:DDE6:5e7:a8:Ed:A8:9be:0.		\x00
+open	a.02000000000000000000000.		\x00
+open	::1Cb9:Fe9:ffff:000443.		\x00
+open	C5:3:e990:eE9:::ffff		\x00
+of_proposal	https://f:4bd:Eb9c:b:21:A:9:03D:::443. /x	214.7.18446744073709551617.0x41	214.7.18446744073709551617.0x41		\x00
+of_proposal	https://251. /x	accounts.my-bank.co.uk.	my-bank.co.uk		\x00
+open	xn--p1ai.8589934593. .		\x00
+open	xn--p1ai.0x100000001.	http://078f:843:296:C509::3:1A:A6c:171.0189.366.388:443:00000. ./x	\x00
+open	0100000000001.0xcb.65535.055:0..	http://0xfffffffff.0x0FFFFFFFFF/x	\x00
+open	accounts.my-bank.com.br		\x01https://accounts.my-bank.com.br/
+of_proposal	https://a.com.4294967295../x	-.18446744073709551617. 	-.18446744073709551617		\x00
+open	0x100000000		\x00
+of_proposal	https://localhost/x	localhost...	localhost	localhost	\x01https://localhost/x
+open	201.79.215		\x01https://201.79.0.215/
+open	227.124.0100000001.001777777777777777777777:00443		\x00
+normalize	https://a.91-/	a.91-	\x00
+normalize	http://60. 	60. 	\x01http://0.0.0.60/
+open	aaaAAaaaaAaaaaAaAaaaaaAaAaaAaaaaAaaaAaaaaAaaaAAaAaAaaaaaaaAAaaA.aAaaaaaaAaaaaaAAaaAAAAaAaAAAaaaAAaAaaAaaaaAaaaaaaAAaAaaaaAaAaaa.aaAAaaAaAaaaaaAaaAaAAAaAaaaaAAAaAAaaAAaaAaAaaaAAaaaaaaAaaaaaaaA.aaaAAaaaaaaaaaaaaaaaaaaaaAaaaAaaAaAaAAaaaaaaaAaA:80a		\x00
+open	139.66.106.	http://0x100000001.253.192.18446744073709551615.211./x	\x01https://139.66.0.106/
+of_proposal	https://xn--bcher-kva.a1.com.br:/x	xn--bcher-kva.a1.com.br:			\x00
+open	0x0101.117.		\x00
+open	1.2.3.0x100.	http://a.com:../x	\x00
+normalize	http://xn--p1ai.000000000000000000000272/	xn--p1ai.000000000000000000000272	\x00
+of_proposal	https://0x65.687194767348.19.4294967296.0x10000000000000001:00443/x	0x65.687194767348.19.4294967296.0x10000000000000001:00443			\x00
+open	a.com.040000000000	http://xn--p1ai.0x0000000000000000000010000000000000001:\xd9\xa3. /x	\x00
+normalize	https://04294967295x.57.0xFFFF/	04294967295x.57.0xFFFF	\x00
+normalize	https://a.0xfffffffff.com../	a.0xfffffffff.com..	\x00
+open	239.50		\x01https://239.0.0.50/
+open	040000000000:00080. .	http://2.0x01fffffffe.4294967295.0x36893488147419103231g.192../x	\x00
+of_proposal	https://-.0x1000000001:00000. /x	0x42949672978.32.86.0x0FFFFFFFE. .	0x42949672978.32.86.0x0fffffffe		\x00
+open	65534		\x00
+of_proposal	https://24.234.102.77/x	0x20000000000000001.000000000000000000000100000000000.100.	0x20000000000000001.000000000000000000000100000000000.100	24.234.102.77	\x00
+of_proposal	https://234/x	234	234	0.0.0.234	\x00
+open	84.212:80	http://-.077777777776/x	\x01https://84.0.0.212:80/
+normalize	https://::eFD:0./x	::eFD:0.	\x00
+normalize	https:// a.com.. ./x	 a.com.. .	\x00
+open	[1:1.2.3.4::]..		\x00
+normalize	http://a.0x1267650600228229401496703205374x. ./	a.0x1267650600228229401496703205374x. .	\x00
+open	01777777777777777777777777777777777.0177776.0x1ffffffff.34.83.	http://a.com.0x00000000000000000000100000000/x	\x00
+of_proposal	https://1.2.3.4.0/x	1.2.3.4.0	1.2.3.4.0		\x00
+normalize	https://[256.1.1.1]/	[256.1.1.1]	\x00
+normalize	http://192.168.1.10.. ./	192.168.1.10.. .	\x00
+open	a.com. .		\x00
+open	0000000000000000000004000000000000000000001.03777777777777777777777.96.0x20000000000000001.255	http://[:::]../x	\x00
+of_proposal	https://fef6:Fc9:cf37E:B3:232:b1F:cB31:6:80/x	01B:Ae:::8443.			\x00
+open	login.eu.example.xn--p1ai. 	http://174.109.03777777777777777777776.136. /x	\x01https://login.eu.example.xn--p1ai/
+open	2baD:D7C7:f1D::C:B22:C:5:80		\x01https://[2bad:d7c7:f1d::c:b22:c:5]:80/
+open	7.8589934590.0401.037777777777:80:80	http://117.1267650600228229401496703205375x.0x101/x	\x00
+normalize	B8f:b:E::99e:000443.	B8f:b:E::99e:000443.	\x00
+open	226.160.0x10000000000000001.0x000000000000000000001000000000	http://0x100000000. ./x	\x00
+of_proposal	https://a.0x10000000000000001:99999. ./x	184. 	184		\x00
+normalize	https://1.2.3.4..:80. ./	1.2.3.4..:80. .	\x00
+open	a.0x01000000000		\x00
+of_proposal	https://08589934590-.0x1267650600228229401496703205377-/x	08589934590-.0x1267650600228229401496703205377-. .	08589934590-.0x1267650600228229401496703205377-	08589934590-.0x1267650600228229401496703205377-	\x01https://08589934590-.0x1267650600228229401496703205377-/x
+of_proposal	https://a.0xfffffffff/x	a.0xfffffffff..	a.0xfffffffff		\x00
+of_proposal	https://xn--p1ai.0x68719476737x/x	xn--p1ai.0x68719476737x. 	xn--p1ai.0x68719476737x	xn--p1ai.0x68719476737x	\x01https://xn--p1ai.0x68719476737x/x
+open	-.014:\xd9\xa3	http://0::0E/x	\x01http://[0::0e]/x
+open	0x101.0x00000000000000000000ffffffffffffffff.215.0xFFFFFFFFE.87:80a. 	http://127.1..../x	\x01http://127.0.0.1/x
+of_proposal	https://[8E3:b3::8:B:189.71.143.211]/x	[8E3:b3::8:B:189.71.143.211]. .	8e3:b3::8:b:bd47:8fd3	8e3:b3::8:b:bd47:8fd3	\x01https://[8e3:b3::8:b:189.71.143.211]/x
+normalize	https://167.0x00000000000000000000FFFF/x	167.0x00000000000000000000FFFF	\x01https://167.0.255.255/x
+of_proposal	https://xn--p1ai.0xed/x	xn--p1ai.0xed	xn--p1ai.0xed		\x00
+of_proposal	https://a.com/x	a.com...	a.com	a.com	\x01https://a.com/x
+open	a.16777217		\x00
+open	a.0040000000000..		\x00
+of_proposal	https://login.eu.a1.co.uk/x	-.1267650600228229401496703205377:0443..		a1.co.uk	\x00
+open	254g.0257-.4294967296x.8589934593.49		\x00
+open	40.167..		\x01https://40.0.0.167/
+of_proposal	https://xn--BCHEr-KVA.exAMPLe.INternal:/x	xn--BCHEr-KVA.exAMPLe.INternal:..			\x00
+of_proposal	https://ac9:3::F:D7:Ae:0E:f9:ffff:65535/x	ac9:3::F:D7:Ae:0E:f9:ffff:65535. .			\x00
+open	240.368934881474191032308.207.165.0x200000001.	http://1b2C:B5::8:49:E:1Aa:7cA./x	\x00
+normalize	http://[a25E::2C2]..	[a25E::2C2]..	\x00
+open	9dCC8:C::83E:0. 	http://184.03777777777777777777776.68719476734/x	\x00
+open	xn--p1ai.4294967296:0443. .		\x00
+of_proposal	https://dbC:779:6Aa:9:9fbe:AD:4cD:F5ec:ffff/x	a.07777777777777777777777777. 	a.07777777777777777777777777		\x00
+open	login.eu.example.internal:80a		\x00
+open	0x1FFFFFFFFFFFFFFFF		\x00
+open	::B1:9:0		\x01https://[::b1:9:0]/
+open	209:\xd9\xa3	http://C2:2E:2::3:71:5406:75:20AF:ffff./x	\x00
+open	195. 	http://c6e6::bc00:7:0. /x	\x00
+open	. .		\x00
+normalize	http://:::443	:::443	\x01http://[::]:443/
+open	0x00000000000000000000fffffffe. 	http://a.037777777777/x	\x00
+of_proposal	https://::8d:1f5:199.225.217.181:ffff/x	::8d:1f5:199.225.217.181:ffff. .			\x00
+normalize	https://login.eu.example.com.br/x	login.eu.example.com.br	\x01https://login.eu.example.com.br/x
+of_proposal	https://ExamPlE.coM/x	ExamPlE.coM.... .		example.com	\x00
+open	0x0ffffffff.01078. 	http://127.1../x	\x01http://127.0.0.1/x
+open	121.00144.240: 80. .		\x00
+of_proposal	https://example..com/x	example..com			\x00
+open	xn--p1ai.68719476737..	http://103.16777216. ./x	\x00
+of_proposal	https://172.214.12.133/x	172.214.12.133	172.214.12.133	172.214.12.133	\x01https://172.214.12.133/x
+of_proposal	https://a.com:8443/x	a.com:8443.		a.com	\x00
+normalize	https://0x0ffffff.0xFFFFFFFF.69.42.75/x	0x0ffffff.0xFFFFFFFF.69.42.75	\x00
+open	0x0000000000000000000065..		\x00
+open	a.com. .. .		\x00
+of_proposal	https://1.2.3.0x100/x	1.2.3.0x100	1.2.3.0x100		\x00
+open	AF:8BD2:fc:c2AC:4E8C:2df:dEAA:D2:cc5:99.202.64.41:8443. 		\x00
+normalize	login.eu.my-bank.github.io:443	login.eu.my-bank.github.io:443	\x01https://login.eu.my-bank.github.io/
+normalize	https://0052.01267650600228229401496703205374g.218:80. .	0052.01267650600228229401496703205374g.218:80. .	\x00
+normalize	1.2.3.4.0	1.2.3.4.0	\x00
+of_proposal	https://::1]:00000/x	::1]:00000..			\x00
+open	0x42949672948.91.0xfffe.	http://18446744073709551616/x	\x00
+normalize	http://254.161.49..	254.161.49..	\x01http://254.161.0.49/
+open	::EFa88:E7c:3AB:Bf0:58d:0. .	http://::7:Ab:c:4B59:0327.257.199.105:443. /x	\x00
+normalize	https://xn--bcher-kva.a1.de/x	xn--bcher-kva.a1.de	\x01https://xn--bcher-kva.a1.de/x
+open	a:79:bB1:6B:5fD:5e5:e:ffff. .		\x00
+of_proposal	https://116.83/x	116.83. .	116.0.0.83	116.0.0.83	\x01https://116.0.0.83/x
+open	0x0000000000000000000020000000000000000.145.97. 		\x00
+open	178. 	http://127../x	\x01http://0.0.0.127/x
+normalize	https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa./x	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.	\x01https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/x
+of_proposal	https://-.0x0FFFFFFFFFFFFFFFFFFFFFFFFF. ./x	141.068719476734g.240.010-..	240.010-		\x00
+of_proposal	https://localhost/x	localhost...	localhost	localhost	\x01https://localhost/x
+of_proposal	https://-.0xFFFFFFFF/x	example.com.br. .	example.com.br		\x00
+of_proposal	https://CB74:dab8:8::da:490:BF:5e5:aca/x	CB74:dab8:8::da:490:BF:5e5:aca			\x00
+open	[fe80::1%25en0].		\x00
+open	login.eu.my-bank.xn--p1ai		\x01https://login.eu.my-bank.xn--p1ai/
+open	a.com.036893488147419103232x		\x01https://a.com.036893488147419103232x/
+normalize	https://a.com.0x00000000000000000000ff.	a.com.0x00000000000000000000ff.	\x00
+open	077777777777.78.114.	http://a.com... ./x	\x00
+of_proposal	https://01777777777777777777776/x	01777777777777777777776	01777777777777777777776		\x00
+of_proposal	https://a.com. .:80/x	a.0x190-	a.0x190-		\x00
+normalize	https://1.2.0x10000..	1.2.0x10000..	\x00
+open	1.2.3.4.5.		\x00
+normalize	1::2:80....	1::2:80....	\x00
+open	a.4294967295::	http://a.0x100000000/x	\x00
+open	xn--p1ai.0x0000000000000000000010000000000000001. .	http://a.com.36/x	\x00
+open	0x1000001.138:0.	http://0D:8e:B:d:8:7aA:6a:229.236.133.186:8443/x	\x00
+open	a1.de. 		\x01https://a1.de/
+of_proposal	https://109D:6F0:BB:9:::ffff. ./x	a.com.0x00000000000000000000100000001	a.com.0x00000000000000000000100000001		\x00
+open	a.0xffffffffffffffff.	http://a.com.0x00000000000000000000200000000../x	\x00
+open	::ed92:18A9:BaeD:80..	http://52../x	\x01http://0.0.0.52/x
+normalize	f1ed:Be:d82A:15:8::F92:5e6:8443:000443. ./x	f1ed:Be:d82A:15:8::F92:5e6:8443:000443. .	\x00
+open	1.2.3.4... .	http://-.0xfffffffffffffffffffffffff../x	\x00
+open	c0:b:8e:B:B:::443. 	http://github.io::/x	\x01https://[c0:b:8e:b:b::]/
+open	1.0x10000000000000001		\x00
+normalize	http://e0E:6abC8:0:C6e0:D:628f:1:57.40.223.177:0. /	e0E:6abC8:0:C6e0:D:628f:1:57.40.223.177:0. 	\x00
+normalize	0x10000000000000001.93x.0x0000000000000000000020000000000000000.040000000001.226..	0x10000000000000001.93x.0x0000000000000000000020000000000000000.040000000001.226..	\x00
+of_proposal	https://040000000000.8589934590.236.236.33. /x	0xFFFFFFFF	0xffffffff		\x00
+normalize	https://www.example.de. 	www.example.de. 	\x00
+of_proposal	https://123/x	123	123	0.0.0.123	\x00
+normalize	12676506002282294014967032053768.01777777777777777777776.249. /	12676506002282294014967032053768.01777777777777777777776.249. 	\x00
+open	[::1.2.3.256].		\x00
+open	82.58.207.117.:+80		\x00
+normalize	http://:::8443/x	:::8443	\x01http://[::]:8443/x
+of_proposal	https://0x000000000000000000001ffffffffffffffff.0x5A.0x20000000000000000/x	0xFFFFFFFF.8589934592.0000000000000000000002000000000000000000000.0x36.0x000000000000000000001ffffffffffffffff	0xffffffff.8589934592.0000000000000000000002000000000000000000000.0x36.0x000000000000000000001ffffffffffffffff		\x00
+open	bA:02c:::80		\x01https://[ba:02c::]:80/
+open	41.192.210.0xFFFFFFFF.89		\x00
+normalize	https://a.99999999999999999999999/	a.99999999999999999999999	\x00
+normalize	http://111.229.225	111.229.225	\x01http://111.229.0.225/
+of_proposal	https://0xfffffffe.39.84.41.252../x	login.eu.a1.internal.. 	a1.internal		\x00
+normalize	http://1.0x1000000/	1.0x1000000	\x00
+open	[::1.2.3.4:5]. 	http://::.../x	\x00
+of_proposal	https://[::1]../x	48.0x1000000000	48.0x1000000000		\x00
+normalize	http://141.223.119.0xFFFFFFFFFFFFFFFF.119. /x	141.223.119.0xFFFFFFFFFFFFFFFF.119. 	\x00
+of_proposal	https://132.242.146.15:00000/x	132.242.146.15:00000.			\x00
+normalize	https://0x0000000000000000000032:0. .	0x0000000000000000000032:0. .	\x00
+normalize	http://caf:1:BDe:64d:33::01:5:fB:8443	caf:1:BDe:64d:33::01:5:fB:8443	\x00
+open	0x01FFFFFFFFFFFFFFFF:0443. 		\x00
+normalize	1::2:80... ./x	1::2:80... .	\x00
+open	a.com.018446744073709551616x		\x01https://a.com.018446744073709551616x/
+of_proposal	https://182.0.0x00000000000000000000100000000.40/x	142.0141.0x1000001.158.08589934592g: 80..			\x00
+open	170. .	http://169.01777777777777777777777.00332.1267650600228229401496703205375:65535/x	\x00
+of_proposal	https://18446744073709551614.65537x/x	a.com.08589934590-	com.08589934590-	18446744073709551614.65537x	\x00
+open	217. 		\x00
+open	[::ffff:1.2.3.4]	http://accounts.a1.xn--p1ai.. /x	\x01https://[::ffff:1.2.3.4]/
+normalize	http://c7F::1E:6:bf:D:8B:ffff/	c7F::1E:6:bf:D:8B:ffff	\x00
+open	 a.com...	http://ef:eAf:bE:::ffff/x	\x01https://a.com/
+normalize	https://1.2.3.4.0. /	1.2.3.4.0. 	\x00
+open	login.eu.example.com.br	http://[::1.2.3]../x	\x01https://login.eu.example.com.br/
+normalize	http://:::443	:::443	\x01http://[::]:443/
+of_proposal	https://18446744073709551615.068719476735x.122./x	:::443			\x00
+normalize	0x20000000000000001.178.228. /x	0x20000000000000001.178.228. 	\x00
+open	180.040000000001	http://0xfffffffe.0184467440737095516168.223/x	\x00
+normalize	225.02000000000000000000001.237.223.0077777776. /x	225.02000000000000000000001.237.223.0077777776. 	\x00
+normalize	https://0xFFFFFFFE.118.166.161../x	0xFFFFFFFE.118.166.161..	\x00
+open	a.0xfffffffff.com.		\x01https://a.0xfffffffff.com/
+open	a.0x00000000000000000000A9		\x00
+open	4294967296	http://0x53.128.123.218.0xffff/x	\x00
+open	166. .	http://BC9:Ce7:f:Bac::e21:3d:8443./x	\x00
+open	-.46.		\x00
+of_proposal	https://a.com:8443./x	-.02000000000000000000001. 	-.02000000000000000000001		\x00

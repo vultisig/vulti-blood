@@ -6,7 +6,11 @@ test "change password urls" {
     assert login_page.health_url.change_password_url("bank.com") == .Some("https://bank.com/")
     assert login_page.health_url.change_password_url("Login.Bank.co.uk.") == .Some("https://login.bank.co.uk/")
     assert login_page.health_url.change_password_url("192.168.1.10:8443") == .Some("https://192.168.1.10:8443/")
-    let all: Vec<str> = ["", "My bank", "evil.com/path?x", "user@evil.com"]
+    assert login_page.health_url.change_password_url("a.com:443") == .Some("https://a.com/")
+    // A dot after an address without its brackets: its end is no port.
+    assert login_page.health_url.change_password_url("1::2:80.") == .Some("https://[1::2:80]/")
+    assert login_page.health_url.change_password_url("[1::2]:80.") == .Some("https://[1::2]:80/")
+    let all: Vec<str> = ["", "My bank", "evil.com/path?x", "user@evil.com", "a.0xfffffffff", "a.com:0", "netflix"]
     for bad in all { assert login_page.health_url.change_password_url(bad).is_none() }
 }
 
@@ -24,9 +28,9 @@ test "addresses as Rust reads them" {
 }
 
 test "hosts" {
-    let good: Vec<str> = ["a", "-", "Example.COM..", " a.b ", "[::1]", "::1", "[1.2.3.4]", "256.1.1.1", "xn--mnchen-3ya.de"]
+    let good: Vec<str> = ["a", "-", "Example.COM.", " a.b ", "[::1]", "::1", "[1.2.3.4]", "256.1.1.1", "xn--mnchen-3ya.de"]
     for s in good { assert login_page.quick_host.is_host(s) }
-    let bad: Vec<str> = ["", ".", "a..b", ".a", "[", "[]", "[a]", "[[::1]]", "a_b", "ä.de", "a:1"]
+    let bad: Vec<str> = ["", ".", "a.com..", "a..b", ".a", "[", "[]", "[a]", "[[::1]]", "a_b", "ä.de", "a:1"]
     for s in bad { assert !login_page.quick_host.is_host(s) }
 }
 

@@ -174,6 +174,9 @@ test "an IP address is shown as one" {
     kept_as(all)
     let none: Vec<str> = [
         "http://256.1.1.1/x",
+        "http://a.0xfffffffff/x",
+        "http://a.040000000000/x",
+        "http://a.0x100000000000000000000/x",
         "http://1.2.3.4.5/x",
         "http://1.2.3.256/x",
         "http://4294967296/x",
@@ -184,6 +187,8 @@ test "an IP address is shown as one" {
     ]
     for bad in none { assert n(bad) == "none" }
     assert o("256.1.1.1", .None) == "none"
+    assert o("a.0xfffffffff", .None) == "none"
+    assert o("a.0xfffffffffg", .None) == "https://a.0xfffffffffg/"
     // The site alone says nothing, however its address is written.
     assert normalize_login_url("https://[::1]/", "::1").is_none()
     assert normalize_login_url("https://10.1/", "10.0.0.1").is_none()
@@ -200,7 +205,9 @@ fn of(page: str, host: str, site: str, page_site: str) -> str {
 }
 
 test "a locked save brings a page only on its own site" {
-    // The sites are what Rust's normalize_host gives for the two hosts.
+    // The sites are what Rust's site_of_login gives for the login's host, and
+    // normalize_host for the page's.
+    assert of("https://a.com/in", "a.com..", "a.com", "a.com") == "https://a.com/in"
     assert of("https://Login.Bank.CO.UK./in", "bank.co.uk", "bank.co.uk", "bank.co.uk") == "https://login.bank.co.uk/in"
     assert of("https://10.0.0.1/in", "10.0.0.1", "10.0.0.1", "10.0.0.1") == "https://10.0.0.1/in"
     assert of("https://example.com/", "example.com", "example.com", "example.com") == "none"

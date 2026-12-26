@@ -10,10 +10,11 @@
 //! from a page's name is kept: a token made only of short words, one under
 //! 22 characters in the path, or a UUID there.
 
+use super::sites::{ends_in_number, ipv4};
 use vulti_core::health::change_password_url;
-use vulti_core::quick::normalize_host;
+use vulti_core::sites::{normalize_host, site_of_login};
 use vulti_core::vault::Entry;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::net::{IpAddr, Ipv6Addr};
 
 /// Longest address looked at, and longest one stored.
 const MAX_LEN: usize = 2048;
@@ -225,7 +226,7 @@ fn random(part: &str) -> bool {
 /// `host` as an address holds it: an IPv6 address in brackets, an IPv4 one
 /// without, in its usual form. `None` for what is not a host name or an IP
 /// address.
-fn url_host(host: &str) -> Option<String> {
+pub fn url_host(host: &str) -> Option<String> {
     normalize_host(host).ok()?;
     let bare = host
         .strip_prefix('[')
@@ -239,42 +240,6 @@ fn url_host(host: &str) -> Option<String> {
         Err(_) if ends_in_number(host) => ipv4(host)?.to_string(),
         Err(_) => host.to_owned(),
     })
-}
-
-fn ends_in_number(host: &str) -> bool {
-    host.rsplit('.')
-        .next()
-        .is_some_and(|l| l.bytes().all(|b| b.is_ascii_digit()) || number(l).is_some())
-}
-
-/// An IPv4 address as browsers read one: up to four numbers, the last
-/// filling what is left (`127.1`).
-fn ipv4(host: &str) -> Option<Ipv4Addr> {
-    let parts: Vec<u32> = host.split('.').map(number).collect::<Option<_>>()?;
-    let (last, front) = parts.split_last()?;
-    if front.len() > 3 || front.iter().any(|p| *p > 255) {
-        return None;
-    }
-    let mut ip = u64::from(*last);
-    if ip >= 1 << (8 * (4 - front.len())) {
-        return None;
-    }
-    for (i, p) in front.iter().enumerate() {
-        ip |= u64::from(*p) << (8 * (3 - i));
-    }
-    Some(Ipv4Addr::from(ip as u32))
-}
-
-/// A part of an IPv4 address: decimal, octal after `0`, hex after `0x`.
-/// `s` is lowercase.
-fn number(s: &str) -> Option<u32> {
-    let (digits, radix) = match s.strip_prefix("0x") {
-        Some("") => return Some(0),
-        Some(hex) => (hex, 16),
-        None if s.len() > 1 && s.starts_with('0') => (&s[1..], 8),
-        None => (s, 10),
-    };
-    u32::from_str_radix(digits, radix).ok()
 }
 
 fn is_ipv6(s: &str) -> bool {
@@ -436,7 +401,7 @@ fn site_url(host: &str) -> Option<String> {
 /// a login at another site.
 pub fn of_proposal(entry: &Entry) -> Option<String> {
     let p = parse(entry.login_url.as_deref()?, Source::Given)?;
-    let site = normalize_host(&entry.host).ok()?;
+    let site = site_of_login(&entry.host)?;
     if normalize_host(&p.host).ok()? != site {
         return None;
     }

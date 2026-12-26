@@ -1,0 +1,74 @@
+long-number-is-a-name
+login_page.blood
+        n = std.u64.saturating_add(
+        if n > 4294967295 { return .None }\n        n = std.u64.saturating_add(
+
+long-number-wraps
+login_page.blood
+std.u64.saturating_add(std.u64.saturating_mul(n, radix.to_u64()), d)
+(n * radix.to_u64() + d) % 4294967296
+
+no-octal
+login_page.blood
+        radix = 8\n
+        radix = 10\n
+
+front-part-unbounded
+login_page.blood
+if n > 255 { return .None }
+if n > 256 { return .None }
+
+last-part-one-more
+login_page.blood
+if n >= room { return .None }
+if n > room { return .None }
+
+five-parts
+login_page.blood
+if parts.len() > 4 { return .None }
+if parts.len() > 5 { return .None }
+
+digits-are-a-name
+login_page.blood
+(digits || number(last).is_some())
+number(last).is_some()
+
+hex-is-a-name
+login_page.blood
+(digits || number(last).is_some())
+digits
+
+dot-hides-an-ipv6-address
+health_url.blood
+if !login_page.quick_host.is_ipv6(h) {
+if h.len() > 0 {
+
+any-port-is-dropped
+health_url.blood
+if port == 0 || port == 443 {
+if port != 1 {
+
+no-dot-before-the-port
+health_url.blood
+login_page.text.trim_end_dots(h[..end]).to_owned()
+h[..end].clone()
+
+a-word-is-a-site
+health_url.blood
+    if !site { return .None }\n
+\n
+
+another-site-s-page
+login_page.blood
+if a != b { return .None }
+if a.len() != b.len() { return .None }
+
+own-port-kept
+login_page.blood
+port == 0 || port == own
+port == 0
+
+longest-host
+quick_host.blood
+b.len() > 253
+b.len() > 252

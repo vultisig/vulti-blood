@@ -249,7 +249,69 @@ fn long_host(n: usize) -> String {
     (0..n).map(|i| if i % 64 == 63 { '.' } else { 'a' }).collect()
 }
 
-/// Every edge, then 260 random cases.
+/// Hosts read otherwise since c9d8299b, in the three ways the Rust changed:
+/// a last number past 32 bits (or 64) is a number; a port after an IPv6
+/// address with a dot after it (`change_password_url`); and dots at the end
+/// of a login's own site (`site_of_login`).
+const CHANGED_HOSTS: &[&str] = &[
+    "a.0xfffffffff", "a.0x100000000", "a.0xffffffff", "a.0xffffffffffffffff", "a.0x10000000000000000",
+    "a.0xfffffffffffffffffffffffff", "a.040000000000", "a.037777777777", "a.07777777777777777777777777",
+    "a.08777777777777777777777777", "a.4294967295", "a.4294967296", "a.99999999999999999999999", "0xfffffffff",
+    "0x100000000", "040000000000", "4294967296", "18446744073709551616", "1.0xffffff", "1.0x1000000",
+    "1.2.0x10000", "1.2.3.0x100", "1.0x10000000000000001", "0x100000001.1", "1.2.3.4.0xfffffffff", "1.2.3.4.0", "0.0.0.0.0",
+    "a.0xfffffffffg", "a.0xfffffffff.com", "a.0x", "1.0x", "a.0x0000000000000000000000001", "a.1fffffffff",
+    "xn--a.0xfffffffff", "1::2:80.", "1::2:80..", "::1.", "[1::2]:80.", "1::2.:80", "1::2:80.:81", "a.com:8443.",
+    "a.com.:8443.", "a.com:8443", "a.com:08443", "a.com:", "a.com:.", "a.com..", "a.com...", "a.com. .",
+    "a.com.. ", " a.com.", "1.2.3.4..", "127.1..", "[::1]..", "..", ". .", "localhost..", "256.1.1.1..",
+];
+
+/// An IPv4 number's text, mostly around 2^8, 2^32 and 2^64, in any of the
+/// three ways to write one.
+fn number(r: &mut Rng) -> String {
+    let big: u128 = 1 << *r.pick(&[8, 16, 24, 32, 32, 33, 36, 64, 64, 65, 100]);
+    let n = if r.chance(1, 4) { r.below(256) as u128 } else { big - 2 + r.below(4) as u128 };
+    let zeros = "0".repeat(*r.pick(&[0, 0, 0, 1, 20]));
+    match r.below(5) {
+        0 => format!("{n}"),
+        1 => format!("0{zeros}{n:o}"),
+        2 => format!("0x{zeros}{n:X}"),
+        // Not a number after all.
+        3 => format!("{}{n}{}", r.pick(&["0x", "0", ""]), r.pick(&["g", "-", "8", "x"])),
+        _ => format!("0x{zeros}{n:x}"),
+    }
+}
+
+fn changed_host(r: &mut Rng) -> String {
+    let h = match r.below(6) {
+        0 => r.pick(CHANGED_HOSTS).to_string(),
+        1 => format!("{}:{}", ip6(r), r.pick(&["80", "8443", "443", "0", "ffff"])),
+        2 => host(r),
+        3 => format!("{}.{}", r.pick(&["a", "a.com", "xn--p1ai", "-"]), number(r)),
+        _ => {
+            let n = r.range(1, 6);
+            (0..n).map(|_| if r.chance(1, 2) { number(r) } else { r.below(256).to_string() }).collect::<Vec<_>>().join(".")
+        }
+    };
+    let port = if r.chance(1, 5) { *r.pick(PORTS) } else { "" };
+    format!("{h}{port}{}", r.pick(&["", "", "", ".", "..", ". ", ". ."]))
+}
+
+/// A case with such a host in one of its inputs, undamaged.
+pub fn changed_case(r: &mut Rng) -> Case {
+    let h = changed_host(r);
+    match r.below(4) {
+        0 => normalize(format!("{}{h}{}", r.pick(&["https://", "http://", ""]), r.pick(&["", "/", "/x"])), &h),
+        1 => open(&h, ""),
+        2 => open(&h, format!("http://{}/x", changed_host(r))),
+        // The login page on the login's own site as often as not.
+        _ => {
+            let page = if r.chance(2, 3) { h.trim_end_matches(['.', ' ']).to_string() } else { changed_host(r) };
+            proposal(&format!("https://{page}/x"), &h)
+        }
+    }
+}
+
+/// Every edge, then 260 random cases, then what changed since c9d8299b.
 pub fn cases() -> Vec<Case> {
     let mut v = Vec::new();
     for a in RUST_TESTS {
@@ -410,7 +472,15 @@ pub fn cases() -> Vec<Case> {
             v.push(c);
         }
     }
-    v.extend(random_cases(0x10_61, 260));
+    v.extend(mixed_cases(0x10_61, 260));
+    for h in CHANGED_HOSTS {
+        v.push(normalize(format!("https://{h}/x"), "example.com"));
+        v.push(normalize(format!("https://{h}/"), h));
+        v.push(open(h, ""));
+        v.push(proposal(&format!("https://{}/x", h.trim_end_matches(['.', ' '])), h));
+    }
+    let mut r = Rng::new(0x3f6b);
+    v.extend((0..200).map(|_| changed_case(&mut r)));
     v
 }
 
@@ -583,7 +653,18 @@ fn hostile(r: &mut Rng, s: String) -> Vec<u8> {
     }
 }
 
+/// `n` cases: seven of any kind, then one with a host read otherwise since
+/// c9d8299b, and so on.
 pub fn random_cases(seed: u64, n: usize) -> Vec<Case> {
+    let mut r = Rng::new(seed ^ 0xC4A9_6ED0);
+    let mut v = mixed_cases(seed, n);
+    for c in v.iter_mut().skip(7).step_by(8) {
+        *c = changed_case(&mut r);
+    }
+    v
+}
+
+fn mixed_cases(seed: u64, n: usize) -> Vec<Case> {
     let mut r = Rng::new(seed);
     let r = &mut r;
     (0..n)

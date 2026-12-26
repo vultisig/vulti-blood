@@ -17,7 +17,7 @@ result = "optional<rest<string>>"
 
 [[functions]]
 name = "of_proposal"
-doc = "`site` and `page_site` are normalize_host of `host` and of the host of `login_url`, none where it fails (the public suffix list is not ported)."
+doc = "`site` is site_of_login of `host`, `page_site` is normalize_host of the host of `login_url`, none where it fails (the public suffix list is not ported)."
 params = [
   { name = "login_url", type = "optional<string>", pass = "empty_is_none" },
   { name = "host", type = "string" },
