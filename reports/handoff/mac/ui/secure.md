@@ -73,7 +73,9 @@ Size: `strip -x target/ui-secure/uisec` and give it.
 9. With a real Japanese or Chinese input method in Name: type a sentence fast, choose from the candidate window with arrows, digits and the mouse, press Enter, then Tab and a test word at once.
    Composition must not break off, and the candidate window must not show anything of the test word.
 10. Choose a command from the menu bar with the mouse and type at once. Drag a slider or scroll while typing: motion stays smooth.
-11. Click into Name and type fast, Tab and a word without a pause, again and again: every letter lands where it belongs. Then hold an arrow key and scroll: as smooth as before.
+11. In Name, in the revealed password and with "Several lines" on: drag over text with the mouse, press with Shift, click twice and three times, and go by word with Option and the arrows. In the
+    editor drag past the last row. Compare with any text field of macOS. This is new in every field of the toolkit, and no Mac has seen it.
+12. Click into Name and type fast, Tab and a word without a pause, again and again: every letter lands where it belongs. Then hold an arrow key and scroll: as smooth as before.
 
 ## Known limits
 

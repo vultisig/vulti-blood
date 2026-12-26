@@ -21,7 +21,7 @@ broke() { # name, file, perl expression, test file
 names=$*
 R=pkg/ui/secret_residue_tests.blood T=pkg/ui/secret_tests.blood S=pkg/ui/secret.blood F=pkg/ui/slab/field.blood
 broke no-wipe-on-clear    $S 's/(fn secret_cell_clear\(mut c: SecretCell\) \{\n)    std\.mem\.volatile_zero\(mut c\.room\)\n/$1/' $R
-broke no-wipe-of-inlet    $S 's/(    c\.used = used\n)    std\.mem\.volatile_zero\(mut c\.inlet\)\n/$1/' $R
+broke no-wipe-of-inlet    $S 's/(    c\.lines\.edit\([^\n]*\n)    std\.mem\.volatile_zero\(mut c\.inlet\)\n/$1/' $R
 broke no-wipe-of-commit   $F 's/(std\.num\.min<u64>\(got, buf\.len\(\)\)\], lines\)\n)    std\.mem\.volatile_zero\(mut buf\)\n/$1/' $R
 broke no-wipe-of-paste    $F 's/(else \{ 0u64 \}\n)    std\.mem\.volatile_zero\(mut buf\)\n/$1/' $R
 broke no-wipe-of-scratch  pkg/ui/window/shell.blood 's/std\.crypto\.Wipe\.wipe_in_place\(mut sh\.secret_scratch\) \}/sh.secret_scratch.clear() }/' $R
@@ -31,7 +31,7 @@ broke copies-the-dots     $F 's/    if f\.secret is \.Some\(_\) \{ return \.None
 broke composes            $F 's/    if f\.secret is \.Some\(_\) \{ return w\.eph\.clear_preedit\(\) \}\n//' $T
 broke not-secure          $F 's/shown\.ime_cursor\.active = ui\.IME_SECURE/shown.ime_cursor.active = 1u32/' $T
 broke text-to-input-method $F 's/if f\.secret is \.None \&\& !is_secure_node\(decl, f\.node\) \{/if true {/' $T
-broke not-described       pkg/ui/view.blood 's/    v\.describe_secure_field\(label\)\n    if reveal/    if reveal/' $T
+broke not-described       pkg/ui/view.blood 's/    v\.describe_secure_field\(label\)\n(    v\.fields\[last\]\.by_word = reveal\n)/$1/' $T
 broke measured-in-order   pkg/ui/view.blood 's/(    let one: \[u8; 1\] = \[32u8\]\n)    for c in 32u8\.\.127u8 \{[^\n]*\n/$1/' $T
 broke dots-though-revealed pkg/ui/gpu/encode.blood 's/push_revealed\(decl, i\.to_u32\(\), al_enum, tr\.w \/ zoom, wide_field, zoom, \(tr\.y - run_tr\.y\) \/ zoom, shown_run, mut fb\)/false/' $T
 broke secret-into-caches  pkg/ui/gpu/encode.blood 's/\(run\.align & 0xFCu8\) \| RUN_SECRET/run.align \& 0xFCu8/' $T
@@ -43,8 +43,15 @@ broke set-cuts-it          $S 's/    if bytes\.len > SECRET_CAP \{ fail \.TooLon
 broke set-drops-lines      $S 's/(        for k in 0u64\.\.bytes\.len \{ b\.cells\[i\]\.room\[k\] = )bytes\[k\] \}/$1if bytes[k] == 10u8 { 32u8 } else { bytes[k] } }/' $T
 broke no-wipe-when-grown   $S 's/(\{ more\[k\] = v\[k\] \}\n)    std\.mem\.volatile_zero\(mut v\)\n/$1/' $R
 broke enter-not-taken      pkg/ui/step.blood 's/                \.Enter => field\.row_h > 0\.0\n                \.Tab/                .Enter => false\n                .Tab/' $T
-broke rows-into-caches     pkg/ui/view.blood 's/while whole && c\.ascii/while c.ascii/' $T
+broke rows-into-caches     pkg/ui/secret_rows.blood 's/while whole && g\.ascii/while g.ascii/' $T
 broke caret-out-of-view    pkg/ui/step.blood 's/            if reveal_row_caret[^\n]*\n//' $T
+broke lines-half-counted   pkg/ui/secret_rows.blood 's/    if start == from && first > 0u64 \{ first -= 1u64[^\n]*\n//' $T
+broke words-of-the-dots    pkg/ui/slab/field.blood 's/\.Word => if f\.by_word \{/.Word => if false {/' $T
+broke words-behind-dots    pkg/ui/slab/field.blood 's/if !f\.by_word \|\| \(!word/if (!word/' $T
+broke column-forgotten     pkg/ui/slab/field.blood 's/\{ goal\.x \} else \{ col \}/{ col } else { col }/' $T
+broke drag-selects-nothing pkg/ui/step.blood 's/let selected = ui\.engine\.drag_field_select\(mut w, x\)/let selected = false/' $T
+broke draws-every-row      pkg/ui/routing/reveal.blood 's/s\.pieces\(b, lo, hi, /s.pieces(b, 0u64, 9999u64, /' $T
+broke dot-of-its-own       pkg/ui/routing/reveal.blood 's/        w\.slab\.v\.decl\.secrets\.push\(ui\.engine\.SecretRun \{ at: f\.secret_at, len: 0u32[^\n]*\n//' $T
 broke stale-change        $S 's/rev != b\.cells\[i\]\.line\.rev/rev > b.cells[i].line.rev/' $T
 # The Mac shell's event pump, run by linux.sh keys.
 keys() { # name, file, perl expression

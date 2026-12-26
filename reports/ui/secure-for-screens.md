@@ -51,7 +51,8 @@ on Linux and Windows character by character, without.
 | | Swift, dots (`SecureField`) | Swift, revealed (a plain `TextField`) | here, both |
 |---|---|---|---|
 | paste | yes | yes | yes |
-| copy, cut, undo, dragging text | no | yes | **no** |
+| copy, cut, undo, dragging text out | no | yes | **no** |
+| selecting with the mouse, by word when revealed | yes | yes | yes; new with 99d90ee, in every field |
 | input method | no | yes | **no**; dead keys work |
 | secure keyboard input | yes | no | **yes** |
 | VoiceOver | a secure field | the text can be read | **a secure field, no text, no length** |
@@ -68,9 +69,10 @@ v.secret_editor("key", tr("Private key"), s.key, ui.SecretEditorSpec { width: 44
 - It always shows the text, so declare it only after "Reveal to edit". `update` is as for the field.
 - `width` is the whole field's, in points: where lines wrap depends on it. Monospaced, as the Swift's. It grows with its text; the Swift stops at 12 lines and scrolls: put it in a `v.scroll`
   of that height, and the caret stays in view.
-- Enter and paste put in line breaks. Up, Down, Home, End and a click go by row. Option with an arrow or Backspace goes by row too, not by word, and Up and Down do not remember a column past a
-  shorter row. No selecting with the mouse, as in the toolkit's other fields. Input method, copy, undo and VoiceOver: as in the field.
-- A key and its frame on Linux, without a display: 0.04 ms at 400 bytes, 0.3 ms at 3,400 (a long private key), **11 ms at 100,000**.
+- Enter and paste put in line breaks. Arrows, Home, End and clicks go by row, Up and Down remember the column, Option goes by word. The mouse selects by dragging, by word with a double click,
+  by line with a triple one; Shift extends. Input method, copy, undo and VoiceOver: as in the field.
+- A key and its frame on Linux, without a display: 0.03 ms at 400 bytes, 0.04 ms at 3,400 (a long private key), 0.5 ms at 100,000. Only the rows in view are drawn.
+- Not as in the Swift: after a double click, dragging extends by character, not by word.
 
 ## Show without editing
 

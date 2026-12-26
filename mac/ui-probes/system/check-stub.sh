@@ -16,6 +16,7 @@ one() { # one struct typedef of the shell
   echo '#include "../ui_shell_core.h"'
   echo '#include "../ui_ime.h"'
   echo '#include "../ui_inbox.h"'
+  echo '#include "../ui_key_hold.h"'
   echo '#define UI_SYSTEM_HAS_PLATFORM 1'
   echo '#include "../ui_system.h"'
   echo '#pragma clang diagnostic ignored "-Wunused-function"'
