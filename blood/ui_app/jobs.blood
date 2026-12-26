@@ -111,6 +111,8 @@ fn App.hear(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     }
     let i: u64 = 0
     while i < s.asks.len() {
+        // Asked by a `heard` just now: it starts at the next turn.
+        if s.asks[i].job.is_some() { i += 1; continue }
         let t = s.asks[i].ticket
         // One that could not be asked has failed.
         let came = if t == 0 { Option<ui_shell.jobs.Answer>.Some(.Failed) } else { app.host.Host.answer(t) }
