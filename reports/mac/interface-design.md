@@ -50,7 +50,9 @@ The schema (`mac/blood-ffi/schema/*.toml`) is the single source of the header an
 > **For the 145 stateful calls:** all 20 kinds of object can be a `u64` in a Swift class, with one lock, whose `close` and `deinit` retire it with a wipe. No whole vault
 > read again on each call (why way 2 was there), no thread per vault, no key shares in Swift. **I would build that way**; callbacks stay as below, and a callback made while
 > an object is lent must not come back to that object (it would be refused as busy). Not tried: arm64, a real port's object, `box_new_shared` with a type that is not `Portable`.
-> `tools/blood-swift` was not compared with our generator: its source is not on this machine, and adding upstream's repository here was refused.
+> `tools/blood-swift` was compared with our generator by the upstream-0.0.23 session (`reports/fork/upstream-0.0.23/blood-swift.md`; not rechecked here): **keep vbgen**. It
+> refuses 17 of 26 of this schema's functions, wipes no buffer, and calls a function twice for a text or bytes result, which is wrong for one that draws random
+> bytes or uses a nonce. Its handle class (one lock, close once, `deinit`) is a model for ours.
 >
 > The unlock step is not built and waits for the owner and a cryptographer; this changes what to ask them. The rest of this section is as first written.
 
