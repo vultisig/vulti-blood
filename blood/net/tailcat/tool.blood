@@ -6,6 +6,7 @@
 //   tailcat hold FILE PORT SECONDS      one connection, a line a second, each to come back: long enough
 //                                       and the tunnel's keys are renewed under it
 //   tailcat choose MAP ROOTS              measures the relays of a map, all of them on 127.0.0.1 over TLS, and names the nearest
+//   tailcat policy CASES                what relaymap's rules do in each case, a line each (checks/net/relaymap/swift.py)
 //   tailcat shake PORT COUNT ROOTS [HOST] COUNT connections with a TLS handshake each and nothing after, timed
 //   tailcat serve FILE PORT SECONDS     writes its address to FILE; both ports send back what comes
 // Each may end with ROOTS [HOST]: then TLS, the relay's certificate checked against the PEM file ROOTS for
@@ -30,6 +31,8 @@ pub fn main() -> u8 {
                 hold(a[1], std.num.parse_u64(a[2])?.to_u16(), std.num.parse_u64(a[3])?, roots, host)?
             } else if a.len() == 3 && a[0] == "choose" {
                 choose(a[1], a[2])?
+            } else if a.len() == 2 && a[0] == "policy" {
+                policy(std.sys.Fs.read_text(a[1])?)
             } else if (a.len() == 4 || a.len() == 5) && a[0] == "shake" {
                 shake(std.num.parse_u64(a[1])?.to_u16(), std.num.parse_u64(a[2])?, a[3], if a.len() == 5 { a[4].clone() } else { "127.0.0.1" })?
             } else if a.len() >= 4 && a.len() <= 6 && a[0] == "serve" {
@@ -278,6 +281,40 @@ fn dial(file: str, port: u16, size: u64, times: u64, roots: str, host: str)
     let end = millis() + 100
     while millis() < end { turn(mut l, mut n, end)? }
     say("done; to the relay ${l.sent} bytes, from it ${l.received}, joined again ${l.again} times")
+}
+
+fn num(s: str) -> Option<u64> { try { .Some(std.num.parse_u64(s)?) } catch { _ => .None } }
+
+fn id(s: str) -> Option<i64> { if num(s) is .Some(n) { .Some(n.to_i64()) } else { .None } }
+
+/// A line: whether a region of this map is kept (0, 1), its number, its time, the nearest's time and number, and which starts do
+/// not work (k, n, a). `-` for none.
+fn policy(cases: str) needs { std.sys.Stdio } {
+    let all = std.bytes.Bytes.new()
+    for line in cases.trim().split("\n") {
+        let w = line.split(" ")
+        let rule = relaymap.Choice.new(w[0] == "1", id(w[1]))
+        let said = relaymap.Said.Nothing
+        let first = true
+        while true {
+            let d = rule.next(said)
+            if !first { all.push_str(", ") }
+            first = false
+            all.push_str(match d {
+                .TimeKept => "kept?", .TimeAll => "all?", .Start(p) => match p { .Kept => "start kept", .Near => "start near", .Any => "start any" },
+                .Done(y) => match y { .Kept => "= kept", .Switched => "= switched", .Chosen => "= chosen", .FellBack => "= fell back" }, .GiveUp => "= none",
+            })
+            if d is .Done(_) | .GiveUp { break }
+            said = match d {
+                .TimeKept => .Took(num(w[2])),
+                .TimeAll => .Nearest(if num(w[3]) is .Some(ms) { .Some((id(w[4]), ms)) } else { .None }),
+                .Start(p) => .Started(!std.text.contains(w[5], match p { .Kept => "k", .Near => "n", .Any => "a" })),
+                _ => .Nothing,
+            }
+        }
+        all.push_str("\n")
+    }
+    let _ = try std.sys.Stdio.write_out(std.bytes.to_str(all) ?? "")
 }
 
 fn choose(map: str, roots: str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.os.Errno, std.Malformed, Oops } {

@@ -1,0 +1,321 @@
+"""tc_server_start_nearest: nearest.py GO.so BLOOD.so RELAY_JSON, as root in a namespace of its own (live.sh ... nearest).
+Relays here are TLS servers on 127.0.0.x:443 that answer /derp/probe after a set time; one is Tailscale's own behind a proxy.
+Its rules alone, on given times: blood/net/relaymap and ../relaymap/swift.py. SSL_CERT_FILE is written over here."""
+import socket
+import ssl
+import subprocess
+
+import live
+from live import *
+
+go, l, relay = Lib(sys.argv[1]), Lib(sys.argv[2]), json.load(open(sys.argv[3]))
+judged = "judged" in sys.argv[4:]
+KEYS = json.loads(need(l.text("key_generate")))
+CONF = {"key": KEYS["private_key"], "preshared_key": KEYS["preshared_key"]}
+
+
+def run(*a, **k):
+    subprocess.run(a, check=True, capture_output=True, **k)
+
+
+run("openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-keyout", "ca.key", "-out", "ca.pem", "-days", "2", "-subj", "/CN=nearest test root",
+    "-addext", "basicConstraints=critical,CA:true", "-addext", "keyUsage=critical,keyCertSign")
+
+
+def cert(name, ip):
+    open(name + ".ext", "w").write(f"subjectAltName=IP:{ip}\nextendedKeyUsage=serverAuth\nbasicConstraints=critical,CA:false\n")
+    run("openssl", "req", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-keyout", name + ".key", "-out", name + ".csr", "-subj", "/CN=" + name)
+    run("openssl", "x509", "-req", "-in", name + ".csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-days", "1", "-extfile", name + ".ext", "-out", name + ".pem")
+
+
+class Server:
+    """`answer(path)` gives the bytes to send, None to say nothing for good. Counts connections and requests."""
+
+    def __init__(self, ip, answer, cert_ip=None):
+        self.ip, self.answer, self.asked, self.met, self.joined = ip, answer, 0, 0, 0
+        cert(ip, cert_ip or ip)
+        self.ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        self.ctx.load_cert_chain(ip + ".pem", ip + ".key")
+        self.s = socket.create_server((ip, 443), backlog=64)
+        threading.Thread(target=self.serve, daemon=True).start()
+
+    def serve(self):
+        while True:
+            c, _ = self.s.accept()
+            self.met += 1
+            threading.Thread(target=self.one, args=(c,), daemon=True).start()
+
+    def one(self, c):
+        try:
+            c = self.ctx.wrap_socket(c, server_side=True)
+            buf = b""
+            while True:
+                while b"\r\n\r\n" not in buf:
+                    d = c.recv(4096)
+                    if not d:
+                        return
+                    buf += d
+                head, buf = buf.split(b"\r\n\r\n", 1)
+                if b"Upgrade: DERP" in head:
+                    # The server that was started comes to stay.
+                    self.joined += 1
+                    c.close()
+                    return
+                self.asked += 1
+                a = self.answer(head.split()[1].decode())
+                if a is None:
+                    time.sleep(60)
+                c.sendall(a)
+                if b"onnection: close" in head:
+                    c.close()
+                    return
+        except OSError:
+            pass
+
+
+class Relay(Server):
+    def __init__(self, ip, ms, **k):
+        self.ms = ms
+        super().__init__(ip, self.probe, **k)
+
+    def probe(self, path):
+        assert path == "/derp/probe", path
+        if self.ms is None:
+            return None
+        time.sleep(self.ms / 1000)
+        return b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"
+
+
+def area(i, ip, **more):
+    return {"RegionID": i, "RegionCode": f"r{i}", "RegionName": f"Region {i}", "Latitude": 1.5, "Nodes": [{"Name": f"{i}a", "RegionID": i, "HostName": ip, "IPv4": ip, "IPv6": "none", "STUNPort": -1}], **more}
+
+
+R = {302: Relay("127.0.0.2", 80), 303: Relay("127.0.0.3", 30), 304: Relay("127.0.0.4", 1), 305: Relay("127.0.0.5", 1, cert_ip="127.0.0.77")}
+FOUR = {str(i): area(i, r.ip, **({"Avoid": True} if i == 304 else {})) for i, r in R.items()}
+the_map = {"Regions": FOUR}
+how = "length"
+
+
+def map_answer(path):
+    b = json.dumps(the_map, indent=1).encode() if not isinstance(the_map, bytes) else the_map
+    if how == "silent":
+        return None
+    if how == "chunks":
+        return b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + b"".join(b"%x\r\n%s\r\n" % (len(b[i:i + 100]), b[i:i + 100]) for i in range(0, len(b), 100)) + b"0\r\n\r\n"
+    if how == "end":
+        return b"HTTP/1.1 200 OK\r\n\r\n" + b
+    if how == "elsewhere":
+        return b"HTTP/1.1 302 Found\r\nLocation: https://127.0.0.9/other\r\nContent-Length: 0\r\n\r\n"
+    return b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" % len(b) + b
+
+
+M = Server("127.0.0.9", map_answer)
+URL = "https://127.0.0.9/derpmap.json"
+open(os.environ["SSL_CERT_FILE"], "w").write(open("ca.pem").read() + relay["derp_tls_cert"])
+l.l.tc_server_start_nearest.argtypes = [C.c_char_p, C.c_char_p, U64, VP, VP, VP]
+
+
+def start(kept=None, token=NONE, conf=None, raw=None):
+    """(status, server, choice or message, seconds); counts begin anew."""
+    for x in [M, *R.values()]:
+        x.asked = x.met = x.joined = 0
+    h, choice, e = U64(7), VP(7), VP()
+    k = raw if raw is not None else None if kept is None else J(kept)
+    began = time.monotonic()
+    s = l.l.tc_server_start_nearest(J({**CONF, "derp_map_url": URL} if conf is None else conf), k, token, C.byref(h), C.byref(choice), C.byref(e))
+    took = time.monotonic() - began
+    assert (s == OK) == (h.value != 0) == bool(choice.value) == (not e.value), (s, h.value, choice.value, e.value)
+    v = choice if s == OK else e
+    text = C.string_at(v.value).decode()
+    l.l.tc_free(v)
+    return s, h.value, json.loads(text) if s == OK else text, took
+
+
+def host_in(h):
+    """The relay the server's address names."""
+    a = json.loads(need(l.text("info", U64(h), NONE)))["address"]
+    p = json.loads(need(l.text("address_parse", a.encode())))
+    return p["regions"][0]["Nodes"][0]["HostName"], p["regions"]
+
+
+def right(what, r, why, i, kept_ms=None, near_ms=None, longest=2.0):
+    """ms: (least, most) or None for null."""
+    s, h, c, took = r
+    good = s == OK and c["why"] == why and c["region_map"] == URL and took < longest
+    for k, want in (("kept_ms", kept_ms), ("near_ms", near_ms)):
+        good = good and (c[k] is None if want is None else c[k] is not None and want[0] <= c[k] <= want[1])
+    if good and i is not None:
+        good = c["region"] == i and host_in(h)[0] == i["Nodes"][0]["HostName"]
+    ok(what, good, f"{took:.2f} s, {c if s != OK else {k: v for k, v in c.items() if k != 'region_map'}}"[:330])
+    if s == OK:
+        l.close(h)
+    return c
+
+
+def rules():
+    global how, the_map
+    A = {i: FOUR[str(i)] for i in R}
+    right("nothing kept: the nearest", start(), "chosen", A[303], None, (30, 60))
+    while not R[303].joined and time.sleep(0.01) is None:
+        pass
+    ok("  three requests on one connection to each, one map; the one to avoid is let alone", (R[303].asked, R[303].met - R[303].joined, R[302].asked, R[302].met, R[304].met, M.asked) == (3, 1, 3, 1, 0, 1), [(x.asked, x.met) for x in R.values()])
+    right("  without its own certificate's name nobody is measured", start({"region": A[305], "region_map": URL}), "kept", A[305], None, None)
+    for how in ("chunks", "end"):
+        right(f"  the map in another way: {how}", start(), "chosen", A[303], None, (30, 60))
+    how = "length"
+    right("a quick one is kept", start({"region": A[302], "region_map": URL}), "kept", A[302], (80, 120), None)
+    ok("  and nobody else is asked", M.met == R[303].met == 0 and R[302].asked == 3)
+    right("one kept although it is to be avoided", start({"region": A[304], "region_map": URL}), "kept", A[304], (1, 30), None)
+    right("one of another map does not count", start({"region": A[302], "region_map": "https://tailcat.dev/derpmap.json"}), "chosen", A[303], None, (30, 60))
+    right("nor one without a map", start({"region": A[302]}), "chosen", A[303], None, (30, 60))
+    R[302].ms = 260
+    right("a slow one is left for one much nearer", start({"region": A[302], "region_map": URL}), "switched", A[303], (260, 330), (30, 60), 3)
+    R[303].ms = 200
+    right("but not for one a little nearer", start({"region": A[302], "region_map": URL}), "kept", A[302], (260, 299), (200, 260), 3)
+    R[303].ms = 30
+    the_map = {"Regions": {"302": A[302]}}
+    R[302].ms = 230
+    right("nor for itself", start({"region": A[302], "region_map": URL}), "kept", A[302], (230, 300), (230, 300), 4)
+    for the_map, how, say in ((b"<html>", "length", "is none"), ({"Regions": {}}, "length", "is empty"), ({"Regions": FOUR}, "elsewhere", "is elsewhere")):
+        right(f"slow, and the map {say}", start({"region": A[302], "region_map": URL}), "kept", A[302], (230, 300), None, 3)
+        s, h, c, took = start()
+        ok("  with nothing kept either: no server", s == FAILURE and "no relay map" in c, c)
+    how, the_map, R[302].ms = "length", {"Regions": FOUR}, 80
+    gone = area(302, "127.0.0.66")
+    right("a kept relay that is gone stays (as in the app: a server starts on it)", start({"region": gone, "region_map": URL}), "kept", gone, None, None)
+    right("a kept region no server starts on", start({"region": {**A[302], "RegionID": 0}, "region_map": URL}), "fell back", A[303], (80, 120), (30, 60))
+    right("a kept region that is none", start({"region": "x", "region_map": URL}), "fell back", A[303], None, (30, 60))
+    the_map = {"Regions": {"7": area(7, "127.0.0.66"), "8": {"RegionID": 0, "Nodes": []}}}
+    c = right("nobody answers: any of the map, kept as the address has it", start(), "chosen", None, None, None)
+    ok("  ", c["region"]["RegionID"] == 1 and c["region"]["Nodes"][0]["HostName"] == "127.0.0.66" and "Latitude" not in c["region"], c["region"])
+    the_map = {"Regions": {"303": {**A[303], "RegionID": 0}, "302": A[302]}}
+    c = right("the nearest is one no server starts on: any", start(), "chosen", None, None, (30, 60))
+    ok("  ", c["region"]["Nodes"][0]["HostName"] == "127.0.0.2", c["region"])
+    the_map = {"Regions": FOUR}
+
+
+def patience():
+    global how
+    R[303].ms = None
+    A = FOUR["302"]
+    right("one relay says nothing: 4 s, and the other", start(), "chosen", A, None, (80, 130), 5)
+    right("the kept one says nothing: 4 s, and it is used", start({"region": FOUR["303"], "region_map": URL}), "kept", FOUR["303"], None, None, 5)
+    t = l.token(1)
+    s, h, c, took = start(token=t)
+    ok("a token that ends after 1 s", s == TIMEOUT and took < 1.3, f"{s} {c} {took:.2f} s")
+    t = l.token()
+    threading.Timer(0.5, lambda: l.plain("token_cancel", t)).start()
+    s, h, c, took = start(token=t)
+    ok("a token cancelled after 0.5 s", s == CANCELLED and took < 0.8, f"{s} {c} {took:.2f} s")
+    s, h, c, took = start(token=t)
+    ok("a token cancelled before: nobody is asked", s == CANCELLED and took < 0.1 and M.met == 0, f"{s} {c} {took:.2f} s")
+    how = "silent"
+    s, h, c, took = start()
+    ok("the map's server says nothing: 5 s, once more, and no server", s == FAILURE and 9.9 < took < 11.5, f"{s} {c} {took:.2f} s")
+    how, R[303].ms = "length", 30
+
+
+def refusals():
+    for what, a, status in (
+        ("a region given", {"conf": {**CONF, "region": FOUR["302"]}}, INVALID), ("a region's number given", {"conf": {**CONF, "region_id": 3}}, INVALID), ("no keys", {"conf": {}}, INVALID), ("no pre-shared key", {"conf": {"key": CONF["key"]}}, INVALID),
+        ("an unknown field", {"conf": {**CONF, "x": 1}}, INVALID), ("kept that is no JSON", {"raw": b"{"}, INVALID), ("kept with a key in it", {"kept": {"region": {}, "private_key": "x"}}, INVALID), ("a wrong token", {"token": U64(12345)}, CLOSED),
+        ("a map without TLS", {"conf": {**CONF, "derp_map_url": "http://127.0.0.9/"}}, FAILURE)):
+        s, h, c, took = start(**a)
+        ok(f"refused: {what}", s == status and took < 0.2 and CONF["key"] not in c and M.met == 0, (s, c))
+    e = VP()
+    s = l.l.tc_server_start_nearest(J(CONF), None, NONE, None, None, C.byref(e))
+    ok("refused: nowhere to put it", s == INVALID)
+    for raw in (b"", b"null", b"{}"):
+        s, h, c, took = start(raw=raw)
+        ok(f"nothing kept: {raw}", s == OK and c["why"] == "chosen")
+        l.close(h)
+
+
+def leaks():
+    here = lambda: (len(os.listdir("/proc/self/fd")), len(os.listdir("/proc/self/task")))
+    for x in R.values():
+        x.ms = 1
+    l.close(start()[1])
+    time.sleep(0.5)
+    before = here()
+    for i in range(40):
+        s, h, c, took = start({"region": FOUR["302"], "region_map": URL} if i % 2 else None, token=l.token(0.02) if i % 4 == 0 else NONE)
+        if s == OK:
+            l.close(h)
+    for _ in range(40):
+        time.sleep(0.1)
+        after = here()
+        if after[0] <= before[0] + 1 and after[1] <= before[1] + 1:
+            break
+    ok("40 times: no thread or descriptor left", after[0] <= before[0] + 1 and after[1] <= before[1] + 1, f"{before} {after}")
+
+
+def whole():
+    """Tailscale's relay on 127.0.0.1, reached at port 443 for its time and at its own for the rest."""
+    def proxy():
+        s = socket.create_server(("127.0.0.1", 443), backlog=64)
+        while True:
+            a, _ = s.accept()
+            b = socket.create_connection(("127.0.0.1", relay["derp_tls_port"]))
+            for x, y in ((a, b), (b, a)):
+                threading.Thread(target=pump, args=(x, y), daemon=True).start()
+
+    def pump(a, b):
+        try:
+            while d := a.recv(65536):
+                b.sendall(d)
+            b.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+
+    global the_map
+    threading.Thread(target=proxy, daemon=True).start()
+    time.sleep(0.2)
+    mine = area(900, "127.0.0.1")
+    mine["Nodes"][0]["DERPPort"] = relay["derp_tls_port"]
+    the_map = {"Regions": {**FOUR, "900": mine}}
+    for x in R.values():
+        x.ms = 40
+    s, h, c, took = start()
+    ok("Tailscale's own relay is the nearest", s == OK and c["region"] == mine, c)
+    address = json.loads(need(l.text("info", U64(h), NONE)))["address"]
+    ln = U64(need(l.handle("server_listen", U64(h), NONE, 47823, 1)))
+    threading.Thread(target=echoes, args=(l, ln), daemon=True).start()
+    for name, x in (("go", go), ("blood", l)):
+        cl = U64(need(x.handle("client_new", J({"address": address}))))
+        d = x.handle("client_dial", cl, x.token(15), 47823, 1)
+        ok(f"{name} dials the server through it, 100 kB there and back", d[0] == OK and there_and_back(x, d[1], 100_000) is not None, d if d[0] != OK else "")
+    kept = {"region": c["region"], "region_map": c["region_map"]}
+    l.close(h)
+    s, h, c, took = start(kept)
+    ok("started again on what was kept: the same address", s == OK and c["why"] == "kept" and json.loads(need(l.text("info", U64(h), NONE)))["address"] == address)
+    l.close(h)
+
+
+if judged:
+    s, h, c, took = start()
+    ok("as on iOS without a judge: nobody is measured, no server without a map", s == FAILURE, (s, c))
+    T = C.CFUNCTYPE(C.c_int32, C.POINTER(VP), C.POINTER(SZ), SZ, C.c_char_p)
+    hosts, verdict = [], 1
+
+    def judge(certificates, lengths, count, host):
+        hosts.append(host.decode())
+        time.sleep(0.05)
+        return verdict
+    f = T(judge)
+    l.l.tc_set_chain_judge(f)
+    the_map = {"Regions": {str(i): area(i, "127.0.0.%d" % (2 + i % 2)) for i in range(1, 21)}}
+    r = start()
+    ok("with one that says yes: 20 regions, a few at once, each asked about", r[0] == OK and r[2]["why"] == "chosen" and r[2]["region"]["Nodes"][0]["HostName"] == "127.0.0.3" and len(hosts) >= 21 and set(hosts) <= {"127.0.0.9", "127.0.0.2", "127.0.0.3", "127.0.0.4"}, (r[2], len(hosts), f"{r[3]:.2f} s"))
+    l.close(r[1])
+    verdict = 0
+    s, h, c, took = start()
+    ok("with one that says no: as if there were no map", s == FAILURE and M.asked == 0, (s, c))
+else:
+    rules()
+    refusals()
+    patience()
+    whole()
+    leaks()
+print("all as expected" if live.bad == 0 else f"{live.bad} FAILED", flush=True)
+os._exit(live.bad > 0)

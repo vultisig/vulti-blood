@@ -1,0 +1,47 @@
+/*
+ * An addition to tailcat.h, by the tailcat in Blood alone (reports/net/relay-choice.md). An experiment.
+ *
+ * Starts a server on the relay that the Vulti app's own rules choose, so that the app only has to keep the region.
+ */
+#ifndef LIBTAILCAT_NEAREST_H
+#define LIBTAILCAT_NEAREST_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/*
+ * tc_server_new and tc_server_start in one, with the region chosen here.
+ *
+ * config: as for tc_server_new, with key and preshared_key, without region and region_id. derp_map_url is the relay map, an https
+ * address; if there is none, tailcat's own map.
+ *
+ * kept: what an earlier call told, as {"region": ..., "region_map": "..."}; NULL or empty if nothing was kept. A region kept from
+ * another map does not count.
+ *
+ * out: the server, a tc_server of tailcat.h, started; tc_close ends it.
+ *
+ * choice: JSON, to be freed with tc_free:
+ *   {"region": {...}, "region_map": "https://...", "why": "kept", "kept_ms": 41, "near_ms": null}
+ *   why       "kept"       the region given. Nothing new to keep.
+ *             "switched"   it takes more than 200 ms, and this one at least a third less
+ *             "chosen"     nothing was kept, or it was of another map
+ *             "fell back"  a server did not start on the kept one
+ *             After each but the first the app keeps region and region_map.
+ *   kept_ms, near_ms       what the kept and the nearest relay took to answer an HTTPS request on an open connection; null if not
+ *                          measured, or without an answer.
+ *
+ * token: of tailcat.h, or 0. Without one it takes as long as the relays let it: up to 5 seconds without a sign from the map's
+ * server and 4 without one from a relay, all relays at the same time. It blocks; do not call it on a thread that must not.
+ *
+ * As tc_server_start, it does not wait for the relay to let the server in.
+ */
+int32_t tc_server_start_nearest(char *config, const char *kept, uint64_t token, uint64_t *out, char **choice, char **error);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

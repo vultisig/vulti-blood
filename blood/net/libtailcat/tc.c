@@ -11,6 +11,7 @@
 
 #include "tailcat.h"
 #include "tailcat_judge.h"
+#include "tailcat_nearest.h"
 #include <stdio.h>
 #ifdef __APPLE__
 #include <TargetConditionals.h>
@@ -26,6 +27,7 @@ extern int32_t tcb_token_cancel(uint64_t h, uint64_t *out, size_t n);
 extern int32_t tcb_close(uint64_t h, uint64_t *out, size_t n);
 extern int32_t tcb_client_new(const uint8_t *json, size_t len, uint64_t *out, size_t n);
 extern int32_t tcb_server_new(const uint8_t *json, size_t len, uint64_t *out, size_t n);
+extern int32_t tcb_server_start_nearest(const uint8_t *json, size_t len, const uint8_t *kept, size_t kept_len, uint64_t token, uint64_t *out, size_t n);
 extern int32_t tcb_client_dial(uint64_t h, uint64_t token, uint16_t port, int32_t network, uint64_t *out, size_t n);
 extern int32_t tcb_server_start(uint64_t h, uint64_t token, uint64_t *out, size_t n);
 extern int32_t tcb_server_listen(uint64_t h, uint64_t token, uint16_t port, int32_t network, uint64_t *out, size_t n);
@@ -45,33 +47,42 @@ extern int32_t tcb_key_generate(uint64_t *out, size_t n);
 
 /* ---- a peer's thread */
 
-typedef struct { pthread_t id; uint64_t h; } thread;
+typedef struct { pthread_t id; } thread;
 
 static void *run(void *t) {
 #ifdef __APPLE__
     pthread_setname_np("tailcat");
 #endif
-    tcb_work(((thread *)t)->h);
+    uint64_t h = *(uint64_t *)t;
+    free(t);
+    tcb_work(h);
     return NULL;
 }
 
 uint64_t tcb_thread_begin(uint64_t h) {
     thread *t = malloc(sizeof *t);
-    if (!t) return 0;
-    t->h = h;
+    uint64_t *at = malloc(sizeof *at); /* its own: the thread may outlive `t` (tcb_thread_leave) */
+    if (!t || !at) { free(t); free(at); return 0; }
+    *at = h;
     /* As much as Linux gives and Blood's own threads have; macOS would give 512 KiB. */
     pthread_attr_t a;
     pthread_attr_init(&a);
     pthread_attr_setstacksize(&a, 8 << 20);
-    int bad = pthread_create(&t->id, &a, run, t);
+    int bad = pthread_create(&t->id, &a, run, at);
     pthread_attr_destroy(&a);
-    if (bad) { free(t); return 0; }
+    if (bad) { free(t); free(at); return 0; }
     return (uint64_t)(uintptr_t)t;
 }
 
 void tcb_thread_join(uint64_t at) {
     thread *t = (thread *)(uintptr_t)at;
     pthread_join(t->id, NULL);
+    free(t);
+}
+
+void tcb_thread_leave(uint64_t at) {
+    thread *t = (thread *)(uintptr_t)at;
+    pthread_detach(t->id);
     free(t);
 }
 
@@ -282,6 +293,16 @@ int32_t tc_server_new(char *config, tc_handle *out, char **error) {
     *out = 0;
     reply r = {0};
     return number(tcb_server_new(STR(config), OUT(r)), &r, out, error);
+}
+
+int32_t tc_server_start_nearest(char *config, const char *kept, tc_token t, tc_handle *out, char **choice, char **error) {
+    if (out) *out = 0;
+    if (choice) *choice = NULL;
+    if (!out || !choice) return invalid(error);
+    reply r = {0};
+    int32_t s = string(tcb_server_start_nearest(STR(config), STR(kept), t, OUT(r)), &r, choice, error);
+    if (s == TC_OK) *out = r.n; else if (r.n) tc_close(r.n, NULL);
+    return s;
 }
 
 int32_t tc_client_dial(tc_handle h, tc_token t, uint16_t port, int32_t network, tc_handle *out, char **error) {

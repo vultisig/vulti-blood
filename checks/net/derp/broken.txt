@@ -9,29 +9,32 @@ caught  7 B a public key of zeros taken. By TBS: MISMATCH round 8: a zero key ta
 caught  8 B the box key is the bare X25519 secret. By TBS: MISMATCH round 0: shared
 caught  9 M X25519's secret left on the stack. By M: shared     1408 KiB searched: X25519 secret 14 x 8 bytes (deepest 11008 below the stack's top, 0 not on the stack);
 caught 10 M sealing leaves the subkey. By M: seal 40    1408 KiB searched: subkey 7 x 8 bytes (deepest 10720 below the stack's top, 0 not on the stack);
-caught 11 M the key stream left. By M: seal 40    1408 KiB searched: Poly1305 key 7 x 8 bytes (deepest 11232 below the stack's top, 0 not on the stack); key stream 23 x 8 bytes (deepest 
+caught 11 M the key stream left. By M: seal 40    1408 KiB searched: Poly1305 key 7 x 8 bytes (deepest 11232 below the stack's top, 0 not on the stack); key stream 23 x 8 bytes (deepest 11200 below the stack's
 caught 12 M a tag compared byte by byte. By M: open 0: 16 places, 1 meant (was the tag right): NOT AS MEANT
-caught 13 M the client keeps a copy of the private key. By M: client     3076 KiB searched: private key 3 x 8 bytes (deepest 0 below the stack's top, 3 not on the stack); private key, clamped 2 x 8 bytes (deep
-caught 14 M the private key left on the stack by the greeting. By M: client     3076 KiB searched: box key 3 x 8 bytes (deepest 12368 below the stack's top, 0 not on the stack);
-caught 15 M the box key left on the stack by the server info. By M: client     3076 KiB searched: box key 7 x 8 bytes (deepest 12816 below the stack's top, 0 not on the stack);
-caught 16 T an HTTP answer without end. By T: debug: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught 13 M the client keeps a copy of the private key. By M: client     3076 KiB searched: private key 3 x 8 bytes (deepest 0 below the stack's top, 3 not on the stack); private key, clamped 2 x 8 bytes (deepest 0 below the stack's
+caught 14 M the private key left on the stack by the greeting. By M: client     3076 KiB searched: box key 3 x 8 bytes (deepest 12336 below the stack's top, 0 not on the stack);
+caught 15 M the box key left on the stack by the server info. By M: client     3076 KiB searched: box key 7 x 8 bytes (deepest 12784 below the stack's top, 0 not on the stack);
+caught 16 T an HTTP answer without end. By T: debug: listed=0 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0
 caught 17 S any status taken. By TS: MISMATCH round 9: Blood ended with 5, Go with 2 ()
 caught 18 S a greeting of any length. By TS: MISMATCH round 2: Blood ended with 0, Go with 3 (derp.Client: failed to receive server key: frame header size 1025 exceeds reader limit of 1024)
 caught 19 S the magic not looked at. By TS: MISMATCH round 138: another reading before the end
 caught 20 S a frame of any length passed over. By TS: MISMATCH round 18: Blood ended with 0, Go with 3 (derp.Recv: unexpectedly large frame of 3468090778 bytes returned)
-caught 21 T a packet of up to 1 MiB kept. By T: debug: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught 21 T a packet of up to 1 MiB kept. By T: debug: listed=0 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0
 caught 22 S a packet too short for its key. By TS: MISMATCH trap 5, result 0
 caught 23 S a ping of 8 bytes dropped. By TS: MISMATCH round 47: another reading of a stream of 65754 bytes: sent 162 and 149, events 17 and 17
 caught 24 S a ping answered with a ping. By TS: MISMATCH round 0: another reading of a stream of 2010 bytes: sent 287 and 287, events 51 and 51
 caught 25 S why a peer is gone, lost. By TS: MISMATCH round 0: another reading of a stream of 2010 bytes: sent 287 and 287, events 51 and 51
-caught 26 S a server info that does not open is let pass. By TS: MISMATCH round 8: Blood ended with 0, Go with 3 (derp.Recv: invalid server info frame: failed to open naclbox from server key nodekey:18918aeb4da0
+caught 26 S a server info that does not open is let pass. By TS: MISMATCH round 8: Blood ended with 0, Go with 3 (derp.Recv: invalid server info frame: failed to open naclbox from server key nodekey:18918aeb4da0e8d064e91f42cc0d9e6e35c1
 caught 27 S more after the server info's JSON. By TS: MISMATCH round 61: Blood ended with 0, Go with 3 (derp.Recv: invalid server info frame: invalid JSON: invalid character '}' after top-level value)
 caught 28 S JSON names by their case. By TS: MISMATCH round 5: another reading of a stream of 614 bytes: sent 319 and 319, events 143 and 143
 caught 29 S an app name's < as it is. By S: MISMATCH round 4: another reading of a stream of 142 bytes: sent 161 and 156, events 17 and 17
 caught 30 S a frame's unkept end taken for the next frame. By TS: MISMATCH round 0: code 7, Go goes on: 0 derp.Recv: EOF, events 51 and 17
 caught 31 S a header left in front of its body. By TS: MISMATCH round 0: code 5, Go goes on: 0 derp.Recv: EOF, events 51 and 0
-caught 32 T sending before the relay has shown its key. By T: debug: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
-caught 33 T a client that lives on after a failure. By T: debug: listed=0 picked=16 executed=16 passed=10 failed=6 skipped=0 refused=0
-caught 34 T a host that writes HTTP lines of its own. By T: debug: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
-caught 35 L client info a byte short. By TSL: did not end
-36 of 36, in four runs (reports/net/derp.md)
+caught 32 T sending before the relay is told who we are. By T: debug: listed=0 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0
+caught 33 T a client that lives on after a failure. By T: debug: listed=0 picked=18 executed=18 passed=11 failed=7 skipped=0 refused=0
+caught 34 T a host that writes HTTP lines of its own. By T: debug: listed=0 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0
+caught 35 T a fast start after the relay has begun to answer. By T: debug: listed=0 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0
+caught 36 T two requests. By T: debug: listed=0 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0
+caught 37 T a fast start the relay is not told of. By T: debug: listed=0 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0
+caught 38 L client info a byte short. By TSL: did not end
+39 of 39 caught by the check meant for them

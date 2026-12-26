@@ -18,5 +18,5 @@ request to warm it up, then the better of two `GET /derp/probe`. No socket in th
 
 **Two public relays** were measured once: `tls.md`.
 
-**Not covered:** name lookup; fetching the map (the caller's, over HTTPS); asking all regions at once, which the apps do; keeping a relay and leaving a slow one, which is the apps' own code. **Speed: not measured.**
+**Not covered:** name lookup; what came later is in `relay-choice.md`: fetching the map, asking all regions at once, keeping a relay and leaving a slow one. **Speed: not measured.**
 It runs once an hour at most and waits for the network, not for the processor.

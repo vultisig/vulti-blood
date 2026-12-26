@@ -1,0 +1,160 @@
+// The rules as a table: what was measured and which starts worked, and everything that was done, in order. checks/net/relaymap/swift.py
+// has the same against the Swift's own lines.
+namespace relaymap.choice_tests
+
+fn text(d: relaymap.Do) -> str {
+    match d {
+        .TimeKept => "kept?", .TimeAll => "all?", .Start(p) => match p { .Kept => "start kept", .Near => "start near", .Any => "start any" },
+        .Done(w) => match w { .Kept => "= kept", .Switched => "= switched", .Chosen => "= chosen", .FellBack => "= fell back" }, .GiveUp => "= none",
+    }
+}
+
+/// `fails`: which starts do not work, by the first letter of k(ept), n(ear), a(ny).
+fn run(kept: bool, kept_ms: Option<u64>, near: Option<(Option<i64>, u64)>, fails: str) -> str {
+    let c = relaymap.Choice.new(kept, .Some(301))
+    let said = relaymap.Said.Nothing
+    let out = ""
+    for _ in 0..12u64 {
+        let d = c.next(said)
+        if out.len() > 0 { out.push(", ") }
+        out.push(text(d))
+        said = match d {
+            .TimeKept => .Took(kept_ms), .TimeAll => .Nearest(near),
+            .Start(p) => .Started(!std.text.contains(fails, match p { .Kept => "k", .Near => "n", .Any => "a" })),
+            .Done(_) | .GiveUp => return out,
+        }
+    }
+    "without end"
+}
+
+fn near(id: i64, ms: u64) -> Option<(Option<i64>, u64)> { .Some((.Some(id), ms)) }
+
+test "a kept relay stays unless it is slow and another is a third faster" {
+    let stays = "kept?, start kept, = kept"
+    let looked = "kept?, all?, start kept, = kept"
+    let left = "kept?, all?, start near, = switched"
+    // Not measured, quick, and just not slow: nobody else is asked.
+    assert run(true, .None, near(302, 1), "") == stays
+    assert run(true, .Some(0), near(302, 0), "") == stays
+    assert run(true, .Some(199), near(302, 1), "") == stays
+    assert run(true, .Some(200), near(302, 1), "") == stays
+    // Slow: exactly two thirds of it is not enough.
+    assert run(true, .Some(201), near(302, 134), "") == looked
+    assert run(true, .Some(201), near(302, 133), "") == left
+    assert run(true, .Some(300), near(302, 200), "") == looked
+    assert run(true, .Some(300), near(302, 199), "") == left
+    assert run(true, .Some(301), near(302, 200), "") == left
+    assert run(true, .Some(4000), near(302, 2667), "") == looked
+    assert run(true, .Some(4000), near(302, 2666), "") == left
+    assert run(true, .Some(201), .None, "") == looked
+    assert run(true, .Some(201), near(302, 250), "") == looked
+    // It is itself the nearest, and quicker this time; one without a number is another.
+    assert run(true, .Some(900), near(301, 1), "") == looked
+    assert run(true, .Some(900), .Some((.None, 1)), "") == left
+}
+
+test "none kept, or of another map" {
+    assert run(false, .Some(5), near(301, 5000), "") == "all?, start near, = chosen"
+    assert run(false, .Some(5), .None, "") == "all?, start any, = chosen"
+    assert run(false, .None, near(303, 5), "n") == "all?, start near, start any, = chosen"
+    assert run(false, .None, near(303, 5), "na") == "all?, start near, start any, = none"
+    assert run(false, .None, .None, "a") == "all?, start any, = none"
+}
+
+test "starts that do not work" {
+    assert run(true, .Some(20), near(302, 5), "k") == "kept?, start kept, all?, start near, = fell back"
+    assert run(true, .None, .None, "k") == "kept?, start kept, all?, start any, = fell back"
+    assert run(true, .Some(20), near(302, 5), "kn") == "kept?, start kept, all?, start near, start any, = fell back"
+    assert run(true, .Some(20), near(302, 5), "kna") == "kept?, start kept, all?, start near, start any, = none"
+    // The quicker one does not start: the kept one after all, and then all are measured again.
+    assert run(true, .Some(900), near(302, 5), "n") == "kept?, all?, start near, start kept, = kept"
+    assert run(true, .Some(900), near(302, 5), "nk") == "kept?, all?, start near, start kept, all?, start near, start any, = fell back"
+}
+
+test "an answer to something else ends it, and nothing comes after the end" {
+    let c = relaymap.Choice.new(true, .None)
+    assert c.next(.Nothing) == .TimeKept
+    assert c.next(.Started(true)) == .GiveUp
+    assert c.next(.Nothing) == .GiveUp
+    let d = relaymap.Choice.new(true, .None)
+    assert d.next(.Took(.Some(1))) == .GiveUp
+}
+
+test "times that no clock gives" {
+    assert !relaymap.much_nearer(std.u64.MAX, std.u64.MAX) && relaymap.much_nearer(0, 1) && !relaymap.much_nearer(0, 0)
+}
+
+const MAP: str = "{\"Regions\":{\"9\":{\"RegionID\":9,\"Nodes\":[{\"Name\":\"x\"},7,{\"HostName\":\"\"},{\"HostName\":\"nine.example\",\"STUNOnly\":true,\"IPv4\":\"192.0.2.9\",\"IPv6\":\"none\"},{\"HostName\":\"later.example\",\"IPv4\":\"192.0.2.10\"}]},\"2\":{\"RegionID\":2,\"Avoid\":true,\"Nodes\":[{\"HostName\":\"two.example\"}]},\"1\":null,\"3\":{\"RegionID\":\"3\",\"Avoid\":\"true\",\"Nodes\":[{\"HostName\":5}]},\"4\": {\"RegionID\":4, \"Nodes\":{}}}}"
+
+test "the regions of a map, as the app sees them" {
+    let all = relaymap.candidates(std.bytes.of_str(MAP))?
+    let ids: Vec<Option<i64>> = []
+    for r in all { ids.push(r.id) }
+    assert ids == [Option.Some(2), .Some(4), .Some(9), .None]
+    assert all[0].avoid && all[0].host == "two.example" && !all[3].avoid && all[3].host == "" && all[1].host == ""
+    assert all[2].host == "nine.example" && all[2].v4 == "192.0.2.9" && all[2].v6 == "none"
+    assert all[1].raw == "{\"RegionID\":4, \"Nodes\":{}}"
+    let one = relaymap.candidate(std.bytes.of_str(all[2].raw))?
+    assert one.host == "nine.example" && one.id == .Some(9)
+    for bad in ["", "[]", "7", "{} {}", "{\"RegionID\":"] {
+        assert try { let _ = relaymap.candidate(std.bytes.of_str(bad))?; false } catch { relaymap.BadMap { .. } => true }
+    }
+    for bad in ["", "[]", "{}", "{\"Regions\":[]}", "{\"Regions\":null}", "{\"Regions\":{}} x", "<html>"] {
+        assert try { let _ = relaymap.candidates(std.bytes.of_str(bad))?; false } catch { relaymap.BadMap { .. } => true }
+    }
+    assert relaymap.candidates(b"{\"Regions\":{}}")?.len() == 0
+}
+
+test "the map's address" {
+    assert relaymap.place(relaymap.DEFAULT_MAP) == .Some(("tailcat.dev", 443, "/derpmap.json"))
+    assert relaymap.place("https://a.example:8443/x?y=1") == .Some(("a.example", 8443, "/x?y=1"))
+    assert relaymap.place("https://a.example") == .Some(("a.example", 443, "/"))
+    for bad in ["", "http://a.example/x", "https://", "https:///x", "https://a:0/", "https://a:65536/", "https://a:/", "https://a:1x/", "https://u@a/", "https://a/ b", "https://a/\r\nX: y", "https://a?x", "https://[::1]/", "https://a/#x"] {
+        assert relaymap.place(bad) is .None
+    }
+}
+
+/// What a fetch makes of `said`, `cut` bytes at a time, and then the end if `closed`.
+fn fetched(said: str, cut: u64, closed: bool) -> str {
+    let f = relaymap.Fetch.new("a.example", "/m")
+    let tx = std.bytes.Bytes.new()
+    f.start(mut tx)
+    if !std.bytes.eq(tx, "GET /m HTTP/1.1\r\nHost: a.example\r\nUser-Agent: Go-http-client/1.1\r\nAccept: */*\r\nConnection: close\r\n\r\n") { return "asked something else" }
+    let b = std.bytes.of_str(said)
+    let at: u64 = 0
+    while at < b.len() {
+        let end = std.num.min(at + cut, b.len())
+        f.receive(b[at..end])
+        at = end
+    }
+    if closed { f.ended() }
+    if !f.done() { return "waits" }
+    match f.body() { .Some(x) => std.bytes.to_str(x) ?? "?", .None => "bad" }
+}
+
+test "answers with a length, in chunks, and up to the end" {
+    for cut in [1u64, 3, 10_000] {
+        assert fetched("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello", cut, false) == "hello"
+        assert fetched("HTTP/1.1 200 OK\r\ncontent-length:0\r\n\r\n", cut, false) == ""
+        assert fetched("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nhel\r\n2;x=y\r\nlo\r\n0\r\nA: b\r\n\r\n", cut, false) == "hello"
+        assert fetched("HTTP/1.0 200 OK\r\n\r\nhello", cut, true) == "hello"
+        assert fetched("HTTP/1.1 103 Early\r\nLink: x\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi", cut, false) == "hi"
+        // The app does not look at the status either.
+        assert fetched("HTTP/1.1 404 No\r\nContent-Length: 2\r\n\r\nno", cut, false) == "no"
+        assert fetched("HTTP/1.1 304 Not\r\n\r\n", cut, false) == ""
+    }
+}
+
+test "answers that are cut off, or none" {
+    assert fetched("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhell", 9, false) == "waits"
+    assert fetched("HTTP/1.0 200 OK\r\n\r\nhello", 9, false) == "waits"
+    for bad in [
+        "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhell", "HTTP/1.1 200 OK\r\nContent-Le", "",
+        "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nhel\r\n", "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nhello\r\n0\r\n\r\n",
+        "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n\r\n", "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nffffffffffffffffffffffff\r\n", "HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\n\r\n",
+        "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 1\r\n\r\nx", "HTTP/1.1 200 OK\r\nContent-Length: 1\r\nContent-Length: 1\r\n\r\nx",
+        "HTTP/1.1 200 OK\r\nContent-Length: 99999999\r\n\r\nx", "HTTP/1.1 200 OK\r\nContent-Length: -1\r\n\r\nx", "HTTP/1.1 101 Up\r\n\r\n", "SSH-2.0-what\r\n\r\n", "HTTP/1.1 200 OK\r\nno colon\r\n\r\n",
+    ] { assert fetched(bad, 9, true) == "bad" }
+    assert fetched("HTTP/1.1 200 OK\r\nX: ${std.text.repeat("y", 20_000)}", 500, false) == "bad"
+    assert fetched("HTTP/1.0 200 OK\r\n\r\n${std.text.repeat("y", 1_100_000)}", 65_536, false) == "bad"
+}

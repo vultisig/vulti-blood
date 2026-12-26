@@ -1,0 +1,171 @@
+// Which relay a server starts on, as the app's Swift decides it (vulti 3f6bfc16, apple/Shared/Core/Tailcat.swift,
+// startTailcatServer): rule for rule, its limits included (reports/net/relay-choice.md). Nothing here measures or starts
+// anything: `next` says what to do, and is told what came of it.
+namespace relaymap
+
+/// A kept relay that takes longer than this has the others measured.
+pub const SLOW_MS: u64 = 200
+
+/// Whether the nearest is worth leaving the kept one for: at least a third faster, and not just that.
+pub fn much_nearer(near_ms: u64, kept_ms: u64) -> bool { near_ms.saturating_mul(3) < kept_ms.saturating_mul(2) }
+
+@derive(Eq, Show, Copy)
+pub enum Pick {
+    Kept,
+    /// The one that `Said.Nearest` named last.
+    Near,
+    /// None was measured: whichever the library settles on.
+    Any,
+}
+
+@derive(Eq, Show, Copy)
+pub enum Why {
+    Kept,
+    /// The kept one is slow and another much nearer.
+    Switched,
+    /// None was kept, or it is of another map.
+    Chosen,
+    /// The kept one did not start.
+    FellBack,
+}
+
+@derive(Eq, Show, Copy)
+pub enum Do {
+    TimeKept,
+    /// Reads the map and measures all in it.
+    TimeAll,
+    Start(Pick),
+    Done(Why),
+    GiveUp,
+}
+
+@derive(Eq, Show, Copy)
+pub enum Said {
+    Nothing,
+    /// To `TimeKept`, in whole milliseconds; none if it could not be measured.
+    Took(Option<u64>),
+    /// To `TimeAll`: the region's number, if it has one, and its time; none if nobody answered.
+    Nearest(Option<(Option<i64>, u64)>),
+    /// To `Start`.
+    Started(bool),
+}
+
+@derive(Copy)
+enum Step { New, Timing, Comparing(u64), Kept, Switching, Choosing, Nearest, Any, Over }
+
+pub struct Choice { step: Step, usable: bool, kept_id: Option<i64>, fell: bool }
+
+/// `kept`: a region was kept, and it is of the map in use. `kept_id`: its number, if it has one.
+pub fn Choice.new(kept: bool, kept_id: Option<i64>) -> Choice { Choice { step: .New, usable: kept, kept_id, fell: false } }
+
+/// The next thing to do, until `Done` or `GiveUp`. An answer to something else ends it.
+pub fn Choice.next(mut c: Choice, said: Said) -> Do {
+    match c.step {
+        .New => if said is .Nothing { return if c.usable { c.to(.Timing, .TimeKept) } else { c.to(.Choosing, .TimeAll) } },
+        .Timing => if said is .Took(t) {
+            if t is .Some(ms) && ms > SLOW_MS { return c.to(.Comparing(ms), .TimeAll) }
+            return c.to(.Kept, .Start(.Kept))
+        },
+        .Comparing(kept_ms) => if said is .Nearest(n) {
+            if n is .Some((id, ms)) && much_nearer(ms, kept_ms) && id != c.kept_id { return c.to(.Switching, .Start(.Near)) }
+            return c.to(.Kept, .Start(.Kept))
+        },
+        .Switching => if said is .Started(ok) { return if ok { c.to(.Over, .Done(.Switched)) } else { c.to(.Kept, .Start(.Kept)) } },
+        .Kept => if said is .Started(ok) {
+            if ok { return c.to(.Over, .Done(.Kept)) }
+            c.fell = true
+            return c.to(.Choosing, .TimeAll)
+        },
+        .Choosing => if said is .Nearest(n) { return if n.is_some() { c.to(.Nearest, .Start(.Near)) } else { c.to(.Any, .Start(.Any)) } },
+        .Nearest => if said is .Started(ok) { return if ok { c.to(.Over, c.done()) } else { c.to(.Any, .Start(.Any)) } },
+        .Any => if said is .Started(ok) { return if ok { c.to(.Over, c.done()) } else { c.to(.Over, .GiveUp) } },
+        .Over => {},
+    }
+    c.to(.Over, .GiveUp)
+}
+
+fn Choice.to(mut c: Choice, step: Step, what: Do) -> Do {
+    c.step = step
+    what
+}
+
+fn Choice.done(c: Choice) -> Do { if c.fell { .Done(.FellBack) } else { .Done(.Chosen) } }
+
+// ---------------------------------------------------------------- the regions
+
+/// One of the map's regions, as the app sees it: more is let in here than `parse` does, and refused when a server is started on it.
+pub struct Candidate {
+    /// Its JSON, as the map has it.
+    pub raw: str,
+    pub id: Option<i64>,
+    /// The first relay's that has a name, also of one for STUN alone; empty if none has: then it cannot be measured.
+    pub host: str,
+    pub v4: str,
+    pub v6: str,
+    pub avoid: bool,
+}
+
+pub fn candidate(json: [u8]) -> Candidate fails { BadMap } {
+    try {
+        let c = std.json.Cursor.new(json)
+        let end = c
+        end.skip_value()?
+        if !end.at_end() || !(c.kind()? is .Object) { fail BadMap {} }
+        seen(c)?
+    } catch { std.json.Bad { .. } => fail BadMap {}, e => fail e }
+}
+
+/// Every region of a map, by its number; those without one last.
+pub fn candidates(json: [u8]) -> Vec<Candidate> fails { BadMap } { try { listed(json)? } catch { std.json.Bad { .. } => fail BadMap {}, e => fail e } }
+
+fn listed(json: [u8]) -> Vec<Candidate> fails { BadMap, std.json.Bad } {
+    let all = std.json.Cursor.new(json)
+    let end = all
+    end.skip_value()?
+    if !end.at_end() || !(all.kind()? is .Object) { fail BadMap {} }
+    let .Some(list) = all.opt_field("Regions")? else { fail BadMap {} }
+    if !(list.kind()? is .Object) { fail BadMap {} }
+    let out: Vec<Candidate> = []
+    let n: u64 = 0
+    while list.next_field()? is .Some(f) {
+        n = n + 1
+        if n > MAX_REGIONS { fail BadMap {} }
+        if !(f.value.kind()? is .Object) { continue }
+        let r = seen(f.value)?
+        let at = out.len()
+        while at > 0 && (out[at - 1].id ?? std.i64.MAX) > (r.id ?? std.i64.MAX) { at = at - 1 }
+        let _ = try out.insert(at, r)
+    }
+    out
+}
+
+/// What is not of its kind is as if it were not there, as Swift's `as?` has it.
+fn seen(c: std.json.Cursor) -> Candidate fails { BadMap, std.json.Bad } {
+    let r = Candidate { raw: std.bytes.to_str(c.raw()?) ?? fail BadMap {}, id: number(c, "RegionID")?, host: "", v4: "", v6: "", avoid: false }
+    if c.opt_field("Avoid")? is .Some(a) { r.avoid = std.bytes.eq(a.raw()?, "true") || std.bytes.eq(a.raw()?, "1") }
+    let .Some(nodes) = c.opt_field("Nodes")? else { return r }
+    if !(nodes.kind()? is .Array) { return r }
+    let n: u64 = 0
+    while nodes.next_elem()? is .Some(x) {
+        n = n + 1
+        if n > MAX_NODES { fail BadMap {} }
+        if !r.host.is_empty() || !(x.kind()? is .Object) { continue }
+        r.host = words(x, "HostName")?
+        if !r.host.is_empty() {
+            r.v4 = words(x, "IPv4")?
+            r.v6 = words(x, "IPv6")?
+        }
+    }
+    r
+}
+
+fn words(c: std.json.Cursor, name: str) -> str fails { std.json.Bad } {
+    let .Some(v) = c.opt_field(name)? else { return "" }
+    if v.kind()? is .Str { v.as_str()? } else { "" }
+}
+
+fn number(c: std.json.Cursor, name: str) -> Option<i64> fails { std.json.Bad } {
+    let .Some(v) = c.opt_field(name)? else { return .None }
+    if !(v.kind()? is .Number) { return .None }
+    try { .Some(v.as_i64()?) } catch { _ => .None }
+}

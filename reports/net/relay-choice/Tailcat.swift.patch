@@ -1,0 +1,159 @@
+--- a/apple/Shared/Core/Tailcat.swift
++++ b/apple/Shared/Core/Tailcat.swift
+@@ -16,6 +16,12 @@
+ #if canImport(CTailcat)
+ import CTailcat
+ #endif
++// The tailcat in Blood chooses the relay itself (tc_server_start_nearest);
++// its module lies beside CTailcat's header only when that library does. With
++// the Go library the choice is made here, as before.
++#if canImport(CTailcatNearest)
++import CTailcatNearest
++#endif
+ #if canImport(CVultiNet)
+ import CVultiNet
+ #endif
+@@ -45,6 +51,7 @@
+     /// the start (less if the local search ends), so that the local network
+     /// wins when both are there.
+     static let helloHold: Double = 1
++    #if !canImport(CTailcatNearest)
+     /// A kept relay that takes longer than this to answer (`relayMs`) has
+     /// the others measured at the next start, and is given up for one that
+     /// is at least a third faster.
+@@ -107,6 +114,7 @@
+             return best
+         }
+     }
++    #endif
+ 
+     /// A share code with an address in it is `qrWithTailcat` under this
+     /// fixed name: the real vault's name is not for the other person.
+@@ -499,6 +507,15 @@
+         #endif
+     }
+ 
++    #if canImport(CTailcatNearest)
++    /// Keeps the region the library chose, and the map it is of, as it told them.
++    private func keepRegion(_ region: Any, of map: Any) {
++        guard var j = identity() else { return }
++        j["region"] = region
++        j["region_map"] = map
++        if let d = try? Wire.json(j) { try? secrets.set(account, d) }
++    }
++    #else
+     /// Keeps (or with nil, drops) the region a start used.
+     private func keepRegion(_ region: Any?) {
+         guard var j = identity() else { return }
+@@ -506,6 +523,7 @@
+         j["region_map"] = region == nil ? nil : Tailcat.relayMapURL
+         if let d = try? Wire.json(j) { try? secrets.set(account, d) }
+     }
++    #endif
+ 
+     // MARK: server
+ 
+@@ -557,6 +575,43 @@
+         return lock.withLock { _address }
+     }
+ 
++    #if canImport(CTailcatNearest)
++    /// Starts on the relay the library chooses: the one kept, unless it is slow from here and another much nearer.
++    private func startTailcatServer() async -> String? {
++        guard !disabled, let id = identity() else { return nil }
++        var config: JSON = ["key": id["private_key"]!, "preshared_key": id["preshared_key"]!]
++        if !Tailcat.derpMapURL.isEmpty { config["derp_map_url"] = Tailcat.derpMapURL }
++        // These two alone: the keys go in `config`.
++        var kept: JSON = [:]
++        if let region = id["region"] { kept["region"] = region }
++        if let map = id["region_map"] { kept["region_map"] = map }
++        guard let json = try? String(decoding: Wire.json(config), as: UTF8.self),
++              let was = try? String(decoding: Wire.json(kept), as: UTF8.self) else { return nil }
++        let started: (UInt64, String, [UInt64], String)? = await TC.blocking { () -> (UInt64, String, [UInt64], String)? in
++            var handle: UInt64 = 0
++            do {
++                let choice = try json.withCString { c in
++                    try was.withCString { k in
++                        try TC.string { tc_server_start_nearest(UnsafeMutablePointer(mutating: c), k, 0, &handle, $0, $1) }
++                    }
++                }
++                let (address, ls) = try Self.listen(handle)
++                return (handle, address, ls, choice)
++            } catch {
++                Log.net("tailcat: server did not start (\(TC.describe(error)))")
++                if handle != 0 { TC.close(handle) }
++                return nil
++            }
++        }
++        guard let (handle, address, ls, choice) = started else { return nil }
++        if let c = try? Wire.parse(Data(choice.utf8)), let why = c["why"] as? String {
++            let ms = { (k: String) in (c[k] as? Int).map { "\($0) ms" } ?? "not measured" }
++            Log.net("tailcat: relay \(why) (kept: \(ms("kept_ms")), nearest: \(ms("near_ms")))")
++            if why != "kept", let region = c["region"], let map = c["region_map"] { keepRegion(region, of: map) }
++        }
++        return up(handle, address, ls)
++    }
++    #else
+     private func startTailcatServer() async -> String? {
+         #if canImport(CTailcat)
+         guard !disabled, let id = identity() else { return nil }
+@@ -611,14 +666,7 @@
+                 let token = try TC.Token(seconds: 20)
+                 defer { token.close() }
+                 try TC.check { tc_server_start(handle, token.handle, $0) }
+-                let info = try TC.info(handle, token.handle)
+-                guard let address = Tailcat.address(info["address"]) else { throw TC.Failure(status: -1, message: "no address") }
+-                var ls: [UInt64] = []
+-                for port in [Tailcat.qrPort, Tailcat.syncPort] {
+-                    var l: UInt64 = 0
+-                    try TC.check { tc_server_listen(handle, token.handle, port, Int32(TC_TCP), &l, $0) }
+-                    ls.append(l)
+-                }
++                let (address, ls) = try Self.listen(handle, token)
+                 return (handle, address, ls)
+             } catch {
+                 Log.net("tailcat: server did not start (\(TC.describe(error)))")
+@@ -636,6 +684,31 @@
+         } else if keep, let region {
+             keepRegion(region)
+         }
++        return up(handle, address, ls)
++        #else
++        return nil
++        #endif
++    }
++    #endif
++
++    #if canImport(CTailcat)
++    /// A started server's address, and a listener for each of the two ports.
++    private static func listen(_ handle: UInt64, _ given: TC.Token? = nil) throws -> (String, [UInt64]) {
++        let token = try given ?? TC.Token(seconds: 20)
++        defer { if given == nil { token.close() } }
++        let info = try TC.info(handle, token.handle)
++        guard let address = Tailcat.address(info["address"]) else { throw TC.Failure(status: -1, message: "no address") }
++        var ls: [UInt64] = []
++        for port in [Tailcat.qrPort, Tailcat.syncPort] {
++            var l: UInt64 = 0
++            try TC.check { tc_server_listen(handle, token.handle, port, Int32(TC_TCP), &l, $0) }
++            ls.append(l)
++        }
++        return (address, ls)
++    }
++
++    /// The server is up: tells its address and takes connections.
++    private func up(_ handle: UInt64, _ address: String, _ ls: [UInt64]) -> String {
+         lock.withLock {
+             server = handle
+             _tc = address
+@@ -646,10 +719,8 @@
+         acceptLoop(ls[0]) { [weak self] conn in self?.acceptedQR(conn) ?? conn.close() }
+         acceptLoop(ls[1]) { [weak self] conn in self?.acceptedSync(conn) ?? conn.close() }
+         return address
+-        #else
+-        return nil
+-        #endif
+     }
++    #endif
+ 
+     /// Closes the server, its listeners and every connection it accepted.
+     func stop() {

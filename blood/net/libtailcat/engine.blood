@@ -50,6 +50,8 @@ pub extern service Thread {
     fn begin(h: u64) -> u64 = "tcb_thread_begin"
     /// Waits for its end.
     fn join(t: u64) = "tcb_thread_join"
+    /// Lets it end by itself.
+    fn leave(t: u64) = "tcb_thread_leave"
 }
 
 /// A listener or a connection that has a handle.
@@ -793,9 +795,8 @@ fn places(n: tcaddr.Node) -> Vec<std.sys.SocketAddr> needs { std.sys.Dns } {
 
 fn not_done(e: secure.Error) -> Lost { if e is .NotSupported { Lost { why: NOT_DONE } } else { Lost {} } }
 
-fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n: tcaddr.Node, mut air: Air) -> Line
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Env, std.sys.Fs, Judge, Kept } fails { Lost } {
-    if n.derp_port < 0 || n.derp_port > 65535 { fail Lost {} }
+/// TLS to a relay, not begun, by whoever judges certificates here; false beside it if the system gave no roots.
+fn covered(host: str, cert: str, insecure: bool) -> (secure.Channel, bool) needs { std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Env, std.sys.Fs, Judge, Kept } fails { Lost } {
     let seed: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut seed)
     try {
@@ -808,10 +809,17 @@ fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n
     let c = if who == 0 {
         let (store, some) = roots()
         given = some
-        secure.Channel.shared(n.host, n.cert, n.insecure, move store, seed, std.sys.Clock.wall()) catch { e => fail not_done(e) }
+        secure.Channel.shared(host, cert, insecure, move store, seed, std.sys.Clock.wall()) catch { e => fail not_done(e) }
     } else if who == 1 {
-        secure.Channel.judged(n.host, n.cert, n.insecure, seed, std.sys.Clock.wall()) catch { e => fail not_done(e) }
+        secure.Channel.judged(host, cert, insecure, seed, std.sys.Clock.wall()) catch { e => fail not_done(e) }
     } else { fail Lost { why: NO_JUDGE } }
+    (c, given)
+}
+
+fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n: tcaddr.Node, mut air: Air) -> Line
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Env, std.sys.Fs, Judge, Kept } fails { Lost } {
+    if n.derp_port < 0 || n.derp_port > 65535 { fail Lost {} }
+    let (c, given) = covered(n.host, n.cert, n.insecure)?
     let wire = std.bytes.Bytes.new()
     for a in places(n) {
         if is_closed(p) { break }

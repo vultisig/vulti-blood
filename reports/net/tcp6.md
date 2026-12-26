@@ -157,7 +157,7 @@ Late packets look lost, and each such mistake costs 0.3 of the window. gVisor ma
 
 RAN with the code of now, each back end: the 56 networks, 56 of 56 for each of the three pairs with Blood (gVisor with itself 54); 6000 of 6000 seeds; 200,000 packets built the
 same and 423,494 read the same, now with SACK options, 0 mismatches; 8.6 million hostile segments, a third of those that meet a connection with ranges made up, 0 traps;
-2000 short connections, 21 edges; 69 of 69 own tests (one back end, release). Broken copies: 124 of 124 caught, and one added since (a first window of one segment after a second SYN); the whole list and the networks are being run again with that change. 48 of the 124 are new (`broken.txt`); the first runs let 5 of the new ones through, and tests were added or made tighter for them.
+2000 short connections, 21 edges; 70 of 70 own tests (one back end, release). Broken copies: 125 of 125 caught, 49 of them new (`broken.txt`); the first runs let 5 of the new ones through, and tests were added or made tighter for them.
 
 Speed (RAN, quiet machine, 1 GiB, both ends in one process, 3 runs): 1.62 to 1.67 GB/s (libllvm), 1.61 to 1.75 (clang); before SACK 1.58 to 1.91; gVisor 0.23. Through the real relay on this machine, 64 MiB each way (`speed.md`): Blood with Blood 1.0 to 1.3 s, Go with Go 4.7 to 5.9.
 

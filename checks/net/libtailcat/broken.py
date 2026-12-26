@@ -34,6 +34,21 @@ COPIES = [
     ("engine.blood", "if b.code == TIMEOUT { fail late(p) }", "", "why a call waited in vain not told", "refused"),
     ("engine.blood", "if !s.trouble.is_empty() { s.trouble = \"\" }", "", "the trouble told when it is over", "refused"),
     ("engine.blood", "millis() < v.at + ROOTS_MS", "true", "roots kept for ever", "kept short"),
+    ("nearest.blood", "over: r.host.is_empty() || r.avoid }", "over: r.host.is_empty() }", "a relay to be avoided asked", "nearest"),
+    ("nearest.blood", "one.avoid = false", "one.avoid = true", "a kept one to be avoided not measured", "nearest"),
+    ("nearest.blood", ".Some(us / 1000)", ".Some(us)", "microseconds for milliseconds", "nearest"),
+    ("nearest.blood", "k.area.is_some() && k.map == url", "k.area.is_some()", "a region of another map used", "nearest"),
+    ("nearest.blood", "if pick is .Any { used = from_address(x) ?? used }", "", "told otherwise than the address has it", "nearest"),
+    ("nearest.blood", "if (map[i].id ?? 0) != 0 { from.push(i) }", "from.push(i)", "any, also one without a number", "nearest"),
+    ("nearest.blood", "    if given { fail invalid", "    if false { fail invalid", "a region given and passed over", "nearest"),
+    ("nearest.blood", "    if !keys { fail", "    if false { fail", "other keys at each try", "nearest"),
+    ("nearest.blood", "std.num.min(e.moved + e.patience, begun + 3 * e.patience)", "begun + 3 * e.patience", "12 s for a relay that says nothing", "nearest"),
+    ("nearest.blood", "if moved { s.list[i].moved = now }", "s.list[i].moved = now", "patience without end", "nearest"),
+    ("nearest.blood", "        s.stop = true\n", "", "threads that go on after a cancel", "nearest"),
+    ("nearest.blood", "    if barred is .Some(x) { fail x.clone() }\n", "", "a token not heeded", "nearest"),
+    ("nearest.blood", "if Judge.mode() == 0 { MOST_AT_ONCE } else { MOST_JUDGED }", "64", "more questions than the judge takes", "nearest judged"),
+    ("nearest.blood", "    for (_, id) in threads { Thread.leave(id) }\n", "    let _ = threads\n", "threads never let go", "nearest"),
+    ("tc.c", "    if (s == TC_OK) *out = r.n; else", "    if (s != TC_OK)", "the server not handed out", "nearest"),
 ]
 h, real, peer, scratch = [pathlib.Path(x).resolve() for x in sys.argv[1:5]]
 only = [int(x) for x in sys.argv[5:]] or range(len(COPIES))
@@ -71,17 +86,17 @@ for i in only:
     so = d / "out/libtailcat.so"
     subprocess.run(["cc", "-shared", "-o", so, "-Wl,--whole-archive", d / "out/libtailcat.a", "-Wl,--no-whole-archive", "-pthread", "-lm"], check=True)
     ios = d / "ios/libtailcat.so"
-    if by in ("", "judge"):
+    if by in ("", "judge", "nearest judged"):
         os.environ["CFLAGS"] = "-DTC_NO_SYSTEM_ROOTS"
         ok, note = run([c / "build.sh", h, d / "ios"], d / "build.txt")
         del os.environ["CFLAGS"]
         assert ok, (i, why)
         subprocess.run(["cc", "-shared", "-o", ios, "-Wl,--whole-archive", d / "ios/libtailcat.a", "-Wl,--no-whole-archive", "-pthread", "-lm"], check=True)
-    for b in [by] if by else ["same", "blood-blood", "again", "kept", "refused", "judge"]:
+    for b in [by] if by else ["same", "blood-blood", "again", "kept", "refused", "judge", "nearest", "nearest judged"]:
         if b == "same":
             ok, note = run([c / "../tailcat-peer/loopback.sh", "python3", c / "same.py", real, so], d / "run.txt")
         else:
-            ok, note = run([c / "live.sh", real, so, peer, d / "run", *b.split(), *([ios] if b == "judge" else [])], d / "run.txt")
+            ok, note = run([c / "live.sh", real, so, peer, d / "run", *b.split()[:1], *([ios] if b in ("judge", "nearest judged") else [])], d / "run.txt")
         if not ok:
             break
     fine = ok != bool(by)

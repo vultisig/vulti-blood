@@ -4,6 +4,7 @@
 #   build.sh FOLDER_OF_TAILCAT_H OUT [--target ios-arm64 ...] [--clang] [--test-roots]
 #
 #   OUT/tailcat_judge.h  one function more, which iOS needs
+#   OUT/CTailcatNearest/  one more (tailcat_nearest.h) with a module map: copied beside the app's tailcat.h, Swift can `import CTailcatNearest`
 #   OUT/libtailcat.a   tc_* as tailcat.h has them; Blood's runtime under tcbrt_, so that it links beside another Blood library
 #   OUT/allow-test-roots.o  with --test-roots alone. Such a library trusts the file SSL_CERT_FILE names, on macOS too, and does not link
 #                      without this object: for tests with a relay of one's own, never for an app that is given to anyone
@@ -34,8 +35,10 @@ ${AR:-ar} rs "$out/libtailcat.a" "$out/tc.o" 2>/dev/null
 [ -z "$tests" ] || { echo 'extern const int tailcat_built_for_tests_link_allow_test_roots_o_or_use_the_release_build; const int tailcat_built_for_tests_link_allow_test_roots_o_or_use_the_release_build = 1;' |
     ${CC:-cc} ${CFLAGS:-} -fPIC -xc -c - -o "$out/allow-test-roots.o"; echo "build: FOR TESTS ONLY: trusts SSL_CERT_FILE"; }
 cp "$out/ws/blood/net/libtailcat/tailcat_judge.h" "$out/"
-# Every function of the two headers, and no other tc_ one.
-grep -ohE '\btc_[a-z_]+\(' "$h/tailcat.h" "$out/tailcat_judge.h" | tr -d '(' | sort -u > "$out/declared"
+mkdir -p "$out/CTailcatNearest"; cp "$out/ws/blood/net/libtailcat/tailcat_nearest.h" "$out/CTailcatNearest/"
+printf 'module CTailcatNearest {\n    header "tailcat_nearest.h"\n    export *\n}\n' > "$out/CTailcatNearest/module.modulemap"
+# Every function of the three headers, and no other tc_ one.
+grep -ohE '\btc_[a-z_]+\(' "$h/tailcat.h" "$out/tailcat_judge.h" "$out/CTailcatNearest/tailcat_nearest.h" | tr -d '(' | sort -u > "$out/declared"
 nm "$out/libtailcat.a" 2>/dev/null | awk '$2 == "T" { sub(/^_/, "", $3); if ($3 ~ /^tc_/) print $3 }' | sort -u > "$out/exported"
 diff "$out/declared" "$out/exported"
 echo "build: $(wc -l < "$out/exported" | tr -d ' ') functions, $(wc -c < "$out/libtailcat.a" | tr -d ' ') bytes"

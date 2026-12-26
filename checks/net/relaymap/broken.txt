@@ -1,14 +1,37 @@
-caught   0 regions to be avoided offered: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
-caught   1 a region without a relay offered: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
-caught   2 a node for STUN alone taken for a relay: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
-caught   3 regions in the file's order: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
-caught   4 anything after the map: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
-caught   5 the last of two as quick: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
-caught   6 the request that opens the connection counted: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
-caught   7 the last time and not the better: listed=0 picked=6 executed=6 passed=5 failed=1 skipped=0 refused=0
-caught   8 any status taken for an answer: listed=0 picked=5 executed=5 passed=3 failed=2 skipped=0 refused=0
-caught   9 two lengths: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
-caught  10 a body without a limit: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
-caught  11 a head without a limit: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
-caught  12 more than the answer: listed=0 picked=5 executed=5 passed=4 failed=1 skipped=0 refused=0
-13 of 13 caught
+caught   0 regions to be avoided offered: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught   1 a region without a relay offered: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught   2 a node for STUN alone taken for a relay: listed=0 picked=16 executed=16 passed=14 failed=2 skipped=0 refused=0
+caught   3 regions in the file's order: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught   4 anything after the map: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught   5 the last of two as quick: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught   6 the request that opens the connection counted: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught   7 the last time and not the better: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught   8 any status taken for an answer: listed=0 picked=16 executed=16 passed=14 failed=2 skipped=0 refused=0
+caught   9 two lengths: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  10 a body without a limit: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  11 a head without a limit: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  12 more than the answer: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  13 slow one too soon: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  14 slow one too late: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  15 left for exactly two thirds: listed=0 picked=16 executed=16 passed=14 failed=2 skipped=0 refused=0
+caught  16 a time that overflows: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  17 switched to itself: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  18 the kept one forgotten when the quicker does not start: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  19 not told that the kept one failed: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  20 one of another map used: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  21 given up when the nearest does not start: listed=0 picked=16 executed=16 passed=14 failed=2 skipped=0 refused=0
+caught  22 goes on after its end: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  23 anything taken for true: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  24 the last relay's name: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  25 candidates in the file's order: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  26 more after the candidates' map: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  27 a map without TLS: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  28 an address that writes HTTP lines of its own: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  29 a port that is none: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  30 a map cut off taken for whole: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  31 a map without end: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  32 a chunk of any size: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  33 a chunk longer than it says: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  34 an answer on the way taken for the answer: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+caught  35 two lengths of a map: listed=0 picked=16 executed=16 passed=15 failed=1 skipped=0 refused=0
+36 of 36 caught

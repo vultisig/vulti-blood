@@ -1,0 +1,185 @@
+// The relay map over HTTPS, as far as one file needs it: one GET, the answer with a length, in chunks, or up to the end of the
+// connection. Like the app it does not look at the status: what is no map is refused by whoever reads it. Unlike the app it
+// does not follow the server to another place. The caller has the connection.
+namespace relaymap
+
+/// tailcat's own (DefaultDERPMapURL), which the apps use too.
+pub const DEFAULT_MAP: str = "https://tailcat.dev/derpmap.json"
+/// The app's patience with it.
+pub const MAP_PATIENCE_MS: u64 = 5_000
+/// Tailscale's general map has 30 KB.
+const MAX_MAP: u64 = 1_048_576
+
+@derive(Copy, Eq)
+enum Part { Head, Fixed(u64), Rest, Size, Chunk(u64), ChunkEnd, Trailer, Done, Bad }
+
+pub struct Fetch { host: str, path: str, at: Part, part: std.bytes.Bytes, body: std.bytes.Bytes, asked: bool }
+
+/// Host, port and path of an https address; none if it is not one, or not a plain one.
+pub fn place(url: str) -> Option<(str, u16, str)> {
+    if !std.text.starts_with(url, "https://") { return .None }
+    let b = std.bytes.of_str(url)
+    let rest = b[8..]
+    for x in rest { if x <= 0x20 || x >= 0x7f || x == '#' || x == '@' || x == '\\' || x == '[' { return .None } }
+    let slash = std.bytes.find_byte(rest, 0, rest.len(), '/')
+    let query = std.bytes.find_byte(rest, 0, rest.len(), '?')
+    if query < slash { return .None }
+    let colon = std.bytes.find_byte(rest[..slash], 0, slash, ':')
+    let host = std.bytes.to_str(rest[..colon]) ?? return .None
+    if host.is_empty() { return .None }
+    let port: u64 = 443
+    if colon < slash {
+        if slash - colon < 2 || slash - colon > 6 { return .None }
+        port = 0
+        for x in rest[colon + 1..slash] {
+            if x < '0' || x > '9' { return .None }
+            port = port * 10 + (x - '0').to_u64()
+        }
+        if port == 0 || port > 65535 { return .None }
+    }
+    let path = if slash == rest.len() { "/" } else { std.bytes.to_str(rest[slash..]) ?? return .None }
+    .Some((host, port.to_u16(), path))
+}
+
+pub fn Fetch.new(host: str, path: str) -> Fetch {
+    Fetch { host: host.clone(), path: path.clone(), at: .Head, part: std.bytes.Bytes.new(), body: std.bytes.Bytes.new(), asked: false }
+}
+
+/// The connection is open.
+pub fn Fetch.start(mut f: Fetch, mut tx: std.bytes.Bytes) {
+    if f.asked { return }
+    f.asked = true
+    tx.push_str("GET ")
+    tx.push_str(f.path)
+    tx.push_str(" HTTP/1.1\r\nHost: ")
+    tx.push_str(f.host)
+    tx.push_str("\r\nUser-Agent: Go-http-client/1.1\r\nAccept: */*\r\nConnection: close\r\n\r\n")
+}
+
+pub fn Fetch.done(f: Fetch) -> bool { f.at is .Done | .Bad }
+
+/// All of it, once it is there.
+pub fn Fetch.body(f: Fetch) -> Option<Vec<u8>> { if f.at is .Done { .Some(f.body.view_of().to_vec()) } else { .None } }
+
+/// The server closed the connection.
+pub fn Fetch.ended(mut f: Fetch) { if !f.done() { f.at = if f.at is .Rest { .Done } else { .Bad } } }
+
+/// Takes what came, cut anywhere.
+pub fn Fetch.receive(mut f: Fetch, data: [u8]) {
+    if !f.asked || f.done() { return }
+    f.part.push_bytes(data)
+    while !f.done() && f.step() {}
+    if f.body.len() > MAX_MAP { f.at = .Bad }
+}
+
+/// Goes on by one part; false if more has to come for that.
+fn Fetch.step(mut f: Fetch) -> bool {
+    match f.at {
+        .Head => {
+            let end = std.bytes.find(f.part.view_of(), 0, f.part.len(), "\r\n\r\n")
+            if end == f.part.len() {
+                if end > MAX_HEAD { f.at = .Bad }
+                return false
+            }
+            f.at = shape(f.part.view_of()[..end + 2])
+            f.part.consume(end + 4)
+            true
+        },
+        .Fixed(n) => {
+            let left = f.take(n)
+            f.at = if left == 0 { .Done } else { .Fixed(left) }
+            false
+        },
+        .Rest => {
+            let _ = f.take(std.u64.MAX)
+            false
+        },
+        .Size => {
+            let .Some(line) = f.line() else { return false }
+            let n: u64 = 0
+            let digits: u64 = 0
+            for b in line {
+                if b == ';' || b == ' ' { break }
+                let v = hex(b)
+                if v > 15 || digits > 7 {
+                    f.at = .Bad
+                    return false
+                }
+                n = n * 16 + v
+                digits = digits + 1
+            }
+            f.at = if digits == 0 { .Bad } else if n == 0 { .Trailer } else { .Chunk(n) }
+            true
+        },
+        .Chunk(n) => {
+            let left = f.take(n)
+            f.at = if left == 0 { .ChunkEnd } else { .Chunk(left) }
+            left == 0
+        },
+        .ChunkEnd => {
+            let .Some(line) = f.line() else { return false }
+            f.at = if line.len() == 0 { .Size } else { .Bad }
+            true
+        },
+        .Trailer => {
+            let .Some(line) = f.line() else { return false }
+            if line.len() == 0 { f.at = .Done }
+            true
+        },
+        .Done | .Bad => false,
+    }
+}
+
+/// Moves up to `n` bytes to the body; how many are left to come.
+fn Fetch.take(mut f: Fetch, n: u64) -> u64 {
+    let k = std.num.min(n, f.part.len())
+    f.body.push_bytes(f.part.view_of()[..k])
+    f.part.consume(k)
+    n - k
+}
+
+fn Fetch.line(mut f: Fetch) -> Option<Vec<u8>> {
+    let end = std.bytes.find(f.part.view_of(), 0, f.part.len(), "\r\n")
+    if end == f.part.len() {
+        if end > MAX_HEAD { f.at = .Bad }
+        return .None
+    }
+    let l = f.part.view_of()[..end].to_vec()
+    f.part.consume(end + 2)
+    .Some(l)
+}
+
+fn hex(b: u8) -> u64 { if b >= '0' && b <= '9' { (b - '0').to_u64() } else if (b | 0x20) >= 'a' && (b | 0x20) <= 'f' { ((b | 0x20) - 'a' + 10).to_u64() } else { 255 } }
+
+/// How the body comes, by the head.
+fn shape(head: [u8]) -> Part {
+    if head.len() < 13 || !std.bytes.eq(head[..7], "HTTP/1.") { return .Bad }
+    for b in head[9..12] { if b < '0' || b > '9' { return .Bad } }
+    // Something on the way before the answer.
+    if head[9] == '1' { return if std.bytes.eq(head[9..12], "101") { .Bad } else { .Head } }
+    if std.bytes.eq(head[9..12], "204") || std.bytes.eq(head[9..12], "304") { return .Fixed(0) }
+    let fixed: Option<u64> = .None
+    let at = std.bytes.find(head, 0, head.len(), "\r\n") + 2
+    while at < head.len() {
+        let end = std.bytes.find(head, at, head.len(), "\r\n")
+        let line = head[at..end]
+        let colon = std.bytes.find_byte(line, 0, line.len(), ':')
+        if colon == line.len() { return .Bad }
+        let value = std.bytes.to_str(line[colon + 1..]) ?? return .Bad
+        let v = value.trim()
+        if named(line[..colon], "transfer-encoding") { return if named(std.bytes.of_str(v), "chunked") { .Size } else { .Bad } }
+        // Not asked for.
+        if named(line[..colon], "content-encoding") && !named(std.bytes.of_str(v), "identity") { return .Bad }
+        if named(line[..colon], "content-length") {
+            if v.is_empty() || v.len() > 7 || fixed.is_some() { return .Bad }
+            let n: u64 = 0
+            for b in std.bytes.of_str(v) {
+                if b < '0' || b > '9' { return .Bad }
+                n = n * 10 + (b - '0').to_u64()
+            }
+            fixed = .Some(n)
+        }
+        at = end + 2
+    }
+    if fixed is .Some(n) { .Fixed(n) } else { .Rest }
+}

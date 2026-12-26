@@ -345,6 +345,22 @@ test "a SYN is sent again after 1, 2, 4 s and so on, and given up after 3 minute
     assert t.s.next() == .None
 }
 
+test "a timeout that has doubled ends with the first new acknowledgement" {
+    let t = dialled(tcp6.Options {})?
+    assert write(mut t, 10) == 10
+    let _ = said(mut t)
+    let first = wait(mut t)
+    for k in 1..4u64 {
+        assert said(mut t) == ". 1 1 10"
+        assert wait(mut t) == first << k
+    }
+    let _ = said(mut t)
+    give(mut t, 1, 11, ACK, 60000, [])
+    assert write(mut t, 10) == 10
+    let _ = said(mut t)
+    assert wait(mut t) <= 2 * first
+}
+
 test "after a SYN that was sent again the first window is as large as ever" {
     let t = stack(tcp6.Options {})?
     t.id = .Some(t.s.connect(PEER, 80, t.now))

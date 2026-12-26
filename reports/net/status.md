@@ -13,6 +13,7 @@
 | TLS to the relay | parity stage 1, first part: **done on loopback**, with the real tailcat both ways | `tls.md` |
 | Joining the relay again | **done**: transfers with the real tailcat live through it | `tailcat.md` |
 | Relay choice | **done on loopback**, as the apps choose | `relaymap.md` |
+| Which relay a server uses: the app's rules in the library, `tc_server_start_nearest` | **works on Linux**, the same as the Swift's own lines in 22,800 cases; the app's patch is not compiled, no Mac, no public relay yet | `relay-choice.md` |
 | **Drop-in library**: libtailcat's C interface over it (first Mac build, decision 27) | **works on Linux** with the Go library both ways, and **on a Mac**, in the app too, at fb6d7c4b | `libtailcat.md` |
 | The relay's certificate on iOS (decision 29): judged by Apple through the app | the gate **works on Linux** with a stand-in judge and **on a Mac** with Apple's; the Swift compiles for iOS, nothing has run there | `ios-roots.md` |
 | Post-quantum exchange with the relay (X25519MLKEM768); Let's Encrypt's roots as a fallback | **work**, also with Tailscale's public relay; no Mac yet; not the fallback on iOS | `post-quantum.md` |
@@ -22,7 +23,7 @@
 
 ## For the Mac session
 
-**The Mac has run** the library at 2c7fcf52 (`tailcat-drop-in.md`) and at fb6d7c4b inside the app (`first-build-attempt-3.md`): 494 of 494, direct paths on one Mac, roots 110 ms once and then 0.12. **Not yet on a Mac:** the finished SACK, a relay's trouble told, 256 clients, the post-quantum exchange, the fallback roots, `--test-roots`, `judge-mac.sh`, iOS.
+**The Mac has run** the library at 2c7fcf52 (`tailcat-drop-in.md`) and at fb6d7c4b inside the app (`first-build-attempt-3.md`): 494 of 494, direct paths on one Mac, roots 110 ms once and then 0.12. **Not yet on a Mac:** `tc_server_start_nearest` and its Swift (`relay-choice.md`, "For the Mac"), the finished SACK, a relay's trouble told, 256 clients, the post-quantum exchange, the fallback roots, `--test-roots`, `judge-mac.sh`, iOS.
 **Time to connect far from the relay** (6.4 s seen at 303 ms, c88f3e44): about 1.2 s of it was ours and is mended (`libtailcat.md`, "Connecting far from the relay"). Take the library of now and expect some 5.2 s. To time, twice at most, Go's library beside ours on the same relay: code read to `tc_client_new`; `tc_client_dial` alone (expected at 303 ms: 2.4 s, both); the app's first message there and back after it (0.6 s each); with the log's times, the app's own wait of 1 s for the other way.
 To do again: `build.sh`, `mac.sh`, and the first sync of 1,000 logins by the relay (was 594 ms against Go's 405; expected level). For a relay of one's own on the Mac, without changing a line: `build.sh HEADERS OUT --test-roots`, then `SSL_CERT_FILE=root.pem`, and link `OUT/allow-test-roots.o` beside the library.
 That library does not link without the object, so an app cannot get it by mistake; `tc_build_info` says `"test_roots":true`.
@@ -31,7 +32,7 @@ What the first Mac build needs from here: one static library in the place of Go'
 
 ```sh
 H=$A/bindings/ios/CTailcat.xcframework/macos-arm64_x86_64
-$V/checks/net/libtailcat/build.sh $H/Headers /tmp/tc-blood                                    # "build: 25 functions, ... bytes"
+$V/checks/net/libtailcat/build.sh $H/Headers /tmp/tc-blood                                    # "build: 26 functions, ... bytes"
 $V/checks/net/libtailcat/mac.sh $H/Headers $A/target/tailcat/lib/libtailcat.dylib /tmp/tc-mac  # wants "494 of 494", then "all as expected"
 $V/checks/net/libtailcat/size.sh $H/Headers $H/libtailcat_macos.a /tmp/tc-blood/libtailcat.a /tmp/tc-size   # the size table, arm64
 cp $H/libtailcat_macos.a /tmp/libtailcat_macos.go.a && cp /tmp/tc-blood/libtailcat.a $H/libtailcat_macos.a  # then build the app, ARCHS=arm64

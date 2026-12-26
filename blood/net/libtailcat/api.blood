@@ -9,6 +9,8 @@ pub linear enum Handle {
     Peer { p: std.sync.Shared<std.sync.Mutex<State>>, server: bool },
     Listener { p: std.sync.Shared<std.sync.Mutex<State>>, serial: u64 },
     Conn { p: std.sync.Shared<std.sync.Mutex<State>>, serial: u64 },
+    /// Something to measure (nearest.blood): for a thread alone, never handed out.
+    Errand { b: std.sync.Shared<std.sync.Mutex<Board>>, i: u64 },
 }
 
 pub fn end(move h: Handle) {
@@ -17,6 +19,7 @@ pub fn end(move h: Handle) {
         .Peer { p, .. } => drop_peer(move p),
         .Listener { p, .. } => drop_peer(move p),
         .Conn { p, .. } => drop_peer(move p),
+        .Errand { b, .. } => drop_board(move b),
     }
 }
 
@@ -67,6 +70,7 @@ fn same(h: Handle) -> Handle {
         .Peer { p, server } => Handle.Peer { p: p.share(), server },
         .Listener { p, serial } => Handle.Listener { p: p.share(), serial },
         .Conn { p, serial } => Handle.Conn { p: p.share(), serial },
+        .Errand { b, i } => Handle.Errand { b: b.share(), i },
     }
 }
 
@@ -85,7 +89,7 @@ enum Kind { Client, Server, Listener, Conn, NoToken }
 
 fn kind_of(h: Handle) -> Kind {
     match h {
-        .Token { .. } => .NoToken,
+        .Token { .. } | .Errand { .. } => .NoToken,
         .Peer { server, .. } => if server { .Server } else { .Client },
         .Listener { .. } => .Listener,
         .Conn { .. } => .Conn,
@@ -115,6 +119,11 @@ fn begin(h: u64, token: u64, want: [Kind]) -> Call needs { std.sys.Clock } fails
         .Token { t: x } => {
             // Not possible: refused above.
             end_token(move x)
+            drop_token(move t)
+            fail wrong_kind()
+        },
+        .Errand { b, .. } => {
+            drop_board(move b)
             drop_token(move t)
             fail wrong_kind()
         },
@@ -208,6 +217,10 @@ fn close_any(h: u64) -> Got needs { std.sys.Clock, Thread } fails { Bad } {
             drop_peer(move p)
             was
         },
+        .Errand { b, .. } => {
+            drop_board(move b)
+            true
+        },
     }
     if !ok { fail closed() }
     Got {}
@@ -251,6 +264,10 @@ const NOWHERE: str = "relay.invalid"
 fn server_new(json: str) -> Got needs { std.sys.Clock, std.sys.Random } fails { Bad } {
     let c = config(json, true)?
     defer c.wipe()
+    server_made(mut c)?
+}
+
+fn server_made(mut c: Config) -> Got needs { std.sys.Clock, std.sys.Random } fails { Bad } {
     or_new(mut c.key, true)?
     or_new(mut c.psk, false)?
     let n = tailcat.Node.server(c.key, c.psk, NOWHERE, millis()) catch { _ => fail invalid("invalid private key") }
@@ -566,6 +583,10 @@ pub fn work(h: u64) {
         .Peer { p, .. } => {
             provide { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.Dns.Live, std.sys.TlsRoots.Live, std.sys.SystemEnv, std.sys.SystemFs, Judge, Kept } { serve(p) }
             drop_peer(move p)
+        },
+        .Errand { b, i } => {
+            provide { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.sys.Random.Live, std.sys.Dns.Live, std.sys.TlsRoots.Live, std.sys.SystemEnv, std.sys.SystemFs, Judge, Kept } { run_errand(b, i) }
+            drop_board(move b)
         },
         other => end(move other),
     }
