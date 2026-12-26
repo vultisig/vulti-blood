@@ -1,0 +1,1 @@
+Package { name: "traps", version: "0.1.0", ffi: Ffi { symbols: ["tr_go"] } }

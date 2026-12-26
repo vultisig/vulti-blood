@@ -1,0 +1,10 @@
+namespace traps
+/// Holds `k` in a std.crypto.Secret, then reads past the end when `at` is 32 or more.
+@export("tr_go") pub fn tr_go(k: [u8], at: u64) -> u64 requires k.len == 32 {
+    let raw: [u8; 32] = [0; 32]
+    for i in 0..32 { raw[i] = k[i] ^ 0x5a }
+    let s = std.crypto.Secret.from_mut(mut raw)
+    let r = s.with_bytes(|b| { let i = at.black_box(); b[i].to_u64() })
+    s.wipe()
+    r
+}
