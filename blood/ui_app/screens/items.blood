@@ -94,8 +94,13 @@ fn lines_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: 
         if hidden && !open { app.look.say(mut v, "value", "••••••••••", app.look.BODY, ui.FACE_MONO, c.soft); return }
         if hidden {
             // Drawn out of the toolkit's store and wiped after the frame. The editor lays out its lines;
-            // what is typed into it is dropped, so it can be read and selected, and no more.
-            if s.seen is .Some(cell) { v.secret_editor("value", label, cell, ui.SecretEditorSpec { width: s.room(0.0), font: ui.Font.sized(app.look.SMALL, ui.FACE_MONO), style: v.style(ui.Style { color: .Some(c.soft) }) }) { move _change => .Tick } }
+            // what is typed into it is dropped. STAND-IN for the toolkit's `secret_lines`, which a reader
+            // also reads out: not in the pin yet. Twelve lines at most, or its height tells how many there are.
+            if s.seen is .Some(cell) {
+                v.scroll("value", ui.Box { h: .Hug, max_h: 12.0 * app.look.SMALL * 1.3 }) { mut v =>
+                    v.secret_editor("in", label, cell, ui.SecretEditorSpec { width: s.room(0.0), font: ui.Font.sized(app.look.SMALL, ui.FACE_MONO), style: v.style(ui.Style { color: .Some(c.soft) }) }) { move _change => .Tick }
+                }
+            }
             return
         }
         let text = first_lines(value, 3)
