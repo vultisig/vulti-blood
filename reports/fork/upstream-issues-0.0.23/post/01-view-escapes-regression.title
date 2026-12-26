@@ -1,0 +1,1 @@
+[compiler] `view_escapes` refuses a match on an indexed view inside a loop; 0.0.22 accepts it

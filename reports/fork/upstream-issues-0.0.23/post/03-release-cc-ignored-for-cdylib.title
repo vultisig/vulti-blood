@@ -1,0 +1,1 @@
+[compiler] `BLOOD_RELEASE_CC=libllvm` has no effect on a release `--emit cdylib`
