@@ -41,6 +41,7 @@ if [ "$kind" != blood ]; then
     try "an unbuilt row lies one row off" $h '((float)pos - (float)built)' '((float)pos - (float)built + 1.0f)' "$run" "$hit"
     try "a control's own text is read twice" $h 'return owner_named && ui_ax_can_press(owner)' 'return false && owner_named && ui_ax_can_press(owner)' "$run" "$hit"
     try "a selected tab reads as off" $h 'n->role == UI_A11Y_ROLE_TAB ? UI_A11Y_FLAG_SELECTED : ' '' "$run" "$hit"
+    try "a secret field's caret is told of" $m 'el.roleRaw != UI_A11Y_ROLE_TEXT_FIELD) return false;  // not' 'false) return false;  // not' "$run" "$hit"
     s=pkg/ui/mac/shell_mac.m hit='input method: .* [1-9][0-9]* wrong'
     try "the input method learns where a secret's caret is" $s '    if (s->ime_cursor.active == UI_IME_SECURE) {
         *out' '    if (false) {
@@ -76,6 +77,7 @@ if [ "$kind" != objc ]; then
     try "Tab stops at a disabled control" $r 'if !r.enabled || r.target.window' 'if r.target.window' "$reach" "$hit"
     try "a box that is no stop is one" pkg/ui/step.blood '        if id != w.eph.focus && ui.engine.is_no_tab_stop(w.slab.v.decl, id) { continue }
 ' '' "$reach" "$hit"
+    try "a secret field's caret is told on" pkg/ui/window/core.blood 'was.active == 1u32 && now.active == 1u32 &&' '' "$ime" "$hit"
     try "a pressable row has no name" $a 'role is .Button | .ListItem | .Link' 'role is .Button | .Link' "$reach" "$hit"
     try "a list scrolls one row short" $r 'l.scroll_to(end.saturating_sub(l.view))' 'l.scroll_to(top.saturating_sub(l.view))' "$reach" "$hit"
     try "no room for the focus ring" $r 'REVEAL_MARGIN: f32 = 4.0' 'REVEAL_MARGIN: f32 = 0.0' "$reach" "$hit"

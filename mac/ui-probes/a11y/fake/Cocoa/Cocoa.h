@@ -154,6 +154,7 @@ typedef NSInteger NSAccessibilityPriorityLevel;
 #define NSAccessibilityAnnouncementRequestedNotification @"AXAnnouncementRequested"
 #define NSAccessibilityLayoutChangedNotification @"AXLayoutChanged"
 #define NSAccessibilityTitleChangedNotification @"AXTitleChanged"
+#define NSAccessibilitySelectedTextChangedNotification @"AXSelectedTextChanged"
 #define NSAccessibilityValueChangedNotification @"AXValueChanged"
 #define NSAccessibilityFocusedUIElementChangedNotification @"AXFocusedUIElementChanged"
 NSString *NSAccessibilityRoleDescription(NSString *role, NSString *subrole);

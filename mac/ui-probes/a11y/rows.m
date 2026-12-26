@@ -236,7 +236,29 @@ static void shown_secret(void) {
 }
 #endif
 
+#ifdef HAS_CARET
+static void caret(void) {
+    NSView *view = [NSView alloc];
+    view.window = [NSWindow alloc];
+    UiMacA11y *ax = ui_mac_a11y_create(view, act, NULL);
+    UiA11yNode t[] = {
+        {.id = 1, .role = UI_A11Y_ROLE_TEXT_FIELD, BANK},
+        {.id = 2, .role = UI_A11Y_ROLE_SECURE_FIELD, .flags = UI_A11Y_FLAG_SECURE, PASSWORD},
+        {.id = 3, .role = UI_A11Y_ROLE_BUTTON, LOGIN},
+    };
+    for (uint64_t on = 0; on <= 3; on++) {
+        CHECK(ui_mac_a11y_update(ax, t, 3, NULL, 0, (const uint8_t *)txt, sizeof txt - 1, on, true));
+        unsigned was = g_posted;
+        CHECK(ui_mac_a11y_caret_moved(ax) == (on == 1) && g_posted - was == (on == 1));  // the plain field alone
+    }
+    ui_mac_a11y_destroy(ax);
+}
+#endif
+
 int main(void) {
+#ifdef HAS_CARET
+    caret();
+#endif
 #ifdef UI_A11Y_FLAG_SECURE
     shown_secret();
 #endif
