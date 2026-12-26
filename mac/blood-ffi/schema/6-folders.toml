@@ -1,0 +1,40 @@
+# The names of folders and files (folders.blood).
+
+[[functions]]
+name = "folders_in_order"
+params = [{ name = "paths", type = "list<string>" }]
+result = "list<string>"
+
+[[functions]]
+name = "folders_inside"
+params = [{ name = "folder", type = "string" }, { name = "paths", type = "list<string>" }]
+result = "list<string>"
+
+[[functions]]
+name = "folder_moved"
+params = [{ name = "path", type = "string" }, { name = "from", type = "string" }, { name = "to", type = "string" }]
+result = "string"
+
+[[functions]]
+name = "folder_named"
+params = [
+  { name = "parent", type = "string" }, { name = "name", type = "string" }, { name = "taken", type = "list<string>" },
+  { name = "same", type = "optional<string>" },
+]
+result = "string"
+none = "nil"
+
+[[functions]]
+name = "file_type"
+params = [{ name = "name", type = "string" }]
+result = "string"
+
+[[functions]]
+name = "file_size"
+params = [{ name = "bytes", type = "u64" }, { name = "point", type = "string" }]
+result = "string"
+
+[[functions]]
+name = "title_letter"
+params = [{ name = "title", type = "string" }]
+result = "string"

@@ -54,8 +54,8 @@ clang `97b2ba5c…8fa9f3`, built-in `61a2c8d7…79b7e` (sha256, first and last d
   another). Their successors have the core as the reference.
 - Removed too: `broken.py` (now `broken.txt`) and `witness.rs` (now `apps.rs`).
 
-## For the coordinator
-`bindgen/check-vectors.sh` needs `vb_password_import_new_login=-1` beside the other three, or the app builds fail. The patch is with `list_model.md`.
+## Beside the port
+`bindgen/check-vectors.sh` got `vb_password_import_new_login=-1` beside the other three, in the commit after `list_model`'s.
 
 ## OWNER
 - Known and kept: a NUL inside a username or password can make two logins look the same to an import. An app exchange never says that no row has a password, a file does.

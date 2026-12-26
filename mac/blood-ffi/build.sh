@@ -15,7 +15,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
 export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-14.0}
-modules="genpass totp usage health psl sites item idscan" out=$root/target/mac target= edit= file= patch=
+modules="genpass totp usage health psl sites item idscan list_model" out=$root/target/mac target= edit= file= patch=
 while [ $# -gt 0 ]; do case $1 in
     --target) target=$2; shift 2 ;;
     --clang) export BLOOD_RELEASE_CC=clang; shift ;;

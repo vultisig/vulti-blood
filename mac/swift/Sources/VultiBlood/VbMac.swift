@@ -1127,6 +1127,96 @@ public enum VBMac {
             }
         }
     }
+
+    public static func foldersInOrder(paths: [String]) throws -> [String] {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(paths) { vbX0 in try vbIn0.string(vbX0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_folders_in_order") {
+                vb_mac_folders_in_order(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.list { try $0.string() }
+            }
+        }
+    }
+
+    public static func foldersInside(folder: String, paths: [String]) throws -> [String] {
+        let vbIn1 = VBFrame()
+        try vbIn1.list(paths) { vbX0 in try vbIn1.string(vbX0) }
+        return try vbSlice(folder) { vbP0, vbN0 in
+            try vbSlice(vbIn1) { vbP1, vbN1 in
+                try library.require("vb_mac_folders_inside") {
+                    vb_mac_folders_inside(vbP0, vbN0, vbP1, vbN1, $0, $1)
+                } read: { r in
+                    try r.list { try $0.string() }
+                }
+            }
+        }
+    }
+
+    public static func folderMoved(path: String, from: String, to: String) throws -> String {
+        return try vbSlice(path) { vbP0, vbN0 in
+            try vbSlice(from) { vbP1, vbN1 in
+                try vbSlice(to) { vbP2, vbN2 in
+                    try library.require("vb_mac_folder_moved") {
+                        vb_mac_folder_moved(vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, $0, $1)
+                    } read: { r in
+                        try r.string()
+                    }
+                }
+            }
+        }
+    }
+
+    public static func folderNamed(parent: String, name: String, taken: [String], same: String?) throws -> String? {
+        let vbIn2 = VBFrame()
+        try vbIn2.list(taken) { vbX0 in try vbIn2.string(vbX0) }
+        let vbIn3 = VBFrame()
+        try vbIn3.optional(same) { vbX0 in try vbIn3.string(vbX0) }
+        return try vbSlice(parent) { vbP0, vbN0 in
+            try vbSlice(name) { vbP1, vbN1 in
+                try vbSlice(vbIn2) { vbP2, vbN2 in
+                    try vbSlice(vbIn3) { vbP3, vbN3 in
+                        try library.call("vb_mac_folder_named") {
+                            vb_mac_folder_named(vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, vbP3, vbN3, $0, $1)
+                        } read: { r in
+                            try r.string()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    public static func fileType(name: String) throws -> String {
+        return try vbSlice(name) { vbP0, vbN0 in
+            try library.require("vb_mac_file_type") {
+                vb_mac_file_type(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func fileSize(bytes: UInt64, point: String) throws -> String {
+        return try vbSlice(point) { vbP0, vbN0 in
+            try library.require("vb_mac_file_size") {
+                vb_mac_file_size(bytes, vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
+
+    public static func titleLetter(title: String) throws -> String {
+        return try vbSlice(title) { vbP0, vbN0 in
+            try library.require("vb_mac_title_letter") {
+                vb_mac_title_letter(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.string()
+            }
+        }
+    }
 }
 
 extension VBMac.MacError {

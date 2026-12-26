@@ -197,6 +197,33 @@ int32_t vb_mac_backup_header_length(const uint8_t *preamble,
                                     size_t preamble_len, uint8_t *out,
                                     size_t out_cap);
 
+int32_t vb_mac_folders_in_order(const uint8_t *paths, size_t paths_len,
+                                uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_folders_inside(const uint8_t *folder, size_t folder_len,
+                              const uint8_t *paths, size_t paths_len,
+                              uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_folder_moved(const uint8_t *path, size_t path_len,
+                            const uint8_t *from, size_t from_len,
+                            const uint8_t *to, size_t to_len, uint8_t *out,
+                            size_t out_cap);
+
+int32_t vb_mac_folder_named(const uint8_t *parent, size_t parent_len,
+                            const uint8_t *name, size_t name_len,
+                            const uint8_t *taken, size_t taken_len,
+                            const uint8_t *same, size_t same_len, uint8_t *out,
+                            size_t out_cap);
+
+int32_t vb_mac_file_type(const uint8_t *name, size_t name_len, uint8_t *out,
+                         size_t out_cap);
+
+int32_t vb_mac_file_size(uint64_t bytes, const uint8_t *point, size_t point_len,
+                         uint8_t *out, size_t out_cap);
+
+int32_t vb_mac_title_letter(const uint8_t *title, size_t title_len,
+                            uint8_t *out, size_t out_cap);
+
 /* blood build --rt-prefix vulti_blood */
 int32_t vulti_blood_thread_enter(void);
 void vulti_blood_thread_leave(void);

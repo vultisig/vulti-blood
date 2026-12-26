@@ -48,8 +48,8 @@ clang `ceabb3d3…6c77dd`, built-in `937b96b5…04be68` (sha256, first and last 
 - `harness-list-rust` still compares the apps with the core. It compiles; `threeway`, `big`, `letters` were **not run**: they need the Swift runner, so a Mac.
 - `used` is compared with `rule.rs`, not with the apps.
 
-## For the coordinator: files I may not touch
-- `bindgen/tests/cases.py` reads the old vector format, so **`build-apple.sh` and `build-desktop.sh` fail their vector check until it was patched**, as they do for `password_import`'s new function. Patch, tried on a copy: applied to `bindgen` in the commit after this port.
+## Beside the port
+- `bindgen/tests/cases.py` and `bindgen/check-vectors.sh` read the old vectors; changed to the new ones in the commit after this port, which `build-apple.sh` and `build-desktop.sh` need.
 - `scripts/loc.sh` says both modules port no Rust; `mac/tools/coverage.tsv` names old exports.
 
 - **`blood/ui_proto` uses the old port** and takes its modules from `HEAD` by default. `Entry`, `ANY`, `visible`, `username_groups` and `recent_first` are gone, by name;

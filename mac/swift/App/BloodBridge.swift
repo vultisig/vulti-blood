@@ -1,6 +1,6 @@
 // Written by mac/swift/App/bridge.py. Do not edit. NEVER COMPILED (../README.md).
 //
-// 50 of vulti-ffi's functions under their own names, answered by Blood; BloodCore.swift says
+// 57 of vulti-ffi's functions under their own names, answered by Blood; BloodCore.swift says
 // what happens when a call fails, and has the functions that are not one to one.
 // The conversions copy every field; a String or Data they make cannot be wiped.
 #if VULTI_BLOOD
@@ -204,6 +204,34 @@ public func backupPreambleLength() -> UInt64 {
 
 public func backupHeaderLength(preamble: Data) throws -> UInt64 {
     try BloodCore.answer("backupHeaderLength", { try VBMac.backupHeaderLength(preamble: preamble) }, else: { try rustBackupHeaderLength(preamble: preamble) })
+}
+
+public func foldersInOrder(paths: [String]) -> [String] {
+    BloodCore.answer("foldersInOrder", { try VBMac.foldersInOrder(paths: paths) }, orElse: { rustFoldersInOrder(paths: paths) })
+}
+
+public func foldersInside(folder: String, paths: [String]) -> [String] {
+    BloodCore.answer("foldersInside", { try VBMac.foldersInside(folder: folder, paths: paths) }, orElse: { rustFoldersInside(folder: folder, paths: paths) })
+}
+
+public func folderMoved(path: String, from: String, to: String) -> String {
+    BloodCore.answer("folderMoved", { try VBMac.folderMoved(path: path, from: from, to: to) }, orElse: { rustFolderMoved(path: path, from: from, to: to) })
+}
+
+public func folderNamed(parent: String, name: String, taken: [String], same: String?) -> String? {
+    BloodCore.answer("folderNamed", { try VBMac.folderNamed(parent: parent, name: name, taken: taken, same: same) }, orElse: { rustFolderNamed(parent: parent, name: name, taken: taken, same: same) })
+}
+
+public func fileType(name: String) -> String {
+    BloodCore.answer("fileType", { try VBMac.fileType(name: name) }, orElse: { rustFileType(name: name) })
+}
+
+public func fileSize(bytes: UInt64, point: String) -> String {
+    BloodCore.answer("fileSize", { try VBMac.fileSize(bytes: bytes, point: point) }, orElse: { rustFileSize(bytes: bytes, point: point) })
+}
+
+public func titleLetter(title: String) -> String {
+    BloodCore.answer("titleLetter", { try VBMac.titleLetter(title: title) }, orElse: { rustTitleLetter(title: title) })
 }
 
 // MARK: conversions

@@ -1,0 +1,87 @@
+// vulti-ffi's functions about the names of folders and files (list_model.rs)
+// over blood/list_model. The calls of `EntryIndex` are not here: it is an object.
+//
+// EXPERIMENT. Nothing ships.
+namespace mac.folders
+
+const NONE: i32 = -1
+
+fn text(b: [u8]) -> Option<str> {
+    try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
+}
+
+/// A whole frame that is a list of texts.
+fn texts(frame: [u8]) -> Option<Vec<str>> {
+    let i = mac.wire.In.new(frame)
+    let all = i.texts()?
+    if i.done() { .Some(all) } else { .None }
+}
+
+fn out_text(s: str, mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.with_capacity(4 + s.len())
+    mac.wire.put_text(mut b, s)
+    mac.wire.put(b, mut out)
+}
+
+fn out_texts(all: [str], mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    mac.wire.put_texts(mut b, all)
+    mac.wire.put(b, mut out)
+}
+
+@export("vb_mac_folders_in_order")
+pub fn vb_mac_folders_in_order(paths: [u8], mut out: [u8]) -> i32 {
+    let .Some(p) = texts(paths) else { return NONE }
+    out_texts(list_model.file_tree.folders_in_order(p), mut out)
+}
+
+@export("vb_mac_folders_inside")
+pub fn vb_mac_folders_inside(folder: [u8], paths: [u8], mut out: [u8]) -> i32 {
+    let .Some(f) = text(folder) else { return NONE }
+    let .Some(p) = texts(paths) else { return NONE }
+    out_texts(list_model.file_tree.folders_inside(f, p), mut out)
+}
+
+@export("vb_mac_folder_moved")
+pub fn vb_mac_folder_moved(path: [u8], from: [u8], to: [u8], mut out: [u8]) -> i32 {
+    let .Some(p) = text(path) else { return NONE }
+    let .Some(f) = text(from) else { return NONE }
+    let .Some(t) = text(to) else { return NONE }
+    out_text(list_model.file_tree.folder_moved(p, f, t), mut out)
+}
+
+/// `same` is a frame, so that an empty name and none stay two things.
+@export("vb_mac_folder_named")
+pub fn vb_mac_folder_named(parent: [u8], name: [u8], taken: [u8], same: [u8], mut out: [u8]) -> i32 {
+    let .Some(p) = text(parent) else { return NONE }
+    let .Some(n) = text(name) else { return NONE }
+    let .Some(t) = texts(taken) else { return NONE }
+    let i = mac.wire.In.new(same)
+    let .Some(s) = i.optional_text() else { return NONE }
+    if !i.done() { return NONE }
+    match list_model.file_tree.folder_named(p, n, t, s) {
+        .Some(path) => out_text(path, mut out),
+        .None => NONE,
+    }
+}
+
+@export("vb_mac_file_type")
+pub fn vb_mac_file_type(name: [u8], mut out: [u8]) -> i32 {
+    let .Some(n) = text(name) else { return NONE }
+    out_text(list_model.file_tree.file_type(n), mut out)
+}
+
+@export("vb_mac_file_size")
+pub fn vb_mac_file_size(bytes: u64, point: [u8], mut out: [u8]) -> i32 {
+    let .Some(p) = text(point) else { return NONE }
+    out_text(list_model.file_tree.file_size(bytes, p), mut out)
+}
+
+@export("vb_mac_title_letter")
+pub fn vb_mac_title_letter(title: [u8], mut out: [u8]) -> i32 {
+    let .Some(t) = text(title) else { return NONE }
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(1)
+    b.push_byte(list_model.text.letter(t))
+    mac.wire.put(b, mut out)
+}

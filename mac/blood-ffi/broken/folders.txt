@@ -1,0 +1,10 @@
+# As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
+folders_in_order|list_model/file_tree.blood|/^pub fn folders_in_order/,/^}/s/list_model.text.caseless(paths\[i\])/paths[i].clone()/
+folders_inside|list_model/file_tree.blood|/^pub fn folders_inside/,/^}/s/!paths\[i\].is_empty() && //
+folder_moved|mac/folders.blood|s/folder_moved(p, f, t)/folder_moved(p, t, f)/
+folder_named|list_model/file_tree.blood|s/called.replace_ascii_byte('\/', '-')/called.clone()/
+folder_named|mac/folders.blood|s/folder_named(p, n, t, s)/folder_named(p, n, t, .None)/
+file_type|list_model/file_tree.blood|s/if dot == 0 { ""/if false { ""/
+file_size|list_model/file_tree.blood|s/bytes < 999500/bytes < 1000000/
+file_size|list_model/file_tree.blood|s/>= 50000/> 50000/
+title_letter|mac/folders.blood|s/list_model.text.letter(t)/if t.is_empty() { '#' } else { t.byte(0) }/
