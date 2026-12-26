@@ -251,6 +251,21 @@ tailcat.
   that holds back; a host does not refuse a device that connects again
   (its earlier connection may be closing). A member dials its owner
   devices' addresses too ("A member, while locked", **Any network**).
+- **What is dialed.** An address comes from a scanned code or another
+  device and names, in full, the relay to connect to. Before one is given
+  to tailcat (`engine/TailcatAddress.kt`; `TailcatAddress` in
+  `Tailcat.swift`) it must be one that a device's server could have made:
+  tailcat's own format, with the two public keys, the pre-shared key and
+  one region with its relays, each named by a host name; no key twice, or
+  one that differs from tailcat's only in case; nothing that loosens the
+  check of the relay's certificate (`InsecureForTests`, another
+  certificate name), no hybrid handshake, no region by number alone. And
+  every relay must be one the app itself would use: under `ipn.dev` (the
+  domain of tailcat's own relays), or else in the relay map, read for this
+  when it is needed. Any other address is not dialed over tailcat, which
+  is then as a dial that failed: the local network and iroh go on. It is
+  still kept and passed on as any address is, so a device with other rules
+  loses nothing by it. With a relay map of our own, only that map counts.
 - **What the relay sees.** Through a relay, its operator (Tailscale, for
   the default map) sees the two devices' tailcat keys and network
   addresses and how much they send, never a frame: tailcat encrypts end to

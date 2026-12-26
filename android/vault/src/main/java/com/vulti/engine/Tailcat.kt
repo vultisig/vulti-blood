@@ -82,12 +82,60 @@ object Tailcat {
      * Not Tailscale's general relay map.
      */
     const val DEFAULT_RELAY_MAP_URL = "https://tailcat.dev/derpmap.json"
+    /**
+     * The domain of the relays in tailcat's default map: a relay under it may
+     * be dialed without asking the map ([knownRelay]). Counts only while
+     * [DERP_MAP_URL] is empty.
+     */
+    const val DEFAULT_RELAY_DOMAIN = "ipn.dev"
+    /** A relay the map read last does not have: the map is read again if it is older than this. */
+    private const val MAP_AGAIN_MS = 60_000L
     /** A measured choice of relay is used again for this long. */
     private const val RELAY_FRESH_MS = 60 * 60_000L
 
     private val relayLock = Any()
     private var relay: Map<*, *>? = null
     private var relayAt = 0L
+
+    private val mapLock = Any()
+    private var mapHosts: Set<String> = emptySet()
+    private var mapAt = 0L
+
+    /** The regions of the relay map, read now; null when it cannot be read. */
+    private fun relayMap(): List<Map<*, *>>? {
+        val regions = try {
+            val c = java.net.URL(DERP_MAP_URL.ifEmpty { DEFAULT_RELAY_MAP_URL }).openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 4_000; c.readTimeout = 4_000
+            try {
+                val text = c.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8)
+                ((Json.parse(text) as? Map<*, *>)?.get("Regions") as? Map<*, *>)?.values?.filterIsInstance<Map<*, *>>().orEmpty()
+            } finally { c.disconnect() }
+        } catch (_: Exception) { return null }
+        val hosts = relayHosts(regions)
+        if (hosts.isNotEmpty()) synchronized(mapLock) { mapHosts = hosts; mapAt = System.currentTimeMillis() }
+        return regions
+    }
+
+    /** The host names (lower case) of the relays in a map's [regions]. */
+    internal fun relayHosts(regions: List<Map<*, *>>): Set<String> = regions
+        .flatMap { (it["Nodes"] as? List<*>).orEmpty() }.filterIsInstance<Map<*, *>>()
+        .mapNotNull { (it["HostName"] as? String)?.takeIf { h -> h.isNotEmpty() }?.lowercase(java.util.Locale.ROOT) }.toSet()
+
+    /**
+     * Whether the app itself would use the relay at [host] (lower case): one
+     * under [DEFAULT_RELAY_DOMAIN], or one the relay map has. The map is read
+     * only for any other name, and not again within a minute.
+     */
+    internal fun knownRelay(host: String): Boolean {
+        if (DERP_MAP_URL.isEmpty() && host.endsWith(".$DEFAULT_RELAY_DOMAIN")) return true
+        val age = synchronized(mapLock) {
+            if (host in mapHosts) return true
+            System.currentTimeMillis() - mapAt
+        }
+        if (age in 0 until MAP_AGAIN_MS) return false
+        relayMap()
+        return synchronized(mapLock) { host in mapHosts }
+    }
 
     /**
      * The relay region (a DERPRegion as the map has it) that answers an HTTPS
@@ -98,14 +146,7 @@ object Tailcat {
      */
     fun nearestRelay(): Map<*, *>? {
         synchronized(relayLock) { relay?.let { if (System.currentTimeMillis() - relayAt < RELAY_FRESH_MS) return it } }
-        val regions = try {
-            val c = java.net.URL(DERP_MAP_URL.ifEmpty { DEFAULT_RELAY_MAP_URL }).openConnection() as java.net.HttpURLConnection
-            c.connectTimeout = 4_000; c.readTimeout = 4_000
-            try {
-                val text = c.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8)
-                ((Json.parse(text) as? Map<*, *>)?.get("Regions") as? Map<*, *>)?.values?.filterIsInstance<Map<*, *>>().orEmpty()
-            } finally { c.disconnect() }
-        } catch (_: Exception) { return null }
+        val regions = relayMap() ?: return null
         val results = java.util.concurrent.ConcurrentHashMap<Map<*, *>, Long>()
         val threads = regions.filter { it["Avoid"] != true }.mapNotNull { region ->
             val host = (region["Nodes"] as? List<*>).orEmpty().filterIsInstance<Map<*, *>>()
@@ -875,6 +916,12 @@ class TailcatNode private constructor(private val files: DeviceStore, private va
 
         /** Over tailcat alone, as before iroh. */
         private fun viaTailcat(address: String): FrameConnection? {
+            if (cancelled) return null
+            // From a code or another device: only what a device's server could have made goes to tailcat.
+            if (!TailcatAddress.allowed(address, Tailcat::knownRelay)) {
+                System.err.println("[vulti] tailcat: address refused")
+                return null
+            }
             if (cancelled) return null
             var client = 0L
             val t = try { Tailcat.token(timeoutMs) } catch (_: Throwable) { return null }
