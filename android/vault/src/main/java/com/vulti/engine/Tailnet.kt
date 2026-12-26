@@ -15,7 +15,7 @@ import java.net.ServerSocket
  * tries the scanned device's last known addresses.
  */
 object Tailnet {
-    const val PORT = 47823
+    const val PORT = 47833
     const val MAX_ADDRESSES = 4
     /** Tests only: what [addresses] returns instead of the real ones. */
     @Volatile var testAddresses: List<String>? = null

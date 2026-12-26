@@ -9,7 +9,7 @@ import Network
 
 enum Tailnet {
     /// Where an app's host listens when the port is free.
-    static let port: UInt16 = 47823
+    static let port: UInt16 = 47833
     /// At most this many addresses are sent or kept per device.
     static let maxAddresses = 4
     /// Tests only: what `addresses()` returns instead of the real ones.
