@@ -728,8 +728,27 @@ class AgentRotationTest : LoopbackHarness() {
         // One that leaves the password as it is.
         val name = edited("password1")
         assertTrue(name.keepsPassword)
-        tool(d, "vulti_settle_pending", mapOf("pending_id" to name.record, "action" to "discard"))
-        assertEquals(2, waiting().size)
+        assertTrue("only the user may discard" in discarded(name.record), "an edit's name")
+        assertEquals(3, waiting().size)
+    }
+
+    /** "Save 2FA code" while Vulti is locked waits as an edit that keeps the password, with the only copy of the site's setup key. */
+    @Test fun aCodeSavedWhileLockedIsNotTheAgentsToDiscard() {
+        val (d, a, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        d.lock()
+        val saved = BrowserRequests.handle(mapOf("type" to "add-code", "host" to "shop.example", "username" to "me", "text" to "JBSWY3DPEHPK3PXPJBSWY3DP"),
+            d.model.browserActions, fromBrowser = true)
+        assertEquals(listOf<Any?>(true, true), listOf(saved["ok"], saved["locked"]))
+        unlockHosted(d, a)
+        d.await("the code in Review") { s -> s.pending.isNotEmpty() }
+        requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+        fun settle(action: String) = mapOf("pending_id" to d.model.unlockedVault!!.contents.pending.single().record, "action" to action)
+        val said = mcp(d, "tools/call", mapOf("name" to "vulti_settle_pending", "arguments" to settle("discard")))
+        assertEquals(1, d.model.unlockedVault!!.contents.pending.size, "the 2FA setup key the site has is nowhere in Vulti")
+        assertTrue("only the user may discard" in text(said), text(said))
+        tool(d, "vulti_settle_pending", settle("keep"))
+        assertTrue(d.model.unlockedVault!!.contents.entries.single().totp != null)
     }
 
     /** No commit proves that the site took anything: what the login had when the user gave the access, and since, stays in its history. */

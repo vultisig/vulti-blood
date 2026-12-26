@@ -1831,9 +1831,13 @@ fn only_the_user_discards_what_a_page_may_have_had() {
     let said = discard(&mut w, &edit);
     assert!(said.contains("only the user may discard"), "{said}");
     assert_eq!(w.waiting.len(), 2);
-    // One that leaves the password as it is was in no page.
+    // One that leaves the password as it is was in no page, but may hold the
+    // only copy of a 2FA setup key.
     w.waiting[1].keeps_password = true;
-    let args = json!({"pending_id": edit, "action": "discard"});
+    let said = discard(&mut w, &edit);
+    assert!(said.contains("only the user may discard"), "{said}");
+    assert_eq!(w.waiting.len(), 2);
+    let args = json!({"pending_id": edit, "action": "keep"});
     w.tool("vulti_settle_pending", args);
     assert_eq!(w.waiting.len(), 1);
 }

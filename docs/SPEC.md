@@ -2908,8 +2908,9 @@ Three more agent tools, all within the grant:
   Only the user may discard a save that a page may have had, as it could be
   the only copy of what the site took: a browser's, an Edit with a new password
   (the extension puts it into the page's form as it saves it, 8.4), one a
-  rotation filled, or an agent's whose rotation the app no longer knows. It
-  stays in Review.
+  rotation filled, or an agent's whose rotation the app no longer knows. Nor
+  any other Edit: a 2FA setup key saved while Vulti was locked waits as one,
+  and the site has it. It stays in Review.
   Reconcile matches a save to every login with its site and username, and
   an agent can change both on an allowed login. So the save of a rotation is
   the login's that it was made for, which the app knows for as long as it

@@ -198,7 +198,7 @@
     },
     {
       "name": "vulti_settle_pending",
-      "description": "Keeps (as the login's) or discards a pending save for a login the user allowed, as the user's Review buttons do. An agent's new password (agent_change) is kept only with site_took_it: true, once the site showed it took it; an open rotation's is settled with vulti_commit_rotation or vulti_abort_rotation. One a page may have had (typed in the browser, an edit with a new password, or filled by a rotation) is not discarded: only the user may, in Review.",
+      "description": "Keeps (as the login's) or discards a pending save for a login the user allowed, as the user's Review buttons do. An agent's new password (agent_change) is kept only with site_took_it: true, once the site showed it took it; an open rotation's is settled with vulti_commit_rotation or vulti_abort_rotation. One a page may have had (typed in the browser, an edit, or filled by a rotation) is not discarded: only the user may, in Review.",
       "inputSchema": {
         "type": "object",
         "properties": {

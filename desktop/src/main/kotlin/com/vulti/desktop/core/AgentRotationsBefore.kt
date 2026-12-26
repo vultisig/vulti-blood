@@ -897,8 +897,10 @@ class AgentRotationsBefore(
         }
         // Discarded, it would be nowhere: an agent does not do that to one a page had. The browser's were typed into one, and
         // an edit's goes from the extension into the page's form; an agent's was in none only if its rotation is known
-        // still and says so.
-        if (!keep && !p.keepsPassword && !p.retire && synchronized(lock) { rotations.values.firstOrNull { it.record == pendingId } }?.siteMayHaveIt != false)
+        // still and says so. Nor to an edit that leaves the password as it is: a 2FA setup key saved while locked is one.
+        if (!keep && p.editOf != null && p.keepsPassword && !p.retire)
+            throw AgentFailure("The user made this edit, and what it holds may be nowhere else, such as a 2FA setup key a site has by now: only the user may discard it, in Vulti's Review, where it stays. Tell the user which login.")
+        if (!keep && !p.retire && synchronized(lock) { rotations.values.firstOrNull { it.record == pendingId } }?.siteMayHaveIt != false)
             throw AgentFailure("A page may have had this password, and the site may have taken it: only the user may discard it, in Vulti's Review, where it stays. Tell the user which login.")
         if (keep && p.agentChange && !siteTookIt) throw AgentFailure("An agent's new password: keep it only once the site showed it took it (site_took_it: true); otherwise discard it.")
         val e = s.contents.entries.firstOrNull { it.id == login && !it.deleted }
