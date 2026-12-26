@@ -1,0 +1,89 @@
+large-numbers-cut
+usage.blood
+if x > 4294967295 { .None } else { .Some(x.to_u32()) }
+.Some(x.to_u32())
+
+damaged-pair-ends-the-entry
+usage.blood
+let .Some(day) = small(d) else { continue }
+let .Some(day) = small(d) else { break }
+
+damaged-last-drops-the-entry
+usage.blood
+elems.next(a)?.as_u64() ?? 0
+elems.next(a)?.as_u64()?
+
+no-since-is-early
+usage.blood
+        .None => NO_DAY,\n
+        .None => 0,\n
+
+days-wrap
+usage.blood
+if d > 4294967295 { NO_DAY } else { d.to_u32() }
+d.to_u32()
+
+future-last-use-holds
+usage.blood
+if last > 0 && last <= ahead && t <
+if last > 0 && t <
+
+an-hour-is-one-use
+usage.blood
+USE_GAP_SECS: u64 = 3600
+USE_GAP_SECS: u64 = 3601
+
+two-years-less-a-day
+usage.blood
+KEEP_DAYS: u32 = 730
+KEEP_DAYS: u32 = 729
+
+one-cell-more
+usage.blood
+MAX_CELLS: u64 = 20000
+MAX_CELLS: u64 = 20001
+
+tomorrow-is-to-come
+usage.blood
+if c.day > tomorrow {
+if c.day >= tomorrow {
+
+nearest-goes-first
+usage.blood
+key: NO_DAY - c.day
+key: c.day
+
+cut-entry-forgotten
+usage.blood
+!u.days.is_empty() || (
+!u.days.is_empty() || (false && 
+
+since-not-set-again
+usage.blood
+if r.since == NO_DAY {
+if false {
+
+future-last-use-shown
+usage.blood
+if e.last <= ahead { u.last_used
+if true { u.last_used
+
+future-last-use-in-summary
+usage.blood
+if e.last <= ahead { e.last } else { 0 }
+e.last
+
+devices-least-first
+usage.blood
+match b.count.cmp(a.count) {
+match a.count.cmp(b.count) {
+
+recent-a-day-less
+usage.blood
+RECENT_DAYS: u32 = 90
+RECENT_DAYS: u32 = 89
+
+first-of-a-repeated-id
+usage.blood
+                .Equal => a.cmp(b),\n                other => other,\n            }\n        }\n    }\n    let uses
+                .Equal => b.cmp(a),\n                other => other,\n            }\n        }\n    }\n    let uses

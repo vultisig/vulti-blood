@@ -8,8 +8,9 @@ PORTING.md, "Hardening: issues are fixed, not carried over".
   `/Users/dev/Dev/Vulti/worktrees/harden-usage`, from
   `336499a3f89d4d6bc3a84789e0e01a0dee2b19cf`. Seven commits, not pushed.
   Only `crates/vulti-core/src/usage.rs` and SPEC.md 6.28 change.
-- The harness is pinned to the branch's last commit,
-  `f4d743baa0a32152b3b5b44be741cd1b16d13138`.
+- The harness was pinned to the branch's last commit,
+  `f4d743baa0a32152b3b5b44be741cd1b16d13138`; it is at 3f6bfc16 now, whose
+  `usage.rs` is the same (reports/mac/older/usage.md).
 - Each fix has a test in `usage.rs` that fails on the commit before it
   (run against the old code each time), the same test in
   `usage_tests.blood`, and cases in `vectors/usage.jsonl`

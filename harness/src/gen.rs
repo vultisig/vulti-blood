@@ -649,6 +649,15 @@ fn hardening_cases() -> Vec<Case> {
     out.push(Case::summary(frame::records(&[(1u8, &a), (2u8, &b)]), NOW));
     out.push(Case::summary(frame::records(&[(2u8, &b), (1u8, &a)]), NOW));
     out.push(Case::summary(frame::records(&[(9u8, &b), (9u8, &b), (1u8, &a)]), NOW));
+
+    // An id written twice, among others and out of order: the last counts,
+    // even when it is no list.
+    for last in [format!("[{},{d1},2]", NOW - DAY), "7".to_string(), "[]".to_string()] {
+        let again = format!("{{\"v\":1,\"since\":19000,\"u\":{{\"b\":[5,{d3},4],\"a\":[{},{today},1],\"c\":[6,{d2},3],\"a\":{last}}}}}", NOW - 7_200);
+        out.push(Case::add(&again, own1("b", NOW), NOW));
+        out.push(Case::entry(recs(&again), "a", NOW));
+        out.push(Case::summary(recs(&again), NOW));
+    }
     out
 }
 
