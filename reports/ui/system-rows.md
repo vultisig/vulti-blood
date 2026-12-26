@@ -1,6 +1,6 @@
 # What the Swift app asks of the desktop, and what the toolkit gives
 
-2026-12-26, for the screen sessions. The Swift: vultisig/vulti 3f6bfc16. The toolkit: vultisig/blood `vulti/ui-system` at 89f942cf. Tested on Linux;
+2026-12-26, for the screen sessions. The Swift: vultisig/vulti 3f6bfc16. The toolkit: vultisig/blood `vulti/ui-system` at 14f06bb7. Tested on Linux;
 the parts marked **new** have not been compiled or run on a Mac yet (`reports/handoff/mac/ui/system.md`). The rest passed `sysprobe check` there.
 
 | Row | The Swift | In Blood | State |

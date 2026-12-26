@@ -133,10 +133,13 @@ Send `/tmp/sysprobe-out/menu-words.tsv` whole and what the command prints: some 
    month and a year; arrows up and down; Tab through the three parts and on to the chip's side of the page, Shift+Tab back. A year before 2000 springs back, on purpose. Turn
    the Mac's region to the United States and start again: month first. VoiceOver says "Date of birth".
 
+13. **Zoom**, once the app or a probe changes the page's zoom: a note, a date field and any other native view keep their place in the page at once, without a scroll or a resize.
+   The probe has no zoom of its own, so this waits for the app.
+
 ## 6. Checked on Linux, and what is not
 
-- The whole `pkg/ui` suite at 89f942cf: 2,069 passed and 1 failed. That one needs clang 19 (`#embed`); the machine has 18.
-- 45 of 45 at feb62262; at 89f942cf those of the C again and one more: deliberately broken copies are caught (`mac/ui-probes/system/broken.py`).
+- The whole `pkg/ui` suite at 14f06bb7: 2,078 passed and 1 failed. That one needs clang 19 (`#embed`); the machine has 18.
+- 47 of 47 deliberately broken copies are caught (`mac/ui-probes/system/broken.py`).
 - `mac/ui-probes/system/check-stub.sh <checkout>` is the type-check against the hand-written declarations in `stub-sdk/`.
 - **Known gaps:** no pop-up menu, menus or drops on Linux and Windows. Promised files (dragged from Mail, probably Photos) are not accepted as drops. A click straight into a
   native view gives it the keyboard; Blood now hears of it (`NativeFocus`). VoiceOver reads a native view after the page Blood draws (topic a11y).
