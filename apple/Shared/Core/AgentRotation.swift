@@ -76,9 +76,6 @@ struct AgentAllowed: Sendable, Equatable, Codable {
     var left: Set<String> = []
     /// Changes of its password by an agent. Not kept over a relaunch.
     var changed = 0
-    /// The newest entry of its history then, by when it was replaced. Not
-    /// kept over a relaunch: looked at again at the next unlock.
-    var replaced: UInt64?
 
     private enum CodingKeys: String, CodingKey { case site, username, sites, confirmed, refused }
 

@@ -2943,14 +2943,21 @@ count). And it makes no change that would push out of the history a password
 the login has had since the user gave the access, the one it had then
 included, whoever made the others. After either, `vulti_start_rotation`, a
 commit and a keep are refused; a new password that waits stays in Review, for
-the user. Another access gives three more changes. The history is looked at
-over all accesses since the user last set the login's password: full, only the
-user can change it, and an access after that starts anew. It is refused
-rather than cleared of the agent's own entries, as one of those may be what
-the site took. The history does not say who set an entry, so this holds for as
-long as the app runs, and on that device: after a restart, and for changes
-made on another device, it counts from the access (on the Mac, for a grant a
-relaunch carries on, from the next unlock).
+the user. Another access gives three more changes. It is refused rather than
+cleared of the agent's own entries, as one of those may be what the site took.
+
+The history does not say who set an entry, and its dates do not say what came
+after what: a merge writes them anew. So at the access Vulti remembers which
+passwords each allowed login's history has, and an agent's change may push out
+only one of those. Over accesses it counts the passwords agents gave the login:
+an access without one of the user's own since the last keeps what the first
+remembered, and after ten only the user can change it. That the user did is
+seen by the login having another password than the last an agent gave it. What
+is remembered is in memory only, not stored or logged, and wiped at a lock and
+at the end of the access, as a rotation's passwords are; the number stays. After
+a lock or a restart, until another access, a change that would push anything out
+is refused. After a restart the number is lost, and it does not count changes
+made on another device.
 
 **The extension's side.** The content script tells the background worker
 when the number of password fields in the top frame changes; the worker

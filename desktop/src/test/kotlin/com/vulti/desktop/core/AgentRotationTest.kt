@@ -799,6 +799,36 @@ class AgentRotationTest : LoopbackHarness() {
         assertTrue(shop().passwordHistory.any { it.password == "the user's" })
     }
 
+    /** Nor after a merge, which dates the history anew, with a password from a device that had not seen the last one. */
+    @Test fun aMergeDoesNotHelpPushAPasswordOut() {
+        for (typed in 7..8) {
+            val (d, a, b) = newVault()
+            d.add("shop.example", "me", "password1")
+            fun shop() = d.model.unlockedVault!!.contents.entries.first { it.host == "shop.example" }
+            fun type(p: String) = shop().let { d.model.unlockedVault!!.edit(it, it.host, it.username, p, it.notes, it.quick) }
+            d.lock(); unlockHosted(d, a)
+            val away = a.vault!!
+            d.lock(); unlockHosted(d, b)
+            type("had")
+            requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }
+            Thread.sleep(1_100)
+            away.contents.entries.first { it.host == "shop.example" }.let { away.edit(it, it.host, it.username, "elsewhere", it.notes, it.quick) }
+            d.lock(); unlockHosted(d, a)
+            assertTrue(eventually { shop().password == "elsewhere" && shop().passwordHistory.any { it.password == "had" } }, "merged")
+            repeat(typed) { type("typed-$it") }
+            assertTrue(shop().passwordHistory.any { it.password == "had" }, "not pushed out by the user")
+            repeat(3) {
+                val r = mcp(d, "tools/call", mapOf("name" to "vulti_start_rotation", "arguments" to mapOf("login_id" to shop().id)))
+                if (r["isError"] == true) return@repeat
+                val rot = mapOf("rotation_id" to (r["structuredContent"] as Map<*, *>)["rotation_id"])
+                tool(d, "vulti_arm_fill", rot + ("form" to "change"))
+                filled(d, page(d, "shop.example")!!, current = true, new = 2)
+                tool(d, "vulti_commit_rotation", rot)
+            }
+            assertTrue(shop().passwordHistory.any { it.password == "had" }, "pushed out after $typed of the user's")
+        }
+    }
+
     /**
      * An agent on each of two devices of a vault, one with the core's tools (the switch on) and one with the old code. The
      * history is ten entries and the same on both. What the login had at an access is there at its end, whichever device

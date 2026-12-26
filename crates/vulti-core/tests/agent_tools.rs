@@ -2181,6 +2181,14 @@ fn the_users_own_changes_do_not_help_push_one_out() {
         for i in 0..9 {
             w.typed("shop", &format!("typed-{i}"));
         }
+        if kept {
+            // What there was at the access is not known any more.
+            let said = w.refused("vulti_start_rotation", json!({"login_id": "shop"}));
+            assert!(said.contains("so many passwords"), "{said}");
+            w.access(&["shop"]);
+            w.start("shop");
+            continue;
+        }
         // The last place in its history.
         let r = w.change("shop", "shop.example");
         w.of("vulti_commit_rotation", &r);
@@ -2643,4 +2651,188 @@ fn a_change_of_the_users_in_the_same_second_counts() {
     }
     assert_eq!(made, 10);
     assert!(w.has("shop", "the user's"));
+}
+
+/// Nothing is lost when the last change before the access and the first after it are
+/// of one second: when it was replaced does not tell the two apart.
+#[test]
+fn two_changes_in_one_second_do_not_push_one_out() {
+    let mut e = shop();
+    e.password_history = vec![PastPassword {
+        password: "older".into(),
+        replaced_at: 1_700_000_000,
+    }];
+    let had = e.password.clone();
+    let mut w = World::allowed(vec![e], &["shop"]);
+    for i in 0..10 {
+        let e = w.entries.iter_mut().find(|e| e.id == "shop").unwrap();
+        let before = e.clone();
+        e.password = format!("typed-{i}");
+        e.carry_password_history(&before, 1_700_000_000 + i);
+    }
+    assert_eq!(w.entry("shop").password_history[9].password, had);
+    let r = w.result("vulti_start_rotation", json!({"login_id": "shop"}));
+    if r["isError"] == false {
+        let r = r["structuredContent"]["rotation_id"].as_str().unwrap();
+        w.arm(r, "change");
+        w.page("shop.example").unwrap();
+        w.filled(r, true, 2);
+        w.of("vulti_commit_rotation", r);
+    }
+    assert!(w.has("shop", &had), "lost");
+}
+
+/// A lock and an unlock give no more changes.
+#[test]
+fn a_lock_does_not_start_the_count_again() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let mut changes = 0;
+    for _ in 0..12 {
+        if w.result("vulti_start_rotation", json!({"login_id": "shop"}))["isError"] == false {
+            let r = w.change("shop", "shop.example");
+            w.of("vulti_commit_rotation", &r);
+            changes += 1;
+        }
+        w.tools.locked();
+        w.session = w.session.map(|s| s + 1);
+        w.now += 1_000;
+    }
+    assert_eq!(changes, 3);
+    assert!(w.has("shop", "Summer2024!"));
+}
+
+/// Abort, then keep; mixed with commits, a fresh `password_index`, and the
+/// user's own changes in between: nothing is lost, whatever the order.
+#[test]
+fn every_mix_of_changes_keeps_what_there_was_since_the_access() {
+    for seed in 0..3_000u64 {
+        let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        let mut dice = |n: u64| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x % n
+        };
+        let mut e = shop();
+        for i in 0..dice(11) {
+            e.password_history.push(PastPassword {
+                password: format!("before-{i}"),
+                // Two in one second too.
+                replaced_at: 1_600_000_000 - i / 2,
+            });
+        }
+        let mut w = World::allowed(vec![e], &["shop"]);
+        let (mut had, mut by_agent) = (vec!["Summer2024!".to_owned()], 0);
+        for i in 0..24 {
+            let was = w.entry("shop").password.clone();
+            match dice(5) {
+                0 => w.typed("shop", &format!("typed-{i}")),
+                1 => {
+                    let e = login("p", "shop.example", "me", &format!("page-{i}"));
+                    let r = w.propose(e);
+                    w.result(
+                        "vulti_settle_pending",
+                        json!({"pending_id": r, "action": "keep"}),
+                    );
+                }
+                2 => {
+                    w.tools.locked();
+                    w.session = w.session.map(|s| s + 1);
+                }
+                how => {
+                    let r = w.result("vulti_start_rotation", json!({"login_id": "shop"}));
+                    if let Some(r) = r["structuredContent"]["rotation_id"].as_str() {
+                        w.arm(r, "change");
+                        w.page("shop.example").expect("a fill");
+                        w.filled(r, true, 2);
+                        if how == 3 {
+                            w.result("vulti_commit_rotation", json!({"rotation_id": r}));
+                        } else {
+                            w.of("vulti_abort_rotation", r);
+                            let of = w.waiting.last().unwrap().record.clone();
+                            w.result(
+                                "vulti_settle_pending",
+                                json!({"pending_id": of, "action": "keep", "site_took_it": true}),
+                            );
+                        }
+                    }
+                }
+            }
+            let now = w.entry("shop").password.clone();
+            if now != was {
+                by_agent += u32::from(!now.starts_with("typed"));
+                if now.starts_with("typed") {
+                    // What the user's own change pushes out is the user's.
+                    had.retain(|p| w.has("shop", p));
+                }
+                had.push(now);
+            }
+            for p in &had {
+                assert!(w.has("shop", p), "seed {seed}, step {i}");
+            }
+        }
+        assert!(by_agent <= 3, "seed {seed}: {by_agent}");
+    }
+}
+
+/// A sync dates and sorts the history anew: a device that was offline since
+/// before the login's last change gives it another password. When
+/// a password was replaced does not say that it was after the access.
+fn after_a_merge(changes: usize) -> bool {
+    const T: u64 = 1_600_000_000;
+    let old = Entry {
+        password: "older".into(),
+        ..shop()
+    };
+    let mut e = Entry {
+        updated_at: T + 100,
+        ..shop()
+    };
+    e.carry_password_history(&old, T + 100);
+    let e = vulti_core::merge::stamped(&e, Some(&old));
+    let had = e.password.clone();
+    let mut w = World::allowed(vec![e.clone()], &["shop"]);
+    // The other device, which never saw `had`.
+    let mut other = Entry {
+        password: "typed-elsewhere".into(),
+        updated_at: T + 5_000,
+        ..old.clone()
+    };
+    other.carry_password_history(&old, T + 5_000);
+    let other = vulti_core::merge::stamped(&other, Some(&old));
+    w.entries[0] = vulti_core::merge::merge_versions(&other, &[e]).expect("a merge");
+    assert!(w.has("shop", &had));
+    for i in 0..changes {
+        w.typed("shop", &format!("typed-{i}"));
+    }
+    assert!(
+        w.has("shop", &had),
+        "the user's own changes did not push it out"
+    );
+    for _ in 0..3 {
+        let r = w.result("vulti_start_rotation", json!({"login_id": "shop"}));
+        let Some(r) = r["structuredContent"]["rotation_id"].as_str() else {
+            break;
+        };
+        w.arm(r, "change");
+        w.page("shop.example").unwrap();
+        w.filled(r, true, 2);
+        w.of("vulti_commit_rotation", r);
+        w.now += 1_000;
+    }
+    w.has("shop", &had)
+}
+
+#[test]
+fn a_merge_does_not_make_the_count_wrong() {
+    let mut lost = Vec::new();
+    for changes in 0..=8 {
+        if !after_a_merge(changes) {
+            lost.push(changes);
+        }
+    }
+    assert!(
+        lost.is_empty(),
+        "pushed out by the agent after {lost:?} changes of the user's"
+    );
 }
