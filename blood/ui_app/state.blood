@@ -808,7 +808,7 @@ fn App.untouched(s: App, at: u64, stored: str) -> bool {
 }
 
 /// Nothing is revealed any more.
-pub fn App.hide(mut s: App) { s.reveal = ""; s.unfit = ""; if s.seen is .Some(cell) { cell.clear() } }
+pub fn App.hide(mut s: App) { leave_file(mut s); s.reveal = ""; s.unfit = ""; if s.seen is .Some(cell) { cell.clear() } }
 
 fn App.up(mut s: App) {
     if !s.path.is_empty() { s.path.truncate(s.path.len() - 1) }

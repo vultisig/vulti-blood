@@ -185,6 +185,8 @@ pub fn Open.reconcile(mut o: Open, now: u64) needs { app.device.Disk, key_shares
     o.contents = move c
     o.version += 1
     o.stored.save()?
+    // The blobs of deleted files leave this device (VaultOps.swift:106).
+    for g in o.contents.gone_blobs { app.blobs.remove(g) }
 }
 
 /// Saves `e` as a change made at `now` (`VaultOps.save`), and what shows of it in the decoy.
