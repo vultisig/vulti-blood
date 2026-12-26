@@ -235,6 +235,7 @@ fn draw_import_codes(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 app.look.symbol(mut v, "sign", "checkmark.circle.fill", 15.0, c.primary)
                 app.look.say(mut v, "t", s.words.count(n, "Imported {0} codes", []), app.look.BODY, ui.FACE_REGULAR, c.text)
             }
+            return_key(mut v, true, .Cancel)
             v.row("buttons", ui.Box {}) { mut v => v.spacer("gap", .Fill, .Fixed { pt: 1.0 }); say_button(s, mut v, "done", "Done", .Link, true, c, .Cancel) }
             return
         }
@@ -261,6 +262,7 @@ fn draw_import_codes(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 }
             }
         }
+        return_key(mut v, s.items_ready(), .Items { msg: .Go })
         sheet_buttons(s, mut v, "Import", .Link, s.items_ready(), c, .Items { msg: .Go })
     }
 }

@@ -120,6 +120,7 @@ fn item_rows(s: App, mut v: ui.View<Msg>, kind: str, c: app.look.Ink) {
     let kinds = item.KINDS
     let .Some(k) = item.kind(kinds, kind) else { return }
     // ItemViews.swift:149-172
+    return_key(mut v, s.can_save(), .Save)
     if kind == item.CARD { scan_row(s, mut v, .Card, "", c) }
     if kind == item.IDENTITY { scan_row(s, mut v, .Id, "", c) }
     if kind == item.WIFI { scan_row(s, mut v, .Wifi, s.t("The code another phone shows to share its Wi-Fi, or the one on a router."), c) }
@@ -154,9 +155,13 @@ fn item_rows(s: App, mut v: ui.View<Msg>, kind: str, c: app.look.Ink) {
         // One of a few: a menu.
         v.row("choice$f", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }) { mut v =>
             app.look.say(mut v, "t", label, app.look.BODY, ui.FACE_REGULAR, c.text)
+            v.decorative()
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             let x = s.typed[at].text()
-            app.look.button(mut v, "pick", if x.is_empty() { "—" } else { s.t(x) }, .Link, true, c, .Choose { at })
+            let shown = if x.is_empty() { "—" } else { s.t(x) }
+            app.look.button(mut v, "pick", shown, .Link, true, c, .Choose { at })
+            v.describe_role(.PopUpButton)
+            v.describe_name("$label, $shown")
         }
     }
     secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c)
@@ -209,6 +214,7 @@ fn draw_wifi_code(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
     defer std.text.zeroize(mut text)
     let wide = s.wide(380.0)
     sheet(mut v, wide, c) { mut v =>
+        return_key(mut v, true, .Cancel)
         v.col("rows", ui.Box { gap: 16.0, align: .Center, pad: ui.Insets.all(4.0) }) { mut v =>
             if !text.is_empty() { app.look.code(mut v, text, s.t("Vulti code"), std.num.max(std.num.min(wide - 84.0, s.h - 260.0), 120.0), c) }
             let name = it.fields.get_cloned("ssid") ?? ""

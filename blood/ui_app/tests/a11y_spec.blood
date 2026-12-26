@@ -11,7 +11,7 @@ const SECURE: u8 = 72
 const POPUP: u8 = 73
 const ITEM: u8 = 69
 
-pub const SPEC: [Want; 90] = [
+pub const SPEC: [Want; 94] = [
     // RootView.swift, the way in
     Want { screen: "home", role: BUTTON, name: "Scan", at: "RootView 744" },
     Want { screen: "home", role: BUTTON, name: "Add vault", at: "RootView 744" },
@@ -92,6 +92,10 @@ pub const SPEC: [Want; 90] = [
     Want { screen: "a folder", role: BUTTON, name: "Back to Files", at: "VaultViews 196" },
     Want { screen: "a new folder", role: FIELD, name: "Folder name", at: "VaultViews 885" },
     Want { screen: "Move to", role: ITEM, name: "Taxes", at: "VaultViews 824" },
+    Want { screen: "a file", role: BUTTON, name: "Export", at: "FileViews 140" },
+    Want { screen: "a file", role: BUTTON, name: "Delete", at: "FileViews 145" },
+    Want { screen: "a file to edit", role: FIELD, name: "Label", at: "FileViews 30" },
+    Want { screen: "Import codes", role: BUTTON, name: "Choose an export file", at: "ImportViews 169" },
     // settings and backup
     Want { screen: "Settings", role: HEADING, name: "Settings", at: "VaultViews 1979" },
     Want { screen: "Settings", role: BUTTON, name: "Backup and export{}", at: "VaultViews 2000" },

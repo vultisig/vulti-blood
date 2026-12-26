@@ -24,9 +24,9 @@
 
 | | |
 |---|---|
-| Our tests | 52 of 52: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 14, `tests/files_tests.blood` 16, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 6 |
-| All fast tests of the app | 154 of 155, toolkit `12810856`. The one that fails is `a11y_tests` part 5 ("a login to edit, generated"); it failed the same way before our last changes |
-| Broken copies, `tests/items_broken.sh` | 72 of 72 caught: the 8 of Quick Look now; 53 just before the pictures were added, and then the 9 of the pictures and 2 old ones that had stopped doing their work after a change of the forms |
+| Our tests | 53 of 53: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 16, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 6 |
+| All fast tests of the app | 171 of 171, toolkit `12810856` |
+| Broken copies, `tests/items_broken.sh` | 74 of 74 caught: the 2 of the Return key and the 8 of Quick Look now; 53 just before the pictures were added, and then the 9 of the pictures and 2 old ones that had stopped doing their work after a change of the forms |
 | `words.py` | none of ours is in no table |
 
 Three broken copies of the items were missed at first; the tests now look for what they break.
@@ -131,6 +131,11 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 - Taken from the Swift by line: colours (`look.blood`), the sheet widths (360), the ten bullets, the ring, the texts.
 - **Not from the Swift, because it does not say:** row heights (38, 46), the inset and the corners of a section. They are what the system's grouped form gives, so they need the Mac's reference pictures.
 - Layout tests run at the six sizes of `app.walk.SIZES`: nothing cut off at the sides, the column at most 640 points and in the middle, the sheet inside the window. They do not yet compare with numbers measured on a Mac.
+
+## Screen readers and keys
+
+- Mended: the pop-up button "Network, Visa"; Return for Save, Import and Done; the folders of Move to as menu items; Passwords and Files as radio buttons; a QR code as an image, on every screen.
+- 16 faults are left on our screens (`a11y.sh <ws> faults`). 12 are the shared fields and buttons, session A's (`fields.blood`, `look.button`). One is the text of a key of several lines, which with its two fields waits for the toolkit's editor.
 
 ## Waiting for others
 

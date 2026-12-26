@@ -70,3 +70,5 @@ look: it opens for a page that is gone~app/screens/files.blood~s/if s.items.here
 look: what an earlier run left stays~app/groups/items.blood~s/look_left: bool = true/look_left: bool = false/~Quick Look: closed, it may
 look: the folder is open to others~app/core/looks.blood~s/create_dir_mode(place(root), 0o700)/create_dir_mode(place(root), 0o755)/;/mode \& 0o777 != 0o700/d~the decrypted copy on a disk
 look: the last copy stays beside the new~app/core/looks.blood~s/    if !clear(root) { return .None }//~the decrypted copy on a disk
+keys: Return does nothing~app/screens/rows.blood~s/{ if on { v.key(/{ if on \&\& false { v.key(/~Return saves an item
+keys: Return on the network's code does nothing~app/screens/items.blood~/return_key(mut v, true, .Cancel)/d~Return saves an item

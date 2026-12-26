@@ -25,6 +25,7 @@ fn mode_switch(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 let st = v.style(ui.Style { radius: 5.0, bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(ui.Color.clear()), pressed_bg: .Some(c.primary.with_alpha(0.3)) })
                 v.button_box("do", s.t(name), .Fill, .Fill, st, .Items { msg: .Files { on: key == "files" } })
                 v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+                v.describe_role(.RadioButton)
                 v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "s", sign, 12.0, if on { c.on_primary } else { c.soft }) }
             }
         }
@@ -129,10 +130,13 @@ fn draw_move_to(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
                 let name = if n == 0 { s.t("Files") } else { path.clone() }
                 v.row_ix(n, ui.Box { h: .Fixed { pt: 36.0 }, align: .Center }) { mut v =>
                     app.look.button(mut v, "to", name, .Link, here != .Some(path.clone()), c, .Items { msg: .MoveTo { id: id.clone(), folder: path } })
+                    v.describe_role(.MenuItem)
                 }
             }
         }
-        sheet_buttons(s, mut v, "Move to", .Link, false, c, .Items { msg: .Go })
+        // A folder is pressed and that is all: there is no other button than Cancel.
+        if !s.error.is_empty() { app.look.wrap(mut v, "error", s.error, app.look.CALLOUT, c.error) }
+        say_button(s, mut v, "cancel", "Cancel", .Link, true, c, .Cancel)
     }
 }
 

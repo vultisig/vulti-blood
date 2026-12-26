@@ -197,5 +197,5 @@ pub fn code<Msg>(mut v: ui.View<Msg>, text: str, said: str, side: f32, c: Ink) {
             }
         }
     }
-    v.describe(0, said)
+    v.describe_image(said)
 }

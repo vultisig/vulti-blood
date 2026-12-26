@@ -12,7 +12,7 @@ const NAME: str = "blood test one"
 fn key_lines() -> str { let t = ""; for n in 0..40u64 { t.push("test key line $n of forty, no key at all\n") }; t }
 
 /// The screens, by name: whose they are and in which file.
-pub const SCREENS: [(str, str, str); 70] = [
+pub const SCREENS: [(str, str, str); 73] = [
     ("home", "A", "way_in"), ("home of a vault", "A", "way_in"), ("Get, one login", "A", "way_in"), ("Get, one login, revealed", "A", "way_in"), ("Get, several", "A", "way_in"), ("Get, one card", "A", "way_in")
     ("Choose your setup", "A", "way_in"), ("Add vault", "A", "way_in"), ("Add vault, typed", "A", "way_in"), ("Unlock vault", "A", "way_in"), ("no vault", "A", "way_in"), ("working", "A", "way_in"), ("scanning", "A", "way_in"), ("Open with your key", "A", "way_in")
     ("a passphrase", "A", "way_in"), ("a passphrase, typed", "A", "way_in"), ("the QR code", "A", "way_in"), ("a picture to choose", "A", "way_in"), ("the picture key", "A", "way_in"), ("check the QR code", "A", "way_in"), ("check the QR code's passphrase", "A", "way_in")
@@ -20,7 +20,7 @@ pub const SCREENS: [(str, str, str); 70] = [
     ("the list", "A", "list"), ("the list, none found", "A", "list"), ("the list by username", "A", "list"), ("the list by username, folded", "A", "list"), ("a long list", "A", "list"), ("a long list, a letter", "A", "list"), ("a menu to add", "A", "list"), ("a menu to sort", "A", "list"), ("a menu to show", "A", "list")
     ("a login", "A", "entry"), ("a login, revealed", "A", "entry"), ("a site's logins", "A", "entry"), ("a login to edit", "A", "entry"), ("a login to edit, generated", "A", "entry"), ("a setup key", "A", "entry"), ("Delete a login", "A", "entry"), ("Delete vault", "D", "settings")
     ("a card", "B", "items"), ("a card to edit", "B", "items"), ("an ID to edit", "B", "items"), ("a key of several lines", "B", "items"), ("a key of several lines, revealed", "B", "items"), ("a key of several lines to edit", "B", "items"), ("a network's code", "B", "items")
-    ("the files", "B", "folders"), ("a folder", "B", "folders"), ("a new folder", "B", "folders"), ("Move to", "B", "folders"), ("Remove a passkey", "B", "passkeys"), ("Password health", "B", "health"), ("Activity", "B", "activity")
+    ("the files", "B", "folders"), ("a folder", "B", "folders"), ("a new folder", "B", "folders"), ("Move to", "B", "folders"), ("a file", "B", "files"), ("a file to edit", "B", "files"), ("Import codes", "B", "import_codes"), ("Remove a passkey", "B", "passkeys"), ("Password health", "B", "health"), ("Activity", "B", "activity")
     ("Settings", "D", "settings"), ("Backup and export", "C", "backup"), ("Rename vault", "C", "devices"), ("Import passwords", "C", "backup"), ("Restore from a backup", "C", "restore")
     ("a setup's code", "C", "joining"), ("joining", "C", "joining"), ("a new device's code", "C", "adding"), ("adding a device", "C", "adding"), ("SSH keys will stop", "C", "adding")
     ("an agent asks for access", "D", "d_agent"), ("an agent asks for a site", "D", "d_agent")
@@ -135,6 +135,15 @@ fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, app.de
         "a folder" => return "${w.press("Files")}${w.press("Taxes, ")}"
         "a new folder" => return "${w.press("Files")}${w.press("Add")}${w.press("New Folder")}"
         "Move to" => return "${w.press("Files")}${w.press("Move to")}"
+        "a file" | "a file to edit" => {
+            // On this device, as far as its page can tell.
+            let _ = app.device.Disk.write("blobs/${std.text.repeat("ab", 32)}", [1])
+            page(mut w, .Entry { id: "0b0b0b02" })
+            w.s.fill()
+            w.settle()
+            if name == "a file to edit" { return w.press("Edit") }
+        }
+        "Import codes" => return "${w.press("Add")}${w.press("Import Codes…")}"
         "Remove a passkey" => { page(mut w, .Entry { id: id_of(w.s, "pass.example", "ada") }); return w.press("Remove passkey") }
         "Password health" => { let why = w.press("Password health"); w.settle(); return why }
         "Activity" => page(mut w, .Items { page: .Activity })
@@ -205,7 +214,8 @@ test "upwards: in one column and one scroll area alone; a secret alone in its sc
 }
 
 // In parts: the runner gives a test thirty seconds.
-const PART: u64 = 10
+// However many screens there are, the seven parts take them all.
+const PART: u64 = (SCREENS.len() + 6) / 7
 test "screens as a screen reader and the Tab key have them, part 1 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(0)?.is_empty() } }
 test "screens as a screen reader and the Tab key have them, part 2 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(1)?.is_empty() } }
 test "screens as a screen reader and the Tab key have them, part 3 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(2)?.is_empty() } }

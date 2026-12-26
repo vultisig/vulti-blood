@@ -60,7 +60,7 @@ test "three devices by their screens: the codes, the steps, every size; each end
         let (a, b, c) = (one(1, "Mac A")?, one(2, "Phone B")?, one(3, "Phone C")?)
         a.create("This computer and two phones", wire)
         let x = a.seen()
-        assert a.kind() == "setup2" && x.contains("AXHeading Scan with your second device") && x.contains("AXStaticText Step 2 of 3") && x.contains("Step 1 of 3, Mac A, Joined") && x.contains("Step 2 of 3, Second device, Waiting to join") && x.contains("Step 3 of 3, Third device\n") && x.contains("AXGroup Vulti code") && !x.contains("VULTI1")
+        assert a.kind() == "setup2" && x.contains("AXHeading Scan with your second device") && x.contains("AXStaticText Step 2 of 3") && x.contains("Step 1 of 3, Mac A, Joined") && x.contains("Step 2 of 3, Second device, Waiting to join") && x.contains("Step 3 of 3, Third device\n") && x.contains("AXImage Vulti code") && !x.contains("VULTI1")
         assert say(app.layout.everywhere(mut a.w))
         b.scan(a.w.s.sharing.setup.code(), wire)
         assert b.kind() == "working" && b.seen().contains("AXHeading Finding other device")

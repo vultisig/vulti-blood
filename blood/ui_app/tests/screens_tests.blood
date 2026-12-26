@@ -106,7 +106,7 @@ test "the key screens: the code, the pictures, the checks in their order" {
     w.s.step = .Code
     w.s.code = "VULTIK1:00ff"
     let t = seen(mut w)
-    assert has(t, "AXGroup Vulti code") && !t.contains("VULTIK1") && has(t, "AXButton Next") && has(t, "AXButton Save to Files")
+    assert has(t, "AXImage Vulti code") && !t.contains("VULTIK1") && has(t, "AXButton Next") && has(t, "AXButton Save to Files")
     assert w.press("Next") == "" && w.s.screen == .EmergencyPicture
     let u = seen(mut w)
     assert has(u, "AXHeading Your picture key") && has(u, "AXButton Dunes picture 3") && !has(u, "AXButton Check both")
@@ -230,7 +230,7 @@ test "adding: nothing to save at first; a card's own fields, its network a menu"
             w.send(.Cancel)
             w.send(.AddItem { kind: "card" })
             let t = seen(mut w)
-            assert has(t, "AXGroup Bank or issuer") && has(t, "AXStaticText Network") && has(t, "AXButton —") && w.fields().len() == 7
+            assert has(t, "AXGroup Bank or issuer") && has(t, "AXPopUpButton Network, —") && w.fields().len() == 7
             // The setup key's sheet lies over the login's, and goes back to it.
             w.send(.Cancel)
             w.send(.Add)

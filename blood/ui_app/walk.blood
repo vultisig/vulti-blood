@@ -79,7 +79,7 @@ pub fn Walk.frame(w: Walk, text: str) -> Option<Node> {
 pub fn Walk.outside(w: Walk) -> Vec<str> {
     let out: Vec<str> = []
     for n in w.tree() {
-        if (n.role == 7 || n.role == 8 || n.role == 9) && n.w > 0.0 && (n.x < -0.5 || n.x + n.w > w.width + 0.5) { out.push("${n.text}") }
+        if (n.role == 8 || pressed(n.role)) && n.w > 0.0 && (n.x < -0.5 || n.x + n.w > w.width + 0.5) { out.push("${n.text}") }
     }
     out
 }
@@ -103,6 +103,9 @@ pub fn Walk.send(mut w: Walk, move m: app.Msg) { ui.dispatch_with(mut w.scene, m
 
 fn low(s: str) -> str { list_model.text.key(s) }
 
+/// A button, a check box, a radio button, a menu item, a pop-up button.
+fn pressed(role: u8) -> bool { role == 7 || role == 9 || role == 12 || role == 69 || role == 73 }
+
 /// The element whose text has it: the button of that name, else a button, else anything of it.
 fn Walk.find(w: Walk, text: str) -> Option<Node> {
     let all = w.tree()
@@ -110,7 +113,7 @@ fn Walk.find(w: Walk, text: str) -> Option<Node> {
     let (exact, button, any): (Option<u64>, Option<u64>, Option<u64>) = (.None, .None, .None)
     for i in 0..all.len() {
         if !low(all[i].text).contains(want) { continue }
-        let b = all[i].role == 7 || all[i].role == 9
+        let b = pressed(all[i].role)
         if b && all[i].text == text { exact = .Some(i) }
         if b && button.is_none() { button = .Some(i) }
         any = .Some(i)
