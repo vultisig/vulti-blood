@@ -35,6 +35,7 @@ __attribute__((objc_root_class)) @interface NSObject
 - (BOOL)isKindOfClass:(Class)c;
 - (id)copy;
 - (void)addObserver:(NSObject *)o forKeyPath:(NSString *)k options:(NSUInteger)opt context:(nullable void *)ctx;
+- (void)removeObserver:(NSObject *)o forKeyPath:(NSString *)k;
 @end
 @protocol NSObject
 @end
@@ -42,12 +43,14 @@ __attribute__((objc_root_class)) @interface NSObject
 @end
 @protocol NSCopying
 @end
+typedef double NSTimeInterval;
 typedef NSUInteger NSStringEncoding;
 enum { NSUTF8StringEncoding = 4 };
 typedef enum : NSInteger { NSOrderedAscending = -1, NSOrderedSame, NSOrderedDescending } NSComparisonResult;
 @interface NSString : NSObject <NSCopying>
 @property(readonly) NSUInteger length;
 @property(readonly, copy) NSString *lowercaseString;
+- (unichar)characterAtIndex:(NSUInteger)i;
 @property(nullable, readonly) const char *UTF8String;
 - (nullable instancetype)initWithBytes:(const void *)b length:(NSUInteger)n encoding:(NSStringEncoding)e;
 + (instancetype)stringWithCharacters:(const unichar *)c length:(NSUInteger)n;
@@ -79,6 +82,7 @@ typedef struct { unsigned long state; id __unsafe_unretained _Nullable *_Nullabl
 @interface NSNumber : NSObject <NSCopying>
 + (NSNumber *)numberWithUnsignedInt:(unsigned)v;
 + (NSNumber *)numberWithBool:(BOOL)v;
+@property(readonly) unsigned unsignedIntValue;
 @end
 @interface NSMutableSet<T> : NSObject <NSFastEnumeration>
 + (instancetype)set;
@@ -119,6 +123,7 @@ enum { NSFileWriteUnknownError = 512 };
 @interface NSProcessInfo : NSObject
 @property(class, readonly, strong) NSProcessInfo *processInfo;
 @property(readonly, copy) NSString *processName;
+@property(readonly) double systemUptime;
 @end
 @interface NSThread : NSObject
 @property(class, readonly) BOOL isMainThread;
@@ -137,7 +142,7 @@ typedef enum : NSUInteger {
     NSEventModifierFlagOption = 1 << 19, NSEventModifierFlagCommand = 1 << 20,
 } NSEventModifierFlags_;
 typedef NSUInteger NSEventModifierFlags;
-typedef enum : NSUInteger { NSEventTypeLeftMouseDown = 1, NSEventTypeLeftMouseDragged = 6 } NSEventType;
+typedef enum : NSUInteger { NSEventTypeLeftMouseDown = 1, NSEventTypeRightMouseDown = 3, NSEventTypeMouseMoved = 5, NSEventTypeLeftMouseDragged = 6, NSEventTypeKeyDown = 10, NSEventTypeScrollWheel = 22, NSEventTypeOtherMouseDown = 25 } NSEventType;
 @interface NSResponder : NSObject
 @property(readonly) BOOL acceptsFirstResponder;
 @end
@@ -218,6 +223,13 @@ enum { NSAlignAllEdgesNearest = 0xF0000 };
 @property(nullable, readonly, weak) NSResponder *firstResponder;
 @property(readonly) NSPoint mouseLocationOutsideOfEventStream;
 - (BOOL)makeFirstResponder:(nullable NSResponder *)r;
+@property(readonly) NSRect frame;
+- (NSRect)contentRectForFrameRect:(NSRect)r;
+- (BOOL)setFrameUsingName:(NSString *)n;
+- (BOOL)setFrameAutosaveName:(NSString *)n;
+@end
+@interface NSScrollView : NSView
+@property(nullable, strong) __kindof NSView *documentView;
 @end
 typedef NSString *NSAppearanceName;
 extern NSAppearanceName const NSAppearanceNameAqua, NSAppearanceNameDarkAqua;
@@ -231,6 +243,7 @@ extern NSAppearanceName const NSAppearanceNameAqua, NSAppearanceNameDarkAqua;
 @property(nullable, readonly, strong) NSEvent *currentEvent;
 - (void)setMainMenu:(nullable NSMenu *)m;
 - (void)setWindowsMenu:(nullable NSMenu *)m;
+@property(nullable, strong) NSMenu *helpMenu, *servicesMenu;
 @end
 extern NSApplication *_Null_unspecified NSApp;
 extern NSString *const NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification;

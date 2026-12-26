@@ -3,7 +3,7 @@
 // while something ticks. probe.m works it and judges it; see reports/handoff/mac/ui/system.md.
 namespace sysprobe
 
-@derive(Copy, Eq) pub enum Win { Main }
+@derive(Copy, Eq) pub enum Win { Main, Help }
 
 pub const NATIVE: u32 = 7u32
 
@@ -22,9 +22,20 @@ pub enum Msg {
     Name { change: ui.FieldChange }
     Tick
     Quit
+    Help
+    HelpClosed
+    MainClosed
+    Open
+    Chip { kind: ui.DragKind }
+    ChipOver
+    ChipPut { item: str }
 }
 
 pub struct App {
+    help: bool = false
+    main: bool = true
+    chip: bool = false
+    ask_idle: bool = false
     german: bool = false
     menu: Option<(u32, f32, f32)> = .None
     look: ui.Appearance = ui.Appearance {}
@@ -56,20 +67,39 @@ fn t(s: App, english: str, german: str) -> str { if s.german { german.clone() } 
 fn note(text: str) needs { Probe } { Probe.note(std.bytes.of_str(text).view_of()) }
 
 fn shell(s: App, mut sh: ui.app.Shell<Win, Msg>) {
+    if s.help {
+        sh.window_with(.Help, t(s, "Probe Help", "Probe-Hilfe"), ui.app.WindowSpec {
+            kind: .Standard { initial_size: ui.app.Size.new(640.0, 760.0), min: .Some(ui.app.Size.new(480.0, 520.0)) }
+            theme: s.look.theme()
+        })
+        sh.on_close(.HelpClosed)
+        sh.remember_frame("sysprobe-help")
+    }
+    sh.on_quit(.Quit)
+    if s.main { main_window(s, mut sh) }
+    menus(s, mut sh)
+}
+
+fn main_window(s: App, mut sh: ui.app.Shell<Win, Msg>) {
     let spec = ui.app.WindowSpec.standard(700.0, 560.0)
     sh.window_with(.Main, "System probe", ui.app.WindowSpec { theme: s.look.theme(), motion: s.look.motion(), ..spec })
+    sh.on_close(.MainClosed)
     sh.accept_files()
+    if s.chip { sh.carry("chip") }
     if s.menu is .Some((row, x, y)) {
         sh.popup_menu(x, y, .MenuClosed)
         sh.item(t(s, "Copy login ${row}", "Login ${row} kopieren"), .Copy { row })
         sh.item_with(t(s, "Not now", "Jetzt nicht"), ui.MenuItem { enabled: false }, .Lock)
     }
     if s.drag is .Some(id) { sh.drag_file(id, "probe note.txt", "public.plain-text") }
+}
 
+fn menus(s: App, mut sh: ui.app.Shell<Win, Msg>) {
     sh.menu_bar()
     sh.submenu("Probe")
     sh.role(.About, t(s, "About Probe", "Über Probe"))
     sh.separator()
+    sh.role(.Services, t(s, "Services", "Dienste"))
     sh.role(.Hide, t(s, "Hide Probe", "Probe ausblenden"))
     sh.role(.Quit, t(s, "Quit Probe", "Probe beenden"))
     sh.end_menu()
@@ -86,16 +116,24 @@ fn shell(s: App, mut sh: ui.app.Shell<Win, Msg>) {
     sh.role(.Minimize, t(s, "Minimize", "Minimieren"))
     sh.role(.CloseWindow, t(s, "Close", "Schließen"))
     sh.end_menu()
+    sh.help_menu(t(s, "Help", "Hilfe"))
+    sh.item_with(t(s, "Probe Help", "Probe-Hilfe"), ui.MenuItem { key: "?" }, .Help)
+    sh.end_menu()
 
     sh.status_item("lock.circle", "Probe", t(s, "Probe is open", "Probe ist offen"))
     sh.item(t(s, "From the status item", "Vom Statusobjekt"), .Status)
+    sh.item(t(s, "Open Probe", "Probe öffnen"), .Open)
     sh.role(.Quit, t(s, "Quit Probe", "Probe beenden"))
 
     sh.on_system { ev => .Sys { ev: ev.clone() } }
     if s.every > 0u64 { sh.every("tick", std.time.millis(s.every.to_i64()), .Tick) }
 }
 
-fn draw(_w: Win, s: App, mut v: ui.View<Msg>) {
+fn draw(w: Win, s: App, mut v: ui.View<Msg>) {
+    if w == .Help {
+        v.col("help", ui.Box { style: v.style(ui.Style { pad: ui.Insets.all(44.0) }), w: .Fill, h: .Fill }) { mut v => v.label("The second window") }
+        return
+    }
     let ink = if s.look.dark { ui.Theme.dark() } else { ui.Theme.light() }
     let pad = v.style(ui.Style { bg: .Some(ink.bg), pad: ui.Insets { left: 20.0, top: 44.0, right: 20.0, bottom: 20.0 } })
     let words = v.style(ui.Style {})
@@ -110,12 +148,18 @@ fn draw(_w: Win, s: App, mut v: ui.View<Msg>) {
                 .FilesOver => .Send(.Over)
                 .FilesLeave => .Send(.Away)
                 .FilesDropped { paths } => .Send(.Dropped { paths: paths.clone() })
+                .ItemOver { .. } => .Send(.ChipOver)
+                .ItemDropped { item } => .Send(.ChipPut { item: item.clone() })
                 _ => .Pass
             }
         }
         let grip = v.style(ui.Style { bg: .Some(ink.surface) })
-        v.col("grip", ui.Box { style: grip, w: .Fill, h: .Fixed(40.0) }) { mut v => v.text("t", "Drag a file out of here", words) }
-        v.on_drag { ev => if ev.kind is .Start { .Some(Msg.DragOut) } else { .None } }
+        v.row("grips", ui.Box { w: .Fill, h: .Fixed(40.0), gap: 8.0 }) { mut v =>
+            v.col("grip", ui.Box { style: grip, w: .Fill, h: .Fill }) { mut v => v.text("t", "Drag a file out of here", words) }
+            v.on_drag { ev => if ev.kind is .Start { .Some(Msg.DragOut) } else { .None } }
+            v.col("chip", ui.Box { style: grip, w: .Fixed(100.0), h: .Fill }) { mut v => v.text("t", "Or this up", words) }
+            v.on_drag { ev => if ev.kind is .Move { .None } else { .Some(Msg.Chip { kind: ev.kind }) } }
+        }
         v.text_field("name", "Name", s.name, ui.FieldSpec { w: .Fill, h: .Fixed(28.0), font: .Some(ui.Font.body()) }) { move change => .Name { change: move change } }
         v.scroll("list", ui.Box { w: .Fill, h: .Fixed(220.0), gap: 4.0 }) { mut v =>
             for i in 0u64..20u64 {
@@ -141,6 +185,8 @@ fn on_event(mut s: App, ev: ui.SystemEvent) needs { Probe } {
         .OpenLink { link } => { s.said = "link of ${link.len()} bytes"; note("link ${link}") }
         .OpenFile { path } => { s.said = "opened a file"; note("file ${path}") }
         .FileWanted { token, path, .. } => { s.done = .Some((token, path.clone())); note("wanted") }
+        .NativeFocus { slot, focused } => note("native ${slot} ${focused}")
+        .Reopen { visible } => { note("reopen visible=${visible}"); s.main = true }
         .DragEnded { taken, .. } => { s.drag = .None; note("drag ended taken=${taken}") }
     }
 }
@@ -160,7 +206,17 @@ fn update(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) needs { Probe } {
         .DragOut => { s.drags += 1u32; s.drag = .Some(s.drags); note("drag out") }
         .Name { change } => { let _ = s.name.apply_change(change); note("name ${s.name.value.len()}") }
         .Tick => { s.ticks += 1u64; s.every = Probe.tick_ms() }
-        .Quit => c.quit()
+        .Quit => { note("quit"); c.quit() }
+        .Help => { s.help = true; note("help") }
+        .HelpClosed => { s.help = false; note("help closed") }
+        .MainClosed => { s.main = false; note("main closed") }
+        .Open => { s.main = true; note("open") }
+        .Chip { kind } => {
+            s.chip = kind is .Start
+            if !s.chip { note("chip ended") }
+        }
+        .ChipOver => note("chip over")
+        .ChipPut { item } => { s.said = "${item} put"; note("${item} put"); s.ask_idle = true }
     }
 }
 
@@ -191,12 +247,17 @@ pub fn main() -> u8 {
         if Probe.mode() == 3u64 { frames(50000u64); return 0u8 }
         let r = ui.app.Runner.open<Win, Msg>()
         defer r.close()
+        r.set_quit_policy(.Explicit)
         let s = App { look: ui.system_appearance() ?? ui.Appearance {}, every: if Probe.mode() == 2u64 { Probe.tick_ms() } else { 0u64 } }
         note("start look dark=${s.look.dark}")
         let started = false
         loop {
             if !r.next(mut s, shell, draw, { mut s, move m, mut c => update(mut s, move m, mut c) }) { break }
             write_wanted(mut s)
+            if s.ask_idle {
+                s.ask_idle = false
+                note("idle known=${ui.idle_ms() is .Some(ms) && ms < 60000u64}")
+            }
             let host = r.window_handle(.Main)
             if !started && host != 0u64 {
                 started = true

@@ -3,13 +3,13 @@
 Blood's toolkit on the branch `vulti/ui-system` of vultisig/blood. **First Mac run, 2026-12-26: `system-mac.md`.** Steps 1 to 3 passed
 after three lines, now in the branch. Open: step 4, rewritten since, and step 5.
 
-**Safe to run:** the probe opens a window of its own, takes the front for some 20 seconds, adds one item to the menu bar while it runs and
-reads `/etc/hosts` by name only. It uses no network, no vault and no keychain, and does not touch the clipboard. It changes no system setting: light and dark are switched
+**Safe to run:** the probe opens a window of its own, takes the front for some 30 seconds, adds one item to the menu bar while it runs and
+reads `/etc/hosts` by name only. It uses no network, no vault and no keychain, and does not touch the clipboard. It keeps one window frame in its own settings and removes it at the end. It changes no system setting: light and dark are switched
 for its own process.
 
 ## 1. Does Apple's compiler take it?
 
-Apple silicon, Xcode's command line tools, stock Blood 0.0.23 in the `PATH` (the compiler fork is not needed).
+Apple silicon, Xcode's command line tools, stock Blood 0.0.23 in the `PATH` (the compiler fork is not needed; the toolkit uses the fork's `std`, which `build.sh` takes from the checkout).
 
 ```sh
 git clone --branch vulti/ui-system https://github.com/vultisig/blood ~/blood-ui && cd ~/blood-ui
@@ -29,7 +29,7 @@ mac/ui-probes/system/build.sh ~/blood-ui /tmp/sysprobe-out
 /tmp/sysprobe-out/sysprobe check; echo "exit $?"
 ```
 
-It must end with **`24 ok, 0 failed`** and exit 0. Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
+It must end with **`36 ok, 0 failed`** (24 before the additions of the evening of 26 December) and exit 0. Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
 If only "status item" fails, look at the menu bar: finding the item uses a private name of AppKit's that may have changed, so judge it by hand (step 4).
 
 **Links that the system opens** need a bundle:
@@ -105,6 +105,6 @@ Known from Linux: 50,000 frames of this page without a window or GPU stay at 4.2
 - 16 new tests pass; 18 of 18 deliberately broken copies are caught (`mac/ui-probes/system/broken.py`).
 - `mac/ui-probes/system/check-stub.sh <checkout>` is the type-check against the hand-written declarations in `stub-sdk/`.
 - **Known gaps:** no pop-up menu, menus or drops on Linux and Windows. Promised files (dragged from Mail or Photos) are not accepted as drops. A click straight into a
-  native view gives it the keyboard without telling Blood. VoiceOver reads a native view after the page Blood draws (topic a11y).
+  native view gives it the keyboard; Blood now hears of it (`NativeFocus`). VoiceOver reads a native view after the page Blood draws (topic a11y).
 - **Secrets:** a link or path waits in memory that is overwritten when Blood takes it. AppKit's own `NSURL` and `NSString` copies, and the `str` the app gets, are not.
   A dragged-out file is plain text where the user drops it.

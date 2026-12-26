@@ -38,7 +38,7 @@ one() { # one struct typedef of the shell
   sed -n '/^static UiHostTable     g_shells/,/^static UiShellWake /p' "$m"
   one LivePollScope
   echo 'static _Thread_local LivePollScope tl_live_poll;'
-  proto borrow_shell inbox_push inbox_push_locked post_wakeup_event ensure_app_initialized build_native_menus shell_clear_pointer_latch shell_now_ns shell_borrow_cleanup | sed 's/^static inline/static/' | sort -u
+  proto borrow_shell inbox_push inbox_push_locked post_wakeup_event borrow_shell_for_nswindow ensure_app_initialized build_native_menus shell_clear_pointer_latch shell_now_ns shell_borrow_cleanup | sed 's/^static inline/static/' | sort -u
   sed -n '/^#define BORROW_SHELL/,/^    MacShell/p' "$m"
   echo '#include "system_mac.inc"'
 } > "$tmp/check.m"

@@ -17,6 +17,9 @@ static uint64_t g_host;
 static int g_bad, g_good;
 static NSTextView *g_native;
 
+static bool g_last_step;
+static void finish(bool quit);
+
 uint64_t probe_mode(void) {
     NSArray<NSString *> *args = NSProcessInfo.processInfo.arguments;
     if ([args containsObject:@"check"]) return 1;
@@ -42,6 +45,7 @@ void probe_note(const uint8_t *p, uint64_t n) {
         [g_notes addObject:s ? s : @"?"];
         printf("    note: %s\n", s.UTF8String);
         fflush(stdout);
+        if (g_last_step && [s isEqual:@"quit"]) finish(true);
     }
 }
 
@@ -49,6 +53,17 @@ static void verdict(NSString *what, bool ok) {
     printf("%s  %s\n", ok ? "ok  " : "FAIL", what.UTF8String);
     fflush(stdout);
     if (ok) g_good++; else g_bad++;
+}
+static void finish(bool quit) {
+    verdict(@"quit with no window open: the app hears of it first", quit);
+    [NSWindow removeFrameUsingName:@"sysprobe-help"];
+    printf("%d ok, %d failed\n", g_good, g_bad);
+    fflush(stdout);
+    exit(g_bad ? 1 : 0);
+}
+static NSWindow *titled(NSString *t) {
+    for (NSWindow *w in NSApp.windows) if ([w.title isEqual:t] && w.isVisible) return w;
+    return nil;
 }
 static bool noted(NSString *s) { return [g_notes containsObject:s]; }
 static NSWindow *window(void) { return (__bridge NSWindow *)blood_mac_nswindow(g_host); }
@@ -155,9 +170,9 @@ static void plan_check(void) {
         });
     }];
     step(^{
-        NSArray *want = @[ @"Edit", @"Vault", @"Window" ];
+        NSArray *want = @[ @"Edit", @"Vault", @"Window", @"Help" ];
         NSArray *got = [NSApp.mainMenu.itemArray valueForKeyPath:@"submenu.title"];
-        verdict(@"menu bar: the app's four menus, no others", got.count == 4 && [[got subarrayWithRange:NSMakeRange(1, 3)] isEqual:want]);
+        verdict(@"menu bar: the app's five menus, no others", got.count == 5 && [[got subarrayWithRange:NSMakeRange(1, 4)] isEqual:want]);
         key(@"l", 37, NSEventModifierFlagCommand);
     });
     step(^{ verdict(@"menu bar: Cmd+L reaches the app", noted(@"lock")); key(@"g", 5, NSEventModifierFlagCommand); });
@@ -251,10 +266,61 @@ static void plan_check(void) {
         verdict(@"native view: takes the keyboard", window().firstResponder == g_native);
         (void)blood_mac_surface_tab(g_host, 0);
         verdict(@"native view: Tab gives it back to Blood", window().firstResponder == canvas());
-        printf("%d ok, %d failed\n", g_good, g_bad);
-        fflush(stdout);
-        exit(g_bad ? 1 : 0);
     });
+    step(^{
+        NSUInteger got = [g_notes indexOfObject:@"native 7 true"], lost = [g_notes indexOfObject:@"native 7 false"];
+        verdict(@"native view: Blood hears that it took the keyboard, and gave it back", got != NSNotFound && lost != NSNotFound && got < lost);
+        // Points of Blood's page: the chip at the right, then the box above it.
+        blood_ui_post_event(g_host, 3, 0, 820 * 16, 205 * 16);
+        blood_ui_post_event(g_host, 4, 0, 820 * 16, 205 * 16);
+    });
+    step(^{ blood_ui_post_event(g_host, 3, 0, 300 * 16, 150 * 16); });
+    step(^{ blood_ui_post_event(g_host, 5, 0, 300 * 16, 150 * 16); });
+    step(^{
+        verdict(@"carried inside the window: over the box, dropped there, then ended", noted(@"chip over") && noted(@"chip put")
+            && [g_notes indexOfObject:@"chip put"] < [g_notes indexOfObject:@"chip ended"]);
+        verdict(@"idle time: known", noted(@"idle known=true"));
+        verdict(@"menu bar: the system knows the Help menu", NSApp.helpMenu != nil && NSApp.helpMenu == NSApp.mainMenu.itemArray.lastObject.submenu);
+        key(@"?", 44, NSEventModifierFlagCommand | NSEventModifierFlagShift);
+    });
+    step(^{});
+    step(^{
+        NSWindow *h = titled(@"Probe Help");
+        NSSize size = [h contentRectForFrameRect:h.frame].size;
+        verdict(@"second window: Cmd+? opens it, 640 by 760", h && size.width == 640 && size.height == 760);
+        verdict(@"second window: its smallest size is 480 by 520", h && h.contentMinSize.width == 480 && h.contentMinSize.height == 520);
+        verdict(@"second window: the first is still there", window().isVisible);
+        [h setFrame:NSMakeRect(120, 140, 600, 620) display:YES];
+    });
+    step(^{ [titled(@"Probe Help") performClose:nil]; });
+    step(^{});
+    step(^{
+        verdict(@"second window: closes alone, and the app hears it", noted(@"help closed") && !titled(@"Probe Help") && window().isVisible && !noted(@"main closed"));
+        choose(item(NSApp.mainMenu, @"Probe Help"));
+    });
+    step(^{});
+    step(^{
+        verdict(@"second window: comes back where it was left", NSEqualRects(titled(@"Probe Help").frame, NSMakeRect(120, 140, 600, 620)));
+        [titled(@"Probe Help") performClose:nil];
+        [window() performClose:nil];
+    });
+    step(^{});
+    step(^{
+        verdict(@"no window: the app stays", noted(@"main closed") && !titled(@"System probe"));
+        (void)[NSApp.delegate applicationShouldHandleReopen:NSApp hasVisibleWindows:NO];
+    });
+    step(^{});
+    step(^{
+        verdict(@"no window: a click on the Dock icon opens it again", noted(@"reopen visible=false") && titled(@"System probe"));
+        [titled(@"System probe") performClose:nil];
+    });
+    step(^{});
+    step(^{
+        g_last_step = true;
+        [NSApp terminate:nil];
+        later(3.0, ^{ finish(false); });
+    });
+});
 }
 
 // ---- window, for memory.sh ----

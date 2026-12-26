@@ -5,13 +5,14 @@
 set -eu
 src=$(cd "${1:?blood checkout}" && pwd); here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "${2:?output folder}"; out=$(cd "$2" && pwd)
-export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_CACHE_DIR="${BLOOD_CACHE_DIR:-$out/cache}"
+# The toolkit uses what the fork adds to std, so std comes from the checkout, not from the installed store.
+export BLOOD_STD_STORE=0 BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_CACHE_DIR="${BLOOD_CACHE_DIR:-$out/cache}"
 case "$(blood --version)" in "blood 0.0.23 "*) ;; *) echo "build: needs blood 0.0.23" >&2; exit 1 ;; esac
 w=$out/work; rm -rf "$w"; mkdir -p "$w/pkg" "$w/sysprobe"
-git -C "$src" archive HEAD pkg/abi pkg/ui pkg/verify | tar -xf - -C "$w"
+git -C "$src" archive HEAD std pkg/abi pkg/ui pkg/verify | tar -xf - -C "$w"
 rm -rf "$w/pkg/ui/examples" "$w/pkg/ui/android" "$w/pkg/ui/web" "$w/pkg/ui/terminal" "$w/pkg/ui/inbox"
 cp "$here/main.blood" "$here/package.blood" "$here/probe.m" "$here/probe_linux.c" "$w/sysprobe/"
-echo 'Workspace { members: ["pkg/**", "sysprobe"] }' > "$w/workspace.blood"
+echo 'Workspace { members: ["std", "pkg/**", "sysprobe"] }' > "$w/workspace.blood"
 cd "$w" && blood check sysprobe
 if [ "$(uname -s)" = Darwin ]; then
     blood build sysprobe.main --release -o "$out/sysprobe"
