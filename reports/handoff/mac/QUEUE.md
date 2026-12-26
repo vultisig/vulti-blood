@@ -98,7 +98,7 @@ anywhere.
     heights, section insets, the side bar's width (the system sets these
     and the Swift source gives no numbers).
 
-13. **The Blood core may now be built**: from main at `607f8696` or later,
+13. **The Blood core may now be built**: from main at `82c9dfa0` or later,
     with the fork (short passwords no longer stay after a lock; proven on
     Linux: 7,109,670 cases, 0 wrong, 0 traps, memory search clean).
     `mac/swift/drop-in.sh --keep-iroh <checkout>` after
