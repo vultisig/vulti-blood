@@ -755,6 +755,33 @@ enum AgentTest {
         }
     }
 
+    /// Closed three times in a row, the access sheet does not come up again
+    /// until the user opens the window, or for ten minutes.
+    static func sheetNotWithoutEnd() async throws {
+        print("-- agent: the access sheet does not come up without end")
+        let shop = EntryList.new(site: "shop.example", username: "me", password: "password1")
+        let d = try await Desk([shop])
+        d.w.answer = nil
+        func asks(_ n: Int) async -> (sheets: Int, said: String) {
+            let was = d.w.asks.count
+            var said = ""
+            for _ in 0..<n { said = await d.call("vulti_request_access", ["reason": "x"]).refused }
+            return (d.w.asks.count - was, said)
+        }
+        let first = await asks(20)
+        check(first.sheets == 3 && first.said.contains("open Vulti's own window"), "three, each closed (\(first.sheets))")
+        d.w.now += 599
+        let soon = await asks(1).sheets
+        d.w.now += 1
+        let later = await asks(20).sheets
+        check(soon == 0 && later == 3, "again after ten minutes, not before")
+        d.agent.opened()
+        try await Task.sleep(nanoseconds: 50_000_000)
+        let opened = await asks(20).sheets
+        check(opened == 3, "again once the user has opened the window")
+        await d.agent.end()
+    }
+
     /// A page may have had the password: only the user may throw it away.
     static func onlyTheUserDiscards() async throws {
         print("-- agent: only the user discards what a page may have had")
@@ -966,6 +993,7 @@ enum AgentTest {
         try await checksOver()
         try await begunStays()
         try await notAskedWithoutEnd()
+        try await sheetNotWithoutEnd()
         try await onlyTheUserDiscards()
         try await noPasswordPushedOut()
         try await notBackUnasked()

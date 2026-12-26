@@ -252,6 +252,47 @@ private actor Turns {
     }
 }
 
+/// How often the user closed the access sheet with no yes, one after the
+/// other: an agent, or a program that plays one, chooses when it comes up, and
+/// takes the window forward with it. After `most` it is not shown until they
+/// open the window themselves, or `quiet` seconds have passed. Counted for all
+/// programs together: one can start another to ask for it. In memory only.
+private actor AgentAsks {
+    static let most = 3
+    static let quiet: TimeInterval = 10 * 60
+
+    private let clock: @Sendable () -> Date
+    private var closed = 0
+    private var at = Date.distantPast
+    /// Questions on the screen: a window that comes forward meanwhile does so
+    /// for them.
+    private var up = 0
+
+    init(clock: @escaping @Sendable () -> Date) { self.clock = clock }
+
+    func shows() -> Bool {
+        let since = clock().timeIntervalSince(at)
+        if closed >= Self.most, since < 0 || since >= Self.quiet { closed = 0 }
+        return closed < Self.most
+    }
+
+    func answered(_ yes: Bool) {
+        closed = yes ? 0 : closed + 1
+        at = clock()
+    }
+
+    func opened() { if up == 0 { closed = 0 } }
+
+    private func count(_ by: Int) { up += by }
+
+    nonisolated func question<T: Sendable>(_ ask: @Sendable () async -> T) async -> T {
+        await count(1)
+        let answer = await ask()
+        await count(-1)
+        return answer
+    }
+}
+
 actor AgentRotations {
     struct Grant: Sendable, Equatable {
         let ids: Set<String>
@@ -264,7 +305,8 @@ actor AgentRotations {
     static let keptAccount = "agent-grant"
 
     private let session: @Sendable () async -> VaultSession?
-    private let approve: @Sendable (AgentAsk) async -> AgentChoice?
+    /// Throws when the sheet is not shown (`AgentAsks`).
+    private let approve: @Sendable (AgentAsk) async throws -> AgentChoice?
     /// Asks whether a login may be filled on a new site (nil: no answer).
     private let confirm: @Sendable (AgentNewSite) async -> Bool?
     private let clock: @Sendable () -> Date
@@ -274,6 +316,7 @@ actor AgentRotations {
     /// See `madeFor()`, as the core's replies say. No password.
     private var made: [String: String] = [:]
     private let turns: Turns
+    private let asks: AgentAsks
     private let before: AgentRotationsBefore?
 
     init(session: @escaping @Sendable () async -> VaultSession?,
@@ -284,19 +327,29 @@ actor AgentRotations {
          changed: @escaping @Sendable (Grant?) -> Void = { _ in }) {
         self.session = session
         let turns = Turns()
-        let approve: @Sendable (AgentAsk) async -> AgentChoice? = { ask in await turns.aside { await approve(ask) } }
-        let confirm: @Sendable (AgentNewSite) async -> Bool? = { site in await turns.aside { await confirm(site) } }
+        let asks = AgentAsks(clock: clock)
+        let sheet: @Sendable (AgentAsk) async throws -> AgentChoice? = { ask in
+            guard await asks.shows() else { throw AgentFailure(AgentRotationsBefore.sheetClosed) }
+            let choice = await turns.aside { await asks.question { await approve(ask) } }
+            await asks.answered(choice?.ids.isEmpty == false)
+            return choice
+        }
+        let question: @Sendable (AgentNewSite) async -> Bool? = { site in await turns.aside { await asks.question { await confirm(site) } } }
         self.turns = turns
-        self.approve = approve
-        self.confirm = confirm
+        self.asks = asks
+        self.approve = sheet
+        self.confirm = question
         self.clock = clock
         self.changed = changed
         tools = AgentTools(version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")
         before = RustCore.agent ? nil
-            : AgentRotationsBefore(session: session, approve: approve, confirm: confirm, clock: clock,
+            : AgentRotationsBefore(session: session, approve: sheet, confirm: question, clock: clock,
                                    changed: { g in changed(g.map { Grant(ids: $0.ids, until: $0.until) }) })
         keep?.delete(Self.keptAccount)
     }
+
+    /// The user opened the app's own window.
+    nonisolated func opened() { Task { await asks.opened() } }
 
     /// The login each new password that waits was made for, by record: of two
     /// alike, Review gives the password to that one. For as long as the app
@@ -386,8 +439,12 @@ actor AgentRotations {
                     one.alternateSites = read.first { $0.id == l.id }?.altHosts ?? []
                     return one
                 }
-                let choice = await approve(AgentAsk(reason: reason, logins: shown, suggested: Set(suggested)))
-                answer = .choice(ids: Array(choice?.ids ?? []), minutes: UInt32(clamping: choice?.minutes ?? 0))
+                do {
+                    let choice = try await approve(AgentAsk(reason: reason, logins: shown, suggested: Set(suggested)))
+                    answer = .choice(ids: Array(choice?.ids ?? []), minutes: UInt32(clamping: choice?.minutes ?? 0))
+                } catch {
+                    answer = .failed
+                }
             case .confirm(let username, let oldSite, let newSite):
                 answer = .confirmed(yes: await confirm(AgentNewSite(username: username, oldSite: oldSite, newSite: newSite)))
             case .newPassword(let characters, let length, let symbols):

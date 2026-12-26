@@ -178,6 +178,9 @@ extension AppModel {
     /// Mac: the app came to the front. Unlocked: take in the shared inbox;
     /// locked: look at the shared folder again.
     func cameToFront() {
+        #if os(macOS)
+        agent?.opened()
+        #endif
         remindAboutInbox()
         sendCodesOut()
         if let device {

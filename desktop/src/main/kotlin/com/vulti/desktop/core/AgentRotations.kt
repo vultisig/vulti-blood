@@ -140,6 +140,37 @@ data class AgentFillReport(
 /** The page after the filled form was sent: structure only, no text. */
 data class AgentAfterSubmit(val leftForm: Boolean = false, val errorShown: Boolean = false, val asksCode: Boolean = false)
 
+/**
+ * How often the user closed the access sheet with no yes, one after the other: an agent, or a program that plays one,
+ * chooses when it comes up, and takes the window forward with it. After [MOST] it is not shown until they open the window
+ * themselves, or [QUIET_MS] have passed. Counted for all programs together: one can start another to ask for it. In
+ * memory only.
+ */
+internal class AgentAsks(private val clock: () -> Long) {
+    private var closed = 0
+    private var at = 0L
+    /** Questions on the screen: a window that comes forward meanwhile does so for them. */
+    private var up = 0
+
+    @Synchronized fun shows(): Boolean {
+        if (closed >= MOST && clock() - at !in 0 until QUIET_MS) closed = 0
+        return closed < MOST
+    }
+
+    @Synchronized fun answered(yes: Boolean) { closed = if (yes) 0 else closed + 1; at = clock() }
+
+    @Synchronized fun opened() { if (up == 0) closed = 0 }
+
+    @Synchronized private fun count(by: Int) { up += by }
+
+    fun <T> question(ask: () -> T): T { count(1); try { return ask() } finally { count(-1) } }
+
+    companion object {
+        const val MOST = 3
+        const val QUIET_MS = 10 * 60_000L
+    }
+}
+
 class AgentRotations(
     /** The unlocked vault, or null. */
     private val session: () -> VaultSession?,
@@ -165,8 +196,21 @@ class AgentRotations(
         try { return ask() } finally { turn.lock() }
     }
 
+    private val asks = AgentAsks(clock)
+
+    private fun <T> question(ask: () -> T): T = aside { asks.question(ask) }
+
+    /** The access sheet, and the user's answer. An [AgentFailure] when it is not shown. */
+    private fun access(ask: AgentAsk): AgentChoice? {
+        if (!asks.shows()) throw AgentFailure(AgentRotationsBefore.ASKED_ENOUGH)
+        return question { approve(ask) }.also { asks.answered(it?.ids.orEmpty().isNotEmpty()) }
+    }
+
+    /** The user opened the app's own window. */
+    fun opened() = asks.opened()
+
     private val before = if (RustCore.agent) null
-        else AgentRotationsBefore(session, { aside { approve(it) } }, { aside { confirm(it) } }, clock) { g -> changed(g?.let { Grant(it.ids, it.until) }) }
+        else AgentRotationsBefore(session, { access(it) }, { question { confirm(it) } }, clock) { g -> changed(g?.let { Grant(it.ids, it.until) }) }
     private val tools by lazy { AgentTools(com.vulti.desktop.agent.agentVersion) }
     private val telling = Any()
 
@@ -224,9 +268,9 @@ class AgentRotations(
             (answer as? AgentAnswer.Vault)?.let { read = it.entries }
             answer = when (step) {
                 is AgentStep.Read -> { s = session(); s?.let(::read) ?: AgentAnswer.Locked }
-                is AgentStep.Ask -> aside { approve(AgentAsk(step.reason, step.logins.map { l -> login(l).copy(alternateSites = read.firstOrNull { it.id == l.id }?.altHosts.orEmpty()) }, step.suggested.toSet())) }
-                    .let { AgentAnswer.Choice(it?.ids.orEmpty().toList(), (it?.minutes ?: 0).coerceAtLeast(0).toUInt()) }
-                is AgentStep.Confirm -> AgentAnswer.Confirmed(aside { confirm(AgentNewSite(step.username, step.oldSite, step.newSite)) })
+                is AgentStep.Ask -> try { access(AgentAsk(step.reason, step.logins.map { l -> login(l).copy(alternateSites = read.firstOrNull { it.id == l.id }?.altHosts.orEmpty()) }, step.suggested.toSet()))
+                    .let { AgentAnswer.Choice(it?.ids.orEmpty().toList(), (it?.minutes ?: 0).coerceAtLeast(0).toUInt()) } } catch (e: AgentFailure) { AgentAnswer.Failed }
+                is AgentStep.Confirm -> AgentAnswer.Confirmed(question { confirm(AgentNewSite(step.username, step.oldSite, step.newSite)) })
                 is AgentStep.NewPassword -> AgentAnswer.Password(AgentPasswordStyle(
                     if (step.characters) AgentPasswordStyle.Kind.CHARACTERS else AgentPasswordStyle.Kind.WORDS, step.length?.toInt(), step.symbols).generate())
                 is AgentStep.Propose -> changing(s) { v ->

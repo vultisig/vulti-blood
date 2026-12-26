@@ -2637,7 +2637,11 @@ reused and old ones (6.14) picked to start with, and the agent's one-line
 reason. The user picks logins and a time (1 hour, 1 day or 1 week; the
 sheet starts on the time picked last). The agent chooses when the sheet comes
 up, so Allow can be pressed only once it has been on the screen for a second,
-and Return does not press it. The
+and Return does not press it. Once the user has closed three in a row with no
+yes, the sheet does not come up again until they open the app's own window (one
+that the app itself brought forward does not count) or for ten minutes, and the
+tool says so. They are counted for all programs together, as one can start
+another to ask for it, and in memory only. The
 grant ends at that time, when the user presses End on the list's banner, or
 at `vulti_end_session`. A lock pauses it: while locked every tool answers
 that Vulti is locked, and the next unlock of the same vault carries the

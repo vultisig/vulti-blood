@@ -299,7 +299,7 @@ class DesktopModel(
     /** Shows the access sheet (bringing the window forward) and waits for the answer, up to five minutes. */
     private fun askAgent(ask: AgentAsk): AgentChoice? {
         val f = CompletableFuture<AgentChoice?>()
-        onMain { agentAnswer?.complete(null); agentAsk = ask; agentAnswer = f; raise++; publish() }
+        onMain { agentAnswer?.complete(null); agentAsk = ask; agentAnswer = f; comeForward(); publish() }
         return try { f.get(5, TimeUnit.MINUTES) } catch (e: Exception) { null } finally {
             onMain { if (agentAnswer === f) { agentAsk = null; agentAnswer = null; publish() } }
         }
@@ -321,7 +321,7 @@ class DesktopModel(
     /** Asks whether the agent may fill a login on a site it did not have; no answer after five minutes. */
     private fun askAgentSite(site: AgentNewSite): Boolean? {
         val f = CompletableFuture<Boolean?>()
-        onMain { agentSiteAnswer?.complete(null); agentNewSite = site; agentSiteAnswer = f; raise++; publish() }
+        onMain { agentSiteAnswer?.complete(null); agentNewSite = site; agentSiteAnswer = f; comeForward(); publish() }
         return try { f.get(5, TimeUnit.MINUTES) } catch (e: Exception) { null } finally {
             onMain { if (agentSiteAnswer === f) { agentNewSite = null; agentSiteAnswer = null; publish() } }
         }
@@ -3749,7 +3749,14 @@ class DesktopModel(
         runEngine(id, null) { e -> e.joinShare(qr, tailcat) }
     }
 
+    /** When the app last brought its window forward by itself. */
+    @Volatile private var cameForward: Long? = null
+
+    private fun comeForward() { raise++; cameForward = System.nanoTime() }
+
     override fun cameToFront() {
+        // The user opened the window, if the app did not just bring it forward itself.
+        if (cameForward?.let { System.nanoTime() - it < 3_000_000_000 } != true) agent.opened()
         val v = vault
         val owner = folderOwner
         if (v != null) io.execute { if (vault === v) { owner?.cameToFront(v); refreshAccounts(v) } }
@@ -4757,7 +4764,7 @@ class DesktopModel(
                                 sendCodePieces(v.codePieces(listOf(saved)).map { FoundLogin(site, it.username, "", it.totp) })
                                 onMain {
                                     stack.clear(); stack.addLast(Screen.VaultList); show(Screen.Detail(saved.id))
-                                    raise++
+                                    comeForward()
                                     publish()
                                 }
                                 Result.success(AddedCode.Saved(old.username, false))
@@ -5035,7 +5042,7 @@ class DesktopModel(
         if (loginAsk == null && vault != null) {
             val open = try { autoSync.loginAsks() } catch (e: Exception) { emptyList() }
             loginSetAside.retainAll(open.map { it.id }.toSet())
-            open.firstOrNull { it.id !in loginSetAside }?.let { loginAsk = LoginAskState(it); raise++ }
+            open.firstOrNull { it.id !in loginSetAside }?.let { loginAsk = LoginAskState(it); comeForward() }
         }
         publish()
     }

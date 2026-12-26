@@ -3350,3 +3350,27 @@ fn no_step_of_an_agent_among_merges_pushes_one_out() {
     assert!(steps > 100_000 && merges > 20_000);
     assert_eq!((lost_last, lost_since, lost_older), (0, 0, 0));
 }
+
+/// The app shows no access sheet any more when the user has closed several in a
+/// row: the agent is told so, and that a sheet is no use now.
+#[test]
+fn an_access_sheet_that_was_not_shown_is_told() {
+    let w = World::new(vec![shop()]);
+    for (answer, says) in [
+        (Answer::Failed, "open Vulti's own window"),
+        (Answer::Choice(None), "The user did not allow it."),
+    ] {
+        let mut call = w.asked("vulti_request_access", json!({"reason": "x"}));
+        assert!(matches!(call.next(Answer::Done, w.now), Step::Read));
+        assert!(matches!(call.next(w.read(), w.now), Step::Ask(_)));
+        let Step::Reply(said) = call.next(answer, w.now) else {
+            panic!("refused");
+        };
+        let said = String::from_utf8_lossy(&said).into_owned();
+        assert!(
+            said.contains(says) && said.contains(r#""isError":true"#),
+            "{said}"
+        );
+        assert!(w.tools.access().is_none());
+    }
+}

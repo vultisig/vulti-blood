@@ -925,6 +925,55 @@ class AgentRotationTest : LoopbackHarness() {
         assertTrue(has(here, "password1") && has(there, "password1"))
     }
 
+    /** Closed three times in a row, the access sheet does not come up again until the user opens the window, or for ten minutes. */
+    @Test fun theAccessSheetDoesNotComeUpWithoutEnd() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        var now = 1_700_000_000_000
+        var sheets = 0
+        var yes = false
+        var meanwhile = {}
+        val v = d.model.unlockedVault!!
+        val agent = AgentRotations({ v }, { ask -> sheets++; meanwhile(); if (yes) AgentChoice(ask.logins.map { it.id }.toSet(), 30) else null }, { null }, clock = { now })
+        fun ask() = Json.parseObject(String(agent.handleFrame(Json.write(mapOf("id" to 1, "method" to "tools/call",
+            "params" to mapOf("name" to "vulti_request_access", "arguments" to reason))).toByteArray())))["result"] as Map<*, *>
+        fun asks(times: Int): Int { val was = sheets; repeat(times) { assertEquals(true, ask()["isError"]) }; return sheets - was }
+        assertEquals(3, asks(20), "each closed")
+        @Suppress("UNCHECKED_CAST") val said = text(ask() as JsonObject)
+        assertTrue("open Vulti's own window" in said && "ten minutes" in said, said)
+        // The sheet brings the window forward itself: that is not the user.
+        agent.opened()
+        meanwhile = { agent.opened() }
+        assertEquals(3, asks(20))
+        meanwhile = {}
+        now += 599_999
+        assertEquals(0, asks(1))
+        now += 1
+        assertEquals(3, asks(20), "ten minutes on")
+        agent.opened()
+        // In a row: a yes starts it anew, and with an access the sheet may be closed as often.
+        assertEquals(2, asks(2))
+        yes = true
+        assertEquals(false, ask()["isError"])
+        yes = false
+        assertEquals(3, asks(20))
+        // Not lifted by a lock, nor by the end of the access.
+        agent.locked(); agent.end()
+        assertEquals(0, asks(1))
+    }
+
+    /** The app's own window: coming forward for the sheet does not count as the user's opening it; coming back to it later does. */
+    @Test fun openingTheWindowLetsTheAccessSheetUpAgain() {
+        val (d, _, _) = newVault()
+        d.add("shop.example", "me", "password1")
+        repeat(3) { assertEquals(true, requestAccess(d) { d.model.cameToFront(); null }["isError"]) }
+        d.model.cameToFront() // Late for the last one.
+        assertTrue("three times in a row" in toolError(d, "vulti_request_access", reason))
+        Thread.sleep(3_100)
+        d.model.cameToFront()
+        assertEquals(false, requestAccess(d) { ask -> ask.logins.map { it.id }.toSet() }["isError"])
+    }
+
     /** A program that starts the relay itself says a login was used on its site: that adds none, and nothing is filled there. */
     @Test fun aProgramAddsNoSiteToALogin() {
         for (locked in listOf(false, true)) {

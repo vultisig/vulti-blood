@@ -79,6 +79,7 @@ const CODE_WAITS: &str = "An edit that waits in Review holds a 2FA setup key for
 const NOT_DONE: &str = "Vulti does not make this change to the login, and nothing is changed. It does not say more: it can be one of several reasons, such as how often you have tried. Tell the user what you wanted to change, and go on without it.";
 const NEW_WAITS: &str = "An agent's new password for this login waits in Review, and the site may have taken it. With another site or username Vulti would not know which login it is for, and would drop it. If the site showed that it took it, keep it with vulti_settle_pending; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that.";
 const HISTORY_FULL: &str = "This login's history is full: one more password would push the oldest out of it, and that may be one the user set, or the one the site has. So an agent does not change this password now. A new password that waits stays in Review, where the user can settle it. Tell the user which login: they settle it there, or change the password themselves.";
+const ASKED_ENOUGH: &str = "The user has closed Vulti's access question three times in a row, so it is not shown again until they open Vulti's own window, or for ten minutes. Do not keep asking: tell the user that you need access, and to open Vulti first if they want to give it.";
 const NO_ACCESS: &str = "No access yet: call vulti_request_access first.";
 const NOT_ALLOWED: &str = "That login is not one the user allowed.";
 const NO_LOGIN: &str = "No such login.";
@@ -91,7 +92,8 @@ const ROTATION_OPEN: &str = "A rotation of this login is open: commit or abort i
 pub enum Step {
     /// Read the vault: [`Answer::Vault`], or [`Answer::Locked`].
     Read,
-    /// Ask the user which logins the agent may change: [`Answer::Choice`].
+    /// Ask the user which logins the agent may change: [`Answer::Choice`], or
+    /// [`Answer::Failed`] when it was not shown, since they closed so many.
     Ask(Ask),
     /// Ask the user whether a login may be filled on a site it did not have
     /// when they gave the access: [`Answer::Confirmed`]. A question for the
@@ -1308,6 +1310,7 @@ impl Run {
             };
             match self.app(Step::Ask(ask)).await {
                 Answer::Choice(Some(c)) if !c.ids.is_empty() => c,
+                Answer::Failed => return refuse(ASKED_ENOUGH),
                 _ => return refuse(NO),
             }
         };

@@ -128,13 +128,15 @@ actor AgentRotationsBefore {
     static let history = 10
     private static let changedEnough = "This login's password was changed \(mostChanges) times in this access already, the most there can be: each change moves the earlier ones on in its history, which is not endless. A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again."
     private static let historyFull = "This login's history is full: one more password would push the oldest out of it, and that may be one the user set, or the one the site has. So an agent does not change this password now. A new password that waits stays in Review, where the user can settle it. Tell the user which login: they settle it there, or change the password themselves."
+    static let sheetClosed = "The user has closed Vulti's access question three times in a row, so it is not shown again until they open Vulti's own window, or for ten minutes. Do not keep asking: tell the user that you need access, and to open Vulti first if they want to give it."
     private static let nameTaken = "Another login you have access to has this username on this site already. With both the same, Vulti can take one for a copy of the other and delete it, so nothing is changed. Tell the user which two."
     private static let codeWaits = "An edit that waits in Review holds a 2FA setup key for this login, and the site may have it. With another site or username Vulti would not know which login it is for, and of two such keys it would drop one. Keep it with vulti_settle_pending if it is the only one and the login has no code; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that."
     private static let notDone = "Vulti does not make this change to the login, and nothing is changed. It does not say more: it can be one of several reasons, such as how often you have tried. Tell the user what you wanted to change, and go on without it."
     private static let newWaits = "An agent's new password for this login waits in Review, and the site may have taken it. With another site or username Vulti would not know which login it is for, and would drop it. If the site showed that it took it, keep it with vulti_settle_pending; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that."
 
     private let session: @Sendable () async -> VaultSession?
-    private let approve: @Sendable (AgentAsk) async -> AgentChoice?
+    /// Throws when the sheet is not shown.
+    private let approve: @Sendable (AgentAsk) async throws -> AgentChoice?
     /// Asks whether a login may be filled on a new site (nil: no answer).
     private let confirm: @Sendable (AgentNewSite) async -> Bool?
     private let clock: @Sendable () -> Date
@@ -165,7 +167,7 @@ actor AgentRotationsBefore {
     private var given = 0
 
     init(session: @escaping @Sendable () async -> VaultSession?,
-         approve: @escaping @Sendable (AgentAsk) async -> AgentChoice?,
+         approve: @escaping @Sendable (AgentAsk) async throws -> AgentChoice?,
          confirm: @escaping @Sendable (AgentNewSite) async -> Bool?,
          clock: @escaping @Sendable () -> Date = { Date() },
          changed: @escaping @Sendable (Grant?) -> Void = { _ in }) {
@@ -188,7 +190,8 @@ actor AgentRotationsBefore {
         let ask = AgentAsk(reason: String(reason.prefix(500)), logins: all, suggested: suggested)
         guard !asking else { throw AgentFailure("The user did not allow it.") }
         asking = true
-        let answer = await approve(ask)
+        let answer: AgentChoice?
+        do { answer = try await approve(ask) } catch { asking = false; throw error }
         asking = false
         guard let choice = answer, !choice.ids.isEmpty else {
             throw AgentFailure("The user did not allow it.")
