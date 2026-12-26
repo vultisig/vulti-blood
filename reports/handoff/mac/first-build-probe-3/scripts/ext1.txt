@@ -1,0 +1,73 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+sleep	0.6
+importcsv	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/import.csv
+tree
+press	Import
+expect	Imported	6
+tree
+press	Done
+sleep	0.6
+rows
+compare	alpha.example	ann	Pa,ss"1 quote	plain note
+compare	beta.example	ben@mail.example	β-ünï pass	two\nlines
+entry	beta.example	totp	yes
+importcodes	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/codes.txt
+sleep	0.4
+rows
+entry	alpha.example	totp	yes
+csv	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/out.csv
+backup	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/out.backup
+state
+openentry	alpha.example
+sleep	0.4
+tree
+press	Edit
+sleep	0.6
+type	#4	alpha-two.example, alpha3.example
+press	Save
+sleep	0.8
+entry	alpha.example	alt	alpha-two.example,alpha3.example
+set	alpha.example	label	Work
+entry	alpha.example	label	work
+set	beta.example	label	My Own Lab
+entry	beta.example	label	My Own Lab
+set	beta.example	factor	sms:+1 555 0100
+entry	beta.example	factor	sms:+1 555 0100
+toggle	Show in decoy
+sleep	0.6
+entry	alpha.example	decoy	yes
+nav	back
+sleep	0.3
+nav	sort:label
+sleep	0.4
+rows
+tree
+nav	sort:recent
+sleep	0.3
+rows
+nav	query:gamma
+sleep	0.3
+rows
+nav	query:ANN
+sleep	0.3
+rows
+nav	query:
+press	Password health
+sleep	1.2
+tree
+press	Weak
+sleep	0.6
+tree
+nav	back
+state
+end

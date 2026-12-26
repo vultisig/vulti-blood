@@ -1,0 +1,39 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/picture2.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	other test two
+press	Open
+wait	unlocked	10
+sleep	0.6
+rows
+press	Lock
+wait	locked	5
+sleep	0.5
+waitfile	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/share.png	40
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/share.png
+sleep	8
+state
+tree
+press	Done
+wait	locked	5
+sleep	0.6
+type	#0	amber.example
+press	Get
+sleep	1.5
+tree
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/picture2.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	other test two
+press	Open
+wait	unlocked	10
+sleep	1
+rows
+state
+tree
+end

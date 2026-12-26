@@ -1,0 +1,11 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+shot	20-B-home
+waitfile	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/paire.png	30
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/paire.png
+wait	emergencyformtrue,unlocked,finished,failed	30
+sleep	0.6
+sleep	6
+state
+tree
+end

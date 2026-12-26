@@ -1,0 +1,34 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+waitfile	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/unlock.png	30
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/unlock.png
+wait	unlocked	20
+sleep	0.5
+rows
+state
+waitentries	3	10
+nav	add
+sleep	0.7
+type	#0	delta.example
+type	#1	from-b
+type	#2	Delta pass B 2
+type	#3	typed on B
+press	Save
+waitentries	4	10
+sleep	0.6
+rows
+compare	copper.example	from-a	Copper pass A 1	
+compare	amber.example	ada@mail.example	Test-1!amber lamp	first note é ✓
+openentry	copper.example
+sleep	0.4
+press	Edit
+sleep	0.6
+type	#2	Copper pass changed
+press	Save
+sleep	0.6
+nav	back
+compare	copper.example	from-a	Copper pass changed	
+shot	32-B-both
+sleep	2.5
+state
+end

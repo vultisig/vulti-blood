@@ -1,0 +1,148 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+sleep	0.6
+press	Files
+sleep	0.5
+tree
+files	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/hello.txt
+press	Save
+sleep	1
+tree
+filecheck	hello.txt	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/hello.txt
+nav	back
+files	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/test.bin
+press	Save
+sleep	1
+filecheck	test.bin	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/test.bin
+nav	back
+nav	newfolder
+sleep	0.6
+type	#0	Papers
+press	Create
+sleep	0.6
+tree
+press	Papers
+sleep	0.6
+nav	newnote
+sleep	0.8
+note	Shopping list\n
+press	Bold
+note	milk and eggs
+sleep	2.5
+tree
+nav	back
+sleep	0.8
+tree
+nav	newnote
+sleep	0.8
+note	Second note, plain
+sleep	0.3
+nav	back
+sleep	1
+tree
+press	Second note
+sleep	0.8
+tree
+nav	back
+sleep	0.4
+press	Back to
+sleep	0.5
+press	test, BIN
+sleep	0.6
+tree
+press	Edit
+sleep	0.6
+tree
+type	#0	Renamed file
+press	Save
+sleep	0.8
+tree
+press	Delete
+sleep	0.6
+press	Delete
+sleep	0.8
+tree
+press	hello, TXT
+sleep	0.8
+tree
+nav	back
+press	Passwords
+sleep	0.4
+nav	item:identity
+sleep	0.6
+type	#0	Passport
+type	#1	Ada Example
+press	Add date of birth
+sleep	0.3
+type	#2	X1234567
+tree
+press	Save
+sleep	0.8
+tree
+nav	back
+sleep	0.4
+nav	item:secret
+sleep	0.6
+press	API key
+sleep	0.5
+tree
+type	#0	Test API
+type	#1	sk-test-0123456789
+press	Save
+sleep	0.8
+tree
+nav	back
+sleep	0.4
+nav	item:secret
+sleep	0.6
+press	SSH key
+sleep	0.5
+tree
+press	Cancel
+sleep	0.4
+rows
+nav	add
+sleep	0.6
+type	#0	gen.example
+type	#1	gina
+press	Generate password
+sleep	0.4
+tree
+toggle	Numbers
+toggle	Special character
+tree
+toggle	Numbers
+toggle	Special character
+press	Save
+sleep	0.8
+openentry	gen.example
+sleep	0.5
+press	Copy username
+pb	gina
+press	Reveal
+sleep	0.3
+tree
+press	Retire
+sleep	0.8
+entry	gen.example	retired	yes
+rows
+openentry	gen.example
+sleep	0.8
+tree
+press	Restore
+sleep	0.8
+entry	gen.example	retired	no
+nav	back
+sleep	0.3
+rows
+state
+end

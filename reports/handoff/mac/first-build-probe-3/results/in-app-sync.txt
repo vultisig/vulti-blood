@@ -1,0 +1,26 @@
+blood auto 1 load 6.21 [1005, 1273, 132, 147, 118] fails 0 paths direct | direct | relay direct
+blood relay 1 load 5.49 [1003, 1263, 131, 130, 111] fails 0 paths relay | relay | relay relay
+go auto 1 load 4.79 [1003, 1358, 138, 139, 148] fails 0 paths direct | direct | relay direct
+go relay 1 load 4.38 [1002, 1357, 130, 134, 137] fails 0 paths relay | relay | relay relay
+blood auto 2 load 4.10 [1011, 1255, 130, 129, 116] fails 0 paths direct | direct | relay direct
+blood relay 2 load 3.84 [1003, 1253, 128, 128, 116] fails 0 paths relay | relay | relay relay
+go auto 2 load 3.64 [1001, 1251, 121, 139, 131] fails 0 paths direct | direct | relay direct
+go relay 2 load 3.30 [1012, 1290, 142, 154, 152] fails 0 paths relay | relay | relay relay
+blood auto 3 load 4.18 [1004, 1252, 136, 137, 137] fails 0 paths direct | direct | relay direct
+blood relay 3 load 4.25 [1008, 1259, 126, 142, 118] fails 0 paths relay | relay | relay relay
+go auto 3 load 4.67 [1004, 1255, 130, 136, 125] fails 0 paths direct | direct | relay direct
+go relay 3 load 4.63 [1002, 1094, 132, 136, 137] fails 0 paths relay | relay | relay relay
+blood auto 4 load 4.60 [1003, 1245, 130, 139, 116] fails 0 paths direct | direct | relay direct
+blood relay 4 load 4.75 [1002, 1331, 132, 129, 148] fails 0 paths relay | relay | relay relay
+go auto 4 load 5.07 [1007, 1337, 126, 136, 113] fails 0 paths direct | direct | relay direct
+go relay 4 load 5.44 [1003, 1355, 133, 151, 133] fails 0 paths relay | relay | relay relay
+blood auto 5 load 5.50 [1005, 1291, 148, 140, 136] fails 0 paths direct | direct | relay direct
+blood relay 5 load 5.71 [1004, 1253, 131, 136, 116] fails 0 paths relay | relay | relay relay
+go auto 5 load 5.80 [1007, 1373, 134, 138, 135] fails 0 paths direct | direct | relay direct
+go relay 5 load 4.88 [1004, 1252, 132, 132, 113] fails 0 paths relay | relay | relay relay
+
+medians: connected | code read→B open | A saves→B has it | B saves→A has it | B edits→A has it
+blood auto [1005, 1255, 132, 139, 118] loads ['6.21', '4.10', '4.18', '4.60', '5.50']
+blood relay [1003, 1259, 131, 130, 116] loads ['5.49', '3.84', '4.25', '4.75', '5.71']
+go auto [1004, 1337, 130, 138, 131] loads ['4.79', '3.64', '4.67', '5.07', '5.80']
+go relay [1003, 1290, 132, 136, 137] loads ['4.38', '3.30', '4.63', '5.44', '4.88']

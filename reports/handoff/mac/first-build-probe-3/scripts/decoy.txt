@@ -1,0 +1,26 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	some other name
+press	Open
+wait	unlocked	10
+sleep	0.8
+state
+tree
+shot	51-decoy
+nav	add
+sleep	0.7
+type	#0	decoyadd.example
+type	#1	zed
+type	#2	Decoy pass 77 x
+press	Save
+sleep	0.8
+rows
+press	Lock
+wait	locked	5
+end

@@ -1,0 +1,71 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+sleep	0.6
+nav	settings
+sleep	0.8
+tree
+toggle	Use retired logins as decoy
+tree
+toggle	Use retired logins as decoy
+press	Sharing
+sleep	0.6
+tree
+press	Back
+sleep	0.6
+press	Backup and export
+sleep	0.6
+tree
+press	Back
+sleep	0.6
+press	Done
+sleep	0.5
+backup	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/ext3.backup
+openentry	amber.example
+sleep	0.5
+press	Delete
+sleep	0.6
+press	Delete
+sleep	0.8
+entry	amber.example	gone
+openentry	login.bridge.example
+sleep	0.5
+press	Edit
+sleep	0.6
+type	#2	Bridge new pass 7
+press	Save
+sleep	0.8
+nav	back
+restore	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/ext3.backup
+sleep	0.6
+rows
+compare	login.bridge.example	bob	Bridge new pass 7	
+state
+restore	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/hello.txt
+sleep	0.5
+press	OK
+sleep	0.4
+autobackup	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/auto
+nav	add
+sleep	0.6
+type	#0	auto.example
+type	#1	otto
+type	#2	Auto pass 1 q
+press	Save
+sleep	5
+autobackup	/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/xfer/auto
+state
+nav	settings
+sleep	0.6
+press	Activity
+sleep	0.6
+tree
+end

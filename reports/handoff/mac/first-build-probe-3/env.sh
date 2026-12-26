@@ -1,0 +1,2 @@
+export VB_BLOOD=0.0.23 BLOOD_STD_STORE=/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/std-store BLOOD_CACHE_DIR=/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/cache BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_LIBLLVM=/opt/homebrew/opt/llvm@22/lib/libLLVM-22.dylib MACOSX_DEPLOYMENT_TARGET=14.4 PATH=/private/tmp/claude-501/s/599319929471/scratchpad/mac3/a3/bin:$PATH
+unset BLOOD_DB

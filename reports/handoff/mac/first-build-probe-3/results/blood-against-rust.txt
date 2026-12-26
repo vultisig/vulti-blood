@@ -1,0 +1,33 @@
+ext1
+ext2
+ext3
+11c11
+< ok   press Open  AXButton Open  [unlocked]
+---
+> ok   press Open  AXButton Open  [working]
+210,211d209
+<     AXStaticText Decoy now shows 2 logins
+<     AXStaticText Test Mac A · 26 Dec 2026 at T
+212a211,212
+>     AXStaticText Test Mac A · 26 Dec 2026 at T
+>     AXStaticText Decoy now shows 2 logins
+ext4
+129c129
+< ok   press Open  AXButton Open  [unlocked]
+---
+> ok   press Open  AXButton Open  [working]
+189,190d188
+<     AXStaticText Decoy now shows 2 logins
+<     AXStaticText Test Mac A · 26 Dec 2026 at T
+191a190,191
+>     AXStaticText Test Mac A · 26 Dec 2026 at T
+>     AXStaticText Decoy now shows 2 logins
+ext5
+ext6
+ext7
+11c11
+< ok   press Open  AXButton Open  [unlocked]
+---
+> ok   press Open  AXButton Open  [working]
+ext8
+ext9
