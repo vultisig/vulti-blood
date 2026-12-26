@@ -307,6 +307,7 @@ pub fn timed() -> Vec<(&'static str, usize, Case)> {
         ("seal: 100 KB", 10, Case::new("seal", vec![b(own(1, false)), b(&large)])),
         ("open: 100 KB", 10, open(1, &large, b"s")),
         ("quick_view: 200 logins", 5, view(&vault(200), b"")),
+        ("quick_view: 200 items", 5, view(&by_hand().into_iter().cycle().take(200).collect::<Vec<_>>(), b"")),
         ("changed_since: 200 logins", 5, Case::new("changed_since", vec![b(frame(&vault(200))), Arg::N(100), b([0; 4])])),
     ]
 }

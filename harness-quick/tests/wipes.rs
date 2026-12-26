@@ -136,7 +136,7 @@ fn after(what: &str, needles: &[Needle], call: impl Fn()) {
 }
 
 const CALLS: &[&str] = &["blood generate", "blood ecdh", "blood get", "blood find_with_files", "blood passkeys", "blood upsert",
-    "blood rebuild", "blood rebuild of many", "blood get of many", "blood upsert of many", "rust ecdh", "rust get", "rust find_with_files", "rust upsert", "rust rebuild"];
+    "blood rebuild", "blood rebuild of many", "blood get of many", "blood upsert of many", "blood shared_item", "rust ecdh", "rust get", "rust find_with_files", "rust upsert", "rust rebuild"];
 
 /// a * 2^256 mod p: a field element in Montgomery form, little-endian bytes.
 fn mont(a: &[u8; 32]) -> Vec<u8> {
@@ -167,6 +167,7 @@ struct Set {
     needles: Vec<Needle>,
     entries: Vec<u8>,
     many: Vec<u8>,
+    item: Vec<u8>,
     cred: Vec<u8>,
     random: Vec<u8>,
 }
@@ -211,6 +212,11 @@ fn set() -> Set {
         updated_at: i % 5, quick: true, ..Default::default()
     }).collect();
     let many = make::packed(&many);
+    let mut card = vulti_core::item::Item::default();
+    card.kind = "card".into();
+    card.title = (0..16).map(|_| (b'a' + g.below(26) as u8) as char).collect();
+    card.fields.insert("number".into(), (0..16).map(|_| (b'0' + g.below(10) as u8) as char).collect());
+    let item = serde_json::to_vec(&card).unwrap();
     let entries = make::packed(&[login, with_key, file]);
     let cred = serde_json::to_vec(&vulti_core::vault::Credential {
         username: "jo".into(), password: password.clone(), notes: notes.clone(), ..Default::default()
@@ -224,10 +230,12 @@ fn set() -> Set {
             needle("password", password.as_bytes()), needle("notes", notes.as_bytes()), needle("file_key", file_key.as_bytes()),
             needle("passkey", &private), needle("passkey_hex", hex::encode(&private).as_bytes()),
             needle("short_password", short.as_bytes()),
+            needle("title", card.title.as_bytes()), needle("number", card.fields["number"].as_bytes()),
         ],
         key: mask(&key),
         entries: mask(&entries),
         many: mask(&many),
+        item: mask(&item),
         cred: mask(&cred),
         random: g.bytes(8000),
     }
@@ -268,7 +276,7 @@ fn what_is_left() {
 fn make_set() {
     if std::env::var_os("VQ_WIPES_CHILD").is_none() { return; }
     let s = set();
-    let mut parts = vec![hex::encode(&s.key), hex::encode(&s.entries), hex::encode(&s.many), hex::encode(&s.cred), hex::encode(&s.random)];
+    let mut parts = vec![hex::encode(&s.key), hex::encode(&s.entries), hex::encode(&s.many), hex::encode(&s.item), hex::encode(&s.cred), hex::encode(&s.random)];
     for n in &s.needles { parts.push(format!("{}:{}", n.name, hex::encode(&n.masked))); }
     println!("\nSET {}", parts.join(","));
 }
@@ -284,7 +292,7 @@ fn measure() {
 fn measure_here(line: &'static str) {
     let mut w = line.split(',');
     let mut next = || hex::decode(w.next().unwrap()).unwrap();
-    let (key, entries, many, cred, random) = (next(), next(), next(), next(), next());
+    let (key, entries, many, item, cred, random) = (next(), next(), next(), next(), next(), next());
     let needles: Vec<Needle> = w.map(|p| { let (n, h) = p.split_once(':').unwrap(); Needle { name: n, masked: hex::decode(h).unwrap() } }).collect();
     let mut k = [0u8; 32];
     let mut room = vec![0u8; 1 << 16];
@@ -343,6 +351,7 @@ fn measure_here(line: &'static str) {
     after("blood passkeys", &needles, || { call(PASSKEYS, &store, host, b"", b"", false); });
     after("blood upsert", &needles, || { call(UPSERT, &store, host, b"", &cred, false); });
     after("blood rebuild", &needles, || { call(REBUILD, b"", b"", b"", &entries, true); });
+    after("blood shared_item", &needles, || { call(SHARED_ITEM, b"", b"", b"", &item, true); });
     if std::env::var("VQ_WIPES_WHAT").is_ok_and(|w| w.ends_with("of many")) {
         after("blood rebuild of many", &needles, || { call(REBUILD, b"", b"", b"", &many, true); });
         let store = call(REBUILD, b"", b"", b"", &many, true);

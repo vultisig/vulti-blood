@@ -285,7 +285,7 @@ fn QuickCard.twin(c: QuickCard) -> QuickCard {
 fn QuickItem.twin(i: QuickItem) -> QuickItem {
     let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
     i.fields.for_each { k, v => fields.insert(k.clone(), quick.entry.own(v)) }
-    QuickItem { kind: i.kind.clone(), fields }
+    QuickItem { kind: quick.entry.own(i.kind), fields }
 }
 
 fn NamedCred.twin(c: NamedCred) -> NamedCred {

@@ -1,4 +1,7 @@
+actlog/activity.blood: id: e.id.clone(), at: e.at, device: e.device, kind: e.kind.clone(), site: e.site.clone(),
 actlog/activity.blood: let t: str = actlog.sites.trim(site).to_owned()
+device/entry.blood: key: own(f.key), folder: f.folder.clone(),
+merge/entry.blood: key: own(f.key), folder: f.folder.clone(),
 merge/merge.blood: e.stamps.for_each { f, s => if s < at { kept.insert(f.clone(), s) } }
 merge/merge.blood: for h in e.alt_hosts { alt.push(h.clone()) }
 merge/merge.blood: let (x, y) = (a.keys_cloned(), b.keys_cloned())
@@ -6,6 +9,7 @@ passkey/passkey.blood: for i in order { out.push(Fold { passkey: found[i].passke
 passkey/passkey.blood: user_display_name: passkey.sites.trim(user_display_name).to_owned(),
 passkey/passkey.blood: user_name: passkey.sites.trim(user_name).to_owned(),
 quick/build.blood: for w in words { keys.push(w.clone()) }
+quick/build.blood: host: title.clone(),
 quick/build.blood: if !v.is_empty() { fields.insert(k.clone(), move v) }
 quick/quick.blood: i.fields.for_each { k, v => fields.insert(k.clone(), quick.entry.own(v)) }
 quick/quick.blood: if p.rp_id == rp && allowed { out.push(p.clone()) }

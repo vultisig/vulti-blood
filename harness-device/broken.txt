@@ -15,8 +15,8 @@ if names.contains(k) {
 
 fields-not-trimmed
 device.blood
-fields.insert(k.clone(), own(t))
-fields.insert(k.clone(), own(value))
+fields.insert(own(k), own(t))
+fields.insert(own(k), own(value))
 
 note-text-left-out
 device.blood
@@ -57,3 +57,8 @@ another-label
 device.blood
 vulti/device-package/v1
 vulti/device-package/v2
+
+title-cloned
+device.blood
+title: own(of.title)
+title: of.title.clone()

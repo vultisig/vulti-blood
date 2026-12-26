@@ -135,14 +135,14 @@ fn view(e: device.entry.Entry, domains: [device.quick.Domain]) -> Option<device.
             let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
             i.fields.for_each { k, value =>
                 let t = trim(value)
-                if names.contains(k) && !t.is_empty() { fields.insert(k.clone(), own(t)) }
+                if names.contains(k) && !t.is_empty() { fields.insert(own(k), own(t)) }
             }
             v.item = .Some(item(i, move fields))
             if i.kind == NOTE { v.notes = own(e.notes) }
         } else if card {
             let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
             i.fields.for_each { k, value =>
-                if is_card_field(k) { fields.insert(k.clone(), own(value)) }
+                if is_card_field(k) { fields.insert(own(k), own(value)) }
             }
             v.item = .Some(item(i, move fields))
             if e.totp is .Some(t) { if t.fixed && t.piece != 0 { v.totp = .Some(code(t)) } }
@@ -165,7 +165,7 @@ fn view(e: device.entry.Entry, domains: [device.quick.Domain]) -> Option<device.
 }
 
 fn item(of: device.entry.Item, move fields: std.BTreeMap<str, str>) -> device.entry.Item {
-    device.entry.Item { kind: of.kind.clone(), title: of.title.clone(), fields: move fields, folder: "" }
+    device.entry.Item { kind: own(of.kind), title: own(of.title), fields: move fields, folder: "" }
 }
 
 fn code(t: device.entry.Totp) -> device.entry.Totp {
