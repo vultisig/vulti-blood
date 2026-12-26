@@ -4,7 +4,10 @@
 
 **The library measured is a little older than main:** the short-texts branch at 6bd3b0f5 with this library's own part; the ports' copies were made faster after it. Without `step7/picture-speed.patch`.
 
-- **69 of 74 rows: Blood is as fast or faster.** Unlock 0.45 of the Rust's time, unlock with a first reconcile 0.54, a lock 0.20 to 0.30, words typed at 10,000 logins 0.18 to 0.44.
+**WRONG, being measured again: all `QuickStore` rows.** The made-up logins had `quick` off, so the store they were timed on was nearly empty. With it on, as an app saves a login, the whole rebuild of 10,000 logins took Blood 1.6 to 2 times the Rust's time:
+`blood/quick` kept its lists sorted by inserting, which grows with the square of the sites. `step7/quick-rebuild.patch` mends that: 0.33 s against 0.68 s for 10,000 sites, on a busy machine. The other rows do not use the store.
+
+- **69 of 74 rows (the wrong ones counted): Blood is as fast or faster.** Unlock 0.45 of the Rust's time, unlock with a first reconcile 0.54, a lock 0.20 to 0.30, words typed at 10,000 logins 0.18 to 0.44.
 - **Slower by over 5%: 4 rows.**
 
 | Row | | Why |

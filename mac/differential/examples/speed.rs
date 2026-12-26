@@ -206,7 +206,8 @@ fn main() {
     for n in [1_000u64, 10_000] {
         // A part of a name that ends in "1000 logins" is that size alone; one without "logins" may be of no row here.
         if t.only.as_ref().is_some_and(|o| o.ends_with(" logins") && !format!(", {n} logins").ends_with(&o[o.rfind(' ').map_or(0, |e| o[..e].rfind(' ').unwrap_or(0))..])) { continue; }
-        let all = list_cases::large(n);
+        // All for Get, as an app saves a login: without it the locked store has next to nothing in it.
+        let all: Vec<Entry> = list_cases::large(n).into_iter().map(|e| Entry { quick: true, ..e }).collect();
         let rl = VaultLog::new();
         for e in &all { rl.add(made.vault.seal_entry(e.clone()).unwrap()); }
         let lb = rl.to_bytes().unwrap();

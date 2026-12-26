@@ -1,0 +1,368 @@
+diff --git a/blood/quick/build.blood b/blood/quick/build.blood
+index 6a5d1e61..ea10382f 100644
+--- a/blood/quick/build.blood
++++ b/blood/quick/build.blood
+@@ -42,8 +42,16 @@ struct NameSlot {
+ struct Groups {
+     by_host: Vec<HostSlot> = []
+     by_name: Vec<NameSlot> = []
++    /// Where each is, by its key: the lists are in the order things came till `settle_hosts` and
++    /// `settle_names` sort them. Kept sorted all along, each new one would move all behind it.
++    host_of: std.Map<str, u64> = std.Map.new()
++    name_of: std.Map<str, u64> = std.Map.new()
+ }
+ 
++/// Afterwards `find_host` holds and nothing is added.
++fn Groups.settle_hosts(mut g: Groups) { g.by_host.sort_by(|a, b| std.text.cmp(a.host, b.host)) }
++fn Groups.settle_names(mut g: Groups) { g.by_name.sort_by(|a, b| std.text.cmp(a.name, b.name)) }
++
+ fn Groups.wipe(mut g: Groups) {
+     for h in mut g.by_host { wipe_creds(mut h.creds) }
+     for n in mut g.by_name { wipe_named(mut n.rows) }
+@@ -51,20 +59,11 @@ fn Groups.wipe(mut g: Groups) {
+ 
+ /// Where the site is, made if it was not there: `entry(host).or_default()`.
+ fn Groups.host_at(mut g: Groups, host: str) -> u64 {
+-    let lo: u64 = 0
+-    let hi = g.by_host.len()
+-    while lo < hi {
+-        let mid = lo + (hi - lo) / 2
+-        if g.by_host[mid].host < host {
+-            lo = mid + 1
+-        } else if g.by_host[mid].host == host {
+-            return mid
+-        } else {
+-            hi = mid
+-        }
+-    }
+-    try { g.by_host.insert(lo, HostSlot { host: host.clone(), creds: [] })? } catch { std.NotFound { .. } => {} }
+-    lo
++    if g.host_of.get_cloned_str(host) is .Some(at) { return at }
++    let at = g.by_host.len()
++    g.by_host.push(HostSlot { host: host.clone(), creds: [] })
++    g.host_of.insert(host.clone(), at)
++    at
+ }
+ 
+ fn Groups.find_host(g: Groups, host: str) -> Option<u64> {
+@@ -84,20 +83,11 @@ fn Groups.find_host(g: Groups, host: str) -> Option<u64> {
+ }
+ 
+ fn Groups.name_at(mut g: Groups, name: str) -> u64 {
+-    let lo: u64 = 0
+-    let hi = g.by_name.len()
+-    while lo < hi {
+-        let mid = lo + (hi - lo) / 2
+-        if g.by_name[mid].name < name {
+-            lo = mid + 1
+-        } else if g.by_name[mid].name == name {
+-            return mid
+-        } else {
+-            hi = mid
+-        }
+-    }
+-    try { g.by_name.insert(lo, NameSlot { name: name.clone(), rows: [] })? } catch { std.NotFound { .. } => {} }
+-    lo
++    if g.name_of.get_cloned_str(name) is .Some(at) { return at }
++    let at = g.by_name.len()
++    g.by_name.push(NameSlot { name: name.clone(), rows: [] })
++    g.name_of.insert(name.clone(), at)
++    at
+ }
+ 
+ fn Groups.find_name(g: Groups, name: str) -> Option<u64> {
+@@ -222,6 +212,7 @@ fn group(entries: [quick.entry.Entry], recent: [str]) -> Groups needs { quick.si
+         }
+         c.wipe()
+     }
++    g.settle_hosts()
+     for hi in 0..g.by_host.len() {
+         let host = g.by_host[hi].host.clone()
+         let .Some(name) = quick.sites.site_name(host) else { continue }
+@@ -342,6 +333,7 @@ fn group(entries: [quick.entry.Entry], recent: [str]) -> Groups needs { quick.si
+         }
+         named.wipe()
+     }
++    g.settle_names()
+     g
+ }
+ 
+@@ -356,14 +348,16 @@ pub fn key_operations(entries: [quick.entry.Entry]) -> u64 needs { quick.sites.P
+             .Some(name) => "name:$name",
+             .None => h.host.clone(),
+         }
+-        if !inputs.contains(input) { inputs.push(move input) }
++        inputs.push(move input)
+     }
+     for n in g.by_name {
+         let name = n.name.clone()
+         let input: str = "name:$name"
+-        if !inputs.contains(input) { inputs.push(move input) }
++        inputs.push(move input)
+     }
+     g.wipe()
++    inputs.sort()
++    inputs.dedup()
+     inputs.len()
+ }
+ 
+@@ -460,6 +454,18 @@ pub fn Store.rebuild(entries: [quick.entry.Entry], decoys: u64, mut rng: Rng) ->
+     Store.rebuild_ranked(entries, none, decoys, mut rng)?
+ }
+ 
++/// Whether `sorted` has `x`.
++fn holds(sorted: [str], x: str) -> bool {
++    let lo: u64 = 0
++    let hi = sorted.len()
++    while lo < hi {
++        let mid = lo + (hi - lo) / 2
++        if sorted[mid] == x { return true }
++        if sorted[mid] < x { lo = mid + 1 } else { hi = mid }
++    }
++    false
++}
++
+ /// `rebuild`, each login whose entry id is in `recent` marked.
+ pub fn Store.rebuild_ranked(entries: [quick.entry.Entry], recent: [str], decoys: u64, mut rng: Rng) -> Store needs { DeviceKey, quick.sites.Psl } fails { Error } {
+     let g = group(entries, recent)
+@@ -467,32 +473,12 @@ pub fn Store.rebuild_ranked(entries: [quick.entry.Entry], recent: [str], decoys:
+     let store = Store.new()
+     // Hosts by name: one key answer each, for the name slot and its hosts.
+     // In the order of the names; a name's hosts in the order of the hosts.
+-    let names: Vec<str> = []
+-    let hosts_of: Vec<Vec<u64>> = []
++    // Each host with a name, by the name and then as the hosts are.
++    let named: Vec<(str, u64)> = []
++    store.many()
+     for hi in 0..g.by_host.len() {
+         match quick.sites.site_name(g.by_host[hi].host) {
+-            .Some(name) => {
+-                let lo: u64 = 0
+-                let hi2 = names.len()
+-                let found = false
+-                while lo < hi2 {
+-                    let mid = lo + (hi2 - lo) / 2
+-                    if names[mid] < name {
+-                        lo = mid + 1
+-                    } else if names[mid] == name {
+-                        found = true
+-                        lo = mid
+-                        break
+-                    } else {
+-                        hi2 = mid
+-                    }
+-                }
+-                if !found {
+-                    try { names.insert(lo, name.clone())? } catch { std.NotFound { .. } => {} }
+-                    try { hosts_of.insert(lo, [])? } catch { std.NotFound { .. } => {} }
+-                }
+-                hosts_of[lo].push(hi)
+-            },
++            .Some(name) => named.push((name.clone(), hi)),
+             .None => {
+                 let slot = Slot {}
+                 defer slot.wipe()
+@@ -501,6 +487,16 @@ pub fn Store.rebuild_ranked(entries: [quick.entry.Entry], recent: [str], decoys:
+             },
+         }
+     }
++    named.sort_by(|a, b| { let o = std.text.cmp(a.0, b.0); if o == .Equal { a.1.cmp(b.1) } else { o } })
++    let names: Vec<str> = []
++    let hosts_of: Vec<Vec<u64>> = []
++    for x in named {
++        if names.is_empty() || names[names.len() - 1] != x.0 {
++            names.push(x.0.clone())
++            hosts_of.push([])
++        }
++        hosts_of[hosts_of.len() - 1].push(x.1)
++    }
+     for ni in 0..names.len() {
+         let z: [u8; 32] = [0; 32]
+         defer std.mem.volatile_zero(mut z)
+@@ -521,12 +517,13 @@ pub fn Store.rebuild_ranked(entries: [quick.entry.Entry], recent: [str], decoys:
+     }
+     // Names that are only file labels.
+     for ni in 0..g.by_name.len() {
+-        if names.contains(g.by_name[ni].name) { continue }
++        if holds(names, g.by_name[ni].name) { continue }
+         let slot = Slot {}
+         defer slot.wipe()
+         derive_name(g.by_name[ni].name, mut slot)?
+         store.write_named(slot, g.by_name[ni].rows, mut rng)?
+     }
++    store.settle()
+     if decoys > 0 {
+         let all = (store.len() + decoys + SLOT_STEP - 1) / SLOT_STEP * SLOT_STEP
+         store.add_decoys(all - store.len(), mut rng)?
+diff --git a/blood/quick/quick.blood b/blood/quick/quick.blood
+index 605e4e8a..08f1b2fd 100644
+--- a/blood/quick/quick.blood
++++ b/blood/quick/quick.blood
+@@ -854,6 +854,9 @@ fn unpad(data: [u8]) -> [u8] from { data } fails { Error } {
+     priv slots: Vec<Kept> = []
+     /// How host slots are keyed: 2, from their name's key answer.
+     priv v: u32 = 2
++    /// While a rebuild writes: slots as they come, put in their places by `settle`. Else empty.
++    priv loose: Vec<Kept> = []
++    priv filling: bool = false
+ }
+ 
+ pub fn Store.new() -> Store { Store { slots: [], v: V2 } }
+@@ -879,7 +882,35 @@ fn Store.find_tag(s: Store, tag: str) -> Result<u64, u64> {
+     .Err(lo)
+ }
+ 
++/// From here on slots are kept as they come, until `settle`: each one put in its place would move all behind it.
++fn Store.many(mut s: Store) { s.filling = true }
++
++/// Every slot in its place; of two with one tag the later one, as `insert` leaves it.
++fn Store.settle(mut s: Store) {
++    s.filling = false
++    let new = std.mem.take(mut s.loose)
++    if new.is_empty() { return }
++    // Stable, so the later of two is behind the earlier.
++    new.sort_by(|a, b| std.text.cmp(a.tag, b.tag))
++    let old = std.mem.take(mut s.slots)
++    let all: Vec<Kept> = Vec.with_capacity(old.len() + new.len())
++    let n: u64 = 0
++    for k in 0..old.len() {
++        while n < new.len() && new[n].tag < old[k].tag { put_last(mut all, mut new[n]); n += 1 }
++        put_last(mut all, mut old[k])
++    }
++    while n < new.len() { put_last(mut all, mut new[n]); n += 1 }
++    s.slots = move all
++}
++
++fn put_last(mut all: Vec<Kept>, mut k: Kept) {
++    let x = Kept { tag: std.mem.take(mut k.tag), blob: std.mem.take(mut k.blob) }
++    let n = all.len()
++    if n > 0 && all[n - 1].tag == x.tag { all[n - 1] = move x } else { all.push(move x) }
++}
++
+ fn Store.insert(mut s: Store, move tag: str, move blob: str) {
++    if s.filling { s.loose.push(Kept { tag: move tag, blob: move blob }); return }
+     match s.find_tag(tag) {
+         .Ok(i) => { s.slots[i].blob = move blob },
+         .Err(i) => { try { s.slots.insert(i, Kept { tag: move tag, blob: move blob })? } catch { std.NotFound { .. } => {} } },
+@@ -887,6 +918,7 @@ fn Store.insert(mut s: Store, move tag: str, move blob: str) {
+ }
+ 
+ fn Store.remove(mut s: Store, tag: str) {
++    if s.filling { s.settle(); s.filling = true }
+     if s.find_tag(tag) is .Ok(i) { let _ = try s.slots.remove(i) }
+ }
+ 
+diff --git a/mac/blood-ffi/broken/quick.txt b/mac/blood-ffi/broken/quick.txt
+index 1f4e161a..4d2d5c66 100644
+--- a/mac/blood-ffi/broken/quick.txt
++++ b/mac/blood-ffi/broken/quick.txt
+@@ -42,3 +42,7 @@ quick_key_memo_count|mac/quick_calls.blood|s/|mut m| { m.wipe(); true }/|mut m|
+ quick_key_memo_open|mac/quick_calls.blood|s/.Some(.None) => hold_memo(Memo.empty(), mut out)/.Some(.None) => NONE/
+ quick_key_memo_new|mac/quick_calls.blood|s/    hold_memo(Memo.empty(), mut out)$/    if out.len() > 9 { return NONE } else { hold_memo(Memo.empty(), mut out) }/
+ quick_key_memo_clear|mac/quick_calls.blood|s/    out\[0\] = 1$/    out[0] = 0/
++quick_key_operations|quick/build.blood|s/^    inputs.dedup()$//
++quick_store_to_bytes|quick/quick.blood|s/^    new.sort_by(|a, b| std.text.cmp(a.tag, b.tag))$//
++quick_store_to_bytes|quick/build.blood|s/fn Groups.settle_names(mut g: Groups) { .* }/fn Groups.settle_names(mut g: Groups) { let _ = g.by_name.len() }/
++quick_store_find_finish|quick/build.blood|s/fn Groups.settle_hosts(mut g: Groups) { .* }/fn Groups.settle_hosts(mut g: Groups) { let _ = g.by_host.len() }/
+diff --git a/mac/blood-ffi/quick_calls.blood b/mac/blood-ffi/quick_calls.blood
+index 8b532624..c7897241 100644
+--- a/mac/blood-ffi/quick_calls.blood
++++ b/mac/blood-ffi/quick_calls.blood
+@@ -193,6 +193,22 @@ fn find_in_entries_(entries: [u8], recent: [u8], query: [u8], mut out: [u8]) ->
+     }
+ }
+ 
++/// `quick_key_operations`: how many points a rebuild with an empty memo asks for. No point is worked out.
++@export("vb_mac_quick_key_operations")
++pub fn vb_mac_quick_key_operations(entries: [u8], mut out: [u8]) -> i32 {
++    defer unlock.cover_stack()
++    key_operations_(entries, mut out)
++}
++
++@inline(never)
++fn key_operations_(entries: [u8], mut out: [u8]) -> i32 {
++    let .Some(all) = entries_of(entries) else { return NONE }
++    defer mac.wire.wipe_all(mut all)
++    let b = std.bytes.Bytes.new()
++    b.push_u32_le((provide { List } { quick.key_operations(all) }).to_u32())
++    mac.wire.put(b, mut out)
++}
++
+ /// `changed_since`: device.rs's, whose port has a type of its own for an entry.
+ @export("vb_mac_changed_since")
+ pub fn vb_mac_changed_since(entries: [u8], seen: u64, mine: [u8], mut out: [u8]) -> i32 {
+diff --git a/mac/blood-ffi/schema/19-quick.toml b/mac/blood-ffi/schema/19-quick.toml
+index 8b629446..5d7ed387 100644
+--- a/mac/blood-ffi/schema/19-quick.toml
++++ b/mac/blood-ffi/schema/19-quick.toml
+@@ -37,6 +37,12 @@ params = [{ name = "entries", type = "list<Entry>" }, { name = "recent", type =
+ result = "list<FoundLogin>"
+ throws = "MacError"
+ 
++[[functions]]
++name = "quick_key_operations"
++doc = "How many points a rebuild with an empty memo asks for, without a rebuild."
++params = [{ name = "entries", type = "list<Entry>" }]
++result = "u32"
++
+ [[functions]]
+ name = "changed_since"
+ params = [{ name = "entries", type = "list<Entry>" }, { name = "seen", type = "u64" }, { name = "mine", type = "list<string>" }]
+diff --git a/mac/differential/src/quick.rs b/mac/differential/src/quick.rs
+index 257ccf20..fc8c1927 100644
+--- a/mac/differential/src/quick.rs
++++ b/mac/differential/src/quick.rs
+@@ -289,6 +289,9 @@ fn reopen(u: &(u8, Arc<UnlockedVault>), own: &[u8], s: &[u8], at: u8) -> Memo {
+     m
+ }
+ 
++/// "www.bank12.co.uk" -> "bank12".
++fn sites_name(host: &str) -> String { host.split('.').find(|l| !["www", "login"].contains(l)).unwrap_or("").into() }
++
+ pub fn cases(r: &mut Rng, scale: u64) {
+     // Two open vaults, 31 and 33.
+     let mut open = vec![];
+@@ -314,6 +317,27 @@ pub fn cases(r: &mut Rng, scale: u64) {
+         case("quick_store_passkeys_finish", &[b"example.com", &[0; 4], &a], &[object(40)], None);
+     }
+ 
++    // Hundreds of sites, some of one name: the order of the slots and of a name's rows, and what a later rebuild keeps.
++    for n in 0..scale {
++        let key = device(r);
++        let mut many: Vec<Entry> = crate::list::large(600).into_iter().map(|e| Entry { quick: true, ..e }).collect();
++        for i in (0..600).step_by(7) { let e = many[(i * 5 + 3) % 600].clone(); many[i].alt_hosts = vec![e.host]; }
++        for i in (0..600).step_by(5) { let h = many[i].host.replace(".com", ".org"); many[(i * 3 + 1) % 600].host = h; }
++        let i = r.below(600) as usize;
++        many.rotate_left(i);
++        case("quick_key_operations", &[&F::default().entries(&many).0], &[], Some(F::default().u32(quick_key_operations(many.clone())).0));
++        case("quick_key_memo_new", &[], &[], makes(50));
++        let m = Memo { at: 50, memo: QuickKeyMemo::new() };
++        let recent: Vec<String> = many.iter().step_by(9).map(|e| e.id.clone()).collect();
++        let o = rebuild(r, key, 2, &m, &many, &recent, 16 - n as u32 % 16, &[], 42).unwrap();
++        for i in 0..20 { let q = if i % 2 == 0 { many[i * 11].host.clone() } else { sites_name(&many[i * 13].host) }; o.look(if i % 2 == 0 { 0 } else { 2 }, &q, &[], &[]); }
++        ends(42);
++        // One more, as a save makes it.
++        many.push(login(r, 900));
++        if rebuild(r, key, 2, &m, &many, &recent, 3, &[], 42).is_some() { ends(42); }
++        ends(50);
++    }
++
+     for n in 0..70 * scale {
+         let key = device(r);
+         let most = if n % 20 == 7 { 250 } else { 18 };
+@@ -324,6 +348,7 @@ pub fn cases(r: &mut Rng, scale: u64) {
+             let q = query(r);
+             case("quick_find_in_entries_ranked", &[&frame, &marked, q.as_bytes()], &[], many(quick_find_in_entries_ranked(entries.clone(), recent.clone(), q.clone()), found));
+             let seen = if r.chance(3) { when(r) } else { entries.first().map_or(5, |e| e.updated_at.wrapping_sub(r.below(2))) };
++            case("quick_key_operations", &[&frame], &[], Some(F::default().u32(quick_key_operations(entries.clone())).0));
+             case("changed_since", &[&frame, &marked], &[seen], Some(F::default().u32(changed_since(entries.clone(), seen, recent.clone())).0));
+         }
+         let decoys = *r.pick_of(&[0u32, 0, 1, 7, 16, 17]);
+@@ -434,6 +459,7 @@ pub fn cases(r: &mut Rng, scale: u64) {
+     for bad in [&b""[..], &[1, 0, 0, 0], &[255; 9], &e[..e.len() - 1]] {
+         case("quick_find_in_entries_ranked", &[bad, &[0; 4], b"x"], &[], None);
+         case("changed_since", &[bad, &[0; 4]], &[0], None);
++        case("quick_key_operations", &[bad], &[], None);
+         case("quick_store_rebuild_begin", &[bad], &[0], None);
+         case("quick_store_upsert_begin", &[b"x.com", bad], &[object(40)], None);
+         case("quick_store_upsert_edit_begin", &[b"x.com", b"u", bad], &[object(40)], None);
