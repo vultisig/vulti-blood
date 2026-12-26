@@ -290,9 +290,10 @@ So one device's whole share of an SSH key stays after each SSH signature. One sh
   two shares were combined into a signature, which `aggregate` checks.
 - **Tests**, `tests/key_wipe.rs`, five and a control. With only the first patch: x86-64, 4 fail in dev and 3 in release; both ARM kinds, 4 fail in dev and in release. The one of `commit` never failed. With both: all pass
   everywhere, dev and release. fmt and clippy clean.
-<!-- SUITES9 -->
-- **PENDING when committed:** the whole suite in release, and the cost in time.
-<!-- /SUITES9 -->
+- **The whole suite, both patches,** passed / failed / ignored: dev 640 / 2 / 15, release 649 / 0 / 8. That is section 7's 634 and 643 and the six of `key_wipe.rs`. The two dev failures are the same two of
+  `protocol_wipes`, there without any patch.
+- **Cost: small, and not measured well.** The machine's speed drifted while this ran: single rounds of the same program differ by up to a factor of two. Least of 14 alternating rounds, microseconds, before and with both
+  (`results/fix3-time.txt`): `create` 32.0 and 33.4; `register` 92.1 and 96.8; `commit` 185.1 and 183.6; `cosign` 544.0 and 546.8; `commit` with `sign_share` 554.2 and 545.7. A wipe took 0.3 to 3 in section 7.
 - **Not run on ARM:** the rest of the suite. **Not looked for:** the FROST nonces themselves; reshare and DKG. macOS and iOS: not run.
 - `cosign` now wipes three times, once of its own and once for each round it calls.
 

@@ -1,0 +1,252 @@
+# before
+Passkey::assert 88.9
+UnlockedVault::sign_retirement 263.3
+Passkey::create 32.5
+Passkey::register 94.1
+frost::commit 187.1
+frost::cosign 544.0
+commit, then sign_share 564.3
+SoftwareIdentity::sign 45.5
+# both
+Passkey::assert 86.5
+UnlockedVault::sign_retirement 350.8
+Passkey::create 35.1
+Passkey::register 96.8
+frost::commit 183.6
+frost::cosign 562.8
+commit, then sign_share 734.4
+SoftwareIdentity::sign 48.3
+# before
+Passkey::assert 85.6
+UnlockedVault::sign_retirement 347.4
+Passkey::create 40.9
+Passkey::register 117.5
+frost::commit 245.7
+frost::cosign 721.1
+commit, then sign_share 720.7
+SoftwareIdentity::sign 45.8
+# both
+Passkey::assert 71.4
+UnlockedVault::sign_retirement 283.7
+Passkey::create 35.0
+Passkey::register 100.1
+frost::commit 200.7
+frost::cosign 547.4
+commit, then sign_share 545.7
+SoftwareIdentity::sign 48.8
+# before
+Passkey::assert 87.5
+UnlockedVault::sign_retirement 357.4
+Passkey::create 41.4
+Passkey::register 118.9
+frost::commit 248.7
+frost::cosign 634.7
+commit, then sign_share 619.1
+SoftwareIdentity::sign 45.9
+# both
+Passkey::assert 86.8
+UnlockedVault::sign_retirement 315.6
+Passkey::create 38.0
+Passkey::register 112.3
+frost::commit 221.2
+frost::cosign 644.3
+commit, then sign_share 593.2
+SoftwareIdentity::sign 47.5
+# before
+Passkey::assert 86.5
+UnlockedVault::sign_retirement 350.7
+Passkey::create 41.4
+Passkey::register 120.2
+frost::commit 247.6
+frost::cosign 724.4
+commit, then sign_share 594.2
+SoftwareIdentity::sign 36.5
+# both
+Passkey::assert 71.7
+UnlockedVault::sign_retirement 263.2
+Passkey::create 33.5
+Passkey::register 98.0
+frost::commit 188.2
+frost::cosign 568.9
+commit, then sign_share 736.5
+SoftwareIdentity::sign 49.0
+# before
+Passkey::assert 88.7
+UnlockedVault::sign_retirement 268.8
+Passkey::create 32.1
+Passkey::register 111.1
+frost::commit 245.7
+frost::cosign 751.7
+commit, then sign_share 740.6
+SoftwareIdentity::sign 47.1
+# both
+Passkey::assert 86.8
+UnlockedVault::sign_retirement 347.2
+Passkey::create 42.5
+Passkey::register 122.9
+frost::commit 245.8
+frost::cosign 733.4
+commit, then sign_share 549.6
+SoftwareIdentity::sign 38.8
+# before
+Passkey::assert 85.5
+UnlockedVault::sign_retirement 353.6
+Passkey::create 40.8
+Passkey::register 117.8
+frost::commit 249.4
+frost::cosign 585.4
+commit, then sign_share 554.2
+SoftwareIdentity::sign 69.8
+# both
+Passkey::assert 86.5
+UnlockedVault::sign_retirement 265.3
+Passkey::create 33.4
+Passkey::register 98.0
+frost::commit 186.9
+frost::cosign 739.4
+commit, then sign_share 728.0
+SoftwareIdentity::sign 39.3
+# before
+Passkey::assert 85.3
+UnlockedVault::sign_retirement 347.7
+Passkey::create 40.9
+Passkey::register 117.9
+frost::commit 249.2
+frost::cosign 659.3
+commit, then sign_share 723.0
+SoftwareIdentity::sign 40.5
+# both
+Passkey::assert 88.1
+UnlockedVault::sign_retirement 350.3
+Passkey::create 64.3
+Passkey::register 199.5
+frost::commit 347.5
+frost::cosign 1144.2
+commit, then sign_share 891.4
+SoftwareIdentity::sign 55.1
+# before
+Passkey::assert 128.5
+UnlockedVault::sign_retirement 478.9
+Passkey::create 59.7
+Passkey::register 178.5
+frost::commit 335.2
+frost::cosign 1037.2
+commit, then sign_share 1028.5
+SoftwareIdentity::sign 68.1
+# both
+Passkey::assert 93.5
+UnlockedVault::sign_retirement 364.0
+Passkey::create 44.1
+Passkey::register 123.6
+frost::commit 254.6
+frost::cosign 610.7
+commit, then sign_share 736.3
+SoftwareIdentity::sign 55.9
+# before
+Passkey::assert 86.0
+UnlockedVault::sign_retirement 303.2
+Passkey::create 32.0
+Passkey::register 92.3
+frost::commit 219.2
+frost::cosign 1005.6
+commit, then sign_share 733.4
+SoftwareIdentity::sign 45.8
+# both
+Passkey::assert 72.5
+UnlockedVault::sign_retirement 265.1
+Passkey::create 34.9
+Passkey::register 96.9
+frost::commit 208.6
+frost::cosign 950.7
+commit, then sign_share 1145.5
+SoftwareIdentity::sign 73.7
+# before
+Passkey::assert 85.1
+UnlockedVault::sign_retirement 346.1
+Passkey::create 40.8
+Passkey::register 118.1
+frost::commit 250.1
+frost::cosign 724.6
+commit, then sign_share 721.7
+SoftwareIdentity::sign 45.7
+# both
+Passkey::assert 87.4
+UnlockedVault::sign_retirement 349.0
+Passkey::create 42.8
+Passkey::register 122.5
+frost::commit 198.2
+frost::cosign 737.9
+commit, then sign_share 591.3
+SoftwareIdentity::sign 47.1
+# before
+Passkey::assert 85.4
+UnlockedVault::sign_retirement 283.0
+Passkey::create 34.1
+Passkey::register 100.7
+frost::commit 193.5
+frost::cosign 630.8
+commit, then sign_share 584.3
+SoftwareIdentity::sign 35.9
+# both
+Passkey::assert 67.8
+UnlockedVault::sign_retirement 273.1
+Passkey::create 51.0
+Passkey::register 156.7
+frost::commit 301.8
+frost::cosign 1194.1
+commit, then sign_share 732.2
+SoftwareIdentity::sign 49.1
+# before
+Passkey::assert 88.7
+UnlockedVault::sign_retirement 355.7
+Passkey::create 41.9
+Passkey::register 120.7
+frost::commit 250.0
+frost::cosign 626.4
+commit, then sign_share 570.1
+SoftwareIdentity::sign 37.7
+# both
+Passkey::assert 89.5
+UnlockedVault::sign_retirement 351.2
+Passkey::create 42.8
+Passkey::register 126.4
+frost::commit 184.4
+frost::cosign 546.8
+commit, then sign_share 731.3
+SoftwareIdentity::sign 38.9
+# before
+Passkey::assert 89.2
+UnlockedVault::sign_retirement 262.0
+Passkey::create 32.0
+Passkey::register 92.1
+frost::commit 185.1
+frost::cosign 722.0
+commit, then sign_share 724.4
+SoftwareIdentity::sign 47.5
+# both
+Passkey::assert 86.9
+UnlockedVault::sign_retirement 349.9
+Passkey::create 42.8
+Passkey::register 123.0
+frost::commit 200.3
+frost::cosign 591.1
+commit, then sign_share 582.3
+SoftwareIdentity::sign 39.5
+# before
+Passkey::assert 85.5
+UnlockedVault::sign_retirement 348.5
+Passkey::create 41.1
+Passkey::register 118.0
+frost::commit 245.8
+frost::cosign 570.9
+commit, then sign_share 584.9
+SoftwareIdentity::sign 46.8
+# both
+Passkey::assert 71.4
+UnlockedVault::sign_retirement 267.4
+Passkey::create 42.3
+Passkey::register 122.7
+frost::commit 239.8
+frost::cosign 733.0
+commit, then sign_share 742.8
+SoftwareIdentity::sign 47.2
