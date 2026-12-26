@@ -36,7 +36,8 @@ handles() {
     d=$work/handles/$1; mkdir -p "$d"; cp "$here"/handles/* "$d/"
     [ "$1" = own ] || export BLOOD_RELEASE_CC=clang
     { (cd "$d" && blood check && blood build handles --release --emit staticlib --emit-header handles.h -o libh.a) > "$d/log" 2>&1 \
-        && cc -O2 -I"$d" "$d/host.c" "$d/libh.a" -o "$d/host" -lm -lpthread -ldl && "$d/host"; } > "$d/said" 2>&1 || echo "FAIL  handles, $1" >> "$d/said"
+        && cc -O2 -I"$d" "$d/host.c" "$d/libh.a" -o "$d/host" -lm -lpthread -ldl && "$d/host" \
+        && cc -O2 -I"$d" "$d/wipe.c" "$d/libh.a" -o "$d/wipe" -lm -lpthread -ldl && "$d/wipe"; } > "$d/said" 2>&1 || echo "FAIL  handles, $1" >> "$d/said"
 }
 handles own & handles clang & wait
 for b in own clang; do echo "handles, $b:"; cat "$work/handles/$b/said"; done

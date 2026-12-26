@@ -43,7 +43,14 @@ The schema (`mac/blood-ffi/schema/*.toml`) is the single source of the header an
 > - **A second thread is refused as busy, not made to wait** (over half of 400,000 calls from 4 threads). The Swift class needs a lock of its own.
 > - **A trap while an object is lent loses it for good**: it answers no more, cannot be freed, and so is never wiped. The app must treat that as a lock.
 > - 65,536 slots in the process (65,532 more were made, then a trap with code 5).
-> - `box_retire_wipe` wipes the object's own cell. What it points to on the heap is the type's to wipe (from its documentation, not measured).
+> - **Wiping is not by itself.** `wipe.c` searched the process's memory for 32 made-up bytes held in an object: one copy while it lives; after a plain
+>   drop **still there**; after `box_retire_wipe` none (both back ends). It wipes the object's own cell only: lists and texts it points to are the type's to wipe.
+>   Registers were not looked at, and a copy in pieces would not be seen.
+>
+> **For the 145 stateful calls:** all 20 kinds of object can be a `u64` in a Swift class, with one lock, whose `close` and `deinit` retire it with a wipe. No whole vault
+> read again on each call (why way 2 was there), no thread per vault, no key shares in Swift. **I would build that way**; callbacks stay as below, and a callback made while
+> an object is lent must not come back to that object (it would be refused as busy). Not tried: arm64, a real port's object, `box_new_shared` with a type that is not `Portable`.
+> `tools/blood-swift` was not compared with our generator: its source is not on this machine, and adding upstream's repository here was refused.
 >
 > The unlock step is not built and waits for the owner and a cryptographer; this changes what to ask them. The rest of this section is as first written.
 

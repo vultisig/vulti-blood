@@ -39,3 +39,36 @@ pub struct Other { n: u64 }
 }
 
 @export("rh_free") pub fn rh_free(h: u64) -> u32 { if std.hot.try_box_drop<Names>(h) { 1 } else { 0 } }
+
+/// 32 made-up bytes, for the search of memory in wipe.c.
+pub struct Held { key: [u8; 32] }
+
+@export("rh_held") pub fn rh_held(seed: u64) -> u64 {
+    let v = Held { key: [0; 32] }
+    for i in 0..32 { v.key[i] = ((seed * (2 * i + 1)) >> 24 & 255).to_u8() }
+    defer std.mem.volatile_zero(mut v.key)
+    std.hot.box_new_shared(Held { key: v.key })
+}
+
+/// Uses the bytes where they lie.
+@export("rh_held_sum") pub fn rh_held_sum(h: u64) -> i64 {
+    match std.hot.try_with_box<Held, i64>(h, |v| { let n: i64 = 0; for b in v.key { n = n + b.to_i64() }; n }) {
+        .Some(n) => n,
+        .None => -1,
+    }
+}
+
+/// Ends the object: 0 by a plain drop, 1 by box_retire_wipe.
+@export("rh_held_end") pub fn rh_held_end(h: u64, wipe: u32) -> u32 {
+    if wipe == 0 { return if std.hot.try_box_drop<Held>(h) { 1 } else { 0 } }
+    match std.hot.try_box_lease<Held>(h, std.hot.box_key<Held>()) {
+        .Claimed { value } => {
+            let (lease, v) = move value
+            std.mem.volatile_zero(mut v.key)
+            std.hot.box_retire_wipe(move lease)
+            1
+        },
+        .Invalid => 0,
+        .Busy => 0,
+    }
+}

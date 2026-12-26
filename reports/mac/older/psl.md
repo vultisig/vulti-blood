@@ -22,3 +22,6 @@ Not checked: names that `sites.rs` never asks (capitals, empty labels, a dot at 
 **For the owner**
 - The rules are Mozilla's, under the Mozilla Public License 2.0; the crate that carries them is under MIT. Vulti ships them already, compiled in. If Blood's copy ever ships it needs the same notice.
 - The crate's 25 names are a fault of the crate, by reading the published algorithm. All of them are inside hosting companies' own domains.
+
+Source: crate `psl` 2.1.265 as locked, `src/list.rs`, sha256
+`c7b9924f9f0ae84c0800f224608b9b55d142f431eaeb4ef7110347522d7ea718`.
