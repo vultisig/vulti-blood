@@ -10,7 +10,7 @@ Nothing was sent upstream. Scripts, raw output and corrections to them: `upstrea
 | 1. Get and build 0.0.23 | done |
 | 2. Gap list | done |
 | 3. Move the fork | pushed: `vulti/all-0.0.23` at 0236ff9a. Its own test files pass but for what plain 0.0.23 fails too. **The compiler's whole suite is running on it**, not finished |
-| 4. Ports | stock 0.0.23: 7 primitives on both back ends, 16 ports above them on the built-in one, 0 mismatches; the primitives' constant-time check, stack search and broken copies pass. Running: the fork, the 16 on clang, their broken copies. **Not run:** speed, arm64, the older helpers |
+| 4. Ports | stock 0.0.23: 7 primitives on both back ends, 16 ports above them on the built-in one, 0 mismatches; the primitives' constant-time check, stack search and broken copies pass. The moved fork: the 7 primitives, both back ends, 0 mismatches. Not finished: the 16 on clang and on the fork, their broken copies. **Not run:** speed, arm64, the older helpers |
 | 5. Adopting upstream's own | done: `upstream-0.0.23/adopting.md`, and the Swift generator in `upstream-0.0.23/blood-swift.md` |
 
 ## Answer so far
@@ -151,3 +151,20 @@ The ports above them, built-in back end only so far (sources of main as of this 
 | sync | 3,153,050 | 0 | 12 | `1a7edd716262e33b` |
 
 The machine's disk filled twice, with this work's own caches: the runs it stopped are not counted above and were or are being repeated.
+
+## The primitives on the moved fork
+
+The same runs, compiler built from tree d59afabf (the branch's files but for one comment and six test files). 0 mismatches in every row, both back ends.
+
+| Primitive | Comparisons, each back end | Tests | Library, built-in | clang 18 |
+|---|---:|---:|---|---|
+| xchacha | 1,000,000 | 6 | `6508c0628cb449e6` | `6a67a3130e3f0dec` |
+| mlkem | 1,856,000 | 7 | `eff273160bdba93e` | `29c69df407744e24` |
+| mldsa | 2,466,994 | 9 | `f14386f0572d1091` | `3b111c1f218960a2` |
+| frost | 2,580,000 | 11 | `845fa3a51dd1de9a` | `759cf558124477b6` |
+| p256 | 3,978,311 | 17 | `6efe53b90f7495cd` | `40b18a24db71f61b` |
+| p384 | 4,018,230 | 16 | `b79af05ecc5543fe` | `f6b24fa05f896cf3` |
+| keys | 197,446,439 | 22 | `57ce65164e574dba` | `e833c3193350bf24` |
+
+Also on the fork, on Linux: the Mac app's whole library, 184 functions, against the Rust, 5,939,390 cases on both back ends together, 0 wrong (`build-macos.md`). Its broken copies did not
+finish: the run reached its time limit there.
