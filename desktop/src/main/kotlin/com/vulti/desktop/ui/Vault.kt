@@ -1266,6 +1266,7 @@ fun PendingList(state: UiState, a: DesktopActions) {
     BarPage(title = pendingTitle(state.pending.size), leading = { BackArrow(a) }) {
         if (state.pending.isEmpty()) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Hint(tr("None||nothing here")) }; return@BarPage }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = Gutter, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            state.formError?.let { item { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) } }
             items(state.pending, key = { it.record }) { p ->
                 VCard {
                     Column(Modifier.padding(16.dp)) {

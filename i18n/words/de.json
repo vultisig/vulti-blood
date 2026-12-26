@@ -1393,6 +1393,7 @@
  "Unchanged for over a year": "Seit über einem Jahr unverändert",
  "Unexpected: {0}": "Unerwartet: {0}",
  "Unlock": "Entsperren",
+ "A new password or 2FA key for this login still waits for your review, and the site may already have it. Keep or discard it first, then change the site or username.": "Ein neues Passwort oder ein 2FA-Schlüssel für diesen Login wartet noch auf deine Prüfung, und die Website verwendet es vielleicht schon. Behalte oder verwirf die Änderung zuerst, dann ändere die Website oder den Benutzernamen.",
  "Unlock Vulti to change a login's site.": "Entsperre Vulti, um die Website eines Logins zu ändern.",
  "Unlock Vulti to fill a card.": "Entsperre Vulti, um eine Karte auszufüllen.",
  "Unlock to add the file": "Entsperre, um die Datei hinzuzufügen",

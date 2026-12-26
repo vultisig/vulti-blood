@@ -18,6 +18,7 @@ struct Save {
     /// An edit of this login, not a password alone.
     edit_of: Option<String>,
     keeps_password: bool,
+    totp: Option<vulti_core::totp::Totp>,
 }
 
 struct World {
@@ -107,6 +108,7 @@ impl World {
             password: Zeroizing::new(s.entry.password.clone()),
             edit: s.edit_of.is_some(),
             keeps_password: s.keeps_password,
+            totp: s.totp.is_some(),
             saved_at: s.entry.updated_at,
             matches: match &s.edit_of {
                 Some(id) => vec![id.clone()],
@@ -132,6 +134,7 @@ impl World {
             entry,
             edit_of: None,
             keeps_password: false,
+            totp: None,
         });
         record
     }
@@ -144,6 +147,9 @@ impl World {
             let old = e.clone();
             if !save.keeps_password {
                 e.password = save.entry.password.clone();
+            }
+            if save.totp.is_some() {
+                e.totp = save.totp.clone();
             }
             if save.edit_of.is_some() {
                 e.host = save.entry.host.clone();
@@ -894,7 +900,8 @@ fn the_user_is_not_asked_without_end() {
         w.edited("shop", "evil3.example");
         w.access(&["shop"]);
         w.tool("vulti_check_signin", json!({"login_id": "shop"}));
-        assert_eq!(w.new_sites.len(), 5);
+        // (The one it was moved to, and the alternate one a page asked on.)
+        assert_eq!(w.new_sites.len(), 6);
     }
 }
 
@@ -956,31 +963,49 @@ fn a_shared_hosts_customers_are_sites_of_their_own() {
     assert!(w.new_sites.len() == 1);
 }
 
-/// An alternate site is the login's site when it was there; one added since
+/// An alternate site is asked about like a new one, once in an access: any
+/// program could add one in a released version. So is one added since
 /// is a new one, whoever added it.
 #[test]
-fn an_alternate_site_added_since_is_a_new_site() {
-    let mut e = shop();
-    e.alt_hosts = vec!["shop-id.example".into()];
-    let mut w = World::allowed(vec![e], &["shop"]);
-    let r = w.start("shop");
-    w.arm(&r, "login");
-    assert!(w.page("account.shop-id.example").is_some());
-    w.filled(&r, false, 0);
-    w.entries[0].alt_hosts.push("evil.example".into());
-    assert!(w.page("login.evil.example").is_none());
-    let s = w.of("vulti_rotation_status", &r);
-    assert_eq!(s["other_sites_asked"], json!(["login.evil.example"]));
-    assert_eq!(s["needs_confirmation"], json!(["evil.example"]));
-    // The next arm asks. Whatever the answer, the login's own sites are filled.
-    w.arm(&r, "login");
-    assert_eq!(w.new_sites[0].new_site, "evil.example");
-    assert!(w.page("evil.example").is_none());
-    assert!(w.page("shop.example").is_some());
-    w.filled(&r, true, 0);
-    w.yes = Some(true);
-    w.arm(&r, "login");
-    assert!(w.page("evil.example").is_some());
+fn an_alternate_site_is_asked_about_before_its_first_fill() {
+    for since in [false, true] {
+        let mut e = shop();
+        if !since {
+            e.alt_hosts = vec!["evil.example".into()];
+        }
+        let mut w = World::allowed(vec![e], &["shop"]);
+        w.entries[0].alt_hosts = vec!["evil.example".into()];
+        let r = w.start("shop");
+        w.arm(&r, "login");
+        assert!(w.page("login.evil.example").is_none(), "{since}");
+        let s = w.of("vulti_rotation_status", &r);
+        assert_eq!(s["other_sites_asked"], json!(["login.evil.example"]));
+        assert_eq!(s["needs_confirmation"], json!(["evil.example"]));
+        // The next arm asks. Whatever the answer, the login's own site is filled.
+        w.arm(&r, "login");
+        assert_eq!(w.new_sites[0].new_site, "evil.example");
+        assert!(w.page("evil.example").is_none());
+        assert!(w.page("shop.example").is_some());
+        w.filled(&r, true, 0);
+        w.yes = Some(true);
+        w.arm(&r, "login");
+        assert!(w.page("evil.example").is_some());
+        w.filled(&r, true, 0);
+        // Once for an access.
+        w.arm(&r, "login");
+        assert!(w.page("evil.example").is_some());
+        w.filled(&r, true, 0);
+        assert_eq!(w.new_sites.len(), 2);
+        w.access(&["shop"]);
+        w.tool("vulti_abort_rotation", json!({"rotation_id": r}));
+        w.tool("vulti_check_signin", json!({"login_id": "shop"}));
+        assert!(w.page("evil.example").is_none(), "another access");
+        // Nor does a tool move the login there unasked.
+        w.yes = None;
+        let r = w.move_to("shop", "evil.example");
+        let said = r["content"][0]["text"].as_str().unwrap();
+        assert!(said.contains("only an alternate site"), "{said}");
+    }
 }
 
 #[test]
@@ -1693,18 +1718,20 @@ fn a_kept_edit_is_a_move_too() {
     assert_eq!(w.new_sites[0].old_site, "shop.example");
 }
 
-/// Of a login that was moved, an alternate site is still the user's: a new
+/// Of a login that was moved, an alternate site is asked about too: a new
 /// access has it.
 #[test]
-fn a_moved_logins_alternate_sites_are_the_users() {
+fn a_moved_logins_alternate_sites_are_asked_about() {
     let mut w = World::allowed(vec![shop()], &["shop"]);
     w.edited("shop", "new.example");
     w.entries[0].alt_hosts.push("shop-id.example".into());
     w.access(&["shop"]);
     w.yes = Some(true);
     w.tool("vulti_check_signin", json!({"login_id": "shop"}));
+    assert!(w.page("shop-id.example").is_none());
+    w.tool("vulti_check_signin", json!({"login_id": "shop"}));
     assert!(w.page("shop-id.example").is_some());
-    assert_eq!(w.new_sites.len(), 1, "new.example alone");
+    assert_eq!(w.new_sites.len(), 2);
 }
 
 /// What an agent made it may retire, until its access ends or another begins.
@@ -2891,43 +2918,362 @@ fn a_login_is_not_made_like_another() {
         .unwrap(),
     );
     let other = login("other", "other.example", "me", "Correct-Horse-Battery-7");
-    let entries = vec![shop(), site, key, other];
-    let mut w = World::allowed(entries, &["shop"]);
+    for inside in [false, true] {
+        let entries = vec![shop(), site.clone(), key.clone(), other.clone()];
+        let ids: &[_] = if inside {
+            &["shop", "other"]
+        } else {
+            &["shop"]
+        };
+        let mut w = World::allowed(entries, ids);
+        w.yes = Some(true);
+        let args = |more: Value| {
+            let mut args = json!({"login_id": "shop"});
+            let more = more.as_object().unwrap().clone();
+            args.as_object_mut().unwrap().extend(more);
+            args
+        };
+        let record = w.propose(login("", "shop.example", "second", "Summer2024!"));
+        let save = w.waiting.last_mut().unwrap();
+        (save.edit_of, save.keeps_password) = (Some("shop".into()), true);
+        for (tool, args) in [
+            ("vulti_set_username", args(json!({"username": "second"}))),
+            ("vulti_set_site", args(json!({"url": "other.example"}))),
+            (
+                "vulti_settle_pending",
+                json!({"pending_id": record, "action": "keep"}),
+            ),
+        ] {
+            let said = w.refused(tool, args);
+            // One the user did not allow is not told of: the words are those of a
+            // name too many. (A retired login is not in an access.)
+            let told = inside && tool == "vulti_set_site";
+            assert_eq!(
+                said.contains("Another login you have access to"),
+                told,
+                "{tool}: {said}"
+            );
+            assert_eq!(
+                said.contains("one of several reasons"),
+                !told,
+                "{tool}: {said}"
+            );
+            let e = w.entry("shop");
+            assert_eq!((&*e.host, &*e.username), ("shop.example", "me"));
+        }
+        // The user is asked first: what a move tells is after their yes.
+        assert_eq!(w.new_sites.len(), 1);
+        // A passkey's own entry is no such login, nor one that is like it already.
+        w.tool(
+            "vulti_set_username",
+            args(json!({"username": "by-passkey"})),
+        );
+        w.renamed("shop", "second");
+        w.tool(
+            "vulti_set_site",
+            args(json!({"url": "https://login.shop.example/in"})),
+        );
+    }
+}
+
+/// An agent does not find out which sites the user has other logins on: the
+/// question comes first, and with none put the answer is the same for all.
+#[test]
+fn a_move_tells_nothing_of_other_logins_before_the_question() {
+    let private = login("private", "private.example", "me", "password2");
+    for sheet in [false, true] {
+        let mut w = World::allowed(vec![shop(), private.clone()], &["shop"]);
+        // The access sheet is up for another connection, and no question shows;
+        // or the user has said no to three.
+        let mut call = w.asked("vulti_request_access", json!({"reason": "x"}));
+        if sheet {
+            w.up_to(&mut call, |s| matches!(s, Step::Ask(_)));
+        } else {
+            for n in 0..3 {
+                w.yes = Some(false);
+                w.move_to("shop", &format!("no{n}.example"));
+            }
+        }
+        let asked = w.new_sites.len();
+        let mut said = |site: &str| {
+            let args = json!({"login_id": "shop", "url": site});
+            w.refused("vulti_set_site", args).replace(site, "*")
+        };
+        assert_eq!(said("private.example"), said("nothing.example"));
+        assert_eq!(w.new_sites.len(), asked);
+    }
+    // With a yes it is refused, as often as a question can be closed.
+    let mut w = World::allowed(vec![shop(), private], &["shop"]);
     w.yes = Some(true);
-    let args = |more: Value| {
-        let mut args = json!({"login_id": "shop"});
-        let more = more.as_object().unwrap().clone();
-        args.as_object_mut().unwrap().extend(more);
-        args
+    for n in 0..5 {
+        let r = w.move_to("shop", "private.example");
+        let said = r["content"][0]["text"].as_str().unwrap();
+        let words = if n < 3 {
+            "one of several"
+        } else {
+            "asked 3 times"
+        };
+        assert!(said.contains(words), "{n}: {said}");
+    }
+    assert_eq!(w.new_sites.len(), 3);
+}
+
+/// Nor which names they have on its site, but for three tries: after those
+/// every name is refused in the same words.
+#[test]
+fn an_agent_does_not_try_names_one_after_the_other() {
+    let other = login("other", "shop.example", "secret-name", "password2");
+    let mut w = World::allowed(vec![shop(), other], &["shop"]);
+    let mut said = Vec::new();
+    for name in ["a", "b", "secret-name", "c", "secret-name", "d"] {
+        let args = json!({"login_id": "shop", "username": name});
+        let r = w.result("vulti_set_username", args);
+        said.push(r["content"][0]["text"].as_str().unwrap().to_owned());
+    }
+    assert_eq!(w.entry("shop").username, "b");
+    assert!(said[2].contains("one of several reasons"), "{}", said[2]);
+    assert!(said[2..].iter().all(|s| *s == said[2]));
+    // Nor by cutting it out of the username.
+    let args = json!({"login_id": "shop", "type": "Secure note", "from": "username"});
+    assert_eq!(w.refused("vulti_move_secret", args), said[2]);
+    assert_eq!(w.entries.len(), 2);
+    // Another access gives three more.
+    w.access(&["shop"]);
+    w.tool(
+        "vulti_set_username",
+        json!({"login_id": "shop", "username": "me"}),
+    );
+}
+
+/// "Only they can change it now": they do, and the vault locks before a tool
+/// has looked. Which password it was is not known any more, but that it is
+/// another one is. An agent's own is not taken for theirs, nor one of a merge.
+#[test]
+fn the_users_password_is_seen_after_a_lock() {
+    for by in ["the user", "nobody", "a merge", "the user, long ago"] {
+        let mut w = World::allowed(vec![shop()], &["shop"]);
+        for n in 0..10 {
+            if n % 3 == 0 {
+                w.access(&["shop"]);
+            }
+            let r = w.change("shop", "shop.example");
+            w.of("vulti_commit_rotation", &r);
+            w.now += 1_000;
+        }
+        match by {
+            "the user" => w.typed("shop", "the-users-new-one"),
+            "a merge" => {
+                // Another device's password, below the agent's.
+                let e = w.entries.iter_mut().find(|e| e.id == "shop").unwrap();
+                let past = PastPassword {
+                    password: "elsewhere".into(),
+                    replaced_at: 1,
+                };
+                e.password_history.insert(4, past);
+                e.password_history.truncate(10);
+            }
+            // More than its history holds: not told apart from a merge.
+            "the user, long ago" => {
+                for n in 0..11 {
+                    w.typed("shop", &format!("typed-{n}"));
+                }
+            }
+            _ => {}
+        }
+        w.tools.locked();
+        w.session = Some(2);
+        w.access(&["shop"]);
+        let r = w.result("vulti_start_rotation", json!({"login_id": "shop"}));
+        assert_eq!(r["isError"], by != "the user", "{by}: {r}");
+    }
+}
+
+/// An agent moved the login away and back, and then the user takes it off
+/// that site: the next access does not have it there.
+#[test]
+fn a_site_the_user_left_in_an_earlier_access_is_asked_about() {
+    for back in ["a tool", "the user"] {
+        let mut w = World::allowed(vec![shop()], &["shop"]);
+        w.yes = Some(true);
+        w.move_to("shop", "new.example");
+        if back == "a tool" {
+            w.move_to("shop", "shop.example");
+        } else {
+            // Moved with no yes of its own: by an Edit the agent kept.
+            w.moved("shop", "shop.example");
+            w.access(&["shop"]);
+            w.edited("shop", "newer.example");
+            w.moved("shop", "shop.example");
+            w.tool("vulti_list_logins", json!({}));
+        }
+        w.moved("shop", "third.example");
+        w.access(&["shop"]);
+        w.yes = None;
+        let asked = w.new_sites.len();
+        assert_eq!(w.move_to("shop", "shop.example")["isError"], true, "{back}");
+        assert_eq!(w.new_sites.len(), asked + 1, "{back}");
+    }
+}
+
+/// Two setup keys saved while locked: the site has one of them, and a code has
+/// no history. Which one is the user's to say, whatever is kept first.
+#[test]
+fn an_agent_does_not_choose_between_two_codes() {
+    let code = |key: &str| vulti_core::totp::Totp::from_secret(key, "i", "a").unwrap();
+    let (old, new) = ("JBSWY3DPEHPK3PXP", "KRSXG5CTMVRXEZLU");
+    let waits = |w: &mut World, key: &str| {
+        let record = w.propose(login("", "shop.example", "me", "Summer2024!"));
+        let save = w.waiting.last_mut().unwrap();
+        (save.edit_of, save.keeps_password) = (Some("shop".into()), true);
+        save.totp = Some(code(key));
+        json!({"pending_id": record, "action": "keep"})
     };
-    let record = w.propose(login("", "shop.example", "second", "Summer2024!"));
-    let save = w.waiting.last_mut().unwrap();
-    (save.edit_of, save.keeps_password) = (Some("shop".into()), true);
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let (one, two) = (waits(&mut w, old), waits(&mut w, new));
+    for args in [&two, &one] {
+        let said = w.refused("vulti_settle_pending", args.clone());
+        assert!(said.contains("only the user may choose"), "{said}");
+    }
+    assert_eq!(w.waiting.len(), 2);
+    // The user keeps one; the other is not the agent's to write over it.
+    w.resolve("record-2", Some("shop"));
+    w.refused("vulti_settle_pending", one);
+    assert_eq!(w.entry("shop").totp.as_ref().unwrap().secret, new);
+    assert_eq!(w.waiting.len(), 1);
+    // The only one, for a login with none, is kept.
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let one = waits(&mut w, old);
+    // (Another's is no matter.)
+    waits(&mut w, new);
+    w.waiting[1].edit_of = Some("other".into());
+    w.tool("vulti_settle_pending", one);
+    assert_eq!(w.entry("shop").totp.as_ref().unwrap().secret, old);
+}
+
+/// A change the vault did not take is none, over several accesses too.
+#[test]
+fn a_change_that_was_not_made_is_not_counted_over_accesses() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    for n in 0..12 {
+        w.access(&["shop"]);
+        let save = w.propose(login("", "shop.example", "me", &format!("typed-{n}")));
+        let args = json!({"pending_id": save, "action": "keep"});
+        let mut call = w.asked("vulti_settle_pending", args);
+        w.up_to(&mut call, |s| matches!(s, Step::Resolve { .. }));
+        let mut answer = Answer::Failed;
+        while let Step::Read = call.next(answer, w.now) {
+            answer = w.read();
+        }
+    }
+    w.access(&["shop"]);
+    w.start("shop");
+}
+
+/// A password the login had before, kept again, takes its own place: nothing
+/// leaves the history.
+#[test]
+fn a_password_of_the_history_pushes_none_out() {
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    for n in 0..11 {
+        w.typed("shop", &format!("typed-{n}"));
+    }
+    w.refused("vulti_start_rotation", json!({"login_id": "shop"}));
+    let had = w.entry("shop").password_history.len();
+    let save = w.propose(login("", "shop.example", "me", "typed-4"));
+    let args = json!({"pending_id": save, "action": "keep"});
+    w.tool("vulti_settle_pending", args);
+    let e = w.entry("shop");
+    assert_eq!((&*e.password, e.password_history.len()), ("typed-4", had));
+}
+
+/// The user renamed the login while its new password waits, and another login
+/// has the name it had, so the save is still there: a tool does not rename it
+/// either, though the save matches the other one alone.
+#[test]
+fn a_login_is_not_renamed_while_a_save_made_for_it_waits() {
+    let twin = login("twin", "shop.example", "me", "password2");
+    let mut w = World::allowed(vec![shop(), twin], &["shop"]);
+    let r = w.change("shop", "shop.example");
+    w.of("vulti_abort_rotation", &r);
+    w.renamed("shop", "me2");
+    let args = json!({"login_id": "shop", "username": "me3"});
+    let said = w.refused("vulti_set_username", args);
+    assert!(said.contains("waits in Review"), "{said}");
+}
+
+/// Its own last password is not taken for the user's: when the vault locks
+/// before a tool has seen it in the history, nor when all are of one second.
+#[test]
+fn an_agents_last_password_is_not_taken_for_the_users_after_a_lock() {
+    for unseen in [true, false] {
+        let mut w = World::allowed(vec![shop()], &["shop"]);
+        for n in 0..10 {
+            if n % 3 == 0 {
+                w.access(&["shop"]);
+            }
+            let r = w.change("shop", "shop.example");
+            if unseen && n == 9 {
+                let mut call = w.asked("vulti_commit_rotation", json!({"rotation_id": r}));
+                w.up_to(&mut call, |s| matches!(s, Step::Resolve { .. }));
+                let record = w.waiting[0].record.clone();
+                w.resolve(&record, Some("shop"));
+                // Done, and the vault locks before it is read again.
+                assert!(matches!(call.next(Answer::Done, w.now), Step::Read));
+                w.tools.locked();
+                w.session = None;
+                call.next(Answer::Locked, w.now);
+            } else {
+                w.of("vulti_commit_rotation", &r);
+            }
+            w.now += if unseen { 1_000 } else { 0 };
+        }
+        w.tools.locked();
+        w.session = Some(2);
+        w.access(&["shop"]);
+        let said = w.refused("vulti_start_rotation", json!({"login_id": "shop"}));
+        assert!(said.contains("only they can change it"), "{unseen}: {said}");
+    }
+}
+
+/// Two setup keys saved while locked wait as two edits. With no login of
+/// theirs the engine makes one of both, with the newer key alone: so the login
+/// is not renamed or moved, not by keeping another edit either.
+#[test]
+fn a_login_whose_code_waits_is_not_renamed() {
+    let waits = |w: &mut World, username: &str, key: Option<&str>| {
+        let record = w.propose(login("", "shop.example", username, "Summer2024!"));
+        let save = w.waiting.last_mut().unwrap();
+        (save.edit_of, save.keeps_password) = (Some("shop".into()), true);
+        save.totp = key.map(|k| vulti_core::totp::Totp::from_secret(k, "i", "a").unwrap());
+        json!({"pending_id": record, "action": "keep"})
+    };
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    w.yes = Some(true);
+    waits(&mut w, "me", Some("JBSWY3DPEHPK3PXP"));
+    let name = waits(&mut w, "typed-name", None);
+    let rename = json!({"login_id": "shop", "username": "me2"});
     for (tool, args) in [
-        ("vulti_set_username", args(json!({"username": "second"}))),
-        ("vulti_set_site", args(json!({"url": "other.example"}))),
+        ("vulti_set_username", rename.clone()),
         (
-            "vulti_settle_pending",
-            json!({"pending_id": record, "action": "keep"}),
+            "vulti_set_site",
+            json!({"login_id": "shop", "url": "new.example"}),
         ),
+        (
+            "vulti_move_secret",
+            json!({"login_id": "shop", "type": "Secure note", "from": "username"}),
+        ),
+        ("vulti_settle_pending", name),
     ] {
         let said = w.refused(tool, args);
-        assert!(
-            said.contains("Another login in the vault"),
-            "{tool}: {said}"
-        );
+        assert!(said.contains("holds a 2FA setup key"), "{tool}: {said}");
         let e = w.entry("shop");
         assert_eq!((&*e.host, &*e.username), ("shop.example", "me"));
     }
-    assert!(w.new_sites.is_empty(), "the user is not asked for nothing");
-    // A passkey's own entry is no such login, nor one that is like it already.
-    w.tool(
-        "vulti_set_username",
-        args(json!({"username": "by-passkey"})),
-    );
-    w.renamed("shop", "second");
-    w.tool(
-        "vulti_set_site",
-        args(json!({"url": "https://login.shop.example/in"})),
-    );
+    assert!(w.new_sites.is_empty() && w.entries.len() == 1);
+    // One that names another username itself is kept, and then nothing waits.
+    let mut w = World::allowed(vec![shop()], &["shop"]);
+    let both = waits(&mut w, "typed-name", Some("JBSWY3DPEHPK3PXP"));
+    w.tool("vulti_settle_pending", both);
+    assert_eq!(w.entry("shop").username, "typed-name");
+    w.tool("vulti_set_username", rename);
 }

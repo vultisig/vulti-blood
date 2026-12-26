@@ -293,6 +293,7 @@ fn waiting(mut p: PendingSave) -> tools::Pending {
         password: Zeroizing::new(p.password),
         edit: p.edit_of.is_some(),
         keeps_password: p.keeps_password,
+        totp: p.changes.iter().any(|c| c == "totp"),
         saved_at: p.saved_at,
         matches: p.matches,
         retire: p.retire,

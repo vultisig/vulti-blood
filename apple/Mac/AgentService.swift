@@ -30,6 +30,7 @@ final class AgentService {
             changed: { [weak model] grant in
                 Task { @MainActor in
                     model?.agentGrant = grant.map { AppModel.AgentGrantShown(until: $0.until, count: $0.ids.count) }
+                    if let agent = model?.agent { model?.agentMadeFor = await agent.madeFor() }
                 }
             })
         model.agent = rotations

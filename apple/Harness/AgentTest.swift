@@ -247,6 +247,14 @@ enum AgentTest {
         w.yes = true
         _ = await tool(agent, "vulti_check_signin", id)
         check(await agent.fill(host: "shop-id.example")?.current == "Summer2024!", "allowed, it gets the fill")
+        // One it had before the access, the same: any program could add one once. The sheet lists it.
+        w.yes = nil
+        _ = await tool(agent, "vulti_request_access", ["reason": "x"])
+        let check2 = await tool(agent, "vulti_check_signin", id).out?["rotation_id"] as? String ?? ""
+        let before2 = await agent.fill(host: "shop-id.example")
+        let needs2 = await tool(agent, "vulti_rotation_status", ["rotation_id": check2]).out?["needs_confirmation"] as? [String]
+        check(before2 == nil && needs2 == ["shop-id.example"] && w.asks.last?.logins.first?.alternateSites == ["shop-id.example"],
+              "an alternate site from before the access waits for the user too, and the sheet lists it")
 
         // It ends with the app: one an earlier version kept is not taken on, and goes.
         let store = MemorySecrets()
@@ -382,7 +390,7 @@ enum AgentTest {
 
     /// The bank's new password waits in Review, its rotation forgotten.
     /// Another login, on a site of the page's that talks to the agent, is
-    /// made to look like the bank's, and the bank's like none: the password
+    /// made to look like the bank's: the password
     /// stays the bank's. As the core's tests and the desktop's.
     static func madeForOneLogin() async throws {
         print("-- agent: a new password is kept only for the login it was made for")
@@ -402,7 +410,6 @@ enum AgentTest {
                 await d.access()
             }
             await d.move(evil, "bank.example")
-            await d.typeName(bank, "x")
             let list = await d.call("vulti_list_pending").out?["pending"] as? [JSON] ?? []
             check(!new.isEmpty && list.map { $0["login_id"] as? String } == [bank.id], "\(leave): the new password is the bank's still")
             _ = await d.call("vulti_settle_pending", ["pending_id": list.first?["pending_id"] ?? "", "action": "keep", "site_took_it": true])
@@ -424,8 +431,9 @@ enum AgentTest {
             _ = try await d.w.session?.propose(other)
             let known = await d.call("vulti_list_pending").out?["count"] as? Int
             await d.move(evil, "bank.example")
+            // The other looks like the bank's, and the bank's is gone.
             await d.typeName(evil, "z")
-            await d.typeName(bank, "y")
+            if let gone = await d.now(bank) { _ = try await d.w.session?.delete(gone) }
             let unknown = await d.call("vulti_list_pending").out?["count"] as? Int
             let there = await d.waiting().count
             check(known == 1 && unknown == 0 && there == 1, "\(leave): an agent's save is not taken for another login")

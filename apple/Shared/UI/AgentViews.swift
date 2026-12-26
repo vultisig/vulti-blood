@@ -22,7 +22,7 @@ struct AgentAccessSheet: View {
 
     private var shown: [AgentLogin] {
         let f = filter.trimmingCharacters(in: .whitespaces).lowercased()
-        return f.isEmpty ? ask.logins : ask.logins.filter { $0.site.lowercased().contains(f) || $0.username.lowercased().contains(f) }
+        return f.isEmpty ? ask.logins : ask.logins.filter { $0.site.lowercased().contains(f) || $0.username.lowercased().contains(f) || $0.alternateSites.contains { $0.contains(f) } }
     }
 
     /// One margin for every part of the sheet, so the text, the filter row,
@@ -66,6 +66,11 @@ struct AgentAccessSheet: View {
                         }
                         .font(.caption)
                         .foregroundStyle(Palette.onSurfaceVariant)
+                        if !login.alternateSites.isEmpty {
+                            Text(tr("Alternate sites") + ": " + login.alternateSites.joined(separator: ", "))
+                                .font(.caption)
+                                .foregroundStyle(Palette.onSurfaceVariant)
+                        }
                     }
                     .padding(.leading, 4)
                 }

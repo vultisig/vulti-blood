@@ -122,11 +122,15 @@ actor AgentRotationsBefore {
     /// each change moves the earlier ones on in its history, which is not
     /// endless.
     static let mostChanges = 3
+    /// An agent gives one login another username this many times in one access.
+    static let mostNames = 3
     /// How many earlier passwords a login keeps (`PASSWORD_HISTORY`, vault.rs).
     static let history = 10
     private static let changedEnough = "This login's password was changed \(mostChanges) times in this access already, the most there can be: each change moves the earlier ones on in its history, which is not endless. A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again."
     private static let historyFull = "This login has had so many passwords since the user gave you access that one more would push one of them out of its history, and it may be the one the site has. (After a lock Vulti cannot tell them from earlier ones, and refuses too.) A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again."
-    private static let nameTaken = "Another login in the vault has this username on this site already. With both the same, Vulti can take one for a copy of the other and delete it: nothing is changed. Tell the user which login; they can do it themselves in Vulti."
+    private static let nameTaken = "Another login you have access to has this username on this site already. With both the same, Vulti can take one for a copy of the other and delete it, so nothing is changed. Tell the user which two."
+    private static let codeWaits = "An edit that waits in Review holds a 2FA setup key for this login, and the site may have it. With another site or username Vulti would not know which login it is for, and of two such keys it would drop one. Keep it with vulti_settle_pending if it is the only one and the login has no code; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that."
+    private static let notDone = "Vulti does not make this change to the login, and nothing is changed. It does not say more: it can be one of several reasons, such as how often you have tried. Tell the user what you wanted to change, and go on without it."
     private static let newWaits = "An agent's new password for this login waits in Review, and the site may have taken it. With another site or username Vulti would not know which login it is for, and would drop it. If the site showed that it took it, keep it with vulti_settle_pending; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that."
     private static let historyYours = "You have changed this login's password so often since the user last did that one more would push theirs out of its history, and it may be the one the site has. A new password that waits stays in Review, where the user can settle it. Tell them which login: only they can change it now. Once they have, ask for access again."
 
@@ -150,7 +154,7 @@ actor AgentRotationsBefore {
     /// Pending saves that hold a rotation's new password, and the login each
     /// was made for. They outlive the rotation (a lock, the end of the
     /// access), so that no other login can be made to look like theirs.
-    private var madeFor: [String: String] = [:]
+    private(set) var madeFor: [String: String] = [:]
     /// The passwords in each allowed login's history when the user gave the
     /// access, or the first of those since they set its password: an agent's
     /// change pushes out no other. Not there after a lock.
@@ -160,9 +164,35 @@ actor AgentRotationsBefore {
     /// user has set theirs. That one is gone after a lock or the end of the
     /// access, as a rotation's passwords are; then it is the one the login has
     /// at the next look.
-    private var changedBy: [String: (count: Int, last: String?)] = [:]
+    private var changedBy: [String: ByAgents] = [:]
+
+    /// `dates`: those of its history when `last` was last seen there.
+    private struct ByAgents {
+        var count: Int
+        var last: String?
+        var dates: [UInt64]?
+
+        /// Whether `e` was given another password since, and nothing else
+        /// happened to it: those dates are there under new ones. Not when they
+        /// are in another way, as after a merge, which can come of an agent's
+        /// password too. They tell only whether it is the same list as before.
+        func setSince(_ e: Entry) -> Bool {
+            guard let was = dates else { return false }
+            let now = AgentRotationsBefore.dates(of: e)
+            // With two of one second there is no telling which are new.
+            guard now.count > 1, Set(now).count == now.count else { return false }
+            return (1..<now.count).contains { new in
+                now.count == min(AgentRotationsBefore.history, was.count + new) && was.starts(with: now[new...])
+            }
+        }
+    }
+
+    private static func dates(of e: Entry) -> [UInt64] { e.passwordHistory.map(\.replacedAt) }
     /// The user is being asked: one question on the screen at a time.
     private var asking = false
+    /// How often the vault locked. A lock wipes the passwords here, and none a
+    /// call has read before it is remembered after it.
+    private var locks = 0
     /// A tool is moving a login: where it is, is not yet what the tools know.
     private var moving = false
     /// How many accesses were given.
@@ -198,8 +228,10 @@ actor AgentRotationsBefore {
             throw AgentFailure("The user did not allow it.")
         }
         // The vault may have locked while the user looked.
+        let seen = locks
         guard let now = await session(), now === s else { throw AgentFailure(Self.lockedText) }
         let after = await s.contents.entries
+        try stillUnlocked(seen)
         let minutes = min(max(choice.minutes, 1), Self.maxMinutes)
         let picked = choice.ids.intersection(all.map(\.id))
         // As the user saw them: before the question, not after it.
@@ -242,6 +274,7 @@ actor AgentRotationsBefore {
     /// be thrown away is, at the next unlock, which ends them all; one that
     /// came before this could run has nothing here left to let go of.
     func locked() async {
+        locks += 1
         let unlock = grant?.session
         guard await session() == nil, grant?.session == unlock else { return }
         for id in rotations.keys {
@@ -267,12 +300,20 @@ actor AgentRotationsBefore {
         grant?.logins[login] = a
     }
 
+    /// Login `e` is on the site the user had it on: no agent has moved it any
+    /// more.
+    private func atHome(_ e: Entry) {
+        if moved[e.id]?.site == e.host { moved[e.id] = nil }
+    }
+
     /// The logins as they are now, but while a tool moves one.
     private func look(_ entries: [Entry]) {
         guard !moving, let logins = grant?.logins else { return }
         for e in entries where !e.deleted {
             let now = Self.sites(of: e)
             if let a = logins[e.id], a.at != now { update(e.id) { $0.look(now) } }
+            // Back where the user had it: what they do from there is theirs.
+            if logins[e.id] != nil { atHome(e) }
         }
     }
 
@@ -317,12 +358,14 @@ actor AgentRotationsBefore {
         let users = usersName(e)
         if users == nil { named[e.id] = nil }
         if let before = moved[e.id], !Self.had(before, e) || after.map({ Self.had(before, $0) }) == false {
-            // Its alternate sites are the user's: no tool adds one.
-            return AgentAllowed(site: before.site, username: before.username, sites: before.sites.union(Self.alternateSites(e)),
-                                at: Self.sites(of: e))
+            return AgentAllowed(site: before.site, username: before.username, sites: before.sites,
+                                known: before.known.union(Self.alternateSites(e)), at: Self.sites(of: e))
         }
         moved[e.id] = nil
-        return AgentAllowed(site: e.host, username: users ?? e.username, sites: Self.sites(of: e), at: Self.sites(of: e))
+        // Not its alternate sites: any program could add one in a released
+        // version, and the vault does not say who did.
+        return AgentAllowed(site: e.host, username: users ?? e.username, sites: Set([Sites.ofLogin(e.host)].compactMap { $0 }),
+                            known: Self.sites(of: e), at: Self.sites(of: e))
     }
 
     /// The password that leaves `e`'s history when it is given `new` (nil: one
@@ -338,7 +381,7 @@ actor AgentRotationsBefore {
     /// so that no other call takes the same place. What there was, for `undo`.
     private func passwordChanges(_ id: String, _ new: String) -> String? {
         let was = changedBy[id]
-        changedBy[id] = ((was?.count ?? 0) + 1, new)
+        changedBy[id] = ByAgents(count: (was?.count ?? 0) + 1, last: new, dates: nil)
         update(id) { $0.changed += 1 }
         return was?.last
     }
@@ -348,15 +391,22 @@ actor AgentRotationsBefore {
         update(id) { $0.changed -= 1 }
         guard let c = changedBy[id] else { return }
         // Not back after a lock.
-        changedBy[id] = c.count > 1 ? (c.count - 1, c.last == nil ? nil : was) : nil
+        changedBy[id] = c.count > 1 ? ByAgents(count: c.count - 1, last: c.last == nil ? nil : was, dates: nil) : nil
+    }
+
+    /// How login `id`'s history looks with the agent's password in it. Not
+    /// after a lock.
+    private func seenChanged(_ id: String, _ entries: [Entry]) {
+        guard let last = changedBy[id]?.last, let e = entries.first(where: { $0.id == id && $0.password == last }) else { return }
+        changedBy[id]?.dates = Self.dates(of: e)
     }
 
     /// How many passwords agents have given `e`, as it is now, since the user
     /// last did.
     private func byAgents(_ e: Entry) -> Int {
         guard let c = changedBy[e.id] else { return 0 }
-        if let last = c.last, last != e.password { changedBy[e.id] = nil; return 0 }
-        changedBy[e.id] = (c.count, e.password)
+        if c.last.map({ $0 != e.password }) ?? c.setSince(e) { changedBy[e.id] = nil; return 0 }
+        changedBy[e.id] = ByAgents(count: c.count, last: e.password, dates: Self.dates(of: e))
         return c.count
     }
 
@@ -380,7 +430,12 @@ actor AgentRotationsBefore {
     /// Whether an agent may change `e`'s password once more in this access.
     /// Its history is all there is of the password the site has, if it took
     /// none of the new ones; and it may have taken any of them.
-    private func mayChange(_ e: Entry, _ new: String? = nil) throws {
+    private func stillUnlocked(_ seen: Int) throws {
+        guard locks == seen else { throw AgentFailure(Self.lockedText) }
+    }
+
+    private func mayChange(_ e: Entry, _ new: String?, _ seen: Int) throws {
+        try stillUnlocked(seen)
         guard let a = grant?.logins[e.id] else { throw AgentFailure("That login is not one the user allowed.") }
         guard a.changed < Self.mostChanges else { throw AgentFailure(Self.changedEnough) }
         guard byAgents(e) < Self.history else { throw AgentFailure(Self.historyYours) }
@@ -427,23 +482,43 @@ actor AgentRotationsBefore {
         return (g, answer)
     }
 
-    /// Whether `e` may get this site and username. Its new password that an
+    /// Whether an agent may choose this username for `e`. Which others its site
+    /// has is not for it to find out by trying one after the other.
+    private func mayName(_ s: VaultSession, _ e: Entry, _ username: String) async throws {
+        try await noneWaits(s, e, host: e.host, username: username)
+        guard username != e.username else { return }
+        guard (grant?.logins[e.id]?.names ?? 0) < Self.mostNames else { throw AgentFailure(Self.notDone) }
+        update(e.id) { $0.names += 1 }
+        try await notTaken(s, e, host: e.host, username: username)
+    }
+
+    /// Whether `e` may get this site and username: its new password that an
     /// agent made is found by those it has, and dropped when no login has them.
-    /// And of two logins with the same ones the engine can take one for a copy
-    /// of the other, and delete it.
-    private func mayRename(_ s: VaultSession, _ e: Entry, host: String, username: String) async throws {
+    /// So is an edit with a 2FA setup key: of two with no login one key is
+    /// left. `but`: not the edit that is being kept.
+    private func noneWaits(_ s: VaultSession, _ e: Entry, host: String, username: String, but: String? = nil) async throws {
         guard host != e.host || username != e.username else { return }
-        let contents = await s.contents
-        if contents.pending.contains(where: { $0.agentChange && ($0.matches.contains(e.id) || madeFor[$0.record] == e.id) }) {
+        let waiting = await s.contents.pending
+        if waiting.contains(where: { $0.agentChange && ($0.matches.contains(e.id) || madeFor[$0.record] == e.id) }) {
             throw AgentFailure(Self.newWaits)
         }
+        if waiting.contains(where: { $0.changes.contains("totp") && $0.record != but && $0.matches.contains(e.id) }) {
+            throw AgentFailure(Self.codeWaits)
+        }
+    }
+
+    /// Whether no other login has this site and username: of two with the same
+    /// ones the engine can take one for a copy of the other, and delete it. One
+    /// that is not in the access is not told of.
+    private func notTaken(_ s: VaultSession, _ e: Entry, host: String, username: String) async throws {
         guard let site = Sites.ofLogin(host) else { return }
         func has(_ x: Entry) -> Bool { x.username == username && Sites.ofLogin(x.host) == site }
-        if !has(e), contents.entries.contains(where: {
+        let same = await s.contents.entries.filter {
             $0.id != e.id && !$0.deleted && $0.item == nil && $0.file == nil && $0.passkey == nil && has($0)
-        }) {
-            throw AgentFailure(Self.nameTaken)
         }
+        guard !has(e), !same.isEmpty else { return }
+        let ids = grant?.ids ?? []
+        throw AgentFailure(same.allSatisfy { ids.contains($0.id) } ? Self.nameTaken : Self.notDone)
     }
 
     /// Before a tool moves login `e` to `site`, which it is not on: asks the
@@ -616,7 +691,7 @@ actor AgentRotationsBefore {
                               ageDays: Int((t > e.updatedAt ? t - e.updatedAt : 0) / 86_400),
                               weak: h?.weak != nil, reused: (h?.reused ?? 0) > 1, old: h?.old ?? false,
                               changeUrl: EntryList.agentPage(e), secondFactor: e.secondFactor, label: e.label,
-                              notes: e.notes)
+                              notes: e.notes, alternateSites: e.altHosts)
         }.sorted { ($0.site, $0.username, $0.id) < ($1.site, $1.username, $1.id) }
     }
 
@@ -777,7 +852,7 @@ actor AgentRotationsBefore {
         // then empty until the user puts the real one in.
         let username = from == "notes" || retire ? e.username
             : moved == field ? "" : field.replacingOccurrences(of: moved, with: "").trimmingCharacters(in: .whitespaces)
-        try await mayRename(s, e, host: e.host, username: username)
+        try await mayName(s, e, username)
         // Default title: the login's site, and its username when the secret
         // was not in the username.
         let name = (title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -869,10 +944,16 @@ actor AgentRotationsBefore {
         }
         let to = Sites.ofLogin(host)
         if host != e0.host, to == nil || to != Sites.ofLogin(e0.host) {
-            try await mayRename(s, e0, host: host, username: e0.username)
+            try await noneWaits(s, e0, host: host, username: e0.username)
             (s, e0) = try await confirmMove(e0, to: to ?? host)
         }
-        try await mayRename(s, e0, host: host, username: e0.username)
+        try await noneWaits(s, e0, host: host, username: e0.username)
+        do { try await notTaken(s, e0, host: host, username: e0.username) } catch {
+            // Asked about again, and counted as a question with no yes: this
+            // tells that the user has a login there.
+            update(loginId) { if $0.confirmed.remove(to ?? host) != nil { $0.asked += 1 } }
+            throw error
+        }
         var e = e0
         let old = EntryList.agentPage(e) ?? "https://\(e.host)/"
         e.host = host
@@ -892,6 +973,7 @@ actor AgentRotationsBefore {
             try await save(e, over: e0, in: s)
             let at = Self.sites(of: e)
             update(loginId) { $0.at = at }
+            atHome(e)
             // Where the user allowed it to be: theirs, at the next access too.
             if grant?.logins[loginId]?.confirmed.contains(to ?? host) == true { moved[loginId] = nil }
         }
@@ -907,7 +989,7 @@ actor AgentRotationsBefore {
         guard u.count <= 500, !u.contains("\n") else { throw AgentFailure("A username is one line, 500 characters at most.") }
         e.username = u
         if u != e0.username {
-            try await mayRename(s, e0, host: e0.host, username: u)
+            try await mayName(s, e0, u)
             e.updatedAt = max(UInt64(clock().timeIntervalSince1970), e.updatedAt + 1)
             try await save(e, over: e0, in: s)
             name(loginId, was: e0.username, given: u)
@@ -953,6 +1035,7 @@ actor AgentRotationsBefore {
     /// site), up to 4. The fills use that one as the current password.
     func start(loginId: String, style: AgentPasswordStyle, index: Int = 0) async throws -> Rotation {
         guard (0...4).contains(index) else { throw AgentFailure("password_index is 0 to 4.") }
+        let seen = locks
         let (s, g) = try await granted()
         guard g.ids.contains(loginId) else { throw AgentFailure("That login is not one the user allowed.") }
         guard let entry = await s.contents.entries.first(where: { $0.id == loginId && !$0.deleted }),
@@ -961,7 +1044,7 @@ actor AgentRotationsBefore {
         let all = [entry.password] + entry.passwordHistory.map(\.password)
         guard index < all.count, !all[index].isEmpty else { throw AgentFailure("This login has no password at that index in its history.") }
         let current = all[index]
-        try mayChange(entry)
+        try mayChange(entry, nil, seen)
         endChecks(loginId)
         for (id, _) in rotations.filter({ $0.value.entryId == loginId && $0.value.holds }) {
             // A form was filled: the site may have the new password already.
@@ -988,13 +1071,15 @@ actor AgentRotationsBefore {
         r.startedAt = clock()
         // Meanwhile the access may have ended, or another call begun one.
         let still = await session() === s
-        guard still, grant?.number == access, grant?.logins[loginId] != nil,
+        guard still, locks == seen, grant?.number == access, grant?.logins[loginId] != nil,
               !rotations.values.contains(where: { $0.entryId == loginId && $0.holds }) else {
             await throwAway(r.record, in: s)
             throw AgentFailure("The access or the login changed meanwhile; nothing was started. Ask again.")
         }
         rotations[r.id] = r
         madeFor[r.record] = loginId
+        // Review learns whose the save is.
+        changed(grant)
         return r
     }
 
@@ -1033,10 +1118,13 @@ actor AgentRotationsBefore {
     /// password, nothing to commit: it tells which one the site takes.
     func checkSignin(loginId: String, index: Int, pending: Bool) async throws -> Rotation {
         guard (0...4).contains(index) else { throw AgentFailure("password_index is 0 to 4.") }
+        var seen = locks
         var (entry, password) = try await passwordFor(loginId, index: index, pending: pending)
         if try await confirmSites(loginId, host: entry.host, asked: newSitesAsked(entry)) {
+            seen = locks
             (entry, password) = try await passwordFor(loginId, index: index, pending: pending)
         }
+        try stillUnlocked(seen)
         endChecks(loginId)
         var r = Rotation(id: Wire.hex(Wire.random(8)), entryId: entry.id, host: entry.host, username: entry.username,
                          current: password, new: "", record: "")
@@ -1063,7 +1151,7 @@ actor AgentRotationsBefore {
         // no longer knows the login of (it was started again since, or
         // another device's agent made it).
         let asItWas = e.username == a.username && Sites.ofLogin(e.host) == Sites.ofLogin(a.site)
-        let asKnown = p.username == a.username && Sites.ofLogin(p.host).map(a.sites.contains) == true
+        let asKnown = p.username == a.username && Sites.ofLogin(p.host).map(a.known.contains) == true
         return asItWas || asKnown ? login : nil
     }
 
@@ -1090,6 +1178,7 @@ actor AgentRotationsBefore {
     /// agent's new password is kept only with `siteTookIt` (the site showed
     /// it took it); an open rotation's is settled by commit or abort.
     func settlePending(_ pendingId: String, keep: Bool, siteTookIt: Bool) async throws -> JSON {
+        let seen = locks
         let (s, _) = try await granted()
         let contents = await s.contents
         guard let p = contents.pending.first(where: { $0.record == pendingId }) else {
@@ -1116,14 +1205,23 @@ actor AgentRotationsBefore {
             throw AgentFailure("An agent's new password: keep it only once the site showed it took it (site_took_it: true); otherwise discard it.")
         }
         let e = contents.entries.first { $0.id == login && !$0.deleted }
-        if keep, p.editOf != nil, !p.retire, let e { try await mayRename(s, e, host: p.host, username: p.username) }
+        // A code has no history: the one written over would be nowhere.
+        if keep, !p.retire, let e, p.changes.contains("totp"),
+           e.totp != nil || contents.pending.contains(where: { $0.record != p.record && $0.matches.contains(login) && $0.changes.contains("totp") }) {
+            throw AgentFailure("This edit holds a 2FA setup key, and the login has one already or another waits. Only one of them works on the site, and Vulti does not know which: only the user may choose, in Vulti's Review, where it stays. Tell the user which login.")
+        }
+        if keep, p.editOf != nil, !p.retire, let e {
+            try await noneWaits(s, e, host: p.host, username: p.username, but: p.record)
+            try await notTaken(s, e, host: p.host, username: p.username)
+        }
         let changes = keep && !p.retire && !p.keepsPassword && e != nil && e?.password != p.password
-        if changes, let e { try mayChange(e, p.password) }
+        if changes, let e { try mayChange(e, p.password, seen) }
         // An edit may name another site.
         if keep, p.editOf != nil { remember(login) }
         let was = changes ? passwordChanges(login, p.password) : nil
         do {
-            try await s.resolve(p, keep ? .update(entryId: login) : .reject)
+            let after = try await s.resolve(p, keep ? .update(entryId: login) : .reject)
+            if changes { seenChanged(login, after.entries) }
         } catch {
             if changes { undo(login, was) }
             throw error
@@ -1275,6 +1373,7 @@ actor AgentRotationsBefore {
     }
 
     func commit(_ id: String) async throws -> Rotation {
+        let seen = locks
         let (s, _) = try await granted()
         let r = try rotation(id)
         guard r.open else { throw AgentFailure("That rotation is \(r.state.rawValue).") }
@@ -1287,7 +1386,7 @@ actor AgentRotationsBefore {
         guard r.changeFilled || kept else { throw AgentFailure("The site's change form was never filled with this new password, so the site still has the old one. Arm a \"change\" fill and fill the change form first, or abort.") }
         let now = await s.contents
         if now.pending.contains(where: { $0.record == r.record }), let e = now.entries.first(where: { $0.id == r.entryId && !$0.deleted }) {
-            try mayChange(e, r.new)
+            try mayChange(e, r.new, seen)
         }
         try await settle(id, .update(entryId: r.entryId), in: s)
         return try rotation(id)
@@ -1321,7 +1420,8 @@ actor AgentRotationsBefore {
         if let p = await s.contents.pending.first(where: { $0.record == r.record }) {
             let was = commit ? passwordChanges(r.entryId, r.new) : nil
             do {
-                try await s.resolve(p, how)
+                let after = try await s.resolve(p, how)
+                if commit { seenChanged(r.entryId, after.entries) }
             } catch {
                 if commit { undo(r.entryId, was) } else { rotations[id]?.state = .started }
                 throw error

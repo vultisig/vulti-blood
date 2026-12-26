@@ -23,11 +23,11 @@ val SECRET_TYPES: List<String> by lazy {
 
 /**
  * A login as it was when the user allowed the agent to use it, and what they said of its sites since. Its password is
- * filled on the sites it had then ([sites]), and on a new one once the user has said yes to it ([confirmed]): the
+ * filled on the site it had then ([sites]), and on a new one once the user has said yes to it ([confirmed]): the
  * agent, or a page it read, can move a login to any address (vulti_set_site).
  */
 data class AgentAllowed(
-    val site: String, val username: String, val sites: Set<String>,
+    val site: String, val username: String, /** Where it is filled with no question. */ val sites: Set<String>,
     val confirmed: Set<String> = emptySet(), val refused: Set<String> = emptySet(),
     /** The sites it is on as the tools know it, and those the user has taken it off since: a tool asks before it goes back there. */
     val at: Set<String> = sites, val left: Set<String> = emptySet(),
@@ -35,6 +35,10 @@ data class AgentAllowed(
     val asked: Int = 0,
     /** Changes of its password by an agent. */
     val changed: Int = 0,
+    /** Usernames an agent tried to give it. */
+    val names: Int = 0,
+    /** [sites] and its alternate sites: a save made on one is its own. */
+    val known: Set<String> = at,
 ) {
     fun mayFillOn(site: String) = site !in left && (site in sites || site in confirmed)
     /** It is on [now]: what no tool changed in that, the user did. A yes is for as long as the login is there. */
@@ -42,7 +46,8 @@ data class AgentAllowed(
     /** The user said yes to [site]. */
     fun confirm(site: String) = copy(confirmed = confirmed + site, left = left - site)
     /** Why [on] is asked about. */
-    fun why(on: String) = if (on in left) "the user has taken this login off $on since they gave you access" else "this login was on $site when the user gave you access"
+    fun why(on: String) = if (on in left) "the user has taken this login off $on since they gave you access"
+        else if (on in at) "$on is only an alternate site of this login, and the user has not allowed it in this access" else "this login was on $site when the user gave you access"
     /** Whether [e] is where the user had it. */
     fun had(e: Entry) = e.host == site || com.vulti.engine.loginSite(e.host) in sites
 }
@@ -143,11 +148,15 @@ class AgentRotationsBefore(
          * history, which is not endless.
          */
         const val MOST_CHANGES = 3
+        /** An agent gives one login another username this many times in one access. */
+        const val MOST_NAMES = 3
         /** How many earlier passwords a login keeps (`PASSWORD_HISTORY`, vault.rs). */
         const val HISTORY = 10
         const val CHANGED_ENOUGH = "This login's password was changed $MOST_CHANGES times in this access already, the most there can be: each change moves the earlier ones on in its history, which is not endless. A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again."
         const val HISTORY_FULL = "This login has had so many passwords since the user gave you access that one more would push one of them out of its history, and it may be the one the site has. (After a lock Vulti cannot tell them from earlier ones, and refuses too.) A new password that waits stays in Review, where the user can settle it. Tell them which login. If it needs another change, ask for access again."
-        const val NAME_TAKEN = "Another login in the vault has this username on this site already. With both the same, Vulti can take one for a copy of the other and delete it: nothing is changed. Tell the user which login; they can do it themselves in Vulti."
+        const val NAME_TAKEN = "Another login you have access to has this username on this site already. With both the same, Vulti can take one for a copy of the other and delete it, so nothing is changed. Tell the user which two."
+        const val CODE_WAITS = "An edit that waits in Review holds a 2FA setup key for this login, and the site may have it. With another site or username Vulti would not know which login it is for, and of two such keys it would drop one. Keep it with vulti_settle_pending if it is the only one and the login has no code; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that."
+        const val NOT_DONE = "Vulti does not make this change to the login, and nothing is changed. It does not say more: it can be one of several reasons, such as how often you have tried. Tell the user what you wanted to change, and go on without it."
         const val NEW_WAITS = "An agent's new password for this login waits in Review, and the site may have taken it. With another site or username Vulti would not know which login it is for, and would drop it. If the site showed that it took it, keep it with vulti_settle_pending; if not, only the user can settle it, in Vulti. Tell them which login, and call this again after that."
         const val HISTORY_YOURS = "You have changed this login's password so often since the user last did that one more would push theirs out of its history, and it may be the one the site has. A new password that waits stays in Review, where the user can settle it. Tell them which login: only they can change it now. Once they have, ask for access again."
         const val MEANWHILE = "The vault was changed meanwhile, so this change was not made. Call this again."
@@ -171,7 +180,7 @@ class AgentRotationsBefore(
                 AgentLogin(e.id, e.host, e.username, ((if (t > e.updatedAt) t - e.updatedAt else 0uL) / 86_400uL).toInt(),
                     weak = h?.weak != null, reused = (h?.reused ?: 0u) > 1u, old = h?.old ?: false,
                     changeUrl = com.vulti.engine.agentPage(e), secondFactor = e.secondFactor,
-                    label = e.label, notes = e.notes)
+                    label = e.label, notes = e.notes, alternateSites = e.altHosts)
             }.sortedWith(compareBy<AgentLogin> { it.site }.thenBy { it.username }.thenBy { it.id })
         }
 
@@ -192,6 +201,8 @@ class AgentRotationsBefore(
             (listOf(e.password) + e.passwordHistory.map { it.password }).filter { it.isNotEmpty() && it != new }.distinct().getOrNull(HISTORY)
 
         /** The new entry is there and the login is as it was: called again as if nothing had been done, the tool would make a second one. */
+        private fun datesOf(e: Entry): List<ULong> = e.passwordHistory.map { it.replacedAt }
+
         private fun halfDone(made: String) = AgentFailure("Half done: the new entry was saved (entry_id $made), but then the login could not be changed (it was changed meanwhile, or Vulti locked) and still holds the same. Retire the new entry with vulti_retire (entry_id), then call this again.")
 
         private fun askedEnough(a: AgentAllowed, site: String) = "The user was asked $MOST_ASKED times whether this login may be filled on a new site, and has not allowed it: ${a.why(site)}. They are not asked about it again in this access, for $site or another. Tell them, and leave it."
@@ -223,7 +234,22 @@ class AgentRotationsBefore(
      * another one there, the user has set theirs. That one is gone after a lock or the end of the access, as a rotation's
      * passwords are; then it is the one the login has at the next look.
      */
-    private val changedBy = mutableMapOf<String, Pair<Int, String?>>()
+    private val changedBy = mutableMapOf<String, ByAgents>()
+
+    /** [dates]: those of its history when [last] was last seen there. */
+    private class ByAgents(val count: Int, val last: String?, val dates: List<ULong>?) {
+        /**
+         * Whether [e] was given another password since, and nothing else happened to it: those dates are there under new ones.
+         * Not when they are in another way, as after a merge, which can come of an agent's password too. They tell only
+         * whether it is the same list as before.
+         */
+        fun setSince(e: Entry): Boolean {
+            val was = dates ?: return false
+            val now = datesOf(e)
+            // With two of one second there is no telling which are new.
+            return now.toSet().size == now.size && (1 until now.size).any { new -> now.size == minOf(HISTORY, was.size + new) && was.take(now.size - new) == now.drop(new) }
+        }
+    }
     private var grants = 0
     /** The user is being asked: one question on the screen at a time. */
     private var asking = false
@@ -231,10 +257,15 @@ class AgentRotationsBefore(
     private var moving = false
 
     /** The logins as they are now, but while a tool moves one. Under [lock]. */
+    /** Login [e] is on the site the user had it on: no agent has moved it any more. Under [lock]. */
+    private fun atHome(e: Entry) { if (moved[e.id]?.site == e.host) moved.remove(e.id) }
+
     private fun look(s: VaultSession) {
         if (moving) return
         val now = s.contents.entries.filterNot { it.deleted }.associateBy { it.id }
         grant?.logins?.forEach { (id, a) -> now[id]?.let { e -> a.look(sitesOf(e)).takeIf { it !== a }?.let { b -> update(id) { b } } } }
+        // Back where the user had it: what they do from there is theirs.
+        grant?.logins?.keys?.forEach { id -> now[id]?.let { atHome(it) } }
     }
 
     /** [ask], unless another question is on the screen. */
@@ -254,38 +285,42 @@ class AgentRotationsBefore(
      * Whether an agent may change [e]'s password once more in this access. Its history is all there is of the password the
      * site has, if it took none of the new ones; and it may have taken any of them.
      */
-    private fun mayChange(e: Entry, new: String? = null) {
+    private fun mayChange(e: Entry, new: String?, seen: Int) = synchronized(lock) {
+        stillUnlocked(seen)
         val a = grant?.logins?.get(e.id) ?: throw AgentFailure("That login is not one the user allowed.")
         if (a.changed >= MOST_CHANGES) throw AgentFailure(CHANGED_ENOUGH)
         if (byAgents(e) >= HISTORY) throw AgentFailure(HISTORY_YOURS)
-        if (pushedOut(e, new)?.let { it in synchronized(lock) { past[e.id] }.orEmpty() } == false) throw AgentFailure(HISTORY_FULL)
+        if (pushedOut(e, new)?.let { it in past[e.id].orEmpty() } == false) throw AgentFailure(HISTORY_FULL)
     }
 
     /** An agent has given login [id] the password [new]. */
-    private fun changed(id: String, new: String) = synchronized(lock) {
-        changedBy[id] = (changedBy[id]?.first ?: 0) + 1 to new.takeIf { grant != null }
+    private fun changed(s: VaultSession, id: String, new: String, seen: Int) = synchronized(lock) {
+        // How its history looks with that one in it.
+        val e = s.contents.entries.firstOrNull { it.id == id && it.password == new }
+        val kept = grant != null && locks == seen
+        changedBy[id] = ByAgents((changedBy[id]?.count ?: 0) + 1, new.takeIf { kept }, e?.takeIf { kept }?.let(::datesOf))
         update(id) { it.copy(changed = it.changed + 1) }
     }
 
     /** How many passwords agents have given [e], as it is now, since the user last did. */
     private fun byAgents(e: Entry): Int = synchronized(lock) {
-        val (n, last) = changedBy[e.id] ?: return 0
-        if (last != null && last != e.password) { changedBy.remove(e.id); return 0 }
-        changedBy[e.id] = n to e.password
-        return n
+        val c = changedBy[e.id] ?: return 0
+        if (if (c.last != null) c.last != e.password else c.setSince(e)) { changedBy.remove(e.id); return 0 }
+        changedBy[e.id] = ByAgents(c.count, e.password, datesOf(e))
+        return c.count
     }
 
     /** A new access to these logins, as the user saw them and as they are [now]. Under [lock]. */
     private fun keepPast(seen: List<Entry>, now: Map<String, Entry>) {
         val first = past
         past = seen.associate { e -> e.id to (first[e.id]?.takeIf { byAgents(now[e.id] ?: e) > 0 } ?: e.passwordHistory.map { it.password }.toSet().also { byAgents(now[e.id] ?: e) }) }
-        changedBy.replaceAll { id, c -> if (id in past) c else c.first to null }
+        changedBy.replaceAll { id, c -> if (id in past) c else ByAgents(c.count, null, c.dates) }
     }
 
     /** No password is kept that no page is to get. Under [lock]. */
     private fun forgetPasswords() {
         past = emptyMap()
-        changedBy.replaceAll { _, c -> c.first to null }
+        changedBy.replaceAll { _, c -> ByAgents(c.count, null, c.dates) }
     }
 
     /** The logins as the user had them, before an agent changed any. */
@@ -317,14 +352,24 @@ class AgentRotationsBefore(
         val users = usersName(e)
         if (users == null) named.remove(e.id)
         val before = moved[e.id]?.takeIf { m -> !m.had(e) || (after != null && !m.had(after)) }
-        if (before == null) { moved.remove(e.id); return AgentAllowed(e.host, users ?: e.username, sitesOf(e)) }
-        // Its alternate sites are the user's: no tool adds one.
-        return AgentAllowed(before.site, before.username, before.sites + alternateSites(e), at = sitesOf(e))
+        if (before == null) { moved.remove(e.id); 
+            // Not its alternate sites: any program could add one in a released version, and the vault does not say who did.
+            return AgentAllowed(e.host, users ?: e.username, setOfNotNull(com.vulti.engine.loginSite(e.host)), at = sitesOf(e))
+        }
+        return AgentAllowed(before.site, before.username, before.sites, at = sitesOf(e), known = before.known + alternateSites(e))
     }
 
     // ------------------------------------------------------------------ grant
 
     /** Asks the user, in the app, which logins the agent may change. */
+    /** How often the vault locked. A lock wipes the passwords here, and none a call has read before it is remembered after it. Under [lock]. */
+    private var locks = 0
+
+    /** Under [lock]: no lock since there were [seen]. */
+    private fun stillUnlocked(seen: Int) { if (locks != seen) throw AgentFailure(LOCKED) }
+
+    private fun locks(): Int = synchronized(lock) { locks }
+
     fun requestAccess(reason: String): Pair<List<AgentLogin>, Long> {
         val s = session() ?: throw AgentFailure(LOCKED)
         val entries = s.contents.entries
@@ -334,12 +379,14 @@ class AgentRotationsBefore(
         val choice = asked { approve(AgentAsk(reason.take(500), all, suggested)) }
         if (choice == null || choice.ids.isEmpty()) throw AgentFailure("The user did not allow it.")
         // The vault may have locked while the user looked.
+        val seen = locks()
         if (session() !== s) throw AgentFailure(LOCKED)
         val minutes = choice.minutes.coerceIn(1, MAX_MINUTES)
         val picked = choice.ids.intersect(all.map { it.id }.toSet())
         val after = s.contents.entries.filterNot { it.deleted }.associateBy { it.id }
         val over: List<Rotation>
         val g = synchronized(lock) {
+            stillUnlocked(seen)
             // As the user saw them: before the question, not after it.
             keepPast(entries.filter { it.id in picked }, after)
             val logins = entries.filter { it.id in picked }.associate { it.id to allow(it, after[it.id]) }
@@ -374,7 +421,7 @@ class AgentRotationsBefore(
      * The vault locked: the rotations let go of their passwords. What has to be thrown away is, at the next unlock, which
      * ends them all.
      */
-    fun locked() = synchronized(lock) { rotations.replaceAll { _, r -> r.copy(current = "", new = "") }; forgetPasswords() }
+    fun locked() = synchronized(lock) { rotations.replaceAll { _, r -> r.copy(current = "", new = "") }; forgetPasswords(); locks++ }
 
     /** The session, while the grant holds. */
     private fun granted(): Pair<VaultSession, Grant> {
@@ -409,6 +456,9 @@ class AgentRotationsBefore(
         // One that cannot be now stays in Review, for the user.
         if (runCatching { s.resolve(p, SaveResolution.Reject) }.isSuccess) settled(record)
     }
+
+    /** The login the save [record] was made for, if the app knows. */
+    fun madeFor(record: String): String? = synchronized(lock) { madeFor[record] }
 
     private fun settled(record: String) = synchronized(lock) { madeFor.remove(record) }
 
@@ -447,11 +497,17 @@ class AgentRotationsBefore(
             ?: throw AgentFailure("url is not a site: give an address like https://login.example.com/ or example.com.")
         val to = com.vulti.engine.loginSite(host)
         if (host != e.host && (to == null || to != com.vulti.engine.loginSite(e.host))) {
-            mayRename(s, e, host, e.username)
+            noneWaits(s, e, host, e.username)
             val now = confirmMove(e, to ?: host)
             s = now.first; e = now.second
         }
-        mayRename(s, e, host, e.username)
+        noneWaits(s, e, host, e.username)
+        try { notTaken(s, e, host, e.username) } catch (why: AgentFailure) {
+            // Asked about again, and counted as a question with no yes: this tells that the user has a login there.
+            val site = to ?: host
+            update(loginId) { if (site in it.confirmed) it.copy(confirmed = it.confirmed - site, asked = it.asked + 1) else it }
+            throw why
+        }
         val page = try { uniffi.vulti_ffi.normalizeLoginUrl(url, host) } catch (x: Exception) { null }
         val old = com.vulti.engine.agentPage(e) ?: "https://${e.host}/"
         if (host != e.host || page != e.loginUrl) {
@@ -466,6 +522,7 @@ class AgentRotationsBefore(
             try {
                 val moved = s.edit(e, host, e.username, e.password, e.notes, e.quick, e.totp, loginUrl = page, altHosts = e.altHosts - host, asRead = true)
                 update(loginId) { it.copy(at = sitesOf(moved)) }
+                synchronized(lock) { atHome(moved) }
             } finally { synchronized(lock) { moving = false } }
             // Where the user allowed it to be: theirs, at the next access too.
             synchronized(lock) { if (grant?.logins?.get(loginId)?.confirmed?.contains(to ?: host) == true) moved.remove(loginId) }
@@ -479,7 +536,7 @@ class AgentRotationsBefore(
         val u = username.trim()
         if (u.length > 500 || '\n' in u) throw AgentFailure("A username is one line, 500 characters at most.")
         if (u != e.username) {
-            mayRename(s, e, e.host, u)
+            mayName(s, e, u)
             s.edit(e, e.host, u, e.password, e.notes, e.quick, e.totp, asRead = true)
             name(loginId, e.username, u)
         }
@@ -524,19 +581,39 @@ class AgentRotationsBefore(
         throw AgentFailure(if (a.asked >= MOST_ASKED) askedEnough(a, site) else words(a))
     }
 
+    /** Whether an agent may choose this username for [e]. Which others its site has is not for it to find out by trying one after the other. */
+    private fun mayName(s: VaultSession, e: Entry, username: String) {
+        noneWaits(s, e, e.host, username)
+        if (username == e.username) return
+        synchronized(lock) {
+            if ((grant?.logins?.get(e.id)?.names ?: 0) >= MOST_NAMES) throw AgentFailure(NOT_DONE)
+            update(e.id) { it.copy(names = it.names + 1) }
+        }
+        notTaken(s, e, e.host, username)
+    }
+
     /**
-     * Whether [e] may get this site and username. Its new password that an agent made is found by those it has, and dropped
-     * when no login has them. And of two logins with the same ones the engine can take one for a copy of the other, and
-     * delete it.
+     * Whether [e] may get this site and username: its new password that an agent made is found by those it has, and dropped
+     * when no login has them. So is an edit with a 2FA setup key: of two with no login one key is left. [but]: not the edit
+     * that is being kept.
      */
-    private fun mayRename(s: VaultSession, e: Entry, host: String, username: String) {
+    private fun noneWaits(s: VaultSession, e: Entry, host: String, username: String, but: String? = null) {
         if (host == e.host && username == e.username) return
         val mine = synchronized(lock) { madeFor.filterValues { it == e.id }.keys.toSet() }
         if (s.contents.pending.any { it.agentChange && (e.id in it.matches || it.record in mine) }) throw AgentFailure(NEW_WAITS)
+        if (s.contents.pending.any { "totp" in it.changes && it.record != but && e.id in it.matches }) throw AgentFailure(CODE_WAITS)
+    }
+
+    /**
+     * Whether no other login has this site and username: of two with the same ones the engine can take one for a copy of the
+     * other, and delete it. One that is not in the access is not told of.
+     */
+    private fun notTaken(s: VaultSession, e: Entry, host: String, username: String) {
         val site = com.vulti.engine.loginSite(host) ?: return
         fun has(x: Entry) = x.username == username && com.vulti.engine.loginSite(x.host) == site
-        if (!has(e) && s.contents.entries.any { it.id != e.id && !it.deleted && it.item == null && it.file == null && it.passkey == null && has(it) })
-            throw AgentFailure(NAME_TAKEN)
+        val same = s.contents.entries.filter { it.id != e.id && !it.deleted && it.item == null && it.file == null && it.passkey == null && has(it) }
+        if (has(e) || same.isEmpty()) return
+        throw AgentFailure(if (same.all { it.id in grant?.ids.orEmpty() }) NAME_TAKEN else NOT_DONE)
     }
 
     /**
@@ -687,7 +764,7 @@ class AgentRotationsBefore(
         }
         // A password saved as the username: it leaves it, empty until the user puts the real one in.
         val username = if (from == "notes" || retire) e.username else if (moved == field) "" else field.replace(moved, "").trim()
-        mayRename(s, e, e.host, username)
+        mayName(s, e, username)
         val fallback = listOf(e.host, if (from == "notes") e.username else "").filter { it.isNotEmpty() }.joinToString(" · ")
         val name = title?.trim().orEmpty()
         val noteTitle = if (name.isNotEmpty()) name.take(200) else fallback.ifEmpty { "Moved from a login" }
@@ -768,12 +845,13 @@ class AgentRotationsBefore(
      */
     fun start(loginId: String, style: AgentPasswordStyle, index: Int = 0): Rotation {
         if (index !in 0..4) throw AgentFailure("password_index is 0 to 4.")
+        val seen = locks()
         val (s, entry) = allowed(loginId)
         val access = grant?.number
         if (entry.host.isEmpty() || entry.password.isEmpty()) throw AgentFailure("No such login.")
         val current = (listOf(entry.password) + entry.passwordHistory.map { it.password }).getOrNull(index)
         if (current.isNullOrEmpty()) throw AgentFailure("This login has no password at that index in its history.")
-        mayChange(entry)
+        mayChange(entry, null, seen)
         val earlier = synchronized(lock) {
             endChecks(loginId)
             rotations.values.filter { it.entryId == loginId && it.holds }
@@ -798,7 +876,7 @@ class AgentRotationsBefore(
         val r = Rotation(hex(8), entry.id, entry.host, entry.username, current, password, pending.record, startedAt = clock())
         // Meanwhile the access may have ended, or another call begun one.
         val still = synchronized(lock) {
-            val still = session() === s && grant?.number == access && loginId in grant?.ids.orEmpty() &&
+            val still = locks == seen && session() === s && grant?.number == access && loginId in grant?.ids.orEmpty() &&
                 rotations.values.none { it.entryId == loginId && it.holds }
             if (still) { rotations[r.id] = r; madeFor[r.record] = loginId }
             still
@@ -836,14 +914,17 @@ class AgentRotationsBefore(
      */
     fun checkSignin(loginId: String, index: Int, pending: Boolean): Rotation {
         if (index !in 0..4) throw AgentFailure("password_index is 0 to 4.")
+        var seen = locks()
         var (entry, password) = passwordFor(loginId, index, pending)
         if (confirm(loginId, entry.host, newSitesAsked(entry))) {
+            seen = locks()
             val again = passwordFor(loginId, index, pending)
             entry = again.first; password = again.second
         }
         val r = Rotation(hex(8), entry.id, entry.host, entry.username, password, "", "", state = State.ARMED, form = "login",
             armedUntil = clock() + ARM_MS, startedAt = clock(), check = true)
         synchronized(lock) {
+            stillUnlocked(seen)
             endChecks(loginId)
             rotations[r.id] = r
         }
@@ -866,7 +947,7 @@ class AgentRotationsBefore(
         // Nor is one made for the name or the site the login has only since the user gave the access: a browser's, or an
         // agent's that the app no longer knows the login of (it was started again since, or another device's agent made it).
         val asItWas = e.username == a.username && com.vulti.engine.loginSite(e.host) == com.vulti.engine.loginSite(a.site)
-        val asKnown = p.username == a.username && com.vulti.engine.loginSite(p.host) in a.sites
+        val asKnown = p.username == a.username && com.vulti.engine.loginSite(p.host) in a.known
         return login.takeIf { asItWas || asKnown }
     }
 
@@ -895,6 +976,7 @@ class AgentRotationsBefore(
      * [siteTookIt] (the site showed it took it); an open rotation's is settled by commit or abort.
      */
     fun settlePending(pendingId: String, keep: Boolean, siteTookIt: Boolean): JsonObject {
+        val seen = locks()
         val (s, _) = granted()
         val p = s.contents.pending.firstOrNull { it.record == pendingId } ?: throw AgentFailure("No such pending save.")
         val login = loginOf(s, p) ?: throw AgentFailure("That pending save is not for a login the user allowed.")
@@ -910,13 +992,17 @@ class AgentRotationsBefore(
             throw AgentFailure("A page may have had this password, and the site may have taken it: only the user may discard it, in Vulti's Review, where it stays. Tell the user which login.")
         if (keep && p.agentChange && !siteTookIt) throw AgentFailure("An agent's new password: keep it only once the site showed it took it (site_took_it: true); otherwise discard it.")
         val e = s.contents.entries.firstOrNull { it.id == login && !it.deleted }
-        if (keep && p.editOf != null && !p.retire && e != null) mayRename(s, e, p.host, p.username)
+        // A code has no history: the one written over would be nowhere.
+        if (keep && !p.retire && e != null && "totp" in p.changes &&
+            (e.totp != null || s.contents.pending.any { it.record != p.record && login in it.matches && "totp" in it.changes }))
+            throw AgentFailure("This edit holds a 2FA setup key, and the login has one already or another waits. Only one of them works on the site, and Vulti does not know which: only the user may choose, in Vulti's Review, where it stays. Tell the user which login.")
+        if (keep && p.editOf != null && !p.retire && e != null) { noneWaits(s, e, p.host, p.username, but = p.record); notTaken(s, e, p.host, p.username) }
         val changes = keep && !p.retire && !p.keepsPassword && e != null && e.password != p.password
-        if (changes) mayChange(e!!, p.password)
+        if (changes) mayChange(e!!, p.password, seen)
         // An edit may name another site.
         if (keep && p.editOf != null) remember(login)
         s.resolve(p, if (keep) SaveResolution.Update(login) else SaveResolution.Reject)
-        if (changes) changed(login, p.password)
+        if (changes) changed(s, login, p.password, seen)
         settled(pendingId)
         return mapOf("pending_id" to pendingId, "login_id" to login, "settled" to (if (keep) "kept" else "discarded"))
     }
@@ -1021,6 +1107,7 @@ class AgentRotationsBefore(
     }
 
     fun commit(id: String): Rotation {
+        val seen = locks()
         val (s, _) = granted()
         val r = rotation(id)
         if (!r.open) throw AgentFailure("That rotation is ${r.state.word}.")
@@ -1029,8 +1116,8 @@ class AgentRotationsBefore(
         val kept = s.contents.entries.firstOrNull { it.id == r.entryId }?.password == r.new
         if (!r.changeFilled && !kept && r.unreported > 0) throw AgentFailure("Vulti has no word from the browser that a form took this new password. If the site confirmed the change, abort this rotation: the new password then stays in Review, and is kept with vulti_settle_pending or by the user. If not, arm a \"change\" fill and reload the change form.")
         if (!r.changeFilled && !kept) throw AgentFailure("The site's change form was never filled with this new password, so the site still has the old one. Arm a \"change\" fill and fill the change form first, or abort.")
-        if (s.contents.pending.any { it.record == r.record }) s.contents.entries.firstOrNull { it.id == r.entryId && !it.deleted }?.let { mayChange(it, r.new) }
-        settle(id, commit = true, s)
+        if (s.contents.pending.any { it.record == r.record }) s.contents.entries.firstOrNull { it.id == r.entryId && !it.deleted }?.let { mayChange(it, r.new, seen) }
+        settle(id, commit = true, s, seen)
         return rotation(id)
     }
 
@@ -1057,7 +1144,7 @@ class AgentRotationsBefore(
      * password, abort if it does not. One to abort is ended already, and is
      * as it was started when its save could not be thrown away.
      */
-    private fun settle(id: String, commit: Boolean, s: VaultSession) {
+    private fun settle(id: String, commit: Boolean, s: VaultSession, seen: Int = locks()) {
         val r = synchronized(lock) { rotations[id] } ?: return
         val p = s.contents.pending.firstOrNull { it.record == r.record }
         if (p != null) {
@@ -1067,7 +1154,7 @@ class AgentRotationsBefore(
                 if (!commit) synchronized(lock) { rotations[id]?.let { rotations[id] = it.copy(state = State.STARTED) } }
                 throw e
             }
-            if (commit) changed(r.entryId, r.new)
+            if (commit) changed(s, r.entryId, r.new, seen)
             settled(r.record)
         } else {
             val now = s.contents.entries.firstOrNull { it.id == r.entryId }?.password

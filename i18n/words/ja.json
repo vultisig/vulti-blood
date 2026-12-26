@@ -1374,6 +1374,7 @@
  "Unchanged for over a year": "1年以上変更なし",
  "Unexpected: {0}": "予期しない応答: {0}",
  "Unlock": "ロック解除",
+ "A new password or 2FA key for this login still waits for your review, and the site may already have it. Keep or discard it first, then change the site or username.": "このログイン情報の新しいパスワードまたは2FAキーが確認待ちです。サイトにはすでに設定されている可能性があります。先にそれを残すか破棄してから、サイトまたはユーザー名を変更してください。",
  "Unlock Vulti to change a login's site.": "ログイン情報のサイトを変更するには、Vultiのロックを解除してください。",
  "Unlock Vulti to fill a card.": "カードを入力するにはVultiのロックを解除してください。",
  "Unlock to add the file": "ファイルを追加するには、ロックを解除してください",

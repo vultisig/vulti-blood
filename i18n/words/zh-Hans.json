@@ -1374,6 +1374,7 @@
  "Unchanged for over a year": "一年多未更改",
  "Unexpected: {0}": "意外内容：{0}",
  "Unlock": "解锁",
+ "A new password or 2FA key for this login still waits for your review, and the site may already have it. Keep or discard it first, then change the site or username.": "此登录信息有新密码或 2FA 密钥仍在等待你检查，网站可能已经在使用它。请先保留或放弃，然后再更改网站或用户名。",
  "Unlock Vulti to change a login's site.": "请解锁 Vulti 以更改登录信息的网站。",
  "Unlock Vulti to fill a card.": "请解锁 Vulti 以填充银行卡。",
  "Unlock to add the file": "请解锁以添加此文件",

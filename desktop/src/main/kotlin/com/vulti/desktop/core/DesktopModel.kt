@@ -586,7 +586,7 @@ class DesktopModel(
             unlocked = v != null,
             entries = entries,
             list = list,
-            pending = contents.pending,
+            pending = contents.pending.map(::forItsLogin),
             ready = v?.ready ?: true,
             linkedTo = links.firstOrNull { it.linked }?.let { linkName(v, it) },
             linkedBy = links.firstOrNull { it.linked }?.route,
@@ -845,6 +845,16 @@ class DesktopModel(
 
     /** Starts a new flow; returns its id. */
     private fun begin(): Int { stopFlow(); return flow }
+
+    /** Review's button is for the first login a save matches: of two alike, an agent's new password is for the one it was made for. */
+    private fun forItsLogin(p: PendingSave): PendingSave {
+        if (!p.agentChange || p.matches.size < 2) return p
+        val login = agent.madeFor(p.record)?.takeIf { it in p.matches } ?: return p
+        return p.copy(matches = listOf(login) + (p.matches - login))
+    }
+
+    /** Why a login's site or username is not changed yet. */
+    private fun saveWaits() = tr("A new password or 2FA key for this login still waits for your review, and the site may already have it. Keep or discard it first, then change the site or username.")
 
     private fun formError(line: String) = onMain { formError = line; publish() }
 
@@ -2771,6 +2781,8 @@ class DesktopModel(
                     if (fromBrowser) answerBrowser(true)
                     stack.clear(); stack.addLast(Screen.VaultList); show(Screen.Detail(saved.id))
                 }
+            } catch (e: com.vulti.engine.SaveWaitsException) {
+                formError(saveWaits())
             } catch (e: Exception) {
                 warn("save", e)
                 formError(tr("Not saved"))
@@ -3255,7 +3267,7 @@ class DesktopModel(
     override fun resolve(p: PendingSave, r: SaveResolution) {
         val v = vault ?: return
         io.execute {
-            try { v.resolve(p, r) } catch (e: Exception) { warn("resolve", e) }
+            try { v.resolve(p, r) } catch (e: com.vulti.engine.SaveWaitsException) { formError(saveWaits()) } catch (e: Exception) { warn("resolve", e) }
             onMain { if (vault === v) { if (v.contents.pending.isEmpty()) home() else publish() } }
         }
     }
@@ -3321,6 +3333,8 @@ class DesktopModel(
         csvSaved = null
         if (revoke) try { platform.deviceKey.revoke() } catch (_: Exception) {}
         vault = null
+        // Once more, now that no call of the agent's can read it.
+        agent.locked()
         link = null
         folderOwner = null
         shareAccounts = emptyList()
@@ -4552,6 +4566,8 @@ class DesktopModel(
                     }
                 } catch (e: NotApprovedException) {
                     Result.failure(BrowserFailure(tr("Not approved")))
+                } catch (e: com.vulti.engine.SaveWaitsException) {
+                    Result.failure(BrowserFailure(saveWaits()))
                 } catch (e: Exception) {
                     warn("browser edit", e)
                     Result.failure(BrowserFailure(tr("Not saved")))

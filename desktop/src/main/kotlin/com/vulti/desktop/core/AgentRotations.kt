@@ -44,6 +44,8 @@ data class AgentLogin(
     val label: String = "",
     /** Its notes, for the agent to read before it adds to them. */
     val notes: String = "",
+    /** The other sites it signs in on (SPEC.md 6.32), for the user to see. */
+    val alternateSites: List<String> = emptyList(),
 )
 
 /** What the app shows the user when the agent asks for access. Two that ask the same are two. */
@@ -174,6 +176,12 @@ class AgentRotations(
         (run(tools.frame(body)) as AgentStep.Reply).frame
     }
 
+    /** The login each new password that waits was made for, by record, as the core's replies say. No password. For as long as the app runs. */
+    private val made = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** The login the save [record] was made for, if the app knows: of two alike, Review gives the password to that one. */
+    fun madeFor(record: String): String? = if (before != null) before.madeFor(record) else made[record]
+
     /** From the extension: a page on [host] has a password form. What to fill in it, if anything. */
     fun fill(host: String): AgentFill? {
         before?.let { return it.fill(host) }
@@ -207,18 +215,25 @@ class AgentRotations(
         // The logins as the core was given them: an edit is saved only over what it was made from.
         var read: List<uniffi.vulti_ffi.Entry> = emptyList()
         var answer: AgentAnswer = AgentAnswer.Done
+        // The record of a new password this call has the vault hold.
+        var waits: String? = null
         while (true) {
             val step = call.next(answer, clock().toULong())
+            if (step is AgentStep.Reply) waits?.let { record -> loginOf(step.frame)?.let { made[record] = it } }
             tell()
             (answer as? AgentAnswer.Vault)?.let { read = it.entries }
             answer = when (step) {
                 is AgentStep.Read -> { s = session(); s?.let(::read) ?: AgentAnswer.Locked }
-                is AgentStep.Ask -> aside { approve(AgentAsk(step.reason, step.logins.map(::login), step.suggested.toSet())) }
+                is AgentStep.Ask -> aside { approve(AgentAsk(step.reason, step.logins.map { l -> login(l).copy(alternateSites = read.firstOrNull { it.id == l.id }?.altHosts.orEmpty()) }, step.suggested.toSet())) }
                     .let { AgentAnswer.Choice(it?.ids.orEmpty().toList(), (it?.minutes ?: 0).coerceAtLeast(0).toUInt()) }
                 is AgentStep.Confirm -> AgentAnswer.Confirmed(aside { confirm(AgentNewSite(step.username, step.oldSite, step.newSite)) })
                 is AgentStep.NewPassword -> AgentAnswer.Password(AgentPasswordStyle(
                     if (step.characters) AgentPasswordStyle.Kind.CHARACTERS else AgentPasswordStyle.Kind.WORDS, step.length?.toInt(), step.symbols).generate())
-                is AgentStep.Propose -> changing(s) { it.propose(step.entry); read(it) }
+                is AgentStep.Propose -> changing(s) { v ->
+                    v.propose(step.entry)
+                    waits = v.contents.pending.firstOrNull { it.agentChange && it.password == step.entry.password }?.record
+                    read(v)
+                }
                 is AgentStep.Save -> changing(s) { v -> v.save(step.entry, read.firstOrNull { it.id == step.entry.id }); AgentAnswer.Done }
                 is AgentStep.Resolve -> changing(s) { v ->
                     v.contents.pending.firstOrNull { it.record == step.record }
@@ -229,6 +244,12 @@ class AgentRotations(
             }
         }
     }
+
+    /** The login a tool's reply is about; null when it refused. */
+    private fun loginOf(reply: ByteArray): String? = runCatching {
+        val r = com.vulti.engine.Json.parseObject(String(reply))["result"] as? Map<*, *>
+        ((r?.get("structuredContent") as? Map<*, *>)?.get("login_id") as? String).takeIf { r?.get("isError") == false }
+    }.getOrNull()
 
     private fun changing(s: VaultSession?, change: (VaultSession) -> AgentAnswer): AgentAnswer = try {
         s?.let(change) ?: AgentAnswer.Locked
