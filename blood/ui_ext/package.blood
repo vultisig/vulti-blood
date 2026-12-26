@@ -1,0 +1,7 @@
+/// What the two extensions of mac/ui-shell/extensions ask of Blood. A proof that such a part needs no Swift, not the product's.
+Package {
+    name: "ui_ext"
+    deps: [Dep { name: "relay", allow_ffi: true, caps: [.Process, .Clock, .Env] }]
+    caps: [.Process, .Clock, .Env]
+    ffi: Ffi { symbols: ["vultix_*"] }
+}

@@ -1,0 +1,76 @@
+/// The rules of the caller check, with macOS's answers made up. `asked` holds the requirements that were asked for.
+namespace ui_shell.peer
+
+struct Mac { token: bool, signed: bool, path: str, same: bool, parent: Option<i32>, browser: bool, team: Option<str>, asked: Vec<str>, pid: i32 }
+
+fn good() -> Mac { Mac { token: true, signed: true, path: "/A/Vulti Blood.app/Contents/MacOS/vulti-mcp", same: true, parent: .Some(700), browser: true, team: .Some("TEAM1"), asked: Vec.new(), pid: 0 } }
+
+layer Code.Fake(box: u64): Code {
+    fn token(fd: i32) -> Option<Token> {
+        std.hot.with_box<Mac, Option<Token>>(box) { m => if m.token { .Some(Token { words: [1, 2, 3, 4, 5, 600, 7, 8] }) } else { .None } }
+    }
+    fn valid_at(token: Token, requirement: str) -> Option<str> {
+        std.hot.with_box_mut<Mac, Option<str>>(box) { mut m => m.asked.push(requirement.clone()); if m.signed { .Some(m.path.clone()) } else { .None } }
+    }
+    fn same(path: str, executable: str) -> bool {
+        std.hot.with_box<Mac, bool>(box) { m => m.same && path == m.path && executable == "/exe" }
+    }
+    fn parent(pid: i32) -> Option<i32> { std.hot.with_box_mut<Mac, Option<i32>>(box) { mut m => m.pid = pid; m.parent } }
+    fn valid_process(pid: i32, requirement: str) -> bool {
+        std.hot.with_box_mut<Mac, bool>(box) { mut m => m.asked.push("$pid $requirement"); m.browser }
+    }
+    fn own_team() -> Option<str> { std.hot.with_box<Mac, Option<str>>(box) { m => m.team.clone() } }
+}
+
+fn allowed(move m: Mac) -> (bool, str) {
+    let box = std.hot.box_new<Mac>(move m)
+    let ok = provide { Code.Fake(box) } { Check.bundled("/exe", "org.vulti.blood.mcp").allows(5) }
+    (ok, asked(box))
+}
+fn browser(move m: Mac) -> (bool, str) {
+    let box = std.hot.box_new<Mac>(move m)
+    let ok = provide { Code.Fake(box) } { started_by_browser(5) }
+    (ok, asked(box))
+}
+fn asked(box: u64) -> str {
+    std.hot.with_box<Mac, str>(box) { m => if m.asked.is_empty() { "nothing" } else { m.asked[0].clone() } }
+}
+
+test "our own helper is let in, by its team, its identifier and its place" {
+    let (ok, what) = allowed(good())
+    assert ok
+    assert what == "anchor apple generic and identifier \"org.vulti.blood.mcp\" and certificate leaf[subject.OU] = \"TEAM1\""
+}
+
+test "each thing that is not so keeps it out" {
+    assert !allowed(Mac { token: false, ..good() }).0
+    assert !allowed(Mac { signed: false, ..good() }).0
+    assert !allowed(Mac { same: false, ..good() }).0
+}
+
+test "an app without a team asks for a valid signature only, and the place" {
+    let (ok, what) = allowed(Mac { team: .None, ..good() })
+    assert ok && what == ""
+    assert !allowed(Mac { team: .None, same: false, ..good() }).0
+    assert !allowed(Mac { team: .None, signed: false, ..good() }).0
+}
+
+test "a browser's helper is told by its parent" {
+    let (ok, what) = browser(good())
+    assert ok
+    assert what == "700 anchor apple generic and (certificate leaf[subject.OU] = \"EQHXZ8M8AV\" or certificate leaf[subject.OU] = \"KL8N8XSYF4\" or certificate leaf[subject.OU] = \"43AQ936H96\")"
+}
+
+test "the parent asked for is that of the token's sixth word" {
+    let box = std.hot.box_new<Mac>(good())
+    assert provide { Code.Fake(box) } { started_by_browser(5) }
+    assert std.hot.with_box<Mac, i32>(box) { m => m.pid } == 600
+}
+
+test "no browser: no parent, launchd, another program" {
+    assert !browser(Mac { token: false, ..good() }).0
+    assert !browser(Mac { parent: .None, ..good() }).0
+    let (ok, what) = browser(Mac { parent: .Some(1), ..good() })
+    assert !ok && what == "nothing"
+    assert !browser(Mac { browser: false, ..good() }).0
+}

@@ -35,6 +35,11 @@ pub extern service Av {
     @objc("stopRunning") priv fn stop(s: ui_shell.cf.Ref)
     @objc("initWithSession:") priv fn layer(o: ui_shell.cf.Ref, s: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own>
     @objc("setVideoGravity:") priv fn gravity(l: ui_shell.cf.Ref, how: ui_shell.cf.Ref)
+    @objc_class("NSView") priv fn view_class() -> objc.ObjcClass
+    @objc("setLayer:") priv fn set_layer(v: ui_shell.cf.Ref, l: ui_shell.cf.Ref)
+    @objc("setWantsLayer:") priv fn wants_layer(v: ui_shell.cf.Ref, yes: bool)
+    @objc("setBackgroundColor:") priv fn background(l: ui_shell.cf.Ref, color: ui_shell.cf.Ref)
+    priv fn color(name: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref> = "CGColorGetConstantColor"
     @objc("connection") priv fn connection(l: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
     @objc("isVideoMirroringSupported") priv fn mirrors(c: ui_shell.cf.Ref) -> bool
     @objc("setAutomaticallyAdjustsVideoMirroring:") priv fn mirror_itself(c: ui_shell.cf.Ref, yes: bool)
@@ -284,6 +289,21 @@ pub fn Scan.preview(s: Scan) -> ui_shell.cf.Own needs { Av, ui_shell.cf.Sys } fa
         }
     }
     l
+}
+
+/// An NSView that shows the picture on black, whatever size it is given: for the window that will hold it. **On the main
+/// thread.** `ui.MacUnsafeHost.surface_attach` keeps it once it is in a slot, so the owner can drop it then; take it out of
+/// the slot before `stop`. It has no words of its own for a screen reader: whoever
+/// places it names it.
+pub fn Scan.preview_view(s: Scan) -> ui_shell.cf.Own needs { Av, ui_shell.cf.Sys } fails { NoCamera, ui_shell.cf.Refused } {
+    let l = s.preview()?
+    defer l.drop()
+    if Av.color(ui_shell.cf.constant(c"kCGColorBlack")?) is .Some(black) { Av.background(l.lend(), black) }
+    let .Some(v) = Av.make(Av.view_class()) else { fail NoCamera.Failed }
+    // The layer first, then "wants a layer": the view is then the layer's own, and keeps it at its size.
+    Av.set_layer(v.lend(), l.lend())
+    Av.wants_layer(v.lend(), true)
+    v
 }
 
 /// Ends the camera and wipes a code nobody took. Not on the main thread, as `start`.

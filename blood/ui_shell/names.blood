@@ -1,7 +1,7 @@
 /// Every constant of Apple's that this package looks up by name. mac/ui-shell/build.sh refuses a list that is not whole.
 namespace ui_shell.names
 
-pub const ALL: [std.ffi.CStr; 48] = [
+pub const ALL: [std.ffi.CStr; 53] = [
     c"AVCaptureSessionPreset1920x1080",
     c"AVCaptureSessionPreset3840x2160",
     c"AVCaptureSessionPresetHigh",
@@ -15,8 +15,10 @@ pub const ALL: [std.ffi.CStr; 48] = [
     c"kCFAllocatorNull",
     c"kCFBooleanFalse",
     c"kCFBooleanTrue",
+    c"kCFPreferencesCurrentApplication",
     c"kCFTypeDictionaryKeyCallBacks",
     c"kCFTypeDictionaryValueCallBacks",
+    c"kCGColorBlack",
     c"kSecAttrAccessControl",
     c"kSecAttrAccessGroup",
     c"kSecAttrAccessible",
@@ -39,6 +41,9 @@ pub const ALL: [std.ffi.CStr; 48] = [
     c"kSecClass",
     c"kSecClassGenericPassword",
     c"kSecClassKey",
+    c"kSecCodeInfoTeamIdentifier",
+    c"kSecGuestAttributeAudit",
+    c"kSecGuestAttributePid",
     c"kSecKeyAlgorithmECDHKeyExchangeStandard",
     c"kSecKeyAlgorithmECDSASignatureMessageX962SHA256",
     c"kSecMatchLimit",

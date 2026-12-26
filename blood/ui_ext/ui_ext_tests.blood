@@ -1,0 +1,37 @@
+namespace ui_ext
+
+/// The app's side is played by what is already waiting in the pair when the message is sent.
+fn answered(answer: [u8], room: u64) -> (i64, Vec<u8>, Vec<u8>) needs { std.os.Libc } fails { std.os.Errno } {
+    let (mine, app) = std.os.unix_pair()?
+    let _ = relay.write_all(app, answer)
+    let out: Vec<u8> = Vec.new()
+    for _ in 0..room { out.push(0) }
+    let n = exchange(mine, b"{\"type\":\"probe\"}", mut out)
+    std.os.close_quiet(move mine)
+    let seen = relay.frame_room()
+    let _ = relay.read_frame(app, 0, mut seen)
+    std.os.close_quiet(move app)
+    (n, out, relay.body(seen).to_vec())
+}
+
+test "the message goes out whole and the answer comes back" {
+    provide { std.os.Libc } {
+        let (n, out, seen) = answered(b"\x02\x00\x00\x00{}", 8)?
+        assert n == 2
+        assert std.bytes.eq(out[0..2], b"{}")
+        assert std.bytes.eq(seen, b"{\"type\":\"probe\"}")
+    }
+}
+
+test "an answer that is too long, empty or no frame is no answer" {
+    provide { std.os.Libc } {
+    assert answered(b"\x02\x00\x00\x00{}", 1)?.0 == NO_ROOM
+    assert answered(b"\x00\x00\x00\x00", 8)?.0 == CLOSED
+    assert answered(b"\xff\xff\xff\xff", 8)?.0 == CLOSED
+    }
+}
+
+test "the made-up login is for this Mac's own pages only" {
+    for yes in ["localhost", "http://localhost", "http://localhost:8000", "http://localhost:8000/login.html", "https://localhost/"] { assert is_this_mac(std.bytes.of_str(yes)) }
+    for no in ["", "example.com", "localhost.example.com", "http://localhost.example.com/", "http://localhost:x@example.com/", "http://localhost@example.com", "http://localhost:80@example.com", "http://localhost:", "xlocalhost", "ftp://localhost"] { assert !is_this_mac(std.bytes.of_str(no)) }
+}

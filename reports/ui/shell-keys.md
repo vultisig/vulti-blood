@@ -3,6 +3,10 @@
 2026-12-26. For the owner and a cryptographer. **Nothing is decided or changed:** no app code uses `blood/ui_shell/enclave.blood`, and
 it has only been compiled. Statements about Apple's interfaces are from memory unless a Swift line is named; the probes check them.
 
+**Decided the same day (decision 36): way A.** Existing keys are opened by a small Swift file, key handling unchanged, which Blood
+calls. Security's own keys are not used for existing vaults. That Swift file is not written yet. The rest of this page is what the
+decision was made from.
+
 ## The question
 
 The app keeps three kinds of Secure Enclave key: identity, quick key, SSH. Each is made by CryptoKit and stored as CryptoKit's
@@ -50,7 +54,6 @@ be had in a documented way, as far as I know.
 - When Blood stores an item, Blood makes no copy: CoreFoundation is given Blood's own buffer. What the keychain service copies is its own.
 - A trap ends the whole program. Key handles are then gone with it, but a user check that was given is not closed by us; macOS ends it with the process, I expect.
 
-## Needs an answer
+## Still open
 
-1. A, B or another way, for the experiment and for later? (owner and cryptographer)
-2. If B: the rule that a stored key is never replaced needs its own design and tests.
+If way B is ever used for new vaults: the rule that a stored key is never replaced needs its own design and tests.

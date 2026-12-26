@@ -1,0 +1,85 @@
+/// The app as macOS knows it: its own Info.plist, whether another copy runs, and the folder it shares with its AutoFill
+/// extension (`VultiMacApp.init` and `MacShared`, apple/Mac/VultiMacApp.swift and apple/Shared/Core/MacShared.swift).
+namespace ui_shell.app
+
+/// `NSApplicationActivateAllWindows`
+const ALL_WINDOWS: u64 = 1
+
+extern service Mac {
+    @objc_class("NSRunningApplication") priv fn running_class() -> objc.ObjcClass
+    @objc_class("NSFileManager") priv fn files_class() -> objc.ObjcClass
+    @objc("runningApplicationsWithBundleIdentifier:") priv fn running(c: objc.ObjcClass, id: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("count") priv fn count(a: ui_shell.cf.Ref) -> u64
+    @objc("objectAtIndex:") priv fn at(a: ui_shell.cf.Ref, i: u64) -> ui_shell.cf.Ref
+    @objc("processIdentifier") priv fn pid(a: ui_shell.cf.Ref) -> i32
+    @objc("isTerminated") priv fn ended(a: ui_shell.cf.Ref) -> bool
+    @objc("activateWithOptions:") priv fn activate(a: ui_shell.cf.Ref, how: u64) -> bool
+    @objc("defaultManager") priv fn files(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("containerURLForSecurityApplicationGroupIdentifier:") priv fn container(m: ui_shell.cf.Ref, id: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    priv fn my_pid() -> i32 = "getpid"
+    priv fn bundle() -> Option<ui_shell.cf.Ref> = "CFBundleGetMainBundle"
+    priv fn identifier(b: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref> = "CFBundleGetIdentifier"
+    priv fn value(b: ui_shell.cf.Ref, key: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref> = "CFBundleGetValueForInfoDictionaryKey"
+}
+
+/// Its bundle identifier; none for a program outside a bundle.
+pub fn identifier() -> Option<str> needs { Mac, ui_shell.cf.Sys } { ui_shell.cf.text_of(Mac.identifier(Mac.bundle()?)?) }
+
+/// A text of its Info.plist (`VultiAppGroup`, `VultiSharedKeychainGroup`).
+pub fn info(key: str) -> Option<str> needs { Mac, ui_shell.cf.Sys } {
+    let b = Mac.bundle()?
+    match try ui_shell.cf.text(key) {
+        .Ok(k) => {
+            let v = match Mac.value(b, k.lend()) { .Some(o) => ui_shell.cf.text_of(o), .None => .None }
+            k.drop()
+            v
+        }
+        .Err(_) => .None
+    }
+}
+
+/// Brings another running copy of the app `id` to the front, if there is one: this one must then end, before it opens a
+/// vault or a socket. Two that start at the same moment can miss each other, as in the Swift: the store's own lock is
+/// what keeps the files whole.
+pub fn another_runs(id: str) -> bool needs { Mac, ui_shell.cf.Sys, objc.AutoreleasePool } {
+    let found = false
+    objc.with_autorelease_pool() { found = other(id, true) ?? false }
+    found
+}
+
+/// The same question, bringing nothing to the front.
+pub fn another_is_there(id: str) -> bool needs { Mac, ui_shell.cf.Sys, objc.AutoreleasePool } {
+    let found = false
+    objc.with_autorelease_pool() { found = other(id, false) ?? false }
+    found
+}
+
+fn other(id: str, front: bool) -> bool needs { Mac, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let name = ui_shell.cf.text(id)?
+    defer name.drop()
+    let .Some(all) = Mac.running(Mac.running_class(), name.lend()) else { return false }
+    for i in 0..Mac.count(all) {
+        let a = Mac.at(all, i)
+        if Mac.pid(a) != Mac.my_pid() && !Mac.ended(a) {
+            if front { let _ = Mac.activate(a, ALL_WINDOWS) }
+            return true
+        }
+    }
+    false
+}
+
+/// The folder of the app group `group`. macOS may name one that this build is not entitled to, so whoever uses it must
+/// find that it can write there.
+pub fn group_folder(group: str) -> Option<str> needs { Mac, ui_shell.cf.Sys, objc.AutoreleasePool } {
+    if group.is_empty() { return .None }
+    let path: Option<str> = .None
+    objc.with_autorelease_pool() { path = folder(group) ?? .None }
+    path
+}
+
+fn folder(group: str) -> Option<str> needs { Mac, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let id = ui_shell.cf.text(group)?
+    defer id.drop()
+    let .Some(m) = Mac.files(Mac.files_class()) else { return .None }
+    match Mac.container(m, id.lend()) { .Some(u) => ui_shell.cf.url_path(u), .None => .None }
+}

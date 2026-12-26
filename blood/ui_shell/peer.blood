@@ -1,0 +1,219 @@
+/// Who is on the other end of a helper socket: `PeerCheck` of apple/Shared/Core/BrowserBridge.swift (495 to 583), in its
+/// order. The steps that ask macOS are `Code`; the rules between them are here, and tested without a Mac.
+namespace ui_shell.peer
+
+/// `audit_token_t`: which process, and which run of it, is on a socket.
+@derive(Copy)
+@repr(C) pub struct Token { priv words: [u32; 8] }
+
+const TOKEN_BYTES: u32 = 32
+
+/// The teams that sign the browsers the app registers with: Google, Brave and Mozilla.
+const BROWSER_TEAMS: [str; 3] = ["EQHXZ8M8AV", "KL8N8XSYF4", "43AQ936H96"]
+
+/// What macOS says of running code.
+pub service Code {
+    /// Of the program connected on `fd`.
+    fn token(fd: i32) -> Option<Token>
+    /// The file of the running code behind `token`, if its signature is valid now and meets `requirement` ("" for none).
+    fn valid_at(token: Token, requirement: str) -> Option<str>
+    /// Whether the code found at `path` is the program `executable`: the file itself, links followed, or the bundle whose
+    /// main program it is.
+    fn same(path: str, executable: str) -> bool
+    fn parent(pid: i32) -> Option<i32>
+    /// Whether the process `pid` is validly signed and meets `requirement`.
+    fn valid_process(pid: i32, requirement: str) -> bool
+    /// The team that signed this program; none for an ad-hoc build.
+    fn own_team() -> Option<str>
+}
+
+/// The one program that may use a socket.
+pub struct Check { priv executable: str, priv identifier: str, priv team: Option<str> }
+
+/// A program inside the app: at `executable`, signed as `identifier` and, where the app has a team, by that team.
+pub fn Check.bundled(executable: str, identifier: str) -> Check needs { Code } {
+    Check { executable: executable.clone(), identifier: identifier.clone(), team: Code.own_team() }
+}
+
+/// The sixth word of the token is the process id (`audit_token_to_pid`).
+fn Token.pid(t: Token) -> i32 { process_id(t.words[5]) }
+
+/// 0, which is no program's, for a number that cannot be one.
+fn process_id(w: u32) -> i32 { if w > 2_147_483_647 { 0 } else { w.to_i32() } }
+
+/// Whether the program on `fd` is that one. Anything that cannot be found out is a no.
+pub fn Check.allows(c: Check, fd: i32) -> bool needs { Code } {
+    let .Some(token) = Code.token(fd) else { return false }
+    let requirement = match c.team {
+        .Some(team) => "anchor apple generic and identifier \"${c.identifier}\" and certificate leaf[subject.OU] = \"$team\""
+        .None => ""
+    }
+    let .Some(path) = Code.valid_at(token, requirement) else { return false }
+    Code.same(path, c.executable)
+}
+
+/// Whether the helper on `fd` was started by one of the browsers: its parent is validly signed by one of their teams.
+/// A helper whose parent has gone has launchd for one, which is no browser.
+pub fn started_by_browser(fd: i32) -> bool needs { Code } {
+    let .Some(token) = Code.token(fd) else { return false }
+    let .Some(parent) = Code.parent(token.pid()) else { return false }
+    if parent <= 1 { return false }
+    Code.valid_process(parent, browser_requirement())
+}
+
+fn browser_requirement() -> str {
+    let s = "anchor apple generic and ("
+    for i in 0..BROWSER_TEAMS.len() {
+        if i > 0 { s.push(" or ") }
+        s.push("certificate leaf[subject.OU] = \"${BROWSER_TEAMS[i]}\"")
+    }
+    s.push(")")
+    s
+}
+
+/// `struct proc_bsdinfo`, 136 bytes; the parent's id is the fifth of its 32-bit words.
+@derive(Copy)
+@repr(C) priv struct BsdInfo { words: [u32; 34] }
+const BSD_INFO_BYTES: i32 = 136
+const PROC_PIDTBSDINFO: i32 = 3
+const SOL_LOCAL: i32 = 0
+const LOCAL_PEERTOKEN: i32 = 6
+/// `kSecCSSigningInformation`
+const SIGNING_INFORMATION: u32 = 2
+
+@target(os: "macos")
+pub shareable extern service Sys {
+    priv fn getsockopt(fd: i32, level: i32, name: i32, mut value: Token, mut len: u32) -> i32 = "getsockopt"
+    priv fn proc_pidinfo(pid: i32, flavor: i32, arg: u64, mut info: BsdInfo, size: i32) -> i32 = "proc_pidinfo"
+    priv fn guest(host: Option<ui_shell.cf.Ref>, attributes: ui_shell.cf.Ref, flags: u32, mut out: Option<ui_shell.cf.Slot>) -> i32 = "SecCodeCopyGuestWithAttributes"
+    priv fn requirement(text: ui_shell.cf.Ref, flags: u32, mut out: Option<ui_shell.cf.Slot>) -> i32 = "SecRequirementCreateWithString"
+    priv fn validity(code: ui_shell.cf.Ref, flags: u32, requirement: Option<ui_shell.cf.Ref>) -> i32 = "SecCodeCheckValidity"
+    priv fn myself(flags: u32, mut out: Option<ui_shell.cf.Slot>) -> i32 = "SecCodeCopySelf"
+    priv fn on_disk(code: ui_shell.cf.Ref, flags: u32, mut out: Option<ui_shell.cf.Slot>) -> i32 = "SecCodeCopyStaticCode"
+    priv fn path(code: ui_shell.cf.Ref, flags: u32, mut out: Option<ui_shell.cf.Slot>) -> i32 = "SecCodeCopyPath"
+    priv fn information(code: ui_shell.cf.Ref, flags: u32, mut out: Option<ui_shell.cf.Slot>) -> i32 = "SecCodeCopySigningInformation"
+}
+
+extern service Files {
+    @objc_class("NSURL") priv fn url_class() -> objc.ObjcClass
+    @objc_class("NSBundle") priv fn bundle_class() -> objc.ObjcClass
+    @objc("fileURLWithPath:") priv fn file(c: objc.ObjcClass, path: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("URLByResolvingSymlinksInPath") priv fn followed(u: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("URLByStandardizingPath") priv fn standard(u: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("path") priv fn path_of(u: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("bundleWithURL:") priv fn bundle(c: objc.ObjcClass, u: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("executableURL") priv fn program(b: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+}
+
+pub layer Code.Live: Code needs { Sys, Files, ui_shell.cf.Sys, objc.AutoreleasePool } {
+    fn token(fd: i32) -> Option<Token> {
+        let t = Token { words: [0; 8] }
+        let n = TOKEN_BYTES
+        // A shorter answer names nobody.
+        if Sys.getsockopt(fd, SOL_LOCAL, LOCAL_PEERTOKEN, mut t, mut n) == 0 && n == TOKEN_BYTES { .Some(t) } else { .None }
+    }
+    fn valid_at(token: Token, requirement: str) -> Option<str> { code_at(token, requirement) ?? .None }
+    fn same(path: str, executable: str) -> bool {
+        let r = false
+        objc.with_autorelease_pool() { r = same_program(path, executable) ?? false }
+        r
+    }
+    fn parent(pid: i32) -> Option<i32> {
+        let i = BsdInfo { words: [0; 34] }
+        if Sys.proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, mut i, BSD_INFO_BYTES) == BSD_INFO_BYTES { .Some(process_id(i.words[4])) } else { .None }
+    }
+    fn valid_process(pid: i32, requirement: str) -> bool { process_valid(pid, requirement) ?? false }
+    fn own_team() -> Option<str> { team_of_self() ?? .None }
+}
+
+fn done(status: i32, out: Option<ui_shell.cf.Slot>) -> ui_shell.cf.Own needs { ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    match move ui_shell.cf.taken(out) {
+        .Some(o) => {
+            if status != 0 {
+                o.drop()
+                fail ui_shell.cf.Refused {}
+            }
+            o
+        }
+        .None => fail ui_shell.cf.Refused {}
+    }
+}
+
+fn guest(key: std.ffi.CStr, value: ui_shell.cf.Ref) -> ui_shell.cf.Own needs { Sys, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let d = ui_shell.cf.dict()?
+    defer d.drop()
+    d.put(key, value)?
+    let out: Option<ui_shell.cf.Slot> = .None
+    let status = Sys.guest(.None, d.lend(), 0, mut out)
+    done(status, out)?
+}
+
+fn valid(code: ui_shell.cf.Ref, requirement: str) -> bool needs { Sys, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    if requirement.is_empty() { return Sys.validity(code, 0, .None) == 0 }
+    let text = ui_shell.cf.text(requirement)?
+    defer text.drop()
+    let out: Option<ui_shell.cf.Slot> = .None
+    let status = Sys.requirement(text.lend(), 0, mut out)
+    let r = done(status, out)?
+    defer r.drop()
+    Sys.validity(code, 0, .Some(r.lend())) == 0
+}
+
+fn code_at(token: Token, requirement: str) -> Option<str> needs { Sys, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let bytes = std.bytes.Bytes.with_capacity(32)
+    for w in token.words { bytes.push_u32_le(w) }
+    let b = bytes.view_of()
+    let data = ui_shell.cf.data_over(b)?
+    defer ui_shell.cf.end_data(move data, b)
+    let code = guest(c"kSecGuestAttributeAudit", data.lend())?
+    defer code.drop()
+    if !valid(code.lend(), requirement)? { return .None }
+    let out: Option<ui_shell.cf.Slot> = .None
+    let status = Sys.on_disk(code.lend(), 0, mut out)
+    let disk = done(status, out)?
+    defer disk.drop()
+    let at: Option<ui_shell.cf.Slot> = .None
+    let found = Sys.path(disk.lend(), 0, mut at)
+    let url = done(found, at)?
+    defer url.drop()
+    ui_shell.cf.url_path(url.lend())
+}
+
+fn process_valid(pid: i32, requirement: str) -> bool needs { Sys, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let n = ui_shell.cf.number(pid.to_i64())?
+    defer n.drop()
+    let code = guest(c"kSecGuestAttributePid", n.lend())?
+    defer code.drop()
+    valid(code.lend(), requirement)?
+}
+
+fn team_of_self() -> Option<str> needs { Sys, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let a: Option<ui_shell.cf.Slot> = .None
+    let s1 = Sys.myself(0, mut a)
+    let me = done(s1, a)?
+    defer me.drop()
+    let b: Option<ui_shell.cf.Slot> = .None
+    let s2 = Sys.on_disk(me.lend(), 0, mut b)
+    let disk = done(s2, b)?
+    defer disk.drop()
+    let c: Option<ui_shell.cf.Slot> = .None
+    let s3 = Sys.information(disk.lend(), SIGNING_INFORMATION, mut c)
+    let info = done(s3, c)?
+    defer info.drop()
+    ui_shell.cf.text_under(info.lend(), c"kSecCodeInfoTeamIdentifier")?
+}
+
+fn plain(url: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref> needs { Files } { Files.path_of(Files.standard(Files.followed(url)?)?) }
+
+fn same_program(path: str, executable: str) -> bool needs { Files, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let (p, e) = (ui_shell.cf.text(path)?, ui_shell.cf.text(executable)?)
+    defer p.drop()
+    defer e.drop()
+    let .Some(found) = Files.file(Files.url_class(), p.lend()) else { return false }
+    let .Some(wanted) = Files.file(Files.url_class(), e.lend()) else { return false }
+    let .Some(want) = plain(wanted) else { return false }
+    if plain(found) is .Some(at) && ui_shell.cf.equal(at, want) { return true }
+    let .Some(bundle) = Files.bundle(Files.bundle_class(), found) else { return false }
+    let .Some(main) = Files.program(bundle) else { return false }
+    match plain(main) { .Some(at) => ui_shell.cf.equal(at, want), .None => false }
+}

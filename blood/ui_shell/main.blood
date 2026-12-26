@@ -159,6 +159,9 @@ fn camera() needs { std.sys.Stdio, ui_shell.camera.Av, ui_shell.cf.Sys, ui_shell
     say("the camera is allowed", ui_shell.camera.ask())
     let s = ui_shell.camera.start()?
     say("the camera runs: hold up a QR code, 30 seconds", true)
+    let view: Option<ui_shell.cf.Own> = try s.preview_view()
+    say("a view of the picture is made", view is .Some(_))
+    if move view is .Some(v) { v.drop() }
     let got = std.bytes.Bytes.with_capacity(8192)
     let seen: ui_shell.camera.Seen = .Nothing
     for _ in 0..60 {
@@ -192,14 +195,68 @@ fn lock() needs { std.sys.Stdio, Post, ui_shell.lock_on.Notes, ui_shell.cf.Sys, 
     if Post.default(Post.center()) is .Some(c) { Post.post(c, ui_shell.cf.constant(c"NSApplicationDidBecomeActiveNotification")?, .None) }
 }
 
-pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } {
+fn app(want: str) needs { std.sys.Stdio, ui_shell.app.Mac, ui_shell.cf.Sys, objc.AutoreleasePool } {
+    let id = ui_shell.app.identifier() ?? ""
+    std.sys.Stdio.eprintln("the bundle identifier is: ${if id.is_empty() { "none" } else { id }}")
+    say("its Info.plist names the app group", ui_shell.app.info("VultiAppGroup") is .Some(_))
+    say("Finder is seen to run", ui_shell.app.another_is_there("com.apple.finder"))
+    say("an app that does not exist is seen to run (must be no)", ui_shell.app.another_is_there("org.vulti.blood.no-such-app"))
+    if !want.is_empty() { say("another copy of $want runs", ui_shell.app.another_is_there(want)) }
+}
+
+/// Writes one empty file in the group's folder and takes it away again.
+fn group(name: str) needs { std.sys.Stdio, std.sys.Fs, ui_shell.app.Mac, ui_shell.cf.Sys, objc.AutoreleasePool } {
+    let .Some(dir) = ui_shell.app.group_folder(name) else { say("macOS names a folder", false); return }
+    say("macOS names a folder", true)
+    say("it ends with the group's name", dir.ends_with(name))
+    let file = "$dir/vulti-blood-probe"
+    let wrote = try { std.sys.Fs.write(file, b"")?; true } catch { std.sys.IoError { .. } => false }
+    say("this build can write there", wrote)
+    if wrote { say("and the test file is gone again", try { std.sys.Fs.remove(file)?; true } catch { std.sys.IoError { .. } => false }) }
+}
+
+fn settings() needs { std.sys.Stdio, ui_shell.settings.Sys, ui_shell.cf.Sys } {
+    let s = ui_shell.settings.Settings { app: SERVICE.clone() }
+    let _ = s.forget("n")
+    say("nothing is set before", s.whole("n") is .None)
+    say("a number is kept", s.set_whole("n", 60) && s.whole("n") == .Some(60))
+    say("a yes is kept", s.set_yes("n", true) && s.yes("n") == .Some(true))
+    say("a no is kept, and is not nothing", s.set_yes("n", false) && s.yes("n") == .Some(false))
+    say("a text is kept", s.set_text("n", "a,é,日") && (s.text("n") ?? "") == "a,é,日")
+    say("a text is no number", s.whole("n") is .None)
+    say("it is gone after forget", s.forget("n") && s.text("n") is .None)
+}
+
+/// Waits for one program on the socket `path` and says whether it is `exe`, signed as `id`.
+fn peer_serve(path: str, exe: str, id: str) needs { std.sys.Stdio, std.os.Libc, ui_shell.peer.Code } fails { std.os.Errno } {
+    let c = ui_shell.peer.Check.bundled(exe, id)
+    say("this program is signed by a team", ui_shell.peer.Code.own_team() is .Some(_))
+    let l = std.os.unix_listen_with_mode(path, 1, 0o600)?
+    defer std.os.close_quiet(move l)
+    let s = std.os.unix_accept(l)?
+    defer std.os.close_quiet(move s)
+    let fd = s.borrow().raw_fd()
+    say("the caller is let in", c.allows(fd))
+    say("the caller was started by a browser", ui_shell.peer.started_by_browser(fd))
+}
+
+/// Connects and stays until the other side closes.
+fn peer_call(path: str) needs { std.sys.Stdio, std.os.Libc } fails { std.os.Errno } {
+    let s = std.os.unix_connect(path)?
+    defer std.os.close_quiet(move s)
+    let b = std.bytes.Bytes.new()
+    let _ = b.read_from_fd(s, 1)?
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.os.Libc } {
     let which = std.sys.Env.arg(1) ?? ""
     let a = std.sys.Env.arg(2) ?? ""
     let b = std.sys.Env.arg(3) ?? ""
     provide { std.Unsafe } { provide {
         objc.Runtime, objc.ClassRuntime, objc.BlockSys, objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool,
         ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.keychain.Sec, ui_shell.keychain.Items.Live, ui_shell.auth.La, ui_shell.enclave.Sec,
-        ui_shell.camera.Av, ui_shell.camera.Vision, ui_shell.login_item.Sm, ui_shell.lock_on.Notes, Post, ui_shell.extension.Ext,
+        ui_shell.camera.Av, ui_shell.camera.Vision, ui_shell.login_item.Sm, ui_shell.lock_on.Notes, Post, ui_shell.extension.Ext, ui_shell.app.Mac, ui_shell.settings.Sys,
+        ui_shell.peer.Sys, ui_shell.peer.Files, ui_shell.peer.Code.Live,
     } {
         try {
             match which {
@@ -208,6 +265,11 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } {
                 "keychain-put" => keychain_put(ui_shell.keychain.Store { service: SERVICE.clone(), group: a.clone() })
                 "keychain-get" => keychain_get(ui_shell.keychain.Store { service: SERVICE.clone(), group: a.clone() })
                 "keychain-clean" => ui_shell.keychain.Store { service: SERVICE.clone(), group: a.clone() }.delete("cross")
+                "app" => app(a)
+                "group" => group(a)
+                "settings" => settings()
+                "peer-serve" => peer_serve(a, b, std.sys.Env.arg(4) ?? "")?
+                "peer-call" => peer_call(a)?
                 "extension" => ui_shell.extension.probe()
                 "cosigner" => keychain(ui_shell.keychain.Store { service: SERVICE.clone(), passcode: true })
                 "touch" => touch()
@@ -220,7 +282,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } {
                 "camera" => camera()?
                 "login" => login(a == "change")
                 "lock" => lock()?
-                _ => { std.sys.Stdio.eprintln("one of: names, keychain [GROUP], keychain-put, keychain-get, keychain-clean, extension, cosigner, touch, enclave, enclave-touch, enclave-kept [GROUP], enclave-grant [GROUP], cryptokit BLOB PUBLIC, qr PICTURE TEXT, camera, login [change], lock"); return 2 }
+                _ => { std.sys.Stdio.eprintln("one of: names, keychain [GROUP], keychain-put, keychain-get, keychain-clean, app [ID], group GROUP, settings, peer-serve SOCKET PROGRAM ID, peer-call SOCKET, extension, cosigner, touch, enclave, enclave-touch, enclave-kept [GROUP], enclave-grant [GROUP], cryptokit BLOB PUBLIC, qr PICTURE TEXT, camera, login [change], lock"); return 2 }
             }
             0
         } catch {
@@ -229,6 +291,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } {
             ui_shell.camera.NoCamera.NotAllowed => { say("the camera may be used", false); 1 }
             ui_shell.camera.NoCamera.NoneFound => { say("there is a camera", false); 1 }
             ui_shell.camera.NoCamera.Failed => { say("the camera was set up", false); 1 }
+            std.os.Errno { code } => { why("the socket", code.to_i64()); 1 }
             std.sys.IoError { .. } => { say("the file was read", false); 1 }
         }
     } }

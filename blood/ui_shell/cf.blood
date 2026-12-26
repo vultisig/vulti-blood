@@ -38,6 +38,16 @@ pub shareable extern service Sys {
     priv fn dict(alloc: Option<Ref>, room: i64, keys: Global, values: Global) -> Option<Own> = "CFDictionaryCreateMutable"
     priv fn dict_set(d: Ref, key: Ref, value: Ref) = "CFDictionarySetValue"
     priv fn dict_get(d: Ref, key: Ref) -> Option<Ref> = "CFDictionaryGetValue"
+    priv fn equal(a: Ref, b: Ref) -> u8 = "CFEqual"
+    priv fn kind_text() -> u64 = "CFStringGetTypeID"
+    priv fn kind_bool() -> u64 = "CFBooleanGetTypeID"
+    priv fn kind_number() -> u64 = "CFNumberGetTypeID"
+    priv fn bool_value(o: Ref) -> u8 = "CFBooleanGetValue"
+    priv fn number_value(o: Ref, kind: i64, mut v: i64) -> u8 = "CFNumberGetValue"
+    priv fn text_len(s: Ref) -> i64 = "CFStringGetLength"
+    priv fn text_room(units: i64, how: u32) -> i64 = "CFStringGetMaximumSizeForEncoding"
+    priv fn text_read(s: Ref, @ptr mut into: [u8], room: i64, how: u32) -> u8 = "CFStringGetCString"
+    priv fn file_path(u: Ref, whole: u8, @ptr mut into: [u8], room: i64) -> u8 = "CFURLGetFileSystemRepresentation"
     priv fn kind_of(o: Ref) -> u64 = "CFGetTypeID"
     priv fn kind_data() -> u64 = "CFDataGetTypeID"
     priv fn kind_date() -> u64 = "CFDateGetTypeID"
@@ -47,6 +57,10 @@ pub shareable extern service Sys {
 }
 
 pub fn Own.lend(o: Own) -> Ref { Ref { raw: o.raw } }
+
+/// The object's address, for a call of `ui`'s that takes one (`MacUnsafeHost.surface_attach`). It owns nothing: the
+/// object must still have an owner when the call reads it.
+pub fn Own.address(o: Own) -> u64 { o.raw }
 
 pub fn Own.drop(move o: Own) needs { Sys } {
     let Own { raw } = o
@@ -173,4 +187,46 @@ pub fn Own.put_named(d: Own, key: str, value: Ref) needs { Sys } fails { Refused
     let k = text(key)?
     defer k.drop()
     Sys.dict_set(d.lend(), k.lend(), value)
+}
+
+pub fn equal(a: Ref, b: Ref) -> bool needs { Sys } { Sys.equal(a, b) != 0 }
+
+/// The bytes before the first 0, as text; none if they are not UTF-8.
+fn c_text(b: [u8]) -> Option<str> {
+    let n: u64 = 0
+    while n < b.len() && b[n] != 0 { n += 1 }
+    let out = std.bytes.Bytes.with_capacity(n)
+    out.push_bytes(b[0..n])
+    try { .Some(out.into_str()?) } catch { std.Malformed { .. } => .None }
+}
+
+/// A CFString as text, for what is no secret. None for another kind of object, and for a text with a 0 in it.
+pub fn text_of(s: Ref) -> Option<str> needs { Sys } {
+    if Sys.kind_of(s) != Sys.kind_text() { return .None }
+    let room = Sys.text_room(Sys.text_len(s), UTF8) + 1
+    if room < 1 || room > 1_048_576 { return .None }
+    let b = std.bytes.Bytes.new()
+    b.resize(room.to_u64(), 0)
+    if Sys.text_read(s, mut b.slice_mut(0, room.to_u64()), room, UTF8) == 0 { return .None }
+    c_text(b.view_of())
+}
+
+/// The path of a CFURL that names a file.
+pub fn url_path(u: Ref) -> Option<str> needs { Sys } {
+    let b: [u8; 4096] = [0; 4096]
+    if Sys.file_path(u, 1, mut b, 4096) == 0 { return .None }
+    c_text(b)
+}
+
+pub fn text_under(d: Ref, key: std.ffi.CStr) -> Option<str> needs { Sys } fails { Refused } {
+    if Sys.kind_of(d) != Sys.kind_dict() { return .None }
+    match Sys.dict_get(d, constant(key)?) { .Some(v) => text_of(v), .None => .None }
+}
+
+/// A whole number: also a yes or no kept as one, as `UserDefaults` reads it.
+pub fn whole_of(o: Ref) -> Option<i64> needs { Sys } {
+    if Sys.kind_of(o) == Sys.kind_bool() { return .Some(if Sys.bool_value(o) != 0 { 1 } else { 0 }) }
+    if Sys.kind_of(o) != Sys.kind_number() { return .None }
+    let v: i64 = 0
+    if Sys.number_value(o, 4, mut v) != 0 { .Some(v) } else { .None }
 }

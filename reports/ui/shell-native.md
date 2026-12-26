@@ -1,7 +1,7 @@
 # What must be a native part of its own, and whether it must be Swift
 
-2026-12-26. **From memory of Apple's documentation, to be checked on the Mac,** except where a file is named. Nothing here was built
-as an extension. "Run-time class" means a class that Blood makes through `pkg/objc` while the program runs.
+2026-12-26. **From memory of Apple's documentation, to be checked on the Mac,** except where a file is named. The two test extensions
+of `mac/ui-shell/extensions` are written and wait for the Mac. "Run-time class" means a class that Blood makes through `pkg/objc` while the program runs.
 
 ## Answer
 
@@ -15,7 +15,7 @@ as an extension. "Run-time class" means a class that Blood makes through `pkg/ob
 | `vulti-native-host`, `vulti-mcp` | yes: programs in `Contents/MacOS`, started by a browser or an agent | no | **they are Blood already** (`blood/helpers`), for a test socket; the app's path is still to be added |
 | Open at login | **no:** the app registers itself (`SMAppService.mainApp`); there is no login helper | no | built: `login_item.blood` |
 | Import from Passwords | no | **yes, as far as I know:** `ASCredentialImportManager` is offered to Swift only | a small Swift file, or go without. The `extension` probe asks whether an Objective-C class of that name exists |
-| Existing Secure Enclave keys | no | **yes, in the documented way** | `shell-keys.md` |
+| Existing Secure Enclave keys | no | **yes, in the documented way** | a small Swift file stays (decision 36), `shell-keys.md` |
 
 ## Why the extensions are separate
 
@@ -30,7 +30,10 @@ answers through `extensionContext`. The name in `Info.plist` would lose its Swif
 
 **1. A class written in Objective-C, compiled by clang.** The class is in the program's image, so the lookup finds it as it finds any
 other. Each method is one call into Blood. This is the ordinary way, and what I would do first. Blood packages take `.m` files
-(`c_sources`), as `ui` itself does. About 40 lines for Safari, and more for AutoFill, which overrides seven of Apple's methods. I have not written either.
+(`c_sources`), as `ui` itself does.
+
+Written as tests: `Safari.m` (43 lines) and `AutoFill.m` (70), over `blood/ui_ext`. The Safari one relays a message to a socket. The AutoFill
+one opens no vault: it offers a made-up login, on `localhost` pages only. The real one overrides seven of Apple's methods; this has four.
 
 **2. A run-time class.** The class exists only after Blood has run. An extension's program normally starts in Apple's `NSExtensionMain`,
 before any of ours. So the program needs its own `main`: make the class, then call `NSExtensionMain`. I know of nobody who does this.
@@ -54,4 +57,4 @@ risks a feature that fails without saying why, so I would not choose it.
 2. The Safari extension with an Objective-C class: needs the app group (it worked without a profile) and a person to switch it on in Safari.
 3. AutoFill: needs the profile, then a person in System Settings.
 
-Steps 2 and 3 wait for a decision to build them.
+Steps and what must be seen: `reports/handoff/mac/ui/shell.md`, section 5.

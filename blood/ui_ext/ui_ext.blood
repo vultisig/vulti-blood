@@ -1,0 +1,70 @@
+/// Two functions for Objective-C. A trap in a library makes the call return 0, so 0 is never a good answer here.
+namespace ui_ext
+
+/// The app is not there, or it closed. `NO_ROOM`: the answer is longer than `out`.
+const NO_APP: i64 = -1
+const CLOSED: i64 = -2
+const NO_ROOM: i64 = -3
+
+/// One message to the app's socket at `path` and its answer into `out`: how many bytes, or one of the above. The message
+/// and the answer go through memory that is wiped; what Objective-C keeps of them is not.
+@export("vultix_relay")
+pub fn vultix_relay(path: [u8], message: [u8], mut out: [u8]) -> i64 {
+    provide { std.os.Libc } {
+        let at = std.bytes.Bytes.new()
+        at.push_bytes(path)
+        let p = try { at.into_str()? } catch { std.Malformed { .. } => return NO_APP }
+        match move relay.connect(p) {
+            .Some(s) => {
+                let n = exchange(s, message, mut out)
+                std.os.close_quiet(move s)
+                n
+            }
+            .None => NO_APP
+        }
+    }
+}
+
+fn exchange(app: std.os.Fd, message: [u8], mut out: [u8]) -> i64 needs { std.os.Libc } {
+    if message.len() == 0 || message.len() > relay.MAX_FRAME { return CLOSED }
+    let room = relay.frame_room()
+    room.push_u32_le(message.len().to_u32())
+    room.push_bytes(message)
+    let sent = relay.write_all(app, room.view_of())
+    room.truncate_zeroize(0)
+    if !sent { return CLOSED }
+    let got = relay.read_frame(app, 0, mut room)
+    let n = if got != .Frame || relay.body(room).len() == 0 { CLOSED } else if relay.body(room).len() > out.len() { NO_ROOM } else {
+        std.slice.copy_bytes(mut out, relay.body(room)).to_i64()
+    }
+    room.zeroize()
+    n
+}
+
+/// The made-up login that the test provider fills, as "name\npassword", only for a page of this Mac's own: 0 for any
+/// other site. It is no secret and belongs to nobody.
+@export("vultix_test_login")
+pub fn vultix_test_login(site: [u8], mut out: [u8]) -> i64 {
+    if !is_this_mac(site) { return 0 }
+    let made = b"test-name\nvulti-made-up-password"
+    if out.len() < made.len() { return 0 }
+    std.slice.copy_bytes(mut out, made).to_i64()
+}
+
+/// `localhost`, as a host or as the address of a page there, with or without a port.
+fn is_this_mac(site: [u8]) -> bool {
+    let rest = site
+    if std.bytes.starts_with(site, b"http://") { rest = site[7..] } else if std.bytes.starts_with(site, b"https://") { rest = site[8..] }
+    let name = b"localhost"
+    if !std.bytes.starts_with(rest, name) { return false }
+    if rest.len() == name.len() || rest[name.len()] == '/' { return true }
+    if rest[name.len()] != ':' { return false }
+    // Digits up to the end or the path: "localhost:x@elsewhere" is another host.
+    let digits: u64 = 0
+    for c in rest[name.len() + 1..] {
+        if c == '/' { break }
+        if c < '0' || c > '9' { return false }
+        digits += 1
+    }
+    digits > 0
+}

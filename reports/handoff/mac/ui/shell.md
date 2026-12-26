@@ -16,7 +16,7 @@ Apple silicon, Xcode's command line tools, Blood 0.0.23 (as `reports/mac/ui-asse
 cd <vulti-blood>
 export BLOOD_SRC=<upstream clone>
 mac/ui-shell/build.sh                      # target/ui-shell/ui-shell-probe
-mac/ui-shell/broken-copies.sh              # nine lines, each "caught"
+mac/ui-shell/broken-copies.sh              # eighteen lines, each "caught"
 strip -x -o /tmp/shell-stripped target/ui-shell/ui-shell-probe && stat -f %z /tmp/shell-stripped
 ```
 
@@ -26,7 +26,7 @@ strip -x -o /tmp/shell-stripped target/ui-shell/ui-shell-probe && stat -f %z /tm
 
 ```sh
 P=target/ui-shell/ui-shell-probe
-for w in names keychain enclave extension login lock; do echo "== $w"; $P $w; echo "exit $?"; done
+for w in names keychain enclave extension login lock app settings; do echo "== $w"; $P $w; echo "exit $?"; done
 ```
 
 | Probe | Must print | It means |
@@ -36,6 +36,8 @@ for w in names keychain enclave extension login lock; do echo "== $w"; $P $w; ec
 | `enclave` | yes on every line | keys of this process only: made, sign, verify, agree. Nothing is kept |
 | `extension` | any answer is useful | four questions of `shell-native.md` |
 | `login` | "open at login is now: …" | reads only. For a bare program `NotFound` is likely |
+| `app` | the bundle identifier is "none" and "names the app group: no" (both change in the bundle); Finder yes; "(must be no)": no | which apps run, and Info.plist |
+| `settings` | yes on every line | kept in `~/Library/Preferences/org.vulti.blood.probe.plist`. Afterwards: `defaults delete org.vulti.blood.probe` |
 | `lock` | "the watch is set up", then two notices that arrived | the notices are sent inside the program: your Mac does not sleep |
 
 **A QR code from a picture** (made by the system, with no Swift):
@@ -66,7 +68,27 @@ target/ui-shell/keychain-swift put;   $P keychain-get                        # B
 $P keychain-clean
 ```
 
-**Does Security open a CryptoKit key?** The question of `shell-keys.md`, way D. A test key only:
+**Settings across `UserDefaults` and Blood:** `defaults write org.vulti.blood.probe n -int 5`, then `defaults read` after a run of `settings`
+shows that `n` is gone.
+
+**The caller check.** Two terminals, or `&`. The probe is signed as above; use one socket path for all.
+
+```sh
+Q=$PWD/$P; s=$(mktemp -d)/s
+serve() { rm -f $s; $P peer-serve $s "$1" "$2" & sleep 1; }
+serve "$Q" org.vulti.blood.probe;       $P peer-call $s; wait   # let in: yes
+serve /bin/ls org.vulti.blood.probe;    $P peer-call $s; wait   # let in: no  (another place)
+serve "$Q" org.vulti.blood.other;       $P peer-call $s; wait   # let in: no  (another identifier)
+serve "$Q" org.vulti.blood.probe;       nc -U $s </dev/null; wait   # let in: no  (another program)
+cp $P /tmp/probe-adhoc; codesign --force --sign - --identifier org.vulti.blood.probe /tmp/probe-adhoc
+serve /tmp/probe-adhoc org.vulti.blood.probe; /tmp/probe-adhoc peer-call $s; wait   # let in: no  (right place, not our team)
+rm /tmp/probe-adhoc
+```
+
+"signed by a team" must be yes in each, or the test says nothing. **"Started by a browser" must be no in all five.** Any wrong "yes" is
+serious: stop and report it first. The yes for a browser needs a helper that a browser starts, and waits for the helpers' own socket.
+
+**Does Security open a CryptoKit key?** The question of `shell-keys.md`, way D. Decision 36 has chosen way A, so this is only to know. A test key only:
 
 ```sh
 swiftc mac/ui-shell/cryptokit-key.swift -o target/ui-shell/cryptokit-key
@@ -75,7 +97,7 @@ d=$(mktemp -d); target/ui-shell/cryptokit-key $d/blob $d/public && $P cryptokit 
 
 A "no" with a number is a good answer. **Even a yes changes nothing:** it goes to the owner and a cryptographer.
 
-Way C, only to know what is there: does CryptoKit's list of names have the ones a C file would call?
+Way C, the same: does CryptoKit's list of names have the ones a C file would call?
 
 ```sh
 grep -o "[\$_a-zA-Z0-9]*SecureEnclaveO4P256O7SigningO10PrivateKeyV[a-zA-Z0-9_]*" \
@@ -87,7 +109,8 @@ grep -o "[\$_a-zA-Z0-9]*SecureEnclaveO4P256O7SigningO10PrivateKeyV[a-zA-Z0-9_]*"
 ```sh
 mac/ui-shell/bundle.sh --exe $P --out target/ui-shell/app --name "Vulti Blood Probe" --id org.vulti.blood.probe --sign <certificate hash>
 A="target/ui-shell/app/Vulti Blood Probe.app/Contents/MacOS/vulti-blood"
-"$A" keychain; "$A" enclave; "$A" login
+"$A" keychain; "$A" enclave; "$A" login; "$A" app
+"$A" group 243DQ8379V.org.vulti.blood.shared     # an empty file is written there and removed
 ```
 
 - The script ends with five checks, each "yes". It installs and registers nothing, and refuses the real app's id, name and team, an Applications folder, and a folder that is not its own.
@@ -119,11 +142,66 @@ too: I expect -34018 from both, which is what `shell-keys.md` says and has not b
 From Terminal the camera's question names Terminal; from the bundle it should name the app. If it still names Terminal, `open -a` is
 needed, and then `lsregister -u` afterwards.
 
-## 5. What to send back
+**The camera's picture in a window** needs the toolkit of `vulti/ui-system` (99a0da10), so it belongs to the screens. The call, which
+type-checks against that branch and has not run; on the main thread, `host` being the window's handle:
 
-1. The linker's words, if any, and the stripped size. On Linux the probe's objects are about 644 KB against 345 KB for an empty program, before anything is stripped; so at most 300 KB for everything here, the probe's own code included.
+```blood
+let made: Option<ui_shell.cf.Own> = try scan.preview_view()
+if move made is .Some(v) {
+    let shown = ui.MacUnsafeHost.surface_attach(host, CAMERA, v.address()) != 0
+    v.drop()                                                     // the slot keeps it
+}
+// before scan.stop(): ui.MacUnsafeHost.surface_attach(host, CAMERA, 0)
+```
+
+with `v.surface("camera", CAMERA, w, h)` in the view. To see: the picture is mirrored, fills the slot without being stretched, and
+follows when the window changes size.
+
+## 5. Extensions with no Swift
+
+The question: does macOS load a class written in Objective-C over Blood where the app has a Swift one? **These are test extensions with
+their own ids and an own socket name. They hold no login but a made-up one.**
+
+```sh
+E=target/ui-shell/extensions
+mac/ui-shell/extensions/build.sh --sign <certificate hash>           # add --profile FILE for AutoFill
+mac/ui-shell/bundle.sh --exe $P --out target/ui-shell/app --name "Vulti Blood Probe" --id org.vulti.blood.probe \
+  --sign <certificate hash> --plugin $E/VultiSafari.appex            # and, with profiles, --profile FILE --plugin $E/VultiAutoFill.appex
+pluginkit -a "target/ui-shell/app/Vulti Blood Probe.app/Contents/PlugIns/VultiSafari.appex"
+pluginkit -m -i org.vulti.blood.probe.safari                         # listed: macOS accepts the bundle
+```
+
+The build itself must say "it has the class …: yes" and "it links Swift: no". Compiler errors in the two `.m` files are likely the first
+result: they were checked against headers I wrote from memory, not Apple's.
+
+**Safari** (a person; the first run needs no app):
+
+1. Safari > Settings > Extensions: switch on Vulti Blood Probe. Press its button in the toolbar.
+2. "Answer: no, Vulti app did not start" means **Objective-C and Blood ran inside Safari's extension.** "No native side" means they did not: send what `log show --last 5m --predicate 'process == "VultiSafari"'` says.
+3. With something to answer, press again. It must say "Answer: yes":
+
+```sh
+python3 - <<'PY'
+import os, socket, struct
+p = os.path.expanduser("~/Library/Group Containers/243DQ8379V.org.vulti.blood.shared/safari-probe.sock")
+if os.path.exists(p): os.unlink(p)
+s = socket.socket(socket.AF_UNIX); s.bind(p); s.listen(1); s.settimeout(120)
+c, _ = s.accept(); n = struct.unpack("<I", c.recv(4))[0]; print("asked:", c.recv(n) == b'{"type":"probe"}')
+c.sendall(struct.pack("<I", 11) + b'{"ok":true}'); os.unlink(p)
+PY
+```
+
+**AutoFill** (a person, and two profiles that only the owner can have made): System Settings > General > AutoFill & Passwords > switch on
+Vulti Blood Probe. Serve a page with a login form on `localhost`, and choose the provider on its password field. "Fill" must put
+`test-name` in the form. On any other site it says "nothing for this site". **Switch it off afterwards.**
+
+Clean up: switch both off, `pluginkit -r <each .appex>`, `lsregister -u` for the app.
+
+## 6. What to send back
+
+1. The linker's words, if any, and the stripped size. On Linux the probe's objects are about 855 KB against 345 KB for an empty program, before anything is stripped; so at most 510 KB for everything here, the probe's own code included.
 2. Every line that is not what the tables say, with its number.
-3. The answers of `extension`, `cryptokit` and the two cross readings, whatever they are.
+3. The answers of `extension`, `cryptokit`, the two cross readings and the five caller checks, whatever they are.
 4. `security dump-keychain | grep -c org.vulti.blood.probe` afterwards: 0. It reads attributes only.
 
 ## Not tried by anyone

@@ -1,0 +1,71 @@
+/// The app's settings on this Mac, in the same place and form as the Swift's `UserDefaults` and `@AppStorage`: yes or no,
+/// a whole number, a text. **No secret belongs here:** it is a plain file in ~/Library/Preferences.
+namespace ui_shell.settings
+
+/// Whose settings: "" is this app's own.
+pub struct Settings { pub app: str = "" }
+
+@target(os: "macos")
+pub shareable extern service Sys {
+    priv fn get(key: ui_shell.cf.Ref, app: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own> = "CFPreferencesCopyAppValue"
+    priv fn set(key: ui_shell.cf.Ref, value: Option<ui_shell.cf.Ref>, app: ui_shell.cf.Ref) = "CFPreferencesSetAppValue"
+    priv fn sync(app: ui_shell.cf.Ref) -> u8 = "CFPreferencesAppSynchronize"
+}
+
+fn Settings.owner(s: Settings) -> ui_shell.cf.Own needs { ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    if s.app.is_empty() { ui_shell.cf.kept(ui_shell.cf.constant(c"kCFPreferencesCurrentApplication")?) } else { ui_shell.cf.text(s.app)? }
+}
+
+fn Settings.value(s: Settings, key: str) -> Option<ui_shell.cf.Own> needs { Sys, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let app = s.owner()?
+    defer app.drop()
+    let k = ui_shell.cf.text(key)?
+    defer k.drop()
+    Sys.get(k.lend(), app.lend())
+}
+
+fn Settings.put(s: Settings, key: str, value: Option<ui_shell.cf.Ref>) -> bool needs { Sys, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let app = s.owner()?
+    defer app.drop()
+    let k = ui_shell.cf.text(key)?
+    defer k.drop()
+    Sys.set(k.lend(), value, app.lend())
+    Sys.sync(app.lend()) != 0
+}
+
+/// None if nothing is set, or something that is no number.
+pub fn Settings.whole(s: Settings, key: str) -> Option<i64> needs { Sys, ui_shell.cf.Sys } {
+    match move (s.value(key) ?? .None) {
+        .Some(o) => { let v = ui_shell.cf.whole_of(o.lend()); o.drop(); v }
+        .None => .None
+    }
+}
+pub fn Settings.yes(s: Settings, key: str) -> Option<bool> needs { Sys, ui_shell.cf.Sys } {
+    match s.whole(key) { .Some(n) => .Some(n != 0), .None => .None }
+}
+pub fn Settings.text(s: Settings, key: str) -> Option<str> needs { Sys, ui_shell.cf.Sys } {
+    match move (s.value(key) ?? .None) {
+        .Some(o) => { let v = ui_shell.cf.text_of(o.lend()); o.drop(); v }
+        .None => .None
+    }
+}
+
+/// Each answers whether macOS took it.
+pub fn Settings.set_whole(s: Settings, key: str, v: i64) -> bool needs { Sys, ui_shell.cf.Sys } { set_number(s, key, v) ?? false }
+pub fn Settings.set_yes(s: Settings, key: str, v: bool) -> bool needs { Sys, ui_shell.cf.Sys } { set_bool(s, key, v) ?? false }
+pub fn Settings.set_text(s: Settings, key: str, v: str) -> bool needs { Sys, ui_shell.cf.Sys } { set_words(s, key, v) ?? false }
+pub fn Settings.forget(s: Settings, key: str) -> bool needs { Sys, ui_shell.cf.Sys } { s.put(key, .None) ?? false }
+
+fn set_number(s: Settings, key: str, v: i64) -> bool needs { Sys, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let n = ui_shell.cf.number(v)?
+    defer n.drop()
+    s.put(key, .Some(n.lend()))?
+}
+fn set_bool(s: Settings, key: str, v: bool) -> bool needs { Sys, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    s.put(key, .Some(ui_shell.cf.constant(if v { c"kCFBooleanTrue" } else { c"kCFBooleanFalse" })?))?
+}
+fn set_words(s: Settings, key: str, v: str) -> bool needs { Sys, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let t = ui_shell.cf.text(v)?
+    defer t.drop()
+    s.put(key, .Some(t.lend()))?
+}
