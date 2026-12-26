@@ -11,3 +11,11 @@ Nothing here ships. The report will be `../upstream-0.0.23.md`; it is not writte
   toolchain pin raised. The others have no exports, or need their own build script, and were not judged by this.
 - `code_import-borrow.patch`: a way past that refusal, for the session that owns `code_import`; applied nowhere. Two loop
   bodies become functions. Its 22 Blood tests pass on 0.0.23; its harness against the Rust was NOT run.
+
+## The refusal of `code_import`: a false alarm of 0.0.23
+
+0.0.22 accepts lines 767 and 815, 0.0.23 refuses them (`view_escapes`). The source is right: `aegis_said` and
+`service_said` return owned data only. Shown by declaring both `from {}` (borrows nothing): with the patch above in
+place 0.0.23 accepts that declaration, and it refuses the same one on a function that does lend. The declaration
+alone does not lift the refusal; the patch does. On 0.0.22 the patched copy also passes its 22 tests.
+Likely cause, by reading and not by bisection: upstream 5f749a02 (#868, in 0.0.23 and in the fork's base).
