@@ -66,7 +66,7 @@ anywhere.
     without your three lines and rerun `sysprobe check`.
 11. **Toolkit, accessibility part**: `reports/handoff/mac/ui/a11y.md`
     parts 1 and 2 only (they need no person), vultisig/blood
-    `vulti/ui-a11y` at `7b05d1b8` or later (NOT `5480e506`, which has a
+    `vulti/ui-all` at `8a542c6b` or later, with vulti-blood main pulled (NOT `5480e506` or `7b05d1b8`, which has a
     known fault and does not build with today's vulti-blood main), probe in `mac/ui-probes/a11y/`. Expect
     compile errors: no Objective-C there and not `ax.swift` either has met
     Apple's headers. Answer its two questions: does VoiceOver's scroll
@@ -124,7 +124,7 @@ anywhere.
     connections only. Do NOT apply `Link.swift.patch` (1 s to 5 s): that
     one waits for the owner.
 16. **Toolkit, secure part**: `reports/handoff/mac/ui/secure.md`,
-    vultisig/blood `vulti/ui-secure` at `dff512b0` (= `vulti/ui-all` now:
+    vultisig/blood `vulti/ui-all` at `8a542c6b` (after pulling vulti-blood main:
     system, secure and accessibility together; NOT `e9630447`, which the
     probe on main no longer builds against). Entry 11's accessibility
     steps use this same commit. It needs the fork's compiler and a std
