@@ -177,8 +177,13 @@ pub fn Entry.wipe_item(mut e: Entry) {
     let old = std.mem.replace(mut e.item, .None)
     if move old is .Some(i) {
         let it = move i
+        std.text.zeroize(mut it.kind)
+        std.text.zeroize(mut it.title)
+        std.text.zeroize(mut it.folder)
         while it.fields.pop_first() is .Some(f) {
-            let (_, value) = move f
+            let (key, value) = move f
+            let k = move key
+            std.text.zeroize(mut k)
             let v = move value
             std.text.zeroize(mut v)
         }
