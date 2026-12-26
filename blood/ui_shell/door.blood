@@ -1,5 +1,5 @@
-/// The app's end of a helper's socket (`BrowserBridge.start` and `acceptOne`, apple/Shared/Core/BrowserBridge.swift). There is
-/// one way to a connection here, `Door.next`, and it gives only a caller that `ui_shell.peer` let in: nothing that a stranger
+/// The app's end of a helper's socket (`BrowserBridge.start` and `acceptOne`, apple/Shared/Core/BrowserBridge.swift). A
+/// connection is given only by `Door.one` and `Door.next`, and only for a caller that `ui_shell.peer` let in: nothing that a stranger
 /// sends is ever read.
 namespace ui_shell.door
 
@@ -12,25 +12,37 @@ pub linear struct Caller { priv fd: std.os.Fd, pub from_browser: bool }
 /// Listens at `path`, for this account only, in a folder of its own. A socket that is there already is a dead app's, since
 /// only one copy of the app runs (`ui_shell.app.another_runs` is asked first): it is taken away, as the Swift does.
 pub fn open(path: str, move check: ui_shell.peer.Check) -> Door needs { std.os.Libc, std.sys.Fs } fails { std.os.Errno } {
+    Door { listener: listening(path)?, path: path.clone(), check: move check }
+}
+
+/// `UnixSocket.listen`, and what `BrowserBridge.start` does alike: a folder and a socket for this account alone.
+pub fn listening(path: str) -> std.os.Fd needs { std.os.Libc, std.sys.Fs } fails { std.os.Errno } {
     // Refused unless the folder can be made or is there; the listen below says which.
     let _ = try std.sys.Fs.create_dir_mode(std.path.parent(path) ?? "", 0o700)
     let _ = try std.sys.Fs.remove(path)
-    let listener = std.os.unix_listen_with_mode(path, 8, 0o600)?
-    Door { listener: move listener, path: path.clone(), check: move check }
+    std.os.unix_listen_with_mode(path, 8, 0o600)?
 }
 
-/// The next caller that may come in; the others are closed unread. It fails when the socket itself does. On a thread of
-/// its own: it waits.
-pub fn Door.next(d: Door) -> Caller needs { std.os.Libc, ui_shell.peer.Code } fails { std.os.Errno } {
-    loop {
-        let fd = std.os.unix_accept(d.listener)?
-        let raw = fd.borrow().raw_fd()
-        if d.check.allows(raw) {
-            let from_browser = ui_shell.peer.started_by_browser(raw)
-            return Caller { fd: move fd, from_browser }
-        }
-        std.os.close_quiet(move fd)
+/// The listener, to poll on beside other sockets: readable means that `one` has somebody to look at. For nothing else: a
+/// connection accepted on it by other means has passed no check.
+pub fn Door.lend(d: Door) -> view std.os.Fd { d.listener }
+
+/// The one who is at the door: a caller, if it may come in; else it is closed unread, and there is none. Waits if nobody is
+/// there, so ask `lend` first.
+pub fn Door.one(d: Door) -> Option<Caller> needs { std.os.Libc, ui_shell.peer.Code } fails { std.os.Errno } {
+    let fd = std.os.unix_accept(d.listener)?
+    let raw = fd.borrow().raw_fd()
+    if d.check.allows(raw) {
+        let from_browser = ui_shell.peer.started_by_browser(raw)
+        return .Some(Caller { fd: move fd, from_browser })
     }
+    std.os.close_quiet(move fd)
+    .None
+}
+
+/// The next caller that may come in. It fails when the socket itself does. On a thread of its own: it waits.
+pub fn Door.next(d: Door) -> Caller needs { std.os.Libc, ui_shell.peer.Code } fails { std.os.Errno } {
+    loop { if move d.one()? is .Some(c) { return c } }
 }
 
 /// The connection, to read frames from and write them to.

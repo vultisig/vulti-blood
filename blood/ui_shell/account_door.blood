@@ -1,0 +1,60 @@
+/// The SSH agent's socket (`SshAgentSocket`, apple/Shared/Core/SshAgent.swift:266-352): **any program of this account comes in**, as
+/// with ssh-agent. It is no `ui_shell.door`: nobody looks at who the program is, and the name it comes with is its own word.
+/// So nothing may be answered here but what the SSH agent answers, and a signature only after the person's check. What this
+/// lets in is written for the owner in reports/ui/shell-for-the-owner.md.
+namespace ui_shell.account_door
+
+/// Whose program is on a socket.
+pub service Account {
+    /// The effective user there (`getpeereid`); none if macOS does not say.
+    fn of(fd: std.os.Fd) -> Option<u32>
+    fn mine() -> u32
+}
+
+pub linear struct AccountDoor { priv listener: std.os.Fd, priv path: str }
+
+/// Some program of this account. `claimed_name`: "ssh (git)", for the question on screen and nothing else (`ui_shell.asker`).
+pub linear struct AnyProgram { priv fd: std.os.Fd, pub claimed_name: str }
+
+/// Listens at `path` as `ui_shell.door.open` does: a folder of 0700 where it makes it, a socket of 0600, over a dead app's.
+pub fn open(path: str) -> AccountDoor needs { std.os.Libc, std.sys.Fs } fails { std.os.Errno } {
+    AccountDoor { listener: ui_shell.door.listening(path)?, path: path.clone() }
+}
+
+/// The listener, to poll on: readable means that `one` has somebody to look at. For nothing else.
+pub fn AccountDoor.lend(d: AccountDoor) -> view std.os.Fd { d.listener }
+
+/// The one who is at the door (`acceptOne`, SshAgent.swift:302-309): let in if it runs as this account, else closed unread. Waits
+/// if nobody is there.
+pub fn AccountDoor.one(d: AccountDoor) -> Option<AnyProgram> needs { std.os.Libc, Account, ui_shell.asker.Processes } fails { std.os.Errno } {
+    let fd = std.os.unix_accept(d.listener)?
+    if Account.of(fd) is .Some(who) {
+        if who == Account.mine() {
+            let claimed_name = ui_shell.asker.program(fd.borrow().raw_fd())
+            return .Some(AnyProgram { fd: move fd, claimed_name })
+        }
+    }
+    std.os.close_quiet(move fd)
+    .None
+}
+
+pub fn AnyProgram.lend(p: AnyProgram) -> view std.os.Fd { p.fd }
+pub fn AnyProgram.close(move p: AnyProgram) needs { std.os.Libc } {
+    let AnyProgram { fd, .. } = p
+    std.os.close_quiet(move fd)
+}
+pub fn AccountDoor.close(move d: AccountDoor) needs { std.os.Libc, std.sys.Fs } {
+    let AccountDoor { listener, path } = d
+    std.os.close_quiet(move listener)
+    let _ = try std.sys.Fs.remove(path)
+}
+
+shareable extern service Sys {
+    priv fn getuid() -> u32 = "getuid"
+}
+
+/// On Linux too: `std` asks each system in its own way.
+pub layer Account.Live: Account needs { Sys, std.os.Libc } {
+    fn of(fd: std.os.Fd) -> Option<u32> { match (try std.os.unix_peer(fd)) { .Ok(p) => .Some(p.uid()), .Err(_) => .None } }
+    fn mine() -> u32 { Sys.getuid() }
+}

@@ -51,6 +51,17 @@ fn in_a_task(move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer needs { std.ta
     }
 }
 
+/// The SSH agent's kind of door, for one program of this account: says the name it comes with, and answers nothing.
+fn account_door(path: str) needs { std.sys.Stdio, std.sys.Fs, std.os.Libc, ui_shell.account_door.Account, ui_shell.asker.Processes } fails { std.os.Errno } {
+    let d = ui_shell.account_door.open(path)?
+    defer d.close()
+    say("the door is open", true)
+    match move d.one()? {
+        .Some(c) => { std.sys.Stdio.eprintln("a program of this account came in: ${c.claimed_name}"); c.close() }
+        .None => say("a program of this account came in", false)
+    }
+}
+
 /// Jobs that all end in No, for their file and folder are nowhere: that each answer comes, once, by both ways of asking.
 fn many_jobs() needs { std.sys.Stdio, std.tasks.Tasks, ui_shell.jobs.Entry, ui_shell.wait.Dispatch } {
     let asked: Vec<ui_shell.jobs.Ticket> = []

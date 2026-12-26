@@ -133,6 +133,7 @@ pub fn read_file(path: str, mut into: std.bytes.Bytes) -> bool needs { Vision, u
 }
 
 /// One frame, on the camera's queue. A few looks a second, as the Swift.
+@target(os: "macos")
 @c_fn("ui_shell_frame")
 pub fn hear_frame(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _output: u64, sample: u64, _connection: u64) {
     provide { std.Unsafe } { provide { Av, Vision, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.ClassRuntime, objc.DarwinAutoreleasePool } {

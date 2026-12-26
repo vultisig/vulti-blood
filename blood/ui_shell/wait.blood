@@ -43,6 +43,7 @@ pub fn beside(word: u64, f: std.ffi.CFn<fn(u64) -> ()>) needs { Dispatch } {
     Dispatch.later(Dispatch.workers(0x19, 0), word, f)
 }
 
+@target(os: "macos")
 @c_fn("ui_shell_nothing")
 pub fn nothing(_: Option<std.ffi.Ptr<u8>>) {}
 

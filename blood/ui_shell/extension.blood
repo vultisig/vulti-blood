@@ -11,6 +11,7 @@ extern service Ext {
 }
 
 /// `prepareCredentialListForServiceIdentifiers:` of a provider that has nothing.
+@target(os: "macos")
 @c_fn("ui_shell_ext_nothing")
 pub fn nothing(_this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _what: u64) {}
 

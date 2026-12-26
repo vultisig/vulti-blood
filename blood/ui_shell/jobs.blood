@@ -194,6 +194,7 @@ pub layer Person.Live: Person needs { ui_shell.auth.La, ui_shell.show.Kit, ui_sh
     fn photos(most: u64) -> Option<ui_shell.show.Photos> { ui_shell.show.photos(most) }
 }
 
+@target(os: "macos")
 @c_fn("ui_shell_job")
 pub fn run(word: u64) {
     provide { std.Unsafe } { provide {
@@ -212,6 +213,7 @@ pub fn run(word: u64) {
     } }
 }
 
+@target(os: "macos")
 @c_fn("ui_shell_leave")
 pub fn left(word: u64) {
     provide { ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.auth.La } {

@@ -214,6 +214,7 @@ Package {
             "getStateOfSafariExtensionWithIdentifier:completionHandler:",
             "getpid",
             "getsockopt",
+            "getuid",
             "identifier",
             "imagesFilter",
             "initWithCGImage:options:",

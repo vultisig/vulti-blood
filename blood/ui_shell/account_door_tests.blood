@@ -1,0 +1,59 @@
+namespace ui_shell.account_door
+
+layer Account.Is(there: Option<u32>): Account {
+    fn of(fd: std.os.Fd) -> Option<u32> { there }
+    fn mine() -> u32 { 501 }
+}
+layer ui_shell.asker.Processes.Ssh: ui_shell.asker.Processes {
+    fn on(fd: i32) -> Option<i32> { .Some(7) }
+    fn about(pid: i32) -> Option<(str, i32)> { if pid == 7 { .Some(("ssh", 6)) } else { .Some(("git", 1)) } }
+}
+
+/// The name of the caller that is let in, "" for none; whether what it sent is there, and whether a stranger is closed.
+fn at_the_door(path: str) -> str needs { std.os.Libc, std.sys.Fs, Account, ui_shell.asker.Processes } fails { std.os.Errno } {
+    let d = open(path)?
+    defer d.close()
+    let a = std.os.unix_connect(path)?
+    defer std.os.close_quiet(move a)
+    std.os.write_all(a, b"hello")?
+    let got = std.bytes.Bytes.new()
+    match move d.one()? {
+        .Some(c) => {
+            let name = c.claimed_name.clone()
+            let n = got.read_from_fd(c.lend(), 16) ?? 0
+            c.close()
+            if n == 5 { name } else { "lost" }
+        }
+        .None => if (got.read_from_fd(a, 1) ?? 0) == 0 { "" } else { "not closed" }
+    }
+}
+
+test "any program of this account, and no other's" {
+    provide { std.sys.Host } { provide { std.os.Libc } {
+        let dir = std.r#test.TempDir.new_in("/tmp", "d")?
+        defer dir.close_quiet()
+        let path = "${dir.path()}/s"
+        provide { ui_shell.asker.Processes.Ssh } {
+            provide { Account.Is(.Some(501)) } { assert at_the_door(path)? == "ssh (git)" }
+            // Another account's, root's, and one that macOS says nothing of.
+            for who in [Option<u32>.Some(502), Option<u32>.Some(0), Option<u32>.None] { provide { Account.Is(who) } { assert at_the_door(path)? == "" } }
+            // The system's own answer about this very process.
+            provide { Sys, Account.Live } { assert at_the_door(path)? == "ssh (git)" }
+        }
+    } }
+}
+
+test "the socket is this account's alone" {
+    provide { std.sys.Host } { provide { std.os.Libc } {
+        let dir = std.r#test.TempDir.new_in("/tmp", "d")?
+        defer dir.close_quiet()
+        let path = "${dir.path()}/own/s"
+        let d = open(path)?
+        let folder = try std.sys.Fs.stat("${dir.path()}/own")
+        let socket = try std.sys.Fs.stat(path)
+        d.close()
+        assert folder?.mode & 0o777 == 0o700
+        assert socket?.mode & 0o777 == 0o600
+        assert !(std.sys.Fs.exists(path)?)
+    } }
+}

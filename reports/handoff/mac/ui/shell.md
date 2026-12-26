@@ -317,6 +317,15 @@ for w in open image folder save photos touch share; do echo "== $w"; "$A" window
 **The list for AutoFill** (needs section 5's AutoFill extension in the bundle, switched on): `"$A" listing`, yes on every line. It writes and empties
 only this test app's own list. Without the extension: no on every line. `"$A" others safari` opens Safari's settings at the test extension, if section 5 put it there.
 
+**The SSH agent's door** is another one: any program of this account may come in, as the Swift has it.
+
+```sh
+s=$(mktemp -d)/s; $P account-door $s & sleep 1; SSH_AUTH_SOCK=$s ssh-add -l; wait     # "came in: ssh-add (…)", with your shell's name
+```
+
+`ssh-add` then says that the agent refused or closed: right, since the probe answers nothing. Another account's program is not tried here; if the Mac
+has a second account that you may use, `sudo -u <it> nc -U $s` must not come in (the socket's mode alone keeps it out, all but root).
+
 ## 8. What to send back
 
 1. The linker's words, if any, and the stripped size. The number to compare with is `shell-mac.md`'s.

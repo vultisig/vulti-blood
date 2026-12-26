@@ -162,10 +162,12 @@ fn shared(what: Item, at: Spot) -> bool needs { Kit, ui_shell.cf.Sys } fails { u
 /// as `clearPreviews`.
 pub linear struct Look { priv source: ui_shell.cf.Own, priv file: ui_shell.cf.Own }
 
+@target(os: "macos")
 @c_fn("ui_shell_one_file")
 pub fn one_file(_this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _panel: u64) -> i64 { 1 }
 
 /// The address of the NSURL, which the `Look` keeps.
+@target(os: "macos")
 @c_fn("ui_shell_the_file")
 pub fn the_file(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _panel: u64, _i: i64) -> u64 {
     provide { std.Unsafe } { provide { objc.Runtime, objc.ClassRuntime } { word_of(this) } }
@@ -218,6 +220,7 @@ pub fn Look.close(move l: Look) needs { Kit, ui_shell.cf.Sys } {
 struct Pick { chosen: Option<ui_shell.cf.Ref>, done: ui_shell.wait.Semaphore, picker: Option<ui_shell.cf.Ref>, sheet: Option<ui_shell.cf.Ref>, over: Option<ui_shell.cf.Ref>, delegate: Option<ui_shell.cf.Ref>, up: bool }
 
 /// The person chose, or closed the picker: an empty list.
+@target(os: "macos")
 @c_fn("ui_shell_picked")
 pub fn hear_picked(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _picker: u64, results: u64) {
     provide { std.Unsafe } { provide { objc.Runtime, objc.ClassRuntime, ui_shell.cf.Sys, ui_shell.wait.Dispatch } { picked(word_of(this), results) } }

@@ -62,6 +62,11 @@ file=ui_shell/door.blood
 one "a stranger let in at the door" 's/if d.check.allows(raw) {/if d.check.allows(raw) || true {/'
 one "a dead app's socket left there" 's/^    let _ = try std.sys.Fs.remove(path)$//'
 one "a socket that others may use" 's/0o600/0o666/'
+file=ui_shell/account_door.blood
+one "another account's program let in" 's/if who == Account.mine() {/if who != 0 {/'
+one "root let in" 's/if who == Account.mine() {/if who == Account.mine() || who == 0 {/'
+one "nobody known let in" 's/if Account.of(fd) is .Some(who) {/let who = Account.of(fd) ?? Account.mine(); if true {/'
+one "the caller without its name" 's/ui_shell.asker.program(fd.borrow().raw_fd())/""/'
 file=ui_shell/panel.blood
 one "a file of any size read" 's/if size > most {/if false {/;s/if bytes.len() > most {/if false {/'
 one "a cancelled panel taken for a failure" 's/^    if all.is_empty() { return .Cancelled }$/    if all.is_empty() { return .Failed }/'

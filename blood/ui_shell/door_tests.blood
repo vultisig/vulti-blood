@@ -63,3 +63,34 @@ test "a dead app's socket is replaced, and only this account can come near" {
         }
     } }
 }
+
+test "one at a time: a stranger gives none and is closed unread, the next may come in" {
+    provide { std.sys.Host } { provide { std.os.Libc } {
+        let dir = std.r#test.TempDir.new_in("/tmp", "d")?
+        defer dir.close_quiet()
+        let path = "${dir.path()}/own/a.sock"
+        let box = std.hot.box_new<Seen>(Seen { lets: [false, true], asked: 0 })
+        provide { ui_shell.peer.Code.Listed(box) } {
+            let d = open(path, ui_shell.peer.Check.bundled("/exe", "org.vulti.blood.mcp"))?
+            defer d.close()
+            let a = std.os.unix_connect(path)?
+            defer std.os.close_quiet(move a)
+            std.os.write_all(a, b"secret question")?
+            match move d.one()? { .Some(c) => { c.close(); assert false }, .None => () }
+            assert std.hot.with_box<Seen, u64>(box) { s => s.asked } == 1
+            let got = std.bytes.Bytes.new()
+            // Closed with its bytes unread: the end of the stream, or a reset, as the system has it.
+            assert (got.read_from_fd(a, 1) ?? 0) == 0
+            let b = std.os.unix_connect(path)?
+            defer std.os.close_quiet(move b)
+            match move d.one()? {
+                .Some(c) => {
+                    defer c.close()
+                    std.os.write_all(b, b"hello")?
+                    assert got.read_from_fd(c.lend(), 16)? == 5
+                }
+                .None => assert false
+            }
+        }
+    } }
+}

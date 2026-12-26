@@ -29,6 +29,33 @@ if [ "$(uname -s)" = Darwin ]; then
     exit 0
 fi
 "$here/commands.sh"
+# A program for Linux that has this package, as the app's tests do: everything that is a Mac's alone must stay out of it.
+mkdir "$src/door_user"
+cat > "$src/door_user/package.blood" <<'P'
+Package { name: "door_user", entry: "door_user.main", caps: [.Fs, .Stdio], deps: [Dep { name: "ui_shell", allow_ffi: true }], ffi: Ffi {} }
+P
+cat > "$src/door_user/main.blood" <<'P'
+namespace door_user
+layer Processes.None: ui_shell.asker.Processes {
+    fn on(fd: i32) -> Option<i32> { .None }
+    fn about(pid: i32) -> Option<(str, i32)> { .None }
+}
+fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.os.Libc, std.sys.SystemFs, Processes.None, ui_shell.account_door.Sys, ui_shell.account_door.Account.Live } {
+        try {
+            let path = "/tmp/vulti-door-user.sock"
+            let d = ui_shell.account_door.open(path)?
+            defer d.close()
+            let a = std.os.unix_connect(path)?
+            defer std.os.close_quiet(move a)
+            match move d.one()? { .Some(c) => { std.sys.Stdio.eprintln("a Linux program with this package: ${c.claimed_name} came in"); c.close(); 0 }, .None => 1 }
+        } catch { std.os.Errno { .. } => 1 }
+    }
+}
+P
+echo 'Workspace { members: ["pkg/objc", "ui_shell", "door_user"] }' > "$src/workspace.blood"
+blood build door_user.main -o "$src/door_user/out" && "$src/door_user/out"
+echo 'Workspace { members: ["pkg/objc", "ui_shell"] }' > "$src/workspace.blood"
 blood build ui_shell.main --release --target macos-arm64 --emit ir -o "$src/ir"
 mkdir "$src/obj"
 for f in "$src"/ir/*.ll; do clang --target=arm64-apple-macos15.0 -w -c -x ir "$f" -o "$src/obj/$(basename "$f").o"; done
