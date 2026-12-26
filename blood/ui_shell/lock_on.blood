@@ -1,0 +1,71 @@
+/// When the vault locks by itself: the Mac sleeps, another account is switched to, the screen locks; and, as the Swift's
+/// `watchForLock` (apple/Mac/VultiMacApp.swift), when the app comes to the front. A class made here hears them.
+namespace ui_shell.lock_on
+
+extern service Notes {
+    @objc_class("NSWorkspace") fn workspace() -> objc.ObjcClass
+    @objc_class("NSDistributedNotificationCenter") fn distributed() -> objc.ObjcClass
+    @objc_class("NSNotificationCenter") fn center() -> objc.ObjcClass
+    @objc_class("NSObject") fn object_class() -> objc.ObjcClass
+    @objc("sharedWorkspace") fn shared(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("notificationCenter") fn its_center(w: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("defaultCenter") fn default(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("new") fn make(c: objc.ObjcClass) -> Option<ui_shell.cf.Own>
+    @objc("addObserver:selector:name:object:") fn observe(c: ui_shell.cf.Ref, o: ui_shell.cf.Ref, s: objc.ObjcSel, name: ui_shell.cf.Ref, of: Option<ui_shell.cf.Ref>)
+    @objc("removeObserver:") fn forget(c: ui_shell.cf.Ref, o: ui_shell.cf.Ref)
+}
+
+pub linear struct Watch { priv observer: ui_shell.cf.Own }
+
+/// `lock` and `front` are the app's, each a `@c_fn` of (self, _cmd, notification), called on the main thread.
+/// On the main thread. None if anything of it could not be set up: then the app must not say that it locks by itself.
+pub fn watch(lock: std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>, front: std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>) -> Option<Watch> needs { Notes, ui_shell.cf.Sys, objc.Runtime, objc.ClassRuntime, std.Unsafe } {
+    let .Ok(b) = objc.allocate_class(Notes.object_class(), "VultiBloodLockWatch") else { return .None }
+    let ok = method(mut b, c"lockNow:", lock)
+    ok = method(mut b, c"cameToFront:", front) && ok
+    if !ok {
+        objc.dispose_class(move b)
+        return .None
+    }
+    let .Some(o) = Notes.make(objc.register_class(move b)) else { return .None }
+    let all = try attach(o.lend())
+    if all is .Ok(true) { return .Some(Watch { observer: move o }) }
+    // A partial watch would lock on some of them and look whole.
+    detach(o.lend())
+    o.drop()
+    .None
+}
+
+fn method(mut b: objc.ClassBuilder, name: std.ffi.CStr, f: std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>) -> bool needs { objc.Runtime, objc.ClassRuntime, std.Unsafe } {
+    match objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>(f) {
+        .Some(imp) => objc.add_method(mut b, objc.Runtime.sel_register(name), imp, "v@:@") is .Ok(_)
+        .None => false
+    }
+}
+
+fn attach(o: ui_shell.cf.Ref) -> bool needs { Notes, ui_shell.cf.Sys, objc.Runtime } fails { ui_shell.cf.Refused } {
+    let .Some(w) = Notes.shared(Notes.workspace()) else { return false }
+    let .Some(ws) = Notes.its_center(w) else { return false }
+    let .Some(far) = Notes.default(Notes.distributed()) else { return false }
+    let .Some(near) = Notes.default(Notes.center()) else { return false }
+    let lock = objc.Runtime.sel_register(c"lockNow:")
+    Notes.observe(ws, o, lock, ui_shell.cf.constant(c"NSWorkspaceWillSleepNotification")?, .None)
+    Notes.observe(ws, o, lock, ui_shell.cf.constant(c"NSWorkspaceSessionDidResignActiveNotification")?, .None)
+    let screen = ui_shell.cf.text("com.apple.screenIsLocked")?
+    defer screen.drop()
+    Notes.observe(far, o, lock, screen.lend(), .None)
+    Notes.observe(near, o, objc.Runtime.sel_register(c"cameToFront:"), ui_shell.cf.constant(c"NSApplicationDidBecomeActiveNotification")?, .None)
+    true
+}
+
+fn detach(o: ui_shell.cf.Ref) needs { Notes } {
+    if Notes.shared(Notes.workspace()) is .Some(w) { if Notes.its_center(w) is .Some(c) { Notes.forget(c, o) } }
+    if Notes.default(Notes.distributed()) is .Some(c) { Notes.forget(c, o) }
+    if Notes.default(Notes.center()) is .Some(c) { Notes.forget(c, o) }
+}
+
+pub fn Watch.end(move w: Watch) needs { Notes, ui_shell.cf.Sys } {
+    let Watch { observer } = w
+    detach(observer.lend())
+    observer.drop()
+}

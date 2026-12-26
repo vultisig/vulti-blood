@@ -1,0 +1,28 @@
+/// Open at login, as `SshAgentSetting.openAtLogin` (apple/Mac/SshAgentService.swift): the app itself, by `SMAppService`.
+namespace ui_shell.login_item
+
+extern service Sm {
+    @objc_class("SMAppService") fn service() -> objc.ObjcClass
+    @objc("mainAppService") fn main_app(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("status") fn status(s: ui_shell.cf.Ref) -> i64
+    @objc("registerAndReturnError:") fn register(s: ui_shell.cf.Ref, error: Option<ui_shell.cf.Ref>) -> bool
+    @objc("unregisterAndReturnError:") fn unregister(s: ui_shell.cf.Ref, error: Option<ui_shell.cf.Ref>) -> bool
+}
+
+/// `SMAppServiceStatus`.
+@derive(Copy, Eq, Show)
+pub enum Status { Off, On, NeedsApproval, NotFound, Unknown }
+
+pub fn status() -> Status needs { Sm } {
+    match Sm.main_app(Sm.service()) {
+        .Some(s) => match Sm.status(s) { 0 => .Off, 1 => .On, 2 => .NeedsApproval, 3 => .NotFound, _ => .Unknown }
+        .None => .Unknown
+    }
+}
+
+/// Turns it on or off where it is not so already; whether macOS took it.
+pub fn set(on: bool) -> bool needs { Sm } {
+    let now = status()
+    let .Some(s) = Sm.main_app(Sm.service()) else { return false }
+    if on { now == .On || Sm.register(s, .None) } else { now != .On || Sm.unregister(s, .None) }
+}

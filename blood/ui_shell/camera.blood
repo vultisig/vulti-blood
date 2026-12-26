@@ -1,0 +1,304 @@
+/// The camera, reporting the first QR code it reads: `ScannerView` of apple/Mac/QRScanner.swift, without its view. The
+/// reader is the same one, Vision's. What a code says is a secret here: it is copied once, into a buffer that is wiped.
+namespace ui_shell.camera
+
+const ROOM: u64 = 8192
+/// `AVAuthorizationStatus`.
+const NOT_ASKED: i64 = 0
+const ALLOWED: i64 = 3
+const NSUTF8: u64 = 4
+
+pub extern service Av {
+    @objc_class("AVCaptureDevice") priv fn device_class() -> objc.ObjcClass
+    @objc_class("AVCaptureDeviceInput") priv fn input_class() -> objc.ObjcClass
+    @objc_class("AVCaptureSession") priv fn session_class() -> objc.ObjcClass
+    @objc_class("AVCaptureVideoDataOutput") priv fn output_class() -> objc.ObjcClass
+    @objc_class("AVCaptureVideoPreviewLayer") priv fn layer_class() -> objc.ObjcClass
+    @objc_class("NSObject") priv fn object_class() -> objc.ObjcClass
+
+    @objc("alloc") priv fn alloc(c: objc.ObjcClass) -> ui_shell.cf.Ref
+    @objc("new") priv fn make(c: objc.ObjcClass) -> Option<ui_shell.cf.Own>
+    @objc("authorizationStatusForMediaType:") priv fn status(c: objc.ObjcClass, media: ui_shell.cf.Ref) -> i64
+    @objc("requestAccessForMediaType:completionHandler:") priv fn request(c: objc.ObjcClass, media: ui_shell.cf.Ref, done: objc.OnceBlock<fn(bool) -> ()>)
+    @objc_block("once") priv fn answered(f: bool -> ()) -> objc.OnceBlock<fn(bool) -> ()>
+    @objc("defaultDeviceWithMediaType:") priv fn device(c: objc.ObjcClass, media: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("initWithDevice:error:") priv fn input(o: ui_shell.cf.Ref, device: ui_shell.cf.Ref, error: Option<ui_shell.cf.Ref>) -> Option<ui_shell.cf.Own>
+    @objc("canAddInput:") priv fn can_input(s: ui_shell.cf.Ref, i: ui_shell.cf.Ref) -> bool
+    @objc("addInput:") priv fn add_input(s: ui_shell.cf.Ref, i: ui_shell.cf.Ref)
+    @objc("canSetSessionPreset:") priv fn can_preset(s: ui_shell.cf.Ref, p: ui_shell.cf.Ref) -> bool
+    @objc("setSessionPreset:") priv fn preset(s: ui_shell.cf.Ref, p: ui_shell.cf.Ref)
+    @objc("canAddOutput:") priv fn can_output(s: ui_shell.cf.Ref, o: ui_shell.cf.Ref) -> bool
+    @objc("addOutput:") priv fn add_output(s: ui_shell.cf.Ref, o: ui_shell.cf.Ref)
+    @objc("setAlwaysDiscardsLateVideoFrames:") priv fn drop_late(o: ui_shell.cf.Ref, yes: bool)
+    @objc("setSampleBufferDelegate:queue:") priv fn hear(o: ui_shell.cf.Ref, d: Option<ui_shell.cf.Ref>, q: Option<ui_shell.wait.Queue>)
+    @objc("startRunning") priv fn start(s: ui_shell.cf.Ref)
+    @objc("stopRunning") priv fn stop(s: ui_shell.cf.Ref)
+    @objc("initWithSession:") priv fn layer(o: ui_shell.cf.Ref, s: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own>
+    @objc("setVideoGravity:") priv fn gravity(l: ui_shell.cf.Ref, how: ui_shell.cf.Ref)
+    @objc("connection") priv fn connection(l: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("isVideoMirroringSupported") priv fn mirrors(c: ui_shell.cf.Ref) -> bool
+    @objc("setAutomaticallyAdjustsVideoMirroring:") priv fn mirror_itself(c: ui_shell.cf.Ref, yes: bool)
+    @objc("setVideoMirrored:") priv fn mirror(c: ui_shell.cf.Ref, yes: bool)
+
+    priv fn pixels(sample: u64) -> Option<ui_shell.cf.Ref> = "CMSampleBufferGetImageBuffer"
+    priv fn now() -> f64 = "CFAbsoluteTimeGetCurrent"
+    @c_symbol("ui_shell_frame") priv fn on_frame() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64, u64) -> ()>
+}
+
+pub extern service Vision {
+    @objc_class("VNDetectBarcodesRequest") priv fn request_class() -> objc.ObjcClass
+    @objc_class("VNImageRequestHandler") priv fn handler_class() -> objc.ObjcClass
+    @objc_class("NSArray") priv fn array_class() -> objc.ObjcClass
+    @objc_class("NSDictionary") priv fn dict_class() -> objc.ObjcClass
+    @objc_class("NSURL") priv fn url_class() -> objc.ObjcClass
+    @objc("alloc") priv fn alloc(c: objc.ObjcClass) -> ui_shell.cf.Ref
+    @objc("new") priv fn make(c: objc.ObjcClass) -> Option<ui_shell.cf.Own>
+    @objc("arrayWithObject:") priv fn array(c: objc.ObjcClass, o: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("fileURLWithPath:") priv fn file(c: objc.ObjcClass, path: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("setSymbologies:") priv fn only(r: ui_shell.cf.Ref, kinds: ui_shell.cf.Ref)
+    @objc("initWithCVPixelBuffer:options:") priv fn over_pixels(o: ui_shell.cf.Ref, p: ui_shell.cf.Ref, options: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own>
+    @objc("initWithURL:options:") priv fn over_file(o: ui_shell.cf.Ref, url: ui_shell.cf.Ref, options: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own>
+    @objc("performRequests:error:") priv fn perform(h: ui_shell.cf.Ref, requests: ui_shell.cf.Ref, error: Option<ui_shell.cf.Ref>) -> bool
+    @objc("results") priv fn results(r: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("count") priv fn count(a: ui_shell.cf.Ref) -> u64
+    @objc("objectAtIndex:") priv fn at(a: ui_shell.cf.Ref, i: u64) -> ui_shell.cf.Ref
+    @objc("payloadStringValue") priv fn payload(o: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("getCString:maxLength:encoding:") priv fn read(s: ui_shell.cf.Ref, @ptr mut into: [u8], room: u64, how: u64) -> bool
+}
+
+/// A code as read: `len` bytes of `text`. The passkey sign-in code of a browser is only noted.
+struct Look { text: [u8; 8192], len: u64, passkey: bool, last: f64, came: ui_shell.wait.Semaphore, noted: ui_shell.wait.Semaphore }
+
+/// `PasskeyCode.matches`: "FIDO:/" in either case.
+pub fn is_passkey_code(text: [u8]) -> bool {
+    let want = std.bytes.of_str("FIDO:/")
+    if text.len() < want.len() { return false }
+    for i in 0..want.len() {
+        let c = text[i]
+        if (if c >= 97 && c <= 122 { c - 32 } else { c }) != want[i] { return false }
+    }
+    true
+}
+
+/// The text of the first code that has one, into `into`: its length, 0 for none.
+fn first(request: ui_shell.cf.Ref, mut into: [u8]) -> u64 needs { Vision } {
+    let .Some(found) = Vision.results(request) else { return 0 }
+    for i in 0..Vision.count(found) {
+        if Vision.payload(Vision.at(found, i)) is .Some(s) {
+            if Vision.read(s, mut into, into.len(), NSUTF8) {
+                let n: u64 = 0
+                while n < into.len() && into[n] != 0 { n += 1 }
+                if n > 0 { return n }
+            }
+            // Longer than a QR code can be, or not text: wiped, and the next one looked at.
+            std.mem.volatile_zero(mut into)
+        }
+    }
+    0
+}
+
+/// Vision over one picture: pixels of a frame, or a file.
+fn look(what: ui_shell.cf.Ref, file: bool, mut into: [u8]) -> u64 needs { Vision, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let .Some(request) = Vision.make(Vision.request_class()) else { fail ui_shell.cf.Refused {} }
+    defer request.drop()
+    let .Some(options) = Vision.make(Vision.dict_class()) else { fail ui_shell.cf.Refused {} }
+    defer options.drop()
+    if Vision.array(Vision.array_class(), ui_shell.cf.constant(c"VNBarcodeSymbologyQR")?) is .Some(kinds) { Vision.only(request.lend(), kinds) }
+    let raw = Vision.alloc(Vision.handler_class())
+    let .Some(handler) = (if file { Vision.over_file(raw, what, options.lend()) } else { Vision.over_pixels(raw, what, options.lend()) }) else { fail ui_shell.cf.Refused {} }
+    defer handler.drop()
+    let .Some(requests) = Vision.array(Vision.array_class(), request.lend()) else { fail ui_shell.cf.Refused {} }
+    if !Vision.perform(handler.lend(), requests, .None) { return 0 }
+    first(request.lend(), mut into)
+}
+
+/// The first QR code in a picture file, added to `into`, which the caller wipes.
+pub fn read_file(path: str, mut into: std.bytes.Bytes) -> bool needs { Vision, ui_shell.cf.Sys, objc.AutoreleasePool } fails { ui_shell.cf.Refused } {
+    let text: [u8; 8192] = [0; 8192]
+    defer std.mem.volatile_zero(mut text)
+    let p = ui_shell.cf.text(path)?
+    defer p.drop()
+    let n: u64 = 0
+    objc.with_autorelease_pool() {
+        if Vision.file(Vision.url_class(), p.lend()) is .Some(url) { n = look(url, true, mut text) ?? 0 }
+    }
+    into.reserve(n)
+    into.push_bytes(text[0..n])
+    n > 0
+}
+
+/// One frame, on the camera's queue. A few looks a second, as the Swift.
+@c_fn("ui_shell_frame")
+pub fn hear_frame(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _output: u64, sample: u64, _connection: u64) {
+    provide { std.Unsafe } { provide { Av, Vision, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.ClassRuntime, objc.DarwinAutoreleasePool } {
+        let box: u64 = 0
+        objc.with_receiver<()>(this) { id =>
+            if objc.object_class<objc.AnyObj>(id) is .Some(cls) && objc.class_ivar(cls, "_look") is .Some(iv) { box = objc.ivar_get<u64, objc.AnyObj>(id, iv) }
+        }
+        if std.hot.try_box_take<Look>(box) is .Some(k) {
+            one_frame(mut k, sample)
+            let _ = std.hot.try_box_put<Look>(box, move k)
+        }
+    } }
+}
+
+fn one_frame(mut k: Look, sample: u64) needs { Av, Vision, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.AutoreleasePool } {
+    let now = Av.now()
+    if k.len > 0 || now - k.last <= 0.2 { return }
+    k.last = now
+    let n: u64 = 0
+    objc.with_autorelease_pool() {
+        if Av.pixels(sample) is .Some(p) { n = look(p, false, mut k.text) ?? 0 }
+    }
+    if n == 0 { return }
+    if is_passkey_code(k.text[0..n]) {
+        std.mem.volatile_zero(mut k.text)
+        if !k.passkey { k.passkey = true; k.noted.signal() }
+        return
+    }
+    k.len = n
+    k.came.signal()
+}
+
+/// Why there is no picture: `showDenied` of the Swift.
+@derive(Copy, Eq, Show)
+pub enum NoCamera { NotAllowed, NoneFound, Failed }
+
+/// A running camera. `stop` ends it.
+pub linear struct Scan { priv session: ui_shell.cf.Own, priv output: ui_shell.cf.Own, priv delegate: ui_shell.cf.Own, priv box: u64, priv frames: ui_shell.wait.Queue, priv came: ui_shell.wait.Semaphore, priv noted: ui_shell.wait.Semaphore }
+
+/// Whether the person has let this app have the camera. Asks nothing.
+pub fn allowed() -> bool needs { Av, ui_shell.cf.Sys } { media_status() == ALLOWED }
+
+fn media_status() -> i64 needs { Av, ui_shell.cf.Sys } {
+    match try ui_shell.cf.constant(c"AVMediaTypeVideo") { .Ok(video) => Av.status(Av.device_class(), video), .Err(_) => -1 }
+}
+
+/// Asks for the camera if it was never asked, and waits for the answer: not on the main thread.
+pub fn ask() -> bool needs { Av, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } {
+    if media_status() != NOT_ASKED { return allowed() }
+    let .Some(done) = ui_shell.wait.Semaphore.new() else { return false }
+    match try ui_shell.cf.constant(c"AVMediaTypeVideo") {
+        .Ok(video) => {
+            let b = Av.answered() { _yes => done.signal() }
+            Av.request(Av.device_class(), video, b)
+            let _ = done.wait(ui_shell.wait.FOREVER)
+            objc.once_block_release(move b)
+            allowed()
+        }
+        .Err(_) => false
+    }
+}
+
+/// The delegate: a class made here, whose one method puts a frame through `hear_frame`. Registered once for the process.
+fn delegate_class() -> Option<objc.ObjcClass> needs { Av, objc.Runtime, objc.ClassRuntime, std.Unsafe } {
+    match objc.allocate_class(Av.object_class(), "VultiBloodFrames") {
+        .Err(_) => objc.Runtime.get_class(c"VultiBloodFrames")
+        .Ok(b) => {
+            let ivar = objc.add_ivar(mut b, "_look", 8, 8, objc.ENC_U64) is .Ok(_)
+            // AVFoundation asks the object what it answers to, not only what it says it conforms to.
+            if objc.protocol("AVCaptureVideoDataOutputSampleBufferDelegate") is .Some(p) { let _ = objc.add_protocol(mut b, p) }
+            let method = match objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64, u64) -> ()>(Av.on_frame()) {
+                .Some(imp) => objc.add_method(mut b, objc.Runtime.sel_register(c"captureOutput:didOutputSampleBuffer:fromConnection:"), imp, "v@:@^v@") is .Ok(_)
+                .None => false
+            }
+            if !ivar || !method {
+                objc.dispose_class(move b)
+                return .None
+            }
+            .Some(objc.register_class(move b))
+        }
+    }
+}
+
+/// Starts the camera, which must be allowed already. Not on the main thread: starting takes a moment.
+pub fn start() -> Scan needs { Av, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.ClassRuntime, objc.AutoreleasePool, std.Unsafe } fails { NoCamera, ui_shell.cf.Refused } {
+    if !allowed() { fail NoCamera.NotAllowed }
+    let video = ui_shell.cf.constant(c"AVMediaTypeVideo")?
+    let .Some(device) = Av.device(Av.device_class(), video) else { fail NoCamera.NoneFound }
+    let .Some(input) = Av.input(Av.alloc(Av.input_class()), device, .None) else { fail NoCamera.NoneFound }
+    defer input.drop()
+    let .Some(session) = Av.make(Av.session_class()) else { fail NoCamera.Failed }
+    errdefer session.drop()
+    if !Av.can_input(session.lend(), input.lend()) { fail NoCamera.NoneFound }
+    Av.add_input(session.lend(), input.lend())
+    // The most pixels the camera gives: a phone held at arm's length is small in the frame.
+    for name in [c"AVCaptureSessionPreset3840x2160", c"AVCaptureSessionPreset1920x1080", c"AVCaptureSessionPresetHigh"] {
+        let preset = ui_shell.cf.constant(name)?
+        if Av.can_preset(session.lend(), preset) { Av.preset(session.lend(), preset); break }
+    }
+    let .Some(output) = Av.make(Av.output_class()) else { fail NoCamera.Failed }
+    errdefer output.drop()
+    Av.drop_late(output.lend(), true)
+    let .Some(cls) = delegate_class() else { fail NoCamera.Failed }
+    let .Some(delegate) = Av.make(cls) else { fail NoCamera.Failed }
+    errdefer delegate.drop()
+    let .Some(came) = ui_shell.wait.Semaphore.new() else { fail NoCamera.Failed }
+    let .Some(noted) = ui_shell.wait.Semaphore.new() else { fail NoCamera.Failed }
+    let .Some(frames) = ui_shell.wait.serial(c"vulti.blood.camera.frames") else { fail NoCamera.Failed }
+    if !Av.can_output(session.lend(), output.lend()) { fail NoCamera.Failed }
+    let box = std.hot.box_new_shared<Look>(Look { text: [0; 8192], len: 0, passkey: false, last: 0.0, came, noted })
+    let this = std.ffi.Ptr.from_raw<u8>(delegate.lend().raw)
+    objc.with_receiver<()>(this) { id =>
+        if objc.class_ivar(cls, "_look") is .Some(iv) { objc.ivar_set<u64, objc.AnyObj>(id, iv, box) }
+    }
+    Av.hear(output.lend(), .Some(delegate.lend()), .Some(frames))
+    Av.add_output(session.lend(), output.lend())
+    Av.start(session.lend())
+    Scan { session: move session, output: move output, delegate: move delegate, box, frames, came, noted }
+}
+
+/// What the wait ended with.
+@derive(Copy, Eq, Show)
+pub enum Seen { Code, PasskeyCode, Nothing }
+
+/// Waits up to `millis` for a code, which is added to `into`; the caller wipes it. `PasskeyCode` is told once, and the
+/// camera goes on.
+pub fn Scan.wait(s: Scan, millis: u64, mut into: std.bytes.Bytes) -> Seen needs { ui_shell.wait.Dispatch } {
+    if s.came.wait(millis) {
+        // The frame's callback puts the box back a moment after it signals.
+        for _ in 0..1000 {
+            if std.hot.try_box_take<Look>(s.box) is .Some(k) {
+                into.reserve(k.len)
+                into.push_bytes(k.text[0..k.len])
+                std.mem.volatile_zero(mut k.text)
+                let _ = std.hot.try_box_put<Look>(s.box, move k)
+                return .Code
+            }
+            let _ = s.noted.wait(1)
+        }
+        return .Nothing
+    }
+    if s.noted.came() { .PasskeyCode } else { .Nothing }
+}
+
+/// The picture, for a view to show: mirrored, filling. The layer is AppKit's to add, on the main thread.
+pub fn Scan.preview(s: Scan) -> ui_shell.cf.Own needs { Av, ui_shell.cf.Sys } fails { NoCamera, ui_shell.cf.Refused } {
+    let .Some(l) = Av.layer(Av.alloc(Av.layer_class()), s.session.lend()) else { fail NoCamera.Failed }
+    errdefer l.drop()
+    Av.gravity(l.lend(), ui_shell.cf.constant(c"AVLayerVideoGravityResizeAspectFill")?)
+    if Av.connection(l.lend()) is .Some(c) {
+        if Av.mirrors(c) {
+            Av.mirror_itself(c, false)
+            Av.mirror(c, true)
+        }
+    }
+    l
+}
+
+/// Ends the camera and wipes a code nobody took. Not on the main thread, as `start`.
+pub fn Scan.stop(move s: Scan) needs { Av, ui_shell.cf.Sys, ui_shell.wait.Dispatch } {
+    let Scan { session, output, delegate, box, frames, .. } = s
+    Av.stop(session.lend())
+    Av.hear(output.lend(), .None, .None)
+    // A frame that was on its way is through before its object and its box go.
+    frames.drained()
+    if std.hot.try_box_take<Look>(box) is .Some(k) {
+        std.mem.volatile_zero(mut k.text)
+        let _ = std.hot.try_box_put<Look>(box, move k)
+        let _ = std.hot.try_box_drop<Look>(box)
+    }
+    output.drop()
+    session.drop()
+    delegate.drop()
+}

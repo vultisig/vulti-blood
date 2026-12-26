@@ -1,0 +1,148 @@
+/// The two places an item can be, and which answers mean "look further", without a keychain: `Items` is a list here.
+namespace ui_shell.keychain
+
+struct Held { service: str, account: str, group: str, dp: bool, value: Vec<u8>, access: Access }
+/// `dp_status`: what the data-protection keychain answers when it cannot be used, 0 when it can. `login_status`: the login keychain.
+struct Fake { items: Vec<Held>, dp_status: i32, login_status: i32, calls: Vec<str> }
+
+fn Fake.refuses(f: Fake, dp: bool) -> i32 { if dp { f.dp_status } else { f.login_status } }
+fn Fake.at(f: Fake, q: Query) -> Option<u64> {
+    for i in 0..f.items.len() {
+        let h = f.items[i]
+        if h.service == q.service && h.account == q.account && h.dp == q.data_protection && h.group == q.group { return .Some(i) }
+    }
+    .None
+}
+fn act(box: u64, q: Query, what: str, f: |mut Fake| -> i32) -> i32 {
+    std.hot.with_box_mut<Fake, i32>(box) { mut k =>
+        k.calls.push("${what} ${if q.data_protection { "dp" } else { "login" }}")
+        let no = k.refuses(q.data_protection)
+        if no != 0 { no } else { f(mut k) }
+    }
+}
+
+layer Items.Fake(box: u64): Items {
+    fn copy(q: Query, mut into: std.bytes.Bytes) -> i32 {
+        let got: Vec<u8> = Vec.new()
+        let status = act(box, q, "copy") { mut k => match k.at(q) { .Some(i) => { got = k.items[i].value.clone(); OK }, .None => NOT_FOUND } }
+        if status == OK { into.push_bytes(got) }
+        status
+    }
+    fn made_at(q: Query) -> Option<f64> { .None }
+    fn add(q: Query, value: [u8], access: Access) -> i32 {
+        act(box, q, "add") { mut k =>
+            if k.at(q) is .Some(_) { DUPLICATE } else {
+                k.items.push(Held { service: q.service.clone(), account: q.account.clone(), group: q.group.clone(), dp: q.data_protection, value: value.to_vec(), access })
+                OK
+            }
+        }
+    }
+    fn update(q: Query, value: [u8]) -> i32 {
+        act(box, q, "update") { mut k => match k.at(q) { .Some(i) => { k.items[i].value = value.to_vec(); OK }, .None => NOT_FOUND } }
+    }
+    fn remove(q: Query) -> i32 {
+        act(box, q, "remove") { mut k => match k.at(q) { .Some(i) => { let _ = try k.items.remove(i); OK }, .None => NOT_FOUND } }
+    }
+}
+
+fn fake(dp_status: i32, login_status: i32) -> u64 { std.hot.box_new<Fake>(Fake { items: Vec.new(), dp_status, login_status, calls: Vec.new() }) }
+fn told(box: u64) -> str {
+    std.hot.with_box_mut<Fake, str>(box) { mut k =>
+        let s = ""
+        for c in k.calls { s.push(c); s.push(";") }
+        k.calls.clear()
+        s
+    }
+}
+fn login() -> Store { Store { service: "test.service" } }
+fn cosigner() -> Store { Store { service: "test.cosigner", passcode: true } }
+
+test "a signed build keeps an item in the data-protection keychain and reads it back" {
+    let box = fake(OK, OK)
+    provide { Items.Fake(box) } {
+        assert login().add("a", [1, 2, 3]) == .Kept
+        let got = std.bytes.Bytes.new()
+        assert login().read("a", mut got) == .Found
+        assert got.len() == 3
+        assert told(box) == "add dp;copy dp;"
+    }
+}
+
+test "without the entitlement the login keychain has the item, and says so" {
+    let box = fake(NO_ENTITLEMENT, OK)
+    provide { Items.Fake(box) } {
+        assert login().add("a", [1]) == .LoginKeychain
+        let got = std.bytes.Bytes.new()
+        assert login().read("a", mut got) == .Found
+        assert login().read("b", mut got) == .Missing
+    }
+}
+
+test "add never replaces" {
+    let box = fake(OK, OK)
+    provide { Items.Fake(box) } {
+        assert login().add("a", [1]) == .Kept
+        assert login().add("a", [2]) == .Refused { status: DUPLICATE }
+        let got = std.bytes.Bytes.new()
+        assert login().read("a", mut got) == .Found
+        assert got.byte(0) == 1
+        assert told(box) == "add dp;add dp;copy dp;"
+    }
+}
+
+test "a locked Mac is not a missing item, and nothing is written elsewhere" {
+    let box = fake(LOCKED, OK)
+    provide { Items.Fake(box) } {
+        let got = std.bytes.Bytes.new()
+        assert login().read("a", mut got) == .Unavailable { status: LOCKED }
+        assert login().add("a", [1]) == .Refused { status: LOCKED }
+        assert told(box) == "copy dp;copy login;add dp;"
+    }
+}
+
+test "an item in the login keychain is found although the other keychain is locked" {
+    let box = fake(NO_ENTITLEMENT, OK)
+    provide { Items.Fake(box) } {
+        assert login().add("a", [7]) == .LoginKeychain
+        std.hot.with_box_mut<Fake, ()>(box) { mut k => k.dp_status = LOCKED }
+        let got = std.bytes.Bytes.new()
+        assert login().read("a", mut got) == .Found
+    }
+}
+
+test "set deletes in both places first, delete too" {
+    let box = fake(OK, OK)
+    provide { Items.Fake(box) } {
+        assert login().set("a", [1]) == .Kept
+        assert login().set("a", [2]) == .Kept
+        login().delete("a")
+        assert told(box) == "remove dp;remove login;add dp;remove dp;remove login;add dp;remove dp;remove login;"
+        let got = std.bytes.Bytes.new()
+        assert login().read("a", mut got) == .Missing
+    }
+}
+
+test "the co-signer's store has one place, changes in place, and needs the passcode" {
+    let box = fake(OK, OK)
+    provide { Items.Fake(box) } {
+        assert cosigner().set("s", [1]) == .Kept
+        assert cosigner().set("s", [2]) == .Kept
+        assert told(box) == "update dp;add dp;update dp;"
+        assert std.hot.with_box_mut<Fake, bool>(box) { mut k => k.items.len() == 1 && k.items[0].access == Access.Passcode }
+        std.hot.with_box_mut<Fake, ()>(box) { mut k => k.dp_status = NO_ENTITLEMENT }
+        let got = std.bytes.Bytes.new()
+        assert cosigner().read("s", mut got) == .Unavailable { status: NO_ENTITLEMENT }
+        assert cosigner().add("t", [1]) == .Refused { status: NO_ENTITLEMENT }
+    }
+}
+
+test "another access group is another item" {
+    let box = fake(OK, OK)
+    provide { Items.Fake(box) } {
+        let shared = Store { service: "test.service", group: "TEAM.shared" }
+        assert shared.add("a", [1]) == .Kept
+        let got = std.bytes.Bytes.new()
+        assert login().read("a", mut got) == .Missing
+        assert shared.read("a", mut got) == .Found
+    }
+}

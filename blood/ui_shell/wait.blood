@@ -1,0 +1,41 @@
+/// Waiting for a block that macOS runs on a queue of its own.
+namespace ui_shell.wait
+
+@derive(Copy)
+@repr(transparent) pub struct Semaphore { priv raw: u64 }
+@derive(Copy)
+@repr(transparent) pub struct Queue { priv raw: u64 }
+
+@target(os: "macos")
+pub shareable extern service Dispatch {
+    priv fn semaphore(start: i64) -> Option<Semaphore> = "dispatch_semaphore_create"
+    priv fn signal(s: Semaphore) -> i64 = "dispatch_semaphore_signal"
+    priv fn wait(s: Semaphore, until: u64) -> i64 = "dispatch_semaphore_wait"
+    priv fn time(from_: u64, plus: i64) -> u64 = "dispatch_time"
+    priv fn queue(name: std.ffi.CStr, kind: Option<Queue>) -> Option<Queue> = "dispatch_queue_create"
+    priv fn sync(q: Queue, with_: Option<std.ffi.Ptr<u8>>, f: std.ffi.CFn<fn(Option<std.ffi.Ptr<u8>>) -> ()>) = "dispatch_sync_f"
+    @c_symbol("ui_shell_nothing") priv fn nothing_fn() -> std.ffi.CFn<fn(Option<std.ffi.Ptr<u8>>) -> ()>
+}
+
+pub const FOREVER: u64 = 0xFFFF_FFFF_FFFF_FFFF
+
+/// A semaphore at 0. It is never released: a block that comes late must still find it. A few dozen bytes for each
+/// question asked of a person.
+pub fn Semaphore.new() -> Option<Semaphore> needs { Dispatch } { Dispatch.semaphore(0) }
+pub fn Semaphore.signal(s: Semaphore) needs { Dispatch } { let _ = Dispatch.signal(s) }
+/// Whether the signal came. `millis` of `FOREVER` waits for it.
+pub fn Semaphore.wait(s: Semaphore, millis: u64) -> bool needs { Dispatch } {
+    let until = if millis == FOREVER { FOREVER } else { Dispatch.time(0, millis.to_i64() * 1_000_000) }
+    Dispatch.wait(s, until) == 0
+}
+/// Whether it has come already.
+pub fn Semaphore.came(s: Semaphore) -> bool needs { Dispatch } { Dispatch.wait(s, 0) == 0 }
+
+/// A queue that runs one thing at a time.
+pub fn serial(name: std.ffi.CStr) -> Option<Queue> needs { Dispatch } { Dispatch.queue(name, .None) }
+
+@c_fn("ui_shell_nothing")
+pub fn nothing(_: Option<std.ffi.Ptr<u8>>) {}
+
+/// Returns when everything put on `q` before now is done. Never from `q` itself.
+pub fn Queue.drained(q: Queue) needs { Dispatch } { Dispatch.sync(q, .None, Dispatch.nothing_fn()) }

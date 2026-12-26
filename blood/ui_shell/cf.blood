@@ -1,0 +1,176 @@
+/// CoreFoundation by its C functions: the few objects that Security's calls take and give.
+/// Nothing here needs `std.Unsafe`. Only a Mac can run it; elsewhere it is checked and compiled.
+namespace ui_shell.cf
+
+/// A CoreFoundation object lent for one call, or one of Apple's constants.
+@derive(Copy)
+@repr(transparent) pub struct Ref { priv raw: u64 }
+
+/// A CoreFoundation object of ours: `drop` releases it, once.
+@repr(transparent) pub linear struct Own { priv raw: u64 }
+
+/// Where a C call puts an object it hands over (`CFTypeRef *`): `taken` turns it into an owner. Once for each slot.
+@derive(Copy)
+@repr(transparent) pub struct Slot { priv raw: u64 }
+
+/// The address of one of Apple's exported variables.
+@derive(Copy)
+@repr(transparent) priv struct Global { priv raw: u64 }
+
+@derive(Copy)
+@repr(C) priv struct Range { priv at: i64, priv len: i64 }
+
+const UTF8: u32 = 0x08000100
+/// `RTLD_DEFAULT`: every library that is already loaded.
+const LOADED: i64 = -2
+
+@target(os: "macos")
+pub shareable extern service Sys {
+    priv fn find(where_: i64, name: std.ffi.CStr) -> Option<Global> = "dlsym"
+    priv fn load(mut into: u64, from_: Global, n: u64) -> u64 = "memcpy"
+    priv fn release(o: Ref) = "CFRelease"
+    priv fn retain(o: Ref) -> Ref = "CFRetain"
+    priv fn string(alloc: Option<Ref>, @ptr b: [u8], n: i64, how: u32, external: u8) -> Option<Own> = "CFStringCreateWithBytes"
+    priv fn data_over(alloc: Option<Ref>, @ptr b: [u8], n: i64, free_with: Ref) -> Option<Own> = "CFDataCreateWithBytesNoCopy"
+    priv fn data_len(d: Ref) -> i64 = "CFDataGetLength"
+    priv fn data_read(d: Ref, move r: Range, @ptr mut into: [u8]) = "CFDataGetBytes"
+    priv fn number(alloc: Option<Ref>, kind: i64, mut v: i64) -> Option<Own> = "CFNumberCreate"
+    priv fn dict(alloc: Option<Ref>, room: i64, keys: Global, values: Global) -> Option<Own> = "CFDictionaryCreateMutable"
+    priv fn dict_set(d: Ref, key: Ref, value: Ref) = "CFDictionarySetValue"
+    priv fn dict_get(d: Ref, key: Ref) -> Option<Ref> = "CFDictionaryGetValue"
+    priv fn kind_of(o: Ref) -> u64 = "CFGetTypeID"
+    priv fn kind_data() -> u64 = "CFDataGetTypeID"
+    priv fn kind_date() -> u64 = "CFDateGetTypeID"
+    priv fn kind_dict() -> u64 = "CFDictionaryGetTypeID"
+    priv fn date(d: Ref) -> f64 = "CFDateGetAbsoluteTime"
+    priv fn error_code(e: Ref) -> i64 = "CFErrorGetCode"
+}
+
+pub fn Own.lend(o: Own) -> Ref { Ref { raw: o.raw } }
+
+pub fn Own.drop(move o: Own) needs { Sys } {
+    let Own { raw } = o
+    Sys.release(Ref { raw })
+}
+
+/// The object a call put in `s`, which is ours to release.
+pub fn taken(s: Option<Slot>) -> Option<Own> {
+    match s {
+        .Some(v) => if v.raw == 0 { .None } else { .Some(Own { raw: v.raw }) }
+        .None => .None
+    }
+}
+
+/// CoreFoundation would not make an object, or one of Apple's names is not on this Mac.
+@derive(Copy, Eq, Show)
+pub struct Refused {}
+
+fn made(move o: Option<Own>) -> Own fails { Refused } {
+    match move o {
+        .Some(v) => v
+        .None => fail Refused {}
+    }
+}
+
+fn global(name: std.ffi.CStr) -> Global needs { Sys } fails { Refused } {
+    match Sys.find(LOADED, name) {
+        .Some(g) => g
+        .None => fail Refused {}
+    }
+}
+
+/// Whether this Mac exports `name`: what a probe asks before anything uses it.
+pub fn there(name: std.ffi.CStr) -> bool needs { Sys } { Sys.find(LOADED, name) is .Some(_) }
+
+/// The object that Apple's constant `name` points at (`kSecClass`): looked up by name, so that a wrong name is an
+/// answer at run time that a probe can print, and not a program that will not link.
+pub fn constant(name: std.ffi.CStr) -> Ref needs { Sys } fails { Refused } {
+    let g = global(name)?
+    let raw: u64 = 0
+    let _ = Sys.load(mut raw, g, 8)
+    if raw == 0 { fail Refused {} }
+    Ref { raw }
+}
+
+pub fn text(s: str) -> Own needs { Sys } fails { Refused } {
+    let b = std.bytes.of_str(s)
+    made(move Sys.string(.None, b, b.len().to_i64(), UTF8, 0))?
+}
+
+/// A CFData over `b` itself: CoreFoundation makes no copy (what the data is given to may). End it with `end_data`
+/// and the same `b`, which keeps the bytes in place until then.
+pub fn data_over(b: [u8]) -> Own needs { Sys } fails { Refused } {
+    made(move Sys.data_over(.None, b, b.len().to_i64(), constant(c"kCFAllocatorNull")?))?
+}
+
+pub fn end_data(move d: Own, _b: [u8]) needs { Sys } { d.drop() }
+
+pub fn number(v: i64) -> Own needs { Sys } fails { Refused } {
+    let at = v
+    // `kCFNumberSInt64Type` is 4. The number is passed by its address.
+    made(move Sys.number(.None, 4, mut at))?
+}
+
+/// An empty dictionary that keeps its keys and values.
+pub fn dict() -> Own needs { Sys } fails { Refused } {
+    made(move Sys.dict(.None, 0, global(c"kCFTypeDictionaryKeyCallBacks")?, global(c"kCFTypeDictionaryValueCallBacks")?))?
+}
+
+pub fn Own.put(d: Own, key: std.ffi.CStr, value: Ref) needs { Sys } fails { Refused } { Sys.dict_set(d.lend(), constant(key)?, value) }
+
+/// One more owner of `o`.
+pub fn kept(o: Ref) -> Own needs { Sys } {
+    let _ = Sys.retain(o)
+    Own { raw: o.raw }
+}
+
+/// `d[key] = value`, both Apple's constants.
+pub fn Own.put_constant(d: Own, key: std.ffi.CStr, value: std.ffi.CStr) needs { Sys } fails { Refused } { d.put(key, constant(value)?)? }
+
+pub fn Own.put_text(d: Own, key: std.ffi.CStr, value: str) needs { Sys } fails { Refused } {
+    let t = text(value)?
+    defer t.drop()
+    d.put(key, t.lend())?
+}
+
+/// The bytes of a CFData, added to `into`; false if `o` is none. The caller wipes `into`. The CFData's own copy goes
+/// when it is released, and is not wiped by that: it is CoreFoundation's, as it is for the Swift.
+pub fn read_data(o: Ref, mut into: std.bytes.Bytes) -> bool needs { Sys } {
+    if Sys.kind_of(o) != Sys.kind_data() { return false }
+    let n = Sys.data_len(o)
+    if n < 0 { return false }
+    // Room first, so that it does not grow and leave a copy behind.
+    into.reserve(n.to_u64())
+    let at = into.len()
+    into.resize(at + n.to_u64(), 0)
+    Sys.data_read(o, move Range { at: 0, len: n }, mut into.slice_mut(at, at + n.to_u64()))
+    true
+}
+
+/// Seconds since 2001 of the CFDate under `key`.
+pub fn date_under(d: Ref, key: std.ffi.CStr) -> Option<f64> needs { Sys } fails { Refused } {
+    if Sys.kind_of(d) != Sys.kind_dict() { return .None }
+    match Sys.dict_get(d, constant(key)?) {
+        .Some(v) => if Sys.kind_of(v) == Sys.kind_date() { .Some(Sys.date(v)) } else { .None }
+        .None => .None
+    }
+}
+
+/// The code of a CFError we own, which is released.
+pub fn error_code(move e: Option<Own>) -> i64 needs { Sys } {
+    match move e {
+        .Some(v) => {
+            let code = Sys.error_code(v.lend())
+            v.drop()
+            code
+        }
+        .None => 0
+    }
+}
+
+/// `d[key] = value` for a key that is a plain text.
+pub fn Own.put_named(d: Own, key: str, value: Ref) needs { Sys } fails { Refused } {
+    let k = text(key)?
+    defer k.drop()
+    Sys.dict_set(d.lend(), k.lend(), value)
+}

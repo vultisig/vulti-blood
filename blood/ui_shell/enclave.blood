@@ -1,0 +1,189 @@
+/// Secure Enclave P-256 keys through Security's C functions, with the access control and the algorithms of the Swift
+/// (Identity.swift, DeviceKeys.swift, SshAgent.swift). **What is stored is not the same:** the Swift keeps CryptoKit's
+/// `dataRepresentation`, which these functions have no documented way to open. See reports/ui/shell-keys.md: which form
+/// the app keeps is for the owner and a cryptographer. Nothing in the app uses this file.
+namespace ui_shell.enclave
+
+/// What a key asks for on each use.
+@derive(Copy, Eq, Show)
+pub enum Use {
+    /// `.privateKeyUsage`: the identity.
+    Free,
+    /// `[.privateKeyUsage, .userPresence]`: the quick key and the SSH keys.
+    UserPresence,
+}
+
+/// `kSecAccessControlUserPresence` and `kSecAccessControlPrivateKeyUsage`.
+pub fn Use.flags(u: Use) -> u64 { match u { .Free => 1 << 30, .UserPresence => (1 << 30) | 1 } }
+
+/// Why not: the code of Security's own error, 0 when it gave none.
+@derive(Copy, Eq, Show)
+pub struct NoKey { pub code: i64 }
+
+@target(os: "macos")
+pub shareable extern service Sec {
+    priv fn access(alloc: Option<ui_shell.cf.Ref>, protection: ui_shell.cf.Ref, flags: u64, mut error: Option<ui_shell.cf.Slot>) -> Option<ui_shell.cf.Own> = "SecAccessControlCreateWithFlags"
+    priv fn make(params: ui_shell.cf.Ref, mut error: Option<ui_shell.cf.Slot>) -> Option<ui_shell.cf.Own> = "SecKeyCreateRandomKey"
+    priv fn from_data(data: ui_shell.cf.Ref, params: ui_shell.cf.Ref, mut error: Option<ui_shell.cf.Slot>) -> Option<ui_shell.cf.Own> = "SecKeyCreateWithData"
+    priv fn public_of(key: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own> = "SecKeyCopyPublicKey"
+    priv fn external(key: ui_shell.cf.Ref, mut error: Option<ui_shell.cf.Slot>) -> Option<ui_shell.cf.Own> = "SecKeyCopyExternalRepresentation"
+    priv fn sign(key: ui_shell.cf.Ref, how: ui_shell.cf.Ref, data: ui_shell.cf.Ref, mut error: Option<ui_shell.cf.Slot>) -> Option<ui_shell.cf.Own> = "SecKeyCreateSignature"
+    priv fn verify(key: ui_shell.cf.Ref, how: ui_shell.cf.Ref, data: ui_shell.cf.Ref, signature: ui_shell.cf.Ref, mut error: Option<ui_shell.cf.Slot>) -> u8 = "SecKeyVerifySignature"
+    priv fn agree(key: ui_shell.cf.Ref, how: ui_shell.cf.Ref, peer: ui_shell.cf.Ref, params: ui_shell.cf.Ref, mut error: Option<ui_shell.cf.Slot>) -> Option<ui_shell.cf.Own> = "SecKeyCopyKeyExchangeResult"
+    priv fn copy_matching(q: ui_shell.cf.Ref, mut out: Option<ui_shell.cf.Slot>) -> i32 = "SecItemCopyMatching"
+    priv fn delete(q: ui_shell.cf.Ref) -> i32 = "SecItemDelete"
+}
+
+/// A private key that stays in the Enclave: this is only its handle.
+pub linear struct Key { priv key: ui_shell.cf.Own }
+pub fn Key.drop(move k: Key) needs { ui_shell.cf.Sys } { let Key { key } = k; key.drop() }
+
+fn got(move o: Option<ui_shell.cf.Own>, error: Option<ui_shell.cf.Slot>) -> ui_shell.cf.Own needs { ui_shell.cf.Sys } fails { NoKey } {
+    let code = ui_shell.cf.error_code(move ui_shell.cf.taken(error))
+    match move o {
+        .Some(v) => v
+        .None => fail NoKey { code }
+    }
+}
+
+/// A key kept in the keychain by the system under `tag`: Security's own documented form. It needs the build to have an
+/// application identifier (a provisioning profile).
+pub fn make_kept(use: Use, tag: [u8], group: str) -> Key needs { ui_shell.cf.Sys, Sec } fails { NoKey, ui_shell.cf.Refused } { make(use, .Some(tag), group)? }
+
+/// A key of this process only: it is gone when the last handle is. For a probe.
+pub fn make_loose(use: Use) -> Key needs { ui_shell.cf.Sys, Sec } fails { NoKey, ui_shell.cf.Refused } { make(use, .None, "")? }
+
+fn make(use: Use, tag: Option<[u8]>, group: str) -> Key needs { ui_shell.cf.Sys, Sec } fails { NoKey, ui_shell.cf.Refused } {
+    let error: Option<ui_shell.cf.Slot> = .None
+    let access = got(move Sec.access(.None, ui_shell.cf.constant(c"kSecAttrAccessibleWhenUnlockedThisDeviceOnly")?, use.flags(), mut error), error)?
+    defer access.drop()
+    let private = ui_shell.cf.dict()?
+    defer private.drop()
+    private.put(c"kSecAttrAccessControl", access.lend())?
+    private.put_constant(c"kSecAttrIsPermanent", if tag is .Some(_) { c"kCFBooleanTrue" } else { c"kCFBooleanFalse" })?
+    if tag is .Some(t) {
+        let d = ui_shell.cf.data_over(t)?
+        defer ui_shell.cf.end_data(move d, t)
+        private.put(c"kSecAttrApplicationTag", d.lend())?
+    }
+    if !group.is_empty() { private.put_text(c"kSecAttrAccessGroup", group)? }
+    let bits = ui_shell.cf.number(256)?
+    defer bits.drop()
+    let params = ui_shell.cf.dict()?
+    defer params.drop()
+    params.put_constant(c"kSecAttrKeyType", c"kSecAttrKeyTypeECSECPrimeRandom")?
+    params.put(c"kSecAttrKeySizeInBits", bits.lend())?
+    params.put_constant(c"kSecAttrTokenID", c"kSecAttrTokenIDSecureEnclave")?
+    params.put(c"kSecPrivateKeyAttrs", private.lend())?
+    let no: Option<ui_shell.cf.Slot> = .None
+    Key { key: got(move Sec.make(params.lend(), mut no), no)? }
+}
+
+fn named(tag: [u8], group: str) -> ui_shell.cf.Own needs { ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let q = ui_shell.cf.dict()?
+    errdefer q.drop()
+    q.put_constant(c"kSecClass", c"kSecClassKey")?
+    q.put_constant(c"kSecAttrKeyClass", c"kSecAttrKeyClassPrivate")?
+    q.put_constant(c"kSecUseDataProtectionKeychain", c"kCFBooleanTrue")?
+    let d = ui_shell.cf.data_over(tag)?
+    defer ui_shell.cf.end_data(move d, tag)
+    q.put(c"kSecAttrApplicationTag", d.lend())?
+    if !group.is_empty() { q.put_text(c"kSecAttrAccessGroup", group)? }
+    q
+}
+
+/// The key kept under `tag`. `under`: a user check already made (`Grant.context`), so that using it does not ask again.
+pub fn find(tag: [u8], group: str, under: Option<ui_shell.cf.Ref>) -> Key needs { ui_shell.cf.Sys, Sec } fails { NoKey, ui_shell.cf.Refused } {
+    let q = named(tag, group)?
+    defer q.drop()
+    q.put_constant(c"kSecReturnRef", c"kCFBooleanTrue")?
+    q.put_constant(c"kSecMatchLimit", c"kSecMatchLimitOne")?
+    if under is .Some(c) { q.put(c"kSecUseAuthenticationContext", c)? }
+    let out: Option<ui_shell.cf.Slot> = .None
+    let status = Sec.copy_matching(q.lend(), mut out)
+    match move ui_shell.cf.taken(out) {
+        .Some(key) => Key { key: move key }
+        .None => fail NoKey { code: status.to_i64() }
+    }
+}
+
+pub fn forget(tag: [u8], group: str) -> i32 needs { ui_shell.cf.Sys, Sec } fails { ui_shell.cf.Refused } {
+    let q = named(tag, group)?
+    defer q.drop()
+    Sec.delete(q.lend())
+}
+
+/// X9.63, 65 bytes, as `x963Representation`. Needs no user check.
+pub fn Key.public(k: Key, mut into: std.bytes.Bytes) needs { ui_shell.cf.Sys, Sec } fails { NoKey } {
+    let p = got(move Sec.public_of(k.key.lend()), .None)?
+    defer p.drop()
+    let error: Option<ui_shell.cf.Slot> = .None
+    let d = got(move Sec.external(p.lend(), mut error), error)?
+    defer d.drop()
+    if !ui_shell.cf.read_data(d.lend(), mut into) { fail NoKey { code: 0 } }
+}
+
+/// ECDSA over SHA-256 of `message`, DER, as CryptoKit's `signature(for:).derRepresentation`.
+pub fn Key.sign(k: Key, message: [u8], mut into: std.bytes.Bytes) needs { ui_shell.cf.Sys, Sec } fails { NoKey, ui_shell.cf.Refused } {
+    let m = ui_shell.cf.data_over(message)?
+    defer ui_shell.cf.end_data(move m, message)
+    let error: Option<ui_shell.cf.Slot> = .None
+    let d = got(move Sec.sign(k.key.lend(), ui_shell.cf.constant(c"kSecKeyAlgorithmECDSASignatureMessageX962SHA256")?, m.lend(), mut error), error)?
+    defer d.drop()
+    if !ui_shell.cf.read_data(d.lend(), mut into) { fail NoKey { code: 0 } }
+}
+
+/// Another's P-256 public key (X9.63).
+fn peer(x963: [u8]) -> ui_shell.cf.Own needs { ui_shell.cf.Sys, Sec } fails { NoKey, ui_shell.cf.Refused } {
+    let p = ui_shell.cf.dict()?
+    defer p.drop()
+    p.put_constant(c"kSecAttrKeyType", c"kSecAttrKeyTypeECSECPrimeRandom")?
+    p.put_constant(c"kSecAttrKeyClass", c"kSecAttrKeyClassPublic")?
+    let d = ui_shell.cf.data_over(x963)?
+    defer ui_shell.cf.end_data(move d, x963)
+    let error: Option<ui_shell.cf.Slot> = .None
+    got(move Sec.from_data(d.lend(), p.lend(), mut error), error)?
+}
+
+pub fn verifies(x963: [u8], message: [u8], signature: [u8]) -> bool needs { ui_shell.cf.Sys, Sec } fails { NoKey, ui_shell.cf.Refused } {
+    let p = peer(x963)?
+    defer p.drop()
+    let m = ui_shell.cf.data_over(message)?
+    defer ui_shell.cf.end_data(move m, message)
+    let s = ui_shell.cf.data_over(signature)?
+    defer ui_shell.cf.end_data(move s, signature)
+    let error: Option<ui_shell.cf.Slot> = .None
+    let ok = Sec.verify(p.lend(), ui_shell.cf.constant(c"kSecKeyAlgorithmECDSASignatureMessageX962SHA256")?, m.lend(), s.lend(), mut error) != 0
+    let _ = ui_shell.cf.error_code(move ui_shell.cf.taken(error))
+    ok
+}
+
+/// ECDH: the shared point's X, 32 bytes, as the bytes of CryptoKit's `SharedSecret`. The caller wipes `into`.
+pub fn Key.agree(k: Key, x963: [u8], mut into: std.bytes.Bytes) needs { ui_shell.cf.Sys, Sec } fails { NoKey, ui_shell.cf.Refused } {
+    let p = peer(x963)?
+    defer p.drop()
+    let none = ui_shell.cf.dict()?
+    defer none.drop()
+    let error: Option<ui_shell.cf.Slot> = .None
+    let d = got(move Sec.agree(k.key.lend(), ui_shell.cf.constant(c"kSecKeyAlgorithmECDHKeyExchangeStandard")?, p.lend(), none.lend(), mut error), error)?
+    defer d.drop()
+    if !ui_shell.cf.read_data(d.lend(), mut into) { fail NoKey { code: 0 } }
+}
+
+/// **For a probe, on a test key only.** Whether Security opens a CryptoKit `dataRepresentation` given as the token's
+/// object id ("toid"): not documented by Apple, as far as I know. The answer is information, not a way to store keys.
+pub fn open_cryptokit(blob: [u8]) -> Key needs { ui_shell.cf.Sys, Sec } fails { NoKey, ui_shell.cf.Refused } {
+    let p = ui_shell.cf.dict()?
+    defer p.drop()
+    p.put_constant(c"kSecAttrKeyType", c"kSecAttrKeyTypeECSECPrimeRandom")?
+    p.put_constant(c"kSecAttrKeyClass", c"kSecAttrKeyClassPrivate")?
+    p.put_constant(c"kSecAttrTokenID", c"kSecAttrTokenIDSecureEnclave")?
+    let b = ui_shell.cf.data_over(blob)?
+    defer ui_shell.cf.end_data(move b, blob)
+    p.put_named("toid", b.lend())?
+    let nothing: [u8; 0] = []
+    let d = ui_shell.cf.data_over(nothing)?
+    defer ui_shell.cf.end_data(move d, nothing)
+    let error: Option<ui_shell.cf.Slot> = .None
+    Key { key: got(move Sec.from_data(d.lend(), p.lend(), mut error), error)? }
+}

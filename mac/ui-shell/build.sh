@@ -1,0 +1,36 @@
+#!/bin/sh
+# The probes of blood/ui_shell: what the Mac app asks of macOS, from Blood with no Swift.
+#   BLOOD_SRC=<clone of github.com/anomalyco/blood at v0.0.23> mac/ui-shell/build.sh [output folder]
+# Checks them, runs the tests that need no Mac, and
+#   on a Mac (Apple silicon, Xcode's command line tools, Blood 0.0.23) builds <folder>/ui-shell-probe;
+#   elsewhere compiles for macos-arm64 and lists what a Mac would still have to link. It cannot run there.
+# Nothing is downloaded. The working tree's blood/ui_shell is what is built.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); out=${1:-$root/target/ui-shell}
+: "${BLOOD_SRC:?a clone of upstream at v0.0.23}"
+export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+case "$(blood --version)" in "blood 0.0.23 "*) ;; *) echo "build: needs blood 0.0.23" >&2; exit 1 ;; esac
+pkg=$root/blood/ui_shell
+# The list the `names` probe looks up must be every constant the sources name.
+used=$(cat "$pkg"/[!n]*.blood | grep -v '^ *//' | grep -oE 'c"(k[A-Z]|AV|VN|NS)[A-Za-z0-9]+"' | sort -u)
+listed=$(grep -oE 'c"[A-Za-z0-9]+"' "$pkg/names.blood" | sort -u)
+[ "$used" = "$listed" ] || { echo "build: names.blood is not the constants in use" >&2; exit 1; }
+mkdir -p "$out"; out=$(cd "$out" && pwd); src=$(mktemp -d "$out/src.XXXXXX")
+trap 'rm -rf "$src"' EXIT
+git -C "$BLOOD_SRC" archive v0.0.23 pkg/objc | tar -xf - -C "$src"
+mkdir "$src/ui_shell"; cp "$pkg"/*.blood "$src/ui_shell/"
+echo 'Workspace { members: ["pkg/objc", "ui_shell"] }' > "$src/workspace.blood"
+cd "$src" && blood check ui_shell && blood test ui_shell
+if [ "$(uname -s)" = Darwin ]; then
+    blood build ui_shell.main --release -o "$out/ui-shell-probe"
+    echo "built $out/ui-shell-probe"
+    exit 0
+fi
+blood build ui_shell.main --release --target macos-arm64 --emit ir -o "$src/ir"
+mkdir "$src/obj"
+for f in "$src"/ir/*.ll; do clang --target=arm64-apple-macos15.0 -w -c -x ir "$f" -o "$src/obj/$(basename "$f").o"; done
+for f in "$src"/obj/*.o; do llvm-nm "$f"; done > "$src/names"
+awk '$1 == "U" { print $2 }' "$src/names" | sort -u > "$src/wanted"
+awk 'NF == 3 { print $3 }' "$src/names" | sort -u > "$src/there"
+echo "$(ls "$src/obj" | wc -l) objects for arm64 macOS. Left for Apple's linker:"
+comm -23 "$src/wanted" "$src/there" | tr '\n' ' '; echo

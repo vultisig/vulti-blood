@@ -1,0 +1,217 @@
+/// The probes of reports/handoff/mac/ui/shell.md: one word chooses one, each line it prints is a question and "yes" or
+/// "no", with Apple's error number where there is one. No key, code, password or signature is ever printed. Every
+/// item is under `org.vulti.blood.probe`, which no app uses, and is deleted at the end.
+namespace ui_shell
+
+const SERVICE: str = "org.vulti.blood.probe"
+
+/// Only for the check of `lock_on`: the notices are sent inside this process, to itself.
+extern service Post {
+    @objc_class("NSWorkspace") fn workspace() -> objc.ObjcClass
+    @objc_class("NSNotificationCenter") fn center() -> objc.ObjcClass
+    @objc("sharedWorkspace") fn shared(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("notificationCenter") fn its_center(w: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("defaultCenter") fn default(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("postNotificationName:object:") fn post(c: ui_shell.cf.Ref, name: ui_shell.cf.Ref, of: Option<ui_shell.cf.Ref>)
+    @c_symbol("ui_shell_probe_lock") fn lock_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>
+    @c_symbol("ui_shell_probe_front") fn front_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64) -> ()>
+}
+
+@c_fn("ui_shell_probe_lock")
+pub fn heard_lock(_this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _note: u64) { provide { std.sys.SystemStdio } { say("the lock notice arrived", true) } }
+@c_fn("ui_shell_probe_front")
+pub fn heard_front(_this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _note: u64) { provide { std.sys.SystemStdio } { say("the came-to-front notice arrived", true) } }
+
+fn say(what: str, yes: bool) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("$what: ${if yes { "yes" } else { "no" }}") }
+fn why(what: str, code: i64) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("$what: no ($code)") }
+fn kept(what: str, k: ui_shell.keychain.Kept) needs { std.sys.Stdio } {
+    match k {
+        .Kept => say(what, true)
+        .LoginKeychain => std.sys.Stdio.eprintln("$what: yes, in the login keychain (no entitlement)")
+        .Refused { status } => why(what, status.to_i64())
+    }
+}
+
+/// Every name of Apple's that is looked up while the program runs.
+fn names() needs { std.sys.Stdio, ui_shell.cf.Sys } {
+    let missing: u64 = 0
+    for n in ui_shell.names.ALL { if !ui_shell.cf.there(n) { missing += 1; std.sys.Stdio.eprintln("missing: ${n.to_str() ?? "?"}") } }
+    say("all ${ui_shell.names.ALL.len()} constants are on this Mac", missing == 0)
+}
+
+fn keychain(s: ui_shell.keychain.Store) needs { std.sys.Stdio, ui_shell.keychain.Items } {
+    s.delete("item")
+    let got = std.bytes.Bytes.new()
+    say("nothing is there before", s.read("item", mut got) == .Missing)
+    let first: [u8; 4] = [0, 1, 254, 255]
+    kept("an item is added", s.add("item", first))
+    say("it reads back the same", s.read("item", mut got) == .Found && std.bytes.eq(got.view_of(), first))
+    got.zeroize(); got.clear()
+    say("it has a creation date", s.made_at("item") is .Some(_))
+    say("adding again is refused and changes nothing", s.add("item", [9]) is .Refused { status: -25299 } && s.read("item", mut got) == .Found && got.len() == 4)
+    got.zeroize(); got.clear()
+    kept("set replaces it", s.set("item", [5, 6]))
+    say("the new value reads back", s.read("item", mut got) == .Found && got.len() == 2 && got.byte(0) == 5)
+    got.zeroize(); got.clear()
+    s.delete("item")
+    say("it is gone after delete", s.read("item", mut got) == .Missing)
+}
+
+fn touch() needs { std.sys.Stdio, ui_shell.auth.La, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.BlockRuntime } {
+    say("this Mac can ask", ui_shell.auth.can_ask())
+    match move ui_shell.auth.ask("run a test of Vulti Blood") {
+        .Some(g) => { say("allowed", true); g.end() }
+        .None => say("allowed", false)
+    }
+}
+
+/// Signs, checks the signature, reads the public key. `what` names the key.
+fn uses(what: str, k: ui_shell.enclave.Key) -> bool needs { std.sys.Stdio, ui_shell.cf.Sys, ui_shell.enclave.Sec } fails { ui_shell.enclave.NoKey, ui_shell.cf.Refused } {
+    let public = std.bytes.Bytes.new()
+    k.public(mut public)?
+    say("$what: the public key is 65 bytes, X9.63", public.len() == 65 && public.byte(0) == 4)
+    let message = std.bytes.of_str("vulti")
+    let signature = std.bytes.Bytes.new()
+    k.sign(message, mut signature)?
+    let good = ui_shell.enclave.verifies(public.view_of(), message, signature.view_of())?
+    say("$what: it signs, and the signature is good", good)
+    say("$what: a signature of something else is refused", !(ui_shell.enclave.verifies(public.view_of(), std.bytes.of_str("other"), signature.view_of())?))
+    good
+}
+
+fn enclave_loose(use: ui_shell.enclave.Use) needs { std.sys.Stdio, ui_shell.cf.Sys, ui_shell.enclave.Sec } fails { ui_shell.enclave.NoKey, ui_shell.cf.Refused } {
+    let a = ui_shell.enclave.make_loose(use)?
+    defer a.drop()
+    say("a key is made in the Secure Enclave", true)
+    let _ = uses("the key", a)?
+    if use != .Free { return }
+    let b = ui_shell.enclave.make_loose(use)?
+    defer b.drop()
+    let (pa, pb) = (std.bytes.Bytes.new(), std.bytes.Bytes.new())
+    a.public(mut pa)?
+    b.public(mut pb)?
+    let (x, y) = (std.bytes.Bytes.with_capacity(32), std.bytes.Bytes.with_capacity(32))
+    a.agree(pb.view_of(), mut x)?
+    b.agree(pa.view_of(), mut y)?
+    say("two keys agree on the same 32 bytes", x.len() == 32 && std.bytes.eq(x.view_of(), y.view_of()))
+    x.zeroize()
+    y.zeroize()
+}
+
+/// The keychain's own form of an Enclave key. With `asked`, one user check covers two signatures.
+fn enclave_kept(group: str, asked: bool) needs { std.sys.Stdio, ui_shell.cf.Sys, ui_shell.enclave.Sec, ui_shell.auth.La, ui_shell.wait.Dispatch, objc.BlockRuntime } fails { ui_shell.enclave.NoKey, ui_shell.cf.Refused } {
+    let tag = std.bytes.of_str("org.vulti.blood.probe.key")
+    let _ = ui_shell.enclave.forget(tag, group)?
+    let made = ui_shell.enclave.make_kept(if asked { .UserPresence } else { .Free }, tag, group)?
+    made.drop()
+    say("a key is made and kept by the keychain", true)
+    defer ui_shell.enclave.forget(tag, group) ?? 0
+    if !asked {
+        let k = ui_shell.enclave.find(tag, group, .None)?
+        defer k.drop()
+        let _ = uses("the key, found again", k)?
+        return
+    }
+    let .Some(g) = ui_shell.auth.ask("run a test of Vulti Blood") else { say("allowed", false); return }
+    defer g.end()
+    let k = ui_shell.enclave.find(tag, group, .Some(g.context()))?
+    defer k.drop()
+    let _ = uses("under one check, first use", k)?
+    let _ = uses("under one check, second use", k)?
+}
+
+/// A test key made by CryptoKit (mac/ui-shell/cryptokit-key.swift): its blob and its public key, in files.
+fn cryptokit(blob: str, public: str) needs { std.sys.Stdio, std.sys.Fs, ui_shell.cf.Sys, ui_shell.enclave.Sec } fails { ui_shell.enclave.NoKey, ui_shell.cf.Refused, std.sys.IoError } {
+    let b = std.sys.Fs.read(blob)?
+    let want = std.sys.Fs.read(public)?
+    let k = ui_shell.enclave.open_cryptokit(b.view_of())?
+    defer k.drop()
+    let got = std.bytes.Bytes.new()
+    k.public(mut got)?
+    say("Security opens CryptoKit's blob as the same key", std.bytes.eq(got.view_of(), want.view_of()))
+    let _ = uses("that key", k)?
+}
+
+/// `want`: what the code says, so that this can be a question with a yes.
+fn qr(path: str, want: str) needs { std.sys.Stdio, ui_shell.camera.Vision, ui_shell.cf.Sys, objc.AutoreleasePool } fails { ui_shell.cf.Refused } {
+    let got = std.bytes.Bytes.new()
+    let found = ui_shell.camera.read_file(path, mut got)?
+    say("Vision finds a QR code in the picture", found)
+    say("it says what it should", std.bytes.eq(got.view_of(), std.bytes.of_str(want)))
+    got.zeroize()
+}
+
+fn camera() needs { std.sys.Stdio, ui_shell.camera.Av, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.ClassRuntime, objc.BlockRuntime, objc.AutoreleasePool, std.Unsafe } fails { ui_shell.camera.NoCamera, ui_shell.cf.Refused } {
+    say("the camera is allowed", ui_shell.camera.ask())
+    let s = ui_shell.camera.start()?
+    say("the camera runs: hold up a QR code, 30 seconds", true)
+    let got = std.bytes.Bytes.with_capacity(8192)
+    let seen: ui_shell.camera.Seen = .Nothing
+    for _ in 0..60 {
+        seen = s.wait(500, mut got)
+        if seen == .PasskeyCode { say("a passkey sign-in code was seen and passed over", true) }
+        if seen == .Code { break }
+    }
+    say("a code was read", seen == .Code && got.len() > 0)
+    got.zeroize()
+    s.stop()
+    say("the camera stopped", true)
+}
+
+fn login(change: bool) needs { std.sys.Stdio, ui_shell.login_item.Sm } {
+    std.sys.Stdio.eprintln("open at login is now: ${ui_shell.login_item.status()}")
+    if !change { return }
+    if ui_shell.login_item.status() == .On { std.sys.Stdio.eprintln("already on: left alone"); return }
+    say("turned on", ui_shell.login_item.set(true))
+    std.sys.Stdio.eprintln("open at login is now: ${ui_shell.login_item.status()}")
+    say("turned off", ui_shell.login_item.set(false))
+    std.sys.Stdio.eprintln("open at login is now: ${ui_shell.login_item.status()}")
+}
+
+fn lock() needs { std.sys.Stdio, Post, ui_shell.lock_on.Notes, ui_shell.cf.Sys, objc.Runtime, objc.ClassRuntime, std.Unsafe } fails { ui_shell.cf.Refused } {
+    let .Some(w) = ui_shell.lock_on.watch(Post.lock_fn(), Post.front_fn()) else { say("the watch is set up", false); return }
+    defer w.end()
+    say("the watch is set up", true)
+    if Post.shared(Post.workspace()) is .Some(ws) {
+        if Post.its_center(ws) is .Some(c) { Post.post(c, ui_shell.cf.constant(c"NSWorkspaceWillSleepNotification")?, .None) }
+    }
+    if Post.default(Post.center()) is .Some(c) { Post.post(c, ui_shell.cf.constant(c"NSApplicationDidBecomeActiveNotification")?, .None) }
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } {
+    let which = std.sys.Env.arg(1) ?? ""
+    let a = std.sys.Env.arg(2) ?? ""
+    let b = std.sys.Env.arg(3) ?? ""
+    provide { std.Unsafe } { provide {
+        objc.Runtime, objc.ClassRuntime, objc.BlockSys, objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool,
+        ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.keychain.Sec, ui_shell.keychain.Items.Live, ui_shell.auth.La, ui_shell.enclave.Sec,
+        ui_shell.camera.Av, ui_shell.camera.Vision, ui_shell.login_item.Sm, ui_shell.lock_on.Notes, Post,
+    } {
+        try {
+            match which {
+                "names" => names()
+                "keychain" => keychain(ui_shell.keychain.Store { service: SERVICE.clone(), group: a.clone() })
+                "cosigner" => keychain(ui_shell.keychain.Store { service: SERVICE.clone(), passcode: true })
+                "touch" => touch()
+                "enclave" => enclave_loose(.Free)?
+                "enclave-touch" => enclave_loose(.UserPresence)?
+                "enclave-kept" => enclave_kept(a, false)?
+                "enclave-grant" => enclave_kept(a, true)?
+                "cryptokit" => cryptokit(a, b)?
+                "qr" => qr(a, b)?
+                "camera" => camera()?
+                "login" => login(a == "change")
+                "lock" => lock()?
+                _ => { std.sys.Stdio.eprintln("one of: names, keychain [GROUP], cosigner, touch, enclave, enclave-touch, enclave-kept [GROUP], enclave-grant [GROUP], cryptokit BLOB PUBLIC, qr PICTURE TEXT, camera, login [change], lock"); return 2 }
+            }
+            0
+        } catch {
+            ui_shell.enclave.NoKey { code } => { why("the Secure Enclave key", code); 1 }
+            ui_shell.cf.Refused { .. } => { say("CoreFoundation made what was asked", false); 1 }
+            ui_shell.camera.NoCamera.NotAllowed => { say("the camera may be used", false); 1 }
+            ui_shell.camera.NoCamera.NoneFound => { say("there is a camera", false); 1 }
+            ui_shell.camera.NoCamera.Failed => { say("the camera was set up", false); 1 }
+            std.sys.IoError { .. } => { say("the file was read", false); 1 }
+        }
+    } }
+}

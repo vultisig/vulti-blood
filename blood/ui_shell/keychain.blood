@@ -1,0 +1,208 @@
+/// The keychain as Vulti's Swift uses it (`KeychainStore` and `PasscodeKeychain`, apple/Shared/Core/Identity.swift):
+/// generic passwords, this device only, never synchronised, the same attributes, so that an item written by one is
+/// read by the other. The names are the caller's: this file has none of its own.
+namespace ui_shell.keychain
+
+pub const OK: i32 = 0
+pub const NOT_FOUND: i32 = -25300
+pub const DUPLICATE: i32 = -25299
+pub const LOCKED: i32 = -25308
+/// The build has no application identifier or no such access group.
+pub const NO_ENTITLEMENT: i32 = -34018
+/// Ours, for CoreFoundation refusing an object (`errSecAllocate`).
+const NO_OBJECT: i32 = -108
+
+/// When an item can be read.
+@derive(Copy, Eq, Show)
+pub enum Access {
+    /// `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`
+    Unlocked,
+    /// `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly`: gone when the passcode is removed.
+    Passcode,
+}
+
+/// One item as a call names it.
+pub struct Query { pub service: str, pub account: str, pub group: str, pub data_protection: bool }
+
+/// The five calls the stores make. `Items.Live` is the keychain; the tests have one of their own.
+pub service Items {
+    /// Adds the item's bytes to `into`.
+    fn copy(q: Query, mut into: std.bytes.Bytes) -> i32
+    fn made_at(q: Query) -> Option<f64>
+    fn add(q: Query, value: [u8], access: Access) -> i32
+    fn update(q: Query, value: [u8]) -> i32
+    fn remove(q: Query) -> i32
+}
+
+@target(os: "macos")
+pub shareable extern service Sec {
+    priv fn copy_matching(q: ui_shell.cf.Ref, mut out: Option<ui_shell.cf.Slot>) -> i32 = "SecItemCopyMatching"
+    priv fn add(q: ui_shell.cf.Ref, out: Option<ui_shell.cf.Ref>) -> i32 = "SecItemAdd"
+    priv fn update(q: ui_shell.cf.Ref, change: ui_shell.cf.Ref) -> i32 = "SecItemUpdate"
+    priv fn delete(q: ui_shell.cf.Ref) -> i32 = "SecItemDelete"
+}
+
+/// The attributes every call starts from, as `KeychainStore.base` has them.
+fn base(q: Query) -> ui_shell.cf.Own needs { ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let d = ui_shell.cf.dict()?
+    errdefer d.drop()
+    d.put_constant(c"kSecClass", c"kSecClassGenericPassword")?
+    d.put_text(c"kSecAttrService", q.service)?
+    d.put_text(c"kSecAttrAccount", q.account)?
+    d.put_constant(c"kSecAttrSynchronizable", c"kCFBooleanFalse")?
+    if q.data_protection {
+        if !q.group.is_empty() { d.put_text(c"kSecAttrAccessGroup", q.group)? }
+        d.put_constant(c"kSecUseDataProtectionKeychain", c"kCFBooleanTrue")?
+    }
+    d
+}
+
+fn search(q: Query, want: std.ffi.CStr) -> (i32, Option<ui_shell.cf.Own>) needs { ui_shell.cf.Sys, Sec } fails { ui_shell.cf.Refused } {
+    let d = base(q)?
+    defer d.drop()
+    d.put_constant(want, c"kCFBooleanTrue")?
+    d.put_constant(c"kSecMatchLimit", c"kSecMatchLimitOne")?
+    let out: Option<ui_shell.cf.Slot> = .None
+    let status = Sec.copy_matching(d.lend(), mut out)
+    (status, ui_shell.cf.taken(out))
+}
+
+/// The Mac's keychain.
+pub layer Items.Live: Items needs { ui_shell.cf.Sys, Sec } {
+    fn copy(q: Query, mut into: std.bytes.Bytes) -> i32 {
+        match try search(q, c"kSecReturnData") {
+            .Ok(got) => {
+                let (status, item) = move got
+                match move item {
+                    .Some(o) => {
+                        let read = ui_shell.cf.read_data(o.lend(), mut into)
+                        o.drop()
+                        if status == OK && !read { NOT_FOUND } else { status }
+                    }
+                    .None => if status == OK { NOT_FOUND } else { status }
+                }
+            }
+            .Err(_) => NO_OBJECT
+        }
+    }
+    fn made_at(q: Query) -> Option<f64> {
+        match try search(q, c"kSecReturnAttributes") {
+            .Ok(got) => {
+                let (_, item) = move got
+                match move item {
+                    .Some(o) => {
+                        let at = ui_shell.cf.date_under(o.lend(), c"kSecAttrCreationDate") ?? .None
+                        o.drop()
+                        at
+                    }
+                    .None => .None
+                }
+            }
+            .Err(_) => .None
+        }
+    }
+    fn add(q: Query, value: [u8], access: Access) -> i32 { add_item(q, value, access) ?? NO_OBJECT }
+    fn update(q: Query, value: [u8]) -> i32 { update_item(q, value) ?? NO_OBJECT }
+    fn remove(q: Query) -> i32 { remove_item(q) ?? NO_OBJECT }
+}
+
+fn add_item(q: Query, value: [u8], access: Access) -> i32 needs { ui_shell.cf.Sys, Sec } fails { ui_shell.cf.Refused } {
+    let d = base(q)?
+    defer d.drop()
+    match access {
+        .Unlocked => d.put_constant(c"kSecAttrAccessible", c"kSecAttrAccessibleWhenUnlockedThisDeviceOnly")?
+        .Passcode => d.put_constant(c"kSecAttrAccessible", c"kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly")?
+    }
+    let v = ui_shell.cf.data_over(value)?
+    defer ui_shell.cf.end_data(move v, value)
+    d.put(c"kSecValueData", v.lend())?
+    Sec.add(d.lend(), .None)
+}
+
+fn update_item(q: Query, value: [u8]) -> i32 needs { ui_shell.cf.Sys, Sec } fails { ui_shell.cf.Refused } {
+    let d = base(q)?
+    defer d.drop()
+    let change = ui_shell.cf.dict()?
+    defer change.drop()
+    let v = ui_shell.cf.data_over(value)?
+    defer ui_shell.cf.end_data(move v, value)
+    change.put(c"kSecValueData", v.lend())?
+    Sec.update(d.lend(), change.lend())
+}
+
+fn remove_item(q: Query) -> i32 needs { ui_shell.cf.Sys, Sec } fails { ui_shell.cf.Refused } {
+    let d = base(q)?
+    defer d.drop()
+    Sec.delete(d.lend())
+}
+
+/// A read that tells "not there" from "could not be read" (`SecretRead`).
+@derive(Copy, Eq, Show)
+pub enum Read { Found, Missing, Unavailable { status: i32 } }
+
+/// Where an item went (`usedLegacyKeychain`), or the keychain's own refusal.
+@derive(Copy, Eq, Show)
+pub enum Kept { Kept, LoginKeychain, Refused { status: i32 } }
+
+/// One service's items. `group` is the access group, "" for the app's own. `passcode` is the co-signer's store.
+pub struct Store { pub service: str, pub group: str = "", pub passcode: bool = false }
+
+/// The data-protection keychain, then the login keychain, for a build without the entitlement. The co-signer's
+/// store has only the first.
+fn Store.query(s: Store, account: str, data_protection: bool) -> Query {
+    Query { service: s.service.clone(), account: account.clone(), group: s.group.clone(), data_protection }
+}
+
+fn Store.has(s: Store, data_protection: bool) -> bool { data_protection || !s.passcode }
+
+/// The item's bytes, added to `into`, which the caller wipes.
+pub fn Store.read(s: Store, account: str, mut into: std.bytes.Bytes) -> Read needs { Items } {
+    let failed: Option<i32> = .None
+    for dp in [true, false] {
+        if !s.has(dp) { continue }
+        let status = Items.copy(s.query(account, dp), mut into)
+        if status == OK { return .Found }
+        // The co-signer's store has one place: a missing entitlement is a read that failed there.
+        let other = status == NOT_FOUND || (status == NO_ENTITLEMENT && !s.passcode)
+        if !other && failed is .None { failed = .Some(status) }
+    }
+    match failed { .Some(status) => .Unavailable { status }, .None => .Missing }
+}
+
+/// When the item was stored, in seconds since 2001.
+pub fn Store.made_at(s: Store, account: str) -> Option<f64> needs { Items } {
+    for dp in [true, false] {
+        if s.has(dp) && Items.made_at(s.query(account, dp)) is .Some(at) { return .Some(at) }
+    }
+    .None
+}
+
+/// Stores `value` only where nothing is stored.
+pub fn Store.add(s: Store, account: str, value: [u8]) -> Kept needs { Items } {
+    let access: Access = if s.passcode { .Passcode } else { .Unlocked }
+    let last = OK
+    for dp in [true, false] {
+        if !s.has(dp) { continue }
+        last = Items.add(s.query(account, dp), value, access)
+        if last == OK { return if dp { Kept.Kept } else { Kept.LoginKeychain } }
+        if last != NO_ENTITLEMENT { break }
+    }
+    .Refused { status: last }
+}
+
+/// Stores `value` in place of what is there. As the Swift: the co-signer's item is changed in place, the others are
+/// deleted first, so a refused write leaves nothing. Never for an identity: that is `add`'s.
+pub fn Store.set(s: Store, account: str, value: [u8]) -> Kept needs { Items } {
+    if s.passcode {
+        let status = Items.update(s.query(account, true), value)
+        if status == OK { return .Kept }
+        if status != NOT_FOUND { return .Refused { status } }
+    } else {
+        s.delete(account)
+    }
+    s.add(account, value)
+}
+
+pub fn Store.delete(s: Store, account: str) needs { Items } {
+    for dp in [true, false] { if s.has(dp) { let _ = Items.remove(s.query(account, dp)) } }
+}
