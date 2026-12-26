@@ -1,0 +1,7 @@
+# Drafts the coordinator has cleared to post, one per line, in order.
+# Batch 1 (reviewed; duplicates searched 26 Dec 06:50 UTC):
+01-view-escapes-regression
+02-volatile-zero-helper-dropped
+03-release-cc-ignored-for-cdylib
+04-blood-swift-calls-twice
+# Batch 2 is added here when its reruns and duplicate search are in.

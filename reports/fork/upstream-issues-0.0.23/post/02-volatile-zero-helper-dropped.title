@@ -1,1 +1,0 @@
-[compiler] `--release` drops the call to a helper whose only effect is `volatile_zero` on its own local
