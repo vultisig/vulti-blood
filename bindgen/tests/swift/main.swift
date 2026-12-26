@@ -205,18 +205,18 @@ func byHand() throws {
     print("  by hand: done")
 }
 
-/// 5,000 entries: a result past the first 64 KiB buffer.
-func bigRecords() -> [VBUsage.UsageRecord] {
-    let u = (0..<5000).map { "\"" + String(format: "%016x", $0) + "\":[1798113540,20811,\($0 % 9 + 1)]" }
+func bigRecords(_ n: Int = 5000) -> [VBUsage.UsageRecord] {
+    let u = (0..<n).map { "\"" + String(format: "%016x", $0) + "\":[1798113540,20811,\($0 % 9 + 1)]" }
     return [.init(device: 1, notes: "{\"v\":1,\"since\":20811,\"u\":{\(u.joined(separator: ","))}}")]
 }
 
+/// 40,000 entries: a result past the first buffer of 1 MiB.
 func grows() throws {
-    let s = try VBUsage.summary(records: bigRecords(), now: 1_798_113_600)
+    let s = try VBUsage.summary(records: bigRecords(40_000), now: 1_798_113_600)
     let right = s.entries.enumerated().allSatisfy { i, e in
         e.entryId == String(format: "%016x", i) && e.recent == UInt32(i % 9 + 1) && e.lastUsed == 1_798_113_540
     }
-    expect(s.entries.count == 5000 && right, "big summary")
+    expect(s.entries.count == 40_000 && right, "big summary")
     let bytes = try frame { try s.write(to: $0) }.count
     expect(bytes > VBLibrary.firstCapacity, "big summary: only \(bytes) bytes")
     print("  a result of \(bytes) bytes past a buffer of \(VBLibrary.firstCapacity): right")
