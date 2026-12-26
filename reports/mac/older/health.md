@@ -55,3 +55,19 @@ OWNER: nothing.
 
 Seed 78, on both back ends, every test of the harness: 0 mismatches, 0 traps.
 The first run of `escaped` on clang failed to start its helper program: both back ends ran at once and build it at one place. Alone it passes, three of three.
+
+## Wipes
+
+Every wipe in `health.rs`, read from top to bottom. **The port lacks none; nothing changed.**
+
+| Rust line | What | The port, `health.blood` |
+|---|---|---|
+| 113, 204, 480, 493 | `Word`: a piece of the password, forwards and backwards | `vulti_style` 113; `words` 569. As numbers, both in one array |
+| 403, 427-429 | the password in small letters, for the login's own words | `own_words` 373, 374: the password as written too |
+| 429, 453 | the same, to be scored | `estimate_bits` 529 |
+| 454 | the password as written, to be scored | 528 |
+| 461 | its keys on the keyboards | 530 |
+| 577 | the SHA-1 in hex | `breach_count` 645. `prefix_of` makes no hex |
+| 578 | the SHA-1's bytes | 588, 600 |
+
+The functions end in one place each once a secret is made, so there is no error path that leaves one. Run again on both back ends: `wipe` 2 of 2, `escaped` 1 of 1.

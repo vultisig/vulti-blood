@@ -53,3 +53,8 @@ OWNER: nothing.
 ## Run again by the lead
 
 Seed 78, on both back ends, every test of the harness: 0 mismatches, 0 traps.
+
+## Wipes
+
+`login_page.rs` has none, nor have the functions it calls (`sites::normalize_host`, `site_of_login`, `ends_in_number`, `ipv4`; `health::change_password_url`). So the port lacks none.
+It wipes more: its seam wipes its copies of the address given and of the answer (`seam.blood`). Nothing changed, nothing run; the module has no wipe test.

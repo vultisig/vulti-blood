@@ -39,3 +39,7 @@ OWNER: nothing.
 ## Run again by the lead
 
 Seed 78, on both back ends, every test of the harness: 0 mismatches, 0 traps.
+
+## Wipes
+
+`usage.rs` has none: no `Zeroize`, `Zeroizing`, `Drop` or `zeroize`. It holds days, counts and ids. The port has none either. Nothing changed, nothing run; the module has no wipe test.
