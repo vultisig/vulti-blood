@@ -20,3 +20,10 @@ Nothing here ships. The report will be `../upstream-0.0.23.md`; it is not writte
 place 0.0.23 accepts that declaration, and it refuses the same one on a function that does lend. The declaration
 alone does not lift the refusal; the patch does. On 0.0.22 the patched copy also passes its 22 tests.
 Likely cause, by reading and not by bisection: upstream 5f749a02 (#868, in 0.0.23 and in the fork's base).
+
+## Corrections to the probes
+
+- **The trap probe's control.** In every `probe-*.txt` it was worthless: clang dropped the planted copy. Mended (`host.c`) and run
+  again on 0.0.22, 0.0.23 (built here), dev and the moved fork: the control finds its 1 copy on all four; after the trap 1, 1, 1 and 0.
+- **"Small helpers in a chain" judges nothing.** `actlog` gives the same 4 calls on 0.0.23 and on the fork, whose fix it was meant to
+  show. Rebuilt in `shares`, where the fault was first seen, it does not appear even on 0.0.22.

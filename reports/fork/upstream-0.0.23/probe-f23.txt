@@ -1,0 +1,34 @@
+== f23: blood 0.0.23 (#ef822534, store vintage #ce5d0f30)
+attribute 'none': builds
+attribute '@constant_time': [check] rejected secret_flow: a branch depends on a secret: the condition of an `if`, a loop, `&&`, `||` or a `requires` must be public (attrs.at_x) at lib.blood:3:49 (expr 1)
+attribute '@scrub': builds
+--emit ir: error: package.blood has no `entry:` field; pass an entry (`blood build <entry>`) or add `entry: "attrs.main"` to package.blood 
+--emit ir --opt 3: error: package.blood has no `entry:` field; pass an entry (`blood build <entry>`) or add `entry: "attrs.main"` to package.blood 
+--emit staticlib,ir:   31 .ll 1 .sh 1 .txt 
+--emit staticlib,ir --opt 3:   62 .ll 31 .s 1 .sh 1 .txt 
+--emit cdylib,ir:   31 .ll 1 .sh 1 .txt 
+staticlib linux-arm64: built, 23 members
+staticlib windows-x64: built, 26 members
+staticlib windows-arm64: built, 26 members
+staticlib android-arm64: no: error: no complete Android NDK found (need clang, ld.lld, sysroot/usr/include, and API 28 crtbegin_so.o); install the Android NDK (API 28+) and set ANDROID_NDK_HOME or ANDROID_HOME, or set BLOOD_CC
+staticlib macos-x64: no: error: static archives for 'x86_64-apple-darwin' do not build yet: LLVM cannot assemble a library's trap records for Intel Macs
+staticlib arm64_32-apple-watchos: no: error: arm64_32 (ILP32 watchOS) is not supported: Apple app slices are arm64 LP64 only
+archiver a staticlib build starts: (none if empty)
+wipe helper, libllvm: wc_plain calls it 5, wc_slice 5, wc_kept 5
+conditional jumps, libllvm: loop_mask 1 (opaque 1), carry_chain 3 (opaque 3)
+  m2b_pick 1 (opaque 1)
+wipe helper, clang: wc_plain calls it 5, wc_slice 5, wc_kept 5
+conditional jumps, clang: loop_mask 1 (opaque 1), carry_chain 3 (opaque 3)
+  m2b_pick 1 (opaque 1)
+cdylib by BLOOD_RELEASE_CC: two files, the variable works
+Secret at a trap: no trap (code 0): 0 copies; trapped (code 4): 0 copies; control: not valid, see the README
+small helpers in a chain, libllvm: 4 calls to row and add_row, 3 bodies
+small helpers in a chain, clang: 4 calls to row and add_row, 3 bodies
+small gaps:
+  wide: refused: [load] rejected unbound_name: u128 (lib.blood) at lib.blood:2:13
+  arrlen: refused: [load] rejected syntax_error: expected a written-out number as the array's length, as in `[u8; 4]` or `[0; 4]`; for any other length, use a `Vec` (`Vec.filled(n, x)`, whe
+  arrgen: refused: [load] rejected syntax_error: `const` is a keyword; use `r#const` to name it (lib.blood) at lib.blood:2:14
+  trycatch: refused: [check] rejected type_mismatch: `try` without `catch` makes a `std.Result`: write `try { ...? } catch { trycatch.E.Bad => ... }`, or change the expected type to `std.Resu
+  trycatch2: refused: [check] rejected unsupported_pattern: a `catch` arm must name its error type (e.g. `Error.Bad`), not a bare or leading-dot variant (trycatch2.f) at lib.blood:4:27 (expr 0
+  privsame: ACCEPTED
+  xchacha: refused: [load] rejected unbound_name: std.crypto.xchacha20_poly1305_seal is not bound; did you mean std.crypto.chacha20_poly1305_seal? (lib.blood) at lib.blood:2:30

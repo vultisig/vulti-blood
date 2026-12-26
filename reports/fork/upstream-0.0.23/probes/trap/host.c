@@ -24,5 +24,5 @@ int main(void) {
   for (int i = 0; i < 32; i++) key[i] = (uint8_t)(i * 37 + 11);
   tr_go(key, 32, 3); int ok = blood_last_trap_code(), a = count();
   tr_go(key, 32, 40); int tr = blood_last_trap_code(), b = count();
-  uint8_t *ctl = malloc(32); for (int i = 0; i < 32; i++) ctl[i] = key[i] ^ 0x5a; int d = count();
+  volatile uint8_t *ctl = malloc(32); for (int i = 0; i < 32; i++) ctl[i] = key[i] ^ 0x5a; int d = count();
   printf("no trap (code %d): %d copies; trapped (code %d): %d copies; control: %d\n", ok, a, tr, b, d - b); return 0; }

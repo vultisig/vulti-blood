@@ -21,7 +21,7 @@ wipe helper, clang: wc_plain calls it 0, wc_slice 0, wc_kept 5
 conditional jumps, clang: loop_mask 2 (opaque 1), carry_chain 4 (opaque 3)
   m2b_pick 1 (opaque 1)
 cdylib by BLOOD_RELEASE_CC: same file, the variable is ignored
-Secret at a trap: no trap (code 0): 0 copies; trapped (code 4): 1 copies; control: 0
+Secret at a trap: no trap (code 0): 0 copies; trapped (code 4): 1 copies; control: not valid, see the README
 small gaps:
   wide: refused: [load] rejected unbound_name: u128 (lib.blood) at lib.blood:2:13
   arrlen: refused: [load] rejected syntax_error: expected literal type size (lib.blood) at lib.blood:3:18
