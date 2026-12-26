@@ -162,6 +162,7 @@ typedef NSString *NSPasteboardType;
 @interface NSResponder : NSObject
 - (nullable id)validRequestorForSendType:(nullable NSPasteboardType)s returnType:(nullable NSPasteboardType)r;
 @property(readonly) BOOL acceptsFirstResponder;
+- (BOOL)becomeFirstResponder;
 @end
 @interface NSEvent : NSObject
 @property(readonly) NSEventType type;
@@ -236,6 +237,12 @@ enum { NSAlignAllEdgesNearest = 0xF0000 };
 @property BOOL wantsLayer;
 @property(nullable, strong) CALayer *layer;
 @property NSUInteger autoresizingMask;
+@property(nullable, assign) NSView *nextKeyView;
+@property(readonly) BOOL canBecomeKeyView, isFlipped;
+@property(readonly) NSSize fittingSize;
+- (void)setFrameSize:(NSSize)s;
+- (BOOL)isAccessibilityElement;
+- (void)setAccessibilityLabel:(nullable NSString *)l;
 - (NSPoint)convertPoint:(NSPoint)p fromView:(nullable NSView *)v;
 - (NSRect)backingAlignedRect:(NSRect)r options:(unsigned long long)o;
 - (BOOL)isDescendantOf:(NSView *)v;
@@ -336,5 +343,32 @@ typedef enum : NSUInteger { NSPasteboardWritingPromised = 1 << 9 } NSPasteboardW
 - (NSArray<NSPasteboardType> *)writableTypesForPasteboard:(NSPasteboard *)b;
 - (NSPasteboardWritingOptions)writingOptionsForType:(NSPasteboardType)t pasteboard:(NSPasteboard *)b;
 - (nullable id)pasteboardPropertyListForType:(NSPasteboardType)t;
+@end
+@interface NSDate : NSObject
+@end
+@interface NSTimeZone : NSObject
+@property(class, readonly, copy) NSTimeZone *localTimeZone;
+@end
+@interface NSDateComponents : NSObject
+@property NSInteger era, year, month, day;
+@end
+typedef enum : NSUInteger { NSCalendarUnitEra = 2, NSCalendarUnitYear = 4, NSCalendarUnitMonth = 8, NSCalendarUnitDay = 16 } NSCalendarUnit;
+extern NSString *const NSCalendarIdentifierGregorian;
+@interface NSCalendar : NSObject
++ (nullable NSCalendar *)calendarWithIdentifier:(NSString *)i;
+@property(copy) NSTimeZone *timeZone;
+- (NSDateComponents *)components:(NSCalendarUnit)u fromDate:(NSDate *)d;
+- (nullable NSDate *)dateFromComponents:(NSDateComponents *)c;
+@end
+enum { NSDatePickerStyleTextField = 2, NSDatePickerElementFlagYearMonthDay = 0xE0 };
+@interface NSDatePicker : NSView
+@property NSUInteger datePickerStyle, datePickerElements;
+@property(nullable, copy) NSCalendar *calendar;
+@property(nullable, copy) NSTimeZone *timeZone;
+@property(getter=isBezeled) BOOL bezeled;
+@property BOOL drawsBackground;
+@property(copy) NSDate *dateValue;
+@property(nullable, weak) id target;
+@property(nullable) SEL action;
 @end
 #pragma clang assume_nonnull end

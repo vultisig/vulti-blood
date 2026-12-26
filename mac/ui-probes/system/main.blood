@@ -6,6 +6,7 @@ namespace sysprobe
 @derive(Copy, Eq) pub enum Win { Main, Help }
 
 pub const NATIVE: u32 = 7u32
+pub const DATE: u32 = 8u32
 
 pub enum Msg {
     Lock
@@ -39,6 +40,8 @@ pub struct App {
     help: bool = false
     main: bool = true
     chip: bool = false
+    day: ui.Day = ui.Day { year: 2031u32, month: 7u32, day: 8u32 }
+    day_size: Option<(f32, f32)> = .None
     ask_idle: bool = false
     german: bool = false
     menu: Option<(u32, f32, f32)> = .None
@@ -96,6 +99,7 @@ fn main_window(s: App, mut sh: ui.app.Shell<Win, Msg>) {
     sh.accept_files()
     sh.accept_pictures()
     if s.chip { sh.carry("chip") }
+    if s.day_size is .Some(_) { sh.date_field(DATE, t(s, "Date of birth", "Geburtsdatum"), s.day) }
     if s.menu is .Some((row, x, y)) {
         sh.popup_menu(x, y, .MenuClosed)
         sh.item(t(s, "Copy login ${row}", "Login ${row} kopieren"), .Copy { row })
@@ -175,6 +179,7 @@ fn draw(w: Win, s: App, mut v: ui.View<Msg>) {
             v.on_drag { ev => if ev.kind is .Start { .Some(Msg.DragOut) } else { .None } }
             v.col("picture", ui.Box { style: grip, w: .Fill, h: .Fill }) { mut v => v.text("t", "Or a picture", words) }
             v.on_drag { ev => if ev.kind is .Start { .Some(Msg.PictureOut) } else { .None } }
+            if s.day_size is .Some((w, h)) { v.surface("date", DATE, .Fixed(w), .Fixed(h)) }
             v.col("chip", ui.Box { style: grip, w: .Fixed(100.0), h: .Fill }) { mut v => v.text("t", "Or this up", words) }
             v.on_drag { ev => if ev.kind is .Move { .None } else { .Some(Msg.Chip { kind: ev.kind }) } }
         }
@@ -205,6 +210,8 @@ fn on_event(mut s: App, ev: ui.SystemEvent) needs { Probe, ui.WindowHost } {
         .FileWanted { token, path, .. } => { s.done = .Some((token, path.clone())); note("wanted") }
         .NativeFocus { slot, focused } => note("native ${slot} ${focused}")
         .Reopen { visible } => { note("reopen visible=${visible}"); s.main = true }
+        // A day before 2000 is refused, to see the field go back.
+        .DatePicked { day, .. } => { if day.year >= 2000u32 { s.day = day }; note("picked ${day.year}-${day.month}-${day.day}") }
         .DragEnded { taken, .. } => { s.drag = .None; s.out = .None; note("drag ended taken=${taken}") }
     }
 }
@@ -287,7 +294,7 @@ pub fn main() -> u8 {
         let r = ui.app.Runner.open<Win, Msg>()
         defer r.close()
         r.set_quit_policy(.Explicit)
-        let s = App { look: ui.system_appearance() ?? ui.Appearance {}, every: if Probe.mode() == 2u64 { Probe.tick_ms() } else { 0u64 } }
+        let s = App { look: ui.system_appearance() ?? ui.Appearance {}, day_size: ui.date_field_size(), every: if Probe.mode() == 2u64 { Probe.tick_ms() } else { 0u64 } }
         note("start look dark=${s.look.dark}")
         let started = false
         loop {

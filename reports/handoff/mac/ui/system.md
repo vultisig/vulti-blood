@@ -29,7 +29,7 @@ mac/ui-probes/system/build.sh ~/blood-ui /tmp/sysprobe-out
 /tmp/sysprobe-out/sysprobe check; echo "exit $?"
 ```
 
-It must end with **`42 ok, 0 failed`** (24 in the first run, 36 before pictures; the six new ones say "picture" or "import") and exit 0. Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
+It must end with **`47 ok, 0 failed`** (24 in the first run, 36 before pictures, 42 before the date field) and exit 0. Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
 Send the line `pieces of the pictures' mark left in memory` too. It is not judged: Blood's own copies are wiped (searched on Linux), but AppKit's
 `NSData` from the pasteboard is not ours to overwrite. 6 is one whole copy, so the figure says how many AppKit leaves.
 If only "status item" fails, look at the menu bar: finding the item uses a private name of AppKit's that may have changed, so judge it by hand (step 4).
@@ -107,6 +107,10 @@ Known from Linux: 50,000 frames of this page without a window or GPU stay at 4.2
    empty or grey here; say which.
 11. **Picture out.** Drag "Or a picture" to the desktop: one file `Probe picture.png`, 70,000 bytes, that opens as a 64 by 64 pattern, and nothing else beside it; then into a
    mail, and into a page that takes a dropped picture. Vault, Search memory: at once after the drop on the desktop, and more than a minute after the others, it should say 0.
+
+12. **Date field**, right of "Or a picture". Hold it beside the one in the Swift app's form for an ID: same height, frame, text and highlight, light and dark? Type a day, a
+   month and a year; arrows up and down; Tab through the three parts and on to the chip's side of the page, Shift+Tab back. A year before 2000 springs back, on purpose. Turn
+   the Mac's region to the United States and start again: month first. VoiceOver says "Date of birth".
 
 ## 6. Checked on Linux, and what is not
 

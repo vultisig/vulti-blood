@@ -229,6 +229,22 @@ static NSMenuItem *import_item(NSMenu *m) {
     }
     return nil;
 }
+static NSDatePicker *date_picker(NSView *in) {
+    if ([in isKindOfClass:NSDatePicker.class]) return (NSDatePicker *)in;
+    for (NSView *v in in.subviews) { NSDatePicker *p = date_picker(v); if (p) return p; }
+    return nil;
+}
+static bool shows(NSDatePicker *p, int y, int m, int d) {
+    NSDateComponents *c = [p.calendar components:NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay fromDate:p.dateValue];
+    return c.year == y && c.month == m && c.day == d;
+}
+// As a key typed in the field does: the day changes and the field says so.
+static void pick(NSDatePicker *p, int y, int m, int d) {
+    NSDateComponents *c = [[NSDateComponents alloc] init];
+    c.year = y; c.month = m; c.day = d;
+    p.dateValue = [p.calendar dateFromComponents:c];
+    [p sendAction:p.action to:p.target];
+}
 // The toolkit's own provider, as a picture drag puts it on the drag pasteboard.
 static NSFilePromiseProvider *picture_provider(NSData *bytes) {
     NSObject *promise = [[NSClassFromString(@"UiSysPromise") alloc] init];
@@ -317,6 +333,28 @@ static void plan_check(void) {
         }
         choose(item(m, @"From the status item"));
     });
+    static NSDatePicker *date;
+    step(^{
+        date = date_picker(window().contentView);
+        NSSize size = date.bounds.size, own = date.fittingSize;
+        printf("    date field: %.0f by %.0f, reads \"%s\"\n", size.width, size.height, date.accessibilityLabel.UTF8String ?: "");
+        verdict(@"date field: shown in its own size, with its label and the app's day", date && !date.isHiddenOrHasHiddenAncestor
+            && fabs(size.width - own.width) < 1.5 && fabs(size.height - own.height) < 1.5 && [date.accessibilityLabel isEqual:@"Date of birth"] && shows(date, 2031, 7, 8));
+        pick(date, 2028, 2, 29);
+    });
+    step(^{
+        verdict(@"date field: the app hears the day picked, and it stays", noted(@"picked 2028-2-29") && shows(date, 2028, 2, 29));
+        pick(date, 1999, 1, 2);
+    });
+    step(^{
+        verdict(@"date field: a day the app refuses goes back", noted(@"picked 1999-1-2") && shows(date, 2028, 2, 29));
+        [window() makeFirstResponder:date];
+    });
+    step(^{
+        verdict(@"date field: Blood hears that it has the keyboard", noted(@"native 8 true"));
+        [window() selectNextKeyView:nil];
+    });
+    step(^{ verdict(@"date field: Tab at its end gives the keyboard back to Blood", window().firstResponder == canvas() && noted(@"native 8 false")); });
     static FakeDrag *picture;
     step(^{
         verdict(@"status item: there, and an item of it reaches the app", noted(@"status"));
