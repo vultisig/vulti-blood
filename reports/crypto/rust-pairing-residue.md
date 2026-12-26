@@ -24,4 +24,4 @@ First measured in `pairing.md` ("What is left"); measured again today with the s
 - `Initiator` zeroizes its `ephemeral` when it is dropped. What is found are copies made on the way, which that does not reach. Which statement makes them was not traced.
 - By reading, `pairing.rs` does not use `seal3::off_the_stack`, which vulti-core has round unlock, seal and open. `rust-nonce-residue.md` recommends it for `SoftwareIdentity::sign` in the same file; round the handshake's own steps it might clear these too. Not tried.
 - Another build may leave more or less.
-- The Blood port left the same scalar in 2 places. A wipe is on `vulti-wip/pairing-wipe`.
+- The Blood port left the same scalar in 2 places. Wiped the same day (pairing.md).

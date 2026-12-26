@@ -232,6 +232,8 @@ app's stays in its hardware.
   lacks the KEM's secret and the QR's.
 - **2026-12-26: wiped (decision 14).** The scalar is bytes in a block, and a `Scalar` only inside two calls whose stack is then written over. The search now also stops after each first step and after an answer refused for its tag; it finds nothing on the Blood side in any of the five, and
   `tools/residue.py` fails if it does. With the writing over taken out, the refused answer leaves ECDH x whole, and that copy fails.
+  Whole harness, 0 mismatches in 3,005,971 comparisons each: 0.0.22 built-in `d0b5b1f3a91bf43a`, clang `0f1c7072528c17bd`; 0.0.23 `f7fdc58ce49a69b0`, `04be79c74adfcdab`. `tools/broken.py`: the intact copy passes, all 33 broken ones are caught (0.0.22, 5% of the cases).
+  Speed, of the Rust's time, before and after, two runs, both back ends: `Initiator::new` 0.15 to 0.17 both times, `respond` 0.42 to 0.44 and 0.43 to 0.44, `finish` 0.57 to 0.58 and 0.56 to 0.59, `complete` 0.67 to 0.68 and 0.62 to 0.67.
 - Not searched: registers (`passkey-scrub.md` found secrets there in
   passkey); what a refused handshake or a trap leaves; the nonce and other
   values made while signing.
