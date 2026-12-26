@@ -180,3 +180,35 @@ Found on the way, for whoever drives the app next:
 
 Not yet: unlock by name, edit, a second device, the SSH key and agent, the
 camera, AutoFill (needs the Apple account in Xcode), browsers.
+
+## Added 2026-12-26, about 21:00: signed with profiles (FIRST-BUILD.md, update of 17:15 UTC, step 1)
+
+The owner signed in to Xcode. `signed/build.sh 4` (automatic signing,
+`-allowProvisioningUpdates`, team 243DQ8379V, Release, arm64,
+`VULTI_RUST=YES`): BUILD SUCCEEDED. Worktree `first-mac-build-signed` at
+`a5b0fe9a` (red, iOS floor 17.4), Blood core and Blood tailcat as before.
+
+**Registered with Apple, on the owner's personal team only** (from the
+build log and the built app; the developer site was not opened):
+
+| What | Value |
+|---|---|
+| App id | `243DQ8379V.org.vulti.blood`, profile "Mac Team Provisioning Profile: org.vulti.blood" |
+| App id | `243DQ8379V.org.vulti.blood.autofill`, profile "Mac Team Provisioning Profile: org.vulti.blood.autofill" |
+| App group | `243DQ8379V.org.vulti.blood.shared` (app, AutoFill and Safari extensions) |
+| Keychain access group | `243DQ8379V.org.vulti.blood.shared` (app and AutoFill extension) |
+| Capability | AutoFill credential provider (app and AutoFill extension) |
+| Not registered | `org.vulti.blood.safari` has no profile: its entitlements are the sandbox and the app group only |
+
+Nothing on the company team `5BP27CHH4Y`.
+
+**Before the launch, in the built app:** bundle ids `org.vulti.blood`,
+`.autofill`, `.safari`; team 243DQ8379V; Bonjour `_vultiblood._tcp`; the
+five Mach-O files hold none of `org.vulti.app`, `org.vulti.mac`,
+`org.vulti.shared`, `5BP27CHH4Y`, `_vulti._tcp`, `/Users/Shared/Vulti`,
+`Application Support/Vulti`; no plist or json names them.
+
+**Launched:** opens on the lock screen (Get, +, Unlock, Scan). Whether the
+test vault made with the profile-less build still opens under this
+signature is not shown yet: its key items were written without the shared
+group. Next: unlock by name (the owner types the name).
