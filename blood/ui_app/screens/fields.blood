@@ -3,8 +3,7 @@
 namespace app
 
 /// A secret field, a field that shows what is in it (`masks` false), or notes (`lines`).
-/// The secure field tells a screen reader dots alone, and its messages carry dots. Shown by the eye,
-/// the text is laid over the dots, character by character, by the toolkit (`secret_text`).
+/// The secure field tells a screen reader dots alone, and its messages carry dots, also while the eye shows the text.
 fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, lines: bool, masks: bool, c: app.look.Ink) {
     let t = s.typed[at]
     let open = lines || !masks || t.shown
@@ -17,13 +16,8 @@ fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, 
         let pt = if h > 50.0 && !lines { 15.0 } else { app.look.BODY }
         if s.secure_now(at) && masks && !lines {
             if t.cell is .Some(cell) {
-                let face = ui.Font.sized(pt, ui.FACE_MONO)
-                let clear = t.shown
-                let inner = v.style(ui.Style { color: .Some(if clear { ui.Color.clear() } else { c.text }), font: face })
-                v.stack("both", ui.Box { w: .Fill, h: .Fill }) { mut v =>
-                    v.secret_field("in", prompt, cell, false, ui.FieldSpec { style: inner }) { move change => .Secret { at, change: move change } }
-                    if clear && !cell.is_empty() { v.secret_text("seen", prompt, cell, ui.SecretTextSpec { style: v.style(ui.Style { color: .Some(c.text) }), font: face }) }
-                }
+                let inner = v.style(ui.Style { color: .Some(c.text), font: ui.Font.sized(pt, ui.FACE_MONO) })
+                v.secret_field("in", prompt, cell, t.shown, ui.FieldSpec { style: inner }) { move change => .Secret { at, change: move change } }
             }
             app.look.icon(mut v, "eye", s.t(if t.shown { "Hide" } else if h > 50.0 { "Show" } else { "Reveal" }), if t.shown { "eye.slash" } else { "eye" }, c.soft, .Eye { at })
             return

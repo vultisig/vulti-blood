@@ -27,7 +27,7 @@ fn holds(t: Option<ui.SecretText>, want: str) -> bool { if t is .Some(x) { x.wit
 fn write(mut w: app.walk.Walk, name: str, text: str) { assert w.type_into(name, text) == "" }
 
 /// An open vault with logins and a card, all of a test's own.
-fn full(n: u64) -> app.App needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+pub fn full(n: u64) -> app.App needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let s = app.App.new(app.words.Words.english())
     s.now = T0 + 100
     let f = app.stored.find("blood test one")?
@@ -206,7 +206,7 @@ test "a login's page masks its password until it is revealed; Edit fills the for
             w.s.todo = []
             assert w.press("Edit") == ""
             let u = seen(mut w)
-            assert u.contains("AXTextField Site") && u.contains("AXTextField Password") && !u.contains(SECRET) && has(u, "AXButton Save")
+            assert u.contains("AXTextField Site") && has(u, "AXTextField Password") && !u.contains(SECRET) && has(u, "AXButton Save")
             // The page under the sheet is not told.
             assert !has(u, "AXButton Copy username")
             w.send(.Cancel)
@@ -342,7 +342,7 @@ fn every(n: u64) -> Vec<app.Msg> {
         .Type { at: n, text: "é" }, .Erase { at: n }, .All { at: n }, .Eye { at: n }, .Next { at: n }
         .Edit { at: n, change: ui.FieldChange { operation: .Commit, selection: ui.FieldSelection { anchor: n, caret: n }, text: "x" } }
         .Sort { by: (n % 256).to_u8() }, .Kind { kind: (n % 256).to_u8() }, .Letter { letter: "Q" }, .Fold { key: "no such thing" }, .More
-        .Wheel { dy: 100000000.0 }, .Wheel { dy: -100000000.0 }, .Open { id: "no such thing" }, .Site { name: "no such thing" }, .Settings, .Health, .Up, .Up, .Find, .Escape
+        .RevealRow { row: n }, .Wheel { dy: 100000000.0 }, .Wheel { dy: -100000000.0 }, .Open { id: "no such thing" }, .Site { name: "no such thing" }, .Settings, .Health, .Up, .Up, .Find, .Escape
         .Menu { which: (n % 256).to_u8() }, .MenuClosed, .Add, .Label { label: "no such thing" }, .Choose { at: n }, .Chosen { value: "no such thing" }, .Generate, .Quick, .Alone
         .ToSetupKey, .AddKey, .NoCode, .Save, .Cancel, .AddItem { kind: "no such thing" }, .Save, .EditEntry, .Cancel, .Reveal { key: "no such thing" }, .Copy { id: "no such thing", key: "no such thing" }
         .Copy { id: "", key: "past:$n" }, .CopiedOver { n }, .Retire { on: true }, .AskDelete, .Delete, .OpenSite, .AskVault, .DeleteVault, .Backed, .Now { at: n }, .Tick
@@ -405,4 +405,38 @@ test "nothing to press or type into is cut off at the sides, at any size" {
         }
     }
     assert std.text.join(wrong, "\n") == ""
+}
+
+/// A disk that is full: it reads, and writes nothing.
+layer Full(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device.Disk {
+    fn read(name: str) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(name) }) }
+    fn write(_name: str, _bytes: [u8]) -> bool { false }
+    fn remove(_name: str) { }
+    fn names(_folder: str) -> Vec<str> { ["x"] }
+}
+
+test "a save that is refused says so in the form, which keeps what was typed; a row out of view is reached" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        let s = full(100)?
+        let w = walk(move s)
+        w.send(.Letter { letter: "S" })
+        let _ = seen(mut w)
+        let at = w.s.list.offset()
+        w.send(.RevealRow { row: 60 })
+        assert w.s.list.offset() > at
+        w.send(.Add)
+        write(mut w, "#0", "new.example")
+        w.s.typed[app.PASSWORD].set("New-1!pass")
+        w.send(.Save)
+        assert w.s.todo.len() == 1
+        w.s.todo = []
+        let went: Result<(), app.call.Fault> = provide { Full(files) } { try app.save_login(mut w.s) }
+        let .Err(e) = went else { assert false; return }
+        w.s.trouble(e)
+        assert w.s.sheet is .Login { .. } && !w.s.error.is_empty() && seen(mut w).contains(w.s.error)
+        assert w.s.fields[app.SITE].value == "new.example" && !w.s.typed[app.PASSWORD].is_empty()
+    }
 }

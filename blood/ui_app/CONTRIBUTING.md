@@ -46,13 +46,21 @@ Your group's file has one enum for each: `State`, `Msg`, `Page`, `Sheet`, `Scree
 - `.Run` belongs to the screens of a run: Cancel forgets it. `.Vault` belongs to the open vault: Lock forgets it. A forgotten job still ends; `drop_answer` wipes what it brings and ends its objects. Write that case first.
 - While it runs the screen shows what the Swift shows: ask `s.is_running("items")`, or keep a field of your own.
 - Two run at once, in no order you can count on. If one needs another's result, start it in `land`.
-- An object it uses may be ended meanwhile (Lock). The core then refuses: that is an answer, not a fault.
+- **One object of the core, two threads:** the second caller waits (`direct.py` gives each call the lock that the Swift wrapper has). So the drawing thread must not call on an object that a long job holds: a save while
+  a job works in the same vault waits for each of that job's calls. Give a long job copies.
+- **Ending an object** waits too, and never skips it. From the state let go of it with `s.let_go(number)` (`let_go_open`, `let_go_alone`), not `app.call.end`: with a job out it is ended and wiped beside the window. In a job `app.call.end` is right.
+- "closed" now means one thing: the object is ended. A job may meet that after a Lock; its answer is dropped anyway.
 - What it calls of the system must be safe on any thread: a service with state holds it in a `Shared`. The compiler refuses the rest.
+
+**Two kinds of job.** `jobs.blood` is for the core and the disk. What macOS makes wait for a person (panels, Touch ID, Photos, Quick Look) cannot run in a Blood thread: it goes through the shell's `ui_shell.jobs`
+(`start`, `answer` each turn, `leave`; the table is in `reports/ui/shell-inventory.md`, "For the screens"). Cancel and Lock treat both alike: forget, wipe. The services over it are coming in `needs` of `work`, `run` and `land`; until
+then keep a stand-in of your own.
 
 ## What must hold
 
 - **Nothing traps.** A trap ends the app and no clean-up runs. Never index with a number from a message, a file or another device before you compared it; find an entry by its id each time. Add your messages to the test "no message, in any screen, with any number, is a trap".
 - **Secrets** are not in a log, an error, a description (`describe`), an identifier or a script's output. Wipe a copy where you made it (`defer`). A short secret text (up to 23 bytes) lies inside the value that has it: make it with `vault.text.own`, as `mac.wire.In.secret` does.
+- **A refused save is shown**, and the form keeps what was typed: fail out of `work` or `land`, and `App.trouble` puts it in `s.error`, which the list and every sheet with `sheet_buttons` show. Never catch it and go on.
 - **A refusal is shown.** A delete or a replacement in the keychain can be refused (`Store.delete` says gone, missing or refused; `Store.set` says when the old value stayed). The screen says so, in the shell's words, and never "done". One test for each such screen, with a stand-in that refuses.
 - **Keys:** the three device keys only by `ui_keys.identity`, `ui_keys.quick`, `ui_keys.ssh`. Helper sockets only by the shell's `door.blood`. Touch ID and the camera wait: from a job, never from the thread that draws. The real clipboard only by `secure`'s, which has the guard process.
 - **The core is called through `app.call`**, which reads the answer's frame. Look in the function's file whether its answer begins with u8 0 (`checked`, `bytes`, `made`) or not (`plain`, `answer`): the wrong one gives a fault with a strange number, or an empty text.
@@ -71,13 +79,15 @@ Your group's file has one enum for each: `State`, `Msg`, `Page`, `Sheet`, `Scree
 ## Screen readers
 
 - Everything that can be pressed has a name; what only decorates is `v.decorative()`. A row says its content in one text, never a secret.
-- A list answers `InputKind.RevealRow { row }` with `list.reveal(row)`, and there are roles for links, check boxes, tabs and menus, once `vulti/ui-a11y` is merged into `vulti/ui-all`. It is not yet; A takes it up then.
+- A list answers `InputKind.RevealRow { row }` with `list.reveal(row)`, or its rows out of view cannot be reached (`draw_lines` in `screens/list.blood`). Roles for links, check boxes, tabs, menus and more: `reports/ui/a11y.md`.
+- Secrets: `reports/ui/secure-for-screens.md`. Menus, windows, drops, links, the status item: `reports/ui/system-rows.md`.
 
 ## Tests, before each push
 
 ```sh
 # once: the toolkit with our gaps closed, and its std, built by the stock 0.0.23 compiler (40 s)
-git clone --depth 1 -b vulti/ui-all https://github.com/vultisig/blood <src>; (cd <src> && blood build --std-store <std>)
+git clone -b vulti/ui-all https://github.com/vultisig/blood <src>
+(cd <src> && git checkout <PIN of workspace.sh> && blood build --std-store <std>)     # again whenever A moves the pin
 . <env of Blood 0.0.23>; export BLOOD_SRC=<src> BLOOD_STD_STORE=<std>
 blood/ui_app/workspace.sh $W                      # once, and after a change of the core
 (cd $W && blood check app && blood build app.main --release -o $OUT)
@@ -90,4 +100,6 @@ blood/ui_app/pair.sh $OUT <that folder> <new>     # two devices: 185 good
 - A script that only shows is no test. Say what must be there (`expect`, `expectnot`).
 - In walks and tests jobs run one after another (`app.Inline`), so nothing depends on time. In a window they have threads (`app.Threads`).
 - "Compiled for macos-arm64" is the most that can be said here. Your Mac steps go to the coordinator.
+- Blood keeps some 90 MB of cache for every workspace folder it has seen. A script that makes many sets `BLOOD_CACHE_DIR` inside its own folder and removes it at the end (`broken.sh`).
+- A test counts its own group's jobs, not `s.jobs.len()`: the others start theirs.
 - Push: your files by name, never `git add -A`; `git fetch`, rebase, check again, push. Never by force.

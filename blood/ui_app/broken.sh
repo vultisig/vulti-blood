@@ -6,7 +6,9 @@
 set -u
 from=$(cd "$1" && pwd); mkdir -p "$2"; to=$(cd "$2" && pwd)
 case $(blood --version) in *0.0.23*) ;; *) echo "broken: Blood 0.0.23 is needed" >&2; exit 2;; esac
-export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+# Blood keeps some 90 MB for each folder it has seen and never lets it go: a cache of its own, which goes at the end.
+export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_CACHE_DIR=$to/cache
+trap 'rm -rf "$to/cache" "$to"/ws?' EXIT
 cat > "$to/list" <<'L'
 the secret field is a plain box~app/screens/fields.blood~s/if s.secure_now(at) \&\& masks \&\& !lines {/if false {/~a login's page
 a hidden value stays in its store~app/state.blood~s/{ s.reveal = ""; if s.seen is .Some(cell) { cell.clear() } }/{ s.reveal = "" }/~a login's page
@@ -20,7 +22,7 @@ a check without a picture~app/state.blood~s/if s.step == .Picture \&\& s.picture
 the vault is written before the checks~app/core/keys.blood~/^pub fn alone(/s/needs {/needs { app.device.Disk,/; s/^    a.stored.share = with$/    a.stored.share = with; let _ = app.device.Disk.write("slots\/early", [1])/~made, saved
 a wrong name opens nothing~app/core/stored.blood~s/^    let other = load(decoy_slot, name)?/    let other = load(slot, name)?/~made, saved
 a login is not written~app/core/session.blood~s/^    o.stored.save()?$//~made, saved
-lock leaves the vault open~app/state.blood~s/^    s.open.end()$//~a second device
+lock leaves the vault open~app/state.blood~s/^    s.let_go_open(.*$//~a second device
 DELETE in any case~app/state.blood~s/== "DELETE"/!= ""/~settings: Delete
 a letter's tile opens nothing~app/state.blood~s/s.letter = if s.letter == letter { "" } else { letter }/s.letter = ""/~a long list
 all rows are drawn at once~app/screens/list.blood~s/for i in at.first..std.num.min(at.end, s.lines.len())/for i in 0..s.lines.len()/~a long list
@@ -34,6 +36,9 @@ a frame that was changed is taken~app/core/link.blood~s/let plain = app.call.byt
 the code tells its text~app/screens/way_in.blood~s/app.look.code(mut v, s.flow.qr, s.t(\"Vulti code\"), 280.0, c)/app.look.code(mut v, s.flow.qr, s.flow.qr, 280.0, c)/~a code for another
 Get shows the password~app/screens/way_in.blood~s/f.password, true, c)/f.password, false, c)/~Get while locked
 what Get found stays~app/state.blood~s/if at == GET .*$//~Get while locked
+a refused save says nothing~app/screens/entry.blood~s/^    if !s.error.is_empty() { app.look.say(mut v, "error".*$//~a save that is refused
+an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { rest(); return true }/.Busy => return false,/~an object in use
+Lock ends nothing that a job may use~app/jobs.blood~s/^    if !(s.old.opens.is_empty.*$//~Lock while a job
 a cancelled job's answer lands~app/jobs.blood~s/if !wanted { drop_answer(move answer); continue }//~opened beside
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi

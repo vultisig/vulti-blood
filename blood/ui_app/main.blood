@@ -48,7 +48,7 @@ fn walk(folder: str, scripts: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.
         w.times = std.sys.Env.var("VULTI_TIMES").is_some()
         say("== $path")
         say(w.run(text))
-        w.s.close()
+        w.s.end_app()
         if w.failed { bad = true }
     }
     if bad { 6 } else { 0 }
@@ -118,13 +118,13 @@ fn window() -> u8 needs { ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs,
         if s.waits() { sh.every("link", std.time.Duration { ns: if s.running.is_empty() { 100000000 } else { 15000000 } }, .Tick) }
     }, { _id, s, mut v => draw(s, mut v) }, on) {
         // A host that opens no window would be asked again for ever.
-        if r.has_open_error(.Main) { s.close(); say("no window could be opened"); return 3 }
+        if r.has_open_error(.Main) { s.end_app(); say("no window could be opened"); return 3 }
         if app.device.Panels.dropped() is .Some(b) { let _ = r.send(mut s, .Main, .Image { bytes: b }, on) }
         if !s.todo.is_empty() { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
         else if s.waits() { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
         else if s.ticks() && app.device.Now.seconds() != s.now { let _ = r.send(mut s, .Main, .Now { at: app.device.Now.seconds() }, on) }
     }
-    s.close()
+    s.end_app()
     0
 }
 

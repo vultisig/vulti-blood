@@ -11,7 +11,7 @@ pub struct Node { id: u64, role: u8, flags: u8, text: str, x: f32 = 0.0, y: f32 
 
 /// What a role is called on the Mac, so that two runs can be read side by side.
 fn role_name(r: u8) -> str {
-    match r { 1 => "AXGrid", 2 => "AXScrollArea", 3 => "AXList", 4 => "AXRow", 5 => "AXHeading", 6 => "AXStaticText", 7 => "AXButton", 8 => "AXTextField", 72 => "AXTextField", 9 => "AXCheckBox", 10 => "AXSheet", _ => "AXGroup" }
+    match r { 1 => "AXGrid", 2 => "AXScrollArea", 3 => "AXList", 4 => "AXRow", 5 => "AXHeading", 6 => "AXStaticText", 7 => "AXButton", 8 => "AXTextField", 9 => "AXCheckBox", 10 => "AXSheet", 12 => "AXRadioButton", 13 => "AXImage", 64 => "AXLink", 65 => "AXCheckBox", 66 => "AXTab", 67 => "AXTabGroup", 68 => "AXMenu", 69 => "AXMenuItem", 70 => "AXSlider", 71 => "AXProgressIndicator", 72 => "AXTextField", 73 => "AXPopUpButton", _ => "AXGroup" }
 }
 
 pub struct Walk {
@@ -122,7 +122,7 @@ fn Walk.fields(w: Walk) -> Vec<Node> {
     let ours: Vec<u64> = []
     for at in 0..app.TYPED { ours.push(w.s.field_id(at).bits) }
     let out: Vec<Node> = []
-    for n in w.tree() { if n.role == 8 || ours.contains(n.id) { out.push(Node { id: n.id, role: n.role, flags: n.flags, text: n.text.clone() }) } }
+    for n in w.tree() { if n.role == 8 || n.role == 72 || ours.contains(n.id) { out.push(Node { id: n.id, role: n.role, flags: n.flags, text: n.text.clone() }) } }
     out
 }
 

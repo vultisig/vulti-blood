@@ -122,6 +122,8 @@ fn sheet(mut v: ui.View<Msg>, w: f32, c: app.look.Ink, body: |mut ui.View<Msg>| 
 }
 
 fn sheet_buttons(s: App, mut v: ui.View<Msg>, go: str, face: app.look.Face, on: bool, c: app.look.Ink, move msg: Msg) {
+    // What went wrong, where the person is: a save that was refused leaves the form as it is.
+    if !s.error.is_empty() { app.look.say(mut v, "error", s.error, app.look.CALLOUT, ui.FACE_MEDIUM, c.error) }
     v.row("buttons", ui.Box { gap: 12.0 }) { mut v =>
         say_button(s, mut v, "cancel", "Cancel", .Link, true, c, .Cancel)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })

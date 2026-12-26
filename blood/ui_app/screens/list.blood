@@ -71,7 +71,7 @@ fn draw_lines(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             }
         }
     }
-    v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.Wheel { dy }), _ => ui.Reply.Pass } }
+    v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.Wheel { dy }), .RevealRow { row } => ui.Reply.Send(.RevealRow { row }), _ => ui.Reply.Pass } }
 }
 
 /// A row that can be pressed: what a reader says of it, and what it does. The

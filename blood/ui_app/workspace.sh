@@ -8,6 +8,8 @@
 # with -p1, is for the broken copies of the tests alone. Nothing is downloaded.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
+# The toolkit's commit. Session A moves it; the std store must be built from the same one.
+PIN=8a542c6b6ead6a4fff5b17d0c06004b9a2edb19a
 : "${BLOOD_SRC:?a clone of vultisig/blood at vulti/ui-all}"
 : "${BLOOD_STD_STORE:?the store of its own std: blood build --std-store <folder>, in BLOOD_SRC}"
 to=${1:?the folder to make}; shift
@@ -16,7 +18,7 @@ rev=$(git -C "$root" rev-parse "${VB_REV:-HEAD}")
 mkdir -p "$to"; to=$(cd "$to" && pwd)
 rm -rf "$to/pkg" "$to/app" "$to/ports" "$to/shell"
 mkdir -p "$to/ports" "$to/app/mac"
-git -C "$BLOOD_SRC" archive "${UI_REV:-HEAD}" pkg/abi pkg/ui pkg/verify pkg/image pkg/objc | tar -xf - -C "$to"
+git -C "$BLOOD_SRC" archive "${UI_REV:-$PIN}" pkg/abi pkg/ui pkg/verify pkg/image pkg/objc | tar -xf - -C "$to"
 # The same ports as mac/blood-ffi/build.sh.
 modules="genpass totp usage health psl sites item idscan list_model password_import login_page
     shares seal unlock cosign emergency sshroot code_import csv picture_key vault sync actlog behind quick pairing passkey share device"

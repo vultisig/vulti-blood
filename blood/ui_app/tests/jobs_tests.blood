@@ -43,3 +43,68 @@ test "two threads take every job, answer each once and end when there are no mor
         std.sync.Channel.release(move answers)
     }
 }
+
+/// A log with nothing in it, and how often `n` calls on it were refused.
+fn asked(h: u64, n: u64) -> u64 {
+    let refused: u64 = 0
+    for _ in 0..n {
+        let r = try { app.call.bytes(4096, |mut out| mac.log.vb_mac_vault_log_summary(h, mut out))?; true } catch { _ => false }
+        if !r { refused += 1 }
+    }
+    refused
+}
+
+test "an object in use by one thread is waited for by another: none of 60,000 calls is refused" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let h = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
+        let (a, b, c) = (0u64, 0u64, 0u64)
+        scope {
+            let one = fork { asked(h, 20000) }
+            let two = fork { asked(h, 20000) }
+            c = asked(h, 20000)
+            a = std.tasks.Task.join_ok(move one)
+            b = std.tasks.Task.join_ok(move two)
+        }
+        assert a == 0 && b == 0 && c == 0
+        // Ended while another thread asks it without pause: it is ended all the same, and what comes after is refused.
+        let left: u64 = 0
+        scope {
+            let one = fork { asked(h, 20000) }
+            try { std.tasks.sleep(std.time.Duration { ns: 2000000 })? } catch { std.tasks.Cancelled { .. } => () }
+            app.call.end(h)
+            assert mac.patient.state(h) == .Gone
+            left = std.tasks.Task.join_ok(move one)
+        }
+        assert left > 0 && left < 20000
+    }
+}
+
+test "Lock while a job is out: what it may use is ended beside the window, and nothing of it is left" {
+    provide { std.sys.Host, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+        let keys = std.sync.Shared.new_mutex<app.device.Soft>(app.core_tests.soft()?)
+        defer std.sync.Shared.release_mutex<app.device.Soft>(move keys)
+        let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+        defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+        provide { app.device.Memory(files), app.device.Guarded(keys), app.Inline(waiting) } {
+            let s = app.screens_tests.full(0)?
+            s.memo = app.quick.memo(s.open.unlocked)?
+            let all = [s.memo, s.open.unlocked, s.open.stored.share, s.open.stored.vault, s.open.stored.log, s.key_share]
+            for h in all { assert mac.patient.state(h) == .Free }
+            let _ = s.start(.Vault, .Quick { work: app.quick.work_of(s.open, s.memo) })
+            s.hand_out()
+            // Lock: the state has none of it any more, and the job still may.
+            s.close()
+            assert !s.open.there() && s.memo == 0 && s.key_share == 0 && s.open.contents.entries.is_empty()
+            for h in all { assert mac.patient.state(h) == .Free }
+            s.end_app()
+            for h in all { assert mac.patient.state(h) == .Gone }
+            // With nothing out it is ended at once.
+            let k = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
+            s.out = 0
+            s.let_go(k)
+            assert mac.patient.state(k) == .Gone
+        }
+    }
+}

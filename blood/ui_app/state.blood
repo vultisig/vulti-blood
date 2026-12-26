@@ -143,6 +143,8 @@ pub enum Msg {
     Fold { key: str }
     More
     Wheel { dy: f32 }
+    /// A screen reader goes to a row out of view.
+    RevealRow { row: u64 }
     Open { id: str }
     Site { name: str }
     Settings
@@ -328,6 +330,10 @@ pub struct App {
     jobs: Vec<(u64, Job)> = []
     running: Vec<Running> = []
     last_job: u64 = 0
+    /// Jobs handed out whose answers have not come, forgotten ones too.
+    out: u64 = 0
+    /// What is ended beside the window, since a job may have it.
+    old: app.Old = app.Old {}
 
     items: app.items.State = app.items.State {}
     sharing: app.sharing.State = app.sharing.State {}
@@ -349,7 +355,7 @@ pub fn App.t(s: App, en: str) -> str { s.words.t(en) }
 
 /// Back to the home screen: every key that is not a saved vault's, wiped.
 pub fn App.stop(mut s: App) {
-    s.alone.end()
+    s.let_go_alone(std.mem.replace(mut s.alone, app.keys.Alone.none()))
     s.step = .None
     std.text.zeroize(mut s.code)
     s.code = ""
@@ -359,10 +365,10 @@ pub fn App.stop(mut s: App) {
     s.check_error = ""
     std.text.zeroize(mut s.scanned)
     s.scanned = ""
-    app.call.end(s.key)
+    s.let_go(s.key)
     s.key = 0
     s.devices = 0
-    app.call.end(s.setup_key)
+    s.let_go(s.setup_key)
     s.setup_key = 0
     s.drop_found()
     // A link of an open vault stays; a run that is left is told so (`work`).
@@ -399,12 +405,14 @@ pub fn App.close(mut s: App) {
     s.stop()
     s.close_form()
     if s.flow.on() { s.leave() }
-    s.open.end()
-    app.call.end(s.memo)
+    let version = s.open.version + 1
+    s.let_go_open(std.mem.replace(mut s.open, app.session.Open.none()))
+    s.open.version = version
+    s.let_go(s.memo)
     s.memo = 0
     s.quick_of = 0
     s.by_key = false
-    app.call.end(s.key_share)
+    s.let_go(s.key_share)
     s.key_share = 0
     s.fields[SEARCH] = ui.TextField {}
     s.shown = app.listing.Shown {}
@@ -600,7 +608,7 @@ pub fn code_now(t: vault.entry.Totp, now: u64) -> Option<Code> {
 pub fn App.field_id(s: App, at: u64) -> ui.Id {
     let from = if s.sheet == .None { ui.key("root").child("page").child("fields") } else { ui.key("root").child("sheet").child("panel").child("rows") }
     let f = from.child("t$at")
-    if at < TYPED && s.secure_now(at) { f.child("both").child("in") } else { f }
+    if at < TYPED && s.secure_now(at) { f.child("in") } else { f }
 }
 
 /// Whether the field is drawn as `ui`'s secure one: all but the notes, and an
@@ -679,6 +687,7 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.lay_out()
         }
         .More => { s.flat += app.listing.FLAT_MORE; s.lay_out() }
+        .RevealRow { row } => { let _ = s.list.reveal(row) }
         .Wheel { dy } => { let _ = s.list.scroll_by(dy) }
         .Open { id } => {
             if s.entry(id).is_none() { return }
@@ -717,6 +726,7 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Chosen { value } => { s.menu = 0; if s.choosing < TYPED { s.typed[s.choosing].set(value) } }
         .Save => {
             if !s.can_save() { return }
+            s.error = ""
             match s.sheet { .Login { .. } => s.todo.push(.SaveLogin), .Item { .. } => s.todo.push(.SaveItem), _ => () }
         }
         .Cancel => cancel(mut s),

@@ -207,7 +207,7 @@ fn create(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, k
 fn commit(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let o = s.alone.commit(s.now)?
     s.open = move o
-    app.call.end(s.key_share)
+    s.let_go(s.key_share)
     s.key_share = std.mem.replace(mut s.alone.code, 0)
     s.stop()
     s.has_main = true
@@ -242,7 +242,7 @@ fn image(mut s: App, bytes: [u8]) needs { app.device.Disk, app.device.Keys, app.
 /// A key was read, from a code or out of a picture.
 fn key_read(mut s: App, key: u64, picture: bool) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     if s.screen is .CheckKey { .. } { s.typed[PHRASE].wipe(); checked(mut s, key, picture)?; return }
-    app.call.end(s.key)
+    s.let_go(s.key)
     s.key = key
     s.screen = .EmergencyOpen { code: false }
 }
@@ -290,7 +290,7 @@ fn open_vault(mut s: App) fails { app.call.Fault } {
 fn opened(mut s: App, move o: app.session.Open, share: u64) {
     s.stop()
     s.open = move o
-    app.call.end(s.key_share)
+    s.let_go(s.key_share)
     s.key_share = share
     s.by_key = true
     s.has_main = true

@@ -9,6 +9,10 @@
 //   end; its answer is dropped, wiped.
 // - Jobs start in their order. Two run at once, so one that needs another's result
 //   is started when that has landed.
+// - An object of the core that a job uses may be used here at the same time: the
+//   second caller waits (direct.py). What the state lets go of is ended by `let_go`:
+//   at once when no job is out, else beside the window, where waiting holds nothing up.
+//   It is never left unended.
 namespace app
 
 pub enum Job {
@@ -22,6 +26,8 @@ pub enum Job {
     Find { picture: app.keys.Pixels }
     /// The vault `name` opened with `key`, which is the job's; 0: with the code `text`.
     Open { key: u64, text: str, passphrase: str, name: str, reason: str, now: u64 }
+    /// The end of what the state has let go of.
+    End { old: Old }
     Items { job: app.items.Job }
     Sharing { job: app.sharing.Job }
     System { job: app.system.Job }
@@ -55,7 +61,7 @@ pub service Worker {
 }
 
 /// The name `is_running` asks by.
-pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } => "quick", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .Open { .. } => "open", .Items { .. } => "items", .Sharing { .. } => "sharing", .System { .. } => "system" } }
+pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } => "quick", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .Open { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Sharing { .. } => "sharing", .System { .. } => "system" } }
 
 /// Starts `job` after this turn. Its number.
 pub fn App.start(mut s: App, span: Span, move job: Job) -> u64 {
@@ -70,9 +76,34 @@ pub fn App.is_running(s: App, what: str) -> bool { for r in s.running { if r.wha
 /// Nobody waits for these any more.
 fn App.forget(mut s: App, span: Span) { s.running.retain { r => r.span != span } }
 
+/// What was let go of while a job was out.
+pub struct Old { opens: Vec<app.session.Open> = [], alones: Vec<app.keys.Alone> = [], numbers: Vec<u64> = [] }
+
+pub fn Old.end(mut o: Old) {
+    for x in mut o.opens { x.end() }
+    for x in mut o.alones { x.end() }
+    for h in o.numbers { app.call.end(h) }
+    o = Old {}
+}
+
+fn App.none_out(s: App) -> bool { s.out == 0 && s.jobs.is_empty() }
+
+pub fn App.let_go(mut s: App, h: u64) { if h == 0 { return }; if s.none_out() { app.call.end(h) } else { s.old.numbers.push(h) } }
+pub fn App.let_go_open(mut s: App, move o: app.session.Open) { let x = move o; if s.none_out() { x.end() } else { s.old.opens.push(move x) } }
+pub fn App.let_go_alone(mut s: App, move a: app.keys.Alone) { let x = move a; if s.none_out() { x.end() } else { s.old.alones.push(move x) } }
+
+/// The app ends: what is still to be ended goes to the threads, which finish all they were given.
+pub fn App.end_app(mut s: App) needs { Worker } {
+    s.close()
+    s.hand_out()
+    loop { let .Some(got) = move Worker.take() else { return }; let (_, a) = move got; drop_answer(move a) }
+}
+
 fn App.hand_out(mut s: App) needs { Worker } {
+    if !(s.old.opens.is_empty() && s.old.alones.is_empty() && s.old.numbers.is_empty()) { let _ = s.start(.App, .End { old: std.mem.replace(mut s.old, Old {}) }) }
     for j in move std.mem.replace(mut s.jobs, []) {
         let (id, job) = move j
+        s.out += 1
         Worker.start(id, move job)
     }
 }
@@ -82,6 +113,7 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
     loop {
         let .Some(got) = move Worker.take() else { return }
         let (id, answer) = move got
+        s.out -= 1
         let wanted = false
         for r in s.running { if r.id == id { wanted = true } }
         s.running.retain { r => r.id != id }
@@ -135,6 +167,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_s
             let p = app.keys.gallery(gallery, GALLERY_SIDE)?
             .Hidden { picture: app.keys.hide(key, p)? }
         }
+        .End { old } => { let o = move old; o.end(); .Done }
         .Quick { work } => {
             let w = move work
             defer w.wipe()
