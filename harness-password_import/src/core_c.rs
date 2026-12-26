@@ -7,7 +7,7 @@ use vb_kit::{slice, write_out, Frame, VB_NONE};
 use vulti_core::totp::{Algorithm, Totp};
 
 pub fn normalize_host(host: &str) -> Option<String> {
-    vulti_core::quick::normalize_host(host).ok()
+    vulti_core::sites::normalize_host(host).ok()
 }
 
 pub fn normalize_login_url(address: &str, site: &str) -> Option<String> {

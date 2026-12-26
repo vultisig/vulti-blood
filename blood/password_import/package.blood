@@ -7,5 +7,6 @@ Package {
         "vb_password_import_ask",
         "vb_password_import_plan",
         "vb_password_import_not_in",
+        "vb_password_import_new_login",
     ] }
 }

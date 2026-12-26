@@ -1,0 +1,50 @@
+namespace password_import.sites
+
+test "the host in an address" {
+    assert clean("HTTPS://user@Bank.com:8443/x?y#z") == "bank.com"
+    // A scheme only before the first `/`, `?` or `#`.
+    assert clean("bank.com/?next=https://evil.com") == "bank.com"
+    assert clean("bank.com#x://y") == "bank.com" && clean("://bank.com") == "bank.com"
+    // A backslash is a slash to a browser.
+    assert clean("evil.com\\@bank.com") == "evil.com\\@bank.com"
+    // Two colons are an address without a port.
+    assert clean("a.com:80:90") == "a.com:80:90" && clean("a.com:") == "a.com" && clean("a.com:x") == "a.com:x"
+    assert clean("g::1:443") == "g::1:443" && clean("2001:db8::1:443") == "2001:db8::1:443"
+    assert clean("http://[::1]:8080/x") == "[::1]"
+    assert clean("[::1]:x") == "[::1]:x" && clean("[::1") == "[::1" && clean("[::1]") == "[::1]"
+    assert clean("a.com:٣") == "a.com:٣"
+    assert clean("https:// me@ bank.com :443/x") == "bank.com"
+    assert clean("https://ΟΔΟΣ/x") == "οδοσ"
+    assert clean(" ://u:p@A?b/c ") == "a"
+    assert clean("") == "" && clean(" / ") == "" && clean("@") == ""
+}
+
+test "without www" {
+    assert without_www("WWW.a.com", .Some("a.com")) == "a.com"
+    assert without_www("www.com", .Some("www.com")) == "www.com"
+    // Every name under gov.uk is a site of its own.
+    assert without_www("www.gov.uk", .Some("www.gov.uk")) == "www.gov.uk"
+    assert without_www("www.gov.uk. ..", .Some("www.gov.uk")) == "www.gov.uk. .."
+    assert without_www("www.www.gov.uk", .Some("www.gov.uk")) == "www.gov.uk"
+    // No host with and without it.
+    assert without_www("www.a_b.c", .None) == "a_b.c"
+    // A host only without it.
+    assert without_www("www.::ffff:1.2.3.4", .None) == "www.::ffff:1.2.3.4"
+    assert without_www("www. a.b", .None) == "www. a.b"
+    // The fourth byte is inside a character.
+    assert without_www("ünï.x", .None) == "ünï.x"
+}
+
+test "what is a host" {
+    assert is_host("a.b") && is_host("A-1") && is_host(" a.b.. ") && is_host("::1") && is_host("[::1]") && is_host("[1.2.3.4].")
+    assert is_host("1:2:3:4:5:6:7:8") && is_host("1::8") && is_host("::ffff:1.2.3.4") && is_host("1:2:3:4:5:6:1.2.3.4")
+    assert !is_host("") && !is_host(".") && !is_host("a..b") && !is_host(".a") && !is_host("a_b") && !is_host("ü.b")
+    assert !is_host("1:2:3:4:5:6:7") && !is_host("1:2:3:4:5:6:7:8:9") && !is_host("1::2::3") && !is_host("12345::") && !is_host("[::1") && !is_host("1.2.3.4::")
+    let long = std.text.repeat("a", 253)
+    assert is_host(long) && !is_host("${long}a")
+}
+
+test "one site, one key" {
+    assert key("Login.Bank.com", .Some("bank.com")) == "bank.com"
+    assert key("www.A_b.C", .None) == "a_b.c"
+}

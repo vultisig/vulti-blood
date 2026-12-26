@@ -1,0 +1,224 @@
+// vulti-core's sites.rs, as far as an import reads an address: from
+// ../sites/sites.blood (`clean`, `without_www`, `key`) and ../sites/rules.blood
+// (what is a host). The Public Suffix List is not here. The caller says a
+// host's site, `sites::site_of_login`, and that is enough to know whether it
+// has the same site without its "www." too.
+namespace password_import.sites
+
+/// The host in an address, in lower case and not checked:
+/// `https://me@www.Bank.com:443/login` is `www.bank.com`. Text that holds no
+/// host comes back as text no host is equal to. Cleaning twice is cleaning
+/// once.
+///
+/// As a browser reads one: a scheme only before the first `/`, `?` or `#`
+/// (`bank.com/?next=https://evil.com` is `bank.com`), a port only of digits,
+/// and a backslash is a slash to it (`evil.com\@bank.com` is on `evil.com`),
+/// so what is before an `@` is not dropped where there is one.
+pub fn clean(address: str) -> str {
+    // It may hold a name and a password, before the `@`.
+    let text = password_import.text.lower(password_import.text.trim(address))
+    let host = host_in(text).to_owned()
+    std.text.zeroize(mut text)
+    host
+}
+
+fn host_in(text: str) -> view str {
+    let s: view str = text
+    let scheme = s.find("://") ?? s.len()
+    if scheme < path_at(s) { s = s[scheme + 3..] }
+    s = s[..path_at(s)]
+    if !s.contains("\\") {
+        let at = last_byte(s, '@')
+        if at < s.len() { s = s[at + 1..] }
+    }
+    s = password_import.text.trim(s)
+    s = s[..without_port(s)]
+    password_import.text.trim(s)
+}
+
+/// Where the first `/`, `?` or `#` is; the end without one.
+fn path_at(s: str) -> u64 {
+    let i: u64 = 0
+    while i < s.len() && s.byte(i) != '/' && s.byte(i) != '?' && s.byte(i) != '#' { i += 1 }
+    i
+}
+
+/// Where the last `b` (ASCII) is in `s`; its length without one.
+fn last_byte(s: str, b: u8) -> u64 {
+    let i = s.len()
+    while i > 0 {
+        i -= 1
+        if s.byte(i) == b { return i }
+    }
+    s.len()
+}
+
+/// Where the host ends whose port, a colon and digits or none, comes after it.
+fn without_port(s: str) -> u64 {
+    let at = s.len()
+    if s.starts_with("[") {
+        // The brackets hold an IPv6 address.
+        let close = s.find("]") ?? s.len()
+        if close + 1 < s.len() && s.byte(close + 1) == ':' { at = close + 1 }
+    } else {
+        // More than one colon is an IPv6 address, which has no port here.
+        let first = s.find(":") ?? s.len()
+        if first < s.len() && last_byte(s, ':') == first { at = first }
+    }
+    if at < s.len() && password_import.text.all_digits(s[at + 1..]) { at } else { s.len() }
+}
+
+/// `host` without a leading `www.`, when it is the same site without it:
+/// `www.com`, `www.gov.uk` (every name under `gov.uk` is a site of its own)
+/// and `www.acme.okta.com` stay as they are. `root`: `site_of_login(host)`.
+pub fn without_www(host: str, root: Option<str>) -> view str {
+    let b: [u8] = host
+    let www = b.len() > 4 && (b[0] | 32) == 'w' && (b[1] | 32) == 'w' && (b[2] | 32) == 'w' && b[3] == '.'
+    if !www || !host[4..].contains(".") { return host }
+    let same = match root {
+        // The site of a host is the host whole, or shorter than it: then it is
+        // a domain of the host's that is not the host itself, and as much one
+        // of what is left without "www.". Whole, what is left is another.
+        .Some(site) => site.len() < bare(host).len(),
+        // No host: the same only if what is left is none either.
+        .None => !is_host(host[4..]),
+    }
+    if same { host[4..] } else { host }
+}
+
+/// What the logins of one site have in common. `root`: `site_of_login(host)`.
+pub fn key(host: str, root: Option<str>) -> str {
+    match root {
+        .Some(site) => password_import.text.lower(site),
+        .None => password_import.text.lower(without_www(host, .None)),
+    }
+}
+
+// ------------------------------------------------------ what is a host
+
+/// `host` as `site_of_login` and then `normalize_host` cut it: no white space
+/// at its ends (Unicode's, as Rust's `trim`), no dots at its end.
+fn bare(host: str) -> view str {
+    let s = trim(host)
+    let to = s.len()
+    while to > 0 && s.byte(to - 1) == '.' { to -= 1 }
+    s = trim(s[..to])
+    if s.ends_with(".") { s[..s.len() - 1] } else { s }
+}
+
+fn trim(s: str) -> view str {
+    let from: u64 = 0
+    while from < s.len() {
+        let d = std.text.decode_char(s, from)
+        if !std.text.is_whitespace(d.c) { break }
+        from += d.len
+    }
+    let to = s.len()
+    while to > from {
+        let at = std.text.char_start_before(s, to)
+        if !std.text.is_whitespace(std.text.decode_char(s, at).c) { break }
+        to = at
+    }
+    s[from..to]
+}
+
+/// Whether `site_of_login` takes `host` for one: an IP address, in brackets or
+/// not, or a name of labels, none empty, at most 253 bytes in all.
+fn is_host(host: str) -> bool {
+    let b: [u8] = bare(host)
+    is_name(b) || is_ip(if b.len() >= 2 && b[0] == '[' && b[b.len() - 1] == ']' { b[1..b.len() - 1] } else { b })
+}
+
+fn is_name(b: [u8]) -> bool {
+    let from: u64 = 0
+    for i in 0..b.len() {
+        let c = b[i]
+        if c == '.' {
+            if i == from { return false }
+            from = i + 1
+        } else if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-') {
+            return false
+        }
+    }
+    from < b.len() && b.len() <= 253
+}
+
+/// Whether `parse::<IpAddr>()` takes it.
+fn is_ip(s: [u8]) -> bool {
+    let at: u64 = 0
+    if read_ipv4(s, mut at) && at == s.len() { return true }
+    at = 0
+    read_ipv6(s, mut at) && at == s.len()
+}
+
+// Each reader moves `at` past what it read, or leaves it and says no.
+
+fn read_char(s: [u8], mut at: u64, c: u8) -> bool {
+    if at >= s.len() || s[at] != c { return false }
+    at += 1
+    true
+}
+
+/// At most `max_digits` digits, the value at most `max`.
+fn read_number(s: [u8], mut at: u64, radix: u32, max_digits: u32, zero_prefix: bool, max: u32) -> bool {
+    let i = at
+    let n: u32 = 0
+    let count: u32 = 0
+    while i < s.len() {
+        let .Some(d) = std.enc.hex_nibble(s[i]) else { break }
+        if d.to_u32() >= radix { break }
+        if count >= max_digits { return false }
+        n = n * radix + d.to_u32()
+        count += 1
+        i += 1
+    }
+    if count == 0 || n > max { return false }
+    if !zero_prefix && s[at] == '0' && count > 1 { return false }
+    at = i
+    true
+}
+
+fn read_ipv4(s: [u8], mut at: u64) -> bool {
+    let i = at
+    for n in 0..4 {
+        if n > 0 && !read_char(s, mut i, '.') { return false }
+        if !read_number(s, mut i, 10, 3, false, 255) { return false }
+    }
+    at = i
+    true
+}
+
+/// Groups between colons, `limit` at most, the last two perhaps written as an
+/// IPv4 address: how many, and whether they were.
+fn read_groups(s: [u8], mut at: u64, limit: u64) -> (u64, bool) {
+    for n in 0..limit {
+        // There must be at least two groups left for an IPv4 address.
+        if n + 1 < limit {
+            let i = at
+            if (n == 0 || read_char(s, mut i, ':')) && read_ipv4(s, mut i) {
+                at = i
+                return (n + 2, true)
+            }
+        }
+        let i = at
+        if n > 0 && !read_char(s, mut i, ':') { return (n, false) }
+        if !read_number(s, mut i, 16, 4, true, 65535) { return (n, false) }
+        at = i
+    }
+    (limit, false)
+}
+
+fn read_ipv6(s: [u8], mut at: u64) -> bool {
+    let i = at
+    // The front part: the whole address, or up to the first `::`.
+    let (head, short) = read_groups(s, mut i, 8)
+    if head < 8 {
+        // An IPv4 part is not allowed before `::`.
+        if short { return false }
+        if !read_char(s, mut i, ':') || !read_char(s, mut i, ':') { return false }
+        // `::` stands for at least one group.
+        let _ = read_groups(s, mut i, 7 - head)
+    }
+    at = i
+    true
+}

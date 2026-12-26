@@ -6,7 +6,7 @@ publish = false
 
 [dependencies]
 # The importer under test: the tip of branch align-core.
-vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
+vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
 rand_core = "0.10"
 zeroize = "1"
 # The cases, their framing, and the Blood port.

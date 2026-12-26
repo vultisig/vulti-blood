@@ -1,6 +1,6 @@
-//! The cases: the inputs that show each difference between the two
-//! references, realistic exports of every format, hostile files, and the
-//! random generator.
+//! The cases: the inputs on which the two apps once parted, those on which the
+//! core's site rule parts from the apps' old one, realistic exports of every
+//! format, hostile files, and the random generators (odd.rs has one more).
 
 use crate::{Case, Login};
 use vb_kit::Rng;
@@ -16,7 +16,7 @@ fn case(name: &str, data: impl Into<Vec<u8>>) -> Case {
 }
 
 /// The inputs on which the two apps answered differently before they were
-/// made to agree (blood/password_import/DIFFERENCES.md, "What was").
+/// made to agree.
 pub fn witnesses() -> Vec<Case> {
     let h = "url,username,password,notes,otpauth\n";
     let w = |n: &str, rows: &str| case(&format!("difference {n}"), format!("{h}{rows}"));
@@ -560,10 +560,149 @@ fn edges() -> Vec<Case> {
     v
 }
 
+/// Addresses that the core's rule (`sites::clean`, `without_www`, `key`) and the
+/// one before it read differently, and those round them.
+pub const RULE: &[&str] = &[
+    // A scheme only before the first `/`, `?` or `#`.
+    "bank.com/?next=https://evil.com", "bank.com?u=https://evil.com/x", "bank.com#x://evil.com", "/x://evil.com", "://bank.com", "a://b://c.com",
+    "https://bank.com/x://y", "bank.com:x://evil.com",
+    // A backslash is a slash to a browser.
+    "evil.com\\@bank.com", "https://evil.com\\@bank.com/x", "a.com\\b", "me\\x@bank.com", "u@v@bank.com", "\\bank.com",
+    // A port, and an IPv6 address.
+    "a.com:80:90", "g::1:443", "[::1]:443", "[::1]:x", "[::1]x:443", "[::1", "2001:db8::1:443", "a.com:", "a.com:٣", ":80", ":", "::", "[]:80", "[::1]:80:90",
+    // White space inside.
+    "https:// bank.com /x", "me@ bank.com :443", "bank.com :443", "bank.com: 443", "bank .com", "https://\u{200B}bank.com\u{FEFF}/x", "\u{85}bank.com\u{A0}",
+    // `www.` goes only when the site is the same without it.
+    "www.gov.uk", "www.com", "www.bank.com", "www.co.uk", "www.www.co.uk", "www.www.bank.com", "www.www.www.bank.com", "WWW.Bank.Com", "www.okta.com", "www.acme.okta.com",
+    "www.www.okta.com", "www.eu.auth0.com", "www.s3.amazonaws.com", "www.github.io", "www.me.github.io", "www.ck", "www.foo.ck", "www.www.ck", "www.kawasaki.jp",
+    "www.city.kawasaki.jp", "www.a.kawasaki.jp", "www.1.2.3.4", "www.127.1", "www.0x7f.1", "www.a.1", "www.localhost", "www.a.localhost", "www.", "www..", "www..com",
+    "www.www.", "www.-.-", "www.xn--p1ai", "www.a.xn--p1ai", "wwww.bank.com", "www.uk.com", "www.a.uk.com", "www.blogspot.com",
+    // What is no host.
+    "www.a_b.c", "www.www.a_b.c", "www.www.www.a_b.c", "www.a b.c", "a_b.c", "www.%41.com", "www.[::1]", "www.[1.2.3.4]", "www.::1.2.3.4", "www.::ffff:1.2.3.4", "www.www.::ffff:1.2.3.4",
+    "www.bank..com", "www.münchen.de", "www.www.münchen.de", "www.ΟΔΟΣ.gr", "www.\u{301}a.b", "www.a.\u{A0}", "www.a.\u{200B}b", "www.\u{A0}a.b", "www. a.b", "www.\u{200B}1.2.3.4",
+    // Dots at the end.
+    "bank.com.", "bank.com..", "www.bank.com..", "www.gov.uk..", "www.com..", "www.a_b.c..", "1.2.3.4.", "1.2.3.4..", "010.0.0.1", "0x7f.1", "[::1].", "...", ".bank.com",
+    "[0:0:0:0:0:0:0:1]", "::1", "0:0:0:0:0:0:0:1", "[::FFFF:1.2.3.4]", "256.1.1.1", "nas.01", "163",
+];
+
+/// The longest names there are, and a letter more, with and without `www.`.
+fn long_hosts() -> Vec<String> {
+    let of = |n: usize| {
+        let mut s = "a.".repeat(n / 2 - 1) + "bb";
+        while s.len() < n {
+            s.insert(0, 'c');
+        }
+        s
+    };
+    (245..=258).flat_map(|n| [of(n), format!("www.{}", of(n)), format!("www.www.{}", of(n)), format!("www.{}..", of(n))]).collect()
+}
+
+/// Each of [`RULE`] as a URL, as a title and as a host the vault holds, beside
+/// what it might be read as.
+pub fn rules() -> Vec<Case> {
+    let all: Vec<String> = RULE.iter().map(|s| s.to_string()).chain(long_hosts()).collect();
+    let alike = ["bank.com", "evil.com", "gov.uk", "a_b.c", "www.a_b.c", "1.2.3.4", "okta.com", "acme.okta.com", "::1", "co.uk"];
+    let mut v = vec![];
+    for (i, s) in all.iter().enumerate() {
+        let q = quote(s, true);
+        let bare = s.trim_start_matches("www.");
+        let data = format!("title,url,username,password\n,{q},me,pw\n{q},,you,pw\n,{},me,pw\n", quote(bare, true));
+        let mut hosts = vec![s.clone(), bare.to_string(), format!("www.{s}"), format!("{s}.")];
+        hosts.extend(alike.map(String::from));
+        // With nothing in the vault, all three rows are new or repeated; then each host.
+        v.push(Case { name: format!("rule {i}"), data: data.clone().into(), ..Case::default() });
+        for (k, h) in hosts.iter().enumerate() {
+            v.push(Case { name: format!("rule {i} vault {k}"), data: data.clone().into(), existing: vec![login(h, "me", "pw")], later: vec![login(h, "you", "pw")] });
+        }
+    }
+    v
+}
+
+const NAMES: &[&str] = &[
+    "bank.com", "gov.uk", "co.uk", "com", "okta.com", "auth0.com", "windows.net", "amazonaws.com", "github.io", "ck", "kawasaki.jp", "city.kawasaki.jp", "blogspot.com",
+    "a_b.c", "%a.b", "1.2.3.4", "127.1", "0x7f.1", "a.1", "::1", "::ffff:1.2.3.4", "[::1]", "localhost", "münchen.de", "compute.amazonaws.com", "uk.com", "example", "",
+];
+
+/// A host near the edges of `without_www` and `site_of_login`.
+fn near(r: &mut Rng) -> String {
+    let mut s = String::new();
+    for _ in 0..r.below(4) {
+        s += r.pick(&["www.", "www.", "www.", "WWW.", "Www.", "a.", "eu.", "www", "wwww.", "", ".", " ", "\u{200B}", "\u{A0}"]);
+    }
+    s += r.pick(NAMES);
+    s += r.pick(&["", "", "", "", ".", "..", " ", ". .", "\u{85}", "\u{200B}", ".\u{A0}", "_"]);
+    s
+}
+
+/// `n` files whose addresses are hosts near those edges, dressed as addresses,
+/// with a vault that holds the same hosts otherwise dressed.
+pub fn hosts(seed: u64, n: usize) -> Vec<Case> {
+    let mut r = Rng::new(seed ^ 0x40575);
+    let r = &mut r;
+    (0..n)
+        .map(|i| {
+            let some: Vec<String> = (0..1 + r.below(3)).map(|_| near(r)).collect();
+            let mut data = String::from("title,url,username,password,notes\n");
+            for _ in 0..1 + r.below(5) {
+                let host = r.pick(&some).clone();
+                let host = if r.chance(1, 3) { near(r) } else { host };
+                let before = *r.pick(&["", "", "https://", "https://", "x://", "://", "me@", "https://me:pw@", "evil.com\\@", "a/?b=https://", "https:// ", "?x@"]);
+                let after = *r.pick(&["", "", "/", ":443", ":", ":x", "/?next=https://evil.com", "?u=x@evil.com", "#a:1", "\\@evil.com", " :80", ":80:90", "\\x"]);
+                let url = format!("{before}{host}{after}");
+                let (title, url) = if r.chance(1, 5) { (url, String::new()) } else { (String::new(), url) };
+                let (user, pw, note) = (*r.pick(&["me", "me", "ME", "you"]), *r.pick(&["pw", "pw", ""]), *r.pick(&["", "", " n"]));
+                data += &format!("{},{},{user},{pw},{note}\n", quote(&title, true), quote(&url, true));
+            }
+            let mut vault = || -> Vec<Login> {
+                (0..r.below(4))
+                    .map(|_| {
+                        let h = r.pick(&some).clone();
+                        let h = match r.below(5) {
+                            0 => format!("www.{h}"),
+                            1 => h.trim_start_matches("www.").to_string(),
+                            2 => format!("{h}."),
+                            3 => h.to_uppercase(),
+                            _ => h,
+                        };
+                        Login { notes: r.pick(&["", "n"]).to_string(), ..login(&h, r.pick(&["me", "you"]), r.pick(&["pw", "pw", ""])) }
+                    })
+                    .collect()
+            };
+            let (existing, later) = (vault(), vault());
+            Case { name: format!("hosts {i}"), data: data.into(), existing, later }
+        })
+        .collect()
+}
+
+/// The rows of an app exchange: what no file gives, texts with their spaces.
+pub fn exchange(r: &mut Rng) -> Vec<[String; 6]> {
+    let mut rows: Vec<[String; 6]> = vec![];
+    for _ in 0..r.below(7) {
+        if !rows.is_empty() && r.chance(1, 4) {
+            let again = r.pick(&rows).clone();
+            rows.push(again);
+            continue;
+        }
+        let mut row = ["title", "url", "username", "password", "notes", "otp"].map(|c| value(r, c));
+        if r.chance(1, 3) {
+            row[1] = near(r);
+        }
+        for t in &mut row {
+            if r.chance(1, 5) {
+                *t = format!("{}{t}{}", r.pick(ODD), r.pick(ODD));
+            }
+        }
+        rows.push(row);
+    }
+    rows
+}
+
 /// The vectors' cases, the same every time.
 pub fn cases() -> Vec<Case> {
     let mut v = witnesses();
     v.extend(edges());
+    // One of the rule's in seven: all of them are compared, but not kept.
+    v.extend(rules().into_iter().step_by(7));
     let mut r = Rng::new(0xC5F);
     for (name, header, all) in FORMATS {
         for eol in ["\n", "\r\n", "\r"] {

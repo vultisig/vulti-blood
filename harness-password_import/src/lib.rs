@@ -1,7 +1,11 @@
-//! The harness for `password_import` (seam/password_import.h). Two
-//! references, each the app's own source file, unmodified, run by a small
-//! program (kotlin/, swift/, built by build-runners.sh), and the Blood library
-//! through its C seam (blood.rs). They are compared by [`Answer`]s.
+//! The harness for `password_import` (seam/password_import.h). The reference is
+//! vulti-core's own `password_import` at the pin (rust.rs); the Blood library
+//! is called through its C seam (blood.rs). They are compared by [`Ran`]s.
+//!
+//! Before the core had an importer the references were the two apps' own source
+//! files, run by a small program each (kotlin/, swift/, built by
+//! build-runners.sh). They read a site by the older rule, so they are compared
+//! no more: src/bin/apps.rs counts on what they part from the core.
 //!
 //! The cases file a runner reads, in the seam's framing: u32 count, then
 //! for each case `data` as a byte string, the vault's logins, the vault's
@@ -14,6 +18,8 @@
 pub mod blood;
 pub mod core_c;
 pub mod gen;
+pub mod odd;
+pub mod rust;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -196,11 +202,14 @@ pub enum Reference {
     Swift,
 }
 
-/// One case's answer, and the login pages.
-#[derive(Clone, Debug, PartialEq)]
+/// One case's answer, the login pages, and what else a new login gets.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Ran {
     pub answer: Vec<u8>,
     pub pages: Vec<Option<String>>,
+    /// Each new login's id, date added and date changed. Empty of an app's
+    /// runner, which checks its own.
+    pub made: Vec<(String, u64, u64)>,
 }
 
 const JNA: &str = "/Users/dev/Dev/Vulti/vulti/bindings/kotlin-smoke/lib/jna-5.17.0.jar";
@@ -312,6 +321,7 @@ impl Reference {
                 pages: (0..r.count().unwrap())
                     .map(|_| (r.u8().unwrap() == 1).then(|| r.str().unwrap().to_owned()))
                     .collect(),
+                made: vec![],
             })
             .collect();
         assert!(r.finished());
@@ -343,34 +353,32 @@ fn unhex(s: &str) -> Vec<u8> {
 }
 
 /// vectors/password_import.tsv (src/bin/vectors.rs says the format).
-pub fn to_lines(cases: &[Case], k: &[Ran], s: &[Ran]) -> String {
+pub fn to_lines(cases: &[Case], ran: &[Ran]) -> String {
     let mut t = String::new();
-    let pages = |r: &Ran| r.pages.iter().map(|p| p.as_ref().map_or("-".into(), |p| hex(p.as_bytes()))).collect::<Vec<_>>().join(",");
-    for (i, c) in cases.iter().enumerate() {
-        let or_same = |a: String, b: String| if a == b { "=".into() } else { a };
+    for (c, r) in cases.iter().zip(ran) {
         assert!(!c.name.contains(['\t', '\n']));
-        let (kotlin, of_k) = (hex(&k[i].answer), pages(&k[i]));
-        t += &[c.name.clone(), hex(&c.frame()), kotlin.clone(), of_k.clone(), or_same(hex(&s[i].answer), kotlin), or_same(pages(&s[i]), of_k)].join("\t");
+        let pages: Vec<String> = r.pages.iter().map(|p| p.as_ref().map_or("-".into(), |p| hex(p.as_bytes()))).collect();
+        let made: Vec<String> = r.made.iter().map(|(id, a, b)| format!("{id}:{a}:{b}")).collect();
+        t += &[c.name.clone(), hex(&c.frame()), hex(&r.answer), pages.join(","), made.join(",")].join("\t");
         t.push('\n');
     }
     t
 }
 
-pub struct Vector {
-    pub case: Case,
-    pub kotlin: Ran,
-    pub swift: Ran,
-}
-
-pub fn vectors() -> Vec<Vector> {
+/// The kept cases and the reference's answers; a case's place is its seed.
+pub fn vectors() -> Vec<(Case, Ran)> {
     let text = std::fs::read_to_string(vb_kit::repo_root().join("vectors/password_import.tsv")).unwrap();
     text.lines()
         .map(|l| {
             let f: Vec<&str> = l.split('\t').collect();
-            let page = |p: &str| (p != "-").then(|| String::from_utf8(unhex(p)).unwrap());
-            let ran = |a: &str, p: &str| Ran { answer: unhex(a), pages: if p.is_empty() { vec![] } else { p.split(',').map(page).collect() } };
-            let or = |i: usize| if f[i] == "=" { f[i - 2] } else { f[i] };
-            Vector { case: Case::read(f[0], &unhex(f[1])).expect("a case"), kotlin: ran(f[2], f[3]), swift: ran(or(4), or(5)) }
+            let some = |s: &'static str, t: &str| t.split(s).filter(|_| !t.is_empty()).map(String::from).collect::<Vec<_>>();
+            let page = |p: &String| (p != "-").then(|| String::from_utf8(unhex(p)).unwrap());
+            let made = |m: &String| {
+                let m = some(":", m);
+                (m[0].clone(), m[1].parse().unwrap(), m[2].parse().unwrap())
+            };
+            let ran = Ran { answer: unhex(f[2]), pages: some(",", f[3]).iter().map(page).collect(), made: some(",", f[4]).iter().map(made).collect() };
+            (Case::read(f[0], &unhex(f[1])).expect("a case"), ran)
         })
         .collect()
 }

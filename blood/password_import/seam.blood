@@ -41,7 +41,7 @@ pub fn vb_password_import_ask(rows_in: [u8], mut out: [u8]) -> i32 {
     r.push_u32_le(rows.len().to_u32())
     for row in rows {
         let a = password_import.ask(row)
-        push(mut r, a.host)
+        push(mut r, a.site)
         r.push_u32_le(a.codes.len().to_u32())
         for line in a.codes {
             r.push_byte(if password_import.is_otpauth(line) { 1 } else { 0 })
@@ -52,11 +52,12 @@ pub fn vb_password_import_ask(rows_in: [u8], mut out: [u8]) -> i32 {
 }
 
 @export("vb_password_import_plan")
-pub fn vb_password_import_plan(rows_in: [u8], answers_in: [u8], existing_in: [u8], mut out: [u8]) -> i32 {
+pub fn vb_password_import_plan(rows_in: [u8], answers_in: [u8], existing_in: [u8], now: u64, random: [u8], mut out: [u8]) -> i32 {
     let .Some(rows) = import_rows(rows_in) else { return NONE }
     let .Some(answers) = answers_for(rows, answers_in) else { return NONE }
     let .Some(existing) = logins(existing_in) else { return NONE }
-    let p = password_import.plan(rows, answers, existing)
+    if random.len() / password_import.ID < rows.len() { return NONE }
+    let p = password_import.plan(rows, answers, existing, now, random)
     let r = std.bytes.Bytes.new()
     r.push_byte(if p.entries.is_empty() && p.duplicates + p.repeated == 0 { EMPTY } else { OK })
     r.push_u32_le(p.duplicates)
@@ -73,7 +74,29 @@ pub fn vb_password_import_plan(rows_in: [u8], answers_in: [u8], existing_in: [u8
         r.push_byte(if e.quick { 1 } else { 0 })
         r.push_u32_le(if e.code is .Some(i) { i.to_u32() } else { 4294967295 })
         push(mut r, e.page)
+        push(mut r, e.id)
+        r.push_u64_le(e.added)
+        r.push_u64_le(e.added)
     }
+    put(r, mut out)
+}
+
+@export("vb_password_import_new_login")
+pub fn vb_password_import_new_login(site: [u8], root: [u8], username: [u8], now: u64, random: [u8], mut out: [u8]) -> i32 {
+    let .Some(s) = utf8(site) else { return NONE }
+    let given = std.bytes.Reader.new(root)
+    let .Some(its) = maybe(mut given) else { return NONE }
+    let .Some(name) = utf8(username) else { return NONE }
+    if given.remaining() != 0 || random.len() < password_import.ID { return NONE }
+    let l = password_import.new_login(s, its, name, now, random)
+    // What was typed may be an address with a password in it.
+    std.text.zeroize(mut s)
+    let r = std.bytes.Bytes.new()
+    push(mut r, l.id)
+    push(mut r, l.host)
+    push(mut r, l.username)
+    r.push_u64_le(l.added)
+    r.push_u64_le(l.added)
     put(r, mut out)
 }
 
@@ -144,6 +167,10 @@ fn logins(b: [u8]) -> Option<Vec<password_import.Login>> {
 fn text(mut r: std.bytes.Reader) -> Option<str> {
     let n = r.u32_le()?.to_u64()
     let b = r.take(n)?
+    utf8(b)
+}
+
+fn utf8(b: [u8]) -> Option<str> {
     try { .Some(std.text.from_utf8_slice(b)?) } catch { std.Malformed { .. } => .None }
 }
 

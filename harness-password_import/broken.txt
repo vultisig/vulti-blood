@@ -1,0 +1,134 @@
+scheme_anywhere
+sites.blood
+if scheme < path_at(s) { s = s[scheme + 3..] }
+if scheme < s.len() { s = s[scheme + 3..] }
+
+no_backslash
+sites.blood
+if !s.contains("\\") {
+if true {
+
+port_after_the_last_colon
+sites.blood
+if first < s.len() && last_byte(s, ':') == first { at = first }
+if first < s.len() { at = last_byte(s, ':') }
+
+port_after_brackets_kept
+sites.blood
+{ at = close + 1 }
+{ at = s.len() }
+
+no_trim_before_the_port
+sites.blood
+    s = password_import.text.trim(s)\n    s = s[..without_port(s)]
+    s = s[..without_port(s)]
+
+no_trim_after_the_port
+sites.blood
+    password_import.text.trim(s)\n}
+    s\n}
+
+www_of_a_suffix
+sites.blood
+.Some(site) => site.len() < bare(host).len(),
+.Some(site) => site.len() > 0,
+
+www_dots_counted
+sites.blood
+.Some(site) => site.len() < bare(host).len(),
+.Some(site) => site.len() < host.len(),
+
+www_of_no_host
+sites.blood
+.None => !is_host(host[4..]),
+.None => true,
+
+www_of_no_host_stays
+sites.blood
+.None => !is_host(host[4..]),
+.None => false,
+
+www_without_a_dot
+sites.blood
+ && b[3] == '.'
+\u0020
+
+www_small_only
+sites.blood
+(b[0] | 32) == 'w'
+b[0] == 'w'
+
+key_with_www
+sites.blood
+.None => password_import.text.lower(without_www(host, .None)),
+.None => password_import.text.lower(host),
+
+a_name_of_254
+sites.blood
+b.len() <= 253
+b.len() <= 254
+
+no_ipv4_in_ipv6
+sites.blood
+if n + 1 < limit {
+if n + 1 < 0 {
+
+bare_cut_once
+sites.blood
+    s = trim(s[..to])\n
+    s = s[..to]\n
+
+id_of_the_row
+password_import.blood
+let at = p.entries.len() * ID
+let at = r * ID
+
+id_upside_down
+password_import.blood
+std.enc.hex_digit_lower((b >> 4).to_u64())
+std.enc.hex_digit_lower((b & 15).to_u64())
+
+date_of_the_change
+seam.blood
+        r.push_u64_le(e.added)\n        r.push_u64_le(e.added)
+        r.push_u64_le(e.added)\n        r.push_u64_le(0)
+
+few_random_bytes
+seam.blood
+if random.len() / password_import.ID < rows.len() { return NONE }
+if random.len() < rows.len() { return NONE }
+
+new_login_untrimmed
+password_import.blood
+username: password_import.text.trim(username).to_owned(),\n        added: now,
+username: username.clone(),\n        added: now,
+
+no_page
+password_import.blood
+let page = if site.is_empty() { "" } else { row.url.clone() }
+let page = ""
+
+a_space_is_visible
+text.blood
+b > 0x20 && b < 0x7F
+b >= 0x20 && b < 0x7F
+
+more_is_visible
+text.blood
+b > 0x20 && b < 0x7F
+b > 0x20
+
+one_end_only
+text.blood
+visible(s.byte(0)) && visible(s.byte(s.len() - 1))
+visible(s.byte(0))
+
+capitals_stay
+text.blood
+out.push(std.text.ascii_lower_str(s))
+out.push(s)
+
+commas_in_quotes
+password_import.blood
+} else if !quoted && c == ','
+} else if c == ','

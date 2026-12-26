@@ -1,84 +1,19 @@
 //! The password importer four ways: the Kotlin and the Swift that the apps
 //! have at APPS_COMMIT (`Apps`, unmodified: build-runners.sh), the core's
-//! (`rust`), and the Blood port. The cases and their framing are those of
-//! harness-password_import.
+//! (`rust`), and the Blood port. The cases, their framing and the core's side are
+//! those of harness-password_import.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use vb_kit::{Frame, Reader};
-use vb_password_import::{Answer, Case, Login, New, Ran};
-use vulti_core::password_import::{not_in, plan_file, ImportError};
-use vulti_core::rng::OsRng;
-use vulti_core::totp::{Algorithm, Totp};
-use vulti_core::vault::Entry;
-use zeroize::Zeroizing;
+use vb_password_import::{Answer, Case, Ran};
+/// Its odd addresses, which that harness runs against the Blood port too.
+pub use vb_password_import::odd as gen;
 
-pub mod gen;
-
-/// The date the runners add logins at.
-const NOW: u64 = 1000;
-
-fn entry(l: &Login) -> Entry {
-    let code = |s: &String| Totp {
-        secret: s.clone(),
-        ..Totp::from_secret("GEZDGNBV", "", "").unwrap()
-    };
-    Entry {
-        host: l.host.clone(),
-        username: l.username.clone(),
-        password: l.password.clone(),
-        notes: l.notes.clone(),
-        totp: l.secret.as_ref().map(code),
-        file: l.file.then(Default::default),
-        deleted: l.deleted,
-        ..Entry::default()
-    }
-}
-
-/// The core's own answer.
+/// The core's own answer, as far as a runner gives one: without the ids and
+/// dates, which each runner checks itself.
 pub fn rust(c: &Case) -> Ran {
-    let existing: Vec<Entry> = c.existing.iter().map(entry).collect();
-    let plan = match plan_file(Zeroizing::new(c.data.clone()), &existing, NOW, &mut OsRng) {
-        Ok(p) => p,
-        Err(e) => {
-            let code = match e {
-                ImportError::NotText => 2,
-                ImportError::NoColumns => 3,
-                ImportError::Empty => 4,
-                ImportError::TooLarge => 5,
-            };
-            return Ran { answer: Answer::Refused(code).bytes(), pages: vec![] };
-        }
-    };
-    let later: Vec<Entry> = c.later.iter().map(entry).collect();
-    let fresh = not_in(&later, plan.entries.iter().map(|e| &**e));
-    let new = |e: &Zeroizing<Entry>| {
-        assert!((e.created_at, e.updated_at, e.id.len()) == (NOW, NOW, 32));
-        New {
-            host: e.host.clone(),
-            username: e.username.clone(),
-            password: e.password.clone(),
-            notes: e.notes.clone(),
-            quick: e.quick,
-            totp: e.totp.as_ref().map(|t| {
-                let a = match t.algorithm {
-                    Algorithm::Sha1 => 0,
-                    Algorithm::Sha256 => 1,
-                    Algorithm::Sha512 => 2,
-                };
-                (t.secret.clone(), t.issuer.clone(), t.account.clone(), t.digits.into(), t.period, a)
-            }),
-        }
-    };
-    let answer = Answer::Plan {
-        duplicates: plan.duplicates as u32,
-        unusable: plan.unusable as u32,
-        repeated: plan.repeated as u32,
-        no_passwords: plan.no_passwords,
-        entries: plan.entries.iter().map(new).collect(),
-        fresh: fresh.into_iter().map(|i| i as u32).collect(),
-    };
-    Ran { answer: answer.bytes(), pages: plan.entries.iter().map(|e| e.login_url.clone()).collect() }
+    Ran { made: vec![], ..vb_password_import::rust::file(c, 0) }
 }
 
 /// The runners of one commit of the apps.
@@ -142,6 +77,7 @@ impl Apps {
             .map(|_| Ran {
                 answer: r.bytes().unwrap().to_vec(),
                 pages: (0..r.count().unwrap()).map(|_| (r.u8().unwrap() == 1).then(|| r.str().unwrap().to_owned())).collect(),
+                made: vec![],
             })
             .collect()
     }

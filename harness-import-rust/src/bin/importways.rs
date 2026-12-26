@@ -1,5 +1,5 @@
 //! `importways N SEED [COMMIT]`: N random exports of each kind (every day's
-//! formats, letters whose case is hard, odd addresses), and the kept vectors,
+//! formats, letters whose case is hard, odd addresses), and the kept cases,
 //! through Kotlin, Swift and the core. The apps run with the core's site rule
 //! (`VULTI_RUST` on), as the importer in the core does; and once more with it
 //! off, which is what a release build of APPS_COMMIT does. With COMMIT, the
@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 use vb_import_rust::{gen, rust, says, App, Apps};
 use vb_password_import::blood::Blood;
-use vb_password_import::{gen as before, vectors, Answer, Case, Ran};
+use vb_password_import::{gen as before, rust as core, Answer, Case, Ran};
 
 /// What two answers differ in first, how often, and one example.
 #[derive(Default)]
@@ -116,20 +116,14 @@ fn main() {
     println!("With the site rule there was before, the core's answer against (decided by sites.md):");
     show(sites.into_inner().unwrap());
 
-    // The Blood port, with the core it is pinned to and the site rule it is a port of: the vectors.
-    println!("\nThe Blood port's vectors: the core against the answers kept there, by what differs:");
-    let mut d = Differences::default();
+    // The Blood port against the core, on its own harness's vectors.
+    let blood = Blood::load().unwrap();
     let mut port = Differences::default();
-    let blood = Blood::load();
-    let kept = vectors();
-    for v in &kept {
-        d.add("vectors", &v.case, &rust(&v.case), &v.kotlin);
-        if let Some((a, pages)) = blood.as_ref().and_then(|b| b.run(&v.case)) {
-            port.add("Blood", &v.case, &v.kotlin, &Ran { answer: a.bytes(), pages });
-        }
+    let kept = before::cases();
+    for (i, c) in kept.iter().enumerate() {
+        port.add("Blood", c, &core::file(c, i), &blood.run(c, i).unwrap_or_default());
     }
-    println!("{} of {} differ", show(d), kept.len());
-    println!("Blood itself against its vectors ({}): {} differ", if blood.is_some() { "run" } else { "not built" }, show(port));
+    println!("\nThe Blood port parts from the core on {} of {} kept cases", show(port), kept.len());
 
     println!("\nDifferences that must not be:");
     let n = show(must.into_inner().unwrap());

@@ -5,11 +5,15 @@ edition = "2021"
 publish = false
 
 [lib]
-# cdylib: vulti-core's own answers for the reference runners' stand-ins
-# (src/core_c.rs). There is no Rust reference of this module.
+# cdylib: vulti-core's own answers for the app runners' stand-ins
+# (src/core_c.rs), which only src/bin/apps.rs uses.
 crate-type = ["lib", "cdylib"]
 
 [dependencies]
 # The pin (PORTING.md).
-vulti-core = { git = "file:///Users/dev/Dev/Vulti/vulti", rev = "336499a3f89d4d6bc3a84789e0e01a0dee2b19cf" }
+vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
+rand_core = "0.10"
+zeroize = "1"
+# Its odd addresses (src/odd.rs).
+vb-sites = { path = "../harness-sites" }
 vb-kit = { path = "../harness-kit" }

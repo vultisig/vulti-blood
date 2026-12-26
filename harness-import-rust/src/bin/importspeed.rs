@@ -4,8 +4,7 @@
 //! nothing here. `cargo run --release -p vb-import-rust --bin importspeed`.
 //! `importspeed check N SEED`: a fingerprint of all the port answers to the kept
 //! cases and N random files of each kind, to hold two builds of it against each
-//! other, and how many answers are not the core's: the port has the site rules of
-//! the apps before the core's importer (reports/alignment/import.md).
+//! other, and how many answers are not the core's: none may be.
 
 use rand_core::{Infallible, TryCryptoRng, TryRng};
 use std::hash::{Hash, Hasher};
@@ -37,23 +36,24 @@ impl TryCryptoRng for Count {}
 
 fn check(n: usize, seed: u64) {
     let blood = Blood::load().expect("scripts/build-blood.sh password_import");
+    let mut wrong = 0;
     for (name, cases) in [("kept", gen::cases()), ("random", gen::randoms(seed, n)), ("casing", gen::casings(seed, n)), ("odd", vb_import_rust::gen::odd(seed, n))] {
         let (mut new, mut refused, mut other) = (0, 0, 0);
         let mut all = std::hash::DefaultHasher::new();
         for c in &cases {
             let want = vb_import_rust::rust(c);
-            let (answer, pages) = blood.run(c).expect("no trap");
-            match &answer {
+            let got = blood.run(c, 0).expect("no trap");
+            match Answer::read(&got.answer).unwrap() {
                 Answer::Plan { entries, .. } => new += entries.len(),
                 _ => refused += 1,
             }
-            let answer = answer.bytes();
-            (&answer, &pages).hash(&mut all);
-            other += (answer != want.answer || pages != want.pages) as u32;
+            (&got.answer, &got.pages).hash(&mut all);
+            other += (got.answer != want.answer || got.pages != want.pages) as u32;
         }
+        wrong += other;
         println!("{name}: {} files, {refused} refused, {new} new logins, fingerprint {:016x}; {other} not as the core", cases.len(), all.finish());
     }
-    assert_eq!(blood.lib.traps(), 0);
+    assert_eq!((wrong, blood.lib.traps()), (0, 0));
 }
 
 fn main() {
@@ -67,8 +67,8 @@ fn main() {
     let blood = Blood::load().expect("scripts/build-blood.sh password_import");
     let want = vb_import_rust::rust(&c);
     let Some(Answer::Plan { entries, .. }) = Answer::read(&want.answer) else { panic!("a plan") };
-    let (answer, pages) = blood.run(&c).unwrap();
-    assert!(answer.bytes() == want.answer && pages == want.pages, "the answers differ");
+    let got = blood.run(&c, 0).unwrap();
+    assert!(got.answer == want.answer && got.pages == want.pages, "the answers differ");
     println!("{} logins, {} bytes; milliseconds, median (fastest) of 61\n", entries.len(), c.data.len());
     println!("| | Rust | Blood | ratio of medians (of fastest) |\n|---|---|---|---|");
     let there: Vec<Entry> = (c.existing.iter())
@@ -82,7 +82,7 @@ fn main() {
         black_box(vulti_core::password_import::plan_file(copy, &there, 1000, &mut Count(i)).ok().unwrap());
         let rust = began.elapsed();
         let began = std::time::Instant::now();
-        black_box(blood.import(&c.data, &framed).unwrap().ok().unwrap());
+        black_box(blood.import(&c.data, &framed, 0).unwrap().ok().unwrap());
         if i >= 5 {
             t[0].push(rust.as_secs_f64() * 1e3);
             t[1].push(began.elapsed().as_secs_f64() * 1e3);

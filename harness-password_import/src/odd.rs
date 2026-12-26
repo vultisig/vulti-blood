@@ -3,7 +3,7 @@
 //! only look the same, letters with three cases, and quotes in odd places.
 
 use vb_kit::Rng;
-use vb_password_import::{gen::FORMATS, Case, Login};
+use crate::{gen::FORMATS, Case, Login};
 use vb_sites::gen::address;
 
 const ALIKE: &[&[&str]] = &[
