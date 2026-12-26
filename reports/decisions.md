@@ -322,3 +322,12 @@ strength of this message.
       where a password can leave for another site (the review's 1 and 2).
     All of it private, under `vulti-wip/` in vulti-blood; then a third
     private merge and every Linux suite.
+
+35. **2026-12-26, the owner:** "now spool up some sessions and add the
+    missing UI stuff we need in our blood fork (secure passwords etc) so
+    we can get rid of swift on mac / we did some investigations into UI
+    work, so find that first" (the owner named `reports/fork/ui-gaps.md`).
+    So five cloud sessions fill the Mac gaps of Blood's `ui` in the fork
+    and start the app's screens in Blood (`reports/handoff/ui/BRIEF.md`).
+    The Swift app over the Blood libraries stays as the working build
+    until the Blood screens can replace it.

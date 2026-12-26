@@ -1,0 +1,79 @@
+# Blood UI for the Mac: shared brief for the cloud sessions
+
+Decision 35 (owner, 2026-12-26): "spool up some sessions and add the
+missing UI stuff we need in our blood fork (secure passwords etc) so we
+can get rid of swift on mac". Goal: a Mac app "Vulti Blood" whose screens
+are Blood, drawn by Blood's `ui`, over the Blood core and Blood tailcat
+that already run on the owner's Mac (`reports/handoff/mac/first-build-attempt-3.md`).
+
+## Read first
+
+- `RULES.md`, `reports/decisions.md` (13, 14, 20, 23, 24, 27 to 35).
+- `reports/fork/ui-gaps.md`: the list of gaps; the Mac table is the work.
+- `reports/mac/ui-assessment.md`: what upstream has (`pkg/ui`, `pkg/objc`),
+  the scouts under `blood/ui_scout`, the prototype `blood/ui_proto`, the
+  probes under `mac/ui-probes`, what a trap does, other people's projects.
+- `reports/phase-5/`: what ran on a Mac on 2026-12-24.
+- `reports/fork/upstream-0.0.23.md`, `reports/fork/build-macos.md`: the fork.
+- `reports/handoff/mac/baseline-features.md`: the app's 221 features.
+
+## Where work goes
+
+- Toolkit and compiler changes: **vultisig/blood** (public), a branch of
+  your own named `vulti/ui-<topic>` from `vulti/all-0.0.23` (0236ff9a).
+  Never main, never another session's branch, no force push, no pull
+  request. Nothing about Vulti's unreleased security findings goes there;
+  no HANDOFF or wip files on a branch presented as finished.
+- App screens, probes, checks, reports: **vultisig/vulti-blood** main,
+  your own folders by name (never `git add -A`; fetch and rebase before a
+  push; never commit `target/` or a `.blood/` store). vultisig/vulti is
+  not modified.
+- Commits as vulti-admin <32980929+vulti-admin@users.noreply.github.com>,
+  trailer `Co-Authored-By:` with the model that is true for you, no
+  `Claude-Session:` line. No personal names or emails anywhere.
+
+## Rules
+
+- **Upstream first (decision 20).** Before writing a line, look at
+  upstream's release and `dev` for each gap; take upstream's where it has
+  it (right-click is in dev 5e1ab940). Keep a list of what the fork then
+  carries that upstream lacks, and for each a draft feature request under
+  `reports/fork/upstream-issues-ui/` in upstream's template, concise, no
+  word about Vulti. Drafts only: nothing is posted.
+- **No Mac here.** Everything is "compiled for macos-arm64 up to Apple's
+  linker" at best. Say so in every claim. For each piece write exact
+  steps for the Mac agent in `reports/handoff/mac/ui/<topic>.md`: build,
+  run, what must be seen, and a scripted check wherever a person is not
+  needed. What needs a person (VoiceOver, Japanese input, Touch ID) is
+  listed as such.
+- Linux is where it can be shown: unit tests, windowless tests, the
+  toolkit's Linux surface where it has one, deliberately broken copies
+  that the tests catch.
+- **Secrets:** a typed or shown secret lives in buffers that are wiped;
+  it is never in a log, an accessibility value, a snapshot or a crash
+  report. Test values only. A trap must not leave a copied password on
+  the clipboard: see the assessment, section on traps.
+- No cryptography changes. No new dependencies or downloads beyond
+  upstream Blood itself; stop and ask the coordinator otherwise.
+- Speed (decision 13) and size are measured: say what each piece adds to
+  a stripped program.
+- Nothing ships; no cryptographer or accessibility reviewer has seen it.
+- Report to the coordinating session (session_01AD8CRmR4JFvjsmcEf2VLWH)
+  with send_message: short, top-down, what ran and what did not, counts.
+  First message within 30 minutes: what upstream already has for your
+  topic, and your plan. Push as you go.
+
+## The sessions
+
+| Topic | Branch in vultisig/blood | Owns |
+|---|---|---|
+| secure | `vulti/ui-secure` | secure field, secure keyboard input, wipeable text and accessibility buffers, concealed expiring clipboard, clean-up on a trap |
+| system | `vulti/ui-system` | app-defined menus and status item, right-click, system light/dark, reduced motion and contrast, file drop in, drag out, incoming links, embedding a native view |
+| a11y | `vulti/ui-a11y` | accessibility roles, actions, rows that are not visible; input methods (Japanese, Korean, Chinese) as far as can be tested without a person |
+| shell | (vulti-blood only, unless `pkg/objc` needs a change: `vulti/ui-shell`) | what the app needs from macOS without Swift: keychain with access control, Touch ID, Secure Enclave keys, camera for QR codes, login item, the bundle, signing and entitlements; and which parts must stay native (AutoFill, Safari, helpers) and whether Objective-C made from Blood can stand in |
+| screens | (vulti-blood only: `blood/ui_app/`) | the app's screens in Blood on `ui`: first bring `blood/ui_proto` back to life on today's ports and 0.0.23, then the first-vault path (home, name, create, save, lock, unlock by another device or the emergency key, list, detail, add and edit a login, pairing), calling the Blood core directly, the app's strings from `i18n/words`; a plan for the 221 rows |
+
+Three sessions change `pkg/ui`'s Mac side. Keep to your own files where
+you can, say in your first message which files you will touch, and tell
+the coordinator before a change to the event loop or the window: the
+coordinator decides the order of merging into `vulti/ui-all`.
