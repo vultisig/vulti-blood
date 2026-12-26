@@ -57,3 +57,15 @@ Test vaults only. The private branch never goes to `vultisig/vulti`.
   the app loses is in `reports/mac/status.md`, "For the Mac session".
 - The compiler fork's macOS build notes: `reports/fork/build-macos.md`
   (being written).
+
+## Update, 09:35 UTC: building the compiler fork on macOS (main 20ac0c20)
+
+- `reports/fork/build-macos.md` and `reports/fork/build-macos/build.sh`:
+  written on Linux, **never run on a Mac**.
+- Deployment target: use **14.4** for the experiment app and the Blood
+  library (coordinator's choice). Blood ignores a target below 14.4
+  without a message and builds for 15.0; upstream's locks need a call
+  that came with 14.4. The real app's floor of 14.0 is not changed.
+- `@scrub`'s arm64 code and the trap wipe have never run on a Mac, and
+  the warning for a forgotten `@scrub` mark exists on Linux only: record
+  what the residue and trap-wipe tests do there.
