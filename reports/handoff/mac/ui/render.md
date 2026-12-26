@@ -1,6 +1,6 @@
 # For the Mac agent: smooth frames and glass (topic render)
 
-Toolkit: vultisig/blood `vulti/ui-render` at `e6f49289` or later (holds `vulti/ui-all` at `71c08a0f`). Written without a Mac: **expect compile errors**
+Toolkit: vultisig/blood `vulti/ui-render` at `ce42c891` (holds `vulti/ui-all` at `feb62262`); for the second run go to 5b. Written without a Mac: **expect compile errors**
 in `pkg/ui/mac/metal_mac.m` (class `UiFrameTimes`, the present and completion handlers), in `shell_mac.m` and in `SwiftFrames.swift`.
 
 **The question:** is Blood faster and smoother than SwiftUI on this Mac, and did the changes help?
@@ -83,6 +83,19 @@ Not `ui-smoke`: programs on `ui.run` still wake every 16 ms.
 
 **Typing.** The secure probe prints the time for 300 letters. Run it on a build of this branch, and time the same 300 letters, posted the same way, into a SwiftUI `TextField` and
 `SecureField`. Good: 0.3 s or less and no longer than SwiftUI. Over 0.6 s: send the numbers. Near 2.5 s at 120 Hz (5 s at 60 Hz): a frame goes out for each letter; say so.
+
+## 5b. Second run: the losses of the first (about 25 minutes, the two dialogs closed first)
+
+Build `e6f49289` (before) and the commit above (after) into two folders with `build.sh`. Everything here in turn: before, after, Swift.
+
+1. **Compile first**, macOS and the iOS simulator. New and never compiled by Apple: `ui_frame_sig`, `shown_still_right`, the presented handler in `metal_mac.m`, six lines in `onDisplayLink:`.
+2. `for i in 1 2 3; do ./ui-frames all; done` for both. Look at: `latency` (32.1 before, 24.4 after?), `unchanged` (new: in `type` some 600 of 700, in `ring` half), `judder` p99 in
+   `busy` (41.7 before), `resize` (now with intervals), and **`over-8.3ms` in `push` and the lists: still 0?** A tick let pass must not show as a late frame.
+3. CPU as in step 4 for `ring`, `type` and `list1000`, three times each, with the window server's.
+4. **Is every picture right?** The risk of the change is a frame wrongly held back. In `ui-smoke` and the checklist: type in a field, hover rows, open a menu, switch light and dark, resize,
+   move the window to a display with another scale, let file icons and pictures load late, hide and show the window. Anything stale: say which, and try with `if (sig != 0u &&` in `metal_mac.m` made `if (false &&`.
+5. **Memory:** `mac/ui-probes/render/memory_parts.m`, command in its head, ten cases of 13 s. The case that jumps from some 200 to 340 MB names the cause. If none does, say so.
+6. Should `latency` stay at 32: `ui_metal_note_tick`'s neighbour `ui_drain_note` never fired. Print its three arguments for one scene and send them. As a second try set the main layer's `maximumDrawableCount` to 2.
 
 ## 6. Two facts to read for me
 

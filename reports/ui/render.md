@@ -2,11 +2,11 @@
 
 2026-12-26. Toolkit: vultisig/blood `vulti/ui-render` at `be42cf28`, from `vulti/ui-all` at `c41212e9`.
 Since then merged with `vulti/ui-all` at `dff512b0` (accessibility, secure fields): `cbc360bc`, `pkg/ui` 2,061 of 2,062, the same one failure.
-Now at `23b2ee81`, with `vulti/ui-all` at `99d90ee5` (one key a turn, selecting with the mouse): section 2a.
-`pkg/ui` 2,095 of 2,096 (the same one), 37 of 37 broken copies caught.
+Now at `ce42c891`, with `vulti/ui-all` at `feb62262`: sections 2a (typing) and 2b (after the first Mac run).
+`pkg/ui` 2,103 of 2,104 (the same one), 45 of 45 broken copies caught.
 The numbers in sections 1 to 3 are from before the merges.
-**No Mac here: no Objective-C was compiled and nothing was seen on a display.** So it is not shown yet that
-Blood is smoother than Swift. The Mac steps that decide it are in `reports/handoff/mac/ui/render.md`.
+**The first Mac run (`be42cf28`): smoother than SwiftUI in one scene, level in six, a refresh later to the display.** What was done about the losses
+is in 2b and has not run on a Mac. The steps for that are in `reports/handoff/mac/ui/render.md`, 5b.
 
 ## Outcome
 
@@ -106,6 +106,27 @@ same 300 letters on the same Mac: Blood must not take longer.
 some 45 % is `secret_grid`, run twice a key (`draw` that takes the change, `draw` that shows it), and 35 % `secret_redot`, most of it `field_single_line` checking dots the toolkit
 made itself. Keeping the grid by text revision and columns, and not checking the dots, would take away more than half. A private key of 3,000 bytes costs some 0.4 ms by the same rate.
 The secure topic has since mended both (`99d90ee5`): 0.5 ms a key by its own measurement.
+
+## 2b. After the first Mac run (`reports/handoff/mac/ui/render-mac.md`, toolkit `be42cf28`)
+
+What was lost there, why, and what is done. **None of the mends has run on a Mac yet**; the "expected" column is a forecast to be checked, not a result.
+
+| Lost | Cause | Certain? | Mend | Expected |
+|---|---|---|---|---|
+| Hand-over to display 32.1 ms, Swift 24.5 | One frame too many in the display's queue, and with one more each refresh it never leaves. Three of 54 runs had 24.4 ms with a hand-over of 0.17 ms in place of 0.8: no wait for a drawable | The numbers fit; the queue itself was not seen | `ui_queue_drain.h`: the host learns how many refreshes a frame needs, and lets one tick pass when they grow or a drawable has to be waited for. After two ticks in vain it takes the longer way for the best there is. Before it, `session/pacing.blood` no longer fills the queue itself | 24.4 ms in every scene |
+| Window server 40 % in `type`, Swift 7 | The scene asks for a message each refresh, and each message made a frame, though nothing had changed | Yes, by the code | The host compares each frame with the one shown and does not hand over the same again (`ui_frame_same.h`) | 7 to 10 %: 17 frames a second in place of 120 |
+| `ring`: CPU 9.2 % against 6.1, window server 39 against 27 | The whole window is sent for a ring that moves 3.4 points a second, 0.06 pixel a refresh. SwiftUI sends a layer of 32 points | Yes | `Drift.Fill` moves in eighths of a pixel, so most frames are the one before and are not sent | some 53 frames a second in place of 120: 4 to 5 % and 17 % |
+| After 50 ms in `update` one frame at the old time, then a jump | The clock was read before `update` and not after it | Yes | Read again before the step when 4 ms or more have passed | no judder over 8.3 ms in `busy` |
+| 355 MB while drawing, bare Metal 203, SwiftUI 19 | Driver memory that comes with the first frame and goes five seconds after the last. 170 MB of it any Metal window has. What of Blood's asks for the other 141 is **not known** | No | None yet: `mac/ui-probes/render/memory_parts.m` adds one part at a time to a bare window | - |
+
+- **Never skipped, so always drawn:** a frame with a shown secret (its text must not be worked into a number that is kept), with a texture bound from outside, with an overlay
+  above native views, in a resize, or after an image, face, shader or late glyph changed.
+- **Fast motion still sends the whole window:** a list or a slide changes most of it anyway, and there Blood's window-server load was the lower one (39 against 46 %).
+  A small part that moves fast, such as a spinner, still costs more than SwiftUI's. That would need a second layer the size of the change; not begun.
+- **Memory:** even with the 141 MB gone, a window that draws with Metal holds some 200 MB meanwhile. AppKit and SwiftUI do not, as the window server draws for them. Fewer
+  frames mean less often, not less.
+- **The recorder** counted every frame of `resize` as lost: Metal names no time for a frame presented with the window's transaction. Those now have no time, and the hand-over is used.
+- **Curves:** SwiftUI's default measures as `Spring { duration: 0.5, bounce: 0 }`, as assumed.
 
 ## 3. The recorder
 
