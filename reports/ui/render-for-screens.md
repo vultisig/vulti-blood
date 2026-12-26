@@ -1,6 +1,6 @@
 # For the screens sessions: smooth screens, and the Swift app's motion
 
-From the render session, 2026-12-26. Needs the recorder and curves of vultisig/blood `vulti/ui-render-recorder` (`1bd062e0`), or `vulti/ui-all` once it holds them.
+From the render session, 2026-12-26. Needs the recorder and curves of vultisig/blood `vulti/ui-render-recorder` (`12810856`), or `vulti/ui-all` once it holds them.
 
 ## 1. Record a walk
 

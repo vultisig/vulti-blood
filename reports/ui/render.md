@@ -2,7 +2,9 @@
 
 2026-12-26. Toolkit: vultisig/blood `vulti/ui-render` at `be42cf28`, from `vulti/ui-all` at `c41212e9`.
 Since then merged with `vulti/ui-all` at `dff512b0` (accessibility, secure fields): `cbc360bc`, `pkg/ui` 2,061 of 2,062, the same one failure.
-The numbers below are from before the merge.
+Now at `0b4759e0`, with `vulti/ui-secure` at `4b88ec5a` (one key a turn) and `vulti/ui-all` at `12810856`: section 2a.
+`pkg/ui` 2,087 of 2,088 (the same one), 37 of 37 broken copies caught.
+The numbers in sections 1 to 3 are from before the merges.
 **No Mac here: no Objective-C was compiled and nothing was seen on a display.** So it is not shown yet that
 Blood is smoother than Swift. The Mac steps that decide it are in `reports/handoff/mac/ui/render.md`.
 
@@ -65,6 +67,37 @@ Before and after, as far as Linux can tell:
 - **Real redraws of a list during a drag (3).** `draw` cannot be called from inside AppKit's own loop. It needs a second stack or thread.
 - **Damage tracking.** The CPU side costs 0.07 ms; whether the GPU side matters is for the Mac to say.
 - `ui.run` is not paced and still wakes every 16 ms. The app uses `ui.app`.
+
+## 2a. Typing
+
+macOS now hands Blood one key a turn, because each key may move the focus and the next one may be a secret. So the pacing had to change:
+**a key's work is done in its own turn; only its frame waits for the tick.** That costs no time on screen: the frame before it already has this
+refresh. The host learns the focus from the step, before the next key is read. Pointer moves, scrolls, files dragged over and other threads'
+wakes still wait for the tick with their work.
+
+300 letters that are all there at once (autotype by a password manager, a text expander), through the real `Runner`:
+
+| | Turns | Frames | Time | Of that waiting for a drawable |
+|---|---:|---:|---:|---:|
+| paced, plain or secret field | 301 | 13 | 90 ms | 0 |
+| not paced, plain or secret field | 301 | 300 | 2,481 ms | 2,391 ms |
+
+**The model** (`app/typing_tests.blood`): a clock of its own; each turn of the loop costs 0.3 ms; the display takes one frame every 8.333 ms, in order; a frame's
+drawable is free when the next one replaces it; a fourth frame waits for that. No GPU, no window server, no AppKit. Only the work is measured: 14 us a letter in a plain
+field and 24 us in a secret one, release build, a form of one field. So 4 and 7 ms for the 300, without AppKit and Metal.
+
+- A key held down, 30 ms apart: each repeat is shown at the next tick at the latest, no drawable waited for.
+- A letter that moves the focus into a secret field: the host knows before the next key, though no frame was shown.
+- Cmd+V is one event and is not concerned.
+- **A drag** whose moves wait behind the press until the next poll: 61 frames in half a second, none waited for, the pointer's place at most 2.5 ms old,
+  the first frame 0.6 ms after the press. The same numbers without that wait: moves wait for the tick anyway.
+- **Found by these tests:** three frames handed over within one refresh, as when a scroll begins, stayed queued for the whole stream, and each frame after
+  them waited a refresh for a drawable. Now a tick passes unused while the display has yet to take a frame.
+- Not shown here: AppKit's own cost for each key (event queue, input method), which the Mac probe times.
+
+**Too slow for 300 letters on the Mac** (derived from the above, not measured): 0.3 s, 1 ms a letter, is good; over 0.6 s wants a look; near
+2.5 s at 120 Hz or 5 s at 60 Hz means a frame is handed over for each letter, and the pacing is broken. The judge is SwiftUI's own time for the
+same 300 letters on the same Mac: Blood must not take longer.
 
 ## 3. The recorder
 

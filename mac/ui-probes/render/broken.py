@@ -17,9 +17,18 @@ CASES = [ # name, file, old, new, tests that must fail
  ("pacing: work kept for ever without a tick", "pkg/ui/session/pacing.blood", " && now_ns < p.heard_ns + ui.PACE_HOLD_NS\n", "\n", P),
  ("pacing: late frames sampled at the clock", "pkg/ui/session/pacing.blood", "    p.tick_ns + missed * p.refresh_ns\n", "    let _ = missed\n    now_ns\n", P),
  ("pacing: a wavering tick thrown away", "pkg/ui/session/pacing.blood", "clock_ns - target_ns < p.refresh_ns / 2u64 { clock_ns }", "clock_ns - target_ns < 0u64 { clock_ns }", P),
- ("runner: held work presented", "pkg/ui/app/runner.blood", "        if slot_holds(r.live[ix], pace) {\n", "        if false && slot_holds(r.live[ix], pace) {\n", R),
- ("runner: held work spins the loop", "pkg/ui/app/runner.blood", "            if !slot_holds(r.live[i], pace) { return 0u64 }\n", "            return 0u64\n", R),
- ("runner: ticks not noted", "pkg/ui/app/runner.blood", "                    r.live[ix].pace.tick(ev.t_ns, now)\n", "", R),
+ ("pacing: the queue never drains", "pkg/ui/session/pacing.blood", "    if p.ahead == 0u64 { p.due = true }\n", "    p.due = true\n", P),
+ ("pacing: a missed tick counts as one", "pkg/ui/session/pacing.blood", "{ taken = (step + p.refresh_ns / 2u64) / p.refresh_ns }", "{ taken = 1u64 }", P),
+ ("pacing: frames counted through a pause", "pkg/ui/session/pacing.blood", "    if now_ns >= p.frame_ns + ui.PACE_HOLD_NS { p.ahead = 0u64 }\n", "", P),
+ ("runner: held work presented", "pkg/ui/app/runner.blood", "        if slot_holds(r.live[ix], pace) && !", "        if false && slot_holds(r.live[ix], pace) && !", R),
+ ("runner: held work spins the loop", "pkg/ui/app/runner.blood", "            if !slot_holds(r.live[i], pace) ||", "            if true ||", R),
+ ("runner: ticks not noted", "pkg/ui/app/runner.blood", "                r.live[ix].pace.tick(ev.t_ns, now)\n", "", R),
+ ("runner: a key waits for the tick", "pkg/ui/app/runner.blood", "        } else if !waits_for_tick(ev) { hurry = true }\n", "        } else if ev.kind == ui.engine.EV_RESIZE { hurry = true }\n", R),
+ ("runner: a scroll does not wait", "pkg/ui/app/runner.blood", "ev.kind == ui.engine.EV_MOVE || ev.kind == ui.engine.EV_SCROLL ||", "ev.kind == ui.engine.EV_MOVE ||", R),
+ ("runner: a key hurries its own window only", "pkg/ui/app/runner.blood", "        r.live[i].pace.hurry()\n", "        if i > 0u64 { r.live[i].pace.hurry() }\n", R),
+ ("typing: a frame handed over with every key", "pkg/ui/app/runner.blood", "    if slot_holds(lw, pace) { return }\n", "", "pkg/ui/app/typing_tests.blood"),
+ ("typing: a key's work waits with its frame", "pkg/ui/app/runner.blood", "        if slot_holds(r.live[ix], pace) && !slot_hurries(r.live[ix]) {\n", "        if slot_holds(r.live[ix], pace) {\n", "pkg/ui/app/typing_tests.blood"),
+ ("runner: sleeps with a key's work undone", "pkg/ui/app/runner.blood", " || slot_hurries(r.live[i]) { return 0u64 }", " { return 0u64 }", R),
  ("runner: each_frame sent at every turn", "pkg/ui/app/runner.blood", "    if !ticked && r.each_ns != 0u64", "    if false && r.each_ns != 0u64", R),
  ("runner: two windows still wake at rest", "pkg/ui/app/runner.blood", "r.live.len() > 1u64 && !r.shared_wake && cap", "r.live.len() > 1u64 && cap", R),
  ("window: stopping the link draws a frame", "pkg/ui/window/shell.blood", "    if link_only { extra_flags = extra_flags | ui.PRESENT_LINK_ONLY }\n", "    let _ = link_only\n", W),
@@ -39,7 +48,7 @@ CASES = [ # name, file, old, new, tests that must fail
 ]
 todo = queue.Queue(); picked = [c for c in CASES if not only or c[0] in only]
 for c in picked: todo.put(c)
-missed = []; lock = threading.Lock()
+missed = []; done = []; lock = threading.Lock()
 def work(root):
     # Blood keeps a cache for every folder it has seen and never prunes it: keep it here, then drop it.
     with tempfile.TemporaryDirectory(prefix="ui-render-broken-") as cache:
@@ -48,7 +57,7 @@ def drain(root, env):
     while True:
         try: name, file, old, new, tests = todo.get_nowait()
         except queue.Empty: return
-        p = root / file; text = p.read_text()
+        p = root / file; text = p.read_text() if p.exists() else ""
         if text.count(old) != 1:
             with lock: missed.append(name); print(f"STALE   {name}: found {text.count(old)} times", flush=True)
             continue
@@ -58,8 +67,9 @@ def drain(root, env):
         out = r.stdout + r.stderr; line = ([l for l in out.splitlines() if "listed=" in l] or ["no result"])[-1]
         caught = r.returncode != 0 and "failed=0" not in line and "refused=0" in line
         with lock:
+            done.append(name)
             if not caught: missed.append(name)
             print(f"{'caught ' if caught else 'MISSED '} {name}: {line}", flush=True)
 threads = [threading.Thread(target=work, args=(r,)) for r in roots]
 [t.start() for t in threads]; [t.join() for t in threads]
-print(f"{len(picked)} broken copies, {len(missed)} not caught"); sys.exit(bool(missed))
+print(f"{len(done)} of {len(picked)} broken copies run, {len(missed)} not caught or not found"); sys.exit(bool(missed) or len(done) != len(picked))

@@ -1,6 +1,6 @@
 # For the Mac agent: smooth frames and glass (topic render)
 
-Toolkit: vultisig/blood `vulti/ui-render` at `cbc360bc` (holds `vulti/ui-all` at `dff512b0`). Written without a Mac: **expect compile errors**
+Toolkit: vultisig/blood `vulti/ui-render` at `0b4759e0` or later (holds `vulti/ui-all` at `12810856` and `vulti/ui-secure` at `4b88ec5a`). Written without a Mac: **expect compile errors**
 in `pkg/ui/mac/metal_mac.m` (class `UiFrameTimes`, the present and completion handlers), in `shell_mac.m` and in `SwiftFrames.swift`.
 
 **The question:** is Blood faster and smoother than SwiftUI on this Mac, and did the changes help?
@@ -14,7 +14,7 @@ They write only the files named below. They take the front: leave mouse and keyb
 git clone --branch vulti/ui-render https://github.com/vultisig/blood ~/blood-render && cd ~/blood-render
 for f in shell_mac metal_mac; do xcrun clang -std=c23 -fobjc-arc -Wall -Wextra -Werror -fsyntax-only pkg/ui/mac/$f.m; done   # must print nothing
 blood test pkg/ui/mac_display_link_tests.blood pkg/ui/mac_smoke_tests.blood pkg/ui/mac_shell_tests.blood pkg/ui/system_host_tests.blood
-blood test pkg/ui/app pkg/ui/window_host_tests.blood pkg/ui/session/pacing_tests.blood pkg/ui/inspect/frames_tests.blood pkg/ui/blur_region_tests.blood
+blood test pkg/ui/app pkg/ui/secret_tests.blood pkg/ui/window_host_tests.blood pkg/ui/session/pacing_tests.blood pkg/ui/inspect/frames_tests.blood pkg/ui/blur_region_tests.blood
 ```
 
 Send the full text of any error, with the smallest mend that compiles. `mac_smoke_tests` also covers the changed blur: "frost" must stay ok.
@@ -78,6 +78,11 @@ Not `ui-smoke`: programs on `ui.run` still wake every 16 ms.
 4. `./ui-frames --seconds 30 glass` beside `./swift-frames --seconds 30 glass`: a picture of each. What differs: rim, blur, brightness, tint over light and dark rows?
 5. System Settings, Reduce transparency: does the Swift program's material turn solid? The benchmark ignores it on purpose; `ui.Backdrops` is what follows it.
 6. In the Swift experiment app: do the toolbar and sheets have Apple's glass by themselves on this system? A picture of the vault list and one sheet.
+
+7. While `./ui-frames --seconds 60 ring` turns: does a click still answer at once?
+
+**Typing.** The secure probe prints the time for 300 letters. Run it on a build of this branch, and time the same 300 letters, posted the same way, into a SwiftUI `TextField` and
+`SecureField`. Good: 0.3 s or less and no longer than SwiftUI. Over 0.6 s: send the numbers. Near 2.5 s at 120 Hz (5 s at 60 Hz): a frame goes out for each letter; say so.
 
 ## 6. Two facts to read for me
 
