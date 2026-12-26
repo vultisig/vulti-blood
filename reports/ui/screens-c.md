@@ -36,7 +36,8 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 ## Known gaps
 
 - `tc` and `tcs` (the devices' addresses) are neither sent nor read; those a vault has are kept.
-- Quitting the app says no `bye`. The window looks every 100 ms while it waits (rows 8 and 9 of `reports/net/for-the-app.md`).
+- The window looks every 100 ms while it waits (row 9 of `reports/net/for-the-app.md`).
+- SSH asks between two devices go over the link that an unlock leaves open. **A Swift device passes over them there:** it takes them over automatic sync alone (AutoSync.swift:3201), which is not here yet.
 - The activity record `device_added` is not written.
 - **The inbox:** the core's own test vectors aside, its files were not compared with some the Swift app wrote. Two locked devices do not swap theirs yet, and `mine` in the Swift's `roster.json` is not kept: this app has no such file. When a save was made cannot be asked of the disk yet, which the reminder and the order on the locked home need.
 - Dates are in UTC, and "2 hours ago" is said in English alone, the day itself in other languages. `app.host` has the system's; not joined yet.

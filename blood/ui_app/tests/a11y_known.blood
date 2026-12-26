@@ -1,7 +1,7 @@
 /// What `a11y_tests.blood` finds and is known: the screen, the fault. Made by `a11y.sh <ws> known`. Mend one, take its line out.
 namespace app.a11y
 
-pub const KNOWN: [(str, str); 117] = [
+pub const KNOWN: [(str, str); 113] = [
     ("home", "swift: button 'Help: {}' is not there [HelpViews 143]")
     ("home", "swift: text 'Version {}' is not there [RootView 939]")
     ("home of a vault", "swift: button 'Get' is a text here [RootView 806]")
@@ -109,12 +109,8 @@ pub const KNOWN: [(str, str); 117] = [
     ("Move to", "swift: menu item 'Taxes' is a button here [VaultViews 824]")
     ("Move to", "role: the button 'Files' is plain text while it may not be pressed")
     ("Move to", "role: the button 'Move to' is plain text while it may not be pressed")
-    ("Rename vault", "start: the cursor is not in the first field [VaultViews 2099]")
     ("Rename vault", "role: the button 'Rename' is plain text while it may not be pressed")
     ("Rename vault", "role: Tab stops at group '', which is nothing to press or type into")
-    ("Import passwords", "keys: Return does nothing, there it presses the default button [ImportViews 64]")
-    ("a new device's code", "swift: text 'Step 1 of {}, Mac A{}' is a group here [RootView 636]")
-    ("a new device's code", "swift: text 'Step 2 of {}, Second device{}' is a group here [RootView 636]")
     ("an agent asks for access", "swift: pop-up button 'For{}' is a text here [AgentViews 80]")
     ("an agent asks for access", "swift: button 'Allow' is a text here [AgentViews 90]")
     ("an agent asks for access", "role: the button 'Allow' is plain text while it may not be pressed")

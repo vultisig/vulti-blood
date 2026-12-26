@@ -253,7 +253,12 @@ pub fn Channel.send(mut c: Channel, move o: Out) needs { Link } fails { app.call
     let m = move o
     m.b.push_byte('}')
     defer m.b.zeroize()
-    let sealed = app.call.bytes(64 + m.b.len(), |mut out| mac.pairing.vb_mac_secure_session_seal(c.session, m.b, mut out))?
+    c.send_whole(m.b.view_of())?
+}
+
+/// A message that is whole JSON already. The caller wipes a secret one.
+pub fn Channel.send_whole(mut c: Channel, m: [u8]) needs { Link } fails { app.call.Fault } {
+    let sealed = app.call.bytes(64 + m.len(), |mut out| mac.pairing.vb_mac_secure_session_seal(c.session, m, mut out))?
     let f = message("s")
     f.bytes("c", sealed)
     c.send_open(move f)?
@@ -261,10 +266,11 @@ pub fn Channel.send(mut c: Channel, move o: Out) needs { Link } fails { app.call
 
 /// The messages of the protocol that this app knows, or has to refuse. One of another name comes from
 /// a newer app and is passed over (docs/APP-PROTOCOL.md); so is `ping`, which says only that it came.
-const KNOWN: [str; 38] = ["error", "confirmed", "assigned", "roster", "relay", "peer", "peer_offer", "peer_response", "peer_finish", "dealing",
+const KNOWN: [str; 42] = ["error", "confirmed", "assigned", "roster", "relay", "peer", "peer_offer", "peer_response", "peer_finish", "dealing",
     "dealings", "share", "ready", "vault", "log", "saved", "done", "add_request", "add_ready", "add_commit", "rename_request", "rename_ready",
     "rename_commit", "renamed", "rename_done", "unlock_request", "partial", "denied", "summary", "delta", "changed", "bye",
-    "emergency_request", "emergency_ready", "emergency_commit", "cosign_request", "hello", "finish"]
+    "emergency_request", "emergency_ready", "emergency_commit", "cosign_request", "hello", "finish",
+    "ssh_ask", "ssh_signed", "ssh_declined", "ssh_done"]
 
 fn is_known(t: str) -> bool { for k in KNOWN { if k == t { return true } }; false }
 

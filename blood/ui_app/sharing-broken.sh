@@ -68,6 +68,9 @@ inbox: what was taken is not told~app/core/inbox.blood~s/^    add_done(hashes)$/
 inbox: a refused write counts as kept~app/core/inbox.blood~s/if !app.device.Disk.write("$at.bin", item) { fail app.stored.unwritten() }/let _ = app.device.Disk.write("$at.bin", item)/~a save while locked
 inbox: the password is in the note~app/core/inbox.blood~s/{ p.user_name.clone() } else { e.username.clone() }/{ p.user_name.clone() } else { "${e.username}${e.password}" }/~a save while locked
 inbox: the unlock forgets it~app/groups/sharing.blood~s/try app.inbox.take(mut s.open, s.now)/.Ok(0)/~by the app: saved
+link: a member's way gets the SSH asks~app/flow.blood~s/^    if !s.is_own_device() { return }$//~what two devices of the vault
+link: whoever has the number counts~app/flow.blood~s/^    id != 0 \&\& id == s.flow.peer$/    id == id/~what two devices of the vault
+link: the end of the app is not told~app/flow.blood~s/s.hang_up(if s.flow.turn == .Linked { "bye" } else { "cancelled" })$/()/~what two devices of the vault
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

@@ -157,3 +157,47 @@ test "a message of a newer app is passed over, inside and outside; one that is k
         s.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
+
+test "what two devices of the vault ask each other for an SSH key goes over their link, and over no other; the end of the app is told" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        app.adding_tests.vault_of(mut a, mut b, mut c, 2, wire)
+        for _ in 0..1 { app.adding_tests.lock(mut a, wire); app.adding_tests.lock(mut b, wire) }
+        let ask = std.bytes.of_str("{\"t\":\"ssh_done\",\"id\":\"made-up\"}")
+        // With no way they wait.
+        a.w.s.system.ssh.out.push(ask.clone())
+        a.turn(wire)
+        assert a.w.s.system.ssh.out.len() == 1
+        assert app.adding_tests.unlock(mut a, mut b, wire) == "unlocked unlocked"
+        for _ in 0..3 { a.turn(wire); b.turn(wire) }
+        assert a.w.s.system.ssh.out.is_empty()
+        a.w.s.system.ssh.out.push(ask.clone())
+        a.turn(wire)
+        let came = provide { app.link.Wire(wire, "Phone B") } { b.w.s.flow.ch.next()? }
+        let .Some(m) = move came else { assert false; return }
+        assert m.t() == "ssh_done" && m.maybe("id") == .Some("made-up")
+        // One for whom this is no way to a device of the vault: a member's, by the pin that is in no roster.
+        let (pin, peer, sent) = (a.w.s.flow.pin.clone(), a.w.s.flow.peer, a.w.s.flow.ch.sent)
+        for k in 0..2 {
+            if k == 0 { a.w.s.flow.pin = app.core_tests.soft_of(3)?.identity.clone() } else { a.w.s.flow.peer = 3 }
+            a.w.s.system.ssh.out = [ask.clone()]
+            a.turn(wire)
+            assert a.w.s.system.ssh.out.len() == 1 && a.w.s.flow.ch.sent == sent && !a.w.s.is_own_device()
+            a.w.s.flow.pin = pin.clone()
+            a.w.s.flow.peer = peer
+        }
+        a.turn(wire)
+        assert a.w.s.system.ssh.out.is_empty() && a.w.s.flow.ch.sent == sent + 1
+        for _ in 0..2 { b.turn(wire) }
+        assert b.w.s.flow.turn == .Linked
+        // The app ends: the other is told, and stays open.
+        provide { app.link.Wire(wire, "Mac A") } { a.w.s.say_bye() }
+        b.turn(wire)
+        assert !b.w.s.flow.on() && b.kind() == "unlocked" && read(wire, "keep.Mac A") == ""
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

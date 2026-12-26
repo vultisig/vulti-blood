@@ -140,7 +140,7 @@ fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, app.de
         "Activity" => page(mut w, .Items { page: .Activity })
         "Settings" => page(mut w, .Settings)
         "Backup and export" => page(mut w, .Sharing { page: .Backup })
-        "Rename vault" => page(mut w, .Sharing { page: .Rename })
+        "Rename vault" => { page(mut w, .Settings); w.send(.Sharing { msg: .Page { page: .Rename } }) }
         "Import passwords" => {
             w.s.sharing.plan = .Some(app.bring.Plan { source: "test.csv", path: "/tmp/test.csv", made: 0, count: 2, listed: [("one.example", "ada"), ("two.example", "bob")], duplicates: 1, repeated: 0, unusable: 0, no_passwords: false })
             w.s.sheet = .Sharing { sheet: .Import }

@@ -288,7 +288,7 @@ pub fn App.poll(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.L
         let went: Result<bool, app.call.Fault> = try s.step()
         match went {
             .Ok(true) => (),
-            .Ok(false) => { s.keep_link(); return }
+            .Ok(false) => { s.pass_ssh(); s.keep_link(); return }
             .Err(e) => {
                 let apart = e.tag == STALE || e.why == "Other device: $OUT_OF_STEP"
                 let why = if apart && s.flow.peer != 0 { s.words.with("{0} and this device are out of step: one missed the last key change. Unlock with another of your devices, then bring the one left out back with Add device", [s.device_name(s.flow.stored, s.flow.peer)]) } else { s.said(e) }
@@ -473,9 +473,33 @@ fn App.opened_by_other(mut s: App, u: u64) needs { app.device.Disk, app.link.Lin
     // Each side's summary brings it all the other has.
     s.flow.told = s.log_version()
     s.send_summary()?
+    if s.is_own_device() { for m in app.system.open_ssh_asks(s) { s.flow.ch.send_whole(m)? } }
 }
 
 // ------------------------------------------------------------------ the link
+
+/// The link goes to another device of this vault by its roster: what is for those alone may go over it, and
+/// never to a member's (group D's SSH asks).
+fn App.is_own_device(s: App) -> bool {
+    if s.flow.turn != .Linked || !s.open.there() || s.flow.peer == s.open.stored.device { return false }
+    let id = who(s.open.stored, s.flow.pin)
+    id != 0 && id == s.flow.peer
+}
+
+/// The asks to sign with an SSH key of two devices, and their answers. With no link they wait, a few of them.
+fn App.pass_ssh(mut s: App) needs { app.link.Link } {
+    if !s.is_own_device() { return }
+    for m in app.system.take_ssh(mut s) { try { s.flow.ch.send_whole(m)? } catch { _ => { s.flow.end(); s.version_up(); return } } }
+}
+
+/// The app ends: whoever is linked or in a run with it is told. The way itself sends it before it closes.
+pub fn App.say_bye(mut s: App) needs { app.link.Link } {
+    s.hang_up(if s.flow.turn == .Linked { "bye" } else { "cancelled" })
+    for x in mut s.sharing.setup.sides { x.1.fail_with("cancelled") }
+    if !s.sharing.adding.committed { for x in mut s.sharing.adding.sides { x.fail_with("cancelled") } }
+    for x in mut s.sharing.renaming.sides { x.fail_with("cancelled") }
+    app.link.Link.keep([])
+}
 
 fn App.log_version(s: App) -> u64 { try { let b = app.call.answer(256, |mut out| mac.log.vb_mac_vault_log_version(s.open.stored.log, mut out))?; if b.len() >= 8 { std.bytes.load_u64_le(b, b.len() - 8) } else { 0 } } catch { _ => 0 } }
 
@@ -515,6 +539,7 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
         s.fill()
     }
     else if t == "bye" { s.flow.end() }
+    else if s.is_own_device() { let _ = app.system.heard_ssh(mut s, m) }
 }
 
 /// The code on screen for another device, "" for none. SECRET until it was answered.

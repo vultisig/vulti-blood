@@ -177,6 +177,7 @@ fn window() -> u8 needs { ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs,
         // Pictures that wait in the toolkit are the vault's.
         if s.forget_pictures { s.forget_pictures = false; ui.forget_pictures() }
     }
+    s.say_bye()
     if s.open.there() { s.todo = [.Lock]; work(mut s) }
     app.system.end_agents(mut s)
     app.system.end_ssh(mut s)

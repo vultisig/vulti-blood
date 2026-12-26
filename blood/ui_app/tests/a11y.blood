@@ -230,6 +230,8 @@ pub fn sheet_keys(mut w: app.walk.Walk, screen: str) -> Vec<str> {
         if w.s.sheet != .None && w.s.todo.len() == was { out.push("keys: Return does nothing, there it presses the default button [${x.1}]") }
     }
     w.s.todo = []
+    // The import that Return began: while it saves, Escape rightly does nothing.
+    w.s.sharing.busy = false
     // Over another sheet: that one is there again.
     let over = w.s.sheet == .SetupKey
     if w.s.sheet == .None { return out }

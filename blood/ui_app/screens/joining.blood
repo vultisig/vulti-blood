@@ -39,7 +39,8 @@ pub fn draw_steps(s: App, mut v: ui.View<Msg>, j: app.joining.Join, c: app.look.
                 }
                 if x.at == .Now { ui.kit.spinner(mut v, "busy", 14.0, c.soft) }
             }
-            v.describe(0, "${s.words.with("Step {0} of {1}", ["${i + 1}", "$n"])}, ${x.title}${if x.detail.is_empty() { "" } else { ", ${x.detail}" }}")
+            v.describe_combined()
+            v.describe_name("${s.words.with("Step {0} of {1}", ["${i + 1}", "$n"])}, ${x.title}${if x.detail.is_empty() { "" } else { ", ${x.detail}" }}")
         }
     }
 }

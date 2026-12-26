@@ -20,7 +20,7 @@ sub("    fn keep(all: [(str, bool)]) { let _ = all.len() }\n", """    fn keep(al
     fn note(name: str, line: str) { try { std.sys.Fs.make_dir_all("$root.wire")?; std.os.save_atomic("$root.wire/$called.$name", std.bytes.of_str(line))? } catch { _ => () } }
 """)
 sub("    fn keep(all: [(str, bool)]) {\n", "    fn note(name: str, line: str) { let _ = name.len() + line.len() }\n    fn keep(all: [(str, bool)]) {\n")
-sub("    let sealed = app.call.bytes(64 + m.b.len(),", "    c.noted(\">\", c.sent, m.b)\n    let sealed = app.call.bytes(64 + m.b.len(),")
+sub("    let sealed = app.call.bytes(64 + m.len(),", "    c.noted(\">\", c.sent, m)\n    let sealed = app.call.bytes(64 + m.len(),")
 sub("        let inner = read(plain)?\n", "        c.noted(\"<\", c.got - 1, plain)\n        let inner = read(plain)?\n")
 open(p, "w").write(t + open(extra).read())
 P

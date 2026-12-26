@@ -218,7 +218,9 @@ pub fn draw_import(s: App, mut v: ui.View<Msg>, p: app.bring.Plan, c: app.look.I
                 }
             }
         }
-        sheet_buttons(s, mut v, "Import", .Link, p.count > 0 && !s.sharing.busy, c, .Sharing { msg: .Import })
+        let on = p.count > 0 && !s.sharing.busy
+        sheet_buttons(s, mut v, "Import", .Link, on, c, .Sharing { msg: .Import })
+        if on { v.key(.Enter, ui.Mods {}, .Sharing { msg: .Import }) }
     }
 }
 
