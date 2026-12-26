@@ -34,3 +34,7 @@ In rows three and four the old port gave what the caller's list said: a caller t
 Each differential also runs the normal form of every entry, long histories, ties, and the two forms of the domains.
 
 **Not checked.** The public suffix list is the harness's, not Blood's. No timing. **OWNER:** nothing.
+
+## Run again by the lead
+
+Seed 79, on both back ends, every test of the harness: 0 mismatches, 0 traps.

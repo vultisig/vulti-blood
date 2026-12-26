@@ -102,3 +102,48 @@ file-by-key-before-blob
 merge.blood
     o = std.text.cmp(a.blob, b.blob)
     o = std.text.cmp(a.key, b.key)
+
+every-dot-off-an-alternate
+quick.blood
+    let cut: view str = if t.len() > 0 && t.byte(t.len() - 1) == '.' { t[0..t.len() - 1] } else { t }
+    let n = t.len()\n    while n > 0 && t.byte(n - 1) == '.' { n = n - 1 }\n    let cut: view str = t[0..n]
+
+one-dot-off-the-login
+quick.blood
+    while to > 0 && t.byte(to - 1) == '.' { to = to - 1 }
+    if to > 0 && t.byte(to - 1) == '.' { to = to - 1 }
+
+a-customer-is-not-a-site
+quick.blood
+            return if shared && !www { h } else { d.domain.clone() }
+            return d.domain.clone()
+
+www-is-a-customer
+quick.blood
+            return if shared && !www { h } else { d.domain.clone() }
+            return if shared { h } else { d.domain.clone() }
+
+a-host-missing-from-the-table
+quick.blood
+"weebly.com", "windows.net",
+"weebly.com", "windows.example",
+
+numbers-are-names
+quick.blood
+    if h.contains(".") && ends_in_number(h) {
+    if false {
+
+octal-is-decimal
+quick.blood
+        radix = 8
+        radix = 10
+
+not-an-address-is-no-host
+quick.blood
+.Some(v) => show_ipv4(v), .None => h }
+.Some(v) => show_ipv4(v), .None => fail BadHost {} }
+
+a-last-number-too-large
+quick.blood
+last >= (4294967296u64 >> (8 * front))
+last > (4294967296u64 >> (8 * front))

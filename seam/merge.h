@@ -60,8 +60,10 @@ int32_t vb_merge_versions(const uint8_t *versions, size_t versions_len,
  * None). Out: ENTRY.
  * `domains`: DOMAINS, what the public suffix list says (the list is not
  * ported). It must have every `host` and alternate host of the logins that
- * is a valid name and not an IP address, spelled trimmed, without dots at
- * the end and in lower case, with what `normalize_host` gives for it. The
+ * is a valid name and neither an IP address nor a name of several labels
+ * whose last is a number, spelled without white space around it or dots at
+ * the end and in lower case, with its registrable domain (the name itself
+ * when it has none); what `normalize_host` gives for it is as good. The
  * reference reads the frame and then asks its own list; the Blood library
  * gives VB_NONE when it needs a name that is not there. */
 int32_t vb_merge_combine(const uint8_t *logins, size_t logins_len,

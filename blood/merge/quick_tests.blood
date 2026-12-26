@@ -3,17 +3,38 @@
 // and the addresses as Rust writes them.
 namespace merge.quick
 
+fn login(host: str) -> str {
+    let known = known()
+    try { site_of_login(host, known)? ?? "none" } catch { UnknownDomain { .. } => "unknown" }
+}
+
 fn site(host: str) -> str {
-    let known: Vec<Domain> = [
+    let known = known()
+    try { normalize_host(host, known)? } catch { BadHost { .. } => "bad", UnknownDomain { .. } => "unknown" }
+}
+
+fn known() -> Vec<Domain> {
+    [
         Domain { name: "login.bank.co.uk", domain: "bank.co.uk" },
         Domain { name: "localhost", domain: "localhost" },
+        Domain { name: "acme.okta.com", domain: "okta.com" },
+        Domain { name: "www.okta.com", domain: "okta.com" },
+        Domain { name: "okta.com", domain: "okta.com" },
+        Domain { name: "163", domain: "163" },
     ]
-    try { normalize_host(host, known)? } catch { BadHost { .. } => "bad", UnknownDomain { .. } => "unknown" }
+}
+
+test "shared hosting" {
+    assert site("acme.okta.com") == "acme.okta.com"
+    assert site("www.okta.com") == "okta.com" && site("okta.com") == "okta.com"
 }
 
 test "names" {
     assert site(" Login.BANK.co.uk. ") == "bank.co.uk"
-    assert site("\u{a0}localhost..\u{3000}") == "localhost"
+    assert site("\u{a0}localhost.\u{3000}") == "localhost"
+    // One dot is a full name's; more are no host, but in a login's own.
+    assert site("localhost..") == "bad" && login("localhost..") == "localhost"
+    assert login("login.bank.co.uk. .") == "bank.co.uk" && login("a..b") == "none"
     assert site("other.org") == "unknown"
     for h in ["", ".", "a..b", ".a", "bad host", "a_b.com", "münchen.de", "a.b:443", std.text.repeat("a", 254)] {
         assert site(h) == "bad"
@@ -32,6 +53,8 @@ test "addresses" {
     assert site("::ffff:1.2.3.4") == "::ffff:1.2.3.4"
     assert site("1::2.3.4.5") == "1::203:405"
     for h in ["::1%en0", ":::", "1:2:3:4:5:6:7:8:9", "12345::", "1.2.3.4::"] { assert site(h) == "bad" }
-    // Not an address, but a name by its letters.
-    assert site("256.1.1.1") == "unknown" && site("01.2.3.4") == "unknown"
+    // As browsers read them, or kept whole when they are none.
+    assert site("01.2.3.4") == "1.2.3.4" && site("127.1") == "127.0.0.1" && site("0x7f.0.0.1") == "127.0.0.1"
+    assert site("256.1.1.1") == "256.1.1.1" && site("nas.01") == "nas.01" && site("a.0xfffffffff") == "a.0xfffffffff"
+    assert site("163") == "163" && site("4.a") == "unknown"
 }

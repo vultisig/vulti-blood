@@ -8,7 +8,7 @@ use vulti_core::blob::FileRef;
 use vulti_core::item::Item;
 use vulti_core::merge::{stamped, FIELDS};
 use vulti_core::passkey::Passkey;
-use vulti_core::quick::normalize_host;
+use vulti_core::sites::normalize_host;
 use vulti_core::totp::{Algorithm, Totp};
 use vulti_core::vault::{Entry, PastPassword, SecondFactor};
 
@@ -45,20 +45,40 @@ pub fn run(m: &dyn Merge, c: &Case) -> Option<Vec<u8>> {
     }
 }
 
-/// What the public suffix list says of every name in the logins' sites.
+/// What a caller must pass in for these entries: each name in their sites
+/// that is no address, with its registrable domain as the public suffix list
+/// itself has it (`psl::domain_str`), or itself.
 pub fn domains_of(docs: &[Vec<u8>]) -> Vec<(String, String)> {
+    domains_with(docs, |name| psl::domain_str(name).unwrap_or(name).to_owned())
+}
+
+/// The same with what `normalize_host` gives for each name, which is as good.
+pub fn normalized_domains_of(docs: &[Vec<u8>]) -> Vec<(String, String)> {
+    domains_with(docs, |name| normalize_host(name).unwrap())
+}
+
+fn domains_with(docs: &[Vec<u8>], domain: fn(&str) -> String) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
     for e in docs.iter().filter_map(|d| parse(d)) {
         for h in std::iter::once(&e.host).chain(&e.alt_hosts) {
-            let name = h.trim().trim_end_matches('.').to_ascii_lowercase();
-            if let Ok(domain) = normalize_host(&name) {
-                if !out.iter().any(|(n, _)| *n == name) {
-                    out.push((name, domain));
-                }
+            let name = h.trim().trim_end_matches(|c: char| c == '.' || c.is_whitespace()).to_ascii_lowercase();
+            if normalize_host(&name).is_ok() && !address(&name) && !out.iter().any(|(n, _)| *n == name) {
+                let d = domain(&name);
+                out.push((name, d));
             }
         }
     }
     out
+}
+
+/// An IP address, or a name of several labels whose last is a number.
+fn address(name: &str) -> bool {
+    let bare = name.strip_prefix('[').and_then(|s| s.strip_suffix(']')).unwrap_or(name);
+    let number = |l: &str| match l.strip_prefix("0x") {
+        Some(hex) => hex.bytes().all(|b| b.is_ascii_hexdigit()),
+        None => l.bytes().all(|b| b.is_ascii_digit()),
+    };
+    bare.parse::<std::net::IpAddr>().is_ok() || name.rsplit_once('.').is_some_and(|(_, last)| number(last))
 }
 
 // ---------------------------------------------------------------- entries
@@ -102,6 +122,38 @@ const HOSTS: [&str; 34] = [
     "1:0:3:4:5:6:7:8",
     "fe80::1%en0",
 ];
+
+/// Hosts that sites.rs reads otherwise than at f20e784a.
+const SITES: [&str; 40] = [
+    "bank.com", "bank.com.", "bank.com..", "www.Bank.com...", "bank.com. .", " bank.com.. ", "login.bank.com..", "bank..com",
+    "acme.okta.com", "beta.okta.com", "a.acme.okta.com", "okta.com", "www.okta.com", "acme.okta.com..", "ACME.okta.com.",
+    "acme.eu.auth0.com", "acme.zendesk.com", "beta.zendesk.com", "bucket.s3.amazonaws.com", "acme.blob.core.windows.net",
+    "10.0.0.1", "10.0.0.01", "10.0.0.1..", "127.1", "127.0.0.1", "0x7f.0.0.1", "0X7F.1", "10.0.0.010", "nas.01", "nas.1", "256.1.1.1",
+    "163", "1.2.65536", "1.2.3.4.5", "a.0xfffffffff", "a.0x", "localhost..", "[::1]..", "1.18446744073709551616", "1.2.65535",
+];
+
+/// Logins put together whose sites are among [`SITES`].
+pub fn random_sites(r: &mut Rng) -> Case {
+    let at = r.below(40) as usize;
+    let near = |r: &mut Rng| {
+        let i = if r.chance(2, 3) { at + r.below(8) as usize } else { r.below(40) as usize };
+        SITES[i % 40].to_string()
+    };
+    let docs: Vec<Vec<u8>> = (0..1 + r.below(3))
+        .map(|i| {
+            let host = near(r);
+            let alt_hosts = (0..r.below(7)).map(|_| near(r)).collect();
+            crate::reference::write(&Entry { host, alt_hosts, ..by_hand(&format!("e{i}"), 20 + r.below(9)) })
+        })
+        .collect();
+    Case::new("combine", docs)
+}
+
+/// [`random_cases`], one in six of them of [`random_sites`].
+pub fn any_cases(seed: u64, n: usize) -> Vec<Case> {
+    let mut r = Rng::new(seed);
+    (0..n).map(|_| if r.chance(1, 6) { random_sites(&mut r) } else { random_case(&mut r) }).collect()
+}
 
 pub fn time(r: &mut Rng) -> u64 {
     if r.chance(1, 8) {
@@ -201,12 +253,10 @@ fn file(r: &mut Rng) -> FileRef {
 }
 
 fn item(r: &mut Rng) -> Item {
-    let mut it = Item {
-        kind: r.pick(&["card", "wifi", "note", "ssh", "of tomorrow"]).to_string(),
-        title: text(r),
-        folder: r.pick(&["", "", "Work"]).to_string(),
-        ..Item::default()
-    };
+    let mut it = Item::default();
+    it.kind = r.pick(&["card", "wifi", "note", "ssh", "of tomorrow"]).to_string();
+    it.title = text(r);
+    it.folder = r.pick(&["", "", "Work"]).to_string();
     for _ in 0..r.below(5) {
         let key = match r.below(4) {
             0 => text(r),
@@ -953,6 +1003,18 @@ pub fn cases() -> Vec<Case> {
 
     let n = 1000 - out.len();
     out.extend((0..n).map(|_| random_case(&mut r)));
+    // ---- the site rules since f20e784a ----
+    for h in SITES {
+        let x = Entry { host: h.into(), alt_hosts: vec!["b.org".into()], ..by_hand("b", 30) };
+        let y = Entry { alt_hosts: vec![h.into(), "10.0.0.1".into(), "bank.com".into(), "okta.com".into()], ..by_hand("a", 20) };
+        out.push(Case::new("combine", vec![j(&x), j(&y)]));
+    }
+    out.extend((0..160).map(|_| random_sites(&mut r)));
+    // Every domain of the table.
+    for h in vulti_core::sites::SHARED_HOSTING {
+        let x = Entry { host: "bank.com".into(), alt_hosts: vec![format!("acme.{h}"), format!("b.acme.{h}"), format!("www.{h}")], ..by_hand("b", 30) };
+        out.push(Case::new("combine", vec![j(&x)]));
+    }
     out
 }
 

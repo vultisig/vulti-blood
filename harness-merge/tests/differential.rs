@@ -3,7 +3,7 @@
 
 use vb_kit::{Rng, Tally};
 use vb_merge::blood::Blood;
-use vb_merge::gen::{entry, random_cases, run, version_of};
+use vb_merge::gen::{any_cases, entry, normalized_domains_of, random_sites, run, version_of};
 use vb_merge::reference::{parse, write, RustRef};
 use vb_merge::{frame_entries, Merge};
 use vulti_core::vault::{Entry, PastPassword};
@@ -18,7 +18,7 @@ fn blood_agrees_with_the_reference_on_random_cases() {
     let (n, seed) = (env("VB_DIFF_CASES", 5_000) as usize, env("VB_DIFF_SEED", 1));
     let mut t = Tally::new();
     let mut with = 0;
-    for (i, c) in random_cases(seed, n).iter().enumerate() {
+    for (i, c) in any_cases(seed, n).iter().enumerate() {
         let want = run(&RustRef, c);
         with += want.is_some() as usize;
         let got = run(&blood, c);
@@ -39,7 +39,7 @@ fn blood_gives_the_same_normal_form() {
     let (n, seed) = (env("VB_DIFF_CASES", 5_000) as usize, env("VB_DIFF_SEED", 1));
     let mut t = Tally::new();
     let mut some = 0;
-    for (i, doc) in random_cases(seed, n).iter().flat_map(|c| &c.docs).enumerate() {
+    for (i, doc) in any_cases(seed, n).iter().flat_map(|c| &c.docs).enumerate() {
         let want = parse(doc).map(|e| write(&vulti_core::merge::normal(&e)));
         some += want.is_some() as usize;
         t.case("normal", i + 1, want.as_deref(), blood.normal(doc).as_deref(), blood.take_trap().as_ref());
@@ -116,5 +116,25 @@ fn blood_settles_ties_by_every_part() {
         }
     }
     println!("{}", t.report());
+    t.assert_clean();
+}
+
+/// The domains may be what the public suffix list says, as everywhere here, or
+/// what `normalize_host` gives.
+#[test]
+fn blood_takes_either_form_of_the_domains() {
+    let Some(blood) = Blood::load_or_skip() else { return };
+    let mut r = Rng::new(env("VB_DIFF_SEED", 1));
+    let (mut t, mut other) = (Tally::new(), 0);
+    for i in 0..(env("VB_DIFF_CASES", 5_000) / 5) as usize {
+        let mut c = random_sites(&mut r);
+        let want = run(&RustRef, &c);
+        let domains = normalized_domains_of(&c.docs);
+        other += (domains != c.domains) as usize;
+        c.domains = domains;
+        t.case("combine", i + 1, want.as_deref(), run(&blood, &c).as_deref(), blood.take_trap().as_ref());
+    }
+    println!("{other} with other domains\n{}", t.report());
+    assert!(other > 0);
     t.assert_clean();
 }
