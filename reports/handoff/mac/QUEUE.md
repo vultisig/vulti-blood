@@ -217,6 +217,15 @@ anywhere.
     Test vaults only; the real app and its data are not touched. The tap
     writes names, kinds and lengths only, never key bytes: read the patch
     first and stop if it would write more.
+23. **What Blood's graphics memory is for** (355 MB drawing against a bare
+    Metal window's 204 and SwiftUI's 19). After entry 19's `sysprobe
+    check`, main at `f70b1f89` or later, `build.sh` run again first, about
+    3 minutes with the window left alone:
+    `mac/ui-probes/system/parts.sh ~/blood-ui /tmp/sysprobe-out 2>&1 | tee /tmp/parts.txt`
+    Send the whole output. Reading: `ui/system.md` section 4. Not yet
+    compiled by Apple's compiler: report each error with its mend. Compare
+    first: the probe's own highest graphics figure should be near vmmap's
+    311 MB; if not, say so.
 
 ## Done
 
