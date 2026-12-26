@@ -1,0 +1,196 @@
+// What Blood's own graphics memory is made of. A bare Metal window, without Blood, takes on what Blood's renderer has, one thing at a
+// time, and says what each costs. Shaders and blending are Blood's own; what is drawn is one full-window rectangle a pipeline.
+//   parts <shaders.metallib> ladder [first=copy|pipelines]     one after another, then still, then at ever slower rates
+//   parts <shaders.metallib> letgo=nothing|pipelines|queue     all at once, then still after dropping that much
+#import <Cocoa/Cocoa.h>
+#include "gputrace.h"
+
+enum { PIPES = 9, SIDE = 2048 };
+static NSString *const kNames[PIPES][2] = {
+    { @"quad_vs", @"quad_fs" }, { @"tri_vs", @"tri_fs" }, { @"glyph_vs", @"glyph_fs" }, { @"glyph_vs", @"color_glyph_fs" }, { @"glyph_vs", @"icon_fs" },
+    { @"stroke_vs", @"stroke_fs" }, { @"image_vs", @"image_fs" }, { @"vs_fullscreen", @"fs_blur" }, { @"vs_frosted", @"fs_frosted" } };
+
+static id<MTLDevice> g_dev;
+static id<MTLCommandQueue> g_queue;
+static id<MTLLibrary> g_lib;
+static CAMetalLayer *g_layer;
+static id<MTLRenderPipelineState> g_pipe[PIPES];
+static bool g_use[PIPES], g_copy, g_second;
+static id<MTLTexture> g_atlas;
+static id<MTLBuffer> g_inst, g_uni, g_stage;
+static double g_took_ms = -1;
+static dispatch_source_t g_timer;
+
+static NSString *option(NSString *name, NSString *otherwise) {
+    for (NSString *a in NSProcessInfo.processInfo.arguments)
+        if ([a hasPrefix:[name stringByAppendingString:@"="]]) return [a substringFromIndex:name.length + 1];
+    return otherwise;
+}
+// As build_pipeline in metal_mac.m.
+static void make_pipe(int i) {
+    MTLRenderPipelineDescriptor *pd = [[MTLRenderPipelineDescriptor alloc] init];
+    pd.vertexFunction = [g_lib newFunctionWithName:kNames[i][0]];
+    pd.fragmentFunction = [g_lib newFunctionWithName:kNames[i][1]];
+    MTLRenderPipelineColorAttachmentDescriptor *c = pd.colorAttachments[0];
+    c.pixelFormat = MTLPixelFormatBGRA8Unorm_sRGB;
+    if (i != 7) {
+        MTLBlendFactor dst = i == 0 ? MTLBlendFactorOneMinusSource1Alpha : MTLBlendFactorOneMinusSourceAlpha;
+        c.blendingEnabled = YES;
+        c.sourceRGBBlendFactor = MTLBlendFactorOne;
+        c.sourceAlphaBlendFactor = i == 8 ? MTLBlendFactorSource1Alpha : MTLBlendFactorOne;
+        c.destinationRGBBlendFactor = dst;
+        c.destinationAlphaBlendFactor = dst;
+    }
+    NSError *err = nil;
+    g_pipe[i] = [g_dev newRenderPipelineStateWithDescriptor:pd error:&err];
+    if (!g_pipe[i]) printf("parts: %s: %s\n", kNames[i][1].UTF8String, err.localizedDescription.UTF8String);
+}
+static void make_atlas(void) {
+    MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR8Unorm width:SIDE height:SIDE mipmapped:NO];
+    td.usage = MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget;
+    td.storageMode = MTLStorageModePrivate;
+    g_atlas = [g_dev newTextureWithDescriptor:td];
+}
+static void draw_with(id<MTLRenderCommandEncoder> e, int i) {
+    if (!g_use[i] || !g_pipe[i]) return;
+    [e setRenderPipelineState:g_pipe[i]];
+    // Every index a shader of Blood's reads has a buffer of 64 KB behind it.
+    for (NSUInteger k = 0; k < 5; k++) {
+        [e setVertexBuffer:k == 0 ? g_inst : g_uni offset:0 atIndex:k];
+        [e setFragmentBuffer:k == 0 || k == 2 ? g_inst : g_uni offset:0 atIndex:k];
+    }
+    [e setFragmentTexture:g_atlas atIndex:0];
+    [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6 instanceCount:1];
+}
+static void draw(void) {
+    @autoreleasepool {
+        double t = CACurrentMediaTime();
+        id<CAMetalDrawable> d = [g_layer nextDrawable];
+        if (!d || !g_queue) return;
+        id<MTLCommandBuffer> cb = [g_queue commandBuffer];
+        if (g_copy) {
+            id<MTLBlitCommandEncoder> b = [cb blitCommandEncoder];
+            [b copyFromBuffer:g_stage sourceOffset:0 sourceBytesPerRow:64 sourceBytesPerImage:64 * 64 sourceSize:MTLSizeMake(64, 64, 1)
+                    toTexture:g_atlas destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
+            [b endEncoding];
+        }
+        for (int pass = 0; pass < (g_second ? 2 : 1); pass++) {
+            MTLRenderPassDescriptor *p = [MTLRenderPassDescriptor renderPassDescriptor];
+            p.colorAttachments[0].texture = d.texture;
+            p.colorAttachments[0].loadAction = pass == 0 ? MTLLoadActionClear : MTLLoadActionLoad;
+            p.colorAttachments[0].storeAction = MTLStoreActionStore;
+            id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:p];
+            for (int i = 0; i < PIPES; i++) draw_with(e, i);
+            [e endEncoding];
+        }
+        [cb presentDrawable:d];
+        [cb addCompletedHandler:^(id<MTLCommandBuffer> done) {
+            if (done.error) printf("parts: %s\n", done.error.localizedDescription.UTF8String);
+            g_took_ms = (CACurrentMediaTime() - t) * 1000.0;
+        }];
+        [cb commit];
+    }
+}
+static void every(double s) { // 0: stand still
+    if (g_timer) dispatch_source_cancel(g_timer);
+    g_timer = nil;
+    if (s <= 0) return;
+    g_timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+    dispatch_source_set_timer(g_timer, DISPATCH_TIME_NOW, (uint64_t)(s * NSEC_PER_SEC), NSEC_PER_MSEC);
+    dispatch_source_set_event_handler(g_timer, ^{ draw(); });
+    dispatch_resume(g_timer);
+}
+
+// ---- steps ----
+
+static NSMutableArray *g_steps;
+static double g_before;
+static void step(NSString *name, double seconds, void (^act)(void)) { [g_steps addObject:@[ name, @(seconds), [act copy] ]]; }
+static void go(void) {
+    if (g_steps.count == 0) exit(0);
+    NSArray *s = g_steps.firstObject;
+    [g_steps removeObjectAtIndex:0];
+    g_before = gt_memory().graphics;
+    gt_window();
+    ((void (^)(void))s[2])();
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)([s[1] doubleValue] * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        double g = gt_memory().graphics;
+        pthread_mutex_lock(&g_gt_mu);
+        printf("%-44s %+8.1f MB  now %6.1f  lowest %6.1f  highest %6.1f  last frame %.1f ms\n", [s[0] UTF8String], g - g_before, g, g_gt_low, g_gt_high, g_took_ms);
+        fflush(stdout);
+        pthread_mutex_unlock(&g_gt_mu);
+        go();
+    });
+}
+static void step_copy(void) {
+    step(@"glyph atlas, 2048 by 2048, made", 0.5, ^{ make_atlas(); });
+    step(@"  a copy pass into it in each frame", 0.8, ^{ g_copy = true; });
+}
+static void step_pipes(void) {
+    for (int i = 0; i < PIPES; i++) {
+        step([NSString stringWithFormat:@"pipeline %@ made", kNames[i][1]], 0.5, ^{ make_pipe(i); });
+        step(@"  and drawn with", 0.8, ^{ g_use[i] = true; });
+    }
+}
+
+int main(int argc, char **argv) {
+    @autoreleasepool {
+        if (argc < 3) { fprintf(stderr, "parts <shaders.metallib> ladder | letgo=nothing|pipelines|queue\n"); return 2; }
+        NSString *drop = option(@"letgo", @"");
+        [NSApplication sharedApplication];
+        [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+        NSWindow *win = [[NSWindow alloc] initWithContentRect:NSMakeRect(200, 200, 700, 560) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+        win.releasedWhenClosed = NO;
+        g_dev = MTLCreateSystemDefaultDevice();
+        g_queue = [g_dev newCommandQueue];
+        g_layer = [CAMetalLayer layer];
+        g_layer.device = g_dev;
+        g_layer.pixelFormat = MTLPixelFormatBGRA8Unorm_sRGB;
+        g_layer.contentsScale = win.backingScaleFactor;
+        g_layer.drawableSize = CGSizeMake(700 * win.backingScaleFactor, 560 * win.backingScaleFactor);
+        win.contentView.layer = g_layer;
+        win.contentView.wantsLayer = YES;
+        NSError *err = nil;
+        g_lib = [g_dev newLibraryWithURL:[NSURL fileURLWithPath:@(argv[1])] error:&err];
+        if (!g_lib) { fprintf(stderr, "parts: %s\n", err.localizedDescription.UTF8String); return 1; }
+        g_inst = [g_dev newBufferWithLength:65536 options:MTLResourceStorageModeShared];
+        g_uni = [g_dev newBufferWithLength:65536 options:MTLResourceStorageModeShared];
+        g_stage = [g_dev newBufferWithLength:65536 options:MTLResourceStorageModeShared];
+        float rect[4] = { 0, 0, 700, 560 }, uniforms[3] = { 700, 560, (float)win.backingScaleFactor };
+        memcpy(g_inst.contents, rect, sizeof(rect));
+        memcpy(g_uni.contents, uniforms, sizeof(uniforms));
+        [win makeKeyAndOrderFront:nil];
+        [NSApp activate];
+        gt_start(true);
+        g_steps = [NSMutableArray array];
+        step(@"window, device, queue, library; nothing drawn", 1.0, ^{});
+        if (drop.length > 0) {
+            step(@"everything at once, 20 frames a second", 3.0, ^{
+                make_atlas();
+                for (int i = 0; i < PIPES; i++) { make_pipe(i); g_use[i] = true; }
+                g_copy = g_second = true;
+                every(0.05);
+            });
+            step([@"still for 0.5 s after dropping: " stringByAppendingString:drop], 0.5, ^{
+                every(0);
+                if (![drop isEqual:@"nothing"]) { for (int i = 0; i < PIPES; i++) g_pipe[i] = nil; g_lib = nil; }
+                if ([drop isEqual:@"queue"]) g_queue = nil;
+            });
+            for (int k = 0; k < 8; k++) step(@"  half a second later", 0.5, ^{});
+        } else {
+            step(@"an empty pass, 20 frames a second", 1.5, ^{ every(0.05); });
+            if ([option(@"first", @"copy") isEqual:@"copy"]) { step_copy(); step_pipes(); }
+            else { step(@"glyph atlas, 2048 by 2048, made", 0.5, ^{ make_atlas(); }); step_pipes(); step(@"  a copy pass into it in each frame", 0.8, ^{ g_copy = true; }); }
+            step(@"a second pass over the same window", 0.8, ^{ g_second = true; });
+            step(@"still", 0.5, ^{ every(0); });
+            for (int k = 0; k < 8; k++) step(@"  half a second later", 0.5, ^{});
+            step(@"one frame after that", 0.4, ^{ draw(); });
+            step(@"still", 5.0, ^{});
+            for (NSNumber *s in @[ @0.25, @0.5, @1.0, @2.0, @4.0 ])
+                step([NSString stringWithFormat:@"one frame every %.2f s", s.doubleValue], fmax(4.0, s.doubleValue * 2.5), ^{ every(s.doubleValue); });
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{ go(); });
+        [NSApp run];
+    }
+    return 0;
+}

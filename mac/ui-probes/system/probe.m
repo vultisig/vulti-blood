@@ -8,6 +8,7 @@
 #include <objc/runtime.h>
 #include <mach/mach.h>
 #include <mach/mach_vm.h>
+#include "gputrace.h"
 #include <stdint.h>
 
 uint64_t blood_mac_surface_attach(uint64_t host, uint32_t slot, void *view);
@@ -108,6 +109,9 @@ uint64_t probe_mode(void) {
         NSData *d = [[NSPasteboard pasteboardWithName:board] dataForType:NSPasteboardTypePNG];
         exit(d == nil ? 2 : [d isEqual:marked()] ? 0 : 3);
     }
+    // Before Blood makes its window: `sysprobe window trace=1`, for parts.sh.
+    static bool traced = false;
+    if (!traced && [option(@"trace", @"0") isEqual:@"1"]) { traced = true; gt_start(false); gt_watch_metal(); }
     if ([args containsObject:@"check"]) return 1;
     if ([args containsObject:@"frames"]) return 3;
     return [args containsObject:@"window"] ? 2 : 0;

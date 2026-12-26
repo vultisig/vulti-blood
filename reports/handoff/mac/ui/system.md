@@ -70,15 +70,36 @@ Mac's own Objective-C comes on top and was not measured.
 
 ## 4. The memory
 
-Answered by the second run (`system-mac-2.md`, section 3). Nothing to run.
+From the second run (`system-mac-2.md`, section 3), and one more to run: what Blood's own 141 MB are.
 
 - **The large figure is there only while something is drawn.** Five seconds after the last frame Blood has 49 MB. A bare SwiftUI window has 19, bare AppKit 15.
 - **While drawing: 355 MB.** 170 MB of it any window has that draws with Metal, Blood or not. 141 MB more are Blood's own. They are the driver's memory ("owned unmapped (graphics)"),
   50 blocks against 32.
 - **Not the cause:** the see-through canvas, the views behind it, a history of frames. Nor the number of drawables: the 12.3 MB of IOSurface are exactly two of this window's
   (1400 by 1120 pixels, 4 bytes each, 6.3 MB), so at two frames a second the third is never made, and forbidding it changes nothing.
-- **Not shown:** what the 141 MB are for. Shaders and pipelines fit, but nothing has separated them. A probe that makes them one after another would.
+- **Not shown:** what the 141 MB are for.
 - **What follows for the app:** let a window that shows nothing new stand still. One code that ticks keeps all of it in use (`system-audit.md`, first line).
+
+**To run**, after step 2, some 3 minutes, windows come and go:
+
+```sh
+mac/ui-probes/system/parts.sh ~/blood-ui /tmp/sysprobe-out 2>&1 | tee /tmp/parts.txt     # send the whole of it
+```
+
+A bare Metal window takes on what Blood's renderer has, one thing at a time, with Blood's own compiled shaders, and says what each adds while it draws 20 frames a second.
+Then Blood's own window, saying what it makes and how the memory follows. The figures come from the process itself (`task_info`, the graphics it is charged for). Before reading
+on, compare one with `vmmap`: Blood's highest should be near the 311 MB of the second run. If not, the ledger counts something else, and only the blocks at the end hold.
+
+| Question | Where it shows | What would follow (the render session's to mend) |
+|---|---|---|
+| Is it the pipelines? | "pipeline .. made" and "and drawn with" add a like amount each, in both orders | fewer pipelines, or one shader for several kinds |
+| Is it the copy pass? Blood uploads glyphs with one, a bare window has none | "a copy pass into it" adds a large step, in both orders | upload glyphs without a copy pass, or only in frames that have new ones |
+| Is it a fixed cost of the first new kind of work? | the large step comes with whatever is first, and moves when the order is turned round | little to gain by removing any one thing |
+| How long until it goes, and does letting go of pipelines or the queue hasten it? | the three "let go" runs, half a second a line | if dropping them helps: let go when a window has stood still. If not: nothing to do, the driver does it |
+| How often may a still window draw? | "one frame every ..": the slowest rate at which the lowest figure falls | the rate a ticking code should keep to |
+| What does it cost to come back? | "last frame" of "one frame after that" | whether letting go would be seen |
+
+What this cannot say: the rectangle it draws is empty, so a cost that comes only with much to draw is missed. Blood's own trace would show that.
 
 ## 5. With a person
 
