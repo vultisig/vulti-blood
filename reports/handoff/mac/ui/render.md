@@ -1,6 +1,6 @@
 # For the Mac agent: smooth frames and glass (topic render)
 
-Toolkit: vultisig/blood `vulti/ui-render` at `0b4759e0` or later (holds `vulti/ui-all` at `12810856` and `vulti/ui-secure` at `4b88ec5a`). Written without a Mac: **expect compile errors**
+Toolkit: vultisig/blood `vulti/ui-render` at `e6f49289` or later (holds `vulti/ui-all` at `71c08a0f`). Written without a Mac: **expect compile errors**
 in `pkg/ui/mac/metal_mac.m` (class `UiFrameTimes`, the present and completion handlers), in `shell_mac.m` and in `SwiftFrames.swift`.
 
 **The question:** is Blood faster and smoother than SwiftUI on this Mac, and did the changes help?
