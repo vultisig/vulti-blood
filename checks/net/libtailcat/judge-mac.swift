@@ -6,7 +6,7 @@ func text(_ f: (UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>, UnsafeMutabl
     var out: UnsafeMutablePointer<CChar>?, err: UnsafeMutablePointer<CChar>?
     let s = f(&out, &err)
     defer { tc_free(out); tc_free(err) }
-    return s == Int32(TC_OK.rawValue) ? out.map { String(cString: $0) } : nil
+    return s == Int32(TC_OK) ? out.map { String(cString: $0) } : nil
 }
 
 /// Whether a server and a client of our own find each other at the relay of `region` (JSON) within 9 seconds.

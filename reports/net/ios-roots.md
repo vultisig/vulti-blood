@@ -1,6 +1,6 @@
 # The relay's certificate on iOS (decision 29)
 
-2026-12-26. An experiment; no cryptographer has read it. **Nothing here has run on iOS, on a simulator or on a Mac.** RAN: on Linux x86-64. READ: in source.
+2026-12-26. An experiment; no cryptographer has read it. **The Mac session has since run its part** (`../handoff/mac/first-build-attempt-4-stack-ios.md`): `ChainJudge.swift` compiles unchanged for macOS, the simulator and iPhone; Apple's judge gives all seven expected answers on the Mac; in a simulator upstream's roots fail with `Error.Io { fault: macos keychain: Function not implemented }`. **Neither Apple's judge nor tailcat has run on iOS, in a simulator or on a phone.** The rest here: RAN: on Linux x86-64. READ: in source.
 
 ## Facts for the issue
 

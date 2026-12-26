@@ -14,7 +14,7 @@
 | Joining the relay again | **done**: transfers with the real tailcat live through it | `tailcat.md` |
 | Relay choice | **done on loopback**, as the apps choose | `relaymap.md` |
 | **Drop-in library**: libtailcat's C interface over it (first Mac build, decision 27) | **works on Linux** with the Go library both ways, and **on a Mac**, in the app too, at fb6d7c4b | `libtailcat.md` |
-| The relay's certificate on iOS (decision 29): judged by Apple through the app | the gate **works on Linux** with a stand-in judge; the Swift is not compiled, nothing has run on iOS | `ios-roots.md` |
+| The relay's certificate on iOS (decision 29): judged by Apple through the app | the gate **works on Linux** with a stand-in judge and **on a Mac** with Apple's; the Swift compiles for iOS, nothing has run there | `ios-roots.md` |
 | Post-quantum exchange with the relay (X25519MLKEM768); Let's Encrypt's roots as a fallback | **work**, also with Tailscale's public relay; no Mac yet; not the fallback on iOS | `post-quantum.md` |
 | SACK and CUBIC (from gVisor) | **work**, both back ends beside gVisor; packets that change order still slower | `tcp6.md` |
 | Direct paths, moving between networks | **work on Linux** with the real tailcat, also between two homes behind routers made here; IPv4 alone; on one Mac; never between real networks | `direct.md` |
