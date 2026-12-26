@@ -1,0 +1,4 @@
+01-view-escapes-regression	https://github.com/anomalyco/blood/issues/7225
+02-volatile-zero-helper-dropped	https://github.com/anomalyco/blood/issues/7226
+03-release-cc-ignored-for-cdylib	https://github.com/anomalyco/blood/issues/7227
+04-blood-swift-calls-twice	https://github.com/anomalyco/blood/issues/7228
