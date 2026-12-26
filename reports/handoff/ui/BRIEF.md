@@ -125,3 +125,16 @@ coordinator decides the order of merging into `vulti/ui-all`.
 - Bonus, after parity: the glass look. The `render` session builds the
   material in the toolkit; screens use it through the theme only, so it
   can be turned on and off in one place.
+
+## Added 2026-12-26 18:05 UTC: decision 41, responsive, portrait only
+
+- Screens lay themselves out for the size they get, as the Swift's do: one
+  layout code for the Mac window at any size from its smallest (460 by 600
+  points) up, and later for phone screens. Sizes come from the window and
+  the safe area, never from constants for one device.
+- Portrait shapes only; no landscape or wide multi-column design. A window
+  dragged wide behaves as the Swift's does (read it: what grows, what stays
+  centred at a largest width).
+- Layout tests run each screen at the smallest window, the default, a tall
+  one and a wide one, and at text zoom 0.75 and 1.6: nothing clipped,
+  nothing overlapping, the Swift's numbers at the default.

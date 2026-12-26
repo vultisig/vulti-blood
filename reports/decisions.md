@@ -379,3 +379,13 @@ strength of this message.
     after parity (decision 39): Apple's glass look and feel of this year's
     systems (translucent, refracting, moving with the content). Where the
     Swift app already has it, it is part of parity, not a bonus.
+
+41. **2026-12-26, the owner**: "and it should be device-screen responsive
+    (like swift) / portrait only". So the Blood screens lay themselves out
+    for the size they are given, as the Swift's do, and are built for
+    portrait shapes only. Read by the coordinator against the Swift at
+    3f6bfc16: the iPhone app allows portrait only (`apple/Phone/Info.plist`
+    line 93); the Mac window is portrait-shaped, at least 460 by 600
+    points, resizable, with a second window of 640 by 760 by default
+    (`apple/Mac/VultiMacApp.swift` lines 38 to 64). No landscape or wide
+    multi-column layout is to be designed.
