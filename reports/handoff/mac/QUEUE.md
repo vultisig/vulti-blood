@@ -115,6 +115,15 @@ anywhere.
     on the kept relay, switch, and fall back as the table there says; a few
     connections only. Do NOT apply `Link.swift.patch` (1 s to 5 s): that
     one waits for the owner.
+16. **Toolkit, secure part**: `reports/handoff/mac/ui/secure.md`,
+    vultisig/blood `vulti/ui-secure` at `e9630447` (= `vulti/ui-all` now;
+    it holds the system part too). It needs the fork's compiler and a std
+    store rebuilt from this branch (std gained two functions). The scripted
+    check of about 40 seconds: secret field, secure keyboard input on and
+    off with focus, concealed clipboard cleared after its time and after a
+    trap, a crash and a kill. Expect Objective-C compile errors first. Use
+    a made-up test secret only. The seven points for a person go to "Needs
+    the owner".
 
 ## Done
 
