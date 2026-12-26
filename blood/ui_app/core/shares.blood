@@ -1,0 +1,65 @@
+// The vault's sharing record and its activity, as a change of the open vault: `ShareOps.state`, `record`,
+// `VaultSession.changeShared` and `note` (apple/Shared/Core/Sharing.swift 15 to 40, VaultSession.swift 158 to 188 and 264).
+// What a member is given is the core's to say (`mac.grants`), here and in the Swift app.
+namespace app.shares
+
+/// The vault's state; one that has never shared shares nothing with nobody.
+pub fn state(o: app.session.Open) -> mac.sharing.State { if o.contents.shared is .Some(s) { s.clone() } else { mac.sharing.State {} } }
+
+fn state_frame(s: mac.sharing.State) -> std.bytes.Bytes { let b = std.bytes.Bytes.new(); mac.sharing.put_state(mut b, s); b }
+
+/// The entries as a call takes them. SECRET: wipe it.
+pub fn entries_frame(all: [vault.entry.Entry]) -> std.bytes.Bytes {
+    let room: u64 = 4
+    for e in all { room += mac.wire.room_of(e) }
+    let b = std.bytes.Bytes.with_capacity(room)
+    b.push_u32_le(all.len().to_u32())
+    for e in all { mac.wire.put_entry(mut b, e) }
+    b
+}
+
+/// Saves `new`, which must come from `state` with its `base` kept: what differs from that is recorded as changed now, so that
+/// a change made on another device at the same time is merged with it and not lost.
+pub fn change(mut o: app.session.Open, new: mac.sharing.State, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let s = new.clone()
+    if s.created_at == 0 { s.created_at = now; s.updated_at = now } else { s.updated_at = std.num.max(now, s.updated_at + 1) }
+    let f = state_frame(s)
+    let b = app.call.answer(4096 + 2 * f.len(), |mut out| mac.sharing.vb_mac_shared_entry(f, mut out))?
+    let i = mac.wire.In.new(b)
+    let e = i.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "sharing" } }
+    o.save(e, now)?
+}
+
+/// The ids of what the member `id` is given: what is shared with it, and its secret keys (`ShareOps.ids`).
+pub fn given(o: app.session.Open, id: str) -> std.BTreeSet<str> {
+    let s = state(o)
+    s.for_member(id)
+    let f = state_frame(s)
+    let all = entries_frame(o.contents.entries)
+    defer all.zeroize()
+    let out: std.BTreeSet<str> = std.BTreeSet.new()
+    let b = try { app.call.answer(4096 + 24 * o.contents.entries.len(), |mut out| mac.grants.vb_mac_shared_ids(f, all, mut out))? } catch { _ => return out }
+    let i = mac.wire.In.new(b)
+    for x in i.texts() ?? [] { let _ = out.insert(x.clone()) }
+    out
+}
+
+/// What goes into the vault's activity. `site` and `name` as `activityEvent` has them.
+pub struct Done { kind: str, site: str = "", name: str = "", count: u64 = 0 }
+
+/// Writes `all` in the vault's activity. One that cannot be written changes nothing else: it is no reason to stop.
+pub fn note(mut o: app.session.Open, all: [Done], now: u64) -> bool needs { app.device.Disk, key_shares.Vc } {
+    if all.is_empty() || !o.there() { return false }
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(all.len().to_u32())
+    try {
+        for d in all {
+            let e = app.call.answer(512, |mut out| mac.activity.vb_mac_activity_event(std.bytes.of_str(d.kind), std.bytes.of_str(d.site), std.bytes.of_str(d.name), std.num.min(d.count, 4294967295), now, mut out))?
+            b.push_bytes(e)
+        }
+        let r = app.call.checked(256, |mut out| mac.activity.vb_mac_unlocked_vault_add_activity(o.unlocked, o.stored.vault, o.stored.log, o.stored.device.to_u64(), b, now, mut out))?
+        if r.len() < 2 || r.byte(1) == 0 { return false }
+        o.reconcile(now)?
+        true
+    } catch { _ => false }
+}

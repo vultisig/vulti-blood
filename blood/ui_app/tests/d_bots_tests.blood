@@ -1,0 +1,544 @@
+/// A bot that asks for logins: who is asked for what, what it gets and until when. The cases of the Swift's own test
+/// (apple/Harness/LoginAsksTest.swift), its limits, two devices of one vault, and the sheet and the pages. What is sealed for the
+/// bot is opened here with the bot's key.
+namespace app.d_bots_tests
+
+const T0: u64 = 1766700000
+const DAY: u64 = 86400
+
+fn read(t: str) -> app.link.In fails { app.call.Fault } { app.link.read(std.bytes.of_str(t))? }
+fn ids_json(ids: [str]) -> str { std.text.from_utf8_lossy(app.bots.texts(ids)) }
+/// One ask, as a bot sends it.
+fn ask(id: str, ids: [str], more: str) -> str { "{\"id\":\"$id\",\"logins\":${ids_json(ids)},${if more.is_empty() { "\"purpose\":\"use\",\"reason\":\"pay the bill\"" } else { more }},\"agent\":\"Helper\"}" }
+fn hello(all: Vec<str>) -> str { "{\"t\":\"share_hello\",\"login_asks\":[${std.text.join(all, ",")}]}" }
+fn told(all: [app.bots.Out], way: u64) -> str { let out: Vec<str> = []; for o in all { if o.way == way { out.push(std.text.from_utf8_lossy(o.message)) } }; std.text.join(out, "\n") }
+fn waiting(m: app.bots.Model) -> str { let out: Vec<str> = []; for p in m.pending { out.push(p.id.clone()) }; std.text.join(out, " ") }
+fn sent(mut m: app.bots.Model) -> Vec<app.bots.Out> { std.mem.replace(mut m.out, []) }
+fn did(mut m: app.bots.Model) -> str { let out: Vec<str> = []; for d in std.mem.replace(mut m.did, []) { out.push("${d.kind} ${d.name} ${d.site} ${d.count}") }; std.text.join(out, "; ") }
+
+fn helper(id: str, name: str) -> app.bots.Member {
+    let m = app.bots.Member { id: id.clone(), name: name.clone() }
+    for i in 0..60 { m.logins.push(app.bots.Login { id: "login-$i", host: "login-$i.example", username: "u" }) }
+    m
+}
+
+test "a bot's asks: the limits" {
+    let who = helper("bot-1", "Helper")
+    let m = app.bots.Model {}
+    let w = m.open_way("bot-1", [], T0)
+    let many: Vec<str> = []
+    for i in 0..51 { many.push("login-$i") }
+    let fifty: Vec<str> = []
+    for i in 0..50 { fifty.push("login-$i") }
+    // Dropped with no answer: over 50, none, none that it has ask first, another purpose, an id that is none, no list.
+    for a in [ask("a", many, ""), ask("b", [], ""), ask("c", ["nope"], ""), ask("d", ["login-1"], "\"purpose\":\"delete\""), ask("", ["login-1"], ""), "{\"id\":\"e\",\"logins\":\"login-1\",\"purpose\":\"use\"}", "{\"id\":7,\"logins\":[\"login-1\"],\"purpose\":\"use\"}", "[]", "5"] {
+        m.hello(read(hello([a.clone()]))?, .Some(who.clone()), w, T0)
+        assert waiting(m) == ""
+    }
+    let long = "x"
+    for _ in 0..64 { long.push("x") }
+    m.hello(read(hello([ask(long, ["login-1"], "")]))?, .Some(who.clone()), w, T0)
+    assert waiting(m) == "" && m.out.is_empty() && did(mut m) == ""
+    // Nobody that the open vault knows as a bot: nothing is taken.
+    m.hello(read(hello([ask("a", ["login-1"], "")]))?, .None, w, T0)
+    assert waiting(m) == ""
+    // Only those it has ask first, each once; what is no text is passed over. Fifty are taken.
+    m.hello(read("{\"t\":\"share_hello\",\"login_asks\":[{\"id\":\"one\",\"logins\":[\"login-1\",3,\"other\",\"login-1\",\"login-2\"],\"purpose\":\"use\"}]}")?, .Some(who.clone()), w, T0)
+    assert m.pending[0].logins.len() == 2 && m.pending[0].reason == "" && did(mut m) == "login_ask Helper  2"
+    m.hello(read(hello([ask("two", fifty, "")]))?, .Some(who.clone()), w, T0)
+    // One open for each bot: a new one takes its place.
+    assert waiting(m) == "two" && m.pending[0].logins.len() == 50
+    // Ten minutes, and it is gone; it is not taken again.
+    m.prune(T0 + 599)
+    assert waiting(m) == "two"
+    m.prune(T0 + 600)
+    assert waiting(m) == ""
+    m.hello(read(hello([ask("two", ["login-1"], "")]))?, .Some(who.clone()), w, T0 + 601)
+    assert waiting(m) == "" && m.out.is_empty()
+    // Ten in an hour, of which two were; another bot has ten of its own.
+    for i in 0..8 { m.hello(read(hello([ask("n$i", ["login-3"], "")]))?, .Some(who.clone()), w, T0 + 700) }
+    assert waiting(m) == "n7"
+    m.hello(read(hello([ask("n8", ["login-3"], "")]))?, .Some(who.clone()), w, T0 + 701)
+    assert waiting(m) == "n7"
+    m.hello(read(hello([ask("o", ["login-3"], "")]))?, .Some(helper("bot-2", "Other")), 0, T0 + 701)
+    assert waiting(m) == "n7 o"
+    m.hello(read(hello([ask("n9", ["login-3"], "")]))?, .Some(who.clone()), w, T0 + 3600)
+    assert waiting(m) == "n9"
+    // No more than four of one hello are looked at.
+    let five: Vec<str> = []
+    for i in 0..5 { five.push(ask("f$i", ["login-1"], "")) }
+    let x = app.bots.Model {}
+    x.hello(read(hello(five))?, .Some(who.clone()), 0, T0)
+    assert waiting(x) == "f3"
+}
+
+test "a bot's words: no control and no format character, 200 characters" {
+    assert app.bots.clean(" pay\u{7} the\n bill\u{202e}\u{200b} ", 200) == "pay the bill"
+    let t = ""
+    for _ in 0..300 { t.push("é") }
+    assert app.bots.clean(t, 200).char_count() == 200
+    assert app.bots.clean("\u{a0}\u{3000}x\u{2003}", 200) == "x" && app.bots.clean("\t\r\n", 200) == ""
+}
+
+test "an ask ends when its own bot says so, and for no other" {
+    let who = helper("bot-1", "Helper")
+    let m = app.bots.Model {}
+    let w = m.open_way("bot-1", [], T0)
+    assert m.heard(read("{\"t\":\"login_ask\",\"id\":\"a\",\"logins\":[\"login-1\"],\"purpose\":\"change\",\"reason\":\"rotate\"}")?, "bot-1", .Some(who.clone()), w, T0)
+    assert waiting(m) == "a" && m.pending[0].change
+    assert m.heard(read("{\"t\":\"login_ask_end\",\"id\":\"a\"}")?, "bot-2", .None, 9, T0) && waiting(m) == "a"
+    assert m.heard(read("{\"t\":\"login_ask_end\",\"id\":\"a\"}")?, "bot-1", .None, w, T0) && waiting(m) == ""
+    assert !m.heard(read("{\"t\":\"share_done\"}")?, "bot-1", .None, w, T0)
+}
+
+test "two devices of the vault: an answer on one takes the ask from the other, and an end on one ends on both" {
+    let k = app.core_tests.soft_of(3)?
+    provide { std.sys.Host, key_shares.Os, key_shares.System } {
+        let who = helper("bot-1", "Helper")
+        let (a, b) = (app.bots.Model {}, app.bots.Model {})
+        let (wa, wb) = (a.open_way("bot-1", k.public, T0), b.open_way("bot-1", k.public, T0))
+        a.hello(read(hello([ask("s", ["login-6"], "")]))?, .Some(who.clone()), wa, T0)
+        b.hello(read(hello([ask("s", ["login-6"], "")]))?, .Some(who.clone()), wb, T0)
+        let e = app.core_tests.login("login-6.example", "u", "pw6", "", T0)?
+        e.id = "login-6"
+        let g = a.allow("s", ["login-6"], 525600, [e], k.public, T0 + 5)?
+        assert g is .Some(_)
+        let _ = did(mut b)
+        let from_a = sent(mut a)
+        assert told(from_a, 0) == "{\"t\":\"login_ask_done\",\"id\":\"s\",\"member\":\"bot-1\",\"at\":${T0 + 5},\"until\":${T0 + 5 + 365 * DAY},\"logins\":[\"login-6\"],\"keys\":0,\"purpose\":\"use\"}"
+        assert told(from_a, wa).starts_with("{\"t\":\"login_grant\",\"id\":\"s\",\"grant\":\"") && !told(from_a, wa).contains("pw6")
+        assert b.heard_own(read(told(from_a, 0))?, T0 + 6)
+        assert waiting(b) == "" && b.running("bot-1", T0 + 6).len() == 1 && b.running("bot-1", T0 + 6)[0].until == T0 + 5 + 365 * DAY
+        let _ = did(mut a)
+        b.end("s", "Helper", T0 + 7)
+        let from_b = sent(mut b)
+        assert told(from_b, wb) == "{\"t\":\"login_end\",\"id\":\"s\"}" && b.running("bot-1", T0 + 7).is_empty() && did(mut b) == "login_ended Helper  0"
+        assert a.heard_own(read(told(from_b, 0))?, T0 + 8)
+        assert a.running("bot-1", T0 + 8).is_empty() && told(sent(mut a), wa) == "{\"t\":\"login_end\",\"id\":\"s\"}"
+        // Heard again it changes nothing and goes round no more.
+        assert a.heard_own(read(told(from_b, 0))?, T0 + 9) && a.out.is_empty()
+        // The bot hears it on each session it opens, until the grant would have ended.
+        let late = a.open_way("bot-1", k.public, T0 + 10)
+        assert told(sent(mut a), late) == "{\"t\":\"login_end\",\"id\":\"s\"}" && a.ends_for("bot-1").len() == 1 && a.ends_for("bot-2").is_empty()
+        // The answer that comes late does not bring the grant back.
+        assert a.heard_own(read(told(from_a, 0))?, T0 + 11) && a.running("bot-1", T0 + 11).is_empty()
+        // Another device of the vault that connects hears both.
+        assert b.own_messages(T0 + 11).len() == 1 && a.own_messages(T0 + 11).len() == 2 && a.own_messages(T0 + 400 * DAY).is_empty()
+        a.prune(T0 + 400 * DAY)
+        assert a.ends_for("bot-1").is_empty()
+    }
+}
+
+fn done(more: str) -> str { "{\"t\":\"login_ask_done\",\"id\":\"s\",$more}" }
+
+test "what another device says is taken only as far as it can be so" {
+    let good = "\"member\":\"bot-1\",\"until\":${T0 + DAY},\"logins\":[\"l\"],\"purpose\":\"use\""
+    for (t, n) in [(done(good), 1u64), (done("$good,\"declined\":true"), 0), (done("\"member\":\"bot-1\",\"until\":$T0,\"logins\":[\"l\"]"), 0), (done("\"member\":\"bot-1\",\"until\":${T0 + 366 * DAY},\"logins\":[\"l\"]"), 0), (done("\"member\":\"bot-1\",\"until\":1e300,\"logins\":[\"l\"]"), 0), (done("\"member\":\"bot-1\",\"until\":-5,\"logins\":[\"l\"]"), 0), (done("\"member\":\"\",\"until\":${T0 + DAY},\"logins\":[\"l\"]"), 0), (done("\"member\":\"bot-1\",\"until\":${T0 + DAY},\"logins\":[]"), 0), (done("\"member\":\"bot-1\",\"until\":${T0 + DAY}"), 0), (done("\"member\":\"bot-9\",\"until\":${T0 + DAY},\"logins\":[\"l\"]"), 0), (done("$good,\"keys\":9,\"at\":99999999999"), 1)] {
+        let m = app.bots.Model {}
+        m.hello(read(hello([ask("s", ["login-1"], "")]))?, .Some(helper("bot-1", "Helper")), 0, T0)
+        assert m.heard_own(read(t)?, T0)
+        assert waiting(m) == "" && m.grants.len() == n
+        if n == 1 { assert m.grants[0].keys <= 1 && m.grants[0].at == T0 }
+    }
+    let m = app.bots.Model {}
+    // The end of one it does not know: kept to be passed on, no longer than a year.
+    assert m.heard_own(read("{\"t\":\"login_end\",\"id\":\"q\",\"member\":\"bot-1\",\"until\":1e18}")?, T0) && m.ends_for("bot-1").len() == 1
+    m.prune(T0 + 365 * DAY)
+    assert m.ends_for("bot-1").is_empty()
+    assert m.heard_own(read("{\"t\":\"login_end\",\"id\":\"q2\",\"member\":\"bot-1\"}")?, T0) && m.ends_for("bot-1").is_empty()
+    assert m.heard_own(read("{\"t\":\"login_end\"}")?, T0) && !m.heard_own(read("{\"t\":\"ssh_done\"}")?, T0)
+}
+
+test "a secret key is asked for by its title, and what a bot used is said once an hour" {
+    let who = app.bots.Member { id: "bot-3", name: "Keys", logins: [app.bots.Login { id: "k", key: true, title: "OpenAI", key_type: "API key" }, app.bots.Login { id: "n", key: true, title: " " }, app.bots.Login { id: "l", host: "bank.example", username: "ann" }] }
+    let m = app.bots.Model {}
+    let used = read("{\"t\":\"login_used\",\"used\":[{\"id\":\"l\",\"at\":1},{\"id\":\"l\",\"at\":2},{\"id\":\"k\"},{\"id\":\"n\"},{\"id\":\"x\"},4]}")?
+    assert m.heard(used, "bot-3", .Some(who.clone()), 1, T0) && did(mut m) == "login_used Keys bank.example 0; login_used Keys OpenAI 0; login_used Keys a secret key 0"
+    assert m.heard(used, "bot-3", .Some(who.clone()), 1, T0 + 3599) && did(mut m) == ""
+    assert m.heard(used, "bot-3", .Some(who.clone()), 1, T0 + 3600) && did(mut m) != ""
+    assert m.heard(used, "bot-3", .None, 1, T0 + 8000) && did(mut m) == ""
+}
+
+// ------------------------------------------------------------- with an open vault
+
+/// A vault that shares every login with a bot on Ask first and with a phone, and one secret key with both.
+fn share(mut s: app.App, bot: app.device.Soft) needs { app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let secret = vault.entry.Entry { id: "5ec4e700", created_at: T0, updated_at: T0 + 3 }
+    let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
+    fields.insert("type", "API key")
+    fields.insert("secret", "sk-zz9")
+    secret.item = .Some(vault.entry.Item { kind: "secret", title: "OpenAI", fields, folder: "" })
+    s.open.save(secret, s.now)?
+    let r = app.shares.state(s.open)
+    assert r.members.is_empty() && r.created_at == 0
+    r.all = true
+    r.kinds = ["secret"]
+    r.members.push(mac.sharing.Member { id: "bot", name: "Helper", kind: "phone", key: bot.public.clone(), agent: true, ask: true, added_at: T0 })
+    r.members.push(mac.sharing.Member { id: "pat", name: "Pat", kind: "phone", key: bot.public.clone(), added_at: T0 })
+    app.shares.change(mut s.open, r, s.now)?
+    s.fill()
+}
+
+fn at(s: app.App, host: str, user: str) -> str { app.d_agent_tests.id_of(s, user, host) }
+
+/// `login_grant`, opened with the bot's key: the grant's JSON.
+fn opened(message: str, bot: app.device.Soft) -> str fails { app.call.Fault } {
+    let m = read(message)?
+    let b = m.bytes("grant")?
+    let e = app.call.bytes(256, |mut out| mac.grants.vb_mac_open_share_package_begin(bot.public, b, mut out))?
+    let x: [u8; 32] = [0; 32]
+    let shared = bot.shared_with(e)
+    assert std.slice.copy_bytes(mut x, shared) == 32
+    let plain = std.Vec.zeroed_u8(b.len())
+    let n = try { seal.open_with_x(x, seal.PublicKey.from_bytes(bot.public)?, b, mac.grants.SHARE_AAD, mut plain)? } catch { _ => return "not opened" }
+    std.text.from_utf8_lossy(plain[0..n])
+}
+
+fn press(mut s: app.App, move m: app.system.BotMsg) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    app.d_agent_tests.press(mut s, .Bot { msg: move m })?
+    app.d_work_tests.go_on(mut s)?
+}
+fn messages(mut s: app.App, way: u64) -> str { told(app.system.take_bots(mut s), way) }
+fn activity(s: app.App) -> str { let out: Vec<str> = []; for e in s.open.contents.activity { if e.kind.starts_with("login_") { out.push("${e.kind} ${e.site} ${e.name} ${e.count}") } }; std.text.join(out, "; ") }
+fn sheet_up(s: app.App) -> bool { s.sheet == (app.Sheet.System { sheet: .BotAsk }) }
+/// Whether what is on the screen says `t`.
+fn sees(mut s: app.App, t: str) -> bool {
+    let w = app.walk.Walk.new(std.mem.replace(mut s, app.App.new(app.words.Words.english())), "")
+    w.draw()
+    let found = false
+    for n in w.tree() { if n.text.contains(t) { found = true } }
+    s = w.s
+    found
+}
+
+pub fn scene(n: u8, mut s: app.App, person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let bot = app.core_tests.soft_of(3)?
+    share(mut s, bot)?
+    app.system.turn(mut s)
+    match n { 1 => given(mut s, bot, person)?, 2 => refused(mut s, bot, person)?, 3 => changes(mut s, bot, person)?, _ => pages(mut s, bot)? }
+}
+fn run(n: u8) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { app.d_work_tests.play(.Bot { n })? }
+
+fn logins(s: app.App, id: str) -> Vec<str> { let out: Vec<str> = []; if app.system.bot_now(s, id) is .Some(m) { for l in m.logins { out.push(l.id.clone()) } }; std.slice.sort_by(mut out, |a, b| std.text.cmp(a, b)); out }
+
+/// What the core tells a bot is ask first, by its own reckoning.
+fn core_says(s: app.App, member: str) -> Vec<str> fails { app.call.Fault } {
+    let f = std.bytes.Bytes.new()
+    mac.sharing.put_state(mut f, app.shares.state(s.open))
+    let all = app.shares.entries_frame(s.open.contents.entries)
+    let b = app.call.answer(65536, |mut out| mac.grants.vb_mac_member_logins(f, all, std.bytes.of_str(member), s.now, [0, 0, 0, 0], mut out))?
+    let i = mac.wire.In.new(b)
+    for _ in 0..i.u32() ?? 0 { let _ = i.entry() }
+    let out: Vec<str> = []
+    for a in mac.grants.asked_in(mut i) ?? [] { out.push(a.id.clone()) }
+    std.slice.sort_by(mut out, |a, b| std.text.cmp(a, b))
+    out
+}
+
+fn given(mut s: app.App, bot: app.device.Soft, person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let (bank, shop) = (at(s, "bank.com", "ada"), at(s, "shop.example", "ada"))
+    // What it has ask first is what the core tells it: every login and the key; of a card nothing. A person is no bot.
+    assert logins(s, "bot").len() == 5 && logins(s, "bot") == core_says(s, "bot")?
+    assert app.system.bot_now(s, "pat").is_none() && app.system.bot_now(s, "nobody").is_none()
+    // The one that is always available is not asked for.
+    app.system.set_always(mut s, "bot", shop, true)?
+    assert logins(s, "bot").len() == 4 && logins(s, "bot") == core_says(s, "bot")? && !logins(s, "bot").contains(shop)
+
+    let way = app.system.open_bot(mut s, "bot", bot.public)
+    app.system.bot_hello(mut s, way, "bot", read(hello([ask("a1", [bank.clone(), shop.clone(), "5ec4e700", "00c0ffee", "no-such"], "")]))?)
+    app.d_work_tests.go_on(mut s)?
+    // The sheet: who, for what, in its own words; all ticked, for a day. Nobody was asked yet, and nothing was sent.
+    assert sheet_up(s) && s.system.bots.ticked.len() == 2 && s.system.bots.minutes == 1440
+    for t in ["Helper wants 1 logins and 1 secret keys", "“pay the bill”", "bank.com · ada", "OpenAI · API key", "Allow", "Decline"] { assert sees(mut s, t) }
+    assert !sees(mut s, "shop.example") && !sees(mut s, "sk-zz9") && app.d_work_tests.asked(person) == "" && messages(mut s, way) == ""
+    // Something else on the sheet's list is no tick.
+    press(mut s, .Tick { id: shop.clone() })?
+    press(mut s, .Minutes { n: 7 })?
+    assert s.system.bots.ticked.len() == 2 && s.system.bots.minutes == 1440
+    press(mut s, .Tick { id: "5ec4e700" })?
+    press(mut s, .Minutes { n: 10080 })?
+    press(mut s, .Allow)?
+    assert app.d_work_tests.asked(person) == "Let Helper use 1 logins" && s.sheet == .None && s.error == ""
+    let out = app.system.take_bots(mut s)
+    let grants = told(out, way)
+    let first = grants[0..grants.find("\n") ?? grants.len()].clone()
+    let g = opened(first, bot)?
+    assert g == "{\"t\":\"login_grant\",\"v\":1,\"id\":\"a1\",\"member\":\"bot\",\"until\":${s.now + 7 * DAY},\"purpose\":\"use\",\"logins\":[{\"id\":\"$bank\",\"host\":\"bank.com\",\"username\":\"ada\",\"password\":\"Test-1!amber lamp\",\"notes\":\"note\"}]}"
+    assert told(out, 0).contains("\"t\":\"login_ask_done\"") && !told(out, 0).contains("amber")
+    // Of one second they stand in an order of their own.
+    for x in ["login_ask  Helper 2", "login_allowed 10080 Helper 1"] { assert activity(s).contains(x) }
+    // In the vault, so that every device knows it.
+    let r = app.shares.state(s.open)
+    let k = r.place("bot") ?? 9
+    assert r.members[k].grants.len() == 1 && r.members[k].grants[0].id == "a1" && !r.members[k].grants[0].ended && r.members[k].grants[0].ids == [bank.clone()]
+    // A password the owner changes goes to the bot: the same grant, the same end. One that did not change is not sent again.
+    app.d_work_tests.go_on(mut s)?
+    let _ = messages(mut s, way)
+    let i = s.entry(bank) ?? 0
+    let e = s.open.contents.entries[i].clone()
+    e.password = "another-pass-1"
+    s.open.save(e, s.now)?
+    app.d_work_tests.go_on(mut s)?
+    let again = opened(messages(mut s, way), bot)?
+    assert again.contains("another-pass-1") && again.contains("\"until\":${s.now + 7 * DAY}")
+    app.d_work_tests.go_on(mut s)?
+    assert messages(mut s, way) == ""
+    // The same ask on a new session: the same answer, and no sheet.
+    let two = app.system.open_bot(mut s, "bot", bot.public)
+    app.system.bot_hello(mut s, two, "bot", read(hello([ask("a1", [bank.clone()], "")]))?)
+    assert messages(mut s, two).starts_with(first) && waiting(s.system.bots.model) == ""
+    // Used, once an hour.
+    assert app.system.heard_bot(mut s, way, "bot", read("{\"t\":\"login_used\",\"used\":[{\"id\":\"$bank\"},{\"id\":\"$bank\"}]}")?)
+    app.d_work_tests.go_on(mut s)?
+    assert activity(s).contains("login_used bank.com Helper 0") && s.open.contents.activity.len() == 3
+    // A restart: the grant is the vault's.
+    s.system.bots = app.system.Bots {}
+    app.d_work_tests.go_on(mut s)?
+    assert s.system.bots.model.running("bot", s.now).len() == 1
+    let three = app.system.open_bot(mut s, "bot", bot.public)
+    press(mut s, .End { id: "a1" })?
+    assert s.system.bots.model.running("bot", s.now).is_empty()
+    assert messages(mut s, three).contains("{\"t\":\"login_end\",\"id\":\"a1\"}")
+    let r = app.shares.state(s.open)
+    assert r.members[r.place("bot") ?? 9].grants[0].ended && activity(s).contains("login_ended  Helper 0")
+    // Ended while the vault was locked: ended in it at the next unlock.
+    r.members[r.place("bot") ?? 9].grants.push(mac.sharing.Grant { id: "b2", ids: [bank.clone()], keys: 0, purpose: "change", at: s.now, until: s.now + DAY, ended: false })
+    app.shares.change(mut s.open, r, s.now)?
+    app.d_work_tests.go_on(mut s)?
+    assert s.system.bots.model.running("bot", s.now).len() == 1 && app.system.bot_code(s, "bot", "bank.com", "ada").is_none()
+    let now = s.now
+    s.system.bots.model.end("b2", "Helper", now)
+    s.system.bots.of = 0
+    app.d_work_tests.go_on(mut s)?
+    let r = app.shares.state(s.open)
+    for g in r.members[r.place("bot") ?? 9].grants { assert g.ended }
+}
+
+fn comes(mut s: app.App, way: u64, id: str, ids: [str]) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    app.system.bot_hello(mut s, way, "bot", read(hello([ask(id, ids, "")]))?)
+    app.d_work_tests.go_on(mut s)?
+}
+
+fn refused(mut s: app.App, bot: app.device.Soft, person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let (bank, bob) = (at(s, "bank.com", "ada"), at(s, "bank.com", "bob"))
+    let way = app.system.open_bot(mut s, "bot", bot.public)
+    // A person's device that asks as a bot does: nothing is taken.
+    let pat = app.system.open_bot(mut s, "pat", bot.public)
+    app.system.bot_hello(mut s, pat, "pat", read(hello([ask("p", [bank.clone(), "5ec4e700"], "")]))?)
+    app.d_work_tests.go_on(mut s)?
+    assert !sheet_up(s) && s.system.bots.shown == ""
+    // The check says no: the sheet stays, and nothing goes out.
+    comes(mut s, way, "a", [bank.clone(), bob.clone()])?
+    person.with_mutex { mut p => p.says = false }
+    press(mut s, .Allow)?
+    assert app.d_work_tests.asked(person) == "Let Helper use 2 logins" && sheet_up(s) && s.system.bots.allowing.is_none() && messages(mut s, way) == ""
+    // Decline.
+    press(mut s, .Decline)?
+    assert s.sheet == .None && messages(mut s, way) == "{\"t\":\"login_declined\",\"id\":\"a\"}" && app.d_work_tests.asked(person) == ""
+    person.with_mutex { mut p => p.says = true }
+    // None ticked is Decline, with no check.
+    comes(mut s, way, "b", [bank.clone()])?
+    press(mut s, .Tick { id: bank.clone() })?
+    press(mut s, .Allow)?
+    assert s.sheet == .None && messages(mut s, way) == "{\"t\":\"login_declined\",\"id\":\"b\"}" && app.d_work_tests.asked(person) == ""
+    // Closed with Esc: no answer, not shown again, and another device may still give one.
+    comes(mut s, way, "c", [bank.clone()])?
+    assert sheet_up(s)
+    let c = ui.Cmds.new<app.Msg>()
+    app.on(mut s, .Escape, mut c)
+    app.d_work_tests.go_on(mut s)?
+    assert s.sheet == .None && messages(mut s, way) == "" && waiting(s.system.bots.model) == "c"
+    comes(mut s, way, "c", [bank.clone()])?
+    assert s.sheet == .None
+    // Another device of the vault answers one that is up: the sheet goes.
+    comes(mut s, way, "d", [bank.clone()])?
+    assert sheet_up(s)
+    assert app.system.heard_bot_done(mut s, read("{\"t\":\"login_ask_done\",\"id\":\"d\",\"member\":\"bot\",\"declined\":true}")?)
+    app.d_work_tests.go_on(mut s)?
+    assert s.sheet == .None && messages(mut s, way) == ""
+    // Another sheet is up: the ask waits for it.
+    s.sheet = .AskVault
+    comes(mut s, way, "e", [bank.clone(), bob.clone()])?
+    assert s.sheet == .AskVault && s.system.bots.shown == "e" && app.system.asked(s)
+    s.sheet = .None
+    app.d_work_tests.go_on(mut s)?
+    assert sheet_up(s)
+    // Sharing changed while the person was at the check: what it no longer has ask first is not given.
+    press_only(mut s, .Allow)
+    app.system.turn(mut s)
+    let .Some(j) = move app.d_work_tests.job(mut s) else { assert false; return }
+    app.system.set_always(mut s, "bot", bob, true)?
+    app.system.land(mut s, move app.system.run(move j)?)?
+    let g = opened(messages(mut s, way), bot)?
+    assert g.contains(bank) && !g.contains(bob) && !g.contains("other pass 99")
+    // And one that is a bot no more gets nothing.
+    comes(mut s, way, "f", [bank.clone()])?
+    press_only(mut s, .Allow)
+    app.system.turn(mut s)
+    let .Some(j) = move app.d_work_tests.job(mut s) else { assert false; return }
+    let r = app.shares.state(s.open)
+    r.members.retain { m => m.id != "bot" }
+    app.shares.change(mut s.open, r, s.now)?
+    let _ = messages(mut s, way)
+    app.system.land(mut s, move app.system.run(move j)?)?
+    assert messages(mut s, way) == "" && s.system.looking == 0
+    // Lock: what waits leaves, a check that lands afterwards gives nothing, and a locked vault takes no ask.
+    share_again(mut s, bot)?
+    comes(mut s, way, "g", [bank.clone()])?
+    assert sheet_up(s)
+    press_only(mut s, .Allow)
+    app.system.turn(mut s)
+    let .Some(j) = move app.d_work_tests.job(mut s) else { assert false; return }
+    let _ = messages(mut s, way)
+    s.close()
+    assert s.sheet == .None && waiting(s.system.bots.model) == "" && !app.system.asked(s)
+    app.system.land(mut s, move app.system.run(move j)?)?
+    app.system.bot_hello(mut s, way, "bot", read(hello([ask("h", [bank.clone()], "")]))?)
+    app.d_work_tests.go_on(mut s)?
+    assert waiting(s.system.bots.model) == "" && messages(mut s, way) == "" && s.system.looking == 0
+}
+fn share_again(mut s: app.App, bot: app.device.Soft) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let r = app.shares.state(s.open)
+    r.members.push(mac.sharing.Member { id: "bot", name: "Helper", kind: "phone", key: bot.public.clone(), agent: true, ask: true, added_at: s.now })
+    app.shares.change(mut s.open, r, s.now + 1)?
+}
+fn press_only(mut s: app.App, move m: app.system.BotMsg) { let c = ui.Cmds.new<app.Msg>(); app.on(mut s, .System { msg: .Bot { msg: move m } }, mut c) }
+
+/// A change grant answers the bot's asks for a code, for its first 8 hours, for its own logins alone.
+fn changes(mut s: app.App, bot: app.device.Soft, _person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let (bank, bob) = (at(s, "bank.com", "ada"), at(s, "bank.com", "bob"))
+    for id in [bank.clone(), bob.clone()] {
+        let e = s.open.contents.entries[s.entry(id) ?? 0].clone()
+        e.totp = .Some(vault.entry.Totp { secret: "JBSWY3DPEHPK3PXP", issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false })
+        s.open.save(e, s.now)?
+    }
+    let way = app.system.open_bot(mut s, "bot", bot.public)
+    app.system.bot_hello(mut s, way, "bot", read(hello([ask("u", [bob.clone()], "")]))?)
+    app.d_work_tests.go_on(mut s)?
+    press(mut s, .Allow)?
+    assert app.system.bot_code(s, "bot", "bank.com", "bob").is_none()
+    assert app.system.heard_bot(mut s, way, "bot", read("{\"t\":\"login_ask\",\"id\":\"c\",\"logins\":[\"$bank\"],\"purpose\":\"change\",\"reason\":\"rotate\"}")?)
+    app.d_work_tests.go_on(mut s)?
+    assert sees(mut s, "Helper wants 1 logins")
+    press(mut s, .Allow)?
+    assert app.system.bot_code(s, "bot", "bank.com", "ada") == s.entry(bank) && s.entry(bank).is_some()
+    assert app.system.bot_code(s, "pat", "bank.com", "ada").is_none() && app.system.bot_code(s, "bot", "bank.com", "bob").is_none() && app.system.bot_code(s, "bot", "bank.com", "").is_none()
+    s.now += 8 * 3600 - 1
+    assert app.system.bot_code(s, "bot", "bank.com", "ada").is_some()
+    s.now += 1
+    assert app.system.bot_code(s, "bot", "bank.com", "ada").is_none()
+}
+
+fn pages(mut s: app.App, bot: app.device.Soft) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let shop = at(s, "shop.example", "ada")
+    let way = app.system.open_bot(mut s, "bot", bot.public)
+    app.system.bot_hello(mut s, way, "bot", read(hello([ask("a", [shop.clone(), "5ec4e700"], "")]))?)
+    app.d_work_tests.go_on(mut s)?
+    press(mut s, .Allow)?
+    press(mut s, .Page { page: .BotAlways { member: "bot" } })?
+    let names: Vec<str> = []
+    for l in s.system.bots.gets { names.push("${l.site} ${l.username}") }
+    // A to Z, the logins alone.
+    assert std.text.join(names, ", ") == "bank.com ada, bank.com bob, elsewhere.example eve, shop.example ada"
+    assert sees(mut s, "shop.example, ada") && sees(mut s, "On: always available, for jobs that run with nobody to approve them.")
+    press(mut s, .Always { member: "bot", id: shop.clone(), on: true })?
+    let r = app.shares.state(s.open)
+    assert r.members[r.place("bot") ?? 9].open_ids == [shop.clone()]
+    press(mut s, .Always { member: "bot", id: shop.clone(), on: false })?
+    let r = app.shares.state(s.open)
+    assert r.members[r.place("bot") ?? 9].open_ids.is_empty()
+    let _ = s.path.pop() ?? (app.Page.Settings)
+    // The grant's logins.
+    press(mut s, .Page { page: .BotGrant { id: "a" } })?
+    for t in ["Using 1 logins and 1 secret keys until ", "shop.example", "OpenAI", "API key"] { assert sees(mut s, t) }
+    let _ = s.path.pop() ?? (app.Page.Settings)
+    // Ask first or Always available: for a bot alone.
+    press(mut s, .Ask { member: "bot", first: false })?
+    press(mut s, .Ask { member: "pat", first: true })?
+    let r = app.shares.state(s.open)
+    assert !r.members[r.place("bot") ?? 9].ask && !r.members[r.place("pat") ?? 9].ask
+    // On Always available its secret keys are still asked for, and nothing else.
+    let m = app.system.bot_now(s, "bot") ?? { assert false; return }
+    assert m.logins.len() == 1 && m.logins[0].key
+}
+
+test "a bot asks: the person ticks and allows, the bot opens what was ticked and no more, until its end" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(1)? } }
+test "a bot asks: declined, closed, answered elsewhere, changed meanwhile, locked: nothing goes out" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(2)? } }
+test "a change grant answers a bot's asks for a 2FA code, for 8 hours and its own logins" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(3)? } }
+test "a bot's page: always available, a grant's logins, ask first" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { run(4)? } }
+
+// ------------------------------------------------------------------ the layout
+
+/// The section as the page of a member draws it.
+fn draw_section(s: app.App, mut v: ui.View<app.Msg>) { let c = app.look.ink(s.dark); app.over(s, mut v, "Helper", c, { _v => () }) { mut v => app.system.draw_bot(s, mut v, "bot", c) } }
+
+fn staged(n: u64, sheet: bool) -> app.App {
+    let s = app.App.new(app.words.Words.english())
+    s.screen = .Unlocked
+    s.now = T0
+    s.open.contents.shared = .Some(mac.sharing.State { members: [mac.sharing.Member { id: "bot", name: "A Helper with a rather long name of its own", agent: true, ask: true, open_ids: ["id1", "id2"] }] })
+    let logins: Vec<app.bots.Login> = []
+    for i in 0..n { logins.push(app.bots.Login { id: "id$i", host: "a-rather-long-name-of-a-site-$i.example", username: "somebody.with.a.long.name$i@mail.example" }); s.system.bots.gets.push(app.system.BotLogin { id: "id$i", site: "a-rather-long-name-of-a-site-$i.example", username: "somebody.with.a.long.name$i@mail.example" }) }
+    s.system.bots.page = "bot"
+    s.system.bots.model.grants.push(app.bots.Grant { id: "g", member: "bot", change: false, ids: ["id1"], keys: 0, at: T0, until: T0 + DAY })
+    s.system.bots.ends = [("g", "15:40")]
+    if sheet {
+        let words = ""
+        for _ in 0..10 { words.push("pay the electricity ") }
+        s.system.bots.model.pending.push(app.bots.Pending { id: "a", member: "bot", name: "A Helper with a rather long name of its own", change: false, reason: words, logins, at: T0 })
+        s.system.bots.shown = "a"
+        s.system.bots.up = true
+        s.sheet = .System { sheet: .BotAsk }
+    }
+    s
+}
+
+test "a bot's ask at every size of the window: nothing cut off, 400 wide with a margin of 24, a list of 300 that scrolls" {
+    let wrong: Vec<str> = []
+    for size in app.walk.SIZES {
+        for n in [1u64, 50] {
+            let w = app.walk.Walk.new(staged(n, true), "")
+            w.resize(size.0, size.1)
+            w.draw()
+            for x in w.tree() {
+                if x.text != "Allow" && x.text != "Decline" && x.text != "1 year" && !x.text.starts_with("A Helper") { continue }
+                let r = w.scene.rect_of(ui.Id { bits: x.id }) ?? continue
+                if r.x < 0.0 || r.y < 0.0 || r.x + r.w > size.0 || r.y + r.h > size.1 { wrong.push("${size.0} by ${size.1}, $n: ${x.text} at ${r.x},${r.y} ${r.w} by ${r.h}") }
+                if x.text.starts_with("A Helper") && size.0 >= 424.0 && std.f32.abs(r.x - ((size.0 - 400.0) / 2.0 + 24.0)) > 1.5 { wrong.push("${size.0}: the title begins at ${r.x}") }
+            }
+            let seen = false
+            for x in w.tree() { if x.text == "Allow" { seen = true } }
+            if !seen { wrong.push("${size.0}, $n: no Allow") }
+            if w.press("Decline") != "" { wrong.push("Decline") }
+            if w.press("1 month") != "" || w.s.system.bots.minutes != 43200 { wrong.push("${size.0}: 1 month") }
+        }
+    }
+    assert std.text.join(wrong, "\n") == ""
+}
+
+test "a bot's Logins on its page and what they open, at every size of the window" {
+    let wrong: Vec<str> = []
+    for size in app.walk.SIZES {
+        let s = staged(3, false)
+        let k = app.walk.Walk.new(move s, "")
+        k.resize(size.0, size.1)
+        k.scene.invalidate()
+        let _ = k.scene.step_with(k.s, mut k.shell, ui.OutlineText {}, draw_section)
+        let all: Vec<str> = []
+        for x in k.tree() { all.push(x.text.clone()) }
+        let out = app.d_agent_tests.cut_off(k)
+        if !out.is_empty() { wrong.push("${size.0} by ${size.1}, the section: $out") }
+        let t = std.text.join(all, "|")
+        for want in ["Ask first", "Always available", "2 logins", "Using 1 logins until 15:40", "End access", "asks you before it gets a password."] { if !t.contains(want) { wrong.push("${size.0}: no $want in $t") } }
+        for page in [app.system.Page.BotAlways { member: "bot" }, app.system.Page.BotGrant { id: "g" }] {
+            let s = staged(3, false)
+            s.path.push(.System { page: page.clone() })
+            let w = app.walk.Walk.new(move s, "")
+            w.resize(size.0, size.1)
+            w.draw()
+            let out = app.d_agent_tests.cut_off(w)
+            if !out.is_empty() { wrong.push("${size.0} by ${size.1}: $out") }
+        }
+    }
+    assert std.text.join(wrong, "\n") == ""
+}

@@ -43,15 +43,29 @@ pub struct State {
     /// Docs, Privacy, Terms and the version (screens/d_docs.blood); the browsers here (screens/d_browsers.blood).
     about: About = About {}
     browsers: Browsers = Browsers {}
+    /// Bots that ask for logins (screens/d_bots.blood).
+    bots: Bots = Bots {}
 }
 
-@derive(Eq) pub enum Page { Help { paper: Paper } }
-@derive(Eq) pub enum Sheet { AgentAccess, AgentSite, Steps { browser: u64 } }
+@derive(Eq) pub enum Page { Help { paper: Paper }, BotAlways { member: str }, BotGrant { id: str } }
+@derive(Eq) pub enum Sheet { AgentAccess, AgentSite, BotAsk, Steps { browser: u64 } }
 /// A screen in place of the home or the list. `kind` is the name the Swift app gives it.
 @derive(Eq) pub enum Screen { Nothing }
 /// The access sheet's ticks.
 pub enum Tick { One { id: str }, AtRisk, All, None }
+/// A bot's ask for logins (its sheet: a tick, for how long, Allow, Decline), and its Logins on its page.
+pub enum BotMsg {
+    Tick { id: str }
+    Minutes { n: u64 }
+    Allow
+    Decline
+    Ask { member: str, first: bool }
+    Always { member: str, id: str, on: bool }
+    End { id: str }
+    Page { page: Page }
+}
 pub enum Msg {
+    Bot { msg: BotMsg }
     Tick { what: Tick }
     Filter { change: ui.FieldChange }
     Scroll { by: f32 }
@@ -87,14 +101,16 @@ pub enum Msg {
     StepDo { browser: u64, folder: bool }
 }
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool } }
+pub enum Do { Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool }, BotDecline, BotAsk { member: str, first: bool }, BotAlways { member: str, id: str, on: bool }, BotEnd { id: str } }
 /// Work beside the window. It has all it needs in itself, and never the app's state.
 pub enum Job {
     /// The person's yes to a helper's ask, and what the locked store has for it.
     Look { n: u64, look: app.browse.Look }
     Ssh { job: SshJob }
+    /// The check before a bot gets what was ticked.
+    Bot { n: u64, reason: str }
 }
-pub enum Answer { Looked { n: u64, seen: app.browse.Seen, why: str }, Ssh { answer: SshAnswer } }
+pub enum Answer { Looked { n: u64, seen: app.browse.Seen, why: str }, Ssh { answer: SshAnswer }, Bot { n: u64, yes: bool } }
 
 pub fn Screen.kind(s: Screen) -> str { match s { .Nothing => "nothing" } }
 
@@ -128,6 +144,7 @@ pub fn on(mut s: app.App, move m: Msg, mut _c: ui.Cmds<app.Msg>) {
         .AutofillSettings => s.ask(.App, .AutofillSettings, .System { wanted: .Nothing })
         .Steps { browser } => s.todo.push(.System { work: .Steps { browser } })
         .StepDo { browser, folder } => s.todo.push(.System { work: .StepDo { browser, folder } })
+        .Bot { msg } => on_bot(mut s, move msg)
         .SshEnd { from, key_id } => end_allowed(mut s) { a => a.from == from && app.ssh.hex(a.key_id) == key_id }
     }
 }
@@ -152,6 +169,10 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .SshAgent { on } => turn_agent(mut s, on)
         .SshNew { two } => new_key(mut s, two)?
         .SshAnswer { how } => answer_ssh(mut s, how)
+        .BotDecline => decline_bot(mut s)
+        .BotAsk { member, first } => set_ask(mut s, member, first)?
+        .BotAlways { member, id, on } => set_always(mut s, member, id, on)?
+        .BotEnd { id } => end_bot(mut s, id)?
         .LoadHelp => load_help(mut s)
         // `Host` opens http and https alone.
         .Site { url } => { let _ = app.host.Host.now(.Site { url }) }
@@ -167,22 +188,23 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
     match move j {
         // A refusal is an answer: the helper waits for one.
         .Ssh { job } => .Ssh { answer: run_ssh(move job) }
+        .Bot { n, reason } => .Bot { n, yes: app.device.Keys.person(reason) }
         .Look { n, look } => match move try app.browse.look(look) { .Ok(seen) => .Looked { n, seen, why: "" }, .Err(e) => .Looked { n, seen: app.browse.Seen {}, why: if e.why.is_empty() { "Failed" } else { e.why } } }
     }
 }
 /// The answer of a job that is still wanted.
-pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { match move a { .Looked { n, seen, why } => looked(mut s, n, move seen, why), .Ssh { answer } => land_ssh(mut s, answer) } }
+pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { match move a { .Looked { n, seen, why } => looked(mut s, n, move seen, why), .Ssh { answer } => land_ssh(mut s, answer), .Bot { n, yes } => land_bot(mut s, n, yes)? } }
 /// The answer of one nobody waits for any more: secrets wiped, the core's objects ended.
-pub fn drop_answer(move a: Answer) { match move a { .Looked { seen, .. } => { let x = move seen; x.wipe() }, .Ssh { answer } => drop_ssh(answer) } }
+pub fn drop_answer(move a: Answer) { match move a { .Looked { seen, .. } => { let x = move seen; x.wipe() }, .Ssh { answer } => drop_ssh(answer), .Bot { .. } => () } }
 
 /// The vault was opened, or its entries changed.
 pub fn filled(mut _s: app.App) { }
 /// Lock, Delete vault, the end of the app.
 /// The doors stay open, and so do the asks that wait at them.
-pub fn close(mut s: app.App) { s.system.homes = []; s.system.lapsed = true; s.system.filter = ui.TextField {}; end_all_allowed(mut s) }
+pub fn close(mut s: app.App) { s.system.homes = []; s.system.lapsed = true; s.system.filter = ui.TextField {}; end_all_allowed(mut s); close_bots(mut s) }
 
-pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Help { paper } => draw_help_page(s, mut v, paper, c) } }
-pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) { match t { .AgentAccess => draw_access(s, mut v, c), .AgentSite => draw_site(s, mut v, c), .Steps { browser } => draw_steps(s, mut v, browser, c) } }
+pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Help { paper } => draw_help_page(s, mut v, paper, c), .BotAlways { member } => draw_bot_always(s, mut v, member, c), .BotGrant { id } => draw_bot_grant(s, mut v, id, c) } }
+pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) { match t { .AgentAccess => draw_access(s, mut v, c), .AgentSite => draw_site(s, mut v, c), .Steps { browser } => draw_steps(s, mut v, browser, c), .BotAsk => draw_bot_ask(s, mut v, c) } }
 pub fn draw_screen(_s: app.App, mut _v: ui.View<app.Msg>, _t: Screen, _c: app.look.Ink) { }
 
 /// What the group asked the system for (`App.ask`), so that the answer finds its way.

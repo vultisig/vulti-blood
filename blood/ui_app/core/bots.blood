@@ -1,0 +1,584 @@
+// Ask first, the owner's side (docs/SPEC.md 6.33, docs/APP-PROTOCOL.md "A member asking for logins"): a bot knows which logins
+// it may ask for, and gets their passwords only for a time the owner allows. `LoginAsks` (apple/Shared/Core/LoginAsks.swift),
+// with its limits: a member that is a bot, ids it has ask first, 1 to 50 of them, one ask open for each member, 10 in an hour,
+// each open for 10 minutes. Whatever is over them is dropped with no answer.
+//
+// Nothing here asks the person, reads the vault or sends: what is to be sent is put in `out`, what is to be written in the
+// vault's activity in `did`. Times are Unix seconds.
+namespace app.bots
+
+pub const LIFETIME: u64 = 600
+const PER_HOUR: u64 = 10
+pub const MOST_LOGINS: u64 = 50
+pub const MOST_REASON: u64 = 200
+/// For: 1 day, 1 week, 1 month (30 days), 1 year (365 days), in minutes.
+pub const CHOICES: [u64; 4] = [1440, 10080, 43200, 525600]
+pub const DEFAULT: u64 = 1440
+const LONGEST: u64 = 525600 * 60
+/// How long after an Allow a change grant answers the bot's asks for 2FA codes unasked.
+const CHANGE_CODES: u64 = 8 * 3600
+const MOST_USED: u64 = 200
+/// Asks in one hello that are looked at.
+const MOST_ASKS: u64 = 4
+/// A secret key as the activity keeps it when it has no title; in English there (`App.event_line` shows it).
+pub const UNNAMED_KEY: str = "a secret key"
+
+/// Of a login or a secret key what an ask shows: nothing secret.
+@derive(Eq) pub struct Login { id: str, host: str = "", username: str = "", key: bool = false, title: str = "", key_type: str = "" }
+
+/// A bot as the open vault has it now, with what it has ask first.
+pub struct Member { id: str, name: str, key: Vec<u8> = [], logins: Vec<Login> = [] }
+
+/// An ask that waits here. `reason`: the bot's own words.
+@derive(Eq) pub struct Pending { id: str, member: str, name: str, change: bool, reason: str, logins: Vec<Login>, at: u64 }
+
+/// A grant that runs, allowed here or on another device of the vault. `keys`: how many of `ids` are secret keys.
+@derive(Eq) pub struct Grant { id: str, member: str, change: bool, ids: Vec<str>, keys: u64, at: u64, until: u64 }
+
+/// To the way `way` of a member's session, or (0) to every other device of this vault.
+pub struct Out { way: u64, message: Vec<u8> }
+
+/// A session with a member. `sent`: a digest of each grant as this session last sent it.
+struct Way { n: u64, member: str, key: Vec<u8>, sent: Vec<(str, [u8; 32])> = [], of: u64 = 0 }
+struct Answer { id: str, member: str, message: Vec<u8>, until: u64 }
+struct Ended { id: str, member: str, until: u64 }
+struct Own { id: str, message: Vec<u8>, at: u64, until: u64 }
+
+pub struct Model {
+    pending: Vec<Pending> = []
+    grants: Vec<Grant> = []
+    ways: Vec<Way> = []
+    last_way: u64 = 0
+    /// The ways each waiting ask came over.
+    holders: Vec<(str, u64)> = []
+    taken: Vec<(str, u64)> = []
+    /// Asks answered or dropped here: not taken again.
+    finished: Vec<(str, u64)> = []
+    /// Sent again when the member asks again, while its ask could still be open there.
+    answers: Vec<Answer> = []
+    /// `login_end` goes over each session the member opens until the grant's end.
+    ended: Vec<Ended> = []
+    /// For the vault's own devices, sent again to each that connects.
+    own: Vec<Own> = []
+    used_seen: Vec<(str, u64)> = []
+    out: Vec<Out> = []
+    did: Vec<app.shares.Done> = []
+    /// Goes up with every change of the asks and grants.
+    version: u64 = 0
+}
+
+// ----------------------------------------------------------------- messages
+
+fn whole(move o: app.link.Out) -> Vec<u8> { let m = move o; m.b.push_byte('}'); m.b.view_of().to_vec() }
+fn plain(t: str, id: str) -> Vec<u8> { let o = app.link.message(t); o.text("id", id); whole(move o) }
+fn texts(all: [str]) -> Vec<u8> {
+    let b = std.bytes.Bytes.new()
+    b.push_byte('[')
+    for i in 0..all.len() { if i > 0 { b.push_byte(',') }; std.json.push_str(mut b, all[i]) }
+    b.push_byte(']')
+    b.view_of().to_vec()
+}
+
+/// A number as `NSNumber` reads one: a fraction is cut, and what is no time is 0.
+fn number(raw: Option<Vec<u8>>) -> Option<u64> {
+    let r = raw?
+    let d = key_shares.sjson.Doc.parse_text(r, key_shares.sjson.Limits {})?
+    if !d.root().is_number() { return .None }
+    let f = d.root().as_f64()?
+    if !(f >= 0.0) { return .Some(0) }
+    .Some(if f > 1e15 { 1000000000000000 } else { f.to_u64() })
+}
+
+/// Swift's characters: no more than `most` are counted.
+fn long(s: str, most: u64) -> bool {
+    let (at, n): (u64, u64) = (0, 0)
+    while at < s.len() { at = s.next_grapheme(at); n += 1; if n > most { return true } }
+    false
+}
+fn fits(id: str) -> bool { !id.is_empty() && !long(id, 64) }
+
+const FORMAT: [(u32, u32); 23] = [(0, 0x1f), (0x7f, 0x9f), (0xad, 0xad), (0x600, 0x605), (0x61c, 0x61c), (0x6dd, 0x6dd), (0x70f, 0x70f), (0x890, 0x891), (0x8e2, 0x8e2), (0x180e, 0x180e), (0x200b, 0x200f), (0x2028, 0x202e), (0x2060, 0x2064), (0x2066, 0x206f), (0xfeff, 0xfeff), (0xfff9, 0xfffb), (0x110bd, 0x110bd), (0x110cd, 0x110cd), (0x13430, 0x1343f), (0x1bca0, 0x1bca3), (0x1d173, 0x1d17a), (0xe0001, 0xe0001), (0xe0020, 0xe007f)]
+/// Unicode's Cc and Cf (`CharacterSet.controlCharacters`), and the two other ends of a line.
+fn control(c: u32) -> bool {
+    for r in FORMAT { if c >= r.0 && c <= r.1 { return true } }
+    false
+}
+
+/// A bot's text for the sheet: no control or format character, at most `most` characters.
+pub fn clean(s: str, most: u64) -> str {
+    let out = ""
+    let (at, n): (u64, u64) = (0, 0)
+    while at < s.len() && n < most {
+        let to = s.next_grapheme(at)
+        let (i, bad) = (at, false)
+        while i < to { let c = std.text.decode_char(s, i); if control(c.c) { bad = true }; i += c.len }
+        if !bad { out.push(s[at..to]); n += 1 }
+        at = to
+    }
+    vault.text.trim(out).to_owned()
+}
+
+struct Asked { id: str, ids: Vec<str>, change: bool, reason: str }
+
+/// One ask as it came; none if it is not one, or asks for no login or for too many.
+fn asked(id: Option<str>, logins: Option<Vec<u8>>, purpose: Option<str>, reason: Option<str>) -> Option<Asked> {
+    let i = id?
+    let l = logins?
+    let p = purpose?
+    if !fits(i) || (p != "use" && p != "change") { return .None }
+    let d = key_shares.sjson.Doc.parse_text(l, key_shares.sjson.Limits {})?
+    let v = d.root()
+    if !v.is_array() || v.len() == 0 || v.len() > MOST_LOGINS { return .None }
+    let ids: Vec<str> = []
+    let it = v.elems()
+    while it.next(v) is .Some(x) { if x.is_str() { if x.own() is .Some(t) { if !ids.contains(t) { ids.push(t) } } } }
+    .Some(Asked { id: i.clone(), ids, change: p == "change", reason: clean(reason ?? "", MOST_REASON) })
+}
+
+fn text_of(v: key_shares.sjson.Val, k: str) -> Option<str> { let x = v.get(k)?; if x.is_str() { x.own() } else { .None } }
+
+/// The asks of a hello (`login_asks`).
+fn asks_in(raw: [u8]) -> Vec<Asked> {
+    let out: Vec<Asked> = []
+    let d = key_shares.sjson.Doc.parse_text(raw, key_shares.sjson.Limits {}) ?? { return out }
+    let v = d.root()
+    if !v.is_array() { return out }
+    let it = v.elems()
+    for _ in 0..MOST_ASKS {
+        let x = it.next(v) ?? break
+        if !x.is_object() { continue }
+        let logins: Option<Vec<u8>> = if x.get("logins") is .Some(l) { .Some(l.raw().to_vec()) } else { .None }
+        if asked(text_of(x, "id"), logins, text_of(x, "purpose"), text_of(x, "reason")) is .Some(a) { out.push(a) }
+    }
+    out
+}
+
+// ---------------------------------------------------------------- the model
+
+fn Model.changed(mut m: Model) { m.version += 1 }
+
+/// What has run out goes.
+pub fn Model.prune(mut m: Model, now: u64) {
+    let late: Vec<str> = []
+    for p in m.pending { if now >= p.at + LIFETIME { late.push(p.id.clone()) } }
+    for id in late { m.drop(id, now); m.changed() }
+    let n = m.grants.len()
+    m.grants.retain { g => g.until > now }
+    if m.grants.len() != n { m.changed() }
+    m.ended.retain { e => e.until > now }
+    m.answers.retain { a => a.until > now }
+    m.own.retain { o => o.until > now }
+    m.finished.retain { f => now < f.1 + 2 * LIFETIME }
+    m.taken.retain { t => now < t.1 + 3600 }
+    m.used_seen.retain { u => now < u.1 + 3600 }
+}
+
+pub fn Model.at(m: Model, id: str) -> Option<u64> { for i in 0..m.pending.len() { if m.pending[i].id == id { return .Some(i) } }; .None }
+fn Model.grant_at(m: Model, id: str) -> Option<u64> { for i in 0..m.grants.len() { if m.grants[i].id == id { return .Some(i) } }; .None }
+fn Model.is_ended(m: Model, id: str) -> bool { for e in m.ended { if e.id == id { return true } }; false }
+
+/// The ask `id` is over here, whether it waited or not.
+fn Model.drop(mut m: Model, id: str, now: u64) -> Option<Pending> {
+    let had: Option<Pending> = .None
+    if m.at(id) is .Some(i) { had = try { .Some(m.pending.remove(i)?) } catch { _ => .None } }
+    m.holders.retain { h => h.0 != id }
+    m.finished.retain { f => f.0 != id }
+    m.finished.push((id.clone(), now))
+    had
+}
+
+/// The grants that run for `member`, the latest end first.
+pub fn Model.running(m: Model, member: str, now: u64) -> Vec<Grant> {
+    let out: Vec<Grant> = []
+    for g in m.grants { if g.member == member && g.until > now { out.push(g.clone()) } }
+    std.slice.sort_by(mut out, |a, b| b.until.cmp(a.until))
+    out
+}
+
+/// Whether a change grant of `member`, in its first 8 hours, is for the login `id`.
+pub fn Model.changing(m: Model, member: str, id: str, now: u64) -> bool {
+    for g in m.grants { if g.member == member && g.change && g.until > now && now < g.at + CHANGE_CODES && g.ids.contains(id) { return true } }
+    false
+}
+
+fn Model.send(mut m: Model, way: u64, message: [u8]) { m.out.push(Out { way, message: message.to_vec() }) }
+fn Model.to_holders(mut m: Model, id: str, message: [u8]) {
+    let ways: Vec<u64> = []
+    for h in m.holders { if h.0 == id { ways.push(h.1) } }
+    for w in ways { m.send(w, message) }
+}
+fn Model.to_member(mut m: Model, member: str, message: [u8]) {
+    let ways: Vec<u64> = []
+    for w in m.ways { if w.member == member { ways.push(w.n) } }
+    for w in ways { m.send(w, message) }
+}
+fn Model.did_it(mut m: Model, kind: str, name: str, site: str, count: u64) { m.did.push(app.shares.Done { kind: kind.clone(), site: site.clone(), name: name.clone(), count }) }
+
+// ------------------------------------------------------------ the sessions
+
+/// A session with the member `member`, whose key it showed is `key`. The ends of its grants go over it at once. Its number.
+pub fn Model.open_way(mut m: Model, member: str, key: [u8], now: u64) -> u64 {
+    m.prune(now)
+    m.last_way += 1
+    let n = m.last_way
+    m.ways.push(Way { n, member: member.clone(), key: key.to_vec() })
+    for e in m.ends_for(member) { m.send(n, e) }
+    n
+}
+pub fn Model.close_way(mut m: Model, n: u64) {
+    m.ways.retain { w => w.n != n }
+    m.holders.retain { h => h.1 != n }
+    m.out.retain { o => o.way != n || n == 0 }
+}
+/// `login_end` for each grant of `member` that was ended within its time: a locked host sends them too.
+pub fn Model.ends_for(m: Model, member: str) -> Vec<Vec<u8>> {
+    let ids: Vec<str> = []
+    for e in m.ended { if e.member == member { ids.push(e.id.clone()) } }
+    std.slice.sort_by(mut ids, |a, b| std.text.cmp(a, b))
+    let out: Vec<Vec<u8>> = []
+    for id in ids { out.push(plain("login_end", id)) }
+    out
+}
+
+/// A member's hello: its asks (`login_asks`) and its uses (`login_used`).
+pub fn Model.hello(mut m: Model, i: app.link.In, member: Option<Member>, way: u64, now: u64) {
+    let who = member ?? { return }
+    if i.raw("login_asks") is .Some(raw) { m.take(asks_in(raw), who, way, now) }
+    if i.raw("login_used") is .Some(raw) { m.used(raw, who, now) }
+}
+
+/// A message over a member's session. `member`: the bot as the open vault has it now; none while it is locked, or for one
+/// that is no bot. False: not one of these.
+pub fn Model.heard(mut m: Model, i: app.link.In, from: str, member: Option<Member>, way: u64, now: u64) -> bool {
+    match i.t() {
+        "login_ask" => if member is .Some(who) { if asked(i.maybe("id"), i.raw("logins"), i.maybe("purpose"), i.maybe("reason")) is .Some(a) { m.take([a], who, way, now) } }
+        "login_ask_end" => {
+            let id = i.maybe("id") ?? { return true }
+            let at = m.at(id) ?? { return true }
+            // Its own alone.
+            if m.pending[at].member == from { let _ = m.drop(id, now); m.changed() }
+        }
+        "login_used" => if member is .Some(who) { if i.raw("used") is .Some(raw) { m.used(raw, who, now) } }
+        _ => return false
+    }
+    true
+}
+
+fn Model.take(mut m: Model, asks: [Asked], who: Member, way: u64, now: u64) {
+    m.prune(now)
+    for a in asks {
+        if m.at(a.id) is .Some(i) {
+            if m.pending[i].member == who.id { m.hold(a.id, way) }
+            continue
+        }
+        let done = false
+        for f in m.finished { if f.0 == a.id { done = true } }
+        if done {
+            // Answered while the member was away: the answer again, on this session.
+            let again: Option<Vec<u8>> = .None
+            for x in m.answers { if x.id == a.id && x.member == who.id { again = .Some(x.message.clone()) } }
+            if again is .Some(x) { if way != 0 { m.send(way, x) } }
+            continue
+        }
+        let logins: Vec<Login> = []
+        for id in a.ids { for l in who.logins { if l.id == id { logins.push(l.clone()); break } } }
+        let n: u64 = 0
+        for t in m.taken { if t.0 == who.id { n += 1 } }
+        if logins.is_empty() || n >= PER_HOUR { continue }
+        // One open for each member: a new one takes the place of the one before.
+        let old: Vec<str> = []
+        for p in m.pending { if p.member == who.id { old.push(p.id.clone()) } }
+        for id in old { let _ = m.drop(id, now) }
+        m.taken.push((who.id.clone(), now))
+        m.did_it("login_ask", who.name, "", logins.len())
+        m.pending.push(Pending { id: a.id.clone(), member: who.id.clone(), name: who.name.clone(), change: a.change, reason: a.reason.clone(), logins, at: now })
+        m.hold(a.id, way)
+        m.changed()
+    }
+}
+fn Model.hold(mut m: Model, id: str, way: u64) {
+    if way == 0 { return }
+    for h in m.holders { if h.0 == id && h.1 == way { return } }
+    m.holders.push((id.clone(), way))
+}
+
+/// A login by its site, a key by its title.
+fn site_of(l: Login) -> str { if !l.key { return l.host.clone() }; key_name(l.title) }
+pub fn key_name(title: str) -> str { let t = vault.text.trim(title); if t.is_empty() { UNNAMED_KEY.clone() } else { t.to_owned() } }
+
+/// What the bot did with logins it was given: each in the activity once an hour, and only what it has ask first.
+fn Model.used(mut m: Model, raw: [u8], who: Member, now: u64) {
+    m.prune(now)
+    let d = key_shares.sjson.Doc.parse_text(raw, key_shares.sjson.Limits {}) ?? { return }
+    let v = d.root()
+    if !v.is_array() { return }
+    let skip = std.u64.saturating_sub(v.len(), MOST_USED)
+    let it = v.elems()
+    let i: u64 = 0
+    while it.next(v) is .Some(x) {
+        i += 1
+        if i <= skip || !x.is_object() { continue }
+        let id = text_of(x, "id") ?? continue
+        let key = "${who.id}\0$id"
+        let seen = false
+        for u in m.used_seen { if u.0 == key { seen = true } }
+        if seen { continue }
+        for l in who.logins {
+            if l.id != id { continue }
+            m.used_seen.push((key, now))
+            m.did_it("login_used", who.name, site_of(l), 0)
+            break
+        }
+    }
+}
+
+// -------------------------------------------------------------- the answers
+
+/// What a grant gives of the entry `e`: the core's ten texts. None: it cannot be given. SECRET.
+fn grant_item(e: vault.entry.Entry) -> Option<std.bytes.Bytes> {
+    let f = std.bytes.Bytes.with_capacity(mac.wire.room_of(e))
+    defer f.zeroize()
+    mac.wire.put_entry(mut f, e)
+    try { .Some(app.call.answer(512 + f.len(), |mut out| mac.grants.vb_mac_grant_item(f, mut out))?) } catch { _ => .None }
+}
+
+/// Allow: those of the ask's logins that are in `ids`, read from the open vault, sealed to the bot's key until `minutes` from
+/// now. None ticked, or none that is still there, is Decline. None: declined, or the ask is gone. The ask stays when the
+/// sealing fails.
+pub fn Model.allow(mut m: Model, id: str, ids: Vec<str>, minutes: u64, entries: [vault.entry.Entry], key: [u8], now: u64) -> Option<Grant> needs { key_shares.Vc } fails { app.call.Fault } {
+    m.prune(now)
+    let p = m.pending[m.at(id) ?? { return .None }].clone()
+    let (given, keys, room): (Vec<str>, u64, u64) = ([], 0, 0)
+    let items: Vec<std.bytes.Bytes> = []
+    defer wipe(mut items)
+    for l in p.logins {
+        if !ids.contains(l.id) { continue }
+        for e in entries {
+            if e.id != l.id || e.deleted || e.retired_at != 0 { continue }
+            if grant_item(e) is .Some(b) {
+                room += b.len()
+                items.push(b)
+                given.push(l.id.clone())
+                if e.item.is_some() { keys += 1 }
+            }
+            break
+        }
+    }
+    if given.is_empty() { m.decline(id, now); return .None }
+    let time = DEFAULT
+    for c in CHOICES { if c == minutes { time = c } }
+    let until = now + time * 60
+    let purpose = if p.change { "change" } else { "use" }
+    let g = std.bytes.Bytes.with_capacity(64 + id.len() + p.member.len() + room)
+    defer g.zeroize()
+    mac.wire.put_text(mut g, id)
+    mac.wire.put_text(mut g, p.member)
+    g.push_u64_le(until)
+    mac.wire.put_text(mut g, purpose)
+    g.push_u32_le(given.len().to_u32())
+    for b in items { g.push_bytes(b) }
+    let message = sealed(id, key, g)?
+    m.to_holders(id, message)
+    let done = app.link.message("login_ask_done")
+    done.text("id", id)
+    done.text("member", p.member)
+    done.num("at", now)
+    done.num("until", until)
+    done.raw("logins", texts(given))
+    done.num("keys", keys)
+    done.text("purpose", purpose)
+    m.finish(p, message, whole(move done), std.num.max(until, now + LIFETIME), now)
+    m.did_it("login_allowed", p.name, "$time", given.len())
+    let grant = Grant { id: id.clone(), member: p.member.clone(), change: p.change, ids: given, keys, at: now, until }
+    m.grants.push(grant.clone())
+    .Some(grant)
+}
+
+fn wipe(mut all: Vec<std.bytes.Bytes>) { for b in mut all { b.zeroize() } }
+
+/// `login_grant` with `grant`, sealed to the bot's key.
+fn sealed(id: str, key: [u8], grant: [u8]) -> Vec<u8> needs { key_shares.Vc } fails { app.call.Fault } {
+    let b = app.call.bytes(1024 + 6 * grant.len(), |mut out| mac.grants.vb_mac_seal_login_grant(key, grant, mut out))?
+    let o = app.link.message("login_grant")
+    o.text("id", id)
+    o.bytes("grant", b)
+    whole(move o)
+}
+
+pub fn Model.decline(mut m: Model, id: str, now: u64) {
+    let p = m.pending[m.at(id) ?? { return }].clone()
+    let message = plain("login_declined", id)
+    m.to_holders(id, message)
+    let done = app.link.message("login_ask_done")
+    done.text("id", id)
+    done.text("member", p.member)
+    done.yes("declined")
+    m.finish(p, message, whole(move done), p.at + LIFETIME, now)
+    m.did_it("login_declined", p.name, "", 0)
+}
+
+/// The ask was answered: the answer is kept for its bot, and told to this vault's own devices, both to be sent again.
+fn Model.finish(mut m: Model, p: Pending, message: [u8], done: Vec<u8>, until: u64, now: u64) {
+    let _ = m.drop(p.id, now)
+    m.answers.push(Answer { id: p.id.clone(), member: p.member.clone(), message: message.to_vec(), until: p.at + LIFETIME })
+    m.send(0, done)
+    m.own.push(Own { id: p.id.clone(), message: done.clone(), at: now, until })
+    m.changed()
+}
+
+/// End access.
+pub fn Model.end(mut m: Model, id: str, name: str, now: u64) {
+    let g = m.grants[m.grant_at(id) ?? { return }].clone()
+    m.end_here(id, g.member, g.until, now)
+    m.did_it("login_ended", name, "", 0)
+}
+
+fn Model.end_here(mut m: Model, id: str, member: str, until: u64, now: u64) {
+    m.grants.retain { g => g.id != id }
+    m.ended.push(Ended { id: id.clone(), member: member.clone(), until })
+    m.to_member(member, plain("login_end", id))
+    let o = app.link.message("login_end")
+    o.text("id", id)
+    o.text("member", member)
+    o.num("until", until)
+    let own = whole(move o)
+    m.send(0, own)
+    m.own.push(Own { id: "end:$id", message: own, at: now, until })
+    m.changed()
+}
+
+/// Lock: what waits here leaves; grants and ends stay, to be passed on.
+pub fn Model.locked(mut m: Model, now: u64) {
+    let ids: Vec<str> = []
+    for p in m.pending { ids.push(p.id.clone()) }
+    for id in ids { let _ = m.drop(id, now); m.changed() }
+}
+
+// --------------------------------------------- the vault, and its own devices
+
+/// What the open vault's sharing record says: a grant allowed before a restart, or on another device, runs here; one ended
+/// there ends here. Those that were ended here while the vault was locked are answered: they are to be ended there.
+pub fn Model.adopt(mut m: Model, s: mac.sharing.State, now: u64) -> Vec<str> {
+    m.prune(now)
+    let late: Vec<str> = []
+    for who in s.members {
+        if !who.agent { continue }
+        for g in who.grants {
+            if g.until <= now { continue }
+            if g.ended { if !m.is_ended(g.id) { m.end_here(g.id, who.id, g.until, now) } }
+            else if m.is_ended(g.id) { late.push(g.id.clone()) }
+            else if m.grant_at(g.id).is_none() {
+                m.grants.push(Grant { id: g.id.clone(), member: who.id.clone(), change: g.purpose == "change", ids: g.ids.clone(), keys: g.keys.to_u64(), at: g.at, until: g.until })
+                m.changed()
+            }
+        }
+    }
+    late
+}
+
+/// A message from another device of this vault, locked or open. False: not one of these.
+pub fn Model.heard_own(mut m: Model, i: app.link.In, now: u64) -> bool {
+    let t = i.t()
+    if t != "login_ask_done" && t != "login_end" { return false }
+    let id = i.maybe("id") ?? { return true }
+    if !fits(id) { return true }
+    let until = number(i.raw("until")) ?? 0
+    if t == "login_end" {
+        if m.is_ended(id) { return true }
+        let (member, end) = (i.maybe("member") ?? "", std.num.min(until, now + LONGEST))
+        if m.grant_at(id) is .Some(k) { member = m.grants[k].member.clone(); end = m.grants[k].until }
+        if member.is_empty() || end <= now { m.grants.retain { g => g.id != id }; m.changed(); return true }
+        m.end_here(id, member, end, now)
+        return true
+    }
+    let p = m.drop(id, now)
+    m.changed()
+    let member = i.maybe("member") ?? ""
+    if i.yes("declined") || member.is_empty() || until <= now || until >= now + LONGEST + 60 || m.is_ended(id) { return true }
+    if p is .Some(x) { if x.member != member { return true } }
+    let ids: Vec<str> = []
+    if i.raw("logins") is .Some(raw) {
+        if key_shares.sjson.Doc.parse_text(raw, key_shares.sjson.Limits {}) is .Some(d) {
+            let v = d.root()
+            if v.is_array() { let it = v.elems(); for _ in 0..MOST_LOGINS { let x = it.next(v) ?? break; if x.is_str() { if x.own() is .Some(l) { ids.push(l) } } } }
+        }
+    }
+    if ids.is_empty() { return true }
+    let keys = std.num.min(number(i.raw("keys")) ?? 0, ids.len())
+    let at = std.num.min(number(i.raw("at")) ?? now, now)
+    m.grants.retain { g => g.id != id }
+    m.grants.push(Grant { id, member, change: (i.maybe("purpose") ?? "") == "change", ids, keys, at, until })
+    true
+}
+
+/// What a session with another device of this vault gets when it opens: answers and ends still within their time.
+pub fn Model.own_messages(m: Model, now: u64) -> Vec<Vec<u8>> {
+    let out: Vec<Vec<u8>> = []
+    for o in m.own { if o.until > now { out.push(o.message.clone()) } }
+    out
+}
+
+/// The grants that run, to each open session of their bot, again when what the vault has for them is another than that session
+/// was sent: a password the owner changed reaches the bot. `version`: the open vault's. Looked at once for each.
+pub fn Model.refresh(mut m: Model, o: app.session.Open, version: u64, now: u64) needs { key_shares.Vc } {
+    for w in 0..m.ways.len() {
+        if m.ways[w].of == version { continue }
+        m.ways[w].of = version
+        if o.contents.shared is .None { continue }
+        let s = app.shares.state(o)
+        let who = m.ways[w].member.clone()
+        let k = s.place(who) ?? continue
+        if !s.members[k].agent || !std.bytes.eq(s.members[k].key, m.ways[w].key) { continue }
+        // Most bots have none: the vault is not read for those.
+        let any = false
+        for g in s.members[k].grants { if !g.ended && g.until > now { any = true } }
+        if !any { m.ways[w].sent = []; continue }
+        let all = app.shares.entries_frame(o.contents.entries)
+        defer all.zeroize()
+        let f = std.bytes.Bytes.new()
+        mac.sharing.put_state(mut f, s)
+        let b = app.call.answer(4096 + all.len(), |mut out| mac.grants.vb_mac_running_grants(f, all, std.bytes.of_str(who), now, mut out)) ?? continue
+        defer b.zeroize()
+        let sent: Vec<(str, [u8; 32])> = []
+        for x in split(b) {
+            let (id, from, to) = (x.0.clone(), x.1, x.2)
+            let digest = std.crypto.sha256(b.view_of()[from..to])
+            let had = false
+            for y in m.ways[w].sent { if y.0 == id && std.bytes.eq(y.1, digest) { had = true } }
+            if !had {
+                // One that cannot be sealed is left out.
+                let message = sealed(id, s.members[k].key, b.view_of()[from..to]) ?? continue
+                let n = m.ways[w].n
+                m.send(n, message)
+            }
+            sent.push((id, digest))
+        }
+        m.ways[w].sent = sent
+    }
+}
+
+/// Where each grant of `vb_mac_running_grants` begins and ends: its id, its member, its end, its purpose, and of each login ten
+/// texts.
+fn split(b: [u8]) -> Vec<(str, u64, u64)> {
+    let out: Vec<(str, u64, u64)> = []
+    if b.len() < 4 { return out }
+    let at: u64 = 4
+    for _ in 0..std.bytes.load_u32_le(b, 0) {
+        let from = at
+        let n = text_at(b, at) ?? { return out }
+        let id = (std.text.from_utf8_slice(b[from + 4..n]) ?? "").clone()
+        at = (text_at(b, n) ?? { return out }) + 8
+        at = text_at(b, at) ?? { return out }
+        if at + 4 > b.len() { return out }
+        let texts = std.bytes.load_u32_le(b, at).to_u64() * 10
+        at += 4
+        for _ in 0..texts { at = text_at(b, at) ?? { return out } }
+        out.push((id, from, at))
+    }
+    out
+}
+fn text_at(b: [u8], at: u64) -> Option<u64> {
+    if at + 4 > b.len() { return .None }
+    let to = at + 4 + std.bytes.load_u32_le(b, at).to_u64()
+    if to > b.len() { .None } else { .Some(to) }
+}

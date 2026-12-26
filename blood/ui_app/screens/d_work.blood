@@ -28,7 +28,7 @@ fn give(s: app.App, n: u64, move reply: std.bytes.Bytes) {
 }
 
 /// Whether a helper may ask or waits: the loop looks often then.
-pub fn waits(s: app.App) -> bool { (s.system.front != 0 && !s.belled) || ssh_waits(s) || browsers_wait(s) }
+pub fn waits(s: app.App) -> bool { (s.system.front != 0 && !s.belled) || ssh_waits(s) || browsers_wait(s) || bots_wait(s) }
 
 /// Each turn: what the helpers asked meanwhile.
 pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } {
@@ -50,6 +50,7 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device
         }
     }
     agent_turn(mut s)
+    bots_turn(mut s)
     start_look(mut s)
 }
 
@@ -58,6 +59,7 @@ fn fail_with(why: str) -> app.browser.Answer { .Failed { why: why.clone() } }
 /// One user check at a time: a program that speaks through the helper can ask for many, and each holds a job's thread.
 fn start_look(mut s: app.App) needs { app.device.Disk } {
     if s.system.looking != 0 { return }
+    if start_bot(mut s) { return }
     if start_ssh(mut s, if s.system.held.is_empty() { .None } else { .Some(s.system.held[0].n) }) || s.system.held.is_empty() { return }
     let h = s.system.held[0]
     s.system.looking = h.n

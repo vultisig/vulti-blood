@@ -129,6 +129,26 @@ throttle: a restart refills~app/core/throttle.blood~s/^    if now >= s.at {$/   
 throttle: a lookup is not counted~app/work.blood~s/^    app.throttle.record(.*$//~the sixth miss
 throttle: each refusal is recorded~app/core/throttle.blood~s/{ return false } }$/{ () } }/~a refusal is recorded
 throttle: what is no state is taken as none left~app/core/throttle.blood~s/number(d, "at")? }/number(d, "at") ?? 0.0 }/~what the AutoFill
+bots: a person's device asks as a bot does~app/screens/d_bots.blood~s/if !all.members\[k\].agent { return .None }//~a bot asks: declined
+bots: what is always available is asked for too~app/screens/d_bots.blood~s/all.members\[k\].ask \&\& !open.contains(e.id)/all.members[k].ask/~a bot asks: the person
+bots: more than 50 logins are taken~app/core/bots.blood~s/ || v.len() > MOST_LOGINS { return .None }/ { return .None }/~a bot's asks: the limits
+bots: more than ten asks in an hour~app/core/bots.blood~s/^const PER_HOUR: u64 = 10/const PER_HOUR: u64 = 11/~a bot's asks: the limits
+bots: an ask stays open~app/core/bots.blood~s/now >= p.at + LIFETIME/now > p.at + LIFETIME/~a bot's asks: the limits
+bots: two asks of one bot~app/core/bots.blood~s/if p.member == who.id { old.push/if false { old.push/~a bot's asks: the limits
+bots: a bot ends another's ask~app/core/bots.blood~s/if m.pending\[at\].member == from {/if true {/~an ask ends when its own
+bots: its words may turn the text round~app/core/bots.blood~s/if !bad { out.push/if true { out.push/~a bot's words
+bots: given without a check~app/screens/d_bots.blood~s/if !yes || !s.open.there() { return }/if !s.open.there() { return }/~a bot asks: declined
+bots: what was not ticked is given~app/core/bots.blood~s/^        if !ids.contains(l.id) { continue }$//~a bot asks: the person
+bots: what changed meanwhile is given~app/screens/d_bots.blood~s/for l in who.logins { if a.ids.contains(l.id) { still.push/for l in s.system.bots.model.pending[i].logins { if a.ids.contains(l.id) { still.push/~a bot asks: declined
+bots: a grant without an end~app/core/bots.blood~s/^    let until = now + time \* 60$/    let until = now + LONGEST/~a bot asks: the person
+bots: a sheet that is closed comes again~app/screens/d_bots.blood~s/s.system.bots.aside.push(s.system.bots.shown.clone())//~a bot asks: declined
+bots: an ask outlives the lock~app/screens/d_bots.blood~s/s.system.bots.model.locked(now)/let _ = now/~a bot asks: declined
+bots: End access is not told to the bot~app/core/bots.blood~s/^    m.to_member(member, plain("login_end", id))$//~two devices of the vault: an answer
+bots: a grant that was ended comes back~app/core/bots.blood~s/ || m.is_ended(id) { return true }$/ { return true }/~two devices of the vault: an answer
+bots: the vault does not keep the grant~app/screens/d_bots.blood~s/if g is .Some(x) { save_grant(mut s, x)? }/let _ = g/~a bot asks: the person
+bots: a changed password does not reach the bot~app/core/bots.blood~s/if y.0 == id \&\& std.bytes.eq(y.1, digest)/if y.0 == id/~a bot asks: the person
+bots: any grant answers for a 2FA code~app/core/bots.blood~s/g.member == member \&\& g.change \&\& g.until/g.member == member \&\& g.until/~a change grant answers
+bots: a code for longer than 8 hours~app/core/bots.blood~s/ \&\& now < g.at + CHANGE_CODES//~a change grant answers
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

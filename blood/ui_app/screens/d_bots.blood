@@ -1,0 +1,471 @@
+// A bot asks for logins (docs/SPEC.md 6.33): `AppModel`'s part (apple/Shared/UI/AppModel.swift 885 to 985), the sheet, and a
+// bot's Logins on its page (apple/Shared/UI/LoginAskViews.swift). The rules of an ask are `app.bots`; who a bot is and what it
+// is given are the vault's sharing record (`app.shares`).
+//
+// The ways to the members and to this vault's other devices are another's (`app.sharing`): `open_bot`, `bot_hello`,
+// `heard_bot` and `shut_bot` for a member's session, `heard_bot_done` and `bot_answers` for a device of this vault, and
+// `take_bots` for what is to be sent over either.
+namespace app.system
+
+/// Allow was pressed: what was ticked and for how long, while the person is at the check. `n`: a number of our own.
+struct Allowing { n: u64, id: str, ids: Vec<str>, minutes: u64 }
+
+/// A login a bot gets, on its page.
+pub struct BotLogin { id: str, site: str, username: str }
+
+pub struct Bots {
+    model: app.bots.Model = app.bots.Model {}
+    /// The ask that is shown, or waits for another sheet to go; whether its sheet is up.
+    shown: str = ""
+    up: bool = false
+    ticked: Set<str> = Set.new()
+    minutes: u64 = app.bots.DEFAULT
+    allowing: Option<Allowing> = .None
+    /// Asks closed here without an answer: not shown again. Another device may still answer them.
+    aside: Vec<str> = []
+    last: u64 = 0
+    /// The vault's version its grants were taken at.
+    of: u64 = 0
+    /// When each grant's time is over, as the lines say it, and when that was made.
+    ends: Vec<(str, str)> = []
+    ends_of: u64 = 0
+    ends_at: u64 = 0
+    /// The logins of the bot whose page is open, A to Z, and the vault's version they are of.
+    page: str = ""
+    page_of: u64 = 0
+    gets: Vec<BotLogin> = []
+}
+
+/// Numbers of our own, apart from the door's and the SSH asks'.
+const BOT: u64 = 1 << 61
+
+// ----------------------------------------------------------- what the vault says
+
+/// The bot `id` as the open vault has it now, with what it has ask first (`LoginAsks.member`, `memberLogins`): under Ask
+/// first each login it gets that is not always available, and on either choice its secret keys. None for a person, for
+/// nobody, and while locked.
+fn bot_now(s: app.App, id: str) -> Option<app.bots.Member> {
+    if !s.open.there() { return .None }
+    let all = s.open.contents.shared?
+    let k = all.place(id)?
+    if !all.members[k].agent { return .None }
+    let given = app.shares.given(s.open, id)
+    let open = mac.sharing.set_of(all.members[k].open_ids)
+    let m = app.bots.Member { id: id.clone(), name: all.members[k].name.clone(), key: all.members[k].key.clone(), logins: [] }
+    for e in s.open.contents.entries {
+        if !given.contains(e.id) || e.file.is_some() { continue }
+        if e.item is .Some(it) {
+            if it.kind == item.SECRET { m.logins.push(app.bots.Login { id: e.id.clone(), key: true, title: it.title.clone(), key_type: it.fields.get_cloned("type") ?? "" }) }
+        } else if all.members[k].ask && !open.contains(e.id) { m.logins.push(app.bots.Login { id: e.id.clone(), host: e.host.clone(), username: e.username.clone() }) }
+    }
+    .Some(m)
+}
+
+// --------------------------------------------------- for the ways to the others
+
+/// A session with the member `member` of this vault has opened, whose device key is `key`. Its number for the calls below.
+pub fn open_bot(mut s: app.App, member: str, key: [u8]) -> u64 { let now = s.now; s.system.bots.model.open_way(member, key, now) }
+/// The member's `share_hello` on it.
+pub fn bot_hello(mut s: app.App, way: u64, member: str, m: app.link.In) {
+    if !m.has("login_asks") && !m.has("login_used") { return }
+    let (who, now) = (bot_now(s, member), s.now)
+    s.system.bots.model.hello(m, who, way, now)
+}
+/// Any other message on it. False: not one of these.
+pub fn heard_bot(mut s: app.App, way: u64, member: str, m: app.link.In) -> bool {
+    let t = m.t()
+    let (who, now) = (if t == "login_ask" || t == "login_used" { bot_now(s, member) } else { Option<app.bots.Member>.None }, s.now)
+    s.system.bots.model.heard(m, member, who, way, now)
+}
+pub fn shut_bot(mut s: app.App, way: u64) { s.system.bots.model.close_way(way) }
+
+/// A message that came over a way between two devices of this vault, open or not. False: not one of these.
+pub fn heard_bot_done(mut s: app.App, m: app.link.In) -> bool { let now = s.now; s.system.bots.model.heard_own(m, now) }
+/// What another device of this vault gets when it connects.
+pub fn bot_answers(s: app.App) -> Vec<Vec<u8>> { s.system.bots.model.own_messages(s.now) }
+/// What is to be sent now, whole JSON: over the way `way`, or (0) to every other device of this vault. A member's share
+/// package goes before what is here for it.
+pub fn take_bots(mut s: app.App) -> Vec<app.bots.Out> { std.mem.replace(mut s.system.bots.model.out, []) }
+
+/// The login whose 2FA code the bot `member` asks for, when a change grant answers for the person (`codeForChange`): its
+/// place in the open vault. None: the person is asked.
+pub fn bot_code(s: app.App, member: str, host: str, username: str) -> Option<u64> {
+    for i in 0..s.open.contents.entries.len() {
+        let e = s.open.contents.entries[i]
+        if e.deleted || e.retired_at != 0 || e.host != host || e.username != username { continue }
+        let t = e.totp ?? continue
+        if t.piece != 0 || t.fixed { continue }
+        if s.system.bots.model.changing(member, e.id, s.now) { return .Some(i) }
+    }
+    .None
+}
+
+// --------------------------------------------------------------------- the ask
+
+fn bot_ask(s: app.App) -> Option<app.bots.Pending> { let i = s.system.bots.model.at(s.system.bots.shown)?; .Some(s.system.bots.model.pending[i].clone()) }
+fn bot_sheet_up(s: app.App) -> bool { s.sheet == (app.Sheet.System { sheet: .BotAsk }) }
+
+fn put_away(mut s: app.App) {
+    s.system.bots.shown = ""
+    s.system.bots.up = false
+    if bot_sheet_up(s) { s.sheet = .None }
+}
+
+fn bots_wait(s: app.App) -> bool { !s.system.bots.model.pending.is_empty() || s.system.bots.allowing.is_some() }
+
+/// What the person did on the sheet.
+fn on_bot(mut s: app.App, move m: BotMsg) {
+    match move m {
+        .Tick { id } => {
+            let a = bot_ask(s) ?? { return }
+            for l in a.logins { if l.id == id { if s.system.bots.ticked.contains(id) { let _ = s.system.bots.ticked.remove(id) } else { let _ = s.system.bots.ticked.insert(id.clone()) }; return } }
+        }
+        .Minutes { n } => for c in app.bots.CHOICES { if c == n { s.system.bots.minutes = n } }
+        .Allow => {
+            if s.system.bots.allowing.is_some() || !s.open.there() { return }
+            let a = bot_ask(s) ?? { return }
+            let ids: Vec<str> = []
+            for l in a.logins { if s.system.bots.ticked.contains(l.id) { ids.push(l.id.clone()) } }
+            // None ticked is Decline.
+            if ids.is_empty() { s.todo.push(.System { work: .BotDecline }); return }
+            s.system.bots.last += 1
+            s.system.bots.allowing = .Some(Allowing { n: BOT + s.system.bots.last, id: a.id.clone(), ids, minutes: s.system.bots.minutes })
+        }
+        // Not under the check that is going on.
+        .Decline => if s.system.bots.allowing.is_none() { s.todo.push(.System { work: .BotDecline }) }
+        .Ask { member, first } => s.todo.push(.System { work: .BotAsk { member, first } })
+        .Always { member, id, on } => s.todo.push(.System { work: .BotAlways { member, id, on } })
+        .End { id } => s.todo.push(.System { work: .BotEnd { id } })
+        .Page { page } => { if page is .BotAlways { member } { bot_page(mut s, member) }; s.path.push(.System { page }) }
+    }
+}
+
+fn decline_bot(mut s: app.App) {
+    let now = s.now
+    if !s.system.bots.shown.is_empty() { let id = s.system.bots.shown.clone(); s.system.bots.model.decline(id, now) }
+    put_away(mut s)
+}
+
+/// The user check that Allow needs, if it is to come now. True: it was started.
+fn start_bot(mut s: app.App) -> bool {
+    let a = s.system.bots.allowing ?? { return false }
+    let n = a.n
+    let logins: Vec<app.bots.Login> = []
+    let name = ""
+    if s.system.bots.model.at(a.id) is .Some(i) {
+        name = s.system.bots.model.pending[i].name.clone()
+        for l in s.system.bots.model.pending[i].logins { if a.ids.contains(l.id) { logins.push(l.clone()) } }
+    }
+    // It ran out, or another device answered it.
+    if logins.is_empty() { s.system.bots.allowing = .None; return false }
+    let reason = allow_reason(s, name, logins)
+    s.system.looking = n
+    let _ = s.start(.App, .System { job: .Bot { n, reason } })
+    true
+}
+
+/// After the check. A bot no more, and what it no longer has ask first, gets nothing: sharing may have changed meanwhile.
+fn land_bot(mut s: app.App, n: u64, yes: bool) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    if s.system.looking == n { s.system.looking = 0 }
+    let mine = if s.system.bots.allowing is .Some(a) { a.n == n } else { false }
+    if !mine { return }
+    let .Some(a) = std.mem.replace(mut s.system.bots.allowing, .None) else { return }
+    if !yes || !s.open.there() { return }
+    let i = s.system.bots.model.at(a.id) ?? { return }
+    let member = s.system.bots.model.pending[i].member.clone()
+    let who = bot_now(s, member) ?? { put_away(mut s); return }
+    let still: Vec<str> = []
+    for l in who.logins { if a.ids.contains(l.id) { still.push(l.id.clone()) } }
+    let g = s.system.bots.model.allow(a.id, still, a.minutes, s.open.contents.entries, who.key, s.now)?
+    if s.system.bots.shown == a.id { put_away(mut s) }
+    // In the vault, so that End access stays after a restart, and on the other devices.
+    if g is .Some(x) { save_grant(mut s, x)? }
+}
+
+// ------------------------------------------------------------- the vault's record
+
+/// `VaultSession.saveGrant`.
+fn save_grant(mut s: app.App, g: app.bots.Grant) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let r = app.shares.state(s.open)
+    let k = r.place(g.member) ?? { return }
+    if !r.members[k].agent { return }
+    for x in r.members[k].grants { if x.id == g.id { return } }
+    r.members[k].grants.push(mac.sharing.Grant { id: g.id.clone(), ids: g.ids.clone(), keys: g.keys.to_u32(), purpose: if g.change { "change" } else { "use" }, at: g.at, until: g.until, ended: false })
+    app.shares.change(mut s.open, r, s.now)?
+    s.fill()
+}
+
+/// `VaultSession.endGrant`.
+fn end_grant(mut s: app.App, id: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let r = app.shares.state(s.open)
+    let any = false
+    for i in 0..r.members.len() { for j in 0..r.members[i].grants.len() { if r.members[i].grants[j].id == id && !r.members[i].grants[j].ended { r.members[i].grants[j].ended = true; any = true } } }
+    if !any { return }
+    app.shares.change(mut s.open, r, s.now)?
+    s.fill()
+}
+
+/// A bot's Logins: Ask first or Always available.
+fn set_ask(mut s: app.App, member: str, first: bool) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    if !s.open.there() { return }
+    let r = app.shares.state(s.open)
+    let k = r.place(member) ?? { return }
+    if !r.members[k].agent || r.members[k].ask == first { return }
+    r.members[k].ask = first
+    app.shares.change(mut s.open, r, s.now)?
+    s.fill()
+}
+
+/// Under Ask first: the login `id` stays always available to the bot, or not.
+fn set_always(mut s: app.App, member: str, id: str, on: bool) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    if !s.open.there() { return }
+    let r = app.shares.state(s.open)
+    let k = r.place(member) ?? { return }
+    if !r.members[k].agent || r.members[k].open_ids.contains(id) == on { return }
+    r.members[k].open_ids.retain { x => x != id }
+    if on { r.members[k].open_ids.push(id.clone()) }
+    app.shares.change(mut s.open, r, s.now)?
+    s.fill()
+}
+
+/// End access: here, at the bot and on this vault's other devices, and in the vault.
+fn end_bot(mut s: app.App, id: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let (name, now) = ("", s.now)
+    let r = app.shares.state(s.open)
+    for g in s.system.bots.model.grants { if g.id == id { if r.place(g.member) is .Some(k) { name = r.members[k].name.clone() } } }
+    s.system.bots.model.end(id, name, now)
+    if s.open.there() { end_grant(mut s, id)? }
+}
+
+// ---------------------------------------------------------------- every turn
+
+fn bots_turn(mut s: app.App) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+    let now = s.now
+    let was = s.system.bots.model.version
+    s.system.bots.model.prune(now)
+    if s.open.there() && s.system.bots.of != s.open.version {
+        s.system.bots.of = s.open.version
+        let late = if s.open.contents.shared is .Some(r) { s.system.bots.model.adopt(r, now) } else { [] }
+        // Tried again with the next change.
+        for id in late { let _ = try end_grant(mut s, id) }
+        s.system.bots.of = s.open.version
+    }
+    if s.open.there() { let v = s.open.version; s.system.bots.model.refresh(s.open, v, now) }
+    show_bot(mut s)
+    let did = std.mem.replace(mut s.system.bots.model.did, [])
+    // A locked vault has no activity to write in: that is lost, as in the Swift app.
+    if app.shares.note(mut s.open, did, now) { s.fill() }
+    let v = s.system.bots.model.version
+    if !s.system.bots.model.grants.is_empty() && (s.system.bots.ends_of != v || s.system.bots.ends_at != now / 60) { s.system.bots.ends_of = v; s.system.bots.ends_at = now / 60; say_ends(mut s) }
+    fill_bot_page(mut s)
+    if s.system.bots.model.version != was { s.version += 1 }
+}
+
+/// The oldest ask that waits, on an open vault: its sheet comes when no other is there.
+fn show_bot(mut s: app.App) {
+    if !s.open.there() { if !s.system.bots.shown.is_empty() { put_away(mut s) }; return }
+    let up = bot_sheet_up(s)
+    if s.system.bots.up && !up {
+        // Closed with no answer.
+        s.system.bots.aside.push(s.system.bots.shown.clone())
+        s.system.bots.shown = ""
+        s.system.bots.up = false
+    }
+    let keep: Vec<str> = []
+    for id in s.system.bots.aside { if s.system.bots.model.at(id).is_some() { keep.push(id.clone()) } }
+    s.system.bots.aside = keep
+    if !s.system.bots.shown.is_empty() && s.system.bots.model.at(s.system.bots.shown).is_none() { put_away(mut s) }
+    if s.system.bots.shown.is_empty() {
+        for p in s.system.bots.model.pending {
+            if s.system.bots.aside.contains(p.id) { continue }
+            s.system.bots.shown = p.id.clone()
+            s.system.bots.ticked = Set.new()
+            for l in p.logins { let _ = s.system.bots.ticked.insert(l.id.clone()) }
+            s.system.bots.minutes = app.bots.DEFAULT
+            break
+        }
+    }
+    if !s.system.bots.shown.is_empty() && !s.system.bots.up && s.sheet == .None && s.screen == .Unlocked {
+        s.sheet = .System { sheet: .BotAsk }
+        s.system.bots.up = true
+        s.version += 1
+    }
+}
+
+fn close_bots(mut s: app.App) {
+    let now = s.now
+    s.system.bots.model.locked(now)
+    put_away(mut s)
+    s.system.bots.page = ""
+    s.system.bots.gets = []
+    s.system.bots.ticked = Set.new()
+}
+
+/// "15:40", or the day when that is not today (`LoginAsks.line`).
+fn say_ends(mut s: app.App) needs { app.host.Host } {
+    let out: Vec<(str, str)> = []
+    let today = app.host.Host.now(.Day { at: s.now.to_i64() }).text()
+    for g in s.system.bots.model.grants {
+        let day = app.host.Host.now(.Day { at: g.until.to_i64() }).text()
+        // Where the system says no dates: ours, in UTC.
+        let same = if today.is_empty() { g.until / 86400 == s.now / 86400 } else { day == today }
+        let t = if same { app.host.Host.now(.Time { at: g.until.to_i64() }).text() } else { day }
+        out.push((g.id.clone(), if !t.is_empty() { t } else if same { clock(g.until) } else { s.words.day(g.until) }))
+    }
+    s.system.bots.ends = out
+}
+
+/// The logins of the bot whose page is open: made when it opens and when the vault changes, never while it is drawn.
+fn fill_bot_page(mut s: app.App) {
+    if s.system.bots.page.is_empty() || !s.open.there() || s.system.bots.page_of == s.open.version { return }
+    s.system.bots.page_of = s.open.version
+    let given = app.shares.given(s.open, s.system.bots.page)
+    let out: Vec<BotLogin> = []
+    for e in s.open.contents.entries {
+        if e.item.is_some() || e.file.is_some() || !given.contains(e.id) { continue }
+        out.push(BotLogin { id: e.id.clone(), site: app.listing.site_name(e.host), username: e.username.clone() })
+    }
+    std.slice.sort_by(mut out, |a, b| match std.text.cmp(sites.lower(a.site), sites.lower(b.site)) { .Equal => std.text.cmp(a.username, b.username), o => o })
+    s.system.bots.gets = out
+    s.version += 1
+}
+
+/// The page of the member `id` was opened: what it gets is read before the next frame.
+pub fn bot_page(mut s: app.App, id: str) { if s.system.bots.page != id { s.system.bots.page = id.clone(); s.system.bots.page_of = 0; s.system.bots.gets = [] } }
+
+// ------------------------------------------------------------------ the words
+
+fn counts(all: [app.bots.Login]) -> (u64, u64) { let k: u64 = 0; for l in all { if l.key { k += 1 } }; (all.len() - k, k) }
+fn logins_said(s: app.App, n: u64) -> str { s.words.count(n, "{0} logins", []) }
+fn keys_said(s: app.App, n: u64) -> str { s.words.count(n, "{0} secret keys", []) }
+
+fn ask_title(s: app.App, a: app.bots.Pending) -> str {
+    let (n, k) = counts(a.logins)
+    if k == 0 { return s.words.count(n, "{1} wants {0} logins", [a.name.clone()]) }
+    if n == 0 { return s.words.count(k, "{1} wants {0} secret keys", [a.name.clone()]) }
+    s.words.with("{0} wants {1} and {2}", [a.name.clone(), logins_said(s, n), keys_said(s, k)])
+}
+fn allow_reason(s: app.App, name: str, all: [app.bots.Login]) -> str {
+    let (n, k) = counts(all)
+    if k == 0 { return s.words.count(n, "Let {1} use {0} logins", [name.clone()]) }
+    if n == 0 { return s.words.count(k, "Let {1} use {0} secret keys", [name.clone()]) }
+    s.words.with("Let {0} use {1} and {2}", [name.clone(), logins_said(s, n), keys_said(s, k)])
+}
+fn grant_line(s: app.App, g: app.bots.Grant) -> str {
+    let end = ""
+    for e in s.system.bots.ends { if e.0 == g.id { end = e.1.clone() } }
+    let (n, k) = (g.ids.len() - g.keys, g.keys)
+    if k == 0 { return s.words.count(n, "Using {0} logins until {1}", [end]) }
+    if n == 0 { return s.words.count(k, "Using {0} secret keys until {1}", [end]) }
+    s.words.with("Using {0} and {1} until {2}", [logins_said(s, n), keys_said(s, k), end])
+}
+const TIME_NAMES: [str; 4] = ["1 day", "1 week", "1 month", "1 year"]
+
+/// A row of the ask: a login's site and username, or a key's title and type.
+fn row_of(s: app.App, l: app.bots.Login) -> (str, str) {
+    if !l.key { return (app.listing.site_name(l.host), l.username.clone()) }
+    (s.t(app.bots.key_name(l.title)), if l.key_type.is_empty() { s.t("Secret key") } else { s.t(l.key_type) })
+}
+
+// ---------------------------------------------------------------- the screens
+
+/// The list's most height; more scrolls.
+const MOST_LIST: f32 = 300.0
+
+/// "<name> wants 3 logins": 400 wide, a margin of 24, 14 between its parts, its texts at the left. Return is no yes.
+fn draw_bot_ask(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    let a = bot_ask(s) ?? { return }
+    let w = std.num.min(400.0, s.w - 24.0)
+    agent_panel(mut v, w, .Hug, c) { mut v =>
+        v.col("words", ui.Box { gap: 6.0 }) { mut v =>
+            v.text_box("title", ask_title(s, a), .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.TITLE, ui.FACE_SEMIBOLD), color: .Some(c.text) }))
+            v.describe_heading()
+            // The bot's own words, never Vulti's.
+            if !a.reason.is_empty() { app.look.wrap(mut v, "reason", "“${a.reason}”", app.look.CALLOUT, c.soft) }
+        }
+        let most = std.num.max(std.num.min(MOST_LIST, s.h - 24.0 - 330.0), 60.0)
+        v.scroll("logins", ui.Box { h: .Hug, max_h: most }) { mut v =>
+            for i in 0..a.logins.len() {
+                let (one, two) = row_of(s, a.logins[i])
+                let id = a.logins[i].id.clone()
+                let on = s.system.bots.ticked.contains(id)
+                v.row_ix(i, ui.Box { min_h: 28.0, align: .Center }) { mut v =>
+                    ui.kit.checkbox(mut v, "on", if two.is_empty() { one } else { "$one · $two" }, if on { .Checked } else { .Unchecked }, .System { msg: .Bot { msg: .Tick { id } } }, app.look.theme(s.dark))
+                }
+            }
+        }
+        v.col("for", ui.Box { gap: 4.0 }) { mut v =>
+            app.look.say(mut v, "t", s.t("For"), app.look.SMALL, ui.FACE_REGULAR, c.soft)
+            let names: Vec<str> = []
+            let at: u64 = 0
+            for i in 0..4 { names.push(s.t(TIME_NAMES[i])); if app.bots.CHOICES[i] == s.system.bots.minutes { at = i } }
+            ui.kit.segments(mut v, "time", names, at, w - 48.0, app.look.theme(s.dark)) { i => .System { msg: .Bot { msg: .Minutes { n: app.bots.CHOICES[i] } } } }
+        }
+        v.col("buttons", ui.Box { gap: 4.0, align: .Center }) { mut v =>
+            app.look.button(mut v, "allow", s.t("Allow"), .Primary, s.system.bots.allowing.is_none(), c, .System { msg: .Bot { msg: .Allow } })
+            app.look.button(mut v, "decline", s.t("Decline"), .Quiet, true, c, .System { msg: .Bot { msg: .Decline } })
+        }
+    }
+}
+
+/// On the page of a member that is a bot: Ask first or Always available, and its grants (`BotLoginsSection`). For any other
+/// member nothing. The page's owner says which with `bot_page` when it opens.
+pub fn draw_bot(s: app.App, mut v: ui.View<app.Msg>, member: str, c: app.look.Ink) {
+    let r = s.open.contents.shared ?? { return }
+    let k = r.place(member) ?? { return }
+    let m = r.members[k]
+    if !m.agent { return }
+    let open: u64 = 0
+    for l in s.system.bots.gets { if m.open_ids.contains(l.id) { open += 1 } }
+    let foot = s.words.with(if m.ask { "{0} sees which logins it may use and which passwords need changing, and asks you before it gets a password." } else { "{0} holds the passwords of the logins it gets." }, [m.name.clone()])
+    app.titled(mut v, "bot", s.t("Logins"), foot, c) { mut v =>
+        v.row("choice", ui.Box { pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
+            ui.kit.segments(mut v, "logins", [s.t("Ask first"), s.t("Always available")], if m.ask { 0 } else { 1 }, s.room(0.0), app.look.theme(s.dark)) { i => .System { msg: .Bot { msg: .Ask { member: member.clone(), first: i == 0 } } } }
+        }
+        if m.ask { app.opens(mut v, "always", "", s.t("Always available"), if open == 0 { s.t("None") } else { logins_said(s, open) }, c, .System { msg: .Bot { msg: .Page { page: .BotAlways { member: member.clone() } } } }) }
+        let all = s.system.bots.model.running(member, s.now)
+        for i in 0..all.len() {
+            v.col_ix(i, ui.Box {}) { mut v =>
+                app.look.rule(mut v, "r", c)
+                app.link_row(s, mut v, "line", grant_line(s, all[i]), "", c.text, c, .System { msg: .Bot { msg: .Page { page: .BotGrant { id: all[i].id.clone() } } } })
+                app.do_row(s, mut v, "end", "", s.t("End access"), app.look.BODY, c, .System { msg: .Bot { msg: .End { id: all[i].id.clone() } } })
+            }
+        }
+    }
+}
+
+/// Under Ask first: the logins the bot gets, each with a switch (`BotAlwaysList`).
+fn draw_bot_always(s: app.App, mut v: ui.View<app.Msg>, member: str, c: app.look.Ink) {
+    app.over(s, mut v, s.t("Always available"), c, { _v => () }) { mut v =>
+        let open: Vec<str> = []
+        if s.open.contents.shared is .Some(r) { if r.place(member) is .Some(k) { open = r.members[k].open_ids.clone() } }
+        app.titled(mut v, "always", "", s.t("On: always available, for jobs that run with nobody to approve them."), c) { mut v =>
+            if s.system.bots.gets.is_empty() { app.plain_row(mut v, "none", s.t("None yet"), "", c) }
+            for i in 0..s.system.bots.gets.len() {
+                let l = s.system.bots.gets[i]
+                let on = open.contains(l.id)
+                v.col_ix(i, ui.Box {}) { mut v => app.toggle(s, mut v, "on", if l.username.is_empty() { l.site.clone() } else { "${l.site}, ${l.username}" }, on, .System { msg: .Bot { msg: .Always { member: member.clone(), id: l.id.clone(), on: !on } } }) }
+            }
+        }
+    }
+}
+
+/// The logins of a grant that runs (`GrantLogins`).
+fn draw_bot_grant(s: app.App, mut v: ui.View<app.Msg>, id: str, c: app.look.Ink) {
+    let title = ""
+    let ids: Vec<str> = []
+    for g in s.system.bots.model.grants { if g.id == id { title = grant_line(s, g); ids = g.ids.clone() } }
+    app.over(s, mut v, title, c, { _v => () }) { mut v =>
+        app.look.section(mut v, "logins", "", c) { mut v =>
+            for i in 0..ids.len() {
+                let at = s.entry(ids[i]) ?? continue
+                let e = s.open.contents.entries[at]
+                if e.deleted { continue }
+                let l = app.bots.Login { id: e.id.clone(), host: e.host.clone(), username: e.username.clone() }
+                if e.item is .Some(it) { l.key = it.kind == item.SECRET; l.title = it.title.clone(); l.key_type = it.fields.get_cloned("type") ?? "" }
+                let (one, two) = row_of(s, l)
+                v.row_ix(i, ui.Box { min_h: 44.0, align: .Center }) { mut v => app.setting_text(mut v, one, two, false, c) }
+            }
+        }
+    }
+}

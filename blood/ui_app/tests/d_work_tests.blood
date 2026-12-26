@@ -84,7 +84,7 @@ fn opened() -> app.App needs { app.device.Disk, app.device.Keys, key_shares.Vc, 
     s
 }
 
-@derive(Copy, Eq) pub enum Scene { Reads, Refused, Writes, Locked, One, Agent { n: u8 } }
+@derive(Copy, Eq) pub enum Scene { Reads, Refused, Writes, Locked, One, Agent { n: u8 }, Bot { n: u8 } }
 
 /// A scene with an open vault, the doors' table and the person at the check.
 pub fn play(which: Scene) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
@@ -103,7 +103,7 @@ pub fn play(which: Scene) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sy
         let s = opened()?
         let d = app.doors.desk()
         assert app.system.open_front(mut s, d)
-        let done = try { match which { .Reads => reads(mut s, d, person)?, .Refused => refused(mut s, d, person)?, .Writes => writes(mut s, d, person)?, .Locked => locked(mut s, d, person)?, .One => one(mut s, d, person)?, .Agent { n } => app.d_agent_tests.scene(n, mut s, d)? }; "" } catch { e => "${e.tag} ${e.why}" }
+        let done = try { match which { .Reads => reads(mut s, d, person)?, .Refused => refused(mut s, d, person)?, .Writes => writes(mut s, d, person)?, .Locked => locked(mut s, d, person)?, .One => one(mut s, d, person)?, .Agent { n } => app.d_agent_tests.scene(n, mut s, d)?, .Bot { n } => app.d_bots_tests.scene(n, mut s, person)? }; "" } catch { e => "${e.tag} ${e.why}" }
         assert done == ""
         s.close()
         app.system.end_agents(mut s)
