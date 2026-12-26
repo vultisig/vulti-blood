@@ -240,7 +240,7 @@ anywhere.
     (`memory_parts.m`) only if entry 23 has not answered the same.
 25. **Bonjour through macOS's own responder, from Blood** (decided: on
     macOS the app registers and browses by `dns_sd.h`, as the Swift app
-    does; Blood's own responder stays for Linux). Main at `07864d64` or
+    does; Blood's own responder stays for Linux). Main at `3f43c437` or
     later: `mac/ui-shell/nearby/mac.sh /tmp/vb-nearby`, a new folder each
     time, about 25 s after the builds; 16 lines `ok` and "all as expected"
     are wanted. The script was only checked for syntax: report each fault
