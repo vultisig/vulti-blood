@@ -5,3 +5,9 @@
 03-release-cc-ignored-for-cdylib
 04-blood-swift-calls-twice
 # Batch 2 is added here when its reruns and duplicate search are in.
+# Batch 2 (reviewed; duplicates searched 09:15 UTC; reproducers rerun on dev f80a1fe2).
+# 08 goes as a comment on 950; 05 and 10 are not filed (covered by 658/411 and 354).
+06-mask-becomes-branch
+07-scrub-attribute
+09-secret-flow-check
+08-comment-for-950
