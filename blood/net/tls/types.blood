@@ -89,7 +89,7 @@ pub fn CipherSuite.from_code(code: u16) -> Option<CipherSuite> {
 /// standalone `p384_shared` / `BadKeyShare` and is not yet listed in `GROUPS` or negotiated by the
 /// handshake.
 @derive(Eq, Show, Copy)
-pub enum Group { X25519, Secp256r1, Secp384r1 }
+pub enum Group { X25519, Secp256r1, Secp384r1, X25519Mlkem768 }
 
 /// The groups in the order `supported_groups` lists them. ClientHello carries a share for the
 /// first only; a server that wants another says so with HelloRetryRequest (§4.1.4).
@@ -100,6 +100,8 @@ pub fn Group.code(g: Group) -> u16 {
         Group.X25519 => 0x001d
         Group.Secp256r1 => 0x0017
         Group.Secp384r1 => 0x0018
+        // VULTI PATCH: hybrid.blood, offered with `ClientConfig.hybrid` alone and so not in `GROUPS`.
+        Group.X25519Mlkem768 => 0x11ec
     }
 }
 
@@ -109,6 +111,7 @@ pub fn Group.share_len(g: Group) -> u64 {
         Group.X25519 => 32
         Group.Secp256r1 => 65
         Group.Secp384r1 => 97
+        Group.X25519Mlkem768 => 1216
     }
 }
 
@@ -955,6 +958,8 @@ pub struct ClientConfig {
     /// its use, and has to sign the handshake; `PeerInfo.unjudged` then has the chain, and THE CALLER HAS TO
     /// have it judged before it uses the session for anything.
     pub judged_outside: bool = false
+    /// VULTI PATCH: X25519MLKEM768 is offered first (hybrid.blood).
+    pub hybrid: bool = false
 }
 
 /// The per-handshake client configuration. Roots are shared; the other fields are cloned when a
@@ -965,6 +970,7 @@ priv struct ClientHandshakeConfig {
     priv alpn: Vec<str>
     priv sig_schemes: Vec<SigScheme>
     priv judged_outside: bool
+    priv hybrid: bool
 }
 
 /// A reusable client configuration. Each handshake shares its trust store instead of copying

@@ -1,0 +1,12 @@
+namespace libtailcat
+
+test "all four are certificates that can be roots, and the ones named" {
+    let store = tls.TrustStore.new()
+    with_lets_encrypt(mut store)
+    assert store.len() == 4 && store.skipped() == 0
+    for (text, hash) in LETS_ENCRYPT {
+        let der: buf<u8> = std.buf.new<u8>()
+        let _ = std.enc.base64_decode(std.bytes.of_str(text), std.enc.Base64.Standard, mut der)?
+        assert hexed("", std.crypto.sha256(der.view_of())) == hash
+    }
+}

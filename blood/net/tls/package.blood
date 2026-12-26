@@ -1,4 +1,4 @@
-/// VULTI: a copy of upstream's `pkg/tls` at v0.0.23 without its tests, with one patch (vulti.patch; reports/net/ios-roots.md).
+/// VULTI: a copy of upstream's `pkg/tls` at v0.0.23 without its tests, with one patch (vulti.patch; reports/net/ios-roots.md, post-quantum.md).
 ///
 /// EARLY PRE-ALPHA and UNAUDITED. Do not use in production.
 /// APIs will change.
@@ -10,4 +10,6 @@
 Package {
     name: "tls"
     caps: [.Fs]
+    // VULTI PATCH: for hybrid.blood.
+    deps: [Dep { name: "mlkem", source: .Path { path: "../../mlkem" }, caps: [], allow_ffi: true }]
 }

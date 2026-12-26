@@ -339,7 +339,7 @@ priv fn srv_choose_group(cfg: SharedServerConfig, supported_x: bool, supported_p
         let (supported, share) = match group {
             .X25519 => (supported_x, shares.x25519)
             .Secp256r1 => (supported_p, shares.p256)
-            .Secp384r1 => (false, Option<HsReader>.None)
+            .Secp384r1 | .X25519Mlkem768 => (false, Option<HsReader>.None)
         }
         if !supported { continue }
         if share is .Some(_) { return (group, share) }

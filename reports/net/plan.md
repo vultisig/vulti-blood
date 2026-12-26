@@ -48,7 +48,7 @@ directions, exact counts, both back ends, broken copies that must be caught, and
 | WireGuard tunnel (IKpsk2), both roles, key renewal | **HAVE** (`wireguard.md`) | 1,200 | wireguard-go inside the real tailcat |
 | Inner TCP over IPv6, loss recovery (NewReno) | **HAVE** (`tcp6.md`) | 1,700 | the real gVisor as tailcat runs it |
 | Give up a silent/unreachable relay | **HAVE** (`tailcat.md`) | — | made relay in-test |
-| **TLS to the relay** (X.509, SNI, cert check) | **HAVE** on loopback (`tls.md`); X25519MLKEM768 missing | 170 on upstream's `tls` | the real tailcat and DERP server over TLS, and once through a **public** relay |
+| **TLS to the relay** (X.509, SNI, cert check) | **HAVE** on loopback (`tls.md`); X25519MLKEM768 too (`post-quantum.md`) | 170 on upstream's `tls` | the real tailcat and DERP server over TLS, and once through a **public** relay |
 | **Relay map: measure + choose a region** | **HAVE** on loopback (`relaymap.md`); fetching it is the caller's | 200 | the map the app downloads; Tailscale's relay behind two delays |
 | **Rejoin: relay gone** | **HAVE** (`tailcat.md`); another relay of the region is the caller's to name | 100 | the real tailcat and DERP server, connections cut each 700 ms |
 | **WebSocket upgrade** (where plain upgrade fails) | **MISSING** | 150 | a relay that only offers WebSocket |
@@ -67,7 +67,7 @@ directions, exact counts, both back ends, broken copies that must be caught, and
 | **iroh relay client**: WebSocket, challenge, frames (BLAKE3, Ed25519) | **MISSING** | 500 | iroh-relay's client; then a **public** n0 relay |
 | **QUIC v1**: packets, loss, streams, one two-way stream | **MISSING** | 6,000–9,000 in Blood, or ~400 on upstream's C `pkg/quic` first | iroh itself (`checks/net/iroh` is ready) |
 | **TLS for QUIC**: raw public keys (RFC 7250), QUIC mode, Ed25519 identity | **MISSING** | 1,000–1,500 (pkg/tls needs raw keys + QUIC mode) | iroh's handshake |
-| **X25519MLKEM768** (iroh's post-quantum group) | **MISSING** | ML-KEM in `blood/mlkem`; wire it into pkg/tls | iroh negotiating it |
+| **X25519MLKEM768** (iroh's post-quantum group) | **HAVE** in `blood/net/tls` (`post-quantum.md`) | done | Go's TLS and a public relay |
 | ALPN `vulti/qr/1`, `vulti/sync/1` | **MISSING** (with QUIC) | — | iroh |
 | **Direct paths / hole punching** | **MISSING** | several thousand | iroh; two networks (owner's Mac) |
 

@@ -32,7 +32,7 @@ linear enum Phase {
 const MAX_EARLY: u64 = 65_536
 
 /// One connection. Linear: end it with `close`, which wipes its keys.
-pub linear struct Channel { phase: Phase, rx: std.bytes.Bytes, outside: bool }
+pub linear struct Channel { phase: Phase, rx: std.bytes.Bytes, outside: bool, hybrid: bool }
 
 /// For the relay `host`; `cert` and `insecure` as the map or address has them. `seed`: 32 new random
 /// bytes, for this connection alone; the caller wipes its copy.
@@ -63,15 +63,19 @@ fn make(host: str, cert: str, insecure: bool, move roots: std.sync.Shared<tls.Tr
     } }
     let hs = if outside {
         roots.release()
-        tls.TlsHandshake.client(tls.ClientConfig { server_name, roots: tls.TrustStore.new(), judged_outside: true }, seed, now)
+        tls.TlsHandshake.client(tls.ClientConfig { server_name, roots: tls.TrustStore.new(), judged_outside: true, hybrid: true }, seed, now)
     } else {
         let c = tls.Client.from_shared(server_name, move roots, [], [])
+        c.offer_hybrid()
         let h = c.handshake(seed, now)
         c.close()
         h
     }
-    Channel { phase: .Shaking { hs }, rx: std.bytes.Bytes.new(), outside }
+    Channel { phase: .Shaking { hs }, rx: std.bytes.Bytes.new(), outside, hybrid: false }
 }
+
+/// Whether the keys come from X25519 and ML-KEM-768 together, once the handshake is through; if not, from a group the server knew.
+pub fn Channel.post_quantum(c: Channel) -> bool { c.hybrid }
 
 /// The certificates that wait for a verdict, as the server sent them, its own first.
 pub fn Channel.question(c: Channel) -> Option<Vec<Vec<u8>>> {
@@ -145,15 +149,18 @@ fn shake(mut c: Channel, mut wire: std.bytes.Bytes) fails { Error } {
                     wire.push_bytes(out)
                     put(mut c, .Shaking { hs: next })
                 },
-                .Established { session, peer } => if c.outside {
-                    if peer.unjudged.len() == 0 {
-                        session.abort()
-                        fail .BadCertificate
+                .Established { session, peer } => {
+                    c.hybrid = peer.group is .X25519Mlkem768
+                    if c.outside {
+                        if peer.unjudged.len() == 0 {
+                            session.abort()
+                            fail .BadCertificate
+                        }
+                        put(mut c, .Judging { session, chain: peer.unjudged.clone(), last: out })
+                    } else {
+                        wire.push_bytes(out)
+                        put(mut c, .Open { session })
                     }
-                    put(mut c, .Judging { session, chain: peer.unjudged.clone(), last: out })
-                } else {
-                    wire.push_bytes(out)
-                    put(mut c, .Open { session })
                 },
             }
         },

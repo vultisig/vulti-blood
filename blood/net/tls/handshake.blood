@@ -345,7 +345,7 @@ priv fn hs_group_offered(ok: bool) requires ok { () }
 priv fn hs_private_into(seed: [u8; 32], group: Group, role: ConnectionRole, mut out: [u8; 32])
     requires group != Group.Secp384r1 {
     match group {
-        .X25519 => hkdf_expand(HashAlg.Sha256, seed, if role is .Client { "x25519" } else { "server x25519" }, mut out)
+        .X25519 | .X25519Mlkem768 => hkdf_expand(HashAlg.Sha256, seed, if role is .Client { "x25519" } else { "server x25519" }, mut out)
         .Secp256r1 => {
             loop (i: u64 = 0) {
                 let label = if role is .Client { "p256 $i" } else { "server p256 $i" }
@@ -364,7 +364,7 @@ priv fn hs_share_into(k: [u8; 32], group: Group, mut out: [u8; 65]) -> u64 requi
     match group {
         .X25519 => { let p = std.crypto.x25519_public(k); let _ = std.slice.copy_bytes(mut out[0..32], p); 32u64 }
         .Secp256r1 => { p256_public_into(k, mut out); 65u64 }
-        .Secp384r1 => { hs_group_offered(false); 0u64 }
+        .Secp384r1 | .X25519Mlkem768 => { hs_group_offered(false); 0u64 }
     }
 }
 
@@ -393,7 +393,7 @@ priv fn hs_shared_into(mut k: [u8; 32], group: Group, peer: [u8], mut out: Secre
                 }
             }
             .Secp256r1 => p256_shared_into(k, peer, mut out)?
-            .Secp384r1 => fail BadKeyShare { group: Group.Secp384r1 }
+            .Secp384r1 | .X25519Mlkem768 => fail BadKeyShare { group }
         }
     } catch {
         BadKeyShare { .. } => {
@@ -469,6 +469,7 @@ priv fn hs_push_extensions(plan: HelloPlan, group: Group, cookie: [u8], mut out:
     hs_close_len(mut out, versions, 2)
     let groups: u64 = hs_open_ext(mut out, HsExt.SupportedGroups)
     let named: u64 = hs_open_len(mut out, 2)
+    if plan.cfg.hybrid { push_be16(mut out, Group.X25519Mlkem768.code()) }
     for g in GROUPS { push_be16(mut out, g.code()) }
     hs_close_len(mut out, named, 2)
     hs_close_len(mut out, groups, 2)
@@ -484,6 +485,7 @@ priv fn hs_push_extensions(plan: HelloPlan, group: Group, cookie: [u8], mut out:
     hs_close_len(mut out, sigs, 2)
     let key_share: u64 = hs_open_ext(mut out, HsExt.KeyShare)
     let shares: u64 = hs_open_len(mut out, 2)
+    if group is .X25519Mlkem768 { hybrid_push_shares(plan.seed, mut out) } else {
     push_be16(mut out, group.code())
     let share: u64 = hs_open_len(mut out, 2)
     let scalar: [u8; 32] = [0; 32]
@@ -491,6 +493,7 @@ priv fn hs_push_extensions(plan: HelloPlan, group: Group, cookie: [u8], mut out:
     hs_push_share(scalar, group, mut out)
     zeroize_bytes(mut scalar)
     hs_close_len(mut out, share, 2)
+    }
     hs_close_len(mut out, shares, 2)
     hs_close_len(mut out, key_share, 2)
     if plan.cfg.alpn.len() > 0 {
@@ -546,7 +549,7 @@ priv fn hs_cfg_valid(cfg: ClientHandshakeConfig, group: Group) -> bool {
     let scheme_count: u64 = if cfg.sig_schemes.len() == 0 { SIG_SCHEMES.len } else { cfg.sig_schemes.len() }
     let cert_only_bytes: u64 = 2 * SIG_CERT_ONLY.len
     if scheme_count > (0xfff9 - cert_only_bytes) / 2 { return false }
-    let fixed: u64 = 7 + (6 + 2 * GROUPS.len) + (6 + 2 * (scheme_count + SIG_CERT_ONLY.len)) + (10 + group.share_len())
+    let fixed: u64 = 7 + (6 + 2 * GROUPS.len) + (6 + 2 * (scheme_count + SIG_CERT_ONLY.len)) + (10 + hs_shares_len(group)) + if cfg.hybrid { 2 } else { 0 }
     sni_ext + fixed + alpn_ext <= 0xffff
 }
 
@@ -794,9 +797,9 @@ priv fn hs_close_guard(move g: SessionGuard) { let SessionGuard { live } = g }
 priv fn hs_established(move state: TrafficState) -> Session { Session { guard: SessionGuard.open(), state } }
 
 priv fn hs_config(move cfg: ClientConfig) -> ClientHandshakeConfig {
-    let ClientConfig { server_name, roots, alpn, sig_schemes, judged_outside } = cfg
+    let ClientConfig { server_name, roots, alpn, sig_schemes, judged_outside, hybrid } = cfg
     ClientHandshakeConfig {
-        server_name, roots: std.sync.Shared.new<TrustStore>(move roots), alpn, sig_schemes, judged_outside,
+        server_name, roots: std.sync.Shared.new<TrustStore>(move roots), alpn, sig_schemes, judged_outside, hybrid,
     }
 }
 
@@ -807,6 +810,7 @@ priv fn hs_share_config(cfg: ClientHandshakeConfig) -> ClientHandshakeConfig {
         alpn: cfg.alpn.clone(),
         sig_schemes: cfg.sig_schemes.clone(),
         judged_outside: cfg.judged_outside,
+        hybrid: cfg.hybrid,
     }
 }
 
@@ -829,7 +833,7 @@ pub fn Client.from_shared(
     move alpn: Vec<str>,
     move sig_schemes: Vec<SigScheme>,
 ) -> Client {
-    Client { cfg: ClientHandshakeConfig { server_name, roots, alpn, sig_schemes, judged_outside: false } }
+    Client { cfg: ClientHandshakeConfig { server_name, roots, alpn, sig_schemes, judged_outside: false, hybrid: false } }
 }
 
 /// Takes ownership of a reusable client configuration without cloning its trust store.

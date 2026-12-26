@@ -1,0 +1,83 @@
+/// VULTI: X25519MLKEM768 for the client (draft-ietf-tls-ecdhe-mlkem, group 0x11ec): ML-KEM-768 (FIPS 203) and X25519 at once, so that
+/// what is recorded today stays closed unless both are broken. Upstream has no ML-KEM; this one is `blood/mlkem`, an experiment that no
+/// cryptographer has read. The hello is as Go's: the hybrid share, then one for X25519 alone with the same key
+/// (draft-ietf-tls-hybrid-design, section 3.2), for a server that does not know the hybrid. Servers here do not take part.
+namespace tls
+
+/// Both keys of the client's share: the encapsulation key, then the u-coordinate.
+priv const HYBRID_SHARE: u64 = mlkem.EK_LEN + 32
+/// The server's: the ciphertext, then the u-coordinate.
+priv const HYBRID_ANSWER: u64 = mlkem.CT_LEN + 32
+
+/// ML-KEM's two seeds by the rule for every other private value here (`seed_bytes`), with the labels `mlkem768 d` and `mlkem768 z`;
+/// so the key is not kept while the server is waited for, but made again. The caller wipes `dk`.
+priv fn hybrid_keys(seed: [u8; 32], mut ek: [u8], mut dk: [u8]) requires ek.len == mlkem.EK_LEN && dk.len == mlkem.DK_LEN {
+    let d: [u8; 32] = [0; 32]
+    let z: [u8; 32] = [0; 32]
+    defer zeroize_bytes(mut d)
+    defer zeroize_bytes(mut z)
+    hkdf_expand(HashAlg.Sha256, seed, "mlkem768 d", mut d)
+    hkdf_expand(HashAlg.Sha256, seed, "mlkem768 z", mut z)
+    // Its only fault is a wrong length.
+    mlkem.keygen_internal(d, z, mut ek, mut dk) catch { _ => { assert false } }
+}
+
+/// Appends both entries of key_share: group, length, share, twice.
+priv fn hybrid_push_shares(seed: [u8; 32], mut out: std.bytes.Bytes) {
+    let ek: [u8; 1184] = [0; 1184]
+    let dk: [u8; 2400] = [0; 2400]
+    hybrid_keys(seed, mut ek, mut dk)
+    zeroize_bytes(mut dk)
+    let scalar: [u8; 32] = [0; 32]
+    hs_private_into(seed, Group.X25519, .Client, mut scalar)
+    push_be16(mut out, Group.X25519Mlkem768.code())
+    push_be16(mut out, HYBRID_SHARE.to_u16())
+    out.push_bytes(ek)
+    hs_push_share(scalar, Group.X25519, mut out)
+    push_be16(mut out, Group.X25519.code())
+    push_be16(mut out, 32)
+    hs_push_share(scalar, Group.X25519, mut out)
+    zeroize_bytes(mut scalar)
+}
+
+/// The bytes all shares of a hello for `group` take, but for the first one's own group and length.
+priv fn hs_shares_len(group: Group) -> u64 { group.share_len() + if group is .X25519Mlkem768 { 4 + 32 } else { 0 } }
+
+/// The secret: ML-KEM's, then X25519's. `both` is wiped if it fails.
+priv fn hybrid_shared(seed: [u8; 32], answer: [u8], mut both: [u8; 64]) fails { RuleBroken } {
+    if answer.len != HYBRID_ANSWER { fail RuleBroken { rule: .BadKeyShare } }
+    let scalar: [u8; 32] = [0; 32]
+    hs_private_into(seed, Group.X25519, .Client, mut scalar)
+    let other = Secret32.from_array([0u8; 32])
+    // Refuses a point that makes the secret zero, and wipes the scalar.
+    try { hs_shared_into(mut scalar, Group.X25519, answer[mlkem.CT_LEN..HYBRID_ANSWER], mut other)? } catch { err => {
+        other.wipe()
+        fail err
+    } }
+    let ek: [u8; 1184] = [0; 1184]
+    let dk: [u8; 2400] = [0; 2400]
+    hybrid_keys(seed, mut ek, mut dk)
+    let ok = try { mlkem.decaps_internal(dk, answer[0..mlkem.CT_LEN], mut both[0..32])?; true } catch { _ => false }
+    zeroize_bytes(mut dk)
+    let _ = std.slice.copy_bytes(mut both[32..64], other.bytes)
+    other.zeroize()
+    other.wipe()
+    if !ok {
+        zeroize_bytes(mut both)
+        fail RuleBroken { rule: .BadKeyShare }
+    }
+}
+
+/// The Handshake Secret from 64 bytes, as `hs_enter_handshake` from 32. Wipes them.
+priv fn hybrid_enter(mut ks: KeySchedule, mut both: [u8; 64]) requires ks.is_early {
+    ks.is_early = false
+    match ks.hash {
+        HashAlg.Sha256 => hs_extract(ks.hash, KS_DERIVED_EARLY_SHA256, both, mut ks.secret)
+        HashAlg.Sha384 => hs_extract(ks.hash, KS_DERIVED_EARLY_SHA384, both, mut ks.secret)
+        HashAlg.Sha512 => assert false
+    }
+    zeroize_bytes(mut both)
+}
+
+/// Its handshakes offer X25519MLKEM768 before the others (`ClientConfig.hybrid`).
+pub fn Client.offer_hybrid(mut c: Client) { c.cfg.hybrid = true }

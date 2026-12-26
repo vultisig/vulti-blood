@@ -92,15 +92,17 @@ priv enum HsRead {
 /// Writes the first ClientHello, with a share for `GROUPS[0]`, as one record. Refuses an invalid
 /// `ServerName.Dns` or `alpn` list before writing anything to `tx`, wiping `plan`'s seed.
 priv fn hs_start(move plan: HelloPlan, mut tx: std.bytes.Bytes) -> HelloSent fails { Error } {
-    if !hs_cfg_valid(plan.cfg, GROUPS[0]) {
+    // VULTI PATCH: `ClientConfig.hybrid`.
+    let group: Group = if plan.cfg.hybrid { Group.X25519Mlkem768 } else { GROUPS[0] }
+    if !hs_cfg_valid(plan.cfg, group) {
         hs_wipe_plan(mut plan)
         hs_end_plan(move plan)
         fail Error.Protocol { rule: Rule.IllegalParameter, at: Phase.ClientHello }
     }
     let transcript = std.bytes.Bytes.with_capacity(384)
-    client_hello(plan, GROUPS[0], "", mut transcript)
+    client_hello(plan, group, "", mut transcript)
     push_plain_record(RecordKind.Handshake, HS_FIRST_RECORD_VERSION, transcript.view_of(), mut tx)
-    HelloSent { plan, group: GROUPS[0], transcript, retry: Option.None, inbox: std.bytes.Bytes.new(), ccs_sent: false, idle: 0 }
+    HelloSent { plan, group, transcript, retry: Option.None, inbox: std.bytes.Bytes.new(), ccs_sent: false, idle: 0 }
 }
 
 /// A ServerHello or HelloRetryRequest that parsed and passed the checks the two share (§4.1.3).
@@ -207,7 +209,7 @@ priv fn hs_retry(mut st: HelloSent, suite: CipherSuite, key_share: Option<HsRead
             // KeyShareHelloRetryRequest: the selected group and nothing else (§4.2.8).
             if hs_left(body) != 2 { fail RuleBroken { rule: Rule.Decode } }
             let asked: Group = Group.from_code(be16(msg, body.at)) ?? fail RuleBroken { rule: Rule.IllegalParameter }
-            if asked == st.group { fail RuleBroken { rule: Rule.IllegalParameter } }
+            if asked == st.group || (st.group is .X25519Mlkem768 && asked is .X25519) { fail RuleBroken { rule: Rule.IllegalParameter } }
             asked
         }
         .None => st.group
@@ -230,8 +232,8 @@ priv fn hs_retry(mut st: HelloSent, suite: CipherSuite, key_share: Option<HsRead
     // One that has no room for them cannot be written, so the request is refused here, where
     // `client_hello` would trap: the transcript is still the first ClientHello and nothing else.
     let cookie_ext_len: u64 = if hs_left(cookie) > 0 { 6 + hs_left(cookie) } else { 0 }
-    let room: u64 = st.group.share_len() + hs_hello_room(st.transcript.view_of())?
-    if group.share_len() + cookie_ext_len > room { fail RuleBroken { rule: Rule.IllegalParameter } }
+    let room: u64 = hs_shares_len(st.group) + hs_hello_room(st.transcript.view_of())?
+    if hs_shares_len(group) + cookie_ext_len > room { fail RuleBroken { rule: Rule.IllegalParameter } }
     hs_retry_prefix(suite.hash(), mut st.transcript, msg)
     let ch2_mark: u64 = st.transcript.len()
     client_hello(st.plan, group, msg[cookie.at..cookie.end], mut st.transcript)
@@ -253,10 +255,22 @@ priv fn hs_accept(mut st: HelloSent, suite: CipherSuite, key_share: Option<HsRea
     let code: u16 = hs_u16(mut entry, msg)?
     let share: HsReader = hs_vec(mut entry, msg, 2)?
     hs_done(entry)?
+    // VULTI PATCH: beside the hybrid share there was one for X25519 alone.
+    if st.group is .X25519Mlkem768 && code == Group.X25519.code() { st.group = Group.X25519 }
     if code != st.group.code() { fail RuleBroken { rule: Rule.IllegalParameter } }
     if st.retry is .Some(chosen) && chosen != suite { fail RuleBroken { rule: Rule.IllegalParameter } }
     // The keys change after ServerHello, so nothing may follow it in its record (§5.1).
     if trailing { fail RuleBroken { rule: Rule.KeyBoundary } }
+    if st.group is .X25519Mlkem768 {
+        let both: [u8; 64] = [0; 64]
+        defer zeroize_bytes(mut both)
+        hybrid_shared(st.plan.seed, msg[share.at..share.end], mut both)?
+        zeroize_bytes(mut st.plan.seed)
+        st.transcript.push_bytes(msg)
+        let schedule = KeySchedule.early(suite.hash())
+        hybrid_enter(mut schedule, mut both)
+        return HsKeyed { suite, schedule }
+    }
     let scalar: [u8; 32] = [0; 32]
     hs_private_into(st.plan.seed, st.group, .Client, mut scalar)
     let shared = Secret32.from_array([0u8; 32])

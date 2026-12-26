@@ -1,0 +1,187 @@
+// X25519MLKEM768 on the client's side: a vector from Go's crypto/mlkem and crypto/ecdh (checks/net/tls/hybrid/vector.go.txt), and what a server may not
+// say. Live against Go's TLS: checks/net/tls/hybrid.
+namespace tls
+
+priv fn hyb_seed() -> [u8; 32] {
+    let s: [u8; 32] = [0; 32]
+    for i in 0..32u64 { s[i] = i.to_u8() }
+    s
+}
+
+priv fn hyb_hex(lines: [str]) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for l in lines { for i in 0..l.len() / 2 { out.push((hyb_digit(l.byte(2 * i)) << 4) | hyb_digit(l.byte(2 * i + 1))) } }
+    out
+}
+
+priv fn hyb_digit(b: u8) -> u8 { if b <= '9' { b - '0' } else { b - 'a' + 10 } }
+
+/// Go's answer to the share that belongs to `hyb_seed`.
+priv fn hyb_answer() -> Vec<u8> {
+    hyb_hex([
+        "d3d70e98d64103997f06ad4b31378a73cffd3e354c87b2b17c08331836e8e961d6d1ffc6c5b4236a536e66bb35c73a9bcf035193cf86d34a7e7ac137cbe86374d3bf7ae9a637",
+        "a5e72403ba07053474d1fd6efab5353b052295f1b00053f3ae2caa57fd4049f08a8b49869b954ae10f17c26d76b27f8ebc15a1987bd47fb8f6220c82397d50a9d8bcb7bcbd9e",
+        "8d62556c59633d24361aa273e53be6870a3f2d06d29558e3108af3149266c1950c5eb8cf0d6a85ef273422a87a8e0103fe4f8649b2f206a3853559d814310e0b848227e71a73",
+        "bb9aeecfde15b7d9017d84b11e637fe90d3c291eb9a49d1f7fddac843a3d0eb20339ca4045af068c1dbde153423f287ab3a6b4edfa16e3cdead69cd9966c228f9b017688470b",
+        "b13bfa461e61f0bc91753819cd6f9196da860e6bc1f059f1ee3ae78de1d7765a40d2e399dbd1e72c29d57957b50d15344fd65af55016d37c37524deee575e0819f70e5cd6303",
+        "db9d04fab2bb60ca39fb4c6a9e17100b7eb96b4c09a60047e89ceca72ec334692c4104c1705b11a7b3f035080c5a6c220626c0dd8dc22f62c15a0371c3b656b5a04465e71786",
+        "4208e2dbf55ec02c45b3cec1094b2a40bacbaedf3ba7ebf22e598d076a234c53c1ae5a21abf64dbece6b09b3561be983c1c3e811603c6ea6bcce60fa6fc8568a7f2f8bb4057a",
+        "9b466faae7a6e052f42ec77833fb13dde7f4f144df22b0b4700e960eae44081fac417f5a4c63daa93c879807f3a227ecbf66e1653f0659ac087c416585378f3245fc3dd762e4",
+        "81fc5b9affcc05bb5ae302571408a4a26fa1d8f02b4776f0eab46528f1472cee7c88ce854cb8fa1f1c4323509c8142a8748227bef892fe7707d7235ef96ff5536d0e68beb494",
+        "ee4f5dd4d01af236fd274c65f81d17917613505aceccbf108591d12cb2275ac83735ab25f6f0997b40f77da4b83ea8c7ecf45558f0038ce1bcec914c695ff1f1cc3a9210b90a",
+        "096b8e153d0d5d6a732583c5aa729fd38564bd5e4d7c0aa857df8ae977cc7e2de2a58e8d841319bf22736a4999980890f425f72216523939a221b22285d56d3f3b051a19337e",
+        "b990d8152b01858a5082fb356366cd852f768cd50d4124e1ca91ff0c2c729e1830e8c3745cb14b3f5ac5e3185cdb4e91f5ac8f95115bcc4991b364bd6e89107a22de894083df",
+        "b8967839bfeed324c6f3b77cf3ead8a8d9918055a986e4247148ef4df142abada08388d22c3251f628490aa54e657b6588d7f352bb43f7b40b1a636fcc29463e648c53ac861e",
+        "74c814c519d4ac58c3cf31bbeea416b27188e88b3a63d659133b745cd00511b162772d1ae07649121777101fec1d6442ebd0103f2f7d7a0917a22f013d7b553867140e39fe13",
+        "72f174586f3dc30aa1a24d3a2d01d52f9588ec3d414d0f5e61f10285ce5c040ecdc724bbf218ed76fb259a8823585d1b230390578c7e69eae93a271c709f3933a0bd90c8d33d",
+        "a38e80530692129ec10b47b8b2a3704ebde81d83a306a53b89d2c9296267690939560ee7baed8dafcfeeae9045ee9a78d78a99fcf32e7781e441eb073096c342b8e2dcc3b612",
+    ])
+}
+
+test "Go's vector: the share, and the secret" {
+    let out = std.bytes.Bytes.new()
+    hybrid_push_shares(hyb_seed(), mut out)
+    let v = out.view_of()
+    assert v.len == 4 + 1216 + 4 + 32 && be16(v, 0) == 0x11ec && be16(v, 2) == 1216 && be16(v, 1220) == 0x001d && be16(v, 1222) == 32
+    assert std.bytes.eq(std.crypto.sha256(v[4..1220]), hyb_hex(["50f94dddfbe27b8e4103deca79b05f0abe6259398260c99346d81d5c15ba1c70"]))
+    assert hs_shares_len(.X25519Mlkem768) + 4 == v.len && hs_shares_len(.Secp256r1) == 65
+    // One X25519 key for both.
+    assert std.bytes.eq(v[1188..1220], v[1224..1256])
+    let both: [u8; 64] = [0; 64]
+    hybrid_shared(hyb_seed(), hyb_answer(), mut both)?
+    assert std.bytes.eq(both, hyb_hex(["78495eedca2825c7ca6333fa2e5041e0ea872d8f51d6da6e2f8679c22ee9c3f43888bfe69f699d8947f73c8e26d259df272a124120ac9c444cd2685c4d173e41"]))
+}
+
+test "an answer that is spoiled" {
+    let good: [u8; 64] = [0; 64]
+    hybrid_shared(hyb_seed(), hyb_answer(), mut good)?
+    // A turned bit of the ciphertext gives another secret and no error (FIPS 203's implicit rejection): Finished will not fit. X25519's half stays.
+    for at in [0u64, 700, 1087] {
+        let a = hyb_answer()
+        a[at] = a[at] ^ 1
+        let both: [u8; 64] = [0; 64]
+        hybrid_shared(hyb_seed(), a, mut both)?
+        assert !std.bytes.eq(both[0..32], good[0..32]) && std.bytes.eq(both[32..64], good[32..64])
+    }
+    // And that other secret is Go's too, so the key's second seed is right.
+    let a0 = hyb_answer()
+    a0[0] = a0[0] ^ 1
+    let no: [u8; 64] = [0; 64]
+    hybrid_shared(hyb_seed(), a0, mut no)?
+    assert std.bytes.eq(no[0..32], hyb_hex(["6f9ae455a7e543d12d969bc4008ba7635402aef164acdefd04361999c1bed417"]))
+    // Too short, too long, only one half; and a point that makes X25519's half zero.
+    let low = hyb_answer()
+    for i in 1088..1120u64 { low[i] = 0 }
+    let long = hyb_answer()
+    long.push(0)
+    let a = hyb_answer()
+    for bad in [a[0..1119].to_vec(), long.clone(), a[0..1088].to_vec(), a[1088..1120].to_vec(), Vec<u8>.new(), low.clone()] {
+        let both: [u8; 64] = [0; 64]
+        assert (try { hybrid_shared(hyb_seed(), bad, mut both)?; false } catch { e => e.rule is .BadKeyShare })
+        assert std.bytes.eq(both, [0u8; 64])
+    }
+}
+
+/// What the client says at first, and then to a ServerHello with these extensions: its second hello, or the rule broken.
+priv fn hyb_meet(hybrid: bool, random: [u8; 32], exts: [u8]) -> (Vec<u8>, Vec<u8>, str) {
+    let name = try { ServerName.parse("relay.example")? } catch { _ => return ([], [], "name") }
+    let hs = TlsHandshake.client(ClientConfig { server_name: name, roots: TrustStore.new(), hybrid }, hyb_seed(), std.time.Timestamp { ns: 0 })
+    let rx = std.bytes.Bytes.new()
+    let tx = std.bytes.Bytes.new()
+    let p = try { hs.step(mut rx, mut tx)? } catch { _ => return ([], [], "start") }
+    let next = match move p {
+        .NeedMore { hs } => hs,
+        .Established { session, .. } => {
+            session.abort()
+            return ([], [], "too early")
+        },
+    }
+    let first = tx.view_of().to_vec()
+    tx.clear()
+    let m: Vec<u8> = [3, 3]
+    m.push_bytes(random)
+    m.push_byte(32)
+    m.push_bytes(first[44..76])
+    m.push_bytes([0x13, 0x01, 0])
+    m.push_u16_be((6 + exts.len()).to_u16())
+    m.push_bytes([0, 43, 0, 2, 3, 4])
+    m.push_bytes(exts)
+    rx.push_bytes([22, 3, 3])
+    push_be16(mut rx, (4 + m.len()).to_u16())
+    rx.push_bytes([2, 0])
+    push_be16(mut rx, m.len().to_u16())
+    rx.push_bytes(m)
+    let q = try { next.step(mut rx, mut tx)? } catch { e => return (first, tx.view_of().to_vec(), "$e") }
+    match move q {
+        .NeedMore { hs: last } => { let _ = last.abort() },
+        .Established { session, .. } => session.abort(),
+    }
+    (first, tx.view_of().to_vec(), "")
+}
+
+/// The bodies of supported_groups and key_share in a ClientHello that lies in a record at `at`.
+priv fn hyb_exts(r: [u8], at: u64) -> (Vec<u8>, Vec<u8>) {
+    let p = at + 5 + 4 + 2 + 32
+    p = p + 1 + r[p].to_u64()
+    p = p + 2 + be16(r, p).to_u64()
+    p = p + 1 + r[p].to_u64()
+    let end = p + 2 + be16(r, p).to_u64()
+    p = p + 2
+    let groups: Vec<u8> = []
+    let shares: Vec<u8> = []
+    while p < end {
+        let n = be16(r, p + 2).to_u64()
+        if be16(r, p) == 10 { groups = r[p + 4..p + 4 + n].to_vec() }
+        if be16(r, p) == 51 { shares = r[p + 4..p + 4 + n].to_vec() }
+        p = p + 4 + n
+    }
+    (groups, shares)
+}
+
+test "a server that wants another hello" {
+    // P-256: the same groups, that share alone.
+    let (first, again, why) = hyb_meet(true, HS_RETRY_RANDOM, [0, 51, 0, 2, 0, 23])
+    assert why == "" && again[0] == 20
+    let (g, s) = hyb_exts(first, 0)
+    let (g2, s2) = hyb_exts(again, 6)
+    assert std.bytes.eq(g, [0, 6, 0x11, 0xec, 0, 0x1d, 0, 0x17]) && std.bytes.eq(g2, g)
+    assert s.len() == 2 + 1256 && s2.len() == 2 + 4 + 65 && be16(s2, 2) == 23
+    // What it has a share of already may not be asked for (RFC 8446 section 4.1.4), nor what was not offered.
+    for group in [0x11ecu16, 0x001d, 0x0018, 0x11eb] {
+        let (_, _, no) = hyb_meet(true, HS_RETRY_RANDOM, [0, 51, 0, 2, (group >> 8).to_u8(), (group & 255).to_u8()])
+        assert no.contains("IllegalParameter")
+    }
+    // A cookie alone: the same shares again.
+    let (_, cookie, fine) = hyb_meet(true, HS_RETRY_RANDOM, [0, 44, 0, 3, 0, 1, 9])
+    assert fine == "" && hyb_exts(cookie, 6).1 == s
+}
+
+test "a server that takes a share" {
+    let random: [u8; 32] = [1; 32]
+    let a = hyb_answer()
+    let e: Vec<u8> = [0, 51]
+    e.push_u16_be(1124)
+    e.push_bytes([0x11, 0xec])
+    e.push_u16_be(1120)
+    e.push_bytes(a)
+    assert hyb_meet(true, random, e).2 == ""
+    // The X25519 one instead.
+    let x: Vec<u8> = [0, 51, 0, 36, 0, 29, 0, 32]
+    x.push_bytes(a[1088..1120])
+    assert hyb_meet(true, random, x).2 == ""
+    // Too short; the other's length; and the hybrid where it was not offered.
+    let cut: Vec<u8> = [0, 51, 0, 36, 0x11, 0xec, 0, 32]
+    cut.push_bytes(a[1088..1120])
+    assert hyb_meet(true, random, cut).2.contains("BadKeyShare")
+    assert hyb_meet(false, random, e).2.contains("IllegalParameter")
+    // P-256 was offered, but no share of it.
+    let p: Vec<u8> = [0, 51, 0, 69, 0, 23, 0, 65]
+    p.push_bytes([4u8; 65])
+    assert hyb_meet(true, random, p).2.contains("IllegalParameter")
+}
+
+test "not asked for, the hello is upstream's" {
+    let (first, _, _) = hyb_meet(false, HS_RETRY_RANDOM, [0, 51, 0, 2, 0, 23])
+    let (g, s) = hyb_exts(first, 0)
+    assert std.bytes.eq(g, [0, 4, 0, 0x1d, 0, 0x17]) && s.len() == 2 + 4 + 32
+}

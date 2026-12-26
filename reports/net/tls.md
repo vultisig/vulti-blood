@@ -1,5 +1,7 @@
 # TLS to the relay in Blood (`blood/net/secure`)
 
+**Since then X25519MLKEM768 is in** (`post-quantum.md`); what is said below about the key exchange is from before.
+
 2026-12-26, Linux x86-64, upstream's Blood 0.0.23. **An experiment: nothing here ships, and no cryptographer has read any of it.** First part of parity stage 1 (`plan.md`). RAN = seen in a run
 here, READ = read in source.
 

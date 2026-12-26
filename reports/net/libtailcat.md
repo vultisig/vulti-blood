@@ -36,9 +36,9 @@ and 20 for Go with Go too. Go mends many holes in one round trip (SACK); ours on
 
 **A relay that is not trusted.** Go is silent about it too (RAN, `live.sh ... refused`): `tc_server_start` succeeds, the address is there, every wait ends in TC_TIMEOUT, "context deadline exceeded"; it writes one line to stderr. Ours gives the
 same statuses at the same times, writes one line as well, and says why where an app can see it: the `error` text of whatever waited in vain has the reason after "context deadline exceeded: ", and a server's `tc_info` has one field more while it lasts, `relay_error`.
-The app logs those texts for a dial as it is; for its server it would have to ask `tc_info` some seconds after the start. The reasons: no root certificates from this system (macOS in a sandbox without `com.apple.SecurityServer`; never kept, asked again at the next try);
+The app logs those texts for a dial as it is; for its server it would have to ask `tc_info` some seconds after the start. The reasons: no root certificates from this system and a relay that is not Let's Encrypt's either (macOS in a sandbox without `com.apple.SecurityServer`; never kept, asked again at the next try);
 a certificate that is not trusted, for another host, or out of its time; no judge, or its no (iOS); a relay whose details ask for `CertName` or `InsecureForTests`. A relay that cannot be reached is told as Go does, without more.
-**Go does one thing more: where the system's roots do not do, it tries Let's Encrypt's, which are built into it** (its line says so: "failed both system roots & Let's Encrypt root validation"). Ours has none built in, as decided for iOS (decision 29). So where the system gives no roots, Go may still reach a relay and ours does not.
+Where the system's roots do not do, both try Let's Encrypt's, which are built in (`post-quantum.md`; the owner's word, 2026-12-26). Not on iOS.
 
 **Many clients.** The app makes a new client for each dial. A server of ours had 64 places and kept each for 5 minutes of silence, so after 64 dials in that time nobody got in (RAN, `live.sh ... often`; Go keeps all for ever). Now 256, and when they are taken one without an open connection gives way after 30 s of silence.
 
@@ -83,7 +83,7 @@ Not like for like: Go's has UDP, IPv6 outside, port mapping and a garbage-collec
 | | Go | Blood | |
 |---|---|---|---|
 | relay over TLS, its certificate checked | yes | same | TLS 1.3 alone; the relays all speak it |
-| post-quantum key exchange with the relay | X25519MLKEM768 | **missing** | upstream's `tls` has no hook for it; `blood/mlkem` exists |
+| post-quantum key exchange with the relay | X25519MLKEM768 | yes, the same | `post-quantum.md` |
 | WireGuard with the pre-shared key; TCP inside | yes | same | |
 | relay lost, joined again | yes | same | |
 | another relay of the region if one fails | yes | same | |

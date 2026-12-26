@@ -664,12 +664,14 @@ linear struct Line {
     /// What the app's judge was asked, 0 for nothing, and until when it may answer.
     question: u64,
     until: u64,
+    /// The system gave roots.
+    given: bool,
 }
 
 /// It could not be made, or broke. `why`: the relay is not trusted; empty if it is only the network.
 struct Lost { why: str = "" }
 
-const NO_ROOTS: str = "this system gives no root certificates to check the relay's with"
+const NO_ROOTS: str = "this system gives no root certificates, and the relay's certificate is not one of Let's Encrypt's, for this host and time"
 const REFUSED: str = "the relay's certificate is not trusted here, is for another host, or is out of its time"
 const NO_JUDGE: str = "nobody judges the relay's certificate: tc_set_chain_judge was not called"
 const SAID_NO: str = "the app's judge did not say yes to the relay's certificate"
@@ -702,25 +704,29 @@ fn drop(move l: Line, mut poller: std.sys.Poller) needs { std.sys.Net, std.sys.P
     std.sys.Net.close_quiet(move fd)
 }
 
-fn roots() -> std.sync.Shared<tls.TrustStore> needs { std.sys.TlsRoots, std.sys.Env, std.sys.Fs, std.sys.Clock, Kept } fails { Lost } {
+/// The roots to check a relay with: the system's and Let's Encrypt's. False beside them if the system gave none.
+fn roots() -> (std.sync.Shared<tls.TrustStore>, bool) needs { std.sys.TlsRoots, std.sys.Env, std.sys.Fs, std.sys.Clock, Kept } {
     // As Go does it on Linux. On macOS it asks the system alone.
     let file = ""
     if std.os.target() is .Linux || Kept.from_env() == 1 { file = std.sys.Env.var("SSL_CERT_FILE") ?? "" }
-    if kept_roots(file) is .Some(r) { return r }
+    if kept_roots(file) is .Some(r) { return (r, true) }
     // One reads, the others wait for it, but not for ever.
     let mine = Kept.reading() == 1
     let turns: u64 = 0
     while !mine && turns < 100 {
         std.sys.Clock.sleep(std.time.nanos(10_000_000))
         turns = turns + 1
-        if kept_roots(file) is .Some(r) { return r }
+        if kept_roots(file) is .Some(r) { return (r, true) }
         mine = Kept.reading() == 1
     }
     defer { if mine { Kept.read() } }
-    let store = try { if file.is_empty() { tls.TrustStore.system()? } else { tls.TrustStore.from_pem(std.bytes.of_str(std.sys.Fs.read_text(file)?))? } } catch { _ => fail Lost { why: NO_ROOTS } }
-    // macOS answers so in a sandbox that keeps com.apple.SecurityServer from it. Not kept, so that it is asked again.
-    if store.len() == 0 { fail Lost { why: NO_ROOTS } }
+    let store = try { if file.is_empty() { tls.TrustStore.system()? } else { tls.TrustStore.from_pem(std.bytes.of_str(std.sys.Fs.read_text(file)?))? } } catch { _ => tls.TrustStore.new() }
+    // macOS gives none in a sandbox that keeps com.apple.SecurityServer from it.
+    let given = store.len() > 0
+    with_lets_encrypt(mut store)
     let r = std.sync.Shared.new<tls.TrustStore>(move store)
+    // Not kept then, so that the system is asked again.
+    if !given { return (r, false) }
     let copy = r.share()
     match std.hot.try_box_new_shared<Roots>(Roots { from: file, at: millis(), store: copy }) {
         .Ok(h) => forget_roots(Kept.swap(h)),
@@ -729,7 +735,7 @@ fn roots() -> std.sync.Shared<tls.TrustStore> needs { std.sys.TlsRoots, std.sys.
             s.release()
         },
     }
-    r
+    (r, true)
 }
 
 /// The ones kept, if they were read from there and not too long ago.
@@ -796,8 +802,10 @@ fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n
         std.Vec.zeroize(mut r)
     } catch { _ => fail Lost {} }
     let who = Judge.mode()
+    let given = true
     let c = if who == 0 {
-        let store = roots()?
+        let (store, some) = roots()
+        given = some
         secure.Channel.shared(n.host, n.cert, n.insecure, move store, seed, std.sys.Clock.wall()) catch { e => fail not_done(e) }
     } else if who == 1 {
         secure.Channel.judged(n.host, n.cert, n.insecure, seed, std.sys.Clock.wall()) catch { e => fail not_done(e) }
@@ -807,7 +815,7 @@ fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n
         if is_closed(p) { break }
         if connected(p, mut poller, a, mut air) is .Some(fd) {
             let _ = try c.start(mut wire)
-            return Line { fd, cover: c, wire, host: n.host.clone(), question: 0, until: 0 }
+            return Line { fd, cover: c, wire, host: n.host.clone(), question: 0, until: 0, given }
         }
     }
     c.close(mut wire)
@@ -938,7 +946,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
                 // Perhaps its root is new here: read again for the next try.
                 if e is .BadCertificate { forget_roots(Kept.swap(0)) }
                 let _ = try std.sys.Net.send_from(l.fd, l.wire, 0)
-                if e is .BadCertificate { fail Lost { why: REFUSED } }
+                if e is .BadCertificate { fail Lost { why: if l.given { REFUSED } else { NO_ROOTS } } }
                 return up
             } }
             if l.wire.len() > 0 || plain.len() >= 4 * PIECE { break }

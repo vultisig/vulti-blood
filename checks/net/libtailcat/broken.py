@@ -29,8 +29,8 @@ COPIES = [
     ("engine.blood", "if a == 0 && now < l.until", "if a == 0", "a judge waited for without end", "judge"),
     ("engine.blood", "Judge.begin(b, std.bytes.of_str(l.host))", "Judge.begin(b, \"localhost\")", "the judge asked for another host", "judge"),
     ("engine.blood", "if e is .BadCertificate { forget_roots(Kept.swap(0)) }", "", "old roots kept though they refuse a relay", "kept"),
-    ("engine.blood", "if e is .BadCertificate { fail Lost { why: REFUSED } }", "", "a relay that is refused says nothing", "refused"),
-    ("engine.blood", "    if store.len() == 0 { fail Lost { why: NO_ROOTS } }\n", "", "no roots at all taken for a bad certificate", "refused"),
+    ("engine.blood", "if e is .BadCertificate { fail Lost { why: if l.given { REFUSED } else { NO_ROOTS } } }", "", "a relay that is refused says nothing", "refused"),
+    ("engine.blood", "    let given = store.len() > 0\n", "    let given = true\n", "no roots at all from the system not told", "refused"),
     ("engine.blood", "if b.code == TIMEOUT { fail late(p) }", "", "why a call waited in vain not told", "refused"),
     ("engine.blood", "if !s.trouble.is_empty() { s.trouble = \"\" }", "", "the trouble told when it is over", "refused"),
     ("engine.blood", "millis() < v.at + ROOTS_MS", "true", "roots kept for ever", "kept short"),
@@ -54,7 +54,7 @@ for i in only:
     file, old, new, why, by = COPIES[i] if i < 99 else ("tc.c", "", "", "not broken", "")
     d = scratch / f"b{i}"
     shutil.rmtree(d, ignore_errors=True)
-    for p in ("blood/net", "blood/xchacha", "checks/net/tailcat", "checks/net/libtailcat", "checks/net/tailcat-peer"):
+    for p in ("blood/net", "blood/xchacha", "blood/mlkem", "checks/net/tailcat", "checks/net/libtailcat", "checks/net/tailcat-peer"):
         shutil.copytree(TOP / p, d / p, ignore=shutil.ignore_patterns(".blood", "target"))
     if old:
         f = d / "blood/net/libtailcat" / file

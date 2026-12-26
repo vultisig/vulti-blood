@@ -15,13 +15,14 @@
 | Relay choice | **done on loopback**, as the apps choose | `relaymap.md` |
 | **Drop-in library**: libtailcat's C interface over it (first Mac build, decision 27) | **works on Linux** with the Go library both ways, and **on a Mac**, in the app too, at fb6d7c4b | `libtailcat.md` |
 | The relay's certificate on iOS (decision 29): judged by Apple through the app | the gate **works on Linux** with a stand-in judge; the Swift is not compiled, nothing has run on iOS | `ios-roots.md` |
+| Post-quantum exchange with the relay (X25519MLKEM768); Let's Encrypt's roots as a fallback | **work**, also with Tailscale's public relay; no Mac yet; not the fallback on iOS | `post-quantum.md` |
 | SACK and CUBIC (from gVisor) | **work**, both back ends beside gVisor; packets that change order still slower | `tcp6.md` |
 | Direct paths, moving between networks | **work on Linux** with the real tailcat, also between two homes behind routers made here; IPv4 alone; on one Mac; never between real networks | `direct.md` |
 | iroh relay, then iroh QUIC | **parked** (owner, 2026-12-26): focus is tailcat relay and direct parity | `plan.md`, `iroh-wire.md` |
 
 ## For the Mac session
 
-**The Mac has run** the library at 2c7fcf52 (`tailcat-drop-in.md`) and at fb6d7c4b inside the app (`first-build-attempt-3.md`): 494 of 494, direct paths on one Mac, roots 110 ms once and then 0.12. **Not yet on a Mac:** the finished SACK, a relay's trouble told, 256 clients, `--test-roots`, `judge-mac.sh`, iOS.
+**The Mac has run** the library at 2c7fcf52 (`tailcat-drop-in.md`) and at fb6d7c4b inside the app (`first-build-attempt-3.md`): 494 of 494, direct paths on one Mac, roots 110 ms once and then 0.12. **Not yet on a Mac:** the finished SACK, a relay's trouble told, 256 clients, the post-quantum exchange, the fallback roots, `--test-roots`, `judge-mac.sh`, iOS.
 To do again: `build.sh`, `mac.sh`, and the first sync of 1,000 logins by the relay (was 594 ms against Go's 405; expected level). For a relay of one's own on the Mac, without changing a line: `build.sh HEADERS OUT --test-roots`, then `SSL_CERT_FILE=root.pem`, and link `OUT/allow-test-roots.o` beside the library.
 That library does not link without the object, so an app cannot get it by mistake; `tc_build_info` says `"test_roots":true`.
 

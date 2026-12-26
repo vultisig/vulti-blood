@@ -18,7 +18,7 @@ One machine, few runs: differences of some percent are within what a second run 
 | | seal, open 1280 bytes | Go | 0.67, 0.66 | 0.56, 0.55 | |
 | | seal, open 64 KiB | Go | 0.52, 0.52 | 0.52, 0.52 | |
 | | connect; and 200 packets | Tailscale's `derp` (Go) | 0.20; 0.25 | 0.21; 0.36 | |
-| 4 TLS to the relay | connect and handshake, X25519 | Go's `crypto/tls` | 0.9 | 0.9 | Go also offers X25519MLKEM768, which Blood has not: `tls.md` |
+| 4 TLS to the relay | connect and handshake, X25519MLKEM768 | Go's `crypto/tls`, the same | 0.70 | 0.70 | against Go with X25519 alone 1.08: `post-quantum.md` |
 | 5 WireGuard | whole handshake, both sides | wireguard-go | 0.62 | 0.61 | |
 | | seal, open 64 bytes | wireguard-go | 0.83, 0.77 | 0.84, 0.76 | |
 | | seal 1280 bytes | wireguard-go (assembly) | 1.04 | 1.02 | **not accepted** |
