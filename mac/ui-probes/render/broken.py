@@ -59,6 +59,7 @@ CASES = [ # name, file, old, new, tests that must fail
  ("C: a spinner that never turns accepted", "pkg/ui/ui_system.h", "speed >= 0.1f && speed <= 100.0f", "true", H),
  ("spinner: over a picture", "pkg/ui/window/spins.blood", "    for a in decl.images { if a.node == n { return true } }\n", "", "pkg/ui/spins_tests.blood"),
  ("spinner: over a painted mark", "pkg/ui/window/spins.blood", "    for a in decl.paints { if a.node == n { return true } }\n", "", "pkg/ui/spins_tests.blood"),
+ ("spinner: over a rich editor's picture", "pkg/ui/window/spins.blood", "    for a in decl.rich_marks { if a.node == n { return true } }\n", "", "pkg/ui/spins_tests.blood"),
  ("spinner: over triangles", "pkg/ui/window/spins.blood", "            for a in decl.tris { if a.node.to_u64() >= node { return false } }\n", "", "pkg/ui/spins_tests.blood"),
  ("spinner: over a gradient or glass", "pkg/ui/window/spins.blood", " || style_shows(shown.style[i]) {", " {", "pkg/ui/spins_tests.blood"),
  ("spinner: the old size after a zoom", "pkg/ui/mac/shell_mac.m", "        sys_make_spins(s);\n        sys_rescaled(s);\n", "        sys_rescaled(s);\n", "pkg/ui/spins_tests.blood"),
