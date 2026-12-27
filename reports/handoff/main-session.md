@@ -900,3 +900,45 @@ hybrid with shims. Figures are the named session's, on Linux unless said.
 - **For the owner, new**: merge-3's refusal text; the released Swift app's
   unlocked two-writer files (activity.bin, uses.bin, roster.json); whether
   Vulti Blood may ever claim `otpauth` on the owner's Mac.
+
+## Cloud state, 2026-12-27 04:30 UTC
+
+- **Decision 42** (owner, awake at 02:15): commits stay vulti-admin; the
+  coordinator's recommendations are taken (differences 10 and 13
+  decided; `otpauth` not claimed); the work is to be FINISHED: every one
+  of the 221 rows built and checked on a Mac. Features before polish.
+- **Count of the 221** (screens-plan.md, C's count at 5dd9fc5c):
+  150 built, 47 in part, 24 not begun. "Built" is Linux, no window; next
+  to nothing newer than 39020c0f has run on a Mac.
+- **Main is RED for two devices** from 69ecadc3 (pair.sh 161 pass, 24
+  fail: a device that has just joined says "device key"). A mends it
+  first in its turn (from 04:30).
+- **Push turns** for blood/ui_app and blood/ui_shell are given by the
+  coordinator, one session at a time, 15 minutes: "landed <hash>" passes
+  it on. The helper's work goes through A as a branch
+  (`helper/on-main` c070b8c0).
+- **Toolkit** `vulti/ui-all` = 2782de82 (secret field takes a key's
+  text; dragged picture; a11y's two NO; a native view above an overlay
+  sheet). Waiting: `vulti/ui-secure` (the styled notes editor,
+  `reports/ui/notes-editor.md`; its a11y text area to be checked by
+  a11y), `vulti/ui-render` 0c65b09f (after the Mac's entry 36).
+- **Real app**: started with no argument in its bundle
+  ("Vulti Blood Screens", org.vulti.blood.screens, `bundle.sh
+  --screens`), real folders, own keychain items and Enclave keys, the
+  network; `--links` and `--files` are opt-in and off. Same Bonjour type
+  as the first app on purpose.
+- **Core**: names in blocks of their own (79b8dca7, da5ac500): usernames
+  0 after a lock; a file's name stays in quick's rows as in the Rust
+  (the fork wipes them next). In the fork's runs: quick-rebuild.patch,
+  the arm64 movemask mend, object_end (vault.fromBytes 3.9 to about 1.4
+  us). 453 of 549 broken copies of the Mac library on 0.0.23 are NOT run,
+  by the coordinator's choice; all were run on 0.0.22.
+- **Networking** (542277ce): 25 kB one way as Go (0.154 s); 250 kB 2.00 s
+  against Go's 1.69/1.85, spreading bursts is being tried; the relay map
+  is read by the app and handed in (no TLS 1.2 built).
+- **Mac queue**: entries 29-32 and 35-43 wait; 36 (render) first; 40 is
+  the real app's first start (one Touch ID for the owner's part). The
+  Mac's results come as files under reports/handoff/mac, not only in
+  QUEUE.md "Done": read the git log of the whole folder.
+- **Differences** (reports/ui/visual-differences.md): 14 rows; 14 is the
+  list's keys kept on purpose.
