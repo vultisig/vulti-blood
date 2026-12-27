@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Of 221 features 158 are built, 39 in part, 24 not begun.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
+**Of 221 features 160 are built, 38 in part, 23 not begun.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
 **is not counted row by row yet**: it is few.
 
 "Built" means: the code is there and its tests pass on Linux, with no window.
@@ -22,11 +22,11 @@ Group C's rows were counted again on the 27th, with the panels and with this dev
 
 | Group | Built | In part | Not begun | Rows |
 |---|---|---|---|---|
-| A: first run, unlock, locked home, list, logins, emergency key, decoy | 55 | 19 | 15 | 89 |
+| A: first run, unlock, locked home, list, logins, emergency key, decoy | 57 | 18 | 14 | 89 |
 | B: generator, codes, passkeys, items, files, notes, folders, health, activity | 34 | 12 | 2 | 48 |
 | C: import, backup, sharing, devices, sync, inbox, co-signers | 34 | 2 | 6 | 42 |
 | D: SSH agent, browser, AutoFill, agents, settings, help | 35 | 6 | 1 | 42 |
-| **All** | **158** | **39** | **24** | **221** |
+| **All** | **160** | **38** | **23** | **221** |
 
 How it was counted: A's rows by reading the code today; B's, C's and D's from their reports (`screens-b.md`, `screens-c.md`, `screens-d.md`), and lowered to
 "in part" by A where a button leads to a stand-in or cannot be pressed. So it differs from the groups' own counts: B said 28, 8 and 12 of 48; D 33, 9 and 1 of 43,
@@ -49,7 +49,6 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 |---|---|---|
 | 19 | The camera opens by itself when another device shows a code to scan | A, on the shell's camera view |
 | 20 | Allow the camera, or open its settings when it was refused | A, on the shell's camera view |
-| 21 | Show this vault's code again to link one more device while unlocked | C |
 | 26 | A second copy of the app brings the first to the front and quits | shell |
 | 30 | Hold Get for half a second: searches what the decoy vault shows | A |
 | 36 | Show a Wi-Fi network's QR code from a found card | A |
@@ -82,7 +81,6 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 38 | A | See the one-time code of a found login, with its countdown | a code that needs two devices (80) |
 | 39 | A | Add while locked, from +: login, note, card, file, ID, Wi-Fi, secret key | "Save to" shared logins; the note's format bar |
 | 54 | A | The pill: this vault, shared, decoy, and "with me" | "decoy" and "shared" stand on the rows; the pill over the list does not |
-| 57 | A | How the devices are linked (local, direct or relay), at the foot | the way (local, relay) is said in the Inbox, not at the foot of the list |
 | 76 | B | Add a code with the camera or a picture of the QR | no camera view: an image alone |
 | 82 | B | Ask the vault's owner for a code (as a member) | the owner is asked; the rest is C's members |
 | 84 | B | Import codes: Google Authenticator by camera or picture | no camera view: an image alone |
@@ -157,6 +155,7 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 11 | A | Identity problem banner, "Make a new key" |
 | 12 | A | "Software key" mark when the Mac has no Secure Enclave key |
 | 13 | A | Unlock with another device: this Mac shows the code |
+| 21 | A | Show this vault's code again to link one more device while unlocked (built by C) |
 | 22 | A | Lock button |
 | 23 | A | Locks after 15 idle minutes (10 more while a question waits, not during a run) |
 | 24 | A | Locks when the Mac sleeps, the screen locks or the account switches |
@@ -179,6 +178,7 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 51 | A | Several accounts of one site under one row |
 | 52 | A | Groups by label or user name that fold; Show more |
 | 55 | A | The + menu |
+| 57 | A | How the devices are linked (local, direct or relay), at the foot (built by C) |
 | 58 | A | Add a login |
 | 59 | A | See a login |
 | 60 | A | Edit a login |
