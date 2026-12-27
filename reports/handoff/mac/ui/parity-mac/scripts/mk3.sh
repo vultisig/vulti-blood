@@ -1,0 +1,1 @@
+cd SCRATCH/mac3/e85; xcrun clang -dynamiclib -fobjc-arc -Wall -Wno-deprecated-declarations -framework Cocoa -framework QuartzCore -framework ApplicationServices -o parkit3.dylib parkit.m && codesign -f -s - parkit3.dylib 2>/dev/null && echo built

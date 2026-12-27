@@ -1389,6 +1389,35 @@ it); pairing 7954 / 8091; unlock, open on B 4806 / 4963. 18 public connections.
 Needs the owner: sleep and wake; Wi-Fi off and on; the local-network permission refused; IPv6 alone; direct IPv6
 (this Mac has no global IPv6 address now).
 
+**Pixel parity, first pass** (Mac, 27 Dec evening, the owner's order; main `e4f694c2`, toolkit `a350b25c`; main has
+moved since): `ui/parity-mac.md`, `ui/parity-mac/differences.tsv` (about 13,380 measured rows: one shifted page makes
+many), 300 pictures of the Blood app named as the reference ones, scripts. **76 of the 79 states compared**, light
+and dark, at 900x652 and the narrow size (304 pairs); 56 input states pictured on both apps.
+PALETTE: the reference pictures and the Blood app are amber (#7D581D); the newest Swift source (`first-mac-build-15`,
+Common.swift 286 to 303) is RED (#B3122A light, #FF4A55 dark). The owner said on 26 Dec: "use a red logo for the
+blood apps, not gold, with red UI style": so the Blood app wants the red; colours here are measured against amber.
+THE 15 WORST (points, light, 900 wide; Swift, then Blood): (1) home once typed: the Get field stays mid-page (y 312
+to 372); it jumps to the top (y 72 to 132) and is 38 wider. (2) a focused field (home, rename, emergency forms): a
+2 pt ring #7C591E; no ring, 1 pt #BEB09F. (3) home's field: magnifier, clear button, words at x 256; neither sign,
+words at x 230. (4) placeholders in capsule fields and Search: grey (#7B736B); the full text colour #393124, and
+monospaced in secret fields. (5) disabled filled buttons (Get, Save, Create vault, Open): #CBB8A0, readable; #D7CCC3,
+the words almost invisible. (6) Choose your key, Choose image, Upload a picture: a quiet word with a picture sign; a
+filled 240x56 button. (7) Unlock, Scan, Add vault: lock, QR and + signs, semibold; no signs, medium, y off by -20 on
+home and +20 to +28 with no vault. (8) the mark and VULTI: keyhole shield, 86.5 wide (tracking 4); padlock shield, 70
+wide, y -28. (9) icons in the list and pages: Inbox 28.5x20.5, copy 13x16, eye 17.5x11; 11.5x9, 11x15, 15x9.5, thin
+and pale. (10) the backup notice: #F7F1EE, 64 high, buttons on grounds; peach #F5E5D6, 78 high, bare words, rows
+below +12.5. (11) the list: passkey sign and tags at the right end (x 763), capsules; mid-row (x 432), the retired
+tag missing, the decoy tag bare. (12) site-accounts: head, Recent, All, account rows; two plain rows naming the site.
+(13) health: "Let an agent change them" is missing. (14) the + menu of an open vault: Secret key is missing
+(`list.blood` 379), so none can be added there. (15) a login's dates and Notes: "Added ... Last used ...", Notes box
+52 and date row 30 high; no last use, boxes 32 and 14, words run out.
+By reading: `off_ground` (`look.blood` 127) applies the 0.4 opacity twice (5); `symbol` (`look.blood` 69) asks for
+weight 0 and callers pass one small size (9); `button` (`look.blood` 110) cannot carry an icon (6, 7). Also: the
+words in the help pictures are not drawn; the label menu lacks the vault's own labels and "Your own..."; the note
+page is grey #E4E4E7, not cream. Not compared: `keep-backup`, `second-device`, `import-passwords` (a system panel);
+`picture-gallery` (Blood's thumbnails still blank after 15 s); input states in dark and at the narrow size; drag,
+camera, Touch ID, wheel scrolling.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
