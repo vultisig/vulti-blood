@@ -343,6 +343,12 @@ pub struct App {
     touched_at: u64 = 0
     /// The vault was locked: the toolkit is to forget the pictures it holds.
     forget_pictures: bool = false
+    /// And the texts of the frames before the lock screen, once the state has none of them (`on`).
+    forget_drawn: bool = false
+    /// The check that was kept for the vault, or for a run that has ended, is to be let go of (`work`).
+    let_key: bool = false
+    /// macOS told that it sleeps, or the screen locks: it is let go in the turn after the lock screen was shown (`heed`).
+    heeding: bool = false
     /// When the vault last moved data with another device: idle time counts from there at the earliest.
     synced_at: u64 = 0
     /// The bell rang: `work` looks what there is. `belled`: there is a bell, so what rings is not asked again and again.
@@ -394,6 +400,7 @@ pub fn App.t(s: App, en: str) -> str { s.words.t(en) }
 
 /// Back to the home screen: every key that is not a saved vault's, wiped.
 pub fn App.stop(mut s: App) {
+    s.let_key = true
     s.let_go_alone(std.mem.replace(mut s.alone, app.keys.Alone.none()))
     s.step = .None
     std.text.zeroize(mut s.code)
@@ -434,14 +441,25 @@ pub fn App.drop_picture(mut s: App) {
     if move p is .Some(x) { let q = move x; q.rgba.zeroize() }
 }
 
+/// A field as new; what was in it, and each step back it kept, is wiped.
+pub fn empty(mut f: ui.TextField) {
+    let old = std.mem.replace(mut f, ui.TextField {})
+    std.text.zeroize(mut old.value)
+    std.text.zeroize(mut old.marked_line)
+    while old.undo_stack.entries.pop_back() is .Some(u) { let x = move u; std.text.zeroize(mut x.value) }
+    while old.redo_stack.entries.pop_back() is .Some(u) { let x = move u; std.text.zeroize(mut x.value) }
+}
+
 pub fn App.clear_fields(mut s: App) {
     for t in mut s.typed { t.wipe() }
-    for i in 0..s.fields.len() { if i != SEARCH { s.fields[i] = ui.TextField {} } }
+    for i in 0..s.fields.len() { if i != SEARCH { empty(mut s.fields[i]) } }
 }
 
 /// The vault is closed: `Lock` and the end of the app.
 pub fn App.close(mut s: App) {
     s.forget_pictures = true
+    s.forget_drawn = true
+    s.let_key = true
     s.frames.wipe()
     // The toolkit took the copy at the end of the turn it was asked in; what is on the clipboard has its minute.
     if s.clip is .Some(cell) { cell.clear() }
@@ -457,7 +475,7 @@ pub fn App.close(mut s: App) {
     s.by_key = false
     s.let_go(s.key_share)
     s.key_share = 0
-    s.fields[SEARCH] = ui.TextField {}
+    empty(mut s.fields[SEARCH])
     s.shown = app.listing.Shown {}
     s.lines = []
     s.list = no_list()
@@ -701,6 +719,7 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     // What nobody did does not count as being there.
     if !(msg is .Now { .. } || msg is .Tick || msg is .LookIdle || msg is .Rang || msg is .Size { .. } || msg is .CopiedOver { .. } || msg is .Sys { .. }) { s.touched_at = s.now }
     turned(mut s, move msg, mut c)
+    if s.forget_drawn && !s.open.there() { s.forget_drawn = false; c.forget_drawn() }
     s.fit_list()
     // `.onAppear { focused = true }`
     let (here, at) = s.first_field()
@@ -740,7 +759,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Scan => { let keep = s.step; if keep != .None { return }; s.stop(); s.screen = .Scanning }
         .Setup { devices } => s.devices = devices,
         .Submit => submit(mut s, mut c),
-        .Done => { s.stop(); s.fields[GET] = ui.TextField {}; s.rest() }
+        .Done => { s.stop(); empty(mut s.fields[GET]); s.rest() }
         .Get => { if s.screen == .Locked && s.has_main && s.got.is_none() && !s.fields[GET].value.trim().is_empty() { s.notice = ""; s.todo.push(.Get) } }
         .Pick { n } => { s.hide(); s.picked = .Some(n) }
         .NotPicked => { s.hide(); s.picked = .None }

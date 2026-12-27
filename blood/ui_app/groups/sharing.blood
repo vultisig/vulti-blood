@@ -489,7 +489,12 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
             defer b.zeroize()
             .Reckoned { given: app.shares.reckon(version, state, b)? }
         }
-        .Person { reason, then } => .Person { yes: app.device.Keys.person(reason), then: move then }
+        .Person { reason, then } => {
+            let yes = app.device.Keys.person(reason)
+            // The key's work is another job's, or the next turn's.
+            if yes { app.device.Keys.keep() }
+            .Person { yes, then: move then }
+        }
         .Lists { plans, at } => {
             let all = move plans
             let lists: Vec<app.relay.List> = []

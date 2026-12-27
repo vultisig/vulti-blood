@@ -51,8 +51,17 @@ pub struct Contents {
     list: u64 = 0
 }
 
+/// A file's name and label with its key: the core's own wipe leaves them.
+pub fn wipe_file(mut f: vault.entry.FileRef) { std.text.zeroize(mut f.name); std.text.zeroize(mut f.label); std.text.zeroize(mut f.folder); std.text.zeroize(mut f.key) }
+/// An entry, and what it says of a file.
+pub fn wipe_entry(mut e: vault.entry.Entry) {
+    if std.mem.replace(mut e.file, .None) is .Some(f) { let x = f; wipe_file(mut x) }
+    e.wipe()
+}
+pub fn wipe_entries(mut all: Vec<vault.entry.Entry>) { for e in mut all { wipe_entry(mut e) }; mac.wire.wipe_all(mut all) }
+
 pub fn Contents.wipe(mut c: Contents) {
-    mac.wire.wipe_all(mut c.entries)
+    wipe_entries(mut c.entries)
     for p in mut c.pending { std.text.zeroize(mut p.password); std.text.zeroize(mut p.host); std.text.zeroize(mut p.username) }
     for a in mut c.activity { std.text.zeroize(mut a.site); std.text.zeroize(mut a.name) }
     c = Contents {}
@@ -192,6 +201,8 @@ pub fn Open.reconcile(mut o: Open, now: u64) needs { app.device.Disk, key_shares
     if app.beside.is_main(o.stored) { app.beside.note_have(o.contents, now) }
     // The blobs of deleted files leave this device (VaultOps.swift:106).
     for g in o.contents.gone_blobs { app.blobs.remove(g) }
+    // What was written beside the slots since they were.
+    app.places.even()
 }
 
 fn Open.read(mut o: Open, now: u64) needs { key_shares.Vc } fails { app.call.Fault } {

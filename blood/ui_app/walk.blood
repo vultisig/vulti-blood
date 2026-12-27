@@ -52,7 +52,17 @@ pub fn Walk.tree(w: Walk) -> Vec<Node> {
         let r = w.scene.rect_of(ui.Id { bits: n.id }) ?? ui.Rect { x: n.x, y: n.y, w: n.w, h: n.h }
         out.push(Node { id: n.id, role: n.role, flags: n.flags, text, x: r.x, y: r.y, w: r.w, h: r.h })
     }
+    // What the screen says is the vault's: the walk keeps none of it (leftovers.py).
+    bytes.zeroize()
     out
+}
+
+/// After a look at the tree.
+fn forget(mut all: Vec<Node>) { for n in mut all { std.text.zeroize(mut n.text) } }
+
+/// As `main.window` does by its next message: what the frames before the lock screen said is overwritten.
+fn Walk.forget_drawn(mut w: Walk) {
+    if w.s.forget_drawn && !w.s.open.there() { w.s.forget_drawn = false; w.scene.forget_drawn(); w.draw() }
 }
 
 /// The sizes every screen is tested at (decision 41): the window's smallest, its
@@ -99,6 +109,7 @@ pub fn Walk.settle(mut w: Walk) needs { app.device.Disk, app.device.Keys, app.de
         w.draw()
         if w.s.todo.is_empty() && !w.s.items.report_due && !w.s.quick_due() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
         app.work(mut w.s)
+        w.forget_drawn()
         // As the window does after it (`main.window`).
         w.send(.Now { at: w.s.now })
     }
@@ -114,14 +125,19 @@ fn Walk.find(w: Walk, text: str) -> Option<Node> {
     let want = low(text)
     let (exact, button, any): (Option<u64>, Option<u64>, Option<u64>) = (.None, .None, .None)
     for i in 0..all.len() {
-        if !low(all[i].text).contains(want) { continue }
+        let t = low(all[i].text)
+        let has = t.contains(want)
+        std.text.zeroize(mut t)
+        if !has { continue }
         let b = pressed(all[i].role)
         if b && all[i].text == text { exact = .Some(i) }
         if b && button.is_none() { button = .Some(i) }
         any = .Some(i)
     }
-    let i = exact ?? button ?? any ?? { return .None }
-    .Some(Node { id: all[i].id, role: all[i].role, flags: all[i].flags, text: all[i].text.clone() })
+    let i = exact ?? button ?? any ?? { forget(mut all); return .None }
+    let n = Node { id: all[i].id, role: all[i].role, flags: all[i].flags, text: all[i].text.clone() }
+    forget(mut all)
+    .Some(n)
 }
 
 /// The fields, in the order they are read. The stand-in for a secret one is a group with a name.
@@ -129,13 +145,16 @@ fn Walk.fields(w: Walk) -> Vec<Node> {
     let ours: Vec<u64> = []
     for at in 0..app.TYPED { ours.push(w.s.field_id(at).bits) }
     let out: Vec<Node> = []
-    for n in w.tree() { if n.role == 8 || n.role == 72 || ours.contains(n.id) { out.push(Node { id: n.id, role: n.role, flags: n.flags, text: n.text.clone() }) } }
+    let all = w.tree()
+    for n in all { if n.role == 8 || n.role == 72 || ours.contains(n.id) { out.push(Node { id: n.id, role: n.role, flags: n.flags, text: n.text.clone() }) } }
+    forget(mut all)
     out
 }
 
 pub fn Walk.press(mut w: Walk, text: str) -> str {
     w.draw()
     let .Some(n) = w.find(text) else { return "not there" }
+    defer std.text.zeroize(mut n.text)
     if n.flags & ui.DISABLED != 0 { return "disabled" }
     // Into view first, as a person or a screen reader brings it: what a scroll area hides takes no press.
     w.scene.input_with(mut w.s, .Reveal { id: ui.Id { bits: n.id } }, app.draw, on)
@@ -160,6 +179,7 @@ pub fn Walk.type_into(mut w: Walk, name: str, text: str) -> str {
         return "no field; there are: ${std.text.join(there, ", ")}"
     }
     let id = ui.Id { bits: all[i].id }
+    forget(mut all)
     w.scene.input_with(mut w.s, .Focus { id }, app.draw, on)
     if w.scene.focused() != id { return "no focus" }
     // Everything that is there is replaced, a character at a time, as keys do it.
@@ -296,6 +316,8 @@ pub fn Walk.line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
             for n in w.tree() { if !n.text.is_empty() { out.push("\n    ${role_name(n.role)} ${n.text}${if n.flags & ui.DISABLED != 0 { " (disabled)" } else { "" }}") } }
             (true, out)
         }
+        // The tree is read as `tree` reads it, and nothing of it is said or kept.
+        "read" => { w.draw(); let all = w.tree(); let n = all.len(); forget(mut all); (n > 0, "") }
         "end" => { w.done = true; (true, "") }
         _ => (false, "unknown")
     }
@@ -313,6 +335,7 @@ fn Walk.until(mut w: Walk, seconds: str, done: |app.App| -> bool) needs { app.de
     while !done(w.s) && (w.s.waits() || w.s.sharing.auto.on) && (std.sys.Clock.wall().ns - from.ns).to_f64() < most {
         std.sys.Clock.sleep(std.time.Duration { ns: 5000000 })
         app.work(mut w.s)
+        w.forget_drawn()
         w.settle()
     }
 }

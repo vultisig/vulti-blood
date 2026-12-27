@@ -615,15 +615,18 @@ pub fn listed_keys(entries: [vault.entry.Entry]) -> Vec<Key> {
 /// Every login with a code, by its site, each once (`codeLogins`).
 fn code_logins(entries: [vault.entry.Entry]) -> Vec<(str, str)> {
     let logins: Vec<(str, str)> = []
+    let had = std.BTreeSet.new<str>()
     for e in entries {
         if !e.quick || e.deleted || e.host.is_empty() { continue }
         let t = e.totp ?? continue
         if t.fixed || (t.secret.is_empty() && t.piece == 0) { continue }
         let host = sites.clean(e.host)
         if host.is_empty() { continue }
-        let had = false
-        for l in logins { if l.0 == host && l.1 == e.username { had = true } }
-        if !had { logins.push((host, e.username.clone())) }
+        // A set, since ten thousand logins may have a code each; of hashes, so that it holds no name.
+        let both = "$host\0${e.username}"
+        let mark = std.enc.hex_str(std.crypto.sha256(std.bytes.of_str(both))[0..16])
+        std.text.zeroize(mut both)
+        if had.insert(mark) { logins.push((host, e.username.clone())) }
     }
     logins
 }
@@ -634,7 +637,7 @@ pub fn listing(entries: [vault.entry.Entry]) -> ui_shell.jobs.Job {
     let passkeys: Vec<ui_shell.listed.Passkey> = []
     for k in listed_keys(entries) { passkeys.push(ui_shell.listed.Passkey { site: k.rp_id.clone(), user: k.user_name.clone(), id: k.credential_id.clone(), handle: k.user_handle.clone() }) }
     let logins: Vec<ui_shell.listed.Code> = []
-    for l in code_logins(entries) { logins.push(ui_shell.listed.Code { site: l.0.clone(), label: l.1.clone() }) }
+    for l in move code_logins(entries) { let (site, label) = l; logins.push(ui_shell.listed.Code { site, label }) }
     .List { passkeys, logins }
 }
 

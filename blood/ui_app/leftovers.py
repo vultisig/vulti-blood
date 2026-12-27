@@ -12,10 +12,10 @@ from pathlib import Path
 
 app, base = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve() / "wrong"
 OPEN = "wait\tlocked\t8\npress\tUnlock\nwait\tkeyopen\t3\ndrop\tpicture.png\nwait\temergencyopen\t20\ntype\tVault name\tblood test one\npress\tOpen\nwait\tunlocked\t10\n"
-LOOK = "openentry\tamber.example\npress\tReveal\ntree\n%spress\tEdit\ntree\npress\tCancel\nnav\tback\n" + (
-    "press\tTest Bank Visa •• 1111\npress\tReveal\ntree\npress\tEdit\ntree\npress\tCancel\nnav\tback\n"
-    "press\tServer\npress\tReveal\ntree\npress\tEdit\npress\tReveal to edit\ntree\npress\tCancel\nnav\tback\n"
-    "press\tFiles\npress\tquiet-ledger\npress\tOpen\nsleep\t1\ntree\nnav\tback\npress\tPasswords\n")
+LOOK = "openentry\tamber.example\npress\tReveal\nread\n%spress\tEdit\nread\npress\tCancel\nnav\tback\n" + (
+    "press\tTest Bank Visa •• 1111\npress\tReveal\nread\npress\tEdit\nread\npress\tCancel\nnav\tback\n"
+    "press\tServer\npress\tReveal\nread\npress\tEdit\npress\tReveal to edit\nread\npress\tCancel\nnav\tback\n"
+    "press\tFiles\npress\tquiet-ledger\npress\tOpen\nsleep\t1\nread\nnav\tback\npress\tPasswords\n")
 # A change goes through copies of the whole vault (saves.blood).
 SAVED = "openentry\tamber.example\npress\tEdit\ntype\t#1\tbob\npress\tSave\nnav\tback\n"
 # Written so that neither this file nor the search has them in one piece.
@@ -78,7 +78,9 @@ for name, what in [("locked, only opened", ""), ("locked, page, Reveal, form", L
     f = run(name, OPEN + what + "press\tLock\nwait\tlocked\t5\nhold\t4\nend\n")
     for k, v in f.items() if VERBOSE else []:
         for where, at in v: print(f"    {k}: {where} {at:x}")
-    # What was only shown as text, like a site or a file's name, lies in the toolkit's buffers still (secure's part).
-    left = [k for k in f if f[k] and k not in ("notes", "username", "file name")]
+    # A user name and a file's name are short, and Blood keeps a text of up to 23 bytes in its struct: each move of an entry
+    # leaves one, on a stack or in a list that grew, which nobody can wipe. The core gives a password a block of its own for
+    # that (`In.secret`), and no name. A few are such; the toolkit's frames, before `forget_drawn`, were 16 to 19.
+    left = [k for k in f if len(f[k]) > (6 if k in ("username", "file name") else 0)]
     if left: bad = 1; print("  STILL THERE: " + ", ".join(left))
 sys.exit(bad)

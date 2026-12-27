@@ -221,7 +221,8 @@ pub fn spent(move j: ui_shell.jobs.Job) {
         .Png { pixels } => { let p = move pixels; p.wipe() }
         .Jpeg { pixels } => { let p = move pixels; p.wipe() }
         .Open { .. } | .Folder { .. } | .Trash { .. } | .Where { .. } | .Photos { .. } | .Look { .. } | .Camera | .CameraStop { .. } | .Fetch { .. } | .BreachRange { .. } | .Touch { .. } => ()
-        .AskToNotify | .SafariOn { .. } | .AutofillSettings | .List { .. } | .ListAdd { .. } | .ListPick { .. } | .ListClear => ()
+        .AskToNotify | .SafariOn { .. } | .AutofillSettings | .ListAdd { .. } | .ListPick { .. } | .ListClear => ()
+        .List { passkeys, logins } => { let (p, l) = (move passkeys, move logins); for x in mut p { std.text.zeroize(mut x.user) }; for x in mut l { std.text.zeroize(mut x.label) } }
     }
 }
 

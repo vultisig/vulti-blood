@@ -116,6 +116,7 @@ fn level() needs { app.device.Disk, key_shares.Vc } {
         if j != at { let t = files[j].clone(); files[j] = files[at].clone(); files[at] = t }
     }
     for f in files { if app.device.Disk.read("slots/$f") is .Some(b) { let _ = app.device.Disk.write("slots/$f", b) } }
+    app.places.even()
 }
 
 // ---------------------------------------------------------------- reading

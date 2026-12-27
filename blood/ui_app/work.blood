@@ -40,6 +40,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     s.now = app.device.Now.seconds()
     let waits: Vec<Do> = []
     s.copied_all = false
+    if s.let_key { s.let_key = false; if !s.open.there() { app.device.Keys.let_go() } }
     if s.items.report_due { s.items.report_due = false; ask_report(mut s) }
     for todo in move std.mem.replace(mut s.todo, []) {
         // The vault is being saved: this, and what comes after it, once that is done.
@@ -84,10 +85,10 @@ fn App.trouble(mut s: App, e: app.call.Fault) {
 }
 
 /// Whether something may come that rings no bell, or the next turn has work: the loop looks often then. Jobs ring (`serve`).
-pub fn App.polls(s: App) -> bool { !s.todo.is_empty() || s.items.report_due || s.quick_due() || s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+pub fn App.polls(s: App) -> bool { !s.todo.is_empty() || s.heeding || s.items.report_due || s.quick_due() || s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
 /// Whether something may come without a key pressed.
-pub fn App.waits(s: App) -> bool { !s.todo.is_empty() || s.items.report_due || s.quick_due() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+pub fn App.waits(s: App) -> bool { !s.todo.is_empty() || s.heeding || s.items.report_due || s.quick_due() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
 fn App.quick_due(s: App) -> bool { s.open.there() && !s.open.stored.decoy && s.quick_of != s.open.version && !s.is_running("quick") }
 
@@ -99,8 +100,6 @@ fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys } {
     try {
         if s.memo == 0 { s.memo = app.quick.memo(s.open.unlocked)? }
         let _ = s.start(.Vault, .Quick { work: app.quick.work_from(s.frame_for(false), s.open, s.memo) })
-        // And the system's list of passkeys and codes (UnlockedDevice.swift:793).
-        s.ask(.App, app.fill.listing(s.open.contents.entries), .System { wanted: .Nothing })
     } catch { e => s.error = s.said(e) }
 }
 
@@ -155,6 +154,7 @@ pub fn App.lock(mut s: App) needs { app.device.Disk, app.device.Keys, app.device
     // Asked for twice in one turn: it is locked.
     if !s.open.there() { return }
     s.settle()
+    app.device.Keys.let_go()
     let o = std.mem.replace(mut s.open, app.session.Open.none())
     s.open.version = o.version
     let _ = s.start(.App, .Close { open: move o })
@@ -179,8 +179,10 @@ fn App.all_gone(mut s: App) needs { app.device.Disk, app.device.Keys, app.device
 
 /// What the Mac told of itself. It locks here and not in a job: the next question lets the Mac sleep.
 pub fn App.heed(mut s: App) needs { app.notices.Notices, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    // The question that lets the Mac sleep: the lock screen was shown since.
+    s.heeding = false
     while app.notices.Notices.next() is .Some(e) {
-        if e.locks() { s.todo.retain { d => !(d is .Lock) }; s.lock(); s.all_gone() } else { app.system.came_to_front(mut s) }
+        if e.locks() { s.todo.retain { d => !(d is .Lock) }; s.lock(); s.all_gone(); s.heeding = true; return } else { app.system.came_to_front(mut s) }
     }
 }
 
@@ -379,6 +381,7 @@ fn save_login(mut s: App) needs { app.device.Disk, key_shares.Vc, std.sys.Random
     if !s.open.there() { keep_login(mut s)?; return }
     let site = s.fields[SITE].value.clone()
     let user = s.fields[USER].value.clone()
+    defer std.text.zeroize(mut user)
     let password = s.typed[PASSWORD].text()
     defer std.text.zeroize(mut password)
     let notes = s.typed[NOTES].text()
@@ -395,7 +398,7 @@ fn save_login(mut s: App) needs { app.device.Disk, key_shares.Vc, std.sys.Random
             e.host = std.text.from_utf8_slice(app.call.plain(1024, |mut out| mac.files.vb_mac_site_clean(site, mut out))?) ?? ""
             e.login_url = login_page.normalize_login_url(site, e.host)
         }
-        if !s.untouched(USER, before.username) { e.username = user.trim().clone() }
+        if !s.untouched(USER, before.username) { std.text.zeroize(mut e.username); e.username = user.trim().clone() }
         std.text.zeroize(mut e.password)
         e.password = password.clone()
         std.text.zeroize(mut e.notes)

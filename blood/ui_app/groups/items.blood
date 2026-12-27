@@ -276,7 +276,7 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
         }
         .PeekFile { file } => {
             let f = move file
-            defer std.text.zeroize(mut f.key)
+            defer app.session.wipe_file(mut f)
             // One that cannot be read shows no preview, as in the Swift app.
             let d = try { app.blobs.open(f)? } catch { _ => return .Peek { blob: f.blob.clone(), text: "" } }
             defer d.zeroize()
@@ -284,7 +284,7 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
         }
         .ExportFile { file, look } => {
             let f = move file
-            defer std.text.zeroize(mut f.key)
+            defer app.session.wipe_file(mut f)
             let d = try { app.blobs.open(f)? } catch { e => return .NotOut { fault: e } }
             .FileOut { name: app.b.safe_name(f.name), data: move d, look, of: f.blob.clone() }
         }
@@ -362,7 +362,7 @@ pub fn copied_found(mut s: app.App) {
 
 /// A sheet closed, by Cancel or done: what was typed in ours goes.
 pub fn close_form(mut s: app.App) {
-    s.items.name = ui.TextField {}
+    app.empty(mut s.items.name)
     s.items.taken = false
     s.items.kind_type = ""
     s.items.scanning = false
@@ -370,7 +370,7 @@ pub fn close_form(mut s: app.App) {
     app.wipe_photos(mut s.items.photos)
     s.items.cleaning = false
     s.items.photos_gone = []
-    for f in mut s.items.sealed { std.text.zeroize(mut f.key) }
+    for f in mut s.items.sealed { app.session.wipe_file(mut f) }
     s.items.sealed = []
     s.items.logged = false
     s.items.scan_turn += 1
@@ -379,6 +379,7 @@ pub fn close_form(mut s: app.App) {
     s.items.date = .None
     s.items.draft.zeroize()
     s.items.draft = []
+    std.text.zeroize(mut s.items.picked)
     s.items.picked = ""
     s.items.picked_size = 0
 }

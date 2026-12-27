@@ -192,7 +192,7 @@ fn look_at_file(mut s: App) needs { app.device.Disk } {
     let kind = app.b.peek_of(f.name, f.mime)
     let ref_ = f.clone()
     s.items.here = if app.blobs.has(id) { id.clone() } else { "" }
-    if s.items.here.is_empty() || kind != .Text || s.items.peek_of == id { std.text.zeroize(mut ref_.key); return }
+    if s.items.here.is_empty() || kind != .Text || s.items.peek_of == id { app.session.wipe_file(mut ref_); return }
     s.items.peek_of = id
     let _ = s.start(.Vault, .Items { job: .PeekFile { file: move ref_ } })
 }

@@ -7,8 +7,8 @@ namespace app.locked
 pub struct Save { e: vault.entry.Entry, photos: Vec<vault.entry.FileRef> = [], reason: str, now: u64 }
 
 pub fn Save.wipe(mut w: Save) {
-    w.e.wipe()
-    for f in mut w.photos { std.text.zeroize(mut f.key) }
+    app.session.wipe_entry(mut w.e)
+    for f in mut w.photos { app.session.wipe_file(mut f) }
 }
 
 /// The reason the person is asked with: "Add name.example", as the Swift says it for a change too.

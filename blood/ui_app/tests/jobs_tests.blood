@@ -343,7 +343,13 @@ test "the Mac sleeps, its screen locks or another account comes: the vault is lo
             defer std.sync.Shared.release_mutex<Told>(move told)
             // A Lock that was pressed in the same turn is no second one.
             s.todo.push(.Lock)
-            provide { Mac(told, s.open.unlocked) } { s.heed() }
+            let unlocked = s.open.unlocked
+            provide { Mac(told, unlocked) } { s.heed() }
+            // macOS is not asked again before the lock screen was shown: in the next turn, which comes by itself.
+            let asked = std.sync.Shared.with_mutex<Told, u64>(told, |mut t: Told| -> u64 { t.there.len() })
+            assert asked == 2 && s.heeding && s.polls() && !s.open.there()
+            provide { Mac(told, unlocked) } { s.heed() }
+            assert !s.heeding
             let seen = std.sync.Shared.with_mutex<Told, Vec<bool>>(told, |mut t: Told| -> Vec<bool> { t.there.clone() })
             let order = ""
             for x in seen { order.push(if x { "open " } else { "gone " }) }
@@ -352,5 +358,29 @@ test "the Mac sleeps, its screen locks or another account comes: the vault is lo
             assert s.todo.is_empty()
             s.end_app()
         }
+    }
+}
+
+/// How often the toolkit is told, by one message, to overwrite the frames before.
+fn forgets(mut s: app.App) -> u64 {
+    let c = ui.Cmds.new<app.Msg>()
+    app.on(mut s, .Now { at: s.now }, mut c)
+    let n: u64 = 0
+    loop { let e = c.pop() ?? { break }; if e is .ForgetDrawn { n += 1 } }
+    n
+}
+
+test "the lock screen's frame: the texts of those before it are overwritten, once, and not while the vault is there" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+        let s = app.screens_tests.full(0)?
+        app.work(mut s)
+        assert forgets(mut s) == 0
+        s.todo.push(.Lock)
+        assert forgets(mut s) == 0
+        app.work(mut s)
+        assert forgets(mut s) == 1 && forgets(mut s) == 0
+        s.end_app()
     }
 }

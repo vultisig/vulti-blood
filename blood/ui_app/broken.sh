@@ -38,7 +38,6 @@ Get shows the password~app/screens/way_in.blood~s/f.password, true, c)/f.passwor
 what Get found stays~app/state.blood~s/if at == GET .*$//~Get while locked
 a refused save says nothing~app/screens/d_help.blood~s/if s.error.is_empty() { return }/if s.error.is_empty() || s.sheet != .None { return }/~a save that is refused
 an error on the list is not told~app/screens/d_help.blood~s/if s.error.is_empty() { return }/if s.error.is_empty() || s.path.is_empty() { return }/~what went wrong is one alert
-a refused save says nothing~app/screens/entry.blood~s/^    if !s.error.is_empty() { app.look.wrap(mut v, "error".*$//~a save that is refused
 whole: what the secret store refuses is dropped~app/core/typed.blood~s/^        if holds(c, text) { return true }$/        let _ = took(c, text); return true/~typed: a value is held
 whole: a value that is held can be typed into~app/core/typed.blood~s/^    if t.held { return false }$//~typed: a value is held
 whole: a copy that was not made says it is done~app/state.blood~s/if !app.typed.holds(clip, t) {/if false {/~a value the block cannot
@@ -184,7 +183,7 @@ roster: a save is noted without the lock~app/core/beside.blood~s/{ app.device.Di
 uses: one is added without the lock~app/core/relay.blood~s/{ app.device.Disk.alone(OWN_USES) { put_own(sealed) } }/{ put_own(sealed) }/~two that note their saves
 codes out: a piece is added without the lock~app/core/fill.blood~s/^    app.device.Disk.alone(CODES_OUT) { left = add_piece(b, now) }$/    left = add_piece(b, now)/~two that write the codes
 codes out: they are taken without the lock~app/core/fill.blood~s/^    app.device.Disk.alone(CODES_OUT) { all = /    { all = /~two that write the codes
-listed: the system's list is never made~app/work.blood~s/^        s.ask(.App, app.fill.listing.*$//~the system's list is made
+listed: the system's list is never made~app/jobs.blood~s/=> s.ask(.App, move list, .System { wanted: .Nothing }),/=> app.host.spent(move list),/~the system's list is made
 listed: a deleted vault stays listed~app/work.blood~s/; s.ask(.App, .ListClear, .System { wanted: .Nothing }) }/ }/~the system's list is made
 listed: a site's logins are one already~app/core/fill.blood~s/    for l in code_logins(entries) { logins.push/    for l in listed_codes(entries, []) { logins.push/~the system's list is made
 help: it is never fetched~app/screens/d_docs.blood~s/^    s.ask(.App, .Fetch .*$//~the help's file
@@ -234,6 +233,10 @@ while locked: Get does not know what was added~app/core/locked.blood~s/^    if s
 while locked: an edit takes all of the login~app/screens/locked_forms.blood~s/^        e.changes = s.edits()$/        e.changes = ["password", "username", "notes"]/~Edit of a found login
 while locked: a photo stays that nobody saved~app/core/locked.blood~s/^        for f in w.photos { app.blobs.remove(f.blob) }$//~an item, a card
 while locked: what came too late is shown~app/work.blood~s/ || s.fields\[GET\].value.trim() != site { app.quick.wipe/ { app.quick.wipe/~Get runs beside
+times: an unlock shows which slot it was~app/core/stored.blood~s/^    app.places.even()$//~after any unlock
+times: Get's store tells that the vault was opened~app/jobs.blood~s/^            app.places.even()$//~after any unlock
+lock: what the screen said stays~app/state.blood~s/c.forget_drawn() }/() }/~the lock screen's frame
+sleep: the Mac sleeps before the lock screen is shown~app/work.blood~s/s.all_gone(); s.heeding = true; return }/s.all_gone() }/~the Mac sleeps
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

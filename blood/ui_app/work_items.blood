@@ -196,7 +196,7 @@ fn report_logins(framed: [u8]) -> Vec<health.vault.Entry> {
     let out: Vec<health.vault.Entry> = Vec.with_capacity(n)
     for _ in 0..n {
         let e = i.entry() ?? { break }
-        defer e.wipe()
+        defer app.session.wipe_entry(mut e)
         out.push(health.vault.Entry {
             id: e.id.clone(), host: e.host.clone(), username: vault.text.own(e.username), password: vault.text.own(e.password)
             created_at: e.created_at, updated_at: e.updated_at, deleted: e.deleted, retired_at: e.retired_at, file: e.file.is_some()

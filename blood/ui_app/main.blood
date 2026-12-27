@@ -187,7 +187,7 @@ fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<s
             // Where the system cannot say, from the last message a person's doing sent.
             s.check_idle(ui.idle_ms() ?? (s.now - std.num.min(s.touched_at, s.now)) * 1000)
         }
-        if !s.todo.is_empty() || std.mem.replace(mut s.rang, false) { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
+        if !s.todo.is_empty() || s.heeding || std.mem.replace(mut s.rang, false) { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
         else if s.waits() { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
         else if s.ticks() && app.device.Now.seconds() != s.now { let _ = r.send(mut s, .Main, .Now { at: app.device.Now.seconds() }, on) }
         let _ = r.with_window(.Main) { mut w => app.items.window(mut s, mut w); app.sharing.window(mut s, mut w); app.system.window(mut s, mut w) }

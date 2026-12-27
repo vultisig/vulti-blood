@@ -58,7 +58,7 @@ fn App.frame_for(mut s: App, report: bool) -> std.bytes.Bytes {
 fn run_save(move open: app.session.Open, move all: Vec<vault.entry.Entry>, now: u64, move then: Then) -> Answer needs { app.device.Disk, key_shares.Vc } {
     let (o, x) = (move open, move all)
     let went: Result<(), app.call.Fault> = if x.is_empty() { try { o.reconcile(now)?; o.keep_decoy(now)? } } else { try o.save_all(x, now) }
-    mac.wire.wipe_all(mut x)
+    app.session.wipe_entries(mut x)
     // None: it could not be read. The change may be in the log all the same.
     let read = o.index != 0
     let (contents, index) = o.show(app.session.Contents {}, 0)
@@ -123,5 +123,5 @@ fn Do.beside(d: Do) -> bool {
 
 /// The same of an answer.
 fn Answer.beside(a: Answer) -> bool {
-    match a { .Saved { .. } | .Closed | .Got { .. } | .Hidden { .. } | .Sealed { .. } | .Done => true, _ => false }
+    match a { .Saved { .. } | .Closed | .Got { .. } | .Hidden { .. } | .Sealed { .. } | .Rebuilt { .. } | .Done => true, _ => false }
 }

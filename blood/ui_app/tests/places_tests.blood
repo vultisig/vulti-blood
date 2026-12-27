@@ -102,3 +102,55 @@ test "the slots, their folder and the nine files beside them have one time; no o
         }?
     } }
 }
+
+/// Each file of another day, as uses in days would leave them.
+fn apart(own: str, group: str) needs { app.device.Disk, ui_shell.times.Times } {
+    let i: i64 = 0
+    for n in app.device.Disk.names("slots") { i += 1; let _ = ui_shell.times.Times.set("$own/slots/$n", (1000000000 + i * 86400) * 1000000000) }
+    for n in app.places.BESIDE { i += 1; let (side, name) = app.places.of(n) ?? (.Own, ""); let _ = ui_shell.times.Times.set("${if side == .Own { own } else { group }}/$name", (1000000000 + i * 86400) * 1000000000) }
+}
+/// How many times there are among the slots, their folder and what lies beside them.
+fn told(own: str, group: str) -> u64 needs { app.device.Disk, std.sys.Fs } {
+    let seen: Vec<i64> = [at("$own/slots")]
+    for n in app.device.Disk.names("slots") { let t = at("$own/slots/$n"); if !seen.contains(t) { seen.push(t) } }
+    for n in app.places.BESIDE {
+        let (side, name) = app.places.of(n) ?? (.Own, "")
+        let p = "${if side == .Own { own } else { group }}/$name"
+        if there(p) { let t = at(p); if !seen.contains(t) { seen.push(t) } }
+    }
+    seen.len()
+}
+
+test "after any unlock, the vault's or its decoy's, and after Get's store was made again, no slot tells by its time" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { provide { ui_shell.times.Times.Plain } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        two() { own, group => provide { app.places.Two(own.clone(), group.clone()), app.device.Guarded(b.keys), app.host.Quiet } {
+            let phrase = "test phrase nine lamps"
+            let f = app.stored.find("blood test one")?
+            let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, 1766700000)?
+            let code = app.keys.open_code(a.seal_code(phrase)?, phrase)?
+            let made = a.commit(1766700000)?
+            a.end()
+            made.end()
+            for name in ["some other name", "blood test one"] {
+                apart(own, group)
+                assert told(own, group) > 5
+                let o = app.core_tests.opens(name, code)?
+                assert o.stored.decoy == (name != "blood test one") && told(own, group) == 1
+                if !o.stored.decoy {
+                    let e = app.core_tests.login("elm.example", "ada", "Test-1!saved", "", 1766700005)?
+                    apart(own, group)
+                    o.save(e, 1766700006)?
+                    assert told(own, group) == 1
+                    let m = app.quick.memo(o.unlocked)?
+                    apart(own, group)
+                    assert app.run(.Quick { work: app.quick.work_of(o, m) }) is .Rebuilt { .. } && there("$group/quick.bin") && told(own, group) == 1
+                    app.call.end(m)
+                }
+                o.end()
+            }
+            app.call.end(code)
+        } }?
+    } }
+}

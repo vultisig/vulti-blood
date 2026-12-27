@@ -126,7 +126,7 @@ fn kept_locked(mut s: App, turn: u64, edit: bool, yes: bool) {
     if turn != s.items.scan_turn { return }
     s.close_form()
     // What was found is out of date.
-    if edit { s.drop_found(); s.fields[GET] = ui.TextField {} }
+    if edit { s.drop_found(); empty(mut s.fields[GET]) }
 }
 
 /// The + under Get, and its menu's kinds: the likeliest first (RootView.swift 801 to 820).
