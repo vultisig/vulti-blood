@@ -6,7 +6,7 @@ try:
         try: s=socket.create_connection(("127.0.0.1",3340),1); break
         except OSError: time.sleep(.05)
     s.sendall(b"GET /ping HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"); print("ping:",s.recv(4096).split(b"\r\n")[0].decode())
-    for sub in ("iroh-relay-v3, iroh-relay-v2, iroh-relay-v1","iroh-relay-v2",None):
+    for sub in ("iroh-relay-v3, iroh-relay-v2, iroh-relay-v1","iroh-relay-v2","iroh-relay-v3",None):
         s=socket.create_connection(("127.0.0.1",3340),2); s.settimeout(2)
         s.sendall(("GET /relay HTTP/1.1\r\nHost: 127.0.0.1:3340\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n%s\r\n"%(base64.b64encode(os.urandom(16)).decode(),"sec-websocket-protocol: %s\r\n"%sub if sub else "")).encode())
         b=b""

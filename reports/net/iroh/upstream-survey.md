@@ -2,12 +2,12 @@
 
 2026-12-27, for decision 64. **Unaudited; nothing ships; no protocol code is written yet.** READ = read in source. RAN = run here. METADATA = seen only in GitHub's search results.
 
-## State of this survey: the QUIC is decided, four repositories are not read
+## State of this survey: a base for QUIC is chosen; one repository could still matter for stage 2
 
 - anomalyco/blood is READ: v0.0.25, `dev` at eec87c7c, 469 branches by name, issues and pull requests by title, four pull requests' code.
-- `deepso7/bquic` is READ at fe89e484 (27 December), after the user allowed it.
-- **METADATA only**, as this session has no leave to read them: `DwieDave/biroh`, which the coordinating session says the owner named, `DwieDave/bquic`, `CapacityLove/blood-net`, `tomharmon/biroh`. Not fetched another way.
-- None of the Blood code below was run here; `deepso7/bquic` was typechecked. A run of the tests on upstream's unmerged branch was refused as well. Upstream's own claims are marked as such.
+- `deepso7/bquic` at fe89e484 and `DwieDave/biroh` at 3765cccf are READ (both of 27 December), after the user allowed each.
+- **METADATA only**, as this session has no leave to read them: `DwieDave/bquic`, `CapacityLove/blood-net` and `blood-rtc`, `tomharmon/biroh`. Not fetched another way.
+- None of the Blood code below was run here; `deepso7/bquic` and the part of `DwieDave/biroh` without C were typechecked. A run of the tests on upstream's unmerged branch was refused as well. Upstream's own claims are marked as such.
 - GitHub's search does not know Blood as a language. Found by topic (1,043 repositories, one word list over them), by name and by code search. A project with neither topic nor telling words is missed.
 
 ## Answer so far
@@ -87,13 +87,39 @@ v0.2.0 and later, at fe89e484. "Experimental, unaudited, and not ready for produ
 **Constant time:** its one primitive of its own is upstream's bitsliced AES, changed to do 8 blocks at once for header protection. `../iroh-seam.md` wants our fork's function there: replace it, then see if the lost batching costs speed.
 **Speed:** its README puts it level with or ahead of quinn on most rows, on its author's machines. Not measured here.
 
+## `DwieDave/biroh`, READ
+
+v0.3.0 at 3765cccf, MIT, Blood 0.0.23 as ours. "Pre-alpha: don't protect anything with it." It says it works with iroh 1.7.0 both ways, by relay and direct; its tests against iroh pass and test nothing when the Rust program is missing. Not run here.
+
+| Part | Lines without tests | Verdict |
+|---|---:|---|
+| `identity.blood`: keys, their text forms, signatures | 190 | **adapt**: what iroh's strict check refuses it refuses, and keys outside the prime-order group too, which iroh takes |
+| `relay.blood`: relay URLs, login, frames; test cases from iroh's own | 259 | **take**, with version 2's login added |
+| `live/link.blood`, `wire.blood`, `tunnel.blood`: dialling the relay, WebSocket, login, coming back, proxies | 725 | **adapt** onto `secure.Channel`; its TLS is OpenSSL's |
+| `live/home.blood`: which relay is nearest | 107 | **adapt**, beside `relaymap` |
+| `live/dial.blood`, `direct.blood`, `discovery.blood`: racing addresses, choosing paths, the public address from the relay | 766 | **stage 2, adapt**: the choice among paths. The frames themselves are in its `bquic` |
+| `punch.blood` | 207 | **leave**: its author's own protocol, not iroh's |
+| `live/live.blood`: the endpoint | 1,356 | **as a guide**: 88 lines of it name its `bquic` |
+| `live/server.blood`, `crew.blood`, `lookup.blood`, `record.blood` | 1,705 | **leave**: the app runs no relay and looks nothing up; the relay to test with is iroh's own |
+| `roots.blood` | 2,758 | **leave**: we have the system's roots |
+| `interop/src/main.rs`, a Rust program on iroh 1.7.0 | 640 | **take the idea**, and cases for ours |
+
+The part without C (keys, relay frames, records, the service's types) passes `blood check` on 0.0.23 unchanged (RAN).
+
+**Where it is not iroh, and ours has to be:**
+
+- **It offers relay protocol 3 alone; iroh offers 3, 2 and 1.** A relay without its public URLs in its settings has no version 3 and answers such a client with 426 (RAN, `checks/net/iroh/relay/hello.py`). What n0's relays offer we have not looked at.
+- The accepting side gives its addresses only after the app says `trust`; iroh does so at once.
+- An unknown relay frame is passed over; iroh takes it for an error and connects again.
+
+It carries three licences that we would carry too: iroh's (MIT), Tailscale's (BSD-3-Clause, for `link.blood`) and its own.
+
 ## Other outside repositories
 
 | Repository | METADATA | Verdict |
 |---|---|---|
-| `DwieDave/biroh` | "speaks the protocol of iroh 1.7.0", MIT, over its author's own `bquic` with OpenSSL: told by the coordinating session, **not checked here** | **open; first to read.** Of interest: the relay's client, hole punching for stage 2, its tests |
-| `DwieDave/bquic` | MIT; GitHub counts mostly C; it names ngtcp2 | **leave** as a transport, since what ships has no foreign C; to be confirmed if it is read |
-| `CapacityLove/blood-net` | MIT: "QUIC ... No C, no FFI" | **open**, no longer urgent |
+| **`DwieDave/bquic`** | MIT; the QUIC under `biroh`, with OpenSSL. By `biroh`'s calls it has multipath, iroh's NAT traversal and raw keys. How much of it is Blood is not known | **open; next to read.** Not the transport, since what ships has no foreign C; but its multipath may be stage 2's base |
+| `CapacityLove/blood-net`, `blood-rtc` | MIT: "QUIC ... No C, no FFI". The coordinating session tells of migration and X25519MLKEM768 in it, **not checked here** | **open**: the one that could change the choice of base |
 | `tomharmon/biroh` | "iroh written in blood". **No licence shown**: nothing could be copied | **leave** |
 | `thevilledev/blood-pq` | MIT: ML-KEM, X-Wing | **leave**: ours is in use |
 | `0xMassi/blood-tls`, `jamesward/blood-fetch`, `moxw/bloody-impersonate`, `ahmethacibalgil/blood-tls-client` | MIT; TLS clients for HTTPS | **leave**: no QUIC in their descriptions |
@@ -102,10 +128,10 @@ v0.2.0 and later, at fe89e484. "Experimental, unaudited, and not ready for produ
 
 | Part | Base | New lines, estimate |
 |---|---|---|
-| Relay client | upstream's WebSocket frames, `blake3_derive_key`, `blood/net/secure` | 400 to 500 |
+| Relay client | `biroh`'s `relay.blood` and `link.blood`, upstream's WebSocket client (it offers one subprotocol, so iroh's three need a change), `blood/net/secure` | 200 to 400 around about 1,000 taken over |
 | TLS for QUIC | `bquic.tls`, moved to `blood/net/iroh/`, over `blood/net/tls`, which stays as it is; raw keys on both sides, the client's certificate, the hybrid group | 600 to 1,000 |
 | QUIC v1 | `bquic`'s engine, 9,595 lines taken over with its licence and upstream's | 200 to 500 for stage 1 |
-| Stage 2 | multipath and NAT traversal in that engine | not estimated before `DwieDave/biroh` is read |
+| Stage 2 | multipath and NAT traversal in that engine; `biroh`'s choice of paths | not estimated before `DwieDave/bquic` is read |
 
 The seam that `../iroh-seam.md` proposes is accepted as it stands.
 
@@ -118,6 +144,7 @@ The seam that `../iroh-seam.md` proposes is accepted as it stands.
 
 | What | From | SHA-256 |
 |---|---|---|
+| DwieDave/biroh, source | GitHub, commit 3765cccf297d17669d231ab065266584ecd7a9f0 | by the commit |
 | deepso7/bquic, source | GitHub, commit fe89e48440800beaf375b17074bf560dd1ab2761 | by the commit |
 | iroh 1.7.0 and its crates | crates.io, `--locked` | by `checks/net/iroh/Cargo.lock` |
 | iroh-relay 1.7.0 | static.crates.io | `36c6094088fb626a7019c419a4fff6ee53d99aeab06146d3df173ec2c5e962aa`, as in the lock file |
