@@ -66,7 +66,7 @@ fn scanned(mut s: App, what: Scan, turn: u64, move a: ui_shell.jobs.Answer) need
         .Bytes { bytes } => {
             let b = move bytes
             defer b.zeroize()
-            let t = std.text.from_utf8_slice(b) ?? ""
+            let t = vault.text.of_bytes(b) ?? ""
             defer std.text.zeroize(mut t)
             code_scanned(mut s, what, t)
         }
@@ -151,13 +151,7 @@ fn with_fields(move got: Option<vault.entry.Item>) -> Option<vault.entry.Item> {
 /// What was read takes the place of those fields; the rest stays.
 fn id_scanned(mut s: App, r: ui_shell.picture.Read) {
     let .Some(it) = id_in(r, s.now) else { s.unread(.Id); return }
-    let keys: Vec<str> = []
-    it.fields.for_each { key: str, _value: str => if key != item.PHOTOS { keys.push(key.clone()) } }
-    for k in keys {
-        let v = it.fields.get_cloned(k) ?? ""
-        defer std.text.zeroize(mut v)
-        if !v.is_empty() { let _ = s.fill_field(k, v) }
-    }
+    it.fields.for_each { key: str, value: str => if key != item.PHOTOS && !value.is_empty() { let _ = s.fill_field(key, value) } }
     wipe_item(move it)
     s.items.scan_note = s.t("Check the details")
 }
@@ -166,11 +160,10 @@ fn id_scanned(mut s: App, r: ui_shell.picture.Read) {
 fn wifi_scanned(mut s: App, text: str) {
     let .Some(it) = item_in(|mut out| mac.items.vb_mac_wifi_from_qr(text, mut out)) else { s.items.scan_note = s.t("That isn't a Wi-Fi code."); return }
     if it.kind == item.WIFI {
-        for k in ["ssid", "password"] {
-            let v = it.fields.get_cloned(k) ?? ""
-            defer std.text.zeroize(mut v)
-            let _ = s.fill_field(k, v)
-        }
+        // An item may leave out what is empty. Then each as it lies in the item: a short one that was taken out would leave
+        // copies on the stack.
+        for k in ["ssid", "password"] { let _ = s.fill_field(k, "") }
+        it.fields.for_each { key: str, value: str => if key == "ssid" || key == "password" { let _ = s.fill_field(key, value) } }
         if s.fields[SITE].value.trim().is_empty() { s.fields[SITE].set(it.title) }
         s.items.scan_note = s.t("Check the details, then save.")
     } else { s.items.scan_note = s.t("That isn't a Wi-Fi code.") }
@@ -179,7 +172,8 @@ fn wifi_scanned(mut s: App, text: str) {
 
 /// A setup key, or an otpauth link (`TotpInput.parse`). SECRET.
 fn setup_code(s: App, text: str) -> Option<vault.entry.Totp> {
-    let t = text.trim()
+    // Lent: `text.trim()` is a copy that nobody wipes.
+    let t = vault.text.trim(text)
     let link = t.len() >= 10 && t[0..10].lower() == "otpauth://"
     let r = try {
         if link { app.call.checked(512, |mut out| mac.vb_mac_parse_otpauth(t, mut out))? }
@@ -205,7 +199,8 @@ fn setup_scanned(mut s: App, text: str) {
 
 /// `addImportCode`: one of the pictures of a transfer, or a single link. What is there already is not taken twice.
 fn transfer_scanned(mut s: App, text: str) {
-    let t = text.trim()
+    // Lent: `text.trim()` is a copy that nobody wipes.
+    let t = vault.text.trim(text)
     let is = (try { app.call.flag(|mut out| mac.codes.vb_mac_is_code_transfer(t, mut out))? } catch { _ => 0 }) == 1
     let fresh: Vec<vault.entry.Totp> = []
     if is {

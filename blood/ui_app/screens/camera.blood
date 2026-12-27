@@ -93,14 +93,14 @@ fn eye_turn(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link,
     }
     let .Some(camera) = s.items.eye.camera else { return }
     let on = s.items.eye.to == (For.Form { what: .Transfer })
-    match app.host.Host.now(.CameraSees { camera, on }) {
+    match move app.host.Host.now(.CameraSees { camera, on }) {
         .Text { text } => {
-            let t = text
+            let t = move text
             defer std.text.zeroize(mut t)
             s.version += 1
             if std.bytes.eq(t, s.items.eye.last) { return }
             std.text.zeroize(mut s.items.eye.last)
-            s.items.eye.last = t.clone()
+            s.items.eye.last = vault.text.own(t)
             eye_code(mut s, t)
         }
         .Yes => { s.items.eye.passkey = true; s.version += 1 }
