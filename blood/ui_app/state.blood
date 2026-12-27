@@ -99,7 +99,9 @@ pub const ALTERNATE: u64 = 3
 pub const LABEL: u64 = 4
 pub const WORD: u64 = 5
 pub const GET: u64 = 6
-pub const FIELDS: u64 = 7
+/// Where another two-factor way goes, or which app or key.
+pub const FACTOR: u64 = 7
+pub const FIELDS: u64 = 8
 
 pub enum Msg {
     // The way in.
@@ -169,6 +171,8 @@ pub enum Msg {
     AddKey
     NoCode
     Label { label: str }
+    /// The form's other two-factor way; "" for none.
+    Factor { method: str }
     /// A field that is one of a few: its menu, and what was picked.
     Choose { at: u64 }
     Chosen { value: str }
@@ -243,6 +247,7 @@ pub const MENU_SORT: u8 = 2
 pub const MENU_KIND: u8 = 3
 pub const MENU_LABEL: u8 = 4
 pub const MENU_CHOICE: u8 = 5
+pub const MENU_FACTOR: u8 = 6
 
 pub struct App {
     words: app.words.Words
@@ -252,6 +257,8 @@ pub struct App {
     h: f32 = 700.0
 
     screen: Screen = .Loading
+    /// The login form's other two-factor way (docs/SPEC.md 6.28): "" for none.
+    factor: str = ""
     /// The screen the cursor was last put in the first field of.
     begun: u8 = 0
     /// The code of the key screen fills the window (`FullScreenOnTap`).
@@ -524,6 +531,7 @@ fn App.close_form(mut s: App) {
     s.under = .None
     s.quick = true
     s.label = ""
+    s.factor = ""
     s.code_error = ""
     s.generated = false
     if move std.mem.replace(mut s.was, .None) is .Some(f) { let x = move f; x.wipe() }
@@ -897,6 +905,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .AddKey => if s.sheet == .SetupKey { s.todo.push(.AddKey) },
         .NoCode => { if std.mem.replace(mut s.totp, .None) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
         .Label { label } => { s.menu = 0; s.label = label }
+        .Factor { method } => { s.menu = 0; s.factor = method }
         .Choose { at } => if at < TYPED { s.choosing = at; s.menu = MENU_CHOICE },
         .Chosen { value } => { s.menu = 0; if s.choosing < TYPED { let _ = s.typed[s.choosing].set(value) } }
         .Save => {
@@ -1080,6 +1089,7 @@ fn edit(mut s: App) {
     s.fields[ALTERNATE].set(std.text.join(e.alt_hosts, ", "))
     s.quick = e.quick
     s.label = e.label.clone()
+    if e.second_factor is .Some(f) { s.factor = f.method.clone(); s.fields[FACTOR].set(f.detail) }
     s.totp = e.totp.clone()
     s.sheet = .Login { id: e.id.clone() }
 }
