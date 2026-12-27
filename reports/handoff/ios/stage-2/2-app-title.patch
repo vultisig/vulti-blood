@@ -1,0 +1,13 @@
+--- a/blood/ui_app/screens/entry.blood	2026-12-27 22:36:02
++++ b/blood/ui_app/screens/entry.blood	2026-12-27 22:39:35
+@@ -11,8 +11,9 @@
+         // In a sheet the bar is macOS's, 48 with the line under it.
+         let bar = if sheet { v.style(ui.Style { bg: .Some(c.raised) }) } else { ui.StyleId.none() }
+         v.row("top", ui.Box { style: bar, h: .Fixed { pt: if sheet { SHEET_TOP - 1.0 } else { 52.0 } }, gap: 10.0, align: .Center, pad: ui.Insets { left: if sheet { if s.path.len() > 1 { 12.0 } else { 48.0 } } else { s.bar_left() }, top: 0.0, right: 16.0, bottom: 0.0 } }) { mut v =>
++            // Beside the name a Mac's page has its tools in words (360); a phone's has the way back and two signs.
+             if !sheet || s.path.len() > 1 { app.look.round(mut v, "back", s.t("Back"), "chevron.left", c, .Up) }
+-            let short = app.look.fit(mut v, title, app.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(s.page_wide() - if sheet { 110.0 } else { 360.0 }, 80.0))
++            let short = app.look.fit(mut v, title, app.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(s.page_wide() - if sheet { 110.0 } else if s.mac { 360.0 } else { 190.0 }, 80.0))
+             app.look.say(mut v, "name", short, 15.0, ui.FACE_SEMIBOLD, c.text)
+             v.describe_heading()
+             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })

@@ -1,0 +1,210 @@
+wait	3
+tree
+click	Got it
+wait	1
+say	start
+wait	1
+tree
+mark	ready
+wait	2
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	held	Add vault	This computer, a picture
+tap	held	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+tap	together	Add vault	This computer, a picture
+tap	together	Cancel	Add vault
+quit

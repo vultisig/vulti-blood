@@ -1,0 +1,8 @@
+// What the Safari extension's class (mac/ext/safari/Safari.m) asks of Blood: a message to the app's socket and its answer, and whether a message may start
+// the app. The frames and the reading of a message are the helpers' own (blood/helpers/relay).
+Package {
+    name: "safari"
+    version: "0.1.0"
+    deps: [Dep { name: "relay", source: .Path { path: "../../helpers/relay" }, allow_ffi: true, caps: [.Process, .Clock, .Env] }]
+    ffi: Ffi { symbols: ["vulti_safari_*"] }
+}

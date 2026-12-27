@@ -134,6 +134,8 @@ one "the Mac never let go" 's/if h.given != 0 { Power.allow(h.given); h.given = 
 one "the Mac held after the end" 's/^    while h.next() is .Some(_) {}$//'
 one "said twice" 's/Power.allow(h.given); h.given = 0 }/Power.allow(h.given) }/;s/^    h.given = held$/    if held != 0 { h.given = held }/'
 one "another account does not lock" 's/{ e != .Front }/{ e != .Front \&\& e != .OtherAccount }/'
+file=ui_shell/exchange.blood
+one "a token of another length is spent" 's/if token.len() == TOKEN { move Rows.bought(token) } else { .None }/move Rows.bought(token)/'
 file=ui_shell/fetch.blood
 one "a page asked without https" 's/^    if !is_public(url) { return .None }$//'
 one "a password in an address" 's/^        if b\[i\] == 64 { return false }$//'

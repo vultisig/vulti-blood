@@ -1,0 +1,222 @@
+--- a/core/auto.blood
++++ b/core/auto.blood
+@@ -167,6 +167,11 @@
+     held_open: bool = false
+     /// Another number after each lock and unlock.
+     round: u64 = 0
++    /// The addresses beside the main vault, as this open decoy (`book_of`) found them.
++    book: app.addresses.Book = app.addresses.Book {}
++    book_of: u64 = 0
++    /// What `keep_shares` last laid beside the vault, and for which opening of it.
++    laid: str = ""
+     last_seq: u64 = 0
+     /// The last package for each device: its number and what was in it.
+     packages: Vec<(u8, u64, Vec<u8>)> = []
+@@ -196,6 +201,15 @@
+ /// The main vault is open here, and not its decoy.
+ fn opened(s: app.App) -> bool { s.open.there() && !s.open.stored.decoy }
+ 
++/// Where the others of the main vault are: as it says while it is open, else as it lies beside it. In a decoy that is read once: nothing changes it
++/// meanwhile, and a file that is read at every turn has another time of its last reading than what no session of the vault reads.
++fn book(mut s: app.App) -> app.addresses.Book needs { app.device.Disk } {
++    if opened(s) { return app.addresses.of_vault(s.open.stored) }
++    if !s.open.there() { s.sharing.auto.book_of = 0; return app.addresses.beside() }
++    if s.sharing.auto.book_of != s.open.unlocked { s.sharing.auto.book_of = s.open.unlocked; s.sharing.auto.book = app.addresses.beside() }
++    app.addresses.Book { tcs: s.sharing.auto.book.tcs.clone(), at: s.sharing.auto.book.at.clone() }
++}
++
+ /// A run by a code comes first.
+ fn busy(s: app.App) -> bool {
+     (s.flow.on() && s.flow.turn != .Linked) || s.sharing.setup.on() || s.sharing.adding.on() || s.sharing.renaming.on() || s.system.export.on() || !s.system.exports_left.is_empty() || !s.sharing.finishing.is_empty()
+@@ -283,7 +297,12 @@
+         s.sharing.code_logins = logins.clone()
+         s.sharing.kept_n += 1
+     }
+-    if app.beside.is_main(s.open.stored) { app.beside.change() { mut k => { let a = keep_field(mut k, "members", who); let b = keep_field(mut k, "codeLogins", logins); a || b } } }
++    // Once: a file that is read after each change of the vault, and by no session of the decoy, says by the time of its last reading whose it was. After the one
++    // time it has the slots' again.
++    let laid = "${s.open.unlocked} $who $logins"
++    if s.sharing.auto.laid == laid { return }
++    s.sharing.auto.laid = laid
++    if app.beside.is_main(s.open.stored) { app.beside.change() { mut k => { let a = keep_field(mut k, "members", who); let b = keep_field(mut k, "codeLogins", logins); a || b } }; app.places.even() }
+ }
+ /// An empty list is no field.
+ fn keep_field(mut k: app.link.In, name: str, v: str) -> bool {
+@@ -344,7 +363,7 @@
+     s.sharing.auto.on = there
+     let dial: Vec<(u8, str)> = []
+     if there {
+-        if mine { let b = if now_open { app.addresses.of_vault(s.open.stored) } else { app.addresses.beside() }
++        if mine { let b = book(mut s)
+         let me = if own(s) is .Some(o) { o.me } else { 0 }
+         for t in b.tcs { if t.0 != me && !has_session(s, t.0) { dial.push((t.0, t.1.clone())) } } }
+         // The owner's devices, where they said they are.
+@@ -354,7 +373,7 @@
+     // (docs/APP-PROTOCOL.md "On a connection of its own"): nobody finds this device meanwhile.
+     let asks = !there && s.has_main && tells_of_scan(s)
+     if asks {
+-        let b = if now_open { app.addresses.of_vault(s.open.stored) } else { app.addresses.beside() }
++        let b = book(mut s)
+         for t in b.tcs { if s.items.scans.wants(t.0, s.now) { dial.push((t.0, t.1.clone())) } }
+     }
+     app.link.Link.auto(there && mine, there || asks, s.sharing.auto.round, hurries(mut s), dial)
+@@ -404,7 +423,7 @@
+     let all: Vec<(u64, Vec<u8>, u8, bool)> = []
+     if there {
+         if s.has_main && own(s) is .Some(o) {
+-            let b = if opened(s) { app.addresses.of_vault(s.open.stored) } else { app.addresses.beside() }
++            let b = book(mut s)
+             for r in o.roster { if r.0 != o.me && !has_session(s, r.0) { all.push((r.0.to_u64(), r.1.clone(), r.0, b.of(r.0).is_some())) } }
+         }
+         // Of the owner's devices those alone whose address is known.
+--- a/core/beside.blood
++++ b/core/beside.blood
+@@ -70,6 +70,8 @@
+         let moved = false
+         change() { mut m =>
+             if number(m, "seen") == 0 || number(m, "from") == 0 || number(m, "seen") > now { return false }
++            // A month before the save, as the main vault's says it (`have`), or the two would not fit together. The tags reach further back then: they claim no less.
++            if number(m, "from") + TAGS_REACH == number(m, "seen") { m.set_num("from", now - TAGS_REACH) }
+             m.set_num("seen", now)
+             m.drop("news")
+             m.drop("newsAt")
+--- a/core/device.blood
++++ b/core/device.blood
+@@ -164,6 +164,13 @@
+         out.sort()
+         out
+     }
++    /// As the Mac's (`app.places`), but for the time of creation, which only macOS lets a program set.
++    fn one_time(names: [str]) {
++        let newest: i64 = 0
++        for n in names { newest = std.num.max(newest, (try { std.sys.Fs.stat("$root/$n")?.modified.ns } catch { _ => 0 })) }
++        let at = std.sys.FileTime.At { value: std.time.Timestamp { ns: newest } }
++        for n in names { let _ = try std.sys.Fs.set_times("$root/$n", at, at) }
++    }
+     fn given(path: str) -> Given { given_there(path) }
+     fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { given_whole(path, most) }
+     fn changed(name: str) -> u64 {
+--- a/core/quick.blood
++++ b/core/quick.blood
+@@ -226,6 +226,8 @@
+ pub fn find_decoy(q: str) -> Vec<Found> needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } { look(DECOY, q)? }
+ 
+ fn look(own: str, q: str) -> Vec<Found> needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
++    // Both are read, in one order: when a file was last read is on the disk too, and would say that Get was held.
++    for f in [STORE, DECOY] { let _ = app.device.Disk.read(f) }
+     let all = find_in(own, q)?
+     errdefer wipe(mut all)
+     let theirs = find_in(app.member.STORE, q)?
+--- a/core/stored.blood
++++ b/core/stored.blood
+@@ -190,6 +190,7 @@
+ 
+ /// The files that come after a round, in their order; and the two halves of them, for the making of Get's stores.
+ fn after() needs { app.device.Disk } { for f in app.places.AFTER { same_again(f) } }
++pub fn root_again() needs { app.device.Disk } { same_again(app.places.AFTER[2]) }
+ pub fn agent_again() needs { app.device.Disk } { for f in app.places.AFTER[..3] { same_again(f) } }
+ pub fn stores_again() needs { app.device.Disk } { for f in app.places.AFTER[3..] { same_again(f) } }
+ /// A new file with the same bytes, if there is one.
+--- a/jobs.blood
++++ b/jobs.blood
+@@ -19,6 +19,8 @@
+     /// The key of `key` (a picture key) hidden in a gallery's picture.
+     Hide { key: u64, gallery: u64 }
+     Quick { work: app.quick.Work }
++    /// The same files written again as they are, of the decoy.
++    Again
+     /// A change of the open vault, which is lent (saves.blood). SECRET.
+     Save { open: app.session.Open, all: Vec<vault.entry.Entry>, notes: Vec<app.shares.Done>, now: u64, then: Then }
+     /// Lock: the vault is this job's, to write and to end.
+@@ -104,7 +106,7 @@
+ }
+ 
+ /// The name `is_running` asks by.
+-pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } => "quick", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
++pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } | .Again => "quick", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
+ 
+ /// Starts `job` after this turn. Its number.
+ pub fn App.start(mut s: App, span: Span, move job: Job) -> u64 {
+@@ -362,6 +364,8 @@
+             o.end()
+             .Closed
+         }
++        // What `.Quick` does when nothing changed.
++        .Again => { app.stored.agent_again(); app.stored.stores_again(); app.places.even(); .Done }
+         .Quick { work } => {
+             let w = move work
+             defer w.wipe()
+--- a/screens/d_ssh.blood
++++ b/screens/d_ssh.blood
+@@ -376,7 +376,9 @@
+     let root = app.ssh.has_root(s.open.stored.share)
+     s.system.ssh.can_two = several && root
+     s.system.ssh.needs_change = several && !root
+-    if s.open.stored.decoy || !s.has_main { return }
++    // The decoy has nothing for the agent, and writes what the main vault would (`app.ssh.keep`).
++    if s.open.stored.decoy { if s.has_main { app.stored.root_again() }; return }
++    if !s.has_main { return }
+     // Not written: tried again with the next change. The list that is there stays.
+     if !app.ssh.keep(s.open) { s.system.ssh.of = 0 }
+ }
+--- a/tests/last_session_tests.blood
++++ b/tests/last_session_tests.blood
+@@ -79,13 +79,15 @@
+             let now = app.beside.kept() ?? { assert false; return }
+             assert app.beside.number(now, "seen") == T0 + 9 && !now.has("news") && !now.has("newsAt") && app.device.Disk.read(app.beside.NEWS).is_none()
+             if decoy {
+-                // What the others count by is as it was: they tell all that this device lacks, and none of its own saves.
+-                for k in ["have", "from", "roster", "device"] { assert now.raw(k) == was.raw(k) }
++                // What the others count by is as it was: they tell all that this device lacks, and none of its own saves. The tags' month is told from the
++                // new time, as the vault's own session tells it.
++                for k in ["have", "roster", "device"] { assert now.raw(k) == was.raw(k) }
++                assert app.beside.number(now, "seen") - app.beside.number(now, "from") == 30 * 86400 && app.beside.number(was, "seen") - app.beside.number(was, "from") == 30 * 86400
+                 assert now.texts("mine") == ["waits"]
+                 let key = app.device.Keys.public()
+                 let (.Some(x), .Some(y)) = (app.relay.ask_of(was, key), app.relay.ask_of(now, key)) else { assert false; return }
+                 let c = app.session.Contents { entries: [app.core_tests.login("ash.example", "ada", "Test-1!other", "", T0 + 6)?, app.core_tests.login("fir.example", "ada", "Test-1!late", "", T0 + 1)?] }
+-                assert x.from > 0 && y.from == x.from && app.auto.news_for(c, x).0 == 2 && app.auto.news_for(c, y).0 == 2
++                assert x.from > 0 && y.from >= x.from && app.auto.news_for(c, x).0 == 2 && app.auto.news_for(c, y).0 == 2
+                 c.wipe()
+                 // A change in the decoy, too.
+                 forget(said)
+--- a/walk.blood
++++ b/walk.blood
+@@ -316,6 +316,18 @@
+         // As when the Mac sleeps, whatever is open.
+         "lock" => { w.send(.Lock); w.settle(); (true, "") }
+         "press" | "click" => { let why = w.press(part(a, 1)); w.settle(); (why.is_empty(), why) }
++        // Get held for its half second (`get_held_tests`): it looks in what the decoy shows.
++        "gethold" => {
++            w.draw()
++            let .Some(n) = w.find("Get") else { return (false, "not there") }
++            defer std.text.zeroize(mut n.text)
++            let r = w.scene.rect_of(ui.Id { bits: n.id }) ?? ui.Rect.zero()
++            w.scene.input_with(mut w.s, .Down { x: r.x + 9.0, y: r.y + 9.0 }, app.draw, on)
++            w.send(.Items { msg: .GetHeld { n: w.s.items.press } })
++            w.scene.input_with(mut w.s, .Up { x: r.x + 9.0, y: r.y + 9.0 }, app.draw, on)
++            w.settle()
++            (w.s.got.is_some(), "")
++        }
+         "type" => {
+             let why = w.type_into(part(a, 1), part(a, 2))
+             w.settle()
+--- a/work.blood
++++ b/work.blood
+@@ -151,13 +151,15 @@
+ }
+ 
+ /// Not between a change and its save: that makes a version of its own, and the store would be made twice.
+-fn App.quick_due(s: App) -> bool { s.open.there() && !s.saving() && !s.uses_due() && !s.open.stored.decoy && s.quick_of != s.open.version && !s.is_running("quick") }
++fn App.quick_due(s: App) -> bool { s.open.there() && !s.saving() && !s.uses_due() && s.quick_of != s.open.version && !s.is_running("quick") }
+ 
+ /// After a change of the main vault: what Get finds is written again, beside the
+ /// window. One at a time: a change made meanwhile is taken by the next.
+ fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys } {
+     if s.copied_all || !s.quick_due() { return }
+     s.quick_of = s.open.version
++    // The decoy has no such store. It writes the same files again at the same moments, or their numbers would say which of the two was open.
++    if s.open.stored.decoy { let _ = s.start(.Vault, .Again); return }
+     try {
+         if s.memo == 0 { s.memo = app.quick.memo(s.open.unlocked)? }
+         s.quick_at = s.now

@@ -49,7 +49,7 @@ test "serial numbers of 1 to 255" {
 }
 
 test "nobody is told it before the connection is good" {
-    let c = Channel.judged("example.test", "", false, [7; 32], std.time.Timestamp { ns: 0 })?
+    let c = Channel.judged("example.test", "", false, [7; 96], std.time.Timestamp { ns: 0 })?
     c.relay = .Some([5; 32])
     let r = c.relay_key()
     let wire = std.bytes.Bytes.new()

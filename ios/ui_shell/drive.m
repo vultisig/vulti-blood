@@ -2,8 +2,9 @@
 //   press NAME    what VoiceOver would press: the first control of that name    type TEXT    by the keyboard's own way in    until NAME    two minutes at most
 //   touch X Y    a finger down and up there    scroll DY X Y    what is under X Y moves by DY    back    the left edge's swipe, its end
 //   size W H    the view's room, changed while it runs (0 0: the window's again)
+//   shot NAME    run.sh takes the screen's picture    out NAME    run.sh sends the app to the background and brings it back
 //   wait MS    picture    a picture is chosen    choose FILE    one that the app saved    tree    VoiceOver's names, on stderr, without their values: one may be a secret
-//   leave    only phone_walk.blood does it: in the simulator somebody presses Home    #    nothing
+//   leave    only phone_walk.blood does it: in the simulator `out` does what Home does    #    nothing
 // Each line is said on stderr as "drive: LINE: done" or ": NO". Only in the simulator's builds (build.sh), with test vaults.
 #import "BloodView.h"
 #import <UIKit/UIKit.h>
@@ -45,6 +46,11 @@ static void step(BloodView *view, NSArray<NSString *> *lines, NSUInteger at, int
         wait = 0;
     } else if ([what isEqualToString:@"press"]) {
         done = [named(view, rest, YES) accessibilityActivate];
+        // Not there yet: a person waits a moment too (a fresh install's first sheet comes after the first second). Five seconds at most.
+        if (!done && tries < 25) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(NSEC_PER_SEC / 5)), dispatch_get_main_queue(), ^{ step(view, lines, at, tries + 1); });
+            return;
+        }
     } else if ([what isEqualToString:@"type"]) {
         done = view.isFirstResponder;
         // A letter at a time, as fingers do.
@@ -61,6 +67,12 @@ static void step(BloodView *view, NSArray<NSString *> *lines, NSUInteger at, int
         }
     } else if ([what isEqualToString:@"wait"]) {
         wait = rest.doubleValue / 1000.0;
+    } else if ([what isEqualToString:@"shot"]) {
+        // run.sh reads the line below and takes the screen's picture under that name.
+        wait = 1.2;
+    } else if ([what isEqualToString:@"out"]) {
+        // run.sh brings another app to the front and ours back: the app is in the background meanwhile, as when Home is pressed.
+        wait = 6;
     } else if ([what isEqualToString:@"picture"]) {
         [view post:3 bytes:nil];
     } else if ([what isEqualToString:@"choose"]) {

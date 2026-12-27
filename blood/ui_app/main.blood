@@ -288,7 +288,9 @@ pub fn main() -> u8 {
                 // A script saves a code the moment its screen is there, sooner than any person: the address has to be known by then.
                 if walks { if way is .Some(w) { for _ in 0..400u64 { if w.address() is .Some(_) { break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) } } }
                 // One `provide` for both: two would be two of the window and of all it calls.
-                let code = provide { app.link.Either(way, held, store, std.sys.Env.var("VULTI_LINK") ?? "$folder/link", called), std.Unsafe } { go(walks, folder, scripts, a.len(), bell) }
+                let logged = std.sync.Shared.new_mutex<str>("")
+                defer std.sync.Shared.release_mutex<str>(move logged)
+                let code = provide { app.link.Either(way, held, store, std.sys.Env.var("VULTI_LINK") ?? "$folder/link", called, logged), std.Unsafe } { go(walks, folder, scripts, a.len(), bell) }
                 if move way is .Some(w) { w.close() }
                 code
             }

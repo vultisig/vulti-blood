@@ -1,0 +1,13 @@
+diff --git a/blood/ui_app/screens/health.blood b/blood/ui_app/screens/health.blood
+index 8790a436..7f6aafde 100644
+--- a/blood/ui_app/screens/health.blood
++++ b/blood/ui_app/screens/health.blood
+@@ -34,7 +34,7 @@ fn draw_health(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+             else { link_row(s, mut v, "reused", s.t("Reused"), "${s.words.count(p.reused, "{0} logins", [])} · ${s.words.count(p.passwords, "{0} passwords", [])}", c.text, c, .Items { msg: .Page { page: .Same } }) }
+             app.look.rule(mut v, "r1", c)
+             if p.weak == 0 { plain_row(mut v, "weak", s.t("Weak"), s.t("None"), c) }
+-            else { link_row(s, mut v, "weak", s.t("Weak"), s.words.count(p.weak, "{0} logins", []), c.text, c, .Items { msg: .Page { page: .Weak } }) }
++            else { link_row(s, mut v, "weak", s.t("Weak"), s.words.count(p.weak + 1, "{0} logins", []), c.text, c, .Items { msg: .Page { page: .Weak } }) }
+             app.look.rule(mut v, "r2", c)
+             v.row("change", ui.Box { min_h: PLAIN_ROW, gap: 10.0, align: .Center }) { mut v =>
+                 app.look.say(mut v, "label", s.t("To change"), app.look.BODY, ui.FACE_REGULAR, c.text)

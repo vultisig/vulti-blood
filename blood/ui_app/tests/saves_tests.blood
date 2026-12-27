@@ -9,7 +9,7 @@ fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
 fn row(s: app.App, host: str) -> Option<vault.entry.Entry> { for e in s.open.contents.entries { if e.host == host && !e.deleted { return .Some(e.clone()) } }; .None }
 
 /// An app with an open vault of two logins, and the vault's emergency code, which opens it again.
-fn vault() -> (app.walk.Walk, u64) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+pub fn vault() -> (app.walk.Walk, u64) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     let f = app.stored.find(NAME)?
     let a = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
     let phrase = "test phrase nine lamps"
@@ -31,7 +31,7 @@ fn vault() -> (app.walk.Walk, u64) needs { app.device.Disk, app.device.Keys, app
 const NAME: str = "blood test one"
 
 /// The vault as its slot has it, opened again with `code`, which this function ends.
-fn again(name: str, share: u64) -> app.session.Open needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+pub fn again(name: str, share: u64) -> app.session.Open needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let f = app.stored.find(name)?
     let .Some(v) = move f.vault else { fail app.call.Fault { tag: app.call.OTHER, why: "no vault" } }
     let st = v

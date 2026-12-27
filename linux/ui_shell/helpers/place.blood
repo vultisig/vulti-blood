@@ -1,0 +1,42 @@
+// Where a helper finds the app on Linux, and how it starts it: in the place of blood/helpers/relay/place.blood in the helpers that go into the package
+// (../helpers.sh). As the released vulti-relay (crates/vulti-relay/src/main.rs): the socket in $XDG_RUNTIME_DIR, else in the app's data folder.
+namespace relay
+
+/// False in every test: such a helper goes only where a test's variable says.
+const IN_THE_APP: bool = false
+/// The app's folder, and its program's name: app.host_linux.ENTRY.
+const APP: str = "vulti-blood"
+
+pub fn socket(file: str, variable: str) -> Option<str> needs { std.sys.Env } {
+    if !IN_THE_APP { return test_socket(variable) }
+    app_socket(std.sys.Env.var_non_empty("XDG_RUNTIME_DIR") ?? "", std.sys.Env.var_non_empty("XDG_DATA_HOME") ?? "", std.sys.Env.var_non_empty("HOME") ?? "", file)
+}
+
+/// What is no whole path is as if it were not there.
+fn app_socket(runtime: str, data: str, home: str, file: str) -> Option<str> {
+    if runtime.starts_with("/") { return .Some("$runtime/$APP/$file") }
+    if data.starts_with("/") { return .Some("$data/$APP/$file") }
+    if home.starts_with("/") { .Some("$home/.local/share/$APP/$file") } else { .None }
+}
+
+/// The app's program, beside this helper: /opt/vulti-blood/bin.
+pub fn enclosing_app(exe: str) -> Option<str> from {} {
+    let at = std.path.parent(exe) ?? ""
+    if at.starts_with("/") { .Some("$at/$APP") } else { .None }
+}
+
+/// Starts the app that stands beside this helper; no other is ever started. In a session of its own, so that the browser closing this helper does not take the
+/// app with it (vulti-relay does the same).
+pub fn start(app: str) -> bool needs { std.sys.Env, std.sys.Process } {
+    if !IN_THE_APP { return open_app(app) }
+    let child = std.sys.spawn_io(std.sys.command(app), std.sys.SpawnOptions { stdin: .Null, stdout: .Null, stderr: .Null, own_group: false, reset_sigpipe: true, detached: true }) catch { _ => return false }
+    match move child.detach() { .Ok(_) => true, .Err(bad) => { let std.sys.IoDetachError { child, .. } = move bad; child.abort(); false } }
+}
+
+test "the app's socket is where the app opens it" {
+    assert (app_socket("/run/user/7", "/d", "/home/a", "agent.sock") ?? "") == "/run/user/7/vulti-blood/agent.sock"
+    assert (app_socket("", "/d", "/home/a", "agent.sock") ?? "") == "/d/vulti-blood/agent.sock"
+    assert (app_socket("run", "d", "/home/a", "agent.sock") ?? "") == "/home/a/.local/share/vulti-blood/agent.sock"
+    assert app_socket("", "", "a", "agent.sock").is_none()
+    assert (enclosing_app("/opt/vulti-blood/bin/vulti-mcp") ?? "") == "/opt/vulti-blood/bin/vulti-blood" && enclosing_app("vulti-mcp").is_none()
+}

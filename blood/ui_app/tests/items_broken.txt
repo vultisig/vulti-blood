@@ -54,7 +54,7 @@ codes: a code there already is added again~app/screens/import_codes.blood~s/    
 scan: an old picture fills a new form~app/screens/scan.blood~s/{ turn == s.items.scan_turn \&\& s.scans(what) }/{ s.scans(what) }/~a picture for a form that is gone
 scan: any form is filled from any picture~app/screens/scan.blood~s/{ turn == s.items.scan_turn \&\& s.scans(what) }/{ turn == s.items.scan_turn }/~a picture for a form that is gone
 scan: what is typed is overwritten~app/screens/scan.blood~s/if s.fields\[SITE\].value.trim().is_empty() \&\& !code.issuer/if !code.issuer/~a setup code from a picture
-scan: only a small link is one~app/screens/scan.blood~s/t\[0..10\].lower() == "otpauth:\/\/"/t.starts_with("otpauth:\/\/")/~a setup code from a picture
+scan: only a small link is one~app/screens/scan.blood~s/(if b >= 'A' \&\& b <= 'Z' { b + 32 } else { b }) != head/b != head/~a setup code from a picture
 scan: the card's number stays hidden from its owner~app/screens/scan.blood~s/if s.fill_field("number", c.number) is .Some(at) { .* }$/ }/~a card's photo: its number
 scan: an open network keeps the old password~app/screens/scan.blood~s/for k in \["ssid", "password"\] {/for k in ["ssid"] {/~a Wi-Fi code
 scan: a picture scanned twice counts twice~app/screens/scan.blood~s/if !b.2.contains(got.0) { b.2.push(got.0) }/b.2.push(got.0)/~codes from pictures
@@ -191,3 +191,13 @@ reach: no Secret key in the locked home's + menu~app/screens/locked_forms.blood~
 reach: an unused login has no Retire on the health page~app/screens/health.blood~/"retire", "Retire"/d~every row of cards
 opening: the vault from before a save is let go of at the next event~app/work.blood~s/ .. s.old_waits()//~opening and saving: the page is drawn
 reach: no Secret key in an open vault's + menu, as it was~app/screens/list.blood~s/if k.group == k.kind .. k.kind != item.NOTE/if k.group == k.kind \&\& k.kind != item.SECRET \&\& k.kind != item.NOTE/~every row of cards
+past: an older one is copied as the newest~app/state.blood~s/own(e.password_history.n..password)/own(e.password_history[0].password)/~past passwords
+setup key: the first ten bytes cut without a look at the characters~app/screens/scan.blood~s/let link = is_setup_link(t)/let link = t.len() >= 10 \&\& t[0..10] == "otpauth:\/\/"/~a setup key with a character
+scanned code: the same in the import~app/screens/scan.blood~s/} else if is_setup_link(t) {/} else if t.len() >= 10 \&\& t[0..10] == "otpauth:\/\/" {/~the same in the import
+code: Copy gives the one before~app/state.blood~s/return if code_now(t, s.now) is/return if code_now(t, std.u64.saturating_sub(s.now, 30)) is/~a login's code
+code: Remove code and Save leave it~app/work.blood~s/if s.totp is .Some(t) { .Some(t.twin()) } else { .None }) is/if s.totp is .Some(t) { .Some(t.twin()) } else if before.totp is .Some(t) { .Some(t.twin()) } else { .None }) is/~a login's code
+note: Move to changes its time alone~app/work_items.blood~s/j.folder = folder.clone() }; x.item/j.title = j.title.clone() }; x.item/~a note goes where
+login: Restore leaves it retired~app/work.blood~s/e.retired_at = if on { s.now } else { 0 }/e.retired_at = s.now/~a note goes where
+note: one that is open at Lock is not wiped~app/screens/d_note.blood~/^    defer n.wipe()$/d~a note that is open at Lock
+cut: a setup link at its eighth byte~app/screens/add_code.blood~s/link\[0..link.floor_char_boundary(8)\]/link[0..8]/~in every code, link and file
+cut: a one-time code of a form at its tenth~app/screens/scan.blood~s/let link = is_setup_link(t)/let link = t.len() >= 10 \&\& t[0..10] == "otpauth:\/\/"/~in every code, link and file

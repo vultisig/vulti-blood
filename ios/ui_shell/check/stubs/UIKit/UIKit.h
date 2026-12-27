@@ -146,7 +146,10 @@ typedef NS_OPTIONS(NSUInteger, UIInterfaceOrientationMask) { UIInterfaceOrientat
 - (BOOL)application:(UIApplication *)a didFinishLaunchingWithOptions:(NSDictionary<NSString *, id> *)o; - (void)applicationWillTerminate:(UIApplication *)a;
 @property(nonatomic, strong) UIWindow *window;
 @end
-@interface UIApplication : UIResponder @property(class, readonly) UIApplication *sharedApplication; @property(getter=isIdleTimerDisabled) BOOL idleTimerDisabled; @end
+typedef NSUInteger UIBackgroundTaskIdentifier; extern const UIBackgroundTaskIdentifier UIBackgroundTaskInvalid;
+@interface UIApplication : UIResponder @property(class, readonly) UIApplication *sharedApplication; @property(getter=isIdleTimerDisabled) BOOL idleTimerDisabled;
+- (UIBackgroundTaskIdentifier)beginBackgroundTaskWithName:(NSString *)n expirationHandler:(void (^)(void))h; - (void)endBackgroundTask:(UIBackgroundTaskIdentifier)t;
+@end
 @interface UIScene : UIResponder @end
 @interface UIWindowScene : UIScene @end
 @protocol UISceneDelegate <NSObject> @optional

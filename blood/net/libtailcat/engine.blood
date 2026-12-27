@@ -967,11 +967,11 @@ fn not_done(e: secure.Error) -> Lost { if e is .NotSupported { Lost { why: NOT_D
 
 /// TLS to a relay, not begun, by whoever judges certificates here; false beside it if the system gave no roots.
 fn covered(host: str, cert: str, insecure: bool) -> (secure.Channel, bool) needs { std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Fs, Judge, Kept } fails { Lost } {
-    let seed: [u8; 32] = [0; 32]
-    defer std.mem.volatile_zero(mut seed)
+    let random: [u8; 96] = [0; 96]
+    defer std.mem.volatile_zero_slice(mut random)
     try {
-        let r = std.sys.Random.bytes(32)?
-        let _ = std.slice.copy_bytes(mut seed, r)
+        let r = std.sys.Random.bytes(96)?
+        let _ = std.slice.copy_bytes(mut random, r)
         std.Vec.zeroize(mut r)
     } catch { _ => fail Lost {} }
     let who = Judge.mode()
@@ -979,9 +979,9 @@ fn covered(host: str, cert: str, insecure: bool) -> (secure.Channel, bool) needs
     let c = if who == 0 {
         let (store, some) = roots()
         given = some
-        secure.Channel.shared(host, cert, insecure, move store, seed, std.sys.Clock.wall()) catch { e => fail not_done(e) }
+        secure.Channel.shared(host, cert, insecure, move store, random, std.sys.Clock.wall()) catch { e => fail not_done(e) }
     } else if who == 1 {
-        secure.Channel.judged(host, cert, insecure, seed, std.sys.Clock.wall()) catch { e => fail not_done(e) }
+        secure.Channel.judged(host, cert, insecure, random, std.sys.Clock.wall()) catch { e => fail not_done(e) }
     } else { fail Lost { why: NO_JUDGE } }
     (c, given)
 }

@@ -1,0 +1,149 @@
+dk macOS says for this program: de
+dk AXUnknown [0 0 640 760] 
+dk  AXStaticText [273 2 94 12] Software-Schlüssel
+dk  AXScrollArea [0 16 640 744] 
+dk   AXHeading [284 138 72 31] VULTI
+dk   AXStaticText [136 185 336 14] Ein privater Tresor für Passwörter, Dateien und 2FA-Codes
+dk   AXButton [476 178 28 28] Hilfe: So funktioniert Vulti
+dk   AXTextField [80 478 322 60] Website, App, Datei
+dk   AXButton [420 499 94 18] Abrufen
+dk   AXPopUpButton [412 548 110 60] Hinzufügen
+dk   AXButton [532 494 28 28] Hilfe: Im gesperrten Zustand
+dk   AXButton [184 628 130 44] Entsperren
+dk   AXButton [326 628 130 44] Scannen
+dk   AXStaticText [228 699 152 14] Benötigt deinen Schlüssel
+dk   AXButton [384 692 28 28] Hilfe: Entsperren
+dk   AXStaticText [301 740 37 12] Version 26.6 (1)
+dk  AXButton [586 22 44 44] Eingang
+dk == locked home
+dk mark home 248813.667 window seen 0
+dk drop slow at 320,300 on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+dk AXUnknown [0 0 640 760] 
+dk  AXStaticText [273 2 94 12] Software-Schlüssel
+dk  AXScrollArea [0 16 640 744] 
+dk   AXHeading [60 320 520 20] Notfallschlüssel
+dk   AXStaticText [60 346 520 14] Dein Tresorname
+dk   AXTextField [168 401 296 34] Tresorname
+dk   AXButton [474 404 28 28] Anzeigen
+dk   AXButton [208 495 224 18] Öffnen
+dk   AXButton [200 540 240 44] Abbrechen
+dk NOT FOUND Verstanden
+dk == open
+dk AXUnknown [0 0 640 760] 
+dk  AXStaticText [273 2 94 12] Software-Schlüssel
+dk  AXButton [96 24 95 36] Sperren
+dk  AXHeading [203 33 32 18] Vulti
+dk  AXPopUpButton [269 28 28 28] Sortieren
+dk  AXPopUpButton [303 28 28 28] Anzeigen
+dk  AXButton [337 28 28 28] Eingang
+dk  AXButton [371 28 28 28] Einstellungen
+dk  AXTextField [419 24 213 36] Suchen
+dk  AXList [0 68 640 658] 
+dk   AXRow [0 68 640 218] 
+dk    AXRadioButton [32 98 107 24] blood test one
+dk    AXRadioButton [139 98 61 24] geteilt
+dk    AXRadioButton [200 98 63 24] Schein
+dk    AXButton [275 96 28 28] Hilfe: Dein Tresor
+dk    AXRadioButton [558 99 26 22] Passwörter
+dk    AXRadioButton [584 99 26 22] Dateien
+dk    AXStaticText [57 152 551 15] Noch kein Backup. Deine Schlüssel enthalten deine Passwörter nicht; ein Backup schon.
+dk    AXButton [32 179 119 26] Backup erstellen
+dk    AXButton [167 179 80 26] Nicht jetzt
+dk    AXButton [20 250 600 36] Passwortsicherheit
+dk   AXRow [0 286 640 56] 
+dk    AXHeading [55 316 115 15] Zuletzt verwendet
+dk   AXRow [0 342 640 52] 
+dk    AXButton [20 342 600 52] reuse.example, carl
+dk   AXRow [0 394 640 52] 
+dk    AXButton [20 394 600 52] amber.example, ada@mail.example
+dk   AXRow [0 446 640 52] 
+dk    AXButton [20 446 600 52] TestNet, WLAN
+dk   AXRow [0 498 640 51] 
+dk    AXButton [20 498 600 51] Test Bank Visa •• 1111, Karte
+dk   AXRow [0 549 640 56] 
+dk    AXHeading [30 579 9 15] A
+dk   AXRow [0 605 640 51] 
+dk    AXButton [20 605 600 51] amber.example, ada@mail.example
+dk   AXRow [0 656 640 56] 
+dk    AXHeading [30 686 9 15] R
+dk   AXRow [0 712 640 51] 
+dk    AXButton [20 712 600 51] reuse.example, carl
+dk   AXRow [0 763 640 56] 
+dk    AXHeading [30 793 8 15] T
+dk   AXRow [0 819 640 52] 
+dk    AXButton [20 819 600 52] Test Bank Visa •• 1111, Karte
+dk   AXRow [0 871 640 52] 
+dk   AXRow [0 923 640 52] 
+dk  AXPopUpButton [564 650 56 56] Hinzufügen
+dk  AXStaticText [186 737 159 13] Mit deinem Schlüssel geöffnet
+dk  AXButton [353 730 123 26] Gerät hinzufügen
+dk drop slow at 320,400 on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+dk == files
+dk AXUnknown [0 0 640 760] 
+dk  AXStaticText [273 2 94 12] Software-Schlüssel
+dk  AXButton [96 24 95 36] Sperren
+dk  AXHeading [203 33 32 18] Vulti
+dk  AXPopUpButton [269 28 28 28] Sortieren
+dk  AXPopUpButton [303 28 28 28] Anzeigen
+dk  AXButton [337 28 28 28] Eingang
+dk  AXButton [371 28 28 28] Einstellungen
+dk  AXTextField [419 24 213 36] Suchen
+dk  AXScrollArea [0 68 640 182] 
+dk   AXHeading [30 102 48 15] Dateien
+dk   AXRadioButton [558 99 26 22] Passwörter
+dk   AXRadioButton [584 99 26 22] Dateien
+dk   AXStaticText [57 152 551 15] Noch kein Backup. Deine Schlüssel enthalten deine Passwörter nicht; ein Backup schon.
+dk   AXButton [32 179 119 26] Backup erstellen
+dk   AXButton [167 179 80 26] Nicht jetzt
+dk  AXScrollArea [0 250 640 476] 
+dk   AXButton [30 250 580 36] Alpha, 3 Objekte
+dk   AXButton [30 287 580 36] Beta, 1 Objekt
+dk  AXPopUpButton [564 650 56 56] Hinzufügen
+dk  AXStaticText [186 737 159 13] Mit deinem Schlüssel geöffnet
+dk  AXButton [353 730 123 26] Gerät hinzufügen
+dk == settings
+dk AXUnknown [0 0 640 760] 
+dk  AXStaticText [273 2 94 12] Software-Schlüssel
+dk  AXGroup [85 82 470 612] Einstellungen
+dk   AXHeading [133 97 97 18] Einstellungen
+dk   AXScrollArea [85 130 470 503] 
+dk    AXCheckBox [115 150 410 36] An nicht synchronisierte Passwörter erinnern
+dk    AXHeading [115 216 45 15] Autofill
+dk    AXButton [115 241 410 63] Safari und Apps, Schalte Vulti in Systemeinstellungen › Allgemein › Automatisch ausfüllen & Passwörter ein.
+dk    AXStaticText [141 315 288 15] Safari-Erweiterung
+dk    AXStaticText [141 332 288 26] Abrufen, Suchen und Sichern über die Symbolleiste von Safari. Kein Download nötig.
+dk    AXButton [437 323 88 26] Hinzufügen
+dk    AXStaticText [141 378 289 15] Chrome, Edge, Brave, Arc und Firefox
+dk    AXStaticText [141 395 289 26] Füge die Vulti-Erweiterung von diesem Mac hinzu, ohne Download. Jedes Ausfüllen verlangt Touch ID.
+dk    AXButton [438 386 51 26] Brave
+dk    AXButton [497 385 28 28] Hilfe: Vulti in Chrome, Edge, Brave, Arc und Firefox
+dk    AXHeading [115 461 70 15] SSH-Agent
+dk    AXCheckBox [115 486 410 63] SSH-Agent, ssh und git signieren über Vulti mit deinen SSH-Schlüsseln. Vulti bleibt in der Menüleiste und öffnet sich bei der Anmeldung.
+dk    AXHeading [115 580 121 15] Passwortsicherheit
+dk    AXCheckBox [115 605 410 36] Auf geleakte Passwörter prüfen
+dk    AXStaticText [115 651 410 26] Sendet an Have I Been Pwned die ersten 5 Zeichen des SHA-1-Hashs jedes Passworts, nie das Passwort selbst, und vergleicht den Rest hier.
+dk    AXButton [115 707 410 51] Freigabe, Aus
+dk    AXHeading [115 788 81 15] Scheintresor
+dk    AXCheckBox [115 813 410 51] Archivierte Logins als Scheintresor verwenden, Der Scheintresor zeigt auch alle archivierten Logins.
+dk    AXHeading [115 894 85 15] Dieser Tresor
+dk    AXStaticText [115 930 35 15] Name
+dk    AXStaticText [344 930 87 15] blood test one
+dk    AXButton [442 924 83 26] Bearbeiten
+dk    AXStaticText [115 956 410 36] This device, Dieses Gerät
+dk    AXStaticText [115 1004 110 15] Schlüsselspeicher
+dk    AXStaticText [471 1004 54 15] Software
+dk    AXButton [115 1030 410 51] Aktivität, Entsperren, Abrufen und Änderungen, auf jedem Gerät
+dk    AXButton [115 1105 129 24] Gerät hinzufügen
+dk    AXButton [497 1103 28 28] Hilfe: Gerät ersetzen
+dk    AXStaticText [115 1153 410 26] Fügt ein zweites Gerät hinzu. Benötigt nur das neue. Dein Code und dein Schlüssel funktionieren dann nicht mehr.
+dk    AXButton [115 1209 410 51] Backup und Export, Verschlüsseltes Backup, CSV, Notfallschlüssel
+dk    AXButton [115 1270 108 26] Tresor löschen
+dk    AXStaticText [115 1306 410 26] Das ist das einzige Gerät des Tresors. Nur ein Backup und der Code und der Schlüssel bringen ihn zurück.
+dk    AXHeading [115 1362 24 15] Info
+dk    AXButton [115 1387 410 36] Anleitungen
+dk    AXButton [115 1423 410 36] Datenschutz
+dk    AXButton [115 1459 410 36] Nutzungsbedingungen
+dk    AXStaticText [115 1506 45 15] Version
+dk    AXStaticText [479 1506 46 15] 26.6 (1)
+dk   AXButton [469 652 66 24] Fertig
+dk mark settings 248838.982 window seen 0

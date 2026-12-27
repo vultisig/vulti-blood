@@ -67,6 +67,7 @@ priv fn note_sent(mut c: Connection, gone: u64, now: std.time.Instant) {
     advance_clock(mut c, now)
     c.datagrams_sent += gone
     if gone > 0 && c.phase is .Open {
+        c.beat_from = c.clock
         let before = eliciting_sent(c.recovery)
         datagrams_sent(mut c.recovery, gone, c.clock)
         c.probing = false

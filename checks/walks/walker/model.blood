@@ -15,7 +15,7 @@ pub struct Owed { password: str, on: u8 }
 /// A password that was typed into a login and saved, and the form closed: it is the login's, or one of its past ones, as long as the login is there.
 pub struct Kept { id: str, password: str }
 
-pub struct Model { lives: Vec<Life> = [], owed: Vec<Owed> = [], kept: Vec<Kept> = [], changes: std.Map<str, u64> = std.Map.new(), checks: u64 = 0 }
+pub struct Model { lives: Vec<Life> = [], owed: Vec<Owed> = [], kept: Vec<Kept> = [], meant: Vec<str> = [], asked: bool = false, written: Vec<str> = [], changes: std.Map<str, u64> = std.Map.new(), checks: u64 = 0 }
 
 fn Model.life(mut m: Model, f: Fact) -> u64 {
     for i in 0..m.lives.len() { if m.lives[i].id == f.id { return i } }
@@ -33,6 +33,8 @@ fn may_delete(step: [str]) -> bool {
     // What was pressed while the jobs were held comes with the others.
     if step[0] == "free" { return true }
     if step[0] == "key" { return true }
+    // A note that is left empty goes.
+    if step[0] == "more" { return at(step, 2).is_empty() }
     if step[0] != "press" { return false }
     for d in DELETES { if at(step, 1).starts_with(d) { return true } }
     false
@@ -47,7 +49,8 @@ fn only_looks(step: [str]) -> bool {
 }
 
 /// What an open device at rest holds, after a step of its own (`step`) or of others (empty). "": as it should be.
-pub fn Model.looked(mut m: Model, before: [Fact], now: [Fact], step: [str], opened: bool, alone: bool, half: bool, on: u8) -> str {
+/// `noted`: a note was open before the step. It is saved as it is typed and when its page is left, whatever the step was.
+pub fn Model.looked(mut m: Model, before: [Fact], now: [Fact], step: [str], noted: bool, opened: bool, alone: bool, half: bool, on: u8) -> str {
     m.checks += 1
     let label = if step.is_empty() { "others" } else if step[0] == "press" { "press ${at(step, 1)}" } else { step[0].clone() }
     for f in now {
@@ -55,15 +58,16 @@ pub fn Model.looked(mut m: Model, before: [Fact], now: [Fact], step: [str], open
         let known = place(m.lives[i], f.sum)
         if has(before, f.id) is .Some(j) {
             // Each change is later than the one before it, whatever the clocks say: what is earlier than what was here is an old one come back.
-            if f.at < before[j].at { return "LOST: ${f.what} ${f.id[..6]} is what it was before again${if opened { ", after the vault was opened again" } else { "" }}" }
+            // The same words with an earlier date are the same: a save that did not reach the disk is taken in again, by the clock of then.
+            if f.at < before[j].at && f.sum != before[j].sum { return "LOST: ${f.what} ${f.id[..6]} is what it was before again${if opened { ", after the vault was opened again" } else { "" }}" }
             if before[j].sum == f.sum { continue }
-            if alone && only_looks(step) && !opened { return "${f.what} ${f.id[..6]} changed by a step that only looks" }
+            if alone && only_looks(step) && !opened && !(noted && f.what.starts_with("note")) { return "${f.what} ${f.id[..6]} changed by a step that only looks" }
             if step.is_empty() && !opened { m.count("changed\t$label") } else { m.count("changed\t$label") }
             if known.is_none() { m.lives[i].sums.push(f.sum.clone()) }
         } else {
             if m.lives[i].gone && alone && !opened { return "${f.what} ${f.id[..6]} was deleted, and is back" }
             if known.is_none() {
-                if alone && only_looks(step) && !opened { return "${f.what} ${f.id[..6]} came by a step that only looks" }
+                if alone && only_looks(step) && !opened && !(noted && f.what.starts_with("note")) { return "${f.what} ${f.id[..6]} came by a step that only looks" }
                 m.lives[i].sums.push(f.sum.clone())
             }
             if known.is_none() || opened { m.lives[i].gone = false }
@@ -74,13 +78,19 @@ pub fn Model.looked(mut m: Model, before: [Fact], now: [Fact], step: [str], open
         if has(now, f.id).is_some() { continue }
         let i = m.life(f)
         if m.lives[i].gone { continue }
+        // A note whose text was taken out goes when its page is left.
+        if noted && f.what.starts_with("note") { m.lives[i].gone = true; m.count("emptied\t$label"); continue }
+        // Somebody said Delete to the question about this very entry.
+        if m.meant.contains(f.id) { m.lives[i].gone = true; m.count("gone\t$label"); continue }
         // Two of one site and user name become one, and what the other does not have waits for the person, at the latest when it is read again: that is owed.
         let other = false
         for n in now { if !f.login.is_empty() && n.login == f.login && n.id != f.id { other = true } }
-        if other && (opened || !may_delete(step)) { m.lives[i].gone = true; m.owed.push(Owed { password: f.password.clone(), on: on }); m.count("folded\t$label"); continue }
+        if other && !(m.asked && !step.is_empty()) && (opened || !may_delete(step)) { m.lives[i].gone = true; m.owed.push(Owed { password: f.password.clone(), on: on }); m.count("folded\t$label"); continue }
         // Its deletion was on its way when the program was killed.
         if opened && half { m.lives[i].gone = true; continue }
         if opened { return "LOST: ${f.what} ${f.id[..6]} was there, and is gone after the vault was opened again" }
+        // It was asked about another one.
+        if m.asked && !step.is_empty() { return "LOST: ${f.what} ${f.id[..6]} is gone, and Delete was said to another" }
         if !may_delete(step) { return "LOST: ${f.what} ${f.id[..6]} is gone, and nobody deleted it" }
         m.lives[i].gone = true
         m.count("gone\t$label")
@@ -105,7 +115,7 @@ pub fn Dev.wrong(d: Dev, closed: bool) -> str {
     if !closed || s.screen != .Locked || s.got.is_some() || s.sheet != .None { return "" }
     let out = ""
     let all = d.w.tree()
-    for n in all { if n.text.contains(MARK) { out = "a secret is told of on the locked home" } }
+    for n in all { if n.text.contains(MARK) { out = "a secret is told of on the locked home: ${app.walk.role_name(n.role)} ${flat(n.text)}" } }
     app.walk.forget(mut all)
     if d.w.scene.clipboard.contains(MARK) { out = "a secret is on the field's clipboard, and it is locked" }
     for f in s.fields { if f.value.contains(MARK) { out = "a secret is left in a field, and it is locked" } }

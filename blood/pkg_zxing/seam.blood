@@ -1,0 +1,105 @@
+// The port as C functions, for the checks and for a caller that is not Blood.
+namespace zxing.seam
+
+const NONE: i64 = -1
+const NO_ROOM: i64 = -2
+
+fn put(t: str, mut out: [u8]) -> i64 {
+    let b: [u8] = t
+    if b.len() > out.len() { return NO_ROOM }
+    let _ = std.slice.copy_from(mut out[..b.len()], b)
+    b.len().to_i64()
+}
+
+fn put_one(move t: Option<str>, mut out: [u8]) -> i64 {
+    if move t is .Some(s) { let n = put(s, mut out); s.zeroize(); n } else { NONE }
+}
+
+/// Reads a picture the way the app's call `kind` does: 0 a camera's
+/// luminance (rows `stride` apart), 1 Android's picture, 2 the desktop's, 3
+/// every code (a line feed after each), 4 a licence, 5 an emergency key. The bytes of the text,
+/// or -1 for none.
+@export("vb_zxing_read")
+pub fn read(kind: u64, px: [u8], stride: u64, w: u64, h: u64, mut out: [u8]) -> i64 {
+    let r = zxing.Reader.new()
+    match kind {
+        0 => put_one(r.camera(px, stride, w, h), mut out),
+        1 => put_one(r.picture(px, w, h), mut out),
+        2 => put_one(r.desktop(px, w, h), mut out),
+        3 => {
+            let at: u64 = 0
+            let all = r.all(px, w, h)
+            for t in mut all {
+                let n = put(t, mut out[at..])
+                t.zeroize()
+                if n < 0 || at + n.to_u64() >= out.len() { return NO_ROOM }
+                at = at + n.to_u64()
+                out[at] = 10
+                at = at + 1
+            }
+            at.to_i64()
+        }
+        4 => put_one(r.licence(px, w, h), mut out),
+        _ => put_one(r.key(px, w, h), mut out),
+    }
+}
+
+/// As [`read`], `took.len()` times with one reader: nanoseconds.
+@export("vb_zxing_timed")
+pub fn timed(kind: u64, px: [u8], stride: u64, w: u64, h: u64, mut took: [u64]) -> i64 {
+    let r = zxing.Reader.new()
+    let n: i64 = 0
+    for i in 0..took.len() {
+        let from = std.perf.now_ns()
+        let t: Option<str> = match kind { 0 => r.camera(px, stride, w, h), 1 => r.picture(px, w, h), 2 => r.desktop(px, w, h), 3 => { n = n + r.all(px, w, h).len().to_i64(); .None }, 4 => r.licence(px, w, h), _ => r.key(px, w, h) }
+        took[i] = std.perf.now_ns() - from
+        if move t is .Some(s) { n = n + 1; s.zeroize() }
+    }
+    n
+}
+
+/// A QR code's data bytes as text; -1 none, -3 an error of ZXing's own.
+@export("vb_zxing_qr_text")
+pub fn qr_text(data: [u8], version: u64, mut out: [u8]) -> i64 {
+    if version < 1 || version > 40 { return NONE }
+    try {
+        let zxing.qr.Said { text, .. } = zxing.qr.read(data, version.to_i64())?
+        put_one(.Some(move text), mut out)
+    } catch { e => if e == .Broken { -3 } else { NONE } }
+}
+
+/// A PDF417's codewords, mended and read; -4 when they cannot be mended.
+@export("vb_zxing_pdf_text")
+pub fn pdf_text(words: [u32], checks: u64, missing: [u64], mut out: [u8]) -> i64 {
+    if checks > 512 || checks > words.len() || words.is_empty() { return NONE }
+    for w in words { if w > 928 { return NONE } }
+    for m in missing { if m >= words.len() { return NONE } }
+    let w = words.to_vec()
+    let f = zxing.gf.Field.pdf()
+    try {
+        let _ = zxing.gf.mend(f, mut w, checks, missing)?
+        put_one(.Some(zxing.pdf_text.read(mut w, checks)?), mut out)
+    } catch { e => match e { .Broken => -3, .Checksum => -4, .Nothing => NONE } }
+}
+
+/// A QR block's bytes mended in place; how many were wrong, -3, -4.
+@export("vb_zxing_qr_mend")
+pub fn qr_mend(mut words: [u32], checks: u64) -> i64 {
+    if checks > words.len() || checks > 255 || words.len() > 255 || words.is_empty() { return NONE }
+    for w in words { if w > 255 { return NONE } }
+    try { zxing.gf.mend(zxing.gf.Field.qr(), mut words, checks, [])?.to_i64() } catch { e => match e { .Broken => -3, .Checksum => -4, .Nothing => NONE } }
+}
+
+/// The code for a text: its modules, a byte each, and how many a side; 0 when
+/// there is none. `way` 0 as the app shows it, 1 as its pairing screen does.
+@export("vb_zxing_draw")
+pub fn draw(text: [u8], level: u64, way: u64, mut out: [u8]) -> i64 {
+    let l = match level { 0 => zxing.write.Level.M, 1 => zxing.write.Level.L, 2 => zxing.write.Level.H, _ => zxing.write.Level.Q }
+    let t = try { std.text.from_utf8_slice(text)? } catch { _ => { return 0 } }
+    defer t.zeroize()
+    let .Some(c) = (if way == 0 { zxing.write.compact(t, l) } else { zxing.write.plain(t, l) }) else { return 0 }
+    defer c.wipe()
+    if c.dark.len() > out.len() { return NO_ROOM }
+    let _ = std.slice.copy_from(mut out[..c.dark.len()], c.dark)
+    c.n.to_i64()
+}

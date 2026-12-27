@@ -2,7 +2,7 @@
 OURS: fails on the fork, not on plain 0.0.25: 0 tests in 0 files
 fails on plain 0.0.25 too: 0 tests in 0 files
 needs clang 23: UNTESTED here: 0 tests in 0 files
-needs libclang-rt-23-dev: UNTESTED until it is in, at the end of the run: 0 tests in 0 files
-no test for this machine (rc 2): 0 files
+needs libclang-rt-23-dev: UNTESTED in this run, see rerun/: 0 tests in 0 files
+holds no test, a helper file (rc 2): 0 files
 failed, plain not run yet: 0 tests in 0 files
 no verdict: timeout, memory, refused, not compiled: 0 files

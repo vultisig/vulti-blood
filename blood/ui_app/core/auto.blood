@@ -167,6 +167,11 @@ pub struct Auto {
     held_open: bool = false
     /// Another number after each lock and unlock.
     round: u64 = 0
+    /// The addresses beside the main vault, as this open decoy (`book_of`) found them.
+    book: app.addresses.Book = app.addresses.Book {}
+    book_of: u64 = 0
+    /// What `keep_shares` last laid beside the vault, and for which opening of it.
+    laid: str = ""
     last_seq: u64 = 0
     /// The last package for each device: its number and what was in it.
     packages: Vec<(u8, u64, Vec<u8>)> = []
@@ -195,6 +200,15 @@ const BOXES_AFTER: u64 = 5
 
 /// The main vault is open here, and not its decoy.
 fn opened(s: app.App) -> bool { s.open.there() && !s.open.stored.decoy }
+
+/// Where the others of the main vault are: as it says while it is open, else as it lies beside it. In a decoy that is read once: nothing changes it
+/// meanwhile, and a file that is read at every turn has another time of its last reading than what no session of the vault reads.
+fn book(mut s: app.App) -> app.addresses.Book needs { app.device.Disk } {
+    if opened(s) { return app.addresses.of_vault(s.open.stored) }
+    if !s.open.there() { s.sharing.auto.book_of = 0; return app.addresses.beside() }
+    if s.sharing.auto.book_of != s.open.unlocked { s.sharing.auto.book_of = s.open.unlocked; s.sharing.auto.book = app.addresses.beside() }
+    app.addresses.Book { tcs: s.sharing.auto.book.tcs.clone(), at: s.sharing.auto.book.at.clone() }
+}
 
 /// A run by a code comes first.
 fn busy(s: app.App) -> bool {
@@ -283,7 +297,12 @@ pub fn keep_shares(mut s: app.App) needs { app.device.Disk } {
         s.sharing.code_logins = logins.clone()
         s.sharing.kept_n += 1
     }
-    if app.beside.is_main(s.open.stored) { app.beside.change() { mut k => { let a = keep_field(mut k, "members", who); let b = keep_field(mut k, "codeLogins", logins); a || b } } }
+    // Once: a file that is read after each change of the vault, and by no session of the decoy, says by the time of its last reading whose it was. After the one
+    // time it has the slots' again.
+    let laid = "${s.open.unlocked} $who $logins"
+    if s.sharing.auto.laid == laid { return }
+    s.sharing.auto.laid = laid
+    if app.beside.is_main(s.open.stored) { app.beside.change() { mut k => { let a = keep_field(mut k, "members", who); let b = keep_field(mut k, "codeLogins", logins); a || b } }; app.places.even() }
 }
 /// An empty list is no field.
 fn keep_field(mut k: app.link.In, name: str, v: str) -> bool {
@@ -344,7 +363,7 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
     s.sharing.auto.on = there
     let dial: Vec<(u8, str)> = []
     if there {
-        if mine { let b = if now_open { app.addresses.of_vault(s.open.stored) } else { app.addresses.beside() }
+        if mine { let b = book(mut s)
         let me = if own(s) is .Some(o) { o.me } else { 0 }
         for t in b.tcs { if t.0 != me && !has_session(s, t.0) { dial.push((t.0, t.1.clone())) } } }
         // The owner's devices, where they said they are.
@@ -354,7 +373,7 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
     // (docs/APP-PROTOCOL.md "On a connection of its own"): nobody finds this device meanwhile.
     let asks = !there && s.has_main && tells_of_scan(s)
     if asks {
-        let b = if now_open { app.addresses.of_vault(s.open.stored) } else { app.addresses.beside() }
+        let b = book(mut s)
         for t in b.tcs { if s.items.scans.wants(t.0, s.now) { dial.push((t.0, t.1.clone())) } }
     }
     app.link.Link.auto(there && mine, there || asks, s.sharing.auto.round, hurries(mut s), dial)
@@ -404,7 +423,7 @@ fn look_at_tries(mut s: app.App, there: bool) needs { app.device.Disk, app.link.
     let all: Vec<(u64, Vec<u8>, u8, bool)> = []
     if there {
         if s.has_main && own(s) is .Some(o) {
-            let b = if opened(s) { app.addresses.of_vault(s.open.stored) } else { app.addresses.beside() }
+            let b = book(mut s)
             for r in o.roster { if r.0 != o.me && !has_session(s, r.0) { all.push((r.0.to_u64(), r.1.clone(), r.0, b.of(r.0).is_some())) } }
         }
         // Of the owner's devices those alone whose address is known.

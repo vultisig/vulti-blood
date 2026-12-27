@@ -19,10 +19,12 @@ pub enum Job {
     /// The key of `key` (a picture key) hidden in a gallery's picture.
     Hide { key: u64, gallery: u64 }
     Quick { work: app.quick.Work }
+    /// The same files written again as they are, of the decoy.
+    Again
     /// A change of the open vault, which is lent (saves.blood). SECRET.
     Save { open: app.session.Open, all: Vec<vault.entry.Entry>, notes: Vec<app.shares.Done>, now: u64, then: Then }
-    /// Lock: the vault is this job's, to write and to end.
-    Close { open: app.session.Open }
+    /// Lock: the vault is this job's, to write and to end. `unsaved`: it has a change of the person's that the disk refused.
+    Close { open: app.session.Open, unsaved: bool }
     /// The code's text of a key share, under a passphrase. `spare`: none in a vault on two devices.
     /// `decoy`: not 0, the epoch of a code that opens nothing.
     Seal { share: u64, spare: Vec<u8>, passphrase: str, name: str, decoy: u32 }
@@ -65,7 +67,8 @@ pub enum Answer {
     Done
     /// `read`: `contents` and its `index` are what the vault holds now. SECRET.
     Saved { of: u64, read: bool, contents: app.session.Contents, frames: Frames, index: u64, kept: app.session.Kept, fault: Option<app.call.Fault>, then: Then }
-    Closed
+    /// `lost`: that change was refused once more, and is gone with the vault.
+    Closed { lost: bool }
     /// Get's store is new; and so the list that the system shows is to be.
     Rebuilt { list: ui_shell.jobs.Job, of: Vec<u8> }
     Refused { fault: app.call.Fault }
@@ -104,7 +107,7 @@ pub service Worker {
 }
 
 /// The name `is_running` asks by.
-pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } => "quick", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
+pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } | .Again => "quick", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
 
 /// Starts `job` after this turn. Its number.
 pub fn App.start(mut s: App, span: Span, move job: Job) -> u64 {
@@ -175,6 +178,7 @@ fn App.hear(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     look_page(mut s)
     eye_turn(mut s)
     phone_turn(mut s)
+    app.exchange.turn(mut s)
     for t in move std.mem.replace(mut s.left_asks, []) { app.host.Host.leave(t) }
     look_gone(mut s)
     keep_style(mut s)
@@ -243,7 +247,8 @@ pub fn App.end_app(mut s: App) needs { app.device.Disk, app.device.Keys, app.dev
 pub fn App.old_waits(s: App) -> bool { !(s.old.opens.is_empty() && s.old.alones.is_empty() && s.old.numbers.is_empty() && s.old.contents.is_empty()) }
 
 fn App.hand_out(mut s: App) needs { Worker } {
-    if s.old_waits() { let _ = s.start(.App, .End { old: std.mem.replace(mut s.old, Old {}) }) }
+    // Not while a save is out: it has the vault on loan, and would find it ended in the middle of its work. What opens the vault stays in the core until then.
+    if s.old_waits() && !s.saving() { let _ = s.start(.App, .End { old: std.mem.replace(mut s.old, Old {}) }) }
     for j in move std.mem.replace(mut s.jobs, []) {
         let (id, job) = move j
         s.out += 1
@@ -285,7 +290,8 @@ fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys
         .Entered { open, came, then } => entered(mut s, move open, move came, then)?,
         .Declined => { s.stop(); s.rest() }
         .NoVault { key, name } => { let picture = s.scanned.is_empty(); s.stop(); s.offer_restore(move name, key, picture) }
-        .Done | .Closed => (),
+        .Done => (),
+        .Closed { lost } => if lost { s.error = s.t(UNSAVED_LOCK) }
         .Rebuilt { list, of } => { s.quick_had = of.clone(); s.ask(.App, move list, .System { wanted: .Nothing }) }
         .Saved { of, read, contents, frames, index, kept, fault, then } => s.saved(of, read, move contents, move frames, index, move kept, fault, then)?,
         .Refused { fault } => if s.hiding { s.hiding = false; s.picture_error = s.said(fault) } else { fail fault },
@@ -307,7 +313,7 @@ fn drop_answer(move a: Answer) {
         .Entered { open, then, .. } => { let o = move open; o.end(); then.end() }
         .NoVault { key, name } => { let n = move name; std.text.zeroize(mut n); app.call.end(key) }
         .Rebuilt { list, .. } => app.host.spent(move list),
-        .Done | .Closed | .Declined | .Kept { .. } | .OwnKeys { .. } => (),
+        .Done | .Closed { .. } | .Declined | .Kept { .. } | .OwnKeys { .. } => (),
         .Saved { contents, frames, index, .. } => { let (c, x) = (move contents, move frames); c.wipe(); x.wipe(); app.call.end(index) }
         .Got { found, .. } => if move found is .Some(all) { let x = move all; app.quick.wipe(mut x) }
         .Refused { .. } => (),
@@ -353,14 +359,17 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
         }
         .End { old } => { let o = move old; o.end(); .Done }
         .Save { open, all, notes, now, then } => run_save(move open, move all, notes, now, move then)
-        .Close { open } => {
+        .Close { open, unsaved } => {
             let o = move open
+            let lost = false
             // Recent alone is not on the disk yet, if anything (`saveRecent`): changes are since they were made. After one that the disk refused it is
             // tried once more; a disk that refuses this too holds nothing open.
-            if !o.stored.recent_is_kept() { try { o.stored.save()? } catch { _ => () } }
+            if !o.stored.recent_is_kept() { try { o.stored.save()? } catch { _ => lost = unsaved } }
             o.end()
-            .Closed
+            .Closed { lost }
         }
+        // What `.Quick` does when nothing changed.
+        .Again => { app.stored.agent_again(); app.stored.stores_again(); app.places.even(); .Done }
         .Quick { work } => {
             let w = move work
             defer w.wipe()

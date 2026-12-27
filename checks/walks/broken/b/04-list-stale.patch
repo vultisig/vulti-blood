@@ -1,0 +1,12 @@
+diff --git a/blood/ui_app/saves.blood b/blood/ui_app/saves.blood
+index a8b176b0..e1204bb7 100644
+--- a/blood/ui_app/saves.blood
++++ b/blood/ui_app/saves.blood
+@@ -131,7 +131,6 @@ fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Content
+         .Decoy => if fault.is_none() { s.note([app.shares.Done { kind: actlog.activity.DECOY.clone(), count: s.open.contents.decoy_count() }]) }
+         .Sharing { then } => app.sharing.saved(mut s, then.clone(), fault.is_none())
+     }
+-    s.fill()
+     s.landed = true
+     // The copies for the health report and for Get are the next turns'.
+     s.copied_all = true

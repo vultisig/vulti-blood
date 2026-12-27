@@ -53,7 +53,7 @@ pub fn Relay.close(move r: Relay) needs { std.os.Libc } {
 }
 
 /// Lines to the app, replies back as lines on `output`, until there are none.
-pub fn run(mut r: Relay, output: std.os.Fd) needs { relay.Outside, Update, std.sys.Clock, std.os.Libc } {
+pub fn run(mut r: Relay, output: std.os.Fd) needs { relay.Outside, Update, std.sys.Clock, relay.Plain, std.os.Libc } {
     loop {
         match r.lines.read() {
             .Line => r.serve(output),
@@ -78,7 +78,7 @@ fn is_blank(line: [u8]) -> bool {
     true
 }
 
-fn Relay.serve(mut r: Relay, output: std.os.Fd) needs { relay.Outside, Update, std.sys.Clock, std.os.Libc } {
+fn Relay.serve(mut r: Relay, output: std.os.Fd) needs { relay.Outside, Update, std.sys.Clock, relay.Plain, std.os.Libc } {
     if is_blank(r.lines.text()) { return }
     let again = false
     if r.app.is_none() {

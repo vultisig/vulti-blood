@@ -1,0 +1,153 @@
+// Reading QR codes and the PDF417 of driver's licences out of pictures:
+// ZXing 3.5.3 (Apache-2.0) as the Android and desktop apps call it. The
+// functions here are the app's own calls, with their second and third tries.
+namespace zxing
+
+/// The largest side of a picture taken.
+pub const LARGEST: u64 = 16384
+
+/// What the readers need more than once.
+pub struct Reader { qr: zxing.gf.Field, pdf: zxing.gf.Field, shapes: zxing.pdf.Shapes }
+
+pub fn Reader.new() -> Reader { Reader { qr: zxing.gf.Field.qr(), pdf: zxing.gf.Field.pdf(), shapes: zxing.pdf.Shapes.new() } }
+
+fn sized(have: u64, w: u64, h: u64, each: u64) -> bool { w > 0 && h > 0 && w <= LARGEST && h <= LARGEST && have >= each * w * h }
+
+fn qr(r: Reader, m: zxing.bits.Matrix, harder: bool) -> str fails { zxing.bits.No } {
+    let zxing.qr.Said { text, .. } = zxing.qr.said(zxing.find.one(m, harder)?, r.qr)?
+    text
+}
+
+/// A camera frame's luminance, its rows `stride` apart (QrScanner.kt).
+pub fn Reader.camera(r: Reader, y: [u8], stride: u64, w: u64, h: u64) -> Option<str> {
+    if stride < w || (h > 1 && stride > y.len()) || !sized(y.len(), w, 1, 1) || h == 0 || h > LARGEST || w > LARGEST || y.len() < stride * (h - 1) + w { return .None }
+    let l = zxing.bits.Light.from_rows(y, stride, w, h)
+    defer l.wipe()
+    try {
+        let m = zxing.bits.hybrid(l)?
+        defer m.wipe()
+        .Some(qr(r, m, true)?)
+    } catch { _ => .None }
+}
+
+/// The code in a chosen picture, by its neighbourhoods and then by one line
+/// (Gallery.kt, readQr): a QR code, or else a PDF417. Four bytes a pixel, the
+/// fourth not looked at. ZXing's other kinds of code are not read.
+pub fn Reader.picture(r: Reader, rgba: [u8], w: u64, h: u64) -> Option<str> {
+    if !sized(rgba.len(), w, h, 4) { return .None }
+    let l = zxing.bits.Light.from_rgba(rgba, w, h)
+    defer l.wipe()
+    for second in [false, true] {
+        try {
+            let m = if second { zxing.bits.global(l)? } else { zxing.bits.hybrid(l)? }
+            defer m.wipe()
+            try { return .Some(qr(r, m, false)?) } catch { e => if e == .Broken { fail e } }
+            return .Some(zxing.pdf.find(m, r.shapes, r.pdf)?)
+        } catch { _ => () }
+    }
+    .None
+}
+
+/// The QR code in a picture an emergency key may be on (PictureCodec.kt,
+/// qrText).
+pub fn Reader.key(r: Reader, rgba: [u8], w: u64, h: u64) -> Option<str> {
+    if !sized(rgba.len(), w, h, 4) { return .None }
+    let l = zxing.bits.Light.from_rgba(rgba, w, h)
+    defer l.wipe()
+    try {
+        let m = zxing.bits.hybrid(l)?
+        defer m.wipe()
+        .Some(qr(r, m, true)?)
+    } catch { _ => .None }
+}
+
+/// The desktop app's four tries (QrCodes.kt, decode).
+fn four(r: Reader, l: zxing.bits.Light) -> Option<str> fails { zxing.bits.No } {
+    for t in 0..4 {
+        try {
+            let m = if t == 2 { zxing.bits.global(l)? } else { zxing.bits.hybrid(l)? }
+            defer m.wipe()
+            if t == 3 {
+                let zxing.qr.Said { text, .. } = zxing.qr.said(zxing.find.pure(m)?, r.qr)?
+                return .Some(move text)
+            }
+            return .Some(qr(r, m, t != 1)?)
+        } catch { e => if e == .Broken { fail e } }
+    }
+    .None
+}
+
+/// Every QR code in a picture, the first one read first (QrCodes.kt,
+/// decodeAll).
+pub fn Reader.all(r: Reader, rgba: [u8], w: u64, h: u64) -> Vec<str> {
+    if !sized(rgba.len(), w, h, 4) { return [] }
+    let l = zxing.bits.Light.from_rgba(rgba, w, h)
+    defer l.wipe()
+    let out: Vec<str> = []
+    try {
+        let first = four(r, l)?
+        if move first is .Some(t) { out.push(move t) }
+    } catch { _ => { return [] } }
+    try {
+        let m = zxing.bits.hybrid(l)?
+        defer m.wipe()
+        several(r, m, mut out)?
+    } catch { e => if e == .Broken { for t in mut out { t.zeroize() }; out = [] } }
+    out
+}
+
+/// As the first of [`Reader.all`], alone (QrCodes.kt, decode).
+pub fn Reader.desktop(r: Reader, rgba: [u8], w: u64, h: u64) -> Option<str> {
+    if !sized(rgba.len(), w, h, 4) { return .None }
+    let l = zxing.bits.Light.from_rgba(rgba, w, h)
+    defer l.wipe()
+    try { four(r, l)? } catch { _ => .None }
+}
+
+/// Codes that belong together make one text, after the others.
+fn several(r: Reader, m: zxing.bits.Matrix, mut out: Vec<str>) fails { zxing.bits.No } {
+    let found: Vec<(u32, u64, str)> = []
+    for c in move zxing.find.many(m)? {
+        try {
+            let zxing.qr.Said { text, part } = zxing.qr.said(move c, r.qr)?
+            if part is .Some(n) { found.push((n, found.len(), move text)) } else { once(mut out, move text) }
+        } catch { e => if e == .Broken { for f in mut found { f.2.zeroize() }; fail e } }
+    }
+    if found.is_empty() { return }
+    found.sort_by({ (a: (u32, u64, str), b: (u32, u64, str)) -> Ordering => if a.0 != b.0 { a.0.cmp(b.0) } else { a.1.cmp(b.1) } })
+    let size: u64 = 24
+    for f in found { size = size + f.2.len() }
+    let t = std.text.with_capacity(size)
+    for f in mut found { t.push(f.2); f.2.zeroize() }
+    once(mut out, move t)
+}
+
+fn once(mut out: Vec<str>, move t: str) {
+    for o in out { if o == t { t.zeroize(); return } }
+    out.push(move t)
+}
+
+/// The PDF417 in a picture, as it is or turned a quarter (Pdf417.kt).
+pub fn Reader.licence(r: Reader, rgba: [u8], w: u64, h: u64) -> Option<str> {
+    if !sized(rgba.len(), w, h, 4) { return .None }
+    let l = zxing.bits.Light.from_rgba(rgba, w, h)
+    defer l.wipe()
+    try {
+        let first = either(r, l)?
+        if first.is_some() { return first }
+        let q = l.quarter()
+        defer q.wipe()
+        either(r, q)?
+    } catch { _ => .None }
+}
+
+fn either(r: Reader, l: zxing.bits.Light) -> Option<str> fails { zxing.bits.No } {
+    for second in [false, true] {
+        try {
+            let m = if second { zxing.bits.global(l)? } else { zxing.bits.hybrid(l)? }
+            defer m.wipe()
+            return .Some(zxing.pdf.find(m, r.shapes, r.pdf)?)
+        } catch { e => if e == .Broken { fail e } }
+    }
+    .None
+}

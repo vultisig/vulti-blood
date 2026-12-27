@@ -1,0 +1,14 @@
+front: at 1798397605.3 the board holds 2 bytes
+front: at 1798397613.6 the board holds 4 bytes
+front: at 1798397615.7 the board holds 11 bytes
+front: at 1798397675.7 the board holds 0 bytes
+front: gone 60.0 s after the copy was seen
+ended: at 1798397715.5 the board holds 2 bytes
+ended: at 1798397724.1 the board holds 4 bytes
+ended: at 1798397725.9 the board holds 11 bytes
+clip:5: command not found: xcrun simctl terminate 26781C69-E448-45B8-B5D5-4608276DE471 org.vulti.blood
+ended: then: xcrun simctl terminate 26781C69-E448-45B8-B5D5-4608276DE471 org.vulti.blood
+ended: at 1798397785.6 the board holds 0 bytes
+ended: gone 59.7 s after the copy was seen
+
+[exited with code 0]

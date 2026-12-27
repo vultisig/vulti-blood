@@ -2,7 +2,8 @@
 # lib.sh VULTI CORE OUT.so ABI [CALLS]     the watch's libvulti_ffi.so: UniFFI's symbols over the Blood core.
 #   VULTI: a checkout of the app at 3f6bfc16, read only.  CORE: a folder of mac/blood-ffi/build.sh for the same target.
 #   ABI: arm64-v8a, armeabi-v7a, or host (Linux x86-64, for the engine's own tests).  CALLS: wear/calls.txt; without it, every call.
-# The layer in C is android/bindings, unchanged; this adds the 32-bit target and leaves out what the watch does not reach.
+# The layer in C is android/bindings, unchanged; this adds the 32-bit target. With CALLS it leaves out what the watch does not reach (stubs.py)
+# and remembers two constants (same.c).
 # EXPERIMENT. Nothing ships; no cryptographer has read any of it.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); bind=$here/../android/bindings
@@ -21,12 +22,14 @@ esac
 if [ -n "$cc" ]; then B=$(ls -d "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin); CC=$B/$cc NM=$B/llvm-nm STRIP=$B/llvm-strip more="-lm -ldl -Wl,-z,max-page-size=$page"
 else CC=clang NM=nm STRIP=strip more="-lm -ldl -lpthread"; fi
 absent= extra=
-if [ -n "$calls" ]; then python3 "$here/stubs.py" "$kt" "$calls" "$w"; absent="-include $w/absent.h" extra=$w/absent.c; fi
+if [ -n "$calls" ]; then python3 "$here/stubs.py" "$kt" "$calls" "$w"; absent="-include $w/absent.h" extra="$w/absent.c $here/same.c"
+    for n in cosigner_first_id cosigner_last_id; do echo "#define uniffi_vulti_ffi_fn_func_$n vw_real_func_$n"; done >> "$w/absent.h"
+fi
 grep -oE 'external fun \w+' "$kt" | awk '{print $3}' | sort -u > "$w/wanted"
 { echo '{ global:'; sed 's/$/;/' "$w/wanted"; echo 'local: *; };'; } > "$w/map"
 flags="-std=c11 -O2 -fPIC -fvisibility=hidden -ffunction-sections -fdata-sections -Wall -Wextra -Werror -I$bind -I$w -I$core"
 for f in "$bind/vu.c" "$bind/calls.c" "$w/gen.c"; do $CC $flags $absent -c "$f" -o "$w/$(basename "$f" .c).o"; done
-[ -z "$extra" ] || $CC $flags -c "$extra" -o "$w/absent.o"
+for f in $extra; do $CC $flags -c "$f" -o "$w/$(basename "$f" .c).o"; done
 $CC -shared -o "$out" "$w"/*.o "$core/libvulti_blood.a" -Wl,--version-script="$w/map" -Wl,--gc-sections -Wl,--no-undefined -Wl,-soname,libvulti_ffi.so $more ${LDFLAGS:-}
 $NM -D --defined-only "$out" | awk '{ sub("@.*", "", $NF); print $NF }' | grep -E '^(uniffi|ffi)_' | sort > "$w/exported"
 diff "$w/wanted" "$w/exported"

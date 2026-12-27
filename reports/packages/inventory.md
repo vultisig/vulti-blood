@@ -1,6 +1,6 @@
 # Third-party packages: what each target links, and what becomes Blood
 
-**State, 2026-12-27:** port 1, the card reader, is done on x86-64 (`ocr.md`). Port 2, ZXing, is being written. Port 3, D-Bus, is the Linux desktop session's. PDFBox is not ported: `pdf.md` says what would serve instead. The desktop came into scope after this was written (decision 60).
+**State, 2026-12-27:** port 1, the card reader, is done on x86-64 (`ocr.md`). Port 2, ZXing, reading and writing, is done on x86-64 (`zxing.md`). Port 3, D-Bus, is the Linux desktop session's. PDFBox is not ported: `pdf.md` says what would serve instead. The desktop came into scope after this was written (decision 60).
 
 2026-12-27, for decision 58, point 7. The released app `vultisig/vulti` at `3f6bfc16`, READ. An experiment; nothing ships.
 
@@ -52,7 +52,7 @@ No Swift package. Only Apple's frameworks: **keep, they are the platform's** (ke
 |---|---|---|---:|---|
 | **ONNX Runtime 1.32.0**, own build | MIT (and what it includes) | `PaddleOcr.kt`: two sessions, `run` | about 3.1 MB a slice, by the app's document; not built here | **PORT 1** `blood/pkg_ocr` |
 | PaddleOCR PP-OCRv3 models | Apache-2.0 | the two networks | 11,481,224 | keep: data |
-| **ZXing core 3.5.3** | Apache-2.0 | read: QR in camera frames and pictures, PDF417 on licences; write: QR | not measured | **PORT 2** `blood/pkg_zxing`; writing a QR exists (`ui_app/core/qr.blood`), to be compared with ZXing's |
+| **ZXing core 3.5.3** | Apache-2.0 | read: QR in camera frames and pictures, PDF417 on licences; write: QR | not measured | **DONE** `blood/pkg_zxing`, writing too: `ui_app/core/qr.blood` writes bytes only, so larger codes than the app's |
 | JNA 5.17.0 | Apache-2.0 or LGPL-2.1 | Kotlin calls the core and tailcat | 165,992 | **drop**: no Kotlin core left to call from |
 | CameraX 1.4.2 (camera2, lifecycle, view) | Apache-2.0 | preview, frames, a photo | 33,840 native; Java not measured | **keep a door**: Android's Camera2 directly is possible, a rewrite in Java, not Blood |
 | androidx.biometric 1.1.0 | Apache-2.0 | `BiometricPrompt` | not measured | keep, the platform's; a door of its own needs only the framework's class |
@@ -74,7 +74,7 @@ JNA, Compose, activity: as on the phone. Nothing of its own.
 |---|---|---|---|
 | Compose Desktop 1.12.2, Skiko 0.150.2 (Skia), coroutines, a Java 17 runtime | Apache-2.0; BSD-3; GPL-2 with exception | screens | replaced by the toolkit, if the desktop is wanted |
 | **PDFBox 3.0.8**, fontbox, pdfbox-io, commons-logging | Apache-2.0 | `PdfPages.kt`: open from memory, count, page box, draw at 110 dpi | **PORT 4**, the largest: fonts, images, shadings, blending. Months, not days |
-| ZXing 3.5.3 | Apache-2.0 | as Android, and every code in one picture | port 2 |
+| ZXing 3.5.3 | Apache-2.0 | as Android, and every code in one picture | done |
 | **dbus-java 5.2.2** | MIT | lock and sleep signals, notifications, joining a Wi-Fi network | **PORT 3** `blood/pkg_dbus`: the message format, the login, calls and signals |
 | JNA, jna-platform 5.17.0 | Apache-2.0 or LGPL-2.1 | libsecret; Windows' own calls | drop: Blood calls C itself |
 | jmdns | Apache-2.0 | above | ported |

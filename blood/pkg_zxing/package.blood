@@ -1,0 +1,5 @@
+Package {
+    name: "zxing"
+    version: "0.1.0"
+    ffi: Ffi { symbols: ["vb_zxing_read", "vb_zxing_timed", "vb_zxing_qr_text", "vb_zxing_pdf_text", "vb_zxing_qr_mend", "vb_zxing_draw"] }
+}

@@ -1,0 +1,243 @@
+// What a PDF417's codewords say, after ZXing 3.5.3's
+// pdf417.decoder.DecodedBitStreamParser.
+namespace zxing.pdf_text
+
+/// Bytes gathered until the character set changes, and the text so far.
+struct Made { bytes: Vec<u8>, set: zxing.text.Set, text: str }
+
+fn Made.new(n: u64) -> Made { Made { bytes: Vec.with_capacity(n), set: .Latin1, text: zxing.text.room(n) } }
+
+fn Made.add(mut m: Made, c: u32) { m.bytes.push((c & 255).to_u8()) }
+
+fn Made.flush(mut m: Made) { zxing.text.add(mut m.text, m.bytes, m.set); m.bytes.zeroize(); m.bytes.clear() }
+
+fn Made.change(mut m: Made, to: u32) fails { zxing.bits.No } {
+    m.flush()
+    let .Some(s) = zxing.text.named(to.to_i64()) else { fail zxing.bits.No.Nothing }
+    m.set = s
+}
+
+fn Made.wipe(mut m: Made) { m.bytes.zeroize(); m.text.zeroize() }
+
+/// One past the last is an error of ZXing's own.
+fn at(w: [u32], i: u64) -> u32 fails { zxing.bits.No } { if i >= w.len() { fail zxing.bits.No.Broken }; w[i] }
+
+/// The text of the mended codewords.
+pub fn read(mut w: [u32], checks: u64) -> str fails { zxing.bits.No } {
+    if w.len() < 4 || w[0].to_u64() > w.len() { fail zxing.bits.No.Nothing }
+    if w[0] == 0 { if checks < w.len() { w[0] = (w.len() - checks).to_u32() } else { fail zxing.bits.No.Nothing } }
+    // A codeword is two letters at most, or 45 digits for fifteen.
+    let m = Made.new(3 * w.len() + 8)
+    let named = try { all(w, mut m)? } catch { e => { m.wipe(); fail e } }
+    if m.bytes.is_empty() && m.text.is_empty() && !named { m.wipe(); fail zxing.bits.No.Nothing }
+    m.flush()
+    let Made { text, .. } = move m
+    text
+}
+
+/// Whether there was a file's name for several codes that belong together.
+fn all(w: [u32], mut m: Made) -> bool fails { zxing.bits.No } {
+    let end = w[0].to_u64()
+    let named = false
+    let i = letters(w, 1, mut m)?
+    while i < end {
+        let c = at(w, i)?
+        i = i + 1
+        match c {
+            900 => { i = letters(w, i, mut m)? }
+            901 | 924 => { i = bytes(w, i, c == 924, mut m)? }
+            913 => { m.add(at(w, i)?); i = i + 1 }
+            902 => { i = digits(w, i, mut m)? }
+            927 => { m.change(at(w, i)?)?; i = i + 1 }
+            926 => { i = i + 2 }
+            925 => { i = i + 1 }
+            928 => { i = parts(w, i)?; named = true }
+            922 | 923 => { fail zxing.bits.No.Nothing }
+            _ => { i = letters(w, i - 1, mut m)? }
+        }
+    }
+    named
+}
+
+@derive(Copy, Eq)
+enum Mode { Upper, Lower, Mixed, Marks, OneUpper, OneMark }
+
+const MARKS: [u8; 29] = b";<>@[\\]_`~!\r\t,:\n-.$/\"|*()?{}'"
+const MIXED: [u8; 25] = b"0123456789&\r\t,:#-.$/+%*=^"
+
+/// Text two letters a codeword, to the next change of mode.
+fn letters(w: [u32], from: u64, mut m: Made) -> u64 fails { zxing.bits.No } {
+    let end = w[0].to_u64()
+    if from > end { fail zxing.bits.No.Broken }
+    let i = from
+    let mode = Mode.Upper
+    // What a shift goes back to; what later text begins in.
+    let (after, kept) = (mode, mode)
+    while i < end {
+        let c = at(w, i)?
+        i = i + 1
+        if c < 900 { one(c / 30, mut mode, mut after, mut kept, mut m); one(c % 30, mut mode, mut after, mut kept, mut m); continue }
+        match c {
+            900 => one(900, mut mode, mut after, mut kept, mut m),
+            901 | 924 | 902 | 928 | 923 | 922 => { return i - 1 }
+            913 => {
+                let b = at(w, i)?
+                i = i + 1
+                if mode == .OneUpper { mode = after } else { if mode == .OneMark { mode = after }; m.add(b) }
+            }
+            927 => {
+                // The set changes; a shift not used is forgotten.
+                mode = kept
+                after = kept
+                m.change(at(w, i)?)?
+                i = i + 1
+                if i > end { fail zxing.bits.No.Nothing }
+            }
+            _ => {}
+        }
+    }
+    i
+}
+
+/// One half of a codeword, or 900.
+fn one(v: u32, mut mode: Mode, mut after: Mode, mut kept: Mode, mut m: Made) {
+    let now = mode
+    if now == .OneUpper || now == .OneMark { mode = after }
+    match now {
+        .Upper | .OneUpper => {
+            if v < 26 { m.add(65 + v) } else if v == 26 { m.add(32) }
+            else if v == 900 { mode = .Upper; if now == .Upper { kept = .Upper } }
+            else if now == .Upper {
+                if v == 27 { mode = .Lower; kept = mode } else if v == 28 { mode = .Mixed; kept = mode } else if v == 29 { after = .Upper; mode = .OneMark }
+            }
+        }
+        .Lower => {
+            if v < 26 { m.add(97 + v) } else if v == 26 { m.add(32) }
+            else if v == 27 { after = .Lower; mode = .OneUpper } else if v == 28 { mode = .Mixed; kept = mode }
+            else if v == 29 { after = .Lower; mode = .OneMark } else if v == 900 { mode = .Upper; kept = mode }
+        }
+        .Mixed => {
+            if v < 25 { m.add(MIXED[v.to_u64()].to_u32()) } else if v == 25 { mode = .Marks; kept = mode } else if v == 26 { m.add(32) }
+            else if v == 27 { mode = .Lower; kept = mode } else if v == 28 || v == 900 { mode = .Upper; kept = mode }
+            else if v == 29 { after = .Mixed; mode = .OneMark }
+        }
+        .Marks | .OneMark => {
+            if v < 29 { m.add(MARKS[v.to_u64()].to_u32()) }
+            else { mode = .Upper; if now == .Marks { kept = mode } }
+        }
+    }
+}
+
+/// Six bytes for five codewords, and one for one at the end.
+fn bytes(w: [u32], from: u64, even: bool, mut m: Made) -> u64 fails { zxing.bits.No } {
+    let end = w[0].to_u64()
+    let i = from
+    while i < end {
+        while i < end && at(w, i)? == 927 { m.change(at(w, i + 1)?)?; i = i + 2 }
+        if i >= end || at(w, i)? >= 900 { return i }
+        let (v, n) = (0u64, 0u64)
+        loop {
+            v = 900 * v + at(w, i)?.to_u64()
+            i = i + 1
+            n = n + 1
+            if !(n < 5 && i < end && at(w, i)? < 900) { break }
+        }
+        if n == 5 && (even || (i < end && at(w, i)? < 900)) {
+            for k in 0..6 { m.add(((v >> (8 * (5 - k)).to_u32()) & 255).to_u32()) }
+            continue
+        }
+        i = i - n
+        while i < end {
+            let c = at(w, i)?
+            i = i + 1
+            if c < 900 { m.add(c) } else if c == 927 { m.change(at(w, i)?)?; i = i + 1 } else { return i - 1 }
+        }
+    }
+    i
+}
+
+/// Digits, 44 for fifteen codewords.
+fn digits(w: [u32], from: u64, mut m: Made) -> u64 fails { zxing.bits.No } {
+    let end = w[0].to_u64()
+    let i = from
+    let (n, done) = (0u64, false)
+    let g: [u32; 15] = [0; 15]
+    while i < end && !done {
+        let c = at(w, i)?
+        i = i + 1
+        if i == end { done = true }
+        if c < 900 { g[n] = c; n = n + 1 }
+        else if c == 900 || c == 901 || c == 924 || c == 928 || c == 923 || c == 922 || c == 927 { i = i - 1; done = true }
+        if n > 0 && (n % 15 == 0 || c == 902 || done) { number(g, n, mut m)?; n = 0 }
+    }
+    i
+}
+
+/// `n` codewords as one number: a 1, which is left out, and its digits.
+fn number(g: [u32; 15], n: u64, mut m: Made) fails { zxing.bits.No } {
+    let limbs: [u64; 6] = [0; 6]
+    for i in 0..n {
+        let more = g[i].to_u64()
+        for k in 0..6 { let v = limbs[k] * 900 + more; limbs[k] = v % 1_000_000_000; more = v / 1_000_000_000 }
+    }
+    let begun = false
+    for k in 0..6 {
+        let by: u64 = 100_000_000
+        let v = limbs[5 - k]
+        while by > 0 {
+            let d = v / by % 10
+            by = by / 10
+            if begun { m.add(48 + d.to_u32()) }
+            else if d != 0 { if d != 1 { fail zxing.bits.No.Nothing }; begun = true }
+        }
+    }
+    if !begun { fail zxing.bits.No.Nothing }
+}
+
+/// Which of several codes this is, and more about them: the app has no use
+/// for it, but what is not right in it makes the whole code none.
+fn parts(w: [u32], from: u64) -> u64 fails { zxing.bits.No } {
+    let end = w[0].to_u64()
+    if from + 2 > end { fail zxing.bits.No.Nothing }
+    let g: [u32; 15] = [0; 15]
+    g[0] = at(w, from)?
+    g[1] = at(w, from + 1)?
+    let spare = Made.new(16)
+    defer spare.wipe()
+    // The two may be over 899 here, and still make a number.
+    number(g, 2, mut spare)?
+    let i = from + 2
+    let start = i
+    while i < end && at(w, i)? != 922 && at(w, i)? != 923 { i = i + 1 }
+    if i == start { fail zxing.bits.No.Nothing }
+    let _ = at(w, i)?
+    while i < end {
+        let c = at(w, i)?
+        i = i + 1
+        if c == 922 { continue }
+        if c != 923 { fail zxing.bits.No.Nothing }
+        let kind = at(w, i)?
+        let m = Made.new(2 * w.len() + 8)
+        defer m.wipe()
+        match kind {
+            0 | 3 | 4 => { i = letters(w, i + 1, mut m)? }
+            1 | 2 | 5 | 6 => {
+                i = digits(w, i + 1, mut m)?
+                if !fits(m.bytes, if kind == 1 || kind == 6 { 0x7fff_ffff } else { 0x7fff_ffff_ffff_ffff }) { fail zxing.bits.No.Nothing }
+            }
+            _ => { fail zxing.bits.No.Nothing }
+        }
+    }
+    i
+}
+
+fn fits(b: [u8], most: u64) -> bool {
+    if b.is_empty() { return false }
+    let v: u64 = 0
+    for c in b {
+        let d = (c - 48).to_u64()
+        if v > (most - d) / 10 { return false }
+        v = 10 * v + d
+    }
+    true
+}

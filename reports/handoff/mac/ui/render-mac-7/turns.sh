@@ -1,0 +1,2 @@
+# turns.sh FILM : each turn's pictures, badge left, width x height; * = 2 or more points of the width missing
+f=$1; awk '$4<8500{print $1}' $f.txt | awk 'NR==1{s=$1;p=$1;next} $1>p+4{print s,p; s=$1} {p=$1} END{print s,p}' | while read a b; do echo "--- pictures $a to $b"; ./badge $f $((a-3)) $((b+3)) | awk '/^[0-9]/{l=$3;w=$5;h=$7; if (h<62) printf "%s l%s %sx%s%s; ",$1,l,w,h,($8?"*":"")}'; echo; done

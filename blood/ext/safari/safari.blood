@@ -1,0 +1,51 @@
+// apple/SafariExtension/SafariWebExtensionHandler.swift without its class. Safari hands each message of the extension's to its native side; this carries it to
+// the app over the socket in the app group's folder, where the app lets in nobody but this extension. It holds no key and decides nothing.
+//
+// A trap in a library gives 0, so 0 is never a good answer here.
+namespace safari
+
+/// The app is there, and closed: it does so at once on a program that is not its own.
+const CLOSED: i64 = -1
+/// The answer is empty, or longer than `out`.
+const NO_ANSWER: i64 = -2
+/// What is not for a socket at all: no path, or no message.
+const NOT_A_MESSAGE: i64 = -3
+/// Nobody answers at `path`: this less the system's number for why.
+const NOBODY: i64 = -1000
+
+/// One message to the app's socket at `path` and its answer into `out`: how many bytes, or one of the above. SECRET, both: they go through memory that is
+/// wiped. What Objective-C has of them is its own.
+@export("vulti_safari_relay")
+pub fn vulti_safari_relay(path: [u8], message: [u8], mut out: [u8]) -> i64 {
+    if path.is_empty() || message.is_empty() { return NOT_A_MESSAGE }
+    let at = std.text.from_utf8_slice(path) ?? { return NOT_A_MESSAGE }
+    provide { std.os.Libc } {
+        match move (try std.os.unix_connect(at)) {
+            .Ok(s) => {
+                let n = exchange(s, message, mut out)
+                std.os.close_quiet(move s)
+                n
+            }
+            .Err(e) => NOBODY - e.code.to_i64()
+        }
+    }
+}
+
+/// 1: this message may start the app; 2: never, since a page or the popup asks it by itself (an agent's fill, on every page; a member's ask for a code).
+@export("vulti_safari_starts")
+pub fn vulti_safari_starts(message: [u8]) -> i64 {
+    if relay.begins("\"type\"", message, "\"agent-") || relay.says("\"type\"", message, "\"code-ask-status\"") { 2 } else { 1 }
+}
+
+fn exchange(app: std.os.Fd, message: [u8], mut out: [u8]) -> i64 needs { std.os.Libc } {
+    if message.len() > relay.MAX_FRAME { return CLOSED }
+    let room = relay.frame_room()
+    room.push_u32_le(message.len().to_u32())
+    room.push_bytes(message)
+    let sent = relay.write_all(app, room.view_of())
+    room.truncate_zeroize(0)
+    let got = if sent { relay.read_frame(app, 0, mut room) } else { relay.Got.End }
+    let n = if got != .Frame { CLOSED } else { let b = relay.body(room); if b.is_empty() || b.len() > out.len() { NO_ANSWER } else { std.slice.copy_bytes(mut out, b).to_i64() } }
+    room.zeroize()
+    n
+}

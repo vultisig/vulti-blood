@@ -1,11 +1,12 @@
 # Vulti's Android app with Blood's screens on Blood's core
 
-EXPERIMENT, for test vaults alone: nothing ships, no cryptographer has read any of it, the device's keys lie in a file. What is there and what is missing: `reports/android/ui-plan.md`.
+EXPERIMENT, for test vaults alone: nothing ships, no cryptographer has read any of it. What is there and what is missing: `reports/android/ui-plan.md`.
 
 | | |
 |---|---|
 | `entry.blood` | in the place of `blood/ui_app/main.blood`: the four functions the toolkit's View calls |
-| `java/` | `Main`, the one Activity. All else that is Java is the toolkit's |
+| `phone.blood`, `phone.c` | the phone's side of the app's services `Keys` and `Host`, and the way to Java |
+| `java/` | `Main`, the one Activity; `Phone`, what Blood asks for; `DeviceKeys`, Android's keystore; `Reminder`. All else that is Java is the toolkit's |
 | `workspace.sh`, `package.blood` | `blood/ui_app`'s workspace, made one Android library |
 | `apk.sh` | the library as a test app, without Gradle |
 | `res/`, `symbols.py` | the screens' symbols as Android drawables, and what made them |
@@ -17,5 +18,5 @@ export BLOOD_SRC=<vultisig/blood at vulti/ui-android> BLOOD_STD_STORE=<its std> 
 android/ui_shell/workspace.sh $W                      # EMULATOR=1 for an x86-64 emulator; UI_TREE=1 for the toolkit as it lies in BLOOD_SRC
 (cd $W && blood build app --emit cdylib --target android-arm64 -o libapp.so)
 android/ui_shell/emulator/f16.py libapp.so libemu.so  # for the emulator alone
-android/ui_shell/apk.sh libapp.so vulti-blood.apk
+WORDS=<vulti>/i18n/words android/ui_shell/apk.sh libapp.so vulti-blood.apk
 ```

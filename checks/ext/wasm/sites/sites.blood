@@ -1,0 +1,23 @@
+// The extension's rules on hosts that need neither the page nor the browser (background.js: lastTwo, mayShareSite, sharedSite, cardProvider).
+namespace sites
+
+const SHARED: [str; 24] = ["github.io", "gitlab.io", "pages.dev", "workers.dev", "vercel.app", "netlify.app", "herokuapp.com", "web.app", "firebaseapp.com", "appspot.com", "blogspot.com", "wordpress.com",
+    "cloudfront.net", "amazonaws.com", "azurewebsites.net", "windows.net", "glitch.me", "repl.co", "replit.app", "replit.dev", "ngrok.io", "ngrok-free.app", "onrender.com", "fly.dev"]
+
+fn undot(h: [u8]) -> [u8] { if h.len() > 0 && h[h.len() - 1] == 46 { h[0..h.len() - 1] } else { h } }
+fn last_two(h: [u8]) -> [u8] {
+    let i = h.len()
+    let dots: u64 = 0
+    while i > 0 { if h[i - 1] == 46 { dots += 1; if dots == 2 { return h[i..] } }; i -= 1 }
+    h
+}
+fn same(a: [u8], b: [u8]) -> bool { if a.len() != b.len() { return false }; for i in 0..a.len() { if a[i] != b[i] { return false } }; true }
+fn under(h: [u8], name: str) -> bool {
+    let n = name.len()
+    if h.len() < n || (h.len() > n && h[h.len() - n - 1] != 46) { return false }
+    same(h[h.len() - n..], std.bytes.of_str(name))
+}
+@export("vs_may_share")
+pub fn vs_may_share(a: [u8], b: [u8]) -> i32 { if a.len() > 0 && b.len() > 0 && same(last_two(undot(a)), last_two(undot(b))) { 1 } else { 0 } }
+@export("vs_shared")
+pub fn vs_shared(h: [u8]) -> i32 { for s in SHARED { if under(undot(h), s) { return 1 } }; if under(undot(h), "myshopify.com") { 1 } else { 0 } }

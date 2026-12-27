@@ -1,0 +1,78 @@
+#!/bin/sh
+# The Linux app as a .deb and a .rpm: the same tree in both.
+#   build.sh APP HELPERS RESOURCES WGPU OUT
+# APP: the program (linux/ui_shell). HELPERS: the folder of vulti-mcp and vulti-native-host (linux/ui_shell/helpers.sh). RESOURCES: words/, symbols.otf, version.
+# WGPU: libwgpu_native.so, stripped here. Needs dpkg-dev, rpm, patchelf, fakeroot. An experiment for test vaults: names of its own, beside the released app.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd); app=$1 helpers=$2 res=$3 wgpu=$4; mkdir -p "$5"; out=$(cd "$5" && pwd)
+name=vulti-blood version=${VERSION:-0.1.0} arch=$(dpkg --print-architecture)
+t=$(mktemp -d); trap 'rm -rf "$t"' EXIT; r=$t/root; o=$r/opt/$name
+install -d "$o/bin" "$o/lib" "$o/share/$name"
+install -m 0755 "$app" "$o/bin/$name"; install -m 0755 "$helpers/vulti-mcp" "$helpers/vulti-native-host" "$o/bin/"
+install -m 0644 "$wgpu" "$o/lib/libwgpu_native.so"; strip --strip-unneeded "$o/lib/libwgpu_native.so"
+strip "$o/bin/$name" "$o/bin/vulti-mcp" "$o/bin/vulti-native-host"
+patchelf --set-rpath '$ORIGIN/../lib' "$o/bin/$name"
+cp -RL "$res/words" "$res/symbols.otf" "$res/version" "$o/share/$name/"
+f=$here/files
+install -D -m 0644 "$f/$name.desktop" "$r/usr/share/applications/$name.desktop"
+install -D -m 0644 "$f/$name.png" "$r/usr/share/icons/hicolor/512x512/apps/$name.png"
+install -D -m 0644 "$f/org.vulti.blood.desktop.policy" "$r/usr/share/polkit-1/actions/org.vulti.blood.desktop.policy"
+install -D -m 0644 "$f/$name-remind.service" "$r/usr/lib/systemd/user/$name-remind.service"; install -D -m 0644 "$f/$name-remind.timer" "$r/usr/lib/systemd/user/$name-remind.timer"
+install -D -m 0644 "$f/copyright" "$r/usr/share/doc/$name/copyright"
+find "$r" -type d -exec chmod 0755 {} +; find "$o/share" -type f -exec chmod 0644 {} +
+desktop-file-validate "$r/usr/share/applications/$name.desktop"
+says="Password manager kept across your devices (an experiment, for test vaults)"
+# It draws through Vulkan alone: Mesa's drivers have one that needs no graphics card. What it links, by the distribution's own tool; and what it calls by name or asks over D-Bus.
+mkdir -p "$t/debian"; echo "Source: $name" > "$t/debian/control"
+needs=$(cd "$t" && dpkg-shlibdeps -O -l"$o/lib" "$o"/bin/* "$o/lib/libwgpu_native.so" 2>/dev/null | sed 's/^shlibs:Depends=//')
+install -d "$r/DEBIAN"; kb=$(du -sk --exclude=DEBIAN "$r" | cut -f1)
+cat > "$r/DEBIAN/control" <<C
+Package: $name
+Version: $version-1
+Architecture: $arch
+Maintainer: vulti-admin <32980929+vulti-admin@users.noreply.github.com>
+Installed-Size: $kb
+Depends: $needs, libvulkan1, mesa-vulkan-drivers | vulkan-icd, xdg-utils, polkitd | policykit-1
+Recommends: xdg-desktop-portal, gnome-keyring | org.freedesktop.secrets, fonts-dejavu-core | fonts-liberation
+Section: utils
+Priority: optional
+Homepage: https://github.com/vultisig/vulti-blood
+Description: $says
+ The Vulti desktop app on the Blood core. For test vaults alone: nobody has read its cryptography yet.
+C
+install -m 0755 "$f/after-install" "$r/DEBIAN/postinst"; install -m 0755 "$f/before-remove" "$r/DEBIAN/prerm"; install -m 0755 "$f/after-remove" "$r/DEBIAN/postrm"
+fakeroot dpkg-deb --root-owner-group -Zxz -b "$r" "$out/${name}_$version-1_$arch.deb" > /dev/null
+rm -rf "$r/DEBIAN"
+cat > "$t/$name.spec" <<S
+Name: $name
+Version: $version
+Release: 1
+Summary: $says
+License: Apache-2.0
+URL: https://github.com/vultisig/vulti-blood
+Requires: vulkan-loader, mesa-vulkan-drivers, xdg-utils, polkit
+Recommends: xdg-desktop-portal, gnome-keyring
+# The library in the package is its own.
+%global __requires_exclude ^libwgpu_native
+%global __provides_exclude_from ^/opt/
+%global _build_id_links none
+%global __strip /bin/true
+%global _binary_payload w19.xzdio
+%description
+The Vulti desktop app on the Blood core. For test vaults alone: nobody has read its cryptography yet.
+%files
+%defattr(-,root,root)
+/opt/$name
+/usr/share/applications/$name.desktop
+/usr/share/icons/hicolor/512x512/apps/$name.png
+/usr/share/polkit-1/actions/org.vulti.blood.desktop.policy
+/usr/lib/systemd/user/$name-remind.service
+/usr/lib/systemd/user/$name-remind.timer
+%doc /usr/share/doc/$name/copyright
+%post
+$(tail -n +2 "$f/after-install")
+%preun
+$(tail -n +2 "$f/before-remove")
+S
+rpmbuild -bb --quiet --define "_topdir $t/rpm" --define "_rpmdir $out" --define "_rpmfilename %{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm" --buildroot "$r" "$t/$name.spec"
+ls -l "$out"

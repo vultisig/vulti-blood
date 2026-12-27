@@ -1,0 +1,26 @@
+--- a/state.blood
++++ b/state.blood
+@@ -728,6 +728,7 @@
+     s.lay_out()
+     std.text.zeroize(mut query)
+     s.count_uses()
++    s.reveal_again()
+     app.items.filled(mut s)
+     app.sharing.filled(mut s)
+     app.system.filled(mut s)
+@@ -768,6 +769,15 @@
+     m
+ }
+ 
++/// What is revealed is the entry's as it is now, as `CopyRow` draws its value (Common.swift:240): the login may have changed since.
++fn App.reveal_again(mut s: App) {
++    if s.reveal.is_empty() { return }
++    let .Some(i) = s.page_entry() else { return }
++    let t = s.value_shown(s.open.contents.entries[i], s.reveal)
++    defer std.text.zeroize(mut t)
++    if s.seen is .Some(cell) { if t.is_empty() || !app.typed.holds(cell, t) { s.hide() } }
++}
++
+ fn App.lay_out(mut s: App) {
+     let at = s.list.offset()
+     let ask = app.listing.Ask { sort: s.sort, searching: !s.fields[SEARCH].value.is_empty(), letter: s.letter.clone(), flat: s.flat, folded: s.folded.clone() }

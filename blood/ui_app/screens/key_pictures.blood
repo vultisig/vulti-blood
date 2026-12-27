@@ -272,12 +272,17 @@ fn draw_picture_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 const THUMB: f32 = 96.0
 fn thumb_key(i: u64) -> str { "gallery/$i" }
 
+/// The choice is on, and not all of them were asked for. The press that opened it comes after the turn's work, so the next tick must be a turn (`App.looks`),
+/// or they would stay empty until something else woke the app.
+fn thumbs_due(s: App) -> bool { s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding && (s.sharing.pics.thumbs < app.keys.gallery_count() || thumbs_gone(s)) }
+/// Gone with a choice that was left: drawn anew. Not when the window would not have one: it would be asked for ever.
+fn thumbs_gone(s: App) -> bool { s.sharing.pics.thumbs > 0 && s.items.pictures.none.is_empty() && s.items.pictures.have.is_empty() && s.items.pictures.fresh.is_empty() && !s.is_running("sharing") }
+
 /// They are drawn beside the window, two at a time, while the choice is on.
 pub fn want_thumbs(mut s: App) {
     if s.screen != .EmergencyPicture || s.picture.is_some() || s.hiding { return }
     // Kept in the window until the choice is left (`pictures_gone`).
-    // Gone with a choice that was left: drawn anew. Not when the window would not have one: it would be asked for ever.
-    if s.sharing.pics.thumbs > 0 && s.items.pictures.none.is_empty() && s.items.pictures.have.is_empty() && s.items.pictures.fresh.is_empty() && !s.is_running("sharing") { s.sharing.pics.thumbs = 0 }
+    if thumbs_gone(s) { s.sharing.pics.thumbs = 0 }
     let running: u64 = 0
     for r in s.running { if r.what == "sharing" { running += 1 } }
     while running < 2 && s.sharing.pics.thumbs < app.keys.gallery_count() {

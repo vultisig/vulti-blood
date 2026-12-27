@@ -190,6 +190,7 @@ fn round(new: [Sealed]) -> bool needs { app.device.Disk, key_shares.Vc } {
 
 /// The files that come after a round, in their order; and the two halves of them, for the making of Get's stores.
 fn after() needs { app.device.Disk } { for f in app.places.AFTER { same_again(f) } }
+pub fn root_again() needs { app.device.Disk } { same_again(app.places.AFTER[2]) }
 pub fn agent_again() needs { app.device.Disk } { for f in app.places.AFTER[..3] { same_again(f) } }
 pub fn stores_again() needs { app.device.Disk } { for f in app.places.AFTER[3..] { same_again(f) } }
 /// A new file with the same bytes, if there is one.

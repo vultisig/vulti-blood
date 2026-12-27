@@ -38,7 +38,9 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
             o.changes = if changes is .Some(w) { w.fd() } else { -1 }
             // Without a way it opens all the same, with no other device in reach. One `provide` for both: two would be two of the window and of all it calls.
             let way: Option<road.Road> = match move (try open_road(move o)) { .Ok(r) => .Some(move r), .Err(_) => { say("no network"); .None } }
-            let code = provide { app.link.Either(way, held, store, "", called) } { on_threads(own, bell, all) }
+            let logged = std.sync.Shared.new_mutex<str>("")
+            defer std.sync.Shared.release_mutex<str>(move logged)
+            let code = provide { app.link.Either(way, held, store, "", called, logged) } { on_threads(own, bell, all) }
             if move way is .Some(w) { w.close() }
             code
         } }

@@ -1,0 +1,13 @@
+--- a/blood/ui_shell/peer.blood
++++ b/blood/ui_shell/peer.blood
+@@ -37,6 +37,10 @@
+ 
+ /// The sixth word of the token is the process id (`audit_token_to_pid`).
+ fn Token.pid(t: Token) -> i32 { process_id(t.words[5]) }
++
++/// For a system that names the program on a socket by its process id alone (Linux's SO_PEERCRED).
++pub fn Token.of_process(pid: i32) -> Token { let w: [u32; 8] = [0; 8]; if pid > 0 { w[5] = pid.to_u32() }; Token { words: w } }
++pub fn Token.process(t: Token) -> i32 { t.pid() }
+ 
+ /// 0, which is no program's, for a number that cannot be one.
+ fn process_id(w: u32) -> i32 { if w > 2_147_483_647 { 0 } else { w.to_i32() } }

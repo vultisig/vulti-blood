@@ -1,8 +1,8 @@
 // The app as a person starts it on Windows, in the place of core/real_app.blood: one of it for each account, its files in %LOCALAPPDATA%, other devices by the
 // local network and tailcat. All of its names are core/own_name's.
 //
-// STAND-IN, as on Android: this device's keys are software keys in a file of that folder. The released app's are CNG's (the TPM's where there is one) behind
-// Windows Hello; they come with the shell (reports/windows/plan.md). Until then: FOR TEST VAULTS ALONE.
+// This device's keys are Windows' own (keys_win.blood), each use after Windows Hello. With VULTI_TEST_KEYS=1 they are a STAND-IN: software keys in a file of
+// that folder and nobody asked, for a machine without Hello, and FOR TEST VAULTS ALONE. The app never falls back to them by itself.
 namespace app
 
 const USAGE: str = "vulti walk FOLDER SCRIPT... | window FOLDER | plain FILE"
@@ -33,17 +33,35 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
     }
     if !first { return 0 }
     let folder = "$local\\${app.own_name.NAME}"
-    let k = try { soft(folder)? } catch { _ => return 5 }
-    // As with real keys: what forgot to ask fails here too.
-    k.strict = true
-    let keys = std.sync.Shared.new_mutex<app.device.Soft>(move k)
+    if (std.sys.Env.var("VULTI_TEST_KEYS") ?? "") == "1" {
+        let k = try { soft(folder)? } catch { _ => return 5 }
+        // As with real keys: what forgot to ask fails here too.
+        k.strict = true
+        let keys = std.sync.Shared.new_mutex<app.device.Soft>(move k)
+        defer std.sync.Shared.release_mutex<app.device.Soft>(move keys)
+        defer std.sync.Shared.with_mutex<app.device.Soft, ()>(keys, |mut s: app.device.Soft| s.key.wipe())
+        let all = std.sync.Shared.new_mutex<app.keys_win.All>(app.keys_win.All {})
+        defer std.sync.Shared.release_mutex<app.keys_win.All>(move all)
+        return provide { app.device.Guarded(keys), app.keys_win.Cng } { opened(folder, all, false) }
+    }
+    let all = std.sync.Shared.new_mutex<app.keys_win.All>(app.keys_win.All {})
+    let drawn = std.sync.Shared.new_mutex<bool>(false)
+    let code = provide { app.keys_win.Cng } { provide { app.device.Folder(folder.clone()), app.keys_win.Hello } { provide { app.keys_win.Real(names(folder), all, drawn) } { opened(folder, all, true) } } }
+    provide { app.keys_win.Cng } { std.sync.Shared.with_mutex<app.keys_win.All, ()>(all, |mut a: app.keys_win.All| a.end()) }
+    std.sync.Shared.release_mutex<app.keys_win.All>(move all)
+    std.sync.Shared.release_mutex<bool>(move drawn)
+    code
+}
+
+fn names(folder: str) -> app.keys_win.Names { app.keys_win.Names.own(folder.replace("\\", "/")) }
+
+/// `real`: with this device's own keys, which are in `all`; else with the stand-in.
+fn opened(folder: str, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>, real: bool) -> u8 needs { app.device.Keys, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe, app.keys_win.Cng } {
     let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
     defer std.sync.Shared.release_mutex<app.host.Table>(move table)
-    defer std.sync.Shared.release_mutex<app.device.Soft>(move keys)
-    defer std.sync.Shared.with_mutex<app.device.Soft, ()>(keys, |mut s: app.device.Soft| s.key.wipe())
     let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
     defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
-    provide { app.device.Folder(folder.clone()), app.device.Guarded(keys), app.device.Scrap(paper), app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System, app.net_identity.Paper(folder.clone()) } {
+    provide { app.device.Folder(folder.clone()), app.device.Scrap(paper), app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System, app.net_identity.Paper(folder.clone()) } {
         let bell = ui_shell.bell.Bell.new()
         let called = std.sys.Env.var("COMPUTERNAME") ?? "PC"
         let store = app.net_identity.test_store()
@@ -54,12 +72,35 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
         match move (try open_road(move o)) {
             .Ok(way) => {
                 let r = move way
-                let code = provide { app.link.Real(r, held, store) } { beside(folder, bell) }
+                let logged = std.sync.Shared.new_mutex<str>("")
+                defer std.sync.Shared.release_mutex<str>(move logged)
+                let code = provide { app.link.Real(r, held, store, logged) } { if real { on_threads(folder, bell, all) } else { beside(folder, bell) } }
                 r.close()
                 code
             }
             // It opens all the same, with no other device in reach.
-            .Err(_) => provide { app.link.Shelf("$folder\\link", called) } { beside(folder, bell) }
+            .Err(_) => provide { app.link.Shelf("$folder\\link", called) } { if real { on_threads(folder, bell, all) } else { beside(folder, bell) } }
         }
     }
+}
+
+/// `beside`, with this device's keys: each thread has the person's checks of its own.
+fn on_threads(folder: str, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.keys_win.All>>) -> u8 needs { std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.keys_win.Cng, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let jobs = std.sync.Channel.new<(u64, Job)>(0)
+    let answers = std.sync.Channel.new<(u64, Answer)>(0)
+    let (first, second) = (std.sync.Shared.new_mutex<bool>(false), std.sync.Shared.new_mutex<bool>(false))
+    let code: u8 = 0
+    scope {
+        let one = fork { provide { app.host.Quiet, app.keys_win.Hello } { provide { app.keys_win.Real(names(folder), all, first) } { serve(jobs, answers, bell) } } }
+        let two = fork { provide { app.host.Quiet, app.keys_win.Hello } { provide { app.keys_win.Real(names(folder), all, second) } { serve(jobs, answers, bell) } } }
+        code = provide { app.Threads(jobs, answers) } { watched(bell, folder) }
+        std.sync.Channel.close(jobs)
+        std.tasks.Task.join_ok(move one)
+        std.tasks.Task.join_ok(move two)
+    }
+    std.sync.Channel.release(move jobs)
+    std.sync.Channel.release(move answers)
+    std.sync.Shared.release_mutex<bool>(move first)
+    std.sync.Shared.release_mutex<bool>(move second)
+    code
 }

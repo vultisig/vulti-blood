@@ -9,7 +9,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 # The toolkit's commit. Session A moves it; the std store must be built from the same one.
-PIN=93b6799b14e8c78fb4851cc23671f04673614a46
+PIN=e7ba34a673f791a5e045be92b0ffa20f73858a8d
 : "${BLOOD_SRC:?a clone of vultisig/blood at vulti/ui-all}"
 : "${BLOOD_STD_STORE:?the store of its own std: blood build --std-store <folder>, in BLOOD_SRC}"
 to=${1:?the folder to make}; shift
@@ -37,13 +37,14 @@ case ${VB_FOR:-$(uname -s)} in macos|Darwin) cp "$here"/on_mac/*.blood "$to/app/
 # root of any program that has the package: here each is said to be for a Mac alone, or nothing builds on Linux.
 mkdir -p "$to/shell"
 cp -R "$here/../ui_shell" "$to/shell/"
-# The device keys, over CryptoKit in the one Swift file (decision 36), which only a Mac can compile and link. Without its probe, whose main would be a second one.
+# The device keys, over CryptoKit in one Swift file (decision 36), and what another app exports, in another (rows 116 and 118), which only a Mac can compile and link. Without its probe, whose main would be a second one.
 cp -R "$here/../ui_keys" "$to/shell/"; rm -f "$to/shell/ui_keys/main.blood"
 sed -i.was '/^    entry: "ui_keys.main"$/d' "$to/shell/ui_keys/package.blood"; rm "$to/shell/ui_keys/package.blood.was"
 if [ "$(uname -s)" = Darwin ]; then
     mkdir -p "$to/shell/ui_keys/vendor/lib"
-    xcrun swiftc -swift-version 5 -O -parse-as-library -target arm64-apple-macos15.0 -sdk "$(xcrun --show-sdk-path)" -module-name VultiKeys \
-        -emit-library -static "$root/mac/ui-shell/keys/DeviceKeys.swift" -o "$to/shell/ui_keys/vendor/lib/libvulti_keys.a"
+    # One module, one object: the exports' class is found by its name alone, and an archive gives only the objects that something asks for.
+    xcrun swiftc -swift-version 5 -O -wmo -parse-as-library -target arm64-apple-macos15.0 -sdk "$(xcrun --show-sdk-path)" -module-name VultiKeys \
+        -emit-library -static "$root/mac/ui-shell/keys/DeviceKeys.swift" "$root/mac/ui-shell/keys/Exchange.swift" -o "$to/shell/ui_keys/vendor/lib/libvulti_keys.a"
 fi
 python3 - "$to/shell/ui_shell" <<'P'
 import re, sys
@@ -57,7 +58,7 @@ P
 # name in one workspace are refused.
 net="tls secure relaymap tcaddr nacl disco derp wireguard tcp6 tailcat libtailcat bonjour nearby nearby_apple here road"
 rm -rf "$to/blood"
-git -C "$root" archive "$rev" blood/xchacha blood/mlkem $(for n in $net; do echo "blood/net/$n"; done) | tar -xf - -C "$to"
+git -C "$root" archive "$rev" blood/xchacha blood/mlkem blood/pkg_zxing $(for n in $net; do echo "blood/net/$n"; done) | tar -xf - -C "$to"
 # Their calls for C and for the harnesses are not wanted here: with the toolkit in the program each would be a root of it, and ask for C.
 find "$to/blood" -name '*.blood' -exec sed -i.was '/^@export(/d' {} + ; find "$to/blood" -name '*.was' -exec rm {} +
 cmp "$to/app/xchacha/xchacha.blood" "$to/blood/xchacha/xchacha.blood"
@@ -74,4 +75,4 @@ rm "$to/app/agent/sjson.blood"; sed -i.was -e 's/agent\.sjson/sjson/g' -e 's/\([
 for p in "$@"; do patch -s -d "$to/app" -p1 < "$p"; done
 # One small sort in the place of std's, which is made anew for each of the app's 125 calls: half a megabyte.
 python3 "$here/tidy.py" "$to/app"
-echo 'Workspace { members: ["pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "pkg/cbor", "shell/ui_shell", "shell/ui_keys", "blood/xchacha", "blood/mlkem", "blood/net/*", "app"] }' > "$to/workspace.blood"
+echo 'Workspace { members: ["pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "pkg/cbor", "shell/ui_shell", "shell/ui_keys", "blood/xchacha", "blood/mlkem", "blood/pkg_zxing", "blood/net/*", "app"] }' > "$to/workspace.blood"

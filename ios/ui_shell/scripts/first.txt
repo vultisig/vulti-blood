@@ -48,6 +48,6 @@ type tpw-one-two
 press Save
 until amber.example, lamp
 tree
-# The end for the simulator, where Home is pressed by hand.
-leave
+# The app goes to the background (run.sh brings another app to the front, and ours back): the vault is locked.
+out away
 until Unlock

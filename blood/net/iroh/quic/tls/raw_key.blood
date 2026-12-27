@@ -55,14 +55,19 @@ pub linear struct RawClient {
     priv key: tls.ServerKey
     priv public: [u8; 32]
     priv server: [u8; 32]
+    /// ML-KEM's 64 random bytes, until the server has answered.
+    priv fresh: Vec<u8>
 }
 
 /// `seed` is the client's Ed25519 private key; the caller wipes its own copy. `server` is the only key the server may have.
-pub fn RawClient.new(seed: [u8; 32], server: [u8; 32]) -> RawClient {
-    RawClient { key: tls.ServerKey.ed25519(seed), public: std.crypto.ed25519_public(seed), server }
+/// `fresh` is 64 bytes from the system's random source for this connection alone, and not derived from anything: ML-KEM's key is
+/// made of them. The caller wipes its own copy.
+pub fn RawClient.new(seed: [u8; 32], server: [u8; 32], fresh: [u8]) -> RawClient requires fresh.len == 64 {
+    RawClient { fresh: fresh.to_vec(), key: tls.ServerKey.ed25519(seed), public: std.crypto.ed25519_public(seed), server }
 }
 
 pub fn RawClient.wipe(move r: RawClient) {
+    std.mem.volatile_zero_slice(mut r.fresh)
     let RawClient { key, .. } = r
     key.wipe()
 }

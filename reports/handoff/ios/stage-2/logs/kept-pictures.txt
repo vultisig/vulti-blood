@@ -1,0 +1,28 @@
+# with the cover
+2-away-kept-1.png: 1206x2622, 1 colours, #0 covers 100.00%
+2-away-kept-2.png: 1206x2622, 1 colours, #ffffff covers 100.00%
+2-away-kept-3.png: 1206x2622, 1 colours, #ffffff covers 100.00%
+2-away-kept-4.png: 1206x2622, 1 colours, #0 covers 100.00%
+5-away-kept-1.png: 1206x2622, 1 colours, #0 covers 100.00%
+5-away-kept-2.png: 1206x2622, 1 colours, #ffffff covers 100.00%
+5-away-kept-3.png: 1206x2622, 1 colours, #ffffff covers 100.00%
+5-away-kept-4.png: 1206x2622, 1 colours, #0 covers 100.00%
+# NO_COVER=1, the broken copy
+2-away-kept-1.png: 1206x2622, 1 colours, #0 covers 100.00%
+2-away-kept-2.png: 1206x2622, 1 colours, #ffffff covers 100.00%
+2-away-kept-3.png: 1206x2622, 4922 colours, #fff8f7 covers 59.88%
+2-away-kept-4.png: 1206x2622, 4922 colours, #fff8f7 covers 59.88%
+5-away-kept-1.png: 1206x2622, 1 colours, #0 covers 100.00%
+5-away-kept-2.png: 1206x2622, 1 colours, #ffffff covers 100.00%
+5-away-kept-3.png: 1206x2622, 5470 colours, #fff8f7 covers 30.61%
+5-away-kept-4.png: 1206x2622, 5470 colours, #fff8f7 covers 30.61%
+# a pair under way
+2-away-kept-1.png: 1206x2622, 1 colours, #0 covers 100.00%
+2-away-kept-2.png: 1206x2622, 1 colours, #ffffff covers 100.00%
+2-away-kept-3.png: 1206x2622, 1 colours, #0 covers 100.00%
+2-away-kept-4.png: 1206x2622, 1 colours, #ffffff covers 100.00%
+# first.txt's end
+away-kept-1.png: 1206x2622, 1 colours, #ffffff covers 100.00%
+away-kept-2.png: 1206x2622, 1 colours, #0 covers 100.00%
+away-kept-3.png: 1206x2622, 1 colours, #0 covers 100.00%
+away-kept-4.png: 1206x2622, 1 colours, #ffffff covers 100.00%

@@ -1,1 +1,2 @@
 # no verdict: timeout, memory, refused, not compiled
+compiler/query/stage_inst_tests.blood | rc=2 picked=32 executed=31 passed=31 failed=0 skipped=0 refused=1 | prepared blood.query.tape push_hex runs in the VM for short and long slices (depth 0, Direct) vm pass cases=8 refused blood.query.tape into_bytes runs in the VM for empty, short, and heap str: host effects require native execution listed=0 picked=32 executed=31 passed=31 failed=0 skipped=0 refused=1

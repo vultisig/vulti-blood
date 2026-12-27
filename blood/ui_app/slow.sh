@@ -1,6 +1,6 @@
 #!/bin/sh
 # The slow tests, which push.sh does not run: those that hide a key in a picture, or hold values at the edge of what fits. Whoever has pushed under
-# blood/ runs it on what is on main then, and says what it said (CONTRIBUTING.md). About seven minutes on 4 idle cores.
+# blood/ runs it on what is on main then, and says what it said (CONTRIBUTING.md). About twelve minutes on 4 idle cores.
 #   slow.sh <a workspace of its own; it is made anew>        VB_MADE=1: it is there already, and tested as it is
 # All of them in one release program, one after another: hiding a key in a picture uses every core by itself, and with four side by side (until
 # 2026-12-27) the longest took 140 of its 180 seconds on an idle machine, so that on a busy one it failed and passed alone. Now the longest takes 84.
@@ -16,7 +16,7 @@ fi
 cd "$ws" || exit 2
 export BLOOD_JOBS=1
 four=; [ "$(getconf _NPROCESSORS_ONLN)" -gt 4 ] && command -v taskset > /dev/null && four='taskset -c 0-3'
-exec python3 - "$four" <<'P'
+python3 - "$four" <<'P'
 import json, pathlib, re, subprocess, sys
 four = sys.argv[1].split()
 def run(*what):
@@ -40,3 +40,11 @@ print(f"slow: {len(all['choices'])} tests, {bad} failed")
 if len(all["choices"]) != want or not want: sys.exit(print(f"slow: {want} tests have the tag") or 2)
 sys.exit(1 if bad else 0)
 P
+end=$?
+[ $end -le 1 ] || exit $end
+# Whether the disk tells a session of the vault from one of its decoy, with one device and with two: some five minutes, on a release program.
+rm -rf "$ws.eye" "$ws.eye.devices"
+if blood build app.main --release -o "$ws.eye" > "$ws.eye.said" 2>&1 && "$here/devices.sh" "$ws.eye" "$ws.eye.devices" > "$ws.eye.said" 2>&1 && python3 "$here/../ui_secure/app/onlooker.py" "$ws.eye" "$ws.eye.devices" > "$ws.eye.said" 2>&1; then echo "slow: onlooker: $(tail -1 "$ws.eye.said")"
+else echo "FAILED    onlooker.py, or what it needs:"; tail -12 "$ws.eye.said"; end=1; fi
+rm -rf "$ws.eye" "$ws.eye.devices"
+exit $end

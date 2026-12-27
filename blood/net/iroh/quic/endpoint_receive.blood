@@ -127,7 +127,13 @@ priv fn accept_client(mut e: Endpoint, p: ProtectedPacket, datagram: [u8], from:
     }
 
     let id = make_id(mut e)
-    let secrets = ServerSecrets { id, reset_token: reset_token(e, id), seed: make_secret(mut e) }
+    let is_raw = bquic.tls.has_raw_keys(e.tls)
+    let secrets = ServerSecrets { id, reset_token: reset_token(e, id), seed: [0; 32], fresh: if is_raw { Vec.filled(32, 0u8) } else { [] } }
+    if !is_raw { secrets.seed = make_secret(mut e) } else if !(take_random(mut e, mut secrets.seed) && take_random(mut e, mut secrets.fresh)) {
+        leave_place(e, origin, is_proven, true)
+        wipe_first_keys(move keys)
+        return .None
+    }
     let connect_by = later(now, e.handshake_timeout)
     let first = FirstPacket { address: from, dcid: p.dcid, claim }
     // `Endpoint.new` has checked all that this could refuse.

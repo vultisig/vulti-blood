@@ -1,0 +1,201 @@
+dk NOT FOUND Got it
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 1, bent 0 (0 points) | real 7 idle 136 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (59 ms after the press), released yes, in the run 2, bent 0 (0 points) | real 0 idle 137 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (69 ms after the press), released yes, in the run 3, bent 0 (0 points) | real 0 idle 138 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 4, bent 0 (0 points) | real 0 idle 139 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 5, bent 0 (0 points) | real 0 idle 140 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 6, bent 0 (0 points) | real 0 idle 141 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 7, bent 0 (0 points) | real 0 idle 142 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 8, bent 0 (0 points) | real 0 idle 143 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 8, bent 0 (0 points) | real 0 idle 143 | Add vault
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 11, bent 0 (0 points) | real 0 idle 144 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 12, bent 0 (0 points) | real 0 idle 145 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 13, bent 0 (0 points) | real 0 idle 146 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (93 ms after the press), released yes, in the run 14, bent 0 (0 points) | real 0 idle 147 | Add vault
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 15, bent 0 (0 points) | real 0 idle 148 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 16, bent 0 (0 points) | real 0 idle 149 | Add vault
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 17, bent 0 (0 points) | real 0 idle 150 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 19, bent 0 (0 points) | real 0 idle 151 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 20, bent 0 (0 points) | real 0 idle 152 | Cancel
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 21, bent 0 (0 points) | real 0 idle 153 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 23, bent 0 (0 points) | real 0 idle 154 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 23, bent 0 (0 points) | real 0 idle 154 | Add vault
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 24, bent 0 (0 points) | real 0 idle 155 | Cancel
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 25, bent 0 (0 points) | real 0 idle 156 | Add vault
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 26, bent 0 (0 points) | real 0 idle 157 | Cancel
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 27, bent 0 (0 points) | real 0 idle 158 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 28, bent 0 (0 points) | real 0 idle 159 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 29, bent 0 (0 points) | real 0 idle 160 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 30, bent 0 (0 points) | real 0 idle 161 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 31, bent 0 (0 points) | real 0 idle 162 | Add vault
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 32, bent 0 (0 points) | real 0 idle 163 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 34, bent 0 (0 points) | real 0 idle 164 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 36, bent 0 (0 points) | real 0 idle 164 | Cancel
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 37, bent 0 (0 points) | real 0 idle 165 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (12 ms after the press), released yes, in the run 39, bent 0 (0 points) | real 0 idle 166 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (33 ms after the press), released yes, in the run 40, bent 0 (0 points) | real 0 idle 167 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (68 ms after the press), released yes, in the run 41, bent 0 (0 points) | real 0 idle 168 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 42, bent 0 (0 points) | real 0 idle 169 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 44, bent 0 (0 points) | real 0 idle 170 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 44, bent 0 (0 points) | real 0 idle 171 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 45, bent 0 (0 points) | real 0 idle 172 | Cancel
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 46, bent 0 (0 points) | real 0 idle 173 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 48, bent 0 (0 points) | real 0 idle 174 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 48, bent 0 (0 points) | real 0 idle 174 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 50, bent 0 (0 points) | real 0 idle 175 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 50, bent 0 (0 points) | real 0 idle 176 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 51, bent 0 (0 points) | real 0 idle 177 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 51, bent 0 (0 points) | real 0 idle 1 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 51, bent 0 (0 points) | real 0 idle 2 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 51, bent 0 (0 points) | real 0 idle 3 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 51, bent 0 (0 points) | real 0 idle 4 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 51, bent 0 (0 points) | real 0 idle 5 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 51, bent 0 (0 points) | real 0 idle 5 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 51, bent 0 (0 points) | real 0 idle 6 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 51, bent 0 (0 points) | real 0 idle 7 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 51, bent 0 (0 points) | real 0 idle 8 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 51, bent 0 (0 points) | real 0 idle 9 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 51, bent 0 (0 points) | real 0 idle 10 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 51, bent 0 (0 points) | real 0 idle 11 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 51, bent 0 (0 points) | real 0 idle 12 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 51, bent 0 (0 points) | real 0 idle 13 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 51, bent 0 (0 points) | real 0 idle 14 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 51, bent 0 (0 points) | real 0 idle 15 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 51, bent 0 (0 points) | real 0 idle 15 | Add vault
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 52, bent 0 (0 points) | real 0 idle 16 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 53, bent 0 (0 points) | real 0 idle 17 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 54, bent 0 (0 points) | real 0 idle 18 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 56, bent 0 (0 points) | real 0 idle 19 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 58, bent 0 (0 points) | real 0 idle 20 | Cancel
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 59, bent 0 (0 points) | real 0 idle 21 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 60, bent 0 (0 points) | real 0 idle 22 | Cancel
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 61, bent 0 (0 points) | real 0 idle 23 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (21 ms after the press), released yes, in the run 62, bent 0 (0 points) | real 0 idle 24 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 64, bent 0 (0 points) | real 0 idle 25 | Add vault
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 65, bent 0 (0 points) | real 0 idle 25 | Cancel
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 66, bent 0 (0 points) | real 0 idle 26 | Add vault
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 67, bent 0 (0 points) | real 0 idle 27 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 68, bent 0 (0 points) | real 0 idle 28 | Add vault
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 70, bent 0 (0 points) | real 0 idle 29 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 71, bent 0 (0 points) | real 0 idle 30 | Add vault
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 72, bent 0 (0 points) | real 0 idle 31 | Cancel
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 74, bent 0 (0 points) | real 0 idle 32 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 74, bent 0 (0 points) | real 0 idle 33 | Cancel
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 76, bent 0 (0 points) | real 0 idle 34 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 77, bent 0 (0 points) | real 0 idle 35 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 78, bent 0 (0 points) | real 0 idle 36 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 79, bent 0 (0 points) | real 0 idle 36 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 80, bent 0 (0 points) | real 0 idle 37 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 81, bent 0 (0 points) | real 0 idle 38 | Cancel
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 83, bent 0 (0 points) | real 0 idle 39 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 83, bent 0 (0 points) | real 0 idle 40 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 85, bent 0 (0 points) | real 0 idle 41 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (35 ms after the press), released yes, in the run 86, bent 0 (0 points) | real 0 idle 42 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (10 ms after the press), released yes, in the run 87, bent 0 (0 points) | real 0 idle 43 | Add vault
+dk J tap-held kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 88, bent 0 (0 points) | real 0 idle 44 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (55 ms after the press), released yes, in the run 89, bent 0 (0 points) | real 0 idle 45 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 90, bent 0 (0 points) | real 0 idle 46 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 90, bent 0 (0 points) | real 0 idle 1 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 90, bent 0 (0 points) | real 0 idle 2 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 90, bent 0 (0 points) | real 0 idle 3 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 90, bent 0 (0 points) | real 0 idle 4 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 90, bent 0 (0 points) | real 0 idle 5 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 90, bent 0 (0 points) | real 0 idle 5 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 90, bent 0 (0 points) | real 0 idle 6 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 90, bent 0 (0 points) | real 0 idle 7 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 90, bent 0 (0 points) | real 0 idle 8 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 90, bent 0 (0 points) | real 0 idle 9 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 90, bent 0 (0 points) | real 0 idle 10 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 90, bent 0 (0 points) | real 0 idle 11 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 90, bent 0 (0 points) | real 0 idle 12 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 90, bent 0 (0 points) | real 0 idle 13 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 90, bent 0 (0 points) | real 0 idle 14 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 90, bent 0 (0 points) | real 0 idle 15 | Cancel
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 91, bent 0 (0 points) | real 0 idle 15 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 92, bent 0 (0 points) | real 0 idle 16 | Cancel
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 93, bent 0 (0 points) | real 0 idle 17 | Add vault
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 94, bent 0 (0 points) | real 0 idle 18 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 95, bent 0 (0 points) | real 0 idle 19 | Add vault
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 96, bent 0 (0 points) | real 0 idle 20 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 98, bent 0 (0 points) | real 0 idle 21 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 99, bent 0 (0 points) | real 0 idle 22 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 100, bent 0 (0 points) | real 0 idle 23 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 101, bent 0 (0 points) | real 0 idle 24 | Cancel
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 102, bent 0 (0 points) | real 0 idle 25 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 103, bent 0 (0 points) | real 0 idle 26 | Cancel
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 105, bent 0 (0 points) | real 0 idle 26 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 106, bent 0 (0 points) | real 0 idle 27 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 107, bent 0 (0 points) | real 0 idle 28 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 109, bent 0 (0 points) | real 0 idle 29 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 110, bent 0 (0 points) | real 0 idle 30 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 111, bent 0 (0 points) | real 0 idle 31 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 112, bent 0 (0 points) | real 0 idle 32 | Add vault
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 113, bent 0 (0 points) | real 0 idle 33 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 114, bent 0 (0 points) | real 0 idle 34 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 116, bent 0 (0 points) | real 0 idle 35 | Cancel
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 117, bent 0 (0 points) | real 0 idle 36 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 118, bent 0 (0 points) | real 0 idle 36 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 119, bent 0 (0 points) | real 0 idle 37 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 120, bent 0 (0 points) | real 0 idle 38 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 121, bent 0 (0 points) | real 0 idle 39 | Add vault
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 122, bent 0 (0 points) | real 0 idle 40 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 124, bent 0 (0 points) | real 0 idle 41 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 124, bent 0 (0 points) | real 0 idle 42 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 126, bent 0 (0 points) | real 0 idle 43 | Add vault
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 127, bent 0 (0 points) | real 0 idle 44 | Cancel
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 129, bent 0 (0 points) | real 0 idle 45 | Add vault
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 130, bent 0 (0 points) | real 0 idle 46 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 131, bent 0 (0 points) | real 0 idle 47 | Add vault
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 132, bent 0 (0 points) | real 0 idle 47 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 133, bent 0 (0 points) | real 0 idle 48 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 134, bent 0 (0 points) | real 0 idle 49 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 135, bent 0 (0 points) | real 0 idle 50 | Add vault
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 136, bent 0 (0 points) | real 0 idle 51 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 138, bent 0 (0 points) | real 0 idle 52 | Add vault
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 139, bent 0 (0 points) | real 0 idle 53 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 140, bent 0 (0 points) | real 0 idle 54 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 140, bent 0 (0 points) | real 0 idle 55 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 141, bent 0 (0 points) | real 0 idle 56 | Add vault
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 142, bent 0 (0 points) | real 0 idle 57 | Cancel
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 144, bent 0 (0 points) | real 0 idle 57 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 145, bent 0 (0 points) | real 0 idle 58 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 147, bent 0 (0 points) | real 0 idle 59 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 148, bent 0 (0 points) | real 0 idle 60 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 149, bent 0 (0 points) | real 0 idle 61 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 149, bent 0 (0 points) | real 0 idle 62 | Cancel
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 150, bent 0 (0 points) | real 0 idle 63 | Add vault
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 151, bent 0 (0 points) | real 0 idle 64 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 153, bent 0 (0 points) | real 0 idle 65 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 154, bent 0 (0 points) | real 0 idle 66 | Cancel
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 155, bent 0 (0 points) | real 0 idle 67 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 156, bent 0 (0 points) | real 0 idle 67 | Cancel
+dk J tap-together kept | press taken 1, key 0 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 0 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 1 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 2 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 3 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 4 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 5 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 6 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 7 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 0 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 1 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 2 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 3 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 4 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 5 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 1 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 2 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 3 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 3 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 4 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 0 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 1 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 2 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 3 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 4 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 5 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 0 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 1 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 2 | Cancel
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 3 | Add vault
+dk J tap-together kept | press taken 1, key 1 active 1, resigned in it 0, released yes, in the run 157, bent 0 (0 points) | real 0 idle 4 | Cancel

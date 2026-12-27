@@ -1,0 +1,28 @@
+== sheet
+frames 422 lost 0 unchanged 0 intervals 415 (display)
+over-8.3ms 153 over-16.7ms 14
+interval 8.333 23.435 31.226
+judder 2.823 16.513 24.738
+latency 21.082 39.073 41.951
+work 3.397 11.406 13.008
+update 0.001 0.027 0.096
+draw 0.000 0.030 0.062
+layout 0.022 0.200 0.676
+encode 0.013 0.051 0.057
+submit 3.366 11.385 12.905
+gpu 0.905 0.989 1.184
+allocations: most in a frame 2, frames with any 1
+== lock
+frames 432 lost 0 unchanged 0 intervals 422 (display)
+over-8.3ms 110 over-16.7ms 9
+interval 8.333 23.544 26.665
+judder 1.126 16.228 19.210
+latency 24.343 38.194 42.968
+work 0.340 10.123 13.357
+update 0.005 0.097 0.115
+draw 0.000 0.052 0.057
+layout 0.025 0.494 0.558
+encode 0.011 0.046 0.048
+submit 0.235 10.108 13.309
+gpu 0.650 0.989 2.188
+allocations: most in a frame 0, frames with any 0

@@ -1,0 +1,330 @@
+// The iPhone's two forms that the Mac has not: a password that iOS asks to save (`SaveView`), and the share sheet (`ShareView`, `CopyLoginView`;
+// apple/ShareAction and apple/Shared/Extension/QuickViews.swift). Beside `Flow` and over the same lookups, limits and files; it opens no vault. Kept as
+// plain data, as fill_panel.blood: ios/ext/Panel.m shows it with iOS's own controls. In the extensions' workspace alone (build.sh), not in the app.
+//
+//     s = Sheet.share(address, words)  or  Sheet.save(...)
+//     turn_sheet(mut s, now)            first, and each second while a code is shown
+//     on_sheet(mut s, what, i, now)     what the person pressed; typed(mut s, i, text) what stands in a field
+//     run_sheet(s.task)                 on another thread: the person is asked in it
+//     land_sheet(mut s, got, now)
+//     s.over                            0: no; 1: the person's no, or Done; 2: saved
+namespace app.fill
+
+@derive(Copy, Eq) pub enum Step { Choose, Get, Copy, Add }
+
+/// SECRET, all of it: `wipe`.
+pub struct Sheet {
+    words: app.words.Words
+    step: Step
+    /// The shared page's site and its address without a query; "" where there is none.
+    page_site: str = "", page: str = ""
+    /// What Get and New login are for: the page's site till the person changes it.
+    site: str = ""
+    /// Get's list and its limits. Never its own ends: a login found here is shown to copy from, and nothing is filled.
+    flow: Flow
+    /// The form: site, login page, username, password.
+    form: Vec<str> = ["", "", "", ""]
+    reveal: bool = false
+    busy: bool = false
+    failed: str = ""
+    login: Option<app.quick.Found> = .None
+    saved: bool = false
+    copied: str = ""
+    ready: bool = false
+    begun: bool = false
+    sharing: bool
+    task: Option<SheetTask> = .None
+    over: i64 = 0
+}
+pub enum SheetTask { Look { task: Task }, Keep { save: app.locked.Save } }
+/// SECRET.
+pub struct SheetGot { look: Option<Got> = .None, kept: bool = false, why: str = "" }
+pub fn SheetTask.wipe(mut t: SheetTask) { if t is .Keep { save } { let x = save; x.wipe() } }
+pub fn SheetGot.wipe(mut g: SheetGot) { if std.mem.replace(mut g.look, .None) is .Some(l) { let x = l; x.wipe() } }
+
+// What is pressed, beside fill_panel's.
+pub const GET: i32 = 20
+pub const ADD: i32 = 21
+pub const REVEAL: i32 = 22
+pub const GENERATE: i32 = 23
+pub const CHANGE: i32 = 24
+pub const COPY: i32 = 25
+pub const DONE: i32 = 26
+
+fn sheet(sharing: bool, step: Step, words: app.words.Words) -> Sheet { Sheet { words: words.clone(), step, sharing, flow: Flow.open(.Login { site: "" }, words.clone()) } }
+
+/// `SharedPage`: an https or http address of a site, or nothing.
+pub fn Sheet.share(address: str, words: app.words.Words) -> Sheet {
+    let s = sheet(true, .Choose, words)
+    let low = address.lower()
+    if (low.starts_with("https://") || low.starts_with("http://")) && app.browse.site(address).is_some() {
+        s.page_site = sites.clean(address)
+        s.page = login_page.normalize_login_url(address, s.page_site) ?? ""
+        s.site = s.page_site.clone()
+    }
+    s
+}
+/// `whole`: the system gave a page's address, and not an app's domain.
+pub fn Sheet.save(site: str, whole: bool, username: str, password: str, words: app.words.Words) -> Sheet {
+    let s = sheet(false, .Add, words)
+    let at = sites.clean(site)
+    s.fill_form(at, if whole { login_page.normalize_login_url(site, at) ?? "" } else { "" }, username, password)
+    s
+}
+fn Sheet.fill_form(mut s: Sheet, site: str, page: str, username: str, password: str) {
+    s.wipe_form()
+    s.form = [site.clone(), page.clone(), username.clone(), vault.text.own(password)]
+    s.reveal = false
+    s.failed = ""
+}
+fn Sheet.wipe_form(mut s: Sheet) { for x in mut s.form { std.text.zeroize(mut x) } }
+fn Sheet.drop_login(mut s: Sheet) { if std.mem.replace(mut s.login, .None) is .Some(l) { let x = l; x.wipe() } }
+pub fn Sheet.wipe(mut s: Sheet) {
+    s.wipe_form()
+    s.drop_login()
+    s.flow.wipe()
+    if std.mem.replace(mut s.task, .None) is .Some(t) { let x = t; x.wipe() }
+}
+/// A code is shown, which ticks.
+pub fn Sheet.ticks(s: Sheet) -> bool { s.step == .Copy && s.login is .Some(l) && l.totp.is_some() }
+
+// ------------------------------------------------------------- the person
+
+/// Get's own field, or one of the form's.
+pub fn typed(mut s: Sheet, i: u64, text: str) {
+    if s.over != 0 { return }
+    match s.step {
+        .Choose => s.site = text.clone()
+        .Get => s.flow.typed.set(text.clone())
+        .Add => if i < s.form.len() { std.text.zeroize(mut s.form[i]); s.form[i] = vault.text.own(text) }
+        .Copy => ()
+    }
+}
+
+pub fn turn_sheet(mut s: Sheet, now: u64) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+    if !s.begun {
+        s.begun = true
+        // Shared logins make a device ready too: the lookups go over both.
+        s.ready = app.device.Disk.read(app.quick.STORE).is_some() || app.device.Disk.read(app.member.STORE).is_some()
+    }
+    s.take_task()
+}
+/// What the list wants looked up is the sheet's to run.
+fn Sheet.take_task(mut s: Sheet) { if move std.mem.replace(mut s.flow.task, .None) is .Some(t) { s.task = .Some(.Look { task: move t }) } }
+
+/// `edit`: back from a login, to change the site: nothing is looked up until Get.
+fn Sheet.get(mut s: Sheet, edit: bool, now: u64) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+    let at = s.site.trim().clone()
+    if at.is_empty() || !s.ready { return }
+    s.step = .Get
+    s.flow.wipe()
+    s.flow = Flow.open(.Login { site: at.clone() }, s.words.clone())
+    s.flow.typed.set(at.clone())
+    s.flow.ready = true
+    s.flow.begun = true
+    s.flow.asked = at.clone()
+    // The page's own site exactly; a changed one as a search, so that a bare name does too.
+    if !edit { s.flow.begin(if at == s.page_site { Task.Site { site: at } } else { Task.Typed { query: at } }, now) }
+}
+
+pub fn on_sheet(mut s: Sheet, what: i32, i: u64, now: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } {
+    if s.over != 0 { return }
+    if what == CANCEL || what == DONE { s.over = 1; return }
+    match s.step {
+        .Choose => if what == GET { s.get(false, now) } else if what == ADD {
+            let at = s.site.trim().clone()
+            if at.is_empty() || !s.ready { return }
+            s.step = .Add
+            // The page's address is the login page of the page's own site alone.
+            s.fill_form(at, if at == s.page_site { s.page.clone() } else { "" }, "", "")
+        }
+        .Get => if what == SEARCH { on(mut s.flow, .Search, now) } else if what == PICK {
+            let l = if s.flow.found is .Some(all) { if i < all.len() { held(all[i]) } else { return } } else { return }
+            s.show(move l, false)
+        }
+        .Copy => if what == CHANGE && !s.saved { s.drop_login(); s.get(true, now) } else if what == REVEAL { s.reveal = !s.reveal } else if what == COPY {
+            s.copied = s.words.t(if i == 0 { "Username" } else if i == 1 { "Password" } else { "One-time code" })
+        }
+        .Add => if what == REVEAL { s.reveal = !s.reveal } else if what == GENERATE {
+            let kept = app.browse.Kept {}
+            let made = app.browse.generate(mut kept, app.browser.Style {}) ?? { return }
+            std.text.zeroize(mut s.form[3])
+            s.form[3] = vault.text.own(made.password)
+            std.text.zeroize(mut made.password)
+            // Shown, so that it can be checked.
+            s.reveal = true
+        } else if what == SAVE { s.keep(now) }
+    }
+    s.take_task()
+}
+
+/// A login of its own: `clone` of a text of up to 23 bytes lies in the value itself, and each move leaves it behind (reports/ui/secure-wipes.md).
+fn held(l: app.quick.Found) -> app.quick.Found {
+    app.quick.Found { site: l.site.clone(), username: vault.text.own(l.username), password: vault.text.own(l.password), totp: if l.totp is .Some(t) { .Some(t.twin()) } else { .None }, recent: l.recent, owner_code: l.owner_code, shared: l.shared }
+}
+fn Sheet.show(mut s: Sheet, move l: app.quick.Found, saved: bool) {
+    s.flow.drop_found()
+    s.drop_login()
+    s.login = .Some(l)
+    s.saved = saved
+    s.reveal = false
+    s.copied = ""
+    s.step = .Copy
+}
+
+/// `QuickTier.lockedAdd`: under a check of its own, into the inbox and the store, by the locked form's own rules.
+fn Sheet.keep(mut s: Sheet, now: u64) needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+    if s.busy || s.form[0].is_empty() || s.form[3].is_empty() { return }
+    s.failed = ""
+    let own = app.stored.has_main()
+    if !s.ready || (!own && app.device.Disk.read(app.member.VAULT).is_none()) { s.failed = s.words.t("No vault on this device"); return }
+    match move try { new_entry(s.form, now)? } catch { e => { s.failed = if e.why.is_empty() { s.words.t("Failed") } else { s.words.t(e.why) }; return } } {
+        e => {
+            let reason = app.locked.reason(e, s.words)
+            s.task = .Some(.Keep { save: app.locked.Save { e: move e, reason, now, shared: !own } })
+            s.busy = true
+        }
+    }
+}
+fn new_entry(form: [str], now: u64) -> vault.entry.Entry needs { std.sys.Random } fails { app.call.Fault } {
+    let none = std.bytes.Bytes.new()
+    mac.wire.put_flag(mut none, false)
+    let r = app.call.answer(4096 + 2 * form[3].len(), |mut out| mac.imports.vb_mac_new_login(form[0], form[2], form[3], "", 1, none, form[1], now, mut out))?
+    defer r.zeroize()
+    let i = mac.wire.In.new(r)
+    i.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "entry" } }
+}
+
+// ------------------------------------------------------- on another thread
+
+pub fn run_sheet(move t: SheetTask, words: app.words.Words, now: u64) -> SheetGot needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    match move t {
+        .Look { task } => SheetGot { look: .Some(run(move task, words, now)) }
+        .Keep { save } => {
+            let w = move save
+            defer w.wipe()
+            try { SheetGot { kept: app.locked.keep(mut w)? } } catch { e => SheetGot { why: words.t(if e.why.is_empty() { "Failed" } else { e.why }) } }
+        }
+    }
+}
+
+pub fn land_sheet(mut s: Sheet, move got: SheetGot) needs { app.host.Host } {
+    let g = move got
+    defer g.wipe()
+    if s.over != 0 { return }
+    if s.step == .Add {
+        if !s.busy { return }
+        s.busy = false
+        if !g.why.is_empty() { s.failed = g.why.clone(); return }
+        if !g.kept { return }
+        if !s.sharing { s.over = 2; return }
+        // Once more, to copy into the site's own form.
+        let l = app.quick.Found { site: app.browse.site(s.form[0]) ?? s.form[0].clone(), username: s.form[2].clone(), password: vault.text.own(s.form[3]) }
+        s.wipe_form()
+        s.show(move l, true)
+        return
+    }
+    if s.step != .Get || !s.flow.busy { return }
+    s.flow.busy = false
+    let .Some(l) = move std.mem.replace(mut g.look, .None) else { return }
+    defer l.wipe()
+    if !l.why.is_empty() || !l.asked { return }
+    app.throttle.record(!l.found.is_empty())
+    s.flow.drop_found()
+    let all: Vec<app.quick.Found> = []
+    for x in l.found { all.push(held(x)) }
+    // The one login of the very site is shown at once; another site's, and what was searched for, is the person's to pick.
+    if all.len() == 1 && l.of_site && !l.similar { let one = held(all[0]); app.quick.wipe(mut all); s.show(move one, false); return }
+    s.flow.similar = l.similar && !all.is_empty()
+    s.flow.found = .Some(all)
+}
+
+/// What Copy puts on the clipboard: 0 the username, 1 the password, 2 the code of this very second. SECRET.
+pub fn Sheet.value(s: Sheet, i: u64, now: u64) -> Option<str> {
+    if s.step != .Copy { return .None }
+    let .Some(l) = s.login else { return .None }
+    let v = if i == 0 { l.username.clone() } else if i == 1 { vault.text.own(l.password) } else if i == 2 { code_of(l, now) } else { "" }
+    if v.is_empty() { .None } else { .Some(v) }
+}
+/// "": a half of one shows nothing.
+fn code_of(l: app.quick.Found, now: u64) -> str {
+    let .Some(t) = l.totp else { return "" }
+    if t.piece != 0 || t.secret.is_empty() { return "" }
+    if app.code_now(t, now) is .Some(c) { c.text.clone() } else { "" }
+}
+
+// ------------------------------------------------------------- the panels
+
+/// A field of the form is a `Field` with no button: `i` says which, `sign` its keyboard ("url", "name", "secret", or "shown").
+fn field(name: str, value: str, i: u64, kind: str) -> Part { Part { shape: .Field, text: name.clone(), value: vault.text.own(value), sign: kind.clone(), what: TYPE, i } }
+
+/// SECRET: a password that is shown is in it. `wipe_parts`.
+pub fn sheet_panel(s: Sheet, now: u64) -> Vec<Part> {
+    let w = s.words
+    let out: Vec<Part> = [Part { shape: .Head, text: "Vulti" }]
+    let none = Part { shape: .Text, text: w.t("No vault on this device"), tone: .Soft }
+    match s.step {
+        .Choose => {
+            if s.page_site.is_empty() { out.push(Part { shape: .Text, text: w.t("Vulti works with a web page's address."), tone: .Soft }) }
+            else if !s.ready { out.push(Part { shape: .Pair, text: w.t("Site"), two: s.page_site.clone() }); out.push(none) }
+            else {
+                let off = s.site.trim().is_empty()
+                out.push(field(w.t("Site or name, e.g. northbank"), s.site, 0, "url"))
+                out.push(Part { shape: .Text, text: w.t("Tap the site to change it."), tone: .Soft, size: .Caption })
+                out.push(Part { shape: .Button, text: w.t("Get"), sign: "key", what: GET, off })
+                out.push(Part { shape: .Button, text: w.t("New login"), sign: "plus", what: ADD, off })
+                out.push(Part { shape: .Text, text: w.t("Get finds the login saved for this site. New login saves one for it; it joins the vault at its next unlock."), tone: .Soft, size: .Caption })
+            }
+            out.push(Part { shape: .Foot, text: w.t("Cancel"), what: CANCEL })
+        }
+        .Get => out = phone_panel(s.flow)
+        .Add => {
+            out.push(field(w.t("Site"), s.form[0], 0, "url"))
+            out.push(field(w.t("Login page (optional)"), s.form[1], 1, "url"))
+            out.push(field(w.t("Username"), s.form[2], 2, "name"))
+            out.push(field(w.t("Password"), s.form[3], 3, if s.reveal { "shown" } else { "secret" }))
+            out.push(Part { shape: .Button, text: w.t(if s.reveal { "Hide" } else { "Reveal" }), sign: if s.reveal { "eye.slash" } else { "eye" }, what: REVEAL })
+            out.push(Part { shape: .Button, text: w.t("Generate password"), sign: "wand.and.stars", what: GENERATE })
+            if !s.failed.is_empty() { out.push(Part { shape: .Text, text: s.failed.clone(), tone: .Error }) }
+            out.push(Part { shape: .Foot, text: w.t("Cancel"), what: CANCEL })
+            out.push(Part { shape: .Foot, text: w.t("Save"), what: SAVE, off: s.busy || s.form[0].is_empty() || s.form[3].is_empty() })
+        }
+        .Copy => if s.login is .Some(l) {
+            out.push(Part { shape: .Pair, text: w.t("Site"), two: l.site.clone(), sign: if s.saved { "" } else { "pencil" }, what: if s.saved { 0 } else { CHANGE } })
+            out.push(Part { shape: .Text, text: w.t(if s.saved { "Saved. Joins the vault at next unlock." } else { "Not the right site? Tap it to change it, then Get again." }), tone: .Soft, size: .Caption })
+            if !l.username.is_empty() { out.push(Part { shape: .Pair, text: w.t("Username"), two: l.username.clone(), sign: "doc.on.doc", what: COPY, i: 0 }) }
+            if !l.password.is_empty() {
+                out.push(Part { shape: .Pair, text: w.t("Password"), two: if s.reveal { vault.text.own(l.password) } else { "••••••••••" }, sign: "doc.on.doc", what: COPY, i: 1 })
+                out.push(Part { shape: .Button, text: w.t(if s.reveal { "Hide" } else { "Reveal" }), sign: if s.reveal { "eye.slash" } else { "eye" }, what: REVEAL })
+            }
+            if l.totp.is_some() { let c = code_of(l, now); out.push(Part { shape: .Pair, text: w.t("One-time code"), two: if c.is_empty() { "—" } else { c }, sign: "doc.on.doc", what: COPY, i: 2 }) }
+            out.push(Part { shape: .Text, text: if s.copied.is_empty() { w.t("Copies stay on this phone and leave the clipboard after a minute.") } else { w.with("{0} copied. It leaves the clipboard after a minute.", [s.copied.clone()]) }, tone: .Soft, size: .Caption })
+            out.push(Part { shape: .Foot, text: w.t("Done"), what: DONE })
+        }
+    }
+    out
+}
+pub fn wipe_parts(mut all: Vec<Part>) { for p in mut all { std.text.zeroize(mut p.two); std.text.zeroize(mut p.value) } }
+
+/// AutoFill's panel in the iPhone app's words and order, where they are others than the Mac's (CredentialProviderViewController.swift and QuickViews.swift
+/// of the iPhone).
+pub fn phone_panel(f: Flow) -> Vec<Part> {
+    let all = panel(f)
+    let w = f.words
+    if f.waiting is .Some(x) {
+        // The app sleeps while another is in front, and this sheet has no network of its own (reports/ext/report.md, Open): the half waits for the app.
+        if x.declined { return all }
+        return [Part { shape: .Head, text: "Vulti" }, Part { shape: .Text, text: w.t("Your other devices didn't answer"), size: .Title }, Part { shape: .Text, text: if x.username.is_empty() { x.site.clone() } else { "${x.site} · ${x.username}" }, tone: .Soft, size: .Callout }
+            Part { shape: .Text, text: w.t("Open Vulti on this iPhone for a moment to ask again. Then press Show code on your other device and type the code here."), size: .Callout }, Part { shape: .Foot, text: w.t("OK"), what: CANCEL }]
+    }
+    let mac_none = w.t(NO_VAULT)
+    for p in mut all {
+        if p.text == mac_none { p.text = w.t("No vault on this device") }
+        if p.what == SIGN_IN { if f.ask is .SignIn { rp_id, .. } { p.text = w.with("Sign in to {0}", [rp_id.clone()]) } }
+    }
+    if f.ask is .SignIn { rp_id, .. } {
+        all[0].text = "Vulti"
+        for k in 1..all.len() { if all[k].shape == .Row { let _ = try all.insert(k, Part { shape: .Group, text: w.with("Sign in to {0}", [rp_id.clone()]) }); break } }
+    }
+    all
+}

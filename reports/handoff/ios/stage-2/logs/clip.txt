@@ -1,0 +1,16 @@
+wait 1500
+press Unlock
+until Choose your key
+choose Picture.png
+until Open
+press Vault name
+type phone one
+press Open
+until amber.example, lamp
+press amber.example, lamp
+until Copy password
+press Copy username
+wait 1500
+press Copy password
+shot copied
+wait 100000

@@ -8,6 +8,7 @@ extern uint32_t blood_ios_event(uint64_t h, uint32_t kind, uint32_t mods, int32_
 extern uint64_t blood_ios_open(const uint8_t *begun_ptr, size_t begun_len);
 extern int32_t vulti_ios_bell(uint64_t h);
 extern void vulti_ios_left(uint64_t h);
+extern bool vulti_ios_busy(uint64_t h);
 extern int32_t blood_thread_enter(void);
 extern void blood_thread_leave(void);
 extern int32_t blood_last_trap_code(void);

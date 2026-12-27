@@ -79,6 +79,8 @@ priv struct Recovery {
     /// The frames that the last call wants sent again, all of one space.
     pub resend: Vec<SentFrame> = []
     pub patience: Patience = Patience {}
+    /// VULTI: the idle timeout, for iroh's limit to the time between probes. `.None` for none.
+    pub idle: Option<std.time.Duration> = .None
     /// The window as it was before the last recovery period, for as long as that may have been a mistake.
     priv window_before: Option<Window> = .None
     /// The number of that period.
@@ -320,6 +322,7 @@ priv fn next_probe(r: Recovery, now: std.time.Instant) -> Option<ProbeTime> {
 }
 
 priv fn backed_off(r: Recovery, space: Space) -> std.time.Duration {
+    if r.idle is .Some(idle) { return capped_probe(pto_interval(r, space).ns, r.pto_count, probe_step(r.rtt, idle)) }
     let factor: u64 = 1 << std.num.min<u64>(r.pto_count, 62)
     std.time.nanos(pto_interval(r, space).ns.to_u64().saturating_mul(factor))
 }

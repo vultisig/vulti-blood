@@ -85,3 +85,25 @@ test "a network's join code and the look whether there is one, and the save of a
         assert marks(1) < app.wipes_tests.BLOCK
     }
 }
+
+test "a note that is open at Lock leaves none of its text in memory" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+        if no_search() { return }
+        let w = app.items_tests.opened()?
+        let e = app.items_tests.note("0c04", "Trip", "")
+        e.notes = app.wipes_tests.secret(2)
+        let given: Vec<vault.entry.Entry> = [move e]
+        w.s.open.save_all(given, 1766700006)?
+        app.session.wipe_entries(mut given)
+        w.settle()
+        w.send(.Open { id: "0c04" })
+        w.draw()
+        assert w.s.items.note.on() && marks(2) >= 60
+        w.s.lock()
+        w.settle()
+        assert w.s.screen == .Locked && !w.s.items.note.on() && marks(2) < app.wipes_tests.BLOCK
+        w.s.close()
+    }
+}

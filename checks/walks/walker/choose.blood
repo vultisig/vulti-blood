@@ -24,8 +24,30 @@ fn World.secret(mut w: World) -> str {
     }
 }
 
+/// A text whose characters of two, three and four bytes lie over whatever byte somebody may cut at.
+fn World.nasty(mut w: World) -> str {
+    let out = std.text.repeat("a", w.lot.below(14))
+    for _ in 0..1 + w.lot.below(12) { out.push(w.one_of(["é", "漢", "🔑", "é", "漢"])) }
+    out
+}
+
 /// The next line.
 pub fn World.choose(mut w: World) -> str {
+    if !w.begun {
+        w.begun = true
+        if w.lot.once(2) {
+            w.stock.push("A\tadd\tamber.example\tada\tabc123\tweak on purpose")
+            w.stock.push(w.add_line("A"))
+            w.stock.push("A\tcode\t${w.lot.below(2)}\tJBSWY3DPEHPK3PXP")
+            w.stock.push("A\titem\tcard\tThing\tAda\t4111111111111111\t12/30\t123")
+            for x in ["Edit", "Scan card", "Save"] { w.stock.push("A\tpress\t$x\t0") }
+            w.stock.push("A\tfolder\tBox 1")
+            w.stock.push("A\tdropped\ttext")
+            w.stock.push("A\tnote\tNbstock slow heron")
+            if w.lot.once(3) { w.stock.push("A\tcodes"); w.stock.push("A\thome") }
+        }
+    }
+    if !w.stock.is_empty() { let l = w.stock[0].clone(); let _ = try w.stock.remove(0); return l }
     let n = w.devs.len()
     let i = w.lot.below(n)
     let me = letter(i)
@@ -40,10 +62,13 @@ pub fn World.choose(mut w: World) -> str {
     if w.lot.once(50) { return "$me\t${w.one_of(["kill", "quit", "shut"])}" }
     if w.devs[i].holds() { if w.lot.once(4) { return "$me\tfree" } } else if w.lot.once(30) { return "$me\thold" }
     if w.harsh {
-        let (mode, _) = w.devs[i].trouble()
+        let (mode, refused) = w.devs[i].trouble()
+        // One write was refused, and nobody was told perhaps: a program that ends now shows what is missing.
+        if refused != w.devs[i].refusals { w.devs[i].refusals = refused; if mode == GOOD && w.lot.once(2) { return "$me\tkill" } }
+        if mode == ONCE && w.devs[i].w.s.screen == .Unlocked && w.devs[i].w.s.sheet == .None && w.lot.once(2) { return if w.lot.once(2) { "$me\tedit\t${w.lot.below(20)}\t${w.secret()}" } else { w.add_line(me) } }
         if mode == DEAD { if w.lot.once(3) { return "$me\tkill" } }
         else if mode != GOOD { if w.lot.once(5) { return "$me\tdisk\tgood" } }
-        else if w.lot.once(30) { return match w.lot.below(4) { 0 => "$me\tdisk\tfull", 1 => "$me\tdisk\tonce\t${w.lot.below(30)}", _ => "$me\tdisk\tdead\t${w.lot.below(40)}" } }
+        else if w.lot.once(30) { return match w.lot.below(5) { 0 => "$me\tdisk\tfull", 1 | 2 => "$me\tdisk\tonce\t${w.lot.below(30)}", _ => "$me\tdisk\tdead\t${w.lot.below(40)}" } }
         if w.lot.once(60) { return "$me\tclock\t${w.one_of(["3600", "-3600", "86400", "-86400", "31536000", "-31536000", "61", "900"])}" }
     }
     if w.lot.once(40) { return "$me\tsize\t${w.lot.below(6)}" }
@@ -56,10 +81,31 @@ pub fn World.choose(mut w: World) -> str {
         if w.lot.once(8) { return w.add_line(me) }
     }
     if there && screen == "unlocked" {
+        // Some vaults are large, with several logins of one site: a list has other ways then.
+        if !form && s.open.contents.entries.len() < 60 && w.lot.once(160) { return "$me\tmany\t${40 + w.lot.below(160)}" }
         if s.path.is_empty() && !form && w.lot.once(7) { return w.add_line(me) }
         if !form && w.lot.once(12) { return "$me\tedit\t${w.lot.below(20)}\t${w.secret()}" }
-        if !form && w.lot.once(14) { return "$me\titem\t${w.one_of(KINDS)}\tThing ${w.lot.below(20)}\t${w.secret()}\t4111111111111111\t12/30\t123" }
+        if !form && w.lot.once(14) { let kind = w.one_of(KINDS); return "$me\titem\t$kind\tThing ${w.lot.below(20)}\t${if kind == "wifi" { w.secret() } else { "Ada ${w.lot.below(100)}" }}\t4111111111111111\t12/30\t123" }
         if !form && w.lot.once(8) { return "$me\tlook\t${w.lot.below(40)}" }
+        if !form && w.lot.once(18) { return "$me\tpage\t${w.one_of(["health", "health", "files", "codes", "settings", "activity"])}" }
+        // The page of an entry: what is copied and shown, at any second of the minute.
+        if !form && !s.path.is_empty() && s.path[s.path.len() - 1] is .Entry { .. } && w.lot.once(5) {
+            let all: Vec<(str, u64)> = []
+            for p in pressables(w.devs[i].w) { if p.0.starts_with("Copy") || p.0 == "Reveal" || p.0 == "Restore" || p.0 == "Retire" || p.0 == "Remove code" || p.0.starts_with("Password history") { all.push((p.0.clone(), p.1)) } }
+            if !all.is_empty() { let x = all[w.lot.below(all.len())].clone(); return "$me\tpress\t${x.0}\t${x.1}" }
+        }
+        if !form && w.lot.once(28) { return "$me\tcode\t${w.lot.below(20)}\t${w.one_of(["JBSWY3DPEHPK3PXP", "GEZDGNBVGY3TQOJQ", "KRSXG5CTMVRXEZLU"])}" }
+        if !form && w.lot.once(24) { return "$me\tmove\t${w.lot.below(20)}\t${w.lot.below(8)}" }
+        if !form && w.lot.once(60) { return "$me\tcodes" }
+        if !form && w.lot.once(16) {
+            w.made += 1
+            let text = "Nb${w.made} ${w.one_of(["slow heron", "é漢 🔑", "**bold** and _it_", "- [ ] a box", "# A heading", "https://example.com/x"])}"
+            return match w.lot.below(12) {
+                0 | 1 | 2 => "$me\tnote\t$text", 3 | 4 => "$me\tmore\t${w.lot.below(20)}\t$text", 5 => "$me\tmore\t${w.lot.below(20)}\t"
+                6 => "$me\tdropped\t${w.one_of(["text", "picture"])}", 7 => "$me\tfolder\tBox ${w.lot.below(6)}", 8 => "$me\trow\tfolder\t${w.lot.below(6)}\t${w.lot.below(4)}"
+                _ => "$me\trow\tentry\t${w.lot.below(60)}\t${w.lot.below(12)}"
+            }
+        }
         if w.lot.once(45) { return "$me\tlock" }
     }
     if w.lot.once(25) && n > 1 { return "$me\tscan\t${letter(w.lot.below(n))}" }
@@ -75,7 +121,7 @@ pub fn World.choose(mut w: World) -> str {
         let k = w.lot.below(fields)
         // A secret goes into a secret field alone: a user name is no secret, and stands where it may be seen.
         let hidden = is_secret(w.devs[i].w, k)
-        let text = if hidden && w.lot.once(2) { w.secret() } else if !hidden && w.lot.once(4) { "plain ${w.lot.below(1000)}" } else { w.one_of(WORDS) }
+        let text = if hidden && w.lot.once(2) { w.secret() } else if !hidden && w.lot.once(4) { "plain ${w.lot.below(1000)}" } else if w.lot.once(3) { w.nasty() } else { w.one_of(WORDS) }
         return "$me\t$how\t$k\t$text"
     }
     let p = pressables(w.devs[i].w)

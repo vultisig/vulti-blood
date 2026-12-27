@@ -1,0 +1,18 @@
+fork compiler/check/quote_lower_run_tests.blood 1 picked=14 executed=14 passed=13 failed=1 skipped=0 refused=0 23s
+plain compiler/check/quote_lower_run_tests.blood 1 picked=14 executed=14 passed=13 failed=1 skipped=0 refused=0 21s
+fork compiler/check/sig_integration_tests.blood 1 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0 26s
+plain compiler/check/sig_integration_tests.blood 1 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0 83s
+fork compiler/drive/build/multi_target_tests.blood 1 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0 39s
+plain compiler/drive/build/multi_target_tests.blood 1 picked=18 executed=18 passed=17 failed=1 skipped=0 refused=0 39s
+fork compiler/drive/packages/fetch_tests.blood 1 picked=98 executed=98 passed=96 failed=2 skipped=0 refused=0 444s
+plain compiler/drive/packages/fetch_tests.blood 1 picked=98 executed=98 passed=96 failed=2 skipped=0 refused=0 957s
+fork compiler/drive/session/stat_cache_tests.blood 1 picked=15 executed=15 passed=14 failed=1 skipped=0 refused=0 300s
+plain compiler/drive/session/stat_cache_tests.blood 1 picked=15 executed=15 passed=14 failed=1 skipped=0 refused=0 358s
+fork compiler/drive/skill_drift_tests.blood 1 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0 211s
+plain compiler/drive/skill_drift_tests.blood 1 picked=23 executed=23 passed=22 failed=1 skipped=0 refused=0 202s
+fork compiler/drive_core/toolchain/host_tool_tests.blood 1 picked=6 executed=6 passed=5 failed=1 skipped=0 refused=0 10s
+plain compiler/drive_core/toolchain/host_tool_tests.blood 1 picked=6 executed=6 passed=5 failed=1 skipped=0 refused=0 7s
+fork compiler/drive_core/toolchain/manage_tests.blood 1 picked=55 executed=55 passed=54 failed=1 skipped=0 refused=0 21s
+plain compiler/drive_core/toolchain/manage_tests.blood 1 picked=55 executed=55 passed=54 failed=1 skipped=0 refused=0 19s
+fork compiler/llvm/view_abi_tests.blood 0 picked=31 executed=27 passed=31 failed=0 skipped=0 refused=0 cached=4 110s
+fork compiler/query/stage_inst_tests.blood 0 picked=32 executed=32 passed=32 failed=0 skipped=0 refused=0 212s

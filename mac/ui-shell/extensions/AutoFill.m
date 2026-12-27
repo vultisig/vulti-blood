@@ -118,7 +118,11 @@ static NSData *utf8(NSString *s) { return [s dataUsingEncoding:NSUTF8StringEncod
     NSData *wanted = utf8([NSLocale.preferredLanguages componentsJoinedByString:@"\n"]);
     if (vulti_fill_language(wanted.bytes, wanted.length, (uint8_t *)tongue, sizeof tongue - 1) <= 0) strlcpy(tongue, "en", sizeof tongue);
     NSURL *table = [NSBundle.mainBundle URLForResource:@(tongue) withExtension:@"json" subdirectory:@"words"];
-    NSData *words = (table == nil ? nil : [NSData dataWithContentsOfURL:table]) ?: [NSData data];
+    NSData *words = table == nil ? nil : [NSData dataWithContentsOfURL:table];
+    // Without tables of its own it has those of the app round it, <app>/Contents/PlugIns/<this>.appex: English in a file, the others in one pack, which
+    // Blood opens too. Where none can be read the panel is in English.
+    for (NSString *at in words != nil ? @[] : @[ [NSString stringWithFormat:@"Resources/words/%s.json", tongue], @"Resources/words.pack" ])
+        if (words == nil) words = [NSData dataWithContentsOfURL:[NSBundle.mainBundle.bundleURL.URLByDeletingLastPathComponent.URLByDeletingLastPathComponent URLByAppendingPathComponent:at]];
     NSData *s = utf8(site), *r = utf8(rpId), *u = utf8(user), *f = utf8(folder);
     self.flow = vulti_fill_open(kind, bytes(s), s.length, bytes(r), r.length, bytes(u), u.length, bytes(handle), handle.length, bytes(hash), hash.length, bytes(list), list.length,
                                 bytes(f), f.length, (const uint8_t *)tongue, strlen(tongue), bytes(words), words.length);

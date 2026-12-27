@@ -6,6 +6,14 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../..
 sh "$root/blood/ui_app/workspace.sh" "$to"; to=$(cd "$to" && pwd)
 if [ -n "${UI_TREE:-}" ]; then rm -rf "$to/pkg/ui"; cp -R "$BLOOD_SRC/pkg/ui" "$to/pkg/ui"; fi
+# What the shared files still lack, sent to those who own them; one that is there already is left out.
+apply() { # PATCH FOLDER STRIP
+    if patch -s -f --dry-run -d "$2" "-p$3" < "$1" > /dev/null 2>&1; then patch -s -d "$2" "-p$3" < "$1"
+    elif patch -s -f -R --dry-run -d "$2" "-p$3" < "$1" > /dev/null 2>&1; then echo "$1 is there already"
+    else echo "$1 does not fit" >&2; exit 1; fi
+}
+for p in "$here"/patches/ui_app-*.patch; do apply "$p" "$to/app" 3; done
+for p in "$here"/patches/ui_shell-*.patch; do apply "$p" "$to/shell/ui_shell" 3; done
 rm -rf "$to/linux"; mkdir "$to/linux"; cp -R "$here/dbus" "$to/linux/dbus"; cp -R "$here/shell" "$to/linux/linux_shell"
 sed -i 's#"app"\] }#"linux/dbus", "linux/linux_shell", "app"] }#' "$to/workspace.blood"
 cp "$here"/on_linux/*.blood "$to/app/core/"
@@ -20,12 +28,13 @@ def put(a, b):
 put('caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net]', 'caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net, .Process]')
 put('        Dep { name: "ui_shell", allow_ffi: true }\n', '        Dep { name: "ui_shell", allow_ffi: true }\n        Dep { name: "dbus", caps: [.Net, .Clock, .Env, .Scheduler], allow_ffi: true }\n'
     '        Dep { name: "linux_shell", caps: [.Net, .Clock, .Env, .Fs, .Scheduler, .Process, .Stdio], allow_ffi: true }\n')
-put('symbols: ["vc_*", ', 'symbols: ["vc_*", "blood_linux_set_look", "blood_linux_set_symbols", "blood_linux_open_with_desktop", ')
+put('symbols: ["vc_*", ', 'symbols: ["vc_*", "blood_linux_set_look", "blood_linux_set_symbols", "blood_linux_open_with_desktop", "blood_linux_started_again", "getsockopt", "getuid", "statx", ')
 open(p, "w").write(t)
 # The desktop is asked over a socket: the two functions on the way from `main` to the window hand the network on.
 import re
 p = sys.argv[2]; t = open(p).read()
 for f in ("beside", "go"):
     t, n = re.subn(r"(?m)^(fn " + f + r"\(.*needs \{ )", r"\1std.sys.Net, ", t); assert n == 1, f
+put('if a.is_empty() { return provide', 'if a.is_empty() || (a.len() == 1 && (a[0] == "--remind" || a[0].lower().starts_with("otpauth:"))) { return provide')
 open(p, "w").write(t)
 P

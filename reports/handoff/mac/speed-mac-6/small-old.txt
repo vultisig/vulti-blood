@@ -1,0 +1,21 @@
+ 0:25  up 3 days, 17:53, 4 users, load averages: 3.93 5.62 11.92
+| Call | Rust µs | Blood µs | Blood / Rust |
+|---|--:|--:|--:|
+| newLogin | 1.22 | 1.49 | 1.22 |
+<!-- 1000 logins: the log is 3025956 bytes, the slot's JSON 4038704 -->
+<!-- 10000 logins: the log is 30323448 bytes, the slot's JSON 40435360 -->
+over 1: ["newLogin 1.22"]
+| Call | Rust µs | Blood µs | Blood / Rust |
+|---|--:|--:|--:|
+| loginsCsv, 1,000 logins | 799.45 | 762.76 | 0.95 |
+<!-- 1000 logins: the log is 3025956 bytes, the slot's JSON 4038704 -->
+<!-- 10000 logins: the log is 30323448 bytes, the slot's JSON 40435360 -->
+over 1: []
+| Call | Rust µs | Blood µs | Blood / Rust |
+|---|--:|--:|--:|
+<!-- 1000 logins: the log is 3025956 bytes, the slot's JSON 4038704 -->
+<!-- 10000 logins: the log is 30323448 bytes, the slot's JSON 40435360 -->
+| emergencyGalleryPicture, 1024 x 1024 | 84845.75 | 85939.21 | 1.01 |
+| HiddenPicture.hide, 1024 x 1024 | 2334473.62 | 2525198.33 | 1.08 |
+| EmergencyKey.fromPicture | 142121.46 | 152226.29 | 1.07 |
+over 1: ["emergencyGalleryPicture, 1024 x 1024 1.01", "HiddenPicture.hide, 1024 x 1024 1.08", "EmergencyKey.fromPicture 1.07"]

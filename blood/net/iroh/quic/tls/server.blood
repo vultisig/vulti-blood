@@ -84,6 +84,8 @@ priv linear struct ServerState {
     priv transport_parameters: std.bytes.Bytes
     /// All our randomness. Wiped once the ClientHello is answered.
     priv seed: [u8; 32]
+    /// VULTI: ML-KEM's 32 random bytes, or nothing. Wiped with the seed.
+    priv fresh: Vec<u8>
     priv retry: Option<Retry>
     priv client: Option<ClientInfo>
     /// The Finished message the client must send.
@@ -115,7 +117,10 @@ pub linear struct ServerHandshake {
 ///
 /// `config` stays the caller's. `seed` must be 32 bytes from a cryptographic random source, used for
 /// nothing else and never again.
-pub fn ServerHandshake.new(config: SharedServerConfig, transport_parameters: TransportParameters, seed: [u8; 32]) -> ServerHandshake fails { ParameterError } {
+///
+/// VULTI: with raw public keys `fresh` must be another 32 from the system, for this handshake alone and not derived from
+/// anything. Without them X25519MLKEM768 fails.
+pub fn ServerHandshake.new(config: SharedServerConfig, transport_parameters: TransportParameters, seed: [u8; 32], move fresh: Vec<u8> = []) -> ServerHandshake fails { ParameterError } {
     let encoded = std.bytes.Bytes.new()
     transport_parameters.encode(.Server, mut encoded)?
     let slot: Vec<ServerState> = Vec.with_capacity(1)
@@ -124,6 +129,7 @@ pub fn ServerHandshake.new(config: SharedServerConfig, transport_parameters: Tra
         config: .Some(config.share()),
         transport_parameters: encoded,
         seed: [0; 32],
+        fresh: move fresh,
         retry: .None,
         client: .None,
         finished: std.bytes.Bytes.new(),
@@ -216,6 +222,7 @@ pub fn ServerHandshake.wipe(move h: ServerHandshake) {
 /// `end_server_state`.
 priv fn wipe_server_state(mut st: ServerState) {
     std.mem.volatile_zero(mut st.seed)
+    std.mem.volatile_zero_slice(mut st.fresh)
     end_hearing(std.mem.replace(mut st.hearing, Vec.new_linear()))
     st.finished.zeroize()
     st.initial_output.clear()
@@ -360,7 +367,7 @@ priv fn send_flight(mut st: ServerState, msg: [u8], hello: ClientHello, suite: t
     }
     let public = std.bytes.Bytes.with_capacity(65)
     if group is .X25519Mlkem768 {
-        answer_hybrid(mut schedule, st.seed, share, mut public)?
+        answer_hybrid(mut schedule, st.seed, st.fresh.view_of(), share, mut public)?
     } else {
         enter_handshake(mut schedule, st.seed, group, share)?
         push_public_key(st.seed, group, mut public)
@@ -396,6 +403,7 @@ priv fn send_flight(mut st: ServerState, msg: [u8], hello: ClientHello, suite: t
     expand_seed(st.seed, "ticket", mut ticket_seed)
     // The seed's last use.
     std.mem.volatile_zero(mut st.seed)
+    std.mem.volatile_zero_slice(mut st.fresh)
     if resumed is .None {
         let .Some(config) = st.config else { fail broken(.InternalError) }
         push_proof(config, choice, salt, mut transcript, mut st.handshake_output)?

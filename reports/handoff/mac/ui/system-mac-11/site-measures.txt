@@ -1,0 +1,40 @@
+== Swift light 900
+  ground #FEF8F5
+  box x 98-802 y 158-220 (62 high) #F6F1EE; diagonal to full 3.5, top edge full from 14.5; rules at [] []; arrows ['x 786-791.5 y 185-194 (middle 189.5) #B6B3B0']
+  box x 98-802 y 276-338 (62 high) #F6F1EE; diagonal to full 3.5, top edge full from 14.5; rules at [] []; arrows ['x 786-791.5 y 303-312 (middle 307.5) #B6B3B0']
+== Blood 2 light 900
+  ground #FEF8F5
+  box x 98-802 y 88-191 (103 high) #F6F1ED; diagonal to full 3, top edge full from 8.5; rules at [139.0, 139.5] ['#EAE5E1', '#EAE5E1']; arrows ['x 783-788 y 110.5-118 (middle 114.25) #675D51', 'x 783-788 y 162-169.5 (middle 165.75) #675D51']
+== Blood 4 light 900
+  ground #FEF8F5
+  box x 98-802 y 88-295 (207 high) #F6F1ED; diagonal to full 3, top edge full from 8.5; rules at [139.0, 139.5, 191.0, 191.5, 243.0, 243.5] ['#EAE5E1', '#EAE5E1']; arrows ['x 783-788 y 110.5-118 (middle 114.25) #675D51', 'x 783-788 y 162.5-170 (middle 166.25) #675D51', 'x 783-788 y 214.5-222 (middle 218.25) #675D51', 'x 783-788 y 266-273.5 (middle 269.75) #675D51']
+== Swift light 460
+  ground #FEF8F5
+  box x 20-440 y 158-220 (62 high) #F6F1EE; diagonal to full 3.5, top edge full from 14.5; rules at [] []; arrows ['x 424-429.5 y 185-194 (middle 189.5) #B6B3B0']
+  box x 20-440 y 276-338 (62 high) #F6F1EE; diagonal to full 3.5, top edge full from 14.5; rules at [] []; arrows ['x 424-429.5 y 303-312 (middle 307.5) #B6B3B0']
+== Blood 2 light 460
+  ground #FEF8F5
+  box x 20-440 y 88-191 (103 high) #F6F1ED; diagonal to full 3, top edge full from 8.5; rules at [139.0, 139.5] ['#EAE5E1', '#EAE5E1']; arrows ['x 421-426 y 110.5-118 (middle 114.25) #675D51', 'x 421-426 y 162-169.5 (middle 165.75) #675D51']
+== Blood 4 light 460
+  ground #FEF8F5
+  box x 20-440 y 88-295 (207 high) #F6F1ED; diagonal to full 3, top edge full from 8.5; rules at [139.0, 139.5, 191.0, 191.5, 243.0, 243.5] ['#EAE5E1', '#EAE5E1']; arrows ['x 421-426 y 110.5-118 (middle 114.25) #675D51', 'x 421-426 y 162.5-170 (middle 166.25) #675D51', 'x 421-426 y 214.5-222 (middle 218.25) #675D51', 'x 421-426 y 266-273.5 (middle 269.75) #675D51']
+== Swift dark 900
+  ground #110D09
+  box x 98-802 y 158-220 (62 high) #181410; diagonal to full 3.5, top edge full from 13; rules at [] []; arrows ['x 786-791.5 y 185-194 (middle 189.5) #514E4B']
+  box x 98-802 y 276-338 (62 high) #181410; diagonal to full 3.5, top edge full from 13; rules at [] []; arrows ['x 786-791.5 y 303-312 (middle 307.5) #514E4B']
+== Blood 2 dark 900
+  ground #110D09
+  box x 98-802 y 88-191 (103 high) #191511; diagonal to full 3, top edge full from 8.5; rules at [139.0, 139.5] ['#29241F', '#29241F']; arrows ['x 783-788 y 110.5-118 (middle 114.25) #B5A99A', 'x 783-788 y 162-169.5 (middle 165.75) #B5A99A']
+== Blood 4 dark 900
+  ground #110D09
+  box x 98-802 y 88-295 (207 high) #191511; diagonal to full 3, top edge full from 8.5; rules at [139.0, 139.5, 191.0, 191.5, 243.0, 243.5] ['#29241F', '#29241F']; arrows ['x 783-788 y 110.5-118 (middle 114.25) #B5A99A', 'x 783-788 y 162.5-170 (middle 166.25) #B5A99A', 'x 783-788 y 214.5-222 (middle 218.25) #B5A99A', 'x 783-788 y 266-273.5 (middle 269.75) #B5A99A']
+== Swift dark 460
+  ground #110D09
+  box x 20-440 y 158-220 (62 high) #181410; diagonal to full 3.5, top edge full from 13; rules at [] []; arrows ['x 424-429.5 y 185-194 (middle 189.5) #514E4B']
+  box x 20-440 y 276-338 (62 high) #181410; diagonal to full 3.5, top edge full from 13; rules at [] []; arrows ['x 424-429.5 y 303-312 (middle 307.5) #514E4B']
+== Blood 2 dark 460
+  ground #110D09
+  box x 20-440 y 88-191 (103 high) #191511; diagonal to full 3, top edge full from 8.5; rules at [139.0, 139.5] ['#29241F', '#29241F']; arrows ['x 421-426 y 110.5-118 (middle 114.25) #B5A99A', 'x 421-426 y 162-169.5 (middle 165.75) #B5A99A']
+== Blood 4 dark 460
+  ground #110D09
+  box x 20-440 y 88-295 (207 high) #191511; diagonal to full 3, top edge full from 8.5; rules at [139.0, 139.5, 191.0, 191.5, 243.0, 243.5] ['#29241F', '#29241F']; arrows ['x 421-426 y 110.5-118 (middle 114.25) #B5A99A', 'x 421-426 y 162.5-170 (middle 166.25) #B5A99A', 'x 421-426 y 214.5-222 (middle 218.25) #B5A99A', 'x 421-426 y 266-273.5 (middle 269.75) #B5A99A']

@@ -14,6 +14,7 @@ fn App.said(s: App, e: app.call.Fault) -> str {
         "this picture can't hold a key" => return s.t("This picture can't hold the key. Try another, or pick one below")
         "Not a site" => return s.t("Not a site")
         "unknown device" => return s.t("Not one of your devices")
+        "No host" => return s.t("Other device not found")
         "Connection closed" => return s.t("Connection lost")
         _ => ()
     }
@@ -53,7 +54,9 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     for todo in move std.mem.replace(mut s.todo, []) {
         // The vault is being saved: this, and what comes after it, once that is done.
         // Or this device's keys are not found yet.
-        if s.own.wait || (s.saving() && !(waits.is_empty() && todo.beside())) { waits.push(move todo); continue }
+        if s.own.wait || (s.saving() && !(waits.is_empty() && todo.beside()) && !(todo is .Lock && s.lock_late())) { waits.push(move todo); continue }
+        // One that comes over a save: what stood before it is there for it, a note that was left among them.
+        if todo is .Lock && s.saving() { let later = std.mem.replace(mut s.todo, []); s.todo = std.mem.replace(mut waits, []); for d in move later { s.todo.push(move d) } }
         let done: Result<(), app.call.Fault> = try one(mut s, move todo)
         if done is .Err(e) {
             s.trouble(e)
@@ -61,10 +64,10 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     }
     for d in move std.mem.replace(mut s.todo, []) { waits.push(move d) }
     s.todo = move waits
-    s.catch_up()
+    if !s.locks_next() { s.catch_up() }
     if s.own.wait && s.own.again_at != 0 && s.now >= s.own.again_at { s.look_for_keys(false) }
-    if !s.saving() && !s.own.wait { s.poll() }
-    if !s.saving() && !s.own.wait { app.system.turn(mut s); app.system.cosign_turn(mut s); app.system.accounts_turn(mut s) }
+    if !s.saving() && !s.own.wait && !s.locks_next() { s.poll() }
+    if !s.saving() && !s.own.wait && !s.locks_next() { app.system.turn(mut s); app.system.cosign_turn(mut s); app.system.accounts_turn(mut s) }
     // Before a job may ask for the next one.
     s.drop_check()
     s.hand_out()
@@ -75,7 +78,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
         s.hang_up(if s.flow.turn == .Linked { "bye" } else { "cancelled" })
         s.flow = was
     }
-    if !s.saving() {
+    if !s.saving() && !s.locks_next() {
         s.say_used()
     s.share_uses()
     // What this turn opened has its number before it is drawn.
@@ -93,6 +96,14 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     s.fit_list()
 }
 
+/// A Lock waits for a save: until it has come nothing else begins one, or it could wait for ever.
+fn App.locks_next(s: App) -> bool { for d in s.todo { if d is .Lock { return s.open.there() } }; false }
+/// It has waited long enough, and comes over the save.
+fn App.lock_late(mut s: App) -> bool {
+    if s.lock_from == 0 { s.lock_from = s.now }
+    s.now >= s.lock_from + LOCK_WAITS
+}
+
 /// What failed, where the person sees it.
 fn App.trouble(mut s: App, e: app.call.Fault) {
     let why = s.said(e)
@@ -108,8 +119,8 @@ fn App.trouble(mut s: App, e: app.call.Fault) {
 pub fn App.polls(s: App) -> bool { (s.own.wait && s.own.again_at != 0) || !s.todo.is_empty() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
 /// Whether a tick is a turn of `work`: something may come, or the locked device's activity is to be read some seconds after an
-/// unlock (`app.system.box_waits`, whose timer ticks once a second until it is).
-pub fn App.looks(s: App) -> bool { s.waits() || app.system.box_waits(s) || app.dates.wants(s.words.book) }
+/// unlock (`app.system.box_waits`, whose timer ticks once a second until it is), or the pictures to choose a key from are to be drawn.
+pub fn App.looks(s: App) -> bool { s.waits() || thumbs_due(s) || app.system.box_waits(s) || app.dates.wants(s.words.book) }
 
 /// Whether something may come without a key pressed.
 pub fn App.waits(s: App) -> bool { (s.own.wait && s.own.again_at != 0) || !s.todo.is_empty() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.old_waits() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
@@ -150,13 +161,15 @@ fn App.say_used(mut s: App) needs { app.host.Host } {
 }
 
 /// Not between a change and its save: that makes a version of its own, and the store would be made twice.
-fn App.quick_due(s: App) -> bool { s.open.there() && !s.saving() && !s.uses_due() && !s.open.stored.decoy && s.quick_of != s.open.version && !s.is_running("quick") }
+fn App.quick_due(s: App) -> bool { s.open.there() && !s.saving() && !s.uses_due() && s.quick_of != s.open.version && !s.is_running("quick") }
 
 /// After a change of the main vault: what Get finds is written again, beside the
 /// window. One at a time: a change made meanwhile is taken by the next.
 fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys } {
     if s.copied_all || !s.quick_due() { return }
     s.quick_of = s.open.version
+    // The decoy has no such store. It writes the same files again at the same moments, or their numbers would say which of the two was open.
+    if s.open.stored.decoy { let _ = s.start(.Vault, .Again); return }
     try {
         if s.memo == 0 { s.memo = app.quick.memo(s.open.unlocked)? }
         s.quick_at = s.now
@@ -225,13 +238,20 @@ pub fn App.found(s: App) -> Option<u64> {
 pub fn App.lock(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     // Asked for twice in one turn: it is locked.
     if !s.open.there() { return }
-    s.settle()
+    // One that waited in its turn has waited enough.
+    s.patience = if s.lock_from != 0 && s.now >= s.lock_from + LOCK_WAITS { 0 } else { LOOKS }
+    s.lock_from = 0
+    s.settle_on()
     note_locks(mut s)
-    s.settle()
+    s.settle_on()
     app.device.Keys.let_go()
-    let o = std.mem.replace(mut s.open, app.session.Open.none())
-    s.open.version = o.version
-    let _ = s.start(.App, .Close { open: move o })
+    // Not over a save that is still out, which has the vault on loan: that one goes on to its end, and only then is the vault ended
+    // (`App.hand_out`); the next unlock waits for it. If the disk refuses it, the locked home says so (`App.saved`). What is not written then is Recent alone.
+    if !s.saving() {
+        let o = std.mem.replace(mut s.open, app.session.Open.none())
+        s.open.version = o.version
+        let _ = s.start(.App, .Close { open: move o, unsaved: s.unsaved })
+    }
     // A copied password stays its 60 seconds, as in the Swift app.
     s.close()
     s.rest()

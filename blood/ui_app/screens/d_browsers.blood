@@ -79,18 +79,20 @@ fn told_press(mut v: ui.View<app.Msg>, key: str, sign: str, title: str, detail: 
 }
 
 pub fn draw_autofill(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    let os = s.words.os
     app.look.section(mut v, "autofill", s.t("AutoFill"), c) { mut v =>
         // The words are the button (VaultViews.swift 1815 to 1828).
-        v.row("apps", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        if os.apple() || os.phone() { v.row("apps", ui.Box { gap: 8.0, align: .Center }) { mut v =>
             told_press(mut v, "in", "key.viewfinder", s.t("Safari and apps"), s.words.with("Turn on Vulti in {0}.", [autofill_settings(s.words)]), c.primary, .None, c, .System { msg: .AutofillSettings })
             help_button(s, mut v, .Autofill, c)
-        }
+        } }
+        if os.phone() { return }
         let on = s.system.browsers.safari == .Some(true)
-        told_row(mut v, "safari", "safari", s.t("Safari extension"), s.t(if on { "On. Click Vulti in Safari's toolbar on a login page." } else { "Get, Search and Save from Safari's toolbar. Nothing to download." }), c.text, c) { mut v =>
+        if os.apple() { told_row(mut v, "safari", "safari", s.t("Safari extension"), s.t(if on { "On. Click Vulti in Safari's toolbar on a login page." } else { "Get, Search and Save from Safari's toolbar. Nothing to download." }), c.text, c) { mut v =>
             app.look.button(mut v, "steps", s.t(if on { "Settings" } else { "Add" }), .Link, true, c, .System { msg: .Steps { browser: SAFARI } })
-        }
+        } }
         let few = s.system.browsers.here.len() == 1
-        told_row(mut v, "chrome", "puzzlepiece.extension", s.t("Chrome, Edge, Brave, Arc and Firefox"), s.words.with("Add the Vulti extension from this Mac, nothing to download. Each fill asks for {0}.", [TOUCH.clone()]), c.text, c) { mut v =>
+        told_row(mut v, "chrome", "puzzlepiece.extension", s.t("Chrome, Edge, Brave, Arc and Firefox"), s.words.with("Add the Vulti extension from this Mac, nothing to download. Each fill asks for {0}.", [s.words.check()]), c.text, c) { mut v =>
             // Beside the words while there is room for them; more browsers have lines of their own.
             if few { for n in s.system.browsers.here { app.look.button(mut v, "b$n", ui_shell.open.BROWSERS[n].name, .Link, true, c, .System { msg: .Steps { browser: n } }) } }
             help_button(s, mut v, .Chrome, c)
@@ -166,7 +168,7 @@ fn draw_steps(s: app.App, mut v: ui.View<app.Msg>, n: u64, c: app.look.Ink) {
             }
             app.look.rule(mut v, "rule", c)
             app.look.say(mut v, "using", s.t("Using it"), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
-            app.look.wrap(mut v, "how", s.words.with("On a login page, click Vulti in the toolbar or press ⌘⇧L, then {0}: it fills that site's login. Search finds any login; after you sign in somewhere new, it offers to save the login to Vulti.", [TOUCH.clone()]), app.look.BODY, c.soft)
+            app.look.wrap(mut v, "how", s.words.with("On a login page, click Vulti in the toolbar or press ⌘⇧L, then {0}: it fills that site's login. Search finds any login; after you sign in somewhere new, it offers to save the login to Vulti.", [s.words.check()]), app.look.BODY, c.soft)
         }
         v.row("foot", ui.Box { justify: .End }) { mut v => app.look.button(mut v, "done", s.t("Done"), .Link, true, c, .Cancel) }
         v.key(.Enter, ui.Mods {}, .Cancel)

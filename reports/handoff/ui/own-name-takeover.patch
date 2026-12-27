@@ -1,0 +1,95 @@
+The id of the released experiment taken over: NOT applied. The coordinator sets the time with the Mac: it moves the app's folder, group, keychain items,
+login item, settings and browsers' host at once, so the app no longer sees what it kept as "Vulti Blood Screens". Both apps cannot be on one Mac after it.
+Made on 7a6e831c's successors by Screens A; the own-name test and stale.sh pass with it on Linux. No Mac has run it.
+Not in it, and to change in the same turn: ios/ui_shell/main.m (Name; build.sh refuses another), windows/ui_shell/real_app.blood, windows/pkg/installer.nsi,
+checks/windows/installer.sh.
+
+diff --git a/blood/ui_app/broken.sh b/blood/ui_app/broken.sh
+index 9395a96e..77f698d9 100755
+--- a/blood/ui_app/broken.sh
++++ b/blood/ui_app/broken.sh
+@@ -114,9 +114,9 @@ a test run on the real app's port~app/core/way_out.blood~s/parse_u16(port ?? "")
+ a living app's socket is taken~shell/ui_shell/door.blood~s/if (try std.sys.Fs.lock(fd, .ExclusiveNonBlocking)) is .Ok(_) {/if true {/~a socket that another process
+ a taken socket is not said~app/screens/d_sockets.blood~s/, .Err(e) => if e.code == std.os.EADDRINUSE { note_taken(d) } }/, .Err(_) => () }/~a socket that another process
+ a taken SSH socket is not said~app/screens/d_sockets.blood~s/.Err(e) => { if e.code == std.os.EADDRINUSE { note_taken(d) }; return }/.Err(_) => return/~a socket that another process
+-the first app's keychain items~app/core/own_name.blood~s/"org.vulti.blood.screens.shared"/"org.vulti.blood.shared"/~no name is the first
+-another app's group~app/core/own_name.blood~s/dot > 0 \&\& g\[dot + 1..\] == SHARED/dot > 0/~no name is the first
+-it starts in any bundle~app/core/own_name.blood~s/{ i == ID }/{ true }/~no name is the first
++the released app's keychain items~app/core/own_name.blood~s/"org.vulti.blood.shared"/"org.vulti.shared"/~no name is the released
++another app's group~app/core/own_name.blood~s/dot > 0 \&\& g\[dot + 1..\] == SHARED/dot > 0/~no name is the released
++it starts in any bundle~app/core/own_name.blood~s/{ i == ID }/{ true }/~no name is the released
+ a stranger at the door~shell/ui_shell/door.blood~s/if d.check.allows(raw) {/if true {/~a stranger is closed unread
+ a check that was refused counts as yes~app/screens/d_work.blood~s/else if !x.yes { fail_with("Cancelled") }/else if false { fail_with("Cancelled") }/~a check that is refused
+ no check is asked~app/core/browse.blood~s/if !app.device.Keys.person(l.reason) { return Seen {} }//~each after one check
+diff --git a/blood/ui_app/core/own_name.blood b/blood/ui_app/core/own_name.blood
+index 1d390161..f36fe77a 100644
+--- a/blood/ui_app/core/own_name.blood
++++ b/blood/ui_app/core/own_name.blood
+@@ -1,19 +1,18 @@
+ // **The one setting of what this app is on a Mac.** Its folder, sockets, keychain items, app group, login item, settings and browsers' host all have these
+-// names, so that it touches nothing of the first experiment app ("Vulti Blood", org.vulti.blood), which the owner runs beside it, and nothing of the
+-// released one (reports/handoff/mac/APP-IDENTITY.md; reports/handoff/mac/ui/screens-mac.md, finding 1).
++// names. The owner's word of 27 December 2026: it takes the place of the first experiment app ("Vulti Blood", org.vulti.blood), and finds what that one kept.
++// The released app's names (Vulti, org.vulti.app) are not these (reports/handoff/mac/APP-IDENTITY.md).
+ //
+-// mac/ui-shell/bundle.sh, helpers.sh, extension/own.py and extensions/build.sh read them from here. On the day the owner says that this app replaces the
+-// first one, these lines become "Vulti Blood", "org.vulti.blood", "org.vulti.blood.shared", "org.vulti.blood.safari", "/Users/Shared/Vulti Blood" and "com.vulti.blood.host", and nothing else changes.
++// mac/ui-shell/bundle.sh, helpers.sh, extension/own.py and extensions/build.sh read them from here.
+ namespace app.own_name
+ 
+-pub const NAME: str = "Vulti Blood Screens"
+-pub const ID: str = "org.vulti.blood.screens"
+-pub const SHARED: str = "org.vulti.blood.screens.shared"
++pub const NAME: str = "Vulti Blood"
++pub const ID: str = "org.vulti.blood"
++pub const SHARED: str = "org.vulti.blood.shared"
+ /// The extension in Safari.
+-pub const SAFARI: str = "org.vulti.blood.screens.safari"
++pub const SAFARI: str = "org.vulti.blood.safari"
+ /// Where this Mac's accounts share (`ui_shell.shared`); every account can write there. The released app's is /Users/Shared/Vulti.
+-pub const ACCOUNTS: str = "/Users/Shared/Vulti Blood Screens"
+-pub const HOST: str = "com.vulti.blood.screens.host"
++pub const ACCOUNTS: str = "/Users/Shared/Vulti Blood"
++pub const HOST: str = "com.vulti.blood.host"
+ 
+ /// Its folder in ~/Library/Application Support.
+ pub fn folder(home: str) -> str { "$home/Library/Application Support/$NAME" }
+diff --git a/blood/ui_app/on_mac/real_app.blood b/blood/ui_app/on_mac/real_app.blood
+index 2bf2ded9..064b8667 100644
+--- a/blood/ui_app/on_mac/real_app.blood
++++ b/blood/ui_app/on_mac/real_app.blood
+@@ -3,7 +3,7 @@
+ // `vulti-ui window FOLDER` stays the same app over a test folder, with test keys.
+ namespace app
+ 
+-const USAGE: str = "Vulti Blood Screens, in its bundle | vulti-ui walk FOLDER SCRIPT... | window FOLDER | plain FILE"
++const USAGE: str = "Vulti Blood, in its bundle | vulti-ui walk FOLDER SCRIPT... | window FOLDER | plain FILE"
+ 
+ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
+     let at = try { std.os.self_path()? } catch { _ => "" }
+diff --git a/blood/ui_app/tests/own_name_tests.blood b/blood/ui_app/tests/own_name_tests.blood
+index bd1dbcd8..20c3c4f2 100644
+--- a/blood/ui_app/tests/own_name_tests.blood
++++ b/blood/ui_app/tests/own_name_tests.blood
+@@ -1,16 +1,16 @@
+-// Everything the app has on a Mac is its own: neither the released app's nor, until the owner says so, the first experiment app's.
++// Everything the app has on a Mac is its own, none of it the released app's.
+ namespace app.own_name_tests
+ 
+-test "no name is the first experiment app's or the released one's, and a group of another app is none" {
+-    for n in [app.own_name.NAME, app.own_name.ID, app.own_name.SHARED, app.own_name.SAFARI, app.own_name.HOST] { assert n != "Vulti Blood" && n != "org.vulti.blood.safari" && n != "org.vulti.blood" && n != "org.vulti.blood.shared" && n != "com.vulti.blood.host" }
++test "no name is the released app's, and a group of another app is none" {
++    for n in [app.own_name.NAME, app.own_name.ID, app.own_name.SHARED, app.own_name.SAFARI, app.own_name.HOST] { assert n != "Vulti" && n != "org.vulti.app" && n != "org.vulti.shared" && n != "org.vulti.safari" && n != "com.vulti.host" && !n.contains("screens") }
+     assert app.own_name.NAME.starts_with("Vulti Blood") && app.own_name.ID.starts_with("org.vulti.blood") && app.own_name.SHARED == "${app.own_name.ID}.shared" && app.own_name.HOST.starts_with("com.vulti.blood")
+     assert app.own_name.SAFARI == "${app.own_name.ID}.safari"
+     assert app.own_name.ACCOUNTS == "/Users/Shared/${app.own_name.NAME}"
+     assert app.own_name.folder("/Users/a") == "/Users/a/Library/Application Support/${app.own_name.NAME}"
+     assert app.own_name.group(.Some("TEAM1.${app.own_name.SHARED}")) == "TEAM1.${app.own_name.SHARED}"
+-    for g in ["TEAM1.org.vulti.blood.shared", "TEAM1.org.vulti.shared", app.own_name.SHARED, ".${app.own_name.SHARED}", "TEAM1.x.${app.own_name.SHARED}", "TEAM1.${app.own_name.SHARED}.x", ""] { assert app.own_name.group(.Some(g.clone())) == "" }
++    for g in ["TEAM1.org.vulti.blood.screens.shared", "TEAM1.org.vulti.shared", app.own_name.SHARED, ".${app.own_name.SHARED}", "TEAM1.x.${app.own_name.SHARED}", "TEAM1.${app.own_name.SHARED}.x", ""] { assert app.own_name.group(.Some(g.clone())) == "" }
+     assert app.own_name.group(.None) == ""
+     assert app.own_name.may_start(.Some(app.own_name.ID.clone()))
+-    for i in ["org.vulti.blood", "org.vulti.app", "org.vulti.blood.probe", ""] { assert !app.own_name.may_start(.Some(i.clone())) }
++    for i in ["org.vulti.blood.screens", "org.vulti.app", "org.vulti.blood.probe", ""] { assert !app.own_name.may_start(.Some(i.clone())) }
+     assert !app.own_name.may_start(.None)
+ }

@@ -1,0 +1,19 @@
+#!/bin/sh
+# The two helper programs for the Linux app, from blood/helpers: vulti-mcp and vulti-native-host that use the app's own sockets and no variable.
+#   helpers.sh OUTPUT-FOLDER       checks and tests that copy, then builds both
+#   HELPERS_CHECK=1 ... : stops after the tests
+set -eu
+here=$(cd "$(dirname "$0")" && pwd); root=$here/../..; out=${1:?the folder for the programs}
+mkdir -p "$out"; out=$(cd "$out" && pwd); src=$(mktemp -d "$out/src.XXXXXX"); trap 'rm -rf "$src"' EXIT
+cp -R "$root/blood/helpers/relay" "$root/blood/helpers/mcp" "$root/blood/helpers/native_host" "$src/"
+echo 'Workspace { members: ["relay", "mcp", "native_host"] }' > "$src/workspace.blood"
+sed 's/^const IN_THE_APP: bool = false$/const IN_THE_APP: bool = true/' "$here/helpers/place.blood" > "$src/relay/place.blood"
+grep -qx 'const IN_THE_APP: bool = true' "$src/relay/place.blood" || { echo "helpers: place.blood is not as expected" >&2; exit 1; }
+# Where the app is: beside the helper (place.blood), not around it as in a Mac's bundle.
+sed -i 's/^pub fn enclosing_app(/fn bundle_around(/; s/\benclosing_app(/bundle_around(/' "$src"/relay/app.blood "$src"/relay/*_tests.blood
+grep -q '^fn bundle_around(' "$src/relay/app.blood" || { echo "helpers: app.blood is not as expected" >&2; exit 1; }
+cd "$src"; blood check; blood test
+[ -z "${HELPERS_CHECK:-}" ] || exit 0
+# Small rather than fast: they pass messages on.
+blood build mcp.main --release --opt z -o "$out/vulti-mcp"
+blood build native_host.main --release --opt z -o "$out/vulti-native-host"

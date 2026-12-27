@@ -1,0 +1,44 @@
+/// VULTI: two rules of iroh's QUIC (noq-proto 1.7.0, `connection/mod.rs`), for connections with raw public keys. Not from bquic.
+///
+/// A limit to the time between probes: bquic doubles it for ever, as RFC 9002 has it, so that after some seconds without a network
+/// it can take as many more until the next one. And a heartbeat, without which a connection that is quiet ends by the idle timeout.
+namespace bquic
+
+/// iroh's HEARTBEAT_INTERVAL.
+priv const BEAT_NS: i64 = 5_000_000_000
+priv const PROBE_NS: i64 = 2_000_000_000
+/// Where the connection ends after 25 seconds of quiet or less.
+priv const PROBE_FAST_NS: i64 = 1_000_000_000
+priv const FAST_IDLE_NS: i64 = 25_000_000_000
+/// Above this round trip 1.5 of them are more than `PROBE_NS`.
+priv const SLOW_RTT_NS: i64 = 1_333_000_000
+
+/// Turns both on.
+priv fn time_as_iroh(mut c: Connection) {
+    c.is_iroh = true
+    c.recovery.idle = .Some(c.idle_timeout)
+}
+
+/// The most that a probe may add to the time that the one before took.
+priv fn probe_step(rtt: RttEstimator, idle: std.time.Duration) -> i64 {
+    if rtt.smoothed.ns > SLOW_RTT_NS { return rtt.smoothed.ns * 3 / 2 }
+    if idle.ns > 0 && idle.ns <= FAST_IDLE_NS { PROBE_FAST_NS } else { PROBE_NS }
+}
+
+/// The time to the next probe after `count` of them, from the last packet that asked for an answer.
+priv fn capped_probe(base: i64, count: u64, step: i64) -> std.time.Duration {
+    let took = base
+    let doubled = base
+    for i in 1..=count {
+        // As there, not doubled more than 16 times. By then it is long the step that counts.
+        if i <= 16 { doubled *= 2 }
+        took = std.num.min<i64>(doubled, took + step)
+    }
+    std.time.Duration { ns: took }
+}
+
+/// When to send a PING if nothing else is sent or comes.
+priv fn beat_due(c: Connection) -> Option<std.time.Instant> {
+    if !c.is_iroh || !c.connected { return .None }
+    .Some(later(c.beat_from, std.time.Duration { ns: BEAT_NS }))
+}

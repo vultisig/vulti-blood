@@ -4,6 +4,13 @@ namespace bquic.tls
 priv const SERVER_KEY: [u8; 32] = [0x51; 32]
 priv const CLIENT_KEY: [u8; 32] = [0x52; 32]
 
+priv const FRESH: [u8; 64] = [0x61; 64]
+priv const MESSAGE: [u8; 32] = [0x62; 32]
+
+priv fn raw_start(c: SharedServerConfig) -> ServerHandshake fails { SetupFailed } {
+    try { ServerHandshake.new(c, server_parameters_of(9000), [9; 32], MESSAGE.to_vec())? } catch { _ => fail SetupFailed {} }
+}
+
 priv fn public_of(seed: [u8; 32]) -> [u8; 32] { std.crypto.ed25519_public(seed) }
 
 priv fn raw_server() -> SharedServerConfig fails { BadServerConfig } {
@@ -12,7 +19,7 @@ priv fn raw_server() -> SharedServerConfig fails { BadServerConfig } {
 
 /// A client that knows `server`.
 priv fn raw_client(server: [u8; 32]) -> ClientHandshake fails { BadClientConfig, SetupFailed } {
-    ClientHandshake.new(usual_config()?, SEED, NOW, NOW_AT, .None, .Some(RawClient.new(CLIENT_KEY, server)))?
+    ClientHandshake.new(usual_config()?, SEED, NOW, NOW_AT, .None, .Some(RawClient.new(CLIENT_KEY, server, FRESH)))?
 }
 
 /// The server's answer to `c`, as far as it got: the first bytes that the client hasn't seen yet are `.Handshake`'s.
@@ -36,7 +43,7 @@ test "both sides prove their keys, over the hybrid exchange, however the bytes a
     for chunk in [0u64, 1, 7, 1200] {
         let c = raw_client(public_of(SERVER_KEY))?
         defer c.wipe()
-        let s = start_server(config)?
+        let s = raw_start(config)?
         defer s.wipe()
         let flight = raw_answer(mut c, mut s, chunk)?
         assert same_secrets(c.take_secrets(.Handshake), s.take_handshake_secrets())
@@ -60,7 +67,7 @@ test "both sides prove their keys, over the hybrid exchange, however the bytes a
         end_secret(move send)
         end_secret(move receive2)
         // No tickets, and no keys left behind.
-        assert server_output(mut s, .OneRtt).is_empty() && c.slot[0].raw.is_empty_linear() && s.slot[0].hearing.is_empty_linear()
+        assert server_output(mut s, .OneRtt).is_empty() && c.slot[0].raw.is_empty_linear() && std.bytes.eq(s.slot[0].fresh.view_of(), Vec.filled(32, 0u8).view_of()) && s.slot[0].hearing.is_empty_linear()
     }
 }
 
@@ -86,7 +93,7 @@ test "a server with another key is refused with unknown_ca" {
     defer config.release()
     let c = raw_client(public_of([0x53; 32]))?
     defer c.wipe()
-    let s = start_server(config)?
+    let s = raw_start(config)?
     defer s.wipe()
     let flight = raw_answer(mut c, mut s, 0)?
     let .Some(why) = received(mut c, .Handshake, flight.view_of()) else { assert false; return }
@@ -102,7 +109,7 @@ test "whoever shows a key without having it is refused, on either side" {
     std.sync.Shared.with_mutex(config.settings) { mut s => std.mem.replace(mut s.identities[0].key, tls.ServerKey.ed25519([0x54; 32])).wipe() }
     let c = raw_client(public_of(SERVER_KEY))?
     defer c.wipe()
-    let s = start_server(config)?
+    let s = raw_start(config)?
     defer s.wipe()
     let flight = raw_answer(mut c, mut s, 0)?
     let .Some(why) = received(mut c, .Handshake, flight.view_of()) else { assert false; return }
@@ -111,10 +118,10 @@ test "whoever shows a key without having it is refused, on either side" {
     let honest = raw_server()?
     defer honest.release()
     let usual = usual_config()?
-    let raw = RawClient { key: tls.ServerKey.ed25519([0x54; 32]), public: public_of(CLIENT_KEY), server: public_of(SERVER_KEY) }
+    let raw = RawClient { key: tls.ServerKey.ed25519([0x54; 32]), public: public_of(CLIENT_KEY), server: public_of(SERVER_KEY), fresh: FRESH.to_vec() }
     let d = ClientHandshake.new(move usual, SEED, NOW, NOW_AT, .None, .Some(move raw))?
     defer d.wipe()
-    let t = start_server(honest)?
+    let t = raw_start(honest)?
     defer t.wipe()
     let flight = raw_answer(mut d, mut t, 0)?
     feed(mut d, .Handshake, flight.view_of(), 0)?
@@ -130,7 +137,7 @@ test "raw keys and certificates don't mix" {
     defer raw.release()
     let plain = ClientHandshake.new(usual_config()?, SEED, NOW, NOW_AT)?
     defer plain.wipe()
-    let s = start_server(raw)?
+    let s = raw_start(raw)?
     defer s.wipe()
     let .Some(why) = server_received(mut s, .Initial, output(mut plain, .Initial).view_of()) else { assert false; return }
     assert why == .NoRawKeys && why.transport_error() == .Crypto(40) && server_output(mut s, .Initial).is_empty()
@@ -151,13 +158,13 @@ test "a client that shows no key is refused with certificate_required" {
     defer config.release()
     let c = raw_client(public_of(SERVER_KEY))?
     defer c.wipe()
-    let s = start_server(config)?
+    let s = raw_start(config)?
     defer s.wipe()
     let _ = raw_answer(mut c, mut s, 0)?
     let .Some(why) = server_received(mut s, .Handshake, [CERTIFICATE, 0, 0, 4, 0, 0, 0, 0]) else { assert false; return }
     assert why == .NoClientKey && why.transport_error() == .Crypto(116)
     // Nor may it go straight to its Finished.
-    let u = start_server(config)?
+    let u = raw_start(config)?
     defer u.wipe()
     let d = raw_client(public_of(SERVER_KEY))?
     defer d.wipe()
@@ -174,7 +181,7 @@ test "a turned bit anywhere in either flight ends the handshake" {
     while at < len {
         let c = raw_client(public_of(SERVER_KEY))?
         defer c.wipe()
-        let s = start_server(config)?
+        let s = raw_start(config)?
         defer s.wipe()
         let flight = raw_answer(mut c, mut s, 0)?
         len = flight.len()
@@ -189,7 +196,7 @@ test "a turned bit anywhere in either flight ends the handshake" {
     while at < len {
         let c = raw_client(public_of(SERVER_KEY))?
         defer c.wipe()
-        let s = start_server(config)?
+        let s = raw_start(config)?
         defer s.wipe()
         let flight = raw_answer(mut c, mut s, 0)?
         feed(mut c, .Handshake, flight.view_of(), 0)?
@@ -207,27 +214,27 @@ test "a share that is no hybrid share is refused, by either side" {
     let schedule = Schedule { hash: .Sha256 }
     defer wipe_schedule(move schedule)
     let out = std.bytes.Bytes.new()
-    push_hybrid_share(SEED, mut out)
+    push_hybrid_share(SEED, FRESH, mut out)
     let share = out.into_vec()
     let answered = std.bytes.Bytes.new()
     begin_schedule(mut schedule, .Sha256, b"")
-    answer_hybrid(mut schedule, [8; 32], share.view_of(), mut answered)?
+    answer_hybrid(mut schedule, [8; 32], MESSAGE, share.view_of(), mut answered)?
     assert share.len() == 1216 && answered.len() == 1120
     let secret = schedule.secret
     begin_schedule(mut schedule, .Sha256, b"")
-    enter_hybrid(mut schedule, SEED, answered.view_of())?
+    enter_hybrid(mut schedule, SEED, FRESH, answered.view_of())?
     assert std.bytes.eq(schedule.secret, secret)
     // Another ciphertext gives another secret, and no error (FIPS 203 section 6.3).
     let changed = std.slice.to_vec(answered.view_of())
     changed[5] = changed[5] ^ 1
     begin_schedule(mut schedule, .Sha256, b"")
-    enter_hybrid(mut schedule, SEED, changed.view_of())?
+    enter_hybrid(mut schedule, SEED, FRESH, changed.view_of())?
     assert !std.bytes.eq(schedule.secret, secret)
     // Either side's X25519 key counts too.
     let theirs = std.slice.to_vec(answered.view_of())
     let _ = std.slice.copy_bytes(mut theirs[1088..], std.crypto.x25519_public([3; 32]))
     begin_schedule(mut schedule, .Sha256, b"")
-    enter_hybrid(mut schedule, SEED, theirs.view_of())?
+    enter_hybrid(mut schedule, SEED, FRESH, theirs.view_of())?
     assert !std.bytes.eq(schedule.secret, secret)
     // Too short, too long, a coefficient of 4095, and an X25519 key that makes the secret zero.
     let spoiled = std.slice.to_vec(share.view_of())
@@ -239,12 +246,12 @@ test "a share that is no hybrid share is refused, by either side" {
     long.push(0)
     let none = std.bytes.Bytes.new()
     for bad in [spoiled.view_of(), zero.view_of(), long.view_of(), share.view_of()[..1215], b""] {
-        assert (try answer_hybrid(mut schedule, [8; 32], bad, mut none)) == .Err(.Protocol(.BadKeyShare))
+        assert (try answer_hybrid(mut schedule, [8; 32], MESSAGE, bad, mut none)) == .Err(.Protocol(.BadKeyShare))
     }
     let gone = std.slice.to_vec(answered.view_of())
     for i in 1088..1120 { gone[i] = 0 }
     for bad in [gone.view_of(), answered.view_of()[..1119], b""] {
-        assert (try enter_hybrid(mut schedule, SEED, bad)) == .Err(.Protocol(.BadKeyShare))
+        assert (try enter_hybrid(mut schedule, SEED, FRESH, bad)) == .Err(.Protocol(.BadKeyShare))
     }
 }
 
@@ -269,4 +276,42 @@ priv fn refusal(move config: ServerConfig) -> Option<BadServerConfig> {
     } catch {
         fault => .Some(fault)
     }
+}
+
+test "ML-KEM's random bytes are the caller's alone" {
+    // The same seed with other bytes gives another ML-KEM key or ciphertext, and the same X25519 key.
+    let (a, b) = (std.bytes.Bytes.new(), std.bytes.Bytes.new())
+    push_hybrid_share(SEED, FRESH, mut a)
+    push_hybrid_share(SEED, [0x63u8; 64], mut b)
+    assert !std.bytes.eq(a.view_of()[..1184], b.view_of()[..1184]) && std.bytes.eq(a.view_of()[1184..], b.view_of()[1184..])
+    let schedule = Schedule { hash: .Sha256 }
+    defer wipe_schedule(move schedule)
+    let (c, d) = (std.bytes.Bytes.new(), std.bytes.Bytes.new())
+    answer_hybrid(mut schedule, SEED, MESSAGE, a.view_of(), mut c)?
+    answer_hybrid(mut schedule, SEED, [0x63u8; 32], a.view_of(), mut d)?
+    assert !std.bytes.eq(c.view_of()[..1088], d.view_of()[..1088]) && std.bytes.eq(c.view_of()[1088..], d.view_of()[1088..])
+    // A server that was given none refuses rather than guess.
+    let config = raw_server()?
+    defer config.release()
+    let client = raw_client(public_of(SERVER_KEY))?
+    defer client.wipe()
+    let s = start_server(config)?
+    defer s.wipe()
+    assert server_received(mut s, .Initial, output(mut client, .Initial).view_of()) == .Some(.Protocol(.InternalError)) && server_output(mut s, .Initial).is_empty()
+}
+
+test "ML-KEM's key is the one that the caller's 64 bytes make, and the hello has it" {
+    let fresh: [u8; 64] = [0; 64]
+    for i in 0..64 { fresh[i] = (i * 3 + 1).to_u8() }
+    let c = ClientHandshake.new(usual_config()?, SEED, NOW, NOW_AT, .None, .Some(RawClient.new(CLIENT_KEY, public_of(SERVER_KEY), fresh)))?
+    defer c.wipe()
+    let ek: [u8; 1184] = [0; 1184]
+    let dk: [u8; 2400] = [0; 2400]
+    mlkem.keygen_internal(fresh[..32], fresh[32..], mut ek, mut dk) catch { _ => { assert false } }
+    let .Some(shares) = hello_extension(output(mut c, .Initial), EXT_KEY_SHARE) else { assert false; return }
+    assert std.bytes.eq(shares.view_of()[6..1190], ek)
+    // The second half shows in the private key alone: what a false ciphertext is answered with (FIPS 203, algorithm 18).
+    let (ek2, dk2): ([u8; 1184], [u8; 2400]) = ([0; 1184], [0; 2400])
+    hybrid_keys(fresh, mut ek2, mut dk2)
+    assert std.bytes.eq(ek2, ek) && std.bytes.eq(dk2, dk) && std.bytes.eq(dk[2368..], fresh[32..])
 }

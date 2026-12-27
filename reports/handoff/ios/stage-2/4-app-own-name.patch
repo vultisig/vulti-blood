@@ -1,0 +1,16 @@
+--- a/blood/ui_app/core/own_name.blood	2026-12-27 22:41:58
++++ b/blood/ui_app/core/own_name.blood	2026-12-27 22:46:35
+@@ -15,6 +15,13 @@
+ pub const ACCOUNTS: str = "/Users/Shared/Vulti Blood Screens"
+ pub const HOST: str = "com.vulti.blood.screens.host"
+ 
++/// **The iPhone app's** (ios/ui_shell), by the owner's decision of 27 December 2026: `org.vulti.blood`, and its groups beneath it. On a Mac that
++/// identifier is the first experiment app's, which is why the lines above stay as they are: an iPhone is another system, and nothing above is read
++/// there. `PHONE_GROUP` is the app group as iOS wants one named; the keychain's access group is `<team>.$PHONE_SHARED`.
++pub const PHONE_ID: str = "org.vulti.blood"
++pub const PHONE_GROUP: str = "group.org.vulti.blood.shared"
++pub const PHONE_SHARED: str = "org.vulti.blood.shared"
++
+ /// Its folder in ~/Library/Application Support.
+ pub fn folder(home: str) -> str { "$home/Library/Application Support/$NAME" }
+ 

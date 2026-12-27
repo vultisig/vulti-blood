@@ -1,0 +1,31 @@
+#!/bin/bash
+# runner.sh PROGRAMS STEP      on a real Windows, in Git Bash: one of the checks of reports/windows/needs-windows.md. PROGRAMS: runner-build.sh's folder.
+#   keys | port | door | walk | installer | toolkit | fault | window     what each says is in its lines
+#   rust                       builds the released app's crates here (mac/differential), for the two below
+#   cases                      the core's cases, 24 groups, two seeds, answered by the Rust of this machine. They are piped, never written to a file.
+#   speed                      the app's calls, Blood beside the Rust
+# Test vaults and made-up keys alone. RUST: the folder of cargo's output.
+set -uo pipefail; here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." && pwd); p=$(cd "$1" && pwd) step=$2 t=$(mktemp -d); R=${RUST:-$root/target/win}; say() { echo "$@"; [ -z "${GITHUB_STEP_SUMMARY:-}" ] || echo "$@" >> "$GITHUB_STEP_SUMMARY"; }
+rust() { python3 "$here/cases_win.py" "$root" "$R/src" && (cd "$R/src/mac/differential" && CARGO_TARGET_DIR=$(cygpath -m "$R") CARGO_NET_GIT_FETCH_WITH_CLI=true cargo "$@"); }
+case $step in
+keys) bad=0; for w in make again off; do echo "== $w"; "$p/cng.exe" $w | tr -d '\r' | tee "$t/$w" || bad=1; say "keys, $w: $(tail -1 "$t/$w")"; done; exit $bad ;;
+port) bad=0; mkdir "$t/k"; for w in make again off; do echo "== $w"; "$p/keys-port.exe" $w "$(cygpath -m "$t/k")" | tr -d '\r' | tee "$t/$w" || bad=1; say "the port of the keys, $w: $(tail -1 "$t/$w")"; done; exit $bad ;;
+door) bash "$here/door.sh" "$p" | tee "$t/said"; r=$?; say "the helpers' door: $(tail -1 "$t/said")"; exit $r ;;
+walk) bash "$root/blood/ui_app/walk.sh" "$p/vulti.exe" "$t/walk" > "$t/said" 2>&1; r=$?; cat "$t/said"; say "walk: $(head -1 "$t/said")"
+    [ $r = 0 ] && grep -q ', 0 did not' "$t/said" || { grep -L '^ok ' "$t"/walk/log/*.txt | head -3 | xargs -r head -20; exit 1; } ;;
+installer) NATIVE=1 bash "$here/installer.sh" "$p/setup-0.0.1.exe" "$p/setup-0.0.2.exe" | tee "$t/said"; r=$?; say "installer: $(tail -1 "$t/said")"; exit $r ;;
+toolkit) (cd "$t" && timeout 300 "$p/smoke.exe") > "$t/said" 2>&1; r=$?; cut -c1-700 "$t/said"; say "toolkit: exit $r; $(grep -cE -- '-> ok' "$t/said") ok, $(grep -E -- '-> FAILED' "$t/said" | sed 's/:.*//' | paste -sd' ')"; exit $r ;;
+fault) bad=0; D=$(cygpath -u "$LOCALAPPDATA")/CrashDumps Q=$(cygpath -u "$PROGRAMDATA")/Microsoft/Windows/WER; k='HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps'
+    # This machine is told to keep a dump of every program that fails; the control shows that it does.
+    MSYS2_ARG_CONV_EXCL='*' reg add "$k" /v DumpType /t REG_DWORD /d 2 /f > /dev/null; there() { find "$D" "$Q" -iname "*$1.exe*" 2>/dev/null | wc -l; }
+    for x in n u a; do for e in fault-control fault; do b=$(there $e); r=$("$p/$e.exe" "!$x" 2>&1 | tr -d "\r"); for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do [ "$(there $e)" = "$b" ] || break; sleep 1; done; n=$(($(there $e) - b)); say "fault $x, $e: exit $r, $n new files of Windows' error reporting"
+        if [ $e = fault ]; then [ $n = 0 ] || bad=1; elif [ $n = 0 ]; then say "  the control left nothing: this fault proves nothing"; [ $x = a ] || bad=1; fi; done; done; MSYS2_ARG_CONV_EXCL='*' reg delete "$k" /f > /dev/null; exit $bad ;;
+window) (cd "$t" && "$p/vulti.exe" plain x.png; "$p/vulti.exe" window w > w.txt 2>&1 & echo $! > pid; sleep 15; powershell -NoProfile -File "$(cygpath -w "$here/picture.ps1")" "$(cygpath -w "$t/window.png")" | tr -d '\r' | tee colours; kill "$(cat pid)"; head -20 w.txt); mkdir -p "$p/pictures"; cp "$t/window.png" "$p/pictures/"; say "window: $(cat "$t/colours")"; [ "$(cut -d' ' -f1 "$t/colours")" -gt 200 ] ;;
+rust) rust build --release --locked ;;
+cases) gen=$R/release/vb-mac-cases.exe; export gen p
+    one() { r=$("$gen" $2 1 $1 | "$p/test.exe" 2>&1 | tr -d '\r'); echo "$1 seed $2: $(grep -E 'wrong$|FAILED|trap' <<< "$r" | tail -1); $(grep '^deepest' <<< "$r")"; }; export -f one
+    (cd "$root/mac/blood-ffi/broken" && ls ./*.txt) | sed 's#^\./##; s/\.txt$//' | grep -v '^threads$' | while read -r g; do echo "$g 1"; echo "$g 2"; done | xargs -P 4 -L 1 bash -c 'one $0 $1' | sort | tee "$t/said"
+    python3 "$here/count.py" "$t/said" > "$t/sum"; r=$?; say "$(cat "$t/sum")"; exit $r ;;
+speed) l=$(cygpath -m "$p"); rust rustc --release --locked --example speed -- --cfg speed --cfg 'lib="win"' -L "$l" -l static=speed_shim -l static=vulti_blood -l bcrypt -l synchronization -l legacy_stdio_definitions || exit 1
+    "$R/release/examples/speed.exe" | tr -d '\r' | tee "$t/said"; r=$?; say '```'; say "$(cat "$t/said")"; say '```'; exit $r ;;
+esac

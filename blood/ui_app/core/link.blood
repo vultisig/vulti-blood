@@ -17,6 +17,8 @@ pub service Link {
     fn dial(sid: str, address: str);
     /// No frame of the other side will come any more, but for those already here.
     fn over(sid: str) -> bool;
+    /// Of a scanned code's session that is `over`: no host was ever found for it.
+    fn not_found(_sid: str) -> bool { false }
     /// How the session goes now, for the Inbox: "local", "direct" or "relay" (`ByteStream.routeName`).
     fn way(sid: str) -> str;
     /// Automatic sync, each round. `host`: others of its vault may find this device, on the port where the host speaks
@@ -69,13 +71,15 @@ pub layer Shelf(move root: str, move called: str): Link needs { std.sys.Fs, std.
 
 /// The local network and tailcat (blood/net/road): by a session's id, whatever carries it.
 /// `held`: what the store had at the start; `store`: where the road's identity is kept, at once when it gives a new one.
-pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keychain.Store): Link needs { std.sys.Net, std.sys.Clock, ui_shell.keychain.Items } {
+/// `logged`: what was last wrong at the relay, "" at first.
+pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keychain.Store, logged: std.sync.Shared<std.sync.Mutex<str>>): Link needs { std.sys.Net, std.sys.Clock, std.sys.Stdio, ui_shell.keychain.Items } {
     fn name() -> str { way.name() }
     fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool { way.send(sid, host, n, frame) }
     fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> { way.next(sid, host, n) }
     fn address() -> Option<str> { way.address() }
     fn dial(sid: str, address: str) { way.dial(sid, address) }
     fn over(sid: str) -> bool { sid.is_empty() || way.over(sid) }
+    fn not_found(sid: str) -> bool { way.not_found(sid) }
     fn way(sid: str) -> str { way.way(sid) }
     // Port 47824 (Road.auto).
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) { way.auto(host, guest, round, hurry, dial) }
@@ -86,6 +90,8 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
     fn map_read(text: str) { way.map_read(text) }
     fn keep(all: [(str, bool)]) {
         way.keep(all)
+        // What is wrong at the relay goes to the log alone, once, as in the Swift app (Tailcat.swift:886). It names no address and no key.
+        if news(logged, way.trouble()) is .Some(t) { std.sys.Stdio.eprintln("[vulti] relay: $t") }
         // It could not be kept: the address is another at the next start, and nothing is said of it, as in the Swift app.
         if way.identity() is .Some(i) { let t = i; let _ = app.net_identity.keep(store, held, t); std.text.zeroize(mut t) }
     }
@@ -93,21 +99,31 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
 
 /// The one or the other, said when the program runs: `Real` with a `way`, `Shelf` without one. With two layers in two `provide`s the compiler makes every
 /// function that has a `Link` below it twice, the window and all it calls too.
-pub layer Either(way: Option<road.Road>, held: app.net_identity.Held, store: ui_shell.keychain.Store, root: str, called: str): Link needs { std.sys.Net, std.sys.Clock, ui_shell.keychain.Items, std.sys.Fs, std.os.Libc } {
-    fn name() -> str { if way is .Some(w) { provide { Real(w, held, store) } { app.link.Link.name() } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.name() } } }
-    fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool { if way is .Some(w) { provide { Real(w, held, store) } { app.link.Link.send(sid, host, n, frame) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.send(sid, host, n, frame) } } }
-    fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> { if way is .Some(w) { provide { Real(w, held, store) } { app.link.Link.next(sid, host, n) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.next(sid, host, n) } } }
-    fn address() -> Option<str> { if way is .Some(w) { provide { Real(w, held, store) } { app.link.Link.address() } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.address() } } }
-    fn dial(sid: str, address: str) { if way is .Some(w) { provide { Real(w, held, store) } { app.link.Link.dial(sid, address) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.dial(sid, address) } } }
-    fn over(sid: str) -> bool { if way is .Some(w) { provide { Real(w, held, store) } { app.link.Link.over(sid) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.over(sid) } } }
-    fn way(sid: str) -> str { if way is .Some(w) { provide { Real(w, held, store) } { app.link.Link.way(sid) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.way(sid) } } }
-    fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) { if way is .Some(w) { provide { Real(w, held, store) } { app.link.Link.auto(host, guest, round, hurry, dial) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.auto(host, guest, round, hurry, dial) } } }
-    fn met() -> Option<(str, bool, u8)> { if way is .Some(w) { provide { Real(w, held, store) } { app.link.Link.met() } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.met() } } }
-    fn done(sid: str, again: Option<u64>) { if way is .Some(w) { provide { Real(w, held, store) } { app.link.Link.done(sid, again) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.done(sid, again) } } }
-    fn tried(id: u8) -> str { if way is .Some(w) { provide { Real(w, held, store) } { app.link.Link.tried(id) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.tried(id) } } }
-    fn map_wanted() -> Option<str> { if way is .Some(w) { provide { Real(w, held, store) } { app.link.Link.map_wanted() } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.map_wanted() } } }
-    fn map_read(text: str) { if way is .Some(w) { provide { Real(w, held, store) } { app.link.Link.map_read(text) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.map_read(text) } } }
-    fn keep(all: [(str, bool)]) { if way is .Some(w) { provide { Real(w, held, store) } { app.link.Link.keep(all) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.keep(all) } } }
+pub layer Either(way: Option<road.Road>, held: app.net_identity.Held, store: ui_shell.keychain.Store, root: str, called: str, logged: std.sync.Shared<std.sync.Mutex<str>>): Link needs { std.sys.Net, std.sys.Clock, std.sys.Stdio, ui_shell.keychain.Items, std.sys.Fs, std.os.Libc } {
+    fn name() -> str { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.name() } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.name() } } }
+    fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.send(sid, host, n, frame) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.send(sid, host, n, frame) } } }
+    fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.next(sid, host, n) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.next(sid, host, n) } } }
+    fn address() -> Option<str> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.address() } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.address() } } }
+    fn dial(sid: str, address: str) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.dial(sid, address) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.dial(sid, address) } } }
+    fn over(sid: str) -> bool { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.over(sid) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.over(sid) } } }
+    fn not_found(sid: str) -> bool { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.not_found(sid) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.not_found(sid) } } }
+    fn way(sid: str) -> str { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.way(sid) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.way(sid) } } }
+    fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.auto(host, guest, round, hurry, dial) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.auto(host, guest, round, hurry, dial) } } }
+    fn met() -> Option<(str, bool, u8)> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.met() } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.met() } } }
+    fn done(sid: str, again: Option<u64>) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.done(sid, again) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.done(sid, again) } } }
+    fn tried(id: u8) -> str { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.tried(id) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.tried(id) } } }
+    fn map_wanted() -> Option<str> { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.map_wanted() } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.map_wanted() } } }
+    fn map_read(text: str) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.map_read(text) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.map_read(text) } } }
+    fn keep(all: [(str, bool)]) { if way is .Some(w) { provide { Real(w, held, store, logged) } { app.link.Link.keep(all) } } else { provide { Shelf(root.clone(), called.clone()) } { app.link.Link.keep(all) } } }
+}
+
+/// `t`, if it is something and not what was said last.
+fn news(logged: std.sync.Shared<std.sync.Mutex<str>>, t: str) -> Option<str> {
+    std.sync.Shared.with_mutex<str, Option<str>>(logged, |mut was: str| -> Option<str> {
+        if was == t { return .None }
+        was = t.clone()
+        if t.is_empty() { .None } else { .Some(t.clone()) }
+    })
 }
 
 /// STAND-IN for the tests: the same in memory, two devices in one program.
@@ -120,7 +136,7 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
     fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
         std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.take(at(sid, !host, n)) })
     }
-    // A test puts "address" there ("wait": not known yet), and "over.<sid>"; it reads "dial.<sid>" and "keep.<name>".
+    // A test puts "address" there ("wait": not known yet), and "over.<sid>", with "nobody" in it when no host was found; it reads "dial.<sid>" and "keep.<name>".
     fn address() -> Option<str> {
         let b = std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { if f.get("address.$called") is .Some(own) { .Some(own) } else { f.get("address") } })
         let t = if b is .Some(x) { std.text.from_utf8_slice(x) ?? "" } else { "" }
@@ -128,6 +144,7 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
     }
     fn dial(sid: str, address: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("dial.$sid", std.bytes.of_str(address))) }
     fn over(sid: str) -> bool { std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { f.get("over.$sid").is_some() }) }
+    fn not_found(sid: str) -> bool { std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { f.get("over.$sid") == .Some(std.bytes.of_str("nobody")) }) }
     fn way(_sid: str) -> str { std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str { std.text.from_utf8_slice(f.get("way") ?? std.bytes.of_str("local")) ?? "" }) }
     // A test reads "auto.<name>" ("host", "guest" or both, the round, and whom it dials) and "done.<sid>" ("5"; "never"), and puts "met.<name>": "<sid> host" or "<sid> guest", with the number of the one dialled after it, a line for each.
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) {
@@ -386,11 +403,13 @@ pub fn Channel.send_open(mut c: Channel, move o: Out) needs { Link } fails { app
     let m = move o
     m.b.push_byte('}')
     defer m.b.zeroize()
-    if !Link.send(c.sid, c.host, c.sent, m.b) { fail closed() }
+    if !Link.send(c.sid, c.host, c.sent, m.b) { fail c.lost() }
     c.sent += 1
 }
 
 fn closed() -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: "Connection closed" } }
+/// Why the other side is not there: it was and went, or a guest never found its host (`ProtocolError.closed` and `noHub`).
+fn Channel.lost(c: Channel) -> app.call.Fault needs { Link } { if !c.host && c.got == 0 && Link.not_found(c.sid) { app.call.Fault { tag: app.call.OTHER, why: "No host" } } else { closed() } }
 
 pub fn Channel.send(mut c: Channel, move o: Out) needs { Link } fails { app.call.Fault } {
     let m = move o
@@ -456,7 +475,7 @@ pub fn Channel.next(mut c: Channel) -> Option<In> needs { Link } fails { app.cal
             // It may have come between the two looks.
             got = Link.next(c.sid, c.host, c.got)
         }
-        let .Some(f) = move got else { fail closed() }
+        let .Some(f) = move got else { fail c.lost() }
         c.got += 1
         let m = read(f)?
         let t = m.t()

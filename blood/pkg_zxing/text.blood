@@ -1,0 +1,169 @@
+// Bytes to text, by the character sets a code can name, as Java reads them.
+namespace zxing.text
+
+@derive(Copy, Eq)
+pub enum Set { Latin1, Utf8, Utf16, Utf16Big, Ascii, Kanji, High { table: u64 } }
+
+/// The set a code names by number; `.None` for one that does not exist or
+/// that this port has no table of (Big5, GB 18030, EUC-KR).
+pub fn named(n: i64) -> Option<Set> {
+    match n {
+        0 | 2 => .Some(.High(zxing.tables.CP437)), 1 | 3 => .Some(.Latin1),
+        4 => .Some(.High(zxing.tables.ISO8859_2)), 5 => .Some(.High(zxing.tables.ISO8859_3)), 6 => .Some(.High(zxing.tables.ISO8859_4)),
+        7 => .Some(.High(zxing.tables.ISO8859_5)), 8 => .Some(.High(zxing.tables.ISO8859_6)), 9 => .Some(.High(zxing.tables.ISO8859_7)),
+        10 => .Some(.High(zxing.tables.ISO8859_8)), 11 => .Some(.High(zxing.tables.ISO8859_9)), 13 => .Some(.High(zxing.tables.ISO8859_11)),
+        15 => .Some(.High(zxing.tables.ISO8859_13)), 17 => .Some(.High(zxing.tables.ISO8859_15)), 18 => .Some(.High(zxing.tables.ISO8859_16)),
+        20 => .Some(.Kanji), 21 => .Some(.High(zxing.tables.CP1250)), 22 => .Some(.High(zxing.tables.CP1251)), 23 => .Some(.High(zxing.tables.CP1252)),
+        24 => .Some(.High(zxing.tables.CP1256)), 25 => .Some(.Utf16Big), 26 => .Some(.Utf8), 27 | 170 => .Some(.Ascii),
+        _ => .None,
+    }
+}
+
+const LOST: u32 = 0xfffd
+
+/// Text that never lies in its owner, with room for `n` letters, so that
+/// moving and growing leave nothing behind.
+pub fn room(n: u64) -> str { std.text.with_capacity(3 * n + 24) }
+
+pub fn letter(mut out: str, c: u32) {
+    let b: [u8; 4] = [0; 4]
+    let n: u64 = if c < 0x80 { b[0] = c.to_u8(); 1 }
+        else if c < 0x800 { b[0] = (0xc0 | (c >> 6)).to_u8(); b[1] = (0x80 | (c & 63)).to_u8(); 2 }
+        else if c < 0x10000 { b[0] = (0xe0 | (c >> 12)).to_u8(); b[1] = (0x80 | ((c >> 6) & 63)).to_u8(); b[2] = (0x80 | (c & 63)).to_u8(); 3 }
+        else { b[0] = (0xf0 | (c >> 18)).to_u8(); b[1] = (0x80 | ((c >> 12) & 63)).to_u8(); b[2] = (0x80 | ((c >> 6) & 63)).to_u8(); b[3] = (0x80 | (c & 63)).to_u8(); 4 }
+    out.push(std.text.from_utf8_slice(b[..n]) ?? "?")
+}
+
+/// `b` read as `set`, after what `out` has.
+pub fn add(mut out: str, b: [u8], set: Set) {
+    match set {
+        .Latin1 => { for c in b { letter(mut out, c.to_u32()) } }
+        .Ascii => { for c in b { letter(mut out, if c < 128 { c.to_u32() } else { LOST }) } }
+        .High { table } => { for c in b { letter(mut out, high(table, c)) } }
+        .Kanji => kanji(mut out, b),
+        .Utf8 => utf8(mut out, b),
+        .Utf16Big => utf16(mut out, b, true),
+        .Utf16 => {
+            let little = b.len() >= 2 && b[0] == 0xff && b[1] == 0xfe
+            let marked = little || (b.len() >= 2 && b[0] == 0xfe && b[1] == 0xff)
+            utf16(mut out, if marked { b[2..] } else { b }, !little)
+        }
+    }
+}
+
+fn high(table: u64, c: u8) -> u32 { if c < 128 { c.to_u32() } else { zxing.tables.HIGH[128 * table + c.to_u64() - 128].to_u32() } }
+
+/// The place of a first byte's row in the table.
+fn row(c: u8) -> Option<u64> {
+    let c = c.to_u64()
+    if c >= 0x81 && c <= 0x84 { .Some(c - 0x81) } else if c >= 0x88 && c <= 0x9f { .Some(c - 0x88 + 4) } else if c >= 0xe0 && c <= 0xea { .Some(c - 0xe0 + 28) } else { .None }
+}
+
+fn kanji(mut out: str, b: [u8]) {
+    let i: u64 = 0
+    while i < b.len() {
+        let c = high(zxing.tables.SJIS, b[i])
+        if c != LOST { letter(mut out, c); i = i + 1; continue }
+        if row(b[i]) is .Some(r) {
+            if i + 1 >= b.len() { letter(mut out, LOST); return }
+            let t = b[i + 1]
+            let c = if t >= 0x40 && t <= 0xfc { zxing.tables.KANJI[r * 189 + t.to_u64() - 0x40].to_u32() } else { LOST }
+            if c != LOST { letter(mut out, c); i = i + 2; continue }
+            // A second byte that could begin something is not lost with the first.
+            letter(mut out, LOST)
+            i = i + (if second_alone(t) { 1 } else { 2 })
+            continue
+        }
+        letter(mut out, LOST)
+        i = i + 1
+    }
+}
+
+fn second_alone(t: u8) -> bool { row(t).is_some() || high(zxing.tables.SJIS, t) != LOST }
+
+fn utf16(mut out: str, b: [u8], big: bool) {
+    let i: u64 = 0
+    while i + 2 <= b.len() {
+        let u = two(b, i, big)
+        i = i + 2
+        if u >= 0xd800 && u < 0xdc00 {
+            if i + 2 > b.len() { letter(mut out, LOST); return }
+            let v = two(b, i, big)
+            if v >= 0xdc00 && v < 0xe000 { letter(mut out, 0x10000 + ((u - 0xd800) << 10) + (v - 0xdc00)) } else { letter(mut out, LOST) }
+            i = i + 2
+        } else { letter(mut out, if u >= 0xdc00 && u < 0xe000 { LOST } else { u }) }
+    }
+    if i < b.len() { letter(mut out, LOST) }
+}
+
+fn two(b: [u8], i: u64, big: bool) -> u32 {
+    if big { (b[i].to_u32() << 8) | b[i + 1].to_u32() } else { (b[i + 1].to_u32() << 8) | b[i].to_u32() }
+}
+
+/// One sign for each longest beginning of a letter that does not go on; half
+/// of a pair is one too (as the JDK has it).
+fn utf8(mut out: str, b: [u8]) {
+    let i: u64 = 0
+    while i < b.len() {
+        let c = b[i].to_u32()
+        if c < 0x80 { letter(mut out, c); i = i + 1; continue }
+        let (n, lo, hi, v) = if c >= 0xc2 && c < 0xe0 { (1u64, 0x80u32, 0xbfu32, c & 31) }
+            else if c >= 0xe0 && c < 0xf0 { (2u64, if c == 0xe0 { 0xa0u32 } else { 0x80 }, 0xbfu32, c & 15) }
+            else if c >= 0xf0 && c < 0xf5 { (3u64, if c == 0xf0 { 0x90u32 } else { 0x80 }, if c == 0xf4 { 0x8fu32 } else { 0xbf }, c & 7) }
+            else { (0u64, 0u32, 0u32, 0u32) }
+        i = i + 1
+        let k: u64 = 0
+        while k < n && i < b.len() {
+            let t = b[i].to_u32()
+            if t < (if k == 0 { lo } else { 0x80 }) || t > (if k == 0 { hi } else { 0xbf }) { break }
+            v = (v << 6) | (t & 63)
+            i = i + 1
+            k = k + 1
+        }
+        letter(mut out, if n > 0 && k == n && (v < 0xd800 || v >= 0xe000) { v } else { LOST })
+    }
+}
+
+/// Which set a code's bytes are in when it does not say (StringUtils.guessCharset,
+/// on a system whose own is UTF-8).
+pub fn guess(b: [u8]) -> Set {
+    if b.len() > 2 && ((b[0] == 0xfe && b[1] == 0xff) || (b[0] == 0xff && b[1] == 0xfe)) { return .Utf16 }
+    let (iso, sjis, utf) = (true, true, true)
+    let (left, wide) = (0i64, 0i64)
+    let (half, kata, kata_run, kata_most, two_run, two_most) = (0i64, 0i64, 0i64, 0i64, 0i64, 0i64)
+    let other: i64 = 0
+    let marked = b.len() > 3 && b[0] == 0xef && b[1] == 0xbb && b[2] == 0xbf
+    for c in b {
+        if !(iso || sjis || utf) { break }
+        let v = c.to_u32()
+        if utf {
+            if left > 0 { if v & 0x80 == 0 { utf = false } else { left = left - 1 } }
+            else if v & 0x80 != 0 {
+                if v & 0x40 == 0 { utf = false }
+                else if v & 0x20 == 0 { left = 1; wide = wide + 1 }
+                else if v & 0x10 == 0 { left = 2; wide = wide + 1 }
+                else if v & 0x08 == 0 { left = 3; wide = wide + 1 }
+                else { left = 3; utf = false }
+            }
+        }
+        if iso {
+            if v > 0x7f && v < 0xa0 { iso = false }
+            else if v > 0x9f && (v < 0xc0 || v == 0xd7 || v == 0xf7) { other = other + 1 }
+        }
+        if sjis {
+            if half > 0 { if v < 0x40 || v == 0x7f || v > 0xfc { sjis = false } else { half = half - 1 } }
+            else if v == 0x80 || v == 0xa0 || v > 0xef { sjis = false }
+            else if v > 0xa0 && v < 0xe0 { kata = kata + 1; two_run = 0; kata_run = kata_run + 1; kata_most = std.num.max(kata_most, kata_run) }
+            else if v > 0x7f { half = half + 1; kata_run = 0; two_run = two_run + 1; two_most = std.num.max(two_most, two_run) }
+            else { kata_run = 0; two_run = 0 }
+        }
+    }
+    if left > 0 { utf = false }
+    if half > 0 { sjis = false }
+    if utf && (marked || wide > 0) { return .Utf8 }
+    if sjis && (kata_most >= 3 || two_most >= 3) { return .Kanji }
+    if iso && sjis { return if (kata_most == 2 && kata == 2) || other * 10 >= b.len().to_i64() { .Kanji } else { .Latin1 } }
+    if iso { return .Latin1 }
+    if sjis { return .Kanji }
+    .Utf8
+}

@@ -203,19 +203,21 @@ pub fn draw_import(s: App, mut v: ui.View<Msg>, p: app.bring.Plan, c: app.look.I
                 app.look.symbol(mut v, "s", "checkmark.circle.fill", 13.0, c.green)
                 app.look.say(mut v, "t", s.words.count(n, "Imported {0} logins", []), app.look.BODY, ui.FACE_REGULAR, c.green)
             }
+            if p.exchanged { return }
             app.look.section(mut v, "file", "", c) { mut v =>
                 if s.sharing.file_gone { app.look.say(mut v, "gone", s.t("Moved to the Trash"), app.look.BODY, ui.FACE_REGULAR, c.soft) }
                 else { row_button(s, mut v, "trash", "Move CSV to Trash", .Danger, !s.sharing.busy, c, .Sharing { msg: .TrashImport }) }
             }
-            footer(mut v, "why", "${s.words.with("{0} holds every password in plain text.", [p.source.clone()])} ${s.t(if s.sharing.file_gone { "Empty the Trash too." } else { "Delete it now that the logins are in Vulti." })}", c)
+            footer(mut v, "why", "${s.words.with("{0} holds every password in plain text.", [p.source.clone()])} ${s.t(if s.sharing.file_gone { "Empty the Trash too." } else { "Delete it now that the logins are in Vulti." })}".trim(), c)
             return
         }
         v.col("in", ui.Box { gap: 14.0 }) { mut v =>
-            app.look.section(mut v, "sum", p.source, c) { mut v =>
+            app.look.section(mut v, "sum", if p.exchanged { s.words.with("From {0}", [if p.source.is_empty() { s.t("Another app") } else { p.source.clone() }]) } else { p.source.clone() }, c) { mut v =>
                 plain_row(mut v, "new", s.t("New"), logins(s, p.count), c)
                 if p.duplicates > 0 { plain_row(mut v, "have", s.t("Already in Vulti"), "${p.duplicates}", c) }
                 if p.repeated > 0 { plain_row(mut v, "twice", s.t("Repeated in the file"), "${p.repeated}", c) }
                 if p.unusable > 0 { plain_row(mut v, "empty", s.t("Empty rows skipped"), "${p.unusable}", c) }
+                if p.skipped > 0 { plain_row(mut v, "other", s.t("Passkeys and other items skipped"), "${p.skipped}", c) }
             }
             if p.no_passwords { app.look.wrap(mut v, "none", s.t("No row of this file has a password. If it should have them, export it again."), app.look.SMALL, c.error) }
             if p.count > 0 {

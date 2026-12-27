@@ -16,6 +16,14 @@ priv fn hyb_hex(lines: [str]) -> Vec<u8> {
 
 priv fn hyb_digit(b: u8) -> u8 { if b <= '9' { b - '0' } else { b - 'a' + 10 } }
 
+/// ML-KEM's seeds in the vector: vector.go.txt makes them of the same 32 bytes.
+priv fn hyb_fresh() -> [u8; 64] {
+    let f: [u8; 64] = [0; 64]
+    hkdf_expand(HashAlg.Sha256, hyb_seed(), "mlkem768 d", mut f[0..32])
+    hkdf_expand(HashAlg.Sha256, hyb_seed(), "mlkem768 z", mut f[32..64])
+    f
+}
+
 /// Go's answer to the share that belongs to `hyb_seed`.
 priv fn hyb_answer() -> Vec<u8> {
     hyb_hex([
@@ -40,7 +48,7 @@ priv fn hyb_answer() -> Vec<u8> {
 
 test "Go's vector: the share, and the secret" {
     let out = std.bytes.Bytes.new()
-    hybrid_push_shares(hyb_seed(), mut out)
+    hybrid_push_shares(hyb_seed(), hyb_fresh(), mut out)
     let v = out.view_of()
     assert v.len == 4 + 1216 + 4 + 32 && be16(v, 0) == 0x11ec && be16(v, 2) == 1216 && be16(v, 1220) == 0x001d && be16(v, 1222) == 32
     assert std.bytes.eq(std.crypto.sha256(v[4..1220]), hyb_hex(["50f94dddfbe27b8e4103deca79b05f0abe6259398260c99346d81d5c15ba1c70"]))
@@ -48,26 +56,58 @@ test "Go's vector: the share, and the secret" {
     // One X25519 key for both.
     assert std.bytes.eq(v[1188..1220], v[1224..1256])
     let both: [u8; 64] = [0; 64]
-    hybrid_shared(hyb_seed(), hyb_answer(), mut both)?
+    hybrid_shared(hyb_seed(), hyb_fresh(), hyb_answer(), mut both)?
     assert std.bytes.eq(both, hyb_hex(["78495eedca2825c7ca6333fa2e5041e0ea872d8f51d6da6e2f8679c22ee9c3f43888bfe69f699d8947f73c8e26d259df272a124120ac9c444cd2685c4d173e41"]))
+}
+
+priv fn hyb_share(seed: [u8; 32], fresh: [u8; 64]) -> Vec<u8> {
+    let out = std.bytes.Bytes.new()
+    hybrid_push_shares(seed, fresh, mut out)
+    out.view_of().to_vec()
+}
+
+test "ML-KEM's key comes from its own random bytes and from nothing else" {
+    let a = hyb_share(hyb_seed(), hyb_fresh())
+    // Another handshake seed: only X25519's half is another.
+    let b = hyb_share([9; 32], hyb_fresh())
+    assert std.bytes.eq(a[4..1188], b[4..1188]) && !std.bytes.eq(a[1188..1220], b[1188..1220])
+    // Another first half of the 64 bytes, d: another key. Another z: the same key, and another answer to a spoiled ciphertext.
+    let (d, z) = (hyb_fresh(), hyb_fresh())
+    d[0] = d[0] ^ 1
+    z[32] = z[32] ^ 1
+    assert !std.bytes.eq(a[4..1188], hyb_share(hyb_seed(), d)[4..1188]) && std.bytes.eq(a, hyb_share(hyb_seed(), z))
+    let bad = hyb_answer()
+    bad[0] = bad[0] ^ 1
+    let (one, two): ([u8; 64], [u8; 64]) = ([0; 64], [0; 64])
+    hybrid_shared(hyb_seed(), hyb_fresh(), bad, mut one)?
+    hybrid_shared(hyb_seed(), z, bad, mut two)?
+    assert !std.bytes.eq(one[0..32], two[0..32])
+}
+
+test "the hello has the key of the random bytes that were given" {
+    let (first, _, _) = hyb_meet(true, HS_RETRY_RANDOM, [0, 51, 0, 2, 0, 23])
+    let want = hyb_share(hyb_seed(), hyb_fresh())
+    let there = false
+    for i in 0..first.len() - want.len() + 1 { if std.bytes.eq(first.view_range(i, i + want.len()), want) { there = true } }
+    assert there
 }
 
 test "an answer that is spoiled" {
     let good: [u8; 64] = [0; 64]
-    hybrid_shared(hyb_seed(), hyb_answer(), mut good)?
+    hybrid_shared(hyb_seed(), hyb_fresh(), hyb_answer(), mut good)?
     // A turned bit of the ciphertext gives another secret and no error (FIPS 203's implicit rejection): Finished will not fit. X25519's half stays.
     for at in [0u64, 700, 1087] {
         let a = hyb_answer()
         a[at] = a[at] ^ 1
         let both: [u8; 64] = [0; 64]
-        hybrid_shared(hyb_seed(), a, mut both)?
+        hybrid_shared(hyb_seed(), hyb_fresh(), a, mut both)?
         assert !std.bytes.eq(both[0..32], good[0..32]) && std.bytes.eq(both[32..64], good[32..64])
     }
     // And that other secret is Go's too, so the key's second seed is right.
     let a0 = hyb_answer()
     a0[0] = a0[0] ^ 1
     let no: [u8; 64] = [0; 64]
-    hybrid_shared(hyb_seed(), a0, mut no)?
+    hybrid_shared(hyb_seed(), hyb_fresh(), a0, mut no)?
     assert std.bytes.eq(no[0..32], hyb_hex(["6f9ae455a7e543d12d969bc4008ba7635402aef164acdefd04361999c1bed417"]))
     // Too short, too long, only one half; and a point that makes X25519's half zero.
     let low = hyb_answer()
@@ -77,7 +117,7 @@ test "an answer that is spoiled" {
     let a = hyb_answer()
     for bad in [a[0..1119].to_vec(), long.clone(), a[0..1088].to_vec(), a[1088..1120].to_vec(), Vec<u8>.new(), low.clone()] {
         let both: [u8; 64] = [0; 64]
-        assert (try { hybrid_shared(hyb_seed(), bad, mut both)?; false } catch { e => e.rule is .BadKeyShare })
+        assert (try { hybrid_shared(hyb_seed(), hyb_fresh(), bad, mut both)?; false } catch { e => e.rule is .BadKeyShare })
         assert std.bytes.eq(both, [0u8; 64])
     }
 }
@@ -85,7 +125,8 @@ test "an answer that is spoiled" {
 /// What the client says at first, and then to a ServerHello with these extensions: its second hello, or the rule broken.
 priv fn hyb_meet(hybrid: bool, random: [u8; 32], exts: [u8]) -> (Vec<u8>, Vec<u8>, str) {
     let name = try { ServerName.parse("relay.example")? } catch { _ => return ([], [], "name") }
-    let hs = TlsHandshake.client(ClientConfig { server_name: name, roots: TrustStore.new(), hybrid }, hyb_seed(), std.time.Timestamp { ns: 0 })
+    let hs = TlsHandshake.client(ClientConfig { server_name: name, roots: TrustStore.new() }, hyb_seed(), std.time.Timestamp { ns: 0 })
+    if hybrid { hs = hs.offer_hybrid(hyb_fresh()) }
     let rx = std.bytes.Bytes.new()
     let tx = std.bytes.Bytes.new()
     let p = try { hs.step(mut rx, mut tx)? } catch { _ => return ([], [], "start") }

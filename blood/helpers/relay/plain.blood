@@ -1,0 +1,49 @@
+// What Blood's `std` has only with its runtime's threads behind it, straight from C: to wait a moment, and to run a program and wait for its end. A helper has
+// one thread and does either only while the app starts. With `std`'s own (`Clock.sleep`, `Process.run_status`) the pool of threads, its profiler and the watch
+// over child processes are in the program: two thirds of it.
+namespace relay
+
+@target(os: "linux", os: "macos")
+pub shareable extern service Plain {
+    priv fn usleep(us: u32) -> i32 = "usleep"
+    priv fn fork() -> i32 = "fork"
+    priv fn exit_now(code: i32) = "_exit"
+    priv fn waitpid(pid: i32, mut status: i32, options: i32) -> i32 = "waitpid"
+    priv fn open(path: std.ffi.CStr, flags: i32) -> i32 = "open"
+    priv fn dup2(from_: i32, to: i32) -> i32 = "dup2"
+}
+
+/// What a child ends with when the program could not be run, as a shell has it.
+const NOT_RUN: i32 = 127
+const WRITE_ONLY: i32 = 1
+
+pub fn wait_a_moment(us: u32) needs { Plain } { let _ = Plain.usleep(us) }
+
+/// Runs `program` with `args` and waits for its end; what it writes goes nowhere. False: it could not be run.
+pub fn ran(program: str, args: [str]) -> bool needs { Plain, std.sys.Env, std.sys.ProcSys } {
+    let words: Vec<str> = [program.clone()]
+    for a in args { words.push(a.clone()) }
+    let env = std.sys.Env.snapshot()
+    let child = Plain.fork()
+    if child < 0 { return false }
+    if child == 0 {
+        let nowhere = Plain.open(c"/dev/null", WRITE_ONLY)
+        if nowhere >= 0 { let _ = Plain.dup2(nowhere, 1); let _ = Plain.dup2(nowhere, 2) }
+        try { std.sys.exec_replace(program, words, env)? } catch { std.os.Errno { .. } => () }
+        Plain.exit_now(NOT_RUN)
+    }
+    let status: i32 = 0
+    // Again when a signal came between; a hundred times is a system that has no such child.
+    for _ in 0..100 { if Plain.waitpid(child, mut status, 0) == child { return (status >> 8) & 255 != NOT_RUN } }
+    false
+}
+
+test "a program is run and waited for, and one that is not there is said" {
+    provide { Plain, std.sys.SystemEnv, std.sys.ProcSys } {
+        assert ran("/bin/sh", ["-c", "echo not seen; exit 0"])
+        // How it ended is not asked.
+        assert ran("/bin/sh", ["-c", "exit 3"])
+        assert !ran("/nowhere/at/all", [])
+        wait_a_moment(10)
+    }
+}

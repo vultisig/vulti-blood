@@ -1,0 +1,3 @@
+# target|file in the package|edit (sed): as ../broken.txt
+browser|app/d_browser.blood|s/if c == '"' || c == '\\\\' { o.b.push_byte/if c == '"' { o.b.push_byte/
+browser|app/d_browser.blood|s/"agent-fill" => if from_browser {/"agent-fill" => if host.len() == 7 || from_browser {/

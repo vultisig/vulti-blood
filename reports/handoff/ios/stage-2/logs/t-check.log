@@ -1,0 +1,2 @@
+clang: error: using sysroot for 'macOS 27.2' but targeting 'arm64-apple-ios17.4.0' [-Werror,-Wincompatible-sysroot]
+exit 1

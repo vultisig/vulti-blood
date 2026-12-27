@@ -1,0 +1,166 @@
+function	base to tip	handles a secret	(instructions, conditional branches, divisions, indexed loads/stores, selects) base	tip	what the difference is
+mlkem_mlkem.decaps_internal	differs	yes	[(223, 6, 0, 0, 1)]	[(280, 15, 0, 0, 1)]	SHA3-512/SHAKE256 finish and ring multiply inlined or put out of line; the 9 new branches test the hash state's own flags and fill length
+mlkem_mlkem.decode_bits	differs	yes	[(43, 4, 0, 2, 1)]	[(46, 4, 0, 2, 2)]	one loop laid out otherwise; new branch on the width d (public constant)
+mlkem_mlkem.encode_bits	differs	yes	[(57, 4, 0, 1, 2)]	[(61, 5, 0, 1, 2)]	as decode_bits: new branch `d == 12`, the rest loop counters
+mlkem_mlkem.encode_poly	differs	yes	[(888, 32, 0, 11, 8)]	[(885, 32, 0, 11, 8)]	loop unrolled otherwise; new branch is a loop counter, one more a length check
+mlkem_mlkem.gen_matrix	differs	no	[(270, 8, 0, 18, 4)]	[(76, 1, 0, 0, 6)]	expands the public seed rho: rejection sampling, public
+mlkem_mlkem.keygen_internal	new	yes	[]	[(59, 4, 0, 0, 0)]	new by name: was in line in its caller; branches on argument lengths
+mlkem_mlkem.kpke_decrypt	differs	yes	[(258, 7, 0, 0, 1)]	[(165, 7, 0, 0, 1)]	subtract/reduce steps in line or not; same branches (lengths)
+mlkem_mlkem.kpke_keygen	new	yes	[]	[(784, 9, 0, 0, 1)]	new by name: was in line; branches on hash-state flags and buffer lengths
+mlkem_mlkem.ntt	differs	yes	[(1149, 3, 0, 0, 0)]	[(961, 4, 0, 0, 0)]	one layer less written out: new branches are loop counters (3,904 bytes for 4,608)
+mlkem_mlkem.sample_ntt	differs	no	[(121, 11, 0, 2, 0)]	[(101, 7, 0, 2, 0)]	expands the public seed rho: rejection sampling, public
+mlkem_mlkem.sample_ntt4	new	no	[]	[(218, 7, 0, 18, 0)]	expands the public seed rho: rejection sampling, public
+mlkem_mlkem.sub_from	differs	yes	[(81, 0, 0, 0, 0)]	[(82, 0, 0, 0, 0)]	order and unrolling; loop counter only
+mlkem_mlkem.to_mont	differs	yes	[(21, 1, 0, 2, 0)]	[(22, 1, 0, 2, 0)]	order and unrolling; loop counter only
+std.crypto.AesGcmKey.open	differs	yes	[(1589, 121, 0, 75, 16)]	[(34, 1, 0, 0, 1)]	now a jump to gcm_open_precomputed, which was in line
+std.crypto.HmacSha256.finish	gone	yes	[(31, 2, 0, 0, 0)]	[]	gone: in line in its callers
+std.crypto.Secret.init_with	differs	yes	[(62, 3, 0, 0, 0)]	[(56, 2, 0, 0, 0)]	copy in line; branches on length
+std.crypto.Secret.wipe	differs	yes	[(44, 5, 0, 0, 0)]	[(31, 3, 0, 0, 0)]	wipe in line or called; branches on length
+std.crypto.Secret.zeroize	differs	yes	[(29, 2, 0, 0, 0)]	[(30, 2, 0, 0, 0)]	as wipe
+std.crypto.Sha256.new	new	yes	[]	[(10, 0, 0, 0, 0)]	new by name: sets constants
+std.crypto.Shake128.update	new	yes	[]	[(18, 2, 0, 0, 0)]	new by name: copies by length
+std.crypto.SipKey.random	differs	yes	[(76, 4, 0, 0, 2)]	[(76, 4, 0, 0, 2)]	registers only
+std.crypto.ed_add_cached_p2_out	differs	no	[(759, 0, 0, 0, 93)]	[(761, 0, 0, 0, 93)]	Ed25519 signature check, public input by name and use
+std.crypto.ed_add_cached_p3_in	differs	no	[(852, 0, 0, 0, 103)]	[(854, 0, 0, 0, 103)]	Ed25519 signature check, public input by name and use
+std.crypto.ed_add_niels_p2_out	differs	no	[(667, 0, 0, 0, 83)]	[(669, 0, 0, 0, 83)]	Ed25519 signature check, public input by name and use
+std.crypto.ed_add_niels_p3_in	new	no	[]	[(758, 0, 0, 0, 93)]	Ed25519 signature check, public input by name and use
+std.crypto.ed_dbl_p3_out	differs	no	[(742, 0, 0, 0, 81)]	[(744, 0, 0, 0, 81)]	Ed25519 signature check, public input by name and use
+std.crypto.ed_decode_prime_order	differs	no	[(1608, 123, 0, 0, 212)]	[(613, 46, 0, 0, 85)]	Ed25519 signature check, public input by name and use
+std.crypto.ed_decode_with_inv	differs	no	[(1863, 31, 0, 0, 191)]	[(401, 31, 0, 0, 51)]	Ed25519 signature check, public input by name and use
+std.crypto.ed_half_scalar_vartime	differs	no	[(889, 77, 0, 7, 57)]	[(899, 79, 0, 8, 57)]	Ed25519 signature check, public input by name and use
+std.crypto.ed_is_prime_order_with_s	new	no	[]	[(984, 73, 0, 0, 135)]	Ed25519 signature check, public input by name and use
+std.crypto.ed_quad_scale_vartime	differs	no	[(3105, 26, 0, 4, 305)]	[(1588, 28, 0, 8, 120)]	Ed25519 signature check, public input by name and use
+std.crypto.ed_sub_cached_p2_out	differs	no	[(759, 0, 0, 0, 93)]	[(761, 0, 0, 0, 93)]	Ed25519 signature check, public input by name and use
+std.crypto.ed_sub_cached_p3_in	differs	no	[(850, 0, 0, 0, 103)]	[(852, 0, 0, 0, 103)]	Ed25519 signature check, public input by name and use
+std.crypto.ed_sub_niels_p2_out	differs	no	[(667, 0, 0, 0, 83)]	[(669, 0, 0, 0, 83)]	Ed25519 signature check, public input by name and use
+std.crypto.ed_sub_niels_p3_in	new	no	[]	[(758, 0, 0, 0, 93)]	Ed25519 signature check, public input by name and use
+std.crypto.ed_wnaf_words_into	differs	no	[(96, 15, 0, 5, 1)]	[(98, 15, 0, 5, 2)]	Ed25519 signature check, public input by name and use
+std.crypto.fe_pow2523_pub	new	no	[]	[(1452, 0, 0, 0, 140)]	Ed25519 signature check, public input by name and use
+std.crypto.fe_pow2523_x2_pub	differs	no	[(2884, 0, 0, 0, 280)]	[(2886, 0, 0, 0, 280)]	Ed25519 signature check, public input by name and use
+std.crypto.fe_sqn_x2	differs	no	[(427, 2, 0, 0, 30)]	[(430, 3, 0, 0, 30)]	Ed25519 signature check, public input by name and use
+std.crypto.gcm_open_hw	new	yes	[]	[(1219, 120, 0, 75, 13)]	new by name: was in line; branches on lengths, on "is the hardware there", and on the accept/refuse answer after the whole tag is compared; indexes are lengths and counters
+std.crypto.gcm_open_precomputed	new	yes	[]	[(367, 13, 0, 1, 4)]	new by name: was in line; branches on lengths and on the accept/refuse answer
+std.crypto.hmac_sha256_finish_outer	gone	yes	[(168, 1, 0, 0, 0)]	[]	gone: in line in its callers
+std.crypto.secret_guard	new	yes	[]	[(11, 0, 0, 0, 0)]	new by name; no branch
+vulti_app_blob.trim	differs	no	[(207, 42, 0, 3, 0)]	[(191, 38, 0, 4, 0)]	names, addresses and public-key text
+vulti_app_key_shares.c384.hash_to_scalar	differs	yes	[(181, 3, 0, 0, 2)]	[(147, 3, 0, 0, 1)]	copies in line or called; branches on lengths
+vulti_app_key_shares.c384.id_scalar	differs	no	[(27, 1, 0, 0, 0)]	[(17, 1, 0, 0, 0)]	works on people's numbers, public
+vulti_app_key_shares.c384.lagrange_at_zero	differs	no	[(152, 8, 0, 0, 1)]	[(139, 8, 0, 0, 1)]	works on people's numbers, public
+vulti_app_key_shares.c384.point	differs	no	[(32, 0, 0, 0, 0)]	[(1, 0, 0, 0, 0)]	public keys, commitments and signatures only
+vulti_app_key_shares.c384.put_scalar_json	differs	yes	[(112, 5, 0, 2, 0)]	[(103, 5, 0, 2, 0)]	calls to_bytes; branches on the text buffer's room. It writes a share as decimal digits, whose number depends on the byte, in base too
+vulti_app_key_shares.c384.scalar	differs	yes	[(53, 1, 0, 0, 0)]	[(24, 1, 0, 0, 0)]	calls Scalar.from_bytes, was in line; the same one branch on the range check's answer
+vulti_app_key_shares.c384.scalar_of_json	differs	yes	[(132, 2, 0, 0, 3)]	[(109, 2, 0, 0, 3)]	as c384.scalar
+vulti_app_key_shares.ced.scalar	differs	yes	[(58, 2, 0, 0, 1)]	[(59, 2, 0, 0, 1)]	called or in line; the same two range branches
+vulti_app_key_shares.ced.scalar_of_json	differs	yes	[(182, 9, 0, 1, 2)]	[(174, 8, 0, 1, 2)]	new branches: is it a list, has it 32 entries
+vulti_app_key_shares.frost.edwards.is_identity_mask	gone	no	[(18, 0, 0, 0, 0)]	[]	public keys, commitments and signatures only
+vulti_app_key_shares.frost.scalar.r1	gone	yes	[(6, 0, 0, 0, 0)]	[]	gone: a constant
+vulti_app_key_shares.frost.scalar.words	gone	yes	[(25, 5, 0, 3, 0)]	[]	gone: in line; its branches were bounds checks
+vulti_app_key_shares.frost.scalar.zero	gone	yes	[(3, 0, 0, 0, 0)]	[]	gone: a constant
+vulti_app_key_shares.p256.Scalar.from_bytes	differs	yes	[(31, 1, 0, 0, 0)]	[(23, 1, 0, 0, 0)]	calls scalar_of instead of scalar_into; the same one branch on the range check's answer
+vulti_app_key_shares.p256.csel	new	yes	[]	[(13, 0, 0, 0, 0)]	new by name: masks, no branch
+vulti_app_key_shares.p256.der_of_sig	differs	no	[(117, 9, 0, 6, 0)]	[(82, 5, 0, 0, 0)]	public keys, commitments and signatures only
+vulti_app_key_shares.p256.der_put_int	differs	no	[(307, 42, 0, 4, 0)]	[(174, 35, 0, 1, 1)]	public keys, commitments and signatures only
+vulti_app_key_shares.p256.drbg_step	differs	yes	[(202, 9, 0, 0, 0)]	[(127, 5, 0, 0, 0)]	HMAC finish called, not in line: 4 flag branches fewer
+vulti_app_key_shares.p256.reduce_small	gone	yes	[(26, 0, 0, 0, 1)]	[]	gone: in line (one select, no branch)
+vulti_app_key_shares.p256.sign_frame	differs	yes	[(328, 9, 0, 0, 3)]	[(291, 7, 0, 0, 3)]	HMAC/DRBG steps called, not in line: 2 branches fewer
+vulti_app_key_shares.p256.sign_with	differs	yes	[(176, 2, 0, 0, 8)]	[(215, 2, 0, 0, 10)]	conditional subtract called (csel, no branch) instead of reduce_small in line
+vulti_app_key_shares.p256.verify_prehash	differs	no	[(275, 5, 0, 0, 10)]	[(237, 4, 0, 0, 10)]	public keys, commitments and signatures only
+vulti_app_key_shares.p384.Scalar.from_u64	new	yes	[]	[(15, 0, 0, 0, 0)]	new by name; no branch
+vulti_app_key_shares.p384.Scalar.invert	new	yes	[]	[(1, 0, 0, 0, 0)]	new by name; no branch (the ladder is in the function it calls, unchanged)
+vulti_app_key_shares.p384.scalar_of_digest	differs	yes	[(91, 6, 0, 0, 1)]	[(51, 1, 0, 0, 1)]	copy called, not in line: 5 length branches fewer
+vulti_app_key_shares.s384.Dealt.release	differs	yes	[(33, 0, 0, 0, 0)]	[(71, 5, 0, 0, 0)]	the wipe loop over the shares is in line; branches on their number
+vulti_app_key_shares.s384.KeyShare.has_root	gone	yes	[(4, 0, 0, 0, 1)]	[]	gone: in line; tests whether there is a root share, not its value
+vulti_app_key_shares.s384.deal	differs	yes	[(278, 13, 0, 0, 3)]	[(277, 11, 0, 0, 3)]	polynomial steps called; new branches are loop counters over people and coefficients
+vulti_app_key_shares.s384.dkg_deal	differs	yes	[(223, 8, 0, 0, 4)]	[(255, 8, 0, 0, 5)]	same branches; calls instead of copies
+vulti_app_key_shares.s384.key_share_of	differs	yes	[(661, 43, 0, 1, 8)]	[(649, 42, 0, 1, 8)]	reading of a share's JSON: new branches on counts and buffer room
+vulti_app_key_shares.s384.prove	differs	yes	[(182, 3, 0, 0, 4)]	[(188, 3, 0, 0, 4)]	same branches; copies
+vulti_app_key_shares.s384.wipe_all	differs	yes	[(52, 4, 0, 0, 0)]	[(53, 4, 0, 0, 0)]	same branches (count)
+vulti_app_key_shares.sed.Points.keys	gone	no	[(6, 0, 0, 0, 1)]	[]	public keys, commitments and signatures only
+vulti_app_key_shares.sed.key_share_of	differs	yes	[(620, 42, 0, 1, 8)]	[(615, 50, 0, 1, 8)]	sjson steps in line: branches on JSON kinds, field presence, list lengths, "is the number under 256"
+vulti_app_key_shares.sed.points_of	differs	no	[(151, 8, 0, 0, 0)]	[(166, 10, 0, 0, 0)]	public keys, commitments and signatures only
+vulti_app_key_shares.sed.public_shares_of	differs	no	[(270, 22, 0, 0, 0)]	[(278, 27, 0, 0, 0)]	public keys, commitments and signatures only
+vulti_app_key_shares.sed.wipe_all	differs	yes	[(52, 4, 0, 0, 0)]	[(52, 4, 0, 0, 0)]	same branches (count)
+vulti_app_key_shares.sjson.Doc.is_message	new	text	[]	[(180, 21, 0, 2, 1)]	JSON reader: branches on the text's characters in base and tip alike (a share's JSON passes through it); in line or called differently
+vulti_app_key_shares.sjson.Doc.parse	differs	text	[(59, 3, 0, 0, 1)]	[(74, 11, 0, 1, 1)]	JSON reader: branches on the text's characters in base and tip alike (a share's JSON passes through it); in line or called differently
+vulti_app_key_shares.sjson.Doc.parse_text	differs	text	[(53, 3, 0, 0, 0)]	[(104, 13, 0, 1, 0)]	JSON reader: branches on the text's characters in base and tip alike (a share's JSON passes through it); in line or called differently
+vulti_app_key_shares.sjson.Val.at	differs	text	[(43, 4, 0, 0, 1)]	[(30, 3, 0, 0, 0)]	JSON reader: branches on the text's characters in base and tip alike (a share's JSON passes through it); in line or called differently
+vulti_app_key_shares.sjson.Val.fields	differs	text	[(290, 35, 0, 6, 6)]	[(278, 35, 0, 6, 6)]	JSON reader: branches on the text's characters in base and tip alike (a share's JSON passes through it); in line or called differently
+vulti_app_key_shares.sjson.Val.get	differs	text	[(89, 4, 0, 0, 3)]	[(75, 3, 0, 0, 2)]	JSON reader: branches on the text's characters in base and tip alike (a share's JSON passes through it); in line or called differently
+vulti_app_key_shares.sjson.Val.own	differs	text	[(205, 27, 0, 1, 6)]	[(119, 12, 0, 0, 6)]	JSON reader: branches on the text's characters in base and tip alike (a share's JSON passes through it); in line or called differently
+vulti_app_key_shares.sjson.Val.whole	new	text	[]	[(48, 5, 0, 0, 0)]	JSON reader: branches on the text's characters in base and tip alike (a share's JSON passes through it); in line or called differently
+vulti_app_key_shares.sjson.digits	gone	text	[(40, 7, 0, 2, 0)]	[]	JSON reader: branches on the text's characters in base and tip alike (a share's JSON passes through it); in line or called differently
+vulti_app_key_shares.sjson.finite	new	text	[]	[(55, 4, 0, 0, 4)]	JSON reader: branches on the text's characters in base and tip alike (a share's JSON passes through it); in line or called differently
+vulti_app_key_shares.sjson.one_escape	differs	text	[(75, 11, 0, 4, 3)]	[(105, 10, 0, 4, 8)]	JSON reader: branches on the text's characters in base and tip alike (a share's JSON passes through it); in line or called differently
+vulti_app_key_shares.sjson.real	new	text	[]	[(30, 1, 0, 0, 4)]	JSON reader: branches on the text's characters in base and tip alike (a share's JSON passes through it); in line or called differently
+vulti_app_key_shares.sjson.serde_f64	differs	text	[(200, 29, 0, 6, 12)]	[(251, 43, 0, 10, 12)]	JSON reader: branches on the text's characters in base and tip alike (a share's JSON passes through it); in line or called differently
+vulti_app_key_shares.sjson.sound_bytes	differs	text	[(467, 47, 0, 20, 11)]	[(521, 58, 0, 20, 9)]	JSON reader: branches on the text's characters in base and tip alike (a share's JSON passes through it); in line or called differently
+vulti_app_key_shares.sjson.text_node	differs	text	[(307, 41, 0, 19, 9)]	[(308, 41, 0, 19, 10)]	JSON reader: branches on the text's characters in base and tip alike (a share's JSON passes through it); in line or called differently
+vulti_app_key_shares.sjson.utf8	gone	text	[(41, 1, 0, 0, 10)]	[]	JSON reader: branches on the text's characters in base and tip alike (a share's JSON passes through it); in line or called differently
+vulti_app_passkey.folds	differs	no	[(657, 73, 0, 7, 23)]	[(611, 72, 0, 7, 23)]	names, addresses and public-key text
+vulti_app_passkey.sites.normalize_host_near	differs	no	[(518, 63, 0, 3, 37)]	[(517, 63, 0, 3, 37)]	names, addresses and public-key text
+vulti_app_passkey.sites.read_groups	differs	no	[(326, 43, 0, 25, 8)]	[(301, 41, 0, 23, 8)]	names, addresses and public-key text
+vulti_app_passkey.sites.read_ipv6	differs	no	[(132, 13, 0, 4, 2)]	[(127, 12, 0, 2, 1)]	names, addresses and public-key text
+vulti_app_picture.attack.dots	differs	image	[(102, 6, 0, 2, 0)]	[(101, 6, 0, 2, 2)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.attack.gauss	differs	image	[(29, 0, 0, 0, 0)]	[(42, 0, 0, 0, 3)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.embed.shift_luma	differs	image	[(275, 21, 0, 0, 54)]	[(298, 21, 0, 0, 36)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.gallery.Noise.deviation	differs	image	[(163, 16, 0, 1, 2)]	[(145, 14, 0, 1, 1)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.gallery.Noise.new	differs	image	[(341, 22, 0, 3, 2)]	[(327, 20, 0, 3, 1)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.gallery.blossom	differs	image	[(2041, 110, 0, 13, 48)]	[(1851, 74, 0, 13, 25)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.gallery.canyon	differs	image	[(983, 52, 2, 13, 28)]	[(983, 47, 2, 15, 26)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.gallery.coast	differs	image	[(1267, 60, 0, 15, 43)]	[(1279, 50, 0, 17, 45)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.gallery.farmland	differs	image	[(1192, 40, 0, 4, 40)]	[(1229, 44, 0, 4, 41)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.gallery.gallery	new	image	[]	[(17, 0, 0, 1, 0)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.gallery.lagoon	differs	image	[(1591, 81, 0, 13, 47)]	[(1662, 97, 0, 13, 60)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.gallery.leaves	differs	image	[(1731, 135, 0, 2, 75)]	[(1505, 78, 0, 2, 43)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.gallery.meadow	differs	image	[(2055, 139, 1, 7, 77)]	[(2033, 139, 1, 7, 77)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.gallery.order	gone	image	[(5, 0, 0, 0, 1)]	[]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.gallery.pebbles	differs	image	[(1005, 71, 0, 3, 38)]	[(970, 48, 0, 3, 32)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.gallery.span	new	image	[]	[(20, 0, 0, 0, 1)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.gallery.squeeze	differs	image	[(109, 5, 0, 0, 3)]	[(92, 3, 0, 0, 1)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.hidden.can_show	differs	image	[(93, 9, 0, 0, 5)]	[(83, 7, 0, 0, 5)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.hidden.find	differs	image	[(90, 9, 0, 0, 2)]	[(88, 9, 0, 0, 2)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.hidden.fits	new	image	[]	[(22, 2, 0, 0, 1)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.hidden.is_whole	differs	image	[(29, 2, 0, 0, 2)]	[(28, 3, 0, 0, 1)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.hidden.scramble_mask	differs	image	[(96, 4, 0, 1, 0)]	[(101, 4, 0, 1, 0)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.hidden.to_side	differs	image	[(773, 53, 0, 5, 49)]	[(761, 53, 0, 5, 41)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.image.Gray.blur	differs	image	[(322, 27, 1, 2, 4)]	[(321, 26, 0, 2, 2)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.image.Gray.resize	differs	image	[(278, 27, 0, 5, 11)]	[(265, 25, 0, 5, 7)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.read.Weights.measure	differs	image	[(208, 24, 2, 1, 7)]	[(212, 26, 2, 1, 7)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.read.autocorrelation	differs	image	[(545, 51, 0, 10, 10)]	[(562, 54, 0, 10, 11)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.read.det_of	gone	image	[(7, 0, 0, 0, 0)]	[]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.read.dist	gone	image	[(19, 3, 0, 0, 0)]	[]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.read.equalize	differs	image	[(403, 40, 0, 16, 3)]	[(405, 42, 0, 16, 5)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.read.is_same	differs	image	[(43, 3, 0, 0, 0)]	[(46, 3, 0, 0, 0)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.read.len	gone	image	[(5, 0, 0, 0, 0)]	[]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.read.peaks_of	differs	image	[(111, 11, 0, 0, 2)]	[(126, 14, 0, 0, 3)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.read.read	differs	image	[(148, 12, 0, 0, 6)]	[(146, 12, 0, 0, 6)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.read.refine_lattice	differs	image	[(525, 19, 0, 0, 77)]	[(516, 18, 0, 0, 77)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.read.score_of	differs	image	[(66, 4, 0, 0, 0)]	[(65, 4, 0, 0, 0)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_picture.read.spread	differs	image	[(174, 11, 0, 0, 1)]	[(155, 9, 0, 0, 0)]	image code: draws the picture a key is hidden in, or reads it back. Branches, divisions and lookups by pixel and random value in base and tip alike; never constant time, and says no such thing. Not judged further
+vulti_app_seal.Scalar.to_bytes	differs	yes	[(22, 1, 0, 0, 0)]	[(17, 1, 0, 0, 0)]	jumps to bytes_of; the one branch is the length
+vulti_app_seal.Scalar.wipe	gone	yes	[(5, 0, 0, 0, 0)]	[]	gone: in line
+vulti_app_seal.open_with_device	differs	yes	[(116, 3, 0, 0, 2)]	[(121, 4, 0, 0, 2)]	copies called; new branches: length of an argument, and the answer of the key agreement
+vulti_app_seal.open_with_device	differs	yes	[(117, 3, 0, 0, 2)]	[(116, 3, 0, 0, 2)]	copies called; new branches: length of an argument, and the answer of the key agreement
+vulti_app_seal.open_with_shared	differs	yes	[(167, 6, 0, 0, 2)]	[(123, 6, 0, 0, 2)]	the key derivation is called (`seal.cipher`), was in line; new branch: has the buffer room
+vulti_app_seal.open_with_x	differs	yes	[(142, 8, 0, 0, 2)]	[(141, 8, 0, 0, 2)]	same branches; copies
+vulti_app_seal.seal	differs	yes	[(262, 5, 0, 0, 4)]	[(219, 5, 0, 0, 4)]	same branches; copies
+vulti_app_sshroot.frost.KeyPackage.wipe	new	yes	[]	[(5, 0, 0, 0, 0)]	new by name; no branch
+vulti_app_sshroot.frost.aggregate	differs	no	[(316, 19, 0, 1, 0)]	[(314, 19, 0, 1, 0)]	public keys, commitments and signatures only
+vulti_app_sshroot.frost.commit	differs	yes	[(91, 0, 0, 0, 0)]	[(86, 0, 0, 0, 0)]	no branch in either
+vulti_app_sshroot.frost.element	differs	no	[(53, 3, 0, 0, 0)]	[(92, 3, 0, 0, 0)]	public keys, commitments and signatures only
+vulti_app_sshroot.frost.session	differs	no	[(418, 21, 0, 0, 1)]	[(398, 15, 0, 0, 1)]	public keys, commitments and signatures only
+vulti_app_sshroot.frost.sign_frame	differs	yes	[(445, 9, 0, 0, 25)]	[(399, 9, 0, 0, 7)]	same branches but one: has a list to be freed
+vulti_app_sshroot.root.Parts.new	gone	yes	[(4, 0, 0, 0, 0)]	[]	gone: a constant
+vulti_app_sshroot.root.cosign	differs	yes	[(196, 7, 0, 0, 1)]	[(197, 7, 0, 0, 1)]	same branches
+vulti_app_sshroot.root.key_package	differs	yes	[(103, 3, 0, 0, 0)]	[(107, 3, 0, 0, 0)]	same branches
+vulti_app_sshroot.ssh.as_text	differs	no	[(96, 15, 0, 1, 0)]	[(45, 6, 0, 0, 0)]	names, addresses and public-key text
+vulti_app_sshroot.ssh.clean_comment	differs	no	[(249, 44, 0, 7, 7)]	[(225, 41, 0, 6, 7)]	names, addresses and public-key text
+vulti_app_sshroot.ssh.ed25519_blob	new	no	[]	[(18, 0, 0, 0, 0)]	names, addresses and public-key text
+vulti_app_sshroot.ssh.key_type	differs	no	[(171, 25, 0, 7, 10)]	[(149, 19, 0, 3, 8)]	names, addresses and public-key text
+vulti_app_vault.pqid.PqPublic.from_bytes	differs	no	[(35, 1, 0, 0, 0)]	[(34, 1, 0, 0, 0)]	public keys, commitments and signatures only
+vulti_app_vault.pqid.mldsa.Entries.zero	gone	yes	[(3, 0, 0, 0, 0)]	[]	gone: in line
+vulti_app_vault.pqid.mldsa.keygen_internal	differs	yes	[(605, 15, 0, 0, 1)]	[(548, 12, 0, 0, 1)]	hash finish called: 3 branches fewer
+vulti_app_vault.pqid.mldsa.message_rep	differs	yes	[(146, 11, 0, 0, 0)]	[(100, 7, 0, 0, 0)]	hash finish called: 4 branches fewer
+vulti_app_vault.pqid.mldsa.sample_in_ball	differs	yes	[(106, 5, 0, 4, 0)]	[(120, 5, 0, 4, 0)]	same branches; c-tilde is in the signature (public)
+vulti_app_vault.pqid.mldsa.sign_mu	differs	yes	[(1803, 31, 0, 0, 2)]	[(1803, 31, 0, 0, 2)]	calls bzero and copy; same branches
+vulti_app_vault.seal3.ready_one	differs	yes	[(154, 4, 0, 0, 3)]	[(206, 10, 0, 8, 4)]	the copy of the expanded key is in line: 6 more branches and 8 indexes, all on its length

@@ -1,0 +1,38 @@
+/// Found by a walk of one device that stayed open (checks/walks, seed 1, step 3649): the app ended.
+///
+/// The page of a site with several accounts (`draw_site`, screens/entry.blood) drew its rows by their place among the vault's entries, and `App.edge`
+/// (screens/list.blood) looked with that number among the lines of the list. A list that is shorter than that, as with a letter chosen, has
+/// no such line: a trap. Where it has one, the row's corners are those of a line that is not its neighbour.
+namespace app.site_page_tests
+
+const T0: u64 = 1766700000
+
+/// A hundred logins, and two of one site after them.
+fn opened() needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.walk.Walk.new(move app.screens_tests.full(100)?, "")
+        w.s.open.save_all([app.core_tests.login("zebra.example", "ada", "Test-1!one", "", T0 + 6)?, app.core_tests.login("zebra.example", "bob", "Test-1!two", "", T0 + 6)?], T0 + 7)?
+        w.s.fill()
+        w.settle()
+        w.send(.Letter { letter: "Z" })
+        w.settle()
+        assert w.press("zebra.example, 2 accounts") == ""
+        w.settle()
+        let t = app.screens_tests.seen(mut w)
+        assert w.s.path == [app.Page.Site { name: "zebra.example" }] && app.screens_tests.has(t, "AXButton zebra.example, ada") && app.screens_tests.has(t, "AXButton zebra.example, bob")
+        // Its rows are one box: one under the other, as wide as the page's column, with a line under each but the last. No line of the list has a say in it.
+        for (ww, hh) in [(1000.0f32, 700.0f32), (460.0, 600.0)] {
+            w.resize(ww, hh)
+            let (a, b) = (w.frame("zebra.example, ada") ?? { assert false; return }, w.frame("zebra.example, bob") ?? { assert false; return })
+            let (up, down) = if a.y < b.y { (a, b) } else { (b, a) }
+            assert up.h == app.ROW + 1.0 && down.h == app.ROW && down.y == up.y + up.h && up.x == down.x && up.w == down.w && up.w > ww.min(704.0) - 60.0
+        }
+        w.s.end_app()
+    }
+}
+
+test "a site with two accounts, under its letter, is opened" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { opened()? }
+}
