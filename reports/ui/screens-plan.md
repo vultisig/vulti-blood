@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Of 221 features 195 are built, 18 in part, 3 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
+**Of 221 features 197 are built, 17 in part, 2 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
 **is not counted row by row yet**: it is few.
 
 "Built" means: the code is there and its tests pass on Linux, with no window.
@@ -22,11 +22,11 @@ Group C's rows were counted again on the 27th, with the panels and with this dev
 
 | Group | Built | In part | Not begun | Not to be built here | Rows |
 |---|---|---|---|---|---|
-| A: first run, unlock, locked home, list, logins, emergency key, decoy | 77 | 9 | 2 | 1 | 89 |
+| A: first run, unlock, locked home, list, logins, emergency key, decoy | 79 | 8 | 1 | 1 | 89 |
 | B: generator, codes, passkeys, items, files, notes, folders, health, activity | 42 | 6 | 0 | 0 | 48 |
 | C: import, backup, sharing, devices, sync, inbox, co-signers | 36 | 2 | 1 | 3 | 42 |
 | D: SSH agent, browser, AutoFill, agents, settings, help | 40 | 1 | 0 | 1 | 42 |
-| **All** | **195** | **18** | **3** | **5** | **221** |
+| **All** | **197** | **17** | **2** | **5** | **221** |
 
 How it was counted: every row is in one of the three lists below, once, and the tables are made of them. This time by group C, after D's export: A's rows as A left them, but for those that
 another group built since (5, 30, 36, 40, 53, 125, 130, 131, 137); B's and D's from their reports (`screens-b.md`, `screens-d.md`), READ and not tried again row by row; C's by its own work.
@@ -47,7 +47,6 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 
 | # | Feature | Proposed |
 |---|---|---|
-| 19 | The camera opens by itself when another device shows a code to scan | A, on the shell's camera view |
 | 20 | Allow the camera, or open its settings when it was refused | A, on the shell's camera view |
 | 149 | Share with another account on this Mac; "Use" or "Not now" there | C |
 
@@ -60,7 +59,6 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | 14 | A | Unlock with another device: this Mac scans the code | no camera view: an image alone |
 | 15 | A | Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key | no camera view |
 | 17 | A | A code read from a picture or a dropped image instead of the camera | a drop is not joined to the window; reading a code in a photo is not asked of the Mac here |
-| 18 | A | "Not a Vulti code" for any other code; a note for a passkey sign-in code | no line for a passkey sign-in code |
 | 39 | A | Add while locked, from +: login, note, card, file, ID, Wi-Fi, secret key | "Save to" shared logins; the note's format bar |
 | 107 | B | New note, saved as you type; an empty one goes | over a stand-in for the Mac's text view: `screens-d.md` |
 | 108 | B | Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table | over a stand-in for the Mac's text view |
@@ -81,7 +79,7 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | Section | Built | In part | Not begun | Not here | Rows |
 |---|---|---|---|---|---|
 | First run and setup | 10 | 2 | 0 | 0 | 1 b, 2 b, 3 b, 4 p, 5 b, 6 b, 7 b, 8 p, 9 b, 10 b, 11 b, 12 b |
-| Unlock and lock | 8 | 4 | 2 | 1 | 13 b, 14 p, 15 p, 16 x, 17 p, 18 p, 19 –, 20 –, 21 b, 22 b, 23 b, 24 b, 25 b, 26 b, 27 b |
+| Unlock and lock | 10 | 3 | 1 | 1 | 13 b, 14 p, 15 p, 16 x, 17 p, 18 b, 19 b, 20 –, 21 b, 22 b, 23 b, 24 b, 25 b, 26 b, 27 b |
 | Locked home and Get | 15 | 1 | 0 | 0 | 28 b, 29 b, 30 b, 31 b, 32 b, 33 b, 34 b, 35 b, 36 b, 37 b, 38 b, 39 p, 40 b, 41 b, 42 b, 43 b |
 | The list and search | 14 | 0 | 0 | 0 | 44 b, 45 b, 46 b, 47 b, 48 b, 49 b, 50 b, 51 b, 52 b, 53 b, 54 b, 55 b, 56 b, 57 b |
 | Logins and editing | 14 | 0 | 0 | 0 | 58 b, 59 b, 60 b, 61 b, 62 b, 63 b, 64 b, 65 b, 66 b, 67 b, 68 b, 69 b, 70 b, 71 b |
@@ -123,6 +121,8 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | 11 | A | Identity problem banner, "Make a new key" |
 | 12 | A | "Software key" mark when the Mac has no Secure Enclave key |
 | 13 | A | Unlock with another device: this Mac shows the code |
+| 18 | A | "Not a Vulti code" for any other code; a note for a passkey sign-in code |
+| 19 | A | The camera opens by itself when another device shows a code to scan |
 | 21 | A | Show this vault's code again to link one more device while unlocked (built by C) |
 | 22 | A | Lock button |
 | 23 | A | Locks after 15 idle minutes (10 more while a question waits, not during a run) |
