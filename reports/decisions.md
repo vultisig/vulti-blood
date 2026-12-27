@@ -420,3 +420,12 @@ The owner, on five open questions: "1) yes of course. User expects that.
 5. Accessibility (`reports/handoff/mac/ui/a11y-owner.md`): yes, a script
    may type Japanese, Korean and Chinese into the probe's own window;
    Text size and VoiceOver by hand when the owner has the time.
+
+## 44. 2026-12-27: file associations on
+
+The owner: "Yes turn file associations on". The real bundle of the
+screens app (`bundle.sh --screens`) declares the released app's document
+types, so the Dock icon and Open With offer files to it (row 104). The
+probes' bundles still declare none. `otpauth` links stay off (decision
+42c). Known with it: the list has a catch-all as an alternate, so a file
+that no other program opens may open in this app by a double click.
