@@ -19,3 +19,17 @@
 90b61cd clang sites NOT RUN: harness-sites calls no Blood (the Rust beside the apps, needs swiftc); blood/sites is siterules
 90b61cd clang vaults rc=0 lib=aa4fddfdbb5a94a1 184s 9 passed 0 failed 0 ignored; clang-vaults.test: 6,269 compared, 0 mismatches
 90b61cd clang totp rc=0 lib=2379d8cf67fecec0 64s 9 passed 0 failed 0 ignored; clang-totp.test: 21,302 compared, 0 mismatches
+11e2873 own actlog rc=0 lib=f01ec3ce836c52ec 693s 16 passed 0 failed 0 ignored; own-actlog.test: 2,476,151 compared, 0 mismatches
+11e2873 own emergency rc=0 lib=f54223cb6c042602 343s 9 passed 0 failed 0 ignored; own-emergency.test: 7,987,129 compared, 0 mismatches
+11e2873 clang actlog rc=0 lib=71d2aca454bb8025 840s 16 passed 0 failed 0 ignored; clang-actlog.test: 2,476,151 compared, 0 mismatches
+11e2873 own vault rc=0 lib=8fa69da466ad9463 655s 17 passed 0 failed 1 ignored; own-vault.test: 3,082,836 compared, 0 mismatches
+11e2873 clang emergency rc=0 lib=b24cefaa909f5651 384s 9 passed 0 failed 0 ignored; clang-emergency.test: 7,987,129 compared, 0 mismatches
+11e2873 clang vault rc=0 lib=bcedbb0db73659c1 656s 17 passed 0 failed 1 ignored; clang-vault.test: 3,082,836 compared, 0 mismatches
+11e2873 own sync rc=0 lib=801746d39032e264 1027s 14 passed 0 failed 1 ignored; own-sync.test: 3,153,050 compared, 0 mismatches
+11e2873 own merge rc=0 lib=ea50a9120db7ab51 153s 18 passed 0 failed 0 ignored; own-merge.test: 24,261 compared, 0 mismatches
+11e2873 own device rc=0 lib=4a4c2186286017bb 171s 7 passed 0 failed 0 ignored; own-device.test: 6,596 compared, 0 mismatches
+11e2873 own totp rc=0 lib=48ad0bba2456a996 27s 9 passed 0 failed 0 ignored; own-totp.test: 21,302 compared, 0 mismatches
+11e2873 clang sync rc=0 lib=ec448baae5ba7f4f 855s 14 passed 0 failed 1 ignored; clang-sync.test: 3,153,050 compared, 0 mismatches
+11e2873 clang merge rc=0 lib=0f59c983963c294a 112s 18 passed 0 failed 0 ignored; clang-merge.test: 24,261 compared, 0 mismatches
+11e2873 clang device rc=0 lib=51e5a02cd47194c6 139s 7 passed 0 failed 0 ignored; clang-device.test: 6,596 compared, 0 mismatches
+11e2873 clang totp rc=0 lib=2379d8cf67fecec0 9s 9 passed 0 failed 0 ignored; clang-totp.test: 21,302 compared, 0 mismatches
