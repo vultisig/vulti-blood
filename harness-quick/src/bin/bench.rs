@@ -66,6 +66,12 @@ fn main() {
         ("SoftwareDeviceKey: public_key, whole", 3, 100), ("SoftwareDeviceKey: ecdh", 4, 100)] {
         row(name, times, &|| { blood::key(what, &k, &peer).unwrap(); }, &|| { rust::key(what, &k, &peer).unwrap(); });
     }
+    // Files, whose names and labels are wiped. No key operation in either.
+    let files = make::packed(&(0..100).map(|i| vulti_core::vault::Entry {
+        id: format!("f{i}"), file: Some(vulti_core::blob::FileRef { label: format!("Tax return {i}"), name: format!("return-{i}.pdf"), ..Default::default() }), ..Default::default()
+    }).collect::<Vec<_>>());
+    both("find in 100 files, no key operation", 50, FIND_IN_ENTRIES, b"", &files, b"", b"tax return 7");
+    both("key_operations, 100 files", 50, KEY_OPERATIONS, b"", &files, b"", b"");
     // A large vault: what is kept in order must not be put there one by one.
     let many = list(&mut g, 10_000);
     let draws = g.bytes(24 * 20_100 + 328 * 40);

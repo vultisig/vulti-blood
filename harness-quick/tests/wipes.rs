@@ -117,14 +117,16 @@ fn deep(f: &dyn Fn()) {
 fn after(what: &str, needles: &[Needle], call: impl Fn()) {
     if std::env::var("VQ_WIPES_WHAT").as_deref() != Ok(what) { return; }
     clear();
-    assert!(count(needles).iter().all(Found::nothing), "{what}: something is found before the call");
+    // VQ_WIPES_COUNT: only the counts are wanted, of a build that leaves some.
+    let counts_only = std::env::var_os("VQ_WIPES_COUNT").is_some();
+    assert!(counts_only || count(needles).iter().all(Found::nothing), "{what}: something is found before the call");
     deep(&call);
     let found = count(needles);
     let line: String = needles.iter().zip(&found).map(|(n, f)| format!(" {}={}/{}", n.name, f.stack, f.elsewhere)).collect();
     let pieces: String = needles.iter().zip(&found).filter(|(_, f)| f.longest > 0)
         .map(|(n, f)| format!(" {}={}/{}/{} of {}", n.name, f.whole, f.longest, f.bytes(), f.seen.len())).collect();
     println!("{what} (halves, stack/elsewhere):{line}; (whole copies/longest run/bytes in all):{pieces}");
-    if what.starts_with("blood") {
+    if what.starts_with("blood") && !counts_only {
         assert!(found.iter().all(|f| f.elsewhere == 0), "{what}: a secret is left on the heap");
         // What the software key leaves (reports/crypto/quick.md) is counted only;
         // everything else is wiped, the shared x-coordinate by P-256's `ecdh`.
@@ -135,7 +137,8 @@ fn after(what: &str, needles: &[Needle], call: impl Fn()) {
 }
 
 const CALLS: &[&str] = &["blood generate", "blood ecdh", "blood get", "blood find_with_files", "blood passkeys", "blood upsert",
-    "blood rebuild", "blood rebuild of many", "blood get of many", "blood upsert of many", "blood shared_item", "rust ecdh", "rust get", "rust find_with_files", "rust upsert", "rust rebuild"];
+    "blood rebuild", "blood rebuild of many", "blood get of many", "blood upsert of many", "blood shared_item", "blood rebuild of files", "blood key_operations of files",
+    "blood find_in_entries of files", "blood find_with_files of files", "rust ecdh", "rust get", "rust find_with_files", "rust upsert", "rust rebuild"];
 
 /// a * 2^256 mod p: a field element in Montgomery form, little-endian bytes.
 fn mont(a: &[u8; 32]) -> Vec<u8> {
@@ -169,6 +172,7 @@ struct Set {
     item: Vec<u8>,
     cred: Vec<u8>,
     random: Vec<u8>,
+    files: Vec<u8>,
 }
 
 const H2C_DST: &[u8] = b"vulti/quick/v1/P256_XMD:SHA-256_SSWU_RO_";
@@ -211,6 +215,21 @@ fn set() -> Set {
         updated_at: i % 5, quick: true, ..Default::default()
     }).collect();
     let many = make::packed(&many);
+    // Files, of which a store keeps the label (as a row's name and, folded, as
+    // the key of its slot) and the name. A label of one word goes the way of a
+    // site's name, one of two words does not; one is too long to lie in the
+    // value itself.
+    let mut word = |n: usize| (0..n).map(|_| (b'a' + g.below(26) as u8) as char).collect::<String>();
+    let (one, two, long, name) = (word(16), format!("{} {}", word(8), word(8)), format!("{} {}", word(15), word(16)), word(16));
+    // A name with a block of its own: the allocator writes over the first 16 bytes of a block that is freed, so its tail is looked for.
+    let name_long = word(48);
+    let files: Vec<_> = (0..42).map(|i| vulti_core::vault::Entry {
+        id: format!("f{i}"), quick: true,
+        file: Some(vulti_core::blob::FileRef {
+            label: [&one, &two, &long][i % 3].clone(), name: if i % 4 < 2 { name.clone() } else { name_long.clone() }, key: if i % 2 == 0 { short.clone() } else { String::new() }, ..Default::default()
+        }), ..Default::default()
+    }).collect();
+    let files = make::packed(&files);
     let mut card = vulti_core::item::Item::default();
     card.kind = "card".into();
     card.title = (0..16).map(|_| (b'a' + g.below(26) as u8) as char).collect();
@@ -230,7 +249,9 @@ fn set() -> Set {
             needle("passkey", &private), needle("passkey_hex", hex::encode(&private).as_bytes()),
             needle("short_password", short.as_bytes()),
             needle("title", card.title.as_bytes()), needle("number", card.fields["number"].as_bytes()),
+            needle("label_one", one.as_bytes()), needle("label_two", two.as_bytes()), needle("label_long", long.as_bytes()), needle("file_name", name.as_bytes()), needle("file_name_tail", name_long[16..].as_bytes()),
         ],
+        files: mask(&files),
         key: mask(&key),
         entries: mask(&entries),
         many: mask(&many),
@@ -275,7 +296,7 @@ fn what_is_left() {
 fn make_set() {
     if std::env::var_os("VQ_WIPES_CHILD").is_none() { return; }
     let s = set();
-    let mut parts = vec![hex::encode(&s.key), hex::encode(&s.entries), hex::encode(&s.many), hex::encode(&s.item), hex::encode(&s.cred), hex::encode(&s.random)];
+    let mut parts = vec![hex::encode(&s.key), hex::encode(&s.entries), hex::encode(&s.many), hex::encode(&s.item), hex::encode(&s.cred), hex::encode(&s.random), hex::encode(&s.files)];
     for n in &s.needles { parts.push(format!("{}:{}", n.name, hex::encode(&n.masked))); }
     println!("\nSET {}", parts.join(","));
 }
@@ -291,7 +312,7 @@ fn measure() {
 fn measure_here(line: &'static str) {
     let mut w = line.split(',');
     let mut next = || hex::decode(w.next().unwrap()).unwrap();
-    let (key, entries, many, item, cred, random) = (next(), next(), next(), next(), next(), next());
+    let (key, entries, many, item, cred, random, files) = (next(), next(), next(), next(), next(), next(), next());
     let needles: Vec<Needle> = w.map(|p| { let (n, h) = p.split_once(':').unwrap(); Needle { name: n, masked: hex::decode(h).unwrap() } }).collect();
     let mut k = [0u8; 32];
     let mut room = vec![0u8; 1 << 16];
@@ -309,13 +330,12 @@ fn measure_here(line: &'static str) {
 
     // One call of the module with this key, its buffers zeroed after. The
     // store comes back unmasked (it holds no secret in the clear).
-    let call = |op_: i64, store: &[u8], a: &[u8], b: &[u8], masked: &[u8], at_a: bool| -> Vec<u8> {
+    let call_with = |op_: i64, store: &[u8], a: &[u8], b: &[u8], c: &[u8], masked: &[u8], at_a: bool| -> Vec<u8> {
         lend(&key, k_of());
         let n = lend(masked, room_of());
         let (a, b) = if at_a { (&room_of()[..n], b) } else { (a, &room_of()[..n]) };
-        let c = 0u64.to_le_bytes();
         let r = unsafe {
-            vq_call(op_, k_of().as_ptr(), 32, store.as_ptr(), store.len(), a.as_ptr(), a.len(), b.as_ptr(), b.len(), c.as_ptr(), 8,
+            vq_call(op_, k_of().as_ptr(), 32, store.as_ptr(), store.len(), a.as_ptr(), a.len(), b.as_ptr(), b.len(), c.as_ptr(), c.len(),
                 random.as_ptr(), random.len(), op as *mut u8, 1 << 16)
         };
         assert!(r > 8, "code {r}");
@@ -325,6 +345,7 @@ fn measure_here(line: &'static str) {
         zero(out_of());
         got
     };
+    let call = |op_: i64, store: &[u8], a: &[u8], b: &[u8], masked: &[u8], at_a: bool| call_with(op_, store, a, b, &0u64.to_le_bytes(), masked, at_a);
     let store = call(REBUILD, b"", b"", b"", &entries, true);
     after("blood generate", &needles[..2], || {
         lend(&key, k_of());
@@ -356,6 +377,22 @@ fn measure_here(line: &'static str) {
         let store = call(REBUILD, b"", b"", b"", &many, true);
         after("blood get of many", &needles, || { call(GET, &store, host, b"", b"", false); });
         after("blood upsert of many", &needles, || { call(UPSERT, &store, host, b"", &cred, false); });
+    }
+
+    if std::env::var("VQ_WIPES_WHAT").is_ok_and(|w| w.ends_with("of files")) {
+        after("blood rebuild of files", &needles, || { call(REBUILD, b"", b"", b"", &files, true); });
+        after("blood key_operations of files", &needles, || { call(KEY_OPERATIONS, b"", b"", b"", &files, true); });
+        after("blood find_in_entries of files", &needles, || {
+            let mut q = [0u8; 16];
+            let n = lend(&needles.iter().find(|n| n.name == "label_one").unwrap().masked, &mut q);
+            call_with(FIND_IN_ENTRIES, b"", b"", b"", &q[..n], &files, true);
+            zero(&mut q);
+        });
+        let store = call(REBUILD, b"", b"", b"", &files, true);
+        after("blood find_with_files of files", &needles, || {
+            let label = &needles.iter().find(|n| n.name == "label_two").unwrap().masked;
+            call(FIND_WITH_FILES, &store, b"", b"", label, true);
+        });
     }
 
     // Rust, the module's own calls, for the key material (what it returns is
