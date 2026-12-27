@@ -1,0 +1,55 @@
+== 2a run 1
+   focus Search: 0
+   AXFocusedUIElement: AXTextField "Search", 0 characters ""  <- focused
+      elements that say focused: AXTextField "Search", 0 characters ""  <- focused
+   press AXButton "Settings": 0
+   "Done": there
+   AXFocusedUIElement: AXWindow/AXStandardWindow "Vulti"  <- focused
+      elements that say focused: none
+   "Done": not there
+   AXFocusedUIElement: AXTextField "Search", 0 characters ""  <- focused
+      elements that say focused: AXTextField "Search", 0 characters ""  <- focused
+== 2a run 2
+   focus Search: 0
+   AXFocusedUIElement: AXTextField "Search", 0 characters ""  <- focused
+      elements that say focused: AXTextField "Search", 0 characters ""  <- focused
+   press AXButton "Settings": 0
+   "Done": there
+   AXFocusedUIElement: AXWindow/AXStandardWindow "Vulti"  <- focused
+      elements that say focused: none
+   "Done": not there
+   AXFocusedUIElement: AXTextField "Search", 0 characters ""  <- focused
+      elements that say focused: AXTextField "Search", 0 characters ""  <- focused
+== 2a run 3
+   focus Search: 0
+   AXFocusedUIElement: AXTextField "Search", 0 characters ""  <- focused
+      elements that say focused: AXTextField "Search", 0 characters ""  <- focused
+   press AXButton "Settings": 0
+   "Done": there
+   AXFocusedUIElement: AXWindow/AXStandardWindow "Vulti"  <- focused
+      elements that say focused: none
+   "Done": not there
+   AXFocusedUIElement: AXTextField "Search", 0 characters ""  <- focused
+      elements that say focused: AXTextField "Search", 0 characters ""  <- focused
+== 2a run 4
+   focus Search: 0
+   AXFocusedUIElement: AXTextField "Search", 0 characters ""  <- focused
+      elements that say focused: AXTextField "Search", 0 characters ""  <- focused
+   press AXButton "Settings": 0
+   "Done": there
+   AXFocusedUIElement: AXWindow/AXStandardWindow "Vulti"  <- focused
+      elements that say focused: none
+   "Done": not there
+   AXFocusedUIElement: AXTextField "Search", 0 characters ""  <- focused
+      elements that say focused: AXTextField "Search", 0 characters ""  <- focused
+== 2a run 5
+   focus Search: 0
+   AXFocusedUIElement: AXTextField "Search", 0 characters ""  <- focused
+      elements that say focused: AXTextField "Search", 0 characters ""  <- focused
+   press AXButton "Settings": 0
+   "Done": there
+   AXFocusedUIElement: AXWindow/AXStandardWindow "Vulti"  <- focused
+      elements that say focused: none
+   "Done": not there
+   AXFocusedUIElement: AXTextField "Search", 0 characters ""  <- focused
+      elements that say focused: AXTextField "Search", 0 characters ""  <- focused

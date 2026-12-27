@@ -1,0 +1,150 @@
+== the repeats arrive: 20 letters in Search, Delete held for 1 press and 12 repeats
+   focus Search: 0
+   AXFocusedUIElement: AXTextField "Search", 20 characters "aaaaabbbbbcccccddddd"  <- focused
+      elements that say focused: AXTextField "Search", 20 characters "aaaaabbbbbcccccddddd"  <- focused
+   key 51: 13 key-downs came, 12 of them repeats; program active 1, has a key window 1
+   held 0.01 to 1.16 s, 1 press and 12 repeats: "Done" came 0 times [], at the end not open; 438 looks
+   AXFocusedUIElement: AXTextField "Search", 7 characters "aaaaabb"  <- focused
+      elements that say focused: AXTextField "Search", 7 characters "aaaaabb"  <- focused
+   key 51: 16 key-downs came, 15 of them repeats; program active 1, has a key window 1
+   held 0.01 to 1.26 s, 1 press and 15 repeats: "Done" came 0 times [], at the end not open; 396 looks
+   AXFocusedUIElement: AXTextField "Search", 0 characters ""  <- focused
+      elements that say focused: AXTextField "Search", 0 characters ""  <- focused
+== Return held on Settings, 1
+   focus Settings: 0
+   key 36: 46 key-downs came, 45 of them repeats; program active 1, has a key window 1
+   held 0.01 to 2.40 s, 1 press and 45 repeats: "Done" came 1 times [0.02 s open, 0.52 s gone], at the end not open; 569 looks
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: AXButton "Settings"  <- focused
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: AXButton "Settings"  <- focused
+== Return held on Inbox, 1
+   focus Inbox: 0
+   key 36: 46 key-downs came, 45 of them repeats; program active 1, has a key window 1
+   held 0.01 to 2.40 s, 1 press and 45 repeats: "Done" came 1 times [0.02 s open, 0.52 s gone], at the end not open; 607 looks
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: AXButton "Inbox"  <- focused
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: AXButton "Inbox"  <- focused
+== Space held on Settings, 1
+   focus Settings: 0
+   key 49: 46 key-downs came, 45 of them repeats; program active 1, has a key window 1
+   held 0.01 to 2.40 s, 1 press and 45 repeats: "Done" came 1 times [0.01 s open], at the end open; 643 looks
+   AXFocusedUIElement: AXWindow/AXStandardWindow "Vulti"  <- focused
+      elements that say focused: none
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: AXButton "Settings"  <- focused
+== Space held on Inbox, 1
+   focus Inbox: 0
+   key 49: 46 key-downs came, 45 of them repeats; program active 1, has a key window 1
+   held 0.01 to 2.40 s, 1 press and 45 repeats: "Done" came 1 times [0.01 s open], at the end open; 839 looks
+   AXFocusedUIElement: AXWindow/AXStandardWindow "Vulti"  <- focused
+      elements that say focused: none
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: AXButton "Inbox"  <- focused
+== Return held on Done of Settings, opened from its button, 1
+   focus Settings: 0
+   focus Done: 0
+   key 36: 46 key-downs came, 45 of them repeats; program active 1, has a key window 1
+   held 0.01 to 2.41 s, 1 press and 45 repeats: "Done" came 0 times [0.02 s gone], at the end not open; 549 looks
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: AXButton "Settings"  <- focused
+== Return held on Done of Inbox, 1
+   focus Inbox: 0
+   focus Done: 0
+   key 36: 46 key-downs came, 45 of them repeats; program active 1, has a key window 1
+   held 0.00 to 2.40 s, 1 press and 45 repeats: "Done" came 0 times [0.01 s gone], at the end not open; 557 looks
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: AXButton "Inbox"  <- focused
+== Return held on Settings, 2
+   focus Settings: 0
+   key 36: 46 key-downs came, 45 of them repeats; program active 1, has a key window 1
+   held 0.01 to 2.40 s, 1 press and 45 repeats: "Done" came 1 times [0.02 s open, 0.52 s gone], at the end not open; 569 looks
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: AXButton "Settings"  <- focused
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: AXButton "Settings"  <- focused
+== Return held on Inbox, 2
+   focus Inbox: 0
+   key 36: 46 key-downs came, 45 of them repeats; program active 1, has a key window 1
+   held 0.01 to 2.39 s, 1 press and 45 repeats: "Done" came 1 times [0.02 s open, 0.52 s gone], at the end not open; 603 looks
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: AXButton "Inbox"  <- focused
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: AXButton "Inbox"  <- focused
+== Space held on Settings, 2
+   focus Settings: 0
+   key 49: 46 key-downs came, 45 of them repeats; program active 1, has a key window 1
+   held 0.01 to 2.40 s, 1 press and 45 repeats: "Done" came 1 times [0.02 s open], at the end open; 644 looks
+   AXFocusedUIElement: AXWindow/AXStandardWindow "Vulti"  <- focused
+      elements that say focused: none
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: AXButton "Settings"  <- focused
+== Space held on Inbox, 2
+   focus Inbox: 0
+   key 49: 46 key-downs came, 45 of them repeats; program active 1, has a key window 1
+   held 0.01 to 2.41 s, 1 press and 45 repeats: "Done" came 1 times [0.02 s open], at the end open; 913 looks
+   AXFocusedUIElement: AXWindow/AXStandardWindow "Vulti"  <- focused
+      elements that say focused: none
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: AXButton "Inbox"  <- focused
+== Return held on Done of Settings, opened from its button, 2
+   focus Settings: 0
+   focus Done: 0
+   key 36: 46 key-downs came, 45 of them repeats; program active 1, has a key window 1
+   held 0.01 to 2.40 s, 1 press and 45 repeats: "Done" came 0 times [0.02 s gone], at the end not open; 554 looks
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: AXButton "Settings"  <- focused
+== Return held on Done of Inbox, 2
+   focus Inbox: 0
+   focus Done: 0
+   key 36: 46 key-downs came, 45 of them repeats; program active 1, has a key window 1
+   held 0.00 to 2.40 s, 1 press and 45 repeats: "Done" came 0 times [0.01 s gone], at the end not open; 558 looks
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: AXButton "Inbox"  <- focused
+== Return held on Settings, 3
+   focus Settings: 0
+   key 36: 46 key-downs came, 45 of them repeats; program active 1, has a key window 1
+   held 0.01 to 2.41 s, 1 press and 45 repeats: "Done" came 1 times [0.02 s open, 0.52 s gone], at the end not open; 575 looks
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: AXButton "Settings"  <- focused
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: AXButton "Settings"  <- focused
+== Return held on Inbox, 3
+   focus Inbox: 0
+   key 36: 46 key-downs came, 45 of them repeats; program active 1, has a key window 1
+   held 0.01 to 2.40 s, 1 press and 45 repeats: "Done" came 1 times [0.02 s open, 0.52 s gone], at the end not open; 602 looks
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: AXButton "Inbox"  <- focused
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: AXButton "Inbox"  <- focused
+== Space held on Settings, 3
+   focus Settings: 0
+   key 49: 46 key-downs came, 45 of them repeats; program active 1, has a key window 1
+   held 0.01 to 2.40 s, 1 press and 45 repeats: "Done" came 1 times [0.02 s open], at the end open; 643 looks
+   AXFocusedUIElement: AXWindow/AXStandardWindow "Vulti"  <- focused
+      elements that say focused: none
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: AXButton "Settings"  <- focused
+== Space held on Inbox, 3
+   focus Inbox: 0
+   key 49: 46 key-downs came, 45 of them repeats; program active 1, has a key window 1
+   held 0.01 to 2.39 s, 1 press and 45 repeats: "Done" came 1 times [0.01 s open], at the end open; 906 looks
+   AXFocusedUIElement: AXWindow/AXStandardWindow "Vulti"  <- focused
+      elements that say focused: none
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: AXButton "Inbox"  <- focused
+== Return held on Done of Settings, opened from its button, 3
+   focus Settings: 0
+   focus Done: 0
+   key 36: 46 key-downs came, 45 of them repeats; program active 1, has a key window 1
+   held 0.01 to 2.39 s, 1 press and 45 repeats: "Done" came 0 times [0.02 s gone], at the end not open; 553 looks
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: AXButton "Settings"  <- focused
+== Return held on Done of Inbox, 3
+   focus Inbox: 0
+   focus Done: 0
+   key 36: 46 key-downs came, 45 of them repeats; program active 1, has a key window 1
+   held 0.00 to 2.39 s, 1 press and 45 repeats: "Done" came 0 times [0.01 s gone], at the end not open; 555 looks
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: AXButton "Inbox"  <- focused

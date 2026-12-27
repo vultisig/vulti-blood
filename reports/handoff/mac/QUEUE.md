@@ -1301,6 +1301,19 @@ come off his list unless review needs one.
 "camera works". Which of entry 51's steps he tried (the light off after Cancel, Lock and closing the window; the camera
 refused; two transfer codes; the iPhone's photo) he did not say: asked.
 
+**83** (Mac, 27 Dec, toolkit `a280c9a6`, main `067e96f7`; compiles with no error or warning): `ui/a11y-mac-4.md` and folder.
+`run.sh` 24 yes, 0 NO; `mac_smoke_tests` 8 of 9 (`glyph_budget`, also at a350b25c; 9 of 9 was at 4c2c2f58); ten other
+test files 153 of 153; `notes_ax` 5 PASS. (1) MENDED: Name settable and working (1+2 gives 1+2), the note settable
+(1+2 gives 2+1, as before), Password NOT settable, 0 characters, no range. (2) RIGHT by the tree: Search, Settings,
+Escape: the cursor is in Search again 5 of 5 (lost 3 of 3 at a350b25c); a password being typed in New login, then
+Return, Escape or Cancel: no element has the focus 9 of 9, Tab goes to "Lock" 9 of 9, typed letters do not land in
+Search. (3) Return held on Settings or Inbox: the button is pressed ONCE 6 of 6, **but the first repeat (0.52 s)
+presses the sheet's Done, so the sheet flashes open and shut** (also at a350b25c, 4 of 4: the new guard covers the
+focused button, not the sheet's own Return binding); Space held: opens once and stays; Return held on Done: closes
+once. The Swift test build (not the active program): Return held opens nothing 6 of 6; Space the same as ours. A
+trap: key repeats posted from outside with `CGEventPostToPid` never arrive on macOS 26.6. By the owner's rule on
+accessibility the VoiceOver checks of this entry are not asked of him.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
