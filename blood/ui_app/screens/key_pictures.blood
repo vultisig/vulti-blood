@@ -245,7 +245,7 @@ fn draw_forms(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.row("form", ui.Box { style: back, h: .Fixed { pt: 28.0 }, gap: 2.0 }) { mut v =>
         for (name, is_picture) in [("Picture", true), ("QR code", false)] {
             let on = s.sharing.pics.as_picture == is_picture
-            let st = v.style(ui.Style { radius: 5.0, font: ui.Font.aligned(app.look.CALLOUT, ui.FACE_MEDIUM, .Center), bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(if on { c.on_primary } else { c.text }), pad: ui.Insets.xy(6.0, 4.0) })
+            let st = v.style(ui.Style { radius: 5.0, font: app.look.font_at(app.look.CALLOUT, ui.FACE_MEDIUM, .Center), bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(if on { c.on_primary } else { c.text }), pad: ui.Insets.xy(6.0, 4.0) })
             v.button_box(name, s.t(name), .Fill, .Fill, st, .Sharing { msg: .KeyForm { picture: is_picture } })
             v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
         }

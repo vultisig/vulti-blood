@@ -20,9 +20,9 @@ test "the grouped column: its width and place, its rows, headings and boxes, the
             for (across, side, wide) in [(900.0f32, 98.0f32, 704.0f32), (460.0, 20.0, 420.0)] {
                 w.resize(across, 652.0)
                 let pills = at(w, ["list", "mid", "in", "lines", "rows", "0", "pills", "in"])
-                assert near(pills.x, side) && near(pills.w, wide) && near(pills.h, 44.0)
-                // The first box is 72 from the window's top, under a bar of 52; with a search of its own line, 44 lower.
-                assert near(pills.y, if across > 600.0 { 72.0 } else { 116.0 })
+                assert near(pills.x, side) && near(pills.w, wide) && near(pills.h, 52.0)
+                // The first box is 72 from the window's top, under a bar of 52.
+                assert near(pills.y, 72.0)
                 let health = at(w, ["list", "mid", "in", "lines", "rows", "0", "health", "bg"])
                 assert near(health.x, side) && near(health.w, wide) && near(health.h, 36.0)
                 assert at(w, ["list", "top"]).h == 52.0
@@ -65,7 +65,7 @@ test "the grouped column: its width and place, its rows, headings and boxes, the
 /// In the form of the sheet that is up.
 fn in_form(w: app.walk.Walk, path: [str]) -> ui.Rect { let all: Vec<str> = ["sheet", "in", "mid", "panel", w.s.rows_key()]; for p in path { all.push(p.clone()) }; at(w, all) }
 
-test "a form: its boxes 10 apart, its rows 37, the name at the left and the text in line with it, notes of three lines, as on a Mac" {
+test "a form: its boxes 10 apart, its rows 37 (a choice half a point more), the name at the left and the text in line with it, notes of three lines, as on a Mac" {
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
@@ -78,7 +78,7 @@ test "a form: its boxes 10 apart, its rows 37, the name at the left and the text
                 let (scan, main, notes) = (in_form(w, ["scanbox", "s", "rows"]), in_form(w, ["main", "s", "rows"]), in_form(w, ["notes", "s", "rows"]))
                 assert near(scan.h, 36.0) && near(main.y - scan.y - scan.h, 10.0) && near(notes.y - main.y - main.h, 10.0) && near(notes.h, 68.0)
                 let (first, third) = (in_form(w, ["main", "s", "rows", "t${app.ITEM}"]), in_form(w, ["main", "s", "rows", "t${app.ITEM + 2}"]))
-                assert near(first.x, main.x + 10.0) && near(first.h, 36.0) && near(third.y - first.y, 74.0)
+                assert near(first.x, main.x + 10.0) && near(first.h, 36.0) && near(third.y - first.y, 75.5)
                 w.send(.Cancel)
                 w.send(.Add)
                 w.draw()
@@ -92,7 +92,7 @@ test "a form: its boxes 10 apart, its rows 37, the name at the left and the text
     }
 }
 
-test "Settings is a sheet over the list, 470 wide, with Done; what is reached from it stays in it, each as high as the Swift's" {
+test "Settings is a sheet over the list, 470 wide, with Done on its first page; what is reached from it stays in it, each as high as the Swift's" {
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
@@ -109,7 +109,8 @@ test "Settings is a sheet over the list, 470 wide, with Done; what is reached fr
                     assert near(panel.w, 470.0) && near(panel.h, high) && near(panel.x, (across - 470.0) / 2.0) && near(panel.y, (652.0 - high) / 2.0)
                     // 20 beside its column; the list is behind it, where it was.
                     assert near(w.s.column(), 430.0) && at(w, ["list", "top"]).h == 52.0
-                    assert w.press("Done") == "" && w.s.path.is_empty()
+                    if under.is_empty() { assert w.press("Done") == "" && w.s.path.is_empty() }
+                    else { assert at(w, ["pages", "panel", "over", "end"]).h < 0.0 && w.press("Back") == "" && w.s.path.len() == under.len() }
                 }
             }
             // A login's page is the window's.
@@ -143,7 +144,7 @@ test "a form is a sheet, 470 wide with a bar over and under it; a question is 26
                     let wide = std.num.min(470.0, across - 16.0)
                     assert near(panel.w, wide) && near(panel.h, std.num.min(tall, high - 16.0)) && near(panel.x, (across - wide) / 2.0)
                     let (top, rows, end) = (at(w, ["sheet", "in", "mid", "panel", "top"]), at(w, ["sheet", "in", "mid", "panel", w.s.rows_key()]), at(w, ["sheet", "in", "mid", "panel", "end"]))
-                    assert near(top.h, 47.0) && near(rows.y, panel.y + 48.0) && near(end.h, 60.0) && near(end.y + end.h, panel.y + panel.h) && near(rows.y + rows.h + 1.0, end.y)
+                    assert near(top.h, 47.5) && near(rows.y, panel.y + 47.5) && near(end.h, 64.0) && near(end.y + end.h, panel.y + panel.h) && near(rows.y + rows.h + 1.0, end.y)
                     let (no, go) = (at(w, ["sheet", "in", "mid", "panel", "end", "cancel"]), at(w, ["sheet", "in", "mid", "panel", "end", "go"]))
                     assert no.w >= 65.4 && near(no.h, 24.0) && near(go.h, 24.0) && near(go.x - no.x - no.w, 8.0) && near(go.x + go.w, panel.x + panel.w - 20.0)
                 }

@@ -6,8 +6,20 @@ namespace app.look
     primary: ui.Color, on_primary: ui.Color, container: ui.Color, on_container: ui.Color
     surface: ui.Color, text: ui.Color, soft: ui.Color, line: ui.Color
     card: ui.Color, high: ui.Color, error: ui.Color, review: ui.Color, green: ui.Color
-    /// A box of the grouped form, the line between its rows, and what stands on the bar at the top, as macOS draws them (the reference pictures).
-    box: ui.Color, rule: ui.Color, raised: ui.Color
+    /// The decoy vault's label.
+    decoy: ui.Color
+    /// A box of the grouped form, the line between its rows, what stands on the bar at the top, and a form's words and its quieter ones (`.primary`, `.secondary`), as macOS draws them (the reference pictures).
+    box: ui.Color, rule: ui.Color, raised: ui.Color, word: ui.Color, dim: ui.Color
+    /// The quieter words where they stand on the page itself, under a box.
+    note: ui.Color
+    /// The arrow at a row's end (`.tertiary`), a segmented control's ground, its line and the segment that is on, a button in a form, and the bar at the foot.
+    faint: ui.Color, track: ui.Color, notch: ui.Color, picked: ui.Color, on_picked: ui.Color, pale: ui.Color, bar: ui.Color
+    /// The edge of what stands on the bar at the top.
+    shine: ui.Color
+    /// A sheet's bars, the line over its foot, and there a quiet button and a filled one that is off.
+    head: ui.Color, foot: ui.Color, edge: ui.Color, quiet: ui.Color, off: ui.Color
+    /// A switch that is off.
+    idle: ui.Color
 }
 
 fn rgb(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
@@ -18,27 +30,46 @@ pub fn ink(dark: bool) -> Ink {
         Ink {
             primary: rgb(0xFF4A55), on_primary: rgb(0x26000A), container: rgb(0x7A1020), on_container: rgb(0xFFDAD9)
             surface: rgb(0x120809), text: rgb(0xEFD5D7), soft: rgb(0xB39C9E), line: rgb(0x503A3C)
-            card: rgb(0x1E1112), high: rgb(0x251617), error: rgb(0xF0A0F5), review: rgb(0xFFB951), green: rgb(0x6DD58C)
-            box: rgb(0x190F10), rule: rgb(0x241B1C), raised: rgb(0x26191B)
+            card: rgb(0x1E1112), high: rgb(0x251617), error: rgb(0xF0A0F5), review: rgb(0xFFB951), green: rgb(0x6DD58C), decoy: rgb(0xA8BCE8)
+            box: rgb(0x190F10), rule: rgb(0x241B1C), raised: rgb(0x26191B), word: rgb(0xDBD9DA), dim: rgb(0x979292), note: rgb(0x948F8F)
+            faint: rgb(0x524A4B), track: rgb(0x2C2122), notch: rgb(0x403637), picked: rgb(0xFF4F59), on_picked: rgb(0xFFFDFD), pale: rgb(0x261214), bar: rgb(0x222325), shine: rgb(0x473033)
+            head: rgb(0x1F2224), foot: rgb(0x24282A), edge: rgb(0x393D3F), quiet: rgb(0x302A2C), off: rgb(0x83393D), idle: rgb(0x2E2626)
         }
     } else {
         Ink {
             primary: rgb(0xB3122A), on_primary: rgb(0xFFF7F7), container: rgb(0xFFB3B3), on_container: rgb(0x5F0A17)
             surface: rgb(0xFEF5F6), text: rgb(0x392628), soft: rgb(0x665254), line: rgb(0xBAA3A5)
-            card: rgb(0xF6E1E2), high: rgb(0xF1DADC), error: rgb(0x8B1D8F), review: rgb(0x9A5B00), green: rgb(0x1E8E3E)
-            box: rgb(0xF7EEEF), rule: rgb(0xECE3E4), raised: rgb(0xFFFBFC)
+            card: rgb(0xF6E1E2), high: rgb(0xF1DADC), error: rgb(0x8B1D8F), review: rgb(0x9A5B00), green: rgb(0x1E8E3E), decoy: rgb(0x4A5F8C)
+            box: rgb(0xF7EEEF), rule: rgb(0xECE3E4), raised: rgb(0xFFFBFC), word: rgb(0x252425), dim: rgb(0x7C7778), note: rgb(0x807B7C)
+            faint: rgb(0xB9B2B3), track: rgb(0xE5DCDD), notch: rgb(0xCFC6C7), picked: rgb(0xAF1328), on_picked: rgb(0xFEFEFE), pale: rgb(0xF4E3E5), bar: rgb(0xFDFCFC), shine: rgb(0xFFFFFF)
+            head: rgb(0xFEFDFD), foot: rgb(0xFFFFFF), edge: rgb(0xE6E6E6), quiet: rgb(0xFCF5F5), off: rgb(0xE2A0A5), idle: rgb(0xDCD5D6)
         }
     }
 }
+
+/// A colour of the system's that lets its ground through, as it looks on this one. The system mixes the two as they are written; a colour with an alpha is mixed by its light here, which is paler in the light theme.
+pub fn mixed(ground: ui.Color, ink: ui.Color, a: f32) -> ui.Color { ui.Color.over_srgb(ground, ink, a) }
+/// `.primary` and `.secondary` at the strengths the system has them in.
+pub fn plain(dark: bool, ground: ui.Color, a: f32) -> ui.Color { mixed(ground, rgb(if dark { 0xFFFFFF } else { 0 }), a) }
 
 pub fn theme(dark: bool) -> ui.tokens.Theme { if dark { .Dark } else { .Light } }
 
 pub const BODY: f32 = 13.0
 pub const CALLOUT: f32 = 12.0
-pub const SMALL: f32 = 11.0
+/// `.subheadline`.
+pub const SUB: f32 = 11.0
+/// `.footnote`, `.caption` and `.caption2` are one size on a Mac.
+pub const SMALL: f32 = 10.0
 pub const TITLE: f32 = 17.0
 
-pub fn font(pt: f32, face: u8) -> ui.Font { ui.Font.sized(pt, face) }
+/// How high SwiftUI makes a line of the system's face on a Mac: whole points, one more than the face's own in most sizes.
+pub fn line_of(pt: f32) -> f32 {
+    if pt >= 26.0 { std.f32.round(pt * 1.19) } else if pt >= 22.0 { std.f32.round(pt * 1.18) } else if pt >= 17.0 { std.f32.round(pt * 1.21) } else if pt >= 15.0 { std.f32.round(pt * 1.25) } else { std.f32.round(pt) + 3.0 }
+}
+
+pub fn font(pt: f32, face: u8) -> ui.Font { font_at(pt, face, .Left) }
+
+pub fn font_at(pt: f32, face: u8, align: ui.TextAlign) -> ui.Font { ui.Font { line_height: line_of(pt), trim_line_height: false, ..ui.Font.aligned(pt, face, align) } }
 
 /// `text` cut to `width` with an ellipsis: `View.text` has none of its own.
 pub fn fit<Msg>(mut v: ui.View<Msg>, text: str, f: ui.Font, width: f32) -> str {
@@ -64,19 +95,39 @@ pub fn wrap<Msg>(mut v: ui.View<Msg>, key: str, text: str, pt: f32, color: ui.Co
 }
 
 fn middle<Msg>(mut v: ui.View<Msg>, key: str, text: str, pt: f32, face: u8, color: ui.Color) {
-    v.text_box(key, text, .Fill, .Hug, v.style(ui.Style { font: ui.Font.aligned(pt, face, .Center), color: .Some(color) }))
+    v.text_box(key, text, .Fill, .Hug, v.style(ui.Style { font: font_at(pt, face, .Center), color: .Some(color) }))
 }
 
-pub fn symbol<Msg>(mut v: ui.View<Msg>, key: str, name: str, pt: f32, color: ui.Color) {
-    v.system_symbol(key, name, pt * 1.3, pt, 0u8, ui.IconTint.Color { color })
-    v.decorative()
+pub fn symbol<Msg>(mut v: ui.View<Msg>, key: str, name: str, pt: f32, color: ui.Color) { symbol_as(mut v, key, name, pt, 0u8, color) }
+
+fn twice(d: f32) -> f32 { std.num.max(d, 0.0) * 2.0 }
+
+/// A symbol in the box SwiftUI gives it. `weight`: 0 regular, 1 medium, 2 semibold, 3 bold. The toolkit makes one smaller that
+/// fills more than 0.92 of its box (its mac/metal_mac.m), so the picture's own box is wider than the one it stands in.
+pub fn symbol_as<Msg>(mut v: ui.View<Msg>, key: str, name: str, pt: f32, weight: u8, color: ui.Color) {
+    let x = sign_of(name, pt, weight)
+    // The toolkit puts the ink in the middle of the picture's box.
+    v.row(key, ui.Box { w: .Fixed { pt: x.w }, h: .Fixed { pt: x.h }, align: .Center, justify: .Center, pad: ui.Insets { left: twice(x.dx), top: twice(x.dy), right: twice(-x.dx), bottom: twice(-x.dy) } }) { mut v =>
+        v.decorative()
+        v.icon("i", name, ui.Size { w: std.f32.ceil(x.w * 1.1) + 2.0, h: std.f32.ceil(x.h * 1.1) + 2.0 }, ui.IconSpec { kind: .Symbol, weight: x.weight, pt_size: x.pt, tint: ui.IconTint.Color { color } })
+        v.decorative()
+    }
 }
+
+/// The arrow at the end of a row that opens a page (`NavigationLink` in a form), 8 wide.
+pub fn go<Msg>(mut v: ui.View<Msg>, c: Ink) { v.row("go", ui.Box { w: .Fixed { pt: 8.0 }, h: .Fixed { pt: 11.0 }, align: .Center, justify: .Center, pad: ui.Insets { left: 1.5, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v => symbol_as(mut v, "s", "chevron.right", 10.0, 2u8, c.faint); v.decorative() } }
+
+/// A `Label`'s sign in a row of a form: in the middle of a room of 16 at the least, one wider than itself, and 10 before the words.
+pub fn row_sign<Msg>(mut v: ui.View<Msg>, name: str, pt: f32, color: ui.Color) {
+    v.row("sign", ui.Box { w: .Fixed { pt: row_sign_wide(name, pt) }, h: .Hug, pad: ui.Insets { left: 0.0, top: 0.0, right: 10.0, bottom: 0.0 }, align: .Center, justify: .Center }) { mut v => symbol(mut v, "s", name, pt, color) }
+}
+pub fn row_sign_wide(name: str, pt: f32) -> f32 { let (w, _) = sign_box(name, pt, 0u8); std.num.max(w + 1.0, 16.0) + 10.0 }
 
 /// `Guide`: one line saying what to do now, and a smaller one of help.
 pub fn guide<Msg>(mut v: ui.View<Msg>, title: str, hint: str, c: Ink) {
     v.col("guide", ui.Box { gap: 6.0, max_w: 520.0 }) { mut v =>
         if !title.is_empty() {
-            middle(mut v, "title", title, TITLE, ui.FACE_SEMIBOLD, c.text)
+            middle(mut v, "title", title, TITLE, ui.FACE_SEMIBOLD, c.word)
             v.describe_heading()
         }
         if !hint.is_empty() { middle(mut v, "hint", hint, CALLOUT, ui.FACE_REGULAR, c.soft) }
@@ -95,7 +146,7 @@ pub fn badge<Msg>(mut v: ui.View<Msg>, name: str, c: Ink) {
 
 /// `Warning`: a line that must be read.
 pub fn warning<Msg>(mut v: ui.View<Msg>, key: str, text: str, c: Ink) {
-    let st = v.style(ui.Style { bg: .Some(c.review.with_alpha(0.12)), radius: 16.0, pad: ui.Insets.xy(16.0, 12.0) })
+    let st = v.style(ui.Style { bg: .Some(mixed(c.surface, c.review, 0.12)), radius: 16.0, pad: ui.Insets.xy(16.0, 12.0) })
     v.row(key, ui.Box { style: st, gap: 8.0, max_w: 400.0 }) { mut v =>
         symbol(mut v, "s", "exclamationmark.triangle.fill", 13.0, c.review)
         wrap(mut v, "t", text, CALLOUT, c.review)
@@ -107,27 +158,49 @@ pub fn warning<Msg>(mut v: ui.View<Msg>, key: str, text: str, c: Ink) {
 
 pub const WIDE: f32 = 240.0
 
-/// A button by its words. One that may not be pressed says so and has no message.
-pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, face: Face, on: bool, c: Ink, move msg: Msg) {
-    let (w, h, pt): (f32, f32, f32) = match face { .Primary => (WIDE, 56.0, 15.0), .Get => (96.0, 60.0, 15.0), .Secondary => (WIDE, 56.0, 15.0), .Quiet => (WIDE, 44.0, BODY), .Word => (130.0, 44.0, 15.0), .Filled | .Pale => (std.num.max(66.0, v.measure_text(label, font(BODY, ui.FACE_REGULAR)) + 24.0), 24.0, BODY), _ => (0.0, 26.0, BODY) }
-    let (bg, fg) = match face { .Primary | .Get | .Filled => (c.primary, c.on_primary), .Pale => (ui.Color.over_srgb(c.raised, c.primary, 0.05), c.primary), .Danger => (ui.Color.clear(), c.error), _ => (ui.Color.clear(), c.primary) }
+/// What each button does under the finger (`pressEffect`, Common.swift:394): it shrinks a little and dims, a filled one less.
+fn press_of(filled: bool) -> ui.Press { ui.Press { scale: 0.95, opacity: if filled { 0.8 } else { 0.55 } } }
+
+/// A button by its words, and with `sign` a symbol before them (`Label`). One that may not be pressed says so and has no message.
+pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, face: Face, on: bool, c: Ink, move msg: Msg, sign: str = "") {
     let filled = face == .Primary || face == .Get || face == .Filled
     let bar = face == .Filled || face == .Pale
-    // `GetStyle` (Common.swift:448): 96 wide at least, and 26 round a longer word.
-    if face == .Get { w = std.num.max(w, v.measure_text(label, ui.Font.sized(pt, ui.FACE_SEMIBOLD)) + 52.0) }
-    let st = v.style(ui.Style {
-        corners: if bar { .Rounded } else { .Capsule }, radius: 6.0, font: ui.Font.aligned(pt, if bar { ui.FACE_REGULAR } else if filled { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM }, .Center)
-        color: .Some(fg), bg: .Some(bg), opacity: if on { 1.0 } else { 0.4 }
-        hover_bg: .Some(if filled { ui.Color.over_srgb(bg, fg, 0.08) } else { c.primary.with_alpha(0.1) })
-        pressed_bg: .Some(if filled { ui.Color.over_srgb(bg, fg, 0.16) } else { c.primary.with_alpha(0.2) })
+    // Common.swift:415 to 510, and `Quiet` (:25).
+    let weight: u8 = match face { .Primary | .Get | .Word => 2u8, .Secondary | .Quiet => 1u8, _ => 0u8 }
+    let letters = match weight { 2 => ui.FACE_SEMIBOLD, 1 => ui.FACE_MEDIUM, _ => ui.FACE_REGULAR }
+    let pt: f32 = match face { .Primary | .Get | .Secondary | .Word => 15.0, _ => BODY }
+    let (sign_w, _): (f32, f32) = if sign.is_empty() { (0.0, 0.0) } else { sign_box(sign, pt, weight) }
+    let words = v.measure_text(label, font(pt, letters)) + if sign.is_empty() { 0.0 } else { sign_w + LABEL_GAP }
+    let (w, h): (f32, f32) = match face { .Primary | .Secondary => (WIDE, 56.0), .Get => (std.num.max(96.0, words + 52.0), 60.0), .Quiet => (WIDE, 44.0), .Word => (std.num.max(120.0, words), 44.0), .Filled | .Pale => (std.num.max(66.0, words + 24.0), 24.0), _ => (0.0, 26.0) }
+    let (bg, fg) = match face { .Primary | .Get | .Filled => (c.primary, c.on_primary), .Pale => (c.quiet, c.primary), .Danger => (ui.Color.clear(), c.error), _ => (ui.Color.clear(), c.primary) }
+    let wide: ui.Sizing = if w > 0.0 { .Fixed { pt: w } } else if sign.is_empty() { .Hug } else { .Fixed { pt: words } }
+    let shape: ui.CornerShape = if bar { .Rounded } else { .Capsule }
+    if !sign.is_empty() {
+        v.stack(key, ui.Box { w: wide, h: .Fixed { pt: h } }) { mut v =>
+            if on {
+                v.button_box("do", label, .Fill, .Fill, v.style(ui.Style { corners: shape, radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(bg), hover_bg: .Some(bg), pressed_bg: .Some(if filled { bg.with_alpha(0.85) } else { bg }), press: press_of(filled) }), move msg)
+            } else if filled || bar { v.rect("bg", ui.Box { style: v.style(ui.Style { corners: shape, radius: 6.0, bg: .Some(if bar { c.off } else { mixed(c.surface, bg, 0.4) }) }), w: .Fill, h: .Fill }) }
+            v.row("face", ui.Box { style: v.style(ui.Style { inherit_hover: true, pressed_opacity: .Some(if filled { 0.8 } else { 0.55 }), opacity: if on || filled { 1.0 } else { 0.4 } }), w: .Fill, h: .Fill, gap: LABEL_GAP, align: .Center, justify: .Center }) { mut v =>
+                if on { v.decorative() }
+                symbol_as(mut v, "s", sign, pt, weight, fg)
+                say(mut v, "t", label, pt, letters, fg)
+                if !on { v.describe(ui.DISABLED, ""); v.describe_role(.Button) }
+            }
+        }
+        return
+    }
+    let word = ui.Style {
+        corners: shape, radius: 6.0, font: font_at(pt, letters, .Center), color: .Some(fg)
         // A button's label is drawn from the top of its padding, not in its middle.
-        pad: ui.Insets.xy(8.0, (h - pt * 1.2) / 2.0)
-    })
-    let wide: ui.Sizing = if w > 0.0 { .Fixed { pt: w } } else { .Hug }
-    if on { v.button_box(key, label, wide, .Fixed { pt: h }, st, move msg) }
-    else if w > 0.0 && (filled || bar) { off_ground(mut v, key, label, wide, h, v.style(ui.Style { corners: if bar { .Rounded } else { .Capsule }, radius: 6.0, bg: .Some(bg), opacity: 0.4 }), st) }
-    else { off_word(mut v, key, label, wide, h, st) }
+        pad: ui.Insets.xy(0.0, (h - line_of(pt)) / 2.0)
+    }
+    if on { v.button_box(key, label, wide, .Fixed { pt: h }, v.style(ui.Style { bg: .Some(bg), hover_bg: .Some(bg), pressed_bg: .Some(if filled { bg.with_alpha(0.85) } else { bg }), press: press_of(filled), ..word }), move msg) }
+    else if filled || bar { off_ground(mut v, key, label, wide, h, v.style(ui.Style { corners: shape, radius: 6.0, bg: .Some(if bar { c.off } else { mixed(c.surface, bg, 0.4) }) }), v.style(word)) }
+    else { off_word(mut v, key, label, wide, h, v.style(ui.Style { opacity: 0.4, ..word })) }
 }
+
+/// Between a `Label`'s symbol and its words.
+pub const LABEL_GAP: f32 = 8.0
 
 /// A button that is off: its words. It stays a button, as a SwiftUI `Button` that is `.disabled`.
 fn off_word<Msg>(mut v: ui.View<Msg>, key: str, label: str, w: ui.Sizing, h: f32, st: ui.StyleId) {
@@ -136,7 +209,7 @@ fn off_word<Msg>(mut v: ui.View<Msg>, key: str, label: str, w: ui.Sizing, h: f32
     v.describe_role(.Button)
 }
 
-/// The same on its ground: a text of its own has none, whatever its style says (the toolkit's gpu/encode.blood).
+/// The same on its ground, which alone is pale: a text of its own has none, whatever its style says (the toolkit's gpu/encode.blood).
 fn off_ground<Msg>(mut v: ui.View<Msg>, key: str, label: str, w: ui.Sizing, h: f32, ground: ui.StyleId, word: ui.StyleId) {
     v.stack(key, ui.Box { w, h: .Fixed { pt: h } }) { mut v =>
         v.rect("bg", ui.Box { style: ground, w: .Fill, h: .Fill })
@@ -152,51 +225,55 @@ pub fn mark<Msg>(mut v: ui.View<Msg>, key: str, text: str, said: str, pt: f32, f
 /// A button of an alert: 30 high, as wide as its share. One that deletes has red words on a red ground.
 pub fn capsule<Msg>(mut v: ui.View<Msg>, key: str, label: str, deletes: bool, on: bool, c: Ink, move msg: Msg) {
     let (bg, fg) = if deletes { (ui.Color.over_srgb(c.raised, c.error, 0.16), c.error) } else { (ui.Color.over_srgb(c.raised, c.text, 0.1), c.text) }
-    let st = v.style(ui.Style {
-        corners: .Capsule, font: ui.Font.aligned(BODY, ui.FACE_REGULAR, .Center), color: .Some(fg), bg: .Some(bg), opacity: if on { 1.0 } else { 0.4 }
-        hover_bg: .Some(ui.Color.over_srgb(bg, fg, 0.08)), pressed_bg: .Some(ui.Color.over_srgb(bg, fg, 0.16)), pad: ui.Insets.xy(6.0, (30.0 - BODY * 1.2) / 2.0)
-    })
-    if on { v.button_box(key, label, .Fill, .Fixed { pt: 30.0 }, st, move msg) }
-    else { off_ground(mut v, key, label, .Fill, 30.0, v.style(ui.Style { corners: .Capsule, bg: .Some(bg), opacity: 0.4 }), st) }
+    let word = ui.Style { corners: .Capsule, font: font_at(BODY, ui.FACE_REGULAR, .Center), color: .Some(if on { fg } else { mixed(c.surface, fg, 0.4) }), pad: ui.Insets.xy(6.0, (30.0 - line_of(BODY)) / 2.0) }
+    if on { v.button_box(key, label, .Fill, .Fixed { pt: 30.0 }, v.style(ui.Style { bg: .Some(bg), hover_bg: .Some(bg), pressed_bg: .Some(ui.Color.over_srgb(bg, fg, 0.16)), ..word }), move msg) }
+    else { off_ground(mut v, key, label, .Fill, 30.0, v.style(ui.Style { corners: .Capsule, bg: .Some(mixed(c.surface, bg, 0.4)) }), v.style(word)) }
 }
 
 /// A symbol to press, with the name a screen reader says.
 pub fn icon<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, move msg: Msg) { icon_as(mut v, key, name, sign, color, .Button, move msg) }
 
-/// The two signs of a row with a value, as wide as the Swift app's: the eye 20, the copy 16 (reports/handoff/mac/ui/reference/frames).
+/// The two signs of a row with a value, as wide as the symbol is (`CopyRow`, VaultViews.swift).
 pub fn eye<Msg>(mut v: ui.View<Msg>, name: str, open: bool, c: Ink, move msg: Msg) { icon_as(mut v, "eye", name, if open { "eye.slash" } else { "eye" }, c.primary, .Button, move msg, "", 20.0) }
 pub fn copy<Msg>(mut v: ui.View<Msg>, name: str, done: bool, c: Ink, move msg: Msg) { icon_as(mut v, "copy", name, if done { "checkmark" } else { "doc.on.doc" }, c.primary, .Button, move msg, "", 16.0) }
 
 /// A symbol that opens a menu (`Menu`): a pop-up button.
 pub fn menu_icon<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, move msg: Msg) { icon_as(mut v, key, name, sign, color, .PopUpButton, move msg) }
 
-fn icon_as<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, role: ui.engine.Role, move msg: Msg, help: str = "", wide: f32 = 28.0) {
-    v.stack(key, ui.Box.fixed(wide, 28.0)) { mut v =>
-        let st = v.style(ui.Style {
-            radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear())
-            hover_bg: .Some(color.with_alpha(0.12)), pressed_bg: .Some(color.with_alpha(0.2))
-        })
+/// `wide`: how wide it is, 0 for as wide as the symbol. It answers the finger as `.press` does, and shows no ground.
+pub fn icon_as<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, role: ui.engine.Role, move msg: Msg, help: str = "", wide: f32 = 28.0, pt: f32 = BODY, weight: u8 = 0u8, high: f32 = 28.0) {
+    let (sign_w, _) = sign_box(sign, pt, weight)
+    v.stack(key, ui.Box.fixed(if wide > 0.0 { wide } else { sign_w }, high)) { mut v =>
+        let st = v.style(ui.Style { radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()) })
         v.button_box("do", name, .Fill, .Fill, st, move msg)
         if !(role is .Button) { v.describe_role(role) }
         if !help.is_empty() { v.describe_help(help) }
-        v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+        v.row("face", ui.Box { style: face_of(mut v), h: .Fill, align: .Center, justify: .Center }) { mut v =>
             v.decorative()
-            symbol(mut v, "icon", sign, 14.0, color)
+            symbol_as(mut v, "icon", sign, pt, weight, color)
         }
     }
 }
 
+/// What lies over a button without words of its own: it dims with it. It cannot shrink with it: the toolkit shrinks the pressed box alone.
+pub fn face_of<Msg>(mut v: ui.View<Msg>) -> ui.StyleId { v.style(ui.Style { inherit_hover: true, pressed_opacity: .Some(0.55) }) }
+
 /// `icon`, and what a pointer that rests on it is told (`.help`).
 pub fn icon_with_help<Msg>(mut v: ui.View<Msg>, key: str, name: str, help: str, sign: str, color: ui.Color, move msg: Msg) { icon_as(mut v, key, name, sign, color, .Button, move msg, help) }
 
-/// A symbol on a round of its own, on the bar of a page.
+/// `CapsuleField` (Common.swift:523 to 577): the round box of the big fields, 60 high, with a ring of 2 while it has the focus.
+pub fn capsule_field(focused: bool, c: Ink) -> ui.Style {
+    let line: f32 = if focused { 2.0 } else { 1.0 }
+    ui.Style { corners: .Capsule, bg: .Some(c.high), border_w: line, border: .Some(if focused { c.primary } else { c.line }), pad: ui.Insets.xy(18.0, 0.0) }
+}
+
+/// The way back on a sheet's bar.
 pub fn round<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, c: Ink, move msg: Msg) {
-    v.stack(key, ui.Box.fixed(36.0, 36.0)) { mut v =>
-        let st = v.style(ui.Style { corners: .Circle, color: .Some(ui.Color.clear()), bg: .Some(c.raised), hover_bg: .Some(ui.Color.over_srgb(c.raised, c.primary, 0.08)), pressed_bg: .Some(ui.Color.over_srgb(c.raised, c.primary, 0.16)) })
-        v.button_box("do", name, .Fill, .Fill, st, move msg)
+    v.stack(key, ui.Box.fixed(30.0, 30.0)) { mut v =>
+        v.button_box("do", name, .Fill, .Fill, v.style(ui.Style { corners: .Circle, color: .Some(ui.Color.clear()), bg: .Some(c.primary), hover_bg: .Some(c.primary), pressed_bg: .Some(c.primary.with_alpha(0.8)) }), move msg)
         v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
             v.decorative()
-            symbol(mut v, "icon", sign, 14.0, c.text)
+            symbol(mut v, "icon", sign, BODY, c.on_primary)
         }
     }
 }
@@ -206,15 +283,20 @@ pub fn round<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, c: Ink, m
 pub fn section<Msg>(mut v: ui.View<Msg>, key: str, title: str, c: Ink, body: |mut ui.View<Msg>| -> ()) {
     // A heading has 30 over it, the page's 10 among them, and 10 under it (reports/handoff/mac/ui/reference-mac.md).
     v.col(key, ui.Box { gap: 10.0, pad: ui.Insets { left: 0.0, top: if title.is_empty() { 0.0 } else { 20.0 }, right: 0.0, bottom: 0.0 } }) { mut v =>
-        if !title.is_empty() { v.row("head", ui.Box { pad: ui.Insets.xy(10.0, 0.0) }) { mut v => say(mut v, "title", title, BODY, ui.FACE_SEMIBOLD, c.text); v.describe_heading() } }
+        if !title.is_empty() { v.row("head", ui.Box { pad: ui.Insets.xy(10.0, 0.0) }) { mut v => say(mut v, "title", title, BODY, ui.FACE_BOLD, c.word); v.describe_heading() } }
         let st = v.style(ui.Style { bg: .Some(c.box), radius: 10.0, pad: ui.Insets.xy(10.0, 0.0) })
         v.col("rows", ui.Box { style: st }) { mut v => body(mut v) }
     }
 }
 
 pub fn rule<Msg>(mut v: ui.View<Msg>, key: str, c: Ink) {
-    v.rect(key, ui.Box { style: v.style(ui.Style { bg: .Some(c.line.with_alpha(0.5)) }), h: .Fixed { pt: 1.0 } })
+    v.rect(key, ui.Box { style: v.style(ui.Style { bg: .Some(mixed(c.surface, c.line, 0.5)) }), h: .Fixed { pt: 1.0 } })
     v.decorative()
+}
+
+/// The line between two rows of a card on a page, 18 from its sides (`Divider().overlay(outlineVariant)`, RootView.swift:1430).
+pub fn card_rule<Msg>(mut v: ui.View<Msg>, key: str, c: Ink) {
+    v.row(key, ui.Box { h: .Fixed { pt: 1.0 }, pad: ui.Insets.xy(18.0, 0.0) }) { mut v => v.rect("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.line) }), h: .Fixed { pt: 1.0 } }); v.decorative() }
 }
 
 /// Whether what has `left` seconds ends as this device's clock comes to a multiple of `period`.

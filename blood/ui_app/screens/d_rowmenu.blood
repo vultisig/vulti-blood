@@ -30,7 +30,7 @@ pub enum RowMsg {
 }
 
 /// One line of the menu, or one with a menu of its own.
-pub struct Choice { name: str, on: bool = true, msg: Option<Msg> = .None, more: Vec<Choice> = [] }
+pub struct Choice { name: str, on: bool = true, msg: Option<Msg> = .None, more: Vec<Choice> = [], key: str = "", sign: str = "", ticked: bool = false, apart: bool = false }
 
 /// How far the pointer goes before a press is a drag.
 const DRAG_FROM: f32 = 4.0
@@ -170,7 +170,7 @@ fn draw_carried(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         let st = v.style(ui.Style { radius: 10.0, bg: .Some(c.card.with_alpha(0.92)), border_w: 1.0, border: .Some(c.line.with_alpha(0.5)), pad: ui.Insets.xy(12.0, 8.0) })
         v.row("label", ui.Box { style: st, w: .Fixed { pt: w }, h: .Fixed { pt: 32.0 }, gap: 6.0, align: .Center }) { mut v =>
             app.look.symbol(mut v, "sign", sign, 14.0, c.primary)
-            app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_REGULAR, c.text)
+            app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_REGULAR, c.word)
             v.decorative()
         }
     }

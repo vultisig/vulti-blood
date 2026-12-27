@@ -140,7 +140,7 @@ fn draw_blocks(mut v: ui.View<app.Msg>, key: str, all: [app.help.Block], room: f
                 .List { items, numbered } => v.col_ix(i, ui.Box { gap: 8.0 }) { mut v =>
                     for n in 0..items.len() {
                         v.row_ix(n, ui.Box { gap: 8.0 }) { mut v =>
-                            v.text_box("n", if numbered { "${n + 1}." } else { "•" }, .Fixed { pt: 22.0 }, .Hug, v.style(ui.Style { font: ui.Font.aligned(app.look.BODY, ui.FACE_REGULAR, .Right), color: .Some(c.primary) }))
+                            v.text_box("n", if numbered { "${n + 1}." } else { "•" }, .Fixed { pt: 22.0 }, .Hug, v.style(ui.Style { font: app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Right), color: .Some(c.primary) }))
                             v.decorative()
                             words(mut v, "t", items[n], app.look.BODY, false, c.text, room - 30.0, window, c)
                         }

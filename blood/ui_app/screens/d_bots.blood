@@ -378,10 +378,10 @@ fn draw_bot_ask(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let w = std.num.min(400.0, s.w - 24.0)
     agent_panel(mut v, w, .Hug, c) { mut v =>
         v.col("words", ui.Box { gap: 6.0 }) { mut v =>
-            v.text_box("title", ask_title(s, a), .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.TITLE, ui.FACE_SEMIBOLD), color: .Some(c.text) }))
+            v.text_box("title", ask_title(s, a), .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.TITLE, ui.FACE_SEMIBOLD), color: .Some(c.word) }))
             v.describe_heading()
             // The bot's own words, never Vulti's.
-            if !a.reason.is_empty() { v.text_box("reason", "“${a.reason}”", .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.CALLOUT, ui.FACE_ITALIC), color: .Some(c.soft) })) }
+            if !a.reason.is_empty() { v.text_box("reason", "“${a.reason}”", .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.CALLOUT, ui.FACE_ITALIC), color: .Some(c.dim) })) }
         }
         let most = std.num.max(std.num.min(MOST_LIST, s.h - 24.0 - 330.0), 60.0)
         v.scroll("logins", ui.Box { h: .Hug, max_h: most }) { mut v =>
@@ -395,7 +395,7 @@ fn draw_bot_ask(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
             }
         }
         v.col("for", ui.Box { gap: 4.0 }) { mut v =>
-            app.look.say(mut v, "t", s.t("For"), app.look.SMALL, ui.FACE_REGULAR, c.soft)
+            app.look.say(mut v, "t", s.t("For"), app.look.SMALL, ui.FACE_REGULAR, c.dim)
             let names: Vec<str> = []
             let at: u64 = 0
             for i in 0..4 { names.push(s.t(TIME_NAMES[i])); if app.bots.CHOICES[i] == s.system.bots.minutes { at = i } }
@@ -426,8 +426,8 @@ pub fn draw_bot(s: app.App, mut v: ui.View<app.Msg>, member: str, c: app.look.In
         let all = s.system.bots.model.running(member, s.now)
         for i in 0..all.len() {
             v.col_ix(i, ui.Box {}) { mut v =>
-                app.look.rule(mut v, "r", c)
-                app.link_row(s, mut v, "line", grant_line(s, all[i]), "", c.text, c, .System { msg: .Bot { msg: .Page { page: .BotGrant { id: all[i].id.clone() } } } })
+                app.row_rule(mut v, "r", c)
+                app.link_row(s, mut v, "line", grant_line(s, all[i]), "", c.word, c, .System { msg: .Bot { msg: .Page { page: .BotGrant { id: all[i].id.clone() } } } })
                 app.do_row(s, mut v, "end", "", s.t("End access"), app.look.BODY, c, .System { msg: .Bot { msg: .End { id: all[i].id.clone() } } })
             }
         }

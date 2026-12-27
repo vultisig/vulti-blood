@@ -14,24 +14,34 @@ fn mix(a: u64, b: u64) -> u64 { (a ^ b) * 1099511628211 + (a >> 29) }
 
 fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.col("list", ui.Box.fill()) { mut v =>
-        // Clear of the window's own buttons, which are over what is drawn.
+        // Clear of the window's own buttons, which are over what is drawn. The places are the system's own toolbar's (list.tsv).
         let tight = s.w < 400.0
+        let filter = s.shown.filter && s.sort != list_model.RETIRED
+        let find: f32 = if s.items.files || !filter { 325.0 } else { 301.0 }
         v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: if tight { 4.0 } else { 12.0 }, align: .Center, pad: ui.Insets { left: s.bar_left(), top: 0.0, right: 8.0, bottom: 0.0 } }) { mut v =>
             lock_button(s, mut v, tight, c)
+            if s.search_alone() { search_field(s, mut v, std.num.max(s.w - s.bar_left() - 8.0 - if tight { 40.0 } else { 82.0 }, 80.0), c); return }
             if !tight {
-                app.look.say(mut v, "name", "Vulti", 15.0, ui.FACE_SEMIBOLD, c.text)
+                app.look.say(mut v, "name", "Vulti Blood", 15.0, ui.FACE_SEMIBOLD, bar_ink(s, c))
                 v.describe_heading()
             }
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            v.row("tools", ui.Box { style: v.style(ui.Style { bg: .Some(c.raised), radius: 18.0 }), w: .Hug, h: .Fixed { pt: 36.0 }, gap: if tight { 0.0 } else if s.w >= 760.0 { 14.0 } else { 6.0 }, align: .Center, pad: ui.Insets.xy(if tight { 4.0 } else { 8.0 }, 0.0) }) { mut v =>
-                app.look.menu_icon(mut v, "sort", s.t("Sort"), "arrow.up.arrow.down", c.primary, .Menu { which: MENU_SORT })
-                if s.shown.filter && s.sort != list_model.RETIRED { app.look.menu_icon(mut v, "kind", s.t("Show"), "line.3.horizontal.decrease.circle", c.primary, .Menu { which: MENU_KIND }) }
-                inbox_button(s, mut v, 28.0, c.primary, c)
-                app.look.icon(mut v, "settings", s.t("Settings"), "gearshape", c.primary, .Settings)
+            if s.menus_one() {
+                bar_button(s, mut v, "more", s.t("More"), "chevron.right.2", app.look.plain(s.dark, c.raised, 0.51), c, .Menu { which: MENU_MORE }, true)
+                menu_hears(s, mut v, MENU_MORE)
+            } else {
+                v.row("tools", ui.Box { style: v.style(glass(c)), w: .Hug, h: .Fixed { pt: 36.0 }, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 3.0, bottom: 0.0 } }) { mut v =>
+                    if !s.items.files {
+                        app.look.icon_as(mut v, "sort", s.t("Sort"), "arrow.up.arrow.down", c.primary, .PopUpButton, .Menu { which: MENU_SORT }, "", 39.5, 17.0, 0u8, 36.0); menu_hears(s, mut v, MENU_SORT)
+                        if filter { app.look.icon_as(mut v, "kind", s.t("Show"), "line.3.horizontal.decrease.circle", c.primary, .PopUpButton, .Menu { which: MENU_KIND }, "", 34.0, 17.0, 0u8, 36.0); menu_hears(s, mut v, MENU_KIND) }
+                    }
+                    v.row("in", ui.Box { w: .Fixed { pt: if s.items.files { 66.0 } else if filter { 64.5 } else { 60.5 } }, h: .Fill, align: .Center, justify: .Center }) { mut v => inbox_button(s, mut v, 36.0, 25.0, c.primary, c) }
+                    app.look.icon_as(mut v, "settings", s.t("Settings"), "gearshape", c.primary, .Button, .Settings, "", 31.0, 17.0, 0u8, 36.0)
+                }
             }
-            if !s.search_apart() { search_field(s, mut v, std.num.min(s.w / 3.0, 301.0), c) }
+            v.spacer("by", .Fixed { pt: if tight { 0.0 } else { 6.0 } }, .Fixed { pt: 1.0 })
+            if s.search_shut() { bar_button(s, mut v, "find", s.t("Search"), "magnifyingglass", app.look.plain(s.dark, c.raised, 0.68), c, .Find) } else { search_field(s, mut v, std.num.max(std.num.min(s.w - 452.0, find), 150.0), c) }
         }
-        if s.search_apart() { v.row("bar", ui.Box { h: .Fixed { pt: s.bar_high() - 52.0 }, align: .Center, pad: ui.Insets.xy(ASIDE, 4.0) }) { mut v => search_field(s, mut v, s.w - 2.0 * ASIDE, c) } }
         v.stack("mid", ui.Box.fill()) { mut v =>
             v.col("in", ui.Box.fill()) { mut v =>
                 if s.sharing.with_me_on || s.items.files {
@@ -40,15 +50,17 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                     if s.sharing.with_me_on { draw_with_me(s, mut v, c) } else { explorer(s, mut v, c) }
                 } else { draw_lines(s, mut v, c) }
             }
+            // In the middle of the whole, as `.overlay` puts it.
+            if s.open.contents.entries.is_empty() && !s.sharing.with_me_on && !s.items.files && s.fetching().is_none() { v.col("nothing", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.say(mut v, "t", s.t("Nothing here yet"), app.look.BODY, ui.FACE_REGULAR, c.dim) } }
             draw_plus(s, mut v, c)
         }
-        v.row("foot", ui.Box { style: v.style(ui.Style { bg: .Some(c.raised) }), h: .Fixed { pt: FOOT }, gap: 8.0, align: .Center, justify: .Center }) { mut v =>
+        v.row("foot", ui.Box { style: v.style(ui.Style { bg: .Some(c.bar) }), h: .Fixed { pt: s.foot_high() }, gap: 8.0, align: .Center, justify: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 1.0 } }) { mut v =>
             if s.by_key {
                 // A vault of one device has no other way; of any other one it is to be seen (`EmergencyStatus`).
-                let ink = if s.open.stored.one_device() { c.soft } else { c.review }
-                app.look.symbol(mut v, "key", "key.fill", 11.0, ink)
+                let ink = if s.open.stored.one_device() { app.look.plain(s.dark, c.bar, if s.dark { 0.55 } else { 0.5 }) } else { c.review }
+                app.look.symbol(mut v, "key", "key.fill", app.look.SMALL, ink)
                 app.look.say(mut v, "with", s.t("Opened with your key"), app.look.SMALL, ui.FACE_REGULAR, ink)
-                if s.key_share != 0 && !s.flow.on() { say_button(s, mut v, "device", "Add device", .Link, true, c, .AddDevice) }
+                if s.key_share != 0 && !s.flow.on() { bare_button(s, mut v, "device", "Add device", app.look.SMALL, c, .AddDevice) }
             } else {
                 link_status(s, mut v, c)
             }
@@ -56,35 +68,55 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
 }
 
+/// `Button` with `.press` and nothing of its own: its words, as large as they are.
+fn bare_button(s: App, mut v: ui.View<Msg>, key: str, en: str, pt: f32, c: app.look.Ink, move msg: Msg) {
+    let clear = ui.Color.clear()
+    let t = s.t(en)
+    v.stack(key, ui.Box.fixed(v.measure_text(t, app.look.font(pt, ui.FACE_REGULAR)), app.look.line_of(pt))) { mut v =>
+        v.button_box("do", t, .Fill, .Fill, v.style(ui.Style { color: .Some(clear), bg: .Some(clear), hover_bg: .Some(clear), pressed_bg: .Some(clear) }), move msg)
+        v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, align: .Center }) { mut v => v.decorative(); app.look.say(mut v, "t", t, pt, ui.FACE_REGULAR, c.primary); v.decorative() }
+    }
+}
+
 /// `tight`: the sign alone.
 fn lock_button(s: App, mut v: ui.View<Msg>, tight: bool, c: app.look.Ink) {
     let t = s.t("Lock")
-    let wide = v.measure_text(t, app.look.font(app.look.BODY, ui.FACE_MEDIUM)) + 46.0
+    let wide = v.measure_text(t, app.look.font(app.look.BODY, ui.FACE_MEDIUM)) + 41.0
     if tight { wide = 36.0 }
     v.stack("lock", ui.Box.fixed(wide, 36.0)) { mut v =>
-        let st = v.style(ui.Style { corners: .Capsule, bg: .Some(c.raised), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.over_srgb(c.raised, c.primary, 0.08)), pressed_bg: .Some(ui.Color.over_srgb(c.raised, c.primary, 0.16)) })
+        let st = v.style(ui.Style { color: .Some(ui.Color.clear()), hover_bg: .Some(c.raised), pressed_bg: .Some(ui.Color.over_srgb(c.raised, c.primary, 0.16)), ..glass(c) })
         v.button_box("do", t, .Fill, .Fill, st, .Lock)
-        v.row("face", ui.Box { h: .Fill, gap: 6.0, align: .Center, justify: .Center }) { mut v =>
-            app.look.symbol(mut v, "s", "lock", 14.0, c.primary)
-            if !tight { app.look.say(mut v, "t", t, app.look.BODY, ui.FACE_MEDIUM, c.primary); v.decorative() }
+        v.row("face", ui.Box { h: .Fill, align: .Center, justify: if tight { .Center } else { .Start }, pad: ui.Insets { left: if tight { 0.0 } else { 8.0 }, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+            app.look.symbol(mut v, "s", "lock", 17.0, c.primary)
+            if !tight { v.spacer("gap", .Fixed { pt: 8.5 }, .Fixed { pt: 1.0 }); app.look.say(mut v, "t", t, app.look.BODY, ui.FACE_MEDIUM, c.primary); v.decorative(); v.spacer("rest", .Fill, .Fixed { pt: 1.0 }) }
         }
     }
 }
 
+/// `.searchable`: the magnifier, the words, and what empties it.
 fn search_field(s: App, mut v: ui.View<Msg>, wide: f32, c: app.look.Ink) {
-    let st = v.style(ui.Style { caret_ink: .Some(c.primary), pad: ui.Insets.xy(14.0, 9.0), radius: 18.0, focus_for: s.search_id(), bg: .Some(c.raised), color: .Some(c.text) })
-    v.text_field("q", s.t("Search"), s.fields[SEARCH], ui.FieldSpec { style: st, w: .Fixed { pt: wide }, h: .Fixed { pt: 36.0 } }) { move change => .Edit { at: SEARCH, change: move change } }
+    let empty = s.fields[SEARCH].value.is_empty()
+    let round = v.style(ui.Style { pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 0.0 }, ..glass(c) })
+    v.row("find", ui.Box { style: round, w: .Fixed { pt: wide }, h: .Fixed { pt: 36.0 }, align: .Center }) { mut v =>
+        app.look.symbol(mut v, "sign", "magnifyingglass", app.look.BODY, app.look.plain(s.dark, c.raised, if s.dark { 0.55 } else { 0.5 }))
+        v.spacer("gap", .Fixed { pt: 1.0 }, .Fixed { pt: 1.0 })
+        let st = v.style(ui.Style { caret_ink: .Some(c.primary), focus_for: s.search_id(), bg: .Some(ui.Color.clear()), border_w: 0.0, color: .Some(if empty { app.look.plain(s.dark, c.raised, if s.dark { 0.55 } else { 0.5 }) } else { c.word }), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
+        v.text_field("q", s.t("Search"), s.fields[SEARCH], ui.FieldSpec { style: st, h: .Fixed { pt: 20.0 } }) { move change => .Edit { at: SEARCH, change: move change } }
+        v.on_input { move e => match e.kind { .Focus => ui.Reply.Send(.Items { msg: .Typing { at: .Some(SEARCH) } }), .Blur => ui.Reply.Send(.Items { msg: .Typing { at: .None } }), _ => ui.Reply.Pass } }
+        if !empty { app.look.icon_as(mut v, "clear", s.t("Clear"), "xmark.circle.fill", c.dim, .Button, .Items { msg: .NoSearch }, "", 16.0, app.look.BODY) }
+    }
 }
 
-/// The + at the bottom right, over the list.
+/// The + at the bottom right, over the list (`FloatingPlus`).
 fn draw_plus(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    v.col("adding", ui.Box { h: .Fill, align: .End, justify: .End, pad: ui.Insets { left: 0.0, top: 0.0, right: 20.0, bottom: 20.0 } }) { mut v =>
+    v.col("adding", ui.Box { h: .Fill, align: .End, justify: .End, pad: ui.Insets { left: 0.0, top: 0.0, right: 20.0, bottom: 28.0 } }) { mut v =>
         // Over the list with its sign: what is not `overlay` is drawn before all that is, so all of it is.
         v.stack("add", ui.Box { style: v.style(ui.Style { overlay: true }), w: .Fixed { pt: 56.0 }, h: .Fixed { pt: 56.0 } }) { mut v =>
-            let st = v.style(ui.Style { corners: .Circle, bg: .Some(c.primary), color: .Some(ui.Color.clear()), shadow_blur: 10.0, shadow_dy: 3.0, hover_bg: .Some(ui.Color.over_srgb(c.primary, c.on_primary, 0.08)), pressed_bg: .Some(ui.Color.over_srgb(c.primary, c.on_primary, 0.16)) })
+            let st = v.style(ui.Style { corners: .Circle, bg: .Some(c.primary), color: .Some(ui.Color.clear()), shadow_blur: 6.0, shadow_dy: 3.0, shadow_alpha: 0.25, hover_bg: .Some(c.primary), pressed_bg: .Some(c.primary.with_alpha(0.55)), press: ui.Press { scale: 0.95, opacity: 1.0 } })
             v.button_box("do", s.t("Add"), .Fill, .Fill, st, .Menu { which: MENU_ADD })
             v.describe_role(.PopUpButton)
-            v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "s", "plus", 20.0, c.on_primary) }
+            menu_hears(s, mut v, MENU_ADD, false, 0, false)
+            v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol_as(mut v, "s", "plus", 17.0, 2u8, c.on_primary) }
         }
     }
 }
@@ -96,7 +128,7 @@ fn draw_preparing(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.col("preparing", ui.Box { h: .Fixed { pt: PREPARING }, pad: ui.Insets { left: 16.0, top: 0.0, right: 16.0, bottom: 10.0 } }) { mut v =>
         v.row("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), radius: 10.0 }), h: .Fill, gap: 10.0, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
             ui.kit.spinner(mut v, "busy", 14.0, c.primary)
-            app.look.say(mut v, "t", app.look.fit(mut v, s.t("Preparing Get and AutoFill for these logins…"), app.look.font(app.look.BODY, ui.FACE_REGULAR), s.column() - 60.0), app.look.BODY, ui.FACE_REGULAR, c.soft)
+            app.look.say(mut v, "t", app.look.fit(mut v, s.t("Preparing Get and AutoFill for these logins…"), app.look.font(app.look.BODY, ui.FACE_REGULAR), s.column() - 60.0), app.look.BODY, ui.FACE_REGULAR, c.dim)
         }
     }
 }
@@ -105,13 +137,14 @@ fn draw_preparing(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 fn draw_over(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.col("pills", ui.Box { h: .Fixed { pt: ASIDE + s.pills_high() + GAP }, pad: ui.Insets { left: s.side(), top: ASIDE, right: s.side(), bottom: GAP } }) { mut v =>
         v.col("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), radius: 10.0 }), h: .Fill, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
-            v.row("one", ui.Box { h: .Fixed { pt: if s.pills_two() { PILLS } else { s.pills_high() } }, gap: 10.0, align: .Center }) { mut v =>
+            v.row("one", ui.Box { h: .Fixed { pt: s.pills_one() }, gap: 6.0, align: .Center }) { mut v =>
                 if s.items.files { files_where(s, mut v, c) } else { draw_pills(s, mut v, c) }
                 v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
                 if !s.pills_two() { with_me_pill(s, mut v, c) }
-                mode_switch(s, mut v, c)
+                if !s.pills_two() || !s.pills_tight() { mode_switch(s, mut v, c) }
             }
-            if s.pills_two() { v.row("two", ui.Box { h: .Fixed { pt: 30.0 }, justify: .End }) { mut v => with_me_pill(s, mut v, c) } }
+            draw_decoy_line(s, mut v, c)
+            if s.pills_two() { v.row("two", ui.Box { h: .Fixed { pt: 30.0 }, gap: 8.0, align: .Center, justify: .End }) { mut v => with_me_pill(s, mut v, c); if s.pills_tight() { mode_switch(s, mut v, c) } } }
         }
     }
     // Each of these keeps 16 to 20 beside it.
@@ -124,7 +157,7 @@ fn draw_over(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                     app.look.symbol(mut v, "s", "exclamationmark.triangle.fill", 13.0, c.review)
                     app.look.wrap(mut v, "t", s.t(UNSAVED), app.look.BODY, c.review)
                     // As wide as its words, which may take two lines.
-                    let st = v.style(ui.Style { radius: 6.0, bg: .Some(c.high), color: .Some(c.primary), hover_bg: .Some(ui.Color.over_srgb(c.high, c.primary, 0.08)), pressed_bg: .Some(ui.Color.over_srgb(c.high, c.primary, 0.16)), font: ui.Font.aligned(app.look.BODY, ui.FACE_REGULAR, .Center), pad: ui.Insets.xy(8.0, 5.0) })
+                    let st = v.style(ui.Style { radius: 6.0, bg: .Some(c.high), color: .Some(c.primary), hover_bg: .Some(ui.Color.over_srgb(c.high, c.primary, 0.08)), pressed_bg: .Some(ui.Color.over_srgb(c.high, c.primary, 0.16)), font: app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Center), pad: ui.Insets.xy(8.0, 5.0) })
                     v.button_box("save", s.t("Export emergency key"), .Fixed { pt: s.unsaved_button() }, .Hug, st, .System { msg: .KeyForm })
                 }
             }
@@ -136,19 +169,26 @@ fn draw_over(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     } }
 }
 
+/// Password health's row (`HealthListRow`): over the whole vault, once a login with a password was looked at. Until the first report there is no number.
+fn App.shows_health(s: App) -> bool { s.pill_on(app.listing.ALL) && !s.items.files && if s.health is .Some(r) { r.checked > 0 } else { !s.open.contents.entries.is_empty() } }
+fn App.at_risk(s: App) -> u32 { if s.health is .Some(r) { r.at_risk } else { 0 } }
+
 fn draw_top(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     v.col_ix(i, ui.Box { h: .Fixed { pt: s.top_high() } }) { mut v =>
         draw_over(s, mut v, c)
+        if !s.shows_health() { return }
         v.stack("health", ui.Box { h: .Fixed { pt: HEALTH }, pad: ui.Insets.xy(s.side(), 0.0) }) { mut v =>
             v.rect("bg", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), radius: 10.0 }), w: .Fill, h: .Fill })
-            let st = v.style(ui.Style { radius: 10.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
-            v.button_box("do", s.t("Password health"), .Fill, .Fill, st, .Health)
-            v.row("face", ui.Box { h: .Fill, gap: 10.0, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
-                app.look.symbol(mut v, "s", "exclamationmark.shield", 13.0, c.text)
-                app.look.say(mut v, "t", s.t("Password health"), app.look.BODY, ui.FACE_REGULAR, c.text)
+            let st = v.style(ui.Style { radius: 10.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+            let risk = s.at_risk()
+            v.button_box("do", if risk > 0 { "${s.t("Password health")}, $risk" } else { s.t("Password health") }, .Fill, .Fill, st, .Health)
+            v.row("face", ui.Box { h: .Fill, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
+                app.look.row_sign(mut v, if risk > 0 { "exclamationmark.shield" } else { "checkmark.shield" }, app.look.BODY, c.word)
+                app.look.say(mut v, "t", s.t("Password health"), app.look.BODY, ui.FACE_REGULAR, c.word)
                 v.decorative()
                 v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-                app.look.symbol(mut v, "go", "chevron.right", 10.0, c.soft)
+                if risk > 0 { app.look.say(mut v, "n", "$risk", app.look.BODY, ui.FACE_REGULAR, c.dim); v.decorative(); v.spacer("b", .Fixed { pt: 8.0 }, .Fixed { pt: 1.0 }) }
+                app.look.go(mut v, c)
             }
         }
     }
@@ -215,14 +255,14 @@ fn pressed_row(mut v: ui.View<Msg>, i: u64, of_list: bool, said: str, help: str,
             v.rect("bg", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), radii: .Some(round) }), w: .Fill, h: .Fill })
             if !e.last { v.col("rule", ui.Box { h: .Fill, justify: .End, pad: ui.Insets.xy(10.0, 0.0) }) { mut v => v.rect("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } }) } }
         }
-        let st = v.style(ui.Style { radii: .Some(round), bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+        let st = v.style(ui.Style { radii: .Some(round), bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
         v.button_box("do", said, .Fill, .Fill, st, move msg)
         v.describe_help(help)
         if of_list { for (key, to) in KEYS { v.on_key(key, ui.Mods {}, .Row { from: i, to }) } }
         if of is .Some(x) { v.on_action(ui.ACT_SHOW_MENU, .Items { msg: .Row { msg: .Open { of: x.clone(), x: 60.0, y: 160.0 } } }) }
-        v.row("face", ui.Box { h: .Fill, gap: 10.0, align: .Center, pad: ui.Insets.xy(if e.boxed { 10.0 } else { 20.0 }, 0.0) }) { mut v =>
+        v.row("face", ui.Box { h: if e.boxed { .Fixed { pt: h } } else { .Fill }, gap: 8.0, align: .Center, pad: ui.Insets.xy(if e.boxed { 10.0 } else { 20.0 }, 0.0) }) { mut v =>
             body(mut v)
-            if e.boxed { v.spacer("rest", .Fill, .Fixed { pt: 1.0 }); app.look.symbol(mut v, "go", "chevron.right", 10.0, c.soft) }
+            if e.boxed { app.look.go(mut v, c) }
         }
     }
     if of is .Some(x) { row_hears(mut v, x, .None); return }
@@ -236,16 +276,16 @@ fn two_lines(mut v: ui.View<Msg>, one: str, two: str, room: f32, c: app.look.Ink
         let a = app.look.fit(mut v, one, app.look.font(app.look.BODY, ui.FACE_REGULAR), room)
         if recent {
             v.row("first", ui.Box { w: .Hug, gap: 6.0, align: .Center }) { mut v =>
-                app.look.say(mut v, "one", a, app.look.BODY, ui.FACE_REGULAR, c.text)
+                app.look.say(mut v, "one", a, app.look.BODY, ui.FACE_REGULAR, c.word)
                 v.decorative()
-                app.look.symbol(mut v, "recent", "clock.arrow.circlepath", 11.0, c.primary)
+                app.look.symbol(mut v, "recent", "clock.arrow.circlepath", 10.0, c.primary)
             }
         } else {
-            app.look.say(mut v, "one", a, app.look.BODY, ui.FACE_REGULAR, c.text)
+            app.look.say(mut v, "one", a, app.look.BODY, ui.FACE_REGULAR, c.word)
             v.decorative()
         }
         let b = app.look.fit(mut v, two, app.look.font(app.look.SMALL, ui.FACE_REGULAR), room)
-        app.look.say(mut v, "two", b, app.look.SMALL, ui.FACE_REGULAR, c.soft)
+        app.look.say(mut v, "two", b, app.look.SMALL, ui.FACE_REGULAR, c.dim)
         v.decorative()
     }
 }
@@ -255,17 +295,21 @@ fn draw_line(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
         .Top => draw_top(s, mut v, i, c),
         .Gap | .Room => v.row_ix(i, ui.Box { h: .Fixed { pt: s.height_of(s.lines[i]) } }) { _v => () },
         .None => v.col_ix(i, ui.Box { h: .Fixed { pt: s.height_of(.None) }, align: .Center, justify: .Center }) { mut v =>
-            if s.fetching().is_none() { app.look.say(mut v, "t", s.t(if s.open.contents.entries.is_empty() { "Nothing here yet" } else { "None found" }), app.look.BODY, ui.FACE_REGULAR, c.soft) }
+            if s.fetching().is_none() && !s.open.contents.entries.is_empty() { app.look.say(mut v, "t", s.t("None found"), app.look.BODY, ui.FACE_REGULAR, c.dim) }
         },
-        .Head { text, count } => v.row_ix(i, ui.Box { h: .Fixed { pt: HEAD }, pad: ui.Insets { left: s.side() + 10.0, top: 30.0, right: s.side(), bottom: 10.0 }, gap: 8.0, align: .Center }) { mut v =>
-            if text == s.t("Recent") { app.look.symbol(mut v, "s", "clock.arrow.circlepath", 13.0, c.text) }
-            app.look.say(mut v, "t", if count > 0 { "$text  $count" } else { text.clone() }, app.look.BODY, ui.FACE_SEMIBOLD, c.text)
+        .Head { text, count } => v.row_ix(i, ui.Box { h: .Fixed { pt: HEAD }, pad: ui.Insets { left: s.side() + 10.0, top: 30.0, right: s.side() + 10.0, bottom: 10.0 }, gap: 8.0, align: .Center }) { mut v =>
+            if text == s.t("Recent") { app.look.symbol(mut v, "s", "clock.arrow.circlepath", 13.0, c.word) }
+            app.look.say(mut v, "t", text, app.look.BODY, ui.FACE_BOLD, c.word)
             v.describe_heading()
+            if count > 0 { v.spacer("gap", .Fill, .Fixed { pt: 1.0 }); app.look.say(mut v, "n", "$count", app.look.BODY, ui.FACE_BOLD, c.dim) }
         },
         .Group { key, name, count, folded } => pressed_row(mut v, i, true, "$name, $count", s.t(if folded { "Shows these logins" } else { "Hides these logins" }), HEAD, c, .Fold { key: key.clone() }, { mut v =>
-            v.row("in", ui.Box { h: .Fill, gap: 8.0, align: .Center, pad: ui.Insets { left: 0.0, top: 20.0, right: 0.0, bottom: 0.0 } }) { mut v =>
-                app.look.symbol(mut v, "chevron", if folded { "chevron.right" } else { "chevron.down" }, 10.0, c.soft)
-                app.look.say(mut v, "t", "$name  $count", app.look.BODY, ui.FACE_SEMIBOLD, c.text)
+            v.row("in", ui.Box { h: .Fill, gap: 6.0, align: .Center, pad: ui.Insets { left: 0.0, top: 20.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+                app.look.symbol_as(mut v, "chevron", if folded { "chevron.right" } else { "chevron.down" }, 10.0, 2u8, c.word)
+                app.look.say(mut v, "t", app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_BOLD), s.column() - 80.0), app.look.BODY, ui.FACE_BOLD, c.word)
+                v.decorative()
+                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+                app.look.say(mut v, "n", "$count", app.look.BODY, ui.FACE_BOLD, c.dim)
                 v.decorative()
             }
         }, .None, Edge { side: std.num.max(s.side() - 10.0, 0.0) }),
@@ -273,13 +317,13 @@ fn draw_line(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
         .Entry { row, recent } => draw_entry_row(s, mut v, i, true, row, recent, c),
         .Site { name, logins } => {
             let n = s.words.count(logins.len(), "{0} accounts", [])
-            pressed_row(mut v, i, true, "$name, $n", "", ROW, c, .Site { name: name.clone() }, { mut v => two_lines(mut v, name, n, s.column() - 60.0, c) }, .None, s.edge(i))
+            pressed_row(mut v, i, true, "$name, $n", "", ROW, c, .Site { name: name.clone() }, { mut v => two_lines(mut v, name, n, s.column() - 60.0, c); v.spacer("rest", .Fill, .Fixed { pt: 1.0 }) }, .None, s.edge(i))
         },
         .More { left } => {
             let t = if left > app.listing.FLAT_MORE { s.words.with("Show {0} more of {1}", ["${app.listing.FLAT_MORE}", "$left"]) } else { s.words.with("Show {0} more", ["$left"]) }
             pressed_row(mut v, i, true, t, "", ROW, c, .More, { mut v => app.look.say(mut v, "t", t, app.look.BODY, ui.FACE_MEDIUM, c.primary); v.decorative() }, .None, s.edge(i))
         },
-        .Note { text } => v.row_ix(i, ui.Box { h: .Fixed { pt: 40.0 }, pad: ui.Insets.xy(s.side() + 10.0, 10.0) }) { mut v => app.look.wrap(mut v, "t", text, app.look.SMALL, c.soft) },
+        .Note { text } => v.row_ix(i, ui.Box { h: .Fixed { pt: 40.0 }, pad: ui.Insets.xy(s.side() + 10.0, 10.0) }) { mut v => app.look.wrap(mut v, "t", text, app.look.SMALL, c.dim) },
     }
 }
 
@@ -304,7 +348,7 @@ fn draw_tiles(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
                             let ink = if on { c.on_primary } else { c.primary }
                             app.look.say(mut v, "l", if k == 0 { name } else { letter.clone() }, 15.0, ui.FACE_SEMIBOLD, ink)
                             v.decorative()
-                            app.look.say(mut v, "n", "$count", 10.0, ui.FACE_TABULAR_MONO, if on { ink } else { c.soft })
+                            app.look.say(mut v, "n", "$count", 10.0, ui.FACE_TABULAR_MONO, if on { ink } else { c.dim })
                             v.decorative()
                         }
                     }
@@ -348,17 +392,32 @@ fn draw_entry_row(s: App, mut v: ui.View<Msg>, i: u64, of_list: bool, row: u64, 
     if s.is_shared(e.id) { said.push(", ${s.t("Shared")}") }
     if s.is_decoy(e.id) { said.push(", ${s.t("In decoy")}") }
     pressed_row(mut v, i, of_list, said, "", ROW, c, .Open { id: e.id.clone() }, { mut v =>
-        if e.item is .Some(it) { app.look.symbol(mut v, "sign", item_symbol(it.kind), 14.0, c.soft) } else if e.file.is_some() { app.look.symbol(mut v, "sign", "doc", 14.0, c.soft) }
+        // An item's sign stands in the middle of 22, 10 before its words.
+        let item = e.item.is_some()
+        if e.item is .Some(it) { v.row("sign", ui.Box { w: .Fixed { pt: 24.0 }, align: .Center, justify: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 2.0, bottom: 0.0 } }) { mut v => app.look.symbol(mut v, "s", item_symbol(it.kind), app.look.BODY, c.dim) } }
+        else if e.file.is_some() { v.row("sign", ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 0.0, right: 2.0, bottom: 0.0 } }) { mut v => app.look.symbol(mut v, "s", "doc", app.look.BODY, c.dim) } }
         two_lines(mut v, one, two, s.column() - 200.0, c, recent)
-        if s.has_passkey(row) { app.look.symbol(mut v, "passkey", "person.badge.key.fill", 12.0, c.soft) }
-        if s.is_shared(e.id) { app.look.say(mut v, "shared", s.t("shared"), app.look.SMALL, ui.FACE_REGULAR, c.green); v.decorative() }
-        if s.is_decoy(e.id) { app.look.say(mut v, "decoy", s.t("decoy"), app.look.SMALL, ui.FACE_REGULAR, c.review); v.decorative() }
+        v.spacer("rest", .Fill, .Fixed { pt: 1.0 })
+        if e.retired_at != 0 && !item { tag(s, mut v, "retired", s.retired_tag(e.retired_at), "", c.soft); v.decorative() }
+        // `Image` with the system's own margin at its left.
+        if s.has_passkey(row) { v.row("passkey", ui.Box { w: .Hug }) { mut v => app.look.symbol(mut v, "s", "person.badge.key.fill", app.look.BODY, c.dim) } }
+        if s.is_shared(e.id) && !item { tag(s, mut v, "shared", s.t("shared"), "", c.green); v.decorative() }
+        if s.is_decoy(e.id) { tag(s, mut v, "decoy", s.t("decoy"), "", c.decoy); v.decorative() }
     }, .Some(.Entry { id: e.id.clone() }), s.edge(i))
 }
 
-/// The menus the app draws itself: STAND-IN for the `system` session's native ones.
+/// `DecoyLabel`: a word in its colour on a pale capsule of the same.
+fn tag(s: App, mut v: ui.View<Msg>, key: str, text: str, said: str, ink: ui.Color) { app.look.mark(mut v, key, text, said, app.look.SMALL, ui.FACE_SEMIBOLD, ui.Insets.xy(7.0, 2.0), app.look.mixed(app.look.ink(s.dark).box, ink, 0.15), ink) }
+
+/// "retired 17 Nov 2026" (`EntryList.retiredTag`). The table has it with a capital; German writes it so in any case.
+fn App.retired_tag(s: App, at: u64) -> str {
+    let t = s.words.with("Retired {0}", [s.words.day(at)])
+    if s.words.language == "en" && t.starts_with("R") { "r${t[1..]}" } else { t }
+}
+
+/// The menus where there is no window of the system's to show them (`menu_shell`).
 fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    if s.menu == 0 { return }
+    if s.menu == 0 || s.real { return }
     let shade = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.clear()) })
     v.stack("menu", ui.Box { style: shade, w: .Fill, h: .Fill }) { mut v =>
         v.rect("away", ui.Box.fill())
@@ -370,51 +429,14 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             let st = v.style(ui.Style { overlay: true, bg: .Some(c.card), radius: 10.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(6.0) })
             v.col("items", ui.Box { style: st, w: .Fixed { pt: if s.menu == MENU_WAYS { std.num.min(320.0, s.w - 32.0) } else { 240.0 } } }) { mut v =>
                 v.key(.Escape, ui.Mods {}, .MenuClosed)
-                if s.menu == MENU_ADD && !s.open.there() { locked_menu(s, mut v, c) }
-                else if s.menu == MENU_ADD && s.items.files { files_menu(s, mut v, c) }
-                else if s.menu == MENU_ADD {
-                    menu_item(mut v, "login", s.t("Login"), false, c, .Add)
-                    for k in item.KINDS {
-                        // Notes are on the Files side, which has its own editor.
-                        if k.group == k.kind && k.kind != item.NOTE && k.kind != item.SECRET { menu_item(mut v, k.kind, s.t(k.name), false, c, .AddItem { kind: k.kind.clone() }) }
+                let all = menu_choices(s)
+                v.scroll("all", ui.Box { h: .Hug, max_h: std.num.max(s.h - 140.0, 120.0) }) { mut v =>
+                    for i in 0..all.len() {
+                        let x = all[i]
+                        if x.apart { app.look.rule(mut v, "r$i", c) }
+                        if x.msg is .Some(m) && x.on { menu_item(mut v, x.key, app.look.fit(mut v, x.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), std.num.min(320.0, s.w - 32.0) - 60.0), x.ticked, c, m.clone()) }
+                        else { app.look.say(mut v, x.key, x.name, app.look.BODY, ui.FACE_REGULAR, c.dim) }
                     }
-                    menu_item(mut v, "import", s.t("Import Passwords…"), false, c, .Sharing { msg: .PickImport })
-                    menu_item(mut v, "codes", s.t("Import Codes…"), false, c, .Items { msg: .Ask { sheet: .ImportCodes } })
-                    menu_item(mut v, "how", s.t("How to import"), false, c, .System { msg: .Help { topic: .Importing } }) // VaultViews.swift:153
-                } else if s.menu == MENU_SORT {
-                    for (by, name) in SORTS { menu_item(mut v, name, s.t(name), s.sort == by, c, .Sort { by }) }
-                    if s.shown.retired || s.sort == list_model.RETIRED { menu_item(mut v, "retired", s.t("Retired"), s.sort == list_model.RETIRED, c, .Sort { by: list_model.RETIRED }) }
-                } else if s.menu == MENU_KIND {
-                    for k in 0..KIND_NAMES.len() {
-                        if k >= s.shown.counts.len() { break }
-                        if k > 2 && k < 8 && !s.shown.held[k] && s.kind.to_u64() != k { continue }
-                        menu_item(mut v, KIND_NAMES[k], "${s.t(KIND_NAMES[k])} (${s.shown.counts[k]})", s.kind.to_u64() == k && s.way.is_none(), c, .Kind { kind: k.to_u8() })
-                    }
-                    if !s.ways.is_empty() { menu_item(mut v, "ways", s.t("2FA by kind"), false, c, .Menu { which: MENU_WAYS }) }
-                } else if s.menu == MENU_WAYS {
-                    v.scroll("ways", ui.Box { h: .Hug, max_h: std.num.max(s.h - 140.0, 120.0) }) { mut v =>
-                        for i in 0..std.num.min(s.ways.len(), 200) {
-                            let x = s.ways[i]
-                            let on = if s.way is .Some(y) { y.by == x.by && y.key == x.key } else { false }
-                            menu_item(mut v, "w$i", app.look.fit(mut v, "${x.label(s.words)} (${x.count})", app.look.font(app.look.BODY, ui.FACE_REGULAR), std.num.min(320.0, s.w - 32.0) - 60.0), on, c, .Way { n: i })
-                        }
-                    }
-                } else if s.menu == MENU_CHOICE {
-                    menu_item(mut v, "none", "—", s.typed[s.choosing].is_empty(), c, .Chosen { value: "" })
-                    if s.sheet is .Item { kind, .. } {
-                        let kinds = item.KINDS
-                        if item.kind(kinds, kind) is .Some(k) && s.choosing >= ITEM && s.choosing - ITEM < k.fields.len() {
-                            for x in k.fields[s.choosing - ITEM].choices { menu_item(mut v, x, s.t(x), false, c, .Chosen { value: x.clone() }) }
-                        }
-                    }
-                } else if s.menu == MENU_UPLOAD {
-                    menu_item(mut v, "photos", s.t("Photos"), false, c, .UploadPhoto)
-                    menu_item(mut v, "files", s.t("Files"), false, c, .Sharing { msg: .ChooseImage })
-                } else if s.menu == MENU_NOTE { note_menu(s, mut v, c)
-                } else if s.menu == MENU_FACTOR { factor_menu(s, mut v, c)
-                } else if s.menu == MENU_LABEL {
-                    menu_item(mut v, "none", s.t("No label"), s.label.is_empty(), c, .Label { label: "" })
-                    for l in vault.LABELS { menu_item(mut v, l, app.listing.label_name(l, list_model.LABEL, s.words), s.label == l, c, .Label { label: l.clone() }) }
                 }
             }
         }
@@ -422,7 +444,7 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 
 fn menu_item(mut v: ui.View<Msg>, key: str, name: str, on: bool, c: app.look.Ink, move msg: Msg) {
-    let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.14)), color: .Some(if on { c.primary } else { c.text }), pad: ui.Insets.xy(10.0, 6.0) })
+    let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.14)), color: .Some(if on { c.primary } else { c.word }), pad: ui.Insets.xy(10.0, 6.0) })
     v.button_box(key, name, .Fill, .Fixed { pt: 28.0 }, st, move msg)
     v.describe_role(.MenuItem)
     if on { v.describe(ui.SELECTABLE | ui.SELECTED, "") }

@@ -116,14 +116,14 @@ pub fn has_help(s: app.App, t: Topic) -> bool { !s.system.help.done.contains(t) 
 
 /// The (?) that opens a sheet; nothing once its Got it was pressed.
 pub fn help_button(s: app.App, mut v: ui.View<app.Msg>, t: Topic, c: app.look.Ink) {
-    if has_help(s, t) { app.look.icon(mut v, "help", s.words.with("Help: {0}", [t.title(s.words)]), "questionmark.circle", c.primary, .System { msg: .Help { topic: t } }) }
+    if has_help(s, t) { app.look.icon_as(mut v, "help", s.words.with("Help: {0}", [t.title(s.words)]), "questionmark.circle", c.primary, .Button, .System { msg: .Help { topic: t } }, "", 32.0, 15.0, 0u8, 32.0) }
 }
 
 /// A line of help in the middle of its screen with its (?) right after it.
-pub fn hint_help(s: app.App, mut v: ui.View<app.Msg>, key: str, text: str, t: Topic, c: app.look.Ink) {
-    let wide = std.num.min(v.measure_text(text, app.look.font(app.look.CALLOUT, ui.FACE_REGULAR)) + 6.0, std.num.max(s.w - 80.0, 120.0))
-    v.row(key, ui.Box { w: .Hug, gap: 4.0, align: .Center }) { mut v =>
-        v.text_box("t", text, .Fixed { pt: wide }, .Hug, v.style(ui.Style { font: ui.Font.aligned(app.look.CALLOUT, ui.FACE_REGULAR, .Center), color: .Some(c.soft) }))
+pub fn hint_help(s: app.App, mut v: ui.View<app.Msg>, key: str, text: str, t: Topic, c: app.look.Ink, pt: f32 = app.look.CALLOUT, gap: f32 = 4.0) {
+    let wide = std.num.min(std.f32.ceil(v.measure_text(text, app.look.font(pt, ui.FACE_REGULAR)) * 2.0) / 2.0 + 0.5, std.num.max(s.w - 80.0, 120.0))
+    v.row(key, ui.Box { w: .Hug, gap, align: .Center }) { mut v =>
+        v.text_box("t", text, .Fixed { pt: wide }, .Hug, v.style(ui.Style { font: app.look.font_at(pt, ui.FACE_REGULAR, .Center), color: .Some(c.soft) }))
         help_button(s, mut v, t, c)
     }
 }

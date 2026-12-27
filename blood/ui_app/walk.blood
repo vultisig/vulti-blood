@@ -187,6 +187,9 @@ pub fn Walk.type_into(mut w: Walk, name: str, text: str) -> str {
     }
     let id = ui.Id { bits: all[i].id }
     forget(mut all)
+    // Into view first, as in `press`.
+    w.scene.input_with(mut w.s, .Reveal { id }, app.draw, on)
+    w.draw()
     w.scene.input_with(mut w.s, .Focus { id }, app.draw, on)
     if w.scene.focused() != id { return "no focus" }
     // Everything that is there is replaced, a character at a time, as keys do it.

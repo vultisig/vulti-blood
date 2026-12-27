@@ -1,0 +1,27 @@
+// What a person copies to an agent that is to change passwords (`AgentMCP.Setup`, AgentMCP.swift 208 to 281): how to install
+// Vulti's MCP server, then the job. In English whatever the app speaks, as there.
+namespace app.agent_words
+
+pub const NAMES: [str; 4] = ["Claude Code", "Codex", "Other", "Grok bot / remote"]
+const CODEX: u64 = 1
+/// A bot on its own server (vulti-agent, docs/REMOTE-AGENT.md).
+pub const REMOTE: u64 = 3
+
+fn download(arch: str) -> str { "https://github.com/vultisig/vulti/releases/latest/download/vulti-agent-linux-$arch.tar.gz" }
+
+/// `helper`: vulti-mcp in this copy of the app.
+pub fn prompt(which: u64, helper: str) -> str {
+    if which == REMOTE {
+        return "Install Vulti's agent, join the logins I share with you, then change their weak and reused passwords.\n\n1. Install it once on your server. Java is included. Keep the extracted folder together.\ncurl -fsSL ${download("x64")} | tar xz\nOn an ARM server: ${download("arm64")}\n\n2. I will send you a share code. Run this as soon as you get it, while I keep the code on my screen, with your own name and the code:\nvulti-agent/bin/vulti-agent --name \"YOUR NAME\" join 'CODE'\nVulti asks me whether to share with you.\n\n3. Add this local (stdio) MCP server, with the full path to the vulti-agent folder:\n${snippet(which, "/full/path/vulti-agent/bin/vulti-agent")}\nIf the vulti tools do not show up until you restart, tell me and I will restart you.\n\n4. vulti_list shows each login and the health of its password. Pick the ones to change, and ask for all of them at once with vulti_need_logins, purpose \"change\"; I allow it in Vulti. Then for each: sign in with vulti_get, make a new password with vulti_generate_password, save it with vulti_edit BEFORE you submit it on the site, then submit it. When a site asks for a 2FA code, get it with vulti_need_code. Tell me which passwords you changed."
+    }
+    let how = if which == 0 { "Run this in Terminal: " } else if which == CODEX { "Add this to ~/.codex/config.toml:\n" } else { "Add this local (stdio) MCP server to your MCP settings:\n" }
+    "Install Vulti's MCP server, then change my weak and reused passwords.\n\n1. Install it (once). $how${snippet(which, helper)}\nIf the vulti tools do not show up until you restart, tell me and I will restart you.\n\n2. Use my Chrome with the Vulti extension in it (Claude in Chrome, or a browser MCP server that attaches to my Chrome, such as Chrome DevTools MCP). A new browser profile has no Vulti extension.\n\n3. Vulti is unlocked. Use the vulti tools to change my weak and reused passwords. Vulti asks me which logins you may change."
+}
+
+/// How the agent starts it.
+pub fn snippet(which: u64, helper: str) -> str {
+    if which == 0 { return "claude mcp add --scope user vulti-blood -- ${if helper.contains(" ") { "'$helper'" } else { helper.clone() }}" }
+    if which == CODEX { return "[mcp_servers.vulti-blood]\ncommand = \"$helper\"" }
+    let args = if which == REMOTE { "\"args\":[\"mcp\"]," } else { "" }
+    "{\"mcpServers\":{\"vulti-blood\":{$args\"command\":\"$helper\"}}}"
+}

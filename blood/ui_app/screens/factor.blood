@@ -13,20 +13,14 @@ fn factor_name(method: str) -> str {
 fn factor_asks(method: str) -> str { match method { "sms" => "Phone number", "email" => "Email address", "app" => "Which app", "key" => "Which key", _ => "How" } }
 
 fn factor_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    v.row("factor", ui.Box { h: .Fixed { pt: LINE }, align: .Center }) { mut v =>
-        app.look.say(mut v, "t", s.t("Method"), app.look.BODY, ui.FACE_REGULAR, c.text)
+    v.row("factor", ui.Box { h: .Fixed { pt: VALUE_ROW }, align: .Center }) { mut v =>
+        row_name(mut v, s.t("Method"), c)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         let name = if s.factor.is_empty() { s.t("None") } else { s.t(factor_name(s.factor)) }
-        app.look.button(mut v, "pick", name, .Link, true, c, .Menu { which: MENU_FACTOR })
-        v.describe_role(.PopUpButton)
-        v.describe_name("${s.t("Method")}, $name")
+        pop_up(mut v, "pick", s.t("Method"), name, c, .Menu { which: MENU_FACTOR })
+        menu_hears(s, mut v, MENU_FACTOR, true)
     }
-    if !s.factor.is_empty() { app.look.rule(mut v, "l", c); plain(s, mut v, FACTOR, s.t(factor_asks(s.factor)), c) }
-}
-
-fn factor_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    menu_item(mut v, "none", s.t("None"), s.factor.is_empty(), c, .Factor { method: "" })
-    for m in FACTORS { menu_item(mut v, m, s.t(factor_name(m)), s.factor == m, c, .Factor { method: m.clone() }) }
+    if !s.factor.is_empty() { row_rule(mut v, "l", c); plain(s, mut v, FACTOR, s.t(factor_asks(s.factor)), c) }
 }
 
 /// What the form has. What was not touched stays as it was stored, blanks and all.

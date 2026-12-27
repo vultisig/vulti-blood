@@ -72,7 +72,7 @@ fn switch_row(s: App, mut v: ui.View<Msg>, key: str, one: str, two: str, on: boo
     }
     v.stack(key, ui.Box { h: .Fixed { pt: TWO_LINES } }) { mut v =>
         let said = if two.is_empty() { one.clone() } else { "$one, $two" }
-        v.row("words", ui.Box { h: .Fill, align: .Center }) { mut v => v.decorative(); two_lines_or_one(mut v, one, two, s.room(70.0), if live { c.text } else { c.soft }, c) }
+        v.row("words", ui.Box { h: .Fill, align: .Center }) { mut v => v.decorative(); two_lines_or_one(mut v, one, two, s.room(70.0), if live { c.word } else { c.dim }, c) }
         share_switch(s, mut v, said, on, live, move msg)
     }
 }
@@ -80,7 +80,7 @@ fn two_lines_or_one(mut v: ui.View<Msg>, one: str, two: str, room: f32, ink: ui.
     v.col("text", ui.Box { gap: 2.0 }) { mut v =>
         app.look.say(mut v, "one", app.look.fit(mut v, one, app.look.font(app.look.BODY, ui.FACE_REGULAR), room), app.look.BODY, ui.FACE_REGULAR, ink)
         v.decorative()
-        if !two.is_empty() { app.look.say(mut v, "two", app.look.fit(mut v, two, app.look.font(app.look.SMALL, ui.FACE_REGULAR), room), app.look.SMALL, ui.FACE_REGULAR, c.soft); v.decorative() }
+        if !two.is_empty() { app.look.say(mut v, "two", app.look.fit(mut v, two, app.look.font(app.look.SMALL, ui.FACE_REGULAR), room), app.look.SMALL, ui.FACE_REGULAR, c.dim); v.decorative() }
     }
 }
 
@@ -140,7 +140,7 @@ fn share_choice(s: App, mut v: ui.View<Msg>, member: str, title: str, live: bool
                 if s.sharing.given is .Some(g) { g.kinds.for_each { (id: str, kind: str) -> () => if kind == k.kind { m += 1; if g.gets(member, id) { n += 1 } } } }
                 let count = if s.sharing.given.is_none() { "" } else if m == 0 { s.t("None yet") } else { s.words.with("{0} of {1} shared", ["$n", "$m"]) }
                 let on = app.shares.is_on(state, k.kind)
-                app.look.rule(mut v, "r${k.kind}", c)
+                row_rule(mut v, "r${k.kind}", c)
                 v.row(k.kind, ui.Box { h: .Fixed { pt: if count.is_empty() { 36.0 } else { TWO_LINES } }, align: .Center }) { mut v =>
                     v.col("open", ui.Box {}) { mut v => opens(mut v, "in", "", s.t(k.many), count, c, .Sharing { msg: .Page { page: .ShareKind { kind: k.kind.clone(), member: member.clone() } } }) }
                     v.col("turn", ui.Box { w: .Fixed { pt: 62.0 } }) { mut v => share_switch(s, mut v, s.t(k.many), on, live, .Sharing { msg: .Give { member: member.clone(), give: .Kind { kind: k.kind.clone(), on: !on } } }) }
@@ -160,10 +160,10 @@ pub fn draw_share(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if !s.error.is_empty() { app.look.wrap(mut v, "error", s.error, app.look.CALLOUT, c.error) }
         app.look.section(mut v, "code", "", c) { mut v => row_button(s, mut v, "show", "Show share code", .Link, !s.sharing.busy, c, .Sharing { msg: .ShareCode }) }
         app.look.section(mut v, "with", s.t("Shared with"), c) { mut v =>
-            if state.members.is_empty() { words_row(mut v, "none", s.t("Not shared with anyone yet"), c.soft) }
+            if state.members.is_empty() { words_row(mut v, "none", s.t("Not shared with anyone yet"), c.dim) }
             for i in 0..state.members.len() {
                 let m = state.members[i]
-                v.col_ix(i, ui.Box {}) { mut v => if i > 0 { app.look.rule(mut v, "r", c) }; opens(mut v, "m", "", m.name, s.member_line(m), c, .Sharing { msg: .Page { page: .Member { id: m.id.clone() } } }) }
+                v.col_ix(i, ui.Box {}) { mut v => if i > 0 { row_rule(mut v, "r", c) }; opens(mut v, "m", "", m.name, s.member_line(m), c, .Sharing { msg: .Page { page: .Member { id: m.id.clone() } } }) }
             }
         }
         app.system.accounts_section(s, mut v, state, c)
@@ -183,7 +183,7 @@ pub fn draw_share_kind(s: App, mut v: ui.View<Msg>, kind: str, member: str, c: a
         let all = s.sharing.share_rows
         if whole && live && !all.is_empty() { footer(mut v, "off", s.words.with("Turn off {0} to choose one by one", [title.clone()]), c) }
         app.look.section(mut v, "rows", "", c) { mut v =>
-            if all.is_empty() { words_row(mut v, "none", s.t("None yet"), c.soft); return }
+            if all.is_empty() { words_row(mut v, "none", s.t("None yet"), c.dim); return }
             let .Some(l) = s.sharing.share_list else { return }
             let at = l.shown()
             let h: f32 = 0.0
@@ -195,7 +195,7 @@ pub fn draw_share_kind(s: App, mut v: ui.View<Msg>, kind: str, member: str, c: a
                         let on = whole || state.ids.contains(all[i].id)
                         v.col_ix(i, ui.Box { h: .Fixed { pt: all[i].high() } }) { mut v =>
                             switch_row(s, mut v, "r", all[i].one, all[i].two, on, live && !whole, c, .Sharing { msg: .Give { member: member.clone(), give: .Entry { id: all[i].id.clone(), on: !on } } })
-                            if i + 1 < all.len() { app.look.rule(mut v, "r", c) }
+                            if i + 1 < all.len() { row_rule(mut v, "r", c) }
                         }
                     }
                 }
@@ -223,9 +223,9 @@ pub fn draw_member(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
     }
 }
 
-pub fn draw_ask_remove(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
+fn ask_remove(s: App, id: str) -> AskBox {
     let name = if member_of(s, id) is .Some(m) { m.name.clone() } else { "" }
-    question(s, mut v, s.words.with("Stop sharing with {0}?", [name]), s.t("Their device deletes what you shared next time it connects to an unlocked device of yours. Anything they copied or saved stays, files too, so change those passwords if it matters."), "Remove", true, c, .Sharing { msg: .Remove })
+    AskBox { title: s.words.with("Stop sharing with {0}?", [name]), text: s.t("Their device deletes what you shared next time it connects to an unlocked device of yours. Anything they copied or saved stays, files too, so change those passwords if it matters."), go: "Remove", on: true, msg: .Sharing { msg: .Remove } }
 }
 
 // ------------------------------------------------- on an entry's page and row

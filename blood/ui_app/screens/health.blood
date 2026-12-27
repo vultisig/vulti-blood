@@ -31,13 +31,13 @@ fn draw_health(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         let p = app.b.plan(r, s.items.same)
         titled(mut v, "sum", s.t("Reused and weak passwords"), s.t("Click Reused or Weak to see those logins."), c) { mut v =>
             if p.reused == 0 { plain_row(mut v, "reused", s.t("Reused"), s.t("None"), c) }
-            else { link_row(s, mut v, "reused", s.t("Reused"), "${s.words.count(p.reused, "{0} logins", [])} · ${s.words.count(p.passwords, "{0} passwords", [])}", c.text, c, .Items { msg: .Page { page: .Same } }) }
-            app.look.rule(mut v, "r1", c)
+            else { link_row(s, mut v, "reused", s.t("Reused"), "${s.words.count(p.reused, "{0} logins", [])} · ${s.words.count(p.passwords, "{0} passwords", [])}", c.word, c, .Items { msg: .Page { page: .Same } }) }
+            row_rule(mut v, "r1", c)
             if p.weak == 0 { plain_row(mut v, "weak", s.t("Weak"), s.t("None"), c) }
-            else { link_row(s, mut v, "weak", s.t("Weak"), s.words.count(p.weak, "{0} logins", []), c.text, c, .Items { msg: .Page { page: .Weak } }) }
-            app.look.rule(mut v, "r2", c)
+            else { link_row(s, mut v, "weak", s.t("Weak"), s.words.count(p.weak, "{0} logins", []), c.word, c, .Items { msg: .Page { page: .Weak } }) }
+            row_rule(mut v, "r2", c)
             v.row("change", ui.Box { min_h: PLAIN_ROW, gap: 10.0, align: .Center }) { mut v =>
-                app.look.say(mut v, "label", s.t("To change"), app.look.BODY, ui.FACE_REGULAR, c.text)
+                app.look.say(mut v, "label", s.t("To change"), app.look.BODY, ui.FACE_REGULAR, c.word)
                 v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
                 app.look.say(mut v, "value", s.words.with("{0} of {1} logins", ["${p.change}", "${r.checked}"]), app.look.BODY, ui.FACE_REGULAR, if p.change > 0 { c.error } else { c.soft })
             }
@@ -54,7 +54,7 @@ fn draw_health(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                             let one = app.look.fit(mut v, app.listing.site_name(e.host), app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(90.0))
                             app.look.say(mut v, "one", one, app.look.BODY, ui.FACE_REGULAR, c.text)
                             let two = app.look.fit(mut v, if e.username.is_empty() { since } else { "${e.username} · $since" }, app.look.font(app.look.SMALL, ui.FACE_REGULAR), s.room(90.0))
-                            app.look.say(mut v, "two", two, app.look.SMALL, ui.FACE_REGULAR, c.soft)
+                            app.look.say(mut v, "two", two, app.look.SMALL, ui.FACE_REGULAR, c.dim)
                         }
                         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
                         say_button(s, mut v, "retire", "Retire", .Link, true, c, .Items { msg: .Retire { id: e.id.clone() } })
@@ -65,10 +65,58 @@ fn draw_health(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if p.change > 0 {
             titled(mut v, "time", s.t("Estimated time to change"), "", c) { mut v =>
                 plain_row(mut v, "hand", s.t("By hand"), s.words.with("About {0}", [app.b.duration(s.words, p.change * app.b.BY_HAND)]), c)
-                app.look.rule(mut v, "r", c)
+                row_rule(mut v, "r", c)
                 plain_row(mut v, "agent", s.t("With an agent"), s.words.with("About {0}, mostly unattended", [app.b.duration(s.words, p.change * app.b.BY_AGENT)]), c)
             }
+            agent_section(s, mut v, c)
         }
+    }
+}
+
+/// "Let an agent change them" (HealthViews.swift 216 to 245): which agent, and what to copy to it.
+fn agent_section(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let far = s.items.agent == app.agent_words.REMOTE
+    titled(mut v, "agents", s.t("Let an agent change them"), s.t(if far { "A bot on its own server gets the passwords and notes of the logins you allow it, for the time you pick or always, and nothing else. It never holds a 2FA secret: it asks your devices for a code, which you send or decline. Remove it under Sharing to stop it." } else { "For an agent on this Mac. Chat websites (chatgpt.com, grok.com, Kimi, DeepSeek) cannot run it; their models can, through a tool like these. No tool gives the agent a password: the Vulti extension fills them in on each site, where an agent that reads the page can see them. Every new password waits under pending saves until the agent says the site took it." }), c) { mut v =>
+        let font = app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Center)
+        let widest: f32 = 0.0
+        for n in app.agent_words.NAMES { widest = std.num.max(widest, v.measure_text(s.t(n), font)) }
+        let label = v.measure_text(s.t("Agent"), app.look.font(app.look.BODY, ui.FACE_REGULAR))
+        // Where there is no room for the four beside each other they are as wide as they can be.
+        let each = std.num.min(std.f32.ceil(widest * 2.0) / 2.0 + 21.5, (s.room(0.0) - label - 10.0) / 4.0)
+        v.row("which", ui.Box { h: .Fixed { pt: 40.0 }, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 4.0 } }) { mut v =>
+            app.look.say(mut v, "t", s.t("Agent"), app.look.BODY, ui.FACE_REGULAR, c.word)
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            segments(mut v, "pick", each, 4, c) { mut v, i, wide =>
+                let name = s.t(app.agent_words.NAMES[i])
+                let on = s.items.agent == i
+                segment(mut v, i, wide, name, on, i > 0 && !on && s.items.agent + 1 != i, c, .Items { msg: .Agent { which: i } }) { mut v =>
+                    app.look.say(mut v, "t", app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), wide - 6.0), app.look.BODY, ui.FACE_REGULAR, if on { c.on_picked } else { c.word })
+                    v.decorative()
+                }
+            }
+        }
+        row_rule(mut v, "r1", c)
+        step(mut v, "one", "1", s.t(if far { "Copy this to the bot (Grok bot, Muse, Dot, or any bot on its own server). It installs Vulti's agent from the latest release, joins, then changes them." } else { "Copy this to your agent. It installs Vulti's MCP server, then changes them." }), c)
+        row_rule(mut v, "r2", c)
+        v.col("prompt", ui.Box { gap: 8.0, align: .End, pad: ui.Insets.xy(0.0, 10.0) }) { mut v =>
+            v.row("box", ui.Box { style: v.style(ui.Style { bg: .Some(app.look.mixed(c.box, c.primary, if s.dark { 0.06 } else { 0.07 })), radius: 8.0, pad: ui.Insets.all(12.0) }) }) { mut v => app.look.wrap(mut v, "t", app.agent_words.prompt(s.items.agent, s.helper), app.look.CALLOUT, c.word) }
+            let done = s.copied == "agent/prompt"
+            app.look.button(mut v, "copy", s.t(if done { "Copied" } else { "Copy prompt" }), .Filled, true, if done { app.look.Ink { primary: c.green, ..c } } else { c }, .Items { msg: .CopyPrompt }, if done { "checkmark" } else { "doc.on.doc" })
+        }
+        row_rule(mut v, "r3", c)
+        step(mut v, "two", "2", s.t(if far { "Share the logins it may change: mark them Shared, or turn on Logins in Sharing. A new bot is on Ask first: it sees which passwords need changing, never the passwords, until you allow it. Then Show share code, Copy code, and send the code to the bot. Keep the code open, and Share when Vulti asks." } else { "Keep Vulti unlocked. When Vulti asks which logins the agent may change, pick them, and Allow." }), c)
+        if far {
+            row_rule(mut v, "r4", c)
+            step(mut v, "three", "3", s.t("When the bot asks to change passwords, untick any you want to keep, and Allow. Each new password waits under pending saves until you Update it."), c)
+        }
+    }
+}
+
+/// A `Label` with a number for its sign.
+fn step(mut v: ui.View<Msg>, key: str, n: str, text: str, c: app.look.Ink) {
+    v.row(key, ui.Box { min_h: PLAIN_ROW, gap: 10.0, align: .Center }) { mut v =>
+        v.row("n", ui.Box { w: .Fixed { pt: 16.0 }, align: .Center, justify: .Center }) { mut v => app.look.say(mut v, "t", n, app.look.CALLOUT, ui.FACE_SEMIBOLD, c.primary) }
+        v.col("words", ui.Box { pad: ui.Insets.xy(0.0, 10.0) }) { mut v => app.look.wrap(mut v, "t", text, app.look.BODY, c.word) }
     }
 }
 
@@ -124,16 +172,19 @@ fn health_section(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, c: app.look
     let lines = if s.health_of_login(e.id) is .Some(h) { s.health_lines(h) } else { [] }
     let opens = !e.host.is_empty()
     if lines.is_empty() && !opens { return }
-    titled(mut v, "health", "", if opens { s.t("After changing it on the site, Edit this login to save the new password.") } else { "" }, c) { mut v =>
+    let next = if s.uses is .Some(u) { u.0 == e.id } else { false }
+    titled_over(mut v, "health", "", if opens { s.t("After changing it on the site, Edit this login to save the new password.") } else { "" }, if next { 0.0 } else { 20.0 }, c) { mut v =>
         for n in 0..lines.len() {
+            if n > 0 { row_rule(mut v, "r$n", c) }
             let (sign, text, serious) = lines[n]
             let ink = if serious { c.error } else { c.soft }
             if sign == SAME { link_row(s, mut v, "l$n", text, "", ink, c, .Items { msg: .Page { page: .With { id: e.id.clone() } } }); continue }
-            v.row("l$n", ui.Box { min_h: 34.0, gap: 8.0, align: .Center }) { mut v =>
-                app.look.symbol(mut v, "sign", sign, app.look.CALLOUT, ink)
+            v.row("l$n", ui.Box { min_h: 36.5, align: .Center }) { mut v =>
+                app.look.row_sign(mut v, sign, app.look.CALLOUT, ink)
                 app.look.wrap(mut v, "t", text, app.look.CALLOUT, ink)
             }
         }
+        if opens && !lines.is_empty() { row_rule(mut v, "r", c) }
         if opens { do_row(s, mut v, "change", "safari", s.t("Change password on site"), app.look.BODY, c, .Items { msg: .ChangeOn { id: e.id.clone() } }) }
     }
 }

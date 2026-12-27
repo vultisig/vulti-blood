@@ -236,30 +236,30 @@ fn draw_import_codes(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if d.done is .Some(n) {
             v.row("done", ui.Box { h: .Fixed { pt: PLAIN_ROW }, gap: 8.0, align: .Center }) { mut v =>
                 app.look.symbol(mut v, "sign", "checkmark.circle.fill", 15.0, c.primary)
-                app.look.say(mut v, "t", s.words.count(n, "Imported {0} codes", []), app.look.BODY, ui.FACE_REGULAR, c.text)
+                app.look.say(mut v, "t", s.words.count(n, "Imported {0} codes", []), app.look.BODY, ui.FACE_REGULAR, c.word)
             }
             return
         }
         if d.codes.is_empty() && d.skipped.is_empty() && d.plan.is_empty() && !d.busy {
             app.look.section(mut v, "from", "", c) { mut v =>
                 scan_row(s, mut v, .Transfer, "", c)
-                app.look.rule(mut v, "l", c)
+                row_rule(mut v, "l", c)
                 do_row(s, mut v, "file", "doc", s.t("Choose an export file"), app.look.BODY, c, .Items { msg: .PickCodes })
             }
-            app.look.wrap(mut v, "hint", s.t("Scan Google Authenticator's export codes (its Transfer accounts screen), one after another. Or choose an Aegis or 2FAS export, or a text file of otpauth:// links. An encrypted backup can't be read — export again without a password."), app.look.SMALL, c.soft)
+            app.look.wrap(mut v, "hint", s.t("Scan Google Authenticator's export codes (its Transfer accounts screen), one after another. Or choose an Aegis or 2FAS export, or a text file of otpauth:// links. An encrypted backup can't be read — export again without a password."), app.look.SMALL, c.dim)
         } else {
             // The next picture of a transfer (`CodeScanSheet` stays open for it).
             if d.waits() { scan_row(s, mut v, .Transfer, "", c) }
             v.col("codes", ui.Box { gap: 12.0 }) { mut v =>
-                if d.codes.is_empty() && !d.busy { app.look.section(mut v, "none", "", c) { mut v => app.look.wrap(mut v, "t", s.t("No time-based codes were found."), app.look.BODY, c.text) } }
+                if d.codes.is_empty() && !d.busy { app.look.section(mut v, "none", "", c) { mut v => app.look.wrap(mut v, "t", s.t("No time-based codes were found."), app.look.BODY, c.word) } }
                 for i in 0..std.num.min(d.codes.len(), CODES_MOST) { code_place(s, mut v, i, wide - 40.0, c) }
                 if !d.skipped.is_empty() {
                     app.look.section(mut v, "left", s.t("Not imported"), c) { mut v =>
                         for n in 0..std.num.min(d.skipped.len(), CODES_MOST) {
                             let x = d.skipped[n]
                             v.col("no$n", ui.Box { gap: 2.0, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
-                                app.look.wrap(mut v, "one", if x.issuer.is_empty() || x.account.is_empty() { "${x.issuer}${x.account}" } else { "${x.issuer} · ${x.account}" }, app.look.BODY, c.text)
-                                app.look.wrap(mut v, "why", skip_reason(s, x.reason), app.look.SMALL, c.soft)
+                                app.look.wrap(mut v, "one", if x.issuer.is_empty() || x.account.is_empty() { "${x.issuer}${x.account}" } else { "${x.issuer} · ${x.account}" }, app.look.BODY, c.word)
+                                app.look.wrap(mut v, "why", skip_reason(s, x.reason), app.look.SMALL, c.dim)
                             }
                         }
                     }
@@ -290,7 +290,7 @@ fn code_place(s: App, mut v: ui.View<Msg>, i: u64, wide: f32, c: app.look.Ink) {
                 // STAND-IN for the Mac's pop-up menu: the logins that fit, under the row.
                 let to = s.chosen(i) ?? (if ids.is_empty() { "" } else { ids[0].clone() })
                 let name = app.look.fit(mut v, if to.is_empty() { s.t("New login") } else { s.login_name(to) }, body, room)
-                link_row(s, mut v, "to", s.t("Add to"), name, c.text, c, .Items { msg: .OpenPlace { at: i } })
+                link_row(s, mut v, "to", s.t("Add to"), name, c.word, c, .Items { msg: .OpenPlace { at: i } })
                 if d.open == .Some(i) {
                     for n in 0..ids.len() + 1 {
                         let id = if n < ids.len() { ids[n].clone() } else { "" }

@@ -3,20 +3,20 @@
 namespace app
 
 /// The line over the list that opens the page.
-const HELD_HIGH: f32 = 40.0
+const HELD_HIGH: f32 = 46.0
 fn held_title(s: App) -> str { s.words.count(s.open.contents.pending.len(), "{0} saved logins to review", []) }
 
 fn held_line(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let t = held_title(s)
-    v.stack("held", ui.Box { h: .Fixed { pt: HELD_HIGH } }) { mut v =>
-        let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
-        v.button_box("do", t, .Fill, .Fill, st, .Held)
-        v.row("face", ui.Box { h: .Fill, gap: 10.0, align: .Center, pad: ui.Insets.xy(20.0, 0.0) }) { mut v =>
-            app.look.symbol(mut v, "s", "exclamationmark.circle.fill", app.look.BODY, c.review)
+    v.stack("held", ui.Box { h: .Fixed { pt: HELD_HIGH }, pad: ui.Insets { left: 16.0, top: 0.0, right: 16.0, bottom: 10.0 } }) { mut v =>
+        let clear = ui.Color.clear()
+        v.button_box("do", t, .Fill, .Fill, v.style(ui.Style { radius: 10.0, bg: .Some(c.box), color: .Some(clear), hover_bg: .Some(c.box), pressed_bg: .Some(ui.Color.over_srgb(c.box, c.primary, 0.16)) }), .Held)
+        v.row("face", ui.Box { h: .Fill, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
+            app.look.row_sign(mut v, "exclamationmark.circle.fill", app.look.BODY, c.review)
             app.look.say(mut v, "t", t, app.look.BODY, ui.FACE_REGULAR, c.review)
             v.decorative()
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            app.look.symbol(mut v, "go", "chevron.right", 11.0, c.soft)
+            app.look.go(mut v, c)
         }
     }
 }
@@ -48,7 +48,7 @@ fn held_card(s: App, mut v: ui.View<Msg>, i: u64, p: app.session.Pending, c: app
         if !p.matches.is_empty() { words.push(s.t(held_yes(p, c).0)) }
         if !p.retire && !p.agent_change { words.push(s.t("Keep both")) }
         words.push(s.t(held_no(p)))
-        let long = v.measure_text(words, ui.Font.sized(app.look.BODY, ui.FACE_MEDIUM)) + 3.0 * 24.0 + 24.0
+        let long = v.measure_text(words, app.look.font(app.look.BODY, ui.FACE_MEDIUM)) + 3.0 * 24.0 + 24.0
         let pad = ui.Insets { left: 0.0, top: 6.0, right: 0.0, bottom: 0.0 }
         if long > s.w - 72.0 { v.col("do", ui.Box { gap: 8.0, align: .Start, pad }) { mut v => held_buttons(s, mut v, p, c) } }
         else { v.row("do", ui.Box { gap: 8.0, align: .Center, pad }) { mut v => held_buttons(s, mut v, p, c) } }
@@ -69,8 +69,8 @@ const BY_AGENT: str = "An agent's new password that the site has not been seen t
 /// `.borderedProminent` in a colour, or `.bordered` in it. Several pressed in a row are settled one after another.
 fn held_button(s: App, mut v: ui.View<Msg>, key: str, label: str, ink: ui.Color, filled: bool, c: app.look.Ink, record: str, move how: app.session.Settled) {
     let st = v.style(ui.Style {
-        corners: .Capsule, font: ui.Font.aligned(app.look.BODY, ui.FACE_MEDIUM, .Center), pad: ui.Insets.xy(12.0, 5.0)
-        color: .Some(if filled { c.on_primary } else { ink }), bg: .Some(if filled { ink } else { ink.with_alpha(0.12) })
+        corners: .Capsule, font: app.look.font_at(app.look.BODY, ui.FACE_MEDIUM, .Center), pad: ui.Insets.xy(12.0, 5.0)
+        color: .Some(if filled { c.on_primary } else { ink }), bg: .Some(if filled { ink } else { app.look.mixed(c.surface, ink, 0.12) })
         hover_bg: .Some(if filled { ui.Color.over_srgb(ink, c.on_primary, 0.08) } else { ink.with_alpha(0.2) })
     })
     v.button_box(key, s.t(label), .Hug, .Fixed { pt: 26.0 }, st, .Settle { record: record.clone(), how: move how })

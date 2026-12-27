@@ -441,17 +441,17 @@ fn draw_note(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let name = { let x = t.with_bytes(|b| app.note_text.title_of(b)) ?? ""; if x.is_empty() { s.t("Note") } else { x } }
     v.col("note", ui.Box.fill()) { mut v =>
         for t in TOOLS { if t.3 != 0 { v.key(.Char { ch: t.3 }, ui.Mods { cmd: true, shift: t.4 }, .Items { msg: .Note { msg: .Tool { tool: t.0 } } }) } }
-        v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: 8.0, align: .Center, pad: ui.Insets { left: 84.0, top: 8.0, right: 16.0, bottom: 0.0 } }) { mut v =>
-            app.look.icon(mut v, "back", s.t("Back"), "chevron.left", c.primary, .Up)
-            app.look.say(mut v, "name", app.look.fit(mut v, name, app.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(s.w - 360.0, 80.0)), 15.0, ui.FACE_SEMIBOLD, c.text)
+        v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: 12.0, align: .Center, pad: ui.Insets { left: s.bar_left(), top: 0.0, right: 8.0, bottom: 0.0 } }) { mut v =>
+            bar_button(s, mut v, "back", s.t("Back"), "chevron.left", bar_ink(s, c), c, .Up)
+            app.look.say(mut v, "name", app.look.fit(mut v, name, app.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(s.w - 270.0, 80.0)), 15.0, ui.FACE_SEMIBOLD, bar_ink(s, c))
             v.describe_heading()
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            if s.page_entry().is_some() { app.look.menu_icon(mut v, "more", s.t("More"), "ellipsis.circle", c.primary, .Items { msg: .Note { msg: .More } }) }
+            if s.page_entry().is_some() { bar_button(s, mut v, "more", s.t("More"), "ellipsis.circle", c.primary, c, .Items { msg: .Note { msg: .More } }, true); menu_hears(s, mut v, MENU_NOTE) }
         }
         draw_tools(s, mut v, c)
         v.scroll("text", ui.Box.fill()) { mut v =>
             // The text begins 28 and 20 points in, and 5 more that AppKit leaves beside each line.
-            let st = v.style(ui.Style { pad: ui.Insets.xy(33.0, 20.0) })
+            let st = v.style(ui.Style { bg: .Some(c.surface), pad: ui.Insets.xy(33.0, 20.0) })
             v.rich_editor("in", s.t("Text"), t, ui.RichSpec { width: s.w, min_h: std.num.max(s.h - 98.0, 0.0), base: ui.RichBase { size: 14.0, ink: c.text }, style: st, caret: .Some(c.primary) }, |move change| .Items { msg: .Note { msg: .Change { change: move change } } })
         }
     }
@@ -465,25 +465,8 @@ fn draw_tools(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             v.stack(t.1, ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: 34.0 } }) { mut v =>
                 let st = v.style(ui.Style { radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.12)), pressed_bg: .Some(c.primary.with_alpha(0.2)) })
                 v.button_box("do", s.t(t.1), .Fill, .Fill, st, .Items { msg: .Note { msg: .Tool { tool: t.0 } } })
-                v.row("face", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "sign", t.2, app.look.BODY, c.primary) }
+                v.row("face", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol_as(mut v, "sign", t.2, app.look.BODY, 1u8, c.primary) }
             }
         }
     }
-}
-
-/// The page's ⋯ (NoteEditor.swift 1227 to 1245).
-fn note_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    let i = s.page_entry() ?? { return }
-    let id = s.open.contents.entries[i].id.clone()
-    menu_item(mut v, "move", s.t("Move to"), false, c, .Items { msg: .Ask { sheet: .Move { id: id.clone() } } })
-    let shown = s.is_decoy(id)
-    menu_item(mut v, "decoy", s.t("Show in decoy"), shown, c, .Decoy { id: id.clone(), on: !shown })
-    if s.sharing.given is .Some(g) { if g.kinds.lookup(id) is .Some(kind) {
-        let state = app.shares.state(s.open)
-        // On, and not to be changed here, while Notes is on in Settings.
-        let whole = app.shares.is_on(state, kind)
-        let on = whole || state.ids.contains(id)
-        if whole { app.look.say(mut v, "all", s.t("Shared"), app.look.BODY, ui.FACE_REGULAR, c.soft) } else { menu_item(mut v, "shared", s.t("Shared"), on, c, .Sharing { msg: .Give { member: "", give: .Entry { id: id.clone(), on: !on } } }) }
-    } }
-    menu_item(mut v, "delete", s.t("Delete"), false, c, .Items { msg: .Note { msg: .Delete } })
 }

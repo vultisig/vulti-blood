@@ -3,23 +3,32 @@ namespace app
 
 /// `Section(header) { rows } footer: { .. }`.
 @inline
-fn titled(mut v: ui.View<Msg>, key: str, title: str, footer: str, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
-    v.col(key, ui.Box { gap: 10.0 }) { mut v =>
+fn titled(mut v: ui.View<Msg>, key: str, title: str, footer: str, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) { titled_over(mut v, key, title, footer, 20.0, c) { mut v => body(mut v) } }
+
+/// `under`: what is kept under the words at its foot: 30 to the next box, the page's 10 among them, and none where that one has a heading, which keeps them itself.
+@inline
+fn titled_over(mut v: ui.View<Msg>, key: str, title: str, footer: str, under: f32, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
+    v.col(key, ui.Box { gap: 10.0, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: if footer.is_empty() { 0.0 } else { under } } }) { mut v =>
         app.look.section(mut v, "s", title, c) { mut v => body(mut v) }
-        if !footer.is_empty() { v.row("foot", ui.Box { pad: ui.Insets.xy(10.0, 0.0) }) { mut v => app.look.wrap(mut v, "t", footer, app.look.SMALL, c.soft) } }
+        if !footer.is_empty() { v.row("foot", ui.Box { pad: ui.Insets.xy(10.0, 0.0) }) { mut v => app.look.wrap(mut v, "t", footer, app.look.SUB, c.note) } }
     }
 }
 
 /// The room a row's text has, `less` kept for what else is on it.
 fn App.room(s: App, less: f32) -> f32 { std.num.max(s.column() - 24.0 - less, 40.0) }
 
+/// The line between two rows of a box.
+fn row_rule(mut v: ui.View<Msg>, key: str, c: app.look.Ink) { v.rect(key, ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } }); v.decorative() }
+
 /// A row that is pressed as a whole. What a reader says of it is `said`.
 @inline
-fn press_row(mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.look.Ink, move msg: Msg, body: |mut ui.View<Msg>| -> ()) {
+fn press_row(mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.look.Ink, move msg: Msg, body: |mut ui.View<Msg>| -> ()) { press_apart(mut v, key, said, h, 10.0, c, move msg) { mut v => body(mut v) } }
+@inline
+fn press_apart(mut v: ui.View<Msg>, key: str, said: str, h: f32, gap: f32, c: app.look.Ink, move msg: Msg, body: |mut ui.View<Msg>| -> ()) {
     v.stack(key, ui.Box { h: .Fixed { pt: h } }) { mut v =>
-        let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+        let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
         v.button_box("do", said, .Fill, .Fill, st, move msg)
-        v.row("face", ui.Box { h: .Fill, gap: 10.0, align: .Center }) { mut v => body(mut v) }
+        v.row("face", ui.Box { h: .Fill, gap: gap, align: .Center }) { mut v => body(mut v) }
     }
 }
 
@@ -30,9 +39,9 @@ fn link_row(s: App, mut v: ui.View<Msg>, key: str, label: str, value: str, ink: 
         app.look.say(mut v, "label", short, app.look.BODY, ui.FACE_REGULAR, ink)
         v.decorative()
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-        app.look.say(mut v, "value", value, app.look.BODY, ui.FACE_REGULAR, c.soft)
+        app.look.say(mut v, "value", value, app.look.BODY, ui.FACE_REGULAR, c.dim)
         v.decorative()
-        app.look.symbol(mut v, "chevron", "chevron.right", 10.0, c.soft)
+        app.look.go(mut v, c)
     }
 }
 
@@ -44,14 +53,14 @@ fn login_row(s: App, mut v: ui.View<Msg>, i: u64, line: str, c: app.look.Ink) {
     press_row(mut v, "open", if under.is_empty() { site.clone() } else { "$site, $under" }, app.ROW, c, .Open { id: e.id.clone() }) { mut v =>
         two_lines(mut v, site, under, s.room(24.0), c)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-        app.look.symbol(mut v, "chevron", "chevron.right", 10.0, c.soft)
+        app.look.go(mut v, c)
     }
 }
 
 /// A word or two in gold that does something, with a symbol before it (`Label`, `.vultiLink`).
 fn do_row(s: App, mut v: ui.View<Msg>, key: str, sign: str, label: str, size: f32, c: app.look.Ink, move msg: Msg) {
-    press_row(mut v, key, label, if size < app.look.BODY { 24.0 } else { 36.0 }, c, move msg) { mut v =>
-        if !sign.is_empty() { app.look.symbol(mut v, "sign", sign, size, c.primary) }
+    press_apart(mut v, key, label, if size < app.look.BODY { 24.0 } else { 36.0 }, 0.0, c, move msg) { mut v =>
+        if !sign.is_empty() { app.look.row_sign(mut v, sign, size, c.primary) }
         let short = app.look.fit(mut v, label, app.look.font(size, ui.FACE_REGULAR), s.room(30.0))
         app.look.say(mut v, "t", short, size, ui.FACE_REGULAR, c.primary)
         v.decorative()

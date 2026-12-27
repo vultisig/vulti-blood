@@ -165,10 +165,10 @@ fn link_status(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         v.col("face", ui.Box { h: .Fill, gap: 1.0, align: .Center, justify: .Center }) { mut v =>
             v.row("to", ui.Box { w: .Hug, gap: 6.0, align: .Center }) { mut v =>
                 v.rect("dot", ui.Box { style: v.style(ui.Style { bg: .Some(if s.sharing.linked.is_empty() { c.soft } else { c.green }), radius: 4.0 }), w: .Fixed { pt: 8.0 }, h: .Fixed { pt: 8.0 } })
-                app.look.say(mut v, "t", app.look.fit(mut v, to, app.look.font(app.look.SMALL - 1.0, ui.FACE_REGULAR), s.w - 48.0), app.look.SMALL - 1.0, ui.FACE_REGULAR, c.text)
+                app.look.say(mut v, "t", app.look.fit(mut v, to, app.look.font(app.look.SMALL, ui.FACE_REGULAR), s.w - 48.0), app.look.SMALL, ui.FACE_REGULAR, c.text)
                 v.decorative()
             }
-            if !at.is_empty() { app.look.say(mut v, "at", at, app.look.SMALL - 1.0, ui.FACE_REGULAR, c.soft); v.decorative() }
+            if !at.is_empty() { app.look.say(mut v, "at", at, app.look.SMALL, ui.FACE_REGULAR, c.soft); v.decorative() }
         }
     }
 }

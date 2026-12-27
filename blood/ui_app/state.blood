@@ -177,6 +177,8 @@ pub enum Msg {
     // Menus the app draws.
     Menu { which: u8 }
     MenuClosed
+    /// The pointer came to a button that opens a menu: where that would be; of a field with choices, that of field `at`.
+    MenuAt { x: f32, y: f32, which: u8, at: u64 = 0 }
     // Forms.
     Add
     AddItem { kind: str }
@@ -244,6 +246,7 @@ pub enum Do {
     SaveLogin
     SaveItem
     Retire { id: str, on: bool }
+    Relabel { id: str, label: str }
     Decoy { id: str, on: bool }
     DecoyRetired { on: bool }
     Delete { id: str }
@@ -273,6 +276,8 @@ pub const MENU_KIND: u8 = 3
 pub const MENU_LABEL: u8 = 4
 pub const MENU_CHOICE: u8 = 5
 pub const MENU_WAYS: u8 = 11
+/// » of a narrow window: what else the bar has.
+pub const MENU_MORE: u8 = 12
 /// Of `Upload a picture`, on the picture key's screen.
 pub const MENU_UPLOAD: u8 = 10
 pub const MENU_FACTOR: u8 = 6
@@ -404,6 +409,13 @@ pub struct App {
     copied: str = ""
     /// The main window is declared.
     window: bool = true
+    /// The system has the menus: there is a window of its. And where one opens.
+    real: bool = false
+    menu_at: app.MenuPlace = app.MenuPlace {}
+    /// The agents' helper in this copy of the app (`HealthPage.helperPath`).
+    helper: str = "/Applications/Vulti Blood.app/Contents/MacOS/vulti-mcp"
+    /// The search was opened in a bar that has no room for it.
+    finding: bool = false
     /// The system asks for less motion.
     still: bool = false
     /// The window is to ask how long nobody has touched anything.
@@ -632,12 +644,14 @@ pub const ROW: f32 = 51.0
 /// A heading: 30 over it, 16, and 10 under it.
 pub const HEAD: f32 = 56.0
 /// Under the list: how the vault was opened, and Add device.
-pub const FOOT: f32 = 34.0
+pub const FOOT: f32 = 40.0
 pub const TILE: f32 = 60.0
 /// The column of the grouped form, and what is left beside it at the least.
 pub const COLUMN: f32 = 704.0
 const ASIDE: f32 = 20.0
 const PILLS: f32 = 44.0
+/// The same with a (?) in it, which is 32 high.
+const PILLS_HELP: f32 = 52.0
 const HEALTH: f32 = 36.0
 const GAP: f32 = 10.0
 
@@ -662,9 +676,12 @@ pub fn App.page_high(s: App) -> f32 { if s.sheet_page() is .Some(h) { std.num.mi
 
 /// Where the bar begins, clear of the window's own three buttons, whose centres are at 26, 49 and 72.
 fn App.bar_left(s: App) -> f32 { if s.w < 400.0 { 84.0 } else { 96.0 } }
-/// The bar at the top of the window; with a line of its own for the search where the window has no room for it beside the menus.
-pub fn App.bar_high(s: App) -> f32 { if s.search_apart() { 96.0 } else { 52.0 } }
-fn App.search_apart(s: App) -> bool { s.w < 640.0 }
+/// The bar at the top of the window. As the system's own: where it has no room the search is a sign alone until it is pressed, and then the menus are one, ».
+pub fn App.bar_high(_s: App) -> f32 { 52.0 }
+fn App.search_shut(s: App) -> bool { s.w < 640.0 && !s.finding && s.fields[SEARCH].value.is_empty() }
+/// The search has the whole of the bar.
+fn App.search_alone(s: App) -> bool { s.w < 640.0 && !s.search_shut() }
+fn App.menus_one(s: App) -> bool { s.w < 540.0 }
 
 /// How many letter tiles stand beside one another.
 pub fn App.tiles_across(s: App) -> u64 { std.num.max(s.column() / TILE, 1.0).to_u64() }
@@ -682,16 +699,24 @@ fn App.high_at(s: App, i: u64) -> f32 { s.height_of(s.lines[i]) + if is_row(s.li
 fn is_row(l: app.listing.Line) -> bool { match l { .Entry { .. } | .Site { .. } | .More { .. } => true, _ => false } }
 
 /// Between the bar and the foot.
-pub fn App.list_height(s: App) -> f32 { std.num.max(s.h - s.bar_high() - FOOT, ROW) }
+pub fn App.list_height(s: App) -> f32 { std.num.max(s.h - s.bar_high() - s.foot_high(), ROW) }
 
-/// "with me" has a line of its own under the pills where they leave it no room.
-fn App.pills_two(s: App) -> bool { s.sharing.ship.is_some() && !s.items.files && s.column() < 380.0 }
-fn App.pills_high(s: App) -> f32 { if s.pills_two() { PILLS + 38.0 } else if s.items.files && !s.items.folder.is_empty() { PILLS + 4.0 } else { PILLS } }
+/// "with me" has a line of its own under the pills where they leave it no room, and in the smallest window the switch of the two sides too.
+fn App.pills_two(s: App) -> bool { !s.items.files && (s.pills_tight() || (s.sharing.ship.is_some() && s.column() < 380.0)) }
+fn App.pills_tight(s: App) -> bool { s.column() < 300.0 }
+/// Their row alone: a (?) is higher than the segments, and is gone once it was read; the arrow back from a folder is 28.
+fn App.pills_one(s: App) -> f32 {
+    if s.items.files { return if s.items.folder.is_empty() { PILLS } else { PILLS + 4.0 } }
+    if app.system.has_help(s, if s.pill_on(app.listing.ALL) { .Vault } else if s.pill_on(app.listing.DECOY) { .Decoy } else { .Sharing }) { PILLS_HELP } else { PILLS }
+}
+fn App.pills_high(s: App) -> f32 { s.pills_one() + s.decoy_line_high() + if s.pills_two() { 38.0 } else { 0.0 } }
+/// The bar at the foot: 6 over and under one line, or the two of a linked vault.
+pub fn App.foot_high(s: App) -> f32 { if s.by_key || s.sharing.linked_said.is_empty() { 25.0 } else { FOOT } }
 
 /// Twenty under the bar, the pills, what is to be known, and Password health.
-fn App.top_high(s: App) -> f32 { ASIDE + s.pills_high() + GAP + s.over_list() + HEALTH }
+fn App.top_high(s: App) -> f32 { ASIDE + s.pills_high() + GAP + s.over_list() + if s.shows_health() { HEALTH } else { -GAP } }
 /// The same over the files and over another person's logins, which have a list of their own: it scrolls where three rows would not be left.
-fn App.fixed_high(s: App) -> f32 { std.num.min(ASIDE + s.pills_high() + GAP + s.over_list(), std.num.max(s.h - s.bar_high() - FOOT - 3.0 * ROW, ROW)) }
+fn App.fixed_high(s: App) -> f32 { std.num.min(ASIDE + s.pills_high() + GAP + s.over_list(), std.num.max(s.h - s.bar_high() - s.foot_high() - 3.0 * ROW, ROW)) }
 
 /// How high the lines over the list are together.
 pub fn App.over_list(s: App) -> f32 {
@@ -1044,7 +1069,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Settle { record, how } => s.todo.push(.Settle { record: move record, how: move how })
         .Up => { s.up() }
         .PageDone => { while !s.path.is_empty() { s.up() } }
-        .Find => { s.path = []; c.focus(s.search_id()) }
+        .Find => { s.path = []; s.finding = true; c.focus(s.search_id()) }
         .Escape => {
             if s.menu != 0 { s.menu = 0 }
             else if s.sheet != .None { cancel(mut s) }
@@ -1057,6 +1082,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             if s.menu == MENU_KIND && s.open.there() { s.ways = try { app.listing.ways(s.open.index)? } catch { app.call.Fault { .. } => [] } }
         }
         .MenuClosed => s.menu = 0,
+        .MenuAt { x, y, which, at } => s.menu_at = app.MenuPlace { x, y, which, at },
         .UploadPhoto => { s.menu = 0; if s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding && s.asks.is_empty() { s.ask(.Run, .Photos { most: 1 }, .Way { wanted: .Photo }) } }
 
         .Add => { s.menu = 0; if s.open.there() { s.close_form(); s.sheet = .Login { id: "" } } else { add_locked(mut s) } }
@@ -1069,7 +1095,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .ToSetupKey => { s.code_error = ""; s.typed[KEY].wipe(); s.under = std.mem.replace(mut s.sheet, .SetupKey) }
         .AddKey => if s.sheet == .SetupKey { s.todo.push(.AddKey) },
         .NoCode => { if std.mem.replace(mut s.totp, .None) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
-        .Label { label } => { s.menu = 0; s.label = label }
+        .Label { label } => { s.menu = 0; if s.sheet is .Login { .. } { s.label = label } else if s.page_entry() is .Some(i) { if s.open.contents.entries[i].label != label { s.todo.push(.Relabel { id: s.open.contents.entries[i].id.clone(), label }) } } }
         .Factor { method } => { s.menu = 0; s.factor = method }
         .Choose { at } => if at < TYPED { s.choosing = at; s.menu = MENU_CHOICE },
         .Chosen { value } => { s.menu = 0; if s.choosing < TYPED { let _ = s.typed[s.choosing].set(value) } }
@@ -1163,7 +1189,7 @@ fn App.base(s: App) -> ui.Id { if s.has_edge() { ui.key("root").child("foot").ch
 
 /// The + over the list.
 pub fn App.plus_id(s: App) -> ui.Id { s.base().child("list").child("mid").child("adding").child("add").child("do") }
-pub fn App.search_id(s: App) -> ui.Id { s.base().child("list").child(if s.search_apart() { "bar" } else { "top" }).child("q") }
+pub fn App.search_id(s: App) -> ui.Id { s.base().child("list").child("top").child("find").child("q") }
 
 /// Whether a field took what was typed or pasted, for the form's line of what went wrong.
 fn App.took(mut s: App, whole: bool) {

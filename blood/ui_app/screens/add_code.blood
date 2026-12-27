@@ -87,7 +87,7 @@ fn draw_link_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         let body = app.look.font(app.look.BODY, ui.FACE_REGULAR)
         app.look.section(mut v, "code", s.t("One-time code"), c) { mut v =>
             if !t.issuer.is_empty() { plain_row(mut v, "for", s.t("For"), app.look.fit(mut v, t.issuer, body, wide - 160.0), c) }
-            if !t.issuer.is_empty() && !t.account.is_empty() { app.look.rule(mut v, "l", c) }
+            if !t.issuer.is_empty() && !t.account.is_empty() { row_rule(mut v, "l", c) }
             if !t.account.is_empty() { plain_row(mut v, "account", s.t("Account"), app.look.fit(mut v, t.account, body, wide - 160.0), c) }
         }
         let (first, rest) = link_logins(s, t)
@@ -95,7 +95,7 @@ fn draw_link_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if !first.is_empty() { app.look.section(mut v, "first", s.t("Suggested"), c) { mut v => for i in first { link_row_to(s, mut v, i, wide, c) } } }
             do_row(s, mut v, "new", "plus", s.t("New login with this code"), app.look.BODY, c, .Items { msg: .LinkNew })
             app.look.section(mut v, "all", s.t("All logins"), c) { mut v =>
-                let st = v.style(ui.Style { caret_ink: .Some(c.primary), pad: ui.Insets.xy(10.0, 7.0), radius: 8.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: body })
+                let st = v.style(ui.Style { caret_ink: .Some(c.primary), pad: ui.Insets.xy(10.0, 7.0), radius: 8.0, bg: .Some(c.high), color: .Some(c.word), border_w: 1.0, border: .Some(c.line), font: body })
                 v.text_field("find", s.t("Search"), s.items.name, ui.FieldSpec { style: st }) { move change => .Items { msg: .Name { change: move change } } }
                 for n in 0..std.num.min(rest.len(), LINK_ROWS) { link_row_to(s, mut v, rest[n], wide, c) }
             }

@@ -55,7 +55,7 @@ test "the pill: the whole vault, what is shared, what the decoy shows; each its 
             for size in app.walk.SIZES {
                 w.resize(size.0, size.1)
                 assert w.outside().is_empty() && app.layout.wrong(w) == ""
-                assert w.s.list_height() >= app.ROW && w.s.bar_high() + w.s.list_height() + app.FOOT <= size.1
+                assert w.s.list_height() >= app.ROW && w.s.bar_high() + w.s.list_height() + w.s.foot_high() <= size.1
             }
         }
         // What stands under the pills is whole, over the list, in a window with room.

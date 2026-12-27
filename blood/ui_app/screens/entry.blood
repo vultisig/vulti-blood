@@ -2,6 +2,27 @@
 // site's logins, health, settings (VaultViews.swift, ItemViews.swift, HealthViews.swift).
 namespace app
 
+/// The round grounds of the window's bar, over what scrolls under them.
+/// What stands on the bar at the top: the system's glass, as it looks over the page.
+fn glass(c: app.look.Ink) -> ui.Style { ui.Style { corners: .Capsule, bg: .Some(c.raised), border_w: 1.0, border: .Some(c.shine), shadow_blur: 24.0, shadow_dy: 4.0, shadow_alpha: 0.16 } }
+
+/// The bar's words, which macOS draws a little fainter than the page's.
+fn bar_ink(s: App, c: app.look.Ink) -> ui.Color { app.look.plain(s.dark, c.surface, if s.dark { 0.9 } else { 0.7 }) }
+
+/// A button of the window's bar on a ground of its own: a symbol of 17 in a round of 36, or words.
+fn bar_button(s: App, mut v: ui.View<Msg>, key: str, name: str, sign: str, ink: ui.Color, c: app.look.Ink, move msg: Msg, menu: bool = false) {
+    let wide: f32 = if sign.is_empty() { v.measure_text(name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)) + 16.0 } else { 36.0 }
+    v.stack(key, ui.Box.fixed(wide, 36.0)) { mut v =>
+        let st = v.style(ui.Style { color: .Some(ui.Color.clear()), hover_bg: .Some(c.raised), pressed_bg: .Some(ui.Color.over_srgb(c.raised, c.primary, 0.16)), ..glass(c) })
+        v.button_box("do", name, .Fill, .Fill, st, move msg)
+        if menu { v.describe_role(.PopUpButton) }
+        v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.decorative()
+            if sign.is_empty() { app.look.say(mut v, "t", name, app.look.BODY, ui.FACE_SEMIBOLD, ink) } else { app.look.symbol(mut v, "s", sign, 17.0, ink) }
+        }
+    }
+}
+
 /// A page over the list: its name, and the way back.
 @inline
 fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui.View<Msg>| -> (), body: |mut ui.View<Msg>| -> ()) {
@@ -9,19 +30,19 @@ fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui
     v.col("over", ui.Box.fill()) { mut v =>
         if sheet { v.describe_dialog(); v.describe_name(title) }
         // In a sheet the bar is macOS's, 48 with the line under it.
-        let bar = if sheet { v.style(ui.Style { bg: .Some(c.raised) }) } else { ui.StyleId.none() }
-        v.row("top", ui.Box { style: bar, h: .Fixed { pt: if sheet { SHEET_TOP - 1.0 } else { 52.0 } }, gap: 10.0, align: .Center, pad: ui.Insets { left: if sheet { if s.path.len() > 1 { 12.0 } else { 48.0 } } else { s.bar_left() }, top: 0.0, right: 16.0, bottom: 0.0 } }) { mut v =>
-            if !sheet || s.path.len() > 1 { app.look.round(mut v, "back", s.t("Back"), "chevron.left", c, .Up) }
-            let short = app.look.fit(mut v, title, app.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(s.page_wide() - if sheet { 110.0 } else { 360.0 }, 80.0))
-            app.look.say(mut v, "name", short, 15.0, ui.FACE_SEMIBOLD, c.text)
+        let bar = if sheet { v.style(sheet_bar(s, c)) } else { ui.StyleId.none() }
+        v.row("top", ui.Box { style: bar, h: .Fixed { pt: if sheet { SHEET_TOP } else { 52.0 } }, gap: if sheet { 8.0 } else { 12.0 }, align: .Center, pad: ui.Insets { left: if sheet { if s.path.len() > 1 { 10.0 } else { 48.0 } } else { s.bar_left() }, top: if sheet { 1.5 } else { 0.0 }, right: if sheet { 16.0 } else { 8.0 }, bottom: 0.0 } }) { mut v =>
+            if !sheet { bar_button(s, mut v, "back", s.t("Back"), "chevron.left", bar_ink(s, c), c, .Up) } else if s.path.len() > 1 { app.look.round(mut v, "back", s.t("Back"), "chevron.left", c, .Up) }
+            let pt: f32 = if sheet { app.look.BODY } else { 15.0 }
+            let short = app.look.fit(mut v, title, app.look.font(pt, if sheet { ui.FACE_BOLD } else { ui.FACE_SEMIBOLD }), std.num.max(s.page_wide() - if sheet { 110.0 } else { 270.0 }, 14.0))
+            app.look.say(mut v, "name", short, pt, if sheet { ui.FACE_BOLD } else { ui.FACE_SEMIBOLD }, bar_ink(s, c))
             v.describe_heading()
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            tools(mut v)
+            v.row("tools", ui.Box { w: .Hug, gap: 8.5, align: .Center }) { mut v => tools(mut v) }
         }
-        if sheet { v.rect("under", ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } }) }
         let side = s.side()
-        v.scroll(s.page_key(), ui.Box { h: .Fill, gap: 10.0, pad: ui.Insets { left: side, top: 20.0, right: side, bottom: 24.0 } }) { mut v => body(mut v) }
-        if sheet {
+        v.scroll(s.page_key(), ui.Box { h: .Fill, gap: 10.0, pad: ui.Insets { left: side, top: 20.0, right: side, bottom: if sheet { 20.0 } else { 24.0 } } }) { mut v => body(mut v) }
+        if sheet && s.path.len() == 1 {
             sheet_end(mut v, c) { mut v => say_button(s, mut v, "done", "Done", .Filled, true, c, .PageDone) }
         }
     }
@@ -34,15 +55,15 @@ const VALUE_ROW: f32 = 37.5
 /// `CopyRow`: a value with a copy icon; a secret one is masked until revealed.
 fn copy_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: str, hidden: bool, c: app.look.Ink, mask: str = "••••••••••") {
     v.row(key, ui.Box { min_h: VALUE_ROW, gap: 10.0, align: .Center }) { mut v =>
-        app.look.say(mut v, "label", label, app.look.BODY, ui.FACE_REGULAR, c.text)
+        app.look.say(mut v, "label", label, app.look.BODY, ui.FACE_REGULAR, c.word)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         let masked = hidden && s.reveal != key
         let face = if hidden { ui.FACE_MONO } else { ui.FACE_REGULAR }
         let room = s.column() - 230.0
         let text = if masked { mask.clone() } else { app.look.fit(mut v, value, app.look.font(app.look.BODY, face), room) }
         // A revealed one is drawn by the toolkit out of its store, and wiped after the frame.
-        if hidden && !masked { if s.seen is .Some(cell) { v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font: ui.Font.sized(app.look.BODY, face), style: v.style(ui.Style { color: .Some(c.soft), bg: .Some(ui.Color.clear()), border_w: 0.0 }), min_rows: 1u64, hug: true }, true) } }
-        else { app.look.say(mut v, "value", text, app.look.BODY, face, c.soft) }
+        if hidden && !masked { if s.seen is .Some(cell) { v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font: ui.Font.sized(app.look.BODY, face), style: v.style(ui.Style { color: .Some(c.dim), bg: .Some(ui.Color.clear()), border_w: 0.0 }), min_rows: 1u64, hug: true }, true) } }
+        else { app.look.say(mut v, "value", text, app.look.BODY, face, c.dim) }
         std.text.zeroize(mut text)
         if hidden { app.look.eye(mut v, s.t(if masked { "Reveal" } else { "Hide" }), !masked, c, .Reveal { key: key.clone() }) }
         let done = s.copied == "$id/$key"
@@ -53,9 +74,9 @@ fn copy_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: s
 
 fn plain_row(mut v: ui.View<Msg>, key: str, label: str, value: str, c: app.look.Ink) {
     v.row(key, ui.Box { min_h: PLAIN_ROW, gap: 10.0, align: .Center }) { mut v =>
-        app.look.say(mut v, "label", label, app.look.BODY, ui.FACE_REGULAR, c.text)
+        app.look.say(mut v, "label", label, app.look.BODY, ui.FACE_REGULAR, c.word)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-        app.look.say(mut v, "value", value, app.look.BODY, ui.FACE_REGULAR, c.soft)
+        app.look.say(mut v, "value", value, app.look.BODY, ui.FACE_REGULAR, c.dim)
     }
 }
 
@@ -64,8 +85,8 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     if e.item is .Some(it) { draw_item(s, mut v, e, it, c); return }
     if e.file is .Some(f) { draw_file(s, mut v, e, f, c); return }
     over(s, mut v, app.listing.site_name(e.host), c, { mut v =>
-        if (e.passkey.is_none() || !e.password.is_empty()) && site_url(e).is_some() { app.look.icon(mut v, "site", s.t("Open site"), "safari", c.primary, .OpenSite) }
-        if e.passkey.is_none() { say_button(s, mut v, "edit", "Edit", .Link, true, c, .EditEntry) }
+        if (e.passkey.is_none() || !e.password.is_empty()) && site_url(e).is_some() { bar_button(s, mut v, "site", s.t("Open site"), "safari", c.primary, c, .OpenSite) }
+        if e.passkey.is_none() { bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .EditEntry) }
     }) { mut v =>
         if e.retired_at > 0 {
             app.look.section(mut v, "retired", "", c) { mut v =>
@@ -77,13 +98,13 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
         if !(e.username.is_empty() && e.password.is_empty()) && !(e.passkey.is_some() && e.password.is_empty()) {
             app.look.section(mut v, "login", "", c) { mut v =>
                 copy_row(s, mut v, e.id, "username", s.t("Username"), e.username, false, c)
-                app.look.rule(mut v, "r", c)
+                row_rule(mut v, "r", c)
                 copy_row(s, mut v, e.id, "password", s.t("Password"), e.password, true, c)
             }
         }
         if e.totp is .Some(t) { app.look.section(mut v, "totp", "", c) { mut v => code_row(s, mut v, e.id, t, c) } }
         if e.second_factor is .Some(f) { app.look.section(mut v, "factor", "", c) { mut v => plain_row(mut v, "f", s.t("Other two-factor"), if f.detail.is_empty() || factor_name(f.method).is_empty() { "${s.t(factor_name(f.method))}${f.detail}" } else { "${s.t(factor_name(f.method))} · ${f.detail}" }, c) } }
-        app.look.section(mut v, "label", "", c) { mut v => plain_row(mut v, "l", s.t("Label"), app.listing.label_name(e.label, list_model.LABEL, s.words), c) }
+        app.look.section(mut v, "label", "", c) { mut v => v.row("l", ui.Box { h: .Fixed { pt: VALUE_ROW }, align: .Center }) { mut v => row_name(mut v, s.t("Label"), c); v.spacer("gap", .Fill, .Fixed { pt: 1.0 }); pop_up(mut v, "pick", s.t("Label"), app.listing.label_name(e.label, list_model.LABEL, s.words), c, .Menu { which: MENU_LABEL }); menu_hears(s, mut v, MENU_LABEL, true) } }
         health_section(s, mut v, e, c)
         use_section(s, mut v, e, c)
         let page = if e.login_url is .Some(u) { login_page.normalize_login_url(u, e.host) } else { Option<str>.None }
@@ -93,7 +114,7 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
                 if !e.alt_hosts.is_empty() { plain_row(mut v, "alt", s.t("Alternate sites"), std.text.join(e.alt_hosts, ", "), c) }
             }
         }
-        if !e.notes.is_empty() { app.look.section(mut v, "notes", s.t("Notes"), c) { mut v => app.look.wrap(mut v, "n", e.notes, app.look.BODY, c.text) } }
+        if !e.notes.is_empty() { app.look.section(mut v, "notes", s.t("Notes"), c) { mut v => app.look.wrap(mut v, "n", e.notes, app.look.BODY, c.word) } }
         if !e.password_history.is_empty() {
             app.look.section(mut v, "history", s.words.with("Password history ({0})", ["${e.password_history.len()}"]), c) { mut v =>
                 for n in 0..e.password_history.len() {
@@ -111,14 +132,70 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     }
 }
 
+/// A site's logins (`SitePage`, VaultViews.swift 2463 to 2582): those in Recent first, the newest first, then the rest by username.
 fn draw_site(s: App, mut v: ui.View<Msg>, name: str, c: app.look.Ink) {
     over(s, mut v, name, c, { _v => () }) { mut v =>
-        app.look.section(mut v, "logins", "", c) { mut v =>
-            // As the core has them now: a login that went is gone from here too.
-            for g in s.shown.sites {
-                if g.1 != name { continue }
-                for r in g.2 { draw_entry_row(s, mut v, r.to_u64(), false, r.to_u64(), false, c) }
+        let used = s.used()
+        let all: Vec<(u64, u64)> = []
+        // As the core has them now: a login that went is gone from here too.
+        for g in s.shown.sites { if g.1 == name { for r in g.2 { if r.to_u64() < s.open.contents.entries.len() { all.push((r.to_u64(), used.lookup(s.open.contents.entries[r.to_u64()].id) ?? 0)) } } } }
+        if all.is_empty() { v.row("gone", ui.Box { h: .Fixed { pt: 200.0 }, align: .Center, justify: .Center }) { mut v => app.look.say(mut v, "t", s.t("Deleted"), app.look.BODY, ui.FACE_REGULAR, c.note) }; return }
+        std.slice.sort_by(mut all, |x, y| y.1.cmp(x.1))
+        let recent = 0u64
+        for x in all { if x.1 > 0 { recent += 1 } }
+        if recent == all.len() { recent = 0 }
+        v.col("site", ui.Box { gap: 10.0 }) { mut v =>
+            v.col("name", ui.Box { gap: 4.0, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
+                v.row("head", ui.Box { h: .Fixed { pt: 56.0 }, gap: 14.0, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 8.0 } }) { mut v =>
+                    v.row("letter", ui.Box { style: v.style(ui.Style { corners: .Squircle, radius: 12.0, bg: .Some(c.primary) }), w: .Fixed { pt: 48.0 }, h: .Fixed { pt: 48.0 }, align: .Center, justify: .Center }) { mut v => app.look.say(mut v, "t", first_letter(name), app.look.TITLE, ui.FACE_SEMIBOLD, c.on_primary); v.decorative() }
+                    v.col("words", ui.Box { gap: 2.0 }) { mut v =>
+                        app.look.say(mut v, "t", app.look.fit(mut v, name, app.look.font(15.0, ui.FACE_SEMIBOLD), s.column() - 90.0), 15.0, ui.FACE_SEMIBOLD, c.text)
+                        v.describe_heading()
+                        app.look.say(mut v, "n", s.words.count(all.len(), "{0} accounts", []), app.look.SUB, ui.FACE_REGULAR, c.soft)
+                    }
+                }
+                if recent > 0 { v.row("recent", ui.Box { h: .Fixed { pt: 16.0 }, align: .Center }) { mut v => app.look.symbol_as(mut v, "s", "clock.arrow.circlepath", app.look.BODY, 3u8, c.word); v.spacer("gap", .Fixed { pt: 8.0 }, .Fixed { pt: 1.0 }); app.look.say(mut v, "t", s.t("Recent"), app.look.BODY, ui.FACE_BOLD, c.word); v.describe_heading() } }
             }
+            accounts(s, mut v, "first", all, 0, if recent > 0 { recent } else { all.len() }, c)
+        }
+        if recent > 0 {
+            v.col("rest", ui.Box { gap: 10.0, pad: ui.Insets { left: 0.0, top: 20.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+                v.row("all", ui.Box { pad: ui.Insets.xy(10.0, 0.0) }) { mut v => app.look.say(mut v, "t", s.t("All"), app.look.BODY, ui.FACE_BOLD, c.word); v.describe_heading() }
+                accounts(s, mut v, "rows", all, recent, all.len(), c)
+            }
+        }
+    }
+}
+
+fn first_letter(t: str) -> str { let out = ""; for ch in t.chars() { std.text.push_char(mut out, ch); break }; out.upper() }
+
+/// How high an account's row is: its letter's round of 34, 14 over and under it.
+const ACCOUNT: f32 = 62.0
+
+/// One box of them, a row each: the username's letter, the username, and what tells two of the same name apart.
+fn accounts(s: App, mut v: ui.View<Msg>, key: str, all: [(u64, u64)], from: u64, to: u64, c: app.look.Ink) {
+    v.col(key, ui.Box {}) { mut v =>
+        for i in from..to {
+            let row = all[i].0
+            let e = s.open.contents.entries[row]
+            let recent = all[i].1 > 0
+            let who = if e.username.is_empty() { s.t("No username") } else { e.username.clone() }
+            let when = s.words.with("Added {0}", [s.words.day(e.created_at)])
+            if e.updated_at > e.created_at + 60 { when.push(" · "); when.push(s.words.with("changed {0}", [s.words.day(e.updated_at)])) }
+            let said = if recent { "$who, ${s.t("Recent")}, $when" } else { "$who, $when" }
+            if s.has_passkey(row) { said.push(", ${s.t("Passkey")}") }
+            if s.is_shared(e.id) { said.push(", ${s.t("Shared")}") }
+            if s.is_decoy(e.id) { said.push(", ${s.t("In decoy")}") }
+            pressed_row(mut v, i, false, said, "", ACCOUNT, c, .Open { id: e.id.clone() }, { mut v =>
+                v.row("round", ui.Box { style: v.style(ui.Style { corners: .Circle, bg: .Some(app.look.mixed(c.box, c.primary, 0.14)) }), w: .Fixed { pt: 34.0 }, h: .Fixed { pt: 34.0 }, align: .Center, justify: .Center }) { mut v => app.look.say(mut v, "t", if e.username.is_empty() { "?" } else { first_letter(e.username) }, app.look.BODY, ui.FACE_BOLD, c.primary); v.decorative() }
+                v.spacer("by", .Fixed { pt: 4.0 }, .Fixed { pt: 1.0 })
+                two_lines(mut v, who, when, s.column() - 260.0, app.look.Ink { word: if e.username.is_empty() { c.soft } else { c.text }, dim: c.soft, ..c }, recent)
+                v.spacer("rest", .Fill, .Fixed { pt: 1.0 })
+                if s.has_passkey(row) { v.row("passkey", ui.Box { w: .Hug }) { mut v => app.look.symbol(mut v, "s", "person.badge.key.fill", app.look.BODY, c.dim) } }
+                if e.totp.is_some() { v.row("code", ui.Box { w: .Hug }) { mut v => app.look.symbol(mut v, "s", "clock.badge.checkmark", app.look.BODY, c.dim) } }
+                if s.is_shared(e.id) { tag(s, mut v, "shared", s.t("shared"), "", c.green); v.decorative() }
+                if s.is_decoy(e.id) { tag(s, mut v, "decoy", s.t("decoy"), "", c.decoy); v.decorative() }
+            }, .Some(.Entry { id: e.id.clone() }), Edge { boxed: true, first: i == from, last: i + 1 == to, side: 0.0 })
         }
     }
 }
@@ -128,8 +205,8 @@ fn draw_site(s: App, mut v: ui.View<Msg>, name: str, c: app.look.Ink) {
 /// How round macOS makes a sheet and an alert, and a sheet's width and bars.
 const ROUND: f32 = 26.0
 const SHEET: f32 = 470.0
-const SHEET_TOP: f32 = 48.0
-const SHEET_END: f32 = 61.0
+const SHEET_TOP: f32 = 47.5
+const SHEET_END: f32 = 65.0
 fn App.sheet_wide(s: App) -> f32 { std.num.min(SHEET, std.num.max(s.w - 16.0, 200.0)) }
 
 /// What lies over the window and dims it, with `body` in the middle: a sheet, an alert.
@@ -150,7 +227,7 @@ fn sheet(s: App, mut v: ui.View<Msg>, title: str, high: f32, c: app.look.Ink, bu
             v.describe_dialog()
             v.describe_name(if title.is_empty() { unseen_title(s) } else { title })
             v.key(.Escape, ui.Mods {}, .Cancel)
-            sheet_top(mut v, title, s.sheet_wide() - 68.0, c)
+            sheet_top(s, mut v, title, s.sheet_wide() - 68.0, c)
             v.scroll(s.rows_key(), ui.Box { h: if high > 0.0 { .Fill } else { .Hug }, max_h: most - SHEET_TOP - SHEET_END, gap: 10.0, pad: ui.Insets.all(20.0) }) { mut v => body(mut v) }
             sheet_end(mut v, c) { mut v => buttons(mut v) }
         }
@@ -166,22 +243,24 @@ fn unseen_title(s: App) -> str {
     }
 }
 
-fn sheet_top(mut v: ui.View<Msg>, title: str, room: f32, c: app.look.Ink) {
-    v.row("top", ui.Box { style: v.style(ui.Style { bg: .Some(c.raised), radii: .Some(ui.CornerRadii.new(ROUND, ROUND, 0.0, 0.0)) }), h: .Fixed { pt: SHEET_TOP - 1.0 }, align: .Center, pad: ui.Insets { left: 48.0, top: 0.0, right: 20.0, bottom: 0.0 } }) { mut v =>
-        if !title.is_empty() { app.look.say(mut v, "name", app.look.fit(mut v, title, app.look.font(15.0, ui.FACE_SEMIBOLD), room), 15.0, ui.FACE_SEMIBOLD, c.text); v.describe_heading() }
+/// A sheet's bar at the top, and its shade on what scrolls under it, which is not to be seen in the dark.
+fn sheet_bar(s: App, c: app.look.Ink) -> ui.Style { ui.Style { overlay: true, bg: .Some(c.head), shadow_blur: 3.0, shadow_dy: 0.5, shadow_alpha: if s.dark { 0.0 } else { 0.3 } } }
+
+fn sheet_top(s: App, mut v: ui.View<Msg>, title: str, room: f32, c: app.look.Ink) {
+    v.row("top", ui.Box { style: v.style(ui.Style { radii: .Some(ui.CornerRadii.new(ROUND, ROUND, 0.0, 0.0)), ..sheet_bar(s, c) }), h: .Fixed { pt: SHEET_TOP }, align: .Center, pad: ui.Insets { left: 48.0, top: 0.0, right: 20.0, bottom: 0.0 } }) { mut v =>
+        if !title.is_empty() { app.look.say(mut v, "name", app.look.fit(mut v, title, app.look.font(app.look.BODY, ui.FACE_BOLD), room), app.look.BODY, ui.FACE_BOLD, bar_ink(s, c)); v.describe_heading() }
     }
-    v.rect("under", ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } })
 }
 
 @inline
 fn sheet_end(mut v: ui.View<Msg>, c: app.look.Ink, buttons: |mut ui.View<Msg>| -> ()) {
-    v.rect("edge", ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } })
-    v.row("end", ui.Box { style: v.style(ui.Style { bg: .Some(c.raised), radii: .Some(ui.CornerRadii.new(0.0, 0.0, ROUND, ROUND)) }), h: .Fixed { pt: SHEET_END - 1.0 }, gap: 8.0, align: .Center, justify: .End, pad: ui.Insets.xy(20.0, 0.0) }) { mut v => buttons(mut v) }
+    v.rect("edge", ui.Box { style: v.style(ui.Style { bg: .Some(c.edge) }), h: .Fixed { pt: 1.0 } })
+    v.row("end", ui.Box { style: v.style(ui.Style { bg: .Some(c.foot), radii: .Some(ui.CornerRadii.new(0.0, 0.0, ROUND, ROUND)) }), h: .Fixed { pt: SHEET_END - 1.0 }, gap: 8.0, align: .Center, justify: .End, pad: ui.Insets.xy(20.0, 0.0) }) { mut v => buttons(mut v) }
 }
 
 /// The one field a question has: white, with what is wanted in it.
 fn word_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    let st = v.style(ui.Style { caret_ink: .Some(c.primary), pad: ui.Insets.xy(6.0, 4.0), radius: 6.0, bg: .Some(if s.dark { c.high } else { ui.Color.from_rgb(0xFFFFFF, 1.0) }), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
+    let st = v.style(ui.Style { caret_ink: .Some(c.primary), pad: ui.Insets.xy(6.0, 4.0), radius: 6.0, bg: .Some(if s.dark { c.high } else { ui.Color.from_rgb(0xFFFFFF, 1.0) }), color: .Some(c.word), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
     v.text_field("f$WORD", s.t("Type DELETE"), s.fields[WORD], ui.FieldSpec { style: st, h: .Fixed { pt: 24.0 } }) { move change => .Edit { at: WORD, change: move change } }
 }
 
@@ -206,37 +285,63 @@ fn sheet_buttons(s: App, mut v: ui.View<Msg>, go: str, on: bool, c: app.look.Ink
     say_button(s, mut v, "go", go, .Filled, on, c, move msg)
 }
 
-/// A question as macOS's alert has it: 260 wide, the title and the text, two capsules under them, Cancel at the left. The one
-/// that deletes is red and Return does not press it. Where the words are too long for two beside one another, they lie one over the other.
-@inline
-fn question(s: App, mut v: ui.View<Msg>, title: str, text: str, go: str, on: bool, c: app.look.Ink, move msg: Msg) { question_with(s, mut v, title, text, ("Cancel", .Cancel), go, on, c, move msg) { _v => () } }
+/// A question of the system's own kind (`.alert`): what it asks, and its two buttons, the one that does it in red. `field`: DELETE is to be typed.
+pub struct AskBox { title: str, text: str = "", no: Option<(str, Msg)> = .None, go: str, on: bool = true, msg: Msg, field: bool = false }
 
-@inline
-fn question_with(s: App, mut v: ui.View<Msg>, title: str, text: str, no: (str, Msg), go: str, on: bool, c: app.look.Ink, move msg: Msg, field: |mut ui.View<Msg>| -> ()) {
+/// The button that changes nothing.
+fn AskBox.keep(q: AskBox) -> (str, Msg) { if q.no is .Some(x) { x.clone() } else { ("Cancel", .Cancel) } }
+
+/// The question that is open.
+fn App.to_ask(s: App) -> Option<AskBox> {
+    match s.sheet {
+        .AskDelete { id } => .Some(ask_delete(s, id))
+        .AskVault => .Some(AskBox { title: s.t("Delete vault"), text: s.keeps_line(), go: "Delete vault", on: s.can_save(), msg: .DeleteVault, field: true })
+        .Items { sheet } => match sheet { .AskFolder { path } => .Some(ask_folder(s, path)), .AskPasskey { id } => .Some(ask_passkey(s, id)), _ => .None }
+        .Sharing { sheet } => match sheet { .AskCsv => .Some(ask_csv(s)), .CsvSaved => .Some(ask_csv_saved(s)), .AskLeave => .Some(ask_leave(s)), .AskRemove { id } => .Some(ask_remove(s, id)), _ => .None }
+        .System { sheet } => match sheet { .AskCosigner { id } => app.system.cosigner_question(s, id), _ => .None }
+        _ => .None
+    }
+}
+
+/// The system's own alert, on a window of the system's.
+pub fn ask_shell<Win>(s: App, mut sh: ui.app.Shell<Win, Msg>) {
+    if !s.real { return }
+    let .Some(q) = s.to_ask() else { return }
+    sh.alert(ui.Alert {
+        title: q.title.clone(), text: q.text.clone()
+        buttons: [ui.AlertButton { title: s.t(q.go), role: .Destructive, enabled: q.on, msg: q.msg.clone() }, ui.AlertButton { title: s.t(q.keep().0), role: .Cancel, msg: q.keep().1 }]
+        field: if q.field { .Some(ui.AlertField { label: s.t("Type DELETE") }) } else { .None }
+    })
+}
+
+/// The same where there is no such window.
+fn draw_asked(s: App, mut v: ui.View<Msg>, q: AskBox, c: app.look.Ink) {
+    if s.real { return }
     over_all(mut v) { mut v =>
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.raised), radius: ROUND, border_w: 1.0, border: .Some(c.rule), pad: ui.Insets { left: 15.0, top: 19.0, right: 15.0, bottom: 15.0 } })
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: std.num.min(260.0, std.num.max(s.w - 16.0, 200.0)) }, gap: 10.0 }) { mut v =>
             v.describe_dialog()
-            v.describe_name(title)
+            v.describe_name(q.title)
             v.key(.Escape, ui.Mods {}, .Cancel)
             v.col("words", ui.Box { gap: 10.0, pad: ui.Insets.xy(6.0, 0.0) }) { mut v =>
-                v.text_box("title", title, .Fill, .Hug, v.style(ui.Style { font: ui.Font.aligned(app.look.BODY, ui.FACE_BOLD, if text.is_empty() { .Center } else { .Left }), color: .Some(c.text) }))
+                v.text_box("title", q.title, .Fill, .Hug, v.style(ui.Style { font: app.look.font_at(app.look.BODY, ui.FACE_BOLD, if q.text.is_empty() { .Center } else { .Left }), color: .Some(c.word) }))
                 v.describe_heading()
-                if !text.is_empty() { app.look.wrap(mut v, "text", text, app.look.BODY, c.text) }
-                field(mut v)
+                if !q.text.is_empty() { app.look.wrap(mut v, "text", q.text, app.look.BODY, c.word) }
+                if q.field { word_field(s, mut v, c) }
             }
             let f = app.look.font(app.look.BODY, ui.FACE_REGULAR)
-            let apart = v.measure_text(s.t(go), f) > 100.0 || v.measure_text(s.t(no.0), f) > 100.0
-            let (keep, does) = (s.t(no.0), s.t(go))
+            let apart = v.measure_text(s.t(q.go), f) > 100.0 || v.measure_text(s.t(q.keep().0), f) > 100.0
+            let (keep, does) = (s.t(q.keep().0), s.t(q.go))
+            let no = q.keep().1
             if apart {
                 v.col("buttons", ui.Box { gap: 6.0 }) { mut v =>
-                    app.look.capsule(mut v, "go", does, true, on, c, msg.clone())
-                    app.look.capsule(mut v, "cancel", keep, false, true, c, no.1.clone())
+                    app.look.capsule(mut v, "go", does, true, q.on, c, q.msg.clone())
+                    app.look.capsule(mut v, "cancel", keep, false, true, c, move no)
                 }
             } else {
                 v.row("buttons", ui.Box { gap: 6.0 }) { mut v =>
-                    app.look.capsule(mut v, "cancel", keep, false, true, c, no.1.clone())
-                    app.look.capsule(mut v, "go", does, true, on, c, msg.clone())
+                    app.look.capsule(mut v, "cancel", keep, false, true, c, move no)
+                    app.look.capsule(mut v, "go", does, true, q.on, c, q.msg.clone())
                 }
             }
         }
@@ -261,12 +366,16 @@ fn draw_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             titled(mut v, "main", "", "", c) { mut v => secret(s, mut v, KEY, s.t("Setup key or otpauth:// link"), "", LINE, false, true, c) }
             if !s.code_error.is_empty() { app.look.wrap(mut v, "why", s.code_error, app.look.SMALL, c.error) }
         },
-        .AskDelete { id } => {
-            let name = if s.entry(id) is .Some(i) { let e = s.open.contents.entries[i]; if e.item is .Some(it) { app.listing.item_title(it, s.words).0 } else if e.file is .Some(f) { f.label.clone() } else { e.host.clone() } } else { "" }
-            question(s, mut v, if s.entry(id) is .Some(i) && is_note(s.open.contents.entries[i]) { s.t("Delete this note?") } else { s.words.with("Delete {0}?", [name]) }, s.delete_hint(id), "Delete", true, c, .Delete)
-        },
-        .AskVault => question_with(s, mut v, s.t("Delete vault"), s.keeps_line(), ("Cancel", .Cancel), "Delete vault", s.can_save(), c, .DeleteVault) { mut v => word_field(s, mut v, c) },
+        .AskDelete { .. } => draw_asked_now(s, mut v, c)
+        .AskVault => draw_asked_now(s, mut v, c)
     }
+}
+
+pub fn draw_asked_now(s: App, mut v: ui.View<Msg>, c: app.look.Ink) { if s.to_ask() is .Some(q) { draw_asked(s, mut v, q, c) } }
+
+fn ask_delete(s: App, id: str) -> AskBox {
+    let name = if s.entry(id) is .Some(i) { let e = s.open.contents.entries[i]; if e.item is .Some(it) { app.listing.item_title(it, s.words).0 } else if e.file is .Some(f) { f.label.clone() } else { e.host.clone() } } else { "" }
+    AskBox { title: if s.entry(id) is .Some(i) && is_note(s.open.contents.entries[i]) { s.t("Delete this note?") } else { s.words.with("Delete {0}?", [name]) }, text: s.delete_hint(id), go: "Delete", msg: .Delete }
 }
 
 /// How high the Swift's form of a kind is on a Mac.
@@ -278,30 +387,30 @@ fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
     save_to(s, mut v, c)
     titled(mut v, "main", "", if s.edits_found() { s.t("Approve at next unlock.") } else { "" }, c) { mut v =>
         if s.edits_found() { plain_row(mut v, "site", s.t("Site"), s.fields[SITE].value, c) } else { plain(s, mut v, SITE, s.t("Site"), c) }
-        app.look.rule(mut v, "l1", c)
+        row_rule(mut v, "l1", c)
         plain(s, mut v, USER, s.t("Username"), c)
-        app.look.rule(mut v, "l2", c)
+        row_rule(mut v, "l2", c)
         typed_field(s, mut v, PASSWORD, s.t("Password"), "", "", LINE, false, true, true, c)
-        app.look.rule(mut v, "l3", c)
+        row_rule(mut v, "l3", c)
         if s.generated {
             let n = s.style.words
             v.row("words", ui.Box { h: .Fixed { pt: LINE }, gap: 6.0, align: .Center }) { mut v =>
-                app.look.say(mut v, "t", s.words.count(n.to_u64(), "{0} words", []), app.look.BODY, ui.FACE_REGULAR, c.text)
+                app.look.say(mut v, "t", s.words.count(n.to_u64(), "{0} words", []), app.look.BODY, ui.FACE_REGULAR, c.word)
                 v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
                 app.look.icon(mut v, "less", "−", "minus", c.primary, .Style { style: genpass.PasswordStyle { words: std.num.max(n - 1, 2), ..s.style } })
                 app.look.icon(mut v, "more", "+", "plus", c.primary, .Style { style: genpass.PasswordStyle { words: std.num.min(n + 1, 5), ..s.style } })
             }
-            app.look.rule(mut v, "l4", c)
+            row_rule(mut v, "l4", c)
             toggle(s, mut v, "digits", s.t("Numbers"), s.style.digits, .Style { style: genpass.PasswordStyle { digits: !s.style.digits, ..s.style } })
-            app.look.rule(mut v, "l5", c)
+            row_rule(mut v, "l5", c)
             toggle(s, mut v, "special", s.t("Special character"), s.style.special, .Style { style: genpass.PasswordStyle { special: !s.style.special, ..s.style } })
-            app.look.rule(mut v, "l6", c)
-            v.row("strength", ui.Box { pad: ui.Insets.xy(0.0, 8.0) }) { mut v => app.look.wrap(mut v, "t", "${app.b.ready(s.words, genpass.strength_line(s.style))} ${s.t("Turn off what a site does not allow; add a word to make up for it.")}", app.look.SMALL, c.soft) }
-            app.look.rule(mut v, "l7", c)
+            row_rule(mut v, "l6", c)
+            v.row("strength", ui.Box { pad: ui.Insets.xy(0.0, 8.0) }) { mut v => app.look.wrap(mut v, "t", "${app.b.ready(s.words, genpass.strength_line(s.style))} ${s.t("Turn off what a site does not allow; add a word to make up for it.")}", app.look.SMALL, c.dim) }
+            row_rule(mut v, "l7", c)
         }
         secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c)
         // For a new login the label and Quick access stand in the same box.
-        if !locked && !editing { app.look.rule(mut v, "l8", c); label_rows(s, mut v, c) }
+        if !locked && !editing { row_rule(mut v, "l8", c); label_rows(s, mut v, c) }
     }
     if locked { return }
     if editing {
@@ -311,14 +420,14 @@ fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
     app.look.section(mut v, "code", s.t("One-time code"), c) { mut v =>
         if s.totp is .Some(t) {
             code_row(s, mut v, "", t, c)
-            app.look.rule(mut v, "l1", c)
+            row_rule(mut v, "l1", c)
             toggle(s, mut v, "alone", s.t("Code on one device"), t.alone, .Alone)
-            app.look.rule(mut v, "l2", c)
+            row_rule(mut v, "l2", c)
             v.row("gone", ui.Box { h: .Fixed { pt: LINE }, align: .Center }) { mut v => say_button(s, mut v, "nocode", "Remove code", .Danger, true, c, .NoCode) }
         } else {
             scan_row(s, mut v, .Setup, "", c)
-            app.look.rule(mut v, "l1", c)
-            do_row(s, mut v, "setup", "keyboard", s.t("Enter setup key"), app.look.BODY, c, .ToSetupKey)
+            row_rule(mut v, "l1", c)
+            row_button(s, mut v, "setup", "Enter setup key", .Link, true, c, .ToSetupKey, "key")
         }
     }
     app.look.section(mut v, "factors", s.t("Other two-factor"), c) { mut v => factor_rows(s, mut v, c) }
@@ -326,14 +435,13 @@ fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
 
 /// The login's label, and whether Get finds it.
 fn label_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    v.row("label", ui.Box { h: .Fixed { pt: LINE }, align: .Center }) { mut v =>
-        app.look.say(mut v, "t", s.t("Label"), app.look.BODY, ui.FACE_REGULAR, c.text)
-        v.decorative()
+    v.row("label", ui.Box { h: .Fixed { pt: VALUE_ROW }, align: .Center }) { mut v =>
+        row_name(mut v, s.t("Label"), c)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-        app.look.button(mut v, "pick", app.listing.label_name(s.label, list_model.LABEL, s.words), .Link, true, c, .Menu { which: MENU_LABEL })
-        v.describe_role(.PopUpButton); v.describe_name("${s.t("Label")}, ${app.listing.label_name(s.label, list_model.LABEL, s.words)}")
+        pop_up(mut v, "pick", s.t("Label"), app.listing.label_name(s.label, list_model.LABEL, s.words), c, .Menu { which: MENU_LABEL })
+        menu_hears(s, mut v, MENU_LABEL, true)
     }
-    app.look.rule(mut v, "quickline", c)
+    row_rule(mut v, "quickline", c)
     toggle(s, mut v, "quick", s.t("Quick access"), s.quick, .Quick)
 }
 
@@ -341,7 +449,7 @@ fn label_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 pub fn draw(s: App, mut v: ui.View<Msg>) {
     let c = app.look.ink(s.dark)
-    v.stack("root", ui.Box { style: v.style(ui.Style { bg: .Some(c.surface), color: .Some(c.text) }), w: .Fill, h: .Fill }) { mut v =>
+    v.stack("root", ui.Box { style: v.style(ui.Style { bg: .Some(c.surface), color: .Some(c.word) }), w: .Fill, h: .Fill }) { mut v =>
         if s.has_edge() {
             v.col("foot", ui.Box.fill()) { mut v =>
                 if s.own.software { draw_software(s, mut v, c) }

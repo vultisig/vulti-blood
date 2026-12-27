@@ -16,40 +16,41 @@ fn draw_file_form(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
         app.look.section(mut v, "what", "", c) { mut v =>
             let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.sheet_wide() - 160.0)
             plain_row(mut v, "file", s.t("File"), short, c)
-            app.look.rule(mut v, "l", c)
+            row_rule(mut v, "l", c)
             plain_row(mut v, "size", s.t("Size"), s.file_size(size), c)
         }
         titled(mut v, "notes", "", "", c) { mut v => secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c) }
         // FileViews.swift:39
-        if s.at_locked_home() { app.look.wrap(mut v, "waits", s.t("Joins the vault at next unlock"), app.look.SMALL, c.soft) }
+        if s.at_locked_home() { app.look.wrap(mut v, "waits", s.t("Joins the vault at next unlock"), app.look.SMALL, c.dim) }
     }
 }
 
 /// `FileDetail`.
 fn draw_file(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, f: vault.entry.FileRef, c: app.look.Ink) {
     let here = s.items.here == f.blob
-    over(s, mut v, f.label, c, { mut v => say_button(s, mut v, "edit", "Edit", .Link, true, c, .Items { msg: .EditFile }) }) { mut v =>
+    over(s, mut v, f.label, c, { mut v => bar_button(s, mut v, "edit", s.t("Edit"), "", c.primary, c, .Items { msg: .EditFile }) }) { mut v =>
         app.look.section(mut v, "head", "", c) { mut v =>
             if here { file_peek(s, mut v, f, c) }
-            v.row("label", ui.Box { min_h: PLAIN_ROW, align: .Center }) { mut v => v.text_box("t", f.label, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_BOLD), color: .Some(c.text) })) }
-            app.look.rule(mut v, "l", c)
+            v.row("label", ui.Box { min_h: PLAIN_ROW, align: .Center }) { mut v => v.text_box("t", f.label, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_BOLD), color: .Some(c.word) })) }
+            row_rule(mut v, "l", c)
             plain_row(mut v, "file", s.t("File"), app.look.fit(mut v, f.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(120.0)), c)
-            app.look.rule(mut v, "m", c)
+            row_rule(mut v, "m", c)
             plain_row(mut v, "size", s.t("Size"), s.file_size(f.size), c)
         }
-        if !e.notes.is_empty() { app.look.section(mut v, "notes", "", c) { mut v => app.look.wrap(mut v, "n", e.notes, app.look.BODY, c.text) } }
+        if !e.notes.is_empty() { app.look.section(mut v, "notes", "", c) { mut v => app.look.wrap(mut v, "n", e.notes, app.look.BODY, c.word) } }
         shared_section(s, mut v, e.id, c)
-        if e.created_at > 0 { app.look.section(mut v, "use", "", c) { mut v => app.look.wrap(mut v, "added", s.added_and_used(e), app.look.BODY, c.soft) } }
+        if e.created_at > 0 { app.look.section(mut v, "use", "", c) { mut v => v.row("dates", ui.Box { min_h: PLAIN_ROW, align: .Center }) { mut v => app.look.wrap(mut v, "added", s.added_and_used(e), app.look.BODY, c.dim) } } }
         app.look.section(mut v, "where", "", c) { mut v =>
             if here { plain_row(mut v, "here", s.t("On this device"), "", c) }
             else {
                 plain_row(mut v, "away", s.t("Not on this device yet"), "", c)
-                app.look.wrap(mut v, "how", s.t("Unlock with a device that has it"), app.look.CALLOUT, c.soft)
+                app.look.wrap(mut v, "how", s.t("Unlock with a device that has it"), app.look.CALLOUT, c.dim)
             }
         }
         app.look.section(mut v, "do", "", c) { mut v =>
-            v.row("open", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }) { mut v => say_button(s, mut v, "b", "Open", .Link, here && !s.items.busy, c, .Items { msg: .OpenFile }) }
-            v.row("export", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }) { mut v => say_button(s, mut v, "b", "Export", .Link, here && !s.items.busy, c, .Items { msg: .Export }) }
+            v.row("open", ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v => say_button(s, mut v, "b", "Open", .Link, here && !s.items.busy, c, .Items { msg: .OpenFile }) }
+            row_rule(mut v, "x", c)
+            v.row("export", ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v => say_button(s, mut v, "b", "Export", .Link, here && !s.items.busy, c, .Items { msg: .Export }) }
             if s.items.no_preview { plain_row(mut v, "none", s.t("No preview. Use Export"), "", c) }
         }
         delete_row(s, mut v, c)
@@ -73,7 +74,7 @@ fn file_peek(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, c: app.look.In
             v.col("text", ui.Box { style: v.style(ui.Style { bg: .Some(c.surface), radius: 8.0, pad: ui.Insets.all(12.0) }), w: .Fill, h: .Fixed { pt: tall } }) { mut v =>
                 for n in 0..lines.len() {
                     v.row_ix(n, ui.Box { h: .Fixed { pt: PEEK_LINE } }) { mut v =>
-                        app.look.say(mut v, "t", lines[n], PEEK_PT, ui.FACE_MONO, c.text)
+                        app.look.say(mut v, "t", lines[n], PEEK_PT, ui.FACE_MONO, c.word)
                         v.decorative()
                     }
                 }
@@ -99,7 +100,7 @@ fn peek_box(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, tall: f32, c: a
         v.button_box("do", s.words.with("Preview of {0}", [if f.label.is_empty() { f.name.clone() } else { f.label.clone() }]), .Fill, .Fill, st, .Items { msg: .OpenFile })
         v.col("face", ui.Box { h: .Fill, gap: 6.0, align: .Center }) { mut v =>
             body(mut v)
-            app.look.say(mut v, "hint", s.t("Click to open"), 10.0, ui.FACE_REGULAR, c.soft)
+            app.look.say(mut v, "hint", s.t("Click to open"), 10.0, ui.FACE_REGULAR, c.dim)
             v.decorative()
         }
     }
