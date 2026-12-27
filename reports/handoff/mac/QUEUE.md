@@ -960,6 +960,12 @@ fork's session.
 (f) memory-size.md says "No call on the log is slower"; against main your own table says newLogin 1.23 and
 HiddenPicture.hide 1.10: please correct the page.
 
+**102. The size branch may go to the gate (2026-12-27).** Your constant-time check is accepted as evidence (not a
+proof; the cryptographer's list gets the two places not constant time in base and tip alike, and what was not judged).
+When D1 has started and passed, bring `vulti-wip/mac-size` up to main (a merge, never a replaced branch), say its tip
+here, and screens A takes it through push.sh and slow.sh on Linux in its turn. After it lands, repeat the function
+comparison on the new main once, so the record says what ships.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
