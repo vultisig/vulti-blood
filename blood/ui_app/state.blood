@@ -146,6 +146,8 @@ pub enum Msg {
     Wheel { dy: f32 }
     /// A screen reader goes to a row out of view.
     RevealRow { row: u64 }
+    /// A key in the list, on line `from`.
+    Row { from: u64, to: app.Hop }
     Open { id: str }
     Site { name: str }
     Settings
@@ -709,7 +711,7 @@ pub fn code_now(t: vault.entry.Totp, now: u64) -> Option<Code> {
 
 /// Where a secret field lies: every page and every sheet has its fields in one place.
 pub fn App.field_id(s: App, at: u64) -> ui.Id {
-    let from = if s.sheet == .None { ui.key("root").child("page").child("mid").child("fields") } else { ui.key("root").child("sheet").child("in").child("mid").child("panel").child("rows") }
+    let from = if s.sheet == .None { s.base().child("page").child("mid").child("fields") } else { s.base().child("sheet").child("in").child("mid").child("panel").child("rows") }
     let f = from.child("t$at")
     if at < TYPED && s.secure_now(at) { f.child("in") } else { f }
 }
@@ -828,7 +830,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.lay_out()
         }
         .More => { s.flat += app.listing.FLAT_MORE; s.lay_out() }
-        .RevealRow { row } => { let _ = s.list.reveal(row) }
+        .RevealRow { row } => s.show_line(row),
+        .Row { from, to } => if from < s.lines.len() { let i = s.row_after(from, to); s.show_line(i); c.focus(s.row_id(i)) },
         .Wheel { dy } => { let _ = s.list.scroll_by(dy) }
         .Open { id } => {
             if s.entry(id).is_none() { return }
@@ -844,7 +847,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Held => if !s.open.contents.pending.is_empty() { s.path = [.Held] }
         .Settle { record, how } => s.todo.push(.Settle { record: move record, how: move how })
         .Up => { s.up() }
-        .Find => { s.path = []; c.focus(search_id()) }
+        .Find => { s.path = []; c.focus(s.search_id()) }
         .Escape => {
             if s.menu != 0 { s.menu = 0 }
             else if s.sheet != .None { cancel(mut s) }
@@ -945,7 +948,10 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     }
 }
 
-pub fn search_id() -> ui.Id { ui.key("root").child("list").child("bar").child("q") }
+/// What the screens lie in: one box more while the foot says who may sign (`draw` in screens/entry.blood).
+fn App.base(s: App) -> ui.Id { if app.system.has_foot(s) { ui.key("root").child("foot").child("over") } else { ui.key("root") } }
+
+pub fn App.search_id(s: App) -> ui.Id { s.base().child("list").child("bar").child("q") }
 
 /// Whether a field took what was typed or pasted, for the form's line of what went wrong.
 fn App.took(mut s: App, whole: bool) {

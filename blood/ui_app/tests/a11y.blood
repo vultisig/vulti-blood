@@ -131,6 +131,25 @@ fn alone(all: Vec<Seen>, n: Seen) -> bool {
     true
 }
 
+/// The rows the down arrow comes to in the vault's list, from its first.
+fn by_arrows(mut w: app.walk.Walk, all: Vec<Seen>) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for i in 0..w.s.lines.len() {
+        let id = w.s.row_id(i)
+        if place(all, id.bits) == all.len() || !all[place(all, id.bits)].works() { continue }
+        w.scene.input_with(mut w.s, .Focus { id }, app.draw, app.walk.on)
+        break
+    }
+    for _ in 0..400 {
+        let id = w.scene.focused().bits
+        if id == 0 || out.contains(id) { return out }
+        out.push(id)
+        w.scene.input_with(mut w.s, .Key { key: .Down }, app.draw, app.walk.on)
+        w.draw()
+    }
+    out
+}
+
 /// Whether `b` lies over `a` in one column.
 fn upwards(a: Seen, b: Seen) -> bool { b.pane == a.pane && b.y + b.h <= a.y && b.x < a.x + a.w && a.x < b.x + b.w }
 
@@ -178,7 +197,8 @@ pub fn faults(mut w: app.walk.Walk, secrets: Vec<str>) -> Vec<str> {
         }
         last = .Some(i)
     }
-    for n in all { if n.works() && !n.off() && !order.contains(n.id) { out.push("tab: ${n.short()} is never reached") } }
+    let keyed = by_arrows(mut w, all)
+    for n in all { if n.works() && !n.off() && !order.contains(n.id) && !keyed.contains(n.id) { out.push("tab: ${n.short()} is never reached") } }
     out
 }
 

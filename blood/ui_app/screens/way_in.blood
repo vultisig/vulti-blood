@@ -128,7 +128,7 @@ fn found_row(s: App, mut v: ui.View<Msg>, i: u64, f: app.quick.Found, c: app.loo
     let title = if !f.kind.is_empty() { f.site.clone() } else if f.file is .Some(n) { n.clone() } else if !f.username.is_empty() { f.username.clone() }
         else { s.t(if f.totp.is_some() && f.password.is_empty() { "2FA code" } else { "(no username)" }) }
     let under = if f.kind == "card" { "" } else { f.site.clone() }
-    pressed_row(mut v, i, "${if under.is_empty() { title.clone() } else { "$title, $under" }}${if f.shared { ", ${s.t("Shared")}" } else { "" }}", "", ROW, c, .Pick { n: i }) { mut v => two_lines(mut v, title, under, std.num.min(s.w - 80.0, 440.0) - if f.shared { 60.0 } else { 0.0 }, c); if f.shared { shared_mark(s, mut v, c); v.decorative() } }
+    pressed_row(mut v, i, false, "${if under.is_empty() { title.clone() } else { "$title, $under" }}${if f.shared { ", ${s.t("Shared")}" } else { "" }}", "", ROW, c, .Pick { n: i }) { mut v => two_lines(mut v, title, under, std.num.min(s.w - 80.0, 440.0) - if f.shared { 60.0 } else { 0.0 }, c); if f.shared { shared_mark(s, mut v, c); v.decorative() } }
 }
 
 fn found_card(s: App, mut v: ui.View<Msg>, f: app.quick.Found, c: app.look.Ink) {

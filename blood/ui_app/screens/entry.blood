@@ -104,7 +104,7 @@ fn draw_site(s: App, mut v: ui.View<Msg>, name: str, c: app.look.Ink) {
             // As the core has them now: a login that went is gone from here too.
             for g in s.shown.sites {
                 if g.1 != name { continue }
-                for r in g.2 { draw_entry_row(s, mut v, r.to_u64(), r.to_u64(), false, c) }
+                for r in g.2 { draw_entry_row(s, mut v, r.to_u64(), false, r.to_u64(), false, c) }
             }
         }
     }
