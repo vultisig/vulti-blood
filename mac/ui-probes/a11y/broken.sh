@@ -52,6 +52,10 @@ if [ "$kind" != blood ]; then
 ' '' "$run" "$hit"
     try "a selection past the end is sent as it is" $h '    if (place > units) place = units;
 ' '' "sed -i 's/(range.length < left ? range.length : left)/range.length/' $m; $run" "$hit"
+    try "a password promises that a selection can be set" $m 'Class c = [self takesSelection] ? [UiA11yPlainField class] : [UiA11yElement class];' 'Class c = [UiA11yPlainField class];' "$run" "$hit"
+    try "a field that becomes a password's still promises it" $m 'if (object_getClass(self) != c) object_setClass' 'if (c == [UiA11yPlainField class]) object_setClass' "$run" "$hit"
+    try "a plain field does not promise it" $m '            [el settle];
+' '' "$run" "$hit"
     try "nobody is told that the focus is gone" $m 'if (did_focus_change) {' 'if (did_focus_change && next_focus_el) {' "$run" "$hit"
     s=pkg/ui/mac/shell_mac.m hit='input method: .* [1-9][0-9]* wrong'
     try "the input method learns where a secret's caret is" $s '    if (s->ime_cursor.active == UI_IME_SECURE) {

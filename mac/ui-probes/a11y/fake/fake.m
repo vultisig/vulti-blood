@@ -209,6 +209,8 @@ static FEnt **slot(FDic *d, id k) { FEnt **e = &d->_b[[k hash] * 2654435761u % 4
 @dynamic accessibilityChildren;
 - (NSArray *)accessibilityChildren { return nil; }
 - (BOOL)isAccessibilitySelectorAllowed:(SEL)s { (void)s; return YES; }
+// AppKit keeps it; here nothing asks for it again.
+- (void)setAccessibilitySelectedTextRange:(NSRange)r { (void)r; }
 @end
 
 // A method that nothing implements: say which, and end the program, as macOS does.

@@ -16,6 +16,7 @@ actions=
 if grep -q verify_a11y_actions "$src/smoke_mac.m"; then
     actions="AxAsked record_ax_action ax_offers verify_a11y_actions"
     grep -q verify_a11y_selection "$src/smoke_mac.m" && actions="AxPlaces record_ax_place verify_a11y_selection $actions"
+    grep -q ax_sets_selection "$src/smoke_mac.m" && actions="ax_sets_selection $actions"
 fi
 python3 mrc.py "$src/smoke_mac.m" make_ax_node ax_parent_chain_acyclic verify_a11y_row_updates $actions verify_a11y_headless > "$out/upstream.inc"
 caret=; grep -q ui_mac_a11y_caret_moved "$src/ui_abi.h" && caret=-DHAS_CARET
