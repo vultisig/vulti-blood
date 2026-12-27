@@ -1318,6 +1318,14 @@ accessibility the VoiceOver checks of this entry are not asked of him.
 pairing will need the ios or android app ready". So his pairing test is not asked on the Mac alone; the scripted
 two- and three-device runs on this Mac stand in until an iOS or Android Blood app can be put on a device.
 
+**An order from the owner: pixel parity, screen by screen** (to the Mac session, 27 Dec about 14:50 UTC, looking at the
+all-Blood app from `dc1a95b9` with `a350b25c` beside the Swift app), his words: "also I need you to do a screen-by-screen
+UI check to achieve pixel parity (static and with user input) with the swift app, I can already see problems around
+text fields, button placement, icons and the like". The Mac has begun: the Blood app in the 79 states of
+`ui/reference/` with the same made-up vault, sizes and appearances, each compared by pixels and measured element by
+element (position, size, type, colour, radius, icon), then with input (focus, typing, hover, pressed, menus, sheets,
+alerts); text fields, button placement and icons first. To come: `ui/parity-mac.md` with `parity-mac/differences.tsv`.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
