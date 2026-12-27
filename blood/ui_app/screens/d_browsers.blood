@@ -25,7 +25,7 @@ fn browsers_turn(mut s: app.App) needs { app.host.Host } {
     s.system.browsers.asked = true
     s.system.browsers.here = []
     for i in 0..ui_shell.open.BROWSERS.len() { if app.host.Host.now(.Has { app: ui_shell.open.BROWSERS[i].id.clone() }).yes() { s.system.browsers.here.push(i) } }
-    s.ask(.App, .SafariOn { extension: ui_shell.open.SAFARI_EXTENSION.clone() }, .System { wanted: .SafariOn })
+    s.ask(.App, .SafariOn { extension: app.own_name.SAFARI.clone() }, .System { wanted: .SafariOn })
 }
 
 fn open_steps(mut s: app.App, n: u64) needs { app.host.Host } {
@@ -39,7 +39,7 @@ fn open_steps(mut s: app.App, n: u64) needs { app.host.Host } {
 
 /// A step's button: the browser's own page, or the folder in Finder.
 fn step_does(s: app.App, n: u64, folder: bool) needs { app.host.Host } {
-    if n == SAFARI { let _ = app.host.Host.now(.SafariSettings { extension: ui_shell.open.SAFARI_EXTENSION.clone() }); return }
+    if n == SAFARI { let _ = app.host.Host.now(.SafariSettings { extension: app.own_name.SAFARI.clone() }); return }
     if n >= ui_shell.open.BROWSERS.len() { return }
     let b = ui_shell.open.BROWSERS[n]
     if !folder { let _ = app.host.Host.now(.SiteIn { url: b.page.clone(), app: b.id.clone() }); return }

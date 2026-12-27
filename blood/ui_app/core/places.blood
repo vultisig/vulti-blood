@@ -36,6 +36,7 @@ pub layer Two(move own: str, move group: str): app.device.Disk needs { std.sys.F
     }
     fn given(path: str) -> app.device.Given { app.device.given_there(path) }
     fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { app.device.given_whole(path, most) }
+    fn package(path: str) -> Option<bool> { ui_shell.times.Times.package(path) }
     fn changed(name: str) -> u64 { let .Some((root, at)) = place(own, group, name) else { return 0 }; provide { app.device.Folder(root) } { app.device.Disk.changed(at) } }
     /// `codes-out.lock` beside `codes-out.json`, 0600, which stays; where it cannot be made it goes on without (SharedContainer.swift:422, 517).
     fn alone(name: str, f: || -> ()) {

@@ -67,6 +67,8 @@ Package {
             "CFStringGetTypeID",
             "CFTimeZoneCopySystem",
             "CFTimeZoneGetSecondsFromGMT",
+            "CFURLCopyResourcePropertyForKey",
+            "CFURLCreateFromFileSystemRepresentation",
             "CFURLGetFileSystemRepresentation",
             "CGBitmapContextCreate",
             "CGBitmapContextGetBytesPerRow",

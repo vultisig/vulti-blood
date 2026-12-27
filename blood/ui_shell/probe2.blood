@@ -118,10 +118,17 @@ fn fetch() needs { std.sys.Stdio, std.tasks.Tasks, ui_shell.jobs.Entry, ui_shell
 }
 
 /// A folder and files of its own, in a temporary place. **One small file goes to the Trash** and stays there.
-fn files(temp: str) needs { std.sys.Stdio, std.sys.Fs, std.tasks.Tasks, ui_shell.jobs.Entry, ui_shell.wait.Dispatch, ui_shell.kept.Files, std.os.Libc } fails { std.sys.IoError, std.os.Errno } {
+fn files(temp: str) needs { std.sys.Stdio, std.sys.Fs, std.tasks.Tasks, ui_shell.jobs.Entry, ui_shell.wait.Dispatch, ui_shell.kept.Files, ui_shell.times.Times, std.os.Libc } fails { std.sys.IoError, std.os.Errno } {
     let at = "$temp/vulti-blood-probe-files"
     let moved = "$temp/vulti-blood-probe-moved"
     std.sys.Fs.make_dir_all(at)?
+    // Finder is a package by any rule; the other two are so by their names alone, and by what this Mac's programs say of them.
+    say("an app is one file", ui_shell.times.Times.package("/System/Library/CoreServices/Finder.app") == .Some(true))
+    std.sys.Fs.make_dir_all("$at/x.rtfd")?
+    say("a text with pictures is one file", ui_shell.times.Times.package("$at/x.rtfd") == .Some(true))
+    say("a plain folder is one (must be no)", ui_shell.times.Times.package(at) != .Some(false))
+    say("what is not there is one (must be no)", ui_shell.times.Times.package("$at/none") is .Some(_))
+    std.sys.Fs.remove_tree("$at/x.rtfd")?
     let kept = ui_shell.kept.Files.bookmark(at) ?? []
     say("a folder's bookmark is made", !kept.is_empty())
     std.os.rename(at, moved)?

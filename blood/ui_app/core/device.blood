@@ -21,6 +21,8 @@ pub service Disk {
     /// has at most `most` bytes. Nothing is ever written there. SECRET.
     fn given(_path: str) -> Given { .Nothing }
     fn given_bytes(_path: str, _most: u64) -> Option<Vec<u8>> { .None }
+    /// Whether the system shows the folder there as one file (`isPackageKey`). None: it does not say; then by its name (`app.drops.package`).
+    fn package(_path: str) -> Option<bool> { .None }
 }
 
 /// What is at a path the person gave (`Disk.given`). A link in a folder is none of these.

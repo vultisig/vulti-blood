@@ -18,8 +18,6 @@ pub const BROWSERS: [Browser; 7] = [
     Browser { name: "Firefox", id: "org.mozilla.firefox", page: "about:debugging#/runtime/this-firefox", firefox: true },
 ]
 
-/// The extension in Safari of the app `Vulti Blood`, not the real app's.
-pub const SAFARI_EXTENSION: str = "org.vulti.blood.safari"
 const CAMERA_SETTINGS: str = "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera"
 
 pub service Elsewhere {

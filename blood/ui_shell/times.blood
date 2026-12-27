@@ -5,11 +5,16 @@ namespace ui_shell.times
 pub service Times {
     /// Of a file or a folder, in nanoseconds since 1970; of a link its own. False: it was refused, or there is no such file.
     fn set(path: str, ns: i64) -> bool
+    /// Whether macOS shows the folder at `path` as one file (an app, a Pages document): the Swift's `isPackageKey` (DroppedFiles.swift:30). None: it does not
+    /// say, as everywhere else. On any thread; it reads a little of the disk.
+    fn package(_path: str) -> Option<bool> { .None }
 }
 
 @target(os: "macos")
 pub shareable extern service Sys {
     priv fn set(path: std.ffi.CStr, @ptr which: [u8], @ptr values: [u8], size: u64, options: u32) -> i32 = "setattrlist"
+    priv fn url(alloc: Option<ui_shell.cf.Ref>, @ptr path: [u8], n: i64, folder: u8) -> Option<ui_shell.cf.Own> = "CFURLCreateFromFileSystemRepresentation"
+    priv fn value(u: ui_shell.cf.Ref, key: ui_shell.cf.Ref, mut out: Option<ui_shell.cf.Slot>, error: Option<ui_shell.cf.Ref>) -> u8 = "CFURLCopyResourcePropertyForKey"
 }
 
 /// <sys/attr.h>: ATTR_BIT_MAP_COUNT, ATTR_CMN_CRTIME | ATTR_CMN_MODTIME | ATTR_CMN_ACCTIME, FSOPT_NOFOLLOW.
@@ -33,10 +38,24 @@ fn values(ns: i64) -> std.bytes.Bytes {
     b
 }
 
-pub layer Times.Live: Times needs { Sys } {
+pub layer Times.Live: Times needs { Sys, ui_shell.cf.Sys } {
     fn set(path: str, ns: i64) -> bool {
         let (w, v) = (which(), values(ns))
         provide { std.mem.Arena } { try { Sys.set(std.ffi.CStr.from_str(path)?, w.view_of(), v.view_of(), 48, NOFOLLOW) == 0 } catch { std.Malformed { .. } => false } }
+    }
+    fn package(path: str) -> Option<bool> { packaged(path) ?? .None }
+}
+
+fn packaged(path: str) -> Option<bool> needs { Sys, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let key = ui_shell.cf.constant(c"kCFURLIsPackageKey")?
+    let b = std.bytes.of_str(path)
+    let .Some(u) = Sys.url(.None, b, b.len().to_i64(), 1) else { return .None }
+    defer u.drop()
+    let out: Option<ui_shell.cf.Slot> = .None
+    let there = Sys.value(u.lend(), key, mut out, .None) != 0
+    match move ui_shell.cf.taken(out) {
+        .Some(v) => { let n = ui_shell.cf.whole_of(v.lend()); v.drop(); if there { if n is .Some(x) { .Some(x != 0) } else { .None } } else { .None } }
+        .None => .None
     }
 }
 
