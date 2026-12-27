@@ -12,6 +12,7 @@ Planted faults, one at a time (`checks/fuzz/broken.txt`, `net/broken.txt`, by `b
 | | Caught | How |
 |---|---|---|
 | the core beside the Rust | **14 of 14** | 13 already among the seeds, one by search after 254 inputs |
+| the browser's messages | **1 of 2** | by search after 289,000 inputs; missed in 25 s: a rule broken for hosts of just seven letters |
 | the network packages | **7 of 8** | 3 among the seeds (one is a parser that never ends), 4 by search, each in under 2,500 inputs |
 
 - **The one missed:** a length no longer checked in a DNS record (NSEC). Blood then takes a packet it should refuse and nothing traps, so only an original beside it would show it, and DNS has none here.
@@ -88,7 +89,7 @@ Addresses, STUN and disco: no difference. `NO_PROXY`'s rules: none.
 
 ## Not fuzzed
 
-- The browser's messages (`ui_app/screens/d_browser`), native host and `vulti-mcp` as programs, the agent's network side (`agent_net`), the app's own notes, the packed translations.
+- Native host and `vulti-mcp` as programs, the agent's network side (`agent_net`), the app's own notes, the packed translations.
 - Pictures with a key in them (`picture_key`), emergency keys (slow by design), unlock pieces, vault slots, what a locked device seals into the activity box.
 - DNS, DERP, WireGuard, TCP and TLS beside an original: `checks/net/*` do that on inputs of their own, not on this corpus.
 - TLS after a finished handshake, and with X25519MLKEM768; the TLS server, which no app uses.

@@ -10,7 +10,7 @@ set -u
 work=$(mkdir -p "$1" && cd "$1" && pwd); shift
 here=$(cd "$(dirname "$0")" && pwd); progs=() jobs=3 secs=300 rounds=1000000
 while getopts j:s:r:b: o; do case $o in j) jobs=$OPTARG ;; s) secs=$OPTARG ;; r) rounds=$OPTARG ;; b) progs+=("$OPTARG") ;; *) exit 2 ;; esac; done; shift $((OPTIND - 1))
-[ ${#progs[@]} -gt 0 ] || progs=("$here"/../../target/fuzz/{core,net,help,twin})
+[ ${#progs[@]} -gt 0 ] || progs=("$here"/../../target/fuzz/{core,net,help,app,twin})
 turn() {
     prog=$1 name=$(basename "$1" .running) t=$2; d=$work/corpus/$t; f=$work/found/$t; mkdir -p "$d" "$f"; log=$work/$t.$name.log; from=$(date +%s)
     dict=; [ ! -f "$here/dict/$t" ] || dict=-dict=$here/dict/$t

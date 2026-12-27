@@ -1,10 +1,10 @@
 #!/bin/bash
 # Shows that the fuzzer can fail: each line of broken.txt is put into a copy of Blood's library, and its target must stop.
-#   broken.sh core|net SEEDS [seconds]     ONLY="3 4" for some lines alone. SEEDS: a corpus as seeds.py writes it. Prints when each was found: among the seeds, or after how many inputs.
+#   broken.sh core|net|app SEEDS [seconds]     ONLY="3 4" for some lines alone. SEEDS: a corpus as seeds.py writes it. Prints when each was found: among the seeds, or after how many inputs.
 # net: net/broken.txt, and Blood 0.0.23 on the path. A target `twin:name` is asked beside the original in Go, and wants FZ_TWIN (net/build.sh).
 set -u
-here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); p=$1 seeds=$(cd "$2" && pwd); secs=${3:-60}; n=0 tried=0 good=0; at=$here; [ "$p" = core ] || at=$here/net
-[ "$p" = net ] || export BLOOD_CACHE_DIR=${BLOOD_CACHE_DIR:-$root/target/fuzz/blood-cache}
+here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); p=$1 seeds=$(cd "$2" && pwd); secs=${3:-60}; n=0 tried=0 good=0; at=$here; [ "$p" = core ] || at=$here/$p
+[ "$p" != core ] || export BLOOD_CACHE_DIR=${BLOOD_CACHE_DIR:-$root/target/fuzz/blood-cache}
 while IFS= read -r line; do case $line in \#*|"") continue ;; esac
     t=${line%%|*}; rest=${line#*|}; file=${rest%%|*}; edit=${rest#*|}; n=$((n + 1)); [ -z "${ONLY:-}" ] || case " $ONLY " in *" $n "*) ;; *) continue ;; esac; tried=$((tried + 1)); o=$root/target/fuzz/broken-$p$n; rm -rf "${o:?}"; mkdir -p "$o/c"
     FZ_OUT=$o FZ_EDIT=$edit FZ_FILE=$file "$at/build.sh" > "$o/said" 2>&1 || { echo "NOT BUILT $n $t $file: $(tail -1 "$o/said")"; continue; }

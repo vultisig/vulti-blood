@@ -11,6 +11,7 @@ Coverage: Blood compiles through the clang that `BLOOD_CC` names, and `fzclang` 
 | `net` (`net/build.sh`) | the packages of `blood/net`, driven by `net/net_fuzz.blood`: steps of messages, some sealed with the harness's keys, so that they are read past the first check | a trap; a promise that does not hold (what is read, written and read again is the same; bounds; no path to a wrong certificate); a hang; a memory fault. **No original beside it**, so a reading that is merely wrong goes unseen: `twin` |
 | `twin` (`net/build.sh` with `FZ_TWIN=<tailcat v0.8.0's clone>`) | seven parsers of `blood/net` and their originals in Go (`net/twin`: tailcat, tailscale, `crypto/x509`, `net/http`, `httpproxy`) | another reading. Blood may be stricter; where it is known to be looser, `known` in `twin.go` says so |
 | `help` (`help/build.sh`) | vulti-agent's MCP over `harness-helpers`' made-up vault; the relays' JSON finder beside serde_json | a trap; a reply that is not one line of JSON-RPC; a password nobody granted; another member than serde's |
+| `app` (`app/build.sh`, after `build.sh`) | what the app reads itself: the browser extension's messages, and every kind of answer made of the page's own texts | a trap; an answer that is no JSON; an agent's fill given to a caller no browser started |
 
 `core` takes the case helpers of `mac/differential` as they are (`core/build.rs`): each calls the Rust and says what Blood must answer.
 
@@ -19,8 +20,9 @@ checks/fuzz/build.sh; checks/fuzz/net/build.sh
 target/mac-cases/release/vb-mac-cases 3 1 codes > RAW/codes      # and the other parts: mac/differential
 checks/fuzz/seeds.py RAW WORK/corpus; checks/fuzz/net/seeds.py WORK/corpus
 FZ=record FZ_SEEDS=WORK/corpus/record:200 target/fuzz/core       # for record, package, backup, handshake, dealing, sync as well
-checks/fuzz/run.sh WORK -j 4 -s 300                              # all four, without an end; -b for one of them
+checks/fuzz/run.sh WORK -j 4 -s 300                              # all of them, without an end; -b for one of them
 checks/fuzz/tally.py WORK
+checks/fuzz/keep.sh WORK                                         # the smallest corpus that reaches as much, into corpus/
 FZ=sync target/fuzz/core WORK/found/sync/crash-...               # one input again
 checks/fuzz/broken.sh core WORK/seeds 45                             # planted faults, broken.txt
 ```
