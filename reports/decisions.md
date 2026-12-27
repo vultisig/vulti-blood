@@ -521,3 +521,23 @@ more".
   owner's word later.
 - Both beside the Mac work, which keeps its order (decision 42).
 
+## 50. Clang 23 for the compiler's suite (27 Dec, about 09:25 UTC)
+
+The compiler's own suite on Linux judges generated code with clang 23
+(580 of its tests; upstream's CI installs it); the machines have
+clang 18. Asked, the owner: "yes install clang 23". The session that
+runs the suite for the move to upstream 0.0.25 may install clang 23,
+its linker and runtime library from LLVM's own package repository, on
+its own machine. It touches no build of the product.
+
+## 51. The networking library speaks TLS 1.3 only (27 Dec, about 09:25 UTC)
+
+The parity run against the Go library (`reports/net/parity-2.md`)
+showed that a relay or a company's filter held to TLS 1.2 lets the Go
+library through and not ours. Asked whether a TLS 1.2 should be
+written, the owner: "TLS 1.3 only is fine". An accepted difference;
+the person must get a clear message there, not a hang. The other gaps
+of that report (a company's proxy, a changed network told by the
+system, a direct path by IPv6, reading the relay map) are being
+closed: "when we switch, I don't want any regression".
+
