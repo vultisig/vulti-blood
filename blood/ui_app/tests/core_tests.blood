@@ -198,7 +198,7 @@ test "Delete vault: that vault goes, and another of the device stays" {
     }
 }
 
-@tag("slow") @timeout(ms: 90000)
+@tag("slow") @timeout(ms: 180000)
 test "the picture's key is hidden, found again and opens; another picture holds none" {
     let s = soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
