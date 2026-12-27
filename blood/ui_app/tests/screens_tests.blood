@@ -161,7 +161,7 @@ test "the list: recent, letters, one row for a site's logins; search, sort, and 
             write(mut w, "Search", "ada")
             assert w.rows() == "amber.example|ada@mail.example  | query \"ada\""
             write(mut w, "Search", "zzz")
-            assert has(seen(mut w), "AXStaticText None found")
+            assert w.rows().starts_with(" ") && !seen(mut w).contains("None found")
             w.send(.Escape)
             assert w.s.shown.rows.len() == 3
             assert w.press("Sort") == "" && has(seen(mut w), "AXMenuItem Username") && w.press("Username") == ""

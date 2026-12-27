@@ -301,9 +301,8 @@ fn draw_line(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     match s.lines[i] {
         .Top => draw_top(s, mut v, i, c),
         .Gap | .Room => v.row_ix(i, ui.Box { h: .Fixed { pt: s.height_of(s.lines[i]) } }) { _v => () },
-        .None => v.col_ix(i, ui.Box { h: .Fixed { pt: s.height_of(.None) }, align: .Center, justify: .Center }) { mut v =>
-            if s.fetching().is_none() && !s.open.contents.entries.is_empty() { app.look.say(mut v, "t", s.t("None found"), app.look.BODY, ui.FACE_REGULAR, c.dim) }
-        },
+        // Nothing is said of it (VaultViews.swift 306 to 390).
+        .None => v.row_ix(i, ui.Box { h: .Fixed { pt: s.height_of(.None) } }) { _v => () },
         .Head { text, count } => v.row_ix(i, ui.Box { h: .Fixed { pt: HEAD }, pad: ui.Insets { left: s.side() + 10.0, top: 30.0, right: s.side() + 10.0, bottom: 10.0 }, gap: 8.0, align: .Center }) { mut v =>
             if text == s.t("Recent") { app.look.symbol(mut v, "s", "clock.arrow.circlepath", 13.0, c.word) }
             app.look.say(mut v, "t", text, app.look.BODY, ui.FACE_SEMIBOLD, c.word)

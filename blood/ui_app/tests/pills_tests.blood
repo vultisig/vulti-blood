@@ -28,7 +28,7 @@ test "the pill: the whole vault, what is shared, what the decoy shows; each its 
         w.settle()
         assert w.s.pill == app.listing.DECOY && rows(w.s) == ""
         let t = seen(mut w)
-        assert t.contains("AXStaticText Hold Get while locked to find only what the decoy shows.") && t.contains("AXStaticText None found") && t.contains("AXButton Help: ${app.system.Topic.Decoy.title(w.s.words)}")
+        assert t.contains("AXStaticText Hold Get while locked to find only what the decoy shows.") && !t.contains("None found") && t.contains("AXButton Help: ${app.system.Topic.Decoy.title(w.s.words)}")
         w.send(.Decoy { id: alone.clone(), on: true })
         w.settle()
         assert rows(w.s) == "alone.example"
