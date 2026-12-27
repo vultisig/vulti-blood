@@ -1109,7 +1109,10 @@ today). Not run: Reduce Motion (a system setting), secure part 9, input methods.
 Drag off the key or code / Drag it them on / Drag on files". Read by the Mac as four places: (1) files dragged about
 inside the file list (row 114); (2) the key's picture or the code dragged OUT of the app (row 127: not built in the
 Blood app); (3) the key or code dragged ONTO the app (rows 17, 133, 40); (4) files dragged ONTO the app (rows 40, 104).
-He has not yet said in WHICH app (the Blood one or the released Swift one): asked.
+Asked which app, he said: "Vulti blood": so NOT the released app. Two programs on this Mac carry that name: "Vulti Blood"
+(the Swift screens on the Blood core, signed 26 Dec, open since then with his hand-made test vault) and "Vulti Blood
+Screens" (the Blood screens, this morning's bundle from `93d9c4cf`, in which he added a test vault at noon). Which of
+the two is asked.
 
 ## Needs the owner
 
