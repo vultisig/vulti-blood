@@ -42,7 +42,7 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
                 v.on_key(.Enter, ui.Mods {}, .Next { at }) // `.onSubmit`: RootView.swift:715, 718
             }
             app.look.icon(mut v, "eye", s.t(if t.shown { "Hide" } else if page { "Show" } else { "Reveal" }), if t.shown { "eye.slash" } else { "eye" }, if page { c.soft } else { c.text }, .Eye { at })
-            if wand { app.look.icon_with_help(mut v, "wand", s.t(if s.generated { "Generate another" } else { "Generate password" }), s.t("Generate password"), "wand.and.stars", c.text, .Generate) }
+            if wand { wand_of(s, mut v, c) }
             return
         }
         // In a form what is typed stands at the right.
@@ -53,6 +53,8 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
             if masks { app.look.say(mut v, "text", dots, pt, ui.FACE_REGULAR, c.soft) } else { let x = t.text(); app.look.say(mut v, "text", app.look.fit(mut v, x, app.look.font(pt, ui.FACE_REGULAR), room), pt, ui.FACE_REGULAR, c.soft); std.text.zeroize(mut x) }
             if page { v.spacer("gap", .Fill, .Fixed { pt: 1.0 }) }
             app.look.icon(mut v, "clear", s.words.with("Clear {0}", [app.b.inline(s.words, prompt)]), "xmark.circle.fill", c.soft, .Erase { at })
+            // It takes the value's place, so it stands here too.
+            if wand { wand_of(s, mut v, c) }
             return
         }
         if t.is_empty() {
@@ -108,6 +110,10 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
         v.describe_name(prompt)
         if !masks { let x = t.text(); v.describe(0, x); std.text.zeroize(mut x) }
     }
+}
+
+fn wand_of(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    app.look.icon_with_help(mut v, "wand", s.t(if s.generated { "Generate another" } else { "Generate password" }), s.t("Generate password"), "wand.and.stars", c.text, .Generate)
 }
 
 /// A key of several lines. It is shown, so a stored one waits behind "Reveal to edit". At most 12 lines, then it scrolls.

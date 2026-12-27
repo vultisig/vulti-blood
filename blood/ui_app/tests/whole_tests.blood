@@ -250,6 +250,23 @@ test "at the edge: a value the block cannot hold: Copy and Reveal say so and giv
     }
 }
 
+test "a password that cannot be edited: Clear and Generate stand beside it, and Generate takes its place" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.walk.Walk.new(move app.screens_tests.full(0)?, "")
+        w.send(.Add)
+        assert !w.s.typed[app.PASSWORD].set(edges()[1].1) && w.s.typed[app.PASSWORD].is_held()
+        let t = app.screens_tests.seen(mut w)
+        assert t.contains("Clear password") && t.contains("Generate password")
+        assert w.press("Generate password") == ""
+        w.settle()
+        assert !w.s.typed[app.PASSWORD].is_held() && !w.s.typed[app.PASSWORD].is_empty()
+        w.send(.Cancel)
+        w.s.close()
+    }
+}
+
 test "a paste that is too long says so, and what was typed stays" {
     let b = app.items_tests.bench()?
     defer b.end()

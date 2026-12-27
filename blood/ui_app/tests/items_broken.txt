@@ -169,3 +169,4 @@ form: its boxes stand closer~app/screens/fields.blood~s/max_h: most, gap: 10.0/m
 form: a row is higher than the Mac's~app/screens/fields.blood~s/^const LINE: f32 = 36.0/const LINE: f32 = 38.0/~a form: its boxes 10 apart
 form: a field is not found where it lies~app/state.blood~s/from.child(s.box_of(at)).child("s")/from.child("main").child("s")/~every form of an item says what it is
 form: every field has a caret, or none~app/screens/fields.blood~s/^            .Focus => .*/            .Focus => .Pass/~every form of an item says what it is
+form: no Generate beside a password that cannot be edited~app/screens/fields.blood~/It takes the value's place/{n;d}~a password that cannot be edited
