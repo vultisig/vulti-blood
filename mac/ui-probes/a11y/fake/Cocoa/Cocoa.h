@@ -147,6 +147,10 @@ typedef NSString *NSAccessibilitySubrole;
 typedef NSString *NSAccessibilityActionName;
 typedef NSString *NSAttributedStringKey;
 typedef NSInteger NSAccessibilityPriorityLevel;
+#define NSAccessibilityPressAction @"AXPress"
+#define NSAccessibilityIncrementAction @"AXIncrement"
+#define NSAccessibilityDecrementAction @"AXDecrement"
+#define NSAccessibilityShowMenuAction @"AXShowMenu"
 #define NSAccessibilityPriorityMedium 50
 #define NSAccessibilityPriorityHigh 90
 #define NSAccessibilityAnnouncementKey @"AXAnnouncementKey"
@@ -189,6 +193,10 @@ extern unsigned g_posted;  // notifications so far
 @property (readonly) NSArray *accessibilityChildren;
 - (NSArray *)accessibilityChildren;
 - (BOOL)isAccessibilitySelectorAllowed:(SEL)s;
+@end
+// AppKit declares these for every object, but NSAccessibilityElement does not have them (measured on
+// macOS 26.6): a call to super must end the program here too.
+@interface NSObject (NSAccessibility)
 - (NSArray *)accessibilityActionNames;
 - (void)accessibilityPerformAction:(NSString *)a;
 @end

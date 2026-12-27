@@ -31,7 +31,12 @@ if [ "$kind" != blood ]; then
                 : ' '' "sed -i 's/if (role == UI_A11Y_ROLE_SECURE_FIELD) return UI_AX_VALUE_NONE;//' $h; $run" "$hit"
     try "a secure field tells its length" $m '    if (self.roleRaw == UI_A11Y_ROLE_SECURE_FIELD) return 0;
 ' '' "sed -i 's/n->role == UI_A11Y_ROLE_SECURE_FIELD ? @\"\"/0 ? @\"\"/' $m; $run" "$hit"
-    try "every action is offered everywhere" $m 'if (selector == @selector(accessibilityPerformPress)) return ui_ax_can_press(self.roleRaw);' '' "$run" "$hit"
+    try "every action is offered everywhere" $m 'if (selector == @selector(accessibilityPerformPress)) return [self takesActions] && ui_ax_can_press(self.roleRaw);' '' "$run" "$hit"
+    try "an element asks AppKit for actions it does not have" $m 'NSMutableArray<NSAccessibilityActionName> *names = [NSMutableArray array];' 'NSMutableArray<NSAccessibilityActionName> *names = [super accessibilityActionNames];' "$run" "$hit|unrecognized selector"
+    try "an action sent by name goes to AppKit" $m 'else if ([action isEqualToString:NSAccessibilityPressAction]) [self accessibilityPerformPress];' 'else if ([action isEqualToString:NSAccessibilityPressAction]) [super accessibilityPerformAction:action];' "$run" "$hit|unrecognized selector"
+    try "an action sent by name is dropped" $m '    else if ([action isEqualToString:NSAccessibilityIncrementAction]) [self accessibilityPerformIncrement];
+' '' "$run" "$hit"
+    try "a disabled control offers its press" $m 'return self.nodeId != 0uLL && (self.flagsRaw & UI_A11Y_FLAG_DISABLED) == 0u;' 'return self.nodeId != 0uLL;' "$run" "$hit"
     try "a press is sent for a slider" $m 'if:ui_ax_can_press(self.roleRaw)]' 'if:YES]' "$run" "$hit"
     try "layout boxes count as parents" $m 'if ([p isAccessibilityElement]) return p;' 'return p;' "$run" "$hit"
     try "layout boxes stay in the tree" $h 'return ui_ax_role(n->role)[2] == '"'G'" 'return false && ui_ax_role(n->role)[2] == '"'G'" "$run" "$hit"

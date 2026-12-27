@@ -21,7 +21,7 @@ src = re.sub(r'(@interface (\w+) : \w+)\n(.*?)@end\n', iface, src, flags=re.S)
 if len(sys.argv) > 2:  # only the functions named, from a file of tests
     out = ''
     for fn in sys.argv[2:]:
-        m = re.search(r'^static [^\n;]*\b%s\(.*?^}\n' % fn, src, flags=re.S | re.M)
+        m = re.search(r'^typedef struct %s .*\n' % fn, src, flags=re.M) or re.search(r'^static [^\n;]*\b%s\(.*?^}\n' % fn, src, flags=re.S | re.M)
         out += m.group(0) + '\n'
     print(out); sys.exit()
 for name, ps in props.items():

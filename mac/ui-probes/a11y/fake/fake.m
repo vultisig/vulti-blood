@@ -207,9 +207,12 @@ static FEnt **slot(FDic *d, id k) { FEnt **e = &d->_b[[k hash] * 2654435761u % 4
 @dynamic accessibilityChildren;
 - (NSArray *)accessibilityChildren { return nil; }
 - (BOOL)isAccessibilitySelectorAllowed:(SEL)s { (void)s; return YES; }
-- (NSArray *)accessibilityActionNames { return [NSArray array]; }
-- (void)accessibilityPerformAction:(NSString *)a { (void)a; }
 @end
+
+// A method that nothing implements: say which, and end the program, as macOS does.
+static void unrecognized(id o, SEL s) { printf("-[%s %s]: unrecognized selector, 1 wrong\n", object_getClassName(o), sel_getName(s)); exit(1); }
+static IMP no_method(id o, SEL s) { (void)o; (void)s; return (IMP)unrecognized; }
+__attribute__((constructor)) static void say_unrecognized(void) { __objc_msg_forward2 = no_method; }
 
 // What clang's code for this runtime family calls and GCC's libobjc lacks.
 static void nothing(void) {}
