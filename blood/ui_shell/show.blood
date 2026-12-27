@@ -2,10 +2,10 @@
 /// and 564, RootView.swift:257), `quickLookPreview` (FileViews.swift:154, RootView.swift:1181) and `photosPicker` (PhotoViews.swift:18,
 /// EmergencyViews.swift:316 and 436, NoteEditor.swift:1152).
 ///
-/// The share menu is for the main thread, from the click, and returns at once. Quick Look and `photos` wait for the person: by
-/// `jobs`.
+/// All three wait for the person: by `jobs`.
 namespace ui_shell.show
 
+/// SECRET, the first two: `wipe` it.
 pub enum Item {
     /// A picture made here: its bytes go as they are, for one that ImageIO wrote again would carry other data.
     Png { name: str, bytes: Vec<u8> }
@@ -13,6 +13,7 @@ pub enum Item {
     Text { text: str }
     File { path: str }
 }
+pub fn Item.wipe(move i: Item) { match move i { .Png { name: _, bytes } => bytes.zeroize(), .Text { text } => { let t = text; std.text.zeroize(mut t) }, .File { .. } => () } }
 
 /// Where the menu points, in points of the window from its **top** left corner, as the toolkit's rows say it.
 @derive(Copy, Eq, Show)
@@ -53,6 +54,12 @@ extern service Kit {
     @objc("initWithItem:typeIdentifier:") priv fn provider(o: ui_shell.cf.Ref, item: ui_shell.cf.Ref, kind: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own>
     @objc("setSuggestedName:") priv fn call_it(p: ui_shell.cf.Ref, name: ui_shell.cf.Ref)
     @objc("initWithItems:") priv fn picker(o: ui_shell.cf.Ref, items: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own>
+    @objc("close") priv fn close(p: ui_shell.cf.Ref)
+    @c_symbol("ui_shell_share_chosen") priv fn chosen_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64) -> ()>
+    @c_symbol("ui_shell_share_hears") priv fn hears_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64) -> std.ffi.Ptr<u8>>
+    @c_symbol("ui_shell_share_done") priv fn sent_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64) -> ()>
+    @c_symbol("ui_shell_share_failed") priv fn unsent_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64, u64) -> ()>
+    @c_symbol("ui_shell_share_over") priv fn over_fn() -> std.ffi.CFn<fn(u64) -> ()>
     @objc("showRelativeToRect:ofView:preferredEdge:") priv fn show(p: ui_shell.cf.Ref, move r: objc.CgRect, v: ui_shell.cf.Ref, edge: u64)
 
     @objc("sharedPreviewPanel") priv fn panel(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
@@ -115,46 +122,184 @@ fn word_of(this: std.ffi.Ptr<u8>) -> u64 needs { objc.Runtime, objc.ClassRuntime
 
 // ------------------------------------------------------------ the share menu
 
-/// The menu of what can be done with `what`, at `at`. False: there is no window, or macOS would not have it.
-pub fn share(what: Item, at: Spot) -> bool needs { Kit, ui_shell.cf.Sys, objc.AutoreleasePool } {
-    let ok = false
-    objc.with_autorelease_pool() { ok = shared(what, at) ?? false }
-    ok
+/// `Yes`: the person chose a service, which has it now (it may still ask them something, or fail: that is its own to say). `Dismissed`: they closed the menu,
+/// or `gone` came, which closes it.
+@derive(Copy, Eq, Show) pub enum Shared { Yes, Dismissed, Failed }
+
+/// What the menu holds until it is over. All of it is parked: whoever takes the box out claims it.
+struct Menu { chosen: Option<bool>, came: ui_shell.wait.Semaphore, sent: ui_shell.wait.Semaphore, held: Vec<ui_shell.cf.Ref>, hears: Option<ui_shell.cf.Ref>, secret: Option<ui_shell.cf.Ref>, picker: Option<ui_shell.cf.Ref>, up: bool }
+
+/// `f` on what the box holds. The job's thread and the main thread both use it: whoever comes second waits for the few steps of the first. None: it is over.
+fn of_menu<R>(box: u64, f: |mut Menu| -> R) -> Option<R> needs { ui_shell.wait.Dispatch } {
+    loop {
+        match move std.hot.try_box_claim<Menu>(box) {
+            .Claimed { value } => {
+                let m = move value
+                let out = f(mut m)
+                let _ = std.hot.try_box_put<Menu>(box, move m)
+                return .Some(out)
+            }
+            .Invalid => return .None
+            .Busy => if ui_shell.wait.Semaphore.new() is .Some(s) { s.pause() }
+        }
+    }
 }
 
-fn shared(what: Item, at: Spot) -> bool needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
-    let .Some(w) = window() else { return false }
-    let .Some(v) = Kit.view(w) else { return false }
-    let .Some(items) = Kit.make(Kit.array_class()) else { return false }
-    defer items.drop()
+/// The menu of what can be done with `what`, at `at` of the window in front: what `ShareLink` opens. It waits for the person: by `jobs`, never on the main thread.
+///
+/// **A secret is overwritten when it is over:** at once when the menu is closed with nothing chosen, else when the service says that it is done, or after ten
+/// minutes. macOS gets the bytes themselves and no copy of ours; what a service makes of them is its own (a mail has them). Some of the services copy to the
+/// clipboard: that is as in the Swift app, and the app does not clear it.
+pub fn share(move what: Item, at: Spot, gone: ui_shell.wait.Semaphore) -> Shared needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.wait.Main, objc.BlockRuntime, objc.Runtime, objc.ClassRuntime, objc.AutoreleasePool, std.Unsafe } {
+    let item = move what
+    defer item.wipe()
+    if ui_shell.wait.is_main() { return .Failed }
+    let .Some(came) = ui_shell.wait.Semaphore.new() else { return .Failed }
+    let .Some(sent) = ui_shell.wait.Semaphore.new() else { return .Failed }
+    let box = std.hot.box_new_shared<Menu>(Menu { chosen: .None, came, sent, held: [], hears: .None, secret: .None, picker: .None, up: false })
+    objc.with_autorelease_pool() { let _ = try ready_menu(box, item) }
+    ui_shell.wait.run_on_main(move ui_shell.wait.Main.work() { open_menu(box, at) })
+    let up = of_menu<bool>(box, { mut m => m.up }) ?? false
+    if !up { over(box); return .Failed }
+    loop {
+        if came.came() { break }
+        if gone.wait(200) {
+            ui_shell.wait.run_on_main(move ui_shell.wait.Main.work() { close_menu(box) })
+            break
+        }
+    }
+    let chosen = of_menu<bool>(box, { mut m => m.chosen == .Some(true) }) ?? false
+    if !chosen { over(box); return .Dismissed }
+    // The service works on beside the app; a thread of macOS's waits for it and then overwrites.
+    ui_shell.wait.beside(box, Kit.over_fn())
+    .Yes
+}
+
+/// The array of what is shared and who hears of it, in the box.
+fn ready_menu(box: u64, what: Item) needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, objc.Runtime, objc.ClassRuntime, std.Unsafe } fails { ui_shell.cf.Refused } {
+    let .Some(items) = Kit.make(Kit.array_class()) else { return }
+    let list = keep(box, move items)
     match what {
-        .Text { text } => { let t = ui_shell.cf.text(text)?; Kit.push(items.lend(), t.lend()); t.drop() }
+        .Text { text } => {
+            let t = std.bytes.of_str(text)
+            defer t.zeroize()
+            let d = hold(box, t)?
+            let s = ui_shell.cf.text_over(d, t.len())?
+            Kit.push(list, keep(box, move s))
+        }
         .File { path } => {
             let t = ui_shell.cf.text(path)?
             defer t.drop()
-            let .Some(u) = Kit.file(Kit.url_class(), t.lend()) else { return false }
-            Kit.push(items.lend(), u)
+            if Kit.file(Kit.url_class(), t.lend()) is .Some(u) { Kit.push(list, u) } else { return }
         }
         .Png { name, bytes } => {
-            let d = ui_shell.cf.data(bytes)?
-            defer d.drop()
+            let d = hold(box, bytes)?
             let kind = ui_shell.cf.text("public.png")?
             defer kind.drop()
             let n = ui_shell.cf.text(name)?
             defer n.drop()
-            let .Some(p) = Kit.provider(Kit.alloc(Kit.provider_class()), d.lend(), kind.lend()) else { return false }
-            Kit.call_it(p.lend(), n.lend())
-            Kit.push(items.lend(), p.lend())
-            p.drop()
+            let .Some(p) = Kit.provider(Kit.alloc(Kit.provider_class()), d, kind.lend()) else { return }
+            let provider = keep(box, move p)
+            Kit.call_it(provider, n.lend())
+            Kit.push(list, provider)
         }
     }
-    let .Some(p) = Kit.picker(Kit.alloc(Kit.picker_class()), items.lend()) else { return false }
+    let .Some(chosen) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64) -> ()>(Kit.chosen_fn()) else { return }
+    let .Some(hears) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64) -> std.ffi.Ptr<u8>>(Kit.hears_fn()) else { return }
+    let .Some(done) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64) -> ()>(Kit.sent_fn()) else { return }
+    let .Some(failed) = objc.Imp.from_c_fn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64, u64) -> ()>(Kit.unsent_fn()) else { return }
+    let methods = [(c"sharingServicePicker:didChooseSharingService:", chosen, "v@:@@"), (c"sharingServicePicker:delegateForSharingService:", hears, "@@:@@"),
+        (c"sharingService:didShareItems:", done, "v@:@@"), (c"sharingService:didFailToShareItems:error:", failed, "v@:@@@")]
+    if move helper(Kit.object_class(), "VultiBloodShare", c"VultiBloodShare", methods, box) is .Some(o) { let r = keep(box, move o); let _ = of_menu<()>(box, { mut m => m.hears = .Some(r) }) }
+}
+
+/// Kept in the box until `over`.
+fn keep(box: u64, move o: ui_shell.cf.Own) -> ui_shell.cf.Ref needs { ui_shell.wait.Dispatch } { let r = o.park(); let _ = of_menu<()>(box, { mut m => m.held.push(r) }); r }
+fn hold(box: u64, b: [u8]) -> ui_shell.cf.Ref needs { ui_shell.cf.Sys, ui_shell.wait.Dispatch } fails { ui_shell.cf.Refused } {
+    let r = ui_shell.cf.writable(b)?.park()
+    let _ = of_menu<()>(box, { mut m => m.secret = .Some(r) })
+    r
+}
+
+/// On the main thread, as `close_menu`. The items are the first in `held`. With nobody to hear what was chosen it is not shown.
+fn open_menu(box: u64, at: Spot) needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch } {
+    let (first, hears) = of_menu<(Option<ui_shell.cf.Ref>, Option<ui_shell.cf.Ref>)>(box, { mut m => (if m.held.is_empty() { Option<ui_shell.cf.Ref>.None } else { .Some(m.held[0]) }, m.hears) }) ?? (.None, .None)
+    let (.Some(items), .Some(who)) = (first, hears) else { return }
+    let .Some(w) = window() else { return }
+    let .Some(v) = Kit.view(w) else { return }
+    if Kit.count(items) == 0 { return }
+    let .Some(p) = Kit.picker(Kit.alloc(Kit.picker_class()), items) else { return }
+    let r = p.park()
+    Kit.hear(r, .Some(who))
+    let _ = of_menu<()>(box, { mut m => m.picker = .Some(r); m.up = true })
     let s = at.on(Kit.bounds(v).size.height, Kit.from_top(v))
-    // `NSRectEdgeMinY`
-    Kit.show(p.lend(), move objc.CgRect.new(s.x, s.y, s.w, s.h), v, 1)
-    // The menu is on the screen now, and its owner must outlive it: it stays, a few hundred bytes for each click.
-    let _ = p.park()
-    true
+    // `NSRectEdgeMinY`. The menu may be over before this returns: `chosen` has the box to itself then.
+    Kit.show(r, move objc.CgRect.new(s.x, s.y, s.w, s.h), v, 1)
+}
+fn close_menu(box: u64) needs { Kit, ui_shell.wait.Dispatch } {
+    let p = of_menu<Option<ui_shell.cf.Ref>>(box, { mut m => m.picker }) ?? .None
+    if p is .Some(o) { Kit.close(o) }
+}
+
+/// The person chose one, or closed the menu: then `service` is nil.
+@target(os: "macos")
+@c_fn("ui_shell_share_chosen")
+pub fn share_chosen(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _picker: u64, service: u64) {
+    provide { std.Unsafe } { provide { objc.Runtime, objc.ClassRuntime, ui_shell.wait.Dispatch } { chose(word_of(this), service != 0) } }
+}
+fn chose(box: u64, yes: bool) needs { ui_shell.wait.Dispatch } {
+    // Its first word counts.
+    if of_menu<ui_shell.wait.Semaphore>(box, { mut m => if m.chosen.is_none() { m.chosen = .Some(yes) }; m.came }) is .Some(came) { came.signal() }
+}
+/// Who hears of the service: the same object.
+@target(os: "macos")
+@c_fn("ui_shell_share_hears")
+pub fn share_hears(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _picker: u64, _service: u64) -> std.ffi.Ptr<u8> { this }
+@target(os: "macos")
+@c_fn("ui_shell_share_done")
+pub fn share_done(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _service: u64, _items: u64) {
+    provide { std.Unsafe } { provide { objc.Runtime, objc.ClassRuntime, ui_shell.wait.Dispatch } { through(word_of(this)) } }
+}
+@target(os: "macos")
+@c_fn("ui_shell_share_failed")
+pub fn share_failed(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _service: u64, _items: u64, _error: u64) {
+    provide { std.Unsafe } { provide { objc.Runtime, objc.ClassRuntime, ui_shell.wait.Dispatch } { through(word_of(this)) } }
+}
+fn through(box: u64) needs { ui_shell.wait.Dispatch } { if of_menu<ui_shell.wait.Semaphore>(box, { mut m => m.sent }) is .Some(sent) { sent.signal() } }
+
+/// A service that never says that it is done.
+const AT_MOST: u64 = 600_000
+@target(os: "macos")
+@c_fn("ui_shell_share_over")
+pub fn share_over(box: u64) {
+    provide { std.Unsafe } { provide { ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.wait.Main, Kit, objc.DarwinBlockRuntime, objc.BlockSys } {
+        if of_menu<ui_shell.wait.Semaphore>(box, { mut m => m.sent }) is .Some(sent) { let _ = sent.wait(AT_MOST) }
+        over(box)
+    } }
+}
+
+/// For the probe: what a text over bytes of ours says, and what it says once they were overwritten.
+pub fn before_and_after(b: [u8]) -> (Vec<u8>, Vec<u8>) needs { ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let d = ui_shell.cf.writable(b)?.park()
+    let t = ui_shell.cf.text_over(d, b.len())?
+    let before = ui_shell.cf.units(t.lend(), b.len())
+    ui_shell.cf.overwrite(d)
+    let after = ui_shell.cf.units(t.lend(), b.len())
+    t.drop()
+    (before, after)
+}
+
+/// Overwrites the secret and lets go of all of it, once.
+fn over(box: u64) needs { Kit, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.wait.Main, objc.BlockRuntime } {
+    let picker = of_menu<Option<ui_shell.cf.Ref>>(box, { mut m => m.picker }) ?? .None
+    if picker is .Some(p) { ui_shell.wait.run_on_main(move ui_shell.wait.Main.work() { Kit.hear(p, .None) }) }
+    // Taken out in one step: a word of the service that comes just now finds it empty, or finds nothing.
+    let (secret, held) = of_menu<(Option<ui_shell.cf.Ref>, Vec<ui_shell.cf.Ref>)>(box, { mut m => m.picker = .None; (std.mem.replace(mut m.secret, .None), std.mem.replace(mut m.held, [])) }) ?? (.None, [])
+    // The bytes themselves are never given back: whoever still has a text of macOS's over them reads zeros, not another's memory.
+    if secret is .Some(d) { ui_shell.cf.overwrite(d) }
+    if picker is .Some(p) { ui_shell.cf.claim(p).drop() }
+    for r in held { ui_shell.cf.claim(r).drop() }
+    let _ = std.hot.try_box_into_inner<Menu>(box)
 }
 
 // --------------------------------------------------------------- Quick Look

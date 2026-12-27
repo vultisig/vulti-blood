@@ -153,6 +153,7 @@ t.leave()    // nobody wants it any more: what comes is wiped
 | `Look {path}` | `Yes` once Quick Look is closed. `leave` closes it (Lock). **Then delete the decrypted copy, in both cases** |
 | `Camera`, `CameraStop {camera}` | `Camera {camera}`, `No` (not allowed: offer `open.camera_settings`); `Yes`. Meanwhile `camera.seen(mut bytes)` in each turn, and `camera.view()` once, on the main thread, for the window |
 | `Fetch {url, accept, most}` | `Bytes`. A public https page: no cookies, cache or credentials; anything but a whole 200 of at most `most` bytes is `Failed`. For `help.json`: `application/json`, 1 999 999 |
+| `Share {what, at}` | `Yes` (a service was chosen and has it), `Cancelled` (closed with nothing chosen), `Failed`. The system's share menu, what `ShareLink` opens: `RootView.swift:257` gives it the code as plain text, no file. See below |
 | `BreachRange {prefix}` | `Bytes`, the lines `SUFFIX:COUNT`. **Use this for the breach check, not `Fetch`:** five hex digits only, padded, no redirect. At most four at once, as the Swift |
 | `Photos {most}` | `Photos` (none if closed) |
 | `Touch {reason}` | `Allowed {grant}`, `No`. `grant.claim()` is the check for the key; **end it after the use** |
@@ -162,7 +163,17 @@ t.leave()    // nobody wants it any more: what comes is wiped
 The bytes in an answer may be secret: `Answer.wipe`, or wipe them yourself. It also ends a check and stops a camera. Screens C's `app.filer.Filer` is covered: `choose` is `Open`, `save` `Save`,
 `folder` `Folder`, `folder_name` `Where`, `write_in` `Write`, `trash` `Trash`.
 
-**What does not wait** is called directly on the drawing thread: `words` (dates, sizes, names), `open` (sites, settings, browsers, Finder), `show.share`,
+**"Send code…"**, from the button's click (`at`: the button's place in the window, in points from its top left corner; the menu opens under it):
+
+```
+s.ask(.Run, .Share { what: .Text { text: code }, at: ui_shell.show.Spot { x, y, w, h } }, .Sharing { wanted: .Shared })
+```
+
+`code` is the job's to wipe. The window goes on meanwhile. Cancel of the run closes the menu by itself, as `.Run` leaves the question. Nothing has to be said for `Yes` or `Cancelled`: the Swift says nothing either.
+macOS gets the bytes themselves, and they are overwritten when it is over: at once if nothing was chosen, else when the service says it is done, or after ten minutes. What a service made of them is its own; one of
+them copies to the clipboard, and the app does not clear that, as in the Swift. In tests `Told` answers what the test says, by the name "share"; the walks' `Desk` says `Yes`.
+
+**What does not wait** is called directly on the drawing thread: `words` (dates, sizes, names), `open` (sites, settings, browsers, Finder),
 `reminder.reschedule`, `asker.program`, `notice`.
 
 **Instead of asking every 100 ms: one bell** (`bell.blood`), a pipe that the window waits on. It says only that something waits, never what.

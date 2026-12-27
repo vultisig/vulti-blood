@@ -245,6 +245,16 @@ fn listing() needs { std.sys.Stdio, std.tasks.Tasks, ui_shell.jobs.Entry, ui_she
     say("the list is emptied", in_a_task(.ListClear) is .Yes && ui_shell.listed.List.codes(.None).is_empty())
 }
 
+/// A text that is shared, over bytes that can be taken away again.
+fn overwritten() needs { std.sys.Stdio, ui_shell.cf.Sys } {
+    let code = b"vulti-test-code-of-nobody, and longer than any that macOS keeps in a pointer"
+    let (before, after) = try { ui_shell.show.before_and_after(code)? } catch { ui_shell.cf.Refused { .. } => (Vec<u8>.new(), code.to_vec()) }
+    say("macOS has the text", before == code.to_vec())
+    let zeros = !after.is_empty()
+    for c in after { if c != 0 { zeros = false } }
+    say("and nothing of it once it is over", zeros)
+}
+
 const EVERY_EVENT: u64 = 0xFFFF_FFFF_FFFF_FFFF
 
 /// One turn of the loop, as the screens' own.
@@ -275,6 +285,7 @@ fn windows(which: str, path: str) needs { std.sys.Stdio, std.sys.Clock, std.os.L
         "photos" => .Some(.Photos { most: 2 })
         "look" => .Some(.Look { path: path.clone() })
         "camera" => .Some(.Camera)
+        "share" | "share-away" => .Some(.Share { what: .Text { text: "vulti-test-code-of-nobody" }, at: ui_shell.show.Spot { x: 20.0, y: 20.0, w: 100.0, h: 30.0 } })
         "touch" => .Some(.Touch { reason: "check the probe" })
         _ => .None
     }
@@ -283,6 +294,14 @@ fn windows(which: str, path: str) needs { std.sys.Stdio, std.sys.Clock, std.os.L
             let .Some(bell) = ui_shell.bell.Bell.new() else { say("there is a bell", false); return }
             let .Some(t) = ui_shell.jobs.start_with(move j, bell) else { say("the job is started", false); return }
             let turns: u64 = 0
+            // As when the vault locks: the menu must go by itself, after three seconds.
+            if which == "share-away" {
+                for _ in 0..60 { turn(a) }
+                t.leave()
+                for _ in 0..40 { turn(a) }
+                say("the share menu went by itself: look at the screen", true)
+                return
+            }
             loop {
                 match move t.answer() {
                     .Some(r) => {
@@ -299,10 +318,6 @@ fn windows(which: str, path: str) needs { std.sys.Stdio, std.sys.Clock, std.os.L
             say("the window went on meanwhile", turns > 5)
         }
         .None => match which {
-            "share" => {
-                say("the share menu is shown", ui_shell.show.share(.Text { text: "vulti test code" }, ui_shell.show.Spot { x: 20.0, y: 20.0, w: 100.0, h: 30.0 }))
-                for _ in 0..200 { turn(a) }
-            }
             // Two minutes, and longer over a sleep: lock the screen, put the Mac to sleep, come back.
             "locks" => {
                 let .Some(bell) = ui_shell.bell.Bell.new() else { say("there is a bell", false); return }
@@ -344,7 +359,7 @@ fn windows(which: str, path: str) needs { std.sys.Stdio, std.sys.Clock, std.os.L
                 }
                 .None => say("the job is started", false)
             }
-            _ => std.sys.Stdio.eprintln("windows: one of open, image, folder, save, photos, touch, camera, share, iphone, locks, look FILE, look-lock FILE")
+            _ => std.sys.Stdio.eprintln("windows: one of open, image, folder, save, photos, touch, camera, share, share-away, iphone, locks, look FILE, look-lock FILE")
         }
     }
 }

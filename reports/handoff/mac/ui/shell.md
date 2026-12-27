@@ -299,7 +299,7 @@ for w in apple jobs files notice others words; do echo "== $w"; $B $w; echo "exi
 
 | Probe | Must print | It means |
 |---|---|---|
-| `apple` | "all 52 methods are on this Mac: yes" | **Run it first.** A "missing:" line is a name I remembered wrongly: the app would end there. Skip the probe that uses it |
+| `apple` | "all 54 methods are on this Mac: yes" | **Run it first.** A "missing:" line is a name I remembered wrongly: the app would end there. Skip the probe that uses it |
 | `jobs` | five times yes | jobs beside the window: each answer comes once. On Linux it ran 40 times with threads of its own |
 | `files` | yes, but no on the three "(must be no)" lines | bookmark, coordinated write, Trash. **One small file named `a` stays in your Trash.** If macOS asks whether the program may use a folder, say which |
 | `notice` | (now by a pipe of macOS's) yes, but no on the two "(must be no)" lines | the notice that the AutoFill extension sends |
@@ -352,7 +352,7 @@ Settings, Privacy & Security, Local Network): the file `one` should then say "fa
 Cancel ("the answer: cancelled"; for photos "0 photos"; for touch "no"). "The window went on meanwhile" must be yes.
 
 ```sh
-for w in open image folder save photos touch share; do echo "== $w"; "$A" windows $w; done
+for w in open image folder save photos touch share share-away; do echo "== $w"; "$A" windows $w; done
 "$A" windows look /etc/hosts            # Quick Look: close it; "the answer: yes" must come only then
 "$A" windows look-lock /etc/hosts       # do nothing: it must close by itself after about three seconds
 "$A" windows locks                      # two minutes, see below
@@ -371,7 +371,9 @@ for w in open image folder save photos touch share; do echo "== $w"; "$A" window
 - `save` writes "a test file" where you say; delete it. Say whether the panel is a sheet on the window.
 - `photos`: choose two. It must ask for **no** permission.
 - `iphone`: a menu with one item, "Import from iPhone or iPad", and under it "Take Photo" for each phone. Take a photo of nothing private: "a photo came: yes". **The least certain of all:** if the item stays empty or grey, say so; nothing else depends on it.
-- `share`: the menu must be at the **top left** of the window, not the bottom.
+- `share` holds a made-up code, "vulti-test-code-of-nobody". **Open it and close it with Escape or a click beside it; which service to choose is the owner's to try.** The menu must be at the **top left** of the window, not the bottom, and then "the answer: cancelled". **If no answer comes after it is closed, say so: that is the least certain part.**
+- `share-away`: touch nothing. The menu must go by itself after three seconds, as when the vault locks.
+- `"$A" overwritten`, with no window: "macOS has the text: yes", "and nothing of it once it is over: yes". A no in the second line means that macOS made a copy of its own.
 
 **The list for AutoFill** (needs section 5's AutoFill extension in the bundle, switched on): `"$A" listing`, yes on every line. It writes and empties
 only this test app's own list. Without the extension: no on every line. `"$A" others safari` opens Safari's settings at the test extension, if section 5 put it there.
