@@ -1,0 +1,94 @@
+--- start_mac.h.orig
++++ w/pkg/ui/mac/start_mac.h
+@@ -3,7 +3,7 @@
+ // stderr when it was done, in milliseconds since the kernel made the process: "start 38.21 a window".
+ // Each step is said once, for the first window. Without the variable a step costs one comparison.
+ #include <TargetConditionals.h>
+-#if TARGET_OS_OSX
++#if 1 /* OPT-1 MEASUREMENT ONLY: was TARGET_OS_OSX */
+ #include <stdatomic.h>
+ #include <stdbool.h>
+ #include <stdint.h>
+@@ -37,7 +37,7 @@
+ }
+ 
+ static inline void start_say(const char *step) {
+-    fprintf(stderr, "start %.2f %s\n", (double)(start_now_us() - g_start_us) / 1000.0, step);
++    uint64_t n = start_now_us(); fprintf(stderr, "start %.2f %llu %s\n", (double)(n - g_start_us) / 1000.0, (unsigned long long)n, step); fflush(stderr);
+ }
+ 
+ // For steps of the UI thread.
+--- metal_mac.m.orig
++++ w/pkg/ui/mac/metal_mac.m
+@@ -7090,6 +7090,7 @@
+         (void)waited;
+ #endif
+         [cb addCompletedHandler:^(id<MTLCommandBuffer> _Nonnull done) {
++            if (!use_offscreen) START_STEP("first frame: drawn by the GPU"); /* OPT-1 MEASUREMENT ONLY */
+             if (done.status != MTLCommandBufferStatusCompleted) {
+                 if (astate) atomic_store(&astate->lost, true);
+                 if (cb_flags != 0u && astate) {
+--- main.m.orig
++++ a/main.m
+@@ -2,6 +2,7 @@
+ // The iOS 27 SDK refuses to launch an app without the UIScene life cycle, so the window is made by a scene delegate.
+ #import <UIKit/UIKit.h>
+ #import "BloodViewController.h"
++#include "start_mac.h" /* OPT-1 MEASUREMENT ONLY */
+ 
+ @interface AppScene : UIResponder <UIWindowSceneDelegate>
+ @property(nonatomic) UIWindow *window;
+@@ -10,6 +11,7 @@
+ - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
+     (void)session; (void)options;
+     if (![scene isKindOfClass:UIWindowScene.class]) return;
++    START_STEP("host: scene connecting");
+     NSURL *dir = [NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask].firstObject;
+     [NSFileManager.defaultManager createDirectoryAtURL:dir withIntermediateDirectories:YES attributes:nil error:nil];
+     // STAND-IN: the toolkit's host hands blood_ios_open the bytes of its snapshot file and nothing else. The app's entry reads from them
+@@ -24,7 +26,7 @@
+     self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
+     self.window.rootViewController = [[BloodViewController alloc] initWithSnapshotURL:begun];
+     [self.window makeKeyAndVisible];
+-    NSLog(@"vb: window up");
++    START_STEP("host: window up");
+ }
+ @end
+ 
+@@ -39,5 +41,6 @@
+ }
+ @end
+ int main(int argc, char **argv) {
++    START_STEP("host: main entered");
+     @autoreleasepool { return UIApplicationMain(argc, argv, nil, NSStringFromClass(AppDelegate.class)); }
+ }
+--- host/BloodViewController.m.pre-marks
++++ host/BloodViewController.m
+@@ -4,6 +4,7 @@
+ #import <QuartzCore/CAMetalLayer.h>
+ // PROPOSAL (first-screen-1): blood_ui_system_{set,get} from the shared header, with its stubs for a host that has no native half.
+ #include "ui_system.h"
++#include "start_mac.h" /* OPT-1 MEASUREMENT ONLY */
+ 
+ // HostEvent on the wire: points in sixteenths, time in monotonic ns.
+ enum { Tick = 1, Resize, Move, Down, Up, Scroll, Key };
+@@ -288,7 +289,9 @@
+     _dragging = NO;
+     if (!_handle) {
+         NSData *data = [NSData dataWithContentsOfURL:_snapshotURL];
++        START_STEP("host: before blood_ios_open");
+         _handle = blood_ios_open(data.bytes, data.length);
++        START_STEP("host: blood_ios_open done");
+         if (!_handle) { NSLog(@"Cannot open Blood snapshot: %s", blood_last_trap_msg()); return; }
+     }
+     if (!_renderer) {
+@@ -299,7 +302,9 @@
+     }
+     _size = size;
+     _scale = scale;
++    START_STEP("host: before first event");
+     [self send:Resize mods:0 a:fixed(size.width) b:fixed(size.height) text:nil];
++    START_STEP("host: first event returned");
+ }
+ 
+ - (void)tick:(CADisplayLink *)link {
