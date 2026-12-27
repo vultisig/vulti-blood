@@ -1,0 +1,22 @@
+# tree 90b61cd
+| Fault | Caught by (mismatches / comparisons) |
+|---|---|
+| space-1681 | agent 56 / 32001, every_character 6 / 133695, keys_and_lines 19 / 42615, signable_parses 10 / 24000 |
+| space-ascii | every_character 1 / 133695 |
+| hidden-to-180E | every_character 1 / 133695, signable_parses 5 / 24000 |
+| name-in-bytes | signable_parses 863 / 24000 |
+| letter-too-many-refused | keys_and_lines 213 / 42615 |
+| base64-tail | keys_and_lines 7599 / 42615 |
+| printable-with-del | agent 28 / 32001, every_character 1 / 133695, keys_and_lines 7 / 42615 |
+| named-key-one-off | signable_parses 1101 / 24000 |
+| agent-data-one-off | agent 4128 / 32001 |
+| agent-key-one-off | agent 4128 / 32001 |
+| flags-not-read | agent 4129 / 32001 |
+| mpint-no-zero | signature_blobs 1033 / 12000 |
+| key-not-checked | refusals 85 / 8000 |
+| with-itself-later | refusals 72 / 8000 |
+| tweak-length | public_keys_and_contexts 940 / 3200, refusals 5611 / 8000, roots_of_the_core_and_reshares 94 / 320, signings 5650 / 4980 |
+| nonces-of-another | refusals 36 / 8000 |
+| member-not-checked | public_keys_and_contexts 158 / 3200, refusals 135 / 8000 |
+| commitments-after-all | refusals 1 / 8000 |
+| share-not-moved | refusals 2799 / 8000, roots_of_the_core_and_reshares 80 / 320, signings 3000 / 3000 |

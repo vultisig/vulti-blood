@@ -1,0 +1,22 @@
+# tree 90b61cd
+none: passes
+scheme_anywhere: caught, 184 mismatches clean lookup query to_store typed_host
+query_is_host: caught, 2285 mismatches clean from_text lookup query to_store typed_host
+backslash: caught, 483 mismatches clean from_text lookup query to_store typed_host
+first_at: caught, 630 mismatches clean from_text lookup query to_store typed_host
+port_letters: caught, 66987 mismatches clean from_text lookup query to_store typed_host
+bracket_port: caught, 97 mismatches clean from_text lookup query to_store typed_host
+second_trim: caught, 330 mismatches clean query to_store typed_host
+zero_width_space: caught, 772 mismatches clean from_text lookup query to_store trim typed_host
+separators: caught, 1337 mismatches clean from_text lookup query to_store trim typed_host
+greek_letters: caught, 120 mismatches clean key labels lower to_store
+sigma: caught, 741 mismatches fold labels
+last_dot: caught, 1298 mismatches query typed_host
+www_of_a_suffix: caught, 655 mismatches to_store without_www
+address_is_cut: caught, 464 mismatches labels
+dots_in_front: caught, 302 mismatches labels
+final_sigma: caught, 8800 mismatches query
+web_without_host: caught, 26954 mismatches from_text
+vertical_tab: caught, 324 mismatches from_text
+shared_hosting: caught, 327 mismatches key labels lookup normalize_host site_of_login to_store without_www
+password_left: caught, 0 mismatches 

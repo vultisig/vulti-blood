@@ -1,0 +1,30 @@
+== actlog, tree 90b61cd, own
+[access] rejected view_escapes: borrowed view (borrowed at expr 147) (actlog:actlog.entry.Entry.read_from) at entry.blood:353:28 (expr 146)
+   --> entry.blood:353:28
+    |
+353 |     if m[13] is .Some(v) { read_history(v, mut e.password_history)? }
+ at entry.blood:353:28 (expr 147): `n` borrows `v` here
+== vault, tree 90b61cd, own
+[access] rejected view_escapes: borrowed view (borrowed at expr 147) (vault:vault.entry.Entry.read_from) at entry.blood:353:28 (expr 146)
+   --> entry.blood:353:28
+    |
+353 |     if m[13] is .Some(v) { read_history(v, mut e.password_history)? }
+ at entry.blood:353:28 (expr 147): `n` borrows `v` here
+== sync, tree 90b61cd, own
+[access] rejected view_escapes: borrowed view (borrowed at expr 147) (sync:sync.vault.entry.Entry.read_from) at v_entry.blood:353:28 (expr 146)
+   --> v_entry.blood:353:28
+    |
+353 |     if m[13] is .Some(v) { read_history(v, mut e.password_history)? }
+ at v_entry.blood:353:28 (expr 147): `n` borrows `v` here
+== merge, tree 90b61cd, own
+[access] rejected view_escapes: borrowed view (borrowed at expr 147) (merge:merge.entry.Entry.read_from) at entry.blood:352:28 (expr 146)
+   --> entry.blood:352:28
+    |
+352 |     if m[13] is .Some(v) { read_history(v, mut e.password_history)? }
+ at entry.blood:352:28 (expr 147): `n` borrows `v` here
+== device, tree 90b61cd, own
+[access] rejected view_escapes: borrowed view (borrowed at expr 147) (device:device.entry.Entry.read_from) at entry.blood:352:28 (expr 146)
+   --> entry.blood:352:28
+    |
+352 |     if m[13] is .Some(v) { read_history(v, mut e.password_history)? }
+ at entry.blood:352:28 (expr 147): `n` borrows `v` here

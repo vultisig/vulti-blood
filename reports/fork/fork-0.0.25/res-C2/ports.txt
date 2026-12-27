@@ -1,0 +1,21 @@
+# Part C2. Compiler 901550667b71c4a2. Each line: the tree, then what ports.sh or broken.sh printed.
+# count.py adds subtotals to totals for siterules: really compared 22,967,082.
+90b61cd own siterules rc=0 lib=a7f2924eddc6569d 72s 4 passed 0 failed 0 ignored; own-siterules.test: 45,934,164 compared, 0 mismatches
+90b61cd own sshroot rc=0 lib=1bf1ce311473525e 287s 11 passed 0 failed 0 ignored; own-sshroot.test: 6,612,794 compared, 0 mismatches
+90b61cd own actlog BUILD FAILED, view_escapes: see refused.txt
+90b61cd own emergency rc=0 lib=857188b5c3799097 239s 9 passed 0 failed 0 ignored; own-emergency.test: 7,987,129 compared, 0 mismatches
+90b61cd own vault BUILD FAILED, view_escapes: see refused.txt
+90b61cd own sync BUILD FAILED, view_escapes: see refused.txt
+90b61cd own merge BUILD FAILED, view_escapes: see refused.txt
+90b61cd own sites NOT RUN: harness-sites calls no Blood (the Rust beside the apps, needs swiftc); blood/sites is siterules
+90b61cd clang siterules rc=0 lib=ccc9c571d3a6e474 76s 4 passed 0 failed 0 ignored; clang-siterules.test: 45,934,164 compared, 0 mismatches
+90b61cd own device BUILD FAILED, view_escapes: see refused.txt
+90b61cd own vaults rc=0 lib=ab0409518a74bdf4 202s 9 passed 0 failed 0 ignored; own-vaults.test: 6,269 compared, 0 mismatches
+90b61cd own totp rc=0 lib=48ad0bba2456a996 69s 9 passed 0 failed 0 ignored; own-totp.test: 21,302 compared, 0 mismatches
+90b61cd clang sshroot rc=0 lib=4b5397f590318eaf 513s 11 passed 0 failed 0 ignored; clang-sshroot.test: 6,612,794 compared, 0 mismatches
+90b61cd clang actlog BUILD FAILED, view_escapes: see refused.txt
+90b61cd clang merge BUILD FAILED, view_escapes: see refused.txt
+90b61cd clang device BUILD FAILED, view_escapes: see refused.txt
+90b61cd clang sites NOT RUN: harness-sites calls no Blood (the Rust beside the apps, needs swiftc); blood/sites is siterules
+90b61cd clang vaults rc=0 lib=aa4fddfdbb5a94a1 184s 9 passed 0 failed 0 ignored; clang-vaults.test: 6,269 compared, 0 mismatches
+90b61cd clang totp rc=0 lib=2379d8cf67fecec0 64s 9 passed 0 failed 0 ignored; clang-totp.test: 21,302 compared, 0 mismatches
