@@ -300,6 +300,9 @@ pub struct App {
     factor: str = ""
     /// The screen the cursor was last put in the first field of.
     begun: u8 = 0
+    /// The sheet whose first field had the cursor put in it: its number, and whether it is the setup key's, which lies over a form.
+    begun_sheet: u64 = 0
+    begun_key: bool = false
     /// The code of the key screen fills the window (`FullScreenOnTap`).
     big: bool = false
     /// The uses of the entry whose page is up, by its id.
@@ -949,6 +952,39 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     if !s.path.is_empty() { if s.path[s.path.len() - 1] is .Entry { id } { if !(if s.uses is .Some(u) { u.0 == id } else { false }) { s.count_uses() } } }
     let (here, at) = s.first_field()
     if here != s.begun { s.begun = here; if here != 0 { s.enter(at, mut c) } }
+    let (no, key) = (s.sheet_no, s.sheet == .SetupKey)
+    let fresh = no != 0 && (no != s.begun_sheet || (key && !s.begun_key))
+    s.begun_sheet = no
+    s.begun_key = key
+    if fresh { begin_sheet(mut s, mut c) }
+}
+
+/// A window of a Mac opens with the cursor in its first field, and what is in it selected.
+fn begin_sheet(mut s: App, mut c: ui.Cmds<Msg>) {
+    let rows = s.base().child("sheet").child("in").child("mid").child("panel").child(s.rows_key())
+    if s.sheet == .SetupKey { s.enter(KEY, mut c); return }
+    let titled = false
+    if s.sheet is .Item { kind, .. } {
+        let kinds = item.KINDS
+        let .Some(k) = item.kind(kinds, kind) else { return }
+        titled = k.titled
+        if !titled {
+            if k.fields.len() > 0 && !k.fields[0].date && k.fields[0].choices.is_empty() && !s.items.covered.contains(ITEM) { s.enter(ITEM, mut c) }
+            return
+        }
+    }
+    if titled { s.fields[SITE].select_all(); c.focus(rows.child("title").child("rows").child("f$SITE").child("in")); return }
+    if s.sheet is .Login { .. } {
+        let at = if s.edits_found() { USER } else { SITE }
+        s.fields[at].select_all()
+        c.focus(rows.child("main").child("s").child("rows").child("f$at").child("in"))
+        return
+    }
+    if s.sheet is .Items { sheet } {
+        let box = match sheet { .NewFolder { .. } | .Rename { .. } => "name", .File { .. } => "label", _ => { return } }
+        s.items.name.select_all()
+        c.focus(rows.child(box).child("rows").child("named").child("in"))
+    }
 }
 
 /// The toolkit keeps by its id how far a page is scrolled, and has no word to put it back. So each page and each sheet that is
