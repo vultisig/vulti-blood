@@ -474,6 +474,19 @@ anywhere.
     64x64 picture, a smaller queue, frames without a render pass, the
     queue dropped after each frame (average and cost), CPU-drawn layers.
     Type-checked only in the cloud: a compile error is a result. Short.
+50. **Render, fourth run** (toolkit BRANCH `vulti/ui-render` at
+    `6b9e8120`, not ui-all; `reports/handoff/mac/ui/render.md` 5d, all
+    ten points). It decides whether this goes into the app. Two dangers
+    to look for above all: (a) torn or missing letters (glyphs are now
+    written by the CPU into an atlas that grows): type, scroll a long
+    list, emoji, a large text size; (b) an OLD SECRET staying on the
+    display after it changed (a frame with a shown secret is no longer
+    sent when nothing changed): a code that rolls over at its 30 s, a
+    revealed password edited, reveal then hide, Lock with a secret
+    shown: pictures of the window alone before and after each. Also the
+    covered window's double arc (was 8 of 8), memory in ring and spin
+    (forecast about 230 MB in ring), the three dots of a share now a
+    third apart. Before 37 to 49 if you can: others wait on it.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
