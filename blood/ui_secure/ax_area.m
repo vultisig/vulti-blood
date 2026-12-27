@@ -84,12 +84,23 @@ int main(void) {
     // A piece; then one that does not fit is refused, and nothing has changed.
     CHECK(put(ax, 2, 10, 5, "lynx", 14, 14) && eq([e accessibilityValue], "**one two\nlynx") && !put(ax, 2, 99, 0, "x", 0, 0) && eq([e accessibilityValue], "**one two\nlynx"));
     CHECK(put(ax, 2, 10, 4, "zebra", 14, 14));
-    // Whatever is sent for a secure field or a plain one's node, a secret says nothing of itself.
-    CHECK(put(ax, 3, 0, UINT32_MAX, "zebra zebra", 0, 5));
+    // A secure field takes no text, a node that is not there neither, and a piece needs a text, also at place 0.
+    CHECK(!put(ax, 3, 0, UINT32_MAX, "zebra zebra", 0, 5) && !put(ax, 9, 0, UINT32_MAX, "zebra zebra", 0, 5) && !put(ax, 4, 0, 0, "zebra", 0, 0));
     CHECK(![secure accessibilityValue] && [secure accessibilityNumberOfCharacters] == 0 && [secure accessibilitySelectedTextRange].location == NSNotFound && ![secure accessibilitySelectedText]);
     CHECK([secure accessibilityRangeForLine:0].location == NSNotFound && ![secure accessibilityStringForRange:NSMakeRange(0, 5)] && [secure accessibilityVisibleCharacterRange].length == 0);
     CHECK([secure accessibilityRangeForPosition:NSMakePoint(16, 40)].location == NSNotFound && ![secure isAccessibilitySelectorAllowed:@selector(accessibilityRangeForLine:)] && eq([secure accessibilityRole], "AXTextField"));
     CHECK(eq([plain accessibilityValue], "abc") && eq([plain accessibilityRole], "AXTextField") && ![plain isAccessibilitySelectorAllowed:@selector(accessibilityStringForRange:)]);
+    // The node's 8 bytes alone take its text; so does forgetting, and the node's turning into a secure field.
+    CHECK(ui_mac_a11y_text_area(ax, m, 8) && eq([e accessibilityRole], "AXTextArea") && put(ax, 2, 0, UINT32_MAX, "**one two\nzebra", 6, 9));
+    n = 0; u(2); u(0);
+    CHECK(ui_mac_a11y_text_area(ax, m, 8) && eq([e accessibilityRole], "AXTextField") && !put(ax, 2, 0, 0, "x", 0, 0));
+    CHECK(put(ax, 2, 0, UINT32_MAX, "**one two\nzebra", 6, 9));
+    ui_mac_a11y_forget_texts(ax);
+    CHECK(eq([e accessibilityRole], "AXTextField") && !put(ax, 2, 15, 0, "x", 0, 0) && put(ax, 2, 0, UINT32_MAX, "**one two\nzebra", 6, 9));
+    UiA11yNode turned = nodes[1];
+    turned.role = UI_A11Y_ROLE_SECURE_FIELD;
+    CHECK(ui_mac_a11y_update(ax, &turned, 1, NULL, 0, (const uint8_t *)"Note", 4, 0, false) && ui_mac_a11y_update(ax, &nodes[1], 1, NULL, 0, (const uint8_t *)"Note", 4, 0, false));
+    CHECK(!put(ax, 2, 15, 0, "x", 0, 0) && put(ax, 2, 0, UINT32_MAX, "**one two\nzebra", 6, 9));
     // Longer than its block, and gone while a reader holds the element: what is left behind is wiped.
     static char longer[1200];
     for (int i = 0; i < 1100; i += 11) memcpy(longer + i, "zebra word ", 11);

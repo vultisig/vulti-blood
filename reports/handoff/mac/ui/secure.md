@@ -108,13 +108,13 @@ the key types. `probe.sh check` has two new lines for it, "typed by a program, w
 - And beside it, the same events into an `NSSecureTextField`, if you have one at hand: that it inserts the text is known from how AppKit works, it was not looked at.
 - With a person: a password manager's "type" command, dead keys by hand (Option+E, E), and one layout that is not Latin.
 
-## 6. The notes editor (toolkit 3f23009 or later)
+## 6. The notes editor (toolkit 2eacf760 or later)
 
 `v.rich_editor`: what it does and what was measured on Linux is in `reports/ui/notes-editor.md`. None of its Mac code has run: it was compiled for macos-arm64 up to Apple's linker.
-New there: six font slots in `metal_mac.m`, the text area in `a11y_mac.m`, `flush_areas` in `window/shell.blood`.
+New there: six font slots in `metal_mac.m`, the text area in `a11y_mac.m`, `window/areas.blood`, which tells it the texts.
 
 ```sh
-(cd "$BLOOD_SRC" && blood test pkg/ui/rich_tests.blood pkg/ui/secret_residue_tests.blood)      # 15 and 9
+(cd "$BLOOD_SRC" && blood test pkg/ui/rich_tests.blood pkg/ui/rich_a11y_tests.blood pkg/ui/secret_residue_tests.blood)      # 15, 7 and 10
 BLOOD_SRC="$BLOOD_SRC" sh blood/ui_secure/notes_window.sh target/notes-window                  # the terminal needs Accessibility and Screen Recording
 ```
 
@@ -126,7 +126,8 @@ The second opens a window with a made-up note, asks it what a screen reader asks
    input method work inside a bold word, and the candidate window stands at the word.
 3. VoiceOver: "text area", by letter, word and line; the marks are read as in the Swift. Its cursor stands at the words, also after scrolling. VoiceOver cannot move our caret yet
    (`setAccessibilitySelectedTextRange:` is not there).
-4. Hold a key down in a long note beside the Swift editor: which of them is smoother? A figure for both, if your tools have one.
+4. With VoiceOver on, open a sheet over the note in the app, close it, and read the note: all of it is there at once. Then Lock with the sheet open, and search the memory as in part 4.
+5. Hold a key down in a long note beside the Swift editor: which of them is smoother? A figure for both, if your tools have one.
 
 ## Known limits
 

@@ -138,10 +138,15 @@ It hears the Markdown marks, as in the Swift, whose view keeps every character a
   a range, the character at a point, and the range in view. Offered by this editor alone; a secure field answers none of them.
 - **Lines are the rows where they are in view**, and whole lines elsewhere. A range out of view answers with the editor's own frame.
 - The host has a copy of the text (`pkg/ui/ui_text_area.h`). It is sent the piece that changed, the selection and the rows in view, and is told all of it again when it says that a piece does not fit.
+  **It has one only while the editor's node is in the tree** (`window/areas.blood`): the tree goes first, then the texts. Under a sheet, or closed, the editor has no copy there, and it gets
+  the whole text with the frame that brings it back. `forget_drawn` takes every copy, whatever covers the editor.
   It is overwritten when the editor goes, when it needs a larger block, and when the window closes. **The strings that AppKit asks for are its own to free**; they are made so that their bytes are
   overwritten with the last reference.
 - Checked on Linux: the area in C against a slow reading of the same questions over 3,000 edits (once with address and undefined-behaviour checks), the toolkit's messages through it (in the suite), and
-  `a11y_mac.m` itself over the stand-in for AppKit (`linux.sh ax`, 27 checks).
+  `a11y_mac.m` itself over the stand-in for AppKit (`linux.sh ax`, 33 checks).
+- The first version (5ae75d24) kept a note in the host after Lock when it had changed under a sheet, and read as empty after a sheet; a11y found both (`a11y-text-area.md`). `rich_a11y_tests.blood` runs
+  the toolkit's own code for it with a host as strict as the Mac's, and `secret_residue_tests.blood` searches the memory after Lock, with that host. No test sees whether a message to the host is
+  overwritten when the next one takes its place: the line that does it was checked by reading.
 - Not there: setting the selection from a screen reader (`setAccessibilitySelectedTextRange:`), which no field of the toolkit takes yet. On Linux and Windows the editor is a field with a name and no text.
 
 ## Not as in the Swift, or not known

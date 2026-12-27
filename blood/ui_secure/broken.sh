@@ -19,7 +19,7 @@ broke() { # name, file, perl expression, test file
     if blood test "$4" > log 2>&1 && again blood test "$4" && again blood test "$4"; then echo "FAIL $1: not noticed"; bad=1
     elif grep -q 'refused=0' log; then
         # Only a failed line of the test counts: a run that was cut short notices nothing.
-        at=$(grep -m1 -oE 'pkg/ui/[a-z_]*_tests.blood:[0-9]+' log || true)
+        at=$(grep -m1 -oE 'pkg/ui/[a-z0-9_]*_tests.blood:[0-9]+' log || true)
         if [ -n "$at" ]; then echo "PASS $1: $at"; else echo "FAIL $1: it ended without a failed line"; tail -5 log; bad=1; fi
     else echo "FAIL $1: it does not compile"; grep -m3 rejected log; bad=1; fi
 }
@@ -122,8 +122,23 @@ area() { # name, file, perl expression
     else echo "FAIL $1: it does not compile"; head -3 log; bad=1; fi
 }
 V=pkg/ui/mac/a11y_mac.m
-area note-area-stays          $V 's/                    \[st dropArea:el\.nodeId\];\n//'
-area note-area-of-a-secret    $V 's/return self\.roleRaw == UI_A11Y_ROLE_TEXT_FIELD && self\.nodeId/return self.nodeId/'
+area note-area-stays          $V 's/            if \(removed\[i\] != 0uLL\) \[st dropArea:removed\[i\]\];\n//'
+area note-area-of-a-secret    $V 's/    if \(el\.roleRaw != UI_A11Y_ROLE_TEXT_FIELD\) return NO;\n//'
+area note-area-turned         $V 's/            if \(was_field && n->role != UI_A11Y_ROLE_TEXT_FIELD\)[^\n]*\n//'
+area note-area-piece-is-all   $V 's/if \(ui_text_u32\(msg \+ 12\) != UI_TEXT_AREA_ALL \|\| /if (/'
+area note-area-not-dropped    $V 's/\{ \[self dropArea:nodeId\]; return YES; \}/return YES;/'
+area note-area-not-forgotten  $V 's/\[store_of\(a\) dropArea:0uLL\];//'
+O=pkg/ui/window/areas.blood H=pkg/ui/rich_a11y_tests.blood
+broke note-away-sent-anyway   $O 's/if a\.text\.is_live\(\) && sh\.has_area_node\(a\.id\.bits\) \{/if a.text.is_live() {/' $H
+broke note-away-left          $O 's/    let _ = TextAreaHost\.tell\(sh\.core\.host_handle\(\), msg\)\n//' $H
+broke note-away-known         $O 's/if fresh \|\| s\.told_to != to \{/if fresh \&\& s.told_to != to {/; s/    t\.text\.tell\(\|mut s: RichBook\| \{ s\.told = false \}\)\n//' $H
+broke note-away-lost          $O 's/if gone == id \{ sh\.area_told\[i\]\.lost = true \}//' $H
+broke note-away-other-text    $O 's/a\.id\.bits == id && a\.text == text/a.id.bits == id/' $H
+broke note-away-closed        $O 's/ && text\.is_live\(\) && sh\.has/ \&\& sh.has/' $H
+broke note-away-tree-refused  $O 's/ \|\| sh\.a11y_dirty \{ return \}/ { return }/' $H
+broke note-away-two-copies    $O 's/if fresh \|\| s\.told_to != to/if fresh/' $H
+broke note-away-every-frame   $O 's/if \(whole \|\| !changed\) && std\.bytes\.eq\(next, msg\) \{ break \}//' $H
+broke note-away-order         pkg/ui/window/shell.blood 's/(        if sh\.a11y_dirty \{ let _ = sh\.flush_a11y\(\) \}\n)(        provide \{ LiveTextAreaHost \} \{ sh\.sync_areas\(\) \}\n)/$2$1/' $H
 area note-area-unwiped        pkg/ui/ui_text_area.h 's/            ui_text_wipe\(a->bytes, a->cap\);\n//'
 area note-area-left-unwiped   pkg/ui/ui_text_area.h 's/    ui_text_wipe\(a->bytes, a->cap\);\n    free/    free/'
 area note-area-scale          $V 's/    double sc = \[self pointScale\];\n    NSView \*view = self\.hostView;\n    if \(!view \|\| !view\.window\) return NSMakePoint/    double sc = 1.0;\n    NSView *view = self.hostView;\n    if (!view || !view.window) return NSMakePoint/'
