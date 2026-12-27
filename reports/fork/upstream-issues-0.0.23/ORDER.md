@@ -23,3 +23,5 @@
 - A trapped export returns 0: documented, and their own Swift generator lives with it.
 
 Each reproducer is in `repro/`; `run.sh` ran them all on v0.0.23, dev 20de4302, 76481469 and f80a1fe2, 26 December (`out-*.txt`): the same results. The sentences of the comment for 950: `repro/trap-claims/`. If dev has moved on when these are posted, run it again and put in the new commit.
+
+**14-changed-element-is-a-copy** (27 December): a DRAFT, not cleared and not in `post/READY`. Run on 0.0.22, 0.0.23 and 0.0.25, not on dev. Upstream's issues were not searched from here. Words for the Mac: "index clone", "silent copy", "implicit clone", "mutate element", "bound element", "move_from_index", "unmarked_copy".
