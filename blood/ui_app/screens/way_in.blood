@@ -486,6 +486,26 @@ fn notice(s: App, mut v: ui.View<Msg>, sign: str, title: str, hint: str, go: str
     }
 }
 
+/// Scan: another device's code held up to the camera, or an image of it (RootView.swift:214 to 225). What the camera says of
+/// itself, a passkey sign-in code too, is said in its place (`draw_eye`).
+fn draw_scanning(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    page(mut v, 20.0) { mut v =>
+        let title = s.t("Hold the code up to the camera")
+        app.look.guide(mut v, title, s.t("The code on your other device. Or drop an image here, or choose one."), c)
+        let w = std.num.min(420.0, std.num.max(s.w - 64.0, 160.0))
+        draw_eye(s, mut v, w, w * 0.75, 12.0)
+        // Side by side where they fit, as in the camera's sheet.
+        if w >= 360.0 { v.row("buttons", ui.Box { w: .Hug, gap: 12.0, align: .Center }) { mut v => scanning_buttons(s, mut v, c) } }
+        else { v.col("buttons", ui.Box { gap: 12.0, align: .Center }) { mut v => scanning_buttons(s, mut v, c) } }
+        app.look.hint(mut v, "no", s.t("An emergency key picture can't be scanned. Choose or drop the image instead."), c)
+    }
+}
+
+fn scanning_buttons(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    say_button(s, mut v, "choose", "Choose image", .Link, !s.is_reading(), c, .Sharing { msg: .ChooseImage })
+    say_button(s, mut v, "other", "Cancel", .Secondary, true, c, .Done)
+}
+
 fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     match s.screen {
         .Loading | .Unlocked => (),
@@ -499,7 +519,7 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             app.look.guide(mut v, title, "", c)
             say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
         },
-        .Scanning => notice(s, mut v, "qrcode.viewfinder", s.t("Hold the code up to the camera"), s.t("The code on your other device. Or drop an image here, or choose one."), "", false, .Done, "Cancel", .Done, c),
+        .Scanning => draw_scanning(s, mut v, c),
         .KeyOpen => page(mut v, 24.0) { mut v =>
             app.look.symbol(mut v, "sign", "key.horizontal.fill", 48.0, c.primary)
             app.look.guide(mut v, s.t("Open with your key"), s.t("Choose the picture key you saved, or drop it here"), c)

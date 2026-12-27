@@ -60,3 +60,6 @@ the pill: every segment has the whole vault~app/core/listing.blood~s/vb_mac_entr
 the pill: what is shared meanwhile does not come~app/groups/sharing.blood~s/if s.pill == app.listing.SHARED { s.fill() }; //~the pill
 the pill: the list lies under what is over it~app/state.blood~s/let h = s.under_pills() + /let h = /~the pill
 the pill: the vault's name is said by more than its segment~app/screens/list.blood~s/^            app.look.say(mut v, "name", "Vulti", /            app.look.say(mut v, "name", s.open.stored.name, /~part 3 of 7
+the Scan page: its camera goes on after it~app/screens/camera.blood~/^    if !up && s.items.eye.to == .Way/d~the Scan page has the camera
+the Scan page: what the camera read is not looked at~app/screens/camera.blood~s/if (try code_seen(mut s, text)) is .Err(e) { s.trouble(e) }//~the Scan page has the camera
+the Scan page: no image can be chosen while the camera is asked for~app/jobs.blood~s/if wanted is .Camera { .. } { continue }//~the Scan page has the camera
