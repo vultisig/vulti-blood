@@ -47,3 +47,6 @@ another two-factor way stays for the next form~app/state.blood~s/^    s.factor =
 no vault here: the name is forgotten~app/flow.blood~/^        let _ = s.typed\[NAME\].set(n)$/d~Unlock finds no vault
 no vault here: no cursor in the name again~app/state.blood~/(8, AGAIN)/d~Unlock finds no vault
 no vault here: created without a setup~app/state.blood~s/=> s.devices != 0 \&\& s.name_ok/=> s.name_ok/~no vault here
+the Scan page: its camera goes on after it~app/screens/camera.blood~/^    if !up && s.items.eye.to == .Way/d~the Scan page has the camera
+the Scan page: what the camera read is not looked at~app/screens/camera.blood~s/if (try code_seen(mut s, text)) is .Err(e) { s.trouble(e) }//~the Scan page has the camera
+the Scan page: no image can be chosen while the camera is asked for~app/jobs.blood~s/if wanted is .Camera { .. } { continue }//~the Scan page has the camera

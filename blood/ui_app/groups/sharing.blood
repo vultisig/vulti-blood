@@ -379,7 +379,7 @@ fn begin(mut s: app.App, move d: Do) {
 /// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.
 pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
     if app.inbox_msg(mut s, m, mut c) || app.with_me_msg(mut s, m) { return }
-    if m is .ChooseImage { if (s.screen == .Scanning || s.screen == .KeyOpen || (s.screen is .CheckKey { code: false }) || (s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding)) && s.asks.is_empty() { if s.menu == app.MENU_UPLOAD { s.menu = 0 }; s.todo.push(.Sharing { work: .ChooseImage }) }; return }
+    if m is .ChooseImage { if (s.screen == .Scanning || s.screen == .KeyOpen || (s.screen is .CheckKey { code: false }) || (s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding)) && s.no_panel() { if s.menu == app.MENU_UPLOAD { s.menu = 0 }; s.todo.push(.Sharing { work: .ChooseImage }) }; return }
     if m is .Refresh { yes } { if s.screen is .Sharing { screen } { if screen is .RefreshAsk { .. } { s.todo.push(.Sharing { work: .Refresh { yes } }) } }; return }
     if m is .LinkCode { if s.open.there() && s.screen == .Unlocked && !s.by_key && s.sheet == .None { s.todo.push(.Sharing { work: .LinkCode }) }; return }
     if m is .GoOn { if s.screen == (app.Screen.Sharing { screen: .RootAsk }) { s.todo.push(.Sharing { work: .GoOn }) }; return }

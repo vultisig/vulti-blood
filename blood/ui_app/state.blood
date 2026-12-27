@@ -838,6 +838,7 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     tend_note(mut s, mut c)
     offer_held(mut s)
     app.system.tend_shots(mut s)
+    eye_of_scan(mut s)
     // `.onAppear { focused = true }`
     if s.screen != .EmergencyKey { s.big = false }
     // A page may be opened with nothing else changed.
