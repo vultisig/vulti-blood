@@ -90,6 +90,8 @@ static const struct { const char *call; int k, arg; const char *before; size_t b
     {"parse_otpauth", 5, 0, TEXT("otpauth://totp/Bank:ann?secret=GEZDGNBVGY3TQOJQ&issuer="), TEXT("")},
     {"wifi_from_qr", 5, 0, TEXT("WIFI:T:WPA;S:home;P:"), TEXT(";;")},
     {"plan_password_import", 5, 0, TEXT("name,url,username,password\nx,https://bank.com,ann,\""), TEXT("\"\n")},
+    /* Past 46 bytes `std.text.push_utf8` makes a copy and frees it as it is: `mac.wire.fill` used it on a code's secret. */
+    {"totp_from_secret", 1, 0, TEXT("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBV"), TEXT("")},
     {"wifi_qr", 0, 0, TEXT(WIFI), TEXT("\0\0\0\0")},
     {"item_title", 3, 0, TEXT(CARD), TEXT("\0\0\0\0")},
     {"item_search_text", 3, 0, TEXT(CARD), TEXT("\0\0\0\0")},
