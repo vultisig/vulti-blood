@@ -139,7 +139,11 @@ pub fn Alone.seal_code(a: Alone, passphrase: str) -> str needs { key_shares.Vc }
 pub fn is_code(text: str) -> bool { (try { app.call.flag(|mut out| mac.emergency.vb_mac_is_emergency_key(text, mut out))? } catch { _ => 0 }) == 1 }
 
 /// An opened key: end it with `app.call.end`. Slow on purpose.
-pub fn open_code(text: str, passphrase: str) -> u64 fails { app.call.Fault } { app.call.made(|mut out| mac.emergency.vb_mac_emergency_key_open(text, passphrase, mut out))? }
+pub fn open_code(text: str, passphrase: str) -> u64 fails { app.call.Fault } {
+    let t: [u8] = text
+    let p: [u8] = passphrase
+    app.call.made(|mut out| mac.emergency.vb_mac_emergency_key_open(t, p, mut out))?
+}
 
 // ------------------------------------------------------------ the picture
 

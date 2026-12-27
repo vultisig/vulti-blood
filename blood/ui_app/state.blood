@@ -1140,6 +1140,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             app.items.heard_system(mut s, ev, mut c)
             app.sharing.heard_system(mut s, ev, mut c)
             app.system.heard_system(mut s, ev, mut c)
+            // A site's setup link has its key in it.
+            if move ev is .OpenLink { link } { let x = move link; std.text.zeroize(mut x) }
         }
         .Look { dark } => { s.dark = dark; s.version += 1 }
         .Size { info } => {
