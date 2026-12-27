@@ -1,0 +1,54 @@
+# The watch: text for `reports/handoff/ios/QUEUE.md`
+
+Written by the watch session, 2026-12-27, without a Mac: **no command here was run.** What the scripts do is in `plan.md`. Where one stops, send its output whole and mend nothing in `mac/` or `bindgen/`.
+
+## Entry A. The Blood core in the watch app, on the simulator
+
+No signature, no device, nothing under the released app's names. A watch simulator of your own; the two booted ones are someone else's.
+
+**A1. Build and size.**
+
+```sh
+cd vulti-blood-ios && git pull; export PATH=<the first agent's built compiler, vulti/all-0.0.23>:$PATH
+W=$PWD; git clone https://github.com/vultisig/vulti ../vulti-watch && git -C ../vulti-watch checkout 3f6bfc16
+git clone ../vulti-watch ../vulti-watch-rust && git -C ../vulti-watch-rust checkout 3f6bfc16
+(cd ../vulti-watch && scripts/build-ios.sh) && cp -R ../vulti-watch/bindings/ios ../vulti-watch-rust/bindings/    # the Rust core
+watch/drop-in.sh ../vulti-watch watchos-sim-arm64
+python3 watch/project.py ../vulti-watch-rust --rust
+for c in vulti-watch vulti-watch-rust; do (cd ../$c/apple && xcodebuild -project Vulti.xcodeproj -target VultiWatch -configuration Release \
+  -sdk watchsimulator SYMROOT=/tmp/$c ARCHS=arm64 VULTI_RUST=YES CODE_SIGN_IDENTITY=- LD_GENERATE_MAP_FILE=YES build | tail -5); done
+```
+
+Report: every error whole. For both programs: the bytes as built and after `strip -x`, the bytes of `VultiWatch.app`, and the link map summed by `reports/handoff/mac/baseline-linkmap.py` (core, Swift bindings, Swift app, system). In Blood's program `nm` must find `vb_mac_cosign_unlock` and no `uniffi_vulti` or `rust_`. **Does the map hold functions the watch never calls** (`picture.gallery`, `vb_mac_plan_code_import`)? On Linux it does (`plan.md`, "Size").
+
+**A2. Speed.** Boot your simulator, then, with nothing else running:
+
+```sh
+watch/speed.sh ../vulti-watch <UDID> | tee /tmp/watch-speed.txt
+```
+
+Report the table. The program also checks that the watch's answer opens the vault; it says `FAILED` if not. **Any call over 1.00 is a finding, not a failure of the entry.** The simulator runs the Mac's processor: it says which core is faster, not how fast a watch is.
+
+**A3. The engine.** With the first agent's harness that has the Blood core (`first-build-probe-2/harness.sh`; read-only), or one of your own built so: `bench-harness --watch` and `bench-harness --cosigner`, three times each. Report the counts of `ok` and `FAIL`. This is the watch's own Swift against the phone's, both on Blood.
+
+**A4. The screens.** The app's own script takes four pictures of the watch app from a copy. In two more throwaway clones of `vulti` at 3f6bfc16, both with `bindings/ios` from A1; in the second one also:
+
+```sh
+rm -rf bindings/ios/VultiFFI.xcframework && cp -R <vulti-watch>/bindings/blood/VultiBloodWatch.xcframework bindings/ios/VultiFFI.xcframework
+cp <vulti-watch>/bindings/blood/vulti_ffi.swift bindings/swift/vulti_ffi.swift
+```
+
+then `zsh scripts/shots/watch.sh` in each. Report the four pairs, and whether they are the same but for the clock.
+
+**A5. Phone and watch.** Only if the iPhone app of `../vulti-watch` builds for the simulator (it needs the app's tailcat libraries). `simctl pair` an iPhone and a watch of your own, install both. The iPhone has the RUST core, the watch Blood's. On the iPhone make a test vault with an emergency code, add the watch, lock, unlock with it, show a one-time code, then stop on the watch. Report each step, seconds from tap to unlocked (three times), and the same with `../vulti-watch-rust`.
+
+Report: `reports/handoff/ios/watch-1.md`.
+
+## Entry B. The owner's older watch. NOT YET
+
+Waits for three things: the fork's `watchos-arm64_32`; the watch paired with Xcode; the owner's word for new identifiers.
+
+- Identifiers: `org.vulti.blood` (iPhone app), `org.vulti.blood.autofill`, `org.vulti.blood.share`, `org.vulti.blood.watch`, and the group `group.org.vulti.blood.shared`. Team `243DQ8379V`, in `apple/Local.xcconfig` of the checkout. Never `org.vulti.app`.
+- `watch/drop-in.sh ../vulti-watch watchos-sim-arm64 watchos-arm64 watchos-arm64_32`, then the scheme `VultiPhone` for the iPhone, Release, `-allowProvisioningUpdates`.
+- Look first: `lipo -info` says `arm64_32`; `file` of the installed program too.
+- Then `watchSpeed()` on the watch, in a test build of each core, three runs by turns; then A5 on the real pair with a test vault, with UWB and with it off; then far away, and with the wrist down: no answer.
