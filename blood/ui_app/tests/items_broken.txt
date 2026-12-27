@@ -54,7 +54,7 @@ codes: a code there already is added again~app/screens/import_codes.blood~s/    
 scan: an old picture fills a new form~app/screens/scan.blood~s/{ turn == s.items.scan_turn \&\& s.scans(what) }/{ s.scans(what) }/~a picture for a form that is gone
 scan: any form is filled from any picture~app/screens/scan.blood~s/{ turn == s.items.scan_turn \&\& s.scans(what) }/{ turn == s.items.scan_turn }/~a picture for a form that is gone
 scan: what is typed is overwritten~app/screens/scan.blood~s/if s.fields\[SITE\].value.trim().is_empty() \&\& !code.issuer/if !code.issuer/~a setup code from a picture
-scan: only a small link is one~app/screens/scan.blood~s/t\[0..10\].lower() == "otpauth:\/\/"/t.starts_with("otpauth:\/\/")/~a setup code from a picture
+scan: only a small link is one~app/screens/scan.blood~s/(if b >= 'A' \&\& b <= 'Z' { b + 32 } else { b }) != head/b != head/~a setup code from a picture
 scan: the card's number stays hidden from its owner~app/screens/scan.blood~s/if s.fill_field("number", c.number) is .Some(at) { .* }$/ }/~a card's photo: its number
 scan: an open network keeps the old password~app/screens/scan.blood~s/for k in \["ssid", "password"\] {/for k in ["ssid"] {/~a Wi-Fi code
 scan: a picture scanned twice counts twice~app/screens/scan.blood~s/if !b.2.contains(got.0) { b.2.push(got.0) }/b.2.push(got.0)/~codes from pictures

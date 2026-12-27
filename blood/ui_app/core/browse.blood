@@ -13,13 +13,14 @@ pub fn Look.wipe(mut l: Look) { if std.mem.replace(mut l.put, .None) is .Some(p)
 
 /// A new login; a login's username and password; a login's code (`QuickTier.lockedAdd`, `browserEdit`, `browserAddCode`). SECRET.
 pub enum Put {
-    Add { site: str, username: str, password: str }
+    /// `shared`: this device has no vault of its own, and the owner of the logins shared with it gets this one (`toShared`).
+    Add { site: str, username: str, password: str, shared: bool }
     Edit { site: str, before: str, username: str, password: str }
     Code { site: str, username: str, code: vault.entry.Totp }
 }
 pub fn Put.wipe(mut p: Put) {
     // Taken out first: a name bound inside `p` is a copy, and the wipe would be the copy's.
-    match move std.mem.replace(mut p, .Add { site: "", username: "", password: "" }) {
+    match move std.mem.replace(mut p, .Add { site: "", username: "", password: "", shared: false }) {
         .Add { password, .. } => { let x = move password; std.text.zeroize(mut x) }
         .Edit { password, .. } => { let x = move password; std.text.zeroize(mut x) }
         .Code { code, .. } => { let x = move code; std.text.zeroize(mut x.secret) }
@@ -41,6 +42,7 @@ pub fn Seen.wipe(mut s: Seen) {
 pub fn look(l: Look, now: u64) -> Seen needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     if !app.device.Keys.person(l.reason) { return Seen {} }
     let s = Seen { yes: true }
+    if l.what != .Ask { app.fill.take_waiting() }
     match l.what {
         .Ask => ()
         .Put => if l.put is .Some(p) { s.came = put(p, now)? }
@@ -64,9 +66,20 @@ fn noted(host: str, found: [app.browser.Login], now: u64) needs { app.device.Dis
     app.quick.wipe(mut all)
 }
 
-/// `QuickStore.get` of one site: its logins and those that have it as an alternate site; Recent first.
+/// `QuickTier.get`: a site's logins, this device's and those shared with it, and those that have it as an alternate site; Recent first.
 fn logins(host: str) -> Vec<app.browser.Login> needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
-    let .Some(b) = app.device.Disk.read(app.quick.STORE) else { return [] }
+    let (recent, rest): (Vec<app.browser.Login>, Vec<app.browser.Login>) = ([], [])
+    for file in [app.quick.STORE.clone(), app.member.STORE.clone()] {
+        let all = try { logins_in(file, host)? } catch { e => { for x in mut recent { x.wipe() }; for x in mut rest { x.wipe() }; fail e } }
+        for l in move all { if l.recent { recent.push(l) } else { rest.push(l) } }
+    }
+    for l in move rest { recent.push(l) }
+    recent
+}
+
+/// `QuickStore.get`.
+fn logins_in(file: str, host: str) -> Vec<app.browser.Login> needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    let .Some(b) = app.device.Disk.read(file) else { return [] }
     let store = app.call.made(|mut out| mac.quick.vb_mac_quick_store_from_bytes(b, mut out))?
     defer app.call.end(store)
     let p = app.call.checked(256, |mut out| mac.quick.vb_mac_quick_store_get_begin(host, mut out))?
@@ -76,19 +89,17 @@ fn logins(host: str) -> Vec<app.browser.Login> needs { app.device.Disk, app.devi
     defer r.zeroize()
     let i = mac.wire.In.new(r.view_of()[1..])
     let n = i.count(20) ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "logins" } }
-    let (recent, rest): (Vec<app.browser.Login>, Vec<app.browser.Login>) = ([], [])
+    let all: Vec<app.browser.Login> = []
     for _ in 0..n {
         let l = login(mut i) ?? {
-            for x in mut recent { x.wipe() }
-            for x in mut rest { x.wipe() }
+            for x in mut all { x.wipe() }
             fail app.call.Fault { tag: app.call.BROKEN, why: "logins" }
         }
         // A passkey is not for a password's field.
         if l.1 { let x = l.0; x.wipe(); continue }
-        if l.0.recent { recent.push(l.0) } else { rest.push(l.0) }
+        all.push(l.0)
     }
-    for l in move rest { recent.push(l) }
-    recent
+    all
 }
 
 /// A login of the store with all it has there. SECRET.
@@ -130,10 +141,11 @@ fn put(p: Put, now: u64) -> Came needs { app.device.Disk, app.device.Keys, key_s
     let s = app.fill.store()?
     defer app.call.end(s)
     match p {
-        .Add { site: page, username, password } => {
+        .Add { site: page, username, password, shared } => {
             let e = new_login(page, page, username, password, "", .None, now)?
             defer e.wipe()
             let host = site(e.host) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "Not a site" } }
+            if shared { for_the_owner(e, host, now)?; return .Saved }
             let _ = app.inbox.add(e, app.device.Keys.public(), now)?
             app.fill.put_in(s, host, .None, Whole { username: e.username.clone(), password: vault.text.own(password), notes: "" })?
             let _ = app.lockbox.record("add", host, "", [], now)
@@ -190,6 +202,14 @@ fn put(p: Put, now: u64) -> Came needs { app.device.Disk, app.device.Keys, key_s
             .Code { username: all[k].username.clone() }
         }
     }
+}
+/// As the locked form keeps one for the owner (`core/locked`): the member's inbox and its store, and no word of it in this device's activity.
+fn for_the_owner(e: vault.entry.Entry, host: str, now: u64) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let _ = app.member.refresh()
+    // A store that cannot be read or grown holds no save up.
+    let store: Option<Vec<u8>> = try { .Some(app.locked.with_login(app.member.STORE, host, e)?) } catch { x => { if x.tag == 7 { fail x }; .None } }
+    let _ = app.inbox.add_in(app.inbox.MEMBER, e, app.device.Keys.public(), now)?
+    if store is .Some(b) { let _ = app.places.put(app.member.STORE, b) }
 }
 fn wipe_wholes(mut all: Vec<Whole>) { for w in mut all { w.wipe() } }
 

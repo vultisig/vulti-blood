@@ -376,7 +376,9 @@ fn keep_ssh(mut s: app.App) needs { app.device.Disk, app.device.Keys, key_shares
     let root = app.ssh.has_root(s.open.stored.share)
     s.system.ssh.can_two = several && root
     s.system.ssh.needs_change = several && !root
-    if s.open.stored.decoy || !s.has_main { return }
+    // The decoy has nothing for the agent, and writes what the main vault would (`app.ssh.keep`).
+    if s.open.stored.decoy { if s.has_main { app.stored.root_again() }; return }
+    if !s.has_main { return }
     // Not written: tried again with the next change. The list that is there stays.
     if !app.ssh.keep(s.open) { s.system.ssh.of = 0 }
 }

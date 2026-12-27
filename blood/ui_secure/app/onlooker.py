@@ -89,7 +89,8 @@ class Eye:
 
 # With two devices one goes on only when the other was looked at: else what it does next falls into this step of the other or the next, as the machine is
 # busy, and a session of the vault takes other times than one of the decoy.
-AFTER = {"Mac A, save": "Mac B, sync", "Mac A, sync": "Mac B, save"}
+# The first save of the one, too, waits until the other was looked at after opening: that is how two in three folders were red on 2026-12-27.
+AFTER = {"Mac A, open": "Mac B, open", "Mac A, save": "Mac B, sync", "Mac A, sync": "Mac B, save"}
 
 def walk(d, script, called, link, looks, seen=None):
     """One device's walk; what is on its disk at each step of `looks`, by its name. `seen`: the steps that were looked at, of both devices."""

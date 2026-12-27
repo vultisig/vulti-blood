@@ -1,0 +1,60 @@
+// Where a helper finds the app on Windows, and how it starts it: in the place of blood/helpers/relay/place.blood in the helpers that go into the installer
+// (../helpers.sh). As the released vulti-relay: the socket in the app's data folder, the app beside the helper.
+namespace relay
+
+/// False in every test: such a helper goes only where a test's variable says.
+const IN_THE_APP: bool = false
+/// The app's folder: app.own_name.NAME.
+const APP: str = "Vulti Blood Screens"
+
+pub fn socket(file: str, variable: str) -> Option<str> needs { std.sys.Env } {
+    if !IN_THE_APP { return test_socket(variable) }
+    app_socket(std.sys.Env.var_non_empty("LOCALAPPDATA") ?? "", file)
+}
+/// `C:\...` alone: what is no whole path is as if it were not there.
+fn app_socket(local: str, file: str) -> Option<str> { if local.len() > 3 && local[1..3] == ":\\" { .Some("$local\\$APP\\$file") } else { .None } }
+
+/// The app's program, beside this helper.
+pub fn enclosing_app(exe: str) -> Option<str> from {} {
+    let at = exe.rfind("\\") catch { _ => return .None }
+    if at > 2 { .Some("${exe[0..at]}\\vulti.exe") } else { .None }
+}
+
+/// Starts the app that stands beside this helper; no other is ever started. It outlives the helper, and gets none of its handles.
+pub fn start(app: str) -> bool needs { std.sys.Env, std.sys.Process, Line } {
+    if !IN_THE_APP { return open_app(app) }
+    Line.start(std.bytes.of_str(app)) == 1
+}
+
+/// The app's end of the line: a socket that Blood's std has not on Windows (../c/line.c).
+pub shareable extern service Line {
+    fn dial(path: [u8]) -> i64 = "vl_dial"
+    fn send(line: i64, bytes: [u8]) -> i32 = "vl_send"
+    fn read(line: i64, mut out: [u8]) -> i32 = "vl_read"
+    fn close(line: i64) = "vl_close"
+    fn start(program: [u8]) -> i32 = "vl_start"
+}
+pub linear struct App { priv line: i64 }
+pub fn dial(path: str) -> Option<App> from {} needs { Line } { let n = Line.dial(std.bytes.of_str(path)); if n < 0 { .None } else { .Some(App { line: n }) } }
+pub fn hang_up(move a: App) needs { Line } { let App { line } = move a; Line.close(line) }
+pub fn say_all(a: App, bytes: [u8]) -> bool needs { Line } { Line.send(a.line, bytes) == 1 }
+/// The app's frame, header first, in place of what `out` held: `read_frame` with no drain.
+pub fn hear_frame(a: App, mut out: std.bytes.Bytes) -> Got needs { Line } {
+    out.truncate_zeroize(0)
+    let h: [u8; 4] = [0; 4]
+    if Line.read(a.line, mut h) != 1 { return .End }
+    let n = std.bytes.load_u32_le(h, 0).to_u64()
+    if n > MAX_FRAME { return .End }
+    let b = std.Vec.zeroed_u8(n)
+    defer b.zeroize()
+    if n > 0 && Line.read(a.line, mut b) != 1 { return .End }
+    out.push_bytes(h)
+    out.push_bytes(b)
+    .Frame
+}
+
+test "the app's socket is where the app opens it" {
+    assert (app_socket("C:\\Users\\a\\AppData\\Local", "agent.sock") ?? "") == "C:\\Users\\a\\AppData\\Local\\Vulti Blood Screens\\agent.sock"
+    assert app_socket("", "agent.sock").is_none() && app_socket("C:", "agent.sock").is_none() && app_socket("\\\\server\\x", "agent.sock").is_none()
+    assert (enclosing_app("C:\\P\\Vulti\\vulti-mcp.exe") ?? "") == "C:\\P\\Vulti\\vulti.exe" && enclosing_app("vulti-mcp.exe").is_none()
+}

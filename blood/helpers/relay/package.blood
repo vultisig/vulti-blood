@@ -3,6 +3,6 @@ Package {
     name: "relay"
     version: "0.1.0"
     caps: [.Process, .Clock, .Env]
-    // std.os.Libc (read, write, Unix sockets); no C of our own.
-    ffi: Ffi {}
+    // std.os.Libc (read, write, Unix sockets), and the few of plain.blood.
+    ffi: Ffi { symbols: ["usleep", "fork", "_exit", "waitpid", "open", "dup2"] }
 }

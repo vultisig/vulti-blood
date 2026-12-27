@@ -161,13 +161,15 @@ fn App.say_used(mut s: App) needs { app.host.Host } {
 }
 
 /// Not between a change and its save: that makes a version of its own, and the store would be made twice.
-fn App.quick_due(s: App) -> bool { s.open.there() && !s.saving() && !s.uses_due() && !s.open.stored.decoy && s.quick_of != s.open.version && !s.is_running("quick") }
+fn App.quick_due(s: App) -> bool { s.open.there() && !s.saving() && !s.uses_due() && s.quick_of != s.open.version && !s.is_running("quick") }
 
 /// After a change of the main vault: what Get finds is written again, beside the
 /// window. One at a time: a change made meanwhile is taken by the next.
 fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys } {
     if s.copied_all || !s.quick_due() { return }
     s.quick_of = s.open.version
+    // The decoy has no such store. It writes the same files again at the same moments, or their numbers would say which of the two was open.
+    if s.open.stored.decoy { let _ = s.start(.Vault, .Again); return }
     try {
         if s.memo == 0 { s.memo = app.quick.memo(s.open.unlocked)? }
         s.quick_at = s.now
@@ -243,12 +245,12 @@ pub fn App.lock(mut s: App) needs { app.device.Disk, app.device.Keys, app.device
     note_locks(mut s)
     s.settle_on()
     app.device.Keys.let_go()
-    // Not over a save that is still out, which has the vault on loan: that one ends by itself, its answer is wiped (`App.saved`), and the next unlock
-    // waits for it. What is not written then is Recent alone.
+    // Not over a save that is still out, which has the vault on loan: that one goes on to its end, and only then is the vault ended
+    // (`App.hand_out`); the next unlock waits for it. If the disk refuses it, the locked home says so (`App.saved`). What is not written then is Recent alone.
     if !s.saving() {
         let o = std.mem.replace(mut s.open, app.session.Open.none())
         s.open.version = o.version
-        let _ = s.start(.App, .Close { open: move o })
+        let _ = s.start(.App, .Close { open: move o, unsaved: s.unsaved })
     }
     // A copied password stays its 60 seconds, as in the Swift app.
     s.close()

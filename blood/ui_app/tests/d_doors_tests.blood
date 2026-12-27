@@ -245,6 +245,11 @@ test "the helpers' places are the experiment's own, and none without a home" {
     assert p[0].path == "${app.own_name.folder("/Users/a")}/browser.sock" && p[0].executable == "/A/Vulti Blood.app/Contents/MacOS/vulti-native-host" && p[0].identifier == "org.vulti.blood.native-host"
     assert p[1].path == "${app.own_name.folder("/Users/a")}/agent.sock" && p[1].executable == "/A/Vulti Blood.app/Contents/MacOS/vulti-mcp" && p[1].identifier == "org.vulti.blood.mcp"
     assert app.doors.places("", "/A").is_empty() && app.doors.places("/Users/a", "").is_empty()
+    let .Some(s) = app.doors.safari("/Users/a/Library/Group Containers/T.x", "/A/Vulti Blood.app/Contents") else { assert false; return }
+    assert s.from == .Safari && s.path == "/Users/a/Library/Group Containers/T.x/safari.sock" && s.identifier == app.own_name.SAFARI
+    assert s.executable == "/A/Vulti Blood.app/Contents/PlugIns/VultiSafari.appex/Contents/MacOS/VultiSafari"
+    // Without an app group there is no folder that both can reach.
+    assert app.doors.safari("", "/A").is_none() && app.doors.safari("/G", "").is_none()
 }
 
 test "a socket that another process answers on is left alone: its helpers go on, ours are said to be taken, and ending takes nothing away" {

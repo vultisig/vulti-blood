@@ -63,7 +63,8 @@ def check(bundle):
                 # them in it.
                 if name.encode() in b or name.encode("utf-16-le") in b:
                     wrong.append(f"{p.relative_to(bundle)} has the real app's {name}")
-    for ext in bundle.rglob("BrowserExtension"):
+    # In the app's resources, or in Safari's extension, from which the app takes them for the other browsers.
+    for ext in [*bundle.rglob("BrowserExtension"), *bundle.rglob("VultiSafari.appex/Contents/Resources")]:
         try:
             m = json.loads((ext / "manifest.json").read_text())
             js = (ext / "background.js").read_text()
@@ -74,7 +75,7 @@ def check(bundle):
             wrong.append("the extension's key is not the experiment's")
         elif id_of(KEY) in REAL_IDS:
             wrong.append("the experiment's key is the real app's")
-        if re.findall(r"NATIVE_HOST\s*=[^;]*;", js) != [f'NATIVE_HOST = "{HOST}";']:
+        if re.findall(r"NATIVE_HOST\s*=\s*([^;\n]*)", js) != [f'"{HOST}"']:
             wrong.append(f"background.js does not ask for {HOST} alone")
     if wrong:
         die("; ".join(dict.fromkeys(wrong)))

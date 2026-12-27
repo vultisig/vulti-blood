@@ -20,8 +20,8 @@ fn app_socket(home: str, file: str) -> Option<str> {
 }
 
 /// Starts `app` in the background, as `/usr/bin/open -g` does.
-pub fn start(app: str) -> bool needs { std.sys.Env, std.sys.Process } {
-    if IN_THE_APP { opened("/usr/bin/open", app) } else { open_app(app) }
+pub fn start(app: str) -> bool needs { std.sys.Env, std.sys.ProcSys, Plain } {
+    if IN_THE_APP { ran("/usr/bin/open", ["-g", app.clone()]) } else { open_app(app) }
 }
 
 test "the app's socket is in the experiment's own folder" {

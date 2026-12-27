@@ -1,0 +1,38 @@
+/// Found by the walks (checks/walks, seeds 21015 and 21020). What Reveal shows is kept as it was when it was pressed, by the name of the row; the row may
+/// stand for another value since. Copy, which reads the entry, gives the right one: the page and the clipboard then say two things.
+namespace app.reveal_tests
+
+const T0: u64 = 1766700000
+
+fn seen_text(s: app.App) -> str { if s.seen is .Some(c) { c.with_bytes(|b: [u8]| -> str { std.text.from_utf8_lossy(b) }) ?? "" } else { "" } }
+
+/// A login of two past passwords, `key` revealed; then its password is changed, by its form or, as from another device, beneath it.
+fn after(key: str, by_form: bool) -> (str, str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        let id = app.items_tests.id_of(w.s, "alone.example")
+        w.send(.Open { id: id.clone() })
+        for p in ["Test-1!one", "Test-1!two"] { assert w.press("Edit") == "" && w.type_into("#2", p) == "" && w.press("Save") == ""; w.settle() }
+        w.send(.Reveal { key: key.clone() })
+        w.settle()
+        assert w.s.reveal == key
+        if by_form { assert w.press("Edit") == "" && w.type_into("#2", "Test-1!three") == "" && w.press("Save") == "" }
+        else { let e = w.s.open.contents.entries[w.s.open.at(id) ?? 0].twin(); e.password = "Test-1!three"; w.s.change_one(move e, .Nothing) }
+        w.settle()
+        let e = w.s.open.contents.entries[w.s.open.at(id) ?? 0]
+        let own = if key == "password" { e.password.clone() } else { e.password_history[0].password.clone() }
+        // Nothing revealed is right too.
+        let shown = if w.s.reveal.is_empty() { own.clone() } else { seen_text(w.s) }
+        w.s.end_app()
+        (shown, own)
+    }
+}
+
+test "a past password that is revealed is the row's own, after the login has a new one" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { let (shown, own) = after("past:0", true)?; assert shown == own }
+}
+test "a password that is revealed is the login's own, after it was changed beneath the page" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { let (shown, own) = after("password", false)?; assert shown == own }
+}

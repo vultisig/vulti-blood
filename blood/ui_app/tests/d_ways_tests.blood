@@ -102,3 +102,62 @@ test "a bot's ask over its session: Allow sends it the grant after its package, 
         t.end()
     } catch { e => app.auto_tests.why(e) } }
 }
+
+@timeout(ms: 90000)
+test "a browser beside a device that has shared logins alone: it fills them, finds them, and what it saves goes to their owner" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.with_me_tests.shared()?
+        assert !t.c.w.s.has_main && t.c.w.s.gets()
+        let d = app.doors.desk()
+        assert app.system.open_front(mut t.c.w.s, d)
+        let q = door(mut t.c, d, r#"{"type":"query","host":"elm.example"}"#, t.wire)
+        assert q.contains(r#""ok":true"#) && q.contains(r#""username":"x","password":"Test"#)
+        assert door(mut t.c, d, r#"{"type":"find","query":"copper"}"#, t.wire).contains("copper.example")
+        assert door(mut t.c, d, r#"{"type":"save","host":"new.example","username":"neo","password":"made up 1"}"#, t.wire) == r#"{"ok":true,"locked":true}"#
+        // In the member's inbox for the owner, not in one of this device's; and found here at once.
+        provide { app.device.Memory(t.c.f) } { assert app.member.queued().len() == 1 && app.device.Disk.names("main/inbox").is_empty() }
+        assert door(mut t.c, d, r#"{"type":"query","host":"new.example"}"#, t.wire).contains(r#""username":"neo""#)
+        // An AutoFill sheet has them too.
+        provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k), app.host.Quiet } {
+            let f = app.d_fill_tests.asks(.Login { site: "elm.example" }, t.c.now)
+            assert app.d_fill_tests.list(f) == "x@elm.example" || app.d_fill_tests.ended(f).starts_with("x Test")
+            f.wipe()
+        }
+        // What changes a login wants a vault of its own.
+        assert door(mut t.c, d, r#"{"type":"edit","host":"elm.example","username":"x","new_username":"x","password":"made up 2"}"#, t.wire).contains("No vault")
+        t.meet("Mac A", "Phone C")
+        t.pass(10)
+        provide { app.device.Memory(t.c.f) } { assert app.member.queued().is_empty() }
+        app.system.close_front(mut t.c.w.s)
+        app.doors.end(move d)
+        t.end()
+    } catch { e => app.auto_tests.why(e) } }
+}
+
+@timeout(ms: 90000)
+test "a browser and AutoFill beside a locked app have what the other device saved meanwhile" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for sheet in [false, true] {
+            let t = app.auto_tests.Three.new(2, false)?
+            app.adding_tests.lock(mut t.b, t.wire)
+            app.auto_tests.change(mut t.a, "fresh.example", T0 + 20)
+            t.meet("Mac A", "Phone B")
+            t.pass(9)
+            assert provide { app.device.Memory(t.b.f) } { app.device.Disk.read(app.beside.PACKAGE).is_some() }
+            if sheet {
+                provide { app.device.Memory(t.b.f), app.device.Guarded(t.b.k), app.host.Quiet } {
+                    let f = app.d_fill_tests.asks(.Login { site: "fresh.example" }, t.b.now)
+                    assert app.d_fill_tests.list(f) == "x@fresh.example" || app.d_fill_tests.ended(f).starts_with("x Test")
+                    f.wipe()
+                }
+            } else {
+                let d = app.doors.desk()
+                assert app.system.open_front(mut t.b.w.s, d)
+                assert door(mut t.b, d, r#"{"type":"query","host":"fresh.example"}"#, t.wire).contains(r#""username":"x","password":"Test"#)
+                app.system.close_front(mut t.b.w.s)
+                app.doors.end(move d)
+            }
+            t.end()
+        }
+    } catch { e => app.auto_tests.why(e) } }
+}

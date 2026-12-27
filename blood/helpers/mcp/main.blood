@@ -2,14 +2,14 @@ namespace mcp
 
 /// The app: its socket and how it is started, or what a test names for both
 /// (relay/place.blood).
-layer Real(move socket: str, move app: str): relay.Outside needs { std.sys.Env, std.sys.Process, std.os.Libc } {
+layer Real(move socket: str, move app: str): relay.Outside needs { std.sys.Env, std.sys.ProcSys, relay.Plain, std.os.Libc } {
     fn connect() -> Option<std.os.Fd> { relay.connect(socket) }
     fn app() -> Option<str> { if app.is_empty() { .None } else { .Some(app.clone()) } }
     fn launch(app: str) -> bool { relay.start(app) }
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.SystemFs, std.sys.SystemProcess, std.sys.SystemEnv, std.sys.ProcSys, std.sys.Clock.Live, std.os.Libc } {
+    provide { std.sys.SystemFs, std.sys.SystemProcess, std.sys.SystemEnv, std.sys.ProcSys, std.sys.Clock.Live, std.os.Libc, relay.Plain } {
         let .Some(socket) = relay.socket("agent.sock", "VULTI_AGENT_SOCKET") else {
             std.os.write_stderr("vulti-mcp (Blood experiment): VULTI_AGENT_SOCKET is not set, and it is not the app's helper\n")
             return 2

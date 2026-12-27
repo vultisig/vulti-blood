@@ -50,7 +50,11 @@ fn go(way: Way) -> (u64, bool) needs { std.sys.Stdio, key_shares.Vc, std.sys.Ran
         assert w.s.sheet is .Login { .. } && !w.s.error.is_empty() && w.s.fields[app.SITE].value == "new.example"
         provide { app.screens_tests.Full(b.files), app.Inline(b.waiting) } {
             lock(mut w, way)
-            if way != .No && way != .Quit { for _ in 0..4 { app.work(mut w.s) } }
+            if way != .No && way != .Quit {
+                for _ in 0..4 { app.work(mut w.s) }
+                // What the disk has not is gone with the vault: that is said, and not only in the form that it closed.
+                assert w.s.error == "Could not save the vault"
+            }
         }
         let open = w.s.open.there()
         if way != .No { for h in keys { assert mac.patient.state(h) == .Gone }; assert w.s.fields[app.SITE].value.is_empty() && w.s.typed[app.PASSWORD].is_empty() }
@@ -122,6 +126,127 @@ test "while a Lock waits for a save no other save begins: it comes in the turn a
             app.work(mut w.s)
             assert !w.s.open.there()
             w.s.end_app()
+        }
+    }
+}
+
+/// A disk whose write of one file waits until it is let go, and then goes through or is refused, and so for every file after it.
+struct Gate { at: str, held: bool = true, reached: bool = false, refuses: bool = false }
+layer Stuck(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, gate: std.sync.Shared<std.sync.Mutex<Gate>>): app.device.Disk needs { std.tasks.Tasks } {
+    fn changed(_name: str) -> u64 { 0 }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(files) } { app.device.Disk.read(name) } }
+    fn write(name: str, bytes: [u8]) -> bool {
+        loop {
+            let (wait, no) = gate.with_mutex(|mut g: Gate| -> (bool, bool) { if g.held && name.starts_with(g.at) { g.reached = true }; (g.held && g.reached, !g.held && g.refuses) })
+            if no { return false }
+            if !wait { break }
+            try { std.tasks.sleep(std.time.Duration { ns: 1000000 })? } catch { std.tasks.Cancelled { .. } => return false }
+        }
+        provide { app.device.Memory(files) } { app.device.Disk.write(name, bytes) }
+    }
+    fn remove(name: str) { provide { app.device.Memory(files) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+}
+
+/// A login is added, its save is stuck at the file `at`, and Lock comes over it. Then the disk answers, or refuses. With the app's two threads.
+/// Whether the save came as far as that file at all.
+fn stuck(at: str, refuses: bool) -> bool needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let gate = std.sync.Shared.new_mutex<Gate>(Gate { at: "nothing yet", refuses })
+    defer std.sync.Shared.release_mutex<Gate>(move gate)
+    let came = false
+    provide { app.host.Quiet, Stuck(b.files, gate), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+        let (w, code) = provide { app.device.Fixed(T0 + 100), app.Inline(b.waiting) } { app.saves_tests.vault()? }
+        // The box of what was done while locked, and the list of the saves that were taken in: a round writes them too where they are there.
+        app.lockbox.ensure()
+        assert app.device.Disk.write("main/done.json", std.bytes.of_str("{\"v\":1,\"done\":[]}")) && app.device.Disk.read("main/activity.bin").is_some()
+        let jobs = std.sync.Channel.new<(u64, app.Job)>(0)
+        let answers = std.sync.Channel.new<(u64, app.Answer)>(0)
+        let keys = [w.s.open.unlocked, w.s.open.stored.share, w.s.open.stored.vault, w.s.open.stored.log]
+        scope {
+            let one = fork { app.serve(jobs, answers, .None) }
+            let two = fork { app.serve(jobs, answers, .None) }
+            provide { app.Threads(jobs, answers) } {
+                provide { app.device.Fixed(T0 + 100) } {
+                    w.send(.Add)
+                    assert w.type_into("Site", "kept.example") == "" && w.type_into("Password", "Test-1!kept") == ""
+                    gate.with_mutex { mut g => g.at = at.clone() }
+                    assert w.press("Save") == ""
+                    app.work(mut w.s)
+                    for _ in 0..5000 {
+                        came = gate.with_mutex { mut g => g.reached }
+                        if came { break }
+                        app.work(mut w.s)
+                        if !w.s.saving() { break }
+                        nap()
+                    }
+                    if came { w.send(.Lock); app.work(mut w.s); assert w.s.open.there() }
+                }
+                provide { app.device.Fixed(T0 + 104) } {
+                    if came {
+                        // The Lock, and turns in which all that was let go of could be ended.
+                        for _ in 0..50 { app.work(mut w.s); nap() }
+                        assert !w.s.open.there() && w.s.screen == .Locked && w.s.saving() && w.s.error.is_empty()
+                    }
+                    gate.with_mutex { mut g => g.held = false }
+                    for _ in 0..5000 { if !w.s.saving() && w.s.none_out() && !w.s.old_waits() { break }; app.work(mut w.s); nap() }
+                    assert !w.s.saving()
+                    // Refused, the person is told, on the locked home; and nothing of the vault stays in the core either way.
+                    if came { assert w.s.error.is_empty() != refuses; for h in keys { assert mac.patient.state(h) == .Gone } }
+                    w.s.end_app()
+                }
+            }
+            std.sync.Channel.close(jobs)
+            std.tasks.Task.join_ok(move one)
+            std.tasks.Task.join_ok(move two)
+        }
+        std.sync.Channel.release(move jobs)
+        std.sync.Channel.release(move answers)
+        gate.with_mutex { mut g => g.refuses = false }
+        let o = app.saves_tests.again("blood test one", code)?
+        let there = false
+        for e in o.contents.entries { if e.host == "kept.example" && e.password == "Test-1!kept" { there = true } }
+        o.end()
+        if there == refuses { std.sys.Stdio.eprintln("stuck at $at: the login is ${if there { "there" } else { "LOST" }}"); assert false }
+    }
+    came
+}
+fn nap() needs { std.tasks.Tasks } { try { std.tasks.sleep(std.time.Duration { ns: 1000000 })? } catch { std.tasks.Cancelled { .. } => () } }
+
+test "a save that hangs at any of its files, and Lock over it: the login is on the disk once that answers, and a refusal is told on the locked home" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        for at in ["main/activity.bin", "main/roster.json", "main/main.log", "main/done.json", "slots/", "ssh-", "quick"] { assert stuck(at, false)? }
+        assert stuck("main/roster.json", true)? && stuck("slots/", true)?
+    }
+}
+
+test "a save that the disk refused, and room again before Lock: Lock writes it, and has nothing to say; the app's own small saves are nobody's trouble" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        for person in [true, false] {
+            let b = app.items_tests.bench()?
+            defer b.end()
+            provide { app.host.Quiet, app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+                let (w, code) = provide { app.device.Memory(b.files), app.Inline(b.waiting) } { app.saves_tests.vault()? }
+                provide { app.screens_tests.Full(b.files), app.Inline(b.waiting) } {
+                    if person { w.send(.Add); assert w.type_into("Site", "kept.example") == "" && w.type_into("Password", "Test-1!kept") == "" && w.press("Save") == "" }
+                    else { w.s.note([app.shares.Done { kind: actlog.activity.DECOY.clone(), count: 1 }]) }
+                    for _ in 0..4 { app.work(mut w.s) }
+                    assert w.s.unsaved == person && w.s.error.is_empty() != person
+                    w.send(.Cancel)
+                    w.s.error = ""
+                    if !person { w.send(.Lock); for _ in 0..4 { app.work(mut w.s) }; assert !w.s.open.there() && w.s.error.is_empty() }
+                }
+                provide { app.device.Memory(b.files), app.Inline(b.waiting) } {
+                    if person { w.send(.Lock); for _ in 0..4 { app.work(mut w.s) }; assert !w.s.open.there() && w.s.error.is_empty() }
+                    w.s.end_app()
+                    let o = app.saves_tests.again("blood test one", code)?
+                    let there = false
+                    for e in o.contents.entries { if e.host == "kept.example" { there = true } }
+                    o.end()
+                    assert there == person
+                }
+            }
         }
     }
 }

@@ -12,7 +12,7 @@ here = Path(__file__).parent
 STR = r'"((?:[^"\\]|\\.)*)"'
 seam = (here / "core/os.blood").read_text()
 rows = dict.fromkeys(re.findall(rf'^    \({STR}[,\n ]', seam, re.M))
-MAC = re.compile(r"Touch ID|this Mac|\bmacOS|System Settings|Safari|[Kk]eychain|Finder|menu bar|the Trash|to Trash|your iPhone|In Passwords")
+MAC = re.compile(r"Touch ID|this Mac|\bmacOS|System Settings|\bSafari|[Kk]eychain|Finder|menu bar|the Trash|to Trash|your iPhone|In Passwords")
 # Where no other system comes: the Mac's own menus, its loop, its files, and names that macOS gives.
 OWN = {"main.blood", "screens/d_menus.blood", "core/os.blood"}
 # The section that has it is not there on another system (`Os.agent`), and the names of browsers.

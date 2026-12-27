@@ -12,7 +12,7 @@ const MAX_CHROME: u64 = 67108864
 
 /// Messages from `input` to the app, replies back on `output`, until the browser
 /// closes the pipe or sends what is no frame.
-pub fn run(input: std.os.Fd, output: std.os.Fd) needs { relay.Outside, std.sys.Clock, std.os.Libc } {
+pub fn run(input: std.os.Fd, output: std.os.Fd) needs { relay.Outside, std.sys.Clock, relay.Plain, std.os.Libc } {
     let app: Option<std.os.Fd> = .None
     let message = relay.frame_room()
     let reply = relay.frame_room()

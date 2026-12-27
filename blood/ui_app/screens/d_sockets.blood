@@ -122,6 +122,13 @@ pub fn places(home: str, programs: str) -> Vec<Place> {
     ]
 }
 
+/// Where the Safari extension comes in (`startSafari`, BrowserService.swift 74 to 89): the app group's folder, which its sandbox lets it reach. `inside`: the
+/// bundle's Contents. It is no helper that a browser started, so an agent's fill is not answered there. None in a build with no app group.
+pub fn safari(group: str, inside: str) -> Option<Place> {
+    if !group.starts_with("/") || !inside.starts_with("/") { return .None }
+    .Some(Place { from: .Safari, path: "$group/safari.sock", executable: "$inside/PlugIns/VultiSafari.appex/Contents/MacOS/VultiSafari", identifier: app.own_name.SAFARI.clone() })
+}
+
 /// Opens the doors and serves them until `stop`: on a thread of its own, since it waits. A door that cannot be
 /// opened is left out, as the Swift does; one that another process has is said (`was_taken`). The SSH agent's comes and goes as `ssh` says. False: the system took the poller
 /// away; then nobody is heard any more.

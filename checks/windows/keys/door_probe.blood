@@ -1,0 +1,29 @@
+// keys-port.exe door FOLDER      windows/ui_shell/doors_win.blood by itself: the two sockets in FOLDER, for the two helpers that lie in FOLDER, and an app that
+// answers each frame with who it says sent it and the frame turned about. The frame "stop" ends it. checks/windows/door.sh calls at them.
+namespace app.door_probe
+
+pub fn run(folder: str) -> u8 needs { std.sys.Stdio, std.os.Libc, std.sys.Clock, std.sys.Poll, std.sys.Threads, app.doors_win.Sockets } {
+    let d = app.doors.desk()
+    defer app.doors.end(move d)
+    match move std.sys.Thread.spawn(app.doors_win.Post { d: d.share(), places: app.doors_win.places(folder, folder) }, std.sys.Thread.Options { name: .Some("vulti-doors") }, { move p => app.doors_win.run(move p) }) {
+        .Ok(t) => { answer(d); app.doors.stop(d); std.sys.Thread.join(move t) }
+        .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let app.doors_win.Post { d, .. } = move arg; app.doors_win.let_go(move d) }
+    }
+    app.say("stopped; another process had a socket: ${app.doors.was_taken(d)}")
+    0
+}
+fn answer(d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>) needs { std.sys.Clock } {
+    let began = std.sys.Clock.now()
+    while std.sys.Clock.now() - began < 90000000000 {
+        let .Some(a) = move app.doors.take(d) else { std.sys.Clock.sleep(std.time.Duration { ns: 2000000 }); continue }
+        let ask = move a
+        let over = ask.message.view_of() == std.bytes.of_str("stop")
+        let b = std.bytes.Bytes.new()
+        b.push_str(if ask.from == .Browser { "browser" } else { "agent" })
+        b.push_str(if ask.from_browser { "+:" } else { "-:" })
+        let m = ask.message.view_of()
+        for i in 0..m.len() { b.push_byte(m[m.len() - 1 - i]) }
+        app.doors.answer(d, ask.n, move b)
+        if over { std.sys.Clock.sleep(std.time.Duration { ns: 300000000 }); return }
+    }
+}

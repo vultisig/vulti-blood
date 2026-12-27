@@ -1,6 +1,12 @@
-# needs libclang-rt-23-dev: UNTESTED until it is in, at the end of the run
+# needs libclang-rt-23-dev: UNTESTED in this run, see rerun/
 compiler/cfg/emit_bir_tests.blood | blood.cfg.a str slot hop lends the caller's SSO bytes, not the popped frame: fn pick(c, a, b) -> view str over 1..23B inline and 24B heap
 compiler/cfg/emit_bir_tests.blood | blood.cfg.typed writer: fn(s: str) -> view str { s } lends the caller's SSO or heap bytes with zero stack UAF
+compiler/llvm/buf_separate_storage_tests.blood | compiler.clang-23 -O3 executes buf loop swap, mut grow-in-place, BufCopyBytes overlap, and BufGrowU8 with separate_storage
+compiler/llvm/buf_separate_storage_tests.blood | compiler.clang-23 validates buf separate_storage across x86_64, aarch64, wasm32 and runs empty/static/heap edges
 compiler/llvm/ffi_sink_tests.blood | compiler.FFI buf_grow rounds a block up to its std.rt class and scrubs freed blocks under BLOOD_RT_SCRUB=1
 compiler/llvm/llvm_enum_drop_tests.blood | compiler.guarded drops execute zero glue calls on plain variants, free owning Err/Own/Some cleanly, and fold at clang -O3
+compiler/llvm/llvm_rt_views_tests.blood | compiler.StrFromUtf8Unchecked SSO packing guards 0..=32B at mmap guard page under clang-23 -O3 ASan+UBSan, Dwarfd, linkonce_odr & cross-targets
+compiler/llvm/llvm_rt_views_tests.blood | compiler.StrPush literal guards SSO/borrowed/small/INT64_MAX under clang-23 ASan+UBSan and gates separate_storage to stack allocas
+compiler/llvm/llvm_rt_views_tests.blood | compiler.clang-23 -O2 ASan+UBSan verifies dynamic StrPush fast path, self-push alias, null data, and overflow guards
 compiler/llvm/llvm_str_push_tests.blood | compiler.clang-23 -O3 ASan+UBSan verifies empty-dst StrPush fast path, borrowed/heap safety, with_capacity, and drop elision
+compiler/llvm/llvm_type_glue_tests.blood | compiler.str rehome points a copied inline or owned str at its lender's bytes as borrowed
