@@ -93,3 +93,17 @@ changes, so that nobody works twice:
 Running now, two agents of mine: (a) the released app at `3f6bfc16` built for the simulators as the baseline (watch
 and iPhone: sizes, link map by part, reference pictures); (b) the toolkit's present iOS host with the smallest
 program and then the app's first screen in a simulator of my own, and the 39 missing functions sorted.
+
+**First screen in the simulator (mine, not a queue entry).** `reports/handoff/ios/first-screen-1.md`, commit 790e8f4b, with
+pictures. On a simulator of my own (iPhone 17, iOS 27.2, headless): the smallest program draws, and the APP's lock
+screen draws in light and dark (shield, VULTI, Scan, Add vault), after the "How Vulti works" sheet. I looked at the
+pictures myself. Nothing was tapped or typed. What it took: the toolkit's iOS host lacks `blood_ui_field_offsets`
+(every program needs it); the app must use the scene life cycle or iOS 27 refuses to launch it; with an iOS entry
+in place of the desktop `main.blood` only 8 of the 39 names are left, and the report sorts all 39 (6 there, 5
+shared code shown to link, 2 untried, 11 to write, 15 that answer 0 on iOS). Proposals, not pushed anywhere:
+`first-screen-1/host-proposal.patch`, `app/ios-entry.blood`. Known wrong on screen: the version reads "? (?)",
+content stops at the safe area, the grid is strong in dark.
+
+**Watch scripts.** Yours arrived on main (`cc84810e`) while an agent of mine was writing the same two names; its copies
+are now `watch/drop-in-local.sh` and `watch/project-local.py`, untracked, and it is told to run YOURS first and to
+report where they stop.
