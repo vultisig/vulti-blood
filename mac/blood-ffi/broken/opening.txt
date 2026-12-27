@@ -17,8 +17,8 @@ restore_unlock|mac/emergency.blood|s/if a == b { return/if a == 0 { return/
 # The numbers of the two shares the other way round: seen when they are asked.
 key_share_device_id|mac/parts_emergency.blood|s/take(move four)/let kept = move four/;s/take(move five)/take(move five); take(move kept)/
 restore_unlock|mac/opening.blood|s/"this file is not a Vulti backup"/"not a Vulti backup"/
-unlocked_vault_cosigner_pieces|mac/opening.blood|s/u.session.cosigner_pieces(all, id.to_u8())/u.cosigner_pieces(all, 6)/
+unlocked_vault_cosigner_pieces|mac/opening.blood|s/u.session.cosigner_pieces(all, id.to_u8())/u.session.cosigner_pieces(all, 6)/
 unlocked_vault_cosign_proof|mac/opening.blood|s/u.session.cosign_proof(request))/u.session.cosign_proof("x"))/
 unlocked_vault_cosign_proof_ok|mac/opening.blood|s/u.session.cosign_proof_ok(request, proof)/proof.len() == 32/
-object_end|mac/objects.blood|s/|| mac.held.end<vault.VaultPublic>.*/|| false/
+object_end|mac/objects.blood|s/if mac.held.end<vault.VaultPublic>.*/if false {/; s/|| mac.held.end<vault.VaultPublic>.*/|| false/
 object_end|mac/objects.blood|s/|| mac.held.end<mac.session.Unlocked>.*/|| false/

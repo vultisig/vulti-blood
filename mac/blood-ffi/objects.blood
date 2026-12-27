@@ -7,6 +7,13 @@ namespace mac.objects
 @export("vb_mac_object_end")
 pub fn vb_mac_object_end(h: u64, mut out: [u8]) -> i32 {
     if out.len() < 1 { return -2 }
+    // Nothing in a vault's public part is secret (blood/vault/public.blood), so
+    // nothing of it has to leave the stack: to overwrite 96 KiB takes twice as
+    // long as to read the vault.
+    if mac.held.end<vault.VaultPublic>(h, |move v| { let _ = move v }) {
+        out[0] = 1
+        return 1
+    }
     // An object is moved out of its slot by value: its secrets lay on the stack.
     defer unlock.cover_stack()
     if !ended(h) { return mac.held.CLOSED }
