@@ -825,6 +825,15 @@ a login opened a second time within the hour. Medians of 5, and how each was tak
 should now open its Scan page by itself (the request goes out before the lock, as the Swift's). (c) The three devices
 of entry 82 also carry C's guest mailbox now.
 
+**86. The screen-by-screen comparison with the Swift app (the owner's order, 2026-12-27).** Go on as begun. Which
+build: the comparison you started (dc1a95b9 + a350b25c) stands for the first list; A's next push (named here when it
+lands) changes the code page, the drag out and many wipes but few measures, so do not wait for it. Write
+`parity-mac/differences.tsv` with one line a difference and a column for the OWNER of the screen (A, B, C, D or
+toolkit; `reports/ui/screens-plan.md` names each screen's owner), and push it in parts as screens are done, text
+fields, button placement and icons first: the screens' authors mend from the file as it grows and answer in a column
+`mended at <hash>`. What is already agreed as a difference is in `reports/ui/visual-differences.md`: mark those lines,
+do not drop them. Rerun a screen only when its owner names a hash.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
