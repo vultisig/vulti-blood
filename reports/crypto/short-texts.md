@@ -91,4 +91,41 @@ Speed of `device`, 0.0.22, built-in, over the Rust's time, two runs: seal 0.92, 
 
 With clang `quick` failed its memory test, before this change too: part of the ECDH's result, which P-256 left on the stack, reached the heap. Wiped since: ecdh-wipe.md.
 
+## Names and sites, and every text of an entry
+
+`merge`'s entry file, which `vault`, `sync`, `actlog`, `passkey`, `quick` and `device` have copies of, had put only an entry's secrets in blocks of their own. The rest (id, host, username, label) was cloned, and a text of up to 23 bytes was left behind in freed memory.
+Rust's `Zeroizing<Entry>` in the session's cache leaves none of them. Now a copy of an entry gives every text a block of its own, which the entry's wipe reaches.
+
+| Search of memory after a session whose cache held 150 records (`harness-vault/tests/names.rs`), 0.0.22, both back ends | Before | Now |
+|---|---|---|
+| ids | 23 | 0 |
+| hosts, usernames, labels | 22 each | 0 |
+
+To pay for it, a text past 23 bytes is copied in one step, and the change times go into their map in the map's order, so that nothing in it is moved.
+
+| Port | Full runs, each 0 mismatches | 0.0.22 built-in | clang | 0.0.23 built-in | clang |
+|---|---|---|---|---|---|
+| merge | two seeds, 18 tests | `dc459074ae551c9f` | `08d1f7819e1d05f4` | `58ee4eeb8837a762` | `2b1d56996eaf3b03` |
+| vault | 3,082,836 comparisons | `30cd26dfca4de73a` | not run | `bad488dffa36ea68` | `099694a2a27b33a5` |
+| passkey | 1,431,315 | `ff2aeb69009890b7` | not run | `9c20d57f8aa7a44f` | `a5011f2c31c39bcb` |
+| actlog | 2,476,151 | `86b3f41da0a85f65` | not run | `21af0c21f352b413` | `c6c32a0fa3e47943` |
+| sync | 3,153,052 | `15e07c2ab280631e` | not run | `8d4990b75f319541` | `9a1be1a0b9668a86` |
+| device | two seeds, 7 tests | `2a1981cdcee8a44d` | `adbdb3c3a3265104` | `6c6d4c5a234298e7` | `f34dae67a3a53397` |
+| quick | 11,659,183, with the rebuild patch on top | `06375c2a2b2222a6` | `2b87ba267e74d729` | still running | still running |
+
+**Speed,** 0.0.22, built-in, two runs each, over the Rust's time. No operation went over 1.00 by this. Between the runs the machine's own speed changed by up to 30%, for both sides alike, so only the ratios say something.
+
+| Moved by 0.03 or more | Before | Now |
+|---|---|---|
+| `code_pieces`, 100 cards (`vault`) | 0.89 | 0.94 |
+| an entry's normal form, all changes of one second (`merge`) | 0.43 | 0.48 |
+| stamped, new, a plain login (`merge`) | 0.80 | 0.63 |
+| stamped, an edit, a plain login (`merge`) | 0.66 | 0.53 |
+| `Changes::names` (`sync`) | 0.35 | 0.30 |
+| `Sketch::unpack` (`sync`) | 0.48 | 0.40 |
+
+Over 1.00 before and now, so not from this change: reading an entry 1.10 to 1.27, `stamp` 1.25 to 1.67 (under 10 ns), `shared_item` 1.32, the software key's `generate` 5.4 to 5.6 (0.04 µs) and bytes 1.5 (0.05 µs). `combine` of two alike is 1.00.
+
+**Not run yet:** the lists of broken copies on this code (they are running; on the code before it all were caught), `device`'s speed, arm64.
+
 **For the owner:** `share`, `blob` and `vaults` are not under the guard.
