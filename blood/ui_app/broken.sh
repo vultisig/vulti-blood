@@ -398,6 +398,8 @@ check: the restored vault's is let go of~app/screens/restore.blood~s/^    s.keep
 check: a yes after Cancel is kept~app/jobs.blood~s/if answer.kept() \&\& /if false \&\& /~a check that comes at once
 wipe: the panel's bytes grow~app/core/fill_panel.blood~s/let b = std.bytes.Bytes.with_capacity(room)/let b = std.bytes.Bytes.new()/~a wipe leaves nothing
 wipe: the half that is left grows~app/core/fill.blood~s/let b = std.bytes.Bytes.with_capacity(128 + 6 \* (host.*$/let b = std.bytes.Bytes.new()/~a wipe leaves nothing
+rest: a code's seconds are drawn here, a picture each~app/screens/look.blood~s/by_clock: by_clock(left, period, now) })/by_clock: false })/~one picture for as long
+rest: what another clock counts is left to this one~app/screens/look.blood~s/{ period != 0 \&\& (now + left.to_u64()) % period.to_u64() == 0 }/{ period != 0 }/~ends at another time than
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

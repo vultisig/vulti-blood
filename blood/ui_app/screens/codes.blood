@@ -11,7 +11,7 @@ fn code_row(s: App, mut v: ui.View<Msg>, id: str, t: vault.entry.Totp, c: app.lo
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         if code_now(t, s.now) is .Some(k) {
             app.look.say(mut v, "value", grouped(k.text), 15.0, ui.FACE_TABULAR_MONO, c.text)
-            app.look.ring(mut v, k.left, k.period, s.words.count(k.left.to_u64(), "{0} seconds left", []), c)
+            app.look.ring(mut v, k.left, k.period, s.now, s.words.count(k.left.to_u64(), "{0} seconds left", []), c)
             if !id.is_empty() { app.look.copy(mut v, s.t("Copy code"), false, c, .Copy { id: id.clone(), key: "code" }) }
         } else { app.look.say(mut v, "value", s.t("Invalid code"), app.look.BODY, ui.FACE_REGULAR, c.error) }
     }

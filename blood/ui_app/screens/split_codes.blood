@@ -291,7 +291,7 @@ fn code_card(s: App, mut v: ui.View<Msg>, t: vault.entry.Totp, large: bool, move
             } else { app.look.say(mut v, "value", s.t("Invalid code"), app.look.BODY, ui.FACE_REGULAR, c.error) }
         }
         if seen is .Some(k) {
-            if k.left is .Some(left) { app.look.ring(mut v, left.to_u32(), k.period.to_u32(), s.words.count(left, "{0} seconds left", []), c) }
+            if k.left is .Some(left) { app.look.ring(mut v, left.to_u32(), k.period.to_u32(), s.now, s.words.count(left, "{0} seconds left", []), c) }
             app.look.icon(mut v, "copy", s.t("Copy code"), "doc.on.doc", c.primary, move copy)
         }
     }
