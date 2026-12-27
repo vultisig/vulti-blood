@@ -1,0 +1,126 @@
+/// An image where a key is wanted (images.blood): read beside the window, by the system or by ourselves; a picture of the
+/// person's own for the key; the key's file; and the setup's page of the backup.
+namespace app.images_tests
+
+const T0: u64 = 1766700000
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn grey(side: u64) -> app.keys.Pixels { let p = app.keys.Pixels { width: side, height: side }; for i in 0..side * side { let g = 60 + (i * 7 % 120).to_u8(); p.rgba.push(g); p.rgba.push(g); p.rgba.push(g); p.rgba.push(255) }; p }
+
+/// The picture key's screen of a vault that is being made.
+fn at_picture() -> app.walk.Walk needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let f = app.stored.find("blood test one")?
+    let s = app.App.new(app.words.Words.english())
+    s.now = T0
+    s.devices = 1
+    s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
+    s.step = .Picture
+    s.screen = .EmergencyPicture
+    app.screens_tests.walk(move s)
+}
+
+test "a picture of one's own for the key: Photos or Files; what is no picture is told, and another can be tried" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let t = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move t)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(t), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
+        let w = at_picture()?
+        assert w.press("Upload a picture") == ""
+        let m = seen(mut w)
+        assert has(m, "AXMenuItem Photos") && has(m, "AXMenuItem Files")
+        assert w.press("Files") == "" && w.s.menu == 0
+        // The file, which the system cannot read; nor is it a PNG.
+        t.with_mutex { mut x => x.say.push(.File { path: "/a/cat.txt", bytes: [1, 2, 3] }); x.say.push(.No) }
+        w.settle()
+        assert w.s.picture_error == "That file isn't a picture" && !w.s.hiding && w.s.looked.is_empty() && has(seen(mut w), "AXStaticText That file isn't a picture") && w.s.screen == .EmergencyPicture
+        // From Photos: the first of what was picked, no picture either.
+        assert w.press("Upload a picture") == "" && w.press("Photos") == ""
+        t.with_mutex { mut x => x.say.push(.Photos { photos: ui_shell.show.Photos { files: [[9, 9]], missed: 0 } }); x.say.push(.Failed) }
+        w.settle()
+        assert !w.s.picture_error.is_empty() && w.s.picture.is_none() && !w.s.hiding && w.s.screen == .EmergencyPicture
+        assert t.with_mutex { mut x => x.asked.clone() } == ["open", "pixels", "photos", "pixels"]
+        // Closed: nothing is said, and Cancel leaves nothing.
+        assert w.press("Upload a picture") == "" && w.press("Photos") == ""
+        t.with_mutex { mut x => x.say.push(.Photos { photos: ui_shell.show.Photos { files: [], missed: 0 } }) }
+        w.settle()
+        assert !w.s.hiding && w.s.looked.is_empty()
+        w.s.end_app()
+    }
+}
+
+test "the key's file is made by the system or by ourselves, and its name tells nothing of a key" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.filer.Clerk(b.files), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
+        let w = at_picture()?
+        w.s.picture = .Some(grey(24))
+        assert w.press("Save to Files") == ""
+        w.settle()
+        let .Some(file) = app.device.Disk.read("files/Picture.png") else { assert false; return }
+        let p = app.device.Pictures.pixels(file) ?? { assert false; return }
+        assert p.width == 24 && p.rgba == grey(24).rgba && w.s.picture_error.is_empty()
+        // A disk that refuses is told.
+        assert app.device.Disk.write("panel/broken", [])
+        assert w.press("Save to Files") == ""
+        w.settle()
+        assert w.s.picture_error == "Not saved" && has(seen(mut w), "AXStaticText Not saved")
+        w.s.end_app()
+    }
+}
+
+test "an image without a key on the check: it is read, said, and the check goes on; the backup's page has its two buttons" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.filer.Clerk(b.files), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
+        let w = at_picture()?
+        w.s.step = .CheckCode
+        w.s.screen = .CheckKey { code: false }
+        app.device.Disk.write("files/cat.png", app.device.png_of(grey(24)) ?? [])
+        app.device.Disk.write("panel/image", std.bytes.of_str("cat.png"))
+        assert w.press("Choose image") == ""
+        w.settle()
+        assert w.s.screen == (app.Screen.CheckKey { code: false }) && !w.s.check_error.is_empty() && w.s.looked.is_empty() && !w.s.is_reading()
+        assert has(seen(mut w), "AXButton Choose image")
+        // Nor is every file a picture.
+        app.device.Disk.write("files/cat.png", [1, 2, 3])
+        assert w.press("Choose image") == ""
+        w.settle()
+        assert w.s.screen == (app.Screen.CheckKey { code: false }) && w.s.check_error == "This picture doesn't open a vault"
+        // Written, and the last pages.
+        app.commit(mut w.s)?
+        w.s.screen = .KeepBackup
+        app.device.Disk.write("panel/folder", std.bytes.of_str("kept"))
+        assert w.press("Save encrypted backup…") == ""
+        w.settle()
+        let saved = 0u64
+        for n in app.device.Disk.names("files") { if n.ends_with(".vultibackup") || n.contains("ackup") { saved += 1 } }
+        assert w.s.error.is_empty() && saved == 1 && w.s.screen == .SecondDevice
+        w.s.screen = .KeepBackup
+        assert w.press("Back up automatically…") == ""
+        w.settle()
+        assert w.s.error.is_empty() && w.s.screen == .SecondDevice && w.s.sharing.folder.is_some()
+        w.s.end_app()
+    }
+}
+
+@tag("slow") @timeout(ms: 180000)
+test "a key hidden in a picture of one's own is found in it again" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let t = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move t)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(t), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
+        let w = at_picture()?
+        let mine = app.keys.gallery_of(3, 900, 700)?
+        t.with_mutex { mut x => x.say.push(.Pixels { pixels: ui_shell.picture.Pixels { width: 900, height: 700, rgba: mine.rgba.clone() } }) }
+        w.send(.Image { bytes: [1, 2, 3] })
+        w.settle()
+        let p = w.s.picture ?? { assert false; return }
+        assert w.s.picture_error.is_empty() && !w.s.hiding && p.rgba != mine.rgba
+        let k = app.keys.find(p)?
+        assert app.keys.fits(k, w.s.alone.stored.share)
+        app.call.end(k)
+        w.s.end_app()
+    }
+}

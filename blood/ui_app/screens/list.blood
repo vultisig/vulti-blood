@@ -276,6 +276,9 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                             for x in k.fields[s.choosing - ITEM].choices { menu_item(mut v, x, s.t(x), false, c, .Chosen { value: x.clone() }) }
                         }
                     }
+                } else if s.menu == MENU_UPLOAD {
+                    menu_item(mut v, "photos", s.t("Photos"), false, c, .UploadPhoto)
+                    menu_item(mut v, "files", s.t("Files"), false, c, .Sharing { msg: .ChooseImage })
                 } else if s.menu == MENU_NOTE { note_menu(s, mut v, c)
                 } else if s.menu == MENU_LABEL {
                     menu_item(mut v, "none", s.t("No label"), s.label.is_empty(), c, .Label { label: "" })

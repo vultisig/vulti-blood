@@ -245,6 +245,7 @@ fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if s.screen != .Locked { v.key(.Escape, ui.Mods {}, .Done) }
             draw_way_in(s, mut v, c)
             if s.big { draw_big(s, mut v, c) }
+            if s.menu == MENU_UPLOAD && s.screen == .EmergencyPicture { draw_menu(s, mut v, c) }
             if s.screen == .Locked {
                 if s.menu != 0 || s.form_locked() { v.key(.Escape, ui.Mods {}, .Escape) }
                 draw_sheet(s, mut v, c)

@@ -129,7 +129,7 @@ test "a key that was read asks for the vault's name, a code for its passphrase t
     let f = seen(mut at(.Failed { why: "No key in this picture" }))
     assert has(f, "AXHeading No key in this picture") && has(f, "AXButton Done")
     let b = seen(mut at(.KeepBackup))
-    assert has(b, "AXHeading Back up your vault") && has(b, "AXButton Back up automatically… (disabled)") && has(b, "AXButton Not now")
+    assert has(b, "AXHeading Back up your vault") && has(b, "AXButton Back up automatically…") && has(b, "AXButton Save encrypted backup…") && has(b, "AXButton Not now")
 }
 
 /// `body` over an open vault of `n` made logins and three more, in memory.
@@ -349,7 +349,7 @@ fn every(n: u64) -> Vec<app.Msg> {
         .RevealRow { row: n }, .Wheel { dy: 100000000.0 }, .Wheel { dy: -100000000.0 }, .Open { id: "no such thing" }, .Site { name: "no such thing" }, .Settings, .Health, .Up, .Up, .Find, .Escape
         .Menu { which: (n % 256).to_u8() }, .MenuClosed, .Add, .Label { label: "no such thing" }, .Choose { at: n }, .Chosen { value: "no such thing" }, .Generate, .Quick, .Alone
         .ToSetupKey, .AddKey, .NoCode, .Save, .Cancel, .AddItem { kind: "no such thing" }, .Save, .EditEntry, .Cancel, .Reveal { key: "no such thing" }, .Copy { id: "no such thing", key: "no such thing" }
-        .Copy { id: "", key: "past:$n" }, .CopiedOver { n }, .Retire { on: true }, .AskDelete, .Delete, .OpenSite, .AskVault, .DeleteVault, .Backed, .Now { at: n }, .Tick
+        .Copy { id: "", key: "past:$n" }, .CopiedOver { n }, .Retire { on: true }, .AskDelete, .Delete, .OpenSite, .AskVault, .DeleteVault, .Now { at: n }, .Tick
         .Look { dark: true }, .Size { info: ui.WindowInfo { w: 1.5, h: 1.5 } }, .Done
     ]
 }

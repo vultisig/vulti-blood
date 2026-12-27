@@ -15,7 +15,11 @@ fn turn(mut s: app.App, disk: std.sync.Shared<std.sync.Mutex<app.device.Files>>,
     defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
     let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
     defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
-    provide { app.host.Quiet, app.Inline(waiting), app.device.Memory(disk), app.device.Guarded(keys), app.device.Scrap(paper), app.link.Wire(wire, called.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 50) } { app.work(mut s) }
+    provide { app.host.Quiet, app.Inline(waiting), app.device.Memory(disk), app.device.Guarded(keys), app.device.Scrap(paper), app.link.Wire(wire, called.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 50) } {
+        app.work(mut s)
+        // What it began at its end: these jobs are this turn's alone.
+        for _ in 0..3 { if s.out == 0 { break }; app.work(mut s) }
+    }
 }
 
 fn do(mut s: app.App, move m: app.Msg) {

@@ -206,15 +206,18 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
                 else { s.start(.Run, .Seal { share: s.alone.code, spare: s.alone.sealed_spare.clone(), passphrase: p, name: s.alone.stored.name.clone() }) }
         }
         .Hide { picture } => { let _ = s.start(.Run, .Hide { key: s.alone.picture, gallery: picture }) }
-        .Image { bytes } => image(mut s, bytes)?,
+        .Image { bytes } => look_at(mut s, move bytes),
         .CheckCode => { let _ = s.start(.Run, .Unseal { text: s.scanned.clone(), passphrase: s.typed[PHRASE].text() }) }
         .Commit => commit(mut s)?,
         .SaveKey => {
             let code = s.screen == .EmergencyKey
-            let png = if code { app.device.code_png(s.code) } else if s.picture is .Some(p) { app.device.png_of(p) } else { Option<Vec<u8>>.None }
-            let .Some(b) = png else { return }
-            // The job wipes it, and `picture_error` says what became of it (`app.sharing.heard`).
-            s.ask(.Run, .Save { name: if code { "Emergency code.png" } else { "Emergency key.png" }, bytes: move b }, .Sharing { wanted: .KeySaved })
+            // The system makes the file, as the Swift does; the job wipes the pixels, and `picture_error` says what became of it. The picture's name
+            // says nothing of a key (`pictureFileName`).
+            if !code {
+                if s.picture is .Some(p) { s.ask(.Run, .Png { pixels: ui_shell.picture.Pixels { width: p.width, height: p.height, rgba: p.rgba.clone() } }, .Way { wanted: .Png { name: "Picture.png" } }) }
+                return
+            }
+            if app.device.code_png(s.code) is .Some(b) { s.ask(.Run, .Save { name: "Emergency code.png", bytes: b }, .Sharing { wanted: .KeySaved }) }
         }
         .OpenVault => open_vault(mut s)?,
         .SaveLogin => save_login(mut s)?,
@@ -313,28 +316,6 @@ fn commit(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.call.
     s.by_key = true
     s.fill()
     s.screen = .KeepBackup
-}
-
-/// An image: a code in it, or a picture key (`scanImage`).
-fn image(mut s: App, bytes: [u8]) needs { app.device.Disk, app.device.Keys, app.link.Link, app.device.Pictures, app.device.Panels, std.tasks.Tasks, picture.Libm, key_shares.Vc } fails { app.call.Fault } {
-    let checking = s.screen is .CheckKey { .. }
-    if app.device.Pictures.code_in(bytes) is .Some(t) {
-        let text = t
-        if !app.keys.is_code(text) {
-            if checking { std.text.zeroize(mut text); s.check_error = s.t("That isn't this vault's key"); return }
-            defer std.text.zeroize(mut text)
-            s.answer_code(text)?
-            return
-        }
-        std.text.zeroize(mut s.scanned)
-        s.scanned = text
-        s.screen = if checking { .CheckKey { code: true } } else { .EmergencyOpen { code: true } }
-        return
-    }
-    let .Some(p) = app.device.Pictures.pixels(bytes) else { fail app.call.Fault { tag: app.call.OTHER, why: "no key in this picture" } }
-    let _ = s.start(.Run, .Find { picture: p })
-    // On the check its screen stays (`is_running`); elsewhere the picture is what is waited for.
-    if !checking { s.screen = .Working { title: "" } }
 }
 
 /// A key was read, from a code or out of a picture.

@@ -150,9 +150,10 @@ pub struct Pixels { rgba: Vec<u8> = [], width: u64 = 0, height: u64 = 0 }
 pub fn gallery_count() -> u64 { (try { app.call.u32(|mut out| mac.items.vb_mac_emergency_gallery_count(mut out))? } catch { _ => 0 }).to_u64() }
 
 /// The gallery's picture `i`, `side` by `side`.
-pub fn gallery(i: u64, side: u64) -> Pixels needs { std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    let b = app.call.answer(4 * side * side + 16, |mut out| mac.items.vb_mac_emergency_gallery_picture(i, side, side, mut out))?
-    Pixels { rgba: std.bytes.Bytes.into_vec(move b), width: side, height: side }
+pub fn gallery(i: u64, side: u64) -> Pixels needs { std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } { gallery_of(i, side, side)? }
+pub fn gallery_of(i: u64, width: u64, height: u64) -> Pixels needs { std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let b = app.call.answer(4 * width * height + 16, |mut out| mac.items.vb_mac_emergency_gallery_picture(i, width, height, mut out))?
+    Pixels { rgba: std.bytes.Bytes.into_vec(move b), width, height }
 }
 
 pub fn gallery_style(i: u64) -> str {

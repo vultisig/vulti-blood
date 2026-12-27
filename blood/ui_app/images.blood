@@ -1,0 +1,92 @@
+// An image that was chosen or dropped where a key or a code is looked for, or where a picture is wanted to hide the key in
+// (EmergencyModel.swift:239-300). The system reads it, on a thread of its own; where there is no system (the tests), or it has no
+// answer, a PNG is read here. The key is hidden and looked for in a job.
+namespace app
+
+/// What the system was asked for, of the image in `App.looked`.
+pub enum Seeking { Code, Pixels, Own, Png { name: str }, Photo }
+
+/// The longest side a picture is read at (PictureCodec.swift:74).
+const PICTURE_SIDE: u64 = 4096
+const NO_KEY: str = "no key in this picture"
+
+fn App.forget_image(mut s: App) { s.looked.zeroize(); s.looked = [] }
+
+fn look_at(mut s: App, move bytes: Vec<u8>) {
+    s.forget_image()
+    s.looked = move bytes
+    if s.screen == .EmergencyPicture {
+        if s.picture.is_some() || s.hiding || s.alone.picture == 0 { s.forget_image(); return }
+        s.hiding = true
+        s.picture_error = ""
+        s.ask(.Run, .Pixels { image: s.looked.clone(), side: PICTURE_SIDE }, .Way { wanted: .Own })
+        return
+    }
+    s.check_error = ""
+    s.ask(.Run, .Code { image: s.looked.clone() }, .Way { wanted: .Code })
+}
+
+/// It is being read, or a key looked for in it.
+pub fn App.is_reading(s: App) -> bool { !s.looked.is_empty() || s.is_running("key") }
+
+fn heard_image(mut s: App, move w: Seeking, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.link.Link, app.host.Host, key_shares.Vc } fails { app.call.Fault } {
+    match move a {
+        .Bytes { bytes } => {
+            let b = move bytes
+            if w is .Png { name } { s.ask(.Run, .Save { name: name.clone(), bytes: move b }, .Sharing { wanted: .KeySaved }); return }
+            let t = std.text.from_utf8_slice(b) ?? ""
+            defer std.text.zeroize(mut t)
+            b.zeroize()
+            s.forget_image()
+            code_seen(mut s, t)?
+        }
+        .Pixels { pixels } => {
+            let x = move pixels
+            let p = app.keys.Pixels { width: x.width, height: x.height, rgba: std.mem.replace(mut x.rgba, []) }
+            s.forget_image()
+            seek(mut s, w is .Own, move p)
+        }
+        // The one that was picked, or none.
+        .Photos { photos } => { let p = move photos; for f in mut p.files { if s.looked.is_empty() && !f.is_empty() { look_at(mut s, f.clone()) }; f.zeroize() } }
+        // There is an image, and no code in it: a key may be hidden in it.
+        .No => match w {
+            .Code => s.ask(.Run, .Pixels { image: s.looked.clone(), side: PICTURE_SIDE }, .Way { wanted: .Pixels }),
+            .Png { name } => png_ourselves(mut s, name),
+            x => by_ourselves(mut s, x is .Own)?,
+        }
+        x => { app.host.wipe(move x); if w is .Photo { return }; if w is .Png { name } { png_ourselves(mut s, name) } else { by_ourselves(mut s, w is .Own)? } }
+    }
+}
+
+fn png_ourselves(mut s: App, name: str) { if s.picture is .Some(p) { let _ = s.start(.Run, .Png { picture: p.clone(), name: name.clone() }) } }
+fn by_ourselves(mut s: App, own: bool) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let b = std.mem.replace(mut s.looked, [])
+    defer b.zeroize()
+    provide { app.device.Png } {
+        if !own { if app.device.Pictures.code_in(b) is .Some(x) { let t = x; defer std.text.zeroize(mut t); code_seen(mut s, t)?; return } }
+        match move app.device.Pictures.pixels(b) {
+            .Some(p) => seek(mut s, own, move p)
+            .None => if own { s.hiding = false; s.picture_error = "That file isn't a picture" } else { fail app.call.Fault { tag: app.call.OTHER, why: NO_KEY } }
+        }
+    }
+}
+
+/// The key into the picture, or looked for in it. That takes a second or more.
+fn seek(mut s: App, own: bool, move p: app.keys.Pixels) {
+    if own { let _ = s.start(.Run, .HideIn { key: s.alone.picture, picture: move p }); return }
+    let _ = s.start(.Run, .Find { picture: move p })
+    // On the check its screen stays (`is_running`); elsewhere the picture is what is waited for.
+    if !(s.screen is .CheckKey { .. }) { s.screen = .Working { title: "" } }
+}
+
+/// The text of a code in the image.
+fn code_seen(mut s: App, text: str) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let checking = s.screen is .CheckKey { .. }
+    if !app.keys.is_code(text) {
+        if checking { s.check_error = s.t("That isn't this vault's key") } else { s.answer_code(text)? }
+        return
+    }
+    std.text.zeroize(mut s.scanned)
+    s.scanned = vault.text.own(text)
+    s.screen = if checking { .CheckKey { code: true } } else { .EmergencyOpen { code: true } }
+}

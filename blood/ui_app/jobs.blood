@@ -28,6 +28,10 @@ pub enum Job {
     /// A key out of a code, by its passphrase, or out of a picture.
     Unseal { text: str, passphrase: str }
     Find { picture: app.keys.Pixels }
+    /// The key hidden in a picture of the person's own.
+    HideIn { key: u64, picture: app.keys.Pixels }
+    /// The key's picture as a file, where the system made none.
+    Png { picture: app.keys.Pixels, name: str }
     /// The vault `name` opened with `key`, which is the job's; 0: with the code `text`.
     Open { key: u64, text: str, passphrase: str, name: str, reason: str, now: u64 }
     /// The end of what the state has let go of.
@@ -47,6 +51,8 @@ pub enum Answer {
     Hidden { picture: app.keys.Pixels }
     Sealed { text: str }
     Key { key: u64, picture: bool }
+    /// SECRET.
+    File { name: str, bytes: Vec<u8> }
     Opened { open: app.session.Open, share: u64 }
     /// The person said no, or there is no such vault here.
     Declined
@@ -81,7 +87,7 @@ pub service Worker {
 }
 
 /// The name `is_running` asks by.
-pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } => "quick", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .Open { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
+pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } => "quick", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
 
 /// Starts `job` after this turn. Its number.
 pub fn App.start(mut s: App, span: Span, move job: Job) -> u64 {
@@ -112,6 +118,8 @@ pub enum Wanted {
     Items { wanted: app.items.Wanted }
     Sharing { wanted: app.sharing.Wanted }
     System { wanted: app.system.Wanted }
+    /// Of an image where a key is wanted.
+    Way { wanted: Seeking }
 }
 
 pub struct Asked { n: u64, span: Span, ticket: u64, job: Option<ui_shell.jobs.Job>, wanted: Option<Wanted> }
@@ -173,6 +181,7 @@ fn App.handed(mut s: App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { 
         .Items { wanted } => app.items.heard(mut s, move wanted, move a)?,
         .Sharing { wanted } => app.sharing.heard(mut s, move wanted, move a)?,
         .System { wanted } => app.system.heard(mut s, move wanted, move a)?,
+        .Way { wanted } => heard_image(mut s, move wanted, move a)?,
     }
 }
 
@@ -239,6 +248,7 @@ fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys
         .Hidden { picture } => { s.hiding = false; s.drop_picture(); s.picture = .Some(move picture) }
         .Sealed { text } => { s.code = text; s.typed[PHRASE].wipe(); s.typed[PHRASE_AGAIN].wipe(); s.screen = .EmergencyKey }
         .Key { key, picture } => key_read(mut s, key, picture)?,
+        .File { name, bytes } => s.ask(.Run, .Save { name, bytes: move bytes }, .Sharing { wanted: .KeySaved }),
         .Opened { open, share } => opened(mut s, move open, share),
         .Declined => { s.stop(); s.rest() }
         .NoVault { key, name } => { let picture = s.scanned.is_empty(); s.stop(); s.offer_restore(move name, key, picture) }
@@ -259,6 +269,7 @@ fn drop_answer(move a: Answer) {
     match move a {
         .Hidden { picture } => { let p = move picture; p.rgba.zeroize() }
         .Sealed { text } => { let t = move text; std.text.zeroize(mut t) }
+        .File { bytes, .. } => { let b = move bytes; b.zeroize() }
         .Key { key, .. } => app.call.end(key),
         .Opened { open, share } => { let o = move open; o.end(); app.call.end(share) }
         .NoVault { key, name } => { let n = move name; std.text.zeroize(mut n); app.call.end(key) }
@@ -284,8 +295,19 @@ pub fn run(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, ap
 fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match move job {
         .Hide { key, gallery } => {
-            let p = app.keys.gallery(gallery, GALLERY_SIDE)?
+            // Four by three, as the Swift's (EmergencyModel.swift:249).
+            let p = app.keys.gallery_of(gallery, GALLERY_SIDE, GALLERY_SIDE * 3 / 4)?
             .Hidden { picture: app.keys.hide(key, p)? }
+        }
+        .HideIn { key, picture } => {
+            let p = move picture
+            defer p.rgba.zeroize()
+            .Hidden { picture: app.keys.hide(key, p)? }
+        }
+        .Png { picture, name } => {
+            let p = move picture
+            defer p.rgba.zeroize()
+            .File { name, bytes: app.device.png_of(p) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "Not saved" } } }
         }
         .End { old } => { let o = move old; o.end(); .Done }
         .Save { open, all, notes, now, then } => run_save(move open, move all, notes, now, move then)

@@ -153,6 +153,7 @@ pub enum Msg {
     Site { name: str }
     Settings
     Health
+    UploadPhoto
     /// A new identity for this device: the old one is gone.
     NewKey
     /// The saves that wait, and what becomes of one.
@@ -197,7 +198,6 @@ pub enum Msg {
     AskVault
     DeleteVault
     Lock
-    Backed
     // From the loop.
     Now { at: u64 }
     /// Nothing: the loop looks at the clock and the panels.
@@ -252,6 +252,8 @@ pub const MENU_SORT: u8 = 2
 pub const MENU_KIND: u8 = 3
 pub const MENU_LABEL: u8 = 4
 pub const MENU_CHOICE: u8 = 5
+/// Of `Upload a picture`, on the picture key's screen.
+pub const MENU_UPLOAD: u8 = 10
 
 pub struct App {
     words: app.words.Words
@@ -284,6 +286,8 @@ pub struct App {
     picture: Option<app.keys.Pixels> = .None
     hiding: bool = false
     picture_error: str = ""
+    /// The image that is being read (images.blood). SECRET: a key may be in it.
+    looked: Vec<u8> = []
     check_error: str = ""
     /// A code that was scanned and waits for its passphrase.
     scanned: str = ""
@@ -428,6 +432,8 @@ pub fn App.stop(mut s: App) {
     s.code = ""
     s.drop_picture()
     s.hiding = false
+    s.forget_image()
+    if s.menu == MENU_UPLOAD { s.menu = 0 }
     s.picture_error = ""
     s.check_error = ""
     std.text.zeroize(mut s.scanned)
@@ -518,6 +524,9 @@ pub fn App.close(mut s: App) {
 }
 
 pub fn App.rest(mut s: App) { s.screen = if s.open.there() { .Unlocked } else { .Locked } }
+
+/// The setup's page of the backup is done with (`backupStepDone`).
+pub fn App.backup_step_done(mut s: App) { if s.screen == .KeepBackup { s.screen = .SecondDevice } }
 
 pub fn App.fail(mut s: App, why: str) {
     s.stop()
@@ -813,9 +822,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             else if s.step == .Setup && s.screen == .EmergencyKey { s.check_error = ""; s.screen = .CheckKey { code: false } },
         .SaveKey => if s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some()) { s.todo.push(.SaveKey) },
         .NotNow => { if s.screen == .KeepBackup { s.screen = .SecondDevice } else if s.screen == .SecondDevice { s.screen = .Unlocked } }
-        .Backed => (),
         .Image { bytes } => {
-            if s.screen is .Scanning || s.screen is .KeyOpen || s.screen is .CheckKey { .. } || s.screen == .Locked {
+            if s.screen is .Scanning || s.screen is .KeyOpen || s.screen is .CheckKey { .. } || s.screen == .EmergencyPicture || s.screen == .Locked {
                 s.check_error = ""
                 s.todo.push(.Image { bytes })
             }
@@ -879,6 +887,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
 
         .Menu { which } => s.menu = if s.menu == which { 0 } else { which },
         .MenuClosed => s.menu = 0,
+        .UploadPhoto => { s.menu = 0; if s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding && s.asks.is_empty() { s.ask(.Run, .Photos { most: 1 }, .Way { wanted: .Photo }) } }
 
         .Add => { s.menu = 0; if s.open.there() { s.close_form(); s.sheet = .Login { id: "" } } else { add_locked(mut s) } }
         .AddItem { kind } => { s.menu = 0; if s.open.there() { s.close_form(); s.sheet = .Item { id: "", kind }; s.item_begins() } else { add_item_locked(mut s, kind) } }

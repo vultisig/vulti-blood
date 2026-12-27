@@ -22,7 +22,7 @@ Group C's rows were counted again on the 27th, with the panels and with this dev
 
 | Group | Built | In part | Not begun | Rows |
 |---|---|---|---|---|
-| A: first run, unlock, locked home, list, logins, emergency key, decoy | 49 | 25 | 15 | 89 |
+| A: first run, unlock, locked home, list, logins, emergency key, decoy | 52 | 22 | 15 | 89 |
 | B: generator, codes, passkeys, items, files, notes, folders, health, activity | 34 | 12 | 2 | 48 |
 | C: import, backup, sharing, devices, sync, inbox, co-signers | 32 | 4 | 6 | 42 |
 | D: SSH agent, browser, AutoFill, agents, settings, help | 35 | 6 | 1 | 42 |
@@ -69,12 +69,12 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 
 | # | Group | Feature | Missing |
 |---|---|---|---|
-| 4 | A | Make a one-device vault: this Mac with a QR code (and passphrase) or a picture key, both checked before the vault is saved | the keys are made and checked; saving and choosing the image go by the stand-in panel |
+| 4 | A | Make a one-device vault: this Mac with a QR code (and passphrase) or a picture key, both checked before the vault is saved | no camera view |
 | 5 | A | Make a two-device vault with an emergency key | the picture key on every device; a code is offered instead (130) |
 | 8 | A | Join as a new device by scanning the code of the first | no camera view: an image alone |
 | 10 | A | "No vault on this device. Create one with that name?" (only on a Mac with no vault at all) | no "Create one with that name?" |
 | 14 | A | Unlock with another device: this Mac scans the code | no camera view: an image alone |
-| 15 | A | Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key | "Choose your key" is there and cannot be pressed; no camera view |
+| 15 | A | Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key | no camera view |
 | 17 | A | A code read from a picture or a dropped image instead of the camera | a drop is not joined to the window; reading a code in a photo is not asked of the Mac here |
 | 18 | A | "Not a Vulti code" for any other code; a note for a passkey sign-in code | no line for a passkey sign-in code |
 | 32 | A | A copied secret leaves the clipboard after 60 s, and at quit | cleared after 60 s by the toolkit; at quit not checked |
@@ -99,11 +99,8 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 114 | B | Move a file or folder, by menu or by dragging | no dragging |
 | 116 | C | Import while locked: the file waits for the unlock | a file opened with the app (Open With) is not taken |
 | 125 | A | Choose the key's form: a picture, or a QR with a passphrase of 8 or more | a picture for a vault of two or three devices (130) |
-| 126 | A | Hide the key in a gallery picture or one of your own | the gallery is there; a picture of one's own is not |
-| 127 | A | Save the key image: file, drag out, or full screen | the file panel or the Trash is a stand-in: `Panels`, a test folder. by the code, nothing opens on a Mac; no dragging out, no full screen |
-| 128 | A | Check that the saved key works | the check works on an image, which comes by the stand-in panel |
-| 132 | A | Keep the backup and key: the last pages of a one-device setup | its two backup buttons are there and cannot be pressed |
-| 133 | A | Open the vault with the emergency key: scan, choose or drop, then the vault's name | "Choose your key" cannot be pressed; no drop, no camera view |
+| 127 | A | Save the key image: file, drag out, or full screen | no dragging out, no full screen of the picture |
+| 133 | A | Open the vault with the emergency key: scan, choose or drop, then the vault's name | no drop, no camera view |
 | 134 | A | "Opened with your key": what to do next | one line, not the page |
 | 138 | A | Show an entry in the decoy | the mark is there; no way to turn it on or off |
 | 144 | C | Share or stop sharing one entry | not in the row's menu (53) |
@@ -136,7 +133,7 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | Folders | 2 | 1 | 0 | 112 b, 113 b, 114 p |
 | Import and export | 3 | 1 | 1 | 115 b, 116 p, 117 b, 118 –, 119 b |
 | Backup | 5 | 0 | 0 | 120 b, 121 b, 122 b, 123 b, 124 b |
-| Emergency key | 3 | 7 | 3 | 125 p, 126 p, 127 p, 128 p, 129 b, 130 –, 131 –, 132 p, 133 p, 134 p, 135 b, 136 b, 137 – |
+| Emergency key | 6 | 4 | 3 | 125 p, 126 b, 127 p, 128 b, 129 b, 130 –, 131 –, 132 b, 133 p, 134 p, 135 b, 136 b, 137 – |
 | Decoy vault | 3 | 1 | 1 | 138 p, 139 –, 140 b, 141 b, 142 b |
 | Sharing | 9 | 1 | 1 | 143 b, 144 p, 145 b, 146 b, 147 b, 148 b, 149 –, 150 b, 151 b, 152 b, 153 b |
 | Devices and joining | 7 | 1 | 1 | 154 b, 155 b, 156 p, 157 –, 158 b, 159 b, 160 b, 161 b, 162 b |
@@ -236,7 +233,10 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 122 | C | Automatic backup to a folder (one-device vault): change folder, include files, stop |
 | 123 | C | "No backup yet" banner, with Back up and "Not now" |
 | 124 | C | Restore on a new device from a backup and the emergency key or another device |
+| 126 | A | Hide the key in a gallery picture or one of your own |
+| 128 | A | Check that the saved key works |
 | 129 | A | "Saved on my other device", and "not saved" banner until checked |
+| 132 | A | Keep the backup and key: the last pages of a one-device setup |
 | 135 | A | Add a device after opening with the key |
 | 136 | A | Replace a lost device with the emergency key |
 | 140 | A | Any other valid name opens the decoy vault; it looks like a real one |

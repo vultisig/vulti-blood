@@ -369,7 +369,7 @@ fn begin(mut s: app.App, move d: Do) {
 /// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.
 pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
     if app.inbox_msg(mut s, m, mut c) || app.with_me_msg(mut s, m) { return }
-    if m is .ChooseImage { if (s.screen == .Scanning || s.screen == .KeyOpen || (s.screen is .CheckKey { code: false })) && s.asks.is_empty() { s.todo.push(.Sharing { work: .ChooseImage }) }; return }
+    if m is .ChooseImage { if (s.screen == .Scanning || s.screen == .KeyOpen || (s.screen is .CheckKey { code: false }) || (s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding)) && s.asks.is_empty() { if s.menu == app.MENU_UPLOAD { s.menu = 0 }; s.todo.push(.Sharing { work: .ChooseImage }) }; return }
     if m is .GoOn { if s.screen == (app.Screen.Sharing { screen: .RootAsk }) { s.todo.push(.Sharing { work: .GoOn }) }; return }
     if !s.open.there() {
         match move m {
@@ -950,7 +950,7 @@ fn panel(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) -> bool n
             else { s.sharing.said = s.words.with("Delete {0} when you are done with it.", [f.0]); fail unwritten() }
         }
         .BackupSaved { mark, more } => match move a {
-            .Saved { path } => { s.backed_up(mark)?; s.sharing.said = "${s.words.with("Backup saved as {0}.", [app.filer.last(path)])}${if more.is_empty() { "" } else { " $more" }}"; s.lay_out() }
+            .Saved { path } => { s.backed_up(mark)?; s.sharing.said = "${s.words.with("Backup saved as {0}.", [app.filer.last(path)])}${if more.is_empty() { "" } else { " $more" }}"; s.lay_out(); s.backup_step_done() }
             .Cancelled => { s.sharing.said = more.clone(); s.lay_out() }
             x => { app.host.wipe(move x); fail unwritten() }
         }
@@ -963,6 +963,7 @@ fn panel(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) -> bool n
                 s.open.stored.save()?
                 s.sharing.auto_failed = false
                 s.sharing.auto_at = .Some(s.now)
+                s.backup_step_done()
             }
             .Cancelled => ()
             x => { app.host.wipe(move x); fail unwritten() }
