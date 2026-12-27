@@ -282,7 +282,9 @@ pub fn main() -> u8 {
                 let way = provide { std.Unsafe } { open_road(move o) catch { _ => { say("no network"); return 5 } } }
                 // A script saves a code the moment its screen is there, sooner than any person: the address has to be known by then.
                 if walks { for _ in 0..400u64 { if way.address() is .Some(_) { break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) } }
-                let code = provide { app.link.Real(way, held, store) } { provide { std.Unsafe } { go(walks, folder, scripts, a.len(), bell) } }
+                let logged = std.sync.Shared.new_mutex<str>("")
+                defer std.sync.Shared.release_mutex<str>(move logged)
+                let code = provide { app.link.Real(way, held, store, logged) } { provide { std.Unsafe } { go(walks, folder, scripts, a.len(), bell) } }
                 way.close()
                 code
             }
