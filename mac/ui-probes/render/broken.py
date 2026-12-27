@@ -131,6 +131,8 @@ CASES = [ # name, file, old, new, tests that must fail
  ("reader: a shade that is a button", "pkg/ui/pages.blood", "        v.decorative()\n", "", "pkg/ui/a11y_motion_tests.blood"),
  ("focus: lost with a page from far", "pkg/ui/routing/projection.blood", "    if !(at.w > 0.0 && at.h > 0.0) { return .Some(i) }\n", "    if !(at.w > 0.0 && at.h > 0.0) { return .None }\n", "pkg/ui/a11y_motion_tests.blood"),
  ("reader: an animation of the app's own is not heard of", "pkg/ui/slab/motion.blood", "    if i < t.items.len() { t.items[i].s.seg.target } else { rest }", "    let _ = i\n    rest", "pkg/ui/s_tier_motion_a11y_tests.blood"),
+ ("reader: told of every move of the fingers", "pkg/ui/swipe.blood", "    t.held = s.page\n", "", PAGES),
+ ("reader: a text's padding as large as it is now", "pkg/ui/a11y.blood", "ui.nonneg_f32(pad.left * kx)", "ui.nonneg_f32(shown.style[i].pad.left)", PAGES),
  ("C: a second report replaces the first", "pkg/ui/ui_system.h", "begun ? \"ab\" : \"wb\"", "\"wb\"", H),
 ]
 todo = queue.Queue(); picked = [c for c in CASES if not only or c[0] in only]

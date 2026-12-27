@@ -113,7 +113,7 @@ A refresh at 120 Hz is 8.3 ms. So a page costs under a third of the way the benc
 would bring it there in 0.15 s, it sends the app's message; if the app does not change the page, it returns. It can be caught on its way back. Not under a sheet, not on the first page, not by a mouse wheel. **Not yet:** touches on the iPhone (its host sends no sideways movement),
 macOS's own setting "Swipe between pages", and inside `View.scope`.
 
-**A screen reader** is told, from the first frame of a change, where things will stand (`a11y-motion.md`, all five faults mended).
+**A screen reader** is told, from the first frame of a change, where things will stand (`a11y-motion.md`, all five faults mended; a11y's GO on `c7b92f6f`). Since `d07d9792` it hears nothing of a page that fingers push about.
 
 Colour under the pointer still changes at once, as the Mac's own lists do.
 
