@@ -122,8 +122,7 @@ fn draw_other_key(s: App, mut v: ui.View<Msg>, r: app.sharing.Restoring, code: b
             v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v => secret(s, mut v, PHRASE, s.t("Passphrase"), "lock", 60.0, false, true, c) }
             say_button(s, mut v, "go", "Check", .Primary, s.ready(), c, .Submit)
         } else {
-            // The camera waits: an image is chosen or dropped.
-            say_button(s, mut v, "choose", "Choose image", .Primary, true, c, .Sharing { msg: .ChooseImage })
+            check_ways(s, mut v, picture, c)
         }
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Sharing { msg: .RestoreCancel })
     }

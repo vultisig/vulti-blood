@@ -70,3 +70,6 @@ an ask to scan: what is typed goes~app/screens/scan_asks.blood~s/s.screen == .Lo
 an ask to scan: its page stays when the code is gone~app/screens/scan_asks.blood~s/if s.screen == .Scanning { s.stop(); s.rest(); s.version += 1 }//~two devices, both locked, with a session
 an ask to scan: only over sessions~app/core/auto.blood~s/there || asks, s.sharing.auto.round/there, s.sharing.auto.round/~two devices with no session
 an ask to scan: a stranger's is taken~app/core/auto.blood~s/if r.peer != 0 { let _ = app.heard_code(mut s, m, r.peer) }$/let _ = app.heard_code(mut s, m, r.peer)/~no other vault's device
+the check's camera: Escape ends the run~app/screens/entry.blood~s/if s.screen == .CheckScan { .ScanCheck { on: false } } else { .Done }/.Done/~a key's check has the camera
+the check's camera: another code is taken for a device's~app/images.blood~s/^    if s.screen == .CheckScan { s.screen = .CheckKey { code: false } }$//~a key's check has the camera
+the check's camera: it does not run~app/screens/camera.blood~s/(s.screen == .Scanning || s.screen == .CheckScan)/s.screen == .Scanning/~a key's check has the camera

@@ -282,3 +282,57 @@ test "the Scan page has the camera while it is up: a passkey code is only told o
         }
     }
 }
+
+test "a key's check has the camera on a page of its own: Cancel and Escape go back to the check, another code says so there, the key's asks for its passphrase; also for a lost device and a restored vault" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let f = app.stored.find("blood test one")?
+        let s = app.App.new(app.words.Words.english())
+        s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
+        let code = s.alone.seal_code("amber lamp violet comb harbour")?
+        s.step = .CheckCode
+        s.screen = .CheckKey { code: false }
+        let w = app.walk.Walk.new(move s, "")
+        app.work(mut w.s)
+        let _ = told(table)
+        for how in ["Cancel", "Escape", "another", "dropped", "window", "key"] {
+            camera(table)
+            assert w.press("Scan") == "" && w.s.screen == .CheckScan && w.s.check_error == ""
+            let t = seen(mut w)
+            assert t.contains("AXHeading Hold the key's QR up to the camera") && t.contains("Or drop its image here.") && !has(t, "AXButton Choose image")
+            for _ in 0..3 { app.work(mut w.s) }
+            assert told(table) == "camera, camera view" && w.s.items.eye.camera.is_some() && app.layout.everywhere(mut w) == ""
+            match how {
+                "Cancel" => { assert w.press("Cancel") == "" }
+                "Escape" => w.scene.input_with(mut w.s, .Key { key: .Escape }, app.draw, app.walk.on)
+                "another" => held(table, "made-up words")
+                "dropped" => { says(table, .Bytes { bytes: std.bytes.of_str("other words") }); w.send(.Image { bytes: [1, 2, 3] }) }
+                "window" => w.send(.MainClosed)
+                _ => held(table, code)
+            }
+            for _ in 0..4 { app.work(mut w.s) }
+            assert w.s.items.eye.camera.is_none() && w.s.items.eye.ending.is_empty() && told(table).contains("camera view out, camera stop")
+            // Nothing of the run is lost: it is the same check.
+            assert w.s.step == .CheckCode && w.s.alone.stored.name == "blood test one"
+            if how == "window" { assert w.s.screen == .CheckScan; w.s.window = true; w.send(.ScanCheck { on: false }); for _ in 0..3 { app.work(mut w.s) }; let _ = told(table) }
+            assert w.s.screen == (app.Screen.CheckKey { code: how == "key" })
+            assert (w.s.check_error == "That isn't this vault's key") == (how == "another" || how == "dropped")
+        }
+        assert w.s.scanned == code && seen(mut w).contains("Enter its passphrase")
+        // The page of a lost device's key, and of a restored vault's other key.
+        w.s.screen = .CheckKey { code: false }
+        w.s.sharing.replacing = .Some("Phone B")
+        assert seen(mut w).contains("Replace Phone B with your emergency key") && has(seen(mut w), "AXButton Scan") && app.layout.everywhere(mut w) == ""
+        w.s.sharing.replacing = .None
+        for first_picture in [true, false] {
+            w.s.sharing.restoring = .Some(app.sharing.Restoring { first_picture })
+            let t = seen(mut w)
+            assert t.contains(if first_picture { "AXHeading Your QR code" } else { "AXHeading Your picture key" }) && has(t, "AXButton Scan") && has(t, "AXButton Choose image") && app.layout.everywhere(mut w) == ""
+        }
+        w.s.sharing.restoring = .None
+        w.s.close()
+    }
+}

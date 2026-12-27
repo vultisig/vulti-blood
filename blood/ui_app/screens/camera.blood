@@ -11,7 +11,8 @@ namespace app
     Nothing
     /// The sheet over a form (screens/scan.blood).
     Form { what: Scan }
-    /// The page that takes another device's code, or an emergency key's (`.Scanning`, screens/way_in.blood).
+    /// The pages of the camera alone (screens/way_in.blood): another device's code, or an emergency key's (`.Scanning`); a key's
+    /// that is checked, restores a vault or stands in for a lost device (`.CheckScan`).
     Way
 }
 
@@ -59,9 +60,9 @@ fn eye_close(mut s: App) {
     if std.mem.replace(mut s.items.eye.camera, .None) is .Some(c) { s.items.eye.ending.push(c); s.todo.push(.Items { work: .Eye }) }
 }
 
-/// The camera runs as long as the Scan page is up in its window: it opens and closes with it, however that came on or went.
+/// The camera runs as long as the Scan page, or the one of a key's check, is up in its window: it opens and closes with it, however that came on or went.
 fn eye_of_scan(mut s: App) {
-    let up = s.screen == .Scanning && s.window
+    let up = (s.screen == .Scanning || s.screen == .CheckScan) && s.window
     if up && s.items.eye.to == .Nothing { eye_open(mut s, .Way) }
     if !up && s.items.eye.to == .Way { eye_close(mut s) }
 }

@@ -352,7 +352,7 @@ fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             _ => ()
         }
         if s.screen != .Unlocked {
-            if s.screen != .Locked { v.key(.Escape, ui.Mods {}, .Done) }
+            if s.screen != .Locked { v.key(.Escape, ui.Mods {}, if s.screen == .CheckScan { .ScanCheck { on: false } } else { .Done }) }
             draw_way_in(s, mut v, c)
             if s.big { draw_big(s, mut v, c) }
             if s.menu == MENU_UPLOAD && s.screen == .EmergencyPicture { draw_menu(s, mut v, c) }
