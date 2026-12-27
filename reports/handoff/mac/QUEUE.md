@@ -703,6 +703,25 @@ render; VoiceOver over the motion waits for those.
     reconcile 208 / 191 / 152 (still worse). The patch's price there:
     a reconcile 0.55 -> 0.65 of the Rust's time, a lock 0.54 -> 0.62.
 
+75. **Networking, from main `e2e451b8` or later** (rebuild: every
+    build until today retried an unreachable relay with NO pause):
+    (a) entry 59 again at main `9dcfbe24` or later: by reading, the
+    hang with a renamed vault was the fault mended in `642e5641`,
+    and "Not linked" was the script's race (it now waits 5 s): a
+    rerun of the trio, 5 times, proves or refutes it. After A lands
+    `reports/net/road/proxy-and-stamps.patch`, run with
+    `VULTI_STAMPS=1` (each walk line with its own time).
+    (b) gap 5: Apple's changed-network notice is written and has
+    compiled on NO Mac: compile; switch Wi-Fi off and on: how long
+    until the relay is reached anew (Linux 0.01 s)?
+    (c) gap 2: with HTTPS_PROXY set to a local proxy, a sync by the
+    relay goes through it; NO_PROXY keeps it off.
+    (d) TLS 1.3 only (decision 51): against a relay held to TLS 1.2
+    the message now names the cause; read it in the app.
+    (e) `reports/net/relay-choice/Link-no-wait.swift.patch` (a
+    PATCH to the Swift at 3f6bfc16, never compiled; not to be
+    pushed to vultisig/vulti): compile, then 15 first syncs of
+    1,000 logins before and after, on both devices.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
