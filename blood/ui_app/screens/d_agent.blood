@@ -495,7 +495,7 @@ fn agent_line(s: app.App, n: u64, until_ms: u64) -> str { s.words.count(n, "An a
 pub fn draw_banner(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let g = s.system.grant ?? { return }
     v.row("agent", ui.Box { h: .Fixed { pt: over_list(s) }, gap: 10.0, align: .Center, pad: ui.Insets.xy(20.0, 8.0) }) { mut v =>
-        app.look.symbol(mut v, "s", "wand.and.stars", app.look.BODY, c.review)
+        app.look.symbol(mut v, "s", app.wand_sign(c), app.look.BODY, c.review)
         app.look.wrap(mut v, "t", agent_line(s, g.count, g.until_ms), app.look.BODY, c.review)
         app.look.button(mut v, "end", s.t("End"), .Link, true, c, .System { msg: .EndAgent })
     }

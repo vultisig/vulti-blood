@@ -288,7 +288,7 @@ pub fn icon_as<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: 
 pub fn face_of<Msg>(mut v: ui.View<Msg>) -> ui.StyleId { v.style(ui.Style { inherit_hover: true, pressed_opacity: .Some(0.55) }) }
 
 /// `icon`, and what a pointer that rests on it is told (`.help`).
-pub fn icon_with_help<Msg>(mut v: ui.View<Msg>, key: str, name: str, help: str, sign: str, color: ui.Color, move msg: Msg) { icon_as(mut v, key, name, sign, color, .Button, move msg, help) }
+pub fn icon_with_help<Msg>(mut v: ui.View<Msg>, key: str, name: str, help: str, sign: str, color: ui.Color, move msg: Msg, wide: f32 = 28.0) { icon_as(mut v, key, name, sign, color, .Button, move msg, help, wide) }
 
 /// `CapsuleField` (Common.swift:523 to 577): the round box of the big fields, 60 high, with a ring of 2 while it has the focus.
 pub fn capsule_field(focused: bool, c: Ink) -> ui.Style {

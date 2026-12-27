@@ -56,12 +56,14 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
             if t.cell is .Some(cell) {
                 // The system's own caret in a page's secure field is its blue, in the light and in the dark.
                 let inner = v.style(ui.Style { caret_ink: .Some(if page { ui.Color.from_rgb(0x007AFF, 1.0) } else { c.primary }), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(if t.count() == 0 { if page { app.look.prompt_ink(c) } else { c.dim } } else { c.word }), font: app.look.font(pt, ui.FACE_REGULAR), text_align: if page { .None } else { .Some(.Right) } })
-                v.secret_field("in", if page { prompt } else { hint }, cell, t.shown, ui.FieldSpec { style: inner, h: .Fixed { pt: app.look.line_of(pt) } }) { move change => .Secret { at, change: move change } }
+                v.secret_field("in", if page { prompt } else { hint }, cell, t.shown || at == KEY, ui.FieldSpec { style: inner, h: .Fixed { pt: app.look.line_of(pt) } }) { move change => .Secret { at, change: move change } }
                 if !page { v.describe_name(prompt) }
                 // Here, since a key comes to the field that has the focus and not to what is round it.
                 v.on_key(.Enter, ui.Mods {}, .Next { at }) // `.onSubmit`: RootView.swift:715, 718
                 v.on_input { move e => match e.kind { .Focus => ui.Reply.Send(.Items { msg: .Typing { at: .Some(at) } }), .Blur => ui.Reply.Send(.Items { msg: .Typing { at: .None } }), _ => ui.Reply.Pass } }
             }
+            // A setup key is shown as it is typed (`TextField`, VaultViews.swift:1707): nothing to reveal.
+            if at == KEY { return }
             app.look.icon_as(mut v, "eye", s.t(if t.shown { "Hide" } else if page { "Show" } else { "Reveal" }), if t.shown { "eye.slash" } else { "eye" }, if page { c.soft } else { c.word }, .Button, .Eye { at }, "", 0.0, pt)
             if wand { wand_of(s, mut v, c) }
             return
@@ -137,8 +139,10 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
     }
 }
 
+/// The system shows this sign the other way round in the light: its shaft is dark there and its tip hollow.
+pub fn wand_sign(c: app.look.Ink) -> str { if c.text.r > 0.5 { "wand.and.stars" } else { "wand.and.stars.inverse" } }
 fn wand_of(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    app.look.icon_with_help(mut v, "wand", s.t(if s.generated { "Generate another" } else { "Generate password" }), s.t("Generate password"), "wand.and.stars", c.word, .Generate)
+    app.look.icon_with_help(mut v, "wand", s.t(if s.generated { "Generate another" } else { "Generate password" }), s.t("Generate password"), wand_sign(c), c.word, .Generate, 0.0)
 }
 
 /// A key of several lines. It is shown, so a stored one waits behind "Reveal to edit". At most 12 lines, then it scrolls.
