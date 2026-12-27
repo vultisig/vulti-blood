@@ -1,17 +1,23 @@
 # The app's screens in Blood: how much is done
 
-2026-12-27, 02:20 UTC, main `6d32d275`. Swift read at vultisig/vulti `3f6bfc16`. The app is `blood/ui_app`.
+2026-12-27, 02:30 UTC, main `6d32d275`. Swift read at vultisig/vulti `3f6bfc16`. The app is `blood/ui_app`.
 
 ## Answer
 
-**Of 221 features 125 are built, 59 in part, 37 not begun. No result from a Mac is known for any of them: 0 of 221 are finished by the owner's measure**
-(built and checked on a Mac, decision 42).
+**Of 221 features 125 are built, 59 in part, 37 not begun.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
+**is not counted row by row yet**: it is few.
 
-"Built" means: the code is there and its tests pass on Linux, with no window. For a Mac it is compiled up to Apple's linker, never linked or run.
+"Built" means: the code is there and its tests pass on Linux, with no window.
 
-**It cannot hold a real vault yet, whatever this table says.** The program runs on a test folder and on keys in memory. The real disk and the device's own keys
+**On a Mac** (`reports/handoff/mac/ui/screens-mac.md`, main `39020c0f`; nothing newer has run there): it linked at the first try and its window opens. In the window 7 checks
+passed, 1 failed and 3 were not run: the window's size and place, menus, closing and reopening locked, the idle lock, hiding a key in a picture (rows 23, 25, 220, parts of 126 and 221).
+With no window, by the scripts: 488 lines good and 2 known, 185 of 185 with two devices, 279 of 283 tests (the 4 by a path too long for macOS).
+**It must not be started there in a bundle as written:** it would replace the sockets of the running signed app, and use a real keychain item. The Mac session ran a patched copy.
+The failed check: after an unlock the window draws once a second until something else happens.
+
+**It is not for a real vault yet, whatever this table says.** The program runs on a test folder and on keys in memory. The real disk and the device's own keys
 are written (`core/places`, `core/device_keys`) and are not joined to the program, nor is the first question for the keys (`Keys.begin`).
-Backup, import, export and the emergency key's files go by a stand-in for the file panel: on a Mac those buttons open nothing.
+Backup, import, export and the emergency key's files go by a stand-in for the file panel: by the code, those buttons open nothing on a Mac.
 
 | Group | Built | In part | Not begun | Rows |
 |---|---|---|---|---|
@@ -101,17 +107,17 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 102 | B | A file not on this Mac yet says so and is fetched from another device | the page says so; that it is fetched is not shown |
 | 105 | B | Add pictures from a file, Photos, or an iPhone's camera | no Continuity Camera |
 | 114 | B | Move a file or folder, by menu or by dragging | no dragging |
-| 115 | C | Import passwords from a CSV file | the file panel or the Trash is a stand-in: `Panels`, a test folder. On a Mac nothing opens |
+| 115 | C | Import passwords from a CSV file | the file panel or the Trash is a stand-in: `Panels`, a test folder. by the code, nothing opens on a Mac |
 | 116 | C | Import while locked: the file waits for the unlock | a file opened with the app (Open With) is not taken |
-| 117 | C | Move the CSV to the Trash afterwards | the file panel or the Trash is a stand-in: `Panels`, a test folder. On a Mac nothing opens |
-| 119 | C | Export everything as CSV | the file panel or the Trash is a stand-in: `Panels`, a test folder. On a Mac nothing opens |
-| 120 | C | Save an encrypted backup | the file panel or the Trash is a stand-in: `Panels`, a test folder. On a Mac nothing opens |
-| 121 | C | Restore from a backup into the open vault | the file panel or the Trash is a stand-in: `Panels`, a test folder. On a Mac nothing opens |
-| 122 | C | Automatic backup to a folder (one-device vault): change folder, include files, stop | the file panel or the Trash is a stand-in: `Panels`, a test folder. On a Mac nothing opens |
-| 124 | C | Restore on a new device from a backup and the emergency key or another device | the file panel or the Trash is a stand-in: `Panels`, a test folder. On a Mac nothing opens |
+| 117 | C | Move the CSV to the Trash afterwards | the file panel or the Trash is a stand-in: `Panels`, a test folder. by the code, nothing opens on a Mac |
+| 119 | C | Export everything as CSV | the file panel or the Trash is a stand-in: `Panels`, a test folder. by the code, nothing opens on a Mac |
+| 120 | C | Save an encrypted backup | the file panel or the Trash is a stand-in: `Panels`, a test folder. by the code, nothing opens on a Mac |
+| 121 | C | Restore from a backup into the open vault | the file panel or the Trash is a stand-in: `Panels`, a test folder. by the code, nothing opens on a Mac |
+| 122 | C | Automatic backup to a folder (one-device vault): change folder, include files, stop | the file panel or the Trash is a stand-in: `Panels`, a test folder. by the code, nothing opens on a Mac |
+| 124 | C | Restore on a new device from a backup and the emergency key or another device | the file panel or the Trash is a stand-in: `Panels`, a test folder. by the code, nothing opens on a Mac |
 | 125 | A | Choose the key's form: a picture, or a QR with a passphrase of 8 or more | a picture for a vault of two or three devices (130) |
 | 126 | A | Hide the key in a gallery picture or one of your own | the gallery is there; a picture of one's own is not |
-| 127 | A | Save the key image: file, drag out, or full screen | the file panel or the Trash is a stand-in: `Panels`, a test folder. On a Mac nothing opens; no dragging out, no full screen |
+| 127 | A | Save the key image: file, drag out, or full screen | the file panel or the Trash is a stand-in: `Panels`, a test folder. by the code, nothing opens on a Mac; no dragging out, no full screen |
 | 128 | A | Check that the saved key works | the check works on an image, which comes by the stand-in panel |
 | 132 | A | Keep the backup and key: the last pages of a one-device setup | its two backup buttons are there and cannot be pressed |
 | 133 | A | Open the vault with the emergency key: scan, choose or drop, then the vault's name | "Choose your key" cannot be pressed; no drop, no camera view |
