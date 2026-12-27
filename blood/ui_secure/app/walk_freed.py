@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Looks into every block the whole app frees while a script works it, for each secret of the walk's vault (freed.c, freed.py). Linux.
-  walk_freed.py <vulti-ui, built with --symbols> <folder walk.sh made>      from a checkout with wipes.patch applied
+  walk_freed.py <vulti-ui, built with --symbols> <folder walk.sh made>      from a checkout with walk.patch applied
 The script opens the vault, shows, copies, edits and saves each kind of item, asks as the browser does, locks, and asks again; it holds no secret itself.
 A place in `walk.Walk` is this walk's own. Names (user name, file name, a note's title) are counted, and are freed as they are: known. So is a text file's preview (file_peek, `wrapped`): open. Ends with 1 for any other."""
 import json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
-here = Path(__file__).resolve().parent.parent; app, base = (Path(a).resolve() for a in sys.argv[1:3])
+here = Path(__file__).absolute().parent.parent; app, base = (Path(a).resolve() for a in sys.argv[1:3])
 room = Path(tempfile.mkdtemp(prefix="walkfreed")); so = room / "freed.so"
 subprocess.run([shutil.which("clang-23") or "clang", "-std=c2x", "-O2", "-shared", "-fPIC", here / "freed.c", "-o", so, "-ldl"], check=True)
 src = (here.parent / "ui_app/leftovers.py").read_text(); argv, sys.argv = sys.argv, ["leftovers.py", str(app), str(base)]

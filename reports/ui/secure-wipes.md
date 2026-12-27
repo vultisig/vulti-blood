@@ -31,9 +31,10 @@ Each block was looked at when it was freed (`linux.sh forms`, `forms_tests.blood
 - `leftovers.py` worked the app by its screens alone. The walk had no step for the helpers' door, so `Put` was never made. Everything it did before Lock was
   also covered by later work; what a browser asks of a locked app is the last thing done.
 
-## Added (in `blood/ui_secure/app/wipes.patch`, for A)
+## Added (for A: `blood/ui_secure/app/walk.patch`, the tests, then `wipes.patch`, the mends)
 - `walk.blood`: `browser FILE`, one request by the real door. `leftovers.py`: query, find, save, edit and code, before Lock and after it.
-- `app/walk_freed.py`: every block that the whole app frees in a walk, for 13 words.
+- `walk.blood` also: `typefile FIELD FILE`, so that a script types a secret without having it; `VULTI_STOPS=1`, which waits after each step.
+- `app/steps.py`: the memory after EACH step, for 11 secrets that the walk put in; see below. `app/walk_freed.py`: the freed blocks alone, 13 words.
 
 Found with them, and mended in the patch. Places in memory after the request to a locked app:
 
@@ -52,7 +53,29 @@ Found with them, and mended in the patch. Places in memory after the request to 
   `text(..)` have the same form, by reading, not measured: `emergency.blood:143, 376`, `mac.blood:85`, `entries.blood:96`.
 
 With the patch: 482 of 482 tests without the tag `slow`, `walk.sh` 489 good and 0 bad, `leftovers.py` passes, `walk_freed.py` has 0 places for the password, the notes, the card's number, the
-key and its passphrase, the setup keys and what the browser sent. The slow tests: not all run with it yet.
+key and its passphrase, the setup keys and what the browser sent. The 11 slow tests pass too.
+
+## After each step (`app/steps.py`, about 95 s on 4 cores)
+114 steps: a login, a key, a card, a Wi-Fi network and its QR code shown, edited and saved, the browser's requests, Lock, the requests again. Two counts:
+blocks given back with a secret in them, by the place that did it (none is right); and copies in the process (a page gone through twice may not leave more than
+once; after Lock none). A place counts at the first step it shows.
+
+| | `main` at 882da3a0 | with `wipes.patch` |
+|---|---|---|
+| Places that free a secret as it is | 100, in 13 functions | 8, in 2 |
+| Copies after Lock and the browser's five requests | 16 | 0 |
+| Pages that leave more the second time | 0 | 0 |
+
+The 8 are `draw_wifi_code` (the network and its password, at each drawing of the join code) and `save_item` (the card's old number): two of the six that B found by
+reading, and mends in 7515bac4, which is not on `main` yet. So the check finds that kind by itself. For a gate it ends with 1 until those are in.
+
+It does not reach: half a code whose job fails (another of B's six), sharing, a second device, agents, ssh, bots, import and export, photos, a restore.
+A text of up to 23 bytes that lies in its value is seen in memory, never as a freed block of its own. Which copies in an open vault are needless it does not say.
+
+## The toolkit by the stricter rules
+A copy is made by `for` without `move` or `mut`, by indexing, and by anything borrowed or used later. Read again by these on `ui-all` 4b4cde86 and `ui-motion`
+c7b92f6f: of the wipes in `pkg/ui`, `ui_secure` and `ui_proto` the only ones on a `let` from a place are selections and pointers, no secret. 0 faulty. No place was
+left in doubt, so there was no probe of a single one.
 
 ## Open
 - A text file's preview is freed unwiped (22 places); 0 after Lock.

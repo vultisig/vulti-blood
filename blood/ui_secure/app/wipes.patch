@@ -288,73 +288,6 @@ index 0cef5d03..d04fc915 100644
      }
  }
  /// The answer of a job that is still wanted.
-diff --git a/blood/ui_app/leftovers.py b/blood/ui_app/leftovers.py
-index 2f9e68b4..81a04ca3 100755
---- a/blood/ui_app/leftovers.py
-+++ b/blood/ui_app/leftovers.py
-@@ -7,7 +7,7 @@ Opens a copy of the walk's vault with its picture, looks at a login in every way
- and searches the whole process: once held open, to show that the search finds, and once after Lock. The script that works
- the app never has the password in it. Prints counts and places, never what lies there. Ends with 1 if a secret is
- still there after Lock."""
--import os, re, shutil, signal, subprocess, sys, tempfile, time
-+import json, os, re, shutil, signal, subprocess, sys, tempfile, time
- from pathlib import Path
- 
- app, base = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve() / "wrong"
-@@ -21,7 +21,13 @@ SAVED = "openentry\tamber.example\npress\tEdit\ntype\t#1\tbob\npress\tSave\nnav\
- # Written so that neither this file nor the search has them in one piece.
- FIND = {"password": "Test-1!" + "amber lamp", "password, 8 bytes of it": "1!am" + "ber ", "notes": "first " + "note é ✓", "username": "ada@" + "mail.example",
-         "card number": "41111111" + "11111111", "key's passphrase": "plum-gate" + "-lantern 9",
--        "key": "made up key " + "of no use", "one-time code's secret": "JBSWY3DPEHPK3PXP" + "JBSWY3DPEHPK3PXP", "its bytes": "Hello!\xde\xad\xbe\xef" + "Hello!", "a note's text": "slow heron " + "over the weir 58", "file name": "quiet-" + "ledger.txt", "file": "nobody reads " + "this line"}
-+        "key": "made up key " + "of no use", "one-time code's secret": "JBSWY3DPEHPK3PXP" + "JBSWY3DPEHPK3PXP", "its bytes": "Hello!\xde\xad\xbe\xef" + "Hello!", "a note's text": "slow heron " + "over the weir 58", "file name": "quiet-" + "ledger.txt", "file": "nobody reads " + "this line",
-+        "browser's password": "Sent-2? wicker " + "boat 71", "browser's setup key": "KRSXG5CTMVRX" + "EZLUKRSXG5CTMVRXEZLU"}
-+# What the browser's extension asks, each in a file beside the vault: the step has only the file's name.
-+ASKS = {"query": {"type": "query", "host": "amber.example"}, "find": {"type": "find", "query": "amber"},
-+        "save": {"type": "save", "host": "birch.example", "username": "kim", "password": FIND["browser's password"], "url": "https://birch.example/new"},
-+        "edit": {"type": "edit", "host": "amber.example", "username": FIND["username"], "new_username": FIND["username"], "password": FIND["browser's password"]},
-+        "code": {"type": "add-code", "host": "amber.example", "username": FIND["username"], "text": "otpauth://totp/a?secret=" + FIND["browser's setup key"]}}
- 
- def places(pid):
-     out = {k: [] for k in FIND}
-@@ -42,6 +48,7 @@ def run(name, script):
-     with tempfile.TemporaryDirectory(prefix="leftovers") as t:
-         at = Path(t) / "v"; shutil.copytree(made, at)
-         (Path(t) / "s.txt").write_text(script)
-+        for k, v in ASKS.items(): (at / f"{k}.json").write_text(json.dumps(v))
-         p = subprocess.Popen([app, "walk", at, Path(t) / "s.txt"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-         end = time.time() + 60
-         while not (at / "held").exists():
-@@ -71,20 +78,26 @@ first.write_text(OPEN + f"nav\tadd\ntype\t#0\twww.amber.example\ntype\t#1\t{FIND
- well("the login", subprocess.run([app, "walk", made, first], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout)
- 
- VERBOSE = len(sys.argv) > 3
-+def ask(*names): return "".join(f"browser\t{n}.json\n" for n in names)
- COPY = "press\tCopy password\n"
--missed = [k for k, v in run("open", OPEN + LOOK % COPY + "press\tFiles\npress\tquiet-ledger\nsleep\t1\nhold\t4\nend\n").items() if not v and k != "its bytes"]  # decoded for each code, and never kept
-+HOLD = "hold\t4\nend\n"
-+once = [run("open", OPEN + LOOK % COPY + "press\tFiles\npress\tquiet-ledger\nsleep\t1\n" + HOLD), run("open, and the browser asked", OPEN + ask("code", "edit") + HOLD)]
-+missed = [k for k in FIND if not any(f[k] for f in once) and k != "its bytes"]  # decoded for each code, and never kept
- if missed: sys.exit("the search does not find what is there: " + ", ".join(missed))
- bad = 0
- # The note is written in again, and stands under a sheet when it locks.
- NOTE = "press\tFiles\npress\tslow heron\nsleep\t1\nread\npress\tLink\nsleep\t1\nread\n"
--for name, what in [("locked, only opened", ""), ("locked, a note under a sheet", NOTE), ("locked, page, Reveal, form", LOOK % ""), ("locked, and copied", LOOK % COPY), ("locked, a login saved again", SAVED + "sleep\t1\nopenentry\tamber.example\nnav\tback\n"), ("locked right after Save", SAVED)]:
--    f = run(name, OPEN + what + ("lock\n" if what == NOTE else "press\tLock\n") + "wait\tlocked\t5\nhold\t4\nend\n")
-+for name, what in [("locked, only opened", ""), ("locked, a note under a sheet", NOTE), ("locked, page, Reveal, form", LOOK % ""), ("locked, and copied", LOOK % COPY), ("locked, a login saved again", SAVED + "sleep\t1\nopenentry\tamber.example\nnav\tback\n"), ("locked right after Save", SAVED),
-+                   ("locked, after what the browser asked", ask("query", "find", "code", "save", "edit"))] + [(f"locked, then the browser's {n}", (n,)) for n in ASKS]:
-+    after, what = (ask(*what), "") if isinstance(what, tuple) else ("", what)
-+    f = run(name, OPEN + what + ("lock\n" if what == NOTE or "browser" in what else "press\tLock\n") + "wait\tlocked\t5\n" + after + HOLD)
-     for k, v in f.items() if VERBOSE else []:
-         for where, at in v: print(f"    {k}: {where} {at:x}")
-     # A user name and a file's name are short, and Blood keeps a text of up to 23 bytes in its struct: each move of an entry
-     # leaves one, on a stack or in a list that grew, which nobody can wipe. The core gives a password a block of its own for
-     # that (`In.secret`), and no name. A few are such; the toolkit's frames, before `forget_drawn`, were 16 to 19.
--    left = [k for k in f if len(f[k]) > (6 if k in ("username", "file name") else 0)]
-+    # What the browser asks of a locked app ends there: no later work covers it, and as many as 20 were counted.
-+    left = [k for k in f if len(f[k]) > ((24 if after else 6) if k in ("username", "file name") else 0)]
-     known = [f"{k} {len(f[k])}" for k in ("username", "file name") if f[k] and k not in left]
-     if known: print("  KNOWN, open: " + ", ".join(known) + " (short texts, the core's to mend)")
-     if left: bad = 1; print("  STILL THERE: " + ", ".join(left))
 diff --git a/blood/ui_app/screens/add_code.blood b/blood/ui_app/screens/add_code.blood
 index 7afadee4..403d24b5 100644
 --- a/blood/ui_app/screens/add_code.blood
@@ -705,34 +638,6 @@ index 62cfd953..33173354 100644
          }
          s.fields[SITE].set(it.title)
          s.sheet = .Item { id: e.id.clone(), kind: it.kind.clone() }
-diff --git a/blood/ui_app/walk.blood b/blood/ui_app/walk.blood
-index eaff1ffb..dba376af 100644
---- a/blood/ui_app/walk.blood
-+++ b/blood/ui_app/walk.blood
-@@ -308,6 +308,23 @@ fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk,
-             w.settle()
-             (done.is_empty(), if done.is_empty() { "${all.len()} logins" } else { done })
-         }
-+        // browser FILE: one request of the browser's extension, by the helpers' door. Asked and answered as it is there; the reply itself is not said.
-+        "browser" => {
-+            let b = try { std.sys.Fs.read("${w.dir}/${last(part(a, 1))}")? } catch { _ => return (false, "no file") }
-+            let d = app.doors.desk()
-+            let there = app.system.open_front(mut w.s, d)
-+            let n = app.doors.lay(d, .Browser, true, std.bytes.Bytes.from_vec(b))
-+            let r: Option<std.bytes.Bytes> = .None
-+            for _ in 0..64 { app.work(mut w.s); w.settle(); r = app.doors.answer_of(d, n); if r.is_some() { break } }
-+            app.system.close_front(mut w.s)
-+            app.doors.end(move d)
-+            let .Some(x) = move r else { return (false, if there { "no answer" } else { "no door" }) }
-+            let reply = x
-+            defer reply.zeroize()
-+            // A refusal has no secret in it.
-+            let ok = reply.view_of().starts_with(std.bytes.of_str("{\"ok\":true"))
-+            (ok, if ok { "answered" } else { std.text.from_utf8_lossy(reply) })
-+        }
-         // addmany COUNT PREFIX: one save of that many made logins.
-         "addmany" => {
-             let all: Vec<vault.entry.Entry> = []
 diff --git a/blood/ui_app/work.blood b/blood/ui_app/work.blood
 index a1ff7d69..a1f3821d 100644
 --- a/blood/ui_app/work.blood
