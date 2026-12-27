@@ -1,8 +1,8 @@
 #!/bin/bash
 # door.sh PROGRAMS      in Git Bash on a real Windows: the helpers' sockets (doors_win.blood, c/door.c). Wine 9 has no such sockets. Puts a program named
 # chrome.exe under Program Files and takes it away again: for a machine that is thrown away.
-set -u; p=$(cd "$1" && pwd) t=$(mktemp -d) good=0 bad=0; f=$(cygpath -w "$t"); B="$f\\browser.sock" A="$f\\agent.sock"
-is() { local got; got=$(cat); if [ "$got" = "$2" ]; then good=$((good + 1)); echo "ok   $1"; else bad=$((bad + 1)); echo "FAIL $1: \"${got:0:200}\", not \"$2\""; fi; }
+set -u; p=$(cd "$1" && pwd) t=$(mktemp -d) f=$(cygpath -w "$t"); B="$f\\browser.sock" A="$f\\agent.sock"
+is() { local got; got=$(cat); if [ "$got" = "$2" ]; then echo "ok   $1"; else echo "FAIL $1: \"${got:0:200}\", not \"$2\""; fi | tee -a "$t/lines"; }
 run() { "$@" 2>&1 | tr -d '\r'; }
 cp "$p/caller.exe" "$t/vulti-native-host.exe"; cp "$p/caller.exe" "$t/vulti-mcp.exe"; cp "$p/caller.exe" "$t/stranger.exe"; mkdir "$t/other"; cp "$p/caller.exe" "$t/other/vulti-native-host.exe"
 F=$(cygpath -u "$PROGRAMFILES")/vulti-door-test; mkdir -p "$F"; cp "$p/caller.exe" "$F/chrome.exe"; cp "$p/caller.exe" "$F/notepad.exe"; cp "$p/caller.exe" "$t/chrome.exe"
@@ -39,4 +39,5 @@ run "$t/chrome.exe" host "$f\\vulti-native-host.exe" abc | is "of a program that
 run "$F/chrome.exe" host "$f\\vulti-native-host.exe" '#1048000' '#1048577' abc | is "one over 1 MiB is refused and the next goes on" "$(printf 'browser+:%s and 1048009 bytes\n{"ok":false,"error":"Message too large"} and 40 bytes\nbrowser+:cba\nended 0' "$(printf 'x%.0s' $(seq 51))")"
 printf 'abc\n\ndefg\n' | run "$t/h/vulti-mcp.exe" | is "the MCP server carries lines" "$(printf 'agent-:cba\nagent-:gfed')"
 printf 'stop\n' | run "$t/h/vulti-mcp.exe" | is "and it stops" "agent-:pots"; wait $app
-rm -r "$F"; echo "$good good, $bad bad"; [ $bad = 0 ]
+# Counted from the lines: each check is at the end of a pipe, where a variable is lost.
+rm -r "$F"; good=$(grep -c '^ok ' "$t/lines") bad=$(grep -c '^FAIL' "$t/lines"); echo "$good good, $bad bad"; [ "$bad" = 0 ] && [ "$good" = 27 ]
