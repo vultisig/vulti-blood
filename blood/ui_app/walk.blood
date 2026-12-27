@@ -28,6 +28,10 @@ pub struct Walk {
     stops: bool = false
     /// `time`: its command is drawn once, and what is left to do then waits.
     once: bool = false
+    /// Jobs run on threads of their own, as beside the window (`main.beside`), and not each when it is asked for.
+    threads: bool = false
+    /// Of what was timed last: when this thread, the window's, was last at one piece of work for 8 ms or more, and the longest piece.
+    held: u64 = 0, longest: u64 = 0
     width: f32 = 1000.0
     height: f32 = 700.0
 }
@@ -111,14 +115,43 @@ pub fn Walk.draw(mut w: Walk) {
 
 /// Draws, and does what the last turn asked for, until nothing is left to do.
 pub fn Walk.settle(mut w: Walk) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    if w.threads { w.settle_beside(); return }
     for _ in 0..16 {
         w.draw()
         if w.once { return }
-        if w.s.todo.is_empty() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
+        if w.s.todo.is_empty() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && !w.s.old_waits() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
         app.work(mut w.s)
         w.forget_drawn()
         // As the window does after it (`main.window`).
         w.send(.Now { at: w.s.now })
+    }
+}
+
+/// What a person feels: the window answers nothing while a turn runs. The Swift app was measured the same way (baseline-times.md).
+const FELT: u64 = 8000000
+
+/// The same with the jobs on their threads: it waits for them, a minute at most.
+fn Walk.settle_beside(mut w: Walk) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let began = std.perf.now_ns()
+    let from = began
+    w.draw()
+    loop {
+        let now = std.perf.now_ns()
+        if now - from > w.longest { w.longest = now - from }
+        if now - from >= FELT { w.held = now }
+        if w.once || now - began > 60000000000 { return }
+        if w.s.todo.is_empty() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && !w.s.old_waits() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
+        // Nothing but jobs that are out: the window sleeps till one rings.
+        if w.s.waits() && !w.s.polls() { try { std.tasks.sleep(std.time.Duration { ns: 1000000 })? } catch { std.tasks.Cancelled { .. } => () } }
+        from = std.perf.now_ns()
+        let (out, last) = (w.s.out, w.s.last_job)
+        let quiet = w.s.waits() && !w.s.polls()
+        app.work(mut w.s)
+        w.forget_drawn()
+        // The window is not woken by nothing.
+        if quiet && w.s.out == out && w.s.last_job == last { continue }
+        w.send(.Now { at: w.s.now })
+        w.draw()
     }
 }
 
@@ -245,12 +278,15 @@ pub fn Walk.line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
         w.settle()
         w.once = true
         let from = std.sys.Clock.wall().ns
+        let zero = std.perf.now_ns()
+        w.held = zero
+        w.longest = 0
         let (ok, said) = w.run_line(std.text.join(a[std.num.min(2, a.len())..].to_vec(), "\t"))
         let drawn = std.sys.Clock.wall().ns
         w.once = false
         w.settle()
         let to = std.sys.Clock.wall().ns
-        return (ok, "$said\ntime\t${part(a, 1)}\t${(drawn - from) / 1000}\t${(to - from) / 1000}\t${from / 1000}\t${to / 1000}\n")
+        return (ok, "$said\ntime\t${part(a, 1)}\t${(drawn - from) / 1000}\t${(to - from) / 1000}\t${from / 1000}\t${to / 1000}${if w.threads { "\t${(w.held - zero) / 1000}\t${w.longest / 1000}" } else { "" }}\n")
     }
     w.settle()
     w.run_line(raw)

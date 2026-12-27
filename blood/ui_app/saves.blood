@@ -132,6 +132,7 @@ fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Content
         .Sharing { then } => app.sharing.saved(mut s, then.clone(), fault.is_none())
     }
     s.fill()
+    s.landed = true
     // The copies for the health report and for Get are the next turns'.
     s.copied_all = true
     if fault is .Some(f) { if !(then is .Told { .. } || then is .TakenIn { .. }) { fail f.clone() } }

@@ -445,6 +445,8 @@ pub struct App {
     late: Vec<(u64, app.Answer)> = []
     /// This turn has copied every login once (`ask_report`): the next copy is the next turn's (`keep_quick`).
     copied_all: bool = false
+    /// A save was shown in this turn.
+    landed: bool = false
     frames: app.Frames = app.Frames {}
     /// When the vault was last read again (`catch_up`).
     behind_at: u64 = 0

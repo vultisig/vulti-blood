@@ -83,7 +83,7 @@ a deleted vault leaves one slot more~app/core/stored.blood~s/^        if app.dev
 what was copied stays in the app after Lock~app/state.blood~s/^    if s.clip is .Some(cell) { cell.clear() }$//~a login's page masks
 a question is not left at Cancel~app/jobs.blood~s/if a.ticket != 0 { s.left_asks.push(a.ticket) }/if a.ticket != 0 { }/~what the system is asked
 an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { rest(); .*$/.Busy => return false,/~an object in use
-Lock ends nothing that a job may use~app/jobs.blood~s/^    if !(s.old.opens.is_empty.*$//~Lock while a job
+Lock ends nothing that a job may use~app/jobs.blood~s/^    if s.old_waits() .*$//~Lock while a job
 a cancelled job's answer lands~app/jobs.blood~s/if !wanted {/if false {/~opened beside
 an agent's fill to a helper no browser started~app/screens/d_browser.blood~s/"agent-fill" => if from_browser {/"agent-fill" => if true {/~an agent's fill only
 the words sought where the app was started~app/main.blood~s/if end == 0 { "words" } else { "${t\[0..end\]}\/words" }/"words"/~the words come from the bundle

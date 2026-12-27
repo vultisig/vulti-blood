@@ -239,8 +239,11 @@ pub fn App.end_app(mut s: App) needs { app.device.Disk, app.device.Keys, app.dev
     loop { let .Some(got) = move Worker.take() else { return }; let (_, a) = move got; drop_answer(move a) }
 }
 
+/// Something let go of is not ended yet, such as what the vault held before a save: that takes a turn more.
+pub fn App.old_waits(s: App) -> bool { !(s.old.opens.is_empty() && s.old.alones.is_empty() && s.old.numbers.is_empty() && s.old.contents.is_empty()) }
+
 fn App.hand_out(mut s: App) needs { Worker } {
-    if !(s.old.opens.is_empty() && s.old.alones.is_empty() && s.old.numbers.is_empty() && s.old.contents.is_empty()) { let _ = s.start(.App, .End { old: std.mem.replace(mut s.old, Old {}) }) }
+    if s.old_waits() { let _ = s.start(.App, .End { old: std.mem.replace(mut s.old, Old {}) }) }
     for j in move std.mem.replace(mut s.jobs, []) {
         let (id, job) = move j
         s.out += 1
