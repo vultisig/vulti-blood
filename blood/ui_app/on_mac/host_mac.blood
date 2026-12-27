@@ -132,6 +132,7 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
             .SetItem { account, text } => match shared().set(account, text) { .Refused { .. } => .Failed, .Kept | .LoginKeychain | .OldLeft { .. } => .Yes }
             .Boot => match Clock.nanoseconds(MONOTONIC_RAW) { 0 => .Failed, n => .Text { text: "$n" } }
             .OpenAtLogin { on } => yes(ui_shell.login_item.set(on))
+            .Exchange => if ui_shell.exchange.came() is .Some(t) { told(std.enc.hex_str(t)) } else { .No }
         }
     }
 }

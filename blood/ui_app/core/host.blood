@@ -68,6 +68,8 @@ pub enum Now {
     Boot
     /// The app opens at login, or no more.
     OpenAtLogin { on: bool }
+    /// Another app exported its logins to this one (Passwords > Export to app): the token that buys them, in hex, once. No: nothing came.
+    Exchange
 }
 
 /// The `View.surface` in which the camera's picture lies.
@@ -186,7 +188,7 @@ fn name(j: ui_shell.jobs.Job) -> str {
         .Code { .. } => "code", .Pixels { .. } => "pixels", .Page { .. } => "page", .Photo { .. } => "photo", .Read { .. } => "read", .Photos { .. } => "photos"
         .Touch { .. } => "touch", .Look { .. } => "look", .Png { .. } => "png", .Jpeg { .. } => "jpeg", .Camera => "camera", .CameraStop { .. } => "camera stop"
         .Fetch { .. } => "fetch", .BreachRange { .. } => "breach", .AskToNotify => "notify", .SafariOn { .. } => "safari", .AutofillSettings => "autofill"
-        .Share { .. } => "share", .List { .. } => "list", .ListAdd { .. } => "list add", .ListPick { .. } => "list pick", .ListClear => "list clear"
+        .Share { .. } => "share", .List { .. } => "list", .ListAdd { .. } => "list add", .ListPick { .. } => "list pick", .ListClear => "list clear", .Exchange { .. } => "exchange"
     }
 }
 
@@ -234,6 +236,7 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
                 if ok { .Yes } else { .No }
             }
             .OpenAtLogin { .. } => .Yes
+            .Exchange => .No
             .Version => .No
             .Tongue => { let t = try { std.sys.Fs.read_text("$root/tongue")? } catch { _ => "" }; if t.is_empty() { .No } else { .Text { text: t } } }
             // A bundle's copy may lie beside the folder, for a test.
@@ -271,7 +274,7 @@ pub fn spent(move j: ui_shell.jobs.Job) {
         .Png { pixels } => { let p = move pixels; p.wipe() }
         .Share { what, at: _ } => what.wipe()
         .Jpeg { pixels } => { let p = move pixels; p.wipe() }
-        .Open { .. } | .Folder { .. } | .Trash { .. } | .Where { .. } | .Photos { .. } | .Look { .. } | .Camera | .CameraStop { .. } | .Fetch { .. } | .BreachRange { .. } | .Touch { .. } => ()
+        .Open { .. } | .Folder { .. } | .Trash { .. } | .Where { .. } | .Photos { .. } | .Look { .. } | .Camera | .CameraStop { .. } | .Fetch { .. } | .BreachRange { .. } | .Touch { .. } | .Exchange { .. } => ()
         .AskToNotify | .SafariOn { .. } | .AutofillSettings | .ListAdd { .. } | .ListPick { .. } | .ListClear => ()
         .List { passkeys, logins } => { let (p, l) = (move passkeys, move logins); for x in mut p { std.text.zeroize(mut x.user) }; for x in mut l { std.text.zeroize(mut x.label) } }
     }
@@ -318,6 +321,8 @@ fn by_itself(root: str, move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer nee
         .Share { what, at: _ } => { what.wipe(); .Yes }
         // Looked at, and closed at once.
         .Look { .. } => .Yes
+        // No other app exports here.
+        .Exchange { .. } => .Failed
         .AskToNotify | .ListAdd { .. } | .ListPick { .. } | .ListClear | .List { .. } => .Yes
         .SafariOn { .. } => .Unknown
         // A picture's words, a PDF, Photos, Touch ID and System Settings are not here. Touch ID is `Keys.person`'s stand-in.

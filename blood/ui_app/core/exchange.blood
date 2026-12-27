@@ -1,0 +1,195 @@
+/// Logins from another app over Apple's credential exchange (Passwords > Export to app), as CredentialExchange.swift reads them. The system gives a
+/// token that buys the accounts once; the shell's one Swift call (`ui_shell.jobs`, Exchange) trades it for a frame of what was in them, in memory and
+/// never in a file. What counts as a login, and a code's setup address, is made here.
+namespace app.exchange
+
+/// What came. `rows`: `vb_mac_plan_import_rows`'s frame. SECRET: `wipe`.
+pub struct Came { from: str, rows: std.bytes.Bytes, skipped: u64 }
+pub fn Came.wipe(mut c: Came) { c.rows.zeroize() }
+
+pub const LOST: str = "The import did not arrive. Export again from the other app."
+pub fn lost() -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: LOST } }
+
+/// The token of the last export, which counts once, and whether it waits for a vault to go into. Never what was exported: that is fetched when a vault
+/// is open (`receiveExchange`, AppModel.swift 2640 to 2676).
+pub struct Waiting { last: str = "", waits: bool = false }
+
+/// In each turn: a new export is noted, and fetched once a vault is open; what came is shown once no other sheet is up.
+pub fn turn(mut s: app.App) needs { app.host.Host } {
+    let came = app.host.Host.now(.Exchange).text()
+    if !came.is_empty() && came != s.sharing.exchange.last {
+        s.sharing.exchange = Waiting { last: came, waits: true }
+        if !s.open.there() { s.notice = s.t("Unlock to finish the import."); s.version += 1 }
+    }
+    if !s.open.there() { return }
+    if s.sharing.exchange.waits {
+        s.sharing.exchange.waits = false
+        if (try std.enc.hex_decode_vec(s.sharing.exchange.last)) is .Ok(token) { s.ask(.Vault, .Exchange { token }, .Sharing { wanted: .Exchanged }) }
+    }
+    let ready = if s.sharing.plan is .Some(p) { p.exchanged } else { false }
+    if ready && s.sheet == .None && s.sharing.imported.is_none() { s.sheet = .Sharing { sheet: .Import }; s.version += 1 }
+}
+
+/// The accounts have come, or have not: the token was used, or was meant for another app.
+pub fn heard(mut s: app.App, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
+    match move a {
+        .Bytes { bytes } => { let _ = s.start(.Vault, .Sharing { job: .Exchange { frame: move bytes, there: app.backup.framed(s.open.contents.entries), now: s.now } }) }
+        x => { app.host.wipe(move x); s.error = s.t(LOST) }
+    }
+}
+
+/// A code's setup, as the other app has it. SECRET.
+struct Code { secret: Vec<u8>, issuer: str, user: str, algorithm: str, digits: u32, period: u32 }
+
+const DIGITS: [u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+/// RFC 4648, without padding.
+fn put_base32(mut to: std.bytes.Bytes, b: [u8]) {
+    let (buffer, bits) = (0u32, 0u32)
+    for x in b {
+        buffer = ((buffer << 8) | x.to_u32()) & 0xffff
+        bits += 8
+        while bits >= 5 { to.push_byte(DIGITS[((buffer >> (bits - 5)) & 31).to_u64()]); bits -= 5 }
+    }
+    if bits > 0 { to.push_byte(DIGITS[((buffer << (5 - bits)) & 31).to_u64()]) }
+}
+
+/// `urlPathAllowed` without "/", "?" and "#"; and what `URLQueryItem` leaves as it is, which is `urlQueryAllowed` without "&" and "=".
+const IN_LABEL: str = "-._~!$&'()*+,:=@"
+const IN_QUERY: str = "-._~!$'()*+,:@/?;"
+fn put_encoded(mut to: std.bytes.Bytes, s: str, stays: str) {
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        let plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+        for k in 0..stays.len() { if stays.byte(k) == c { plain = true } }
+        if plain { to.push_byte(c) } else { to.push_byte('%'); to.push_byte(b"0123456789ABCDEF"[(c >> 4).to_u64()]); to.push_byte(b"0123456789ABCDEF"[(c & 15).to_u64()]) }
+    }
+}
+
+/// `otpauth`: the address an authenticator app scans.
+fn put_address(mut to: std.bytes.Bytes, c: Code, title: str) {
+    let issuer = if c.issuer.is_empty() { title.clone() } else { c.issuer.clone() }
+    to.push_str("otpauth://totp/")
+    put_encoded(mut to, issuer, IN_LABEL)
+    if !issuer.is_empty() && !c.user.is_empty() { to.push_str(":") }
+    put_encoded(mut to, c.user, IN_LABEL)
+    to.push_str("?secret=")
+    put_base32(mut to, c.secret)
+    if !issuer.is_empty() { to.push_str("&issuer="); put_encoded(mut to, issuer, IN_QUERY) }
+    to.push_str("&algorithm=")
+    put_encoded(mut to, c.algorithm.upper(), IN_QUERY)
+    to.push_str("&digits=${c.digits}&period=${c.period}")
+}
+/// Room for it: three bytes at most for each of a text's, twice for the issuer.
+fn room(c: Code, title: str) -> u64 { 128 + 2 * c.secret.len() + 6 * (c.issuer.len() + title.len()) + 3 * c.user.len() + 3 * c.algorithm.len() }
+
+fn row(mut to: std.bytes.Bytes, title: str, url: str, user: str, password: str, notes: [u8], otp: [u8]) {
+    mac.wire.put_text(mut to, title)
+    mac.wire.put_text(mut to, url)
+    mac.wire.put_text(mut to, user)
+    mac.wire.put_text(mut to, password)
+    mac.wire.put_bytes(mut to, notes)
+    mac.wire.put_bytes(mut to, otp)
+}
+
+/// The shell's frame: the other app's name; each item with its title, its first address and what it holds. None: it is not whole. The caller wipes `frame`.
+pub fn read(frame: [u8]) -> Option<Came> {
+    let i = mac.wire.In.new(frame)
+    let from = i.text()?
+    let n = i.count(12)?
+    let c = Came { from, rows: std.bytes.Bytes.new(), skipped: 0 }
+    let count: u64 = 0
+    // It is counted first, so that the block never grows.
+    c.rows = std.bytes.Bytes.with_capacity(4 + room_for(frame)?)
+    c.rows.push_u32_le(0)
+    for _ in 0..n {
+        let .Some(more) = item(mut i, mut c.rows) else { c.wipe(); return .None }
+        if more == 0 { c.skipped += 1 }
+        count += more
+    }
+    if !i.done() { c.wipe(); return .None }
+    let head = c.rows.slice_mut(0, 4)
+    std.bytes.store_u32_le_slice(mut head, 0, count.to_u32())
+    .Some(c)
+}
+
+/// What an item holds: its logins, its notes and its codes, one under the other. A row for each login has them all. SECRET.
+struct Item { title: str, url: str, logins: Vec<(str, str)>, noted: bool = false, notes: std.bytes.Bytes, otp: std.bytes.Bytes }
+fn Item.wipe(mut x: Item) {
+    for l in mut x.logins { std.text.zeroize(mut l.0); std.text.zeroize(mut l.1) }
+    x.notes.zeroize()
+    x.otp.zeroize()
+}
+/// How long its rows are.
+fn Item.long(x: Item) -> u64 {
+    let all = 24 + x.title.len() + x.url.len() + x.notes.len() + x.otp.len()
+    if x.logins.is_empty() { return if x.notes.is_empty() && x.otp.is_empty() { 0 } else { all } }
+    let n: u64 = 0
+    for l in x.logins { n += all + l.0.len() + l.1.len() }
+    n
+}
+
+fn read_item(mut i: mac.wire.In) -> Option<Item> {
+    let (title, url) = (i.text()?, i.text()?)
+    let n = i.count(5)?
+    let x = Item { title, url, logins: Vec.with_capacity(n), notes: std.bytes.Bytes.new(), otp: std.bytes.Bytes.new() }
+    for _ in 0..n { if part(mut i, mut x).is_none() { x.wipe(); return .None } }
+    .Some(x)
+}
+/// Joined to what is there, with a line between, in a new block; the old one is wiped.
+fn join(mut to: std.bytes.Bytes, more: u64, first: bool) {
+    let n = std.bytes.Bytes.with_capacity(to.len() + more + 1)
+    n.push_bytes(to)
+    let old = std.mem.replace(mut to, move n)
+    old.zeroize()
+    if !first { to.push_byte(10) }
+}
+fn part(mut i: mac.wire.In, mut x: Item) -> Option<()> {
+    match i.byte()? {
+        1 => {
+            let user = i.secret()?
+            let password = i.secret() ?? { std.text.zeroize(mut user); return .None }
+            x.logins.push((move user, move password))
+        }
+        2 => {
+            let c = Code { secret: i.bytes()?, issuer: "", user: "", algorithm: "", digits: 0, period: 0 }
+            defer c.secret.zeroize()
+            c.issuer = i.text()?
+            c.user = i.text()?
+            c.algorithm = i.text()?
+            c.digits = i.u32()?
+            c.period = i.u32()?
+            join(mut x.otp, room(c, x.title), x.otp.is_empty())
+            put_address(mut x.otp, c, x.title)
+        }
+        3 => {
+            let t = i.secret()?
+            defer std.text.zeroize(mut t)
+            // An empty note is a line too, as `joined` has it.
+            join(mut x.notes, t.len(), !x.noted)
+            x.noted = true
+            x.notes.push_str(t)
+        }
+        _ => return .None
+    }
+    .Some(())
+}
+
+fn room_for(frame: [u8]) -> Option<u64> {
+    let i = mac.wire.In.new(frame)
+    let _ = i.text()?
+    let all: u64 = 0
+    for _ in 0..i.count(12)? { let x = read_item(mut i)?; all += x.long(); x.wipe() }
+    .Some(all)
+}
+
+fn item(mut i: mac.wire.In, mut to: std.bytes.Bytes) -> Option<u64> {
+    let x = read_item(mut i)?
+    defer x.wipe()
+    if x.logins.is_empty() {
+        if x.notes.is_empty() && x.otp.is_empty() { return .Some(0) }
+        row(mut to, x.title, x.url, "", "", x.notes, x.otp)
+        return .Some(1)
+    }
+    for l in x.logins { row(mut to, x.title, x.url, l.0, l.1, x.notes, x.otp) }
+    .Some(x.logins.len())
+}
