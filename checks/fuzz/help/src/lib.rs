@@ -117,6 +117,8 @@ fn member(b: &[u8]) {
 /// libFuzzer's.
 #[no_mangle]
 pub unsafe extern "C" fn LLVMFuzzerInitialize(_: *mut i32, _: *mut *mut *mut i8) -> i32 {
+    // Here and not at the first input: libFuzzer takes an end there for a crash, and writes one down.
+    if !matches!(std::env::var("FZ").as_deref(), Ok("mcp" | "member")) { eprintln!("FZ=<target>:\n  mcp\n  member"); std::process::exit(2) }
     if let Some((dir, n)) = std::env::var("FZ_SEEDS").ok().as_deref().and_then(|s| s.rsplit_once(':')) {
         for i in 0..n.parse::<u64>().unwrap() {
             let (seed, size) = (i % 16, 1 + i % 8);
@@ -138,7 +140,7 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(d: *const u8, n: usize) -> i32 {
     match t.as_str() {
         "mcp" => mcp(b),
         "member" => member(b),
-        _ => { eprintln!("FZ=<target>:\n  mcp\n  member"); std::process::exit(2) }
+        _ => unreachable!()
     }
     0
 }
