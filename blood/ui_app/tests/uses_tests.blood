@@ -103,3 +103,150 @@ test "the key's code fills the window on a click, and goes on a click or Escape,
     w.send(.Big { on: true })
     assert !w.s.big
 }
+
+fn ids(all: [vault.entry.Entry]) -> str { let t: Vec<str> = []; for e in all { t.push("${e.id} ${e.notes}") }; std.text.join(t, "\n") }
+
+/// The contents as they are when what was planned has come back.
+fn keep(mut c: app.session.Contents, all: [vault.entry.Entry], mine: std.Map<str, u64>, me: u8) {
+    for e in all {
+        if e.id == "vulti-uses-$me" { c.usage.retain { u => u.0 != me }; c.usage.push((me, e.notes.clone())) }
+        else {
+            mine.for_each { (id: str, at: u64) -> () => { c.last_used.retain { u => u.0 != id }; c.last_used.push((id.clone(), at)) } }
+            c.recent = []
+            for u in c.last_used { if c.recent.is_empty() || u.1 > c.recent[0].1 { c.recent = [u.clone()] } }
+        }
+    }
+}
+
+test "own uses: written when there is something new to tell, and at most times not (UnlockedDevice.swift:603 to 646)" {
+    let (c, m, mine) = (app.session.Contents {}, app.uses.Mine {}, std.Map.new<str, u64>())
+    // Nothing opened here: nothing.
+    assert app.uses.plan(mut m, c, mine, 1, T0).is_empty() && m.at == 0
+    mine.insert("one", T0)
+    let a = app.uses.plan(mut m, c, mine, 1, T0)
+    assert a.len() == 2 && a[0].id == "vulti-recent-1" && a[0].notes == "[[\"one\",$T0]]" && a[1].id == "vulti-uses-1"
+    assert a[0].created_at == T0 && a[0].updated_at == T0 + 1 && a[1].updated_at == T0 + 1
+    // Until that save comes back, and after a refused one: not again.
+    assert app.uses.plan(mut m, c, mine, 1, T0 + 1).is_empty()
+    keep(mut c, a, mine, 1)
+    assert app.uses.plan(mut m, c, mine, 1, T0 + 2).is_empty()
+    assert app.uses.of(c, "one", T0 + 2)?.total == 1
+    // The top one again within the hour: nothing. Another one: both records.
+    mine.insert("one", T0 + 3599)
+    assert app.uses.plan(mut m, c, mine, 1, T0 + 3599).is_empty()
+    mine.insert("two", T0 + 3599)
+    let b = app.uses.plan(mut m, c, mine, 1, T0 + 3599)
+    assert b.len() == 2 && b[0].notes == "[[\"one\",${T0 + 3599}],[\"two\",${T0 + 3599}]]"
+    keep(mut c, b, mine, 1)
+    assert app.uses.of(c, "one", T0 + 3600)?.total == 1 && app.uses.of(c, "two", T0 + 3600)?.total == 1
+    // An hour after the last that was counted: a use more.
+    mine.insert("one", T0 + 7300)
+    let d = app.uses.plan(mut m, c, mine, 1, T0 + 7300)
+    assert d.len() == 2
+    keep(mut c, d, mine, 1)
+    assert app.uses.of(c, "one", T0 + 7300)?.total == 2
+}
+
+test "own uses: what the vault knows of the other devices is kept in the record, and is no reason to write one" {
+    let (c, m, mine) = (app.session.Contents {}, app.uses.Mine {}, std.Map.new<str, u64>())
+    c.last_used = [("far", T0 + 50), ("one", T0 + 40)]
+    c.recent = [("far", T0 + 50), ("one", T0 + 40)]
+    // Used here before the other device did: only the history is new.
+    mine.insert("one", T0)
+    let a = app.uses.plan(mut m, c, mine, 1, T0 + 60)
+    assert a.len() == 1 && a[0].id == "vulti-uses-1"
+    mine.insert("two", T0 + 60)
+    let b = app.uses.plan(mut m, c, mine, 1, T0 + 60)
+    assert b.len() == 2 && b[0].notes == "[[\"two\",${T0 + 60}],[\"far\",${T0 + 50}],[\"one\",${T0 + 40}]]"
+    // Two saves in one second are not of one time.
+    assert b[0].created_at == a[0].created_at + 1
+    // At most five hundred, the newest.
+    let many: Vec<(str, u64)> = []
+    for i in 0..600u64 { many.push(("id$i", T0 + i)) }
+    c.last_used = many
+    c.recent = [("id599", T0 + 599)]
+    mine.insert("new", T0 + 9000)
+    let e = app.uses.plan(mut m, c, mine, 1, T0 + 9000)
+    assert e[0].id == "vulti-recent-1" && e[0].notes.starts_with("[[\"new\",${T0 + 9000}],[\"id599\"") && e[0].notes.split("],[").len() == 500 && !e[0].notes.contains("\"id0\"")
+}
+
+test "a login opened is counted in the vault, once, and Lock forgets what was written" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let w = app.items_tests.opened()?
+            w.settle()
+            let id = ""
+            for e in w.s.open.contents.entries { if e.host == "alone.example" { id = e.id.clone() } }
+            let (had, me) = (w.s.open.contents.entries.len(), w.s.open.stored.device)
+            w.send(.Open { id: id.clone() })
+            w.settle()
+            let mine = ""
+            for u in w.s.open.contents.usage { if u.0 == me { mine = u.1.clone() } }
+            assert mine.contains(id) && app.uses.of(w.s.open.contents, id, w.s.now)?.total == 1
+            assert w.s.open.contents.recent[0].0 == id && w.s.open.contents.entries.len() == had
+            assert app.screens_tests.seen(mut w).contains("AXStaticText Used once")
+            // Again at once: not a word more in the vault.
+            let version = w.s.open.version
+            w.send(.Up)
+            w.send(.Open { id: id.clone() })
+            w.settle()
+            assert !w.s.saving() && w.s.open.version == version + 1
+            assert app.uses.of(w.s.open.contents, id, w.s.now)?.total == 1
+            w.s.close()
+            assert w.s.own_uses.of == 0 && w.s.used_said.is_none()
+        }
+    }
+}
+
+/// The system's days and times, in UTC.
+layer Days: app.host.Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 { let j = move job; app.host.spent(move j); 0 }
+    fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
+    fn leave(_ticket: u64) { }
+    fn end(move _a: ui_shell.jobs.Answer) { }
+    fn now(ask: app.host.Now) -> app.host.Said {
+        match ask {
+            .Day { at } => .Text { text: "day ${at / 86400}" }, .Time { at } => .Text { text: "${at / 3600 % 24} h" }, .DayAndTime { at } => .Text { text: "day ${at / 86400}, ${at / 3600 % 24} h" }
+            _ => .No
+        }
+    }
+}
+
+test "the page says when a login was used before: never, today, yesterday, a day; not the use that opened it" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, Days, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(0) { mut w =>
+            let id = ""
+            for e in w.s.open.contents.entries { if e.username == "ada@mail.example" { id = e.id.clone() } }
+            // Noon.
+            w.s.now = T0 / DAY * DAY + 40 * DAY + DAY / 2
+            let noon = w.s.now
+            for x in [(0u64, ""), (noon - 3 * 3600, " · Last used today 9 h"), (noon - 20 * 3600, " · Last used yesterday 16 h"), (noon - 10 * DAY, " · Last used day ${(noon - 10 * DAY) / DAY}, 12 h")] {
+                w.s.path = []
+                w.s.used_before = std.Map.new()
+                w.s.used_said = .None
+                w.s.open.stored.recent = std.Map.new()
+                w.s.open.contents.last_used = []
+                if x.0 != 0 { w.s.open.stored.recent.insert(id.clone(), x.0) }
+                w.send(.Open { id: id.clone() })
+                w.s.say_used()
+                let t = app.screens_tests.seen(mut w)
+                assert if x.1.is_empty() { t.contains("Added ") && !t.contains("Last used") } else { t.contains("${x.1}\n") }
+            }
+            // Coming back within a minute keeps what is shown; later it is this use.
+            w.s.now = noon + 30
+            w.send(.Up)
+            w.send(.Open { id: id.clone() })
+            w.s.say_used()
+            assert w.s.used_before.lookup(id) == .Some(noon - 10 * DAY)
+            w.s.now = noon + 200
+            w.send(.Up)
+            w.send(.Open { id: id.clone() })
+            assert w.s.used_before.lookup(id) == .Some(noon + 30)
+        }
+    }
+}

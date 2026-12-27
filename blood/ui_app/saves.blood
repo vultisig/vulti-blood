@@ -97,7 +97,7 @@ fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Content
             let here = turn == s.items.scan_turn
             if fault.is_some() { if here { now_an_edit(mut s, id) } }
             else {
-                s.open.note_used(id, s.now)
+                s.use_now(id)
                 if here { s.close_form(); if opens && s.path.is_empty() { s.path = [.Entry { id: id.clone() }] } }
             }
         }

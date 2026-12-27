@@ -1,6 +1,6 @@
 // A login's uses over every device of the vault, for its page (`EntryUsage`, `usageLine`;
-// UnlockedDevice.swift:661). Reading alone: this device does not write its own uses into the
-// vault yet (`shareRecent`), so what it opened itself is not counted here.
+// UnlockedDevice.swift:661), and this device's own, written into the vault for the others
+// (`shareRecent`, UnlockedDevice.swift:595 to 646). Both records are the core's: `usesEntry`, `recentEntry`.
 namespace app.uses
 
 pub struct Uses {
@@ -41,4 +41,88 @@ fn read(mut i: mac.wire.In) -> Option<(Uses, std.bytes.Bytes)> {
     by.push_u32_le(n.to_u32())
     for _ in 0..n { by.push_byte(i.byte()?); by.push_u32_le(i.u32()?) }
     .Some((u, by))
+}
+
+// ------------------------------------------------------- this device's own
+
+/// `EntryList.usesKept`, `EntryList.reuseWriteAfter` (EntryList.swift:182, 185).
+const KEPT: u64 = 500
+const AGAIN_AFTER: u64 = 3600
+
+/// What this device last wrote in the vault that is open (`sharedUses`, `sharedAt`, `sharedHistory`).
+pub struct Mine {
+    /// The vault's object, and its version that was looked at.
+    of: u64 = 0, seen: u64 = 0
+    at: u64 = 0
+    recent: Option<Vec<(str, u64)>> = .None
+    /// Newer than the contents' until that save comes back.
+    history: Option<str> = .None
+}
+
+/// The records to save now: none, most times. `mine`: this device's Recent, each entry's last use here.
+/// - Its history, when an entry has a use an hour or more after the last that was counted: the core says so.
+/// - Its Recent, when it has a use the vault has only older of, and not what it wrote last. The entry at the top of
+///   the vault's Recent opened again within the hour changes nothing that is shown.
+pub fn plan(mut m: Mine, c: app.session.Contents, mine: std.Map<str, u64>, me: u8, now: u64) -> Vec<vault.entry.Entry> {
+    let own: Vec<(str, u64)> = []
+    mine.for_each { (id: str, at: u64) -> () => own.push((id.clone(), at)) }
+    if own.is_empty() { return [] }
+    let at = std.num.max(now, m.at + 1)
+    let out: Vec<vault.entry.Entry> = []
+
+    let before: Option<str> = if m.history is .Some(h) { .Some(h.clone()) } else { .None }
+    if before.is_none() { for u in c.usage { if u.0 == me { before = .Some(u.1.clone()); break } } }
+    let history = std.bytes.Bytes.new()
+    defer history.zeroize()
+    history.push_u32_le(if before.is_some() { 1 } else { 0 })
+    if before is .Some(h) { history.push_byte(me); mac.wire.put_text(mut history, h) }
+    let f = framed(own)
+    // No answer: none is new.
+    let made: Option<vault.entry.Entry> = try { .Some(entry_of(|mut out| mac.entries.vb_mac_uses_entry(me.to_u64(), history, f, at, mut out))?) } catch { _ => .None }
+    if move made is .Some(e) {
+        m.history = .Some(e.notes.clone())
+        out.push(e)
+    }
+
+    let known: std.Map<str, u64> = std.Map.new()
+    for u in c.last_used { if (known.lookup(u.0) ?? 0) < u.1 { known.insert(u.0.clone(), u.1) } }
+    let newer: Vec<(str, u64)> = []
+    for u in own { if (known.lookup(u.0) ?? 0) < u.1 { newer.push(u.clone()) } }
+    for u in newer { known.insert(u.0.clone(), u.1) }
+    let all: Vec<(str, u64)> = []
+    known.for_each { (id: str, at: u64) -> () => all.push((id.clone(), at)) }
+    all.sort_by { (a: (str, u64), b: (str, u64)) -> std.Ordering => match b.1.cmp(a.1) { .Equal => std.bytes.cmp(a.0, b.0), other => other } }
+    all.truncate(std.num.min(all.len(), KEPT))
+    let write = !newer.is_empty() && !(if m.recent is .Some(r) { r == all } else { false })
+    if write && newer.len() == 1 && !c.recent.is_empty() {
+        let top = c.recent[0]
+        if newer[0].0 == top.0 && newer[0].1 < top.1 + AGAIN_AFTER { write = false }
+    }
+    if write {
+        let g = framed(all)
+        let made: Option<vault.entry.Entry> = try { .Some(entry_of(|mut out| mac.entries.vb_mac_recent_entry(me.to_u64(), g, at, mut out))?) } catch { _ => .None }
+    if move made is .Some(e) {
+            m.recent = .Some(all)
+            out.insert(0, e) ?? ()
+        }
+    }
+    if !out.is_empty() {
+        m.at = at
+        // Each as a change made now (`VaultOps.save`).
+        for e in mut out { e.updated_at = std.num.max(now, e.updated_at + 1) }
+    }
+    out
+}
+
+fn framed(all: [(str, u64)]) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    b.push_u32_le(all.len().to_u32())
+    for u in all { mac.wire.put_text(mut b, u.0); b.push_u64_le(u.1) }
+    b
+}
+
+fn entry_of(f: |mut [u8]| -> i32) -> vault.entry.Entry fails { app.call.Fault } {
+    let b = app.call.answer(16384, f)?
+    let i = mac.wire.In.new(b)
+    i.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "uses" } }
 }
