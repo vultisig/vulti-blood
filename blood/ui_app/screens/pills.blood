@@ -84,7 +84,7 @@ fn draw_under_pills(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     if s.items.files { return }
     // Where sharing is run from: the code, and who gets it.
     if s.pill_on(app.listing.SHARED) {
-        v.col("run", ui.Box { gap: 10.0, pad: ui.Insets.xy(16.0, 0.0) }) { mut v =>
+        v.col("run", ui.Box { gap: 10.0, pad: ui.Insets { left: 16.0, top: 0.0, right: 16.0, bottom: GAP } }) { mut v =>
             app.look.section(mut v, "code", "", c) { mut v => row_button(s, mut v, "show", "Show share code", .Link, true, c, .Sharing { msg: .ShareCode }, "qrcode") }
             app.look.section(mut v, "with", s.t("Shared with"), c) { mut v =>
                 let all = app.shares.state(s.open).members
