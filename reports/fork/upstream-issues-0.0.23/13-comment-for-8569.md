@@ -1,4 +1,5 @@
-Comment on: #8569
+Comment-on: 8569
+Status: NOT CLEARED, waits for the owner's word
 
 A correction to the cause I gave. Another use of the mask is not what does it. The compares and the exact `bitmask()` have to be in different blocks, as here, where `lo` and `hi` are only taken after `if (lo | hi).bitmask() == 0 { return 0 }`. LLVM then carries a `<32 x i1>` into the later block, and NEON has no register for it. Without the `if`, the same masks are fine.
 

@@ -1,0 +1,22 @@
+# Checked on 27 December against 0.0.25 (427981f4) and dev (fa9bf527), and by title against upstream's open and closed issues.
+# In this order. Texts are in this folder. The four of ORDER.md that must be compared with an issue first are NOT here.
+render-2-recorder
+a11y-3-unbuilt-rows
+secure-3-waiting-keys
+shell-1-objc-in-tasks
+shell-2a-panels-as-sheets
+shell-2b-panel-types
+shell-2c-scheduled-notifications
+system-6-alerts
+system-1-context-menu
+system-3a-drag-out
+system-3b-pictures-dropped
+system-4-native-views
+system-2-motion-contrast
+system-5a-caret
+system-5b-countdown
+secure-2-clipboard
+render-4a-easing
+render-4b-scaled-entrance
+render-4c-surface-switch
+render-4d-blur-region
