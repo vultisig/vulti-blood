@@ -13,6 +13,13 @@ whether an iPhone and the owner's older Apple Watch (Series 6 to 8, SE 2 or the 
 and the signing team (243DQ8379V). Build nothing yet: the iOS plan (`reports/ios/ui-plan.md`) and the watch plan
 (`reports/watch/plan.md`) are being written by cloud sessions, and their entries come here when they are on main.
 
+**2. Does the app link for iOS at all? (2026-12-27)** Entry A of `reports/ios/ui-plan.md`, section "For the Mac
+agent": the commands are there. Simulator SDK only, nothing signed, nothing launched. Use the first agent's built
+compiler of `vulti/all-0.0.23` (read-only: change nothing in its folder; if you cannot use it, build your own from
+`vultisig/blood` branch `vulti/all-0.0.23`). Report `reports/handoff/ios/link-1.md`: the two sizes and times,
+`undefined.txt`, every error whole, and whether the archive holds objects of `shell_mac.m`. Entry B follows when
+`ios/ui_shell` is on main. Entry C (the owner's iPhone, new identifiers on the team) waits for the owner's word.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
