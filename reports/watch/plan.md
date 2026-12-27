@@ -73,7 +73,7 @@ Keychain, service `org.vulti.app.watch`, only while the watch has a passcode, re
 
 | | arm64 (Series 9, Ultra 2, SE 3 on) and the simulator | **arm64_32 (Series 6 to 8, SE 2, first Ultra: the owner's)** |
 |---|---|---|
-| Compiler | upstream has both; simulator from watchOS 10.4, watch from 26 (`../fork/targets.md`) | **refused; the fork has to add it** |
+| Compiler | upstream has both; simulator from watchOS 10.4, watch from 26.0, where [Apple's arm64 watches begin](https://developer.apple.com/videos/play/wwdc2025/334/). The fork's 0.0.25 compiles all of `mac/blood-ffi` for both to objects (that session's word); not linked, not run | **refused; the fork has to add it** |
 | Header | reads without a warning (clang 18) | the same, `size_t` 32 bits |
 | Wrapper | as on the Mac | Swift's `Int` has 32 bits: two points below |
 
@@ -84,7 +84,7 @@ For arm64_32:
 
 The buffers fit: the largest is 2^30.
 
-The released app runs from watchOS 10.0, this one from 10.4: the same watches, one that was never updated aside.
+The released app runs from watchOS 10.0. The simulator's build needs 10.4; the older watches' slice can keep 10.0.
 
 ## What is written
 

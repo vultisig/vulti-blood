@@ -6,10 +6,12 @@ Written by the watch session, 2026-12-27, without a Mac: **no command here was r
 
 No signature, no device, nothing under the released app's names. A watch simulator of your own; the two booted ones are someone else's.
 
+**Not before the fork session says that `vulti/all-0.0.25` is whole.** Its compiler turned all of `mac/blood-ffi` into arm64 objects for both watch targets on Linux (194 pieces each, f81cf33e; that session's report, not run by me); no archive, no link, no run. 0.0.23 was not tried for a watch.
+
 **A1. Build and size.**
 
 ```sh
-cd vulti-blood-ios && git pull; export PATH=<the first agent's built compiler, vulti/all-0.0.23>:$PATH
+cd vulti-blood-ios && git pull; export PATH=<the built compiler of vultisig/blood, vulti/all-0.0.25>:$PATH VB_BLOOD=0.0.25
 W=$PWD; git clone https://github.com/vultisig/vulti ../vulti-watch && git -C ../vulti-watch checkout 3f6bfc16
 git clone ../vulti-watch ../vulti-watch-rust && git -C ../vulti-watch-rust checkout 3f6bfc16
 (cd ../vulti-watch && scripts/build-ios.sh) && cp -R ../vulti-watch/bindings/ios ../vulti-watch-rust/bindings/    # the Rust core
@@ -50,5 +52,6 @@ Waits for three things: the fork's `watchos-arm64_32`; the watch paired with Xco
 
 - Identifiers: `org.vulti.blood` (iPhone app), `org.vulti.blood.autofill`, `org.vulti.blood.share`, `org.vulti.blood.watch`, and the group `group.org.vulti.blood.shared`. Team `243DQ8379V`, in `apple/Local.xcconfig` of the checkout. Never `org.vulti.app`.
 - `watch/drop-in.sh ../vulti-watch watchos-sim-arm64 watchos-arm64 watchos-arm64_32`, then the scheme `VultiPhone` for the iPhone, Release, `-allowProvisioningUpdates`.
+- Lowest systems: the arm64 slice watchOS 26.0 (Blood takes no lower one, and Apple's arm64 watch apps start there), arm64_32 the app's 10.0. Report what the linker says of a target set to 10.4.
 - Look first: `lipo -info` says `arm64_32`; `file` of the installed program too.
 - Then `watchSpeed()` on the watch, in a test build of each core, three runs by turns; then A5 on the real pair with a test vault, with UWB and with it off; then far away, and with the wrist down: no answer.
