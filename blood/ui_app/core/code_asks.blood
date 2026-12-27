@@ -1,0 +1,363 @@
+// A member asks for a code (`CodeAsks`, apple/Shared/Core/CodeAsks.swift; docs/SPEC.md 6.30, docs/APP-PROTOCOL.md "A member
+// asking for a code"). A member never holds a code's secret, nor a half of it: it asks the devices of the vault's owner for
+// the current code of a login shared with it, and one of them answers. An ask is open for two minutes; the first answer
+// stands. All in memory.
+//
+//   code_ask       {"t","id","host","username","agent"?}            member to owner; also in share_hello's "asks"
+//   code_give      {"t","id","code","until","next"?,"period"}       owner to member
+//   code_declined  {"t","id"}
+//   code_ask_end   {"t","id"}                                       member to its other owner sessions
+//   code_ask_done  {"t","id","code",..} or {"t","id","declined"}    to the vault's own devices
+//   code_ask_fwd   {"t","id","host","username","agent"?,"member","left"}
+//
+// It knows no window and no session: a way is a number (`open_way`), 0 for all of this vault's other devices, and `out` is
+// what is to be sent. The member's side has ways of its own, to the owners' devices.
+namespace app.asks
+
+pub const LIFE: u64 = 120
+/// Asks taken of one member in an hour.
+const PER_HOUR: u64 = 10
+/// How long a login that a browser's Get found may be asked for.
+const ASKABLE: u64 = 600
+
+/// `way`: a member's session; 0: every other device of this vault. SECRET.
+pub struct Out { way: u64, message: Vec<u8> }
+
+/// An ask that waits on this device of the owner's. `member_id` "": another device passed it on. SECRET: `theirs`.
+pub struct Pending {
+    id: str, member_id: str, member: str, agent: str, host: str, username: str, at: u64
+    /// Another device's half for it, and that message's id.
+    theirs: Option<vault.entry.Totp> = .None
+    piece: str = ""
+    /// This device sent its own half: another one answers.
+    sent: bool = false
+}
+fn Pending.wipe(mut p: Pending) { if std.mem.replace(mut p.theirs, .None) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
+
+/// What was answered, for a member that comes back for it. `known`: which login it was for.
+struct Answer { id: str, member: str, host: str, username: str, known: bool, until: u64, message: Vec<u8> }
+struct Way { n: u64, member: str }
+/// To the vault's own devices, again on each way that opens. `left`: of an ask passed on.
+struct Own { id: str, at: u64, left: u64, done: bool, message: Vec<u8> }
+
+@derive(Copy, Eq) pub enum State { Asking, Given, Declined, NoAnswer, Expired }
+/// An ask of this member's.
+struct Mine { id: str, host: str, username: str, agent: str, at: u64, answered: bool = false, declined: bool = false, code: Option<app.pieces.Shown> = .None }
+/// `left`: seconds. SECRET.
+pub struct Status { state: State, code: str = "", left: u64 = 0, next: str = "", period: u64 = 30 }
+
+pub struct Model {
+    // The owner's side.
+    out: Vec<Out> = []
+    pending: Vec<Pending> = []
+    ways: Vec<Way> = []
+    last: u64 = 0
+    /// Which ways hold which ask.
+    held: Vec<(str, u64)> = []
+    taken: Vec<(str, u64)> = []
+    over: Vec<(str, u64)> = []
+    answers: Vec<Answer> = []
+    own: Vec<Own> = []
+    // The member's side: its ways are of the owners' devices.
+    mine: Vec<Mine> = []
+    owners: Vec<u64> = []
+    to_owners: Vec<Out> = []
+    askable: Vec<(str, str, u64)> = []
+    /// Somebody waits: the others are looked for at once.
+    hurry: bool = false
+}
+
+fn whole(move o: app.link.Out) -> Vec<u8> { let m = move o; m.b.push_byte('}'); let v = m.b.view_of().to_vec(); m.b.zeroize(); v }
+fn an_id(m: app.link.In) -> str { let id = m.maybe("id") ?? ""; if id.char_count() <= 64 { id } else { "" } }
+
+/// Once in every round. True: something here changed by itself.
+pub fn Model.tidy(mut m: Model, now: u64) -> bool {
+    let n = m.pending.len()
+    for p in mut m.pending { if now >= p.at + LIFE { p.wipe(); m.held.retain { h => h.0 != p.id }; m.over.push((p.id.clone(), now)) } }
+    m.pending.retain { p => now < p.at + LIFE }
+    m.over.retain { o => now < o.1 + 2 * LIFE }
+    m.answers.retain { a => m.over.any({ o => o.0 == a.id }) }
+    m.taken.retain { t => now < t.1 + 3600 }
+    m.own.retain { o => now < o.at + o.left }
+    m.mine.retain { a => now < a.at + 3600 }
+    m.askable.retain { a => now < a.2 + ASKABLE }
+    n != m.pending.len()
+}
+
+// ------------------------------------------------------------------- the owner's side
+
+/// A session with the member `member` has opened: its number.
+pub fn Model.open_way(mut m: Model, member: str) -> u64 { m.last += 1; m.ways.push(Way { n: m.last, member: member.clone() }); m.last }
+pub fn Model.close_way(mut m: Model, way: u64) { m.ways.retain { w => w.n != way }; m.held.retain { h => h.1 != way } }
+/// An ask it holds still waits here: a locked host keeps the session open until then.
+pub fn Model.holds(m: Model, way: u64, now: u64) -> bool { for h in m.held { if h.1 == way { for p in m.pending { if p.id == h.0 && now < p.at + LIFE { return true } } } }; false }
+/// Those that wait here, by that way.
+pub fn Model.held_by(m: Model, way: u64) -> Vec<str> { let out: Vec<str> = []; for h in m.held { if h.1 == way { out.push(h.0.clone()) } }; out }
+fn Model.member_of(m: Model, way: u64) -> str { for w in m.ways { if w.n == way { return w.member.clone() } }; "" }
+
+/// The asks of `share_hello` ("asks"), or one `code_ask`, over the member's session `way` (`take`). Each for a login that
+/// `shared` says that member gets with a code is taken, within the limits; the rest are dropped without an answer.
+pub fn Model.take(mut m: Model, all: [app.link.In], name: str, way: u64, shared: [(str, str)], now: u64) {
+    let _ = m.tidy(now)
+    let member = m.member_of(way)
+    if member.is_empty() { return }
+    for k in 0..std.num.min(all.len(), PER_HOUR) {
+        let a = all[k]
+        let (id, user) = (an_id(a), a.maybe("username") ?? continue)
+        let host = app.browse.site(a.maybe("host") ?? "") ?? continue
+        if id.is_empty() || user.char_count() > 512 || !shared.any({ s => s.0 == host && s.1 == user }) { continue }
+        let known = false
+        for p in mut m.pending {
+            if p.id != id { continue }
+            known = true
+            // Passed on by another device before: now from the member itself.
+            if p.member_id.is_empty() && p.host == host && p.username == user { p.member_id = member.clone(); p.member = name.clone() }
+            if p.member_id == member && !m.held.contains((id.clone(), way)) { m.held.push((id.clone(), way)) }
+        }
+        if known { continue }
+        if m.over.any({ o => o.0 == id }) {
+            // Answered while the member was away: the answer again.
+            for x in mut m.answers {
+                if x.id != id || (x.member != "" && x.member != member) || (x.known && (x.host != host || x.username != user)) || (x.until != 0 && now >= x.until) { continue }
+                x.member = member.clone()
+                m.out.push(Out { way, message: x.message.clone() })
+            }
+            continue
+        }
+        let n = 0u64
+        for t in m.taken { if t.0 == member { n += 1 } }
+        if n >= PER_HOUR || m.pending.any({ p => p.member_id == member && p.host == host && p.username == user }) { continue }
+        m.taken.push((member.clone(), now))
+        let agent = app.link.clean(a.maybe("agent") ?? "")
+        m.held.push((id.clone(), way))
+        // Every other device of the owner's shows it too.
+        let o = app.link.message("code_ask_fwd")
+        o.text("id", id)
+        o.text("host", host)
+        o.text("username", user)
+        if !agent.is_empty() { o.text("agent", agent) }
+        o.text("member", name)
+        m.own.push(Own { id: id.clone(), at: now, left: LIFE, done: false, message: o.b.view_of().to_vec() })
+        m.out.push(Out { way: 0, message: with_left(o.b, LIFE) })
+        m.hurry = true
+        m.pending.push(Pending { id, member_id: member.clone(), member: name.clone(), agent, host, username: user, at: now })
+    }
+}
+fn with_left(open: [u8], left: u64) -> Vec<u8> { let b = std.bytes.Bytes.new(); b.push_bytes(open); b.push_str(",\"left\":$left}"); b.view_of().to_vec() }
+
+/// Any other message of the member's, `code_ask` or `code_ask_end`. False: it is neither. The halves used go to `done`.
+pub fn Model.heard(mut m: Model, x: app.link.In, name: str, way: u64, shared: [(str, str)], now: u64, mut done: Vec<str>) -> bool {
+    let t = x.t()
+    if t == "code_ask" { m.take([x.clone()], name, way, shared, now); return true }
+    if t != "code_ask_end" { return false }
+    let (id, member) = (an_id(x), m.member_of(way))
+    if member.is_empty() || !m.pending.any({ p => p.id == id && p.member_id == member }) { return true }
+    // Answered on another device, or given up.
+    m.drop(id, now, mut done)
+    let o = app.link.message("code_ask_done")
+    o.text("id", id)
+    m.tell_own(id, whole(move o), now)
+    true
+}
+
+fn Model.drop(mut m: Model, id: str, now: u64, mut done: Vec<str>) {
+    for p in mut m.pending { if p.id == id { if !p.piece.is_empty() { done.push(p.piece.clone()) }; p.wipe() } }
+    m.pending.retain { p => p.id != id }
+    m.held.retain { h => h.0 != id }
+    if !m.over.any({ o => o.0 == id }) { m.over.push((id.clone(), now)) }
+}
+fn Model.tell_own(mut m: Model, id: str, move message: Vec<u8>, now: u64) {
+    m.own.retain { o => o.id != id }
+    m.own.push(Own { id: id.clone(), at: now, left: LIFE, done: true, message: message.clone() })
+    m.out.push(Out { way: 0, message: move message })
+}
+fn Model.keep_answer(mut m: Model, p: Option<Pending>, id: str, until: u64, message: [u8]) {
+    m.answers.retain { a => a.id != id }
+    m.answers.push(if p is .Some(x) { Answer { id: id.clone(), member: x.member_id.clone(), host: x.host.clone(), username: x.username.clone(), known: true, until, message: message.to_vec() } } else { Answer { id: id.clone(), member: "", host: "", username: "", known: false, until, message: message.to_vec() } })
+}
+fn Model.to_member(mut m: Model, id: str, message: [u8]) {
+    let ways: Vec<u64> = []
+    for h in m.held { if h.0 == id { ways.push(h.1) } }
+    for w in ways { m.out.push(Out { way: w, message: message.to_vec() }) }
+}
+pub fn Model.ask(m: Model, id: str) -> Option<Pending> { for p in m.pending { if p.id == id { return .Some(p.clone()) } }; .None }
+/// The asks that wait here, the oldest first.
+pub fn Model.waiting(m: Model, now: u64) -> Vec<str> { let all: Vec<(u64, str)> = []; for p in m.pending { if now < p.at + LIFE { all.push((p.at, p.id.clone())) } }; std.slice.sort_by(mut all, |a, b| a.0.cmp(b.0)); let out: Vec<str> = []; for a in all { out.push(a.1.clone()) }; out }
+
+/// Share, with the whole code `t`: to the member, and what became of it to the vault's own devices (`giveCode`). False: the
+/// ask is gone, or there is no code. `done`: the halves that were for it.
+pub fn Model.give(mut m: Model, id: str, t: vault.entry.Totp, now: u64, mut done: Vec<str>) -> bool {
+    let .Some(c) = app.pieces.answer(t, now) else { return false }
+    let _ = m.tidy(now)
+    let .Some(p) = m.ask(id) else { return false }
+    let o = app.link.message("code_give")
+    o.text("id", id)
+    app.pieces.put_answer(mut o, c)
+    let give = whole(move o)
+    m.to_member(id, give)
+    m.keep_answer(.Some(p), id, c.until, give)
+    let d = app.link.message("code_ask_done")
+    d.text("id", id)
+    app.pieces.put_answer(mut d, c)
+    m.tell_own(id, whole(move d), now)
+    m.drop(id, now, mut done)
+    true
+}
+pub fn Model.decline(mut m: Model, id: str, now: u64, mut done: Vec<str>) {
+    let .Some(p) = m.ask(id) else { return }
+    let o = app.link.message("code_declined")
+    o.text("id", id)
+    let no = whole(move o)
+    m.to_member(id, no)
+    m.keep_answer(.Some(p), id, 0, no)
+    let d = app.link.message("code_ask_done")
+    d.text("id", id)
+    d.yes("declined")
+    m.tell_own(id, whole(move d), now)
+    m.drop(id, now, mut done)
+}
+/// This device's half went to the others: one of them answers.
+pub fn Model.half_sent(mut m: Model, id: str) { for p in mut m.pending { if p.id == id { p.sent = true } }; m.hurry = true }
+
+// ------------------------------------------------------------------- between the vault's own devices
+
+/// Another device's half came for an ask. False: that ask is over here, or it is another login's.
+pub fn Model.half_came(mut m: Model, p: app.pieces.Piece, ask: str, member: str, agent: str, now: u64) -> bool {
+    let _ = m.tidy(now)
+    if m.over.any({ o => o.0 == ask }) { return false }
+    for x in mut m.pending {
+        if x.id != ask { continue }
+        if x.host != p.host || x.username != p.username { return false }
+        x.wipe()
+        x.theirs = .Some(p.totp.clone())
+        x.piece = p.id.clone()
+        return true
+    }
+    m.pending.push(Pending { id: ask.clone(), member_id: "", member: member.clone(), agent: agent.clone(), host: p.host.clone(), username: p.username.clone(), at: now, theirs: .Some(p.totp.clone()), piece: p.id.clone() })
+    true
+}
+
+/// `code_ask_fwd` and `code_ask_done` of another device of this vault. False: it is neither. `allowed`: whether that login is
+/// shared with a code.
+pub fn Model.heard_own(mut m: Model, x: app.link.In, allowed: bool, now: u64, mut done: Vec<str>) -> bool {
+    let t = x.t()
+    if t != "code_ask_fwd" && t != "code_ask_done" { return false }
+    let _ = m.tidy(now)
+    let id = an_id(x)
+    if id.is_empty() { return true }
+    if t == "code_ask_fwd" {
+        let (.Some(host), .Some(user)) = (app.browse.site(x.maybe("host") ?? ""), x.maybe("username")) else { return true }
+        let member = app.link.clean(x.maybe("member") ?? "")
+        let left = std.num.min(LIFE, app.beside.number(x, "left"))
+        if !allowed || left <= 1 || user.char_count() > 512 || member.is_empty() || m.pending.len() >= 64 || m.over.any({ o => o.0 == id }) || m.pending.any({ p => p.id == id }) { return true }
+        m.pending.push(Pending { id, member_id: "", member, agent: app.link.clean(x.maybe("agent") ?? ""), host, username: user, at: now + left - LIFE })
+        return true
+    }
+    let p = m.ask(id)
+    let c = app.pieces.answer_of(x)
+    if x.yes("declined") || c.is_some() {
+        let o = app.link.message(if c.is_some() { "code_give" } else { "code_declined" })
+        o.text("id", id)
+        if c is .Some(k) { app.pieces.put_answer(mut o, k) }
+        let b = whole(move o)
+        m.to_member(id, b)
+        // The first stands. Which login a code is for is not known without the ask: then only a refusal is kept.
+        if p.is_some() || (c.is_none() && !m.answers.any({ a => a.id == id })) { m.keep_answer(p, id, if c is .Some(k) { k.until } else { 0 }, b) }
+    }
+    m.drop(id, now, mut done)
+    true
+}
+/// For a way to one of them that has just opened.
+pub fn Model.own_messages(m: Model, now: u64) -> Vec<Vec<u8>> {
+    let all: Vec<Vec<u8>> = []
+    for o in m.own { if o.done && now < o.at + o.left { all.push(o.message.clone()) } }
+    for o in m.own { if !o.done && now < o.at + o.left { all.push(with_left(o.message, o.at + o.left - now)) } }
+    all
+}
+
+// ------------------------------------------------------------------- the member's side
+
+/// A session with one of the owner's devices: its number, for `heard_owner` and `out`.
+pub fn Model.open_owner(mut m: Model) -> u64 { m.last += 1; m.owners.push(m.last); m.last }
+pub fn Model.close_owner(mut m: Model, way: u64) { m.owners.retain { w => w != way } }
+
+fn json(a: Mine) -> Vec<u8> {
+    let o = app.link.Out { b: std.bytes.Bytes.new() }
+    o.b.push_byte('{')
+    o.text("id", a.id)
+    o.text("host", a.host)
+    o.text("username", a.username)
+    if !a.agent.is_empty() { o.text("agent", a.agent) }
+    whole(move o)
+}
+/// The asks still open, for `share_hello` ("asks"): a JSON list; "": none.
+pub fn Model.open_asks(m: Model, now: u64) -> str {
+    let all: Vec<str> = []
+    for a in m.mine { if !a.answered && now < a.at + LIFE { all.push(std.text.from_utf8_lossy(json(a))) } }
+    if all.is_empty() { "" } else { "[${std.text.join(all, ",")}]" }
+}
+/// A browser's Get found a shared login whose code the owner keeps: it may be asked for.
+pub fn Model.note_askable(mut m: Model, host: str, username: str, now: u64) {
+    let h = app.browse.site(host) ?? { return }
+    m.askable.retain { a => a.0 != h || a.1 != username }
+    m.askable.push((h, username.clone(), now))
+}
+pub fn Model.is_askable(m: Model, host: str, username: str, now: u64) -> bool { let h = app.browse.site(host) ?? { return false }; for a in m.askable { if a.0 == h && a.1 == username && now < a.2 + ASKABLE { return true } }; false }
+
+/// Ask for code: its id. One for the same login that is still open is that one.
+pub fn Model.ask_owner(mut m: Model, host: str, username: str, agent: str, now: u64) -> str needs { key_shares.Vc } {
+    let h = app.browse.site(host) ?? host.clone()
+    for a in m.mine { if a.host == h && a.username == username && !a.answered && now < a.at + LIFE { return a.id.clone() } }
+    let id = app.ssh.uuid()
+    if id.is_empty() { return "" }
+    let a = Mine { id: id.clone(), host: h, username: username.clone(), agent: agent.clone(), at: now }
+    let o = app.link.message("code_ask")
+    o.text("id", a.id)
+    o.text("host", a.host)
+    o.text("username", a.username)
+    if !agent.is_empty() { o.text("agent", agent) }
+    let b = whole(move o)
+    for w in m.owners { m.to_owners.push(Out { way: w, message: b.clone() }) }
+    m.mine.push(move a)
+    m.hurry = true
+    id
+}
+/// The newest ask for that login; "": none.
+pub fn Model.latest(m: Model, host: str, username: str) -> str {
+    let h = app.browse.site(host) ?? host.clone()
+    let (id, at) = ("", 0u64)
+    for a in m.mine { if a.host == h && a.username == username && a.at >= at { id = a.id.clone(); at = a.at } }
+    id
+}
+pub fn Model.status(m: Model, id: str, now: u64) -> Option<Status> {
+    for a in m.mine {
+        if a.id != id { continue }
+        if a.declined { return .Some(Status { state: .Declined }) }
+        if a.code is .Some(c) {
+            if now < c.until { return .Some(Status { state: .Given, code: c.code.clone(), left: c.until - now, next: c.next.clone(), period: c.period }) }
+            if !c.next.is_empty() && now < c.until + c.period { return .Some(Status { state: .Given, code: c.next.clone(), left: c.until + c.period - now, period: c.period }) }
+            return .Some(Status { state: .Expired })
+        }
+        return .Some(Status { state: if now < a.at + LIFE { .Asking } else { .NoAnswer } })
+    }
+    .None
+}
+/// `code_give` and `code_declined` of an owner's device, over `way`. The first answer to an open ask counts; the other
+/// sessions hear that it is over. False: it is neither.
+pub fn Model.heard_owner(mut m: Model, x: app.link.In, way: u64, now: u64) -> bool {
+    let t = x.t()
+    if t != "code_give" && t != "code_declined" { return false }
+    let id = an_id(x)
+    let c = app.pieces.answer_of(x)
+    if t == "code_give" && c.is_none() { return true }
+    for a in mut m.mine {
+        if a.id != id || a.answered || now >= a.at + LIFE { continue }
+        a.answered = true
+        if t == "code_declined" { a.declined = true } else if c is .Some(k) { let y = k.clone(); y.until = std.num.min(y.until, now + 3600); a.code = .Some(y) }
+        let o = app.link.message("code_ask_end")
+        o.text("id", id)
+        let b = whole(move o)
+        for w in m.owners { if w != way { m.to_owners.push(Out { way: w, message: b.clone() }) } }
+    }
+    true
+}

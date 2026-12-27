@@ -1,0 +1,302 @@
+// A member asks for a code (docs/SPEC.md 6.30; the rules are core/code_asks.blood's). On a device of the owner's: "<member>
+// asks for the 2FA code", Share and closing (`MemberAskSheet`, RootView.swift 1880-1932; AppModel.swift 803-883). On the
+// member's: "Needed. Only the owner has it", Ask for code, and the code it got (`OwnerCodeRow`, RootView.swift 1801-1876).
+//
+// The sessions are another's: with members core/auto.blood's; with a member's owner there is none yet.
+//   an owner's device   open_member_codes, member_codes_hello (its share_hello), heard_member_code, shut_member_codes,
+//                       holds_code_ask (a locked host keeps the session open), take_member_codes (what is to be sent)
+//   a member's          open_owner_codes, code_asks_said ("asks" of its share_hello), heard_owner_code, shut_owner_codes,
+//                       take_owner_codes
+// What goes between this vault's own devices goes with the halves (screens/split_codes.blood).
+namespace app
+
+@derive(Copy, Eq) pub enum AskPhase { Waiting, Sending, OtherDevice, NoCode }
+/// The ask whose sheet is up; `id` "": none.
+pub struct MemberAsk { id: str = "", phase: AskPhase = .Waiting }
+
+fn hash_of(host: str, username: str) -> str {
+    let b = std.bytes.Bytes.new()
+    b.push_str(host)
+    b.push_byte(0)
+    b.push_str(username)
+    std.enc.hex_str(std.crypto.sha256(b))
+}
+/// The logins shared with a code, as the open vault last listed them beside itself: hashes alone (`app.auto.keep_shares`).
+fn code_logins() -> Vec<str> needs { app.device.Disk } { if app.beside.kept() is .Some(k) { k.texts("codeLogins") } else { [] } }
+
+/// Of the logins that `asks` name, those that this member gets with a code: from the open vault, or as listed beside it.
+fn codes_shared(s: App, member: str, asks: [app.link.In]) -> Vec<(str, str)> needs { app.device.Disk } {
+    let out: Vec<(str, str)> = []
+    let open = s.open.there()
+    let ids: std.BTreeSet<str> = if open { app.shares.given(s.open, member) } else { std.BTreeSet.new() }
+    let known: Vec<str> = if open { [] } else { code_logins() }
+    for a in asks {
+        let user = a.maybe("username") ?? continue
+        let host = app.browse.site(a.maybe("host") ?? "") ?? continue
+        let yes = known.contains(hash_of(host, user))
+        if open { for e in s.open.contents.entries { if !e.deleted && e.host == host && e.username == user && ids.contains(e.id) { if e.totp is .Some(t) { if !t.fixed { yes = true } } } } }
+        if yes { out.push((host, user)) }
+    }
+    out
+}
+
+// ------------------------------------------------------------------- the sessions with members
+
+pub fn open_member_codes(mut s: App, member: str) -> u64 { s.items.asks.open_way(member) }
+pub fn shut_member_codes(mut s: App, way: u64) { s.items.asks.close_way(way) }
+pub fn holds_code_ask(s: App, way: u64) -> bool { s.items.asks.holds(way, s.now) }
+/// `m`: the member's `share_hello`. `name`: the member's own.
+pub fn member_codes_hello(mut s: App, way: u64, member: str, name: str, m: app.link.In) needs { app.device.Disk, key_shares.Vc } {
+    let all: Vec<app.link.In> = []
+    for r in m.raws("asks") { if all.len() < 10 { try { all.push(app.link.read(std.bytes.of_str(r))?) } catch { app.call.Fault { .. } => () } } }
+    if all.is_empty() { return }
+    let shared = codes_shared(s, member, all)
+    s.items.asks.take(all, name, way, shared, s.now)
+    by_leave(mut s, member)
+    asks_changed(mut s)
+}
+/// False: it is none of these.
+pub fn heard_member_code(mut s: App, way: u64, member: str, name: str, m: app.link.In) -> bool needs { app.device.Disk, key_shares.Vc } {
+    let t = m.t()
+    if t != "code_ask" && t != "code_ask_end" { return false }
+    let shared = if t == "code_ask" { codes_shared(s, member, [m.clone()]) } else { [] }
+    let done: Vec<str> = []
+    let _ = s.items.asks.heard(m, name, way, shared, s.now, mut done)
+    halves_done(mut s, done)
+    by_leave(mut s, member)
+    asks_changed(mut s)
+    true
+}
+/// A bot that changes these passwords with the person's leave gets its code at once (`answerAutomatically`).
+fn by_leave(mut s: App, member: str) needs { app.device.Disk, key_shares.Vc } {
+    if !s.open.there() { return }
+    for id in s.items.asks.waiting(s.now) {
+        let .Some(p) = s.items.asks.ask(id) else { continue }
+        if p.member_id != member { continue }
+        let .Some(i) = app.system.bot_code(s, member, p.host, p.username) else { continue }
+        let .Some(t) = s.open.contents.entries[i].totp else { continue }
+        give_code(mut s, id, t.clone())
+    }
+}
+/// What is to be sent over the members' sessions now: a way, and a whole JSON message.
+pub fn take_member_codes(mut s: App) -> Vec<app.asks.Out> {
+    let (mine, rest): (Vec<app.asks.Out>, Vec<app.asks.Out>) = ([], [])
+    for o in move std.mem.replace(mut s.items.asks.out, []) { if o.way == 0 { rest.push(move o) } else { mine.push(move o) } }
+    s.items.asks.out = move rest
+    mine
+}
+
+/// On a member's device: a session with a device of the owner's.
+pub fn open_owner_codes(mut s: App) -> u64 { s.items.asks.open_owner() }
+pub fn shut_owner_codes(mut s: App, way: u64) { s.items.asks.close_owner(way) }
+/// "asks" of its `share_hello`, a JSON list; "": none.
+pub fn code_asks_said(s: App) -> str { s.items.asks.open_asks(s.now) }
+pub fn heard_owner_code(mut s: App, way: u64, m: app.link.In) -> bool { let yes = s.items.asks.heard_owner(m, way, s.now); if yes { s.version += 1 }; yes }
+pub fn take_owner_codes(mut s: App) -> Vec<app.asks.Out> { std.mem.replace(mut s.items.asks.to_owners, []) }
+
+/// A half that came for an ask is used, or set aside.
+fn halves_done(mut s: App, done: [str]) needs { app.device.Disk } { if done.is_empty() { return }; let me = code_who(s).me; for id in done { s.items.split.settled(id, me) } }
+
+/// A half of another device of this vault for a member's ask.
+fn half_for_ask(mut s: App, p: app.pieces.Piece, ask: str, member: str, agent: str) needs { app.device.Disk } {
+    if !s.items.asks.half_came(p, ask, member, agent, s.now) { halves_done(mut s, [p.id.clone()]) }
+    asks_changed(mut s)
+}
+/// An ask passed on by another device of this vault, or what became of one.
+fn heard_own_ask(mut s: App, m: app.link.In) -> bool needs { app.device.Disk } {
+    if m.t() != "code_ask_fwd" && m.t() != "code_ask_done" { return false }
+    let allowed = false
+    if m.t() == "code_ask_fwd" { if app.browse.site(m.maybe("host") ?? "") is .Some(h) { allowed = code_logins().contains(hash_of(h, m.maybe("username") ?? "")) } }
+    let done: Vec<str> = []
+    let _ = s.items.asks.heard_own(m, allowed, s.now, mut done)
+    halves_done(mut s, done)
+    asks_changed(mut s)
+    true
+}
+
+// ------------------------------------------------------------------- the sheet
+
+/// The sheet follows what waits: the one that is up stays while it does, then the oldest (`codeAsksChanged`).
+fn asks_changed(mut s: App) {
+    let all = s.items.asks.waiting(s.now)
+    s.items.aside.retain { a => all.contains(a) }
+    s.version += 1
+    if all.contains(s.items.member.id) { return }
+    s.items.member = MemberAsk {}
+    for id in all {
+        // One set aside comes back with another device's half for it.
+        if s.items.aside.contains(id) { if s.items.asks.ask(id) is .Some(p) { if p.theirs.is_none() { continue } } }
+        s.items.member = MemberAsk { id: id.clone() }
+        return
+    }
+}
+
+fn give_code(mut s: App, id: str, move t: vault.entry.Totp) -> bool needs { app.device.Disk, key_shares.Vc } {
+    let x = move t
+    defer std.text.zeroize(mut x.secret)
+    let .Some(p) = s.items.asks.ask(id) else { return false }
+    let done: Vec<str> = []
+    if !s.items.asks.give(id, x, s.now, mut done) { return false }
+    halves_done(mut s, done)
+    let (site, member) = (p.host.clone(), p.member.clone())
+    if s.open.there() { let _ = app.shares.note(mut s.open, [app.shares.Done { kind: actlog.activity.CODE_GIVEN.clone(), site, name: member }], s.now) }
+    else { let _ = app.lockbox.record(actlog.activity.CODE_GIVEN, site, member, [], s.now) }
+    true
+}
+
+/// Share: the person is asked, beside the window; locked, this device's code or half is looked up under the same yes.
+fn send_member_code(mut s: App) needs { app.device.Disk, app.host.Host } {
+    let id = s.items.member.id.clone()
+    let phase = s.items.member.phase
+    if id.is_empty() || (phase != .Waiting && phase != .NoCode) { return }
+    let .Some(p) = s.items.asks.ask(id) else { return }
+    let open = s.open.there()
+    if !open { let wait = app.throttle.check(); if wait > 0 { s.error = app.throttle.said(s.words, wait); return } }
+    s.items.member.phase = .Sending
+    let reason = s.words.with("Send {0} the code for {1}", [p.member.clone(), p.host.clone()])
+    let _ = s.start(.App, .Items { job: .MemberCode { id, host: p.host.clone(), username: p.username.clone(), theirs: p.theirs.clone(), reason, open } })
+}
+
+/// `yes`: the person agreed; `had`: there was something here for that login. `code`: whole, or a half.
+pub struct MemberGot { yes: bool, had: bool = false, code: Option<vault.entry.Totp> = .None }
+/// On a job's thread (`QuickTier.codeForAsk`).
+fn member_code(host: str, username: str, theirs: Option<vault.entry.Totp>, reason: str, open: bool) -> MemberGot needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    if !app.device.Keys.person(reason) { return MemberGot { yes: false } }
+    if open { return MemberGot { yes: true } }
+    let _ = app.brought.refresh()
+    let all = app.quick.find(host)?
+    defer app.quick.wipe(mut all)
+    for f in all {
+        let .Some(mine) = f.totp else { continue }
+        if f.username != username || mine.secret.is_empty() || mine.fixed { continue }
+        let .Some(other) = theirs else { return MemberGot { yes: true, had: true, code: .Some(mine.clone()) } }
+        if mine.piece == 0 { return MemberGot { yes: true, had: true, code: .Some(mine.clone()) } }
+        return MemberGot { yes: true, had: true, code: if other.piece == mine.piece { .None } else { join(mine, other) } }
+    }
+    MemberGot { yes: true }
+}
+
+fn got_member_code(mut s: App, id: str, move got: MemberGot, open: bool) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+    let g = move got
+    defer { if g.code is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
+    if g.yes && !open { app.throttle.record(g.had) }
+    let here = s.items.member.id == id
+    let .Some(p) = s.items.asks.ask(id) else { return }
+    if !g.yes { if here { s.items.member.phase = .Waiting }; return }
+    let code: Option<vault.entry.Totp> = .None
+    if open {
+        for e in s.open.contents.entries {
+            if e.deleted || e.retired_at != 0 || e.username != p.username || e.host != p.host { continue }
+            if e.totp is .Some(t) { if t.piece == 0 { code = .Some(t.clone()) }; break }
+        }
+    } else if g.code is .Some(t) { code = .Some(t.clone()) }
+    let .Some(t) = code else { if here { s.items.member.phase = .NoCode }; return }
+    if t.piece != 0 {
+        let w = code_who(s)
+        let _ = s.items.split.post(app.ssh.uuid(), p.host, p.username, t, s.now, false, false, [id.clone(), p.member.clone(), p.agent.clone()], w, s.now)
+        let x = t
+        std.text.zeroize(mut x.secret)
+        s.items.asks.half_sent(id)
+        if here { s.items.member.phase = .OtherDevice }
+        return
+    }
+    if give_code(mut s, id, move t) { asks_changed(mut s) } else if here { s.items.member.phase = .NoCode }
+}
+
+/// Closed: declined, unless this device's half has gone, for then the other device answers.
+fn close_member_ask(mut s: App) needs { app.device.Disk } {
+    let m = s.items.member.clone()
+    if m.id.is_empty() { return }
+    s.items.member = MemberAsk {}
+    if m.phase == .OtherDevice { s.items.aside.push(m.id.clone()) }
+    else {
+        let done: Vec<str> = []
+        s.items.asks.decline(m.id, s.now, mut done)
+        halves_done(mut s, done)
+    }
+    asks_changed(mut s)
+}
+
+pub fn draw_member_ask(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if s.items.member.id.is_empty() || s.items.asked.piece.is_some() { return }
+    let .Some(a) = s.items.asks.ask(s.items.member.id) else { return }
+    let phase = s.items.member.phase
+    let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
+    v.col("memberask", ui.Box { style: dim, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+        let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(24.0) })
+        let wide = std.num.min(360.0, s.w - 24.0)
+        v.col("panel", ui.Box { style: st, w: .Fixed { pt: wide }, gap: 16.0 }) { mut v =>
+            v.describe_dialog()
+            v.key(.Escape, ui.Mods {}, .Items { msg: .CloseMember })
+            v.col("what", ui.Box { gap: 4.0 }) { mut v =>
+                let line = if a.theirs.is_some() && a.member_id.is_empty() { "Share the 2FA code with {0}?" } else if !a.agent.is_empty() { "{0}'s agent asks for the 2FA code" } else { "{0} asks for the 2FA code" }
+                v.text_box("line", s.words.with(line, [a.member.clone()]), .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.TITLE, ui.FACE_SEMIBOLD), color: .Some(c.text) }))
+                v.describe_heading()
+                app.look.wrap(mut v, "login", if a.username.is_empty() { a.host.clone() } else { "${a.host} · ${a.username}" }, app.look.CALLOUT, c.primary)
+            }
+            if phase == .OtherDevice {
+                app.look.wrap(mut v, "other", s.t("Approve on your other device too."), app.look.CALLOUT, c.text)
+                app.look.button(mut v, "done", s.t("Done"), .Secondary, true, c, .Items { msg: .CloseMember })
+            } else {
+                if phase == .NoCode { app.look.wrap(mut v, "none", s.t("No code here for this login."), app.look.CALLOUT, c.soft) }
+                v.key(.Enter, ui.Mods {}, .Items { msg: .ShareMember })
+                app.look.button(mut v, "share", s.t("Share"), .Primary, phase != .Sending, c, .Items { msg: .ShareMember })
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------- on the member's device
+
+/// Ask for code, on the login that Get found.
+fn ask_owner(mut s: App) needs { key_shares.Vc } {
+    let .Some(n) = s.found() else { return }
+    let .Some(all) = s.got else { return }
+    if !all[n].owner_code { return }
+    let (site, username) = (all[n].site.clone(), all[n].username.clone())
+    let _ = s.items.asks.ask_owner(site, username, "", s.now)
+}
+
+fn owner_code_row(s: App, mut v: ui.View<Msg>, f: app.quick.Found, c: app.look.Ink) {
+    let st = s.items.asks.status(s.items.asks.latest(f.site, f.username), s.now)
+    // Whose logins they are is not told here yet: "the owner".
+    let who = s.t("the owner")
+    v.row("ownercode", ui.Box { gap: 18.0, align: .Center, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
+        v.col("what", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
+            app.look.say(mut v, "label", s.t("One-time code"), app.look.SMALL, ui.FACE_REGULAR, c.soft)
+            let state = if st is .Some(x) { Option<app.asks.State>.Some(x.state) } else { Option<app.asks.State>.None }
+            match state {
+                .Some(.Given) => if st is .Some(x) {
+                    app.look.say(mut v, "value", x.code, 20.0, ui.FACE_TABULAR_MONO, c.text)
+                    app.look.say(mut v, "left", s.words.with("{0} s left", ["${x.left}"]), app.look.SMALL, ui.FACE_REGULAR, c.soft)
+                    if !x.next.is_empty() { app.look.say(mut v, "next", s.words.with("Next: {0}", [x.next.clone()]), app.look.CALLOUT, ui.FACE_TABULAR_MONO, c.soft) }
+                }
+                x => app.look.wrap(mut v, "state", match x {
+                    .Some(.Asking) => s.words.with("Asking {0}'s devices. Open Vulti on one of them.", [who])
+                    .Some(.Declined) => s.t("The owner declined.")
+                    .Some(.NoAnswer) => s.words.with("No answer. Ask {0} to open Vulti, then try again.", [who])
+                    .Some(.Expired) => s.t("Expired.")
+                    _ => s.t("Needed. Only the owner has it")
+                }, app.look.BODY, c.text)
+            }
+        }
+        if st is .Some(x) {
+            if x.state == .Given { app.look.icon(mut v, "copy", s.t("Copy"), "doc.on.doc", c.soft, .Copy { id: "", key: "code" }) }
+            else if x.state != .Asking { app.look.button(mut v, "ask", s.t("Ask for code again"), .Link, true, c, .Items { msg: .AskOwner }) }
+        } else { app.look.button(mut v, "ask", s.t("Ask for code"), .Link, true, c, .Items { msg: .AskOwner }) }
+    }
+}
+/// The code the owner gave for what Get found; "": none.
+fn App.owner_code_now(s: App, f: app.quick.Found) -> str { if s.items.asks.status(s.items.asks.latest(f.site, f.username), s.now) is .Some(x) { x.code } else { "" } }
+
+/// The browser's Ask for code: its id. None: that login was not found there with a code of its owner's.
+pub fn ask_owner_for_browser(mut s: App, host: str, username: str) -> str needs { key_shares.Vc } { if s.items.asks.is_askable(host, username, s.now) { s.items.asks.ask_owner(host, username, "", s.now) } else { "" } }
+pub fn owner_code_for_browser(s: App, id: str) -> Option<app.browser.Asked> {
+    let x = s.items.asks.status(id, s.now)?
+    match x.state {
+        .Asking => .Some(.Asking)
+        .Given => .Some(.Given { code: x.code.clone(), left: x.left.to_u32(), next: x.next.clone(), period: x.period.to_u32() })
+        .Declined => .Some(.Declined)
+        .NoAnswer | .Expired => .Some(.Ended)
+    }
+}

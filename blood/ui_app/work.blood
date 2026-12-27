@@ -127,7 +127,7 @@ fn App.look_up(mut s: App) needs { app.device.Disk, app.host.Host, key_shares.Vc
 }
 
 /// Its answer. None: the person said no. One that is not waited for any more is counted, and wiped.
-fn App.got_it(mut s: App, site: str, move got: Option<Vec<app.quick.Found>>) needs { app.host.Host } {
+fn App.got_it(mut s: App, site: str, move got: Option<Vec<app.quick.Found>>) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
     let .Some(found) = move got else { return }
     let all = move found
     app.throttle.record(!all.is_empty())
@@ -135,6 +135,7 @@ fn App.got_it(mut s: App, site: str, move got: Option<Vec<app.quick.Found>>) nee
     s.drop_found()
     s.got = .Some(move all)
     s.asked = site.clone()
+    codes_found(mut s)
 }
 
 /// What a found login's copy button takes. The caller wipes it.
@@ -142,7 +143,7 @@ pub fn App.found_value(s: App, key: str) -> str {
     let .Some(n) = s.found() else { return "" }
     let .Some(all) = s.got else { return "" }
     let f = all[n]
-    if key == "code" { if f.totp is .Some(k) { if code_now(k, s.now) is .Some(x) { return x.text } }; return "" }
+    if key == "code" { if f.owner_code { return s.owner_code_now(f) }; if f.totp is .Some(k) { if s.code_seen(k) is .Some(x) { return x.text } }; return "" }
     for p in f.fields { if p.0 == key { return vault.text.own(p.1) } }
     vault.text.own(if key == "username" { f.username } else if key == "password" { f.password } else if key == "notes" { f.notes } else { "" })
 }

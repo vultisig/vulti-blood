@@ -71,6 +71,12 @@ pub enum Msg {
     LinkNew
     Scan { what: app.Scan }
     DropPhoto { at: u64 }
+    ShowCode { share: bool }
+    CloseCode
+    CopyCode
+    ShareMember
+    CloseMember
+    AskOwner
     Gallery { at: u64 }
     Step { forth: bool }
     PickPhotos
@@ -89,6 +95,8 @@ pub enum Job {
     /// A file to be shown as a picture.
     ReadPicture { key: str, file: vault.entry.FileRef, kind: app.View, pdf: bool }
     /// Several photos at once, each a file of its own.
+    MemberCode { id: str, host: str, username: str, theirs: Option<vault.entry.Totp>, reason: str, open: bool }
+    JoinCode { theirs: app.pieces.Piece, reason: str, share: bool, now: u64 }
     SealMany { photos: Vec<Vec<u8>>, now: u64, folder: str }
     /// A picture for the note that is open.
     SealNotePicture { photos: Vec<Vec<u8>>, now: u64 }
@@ -109,6 +117,8 @@ pub enum Answer {
     Peek { blob: str, text: str }
     /// Opened; empty when it could not be.
     PictureRead { key: str, kind: app.View, pdf: bool, data: Vec<u8> }
+    MemberCode { id: str, open: bool, got: app.MemberGot }
+    CodeJoined { theirs: app.pieces.Piece, share: bool, got: app.Joined }
     ManySealed { files: Vec<vault.entry.FileRef>, folder: str, fault: Option<app.call.Fault> }
     NotePictureSealed { files: Vec<vault.entry.FileRef>, fault: Option<app.call.Fault> }
     PhotosSealed { turn: u64, photos: Vec<Vec<u8>>, files: Vec<vault.entry.FileRef>, fault: Option<app.call.Fault> }
@@ -141,6 +151,12 @@ pub enum Do {
     LinkTo { id: str }
     /// A setup link waited for the vault, or for another sheet to close.
     OfferLink
+    ShowCode { share: bool }
+    CloseCode
+    CodePicked
+    ShareMember
+    CloseMember
+    AskOwner
     /// A picture came into the window: the next turn draws it.
     Shown
     /// With whom this unlock was, for the activity.
@@ -201,6 +217,14 @@ pub struct State {
     pictures: app.Pictures = app.Pictures {}
     /// The note that is open (screens/d_note.blood). SECRET.
     note: app.Note = app.Note {}
+    /// Halves of codes between this vault's devices, and the ask of another that is up. SECRET. They outlive a Lock.
+    split: app.pieces.Model = app.pieces.Model {}
+    split_at: u64 = 0
+    asked: app.CodeAsk = app.CodeAsk {}
+    /// A member's asks for a code, the one whose sheet is up and those set aside here.
+    asks: app.asks.Model = app.asks.Model {}
+    member: app.MemberAsk = app.MemberAsk {}
+    aside: Vec<str> = []
     cleaning: bool = false
     photos_gone: Vec<str> = []
     sealed: Vec<vault.entry.FileRef> = []
@@ -239,6 +263,16 @@ pub struct State {
 
 /// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.
 pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
+    // Another device's ask lies over every screen, locked or open.
+    match msg {
+        .ShowCode { share } => { s.todo.push(.Items { work: .ShowCode { share } }); return }
+        .CloseCode => { s.todo.push(.Items { work: .CloseCode }); return }
+        .CopyCode => { app.copy_ask(mut s, mut c); return }
+        .ShareMember => { s.todo.push(.Items { work: .ShareMember }); return }
+        .CloseMember => { s.todo.push(.Items { work: .CloseMember }); return }
+        .AskOwner => { s.todo.push(.Items { work: .AskOwner }); return }
+        _ => ()
+    }
     // On the locked home: its forms, and what opens one (screens/locked_forms.blood).
     if !s.open.there() && !(s.form_locked() && ((msg is .Tab { .. }) || (msg is .Date { .. }) || (msg is .Turn { .. }) || (msg is .NoDate { .. }) || (msg is .Scan { .. }) || (msg is .DropPhoto { .. }) || (msg is .Name { .. }) || msg is .Go)) && !(msg is .PickFile) { return }
     match move msg {
@@ -279,6 +313,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .OpenPlace { at } => s.items.codes.open = if s.items.codes.open == .Some(at) { .None } else { .Some(at) },
         .PlaceCode { at, id } => app.choose_place(mut s, at, id),
         .ToEdit { at } => s.items.covered.retain { x => x != at },
+        .ShowCode { .. } | .CloseCode | .CopyCode | .ShareMember | .CloseMember | .AskOwner => ()
     }
 }
 
@@ -303,6 +338,12 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .LinkTo { id } => app.link_to(mut s, id),
         .OfferLink => app.offer_link(mut s),
         .Shown => s.version += 1,
+        .ShowCode { share } => app.show_code(mut s, share),
+        .CloseCode => app.close_code(mut s),
+        .CodePicked => app.code_picked(mut s),
+        .ShareMember => app.send_member_code(mut s),
+        .CloseMember => app.close_member_ask(mut s),
+        .AskOwner => app.ask_owner(mut s),
         .NoteUnlock => app.note_unlock(mut s),
     }
 }
@@ -342,6 +383,13 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
             app.wipe_photos(mut p)
             match move r { .Ok(files) => .NotePictureSealed { files: move files, fault: .None }, .Err(e) => .NotePictureSealed { files: [], fault: .Some(e) } }
         }
+        .MemberCode { id, host, username, theirs, reason, open } => {
+            let t = move theirs
+            let got = app.member_code(host, username, t, reason, open)?
+            if t is .Some(x) { let y = x; std.text.zeroize(mut y.secret) }
+            .MemberCode { id, open, got: move got }
+        }
+        .JoinCode { theirs, reason, share, now } => { let got = app.join_code(theirs, reason, now)?; .CodeJoined { theirs: move theirs, share, got: move got } }
         .SealMany { photos, now, folder } => {
             let p = move photos
             let r: Result<Vec<vault.entry.FileRef>, app.call.Fault> = try app.seal_photos(p, now)
@@ -394,6 +442,8 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
         .FileNot { data, fault } => { s.items.busy = false; app.file_back(mut s, move data); fail fault }
         .PhotosSealed { turn, photos, files, fault } => app.photos_sealed(mut s, turn, move photos, move files, fault)?,
         .PictureRead { key, kind, pdf, data } => app.picture_read(mut s, move key, kind, pdf, move data),
+        .MemberCode { id, open, got } => app.got_member_code(mut s, id, move got, open),
+        .CodeJoined { theirs, share, got } => app.joined_code(mut s, move theirs, share, move got),
         .ManySealed { files, folder, fault } => app.photos_saved(mut s, move files, folder, fault)?,
         .NotePictureSealed { files, fault } => app.note_picture_sealed(mut s, move files, fault)?,
         .Peek { blob, text } => {
@@ -417,6 +467,8 @@ pub fn drop_answer(move a: Answer) {
         .FileNot { data, .. } => { let d = move data; d.zeroize() }
         .PhotosSealed { photos, files, .. } => { let (p, f) = (move photos, move files); app.wipe_photos(mut p); for x in mut f { app.session.wipe_file(mut x) } }
         .PictureRead { data, .. } => { let d = move data; d.zeroize() }
+        .MemberCode { got, .. } => { let g = move got; if g.code is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
+        .CodeJoined { theirs, got, .. } => { let (p, j) = (move theirs, move got); p.wipe(); if j.code is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
         .ManySealed { files, .. } => { let f = move files; for x in mut f { app.session.wipe_file(mut x) } }
         .NotePictureSealed { files, .. } => { let f = move files; for x in mut f { app.session.wipe_file(mut x) } }
         .Peek { text, .. } => { let t = move text; std.text.zeroize(mut t) }
@@ -480,13 +532,21 @@ pub fn close(mut s: app.App) {
     app.forget_pictures(mut s.items.pictures)
     let gone = move std.mem.replace(mut s.items.pictures.gone, [])
     let made = s.items.photos_made
+    let split = move std.mem.replace(mut s.items.split, app.pieces.Model {})
+    let asked = move std.mem.replace(mut s.items.asked, app.CodeAsk {})
+    asked.forget()
+    let asks = move std.mem.replace(mut s.items.asks, app.asks.Model {})
+    let member = s.items.member.clone()
+    let aside = s.items.aside.clone()
+    if member.phase == .Sending { member.phase = .Waiting }
+    asked.busy = false
     app.drop_code(mut s.items.link)
     app.drop_code(mut s.items.link_waits)
     s.items.note.wipe()
     app.leave_file(mut s)
     // Whatever is still asked is of a vault that is gone.
     let turn = s.items.scan_turn + 1
-    s.items = State { photos_made: made, pictures: app.Pictures { gone: move gone }, scan_turn: turn }
+    s.items = State { photos_made: made, split: move split, asked: move asked, asks: move asks, member, aside, pictures: app.Pictures { gone: move gone }, scan_turn: turn }
 }
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) {

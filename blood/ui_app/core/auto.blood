@@ -11,7 +11,7 @@
 // A member, whose device is another person's, comes by the same way ("A member", "A member, while locked"). **What goes to the
 // vault's own devices never goes to it, and of what it says only its own messages are heard (`member_says`).**
 //
-// Not here yet: a code's pieces, a member's ask for a code, and two queues: what a person waits for goes in its order.
+// Not here yet: two queues: what a person waits for goes in its order.
 namespace app.auto
 
 pub const SYNC: u8 = 5
@@ -33,6 +33,8 @@ const BLOB_MOST: u64 = (1 << 24) + 4096
     Offer, Finish, Yield, First
     /// The session stays open.
     Kept
+    /// An AutoFill sheet's alone: it brought half a code, and waits here for the code (`keepForBack`).
+    Asker
     Over
 }
 
@@ -127,6 +129,8 @@ pub struct Run {
     // the next one, whether one went, and those that were not answered yet.
     member: str = ""
     way: u64 = 0
+    /// The same for its asks for a code (group B).
+    codes: u64 = 0
     digest: str = ""
     packing: u64 = 0
     given: bool = false
@@ -324,11 +328,13 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
         let me = if own(s) is .Some(o) { o.me } else { 0 }
         for t in b.tcs { if t.0 != me && !has_session(s, t.0) { dial.push((t.0, t.1.clone())) } }
     }
-    app.link.Link.auto(there, there, s.sharing.auto.round, false, dial)
+    app.link.Link.auto(there, there, s.sharing.auto.round, hurries(mut s), dial)
     while app.link.Link.met() is .Some(m) {
         // One that comes while a code is on the screen is let go: it is in no list of sessions.
         if there { s.sharing.auto.runs.push(begin(s, m.0, m.1, m.2)) }
     }
+    // Before a session that waited for no more than its answer ends.
+    send_codes(mut s)
     for i in 0..s.sharing.auto.runs.len() {
         // One change of the vault at a time: the others go on in the next round.
         if s.saving() { break }
@@ -337,6 +343,7 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
         r = one(mut s, move r)
         // A session that is a link now goes on.
         if r.step == .Over && !r.linked && !sid.is_empty() { app.link.Link.done(sid, r.again) }
+        if r.step == .Over && r.codes != 0 { app.shut_member_codes(mut s, r.codes); r.codes = 0 }
         if r.step == .Over && r.way != 0 { app.system.shut_bot(mut s, r.way); r.way = 0 }
         s.sharing.auto.runs[i] = move r
     }
@@ -347,8 +354,11 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
     if to != s.sharing.connected { s.sharing.connected = to; s.version += 1 }
 }
 
+/// Half a code, or an ask for one, waits to go: the others are dialled at once.
+fn hurries(mut s: app.App) -> bool { let a = std.mem.replace(mut s.items.split.hurry, false); std.mem.replace(mut s.items.asks.hurry, false) || a }
+
 /// A session is being opened, or files go: the loop looks often then.
-pub fn moves(s: app.App) -> bool { for r in s.sharing.auto.runs { if r.step != .Kept || !r.going.is_empty() || r.coming.is_some() || r.taking.is_some() || r.after != .Nothing || r.packing != 0 { return true } }; false }
+pub fn moves(s: app.App) -> bool { for r in s.sharing.auto.runs { if (r.step != .Kept && r.step != .Asker) || !r.going.is_empty() || r.coming.is_some() || r.taking.is_some() || r.after != .Nothing || r.packing != 0 { return true } }; false }
 
 /// The app ends, or this device stops taking part.
 pub fn end_all(mut s: app.App) needs { app.link.Link } { for r in mut s.sharing.auto.runs { bye(mut r) }; s.sharing.auto.runs = [] }
@@ -452,7 +462,7 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
             r.step = .Yield
             r.until = if o.me > r.peer { s.now + YIELD } else { s.now }
         }
-        .SyncHello => said_hello(mut s, mut r, m)?
+        .SyncHello => if m.t() == "code_piece" { asker(mut s, mut r, m)? } else { said_hello(mut s, mut r, m)? }
         .MemberHello => if m.t() == "share_hello" { member_hello(mut s, mut r, m)? }
         .DeviceHello => {
             if m.t() != "device_hello" { return }
@@ -467,8 +477,21 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
             r.step = .Over
         }
         .Kept => message(mut s, mut r, m)?
-        .Yield | .Over => ()
+        .Yield | .Asker | .Over => ()
     }
+}
+
+/// A phone's AutoFill sheet, whose app sleeps, has no session: its first word is its half of a code (`takeScanOnly`). It is
+/// kept for the code alone, two minutes at most.
+fn asker(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    r.peer = if own(s) is .Some(o) { id_of(o, r.pin) } else { 0 }
+    if r.peer != 0 { let _ = app.heard_code(mut s, m, r.peer) }
+    r.said_own = m.maybe("id") ?? ""
+    if r.peer == 0 || !m.yes("back") || r.said_own.is_empty() || r.said_own.char_count() > 64 { over(mut r); return }
+    r.step = .Asker
+    r.until = s.now + 120
+    // Answered before: the half came by another way first.
+    if s.items.split.made_for(r.said_own, s.now) is .Some(b) { r.ch.send_whole(b)? }
 }
 
 /// The session becomes a link, which has its channel from here on.
@@ -547,6 +570,12 @@ pub fn send_own(mut s: app.App, all: [Vec<u8>]) needs { app.link.Link } {
     for r in mut s.sharing.auto.runs { if r.step == .Kept && r.role != .Member { try { for m in all { r.ch.send_whole(m)? } } catch { app.call.Fault { .. } => () } } }
 }
 
+/// To that one of them; 0: to each. Never to a member.
+pub fn send_to(mut s: app.App, to: u8, m: [u8]) needs { app.link.Link } {
+    let sheet = if s.sharing.auto.runs.any({ r => r.step == .Asker }) { app.pieces.code_for(m) } else { "" }
+    for r in mut s.sharing.auto.runs { if ((r.step == .Kept && r.role != .Member && (to == 0 || r.peer == to)) || (r.step == .Asker && !sheet.is_empty() && r.said_own == sheet)) { try { r.ch.send_whole(m)? } catch { app.call.Fault { .. } => () } } }
+}
+
 fn message(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if r.role == .Member { member_says(mut s, mut r, m)?; return }
     match m.t() {
@@ -582,15 +611,14 @@ fn message(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, 
         "sync_none" => if r.role == .Guest { over(mut r) }
         "device_package" | "device_same" => if r.role == .Guest { answer_came(mut s, mut r, m)? }
         // An SSH key that two devices sign with, and what became of a bot's ask (group D).
-        _ => { let _ = app.system.heard_ssh(mut s, m) || app.system.heard_bot_done(mut s, m) }
+        _ => { let _ = app.heard_code(mut s, m, r.peer) || app.system.heard_ssh(mut s, m) || app.system.heard_bot_done(mut s, m) }
     }
 }
 
 /// What this side does by itself: tells what is new here, sends files, says that it is there, and notices when the other is not.
 fn kept(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if r.role == .Member {
-        if !s.open.there() { bye(mut r); return }
-        serves_member(mut s, mut r)?
+        if !s.open.there() { if !app.holds_code_ask(s, r.codes) { bye(mut r); return } } else { serves_member(mut s, mut r)? }
         if r.step != .Kept { return }
     } else if r.role == .Serving {
         if r.version != s.open.version || r.kept_n != s.sharing.kept_n { push(mut s, mut r, false, false)?; announce(mut s, mut r)? }
@@ -807,8 +835,24 @@ fn member_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.D
     if !s.open.there() {
         if !there { none(mut r); return }
         carry(mut s, m, id)
-        r.ch.send(app.link.message("share_held"))?
-        over(mut r)
+        let h = app.link.message("share_held")
+        // Its asks for a code: the session stays open till each is answered, here or on another device, or two minutes pass.
+        let from = app.link.clean(m.maybe("name") ?? "")
+        let way = app.open_member_codes(mut s, id)
+        app.member_codes_hello(mut s, way, id, if from.is_empty() { "a member" } else { from }, m)
+        let asks = s.items.asks.held_by(way)
+        if asks.is_empty() { app.shut_member_codes(mut s, way) } else { h.raw("asks", app.link.texts_json(asks)) }
+        let went: Result<(), app.call.Fault> = try r.ch.send(move h)
+        if asks.is_empty() { went?; over(mut r); return }
+        r.codes = way
+        went?
+        app.call.end(r.half)
+        r.half = 0
+        r.member = id
+        r.name = from
+        r.step = .Kept
+        r.role = .Member
+        r.looked_at = s.now
         return
     }
     if !there { r.ch.send(app.link.message("share_removed"))?; over(mut r); return }
@@ -817,6 +861,8 @@ fn member_hello(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.D
     r.held_seq = std.num.min(app.beside.number(m, "seq"), s.now + 3600)
     r.way = app.system.open_bot(mut s, id, r.key)
     app.system.bot_hello(mut s, r.way, id, m)
+    r.codes = app.open_member_codes(mut s, id)
+    app.member_codes_hello(mut s, r.codes, id, r.name, m)
     r.after = .Member
     let saves = app.share.saves_in(m)
     if !saves.is_empty() { r.taking = .Some(app.share.Taking { member: id, name: r.name.clone(), saves }) }
@@ -849,13 +895,25 @@ fn member_says(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Di
         "bye" => over(mut r)
         "blob_want" => { for id in m.texts("ids") { if r.going.len() < 4096 { r.going.push((id.clone(), 0, 0)) } } }
         "share_done" => {
-            if r.waiting.is_empty() { return }
+            if r.waiting.is_empty() || !s.open.there() { return }
             let (digest, version) = r.waiting[0].clone()
             let _ = try r.waiting.remove(0)
             let now = s.now
             if app.shares.tracked(s.open, r.member, |mut x: mac.sharing.Member| { x.last_seen = now; x.synced = digest.clone(); x.synced_version = version }, now) is .Some(e) { s.change_one(e.clone(), .Nothing) }
         }
-        _ => { let _ = app.system.heard_bot(mut s, r.way, r.member, m) }
+        _ => {
+            if app.heard_member_code(mut s, r.codes, r.member, r.name, m) || !s.open.there() { return }
+            let _ = app.system.heard_bot(mut s, r.way, r.member, m)
+        }
+    }
+}
+
+/// The answers to the members' asks for a code, each over the session that holds it.
+fn send_codes(mut s: app.App) needs { app.link.Link } {
+    for o in move app.take_member_codes(mut s) {
+        let x = move o
+        for r in mut s.sharing.auto.runs { if r.codes == x.way && r.step == .Kept { try { r.ch.send_whole(x.message)? } catch { app.call.Fault { .. } => over(mut r) } } }
+        x.message.zeroize()
     }
 }
 
@@ -1301,7 +1359,9 @@ fn want_files(_s: app.App, mut r: Run, ids: Vec<str>) needs { app.link.Link } fa
 fn send_file(s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
     if r.going.is_empty() { return }
     // A member gets the files shared with it now, and no other.
-    if r.role == .Member && r.may_of != s.open.version { r.may = app.shares.blobs_for(s.open, r.member)?; r.may_of = s.open.version }
+    // A locked device gives it none.
+    if r.role == .Member && !s.open.there() { r.may = [] }
+    else if r.role == .Member && r.may_of != s.open.version { r.may = app.shares.blobs_for(s.open, r.member)?; r.may_of = s.open.version }
     let _ = send_piece(mut r.ch, mut r.going, r.role != .Member || r.may.contains(r.going[0].0))?
 }
 

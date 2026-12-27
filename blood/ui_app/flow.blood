@@ -367,6 +367,7 @@ fn App.each_link(mut s: App, f: |mut App| -> ()) {
 pub fn App.poll(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
     s.poll_flow()
     s.each_link() { mut s => s.poll_flow() }
+    s.pass_codes()
     s.pass_own()
 }
 
@@ -583,6 +584,8 @@ fn App.is_own_device(s: App) -> bool {
 pub fn App.waiting_own(s: App) -> Vec<Vec<u8>> {
     let out = app.system.open_ssh_asks(s)
     for m in app.system.bot_answers(s) { out.push(m.clone()) }
+    for m in s.items.split.waiting(s.now) { out.push(m.clone()) }
+    for m in s.items.asks.own_messages(s.now) { out.push(m.clone()) }
     out
 }
 
@@ -666,7 +669,7 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
         app.sharing.again(mut s, if s.open.stored.decoy { .None } else { .Some((s.open.stored.device, app.link.Link.name())) })
     }
     else if t == "bye" { s.flow.end() }
-    else if s.is_own_device() { let _ = app.system.heard_ssh(mut s, m) || app.system.heard_bot_done(mut s, m) }
+    else if s.is_own_device() { let _ = heard_code(mut s, m, s.flow.peer) || app.system.heard_ssh(mut s, m) || app.system.heard_bot_done(mut s, m) }
 }
 
 /// The code on screen for another device, "" for none. SECRET until it was answered.

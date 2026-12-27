@@ -13,7 +13,7 @@ a folder's name is taken twice~app/work_items.blood~s/let .Some(path) = named(in
 a folder that goes takes the explorer nowhere~app/work_items.blood~/^    if s.items.folder == from/d~folders: in and out
 a login can be put in a folder~app/work_items.blood~s/ } else { return }$/ }/~a file moved
 the decoy's line says nothing of it~app/screens/activity.blood~s/in_decoy: e.in_decoy }/in_decoy: false }/~activity
-a message works with no vault open~app/groups/items.blood~s/    if !s.open.there() { return }//~none of our messages
+a message works with no vault open~app/groups/items.blood~s/    if !s.open.there() \&\& !(s.form/    if false \&\& !(s.form/~none of our messages
 the sheet is wider than the window asks~app/screens/folders.blood~s/s.wide(360.0)/s.wide(600.0)/~at every size
 the mode switch goes over the edge~app/screens/folders.blood~s/w: .Fixed { pt: 76.0 }, h/w: .Fixed { pt: 96.0 }, h/~at every size
 items: a field we do not know is shown in the clear~app/screens/items.blood~s/copy_row(s, mut v, e.id, key, key, x, true, c)/copy_row(s, mut v, e.id, key, key, x, false, c)/~an item's page
@@ -73,12 +73,12 @@ keys: Return on the network's code does nothing~app/screens/items.blood~/return_
 items: a revealed key is in the tree~app/screens/items.blood~s/^        if hidden {$/        if hidden \&\& value.is_empty() {/~an item's page: a card
 photos: a fifth is kept~app/screens/photos.blood~s/PHOTOS_MOST: u64 = 4/PHOTOS_MOST: u64 = 9/~a card's photos: kept though
 photos: one taken off stays in the vault~app/screens/photos.blood~/for id in s.items.photos_gone { if s.entry/d~a card's photos: kept though
-photos: the card leaves its photos behind~app/screens/photos.blood~s/if photos.is_empty() { s.open.delete/if true { s.open.delete/~a card's photos: kept though
+photos: the card leaves its photos behind~app/screens/photos.blood~s/if photos.is_empty() { s.change_one/if true { s.change_one/~a card's photos: kept though
 photos: Save does not wait for one being made plain~app/work_items.blood~s/if s.items.cleaning || s.items.busy { return false }//~a card's photos: Cancel while
 photos: Cancel leaves the blobs~app/screens/photos.blood~s/{ wipe_photos(mut p); forget_sealed(mut f); return }/{ wipe_photos(mut p); return }/~a card's photos: Cancel while
 photos: one not here yet is forgotten~app/screens/photos.blood~s/ids.retain { id => !s.items.photos_gone.contains(id) }/ids.retain { id => s.entry(id).is_some() }/~a card's photos: one whose entry
-photos: another try makes a second card~app/work_items.blood~s/{ now_an_edit(mut s, e.id); fail f }/{ fail f }/~a card's photos: a full disk
-files: another try makes a second file~app/screens/files.blood~s/if s.entry(e.id).is_some() {/if false {/~files: a full disk
+photos: another try makes a second card~app/saves.blood~s/{ if here { now_an_edit(mut s, id) } }/{ }/~a card's photos: a full disk
+files: another try makes a second file~app/saves.blood~s/{ if here { now_an_edit(mut s, id) } }/{ }/~files: a full disk
 files: an old refusal stays after a save~app/screens/files.blood~/^fn save_file/,/^}/s/    s.error = ""$//~files: a full disk
 generator: the choice is not written~app/work_items.blood~s/if was.words != s.style.words {/if false {/~the generator's choice
 generator: any number of words is taken~app/work_items.blood~s/std.num.clamp(n, 2, 5)/n/~the generator's choice
@@ -104,3 +104,36 @@ pictures: the preview is as high as it likes~app/screens/files.blood~s/fitted(p,
 photos: a missed one is not said~app/screens/pictures.blood~s/    if missed > 0 { fail.*//~from Photos
 photos: Lock leaves them~app/groups/items.blood~s/    app.wipe_photos(mut s.items.plain)$//;s/^    s.items = State {/    let kept = move s.items.plain; s.items = State { plain: move kept,/~from Photos
 photos: one alone skips the form~app/screens/pictures.blood~s/if !s.items.many \&\& all.len() == 1/if false/~from Photos
+codes: the locked store has no half~app/core/quick.blood~s/    let b = made(halves.view_of()\[1..\], /    let b = made(w.entries, /~two devices, both locked
+codes: a whole code goes out~app/core/pieces.blood~s/if t.piece == 0 || now >= at + KEEP_FOR/if now >= at + KEEP_FOR/~a half's message
+codes: a half is taken for whole~app/core/pieces.blood~s/ || piece < 1 || piece > 255/ || piece > 255/~a half's message
+codes: a half is sent for ever~app/core/pieces.blood~s/    for x in m.sent { if now < x.at + KEEP_FOR { all.push/    for x in m.sent { if true { all.push/~a half is sent again
+codes: one device's word ends it for all~app/core/pieces.blood~s/if d == 0 || p.any_ack { p.waiting = \[\] }/if true { p.waiting = [] }/~a half is sent again
+codes: another ask for each time it comes~app/core/pieces.blood~s/{ m.send(from, ack(id, w.me)) }; return .None }/{ m.send(from, ack(id, w.me)) } }/~a half's message
+codes: the code goes to every device~app/core/pieces.blood~s/for x in go { m.send(x.0, /for x in go { m.send(0, /~Show code there
+codes: a second answer counts~app/core/pieces.blood~s/        if b.value.is_some() { return .None }//~Show code there
+codes: any CVV is taken~app/core/pieces.blood~s/ || v.char_count() > MOST_FIXED//~a card's CVV
+codes: a Deny undoes a code~app/core/pieces.blood~s/        if w.came.is_some() { return .None }//~a field that waits
+codes: all of a site's halves go at once~app/core/pieces.blood~s/ || (!picked \&\& h.host != host)//~a field that waits
+codes: shown here alone~app/screens/split_codes.blood~s/    if !share { s.items.split.show_there.*//~two devices, both locked
+codes: a joined code outlives a Lock~app/groups/items.blood~s/^    asked.forget()$//~one open, one locked
+codes: an old half is good for ever~app/screens/split_codes.blood~s/if s.now >= p.at + app.pieces.KEEP_FOR {/if false {/~an ask for a login
+codes: closing says nothing~app/screens/split_codes.blood~s/    if s.items.asked.back { s.items.split.deny(id, s.now) }//~an ask for a login
+codes: what the AutoFill sheet left stays~app/screens/split_codes.blood~s/        if app.fill.has_left() {/        if false {/~what the AutoFill sheet
+codes: no way takes them~app/screens/split_codes.blood~s/        app.auto.send_to(mut s, x.to, x.message)//~two devices, both locked
+asks: any login may be asked for~app/core/code_asks.blood~s/ || !shared.any({ s => s.0 == host \&\& s.1 == user })//~a member's ask is taken
+asks: no limit in an hour~app/core/code_asks.blood~s/if n >= PER_HOUR || /if /~a member's ask is taken
+asks: another member may take the ask~app/core/code_asks.blood~s/if p.member_id == member \&\& !m.held/if !m.held/~a member's ask is taken
+asks: another member has the answer~app/core/code_asks.blood~s/(x.member != "" \&\& x.member != member) || //~the code goes to the member
+asks: a code that ran out is sent~app/core/code_asks.blood~s/ || (x.until != 0 \&\& now >= x.until)//~the code goes to the member
+asks: a second answer counts~app/core/code_asks.blood~s/a.id != id || a.answered || now/a.id != id || now/~the code goes to the member
+asks: a login not shared is shown as passed on~app/core/code_asks.blood~s/if !allowed || left/if left/~between the owner's devices
+asks: closing declines nothing~app/screens/member_codes.blood~s/^        s.items.asks.decline(m.id, s.now, mut done)$//~the owner's sheet
+asks: a code given is not noted~app/screens/member_codes.blood~s/if s.open.there() { let _ = app.shares.note.*/if s.open.there() { }/~the owner's sheet
+asks: an open vault gives without a look at who gets it~app/screens/member_codes.blood~s/ \&\& ids.contains(e.id)//~the owner's sheet
+asks: a locked device sends its half to nobody~app/core/code_asks.blood~s/x.theirs = .Some(p.totp.clone())$//~a locked device: its half
+asks: the member's row shows no code~app/screens/way_in.blood~s/if f.owner_code { owner_code_row(s, mut v, f, c) }//~a locked device: its half
+asks: what is for our own devices goes to a member~app/core/auto.blood~s/r.step == .Kept \&\& r.role != .Member \&\& (to == 0/r.step == .Kept \&\& (to == 0/~a member's session
+asks: a locked device ends before the answer~app/core/auto.blood~s/if !app.holds_code_ask(s, r.codes) { bye(mut r); return }/{ bye(mut r); return }/~a member's session
+asks: a locked device never ends~app/core/auto.blood~s/if !app.holds_code_ask(s, r.codes) { bye(mut r); return }/{ }/~a member's session
+asks: a locked device goes by no list~app/screens/member_codes.blood~s/let yes = known.contains(hash_of(host, user))/let yes = true/~a member's session

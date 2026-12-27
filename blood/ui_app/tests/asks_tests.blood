@@ -1,0 +1,289 @@
+/// A member asks the owner's devices for a code: the messages and their limits, with no window; then the sheet on the
+/// owner's device, open and locked, and the row on the member's. The sessions with members are not here yet: a test
+/// carries the messages.
+namespace app.asks_tests
+
+const T0: u64 = 1766700000
+const WHOLE: str = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+
+fn code(piece: u8) -> vault.entry.Totp { vault.entry.Totp { secret: if piece == 0 { WHOLE.clone() } else { "AAAA" }, issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece, alone: false, fixed: false } }
+fn text(b: [u8]) -> str { std.text.from_utf8_lossy(b) }
+fn read(t: str) -> app.link.In { try { app.link.read(std.bytes.of_str(t))? } catch { app.call.Fault { .. } => app.link.In {} } }
+fn ask(id: str, host: str, user: str) -> app.link.In { read("{\"t\":\"code_ask\",\"id\":\"$id\",\"host\":\"$host\",\"username\":\"$user\"}") }
+/// What is to be sent, each as "way message"; and none is left.
+fn sent(mut all: Vec<app.asks.Out>) -> Vec<str> { let out: Vec<str> = []; for o in all { out.push("${o.way} ${text(o.message)}") }; all = []; out }
+fn elm() -> Vec<(str, str)> { [("elm.example", "ada"), ("oak.example", "bob")] }
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn now_code(at: u64) -> str { (app.code_now(code(0), at) ?? app.Code { text: "none", period: 0, left: 0 }).text }
+
+test "a member's ask is taken for a login shared with a code alone; one at a time for each, ten in an hour, two minutes long" {
+    provide { key_shares.Os, key_shares.System } {
+        let m = app.asks.Model {}
+        let way = m.open_way("m1")
+        m.take([ask("a", "elm.example", "ada"), ask("b", "elm.example", "eve"), ask("c", "not a site", "ada"), ask("", "oak.example", "bob"), read("{\"id\":7}")], "Mia", way, elm(), T0)
+        assert m.waiting(T0) == ["a"] && m.holds(way, T0) && m.hurry
+        // The vault's other devices are told, with the time that is left; and again on a way that opens.
+        assert sent(mut m.out) == ["0 {\"t\":\"code_ask_fwd\",\"id\":\"a\",\"host\":\"elm.example\",\"username\":\"ada\",\"member\":\"Mia\",\"left\":120}"]
+        assert text(m.own_messages(T0 + 50)[0]).ends_with("\"left\":70}") && m.own_messages(T0 + 120).is_empty()
+        // The same again by another way: that one holds it too. A second one for the same login is none.
+        let two = m.open_way("m1")
+        m.take([ask("a", "elm.example", "ada"), ask("d", "elm.example", "ada")], "Mia", two, elm(), T0 + 1)
+        assert m.waiting(T0 + 1) == ["a"] && m.holds(two, T0 + 1) && m.out.is_empty()
+        // Another member's under the same id is not that ask.
+        let other = m.open_way("m2")
+        m.take([ask("a", "elm.example", "ada")], "Max", other, elm(), T0 + 1)
+        assert !m.holds(other, T0 + 1)
+        assert m.tidy(T0 + 120) && m.waiting(T0 + 120).is_empty() && !m.holds(way, T0 + 120)
+        // Over: the same id is not taken again.
+        m.take([ask("a", "elm.example", "ada")], "Mia", way, elm(), T0 + 121)
+        assert m.waiting(T0 + 121).is_empty()
+        for k in 0..20 {
+            let done: Vec<str> = []
+            m.take([ask("n$k", "elm.example", "ada")], "Mia", way, elm(), T0 + 200 + k)
+            m.decline("n$k", T0 + 200 + k, mut done)
+        }
+        let n = 0u64
+        for o in m.out { if o.way == 0 && text(o.message).contains("code_ask_fwd") { n += 1 } }
+        assert n == 9
+        // A way that was closed takes nothing.
+        m.close_way(other)
+        m.take([ask("z", "oak.example", "bob")], "Max", other, elm(), T0 + 300)
+        assert !m.waiting(T0 + 300).contains("z")
+    }
+}
+
+test "the code goes to the member that asked, once, and to a member that comes back for it; Decline too; the first answer stands" {
+    provide { key_shares.Os, key_shares.System } {
+        for denied in [false, true] {
+            let (m, o) = (app.asks.Model {}, app.asks.Model {})
+            let (w1, w2) = (m.open_owner(), m.open_owner())
+            let id = m.ask_owner("elm.example", "ada", "", T0)
+            assert m.ask_owner("elm.example", "ada", "", T0 + 1) == id && m.latest("elm.example", "ada") == id && m.to_owners.len() == 2
+            assert (m.status(id, T0 + 119) ?? app.asks.Status { state: .Given }).state == .Asking && (m.status(id, T0 + 120) ?? app.asks.Status { state: .Given }).state == .NoAnswer
+            assert m.open_asks(T0 + 1) == "[{\"id\":\"$id\",\"host\":\"elm.example\",\"username\":\"ada\"}]" && m.open_asks(T0 + 120) == ""
+            let way = o.open_way("m1")
+            o.take([read(text(m.to_owners[0].message))], "Mia", way, elm(), T0 + 2)
+            m.to_owners = []
+            let _ = sent(mut o.out)
+            let done: Vec<str> = []
+            if denied { o.decline(id, T0 + 5, mut done) } else { assert o.give(id, code(0), T0 + 5, mut done) && !o.give(id, code(0), T0 + 5, mut done) }
+            assert o.waiting(T0 + 5).is_empty() && o.out.len() == 2 && o.out[0].way == way && o.out[1].way == 0
+            for x in o.out { assert !text(x.message).contains(WHOLE) }
+            assert text(o.out[1].message).contains("code_ask_done")
+            let answer = read(text(o.out[0].message))
+            assert m.heard_owner(answer, w1, T0 + 6) && m.to_owners.len() == 1 && m.to_owners[0].way == w2 && text(m.to_owners[0].message) == "{\"t\":\"code_ask_end\",\"id\":\"$id\"}"
+            let st = m.status(id, T0 + 6) ?? app.asks.Status { state: .NoAnswer }
+            assert st.state == (if denied { app.asks.State.Declined } else { app.asks.State.Given }) && (denied || (st.code == now_code(T0 + 5) && !st.next.is_empty()))
+            // Another answer changes nothing.
+            let _ = m.heard_owner(read("{\"t\":\"code_give\",\"id\":\"$id\",\"code\":\"000000\",\"until\":${T0 + 90}}"), w2, T0 + 7)
+            assert (m.status(id, T0 + 7) ?? st).code == st.code
+            if !denied {
+                let k = m.status(id, T0 + 6) ?? st
+                let until = T0 + 6 + k.left
+                assert (m.status(id, until) ?? st).code == k.next && (m.status(id, until + 30) ?? st).state == .Expired
+            }
+            // Its session ended before the answer went: it asks again with the same id, and has it. Not another member.
+            let _ = sent(mut o.out)
+            let (again, stranger) = (o.open_way("m1"), o.open_way("m2"))
+            o.take([ask(id, "elm.example", "ada")], "Max", stranger, elm(), T0 + 8)
+            assert o.out.is_empty()
+            o.take([ask(id, "elm.example", "ada")], "Mia", again, elm(), T0 + 8)
+            assert o.out.len() == 1 && o.out[0].way == again && text(o.out[0].message).contains(if denied { "code_declined" } else { "code_give" })
+            // Not once the code has run out, and not once it is no longer shared.
+            let _ = sent(mut o.out)
+            o.take([ask(id, "elm.example", "ada")], "Mia", again, [], T0 + 9)
+            assert o.out.is_empty()
+            if !denied { o.take([ask(id, "elm.example", "ada")], "Mia", again, elm(), T0 + 40); assert o.out.is_empty() }
+        }
+    }
+}
+
+test "between the owner's devices: an ask passed on shows there for the time it has left; its answer there goes to the member from here" {
+    provide { key_shares.Os, key_shares.System } {
+        let (a, b) = (app.asks.Model {}, app.asks.Model {})
+        let way = a.open_way("m1")
+        a.take([ask("a", "elm.example", "ada")], "Mia", way, elm(), T0)
+        let done: Vec<str> = []
+        let fwd = read(text(a.own_messages(T0 + 30)[0]))
+        assert b.heard_own(fwd, false, T0 + 30, mut done) && b.waiting(T0 + 30).is_empty()
+        assert b.heard_own(fwd, true, T0 + 30, mut done) && b.waiting(T0 + 119) == ["a"] && b.waiting(T0 + 120).is_empty()
+        assert b.give("a", code(0), T0 + 40, mut done)
+        let _ = sent(mut a.out)
+        for o in b.own_messages(T0 + 41) { assert a.heard_own(read(text(o)), true, T0 + 41, mut done) }
+        assert a.waiting(T0 + 41).is_empty() && a.out.len() == 1 && a.out[0].way == way && text(a.out[0].message).contains("code_give")
+        // It comes again on each new way: the member hears it once.
+        let _ = sent(mut a.out)
+        for o in b.own_messages(T0 + 42) { let _ = a.heard_own(read(text(o)), true, T0 + 42, mut done) }
+        assert a.out.is_empty()
+        // Answered before this device heard of it: the ask is not shown any more.
+        assert b.heard_own(fwd, true, T0 + 43, mut done) && b.waiting(T0 + 43).is_empty()
+        // What is malformed is nothing.
+        for t in ["{\"t\":\"code_ask_fwd\"}", "{\"t\":\"code_ask_done\"}", "{\"t\":\"code_ask_done\",\"id\":\"q\",\"code\":\"12\",\"until\":5}", "{\"t\":\"code_ask_fwd\",\"id\":\"q\",\"host\":\"elm.example\",\"username\":\"ada\",\"member\":\"\",\"left\":100}", "{\"t\":\"code_ask_fwd\",\"id\":\"q2\",\"host\":\"elm.example\",\"username\":\"ada\",\"member\":\"M\",\"left\":1}"] { assert b.heard_own(read(t), true, T0 + 44, mut done) && b.waiting(T0 + 44).is_empty() }
+        assert !b.heard_own(read("{\"t\":\"summary\"}"), true, T0, mut done) && !b.heard_owner(read("{\"t\":\"summary\"}"), 1, T0)
+    }
+}
+
+/// What the member was told of its ask.
+fn answer(s: app.App, id: str) -> str { for a in s.items.asks.answers { if a.id == id { return text(a.message) } }; "" }
+/// The owner's vault with one login that has a code, in the list of those shared with one.
+fn owner(mut w: app.walk.Walk) needs { app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let e = app.core_tests.login("elm.example", "ada", "Test-1!amber", "", T0)?
+    e.totp = .Some(code(0))
+    w.s.open.save(e, T0 + 1)?
+    w.s.fill()
+}
+
+test "the owner's sheet: Share sends the code and closes, closing declines; the next one follows; an ask that is over goes by itself" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        owner(mut w)?
+        for m in [app.items.Msg.ShareMember, app.items.Msg.CloseMember, app.items.Msg.AskOwner] { w.send(.Items { msg: m.clone() }); w.settle() }
+        assert w.s.items.asks.out.is_empty() && w.s.error.is_empty()
+        let way = w.s.items.asks.open_way("m1")
+        // Nothing is shared with that member: its ask is dropped.
+        assert app.heard_member_code(mut w.s, way, "m1", "Mia", ask("x", "elm.example", "ada")) && w.s.items.member.id.is_empty()
+        assert !app.heard_member_code(mut w.s, way, "m1", "Mia", read("{\"t\":\"login_ask\"}"))
+        w.s.items.asks.take([ask("a", "elm.example", "ada"), read("{\"t\":\"code_ask\",\"id\":\"b\",\"host\":\"oak.example\",\"username\":\"bob\",\"agent\":\"Robo\"}")], "Mia", way, elm(), w.s.now)
+        app.asks_changed(mut w.s)
+        let t = seen(mut w)
+        assert t.contains("AXHeading Mia asks for the 2FA code") && t.contains("elm.example · ada") && t.contains("AXButton Share")
+        for (ww, hh) in app.walk.SIZES { w.resize(ww, hh); let _ = seen(mut w); assert w.outside().is_empty() }
+        let _ = sent(mut w.s.items.asks.out)
+        assert w.press("Share") == ""
+        app.work(mut w.s)
+        assert answer(w.s, "a").contains("\"code\":\"${now_code(w.s.now)}\"")
+        // Noted in the activity, with the member's name and no code.
+        assert w.s.open.contents.activity.any({ e => e.kind == "code_given" && e.name == "Mia" && e.site == "elm.example" })
+        let t = seen(mut w)
+        assert t.contains("AXHeading Mia's agent asks for the 2FA code") && t.contains("oak.example · bob")
+        // That login is not here.
+        assert w.press("Share") == ""
+        w.settle()
+        assert seen(mut w).contains("No code here for this login.")
+        w.send(.Items { msg: .CloseMember })
+        app.work(mut w.s)
+        assert answer(w.s, "b") == "{\"t\":\"code_declined\",\"id\":\"b\"}" && w.s.items.member.id.is_empty()
+        w.s.items.asks.take([ask("c", "elm.example", "ada")], "Mia", way, elm(), w.s.now)
+        app.asks_changed(mut w.s)
+        w.s.now += 120
+        w.s.pass_codes()
+        assert w.s.items.member.id.is_empty()
+        w.s.close()
+    }
+}
+
+test "a locked device: its half goes to the other one, which says who asks, joins the two and gives the code; and the member's row" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        app.pieces_tests.with_code(mut t.a, "elm.example", "ada", T0 + 10, false)
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(8)
+        app.adding_tests.lock(mut t.a, t.wire)
+        t.pass(1)
+        t.meet("Mac A", "Phone B")
+        t.pass(8)
+        assert app.auto_tests.steps(t.a) == "kept "
+        // The list of the shared logins with a code is what a locked device goes by: hashes.
+        provide { app.device.Memory(t.a.f) } { app.beside.change() { mut k => { k.set("codeLogins", app.link.texts_json([app.hash_of("elm.example", "ada")])); true } }; assert app.code_logins().len() == 1 }
+        provide { app.device.Memory(t.b.f) } { app.beside.change() { mut k => { k.set("codeLogins", app.link.texts_json([app.hash_of("elm.example", "ada")])); true } }; assert app.code_logins().len() == 1 }
+        let way = app.open_member_codes(mut t.a.w.s, "m1")
+        provide { app.device.Memory(t.a.f) } { assert app.heard_member_code(mut t.a.w.s, way, "m1", "Mia", ask("a", "elm.example", "ada")) && app.heard_member_code(mut t.a.w.s, way, "m1", "Mia", ask("b", "elm.example", "eve")) }
+        t.pass(2)
+        assert t.a.w.s.items.asks.waiting(t.a.now) == ["a"] && app.holds_code_ask(t.a.w.s, way)
+        // The other device shows it too.
+        assert t.b.seen().contains("AXHeading Mia asks for the 2FA code")
+        assert t.a.w.press("Share") == ""
+        t.a.turn(t.wire)
+        assert t.a.seen().contains("Approve on your other device too.")
+        t.pass(2)
+        assert t.b.w.s.items.asks.pending[0].theirs.is_some()
+        assert t.b.w.press("Share") == ""
+        t.b.turn(t.wire)
+        assert t.b.w.s.items.member.id.is_empty()
+        t.pass(2)
+        assert t.a.w.s.items.member.id.is_empty() && t.a.w.s.items.split.sent.is_empty()
+        assert answer(t.a.w.s, "a").contains("code_give")
+        // On a member's device: the login that Get found says who has the code, and shows what came.
+        assert t.b.w.type_into("Site, App or File", "elm.example") == ""
+        t.b.w.s.got = .Some([app.quick.Found { site: "elm.example", username: "ada", password: "p", owner_code: true }])
+        let owners = app.open_owner_codes(mut t.b.w.s)
+        assert t.b.seen().contains("Needed. Only the owner has it") && t.b.w.press("Ask for code") == ""
+        t.b.turn(t.wire)
+        assert t.b.seen().contains("Asking the owner's devices.") && app.code_asks_said(t.b.w.s).starts_with("[{")
+        let asked = app.take_owner_codes(mut t.b.w.s)
+        assert asked.len() == 1 && asked[0].way == owners
+        let id = read(text(asked[0].message)).maybe("id") ?? ""
+        assert app.heard_owner_code(mut t.b.w.s, owners, read("{\"t\":\"code_give\",\"id\":\"$id\",\"code\":\"123456\",\"next\":\"654321\",\"until\":${t.b.w.s.now + 20},\"period\":30}"))
+        let s = t.b.seen()
+        assert s.contains("AXStaticText 123456") && s.contains("20 s left") && s.contains("Next: 654321") && t.b.w.s.found_value("code") == "123456"
+        for (ww, hh) in app.walk.SIZES { t.b.w.resize(ww, hh); let _ = t.b.seen(); assert t.b.w.outside().is_empty() }
+        t.end()
+    } catch { e => app.auto_tests.why(e) } }
+}
+
+/// Eve's `share_hello` with one ask in it.
+fn hello(e: app.share_host_tests.Eve, mark: str, id: str, host: str) -> app.link.Out { let h = app.share_host_tests.hello("Eve's phone", e.public, "a1a1", mark, "", 0, []); h.raw("asks", std.bytes.of_str("[{\"id\":\"$id\",\"host\":\"$host\",\"username\":\"ada\"}]")); h }
+
+test "a member's session, at an open device and at a locked one: its ask is shown, the code goes to it alone, and the locked one ends then" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.pieces_tests.with_code(mut t.a, "elm.example", "ada", T0 + 10, false)
+        app.pieces_tests.with_code(mut t.a, "oak.example", "ada", T0 + 11, false)
+        app.adding_tests.lock(mut t.b, t.wire)
+        assert app.member_tests.join(mut t.a, e, false)
+        // Only one of the two is shared.
+        let s = app.member_tests.state(t.a)
+        s.ids = [app.member_tests.id_of(t.a, "elm.example")]
+        assert app.member_tests.set(mut t.a, s)
+        t.pass(2)
+        let mine = app.member_tests.mark(t.a)
+        assert app.member_tests.come(mut t, mut e, "Mac A", "a1a1", mine) && e.send(hello(e, mine, "ask-1", "elm.example"), t.wire)
+        t.pass(3)
+        assert t.a.seen().contains("AXHeading Eve's phone asks for the 2FA code")
+        let _ = app.member_tests.hears(mut e, t.wire)
+        let other = app.link.message("code_ask")
+        other.text("id", "ask-2")
+        other.text("host", "oak.example")
+        other.text("username", "ada")
+        assert e.send(move other, t.wire)
+        t.pass(2)
+        assert t.a.w.s.items.asks.waiting(t.a.now) == ["ask-1"]
+        assert t.a.w.press("Share") == ""
+        t.a.turn(t.wire)
+        t.pass(2)
+        let (names, _p) = app.member_tests.hears(mut e, t.wire)
+        assert names == "code_give "
+        // A locked device: what the open one listed is what it goes by.
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        t.a.w.send(.Lock)
+        t.pass(2)
+        for (id, host, kept) in [("ask-3", "oak.example", false), ("ask-4", "elm.example", true)] {
+            assert app.member_tests.come(mut t, mut e, "Phone B", "a1a1", mine) && e.send(hello(e, mine, id, host), t.wire)
+            t.pass(2)
+            let (said, _q) = app.member_tests.hears(mut e, t.wire)
+            assert said == "share_held " && app.auto_tests.steps(t.b).contains("kept") == kept
+        }
+        assert t.b.seen().contains("AXHeading Eve's phone asks for the 2FA code")
+        // It is given no file, and nothing of the vault's own devices.
+        let want = app.link.message("blob_want")
+        want.raw("ids", app.link.texts_json(["00"]))
+        assert e.send(move want, t.wire)
+        t.b.w.s.items.split.out.push(app.pieces.Out { to: 0, message: app.pieces.ack("x", 2) })
+        t.pass(2)
+        let (said, _q) = app.member_tests.hears(mut e, t.wire)
+        assert said == "blob_none "
+        t.b.w.send(.Items { msg: .CloseMember })
+        t.b.turn(t.wire)
+        t.pass(2)
+        let (last, _r) = app.member_tests.hears(mut e, t.wire)
+        assert last.starts_with("code_declined bye") && app.auto_tests.steps(t.b) == ""
+        e.end()
+        t.end()
+    } catch { e => app.auto_tests.why(e) } }
+}

@@ -79,7 +79,7 @@ pub fn memo(unlocked: u64) -> u64 needs { app.device.Disk, app.device.Keys } fai
 }
 
 /// What a rebuild needs, on its own: it goes to another thread. SECRET: `wipe` it.
-pub struct Work { entries: std.bytes.Bytes, recent: std.bytes.Bytes, memo: u64, unlocked: u64 }
+pub struct Work { entries: std.bytes.Bytes, recent: std.bytes.Bytes, memo: u64, unlocked: u64, me: u8 }
 
 pub fn Work.wipe(mut w: Work) { w.entries.zeroize() }
 
@@ -93,13 +93,16 @@ pub fn work_from(move entries: std.bytes.Bytes, o: app.session.Open, memo: u64) 
     o.stored.recent.for_each { (id: str, _at: u64) -> () => ids.push(id.clone()) }
     let recent = std.bytes.Bytes.new()
     mac.wire.put_texts(mut recent, ids)
-    Work { entries: move entries, recent, memo, unlocked: o.unlocked }
+    Work { entries: move entries, recent, memo, unlocked: o.unlocked, me: o.stored.device }
 }
 
 /// Writes the store (`QuickTier.rebuild`): one use of the key for each new site. The vault may
 /// be locked meanwhile: its objects are gone then, and nothing is written.
 pub fn rebuild(w: Work) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
-    let b = made(w.entries, w.recent, w.memo)?
+    // This device's half of each code (UnlockedDevice.swift 161): of a whole one the core would keep nothing. One kept on one device stays whole.
+    let halves = app.call.checked(w.entries.len() + 1024, |mut out| mac.activity.vb_mac_unlocked_vault_code_pieces(w.unlocked, w.entries, w.me.to_u64(), mut out))?
+    defer halves.zeroize()
+    let b = made(halves.view_of()[1..], w.recent, w.memo)?
     let kept = app.call.plain(65536, |mut out| mac.quick.vb_mac_quick_key_memo_seal(w.memo, w.unlocked, app.device.Keys.public(), mut out))?
     if !(app.device.Disk.write(STORE, b) && app.device.Disk.write(MEMO, kept)) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
 }

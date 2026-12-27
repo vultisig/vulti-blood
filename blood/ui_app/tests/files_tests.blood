@@ -89,7 +89,7 @@ layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host
         if ask is .Keep { key, value } { provide { app.device.Memory(files) } { assert app.device.Disk.write("settings/$key", std.bytes.of_str("$value")) }; return .Yes }
         if ask is .LookCopy { name, bytes } {
             if beside(files, "panel/broken").is_some() { return .No }
-            provide { app.device.Memory(files) } { assert app.device.Disk.write("looks/$name", bytes) }
+            provide { app.device.Memory(files) } { assert app.device.Disk.write("looks/$name", bytes) && app.device.Disk.write("asked/copy", [1]) }
             return .Text { text: "/private/looks/$name" }
         }
         if ask is .LookGone {
@@ -413,6 +413,8 @@ test "Quick Look: the app's end takes the copy too; the page left before it open
         w.send(.Up)
         w.settle()
         assert looks() == 0 && !w.s.items.looking && !w.s.items.busy && app.device.Disk.read("asked/look").is_none()
+        // Not even for a moment.
+        assert app.device.Disk.read("asked/copy").is_none()
         let id = of(w.s, "one") ?? { assert false; return }
         w.send(.Open { id: id.id.clone() })
         w.settle()

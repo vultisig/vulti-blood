@@ -139,10 +139,9 @@ fn found_card(s: App, mut v: ui.View<Msg>, f: app.quick.Found, c: app.look.Ink) 
             if !f.password.is_empty() { copy_row(s, mut v, "", "password", s.t("Password"), f.password, true, c) }
         }
         if f.totp is .Some(t) {
-            // The CVV and a code held in pieces are for the open vault.
-            if t.fixed || t.piece != 0 { app.look.say(mut v, "later", s.t(if t.fixed { "CVV: open the vault with your key" } else { "2FA code: open the vault with your key" }), app.look.CALLOUT, ui.FACE_REGULAR, c.soft) }
-            else { code_row(s, mut v, "", t, c) }
+            if !f.owner_code { code_card(s, mut v, t, false, .Copy { id: "", key: "code" }, c) }
         }
+        if f.owner_code { owner_code_row(s, mut v, f, c) }
         if !f.notes.is_empty() { copy_row(s, mut v, "", "notes", s.t("Notes"), f.notes, false, c) }
     }
 }

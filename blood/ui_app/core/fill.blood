@@ -560,6 +560,36 @@ pub fn take_pieces(now: u64) -> Vec<Vec<u8>> needs { app.device.Disk } {
     all
 }
 
+pub fn has_left() -> bool needs { app.device.Disk } { app.device.Disk.read(CODES_OUT).is_some() }
+
+/// For the app: the code that came back for a sheet's half (`SharedContainer.addCodeIn`), ten at most. No code: declined.
+pub fn leave_code(id: str, code: str, next: str, until: u64, now: u64) needs { app.device.Disk } {
+    let b = std.bytes.Bytes.new()
+    defer b.zeroize()
+    b.push_str("{\"id\":")
+    std.json.push_str(mut b, id)
+    b.push_str(",\"code\":\"$code\",\"until\":${if code.is_empty() { now } else { until }}")
+    if !next.is_empty() { b.push_str(",\"next\":\"$next\"") }
+    if code.is_empty() { b.push_str(",\"declined\":true") }
+    b.push_str("}")
+    app.device.Disk.alone(CODES_IN) {
+        let old: Vec<Vec<u8>> = []
+        if app.device.Disk.read(CODES_IN) is .Some(f) {
+            if key_shares.sjson.Doc.parse_text(f, key_shares.sjson.Limits {}) is .Some(d) { if d.root().get("codes") is .Some(list) { if list.is_array() {
+                let it = list.elems()
+                while it.next(list) is .Some(x) { if (text(x, "id") ?? id.clone()) != id && now < (seconds(x, "until") ?? 0) + 60 { old.push(x.raw().to_vec()) } }
+            } } }
+        }
+        let whole = std.bytes.Bytes.new()
+        defer { whole.zeroize(); wipe_all(mut old) }
+        whole.push_str("{\"v\":1,\"codes\":[")
+        for i in std.u64.saturating_sub(old.len() + 1, MOST_CODES)..old.len() { whole.push_bytes(old[i]); whole.push_byte(',') }
+        whole.push_bytes(b)
+        whole.push_str("]}")
+        let _ = app.device.Disk.write(CODES_IN, whole)
+    }
+}
+
 fn seconds(v: key_shares.sjson.Val, key: str) -> Option<u64> {
     let x = v.get(key)?
     if !x.is_number() { return .None }

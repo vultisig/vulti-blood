@@ -1,0 +1,442 @@
+// A code that two devices of a vault hold a half of each (`CodePieces`, AutoSync.swift 2843-3683; docs/SPEC.md 6.23,
+// docs/APP-PROTOCOL.md "code_piece"). After a Get or a fill this device's half goes to the vault's other devices; one of
+// them joins it with its own and shows the code, there and here. A half is sent again on every way that opens, until each
+// of the others has shown it or set it aside, for ten minutes at most. All in memory. Never the joined secret: only the
+// code, the next one, and when it ends.
+//
+//   code_piece       {"t","id","host","username","totp":{..},"back"?:true,"both"?:true,"ask"?:{"id","member","agent"?}}
+//   code_piece_ack   {"t","id","device"?}
+//   code_piece_code  {"t","id","code","until","period","next"?} or {"t","id","declined":true}
+//
+// It knows no window and no way: `heard` takes a message in, `out` holds what is to be sent, `waiting` is for a way that
+// has just opened. Whoever holds the ways calls them (screens/split_codes.blood).
+namespace app.pieces
+
+/// `keepFor`, `backWait`, `backFor`, `holdFor`, `maxPerGet`, `maxFixed`
+pub const KEEP_FOR: u64 = 600
+const BACK_WAIT: u64 = 120
+const BACK_FOR: u64 = 60
+const HOLD_FOR: u64 = 60
+const MOST_PER_GET: u64 = 3
+const MOST_FIXED: u64 = 16
+/// What one device keeps of another's at once: more is not taken.
+const MOST: u64 = 64
+
+/// `to`: a device of the vault; 0: all the others. SECRET.
+pub struct Out { to: u8, message: Vec<u8> }
+
+/// A half that came. `back`: a code field waits there for the code. SECRET.
+pub struct Piece { id: str = "", host: str, username: str, totp: vault.entry.Totp, at: u64, back: bool = false }
+pub fn Piece.wipe(mut p: Piece) { std.text.zeroize(mut p.totp.secret) }
+
+/// A code made there: the one now, the next, and when this one ends. A CVV has no end (0). SECRET.
+pub struct Shown { code: str, next: str = "", until: u64 = 0, period: u64 = 30 }
+/// The one good now, and its seconds left (none: a CVV); none: it has run out.
+pub fn Shown.current(c: Shown, now: u64) -> Option<(str, Option<u64>)> {
+    if c.until == 0 { return .Some((c.code.clone(), .None)) }
+    if now < c.until { return .Some((c.code.clone(), .Some(c.until - now))) }
+    if !c.next.is_empty() && now < c.until + c.period { return .Some((c.next.clone(), .Some(c.until + c.period - now))) }
+    .None
+}
+
+/// Where a half sent with `back` stands (`BackState`).
+@derive(Eq) pub enum Back { Asking, Given { code: str, left: u64, next: str, period: u64 }, Declined, Ended }
+
+struct Sent { id: str, message: Vec<u8>, at: u64, waiting: Vec<u8>, any_ack: bool }
+struct Seen { id: str, at: u64, shown: bool, host: str, username: str }
+struct Both { id: str, totp: vault.entry.Totp, at: u64, value: Option<Shown> = .None }
+struct Here { id: str, totp: vault.entry.Totp, at: u64, from: u8, answer: Vec<u8> = [] }
+struct Wanted { id: str, at: u64, came: Option<Shown> = .None, declined: bool = false }
+struct Made { id: str, message: Vec<u8>, at: u64 }
+/// A Get with several logins: their halves wait until one is picked.
+struct Held { host: str, all: Vec<Piece>, at: u64 }
+
+/// Of this device, for as long as the app runs, locked or open. SECRET.
+pub struct Model {
+    out: Vec<Out> = []
+    /// Something new waits to go: the others are looked for at once.
+    hurry: bool = false
+    /// Sent from here, not shown everywhere yet.
+    sent: Vec<Sent> = []
+    /// Halves sent by this app's own Get, and what came back; halves of others that want the same, and what they got.
+    both: Vec<Both> = []
+    here: Vec<Here> = []
+    /// Halves sent for a code field, and the answers; codes made here for another's.
+    wanted: Vec<Wanted> = []
+    made: Vec<Made> = []
+    seen: Vec<Seen> = []
+    held: Option<Held> = .None
+}
+
+/// Who this device is, and the vault's other devices.
+pub struct Who { me: u8, others: Vec<u8> }
+
+/// What a message calls for.
+pub enum Event {
+    Nothing
+    Arrived { piece: Piece }
+    /// The same for a member's ask (docs/SPEC.md 6.30).
+    ForAsk { piece: Piece, ask: str, member: str, agent: str }
+    /// A code for a field that waits here: the AutoFill sheet's is left for it. `code` empty: declined.
+    Came { id: str, code: Shown }
+}
+
+// ------------------------------------------------------------------- the messages
+
+fn whole(move o: app.link.Out) -> Vec<u8> { let m = move o; m.b.push_byte('}'); let v = m.b.view_of().to_vec(); m.b.zeroize(); v }
+
+/// `TotpWire.json`
+pub fn put_totp(mut b: std.bytes.Bytes, t: vault.entry.Totp) {
+    b.push_str("{\"secret\":")
+    std.json.push_str(mut b, t.secret)
+    b.push_str(",\"piece\":${t.piece},\"issuer\":")
+    std.json.push_str(mut b, t.issuer)
+    b.push_str(",\"account\":")
+    std.json.push_str(mut b, t.account)
+    b.push_str(",\"digits\":${t.digits},\"period\":${t.period},\"algorithm\":\"${match t.algorithm { .Sha1 => "SHA1", .Sha256 => "SHA256", .Sha512 => "SHA512" }}\"")
+    if t.fixed { b.push_str(",\"fixed\":true") }
+    b.push_str("}")
+}
+
+/// `TotpWire.totp`: none for anything malformed, and for a whole code.
+pub fn totp_of(json: [u8]) -> Option<vault.entry.Totp> {
+    let m = try { app.link.read(json)? } catch { app.call.Fault { .. } => return .None }
+    defer m.wipe()
+    let secret = m.maybe("secret")?
+    let (piece, digits) = (app.beside.number(m, "piece"), app.beside.number(m, "digits"))
+    if !m.has("period") || secret.is_empty() || secret.char_count() > 256 || piece < 1 || piece > 255 || digits < 6 || digits > 8 { std.text.zeroize(mut secret); return .None }
+    let algorithm: vault.entry.Algorithm = match m.maybe("algorithm") ?? "" { "SHA1" => .Sha1, "SHA256" => .Sha256, "SHA512" => .Sha512, _ => { std.text.zeroize(mut secret); return .None } }
+    .Some(vault.entry.Totp { secret, issuer: m.maybe("issuer") ?? "", account: m.maybe("account") ?? "", digits: digits.to_u8(), period: std.num.clamp(app.beside.number(m, "period"), 1, 3600).to_u32(), algorithm, piece: piece.to_u8(), alone: false, fixed: m.yes("fixed") })
+}
+
+fn digits_of(code: str) -> bool {
+    if code.len() < 6 || code.len() > 8 { return false }
+    for i in 0..code.len() { if code.byte(i) < '0' || code.byte(i) > '9' { return false } }
+    true
+}
+
+/// What Show code gives of the whole `t` (`CodeAsks.answer`): the code, its end, and always the next one.
+pub fn answer(t: vault.entry.Totp, now: u64) -> Option<Shown> {
+    if t.piece != 0 || t.secret.is_empty() || t.fixed { return .None }
+    let c = app.code_now(t, now)?
+    let until = now + c.left.to_u64()
+    let next = if app.code_now(t, until) is .Some(n) { n.text } else { "" }
+    .Some(Shown { code: c.text, next, until, period: t.period.to_u64() })
+}
+pub fn put_answer(mut o: app.link.Out, c: Shown) {
+    o.text("code", c.code)
+    if c.until > 0 { o.num("until", c.until); o.num("period", c.period) }
+    if !c.next.is_empty() { o.text("next", c.next) }
+}
+/// `CodePieces.codeBack` of a message with a code: none for what is malformed.
+pub fn answer_of(m: app.link.In) -> Option<Shown> {
+    let code = m.maybe("code")?
+    let until = app.beside.number(m, "until")
+    if !digits_of(code) || until == 0 { return .None }
+    let next = m.maybe("next") ?? ""
+    .Some(Shown { code, next: if digits_of(next) { next } else { "" }, until, period: if m.has("period") { std.num.clamp(app.beside.number(m, "period"), 1, 3600) } else { 30 } })
+}
+
+// ------------------------------------------------------------------- out
+
+fn Model.send(mut m: Model, to: u8, move message: Vec<u8>) {
+    // Nobody fetches them while no way is open: what waits is sent again then.
+    if m.out.len() >= MOST { for o in mut m.out { o.message.zeroize() }; m.out = [] }
+    m.out.push(Out { to, message: move message })
+}
+
+/// Once in every round, what is over goes.
+pub fn Model.tidy(mut m: Model, now: u64) {
+    for x in mut m.sent { if now >= x.at + KEEP_FOR { x.message.zeroize() } }
+    m.sent.retain { x => now < x.at + KEEP_FOR }
+    for x in mut m.both { if now >= x.at + KEEP_FOR { std.text.zeroize(mut x.totp.secret) } }
+    m.both.retain { x => now < x.at + KEEP_FOR }
+    for x in mut m.here { if now >= x.at + KEEP_FOR { std.text.zeroize(mut x.totp.secret); x.answer.zeroize() } }
+    m.here.retain { x => now < x.at + KEEP_FOR }
+    m.wanted.retain { x => now < x.at + KEEP_FOR }
+    for x in mut m.made { if now >= x.at + BACK_FOR { x.message.zeroize() } }
+    m.made.retain { x => now < x.at + BACK_FOR }
+    m.seen.retain { x => now < x.at + KEEP_FOR }
+    if (if m.held is .Some(h) { now >= h.at + HOLD_FOR } else { false }) { m.let_go() }
+}
+fn Model.let_go(mut m: Model) { if move std.mem.replace(mut m.held, .None) is .Some(h) { let x = move h; for p in mut x.all { p.wipe() } } }
+/// The vault left this device.
+pub fn Model.wipe(mut m: Model) {
+    for o in mut m.out { o.message.zeroize() }
+    m.tidy(1 << 62)
+    m = Model {}
+}
+
+/// This device's half goes to the others (`post`). False: it is none, or it is too old.
+pub fn Model.post(mut m: Model, id: str, host: str, username: str, t: vault.entry.Totp, at: u64, back: bool, both: bool, ask: [str], w: Who, now: u64) -> bool {
+    if t.piece == 0 || now >= at + KEEP_FOR || id.is_empty() { return false }
+    let o = app.link.message("code_piece")
+    o.text("id", id)
+    o.text("host", host)
+    o.text("username", username)
+    let b = std.bytes.Bytes.new()
+    put_totp(mut b, t)
+    o.raw("totp", b)
+    b.zeroize()
+    if back && !t.fixed { o.yes("back") }
+    if both { o.yes("both") }
+    // A member's ask: its id, the member's name, its agent's.
+    if ask.len() == 3 {
+        let a = app.link.Out { b: std.bytes.Bytes.new() }
+        a.b.push_byte('{')
+        a.text("id", ask[0])
+        a.text("member", ask[1])
+        if !ask[2].is_empty() { a.text("agent", ask[2]) }
+        let j = whole(move a)
+        o.raw("ask", j)
+    }
+    let message = whole(move o)
+    m.sent.push(Sent { id: id.clone(), message: message.clone(), at, waiting: w.others.clone(), any_ack: w.others.is_empty() })
+    if back && !t.fixed { m.wanted.push(Wanted { id: id.clone(), at }) }
+    if both { m.both.push(Both { id: id.clone(), totp: t.clone(), at }) }
+    m.send(0, move message)
+    m.hurry = true
+    true
+}
+
+/// A Get in this app: one login's half at once; several logins' wait until one is opened.
+pub fn Model.found(mut m: Model, all: [app.quick.Found], w: Who, now: u64) needs { key_shares.Vc } {
+    m.let_go()
+    if all.len() == 1 {
+        if all[0].totp is .Some(t) { let _ = m.post(app.ssh.uuid(), all[0].site, all[0].username, t, now, false, true, [], w, now) }
+        return
+    }
+    let halves: Vec<Piece> = []
+    for f in all { if f.totp is .Some(t) { halves.push(Piece { host: f.site.clone(), username: f.username.clone(), totp: t.clone(), at: now }) } }
+    m.hold("", move halves, now)
+}
+/// The same of a browser's Get on `host`: its own login is told by `used`.
+pub fn Model.hold(mut m: Model, host: str, move all: Vec<Piece>, now: u64) {
+    m.let_go()
+    all.retain { p => p.totp.piece != 0 }
+    if !all.is_empty() { m.held = .Some(Held { host: host.clone(), all: move all, at: now }) }
+}
+fn Model.of_held(m: Model, host: str, username: str, picked: bool, now: u64) -> Option<Piece> {
+    let .Some(h) = m.held else { return .None }
+    if now >= h.at + HOLD_FOR || (!picked && h.host != host) { return .None }
+    for p in h.all { if p.username == username && (!picked || p.host == host) { return .Some(p.clone()) } }
+    .None
+}
+/// One of several was opened from the list.
+pub fn Model.picked(mut m: Model, site: str, username: str, w: Who, now: u64) needs { key_shares.Vc } {
+    let .Some(p) = m.of_held(site, username, true, now) else { return }
+    let x = p
+    let _ = m.post(app.ssh.uuid(), x.host, x.username, x.totp, now, false, true, [], w, now)
+    x.wipe()
+}
+/// The browser filled `username` on `host`: its half goes, and the code is wanted back. Its id; "": there was none.
+pub fn Model.used(mut m: Model, host: str, username: str, w: Who, now: u64) -> str needs { key_shares.Vc } {
+    let .Some(p) = m.of_held(host, username, false, now) else { return "" }
+    let x = p
+    defer x.wipe()
+    let id = app.ssh.uuid()
+    if m.post(id, x.host, x.username, x.totp, now, true, false, [], w, now) && !x.totp.fixed { id } else { "" }
+}
+
+/// For a way that has just opened: all that is not over (`opened`).
+pub fn Model.waiting(m: Model, now: u64) -> Vec<Vec<u8>> {
+    let all: Vec<Vec<u8>> = []
+    for x in m.sent { if now < x.at + KEEP_FOR { all.push(x.message.clone()) } }
+    for x in m.made { if now < x.at + BACK_FOR { all.push(x.message.clone()) } }
+    all
+}
+pub fn Model.has_waiting(m: Model, now: u64) -> bool {
+    for x in m.sent { if now < x.at + KEEP_FOR { return true } }
+    for x in m.made { if now < x.at + BACK_FOR { return true } }
+    false
+}
+
+/// The code of this device's half `t`, once it was shown there for the last Get of it here (`shownThere`).
+pub fn Model.shown_there(m: Model, t: vault.entry.Totp) -> Option<Shown> {
+    let last: Option<u64> = .None
+    for i in 0..m.both.len() { if same(m.both[i].totp, t) { if last is .Some(k) { if m.both[i].at < m.both[k].at { continue } }; last = .Some(i) } }
+    let .Some(i) = last else { return .None }
+    if m.both[i].value is .Some(v) { .Some(v.clone()) } else { .None }
+}
+fn same(a: vault.entry.Totp, b: vault.entry.Totp) -> bool { a.piece == b.piece && a.fixed == b.fixed && a.secret == b.secret && a.digits == b.digits && a.period == b.period }
+
+/// `backState`; none: no half was sent under that id with `back`.
+pub fn Model.back(m: Model, id: str, now: u64) -> Option<Back> {
+    for w in m.wanted {
+        if w.id != id || now >= w.at + KEEP_FOR { continue }
+        if w.declined { return .Some(.Declined) }
+        let .Some(c) = w.came else { return .Some(if now < w.at + BACK_WAIT { .Asking } else { .Ended }) }
+        if c.until > now + 3 { return .Some(.Given { code: c.code.clone(), left: c.until - now, next: c.next.clone(), period: c.period }) }
+        if !c.next.is_empty() && c.until + c.period > now + 3 { return .Some(.Given { code: c.next.clone(), left: c.until + c.period - now, next: "", period: c.period }) }
+        return .Some(.Ended)
+    }
+    .None
+}
+
+// ------------------------------------------------------------------- on the device that shows it
+
+/// The answer given to that one, while it is sent again.
+pub fn Model.made_for(m: Model, id: str, now: u64) -> Option<Vec<u8>> { for x in m.made { if x.id == id && now < x.at + BACK_FOR { return .Some(x.message.clone()) } }; .None }
+/// The id of a half, of the message that has its code; "": it is another message.
+pub fn code_for(message: [u8]) -> str {
+    let m = try { app.link.read(message)? } catch { app.call.Fault { .. } => return "" }
+    defer m.wipe()
+    if m.t() == "code_piece_code" { m.maybe("id") ?? "" } else { "" }
+}
+
+/// Show code: the code of the whole `t` for the devices whose half `theirs` came with `both`, and for no other
+/// (`showThere`). Before `shown`.
+pub fn Model.show_there(mut m: Model, t: vault.entry.Totp, theirs: vault.entry.Totp, now: u64) {
+    let c = if t.fixed { if t.secret.char_count() >= 1 && value_of(t).char_count() <= MOST_FIXED { Shown { code: value_of(t) } } else { return } } else { answer(t, now) ?? { return } }
+    if c.code.is_empty() { return }
+    let go: Vec<(u8, Vec<u8>)> = []
+    for h in mut m.here {
+        if !same(h.totp, theirs) { continue }
+        let o = app.link.message("code_piece_code")
+        o.text("id", h.id)
+        put_answer(mut o, c)
+        h.answer = whole(move o)
+        go.push((h.from, h.answer.clone()))
+    }
+    for x in go { m.send(x.0, x.1.clone()) }
+    std.text.zeroize(mut c.code)
+}
+/// A CVV's own digits.
+pub fn value_of(t: vault.entry.Totp) -> str { if app.code_now(t, 0) is .Some(c) { c.text } else { "" } }
+
+/// Share: the code goes to the field that waits, on every way that opens within a minute (`giveBack`).
+pub fn Model.give_back(mut m: Model, id: str, t: vault.entry.Totp, now: u64) -> bool {
+    let .Some(c) = answer(t, now) else { return false }
+    let o = app.link.message("code_piece_code")
+    o.text("id", id)
+    put_answer(mut o, c)
+    m.answered(id, whole(move o), now)
+    true
+}
+/// Deny.
+pub fn Model.deny(mut m: Model, id: str, now: u64) {
+    let o = app.link.message("code_piece_code")
+    o.text("id", id)
+    o.yes("declined")
+    m.answered(id, whole(move o), now)
+}
+fn Model.answered(mut m: Model, id: str, move message: Vec<u8>, now: u64) {
+    m.made.retain { x => x.id != id }
+    m.made.push(Made { id: id.clone(), message: message.clone(), at: now })
+    m.send(0, move message)
+    m.hurry = true
+}
+
+fn ack(id: str, me: u8) -> Vec<u8> {
+    let o = app.link.message("code_piece_ack")
+    o.text("id", id)
+    if me != 0 { o.num("device", me.to_u64()) }
+    whole(move o)
+}
+/// The code of that login was shown here, or set aside: each device that sent a half of it need not send it again.
+pub fn Model.shown(mut m: Model, host: str, username: str, me: u8) {
+    let ids: Vec<str> = []
+    for x in mut m.seen { if !x.shown && x.host == host && x.username == username { x.shown = true; ids.push(x.id.clone()) } }
+    for id in ids { m.send(0, ack(id, me)) }
+}
+/// The same of one half: a member's ask is answered.
+pub fn Model.settled(mut m: Model, id: str, me: u8) {
+    let known = false
+    for x in mut m.seen { if x.id == id { x.shown = true; known = true } }
+    if known { m.send(0, ack(id, me)) }
+}
+
+// ------------------------------------------------------------------- in
+
+fn an_id(m: app.link.In) -> str { let id = m.maybe("id") ?? ""; if id.char_count() <= 64 { id } else { "" } }
+
+/// A message of another device of this vault, `from`. None: it is not of these. What is malformed is dropped.
+pub fn Model.heard(mut m: Model, x: app.link.In, from: u8, w: Who, now: u64) -> Option<Event> {
+    m.tidy(now)
+    match x.t() {
+        "code_piece" => .Some(m.received(x, from, w, now) ?? .Nothing)
+        "code_piece_ack" => { m.acked(x); .Some(.Nothing) }
+        "code_piece_code" => .Some(m.came_back(x) ?? .Nothing)
+        _ => .None
+    }
+}
+
+fn Model.acked(mut m: Model, x: app.link.In) {
+    let id = x.maybe("id") ?? ""
+    let d = if x.has("device") { app.beside.number(x, "device") } else { 0 }
+    for p in mut m.sent {
+        if p.id != id { continue }
+        if d == 0 || p.any_ack { p.waiting = [] } else { p.waiting.retain { k => k.to_u64() != d } }
+        if p.waiting.is_empty() { p.message.zeroize(); p.at = 0; p.id = "" }
+    }
+    m.sent.retain { p => !p.id.is_empty() }
+}
+
+fn Model.received(mut m: Model, x: app.link.In, from: u8, w: Who, now: u64) -> Option<Event> {
+    let (host, username) = (x.maybe("host")?, x.maybe("username")?)
+    let raw = x.raw("totp")?
+    defer raw.zeroize()
+    if username.char_count() > 512 { return .None }
+    let t = totp_of(raw)?
+    // A card's CVV names the card, not a site.
+    let title = host.trim().clone()
+    let h = if t.fixed { if title.is_empty() || title.char_count() > 256 { return .None }; title } else { app.browse.site(host)? }
+    let (ask, member, agent) = ("", "", "")
+    if x.has("ask") {
+        let a = try { app.link.read(x.raw("ask")?)? } catch { app.call.Fault { .. } => return .None }
+        ask = an_id(a)
+        member = app.link.clean(a.maybe("member") ?? "")
+        agent = app.link.clean(a.maybe("agent") ?? "")
+        if ask.is_empty() || member.is_empty() { return .None }
+    }
+    let id = an_id(x)
+    if !id.is_empty() {
+        let both = ask.is_empty() && x.yes("both")
+        let before: Option<bool> = .None
+        for s in m.seen { if s.id == id { before = .Some(s.shown) } }
+        if before.is_none() {
+            if m.seen.len() >= MOST { return .None }
+            m.seen.push(Seen { id: id.clone(), at: now, shown: false, host: h.clone(), username: username.clone() })
+        }
+        if both {
+            // Come again, its session was cut: it is answered over the way it came by last.
+            if before.is_none() { m.here.push(Here { id: id.clone(), totp: t.clone(), at: now, from }) }
+            let had: Vec<u8> = []
+            for k in mut m.here { if k.id == id { k.from = from; had = k.answer.clone() } }
+            if !had.is_empty() { m.send(from, move had) }
+        }
+        if before is .Some(shown) { if shown { m.send(from, ack(id, w.me)) }; return .None }
+    }
+    let back = !id.is_empty() && !t.fixed && x.yes("back")
+    let p = Piece { id, host: h, username, totp: t, at: now, back }
+    .Some(if ask.is_empty() { .Arrived { piece: p } } else { .ForAsk { piece: p, ask, member, agent } })
+}
+
+fn plain(v: str) -> bool { for i in 0..v.len() { if v.byte(i) < 0x20 || v.byte(i) == 0x7F { return false } }; true }
+
+fn Model.came_back(mut m: Model, x: app.link.In) -> Option<Event> {
+    let id = an_id(x)
+    if id.is_empty() { return .None }
+    for b in mut m.both {
+        if b.id != id { continue }
+        // The first stands.
+        if b.value.is_some() { return .None }
+        if b.totp.fixed {
+            let v = x.maybe("code") ?? ""
+            if v.is_empty() || v.char_count() > MOST_FIXED || !plain(v) { return .None }
+            b.value = .Some(Shown { code: v })
+        } else if !x.yes("declined") { b.value = answer_of(x) }
+        return .None
+    }
+    let no = x.yes("declined")
+    let c = if no { Shown { code: "" } } else { answer_of(x)? }
+    for w in mut m.wanted {
+        if w.id != id { continue }
+        // A code is not undone by a Deny elsewhere.
+        if w.came.is_some() { return .None }
+        w.declined = no
+        if !no { w.came = .Some(c.clone()) }
+        return .Some(.Came { id, code: c })
+    }
+    .None
+}

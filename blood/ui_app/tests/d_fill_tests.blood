@@ -21,11 +21,6 @@ fn stocked() -> (app.App, u64) needs { app.device.Disk, app.device.Keys, key_sha
     }
     let w = app.quick.work_of(s.open, s.memo)
     defer w.wipe()
-    // As the Swift app's store has them: this device's half of a code that needs two (UnlockedDevice.swift 162).
-    let halves = app.call.checked(65536, |mut out| mac.activity.vb_mac_unlocked_vault_code_pieces(s.open.unlocked, w.entries, 1, mut out))?
-    w.entries.zeroize()
-    w.entries = std.bytes.Bytes.new()
-    w.entries.push_bytes(halves.view_of()[1..])
     app.quick.rebuild(w)?
     app.lockbox.ensure()
     // Its keys, for the next unlock.

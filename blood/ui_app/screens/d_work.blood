@@ -190,9 +190,8 @@ fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.bro
         }
         // `begin` has it.
         .Used { .. } => .Err(.Done)
-        // STAND-IN: no ask goes to an owner's devices, or to this vault's, until the transport is there.
-        .CodeAsk { .. } => .Err(fail_with("not a login whose code the owner keeps"))
-        .CodeState { .. } => .Err(fail_with("unknown ask"))
+        .CodeAsk { host, username } => { let id = app.ask_owner_for_browser(mut s, host, username); .Err(if id.is_empty() { fail_with("not a login whose code the owner keeps") } else { .Asked { id } }) }
+        .CodeState { id } => .Err(if app.code_for_browser_now(s, id) is .Some(x) { .State { state: x.clone() } } else if app.owner_code_for_browser(s, id) is .Some(x) { .State { state: x.clone() } } else { fail_with("unknown ask") })
         .AgentFill { host } => {
             if s.system.desk == 0 { return .Err(.Fill { fill: .None }) }
             let fill = match move with_desk(mut s, .Page { host: host.clone() }) { .Page(b) => { let x = b; let f = fill_of(x); x.zeroize(); f }, .Reply(b) => { let x = b; x.zeroize(); Option<app.browser.Fill>.None }, .Waits(c) => { c.wipe(); Option<app.browser.Fill>.None }, .Ended => Option<app.browser.Fill>.None }
@@ -268,6 +267,8 @@ fn settled(mut s: app.App, n: u64, w: app.browser.Want, mut seen: app.browse.See
     match w {
         .Query { host } => {
             let all = std.mem.replace(mut seen.logins, [])
+            for l in all { if l.owner_code { s.items.asks.note_askable(host, l.username, s.now) } }
+            if !open { app.hold_codes(mut s, site(host) ?? host.clone(), all) }
             if open { app.browse.whole_codes(mut all, host, s.open.contents.entries) }
             let key = site(host) ?? host.clone()
             s.system.homes.retain { p => p.0 != key }
@@ -378,7 +379,7 @@ fn used(mut s: app.App, n: u64, host: str, username: str, on: str) needs { app.d
         // For the next unlock (`QuickTier.used`, `usedOn`).
         let l = app.quick.Found { site: home(s, host, username), username: username.clone(), password: "" }
         let added = app.fill.note_use(l, if on.is_empty() { l.site.clone() } else { on.clone() }, s.now)
-        give(s, n, app.browser.reply(.Used { code: "", added }))
+        give(s, n, app.browser.reply(.Used { code: app.code_for_browser(mut s, site(host) ?? host.clone(), username), added }))
         return
     }
     let at = home(s, host, username)

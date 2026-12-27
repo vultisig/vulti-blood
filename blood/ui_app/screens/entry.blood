@@ -221,6 +221,8 @@ pub fn draw(s: App, mut v: ui.View<Msg>) {
                 app.system.draw_allowed(s, mut v, c)
             }
         } else { draw_all(s, mut v, c) }
+        draw_code_ask(s, mut v, c)
+        draw_member_ask(s, mut v, c)
         app.system.draw_over(s, mut v, c)
     }
 }

@@ -8,25 +8,25 @@
 | Section | Rows | Built | In part | Not begun |
 |---|---|---|---|---|
 | Passwords and generator | 72-74 | 3 | 0 | 0 |
-| One-time codes | 75-85 | 5 | 3 | 3 |
+| One-time codes | 75-85 | 8 | 3 | 0 |
 | Passkeys | 86-88 | 1 | 0 | 2, another program (the AutoFill extension) |
 | Cards, IDs, Wi-Fi, secrets | 89-98 | 9 | 1 | 0 |
 | Files, pictures, notes | 99-111 | 5 | 2 | 6 |
 | Folders | 112-114 | 2 | 1 | 0 |
 | Health report | 208-211 | 3 | 0 | 1 |
 | Activity | 212 | 0 | 1 | 0 |
-| **All** | **48** | **28** | **8** | **12** |
+| **All** | **48** | **31** | **8** | **9** |
 
 "Built": it works in the tests below. It does not say that it looks as the Swift does; see "Looks".
-10 of the 28 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
+10 of the 31 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
 
 ## What was run
 
 | | |
 |---|---|
-| Our tests | 70 of 70: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 16, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5, `tests/activity_tests.blood` 2, `tests/add_code_tests.blood` 4, `tests/pictures_tests.blood` 5 |
+| Our tests | 85 of 85: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 16, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5, `tests/activity_tests.blood` 2, `tests/add_code_tests.blood` 4, `tests/pictures_tests.blood` 5, `tests/pieces_tests.blood` 9, `tests/asks_tests.blood` 6 |
 | All fast tests of the app | all, by `push.sh`, on what was pushed |
-| Broken copies, `tests/items_broken.sh` | 105 of 105 caught: 72 on toolkit `99d90ee5`, 22 of the activity, the setup link and the pictures on `76892265`, the 11 of the generator, the photos and of a refused save on `feb62262`. One more was dropped: a sheet too wide for the window, which the shared sheet now prevents by itself |
+| Broken copies, `tests/items_broken.sh` | 138 of 138 caught, on toolkit `969c6db7`. One was dropped earlier: a sheet too wide for the window, which the shared sheet now prevents by itself |
 | `words.py` | none of ours is in no table |
 
 Three broken copies of the items were missed at first; the tests now look for what they break.
@@ -57,6 +57,24 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 - **Both in part:** a site's setup code, and Google Authenticator's transfer codes one picture after another, are read from a chosen picture. The camera's view is not joined, so the button opens the panel at once instead of the Swift's sheet.
 - A setup code fills an empty site and username, as in the Swift; the typed setup key now does that too.
 - A picture that comes after its form was closed, or for another form, fills nothing.
+
+## Codes whose halves lie on two devices (79-81), CodePieces in AutoSync.swift 2843-3683, RootView.swift 1668-1737 and 1937-2053, AppModel.swift 503-535 and 724-801
+
+- Built, over automatic sync and links between a vault's own devices, two made-up devices in one test: Get while locked sends this device's half (one login's at once; of several, the one that is opened). The other device shows "site, username, 2FA" over any screen;
+  Show code joins the halves with the core's `totp_join` and the code shows on both. Share fills a field that waits there (the browser, the AutoFill sheet) and closes; closing declines. A card's CVV goes the same way.
+- **The locked store had no code of a login whose code needs two devices** (the core keeps a whole one out of it); now it has this device's half (the core's `code_pieces`, as UnlockedDevice.swift 161). A locked device alone gives no code: tested. A code kept on
+  one device is whole there.
+- The halves are in memory alone and outlive a Lock, as in the Swift. A code that was joined goes from the sheet at Lock; in the Swift it stays until the sheet is closed.
+- Esc closes the sheet always; in the Swift only while a field waits there.
+- A phone's AutoFill sheet, whose app sleeps, comes with its half as its first word: it is taken, and kept two minutes for the code. This was tested without its other end.
+- Not yet: the half that goes out when the browser saves a code into an open vault (BrowserService.swift 314), and the co-signer's half (`askCosigner`).
+
+## A member asks for a code (82), CodeAsks.swift, RootView.swift 1801-1932, AppModel.swift 803-883
+
+- **In part.** The owner's side is built, over the member's session of automatic sync, with the vault open and locked: the rules (core/code_asks.blood: a login shared with a code alone, one ask at a time for each, ten an hour, two minutes), the sheet,
+  what goes between the owner's own devices, `code_given` in the activity. A locked device keeps the session until its ask is answered, and gives no file.
+- The member's side has its row ("Needed. Only the owner has it", Ask for code) and the browser's `code-ask`. Not yet: a session of this app with its owner's devices, which carries them. The calls for it are at the head of screens/member_codes.blood. The row says "the owner": the
+  name comes with that session.
 
 ## A setup link (83), CodeLinkViews.swift and AppModel.swift 2807-2838
 
