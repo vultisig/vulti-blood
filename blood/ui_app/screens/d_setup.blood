@@ -84,6 +84,8 @@ fn step(mut v: ui.View<app.Msg>, n: u64, text: str, c: app.look.Ink) {
 }
 
 pub fn draw_setup(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    // The helper that an agent runs is a computer's.
+    if !s.words.os.computer() { return }
     let k = s.system.setup.which
     let far = k == .Remote
     let foot = s.t(if far {
