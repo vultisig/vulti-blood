@@ -50,7 +50,7 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 } else { draw_lines(s, mut v, c) }
             }
             // In the middle of the whole, as `.overlay` puts it.
-            if s.open.contents.entries.is_empty() && !s.sharing.with_me_on && !s.items.files && s.fetching().is_none() { v.col("nothing", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.say(mut v, "t", s.t("Nothing here yet"), app.look.BODY, ui.FACE_REGULAR, c.dim) } }
+            if s.open.contents.entries.is_empty() && !s.sharing.with_me_on && !s.items.files && s.fetching().is_none() { v.col("nothing", ui.Box { h: .Fill, align: .Center, justify: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 8.5 } }) { mut v => app.look.say(mut v, "t", s.t("Nothing here yet"), app.look.BODY, ui.FACE_REGULAR, c.dim) } }
             draw_plus(s, mut v, c)
         }
         v.row("foot", ui.Box { style: v.style(ui.Style { bg: .Some(c.bar) }), h: .Fixed { pt: s.foot_high() }, gap: 8.0, align: .Center, justify: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 1.0 } }) { mut v =>
