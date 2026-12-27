@@ -96,3 +96,25 @@ test "the user check of Add device, Rename, Unlock and a scan: the window goes o
         c.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
+
+test "the user check of Add vault: Cancel and no make none, yes goes on with the name and the setup that were chosen" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let a = app.setup_screens_tests.one(1, "Mac A")?
+        for setup in ["This computer and two phones", "This computer, a picture key and a QR code"] {
+            for said in ["no", "cancel", "yes"] {
+                assert app.setup_screens_tests.say(a.w.press("Add vault")) && app.setup_screens_tests.say(a.w.press(setup))
+                assert a.w.type_into("Vault name", NAME) == "" && a.w.type_into("Vault name again", NAME) == "" && a.w.press("Create vault") == ""
+                says(a, said != "no")
+                held(mut a, wire, if said == "cancel" { .Some("Cancel") } else { .None }, "Cancel")
+                if said != "yes" { assert a.kind() == "locked" && !a.w.s.sharing.setup.on() && !a.w.s.alone.there(); continue }
+                if setup == "This computer, a picture key and a QR code" { assert a.w.s.screen == .EmergencyForm && a.w.s.alone.there() } else { assert a.kind() == "setup2" && a.w.s.sharing.setup.on() }
+                a.w.send(.Done)
+                a.turn(wire)
+                assert a.kind() == "locked"
+            }
+        }
+        a.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

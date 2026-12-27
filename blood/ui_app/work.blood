@@ -240,12 +240,16 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
 /// The long side a gallery's picture is made at (`KeyGallery.side`).
 pub const GALLERY_SIDE: u64 = 2048
 
-fn create(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+fn create(mut s: App) fails { app.call.Fault } {
     let name = s.typed[NAME].text()
     defer std.text.zeroize(mut name)
     let n = app.keys.normal(name) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "invalid vault name" } }
     defer std.text.zeroize(mut n)
-    if !app.device.Keys.person(s.t("Add vault")) { s.stop(); s.rest(); return }
+    s.check_person(s.t("Add vault"), "", .Create { name: n.clone() })
+}
+
+/// The person said yes to it. The names that were typed are there still, and the number of devices.
+pub fn App.create_go_on(mut s: App, n: str) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let f = app.stored.find(n)?
     if move f.vault is .Some(v) {
         let had = v

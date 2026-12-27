@@ -180,6 +180,8 @@ pub enum Job {
 
 /// What goes on once the person has said yes (`App.after_check`). SECRET.
 pub enum Then {
+    /// Add vault, on `App.devices` devices.
+    Create { name: str }
     /// The vault has closed already.
     AddDevice { name: str, decoy: Vec<u8> }
     /// `key`: the emergency key's share.
@@ -193,7 +195,7 @@ pub enum Then {
 
 pub fn drop_then(move t: Then) {
     match move t {
-        .AddDevice { name, .. } | .Rename { name } | .ShowCode { name } => { let n = move name; std.text.zeroize(mut n) }
+        .Create { name } | .AddDevice { name, .. } | .Rename { name } | .ShowCode { name } => { let n = move name; std.text.zeroize(mut n) }
         .AddWithKey { key } => app.call.end(key),
         .Answer { qr, route, name } => { let (q, r, n) = (move qr, move route, move name); std.text.zeroize(mut q); std.text.zeroize(mut r); std.text.zeroize(mut n) }
     }
