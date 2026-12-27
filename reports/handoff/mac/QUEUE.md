@@ -868,6 +868,18 @@ branch through the gate when you say it stands, and reports what Linux breaks). 
 give: name it, do not bend the screen. What is agreed as a difference stays (`reports/ui/visual-differences.md`
 1-9, 11, 12, 22-26) unless the owner says otherwise there. Main `e8e542e7` is good for the owner's bundle (entry 90).
 
+**92. For `vulti-wip/mac-parity`, from screens A (by reading the toolkit and by tests on Linux, NOT seen on a Mac;
+2026-12-27).** Use or leave as your measures say. (1) Icons small and thin: the toolkit fits a symbol into 92 % of its
+box (`metal_mac.m:4714`), so a box of 1.3 x pt shrinks every wide one; drawn in a 2 x pt box centred over a 1.3 x pt
+place in the row it keeps its size; weight 0 is not the main cause. (2) Pale tints: `with_alpha` mixes in linear
+light, macOS in sRGB; `Color.over_srgb(ground, ink, a)` is the Swift's `.opacity`. (3) A button with a sign: a row with
+`on_click`, `describe_role` and `describe_name` takes the keyboard's focus, and `Style.press` shrinks and dims all in
+it. (4) Placeholders take the field's own ink and face: a grey one has to be drawn by the app. (5) `c.focus` from the
+app sends no Focus event: a ring that waits for one is missing on a field the app put the cursor in. (6) The home as
+ONE layout for rest, typed and found keeps the Get field from jumping. A's own dropped look work (look.blood,
+way_in.blood, fields.blood, state.blood; 505/505 on Linux) comes as branch `vulti-wip/look-a`: take from it what
+measures right.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
