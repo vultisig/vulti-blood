@@ -14,6 +14,7 @@ namespace app
     Loading
     Locked
     VaultName { create: bool }
+    /// Unlock found none here. The name typed stays in its field, for a new vault of that name.
     NoSuchVault
     Working { title: str }
     Scanning
@@ -672,6 +673,7 @@ pub fn App.ready(s: App) -> bool {
     if s.is_running("seal") || s.is_running("key") { return false }
     match s.screen {
         .VaultName { create } => s.name_ok(NAME) && (!create || s.names_same())
+        .NoSuchVault => s.devices != 0 && s.name_ok(NAME) && s.names_same()
         .EmergencyForm => s.phrase_problem().is_none() && s.typed[PHRASE].same(s.typed[PHRASE_AGAIN])
         .CheckKey { code } => code && !s.typed[PHRASE].is_empty()
         .EmergencyOpen { code } => s.name_ok(NAME) && (!code || !s.typed[PHRASE].is_empty())
@@ -788,6 +790,7 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
 fn App.first_field(s: App) -> (u8, u64) {
     match s.screen {
         .VaultName { create } => if !create { (1, NAME) } else if s.devices != 0 { (2, NAME) } else { (0, 0) }
+        .NoSuchVault => if s.devices != 0 { (8, AGAIN) } else { (0, 0) }
         .EmergencyForm => (3, PHRASE)
         .CheckKey { code: true } => (4, PHRASE)
         .EmergencyOpen { code } => if code { (5, PHRASE) } else { (6, NAME) }
@@ -1058,6 +1061,7 @@ fn submit(mut s: App, mut _c: ui.Cmds<Msg>) {
             if create { s.screen = .Working { title: s.t("Creating vault") }; s.todo.push(.Create) }
             else { s.screen = .Working { title: "" }; s.todo.push(.ShowCode) }
         }
+        .NoSuchVault => { s.screen = .Working { title: s.t("Creating vault") }; s.todo.push(.Create) }
         .EmergencyForm => if s.step == .Code || s.step == .Setup { s.todo.push(.MakeCode) },
         .CheckKey { .. } => s.todo.push(.CheckCode),
         .EmergencyOpen { .. } => { s.screen = .Working { title: "" }; s.todo.push(.OpenVault) }

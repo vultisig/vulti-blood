@@ -225,6 +225,7 @@ fn App.show_code_of(mut s: App, n: str) needs { app.device.Disk, app.device.Keys
     let .Some(v) = move f.vault else {
         app.call.end(f.slot)
         app.call.end(f.decoy_slot)
+        let _ = s.typed[NAME].set(n)
         s.screen = .NoSuchVault
         return
     }

@@ -202,34 +202,83 @@ fn setups() -> Vec<(u8, [str; 3], str, str)> {
     ]
 }
 
-fn draw_setup(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    page(mut v, 24.0) { mut v =>
-        app.look.guide(mut v, s.t("Choose your setup"), "", c)
-        v.col("setups", ui.Box { gap: 12.0, max_w: 400.0 }) { mut v =>
-            for (devices, signs, spoken, line) in setups() {
-                let best = devices == 3
-                let st = v.style(ui.Style {
-                    bg: .Some(if best { c.primary.with_alpha(0.16) } else { c.surface }), hover_bg: .Some(c.primary.with_alpha(0.1)), radius: 14.0
-                    border_w: if best { 2.0 } else { 1.0 }, border: .Some(if best { c.primary } else { c.line.with_alpha(0.6) }), color: .Some(ui.Color.clear())
-                })
-                v.stack("s$devices", ui.Box { h: .Fixed { pt: 84.0 } }) { mut v =>
-                    v.button_box("do", "${s.t(spoken)}. ${s.t(line)}", .Fill, .Fill, st, .Setup { devices })
-                    v.col("face", ui.Box { h: .Fill, gap: 8.0, align: .Center, justify: .Center }) { mut v =>
-                        v.decorative()
-                        v.row("signs", ui.Box { w: .Hug, gap: 10.0, align: .Center }) { mut v =>
-                            for i in 0..3 {
-                                if i > 0 { app.look.say(mut v, "plus$i", "+", 13.0, ui.FACE_BOLD, c.soft); v.decorative() }
-                                app.look.symbol(mut v, "i$i", signs[i], 22.0, if best { c.primary } else { c.soft })
-                            }
+/// `SetupChoice`: a press takes that setup.
+fn setup_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    v.col("setups", ui.Box { gap: 12.0, max_w: 400.0 }) { mut v =>
+        for (devices, signs, spoken, line) in setups() {
+            let best = devices == 3
+            let st = v.style(ui.Style {
+                bg: .Some(if best { c.primary.with_alpha(0.16) } else { c.surface }), hover_bg: .Some(c.primary.with_alpha(0.1)), radius: 14.0
+                border_w: if best { 2.0 } else { 1.0 }, border: .Some(if best { c.primary } else { c.line.with_alpha(0.6) }), color: .Some(ui.Color.clear())
+            })
+            v.stack("s$devices", ui.Box { h: .Fixed { pt: 84.0 } }) { mut v =>
+                v.button_box("do", "${s.t(spoken)}. ${s.t(line)}", .Fill, .Fill, st, .Setup { devices })
+                v.col("face", ui.Box { h: .Fill, gap: 8.0, align: .Center, justify: .Center }) { mut v =>
+                    v.decorative()
+                    v.row("signs", ui.Box { w: .Hug, gap: 10.0, align: .Center }) { mut v =>
+                        for i in 0..3 {
+                            if i > 0 { app.look.say(mut v, "plus$i", "+", 13.0, ui.FACE_BOLD, c.soft); v.decorative() }
+                            app.look.symbol(mut v, "i$i", signs[i], 22.0, if best { c.primary } else { c.soft })
                         }
-                        app.look.say(mut v, "line", s.t(line), app.look.CALLOUT, ui.FACE_REGULAR, c.soft)
-                        v.decorative()
                     }
+                    app.look.say(mut v, "line", s.t(line), app.look.CALLOUT, ui.FACE_REGULAR, c.soft)
+                    v.decorative()
                 }
             }
         }
+    }
+}
+
+/// The pictures of the setup that was taken, joined by "+" (`SetupPictures`, RootView.swift:442).
+fn setup_pictures(mut v: ui.View<Msg>, devices: u8, c: app.look.Ink) {
+    for x in setups() {
+        if x.0 != devices { continue }
+        v.row("setup", ui.Box { w: .Hug, gap: 10.0, align: .Center }) { mut v =>
+            v.decorative()
+            for i in 0..3 {
+                if i > 0 { app.look.say(mut v, "plus$i", "+", 13.0, ui.FACE_BOLD, c.soft); v.decorative() }
+                v.row("b$i", ui.Box { w: .Fixed { pt: 38.0 }, h: .Fixed { pt: 30.0 }, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "i", x.1[i], 24.0, c.primary) }
+            }
+        }
+    }
+}
+
+fn draw_setup(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    page(mut v, 24.0) { mut v =>
+        app.look.guide(mut v, s.t("Choose your setup"), "", c)
+        setup_rows(s, mut v, c)
         say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
     }
+}
+
+/// Unlock found no vault here: a setup, then the name again, unseen, so that a slip is caught (`CreateVaultConfirm`,
+/// RootView.swift:505). The name that was typed is not shown.
+fn draw_no_vault(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    page(mut v, 24.0) { mut v =>
+        if s.devices == 0 {
+            app.look.guide(mut v, s.t("No vault on this device"), s.t("Create one with that name? Choose your setup"), c)
+            setup_rows(s, mut v, c)
+            v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                say_button(s, mut v, "scan", "Scan instead", .Secondary, true, c, .Scan)
+                say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
+            }
+        } else {
+            app.look.guide(mut v, s.t("Type the name again"), "", c)
+            setup_pictures(mut v, s.devices, c)
+            v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v => name_again(s, mut v, c) }
+            v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                say_button(s, mut v, "go", "Create vault", .Primary, s.ready(), c, .Submit)
+                say_button(s, mut v, "back", "Back", .Quiet, true, c, .Back)
+            }
+        }
+    }
+}
+
+/// The name of a new vault once more, and one line under it: the slip if there is one, else the warning.
+fn name_again(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    secret(s, mut v, AGAIN, s.t("Vault name again"), "key", 60.0, false, true, c)
+    if !s.typed[AGAIN].is_empty() && !s.names_same() { app.look.hint(mut v, "slip", s.t("Names don't match"), c) }
+    else { app.look.say(mut v, "warn", s.t("This name can't be recovered"), app.look.CALLOUT, ui.FACE_MEDIUM, c.review) }
 }
 
 fn draw_name(s: App, mut v: ui.View<Msg>, create: bool, c: app.look.Ink) {
@@ -237,14 +286,10 @@ fn draw_name(s: App, mut v: ui.View<Msg>, create: bool, c: app.look.Ink) {
     page(mut v, 24.0) { mut v =>
         if !create { app.look.badge(mut v, "lock.fill", c) }
         app.look.guide(mut v, s.t(if create { "Add vault" } else { "Unlock vault" }), "", c)
+        if create { setup_pictures(mut v, s.devices, c) }
         v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v =>
             secret(s, mut v, NAME, s.t("Vault name"), "key", 60.0, false, true, c)
-            if create {
-                secret(s, mut v, AGAIN, s.t("Vault name again"), "key", 60.0, false, true, c)
-                // One line under the fields: the slip if there is one, else the warning.
-                if !s.typed[AGAIN].is_empty() && !s.names_same() { app.look.hint(mut v, "slip", s.t("Names don't match"), c) }
-                else { app.look.say(mut v, "warn", s.t("This name can't be recovered"), app.look.CALLOUT, ui.FACE_MEDIUM, c.review) }
-            }
+            if create { name_again(s, mut v, c) }
         }
         v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
             say_button(s, mut v, "go", if create { "Create vault" } else { "Unlock" }, .Primary, s.ready(), c, .Submit)
@@ -404,7 +449,7 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         .Items(_) | .Sharing(_) | .System(_) => (),
         .Locked => draw_home(s, mut v, c),
         .VaultName { create } => draw_name(s, mut v, create, c),
-        .NoSuchVault => notice(s, mut v, "lock.fill", s.t("No vault on this device"), "", "", false, .Done, "Cancel", .Done, c),
+        .NoSuchVault => draw_no_vault(s, mut v, c),
         .Working { title } => page(mut v, 24.0) { mut v =>
             ui.kit.spinner(mut v, "busy", 32.0, c.primary)
             app.look.guide(mut v, title, "", c)

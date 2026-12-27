@@ -43,3 +43,6 @@ own uses: none in the decoy~app/work.blood~s/^    if !s.uses_due() { return }$/ 
 another two-factor way is not saved~app/work.blood~s/^    e.second_factor = s.factor_now(e.second_factor)$//~another two-factor way
 another two-factor way that was not touched is trimmed~app/screens/factor.blood~s/s.untouched(FACTOR, b.detail)/false/~another two-factor way
 another two-factor way stays for the next form~app/state.blood~s/^    s.factor = ""$//~another two-factor way
+no vault here: the name is forgotten~app/flow.blood~/^        let _ = s.typed\[NAME\].set(n)$/d~Unlock finds no vault
+no vault here: no cursor in the name again~app/state.blood~/(8, AGAIN)/d~Unlock finds no vault
+no vault here: created without a setup~app/state.blood~s/=> s.devices != 0 \&\& s.name_ok/=> s.name_ok/~no vault here
