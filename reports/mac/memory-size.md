@@ -35,7 +35,9 @@ What the branch changes; the answers and the bytes written are the same:
 
 The first reconcile of this file is of 10,000 logins that a locked device saved (each is sealed anew), not of a vault as it lies on a disk: the worse case of the two for memory.
 
-`step7/give-back.patch` (free memory given back after a large answer) stays unproposed: it did nothing on a Mac, and it costs 15 to 27 ms a save. The owner's rule is speed a person feels before memory.
+Dropped (decision 56, speed a person feels before memory): giving free memory back after a large answer. It did nothing on a Mac and cost 15 to 27 ms a save.
+
+On a Mac about 17 MB more counts as in use: a block of 1 MB for each worker thread of Blood's pool, taken when the thread starts and mostly never touched (`reports/handoff/mac/speed-mac-5.md`). A mend belongs in Blood's runtime.
 
 ## Size
 
