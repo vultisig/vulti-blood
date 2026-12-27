@@ -19,6 +19,7 @@ one() { # one struct typedef of the shell
   echo '#include "../ui_key_hold.h"'
   echo '#define UI_SYSTEM_HAS_PLATFORM 1'
   echo '#include "../ui_system.h"'
+  echo '#define START_STEP(step) ((void)0)'
   echo '#pragma clang diagnostic ignored "-Wunused-function"'
   echo '@interface UiMetalView : NSView'
   echo '@property(nonatomic) uint64_t shellHandle;'

@@ -11,7 +11,7 @@ case "$(blood --version)" in "blood 0.0.23 "*) ;; *) echo "build: needs blood 0.
 w=$out/work; rm -rf "$w"; mkdir -p "$w/pkg" "$w/sysprobe"
 git -C "$src" archive HEAD std pkg/abi pkg/ui pkg/verify | tar -xf - -C "$w"
 rm -rf "$w/pkg/ui/examples" "$w/pkg/ui/android" "$w/pkg/ui/web" "$w/pkg/ui/terminal" "$w/pkg/ui/inbox"
-cp "$here/main.blood" "$here/package.blood" "$here/probe.m" "$here/gputrace.h" "$here/probe_linux.c" "$w/sysprobe/"
+cp "$here/main.blood" "$here/package.blood" "$here/probe.m" "$here/gputrace.h" "$here/probe_linux.c" "$src/pkg/ui/mac/shaders.metallib" "$w/sysprobe/"
 echo 'Workspace { members: ["std", "pkg/**", "sysprobe"] }' > "$w/workspace.blood"
 cd "$w" && blood check sysprobe
 if [ "$(uname -s)" = Darwin ]; then
