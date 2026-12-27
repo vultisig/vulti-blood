@@ -544,6 +544,15 @@ anywhere.
     menu (three pictures): dimming, shadow and menus are in no picture
     yet. Into `ui/reference/`. (`reports/ui/system-native-differences.md`
     says what they are for.)
+57. **An emergency key exported between a Swift device and a Blood
+    device** (main `a2aa8a89` or later; throw-away vaults; the scratch
+    mends of entry 29 for the walk): once with the Swift app as the
+    host and once with the Blood app: "Export emergency key" by every
+    device of a vault of two; then "Make a new code and key" on a
+    vault of one; then open each vault with the new key. This is the
+    real check of the co-signing run: it has only met itself. NOTE:
+    main from b56af4fb to before a2aa8a89 does not build the app.
+    Please also push your reports of 29, 43(a), 47, 49 when you can.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
