@@ -1,0 +1,99 @@
+/// Group D's controls by pressing them, on the page where a person finds them: a message that a test sends itself says nothing of a button that is
+/// missing (rows 177 to 179 were counted as built that way). What each press then does is the other tests' matter.
+namespace app.reach_tests
+
+const DAY: u64 = 86400
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn open_window(move s: app.App) -> app.walk.Walk { let w = app.walk.Walk.new(move s, ""); w.resize(1100.0, 1000.0); w }
+/// The first button of that very name: `Walk.press` takes the last.
+pub fn first(mut w: app.walk.Walk, name: str) -> bool {
+    w.draw()
+    for n in w.tree() {
+        if n.text != name || !app.walk.pressed(n.role) || n.flags & ui.DISABLED != 0 { continue }
+        w.scene.input_with(mut w.s, .Reveal { id: ui.Id { bits: n.id } }, app.draw, app.walk.on)
+        w.draw()
+        w.scene.input_with(mut w.s, .Activate { id: ui.Id { bits: n.id } }, app.draw, app.walk.on)
+        return true
+    }
+    false
+}
+/// Each of them, one after the other. "" or the first that did not go.
+fn all(mut w: app.walk.Walk, names: [str]) -> str { for n in names { let why = w.press(n); if !why.is_empty() { return "$n: $why" } }; "" }
+
+test "an agent's two questions are ticked, timed and answered by their own buttons" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+        let w = open_window(move app.a11y_tests.full(0)?)
+        assert app.a11y_tests.bring(mut w, "an agent asks for access") == ""
+        w.s.now += 60
+        assert all(mut w, ["None"]) == "" && w.s.system.chosen.len() == 0 && w.press("Allow") == "disabled"
+        assert all(mut w, ["All"]) == "" && w.s.system.chosen.len() > 0
+        assert all(mut w, ["For, ", "1 week"]) == "" && w.s.system.minutes == 10080
+        assert w.type_into("Filter", "bob") == "" && !w.s.system.filter.value.is_empty()
+        w.s.todo = []
+        assert w.press("Allow") == "" && w.s.todo.len() == 1 && w.s.todo[0] is .System { work } && work is .Allow
+        w.s.todo = []
+        assert app.a11y_tests.bring(mut w, "an agent asks for a site") == ""
+        w.s.now += 60
+        for (name, yes) in [("Allow", true), ("Decline", false)] {
+            w.s.todo = []
+            assert w.press(name) == "" && w.s.todo.len() == 1
+            assert w.s.todo[0] is .System { work } && work is .AllowSite { yes: is_yes } && is_yes == yes
+        }
+        w.s.todo = []
+        w.s.close()
+    }
+}
+
+test "another device's SSH ask: once, for 15 minutes" {
+    for (name, how) in [("Sign once", app.system.How.Once), ("Allow for 15 minutes", .Allow)] {
+        let s = app.App.new(app.words.Words.english())
+        s.screen = .Locked
+        s.has_main = true
+        s.now = 100
+        let key = app.ssh.Listed { blob: [], name: "Work", signer: "two", key_id: [1] }
+        s.system.ssh.shown = .Some(app.system.Incoming { id: "x", key, what: .Login { user: "git", host: [1, 2, 3] }, from: 2, device: "ada@mini", program: "ssh", at: 100, data: [], commitment: [] })
+        let w = open_window(move s)
+        assert w.press(name) == "" && w.s.todo.len() == 1
+        assert w.s.todo[0] is .System { work } && work is .SshAnswer { how: h } && h == how
+        w.s.todo = []
+    }
+}
+
+/// An open vault with that bot in it, and its ask.
+fn with_bot(ask: bool) -> app.App needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let s = app.a11y_tests.full(0)?
+    let made = app.d_bots_tests.staged(3, ask)
+    s.system.bots = std.mem.replace(mut made.system.bots, app.system.Bots {})
+    s.open.contents.shared = std.mem.replace(mut made.open.contents.shared, .None)
+    if ask { s.sheet = .System { sheet: .BotAsk } }
+    s
+}
+
+test "a bot: its ask is ticked, timed and allowed; its page is under Sharing, with what it may open and what is lent" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+        let w = open_window(move with_bot(true)?)
+        let n = w.s.system.bots.ticked.len()
+        assert w.press("a-rather-long-name-of-a-site-1") == "" && w.s.system.bots.ticked.len() == n + 1
+        assert w.press("1 week") == "" && w.s.system.bots.minutes == 10080
+        // Allow is a check first.
+        assert w.press("Allow") == ""
+        assert w.s.system.bots.allowing is .Some(a) && a.ids == ["id1"] && a.minutes == 10080
+        w.s.close()
+
+        let k = open_window(move with_bot(false)?)
+        k.s.path = [.Settings, .Sharing { page: .Share }]
+        assert k.press("A Helper with a rather long name of its own") == ""
+        assert k.s.path.len() == 3 && k.s.path[2] == (app.Page.Sharing { page: .Member { id: "bot" } })
+        assert all(mut k, ["Always available, "]) == "" && k.s.path.len() == 4 && k.s.path[3] == (app.Page.System { page: .BotAlways { member: "bot" } })
+        assert all(mut k, ["Back", "Using 1 logins"]) == "" && k.s.path[3] == (app.Page.System { page: .BotGrant { id: "g" } })
+        k.s.todo = []
+        assert all(mut k, ["Back", "End access"]) == "" && k.s.todo.len() == 1
+        assert k.s.todo[0] is .System { work } && work is .BotEnd { id } && id == "g"
+        k.s.todo = []
+        k.s.close()
+    }
+}

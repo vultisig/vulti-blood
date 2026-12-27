@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Of 221 features 203 are built, 13 in part, 0 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
+**Of 221 features 202 are built, 14 in part, 0 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
 **is not counted row by row yet**: it is few.
 
 "Built" means: the code is there and its tests pass on Linux, with no window.
@@ -25,8 +25,8 @@ Group C's rows were counted again on the 27th, with the panels and with this dev
 | A: first run, unlock, locked home, list, logins, emergency key, decoy | 85 | 3 | 0 | 1 | 89 |
 | B: generator, codes, passkeys, items, files, notes, folders, health, activity | 42 | 6 | 0 | 0 | 48 |
 | C: import, backup, sharing, devices, sync, inbox, co-signers | 38 | 1 | 0 | 3 | 42 |
-| D: SSH agent, browser, AutoFill, agents, settings, help | 38 | 3 | 0 | 1 | 42 |
-| **All** | **203** | **13** | **0** | **5** | **221** |
+| D: SSH agent, browser, AutoFill, agents, settings, help | 37 | 4 | 0 | 1 | 42 |
+| **All** | **202** | **14** | **0** | **5** | **221** |
 
 How it was counted: every row is in one of the three lists below, once, and the tables are made of them. This time by group C, after D's export: A's rows as A left them, but for those that
 another group built since (5, 30, 36, 40, 53, 125, 130, 131, 137); B's and D's from their reports (`screens-b.md`, `screens-d.md`), READ and not tried again row by row; C's by its own work.
@@ -65,6 +65,7 @@ Put back to "in part" on 27 December, since the code says so: 62, 65, 95, 177, 1
 | 177 | D | Make an SSH key on this Mac (Secure Enclave, Touch ID) | no Secret key in an open vault's + menu, so nobody can reach its form (the Mac's look branch adds it) |
 | 178 | D | Make an SSH key that two devices sign with | no Secret key in an open vault's + menu, so nobody can reach its form (the Mac's look branch adds it) |
 | 179 | D | Paste an existing SSH key; copy the public key | no Secret key in an open vault's + menu, so nobody can reach its form (the Mac's look branch adds it) |
+| 198 | D | Connect Claude Code, Codex or another agent by the bundled helper | Password health has no "Let an agent change them": the choice of the agent, and the text to copy that sets it up (HealthViews.swift 220 to 243) |
 | 212 | B | Last 100 events of this vault | not written: a locked code given, a device added, the decoy's count |
 
 ## Every row
@@ -96,7 +97,7 @@ Put back to "in part" on 27 December, since the code says so: 62, 65, 95, 177, 1
 | SSH agent | 4 | 3 | 0 | 0 | 175 b, 176 b, 177 p, 178 p, 179 p, 180 b, 181 b |
 | Browser extension | 12 | 0 | 0 | 0 | 182 b, 183 b, 184 b, 185 b, 186 b, 187 b, 188 b, 189 b, 190 b, 191 b, 192 b, 193 b |
 | AutoFill (system) | 4 | 0 | 0 | 0 | 194 b, 195 b, 196 b, 197 b |
-| AI agent tools | 10 | 0 | 0 | 0 | 198 b, 199 b, 200 b, 201 b, 202 b, 203 b, 204 b, 205 b, 206 b, 207 b |
+| AI agent tools | 9 | 1 | 0 | 0 | 198 p, 199 b, 200 b, 201 b, 202 b, 203 b, 204 b, 205 b, 206 b, 207 b |
 | Health report | 4 | 0 | 0 | 0 | 208 b, 209 b, 210 b, 211 b |
 | Activity | 0 | 1 | 0 | 0 | 212 p |
 | Settings, help and the app itself | 8 | 0 | 0 | 1 | 213 b, 214 x, 215 b, 216 b, 217 b, 218 b, 219 b, 220 b, 221 b |
@@ -286,7 +287,6 @@ Put back to "in part" on 27 December, since the code says so: 62, 65, 95, 177, 1
 | 195 | D | Fill a password in Safari or an app |
 | 196 | D | A warning when the site is only similar; search for another |
 | 197 | D | Fill a one-time code (macOS 15 or newer), waiting for the other device |
-| 198 | D | Connect Claude Code, Codex or another agent by the bundled helper |
 | 199 | D | Allow an agent: which logins, for how long |
 | 200 | D | Banner while an agent has access; End |
 | 201 | D | An agent changes a password: start, fill, commit or abort |
