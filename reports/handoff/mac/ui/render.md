@@ -171,4 +171,16 @@ Motion itself has no Objective-C of its own; the branch also holds `vulti/ui-sys
 3. System settings, "Reduce motion" on: the pages fade where they stand, no travel.
 4. `lock`: take the screen at 60 frames a second and look at the first three frames after the list goes: one plain box, no letter and no row.
 5. Memory a second and a half after the last frame of `pages`: back where `push` ends?
-6. A password shown with `v.secret_text`: its letters look and stand as before. Their runs are now marked as a secret's, so the host sets each anew instead of keeping it: does the frame's work grow visibly while one is shown and something moves?
+6. A password shown with `v.secret_text`: its letters look and stand as before. Their runs are now marked as a secret's, so the host sets each anew at every frame it draws. What that costs (the two scenes are in `a425c6c2`, not in `5bdff386`): `./ui-frames --seconds 6 letters secret`, three times. Same page, 64 characters, plain and secret; send both `work`, `submit` and the late frames.
+
+## 5g. The start with Metal on another thread (`BLOOD_UI_METAL_EARLY=1`; `vulti/ui-motion` `a425c6c2`)
+
+Off unless that variable is `1`. Never compiled on a Mac: only the thread's own part of `metal_mac.m` was type-checked, against hand-written stubs (`mac/ui-probes/render/check-early.sh`).
+
+1. Does it build? Then the toolkit's Mac tests, with and without the variable.
+2. The same program ten times each way, `BLOOD_UI_START=1` set in both, one after the other in turn, so that nothing else tells them apart. Compare `Metal: the first pipeline` or `the page's view`, `first frame: the other pipelines`, and `the window is ordered front`. With the variable new steps appear: `Metal: begun on another thread`, `beside: the device`, `beside: a page's other pipelines`.
+3. The same under a name never run before (as `sysprobe start` does), three times each way: there the pipelines are slow and the gain should be largest.
+4. Memory at rest after ten seconds, both ways: it makes up to four pipelines that a page may not need.
+5. Open a second window, and close the first within its first second: no crash, both draw.
+
+**It is worth keeping if the window comes 5 ms or more sooner in the middle of ten.** Below that I take it out again.

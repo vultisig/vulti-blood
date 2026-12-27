@@ -104,6 +104,8 @@ Work of the app and the toolkit for one frame, without a window, 120 Hz, release
 | `rows` | 0.035 | 0.177 | 0.209 |
 | `lock` | 0.022 | 0.077 | 0.097 |
 
+**A shown password of 64 characters**, since its runs are marked as a secret's: the encoder's part goes from about 18 to 22 µs a frame (three runs each, same machine), 4 µs of 8,300. What the Mac's text system takes to set 64 letters anew at every frame cannot be measured here; it is the larger part by far, and has a pair of scenes now (`letters`, `secret`).
+
 A refresh at 120 Hz is 8.3 ms. So a page costs under a third of the way the bench did it before. `rows` allocates once, when the first interrupted move is interrupted.
 
 **Not built:** the swipe that follows the fingers (second stage). Colour under the pointer still changes at once, as the Mac's own lists do.
