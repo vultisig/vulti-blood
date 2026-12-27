@@ -29,4 +29,14 @@ run "$t/vulti-native-host.exe" talk "$B" abc | is "a second app leaves the first
 run "$t/vulti-native-host.exe" talk "$B" stop | is "it stops" "browser-:pots"
 for _ in $(seq 60); do kill -0 $app 2>/dev/null || break; sleep 0.1; done; if kill -0 $app 2>/dev/null; then echo hangs; kill $app; else tr -d '\r' < "$t/said"; fi | is "and ends" "stopped; another process had a socket: false"
 ls "$t" | grep -c '\.sock$' | is "and its sockets' files are gone" 0
+# The helpers themselves, built to go where a variable says.
+mkdir "$t/h"; f="$f\\h"; cp "$p/test-helpers/"*.exe "$t/h/"; export VULTI_BROWSER_SOCKET="$f\\browser.sock" VULTI_AGENT_SOCKET="$f\\agent.sock"
+run "$F/chrome.exe" host "$f\\vulti-native-host.exe" '{"type":"query"}' | is "the native host says that the app is not there" "$(printf '{"ok":false,"error":"Vulti app did not start"}\nended 0')"
+printf '{"id":7,"x":1}\n' | run "$t/h/vulti-mcp.exe" | is "so does the MCP server" '{"jsonrpc":"2.0","id":7,"error":{"code":-32000,"message":"The Vulti app did not start"}}'
+"$p/keys-port.exe" door "$f" > "$t/said" 2>&1 & app=$!; for _ in $(seq 50); do [ -e "$t/h/agent.sock" ] && break; sleep 0.1; done
+run "$F/chrome.exe" host "$f\\vulti-native-host.exe" abc defg | is "the native host carries a browser's messages, and is known as a browser's" "$(printf 'browser+:cba\nbrowser+:gfed\nended 0')"
+run "$t/chrome.exe" host "$f\\vulti-native-host.exe" abc | is "of a program that is no browser it is not" "$(printf 'browser-:cba\nended 0')"
+run "$F/chrome.exe" host "$f\\vulti-native-host.exe" '#1048000' '#1048577' abc | is "one over 1 MiB is refused and the next goes on" "$(printf 'browser+:%s and 1048009 bytes\n{"ok":false,"error":"Message too large"} and 40 bytes\nbrowser+:cba\nended 0' "$(printf 'x%.0s' $(seq 51))")"
+printf 'abc\n\ndefg\n' | run "$t/h/vulti-mcp.exe" | is "the MCP server carries lines" "$(printf 'agent-:cba\nagent-:gfed')"
+printf 'stop\n' | run "$t/h/vulti-mcp.exe" | is "and it stops" "agent-:pots"; wait $app
 rm -r "$F"; echo "$good good, $bad bad"; [ $bad = 0 ]
