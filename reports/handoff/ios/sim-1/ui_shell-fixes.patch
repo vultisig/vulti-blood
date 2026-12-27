@@ -1,0 +1,205 @@
+diff --git a/ios/ui_shell/drive.m b/ios/ui_shell/drive.m
+index 53a8723c..963bcb73 100644
+--- a/ios/ui_shell/drive.m
++++ b/ios/ui_shell/drive.m
+@@ -1,5 +1,7 @@
+ // Works the app in the simulator by a script, for a machine with nobody at it: VB_SCRIPT is its lines, or a file's with VB_SCRIPT=@PATH.
+ //   press NAME    what VoiceOver would press: the first control of that name    type TEXT    by the keyboard's own way in    until NAME    two minutes at most
++//   touch X Y    a finger down and up there    scroll DY X Y    what is under X Y moves by DY    back    the left edge's swipe, its end
++//   size W H    the view's room, changed while it runs (0 0: the window's again)
+ //   wait MS    picture    a picture is chosen    choose FILE    one that the app saved    tree    VoiceOver's names, on stderr, without their values: one may be a secret
+ //   leave    only phone_walk.blood does it: in the simulator somebody presses Home    #    nothing
+ // Each line is said on stderr as "drive: LINE: done" or ": NO". Only in the simulator's builds (build.sh), with test vaults.
+@@ -14,6 +16,11 @@ static void say(NSString *form, ...) {
+     va_end(all);
+ }
+ 
++@interface BloodView (Drive)
++- (void)point:(uint32_t)kind at:(CGPoint)p;     // BloodView.m has them: where a finger's place and a key go on to Blood
++- (void)press:(int32_t)key mods:(uint32_t)mods;
++@end
++
+ @interface UIAccessibilityElement (Drive)
+ - (BOOL)accessibilityActivates;     // BloodView's elements have it
+ @end
+@@ -58,7 +65,40 @@ static void step(BloodView *view, NSArray<NSString *> *lines, NSUInteger at, int
+         [view post:3 bytes:nil];
+     } else if ([what isEqualToString:@"choose"]) {
+         [view post:4 bytes:[rest dataUsingEncoding:NSUTF8StringEncoding]];
++    } else if ([what isEqualToString:@"touch"]) {
++        // A finger down and up at a place, from where BloodView hands it to Blood: UIKit's own way to the view is not walked.
++        NSArray<NSString *> *xy = [rest componentsSeparatedByString:@" "];
++        done = xy.count == 2;
++        if (done) {
++            CGPoint p = CGPointMake(xy[0].doubleValue, xy[1].doubleValue);
++            [view point:4 at:p];
++            [view point:5 at:p];
++        }
++    } else if ([what isEqualToString:@"scroll"]) {
++        // The hidden scroller is moved as a fling's end would move it, and BloodView reads it.
++        UIScrollView *under = nil;
++        for (UIView *v in view.subviews) if ([v isKindOfClass:UIScrollView.class]) under = (UIScrollView *)v;
++        NSArray<NSString *> *of = [rest componentsSeparatedByString:@" "];
++        done = under != nil && of.count == 3;
++        // Where the finger is: what is under it moves.
++        if (done) [view point:3 at:CGPointMake(of[1].doubleValue, of[2].doubleValue)];
++        CGPoint at = under.contentOffset;
++        if (done) [under setContentOffset:CGPointMake(at.x, at.y + of[0].doubleValue) animated:YES];
++        wait = 0.8;
++    } else if ([what isEqualToString:@"back"]) {
++        // What the swipe from the left edge sends when it has gone far enough.
++        [view press:27 mods:0];
++    } else if ([what isEqualToString:@"size"]) {
++        // The room changes while the app runs, as when a phone folds open: the view's own frame in its window. "size 0 0": the window's again.
++        NSArray<NSString *> *wh = [rest componentsSeparatedByString:@" "];
++        CGRect all = view.window.bounds;
++        double w = wh.count == 2 ? wh[0].doubleValue : 0, h = wh.count == 2 ? wh[1].doubleValue : 0;
++        view.frame = w > 0 && h > 0 ? CGRectMake(0, 0, w, h) : all;
++        say(@"drive:   the view is %.0f by %.0f", view.bounds.size.width, view.bounds.size.height);
+     } else if ([what isEqualToString:@"tree"]) {
++        UIEdgeInsets in = view.safeAreaInsets;
++        say(@"drive:   room %.0f by %.0f in a window of %.0f by %.0f, at %.0fx; inside %.0f %.0f %.0f %.0f (left top right bottom)", view.bounds.size.width, view.bounds.size.height,
++            view.window.bounds.size.width, view.window.bounds.size.height, view.traitCollection.displayScale, in.left, in.top, in.right, in.bottom);
+         for (UIAccessibilityElement *e in view.accessibilityElements) {
+             CGRect r = e.accessibilityFrameInContainerSpace;
+             say(@"drive:   %.0f %.0f %.0f %.0f \"%@\"%@", r.origin.x, r.origin.y, r.size.width, r.size.height, e.accessibilityLabel,
+diff --git a/ios/ui_shell/entry.blood b/ios/ui_shell/entry.blood
+index 5812c5db..2a1a28d5 100644
+--- a/ios/ui_shell/entry.blood
++++ b/ios/ui_shell/entry.blood
+@@ -12,6 +12,8 @@ struct Phone { front: Front, view: ui.ios.Surface<Msg>, kept: u64 }
+ /// What the layers hold from one event to the next.
+ struct Kept {
+     folder: str
++    /// "26.6 (1)", out of the bundle; empty: not said.
++    version: str
+     keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>
+     table: std.sync.Shared<std.sync.Mutex<app.host.Table>>
+     jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>
+@@ -92,7 +94,20 @@ fn words(inside: str, person: str) -> app.words.Words needs { std.sys.Fs } {
+     app.words.Words.read(language, json) ?? app.words.Words.english()
+ }
+ 
+-/// `begun`, from main.m: the app's folder, the bundle's folder, the person's language and `dark` or `light`, a line each. 0: it cannot be.
++/// What the system is asked, on the phone: STAND-IN, the walks' `Desk`, but for what main.m said at the start.
++layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, move version: str): app.host.Host needs { std.sys.Fs, std.os.Libc } {
++    fn start(move job: ui_shell.jobs.Job) -> u64 { provide { app.host.Desk(root.clone(), table) } { app.host.Host.start(move job) } }
++    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> { provide { app.host.Desk(root.clone(), table) } { app.host.Host.answer(ticket) } }
++    fn leave(ticket: u64) { provide { app.host.Desk(root.clone(), table) } { app.host.Host.leave(ticket) } }
++    fn end(move a: ui_shell.jobs.Answer) { provide { app.host.Desk(root.clone(), table) } { app.host.Host.end(move a) } }
++    fn now(ask: app.host.Now) -> app.host.Said {
++        if ask is .Version { return if version.is_empty() { .No } else { .Text { text: version.clone() } } }
++        provide { app.host.Desk(root.clone(), table) } { app.host.Host.now(ask) }
++    }
++}
++
++/// `begun`, from main.m: the app's folder, the bundle's folder, the person's language, `dark` or `light`, and (it may be missing) the
++/// bundle's version, a line each. 0: it cannot be.
+ @export("blood_ios_open") pub fn phone_open(begun: [u8]) -> u64 {
+     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { opened(begun) }
+ }
+@@ -100,7 +115,7 @@ fn words(inside: str, person: str) -> app.words.Words needs { std.sys.Fs } {
+ fn opened(begun: [u8]) -> u64 needs { std.sys.Fs, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+     let told = std.text.from_utf8_slice(begun) ?? return 0
+     let line = told.split("\n")
+-    if line.len() != 4 || !line[0].starts_with("/") { return 0 }
++    if (line.len() != 4 && line.len() != 5) || !line[0].starts_with("/") { return 0 }
+     let folder: str = line[0].clone()
+     let .Some(k) = move soft(folder) else { return 0 }
+     let keys = std.sync.Shared.new_mutex<app.device.Soft>(move k)
+@@ -118,6 +133,7 @@ fn opened(begun: [u8]) -> u64 needs { std.sys.Fs, std.sys.Random, std.os.Libc, s
+     }
+     let kept = match std.hot.try_box_new_shared<Kept>(Kept {
+         folder: folder.clone()
++        version: if line.len() == 5 { line[4].clone() } else { "" }
+         keys: move keys
+         table: std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+         jobs: move jobs, answers: move answers, threads: move threads, bell
+@@ -146,7 +162,7 @@ fn event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, te
+     std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
+         let (folder, bell) = (k.folder.clone(), k.bell)
+         if kind == ui.ios.EV_EXTERNAL && (a == PICTURE || a == CHOSEN) { chosen(folder, a, text) }
+-        provide { app.device.Folder(folder.clone()), app.device.Guarded(k.keys), app.device.Nowhere, app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), k.table), app.link.Shelf("$folder/link", "This device") } {
++        provide { app.device.Folder(folder.clone()), app.device.Guarded(k.keys), app.device.Nowhere, app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, OnPhone(folder.clone(), k.table, k.version.clone()), app.link.Shelf("$folder/link", "This device") } {
+         provide { Lanes(k.jobs, k.answers), Told(k.told) } {
+             std.hot.with_box_mut<Phone, u32>(h, |mut d: Phone| -> u32 { turn(mut d, h, ev, text, still, bell) })
+         } }
+@@ -274,7 +290,7 @@ fn left(h: u64) {
+ }
+ 
+ fn ended(move k: Kept) {
+-    let Kept { folder: _, keys, table, jobs, answers, threads, bell: _, told } = move k
++    let Kept { folder: _, version: _, keys, table, jobs, answers, threads, bell: _, told } = move k
+     // The threads end what they are at, and then find nothing more.
+     jobs.with({ j => std.sync.Channel.close(j) })
+     Vec.drain_with(move threads) { move t => std.sys.Thread.join(move t) }
+diff --git a/ios/ui_shell/main.m b/ios/ui_shell/main.m
+index aa75281e..2636ba4b 100644
+--- a/ios/ui_shell/main.m
++++ b/ios/ui_shell/main.m
+@@ -22,8 +22,10 @@ - (void)loadView {
+     BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+     // A folder of the test's own, beside where the app's will be: its keys are software's, in a file.
+     NSString *home = [NSString stringWithFormat:@"%@/Library/Application Support/%@/test", NSHomeDirectory(), Name];
+-    NSString *begun = [NSString stringWithFormat:@"%@\n%@\n%@\n%@", home, NSBundle.mainBundle.resourcePath,
+-                       NSLocale.preferredLanguages.firstObject ?: @"en", dark ? @"dark" : @"light"];
++    NSDictionary *info = NSBundle.mainBundle.infoDictionary;
++    NSString *begun = [NSString stringWithFormat:@"%@\n%@\n%@\n%@\n%@ (%@)", home, NSBundle.mainBundle.resourcePath,
++                       NSLocale.preferredLanguages.firstObject ?: @"en", dark ? @"dark" : @"light",
++                       info[@"CFBundleShortVersionString"] ?: @"?", info[@"CFBundleVersion"] ?: @"?"];
+     BloodView *view = [[BloodView alloc] initWithState:[begun dataUsingEncoding:NSUTF8StringEncoding]];
+     _blood = view;
+     self.view = view;
+@@ -49,7 +51,7 @@ - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfac
+ @end
+ 
+ @interface Scene : UIResponder <UIWindowSceneDelegate>
+-@property(strong) UIWindow *window;
++@property(nonatomic, strong) UIWindow *window;
+ @end
+ 
+ @implementation Scene {
+diff --git a/ios/ui_shell/run.sh b/ios/ui_shell/run.sh
+index c6bef082..aba2665c 100755
+--- a/ios/ui_shell/run.sh
++++ b/ios/ui_shell/run.sh
+@@ -4,10 +4,12 @@
+ set -eu
+ dev=${1:?a simulator} app=${2:?the app} shots=${3:?a folder for pictures} script=${4:-}; id=$(plutil -extract CFBundleIdentifier raw -o - "$app/Info.plist")
+ case "$id" in org.vulti.blood.*) ;; *) echo "run: $id is not the experiment's" >&2; exit 1 ;; esac
+-mkdir -p "$shots"; xcrun simctl bootstatus "$dev" -b >/dev/null
++mkdir -p "$shots"; shots=$(cd "$shots" && pwd); xcrun simctl bootstatus "$dev" -b >/dev/null
+ [ -z "${FRESH:-}" ] || xcrun simctl uninstall "$dev" "$id" || true
+ xcrun simctl install "$dev" "$app"
+ [ -z "$script" ] || script=$(cat "$script")
+ SIMCTL_CHILD_CFLOG_FORCE_STDERR=YES SIMCTL_CHILD_VB_SCRIPT=$script xcrun simctl launch --terminate-running-process --stderr="$shots/log.txt" "$dev" "$id"
+-i=0; while [ $i -lt "${TIME:-40}" ]; do i=$((i + 1)); xcrun simctl io "$dev" screenshot "$shots/$(printf %03d $i).png" >/dev/null 2>&1 || true; sleep 1; done
++i=0; while [ $i -lt "${TIME:-40}" ]; do i=$((i + 1)); xcrun simctl io "$dev" screenshot ${SCREEN:+--display="$SCREEN"} "$shots/$(printf %03d $i).png" >/dev/null 2>&1 || true; sleep 1; done
++# simctl opens a --stderr under /tmp or /private/tmp inside the simulator's own folder, not the Mac's.
++[ -f "$shots/log.txt" ] || cp "$(xcrun simctl getenv "$dev" HOME)/${shots#/private/}/log.txt" "$shots/log.txt" 2>/dev/null || echo "run: no log" >&2
+ grep -E 'drive:|Vulti Blood' "$shots/log.txt" || true
+diff --git a/ios/ui_shell/workspace.sh b/ios/ui_shell/workspace.sh
+index eb449384..57a9880b 100755
+--- a/ios/ui_shell/workspace.sh
++++ b/ios/ui_shell/workspace.sh
+@@ -1,13 +1,18 @@
+ #!/bin/sh
+ # workspace.sh FOLDER      blood/ui_app's workspace, made the iPhone app: another entry, and the toolkit of branch vulti/ui-ios.
+ # Needs what blood/ui_app/workspace.sh needs: BLOOD_SRC, a clone of vultisig/blood that has PIN below, and BLOOD_STD_STORE.
+-# UI_TREE=FOLDER takes the toolkit from a checkout as it lies there, for whoever works on it.
++# UI_TREE=FOLDER takes the toolkit from a checkout as it lies there, for whoever works on it. VB_LOOK: below.
+ set -eu
+ # vulti/ui-ios.
+ PIN=65272463328f999692bd0cf92cf01e95757fe1a1
+ here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../..
+ # The stand-ins of core/, not the Mac's: VB_FOR is what the app's own script asks.
+-VB_FOR=ios UI_REV=${UI_REV:-$PIN} "$root/blood/ui_app/workspace.sh" "$to"; to=$(cd "$to" && pwd)
++# The look: the owner's red for every Blood app, a patch of screens/look.blood that goes onto the workspace's copy alone.
++# VB_LOOK=<another patch of blood/ui_app/screens/look.blood>, or VB_LOOK=none for the screens as the repository has them.
++look=${VB_LOOK:-$root/reports/handoff/ios/red-look-1/red-palette.patch}
++mkdir -p "$to"
++if [ "$look" = none ]; then set --; else sed 's#\([ab]\)/blood/ui_app/#\1/#' "$look" > "$to/look.patch"; set -- "$to/look.patch"; fi
++VB_FOR=ios UI_REV=${UI_REV:-$PIN} "$root/blood/ui_app/workspace.sh" "$to" "$@"; to=$(cd "$to" && pwd)
+ if [ -n "${UI_TREE:-}" ]; then rm -rf "$to/pkg/ui"; cp -R "$UI_TREE/pkg/ui" "$to/pkg/ui"; fi
+ python3 - "$to/app/package.blood" "$here/package.blood" <<'P'
+ import re, sys

@@ -1,0 +1,36 @@
+drive: until Unlock: done
+drive:   the view is 300 by 500
+drive: size 300 500: done
+drive: wait 1500: done
+drive:   119 64 61 12 "software key"
+drive:   114 200 72 31 "VULTI"
+drive:   16 271 124 60 "Site, App or File"
+drive:   150 271 96 60 "Get" button
+drive:   150 341 96 60 "Add" button
+drive:   256 287 28 28 "Help: While locked" button
+drive:   16 421 130 44 "Unlock" button
+drive:   158 421 130 44 "Scan" button
+drive:   87 491 93 9 "Needs your key"
+drive:   185 485 28 15 "Help: Unlocking" button
+drive:   246 84 44 44 "Inbox" button
+drive: tree: done
+drive:   the view is 402 by 700
+drive: size 402 700: done
+drive: wait 1500: done
+drive:   the view is 402 by 874
+drive: size 0 0: done
+drive: wait 1500: done
+drive:   170 64 61 12 "software key"
+drive:   165 200 72 31 "VULTI"
+drive:   16 418 226 60 "Site, App or File"
+drive:   252 418 96 60 "Get" button
+drive:   252 488 96 60 "Add" button
+drive:   358 434 28 28 "Help: While locked" button
+drive:   65 568 130 44 "Unlock" button
+drive:   207 568 130 44 "Scan" button
+drive:   138 639 93 14 "Needs your key"
+drive:   236 632 28 28 "Help: Unlocking" button
+drive:   182 680 37 12 "Version 26.6 (1)"
+drive:   348 84 44 44 "Inbox" button
+drive: tree: done
+drive: end

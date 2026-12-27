@@ -1,0 +1,31 @@
+diff --git a/pkg/ui/ios/BloodView.m b/pkg/ui/ios/BloodView.m
+index 961b1b0f..65f754bc 100644
+--- a/pkg/ui/ios/BloodView.m
++++ b/pkg/ui/ios/BloodView.m
+@@ -1,3 +1,5 @@
++// memset_s is there only for who asks for it, before the first header.
++#define __STDC_WANT_LIB_EXT1__ 1
+ #import "BloodView.h"
+ #import "BloodApp.h"
+ #import "../mac/ui_abi.h"
+@@ -334,7 +336,8 @@ - (void)fail:(NSString *)why {
+ - (void)layoutSubviews {
+     [super layoutSubviews];
+     CGSize size = CGSizeMake(floor(self.bounds.size.width), floor(self.bounds.size.height));
+-    CGFloat scale = self.window.screen.nativeScale;
++    // The scale of the screen the view is on now: a phone that folds has two.
++    CGFloat scale = self.traitCollection.displayScale;
+     if (_dead || _away || !self.window || size.width < 1 || size.height < 1 || scale <= 0) return;
+     if (_handle && _renderer && CGSizeEqualToSize(_size, size) && _scale == scale) { [self edges]; return; }
+     [self letGo];
+@@ -428,7 +431,9 @@ - (void)keyboard:(NSNotification *)notification {
+ 
+ - (void)edges {
+     if (!_handle) return;
+-    CALayer *now = _above.layer.presentationLayer ?: _above.layer;
++    // Where the keyboard is on the glass while it moves; otherwise where the layout has just put the guide. What is on the glass is a frame
++    // behind: after the view's room changed (a phone that folds open) it still said the room of before, and no frame followed to say otherwise.
++    CALayer *now = CACurrentMediaTime() < _keyboardMoves ? (_above.layer.presentationLayer ?: _above.layer) : _above.layer;
+     CGFloat covered = MAX(self.bounds.size.height - CGRectGetMaxY(now.frame), 0);
+     UIEdgeInsets safe = self.safeAreaInsets;
+     // With no keyboard the guide stops at the safe area, which is said already.
