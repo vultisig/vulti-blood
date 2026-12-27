@@ -102,8 +102,45 @@ index 8169ce5..372af03 100644
  fn wipe_wholes(mut all: Vec<Whole>) { for w in mut all { w.wipe() } }
  
  /// `EntryList.new`
+diff --git a/blood/ui_app/core/files.blood b/blood/ui_app/core/files.blood
+index 81e205a..982499a 100644
+--- a/blood/ui_app/core/files.blood
++++ b/blood/ui_app/core/files.blood
+@@ -5,8 +5,9 @@ pub layer Png: Pictures {
+     fn code_in(bytes: [u8]) -> Option<str> {
+         let p = png_pixels(bytes)?
+         defer p.rgba.zeroize()
+-        let q = app.qr.found(p)?
+-        let t = app.qr.decode(q)?
++        // A picture of a code and nothing else; or a code on a page, beside other things, at any size (`qrTexts` asks the Mac for these).
++        let clean = if app.qr.found(p) is .Some(q) { app.qr.decode(q) } else { Option<Vec<u8>>.None }
++        let t = clean ?? on_a_page(mut p)?
+         defer t.zeroize()
+         let link = std.text.from_utf8_slice(t) ?? ""
+         // A Vulti code is drawn under its vulti.org link (`codeFromLink`).
+@@ -15,6 +16,20 @@ pub layer Png: Pictures {
+     fn pixels(bytes: [u8]) -> Option<app.keys.Pixels> { png_pixels(bytes) }
+ }
+ 
++/// ZXing's reader: of several codes a 2FA setup's goes first, as `SetupCode.find` looks through all of them.
++fn on_a_page(mut p: app.keys.Pixels) -> Option<Vec<u8>> {
++    // It does not look at how clear a point is: what is seen through is white, as a page is.
++    for i in 0..p.rgba.len() / 4 {
++        let a = p.rgba[4 * i + 3].to_u32()
++        if a < 255 { for k in 0..3 { p.rgba[4 * i + k] = ((p.rgba[4 * i + k].to_u32() * a + 255 * (255 - a)) / 255).to_u8() } }
++    }
++    let all = zxing.Reader.new().all(p.rgba, p.width, p.height)
++    defer { for t in mut all { std.text.zeroize(mut t) } }
++    let first: u64 = 0
++    for i in 0..all.len() { if sites.lower(all[i][0..all[i].floor_char_boundary(std.num.min(all[i].len(), 10))]) == "otpauth://" { first = i; break } }
++    if all.is_empty() { .None } else { .Some(std.bytes.of_str(all[first])) }
++}
++
+ fn png_pixels(bytes: [u8]) -> Option<app.keys.Pixels> {
+     let i = try { image.decode(bytes, image.Caps.default())? } catch { _ => return .None }
+     .Some(app.keys.Pixels { width: i.w.to_u64(), height: i.h.to_u64(), rgba: move i.pixels })
 diff --git a/blood/ui_app/core/fill.blood b/blood/ui_app/core/fill.blood
-index de5e28f..77cfdae 100644
+index 5e29198..3d1d287 100644
 --- a/blood/ui_app/core/fill.blood
 +++ b/blood/ui_app/core/fill.blood
 @@ -162,7 +162,7 @@ pub fn turn(mut f: Flow, now: u64) needs { app.device.Disk, app.host.Host, key_s
@@ -190,11 +227,72 @@ index de5e28f..77cfdae 100644
      out
  }
  fn recent_first(mut all: Vec<app.quick.Found>) {
+diff --git a/blood/ui_app/on_mac/host_mac.blood b/blood/ui_app/on_mac/host_mac.blood
+index 16bfffc..2710c30 100644
+--- a/blood/ui_app/on_mac/host_mac.blood
++++ b/blood/ui_app/on_mac/host_mac.blood
+@@ -115,7 +115,9 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
+             }
+             .InstallExtension => {
+                 if inside.is_empty() { return .No }
+-                let from = "$inside/Resources/BrowserExtension"
++                // Safari's extension has the same files: where it is in the bundle, they are there alone.
++                let from = "$inside/PlugIns/VultiSafari.appex/Contents/Resources"
++                if !((try { std.sys.Fs.exists("$from/manifest.json")? } catch { _ => false })) { from = "$inside/Resources/BrowserExtension" }
+                 let replaced = app.extension.install(from, support)
+                 let _ = app.extension.hosts(from, library, "$inside/MacOS/vulti-native-host")
+                 yes(replaced == .Some(true))
+diff --git a/blood/ui_app/on_mac/watched.blood b/blood/ui_app/on_mac/watched.blood
+index 0555fd5..8a9f68a 100644
+--- a/blood/ui_app/on_mac/watched.blood
++++ b/blood/ui_app/on_mac/watched.blood
+@@ -30,7 +30,10 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.
+         let d = app.doors.desk()
+         defer app.doors.end(move d)
+         let support = app.own_name.folder(home)
+-        let ended = if inside.is_empty() { Option<ui_shell.wait.Semaphore>.None } else { app.doors_mac.serve(d, app.doors.places(home, "$inside/MacOS")) }
++        let doors = app.doors.places(home, "$inside/MacOS")
++        // Safari's, where the bundle has that extension.
++        if app.doors.safari(app.keys_mac.folders(home).1, inside) is .Some(p) { if (try std.sys.Fs.exists(p.executable)) is .Ok(yes) { if yes { doors.push(p) } } }
++        let ended = if inside.is_empty() { Option<ui_shell.wait.Semaphore>.None } else { app.doors_mac.serve(d, move doors) }
+         // Before the first window. Without it no export comes in, and nothing else changes.
+         let _ = ui_shell.exchange.listen(b)
+         let code = told(b, d, support)
+diff --git a/blood/ui_app/package.blood b/blood/ui_app/package.blood
+index 1acde95..28a9fb2 100644
+--- a/blood/ui_app/package.blood
++++ b/blood/ui_app/package.blood
+@@ -9,6 +9,7 @@ Package {
+         Dep { name: "ui.app", allow_ffi: true }
+         Dep { name: "ui.tokens" }
+         Dep { name: "image" }
++        Dep { name: "zxing", allow_ffi: true }
+         Dep { name: "ui_shell", allow_ffi: true }
+         Dep { name: "ui_keys", allow_ffi: true, caps: [.Env, .Fs, .Random, .Stdio] }
+         Dep { name: "xchacha", allow_ffi: true }
+diff --git a/blood/ui_app/screens/d_sockets.blood b/blood/ui_app/screens/d_sockets.blood
+index 6527a06..012fdd3 100644
+--- a/blood/ui_app/screens/d_sockets.blood
++++ b/blood/ui_app/screens/d_sockets.blood
+@@ -122,6 +122,13 @@ pub fn places(home: str, programs: str) -> Vec<Place> {
+     ]
+ }
+ 
++/// Where the Safari extension comes in (`startSafari`, BrowserService.swift 74 to 89): the app group's folder, which its sandbox lets it reach. `inside`: the
++/// bundle's Contents. It is no helper that a browser started, so an agent's fill is not answered there. None in a build with no app group.
++pub fn safari(group: str, inside: str) -> Option<Place> {
++    if !group.starts_with("/") || !inside.starts_with("/") { return .None }
++    .Some(Place { from: .Safari, path: "$group/safari.sock", executable: "$inside/PlugIns/VultiSafari.appex/Contents/MacOS/VultiSafari", identifier: app.own_name.SAFARI.clone() })
++}
++
+ /// Opens the doors and serves them until `stop`: on a thread of its own, since it waits. A door that cannot be
+ /// opened is left out, as the Swift does; one that another process has is said (`was_taken`). The SSH agent's comes and goes as `ssh` says. False: the system took the poller
+ /// away; then nobody is heard any more.
 diff --git a/blood/ui_app/screens/d_work.blood b/blood/ui_app/screens/d_work.blood
-index 47b3e88..f424511 100644
+index 59c88af..12941e3 100644
 --- a/blood/ui_app/screens/d_work.blood
 +++ b/blood/ui_app/screens/d_work.blood
-@@ -127,7 +127,8 @@ fn home(s: app.App, page: str, username: str) -> str {
+@@ -128,7 +128,8 @@ fn home(s: app.App, page: str, username: str) -> str {
  /// What the vault or the store has to say before anybody is asked: an answer, or what the person is asked first.
  fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.browser.Answer> needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } {
      let open = s.open.there()
@@ -204,7 +302,7 @@ index 47b3e88..f424511 100644
      match w {
          .Status => .Err(.Status { locked: .Some(!open) })
          .Query { host } => {
-@@ -147,7 +148,7 @@ fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.bro
+@@ -148,7 +149,7 @@ fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.bro
              if password.is_empty() { return .Err(fail_with("Not a site")) }
              let h = site(host) ?? { return .Err(fail_with("Not a site")) }
              // The page it was saved on is the login's Site, as the Add form has it.
@@ -213,6 +311,65 @@ index 47b3e88..f424511 100644
              .Ok(ask(s.words.with("Save {0}", [h])))
          }
          .Edit { host, before, username, password, site: to } => {
+diff --git a/blood/ui_app/tests/core_tests.blood b/blood/ui_app/tests/core_tests.blood
+index ba52481..5aba128 100644
+--- a/blood/ui_app/tests/core_tests.blood
++++ b/blood/ui_app/tests/core_tests.blood
+@@ -302,3 +302,38 @@ test "a code of another encoder is read, and made again the same" {
+         assert app.qr.mask_of(x) == .Some(m) && (app.qr.decode(x) ?? []) == std.bytes.of_str(text)
+     }
+ }
++
++/// `q` on a page of w by h with its first point at (l, t), each module `num / den` points: grey at its edges, as a browser scales a picture; and a dark bar beside it.
++fn on_page(q: app.qr.Code, w: u64, h: u64, l: u64, t: u64, num: u64, den: u64, upside: bool) -> app.keys.Pixels {
++    let p = app.keys.Pixels { width: w, height: h, rgba: Vec.filled(4 * w * h, 255) }
++    for y in 0..h { for x in 0..w {
++        let sum: u64 = 0
++        // Sixteen places in each point.
++        for k in 0..16 {
++            let (sx, sy) = (4 * x + k % 4, 4 * y + k / 4)
++            if sx < 4 * l || sy < 4 * t { continue }
++            let (mx, my) = ((sx - 4 * l) * den / (4 * num), (sy - 4 * t) * den / (4 * num))
++            if mx < q.n && my < q.n { if q.at(mx, my) { sum += 1 } }
++        }
++        if x < l / 3 { sum = 16 }
++        let v = (255 - sum * 255 / 16).to_u8()
++        let at = 4 * ((if upside { h - 1 - y } else { y }) * w + x)
++        for i in 0..3 { p.rgba[at + i] = v }
++    } }
++    p
++}
++
++fn read_on(p: app.keys.Pixels) -> str { let b = app.device.png_of(p) ?? { return "no picture" }; provide { app.device.Png } { app.device.Pictures.code_in(b) } ?? "" }
++
++test "a code on a page is read at any place and size, beside other things; no code is found where there is none" {
++    let text = "otpauth://totp/Site:ana?secret=JBSWY3DPEHPK3PXP&issuer=Site"
++    let q = app.qr.encode(std.bytes.of_str(text)) ?? { assert false; return }
++    // Modules of 2 to 9 points, whole and not; and on its head.
++    for (num, den) in [(2u64, 1u64), (9, 4), (5, 2), (10, 3), (4, 1), (43, 10), (9, 1)] {
++        let side = q.n * num / den + 1
++        for upside in [false, true] { assert read_on(on_page(q, side + 61, side + 47, 37, 23, num, den, upside)) == text }
++    }
++    let bars = app.keys.Pixels { width: 120, height: 120, rgba: Vec.filled(4 * 120 * 120, 255) }
++    for i in 0u64..14400 { if i % 120 / 7 % 2 == 0 { bars.rgba[4 * i] = 0; bars.rgba[4 * i + 1] = 0; bars.rgba[4 * i + 2] = 0 } }
++    assert read_on(bars) == ""
++}
+diff --git a/blood/ui_app/tests/d_doors_tests.blood b/blood/ui_app/tests/d_doors_tests.blood
+index 22c80de..8b3c646 100644
+--- a/blood/ui_app/tests/d_doors_tests.blood
++++ b/blood/ui_app/tests/d_doors_tests.blood
+@@ -245,6 +245,11 @@ test "the helpers' places are the experiment's own, and none without a home" {
+     assert p[0].path == "${app.own_name.folder("/Users/a")}/browser.sock" && p[0].executable == "/A/Vulti Blood.app/Contents/MacOS/vulti-native-host" && p[0].identifier == "org.vulti.blood.native-host"
+     assert p[1].path == "${app.own_name.folder("/Users/a")}/agent.sock" && p[1].executable == "/A/Vulti Blood.app/Contents/MacOS/vulti-mcp" && p[1].identifier == "org.vulti.blood.mcp"
+     assert app.doors.places("", "/A").is_empty() && app.doors.places("/Users/a", "").is_empty()
++    let .Some(s) = app.doors.safari("/Users/a/Library/Group Containers/T.x", "/A/Vulti Blood.app/Contents") else { assert false; return }
++    assert s.from == .Safari && s.path == "/Users/a/Library/Group Containers/T.x/safari.sock" && s.identifier == app.own_name.SAFARI
++    assert s.executable == "/A/Vulti Blood.app/Contents/PlugIns/VultiSafari.appex/Contents/MacOS/VultiSafari"
++    // Without an app group there is no folder that both can reach.
++    assert app.doors.safari("", "/A").is_none() && app.doors.safari("/G", "").is_none()
+ }
+ 
+ test "a socket that another process answers on is left alone: its helpers go on, ours are said to be taken, and ending takes nothing away" {
 diff --git a/blood/ui_app/tests/d_ways_tests.blood b/blood/ui_app/tests/d_ways_tests.blood
 index df3fe25..d861254 100644
 --- a/blood/ui_app/tests/d_ways_tests.blood
@@ -281,10 +438,10 @@ index df3fe25..d861254 100644
 +    } catch { e => app.auto_tests.why(e) } }
 +}
 diff --git a/blood/ui_app/tests/wipes_tests.blood b/blood/ui_app/tests/wipes_tests.blood
-index 574278b..013cb1c 100644
+index ddb9975..e6c3a43 100644
 --- a/blood/ui_app/tests/wipes_tests.blood
 +++ b/blood/ui_app/tests/wipes_tests.blood
-@@ -94,10 +94,10 @@ const CASES: [str; 41] = ["found when it is there", "made here", "Put.Add", "Put
+@@ -94,10 +94,10 @@ const CASES: [str; 42] = ["found when it is there", "made here", "Put.Add", "Put
  @inline(never) fn wiped(k: u8, files: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } {
      match k {
          1 => { let s = secret(k); std.text.zeroize(mut s) }
@@ -297,3 +454,22 @@ index 574278b..013cb1c 100644
          6 => { let e = app.fill.End.Password { username: "", password: secret(k) }; e.wipe() }
          7 => { let e = app.fill.End.Code { code: secret(k) }; e.wipe() }
          8 => { let all: Vec<app.quick.Found> = []; all.push(found(k)); all.push(found(k)); app.quick.wipe(mut all) }
+diff --git a/blood/ui_app/workspace.sh b/blood/ui_app/workspace.sh
+index 927c4d5..180bc85 100755
+--- a/blood/ui_app/workspace.sh
++++ b/blood/ui_app/workspace.sh
+@@ -56,7 +56,7 @@ P
+ # name in one workspace are refused.
+ net="tls secure relaymap tcaddr nacl disco derp wireguard tcp6 tailcat libtailcat bonjour nearby nearby_apple here road"
+ rm -rf "$to/blood"
+-git -C "$root" archive "$rev" blood/xchacha blood/mlkem $(for n in $net; do echo "blood/net/$n"; done) | tar -xf - -C "$to"
++git -C "$root" archive "$rev" blood/xchacha blood/mlkem blood/pkg_zxing $(for n in $net; do echo "blood/net/$n"; done) | tar -xf - -C "$to"
+ # Their calls for C and for the harnesses are not wanted here: with the toolkit in the program each would be a root of it, and ask for C.
+ find "$to/blood" -name '*.blood' -exec sed -i.was '/^@export(/d' {} + ; find "$to/blood" -name '*.was' -exec rm {} +
+ cmp "$to/app/xchacha/xchacha.blood" "$to/blood/xchacha/xchacha.blood"
+@@ -69,4 +69,4 @@ for h in agent; do
+     (cd "$here/../helpers/$h" && ls *.blood | grep -v -e seam -e _tests -e '^package' | xargs tar -cf -) | tar -xf - -C "$to/app/$h"
+ done
+ for p in "$@"; do patch -s -d "$to/app" -p1 < "$p"; done
+-echo 'Workspace { members: ["pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "pkg/cbor", "shell/ui_shell", "shell/ui_keys", "blood/xchacha", "blood/mlkem", "blood/net/*", "app"] }' > "$to/workspace.blood"
++echo 'Workspace { members: ["pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "pkg/cbor", "shell/ui_shell", "shell/ui_keys", "blood/xchacha", "blood/mlkem", "blood/pkg_zxing", "blood/net/*", "app"] }' > "$to/workspace.blood"

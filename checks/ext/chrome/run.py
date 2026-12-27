@@ -5,10 +5,9 @@
 
 The released app's flows/drivers/sites.mjs walks its sites with its extension and an app that is a stand-in (fakeapp.mjs). Here a copy of it gets, in place of
 these two, the experiment's extension as it is installed (mac/ui-shell/extension/own.py, or --extension), Chromium's native messaging, and blood_app.mjs. Its
-expectations are not touched. --locked: the vault is locked, and the store answers; codes are kept on this device alone, or it would have half of each. A code of another device (s097 to s102): two Blood apps in one program.
+expectations are not touched, but for the one that a code is the last or the present one: the next is taken too. --locked: the vault is locked, and the store answers; codes are kept on this device alone, or it would have half of each. A code of another device (s097 to s102): two Blood apps in one program.
 --direct: no recorder between Chromium and vulti-native-host. What the messages were is not known then: only what the sites themselves saw is judged.
-A site that fails is run three times more by itself: the sites' own watcher looks every 40 ms, and on a busy machine a page can be sent and gone between two
-looks. Both counts are said. Exit 0: every site passed, at once or in all three, and nothing was told that the vault does not have."""
+A site that fails is run three times more by itself, for a busy machine's sake; both counts are said. Exit 0: every site passed, at once or in all three, and nothing was told that the vault does not have."""
 import json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
@@ -57,6 +56,8 @@ try:
     # The vault is there before the page is, as a person's is.
     once("app.qrOnPage = v.expect.qrFound;\n  const t = b.site;", "app.qrOnPage = v.expect.qrFound;\n  await app.sync();\n  const t = b.site;")
     once("app.reset([]);\n      await b.site.goto", "app.reset([]);\n      await app.sync();\n      await b.site.goto")
+    # With two seconds left or less the extension fills the next code, which the real app sends with the one before it and fakeapp.mjs does not: right too.
+    once("totp(TOTP_SECRET, { digits, at: Date.now() - 30000 })];", "totp(TOTP_SECRET, { digits, at: Date.now() - 30000 }), totp(TOTP_SECRET, { digits, at: Date.now() + 30000 })];")
     # An agent has its answer from the person before it opens a page.
     once("current: ACCOUNT.password };\n    await t.goto(`${base}/signup`);", "current: ACCOUNT.password };\n    await app.arming;\n    await t.goto(`${base}/signup`);")
     once('if (!v.extras.includes("armed-late")) app.agent = arm;', 'if (!v.extras.includes("armed-late")) { app.agent = arm; await app.arming; }')

@@ -1,5 +1,5 @@
 diff --git a/mac/ui-shell/bundle.sh b/mac/ui-shell/bundle.sh
-index 19d4ab6..c5b33ed 100755
+index aa95226..07f160a 100755
 --- a/mac/ui-shell/bundle.sh
 +++ b/mac/ui-shell/bundle.sh
 @@ -11,6 +11,7 @@
@@ -10,16 +10,16 @@ index 19d4ab6..c5b33ed 100755
  #     --plugin X.appex     a finished extension for Contents/PlugIns, signed already with its own entitlements; again
  #     --team TEAM          243DQ8379V: the prefix of the app and keychain groups
  #     --sign IDENTITY      a certificate's hash or name; "-" signs for this Mac only (the default)
-@@ -24,7 +25,7 @@ set -eu
+@@ -26,7 +27,7 @@ set -eu
  die() { echo "bundle: $*" >&2; exit 1; }
- name="Vulti Blood"; id=org.vulti.blood; version=26.6; build=1; team=243DQ8379V; sign=-; dosign=1; claim=0; files=; screens=0
+ name="Vulti Blood"; id=org.vulti.blood; version=26.6; build=1; team=243DQ8379V; sign=-; dosign=1; claim=0; exports=; files=; screens=0
  exe= out= words= core= extension= icon= profile=
 -lists=$(mktemp -d); trap 'rm -rf "$lists"' EXIT; : > "$lists/helpers"; : > "$lists/plugins"
 +lists=$(mktemp -d); trap 'rm -rf "$lists"' EXIT; : > "$lists/helpers"; : > "$lists/plugins"; : > "$lists/libraries"
  while [ $# -gt 0 ]; do
      case "$1" in
          --no-sign) dosign=0; shift; continue ;;
-@@ -32,14 +33,14 @@ while [ $# -gt 0 ]; do
+@@ -35,14 +36,14 @@ while [ $# -gt 0 ]; do
          --files) files=1; shift; continue ;;
          --no-files) files=0; shift; continue ;;
          --screens) screens=1; name=$("$(dirname "$0")/own-name.sh" NAME); id=$("$(dirname "$0")/own-name.sh" ID); shift; continue ;;
@@ -36,7 +36,7 @@ index 19d4ab6..c5b33ed 100755
      esac
      shift 2
  done
-@@ -69,6 +70,7 @@ cp "$exe" "$c/MacOS/$bin"; chmod 755 "$c/MacOS/$bin"
+@@ -72,6 +73,7 @@ cp "$exe" "$c/MacOS/$bin"; chmod 755 "$c/MacOS/$bin"
  iconkey=
  if [ -n "$icon" ]; then cp "$icon" "$c/Resources/AppIcon.icns"; iconkey="<key>CFBundleIconFile</key><string>AppIcon</string>"; fi
  while read -r h; do cp "$h" "$c/MacOS/"; chmod 755 "$c/MacOS/$(basename "$h")"; done < "$lists/helpers"
@@ -44,7 +44,7 @@ index 19d4ab6..c5b33ed 100755
  while read -r p; do mkdir -p "$c/PlugIns"; cp -R "$p" "$c/PlugIns/"; done < "$lists/plugins"
  group=$team.$("$here/own-name.sh" SHARED)
  if [ $screens = 1 ]; then
-@@ -166,8 +168,10 @@ if [ -n "$profile" ]; then
+@@ -170,8 +172,10 @@ if [ -n "$profile" ]; then
      case "$has" in "$team.$id"|"$team.*") ;; *) die "the profile is for $has" ;; esac
  fi
  # Without the symbols of functions, which only a debugger reads: a trap still says where it was. The programs given stay as they are.

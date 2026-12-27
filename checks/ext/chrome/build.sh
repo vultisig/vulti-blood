@@ -1,14 +1,13 @@
 #!/bin/sh
 # The programs that run.py works, into a new folder: chrome-app (the Blood app's side, chrome_app.blood) and the two helpers as they are in blood/helpers.
 #   BLOOD_SRC=… BLOOD_STD_STORE=… build.sh <new folder> [script that breaks <folder>/ws/app ...]        about 90 s
-#   PATCHES="a.patch b.patch": of blood/ui_app, from the repository's root, put in first (reports/ext/patches, until they are on main)
+# Needs reports/ext/patches on main: without them the codes on a page and the logins shared with a device fail, as they should.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(git -C "$here" rev-parse --show-toplevel); out=${1:?a new folder}; shift
 [ ! -e "$out" ] || { echo "build: $out is there already" >&2; exit 1; }
 mkdir -p "$out/bin" "$out/src"; out=$(cd "$out" && pwd)
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 "$root/blood/ui_app/workspace.sh" "$out/ws" > /dev/null
-for p in ${PATCHES:-}; do patch -s -d "$out/ws/app" -p3 < "$p"; done
 clang -O2 -Wall -Wextra "$here/recorder.c" -o "$out/recorder"
 python3 -I "$here/aside.py" "$out/ws"
 cp "$here/chrome_app.blood" "$out/ws/app/"
