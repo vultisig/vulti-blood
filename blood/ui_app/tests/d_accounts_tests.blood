@@ -139,7 +139,7 @@ test "an account of this Mac: listed, shared with, offered, taken with one check
     provide { std.sys.Host, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = shared()?
         let p = seen(mut t.a.w)
-        assert has(p, "AXHeading Other accounts on this computer") && has(p, "AXGroup Bob Lamp, Account here") && !p.contains("No other account") && say(app.layout.everywhere(mut t.a.w))
+        assert has(p, "AXHeading Other accounts on this computer") && has(p, "AXStaticText Bob Lamp, Account here") && !p.contains("No other account") && say(app.layout.everywhere(mut t.a.w))
         assert t.mode("") == 0o777 && t.mode("people") == 0o777 && t.mode("people/502.json") == 0o644 && !t.there("people/501.json") && t.list("shares").is_empty()
         let mark = t.mark()
         let bin = "shares/502/$mark.bin"

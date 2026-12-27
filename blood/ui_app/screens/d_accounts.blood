@@ -241,7 +241,8 @@ pub fn accounts_section(s: app.App, mut v: ui.View<app.Msg>, state: mac.sharing.
             let a = all[i]
             v.row_ix(i, ui.Box { min_h: 46.0, gap: 10.0, align: .Center }) { mut v =>
                 v.row("said", ui.Box { w: .Fill, align: .Center }) { mut v => app.two_lines(mut v, a.name, s.t("Account here"), s.room(90.0), c) }
-                v.describe(0, "${a.name}, ${s.t("Account here")}")
+                v.describe_combined()
+                v.describe_name("${a.name}, ${s.t("Account here")}")
                 app.say_button(s, mut v, "share", "Share", .Link, true, c, .System { msg: .Account { msg: .Share { id: a.id } } })
             }
         }

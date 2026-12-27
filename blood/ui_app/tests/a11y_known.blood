@@ -1,14 +1,12 @@
 /// What `a11y_tests.blood` finds and is known: the screen, the fault. Made by `a11y.sh <ws> known`. Mend one, take its line out.
 namespace app.a11y
 
-pub const KNOWN: [(str, str); 9] = [
+pub const KNOWN: [(str, str); 7] = [
     ("the picture key", "swift: button 'Choose another picture' is not there [EmergencyViews 275]")
     ("Settings", "role: a group has 'Mac A, This device' as its value and no name")
     ("Export emergency key", "swift: radio button 'Picture', selected is a button here [EmergencyViews 84]")
     ("Export emergency key", "swift: radio button 'QR code' is a button here [EmergencyViews 84]")
-    ("Export emergency key, a code", "start: the cursor is not in the first field [EmergencyViews 52]")
     ("Settings, a co-signer", "role: a group has 'Mac A, This device' as its value and no name")
-    ("Settings, a co-signer", "role: a group has 'Ada's Watch, Helped 2 hours ago' as its value and no name")
     ("a bot asks for logins", "swift: radio button '1 day', selected is a button here [LoginAskViews 35]")
     ("a note's menu", "swift: menu item 'Show in decoy' is not there [NoteEditor 1230]")
 ]

@@ -72,7 +72,8 @@ pub fn cosigner_rows(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
                 app.look.symbol(mut v, "sign", "applewatch", 14.0, c.primary)
                 app.two_lines(mut v, r.name, line, s.room(130.0), c)
             }
-            v.describe(0, "${r.name}, $line")
+            v.describe_combined()
+            v.describe_name("${r.name}, $line")
             app.say_button(s, mut v, "remove", "Remove", .Link, r.dead || can_change(s), c, .System { msg: .AskCosigner { id: r.id } })
         }
     }

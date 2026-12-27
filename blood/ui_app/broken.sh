@@ -367,6 +367,7 @@ accounts: a time to come is believed~app/screens/d_accounts.blood~s/let at = std
 accounts: a file no longer shared stays in the folder~app/core/accounts.blood~s/if !want.contains(n) { remove("$folder\/$n") }//~a shared file is read where
 accounts: a blob is written before it is the shared one's~app/core/accounts.blood~s/if is_from("$folder\/$b", mine, blob.MAX_BLOB) { continue }/if app.device.Disk.others(.Names { path: folder.clone() }) is .Names { all } { if all.contains(b) { continue } }/~a shared file is read where
 accounts: Not now holds till the next look alone~app/screens/d_accounts.blood~s/put_off: a.put_off.clone()/put_off: []/; s/s.system.accounts.offers = look.offers.clone()/s.system.accounts.offers = look.offers.clone(); s.system.accounts.put_off = []/~a package counts from its owner
+a new key: the cursor is not in its passphrase~app/screens/d_export.blood~s/v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 })/v.col("form", ui.Box { gap: 14.0, max_w: 400.0 })/~more screens as a screen reader
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

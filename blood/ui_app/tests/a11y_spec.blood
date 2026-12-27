@@ -11,7 +11,7 @@ const SECURE: u8 = 72
 const POPUP: u8 = 73
 const ITEM: u8 = 69
 
-pub const SPEC: [Want; 146] = [
+pub const SPEC: [Want; 149] = [
     // RootView.swift, the way in
     Want { screen: "home", role: BUTTON, name: "Scan", at: "RootView 744" },
     Want { screen: "home", role: BUTTON, name: "Add vault", at: "RootView 744" },
@@ -139,6 +139,9 @@ pub const SPEC: [Want; 146] = [
     Want { screen: "a new key's code", role: TEXT, name: "Step {} of {}, {}", at: "RootView 634" },
     Want { screen: "making a new key", role: HEADING, name: "Making an emergency key", at: "EmergencyModel" },
     Want { screen: "Settings, a co-signer", role: BUTTON, name: "Remove", at: "VaultViews 1894" },
+    Want { screen: "Sharing, another account", role: BUTTON, name: "Share", at: "VaultViews 2195" },
+    Want { screen: "what another account offers", role: BUTTON, name: "Use", at: "RootView 2041" },
+    Want { screen: "what another account offers", role: BUTTON, name: "Not now", at: "RootView 2042" },
     Want { screen: "Remove a co-signer", role: BUTTON, name: "Remove", at: "VaultViews 1957" },
     Want { screen: "Remove a co-signer, its key", role: HEADING, name: "Remove Ada's Watch", at: "EmergencyViews 72" },
     Want { screen: "a bot asks for logins", role: 12, name: "1 day", state: ui.SELECTED, at: "LoginAskViews 35" },

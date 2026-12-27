@@ -388,7 +388,7 @@ fn draw_key_form(s: app.App, mut v: ui.View<app.Msg>, removing: u8, c: app.look.
             let name = if cosigner(s, removing) is .Some(r) { r.name.clone() } else { "" }
             app.look.guide(mut v, s.words.with("Remove {0}", [name]), s.t(if two { "Makes a new emergency key. Needs both devices" } else { "Makes a new emergency key. Needs all three devices" }), c)
         } else { app.look.guide(mut v, s.t("Export emergency key"), s.t(if two { "Replaces the current key. Needs both devices" } else { "Replaces the current key. Needs all three devices" }), c) }
-        v.col("form", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v =>
+        v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v =>
             ui.kit.segments(mut v, "kind", [s.t("Picture"), s.t("QR code")], if picture { 0 } else { 1 }, std.num.min(s.w - 48.0, 400.0), app.look.theme(s.dark)) { i => .System { msg: .KeyKind { picture: i == 0 } } }
             if picture { app.look.warning(mut v, "warn", s.t("With one of your devices, this picture opens the vault. Keep it off your devices."), c) }
             else {

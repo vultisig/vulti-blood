@@ -1,7 +1,8 @@
 /// More screens for a11y_tests.blood, whose window and vault these are.
 namespace app.a11y_more
 
-pub const MORE: [(str, str, str); 36] = [
+pub const MORE: [(str, str, str); 38] = [
+    ("Sharing, another account", "D", "d_accounts"), ("what another account offers", "D", "d_accounts")
     ("Export emergency key", "D", "d_export"), ("Export emergency key, a code", "D", "d_export"), ("Export emergency key, typed", "D", "d_export"), ("a new key's code", "D", "d_export"), ("making a new key", "D", "d_export"), ("Settings, a co-signer", "D", "d_cosign"), ("Remove a co-signer", "D", "d_cosign"), ("Remove a co-signer, its key", "D", "d_export"), ("a bot asks for logins", "D", "d_bots"), ("what a bot always gets", "D", "d_bots"), ("what a bot has now", "D", "d_bots"), ("Add Vulti to a browser", "D", "d_browsers"), ("a help page", "D", "d_docs")
     ("a site's code to the camera", "B", "camera"), ("a site's code, no leave for the camera", "B", "camera"), ("a site's code, a passkey's in view", "B", "camera"), ("transfer codes to the camera", "B", "camera"), ("a network's code to the camera", "B", "camera"), ("a new note", "B", "d_note"), ("a note", "B", "d_note"), ("a note's menu", "B", "d_note"), ("Reused passwords", "B", "health"), ("Weak passwords", "B", "health"), ("the same password", "B", "health"), ("Delete a folder", "B", "folders"), ("Rename a folder", "B", "folders")
     ("a share code", "C", "share"), ("Share with a person", "C", "share"), ("sharing under way", "C", "share"), ("shared", "C", "share"), ("files that come", "C", "share"), ("a device refreshes its key", "C", "adding"), ("Export every password", "C", "backup"), ("a CSV was saved", "C", "backup"), ("Leave shared logins", "C", "with_me"), ("the list, with me", "C", "with_me")
@@ -42,6 +43,8 @@ pub fn bring(mut w: app.walk.Walk, name: str, login: str) -> str needs { app.dev
         "Settings, a co-signer" => { watch(mut w); w.s.path = [.Settings] }
         "Remove a co-signer" => { watch(mut w); w.s.path = [.Settings]; w.s.sheet = .System { sheet: .AskCosigner { id: 6 } } }
         "Remove a co-signer, its key" => { watch(mut w); w.s.system.keys.picture = true; w.s.path = [.Settings, .System { page: .KeyForm { removing: 6 } }] }
+        "Sharing, another account" => { w.s.system.accounts.cards = [app.accounts.Card { id: 502, name: "Bob Lamp", key: [] }]; w.s.path = [.Settings, .Sharing { page: .Share }] }
+        "what another account offers" => { closed(mut w); w.s.system.accounts.offers = [app.accounts.Offer { owner: 501, name: "Ada Lamp", mark: "0123456789abcdef" }] }
         "a bot asks for logins" => {
             bot(mut w, login)
             let logins: Vec<app.bots.Login> = [app.bots.Login { id: "id$i", host: "site$i.example", username: "user$i" } for i in 0..3u64]
