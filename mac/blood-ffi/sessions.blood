@@ -527,8 +527,8 @@ fn setup_finish(h: u64, dealings: [u8], shares_for_me: [u8], mut out: [u8]) -> i
     try {
         let share = set_up(me, members, context, texts, sent)?
         let key = mac.key.Key.of(move share)
-        key.has_dealt = deals
-        key.dealt_k = dealt
+        key.one[0].has_dealt = deals
+        key.one[0].dealt_k = dealt
         mac.held.hold<mac.key.Key>(move key, |move k| k.release(), mut out)
     } catch {
         NoK { device } => refused(.NoK { device }, mut out),
@@ -568,7 +568,7 @@ fn reshare_new(h: u64, participants: [u8], mut out: [u8]) -> i32 needs { key_sha
 
 @inline(never)
 fn lent(h: u64, participants: [u8]) -> Option<Result<Dealer, Why>> needs { key_shares.Vc } {
-    std.hot.try_with_box<mac.key.Key, Result<Dealer, Why>>(h, |k| begun(k.share, participants))
+    std.hot.try_with_box<mac.key.Key, Result<Dealer, Why>>(h, |k| begun(k.one[0].share, participants))
 }
 
 fn begun(share: key_shares.s384.KeyShare, participants: [u8]) -> Result<Dealer, Why> needs { key_shares.Vc } {
@@ -661,7 +661,7 @@ fn partial_of(h: u64, challenge: [u8], mut out: [u8]) -> i32 needs { key_shares.
     let r = try { key_shares.c384.decode(challenge)? } catch { _ => return mac.key.refused(MALFORMED, "bad unlock challenge", mut out) }
     let b = std.bytes.Bytes.with_capacity(PARTIAL)
     defer b.zeroize()
-    let there = std.hot.try_with_box<mac.key.Key, Result<bool, key_shares.Error>>(h, |k| partial(k.share, r, mut b))
+    let there = std.hot.try_with_box<mac.key.Key, Result<bool, key_shares.Error>>(h, |k| partial(k.one[0].share, r, mut b))
     match there {
         .Some(.Ok(true)) => framed(b, mut out),
         .Some(.Ok(false)) => mac.key.refused(MALFORMED, "no share of k", mut out),

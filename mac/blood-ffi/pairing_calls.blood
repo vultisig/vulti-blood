@@ -119,19 +119,9 @@ fn qr_with_tailcat_(qr: [u8], vault_name: [u8], tailcat: [u8], mut out: [u8]) ->
 pub fn vb_mac_split_qr(scanned: [u8], mut out: [u8]) -> i32 {
     let .Some(t) = text(scanned) else { return NONE }
     defer std.text.zeroize(mut t)
-    match move try vaults.split_qr_route(t) {
-        .Ok(got) => {
-            let s = move got
-            let route = s.route.clone() ?? ""
-            let b = std.bytes.Bytes.with_capacity(13 + s.offer.len() + s.name.len() + route.len())
-            defer b.zeroize()
-            b.push_byte(OK)
-            mac.wire.put_text(mut b, s.offer)
-            std.text.zeroize(mut s.offer)
-            mac.wire.put_text(mut b, s.name)
-            mac.wire.put_text(mut b, route)
-            mac.wire.put(b, mut out)
-        },
+    match try vaults.split_qr_into(t, mut out) {
+        .Ok(.Some(n)) => { out[0] = OK; n.to_i32() },
+        .Ok(.None) => TOO_SMALL,
         .Err(e) => of_vaults(e, mut out),
     }
 }
@@ -620,22 +610,15 @@ fn put_identity(ec: key_shares.c256.Public, pq: vault.pqid.PqPublic, mut to: [u8
     let _ = std.slice.copy_bytes(mut to[65..2017], pq.bytes)
 }
 
-/// SECRET: 32 random bytes.
+/// SECRET: 32 random bytes, which are the seed of a new `PqIdentity` as they come (`generate`). Drawn into the
+/// caller's room and nowhere else, so nothing of them is on the stack.
 @export("vb_mac_new_pq_identity_seed")
 pub fn vb_mac_new_pq_identity_seed(mut out: [u8]) -> i32 {
-    defer unlock.cover_stack()
-    provide { key_shares.System } { new_pq_identity_seed_(mut out) }
-}
-
-@inline(never)
-fn new_pq_identity_seed_(mut out: [u8]) -> i32 needs { key_shares.Vc } {
     if out.len() < 36 { return TOO_SMALL }
-    let b: [u8; 32] = [0; 32]
-    try { key_shares.fill_bytes(mut b)? } catch { _ => return NONE }
-    let k = vault.pqid.PqIdentity.generate(mut b)
-    let n = give(k.seed(), mut out)
-    k.release()
-    n
+    let drawn = provide { key_shares.System } { try { key_shares.fill_bytes(mut out[4..36])?; true } catch { _ => false } }
+    if !drawn { return NONE }
+    std.bytes.store_u32_le_slice(mut out, 0, 32)
+    36
 }
 
 /// `own_identity`, with what the provider gave: u8 0 and 2017 bytes.

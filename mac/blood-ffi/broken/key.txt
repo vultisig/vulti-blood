@@ -1,16 +1,16 @@
 # As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
 key_share_from_bytes|mac/key.blood|s/key_shares.json.must(m\[0\])?, 2)/key_shares.json.must(m[0])?, 200)/
 key_share_to_bytes|mac/key.blood|s/b.push_str("{\\"v3\\":")/b.push_str("{\\"v4\\":")/
-key_share_device_id|mac/key.blood|s/b.push_byte(k.share.id)/b.push_byte(k.share.id - 1)/
-key_share_epoch|mac/key.blood|s/b.push_u32_le(k.share.public.epoch)/b.push_u32_le(k.share.public.epoch \& 1)/
-key_share_members|mac/key.blood|s/put_bytes(mut b, k.share.public.verification_shares.keys())/put_bytes(mut b, k.share.public.cosigners.keys())/
+key_share_device_id|mac/key.blood|s/|k| k.one\[0\].share.id.to_u32())/|k| k.one[0].share.id.to_u32() - 1)/
+key_share_epoch|mac/key.blood|s/|k| k.one\[0\].share.public.epoch)/|k| k.one[0].share.public.epoch \& 1)/
+key_share_members|mac/key.blood|s/put_bytes(mut b, k.one\[0\].share.public.verification_shares.keys())/put_bytes(mut b, k.one[0].share.public.cosigners.keys())/
 key_share_has_emergency_key|mac/key.blood|s/emergency.EMERGENCY_ID)/3)/
 key_share_is_one_device|mac/key.blood|s/emergency.ONE_DEVICE_MEMBERS/[1, 2, 4]/
-key_share_sealed_key|mac/key.blood|s/if k.share.sealed_key is .Some(s) { put_bytes(mut b, s) }/if k.share.sealed_key is .Some(s) { put_bytes(mut b, s[..s.len() \/ 2]) }/
+key_share_sealed_key|mac/key.blood|s/if k.one\[0\].share.sealed_key is .Some(s) { put_bytes(mut b, s) }/if k.one[0].share.sealed_key is .Some(s) { put_bytes(mut b, s[..s.len() \/ 2]) }/
 # The copy keeps nothing: its own calls show it.
 key_share_sealed_key|mac/key.blood|s/.Some(sealed.to_vec())/.None/
 key_share_public_shares|mac/key.blood|s/b.push_bytes(share.root_public().to_json())/b.push_str("{}")/
-key_share_has_signing_root|mac/key.blood|s/mut b| mac.wire.put_flag(mut b, k.share.has_root()), mut out/mut b| mac.wire.put_flag(mut b, k.share.sealed_key.is_some()), mut out/
-key_share_signing_epoch|mac/key.blood|s/k.share.root_public().epoch/7/
+key_share_has_signing_root|mac/key.blood|s/mut b| mac.wire.put_flag(mut b, k.one\[0\].share.has_root()), mut out/mut b| mac.wire.put_flag(mut b, k.one[0].share.sealed_key.is_some()), mut out/
+key_share_signing_epoch|mac/key.blood|s/k.one\[0\].share.root_public().epoch/7/
 key_share_vault_public_key|mac/parts_c384.blood|s/encode(p.a, false/encode(p.a, true/
 object_end|mac/objects.blood|s/|| mac.held.end<mac.key.Key>.*/|| false/

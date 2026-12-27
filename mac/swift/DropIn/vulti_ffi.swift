@@ -9561,6 +9561,8 @@ public enum VBError: Error, Equatable, Sendable {
     case noResult(function: String)
     /// The result is not framed as the schema says.
     case malformedResult(function: String)
+    /// -3, of a library that holds objects: none of the kind has this number (it was ended), or no more can be held.
+    case notHeld(function: String)
     /// The result is past `VBLibrary.maxCapacity`.
     case resultTooLarge(function: String)
     /// A byte string or list past the frame's u32 length.
@@ -9758,6 +9760,7 @@ final class VBLibrary: @unchecked Sendable {
                 }
             }
             if n == -1 { return nil }
+            guard n != -3 else { throw VBError.notHeld(function: function) }
             guard n == -2 else { throw VBError.malformedResult(function: function) }
             guard t.capacity < Self.maxCapacity else { throw VBError.resultTooLarge(function: function) }
             t.resize(to: t.capacity * 4)

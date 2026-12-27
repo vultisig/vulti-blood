@@ -210,7 +210,7 @@ fn root_there(move r: Option<Option<sshroot.root.RootShare>>) -> Root {
 }
 
 fn public_of_key(h: u64) -> Public {
-    public_there(std.hot.try_with_box<mac.key.Key, Option<sshroot.root.PublicShares>>(h, |k| if k.share.has_root() { public_of(k.share.root().public) } else { .None }))
+    public_there(std.hot.try_with_box<mac.key.Key, Option<sshroot.root.PublicShares>>(h, |k| if k.one[0].share.has_root() { public_of(k.one[0].share.root().public) } else { .None }))
 }
 
 fn public_of_share(h: u64) -> Public {
@@ -218,7 +218,7 @@ fn public_of_share(h: u64) -> Public {
 }
 
 fn root_of_key(h: u64) -> Root {
-    root_there(std.hot.try_with_box<mac.key.Key, Option<sshroot.root.RootShare>>(h, |k| if k.share.has_root() { share_of(k.share.root()) } else { .None }))
+    root_there(std.hot.try_with_box<mac.key.Key, Option<sshroot.root.RootShare>>(h, |k| if k.one[0].share.has_root() { share_of(k.one[0].share.root()) } else { .None }))
 }
 
 fn root_of_share(h: u64) -> Root {
@@ -385,12 +385,12 @@ fn sealed_share(h: u64, device_key: [u8], mut out: [u8]) -> i32 needs { key_shar
     let to = try { seal.PublicKey.from_bytes(device_key)? } catch { _ => return mac.key.refused(MALFORMED, "bad device key", mut out) }
     let plain = std.bytes.Bytes.new()
     let there = std.hot.try_with_box<mac.key.Key, bool>(h, |k| {
-        if k.share.has_root() {
+        if k.one[0].share.has_root() {
             // Room for all of it at once: it never moves.
-            plain = std.bytes.Bytes.with_capacity(k.share.root().json_room())
-            k.share.root().put_json(mut plain)
+            plain = std.bytes.Bytes.with_capacity(k.one[0].share.root().json_room())
+            k.one[0].share.root().put_json(mut plain)
         }
-        k.share.has_root()
+        k.one[0].share.has_root()
     })
     defer plain.zeroize()
     let .Some(has) = there else { return mac.held.CLOSED }

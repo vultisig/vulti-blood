@@ -9,4 +9,4 @@ emergency_key_from_picture|mac/emergency.blood|s/"no key in this picture"/"no ke
 emergency_key_is_key_of|mac/emergency.blood|/^fn emergency_key_from_picture_/,/^}/s/HiddenKey.from_bytes(k)/HiddenKey.from_bytes([7u8; 16])/
 emergency_key_is_hidden|mac/emergency.blood|s/.Share { .. } => 0, .Hidden { .. } => 1/.Share { .. } => 0, .Hidden { .. } => 0/
 emergency_key_epoch|mac/emergency.blood|s/.Hidden { .. } => 0 } })/.Hidden { .. } => 1 } })/
-emergency_key_share_for|mac/emergency.blood|s/.Hidden { key } => key.share_for(k.share)?/.Hidden { .. } => { fail emergency.Error.NotAPair }/
+emergency_key_share_for|mac/emergency.blood|s/.Hidden { key } => key.share_for(k.one\[0\].share)?/.Hidden { .. } => { fail emergency.Error.NotAPair }/

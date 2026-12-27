@@ -224,8 +224,8 @@ fn create_vault_unlocked_(share: u64, mut out: [u8]) -> i32 needs { key_shares.V
     let k = key_shares.p256.Scalar.zero()
     defer k.wipe()
     let dealt = std.hot.try_with_box<mac.key.Key, (bool, key_shares.c384.Public)>(share, |s| {
-        if s.has_dealt { k = s.dealt_k }
-        (s.has_dealt, s.share.public.group_public)
+        if s.one[0].has_dealt { k = s.one[0].dealt_k }
+        (s.one[0].has_dealt, s.one[0].share.public.group_public)
     })
     let .Some((has, group)) = dealt else { return mac.held.CLOSED }
     if !has { return mac.key.refused(OTHER, "only the device that dealt k creates the vault", mut out) }

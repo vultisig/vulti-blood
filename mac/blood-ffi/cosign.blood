@@ -94,15 +94,9 @@ fn an_id(id: u8, mut out: [u8]) -> i32 {
 
 @export("vb_mac_next_cosigner_id")
 pub fn vb_mac_next_cosigner_id(h: u64, mut out: [u8]) -> i32 {
-    defer mac.wire.cover_some()
-    next_cosigner_id_(h, mut out)
-}
-
-@inline(never)
-fn next_cosigner_id_(h: u64, mut out: [u8]) -> i32 {
     let b: [u8; 1024] = [0; 1024]
     let n = std.hot.try_with_box<mac.key.Key, i32>(h, |k| {
-        try { an_id(cosign.next_id(k.share.public)?, mut b) } catch { e => mac.key.failed(e, mut b) }
+        try { an_id(cosign.next_id(k.one[0].share.public)?, mut b) } catch { e => mac.key.failed(e, mut b) }
     })
     frame_of(n, mut b, mut out)
 }
@@ -143,7 +137,7 @@ fn enroll_part_(h: u64, participants: [u8], new_id: u64, seed: [u8], mut out: [u
     let _ = std.slice.copy_bytes(mut s, seed)
     let b: [u8; 1024] = [0; 1024]
     let n = std.hot.try_with_box<mac.key.Key, i32>(h, |k| {
-        try { put_part(move cosign.enroll_part(k.share, participants, new_id.to_u8(), s)?, mut b) } catch { e => mac.key.failed(e, mut b) }
+        try { put_part(move cosign.enroll_part(k.one[0].share, participants, new_id.to_u8(), s)?, mut b) } catch { e => mac.key.failed(e, mut b) }
     })
     frame_of(n, mut b, mut out)
 }
@@ -199,14 +193,14 @@ fn changed(h: u64, change: |key_shares.s384.PublicShares| -> Result<key_shares.s
     if out.len() < mac.held.MADE { return TOO_SMALL }
     let b: [u8; 1024] = [0; 1024]
     let n = std.hot.try_with_box<mac.key.Key, i32>(h, |k| {
-        match change(k.share.public) {
-            .Ok(public) => match move mac.key.copy_of(k.share) {
+        match change(k.one[0].share.public) {
+            .Ok(public) => match move mac.key.copy_of(k.one[0].share) {
                 .Some(s) => {
                     let share = move s
                     share.public = public
                     let new = mac.key.Key.of(move share)
-                    new.has_dealt = k.has_dealt
-                    new.dealt_k = k.dealt_k
+                    new.one[0].has_dealt = k.one[0].has_dealt
+                    new.one[0].dealt_k = k.one[0].dealt_k
                     mac.held.hold<mac.key.Key>(move new, |move k| k.release(), mut b)
                 },
                 .None => NONE,
@@ -243,15 +237,9 @@ fn share_without_cosigner_(h: u64, id: u64, mut out: [u8]) -> i32 {
 
 @export("vb_mac_share_cosigners")
 pub fn vb_mac_share_cosigners(h: u64, mut out: [u8]) -> i32 {
-    defer mac.wire.cover_some()
-    share_cosigners_(h, mut out)
-}
-
-@inline(never)
-fn share_cosigners_(h: u64, mut out: [u8]) -> i32 {
     let b = std.bytes.Bytes.new()
     let there = std.hot.try_with_box<mac.key.Key, bool>(h, |k| {
-        let ids = k.share.public.cosigners.keys()
+        let ids = k.one[0].share.public.cosigners.keys()
         b.push_u32_le(ids.len().to_u32())
         b.push_bytes(ids)
         true
@@ -279,7 +267,7 @@ fn cosign_unlock_(h: u64, challenge: [u8], allowed: [u8], mut out: [u8]) -> i32 
     let .Some(at) = items(allowed) else { return NONE }
     if out.len() < PARTIAL_ROOM { return TOO_SMALL }
     let b: [u8; 1024] = [0; 1024]
-    let n = std.hot.try_with_box<mac.key.Key, i32>(h, |k| answered(k.share, challenge, allowed, at, mut b))
+    let n = std.hot.try_with_box<mac.key.Key, i32>(h, |k| answered(k.one[0].share, challenge, allowed, at, mut b))
     frame_of(n, mut b, mut out)
 }
 
@@ -409,7 +397,7 @@ fn prove_holds_share_(h: u64, context: [u8], mut out: [u8]) -> i32 needs { key_s
     if out.len() < PROOF_ROOM { return TOO_SMALL }
     let b: [u8; 1024] = [0; 1024]
     let n = std.hot.try_with_box<mac.key.Key, i32>(h, |k| {
-        try { good(cosign.prove_holds(k.share, context)?.to_json(), mut b) } catch { e => mac.key.failed(e, mut b) }
+        try { good(cosign.prove_holds(k.one[0].share, context)?.to_json(), mut b) } catch { e => mac.key.failed(e, mut b) }
     })
     frame_of(n, mut b, mut out)
 }
@@ -425,7 +413,7 @@ pub fn vb_mac_verify_holds_share(h: u64, proof: [u8], context: [u8], mut out: [u
 fn verify_holds_share_(h: u64, proof: [u8], context: [u8], mut out: [u8]) -> i32 {
     let b: [u8; 1024] = [0; 1024]
     let n = std.hot.try_with_box<mac.key.Key, i32>(h, |k| {
-        try { verified(k.share.public, cosign.HoldsShare.from_json(proof)?, context, mut b)? } catch { e => mac.key.failed(e, mut b) }
+        try { verified(k.one[0].share.public, cosign.HoldsShare.from_json(proof)?, context, mut b)? } catch { e => mac.key.failed(e, mut b) }
     })
     frame_of(n, mut b, mut out)
 }
