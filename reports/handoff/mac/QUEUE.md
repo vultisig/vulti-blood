@@ -1631,6 +1631,33 @@ program 15,958,624, signed as before, verifies, NOT started (the owner still use
 as the Mac sleeps; idle lock over a stuck save; a disk that never answers.
 The id takeover: the question is with the owner (asked 27 Dec about 20:10 UTC), no answer yet.
 
+**The size climb of the Mac app** (Mac, 27 Dec night, the owner's order; base main `9ae045b2`, toolkit `93b6799b`;
+load 4 to 10 nearly all the time): `size-climb-mac.md` and folder (ledger, link maps before and after, three diffs),
+branch `vulti-wip/mac-size` pushed at `50fe1aa8`, seven commits. **Signed bundle 16,790,362 to 15,083,274 bytes
+(-10.2 %); the program 15,865,488 to 14,229,360 (-10.3 %); zipped 8,712,040 to 7,814,459 (-10.3 %).**
+Kept: (1) link flags (no function starts, no exported names, small Objective-C stubs) 65,408, `4c2bf864`; (2) one
+network layer in place of two 886,464, `4cb3b38b`; (3) one small stable sort for the app's `sort_by` 558,144,
+`2a53d389`; (4) one JSON reader for nine copies, one text reader for three 65,664, `721e12be`; (5) the suffix list
+without its 64 KB index 65,664, `3176bdf2`; (6) the two helpers with `--lto full` 65,744, `de738f8b`; (7) the small
+sort returns early on a list in order, 0 bytes, for speed (a cleared search at 10,000 was 9.3 % slower after step 3,
+now +0.3 %), `50fe1aa8`. Build with the new `mac/ui-shell/app.sh`, then `bundle.sh --exe`.
+**BEFORE MERGING: some of the cryptography's MACHINE CODE changed though none of its source did**: of 896 crypto
+functions 755 are the same instruction for instruction, 123 differ, 18 are gone by name (24 new); it begins with step
+2 and grows with step 3 (likely LLVM grouping and inlining otherwise; not traced); a control build of a small app
+commit had all 896 the same. A vault of the base opens with the programs of steps 2, 3, 5, 7; all walks pass. **The
+new machine code was NOT checked for constant time (`ct-test` not run).**
+Speed, final against base, medians: unlock +2.3 % at 1,000 and +1.2 % at 10,000 (cycles -0.1 and +0.2 %); list and
+search -2.4 to +2.1 %; cold start 3 to 6 % faster; open -8.1 and +2.6 %; save +0.8 and -1.3 %. Walks 489 well, 0 not,
+before and after; app tests 516 run / 515 passed, then 518 / 517 (two new; the one failing fails in the base: the
+socket path in `app.doors_tests`); slow tests 11 and 0; `psl` and `health` 34 of 34. The core's other tests not run.
+Refused: `--opt z`/`s`/`2` for the whole program (4,926,640 / 1,852,960 / 525,248: recompiles the cryptography, not
+timed); `--strip-blame` (1,296,864: a trap no longer says where; changes crypto code); `-no_compact_unwind` (131,328);
+`--lto full` for the program (911,280 LARGER). Diffs, gain on top: **C1, the compiler's `uwtable(sync)`: 1,034,208
+less**, 897 of 903 crypto functions the same, 242 of 243 selected compiler tests pass (the one fails without it too);
+C2, C1 and `minsize` for the app's package: 771,552 more but list steps 1.5 to 5 % slower at 10,000: advised against;
+D1, the walks' test driver out of the shipped program: 1,469,568 less as linked, built, never started.
+Open for the coordinator and the owner: a constant-time check before the merge; C1 into the compiler; D1.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

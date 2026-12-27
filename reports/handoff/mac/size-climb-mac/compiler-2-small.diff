@@ -1,0 +1,66 @@
+diff --git a/compiler/codegen/placement.blood b/compiler/codegen/placement.blood
+index 25fe7e275..e75160e28 100644
+--- a/compiler/codegen/placement.blood
++++ b/compiler/codegen/placement.blood
+@@ -114,6 +114,24 @@ pub fn cold_label(label: str) -> bool {
+     false
+ }
+ 
++/// Namespace prefixes that a release build spends LLVM's size budget on (`minsize`): code that waits for a
++/// person, never a cipher, a curve or a loop over a whole vault. SIZE CLIMB: a trial's list; a manifest should give it.
++pub const SMALL_PREFIXES: [str; 1] = ["vulti_app_app."]
++
++/// Whether an unquoted `@blood$<label>$<rest>` symbol is under one of [[SMALL_PREFIXES]].
++pub fn small_symbol(sym: str) -> bool {
++    if !std.text.starts_with(sym, "@blood$$") { return false }
++    let end = std.text.find_byte_in(sym, 7u64, sym.len, '$')
++    if end >= sym.len { return false }
++    let start: u64 = if std.text.starts_with(sym, "@blood$$priv.") {
++        let dot = std.text.find_byte_in(sym, 12u64, end, '.')
++        if dot >= end { return false }
++        dot + 1u64
++    } else { 7u64 }
++    for p in SMALL_PREFIXES { if sym[start..end].starts_with(p) { return true } }
++    false
++}
++
+ /// Whether an unquoted `@blood$<label>$<rest>` definition symbol names a cold namespace
+ /// ([[cold_label]]), the one symbol reading the LLVM shard planner and the libLLVM tiering share.
+ /// A shard-private `@blood$priv.<stem>.<label>$<rest>` drops its `priv.<stem>.` first; a
+diff --git a/compiler/llvm/ir.blood b/compiler/llvm/ir.blood
+index ce5d871de..6d260053c 100644
+--- a/compiler/llvm/ir.blood
++++ b/compiler/llvm/ir.blood
+@@ -228,12 +228,13 @@ priv fn push_ir_scrub_wrapper(mut out: str, d: IrFnDef) {
+ /// CLI/UX/service namespace spends on size. One home for the attribute text so a definition's
+ /// placement is stated once; a `@cold` definition already says `cold`, so it adds `minsize` alone.
+ @derive(Copy)
+-pub enum FnPlacement { Normal, Cold }
++pub enum FnPlacement { Normal, Cold, Small }
+ 
+ priv fn push_ir_placement(mut out: str, placement: FnPlacement, cold: bool) {
+     match placement {
+         FnPlacement.Normal => ()
+         FnPlacement.Cold => out.push(if cold { "minsize " } else { "cold minsize " })
++        FnPlacement.Small => out.push("minsize ")
+     }
+ }
+ 
+@@ -254,7 +255,7 @@ priv fn push_ir_fn_def(mut out: str, d: IrFnDef, placed: bool, placement: FnPlac
+     if d.cold { out.push("cold noinline ") }
+     if placed && !(d.linkage is IrLinkage.AvailableExternally) {
+         push_ir_placement(mut out, placement, d.cold)
+-        if d.looped && !d.cold { out.push("align 64 ") }
++        if d.looped && !d.cold && !(placement is FnPlacement.Small) { out.push("align 64 ") }
+     }
+     if d.attr_group == 0u16 { out.push("#0") } else { out.push("#"); out.push_u64(d.attr_group.to_u64()) }
+     out.push(d.dbg); out.push(" {\n")
+@@ -642,7 +643,7 @@ pub fn shard_cold_function(key: str) -> bool { cold_symbol(key) }
+ /// How a shard row places its definition: `Cold` exactly when its key names a cold
+ /// CLI/UX/service namespace, derived from the same prefix table as the bucket key.
+ pub fn shard_placement(key: str) -> FnPlacement {
+-    if shard_cold_function(key) { FnPlacement.Cold } else { FnPlacement.Normal }
++    if shard_cold_function(key) { FnPlacement.Cold } else if small_symbol(key) { FnPlacement.Small } else { FnPlacement.Normal }
+ }
+ 
+ /// A shard-private `hidden` definition becomes `internal`: every `ClosedPlan` caller sits in this
