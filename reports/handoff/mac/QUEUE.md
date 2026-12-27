@@ -286,8 +286,8 @@ anywhere.
 29. **The Blood app over the network, with itself and beside the Swift
     app** (about 5 minutes, no person; decisions 27 and 37). The whole
     text is `reports/net/road/mac.md`: follow it exactly. Main at
-    `9161dc61` or later with `reports/net/road/auto.patch` in the build
-    (in a scratch copy if it is not on main yet), toolkit `vulti/ui-all`
+    `9417aa09` or later (it has `reports/net/road/auto.patch` in it;
+    do not apply the patch again), toolkit `vulti/ui-all`
     at the commit entry 19 names. Test vaults with software keys, the
     local network alone, Bonjour types and ports of the experiment's own
     (`_vbroad._tcp`, `_vultiblood._tcp`, 47853, 47833): the real app is
