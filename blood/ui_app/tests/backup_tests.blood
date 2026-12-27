@@ -74,7 +74,7 @@ test "the list asks for a backup; Back up saves one, and it asks no more" {
         put(t.f, "panel/broken", "")
         assert t.w.press("Back up") == ""
         t.turn(100)
-        assert t.w.s.error == "Failed" && has(seen(mut t.w), "AXButton Back up")
+        assert t.w.s.error == "Failed" && has(seen(mut t.w), "AXHeading Error") && t.w.press("OK") == "" && has(seen(mut t.w), "AXButton Back up")
         drop(t.f, "panel/broken")
         assert t.w.press("Back up") == ""
         t.turn(100)
@@ -118,7 +118,7 @@ test "the page: a backup, a restore of it, a file that is none, and the folder t
         put(t.f, "panel/backup", "other.txt")
         assert t.w.press("Restore from backup…") == ""
         t.turn(102)
-        assert has(seen(mut t.w), "AXStaticText This file is not a Vulti backup.")
+        assert has(seen(mut t.w), "AXStaticText This file is not a Vulti backup.") && t.w.press("OK") == ""
 
         // Automatic: at once, then 3 seconds after a change, over the last one.
         put(t.f, "panel/folder", "kept/My backups")

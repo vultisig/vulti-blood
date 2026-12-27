@@ -78,7 +78,6 @@ pub fn draw_rename(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if !s.typed[AGAIN].is_empty() && !s.names_same() { app.look.hint(mut v, "slip", s.t("The two names are not the same"), c) }
             app.look.warning(mut v, "warn", s.t("Do not forget the new name. It is the only way in and cannot be recovered."), c)
         }
-        if !s.error.is_empty() { app.look.hint(mut v, "why", s.error, c) }
         v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
             say_button(s, mut v, "go", "Rename", .Primary, ready && !s.sharing.busy, c, .Sharing { msg: .Rename })
             say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Up)

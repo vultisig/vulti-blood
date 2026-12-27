@@ -126,12 +126,10 @@ fn sheet(mut v: ui.View<Msg>, w: f32, c: app.look.Ink, body: |mut ui.View<Msg>| 
 }
 
 /// What a form's fields may take of the window, so that its buttons are always in view: they
-/// scroll, the buttons do not. 32 round the panel, 40 in it, 14 between, 26 the buttons, and what went wrong.
-fn rows_high(s: App) -> f32 { std.num.max(s.h - 112.0 - (if s.error.is_empty() { 0.0 } else { s.error_high() + 14.0 }), 80.0) }
+/// scroll, the buttons do not. 32 round the panel, 40 in it, 14 between, 26 the buttons.
+fn rows_high(s: App) -> f32 { std.num.max(s.h - 112.0, 80.0) }
 
 fn sheet_buttons(s: App, mut v: ui.View<Msg>, go: str, face: app.look.Face, on: bool, c: app.look.Ink, move msg: Msg) {
-    // What went wrong, where the person is: a save that was refused leaves the form as it is.
-    if !s.error.is_empty() { app.look.wrap(mut v, "error", s.error, app.look.CALLOUT, c.error) }
     if on && face != .Danger { v.key(.Enter, ui.Mods {}, msg.clone()) } // `.confirmationAction`
     v.row("buttons", ui.Box { gap: 12.0 }) { mut v =>
         say_button(s, mut v, "cancel", "Cancel", .Link, true, c, .Cancel)

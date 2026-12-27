@@ -36,9 +36,6 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
         let over = s.over_list()
         if over > 0.0 { v.scroll("over", ui.Box { h: .Fixed { pt: over } }) { mut v =>
-            if !s.error.is_empty() {
-                v.row("error", ui.Box { h: .Fixed { pt: s.error_high() }, pad: ui.Insets.xy(20.0, 4.0) }) { mut v => app.look.wrap(mut v, "why", s.error, app.look.CALLOUT, c.error) }
-            }
             if s.key_unsaved() {
                 v.row("unsaved", ui.Box { h: .Fixed { pt: s.unsaved_high() }, align: .Center, justify: .Center, pad: ui.Insets.xy(16.0, 4.0) }) { mut v => app.look.warning(mut v, "in", s.t(UNSAVED), c) }
             }

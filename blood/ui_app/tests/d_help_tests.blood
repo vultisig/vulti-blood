@@ -131,10 +131,16 @@ test "the two sheets that show themselves do so once, and never over something e
 test "what went wrong is one alert over any screen, whole at every size, and OK puts it away" {
     let wrong: Vec<str> = []
     for size in app.walk.SIZES {
-        for screen in 0..3 {
+        for screen in 0..8 {
             let s = app.App.new(app.words.Words.english())
             s.screen = if screen == 0 { .Locked } else { .Unlocked }
-            if screen > 0 { s.path = [if screen == 1 { .Settings } else { .Health }] }
+            if screen == 1 { s.path = [.Settings] }
+            if screen == 2 { s.path = [.Health] }
+            // 3 is the list; the pages and the sheets of the others said it themselves once, in a line of their own.
+            if screen == 4 { s.path = [.Settings, .Sharing { page: .Rename }] }
+            if screen == 5 { s.path = [.Settings, .Sharing { page: .Backup }] }
+            if screen == 6 { s.sheet = .Login { id: "" } }
+            if screen == 7 { s.sheet = .Items { sheet: .Move { id: "" } } }
             let w = app.walk.Walk.new(move s, "")
             w.resize(size.0, size.1)
             w.s.error = "Something did not go as it was meant to, and this is a rather long sentence about it, so that it takes more than a line in a small window."
@@ -143,11 +149,32 @@ test "what went wrong is one alert over any screen, whole at every size, and OK 
             if !out.is_empty() { wrong.push("${size.0} by ${size.1}: $out") }
             let texts = ""
             for n in w.tree() { texts.push("${n.text}\n") }
-            if !texts.contains("Error\n") || !texts.contains(w.s.error) { wrong.push("${size.0}: not said") }
+            if !texts.contains("Error\n") || texts.split(w.s.error).len() != 2 { wrong.push("${size.0}, $screen: not said once") }
             assert w.press("OK") == "" && w.s.error.is_empty()
             w.draw()
             for n in w.tree() { assert n.text != "Error" }
         }
     }
     assert std.text.join(wrong, "\n") == ""
+}
+
+fn press_key(mut w: app.walk.Walk, k: ui.KeyIn) { w.scene.input_with(mut w.s, .Key { key: k }, app.draw, app.walk.on) }
+
+test "Return and Esc put the alert away and leave the form under it as it is" {
+    for key in 0..2 {
+        let s = app.App.new(app.words.Words.english())
+        s.screen = .Unlocked
+        s.sheet = .Login { id: "" }
+        let w = app.walk.Walk.new(move s, "")
+        w.draw()
+        assert w.type_into("#0", "new.example") == "" && w.type_into("#1", "ada") == ""
+        w.s.typed[app.PASSWORD].set("New-1!pass")
+        w.s.error = "The disk is full."
+        w.draw()
+        let k: ui.KeyIn = if key == 0 { .Enter } else { .Escape }
+        press_key(mut w, k)
+        assert w.s.error.is_empty() && w.s.sheet is .Login { .. } && w.s.fields[app.SITE].value == "new.example" && w.s.todo.is_empty()
+        // The next one is the form's again.
+        if key == 1 { w.draw(); press_key(mut w, .Escape); assert w.s.sheet == .None }
+    }
 }

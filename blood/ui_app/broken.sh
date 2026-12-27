@@ -36,7 +36,8 @@ a frame that was changed is taken~app/core/link.blood~s/let plain = app.call.byt
 the code tells its text~app/screens/way_in.blood~s/app.look.code(mut v, s.flow.qr, s.t(\"Vulti code\"), 280.0, c)/app.look.code(mut v, s.flow.qr, s.flow.qr, 280.0, c)/~a code for another
 Get shows the password~app/screens/way_in.blood~s/f.password, true, c)/f.password, false, c)/~Get while locked
 what Get found stays~app/state.blood~s/if at == GET .*$//~Get while locked
-a refused save says nothing~app/screens/entry.blood~s/^    if !s.error.is_empty() { app.look.say(mut v, "error".*$//~a save that is refused
+a refused save says nothing~app/screens/d_help.blood~s/if s.error.is_empty() { return }/if s.error.is_empty() || s.sheet != .None { return }/~a save that is refused
+an error on the list is not told~app/screens/d_help.blood~s/if s.error.is_empty() { return }/if s.error.is_empty() || s.path.is_empty() { return }/~what went wrong is one alert
 whole: what the secret store refuses is dropped~app/core/typed.blood~s/^        if holds(c, text) { return true }$/        let _ = took(c, text); return true/~typed: a value is held
 whole: a value that is held can be typed into~app/core/typed.blood~s/^    if t.held { return false }$//~typed: a value is held
 whole: a copy that was not made says it is done~app/state.blood~s/if !app.typed.holds(clip, t) {/if false {/~a value the block cannot

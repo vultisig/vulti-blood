@@ -79,7 +79,6 @@ pub fn draw_backup(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         let alone = s.alone_here()
         let k = app.backup.kept(s.open.stored)
         let on = !s.sharing.busy
-        if !s.error.is_empty() { app.look.say(mut v, "error", s.error, app.look.CALLOUT, ui.FACE_MEDIUM, c.error) }
         app.look.section(mut v, "export", "", c) { mut v =>
             if s.sharing.file_count > 0 {
                 toggle(s, mut v, "files", s.t("Include files"), s.sharing.with_files, .Sharing { msg: .WithFiles })

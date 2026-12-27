@@ -163,13 +163,9 @@ pub fn draw_over(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     draw_error(s, mut v, c)
 }
 
-/// Whether the screen that is up says itself what went wrong: the list, a sheet, and the pages of sharing do. The Swift has
-/// the alert there too; a screen that stops saying it goes out of here.
-fn says_itself(s: app.App) -> bool { s.sheet != .None || (s.screen == .Unlocked && (s.path.is_empty() || s.path[s.path.len() - 1] is .Sharing { .. })) }
-
 /// What went wrong, in one alert (RootView.swift 139 to 143): OK, Return and Esc put it away.
 fn draw_error(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
-    if s.error.is_empty() || says_itself(s) { return }
+    if s.error.is_empty() { return }
     let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
     v.col("alert", ui.Box { style: dim, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(20.0) })

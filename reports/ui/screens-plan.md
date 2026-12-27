@@ -73,7 +73,7 @@ linked and not run; no screen has been seen drawn. Its keys are software keys in
 **Looks**
 - Drawn by `ui`: one line height, no springs, no blur, no segmented controls; the symbols are SF Symbols by name, so a Mac must show whether each is there.
 - The QR code is plain squares, without the shield in its middle. The picture with the key is not shown, only a sign for it.
-- Menus are drawn by the app inside its window. An error is a line over the list, not an alert.
+- Menus are drawn by the app inside its window. An error is one alert over any screen.
 - Dates are in UTC and in one form for all languages.
 
 **Doing**
@@ -488,7 +488,7 @@ have no letter headings, and "Weak." is a sentence of its own. Its lock file, wh
 | 215 | Help topics, and (?) buttons that go after "Got it" | not yet | text and pictures; a second window | app work: 11 languages of help |
 | 216 | Vulti Help window (Command-?) | not yet | text and pictures; a second window | app work: 11 languages of help |
 | 217 | Docs, Privacy, Terms and Version | not yet | nothing | system: open a link |
-| 218 | Error message in one alert | part | all | a line, not an alert |
+| 218 | Error message in one alert | **built** | all |  |
 | 219 | Eleven languages, light and dark | part | light and dark by hand | system: the system's look; dates and numbers by language |
 | 220 | Window at least 460 by 600; no "New" menu item | **built** | all |  |
 | 221 | Keys: Return for the main button, Esc for Cancel, note shortcuts | part | all | system: menus and their keys |

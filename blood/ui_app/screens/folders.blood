@@ -135,7 +135,6 @@ fn draw_move_to(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
             }
         }
         // A folder is pressed and that is all: there is no other button than Cancel.
-        if !s.error.is_empty() { app.look.wrap(mut v, "error", s.error, app.look.CALLOUT, c.error) }
         say_button(s, mut v, "cancel", "Cancel", .Link, true, c, .Cancel)
     }
 }

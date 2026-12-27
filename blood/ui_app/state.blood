@@ -533,13 +533,11 @@ pub fn App.list_height(s: App) -> f32 { std.num.max(s.h - TOP - FOOT - s.over_li
 /// How high the lines over the list are together. They scroll where three rows of the list would not be left.
 pub fn App.over_list(s: App) -> f32 {
     let h = app.sharing.over_list(s) + app.system.over_list(s)
-    if !s.error.is_empty() { h += s.error_high() }
     if s.key_unsaved() { h += s.unsaved_high() }
     std.num.min(h, std.num.max(s.h - TOP - FOOT - 3.0 * ROW, ROW))
 }
 const UNSAVED: str = "Your emergency key is not saved. With two devices it is the only way back if one is lost."
 fn App.key_unsaved(s: App) -> bool { s.open.stored.key_unchecked.is_some() && !s.by_key }
-fn App.error_high(s: App) -> f32 { lines_high(s.error, s.w - 40.0, app.look.CALLOUT) + 8.0 }
 fn App.unsaved_high(s: App) -> f32 { lines_high(s.t(UNSAVED), std.num.min(s.w - 32.0, 400.0) - 60.0, app.look.CALLOUT) + 32.0 }
 /// `text` over as many lines as it may need, from a character's usual width: the list's place
 /// must be known before anything is measured.

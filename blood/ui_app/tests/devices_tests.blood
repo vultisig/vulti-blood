@@ -124,7 +124,7 @@ test "a new name, on one device: the vault opens by it alone, and nothing else o
         assert has(seen(mut t.w), "AXStaticText The two names are not the same")
         assert t.w.type_into("New name again", "Taken") == "" && t.w.press("Rename") == ""
         t.turn(101)
-        assert has(seen(mut t.w), "AXStaticText Not renamed: another vault here has that name.") && t.w.s.open.there() && opens(t, "blood test one") == ""
+        assert has(seen(mut t.w), "AXStaticText Not renamed: another vault here has that name.") && t.w.s.open.there() && opens(t, "blood test one") == "" && t.w.press("OK") == ""
         assert t.w.type_into("New name", "a fresh name") == "" && t.w.type_into("New name again", " A  fresh NAME") == "" && t.w.press("Rename") == ""
         t.turn(102)
         assert !t.w.s.open.there() && t.w.s.screen == (app.Screen.Finished { title: "Renamed", hint: "Unlock with a fresh name from now on" })

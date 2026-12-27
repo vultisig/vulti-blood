@@ -73,6 +73,6 @@ The activity of a locked device is read a few seconds after an unlock, beside th
 
 ## For the owner
 
-A new text, in no table: "The keychain did not delete the SSH key from this Mac." (`d_ssh.blood`). The Swift app says nothing when the keychain refuses that.
+A new text, in no table: "The keychain did not delete the SSH key from this Mac." (`d_ssh.blood`). The Swift app says nothing when the keychain refuses that. It is **in English only**, in every language: the tables are vultisig/vulti's `i18n/words`, which this work does not change. Difference 11 of `visual-differences.md`.
 
 One point about the bots' sheet went to the coordinating session by message.

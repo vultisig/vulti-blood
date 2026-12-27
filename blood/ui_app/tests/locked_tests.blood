@@ -100,13 +100,13 @@ test "None found: Add starts with the site; what is no site is refused with the 
         w.s.fields[app.SITE].set("not a site")
         assert w.type_into("Password", PASS) == "" && w.press("Save") == ""
         w.settle()
-        assert w.s.error == "Not a site" && w.s.form_locked() && has(seen(mut w), "AXStaticText Not a site") && waits() == 0 && w.s.typed[app.PASSWORD].count() == PASS.len()
+        assert w.s.error == "Not a site" && w.s.form_locked() && has(seen(mut w), "AXStaticText Not a site") && waits() == 0 && w.s.typed[app.PASSWORD].count() == PASS.len() && w.press("OK") == ""
         // A full disk: told, nothing kept, and the store as it was.
         w.s.fields[app.SITE].set("birch.example")
         let before = app.device.Disk.read(app.quick.STORE)
         assert w.press("Save") == ""
         provide { app.screens_tests.Full(b.files) } { provide { app.Inline(b.waiting) } { w.settle() } }
-        assert w.s.form_locked() && !w.s.error.is_empty() && waits() == 0 && app.device.Disk.read(app.quick.STORE) == before
+        assert w.s.form_locked() && !w.s.error.is_empty() && waits() == 0 && app.device.Disk.read(app.quick.STORE) == before && w.press("OK") == ""
         assert w.press("Save") == ""
         w.settle()
         assert w.s.sheet == .None && waits() == 1
