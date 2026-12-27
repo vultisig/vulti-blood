@@ -75,9 +75,9 @@ class Desk:
     def words(s, scale=2):
         """What stands on the screen: (text, x, y, width, height) for each word."""
         im = Image.open(s.look()).convert("L"); im = im.resize((im.width * scale, im.height * scale), Image.LANCZOS); out = []; ps = []
-        # Dark words on light, and light ones on a dark button: twice, and what is read twice counts once.
-        for n, x in enumerate((im, ImageOps.invert(im).point(lambda v: 255 if v > 90 else 0))):
-            x.save(f"{s.T}/big{n}.png"); ps.append(sp.Popen(["tesseract", f"{s.T}/big{n}.png", "-", "--psm", "11", "-l", "eng", "tsv"], stdout=sp.PIPE, stderr=sp.DEVNULL, text=True, env={**os.environ, "OMP_THREAD_LIMIT": "1"}))
+        # Dark words on light, and light ones on a dark button: three readings, and what is read twice counts once.
+        for n, (x, psm) in enumerate(((im, "3"), (ImageOps.invert(im).point(lambda v: 255 if v > 90 else 0), "11"), (im, "11"))):
+            x.save(f"{s.T}/big{n}.png"); ps.append(sp.Popen(["tesseract", f"{s.T}/big{n}.png", "-", "--psm", psm, "-l", "eng", "tsv"], stdout=sp.PIPE, stderr=sp.DEVNULL, text=True, env={**os.environ, "OMP_THREAD_LIMIT": "1"}))
         for p in ps:
             for l in p.communicate()[0].split("\n")[1:]:
                 c = l.split("\t")
