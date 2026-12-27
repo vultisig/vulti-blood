@@ -1,0 +1,355 @@
+/// The message format of the D-Bus Specification 0.43, "Type System", "Marshaling" and "Message Protocol": values, signatures and whole messages.
+/// What comes in is another program's: nothing in it is believed before it was looked at, and a message that breaks a rule is refused whole.
+/// A value can be a password. `Value.wipe` and `Message.wipe` overwrite it.
+namespace dbus.wire
+
+/// The largest message this side takes. The specification allows 128 MiB; nothing asked for here is near it.
+pub const MAX_MESSAGE: u64 = 16777216
+/// Containers inside one another, arrays and structures counted together (the specification: 32 of each).
+const MAX_DEPTH: u64 = 32
+
+pub enum Value {
+    Byte { v: u8 }, Bool { v: bool }, I16 { v: i16 }, U16 { v: u16 }, I32 { v: i32 }, U32 { v: u32 }, I64 { v: i64 }, U64 { v: u64 }
+    F64 { v: f64 }
+    Text { t: str }, Path { t: str }, Signature { t: str }
+    /// `ay`.
+    Bytes { b: Vec<u8> }
+    /// `of`: the signature of one item, which an empty array needs.
+    Array { of: str, items: Vec<Value> }
+    Struct { items: Vec<Value> }
+    /// One entry of a dictionary, in an array alone.
+    Entry { pair: Vec<Value> }
+    /// A value with its signature: one item in the list.
+    Variant { inner: Vec<Value> }
+}
+
+pub fn text(t: str) -> Value { .Text { t: t.clone() } }
+pub fn path(t: str) -> Value { .Path { t: t.clone() } }
+pub fn variant(move v: Value) -> Value { .Variant { inner: [move v] } }
+/// `a{sv}`, the usual table of options; each value is put into a variant here.
+pub fn table(move items: Vec<(str, Value)>) -> Value {
+    let out: Vec<Value> = []
+    for x in move items { let (k, v) = move x; out.push(.Entry { pair: [.Text { t: move k }, variant(move v)] }) }
+    .Array { of: "{sv}", items: move out }
+}
+/// `a{ss}`.
+pub fn words(items: [(str, str)]) -> Value {
+    let out: Vec<Value> = []
+    for x in items { out.push(.Entry { pair: [text(x.0), text(x.1)] }) }
+    .Array { of: "{ss}", items: move out }
+}
+
+/// The value inside, through any variants.
+pub fn Value.plain(v: Value) -> view Value { if v is .Variant { inner } { if inner.len() == 1 { return inner[0].plain() } }; v }
+/// "" when it is no text.
+pub fn Value.text(v: Value) -> str { match v.plain() { .Text { t } | .Path { t } | .Signature { t } => t.clone(), _ => "" } }
+pub fn Value.yes(v: Value) -> Option<bool> { if v.plain() is .Bool { v: b } { .Some(b) } else { .None } }
+pub fn Value.whole(v: Value) -> Option<u64> { match v.plain() { .U32 { v: n } => .Some(n.to_u64()), .U64 { v: n } => .Some(n), .U16 { v: n } => .Some(n.to_u64()), .Byte { v: n } => .Some(n.to_u64()), .I32 { v: n } => if n < 0 { .None } else { .Some(n.to_u64()) }, _ => .None } }
+fn list(v: Value) -> Option<view Vec<Value>> { match v.plain() { .Array { items, .. } => .Some(items), .Struct { items } => .Some(items), .Entry { pair } => .Some(pair), _ => .None } }
+/// How many items an array, a structure or an entry has; 0 for anything else.
+pub fn Value.count(v: Value) -> u64 { if list(v) is .Some(l) { l.len() } else { 0 } }
+/// The `i`th of them.
+pub fn Value.item(v: Value, i: u64) -> Option<view Value> { let l = list(v)?; if i < l.len() { .Some(l[i]) } else { .None } }
+/// What a dictionary with texts as its keys has under `key`.
+pub fn Value.at(v: Value, key: str) -> Option<view Value> {
+    for i in 0..v.count() { if v.item(i) is .Some(e) { if e is .Entry { pair } { if pair[0] is .Text { t } { if t == key { return .Some(pair[1]) } } } } }
+    .None
+}
+
+/// A short text lies inside its value, not behind it: as many letters as fit there, to lie over it.
+const OVER: str = "-----------------------"
+pub fn Value.wipe(mut v: Value) {
+    match move std.mem.replace(mut v, .Text { t: OVER.clone() }) {
+        .Bytes { b } => { let x = move b; x.zeroize() }
+        .Text { t } | .Path { t } | .Signature { t } => { let x = move t; std.text.zeroize(mut x) }
+        .Array { items, .. } | .Struct { items } => { let x = move items; for y in mut x { y.wipe() } }
+        .Entry { pair } => { let x = move pair; for y in mut x { y.wipe() } }
+        .Variant { inner } => { let x = move inner; for y in mut x { y.wipe() } }
+        _ => ()
+    }
+}
+
+// ------------------------------------------------------------------ signatures
+
+pub fn Value.signature(v: Value) -> str {
+    match v {
+        .Byte { .. } => "y", .Bool { .. } => "b", .I16 { .. } => "n", .U16 { .. } => "q", .I32 { .. } => "i", .U32 { .. } => "u", .I64 { .. } => "x", .U64 { .. } => "t"
+        .F64 { .. } => "d", .Text { .. } => "s", .Path { .. } => "o", .Signature { .. } => "g", .Bytes { .. } => "ay", .Variant { .. } => "v"
+        .Array { of, .. } => "a$of"
+        .Struct { items } => "(${signature(items)})"
+        .Entry { pair } => "{${signature(pair)}}"
+    }
+}
+pub fn signature(all: [Value]) -> str { let s: str = ""; for v in all { s.push(v.signature()) }; s }
+
+fn basic(c: u8) -> bool { c == 'y' || c == 'b' || c == 'n' || c == 'q' || c == 'i' || c == 'u' || c == 'x' || c == 't' || c == 'd' || c == 's' || c == 'o' || c == 'g' || c == 'h' }
+
+/// Where the one whole type that begins at `at` ends. None: there is none.
+fn one_type(s: [u8], at: u64, depth: u64, in_array: bool) -> Option<u64> {
+    if at >= s.len() || depth > MAX_DEPTH { return .None }
+    let c = s[at]
+    if basic(c) || c == 'v' { return .Some(at + 1) }
+    if c == 'a' { return one_type(s, at + 1, depth + 1, true) }
+    if c == '(' {
+        let i = at + 1
+        while i < s.len() && s[i] != ')' { i = one_type(s, i, depth + 1, false)? }
+        // An empty structure is none.
+        return if i < s.len() && i > at + 1 { .Some(i + 1) } else { .None }
+    }
+    if c == '{' && in_array {
+        if at + 1 >= s.len() || !basic(s[at + 1]) { return .None }
+        let end = one_type(s, at + 2, depth + 1, false)?
+        return if end < s.len() && s[end] == '}' { .Some(end + 1) } else { .None }
+    }
+    .None
+}
+fn good_signature(s: [u8]) -> bool {
+    if s.len() > 255 { return false }
+    let i: u64 = 0
+    while i < s.len() { i = one_type(s, i, 0, false) ?? return false }
+    true
+}
+/// "Valid Object Paths".
+pub fn good_path(t: str) -> bool {
+    if t == "/" { return true }
+    if t.len() < 2 || !t.starts_with("/") || t.ends_with("/") || t.contains("//") { return false }
+    for i in 0..t.len() {
+        let c = t.byte(i)
+        if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '/') { return false }
+    }
+    true
+}
+
+fn align_of(c: u8) -> u64 {
+    match c { 'y' | 'g' | 'v' => 1, 'n' | 'q' => 2, 'x' | 't' | 'd' | '(' | '{' => 8, _ => 4 }
+}
+
+// ------------------------------------------------------------------ writing, little-endian
+
+fn pad(mut out: std.bytes.Bytes, to: u64) { while out.len() % to != 0 { out.push_byte(0) } }
+fn put_text(mut out: std.bytes.Bytes, t: str) { pad(mut out, 4); out.push_u32_le(t.len().to_u32()); out.push_str(t); out.push_byte(0) }
+fn put_signature(mut out: std.bytes.Bytes, t: str) { out.push_byte(t.len().to_u8()); out.push_str(t); out.push_byte(0) }
+
+/// `out` holds the message from its beginning, or from a boundary of eight.
+pub fn put(mut out: std.bytes.Bytes, v: Value) {
+    match v {
+        .Byte { v: n } => out.push_byte(n)
+        .Bool { v: b } => { pad(mut out, 4); out.push_u32_le(if b { 1 } else { 0 }) }
+        .I16 { v: n } => { pad(mut out, 2); out.push_u16_le(n.to_u16()) }
+        .U16 { v: n } => { pad(mut out, 2); out.push_u16_le(n) }
+        .I32 { v: n } => { pad(mut out, 4); out.push_u32_le(n.to_u32()) }
+        .U32 { v: n } => { pad(mut out, 4); out.push_u32_le(n) }
+        .I64 { v: n } => { pad(mut out, 8); out.push_u64_le(n.to_u64()) }
+        .U64 { v: n } => { pad(mut out, 8); out.push_u64_le(n) }
+        .F64 { v: n } => { pad(mut out, 8); out.push_u64_le(n.to_bits()) }
+        .Text { t } | .Path { t } => put_text(mut out, t)
+        .Signature { t } => put_signature(mut out, t)
+        .Bytes { b } => { pad(mut out, 4); out.push_u32_le(b.len().to_u32()); out.push_bytes(b) }
+        .Array { of, items } => {
+            pad(mut out, 4)
+            let at = out.len()
+            out.push_u32_le(0)
+            // The gap before the first item does not count, and is there for an empty array too.
+            pad(mut out, align_of(if of.is_empty() { 'y' } else { of.byte(0) }))
+            let from = out.len()
+            for x in items { put(mut out, x) }
+            let n = out.len() - from
+            out.put_u32_le(at, n.to_u32())
+        }
+        .Struct { items } => { pad(mut out, 8); for x in items { put(mut out, x) } }
+        .Entry { pair } => { pad(mut out, 8); for x in pair { put(mut out, x) } }
+        .Variant { inner } => { put_signature(mut out, signature(inner)); for x in inner { put(mut out, x) } }
+    }
+}
+
+/// At least as many bytes as `put` writes: a buffer of this size never grows, and so leaves no copy of a secret behind.
+fn room(v: Value) -> u64 {
+    match v {
+        .Text { t } | .Path { t } | .Signature { t } => t.len() + 12
+        .Bytes { b } => b.len() + 8
+        .Array { items, .. } => { let n: u64 = 16; for x in items { n += room(x) }; n }
+        .Struct { items } => { let n: u64 = 8; for x in items { n += room(x) }; n }
+        .Entry { pair } => { let n: u64 = 8; for x in pair { n += room(x) }; n }
+        .Variant { inner } => { let n: u64 = 260; for x in inner { n += room(x) }; n }
+        _ => 16
+    }
+}
+
+// ------------------------------------------------------------------ reading
+
+/// Another program broke a rule of the format.
+pub struct Bad {}
+
+struct In { at: u64, big: bool }
+
+fn skip_to(d: [u8], mut r: In, to: u64) fails { Bad } {
+    while r.at % to != 0 { if r.at >= d.len() || d[r.at] != 0 { fail Bad {} }; r.at += 1 }
+}
+fn number(d: [u8], mut r: In, size: u64) -> u64 fails { Bad } {
+    skip_to(d, mut r, size)?
+    if d.len() - r.at < size { fail Bad {} }
+    let n: u64 = 0
+    for i in 0..size { let b = d[r.at + (if r.big { i } else { size - 1 - i })].to_u64(); n = n << 8 | b }
+    r.at += size
+    n
+}
+fn chars(d: [u8], mut r: In, n: u64) -> str fails { Bad } {
+    if d.len() - r.at <= n || d[r.at + n] != 0 { fail Bad {} }
+    for i in 0..n { if d[r.at + i] == 0 { fail Bad {} } }
+    let t: str = std.text.from_utf8_slice(d[r.at..r.at + n]) ?? { fail Bad {} }
+    r.at += n + 1
+    t
+}
+
+/// One value of the type at `s[at]`, which was found whole before.
+fn read_one(d: [u8], mut r: In, s: [u8], at: u64, depth: u64) -> Value fails { Bad } {
+    if depth > MAX_DEPTH * 2 { fail Bad {} }
+    match s[at] {
+        'y' => .Byte { v: number(d, mut r, 1)?.to_u8() }
+        'b' => { let n = number(d, mut r, 4)?; if n > 1 { fail Bad {} }; .Bool { v: n == 1 } }
+        'n' => .I16 { v: number(d, mut r, 2)?.to_u16().to_i16() }
+        'q' => .U16 { v: number(d, mut r, 2)?.to_u16() }
+        'i' => .I32 { v: number(d, mut r, 4)?.to_u32().to_i32() }
+        // `h` is the place of a file that came with the message; none is taken here.
+        'u' | 'h' => .U32 { v: number(d, mut r, 4)?.to_u32() }
+        'x' => .I64 { v: number(d, mut r, 8)?.to_i64() }
+        't' => .U64 { v: number(d, mut r, 8)? }
+        'd' => .F64 { v: std.f64.from_bits(number(d, mut r, 8)?) }
+        's' => { let n = number(d, mut r, 4)?; .Text { t: chars(d, mut r, n)? } }
+        'o' => { let n = number(d, mut r, 4)?; let t = chars(d, mut r, n)?; if !good_path(t) { fail Bad {} }; .Path { t } }
+        'g' => .Signature { t: read_signature(d, mut r)? }
+        'v' => {
+            let g = read_signature(d, mut r)?
+            let k = std.bytes.of_str(g)
+            if one_type(k, 0, 0, false) != .Some(k.len()) { fail Bad {} }
+            .Variant { inner: [read_one(d, mut r, k, 0, depth + 1)?] }
+        }
+        'a' => {
+            let n = number(d, mut r, 4)?
+            skip_to(d, mut r, align_of(s[at + 1]))?
+            if n > d.len() - r.at { fail Bad {} }
+            let end = r.at + n
+            if s[at + 1] == 'y' { let b = d[r.at..end].to_vec(); r.at = end; return .Bytes { b } }
+            let to = one_type(s, at + 1, 0, true) ?? { fail Bad {} }
+            let of: str = std.text.from_utf8_slice(s[at + 1..to]) ?? { fail Bad {} }
+            let items: Vec<Value> = []
+            while r.at < end { items.push(read_one(d[0..end], mut r, s, at + 1, depth + 1)?) }
+            .Array { of, items }
+        }
+        '(' => {
+            skip_to(d, mut r, 8)?
+            let items: Vec<Value> = []
+            let i = at + 1
+            while s[i] != ')' { items.push(read_one(d, mut r, s, i, depth + 1)?); i = one_type(s, i, 0, false) ?? { fail Bad {} } }
+            .Struct { items }
+        }
+        '{' => {
+            skip_to(d, mut r, 8)?
+            let k = read_one(d, mut r, s, at + 1, depth + 1)?
+            .Entry { pair: [move k, read_one(d, mut r, s, at + 2, depth + 1)?] }
+        }
+        _ => fail Bad {}
+    }
+}
+fn read_signature(d: [u8], mut r: In) -> str fails { Bad } {
+    let n = number(d, mut r, 1)?
+    let t = chars(d, mut r, n)?
+    if !good_signature(std.bytes.of_str(t)) { fail Bad {} }
+    t
+}
+fn read_all(d: [u8], mut r: In, sig: str) -> Vec<Value> fails { Bad } {
+    let s = std.bytes.of_str(sig)
+    let out: Vec<Value> = []
+    let i: u64 = 0
+    while i < s.len() { out.push(read_one(d, mut r, s, i, 0)?); i = one_type(s, i, 0, false) ?? { fail Bad {} } }
+    out
+}
+
+// ------------------------------------------------------------------ messages
+
+@derive(Copy, Eq, Show) pub enum Kind { Call, Return, Error, Signal }
+pub struct Message {
+    pub kind: Kind = .Call
+    pub serial: u32 = 0
+    /// Which call it answers; 0: none.
+    pub reply_to: u32 = 0
+    pub path: str = "", pub interface: str = "", pub member: str = "", pub error: str = "", pub to: str = "", pub from: str = ""
+    pub body: Vec<Value> = []
+    /// For a call: nobody waits for an answer.
+    pub no_reply: bool = false
+    /// A person may be asked for leave (polkit): ALLOW_INTERACTIVE_AUTHORIZATION.
+    pub may_ask: bool = false
+}
+pub fn Message.wipe(mut m: Message) { for v in mut m.body { v.wipe() } }
+/// The answer's `i`th value.
+pub fn Message.at(m: Message, i: u64) -> Option<view Value> { if i < m.body.len() { .Some(m.body[i]) } else { .None } }
+
+/// The whole message. SECRET as its body is: the caller wipes it.
+pub fn pack(m: Message) -> std.bytes.Bytes {
+    let size: u64 = 512 + m.path.len() + m.interface.len() + m.member.len() + m.error.len() + m.to.len()
+    for v in m.body { size += room(v) }
+    let out = std.bytes.Bytes.with_capacity(size)
+    out.push_byte('l')
+    out.push_byte(match m.kind { .Call => 1, .Return => 2, .Error => 3, .Signal => 4 })
+    out.push_byte((if m.no_reply { 1u8 } else { 0u8 }) | (if m.may_ask { 4u8 } else { 0u8 }))
+    out.push_byte(1)
+    out.push_u32_le(0)
+    out.push_u32_le(m.serial)
+    let fields: Vec<Value> = []
+    let sig = signature(m.body)
+    for (code, v) in [(1u8, path(m.path)), (2u8, text(m.interface)), (3u8, text(m.member)), (4u8, text(m.error)), (6u8, text(m.to))] {
+        if !v.text().is_empty() { fields.push(.Struct { items: [.Byte { v: code }, variant(v.clone())] }) }
+    }
+    if m.reply_to != 0 { fields.push(.Struct { items: [.Byte { v: 5 }, variant(.U32 { v: m.reply_to })] }) }
+    if !sig.is_empty() { fields.push(.Struct { items: [.Byte { v: 8 }, variant(.Signature { t: sig })] }) }
+    put(mut out, .Array { of: "(yv)", items: move fields })
+    pad(mut out, 8)
+    let from = out.len()
+    for v in m.body { put(mut out, v) }
+    let n = out.len() - from
+    out.put_u32_le(4, n.to_u32())
+    out
+}
+
+/// How long the message is that begins with these bytes: None while fewer than 16 are there.
+pub fn length(d: [u8]) -> Option<u64> fails { Bad } {
+    if d.len() < 16 { return .None }
+    if (d[0] != 'l' && d[0] != 'B') || d[3] != 1 { fail Bad {} }
+    let big = d[0] == 'B'
+    let body = number(d, mut In { at: 4, big }, 4)?
+    let fields = number(d, mut In { at: 12, big }, 4)?
+    let n = 16 + (fields + 7) / 8 * 8 + body
+    if n > MAX_MESSAGE { fail Bad {} }
+    .Some(n)
+}
+
+/// `d` is one whole message.
+pub fn unpack(d: [u8]) -> Message fails { Bad } {
+    if length(d)? != .Some(d.len()) { fail Bad {} }
+    let r = In { at: 8, big: d[0] == 'B' }
+    let m = Message { no_reply: d[2] & 1 != 0, may_ask: d[2] & 4 != 0 }
+    m.kind = match d[1] { 1 => .Call, 2 => .Return, 3 => .Error, 4 => .Signal, _ => fail Bad {} }
+    m.serial = number(d, mut r, 4)?.to_u32()
+    if m.serial == 0 { fail Bad {} }
+    let sig: str = ""
+    let fields = read_one(d, mut r, b"a(yv)", 0, 0)?
+    for n in 0..fields.count() {
+        let .Some(f) = fields.item(n) else { break }
+        let .Struct { items: i } = f else { break }
+        // A field this side does not know is no fault.
+        match i[0].whole() ?? 0 {
+            1 => m.path = i[1].text(), 2 => m.interface = i[1].text(), 3 => m.member = i[1].text(), 4 => m.error = i[1].text()
+            5 => m.reply_to = (i[1].whole() ?? 0).to_u32(), 6 => m.to = i[1].text(), 7 => m.from = i[1].text(), 8 => sig = i[1].text()
+            _ => ()
+        }
+    }
+    let whole = match m.kind {
+        .Call => !m.path.is_empty() && !m.member.is_empty(), .Signal => !m.path.is_empty() && !m.interface.is_empty() && !m.member.is_empty()
+        .Return => m.reply_to != 0, .Error => m.reply_to != 0 && !m.error.is_empty()
+    }
+    if !whole { fail Bad {} }
+    skip_to(d, mut r, 8)?
+    m.body = read_all(d, mut r, sig)?
+    if r.at != d.len() { fail Bad {} }
+    m
+}

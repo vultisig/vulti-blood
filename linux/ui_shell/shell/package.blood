@@ -1,0 +1,8 @@
+// The Linux desktop's services for Vulti's screens, by D-Bus: the keyring, the person's check, locking, the reminder, the file dialogs.
+Package {
+    name: "linux_shell"
+    caps: [.Net, .Clock, .Env, .Fs, .Scheduler, .Process, .Stdio]
+    test_caps: [.Random]
+    deps: [Dep { name: "dbus", caps: [.Net, .Clock, .Env, .Scheduler], allow_ffi: true }]
+    ffi: Ffi { symbols: ["poll", "socket", "connect", "read", "close", "blood_linux_set_look", "blood_linux_set_symbols"] }
+}

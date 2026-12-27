@@ -1,0 +1,44 @@
+/// Is it the person whose account this is? Asked by polkit, with the action that the package installs: `auth_self`, so the account's own password, or a
+/// finger where PAM takes one, each time. What the released app does by `pkcheck`, asked of polkit itself here; no program is started.
+///
+/// polkit shows the action's own words, never the caller's: the window says what is being approved.
+namespace linux_shell.person
+
+const NAME: str = "org.freedesktop.PolicyKit1"
+const AUTHORITY: str = "/org/freedesktop/PolicyKit1/Authority"
+
+@derive(Copy, Eq, Show) pub enum Said {
+    Yes, No
+    /// polkit is not there, does not know the action, or nobody can ask the person here.
+    CannotAsk
+}
+
+/// When this process began, in ticks since the computer started: with it a number that another process gets later is not taken for this one.
+pub fn started(stat: str) -> Option<u64> {
+    // The name, in brackets, may hold anything; the state after it is the third field, and the start the twenty-second.
+    let rest = stat[(stat.rfind(")") ?? return .None) + 1..].trim().clone()
+    let n: u64 = 0
+    for f in rest.split(" ") { if f.is_empty() { continue }; if n == 19 { return try { .Some(std.num.parse_u64(f)?) } catch { _ => .None } }; n += 1 }
+    .None
+}
+
+/// Waits for the person, five minutes at most. Never on the thread that draws.
+pub fn ask(action: str) -> Said needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Env, std.sys.Fs } {
+    let stat = try { std.sys.Fs.read_text("/proc/self/stat")? } catch { _ => return .CannotAsk }
+    let start = started(stat) ?? return .CannotAsk
+    let .Some(b) = move linux_shell.ask.bus(.System) else { return .CannotAsk }
+    let who: dbus.wire.Value = .Struct { items: [dbus.wire.text("unix-process"), dbus.wire.table([("pid", .U32 { v: std.os.current_pid() }), ("start-time", .U64 { v: start })])] }
+    let q = linux_shell.ask.to(NAME, AUTHORITY, "$NAME.Authority.CheckAuthorization", [move who, dbus.wire.text(action), dbus.wire.words([]), .U32 { v: 1 }, dbus.wire.text("")])
+    let said: Said = match move try b.call(move q, 300_000) {
+        .Ok(r) => {
+            let yes = false
+            let challenge = false
+            if r.at(0) is .Some(a) { if a.item(0) is .Some(v) { yes = v.yes() == .Some(true) }; if a.item(1) is .Some(v) { challenge = v.yes() == .Some(true) } }
+            // Not allowed, and it would have to be asked: nobody was there to ask (no agent runs).
+            if yes { .Yes } else if challenge { .CannotAsk } else { .No }
+        }
+        .Err(_) => .CannotAsk
+    }
+    b.close()
+    said
+}

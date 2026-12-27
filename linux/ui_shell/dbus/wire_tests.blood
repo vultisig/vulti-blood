@@ -1,0 +1,89 @@
+namespace dbus.wire_tests
+
+pub fn read(d: [u8]) -> Option<dbus.wire.Message> { try { .Some(dbus.wire.unpack(d)?) } catch { _ => .None } }
+fn of(v: dbus.wire.Value) -> Vec<u8> { dbus.wire.pack(dbus.wire.Message { serial: 1, path: "/x", member: "M", body: [v.clone()] }).view_of().to_vec() }
+
+fn hex(d: [u8]) -> str { let b = std.bytes.Bytes.new(); for x in d { b.push_hex(x.to_u64(), 2, .Lower) }; b.to_str() ?? "" }
+fn there_and_back(m: dbus.wire.Message) -> bool {
+    let a = dbus.wire.pack(m)
+    let b = read(a) ?? return false
+    std.bytes.eq(dbus.wire.pack(b), a) && dbus.wire.signature(b.body) == dbus.wire.signature(m.body)
+}
+fn every() -> Vec<dbus.wire.Value> {
+    [
+        .Byte { v: 7 }, .Bool { v: true }, .I16 { v: -2 }, .U16 { v: 65535 }, .I32 { v: -70000 }, .U32 { v: 4000000000 }, .Byte { v: 1 }, .I64 { v: -5 }, .U64 { v: 18446744073709551615 }
+        .F64 { v: 1.5 }, dbus.wire.text("grüße"), dbus.wire.path("/a/b_1"), .Signature { t: "a{sv}" }, .Bytes { b: [1, 2, 3] }, .Array { of: "x", items: [] }
+        .Struct { items: [.Byte { v: 3 }, .Struct { items: [dbus.wire.text("")] }] }
+        dbus.wire.table([("one", .U32 { v: 1 }), ("two", .Array { of: "s", items: [dbus.wire.text("x"), dbus.wire.text("yy")] })])
+        dbus.wire.variant(dbus.wire.variant(.Array { of: "(yv)", items: [] }))
+    ]
+}
+
+test "the hello of the specification's own shape, byte for byte" {
+    let m = dbus.wire.Message { serial: 1, path: "/org/freedesktop/DBus", interface: "org.freedesktop.DBus", member: "Hello", to: "org.freedesktop.DBus" }
+    // As libdbus 1.14 sends it (dbus-send, seen on the socket), but for the order of the fields, which is free.
+    let d = dbus.wire.pack(m)
+    assert hex(d.view_range(0, 12)) == "6c0100010000000001000000"
+    assert d.len() % 8 == 0
+    assert there_and_back(m)
+}
+
+test "every type goes there and back, and says its signature" {
+    let m = dbus.wire.Message { serial: 9, path: "/x", member: "M", body: every() }
+    assert dbus.wire.signature(m.body) == "ybnqiuyxtdsogayax(y(s))a{sv}v"
+    assert there_and_back(m)
+}
+
+test "a message cut short, or with a byte more, is refused at every length" {
+    let d = dbus.wire.pack(dbus.wire.Message { serial: 9, path: "/x", member: "M", body: every() })
+    for n in 0..d.len() { assert read(d.view_range(0, n)).is_none() }
+    d.push_byte(0)
+    assert read(d).is_none()
+}
+
+test "any one byte changed is refused or read, and never a trap" {
+    let d = dbus.wire.pack(dbus.wire.Message { serial: 9, path: "/x", member: "M", body: every() }).view_of().to_vec()
+    for i in 0..d.len() {
+        for x in [0u8, 1, 0x7F, 0x80, 0xFF, 'a', '(', 'v'] {
+            let was = d[i]
+            d[i] = x
+            let _ = read(d)
+            d[i] = was
+        }
+    }
+    assert read(d).is_some()
+}
+
+test "what breaks a rule is refused" {
+    let yes = of(.Bool { v: true })
+    yes[yes.len() - 4] = 2
+    assert read(yes).is_none()
+    // A gap that is not zero, text without its end, text that is no UTF-8, a path that is none.
+    let gap = of(.Struct { items: [.Byte { v: 1 }, .U32 { v: 5 }] })
+    gap[gap.len() - 5] = 1
+    assert read(gap).is_none()
+    let end = of(dbus.wire.text("abc"))
+    end[end.len() - 1] = 'd'
+    assert read(end).is_none()
+    end[end.len() - 1] = 0
+    end[end.len() - 2] = 0xFF
+    assert read(end).is_none()
+    let way = of(dbus.wire.path("/abc"))
+    way[way.len() - 2] = '/'
+    assert read(way).is_none()
+    for p in ["", "a", "/a/", "//", "/a//b", "/a-b"] { assert !dbus.wire.good_path(p) }
+}
+
+test "a table is asked by its keys, through variants" {
+    let t = dbus.wire.variant(dbus.wire.table([("a", dbus.wire.text("x")), ("n", .U32 { v: 4 }), ("b", .Bool { v: false })]))
+    if t.at("a") is .Some(x) { assert x.text() == "x" } else { assert false }
+    if t.at("n") is .Some(x) { assert x.whole() == .Some(4) } else { assert false }
+    if t.at("b") is .Some(x) { assert x.yes() == .Some(false) } else { assert false }
+    assert t.at("c").is_none()
+}
+
+test "a wiped message has nothing left of its words" {
+    let m = dbus.wire.Message { serial: 1, path: "/x", member: "M", body: [.Struct { items: [dbus.wire.text("test-word"), .Bytes { b: [9, 9, 9] }] }, dbus.wire.table([("k", dbus.wire.text("test-word"))])] }
+    m.wipe()
+    for v in m.body { assert v.text() == "-----------------------" }
+}
