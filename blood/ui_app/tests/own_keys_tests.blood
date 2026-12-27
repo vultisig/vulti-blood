@@ -1,0 +1,96 @@
+/// This device's keys at the start (own_keys.blood): what waits for them, a keychain that is locked, one that has lost a
+/// part, and one that refuses the new key; and the line over every screen.
+namespace app.own_keys_tests
+
+const T0: u64 = 1766700000
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+
+/// What the keychain says next, one after another and the last for good; and how it was asked.
+struct Chain { says: Vec<app.device.Loaded> = [], asked: Vec<bool> = [] }
+layer Soon(c: std.sync.Shared<std.sync.Mutex<Chain>>, soft: std.sync.Shared<std.sync.Mutex<app.device.Soft>>): app.device.Keys {
+    fn begin(vault_here: bool) -> app.device.Loaded { c.with_mutex { mut x => x.asked.push(vault_here); let one = if x.says.is_empty() { app.device.Loaded.Ready } else { x.says[0].clone() }; if x.says.len() > 1 { x.says = x.says[1..].to_vec() }; one } }
+    fn person(reason: str) -> bool { provide { app.device.Guarded(soft) } { app.device.Keys.person(reason) } }
+    fn ecdh(peer: [u8], mut out: [u8]) -> bool { provide { app.device.Guarded(soft) } { app.device.Keys.ecdh(peer, mut out) } }
+    fn identity() -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.identity() } }
+    fn public() -> Vec<u8> { provide { app.device.Guarded(soft) } { app.device.Keys.public() } }
+    fn identity_key() -> Vec<u8> { [] }
+    fn sign(_message: [u8]) -> Vec<u8> { [] }
+    fn seed() -> Vec<u8> { [] }
+    fn enclave() -> bool { true }
+    fn ssh_make() -> Vec<u8> { [] }
+    fn ssh_sign(_blob: [u8], _message: [u8]) -> Vec<u8> { [] }
+    fn ssh_drop(_blob: [u8]) -> bool { false }
+}
+
+test "a locked keychain is asked again after two seconds, what needs a key waits meanwhile, and nothing is said of it" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let chain = std.sync.Shared.new_mutex<Chain>(Chain { says: [.Unavailable { status: -25308 }, .Unavailable { status: -25308 }, .Ready] })
+    defer std.sync.Shared.release_mutex<Chain>(move chain)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), Soon(chain, b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+        let s = app.App.new(app.words.Words.english())
+        provide { app.device.Fixed(T0), app.Inline(b.waiting) } {
+            s.load()
+            // The home is there at once.
+            assert s.screen == .Locked
+            s.todo.push(.Generate)
+            for _ in 0..3 { app.work(mut s) }
+            assert chain.with_mutex { mut c => c.asked.len() } == 1 && s.own.wait && !s.generated && s.own.trouble.is_empty() && s.waits() && s.polls()
+        }
+        provide { app.device.Fixed(T0 + 1), app.Inline(b.waiting) } { app.work(mut s) }
+        assert chain.with_mutex { mut c => c.asked.len() } == 1
+        for at in [T0 + 2, T0 + 4] { provide { app.device.Fixed(at), app.Inline(b.waiting) } { app.work(mut s); app.work(mut s) } }
+        // No vault here: one may be made.
+        assert chain.with_mutex { mut c => c.asked.clone() } == [false, false, false]
+        assert !s.own.wait && s.generated && s.own.trouble.is_empty() && !s.own.software && s.todo.is_empty() && !s.polls()
+        provide { app.device.Fixed(T0 + 5), app.Inline(b.waiting) } { s.end_app() }
+    }
+}
+
+test "a lost key is said over every screen; the new one is made only when asked for, a refusal is told, and then the vault does not know it" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let chain = std.sync.Shared.new_mutex<Chain>(Chain { says: [.Lost { missing: ["identity.pq"] }, .Unavailable { status: -25308 }, .Ready] })
+    defer std.sync.Shared.release_mutex<Chain>(move chain)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), Soon(chain, b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        // A vault of this device, which its others know by the key it had then: another now.
+        let o = app.keep_tests.open("blood test one")?
+        o.end()
+        let m = app.beside.kept() ?? { assert false; return }
+        let old = app.device.Keys.identity()
+        old[1] ^= 1
+        m.set("roster", std.bytes.of_str("{\"${m.num("device")?}\":\"${std.enc.base64_str(old, .Standard)}\"}"))
+        assert app.device.Disk.write(app.beside.ROSTER, m.whole())
+        let s = app.App.new(app.words.Words.english())
+        s.load()
+        let w = app.screens_tests.walk(move s)
+        w.settle()
+        let t = seen(mut w)
+        assert w.s.screen == .Locked && has(t, "AXStaticText ${app.KEY_LOST}") && has(t, "AXButton Make a new key") && w.s.h < w.s.tall
+        let fit = app.layout.everywhere(mut w)
+        if !fit.is_empty() { std.sys.Stdio.eprintln(fit) }
+        assert fit.is_empty()
+        // Also where the vault is open or a run is on.
+        w.s.screen = .NoSuchVault
+        assert has(seen(mut w), "AXButton Make a new key")
+        w.s.screen = .Locked
+        assert chain.with_mutex { mut c => c.asked.clone() } == [true]
+        assert w.press("Make a new key") == ""
+        w.settle()
+        assert has(seen(mut w), "AXStaticText ${app.KEY_UNWRITTEN}") && w.press("Make a new key") == ""
+        w.settle()
+        let u = seen(mut w)
+        assert chain.with_mutex { mut c => c.asked.clone() } == [true, false, false]
+        assert has(u, "AXStaticText ${app.KEY_CHANGED}") && !has(u, "AXButton Make a new key") && !w.s.own.lost
+        w.s.end_app()
+    }
+}
+
+test "this device's key beside the one its others know" {
+    let (a, b, c): (Vec<u8>, Vec<u8>, Vec<u8>) = ([], [], [])
+    for i in 0..2017u64 { a.push((i % 251).to_u8()); b.push((i % 251).to_u8()); c.push((i % 251).to_u8()) }
+    b[1000] ^= 1
+    c[3] ^= 1
+    assert app.compare(a, a) == .Same && app.compare(a, []) == .Same && app.compare(a, b) == .PqChanged && app.compare(a, c) == .KeyChanged
+}

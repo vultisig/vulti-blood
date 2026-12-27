@@ -110,6 +110,8 @@ fn two_vaults() -> (u64, u64) needs { app.device.Disk, app.device.Keys, key_shar
 fn at(name: str, code: u64) -> app.App needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let s = app.App.new(app.words.Words.english())
     s.load()
+    // As after the start's turn.
+    s.own.wait = false
     s.open = opens(name, code)?
     s.screen = .Unlocked
     s

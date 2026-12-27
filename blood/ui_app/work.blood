@@ -32,6 +32,8 @@ pub fn App.load(mut s: App) needs { app.device.Disk } {
     s.has_main = app.stored.has_main()
     s.main_one = app.stored.main_one_device()
     s.rest()
+    s.own.wait = true
+    s.look_for_keys(false)
     s.todo.push(.Sharing { work: .Unsynced })
 }
 
@@ -44,7 +46,8 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     if s.items.report_due { s.items.report_due = false; ask_report(mut s) }
     for todo in move std.mem.replace(mut s.todo, []) {
         // The vault is being saved: this, and what comes after it, once that is done.
-        if s.saving() && !(waits.is_empty() && todo.beside()) { waits.push(move todo); continue }
+        // Or this device's keys are not found yet.
+        if s.own.wait || (s.saving() && !(waits.is_empty() && todo.beside())) { waits.push(move todo); continue }
         let done: Result<(), app.call.Fault> = try one(mut s, move todo)
         if done is .Err(e) {
             s.trouble(e)
@@ -53,8 +56,9 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     for d in move std.mem.replace(mut s.todo, []) { waits.push(move d) }
     s.todo = move waits
     s.catch_up()
-    if !s.saving() { s.poll() }
-    if !s.saving() { app.system.turn(mut s) }
+    if s.own.wait && s.own.again_at != 0 && s.now >= s.own.again_at { s.look_for_keys(false) }
+    if !s.saving() && !s.own.wait { s.poll() }
+    if !s.saving() && !s.own.wait { app.system.turn(mut s) }
     s.hand_out()
     s.gather()
     s.hear()
@@ -85,14 +89,14 @@ fn App.trouble(mut s: App, e: app.call.Fault) {
 }
 
 /// Whether something may come that rings no bell, or the next turn has work: the loop looks often then. Jobs ring (`serve`).
-pub fn App.polls(s: App) -> bool { !s.todo.is_empty() || s.heeding || s.items.report_due || s.quick_due() || s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+pub fn App.polls(s: App) -> bool { (s.own.wait && s.own.again_at != 0) || !s.todo.is_empty() || s.heeding || s.items.report_due || s.quick_due() || s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
 /// Whether a tick is a turn of `work`: something may come, or the locked device's activity is to be read some seconds after an
 /// unlock (`app.system.box_waits`, whose timer ticks once a second until it is).
 pub fn App.looks(s: App) -> bool { s.waits() || app.system.box_waits(s) }
 
 /// Whether something may come without a key pressed.
-pub fn App.waits(s: App) -> bool { !s.todo.is_empty() || s.heeding || s.items.report_due || s.quick_due() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+pub fn App.waits(s: App) -> bool { (s.own.wait && s.own.again_at != 0) || !s.todo.is_empty() || s.heeding || s.items.report_due || s.quick_due() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
 fn App.quick_due(s: App) -> bool { s.open.there() && !s.open.stored.decoy && s.quick_of != s.open.version && !s.is_running("quick") }
 
@@ -258,6 +262,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
         .OpenSite { id } => app.items.work(mut s, .OpenSite { id })?,
         .Lock => s.lock(),
         .Health => ask_report(mut s),
+        .NewKey => if s.own.lost { s.look_for_keys(true) }
         // One pressed twice, or settled on another device meanwhile, is not there any more.
         .Settle { record, how } => for p in s.open.contents.pending { if p.record == record { s.change([], .Held { record: record.clone(), how: how.clone() }); break } }
         .Get => s.look_up(),
@@ -390,6 +395,8 @@ fn opened(mut s: App, move o: app.session.Open, share: u64) {
     s.has_main = true
     s.fill()
     s.screen = .Unlocked
+    // The roster may be another now, or this device's place in it.
+    s.look_for_keys(false)
 }
 
 // ------------------------------------------------------------------ forms

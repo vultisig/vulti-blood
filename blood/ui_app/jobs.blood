@@ -39,6 +39,8 @@ pub enum Job {
     Keep { turn: u64, edit: bool, save: app.locked.Save }
     Sharing { job: app.sharing.Job }
     System { job: app.system.Job }
+    /// This device's keys (own_keys.blood).
+    OwnKeys { make: bool }
 }
 
 pub enum Answer {
@@ -64,6 +66,7 @@ pub enum Answer {
     Kept { turn: u64, edit: bool, yes: bool, shared: bool }
     Sharing { answer: app.sharing.Answer }
     System { answer: app.system.Answer }
+    OwnKeys { make: bool, found: app.device.Loaded, known: Known, software: bool }
 }
 
 /// `App`: it belongs to neither, and always lands: a helper waits for what comes of it.
@@ -78,7 +81,7 @@ pub service Worker {
 }
 
 /// The name `is_running` asks by.
-pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } => "quick", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .Open { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system" } }
+pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } => "quick", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .Open { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
 
 /// Starts `job` after this turn. Its number.
 pub fn App.start(mut s: App, span: Span, move job: Job) -> u64 {
@@ -248,6 +251,7 @@ fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys
         .Kept { turn, edit, yes, shared } => { kept_locked(mut s, turn, edit, yes, shared); if yes { app.sharing.work(mut s, .Unsynced)? } }
         .Sharing { answer } => app.sharing.land(mut s, move answer)?,
         .System { answer } => app.system.land(mut s, move answer)?,
+        .OwnKeys { make, found, known, software } => s.keys_found(make, found, known, software),
     }
 }
 
@@ -259,7 +263,7 @@ fn drop_answer(move a: Answer) {
         .Opened { open, share } => { let o = move open; o.end(); app.call.end(share) }
         .NoVault { key, name } => { let n = move name; std.text.zeroize(mut n); app.call.end(key) }
         .Rebuilt { list } => app.host.spent(move list),
-        .Done | .Closed | .Declined | .Kept { .. } => (),
+        .Done | .Closed | .Declined | .Kept { .. } | .OwnKeys { .. } => (),
         .Saved { contents, frames, index, .. } => { let (c, x) = (move contents, move frames); c.wipe(); x.wipe(); app.call.end(index) }
         .Got { found, .. } => if move found is .Some(all) { let x = move all; app.quick.wipe(mut x) }
         .Refused { .. } => (),
@@ -345,6 +349,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
         }
         .Sharing { job } => .Sharing { answer: app.sharing.run(move job)? },
         .System { job } => .System { answer: app.system.run(move job)? },
+        .OwnKeys { make } => run_keys(make),
     }
 }
 

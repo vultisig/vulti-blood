@@ -150,6 +150,8 @@ pub enum Msg {
     Site { name: str }
     Settings
     Health
+    /// A new identity for this device: the old one is gone.
+    NewKey
     /// The saves that wait, and what becomes of one.
     Held
     Settle { record: str, how: app.session.Settled }
@@ -231,6 +233,7 @@ pub enum Do {
     /// Recent is written when the vault locks.
     Lock
     Health
+    NewKey
     Settle { record: str, how: app.session.Settled }
     Get
     AddDevice
@@ -252,7 +255,9 @@ pub struct App {
     dark: bool = false
     now: u64 = 0
     w: f32 = 1000.0
+    /// What a screen has: all of the window but the line over it (`fit_height`).
     h: f32 = 700.0
+    tall: f32 = 700.0
 
     screen: Screen = .Loading
     /// The screen the cursor was last put in the first field of.
@@ -385,6 +390,7 @@ pub struct App {
     behind_at: u64 = 0
     /// What is ended beside the window, since a job may have it.
     old: app.Old = app.Old {}
+    own: app.OwnKeys = app.OwnKeys {}
 
     items: app.items.State = app.items.State {}
     sharing: app.sharing.State = app.sharing.State {}
@@ -834,6 +840,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Site { name } => { s.path.push(.Site { name }) }
         .Settings => { s.path = [.Settings] }
         .Health => { s.path = [.Health]; s.todo.push(.Health) }
+        .NewKey => s.todo.push(.NewKey)
         .Held => if !s.open.contents.pending.is_empty() { s.path = [.Held] }
         .Settle { record, how } => s.todo.push(.Settle { record: move record, how: move how })
         .Up => { s.up() }
@@ -928,6 +935,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             if info.w < 1.0 || info.h < 1.0 { return }
             s.w = info.w
             s.h = info.h
+            s.tall = info.h
+            s.fit_height()
             if s.open.there() { s.lay_out() }
         }
         .Items { msg } => app.items.on(mut s, move msg, mut c),

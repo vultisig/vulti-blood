@@ -23,6 +23,10 @@ fn home() -> (app.walk.Walk, app.session.Open) needs { app.device.Disk, app.devi
     let s = app.App.new(app.words.Words.english())
     s.now = T0 + 100
     s.load()
+    // As after the start's turn.
+    s.own.wait = false
+    s.jobs = []
+    s.running = []
     (app.screens_tests.walk(move s), move o)
 }
 

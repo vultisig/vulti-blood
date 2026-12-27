@@ -1,0 +1,92 @@
+// This device's own keys at the start (AppModel.swift, `loadIdentity`, `applyIdentityCheck`): found or made in a job, and
+// what is wrong with them is said over every screen (RootView.swift:36-58), with "Make a new key" where they are gone.
+//
+// The home is there at once; whatever may need a key waits in its order until they are found. A keychain that cannot be
+// read yet (the Mac is locked) is asked again every two seconds, and nothing is said of it.
+namespace app
+
+pub struct OwnKeys {
+    /// They are looked for: what is on `todo` waits.
+    wait: bool = false
+    /// When a keychain that did not answer is asked again. 0: it is being asked, or nothing is to be.
+    again_at: u64 = 0
+    /// What is wrong, in English. "": nothing.
+    trouble: str = ""
+    /// They are gone, and a new one may be made.
+    lost: bool = false
+    /// One of them is not in the Secure Enclave.
+    software: bool = false
+}
+
+/// `IdentityCheck.Result`: this device's key beside the one its other devices know it by.
+@derive(Copy, Eq, Show) pub enum Known { Same, KeyChanged, PqChanged }
+
+const KEY_LOST: str = "This device's key is missing, so your other devices can't reach it. Make a new key, then add this device again with Add device."
+const KEY_UNWRITTEN: str = "This device's keychain can't be written now. Unlock it and try again."
+const KEY_CHANGED: str = "This device's key changed, so your other devices no longer recognise it. Add it again with Add device."
+const PQ_CHANGED: str = "This device's key changed, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it."
+
+/// At the start, and after each opening of the vault, whose roster may be another.
+fn App.look_for_keys(mut s: App, make: bool) { if !s.is_running("keys") { s.own.again_at = 0; let _ = s.start(.App, .OwnKeys { make }) } }
+
+/// On a job's thread. `make`: the person asked for a new one.
+fn run_keys(make: bool) -> Answer needs { app.device.Disk, app.device.Keys } {
+    let found = app.device.Keys.begin(!make && app.device_keys.vault_here())
+    let known: Known = if found == .Ready { compare(app.device.Keys.identity(), pinned()) } else { .Same }
+    .OwnKeys { make, known, software: found == .Ready && !app.device.Keys.enclave(), found: move found }
+}
+
+/// What the main vault's roster holds for this device. Empty: there is none.
+fn pinned() -> Vec<u8> needs { app.device.Disk } {
+    let m = app.beside.kept() ?? { return [] }
+    try {
+        let me = m.num("device")?
+        for p in m.map("roster")? { if p.0.to_u64() == me { return p.1.clone() } }
+        []
+    } catch { app.call.Fault { .. } => [] }
+}
+
+pub fn compare(own: [u8], pinned: [u8]) -> Known {
+    if pinned.is_empty() || std.bytes.eq(own, pinned) { .Same } else if app.pair.same(own, pinned) { .PqChanged } else { .KeyChanged }
+}
+
+fn App.keys_found(mut s: App, make: bool, found: app.device.Loaded, known: Known, software: bool) {
+    match found {
+        .Unavailable { .. } => if make { s.own.trouble = KEY_UNWRITTEN.clone() } else if s.own.wait { s.own.again_at = s.now + 2; return }
+        .Lost { .. } => { s.own.lost = true; s.own.trouble = KEY_LOST.clone() }
+        .Ready => {
+            s.own.lost = false
+            s.own.software = software
+            s.own.trouble = match known { .Same => "", .KeyChanged => KEY_CHANGED.clone(), .PqChanged => PQ_CHANGED.clone() }
+        }
+    }
+    s.own.wait = false
+    s.fit_height()
+}
+
+/// The window's height without the line over every screen, which each of them takes as all there is.
+fn App.fit_height(mut s: App) {
+    let h = s.tall - s.trouble_high()
+    if h == s.h { return }
+    s.h = h
+    if s.open.there() { s.lay_out() }
+}
+
+fn App.trouble_high(s: App) -> f32 {
+    if s.own.trouble.is_empty() { return 0.0 }
+    // It scrolls where the screen under it would have too little.
+    std.num.min(34.0 + lines_high(s.t(s.own.trouble), s.w - 32.0, app.look.CALLOUT) + (if s.own.lost { 48.0 } else { 0.0 }) + 10.0, s.tall * 0.42)
+}
+
+fn draw_trouble(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    v.scroll("keys", ui.Box { style: v.style(ui.Style { bg: .Some(c.high) }), h: .Fixed { pt: s.trouble_high() }, gap: 4.0, align: .Center, pad: ui.Insets { left: 16.0, top: 34.0, right: 16.0, bottom: 10.0 } }) { mut v =>
+        app.look.middle(mut v, "t", s.t(s.own.trouble), app.look.CALLOUT, ui.FACE_REGULAR, c.review)
+        if s.own.lost { app.look.button(mut v, "new", s.t("Make a new key"), .Quiet, !s.is_running("keys"), c, .NewKey) }
+    }
+}
+
+/// `keyStorage`: said where a key of this device is not in the Secure Enclave. In the middle of the title's line: the
+/// Swift has it in the corner, where the Inbox's button is.
+fn draw_software(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    v.row("software", ui.Box { h: .Fixed { pt: 16.0 }, justify: .Center, pad: ui.Insets { left: 0.0, top: 2.0, right: 0.0, bottom: 0.0 } }) { mut v => app.look.say(mut v, "t", s.t("software key"), 10.0, ui.FACE_REGULAR, c.review) }
+}
