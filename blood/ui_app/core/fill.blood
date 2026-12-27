@@ -116,7 +116,7 @@ pub fn Flow.waits(f: Flow) -> bool { if f.waiting is .Some(w) { !w.declined && !
 /// How long the sheet waits for a code before it says how to go on by hand.
 const WAIT_FOR: u64 = 120
 
-pub fn on(mut f: Flow, move m: Msg, now: u64) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+pub fn on(mut f: Flow, move m: Msg, now: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } {
     if f.end.is_some() { return }
     match move m {
         .Cancel => f.end = .Some(.Cancel)
@@ -195,7 +195,7 @@ fn Flow.begin(mut f: Flow, move t: Task, now: u64) needs { app.device.Disk, app.
     f.task = .Some(move t)
 }
 
-fn Flow.pick(mut f: Flow, i: u64, now: u64) needs { app.device.Disk, key_shares.Vc } {
+fn Flow.pick(mut f: Flow, i: u64, now: u64) needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
     let l = if f.found is .Some(all) { if i < all.len() { all[i].clone() } else { return } } else { return }
     defer l.wipe()
     let half = if l.totp is .Some(t) { t.piece != 0 } else { false }
@@ -210,10 +210,18 @@ fn Flow.pick(mut f: Flow, i: u64, now: u64) needs { app.device.Disk, key_shares.
     f.end = .Some(if code.is_empty() { End.NoLogin } else { End.Code { code } })
 }
 
+/// A login of this device's own vault was used while it is locked (`QuickTier.used`): for Recent at the next unlock, on any
+/// device; and told to the vault's others, so that their locked home lists it with nobody open.
+pub fn used(site: str, username: str, now: u64) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    let host = app.browse.site(site) ?? { return false }
+    let _ = app.lockbox.record(app.lockbox.USED, host, username, [], now)
+    app.relay.tell(host, username, app.device.Keys.public(), now)
+    true
+}
+
 /// Recent, and the page's site for a login that is saved for another: noted for the next unlock. True: such a site was.
-pub fn note_use(l: app.quick.Found, page: str, now: u64) -> bool needs { app.device.Disk, key_shares.Vc } {
-    let host = app.browse.site(l.site) ?? { return false }
-    let _ = app.lockbox.record(app.lockbox.USED, host, l.username, [], now)
+pub fn note_use(l: app.quick.Found, page: str, now: u64) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    if !used(l.site, l.username, now) { return false }
     let at = page_home(l.site, page) ?? { return false }
     app.lockbox.record(app.lockbox.ALT_SITE, at, l.username, [], now)
 }
@@ -440,7 +448,7 @@ fn upsert(s: u64, host: str, was: Option<str>, c: [u8]) needs { app.device.Disk,
 }
 
 /// The answer of `f`'s task.
-pub fn land(mut f: Flow, move got: Got, now: u64) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+pub fn land(mut f: Flow, move got: Got, now: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc } {
     let g = move got
     defer g.wipe()
     if !f.busy || f.end.is_some() { return }

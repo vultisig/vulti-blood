@@ -421,9 +421,9 @@ test "a disk with no room: a copy that was not written is offered again; a save 
             for e in o.contents.entries { ids.push(e.id.clone()) }
             let e = o.contents.entries[0].clone()
             let at = e.updated_at
-            assert app.auto.news_for(o.contents, app.auto.Ask { seen: at - 1 }).0 == 2 && app.auto.news_for(o.contents, app.auto.Ask { seen: at + 100 }).0 == 0
-            assert app.auto.news_for(o.contents, app.auto.Ask { seen: at - 1, mine: ids.clone() }).0 == 0
-            assert app.auto.news_for(o.contents, app.auto.Ask { seen: at + 100, from: at - 50, have: [app.beside.tag_of(e.id, at)] }).0 == 1
+            assert app.auto.news_for(o.contents, app.relay.Ask { seen: at - 1 }).0 == 2 && app.auto.news_for(o.contents, app.relay.Ask { seen: at + 100 }).0 == 0
+            assert app.auto.news_for(o.contents, app.relay.Ask { seen: at - 1, mine: ids.clone() }).0 == 0
+            assert app.auto.news_for(o.contents, app.relay.Ask { seen: at + 100, from: at - 50, have: [app.beside.tag_of(e.id, at)] }).0 == 1
             o.end()
         }
         k.key.wipe()

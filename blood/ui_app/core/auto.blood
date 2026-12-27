@@ -5,8 +5,10 @@
 // The host speaks first: `offer`, then `hello` and `finish` as with a code. Each side is one step for each message, and
 // nothing waits: `turn` runs once in every round. What fails ends that session, and nothing is shown of it.
 //
-// Not here yet: a member (Sharing), what one locked device passes on of a third (`asks`, `relay`, `uses`), the activity
-// boxes, a code's pieces, and two queues: what a person waits for goes in its order.
+// What one locked device passes on of a third lies in `app.relay` and `app.boxes`: who last saw what, what changed since, the
+// logins used, and the activity. An open device makes the lists ahead (`keep_lists`), so that they are there once it locks.
+//
+// Not here yet: a member (Sharing), a code's pieces, and two queues: what a person waits for goes in its order.
 namespace app.auto
 
 pub const SYNC: u8 = 5
@@ -71,7 +73,9 @@ pub struct Run {
 
     // Serving a locked device.
     key: Vec<u8> = []
-    ask: Ask = Ask {}
+    ask: app.relay.Ask = app.relay.Ask {}
+    /// The other locked devices' that it told of: each gets a list, which it carries there.
+    asks: Vec<app.relay.Ask> = []
     held_seq: u64 = 0
     took: u64 = 0
     /// What the last answer held, and what went beside it.
@@ -90,8 +94,15 @@ pub struct Run {
     known_done: std.Set<str>
     said_own: str = ""
     failed_copy: bool = false
+    /// What was sent last of the others' asks, and of the lists and uses (`Held`).
+    said_asks: str = ""
+    said_rest: str = "|0"
     /// What the other device calls itself, once it has said so.
     name: str = ""
+
+    // The activity boxes: what this side said it holds, and what it sent.
+    boxes_said: Option<Vec<(u8, u64)>> = .None
+    boxes_sent: Vec<(u8, u64)> = []
 
     // Files.
     asked: std.Set<str>
@@ -102,9 +113,6 @@ pub struct Run {
 pub struct Coming { id: str, next: u64, data: Vec<u8> }
 
 fn new_run() -> Run { Run { known: std.Set.new(), known_done: std.Set.new(), asked: std.Set.new(), awaited: std.Set.new() } }
-
-/// What a locked device last saw and had (`RelayAsk`): when it saved the vault last, its own saves since, and tags of what it held.
-pub struct Ask { seen: u64 = 0, mine: Vec<str> = [], have: Vec<str> = [], from: u64 = 0 }
 
 /// What the group keeps of it.
 pub struct Auto {
@@ -124,7 +132,17 @@ pub struct Auto {
     synced_way: str = ""
     /// The same as the person reads it: "10:24".
     synced_said: str = ""
+    /// The lists for the other devices were made from this: the vault's version, 0 to look again, and what they say.
+    listed_at: u64 = 0
+    listed: str = ""
+    /// When the other devices' boxes are read into the vault, 0 when there are none; and those that were.
+    boxes_at: u64 = 0
+    boxes_read: Vec<(u8, str)> = []
+    /// This run of the app has said what this device is called.
+    named: bool = false
 }
+/// How long after an unlock the boxes are read: its own work is over by then, and this device's own box is read then too.
+const BOXES_AFTER: u64 = 5
 
 // ------------------------------------------------------------- each round
 
@@ -153,7 +171,7 @@ fn main_own() -> Option<Own> needs { app.device.Disk } {
     if me == 0 || me > 255 { return .None }
     .Some(Own { me: me.to_u8(), mark: mark_of(b), roster })
 }
-fn lower(s: str) -> str { let b = std.bytes.of_str(s); for i in 0..b.len() { if b[i] >= 'A' && b[i] <= 'Z' { b[i] += 32 } }; std.text.from_utf8_slice(b) ?? "" }
+pub fn lower(s: str) -> str { let b = std.bytes.of_str(s); for i in 0..b.len() { if b[i] >= 'A' && b[i] <= 'Z' { b[i] += 32 } }; std.text.from_utf8_slice(b) ?? "" }
 fn mark_of(vault_bytes: [u8]) -> str { std.enc.hex_str(app.inbox.mark_of(vault_bytes)) }
 fn others(o: Own) -> std.bytes.Bytes { let all: Vec<Vec<u8>> = []; for r in o.roster { if r.0 != o.me { all.push(r.1.clone()) } }; app.pair.allowed(.Some(all)) }
 /// Which device of the vault that is; 0: none, or this one.
@@ -182,12 +200,22 @@ pub fn connected(s: app.App) -> Vec<(str, str)> needs { app.link.Link } {
     out
 }
 
-pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.host.Host, key_shares.Vc } {
+pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.host.Host, app.Worker, key_shares.Vc } {
     let had = s.sharing.auto.synced_at
     let now_open = opened(s)
     // Locked or opened meanwhile: each side goes on in its new part, in new sessions.
     for r in mut s.sharing.auto.runs { if r.open != now_open { app.link.Link.done(r.ch.sid, r.again); bye(mut r) } }
-    if s.sharing.auto.held_open != now_open { s.sharing.auto.held_open = now_open; s.sharing.auto.held = .None; s.sharing.auto.round += 1 }
+    if s.sharing.auto.held_open != now_open {
+        s.sharing.auto.held_open = now_open
+        s.sharing.auto.held = .None
+        s.sharing.auto.round += 1
+        s.sharing.auto.listed_at = 0
+        s.sharing.auto.listed = ""
+        s.sharing.auto.boxes_read = []
+        s.sharing.auto.boxes_at = if now_open && !app.boxes.others().is_empty() { s.now + BOXES_AFTER } else { 0 }
+    }
+    if s.has_main && !s.sharing.auto.named { s.sharing.auto.named = true; app.relay.note_name(app.link.Link.name()) }
+    if now_open { keep_lists(mut s); read_boxes(mut s) }
     let there = !busy(s) && s.has_main && own(s).is_some()
     s.sharing.auto.on = there
     let dial: Vec<(u8, str)> = []
@@ -387,7 +415,22 @@ fn yielded(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys,
 
 // ---------------------------------------------------- a session that stays
 
-fn keep_open(s: app.App, mut r: Run, role: Role) { app.call.end(r.half); r.half = 0; r.step = .Kept; r.role = role; r.looked_at = s.now }
+fn keep_open(s: app.App, mut r: Run, role: Role) needs { app.link.Link } fails { app.call.Fault } {
+    app.call.end(r.half)
+    r.half = 0
+    r.step = .Kept
+    r.role = role
+    r.looked_at = s.now
+    // What a person waits for goes before the package, the log and the boxes.
+    for m in s.waiting_own() { r.ch.send_whole(m)? }
+}
+
+/// A session with another device of this vault is open, whichever side is locked.
+pub fn any(s: app.App) -> bool { for r in s.sharing.auto.runs { if r.step == .Kept { return true } }; false }
+/// To each of them. One that does not take it is over at its next step.
+pub fn send_own(mut s: app.App, all: [Vec<u8>]) needs { app.link.Link } {
+    for r in mut s.sharing.auto.runs { if r.step == .Kept { try { for m in all { r.ch.send_whole(m)? } } catch { app.call.Fault { .. } => () } } }
+}
 
 fn message(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     match m.t() {
@@ -404,6 +447,7 @@ fn message(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, 
         "blob" => file_came(mut s, mut r, m)
         "blob_none" => { let id = m.maybe("id") ?? ""; let _ = r.awaited.remove(id); if r.coming is .Some(c) { if c.id == id { r.coming = .None } } }
         "device_more" => if r.role == .Serving {
+            if m.has("asks") { asks_came(mut s, mut r, m) }
             // Not taken in: no answer, so the guest keeps them, for the next session.
             take_saves(mut s, m)?
             r.took = app.beside.number(m, "batch")
@@ -414,6 +458,8 @@ fn message(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, 
             let name = s.device_name(s.open.stored, r.peer)
             if s.open.note_synced(r.peer, name, s.now)? { s.fill() }
         }
+        "activity_have" => send_boxes(s, mut r, m)?
+        "activity" => box_came(mut s, m)
         "inbox" => if r.role != .Serving {
             if !r.both_locked { app.addresses.heard(mut s, r.peer, m)? }
             r.both_locked = true
@@ -421,7 +467,8 @@ fn message(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, 
         }
         "sync_none" => if r.role == .Guest { over(mut r) }
         "device_package" | "device_same" => if r.role == .Guest { answer_came(mut s, mut r, m)? }
-        _ => ()
+        // An SSH key that two devices sign with, and what became of a bot's ask (group D).
+        _ => { let _ = app.system.heard_ssh(mut s, m) || app.system.heard_bot_done(mut s, m) }
     }
 }
 
@@ -429,11 +476,13 @@ fn message(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, 
 fn kept(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if r.role == .Serving {
         if r.version != s.open.version { push(mut s, mut r, false, false)?; announce(mut s, mut r)? }
+        if s.now >= r.looked_at + POLL { r.looked_at = s.now; announce_boxes(s, mut r)? }
     } else if s.now >= r.looked_at + POLL {
         r.looked_at = s.now
         if app.inbox.drop_done() > 0 { s.todo.push(.Sharing { work: .Unsynced }) }
         if r.both_locked || r.role == .LockedHost { let _ = send_inbox(s, mut r, false)? } else if r.answered && r.batch.is_none() { send_more(s, mut r)? }
         announce(mut s, mut r)?
+        announce_boxes(s, mut r)?
     }
     send_file(mut r)?
     if r.step != .Kept { return }
@@ -544,14 +593,39 @@ fn serve(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, ap
     if r.key.len() != 65 || r.key[0] != 4 { fail app.pair.no("key") }
     app.inbox.remember_keys([r.key.clone()], app.device.Keys.public())
     r.held_seq = std.num.min(app.beside.number(m, "seq"), s.now + 3600)
-    r.ask = Ask { seen: app.beside.number(m, "seen"), mine: m.texts("mine"), have: m.texts("have"), from: app.beside.number(m, "from") }
-    if r.ask.from > r.ask.seen { r.ask.from = 0; r.ask.have = [] }
+    if app.relay.ask_of(m, r.key) is .Some(a) { r.ask = a.clone(); app.relay.remember([a], true, app.device.Keys.public()) }
+    asks_came(mut s, mut r, m)
     take_saves(mut s, m)?
     r.took = app.beside.number(m, "batch")
-    keep_open(s, mut r, .Serving)
+    keep_open(s, mut r, .Serving)?
     want_files(s, mut r, missing(s))?
     push(mut s, mut r, true, false)?
     announce(mut s, mut r)?
+    announce_boxes(s, mut r)?
+}
+
+/// What the other locked devices it met last saw (`rememberAsks`): kept, so that a list is here for each after this one locks too.
+fn asks_came(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.device.Keys } {
+    let new = app.relay.asks_in(m)
+    let key = r.key.clone()
+    new.retain { a => !std.bytes.eq(a.key, key) }
+    s.sharing.auto.listed_at = 0
+    for a in new { r.asks.retain { x => !std.bytes.eq(x.key, a.key) }; r.asks.push(a.clone()) }
+    if r.asks.len() > 8 { r.asks = r.asks[r.asks.len() - 8..].to_vec() }
+    app.relay.remember(new, false, app.device.Keys.public())
+}
+
+/// What each other device of the vault has not seen, kept for it with the lists that this one carries (`keepLists`): made
+/// again only when one would say something else, and sealed beside the window.
+fn keep_lists(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.Worker } {
+    if s.sharing.auto.listed_at == s.open.version && s.open.version > 0 { return }
+    s.sharing.auto.listed_at = s.open.version
+    let all = app.relay.standing(s.open.contents, app.device.Keys.public(), s.now)
+    let sum = app.relay.sum_of(all)
+    if all.is_empty() || sum == s.sharing.auto.listed { for p in mut all { p.wipe() }; return }
+    s.sharing.auto.listed = sum
+    // A lock does not hold them back: then they are wanted most.
+    let _ = s.start(.App, .Sharing { job: .Lists { plans: all, at: s.now } })
 }
 
 /// The locked device's saves join the vault, as at an unlock (`takeSaves`). A member's, which it carries, are carried on
@@ -602,6 +676,8 @@ fn push(mut s: app.App, mut r: Run, first: bool, answer: bool) needs { app.devic
 
     let news: Option<(u64, Vec<app.inbox.Row>)> = if r.ask.seen > 0 { .Some(news_for(s.open.contents, r.ask)) } else { .None }
     let beside = "${r.took}"
+    let plans = app.relay.plans(s.open.contents, r.asks)
+    if !plans.is_empty() { beside.push(app.relay.sum_of(plans)) }
     if news is .Some(n) { beside.push(" ${n.0}"); for x in n.1 { beside.push("\u{1}${x.kind}\u{0}${x.site ?? ""}\u{0}${x.username}\u{0}${x.at}\u{0}${x.by}") } }
     // Kept as a hash: it has sites and usernames in it.
     let sum = std.enc.hex_str(std.crypto.sha256(std.bytes.of_str(beside)))
@@ -630,13 +706,19 @@ fn push(mut s: app.App, mut r: Run, first: bool, answer: bool) needs { app.devic
     }
     if r.took > 0 { m.num("took", r.took) }
     if first { app.addresses.say(s, mut m, r.peer) }
-    if news is .Some(n) {
+    if move news is .Some(x) {
+        let n = move x
         m.num("news", n.0)
         let sealed: Vec<str> = []
         for x in n.1 { try { sealed.push(std.enc.base64_str(app.inbox.sealed_note(r.key, app.inbox.note_of_row(x))?, .Standard)) } catch { app.call.Fault { .. } => () } }
         m.raw("changes", app.link.texts_json(sealed))
         m.num("at", s.now)
-        for x in n.1 { let y = x.clone(); y.wipe() }
+        for x in mut n.1 { x.wipe() }
+    }
+    if !plans.is_empty() {
+        let lists: Vec<app.relay.List> = []
+        for p in mut plans { lists.push(p.sealed(s.now)); p.wipe() }
+        m.raw("relay", app.relay.lists_json(lists))
     }
     r.ch.send(move m)?
     r.sent = h
@@ -645,7 +727,7 @@ fn push(mut s: app.App, mut r: Run, first: bool, answer: bool) needs { app.devic
 
 /// How many changes a locked device has not seen, and what they are with what was used elsewhere since (`newsFor`,
 /// `NewsNotes.of`): at most 30 and 20, each part the newest first. Its own saves are in neither.
-pub fn news_for(c: app.session.Contents, a: Ask) -> (u64, Vec<app.inbox.Row>) {
+pub fn news_for(c: app.session.Contents, a: app.relay.Ask) -> (u64, Vec<app.inbox.Row>) {
     let mine = set_of(a.mine)
     let have = set_of(a.have)
     let changed: Vec<app.inbox.Row> = []
@@ -684,14 +766,19 @@ fn device_hello(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.
     m.num("batch", 1)
     app.inbox.fields(mut m, all, done, own)
     if app.beside.kept() is .Some(k) { own_ask(mut m, k); r.seen = app.beside.number(k, "seen"); r.said_own = own_sum(k) }
+    let h = app.relay.held(own)
+    h.fields(mut m)
+    r.said_asks = h.asks_sum()
+    r.said_rest = h.rest_sum()
     let batch: Vec<(str, str)> = []
     for c in all { batch.push((c.name.clone(), c.hash.clone())); r.known.insert(c.hash.clone()) }
     for d in done { r.known_done.insert(d.clone()) }
     r.batch = .Some(batch)
     r.batches = 1
     r.ch.send(move m)?
-    keep_open(s, mut r, .Guest)
+    keep_open(s, mut r, .Guest)?
     announce(mut s, mut r)?
+    announce_boxes(s, mut r)?
 }
 
 /// What this device last saw and had, beside its key (`RelayAsk.said`).
@@ -703,10 +790,13 @@ fn own_ask(mut m: app.link.Out, k: app.link.In) {
     let from = app.beside.number(k, "from")
     if from > 0 && from <= seen { m.raw("have", app.link.texts_json(k.texts("have"))); m.num("from", from) }
 }
-fn own_sum(k: app.link.In) -> str { "${app.beside.number(k, "seen")} ${k.texts("mine").len()}" }
+fn own_sum(k: app.link.In) -> str {
+    let have = k.texts("have")
+    "${app.beside.number(k, "seen")} ${k.texts("mine").len()} ${app.beside.number(k, "from")} ${have.len()} ${if have.is_empty() { "" } else { have[0].clone() }}"
+}
 
 /// The open device's answer: the saves it took are in the vault, and what Get needs waits here for the next Get.
-fn answer_came(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+fn answer_came(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     app.addresses.heard(mut s, r.peer, m)?
     // One that names an earlier batch was on its way before this one came there: the batch waits for its own.
     let late = m.has("took") && app.beside.number(m, "took") < r.batches
@@ -728,6 +818,8 @@ fn answer_came(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Di
         let _ = app.beside.take_news(app.beside.number(m, "news"), notes, r.seen, at, true)
         s.todo.push(.Sharing { work: .Unsynced })
     }
+    // Those it made for the others that this one told it of: carried to them.
+    if app.relay.take_lists(app.relay.lists_in(m, "relay"), app.device.Keys.public(), s.now) { s.todo.push(.Sharing { work: .Unsynced }) }
     s.sharing.auto.synced_at = s.now
     s.sharing.auto.synced_way = app.link.Link.way(r.ch.sid)
     s.version += 1
@@ -736,13 +828,16 @@ fn answer_came(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Di
     r.ch.send(app.link.message("device_done"))?
 }
 
-/// Saves made since the hello, once the last ones were answered (`device_more`).
+/// Saves made since the hello, once the last ones were answered (`device_more`); and an ask that came since, with none.
 fn send_more(_s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, app.link.Link } fails { app.call.Fault } {
     let new: Vec<app.inbox.Carried> = []
     for c in app.inbox.carried() { if !r.known.contains(c.hash) { new.push(c.clone()) } }
     let all = app.inbox.one_message(new)
-    if all.is_empty() { return }
+    let h = app.relay.held(app.device.Keys.public())
+    let asks = h.asks_sum()
+    if all.is_empty() && asks == r.said_asks { return }
     let m = app.link.message("device_more")
+    if asks != r.said_asks { m.raw("asks", h.asks_json()); r.said_asks = asks }
     app.inbox.fields(mut m, all, [], app.device.Keys.public())
     m.text("name", app.link.Link.name())
     r.batches += 1
@@ -756,13 +851,14 @@ fn send_more(_s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, 
 // ------------------------------------------------------------ both are locked
 
 fn host_locked(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
-    keep_open(s, mut r, .LockedHost)
+    keep_open(s, mut r, .LockedHost)?
     let want = copies(mut s, mut r, m)
     // Ours goes in any case: a copy that was not written is offered again by the next session.
     let _ = send_inbox(s, mut r, true)?
     if r.failed_copy { bye(mut r); return }
     want_files(s, mut r, want)?
     announce(mut s, mut r)?
+    announce_boxes(s, mut r)?
 }
 
 fn take_inbox(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
@@ -778,11 +874,12 @@ fn copies(mut s: app.App, mut r: Run, m: app.link.In) -> Vec<str> needs { app.de
     let keys: Vec<Vec<u8>> = []
     for t in m.texts("keys") { if keys.len() < 9 { try { keys.push(std.enc.base64_decode_vec(t, .Standard)?) } catch { std.Malformed { .. } => () } } }
     app.inbox.remember_keys(keys, own)
+    let came = relayed(m, keys, own, s.now)
     let done: Vec<str> = []
     for d in m.texts("done") { if done.len() < 4096 { done.push(lower(d)) } }
     for d in done { r.known_done.insert(d.clone()) }
     app.inbox.done(done)
-    let touched = app.inbox.drop_done() > 0
+    let touched = app.inbox.drop_done() > 0 || came
     let held: Vec<str> = []
     for c in app.inbox.carried() { held.push(c.hash.clone()) }
     let from = app.link.clean(m.maybe("name") ?? "")
@@ -802,6 +899,19 @@ fn copies(mut s: app.App, mut r: Run, m: app.link.In) -> Vec<str> needs { app.de
     want
 }
 
+/// What the other one last saw, and what it passes on of the rest (`LockedInboxSync.take`). True: some of it was for this device.
+fn relayed(m: app.link.In, keys: Vec<Vec<u8>>, own: [u8], now: u64) -> bool needs { app.device.Disk } {
+    // Its own key: a hello's, or the first of an inbox's.
+    let theirs = try { m.bytes("key")? } catch { app.call.Fault { .. } => if keys.is_empty() { [] } else { keys[0].clone() } }
+    if app.relay.ask_of(m, theirs) is .Some(a) { app.relay.remember([a], true, own) }
+    let asks = app.relay.asks_in(m)
+    asks.retain { a => !std.bytes.eq(a.key, theirs) }
+    app.relay.remember(asks, false, own)
+    let lists = app.relay.take_lists(app.relay.lists_in(m, "relay"), own, now)
+    let uses = app.relay.take_uses(app.relay.uses_in(m), own, now)
+    lists || uses
+}
+
 /// What the other locked device does not have yet of the saves and of what is in the vault (`next`).
 fn send_inbox(s: app.App, mut r: Run, always: bool) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link } fails { app.call.Fault } {
     let new: Vec<app.inbox.Carried> = []
@@ -811,16 +921,84 @@ fn send_inbox(s: app.App, mut r: Run, always: bool) -> bool needs { app.device.D
     for d in app.inbox.done_list() { if !r.known_done.contains(d) { done.push(d.clone()) } }
     let k = app.beside.kept() ?? app.link.In {}
     let sum = own_sum(k)
-    if !always && all.is_empty() && done.is_empty() && sum == r.said_own { return false }
+    let h = app.relay.held(app.device.Keys.public())
+    let (asks, rest) = (h.asks_sum(), h.rest_sum())
+    let more = asks != r.said_asks || rest != r.said_rest
+    if !always && all.is_empty() && done.is_empty() && sum == r.said_own && !more { return false }
     let m = app.link.message("inbox")
     app.inbox.fields(mut m, all, done, app.device.Keys.public())
     m.text("name", app.link.Link.name())
     if always { app.addresses.say(s, mut m, r.peer) }
     if sum != r.said_own { own_ask(mut m, k); r.said_own = sum }
+    if more { h.fields(mut m); r.said_asks = asks; r.said_rest = rest }
     for c in all { r.known.insert(c.hash.clone()) }
     for d in done { r.known_done.insert(d.clone()) }
     r.ch.send(move m)?
     true
+}
+
+// ------------------------------------------------- the activity of the locked
+
+fn boxes_of(s: app.App) -> Vec<app.boxes.Box> needs { app.device.Disk } {
+    let .Some(o) = own(s) else { return [] }
+    if opened(s) { app.boxes.held_open(o.me) } else { app.boxes.held(o.me, s.now) }
+}
+
+/// `activity_have`: whose boxes are here, and how new, when that changed since it was said.
+fn announce_boxes(s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    let now: Vec<(u8, u64)> = []
+    for b in boxes_of(s) { now.push((b.id, b.seq)) }
+    if r.boxes_said == .Some(now.clone()) { return }
+    let t = "{"
+    for i in 0..now.len() { t.push("${if i > 0 { "," } else { "" }}\"${now[i].0}\":${now[i].1}") }
+    t.push("}")
+    let m = app.link.message("activity_have")
+    m.raw("boxes", std.bytes.of_str(t))
+    r.boxes_said = .Some(now)
+    r.ch.send(move m)?
+}
+
+/// Those that are newer here, each once in a session.
+fn send_boxes(s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    let theirs = app.link.read(m.raw("boxes") ?? [])?
+    for b in boxes_of(s) {
+        let sent: u64 = 0
+        for x in r.boxes_sent { if x.0 == b.id { sent = x.1 } }
+        if b.box.is_empty() || (theirs.has("${b.id}") && b.seq <= app.beside.number(theirs, "${b.id}")) || b.seq <= sent { continue }
+        r.boxes_sent.retain { x => x.0 != b.id }
+        r.boxes_sent.push((b.id, b.seq))
+        let a = app.link.message("activity")
+        a.num("device", b.id.to_u64())
+        a.num("seq", b.seq)
+        a.bytes("box", b.box)
+        r.ch.send(move a)?
+    }
+}
+
+/// Kept, to pass on; an open vault reads it too.
+fn box_came(mut s: app.App, m: app.link.In) needs { app.device.Disk } {
+    let .Some(o) = own(s) else { return }
+    let id = app.beside.number(m, "device")
+    let box = try { m.bytes("box")? } catch { app.call.Fault { .. } => return }
+    if id == 0 || id > 255 || !m.has("seq") { return }
+    if app.boxes.keep(app.boxes.Box { id: id.to_u8(), seq: app.beside.number(m, "seq"), box }, o.me, o.roster) && opened(s) { s.sharing.auto.boxes_at = std.num.max(1, s.now) }
+}
+
+/// The other devices' boxes go into the open vault, each once while its bytes stay the same (`takeActivityBox`). What is in
+/// one has its device and its id, so nothing is there twice.
+fn read_boxes(mut s: app.App) needs { app.device.Disk, app.Worker } {
+    if s.sharing.auto.boxes_at == 0 || s.now < s.sharing.auto.boxes_at { return }
+    s.sharing.auto.boxes_at = 0
+    let new: Vec<(u8, Vec<u8>)> = []
+    for b in app.boxes.others() {
+        if b.id == s.open.stored.device { continue }
+        let h = std.enc.hex_str(std.crypto.sha256(b.box))
+        if s.sharing.auto.boxes_read.contains((b.id, h.clone())) { continue }
+        s.sharing.auto.boxes_read.retain { x => x.0 != b.id }
+        s.sharing.auto.boxes_read.push((b.id, h))
+        new.push((b.id, b.box.clone()))
+    }
+    if !new.is_empty() { let _ = s.start(.Vault, .Sharing { job: .Boxes { unlocked: s.open.unlocked, boxes: new } }) }
 }
 
 // ------------------------------------------------------------------ files

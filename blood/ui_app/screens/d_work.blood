@@ -109,7 +109,7 @@ fn home(s: app.App, page: str, username: str) -> str {
 }
 
 /// What the vault or the store has to say before anybody is asked: an answer, or what the person is asked first.
-fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.browser.Answer> needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.browser.Answer> needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } {
     let open = s.open.there()
     let has = s.has_main || open
     match w {
@@ -201,7 +201,7 @@ fn ask(reason: str) -> app.browse.Look { app.browse.Look { what: .Ask, query: ""
 /// A check, and then a save beside the locked vault. SECRET.
 fn putting(reason: str, move p: app.browse.Put) -> app.browse.Look { app.browse.Look { what: .Put, query: "", reason: reason.clone(), put: .Some(p) } }
 
-fn begin(mut s: app.App, n: u64, move w: app.browser.Want) needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+fn begin(mut s: app.App, n: u64, move w: app.browser.Want) needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } {
     let want = w
     match move weigh(mut s, want) {
         .Err(a) => { want.wipe(); give(s, n, app.browser.reply(move a)) }
@@ -331,7 +331,7 @@ fn keep(mut s: app.App, e: vault.entry.Entry) needs { app.device.Disk, key_share
 
 /// A login that was filled: noted for Recent, and the page's site joins its alternate sites when it was found for
 /// another one (`browserUsed`, `VaultOps.addAltSite`). Only the open vault: a locked one has nowhere to note it yet.
-fn used(mut s: app.App, host: str, username: str, on: str) -> app.browser.Answer needs { app.device.Disk, key_shares.Vc } {
+fn used(mut s: app.App, host: str, username: str, on: str) -> app.browser.Answer needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
     if !s.open.there() {
         // For the next unlock (`QuickTier.used`, `usedOn`).
         let l = app.quick.Found { site: home(s, host, username), username: username.clone(), password: "" }

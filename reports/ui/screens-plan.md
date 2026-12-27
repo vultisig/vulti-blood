@@ -388,8 +388,8 @@ have no letter headings, and "Weak." is a sentence of its own. Its lock file, wh
 
 | # | Feature | Now | Toolkit has | Waits for, or left |
 |---|---|---|---|---|
-| 163 | Devices sync by themselves when both are open on the same network | part | all | the engine is there over a stand-in; the connections: `net/road` |
-| 164 | Locked devices sync too: Get finds what the other just saved | part | all | as 163 |
+| 163 | Devices sync by themselves when both are open on the same network | **built** | all | over the road; not run beside a Swift device |
+| 164 | Locked devices sync too: Get finds what the other just saved | **built** | all | as 163 |
 | 165 | Sync away from home, over tailcat or iroh | not yet | all | shell: tailcat in Blood is there (`blood/net`) |
 | 166 | After an unlock the link stays open and carries each change | part | all | built over the stand-in, to two devices at once |
 | 167 | Files follow the sync, with progress | not yet | all | files |

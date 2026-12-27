@@ -134,6 +134,23 @@ addresses: one it has a session with is dialled~app/core/auto.blood~s/if t.0 != 
 check: a no is a yes~app/flow.blood~s/^    if !yes { if/    if false { if/~the user check of Add
 check: Cancel does not forget it~app/flow.blood~s/s.start(.Run, .Sharing { job: .Person/s.start(.App, .Sharing { job: .Person/~the user check of Add
 check: a refused restore goes on~app/groups/sharing.blood~s/^            if !app.device.Keys.person(reason) { return .NotRenewed.*$//~a restore that is left
+relay: an older ask replaces a newer one~app/core/relay.blood~s/^        if worse { continue }$//~asks, lists and uses
+relay: a list for a later time is kept~app/core/relay.blood~s/^        if s > 0 && l.seen > s { continue }$//~asks, lists and uses
+relay: a list from hours ahead~app/core/relay.blood~s/^        if l.at > now + AHEAD { continue }$//~asks, lists and uses
+relay: an old use is taken~app/core/relay.blood~s/if seen == 0 || u.at <= seen { continue }/if seen == 0 { continue }/~asks, lists and uses
+relay: the asks are not passed on~app/core/auto.blood~s/^    if m.has("asks") { asks_came(mut s, mut r, m) }$//; s/^    asks_came(mut s, mut r, m)$//~what changed goes by way
+relay: the answer is not carried~app/core/auto.blood~s/^    if app.relay.take_lists(app.relay.lists_in(m, "relay"), app.device.Keys.public(), s.now) {/    if false {/~what changed goes by way
+relay: no lists are made ahead~app/core/auto.blood~s/if now_open { keep_lists(mut s); read_boxes(mut s) }/if now_open { read_boxes(mut s) }/~with every device locked
+relay: nothing for a device never met~app/core/relay.blood~s/^        if !known { all.push/        if false { all.push/~with every device locked
+relay: a copy on the locked home is told to nobody~app/core/fill.blood~s/^    app.relay.tell(host.*$//~a login used on a locked device
+relay: a use says no device~app/core/relay.blood~s/^    row.by = .*$//~a login used on a locked device
+relay: its own use comes back as news~app/core/inbox.blood~s/for b in app.relay.own_uses() {/for b in Vec<Vec<u8>>.new() {/~a login used on a locked device
+relay: used, for the wrong device~app/core/relay.blood~s/^        if u.to != me { if/        if u.to == me { if/~a login used on a locked device
+boxes: of any device~app/core/boxes.blood~s/^    if !there { return false }$//~boxes: only of a device
+boxes: an older one is kept~app/core/boxes.blood~s/had.id == x.id \&\& had.seq >= x.seq/false/~boxes: only of a device
+boxes: its own keeps its number~app/core/boxes.blood~s/^    if !same {$/    if f.own.is_none() {/~boxes: only of a device
+boxes: not read into the vault~app/core/auto.blood~s/if now_open { keep_lists(mut s); read_boxes(mut s) }/if now_open { keep_lists(mut s) }/~what was done on a locked device
+boxes: not passed on~app/core/auto.blood~s/"activity" => box_came(mut s, m)/"activity" => ()/~what was done on a locked device
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

@@ -82,7 +82,7 @@ pub fn App.open_inbox(mut s: App) needs { app.device.Disk, app.host.Host } {
     s.count_unsynced()
     let locked = !s.open.there()
     let used = if locked { [] } else { app.inbox.used_elsewhere(s.open.contents, s.open.stored.device, s.now) }
-    if s.sharing.unsynced == 0 && (!locked || app.beside.news_notes().is_empty()) {
+    if s.sharing.unsynced == 0 && (!locked || (app.beside.news_notes().is_empty() && app.relay.news_uses().is_empty())) {
         // A count with no list to open: said as a count.
         s.inbox_opened(.Some(Inbox { used: move used, more: s.sharing.news, unlisted: s.sharing.news }), locked)
         return

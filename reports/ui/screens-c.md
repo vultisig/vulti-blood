@@ -10,12 +10,12 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 | 115-119 Import and export | built. 116 is in the Swift only the exchange token that waits; 118 is the Swift's alone |
 | 5, 6 A vault made on two or three devices | built, host and guest. Missing: "The picture on every device" after two; the key is offered as a code there |
 | 154-162 Devices | built: the list, Add device in a vault of one, two and three, by the other device or the emergency key; Replace device; a device left behind comes back; "SSH keys for two devices will stop working"; rename on one, two and three. Missing: "<host> will refresh its key" (`Repin`), the watch |
-| 163-168 Sync | the link after an unlock, to one device or two. **Automatic sync** (`core/auto`, `core/beside`, `core/brought`): built for a vault's own devices, over a stand-in for the connections: two open ones are linked; an open one brings a locked one what Get finds, counts and lists what it has not seen, and takes in its saves; two locked ones carry each other's saves, files and records. Missing: see "Automatic sync" |
-| 169 Inbox | built: the tray with its count on the locked home and over the list; the page with Recent Activity, Pending Items and Connection. What changed on the other devices is counted and listed. Missing: uses told by a locked device, the devices tried in vain with their last try |
+| 163-168 Sync | the link after an unlock, to one device or two. **Automatic sync** (`core/auto`, `core/beside`, `core/brought`): built for a vault's own devices: two open ones are linked; an open one brings a locked one what Get finds, counts and lists what it has not seen, and takes in its saves; two locked ones carry each other's saves, files and records, and what a third has not seen, used or done. Missing: see "Automatic sync" |
+| 169 Inbox | built: the tray with its count on the locked home and over the list; the page with Recent Activity, Pending Items and Connection. What changed on the other devices is counted and listed. Also what a locked device tells of a login used on it. Missing: the devices tried in vain with their last try |
 | 170 The daily reminder | built: the switch in Settings, the one question, the times. The notification itself is `ui_shell.reminder`'s |
 | 34, 39, 171 Saves while locked | `core/inbox.blood`: `add`, `take` at each unlock. The row that waits is built. The line "Saved. Joins the vault at next unlock." comes with the locked forms (34, 39): whoever saves there calls `app.inbox.add`, then puts `.Sharing { work: .Unsynced }` on `todo` |
 | 143-153 Sharing, 172-174 Co-signers | not begun. 174 needs Bluetooth and a watch |
-| The way there (Bonjour, tailcat) | joined: `app.link.Real` over `blood/net/road`, asked for with `VULTI_NET` (`l` the local network, `t` tailcat, `lt` both). `pair.sh` 185 of 185 and `trio.sh` 169 of 169 over the local network, in a namespace with loopback alone, RAN here; by tailcat the networking session ran them. Without `VULTI_NET` the program has the folder. Automatic sync's own port is not in the road yet |
+| The way there (Bonjour, tailcat) | joined: `app.link.Real` over `blood/net/road`, asked for with `VULTI_NET` (`l` the local network, `t` tailcat, `lt` both). `pair.sh` 185 of 185 and `trio.sh` 169 of 169 over the local network, in a namespace with loopback alone, RAN here; by tailcat the networking session ran them. Without `VULTI_NET` the program has the folder. Automatic sync goes over the road too (networking's patch); networking ran it, 26 of 26 lines each in four ways |
 
 ## How it is made
 
@@ -26,10 +26,14 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 ## Automatic sync
 
 A session is a state machine of its own (`app.auto.Run`), one step for each message, looked at once in every round. Records from another device join the open vault, or lie beside it
-(`main/inbox.log`) until the next unlock. `Link` has four calls for it, `auto`, `met`, `done` and `tried`, in the shape agreed with networking; nothing answers them but the tests' stand-in, so **no real connection exists yet**.
+(`main/inbox.log`) until the next unlock. `Link` has four calls for it, `auto`, `met`, `done` and `tried`; `Real` answers them by the road since networking's `auto.patch`.
 
-Not there, in the order I would build it: the connections themselves (port 47824, `auto=1`, dialling: networking's); what one locked device passes on of a third (`asks`, `relay`, `uses`);
-the activity boxes; SSH asks over these sessions, and with them the two queues; members (with Sharing). A member's save that a locked Swift device brings is carried on, not taken in and not lost.
+**For a device that is not there** (`core/relay`, `core/boxes`): a locked device says what it last saw (`asks`); an open one answers each ask with a list sealed to that device, and keeps such lists
+ready for when it locks; any device carries them. A login copied, shown or filled on a locked device is told to the others (`uses`), and its activity box goes from one to the next until an open one
+reads it. Files `main/relay.json`, `news-uses.json`, `uses.bin`, `device-name` and `activity-peers.json`, named and laid out as the Swift app's by READING; not compared with some it wrote.
+What two devices sign with an SSH key, and what became of a bot's ask, goes over every way to the vault's own devices, links and sessions (`App.pass_own`), and first over one that has just opened.
+
+Not there: the two queues, so that what a person waits for passes a long log (it goes first at the start of a session, and in its turn later); members (with Sharing). A member's save that a locked Swift device brings is carried on, not taken in and not lost.
 **The devices' addresses** (`core/addresses`) go with an unlock by a code and with a session's first message, are passed on, and the newest wins. A setup and Add device do not say them yet: the first
 unlock or session after them does. This device does not say since when it has its own (`tc_at`), which the Swift app reads as "now".
 A session leaves out what is not built: a Swift device reads each of these as "not said".
@@ -51,7 +55,7 @@ A session leaves out what is not built: a Swift device reads each of these as "n
 ## Known gaps
 
 - The window looks every 100 ms while it waits (row 9 of `reports/net/for-the-app.md`).
-- SSH asks between two devices go over a link alone. **A Swift device passes over them there:** it takes them over automatic sync's sessions (AutoSync.swift:3201); they are not sent over ours yet.
+- An SSH ask does not make this device dial the others at once; it goes when there is a way. The Swift app is the same.
 - The activity record `device_added` is not written.
 - **The inbox:** the core's own test vectors aside, its files were not compared with some the Swift app wrote. `main/roster.json` and the files beside it have not been compared with some it wrote either. A member's name is not known before Sharing is here: the page says "their owner".
 - **How the link goes** ("Connected (local)"): the road says it, "" until it knows; then nothing is said of it. The side that dialled tells the other with its `ping`, as there.
@@ -64,6 +68,9 @@ A session leaves out what is not built: a Swift device reads each of these as "n
 
 0. **A locked device counts its own late saves as changes from elsewhere**, in the Swift app and so here: what it saves after its `device_hello` is not in `mine` (AutoSync.swift 1624, 1826), so once the
    open device has taken it, the count and the list on the locked home include it until the next unlock. READ there, seen here in a test. `device_more` could carry `mine`; that changes a message, so it is not done.
+
+   **An activity box that changes during a session goes with the next one alone**, there and here: a device sends its boxes when the other says what it has, and the other says that when its own changed.
+   So a login used on a locked device that stays connected reaches an open one after the next connection, not at once. Sending a changed box unasked would do it, and an app of today would take it; not done, since it changes who speaks.
 
 1. **Rename in the Swift app can lose a vault.** A device can hold more than one vault (docs/SPEC.md). A device that takes part in a rename writes the renamed vault
    into the slot of the new name without looking whether another vault is there (`VaultStore.copy`, Storage.swift:768; only the device that starts the rename looks,

@@ -1,0 +1,399 @@
+// What a locked device passes on for the vault's others, so that they hear what changed with nobody open near them
+// (LockedInbox.swift 31-218 and 310-480, QuickTier.swift 788-810; docs/APP-PROTOCOL.md "Changes by way of a locked
+// device", "Lists kept for the other devices", "Uses told by a locked device"). The files are the Swift app's:
+//
+//   main/relay.json      {"v":1,"asks":[..],"lists":[..],"uses":[..]}: what the other locked devices last saw (their asks),
+//                        what an open device answered each (a list, sealed to that device), and the logins used on a locked
+//                        device (a use, sealed to the one it is for). Eight, eight and 64 at most.
+//   main/news-uses.json  {"v":1,"uses":[{"at","note"}]}: the uses that were for this device
+//   main/uses.bin        this device's own uses while locked, sealed to itself: what the others list leaves them out
+//   main/device-name     what this device calls itself, for a use
+//
+// A device in between reads whose they are, when, and how many: never a site or a username.
+namespace app.relay
+
+pub const FILE: str = "main/relay.json"
+pub const TOLD: str = "main/news-uses.json"
+pub const OWN_USES: str = "main/uses.bin"
+pub const NAME: str = "main/device-name"
+/// `peerLimit`, `RelayUse.kept` and `listed`, `usesKept`, `peerNoteMax`, `NewsNotes.reach`
+const MOST: u64 = 8
+const USES_MOST: u64 = 64
+const LISTED: u64 = 20
+const OWN_MOST: u64 = 20
+const NOTE_MOST: u64 = 4096
+const REACH: u64 = 30 * 86400
+/// `mineKept`, `NewsTag.kept`
+const MINE_MOST: u64 = 512
+/// How far another clock may be ahead.
+const AHEAD: u64 = 3600
+
+/// What a locked device last saw and had (`RelayAsk`): when it saved the vault last, its own saves since, and tags of what it held.
+pub struct Ask { key: Vec<u8> = [], seen: u64 = 0, mine: Vec<str> = [], have: Vec<str> = [], from: u64 = 0 }
+
+/// `said`: a hello's or an inbox's own, with the key it came with; or one out of a list. None: no key, or nothing seen.
+pub fn ask_of(m: app.link.In, key: [u8]) -> Option<Ask> {
+    let seen = app.beside.number(m, "seen")
+    if key.len() != 65 || key[0] != 4 || seen == 0 { return .None }
+    let a = Ask { key: key.to_vec(), seen }
+    for t in m.texts("mine") { if !t.is_empty() && t.len() <= 128 { a.mine.push(t.clone()) } }
+    if a.mine.len() > MINE_MOST { a.mine = a.mine[a.mine.len() - MINE_MOST..].to_vec() }
+    let from = app.beside.number(m, "from")
+    if from == 0 || from > seen { return .Some(a) }
+    a.from = from
+    for t in m.texts("have") { if a.have.len() < MINE_MOST && is_hex(t, 8) { a.have.push(t.clone()) } }
+    .Some(a)
+}
+
+/// `asks` of a message or of the file.
+pub fn asks_in(m: app.link.In) -> Vec<Ask> {
+    let out: Vec<Ask> = []
+    for r in first(m.raws("asks"), MOST) {
+        let j = try { app.link.read(std.bytes.of_str(r))? } catch { app.call.Fault { .. } => continue }
+        let k = try { j.bytes("key")? } catch { app.call.Fault { .. } => continue }
+        if ask_of(j, k) is .Some(a) { out.push(a) }
+    }
+    out
+}
+fn Ask.json(a: Ask) -> str {
+    let m = app.link.In {}
+    m.set("key", std.bytes.of_str("\"${std.enc.base64_str(a.key, .Standard)}\""))
+    m.set_num("seen", a.seen)
+    m.set("mine", app.link.texts_json(a.mine))
+    if a.from > 0 { m.set("have", app.link.texts_json(a.have)); m.set_num("from", a.from) }
+    text(m)
+}
+
+/// An open device's answer to an ask (`RelayList`): how many changes, and the notes of them and of what was used, each sealed.
+pub struct List { to: str = "", seen: u64 = 0, at: u64 = 0, news: u64 = 0, changes: Vec<str> = [], ats: Vec<u64> = [], n: u64 = 0 }
+
+pub fn lists_in(m: app.link.In, k: str) -> Vec<List> {
+    let out: Vec<List> = []
+    for r in first(m.raws(k), MOST) {
+        let j = try { app.link.read(std.bytes.of_str(r))? } catch { app.call.Fault { .. } => continue }
+        let l = List { to: lower(j.maybe("to") ?? ""), seen: app.beside.number(j, "seen"), at: app.beside.number(j, "at"), news: std.num.min(app.beside.number(j, "news"), 1000000) }
+        if !is_hex(l.to, 16) || l.seen == 0 || !j.has("at") || !j.has("news") { continue }
+        let all = first(j.list("changes"), app.beside.NOTES_MOST)
+        for c in all { if !c.is_empty() && c.len() <= NOTE_MOST { l.changes.push(c.clone()) } }
+        // They run beside the notes: only when every note was kept.
+        let ats = j.numbers("ats") ?? []
+        if !ats.is_empty() && ats.len() == all.len() && l.changes.len() == all.len() { l.ats = ats; l.n = std.num.min(app.beside.number(j, "n"), all.len()) }
+        out.push(l)
+    }
+    out
+}
+pub fn List.json(l: List) -> str {
+    let m = app.link.In {}
+    m.set("to", std.bytes.of_str("\"${l.to}\""))
+    m.set_num("seen", l.seen)
+    m.set_num("at", l.at)
+    m.set_num("news", l.news)
+    m.set("changes", app.link.texts_json(l.changes))
+    if !l.ats.is_empty() {
+        let t = "["
+        for i in 0..l.ats.len() { t.push("${if i > 0 { "," } else { "" }}${l.ats[i]}") }
+        t.push("]")
+        m.set("ats", std.bytes.of_str(t))
+        m.set_num("n", l.n)
+    }
+    text(m)
+}
+/// The count and the notes for a device that has seen all until `s` by now; none: it is of no use to it (`counted`).
+pub fn List.counted(l: List, s: u64) -> Option<(u64, Vec<str>)> {
+    if l.seen == s { return .Some((l.news, l.changes.clone())) }
+    if l.seen > s { return .None }
+    // Nothing since an earlier time is nothing since a later one.
+    if l.news == 0 && l.changes.is_empty() { return .Some((0, [])) }
+    if l.ats.is_empty() || l.ats.len() != l.changes.len() { return .None }
+    let (n, notes): (u64, Vec<str>) = (0, [])
+    for i in 0..l.ats.len() { if l.ats[i] > s { notes.push(l.changes[i].clone()); if i < l.n { n += 1 } } }
+    .Some((n, notes))
+}
+
+/// A login used on a locked device, told to one other (`RelayUse`).
+@derive(Eq) pub struct Use { to: str, at: u64, note: str }
+pub fn uses_in(m: app.link.In) -> Vec<Use> {
+    let out: Vec<Use> = []
+    for r in first(m.raws("uses"), USES_MOST) {
+        let j = try { app.link.read(std.bytes.of_str(r))? } catch { app.call.Fault { .. } => continue }
+        let u = Use { to: lower(j.maybe("to") ?? ""), at: app.beside.number(j, "at"), note: j.maybe("note") ?? "" }
+        if is_hex(u.to, 16) && u.at > 0 && u.note.len() <= NOTE_MOST && is_base64(u.note) { out.push(u) }
+    }
+    out
+}
+fn Use.json(u: Use) -> str { "{\"to\":\"${u.to}\",\"at\":${u.at},\"note\":\"${u.note}\"}" }
+
+fn first(all: Vec<str>, n: u64) -> Vec<str> { if all.len() <= n { all.clone() } else { all[0..n].to_vec() } }
+fn text(m: app.link.In) -> str { std.text.from_utf8_slice(m.whole()) ?? "{}" }
+fn lower(s: str) -> str { app.auto.lower(s) }
+fn is_hex(s: str, n: u64) -> bool {
+    if s.len() != n { return false }
+    for b in std.bytes.of_str(s) { if !((b >= '0' && b <= '9') || (b >= 'a' && b <= 'f')) { return false } }
+    true
+}
+fn is_base64(s: str) -> bool { !s.is_empty() && (try { let _ = std.enc.base64_decode_vec(s, .Standard)?; true } catch { std.Malformed { .. } => false }) }
+
+// --------------------------------------------------------------- what is held
+
+/// What is held for the others. Never this device's own.
+pub struct Held { asks: Vec<Ask> = [], lists: Vec<List> = [], uses: Vec<Use> = [] }
+
+pub fn held(own: [u8]) -> Held needs { app.device.Disk } {
+    let h = Held {}
+    if !app.stored.has_main() { return h }
+    let .Some(b) = app.device.Disk.read(FILE) else { return h }
+    let m = try { app.link.read(b)? } catch { app.call.Fault { .. } => return h }
+    if app.beside.number(m, "v") != 1 { return h }
+    let me = app.inbox.key_id(own)
+    h.asks = asks_in(m)
+    h.asks.retain { a => !std.bytes.eq(a.key, own) }
+    h.lists = lists_in(m, "lists")
+    h.lists.retain { l => l.to != me }
+    h.uses = uses_in(m)
+    h
+}
+fn Held.keep(h: Held) needs { app.device.Disk } {
+    if h.asks.is_empty() && h.lists.is_empty() && h.uses.is_empty() { app.device.Disk.remove(FILE); return }
+    let m = app.link.In {}
+    m.set_num("v", 1)
+    m.set("asks", h.asks_json())
+    m.set("lists", h.lists_json())
+    if !h.uses.is_empty() { m.set("uses", h.uses_json()) }
+    let b = m.whole()
+    if app.device.Disk.read(FILE) != .Some(b.clone()) { let _ = app.device.Disk.write(FILE, b) }
+}
+fn joined(all: Vec<str>) -> Vec<u8> { let b = std.bytes.Bytes.new(); b.push_byte('['); for i in 0..all.len() { if i > 0 { b.push_byte(',') }; b.push_str(all[i]) }; b.push_byte(']'); b.into_vec() }
+pub fn Held.asks_json(h: Held) -> Vec<u8> { let t: Vec<str> = []; for a in h.asks { t.push(a.json()) }; joined(t) }
+pub fn Held.lists_json(h: Held) -> Vec<u8> { lists_json(h.lists) }
+pub fn lists_json(all: [List]) -> Vec<u8> { let t: Vec<str> = []; for l in all { t.push(l.json()) }; joined(t) }
+pub fn Held.uses_json(h: Held) -> Vec<u8> { let t: Vec<str> = []; for u in h.uses { t.push(u.json()) }; joined(t) }
+
+/// What tells one sending from the next: of the asks, and of the lists and uses (`relayFields`).
+pub fn Held.asks_sum(h: Held) -> str { let t = ""; for a in h.asks { t.push("${app.inbox.key_id(a.key)}:${a.seen}:${a.mine.len()},") }; t }
+pub fn Held.rest_sum(h: Held) -> str {
+    let t = ""
+    for l in h.lists { t.push("${l.to}:${l.seen}:${l.at},") }
+    t.push("|${h.uses.len()}")
+    if !h.uses.is_empty() { let u = h.uses[h.uses.len() - 1]; t.push(":${u.at}:${app.inbox.hash_of(std.bytes.of_str(u.note))}") }
+    t
+}
+
+/// `asks`, `relay` and `uses` of `device_hello` and `inbox`: what is there.
+pub fn Held.fields(h: Held, mut m: app.link.Out) {
+    if !h.asks.is_empty() { m.raw("asks", h.asks_json()) }
+    if !h.lists.is_empty() { m.raw("relay", h.lists_json()) }
+    if !h.uses.is_empty() { m.raw("uses", h.uses_json()) }
+}
+
+fn seen_of(asks: [Ask], to: str) -> u64 { for a in asks { if app.inbox.key_id(a.key) == to { return a.seen } }; 0 }
+
+/// Other devices' asks (`rememberAsks`). `direct`: said by that device itself, so it stands for what was held; else only a
+/// later one does, or one that says more. A list for a later time than its device now says is not for it.
+pub fn remember(new: [Ask], direct: bool, own: [u8]) needs { app.device.Disk } {
+    if new.is_empty() || !app.stored.has_main() { return }
+    let h = held(own)
+    for a in new {
+        if std.bytes.eq(a.key, own) { continue }
+        let worse = false
+        for had in h.asks {
+            if !std.bytes.eq(had.key, a.key) { continue }
+            worse = !(direct || a.seen > had.seen || (a.seen == had.seen && (a.mine.len() > had.mine.len() || (a.from > 0 && had.from == 0))))
+        }
+        if worse { continue }
+        h.asks.retain { x => !std.bytes.eq(x.key, a.key) }
+        h.asks.push(a.clone())
+    }
+    if h.asks.len() > MOST { h.asks = h.asks[h.asks.len() - MOST..].to_vec() }
+    let asks = h.asks.clone()
+    h.lists.retain { l => { let s = seen_of(asks, l.to); s == 0 || l.seen <= s } }
+    h.keep()
+}
+
+/// The lists a session brought, or made here (`takeLists`). One for this device, newer than what it has, is its count and
+/// its notes: true. The others are carried, the newest of each device.
+pub fn take_lists(new: [List], own: [u8], now: u64) -> bool needs { app.device.Disk } {
+    if new.is_empty() || !app.stored.has_main() { return false }
+    let me = app.inbox.key_id(own)
+    let h = held(own)
+    let took = false
+    for l in new {
+        if l.at > now + AHEAD { continue }
+        if l.to == me {
+            let s = if app.beside.kept() is .Some(k) { app.beside.number(k, "seen") } else { 0 }
+            if s == 0 { continue }
+            if l.counted(s) is .Some(c) { if app.beside.take_news(c.0, .Some(c.1), s, l.at, false) { took = true } }
+            continue
+        }
+        let s = seen_of(h.asks, l.to)
+        if s > 0 && l.seen > s { continue }
+        let older = false
+        for had in h.lists { if had.to == l.to && l.at < had.at { older = true } }
+        if older { continue }
+        h.lists.retain { x => x.to != l.to }
+        h.lists.push(l.clone())
+    }
+    if h.lists.len() > MOST { h.lists = h.lists[h.lists.len() - MOST..].to_vec() }
+    h.keep()
+    took
+}
+
+// ------------------------------------------------- made while the vault is open
+
+/// A list to be made: for whom, and what it says. It has sites and usernames: `wipe` it.
+pub struct Plan { ask: Ask, news: u64, rows: Vec<app.inbox.Row> }
+pub fn Plan.wipe(mut p: Plan) { for r in mut p.rows { r.wipe() }; p.rows = [] }
+
+/// One for each ask, and one for each key known without: what changed in the last 30 days (`NewsNotes.standing`).
+pub fn standing(c: app.session.Contents, own: [u8], now: u64) -> Vec<Plan> needs { app.device.Disk } {
+    let all: Vec<Ask> = []
+    let asks = held(own).asks
+    for a in asks { all.push(a.clone()) }
+    let since = std.num.max(1, (if now > REACH { now - REACH } else { 1 }) / 86400 * 86400)
+    for k in app.inbox.peers() {
+        let known = std.bytes.eq(k, own)
+        for a in asks { if std.bytes.eq(a.key, k) { known = true } }
+        if !known { all.push(Ask { key: k.clone(), seen: since }) }
+    }
+    if all.len() > MOST { all = all[all.len() - MOST..].to_vec() }
+    plans(c, all)
+}
+pub fn plans(c: app.session.Contents, asks: [Ask]) -> Vec<Plan> {
+    let out: Vec<Plan> = []
+    for a in asks { let (news, rows) = app.auto.news_for(c, a); out.push(Plan { ask: a.clone(), news, rows }) }
+    out
+}
+/// What tells one making from the next, as a hash: it is made of sites and usernames.
+pub fn sum_of(all: [Plan]) -> str {
+    let t = ""
+    for p in all { t.push("${app.inbox.key_id(p.ask.key)}\u{2}${p.ask.seen}\u{2}${p.news}\u{2}"); for x in p.rows { t.push("${x.kind}\u{0}${x.site ?? ""}\u{0}${x.username}\u{0}${x.at}\u{0}${x.by}\u{1}") }; t.push("\u{3}") }
+    let h = std.enc.hex_str(std.crypto.sha256(std.bytes.of_str(t)))
+    std.text.zeroize(mut t)
+    h
+}
+/// Sealed, each to its device's key: some milliseconds for each fifty.
+pub fn Plan.sealed(p: Plan, at: u64) -> List needs { key_shares.Vc } {
+    let l = List { to: app.inbox.key_id(p.ask.key), seen: p.ask.seen, at, news: p.news }
+    for x in p.rows {
+        let b = app.inbox.note_of_row(x)
+        defer b.zeroize()
+        let s = try { std.enc.base64_str(app.inbox.sealed_note(p.ask.key, b)?, .Standard) } catch { app.call.Fault { .. } => continue }
+        l.changes.push(s)
+        l.ats.push(x.at)
+        if x.kind != "used" { l.n += 1 }
+    }
+    l
+}
+
+// ----------------------------------------------- uses told by a locked device
+
+/// A login used here while the vault is locked, told to each other device of it (`QuickTier.used`). `own`: this device's quick
+/// key: it knows its own use again among those that come back. `at` a site and a username as Get showed them.
+pub fn tell(site: str, username: str, own: [u8], now: u64) needs { app.device.Disk, key_shares.Vc } {
+    if !app.stored.has_main() { return }
+    let row = app.inbox.Row { site: .Some(site.clone()), username: username.clone(), kind: "used", at: now }
+    defer row.wipe()
+    let b = app.inbox.note_of_row(row)
+    defer b.zeroize()
+    if !own.is_empty() { try { add_own(app.inbox.sealed_note(own, b)?) } catch { app.call.Fault { .. } => () } }
+    row.by = app.link.clean(std.text.from_utf8_slice(app.device.Disk.read(NAME) ?? []) ?? "")
+    let told = app.inbox.note_of_row(row)
+    defer told.zeroize()
+    let all: Vec<Use> = []
+    for k in app.inbox.peers() {
+        if std.bytes.eq(k, own) { continue }
+        all.push(Use { to: app.inbox.key_id(k), at: now, note: try { std.enc.base64_str(app.inbox.sealed_note(k, told)?, .Standard) } catch { app.call.Fault { .. } => continue } })
+    }
+    let _ = take_uses(all, own, now)
+}
+
+/// Said in a use: not a secret, every session says it.
+pub fn note_name(name: str) needs { app.device.Disk } {
+    let n = app.link.clean(name)
+    if !n.is_empty() && app.stored.has_main() && app.device.Disk.read(NAME) != .Some(std.bytes.of_str(n)) { let _ = app.device.Disk.write(NAME, std.bytes.of_str(n)) }
+}
+
+/// Uses made here or brought by a session (`takeUses`). One for this device, since it last had the vault, is kept: true.
+/// The others are held for the device they are for. None from far ahead, and none older than 30 days.
+pub fn take_uses(new: [Use], own: [u8], now: u64) -> bool needs { app.device.Disk } {
+    if new.is_empty() || !app.stored.has_main() { return false }
+    let me = app.inbox.key_id(own)
+    let seen = if app.beside.kept() is .Some(k) { app.beside.number(k, "seen") } else { 0 }
+    let h = held(own)
+    h.uses.retain { u => u.at + REACH > now && u.to != me }
+    let mine = told()
+    let had = mine.len()
+    mine.retain { u => seen > 0 && u.0 > seen }
+    let took = false
+    let changed = mine.len() != had
+    for u in new {
+        if u.at > now + AHEAD || u.at + REACH <= now { continue }
+        if u.to != me { if !h.uses.contains(u) { h.uses.push(u.clone()) }; continue }
+        if seen == 0 || u.at <= seen { continue }
+        let there = false
+        for x in mine { if x.1 == u.note { there = true } }
+        if there { continue }
+        mine.push((u.at, u.note.clone()))
+        took = true
+    }
+    if took || changed {
+        std.slice.sort_by(mut mine, |a, b| a.0.cmp(b.0))
+        if mine.len() > LISTED { mine = mine[mine.len() - LISTED..].to_vec() }
+        let t: Vec<str> = []
+        for x in mine { t.push("{\"at\":${x.0},\"note\":\"${x.1}\"}") }
+        let m = app.link.In {}
+        m.set_num("v", 1)
+        m.set("uses", joined(t))
+        if mine.is_empty() { app.device.Disk.remove(TOLD) } else { let _ = app.device.Disk.write(TOLD, m.whole()) }
+    }
+    std.slice.sort_by(mut h.uses, |a, b| a.at.cmp(b.at))
+    if h.uses.len() > USES_MOST { h.uses = h.uses[h.uses.len() - USES_MOST..].to_vec() }
+    h.keep()
+    took
+}
+fn told() -> Vec<(u64, str)> needs { app.device.Disk } {
+    let out: Vec<(u64, str)> = []
+    let .Some(b) = app.device.Disk.read(TOLD) else { return out }
+    let m = try { app.link.read(b)? } catch { app.call.Fault { .. } => return out }
+    if app.beside.number(m, "v") != 1 { return out }
+    for r in first(m.raws("uses"), LISTED) {
+        let j = try { app.link.read(std.bytes.of_str(r))? } catch { app.call.Fault { .. } => continue }
+        if j.maybe("note") is .Some(n) { out.push((app.beside.number(j, "at"), n)) }
+    }
+    out
+}
+/// The uses the other devices told this one since it last had the vault, the newest first (`newsUses`).
+pub fn news_uses() -> Vec<Vec<u8>> needs { app.device.Disk } {
+    let seen = if app.beside.kept() is .Some(k) { app.beside.number(k, "seen") } else { 0 }
+    let all = told()
+    all.retain { u => seen > 0 && u.0 > seen }
+    std.slice.sort_by(mut all, |a, b| b.0.cmp(a.0))
+    let out: Vec<Vec<u8>> = []
+    for u in all { out.push(try { std.enc.base64_decode_vec(u.1, .Standard)? } catch { std.Malformed { .. } => continue }) }
+    out
+}
+
+/// This device's own, each with its length before it, big-endian (`useNotes`): the newest twenty.
+pub fn own_uses() -> Vec<Vec<u8>> needs { app.device.Disk } {
+    let out: Vec<Vec<u8>> = []
+    let b = app.device.Disk.read(OWN_USES) ?? []
+    let at: u64 = 0
+    while at + 4 <= b.len() {
+        let n = (b[at].to_u64() << 24) | (b[at + 1].to_u64() << 16) | (b[at + 2].to_u64() << 8) | b[at + 3].to_u64()
+        if n > b.len() - at - 4 { break }
+        out.push(b[at + 4..at + 4 + n].to_vec())
+        at += 4 + n
+    }
+    out
+}
+fn add_own(move sealed: Vec<u8>) needs { app.device.Disk } {
+    let all = own_uses()
+    all.push(move sealed)
+    if all.len() > OWN_MOST { all = all[all.len() - OWN_MOST..].to_vec() }
+    let out: Vec<u8> = []
+    for x in all {
+        let n = x.len()
+        for s in [24u64, 16, 8, 0] { out.push(((n >> s) & 255).to_u8()) }
+        for c in x { out.push(c) }
+    }
+    let _ = app.device.Disk.write(OWN_USES, out)
+}

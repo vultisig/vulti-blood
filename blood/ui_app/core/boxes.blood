@@ -1,0 +1,102 @@
+// The activity boxes of the vault's other devices, passed on from one locked device to the next until an open one reads
+// them (AutoSync.swift 530-616 and 1180-1270, VaultSession.swift 240; docs/APP-PROTOCOL.md "Activity while locked"). This
+// device's own is `app.lockbox`'s. The file is the Swift app's:
+//
+//   main/activity-peers.json  {"v":1,"boxes":{"<id>":{"seq":N,"box":"<b64>"}},"own":{"seq":N,"hash":"<hex>"}}
+//
+// `seq`: the box's own device numbers it, higher each time the box changed. All of them are sealed to the vault.
+namespace app.boxes
+
+pub const FILE: str = "main/activity-peers.json"
+/// An open device says it has the newest of its own, so that nobody sends it that one.
+const ALWAYS: u64 = 9223372036854775807
+
+pub struct Box { id: u8, seq: u64, box: Vec<u8> }
+struct File { boxes: Vec<Box> = [], own: Option<(u64, str)> = .None }
+
+fn size() -> u64 { try { std.bytes.load_u64_le(app.call.answer(8, |mut out| mac.activity.vb_mac_activity_box_size(mut out))?.view_of(), 0) } catch { app.call.Fault { .. } => 0 } }
+fn is_box(b: [u8]) -> bool { !b.is_empty() && b.len() == size() }
+
+fn read() -> File needs { app.device.Disk } {
+    let f = File {}
+    let .Some(b) = app.device.Disk.read(FILE) else { return f }
+    let m = try { app.link.read(b)? } catch { app.call.Fault { .. } => return f }
+    if app.beside.number(m, "v") != 1 { return f }
+    for x in fields_of(m, "boxes") {
+        let id = std.num.parse_u64(x.0) ?? 0
+        let j = try { app.link.read(x.1)? } catch { app.call.Fault { .. } => continue }
+        let box = try { j.bytes("box")? } catch { app.call.Fault { .. } => continue }
+        if id >= 1 && id <= 255 && j.has("seq") && is_box(box) { f.boxes.push(Box { id: id.to_u8(), seq: app.beside.number(j, "seq"), box }) }
+    }
+    std.slice.sort_by(mut f.boxes, |a, b| a.id.cmp(b.id))
+    if m.raw("own") is .Some(o) {
+        let j = try { app.link.read(o)? } catch { app.call.Fault { .. } => return f }
+        if j.maybe("hash") is .Some(h) { f.own = .Some((app.beside.number(j, "seq"), h)) }
+    }
+    f
+}
+/// An object inside: its fields. None when it is not there.
+fn fields_of(m: app.link.In, k: str) -> Vec<(str, Vec<u8>)> {
+    let .Some(b) = m.raw(k) else { return [] }
+    let o = try { app.link.read(b)? } catch { app.call.Fault { .. } => return [] }
+    o.fields.clone()
+}
+fn File.write(f: File) -> bool needs { app.device.Disk } {
+    let boxes = app.link.In {}
+    for x in f.boxes { boxes.set("${x.id}", std.bytes.of_str("{\"seq\":${x.seq},\"box\":\"${std.enc.base64_str(x.box, .Standard)}\"}")) }
+    let m = app.link.In {}
+    m.set_num("v", 1)
+    m.set("boxes", boxes.whole())
+    if f.own is .Some(o) { m.set("own", std.bytes.of_str("{\"seq\":${o.0},\"hash\":\"${o.1}\"}")) }
+    app.device.Disk.write(FILE, m.whole())
+}
+
+/// Those of the other devices.
+pub fn others() -> Vec<Box> needs { app.device.Disk } { if app.stored.has_main() { read().boxes } else { [] } }
+
+/// All that this device can pass on while it is locked, its own among them (`heldBoxes`): numbered anew when it changed.
+pub fn held(me: u8, now: u64) -> Vec<Box> needs { app.device.Disk } {
+    if !app.stored.has_main() { return [] }
+    let f = read()
+    let out = f.boxes.clone()
+    out.retain { x => x.id != me }
+    let mine = app.device.Disk.read(app.lockbox.BOX) ?? []
+    if !is_box(mine) { return out }
+    let hash = std.enc.hex_str(std.crypto.sha256(mine))
+    let (seq, same) = if f.own is .Some(o) { (o.0, o.1 == hash) } else { (0u64, false) }
+    if !same {
+        seq = std.num.max(now, seq + 1)
+        f.own = .Some((seq, hash))
+        let _ = f.write()
+    }
+    out.push(Box { id: me, seq, box: mine })
+    std.slice.sort_by(mut out, |a, b| a.id.cmp(b.id))
+    out
+}
+/// The same of an open device: its own is in the vault already.
+pub fn held_open(me: u8) -> Vec<Box> needs { app.device.Disk } {
+    let out = others()
+    out.retain { x => x.id != me }
+    out.push(Box { id: me, seq: ALWAYS, box: [] })
+    out
+}
+
+/// Another device's box, kept when it is newer than the one here (`keepPeerBox`). True: it was.
+pub fn keep(x: Box, me: u8, roster: [(u8, Vec<u8>)]) -> bool needs { app.device.Disk } {
+    if x.id == me || !is_box(x.box) || !app.stored.has_main() { return false }
+    let there = false
+    for r in roster { if r.0 == x.id { there = true } }
+    if !there { return false }
+    let f = read()
+    for had in f.boxes { if had.id == x.id && had.seq >= x.seq { return false } }
+    f.boxes.retain { b => b.id != x.id }
+    f.boxes.push(x.clone())
+    f.write()
+}
+
+/// What the open vault can read in one, for `app.lockbox.put`: a tenth of a second, so on another thread.
+pub fn opened(unlocked: u64, id: u8, box: [u8]) -> std.bytes.Bytes needs { key_shares.Vc } fails { app.call.Fault } {
+    let h = app.call.made(|mut out| mac.activity.vb_mac_activity_box_from_bytes(box, mut out))?
+    defer app.call.end(h)
+    app.call.answer(65536, |mut out| mac.activity.vb_mac_unlocked_vault_open_activity_box(unlocked, h, id.to_u64(), mut out))?
+}

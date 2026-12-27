@@ -835,7 +835,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             // The page's entry, or the login that Get found.
             let t = if s.open.there() { if s.page_entry() is .Some(i) { s.value_shown(s.open.contents.entries[i], key) } else { "" } } else { s.found_value(key) }
             defer std.text.zeroize(mut t)
-            if s.seen is .Some(cell) { if app.typed.holds(cell, t) { s.reveal = key } else { s.unfit = key } }
+            if s.seen is .Some(cell) { if app.typed.holds(cell, t) { if !s.open.there() && key == "password" { app.items.copied_found(mut s) }; s.reveal = key } else { s.unfit = key } }
         }
         .Copy { id, key } => {
             let t = if id.is_empty() { s.found_value(key) } else if s.entry(id) is .Some(i) { s.value(s.open.contents.entries[i], key) } else { "" }

@@ -243,7 +243,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         }
         .SaveFile { id } => app.file_edited(mut s, id)?,
         .LookAtFile => app.look_at_file(mut s),
-        .Used { site, username } => { let _ = app.lockbox.record(app.lockbox.USED, site, username, [], s.now) }
+        .Used { site, username } => { let _ = app.fill.used(site, username, s.now) }
         .NoteUnlock => app.note_unlock(mut s),
     }
 }
@@ -348,7 +348,7 @@ pub fn filled(mut s: app.App) {
     if s.file_page().is_some() { s.todo.push(.Items { work: .LookAtFile }) }
 }
 
-/// A copy of what Get found while locked (`QuickTier.used`): noted for the vault, by its site and username.
+/// A copy of what Get found while locked, or its password shown (`QuickTier.used`): noted for the vault, by its site and username.
 pub fn copied_found(mut s: app.App) {
     let .Some(n) = s.found() else { return }
     let .Some(all) = s.got else { return }

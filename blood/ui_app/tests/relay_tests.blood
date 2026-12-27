@@ -1,0 +1,306 @@
+/// What a locked device passes on for the vault's others: who last saw what, the lists of what changed since, the logins
+/// used, and the activity boxes. Three devices, each with its own disk and keys, over the wire in memory.
+namespace app.relay_tests
+
+const T0: u64 = 1766700000
+
+fn key(o: app.setup_screens_tests.One) -> Vec<u8> { provide { app.device.Guarded(o.k) } { app.device.Keys.public() } }
+fn held(o: app.setup_screens_tests.One) -> app.relay.Held { provide { app.device.Memory(o.f) } { app.relay.held(key(o)) } }
+fn told(o: app.setup_screens_tests.One) -> u64 { provide { app.device.Memory(o.f) } { app.relay.news_uses().len() } }
+fn boxes(o: app.setup_screens_tests.One) -> Vec<app.boxes.Box> { provide { app.device.Memory(o.f) } { app.boxes.others() } }
+fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
+/// Whom the lists it carries are for.
+fn list_for(o: app.setup_screens_tests.One, whom: app.setup_screens_tests.One) -> Option<app.relay.List> { let id = app.inbox.key_id(key(whom)); for l in held(o).lists { if l.to == id { return .Some(l.clone()) } }; .None }
+fn uses_for(o: app.setup_screens_tests.One, whom: app.setup_screens_tests.One) -> u64 { let id = app.inbox.key_id(key(whom)); let n: u64 = 0; for u in held(o).uses { if u.to == id { n += 1 } }; n }
+
+test "what changed goes by way of a locked device: asked for, answered and sealed by an open one, carried, and listed after one check" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(3, true)?
+        // B and C meet, both locked: each has what the other last saw.
+        t.meet("Phone B", "Phone C")
+        t.pass(8)
+        assert held(t.b).asks.len() == 1 && std.bytes.eq(held(t.b).asks[0].key, key(t.c)) && held(t.c).asks.len() == 1
+        // A opens with nobody but B, which then locks; A changes two things, and B brings C's ask and takes the answer.
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        t.rounds(3)
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.pass(3)
+        app.auto_tests.change(mut t.a, "elm.example", t.a.now)
+        app.auto_tests.change(mut t.a, "fir.example", t.a.now)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        let l = list_for(t.b, t.c) ?? { assert false; return }
+        assert l.news == 2 && l.changes.len() == 2 && l.ats.len() == 2 && l.n == 2
+        // It tells whose it is and how many: no site, no name, in the file or on the wire.
+        assert !std.text.from_utf8_lossy(app.auto_tests.read(t.b, app.relay.FILE)).contains("example")
+        assert app.auto_tests.news(t.c) == 0
+        // A change while they are connected brings another list.
+        app.auto_tests.change(mut t.a, "yew.example", t.a.now)
+        t.pass(9)
+        assert (list_for(t.b, t.c) ?? { assert false; return }).news == 3
+        // A has asks of both, and lists ready for them.
+        assert held(t.a).asks.len() == 2
+        app.adding_tests.lock(mut t.a, t.wire)
+        t.pass(2)
+        assert list_for(t.a, t.b).is_some() && list_for(t.a, t.c).is_some()
+        // C meets B again: it is told, with nobody open.
+        t.meet("Phone B", "Phone C")
+        t.pass(9)
+        assert app.auto_tests.news(t.c) == 3 && t.c.w.s.sharing.news == 3 && t.c.w.press("Inbox, 3 pending") == ""
+        t.c.turn(t.wire)
+        let seen = t.c.seen()
+        for x in ["elm", "fir", "yew"] { assert seen.contains("AXStaticText $x.example, x, Added") }
+        assert t.c.w.press("Done") == ""
+        // It carries none that are its own.
+        assert list_for(t.c, t.c).is_none()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "with every device locked: the one that locks last has a list for each of the others, for those it never met too" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(3, true)?
+        // A knows C's key alone, and nothing of what it saw.
+        provide { app.device.Memory(t.a.f) } { app.inbox.remember_keys([key(t.c)], key(t.a)) }
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        t.rounds(3)
+        app.auto_tests.change(mut t.a, "elm.example", t.a.now + 40)
+        t.rounds(2)
+        app.adding_tests.lock(mut t.a, t.wire)
+        app.adding_tests.lock(mut t.b, t.wire)
+        let l = list_for(t.a, t.c) ?? { assert false; return }
+        // Thirty days back, cut to the day.
+        assert l.seen % 86400 == 0 && l.seen + 31 * 86400 > t.a.now && l.news >= 1
+        t.meet("Mac A", "Phone C")
+        t.pass(9)
+        // Of that C counts what is later than what it saw.
+        assert app.auto_tests.news(t.c) == 1
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a login used on a locked device: told to each of the others, carried by a third, listed under Used with the device, and not where it was used" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(3, false)?
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        t.rounds(2)
+        app.adding_tests.lock(mut t.b, t.wire)
+        // B has what Get finds, and all three know each other's keys.
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        app.adding_tests.lock(mut t.a, t.wire)
+        for x in [("Phone B", "Phone C"), ("Mac A", "Phone C")] { t.meet(x.0, x.1); t.pass(8) }
+        assert told(t.a) == 0 && held(t.b).uses.is_empty()
+        // Copied out of Get on B's locked home: a use for A and one for C.
+        t.b.now += 5
+        assert t.b.w.type_into("Site, App or File", "elm.example") == "" && t.b.w.press("Get") == ""
+        t.b.turn(t.wire)
+        t.b.w.send(.Copy { id: "", key: "username" })
+        t.b.turn(t.wire)
+        t.b.w.send(.Done)
+        assert uses_for(t.b, t.a) == 1 && uses_for(t.b, t.c) == 1 && told(t.b) == 0
+        assert !std.text.from_utf8_lossy(app.auto_tests.read(t.b, app.relay.FILE)).contains("elm")
+        // C is told by B, and carries A's there.
+        t.meet("Phone B", "Phone C")
+        t.pass(9)
+        assert told(t.c) == 1 && uses_for(t.c, t.a) == 1
+        t.meet("Phone C", "Mac A")
+        t.pass(9)
+        assert told(t.a) == 1 && uses_for(t.a, t.c) <= 1
+        // One check lists it with the device's name, though nothing changed.
+        t.a.w.send(.Sharing { msg: .Inbox })
+        t.a.turn(t.wire)
+        let seen = t.a.seen()
+        assert seen.contains("elm.example, x") && seen.contains("Used on Phone B")
+        assert t.a.w.press("Done") == ""
+        // Used here meanwhile: it is no news here.
+        provide { app.device.Memory(t.a.f), app.device.Guarded(t.a.k) } { let _ = app.fill.used("elm.example", "x", t.a.now) }
+        t.a.w.send(.Sharing { msg: .Inbox })
+        t.a.turn(t.wire)
+        assert !t.a.seen().contains("Used on Phone B")
+        t.end()
+    } catch { e => why(e) } }
+}
+
+fn ask(key: [u8], seen: u64, n: u64) -> app.relay.Ask { let a = app.relay.Ask { key: key.to_vec(), seen }; for i in 0..n { a.mine.push("id$i") }; a }
+fn list(to: str, seen: u64, at: u64, news: u64) -> app.relay.List { app.relay.List { to: to.clone(), seen, at, news } }
+fn of(id: u8, seq: u64, box: [u8]) -> app.boxes.Box { app.boxes.Box { id, seq, box: box.to_vec() } }
+
+test "asks, lists and uses: which stands, which is dropped, how many are held" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, true)?
+        let (own, other) = (key(t.a), key(t.b))
+        let to = app.inbox.key_id(other)
+        provide { app.device.Memory(t.a.f), app.device.Guarded(t.a.k) } {
+            app.device.Disk.remove(app.relay.FILE)
+            app.relay.remember([ask(other, 100, 1), ask(own, 100, 1)], false, own)
+            assert app.relay.held(own).asks.len() == 1
+            // Passed on: an older one changes nothing, one that says more does; by the device itself any does.
+            app.relay.remember([ask(other, 99, 5)], false, own)
+            assert app.relay.held(own).asks[0].seen == 100
+            app.relay.remember([ask(other, 100, 3)], false, own)
+            assert app.relay.held(own).asks[0].mine.len() == 3
+            app.relay.remember([ask(other, 90, 0)], true, own)
+            assert app.relay.held(own).asks[0].seen == 90
+            // A list for a later time than that is not for it; a newer one replaces an older one, not the other way.
+            let now = T0
+            assert !app.relay.take_lists([list(to, 91, now, 1)], own, now) && app.relay.held(own).lists.is_empty()
+            let _ = app.relay.take_lists([list(to, 90, now, 1), list(to, 90, now - 5, 2)], own, now)
+            assert app.relay.held(own).lists.len() == 1 && app.relay.held(own).lists[0].news == 1
+            // From a clock that is hours ahead: none.
+            let _ = app.relay.take_lists([list(to, 90, now + 7200, 7)], own, now)
+            assert app.relay.held(own).lists[0].news == 1
+            // The device says that it has seen less: the list goes.
+            app.relay.remember([ask(other, 80, 0)], true, own)
+            assert app.relay.held(own).lists.is_empty()
+            // Counted for a later time by when each happened; what has no times is for its own time alone, unless it says nothing.
+            let l = app.relay.List { to: to.clone(), seen: 50, at: 200, news: 2, changes: ["a", "b", "c"], ats: [60, 90, 95], n: 2 }
+            assert l.counted(50) == .Some((2, ["a", "b", "c"])) && l.counted(70) == .Some((1, ["b", "c"])) && l.counted(40).is_none()
+            l.ats = []
+            assert l.counted(70).is_none() && list(to, 50, 200, 0).counted(70) == .Some((0, []))
+            // One for this device is its count, once.
+            let seen = app.beside.kept() ?? { assert false; return }
+            let me = app.inbox.key_id(own)
+            let mine = list(me, app.beside.number(seen, "seen"), T0 + 5000, 4)
+            assert app.relay.take_lists([mine.clone()], own, T0 + 5000) && app.beside.news() == 4 && !app.relay.take_lists([mine], own, T0 + 5000)
+            // Uses: 64, the newest; none of 30 days ago, or from hours ahead; for this one only since it saw the vault.
+            let s = app.beside.number(seen, "seen")
+            let all: Vec<app.relay.Use> = []
+            for i in 0..70u64 { all.push(app.relay.Use { to: to.clone(), at: s + i + 1, note: "AAA=" }) }
+            all.push(app.relay.Use { to: to.clone(), at: s - 31 * 86400, note: "BBBB" })
+            all.push(app.relay.Use { to: to.clone(), at: s + 90000, note: "CCCC" })
+            assert !app.relay.take_uses(all[0..40], own, s + 100) && !app.relay.take_uses(all[40..], own, s + 100)
+            let h = app.relay.held(own)
+            assert h.uses.len() == 64 && h.uses[0].at == s + 7 && h.uses[63].at == s + 70
+            assert !app.relay.take_uses([app.relay.Use { to: me.clone(), at: s, note: "AAA=" }], own, s + 100) && app.relay.news_uses().is_empty()
+            let one = app.relay.Use { to: me.clone(), at: s + 1, note: "AAA=" }
+            assert app.relay.take_uses([one.clone()], own, s + 100) && !app.relay.take_uses([one], own, s + 100) && app.relay.news_uses().len() == 1
+            // What is none, and what is too much of a message.
+            let m = app.link.In {}
+            m.set("asks", std.bytes.of_str(r#"[1,{"key":"AAAA","seen":5},{"key":"","seen":0},null]"#))
+            m.set("relay", std.bytes.of_str(r#"[{"to":"zz","seen":1,"at":1,"news":1},{"to":"00112233445566AA","seen":1,"at":1,"news":99999999999,"changes":[1,"x"],"ats":[1],"n":9},{"to":"0011223344556677","seen":0,"at":1,"news":1}]"#))
+            m.set("uses", std.bytes.of_str(r#"[{"to":"0011223344556677","at":0,"note":"AAAA"},{"to":"0011223344556677","at":4,"note":"*"},7]"#))
+            let ls = app.relay.lists_in(m, "relay")
+            assert app.relay.asks_in(m).is_empty() && app.relay.uses_in(m).is_empty() && ls.len() == 1 && ls[0].to == "00112233445566aa" && ls[0].news == 1000000 && ls[0].ats.is_empty()
+        }
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// A line of the activity list, or a login's place in Recent, on an open device.
+fn shows(o: app.setup_screens_tests.One, kind: str, site: str) -> bool { for a in o.w.s.open.contents.activity { if a.kind == kind && a.site == site { return true } }; false }
+fn recent(o: app.setup_screens_tests.One, site: str) -> u64 { for e in o.w.s.open.contents.entries { if e.host == site { return o.w.s.open.stored.recent.lookup(e.id) ?? 0 } }; 0 }
+
+test "what was done on a locked device reaches an open one by way of another locked one: its activity, once, and Recent" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(3, false)?
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        t.rounds(2)
+        app.adding_tests.lock(mut t.b, t.wire)
+        // On C, locked: a login saved, and one used.
+        let when = t.c.now + 30
+        provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } {
+            assert app.lockbox.record("add", "oak.example", "", [], when) && app.fill.used("elm.example", "x", when)
+        }
+        t.meet("Phone B", "Phone C")
+        t.pass(9)
+        assert boxes(t.b).len() == 1 && boxes(t.b)[0].id == 3 && boxes(t.c).len() <= 1
+        let seq = boxes(t.b)[0].seq
+        // B meets A, which is open, with C away.
+        t.c.w.send(.Done)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert shows(t.a, "add", "oak.example") && recent(t.a, "elm.example") == when && !shows(t.a, app.lockbox.USED, "elm.example")
+        assert boxes(t.a).len() >= 1
+        let lines = t.a.w.s.open.contents.activity.len()
+        // The box changed: its number is higher, and only what is new is added.
+        provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } { assert app.lockbox.record("add", "yew.example", "", [], when + 1) }
+        // As in the Swift app a box goes when the other side says what it has: at the start of a session.
+        for x in [("Phone B", "Phone C"), ("Mac A", "Phone B")] {
+            provide { app.link.Wire(t.wire, "Phone B") } { app.auto.end_all(mut t.b.w.s) }
+            t.pass(2)
+            t.meet(x.0, x.1)
+            t.pass(9)
+        }
+        let newer: u64 = 0
+        for b in boxes(t.b) { if b.id == 3 { newer = b.seq } }
+        assert newer > seq && shows(t.a, "add", "yew.example") && t.a.w.s.open.contents.activity.len() == lines + 1
+        // C opens with B: it reads its own, and nothing is there twice.
+        app.adding_tests.lock(mut t.a, t.wire)
+        assert app.adding_tests.unlock(mut t.a, mut t.c, t.wire) == "unlocked unlocked"
+        t.pass(12)
+        let n: u64 = 0
+        for a in t.c.w.s.open.contents.activity { if a.kind == "add" && a.site == "oak.example" { n += 1 } }
+        assert n == 1
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "boxes: only of a device of the vault, of the right size, and newer; the file is the Swift app's" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, true)?
+        provide { app.device.Memory(t.a.f), app.device.Guarded(t.a.k) } {
+            app.lockbox.ensure()
+            let own = app.boxes.held(1, T0)
+            assert own.len() == 1 && own[0].id == 1 && own[0].seq == T0 && app.boxes.held(1, T0 + 50)[0].seq == T0
+            assert app.lockbox.record("add", "a.example", "", [], T0) && app.boxes.held(1, T0)[0].seq == T0 + 1
+            let any = own[0].box.clone()
+            let roster: Vec<(u8, Vec<u8>)> = [(1, []), (2, [])]
+            for x in [of(1, 9, any), of(3, 9, any), of(2, 9, [1, 2, 3])] { assert !app.boxes.keep(x, 1, roster) }
+            assert app.boxes.keep(of(2, 9, any), 1, roster) && !app.boxes.keep(of(2, 9, any), 1, roster) && !app.boxes.keep(of(2, 8, any), 1, roster) && app.boxes.keep(of(2, 10, any), 1, roster)
+            let file = std.text.from_utf8_lossy(app.device.Disk.read(app.boxes.FILE) ?? [])
+            assert file.starts_with("{\"v\":1,\"boxes\":{\"2\":{\"seq\":10,\"box\":\"") && file.contains("\"own\":{\"seq\":${T0 + 1},\"hash\":\"")
+            // Its own is there at the newest there can be, and empty: nobody sends an open device that one.
+            let open = app.boxes.held_open(1)
+            assert open.len() == 2 && open[1].id == 1 && open[1].box.is_empty() && open[1].seq > T0 * 1000
+            app.beside.clear()
+            assert app.boxes.others().is_empty() && app.device.Disk.read(app.relay.FILE).is_none()
+        }
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// A bot's grant that was ended, for the vault's other devices.
+fn end_message(id: str, until: u64) -> Vec<u8> { std.bytes.of_str("{\"t\":\"login_end\",\"id\":\"$id\",\"member\":\"m-1\",\"until\":$until}") }
+fn ended(o: app.setup_screens_tests.One, id: str) -> bool { o.w.s.system.bots.model.is_ended(id) }
+
+test "what is for all the vault's devices goes to each there is a way to, linked or locked, and again to one that comes later; what is a member's waits" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(3, false)?
+        // A is linked to B; C is locked and in a session with A.
+        t.meet("Phone B", "Mac A")
+        t.meet("Mac A", "Phone C")
+        std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("met.Mac A", std.bytes.of_str("conn1 guest\nconn2 host\n")))
+        t.pass(9)
+        assert t.a.w.s.linked_to(2) && app.auto_tests.steps(t.a) == "kept " && app.auto_tests.steps(t.c) == "kept "
+        let until = t.a.now + 600
+        t.a.w.s.system.bots.model.out.push(app.bots.Out { way: 0, message: end_message("one", until) })
+        t.a.w.s.system.bots.model.out.push(app.bots.Out { way: 7, message: end_message("two", until) })
+        t.a.w.s.system.ssh.out.push(std.bytes.of_str("{\"t\":\"ssh_done\",\"id\":\"made-up\"}"))
+        t.rounds(3)
+        assert ended(t.b, "one") && ended(t.c, "one") && !ended(t.b, "two") && !ended(t.c, "two")
+        assert t.a.w.s.system.bots.model.out.len() == 1 && t.a.w.s.system.bots.model.out[0].way == 7 && t.a.w.s.system.ssh.out.is_empty()
+        // Ended on C, locked, which has A alone: A hears it, and B by A.
+        t.c.w.s.system.bots.model.out.push(app.bots.Out { way: 0, message: end_message("three", until) })
+        t.rounds(3)
+        assert ended(t.a, "three") && ended(t.b, "three")
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "what still waits goes first over a way that has just opened, and with no way it is kept" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.rounds(2)
+        t.a.w.s.system.bots.model.end_here("one", "m-1", t.a.now + 600, t.a.now)
+        t.a.w.s.system.bots.model.out = []
+        t.a.w.s.system.ssh.out.push(std.bytes.of_str("{\"t\":\"ssh_done\",\"id\":\"made-up\"}"))
+        t.rounds(2)
+        assert t.a.w.s.system.ssh.out.len() == 1 && !ended(t.b, "one")
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
+        assert ended(t.b, "one") && t.a.w.s.system.ssh.out.is_empty()
+        t.end()
+    } catch { e => why(e) } }
+}

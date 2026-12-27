@@ -21,7 +21,7 @@ fn lost(n: u8, name: str, whole: bool) -> Kept needs { key_shares.Vc, std.sys.Ra
         let code = a.seal_code(PHRASE)?
         let key = app.keys.open_code(code, PHRASE)?
         // About a minute: the one slow step of these tests.
-        let image = if whole { app.keys.hide(a.picture, app.keys.gallery(2, 512)?)? } else { app.keys.Pixels {} }
+        let image = if whole { app.keys.hide(a.picture, app.keys.gallery(2, 256)?)? } else { app.keys.Pixels {} }
         let picture = if whole { app.keys.find(image)? } else { 0 }
         let o = a.commit(T0)?
         a.end()
@@ -52,7 +52,7 @@ fn by_the_engine(had: Kept) needs { std.sys.Stdio, key_shares.Vc, std.sys.Random
             assert app.device.Disk.names("slots").is_empty() && !app.stored.has_main()
             assert a.stored.device == 1 && a.stored.roster.len() == 1 && a.stored.roster[0].1 == app.device.Keys.identity() && a.stored.one_device()
             if !turned { a.end(); continue }
-            let (code, picture) = (app.keys.open_code(a.seal_code("another phrase of mine")?, "another phrase of mine")?, app.keys.find(app.keys.hide(a.picture, app.keys.gallery(3, 512)?)?)?)
+            let (code, picture) = (app.keys.open_code(a.seal_code("another phrase of mine")?, "another phrase of mine")?, app.keys.find(app.keys.hide(a.picture, app.keys.gallery(3, 256)?)?)?)
             for old in [had.key, had.picture] { assert !app.keys.fits(old, a.stored.share) }
             for new in [code, picture] { assert app.keys.fits(new, a.stored.share) }
             let o = a.commit(T0 + 21)?

@@ -24,7 +24,7 @@ fn broken(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.BROKEN, w
 /// `inboxMark`: which vault an item is for.
 fn mark_of(vault_bytes: [u8]) -> Vec<u8> { std.crypto.sha256(vault_bytes)[0..8].to_vec() }
 /// `itemHash`: an item's name on every device.
-fn hash_of(item: [u8]) -> str { std.enc.hex_str(std.crypto.sha256(item)[0..16]) }
+pub fn hash_of(item: [u8]) -> str { std.enc.hex_str(std.crypto.sha256(item)[0..16]) }
 
 fn is_hash(s: str) -> bool {
     if s.len() != 32 { return false }
@@ -93,10 +93,10 @@ fn title_of(it: vault.entry.Item) -> str {
     try { let v = app.call.plain(1024, |mut out| mac.items.vb_mac_item_title(b, mut out))?; std.text.from_utf8_slice(v)? } catch { _ => "" }
 }
 
-fn sealed_note(to: [u8], note: [u8]) -> Vec<u8> needs { key_shares.Vc } fails { app.call.Fault } { app.call.bytes(512 + 2 * note.len(), |mut out| mac.pairing.vb_mac_seal_unsynced_note(to, note, mut out))? }
+pub fn sealed_note(to: [u8], note: [u8]) -> Vec<u8> needs { key_shares.Vc } fails { app.call.Fault } { app.call.bytes(512 + 2 * note.len(), |mut out| mac.pairing.vb_mac_seal_unsynced_note(to, note, mut out))? }
 
 /// The quick keys of the vault's other devices, as they are known here.
-fn peers() -> Vec<Vec<u8>> needs { app.device.Disk } {
+pub fn peers() -> Vec<Vec<u8>> needs { app.device.Disk } {
     let out: Vec<Vec<u8>> = []
     for t in texts_in(PEERS, "keys") {
         let k = try { std.enc.base64_decode_vec(t, .Standard)? } catch { std.Malformed { .. } => continue }
@@ -293,8 +293,37 @@ pub fn opened(reason: str) -> Option<Found> needs { app.device.Disk, app.device.
         let r: Result<Row, app.call.Fault> = try note_in(own, b)
         if move r is .Ok(x) { if x.kind == "used" { used.push(move x) } else { changes += 1; out.push(move x) } }
     }
+    used = told_too(move used, out, own)
     let n = app.beside.news()
     .Some(Found { rows: move out, more, unlisted: if n > changes { n - changes } else { 0 }, used: move used })
+}
+
+fn login_of(r: Row) -> str { "${r.site ?? ""}\u{0}${r.username}" }
+
+/// With what the other devices used while they were locked, told by them (`QuickTier.news`): each login once, at its newest
+/// use; none that changed too; none that was used here meanwhile, whose use comes back with the rest.
+fn told_too(move used: Vec<Row>, out: [Row], own: [u8]) -> Vec<Row> needs { app.device.Disk, app.device.Keys } {
+    let all = move used
+    for b in app.relay.news_uses() {
+        let r: Result<Row, app.call.Fault> = try note_in(own, b)
+        if move r is .Ok(x) { if x.kind == "used" { all.push(move x) } }
+    }
+    if all.is_empty() { return all }
+    let skip: std.Set<str> = std.Set.new()
+    for r in out { if r.name.is_empty() { skip.insert(login_of(r)) } }
+    for b in app.relay.own_uses() {
+        let r: Result<Row, app.call.Fault> = try note_in(own, b)
+        if move r is .Ok(x) { let y = x; skip.insert(login_of(y)); y.wipe() }
+    }
+    std.slice.sort_by(mut all, |a, b| b.at.cmp(a.at))
+    let n: u64 = 0
+    all.retain { r => {
+        let k = login_of(r)
+        let new = n < USED_MOST && !skip.contains(k)
+        if new { n += 1; skip.insert(k) }
+        new
+    } }
+    all
 }
 
 fn row_of(x: Item, own: [u8]) -> Row needs { app.device.Disk, app.device.Keys } {

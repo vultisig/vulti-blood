@@ -172,6 +172,10 @@ pub enum Job {
     Inbox { reason: str, used: Vec<app.inbox.Row>, locked: bool }
     /// The user check: it waits for a finger, so never on the thread that draws.
     Person { reason: str, then: Then }
+    /// What the vault's other devices have not seen, sealed to each. It has sites and usernames.
+    Lists { plans: Vec<app.relay.Plan>, at: u64 }
+    /// The other devices' activity boxes, read by the open vault.
+    Boxes { unlocked: u64, boxes: Vec<(u8, Vec<u8>)> }
 }
 
 /// What goes on once the person has said yes (`App.after_check`). SECRET.
@@ -208,6 +212,9 @@ pub enum Answer {
     /// None: the person said no.
     Inbox { inbox: Option<app.Inbox>, locked: bool }
     Person { yes: bool, then: Then }
+    Lists { lists: Vec<app.relay.List> }
+    /// SECRET: sites and usernames.
+    Boxes { unlocked: u64, events: Vec<std.bytes.Bytes> }
 }
 
 pub fn Screen.kind(s: Screen) -> str { match s { .SetupCode { slot } => if slot == 0 { "showqr" } else { "setup$slot" }, .Joining { .. } | .Adding => "working", .AddCode => "showqr", .RootAsk => "rootlossask" } }
@@ -426,6 +433,18 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
             }
         }
         .Person { reason, then } => .Person { yes: app.device.Keys.person(reason), then: move then }
+        .Lists { plans, at } => {
+            let all = move plans
+            let lists: Vec<app.relay.List> = []
+            for p in mut all { lists.push(p.sealed(at)); p.wipe() }
+            .Lists { lists }
+        }
+        .Boxes { unlocked, boxes } => {
+            let events: Vec<std.bytes.Bytes> = []
+            // One that does not open says nothing of the others.
+            for b in boxes { try { events.push(app.boxes.opened(unlocked, b.0, b.1)?) } catch { app.call.Fault { .. } => () } }
+            .Boxes { unlocked, events }
+        }
         .Renew { reason, restoring, other, now } => {
             let r = move restoring
             defer app.call.end(other)
@@ -448,6 +467,15 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
             let went: Result<(), app.call.Fault> = try s.after_check(yes, move then)
             // A run says what is wrong where it is (`App.trouble`); Rename on its page.
             if went is .Err(e) { if on_page { s.error = s.backup_said(e) } else { fail e } }
+        }
+        return
+    }
+    if a is .Lists { .. } { if move a is .Lists { lists } { let _ = app.relay.take_lists(lists, app.device.Keys.public(), s.now) }; return }
+    if a is .Boxes { .. } {
+        if move a is .Boxes { unlocked, events } {
+            let changed = false
+            for b in events { if unlocked == s.open.unlocked && app.lockbox.put(mut s.open, b, s.now) { changed = true }; let c = b; c.zeroize() }
+            if changed { s.fill() }
         }
         return
     }
@@ -489,7 +517,7 @@ fn landed(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Ke
             s.screen = .CheckKey { code: false }
         }
         .Failed { fault } => fail fault,
-        .Inbox { .. } | .Person { .. } => (),
+        .Inbox { .. } | .Person { .. } | .Lists { .. } | .Boxes { .. } => (),
     }
 }
 
@@ -505,7 +533,8 @@ pub fn drop_answer(move a: Answer) {
         .NotRenewed { restoring, .. } => { let r = move restoring; r.end() }
         .Person { then, .. } => drop_then(move then),
         .Inbox { inbox, .. } => if move inbox is .Some(i) { let x = move i; x.wipe() }
-        .Read { .. } | .Counted { .. } | .Files { .. } | .Failed { .. } => (),
+        .Boxes { events, .. } => for b in events { let c = b; c.zeroize() },
+        .Read { .. } | .Counted { .. } | .Files { .. } | .Failed { .. } | .Lists { .. } => (),
     }
 }
 
@@ -548,7 +577,7 @@ fn leave(mut s: app.App) {
 }
 
 /// What the group does by itself, after each round of work.
-pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.device.Panels, app.host.Host, key_shares.Vc } {
+pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.device.Panels, app.host.Host, app.Worker, key_shares.Vc } {
     s.poll_setup()
     s.poll_adding()
     s.poll_renaming()
@@ -622,7 +651,7 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
 /// Declares what is the group's of the window: menus, drops, timers.
 pub fn shell<Win>(s: app.App, mut sh: ui.app.Shell<Win, app.Msg>) {
     // What comes rings (road.Bell). A session that is open has its times: when to look what is new, when to say that it is there.
-    if !s.sharing.auto.runs.is_empty() && !s.waits() { sh.every("meet", std.time.Duration { ns: 1000000000 }, .Sharing { msg: .Meet }) }
+    if (!s.sharing.auto.runs.is_empty() || s.sharing.auto.boxes_at > 0) && !s.waits() { sh.every("meet", std.time.Duration { ns: 1000000000 }, .Sharing { msg: .Meet }) }
 }
 /// What the system told: a file opened, a link, a drop. A link or a path is not for a log.
 pub fn heard_system(mut s: app.App, ev: ui.SystemEvent, mut _c: ui.Cmds<app.Msg>) {
